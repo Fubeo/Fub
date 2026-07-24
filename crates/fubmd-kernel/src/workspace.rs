@@ -37,19 +37,21 @@
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 use fubmd_abi::format::{ParseContext, RenderOptions};
 use fubmd_abi::model::{DocId, DocumentModel, LinkTarget, Span};
 use fubmd_abi::traits::{
     BacklinkRef, EventHandler, HostApi, IndexProvider, IndexQuery, IndexResult, JobId, JobSpec,
+    ViewProvider, ViewSpec,
 };
+use fubmd_abi::ui::{UiAction, UiNode, ViewUpdate};
 use fubmd_abi::{Event, PluginError};
 
 use crate::bus::EventBus;
 use crate::error::{KernelError, Result};
 use crate::graph::{normalize, strip_ext, LinkGraph};
 use crate::registry::FormatRegistry;
-use crate::vault::{TrashEntry, Vault};
+use crate::vault::{TrashEntry, Vault, DATA_DIR};
 
 /// Come il `Workspace` tiene aggiornato il grafo dopo una modifica.
 ///
@@ -63,6 +65,23 @@ pub enum GraphUpdate {
     FullRebuild,
 }
 
+/// Quanto l'host si fida di chi ha prodotto un albero di UI.
+///
+/// Non è una proprietà dell'albero, è una proprietà di **chi lo manda**: lo
+/// stesso `UiNode::Html` è legittimo da una feature ufficiale e inaccettabile da
+/// un plugin sandboxato, perché nella webview principale il contenuto attivo ha
+/// l'IPC con pieni privilegi — passare da lì aggirerebbe l'intera sandbox. Vedi
+/// `docs/architecture/ui-protocol.md`.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Trust {
+    /// Core e feature ufficiali: `Html`/`WebView` ammesse.
+    Trusted,
+    /// Plugin di terzi (a M4 i nativi non-core, a M5 i componenti WASM):
+    /// contenuto attivo rifiutato, in qualunque punto dell'albero.
+    #[default]
+    Untrusted,
+}
+
 /// Tetto di eventi drenati in un singolo `dispatch_pending`: tronca i cicli
 /// di handler che si rimbalzano eventi a vicenda senza convergere. Il
 /// troncamento NON è silenzioso: emette [`Event::Overflow`] (bus + handler),
@@ -73,6 +92,14 @@ const DISPATCH_BUDGET: usize = 1024;
 /// rinomina subito: è il motivo per cui non vale la pena essere più creativi.
 const UNTITLED: &str = "Senza titolo";
 
+/// Radice dello storage persistente dei plugin, dentro il vault: ogni plugin
+/// ha `<vault>/.fubmd-data/plugins/<id>/` e non vede nient'altro.
+///
+/// Sta nel vault e non nella cartella di configurazione dell'utente perché i
+/// dati derivati da un vault appartengono a quel vault: copiarlo, spostarlo o
+/// metterlo in sync deve portarsi dietro anche loro.
+const PLUGIN_DATA_DIR: &str = "plugins";
+
 pub struct Workspace {
     vault: Vault,
     registry: FormatRegistry,
@@ -80,12 +107,22 @@ pub struct Workspace {
     graph: LinkGraph,
     graph_update: GraphUpdate,
     bus: EventBus,
-    /// Handler registrati (feature ufficiali; a M4/M5 i plugin via registry).
-    handlers: Vec<Box<dyn EventHandler>>,
+    /// Handler registrati, ognuno col proprio id (feature ufficiali; a M4/M5 i
+    /// plugin via registry). L'id non è decorativo: è lo spazio dei nomi dello
+    /// storage che l'`HostApi` concede a quell'handler, e chi lo assegna è il
+    /// kernel — non l'handler, che altrimenti sceglierebbe il proprio recinto.
+    handlers: Vec<(String, Box<dyn EventHandler>)>,
     /// Indici derivati dal contenuto, alimentati **direttamente** (non via
     /// event bus) dentro le stesse operazioni che aggiornano il grafo — così
     /// un troncamento della coda eventi non può far divergere un indice.
-    indexes: Vec<Box<dyn IndexProvider>>,
+    /// Come per gli handler, l'id è lo spazio dello storage persistente che
+    /// l'[`HostApi`] concede all'indice: è lì che un indice si ricorda di ciò
+    /// che ha già visto.
+    indexes: Vec<(String, Box<dyn IndexProvider>)>,
+    /// View dichiarative registrate, col grado di fiducia di chi le produce.
+    /// Ogni albero di UI che entra nell'host passa da qui: è il punto unico in
+    /// cui [`UiNode::validate_untrusted`] viene applicato.
+    views: Vec<(String, Trust, Box<dyn ViewProvider>)>,
     /// Eventi in attesa di dispatch verso gli handler.
     pending: VecDeque<Event>,
     /// Guardia anti-rientranza: `dispatch_pending` non si annida mai.
@@ -95,9 +132,14 @@ pub struct Workspace {
     pending_jobs: Vec<(JobId, JobSpec)>,
     /// Contatore per l'assegnazione dei [`JobId`].
     next_job_id: u64,
-    /// Storage chiave→valore dell'`HostApi`. In-memory per ora; persistenza e
-    /// namespace per-plugin arrivano col registry dei plugin (M4), vedi
-    /// `docs/architecture/plugin-boundary.md`.
+    /// Lo `storage_get/set` dell'`HostApi`: stato **volatile** a chiave→valore
+    /// (preferenze, cursori, ciò che si ricostruisce). In memoria non è una
+    /// mancanza da colmare — è la sua semantica; ciò che deve durare passa da
+    /// `data_*`, che scrive in `.fubmd-data/plugins/<id>/`. Vedi
+    /// `docs/architecture/plugin-boundary.md`, "Storage".
+    ///
+    /// Il namespace per-plugin su questa mappa arriva col registry dei plugin
+    /// (M4): oggi gli handler registrati sono tutti codice fidato.
     storage: HashMap<String, serde_json::Value>,
 }
 
@@ -113,6 +155,7 @@ impl Workspace {
             bus: EventBus::new(),
             handlers: Vec::new(),
             indexes: Vec::new(),
+            views: Vec::new(),
             pending: VecDeque::new(),
             dispatching: false,
             pending_jobs: Vec::new(),
@@ -138,20 +181,68 @@ impl Workspace {
         self.vault.root()
     }
 
-    /// Registra un [`EventHandler`] (fidato: le feature ufficiali). I plugin di
-    /// terzi passeranno dal registry dei plugin (M4/M5), che applica permessi e
-    /// confine di fiducia prima di arrivare qui.
-    pub fn register_event_handler(&mut self, handler: Box<dyn EventHandler>) {
-        self.handlers.push(handler);
+    /// Registra un [`EventHandler`] (fidato: le feature ufficiali) sotto un id.
+    /// I plugin di terzi passeranno dal registry dei plugin (M4/M5), che
+    /// applica permessi e confine di fiducia prima di arrivare qui.
+    ///
+    /// `id` è l'identità del plugin: determina lo spazio dello storage
+    /// persistente che l'[`HostApi`] gli concede
+    /// (`.fubmd-data/plugins/<id>/`). Deve essere un nome semplice, senza
+    /// separatori di path.
+    pub fn register_event_handler(
+        &mut self,
+        id: impl Into<String>,
+        handler: Box<dyn EventHandler>,
+    ) {
+        self.handlers.push((id.into(), handler));
     }
 
-    /// Registra un [`IndexProvider`]. Va fatto **prima** di [`reindex`], che è
-    /// il momento in cui l'indice riceve il contenuto del vault e riconcilia
-    /// ciò che è cambiato mentre non era vivo.
+    /// Presta un [`HostApi`] intestato a un plugin, per la durata di una
+    /// chiamata.
+    ///
+    /// Serve a chi compone le due metà di una feature dall'esterno del
+    /// dispatch: l'app apre lo store delle versioni e legge una versione con le
+    /// stesse capacità che l'handler usa dentro `handle`, e non con `std::fs`.
+    /// A M4 è anche il modo in cui il registry guiderà `Plugin::activate`.
+    pub fn with_host<R>(&mut self, plugin: &str, f: impl FnOnce(&mut dyn HostApi) -> R) -> R {
+        let mut host = KernelHost { ws: self, plugin };
+        f(&mut host)
+    }
+
+    /// Registra un [`IndexProvider`] sotto un id. Va fatto **prima** di
+    /// [`reindex`], che è il momento in cui l'indice riceve il contenuto del
+    /// vault e riconcilia ciò che è cambiato mentre non era vivo.
+    ///
+    /// La registrazione **è** l'attivazione: l'indice riceve subito un
+    /// [`HostApi`] intestato al proprio id e ricarica da `data_*` ciò che ha
+    /// già visto. Prima di questo momento non può avere ricordi, e dopo il
+    /// primo `on_document_indexed` sarebbe troppo tardi per averli.
+    ///
+    /// L'errore di attivazione arriva al chiamante ma l'indice resta
+    /// registrato: un indice che non ha ritrovato la propria memoria
+    /// reindicizza tutto, che è lento, non sbagliato.
+    ///
+    /// `id` è un nome semplice, senza separatori di path: determina lo spazio
+    /// dati (`.fubmd-data/plugins/<id>/`), come per gli event handler.
     ///
     /// [`reindex`]: Workspace::reindex
-    pub fn register_index_provider(&mut self, index: Box<dyn IndexProvider>) {
-        self.indexes.push(index);
+    pub fn register_index_provider(
+        &mut self,
+        id: impl Into<String>,
+        mut index: Box<dyn IndexProvider>,
+    ) -> std::result::Result<(), PluginError> {
+        let id = id.into();
+        // `index` è ancora una variabile locale: prestare `&mut self` all'host
+        // qui non alias niente.
+        let activated = {
+            let mut host = KernelHost {
+                ws: self,
+                plugin: &id,
+            };
+            index.activate(&mut host)
+        };
+        self.indexes.push((id, index));
+        activated
     }
 
     /// Riparsa tutti i documenti del vault, ricostruisce il grafo e allinea
@@ -174,13 +265,13 @@ impl Workspace {
         self.models = models;
         self.rebuild_graph();
 
-        for index in self.indexes.iter_mut() {
+        for (_, index) in self.indexes.iter_mut() {
             for model in self.models.values() {
                 index.on_document_indexed(model);
             }
         }
         let ids: Vec<DocId> = self.documents();
-        for index in self.indexes.iter_mut() {
+        for (_, index) in self.indexes.iter_mut() {
             index.reconcile(&ids);
         }
         // Gli errori di flush non fanno fallire l'apertura del vault: un
@@ -204,6 +295,19 @@ impl Workspace {
 
     pub fn model(&self, id: &DocId) -> Option<&DocumentModel> {
         self.models.get(id)
+    }
+
+    /// Le estensioni che i provider registrati riconoscono (minuscole, senza
+    /// punto), ordinate.
+    ///
+    /// Serve a chi disegna: il "nome pagina" di un documento è il basename
+    /// senza l'estensione **gestita**, e quale sia dipende dai provider —
+    /// cablare `.md` nel frontend è vero solo finché markdown è l'unico
+    /// formato, cioè finché il progetto non fa ciò per cui esiste.
+    pub fn extensions(&self) -> Vec<String> {
+        let mut exts = self.registry.all_extensions();
+        exts.sort();
+        exts
     }
 
     /// Sorgente grezza di un documento dal disco.
@@ -239,7 +343,7 @@ impl Workspace {
         // Gli indici vedono la modifica nella stessa operazione del grafo:
         // stessa verità, nessun canale che può perdere pezzi per strada.
         let model = &self.models[id];
-        for index in self.indexes.iter_mut() {
+        for (_, index) in self.indexes.iter_mut() {
             index.on_document_indexed(model);
         }
         self.emit_event(Event::DocumentChanged { id: id.clone() });
@@ -285,7 +389,7 @@ impl Workspace {
                 GraphUpdate::Incremental => self.graph.remove(id),
                 GraphUpdate::FullRebuild => self.rebuild_graph(),
             }
-            for index in self.indexes.iter_mut() {
+            for (_, index) in self.indexes.iter_mut() {
                 index.on_document_removed(id);
             }
             self.emit_event(Event::DocumentRemoved { id: id.clone() });
@@ -310,7 +414,7 @@ impl Workspace {
         let id = match name {
             Some(name) => {
                 let id = self.new_note_id(name)?;
-                if self.models.contains_key(&id) || self.vault.exists(&id) {
+                if self.is_taken(&id) {
                     return Err(KernelError::AlreadyExists(id.to_string()));
                 }
                 id
@@ -320,19 +424,48 @@ impl Workspace {
                     .registry
                     .default_extension()
                     .ok_or(KernelError::NoDefaultFormat)?;
-                (0u32..)
-                    .map(|n| match n {
-                        0 => DocId::new(format!("{UNTITLED}.{ext}")),
-                        n => DocId::new(format!("{UNTITLED} {n}.{ext}")),
-                    })
-                    .find(|id| !self.models.contains_key(id) && !self.vault.exists(id))
-                    .expect("la sequenza dei candidati è infinita")
+                self.free_name(&DocId::new(format!("{UNTITLED}.{ext}")))
             }
         };
         // Una nota nuova è una scrittura come le altre: grafo, indici ed eventi
         // la vedono nascere per la via normale.
         self.write_document(&id, "")?;
         Ok(id)
+    }
+
+    /// Il primo nome libero della famiglia `<nome>`, `<nome> 1`, `<nome> 2`, …
+    /// a partire da un [`DocId`] qualsiasi. Se `id` è già libero, è lui.
+    ///
+    /// È la convenzione D3, e vive **qui** perché il workspace è l'unico a
+    /// sapere cosa è occupato — in memoria e su disco. La usa `create_note` per
+    /// la nota senza titolo, e la usa l'app quando il ripristino dal cestino
+    /// trova il path di nuovo occupato e deve proporre un'alternativa. Due
+    /// implementazioni della stessa convenzione (una nel kernel, una nel
+    /// frontend) divergerebbero al primo ritocco.
+    ///
+    /// Non prenota niente: fra la domanda e la scrittura il nome può diventare
+    /// occupato, e a quel punto è la scrittura a dirlo. Per questo `create_note`
+    /// lo calcola dentro di sé e non lo chiede a un chiamante.
+    pub fn free_name(&self, id: &DocId) -> DocId {
+        let (stem, ext) = match id.as_str().rsplit_once('.') {
+            Some((stem, ext)) if !stem.is_empty() && !ext.contains('/') => {
+                (stem, format!(".{ext}"))
+            }
+            _ => (id.as_str(), String::new()),
+        };
+        (0u32..)
+            .map(|n| match n {
+                0 => id.clone(),
+                n => DocId::new(format!("{stem} {n}{ext}")),
+            })
+            .find(|candidato| !self.is_taken(candidato))
+            .expect("la sequenza dei candidati è infinita")
+    }
+
+    /// Questo path è già di qualcuno? Vale sia l'indicizzato sia ciò che sta
+    /// sul disco e il workspace non ha ancora visto.
+    fn is_taken(&self, id: &DocId) -> bool {
+        self.models.contains_key(id) || self.vault.exists(id)
     }
 
     /// Il [`DocId`] di una nota che nasce col nome dato: separatori normalizzati
@@ -344,8 +477,8 @@ impl Workspace {
             return Err(KernelError::BadName(name.to_string()));
         }
         let id = DocId::new(pulito);
-        let ha_estensione = extension_of(&id)
-            .is_some_and(|ext| self.registry.provider_for_ext(&ext).is_some());
+        let ha_estensione =
+            extension_of(&id).is_some_and(|ext| self.registry.provider_for_ext(&ext).is_some());
         if ha_estensione {
             return Ok(id);
         }
@@ -477,11 +610,11 @@ impl Workspace {
         // Per un indice il rename è remove+add: l'identità è la chiave, e la
         // chiave è cambiata. (Chi tiene stato *per-documento* invece migra la
         // chiave sull'evento `DocumentRenamed`.)
-        for index in self.indexes.iter_mut() {
+        for (_, index) in self.indexes.iter_mut() {
             index.on_document_removed(from);
         }
         let model = &self.models[to];
-        for index in self.indexes.iter_mut() {
+        for (_, index) in self.indexes.iter_mut() {
             index.on_document_indexed(model);
         }
         self.emit_event(Event::DocumentRenamed {
@@ -662,7 +795,7 @@ impl Workspace {
         let mut last = Err(PluginError::BadArgs(
             "nessun IndexProvider registrato".to_string(),
         ));
-        for index in &self.indexes {
+        for (_, index) in &self.indexes {
             match index.query(query.clone()) {
                 Err(PluginError::BadArgs(msg)) => last = Err(PluginError::BadArgs(msg)),
                 other => return other,
@@ -678,14 +811,126 @@ impl Workspace {
     /// L'errore di un indice non fa fallire il chiamante — un indice è stato
     /// *derivato*, la verità è il vault e si ricostruisce. Restituisce gli
     /// errori perché chi ha un canale di notifica possa mostrarli.
+    ///
+    /// È anche il punto in cui un indice **scrive**: riceve un [`HostApi`]
+    /// intestato al proprio id, come gli event handler durante il dispatch.
+    /// Gli indici escono dal workspace per la durata delle chiamate, così
+    /// l'host può prestare `&mut Workspace` senza aliasing.
     pub fn flush_indexes(&mut self) -> Vec<PluginError> {
+        let mut indexes = std::mem::take(&mut self.indexes);
         let mut errors = Vec::new();
-        for index in self.indexes.iter_mut() {
-            if let Err(e) = index.flush() {
+        for (id, index) in indexes.iter_mut() {
+            let mut host = KernelHost {
+                ws: self,
+                plugin: id,
+            };
+            if let Err(e) = index.flush(&mut host) {
                 errors.push(e);
             }
         }
+        // Indici registrati *durante* il flush si accodano in fondo (simmetria
+        // con `deliver_to_handlers`: nessun percorso può perdere una
+        // registrazione solo perché è arrivata nel momento sbagliato).
+        let registered_meanwhile = std::mem::take(&mut self.indexes);
+        self.indexes = indexes;
+        self.indexes.extend(registered_meanwhile);
         errors
+    }
+
+    // --- view dichiarative -------------------------------------------------
+
+    /// Registra un [`ViewProvider`] sotto un id, dichiarando **quanto ci si
+    /// fida** di ciò che produce.
+    ///
+    /// `id` è l'identità del provider, come per gli handler e gli indici:
+    /// determina lo spazio dati che l'[`HostApi`] gli concede.
+    pub fn register_view_provider(
+        &mut self,
+        id: impl Into<String>,
+        trust: Trust,
+        provider: Box<dyn ViewProvider>,
+    ) {
+        self.views.push((id.into(), trust, provider));
+    }
+
+    /// Le view offerte dai provider registrati, in ordine di registrazione.
+    pub fn views(&self) -> Vec<ViewSpec> {
+        self.views.iter().flat_map(|(_, _, p)| p.views()).collect()
+    }
+
+    /// Rende una view e restituisce il suo albero di UI.
+    ///
+    /// **È il punto di enforcement del confine di fiducia della UI.** Ogni
+    /// albero che entra nell'host passa da qui, e da un provider non fidato le
+    /// varianti con contenuto attivo (`Html`, `WebView`) vengono rifiutate a
+    /// qualunque profondità. Oggi tutti i provider registrabili sono fidati e la
+    /// validazione è un no-op: il punto esiste **prima** del primo non fidato,
+    /// perché aggiungerlo dopo significherebbe cercarlo fra N chiamanti.
+    pub fn render_view(&mut self, view: &str) -> std::result::Result<UiNode, PluginError> {
+        let at = self.view_owner(view)?;
+        // I provider escono dal workspace per la durata della chiamata, così
+        // `KernelHost` può prestare `&mut Workspace` senza aliasing (stessa
+        // manovra del dispatch degli eventi).
+        let mut views = std::mem::take(&mut self.views);
+        let (rendered, trust) = {
+            let (id, trust, provider) = &mut views[at];
+            let host = KernelHost {
+                ws: self,
+                plugin: id,
+            };
+            (provider.render_view(view, &host), *trust)
+        };
+        self.restore_views(views);
+        let tree = rendered?;
+        guard_ui(trust, &tree)?;
+        Ok(tree)
+    }
+
+    /// Consegna un'azione della UI al provider della view e restituisce il suo
+    /// aggiornamento. L'albero eventualmente contenuto in
+    /// [`ViewUpdate::Replace`] passa dalla stessa validazione di
+    /// [`render_view`](Workspace::render_view): un provider non fidato non può
+    /// iniettare contenuto attivo *in risposta a un click* invece che al
+    /// rendering.
+    pub fn view_action(
+        &mut self,
+        view: &str,
+        action: UiAction,
+    ) -> std::result::Result<ViewUpdate, PluginError> {
+        let at = self.view_owner(view)?;
+        let mut views = std::mem::take(&mut self.views);
+        let (updated, trust) = {
+            let (id, trust, provider) = &mut views[at];
+            let mut host = KernelHost {
+                ws: self,
+                plugin: id,
+            };
+            (provider.on_action(view, action, &mut host), *trust)
+        };
+        self.restore_views(views);
+        let update = updated?;
+        if let ViewUpdate::Replace { root } = &update {
+            guard_ui(trust, root)?;
+        }
+        // Un handler può aver emesso eventi scrivendo durante `on_action`.
+        self.dispatch_pending();
+        Ok(update)
+    }
+
+    /// Chi possiede una view, per posizione. `UnknownView` se nessuno.
+    fn view_owner(&self, view: &str) -> std::result::Result<usize, PluginError> {
+        self.views
+            .iter()
+            .position(|(_, _, p)| p.views().iter().any(|spec| spec.id == view))
+            .ok_or_else(|| PluginError::UnknownView(view.to_string()))
+    }
+
+    /// Rimette i provider al loro posto, in coda a quelli registrati nel
+    /// frattempo (simmetria con `deliver_to_handlers` e `flush_indexes`).
+    fn restore_views(&mut self, views: Vec<(String, Trust, Box<dyn ViewProvider>)>) {
+        let registered_meanwhile = std::mem::take(&mut self.views);
+        self.views = views;
+        self.views.extend(registered_meanwhile);
     }
 
     // --- eventi ------------------------------------------------------------
@@ -745,11 +990,14 @@ impl Workspace {
     /// può prestare `&mut Workspace` senza aliasing.
     fn deliver_to_handlers(&mut self, event: &Event) {
         let mut handlers = std::mem::take(&mut self.handlers);
-        for handler in handlers.iter_mut() {
+        for (id, handler) in handlers.iter_mut() {
             if !handler.subscribed().contains(event.kind()) {
                 continue;
             }
-            let mut host = KernelHost { ws: self };
+            let mut host = KernelHost {
+                ws: self,
+                plugin: id,
+            };
             // L'errore di un handler non deve far fallire l'operazione
             // che ha emesso l'evento: si ignora (M4: log/notifica).
             let _ = handler.handle(event, &mut host);
@@ -808,6 +1056,114 @@ impl Workspace {
     fn rebuild_graph(&mut self) {
         self.graph = LinkGraph::build(self.models.values());
     }
+
+    // --- storage persistente dei plugin ------------------------------------
+
+    /// La radice dello spazio dati di un plugin, **come cartella del
+    /// filesystem**.
+    ///
+    /// È un varco per il codice nativo, e per questo è un metodo del workspace
+    /// e non una capacità dell'[`HostApi`]: `data_*` nomina blob, non file, ed è
+    /// tutto ciò che un plugin WASM avrà. Un provider nativo che avvolge un
+    /// motore con un proprio formato su disco (tantivy mmappa i suoi segmenti e
+    /// li rilegge quando gli pare, anche dai thread di merge) ha bisogno di una
+    /// vera cartella: questa è quella cartella, **dentro lo stesso recinto** di
+    /// tutto il resto. A M5 l'equivalente per un componente è un preopen WASI
+    /// sulla stessa radice.
+    ///
+    /// Rifiuta un id che non sia un nome semplice, con la stessa regola dei
+    /// path di `data_*`: il recinto è uno.
+    pub fn plugin_data_dir(&self, plugin: &str) -> std::result::Result<Utf8PathBuf, PluginError> {
+        self.plugin_data_path(plugin, "")
+    }
+
+    /// La radice dello spazio dati di un plugin.
+    fn plugin_data_root(&self, plugin: &str) -> Utf8PathBuf {
+        self.vault
+            .root()
+            .join(DATA_DIR)
+            .join(PLUGIN_DATA_DIR)
+            .join(plugin)
+    }
+
+    /// Traduce un path relativo dello spazio di un plugin in un path assoluto,
+    /// rifiutando **tutto** ciò che proverebbe a uscirne.
+    ///
+    /// Il recinto è qui e in nessun altro posto: il plugin nomina blob, non
+    /// path del filesystem, e non ha modo di sapere dove sia la radice del
+    /// vault. `rel` vuoto è la radice stessa (serve a `data_list`).
+    fn plugin_data_path(
+        &self,
+        plugin: &str,
+        rel: &str,
+    ) -> std::result::Result<Utf8PathBuf, PluginError> {
+        let denied = |why: &str| PluginError::PermissionDenied(format!("`{rel}`: {why}"));
+        if !is_safe_component(plugin) {
+            return Err(PluginError::PermissionDenied(format!(
+                "id di plugin non utilizzabile come spazio dati: `{plugin}`"
+            )));
+        }
+        let mut path = self.plugin_data_root(plugin);
+        if rel.is_empty() {
+            return Ok(path);
+        }
+        // I separatori sono `/` e basta: un `\` su Windows sarebbe un
+        // separatore, e qui deve restare un carattere qualunque — cioè un nome
+        // di file illegale, non una via d'uscita.
+        if rel.contains('\\') {
+            return Err(denied("i separatori di path sono `/`"));
+        }
+        for comp in rel.split('/') {
+            if !is_safe_component(comp) {
+                return Err(denied("path assoluti e risalite non sono ammessi"));
+            }
+            path.push(comp);
+        }
+        Ok(path)
+    }
+}
+
+/// La validazione del confine di fiducia della UI, in un posto solo.
+///
+/// Da un provider fidato passa tutto; da uno non fidato l'albero deve essere
+/// interamente dichiarativo. La funzione è banale **di proposito**: il valore non
+/// è nell'algoritmo (sta in [`UiNode::validate_untrusted`]), è nel fatto che
+/// esista un unico varco attraverso cui gli alberi entrano.
+fn guard_ui(trust: Trust, tree: &UiNode) -> std::result::Result<(), PluginError> {
+    match trust {
+        Trust::Trusted => Ok(()),
+        Trust::Untrusted => tree.validate_untrusted(),
+    }
+}
+
+/// Un componente di path che un plugin può nominare: non vuoto, non `.`, non
+/// `..`, senza separatori e senza il `:` delle lettere di unità Windows.
+fn is_safe_component(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains(':')
+}
+
+/// Elenca ricorsivamente i file sotto `dir`, come path relativi a `root`.
+fn collect_data_files(root: &Utf8Path, dir: &Utf8Path, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        // Una cartella che non c'è è una lista vuota, non un errore: chi
+        // interroga uno storage vuoto non sta sbagliando niente.
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(path) = Utf8PathBuf::from_path_buf(entry.path()) else {
+            continue; // path non UTF-8: non è nominabile dal contratto
+        };
+        if path.is_dir() {
+            collect_data_files(root, &path, out);
+        } else if let Some(rel) = path.strip_prefix(root).ok().map(Utf8Path::as_str) {
+            out.push(rel.replace('\\', "/"));
+        }
+    }
 }
 
 /// L'[`HostApi`] del kernel per gli handler fidati: chiamate dirette, costo
@@ -815,6 +1171,8 @@ impl Workspace {
 /// plugin — vedi `docs/architecture/plugin-boundary.md`.
 struct KernelHost<'a> {
     ws: &'a mut Workspace,
+    /// Chi sta usando queste capacità: determina lo spazio dati `data_*`.
+    plugin: &'a str,
 }
 
 impl HostApi for KernelHost<'_> {
@@ -828,6 +1186,10 @@ impl HostApi for KernelHost<'_> {
         self.ws
             .write_document(id, source)
             .map_err(|e| PluginError::Internal(e.to_string()))
+    }
+
+    fn list_documents(&self) -> std::result::Result<Vec<DocId>, PluginError> {
+        Ok(self.ws.documents())
     }
 
     fn emit(&mut self, event: Event) {
@@ -847,6 +1209,59 @@ impl HostApi for KernelHost<'_> {
 
     fn storage_set(&mut self, key: &str, value: serde_json::Value) {
         self.ws.storage.insert(key.to_string(), value);
+    }
+
+    fn data_read(&self, path: &str) -> std::result::Result<Option<Vec<u8>>, PluginError> {
+        let path = self.data_blob(path)?;
+        match std::fs::read(&path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            // Mancare non è un errore: chi legge uno store vuoto lo scopre così.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(PluginError::Internal(format!("{path}: {e}"))),
+        }
+    }
+
+    fn data_write(&mut self, path: &str, bytes: &[u8]) -> std::result::Result<(), PluginError> {
+        let path = self.data_blob(path)?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| PluginError::Internal(format!("{parent}: {e}")))?;
+        }
+        std::fs::write(&path, bytes).map_err(|e| PluginError::Internal(format!("{path}: {e}")))
+    }
+
+    fn data_remove(&mut self, path: &str) -> std::result::Result<(), PluginError> {
+        let path = self.data_blob(path)?;
+        match std::fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            // Idempotente: cancellare ciò che non c'è è già il risultato voluto.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(PluginError::Internal(format!("{path}: {e}"))),
+        }
+    }
+
+    fn data_list(&self, prefix: &str) -> std::result::Result<Vec<String>, PluginError> {
+        let root = self.ws.plugin_data_root(self.plugin);
+        let dir = self.ws.plugin_data_path(self.plugin, prefix)?;
+        let mut out = Vec::new();
+        collect_data_files(&root, &dir, &mut out);
+        out.sort_unstable();
+        Ok(out)
+    }
+
+    fn now_unix_millis(&self) -> u64 {
+        crate::time::now_unix_millis()
+    }
+}
+
+impl KernelHost<'_> {
+    /// Path assoluto di un blob: come [`Workspace::plugin_data_path`], ma il
+    /// nome vuoto non è la radice — è una richiesta malformata.
+    fn data_blob(&self, rel: &str) -> std::result::Result<Utf8PathBuf, PluginError> {
+        if rel.is_empty() {
+            return Err(PluginError::BadArgs("nome del blob vuoto".into()));
+        }
+        self.ws.plugin_data_path(self.plugin, rel)
     }
 }
 

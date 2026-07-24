@@ -48,11 +48,25 @@ componenti `wasm32-wasip2` compilati con `cargo component`.
 
 ### Test di conformità abi↔WIT
 
-- Un test che genera (o confronta) i tipi WIT a partire dai tipi Rust e fallisce se
-  divergono: nomi, forma dei record/variant, cardinalità. Approcci possibili:
-  `wit-bindgen` sui tipi + confronto strutturale, oppure round-trip di valori
-  campione serde↔WIT-values. La scelta esatta è parte del lavoro M4; il requisito è
-  che **il CI rompa** se `fubmd-abi` e `wit/` divergono.
+**È fatta** (vedi [todo.md](../todo.md), punti 1–2 del secondo giro, e
+[wit/README.md](../../wit/README.md)): il test parsa `abi.wit` con `wit-parser` e
+confronta nelle due direzioni — contratto morto incluso — **nomi e tipi**: campi
+dei record in ordine, payload dei casi di variant, destinazioni degli alias,
+firme complete delle funzioni, ed elisione di `host`. I tipi attesi non sono
+scritti a mano: si deducono dai tipi Rust (`wit(&campo)` sul campo destrutturato,
+`WitFn` sul puntatore a funzione, che è un cast del metodo del trait), quindi una
+divergenza di forma **non compila** — la proprietà che si voleva da `wit-bindgen`
++ `From`/`Into`, senza generare codice. Ha il proprio test del test (quattordici
+mutazioni) e gira in CI.
+
+Resta a M4, sulla conformità:
+
+- rivalutare se i valori JSON liberi (`attrs`, `args`, storage) restano
+  `type json = string` al freeze (vedi "Punto di attenzione noto" in
+  [traits.md](../architecture/traits.md));
+- il tooling continua a vivere al confine, **mai** fra le dipendenze normali di
+  `fubmd-abi`/`fubmd-kernel` (`wit-parser` è una dev-dependency, che l'invariante
+  non tocca).
 
 ### Primo plugin nativo (`Plugin`/`HostApi`)
 
@@ -69,6 +83,14 @@ componenti `wasm32-wasip2` compilati con `cargo component`.
   nativo dovrebbe esercitare anche un job end-to-end.
 - Valore: mette alla prova il confine **prima** di aggiungere WASM. Se `HostApi` è
   scomoda, si corregge qui (ultimo momento prima del freeze duro per M5).
+- Un anticipo lo ha già dato il **versioning**, che è un `EventHandler` scritto
+  con le sole capacità di un plugin: ha fatto emergere che l'`HostApi` non
+  bastava a tenere uno store su disco né a sapere l'ora, e il contratto è stato
+  allargato di conseguenza (`data_*`, `now_unix_millis`, `list_documents` —
+  vedi [../architecture/plugin-boundary.md](../architecture/plugin-boundary.md)).
+  Resta da decidere **qui** la stessa domanda per `IndexProvider`, le cui firme
+  non portano un host: `SearchIndex` scrive ancora con `std::fs`, e un indice di
+  terzi a M5 non potrebbe.
 
 ## Trait/API coinvolti
 
