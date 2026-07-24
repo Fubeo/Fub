@@ -49,7 +49,7 @@ use crate::bus::EventBus;
 use crate::error::{KernelError, Result};
 use crate::graph::{normalize, strip_ext, LinkGraph};
 use crate::registry::FormatRegistry;
-use crate::vault::Vault;
+use crate::vault::{TrashEntry, Vault};
 
 /// Come il `Workspace` tiene aggiornato il grafo dopo una modifica.
 ///
@@ -68,6 +68,10 @@ pub enum GraphUpdate {
 /// troncamento NON è silenzioso: emette [`Event::Overflow`] (bus + handler),
 /// così chi deriva stato dagli eventi sa di dover riconciliare da zero.
 const DISPATCH_BUDGET: usize = 1024;
+
+/// Nome di una nota nuova a cui nessuno ne ha dato uno (D3). L'utente la
+/// rinomina subito: è il motivo per cui non vale la pena essere più creativi.
+const UNTITLED: &str = "Senza titolo";
 
 pub struct Workspace {
     vault: Vault,
@@ -288,6 +292,141 @@ impl Workspace {
             self.emit_event(Event::IndexUpdated);
             self.dispatch_pending();
         }
+    }
+
+    /// Crea una nota vuota e restituisce il suo [`DocId`].
+    ///
+    /// Senza `name` nasce `Senza titolo` nella radice — e se il nome è già
+    /// preso, `Senza titolo 1`, `2`, … (D3): l'utente la rinomina subito, con
+    /// il rename che i link se li porta dietro. Con `name` è il flusso "crea
+    /// nota da link non risolto": il nome arriva dal wikilink, e una collisione
+    /// è un errore, non un nome da aggiustare in silenzio — se quel path
+    /// esistesse, il link non sarebbe stato non risolto.
+    ///
+    /// Il nome libero si calcola qui dentro, dove il workspace è preso in
+    /// esclusiva: cercarlo dal chiamante e poi scrivere sarebbe una corsa fra
+    /// la domanda e la risposta.
+    pub fn create_note(&mut self, name: Option<&str>) -> Result<DocId> {
+        let id = match name {
+            Some(name) => {
+                let id = self.new_note_id(name)?;
+                if self.models.contains_key(&id) || self.vault.exists(&id) {
+                    return Err(KernelError::AlreadyExists(id.to_string()));
+                }
+                id
+            }
+            None => {
+                let ext = self
+                    .registry
+                    .default_extension()
+                    .ok_or(KernelError::NoDefaultFormat)?;
+                (0u32..)
+                    .map(|n| match n {
+                        0 => DocId::new(format!("{UNTITLED}.{ext}")),
+                        n => DocId::new(format!("{UNTITLED} {n}.{ext}")),
+                    })
+                    .find(|id| !self.models.contains_key(id) && !self.vault.exists(id))
+                    .expect("la sequenza dei candidati è infinita")
+            }
+        };
+        // Una nota nuova è una scrittura come le altre: grafo, indici ed eventi
+        // la vedono nascere per la via normale.
+        self.write_document(&id, "")?;
+        Ok(id)
+    }
+
+    /// Il [`DocId`] di una nota che nasce col nome dato: separatori normalizzati
+    /// e, se il nome non porta già un'estensione gestita, quella di default.
+    fn new_note_id(&self, name: &str) -> Result<DocId> {
+        let normalizzato = name.replace('\\', "/");
+        let pulito = normalizzato.trim().trim_start_matches('/').trim_end();
+        if pulito.is_empty() || pulito.split('/').any(|c| c == ".." || c.is_empty()) {
+            return Err(KernelError::BadName(name.to_string()));
+        }
+        let id = DocId::new(pulito);
+        let ha_estensione = extension_of(&id)
+            .is_some_and(|ext| self.registry.provider_for_ext(&ext).is_some());
+        if ha_estensione {
+            return Ok(id);
+        }
+        let ext = self
+            .registry
+            .default_extension()
+            .ok_or(KernelError::NoDefaultFormat)?;
+        Ok(DocId::new(format!("{pulito}.{ext}")))
+    }
+
+    // --- cestino -----------------------------------------------------------
+
+    /// Cancella un documento **spostandolo nel cestino** del vault, e
+    /// restituisce il [`DocId`] che vi ha assunto.
+    ///
+    /// È il delete dell'app, ed è un metodo a sé: [`remove_document`] è il
+    /// percorso del *watcher*, che reagisce a un file già sparito dal disco e
+    /// non ha nulla da cestinare. Qui il file c'è, e viene spostato prima che i
+    /// modelli lo dimentichino — se lo spostamento fallisce, il workspace non
+    /// si è mosso e la nota è ancora dov'era.
+    ///
+    /// Modelli, grafo, indici ed evento sono esattamente il lavoro di
+    /// [`remove_document`]: un secondo percorso di rimozione da tenere allineato
+    /// sarebbe un secondo modo di divergere.
+    ///
+    /// [`remove_document`]: Workspace::remove_document
+    pub fn delete_document(&mut self, id: &DocId) -> Result<DocId> {
+        if !self.models.contains_key(id) {
+            return Err(KernelError::NotFound(id.to_string()));
+        }
+        let trashed = self.vault.trash(id)?;
+        self.remove_document(id);
+        Ok(trashed)
+    }
+
+    /// Il contenuto del cestino, dal più recente al più vecchio.
+    pub fn list_trash(&self) -> Result<Vec<TrashEntry>> {
+        self.vault.list_trash()
+    }
+
+    /// Ripristina una voce del cestino e restituisce il [`DocId`] con cui è
+    /// tornata nel vault: il nome originale nella radice, oppure `to` se il
+    /// chiamante ne ha scelto un altro (è il caso in cui il path è di nuovo
+    /// occupato e l'app ha chiesto all'utente).
+    ///
+    /// Il ripristino è una **scrittura normale** (D8): passa da
+    /// [`write_document`], quindi da parse, grafo, indici ed eventi come
+    /// qualunque altra modifica. Nessun percorso speciale da tenere coerente —
+    /// ed è anche il motivo per cui il ripristino genera a sua volta uno
+    /// snapshot di versione, cioè è annullabile.
+    ///
+    /// [`write_document`]: Workspace::write_document
+    pub fn restore_from_trash(&mut self, trash_id: &DocId, to: Option<DocId>) -> Result<DocId> {
+        let entry = self
+            .vault
+            .list_trash()?
+            .into_iter()
+            .find(|e| &e.id == trash_id)
+            .ok_or_else(|| KernelError::NotFound(trash_id.to_string()))?;
+        let target = to.unwrap_or(entry.original);
+        if self.models.contains_key(&target) || self.vault.exists(&target) {
+            return Err(KernelError::AlreadyExists(target.to_string()));
+        }
+        let ext = extension_of(&target).unwrap_or_default();
+        if self.registry.provider_for_ext(&ext).is_none() {
+            return Err(KernelError::NoProvider(ext));
+        }
+
+        let source = self.vault.read(trash_id)?;
+        self.write_document(&target, &source)?;
+        // La copia nel cestino se ne va per ultima: se la cancellazione
+        // fallisce restano due copie della nota, il che è un fastidio. Fare il
+        // contrario significherebbe rischiare di non averne nessuna.
+        self.vault.remove_trashed(trash_id)?;
+        Ok(target)
+    }
+
+    /// Svuota il cestino. Restituisce quante voci ha cancellato: da qui in poi
+    /// non sono più recuperabili, e chi chiama deve poterlo dire.
+    pub fn empty_trash(&mut self) -> Result<usize> {
+        self.vault.empty_trash()
     }
 
     /// Rinomina/sposta un documento **preservando l'identità**: file sul disco,
