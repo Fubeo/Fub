@@ -34,9 +34,9 @@ pub use model::{
     Block, DocId, DocumentModel, Frontmatter, Heading, Inline, Link, LinkTarget, Span, Tag,
 };
 pub use traits::{
-    BacklinkRef, CommandProvider, CommandSpec, DocumentMetadata, EventHandler, FullTextScope,
-    GraphDirection, HealthCheckKind, HealthIssue, HostApi, IndexProvider, IndexQuery,
-    IndexResult, NeighborRef, Pagination, PaginatedResult, Plugin, PluginManifest, PropertyValue,
-    SearchHit, ViewProvider, ViewSpec,
+    BacklinkRef, CommandProvider, CommandSpec, DocumentProperties, EventHandler, HealthCheck,
+    HealthIssue, HostApi, IndexProvider, IndexQuery, IndexResult, LinkDirection, NeighborRef, Page,
+    Paged, Plugin, PluginManifest, PropertyCount, PropertyEntry, PropertyFilter, PropertySort,
+    PropertyTest, SearchHit, SearchScope, ViewProvider, ViewSpec,
 };
 pub use ui::{ActionId, UiAction, UiNode, ViewUpdate};
