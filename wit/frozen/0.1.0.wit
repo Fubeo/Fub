@@ -1,0 +1,745 @@
+// Contratto WIT che rispecchia `fubmd-abi`. VIVO da M2, congelato a M4.
+//
+// Regola d'oro: ogni tipo che attraversa una firma di trait è un record/variant/
+// enum WIT. I valori JSON liberi (frontmatter, attrs, args, storage) passano come
+// stringa JSON (`type json = string`), scelta deliberata per preservare l'escape
+// hatch. Vedi docs/architecture/traits.md per la tabella di mapping.
+//
+// ALBERI RICORSIVI — WIT non ammette tipi ricorsivi, e `Block`, `Inline`,
+// `UiNode` lo sono. Al confine viaggiano come ARENA: una lista piatta di nodi
+// più indici `u32` (`block-ref`, `inline-ref`, `ui-ref`) al posto dei
+// riferimenti diretti. I tipi Rust nativi restano alberi veri; la conversione
+// albero↔arena è `fubmd_abi::arena` (con round-trip sotto test), e il proxy
+// WASM di M5 la chiamerà invece di riscriverla. Decisione e motivazioni in
+// docs/architecture/traits.md, "Alberi ricorsivi al confine".
+//
+// KEYWORD WIT — `list`, `result` e `from` sono parole chiave del linguaggio:
+// dove sono nomi di variante o di campo compaiono con l'escape `%`. È solo
+// sintassi: l'identificatore dichiarato resta `list`/`result`/`from`, e i tipi
+// Rust non cambiano.
+//
+// HOST-API — `host-api` è IMPORTATO dal world: le sue funzioni non compaiono
+// come parametro di nessun'altra funzione, anche là dove il metodo Rust
+// corrispondente prende un `&mut dyn HostApi`. Il test di conformità verifica
+// l'elisione, non la assume.
+//
+// Stato conformità: `crates/fubmd-abi/tests/wit_conformance.rs` PARSA questo
+// file con `wit-parser` e confronta con `fubmd-abi`, nelle due direzioni, i
+// nomi *e i tipi*: campi dei record (in ordine), payload dei casi di variant,
+// destinazioni degli alias, firme complete delle funzioni. Un WIT invalido =
+// test rosso.
+
+package fubmd:abi@0.1.0;
+
+/// JSON serializzato come stringa: frontmatter, `attrs` dell'escape hatch,
+/// argomenti dei comandi, storage dei plugin.
+interface json {
+    type json = string;
+}
+
+/// Il modello di documento comune e agnostico rispetto al formato.
+interface model {
+    use json.{json};
+
+    /// Path relativo al vault, separatori `/`, estensione inclusa.
+    type doc-id = string;
+
+    /// Intervallo [start, end) in byte sulla sorgente.
+    ///
+    /// Lato Rust i campi sono `usize` (indicizzano `&str` in memoria); qui sono
+    /// `u64` perché il confine deve avere una larghezza fissa. Su wasm32
+    /// `usize` è a 32 bit: usize→u64 è sempre lecito, u64→usize passa da una
+    /// conversione controllata nel proxy (un documento più grande di 4 GiB non
+    /// entrerebbe comunque nella memoria di un modulo wasm32).
+    record span {
+        start: u64,
+        end: u64,
+    }
+
+    /// Metadati del documento (frontmatter proiettato su JSON).
+    type frontmatter = json;
+
+    /// Un heading estratto (outline e link a heading).
+    record heading {
+        level: u8,
+        text: string,
+        slug: string,
+        span: span,
+    }
+
+    /// Un tag `#foo` / `#foo/bar` estratto.
+    record tag {
+        name: string,
+        span: span,
+    }
+
+    /// Un'ancora di blocco esplicita (`^abc123`). `span` è il blocco intero
+    /// (ciò che un embed ritaglia), `marker` il solo token (ciò che si toglie
+    /// esportando). `id` è canonico: `fubmd_abi::model::canonical_anchor`.
+    record anchor {
+        id: string,
+        span: span,
+        marker: span,
+    }
+
+    /// Intento di link non risolto; la risoluzione a doc-id è del kernel.
+    /// L'embed NON è qui: incorporare è un fatto del riferimento, non del
+    /// bersaglio (`link.embed`), e la stessa nota si può linkare e incorporare.
+    record link-target-wiki {
+        page: string,
+        heading: option<string>,
+        block: option<string>,
+    }
+    variant link-target {
+        wiki(link-target-wiki),
+        url(string),
+        path(string),
+    }
+
+    /// Un link estratto, piatto, con span e contesto per i backlink.
+    record link {
+        target: link-target,
+        embed: bool,
+        span: span,
+        context: option<string>,
+    }
+
+    /// Il valore di una proprietà del frontmatter, normalizzato: senza, ogni
+    /// consumatore reinventerebbe il parsing delle date. La verità grezza resta
+    /// `frontmatter` (JSON); questa è la sua lettura.
+    record property-date {
+        year: s32,
+        month: u8,
+        day: u8,
+        time: option<property-time>,
+    }
+    /// Fuso COME ERA SCRITTO: `offset-minutes` assente = orario senza fuso,
+    /// che il modello non indovina (il fuso dell'utente è una capacità).
+    record property-time {
+        hour: u8,
+        minute: u8,
+        second: u8,
+        offset-minutes: option<s16>,
+    }
+    /// La voce di un elenco: `property-value` meno la lista. La lista di liste
+    /// non è esprimibile al confine (WIT non ha tipi ricorsivi) e cade in
+    /// `unknown`, che è JSON e quindi non perde niente.
+    variant property-scalar {
+        empty,
+        text(string),
+        number(f64),
+        %bool(bool),
+        date(property-date),
+        link(link-target),
+        unknown(json),
+    }
+    variant property-value {
+        /// `chiave:` senza valore. Diverso da chiave assente.
+        empty,
+        text(string),
+        number(f64),
+        %bool(bool),
+        date(property-date),
+        /// Una relazione: `autore: "[[Mario Rossi]]"`.
+        link(link-target),
+        %list(list<property-scalar>),
+        /// Ciò che non si normalizza (oggetti annidati): il JSON com'è.
+        unknown(json),
+    }
+
+    // --- albero a blocchi / inline, come arena piatta -------------------------
+    //
+    // `Vec<Inline>` diventa `list<inline-ref>`, `Vec<Block>` diventa
+    // `list<block-ref>`: i nodi veri stanno tutti in `document-tree`.
+
+    /// Indice in `document-tree.inlines`. Fuori range = modello malformato.
+    type inline-ref = u32;
+    /// Indice in `document-tree.blocks`. Fuori range = modello malformato.
+    type block-ref = u32;
+
+    record inline-link {
+        target: link-target,
+        label: option<list<inline-ref>>,
+        embed: bool,
+        span: span,
+    }
+    record inline-tag-ref {
+        name: string,
+        span: span,
+    }
+    record inline-custom {
+        custom-kind: string,
+        attrs: json,
+        span: span,
+    }
+    variant inline {
+        text(string),
+        emph(list<inline-ref>),
+        strong(list<inline-ref>),
+        code(string),
+        link(inline-link),
+        tag-ref(inline-tag-ref),
+        custom(inline-custom),
+    }
+
+    // Ogni blocco porta un `anchor`: per un heading è lo slug generato dal
+    // testo (`heading-slug`), per gli altri l'id esplicito `^abc123` scritto in
+    // coda (`canonical-anchor`). È ciò che rende indirizzabile un pezzo di
+    // documento — link a blocco, embed di blocco, deep link, diff a blocchi.
+
+    record block-heading {
+        level: u8,
+        inlines: list<inline-ref>,
+        anchor: option<string>,
+        span: span,
+    }
+    record block-paragraph {
+        inlines: list<inline-ref>,
+        anchor: option<string>,
+        span: span,
+    }
+    /// Il marcatore di una task: cosa c'è fra le parentesi (`none` = `[ ]`) e
+    /// DOVE. Lo span è quello del SIMBOLO (`[ ]` → lo spazio, `[x]` → la `x`):
+    /// spuntare è la sostituzione di un carattere, non una riscrittura.
+    /// Un carattere e non un booleano: gli stati personalizzati (`[/]`, `[-]`,
+    /// `[>]`) sono una richiesta esplicita del prodotto e nascono tutti qui.
+    record task-marker {
+        symbol: option<char>,
+        span: span,
+    }
+    /// Una voce di lista. Non è una `list<block-ref>` nuda perché una voce PUÒ
+    /// essere una task, e una task list rappresentata come lista di paragrafi
+    /// obbliga ogni consumatore a ricominciare dal parsing del testo.
+    record list-item {
+        blocks: list<block-ref>,
+        task: option<task-marker>,
+        span: span,
+    }
+    record block-list {
+        ordered: bool,
+        items: list<list-item>,
+        anchor: option<string>,
+        span: span,
+    }
+    record block-code-block {
+        lang: option<string>,
+        code: string,
+        anchor: option<string>,
+        span: span,
+    }
+    record block-quote {
+        blocks: list<block-ref>,
+        anchor: option<string>,
+        span: span,
+    }
+    record block-thematic-break {
+        anchor: option<string>,
+        span: span,
+    }
+    /// Escape hatch: callout, math, footnote, definition list. I `custom-kind`
+    /// condivisi stanno in `fubmd_abi::model::custom_kind` e nella tabella di
+    /// docs/architecture/data-model.md.
+    record block-custom {
+        custom-kind: string,
+        attrs: json,
+        blocks: list<block-ref>,
+        anchor: option<string>,
+        span: span,
+    }
+    /// Una cella porta INLINE, non blocchi: è la ragione per cui la tabella non
+    /// stava dentro `block-custom` (che porta solo blocchi) e degenerava in
+    /// `custom("table")` di `custom("block")` indistinguibili.
+    record table-cell {
+        inlines: list<inline-ref>,
+        span: span,
+    }
+    record table-row {
+        cells: list<table-cell>,
+    }
+    enum column-align { none, left, center, right }
+    /// L'unica delle tre candidate promossa a variante: chi la consuma è
+    /// trasversale al formato (database su file, CSV/JSON, Pandoc/Typst,
+    /// stampa, chunking) e ha bisogno di righe, celle e allineamento come tipo.
+    record block-table {
+        head: option<table-row>,
+        rows: list<table-row>,
+        /// Per colonna, in ordine; può essere più corta delle righe.
+        align: list<column-align>,
+        anchor: option<string>,
+        span: span,
+    }
+    variant block {
+        heading(block-heading),
+        paragraph(block-paragraph),
+        %list(block-list),
+        code-block(block-code-block),
+        quote(block-quote),
+        thematic-break(block-thematic-break),
+        custom(block-custom),
+        table(block-table),
+    }
+
+    /// Il corpo del documento: arena dei nodi + radici in ordine di lettura.
+    /// Lato Rust è `Vec<Block>` (albero); qui è appiattito.
+    record document-tree {
+        blocks: list<block>,
+        inlines: list<inline>,
+        roots: list<block-ref>,
+    }
+
+    /// Il documento parsato nel modello comune.
+    record document-model {
+        id: doc-id,
+        frontmatter: frontmatter,
+        body: document-tree,
+        outline: list<heading>,
+        links: list<link>,
+        tags: list<tag>,
+        /// Ancore di blocco esplicite, piatte: è così che il kernel risolve un
+        /// `[[Nota#^blocco]]` senza camminare l'albero. Le ancore degli heading
+        /// NON stanno qui: sono lo `slug` di `heading` in `outline`, perché
+        /// `#titolo` e `#^blocco` sono due sintassi e due spazi di nomi diversi.
+        anchors: list<anchor>,
+        text: string,
+    }
+}
+
+/// `FormatProvider`: come si comporta un formato di documento.
+interface format {
+    use json.{json};
+    use model.{document-model};
+
+    record format-descriptor {
+        id: string,
+        name: string,
+        extensions: list<string>,
+    }
+    record format-capabilities {
+        wikilinks: bool,
+        tags: bool,
+        frontmatter: bool,
+        callouts: bool,
+        embeds: bool,
+    }
+    record parse-context {
+        doc-id: string,
+        parse-tags: bool,
+        parse-wikilinks: bool,
+    }
+    record render-options {
+        wikilinks-as-data-attrs: bool,
+    }
+    variant format-error {
+        parse(string),
+        render(string),
+        serialize(string),
+        unsupported(string),
+    }
+
+    descriptor: func() -> format-descriptor;
+    capabilities: func() -> format-capabilities;
+    parse: func(source: string, ctx: parse-context) -> result<document-model, format-error>;
+    render-html: func(model: document-model, opts: render-options) -> result<string, format-error>;
+    /// Generazione, non round-trip: la fonte di verità di un documento
+    /// esistente è la sorgente; il kernel non riscrive mai un file da qui.
+    serialize: func(model: document-model) -> result<string, format-error>;
+}
+
+/// Protocollo di UI dichiarativa (`UiNode`).
+interface ui {
+    use json.{json};
+    use model.{span};
+
+    type action-id = string;
+
+    enum axis { row, column }
+    enum intent { neutral, primary, danger }
+
+    /// Indice in `ui-tree.nodes`. Fuori range = albero malformato.
+    type ui-ref = u32;
+
+    record ui-stack {
+        dir: axis,
+        gap: u8,
+        children: list<ui-ref>,
+    }
+    record ui-heading {
+        level: u8,
+        content: string,
+    }
+    record ui-list-item {
+        title: string,
+        subtitle: option<string>,
+        action: option<action-id>,
+    }
+    record ui-button {
+        label: string,
+        intent: intent,
+        action: action-id,
+    }
+    record ui-web-view {
+        url: string,
+        height: u32,
+    }
+    variant ui-node {
+        stack(ui-stack),
+        text(string),
+        heading(ui-heading),
+        %list(list<ui-ref>),
+        list-item(ui-list-item),
+        button(ui-button),
+        /// SOLO codice fidato: l'host rifiuta `html`/`web-view` dai plugin
+        /// (UiNode::validate_untrusted) — un plugin sandboxato non deve poter
+        /// iniettare contenuto attivo nella webview principale.
+        html(string),
+        web-view(ui-web-view),
+    }
+
+    /// Arena dell'albero UI: `root` indicizza `nodes`. Lato Rust è un
+    /// `UiNode` (albero); qui è appiattito, stessa scelta di `document-tree`.
+    record ui-tree {
+        nodes: list<ui-node>,
+        root: ui-ref,
+    }
+
+    record ui-action {
+        action: action-id,
+        payload: json,
+    }
+    record view-update-reveal {
+        doc-id: string,
+        span: span,
+    }
+    /// Varco di estensione degli intenti, con namespace (`ns` = plugin id).
+    record view-update-custom {
+        ns: string,
+        payload: json,
+    }
+    variant view-update {
+        replace(ui-tree),
+        none,
+        navigate(string),
+        /// Apri (se serve) e porta la vista su un intervallo del documento:
+        /// `span` è in byte UTF-8, chi disegna lo mappa sull'editor. Usato
+        /// dall'outline per saltare a un heading.
+        reveal(view-update-reveal),
+        /// Esegui una ricerca e mostrane i risultati (usato dal pannello tag).
+        run-search(string),
+        /// Intento che il protocollo non prevede: la shell che non riconosce
+        /// `ns` NON FA NULLA (degrado garbato, come gli altri `custom`). Gli
+        /// intenti nuovi nascono qui e vengono promossi a varianti proprie
+        /// solo se universali — è ciò che tiene l'enum chiudibile al freeze.
+        custom(view-update-custom),
+    }
+}
+
+/// Job: il varco per il lavoro lungo. Le chiamate dei trait sono sincrone e
+/// brevi (a M5 una deadline le tronca); rete e calcolo pesante passano da un
+/// job, eseguito dall'host FUORI dal giro sincrono del kernel. Dentro al job
+/// non c'è host-api: input nel payload, output nel risultato.
+interface jobs {
+    use json.{json};
+
+    /// Identità di un job lanciato: chi lo lancia riconosce il proprio esito
+    /// nell'evento `job-done`.
+    type job-id = u64;
+
+    /// Richiesta di lavoro in background: `job` è il nome dell'entry point
+    /// del plugin (`run-job`), `payload` porta tutto l'input necessario.
+    record job-spec {
+        job: string,
+        payload: json,
+    }
+}
+
+/// Eventi del ciclo di vita del vault.
+interface events {
+    use json.{json};
+    use model.{doc-id};
+    use jobs.{job-id};
+    use errors.{plugin-error};
+
+    record event-document-changed { id: doc-id }
+    record event-document-removed { id: doc-id }
+    /// L'identità È il path: chi tiene stato per-documento migra la chiave,
+    /// non tratta il rename come remove+add. (`from` è keyword WIT: `%from`.)
+    record event-document-renamed { %from: doc-id, to: doc-id }
+    record event-vault-opened { root: string }
+    /// Varco di estensione: eventi dei plugin, topic namespaced
+    /// (`"<plugin-id>/<nome>"`).
+    record event-custom { topic: string, payload: json }
+    /// Esito di un job in background (vedi `host-api.spawn-job`): consegnato
+    /// sul giro sincrono normale, riconosciuto dal lanciatore tramite `id`.
+    record event-job-done {
+        id: job-id,
+        job: string,
+        %result: result<json, plugin-error>,
+    }
+    /// Coda eventi troncata (budget anti-ping-pong): `dropped` eventi persi.
+    /// Chi deriva stato dagli eventi deve riconciliare da zero. Mai silenzioso.
+    record event-overflow { dropped: u64 }
+    variant event {
+        vault-opened(event-vault-opened),
+        document-changed(event-document-changed),
+        document-removed(event-document-removed),
+        document-renamed(event-document-renamed),
+        index-updated,
+        job-done(event-job-done),
+        overflow(event-overflow),
+        custom(event-custom),
+    }
+
+    enum event-kind {
+        vault-opened,
+        document-changed,
+        document-removed,
+        document-renamed,
+        index-updated,
+        job-done,
+        overflow,
+        custom,
+    }
+    type event-mask = list<event-kind>;
+}
+
+/// Comandi.
+interface command {
+    use json.{json};
+    use errors.{plugin-error};
+
+    record command-spec {
+        id: string,
+        title: string,
+        keybinding: option<string>,
+    }
+    record command-outcome {
+        notify: option<string>,
+    }
+
+    commands: func() -> list<command-spec>;
+    invoke: func(command: string, args: json) -> result<command-outcome, plugin-error>;
+}
+
+/// Ricerca e backlink (`IndexProvider`).
+interface index {
+    use json.{json};
+    use model.{doc-id, document-model, span, heading};
+    use errors.{plugin-error};
+
+    record index-query-full-text {
+        query: string,
+        limit: u32,
+    }
+    /// Varco di estensione: query di provider di terzi, con namespace
+    /// (`ns` = plugin id). `ns` sconosciuto → `bad-args`.
+    record index-query-custom {
+        ns: string,
+        query: json,
+    }
+    variant index-query {
+        backlinks(doc-id),
+        full-text(index-query-full-text),
+        /// La struttura (heading) di un documento, servita dal kernel dai suoi
+        /// modelli: è come una view legge la struttura parsata senza avere un
+        /// `format-provider`. Documento inesistente → outline vuota.
+        outline(doc-id),
+        /// I tag dell'intero vault con la frequenza, serviti dal kernel dai
+        /// modelli. Senza argomenti: è un'aggregazione su tutto il vault.
+        tags,
+        custom(index-query-custom),
+    }
+    record backlink-ref {
+        source: doc-id,
+        context: option<string>,
+    }
+    record tag-count {
+        name: string,
+        count: u32,
+    }
+    /// `snippet` è testo semplice, mai markup: chi disegna lo inserisce come
+    /// testo. L'evidenziazione passa da `highlights`, intervalli in byte
+    /// DENTRO `snippet` (nessun varco di injection da un provider di terzi).
+    record search-hit {
+        doc: doc-id,
+        score: f32,
+        snippet: string,
+        highlights: list<span>,
+    }
+    variant index-result {
+        backlinks(list<backlink-ref>),
+        search(list<search-hit>),
+        outline(list<heading>),
+        tags(list<tag-count>),
+        custom(json),
+    }
+
+    /// Carica lo stato persistente: chiamata una volta, alla registrazione,
+    /// prima di qualunque alimentazione. È il punto in cui un indice di terzi
+    /// rilegge da `host-api.data-*` ciò che ha già visto — senza, un index
+    /// provider in WASM non potrebbe persistere nulla. `host-api` è importato
+    /// dal world: non compare fra i parametri.
+    activate: func() -> result<_, plugin-error>;
+    on-document-indexed: func(doc: document-model);
+    on-document-removed: func(id: doc-id);
+    /// Verità completa del vault: ciò che l'indice ha in più è morto.
+    /// Non è un rebuild — gli immutati non si reindicizzano.
+    reconcile: func(ids: list<doc-id>);
+    /// Punto di consistenza E di persistenza: al ritorno l'accettato è
+    /// visibile alle query e durevole (via `host-api.data-*`).
+    flush: func() -> result<_, plugin-error>;
+    query: func(query: index-query) -> result<index-result, plugin-error>;
+}
+
+/// View dichiarative (`ViewProvider`).
+interface view {
+    use ui.{ui-tree, ui-action, view-update};
+    use events.{event-mask};
+    use errors.{plugin-error};
+
+    enum view-placement { left-sidebar, right-sidebar, bottom }
+    record view-spec {
+        id: string,
+        title: string,
+        placement: view-placement,
+        /// Dichiarazione di interesse: gli eventi al cui arrivo la shell deve
+        /// ridisegnare la view. Vuota = nessun ridisegno event-driven (la
+        /// shell ridisegna comunque al cambio del documento attivo).
+        refresh: event-mask,
+    }
+
+    views: func() -> list<view-spec>;
+    render-view: func(view: string) -> result<ui-tree, plugin-error>;
+    on-action: func(view: string, action: ui-action) -> result<view-update, plugin-error>;
+}
+
+/// Errore prodotto da un plugin (nativo o WASM).
+interface errors {
+    variant plugin-error {
+        unknown-command(string),
+        unknown-view(string),
+        unknown-job(string),
+        bad-args(string),
+        permission-denied(string),
+        internal(string),
+    }
+}
+
+/// Capacità concesse dal kernel a un provider/plugin: l'unico varco col mondo.
+interface host-api {
+    use model.{doc-id};
+    use json.{json};
+    use events.{event};
+    use errors.{plugin-error};
+    use jobs.{job-id, job-spec};
+    use index.{index-query, index-result};
+
+    read-document: func(id: doc-id) -> result<string, plugin-error>;
+    write-document: func(id: doc-id, source: string) -> result<_, plugin-error>;
+    /// I documenti del vault, in ordine. Senza, `read-document` serve solo per
+    /// gli id che arrivano dagli eventi.
+    list-documents: func() -> result<list<doc-id>, plugin-error>;
+    emit: func(event: event);
+    /// Chiede l'esecuzione in background di un job (`plugin.run-job`).
+    /// Ritorna subito con l'identità; l'esito arriva come evento `job-done`.
+    spawn-job: func(spec: job-spec) -> result<job-id, plugin-error>;
+    /// Stato leggero e volatile del plugin (preferenze, cursori): vive in
+    /// memoria, non sopravvive alla chiusura. Per i dati che devono durare
+    /// c'è lo storage persistente qui sotto.
+    storage-get: func(key: string) -> option<json>;
+    storage-set: func(key: string, value: json);
+
+    // --- storage persistente per-plugin --------------------------------------
+    //
+    // Namespace `.fubmd-data/plugins/<plugin-id>/`, creato e imposto dall'host:
+    // il plugin nomina blob con path relativi, non tocca mai il filesystem né
+    // conosce la radice del vault. Percorsi assoluti, `..` e separatori di
+    // sistema → `permission-denied`. È la capacità che rende scrivibile uno
+    // store di snapshot (il versioning) da dentro il contratto.
+
+    /// Legge un blob persistente. Assente → `none`.
+    data-read: func(path: string) -> result<option<list<u8>>, plugin-error>;
+    /// Scrive (creando le directory intermedie) un blob persistente.
+    data-write: func(path: string, bytes: list<u8>) -> result<_, plugin-error>;
+    /// Cancella un blob. Assente → successo (idempotente).
+    data-remove: func(path: string) -> result<_, plugin-error>;
+    /// Elenca i blob sotto un prefisso, path relativi allo spazio del plugin,
+    /// ordinati. Prefisso inesistente → lista vuota.
+    data-list: func(prefix: string) -> result<list<string>, plugin-error>;
+
+    /// Orologio dell'host: millisecondi dall'epoca Unix. Un plugin non ha
+    /// accesso al tempo di sistema (WASI lo può negare, e in test serve
+    /// deterministico): il tempo è una capacità come le altre.
+    now-unix-millis: func() -> u64;
+
+    // --- interrogazione dell'indice e contesto della sessione ----------------
+    //
+    // Le due capacità che rendono un `view-provider` un vero provider e non un
+    // guscio riempito dall'app: interrogare il vault e sapere quale documento
+    // è aperto. Vedi docs/architecture/plugin-boundary.md, "Interrogazione e
+    // contesto".
+
+    /// Interroga gli indici del vault: backlink (serviti dal grafo) e ricerca
+    /// full-text (dai provider registrati), con la stessa semantica di dispatch
+    /// del kernel.
+    query-index: func(query: index-query) -> result<index-result, plugin-error>;
+    /// Il documento con il focus della sessione di editing, se ce n'è uno. Lo
+    /// imposta la shell; una view lo chiede quando ne ha bisogno. Non ha un
+    /// gemello che scrive: "quale nota guardo" è una scelta dell'utente
+    /// sull'app, non una capacità concessa a un plugin.
+    active-document: func() -> option<doc-id>;
+}
+
+/// Reazione agli eventi (`EventHandler`).
+interface event-handler {
+    use events.{event, event-mask};
+    use errors.{plugin-error};
+
+    subscribed: func() -> event-mask;
+    handle: func(event: event) -> result<_, plugin-error>;
+}
+
+/// Ciclo di vita del plugin + manifest e permessi.
+interface plugin {
+    use errors.{plugin-error};
+    use json.{json};
+
+    record plugin-permissions {
+        read-vault: bool,
+        write-vault: bool,
+        network: bool,
+        // Estensione prevista a M4 (vedi docs/architecture/plugin-boundary.md):
+        //   vault-scope: list<string>,
+    }
+    record plugin-manifest {
+        id: string,
+        name: string,
+        version: string,
+        /// La versione del contratto (`fubmd:abi@X.Y.Z`) contro cui il plugin
+        /// è scritto. Regola di caricamento (host): major diversa → rifiuto;
+        /// minor del plugin ≤ minor dell'host → accetto (post-freeze il
+        /// contratto cresce solo per aggiunta); minor maggiore → rifiuto.
+        /// Vedi `fubmd_abi::traits::abi_compatible`.
+        abi-version: string,
+        permissions: plugin-permissions,
+    }
+
+    manifest: func() -> plugin-manifest;
+    activate: func() -> result<_, plugin-error>;
+    deactivate: func() -> result<_, plugin-error>;
+    /// Corpo di un job (vedi `host-api.spawn-job`): eseguito fuori dal
+    /// kernel, senza host-api — input nel payload, output nel risultato.
+    run-job: func(job: string, payload: json) -> result<json, plugin-error>;
+}
+
+/// Il mondo di un plugin: importa le capacità del core, esporta i provider che
+/// implementa. Il kernel non distingue nativo da WASM.
+world plugin-world {
+    import host-api;
+
+    export plugin;
+    export format;
+    export command;
+    export view;
+    export index;
+    export event-handler;
+}

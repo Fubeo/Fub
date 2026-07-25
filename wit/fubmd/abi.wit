@@ -73,12 +73,22 @@ interface model {
         span: span,
     }
 
+    /// Un'ancora di blocco esplicita (`^abc123`). `span` è il blocco intero
+    /// (ciò che un embed ritaglia), `marker` il solo token (ciò che si toglie
+    /// esportando). `id` è canonico: `fubmd_abi::model::canonical_anchor`.
+    record anchor {
+        id: string,
+        span: span,
+        marker: span,
+    }
+
     /// Intento di link non risolto; la risoluzione a doc-id è del kernel.
+    /// L'embed NON è qui: incorporare è un fatto del riferimento, non del
+    /// bersaglio (`link.embed`), e la stessa nota si può linkare e incorporare.
     record link-target-wiki {
         page: string,
         heading: option<string>,
         block: option<string>,
-        embed: bool,
     }
     variant link-target {
         wiki(link-target-wiki),
@@ -89,8 +99,52 @@ interface model {
     /// Un link estratto, piatto, con span e contesto per i backlink.
     record link {
         target: link-target,
+        embed: bool,
         span: span,
         context: option<string>,
+    }
+
+    /// Il valore di una proprietà del frontmatter, normalizzato: senza, ogni
+    /// consumatore reinventerebbe il parsing delle date. La verità grezza resta
+    /// `frontmatter` (JSON); questa è la sua lettura.
+    record property-date {
+        year: s32,
+        month: u8,
+        day: u8,
+        time: option<property-time>,
+    }
+    /// Fuso COME ERA SCRITTO: `offset-minutes` assente = orario senza fuso,
+    /// che il modello non indovina (il fuso dell'utente è una capacità).
+    record property-time {
+        hour: u8,
+        minute: u8,
+        second: u8,
+        offset-minutes: option<s16>,
+    }
+    /// La voce di un elenco: `property-value` meno la lista. La lista di liste
+    /// non è esprimibile al confine (WIT non ha tipi ricorsivi) e cade in
+    /// `unknown`, che è JSON e quindi non perde niente.
+    variant property-scalar {
+        empty,
+        text(string),
+        number(f64),
+        %bool(bool),
+        date(property-date),
+        link(link-target),
+        unknown(json),
+    }
+    variant property-value {
+        /// `chiave:` senza valore. Diverso da chiave assente.
+        empty,
+        text(string),
+        number(f64),
+        %bool(bool),
+        date(property-date),
+        /// Una relazione: `autore: "[[Mario Rossi]]"`.
+        link(link-target),
+        %list(list<property-scalar>),
+        /// Ciò che non si normalizza (oggetti annidati): il JSON com'è.
+        unknown(json),
     }
 
     // --- albero a blocchi / inline, come arena piatta -------------------------
@@ -106,6 +160,7 @@ interface model {
     record inline-link {
         target: link-target,
         label: option<list<inline-ref>>,
+        embed: bool,
         span: span,
     }
     record inline-tag-ref {
@@ -127,34 +182,90 @@ interface model {
         custom(inline-custom),
     }
 
+    // Ogni blocco porta un `anchor`: per un heading è lo slug generato dal
+    // testo (`heading-slug`), per gli altri l'id esplicito `^abc123` scritto in
+    // coda (`canonical-anchor`). È ciò che rende indirizzabile un pezzo di
+    // documento — link a blocco, embed di blocco, deep link, diff a blocchi.
+
     record block-heading {
         level: u8,
         inlines: list<inline-ref>,
+        anchor: option<string>,
         span: span,
     }
     record block-paragraph {
         inlines: list<inline-ref>,
+        anchor: option<string>,
+        span: span,
+    }
+    /// Il marcatore di una task: cosa c'è fra le parentesi (`none` = `[ ]`) e
+    /// DOVE. Lo span è quello del SIMBOLO (`[ ]` → lo spazio, `[x]` → la `x`):
+    /// spuntare è la sostituzione di un carattere, non una riscrittura.
+    /// Un carattere e non un booleano: gli stati personalizzati (`[/]`, `[-]`,
+    /// `[>]`) sono una richiesta esplicita del prodotto e nascono tutti qui.
+    record task-marker {
+        symbol: option<char>,
+        span: span,
+    }
+    /// Una voce di lista. Non è una `list<block-ref>` nuda perché una voce PUÒ
+    /// essere una task, e una task list rappresentata come lista di paragrafi
+    /// obbliga ogni consumatore a ricominciare dal parsing del testo.
+    record list-item {
+        blocks: list<block-ref>,
+        task: option<task-marker>,
         span: span,
     }
     record block-list {
         ordered: bool,
-        items: list<list<block-ref>>,
+        items: list<list-item>,
+        anchor: option<string>,
         span: span,
     }
     record block-code-block {
         lang: option<string>,
         code: string,
+        anchor: option<string>,
         span: span,
     }
     record block-quote {
         blocks: list<block-ref>,
+        anchor: option<string>,
         span: span,
     }
-    /// Escape hatch: callout, math, tabelle, embed.
+    record block-thematic-break {
+        anchor: option<string>,
+        span: span,
+    }
+    /// Escape hatch: callout, math, footnote, definition list. I `custom-kind`
+    /// condivisi stanno in `fubmd_abi::model::custom_kind` e nella tabella di
+    /// docs/architecture/data-model.md.
     record block-custom {
         custom-kind: string,
         attrs: json,
         blocks: list<block-ref>,
+        anchor: option<string>,
+        span: span,
+    }
+    /// Una cella porta INLINE, non blocchi: è la ragione per cui la tabella non
+    /// stava dentro `block-custom` (che porta solo blocchi) e degenerava in
+    /// `custom("table")` di `custom("block")` indistinguibili.
+    record table-cell {
+        inlines: list<inline-ref>,
+        span: span,
+    }
+    record table-row {
+        cells: list<table-cell>,
+    }
+    enum column-align { none, left, center, right }
+    /// L'unica delle tre candidate promossa a variante: chi la consuma è
+    /// trasversale al formato (database su file, CSV/JSON, Pandoc/Typst,
+    /// stampa, chunking) e ha bisogno di righe, celle e allineamento come tipo.
+    record block-table {
+        head: option<table-row>,
+        rows: list<table-row>,
+        /// Per colonna, in ordine; può essere più corta delle righe.
+        align: list<column-align>,
+        anchor: option<string>,
         span: span,
     }
     variant block {
@@ -163,8 +274,9 @@ interface model {
         %list(block-list),
         code-block(block-code-block),
         quote(block-quote),
-        thematic-break(span),
+        thematic-break(block-thematic-break),
         custom(block-custom),
+        table(block-table),
     }
 
     /// Il corpo del documento: arena dei nodi + radici in ordine di lettura.
@@ -183,6 +295,11 @@ interface model {
         outline: list<heading>,
         links: list<link>,
         tags: list<tag>,
+        /// Ancore di blocco esplicite, piatte: è così che il kernel risolve un
+        /// `[[Nota#^blocco]]` senza camminare l'albero. Le ancore degli heading
+        /// NON stanno qui: sono lo `slug` di `heading` in `outline`, perché
+        /// `#titolo` e `#^blocco` sono due sintassi e due spazi di nomi diversi.
+        anchors: list<anchor>,
         text: string,
     }
 }
@@ -293,6 +410,11 @@ interface ui {
         doc-id: string,
         span: span,
     }
+    /// Varco di estensione degli intenti, con namespace (`ns` = plugin id).
+    record view-update-custom {
+        ns: string,
+        payload: json,
+    }
     variant view-update {
         replace(ui-tree),
         none,
@@ -303,6 +425,11 @@ interface ui {
         reveal(view-update-reveal),
         /// Esegui una ricerca e mostrane i risultati (usato dal pannello tag).
         run-search(string),
+        /// Intento che il protocollo non prevede: la shell che non riconosce
+        /// `ns` NON FA NULLA (degrado garbato, come gli altri `custom`). Gli
+        /// intenti nuovi nascono qui e vengono promossi a varianti proprie
+        /// solo se universali — è ciò che tiene l'enum chiudibile al freeze.
+        custom(view-update-custom),
     }
 }
 
@@ -466,6 +593,7 @@ interface index {
 /// View dichiarative (`ViewProvider`).
 interface view {
     use ui.{ui-tree, ui-action, view-update};
+    use events.{event-mask};
     use errors.{plugin-error};
 
     enum view-placement { left-sidebar, right-sidebar, bottom }
@@ -473,6 +601,10 @@ interface view {
         id: string,
         title: string,
         placement: view-placement,
+        /// Dichiarazione di interesse: gli eventi al cui arrivo la shell deve
+        /// ridisegnare la view. Vuota = nessun ridisegno event-driven (la
+        /// shell ridisegna comunque al cambio del documento attivo).
+        refresh: event-mask,
     }
 
     views: func() -> list<view-spec>;
@@ -582,6 +714,12 @@ interface plugin {
         id: string,
         name: string,
         version: string,
+        /// La versione del contratto (`fubmd:abi@X.Y.Z`) contro cui il plugin
+        /// è scritto. Regola di caricamento (host): major diversa → rifiuto;
+        /// minor del plugin ≤ minor dell'host → accetto (post-freeze il
+        /// contratto cresce solo per aggiunta); minor maggiore → rifiuto.
+        /// Vedi `fubmd_abi::traits::abi_compatible`.
+        abi-version: string,
         permissions: plugin-permissions,
     }
 

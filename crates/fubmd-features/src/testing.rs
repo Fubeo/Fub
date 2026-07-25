@@ -16,9 +16,7 @@ use std::sync::Mutex;
 
 use fubmd_abi::event::Event;
 use fubmd_abi::model::{DocId, Heading};
-use fubmd_abi::traits::{
-    BacklinkRef, HostApi, IndexQuery, IndexResult, JobId, JobSpec, TagCount,
-};
+use fubmd_abi::traits::{BacklinkRef, HostApi, IndexQuery, IndexResult, JobId, JobSpec, TagCount};
 use fubmd_abi::PluginError;
 
 /// Storage dei blob e dei documenti in memoria, più un orologio pilotabile.
@@ -51,6 +49,12 @@ impl MemoryHost {
     /// Sposta l'orologio in avanti di `ms`.
     pub fn avanza(&self, ms: u64) {
         self.now.fetch_add(ms, Ordering::Relaxed);
+    }
+
+    /// Sposta l'orologio **indietro** di `ms`: è ciò che fa NTP, un cambio di
+    /// fuso o una VM ripresa — e ciò contro cui il versioning deve difendersi.
+    pub fn arretra(&self, ms: u64) {
+        self.now.fetch_sub(ms, Ordering::Relaxed);
     }
 
     /// Aggiunge un documento al vault finto (stile builder).
@@ -91,7 +95,10 @@ impl MemoryHost {
                 context: None,
             })
             .collect();
-        self.backlinks.lock().unwrap().insert(target.to_string(), refs);
+        self.backlinks
+            .lock()
+            .unwrap()
+            .insert(target.to_string(), refs);
         self
     }
 
@@ -193,14 +200,22 @@ impl HostApi for MemoryHost {
             // Come il kernel: i backlink sono una risposta del grafo, qui
             // seminata a mano. Un target senza backlink è una lista vuota, non
             // un errore.
-            IndexQuery::Backlinks { target } => Ok(IndexResult::Backlinks(
-                self.backlinks
+            IndexQuery::Backlinks { target } => {
+                let items = self
+                    .backlinks
                     .lock()
                     .unwrap()
                     .get(target.as_str())
                     .cloned()
-                    .unwrap_or_default(),
-            )),
+                    .unwrap_or_default();
+                let total = items.len() as u32;
+                Ok(IndexResult::Backlinks(fubmd_abi::PaginatedResult {
+                    items,
+                    offset: 0,
+                    total,
+                }))
+            }
+
             // Come il kernel: l'outline è servito dai modelli, qui seminato a
             // mano. Documento senza outline → lista vuota, non un errore.
             IndexQuery::Outline { doc } => Ok(IndexResult::Outline(

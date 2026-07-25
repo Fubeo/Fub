@@ -19,6 +19,7 @@ pub mod arena;
 pub mod error;
 pub mod event;
 pub mod format;
+pub mod ipc;
 pub mod model;
 pub mod traits;
 pub mod ui;
@@ -33,7 +34,9 @@ pub use model::{
     Block, DocId, DocumentModel, Frontmatter, Heading, Inline, Link, LinkTarget, Span, Tag,
 };
 pub use traits::{
-    BacklinkRef, CommandProvider, CommandSpec, EventHandler, HostApi, IndexProvider, IndexQuery,
-    IndexResult, Plugin, PluginManifest, SearchHit, ViewProvider, ViewSpec,
+    BacklinkRef, CommandProvider, CommandSpec, DocumentMetadata, EventHandler, FullTextScope,
+    GraphDirection, HealthCheckKind, HealthIssue, HostApi, IndexProvider, IndexQuery,
+    IndexResult, NeighborRef, Pagination, PaginatedResult, Plugin, PluginManifest, PropertyValue,
+    SearchHit, ViewProvider, ViewSpec,
 };
 pub use ui::{ActionId, UiAction, UiNode, ViewUpdate};
