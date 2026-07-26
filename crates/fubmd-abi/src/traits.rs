@@ -9,9 +9,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::edit::{EditReport, EditRequest, Revision};
 use crate::error::PluginError;
 use crate::event::{Event, EventMask};
 use crate::model::{DocId, DocumentModel, Heading, PropertyScalar, PropertyValue, Span};
+use crate::session::{ContextMask, ViewContext};
 use crate::ui::{UiAction, UiNode, ViewUpdate};
 
 // ---------------------------------------------------------------------------
@@ -82,7 +84,43 @@ pub trait HostApi: Send + Sync {
     /// Legge la sorgente di un documento dal vault.
     fn read_document(&self, id: &DocId) -> Result<String, PluginError>;
     /// Scrive la sorgente di un documento nel vault.
+    ///
+    /// È la scrittura di chi il documento intero ce l'ha in mano: l'editor che
+    /// salva il proprio buffer, un importer che crea una nota. Chi vuole
+    /// cambiarne **un pezzo** usa [`apply_edit`](HostApi::apply_edit) — non per
+    /// eleganza, ma perché una riscrittura totale non dice cosa è cambiato e
+    /// non si accorge di chi ha scritto nel frattempo.
     fn write_document(&mut self, id: &DocId, source: &str) -> Result<(), PluginError>;
+
+    /// La revisione del sorgente di un documento: l'identità del testo su cui
+    /// si sta per calcolare una modifica.
+    ///
+    /// È una capacità e non un calcolo perché la [`Revision`] è **opaca** (solo
+    /// l'uguaglianza è contratto) e come l'host la derivi non è promesso a
+    /// nessuno: un provider che se la ricavasse da sé dal sorgente si legherebbe
+    /// a questa implementazione. Vedi [`crate::edit`].
+    fn document_revision(&self, id: &DocId) -> Result<Revision, PluginError>;
+
+    /// Cambia **un pezzo** di documento: gli edit della richiesta, tutti o
+    /// nessuno, sul sorgente che la sua `base` nomina.
+    ///
+    /// È la primitiva su cui poggia ogni modifica programmatica che non sia la
+    /// riscrittura di un file intero — spuntare un task, scrivere una proprietà,
+    /// correggere un link, inserire un template — e senza la quale ognuna di
+    /// esse rileggerebbe e riscriverebbe tutto, perdendo per strada cosa è
+    /// cambiato e chi altro stava scrivendo.
+    ///
+    /// [`PluginError::Conflict`] = il documento è cambiato da quando gli edit
+    /// sono stati calcolati, e non è stato scritto niente: chi chiama rilegge,
+    /// ricalcola e riprova. [`PluginError::BadArgs`] = gli edit non stanno in
+    /// piedi (fuori dal sorgente, a metà di un carattere, sovrapposti).
+    ///
+    /// Il rapporto torna nelle coordinate del testo **nuovo** e porta ciò che
+    /// era stato sostituito: è quanto serve a mettere il cursore dove l'utente
+    /// se lo aspetta, e a costruire l'edit inverso
+    /// ([`EditReport::inverse`](crate::edit::EditReport::inverse)).
+    fn apply_edit(&mut self, id: &DocId, request: EditRequest) -> Result<EditReport, PluginError>;
+
     /// I documenti del vault, in ordine.
     ///
     /// Senza, `read_document` serve solo per gli id che arrivano dagli eventi:
@@ -91,6 +129,22 @@ pub trait HostApi: Send + Sync {
     ///
     /// [`Event::VaultOpened`]: crate::Event::VaultOpened
     fn list_documents(&self) -> Result<Vec<DocId>, PluginError>;
+    /// Il primo nome libero della famiglia `<nome>`, `<nome> 1`, `<nome> 2`, …
+    /// a partire da un id qualsiasi. Se l'id è già libero, è lui.
+    ///
+    /// È una capacità e non un calcolo perché il vault è l'unico a sapere cosa
+    /// è occupato — l'indicizzato **e** ciò che sta sul disco e nessuno ha
+    /// ancora visto — e perché la convenzione dei nomi (D3) deve restare una
+    /// sola: la usano `create_note`, il ripristino dal cestino e ogni
+    /// [`ImportProvider`](crate::transfer::ImportProvider) che risolva un
+    /// conflitto con
+    /// [`ConflictPolicy::Rename`](crate::transfer::ConflictPolicy::Rename).
+    /// Con ~50 importer in FEATURES 17.1, l'alternativa è cinquanta
+    /// convenzioni.
+    ///
+    /// Non prenota niente: fra la domanda e la scrittura il nome può diventare
+    /// occupato, e a quel punto è la scrittura a dirlo.
+    fn free_name(&self, id: &DocId) -> DocId;
     /// Emette un evento sull'event bus.
     fn emit(&mut self, event: Event);
     /// Chiede l'esecuzione in background di un job ([`Plugin::run_job`]).
@@ -148,16 +202,27 @@ pub trait HostApi: Send + Sync {
     /// può servirla sotto prestito condiviso del workspace, come una view.
     fn query_index(&self, query: IndexQuery) -> Result<IndexResult, PluginError>;
 
-    /// Il documento con il focus della sessione di editing, se ce n'è uno.
+    /// Il contesto del pannello con il focus: quale documento, cosa c'è
+    /// selezionato, in che modalità. `None` = la shell non ne ha ancora
+    /// pubblicato uno (nessun pannello).
     ///
     /// È il solo contesto di sessione che il contratto espone: una view lo
     /// **chiede** quando ne ha bisogno (un pannello backlink lo fa a ogni
     /// render), invece di riceverlo come argomento — che costringerebbe *ogni*
     /// view a portarselo anche quando non le serve (un grafo, un pannello
-    /// impostazioni). Chi lo imposta è la shell, non un plugin: `active_document`
-    /// non ha un gemello che scrive nell'`HostApi`, perché "quale nota guardo"
-    /// è una decisione dell'utente sull'app, non una capacità da concedere.
-    fn active_document(&self) -> Option<DocId>;
+    /// impostazioni). Chi lo imposta è la shell, non un plugin:
+    /// `active_context` non ha un gemello che scrive nell'`HostApi`, perché
+    /// "quale nota guardo e dove ho cliccato" è una decisione dell'utente
+    /// sull'app, non una capacità da concedere.
+    ///
+    /// Restituisce un [`ViewContext`] e non un `DocId` perché con schede,
+    /// split e finestre multiple (FEATURES 4.1) "il documento attivo" non è più
+    /// una variabile globale: due pannelli backlink affiancati farebbero la
+    /// stessa domanda e riceverebbero la stessa risposta, sbagliata per uno dei
+    /// due. Il [`PaneId`](crate::session::PaneId) dentro il contesto è ciò che
+    /// permette di distinguerli già ora; legarli a un pannello *fisso* è
+    /// l'altra metà del problema, e arriva con le istanze di view (§1.15).
+    fn active_context(&self) -> Option<ViewContext>;
 }
 
 // ---------------------------------------------------------------------------
@@ -210,11 +275,21 @@ pub struct ViewSpec {
     /// È il pezzo di protocollo che dice *quando* una view invecchia: senza,
     /// la shell può solo indovinare per conoscenza privata delle feature — e
     /// per una view di plugin non può indovinare niente. Maschera vuota =
-    /// nessun ridisegno event-driven (la shell ridisegna comunque quando
-    /// cambia il documento attivo, che non è un evento del vault ma una
-    /// decisione sua).
+    /// nessun ridisegno event-driven.
     #[serde(default)]
     pub refresh: EventMask,
+    /// L'altra metà della stessa dichiarazione, per ciò che **non è un evento
+    /// del vault**: le parti del contesto di sessione
+    /// ([`HostApi::active_context`]) al cui cambio questa view invecchia.
+    ///
+    /// Esiste perché "la shell ridisegna comunque quando cambia il documento
+    /// attivo" smette di essere sostenibile appena il contesto porta anche la
+    /// **selezione**: ridisegnare ogni view a ogni movimento del cursore
+    /// significherebbe interrogare l'indice a ogni battuta di tasto. Chi segue
+    /// il cursore lo dichiara e viene servito; chi mostra il vault intero (una
+    /// vista a grafo, il pannello tag) non dichiara nulla e resta fermo.
+    #[serde(default)]
+    pub follows: ContextMask,
 }
 
 pub trait ViewProvider: Send + Sync {

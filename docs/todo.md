@@ -81,7 +81,7 @@ Quindi il lavoro infrastrutturale è di tre tipi, in quest'ordine di urgenza:
 | 5.3 sicurezza markdown, 23 privacy | sanitizzazione e CSP in un punto | `ui.ts:63-67` fa `innerHTML` su `UiNode::Html`; nessun sanitizer, nessuna policy contenuti remoti |
 | 25 accessibilità e localizzazione | tema a token + catalogo stringhe | stringhe italiane cablate **anche dentro i provider** (le view producono testo di UI) |
 | 2.1 recovery/journaling, 24.2 affidabilità | scrittura durevole | `Vault::write` è `std::fs::write` (`vault.rs:146`): niente temp+rename, niente fsync |
-| 3.3 split/finestre, 4.2-4.3 azioni sulla selezione, 13.3, 22.2 | contesto per-pane e **selezione** nel contratto | `HostApi::active_document()` è **una** `Option<DocId>` (`traits.rs:159`); la selezione non attraversa il confine |
+| ~~3.3 split/finestre, 4.2-4.3 azioni sulla selezione, 13.3, 22.2~~ | ~~contesto per-pane e **selezione** nel contratto~~ | **chiuso (§1.9)**: `HostApi::active_context() -> Option<ViewContext>` con pannello, documento, selezione e modalità |
 | 7.2 bulk fix, 11.3 editing bulk, 16.3 undo, 17.3 rollback | scrittura **a lotti** | il kernel muta un documento alla volta: N scritture = N eventi (`workspace.rs:735`) |
 | 3.2 cartelle, 8.2 metadata di cartella, 6.2 CSS per cartella | la cartella come cittadino del kernel | `metas` è una mappa piatta (`workspace.rs:163`): l'albero esiste solo in `organizer.ts` |
 | 20.1 enable/disable, 20.2 hot reload, 24.2 safe mode | disattivare un provider | `register_*` fa solo `push`: `unregister` non esiste |
@@ -92,7 +92,7 @@ Quindi il lavoro infrastrutturale è di tre tipi, in quest'ordine di urgenza:
 | 2.2 config, 27.4 upgrade migration | versione di schema sui formati persistiti | ce l'ha il solo indice di ricerca (`search.rs:59`), che è **derivato** |
 | 20.1 ribbon/status bar/menu/settings tab, 11-12 database e canvas, 7.3 grafo | superfici di UI oltre le sidebar | `ViewPlacement` ha **3 varianti** (`traits.rs:195`) e l'area principale non è nel contratto |
 | 11.2 viste multiple, 8.3 viste salvate, 9.2 query embed, 3.3 split | view **istanziabili** con parametri | `views()` è un elenco statico e `view_owner` risolve per id (`workspace.rs:1196`) |
-| 4.3, 7.2, 8.2, 10.1, 11.3, 16.1, 19.2, 22.2 | modificare **un pezzo** di documento | esiste solo `write_document(id, source)`: ogni modifica riscrive il file intero |
+| ~~4.3, 7.2, 8.2, 10.1, 11.3, 16.1, 19.2, 22.2~~ | ~~modificare **un pezzo** di documento~~ | **chiuso (§1.16)**: `HostApi::apply_edit(id, EditRequest { base, edits })`, con la revisione nella firma e `Conflict` invece della sovrascrittura silenziosa |
 | 4.2 undo illimitato, 11.3, 16.3, 17.3 rollback, 3.3 undo toast | un proprietario dell'undo | vive solo in CodeMirror, su **un** `EditorView` riusato per tutte le note |
 | 16.2 trigger, 18 sync, 19.2 collaborazione | origine e causalità sugli eventi | `DocumentChanged { id }` non dice chi ha scritto: la shell indovina (`main.ts:1360`) |
 | 21.2 moduli Suite che si parlano, 24.1 vault grandi | abbonamento a grana fine | maschera su 8 `EventKind`; a `Event::Custom` ci si abbona **tutto o niente** |
@@ -379,16 +379,100 @@ sono la coda del §1.5.
 
 ### 1.7 Import/export come trait, non come codice dell'app
 
-- [ ] **`ImportProvider`** (`can_handle(descriptor) -> bool`, `import(source,
-      host) -> Result<ImportReport>`) e **`ExportProvider`**
-      (`targets() -> Vec<ExportTarget>`, `export(selection, target, host)`).
-- [ ] **`ImportReport`/`MigrationPlan`** nel contratto: 17.3 chiede preview,
-      rollback, log, resume — se il primo importer li inventa per sé, il secondo
-      li reinventa.
-- [ ] Primo cliente: import/export Markdown (già banale) come prova della firma.
+- [x] **`ImportProvider`** (`can_handle(source) -> bool`, `import(source,
+      request, host) -> Result<ImportReport>`) e **`ExportProvider`**
+      (`targets() -> Vec<ExportTarget>`, `export(request, host)`), in
+      `abi/transfer.rs` e rispecchiati nel WIT (`transfer`, `importer`,
+      `exporter`, più due export del world: tutto additivo, la linea di base non
+      si tocca).
+- [x] **`ImportReport` nel contratto, e niente `MigrationPlan`**: il piano *è*
+      il rapporto di una prova a vuoto (`ImportMode::Preview`). Log
+      (`TransferNote { level, message, entry }`), esiti per documento
+      (`ImportOutcome`) e politica dei duplicati (`ConflictPolicy`) stanno qui e
+      non nel primo importer. Rollback e resume no: sono §1.12 + §2.5.
+- [x] Primo cliente vero: `MarkdownImport`/`MarkdownExport` in
+      `fubmd-format-markdown`, registrati nel `Workspace`
+      (`register_import_provider` / `register_export_provider`) e provati
+      end-to-end contro il kernel — preview che non scrive, tre politiche di
+      conflitto, selezione per cartella e per query, export con e senza
+      metadati, round-trip vault→artefatti→vault.
 
 *Sblocca:* 17 (~120 voci), 6.3 (export PDF/Pandoc/Typst), 15.1 (BibTeX/CSL),
 14.3 (email/EML), 11.4 (CSV/JSON).
+
+**Fatto, con quattro decisioni che valgono per tutte e centoventi le voci.**
+
+*Il confine è di byte, non di path.* Una sorgente arriva **già letta**
+(`ImportSource { name, media_type, bytes }`) e un export esce come
+`ExportArtifact { path, media_type, bytes }`, dove `path` è il posto *dentro
+l'esito*. Chi apre il dialogo di sistema e chi posa i byte è l'host — che è già
+l'unico a sapere dov'è il vault. La conseguenza è quella che conta: il capitolo
+che in ogni altra applicazione tocca il filesystem più di tutti **non chiede
+nessuna capacità filesystem**, e a M5 la sandbox non deve concedere niente. Un
+`path: String` nella firma sarebbe stato il contrario: una porta da richiudere
+con una major. Prezzo dichiarato: sorgente e artefatti stanno in memoria, e uno
+`stream` al confine resta additivo.
+
+*Il piano è il rapporto di una prova a vuoto.* 17.3 chiede preview, validation e
+pre-migration report; la risposta non è un `MigrationPlan` gemello di
+`ImportReport` — due tipi che dicono la stessa cosa in due momenti divergono al
+primo campo aggiunto a uno solo — ma `ImportMode { Preview, Apply }`, con lo
+stesso rapporto in uscita e la modalità dentro, così chi lo legge non deve
+ricordarsi la domanda. Il rapporto non porta un conteggio (`documents` lo è già)
+né un id di lotto: `changed()` nomina i documenti toccati, che è l'input di cui
+il rollback avrà bisogno, e il rollback è §1.12.
+
+*L'errore è «non ho potuto cominciare».* Sorgente illeggibile o destinazione
+ignota sono `PluginError`; un documento saltato per conflitto, una riga di CSV
+malformata, un allegato che non c'è sono `ImportOutcome`/`TransferNote` dentro
+un rapporto valido. Un import di 4000 note che ne perde 3 è riuscito con tre
+problemi, e chiamarlo fallito costringerebbe ogni importer a inventarsi il
+proprio modo di dirlo.
+
+*L'import scrive, l'export legge, e si vede dalla firma.* `import` è `&mut self`
+(17.3 chiede resume e retry: un provider che riprende ricorda — con `&self`
+quella famiglia sarebbe chiusa dalla firma, che è il difetto imputato a
+`ViewProvider` nel §1.30); `export` è `&self` con un host in sola lettura,
+quindi il kernel lo serve sotto prestito **condiviso** come `render_view`: un
+export lungo non mette in coda le letture dell'app. Il dispatch dell'import
+chiede esplicitamente `can_handle` invece di dedurlo da un `BadArgs` come fa
+`query_index`, perché una sorgente si riconosce **senza** provare a importarla —
+e provare, qui, vuol dire scrivere. I byte stanno dentro `ImportSource` e non
+solo nel parametro di `import` perché `.docx`, `.epub`, `.odt` e mezzo mondo dei
+backup sono lo stesso contenitore zip: un dispatch sul solo nome sceglie il
+provider sbagliato.
+
+*Trovato per strada e chiuso:* `KernelHost::read_document`/`write_document`
+**non validavano il `DocId`**. Fino a qui l'unico input esterno che diventava un
+`DocId` passava dai comandi IPC, che lo sanitizzano; un importer invece nomina i
+documenti a partire dal nome di una sorgente, cioè da una stringa che l'utente
+non ha scritto — e `../../.ssh/authorized_keys` non sarebbe stato un `DocId`
+fantasma, sarebbe stata una scrittura fuori dal vault. Ora il confine delle
+capacità applica `valid_doc_id` e risponde `PermissionDenied` come fa `data_*`,
+e `ImportSource::stem()` riduce il nome a un componente solo perché non ci si
+arrivi per distrazione.
+
+*Chiesta dall'import, e concessa:* `HostApi::free_name`. La convenzione D3
+(`nome`, `nome 1`, …) la sa solo il vault, che conosce l'occupato in memoria
+**e** sul disco; un importer che risolvesse `ConflictPolicy::Rename` rifacendola
+darebbe nomi diversi da `create_note` e dal ripristino dal cestino. Con ~50
+importer nel solo 17.1, l'alternativa erano cinquanta convenzioni. È una voce in
+più nell'elenco del §1.4, trovata come il §1.4 dice che si trovano: da un
+cliente vero.
+
+*Resta fuori, dichiarato:* **rollback e resume** (§1.12 + §2.5: senza lotto e
+senza journal, un `batch_id` qui sarebbe un campo che nessuno consuma — e un
+import di N documenti emette oggi N eventi, che è esattamente il debito del
+§1.12); il **lavoro lungo** (§1.21: un import gira nel giro sincrono, quindi un
+vault Obsidian da 4 GiB non entra — e non deve, finché un job non vede il
+vault); il **modello parsato** a un exporter (§1.28: l'export markdown vuole la
+sorgente com'è, ma un export PDF/Typst dovrebbe riparsare per conto proprio); i
+**contenitori** (zip, cartelle: una sorgente per volta — la firma regge N
+documenti in un rapporto, il primo cliente non ne ha bisogno); e la
+**superficie IPC**, perché senza il dialogo di sistema sarebbero due comandi
+Tauri senza chiamanti — cioè la scorciatoia bespoke contro cui è scritto il
+piano. La quarta copia del protocollo di dispatch nel `Workspace` è il prezzo
+già previsto dal §2.8.
 
 ### 1.8 Stringhe e localizzazione al confine — decisione, non implementazione
 
@@ -400,27 +484,119 @@ sono la coda del §1.5.
 
 ### 1.9 Contesto di una view — `active_document()` non regge tab, split né selezione
 
-- [ ] **Decidere la forma del contesto**: `HostApi::active_document() -> Option<DocId>`
-      (`abi/traits.rs:159`) è servito da **una** `Option<DocId>` nel workspace
-      (`workspace.rs:218`) e da **una** `currentDoc` nella shell (`main.ts:53`).
-      Con schede, split e finestre multiple (3.3, 4.1) "il documento attivo"
-      smette di essere una variabile globale, e ogni provider già scritto contro
-      quella firma diventa ambiguo: *quale* dei due pannelli backlink?
-      L'alternativa è un `ViewContext { pane, doc, selection, mode }` che la view
-      chiede all'host — e va scelta ora, perché cambiare il tipo di ritorno di
-      `active_document` dopo il freeze è una migrazione di ogni provider.
-- [ ] **La selezione deve attraversare il confine**: oggi il contratto non ha
-      modo di nominarla, quindi **nessuna** di queste può essere un provider —
-      slash command sul testo selezionato (4.2), commenti e highlight inline
-      (4.3), annotazioni (13.3), "chat con la selezione" (22.2), variabile
-      `selection` dei template (16.1), "nota da selezione PDF" (13.2). Dipende
-      dal ponte code unit → byte del §3.7: senza quello, uno `Span` di selezione
-      non si sa nemmeno costruire.
-- [ ] **Chi imposta il contesto resta la shell** (come oggi `set_active_document`),
-      ma la chiave diventa il pane: senza, due split mostrano lo stesso backlink.
+- [x] **Forma del contesto decisa**: `HostApi::active_context() -> Option<ViewContext>`
+      con `ViewContext { pane: PaneId, doc: Option<DocId>, selection:
+      Option<Selection>, mode: PaneMode }` (`abi/session.rs`, interface `session`
+      nel WIT). `active_document` non esiste più: due firme per la stessa
+      domanda sarebbero state la trappola che questa voce descrive.
+- [x] **La selezione attraversa il confine**: `Selection { span: Option<Span>,
+      text: String }`. Il ponte inverso code unit → byte del §3.7
+      (`charToByteIndex` in `frontend/src/offsets.ts`) è stato scritto qui, con
+      i suoi test: era il prerequisito, e senza di esso lo `Span` non si sapeva
+      nemmeno costruire.
+- [x] **Chi imposta il contesto resta la shell**, e la chiave è il pannello:
+      `Workspace::set_active_context(Option<ViewContext>) -> Vec<String>` (gli id
+      delle view da ridisegnare), comando IPC `set_active_context`. Il
+      `PaneId` è nel contesto anche se questa shell ha un pannello solo: quando
+      ne avrà due, il contratto non cambia.
+- [x] **`ViewSpec.follows: ContextMask`**: la metà mancante del protocollo.
+      Senza, "la shell ridisegna al cambio di nota attiva" diventa "ridisegna a
+      ogni battuta di tasto" appena il contesto porta la selezione.
+- [x] Clienti veri nello stesso giro: l'**outline** segna la sezione in cui sta
+      il cursore, il pannello **statistiche** (`fubmd-features/src/stats.rs`,
+      quarto `ViewProvider` ufficiale) conta le parole della selezione e cambia
+      faccia in lettura. La shell pubblica il contesto vero: tre modalità
+      (Sorgente / Live / Lettura) commutabili dalla barra.
 
 *Sblocca:* 3.3 (tab, split, finestre, note history per pane), 4.1 (modalità
 per-nota e per-pane), 4.2-4.3 (azioni sulla selezione), 13.3, 22.2.
+
+**Fatto, con cinque decisioni e un debito dichiarato.**
+
+*Il contesto è un record, quindi si riempie adesso.* Un caso in fondo a un enum
+dopo il freeze è una minor; **un campo in più a un record è una migrazione di
+ogni provider che lo riceve**. I quattro campi sono perciò tutti qui — pannello,
+documento, selezione, modalità — e non un sottoinsieme da completare dopo. È la
+stessa ragione per cui `select` è entrato in `IndexQuery::Properties` al §1.6.
+
+*La regola dello span: `text` sempre, `span` solo se vero.* Una selezione ha
+coordinate del **buffer**; il kernel conosce il **file salvato**. Finché
+coincidono lo span c'è; appena il buffer è sporco lo span sparisce e resta il
+testo. Non è prudenza: un contratto che desse sempre lo span inviterebbe ogni
+consumatore a fare `read_document` + ritaglio, cioè a tagliare i byte sbagliati
+**proprio mentre l'utente scrive** — che è l'unico momento in cui la selezione
+serve. Scartato un `dirty: bool` accanto allo span: un flag che chiunque può
+dimenticare di leggere protegge meno di un campo che, quando non è vero, non
+c'è. L'invariante è tenuta dai due lati: la shell non pubblica lo span a buffer
+sporco, il kernel lo lascia cadere quando il sorgente sotto cambia, viene
+rinominato o sparisce (`invalidate_context`), e la shell lo ripubblica al
+salvataggio successivo.
+
+*Le maschere sono due perché i fatti sono di due specie.* `refresh: EventMask`
+sono gli eventi del **vault**; `follows: ContextMask` (documento, selezione,
+modalità) sono i fatti della **sessione**. Tenere il contesto fuori dall'event
+bus non è pulizia: farlo passare di là significherebbe consegnare ogni movimento
+del cursore a ogni `EventHandler` registrato — versioning compreso. Nessun caso
+per il pannello: cambiare pannello vale come cambio di tutto, e un caso a parte
+inviterebbe a dichiarare di seguire il pannello senza seguirne il contenuto. La
+prova che la maschera serve è il pannello tag, che dichiara **niente**: la
+distribuzione dei tag del vault è la stessa da ogni punto di ogni nota.
+
+*Chi ridisegna cosa lo dice il kernel.* `set_active_context` restituisce gli id
+delle view da ridisegnare. Il conto poteva stare nella shell — ha già il
+contesto precedente — ma la regola sarebbe esistita in due copie, una in
+TypeScript e una a M5 in qualunque altro host, e sarebbero divergite. La shell
+resta padrona del *quando* (pubblica lei, con un debounce di 150 ms sul cursore)
+e ignara del *chi*: `refreshAllViews()` a ogni salvataggio è sparito dal
+frontend, ed era il ridisegno cieco che il §1.2 imputa alla shell.
+
+*La modalità è un enum chiuso a tre.* Sorgente, Live Preview, Lettura: le tre
+esclusive di 4.1. Focus mode, zen, typewriter, schermo intero non sono modalità
+ma disposizioni della shell — non cambiano *cosa* un provider deve fare. Una
+quarta esclusiva (WYSIWYG, block editor) è un caso in fondo, cioè additiva. Per
+non lasciare il campo senza produttore vero, la shell ha ora il commutatore a
+tre: Sorgente spegne la resa inline (un `Compartment` di CodeMirror, niente
+editor ricostruito), Lettura mette il documento **reso** al posto dell'editor,
+nello stesso spazio. Con questo il **pannello anteprima sparisce dalla colonna
+di destra**: era una seconda superficie sullo stesso documento, sempre accesa e
+sempre da tenere allineata, mentre "esclusive" è ciò che `PaneMode` dichiara.
+Entrare in lettura fa prima un flush del buffer, perché il documento reso lo
+produce il kernel dal sorgente salvato e leggere la nota di un minuto fa non
+sarebbe leggerla. E i colori sono **gli stessi** — fondo, testo e titoli: la
+tavolozza della superficie
+del documento (`--doc-*` in `style.css`) è ora l'unico posto dove sono scritti,
+e la legge sia la resa di Lettura sia il tema della live preview sia il fondo
+dell'editor — tre modalità della stessa nota non possono essere di tre colori
+diversi, e due copie degli stessi hex divergono al primo ritocco.
+
+*Trovato per strada e chiuso (guardando l'app girare):* riaprire **lo stesso
+vault** dal dialogo piantava l'app per sempre. `open_vault` costruiva la
+sessione nuova e solo alla fine sostituiva la vecchia, ma l'indice di ricerca
+tiene un lock esclusivo di scrittura sulla propria cartella e tantivy quel lock
+lo aspetta *bloccando*: nessun errore, nessun log, la finestra a metà. Ora la
+sessione vecchia si chiude prima che la nuova si apra — col prezzo dichiarato
+che se l'apertura fallisce non si torna indietro. Nello stesso giro: un avvio
+che fallisce non muore più in silenzio (`init().catch`), e la **modalità del
+pannello** si ricorda fra le sessioni in `localStorage`, come le cartelle aperte
+e lo spazio selezionato (è stato di vista, non organizzazione del vault).
+
+*Trovato per strada e chiuso:* il **ponte inverso** del §3.7 non c'era.
+`offsets.ts` sapeva solo byte → code unit; senza l'inversa nessuna azione
+dell'editor può nominare uno `Span`, ed è per questo che il §1.9 aveva quel
+prerequisito. Ora c'è (`charToByteIndex`), con i test che provano l'andata e il
+ritorno su accenti ed emoji.
+
+*Resta fuori, dichiarato:* **legare una view a un pannello** (due pannelli
+backlink affiancati) è il §1.15 — questo giro dà l'identità del pannello nel
+contesto, non le istanze di view; l'**evidenziazione** della sezione corrente
+nell'outline usa il sottotitolo di un `ListItem` perché `UiNode` non ha una
+nozione di elemento corrente, ed è roba del §1.2/§3.9; il **multi-cursore e le
+selezioni multiple** (4.2) — `Selection` ne porta una, e la seconda sarebbe
+`list<selection>`, cioè additiva solo cambiando il tipo del campo: qui la scelta
+è dichiarata, non dimenticata (una shell con più cursori pubblica quello
+primario finché non arriva 4.2); il **conflitto buffer↔disco** (§3.7), che resta
+custodito da un flag della shell — il contesto ne subisce l'effetto (niente
+span) ma non lo risolve.
 
 ### 1.10 Identità del documento — il path, e l'eventuale seconda chiave
 
@@ -531,27 +707,84 @@ presentazioni), 7.3 (il grafo smette di essere privilegiato), 10.3-10.4, 11.5,
 
 ### 1.16 Modificare un pezzo di documento — la primitiva che non c'è
 
-- [ ] **`HostApi::write_document(id, source)` è l'unico modo di cambiare un
-      documento**, nel contratto, nel kernel (`workspace.rs:406`) e sull'IPC:
-      non esiste `apply_edit(doc, [(span, testo)])` da nessuna parte. Ogni
-      modifica riscrive il file intero.
-- [ ] **Il costo è già visibile**: una scrittura del kernel torna alla shell
-      come testo nuovo e `setDoc` sostituisce tutto il documento
-      (`editor.ts:74`) — cursore, selezione e cronologia di undo saltano;
-      `reloadIfClean` e il confronto `editor.getDoc() !== source`
-      (`main.ts:1360`) esistono per limitare i danni, non per risolverli.
-- [ ] **Ora moltiplicalo**: 4.3 (commenti e highlight inline), 7.2 (fix
-      automatico dei link rotti, bulk fix), 8.2 (scrivere una proprietà), 10.1
-      (spuntare un task), 11.3 (editing inline), 16.1 (template con cursor
-      placement), 19.2 (suggestions, track changes), 22.2 (riscrittura AI della
-      selezione), 18.1 (merge, CRDT). Tutte riscriverebbero il file intero, con
-      la stessa perdita, e **nessuna potrebbe comporsi con un'altra**.
-- [ ] **La firma deve dire su cosa si applica**: una lista di `(Span, String)`
-      più il riferimento alla revisione su cui è stata calcolata, o due edit
-      concorrenti (un'automazione e l'utente che scrive) si sovrascrivono in
-      silenzio. È la stessa primitiva su cui poggiano §1.12 (il lotto è una
-      lista di edit), §1.9 (la selezione è uno `Span`) e §1.17 (l'inverso di un
-      edit è un edit).
+- [x] **La primitiva c'è**: `HostApi::apply_edit(id, EditRequest)` con
+      `EditRequest { base: Revision, edits: Vec<TextEdit> }` e
+      `TextEdit { span, text }` (`abi/edit.rs`, interface `edit` nel WIT).
+      Accanto, `HostApi::document_revision(id)`: la base la si **chiede**,
+      perché la revisione è opaca e derivarla è affare dell'host.
+- [x] **La firma dice su cosa si applica**, e non come campo opzionale: senza
+      base non si scrive. Chi arriva secondo riceve `PluginError::Conflict` —
+      caso nuovo del contratto, additivo — rilegge e ricalcola, invece di
+      cancellare il lavoro di chi ha scritto per primo.
+- [x] **Un cliente vero nello stesso giro**: la riscrittura dei wikilink su
+      rename. `link_rewrite_plan` calcolava già gli span dei link e poi ne
+      ricomponeva la sorgente intera; ora produce un `EditRequest` per sorgente
+      e `rename_document` lo applica. Il guadagno è visibile in un test: se un
+      handler scrive in una delle sorgenti del piano mentre il piano è in corso,
+      la sua riga **resta** e il rename nomina la sorgente che non ha potuto
+      riscrivere, invece di sovrascriverla in silenzio.
+- [x] **L'inverso di un edit è un edit**: `EditReport { revision, applied }`
+      torna nelle coordinate del testo nuovo e porta ciò che era stato
+      sostituito, quindi `inverse()` è una `EditRequest` come le altre — con per
+      base la revisione appena prodotta.
+
+*Sblocca:* 4.3, 7.2 (bulk fix), 8.2, 10.1, 11.3, 16.1 (cursor placement), 19.2,
+22.2; ed è la primitiva su cui poggiano §1.12 (il lotto è una lista di edit) e
+§1.17 (l'undo).
+
+**Fatto, con quattro decisioni e un debito dichiarato.**
+
+*La base non è opzionale.* Poteva esserlo — un `Option<Revision>` con `None` =
+«applica e basta» avrebbe fatto contenti i chiamanti che il documento l'hanno
+appena letto. Ma la corsa che questa voce descrive è **invisibile**: chi
+sovrascrive il lavoro di un altro non se ne accorge, e un campo che si può
+omettere lo si omette proprio nel caso lungo (l'automazione che calcola per un
+minuto), che è l'unico in cui serve. Il prezzo dichiarato: una chiamata in più
+(`document_revision`) per chi vuole scrivere in fondo a una nota senza averla
+letta.
+
+*La revisione è un'impronta del contenuto, ed è opaca.* Opaca perché di essa è
+contratto **solo l'uguaglianza**: un host che la derivasse da un digest o da
+`mtime+size` sarebbe conforme uguale, e per questo un provider la chiede invece
+di calcolarla (`Revision::of` esiste, ma è come la deriva *questo* host — sta
+nell'abi perché kernel e doppi dei test ne abbiano una sola implementazione).
+Impronta e non contatore perché la domanda vera è "*è ancora quel testo?*", non
+"*quante volte è stato scritto?*": chi digita una lettera e la cancella riporta
+il documento a com'era, e un edit calcolato allora è ancora valido. Il caso non
+è teorico — è la stessa proprietà per cui il piano di rename, calcolato sul
+sorgente al path vecchio, si applica al path nuovo: un rename sposta il file, non
+lo cambia.
+
+*Gli edit sono un insieme in coordinate della base.* Non una sequenza di passi:
+chi li calcola non deve tenere il conto di quanto il testo si sposta per via
+degli altri — li elenca in qualunque ordine, l'host ordina e applica in un colpo
+solo. Ciò che non sta in piedi (fuori dal sorgente, **a metà di un carattere**,
+sovrapposti, due nello stesso punto) è `BadArgs`, mai un documento modificato a
+metà: un taglio dentro un UTF-8 non produce un documento sbagliato, produce byte
+che non sono testo e una nota che non si riapre.
+
+*Il conflitto è un errore, non un campo del rapporto.* La stessa ragione del
+`dirty: bool` scartato al §1.9: un `applied: false` dentro un esito riuscito si
+dimentica di leggere. Ed è un caso a sé di `PluginError` e non un `BadArgs`
+perché è l'unico errore del confine che **non è una colpa di chi chiama** — gli
+argomenti erano giusti quando li ha calcolati, e la risposta giusta è
+ricalcolare, non correggere. Chi non li distingue riprova all'infinito una
+richiesta malformata, o rinuncia a una che sarebbe riuscita.
+
+*Resta fuori, dichiarato:* il **lotto su più documenti** (§1.12 — una richiesta
+nomina un documento solo, e N documenti restano N scritture con N eventi: il
+rename ne è la prova, e il lotto sarà una lista di edit *sopra* questa firma);
+la **proprietà dell'undo** (§1.17 — qui c'è la forma dell'inverso, non chi la
+usa); l'**edit sull'evento** (§1.18), e con esso il costo che questa voce
+descriveva dal lato della shell: finché `DocumentChanged` dice *che* un
+documento è cambiato e non *come*, l'editor che lo ha aperto deve ricaricarlo
+intero (`reloadIfClean`) e il cursore salta lo stesso — la primitiva non basta
+da sola, serve che il kernel racconti la modifica; la **superficie IPC**, perché
+i clienti di shell che ci sarebbero (spuntare un task, correggere un link
+dall'anteprima) chiedono al modello lo stato di spunta (§1.5) e alla UI dei
+campi di input con un payload vero (§1.2/§3.9), e nessuno dei due c'è; la
+**fusione** di due edit concorrenti (18.1): qui il conflitto si dichiara, non si
+risolve.
 
 ### 1.17 L'undo non ha un proprietario
 
@@ -570,6 +803,10 @@ presentazioni), 7.3 (il grafo smette di essere privilegiato), 10.3-10.4, 11.5,
       §1.12). È di forma: senza la decisione, `CommandOutcome` e il lotto
       nascono privi del campo con cui un'operazione dichiara di essere
       annullabile.
+- [ ] Il §1.16 ha già dato la **forma dell'inverso** di una modifica al testo
+      (`EditReport::inverse()` è una `EditRequest` come le altre, con per base la
+      revisione appena prodotta): quello che manca è chi la conserva, per quanto,
+      e chi vince fra le due pile.
 
 ### 1.18 Gli eventi non dicono chi li ha causati
 
@@ -1496,9 +1733,10 @@ dove il debito si vede a occhio nudo.
 
 ### 3.7 Editor
 
-- [ ] **Ponte inverso code unit → byte** (`offsets.ts`): la direzione byte→UTF-16
-      c'è ed è testata; senza l'inversa, nessuna azione dell'editor può parlare
-      di `Span` al kernel (selezione → comando, patch, annotazioni).
+- [x] **Ponte inverso code unit → byte** (`offsets.ts`): fatto col §1.9
+      (`charToByteIndex`, testato su accenti ed emoji in andata e ritorno), che
+      ne aveva bisogno per far attraversare il confine alla selezione. Le due
+      direzioni stanno in un punto solo.
 - [ ] **Due livelli di decorazione dichiarati**: sintassi dal tree Lezer
       (già fatto), semantica dagli `Span` del modello (embed risolti, callout,
       math) — con la regola di chi vince dove.
@@ -1619,7 +1857,10 @@ dove il debito si vede a occhio nudo.
 - [ ] **Benchmark su vault sintetici grandi** (10k/100k note) in CI, con soglie:
       tempo di apertura, ricerca, memoria. Senza numeri, "supporto vault enormi"
       non è verificabile.
-- [ ] **Round-trip import/export** appena i trait del §1.7 esistono.
+- [ ] **Round-trip import/export**: il primo giro c'è col §1.7
+      (`transfer_e2e.rs`: un vault esce in artefatti e rientra identico), ma su
+      un vault scritto a mano. Resta da farlo **sul corpus** di qui sopra, dove
+      la proprietà smette di essere un esempio e diventa una misura.
 
 ### 4.4 Test della shell
 

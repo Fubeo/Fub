@@ -128,6 +128,31 @@ oggi, una migrazione domani); le altre restano al freeze.
       comando `graph_data` non è più superficie privilegiata: è il **primo
       cliente** della variante, e prende gli archi una nota alla volta come farà
       una vista a grafo di terzi.
+- [x] **Import ed export nel contratto** — fatto col §1.7:
+      `ImportProvider`/`ExportProvider` in `abi/transfer.rs`, con
+      `MarkdownImport`/`MarkdownExport` come **primo cliente** vero attraverso
+      il kernel. La decisione che il freeze avrebbe reso definitiva è la forma
+      della sorgente: **byte, non path** (`ImportSource.bytes`,
+      `ExportArtifact.bytes`), che è ciò per cui il capitolo 17 non chiede
+      nessuna capacità filesystem e la sandbox di M5 non deve concedere niente.
+      Con essa: `ImportMode::Preview` invece di un `MigrationPlan` gemello, e
+      `HostApi::free_name` — una capacità in più nell'elenco del §1.4, trovata
+      da un cliente vero. Restano aperti sopra questa firma il §1.12 (rollback e
+      lotto), il §1.21 (l'import come lavoro lungo) e il §1.28 (il modello a un
+      exporter).
+- [x] **Modificare un pezzo di documento** — fatto col §1.16:
+      `HostApi::apply_edit(id, EditRequest { base, edits })` e
+      `HostApi::document_revision(id)` (interface `edit` nel WIT), con la
+      riscrittura dei link su rename come **primo cliente** vero. La decisione
+      che il freeze avrebbe reso definitiva è che la richiesta porta la
+      **revisione su cui è stata calcolata**, e non come campo opzionale: senza,
+      due modifiche concorrenti si sovrascrivono in silenzio, e aggiungerla dopo
+      sarebbe una migrazione di ogni chiamante. Con essa: `PluginError::Conflict`
+      come caso a sé (l'unico errore che si **riprova** invece di correggerlo) e
+      un rapporto in coordinate nuove da cui l'inverso di un edit è un edit.
+      Restano aperti sopra questa firma il §1.12 (il lotto su più documenti), il
+      §1.17 (chi possiede l'undo) e il §1.18 (l'edit sull'evento, senza cui la
+      shell deve ricaricare il documento invece di applicarlo al buffer).
 - [ ] **Operazioni strutturali e parità plugin↔nativo**: rename,
       `create_note`, cestino sono kernel-owned e fuori da `HostApi` (scelta
       deliberata). Decidere se e quali esporre come capacità con permesso
@@ -145,14 +170,16 @@ oggi, una migrazione domani); le altre restano al freeze.
       `Event::Custom` con topic convenzionale (`<plugin>/job-progress`), che
       il varco già permette senza toccare il contratto — se basta quella, la
       decisione è "JobDone + convenzione documentata".
-- [ ] **Contesto di una view: `active_document()` o `ViewContext`?**
-      ([todo.md §1.9](../todo.md)) Oggi l'host serve **una** `Option<DocId>`, e
-      con schede/split/finestre multiple (3.3, 4.1) ogni provider scritto contro
-      quella firma diventa ambiguo. Nello stesso pacchetto: la **selezione**, che
-      il contratto non ha modo di nominare — senza, slash command sul testo
-      selezionato, commenti inline, annotazioni e "chat con la selezione" non
-      potranno mai essere provider. Cambiare il tipo di ritorno dopo il freeze è
-      una migrazione di ogni provider esistente.
+- [x] **Contesto di una view: `active_document()` o `ViewContext`?** — **deciso
+      pre-freeze**: `HostApi::active_context() -> Option<ViewContext>`, con
+      `ViewContext { pane, doc, selection, mode }` (interface `session` nel
+      WIT). La selezione attraversa il confine come
+      `Selection { span: Option<Span>, text: String }`: il testo sempre, lo span
+      solo quando le sue coordinate valgono anche per il sorgente del kernel.
+      `ViewSpec` guadagna `follows: ContextMask`, o "ridisegna al cambio di nota
+      attiva" diventerebbe "ridisegna a ogni battuta di tasto". Verbale in
+      [todo.md §1.9](../todo.md); `wit/frozen/0.1.0.wit` **ritagliato** (la
+      firma di `active-document` era pubblicata).
 - [ ] **Identità del documento: il path è per sempre la chiave?**
       ([todo.md §1.10](../todo.md)) FEATURES chiede uuid opzionale (2.2), stable
       note ID e redirect da note rinominate (7.1), Zettelkasten ID (8.3), mentre

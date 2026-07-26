@@ -94,13 +94,14 @@ reale: il pannello backlink migrato a view (`fubmd_features::BacklinksView`).
   che fanno i pannelli che disegnano un insieme intero (tag, backlink di una
   nota).
 
-- **`active_document(&self) -> Option<DocId>`** — il solo contesto di sessione
-  che il contratto espone: *quale nota guarda l'utente*. Una view lo **chiede**
-  quando serve (il pannello backlink a ogni render). Il kernel lo custodisce in
-  `Workspace::active`; a scriverlo è **solo** la shell, con `set_active_document`
-  su ogni navigazione. Non c'è un gemello che scrive nell'`HostApi`: "quale nota
-  guardo" è una decisione dell'utente sull'app, non una capacità da concedere a
-  un plugin.
+- **`active_context(&self) -> Option<ViewContext>`** — il contesto di sessione:
+  *quale pannello ha il focus, che nota guarda, cosa c'è selezionato dentro, in
+  che modalità*. Una view lo **chiede** quando serve (il pannello backlink a
+  ogni render). Il kernel lo custodisce in `Workspace::context`; a scriverlo è
+  **solo** la shell, con `set_active_context` a ogni navigazione, movimento del
+  cursore o cambio di modalità. Non c'è un gemello che scrive nell'`HostApi`:
+  "quale nota guardo e dove ho cliccato" è una decisione dell'utente sull'app,
+  non una capacità da concedere a un plugin.
 
   Due strade scartate, entrambe per una ragione di forma: un **evento** che la
   view segue (`render_view(&self)` è immutabile — una view non può accumulare
@@ -109,11 +110,129 @@ reale: il pannello backlink migrato a view (`fubmd_features::BacklinksView`).
   contesto che non usa). La capacità che si chiede a domanda non ha nessuno dei
   due difetti.
 
-Il giro completo di una view passa quindi tutto dal contratto: la shell imposta
-il documento attivo → chiama `render_view` → il provider chiede attivo e dati
-all'host → un click torna come `on_action` e il provider risponde con un
-`ViewUpdate` (`Navigate` per i backlink), che la shell esegue. La prova end-to-end
-attraverso il kernel vero è `crates/fubmd-features/tests/backlinks_view_e2e.rs`.
+  Non è un `DocId` nudo perché con schede, split e finestre multiple (FEATURES
+  4.1) "il documento attivo" smette di essere una variabile globale: due
+  pannelli backlink affiancati farebbero la stessa domanda e riceverebbero la
+  stessa risposta, sbagliata per uno dei due. Il `PaneId` dentro il contesto è
+  ciò che permette di distinguerli già ora; **legare** una view a un pannello
+  fisso è l'altra metà, e arriva con le istanze di view.
+
+### La regola dello span: coordinate del sorgente che il kernel conosce
+
+`Selection { span: Option<Span>, text: String }` porta il **testo** sempre, lo
+**span** solo quando le sue coordinate valgono anche per il sorgente che il
+kernel ha in mano — cioè a buffer pulito. Non è prudenza: è l'unico modo di
+rendere impossibile l'errore che il contratto altrimenti inviterebbe a fare —
+leggere il documento con `read_document` e ritagliarlo con offset calcolati su
+un altro testo, cioè tagliare i byte sbagliati **proprio mentre l'utente
+scrive**. Chi vuole il testo (contare le parole selezionate, mandarle a un
+comando) lo ha sempre; chi vuole la posizione la ha quando è vera.
+
+La stessa invariante è tenuta dal kernel dall'altro lato: quando il sorgente
+sotto la selezione cambia, viene rinominato o sparisce, la selezione **cade**
+(`Workspace::invalidate_context`). Uno span stantio è peggio di uno span
+assente. La shell ne ripubblica uno vero al salvataggio successivo, che è il
+momento in cui torna a essere vero.
+
+### Chi si ridisegna, e quando
+
+`ViewSpec` dichiara due maschere, non una: `refresh: EventMask` per gli eventi
+del **vault**, `follows: ContextMask` per le parti del contesto di **sessione**
+(documento, selezione, modalità). Il contesto non passa dall'event bus di
+proposito: un cursore che si muove non è un fatto del vault, e farlo passare di
+là significherebbe consegnare ogni battuta di tasto a ogni handler registrato.
+
+`Workspace::set_active_context` restituisce **gli id delle view da
+ridisegnare** — quelle la cui `follows` interseca ciò che è cambiato. Il conto
+sta nel kernel e non nella shell perché la risposta non deve dipendere da chi
+la calcola: a M5 un host diverso avrà la stessa regola. La shell resta padrona
+del *quando* (è lei a pubblicare) e ignara del *chi*.
+
+Il giro completo di una view passa quindi tutto dal contratto: la shell pubblica
+il contesto → chiama `render_view` sulle view che il kernel le indica → il
+provider chiede contesto e dati all'host → un click torna come `on_action` e il
+provider risponde con un `ViewUpdate` (`Navigate` per i backlink), che la shell
+esegue. Le prove end-to-end attraverso il kernel vero sono
+`crates/fubmd-features/tests/backlinks_view_e2e.rs` (il giro base),
+`outline_view_e2e.rs` (il cursore che arriva alla view) e `stats_view_e2e.rs`
+(il testo selezionato che vale anche a buffer sporco).
+
+## Scrivere un pezzo: l'edit porta la revisione (deciso)
+
+Un plugin ha due modi di cambiare un documento, e la differenza sta nella firma:
+
+| | `write_document(id, source)` | `apply_edit(id, request)` |
+|---|---|---|
+| Cosa manda | il documento **intero** | una lista di `(span, testo)` |
+| Su cosa si applica | su qualunque cosa ci sia adesso | sul sorgente che `request.base` nomina |
+| Chi ha scritto nel frattempo | viene sovrascritto **in silenzio** | fa fallire la richiesta (`Conflict`), niente scritto |
+| Chi lo usa | chi il testo intero ce l'ha in mano: l'editor che salva, un importer che crea | tutti gli altri |
+
+`EditRequest { base: Revision, edits: Vec<TextEdit> }`. La base **non è
+opzionale**: un edit è una coppia di offset calcolata su *un* testo, e senza
+dire quale, due modifiche concorrenti — un'automazione e l'utente che scrive —
+si cancellano a vicenda senza che nessuna delle due lo sappia. Con la base, la
+seconda riceve `PluginError::Conflict`, rilegge e ricalcola.
+
+La `Revision` è **opaca**: solo l'uguaglianza è contratto. Non è un numero
+d'ordine, non ci si legge dentro, e come l'host la derivi (impronta del
+contenuto, digest, `mtime+size`) non è promesso a nessuno — la si chiede con
+`document_revision`. Questo host usa l'impronta del contenuto, e la scelta si
+vede in un caso vero: chi scrive un carattere e lo cancella riporta il documento
+al testo di prima, e un edit calcolato allora è ancora valido; un contatore
+direbbe di no.
+
+Gli span della richiesta sono in byte del sorgente della base — mai del testo in
+corso di produzione: chi calcola gli edit li elenca e basta, l'host li ordina e
+li applica in un colpo solo. Ciò che non sta in piedi (fuori dal sorgente, a
+metà di un carattere, sovrapposti, due nello stesso punto) è `BadArgs`, e non
+lascia mai un documento modificato a metà.
+
+Il rapporto (`EditReport { revision, applied }`) torna nelle coordinate del
+testo **nuovo** e porta ciò che è stato sostituito: con quei due pezzi si mette
+il cursore dove l'utente se lo aspetta (16.1) e si costruisce l'edit **inverso**,
+che è un edit come gli altri (`EditReport::inverse`). Di chi sia la proprietà
+dell'undo resta una domanda aperta (§1.17 del piano); la forma con cui si
+esprimerà è questa.
+
+Il primo cliente è il kernel stesso: la riscrittura dei wikilink su rename
+(`Workspace::rename_document`) applica ora un `EditRequest` per sorgente invece
+di riscrivere N file interi — quindi una nota che qualcun altro ha toccato fra
+il calcolo del piano e la sua applicazione non viene più sovrascritta, e il
+fallimento si nomina.
+
+## Import ed export: il confine è di byte, non di path (deciso)
+
+Il capitolo 17 di FEATURES (~120 voci) è, in ogni altra applicazione, quello che
+il filesystem lo tocca più di tutti: aprire uno zip, leggere una cartella,
+scrivere un sito statico. Qui **nessuna delle due firme nomina un percorso**:
+
+- `ImportProvider::import(source, request, host)` riceve
+  `ImportSource { name, media_type, bytes }` — la sorgente **già letta**. Il
+  `name` è quello che l'utente conosce (`vault.zip`), non un path: viene da
+  fuori, e `ImportSource::stem()` lo riduce a un componente solo perché
+  `../../.ssh/config.md` non diventi una scrittura fuori dal vault.
+- `ExportProvider::export(request, host)` restituisce
+  `ExportArtifact { path, media_type, bytes }`, dove `path` è il posto **dentro
+  l'esito** (un albero relativo), non sul disco.
+
+Chi apre il dialogo di sistema e chi posa i byte è **l'host**, che è già l'unico
+a sapere dove sia il vault. La conseguenza è che import ed export non chiedono
+nessuna capacità nuova all'`HostApi` oltre a `free_name` (la convenzione dei nomi
+sui conflitti), e che a M5 la sandbox **non deve concedere niente**: la riga
+"Filesystem: nessun accesso diretto" resta vera senza eccezioni.
+
+Il prezzo è dichiarato: sorgente e artefatti stanno in memoria. Un export di
+vault enorme è lavoro lungo, e il lavoro lungo non vede ancora il vault (§1.21
+del piano); ma la firma non lo preclude — uno `stream` al confine è additivo, un
+`path: string` sarebbe stato una porta aperta da richiudere con una major.
+
+**Il recinto, dove sta.** `KernelHost::read_document`/`write_document` validano
+il `DocId` con la stessa regola dei comandi IPC (`valid_doc_id`) e rispondono
+`PermissionDenied` a una risalita — lo stesso errore di `data_*`. Il controllo
+sta sul confine delle capacità e non dentro i provider: `ImportSource::stem()`
+serve a non finirci contro per distrazione, il recinto serve perché non ci si
+possa andare apposta (`fubmd-kernel/tests/transfer_dispatch.rs`).
 
 ## Lavoro lungo: i job (deciso)
 
@@ -219,6 +338,10 @@ al frontend/all'IPC.
 - **Filesystem:** nessun accesso diretto; i documenti passano da
   `read_document`/`write_document`/`list_documents`, quindi soggetti a booleani
   + `vault_scope`; i dati del plugin passano da `data_*`, dentro al suo spazio.
+  **Import ed export non fanno eccezione**, ed è una proprietà della firma e non
+  della buona volontà: una sorgente da importare arriva già letta
+  (`ImportSource.bytes`) e un export esce come `ExportArtifact.bytes` — vedi
+  "Import ed export" sotto.
 - **Storage per-plugin:** deciso e implementato, vedi "Storage" sopra —
   `storage_get/set` volatile a chiave, `data_*` persistente a blob dentro
   `.fubmd-data/plugins/<id>/`.
@@ -242,7 +365,8 @@ al frontend/all'IPC.
    componente).
 2. Mostra/richiede i permessi; costruisce un `HostApi` **con i permessi applicati**.
 3. Chiama `Plugin::activate(host)`; il plugin registra i suoi provider
-   (`Command`/`View`/`Index`/`EventHandler`) presso il registry del kernel.
+   (`Command`/`View`/`Index`/`EventHandler`/`Import`/`Export`) presso il
+   registry del kernel.
 4. Alla disattivazione, `Plugin::deactivate(host)` e deregistrazione.
 
 Il **primo plugin nativo** (M4) esercita esattamente questo percorso senza WASM,

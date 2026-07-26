@@ -773,10 +773,105 @@ interface index {
     query: func(query: index-query) -> result<index-result, plugin-error>;
 }
 
+/// Il contesto di sessione: quale pannello ha il focus, che documento guarda,
+/// cosa c'è selezionato dentro, in che modalità. Lo imposta la shell, lo legge
+/// un provider da `host-api.active-context`.
+interface session {
+    use model.{doc-id, span};
+
+    /// Identità di un pannello di editing (scheda, metà di uno split,
+    /// finestra): stringa opaca assegnata dalla shell. Il kernel non la
+    /// interpreta e non la inventa — un pannello nasce e muore nell'app.
+    type pane-id = string;
+
+    /// Le tre modalità ESCLUSIVE di un pannello (FEATURES 4.1). Ciò che
+    /// esclusivo non è (focus mode, zen, typewriter, schermo intero) non sta
+    /// qui: non cambia cosa un provider deve fare.
+    enum pane-mode { source, live-preview, reading }
+
+    /// Ciò che è selezionato in un pannello — o dove sta il cursore, che è una
+    /// selezione vuota.
+    ///
+    /// `text` è SEMPRE il testo vero dell'editor; `span` c'è solo quando le
+    /// sue coordinate valgono anche per il sorgente che il kernel ha in mano
+    /// (buffer senza modifiche non salvate). È così che il contratto rende
+    /// impossibile ritagliare `read-document` con uno span calcolato su un
+    /// altro testo.
+    record selection {
+        span: option<span>,
+        text: string,
+    }
+
+    /// Il contesto in cui una view sta girando. Nessun gemello che scrive:
+    /// quale nota si guarda e dove si è cliccato sono decisioni dell'utente
+    /// sull'app, non capacità concesse a un plugin.
+    record view-context {
+        pane: pane-id,
+        doc: option<doc-id>,
+        selection: option<selection>,
+        mode: pane-mode,
+    }
+
+    /// Le parti del contesto che cambiano da sole. Nessun caso per il
+    /// pannello: cambiare pannello è cambiare tutto.
+    enum context-kind { document, selection, mode }
+    /// Le parti al cui cambio una view invecchia (vedi `view-spec.follows`).
+    /// Vuota = la view non guarda il contesto.
+    type context-mask = list<context-kind>;
+}
+
+/// Modificare **un pezzo** di documento: l'edit come coppia (span, testo) sopra
+/// la revisione su cui è stato calcolato. Vedi `crates/fubmd-abi/src/edit.rs`.
+interface edit {
+    use model.{span};
+
+    /// L'identità del sorgente su cui un edit è stato calcolato. OPACA: solo
+    /// l'uguaglianza è contratto — non è un numero d'ordine, non ci si legge
+    /// dentro, e come l'host la derivi (impronta, digest, `mtime+size`) non è
+    /// promesso a nessuno. La si ottiene da `host-api.document-revision`.
+    type revision = string;
+
+    /// Una sostituzione: i byte dentro `span` diventano `text`. Inserire è uno
+    /// span vuoto, cancellare è un testo vuoto — un enum a tre casi avrebbe
+    /// costretto ogni consumatore a distinguerle per poi trattarle uguali.
+    record text-edit {
+        /// In byte del sorgente della BASE, mai del testo in corso di
+        /// produzione: gli edit sono un insieme, non una sequenza di passi.
+        span: span,
+        text: string,
+    }
+
+    /// Gli edit, e il sorgente su cui sono stati calcolati. La base non è
+    /// opzionale: un edit senza base è la corsa che questa firma esiste per
+    /// rendere visibile (due modifiche concorrenti che si sovrascrivono in
+    /// silenzio). Base che non combacia → `plugin-error.conflict`, e niente
+    /// scritto.
+    record edit-request {
+        base: revision,
+        edits: list<text-edit>,
+    }
+
+    /// Un edit applicato: dov'è finito nel testo NUOVO (serve a mettere il
+    /// cursore) e cosa c'era prima (serve a costruire l'inverso, che è un edit
+    /// come gli altri).
+    record applied-edit {
+        span: span,
+        replaced: string,
+    }
+
+    /// L'esito: la revisione nuova — con cui si concatena un secondo edit senza
+    /// rileggere il documento — e cosa è stato fatto, in ordine di documento.
+    record edit-report {
+        revision: revision,
+        applied: list<applied-edit>,
+    }
+}
+
 /// View dichiarative (`ViewProvider`).
 interface view {
     use ui.{ui-tree, ui-action, view-update};
     use events.{event-mask};
+    use session.{context-mask};
     use errors.{plugin-error};
 
     enum view-placement { left-sidebar, right-sidebar, bottom }
@@ -785,9 +880,13 @@ interface view {
         title: string,
         placement: view-placement,
         /// Dichiarazione di interesse: gli eventi al cui arrivo la shell deve
-        /// ridisegnare la view. Vuota = nessun ridisegno event-driven (la
-        /// shell ridisegna comunque al cambio del documento attivo).
+        /// ridisegnare la view. Vuota = nessun ridisegno event-driven.
         refresh: event-mask,
+        /// L'altra metà, per ciò che non è un evento del vault: le parti del
+        /// contesto di sessione al cui cambio la view invecchia. Senza,
+        /// ridisegnare "al cambio del documento attivo" diventa ridisegnare a
+        /// ogni movimento del cursore, appena il contesto porta la selezione.
+        follows: context-mask,
     }
 
     views: func() -> list<view-spec>;
@@ -804,6 +903,11 @@ interface errors {
         bad-args(string),
         permission-denied(string),
         internal(string),
+        /// Il sorgente su cui l'operazione era stata calcolata non è più quello
+        /// (`edit-request.base`). Caso a sé e non `bad-args` perché è l'unico
+        /// errore che non è una colpa di chi chiama: gli argomenti erano giusti
+        /// quando li ha calcolati, e la risposta giusta è ricalcolare.
+        conflict(string),
     }
 }
 
@@ -815,12 +919,34 @@ interface host-api {
     use errors.{plugin-error};
     use jobs.{job-id, job-spec};
     use index.{index-query, index-result};
+    use session.{view-context};
+    use edit.{revision, edit-request, edit-report};
 
     read-document: func(id: doc-id) -> result<string, plugin-error>;
+    /// Scrive il documento INTERO: è la scrittura di chi il testo intero ce l'ha
+    /// in mano (l'editor che salva, un importer che crea una nota). Chi ne
+    /// cambia un pezzo usa `apply-edit`.
     write-document: func(id: doc-id, source: string) -> result<_, plugin-error>;
+    /// La revisione del sorgente di un documento: l'identità del testo su cui si
+    /// sta per calcolare una modifica. È una capacità e non un calcolo perché la
+    /// revisione è opaca e la sua derivazione non è promessa a nessuno.
+    document-revision: func(id: doc-id) -> result<revision, plugin-error>;
+    /// Cambia un PEZZO di documento: gli edit della richiesta, tutti o nessuno,
+    /// sul sorgente che la sua `base` nomina. `conflict` = il documento è
+    /// cambiato nel frattempo e non è stato scritto niente (si rilegge e si
+    /// ricalcola); `bad-args` = gli edit non stanno in piedi (fuori dal
+    /// sorgente, a metà di un carattere, sovrapposti, due nello stesso punto).
+    apply-edit: func(id: doc-id, request: edit-request) -> result<edit-report, plugin-error>;
     /// I documenti del vault, in ordine. Senza, `read-document` serve solo per
     /// gli id che arrivano dagli eventi.
     list-documents: func() -> result<list<doc-id>, plugin-error>;
+    /// Il primo nome libero della famiglia `<nome>`, `<nome> 1`, … a partire da
+    /// un id qualsiasi. È una capacità e non un calcolo perché il vault è
+    /// l'unico a sapere cosa è occupato (l'indicizzato E ciò che sta sul disco)
+    /// e perché la convenzione D3 deve restare una sola: con ~50 importer in
+    /// FEATURES 17.1, l'alternativa sono cinquanta convenzioni. Non prenota
+    /// niente.
+    free-name: func(id: doc-id) -> doc-id;
     emit: func(event: event);
     /// Chiede l'esecuzione in background di un job (`plugin.run-job`).
     /// Ritorna subito con l'identità; l'esito arriva come evento `job-done`.
@@ -866,11 +992,14 @@ interface host-api {
     /// ricerca full-text (dai provider registrati). Stessa semantica di
     /// dispatch del kernel.
     query-index: func(query: index-query) -> result<index-result, plugin-error>;
-    /// Il documento con il focus della sessione di editing, se ce n'è uno. Lo
-    /// imposta la shell; una view lo chiede quando ne ha bisogno. Non ha un
-    /// gemello che scrive: "quale nota guardo" è una scelta dell'utente
-    /// sull'app, non una capacità concessa a un plugin.
-    active-document: func() -> option<doc-id>;
+    /// Il contesto del pannello con il focus: quale documento, cosa c'è
+    /// selezionato, in che modalità. `none` = la shell non ne ha ancora
+    /// pubblicato uno. Lo imposta la shell; una view lo chiede quando ne ha
+    /// bisogno. Non ha un gemello che scrive: "quale nota guardo e dove ho
+    /// cliccato" è una scelta dell'utente sull'app, non una capacità concessa
+    /// a un plugin. Un `doc-id` nudo non basterebbe: con schede e split il
+    /// documento attivo smette di essere una variabile globale.
+    active-context: func() -> option<view-context>;
 }
 
 /// Reazione agli eventi (`EventHandler`).
@@ -915,6 +1044,158 @@ interface plugin {
     run-job: func(job: string, payload: json) -> result<json, plugin-error>;
 }
 
+/// Ciò che i due versi del trasferimento hanno in comune. Sta in un'interfaccia
+/// sua per la stessa ragione di `jobs` e `errors`: un tipo condiviso da due
+/// interfacce deve essere dichiarato in una terza, o "spostarlo" dopo sarebbe
+/// una rinomina qualificata, cioè una rottura.
+interface transfer {
+    /// Gravità di una riga di giornale.
+    enum note-level { info, warning, error }
+
+    /// I *migration logs* / *migration audit* di FEATURES 17.3. `entry` dice a
+    /// COSA si riferisce la riga nei termini della sorgente (il nome dentro lo
+    /// zip, la riga del CSV): senza, un giornale di quattromila righe è vero e
+    /// inservibile.
+    record transfer-note {
+        level: note-level,
+        message: string,
+        entry: option<string>,
+    }
+}
+
+/// `ImportProvider`: come i dati ENTRANO nel vault.
+///
+/// La sorgente arriva **già letta** (`bytes`), mai come percorso: chi apre il
+/// file è l'host. È ciò che rende il capitolo 17 esprimibile senza concedere a
+/// un plugin una capacità filesystem — la sandbox di M5 non deve aggiungere
+/// nulla. Il prezzo dichiarato: la sorgente sta in memoria (lo streaming è
+/// additivo, un `path: string` non lo sarebbe).
+interface importer {
+    use json.{json};
+    use model.{doc-id};
+    use errors.{plugin-error};
+    use transfer.{transfer-note};
+
+    /// I byte stanno nella sorgente, e non solo nel parametro di `import`,
+    /// perché `.docx`, `.epub`, `.odt` e mezzo mondo dei backup sono LO STESSO
+    /// contenitore zip: un dispatch sul solo nome sceglierebbe il provider
+    /// sbagliato. Il costo è una copia per candidato interpellato.
+    record import-source {
+        /// Come l'utente conosce la sorgente. NON è un doc-id: sta fuori dal
+        /// vault.
+        name: string,
+        media-type: option<string>,
+        bytes: list<u8>,
+    }
+
+    /// La *preview* di 17.3 senza un secondo tipo: in `preview` il provider fa
+    /// tutto tranne le scritture e restituisce lo stesso `import-report`. Il
+    /// piano È il rapporto di una prova a vuoto.
+    enum import-mode { preview, apply }
+
+    /// Il *duplicate handling* di 17.3. `rename` usa `host-api.free-name`: la
+    /// convenzione dei nomi la decide l'host, non l'importer.
+    enum conflict-policy { skip, replace, rename }
+
+    record import-request {
+        mode: import-mode,
+        /// Cartella del vault in cui atterrano i documenti; vuota = radice.
+        folder: string,
+        on-conflict: conflict-policy,
+        /// Opzioni del singolo importer: l'escape hatch JSON, senza namespace
+        /// perché il provider è già stato scelto.
+        options: json,
+    }
+
+    variant import-outcome {
+        created,
+        replaced,
+        skipped,
+        /// Un import può riuscire con dei falliti dentro: `plugin-error`
+        /// significa «non ho potuto cominciare», questo «questo pezzo no».
+        failed(string),
+    }
+    record imported-document {
+        doc: doc-id,
+        outcome: import-outcome,
+        /// Da quale entrata della sorgente viene.
+        entry: option<string>,
+    }
+    /// Nessun conteggio (`documents` lo è già) e nessun id di lotto: il
+    /// rollback è del §1.12 del piano, e un campo che nessuno consuma è peggio
+    /// di un campo assente.
+    record import-report {
+        mode: import-mode,
+        documents: list<imported-document>,
+        log: list<transfer-note>,
+    }
+
+    /// Il dispatch: il kernel interpella i provider in ordine e il primo che
+    /// dice di sì la prende. `false` non è un errore.
+    can-handle: func(source: import-source) -> bool;
+    /// Le scritture passano da `host-api.write-document` (importato dal world):
+    /// un importer non tocca il filesystem.
+    %import: func(source: import-source, request: import-request) -> result<import-report, plugin-error>;
+}
+
+/// `ExportProvider`: come i dati ESCONO dal vault.
+///
+/// Un export è una **lettura**: nessuna delle ~45 voci di 17.2 scrive nel
+/// vault, e dirlo nella firma è ciò che permette al kernel di servirlo sotto
+/// prestito condiviso, come `view.render-view` e `index.query`.
+interface exporter {
+    use json.{json};
+    use model.{doc-id};
+    use errors.{plugin-error};
+    use index.{index-query};
+    use transfer.{transfer-note};
+
+    record export-target {
+        /// Id stabile col prefisso di chi lo offre (`markdown.files`).
+        id: string,
+        name: string,
+        /// Estensione dell'artefatto quando l'esito è UN FILE SOLO (`pdf`,
+        /// `zip`); assente quando è un albero di file (una cartella markdown,
+        /// un sito statico). Un campo per due domande, di proposito: chi apre
+        /// il dialogo di sistema deve sapere prima se chiedere un file o una
+        /// cartella, e due campi indipendenti ammetterebbero combinazioni che
+        /// non esistono.
+        extension: option<string>,
+    }
+
+    /// Le tre domande di 17.2: note selezionate, cartella (la radice = vault
+    /// intero), risultati di una query. L'ultima non è un lusso: senza,
+    /// esportare una ricerca vuol dire che l'APP materializza la lista, cioè
+    /// che un plugin non potrebbe fare la stessa cosa.
+    variant export-selection {
+        documents(list<doc-id>),
+        /// Cartella e discendenti; `""` è la radice. Stessa regola di
+        /// appartenenza di `search-scope.folders`.
+        folder(string),
+        query(index-query),
+    }
+    record export-request {
+        selection: export-selection,
+        /// L'id di una delle destinazioni di `targets`.
+        target: string,
+        options: json,
+    }
+    /// Byte, non un file: chi li posa sul disco è l'host.
+    record export-artifact {
+        /// Path relativo DENTRO l'esito.
+        path: string,
+        media-type: string,
+        bytes: list<u8>,
+    }
+    record export-report {
+        artifacts: list<export-artifact>,
+        log: list<transfer-note>,
+    }
+
+    targets: func() -> list<export-target>;
+    %export: func(request: export-request) -> result<export-report, plugin-error>;
+}
+
 /// Il mondo di un plugin: importa le capacità del core, esporta i provider che
 /// implementa. Il kernel non distingue nativo da WASM.
 world plugin-world {
@@ -926,4 +1207,6 @@ world plugin-world {
     export view;
     export index;
     export event-handler;
+    export importer;
+    export exporter;
 }

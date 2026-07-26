@@ -48,11 +48,17 @@
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
 use camino::{Utf8Path, Utf8PathBuf};
+use fubmd_abi::edit::{EditReport, EditRequest, Revision, TextEdit};
 use fubmd_abi::format::{ParseContext, RenderOptions};
 use fubmd_abi::model::{DocId, DocumentModel, Frontmatter, Heading, Link, LinkTarget, Span};
+use fubmd_abi::session::{ContextMask, ViewContext};
 use fubmd_abi::traits::{
     BacklinkRef, EventHandler, HostApi, IndexProvider, IndexQuery, IndexResult, JobId, JobSpec,
     Paged, ViewProvider, ViewSpec,
+};
+use fubmd_abi::transfer::{
+    ExportProvider, ExportReport, ExportRequest, ExportTarget, ImportProvider, ImportReport,
+    ImportRequest, ImportSource,
 };
 use fubmd_abi::ui::{UiAction, UiNode, ViewUpdate};
 use fubmd_abi::{Event, PluginError};
@@ -66,6 +72,24 @@ use crate::properties;
 use crate::registry::FormatRegistry;
 use crate::tag_counts::TagCounts;
 use crate::vault::{TrashEntry, Vault, DATA_DIR};
+
+/// Il pannello di una shell che ne ha uno solo.
+///
+/// Sta qui, e non in ogni chiamante, perché kernel, app e test devono nominare
+/// lo **stesso** pannello: un contesto pubblicato con un `PaneId` diverso da
+/// quello di prima è, da contratto, un cambio di pannello — cioè un ridisegno
+/// di tutto ciò che segue il contesto.
+pub const MAIN_PANE: &str = "main";
+
+/// Cosa è successo al documento che il contesto stava guardando.
+enum ContextChange {
+    /// Il suo sorgente è stato riscritto: la selezione non è più posizionabile.
+    Rewritten,
+    /// Ha cambiato path: l'identità del contesto lo segue.
+    Renamed(DocId),
+    /// Non esiste più.
+    Gone,
+}
 
 /// Come il `Workspace` tiene aggiornato il grafo dopo una modifica.
 ///
@@ -182,6 +206,13 @@ pub struct Workspace {
     /// l'[`HostApi`] concede all'indice: è lì che un indice si ricorda di ciò
     /// che ha già visto.
     indexes: Vec<(String, Box<dyn IndexProvider>)>,
+    /// Provider di import, interpellati **in ordine**: il primo che riconosce
+    /// una sorgente la prende (vedi [`Workspace::import`]). Come per handler e
+    /// indici, l'id è lo spazio dati che l'[`HostApi`] concede al provider.
+    imports: Vec<(String, Box<dyn ImportProvider>)>,
+    /// Provider di export. Non hanno un ordine che conta: una richiesta nomina
+    /// una destinazione, e la destinazione ha un proprietario solo.
+    exports: Vec<(String, Box<dyn ExportProvider>)>,
     /// View dichiarative registrate, col grado di fiducia di chi le produce.
     /// Ogni albero di UI che entra nell'host passa da qui: è il punto unico in
     /// cui [`UiNode::validate_untrusted`] viene applicato.
@@ -212,13 +243,20 @@ pub struct Workspace {
     /// Il namespace per-plugin su questa mappa arriva col registry dei plugin
     /// (M4): oggi gli handler registrati sono tutti codice fidato.
     storage: HashMap<String, serde_json::Value>,
-    /// Il documento con il focus della sessione di editing, servito alle view
-    /// da [`HostApi::active_document`]. Lo imposta la shell
-    /// ([`set_active_document`](Workspace::set_active_document)); il kernel non
-    /// lo deriva né lo cambia da sé — "quale nota guarda l'utente" è una
-    /// decisione dell'app, e il kernel la custodisce solo perché è il contesto
-    /// che una view (anche in WASM) deve poter chiedere.
-    active: Option<DocId>,
+    /// Il contesto del pannello con il focus, servito alle view da
+    /// [`HostApi::active_context`]. Lo imposta la shell
+    /// ([`set_active_context`](Workspace::set_active_context)); il kernel non
+    /// lo deriva né lo inventa — quale nota guarda l'utente, dove ha cliccato
+    /// e in che modalità legge sono decisioni dell'app, e il kernel le
+    /// custodisce solo perché sono il contesto che una view (anche in WASM)
+    /// deve poter chiedere.
+    ///
+    /// Il kernel lo tocca in un caso solo, ed è di **verità**: quando il
+    /// sorgente sotto la selezione cambia o il documento sparisce (vedi
+    /// [`invalidate_context`](Workspace::invalidate_context)). Uno span
+    /// stantio è peggio di uno span assente — chi lo usasse taglierebbe i byte
+    /// sbagliati.
+    context: Option<ViewContext>,
 }
 
 impl Workspace {
@@ -234,6 +272,8 @@ impl Workspace {
             bus: EventBus::new(),
             handlers: Vec::new(),
             indexes: Vec::new(),
+            imports: Vec::new(),
+            exports: Vec::new(),
             views: Vec::new(),
             pending: VecDeque::new(),
             dispatching: false,
@@ -241,7 +281,7 @@ impl Workspace {
             pending_jobs: Vec::new(),
             next_job_id: 0,
             storage: HashMap::new(),
-            active: None,
+            context: None,
         }
     }
 
@@ -415,6 +455,46 @@ impl Workspace {
         Ok(())
     }
 
+    /// La revisione del sorgente di un documento: l'identità del testo su cui
+    /// una modifica chirurgica va calcolata (§1.16).
+    ///
+    /// Si legge dal **disco**, come ogni altra lettura del kernel: la verità di
+    /// un documento è il file, e una revisione derivata da una cache sarebbe
+    /// vera solo finché la cache lo è.
+    pub fn document_revision(&self, id: &DocId) -> Result<Revision> {
+        Ok(Revision::of(&self.read_source(id)?))
+    }
+
+    /// Applica una modifica chirurgica: gli edit della richiesta, tutti o
+    /// nessuno, sul sorgente che la sua `base` nomina.
+    ///
+    /// È l'altra scrittura del kernel accanto a
+    /// [`write_document`](Workspace::write_document), e la differenza non è di
+    /// comodo: qui la firma dice **su cosa** la modifica è stata calcolata,
+    /// quindi due scritture concorrenti non possono sovrascriversi in silenzio
+    /// — la seconda trova una base che non combacia e fallisce
+    /// ([`KernelError::Stale`]) senza toccare niente.
+    ///
+    /// Il resto è la coda di sempre: il testo nuovo passa da `write_document`,
+    /// quindi parse prima del disco, indici, grafo ed eventi come qualunque
+    /// altra modifica. Una richiesta **senza edit** non è una scrittura: non
+    /// tocca il file e non emette eventi.
+    pub fn apply_edit(&mut self, id: &DocId, request: EditRequest) -> Result<EditReport> {
+        let source = self.read_source(id)?;
+        let (next, report) = request.apply_to(&source).map_err(|e| match e {
+            PluginError::Conflict(_) => KernelError::Stale(id.to_string()),
+            other => KernelError::BadEdit {
+                doc: id.to_string(),
+                why: other.to_string(),
+            },
+        })?;
+        if report.is_empty() {
+            return Ok(report);
+        }
+        self.write_document(id, &next)?;
+        Ok(report)
+    }
+
     /// Riparsa un documento già presente sul disco (usato dal file watcher).
     pub fn refresh_from_disk(&mut self, id: &DocId) -> Result<()> {
         let src = self.vault.read(id)?;
@@ -449,6 +529,12 @@ impl Workspace {
             // Il rebuild legge la cache: va aggiornata prima.
             self.rebuild_graph();
         }
+        // Il sorgente sotto la selezione è cambiato: gli offset pubblicati
+        // dalla shell erano di un altro testo. La shell ne ripubblicherà uno
+        // vero al prossimo movimento del cursore (o subito dopo un
+        // salvataggio); fino ad allora il contesto dice "non so dove", che è
+        // la verità.
+        self.invalidate_context(id, ContextChange::Rewritten);
         self.emit_event(Event::DocumentChanged { id: id.clone() });
         self.emit_event(Event::IndexUpdated);
     }
@@ -487,11 +573,9 @@ impl Workspace {
     /// Rimuove un documento (usato dal file watcher su cancellazione).
     pub fn remove_document(&mut self, id: &DocId) {
         if self.metas.remove(id).is_some() {
-            // La nota con il focus non esiste più: `active_document` non deve
-            // continuare a nominarla alle view.
-            if self.active.as_ref() == Some(id) {
-                self.active = None;
-            }
+            // La nota con il focus non esiste più: `active_context` non deve
+            // continuare a nominarla alle view (né tenerne una selezione).
+            self.invalidate_context(id, ContextChange::Gone);
             self.tags.remove(id);
             match self.graph_update {
                 GraphUpdate::Incremental => self.graph.remove(id),
@@ -730,9 +814,13 @@ impl Workspace {
         // a metà lascerebbe link misti vecchio/nuovo senza possibilità di
         // retry. Gli errori si accumulano per-sorgente e arrivano in coda.
         let mut falliti: Vec<String> = Vec::new();
-        for (src, new_source) in plan {
-            // write_document riparsa, aggiorna il grafo ed emette gli eventi.
-            if let Err(e) = self.write_document(&src, &new_source) {
+        for (src, request) in plan {
+            // `apply_edit` riparsa, aggiorna il grafo ed emette gli eventi come
+            // ogni scrittura — con in più la base: se qualcuno ha riscritto una
+            // di queste sorgenti da quando il piano è stato calcolato, quella
+            // riscrittura non viene cancellata in silenzio, il suo link resta
+            // vecchio e il fallimento è nominato qui sotto.
+            if let Err(e) = self.apply_edit(&src, request) {
                 falliti.push(format!("{src}: {e}"));
             }
         }
@@ -753,13 +841,11 @@ impl Workspace {
     /// già spostato qualcun altro).
     fn migrate_identity(&mut self, from: &DocId, to: &DocId, model: DocumentModel) {
         self.metas.remove(from);
-        // La nota aperta segue il rename anche qui: senza, `active_document`
+        // La nota aperta segue il rename anche qui: senza, `active_context`
         // risponderebbe col path vecchio e outline/backlink si svuoterebbero
         // fino al prossimo cambio nota. Va fatto nel kernel, non nella shell:
         // vale anche per i rename non innescati da lei.
-        if self.active.as_ref() == Some(from) {
-            self.active = Some(to.clone());
-        }
+        self.invalidate_context(from, ContextChange::Renamed(to.clone()));
         // Per tag e indici il rename è remove+add: l'identità è la chiave, e
         // la chiave è cambiata. (Chi tiene stato *per-documento* invece migra
         // la chiave sull'evento `DocumentRenamed`.)
@@ -838,11 +924,17 @@ impl Workspace {
         Ok(true)
     }
 
-    /// Per ogni documento che linkava `from` per nome o per path, la nuova
-    /// sorgente con i riferimenti riscritti verso `to`. Sostituzione
+    /// Per ogni documento che linkava `from` per nome o per path, la
+    /// **modifica** che riscrive i suoi riferimenti verso `to`. Sostituzione
     /// chirurgica: si tocca solo il testo del riferimento dentro lo `Span` del
     /// link, mai il resto del documento (heading `#...`, blocco `^...`, alias
     /// `|label` e formattazione restano intatti).
+    ///
+    /// Il piano è fatto di [`EditRequest`], non di sorgenti intere: è lo stesso
+    /// calcolo di prima — gli span dei link li dava già il modello — detto nella
+    /// forma che il contratto ora ha (§1.16). La `base` di ognuna è la revisione
+    /// del sorgente **letto qui**, ed è ciò che impedisce che una riscrittura
+    /// arrivata nel frattempo venga cancellata dal piano.
     ///
     /// Vale per **entrambe le specie di link**, e la seconda ha un caso in più
     /// della prima. Un wikilink si rompe solo se si sposta il suo bersaglio; un
@@ -851,7 +943,7 @@ impl Workspace {
     /// ogni `[t](altra.md)` che conteneva. Per questo `from` è sempre fra le
     /// sorgenti del piano — i suoi link uscenti vanno ri-basati sulla cartella
     /// nuova — e non solo quando linka se stesso.
-    fn link_rewrite_plan(&self, from: &DocId, to: &DocId) -> Vec<(DocId, String)> {
+    fn link_rewrite_plan(&self, from: &DocId, to: &DocId) -> Vec<(DocId, EditRequest)> {
         let from_name = normalize(from.page_name());
         let from_path = normalize(&strip_ext(from.as_str()));
 
@@ -891,7 +983,7 @@ impl Workspace {
             let Ok(source_text) = self.vault.read(&src) else {
                 continue;
             };
-            let mut edits: Vec<(Span, String)> = Vec::new();
+            let mut edits: Vec<TextEdit> = Vec::new();
             for link in &meta.links {
                 // `from_end` è la direzione in cui cercare il riferimento
                 // dentro lo span, e non è una preferenza: in `[[Nota|Nota]]` la
@@ -940,27 +1032,21 @@ impl Workspace {
                     continue;
                 };
                 let start = link.span.start + rel;
-                edits.push((Span::new(start, start + written.len()), replacement));
+                edits.push(TextEdit::replace(
+                    Span::new(start, start + written.len()),
+                    replacement,
+                ));
             }
             if edits.is_empty() {
                 continue;
             }
-            edits.sort_by_key(|(s, _)| s.start);
-            let mut out = String::with_capacity(source_text.len());
-            let mut pos = 0;
-            for (span, replacement) in edits {
-                if span.start < pos {
-                    continue; // sovrapposizioni: difensivo, non dovrebbe accadere
-                }
-                out.push_str(&source_text[pos..span.start]);
-                out.push_str(&replacement);
-                pos = span.end;
-            }
-            out.push_str(&source_text[pos..]);
             // La sorgente rinominata vive ormai al path nuovo: la sua
-            // riscrittura va applicata lì.
+            // riscrittura va applicata lì — e la base resta valida, perché un
+            // rename sposta il file senza toccarne il contenuto. È una proprietà
+            // della revisione-impronta: un contatore per-documento, qui, avrebbe
+            // detto che il documento è cambiato.
             let dest = if &src == from { to.clone() } else { src };
-            plan.push((dest, out));
+            plan.push((dest, EditRequest::new(Revision::of(&source_text), edits)));
         }
         plan
     }
@@ -1074,19 +1160,81 @@ impl Workspace {
 
     // --- sessione ----------------------------------------------------------
 
-    /// Imposta (o azzera) il documento con il focus della sessione di editing.
+    /// Pubblica il contesto del pannello con il focus e restituisce **le view
+    /// da ridisegnare**: quelle la cui `ViewSpec::follows` interseca ciò che è
+    /// cambiato, in ordine di registrazione.
     ///
-    /// Lo chiama la shell quando l'utente cambia nota. È l'unico modo di
-    /// scrivere `active`: le view lo **leggono** via
-    /// [`HostApi::active_document`], nessuno lo scrive dall'interno del
-    /// contratto — vedi il campo [`Workspace::active`].
-    pub fn set_active_document(&mut self, id: Option<DocId>) {
-        self.active = id;
+    /// Lo chiama la shell a ogni cambio di nota, di selezione o di modalità. È
+    /// l'unico modo di scrivere il contesto: le view lo **leggono** via
+    /// [`HostApi::active_context`], nessuno lo scrive dall'interno del
+    /// contratto — vedi il campo [`Workspace::context`].
+    ///
+    /// Il conto di *cosa* ridisegnare sta qui e non nella shell perché la
+    /// risposta non deve dipendere da chi la calcola: la regola è una
+    /// ([`ViewContext::changes`]), e a M5 un host diverso avrà la stessa. La
+    /// shell resta padrona del *quando* (è lei a pubblicare) e ignara del
+    /// *chi* (non conosce gli id delle view).
+    pub fn set_active_context(&mut self, context: Option<ViewContext>) -> Vec<String> {
+        let changed = match (&self.context, &context) {
+            (Some(prima), Some(dopo)) => prima.changes(dopo),
+            // Un contesto che appare o sparisce cambia tutto ciò che si può
+            // seguire: non c'è un campo per volta da confrontare.
+            (None, Some(_)) | (Some(_), None) => ContextMask::all(),
+            (None, None) => ContextMask::default(),
+        };
+        self.context = context;
+        if changed.is_empty() {
+            return Vec::new();
+        }
+        self.views()
+            .into_iter()
+            .filter(|spec| spec.follows.intersects(&changed))
+            .map(|spec| spec.id)
+            .collect()
     }
 
-    /// Il documento con il focus della sessione, se impostato.
+    /// Scorciatoia per una shell a un pannello solo: il documento attivo, senza
+    /// selezione né modalità dichiarata.
+    ///
+    /// Non è una seconda strada per la stessa cosa — è la stessa strada con i
+    /// campi che una shell senza split non ha da dire. Azzera la selezione:
+    /// dichiarare un documento e lasciare la selezione del precedente sarebbe
+    /// l'unico modo di produrre uno span mentitore.
+    pub fn set_active_document(&mut self, id: Option<DocId>) -> Vec<String> {
+        let context = id.map(|id| ViewContext::new(MAIN_PANE).with_doc(Some(id)));
+        self.set_active_context(context)
+    }
+
+    /// Il contesto del pannello con il focus, se la shell ne ha pubblicato uno.
+    pub fn active_context(&self) -> Option<&ViewContext> {
+        self.context.as_ref()
+    }
+
+    /// Il documento del contesto attivo: la lettura che il kernel usa dove il
+    /// pannello non c'entra (rename, rimozione, comodità dei test).
     pub fn active_document(&self) -> Option<&DocId> {
-        self.active.as_ref()
+        self.context.as_ref().and_then(|c| c.doc.as_ref())
+    }
+
+    /// Rimette il contesto in accordo con il vault dopo che il documento che
+    /// guarda è cambiato, è stato rinominato o è sparito.
+    ///
+    /// La selezione cade in tutti e tre i casi, e per la stessa ragione: i suoi
+    /// offset erano di un testo che non c'è più. Il `text` cadrebbe con essi —
+    /// tenerlo senza span darebbe una selezione che non si sa più dov'era.
+    fn invalidate_context(&mut self, doc: &DocId, change: ContextChange) {
+        let Some(context) = self.context.as_mut() else {
+            return;
+        };
+        if context.doc.as_ref() != Some(doc) {
+            return;
+        }
+        context.selection = None;
+        match change {
+            ContextChange::Rewritten => {}
+            ContextChange::Renamed(to) => context.doc = Some(to),
+            ContextChange::Gone => context.doc = None,
+        }
     }
 
     // --- indici -----------------------------------------------------------
@@ -1330,6 +1478,107 @@ impl Workspace {
         self.views.extend(registered_meanwhile);
     }
 
+    // --- import ed export ---------------------------------------------------
+    //
+    // Il kernel non sa cosa sia un formato di scambio: sa scegliere chi lo sa e
+    // prestargli le capacità. Vedi `fubmd_abi::transfer`.
+
+    /// Registra un [`ImportProvider`] sotto un id. L'ordine di registrazione è
+    /// l'ordine in cui i provider vengono interpellati da
+    /// [`import`](Workspace::import).
+    ///
+    /// Come per gli altri provider, `id` è un nome semplice e determina lo
+    /// spazio dati (`.fubmd-data/plugins/<id>/`).
+    pub fn register_import_provider(&mut self, id: impl Into<String>, p: Box<dyn ImportProvider>) {
+        self.imports.push((id.into(), p));
+    }
+
+    /// Registra un [`ExportProvider`] sotto un id.
+    pub fn register_export_provider(&mut self, id: impl Into<String>, p: Box<dyn ExportProvider>) {
+        self.exports.push((id.into(), p));
+    }
+
+    /// Fa entrare una sorgente esterna nel vault, col **primo** provider
+    /// registrato che la riconosce.
+    ///
+    /// Il dispatch è lo stesso di `query_index` visto da vicino: interpellare in
+    /// ordine e fermarsi al primo che risponde. Qui però la domanda «è roba
+    /// tua?» è esplicita ([`ImportProvider::can_handle`]) invece di essere
+    /// dedotta da un `BadArgs`, perché una sorgente si può riconoscere **senza**
+    /// provare a importarla — e provare, per un import, vuol dire scrivere.
+    ///
+    /// Nessun provider la riconosce → `BadArgs`: il kernel non ha un formato di
+    /// riserva, e fingere di averlo produrrebbe note vuote.
+    ///
+    /// Gli eventi che l'import genera (una `DocumentChanged` per documento,
+    /// oggi) arrivano **dopo** che la chiamata del provider è tornata, come per
+    /// ogni altro callback in scrittura. Che siano N e non uno è il debito del
+    /// §1.12 (il lotto), non una scelta di qui.
+    pub fn import(
+        &mut self,
+        source: &ImportSource,
+        request: &ImportRequest,
+    ) -> std::result::Result<ImportReport, PluginError> {
+        let at = self
+            .imports
+            .iter()
+            .position(|(_, p)| p.can_handle(source))
+            .ok_or_else(|| {
+                PluginError::BadArgs(format!(
+                    "nessun ImportProvider registrato riconosce `{}`",
+                    source.name
+                ))
+            })?;
+        // Stessa disciplina di `view_action`: i provider escono dal workspace
+        // per la durata della chiamata (così `KernelHost` può prestare
+        // `&mut Workspace`), e chi si registra nel frattempo si accoda in fondo.
+        let mut imports = std::mem::take(&mut self.imports);
+        let report = self.with_provider_call(|ws| {
+            let (id, provider) = &mut imports[at];
+            let mut host = KernelHost { ws, plugin: id };
+            provider.import(source, request, &mut host)
+        });
+        let registered_meanwhile = std::mem::take(&mut self.imports);
+        self.imports = imports;
+        self.imports.extend(registered_meanwhile);
+        self.dispatch_pending();
+        report
+    }
+
+    /// Le destinazioni di export offerte dai provider registrati.
+    pub fn export_targets(&self) -> Vec<ExportTarget> {
+        self.exports.iter().flat_map(|(_, p)| p.targets()).collect()
+    }
+
+    /// Esporta secondo la richiesta, col provider che possiede la destinazione.
+    ///
+    /// Prende `&self`, come [`render_view`](Workspace::render_view) e per la
+    /// stessa ragione: un export è una lettura, e le letture girano sotto
+    /// prestito condiviso invece di mettersi in fila dietro una scrittura. Il
+    /// provider non viene quindi estratto dal workspace e durante l'export vede
+    /// il mondo intero — indici compresi, che è ciò che serve a una selezione
+    /// per query.
+    pub fn export(
+        &self,
+        request: &ExportRequest,
+    ) -> std::result::Result<ExportReport, PluginError> {
+        let (id, provider) = self
+            .exports
+            .iter()
+            .find(|(_, p)| p.targets().iter().any(|t| t.id == request.target))
+            .ok_or_else(|| {
+                PluginError::BadArgs(format!(
+                    "destinazione di export ignota: `{}`",
+                    request.target
+                ))
+            })?;
+        let host = ReadHost {
+            ws: self,
+            plugin: id,
+        };
+        provider.export(request, &host)
+    }
+
     // --- eventi ------------------------------------------------------------
 
     /// Unico punto di emissione: ponte verso i subscriber esterni + coda per
@@ -1558,6 +1807,37 @@ pub fn valid_doc_id(name: &str) -> Result<DocId> {
     Ok(DocId::new(pulito))
 }
 
+/// Il [`DocId`] con cui un **plugin** può nominare un documento, o
+/// `PermissionDenied`.
+///
+/// È [`valid_doc_id`] applicata sul confine delle capacità: stessa regola dei
+/// comandi IPC, altro varco. L'errore è `PermissionDenied` e non `BadArgs`
+/// perché è la stessa risposta che `data_*` dà a una risalita — per chi la
+/// riceve, i due recinti si comportano allo stesso modo.
+fn fenced_doc_id(id: &DocId) -> std::result::Result<DocId, PluginError> {
+    valid_doc_id(id.as_str()).map_err(|_| {
+        PluginError::PermissionDenied(format!(
+            "`{id}`: un documento si nomina con un path relativo dentro il vault"
+        ))
+    })
+}
+
+/// Un errore del kernel come lo vede un provider.
+///
+/// Le due specie della modifica chirurgica non finiscono in `Internal`: un
+/// conflitto è la sola cosa che chi chiama deve **riprovare** (rileggendo e
+/// ricalcolando), un edit malformato la sola che deve **correggere**.
+/// Appiattirli su un errore interno lascerebbe quella distinzione a chi legge il
+/// messaggio, cioè a una stringa italiana — che è il debito del §1.11, non un
+/// posto dove aggiungerne.
+fn plugin_error(e: KernelError) -> PluginError {
+    match e {
+        KernelError::Stale(doc) => PluginError::Conflict(doc),
+        KernelError::BadEdit { doc, why } => PluginError::BadArgs(format!("{doc}: {why}")),
+        other => PluginError::Internal(other.to_string()),
+    }
+}
+
 /// La validazione del confine di fiducia della UI, in un posto solo.
 ///
 /// Da un provider fidato passa tutto; da uno non fidato l'albero deve essere
@@ -1612,19 +1892,46 @@ struct KernelHost<'a> {
 
 impl HostApi for KernelHost<'_> {
     fn read_document(&self, id: &DocId) -> std::result::Result<String, PluginError> {
+        let id = fenced_doc_id(id)?;
         self.ws
-            .read_source(id)
+            .read_source(&id)
             .map_err(|e| PluginError::Internal(e.to_string()))
     }
 
     fn write_document(&mut self, id: &DocId, source: &str) -> std::result::Result<(), PluginError> {
+        // Il recinto del vault, sul confine dei plugin e in un punto solo. Fino
+        // al §1.7 l'unico input esterno che diventava un `DocId` arrivava dai
+        // comandi IPC, che lo sanitizzano; un `ImportProvider` invece nomina i
+        // documenti a partire dal **nome di una sorgente**, cioè da una stringa
+        // che l'utente non ha scritto (un'entrata di zip, un campo di JSON).
+        // `../../.ssh/authorized_keys` non è un `DocId` fantasma: è una
+        // scrittura fuori dal vault.
+        let id = fenced_doc_id(id)?;
         self.ws
-            .write_document(id, source)
+            .write_document(&id, source)
             .map_err(|e| PluginError::Internal(e.to_string()))
+    }
+
+    fn document_revision(&self, id: &DocId) -> std::result::Result<Revision, PluginError> {
+        let id = fenced_doc_id(id)?;
+        self.ws.document_revision(&id).map_err(plugin_error)
+    }
+
+    fn apply_edit(
+        &mut self,
+        id: &DocId,
+        request: EditRequest,
+    ) -> std::result::Result<EditReport, PluginError> {
+        let id = fenced_doc_id(id)?;
+        self.ws.apply_edit(&id, request).map_err(plugin_error)
     }
 
     fn list_documents(&self) -> std::result::Result<Vec<DocId>, PluginError> {
         Ok(self.ws.documents())
+    }
+
+    fn free_name(&self, id: &DocId) -> DocId {
+        self.ws.free_name(id)
     }
 
     fn emit(&mut self, event: Event) {
@@ -1696,8 +2003,8 @@ impl HostApi for KernelHost<'_> {
         self.ws.query_index(query)
     }
 
-    fn active_document(&self) -> Option<DocId> {
-        self.ws.active_document().cloned()
+    fn active_context(&self) -> Option<ViewContext> {
+        self.ws.active_context().cloned()
     }
 }
 
@@ -1727,8 +2034,9 @@ impl ReadHost<'_> {
 
 impl HostApi for ReadHost<'_> {
     fn read_document(&self, id: &DocId) -> std::result::Result<String, PluginError> {
+        let id = fenced_doc_id(id)?;
         self.ws
-            .read_source(id)
+            .read_source(&id)
             .map_err(|e| PluginError::Internal(e.to_string()))
     }
 
@@ -1740,8 +2048,28 @@ impl HostApi for ReadHost<'_> {
         self.read_only()
     }
 
+    /// Leggere una revisione è una lettura: una view che prepara una modifica
+    /// (calcolare gli edit è la parte lunga) può farlo mentre disegna, e
+    /// consegnarla poi da `on_action`, dove l'host sa scrivere.
+    fn document_revision(&self, id: &DocId) -> std::result::Result<Revision, PluginError> {
+        let id = fenced_doc_id(id)?;
+        self.ws.document_revision(&id).map_err(plugin_error)
+    }
+
+    fn apply_edit(
+        &mut self,
+        _id: &DocId,
+        _request: EditRequest,
+    ) -> std::result::Result<EditReport, PluginError> {
+        self.read_only()
+    }
+
     fn list_documents(&self) -> std::result::Result<Vec<DocId>, PluginError> {
         Ok(self.ws.documents())
+    }
+
+    fn free_name(&self, id: &DocId) -> DocId {
+        self.ws.free_name(id)
     }
 
     fn emit(&mut self, _event: Event) {
@@ -1800,8 +2128,8 @@ impl HostApi for ReadHost<'_> {
         self.ws.query_index(query)
     }
 
-    fn active_document(&self) -> Option<DocId> {
-        self.ws.active_document().cloned()
+    fn active_context(&self) -> Option<ViewContext> {
+        self.ws.active_context().cloned()
     }
 }
 

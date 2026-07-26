@@ -56,6 +56,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use wit_parser::{Resolve, Type, TypeDefKind, WorldItem, WorldKey};
 
 use fubmd_abi::arena::{self, BlockRef, InlineRef, UiRef};
+use fubmd_abi::edit::{AppliedEdit, EditReport, EditRequest, Revision, TextEdit};
 use fubmd_abi::error::{FormatError, PluginError};
 use fubmd_abi::event::{Event, EventKind, EventMask};
 use fubmd_abi::format::{
@@ -65,12 +66,18 @@ use fubmd_abi::model::{
     Anchor, ColumnAlign, DocId, DocumentModel, Frontmatter, Heading, Link, LinkTarget,
     PropertyDate, PropertyScalar, PropertyTime, PropertyValue, Span, Tag,
 };
+use fubmd_abi::session::{ContextKind, ContextMask, PaneId, PaneMode, Selection, ViewContext};
 use fubmd_abi::traits::{
     BacklinkRef, CommandOutcome, CommandProvider, CommandSpec, DocumentProperties, EventHandler,
     HealthCheck, HealthIssue, HostApi, IndexProvider, IndexQuery, IndexResult, JobId, JobSpec,
     LinkDirection, NeighborRef, Page, Paged, Plugin, PluginManifest, PluginPermissions,
     PropertyCount, PropertyEntry, PropertyFilter, PropertySort, PropertyTest, SearchHit,
     SearchScope, TagCount, ViewPlacement, ViewProvider, ViewSpec, ABI_VERSION,
+};
+use fubmd_abi::transfer::{
+    ConflictPolicy, ExportArtifact, ExportProvider, ExportReport, ExportRequest, ExportSelection,
+    ExportTarget, ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportRequest,
+    ImportSource, ImportedDocument, NoteLevel, TransferNote,
 };
 use fubmd_abi::ui::{ActionId, Axis, Intent, UiAction, UiNode, ViewUpdate};
 
@@ -195,6 +202,22 @@ wit_type! {
     CommandOutcome => "command-outcome",
     ViewSpec => "view-spec",
     ViewPlacement => "view-placement",
+
+    // L'edit chirurgico: la coppia (span, testo) e la revisione su cui è stata
+    // calcolata.
+    Revision => "revision",
+    TextEdit => "text-edit",
+    EditRequest => "edit-request",
+    AppliedEdit => "applied-edit",
+    EditReport => "edit-report",
+
+    // Il contesto di sessione: il pannello con il focus e ciò che contiene.
+    PaneId => "pane-id",
+    PaneMode => "pane-mode",
+    Selection => "selection",
+    ViewContext => "view-context",
+    ContextKind => "context-kind",
+    ContextMask => "context-mask",
     IndexQuery => "index-query",
     IndexResult => "index-result",
     BacklinkRef => "backlink-ref",
@@ -212,6 +235,23 @@ wit_type! {
     PropertyCount => "property-count",
     HealthCheck => "health-check",
     HealthIssue => "health-issue",
+
+    // Import ed export: la sorgente arriva a byte e gli artefatti escono a
+    // byte, quindi al confine non compare nessun percorso di filesystem.
+    NoteLevel => "note-level",
+    TransferNote => "transfer-note",
+    ImportSource => "import-source",
+    ImportMode => "import-mode",
+    ConflictPolicy => "conflict-policy",
+    ImportRequest => "import-request",
+    ImportOutcome => "import-outcome",
+    ImportedDocument => "imported-document",
+    ImportReport => "import-report",
+    ExportTarget => "export-target",
+    ExportSelection => "export-selection",
+    ExportRequest => "export-request",
+    ExportArtifact => "export-artifact",
+    ExportReport => "export-report",
 
     // Le finestre: un solo `Paged<T>` in Rust, un record per istanza nel WIT
     // (i generici al confine non esistono). L'impl per ciascuna istanza è ciò
@@ -234,6 +274,8 @@ wit_type! {
     dyn IndexProvider => SELF,
     dyn EventHandler => SELF,
     dyn Plugin => SELF,
+    dyn ImportProvider => SELF,
+    dyn ExportProvider => SELF,
 }
 
 impl<T: WitType + ?Sized> WitType for &T {
@@ -1432,6 +1474,22 @@ fn health_check_name(c: HealthCheck) -> &'static str {
     }
 }
 
+fn pane_mode_name(m: PaneMode) -> &'static str {
+    match m {
+        PaneMode::Source => "source",
+        PaneMode::LivePreview => "live-preview",
+        PaneMode::Reading => "reading",
+    }
+}
+
+fn context_kind_name(k: ContextKind) -> &'static str {
+    match k {
+        ContextKind::Document => "document",
+        ContextKind::Selection => "selection",
+        ContextKind::Mode => "mode",
+    }
+}
+
 fn format_error_case(e: &FormatError) -> Case {
     match e {
         FormatError::Parse(s) => case_ty("parse", wit(s)),
@@ -1449,6 +1507,7 @@ fn plugin_error_case(e: &PluginError) -> Case {
         PluginError::BadArgs(s) => case_ty("bad-args", wit(s)),
         PluginError::PermissionDenied(s) => case_ty("permission-denied", wit(s)),
         PluginError::Internal(s) => case_ty("internal", wit(s)),
+        PluginError::Conflict(s) => case_ty("conflict", wit(s)),
     }
 }
 
@@ -1488,6 +1547,46 @@ fn view_placement_name(p: ViewPlacement) -> &'static str {
         ViewPlacement::LeftSidebar => "left-sidebar",
         ViewPlacement::RightSidebar => "right-sidebar",
         ViewPlacement::Bottom => "bottom",
+    }
+}
+
+fn note_level_name(l: NoteLevel) -> &'static str {
+    match l {
+        NoteLevel::Info => "info",
+        NoteLevel::Warning => "warning",
+        NoteLevel::Error => "error",
+    }
+}
+
+fn import_mode_name(m: ImportMode) -> &'static str {
+    match m {
+        ImportMode::Preview => "preview",
+        ImportMode::Apply => "apply",
+    }
+}
+
+fn conflict_policy_name(p: ConflictPolicy) -> &'static str {
+    match p {
+        ConflictPolicy::Skip => "skip",
+        ConflictPolicy::Replace => "replace",
+        ConflictPolicy::Rename => "rename",
+    }
+}
+
+fn import_outcome_case(o: &ImportOutcome) -> Case {
+    match o {
+        ImportOutcome::Created => case("created"),
+        ImportOutcome::Replaced => case("replaced"),
+        ImportOutcome::Skipped => case("skipped"),
+        ImportOutcome::Failed(why) => case_ty("failed", wit(why)),
+    }
+}
+
+fn export_selection_case(s: &ExportSelection) -> Case {
+    match s {
+        ExportSelection::Documents(ids) => case_ty("documents", wit(ids)),
+        ExportSelection::Folder(f) => case_ty("folder", wit(f)),
+        ExportSelection::Query(q) => case_ty("query", wit(q)),
     }
 }
 
@@ -1860,6 +1959,7 @@ fn conform(source: &str) -> Result<(), String> {
             plugin_error_case(&PluginError::BadArgs(String::new())),
             plugin_error_case(&PluginError::PermissionDenied(String::new())),
             plugin_error_case(&PluginError::Internal(String::new())),
+            plugin_error_case(&PluginError::Conflict(String::new())),
         ],
     );
 
@@ -1901,6 +2001,51 @@ fn conform(source: &str) -> Result<(), String> {
         ]
         .map(view_placement_name)
         .as_slice(),
+    );
+
+    contract.enumeration_src(
+        "note-level",
+        ("transfer.rs", "NoteLevel"),
+        [NoteLevel::Info, NoteLevel::Warning, NoteLevel::Error]
+            .map(note_level_name)
+            .as_slice(),
+    );
+    contract.enumeration_src(
+        "import-mode",
+        ("transfer.rs", "ImportMode"),
+        [ImportMode::Preview, ImportMode::Apply]
+            .map(import_mode_name)
+            .as_slice(),
+    );
+    contract.enumeration_src(
+        "conflict-policy",
+        ("transfer.rs", "ConflictPolicy"),
+        [
+            ConflictPolicy::Skip,
+            ConflictPolicy::Replace,
+            ConflictPolicy::Rename,
+        ]
+        .map(conflict_policy_name)
+        .as_slice(),
+    );
+    contract.variant_src(
+        "import-outcome",
+        ("transfer.rs", "ImportOutcome"),
+        &[
+            import_outcome_case(&ImportOutcome::Created),
+            import_outcome_case(&ImportOutcome::Replaced),
+            import_outcome_case(&ImportOutcome::Skipped),
+            import_outcome_case(&ImportOutcome::Failed(String::new())),
+        ],
+    );
+    contract.variant_src(
+        "export-selection",
+        ("transfer.rs", "ExportSelection"),
+        &[
+            export_selection_case(&ExportSelection::Documents(vec![])),
+            export_selection_case(&ExportSelection::Folder(String::new())),
+            export_selection_case(&ExportSelection::Query(IndexQuery::Tags { page: None })),
+        ],
     );
 
     // --- record: destructuring esaustivo, un campo aggiunto non compila; e il
@@ -2178,11 +2323,13 @@ fn conform(source: &str) -> Result<(), String> {
         title,
         placement,
         refresh,
+        follows,
     } = ViewSpec {
         id: String::new(),
         title: String::new(),
         placement: ViewPlacement::Bottom,
         refresh: EventMask::default(),
+        follows: ContextMask::default(),
     };
     contract.record(
         "view-spec",
@@ -2191,7 +2338,75 @@ fn conform(source: &str) -> Result<(), String> {
             ("title", wit(&title)),
             ("placement", wit(&placement)),
             ("refresh", wit(&refresh)),
+            ("follows", wit(&follows)),
         ],
+    );
+
+    // --- l'edit chirurgico (§1.16)
+
+    let TextEdit { span, text } = TextEdit::insert(0, "");
+    contract.record("text-edit", &[("span", wit(&span)), ("text", wit(&text))]);
+
+    let EditRequest { base, edits } = EditRequest::new(Revision::default(), Vec::new());
+    contract.record(
+        "edit-request",
+        &[("base", wit(&base)), ("edits", wit(&edits))],
+    );
+
+    let AppliedEdit { span, replaced } = AppliedEdit {
+        span: Span::EMPTY,
+        replaced: String::new(),
+    };
+    contract.record(
+        "applied-edit",
+        &[("span", wit(&span)), ("replaced", wit(&replaced))],
+    );
+
+    let EditReport { revision, applied } = EditReport::default();
+    contract.record(
+        "edit-report",
+        &[("revision", wit(&revision)), ("applied", wit(&applied))],
+    );
+
+    // --- il contesto di sessione (§1.9)
+
+    let Selection { span, text } = Selection::default();
+    contract.record("selection", &[("span", wit(&span)), ("text", wit(&text))]);
+
+    let ViewContext {
+        pane,
+        doc,
+        selection,
+        mode,
+    } = ViewContext::new("main");
+    contract.record(
+        "view-context",
+        &[
+            ("pane", wit(&pane)),
+            ("doc", wit(&doc)),
+            ("selection", wit(&selection)),
+            ("mode", wit(&mode)),
+        ],
+    );
+
+    contract.enumeration_src(
+        "pane-mode",
+        ("session.rs", "PaneMode"),
+        [PaneMode::Source, PaneMode::LivePreview, PaneMode::Reading]
+            .map(pane_mode_name)
+            .as_slice(),
+    );
+
+    contract.enumeration_src(
+        "context-kind",
+        ("session.rs", "ContextKind"),
+        [
+            ContextKind::Document,
+            ContextKind::Selection,
+            ContextKind::Mode,
+        ]
+        .map(context_kind_name)
+        .as_slice(),
     );
 
     let BacklinkRef { source, context } = BacklinkRef {
@@ -2410,6 +2625,140 @@ fn conform(source: &str) -> Result<(), String> {
         &[("job", wit(&job)), ("payload", wit(&payload))],
     );
 
+    // Import/export. Nessun campo porta un percorso di filesystem: la sorgente
+    // è `bytes` e l'esito è `bytes`, e chi apre e chi posa è l'host.
+    let TransferNote {
+        level,
+        message,
+        entry,
+    } = TransferNote::info("");
+    contract.record(
+        "transfer-note",
+        &[
+            ("level", wit(&level)),
+            ("message", wit(&message)),
+            ("entry", wit(&entry)),
+        ],
+    );
+
+    let ImportSource {
+        name,
+        media_type,
+        bytes,
+    } = ImportSource::default();
+    contract.record(
+        "import-source",
+        &[
+            ("name", wit(&name)),
+            ("media-type", wit(&media_type)),
+            ("bytes", wit(&bytes)),
+        ],
+    );
+
+    let ImportRequest {
+        mode,
+        folder,
+        on_conflict,
+        options,
+    } = ImportRequest::preview();
+    contract.record(
+        "import-request",
+        &[
+            ("mode", wit(&mode)),
+            ("folder", wit(&folder)),
+            ("on-conflict", wit(&on_conflict)),
+            ("options", wit(&options)),
+        ],
+    );
+
+    let ImportedDocument {
+        doc,
+        outcome,
+        entry,
+    } = ImportedDocument {
+        doc: DocId::new("x.md"),
+        outcome: ImportOutcome::Created,
+        entry: None,
+    };
+    contract.record(
+        "imported-document",
+        &[
+            ("doc", wit(&doc)),
+            ("outcome", wit(&outcome)),
+            ("entry", wit(&entry)),
+        ],
+    );
+
+    let ImportReport {
+        mode,
+        documents,
+        log,
+    } = ImportReport::default();
+    contract.record(
+        "import-report",
+        &[
+            ("mode", wit(&mode)),
+            ("documents", wit(&documents)),
+            ("log", wit(&log)),
+        ],
+    );
+
+    let ExportTarget {
+        id,
+        name,
+        extension,
+    } = ExportTarget {
+        id: String::new(),
+        name: String::new(),
+        extension: None,
+    };
+    contract.record(
+        "export-target",
+        &[
+            ("id", wit(&id)),
+            ("name", wit(&name)),
+            ("extension", wit(&extension)),
+        ],
+    );
+
+    let ExportRequest {
+        selection,
+        target,
+        options,
+    } = ExportRequest::default();
+    contract.record(
+        "export-request",
+        &[
+            ("selection", wit(&selection)),
+            ("target", wit(&target)),
+            ("options", wit(&options)),
+        ],
+    );
+
+    let ExportArtifact {
+        path,
+        media_type,
+        bytes,
+    } = ExportArtifact {
+        path: String::new(),
+        media_type: String::new(),
+        bytes: Vec::new(),
+    };
+    contract.record(
+        "export-artifact",
+        &[
+            ("path", wit(&path)),
+            ("media-type", wit(&media_type)),
+            ("bytes", wit(&bytes)),
+        ],
+    );
+
+    let ExportReport { artifacts, log } = ExportReport::default();
+    contract.record(
+        "export-report",
+        &[("artifacts", wit(&artifacts)), ("log", wit(&log))],
+    );
+
     // --- alias: la destinazione è dedotta dal tipo interno del newtype
 
     let DocId(path) = DocId::new("a");
@@ -2426,6 +2775,15 @@ fn conform(source: &str) -> Result<(), String> {
 
     let EventMask(kinds) = EventMask::all();
     contract.alias("event-mask", wit(&kinds));
+
+    let Revision(raw) = Revision::default();
+    contract.alias("revision", wit(&raw));
+
+    let PaneId(raw) = PaneId::new("main");
+    contract.alias("pane-id", wit(&raw));
+
+    let ContextMask(kinds) = ContextMask::all();
+    contract.alias("context-mask", wit(&kinds));
 
     let BlockRef(raw) = BlockRef::default();
     contract.alias("block-ref", wit(&raw));
@@ -2451,6 +2809,9 @@ fn conform(source: &str) -> Result<(), String> {
     contract.types_only("jobs");
     contract.types_only("events");
     contract.types_only("errors");
+    contract.types_only("session");
+    contract.types_only("edit");
+    contract.types_only("transfer");
 
     contract.method(
         "format",
@@ -2600,10 +2961,30 @@ fn conform(source: &str) -> Result<(), String> {
     );
     contract.method(
         "host-api",
+        "document-revision",
+        <dyn HostApi>::document_revision
+            as fn(&'static dyn HostApi, &'static DocId) -> Result<Revision, PluginError>,
+        &["id"],
+    );
+    contract.method(
+        "host-api",
+        "apply-edit",
+        <dyn HostApi>::apply_edit
+            as fn(Host, &'static DocId, EditRequest) -> Result<EditReport, PluginError>,
+        &["id", "request"],
+    );
+    contract.method(
+        "host-api",
         "list-documents",
         <dyn HostApi>::list_documents
             as fn(&'static dyn HostApi) -> Result<Vec<DocId>, PluginError>,
         &[],
+    );
+    contract.method(
+        "host-api",
+        "free-name",
+        <dyn HostApi>::free_name as fn(&'static dyn HostApi, &'static DocId) -> DocId,
+        &["id"],
     );
     contract.method(
         "host-api",
@@ -2672,8 +3053,8 @@ fn conform(source: &str) -> Result<(), String> {
     );
     contract.method(
         "host-api",
-        "active-document",
-        <dyn HostApi>::active_document as fn(&'static dyn HostApi) -> Option<DocId>,
+        "active-context",
+        <dyn HostApi>::active_context as fn(&'static dyn HostApi) -> Option<ViewContext>,
         &[],
     );
 
@@ -2721,6 +3102,44 @@ fn conform(source: &str) -> Result<(), String> {
         &["job", "payload"],
     );
 
+    contract.method(
+        "importer",
+        "can-handle",
+        <dyn ImportProvider>::can_handle
+            as fn(&'static dyn ImportProvider, &'static ImportSource) -> bool,
+        &["source"],
+    );
+    contract.method(
+        "importer",
+        "import",
+        <dyn ImportProvider>::import
+            as fn(
+                &'static mut dyn ImportProvider,
+                &'static ImportSource,
+                &'static ImportRequest,
+                Host,
+            ) -> Result<ImportReport, PluginError>,
+        &["source", "request"],
+    );
+
+    contract.method(
+        "exporter",
+        "targets",
+        <dyn ExportProvider>::targets as fn(&'static dyn ExportProvider) -> Vec<ExportTarget>,
+        &[],
+    );
+    contract.method(
+        "exporter",
+        "export",
+        <dyn ExportProvider>::export
+            as fn(
+                &'static dyn ExportProvider,
+                &'static ExportRequest,
+                HostRef,
+            ) -> Result<ExportReport, PluginError>,
+        &["request"],
+    );
+
     // --- il world
 
     let (imports, exports) = contract
@@ -2739,6 +3158,8 @@ fn conform(source: &str) -> Result<(), String> {
         "view",
         "index",
         "event-handler",
+        "importer",
+        "exporter",
     ]
     .iter()
     .map(|s| s.to_string())
