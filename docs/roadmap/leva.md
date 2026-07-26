@@ -18,7 +18,8 @@ successiva, e quella che è *datata* — cioè che non riguarda ciò che scriver
 ma ciò che abbiamo già pubblicato.
 
 Nota di rotta: le voci con l'effetto leva più alto sono **[decisione 0009](../decisions/0009-registro-dei-comandi.md) (comandi —
-fatta)**, **§2.1 (input in `UiNode`)** e **§9.3 (registry + job)** — insieme
+fatta)**, **[decisione 0016](../decisions/0016-cosa-e-una-view.md) (i nodi di
+input in `UiNode` — fatta)** e **§9.3 (registry + job)** — insieme
 spostano dal "cablato nell'app" al "registrato" praticamente ogni capitolo di
 FEATURES dal 4 al 22, e sono le tre che il freeze di M4 rende definitive. Accanto a quelle, dal
 secondo giro: **[decisione 0007](../decisions/0007-contesto-di-sessione.md) (contesto e selezione)**, senza cui metà dei capitoli 4, 13
@@ -27,10 +28,13 @@ prerequisito silenzioso di bulk fix, import, automazioni e database; e **§7.2 +
 sono il posto dove ogni famiglia di provider futura atterra senza portarsi
 dietro la propria copia della disciplina.
 
-Dal terzo giro se ne aggiungono due dello stesso peso. **§2.2 (le superfici)**:
-senza area principale, status bar, ribbon e menu nel contratto, i capitoli 11,
-12, 7.3, 10.3 e 11.5 — cioè la metà di FEATURES per volume — non hanno un posto
-dove atterrare, e ognuno ripeterà la scappatoia che il grafo ha già fatto.
+Dal terzo giro se ne aggiungono due dello stesso peso. **Le superfici
+([decisione 0016](../decisions/0016-cosa-e-una-view.md) — fatta)**: senza area
+principale, status bar, ribbon e menu nel contratto, i capitoli 11, 12, 7.3,
+10.3 e 11.5 — cioè la metà di FEATURES per volume — non avevano un posto dove
+atterrare, e ognuno avrebbe ripetuto la scappatoia che il grafo ha già fatto.
+Ora il contratto le nomina; **ospitarle** tutte è un'altra cosa, ed è il modello
+di layout del §1.2.
 **[decisione 0008](../decisions/0008-modifica-chirurgica.md) (la primitiva di edit)**: finché l'unico modo di cambiare un documento è
 riscriverlo tutto, ogni feature che tocca il testo perde cursore, selezione e
 undo, e due di loro non si possono comporre — è il prerequisito silenzioso della
@@ -42,20 +46,22 @@ altre perché non allargano una capacità: ne rendono una **inesprimibile**.
 **§9.1 (il job che vede il vault)**: finché il lavoro lungo non può leggere il
 vault, i capitoli 17, 18, 22 e 19.4 — cioè il volume maggiore di FEATURES dopo
 l'11 e il 12 — non hanno un posto dove girare, e l'unica alternativa è farli nel
-giro sincrono, con il workspace preso in esclusiva. **§3.1 (il parser
-estendibile)**: è l'unico punto in cui l'invariante «una feature ufficiale è ciò
-che scriverà un plugin» è già falsa oggi — un'estensione di sintassi non può
-essere un plugin, e con le ~50 del capitolo 5.2 in arrivo la falsità diventa la
+giro sincrono, con il workspace preso in esclusiva. ~~**§3.1 (il parser
+estendibile)**~~ — **chiusa** dalla [decisione 0017](../decisions/0017-chi-disegna-cio-che-il-core-non-conosce.md),
+e resta qui perché era la sola voce di cui si potesse dire *«l'invariante del
+progetto è già falsa»*: un'estensione di sintassi non poteva essere un plugin, e
+con le ~50 del capitolo 5.2 in arrivo la falsità diventava la
 regola. Accanto, di poco sotto: **§7.5 (i servizi fra plugin)**, senza cui il
 capitolo 21 descrive crate linkati e non moduli installabili separatamente, e
 **§8.1 (la scomposizione del `Workspace`)**, che è il posto dove tutte le altre
 voci di questo piano andranno ad atterrare — una alla volta, come campi.
 
-Dal quinto giro se ne aggiungono due. **§2.4 + §2.5 (una view che non ha stato e non può
-chiedere di ridisegnarsi)**: sono due firme che insieme dicono che una view è una
-funzione pura sincrona, e su quella forma non regge nulla di interattivo né di
-asincrono — cioè i capitoli 11, 12, 11.5 e 22, gli stessi che il §2.2 sta
-cercando un posto dove mettere. **§7.4 (gli spazi di nomi degli id)**: non è la
+Dal quinto giro se ne aggiungono due. **Una view che non ha stato e non può
+chiedere di ridisegnarsi ([decisione 0016](../decisions/0016-cosa-e-una-view.md)
+— fatta)**: erano due firme che insieme dicevano che una view è una funzione
+pura sincrona, e su quella forma non reggeva nulla di interattivo né di
+asincrono — cioè i capitoli 11, 12, 11.5 e 22, gli stessi che le superfici
+stavano cercando dove mettere. **§7.4 (gli spazi di nomi degli id)**: non è la
 più grande, è la più **datata** — è l'unica voce dell'intero piano che non
 riguarda ciò che scriveremo ma ciò che avremo già pubblicato, e il suo costo non
 si misura in lavoro ma in id di terzi da rinominare.
@@ -71,8 +77,9 @@ il criterio di questo file applicato a sé stesso — inesprimibile sta sopra
 stretto — e vale la pena che la retrocessione si veda, perché la voce era stata
 messa in cima con una frase che nessuno aveva verificato.
 
-Dal sesto giro se ne aggiunge una sola dello stesso peso, e sta accanto al
-§3.1 per la stessa ragione: **§5.1 (sette varianti su nove di
+Dal sesto giro se ne aggiunge una sola dello stesso peso, e stava accanto al
+§3.1 per la stessa ragione — con quello chiuso, è la voce a leva più alta che
+resta insieme al §9.1: **§5.1 (sette varianti su nove di
 `IndexQuery` non arrivano a nessun provider)**. Non allarga una capacità: ne
 rende una inesprimibile, e lo fa su un canale che la [decisione 0005](../decisions/0005-canale-dati-verso-le-view.md) ha appena chiamato
 «il canale dati verso le view» — grafo, proprietà e salute del vault sono

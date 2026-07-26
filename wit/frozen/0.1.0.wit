@@ -37,6 +37,20 @@ interface json {
     type json = string;
 }
 
+/// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): questa interfaccia non
+/// esisteva. Ci sta perché i quattro tipi qui sotto la nominano dopo il ritaglio;
+/// la sua aggiunta al contratto corrente è additiva e non avrebbe richiesto
+/// nulla.
+interface options {
+    use json.{json};
+
+    record option-entry {
+        key: string,
+        value: json,
+    }
+    type option-map = list<option-entry>;
+}
+
 /// Il modello di documento comune e agnostico rispetto al formato.
 interface model {
     use json.{json};
@@ -308,26 +322,50 @@ interface model {
 interface format {
     use json.{json};
     use model.{document-model};
+    use options.{option-map};
 
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): non esisteva, e
+    /// `parse` prendeva una `string`. Con quella firma un `.canvas`, un CSV
+    /// grande, un PDF trattato come documento (13.2) o un file con encoding da
+    /// rilevare (2.3) non entravano affatto (§3.4).
+    variant document-source {
+        text(string),
+        bytes(list<u8>),
+    }
     record format-descriptor {
         id: string,
         name: string,
         extensions: list<string>,
     }
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): erano cinque
+    /// booleani (`wikilinks`, `tags`, `frontmatter`, `callouts`, `embeds`)
+    /// contro le ~50 sintassi del 5.2 — e con quella forma ogni sintassi era un
+    /// campo nuovo del contratto. Il vocabolario è ora lo stesso di
+    /// `parse-context`, perché «cosa so fare» e «cosa devi accendere» sono la
+    /// stessa domanda vista da due lati (§3.5 con §3.4).
     record format-capabilities {
-        wikilinks: bool,
-        tags: bool,
-        frontmatter: bool,
-        callouts: bool,
-        embeds: bool,
+        syntax: option-map,
     }
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): erano `parse-tags`
+    /// e `parse-wikilinks`, due booleani dove la coda è aperta (§3.4).
     record parse-context {
         doc-id: string,
-        parse-tags: bool,
-        parse-wikilinks: bool,
+        options: option-map,
     }
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): non esisteva. Il
+    /// rendering ha almeno tre bersagli distinti — schermo, stampa e PDF (6.3),
+    /// pubblicazione statica (19.4) — e un booleano non ne distingueva due.
+    enum render-target {
+        screen,
+        print,
+        pdf,
+        static-site,
+    }
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): era il solo
+    /// `wikilinks-as-data-attrs: bool` (§3.5).
     record render-options {
-        wikilinks-as-data-attrs: bool,
+        target: render-target,
+        options: option-map,
     }
     variant format-error {
         parse(string),
@@ -338,7 +376,9 @@ interface format {
 
     descriptor: func() -> format-descriptor;
     capabilities: func() -> format-capabilities;
-    parse: func(source: string, ctx: parse-context) -> result<document-model, format-error>;
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): `source` era una
+    /// `string` (§3.4).
+    parse: func(source: document-source, ctx: parse-context) -> result<document-model, format-error>;
     render-html: func(model: document-model, opts: render-options) -> result<string, format-error>;
     /// Generazione, non round-trip: la fonte di verità di un documento
     /// esistente è la sorgente; il kernel non riscrive mai un file da qui.
@@ -367,21 +407,40 @@ interface ui {
         level: u8,
         content: string,
     }
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0016): l'azione di un
+    /// nodo era il solo `action-id`, e i dati che servivano a servire il click
+    /// ci finivano concatenati dentro (`open:a/Uno.md`) — una convenzione
+    /// privata delle tre feature ufficiali che stava diventando contratto de
+    /// facto. Ora porta un payload del provider (§2.7).
+    record action-ref {
+        action: action-id,
+        payload: json,
+    }
     record ui-list-item {
         title: string,
         subtitle: option<string>,
-        action: option<action-id>,
+        action: option<action-ref>,
+        /// È l'elemento CORRENTE? Non è stile: è l'unica cosa che una lista non
+        /// sa dire di sé, e senza chi ce l'ha se la scrive nel titolo — il §2.7
+        /// in un'altra forma.
+        selected: bool,
     }
     record ui-button {
         label: string,
         intent: intent,
-        action: action-id,
+        action: action-ref,
     }
     record ui-web-view {
         url: string,
         height: u32,
     }
-    variant ui-node {
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0016): `ui-node` era
+    /// questo `variant`, e ora è il record `{ key, kind }` che lo contiene. La
+    /// chiave è ciò su cui un riconciliatore lavora (§2.8): senza, l'identità di
+    /// un nodo è la sua posizione, e una lista che si riordina sposta il focus e
+    /// la selezione insieme alle righe — con i nodi di input del §2.1, un campo
+    /// di testo che si svuota a ogni salvataggio.
+    variant ui-kind {
         stack(ui-stack),
         text(string),
         heading(ui-heading),
@@ -393,6 +452,10 @@ interface ui {
         /// iniettare contenuto attivo nella webview principale.
         html(string),
         web-view(ui-web-view),
+    }
+    record ui-node {
+        key: option<string>,
+        kind: ui-kind,
     }
 
     /// Arena dell'albero UI: `root` indicizza `nodes`. Lato Rust è un
@@ -1009,15 +1072,31 @@ interface edit {
 /// View dichiarative (`ViewProvider`).
 interface view {
     use ui.{ui-tree, ui-action, view-update};
+    use json.{json};
     use events.{event-mask};
     use session.{context-mask};
     use errors.{plugin-error};
 
-    enum view-placement { left-sidebar, right-sidebar, bottom }
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0016): si chiamava
+    /// `view-placement`. Una voce di menu o una scheda di impostazioni non è un
+    /// *posto in un layout* ma una superficie a cui ci si attacca, e con tre
+    /// soli casi ogni capitolo grande di FEATURES doveva uscire dal contratto
+    /// per avere dove stare (§2.2). I tre di prima restano in testa e
+    /// nell'ordine: è lo stesso discriminante.
+    enum view-surface { left-sidebar, right-sidebar, bottom }
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0016): `render-view` e
+    /// `on-action` prendevano il solo id della view, quindi una view era
+    /// un esemplare unico e statico — niente "questa view, con questo
+    /// parametro" (§2.3).
+    record view-instance {
+        view: string,
+        instance: string,
+        params: json,
+    }
     record view-spec {
         id: string,
         title: string,
-        placement: view-placement,
+        surface: view-surface,
         /// Dichiarazione di interesse: gli eventi al cui arrivo la shell deve
         /// ridisegnare la view. Vuota = nessun ridisegno event-driven.
         refresh: event-mask,
@@ -1029,8 +1108,8 @@ interface view {
     }
 
     views: func() -> list<view-spec>;
-    render-view: func(view: string) -> result<ui-tree, plugin-error>;
-    on-action: func(view: string, action: ui-action) -> result<view-update, plugin-error>;
+    render-view: func(instance: view-instance) -> result<ui-tree, plugin-error>;
+    on-action: func(instance: view-instance, action: ui-action) -> result<view-update, plugin-error>;
 }
 
 /// Errore prodotto da un plugin (nativo o WASM).
@@ -1143,13 +1222,14 @@ interface event-handler {
 interface plugin {
     use errors.{plugin-error};
     use json.{json};
+    use options.{option-map};
 
+    /// LINEA DI BASE RITAGLIATA (pre-freeze, decisione 0017): erano tre booleani
+    /// (`read-vault`, `write-vault`, `network`). Un booleano non ha dove mettere
+    /// il PARAMETRO di un permesso, e «rete» senza allowlist è o tutto o niente
+    /// — mentre 20.3 chiede proprio l'allowlist, di rete e di file (§3.5).
     record plugin-permissions {
-        read-vault: bool,
-        write-vault: bool,
-        network: bool,
-        // Estensione prevista a M4 (vedi docs/architecture/plugin-boundary.md):
-        //   vault-scope: list<string>,
+        granted: option-map,
     }
     record plugin-manifest {
         id: string,

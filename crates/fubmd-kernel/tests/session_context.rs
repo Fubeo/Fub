@@ -17,10 +17,12 @@
 use camino::Utf8PathBuf;
 use fubmd_abi::error::FormatError;
 use fubmd_abi::event::{EventKind, EventMask};
-use fubmd_abi::format::{FormatCapabilities, FormatDescriptor, ParseContext, RenderOptions};
+use fubmd_abi::format::{
+    DocumentSource, FormatCapabilities, FormatDescriptor, ParseContext, RenderOptions,
+};
 use fubmd_abi::model::{DocId, DocumentModel, Span};
 use fubmd_abi::session::{ContextKind, ContextMask, PaneMode, Selection, ViewContext};
-use fubmd_abi::traits::{HostApi, ViewPlacement, ViewProvider, ViewSpec};
+use fubmd_abi::traits::{HostApi, ViewInstance, ViewProvider, ViewSpec, ViewSurface};
 use fubmd_abi::ui::{UiAction, UiNode, ViewUpdate};
 use fubmd_abi::{FormatProvider, PluginError};
 use fubmd_kernel::{FormatRegistry, Trust, Workspace, MAIN_PANE};
@@ -33,18 +35,19 @@ struct TestoNudo;
 
 impl FormatProvider for TestoNudo {
     fn descriptor(&self) -> FormatDescriptor {
-        FormatDescriptor {
-            id: "testo".into(),
-            name: "Testo nudo (test)".into(),
-            extensions: vec!["md".into()],
-        }
+        FormatDescriptor::text("testo", "Testo nudo (test)", &["md"])
     }
 
     fn capabilities(&self) -> FormatCapabilities {
         FormatCapabilities::default()
     }
 
-    fn parse(&self, source: &str, ctx: &ParseContext) -> Result<DocumentModel, FormatError> {
+    fn parse(
+        &self,
+        source: &DocumentSource,
+        ctx: &ParseContext,
+    ) -> Result<DocumentModel, FormatError> {
+        let source = source.text().unwrap_or_default();
         let mut model = DocumentModel::empty(DocId::new(ctx.doc_id.clone()));
         model.text = source.to_string();
         Ok(model)
@@ -71,25 +74,26 @@ struct Spia {
 
 impl ViewProvider for Spia {
     fn views(&self) -> Vec<ViewSpec> {
-        vec![ViewSpec {
-            id: self.id.to_string(),
-            title: self.id.to_string(),
-            placement: ViewPlacement::RightSidebar,
-            refresh: EventMask(vec![EventKind::IndexUpdated, EventKind::BatchEnded]),
-            follows: self.follows.clone(),
-        }]
+        vec![ViewSpec::new(self.id, self.id, ViewSurface::RightSidebar)
+            .refreshing(EventMask(vec![
+                EventKind::IndexUpdated,
+                EventKind::BatchEnded,
+            ]))
+            .following(self.follows.clone())]
     }
 
-    fn render_view(&self, _view: &str, host: &dyn HostApi) -> Result<UiNode, PluginError> {
+    fn render_view(
+        &self,
+        _instance: &ViewInstance,
+        host: &dyn HostApi,
+    ) -> Result<UiNode, PluginError> {
         // Il render legge il contesto come lo leggerebbe un plugin: dall'host.
-        Ok(UiNode::Text {
-            content: format!("{:?}", host.active_context()),
-        })
+        Ok(UiNode::text(format!("{:?}", host.active_context())))
     }
 
     fn on_action(
-        &self,
-        _view: &str,
+        &mut self,
+        _instance: &ViewInstance,
         _action: UiAction,
         _host: &mut dyn HostApi,
     ) -> Result<ViewUpdate, PluginError> {
@@ -115,7 +119,7 @@ impl Fixture {
         let mut ws = Workspace::new(&self.root, FormatRegistry::new());
         ws.register_view_provider(
             "test.doc",
-            Trust::Trusted,
+            Trust::Core,
             Box::new(Spia {
                 id: "solo-doc",
                 follows: ContextMask::document(),
@@ -123,7 +127,7 @@ impl Fixture {
         );
         ws.register_view_provider(
             "test.sel",
-            Trust::Trusted,
+            Trust::Core,
             Box::new(Spia {
                 id: "doc-e-selezione",
                 follows: ContextMask(vec![ContextKind::Document, ContextKind::Selection]),
@@ -131,7 +135,7 @@ impl Fixture {
         );
         ws.register_view_provider(
             "test.sorda",
-            Trust::Trusted,
+            Trust::Core,
             Box::new(Spia {
                 id: "sorda",
                 follows: ContextMask::default(),
@@ -219,7 +223,9 @@ fn the_shortcut_for_a_single_pane_shell_clears_the_selection() {
 
 fn con_provider(root: &Utf8PathBuf) -> Workspace {
     let mut registry = FormatRegistry::new();
-    registry.register(Box::new(TestoNudo));
+    registry
+        .register(Box::new(TestoNudo))
+        .expect("nessun conflitto di estensioni");
     Workspace::new(root, registry)
 }
 
