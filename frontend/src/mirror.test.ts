@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type {
   BacklinkRef,
+  CommandEffect,
+  CommandOutcome,
+  CommandScope,
+  CommandSpec,
   EmbedContent,
   GraphData,
+  Actor,
   KernelEvent,
+  KernelNotice,
   PaneMode,
   SearchHit,
   Selection,
@@ -81,6 +87,52 @@ function touchViewUpdate(u: ViewUpdate): void {
   }
 }
 
+function touchCommandEffect(e: CommandEffect): void {
+  switch (e.kind) {
+    case "done":
+    case "navigate":
+    case "reveal":
+    case "run_search":
+    case "plan":
+    case "custom":
+      return;
+    default:
+      assertNever(e);
+  }
+}
+
+/// Ogni specie di parametro dev'essere disegnabile: un `param_kind` nuovo in
+/// Rust deve arrivare qui come rosso, non come un campo che la palette non
+/// mostra.
+function touchParamKind(k: CommandSpec["params"][number]["kind"]): void {
+  switch (k.kind) {
+    case "text":
+    case "number":
+    case "bool":
+    case "document":
+    case "documents":
+      return;
+    case "choice":
+      k.value.forEach((c) => c.title);
+      return;
+    default:
+      assertNever(k);
+  }
+}
+
+function touchReach(r: CommandScope["reach"]): void {
+  switch (r) {
+    case "session":
+    case "document":
+    case "documents":
+    case "vault":
+    case "settings":
+      return;
+    default:
+      assertNever(r);
+  }
+}
+
 function touchEvent(e: KernelEvent): void {
   switch (e.type) {
     case "vault_opened":
@@ -91,9 +143,22 @@ function touchEvent(e: KernelEvent): void {
     case "job_done":
     case "overflow":
     case "custom":
+    case "batch_ended":
       return;
     default:
       assertNever(e);
+  }
+}
+
+function touchActor(a: Actor): void {
+  switch (a.kind) {
+    case "user":
+    case "watcher":
+    case "kernel":
+    case "plugin":
+      return;
+    default:
+      assertNever(a);
   }
 }
 
@@ -123,6 +188,17 @@ const RECORD_KEYS: Record<string, string[]> = {
   // `undefined` e serde lo rifiuterebbe a runtime, non in compilazione.
   ViewContext: keysOf<ViewContext>({ pane: true, doc: true, selection: true, mode: true }),
   Selection: keysOf<Selection>({ span: true, text: true }),
+  // I comandi: la palette disegna ciò che la spec dichiara, quindi un campo
+  // nuovo in Rust non deve poter restare invisibile di qua.
+  CommandSpec: keysOf<CommandSpec>({
+    id: true,
+    title: true,
+    description: true,
+    keybinding: true,
+    params: true,
+    scope: true,
+  }),
+  CommandOutcome: keysOf<CommandOutcome>({ notify: true, effect: true }),
 };
 
 // I tipi che arrivano dall'APP (fixture gemella, `mirror-samples-app.json`).
@@ -149,6 +225,7 @@ describe("mirror TS↔Rust", () => {
       "UiNode",
       "ViewUpdate",
       "KernelEvent",
+      "KernelNotice",
       "Span",
       "VersionRef",
       "SearchHit",
@@ -158,6 +235,8 @@ describe("mirror TS↔Rust", () => {
       "ViewSpec",
       "ViewContext",
       "Selection",
+      "CommandSpec",
+      "CommandOutcome",
     ]) {
       expect(fixture[type], `manca il tipo ${type} nella fixture`).toBeTruthy();
       expect(fixture[type].length, `nessun campione per ${type}`).toBeGreaterThan(0);
@@ -178,6 +257,43 @@ describe("mirror TS↔Rust", () => {
 
   it("ogni KernelEvent prodotto da Rust è una variante gestita dal mirror", () => {
     for (const s of fixture.KernelEvent) touchEvent(s as KernelEvent);
+  });
+
+  // Ciò che il ponte Tauri consegna davvero non è un evento nudo ma un
+  // `KernelNotice`: l'evento e la sua origine (§1.18). Un mirror che avesse
+  // continuato a dichiarare la forma vecchia sarebbe rimasto verde in
+  // compilazione e `e.type` sarebbe stato `undefined` a runtime.
+  it("ogni attore prodotto da Rust è gestito, e il notice porta l'evento dentro", () => {
+    const notices = fixture.KernelNotice as KernelNotice[];
+    expect(notices.length).toBeGreaterThan(0);
+    for (const n of notices) {
+      touchActor(n.origin.actor);
+      touchEvent(n.event);
+      // `batch` è `string | null`: un u64 identità come `VersionRef.hash`,
+      // e `null` — non assente — fuori da un lotto.
+      expect(n.origin.batch === null || typeof n.origin.batch === "string").toBe(true);
+    }
+    expect(notices.some((n) => n.origin.batch === null), "manca il campione fuori da un lotto").toBe(
+      true,
+    );
+    expect(
+      notices.some((n) => n.origin.actor.kind === "plugin"),
+      "manca il campione di un'origine di plugin",
+    ).toBe(true);
+  });
+
+  it("ogni effetto e ogni specie di parametro prodotti da Rust sono gestiti dal mirror", () => {
+    for (const s of fixture.CommandOutcome) touchCommandEffect((s as CommandOutcome).effect);
+    for (const s of fixture.CommandSpec) {
+      const spec = s as CommandSpec;
+      spec.params.forEach((p) => touchParamKind(p.kind));
+      touchReach(spec.scope.reach);
+    }
+    // Il campione «tutte le specie» esiste apposta: senza, un `param_kind`
+    // nuovo passerebbe di qui senza essere toccato da nessuno.
+    const ricco = (fixture.CommandSpec as CommandSpec[]).find((s) => s.params.length > 1);
+    expect(ricco, "manca il campione con un parametro per specie").toBeTruthy();
+    expect(ricco!.params.some((p) => p.kind.kind === "choice")).toBe(true);
   });
 
   it("i record hanno esattamente le chiavi del tipo TS", () => {
@@ -218,6 +334,7 @@ describe("mirror TS↔Rust", () => {
     }
     for (const e of fixture.KernelEvent as KernelEvent[]) {
       if (e.type === "job_done") expect(typeof e.id).toBe("string");
+      if (e.type === "batch_ended") expect(typeof e.batch).toBe("string");
     }
   });
 });

@@ -63,13 +63,45 @@ export type KernelEvent =
   | { type: "document_changed"; id: string }
   | { type: "document_removed"; id: string }
   | { type: "document_renamed"; from: string; to: string }
+  // NB: dentro un lotto questo NON arriva — arriva `batch_ended`. Chi reagisce
+  // a `index_updated` deve reagire anche a quello, o dopo una rinomina con
+  // backlink non si ridisegna più (fubmd_abi::event, §1.12).
   | { type: "index_updated" }
   // Esito di un job in background (HostApi::spawn_job). `id` è un u64
   // identità: attraversa l'IPC come stringa (vedi VersionRef.hash).
   | { type: "job_done"; id: string; job: string; result: unknown }
   // Coda eventi troncata: lo stato derivato dagli eventi va riconciliato.
   | { type: "overflow"; dropped: number }
-  | { type: "custom"; topic: string; payload: unknown };
+  | { type: "custom"; topic: string; payload: unknown }
+  // Un lotto si è chiuso (§1.12): N scritture che sono UNA cosa sola, e
+  // `changed` sono le note toccate. È ciò che permette alla shell di ridisegnare
+  // una volta invece di una per nota — una rinomina con 200 backlink faceva 200
+  // giri di `list_documents` più il ridisegno di ogni view iscritta.
+  // `batch` è un u64 identità: attraversa l'IPC come stringa.
+  | { type: "batch_ended"; batch: string; changed: string[] };
+
+// Chi ha CHIESTO l'operazione da cui un evento nasce (rispecchia
+// fubmd_abi::event::Actor). Non chi l'ha eseguita: un comando invocato da
+// un'automazione porta l'origine dell'automazione.
+export type Actor =
+  | { kind: "user" }
+  | { kind: "watcher" }
+  | { kind: "kernel" }
+  | { kind: "plugin"; id: string };
+
+// Da dove viene un evento (fubmd_abi::event::Origin). `batch` è `null` fuori da
+// un lotto.
+export interface Origin {
+  actor: Actor;
+  batch: string | null;
+}
+
+// Ciò che il ponte Tauri consegna davvero: l'evento E la sua origine
+// (fubmd_abi::event::Notice, §1.18).
+export interface KernelNotice {
+  event: KernelEvent;
+  origin: Origin;
+}
 
 // La dichiarazione di una view offerta da un provider (rispecchia
 // fubmd_abi::traits::ViewSpec). `placement` dice DOVE montarla; `refresh` e
@@ -84,6 +116,108 @@ export interface ViewSpec {
   placement: "left_sidebar" | "right_sidebar" | "bottom";
   refresh: KernelEvent["type"][];
   follows: ContextKind[];
+}
+
+// --- comandi (rispecchia fubmd_abi::command) --------------------------------
+//
+// Il registro: la shell non cabla nessun comando — legge le spec, chiede i
+// parametri che dichiarano e decide dal raggio dichiarato se mostrare prima il
+// piano. È lo stesso elenco che leggerebbero una CLI o un chiamante
+// programmatico: qui la palette è solo il primo dei suoi clienti.
+
+// Una scelta di un parametro `choice`: il valore che viaggia, l'etichetta che
+// si legge.
+export interface Choice {
+  value: string;
+  title: string;
+}
+
+// La specie di un argomento. Tag ADIACENTE (`kind`/`value`), come
+// PropertyValue: una variante che porta una sequenza non è serializzabile col
+// tag interno.
+export type ParamKind =
+  | { kind: "text" }
+  | { kind: "number" }
+  | { kind: "bool" }
+  | { kind: "document" }
+  | { kind: "documents" }
+  | { kind: "choice"; value: Choice[] };
+
+export interface ParamSpec {
+  name: string;
+  title: string;
+  description: string;
+  kind: ParamKind;
+  required: boolean;
+}
+
+// Fin dove arriva un comando, in ordine di raggio crescente.
+export type CommandReach = "session" | "document" | "documents" | "vault" | "settings";
+
+// Il raggio dichiarato. `writes` lo fa rispettare il kernel (chi si dichiara di
+// sola lettura riceve un host che rifiuta le scritture); gli altri due sono
+// dichiarazioni su cui CHI INVOCA decide se chiedere conferma.
+export interface CommandScope {
+  writes: boolean;
+  reach: CommandReach;
+  reversible: boolean;
+}
+
+export interface CommandSpec {
+  id: string;
+  title: string;
+  // Cosa fa, in prosa: inutile alla palette (c'è il titolo), indispensabile a
+  // un chiamante che non ha letto il codice.
+  description: string;
+  keybinding: string | null;
+  params: ParamSpec[];
+  scope: CommandScope;
+}
+
+// Come si invoca: eseguire, o chiedere cosa succederebbe.
+export type InvokeMode = "apply" | "dry_run";
+
+// La modifica chirurgica (rispecchia fubmd_abi::edit): `base` è la revisione
+// OPACA del sorgente su cui gli span sono stati calcolati — si confronta, non
+// si interpreta.
+export interface TextEdit {
+  span: Span;
+  text: string;
+}
+
+export interface EditRequest {
+  base: string;
+  edits: TextEdit[];
+}
+
+export interface PlannedEdit {
+  doc: string;
+  edit: EditRequest;
+}
+
+// Cosa succederebbe: `docs` è la verità completa (ci sta anche ciò che un
+// EditRequest non esprime), `edits` il dettaglio mostrabile come diff.
+export interface CommandPlan {
+  summary: string;
+  docs: string[];
+  edits: PlannedEdit[];
+}
+
+// Ciò che la shell deve fare dopo un comando. `plan` arriva col contenuto del
+// piano appiattito accanto al tag, come ogni variant-record del confine.
+export type CommandEffect =
+  | { kind: "done" }
+  | { kind: "navigate"; doc: string }
+  | { kind: "reveal"; doc: string; span: Span }
+  | { kind: "run_search"; query: string }
+  | ({ kind: "plan" } & CommandPlan)
+  // Varco di estensione: la shell che non riconosce `ns` NON FA NULLA.
+  | { kind: "custom"; ns: string; payload: unknown };
+
+export interface CommandOutcome {
+  // Testo semplice, mai markup: si inserisce come testo (regola di confine).
+  notify: string | null;
+  effect: CommandEffect;
 }
 
 // --- contesto di sessione (rispecchia fubmd_abi::session) -------------------
@@ -220,6 +354,18 @@ export const api = {
   renderView: (view: string) => invoke<UiNode>("render_view", { view }),
   viewAction: (view: string, action: string, payload?: unknown) =>
     invoke<ViewUpdate>("view_action", { view, action, payload: payload ?? null }),
+  // Comandi (protocollo generico, gemello di listViews/viewAction). La palette
+  // legge questo elenco e non cabla nessun id: un comando di plugin comparirà
+  // da solo, coi suoi parametri e il suo raggio.
+  listCommands: () => invoke<CommandSpec[]>("list_commands"),
+  // `mode` assente = `apply`: è la scelta di questo confine, non del contratto
+  // (dove un default non esiste apposta).
+  invokeCommand: (command: string, args?: Record<string, unknown>, mode?: InvokeMode) =>
+    invoke<CommandOutcome>("invoke_command", {
+      command,
+      args: args ?? null,
+      mode: mode ?? null,
+    }),
   search: (query: string, limit?: number) =>
     invoke<SearchHit[]>("search", { query, limit }),
   listTags: () => invoke<TagCount[]>("list_tags"),
@@ -234,7 +380,7 @@ export const api = {
 };
 
 export function onKernelEvent(
-  handler: (e: KernelEvent) => void,
+  handler: (n: KernelNotice) => void,
 ): Promise<UnlistenFn> {
-  return listen<KernelEvent>("fubmd://event", (evt) => handler(evt.payload));
+  return listen<KernelNotice>("fubmd://event", (evt) => handler(evt.payload));
 }

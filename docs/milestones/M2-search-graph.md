@@ -181,15 +181,87 @@ Oggi `resolve_wiki` restituisce `None` per un wikilink senza target. M2:
   (altrimenti cablato nell'app fino a M3).
 
 Chiuso (vedi [PIANO.md](../PIANO.md), "Decisioni"): `Workspace::create_note`
-+ comando IPC `create_note`, cablato nell'app — il `CommandProvider` resta a M3,
-che è quando arriva la command palette che gli dà un senso. La nota nasce vuota,
++ comando IPC `create_note`, cablato nell'app — e cablato è **rimasto** anche
+dopo che il registro dei comandi è arrivato (vedi qui sotto): creare una nota è
+una capacità che l'`HostApi` non ha, ed è il §1.4 a doverla decidere. La nota
+nasce vuota,
 non da uno scheletro: un template è una preferenza, e le preferenze arrivano coi
 settings. Il backlink compare da solo, perché il link nel documento di partenza
 non viene toccato ed è il grafo a risolverlo di nuovo.
 
+### Registro dei comandi e palette (§1.1 + §1.36) — **fatto**, anticipato da M3
+
+Il `CommandProvider` era l'unico trait del contratto senza un solo chiamante:
+esisteva la firma, non il registro. Ora il `Workspace` ha
+`register_command_provider`/`commands`/`invoke_command`, l'IPC ha
+`list_commands`/`invoke_command` (gemelli di `list_views`/`view_action`), e la
+shell ha una **palette** che non cabla nessun id — legge le spec, disegna un
+campo per ogni parametro dichiarato, mostra il piano quando il raggio lo merita.
+
+È stato fatto insieme al §1.36 (un comando descritto a una **macchina**) perché
+sono la stessa firma vista da due lati, e le firme costano un campo prima del
+freeze e una migrazione dopo: `CommandSpec` porta ora descrizione, parametri
+tipati e raggio dichiarato, e `invoke` prende un `InvokeMode` — la rottura di
+firma fatta adesso, con la linea di base ritagliata in `wit/frozen/0.1.0.wit`.
+
+Le due cose che l'host **fa rispettare**, e che sono la differenza fra un
+registro leggibile e uno eseguibile da terzi: gli argomenti sono convalidati
+contro la spec prima che il comando venga chiamato, e chi simula (o si è
+dichiarato di sola lettura) riceve un `HostApi` che rifiuta le scritture — quindi
+il dry-run non è una convenzione fra chiamante e comando. Il verbale delle
+decisioni, con ciò che resta fuori, è in [todo.md](../todo.md) §1.1 e §1.36.
+
+Clienti veri nello stesso giro: `CoreCommands` (`search.open`,
+`selection.wikilink` — che compone contesto di sessione §1.9 ed edit chirurgico
+§1.16 —, `vault.replace` con anteprima del piano su N note) e la palette.
+E2e: `crates/fubmd-kernel/tests/invoke_command.rs`,
+`crates/fubmd-features/tests/commands_e2e.rs`.
+
+### Il lotto e l'origine degli eventi (§1.12 + §1.18) — **fatto**
+
+Il kernel mutava un documento alla volta e non aveva modo di dire che N di quelle
+mutazioni sono **una** operazione. Il caso era già in repo e si vedeva a occhio:
+una rinomina con 200 backlink riscriveva 200 sorgenti, ognuna con il suo
+`index_updated`, e la shell rispondeva a ciascuno con un `list_documents` più il
+ridisegno di ogni view iscritta — 201 ridisegni completi per una cosa che
+l'utente ha chiesto una volta.
+
+Le due voci sono state fatte insieme perché il §1.18 lo dichiara esso stesso:
+il campo che chiedeva è «origin **e** l'id di lotto del §1.12». Deciderle
+separate significava deciderle due volte, la seconda con la prima già congelata.
+
+`Workspace::batch(|ws| …)` è uno scope: dentro, `index-updated` non viene emesso
+(è l'unico evento senza payload, quindi l'unico di cui N copie dicono quanto ne
+dice una) e alla chiusura arriva un `Event::BatchEnded { batch, changed }`.
+Gli eventi **per-documento passano tutti**, quindi nessun handler esistente ha
+dovuto cambiare. Un lotto **non è una transazione** e non si chiama come se lo
+fosse: non annulla niente, e chi lo ha aperto scopre cosa non è andato dal
+proprio valore di ritorno — il tutto-o-niente vuole il journal del §2.5.
+
+Un handler riceve ora un `Notice { event, origin }`, con
+`Origin { actor, batch }` e `Actor { User, Watcher, Kernel, Plugin { id } }`.
+L'attore è **chi ha chiesto**, non chi ha eseguito: è l'unica lettura per cui il
+campo esiste, e senza di essa l'automazione su-modifica di 16.2 si richiama da
+sola finché il `DISPATCH_BUDGET` non tronca. È la seconda rottura di firma del
+giro — `event-handler.handle` prendeva un `event` nudo — con la linea di base
+ritagliata in `wit/frozen/0.1.0.wit`; e `invoke_command` ha guadagnato un
+`by: Actor`, perché un'invocazione attribuita a un default è l'errore che 16.2
+esiste per non fare.
+
+Il verbale, con ciò che resta fuori, è in [todo.md](../todo.md) §1.12 e §1.18.
+
+Clienti veri nello stesso giro: `rename_document` (che *è* un lotto: 201
+ridisegni → 1), ogni `invoke_command(…, Apply)` — quindi `vault.replace` su N
+note, con l'origine di chi ha invocato — e la shell, che ridisegna una volta e
+distingue «un'altra applicazione ha scritto questo file» da «lo abbiamo riscritto
+noi». E2e: `crates/fubmd-kernel/tests/batch_and_origin.rs`,
+`crates/fubmd-features/tests/{commands_e2e,view_refresh_masks}.rs`.
+
 ## Trait/API coinvolti
 
 - `IndexProvider` (nuova impl nativa, tantivy) — [traits.md](../architecture/traits.md).
+- `CommandProvider` (registro, dry-run, palette: §1.1 + §1.36) — prima impl
+  `CoreCommands`, anticipata da M3.
 - `ViewProvider` (backlink ✅, outline ✅, tag ✅; graph-data da fare) — dati via [ui-protocol.md](../architecture/ui-protocol.md).
 - `HostApi::query_index` (col canale metadata `IndexQuery::Outline`/`Tags`) + `HostApi::active_context` — le capacità che rendono una view un provider vero.
 - `Workspace` in `fubmd-kernel`: nuovi percorsi incrementali per grafo+indice.

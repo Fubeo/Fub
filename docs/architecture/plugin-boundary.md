@@ -157,6 +157,69 @@ esegue. Le prove end-to-end attraverso il kernel vero sono
 `outline_view_e2e.rs` (il cursore che arriva alla view) e `stats_view_e2e.rs`
 (il testo selezionato che vale anche a buffer sporco).
 
+## Il lotto e l'origine: N scritture come una cosa sola, e chi le ha chieste (deciso)
+
+Un `EventHandler` non riceve un `Event` nudo ma un
+**`Notice { event, origin }`**, e `Origin { actor, batch }` risponde alle due
+domande che il confine non sapeva porre.
+
+**Chi ha chiesto** — `Actor { User, Watcher, Kernel, Plugin { id } }`. È *chi ha
+chiesto*, non chi ha eseguito: un comando invocato da un'automazione scrive con
+l'origine dell'automazione. È l'unica lettura per cui il campo esiste, e la
+difficoltà che risolve è concreta: un'automazione su-modifica **che scrive** si
+richiama da sola, e prima di questo campo l'unica difesa era il budget del
+dispatch, che tronca — cioè una rete di sicurezza al posto di una semantica. La
+forma di quella difesa è una riga:
+
+```rust
+fn handle(&mut self, notice: &Notice, host: &mut dyn HostApi) -> Result<(), PluginError> {
+    if notice.origin.actor.is_plugin(MIO_ID) {
+        return Ok(()); // questa l'ho scritta io
+    }
+    // …
+}
+```
+
+Riconoscerle dal **contenuto** non è equivalente e non è un ripiego accettabile:
+funziona finché la scrittura cambia il proprio innesco, e smette di funzionare
+proprio nel caso normale di un'automazione che appende (un diario, un log, un
+sommario) — dove ogni scrittura è diversa dalla precedente e nessuna guardia di
+contenuto la ferma.
+
+**Di quale lotto fa parte** — `batch: Option<BatchId>` (§1.12). Un lotto è uno
+scope del kernel dentro cui N scritture sono *una* cosa: il caso vero è una
+rinomina con 200 backlink, che riscrive 200 sorgenti. Dentro un lotto:
+
+- `IndexUpdated` **non viene emesso**, e al suo posto la chiusura emette un
+  `BatchEnded { batch, changed }` con l'elenco dei documenti toccati. È l'unico
+  evento coalizzato, perché è l'unico senza payload — N copie dicono quanto ne
+  dice una. Gli eventi **per-documento passano tutti**: chi li segue non deve
+  cambiare una riga.
+- il **dispatch è rimandato** alla chiusura, come dentro la chiamata a un
+  provider: a metà di un'operazione il vault è in uno stato che non è mai
+  esistito per nessuno.
+
+La regola che ne segue, ed è l'unico punto in cui la voce non è additiva: *chi
+dichiara `IndexUpdated` in `ViewSpec.refresh` deve dichiarare anche
+`BatchEnded`*. `EventMask::misses_batches()` la verifica, ed è la stessa funzione
+che chiama il test sulle view ufficiali — non una seconda idea della regola.
+
+**Un plugin non apre un lotto**, e non è parsimonia: uno scope a chiusura
+garantita non attraversa il confine dei componenti, e un lotto lasciato aperto da
+un'istanza morta terrebbe sospesi gli eventi del vault per sempre. Il lotto di un
+plugin è la sua **invocazione di comando**, che l'host apre e chiude per lui — che
+è anche la risposta giusta nel merito.
+
+**Un lotto non è una transazione.** Non annulla niente, e il nome lo dice: se una
+scrittura fallisce le altre restano fatte, e chi lo ha aperto lo scopre dal
+proprio valore di ritorno. Il tutto-o-niente vuole il journal del §2.5, e
+prometterlo con un nome (`transaction`, `rollback`) significherebbe farlo credere
+a chi legge solo la firma.
+
+Prove: `crates/fubmd-kernel/tests/batch_and_origin.rs` (incluso il confronto fra
+un'automazione che si difende con l'origine e la stessa che non lo fa),
+`crates/fubmd-features/tests/{commands_e2e,view_refresh_masks}.rs`.
+
 ## Scrivere un pezzo: l'edit porta la revisione (deciso)
 
 Un plugin ha due modi di cambiare un documento, e la differenza sta nella firma:
@@ -200,6 +263,84 @@ Il primo cliente è il kernel stesso: la riscrittura dei wikilink su rename
 di riscrivere N file interi — quindi una nota che qualcun altro ha toccato fra
 il calcolo del piano e la sua applicazione non viene più sovrascritta, e il
 fallimento si nomina.
+
+## Invocare un comando: cosa l'host fa rispettare (deciso)
+
+Il registro dei comandi (§1.1) è il posto in cui un'azione si dichiara **una
+volta** e la chiedono tutti: la palette, la tastiera, una macro (16.2), la CLI
+(27.1), l'API locale (27.2), il centro di comando LLM (22.4). Da qui in poi una
+feature nuova non aggiunge un comando Tauri: aggiunge una riga a un
+`CommandProvider`, e la shell la trova da sola.
+
+La parte che riguarda questo documento non è il registro, è cosa il confine
+**garantisce** a chi invoca senza aver letto il codice del comando:
+
+| Chi invoca dichiara | Chi implementa dichiara | Cosa gli presta l'host |
+|---|---|---|
+| `InvokeMode::Apply` | `scope.writes: true` | `KernelHost`: scrive |
+| `InvokeMode::Apply` | `scope.writes: false` | host in **sola lettura**: ogni scrittura è `PermissionDenied` |
+| `InvokeMode::DryRun` | qualunque cosa | host in **sola lettura** |
+
+Due conseguenze, ed è per esse che la tabella esiste:
+
+- **La simulazione è un modo di invocare, non una cortesia di chi implementa.**
+  Un dry-run che dipendesse dalla buona volontà del comando sarebbe una
+  convenzione — cioè qualcosa che un comando di terzi non onora, e proprio nel
+  momento in cui il chiamante si fida di lui (l'anteprima prima di toccare 40
+  note).
+- **Dichiararsi innocuo è vincolante.** `writes: false` non è una decorazione da
+  mostrare nella palette: chi lo dichiara riceve un host che rifiuta, e se ci
+  prova fallisce nei propri test.
+
+Gli **argomenti** sono l'altra metà: l'host li convalida contro la
+`CommandSpec` prima di chiamare (`validate_args`), quindi un comando non si
+difende da solo e chi sbaglia riceve un `BadArgs` che dice *cosa* manca. Un
+argomento non dichiarato è un errore e non un argomento ignorato: per un
+chiamante che non può leggere il codice, «ho chiesto una cosa, ne è successa
+un'altra, e non me ne accorgo» è il peggiore dei fallimenti.
+
+**Chi invoca dice anche chi è**, e l'host apre un lotto:
+`invoke_command(command, args, mode, by: Actor)`. Un `Apply` è per definizione
+*una* cosa che qualcuno ha chiesto, quindi `vault.replace` su 40 note emette un
+`batch-ended` solo, e ogni evento che ne nasce porta `by` come attore. Il
+parametro non ha un default per la stessa ragione per cui non ce l'ha
+`InvokeMode`: attribuire all'utente ciò che ha chiesto un'automazione le
+toglierebbe l'unica difesa che ha contro il richiamarsi da sola. Sul confine
+Tauri l'attore è fissato a `User` invece di essere un parametro dell'IPC — da lì
+passa la webview, e un chiamante che potesse firmarsi come vuole avrebbe aggirato
+quella difesa dall'altra parte.
+
+`by` **non** arriva fino a `CommandProvider::invoke`: l'origine è ciò che l'host
+appone, non ciò che il comando legge. Un comando che si comportasse diversamente
+a seconda di chi lo chiama sarebbe una policy nascosta in un'implementazione, e
+le policy hanno un posto (§2.10). Il giorno che servirà **leggerla**, è un metodo
+additivo sull'`HostApi`, non una firma da riaprire.
+
+### Il consenso non è una capacità
+
+`PluginPermissions` (§2.10, qui sotto) risponde a «questo componente *può*, in
+generale?». 22.4 chiede un'altra cosa: «l'utente approva **questa** esecuzione,
+su **queste** 40 note?». La risposta di FubMD è il giro **dry-run → piano →
+approvazione → apply**, e non una capacità `HostApi::confirm`. Due ragioni:
+
+1. **Un host non può fermarsi a chiedere.** Il kernel è chiamato *dalla* shell e
+   ne tiene il lock: una conferma sincrona dovrebbe risalire nella webview che
+   sta aspettando la risposta. Una capacità che questo host non può implementare
+   sarebbe una firma che ogni host dovrà onorare e nessuno onora.
+2. **Il piano si legge, la domanda no.** Una conferma nel mezzo mostra ciò che il
+   comando *sceglie* di dire; un `CommandPlan` mostra i documenti impattati e gli
+   edit proposti, e li mostra prima. È la differenza fra «sei sicuro?» e il diff.
+
+*Quando* chiedere lo decide chi invoca, e lo decide dal `CommandScope`
+dichiarato: la shell mostra il piano quando un comando scrive su più di una nota
+o si dichiara non reversibile (`needsPlan` in `frontend/src/palette.ts`). Una CLI
+in uno script può avere un'altra politica sullo stesso dato — è per questo che il
+raggio sta nella spec e la politica no.
+
+Resta fuori, dichiarato: l'**attribuzione** (chi ha chiesto l'operazione: utente,
+comando, modello, prompt) è l'origine degli eventi (§1.18) applicata al lotto
+(§1.12), e senza quelle due un campo qui sarebbe scritto da chi invoca e letto da
+nessuno.
 
 ## Import ed export: il confine è di byte, non di path (deciso)
 

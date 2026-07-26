@@ -128,6 +128,11 @@ Quindi il lavoro infrastrutturale è di tre tipi, in quest'ordine di urgenza:
 | 20.1 pannello plugin, 28 settings, 24.2 diagnostica | inventario delle feature attive | `VaultInfo.versioning` è **un booleano per feature** (`app/lib.rs:57`) |
 | 9.1-9.2 ogni query nuova, 7.3 grafo, 8.4 collezioni | la query sull'**IPC** | quattro comandi Tauri avvolgono lo stesso `query_index` (`app/lib.rs:411`, `:484`, `:505`, `:642`) |
 | 27.3 version compatibility, 20.1 versioning plugin | presidio dell'additività del contratto | `wit_conformance` confronta abi↔WIT **oggi**, mai con la versione precedente |
+| ~~22.4 centro di comando LLM, 27.1 CLI, 27.2 API locale, 16.2 automazioni~~ | ~~comandi descritti a una **macchina**~~ | **chiuso (§1.1 + §1.36)**: `CommandSpec { id, title, description, keybinding, params, scope }`, e l'host convalida gli argomenti contro la spec prima di chiamare il comando |
+| ~~22.4 anteprima del piano, 7.2 bulk fix, 17.3 rollback, 16.3 undo~~ | ~~invocare **senza applicare** (dry-run)~~ | **chiuso (§1.36)**: `invoke(…, InvokeMode::DryRun)` → `CommandPlan` (i `DocId` impattati e un `EditRequest` per documento), con l'host che presta un `HostApi` in sola lettura — il non-scrivere è garantito, non promesso |
+| 22.4 approvazione per operazione, 20.3 sandbox, 23.1 | il **consenso** dell'utente distinto dal permesso | il giro dry-run→piano→apply c'è (§1.36) e la shell lo usa; ciò che manca è chi lo **impone** a un chiamante che non vuole simulare — è una policy del §2.10 sopra la firma |
+| ~~7.2 bulk fix, 17.3 import, 11.3 editing bulk, 24.1 progresso~~ | ~~N scritture che sono **una cosa sola**~~ | **chiuso (§1.12)**: `Workspace::batch(\|ws\| …)` coalizza `index-updated` e chiude con `Event::BatchEnded { batch, changed }` — una rinomina con 200 backlink passa da 201 ridisegni completi a 1, e gli eventi per-documento passano tutti. Non è una transazione: il tutto-o-niente resta al journal del §2.5 |
+| ~~16.2 trigger su-modifica, 18 sync, 19.2 collaborazione~~ | ~~un evento che dice **chi lo ha causato**~~ | **chiuso (§1.18)**: `handle` riceve un `Notice { event, origin }` con `Origin { actor, batch }`; `Actor::is_plugin(id)` è come un'automazione che scrive evita di richiamarsi da sola — prima l'unica difesa era il `DISPATCH_BUDGET` che tronca |
 
 ---
 
@@ -139,23 +144,59 @@ tutte risposte alla stessa domanda: *cosa può dire e fare un plugin?*
 
 ### 1.1 Comandi — il trait più importante che nessuno usa
 
-- [ ] **Registro comandi nel `Workspace`**: `register_command_provider(id, trust,
-      Box<dyn CommandProvider>)`, `commands()` e `invoke_command(id, args)` con
-      la stessa disciplina delle view (`in_provider_call` alzato, dispatch
-      differito, `Trust` per l'albero di ritorno).
-- [ ] **Comandi sull'IPC**: `list_commands` / `invoke_command`, gemelli di
+- [x] **Registro comandi nel `Workspace`**: `register_command_provider(id,
+      provider)`, `commands()` e `invoke_command(id, args, mode)` con la stessa
+      disciplina delle view (`in_provider_call` alzato, dispatch differito,
+      provider estratto per la durata della chiamata).
+- [x] **Comandi sull'IPC**: `list_commands` / `invoke_command`, gemelli di
       `list_views` / `view_action`. Da qui in poi una feature nuova **non deve
       poter aggiungere un comando Tauri** (§4.2).
-- [ ] **`CommandOutcome` sufficiente**: oggi ha solo `notify`. Servono almeno
-      `ViewUpdate`-like (navigare, rivelare, cercare) e la richiesta di input —
-      altrimenti "rinomina nota" da palette non può chiedere il nome nuovo.
-- [ ] **Migrare a comandi le azioni già cablate nella shell** (crea/rinomina/
-      cestina nota, apri ricerca, toggle pannelli): è il dogfooding che dice se
-      la firma regge, e va fatto *prima* del freeze.
+- [x] **`CommandOutcome` sufficiente**: `{ notify, effect }` con
+      `CommandEffect { Done, Navigate, Reveal, RunSearch, Plan, Custom }`.
+- [x] **Un cliente vero nello stesso giro**: `CoreCommands` (`search.open`,
+      `selection.wikilink`, `vault.replace`) e la **palette** nella shell, che
+      non cabla nessun id — legge le spec, chiede i parametri dichiarati, mostra
+      il piano quando il raggio lo merita, e onora le scorciatoie che i comandi
+      dichiarano.
 
 *Sblocca:* 4.2 (slash commands, scorciatoie), 16.2 (macro, catene, trigger),
 20.1 (comandi/hotkey plugin), 27.1 (CLI: la CLI è un client dello stesso
 registro), 3.3 (quick actions, command palette).
+
+**Fatto insieme al §1.36, con tre decisioni e un residuo dichiarato.**
+
+*Niente `Trust` nel registro.* Le view lo hanno perché da esse passa **contenuto
+attivo** (`Html`/`WebView`), e il varco di validazione esiste prima del primo
+provider non fidato. Da un comando non passa un albero: l'unica stringa che
+arriva all'utente (`notify`) è testo semplice, come lo snippet di una ricerca.
+Ciò che a un comando serve è un *permesso* — «questo componente può scrivere nel
+vault?» — che è il §2.10, un'altra domanda con un altro posto. Un campo `trust`
+qui sarebbe stato registrato da tutti e letto da nessuno.
+
+*La richiesta di input non è un esito, è una dichiarazione.* Il §1.1 la chiedeva
+come variante di `CommandOutcome` («rinomina nota da palette non può chiedere il
+nome nuovo»); con i `params` del §1.36 la palette **chiede prima di invocare**, e
+un chiamante non interattivo — che a una domanda a metà esecuzione non saprebbe
+rispondere — compila e basta. Il prezzo dichiarato: un comando non può porre una
+seconda domanda che dipende dalla prima; quel dialogo è del §1.2 (i form) e del
+16.1 (i prompt dei template), non di questa firma.
+
+*Le azioni migrate sono quelle che le capacità permettono.* «Apri la ricerca» è
+diventata `search.open` (effetto per la shell, nessuna scrittura). Crea, rinomina
+e cestina **non** sono migrate, e non per fretta: l'`HostApi` non ha le capacità
+strutturali, che il §1.4 vuole decidere una per una a verbale. Un comando
+ufficiale che le ottenesse per una via privilegiata avrebbe provato che il
+registro funziona *per chi non è un plugin*, cioè l'unica cosa che non c'era
+bisogno di provare.
+
+*Resta fuori, dichiarato:* i **comandi strutturali** (§1.4); i **comandi della
+shell** (toggle dei pannelli, cambio modalità): il registro vive nel kernel e il
+frontend non può registrarvisi — è il §3.2, e finché non c'è, quelle azioni
+restano bottoni; la **tastiera configurabile** (§3.2: oggi la shell onora il
+`keybinding` *dichiarato*, e ignora quelli senza modificatori perché ruberebbero
+una lettera a chi scrive); **chi possiede un id** (§1.34: due provider che
+dichiarano lo stesso comando sono risolti dall'ordine di registrazione, come per
+le view).
 
 ### 1.2 `UiNode` — senza input, metà di FEATURES non è dichiarativa
 
@@ -627,24 +668,101 @@ span) ma non lo risolve.
 
 ### 1.12 Il lotto — il kernel muta **un documento alla volta**
 
-- [ ] **`Workspace::batch(|tx| …)` con un evento terminale**: il caso reale c'è
-      già. `rename_document` scrive N sorgenti e ognuna emette `DocumentChanged`
-      + `IndexUpdated` drenando la coda (`workspace.rs:735`); sul confine una
-      rinomina con 200 backlink sono ~400 eventi, e la shell reagisce a
+- [x] **`Workspace::batch(|ws| …)` con un evento terminale**: il caso reale c'è
+      già. `rename_document` scriveva N sorgenti e ognuna emetteva
+      `DocumentChanged` + `IndexUpdated` drenando la coda; sul confine una
+      rinomina con 200 backlink erano ~400 eventi, e la shell reagiva a
       **ciascun** `index_updated` con un `list_documents` più il ridisegno di
-      ogni view iscritta (`main.ts:1299`). Non è un problema di UI: è che il
-      kernel non ha modo di dire "queste N scritture sono una cosa sola".
-- [ ] **Semantica di annullamento**: `rename_document` applica tutto il piano
-      anche se una sorgente fallisce — scelta dichiarata e giusta *per il
-      rename*. Per import, bulk fix e migrazioni serve quella opposta, ed è il
-      punto in cui il journal del §2.5 diventa il meccanismo e non un extra.
-- [ ] **Variante di evento nel contratto** (`BatchEnded { changed }` o
-      equivalente): è ciò che permette a una view di ridisegnarsi **una volta**
-      invece di N, e a `ViewSpec.refresh` di dichiararlo. Additivo: costa oggi
-      una variante, dopo il freeze una minor.
+      ogni view iscritta. Non è un problema di UI: è che il kernel non aveva
+      modo di dire "queste N scritture sono una cosa sola".
+- [x] **Semantica di annullamento**: decisa, ed è *nessuna* — a verbale, sotto.
+- [x] **Variante di evento nel contratto**: `Event::BatchEnded { batch, changed }`
+      + `EventKind::BatchEnded` (additivi, in coda), che `ViewSpec.refresh`
+      dichiara come ogni altro.
+- [x] **Un cliente vero nello stesso giro**: `rename_document` (che *è* un
+      lotto), ogni `invoke_command(…, Apply)` — quindi `vault.replace` su N note
+      — e la shell, che ridisegna una volta.
 
 *Sblocca:* 7.2 (bulk fix, cleanup wizard, ~30 voci), 11.3 (editing bulk, undo
 database), 16.3 (undo delle automazioni), 17.3 (rollback, resume), 24.1.
+
+**Fatto insieme al §1.18, con quattro decisioni e un residuo dichiarato.**
+
+*Un lotto è uno scope del kernel, non una capacità del confine.* `Workspace::batch(|ws| …)`
+c'è; `HostApi::batch` no, e non per parsimonia: uno scope a chiusura garantita
+**non attraversa il confine dei componenti**. Un plugin che aprisse un lotto e
+non lo chiudesse — perché sbaglia, perché trappa, perché a M5 la sua istanza
+muore — lo lascerebbe aperto per sempre, e con esso ogni evento del vault
+sospeso in attesa di un terminale che non arriva. Il lotto di un plugin è quindi
+la sua **invocazione di comando**, che l'host apre e chiude per lui: è anche la
+risposta giusta nel merito, perché «una cosa che qualcuno ha chiesto» è
+esattamente cosa significa invocare un comando. Chi lo apre, oggi: il kernel per
+sé (`rename_document`) e `invoke_command` per ogni `Apply`. Annidato, un lotto
+**entra** in quello che c'è invece di aprirne un secondo — chiudere l'interno
+farebbe arrivare un `batch-ended` mentre l'operazione esterna è ancora in corso.
+
+*Il lotto coalizza `index-updated` e nient'altro.* È l'unico evento del contratto
+**senza payload**, cioè l'unico di cui N copie dicono esattamente quanto ne dice
+una; gli eventi per-documento continuano a passare tutti, quindi **nessun
+handler esistente deve cambiare una riga**. La misura sul caso vero: una rinomina
+con 200 backlink passa da ~401 eventi e **201 ridisegni completi** a 201 eventi e
+**1 ridisegno**. Non è "400 eventi → 1", ed è giusto che non lo sia: i 200
+`document-changed` sono l'unica cosa che dice a chi tiene stato per-documento
+*quale* documento; a costare erano i ridisegni, e quelli sono uno.
+
+Il prezzo, ed è l'unico punto non additivo di tutta la voce: chi si era abbonato
+al **solo** `index-updated`, dentro un lotto non riceve più niente — e il sintomo
+sarebbe il peggiore possibile, un pannello che smette di aggiornarsi *soltanto*
+dopo una rinomina con backlink o una sostituzione in blocco. L'alternativa
+(emettere tutti e due) avrebbe fatto costare a ogni lotto due ridisegni completi,
+cioè il costo che la voce esiste per togliere. Perciò la regola è una sola —
+*chi dichiara `index-updated` dichiara anche `batch-ended`* — e non è una nota
+nella prosa: è `EventMask::misses_batches()` nel contratto e un test su ogni view
+ufficiale (`fubmd-features/tests/view_refresh_masks.rs`), con la stessa funzione
+che un plugin chiama sulla propria maschera.
+
+*Un lotto non è una transazione, e non si chiama come una.* Niente `tx`, niente
+`rollback`: se una delle N scritture fallisce le altre restano fatte, e chi ha
+aperto il lotto se ne accorge dal **proprio valore di ritorno**, che `batch` gli
+passa intatto. La ragione non è che il tutto-o-niente non serva — serve a import,
+bulk fix e migrazioni, e il §1.12 lo diceva — ma che **non è promettibile senza
+il journal del §2.5**: un annullamento che non sopravvive alla morte del processo
+non è un annullamento, e prometterlo con un nome significherebbe farlo credere a
+chi legge solo la firma. Chi sceglie, quindi, resta chi apre il lotto e conosce
+il proprio caso: `rename_document` applica tutto e nomina i falliti (giusto per
+lui: abortire a metà lascia link misti senza retry), e il giorno che l'importer
+vorrà l'opposto avrà il journal, non un `bool` qui. Il materiale c'è già —
+`EditReport::inverse()` del §1.16 — e la decisione di chi lo conservi è il §1.17.
+
+*Il dispatch è rimandato alla chiusura, e questo ha cambiato un comportamento
+esistente.* Dentro un lotto il vault è a metà di un'operazione, e un handler che
+vi reagisse vedrebbe uno stato che non è mai esistito per nessuno. La conseguenza
+si vede su un test del §1.16 che ora dice l'opposto di prima
+(`apply_edit.rs`): un handler che scriveva in una sorgente mentre la rinomina non
+l'aveva ancora riscritta ne rendeva stantia la `base`, e la rinomina falliva *per
+quella sorgente*. Era il comportamento giusto per il contratto di allora — la
+corsa esisteva davvero, e il §1.16 la rendeva visibile invece di far sparire una
+riga in silenzio. Il lotto la toglie **a monte**: le due scritture adesso
+riescono tutte e due invece di dover scegliere. La guardia della `base` non è
+diventata inutile — copre chi scrive *fuori* dal giro (un'altra app, un job che
+rientra) — e resta provata.
+
+*Un lotto troncato dall'`Overflow` non ha una garanzia in più.* Il terminale sta
+in coda come ogni altro evento, e se il budget del dispatch si esaurisce può
+essere fra i persi. L'`Overflow` che arriva al suo posto dice «riconcilia da
+zero», che è una richiesta **più forte** di «ridisegna questi documenti»: una
+garanzia speciale per il solo `batch-ended` sarebbe una seconda promessa più
+debole accanto a una che già copre il caso.
+
+*Resta fuori, dichiarato:* l'**annullamento** e il **resume** (§2.5 + §1.17: il
+journal è il meccanismo, e questa voce ne prepara la forma senza prenderne la
+decisione); il **lotto aperto da un plugin** (vedi sopra: è la sua invocazione di
+comando); il **lotto che attraversa il giro sincrono** (§1.21: un import gira
+dentro una chiamata, e un lotto che durasse quanto un job terrebbe gli eventi
+sospesi per minuti); lo **snapshot per lotto** del versioning (§1.17 — oggi il
+versioning fa uno snapshot per `document-changed`, che dentro un lotto sono
+ancora N: raggrupparli in una voce sola di cronologia vuole un campo nel formato
+persistito, cioè una `SCHEMA_VERSION` nuova, e non è una firma).
 
 ### 1.13 Il canale del rendering — stringa HTML o modello?
 
@@ -810,19 +928,80 @@ risolve.
 
 ### 1.18 Gli eventi non dicono chi li ha causati
 
-- [ ] **`Event::DocumentChanged { id }` non porta origine né causalità**
-      (`abi/event.rs:17`). La shell già ci gira intorno: confronta il testo per
-      non resettare il cursore sull'eco del proprio salvataggio
-      (`main.ts:1360`).
-- [ ] **Con i trigger diventa un requisito**: 16.2 chiede trigger su creazione,
-      modifica, salvataggio, tag aggiunto, proprietà cambiata, task completato;
-      18 il sync; 19.2 la collaborazione. Un'automazione su-modifica che scrive
-      si richiama da sola, e l'unica difesa oggi è il `DISPATCH_BUDGET` che
-      tronca (`workspace.rs:100`) — una rete di sicurezza, non una semantica.
-- [ ] **Un campo `origin` (utente, watcher, plugin `id`, kernel) e l'id di
-      lotto del §1.12**: costano un campo adesso, e sono ciò che permette a un
-      handler di dire "questa l'ho scritta io, non reagisco" senza tenere una
-      contabilità privata.
+- [x] **`Event::DocumentChanged { id }` non portava origine né causalità.** Ora
+      un handler riceve un `Notice { event, origin }`, e la shell l'origine la
+      **legge**: `document_changed` con `actor: watcher` significa «un'altra
+      applicazione ha scritto questo file», che col buffer sporco è un avviso
+      diverso da «l'abbiamo riscritto noi».
+- [x] **Con i trigger diventa un requisito**: la difesa non è più il
+      `DISPATCH_BUDGET` che tronca. `Actor::is_plugin(id)` risponde alla domanda
+      «questa l'ho scritta io?», ed è provata su un'automazione che senza di essa
+      si richiama da sola fino al troncamento
+      (`fubmd-kernel/tests/batch_and_origin.rs`).
+- [x] **Un campo `origin`**: `Origin { actor: Actor, batch: Option<BatchId> }`,
+      con `Actor { User, Watcher, Kernel, Plugin { id } }` — l'elenco che questa
+      voce chiedeva — e l'id di lotto del §1.12 sullo stesso record.
+
+*Sblocca:* 16.2 (trigger su-modifica che non si richiamano da soli), 18 (sync),
+19.2 (collaborazione), 22.4 (l'attribuzione, di cui questo è il primo pezzo).
+
+**Fatto insieme al §1.12, con tre decisioni e una firma pubblicata ritagliata.**
+
+*L'origine viaggia su OGNI evento, in un record accanto ad esso.* Non solo sul
+terminale del lotto: il requisito di 16.2 è che un handler decida **mentre
+reagisce**, e un'origine che arrivasse solo alla fine gli direbbe chi è stato
+dopo che ha già riscritto. E in un `Notice { event, origin }` invece che in un
+campo dentro ogni variante, perché l'origine è ortogonale a *cosa* è successo:
+ripeterla in nove casi avrebbe costretto ogni `match` a destrutturarla anche dove
+non la guarda.
+
+*L'attore è chi ha CHIESTO, non chi ha eseguito.* È la decisione che dà al campo
+il suo unico lettore vero. Quando un'automazione invoca `vault.replace`, i
+documenti li scrive il comando — ma se l'origine dicesse "il comando", quella
+automazione non riconoscerebbe le proprie scritture e si richiamerebbe da sola,
+che è esattamente il caso per cui il campo esiste. Perciò: un `EventHandler` che
+scrive di propria iniziativa è `Plugin { id }`; un comando invocato è l'attore
+del **chiamante**; il watcher è `Watcher` perché quella scrittura non è passata
+da noi; e ciò che il kernel fa per conto suo (apertura, `job-done`, `overflow`) è
+`Kernel` — intestarlo a chi stava scrivendo direbbe a un'automazione «questa
+l'hai causata tu» proprio nel momento in cui le si chiede di riconciliare.
+
+*L'origine accompagna l'invocazione di un comando — e sì, si fa adesso.* Era la
+quinta domanda, quella che tocca una firma già pubblicata:
+`invoke_command(command, args, mode, by: Actor)`. Sì, per la ragione del
+paragrafo sopra: senza, ogni invocazione sarebbe attribuita a chi la esegue o a
+un default, e la CLI (27.1), l'API locale (27.2) e le automazioni (16.2) —
+cioè i chiamanti per cui il registro del §1.1 esiste — nascerebbero tutti
+travestiti da utente. Che sia un parametro e non un default è la stessa scelta di
+`InvokeMode`: un'attribuzione implicita è l'errore che il tipo esiste per rendere
+impossibile. Sul confine Tauri l'attore **non** è un parametro dell'IPC ma è
+fissato a `User`: da quel canale passa la webview, e un chiamante che potesse
+firmarsi come vuole avrebbe aggirato l'unica difesa che 16.2 ha.
+
+Ciò che invece **non** cambia è `CommandProvider::invoke`: l'origine è ciò che
+l'host *appone*, non ciò che il comando *legge*, e un comando che si comportasse
+diversamente a seconda di chi lo chiama sarebbe una policy (§2.10) nascosta
+dentro un'implementazione. Il giorno che servirà leggerla, è un metodo additivo
+sull'`HostApi` — non una firma da riaprire.
+
+*La linea di base è stata ritagliata, e si vede in review.* `event-handler.handle`
+prendeva un `event` nudo e adesso prende un `notice`: è l'unica rottura del giro,
+sta in `wit/frozen/0.1.0.wit` con la ragione accanto, e il test di additività la
+tratta come tale. Aggiungerla dopo il freeze sarebbe costata una major, o una
+seconda funzione accanto alla prima con la stessa semantica e un argomento in
+più. Tutto il resto è additivo: `batch-ended` in coda a `event` e a `event-kind`,
+e i tipi nuovi (`notice`, `origin`, `actor`, `batch-id`, `event-batch-ended`).
+
+*Resta fuori, dichiarato:* **quale comando** ha causato l'operazione, e con esso
+il **prompt** e il **modello** di 22.4 — `Origin` porta l'attore e il lotto, non
+l'id del comando: sono i campi di un audit trail, e un audit trail vuole un posto
+che li **conservi** (il journal del §2.5), mentre un campo che nessuno rilegge
+dopo la fine del giro è una decorazione. Additivo il giorno che il posto c'è, ed
+è la ragione per cui la voce «attribuzione» del §1.36 resta aperta a metà: il
+campo ha un lettore vero (l'automazione che salta le proprie scritture), l'audit
+no. Fuori anche la **causalità a catena** (quale evento ha causato quale: `Origin`
+dice chi, non da cosa) e l'**edit sull'evento** (chi riceve `document-changed` sa
+che il documento è cambiato, non *come*).
 
 ### 1.19 L'abbonamento agli eventi non filtra
 
@@ -1177,6 +1356,125 @@ scaricando).
 *Sblocca:* 24.2 (safe mode, crash recovery, plugin isolation), 3.1 (switch fra
 vault senza perdere scritture), 20.1 (lifecycle, enable/disable), 20.2 (hot
 reload), 26.2-26.3 (dove il watcher non c'è).
+
+### 1.36 Un comando si descrive a un umano, non a una macchina
+
+Il capitolo 22.4 (centro di comando LLM) chiede una cosa che nessun'altra voce
+di FEATURES chiede: che un **chiamante non umano** scelga fra i comandi
+disponibili, li invochi con argomenti che non gli sono stati insegnati, e lo
+faccia su *più note insieme* o sulle impostazioni. Il §1.1 gli dà il registro;
+quello che manca è tutto ciò che rende un registro utilizzabile da chi non ha
+letto il codice.
+
+- [x] **`CommandSpec` descrive gli argomenti**: `{ id, title, description,
+      keybinding, params: Vec<ParamSpec>, scope }` in `abi/command.rs`, con
+      `ParamKind { Text, Number, Bool, Document, Documents, Choice }`. Uno
+      schema a sé e **non** i nodi del §1.2: dichiarare *cosa serve* e disegnare
+      *come lo si chiede* sono due domande, e solo la prima ha senso per una CLI
+      o per un modello, che non disegnano niente.
+- [x] **Un comando dichiara il proprio raggio**: `CommandScope { writes, reach:
+      CommandReach, reversible }`, con `reach` ordinato (`session` < `document`
+      < `documents` < `vault` < `settings`) perché chi decide se chiedere
+      conferma confronta.
+- [x] **La simulazione è un modo di invocare**: `invoke(…, InvokeMode::DryRun)`
+      → `CommandEffect::Plan(CommandPlan { summary, docs, edits })`, un
+      `EditRequest` per documento (§1.16). E non è una cortesia di chi
+      implementa: durante un dry-run l'host presta un `HostApi` in **sola
+      lettura**, quindi un comando che ci prova riceve `PermissionDenied`. La
+      stessa leva vale per `writes: false`.
+- [x] **Il consenso non è il permesso** — ma non è nemmeno una capacità: è il
+      giro *dry-run → piano → approvazione → apply*, e chi decide *quando*
+      chiederlo è chi invoca, sul raggio dichiarato (vedi il verbale sotto).
+- [ ] **Le impostazioni scrivibili da un programma sono un sottoinsieme
+      dichiarato**: lo schema del §1.3 deve dire quali chiavi sono modificabili
+      da un comando e quali no. La riga non negoziabile è che le impostazioni di
+      privacy e dell'AI stessa non siano fra quelle: un componente che può
+      allargarsi i permessi da sé non ha permessi. *(Il vocabolario c'è —
+      `CommandReach::Settings` — lo schema no: non ci sono ancora impostazioni.)*
+- [ ] **L'attribuzione va nel lotto, non nel log dell'app**: chi ha chiesto
+      l'operazione (utente, comando, modello, prompt) è il §1.18 (origine degli
+      eventi) applicato al §1.12 (il lotto). L'audit trail di 22.4 è quel campo
+      più il journal del §2.5; senza il campo, «cosa ha cambiato l'AI ieri» si
+      può solo indovinare dai timestamp.
+      *Metà fatta (§1.12 + §1.18), e la spunta resta giù apposta.* Fatto: chi
+      invoca lo dichiara (`invoke_command(…, by: Actor)`) e ogni evento che
+      l'invocazione genera porta `Origin { actor, batch }` — con un lettore vero
+      e provato, l'automazione che salta le proprie scritture
+      (`fubmd-kernel/tests/batch_and_origin.rs`) e la shell che distingue
+      un'altra applicazione da sé. Non fatto: **quale** comando, con quale
+      modello e quale prompt. E ciò che manca lì non è un campo, è un **posto**:
+      l'origine vive quanto il giro sincrono, e «cosa ha cambiato l'AI ieri»
+      chiede che qualcuno l'abbia scritta da qualche parte — il journal del §2.5.
+      Metterli in `Origin` adesso sarebbe stato aggiungere due campi scritti da
+      chi invoca e riletti da nessuno, cioè l'errore che questa stessa voce
+      nominava prima che il §1.18 esistesse.
+
+Nessuna di queste è "infrastruttura per l'AI": sono la differenza fra un
+registro comandi leggibile e uno **eseguibile da terzi**, e i primi clienti
+sono la CLI (27.1), l'API locale (27.2) e le automazioni (16.2) — l'LLM è
+l'ultimo ad arrivare e il primo a rendere il buco visibile, perché è l'unico
+chiamante che non si può correggere leggendo il codice.
+
+*Sblocca:* 22.4 per intero, 27.1 (una CLI che scopre i comandi invece di
+elencarli a mano), 27.2 (API locale), 16.2-16.3 (automazioni con anteprima e
+undo), 7.2 (bulk fix con dry-run), 17.3 (rollback dell'import).
+
+**Fatto insieme al §1.1, con quattro decisioni e due voci ancora aperte.**
+
+*Uno schema di parametri a sé, non i nodi del §1.2.* Riusare i nodi di input
+avrebbe tenuto una definizione sola di "campo tipato" nel contratto, ed è
+l'argomento che sembra più forte finché non si guarda chi legge: una CLI, uno
+script, un modello non disegnano niente e non hanno bisogno di sapere *come* si
+chiede un valore — hanno bisogno di sapere *cosa* è. Legare la descrizione di un
+comando all'evoluzione di `UiNode` avrebbe fatto dipendere il primo dal secondo
+senza che il secondo servisse. Quando i nodi arriveranno saranno la **resa** di
+un `ParamSpec`; il contrario no. Il prezzo dichiarato: il vocabolario è piccolo
+(sei specie), e ciò che non esprime viaggia come testo con il comando che lo
+interpreta — cioè fuori dalla convalida dell'host.
+
+*Il modo sta nella firma, e rompe `invoke`.* Era la scelta che il M4 chiamava
+"della famiglia di `RenderOptions`: da fare per prima o mai", e va fatta adesso
+(linea di base ritagliata in `wit/frozen/0.1.0.wit`). La ragione non è
+l'eleganza: con il modo nella firma, il non-scrivere lo può garantire l'**host**,
+prestando un `HostApi` in sola lettura. Un `CommandOutcome::Plan` da solo avrebbe
+lasciato il dry-run alla buona volontà di chi implementa, cioè a una convenzione
+che un comando di terzi non onora — e proprio nel momento in cui il chiamante si
+fida di lui (l'anteprima prima di toccare 40 note). La stessa leva rende
+`writes: false` vincolante invece che decorativo: chi si dichiara innocuo riceve
+lo stesso host e fallisce se ci prova. È l'unica parte del raggio che si può far
+rispettare: quante note un comando tocchi si sa solo eseguendolo, e "reversibile"
+è una promessa sul mondo, non sul confine.
+
+*Il consenso non è una capacità dell'`HostApi`.* Il §1.36 lo dava per scontato
+(«è una capacità dell'`HostApi`, §1.4: la conferma»), e questo giro dice di no,
+per due ragioni. La prima è che **questo host non può fermarsi a chiedere**: il
+kernel è chiamato *dalla* shell e ne tiene il lock, quindi una conferma sincrona
+dovrebbe risalire nella webview che sta aspettando la risposta — e una capacità
+che ogni host dovrà onorare e nessuno onora è peggio che assente. La seconda è
+che **un piano si legge e una domanda no**: «approvi queste 40 note?» mostra ciò
+che il comando sceglie di dire, un `CommandPlan` mostra i `DocId` e gli edit, e
+li mostra prima. Il consenso è quindi il giro dry-run → piano → approvazione →
+apply; *quando* chiederlo lo decide chi invoca dal raggio dichiarato (`needsPlan`
+nella palette: più di una nota, o non reversibile). Una CLI in uno script può
+avere un'altra politica sullo stesso dato — è per questo che il raggio sta nella
+spec e la politica no. Ciò che resta scoperto, e va detto: nessuno **obbliga** un
+chiamante a simulare prima. L'obbligo, se sarà, è una policy del §2.10 sopra
+questa firma, non un pezzo di firma in più.
+
+*L'insieme impattato lo completa l'host.* `CommandPlan.docs` è la verità che
+l'utente approva, e un piano che tocca una nota senza nominarla sarebbe un
+consenso strappato: l'host ci aggiunge i documenti degli `edits` invece di
+fidarsi che chi ha scritto il piano se ne sia ricordato. E le `base` delle
+richieste sono le revisioni di **adesso**: se un documento cambia fra il piano e
+l'approvazione, applicarlo fallisce con `Conflict` (§1.16) invece di
+sovrascrivere — l'anteprima non è un'ipotesi vaga, è una promessa verificabile.
+
+*Resta fuori, dichiarato:* le **impostazioni scrivibili da un programma** (§1.3:
+c'è il vocabolario, non lo schema); l'**attribuzione** (§1.18 + §1.12: un campo
+`origin` scritto da chi invoca e letto da nessuno non è un audit trail); il
+**limite massimo di note per operazione** e la **conferma rafforzata** di 22.4,
+che sono politiche sopra il raggio dichiarato, non firme; l'**esecuzione
+parziale** e l'**interruzione a metà** (22.4), che chiedono il lotto (§1.12).
 
 ---
 
@@ -1658,12 +1956,15 @@ naviga né quelli né i wikilink (§3.x). L'arco adesso è vero; il clic no.
       (`app/lib.rs:184-188`). Un subscriber lento non rallenta nessuno: accumula
       memoria, in silenzio, senza un tetto — l'opposto del `DISPATCH_BUDGET`
       che protegge gli handler.
-- [ ] **E ogni evento costa un giro di shell**: a ogni `index_updated` la shell
-      rifà `list_documents` e ridisegna ogni view iscritta (`main.ts:1296-1299`).
-      Il §1.12 riduce gli eventi *emessi*; resta che il ponte non ha una
-      politica — coalescing per tipo, finestra temporale, tetto oltre il quale
-      si degrada a "riconcilia tutto", che è poi ciò che `Event::Overflow` già
-      significa per gli handler.
+- [ ] **E ogni evento costa un giro di shell**: a ogni `index_updated` (o
+      `batch_ended`) la shell rifà `list_documents` e ridisegna ogni view
+      iscritta. Il §1.12 ha ridotto gli eventi *che costano un ridisegno* —
+      dentro un lotto ne arriva uno solo, e una rinomina con 200 backlink è
+      passata da 201 giri a 1 — ma non ha toccato il **numero di messaggi IPC**:
+      i 200 `document_changed` attraversano il ponte lo stesso, uno per uno.
+      Resta che il ponte non ha una politica sua — coalescing per tipo, finestra
+      temporale, tetto oltre il quale si degrada a "riconcilia tutto", che è poi
+      ciò che `Event::Overflow` già significa per gli handler.
 - [ ] Va con §2.4 (il lavoro lungo emette progresso: sarà il canale più caldo di
       tutti) e §3.5 (il centro attività è il suo primo cliente).
 
@@ -2038,10 +2339,11 @@ Voci ancora aperte, con il loro milestone.
 §1.1 comandi, §1.2 `UiNode` con input, §1.4 capacità `HostApi`, §1.5 modello
 (task e ancore), §1.6 `IndexQuery`, §1.7 trait import/export, §1.8 decisione
 sulle stringhe, §1.9 contesto della view (pane e selezione), §1.10 identità del
-documento, §1.11 errori tipizzati, §1.12 il lotto, §1.13 canale del rendering.
+documento, §1.11 errori tipizzati, ~~§1.12 il lotto~~ (**fatto**), §1.13 canale
+del rendering.
 Dal terzo giro, con lo stesso statuto: §1.14 superfici della UI, §1.15 view
-istanziabili, §1.16 la primitiva di edit, §1.17 undo, §1.18 origine degli
-eventi, §1.19 grana dell'abbonamento, §1.20 `ParseContext` e parse non-testo,
+istanziabili, §1.16 la primitiva di edit, §1.17 undo, ~~§1.18 origine degli
+eventi~~ (**fatta, col §1.12**), §1.19 grana dell'abbonamento, §1.20 `ParseContext` e parse non-testo,
 §2.17 la query come AST, e la **chiave dei nodi** del §3.9 (che è shell nel
 titolo ma contratto nella firma). Sono tutte **decisioni di forma**:
 l'implementazione può seguire, la firma no.
@@ -2070,6 +2372,18 @@ archi. Tre raggruppamenti da decidere in una seduta sola, non voce per voce:
 componente*). Il §1.34 sta da solo ed è il più urgente in senso stretto: è
 l'unico che non riguarda ciò che scriveremo, ma ciò che avremo **già
 pubblicato**.
+
+Fuori dai giri, dallo stesso statuto P0 perché è firma: **§1.36** (un comando
+descritto a una macchina: schema dei parametri, raggio dichiarato, dry-run,
+consenso). Nasce dal capitolo 22.4 di FEATURES, ma va deciso **nella stessa
+seduta del §1.1** — è `CommandSpec` e `invoke` visti dal lato di un chiamante
+che non ha letto il codice, e dopo il freeze il descrittore di un comando non si
+allarga più. Le sue due metà implementative sono il §2.10 (permessi) e il §2.5
+(journal per l'audit). — **Fatti entrambi, nella stessa seduta**: il verbale in
+fondo a §1.1 e a §1.36; restano aperte le due voci che dipendono da firme che
+non ci sono (impostazioni scrivibili → §1.3) e la voce dell'attribuzione, ora
+mezza chiusa dal §1.18 + §1.12: il campo c'è e ha un lettore, il *posto* dove
+conservarlo è il journal del §2.5.
 
 **P1 — insieme a M3** (l'editor e la palette sono i primi clienti del §1):
 §1.3 impostazioni, §2.3 registry + runner dei job, §2.8 tabella dei provider
@@ -2122,13 +2436,13 @@ snapshot del contratto e il test di additività): costa poco adesso, ma la prima
 riga di base la fissa il freeze — dopo, non c'è più un "prima" con cui
 confrontarsi. — **Entrambe fatte**: il dettaglio in fondo a §4.9 e §4.10.
 
-Nota di rotta: le voci con l'effetto leva più alto sono **§1.1 (comandi)**,
-**§1.2 (input in `UiNode`)** e **§2.3 (registry + job)** — insieme spostano dal
-"cablato nell'app" al "registrato" praticamente ogni capitolo di FEATURES dal 4
-al 22, e sono le tre che il freeze di M4 rende definitive. Accanto a quelle, dal
+Nota di rotta: le voci con l'effetto leva più alto sono **§1.1 (comandi —
+fatto)**, **§1.2 (input in `UiNode`)** e **§2.3 (registry + job)** — insieme
+spostano dal "cablato nell'app" al "registrato" praticamente ogni capitolo di
+FEATURES dal 4 al 22, e sono le tre che il freeze di M4 rende definitive. Accanto a quelle, dal
 secondo giro: **§1.9 (contesto e selezione)**, senza cui metà dei capitoli 4, 13
-e 22 non potrà mai essere un provider; **§1.12 (il lotto)**, prerequisito
-silenzioso di bulk fix, import, automazioni e database; e **§2.8 + §2.10**, che
+e 22 non potrà mai essere un provider; **§1.12 (il lotto — fatto, col §1.18)**,
+prerequisito silenzioso di bulk fix, import, automazioni e database; e **§2.8 + §2.10**, che
 sono il posto dove ogni famiglia di provider futura atterra senza portarsi
 dietro la propria copia della disciplina.
 

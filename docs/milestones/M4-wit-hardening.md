@@ -95,7 +95,7 @@ Resta a M4, sulla conformità:
 ## Checklist del freeze
 
 Le decisioni "gratis prima, breaking dopo" del §1 di [todo.md](../todo.md), che
-è l'elenco autorevole e per intero (§1.1–§1.13, tutte P0); qui stanno quelle che
+è l'elenco autorevole e per intero (§1.1–§1.36, tutte P0); qui stanno quelle che
 hanno una **domanda aperta** e una risposta da mettere a verbale prima di
 chiudere. Le prime sono **già chiuse** in corso d'opera (il costo era una riga
 oggi, una migrazione domani); le altre restano al freeze.
@@ -192,13 +192,47 @@ oggi, una migrazione domani); le altre restano al freeze.
       prerequisito della localizzazione (25.2, §1.8), delle notifiche (10.5) e
       dei retry delle automazioni (16.3). Un messaggio già composto non si
       traduce e non si discrimina: la shell oggi indovina.
-- [ ] **Il lotto: serve una variante di evento?** ([todo.md §1.12](../todo.md))
-      Il kernel muta un documento alla volta e ogni scrittura emette i suoi
-      eventi: una rinomina con 200 backlink sono ~400 eventi e altrettanti giri
-      della shell. Decidere se il contratto acquista un `BatchEnded { changed }`
-      (che `ViewSpec.refresh` può dichiarare, e che fa ridisegnare **una** volta
-      invece di N) o se il lotto resta un fatto interno del kernel. Additivo
-      adesso, minor dopo.
+- [x] **Il lotto: serve una variante di evento?** — sì, fatto col §1.12 + §1.18:
+      `Event::BatchEnded { batch, changed }` e `EventKind::BatchEnded` (additivi,
+      in coda), `Workspace::batch(|ws| …)` nel kernel, e tre clienti veri —
+      `rename_document`, ogni `invoke_command(…, Apply)` e la shell. Le quattro
+      domande, con la risposta a verbale:
+      1. **Cosa coalizza** → solo `index-updated`, l'unico evento senza payload,
+         cioè l'unico di cui N copie dicono quanto ne dice una. Gli eventi
+         per-documento passano tutti, quindi nessun handler esistente deve
+         cambiare. Misura sul caso vero: 201 ridisegni completi → 1.
+      2. **Chi lo apre** → il kernel per sé e `invoke_command` per ogni `Apply`.
+         **Non** un plugin: uno scope a chiusura garantita non attraversa il
+         confine dei componenti, e un lotto lasciato aperto da un'istanza morta
+         sospenderebbe gli eventi del vault per sempre. Il lotto di un plugin è
+         la sua invocazione di comando.
+      3. **Semantica di annullamento** → **nessuna**, e il nome lo dice (`batch`,
+         non `transaction`): il tutto-o-niente vuole il journal del §2.5, e un
+         annullamento che non sopravvive alla morte del processo non è un
+         annullamento. Chi apre il lotto sceglie per il proprio caso, dal proprio
+         valore di ritorno.
+      4. **Il lotto troncato dall'`Overflow`** → nessuna garanzia in più: il
+         terminale sta in coda come gli altri, e l'`Overflow` che arriva al suo
+         posto chiede *di più* («riconcilia da zero») di quanto chiederebbe lui.
+
+      Il prezzo, e l'unico punto non additivo: chi dichiarava il solo
+      `index-updated` dentro un lotto non riceve più niente. Presidiato da
+      `EventMask::misses_batches()` nel contratto e da un test su ogni view
+      ufficiale, non da una nota nella prosa.
+- [x] **L'origine degli eventi** — fatta col §1.18, ed è **l'unica rottura di una
+      firma già pubblicata** di questo giro: `event-handler.handle` prendeva un
+      `event` nudo e adesso prende un `notice` (evento + origine). Linea di base
+      ritagliata in `wit/frozen/0.1.0.wit`, con la ragione accanto: senza
+      l'origine sul parametro, un'automazione su-modifica che scrive non
+      riconosce le proprie scritture e si richiama da sé finché il
+      `DISPATCH_BUDGET` non tronca — cioè una rete di sicurezza al posto di una
+      semantica. `Origin { actor, batch }` con
+      `Actor { User, Watcher, Kernel, Plugin { id } }`, e l'attore è **chi ha
+      chiesto**, non chi ha eseguito. Toccata anche
+      `Workspace::invoke_command(…, by: Actor)` — che non è superficie di plugin,
+      ma è l'ultimo momento in cui costa un parametro invece di una minor;
+      `CommandProvider::invoke` resta com'era, perché l'origine l'host la
+      **appone** e il comando non la legge.
 - [ ] **Canale del rendering: solo HTML, o anche il modello?**
       ([todo.md §1.13](../todo.md)) `render_html` è puro per-documento e la shell
       riceve una `String`; nessun canale porta il `DocumentModel` al frontend.
@@ -206,6 +240,49 @@ oggi, una migrazione domani); le altre restano al freeze.
       rendering incrementale e sanitizzazione (6.1, 5.3), e la sintassi nuova
       nasce due volte (Rust + Lezer, §3.8). Decidere se l'HTML resta la
       fast-path e il modello con gli `Span` diventa il canale dell'interattivo.
+- [x] **Un comando invocato da chi non ha letto il codice** — fatto col §1.1 +
+      §1.36: registro nel `Workspace` (`register_command_provider`, `commands`,
+      `invoke_command`), `list_commands`/`invoke_command` sull'IPC, interface
+      `command` riscritta nel WIT, e `CoreCommands` + la **palette** come primi
+      clienti. Le tre domande, con la risposta a verbale:
+      1. **Come si dichiara un parametro** → uno **schema a sé**
+         (`ParamSpec { name, title, description, kind, required }`,
+         `ParamKind { text, number, bool, document, documents, choice }`), non i
+         nodi del §1.2. La ragione non è che i nodi non basterebbero: è che
+         dichiarare *cosa serve* e disegnare *come lo si chiede* sono due
+         domande, e solo la prima ha senso per la CLI, per un'automazione e per
+         un modello, che non disegnano niente. Quando arriveranno i nodi di
+         input, saranno la **resa** di un `ParamSpec`. E sì: `CommandSpec`
+         acquista la `description` in prosa, che la palette non usa e senza cui
+         un chiamante non umano sceglie a caso.
+      2. **Dove vive il dry-run** → un argomento `mode: InvokeMode` su `invoke`,
+         cioè la **rottura di firma fatta adesso** (linea di base ritagliata in
+         `wit/frozen/0.1.0.wit`, come per il §1.9). La variante
+         `CommandOutcome::Plan` da sola sarebbe stata una convenzione fra
+         chiamante e comando; con il modo nella firma, l'host può *far
+         rispettare* la simulazione — presta un `HostApi` in sola lettura, e un
+         comando che ci prova riceve `PermissionDenied`. La stessa leva vale per
+         `scope.writes`: chi si dichiara di sola lettura riceve lo stesso host,
+         quindi la dichiarazione è vincolante e non decorativa.
+      3. **Dove vive il consenso** → **né** in una capacità `HostApi` **né** in
+         un `Confirm` sull'outcome: è il giro *dry-run → piano → approvazione →
+         apply*, e a decidere quando chiederlo è **chi invoca**, sulla base del
+         raggio dichiarato (`needsPlan` nella palette; una CLI può avere un'altra
+         politica sullo stesso dato). Una conferma sincrona nell'host non è
+         implementabile da questo host — il kernel è chiamato *dalla* shell e ne
+         tiene il lock, quindi dovrebbe risalire nella webview che sta aspettando
+         la risposta — e una firma che ogni host dovrà onorare e nessuno onora è
+         peggio che assente. In più il piano si **legge**: mostra i `DocId`
+         impattati e gli `EditRequest` proposti, mentre «sei sicuro?» mostra ciò
+         che il comando sceglie di dire. Il §2.10 resta la domanda gemella e
+         diversa: non «l'utente approva questa esecuzione?» ma «questo componente
+         può, in generale?».
+      Resta aperto sopra questa firma, dichiarato: l'**attribuzione** (§1.18 +
+      §1.12), le **impostazioni scrivibili da un programma** (§1.3: il
+      vocabolario c'è, `CommandReach::Settings`, lo schema no), i **comandi
+      strutturali** (crea/rinomina/cestina, che sono capacità del §1.4) e i
+      **comandi della shell** (toggle dei pannelli: il registro vive nel kernel e
+      il frontend non può registrarvisi — §3.2).
 
 ## Trait/API coinvolti
 
