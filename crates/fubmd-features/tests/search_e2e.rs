@@ -9,7 +9,8 @@
 
 use camino::Utf8PathBuf;
 use fubmd_abi::model::DocId;
-use fubmd_abi::traits::{IndexQuery, IndexResult, Page, SearchHit};
+use fubmd_abi::query::{QueryExpr, QueryPredicate, TextQuery};
+use fubmd_abi::traits::{DocumentMatch, IndexQuery, IndexResult, Page, PropertySelect};
 use fubmd_features::{SearchIndex, SEARCH_ID};
 use fubmd_format_markdown::MarkdownProvider;
 use fubmd_kernel::{FormatRegistry, Workspace};
@@ -52,6 +53,10 @@ impl Vault {
             .register(MarkdownProvider::boxed())
             .expect("nessun conflitto di estensioni");
         let mut ws = Workspace::new(&self.root, registry);
+        // I plugin di prova si dichiarano prima di registrare (§7.3): il
+        // kernel non presta capacità a una stringa.
+        ws.register_core_feature(SEARCH_ID, SEARCH_ID)
+            .expect("dichiarato");
         let dir = ws.plugin_data_dir(SEARCH_ID).expect("spazio dati");
         let index = SearchIndex::open(&dir).expect("indice");
         ws.register_index_provider(SEARCH_ID, Box::new(index))
@@ -61,14 +66,22 @@ impl Vault {
     }
 }
 
-fn search(ws: &Workspace, query: &str) -> Vec<SearchHit> {
-    match ws.query_index(IndexQuery::FullText {
-        query: query.to_string(),
-        scope: Default::default(),
+fn search(ws: &Workspace, query: &str) -> Vec<DocumentMatch> {
+    matching(
+        ws,
+        QueryExpr::of(QueryPredicate::Text(TextQuery::terms(query))),
+    )
+}
+
+fn matching(ws: &Workspace, matching: QueryExpr) -> Vec<DocumentMatch> {
+    match ws.query_index(IndexQuery::Documents {
+        matching,
+        sort: None,
+        select: PropertySelect::None,
         page: Some(Page::first(20)),
     }) {
-        Ok(IndexResult::Search(hits)) => hits.items,
-        other => panic!("atteso Search per «{query}», trovato {other:?}"),
+        Ok(IndexResult::Documents(hits)) => hits.items,
+        other => panic!("attesi documenti, trovato {other:?}"),
     }
 }
 
@@ -114,8 +127,12 @@ fn highlights_land_on_the_right_bytes_in_accented_text() {
     assert_eq!(hits.len(), 1);
     let hit = &hits[0];
     let span = hit.highlights.first().expect("un highlight");
-    assert_eq!(&hit.snippet[span.start..span.end], "metropoli");
-    assert!(!hit.snippet.contains('<'), "lo snippet è testo, non markup");
+    let snippet = hit
+        .snippet
+        .as_deref()
+        .expect("un match di testo ha un estratto");
+    assert_eq!(&snippet[span.start..span.end], "metropoli");
+    assert!(!snippet.contains('<'), "lo snippet è testo, non markup");
 }
 
 #[test]
@@ -315,7 +332,7 @@ fn incremental_index_matches_one_built_from_scratch() {
 /// è il contatore che cambia se e solo se qualcosa è stato scritto.
 ///
 /// Il manifest vive nello spazio dati del plugin e ci arriva attraverso
-/// `HostApi::data_write`: leggerlo da qui col filesystem è lecito perché questo
+/// `DataWrite::data_write`: leggerlo da qui col filesystem è lecito perché questo
 /// è un test che guarda *il risultato*, non un percorso di produzione.
 fn opstamp(vault_root: &Utf8PathBuf) -> u64 {
     let path = vault_root

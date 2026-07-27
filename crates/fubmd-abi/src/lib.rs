@@ -14,6 +14,10 @@
 //!   domanda ha una coda aperta;
 //! - gli altri **trait di estensione** ([`traits`]): comandi, view (UI dichiarativa),
 //!   index (ricerca/backlink), event handler, ciclo di vita del plugin;
+//! - il **linguaggio delle interrogazioni** ([`query`]): quali documenti, detto
+//!   con un albero di predicati invece che con una stringa nella sintassi di una
+//!   dipendenza — e chi valuta cosa, dichiarato invece che scoperto per
+//!   tentativi;
 //! - i **comandi** ([`command`]): un'azione descritta a una macchina — argomenti
 //!   dichiarati, raggio dichiarato, e la simulazione come modo di invocarla;
 //! - i trait di **import ed export** ([`transfer`]): come i dati entrano nel
@@ -23,7 +27,11 @@
 //! - il protocollo di **UI dichiarativa** ([`ui`]) e gli **eventi** ([`event`]):
 //!   cosa è successo, **chi lo ha chiesto** e di quale **lotto** fa parte;
 //! - il **contesto di sessione** ([`session`]): quale pannello ha il focus, che
-//!   documento guarda, cosa c'è selezionato dentro.
+//!   documento guarda, cosa c'è selezionato dentro;
+//! - le **regole** ([`rules`]): la parte di una risposta che non dipende da chi
+//!   la dà — come si confrontano due proprietà, quando un path relativo diventa
+//!   un `DocId`, cosa conta come link rotto. Stanno qui e non nel kernel perché
+//!   chi serve una `IndexQuery` può non avere il kernel fra le mani.
 //!
 //! **Invariante:** nessuna dipendenza da markdown, tauri, wasmtime o tokio.
 //! Definendo ogni trait una volta sola qui, l'impl nativa (diretta) e l'impl
@@ -39,6 +47,8 @@ pub mod format;
 pub mod ipc;
 pub mod model;
 pub mod options;
+pub mod query;
+pub mod rules;
 pub mod session;
 pub mod traits;
 pub mod transfer;
@@ -64,13 +74,18 @@ pub use model::{
     Block, DocId, DocumentModel, Frontmatter, Heading, Inline, Link, LinkTarget, Span, Tag,
 };
 pub use options::OptionMap;
+pub use query::{
+    Matches, QueryClause, QueryEvaluator, QueryExpr, QueryLiteral, QueryPredicate, TextField,
+    TextMode, TextQuery,
+};
 pub use session::{ContextKind, ContextMask, PaneId, PaneMode, Selection, ViewContext};
 pub use traits::{
-    BacklinkRef, CommandProvider, DocumentProperties, EventHandler, HealthCheck, HealthIssue,
-    HostApi, IndexProvider, IndexQuery, IndexResult, LinkDirection, NeighborRef, Page, Paged,
-    Plugin, PluginManifest, PropertyCount, PropertyEntry, PropertyFilter, PropertySort,
-    PropertyTest, SearchHit, SearchScope, TrashEntry, ViewInstance, ViewProvider, ViewSpec,
-    ViewSurface,
+    BacklinkRef, CommandProvider, DataRead, DataWrite, DocumentMatch, EventHandler, HealthCheck,
+    HealthIssue, HostApi, HostCommands, HostEnv, HostEvents, HostQuery, HostServices,
+    IndexProvider, IndexQuery, IndexResult, LinkDirection, NeighborRef, Page, Paged, Plugin,
+    PluginManifest, PredicateKind, PropertyCount, PropertyEntry, PropertyFilter, PropertySelect,
+    PropertySort, PropertyTest, QueryKind, QueryRoute, ReadApi, ServiceProvider, TrashEntry,
+    VaultRead, VaultStructure, VaultWrite, ViewInstance, ViewProvider, ViewSpec, ViewSurface,
 };
 pub use transfer::{
     ConflictPolicy, ExportArtifact, ExportProvider, ExportReport, ExportRequest, ExportSelection,

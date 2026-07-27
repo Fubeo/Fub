@@ -140,15 +140,15 @@ sopra nella [decisione 0016](decisions/0016-cosa-e-una-view.md).
   **aperte**, cioè quali pezzi mancano perché la massa di
   [FEATURES.md](FEATURES.md) sia implementabile *come provider* invece che come
   codice dell'app. Sei giri sulla stessa domanda hanno prodotto ottantanove
-  voci; le quattordici chiuse sono uscite di lì e stanno in
+  voci; le ventuno chiuse sono uscite di lì e stanno in
   [decisions/](decisions/README.md).
   Le voci **non** sono raggruppate per strato ma per **seduta**: diciotto
   sedute più il debito del quarto audit, e una seduta è un insieme di voci che
   conviene decidere in una volta sola, perché sono la stessa domanda vista da
   lati diversi e deciderle separate significa deciderle male. Ogni seduta è un
   file in [roadmap/](roadmap/), con in testa la ragione per cui quelle voci
-  stanno insieme; `todo.md` è l'**indice** — le sedute, le settantanove voci con
-  strato e priorità, e gli allegati. Il piano lo diceva già, sparso in una
+  stanno insieme; `todo.md` è l'**indice** — le sedute, le cinquantaquattro voci
+  ancora aperte con strato e priorità, e gli allegati. Il piano lo diceva già, sparso in una
   ventina di note («vanno decise insieme», «va prima di», «o due terzi della
   risposta saranno inutilizzabili»): questa è quella conoscenza messa nella
   struttura invece che nelle note. Lo **strato** resta come etichetta su ogni
@@ -180,8 +180,9 @@ sopra nella [decisione 0016](decisions/0016-cosa-e-una-view.md).
   vault sono kernel-owned e a 7.3, 8.2, 10 e 15.1 resta solo `IndexQuery::Custom`;
   **«Il confine: quante volte si scrive la disciplina»** — il punto di
   applicazione dei permessi, gli spazi di nomi degli id (l'unica voce che non
-  riguarda ciò che scriveremo ma ciò che abbiamo già pubblicato) e una capacità
-  dell'`HostApi` implementata quattro volte a mano; **«Il lavoro lungo, e come un
+  riguardava ciò che scriveremo ma ciò che abbiamo già pubblicato) e una
+  capacità dell'`HostApi` implementata quattro volte a mano, tutti chiusi con la
+  [0021](decisions/0021-il-confine.md); **«Il lavoro lungo, e come un
   componente smette»** — un job non vede il vault, quindi 17, 18, 19.4 e 22 non
   hanno un posto dove girare, e niente si disattiva; **«La forma della shell»**,
   che sta per prima perché è la precondizione che tutte le altre presuppongono e
@@ -199,13 +200,17 @@ sopra nella [decisione 0016](decisions/0016-cosa-e-una-view.md).
   perché una firma che manca si aggiunge e una firma sbagliata si migra; **cosa
   c'è e non mantiene**, cioè una promessa vera a metà e in silenzio (la
   [decisione 0004](decisions/0004-il-grafo-e-i-link-non-wiki.md), i link markdown
-  fuori dal grafo, e poi il §5.1); e, dal **sesto giro**, **quante volte è
+  fuori dal grafo, e poi il canale dati della
+  [0019](decisions/0019-il-canale-dati.md)); e, dal **sesto giro**, **quante volte è
   scritto e da cosa cresce quel numero** — il moltiplicatore invece della
   migrazione, che non si paga aggiungendo la voce ma a ogni voce successiva: le
-  regole del contratto chiuse in `mod` privati del kernel (§6.1), l'`HostApi`
-  scritta quattro volte a mano (§7.1), i dati persistiti senza mappa né classe di
-  durabilità (§15.4), le regole duplicate in TypeScript senza il presidio che
-  hanno i tipi (§6.2) e il banco di prova copiato diciotto volte (§16.2).
+  regole del contratto chiuse in `mod` privati del kernel e le stesse regole
+  duplicate in TypeScript senza il presidio che hanno i tipi (§6.1 e §6.2,
+  chiusi con la [decisione 0020](decisions/0020-le-regole-in-un-posto-solo.md)),
+  l'`HostApi` scritta quattro volte a mano (§7.1, chiusa con la
+  [decisione 0021](decisions/0021-il-confine.md)), i dati persistiti senza mappa
+  né classe di durabilità (§15.4) e il banco di prova copiato diciotto volte
+  (§16.2).
   Dal **settimo giro**, una quinta domanda: **cosa fallisce senza produrre nessun
   segnale** — né per un test, né per un log, né per l'utente, finché il danno non
   è già fatto. Ha aperto una seduta sua (la 20) e ha una proprietà che le altre
@@ -343,7 +348,8 @@ documenti milestone.
   console della webview, che l'app stessa dichiara di non poter aprire quando è
   impacchettata). Mitigazione in [todo.md](todo.md), seduta 20 — con l'unica
   metà che scade col freeze, l'esito sull'alimentazione degli indici (§20.1),
-  che il §5.1 estenderà a tutto il canale dati.
+  che la [decisione 0019](decisions/0019-il-canale-dati.md) ha già esteso a tutto
+  il canale dati.
 - **Plugin lenti nel giro sincrono** — risolto per contratto: il lavoro lungo
   passa dai **job** (`spawn_job`/`run_job`/`JobDone`), eseguiti fuori dal lock
   del workspace; il giro sincrono resta breve per definizione (vedi
@@ -358,35 +364,47 @@ documenti milestone.
 - **Concorrenza** — tutto il `Workspace` è `&mut` dietro un `Mutex` nell'app: un
   reindex blocca le query. Accettato per ora; se morde, split lettura/scrittura
   a M2/M3 (misura prima di agire).
-- **Il canale dati è servito dal kernel, non instradato** — `query_index`
-  risponde da sé a **sette varianti su nove** e ritorna prima del ciclo sui
-  provider: grafo, proprietà, outline, tag e salute del vault sono kernel-owned
-  e non scavalcabili, quindi ogni famiglia che vorrebbe estenderli (7.3, 8.2,
-  7.2, 10, 15.1) ha una strada sola, `IndexQuery::Custom`. È la forma del
-  «parser sostituibile e non estendibile» applicata al canale dati, ed è la
-  seconda promessa che vale a metà **in silenzio** dopo i link markdown fuori
-  dal grafo. Mitigazione: le risposte del kernel diventano un `IndexProvider`
-  registrato come gli altri ([todo.md](todo.md) §5.1), **insieme** alla
-  scomposizione del `Workspace` (§8.1) e **prima** del routing (§5.2).
-- **Il costo di una capacità non è la firma, è il numero di host** — `HostApi`
-  ha ventidue metodi e **quattro** implementazioni scritte a mano (`KernelHost`,
-  `ReadHost`, `ReadOnlyHost`, `MemoryHost`); a M5 sono cinque, e i permessi del
-  §7.3 vogliono politiche combinatorie, cioè N. È un moltiplicatore, quindi
-  invisibile finché il fattore è basso: non lo si paga aggiungendo una capacità,
-  lo si paga a ogni host successivo. Mitigazione in [todo.md](todo.md) §7.1 —
-  il rifiuto come **wrapper generico** invece che come impl gemella, e la
-  domanda (P0, pre-freeze) se `HostApi` vada spezzata in sotto-trait, perché
-  spostare una funzione fra interface WIT vale come rottura.
-- **Le stesse regole scritte due volte** — sei regole vivono già in Rust e in
-  TypeScript (nome pagina di un `DocId`, spunta di un task, risoluzione
-  case-insensitive, offset byte↔code unit, grammatica di wikilink e tag,
-  collazione), e **una** ha un test che le lega. I tipi al confine hanno una
-  fixture generata; le regole no. Mitigazione a due livelli
-  ([todo.md](todo.md) §6.2): la fixture di conformità sul modello di
-  `mirror-samples.json` adesso, `fubmd-abi` compilato a `wasm32-unknown-unknown`
-  come fine corsa — praticabile solo perché l'invariante del crate è stata
-  tenuta. Gemella dal lato Rust: le regole che il contratto promette stanno in
-  `mod` privati del kernel e un secondo provider le rifà a occhio (§6.1).
+- **Il canale dati era servito dal kernel, non instradato** — **risolto** con la
+  [decisione 0019](decisions/0019-il-canale-dati.md). `query_index` rispondeva da
+  sé a **sette varianti su nove** e ritornava prima del ciclo sui provider:
+  grafo, proprietà, outline, tag e salute del vault erano kernel-owned e non
+  scavalcabili, quindi ogni famiglia che volesse estenderli (7.3, 8.2, 7.2, 10,
+  15.1) aveva una strada sola, `IndexQuery::Custom`. Era la forma del «parser
+  sostituibile e non estendibile» applicata al canale dati, ed è stata la seconda
+  promessa che valeva a metà **in silenzio** dopo i link markdown fuori dal
+  grafo. Adesso le risposte del kernel sono un `IndexProvider` registrato per
+  primo, chi serve cosa è dichiarato alla registrazione, e la query è un albero
+  del contratto invece di una stringa nella sintassi di una dipendenza. Resta la
+  metà della scomposizione del `Workspace` (§8.1), che quella voce doveva
+  accompagnare.
+- **Il costo di una capacità non è la firma, è il numero di host** —
+  **mitigato**, con la [decisione 0021](decisions/0021-il-confine.md). `HostApi`
+  aveva ventiquattro metodi e **quattro** implementazioni scritte a mano
+  (`KernelHost`, `ReadHost`, `ReadOnlyHost`, `MemoryHost`); a M5 cinque, e i
+  permessi volevano politiche combinatorie, cioè N. Era un moltiplicatore,
+  quindi invisibile finché il fattore è basso: non lo si pagava aggiungendo una
+  capacità, lo si pagava a ogni host successivo. Adesso il rifiuto è un
+  **wrapper generico** (`Guard<H, P: Policy>`) e una politica nuova costa dieci
+  righe; e `HostApi` è la **somma di dieci famiglie**, in Rust e nel WIT, così
+  che «sola lettura» sia un tipo che non ha le capacità di scrittura invece di
+  un tipo che ne rifiuta dodici. La domanda P0 pre-freeze era se spezzarla,
+  perché spostare una funzione fra interface WIT vale come rottura: si è fatto,
+  ritagliando la linea di base.
+- **Le stesse regole scritte due volte** — **mitigato**, con la
+  [decisione 0020](decisions/0020-le-regole-in-un-posto-solo.md). Sei regole
+  vivevano già in Rust e in TypeScript (nome pagina di un `DocId`, spunta di un
+  task, risoluzione case-insensitive, offset byte↔code unit, grammatica di
+  wikilink e tag, collazione) e **una** aveva un test che le legava, scritto a
+  mano. Adesso le regole del contratto stanno in `fubmd_abi::rules` — raggiungibili
+  da chi implementa un indice, che è la metà §6.1 — e ciò che resta scritto due
+  volte è legato da una fixture generata (`rules_mirror.rs` →
+  `rules-samples.json` → `rules-mirror.test.ts`), nei due versi. Due delle sei
+  non ci sono per ragioni dichiarate: la grammatica di wikilink e tag è la scelta
+  del §4.4 (decorare mentre si digita), la collazione è **due requisiti che
+  devono divergere**. Resta la fine corsa: `fubmd-abi` compilato a
+  `wasm32-unknown-unknown`, che toglierebbe la duplicazione invece di
+  presidiarla — praticabile solo perché l'invariante del crate è stata tenuta, e
+  non urgente proprio perché il presidio c'è.
 - **Il freeze arriva prima delle firme che FEATURES richiede** — è il rischio che
   le voci **P0** di [todo.md](todo.md) esistono per chiudere: una capacità che
   manca al contratto è una famiglia di voci che *non potrà mai* essere un plugin,

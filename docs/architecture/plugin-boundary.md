@@ -13,6 +13,18 @@ Un plugin non tocca mai il filesystem o il bus direttamente: passa da `HostApi`
 (vedi firma in [traits.md](traits.md)). Questo dà **un solo punto** in cui
 applicare i permessi.
 
+Dalla [decisione 0021](../decisions/0021-il-confine.md) l'`HostApi` è la
+**somma di dieci famiglie** — al confine WIT dieci `interface` importate una per
+una dal `plugin-world` — e il punto di applicazione esiste davvero: il kernel
+tiene un [registro dei plugin](../../crates/fubmd-kernel/src/plugins.rs) con
+manifest, permessi e grado di fiducia, e ogni host nasce dentro un
+`Guard<H, P: Policy>` che nega ciò che la politica del suo plugin non concede.
+Prima `PluginPermissions` esisteva nel contratto e non lo leggeva nessuno.
+
+Ne segue la regola di montaggio: **chi registra qualcosa si dichiara prima**
+(`register_plugin`). Un id non dichiarato non è un plugin creato al volo — è un
+errore, e un host intestato a un id sconosciuto nega tutto dicendo perché.
+
 - **Nativo (M4):** `HostApi` è un oggetto in-process che chiama direttamente il
   `Workspace` (già implementato: `KernelHost` in `fubmd-kernel/src/workspace.rs`,
   usato dal dispatch degli eventi — a coda, mai ricorsivo, vedi
@@ -133,12 +145,12 @@ reale: il pannello backlink migrato a view (`fubmd_features::BacklinksView`).
 
 - **`query_index(&self, IndexQuery) -> Result<IndexResult, PluginError>`** — la
   view interroga il vault da sé invece di ricevere i dati già pronti. È la
-  stessa porta di `Workspace::query_index` e lo stesso dispatch: quasi tutte le
-  query le serve il **kernel** dalle proprie fonti di verità — backlink e vicini
-  dal grafo (`Backlinks`, `Neighbors`), outline, tag e proprietà dai
-  `DocumentModel` (`Outline`, `Tags`, `Properties`, `PropertyValues`), la salute
-  del vault da entrambi (`VaultHealth`) — e ai provider registrati va il resto,
-  oggi il full-text. È il **canale metadata**: senza, una view non potrebbe
+  stessa porta di `Workspace::query_index` e lo stesso dispatch: chi serve cosa è
+  **dichiarato alla registrazione** ([decisione 0019](../decisions/0019-il-canale-dati.md)),
+  e le risposte di cui il kernel è l'unica fonte di verità — backlink e vicini
+  dal grafo, outline, tag e faccette dai metadati in cache, la salute del vault da
+  entrambi — le serve `CoreIndex`, che è un `IndexProvider` registrato per primo
+  e non un ramo privilegiato. È il **canale metadata**: senza, una view non potrebbe
   leggere né la struttura parsata né il frontmatter, perché non ha un
   `FormatProvider` con cui parsare — e resta il canale di ciò che il kernel
   tiene **in cache**, che è il motivo per cui una view lo usa a ogni ridisegno

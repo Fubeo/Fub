@@ -13,6 +13,7 @@
 //! esiste.
 
 use fubmd_abi::format::ParseContext;
+use fubmd_abi::traits::ReadApi;
 use fubmd_abi::transfer::{
     ConflictPolicy, ExportArtifact, ExportProvider, ExportReport, ExportRequest, ExportTarget,
     ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportRequest, ImportSource,
@@ -98,7 +99,7 @@ impl ImportProvider for MarkdownImport {
             .about(source.name.clone()),
         );
 
-        let taken = host.list_documents()?;
+        let taken = host.list_documents(None)?.items;
         let occupied = taken.contains(&wanted);
         let (doc, outcome) = match (occupied, request.on_conflict) {
             (false, _) => (wanted, ImportOutcome::Created),
@@ -181,7 +182,7 @@ impl ExportProvider for MarkdownExport {
     fn export(
         &self,
         request: &ExportRequest,
-        host: &dyn HostApi,
+        host: &dyn ReadApi,
     ) -> Result<ExportReport, PluginError> {
         if request.target != TARGET_FILES && request.target != TARGET_SINGLE {
             return Err(PluginError::BadArgs(format!(

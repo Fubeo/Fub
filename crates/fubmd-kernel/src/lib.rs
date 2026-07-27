@@ -15,13 +15,21 @@
 //! **Invariante:** questo crate non dipende da comrak/pulldown, wasmtime o
 //! tauri. Se `comrak` comparisse nel suo albero delle dipendenze, il design
 //! sarebbe fallito.
+//!
+//! **Le regole non sono qui.** Come si confrontano due proprietà, quando un
+//! path relativo diventa un `DocId`, cosa conta come link rotto, quale tag sta
+//! sotto quale: stanno in [`fubmd_abi::rules`], perché sono la risposta a
+//! domande del **contratto** e chi le serve può non avere questo crate fra le
+//! mani. Il kernel le usa da lì come chiunque altro.
 
 pub mod bus;
 pub mod error;
 pub mod graph;
 mod health;
-mod pathlink;
-mod properties;
+pub mod host;
+pub mod index;
+pub mod plugins;
+mod providers;
 pub mod registry;
 pub mod renderer;
 pub mod syntax;
@@ -33,6 +41,10 @@ pub mod workspace;
 pub use bus::EventBus;
 pub use error::{KernelError, Result};
 pub use graph::LinkGraph;
+pub use host::{Capability, CapabilitySet, Granted, Guard, Policy, ReadOnly};
+pub use index::plan::{PlanStep, QueryPlan};
+pub use index::{RouteConflict, CORE_ID};
+pub use plugins::{PluginInfo, PluginRegistry, Registration, RegistrationKind, RegistryError};
 pub use registry::{FormatRegistry, RegistryConflict};
 pub use renderer::{RenderedDocument, RenderedPart, RendererConflict, RendererRegistry};
 pub use syntax::{SyntaxConflict, SyntaxRegistry};

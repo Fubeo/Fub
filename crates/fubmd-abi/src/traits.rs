@@ -15,6 +15,7 @@ use crate::error::PluginError;
 use crate::event::{Event, EventMask, Notice};
 use crate::format::DocumentFormat;
 use crate::model::{DocId, DocumentModel, Heading, PropertyScalar, PropertyValue, Span};
+use crate::query::{QueryExpr, QueryPredicate};
 use crate::session::{ContextMask, ViewContext};
 use crate::ui::{UiAction, UiNode, ViewUpdate};
 
@@ -63,11 +64,11 @@ impl<'de> Deserialize<'de> for JobId {
 
 /// Una voce del cestino del vault.
 ///
-/// Sale nel contratto con la decisione 0013 perché [`HostApi::list_trash`] la restituisce:
+/// Sale nel contratto con la decisione 0013 perché [`VaultRead::list_trash`] la restituisce:
 /// prima viveva nel kernel, dove il solo lettore era la shell attraverso un
 /// comando Tauri. Porta **due** id perché sono due domande diverse — dove il
 /// file si trova ora (`id`, ed è quello che si passa a
-/// [`restore_document`](HostApi::restore_document)) e dove tornerebbe
+/// [`restore_document`](VaultStructure::restore_document)) e dove tornerebbe
 /// (`original`) — e un cestino che sapesse solo la prima non saprebbe
 /// ripristinare.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,37 +89,44 @@ pub struct TrashEntry {
 // chiamate come host function attraverso il confine.
 // ---------------------------------------------------------------------------
 
-/// Le capacità che il kernel concede a un provider/plugin.
+// ---------------------------------------------------------------------------
+// Le capacità, per famiglia
+// ---------------------------------------------------------------------------
+//
+// Le ventidue capacità della decisione 0013 — ventiquattro, contando le due che
+// la 0018 ha aggiunto, venticinque col `call_service` della 0021 — non stanno
+// in un trait solo, e la ragione è il §7.1: un trait solo si implementa **per
+// intero o per niente**, e chi ne può fare solo una metà (il percorso di
+// render, che ha il workspace in prestito condiviso; un comando che si è
+// dichiarato di sola lettura; a M5 un componente senza il permesso di
+// scrivere) è costretto a scrivere l'altra metà come una fila di rifiuti.
+// Erano novantasei corpi di metodo per quattro implementazioni, di cui ventidue
+// non facevano niente se non dire di no.
+//
+// Le famiglie sono dieci e sono scelte su un criterio solo: **cosa vuol dire
+// negarne una.** È per questo che la lettura del vault sta separata dalla sua
+// scrittura e dalle operazioni strutturali (i tre gradi che `read_vault` e
+// `write_vault` distinguono, §7.3), che i blob del plugin si dividono nello
+// stesso modo, e che ciò che l'host sa e il provider no — l'orologio, il
+// pannello attivo — è una famiglia sua e non un residuo.
+//
+// Chi implementa tutto lo dichiara una volta: [`HostApi`] e [`ReadApi`] sono
+// **somme**, con una impl generica, e nessuno le implementa a mano. Chi le
+// riceve continua a scrivere `&mut dyn HostApi` come prima.
+//
+// Al confine WIT le dieci famiglie sono dieci `interface`, e lì la scomposizione
+// smette di essere una comodità di tipi: un componente a cui il mondo non
+// importa `host-vault-write` non ha **modo** di chiamarla — il rifiuto non è
+// più una risposta a runtime, è l'assenza della funzione.
+
+/// Leggere il vault: la sorgente, la struttura, l'elenco, il cestino.
 ///
-/// È l'**unico** varco col mondo: ciò che non passa di qui, un plugin WASM non
-/// lo potrà fare. Per questo la superficie va chiusa *prima* del freeze di M4 —
-/// il dogfooding del versioning ha trovato il buco: un `EventHandler` scritto
-/// come lo scriverebbe un plugin non aveva modo di tenere uno store di snapshot
-/// su disco né di sapere che ore sono. La decisione 0013 ha chiuso l'elenco: dopo il
-/// freeze un metodo **aggiunto** qui è una minor, uno **tolto** è una major.
-///
-/// # Visibilità durante i callback (contratto)
-///
-/// Durante un callback **in scrittura** (`handle`, `on_action`, `flush`,
-/// `activate`) un provider **non vede sé stesso né i fratelli in corso di
-/// chiamata**: l'host li estrae dal workspace per la durata del giro, quindi
-/// una [`query_index`](HostApi::query_index) fatta da lì dentro può trovare
-/// meno provider di quanti ne esistano — al limite nessuno. Non è un
-/// malfunzionamento: un callback in scrittura risponde da ciò che ha già in
-/// mano, non interrogando il mondo che lo sta chiamando. Il percorso di
-/// **lettura** (`render_view`) invece gira sotto prestito condiviso e vede il
-/// mondo intero, indici compresi.
-pub trait HostApi: Send + Sync {
+/// È la famiglia sotto
+/// [`permission::READ_VAULT`](crate::options::permission::READ_VAULT), ed è la
+/// sola che ogni percorso ha — anche quello di render, anche una simulazione.
+pub trait VaultRead: Send + Sync {
     /// Legge la sorgente di un documento dal vault.
     fn read_document(&self, id: &DocId) -> Result<String, PluginError>;
-    /// Scrive la sorgente di un documento nel vault.
-    ///
-    /// È la scrittura di chi il documento intero ce l'ha in mano: l'editor che
-    /// salva il proprio buffer, un importer che crea una nota. Chi vuole
-    /// cambiarne **un pezzo** usa [`apply_edit`](HostApi::apply_edit) — non per
-    /// eleganza, ma perché una riscrittura totale non dice cosa è cambiato e
-    /// non si accorge di chi ha scritto nel frattempo.
-    fn write_document(&mut self, id: &DocId, source: &str) -> Result<(), PluginError>;
 
     /// La revisione del sorgente di un documento: l'identità del testo su cui
     /// si sta per calcolare una modifica.
@@ -127,36 +135,30 @@ pub trait HostApi: Send + Sync {
     /// l'uguaglianza è contratto) e come l'host la derivi non è promesso a
     /// nessuno: un provider che se la ricavasse da sé dal sorgente si legherebbe
     /// a questa implementazione. Vedi [`crate::edit`].
+    ///
+    /// Sta fra le **letture**, e non è una svista: chi prepara una modifica
+    /// (calcolare gli edit è la parte lunga) può farlo mentre disegna, e
+    /// consegnarla poi da dove si scrive.
     fn document_revision(&self, id: &DocId) -> Result<Revision, PluginError>;
 
-    /// Cambia **un pezzo** di documento: gli edit della richiesta, tutti o
-    /// nessuno, sul sorgente che la sua `base` nomina.
-    ///
-    /// È la primitiva su cui poggia ogni modifica programmatica che non sia la
-    /// riscrittura di un file intero — spuntare un task, scrivere una proprietà,
-    /// correggere un link, inserire un template — e senza la quale ognuna di
-    /// esse rileggerebbe e riscriverebbe tutto, perdendo per strada cosa è
-    /// cambiato e chi altro stava scrivendo.
-    ///
-    /// [`PluginError::Conflict`] = il documento è cambiato da quando gli edit
-    /// sono stati calcolati, e non è stato scritto niente: chi chiama rilegge,
-    /// ricalcola e riprova. [`PluginError::BadArgs`] = gli edit non stanno in
-    /// piedi (fuori dal sorgente, a metà di un carattere, sovrapposti).
-    ///
-    /// Il rapporto torna nelle coordinate del testo **nuovo** e porta ciò che
-    /// era stato sostituito: è quanto serve a mettere il cursore dove l'utente
-    /// se lo aspetta, e a costruire l'edit inverso
-    /// ([`EditReport::inverse`](crate::edit::EditReport::inverse)).
-    fn apply_edit(&mut self, id: &DocId, request: EditRequest) -> Result<EditReport, PluginError>;
-
-    /// I documenti del vault, in ordine.
+    /// I documenti del vault, in ordine di id, **a finestra**.
     ///
     /// Senza, `read_document` serve solo per gli id che arrivano dagli eventi:
     /// un plugin non potrebbe rispondere a [`Event::VaultOpened`] guardandosi
     /// intorno, né costruire alcunché sull'intero vault.
     ///
+    /// La [`Page`] non è un ornamento e non è simmetria con [`IndexQuery`]: è il
+    /// metodo con cui un provider si guarda intorno, e senza finestra clona
+    /// **tutto** il vault a ogni chiamata — il versioning lo chiama a ogni
+    /// riconciliazione, e ogni feature che riparte da [`Event::VaultOpened`] lo
+    /// chiamerà. `None` resta "tutto", perché chi ha davvero bisogno
+    /// dell'insieme intero non deve inventarsi un tetto (è la stessa regola di
+    /// [`Page`] nelle query); ma adesso chi ne vuole venti chiede venti, e il
+    /// `total` gli dice quanti sono in tutto.
+    ///
     /// [`Event::VaultOpened`]: crate::Event::VaultOpened
-    fn list_documents(&self) -> Result<Vec<DocId>, PluginError>;
+    fn list_documents(&self, page: Option<Page>) -> Result<Paged<DocId>, PluginError>;
+
     /// Il primo nome libero della famiglia `<nome>`, `<nome> 1`, `<nome> 2`, …
     /// a partire da un id qualsiasi. Se l'id è già libero, è lui.
     ///
@@ -190,7 +192,7 @@ pub trait HostApi: Send + Sync {
     // l'altra no.
 
     /// La struttura di un documento: il modello parsato, con gli `Span`. Il
-    /// gemello di [`read_document`](HostApi::read_document), che ne dà la
+    /// gemello di [`read_document`](VaultRead::read_document), che ne dà la
     /// sorgente.
     ///
     /// È il verso che mancava. Uno c'era, ed è
@@ -226,9 +228,9 @@ pub trait HostApi: Send + Sync {
     /// verità del vault è ciò che sta sul disco.
     ///
     /// Documento che il vault non conosce → [`PluginError::Internal`] con il
-    /// nome dentro; è la stessa risposta di [`read_document`](HostApi::read_document),
-    /// e per la stessa ragione — non è una domanda malformata, è una domanda su
-    /// qualcosa che non c'è.
+    /// nome dentro; è la stessa risposta di
+    /// [`read_document`](VaultRead::read_document), e per la stessa ragione —
+    /// non è una domanda malformata, è una domanda su qualcosa che non c'è.
     fn read_model(&self, id: &DocId) -> Result<DocumentModel, PluginError>;
 
     /// Di che formato è un documento, e che sintassi capirebbe: il
@@ -246,27 +248,84 @@ pub trait HostApi: Send + Sync {
     /// fare su tutta una lista senza pagare un'apertura a testa.
     fn format_of(&self, id: &DocId) -> Option<DocumentFormat>;
 
-    // --- operazioni strutturali sul vault -----------------------------------
-    //
-    // Creare, rinominare, cestinare: le tre cose che si fanno a un documento
-    // *senza aprirlo*. Fino alla decisione 0013 erano kernel-owned e fuori dal contratto, e
-    // la conseguenza era che template, daily note, import, auto-archiviazione e
-    // cleanup wizard (FEATURES 16, 17, 8.3, 7.2) non potevano essere un plugin:
-    // il vault sapeva farle, il confine no.
-    //
-    // Sono le capacità che il §7.3 metterà sotto `write_vault`. Oggi il varco
-    // che le rifiuta è quello della decisione 0010: un comando in sola lettura, o
-    // simulato, le riceve tutte negate.
+    /// Il contenuto del cestino, dal più recente al più vecchio.
+    ///
+    /// Sta qui accanto a [`list_documents`](VaultRead::list_documents) e non
+    /// dentro [`IndexQuery`] perché il cestino **non è indicizzato**: una nota
+    /// cestinata non ha modello, né tag, né archi nel grafo — è esattamente
+    /// ciò che l'indice non contiene. Interrogarlo dal canale dati sarebbe
+    /// promettere che il canale dati sappia rispondere su ciò che non ha
+    /// letto.
+    ///
+    /// È una **lettura** e sta fra le letture: un pannello "cestino" è una
+    /// view, e una view disegna dal percorso di render.
+    fn list_trash(&self) -> Result<Vec<TrashEntry>, PluginError>;
+}
 
+/// Scrivere il **testo** di un documento che già esiste — o che si sta creando
+/// riscrivendolo per intero.
+///
+/// Due capacità sole, e sono la famiglia più piccola perché è quella su cui si
+/// dice di no più spesso: è ciò che una simulazione non fa, ciò che un comando
+/// dichiarato innocuo non può fare, ciò che un plugin senza
+/// [`permission::WRITE_VAULT`](crate::options::permission::WRITE_VAULT) non
+/// ottiene.
+pub trait VaultWrite: VaultRead {
+    /// Scrive la sorgente di un documento nel vault.
+    ///
+    /// È la scrittura di chi il documento intero ce l'ha in mano: l'editor che
+    /// salva il proprio buffer, un importer che crea una nota. Chi vuole
+    /// cambiarne **un pezzo** usa [`apply_edit`](VaultWrite::apply_edit) — non
+    /// per eleganza, ma perché una riscrittura totale non dice cosa è cambiato
+    /// e non si accorge di chi ha scritto nel frattempo.
+    fn write_document(&mut self, id: &DocId, source: &str) -> Result<(), PluginError>;
+
+    /// Cambia **un pezzo** di documento: gli edit della richiesta, tutti o
+    /// nessuno, sul sorgente che la sua `base` nomina.
+    ///
+    /// È la primitiva su cui poggia ogni modifica programmatica che non sia la
+    /// riscrittura di un file intero — spuntare un task, scrivere una proprietà,
+    /// correggere un link, inserire un template — e senza la quale ognuna di
+    /// esse rileggerebbe e riscriverebbe tutto, perdendo per strada cosa è
+    /// cambiato e chi altro stava scrivendo.
+    ///
+    /// [`PluginError::Conflict`] = il documento è cambiato da quando gli edit
+    /// sono stati calcolati, e non è stato scritto niente: chi chiama rilegge,
+    /// ricalcola e riprova. [`PluginError::BadArgs`] = gli edit non stanno in
+    /// piedi (fuori dal sorgente, a metà di un carattere, sovrapposti).
+    ///
+    /// Il rapporto torna nelle coordinate del testo **nuovo** e porta ciò che
+    /// era stato sostituito: è quanto serve a mettere il cursore dove l'utente
+    /// se lo aspetta, e a costruire l'edit inverso
+    /// ([`EditReport::inverse`](crate::edit::EditReport::inverse)).
+    fn apply_edit(&mut self, id: &DocId, request: EditRequest) -> Result<EditReport, PluginError>;
+}
+
+/// Le operazioni **strutturali** sul vault: creare, rinominare, cestinare,
+/// ripristinare, distruggere.
+///
+/// Creare, rinominare, cestinare sono le tre cose che si fanno a un documento
+/// *senza aprirlo*. Fino alla decisione 0013 erano kernel-owned e fuori dal
+/// contratto, e la conseguenza era che template, daily note, import,
+/// auto-archiviazione e cleanup wizard (FEATURES 16, 17, 8.3, 7.2) non potevano
+/// essere un plugin: il vault sapeva farle, il confine no.
+///
+/// Stanno sotto
+/// [`permission::WRITE_VAULT`](crate::options::permission::WRITE_VAULT) come
+/// [`VaultWrite`], e sono una famiglia a parte perché il no è di **specie
+/// diversa**: chi scrive testo cambia una nota che l'utente ha già, chi cestina
+/// gliela toglie. Un host può voler concedere il primo e negare il secondo, e
+/// finché erano lo stesso trait quella distinzione non era esprimibile.
+pub trait VaultStructure: VaultRead {
     /// Crea un documento **nuovo** con il sorgente dato, e fallisce se quel
     /// path è già occupato.
     ///
-    /// È questo rifiuto a distinguerla da [`write_document`](HostApi::write_document),
+    /// È questo rifiuto a distinguerla da [`write_document`](VaultWrite::write_document),
     /// che crea ciò che non c'è e sovrascrive ciò che c'è: un plugin di
     /// template che scrivesse la nota di oggi con `write_document` e sbagliasse
     /// la data **cancellerebbe** una nota dell'utente, senza che niente nel
     /// codice sembri una cancellazione. Chi vuole un nome comunque libero lo
-    /// chiede a [`free_name`](HostApi::free_name) e passa quello: due capacità
+    /// chiede a [`free_name`](VaultRead::free_name) e passa quello: due capacità
     /// che si compongono dicono cosa succede, una che rinomina in silenzio no.
     ///
     /// L'id è quello del chiamante e non un nome da cui l'host deriva un path:
@@ -297,20 +356,10 @@ pub trait HostApi: Send + Sync {
     ///
     /// Si chiama `trash_` e non `delete_` perché è ciò che fa: il documento
     /// esce dal vault (e dagli indici, e da
-    /// [`list_documents`](HostApi::list_documents)) ma non è distrutto, e l'id
+    /// [`list_documents`](VaultRead::list_documents)) ma non è distrutto, e l'id
     /// restituito è quello con cui si ripristina. L'unica capacità che
-    /// distrugge è [`empty_trash`](HostApi::empty_trash), e si chiama così.
+    /// distrugge è [`empty_trash`](VaultStructure::empty_trash), e si chiama così.
     fn trash_document(&mut self, id: &DocId) -> Result<DocId, PluginError>;
-
-    /// Il contenuto del cestino, dal più recente al più vecchio.
-    ///
-    /// Sta qui accanto a [`list_documents`](HostApi::list_documents) e non
-    /// dentro [`IndexQuery`] perché il cestino **non è indicizzato**: una nota
-    /// cestinata non ha modello, né tag, né archi nel grafo — è esattamente
-    /// ciò che l'indice non contiene. Interrogarlo dal canale dati sarebbe
-    /// promettere che il canale dati sappia rispondere su ciò che non ha
-    /// letto.
-    fn list_trash(&self) -> Result<Vec<TrashEntry>, PluginError>;
 
     /// Riporta nel vault una voce del cestino (`entry` è il suo
     /// [`TrashEntry::id`]) e restituisce il [`DocId`] con cui è tornata: il suo
@@ -319,7 +368,7 @@ pub trait HostApi: Send + Sync {
     /// Il ripristino è una scrittura normale — parse, grafo, indici, eventi —
     /// e quindi è a sua volta annullabile. Se il path d'origine è di nuovo
     /// occupato e `to` non è stato dato, è un errore e non un nome scelto
-    /// d'ufficio: chi chiama ha [`free_name`](HostApi::free_name) e decide.
+    /// d'ufficio: chi chiama ha [`free_name`](VaultRead::free_name) e decide.
     fn restore_document(&mut self, entry: &DocId, to: Option<DocId>) -> Result<DocId, PluginError>;
 
     /// Svuota il cestino e dice quante voci ha distrutto.
@@ -333,33 +382,48 @@ pub trait HostApi: Send + Sync {
     /// a 32 bit, e un tipo che cambia larghezza a seconda di chi lo compila non
     /// è un tipo del contratto.
     fn empty_trash(&mut self) -> Result<u64, PluginError>;
+}
 
-    /// Emette un evento sull'event bus.
-    fn emit(&mut self, event: Event);
-    /// Chiede l'esecuzione in background di un job ([`Plugin::run_job`]).
-    /// Ritorna subito con l'identità del job; l'esito arriverà come
-    /// [`Event::JobDone`](crate::Event::JobDone) sul giro sincrono normale.
-    fn spawn_job(&mut self, spec: JobSpec) -> Result<JobId, PluginError>;
+// --- storage persistente per-plugin -----------------------------------------
+//
+// Blob nominati con path relativi dentro uno spazio che l'host assegna e
+// impone (`.fubmd-data/plugins/<id>/`): il plugin non conosce la radice del
+// vault, non compone path assoluti e non può uscire dal proprio recinto.
+// È l'alternativa a un'API filesystem scoped, ed è stata scelta perché il
+// recinto qui è una proprietà della firma, non una convenzione da
+// rispettare — vedi docs/architecture/plugin-boundary.md.
+//
+// Sono **due** famiglie e non una, per la stessa ragione per cui lo sono la
+// lettura e la scrittura del vault: il percorso di render può rileggere ciò che
+// il provider si è salvato (un pannello che ricorda la sezione aperta) e non
+// deve poter scrivere mentre disegna.
 
-    // --- storage persistente per-plugin -------------------------------------
-    //
-    // Blob nominati con path relativi dentro uno spazio che l'host assegna e
-    // impone (`.fubmd-data/plugins/<id>/`): il plugin non conosce la radice del
-    // vault, non compone path assoluti e non può uscire dal proprio recinto.
-    // È l'alternativa a un'API filesystem scoped, ed è stata scelta perché il
-    // recinto qui è una proprietà della firma, non una convenzione da
-    // rispettare — vedi docs/architecture/plugin-boundary.md.
-
+/// Rileggere i propri blob persistenti.
+pub trait DataRead: Send + Sync {
     /// Legge un blob. Assente → `Ok(None)` (mancare non è un errore).
     fn data_read(&self, path: &str) -> Result<Option<Vec<u8>>, PluginError>;
+    /// I blob sotto un prefisso, path relativi allo spazio del plugin e
+    /// ordinati. Prefisso inesistente → lista vuota.
+    fn data_list(&self, prefix: &str) -> Result<Vec<String>, PluginError>;
+}
+
+/// Scrivere e cancellare i propri blob persistenti.
+pub trait DataWrite: DataRead {
     /// Scrive un blob, creando le directory intermedie.
     fn data_write(&mut self, path: &str, bytes: &[u8]) -> Result<(), PluginError>;
     /// Cancella un blob. Idempotente: cancellare ciò che non c'è riesce.
     fn data_remove(&mut self, path: &str) -> Result<(), PluginError>;
-    /// I blob sotto un prefisso, path relativi allo spazio del plugin e
-    /// ordinati. Prefisso inesistente → lista vuota.
-    fn data_list(&self, prefix: &str) -> Result<Vec<String>, PluginError>;
+}
 
+/// Ciò che **l'host sa e il provider no**: che ore sono, e cosa sta guardando
+/// l'utente.
+///
+/// Le due capacità sembrano lontane e sono la stessa specie di cosa — un fatto
+/// dell'host che chi gira dentro il confine non può calcolarsi — e si negano
+/// insieme: un componente sotto sandbox può non avere orologio (WASI lo può
+/// negare) e può non avere titolo a sapere quale nota è aperta. Averle in una
+/// famiglia sola è ciò che permette di dirlo in un posto solo.
+pub trait HostEnv: Send + Sync {
     /// Millisecondi dall'epoca UNIX, secondo l'host.
     ///
     /// Il tempo è una capacità come le altre: un componente WASM può non avere
@@ -367,24 +431,6 @@ pub trait HostApi: Send + Sync {
     /// deterministico nei test. Un plugin che chiamasse `SystemTime::now` per
     /// conto proprio sarebbe non testabile e, sotto sandbox, non funzionante.
     fn now_unix_millis(&self) -> u64;
-
-    // --- interrogazione dell'indice e contesto della sessione ---------------
-    //
-    // Le due capacità che un `ViewProvider` deve avere per essere un vero
-    // provider e non un guscio a cui l'app passa i dati già pronti: sapere
-    // *cosa* c'è nel vault (backlink, ricerca) e *quale* documento è aperto.
-    // Senza, un pannello backlink in WASM non potrebbe fare né l'una né l'altra
-    // cosa — le farebbe l'app per lui, cioè un dogfooding finto. Vedi
-    // docs/architecture/plugin-boundary.md, "Interrogazione e contesto".
-
-    /// Interroga il vault: backlink, grafo, struttura, tag, proprietà, salute e
-    /// ricerca full-text passano tutti di qui, con la stessa semantica di
-    /// dispatch del kernel (ciò di cui il kernel è già l'unica fonte di verità
-    /// lo serve lui, il resto i provider registrati; vedi [`IndexQuery`]).
-    ///
-    /// È `&self` — una query non muta niente — ed è la ragione per cui un indice
-    /// può servirla sotto prestito condiviso del workspace, come una view.
-    fn query_index(&self, query: IndexQuery) -> Result<IndexResult, PluginError>;
 
     /// Il contesto del pannello con il focus: quale documento, cosa c'è
     /// selezionato, in che modalità. `None` = la shell non ne ha ancora
@@ -407,7 +453,127 @@ pub trait HostApi: Send + Sync {
     /// permette di distinguerli già ora; legarli a un pannello *fisso* è
     /// l'altra metà del problema, e arriva con le istanze di view (§2.3).
     fn active_context(&self) -> Option<ViewContext>;
+}
 
+/// Farsi sentire: emettere un evento, chiedere lavoro lungo.
+///
+/// Le due sono una famiglia perché si negano insieme e per la stessa ragione:
+/// sono **effetti che una simulazione non può ritirare**. Un `DocumentChanged`
+/// finto fa ricaricare l'editor su una modifica che non è avvenuta; un job
+/// gira fuori dal giro sincrono e rientra come evento quando la simulazione è
+/// finita da un pezzo.
+pub trait HostEvents: Send + Sync {
+    /// Emette un evento sull'event bus.
+    ///
+    /// È l'unica capacità del contratto **senza esito**, e ne segue una cosa
+    /// che va detta: un host che non la concede non ha modo di rifiutare, può
+    /// solo non emettere. Il silenzio è il no.
+    fn emit(&mut self, event: Event);
+    /// Chiede l'esecuzione in background di un job ([`Plugin::run_job`]).
+    /// Ritorna subito con l'identità del job; l'esito arriverà come
+    /// [`Event::JobDone`](crate::Event::JobDone) sul giro sincrono normale.
+    fn spawn_job(&mut self, spec: JobSpec) -> Result<JobId, PluginError>;
+}
+
+/// Il canale dati: interrogare l'indice.
+///
+/// Una famiglia con una capacità sola, e non è uno spreco: è la sola lettura
+/// che non riguarda **un** documento ma ciò che è derivato dall'intero vault, e
+/// un host può volerla negare a chi ha `read_vault` ristretto a una cartella —
+/// una query aggregata non ha un path da confrontare con una allowlist.
+pub trait HostQuery: Send + Sync {
+    /// Interroga il vault: backlink, grafo, struttura, tag, proprietà, salute e
+    /// ricerca full-text passano tutti di qui, con la stessa semantica di
+    /// dispatch del kernel (ciò di cui il kernel è già l'unica fonte di verità
+    /// lo serve lui, il resto i provider registrati; vedi [`IndexQuery`]).
+    ///
+    /// È `&self` — una query non muta niente — ed è la ragione per cui un indice
+    /// può servirla sotto prestito condiviso del workspace, come una view.
+    fn query_index(&self, query: IndexQuery) -> Result<IndexResult, PluginError>;
+}
+
+/// **Chiamare un altro plugin** e ricevere una risposta (§7.5).
+///
+/// Era il canale che non c'era. Gli unici modi in cui due provider si potevano
+/// parlare erano [`Event::Custom`](crate::Event::Custom) — fire-and-forget,
+/// senza risposta — e [`IndexQuery::Custom`], che ha un destinatario dichiarato
+/// (decisione 0019) ma resta *una domanda all'indice*. Una **chiamata** non
+/// c'era: A non poteva chiedere qualcosa a B e ricevere un risultato.
+///
+/// Il capitolo 21 lo dà per scontato a ogni riga — FubCharts che disegna dati
+/// di FubDB, FubForms che scrive in FubDB, FubCalendar che legge da FubTasks —
+/// e senza questa capacità quei moduli non sarebbero plugin: sarebbero crate
+/// linkati che si vedono a compile time, cioè il contrario del §16.3.
+///
+/// # La terna, e perché va insieme
+///
+/// Da sola una chiamata non basta: serve sapere **chi offre cosa**
+/// ([`PluginManifest::provides`]), **chi ha bisogno di chi**
+/// ([`PluginManifest::requires`]) e cosa succede quando ciò che serve non c'è.
+/// Le tre cose sono una decisione sola, e la risposta di FubMD alla terza è:
+/// **chi dipende da ciò che non c'è non si dichiara affatto**. Non si attiva
+/// degradato e non si disattiva dopo: chi lo monta riceve un errore che nomina
+/// il requisito mancante, e decide.
+pub trait HostServices: Send + Sync {
+    /// Chiama un metodo di un servizio offerto da un altro plugin.
+    ///
+    /// `service` è un `ns` con la regola dei nomi del §7.4 — è l'id del plugin
+    /// che lo offre, o un nome dentro di esso. Nessuno lo offre →
+    /// [`PluginError::Unserved`], che è distinguibile da «chi lo offre ha
+    /// fallito»; ed è la stessa distinzione che la decisione 0019 ha portato
+    /// nel canale dati.
+    ///
+    /// `&mut self` perché una chiamata può **scrivere**: chiedere a FubDB di
+    /// registrare una riga è ciò per cui FubForms esiste. Le capacità di chi
+    /// esegue restano le **sue** — un servizio non presta i propri permessi a
+    /// chi lo chiama, e chi lo chiama non presta i propri a lui.
+    ///
+    /// Un servizio non può chiamare sé stesso, nemmeno per giro: la catena è
+    /// nota all'host e una ricorsione risponde
+    /// [`PluginError::BadArgs`](crate::PluginError::BadArgs) nominando il giro.
+    /// È la stessa regola di [`HostCommands::run_command`], per la stessa
+    /// ragione.
+    fn call_service(
+        &mut self,
+        service: &str,
+        method: &str,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, PluginError>;
+}
+
+/// Chi **offre** un servizio agli altri plugin (§7.5).
+///
+/// Quali `ns` serva non lo dice questo trait: lo dice il
+/// [`PluginManifest::provides`] di chi lo registra. È deliberato — «cosa offro»
+/// è una dichiarazione del plugin, che l'host legge *prima* di montarlo e usa
+/// per risolvere le dipendenze di chi arriva dopo; se stesse in un metodo del
+/// provider, per saperlo bisognerebbe averlo già montato.
+pub trait ServiceProvider: Send + Sync {
+    /// Esegue un metodo. `service` è uno dei `ns` dichiarati nel manifest — un
+    /// provider può offrirne più d'uno — e `method` un nome che il servizio
+    /// documenta.
+    ///
+    /// Un `method` ignoto è [`PluginError::BadArgs`]: la domanda è arrivata a
+    /// chi la doveva ricevere, ed è malposta. `Unserved` significa un'altra
+    /// cosa — che nessuno serve quel `ns` — e lo risponde l'host, non questo
+    /// trait.
+    fn call(
+        &self,
+        service: &str,
+        method: &str,
+        args: serde_json::Value,
+        host: &mut dyn HostApi,
+    ) -> Result<serde_json::Value, PluginError>;
+}
+
+/// Invocare i comandi del registro: la capacità che rende componibili macro e
+/// automazioni.
+///
+/// È una famiglia sua perché è l'unica che **moltiplica**: chi la ottiene può
+/// fare tutto ciò che sanno fare i comandi registrati, e un permesso che si
+/// concede senza saperlo sarebbe la scala privilegiata verso ogni altra
+/// capacità. Il §7.3 la nomina per questo.
+pub trait HostCommands: Send + Sync {
     /// Invoca un comando del registro (decisione 0009).
     ///
     /// È la capacità che rende **componibili** macro e automazioni (16.2, 16.3):
@@ -443,6 +609,69 @@ pub trait HostApi: Send + Sync {
         command: &str,
         args: serde_json::Value,
     ) -> Result<CommandOutcome, PluginError>;
+}
+
+// ---------------------------------------------------------------------------
+// Le due somme: cosa si può fare **senza cambiare niente**, e tutto
+// ---------------------------------------------------------------------------
+
+/// Tutto ciò che si può fare **senza cambiare niente**.
+///
+/// È il tipo del percorso di lettura: `render_view` (che gira sotto prestito
+/// condiviso del workspace) e `export` (che per contratto non scrive nel vault)
+/// lo ricevono, e la loro firma dice adesso ciò che prima diceva una riga di
+/// prosa. Prima ricevevano l'`HostApi` intero e l'host che glielo prestava
+/// implementava dodici capacità di scrittura come altrettanti `unreachable!()`:
+/// il divieto era vero, e non era un tipo.
+///
+/// Non si implementa: c'è una impl generica per chiunque abbia le quattro
+/// famiglie di lettura.
+pub trait ReadApi: VaultRead + DataRead + HostQuery + HostEnv {}
+
+impl<T: VaultRead + DataRead + HostQuery + HostEnv + ?Sized> ReadApi for T {}
+
+/// Le capacità che il kernel concede a un provider/plugin: la **somma** delle
+/// dieci famiglie.
+///
+/// È l'**unico** varco col mondo: ciò che non passa di qui, un plugin WASM non
+/// lo potrà fare. Per questo la superficie va chiusa *prima* del freeze di M4 —
+/// il dogfooding del versioning ha trovato il buco: un `EventHandler` scritto
+/// come lo scriverebbe un plugin non aveva modo di tenere uno store di snapshot
+/// su disco né di sapere che ore sono. La decisione 0013 ha chiuso l'elenco: dopo il
+/// freeze un metodo **aggiunto** a una famiglia è una minor, uno **tolto** è una
+/// major.
+///
+/// Non si implementa e non si dichiara: chi ha le dieci famiglie ce l'ha, per
+/// la impl generica qui sotto. Chi lo **riceve** continua a scrivere
+/// `&mut dyn HostApi` come prima — è il tipo di chi può fare tutto, e a quello
+/// non è cambiato niente.
+///
+/// # Visibilità durante i callback (contratto)
+///
+/// Durante un callback **in scrittura** (`handle`, `on_action`, `flush`,
+/// `activate`) un provider **non vede sé stesso né i fratelli in corso di
+/// chiamata**: l'host li estrae dal workspace per la durata del giro, quindi
+/// una [`query_index`](HostQuery::query_index) fatta da lì dentro può trovare
+/// meno provider di quanti ne esistano — al limite nessuno. Non è un
+/// malfunzionamento: un callback in scrittura risponde da ciò che ha già in
+/// mano, non interrogando il mondo che lo sta chiamando. Il percorso di
+/// **lettura** (`render_view`) invece gira sotto prestito condiviso e vede il
+/// mondo intero, indici compresi.
+pub trait HostApi:
+    ReadApi + VaultWrite + VaultStructure + DataWrite + HostEvents + HostCommands + HostServices
+{
+}
+
+impl<T> HostApi for T where
+    T: ReadApi
+        + VaultWrite
+        + VaultStructure
+        + DataWrite
+        + HostEvents
+        + HostCommands
+        + HostServices
+        + ?Sized
+{
 }
 
 // ---------------------------------------------------------------------------
@@ -618,7 +847,7 @@ pub struct ViewSpec {
     pub refresh: EventMask,
     /// L'altra metà della stessa dichiarazione, per ciò che **non è un evento
     /// del vault**: le parti del contesto di sessione
-    /// ([`HostApi::active_context`]) al cui cambio questa view invecchia.
+    /// ([`HostEnv::active_context`]) al cui cambio questa view invecchia.
     ///
     /// Esiste perché "la shell ridisegna comunque quando cambia il documento
     /// attivo" smette di essere sostenibile appena il contesto porta anche la
@@ -767,10 +996,16 @@ pub trait ViewProvider: Send + Sync {
     fn views(&self) -> Vec<ViewSpec>;
     /// Restituisce l'albero di UI dichiarativa per **questa istanza** della
     /// view.
+    ///
+    /// L'host è un [`ReadApi`] e non un [`HostApi`]: disegnare è leggere, e
+    /// dal §7.1 quella frase è un tipo invece che un commento. Chi disegna non
+    /// ha davanti le capacità di scrittura — non le può chiamare, non le deve
+    /// rifiutare, e l'host che gliele prestava non deve più implementarne
+    /// dodici come altrettanti `unreachable!()`.
     fn render_view(
         &self,
         instance: &ViewInstance,
-        host: &dyn HostApi,
+        host: &dyn ReadApi,
     ) -> Result<UiNode, PluginError>;
     fn on_action(
         &mut self,
@@ -790,11 +1025,19 @@ pub trait ViewProvider: Send + Sync {
 // superficie privilegiata che un plugin non potrà mai avere — è la ragione per
 // cui questo enum è largo e va deciso prima del freeze di M4.
 //
-// Chi serve cosa: il **kernel** risponde a ciò di cui è già l'unica fonte di
-// verità (grafo, modelli parsati, frontmatter); i **provider registrati** a
-// tutto il resto (oggi: il full-text). La divisione non è di comodo — duplicare
-// il grafo dentro un indice creerebbe una seconda verità che può divergere
-// dalla prima.
+// Chi serve cosa **si dichiara** ([`QueryRoute`]), e chi risponde è un
+// [`IndexProvider`] — anche quando è il kernel. Ciò di cui il kernel è già
+// l'unica fonte di verità (grafo, metadati parsati, frontmatter) lo serve il
+// suo indice interno, che è registrato per primo e non è privilegiato: si
+// dichiara come gli altri, e chi vuole sostituirlo lo chiede per nome. Prima
+// erano sette varianti su nove a cui il kernel rispondeva con un `return`
+// anticipato, e a cui nessun provider registrato arrivava mai: il canale era
+// "dati verso le view" per chiunque, ma "dati **da** chiunque" per due varianti
+// su nove.
+//
+// Che il grafo non si duplichi dentro un altro indice resta vero, e adesso ha
+// dove essere detto: chi lo volesse servire dichiarerebbe la stessa rotta, e la
+// registrazione lo direbbe invece di lasciar vincere l'ordine di montaggio.
 //
 // # Dove finisce questo canale, e comincia una lettura
 //
@@ -803,12 +1046,13 @@ pub trait ViewProvider: Send + Sync {
 // solo (i backlink, i vicini). Il documento **in sé** — la sua sorgente, la sua
 // struttura, di che formato è — non passa di qui ma dall'[`HostApi`]
 // (`read_document`, `read_model`, `format_of`), e la ragione è
-// duplice. La prima: una `IndexQuery` ha un dispatch *per tentativi* fra i
-// provider registrati, e una variante che il kernel serve sempre da sé
-// aggiungerebbe l'ottava su nove che a un provider non arriva mai — cioè
-// crescerebbe esattamente il difetto del §5.1. La seconda: `IndexResult` è
-// l'enum su cui ogni indice fa `match`, e infilarci un `DocumentModel` intero
-// vorrebbe dire farlo attraversare la firma di chi non lo ha chiesto.
+// duplice. La prima: una variante che il kernel servisse **sempre** da sé
+// sarebbe una rotta che nessun altro può dichiarare, cioè il difetto che il
+// routing (decisione 0019) è servito a togliere — allora era la regola, e
+// riportarcelo dentro per un documento singolo sarebbe ricominciare. La
+// seconda: `IndexResult` è l'enum su cui ogni indice fa `match`, e infilarci un
+// `DocumentModel` intero vorrebbe dire farlo attraversare la firma di chi non
+// lo ha chiesto.
 //
 // [`IndexQuery::Outline`] e [`IndexQuery::Tags`] stanno di qua e restano di
 // qua: sono **proiezioni** che il kernel tiene in cache, e servirle costa una
@@ -914,24 +1158,6 @@ pub enum LinkDirection {
     Both,
 }
 
-/// L'ambito di una ricerca full-text: *dove* cercare, non *cosa*.
-///
-/// Vuoto in ogni campo = tutto il vault. È separato dalla stringa di query
-/// perché la stringa è il linguaggio del provider (oggi tantivy, §5.3) mentre
-/// l'ambito è **dato del contratto**: una shell che offre "cerca in questa
-/// cartella" non deve comporre sintassi altrui per ottenerlo, e un provider
-/// diverso non può interpretarlo diversamente.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SearchScope {
-    /// Cartelle del vault (path relativi senza slash finale; `""` è la radice):
-    /// il documento è in ambito se sta in una di esse **o in una discendente**.
-    /// Più cartelle sono in OR.
-    pub folders: Vec<String>,
-    /// Tag in forma canonica (senza `#`, vedi `canonical_tag`): il documento
-    /// deve portarne almeno uno. Più tag sono in OR.
-    pub tags: Vec<String>,
-}
-
 /// Come si mette alla prova una proprietà del frontmatter.
 ///
 /// Un `variant` e non una coppia operatore+valore: `exists` e `missing` un
@@ -956,9 +1182,12 @@ pub enum PropertyTest {
     LessThan(PropertyValue),
 }
 
-/// Una condizione su una proprietà. Più filtri di una query sono in **AND**:
-/// l'OR e le parentesi arrivano con la query come AST (§5.3), e finché non
-/// c'è è meglio dire chiaramente cosa questa forma esprime.
+/// Una condizione su una proprietà: la foglia
+/// [`QueryPredicate::Property`](crate::query::QueryPredicate::Property).
+///
+/// L'OR e la negazione non stanno qui e non ci sono mai stati: li porta il
+/// linguaggio che sta intorno ([`crate::query`]), che è il posto dove valgono
+/// per **ogni** foglia e non solo per il frontmatter.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PropertyFilter {
     pub key: String,
@@ -975,6 +1204,41 @@ pub struct PropertySort {
     pub descending: bool,
 }
 
+/// Quali proprietà del frontmatter portarsi dietro in una risposta.
+///
+/// Era un `Vec<String>` con la convenzione «vuoto = tutte», e la convenzione si
+/// è rotta quando le due domande sono diventate una: un elenco di risultati di
+/// ricerca che si trascina l'intero frontmatter di mille note è il default
+/// sbagliato, e «tutte» non si può dire con una lista di chiavi che non si
+/// conoscono. Sono tre casi, e adesso si nominano.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PropertySelect {
+    /// Nessuna: la riga è il documento e basta. È il default, ed è ciò che
+    /// vuole chi disegna un elenco di titoli.
+    #[default]
+    None,
+    /// Tutto il frontmatter: l'ispettore delle proprietà, l'esportatore.
+    All,
+    /// Queste chiavi, in ordine di chiave. Una chiave chiesta e assente non
+    /// compare: l'assenza è un fatto, non un valore da inventare.
+    Keys { keys: Vec<String> },
+}
+
+impl PropertySelect {
+    /// Le chiavi nominate, per chi deve decidere se vale la pena guardare il
+    /// frontmatter.
+    pub fn is_none(&self) -> bool {
+        matches!(self, PropertySelect::None)
+    }
+
+    pub fn keys(names: &[&str]) -> Self {
+        PropertySelect::Keys {
+            keys: names.iter().map(|k| k.to_string()).collect(),
+        }
+    }
+}
+
 /// Una proprietà con il suo valore normalizzato ([`PropertyValue`], decisione 0003).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PropertyEntry {
@@ -982,14 +1246,87 @@ pub struct PropertyEntry {
     pub value: PropertyValue,
 }
 
-/// Un documento e le sue proprietà: la riga di una collezione (8.4) o di un
-/// database su file (11).
+/// Un documento che ha combaciato, con ciò che la query gli ha attaccato
+/// addosso: la riga di una collezione (8.4), di un database su file (11) o di
+/// un elenco di risultati di ricerca.
+///
+/// **È un tipo solo dove prima erano due** (`SearchHit` e `DocumentProperties`),
+/// ed è la conseguenza visibile del linguaggio: finché «cerca» e «filtra» erano
+/// due varianti, i loro risultati erano due tipi e il join fra i due era
+/// inesprimibile — le note `tipo: progetto` che parlano di rust dovevano essere
+/// due domande e un'intersezione fatta a mano da chi disegna. Adesso sono una
+/// domanda sola, e la sua riga porta ciò che ha da portare: la rilevanza e
+/// l'estratto se un ramo di testo ha contribuito, le proprietà se sono state
+/// chieste.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct DocumentProperties {
+pub struct DocumentMatch {
     pub doc: DocId,
+    /// Rilevanza, quando a selezionare è stato (anche) un
+    /// [`QueryPredicate::Text`](crate::query::QueryPredicate::Text). Assente per
+    /// una selezione che non ha niente da ordinare per pertinenza: `tipo:
+    /// progetto` non è più o meno vero su una nota che su un'altra.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<f32>,
+    /// L'estratto attorno al match, **testo semplice** e mai markup: chi disegna
+    /// lo inserisce come testo (nessun varco di injection da un provider di
+    /// terzi — stessa regola di [`UiNode`](crate::ui::UiNode)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snippet: Option<String>,
+    /// Porzioni di `snippet` che hanno prodotto il match, in ordine e non
+    /// sovrapposte. Intervalli in **byte dentro `snippet`**, che chi disegna
+    /// avvolge con i propri elementi.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub highlights: Vec<Span>,
     /// In ordine di chiave. Quali chiavi ci sono lo decide `select` nella
-    /// query; vuoto là = tutto il frontmatter del documento.
+    /// query; vuoto là = niente, non "tutto il frontmatter" — un elenco di
+    /// risultati non deve trascinarsi dietro il frontmatter di mille note per
+    /// mostrarne il titolo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub properties: Vec<PropertyEntry>,
+}
+
+impl DocumentMatch {
+    /// Un documento selezionato e basta: nessuna rilevanza, nessun estratto.
+    pub fn of(doc: DocId) -> Self {
+        DocumentMatch {
+            doc,
+            score: None,
+            snippet: None,
+            highlights: Vec::new(),
+            properties: Vec::new(),
+        }
+    }
+
+    pub fn with_score(mut self, score: f32) -> Self {
+        self.score = Some(score);
+        self
+    }
+
+    /// Fonde ciò che un altro ramo sa dello stesso documento.
+    ///
+    /// La rilevanza che resta è la **maggiore**, e la scelta è deliberata: il
+    /// kernel non è un motore di ranking, e sommare le rilevanze di due rami
+    /// vorrebbe dire inventare uno scoring che nessuno ha misurato. Comporle
+    /// davvero è mestiere di chi indicizza, e ci arriva quando l'intera clausola
+    /// gli viene consegnata (il pushdown del pianificatore). L'estratto è il
+    /// primo che c'è: due estratti dello stesso documento sono due finestre
+    /// sullo stesso testo, e mostrarne due sarebbe rumore.
+    pub fn absorb(&mut self, other: DocumentMatch) {
+        self.score = match (self.score, other.score) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+        if self.snippet.is_none() {
+            self.snippet = other.snippet;
+            self.highlights = other.highlights;
+        }
+        for entry in other.properties {
+            if !self.properties.iter().any(|e| e.key == entry.key) {
+                self.properties.push(entry);
+            }
+        }
+        self.properties.sort_by(|a, b| a.key.cmp(&b.key));
+    }
 }
 
 /// Un valore distinto di una proprietà e quante note lo portano: la faccetta di
@@ -1032,75 +1369,91 @@ pub struct HealthIssue {
 }
 
 /// Una interrogazione all'indice: il canale dati unico verso le view.
+///
+/// Ogni variante che seleziona documenti lo fa con lo stesso linguaggio
+/// ([`QueryExpr`]), e ogni variante arriva a **qualcuno**: chi la serve è
+/// dichiarato alla registrazione ([`QueryRoute`]), non scoperto provando in
+/// ordine finché uno non dice di no.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum IndexQuery {
-    /// I riferimenti entranti verso un documento. Li serve il **kernel** dal
-    /// grafo, che ne è l'unica fonte di verità.
+    /// **I documenti che combaciano.** È la variante che ha sostituito
+    /// `full_text` e `properties`: erano due modi di chiedere la stessa cosa —
+    /// quali note — in due lingue che non si potevano comporre.
+    ///
+    /// Copre 9.1 (ricerca per campo), 8.4 (collezioni), 11 (database su file),
+    /// 16 (template con query) e la ricerca vera e propria, e le mette **in
+    /// congiunzione fra loro**: `matching` è un'espressione, non un filtro.
+    Documents {
+        #[serde(default)]
+        matching: QueryExpr,
+        /// Assente = per rilevanza se c'è (l'ordine di chi ha cercato),
+        /// altrimenti per `DocId`.
+        #[serde(default)]
+        sort: Option<PropertySort>,
+        /// Quali proprietà del frontmatter portarsi dietro: esiste per non far
+        /// viaggiare l'intero frontmatter di mille note quando ne servono due
+        /// colonne.
+        #[serde(default)]
+        select: PropertySelect,
+        #[serde(default)]
+        page: Option<Page>,
+    },
+    /// I riferimenti entranti verso un documento, col loro contesto.
+    ///
+    /// Resta una variante sua e non una `Documents` con
+    /// [`QueryPredicate::Linked`](crate::query::QueryPredicate::Linked) perché
+    /// la risposta è **diversa**: porta il frammento di testo in cui il link
+    /// compare, che è ciò che un pannello backlink mostra. La forma senza
+    /// contesto — «le note che nominano questa, in AND con altro» — è la foglia.
     Backlinks {
         target: DocId,
         #[serde(default)]
         page: Option<Page>,
     },
-    /// Ricerca full-text, servita dai provider registrati.
-    FullText {
-        query: String,
-        /// Dove cercare. `SearchScope::default()` = tutto il vault.
-        #[serde(default)]
-        scope: SearchScope,
-        #[serde(default)]
-        page: Option<Page>,
-    },
-    /// La struttura (heading) di un documento. Come i backlink, non la serve un
-    /// indice ma il **kernel**, dai modelli che già tiene: è il modo con cui una
-    /// view legge la struttura parsata di un documento senza avere un
-    /// `FormatProvider` (che, essendo un plugin, non ha). Documento inesistente
-    /// → outline vuota, non un errore.
+    /// La struttura (heading) di un documento: il modo con cui una view legge la
+    /// struttura parsata senza avere un `FormatProvider` (che, essendo un
+    /// plugin, non ha). Documento inesistente → outline vuota, non un errore.
     ///
     /// È l'unica risposta non paginata dell'enum, e per una ragione: cresce con
     /// **un** documento, non col vault, e chi la chiede ha già in mano quel
     /// documento intero.
     Outline { doc: DocId },
-    /// I tag dell'intero vault con la loro frequenza, serviti dal **kernel** dai
-    /// modelli (come [`IndexQuery::Outline`], è il canale metadata), in ordine
-    /// di chiave canonica. Chi vuole i più usati ordina lui: l'ordine stabile
-    /// è quello che rende paginabile la risposta.
+    /// I tag con la loro frequenza, in ordine di chiave canonica. Chi vuole i
+    /// più usati ordina lui: l'ordine stabile è quello che rende paginabile la
+    /// risposta.
+    ///
+    /// `matching` restringe **su quali documenti** si conta: vuoto = tutto il
+    /// vault (il pannello dei tag, l'autocompletamento), altrimenti sono le
+    /// **faccette** di un risultato — «quali tag hanno le note che parlano di
+    /// rust» — che la decisione 0005 aveva dichiarato fuori portata perché
+    /// avrebbero voluto un campo facet nel motore. Con un linguaggio non lo
+    /// vogliono: il sottoinsieme è una query, e i tag li conta chi li ha in
+    /// cache.
     Tags {
+        #[serde(default)]
+        matching: QueryExpr,
         #[serde(default)]
         page: Option<Page>,
     },
-    /// I vicini di un documento nel grafo dei link, fino a `depth` passi.
+    /// I vicini nel grafo dei link, fino a `depth` passi.
     ///
     /// È il grafo (7.3) che entra nel contratto: finché usciva solo da un
     /// comando dell'app, una vista a grafo di terzi era impossibile e quella
-    /// ufficiale restava superficie privilegiata. `depth: 1` con
-    /// [`LinkDirection::Outbound`] è l'adiacenza pura — il mattone con cui si
-    /// ricostruisce il grafo intero, un documento alla volta.
+    /// ufficiale restava superficie privilegiata.
+    ///
+    /// I **semi** sono un'espressione e non un documento solo, ed è ciò che
+    /// rende esprimibile il grafo intero in una domanda sola (`seeds` vuota =
+    /// tutto il vault, `depth: 1`, uscenti: sono esattamente gli archi) invece
+    /// che in una domanda per nota — che sull'IPC vorrebbe dire mille viaggi
+    /// per disegnare un grafo, cioè un comando bespoke.
     Neighbors {
-        doc: DocId,
+        #[serde(default)]
+        seeds: QueryExpr,
         #[serde(default)]
         direction: LinkDirection,
         /// Passi di distanza, almeno 1 (`0` → risposta vuota).
         depth: u8,
-        #[serde(default)]
-        page: Option<Page>,
-    },
-    /// I documenti che soddisfano dei filtri sul frontmatter, con le loro
-    /// proprietà: la base di 9.1 (ricerca per campo), 8.4 (collezioni), 11
-    /// (database su file), 16 (template con query). La serve il **kernel**, che
-    /// il frontmatter di ogni nota ce l'ha già in cache.
-    Properties {
-        /// In AND fra loro; vuoto = tutti i documenti.
-        #[serde(default)]
-        filter: Vec<PropertyFilter>,
-        #[serde(default)]
-        sort: Option<PropertySort>,
-        /// Le chiavi da restituire; vuoto = tutto il frontmatter. Esiste per
-        /// non far viaggiare l'intero frontmatter di mille note quando ne
-        /// servono due colonne — e per non doverlo aggiungere dopo il freeze,
-        /// quando un campo in più a un record è una migrazione.
-        #[serde(default)]
-        select: Vec<String>,
         #[serde(default)]
         page: Option<Page>,
     },
@@ -1110,28 +1463,194 @@ pub enum IndexQuery {
     /// faccetta deve fare.
     PropertyValues {
         key: String,
-        /// Gli stessi filtri di [`IndexQuery::Properties`]: le faccette si
-        /// contano **sul sottoinsieme già filtrato**, o la navigazione per
-        /// faccette non converge mai.
+        /// Su quale sottoinsieme contare: le faccette si contano **sui documenti
+        /// già selezionati**, o la navigazione per faccette non converge mai.
         #[serde(default)]
-        filter: Vec<PropertyFilter>,
+        matching: QueryExpr,
         #[serde(default)]
         page: Option<Page>,
     },
-    /// Un controllo di salute del vault (7.2), servito dal **kernel** dal grafo
-    /// e dai modelli in memoria.
+    /// Un controllo di salute del vault (7.2), dal grafo e dai modelli in
+    /// memoria.
     VaultHealth {
         check: HealthCheck,
         #[serde(default)]
         page: Option<Page>,
     },
     /// Varco di estensione: query definite da un provider di terzi, con
-    /// namespace (`ns` = plugin id). Un provider che non riconosce `ns`
-    /// risponde `PluginError::BadArgs`.
+    /// namespace (`ns` = plugin id). Chi non ha dichiarato quel `ns` non la
+    /// riceve mai, e se non l'ha dichiarato nessuno il chiamante riceve
+    /// [`PluginError::Unserved`] — non l'errore dell'ultimo interpellato.
     Custom {
         ns: String,
         query: serde_json::Value,
     },
+}
+
+impl IndexQuery {
+    /// La finestra chiesta, se la variante ne ha una.
+    pub fn page(&self) -> Option<Page> {
+        match self {
+            IndexQuery::Documents { page, .. }
+            | IndexQuery::Backlinks { page, .. }
+            | IndexQuery::Tags { page, .. }
+            | IndexQuery::Neighbors { page, .. }
+            | IndexQuery::PropertyValues { page, .. }
+            | IndexQuery::VaultHealth { page, .. } => *page,
+            IndexQuery::Outline { .. } | IndexQuery::Custom { .. } => None,
+        }
+    }
+
+    /// L'espressione che la variante porta, se ne porta una: è ciò che il
+    /// pianificatore deve risolvere **prima** di consegnare la query a chi la
+    /// serve.
+    pub fn expression(&self) -> Option<&QueryExpr> {
+        match self {
+            IndexQuery::Documents { matching, .. }
+            | IndexQuery::Tags { matching, .. }
+            | IndexQuery::PropertyValues { matching, .. } => Some(matching),
+            IndexQuery::Neighbors { seeds, .. } => Some(seeds),
+            IndexQuery::Backlinks { .. }
+            | IndexQuery::Outline { .. }
+            | IndexQuery::VaultHealth { .. }
+            | IndexQuery::Custom { .. } => None,
+        }
+    }
+
+    /// Rimpiazza l'espressione con una già risolta (`Docs { … }`), lasciando
+    /// tutto il resto com'era.
+    pub fn with_expression(self, resolved: QueryExpr) -> IndexQuery {
+        match self {
+            IndexQuery::Documents {
+                sort, select, page, ..
+            } => IndexQuery::Documents {
+                matching: resolved,
+                sort,
+                select,
+                page,
+            },
+            IndexQuery::Tags { page, .. } => IndexQuery::Tags {
+                matching: resolved,
+                page,
+            },
+            IndexQuery::PropertyValues { key, page, .. } => IndexQuery::PropertyValues {
+                key,
+                matching: resolved,
+                page,
+            },
+            IndexQuery::Neighbors {
+                direction,
+                depth,
+                page,
+                ..
+            } => IndexQuery::Neighbors {
+                seeds: resolved,
+                direction,
+                depth,
+                page,
+            },
+            other => other,
+        }
+    }
+
+    /// La famiglia di questa query: ciò che si dichiara di servire.
+    pub fn kind(&self) -> QueryKind {
+        match self {
+            IndexQuery::Documents { .. } => QueryKind::Documents,
+            IndexQuery::Backlinks { .. } => QueryKind::Backlinks,
+            IndexQuery::Outline { .. } => QueryKind::Outline,
+            IndexQuery::Tags { .. } => QueryKind::Tags,
+            IndexQuery::Neighbors { .. } => QueryKind::Neighbors,
+            IndexQuery::PropertyValues { .. } => QueryKind::PropertyValues,
+            IndexQuery::VaultHealth { .. } => QueryKind::VaultHealth,
+            IndexQuery::Custom { ns, .. } => QueryKind::Custom(ns.clone()),
+        }
+    }
+}
+
+/// La famiglia di una [`IndexQuery`]: ciò che un indice dichiara di **servire**.
+///
+/// Non è il `kind` della serializzazione con un nome diverso: `Custom` porta il
+/// namespace, perché due plugin che estendono il canale non si contendono la
+/// stessa casella.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum QueryKind {
+    Documents,
+    Backlinks,
+    Outline,
+    Tags,
+    Neighbors,
+    PropertyValues,
+    VaultHealth,
+    Custom(String),
+}
+
+/// La specie di una [`QueryPredicate`]: ciò che un indice dichiara di saper
+/// **valutare**.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum PredicateKind {
+    Text,
+    Property,
+    Tag,
+    Folder,
+    Linked,
+    Custom(String),
+}
+
+impl PredicateKind {
+    pub fn of(predicate: &QueryPredicate) -> Option<PredicateKind> {
+        match predicate {
+            QueryPredicate::Text(_) => Some(PredicateKind::Text),
+            QueryPredicate::Property { .. } => Some(PredicateKind::Property),
+            QueryPredicate::Tag { .. } => Some(PredicateKind::Tag),
+            QueryPredicate::Folder { .. } => Some(PredicateKind::Folder),
+            QueryPredicate::Linked { .. } => Some(PredicateKind::Linked),
+            QueryPredicate::Custom { ns, .. } => Some(PredicateKind::Custom(ns.clone())),
+            // `Docs` non ha proprietario: è già la risposta, e chiunque riceva
+            // un'espressione deve saperla leggere (è la forma in cui il
+            // pianificatore consegna ciò che ha risolto per conto suo).
+            QueryPredicate::Docs { .. } => None,
+        }
+    }
+}
+
+/// Cosa un [`IndexProvider`] dichiara di servire, **alla registrazione**.
+///
+/// Prima non si dichiarava niente: il kernel provava gli indici in ordine finché
+/// uno non rispondeva `BadArgs`, e di `BadArgs` arrivava al chiamante quello
+/// dell'**ultimo** interpellato mentre ogni altro errore tornava dal **primo**
+/// che lo dava — da fuori i due casi non si distinguevano. Con un indice
+/// funzionava benissimo; con quelli che FEATURES chiede (full-text, semantico e
+/// vettoriale, proprietà, task, database, citazioni) ogni query gira su tutti, e
+/// due indici che rivendicano la stessa cosa si oscurano a vicenda **in
+/// silenzio**.
+///
+/// # Le due specie, e perché una sola ha un padrone
+///
+/// - Una **variante** ([`Query`](QueryRoute::Query)) ha un proprietario solo. Lì
+///   la risposta si **compone** — il conteggio dei tag, l'elenco dei backlink,
+///   il verdetto di un controllo di salute — e due autori per la stessa risposta
+///   vuol dire che vince chi si è registrato prima, cioè un dettaglio di
+///   montaggio. Registrare una variante già rivendicata è un conflitto, con la
+///   stessa disciplina del `FormatRegistry` (decisione 0017): si rifiuta, e chi
+///   vuole **sostituire** lo chiede per nome.
+/// - Un **predicato** ([`Predicate`](QueryRoute::Predicate)) può averne più
+///   d'uno, e non è una tolleranza: un predicato è un *fatto sul vault*, e `#rust`
+///   seleziona le stesse note per chiunque le conti. Chi indicizza il testo
+///   conosce anche cartelle e tag — li ha indicizzati per poter filtrare senza
+///   uscire dal motore — e dichiararlo è ciò che permette al pianificatore di
+///   consegnargli l'intera clausola invece di ricomporla a mano. Chi rivendica
+///   una foglia promette la **stessa** risposta degli altri; a chi sia andata
+///   davvero risponde il piano, che è visibile.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "route", rename_all = "snake_case")]
+pub enum QueryRoute {
+    /// «Rispondo io a questa famiglia di domande.»
+    Query(QueryKind),
+    /// «So valutare questa foglia.»
+    Predicate(PredicateKind),
 }
 
 /// Un riferimento entrante (backlink) verso un documento.
@@ -1164,47 +1683,69 @@ pub struct TagCount {
     pub count: u32,
 }
 
-/// Un risultato di ricerca full-text.
+/// La risposta a una [`IndexQuery`].
 ///
-/// `snippet` è **testo semplice**, mai markup: il provider non decora, e chi
-/// disegna lo inserisce come testo (nessun varco di injection da un provider
-/// di terzi — stessa regola di [`UiNode`](crate::ui::UiNode), il contenuto
-/// attivo è riservato al codice fidato). L'evidenziazione passa da
-/// `highlights`: intervalli in **byte dentro `snippet`**, che chi disegna
-/// avvolge con i propri elementi.
+/// Tag **adiacente** (`kind` + `value`) e non interno, e non è una scelta di
+/// gusto: `Outline` porta una lista e `Custom` può portare uno scalare, e un
+/// `variant` con tag interno e payload che non è una mappa **non si
+/// serializza** — `serde_json` fallisce a runtime, non in compilazione. Era
+/// latente finché nessuno metteva un `IndexResult` sul filo; il canale dati
+/// generico sull'IPC (§5.4) ce lo mette a ogni ricerca. È lo stesso difetto che
+/// la decisione 0005 aveva trovato su `PropertyValue`, `LinkTarget` e `Inline`,
+/// nello stesso modo: mettendoli in un test che li serializza tutti.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SearchHit {
-    pub doc: DocId,
-    pub score: f32,
-    pub snippet: String,
-    /// Porzioni di `snippet` che hanno prodotto il match, in ordine e non
-    /// sovrapposte.
-    pub highlights: Vec<Span>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum IndexResult {
+    /// I documenti che combaciano (risposta a [`IndexQuery::Documents`]).
+    Documents(Paged<DocumentMatch>),
     Backlinks(Paged<BacklinkRef>),
-    Search(Paged<SearchHit>),
     /// Gli heading di un documento, in ordine di apparizione (risposta a
     /// [`IndexQuery::Outline`]). L'unica risposta senza finestra: cresce con un
     /// documento, non col vault.
     Outline(Vec<Heading>),
-    /// I tag del vault con la loro frequenza (risposta a [`IndexQuery::Tags`]).
+    /// I tag con la loro frequenza (risposta a [`IndexQuery::Tags`]).
     Tags(Paged<TagCount>),
     /// I vicini nel grafo (risposta a [`IndexQuery::Neighbors`]), per distanza
     /// crescente e poi per `DocId`.
     Neighbors(Paged<NeighborRef>),
-    /// I documenti che passano i filtri, con le loro proprietà (risposta a
-    /// [`IndexQuery::Properties`]).
-    Properties(Paged<DocumentProperties>),
     /// Le faccette di una proprietà (risposta a [`IndexQuery::PropertyValues`]).
     PropertyValues(Paged<PropertyCount>),
     /// I problemi trovati (risposta a [`IndexQuery::VaultHealth`]).
     VaultHealth(Paged<HealthIssue>),
     /// Risposta a una [`IndexQuery::Custom`].
     Custom(serde_json::Value),
+}
+
+impl IndexResult {
+    /// I documenti di una risposta a [`IndexQuery::Documents`], o l'errore che
+    /// dice cosa è arrivato invece.
+    ///
+    /// Esiste perché il `match` con un ramo «l'indice ha risposto fuori tema»
+    /// era scritto in ogni chiamante, ogni volta con un messaggio diverso: è la
+    /// forma minima del §16.6 applicata al canale più usato.
+    pub fn documents(self) -> Result<Paged<DocumentMatch>, PluginError> {
+        match self {
+            IndexResult::Documents(docs) => Ok(docs),
+            other => Err(PluginError::Internal(format!(
+                "risposta fuori tema: attesi dei documenti, arrivato {}",
+                other.kind_name()
+            ))),
+        }
+    }
+
+    /// Il nome della variante, per i messaggi d'errore.
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            IndexResult::Documents(_) => "documents",
+            IndexResult::Backlinks(_) => "backlinks",
+            IndexResult::Outline(_) => "outline",
+            IndexResult::Tags(_) => "tags",
+            IndexResult::Neighbors(_) => "neighbors",
+            IndexResult::PropertyValues(_) => "property-values",
+            IndexResult::VaultHealth(_) => "vault-health",
+            IndexResult::Custom(_) => "custom",
+        }
+    }
 }
 
 /// Un indice derivato dal contenuto del vault.
@@ -1248,6 +1789,29 @@ pub enum IndexResult {
 /// `'static` (la regola d'oro vieta i lifetime nelle firme) e l'host del kernel
 /// **è** un prestito `&mut Workspace`, che `'static` non può essere.
 pub trait IndexProvider: Send + Sync {
+    /// **Cosa serve**, dichiarato una volta alla registrazione.
+    ///
+    /// È la metà che mancava: senza, il kernel non poteva fare altro che
+    /// interpellare tutti in ordine e dedurre da un errore chi fosse il
+    /// destinatario. Con essa il dispatch è una lettura di tabella, un
+    /// conflitto si vede **al montaggio** invece che come una risposta
+    /// plausibile e sbagliata, e «nessuno serve questa domanda»
+    /// ([`PluginError::Unserved`]) è distinguibile da «chi la serve ha
+    /// fallito» — che è il §12.2 applicato al canale più usato dopo la lista
+    /// documenti.
+    ///
+    /// Dichiarare una famiglia è impegnativo: chi dichiara
+    /// [`QueryKind::Tags`] riceverà **ogni** interrogazione sui tag, e nessun
+    /// altro la vedrà. Dichiarare un predicato lo è meno — un predicato è un
+    /// fatto, e più d'uno lo può verificare — ma chi lo fa promette la stessa
+    /// risposta degli altri. Vedi [`QueryRoute`].
+    ///
+    /// Un elenco vuoto è legittimo e vuol dire una cosa sola: questo indice
+    /// **non risponde a niente**, si limita a stare dietro all'alimentazione.
+    /// È il caso di chi accumula per esportare, e non è più un indice muto per
+    /// sbaglio — lo è per dichiarazione.
+    fn routes(&self) -> Vec<QueryRoute>;
+
     /// Carica lo stato persistente dell'indice. Il kernel la chiama **una
     /// volta**, quando l'indice viene registrato, prima di qualunque
     /// alimentazione.
@@ -1279,6 +1843,23 @@ pub trait IndexProvider: Send + Sync {
     /// È l'unico punto in cui un indice scrive, e per questo riceve l'host:
     /// ciò che deve sopravvivere alla chiusura passa da `data_*`.
     fn flush(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError>;
+
+    /// Risponde a una query **che è stata dichiarata**.
+    ///
+    /// Il kernel non manda qui domande che [`routes`](IndexProvider::routes) non
+    /// rivendica: non c'è nessun «non è roba mia» da restituire, e il `BadArgs`
+    /// che serviva a dirlo è tornato a significare quello che dice — gli
+    /// argomenti non stanno in piedi.
+    ///
+    /// Ciò che arriva è **già risolto**: un'espressione contiene solo foglie che
+    /// questo provider ha dichiarato di saper valutare, oppure una
+    /// [`QueryPredicate::Docs`](crate::query::QueryPredicate::Docs) in cui il
+    /// pianificatore ha messo il risultato di ciò che sapeva valutare qualcun
+    /// altro. La **struttura** invece resta da leggere: OR, AND e negazione
+    /// hanno un'implementazione sola, ed è
+    /// [`QueryEvaluator`](crate::query::QueryEvaluator) — chi non vuole
+    /// tradurla nel proprio motore implementa le due foglie e lascia fare a
+    /// quella.
     fn query(&self, query: IndexQuery) -> Result<IndexResult, PluginError>;
 }
 
@@ -1360,6 +1941,23 @@ impl PluginPermissions {
     pub fn has(&self, name: &str) -> bool {
         self.granted.enabled(name)
     }
+
+    /// I permessi che una **feature ufficiale** dichiara: leggere e scrivere il
+    /// vault, invocare i comandi del registro, chiamare i servizi degli altri.
+    ///
+    /// Non è "tutti i permessi", ed è deliberato che non lo sia: la rete, gli
+    /// appunti, la camera e il filesystem esterno non li ha nessuna delle
+    /// feature di questo repo, e concederli in blocco a chi è di casa
+    /// renderebbe il punto di applicazione del §7.3 vero solo per i plugin di
+    /// terzi — cioè una regola che non si prova mai dove la si scrive.
+    pub fn core() -> Self {
+        PluginPermissions::of(&[
+            crate::options::permission::READ_VAULT,
+            crate::options::permission::WRITE_VAULT,
+            crate::options::permission::RUN_COMMAND,
+            crate::options::permission::CALL_SERVICE,
+        ])
+    }
 }
 
 /// La versione del contratto che QUESTO abi definisce. È la stessa del
@@ -1385,6 +1983,76 @@ pub struct PluginManifest {
     /// (il contratto post-freeze cresce solo per aggiunta).
     pub abi_version: String,
     pub permissions: PluginPermissions,
+    /// I **servizi che offre** (§7.5): i `ns` con cui altri plugin lo chiamano
+    /// via [`HostServices::call_service`].
+    ///
+    /// Sta nel manifest e non in un metodo del provider perché l'host deve
+    /// poterlo leggere **prima** di montarlo: è ciò con cui risolve le
+    /// dipendenze di chi arriva dopo. Ogni nome vale la regola del §7.4 — o è
+    /// l'id del plugin, o è dentro di esso.
+    #[serde(default)]
+    pub provides: Vec<String>,
+    /// I servizi di cui **ha bisogno**. Un requisito che nessuno offre non è un
+    /// avvertimento: il plugin non si dichiara affatto, e chi lo monta legge
+    /// quale requisito manca.
+    ///
+    /// È la semantica dichiarata della terna del §7.5, ed è quella che non
+    /// lascia in piedi uno stato intermedio: un plugin «attivo ma degradato»
+    /// è uno stato che nessuno prova e che ogni feature deve poi gestire.
+    #[serde(default)]
+    pub requires: Vec<String>,
+}
+
+impl PluginManifest {
+    /// Un manifest **senza permessi**: id, nome, e la versione di ABI con cui è
+    /// compilato.
+    ///
+    /// Il default è nessun permesso, e non è pigrizia: un plugin che non
+    /// dichiara niente non deve poter fare niente, o dichiarare smetterebbe di
+    /// essere ciò che apre le porte. I permessi si aggiungono con
+    /// [`granting`](PluginManifest::granting).
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+        PluginManifest {
+            id: id.into(),
+            name: name.into(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            abi_version: ABI_VERSION.to_string(),
+            permissions: PluginPermissions::default(),
+            provides: Vec::new(),
+            requires: Vec::new(),
+        }
+    }
+
+    /// I servizi che questo plugin offre (§7.5).
+    pub fn providing(mut self, services: &[&str]) -> Self {
+        self.provides = services.iter().map(|s| s.to_string()).collect();
+        self
+    }
+
+    /// I servizi di cui questo plugin ha bisogno per essere montato.
+    pub fn requiring(mut self, services: &[&str]) -> Self {
+        self.requires = services.iter().map(|s| s.to_string()).collect();
+        self
+    }
+
+    /// I permessi che questo manifest dichiara.
+    pub fn granting(mut self, permissions: PluginPermissions) -> Self {
+        self.permissions = permissions;
+        self
+    }
+
+    /// Il manifest di una **feature ufficiale** di questo repo: la versione del
+    /// contratto è quella con cui è compilata, i permessi sono quelli di
+    /// [`PluginPermissions::core`].
+    ///
+    /// Esiste perché dal §7.3 il kernel non registra più provider intestati a
+    /// una stringa: chi registra si dichiara, e una feature che sta nello
+    /// stesso binario deve dichiararsi come si dichiarerà un plugin — con le
+    /// stesse informazioni, o il punto di applicazione lo si proverebbe solo
+    /// contro chi non esiste ancora.
+    pub fn core(id: impl Into<String>, name: impl Into<String>) -> Self {
+        PluginManifest::new(id, name).granting(PluginPermissions::core())
+    }
 }
 
 /// Un plugin che dichiara `declared` può girare su un host che parla
@@ -1414,7 +2082,7 @@ pub trait Plugin: Send + Sync {
     fn manifest(&self) -> PluginManifest;
     fn activate(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError>;
     fn deactivate(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError>;
-    /// Corpo di un job richiesto via [`HostApi::spawn_job`]: eseguito
+    /// Corpo di un job richiesto via [`HostEvents::spawn_job`]: eseguito
     /// dall'host fuori dal kernel (a M5 su un'istanza separata del
     /// componente). Deliberatamente **senza** `HostApi`: il job è puro
     /// rispetto al vault — input nel `payload`, output nel risultato; le

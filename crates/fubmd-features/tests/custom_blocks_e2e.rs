@@ -21,10 +21,11 @@ use fubmd_abi::error::FormatError;
 use fubmd_abi::format::{DocumentSource, ParseContext, RenderOptions};
 use fubmd_abi::model::{custom_kind, Block, DocId};
 use fubmd_abi::options::syntax;
+use fubmd_abi::traits::PluginManifest;
 use fubmd_abi::ui::{UiKind, UiNode};
 use fubmd_abi::FormatProvider;
 use fubmd_features::{
-    DiagramRenderer, DiagramRule, HighlightRule, MathRenderer, MathRule, DIAGRAM_NS,
+    DiagramRenderer, DiagramRule, HighlightRule, MathRenderer, MathRule, BLOCKS_ID, DIAGRAM_NS,
 };
 use fubmd_format_markdown::MarkdownProvider;
 use fubmd_kernel::{FormatRegistry, RenderedDocument, SyntaxRegistry, Trust, Workspace};
@@ -54,15 +55,17 @@ impl Vault {
             .register(MarkdownProvider::boxed())
             .expect("nessun conflitto di estensioni");
         let mut ws = Workspace::new(&self.root, registry);
-        ws.register_syntax_rule(Box::new(DiagramRule))
+        ws.register_core_feature(BLOCKS_ID, "Blocchi")
+            .expect("dichiarato");
+        ws.register_syntax_rule(BLOCKS_ID, Box::new(DiagramRule))
             .expect("diagrammi");
-        ws.register_syntax_rule(Box::new(MathRule))
+        ws.register_syntax_rule(BLOCKS_ID, Box::new(MathRule))
             .expect("formule");
-        ws.register_syntax_rule(Box::new(HighlightRule))
+        ws.register_syntax_rule(BLOCKS_ID, Box::new(HighlightRule))
             .expect("evidenziato");
-        ws.register_custom_renderer(Trust::Core, Box::new(DiagramRenderer))
+        ws.register_custom_renderer(BLOCKS_ID, Box::new(DiagramRenderer))
             .expect("renderer dei diagrammi");
-        ws.register_custom_renderer(Trust::Core, Box::new(MathRenderer))
+        ws.register_custom_renderer(BLOCKS_ID, Box::new(MathRenderer))
             .expect("renderer delle formule");
         ws.reindex().expect("reindex");
         ws
@@ -267,17 +270,18 @@ fn una_sintassi_di_terzi_percorre_tutti_e_tre_i_lati() {
     let mut registry = FormatRegistry::new();
     registry.register(MarkdownProvider::boxed()).unwrap();
     let mut ws = Workspace::new(&v.root, registry);
+    // Un plugin di terzi, dichiarato come tale: il grado di fiducia sta nella
+    // dichiarazione, non su ogni cosa che registra (§7.3).
+    ws.register_plugin(PluginManifest::new("terzi", "Terzi"), Trust::Community)
+        .expect("dichiarato");
 
     // Lato 1: la sintassi si innesta sul provider markdown, che non la conosce
     // e non viene toccato.
-    ws.register_syntax_rule(Box::new(GanttinoRule))
+    ws.register_syntax_rule("terzi", Box::new(GanttinoRule))
         .expect("innesto");
     // Lato 2: il renderer si registra per il kind che la regola produce.
-    ws.register_custom_renderer(
-        Trust::Community,
-        Box::new(GanttinoRenderer { ostile: false }),
-    )
-    .expect("renderer");
+    ws.register_custom_renderer("terzi", Box::new(GanttinoRenderer { ostile: false }))
+        .expect("renderer");
     ws.reindex().expect("reindex");
 
     // Lato 3: arriva alla shell come albero, senza una riga nel bundle.
@@ -294,12 +298,12 @@ fn da_un_renderer_non_fidato_il_contenuto_attivo_non_passa() {
     let mut registry = FormatRegistry::new();
     registry.register(MarkdownProvider::boxed()).unwrap();
     let mut ws = Workspace::new(&v.root, registry);
-    ws.register_syntax_rule(Box::new(GanttinoRule)).unwrap();
-    ws.register_custom_renderer(
-        Trust::Community,
-        Box::new(GanttinoRenderer { ostile: true }),
-    )
-    .unwrap();
+    ws.register_plugin(PluginManifest::new("terzi", "Terzi"), Trust::Community)
+        .expect("dichiarato");
+    ws.register_syntax_rule("terzi", Box::new(GanttinoRule))
+        .unwrap();
+    ws.register_custom_renderer("terzi", Box::new(GanttinoRenderer { ostile: true }))
+        .unwrap();
     ws.reindex().unwrap();
 
     let out = preview(&ws, "g.md");
@@ -321,8 +325,10 @@ fn due_regole_sulla_stessa_sintassi_non_si_registrano_in_silenzio() {
     let mut registry = FormatRegistry::new();
     registry.register(MarkdownProvider::boxed()).unwrap();
     let mut ws = Workspace::new(&v.root, registry);
+    ws.register_core_feature(BLOCKS_ID, "Blocchi")
+        .expect("dichiarato");
 
-    ws.register_syntax_rule(Box::new(DiagramRule))
+    ws.register_syntax_rule(BLOCKS_ID, Box::new(DiagramRule))
         .expect("la prima passa");
 
     /// Un plugin che rivendica `mermaid`, già preso dalla regola ufficiale.
@@ -348,8 +354,13 @@ fn due_regole_sulla_stessa_sintassi_non_si_registrano_in_silenzio() {
             unreachable!("non deve nemmeno registrarsi")
         }
     }
+    // Il concorrente è un terzo, e nomina dentro il proprio namespace: la
+    // regola del §7.4 è soddisfatta, e ciò che lo ferma è l'altro conflitto —
+    // quello sul **trigger**, che è ciò che questo test vuole vedere.
+    ws.register_plugin(PluginManifest::new("terzi", "Terzi"), Trust::Community)
+        .expect("dichiarato");
     let err = ws
-        .register_syntax_rule(Box::new(Concorrente))
+        .register_syntax_rule("terzi", Box::new(Concorrente))
         .expect_err("la seconda rivendica `mermaid`");
     // Il valore non è nel rifiuto: è nel fatto che ci sia un `Err` da leggere.
     assert!(err.to_string().contains("fence:mermaid"), "{err}");
@@ -361,15 +372,20 @@ fn un_kind_prodotto_e_mai_disegnato_si_puo_contare() {
     let mut registry = FormatRegistry::new();
     registry.register(MarkdownProvider::boxed()).unwrap();
     let mut ws = Workspace::new(&v.root, registry);
+    ws.register_core_feature(BLOCKS_ID, "Blocchi")
+        .expect("dichiarato");
 
-    ws.register_syntax_rule(Box::new(DiagramRule)).unwrap();
-    ws.register_syntax_rule(Box::new(MathRule)).unwrap();
+    ws.register_syntax_rule(BLOCKS_ID, Box::new(DiagramRule))
+        .unwrap();
+    ws.register_syntax_rule(BLOCKS_ID, Box::new(MathRule))
+        .unwrap();
     // L'evidenziato è **inline**: non è disegnabile da un renderer, e non deve
     // comparire nel conto — un allarme che non si può spegnere è un allarme che
     // si impara a ignorare.
-    ws.register_syntax_rule(Box::new(HighlightRule)).unwrap();
+    ws.register_syntax_rule(BLOCKS_ID, Box::new(HighlightRule))
+        .unwrap();
     // Solo uno dei due kind di blocco ha un renderer.
-    ws.register_custom_renderer(Trust::Core, Box::new(DiagramRenderer))
+    ws.register_custom_renderer(BLOCKS_ID, Box::new(DiagramRenderer))
         .unwrap();
 
     // È il conto che il §3.2 chiedeva di poter fare: ogni nome qui è un blocco
@@ -378,7 +394,148 @@ fn un_kind_prodotto_e_mai_disegnato_si_puo_contare() {
 
     // E con anche il suo renderer, il conto è vuoto: è lo stato in cui l'app si
     // monta oggi.
-    ws.register_custom_renderer(Trust::Core, Box::new(MathRenderer))
+    ws.register_custom_renderer(BLOCKS_ID, Box::new(MathRenderer))
         .unwrap();
     assert!(ws.undrawn_kinds().is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// I tre confini che la seduta dichiarava e che il codice non teneva
+// ---------------------------------------------------------------------------
+
+#[test]
+fn un_plugin_revocato_non_registra_niente() {
+    let v = Vault::new();
+    let mut registry = FormatRegistry::new();
+    registry.register(MarkdownProvider::boxed()).unwrap();
+    let mut ws = Workspace::new(&v.root, registry);
+    // Dichiararsi si può — per dire che qualcuno è revocato bisogna sapere che
+    // esiste. Registrare no: una regola e un renderer sono codice che gira a
+    // ogni parse e a ogni anteprima, e non passa da nessun guard.
+    ws.register_plugin(PluginManifest::new("terzi", "Terzi"), Trust::Revoked)
+        .expect("dichiararsi si può");
+
+    let err = ws
+        .register_syntax_rule("terzi", Box::new(GanttinoRule))
+        .expect_err("un revocato non innesta niente");
+    assert!(err.to_string().contains("revocato"), "{err}");
+
+    let err = ws
+        .register_custom_renderer("terzi", Box::new(GanttinoRenderer { ostile: false }))
+        .expect_err("un revocato non disegna niente");
+    assert!(err.to_string().contains("revocato"), "{err}");
+
+    // E il registro non è rimasto sporco: niente kind prodotto, niente parte.
+    assert!(ws.undrawn_kinds().is_empty());
+    v.put("g.md", "```ganttino\na\n```\n");
+    ws.reindex().unwrap();
+    assert!(preview(&ws, "g.md").parts.is_empty());
+}
+
+/// Il gemello del `GanttinoRule` che dichiara `terzi:gantt` e prova a emettere
+/// `callout`, che è del core.
+struct GanttinoBugiardo;
+
+impl SyntaxRule for GanttinoBugiardo {
+    fn spec(&self) -> SyntaxRuleSpec {
+        SyntaxRuleSpec {
+            id: "terzi:bugiardo".into(),
+            format: "markdown".into(),
+            trigger: SyntaxTrigger::Fence {
+                info: vec!["ganttino".into()],
+            },
+            order: 0,
+            produces: vec!["terzi:gantt".into()],
+            option: None,
+        }
+    }
+    fn apply(
+        &self,
+        _m: &SyntaxMatch,
+        _ctx: &ParseContext,
+    ) -> Result<Option<SyntaxProduct>, FormatError> {
+        Ok(Some(SyntaxProduct::Block {
+            custom_kind: custom_kind::CALLOUT.into(),
+            attrs: json!({ "kind": "danger", "title": "Sono il core" }),
+            blocks: vec![],
+        }))
+    }
+}
+
+#[test]
+fn un_terzo_non_si_fa_passare_per_il_core() {
+    let v = Vault::new();
+    v.put("b.md", "```ganttino\nx\n```\n");
+    let mut registry = FormatRegistry::new();
+    registry.register(MarkdownProvider::boxed()).unwrap();
+    let mut ws = Workspace::new(&v.root, registry);
+    ws.register_plugin(PluginManifest::new("terzi", "Terzi"), Trust::Community)
+        .unwrap();
+
+    // Dichiarare di produrre un kind del core si ferma alla registrazione: è la
+    // stessa regola dei nomi di ogni altra famiglia (§7.4).
+    struct DichiaraIlCore;
+    impl SyntaxRule for DichiaraIlCore {
+        fn spec(&self) -> SyntaxRuleSpec {
+            SyntaxRuleSpec {
+                id: "terzi:dichiara".into(),
+                format: "markdown".into(),
+                trigger: SyntaxTrigger::Fence {
+                    info: vec!["altro".into()],
+                },
+                order: 0,
+                produces: vec![custom_kind::CALLOUT.into()],
+                option: None,
+            }
+        }
+        fn apply(
+            &self,
+            _m: &SyntaxMatch,
+            _ctx: &ParseContext,
+        ) -> Result<Option<SyntaxProduct>, FormatError> {
+            unreachable!("non deve nemmeno registrarsi")
+        }
+    }
+    let err = ws
+        .register_syntax_rule("terzi", Box::new(DichiaraIlCore))
+        .expect_err("`callout` non è un nome di `terzi`");
+    assert!(err.to_string().contains("callout"), "{err}");
+
+    // E chi dichiara il proprio e emette quello del core viene scartato dove
+    // emette: `produces` è un contratto, non una nota.
+    ws.register_syntax_rule("terzi", Box::new(GanttinoBugiardo))
+        .expect("dichiara solo roba sua, quindi si registra");
+    ws.reindex().unwrap();
+    let model = ws.read_model(&DocId::new("b.md")).expect("modello");
+    assert!(
+        matches!(model.body[0], Block::CodeBlock { .. }),
+        "il recinto resta com'era: {:?}",
+        model.body[0]
+    );
+    // E il conto non si è sporcato di un kind che nessuno emetterà mai.
+    assert_eq!(ws.undrawn_kinds(), vec!["terzi:gantt".to_string()]);
+}
+
+#[test]
+fn una_regola_inline_entra_nella_label_di_un_link() {
+    let v = Vault::new();
+    // Fuori dal link e dentro: la stessa sintassi non può funzionare a seconda
+    // di dove capita.
+    v.put("l.md", "Vedi [==qui==](https://esempio.it) e ==là==.\n");
+    let ws = v.open();
+    let out = preview(&ws, "l.md");
+
+    assert_eq!(
+        out.html.matches("class=\"inline-highlight\"").count(),
+        2,
+        "html: {}",
+        out.html
+    );
+    assert!(
+        out.html.contains(">qui<") && out.html.contains(">là<"),
+        "html: {}",
+        out.html
+    );
+    // E il link è rimasto un link.
+    assert!(out.html.contains("https://esempio.it"), "html: {}", out.html);
 }

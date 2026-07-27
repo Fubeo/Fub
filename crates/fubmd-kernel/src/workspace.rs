@@ -28,7 +28,7 @@
 //! ed è identica a quella che il proxy WASM potrà onorare.
 //!
 //! Il lavoro **lungo** (rete, calcolo pesante) non passa dagli handler: un
-//! provider lo chiede via [`HostApi::spawn_job`], l'host lo esegue fuori dal
+//! provider lo chiede via [`HostEvents::spawn_job`], l'host lo esegue fuori dal
 //! lock ([`Workspace::take_pending_jobs`]) e l'esito rientra come
 //! [`Event::JobDone`] ([`Workspace::complete_job`]).
 //!
@@ -45,7 +45,7 @@
 //! (cancellazioni ad app chiusa): lo chiude [`IndexProvider::reconcile`] in
 //! [`Workspace::reindex`].
 
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use camino::{Utf8Path, Utf8PathBuf};
@@ -55,11 +55,12 @@ use fubmd_abi::edit::{EditReport, EditRequest, Revision, TextEdit};
 use fubmd_abi::format::{
     DocumentFormat, DocumentSource, FormatCapabilities, ParseContext, RenderOptions, SourceKind,
 };
-use fubmd_abi::model::{DocId, DocumentModel, Frontmatter, Heading, Link, LinkTarget, Span};
+use fubmd_abi::model::{DocId, DocumentModel, LinkTarget, Span};
 use fubmd_abi::session::{ContextMask, ViewContext};
 use fubmd_abi::traits::{
     BacklinkRef, CommandProvider, EventHandler, HostApi, IndexProvider, IndexQuery, IndexResult,
-    JobId, JobSpec, Paged, ViewInstance, ViewProvider, ViewSpec,
+    JobId, JobSpec, Page, Paged, PluginManifest, QueryRoute, ServiceProvider, ViewInstance,
+    ViewProvider, ViewSpec,
 };
 use fubmd_abi::transfer::{
     ExportProvider, ExportReport, ExportRequest, ExportTarget, ImportProvider, ImportReport,
@@ -67,17 +68,21 @@ use fubmd_abi::transfer::{
 };
 use fubmd_abi::ui::{UiAction, UiNode, ViewUpdate};
 use fubmd_abi::{Actor, BatchId, Event, Notice, Origin, PluginError};
+use serde::{Deserialize, Serialize};
+
+use fubmd_abi::rules::path as rules_path;
+use fubmd_abi::rules::path::{resolution_key, strip_ext};
 
 use crate::bus::EventBus;
 use crate::error::{KernelError, Result};
-use crate::graph::{normalize, strip_ext, GraphSource, LinkGraph};
-use crate::health;
-use crate::pathlink;
-use crate::properties;
+use crate::host::{Granted, Guard, KernelHost, ReadHost, ReadOnly};
+use crate::index::plan::QueryPlan;
+use crate::index::Indexes;
+use crate::plugins::{self, PluginInfo, PluginRegistry, RegistrationKind, RegistryError};
+use crate::providers::ProviderTable;
 use crate::registry::FormatRegistry;
-use crate::renderer::{self, RenderedDocument, RendererConflict, RendererRegistry};
-use crate::syntax::{SyntaxConflict, SyntaxRegistry};
-use crate::tag_counts::TagCounts;
+use crate::renderer::{self, RenderedDocument, RendererRegistry};
+use crate::syntax::SyntaxRegistry;
 use crate::vault::{TrashEntry, Vault, DATA_DIR};
 
 /// Il pannello di una shell che ne ha uno solo.
@@ -128,7 +133,8 @@ pub enum GraphUpdate {
 ///
 /// L'ordine è dal più fidato al meno, e conta: `>=` fra due gradi è una domanda
 /// che si fa davvero (`trust <= Trust::Development` = «lo eseguo?»).
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Trust {
     /// Core e feature ufficiali: `Html`/`WebView` ammesse.
     Core,
@@ -183,53 +189,9 @@ const UNTITLED: &str = "Senza titolo";
 /// dati derivati da un vault appartengono a quel vault: copiarlo, spostarlo o
 /// metterlo in sync deve portarsi dietro anche loro.
 const PLUGIN_DATA_DIR: &str = "plugins";
-
-/// I metadati di un documento tenuti in cache: identità, frontmatter (alias),
-/// outline, link — ciò che le mutazioni devono mantenere e che grafo, canale
-/// metadata e riscrittura dei link consumano.
-///
-/// Il **corpo** (albero dei blocchi) e il **testo piano** non ci sono: è lo
-/// split metadata/body di M2. Il render li riparsa dal disco on demand — è
-/// per-documento e su richiesta, mentre questa cache è per-vault e sempre
-/// calda: tenerci dentro i corpi significava pagare la memoria dell'intero
-/// vault per servire letture che il disco serve benissimo. I tag non ci sono
-/// per lo stesso principio: il loro stato aggregato vive in [`TagCounts`],
-/// mantenuto incrementalmente, e il contributo per-nota lo ricorda lui.
-struct DocMeta {
-    id: DocId,
-    frontmatter: Frontmatter,
-    outline: Vec<Heading>,
-    links: Vec<Link>,
-}
-
-impl From<DocumentModel> for DocMeta {
-    fn from(model: DocumentModel) -> Self {
-        DocMeta {
-            id: model.id,
-            frontmatter: model.frontmatter,
-            outline: model.outline,
-            links: model.links,
-        }
-    }
-}
-
-impl GraphSource for DocMeta {
-    fn graph_id(&self) -> &DocId {
-        &self.id
-    }
-
-    fn graph_aliases(&self) -> Vec<String> {
-        self.frontmatter.aliases()
-    }
-
-    fn graph_links(&self) -> &[Link] {
-        &self.links
-    }
-}
-
 pub struct Workspace {
     vault: Vault,
-    registry: FormatRegistry,
+    registry: Arc<FormatRegistry>,
     /// Le sintassi innestate sui provider (§3.1). Girano dopo il parse, sul
     /// modello: è ciò che le rende innestabili su un provider che non le
     /// conosce.
@@ -237,39 +199,42 @@ pub struct Workspace {
     /// Chi disegna quale `custom_kind` (§3.2). Il registro che l'escape hatch
     /// del modello non aveva.
     renderers: RendererRegistry,
-    /// La cache dei metadati (split metadata/body: vedi [`DocMeta`]). È
-    /// l'insieme dei documenti indicizzati: `contains_key` qui È "il
-    /// workspace lo conosce".
-    metas: HashMap<DocId, DocMeta>,
-    /// I conteggi dei tag, mantenuti incrementalmente in `ingest`/`remove`
-    /// come il grafo: [`IndexQuery::Tags`] risponde da qui, senza O(vault).
-    tags: TagCounts,
-    graph: LinkGraph,
-    graph_update: GraphUpdate,
     bus: EventBus,
     /// Handler registrati, ognuno col proprio id (feature ufficiali; a M4/M5 i
     /// plugin via registry). L'id non è decorativo: è lo spazio dei nomi dello
     /// storage che l'`HostApi` concede a quell'handler, e chi lo assegna è il
     /// kernel — non l'handler, che altrimenti sceglierebbe il proprio recinto.
-    handlers: Vec<(String, Box<dyn EventHandler>)>,
-    /// Indici derivati dal contenuto, alimentati **direttamente** (non via
-    /// event bus) dentro le stesse operazioni che aggiornano il grafo — così
-    /// un troncamento della coda eventi non può far divergere un indice.
-    /// Come per gli handler, l'id è lo spazio dello storage persistente che
-    /// l'[`HostApi`] concede all'indice: è lì che un indice si ricorda di ciò
-    /// che ha già visto.
-    indexes: Vec<(String, Box<dyn IndexProvider>)>,
+    handlers: ProviderTable<(String, Box<dyn EventHandler>)>,
+    /// Il canale dati: l'indice del kernel (metadati, tag, grafo), quelli
+    /// registrati e la tabella che dice a chi va cosa (§5.1, §5.2).
+    ///
+    /// Sono alimentati **direttamente** (non via event bus) dentro la stessa
+    /// operazione che aggiorna il vault — così un troncamento della coda eventi
+    /// non può far divergere un indice — e l'id di ognuno è lo spazio dello
+    /// storage persistente che l'[`HostApi`] gli concede: è lì che un indice si
+    /// ricorda di ciò che ha già visto.
+    indexes: Indexes,
+    /// Chi è registrato, cosa ha dichiarato, cosa ha registrato (§7.3, §7.6).
+    plugins: PluginRegistry,
+    /// Chi offre servizi agli altri plugin (§7.5). Come i comandi sono `Arc` e
+    /// non `Box`, e per la stessa ragione: un servizio deve restare
+    /// **raggiungibile durante una propria chiamata**, o A→B→C non troverebbe
+    /// C. `call` prende `&self`, quindi condividere il puntatore basta.
+    services: ProviderTable<(String, Arc<dyn ServiceProvider>)>,
+    /// La catena dei servizi in corso, dal più esterno al più interno: rifiuta
+    /// una ricorsione **nominandola** invece di scoprirla come stack overflow.
+    service_stack: Vec<String>,
     /// Provider di import, interpellati **in ordine**: il primo che riconosce
     /// una sorgente la prende (vedi [`Workspace::import`]). Come per handler e
     /// indici, l'id è lo spazio dati che l'[`HostApi`] concede al provider.
-    imports: Vec<(String, Box<dyn ImportProvider>)>,
+    imports: ProviderTable<(String, Box<dyn ImportProvider>)>,
     /// Provider di export. Non hanno un ordine che conta: una richiesta nomina
     /// una destinazione, e la destinazione ha un proprietario solo.
-    exports: Vec<(String, Box<dyn ExportProvider>)>,
+    exports: ProviderTable<(String, Box<dyn ExportProvider>)>,
     /// View dichiarative registrate, col grado di fiducia di chi le produce.
     /// Ogni albero di UI che entra nell'host passa da qui: è il punto unico in
     /// cui [`UiNode::validate_untrusted`] viene applicato.
-    views: Vec<(String, Trust, Box<dyn ViewProvider>)>,
+    views: ProviderTable<RegisteredView>,
     /// Provider di comandi, in ordine di registrazione. Senza [`Trust`], a
     /// differenza delle view: la fiducia serve dove passa **contenuto attivo**
     /// (`Html`/`WebView`), e da un comando non passa un albero di UI — l'unica
@@ -285,7 +250,7 @@ pub struct Workspace {
     /// comporre — nemmeno quelli di provider diversi dal suo. `invoke` prende
     /// `&self`, quindi condividere il puntatore basta e il prestito esclusivo
     /// del workspace resta libero per l'host.
-    commands: Vec<(String, Arc<dyn CommandProvider>)>,
+    commands: ProviderTable<RegisteredCommand>,
     /// La catena dei comandi in corso, dal più esterno al più interno: serve a
     /// rifiutare una ricorsione **nominandola** (`a → b → a`) invece di
     /// scoprirla come stack overflow. È anche ciò che limita la profondità: i
@@ -305,13 +270,13 @@ pub struct Workspace {
     /// view sia handler trapperebbe), promossa a contratto già in nativo —
     /// vedi il § "Dispatch degli eventi" qui sopra.
     in_provider_call: bool,
-    /// Job richiesti via [`HostApi::spawn_job`], in attesa che l'host li
+    /// Job richiesti via [`HostEvents::spawn_job`], in attesa che l'host li
     /// esegua fuori dal giro sincrono (vedi [`Workspace::take_pending_jobs`]).
     pending_jobs: Vec<(JobId, JobSpec)>,
     /// Contatore per l'assegnazione dei [`JobId`].
     next_job_id: u64,
     /// Il contesto del pannello con il focus, servito alle view da
-    /// [`HostApi::active_context`]. Lo imposta la shell
+    /// [`HostEnv::active_context`]. Lo imposta la shell
     /// ([`set_active_context`](Workspace::set_active_context)); il kernel non
     /// lo deriva né lo inventa — quale nota guarda l'utente, dove ha cliccato
     /// e in che modalità legge sono decisioni dell'app, e il kernel le
@@ -341,6 +306,40 @@ pub struct Workspace {
     next_batch_id: u64,
 }
 
+/// Un provider registrato, con **ciò che ha dichiarato al momento della
+/// registrazione**.
+///
+/// Le spec sono dato di registrazione e non una chiamata al provider, ed è la
+/// metà kernel del §5.5. Prima `view_owner` chiamava `views()` su *ogni*
+/// provider per risolvere un id, e `check_params` la richiamava sul vincitore
+/// per convalidare i parametri: due giri di allocazioni per azione, sul
+/// percorso caldo di ogni render — e con le istanze (decisione 0016) quel
+/// percorso è diventato quello di ogni click. Lo stesso valeva per i comandi,
+/// con la stessa riga.
+///
+/// La domanda che questo risolve non è di prestazioni ma di **forma**: chi
+/// possiede la verità su cosa un provider offre. La risposta è il kernel, dal
+/// momento in cui il provider gliel'ha detta; un provider che cambia idea lo
+/// dichiara ([`Workspace::refresh_specs`]), invece di farlo scoprire a chi
+/// interroga.
+struct RegisteredView {
+    id: String,
+    provider: Box<dyn ViewProvider>,
+    specs: Vec<ViewSpec>,
+    /// Quanto ci si fida di ciò che produce. Sta qui e non fra le spec perché è
+    /// una proprietà di **chi manda**, non di ciò che ha dichiarato: lo stesso
+    /// albero è legittimo da una feature ufficiale e inaccettabile da un plugin
+    /// sandboxato. I comandi non ce l'hanno, e non è una dimenticanza — da un
+    /// comando non passa un albero di UI (vedi il campo `commands`).
+    trust: Trust,
+}
+
+struct RegisteredCommand {
+    id: String,
+    provider: Arc<dyn CommandProvider>,
+    specs: Vec<CommandSpec>,
+}
+
 /// Un lotto aperto: la sua identità e cosa ha toccato.
 struct BatchState {
     id: BatchId,
@@ -358,22 +357,25 @@ struct BatchState {
 impl Workspace {
     /// Crea un workspace su una radice con un registry di provider già popolato.
     pub fn new(root: impl AsRef<Utf8Path>, registry: FormatRegistry) -> Self {
+        // Il registry è condiviso con l'indice del kernel invece che copiato:
+        // "quali estensioni sono documenti" è una domanda sola (vedi
+        // `CoreIndex::registry`).
+        let registry = Arc::new(registry);
         Workspace {
             vault: Vault::open(root),
-            registry,
+            registry: Arc::clone(&registry),
             syntax: SyntaxRegistry::new(),
             renderers: RendererRegistry::new(),
-            metas: HashMap::new(),
-            tags: TagCounts::default(),
-            graph: LinkGraph::default(),
-            graph_update: GraphUpdate::default(),
             bus: EventBus::new(),
-            handlers: Vec::new(),
-            indexes: Vec::new(),
-            imports: Vec::new(),
-            exports: Vec::new(),
-            views: Vec::new(),
-            commands: Vec::new(),
+            handlers: ProviderTable::new(),
+            indexes: Indexes::new(registry),
+            plugins: PluginRegistry::new(),
+            services: ProviderTable::new(),
+            service_stack: Vec::new(),
+            imports: ProviderTable::new(),
+            exports: ProviderTable::new(),
+            views: ProviderTable::new(),
+            commands: ProviderTable::new(),
             command_stack: Vec::new(),
             pending: VecDeque::new(),
             dispatching: false,
@@ -389,11 +391,11 @@ impl Workspace {
 
     /// Sceglie la strategia di aggiornamento del grafo (default: incrementale).
     pub fn set_graph_update(&mut self, mode: GraphUpdate) {
-        self.graph_update = mode;
+        self.indexes.core.graph_update = mode;
     }
 
     pub fn graph_update(&self) -> GraphUpdate {
-        self.graph_update
+        self.indexes.core.graph_update
     }
 
     pub fn bus(&self) -> &EventBus {
@@ -404,20 +406,209 @@ impl Workspace {
         self.vault.root()
     }
 
-    /// Registra un [`EventHandler`] (fidato: le feature ufficiali) sotto un id.
-    /// I plugin di terzi passeranno dal registry dei plugin (M4/M5), che
-    /// applica permessi e confine di fiducia prima di arrivare qui.
+    // --- il registro dei plugin (§7.3, §7.4, §7.6) --------------------------
+    //
+    // Chi registra qualcosa si **dichiara** prima. Non è burocrazia: è la sola
+    // forma in cui l'host sa di chi siano le capacità che sta prestando, e in
+    // cui un nome ha un proprietario invece di essere il primo arrivato.
+
+    /// Dichiara un plugin: id, versione, versione di ABI, permessi, fiducia.
     ///
-    /// `id` è l'identità del plugin: determina lo spazio dello storage
-    /// persistente che l'[`HostApi`] gli concede
-    /// (`.fubmd-data/plugins/<id>/`). Deve essere un nome semplice, senza
-    /// separatori di path.
+    /// Va **prima** di ogni `register_*` che nomini quell'id. Un id non
+    /// dichiarato non è un plugin creato al volo: è un errore, e la ragione è
+    /// la stessa per cui [`Trust::default`] è il grado più restrittivo fra
+    /// quelli che girano — ciò che si ottiene dimenticandosi di dichiarare non
+    /// può essere più di ciò che si ottiene dichiarando.
+    ///
+    /// Il [`Trust`] non sta nel manifest e non ci starà mai: è ciò che l'host
+    /// pensa del plugin, non ciò che il plugin dice di sé.
+    pub fn register_plugin(
+        &mut self,
+        manifest: PluginManifest,
+        trust: Trust,
+    ) -> std::result::Result<(), RegistryError> {
+        // I servizi che offre sono nomi, e valgono la regola del §7.4: o è il
+        // proprio id, o è dentro di esso.
+        let owner = match trust {
+            Trust::Core => fubmd_abi::rules::ids::Owner::Core,
+            _ => fubmd_abi::rules::ids::Owner::Plugin(&manifest.id),
+        };
+        for service in &manifest.provides {
+            fubmd_abi::rules::ids::check(service, owner).map_err(RegistryError::Namespace)?;
+            if let Some(incumbent) = self.plugins.provider_of(service) {
+                return Err(RegistryError::Claimed {
+                    kind: RegistrationKind::Service,
+                    id: service.clone(),
+                    incumbent: incumbent.to_string(),
+                    challenger: manifest.id.clone(),
+                });
+            }
+        }
+        // E i requisiti devono essere **già offerti**: chi dipende da ciò che
+        // non c'è non si dichiara affatto (§7.5). Ne segue che l'ordine di
+        // dichiarazione dev'essere topologico, e a M5 è il caricatore a
+        // ordinarlo — il kernel non riordina ciò che gli si passa, dice che non
+        // sta in piedi.
+        let missing = self.plugins.missing_requirements(&manifest);
+        if !missing.is_empty() {
+            return Err(RegistryError::MissingRequirement {
+                plugin: manifest.id.clone(),
+                requires: missing,
+            });
+        }
+        self.plugins.declare(manifest, trust)
+    }
+
+    /// Registra chi **offre** i servizi che il suo manifest dichiara (§7.5).
+    ///
+    /// I `ns` non si passano qui: sono già nel manifest, e sono già stati
+    /// verificati alla dichiarazione. Registrare un provider per un plugin che
+    /// non offre niente è un errore che nomina la dimenticanza — è quasi certo
+    /// che manchi il `provides`, non che il provider sia di troppo.
+    pub fn register_service_provider(
+        &mut self,
+        plugin: impl Into<String>,
+        provider: Box<dyn ServiceProvider>,
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        let provides = self
+            .plugins
+            .get(&plugin)
+            .map(|e| e.manifest.provides.clone())
+            .ok_or_else(|| RegistryError::UnknownPlugin(plugin.clone()))?;
+        if provides.is_empty() {
+            return Err(RegistryError::NothingProvided(plugin));
+        }
+        self.plugins
+            .record(&plugin, RegistrationKind::Service, &provides);
+        self.services.push((plugin, Arc::from(provider)));
+        Ok(())
+    }
+
+    /// Chiama un servizio offerto da un plugin (§7.5).
+    ///
+    /// Chi esegue gira con le **proprie** capacità: un servizio non presta i
+    /// suoi permessi a chi lo chiama, e chi lo chiama non presta i propri a
+    /// lui. È la differenza fra una superficie fra pari e una scala per
+    /// scavalcare i permessi.
+    ///
+    /// Nessuno lo offre → [`PluginError::Unserved`], che è distinguibile da
+    /// «chi lo offre ha fallito»: è la stessa distinzione del canale dati
+    /// (decisione 0019), e serve a chi disegna per scegliere fra «installa il
+    /// plugin» e «qualcosa è andato storto».
+    pub fn call_service(
+        &mut self,
+        service: &str,
+        method: &str,
+        args: serde_json::Value,
+    ) -> std::result::Result<serde_json::Value, PluginError> {
+        let owner = self
+            .plugins
+            .provider_of(service)
+            .ok_or_else(|| {
+                PluginError::Unserved(format!("nessun plugin offre il servizio `{service}`"))
+            })?
+            .to_string();
+        let at = self
+            .services
+            .position(|(id, _)| *id == owner)
+            .ok_or_else(|| {
+                PluginError::Unserved(format!(
+                    "`{owner}` dichiara `{service}` e non ha registrato chi lo serve"
+                ))
+            })?;
+
+        // Il giro. Come per i comandi (decisione 0013), un servizio che rientra
+        // su sé stesso non è una profondità da limitare con un numero: è un
+        // errore di chi lo ha scritto, e l'unica risposta utile lo nomina.
+        if self.service_stack.iter().any(|s| s == service) {
+            let mut giro = self.service_stack.clone();
+            giro.push(service.to_string());
+            return Err(PluginError::BadArgs(format!(
+                "un servizio non può chiamare sé stesso: {}",
+                giro.join(" → ")
+            )));
+        }
+
+        let provider = Arc::clone(&self.services[at].1);
+        self.service_stack.push(service.to_string());
+        let out = self.with_provider_call(|ws| {
+            let mut host = ws.host_for(&owner, InvokeMode::Apply);
+            provider.call(service, method, args, &mut host)
+        });
+        self.service_stack.pop();
+        self.dispatch_pending();
+        out
+    }
+
+    /// Dichiara una **feature ufficiale** di questo repo: [`Trust::Core`] e i
+    /// permessi di [`PluginPermissions::core`].
+    ///
+    /// È zucchero su [`register_plugin`](Workspace::register_plugin) e non un
+    /// secondo percorso: passa dallo stesso registro, con lo stesso manifest,
+    /// e prende gli stessi rifiuti. Se fosse un percorso privilegiato, il §7.3
+    /// sarebbe applicato solo a chi non esiste ancora.
+    pub fn register_core_feature(
+        &mut self,
+        id: &str,
+        name: &str,
+    ) -> std::result::Result<(), RegistryError> {
+        self.register_plugin(PluginManifest::core(id, name), Trust::Core)
+    }
+
+    /// Questo plugin può nominare questo id? La regola del §7.4, per chi non
+    /// passa da una registrazione.
+    ///
+    /// Serve al topic di un [`Event::Custom`], che è l'unico nome del contratto
+    /// senza un momento di registrazione in cui verificarlo: si controlla
+    /// quando lo si emette.
+    pub(crate) fn owns_name(
+        &self,
+        plugin: &str,
+        id: &str,
+    ) -> std::result::Result<(), fubmd_abi::rules::ids::IdFault> {
+        let owner = match self.plugins.trust_of(plugin) {
+            Some(Trust::Core) => fubmd_abi::rules::ids::Owner::Core,
+            _ => fubmd_abi::rules::ids::Owner::Plugin(plugin),
+        };
+        fubmd_abi::rules::ids::check(id, owner)
+    }
+
+    /// L'inventario di ciò che è **attivo** (§7.6): chi è registrato, con quale
+    /// manifest, quale fiducia, quali permessi, e cosa ha registrato.
+    ///
+    /// È ciò che fa sparire `VaultInfo.versioning: bool` — un booleano per
+    /// feature dentro un record IPC, che con i moduli del 21.2 sarebbero
+    /// diventati venti booleani, ognuno una modifica al record, al mirror e
+    /// alla fixture.
+    pub fn plugins(&self) -> Vec<PluginInfo> {
+        self.plugins.iter().map(PluginInfo::of).collect()
+    }
+
+    /// Il grado di fiducia di un plugin dichiarato.
+    pub fn trust_of(&self, plugin: &str) -> Option<Trust> {
+        self.plugins.trust_of(plugin)
+    }
+
+    /// Registra un [`EventHandler`] per conto di un plugin dichiarato.
+    ///
+    /// `plugin` è l'identità di chi lo offre: determina lo spazio dello storage
+    /// persistente che l'`HostApi` gli concede (`.fubmd-data/plugins/<id>/`) e
+    /// **i permessi con cui girerà**. Un handler non nomina niente di suo, e
+    /// quindi non ha id da far collidere: l'unico nome in gioco è quello del
+    /// plugin.
     pub fn register_event_handler(
         &mut self,
-        id: impl Into<String>,
+        plugin: impl Into<String>,
         handler: Box<dyn EventHandler>,
-    ) {
-        self.handlers.push((id.into(), handler));
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        self.plugins
+            .admit(&plugin, RegistrationKind::EventHandler, &[])?;
+        self.plugins
+            .record(&plugin, RegistrationKind::EventHandler, &[]);
+        self.handlers.push((plugin, handler));
+        Ok(())
     }
 
     /// Presta un [`HostApi`] intestato a un plugin, per la durata di una
@@ -427,19 +618,52 @@ impl Workspace {
     /// dispatch: l'app apre lo store delle versioni e legge una versione con le
     /// stesse capacità che l'handler usa dentro `handle`, e non con `std::fs`.
     /// A M4 è anche il modo in cui il registry guiderà `Plugin::activate`.
+    ///
+    /// Le capacità sono **quelle del plugin**, non quelle del chiamante: un id
+    /// che nessuno ha dichiarato riceve un host che nega tutto, dicendo perché.
     pub fn with_host<R>(&mut self, plugin: &str, f: impl FnOnce(&mut dyn HostApi) -> R) -> R {
         // Anche questa è una "chiamata di provider" ai fini della consegna:
         // ciò che `f` emette arriva agli handler quando `f` è tornata.
         let result = self.with_provider_call(|ws| {
-            let mut host = KernelHost {
-                ws,
-                plugin,
-                mode: InvokeMode::Apply,
-            };
+            let mut host = ws.host_for(plugin, InvokeMode::Apply);
             f(&mut host)
         });
         self.dispatch_pending();
         result
+    }
+
+    /// L'host di **lettura** intestato a un plugin, con la stessa politica di
+    /// [`host_for`](Workspace::host_for) davanti.
+    ///
+    /// Non è un `KernelHost` con meno capacità: è un tipo che le altre non le
+    /// ha (§7.1), e prende `&self` perché una lettura gira sotto prestito
+    /// condiviso del workspace.
+    pub(crate) fn read_host_for<'a>(&'a self, plugin: &'a str) -> Guard<ReadHost<'a>, Granted> {
+        Guard::new(ReadHost { ws: self, plugin }, self.plugins.granted(plugin))
+    }
+
+    /// **Il punto di applicazione** (§7.3): un host intestato a un plugin, con
+    /// davanti la politica che i suoi permessi e la sua fiducia compongono.
+    ///
+    /// Ogni prestito passa di qui. Prima ne passava nessuno: `KernelHost`
+    /// portava `plugin: &str` e `mode`, e nient'altro — non sapeva di chi
+    /// fossero le capacità che stava prestando, quindi non poteva negarne
+    /// nessuna.
+    pub(crate) fn host_for<'a>(
+        &'a mut self,
+        plugin: &'a str,
+        mode: InvokeMode,
+    ) -> Guard<KernelHost<'a>, Granted> {
+        // La politica si prende **prima**: dopo, `self` è prestato all'host.
+        let granted = self.plugins.granted(plugin);
+        Guard::new(
+            KernelHost {
+                ws: self,
+                plugin,
+                mode,
+            },
+            granted,
+        )
     }
 
     /// Registra un [`IndexProvider`] sotto un id. Va fatto **prima** di
@@ -451,9 +675,10 @@ impl Workspace {
     /// già visto. Prima di questo momento non può avere ricordi, e dopo il
     /// primo `on_document_indexed` sarebbe troppo tardi per averli.
     ///
-    /// L'errore di attivazione arriva al chiamante ma l'indice resta
-    /// registrato: un indice che non ha ritrovato la propria memoria
-    /// reindicizza tutto, che è lento, non sbagliato.
+    /// I due esiti sono **diversi**, e li distingue chi chiama: un conflitto di
+    /// rotte vuol dire che l'indice non è registrato affatto; un errore di
+    /// attivazione che è registrato ma non ha ritrovato la propria memoria —
+    /// reindicizzerà tutto, che è lento, non sbagliato.
     ///
     /// `id` è un nome semplice, senza separatori di path: determina lo spazio
     /// dati (`.fubmd-data/plugins/<id>/`), come per gli event handler.
@@ -461,24 +686,73 @@ impl Workspace {
     /// [`reindex`]: Workspace::reindex
     pub fn register_index_provider(
         &mut self,
-        id: impl Into<String>,
+        plugin: impl Into<String>,
+        index: Box<dyn IndexProvider>,
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        // I `ns` delle query custom sono nomi in uno spazio condiviso, e la
+        // regola del §7.4 vale per loro come per gli id di view: chi rivendica
+        // `acme:tasks` deve essere `acme`. Le rotte del contratto invece non
+        // sono nomi di nessuno — chi le rivendica non le nomina, le serve — e il
+        // loro conflitto lo vede la tabella delle rotte.
+        let namespaces = plugins::custom_namespaces(&index.routes());
+        self.plugins
+            .admit(&plugin, RegistrationKind::Index, &namespaces)?;
+        self.indexes
+            .declare(&plugin, index.as_ref())
+            .map_err(RegistryError::Route)?;
+        self.plugins
+            .record(&plugin, RegistrationKind::Index, &namespaces);
+        self.activate_index(plugin, index)
+    }
+
+    /// Registra un indice **sostituendo** chi rivendicava le stesse famiglie di
+    /// domande.
+    ///
+    /// È l'operazione che il dispatch per tentativi faceva senza dirlo — vinceva
+    /// chi si era registrato prima, e non c'era modo di accorgersene — e che
+    /// adesso si chiede per nome. È anche il modo in cui l'indice del kernel si
+    /// scavalca: `Backlinks`, `Tags` e gli altri non sono più un ramo prima del
+    /// ciclo, sono rotte come le altre.
+    pub fn replace_index_provider(
+        &mut self,
+        plugin: impl Into<String>,
+        index: Box<dyn IndexProvider>,
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        let namespaces = plugins::custom_namespaces(&index.routes());
+        // Sostituire non scavalca la regola dei nomi: si prende il posto di chi
+        // c'era, non il suo namespace. E il permesso si chiede **prima** di
+        // togliere la riga di chi c'era, o un rifiuto lascerebbe la rotta ancora
+        // servita e l'inventario a dire che non è di nessuno.
+        self.plugins
+            .admit_replacing(&plugin, RegistrationKind::Index, &namespaces)?;
+        self.plugins.forget(RegistrationKind::Index, &namespaces);
+        self.indexes.declare_replacing(index.as_ref());
+        self.plugins
+            .record(&plugin, RegistrationKind::Index, &namespaces);
+        self.activate_index(plugin, index)
+    }
+
+    /// La registrazione **è** l'attivazione: l'indice riceve subito un
+    /// [`HostApi`] intestato al proprio id e ricarica da `data_*` ciò che ha già
+    /// visto. Prima di questo momento non può avere ricordi, e dopo il primo
+    /// `on_document_indexed` sarebbe troppo tardi per averli.
+    fn activate_index(
+        &mut self,
+        id: String,
         mut index: Box<dyn IndexProvider>,
-    ) -> std::result::Result<(), PluginError> {
-        let id = id.into();
+    ) -> std::result::Result<(), RegistryError> {
         // `index` è ancora una variabile locale: prestare `&mut self` all'host
         // qui non alias niente. `activate` è una chiamata a un provider come
         // le altre: il dispatch resta rimandato a chiamata tornata.
         let activated = self.with_provider_call(|ws| {
-            let mut host = KernelHost {
-                ws,
-                plugin: &id,
-                mode: InvokeMode::Apply,
-            };
+            let mut host = ws.host_for(&id, InvokeMode::Apply);
             index.activate(&mut host)
         });
-        self.indexes.push((id, index));
+        self.indexes.providers.push((id, index));
         self.dispatch_pending();
-        activated
+        activated.map_err(RegistryError::Activate)
     }
 
     /// Riparsa tutti i documenti del vault, ricostruisce il grafo e allinea
@@ -499,21 +773,19 @@ impl Workspace {
             let model = self.parse(&id, &src)?;
             models.push((id, model));
         }
-        self.metas.clear();
-        self.tags.clear();
-        for (id, model) in models {
-            for (_, index) in self.indexes.iter_mut() {
-                index.on_document_indexed(&model);
-            }
-            self.tags.upsert(&id, &model.tags);
-            self.metas.insert(id, DocMeta::from(model));
+        self.indexes.core.clear();
+        for (_, model) in &models {
+            self.indexes.on_document_indexed(model);
         }
-        self.rebuild_graph();
+        drop(models);
+        // L'apertura ricostruisce il grafo in blocco anche in modalità
+        // incrementale: gli `upsert` uno per uno l'hanno già costruito, ma la
+        // risoluzione dei wikilink dipende dall'insieme intero (un alias
+        // dichiarato dall'ultima nota vale anche per la prima).
+        self.indexes.core.rebuild_graph();
 
         let ids: Vec<DocId> = self.documents();
-        for (_, index) in self.indexes.iter_mut() {
-            index.reconcile(&ids);
-        }
+        self.indexes.reconcile(&ids);
         // Gli errori di flush non fanno fallire l'apertura del vault: un
         // indice è stato derivato, il vault è la verità (M4: notifica).
         let _ = self.flush_indexes();
@@ -531,10 +803,32 @@ impl Workspace {
     }
 
     /// Elenco ordinato dei documenti indicizzati.
+    ///
+    /// L'ordine non si impone più a ogni chiamata: la cache dei metadati è
+    /// ordinata per costruzione (§5.5). Chi ne vuole una **finestra** non passa
+    /// di qui ma da [`VaultRead::list_documents`], che non materializza il resto.
     pub fn documents(&self) -> Vec<DocId> {
-        let mut ids: Vec<DocId> = self.metas.keys().cloned().collect();
-        ids.sort();
-        ids
+        self.indexes.core.documents()
+    }
+
+    /// Una finestra sui documenti indicizzati, col conto di quanti sono.
+    pub fn documents_page(&self, page: Option<Page>) -> Paged<DocId> {
+        let total = self.indexes.core.metas.len() as u32;
+        let Some(page) = page else {
+            return Paged::all(self.indexes.core.documents());
+        };
+        Paged {
+            items: self
+                .indexes
+                .core
+                .ids()
+                .skip(page.offset as usize)
+                .take(page.limit as usize)
+                .cloned()
+                .collect(),
+            offset: page.offset,
+            total,
+        }
     }
 
     /// Le estensioni che i provider registrati riconoscono (minuscole, senza
@@ -637,17 +931,10 @@ impl Workspace {
         // stessa verità, nessun canale che può perdere pezzi per strada. E la
         // vedono ADESSO, sul modello intero: è l'unico momento in cui corpo e
         // testo esistono — la cache tiene i soli metadati.
-        for (_, index) in self.indexes.iter_mut() {
-            index.on_document_indexed(&model);
-        }
-        self.tags.upsert(id, &model.tags);
-        if self.graph_update == GraphUpdate::Incremental {
-            self.graph.upsert(&model);
-        }
-        self.metas.insert(id.clone(), DocMeta::from(model));
-        if self.graph_update == GraphUpdate::FullRebuild {
+        self.indexes.on_document_indexed(&model);
+        if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
             // Il rebuild legge la cache: va aggiornata prima.
-            self.rebuild_graph();
+            self.indexes.core.rebuild_graph();
         }
         // Il sorgente sotto la selezione è cambiato: gli offset pubblicati
         // dalla shell erano di un altro testo. La shell ne ripubblicherà uno
@@ -685,7 +972,7 @@ impl Workspace {
             Ok(true)
         } else {
             self.as_actor(Actor::Watcher, |ws| {
-                let existed = ws.metas.contains_key(&id);
+                let existed = ws.indexes.core.metas.contains_key(&id);
                 ws.remove_document(&id);
                 Ok(existed)
             })
@@ -694,17 +981,13 @@ impl Workspace {
 
     /// Rimuove un documento (usato dal file watcher su cancellazione).
     pub fn remove_document(&mut self, id: &DocId) {
-        if self.metas.remove(id).is_some() {
+        if self.indexes.core.contains(id) {
             // La nota con il focus non esiste più: `active_context` non deve
             // continuare a nominarla alle view (né tenerne una selezione).
             self.invalidate_context(id, ContextChange::Gone);
-            self.tags.remove(id);
-            match self.graph_update {
-                GraphUpdate::Incremental => self.graph.remove(id),
-                GraphUpdate::FullRebuild => self.rebuild_graph(),
-            }
-            for (_, index) in self.indexes.iter_mut() {
-                index.on_document_removed(id);
+            self.indexes.on_document_removed(id);
+            if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
+                self.indexes.core.rebuild_graph();
             }
             self.emit_event(Event::DocumentRemoved { id: id.clone() });
             self.emit_event(Event::IndexUpdated);
@@ -778,8 +1061,8 @@ impl Workspace {
 
     /// Questo path è già di qualcuno? Vale sia l'indicizzato sia ciò che sta
     /// sul disco e il workspace non ha ancora visto.
-    fn is_taken(&self, id: &DocId) -> bool {
-        self.metas.contains_key(id) || self.vault.exists(id)
+    pub(crate) fn is_taken(&self, id: &DocId) -> bool {
+        self.indexes.core.metas.contains_key(id) || self.vault.exists(id)
     }
 
     /// Il [`DocId`] di una nota che nasce col nome dato: separatori normalizzati
@@ -815,7 +1098,7 @@ impl Workspace {
     ///
     /// [`remove_document`]: Workspace::remove_document
     pub fn delete_document(&mut self, id: &DocId) -> Result<DocId> {
-        if !self.metas.contains_key(id) {
+        if !self.indexes.core.metas.contains_key(id) {
             return Err(KernelError::NotFound(id.to_string()));
         }
         let trashed = self.vault.trash(id)?;
@@ -855,7 +1138,7 @@ impl Workspace {
             Some(to) => valid_doc_id(to.as_str())?,
             None => entry.original,
         };
-        if self.metas.contains_key(&target) || self.vault.exists(&target) {
+        if self.indexes.core.metas.contains_key(&target) || self.vault.exists(&target) {
             return Err(KernelError::AlreadyExists(target.to_string()));
         }
         let ext = extension_of(&target).unwrap_or_default();
@@ -916,7 +1199,7 @@ impl Workspace {
         if from == to {
             return Ok(());
         }
-        if !self.metas.contains_key(from) {
+        if !self.indexes.core.metas.contains_key(from) {
             return Err(KernelError::NotFound(from.to_string()));
         }
         // Rename "case-only" (`nota.md` → `Nota.md`): su un filesystem
@@ -925,7 +1208,7 @@ impl Workspace {
         // omonimo-per-case su filesystem case-sensitive è comunque intercettato
         // da `models` (il vault è l'unica fonte dei DocId, quindi lo conosce).
         let case_only = from.as_str().to_lowercase() == to.as_str().to_lowercase();
-        if self.metas.contains_key(to) || (!case_only && self.vault.exists(to)) {
+        if self.indexes.core.metas.contains_key(to) || (!case_only && self.vault.exists(to)) {
             return Err(KernelError::AlreadyExists(to.to_string()));
         }
         let ext = extension_of(to).unwrap_or_default();
@@ -981,30 +1264,19 @@ impl Workspace {
     /// [`sync_renamed_path`](Workspace::sync_renamed_path) (dove il file lo ha
     /// già spostato qualcun altro).
     fn migrate_identity(&mut self, from: &DocId, to: &DocId, model: DocumentModel) {
-        self.metas.remove(from);
         // La nota aperta segue il rename anche qui: senza, `active_context`
         // risponderebbe col path vecchio e outline/backlink si svuoterebbero
         // fino al prossimo cambio nota. Va fatto nel kernel, non nella shell:
         // vale anche per i rename non innescati da lei.
         self.invalidate_context(from, ContextChange::Renamed(to.clone()));
-        // Per tag e indici il rename è remove+add: l'identità è la chiave, e
-        // la chiave è cambiata. (Chi tiene stato *per-documento* invece migra
-        // la chiave sull'evento `DocumentRenamed`.)
-        self.tags.remove(from);
-        self.tags.upsert(to, &model.tags);
-        for (_, index) in self.indexes.iter_mut() {
-            index.on_document_removed(from);
-        }
-        for (_, index) in self.indexes.iter_mut() {
-            index.on_document_indexed(&model);
-        }
-        if self.graph_update == GraphUpdate::Incremental {
-            self.graph.remove(from);
-            self.graph.upsert(&model);
-        }
-        self.metas.insert(to.clone(), DocMeta::from(model));
-        if self.graph_update == GraphUpdate::FullRebuild {
-            self.rebuild_graph();
+        // Per ogni indice — quello del kernel compreso — il rename è
+        // remove+add: l'identità è la chiave, e la chiave è cambiata. (Chi
+        // tiene stato *per-documento* invece migra la chiave sull'evento
+        // `DocumentRenamed`.)
+        self.indexes.on_document_removed(from);
+        self.indexes.on_document_indexed(&model);
+        if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
+            self.indexes.core.rebuild_graph();
         }
         self.emit_event(Event::DocumentRenamed {
             from: from.clone(),
@@ -1036,7 +1308,7 @@ impl Workspace {
         let from_id = (!self.vault.is_ignored(from))
             .then(|| self.vault.doc_id_for_path(from).ok())
             .flatten()
-            .filter(|id| self.metas.contains_key(id));
+            .filter(|id| self.indexes.core.metas.contains_key(id));
         let Some(from_id) = from_id else {
             // Niente da migrare: al più in `to` è comparso qualcosa.
             return self.sync_path(to);
@@ -1089,17 +1361,19 @@ impl Workspace {
     /// sorgenti del piano — i suoi link uscenti vanno ri-basati sulla cartella
     /// nuova — e non solo quando linka se stesso.
     fn link_rewrite_plan(&self, from: &DocId, to: &DocId) -> Vec<(DocId, EditRequest)> {
-        let from_name = normalize(from.page_name());
-        let from_path = normalize(&strip_ext(from.as_str()));
+        let from_name = resolution_key(from.page_name());
+        let from_path = resolution_key(&strip_ext(from.as_str()));
 
         // Nuovo riferimento: il nome pagina se nessun altro documento lo
         // contende (a quel punto la risoluzione per nome è certa), altrimenti
         // il path senza estensione, che è sempre univoco.
         let to_name = to.page_name();
         let ambiguous = self
+            .indexes
+            .core
             .metas
             .keys()
-            .any(|id| id != from && normalize(id.page_name()) == normalize(to_name));
+            .any(|id| id != from && resolution_key(id.page_name()) == resolution_key(to_name));
         let new_ref = if ambiguous {
             strip_ext(to.as_str())
         } else {
@@ -1107,6 +1381,8 @@ impl Workspace {
         };
 
         let mut sources: BTreeSet<DocId> = self
+            .indexes
+            .core
             .graph
             .backlinks(from)
             .into_iter()
@@ -1122,7 +1398,7 @@ impl Workspace {
 
         let mut plan = Vec::new();
         for src in sources {
-            let Some(meta) = self.metas.get(&src) else {
+            let Some(meta) = self.indexes.core.metas.get(&src) else {
                 continue;
             };
             let Ok(source_text) = self.vault.read(&src) else {
@@ -1140,13 +1416,14 @@ impl Workspace {
                         // Riscrivi solo se il link puntava davvero a `from`
                         // (non a un omonimo) e ci arrivava per nome o per path
                         // — mai per alias.
-                        let key = normalize(page);
+                        let key = resolution_key(page);
                         let by_name = key == from_name;
-                        let by_path = key == from_path || normalize(&strip_ext(&key)) == from_path;
+                        let by_path =
+                            key == from_path || resolution_key(&strip_ext(&key)) == from_path;
                         if !(by_name || by_path) {
                             continue;
                         }
-                        if self.graph.resolve_wiki(page).as_ref() != Some(from) {
+                        if self.indexes.core.graph.resolve_wiki(page).as_ref() != Some(from) {
                             continue;
                         }
                         (page.as_str(), new_ref.clone(), false)
@@ -1156,7 +1433,7 @@ impl Workspace {
                         else {
                             continue;
                         };
-                        let (_, fragment) = pathlink::split_fragment(written);
+                        let (_, fragment) = rules_path::split_fragment(written);
                         let rewritten = format!("{new_target}{fragment}");
                         if rewritten == *written {
                             continue;
@@ -1206,7 +1483,7 @@ impl Workspace {
     /// radice non si muove).
     ///
     /// L'estensione ricompare sempre nel riferimento nuovo, anche se il
-    /// vecchio ne era privo: vedi [`pathlink::relative_ref`].
+    /// vecchio ne era privo: vedi [`fubmd_abi::rules::path::relative_ref`].
     fn rebased_path_link(
         &self,
         from: &DocId,
@@ -1214,13 +1491,13 @@ impl Workspace {
         src: &DocId,
         written: &str,
     ) -> Option<String> {
-        let resolved = self.graph.resolve_path(src, written)?;
+        let resolved = self.indexes.core.graph.resolve_path(src, written)?;
         let source_moves = src == from;
         let target_moves = resolved == *from;
         if !source_moves && !target_moves {
             return None;
         }
-        let (path, _) = pathlink::split_fragment(written);
+        let (path, _) = rules_path::split_fragment(written);
         let from_root = path.trim_start().starts_with('/');
         if from_root {
             if !target_moves {
@@ -1228,11 +1505,11 @@ impl Workspace {
             }
             // Un link dalla radice resta dalla radice: è una scelta di stile
             // di chi scrive, e il rename non è il momento di discuterla.
-            return Some(format!("/{}", pathlink::percent_encode_path(to.as_str())));
+            return Some(format!("/{}", rules_path::percent_encode_path(to.as_str())));
         }
         let src_after = if source_moves { to } else { src };
         let target_after = if target_moves { to } else { &resolved };
-        Some(pathlink::relative_ref(src_after, target_after))
+        Some(rules_path::relative_ref(src_after, target_after))
     }
 
     /// Innesta una sintassi su un provider (§3.1), o dice **perché no**.
@@ -1242,22 +1519,59 @@ impl Workspace {
     /// prima era proprio non avere dove dirlo.
     pub fn register_syntax_rule(
         &mut self,
+        plugin: impl Into<String>,
         rule: Box<dyn SyntaxRule>,
-    ) -> std::result::Result<(), SyntaxConflict> {
-        self.syntax.register(rule)
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        let spec = rule.spec();
+        let id = spec.id;
+        // La regola dei nomi è **una** (§7.4): questa famiglia aveva la
+        // propria — «serve un `ns:nome`», senza sapere di chi — e chiedeva un
+        // namespace anche al core mentre non chiedeva a nessuno che fosse il
+        // *suo*. Adesso passa di qui come le altre.
+        self.plugins
+            .admit(&plugin, RegistrationKind::Syntax, std::slice::from_ref(&id))?;
+        // E vale anche per i `custom_kind` che la regola si impegna a emettere:
+        // sono nomi che entrano nel modello, e senza questa riga un terzo
+        // dichiara `callout` e si fa disegnare dal core. Non passano da `admit`
+        // perché produrre lo stesso kind in due non è una contesa — è come si
+        // scrivono due dialetti della stessa famiglia.
+        self.plugins.check_names(&plugin, &spec.produces)?;
+        self.syntax.register(rule).map_err(RegistryError::Syntax)?;
+        self.plugins
+            .record(&plugin, RegistrationKind::Syntax, std::slice::from_ref(&id));
+        Ok(())
     }
 
     /// Registra chi disegna un `custom_kind` (§3.2).
     ///
-    /// Il [`Trust`] è quello delle view e per la stessa ragione: un
-    /// `CustomRendering::Ui` è un albero di UI, e da chi non è il core il
-    /// contenuto attivo si rifiuta a qualunque profondità.
+    /// Il [`Trust`] è quello del **plugin** e non un parametro di questa
+    /// chiamata: un `CustomRendering::Ui` è un albero di UI, e da chi non è il
+    /// core il contenuto attivo si rifiuta a qualunque profondità — ma *quanto*
+    /// ci si fida di qualcuno è una proprietà sua, non di ogni cosa che
+    /// registra (§7.3).
     pub fn register_custom_renderer(
         &mut self,
-        trust: Trust,
+        plugin: impl Into<String>,
         renderer: Box<dyn CustomRenderer>,
-    ) -> std::result::Result<(), RendererConflict> {
-        self.renderers.register(trust, renderer)
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        let id = renderer.spec().id;
+        self.plugins.admit(
+            &plugin,
+            RegistrationKind::Renderer,
+            std::slice::from_ref(&id),
+        )?;
+        let trust = self.plugins.trust_of(&plugin).unwrap_or_default();
+        self.renderers
+            .register(trust, renderer)
+            .map_err(RegistryError::Renderer)?;
+        self.plugins.record(
+            &plugin,
+            RegistrationKind::Renderer,
+            std::slice::from_ref(&id),
+        );
+        Ok(())
     }
 
     /// I `custom_kind` che qualcuno **produce** e nessuno **disegna**.
@@ -1276,7 +1590,7 @@ impl Workspace {
     }
 
     /// Il modello parsato di un documento (§4.2): la metà kernel di
-    /// [`HostApi::read_model`].
+    /// [`VaultRead::read_model`].
     ///
     /// **Rilegge e riparsa dal disco**, con le regole di sintassi registrate già
     /// applicate — è la stessa catena di `render_preview`, senza il rendering.
@@ -1289,14 +1603,14 @@ impl Workspace {
     /// stessa di `render_preview`: la cache dei metadati **è** l'insieme dei
     /// documenti indicizzati.
     pub fn read_model(&self, id: &DocId) -> Result<DocumentModel> {
-        if !self.metas.contains_key(id) {
+        if !self.indexes.core.metas.contains_key(id) {
             return Err(KernelError::NotFound(id.to_string()));
         }
         self.parse_from_disk(id)
     }
 
     /// Di che formato è un documento, e che sintassi capirebbe (§4.3): la metà
-    /// kernel di [`HostApi::format_of`].
+    /// kernel di [`VaultRead::format_of`].
     ///
     /// Non tocca il disco e non chiede che il documento esista: è una domanda
     /// sull'**estensione**, e il registro dei formati è l'unico che sa
@@ -1329,7 +1643,7 @@ impl Workspace {
     /// per-documento e on demand — è esattamente il tipo di lettura che il disco
     /// serve bene, mentre la cache calda serve le mutazioni.
     pub fn render_preview(&self, id: &DocId) -> Result<RenderedDocument> {
-        if !self.metas.contains_key(id) {
+        if !self.indexes.core.metas.contains_key(id) {
             return Err(KernelError::NotFound(id.to_string()));
         }
         let model = self.parse_from_disk(id)?;
@@ -1359,7 +1673,7 @@ impl Workspace {
         let id = self
             .resolve_link(page)
             .ok_or_else(|| KernelError::NotFound(page.to_string()))?;
-        if !self.metas.contains_key(&id) {
+        if !self.indexes.core.metas.contains_key(&id) {
             return Err(KernelError::NotFound(id.to_string()));
         }
         // Come `render_preview`: il corpo si riparsa dal disco on demand.
@@ -1384,17 +1698,17 @@ impl Workspace {
 
     /// Backlink verso un documento.
     pub fn backlinks(&self, id: &DocId) -> Vec<BacklinkRef> {
-        self.graph.backlinks(id)
+        self.indexes.core.graph.backlinks(id)
     }
 
     /// Link uscenti risolti da un documento.
     pub fn outgoing(&self, id: &DocId) -> Vec<DocId> {
-        self.graph.outgoing(id)
+        self.indexes.core.graph.outgoing(id)
     }
 
     /// Risolve il nome di un wikilink a un documento esistente.
     pub fn resolve_link(&self, page: &str) -> Option<DocId> {
-        self.graph.resolve_wiki(page)
+        self.indexes.core.graph.resolve_wiki(page)
     }
 
     // --- sessione ----------------------------------------------------------
@@ -1405,7 +1719,7 @@ impl Workspace {
     ///
     /// Lo chiama la shell a ogni cambio di nota, di selezione o di modalità. È
     /// l'unico modo di scrivere il contesto: le view lo **leggono** via
-    /// [`HostApi::active_context`], nessuno lo scrive dall'interno del
+    /// [`HostEnv::active_context`], nessuno lo scrive dall'interno del
     /// contratto — vedi il campo [`Workspace::context`].
     ///
     /// Il conto di *cosa* ridisegnare sta qui e non nella shell perché la
@@ -1478,108 +1792,43 @@ impl Workspace {
 
     // --- indici -----------------------------------------------------------
 
-    /// Interroga gli indici.
+    /// Interroga il canale dati.
     ///
-    /// Una buona metà delle query **non passa dai provider**: le serve il
-    /// kernel, perché di quel dato è già l'unica fonte di verità. I backlink e
-    /// il grafo stanno nel [`LinkGraph`] (conosce le regole di risoluzione dei
-    /// wikilink e le ambiguità dell'intero vault); outline e proprietà stanno
-    /// nei metadati parsati che il kernel tiene in cache; la salute del vault è
-    /// un'interrogazione sugli stessi due. Duplicarli in un indice creerebbe una
-    /// seconda verità che può divergere dalla prima — e per una view sarebbe
-    /// comunque irraggiungibile, perché un `FormatProvider` un plugin non ce
-    /// l'ha.
+    /// **Un percorso di dispatch solo.** Prima erano due e mezzo: sette varianti
+    /// su nove le serviva il kernel con un `return` anticipato, e le altre due
+    /// giravano su tutti gli indici registrati in ordine finché uno non
+    /// rispondeva `BadArgs`. Adesso chi serve cosa è dichiarato
+    /// ([`QueryRoute`](fubmd_abi::traits::QueryRoute)), le risposte del kernel
+    /// sono un indice registrato per primo, e ciò che nessuno serve torna come
+    /// [`PluginError::Unserved`] invece che come l'errore dell'ultimo
+    /// interpellato.
     ///
-    /// Tutto il resto va ai provider registrati, in ordine di registrazione:
-    /// vince il primo che non risponde [`PluginError::BadArgs`], che è per
-    /// contratto il modo di dire "non è roba mia" (vedi
-    /// [`IndexQuery::Custom`]). Se nessuno la riconosce, l'errore dell'ultimo
-    /// interpellato arriva al chiamante.
+    /// Chi compone la risposta quando la domanda ha foglie di proprietari
+    /// diversi è il pianificatore (vedi [`crate::index::plan`]).
     pub fn query_index(&self, query: IndexQuery) -> std::result::Result<IndexResult, PluginError> {
-        match &query {
-            IndexQuery::Backlinks { target, page } => {
-                return Ok(IndexResult::Backlinks(Paged::window(
-                    self.graph.backlinks(target),
-                    *page,
-                )));
-            }
-            IndexQuery::Outline { doc } => {
-                let outline = self
-                    .metas
-                    .get(doc)
-                    .map(|m| m.outline.clone())
-                    .unwrap_or_default();
-                return Ok(IndexResult::Outline(outline));
-            }
-            IndexQuery::Tags { page } => {
-                // Da struttura incrementale ([`TagCounts`]): niente O(vault)
-                // a ogni interrogazione — e il pannello interroga a ogni
-                // `IndexUpdated`, cioè a ogni salvataggio.
-                return Ok(IndexResult::Tags(Paged::window(
-                    self.tags.snapshot(),
-                    *page,
-                )));
-            }
-            IndexQuery::Neighbors {
-                doc,
-                direction,
-                depth,
-                page,
-            } => {
-                return Ok(IndexResult::Neighbors(Paged::window(
-                    self.graph.neighbors(doc, *direction, *depth),
-                    *page,
-                )));
-            }
-            IndexQuery::Properties {
-                filter,
-                sort,
-                select,
-                page,
-            } => {
-                let rows = properties::query(
-                    self.metas.iter().map(|(id, m)| (id, &m.frontmatter)),
-                    filter,
-                    sort.as_ref(),
-                    select,
-                );
-                return Ok(IndexResult::Properties(Paged::window(rows, *page)));
-            }
-            IndexQuery::PropertyValues { key, filter, page } => {
-                let facets = properties::facets(
-                    self.metas.iter().map(|(id, m)| (id, &m.frontmatter)),
-                    key,
-                    filter,
-                );
-                return Ok(IndexResult::PropertyValues(Paged::window(facets, *page)));
-            }
-            IndexQuery::VaultHealth { check, page } => {
-                // In ordine di `DocId`: la cache è una mappa hash, e una
-                // risposta paginata che cambiasse ordine a ogni chiamata
-                // ripeterebbe e salterebbe righe fra una pagina e l'altra.
-                let mut ids: Vec<&DocId> = self.metas.keys().collect();
-                ids.sort();
-                let issues = health::run(
-                    *check,
-                    ids.into_iter()
-                        .map(|id| (id, self.metas[id].links.as_slice())),
-                    &self.graph,
-                    &self.registry.all_extensions(),
-                );
-                return Ok(IndexResult::VaultHealth(Paged::window(issues, *page)));
-            }
-            IndexQuery::FullText { .. } | IndexQuery::Custom { .. } => {}
-        }
-        let mut last = Err(PluginError::BadArgs(
-            "nessun IndexProvider registrato".to_string(),
-        ));
-        for (_, index) in &self.indexes {
-            match index.query(query.clone()) {
-                Err(PluginError::BadArgs(msg)) => last = Err(PluginError::BadArgs(msg)),
-                other => return other,
-            }
-        }
-        last
+        self.indexes.query(query)
+    }
+
+    /// Chi risponderebbe a questa domanda, e come: il piano.
+    ///
+    /// Serve a due cose che valgono adesso — **provare** il routing invece di
+    /// descriverlo, e dire in un messaggio chi avrebbe dovuto rispondere. Non è
+    /// l'explain plan di 9.2, che è una superficie con altri clienti.
+    pub fn query_plan(&self, query: &IndexQuery) -> QueryPlan {
+        self.indexes.plan_of(query)
+    }
+
+    /// Le rotte dichiarate: chi serve cosa, oggi, in questo montaggio.
+    ///
+    /// Non attraversa il contratto — l'inventario di ciò che è attivo è il §7.6
+    /// — ma è ciò che rende il routing ispezionabile invece che descritto.
+    pub fn query_routes(&self) -> Vec<(QueryRoute, String)> {
+        self.indexes
+            .routes
+            .declared()
+            .into_iter()
+            .map(|(route, target)| (route, self.indexes.name_of(target)))
+            .collect()
     }
 
     /// Porta gli indici a un punto di consistenza (vedi
@@ -1595,26 +1844,19 @@ impl Workspace {
     /// Gli indici escono dal workspace per la durata delle chiamate, così
     /// l'host può prestare `&mut Workspace` senza aliasing.
     pub fn flush_indexes(&mut self) -> Vec<PluginError> {
-        let mut indexes = std::mem::take(&mut self.indexes);
-        let mut errors = Vec::new();
-        self.with_provider_call(|ws| {
-            for (id, index) in indexes.iter_mut() {
-                let mut host = KernelHost {
-                    ws,
-                    plugin: id,
-                    mode: InvokeMode::Apply,
-                };
-                if let Err(e) = index.flush(&mut host) {
-                    errors.push(e);
+        let errors = self.lend(
+            |ws| &mut ws.indexes.providers,
+            |ws, indexes| {
+                let mut errors = Vec::new();
+                for (id, index) in indexes.iter_mut() {
+                    let mut host = ws.host_for(id, InvokeMode::Apply);
+                    if let Err(e) = index.flush(&mut host) {
+                        errors.push(e);
+                    }
                 }
-            }
-        });
-        // Indici registrati *durante* il flush si accodano in fondo (simmetria
-        // con `deliver_to_handlers`: nessun percorso può perdere una
-        // registrazione solo perché è arrivata nel momento sbagliato).
-        let registered_meanwhile = std::mem::take(&mut self.indexes);
-        self.indexes = indexes;
-        self.indexes.extend(registered_meanwhile);
+                errors
+            },
+        );
         // Ciò che i flush hanno emesso si consegna a chiamate tornate, non
         // dentro il frame di un provider.
         self.dispatch_pending();
@@ -1630,16 +1872,134 @@ impl Workspace {
     /// determina lo spazio dati che l'[`HostApi`] gli concede.
     pub fn register_view_provider(
         &mut self,
-        id: impl Into<String>,
-        trust: Trust,
+        plugin: impl Into<String>,
         provider: Box<dyn ViewProvider>,
-    ) {
-        self.views.push((id.into(), trust, provider));
+    ) -> std::result::Result<(), RegistryError> {
+        self.mount_views(plugin.into(), provider, false)
+    }
+
+    /// Registra un `ViewProvider` **sostituendo** chi possedeva gli stessi id
+    /// di view.
+    ///
+    /// È la stessa disciplina delle rotte (decisione 0019) e del registro dei
+    /// formati (decisione 0017), portata all'ultima famiglia che risolveva un
+    /// id per tentativi: sostituire resta possibile, ma **si chiede per nome**
+    /// invece di succedere a chi si registra per primo.
+    pub fn replace_view_provider(
+        &mut self,
+        plugin: impl Into<String>,
+        provider: Box<dyn ViewProvider>,
+    ) -> std::result::Result<(), RegistryError> {
+        self.mount_views(plugin.into(), provider, true)
+    }
+
+    fn mount_views(
+        &mut self,
+        plugin: String,
+        provider: Box<dyn ViewProvider>,
+        replacing: bool,
+    ) -> std::result::Result<(), RegistryError> {
+        let specs = provider.views();
+        let ids: Vec<String> = specs.iter().map(|s| s.id.clone()).collect();
+        // Il permesso **prima** di togliere chi c'era: una sostituzione ha due
+        // effetti, e un rifiuto in mezzo lascerebbe il primo fatto e il secondo
+        // no — cioè una view del core cancellata da chi non poteva nemmeno
+        // nominarla, con in mano un errore che dice «non è registrato».
+        if replacing {
+            self.plugins
+                .admit_replacing(&plugin, RegistrationKind::View, &ids)?;
+            self.plugins.forget(RegistrationKind::View, &ids);
+            self.views
+                .retain(|v| !v.specs.iter().any(|s| ids.contains(&s.id)));
+        } else {
+            self.plugins.admit(&plugin, RegistrationKind::View, &ids)?;
+        }
+        // Il grado di fiducia è quello del plugin: era un parametro di questa
+        // sola registrazione, ed è la ragione per cui un `IndexProvider` di
+        // terzi avrebbe ricevuto ogni documento del vault senza che nessuno gli
+        // avesse dato un grado (§7.3).
+        let trust = self.plugins.trust_of(&plugin).unwrap_or_default();
+        self.plugins.record(&plugin, RegistrationKind::View, &ids);
+        self.views.push(RegisteredView {
+            id: plugin,
+            specs,
+            provider,
+            trust,
+        });
+        Ok(())
+    }
+
+    /// Rilegge ciò che un provider dichiara: view e comandi.
+    ///
+    /// È l'altra metà di «le spec sono dato di registrazione»: il kernel tiene
+    /// la verità, e chi cambia idea **lo dice**. Non è una capacità
+    /// dell'[`HostApi`] e non attraversa il contratto, per la regola della
+    /// decisione 0013 — una capacità entra quando la chiede un cliente vero, e
+    /// oggi nessun provider cambia il proprio elenco a runtime. Il giorno che
+    /// succederà (un plugin che registra una view per ogni database aperto) è un
+    /// metodo additivo, e questa è la sua metà kernel già in piedi.
+    ///
+    /// **Cambiare idea non scavalca la regola dei nomi** (§7.4): i nomi nuovi
+    /// passano dallo stesso varco della registrazione, e quelli che erano già
+    /// suoi non sono una contesa con sé stesso. Era l'ultimo modo di aggirarla —
+    /// registrarsi con un id ammissibile e poi dichiararne un altro — e valeva
+    /// anche per l'inventario, che restava a raccontare la registrazione invece
+    /// dello stato.
+    ///
+    /// Un rifiuto non cambia niente: le due famiglie si convalidano **prima**
+    /// che l'una o l'altra si muova.
+    pub fn refresh_specs(&mut self, id: &str) -> std::result::Result<(), RegistryError> {
+        // Le spec si chiedono una volta sola, anche qui: chiederle per
+        // convalidarle e poi di nuovo per tenerle sarebbe due risposte diverse
+        // dalla stessa domanda, che è precisamente ciò che questo metodo esiste
+        // per evitare.
+        let views: Vec<(usize, Vec<ViewSpec>)> = self
+            .views
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.id == id)
+            .map(|(at, v)| (at, v.provider.views()))
+            .collect();
+        let commands: Vec<(usize, Vec<CommandSpec>)> = self
+            .commands
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.id == id)
+            .map(|(at, c)| (at, c.provider.commands()))
+            .collect();
+
+        let view_ids: Vec<String> = views
+            .iter()
+            .flat_map(|(_, specs)| specs.iter().map(|s| s.id.clone()))
+            .collect();
+        let command_ids: Vec<String> = commands
+            .iter()
+            .flat_map(|(_, specs)| specs.iter().map(|s| s.id.clone()))
+            .collect();
+
+        self.plugins
+            .admit_refreshing(id, RegistrationKind::View, &view_ids)?;
+        self.plugins
+            .admit_refreshing(id, RegistrationKind::Command, &command_ids)?;
+
+        for (at, specs) in views {
+            self.views[at].specs = specs;
+        }
+        for (at, specs) in commands {
+            self.commands[at].specs = specs;
+        }
+        self.plugins.resettle(id, RegistrationKind::View, &view_ids);
+        self.plugins
+            .resettle(id, RegistrationKind::Command, &command_ids);
+        Ok(())
     }
 
     /// Le view offerte dai provider registrati, in ordine di registrazione.
     pub fn views(&self) -> Vec<ViewSpec> {
-        self.views.iter().flat_map(|(_, _, p)| p.views()).collect()
+        self.views
+            .iter()
+            .flat_map(|r| r.specs.iter().cloned())
+            .collect()
     }
 
     /// Rende una view e restituisce il suo albero di UI.
@@ -1661,23 +2021,26 @@ impl Workspace {
     /// confinata ai callback in scrittura (vedi il doc di `HostApi`).
     pub fn render_view(&self, instance: &ViewInstance) -> std::result::Result<UiNode, PluginError> {
         let at = self.view_owner(&instance.view)?;
-        let (id, trust, provider) = &self.views[at];
+        let registered = &self.views[at];
         self.check_params(at, instance)?;
-        let host = ReadHost {
-            ws: self,
-            plugin: id,
-        };
-        let tree = provider.render_view(instance, &host)?;
-        guard_ui(*trust, &tree)?;
+        // Anche il percorso di lettura passa dal punto di applicazione: un
+        // provider senza `read_vault` non legge il vault **mentre disegna** più
+        // di quanto lo legga da un'azione. Che il guard qui avvolga un
+        // `ReadHost` invece di un `KernelHost` non cambia niente per la
+        // politica — è la stessa, e non sa cosa ci sia sotto.
+        let host = self.read_host_for(&registered.id);
+        let tree = registered.provider.render_view(instance, &host)?;
+        guard_ui(registered.trust, &tree)?;
         Ok(tree)
     }
 
     /// Consegna un'azione della UI al provider della view e restituisce il suo
-    /// aggiornamento. L'albero eventualmente contenuto in
-    /// [`ViewUpdate::Replace`] passa dalla stessa validazione di
-    /// [`render_view`](Workspace::render_view): un provider non fidato non può
-    /// iniettare contenuto attivo *in risposta a un click* invece che al
-    /// rendering.
+    /// aggiornamento. Ogni albero che l'aggiornamento porta con sé —
+    /// [`ViewUpdate::Replace`] e [`ViewUpdate::Patch`] — passa dalla stessa
+    /// validazione di [`render_view`](Workspace::render_view): un provider non
+    /// fidato non può iniettare contenuto attivo *in risposta a un click*
+    /// invece che al rendering, né per la via stretta invece che per quella
+    /// larga.
     pub fn view_action(
         &mut self,
         instance: &ViewInstance,
@@ -1685,25 +2048,39 @@ impl Workspace {
     ) -> std::result::Result<ViewUpdate, PluginError> {
         let at = self.view_owner(&instance.view)?;
         self.check_params(at, instance)?;
-        let mut views = std::mem::take(&mut self.views);
-        // Il flag rimanda il dispatch: se il provider scrive via `HostApi`
+        // Prima del `take`: dopo, il registro è vuoto.
+        let trust = self.views[at].trust;
+        // Il prestito rimanda il dispatch: se il provider scrive via `HostApi`
         // dentro `on_action`, gli handler NON girano nel suo frame — girano
         // nel `dispatch_pending` qui sotto, a chiamata tornata. Senza, un
         // plugin che è sia view sia handler (il caso versioning) sarebbe
         // rientrato nella propria istanza: in nativo funziona, a M5 trappa.
-        let (updated, trust) = self.with_provider_call(|ws| {
-            let (id, trust, provider) = &mut views[at];
-            let mut host = KernelHost {
-                ws,
-                plugin: id,
-                mode: InvokeMode::Apply,
-            };
-            (provider.on_action(instance, action, &mut host), *trust)
-        });
-        self.restore_views(views);
+        let updated = self.lend(
+            |ws| &mut ws.views,
+            |ws, views| {
+                let registered = &mut views[at];
+                let mut host = ws.host_for(&registered.id, InvokeMode::Apply);
+                registered.provider.on_action(instance, action, &mut host)
+            },
+        );
         let update = updated?;
-        if let ViewUpdate::Replace { root } = &update {
-            guard_ui(trust, root)?;
+        // **Ogni** albero che l'aggiornamento porta con sé, non solo quello di
+        // `Replace`: una `Patch` è un nodo che entra nella webview come gli
+        // altri, ed è più piccola solo nella dimensione. Il `match` è esaustivo
+        // di proposito — è la stessa lezione di `UiNode::children`, che elencava
+        // a mano i contenitori che c'erano: una variante nuova che portasse un
+        // nodo deve rompere la compilazione qui, non passare in silenzio.
+        let albero = match &update {
+            ViewUpdate::Replace { root } => Some(root),
+            ViewUpdate::Patch { node, .. } => Some(node),
+            ViewUpdate::None
+            | ViewUpdate::Navigate { .. }
+            | ViewUpdate::Reveal { .. }
+            | ViewUpdate::RunSearch { .. }
+            | ViewUpdate::Custom { .. } => None,
+        };
+        if let Some(albero) = albero {
+            guard_ui(trust, albero)?;
         }
         // Gli eventi accodati durante `on_action` arrivano ADESSO, dopo che la
         // chiamata del provider è tornata: è il contratto di consegna.
@@ -1722,10 +2099,9 @@ impl Workspace {
         at: usize,
         instance: &ViewInstance,
     ) -> std::result::Result<(), PluginError> {
-        let (_, _, provider) = &self.views[at];
-        let spec = provider
-            .views()
-            .into_iter()
+        let spec = self.views[at]
+            .specs
+            .iter()
             .find(|spec| spec.id == instance.view)
             .ok_or_else(|| PluginError::UnknownView(instance.view.clone()))?;
         spec.validate_params(&instance.params)
@@ -1734,17 +2110,8 @@ impl Workspace {
     /// Chi possiede una view, per posizione. `UnknownView` se nessuno.
     fn view_owner(&self, view: &str) -> std::result::Result<usize, PluginError> {
         self.views
-            .iter()
-            .position(|(_, _, p)| p.views().iter().any(|spec| spec.id == view))
+            .position(|r| r.specs.iter().any(|spec| spec.id == view))
             .ok_or_else(|| PluginError::UnknownView(view.to_string()))
-    }
-
-    /// Rimette i provider al loro posto, in coda a quelli registrati nel
-    /// frattempo (simmetria con `deliver_to_handlers` e `flush_indexes`).
-    fn restore_views(&mut self, views: Vec<(String, Trust, Box<dyn ViewProvider>)>) {
-        let registered_meanwhile = std::mem::take(&mut self.views);
-        self.views = views;
-        self.views.extend(registered_meanwhile);
     }
 
     // --- comandi -----------------------------------------------------------
@@ -1760,13 +2127,25 @@ impl Workspace {
     /// compaiono e in cui si risolve un id conteso.
     pub fn register_command_provider(
         &mut self,
-        id: impl Into<String>,
+        plugin: impl Into<String>,
         provider: Box<dyn CommandProvider>,
-    ) {
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        let specs = provider.commands();
+        let ids: Vec<String> = specs.iter().map(|s| s.id.clone()).collect();
+        self.plugins
+            .admit(&plugin, RegistrationKind::Command, &ids)?;
+        self.plugins
+            .record(&plugin, RegistrationKind::Command, &ids);
         // La firma resta `Box` — è quella degli altri `register_*`, e chi
         // registra non deve sapere perché qui dentro serve un `Arc` (decisione 0013:
         // `run_command` rientra nel registro mentre il registro è in uso).
-        self.commands.push((id.into(), Arc::from(provider)));
+        self.commands.push(RegisteredCommand {
+            id: plugin,
+            specs,
+            provider: Arc::from(provider),
+        });
+        Ok(())
     }
 
     /// I comandi offerti dai provider registrati, in ordine di registrazione.
@@ -1778,7 +2157,7 @@ impl Workspace {
     pub fn commands(&self) -> Vec<CommandSpec> {
         self.commands
             .iter()
-            .flat_map(|(_, p)| p.commands())
+            .flat_map(|r| r.specs.iter().cloned())
             .collect()
     }
 
@@ -1834,7 +2213,7 @@ impl Workspace {
     }
 
     /// L'invocazione **annidata**: quella di
-    /// [`HostApi::run_command`](fubmd_abi::traits::HostApi::run_command).
+    /// [`HostCommands::run_command`](fubmd_abi::traits::HostCommands::run_command).
     ///
     /// Differisce da [`invoke_command`](Workspace::invoke_command) per le due
     /// cose che non fa, ed è lì che sta la semantica della decisione 0013:
@@ -1851,8 +2230,8 @@ impl Workspace {
     ///
     /// Il **modo** invece non è un parametro di questa funzione per caso: lo
     /// passa l'host, che è l'unico a sapere in che modo sta girando chi
-    /// invoca. Vedi `KernelHost::mode` e `ReadOnlyHost::run_command`.
-    fn invoke_command_nested(
+    /// invoca. Vedi `KernelHost::mode` e la politica `ReadOnly`.
+    pub(crate) fn invoke_command_nested(
         &mut self,
         command: &str,
         args: serde_json::Value,
@@ -1869,11 +2248,11 @@ impl Workspace {
     ) -> std::result::Result<CommandOutcome, PluginError> {
         let at = self.command_owner(command)?;
         let spec = self.commands[at]
-            .1
-            .commands()
-            .into_iter()
+            .specs
+            .iter()
             .find(|s| s.id == command)
-            .expect("il proprietario è stato trovato dichiarando questo comando");
+            .expect("il proprietario è stato trovato dichiarando questo comando")
+            .clone();
         spec.validate_args(&args)?;
 
         // Il giro (decisione 0013). Un comando che rientra su sé stesso non è una
@@ -1892,15 +2271,12 @@ impl Workspace {
         // il campo `commands`). È ciò che permette a `run_command` di trovare
         // gli altri comandi — e anche gli altri comandi dello stesso provider —
         // mentre questo è in corso.
-        let (owner, provider) = self.commands[at].clone();
+        let owner = self.commands[at].id.clone();
+        let provider = Arc::clone(&self.commands[at].provider);
         self.command_stack.push(command.to_string());
         let outcome = if spec.scope.writes && mode == InvokeMode::Apply {
             self.with_provider_call(|ws| {
-                let mut host = KernelHost {
-                    ws,
-                    plugin: &owner,
-                    mode,
-                };
+                let mut host = ws.host_for(&owner, mode);
                 provider.invoke(command, args, mode, &mut host)
             })
         } else {
@@ -1909,11 +2285,21 @@ impl Workspace {
             } else {
                 "il comando si è dichiarato di sola lettura"
             };
-            let mut host = ReadOnlyHost {
-                ws: self,
-                plugin: &owner,
-                why,
-            };
+            // Il rifiuto è un wrapper (§7.1): la politica dice quali famiglie
+            // servire, e l'host sottostante gira in simulazione — così una
+            // macro simulata compone i piani dei suoi passi invece di
+            // rispondere `permission-denied` a ogni riga.
+            // Due politiche insieme: quella del plugin e quella del divieto.
+            // È la combinatoria del §7.3 senza un tipo per combinazione.
+            let granted = self.plugins.granted(&owner);
+            let mut host = Guard::new(
+                KernelHost {
+                    ws: self,
+                    plugin: &owner,
+                    mode: InvokeMode::DryRun,
+                },
+                (ReadOnly { why }, granted),
+            );
             provider.invoke(command, args, mode, &mut host)
         };
         self.command_stack.pop();
@@ -1932,8 +2318,7 @@ impl Workspace {
     /// Chi possiede un comando, per posizione. `UnknownCommand` se nessuno.
     fn command_owner(&self, command: &str) -> std::result::Result<usize, PluginError> {
         self.commands
-            .iter()
-            .position(|(_, p)| p.commands().iter().any(|spec| spec.id == command))
+            .position(|r| r.specs.iter().any(|spec| spec.id == command))
             .ok_or_else(|| PluginError::UnknownCommand(command.to_string()))
     }
 
@@ -1948,13 +2333,34 @@ impl Workspace {
     ///
     /// Come per gli altri provider, `id` è un nome semplice e determina lo
     /// spazio dati (`.fubmd-data/plugins/<id>/`).
-    pub fn register_import_provider(&mut self, id: impl Into<String>, p: Box<dyn ImportProvider>) {
-        self.imports.push((id.into(), p));
+    pub fn register_import_provider(
+        &mut self,
+        plugin: impl Into<String>,
+        p: Box<dyn ImportProvider>,
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        self.plugins.admit(&plugin, RegistrationKind::Import, &[])?;
+        self.plugins.record(&plugin, RegistrationKind::Import, &[]);
+        self.imports.push((plugin, p));
+        Ok(())
     }
 
-    /// Registra un [`ExportProvider`] sotto un id.
-    pub fn register_export_provider(&mut self, id: impl Into<String>, p: Box<dyn ExportProvider>) {
-        self.exports.push((id.into(), p));
+    /// Registra un [`ExportProvider`] per conto di un plugin dichiarato.
+    ///
+    /// Gli id delle **destinazioni** (`markdown.files`) sono nomi in uno spazio
+    /// condiviso: valgono la regola del §7.4 e il conflitto, come per le view.
+    pub fn register_export_provider(
+        &mut self,
+        plugin: impl Into<String>,
+        p: Box<dyn ExportProvider>,
+    ) -> std::result::Result<(), RegistryError> {
+        let plugin = plugin.into();
+        let ids: Vec<String> = p.targets().into_iter().map(|t| t.id).collect();
+        self.plugins
+            .admit(&plugin, RegistrationKind::Export, &ids)?;
+        self.plugins.record(&plugin, RegistrationKind::Export, &ids);
+        self.exports.push((plugin, p));
+        Ok(())
     }
 
     /// Fa entrare una sorgente esterna nel vault, col **primo** provider
@@ -1988,22 +2394,16 @@ impl Workspace {
                     source.name
                 ))
             })?;
-        // Stessa disciplina di `view_action`: i provider escono dal workspace
-        // per la durata della chiamata (così `KernelHost` può prestare
-        // `&mut Workspace`), e chi si registra nel frattempo si accoda in fondo.
-        let mut imports = std::mem::take(&mut self.imports);
-        let report = self.with_provider_call(|ws| {
-            let (id, provider) = &mut imports[at];
-            let mut host = KernelHost {
-                ws,
-                plugin: id,
-                mode: InvokeMode::Apply,
-            };
-            provider.import(source, request, &mut host)
-        });
-        let registered_meanwhile = std::mem::take(&mut self.imports);
-        self.imports = imports;
-        self.imports.extend(registered_meanwhile);
+        // La stessa disciplina di tutti gli altri, e non più una quarta copia:
+        // vedi `Workspace::lend`.
+        let report = self.lend(
+            |ws| &mut ws.imports,
+            |ws, imports| {
+                let (id, provider) = &mut imports[at];
+                let mut host = ws.host_for(id, InvokeMode::Apply);
+                provider.import(source, request, &mut host)
+            },
+        );
         self.dispatch_pending();
         report
     }
@@ -2035,10 +2435,7 @@ impl Workspace {
                     request.target
                 ))
             })?;
-        let host = ReadHost {
-            ws: self,
-            plugin: id,
-        };
+        let host = self.read_host_for(id);
         provider.export(request, &host)
     }
 
@@ -2052,7 +2449,7 @@ impl Workspace {
     /// economia: un secondo posto da cui emettere sarebbe un posto da cui uscire
     /// senza origine o fuori dal lotto, e un evento non attribuito è
     /// indistinguibile da uno attribuito male.
-    fn emit_event(&mut self, event: Event) {
+    pub(crate) fn emit_event(&mut self, event: Event) {
         // Dentro un lotto `index-updated` non esce: N copie di un evento senza
         // payload dicono quanto ne dice una, e alla chiusura il `batch-ended`
         // dice quella e in più *quali* documenti. È l'unico evento che il lotto
@@ -2223,6 +2620,36 @@ impl Workspace {
         self.dispatching = false;
     }
 
+    /// **Presta i provider di una tabella per la durata di una chiamata**: la
+    /// disciplina di consegna, scritta una volta sola (§7.2).
+    ///
+    /// Estrae le voci dal workspace (l'host presta `&mut Workspace`, e un
+    /// provider che vi restasse dentro sarebbe un alias), chiama `f` col flag
+    /// `in_provider_call` alzato — così ciò che il provider emette arriva agli
+    /// handler *dopo* che la sua chiamata è tornata — e rimette le voci al loro
+    /// posto, in coda a quelle registrate nel frattempo.
+    ///
+    /// Erano tre copie (`deliver_to_handlers`, `flush_indexes`, `view_action`)
+    /// e ognuna delle tre poteva sbagliare l'ultimo passo in silenzio. Il
+    /// drenaggio della coda **non** è qui: `deliver_to_handlers` gira già
+    /// dentro un dispatch, e gli altri due devono drenare dopo aver finito il
+    /// proprio lavoro (validare un albero, raccogliere gli errori).
+    ///
+    /// `field` è un puntatore a funzione e non una chiusura perché deve poter
+    /// essere richiamato **due volte** su `self` — prima per svuotare, poi per
+    /// ripristinare — e una chiusura che catturasse `&mut self` non lo
+    /// permetterebbe.
+    fn lend<T, R>(
+        &mut self,
+        field: fn(&mut Self) -> &mut ProviderTable<T>,
+        f: impl FnOnce(&mut Self, &mut [T]) -> R,
+    ) -> R {
+        let mut lent = field(self).take();
+        let out = self.with_provider_call(|ws| f(ws, &mut lent));
+        field(self).restore(lent);
+        out
+    }
+
     /// Esegue `f` col flag `in_provider_call` alzato: qualunque
     /// `dispatch_pending` innescato dentro `f` (un provider che scrive via
     /// `HostApi`) viene rimandato. Chi chiama è responsabile di drenare la
@@ -2245,40 +2672,49 @@ impl Workspace {
     /// contabilità privata. L'origine dell'evento che sta *ricevendo* è un'altra
     /// cosa e sta nel [`Notice`], dove il plugin la legge.
     fn deliver_to_handlers(&mut self, notice: &Notice) {
-        let mut handlers = std::mem::take(&mut self.handlers);
-        self.with_provider_call(|ws| {
-            for (id, handler) in handlers.iter_mut() {
-                if !handler.subscribed().contains(notice.kind()) {
-                    continue;
+        self.lend(
+            |ws| &mut ws.handlers,
+            |ws, handlers| {
+                for (id, handler) in handlers.iter_mut() {
+                    if !handler.subscribed().contains(notice.kind()) {
+                        continue;
+                    }
+                    let attore = Actor::Plugin { id: id.clone() };
+                    ws.as_actor(attore, |ws| {
+                        let mut host = ws.host_for(id, InvokeMode::Apply);
+                        // L'errore di un handler non deve far fallire
+                        // l'operazione che ha emesso l'evento: si ignora
+                        // (M4: log/notifica).
+                        let _ = handler.handle(notice, &mut host);
+                    });
                 }
-                let attore = Actor::Plugin { id: id.clone() };
-                ws.as_actor(attore, |ws| {
-                    let mut host = KernelHost {
-                        ws,
-                        plugin: id,
-                        mode: InvokeMode::Apply,
-                    };
-                    // L'errore di un handler non deve far fallire l'operazione
-                    // che ha emesso l'evento: si ignora (M4: log/notifica).
-                    let _ = handler.handle(notice, &mut host);
-                });
-            }
-        });
-        // Handler registrati *durante* il dispatch si accodano in fondo.
-        let registered_meanwhile = std::mem::take(&mut self.handlers);
-        self.handlers = handlers;
-        self.handlers.extend(registered_meanwhile);
+            },
+        );
     }
 
     // --- job (lavoro lungo, fuori dal giro sincrono) -----------------------
 
-    /// Preleva i job richiesti dai provider via [`HostApi::spawn_job`].
+    /// Preleva i job richiesti dai provider via [`HostEvents::spawn_job`].
     ///
     /// Il kernel è sincrono e non possiede thread: chi li possiede (l'app, o
     /// il registry dei plugin a M4/M5) drena questa coda, esegue ogni job
     /// **fuori** dal lock del workspace (`Plugin::run_job`, a M5 su
     /// un'istanza separata del componente) e riconsegna l'esito con
     /// [`Workspace::complete_job`].
+    /// Accoda un job richiesto via
+    /// [`HostEvents::spawn_job`](fubmd_abi::traits::HostEvents::spawn_job) e ne
+    /// restituisce l'identità.
+    ///
+    /// Sta qui e non nell'host perché il contatore è del workspace: un host è
+    /// un prestito per la durata di una chiamata, e un'identità che si conta
+    /// dentro un prestito ricomincerebbe da capo a ogni prestito.
+    pub(crate) fn enqueue_job(&mut self, spec: JobSpec) -> JobId {
+        let id = JobId(self.next_job_id);
+        self.next_job_id += 1;
+        self.pending_jobs.push((id, spec));
+        id
+    }
+
     pub fn take_pending_jobs(&mut self) -> Vec<(JobId, JobSpec)> {
         std::mem::take(&mut self.pending_jobs)
     }
@@ -2349,10 +2785,6 @@ impl Workspace {
             .ok_or(KernelError::NoProvider(ext))
     }
 
-    fn rebuild_graph(&mut self) {
-        self.graph = LinkGraph::build(self.metas.values());
-    }
-
     // --- storage persistente dei plugin ------------------------------------
 
     /// La radice dello spazio dati di un plugin, **come cartella del
@@ -2374,7 +2806,7 @@ impl Workspace {
     }
 
     /// La radice dello spazio dati di un plugin.
-    fn plugin_data_root(&self, plugin: &str) -> Utf8PathBuf {
+    pub(crate) fn plugin_data_root(&self, plugin: &str) -> Utf8PathBuf {
         self.vault
             .root()
             .join(DATA_DIR)
@@ -2388,7 +2820,7 @@ impl Workspace {
     /// Il recinto è qui e in nessun altro posto: il plugin nomina blob, non
     /// path del filesystem, e non ha modo di sapere dove sia la radice del
     /// vault. `rel` vuoto è la radice stessa (serve a `data_list`).
-    fn plugin_data_path(
+    pub(crate) fn plugin_data_path(
         &self,
         plugin: &str,
         rel: &str,
@@ -2447,7 +2879,7 @@ pub fn valid_doc_id(name: &str) -> Result<DocId> {
 /// comandi IPC, altro varco. L'errore è `PermissionDenied` e non `BadArgs`
 /// perché è la stessa risposta che `data_*` dà a una risalita — per chi la
 /// riceve, i due recinti si comportano allo stesso modo.
-fn fenced_doc_id(id: &DocId) -> std::result::Result<DocId, PluginError> {
+pub(crate) fn fenced_doc_id(id: &DocId) -> std::result::Result<DocId, PluginError> {
     valid_doc_id(id.as_str()).map_err(|_| {
         PluginError::PermissionDenied(format!(
             "`{id}`: un documento si nomina con un path relativo dentro il vault"
@@ -2463,7 +2895,7 @@ fn fenced_doc_id(id: &DocId) -> std::result::Result<DocId, PluginError> {
 /// Appiattirli su un errore interno lascerebbe quella distinzione a chi legge il
 /// messaggio, cioè a una stringa italiana — che è il debito del §12.2, non un
 /// posto dove aggiungerne.
-fn plugin_error(e: KernelError) -> PluginError {
+pub(crate) fn plugin_error(e: KernelError) -> PluginError {
     match e {
         KernelError::Stale(doc) => PluginError::Conflict(doc),
         KernelError::BadEdit { doc, why } => PluginError::BadArgs(format!("{doc}: {why}")),
@@ -2497,7 +2929,7 @@ fn is_safe_component(name: &str) -> bool {
 }
 
 /// Elenca ricorsivamente i file sotto `dir`, come path relativi a `root`.
-fn collect_data_files(root: &Utf8Path, dir: &Utf8Path, out: &mut Vec<String>) {
+pub(crate) fn collect_data_files(root: &Utf8Path, dir: &Utf8Path, out: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         // Una cartella che non c'è è una lista vuota, non un errore: chi
         // interroga uno storage vuoto non sta sbagliando niente.
@@ -2515,595 +2947,15 @@ fn collect_data_files(root: &Utf8Path, dir: &Utf8Path, out: &mut Vec<String>) {
     }
 }
 
-/// L'[`HostApi`] del kernel per gli handler fidati: chiamate dirette, costo
-/// zero. È qui (in un solo punto) che a M4 si innesteranno i permessi dei
-/// plugin — vedi `docs/architecture/plugin-boundary.md`.
-struct KernelHost<'a> {
-    ws: &'a mut Workspace,
-    /// Chi sta usando queste capacità: determina lo spazio dati `data_*`.
-    plugin: &'a str,
-    /// In che modo sta girando chi ha in mano questo host.
-    ///
-    /// Serve a una capacità sola — [`HostApi::run_command`] — ed è ciò che
-    /// impedisce a una simulazione di diventare reale invocando qualcuno. Fuori
-    /// dal percorso dei comandi (dispatch di un evento, azione di una view,
-    /// import) è [`InvokeMode::Apply`], che è la verità: lì non si sta
-    /// simulando niente.
-    mode: InvokeMode,
-}
-
-impl HostApi for KernelHost<'_> {
-    fn read_document(&self, id: &DocId) -> std::result::Result<String, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws
-            .read_source(&id)
-            .map_err(|e| PluginError::Internal(e.to_string()))
-    }
-
-    fn write_document(&mut self, id: &DocId, source: &str) -> std::result::Result<(), PluginError> {
-        // Il recinto del vault, sul confine dei plugin e in un punto solo. Fino
-        // alla decisione 0006 l'unico input esterno che diventava un `DocId` arrivava dai
-        // comandi IPC, che lo sanitizzano; un `ImportProvider` invece nomina i
-        // documenti a partire dal **nome di una sorgente**, cioè da una stringa
-        // che l'utente non ha scritto (un'entrata di zip, un campo di JSON).
-        // `../../.ssh/authorized_keys` non è un `DocId` fantasma: è una
-        // scrittura fuori dal vault.
-        let id = fenced_doc_id(id)?;
-        self.ws
-            .write_document(&id, source)
-            .map_err(|e| PluginError::Internal(e.to_string()))
-    }
-
-    fn document_revision(&self, id: &DocId) -> std::result::Result<Revision, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws.document_revision(&id).map_err(plugin_error)
-    }
-
-    fn apply_edit(
-        &mut self,
-        id: &DocId,
-        request: EditRequest,
-    ) -> std::result::Result<EditReport, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws.apply_edit(&id, request).map_err(plugin_error)
-    }
-
-    fn list_documents(&self) -> std::result::Result<Vec<DocId>, PluginError> {
-        Ok(self.ws.documents())
-    }
-
-    fn free_name(&self, id: &DocId) -> DocId {
-        self.ws.free_name(id)
-    }
-
-    fn read_model(&self, id: &DocId) -> std::result::Result<DocumentModel, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws.read_model(&id).map_err(plugin_error)
-    }
-
-    fn format_of(&self, id: &DocId) -> Option<DocumentFormat> {
-        // Nessun recinto da applicare: non si legge niente, e un id che esce dal
-        // vault non ha comunque un formato da dichiarare — l'estensione di un
-        // path che non nomina un documento è una domanda senza risposta, non un
-        // varco.
-        self.ws.format_of(id)
-    }
-
-    fn create_document(
-        &mut self,
-        id: &DocId,
-        source: &str,
-    ) -> std::result::Result<(), PluginError> {
-        let id = fenced_doc_id(id)?;
-        // Il rifiuto È la capacità: `write_document` qui sopra sovrascrive, e
-        // se questa facesse lo stesso non ci sarebbe motivo di averla.
-        if self.ws.is_taken(&id) {
-            return Err(plugin_error(KernelError::AlreadyExists(id.to_string())));
-        }
-        self.ws.write_document(&id, source).map_err(plugin_error)?;
-        Ok(())
-    }
-
-    fn rename_document(
-        &mut self,
-        from: &DocId,
-        to: &DocId,
-    ) -> std::result::Result<(), PluginError> {
-        let from = fenced_doc_id(from)?;
-        let to = fenced_doc_id(to)?;
-        self.ws.rename_document(&from, &to).map_err(plugin_error)
-    }
-
-    fn trash_document(&mut self, id: &DocId) -> std::result::Result<DocId, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws.delete_document(&id).map_err(plugin_error)
-    }
-
-    fn list_trash(&self) -> std::result::Result<Vec<TrashEntry>, PluginError> {
-        self.ws.list_trash().map_err(plugin_error)
-    }
-
-    fn restore_document(
-        &mut self,
-        entry: &DocId,
-        to: Option<DocId>,
-    ) -> std::result::Result<DocId, PluginError> {
-        // `entry` nomina un file **dentro** `.trash/`, non un documento del
-        // vault: il recinto che vale qui è quello del cestino, e lo applica
-        // `restore_from_trash` cercando la voce fra quelle che esistono — un id
-        // che non è nel cestino è `NotFound`, non un path da spazzolare. Il
-        // `to`, che invece atterra nel vault, lo valida il kernel.
-        self.ws.restore_from_trash(entry, to).map_err(plugin_error)
-    }
-
-    fn empty_trash(&mut self) -> std::result::Result<u64, PluginError> {
-        self.ws
-            .empty_trash()
-            .map(|n| n as u64)
-            .map_err(plugin_error)
-    }
-
-    fn emit(&mut self, event: Event) {
-        self.ws.emit_event(event);
-    }
-
-    fn spawn_job(&mut self, spec: JobSpec) -> std::result::Result<JobId, PluginError> {
-        let id = JobId(self.ws.next_job_id);
-        self.ws.next_job_id += 1;
-        self.ws.pending_jobs.push((id, spec));
-        Ok(id)
-    }
-
-    fn data_read(&self, path: &str) -> std::result::Result<Option<Vec<u8>>, PluginError> {
-        let path = self.data_blob(path)?;
-        match std::fs::read(&path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            // Mancare non è un errore: chi legge uno store vuoto lo scopre così.
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(PluginError::Internal(format!("{path}: {e}"))),
-        }
-    }
-
-    fn data_write(&mut self, path: &str, bytes: &[u8]) -> std::result::Result<(), PluginError> {
-        let path = self.data_blob(path)?;
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| PluginError::Internal(format!("{parent}: {e}")))?;
-        }
-        std::fs::write(&path, bytes).map_err(|e| PluginError::Internal(format!("{path}: {e}")))
-    }
-
-    fn data_remove(&mut self, path: &str) -> std::result::Result<(), PluginError> {
-        let path = self.data_blob(path)?;
-        match std::fs::remove_file(&path) {
-            Ok(()) => Ok(()),
-            // Idempotente: cancellare ciò che non c'è è già il risultato voluto.
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(PluginError::Internal(format!("{path}: {e}"))),
-        }
-    }
-
-    fn data_list(&self, prefix: &str) -> std::result::Result<Vec<String>, PluginError> {
-        let root = self.ws.plugin_data_root(self.plugin);
-        let dir = self.ws.plugin_data_path(self.plugin, prefix)?;
-        let mut out = Vec::new();
-        collect_data_files(&root, &dir, &mut out);
-        out.sort_unstable();
-        Ok(out)
-    }
-
-    fn now_unix_millis(&self) -> u64 {
-        crate::time::now_unix_millis()
-    }
-
-    fn query_index(&self, query: IndexQuery) -> std::result::Result<IndexResult, PluginError> {
-        // Stesso dispatch di `Workspace::query_index`: i backlink li serve il
-        // grafo, il resto i provider registrati. Una view vede esattamente ciò
-        // che vedrebbe il kernel, e sotto lo stesso prestito condiviso.
-        self.ws.query_index(query)
-    }
-
-    fn active_context(&self) -> Option<ViewContext> {
-        self.ws.active_context().cloned()
-    }
-
-    fn run_command(
-        &mut self,
-        command: &str,
-        args: serde_json::Value,
-    ) -> std::result::Result<CommandOutcome, PluginError> {
-        // Il modo è quello dell'host, non della chiamata: vedi `mode`.
-        self.ws.invoke_command_nested(command, args, self.mode)
-    }
-}
-
-/// L'[`HostApi`] del percorso di **lettura** ([`Workspace::render_view`]):
-/// presta `&Workspace`, non `&mut`.
-///
-/// Esiste perché `render_view` deve poter girare sotto prestito condiviso (è
-/// il carico che il futuro `RwLock` parallelizza), e un [`KernelHost`] è per
-/// costruzione un prestito esclusivo. Le capacità di lettura delegano al
-/// workspace come farebbe `KernelHost`; quelle di **scrittura** prendono
-/// `&mut self`, che da un `&dyn HostApi` — l'unica forma in cui questo host
-/// viene prestato — non è raggiungibile: se un giorno lo diventasse, sarebbe
-/// un bug del kernel, e il panic lo direbbe subito.
-struct ReadHost<'a> {
-    ws: &'a Workspace,
-    plugin: &'a str,
-}
-
-impl ReadHost<'_> {
-    fn read_only(&self) -> ! {
-        unreachable!(
-            "ReadHost: il percorso di render è in sola lettura (&self); \
-             una capacità di scrittura non può arrivare qui"
-        )
-    }
-}
-
-impl HostApi for ReadHost<'_> {
-    fn read_document(&self, id: &DocId) -> std::result::Result<String, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws
-            .read_source(&id)
-            .map_err(|e| PluginError::Internal(e.to_string()))
-    }
-
-    fn write_document(
-        &mut self,
-        _id: &DocId,
-        _source: &str,
-    ) -> std::result::Result<(), PluginError> {
-        self.read_only()
-    }
-
-    /// Leggere una revisione è una lettura: una view che prepara una modifica
-    /// (calcolare gli edit è la parte lunga) può farlo mentre disegna, e
-    /// consegnarla poi da `on_action`, dove l'host sa scrivere.
-    fn document_revision(&self, id: &DocId) -> std::result::Result<Revision, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws.document_revision(&id).map_err(plugin_error)
-    }
-
-    fn apply_edit(
-        &mut self,
-        _id: &DocId,
-        _request: EditRequest,
-    ) -> std::result::Result<EditReport, PluginError> {
-        self.read_only()
-    }
-
-    fn list_documents(&self) -> std::result::Result<Vec<DocId>, PluginError> {
-        Ok(self.ws.documents())
-    }
-
-    fn free_name(&self, id: &DocId) -> DocId {
-        self.ws.free_name(id)
-    }
-
-    /// Il modello è una **lettura**, quindi arriva anche di qui: è ciò che
-    /// permette a una view di guardare la struttura del documento che sta
-    /// disegnando senza chiedere all'app di passargliela.
-    fn read_model(&self, id: &DocId) -> std::result::Result<DocumentModel, PluginError> {
-        let id = fenced_doc_id(id)?;
-        self.ws.read_model(&id).map_err(plugin_error)
-    }
-
-    fn format_of(&self, id: &DocId) -> Option<DocumentFormat> {
-        self.ws.format_of(id)
-    }
-
-    fn create_document(
-        &mut self,
-        _id: &DocId,
-        _source: &str,
-    ) -> std::result::Result<(), PluginError> {
-        self.read_only()
-    }
-
-    fn rename_document(
-        &mut self,
-        _from: &DocId,
-        _to: &DocId,
-    ) -> std::result::Result<(), PluginError> {
-        self.read_only()
-    }
-
-    fn trash_document(&mut self, _id: &DocId) -> std::result::Result<DocId, PluginError> {
-        self.read_only()
-    }
-
-    /// Elencare il cestino è una lettura: un pannello "cestino" è una view, e
-    /// una view disegna dal percorso di render.
-    fn list_trash(&self) -> std::result::Result<Vec<TrashEntry>, PluginError> {
-        self.ws.list_trash().map_err(plugin_error)
-    }
-
-    fn restore_document(
-        &mut self,
-        _entry: &DocId,
-        _to: Option<DocId>,
-    ) -> std::result::Result<DocId, PluginError> {
-        self.read_only()
-    }
-
-    fn empty_trash(&mut self) -> std::result::Result<u64, PluginError> {
-        self.read_only()
-    }
-
-    fn emit(&mut self, _event: Event) {
-        self.read_only()
-    }
-
-    fn spawn_job(&mut self, _spec: JobSpec) -> std::result::Result<JobId, PluginError> {
-        self.read_only()
-    }
-
-    fn data_read(&self, path: &str) -> std::result::Result<Option<Vec<u8>>, PluginError> {
-        if path.is_empty() {
-            return Err(PluginError::BadArgs("nome del blob vuoto".into()));
-        }
-        let path = self.ws.plugin_data_path(self.plugin, path)?;
-        match std::fs::read(&path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(PluginError::Internal(format!("{path}: {e}"))),
-        }
-    }
-
-    fn data_write(&mut self, _path: &str, _bytes: &[u8]) -> std::result::Result<(), PluginError> {
-        self.read_only()
-    }
-
-    fn data_remove(&mut self, _path: &str) -> std::result::Result<(), PluginError> {
-        self.read_only()
-    }
-
-    fn data_list(&self, prefix: &str) -> std::result::Result<Vec<String>, PluginError> {
-        let root = self.ws.plugin_data_root(self.plugin);
-        let dir = self.ws.plugin_data_path(self.plugin, prefix)?;
-        let mut out = Vec::new();
-        collect_data_files(&root, &dir, &mut out);
-        out.sort_unstable();
-        Ok(out)
-    }
-
-    fn now_unix_millis(&self) -> u64 {
-        crate::time::now_unix_millis()
-    }
-
-    fn query_index(&self, query: IndexQuery) -> std::result::Result<IndexResult, PluginError> {
-        self.ws.query_index(query)
-    }
-
-    fn active_context(&self) -> Option<ViewContext> {
-        self.ws.active_context().cloned()
-    }
-
-    /// Invocare un comando è, potenzialmente, scrivere: anche una simulazione
-    /// chiede al workspace di prestare un host, e da `&Workspace` non si presta
-    /// niente. Un `render_view` che volesse *eseguire* qualcosa sta disegnando
-    /// nel momento sbagliato.
-    fn run_command(
-        &mut self,
-        _command: &str,
-        _args: serde_json::Value,
-    ) -> std::result::Result<CommandOutcome, PluginError> {
-        self.read_only()
-    }
-}
-
-/// L'[`HostApi`] prestato a un comando che **non deve scrivere**: o perché lo
-/// si sta simulando ([`InvokeMode::DryRun`]), o perché si è dichiarato di sola
-/// lettura ([`CommandScope::writes`](fubmd_abi::command::CommandScope::writes)).
-///
-/// È un [`ReadHost`] con l'altra risposta alle capacità di scrittura: là il
-/// percorso di render non può *raggiungerle* (è prestato come `&dyn HostApi`, e
-/// arrivarci sarebbe un bug del kernel, quindi un panic), qui invece un comando
-/// ce le ha davanti e può provarci — e provarci non è un bug del kernel, è il
-/// caso normale di un comando che ha dichiarato una cosa e ne fa un'altra.
-/// La risposta giusta è un errore che dice **perché**, e che chi ha scritto il
-/// comando legge nei propri test.
-///
-/// Senza questa struttura il dry-run sarebbe una convenzione: "per favore non
-/// scrivere quando ti chiedo cosa faresti". Le convenzioni le rispettano i
-/// comandi che si scrivono in questo repo.
-struct ReadOnlyHost<'a> {
-    /// Il prestito è **esclusivo** anche qui, benché nessuna scrittura passi:
-    /// serve a [`HostApi::run_command`], che deve poter far girare un altro
-    /// comando *in simulazione* — e simulare vuol dire chiedere al workspace di
-    /// prestare a sua volta un host. Le letture riducono il prestito a un
-    /// [`ReadHost`] temporaneo, così le loro implementazioni restano una sola.
-    ws: &'a mut Workspace,
-    plugin: &'a str,
-    /// La ragione del divieto, com'è arrivata all'host: finisce nel messaggio.
-    why: &'static str,
-}
-
-impl ReadOnlyHost<'_> {
-    fn denied<T>(&self, what: &str) -> std::result::Result<T, PluginError> {
-        Err(PluginError::PermissionDenied(format!(
-            "{what}: {}",
-            self.why
-        )))
-    }
-
-    /// Le capacità di lettura, delegate a [`ReadHost`]: una lettura è una
-    /// lettura, e averne due implementazioni sarebbe averne due semantiche.
-    fn reading(&self) -> ReadHost<'_> {
-        ReadHost {
-            ws: self.ws,
-            plugin: self.plugin,
-        }
-    }
-}
-
-impl HostApi for ReadOnlyHost<'_> {
-    fn read_document(&self, id: &DocId) -> std::result::Result<String, PluginError> {
-        self.reading().read_document(id)
-    }
-
-    fn write_document(
-        &mut self,
-        id: &DocId,
-        _source: &str,
-    ) -> std::result::Result<(), PluginError> {
-        self.denied(&format!("scrivere `{id}`"))
-    }
-
-    /// Leggere una revisione è una lettura, ed è **la** lettura che serve a un
-    /// dry-run: un piano è fatto di [`EditRequest`] con una base, e la base la
-    /// dà questa capacità.
-    fn document_revision(&self, id: &DocId) -> std::result::Result<Revision, PluginError> {
-        self.reading().document_revision(id)
-    }
-
-    fn apply_edit(
-        &mut self,
-        id: &DocId,
-        _request: EditRequest,
-    ) -> std::result::Result<EditReport, PluginError> {
-        self.denied(&format!("modificare `{id}`"))
-    }
-
-    fn list_documents(&self) -> std::result::Result<Vec<DocId>, PluginError> {
-        self.reading().list_documents()
-    }
-
-    fn free_name(&self, id: &DocId) -> DocId {
-        self.reading().free_name(id)
-    }
-
-    fn read_model(&self, id: &DocId) -> std::result::Result<DocumentModel, PluginError> {
-        self.reading().read_model(id)
-    }
-
-    fn format_of(&self, id: &DocId) -> Option<DocumentFormat> {
-        self.reading().format_of(id)
-    }
-
-    // Le operazioni strutturali della decisione 0013 sono negate qui **tutte**, ed è
-    // l'unico punto del kernel in cui oggi un permesso di scrittura viene
-    // davvero applicato. Il §7.3 non dovrà inventare il varco: dovrà solo
-    // decidere una seconda ragione per attraversarlo.
-
-    fn create_document(
-        &mut self,
-        id: &DocId,
-        _source: &str,
-    ) -> std::result::Result<(), PluginError> {
-        self.denied(&format!("creare `{id}`"))
-    }
-
-    fn rename_document(
-        &mut self,
-        from: &DocId,
-        _to: &DocId,
-    ) -> std::result::Result<(), PluginError> {
-        self.denied(&format!("rinominare `{from}`"))
-    }
-
-    fn trash_document(&mut self, id: &DocId) -> std::result::Result<DocId, PluginError> {
-        self.denied(&format!("cestinare `{id}`"))
-    }
-
-    fn list_trash(&self) -> std::result::Result<Vec<TrashEntry>, PluginError> {
-        self.reading().list_trash()
-    }
-
-    fn restore_document(
-        &mut self,
-        entry: &DocId,
-        _to: Option<DocId>,
-    ) -> std::result::Result<DocId, PluginError> {
-        self.denied(&format!("ripristinare `{entry}`"))
-    }
-
-    fn empty_trash(&mut self) -> std::result::Result<u64, PluginError> {
-        self.denied("svuotare il cestino")
-    }
-
-    fn emit(&mut self, _event: Event) {
-        // L'unica capacità senza esito: un evento che non si può rifiutare si
-        // può solo non emettere. Simulare significa anche non farsi sentire —
-        // un `DocumentChanged` finto farebbe ricaricare l'editor su una
-        // modifica che non è avvenuta.
-    }
-
-    fn spawn_job(&mut self, _spec: JobSpec) -> std::result::Result<JobId, PluginError> {
-        // Un job gira fuori dal giro sincrono e il suo esito rientra come
-        // evento: lanciarlo durante una simulazione è un effetto che la
-        // simulazione non può ritirare.
-        self.denied("lanciare un job")
-    }
-
-    fn data_read(&self, path: &str) -> std::result::Result<Option<Vec<u8>>, PluginError> {
-        self.reading().data_read(path)
-    }
-
-    fn data_write(&mut self, path: &str, _bytes: &[u8]) -> std::result::Result<(), PluginError> {
-        self.denied(&format!("scrivere il blob `{path}`"))
-    }
-
-    fn data_remove(&mut self, path: &str) -> std::result::Result<(), PluginError> {
-        self.denied(&format!("cancellare il blob `{path}`"))
-    }
-
-    fn data_list(&self, prefix: &str) -> std::result::Result<Vec<String>, PluginError> {
-        self.reading().data_list(prefix)
-    }
-
-    fn now_unix_millis(&self) -> u64 {
-        self.reading().now_unix_millis()
-    }
-
-    fn query_index(&self, query: IndexQuery) -> std::result::Result<IndexResult, PluginError> {
-        self.reading().query_index(query)
-    }
-
-    fn active_context(&self) -> Option<ViewContext> {
-        self.reading().active_context()
-    }
-
-    /// Invocare **si può**, ma in simulazione — sempre, qualunque fosse la
-    /// ragione del divieto.
-    ///
-    /// È la scelta che dà un senso al dry-run di una macro: se qui si
-    /// rispondesse `permission-denied`, simulare `vault.archive` non
-    /// direbbe *niente* di ciò che farebbe, perché tutto ciò che fa è invocare
-    /// altri comandi. Forzare il modo invece compone: il piano di una macro è
-    /// l'unione dei piani dei suoi passi, e nessuno dei passi ha modo di
-    /// scrivere — il comando invocato riceve a sua volta un host come questo.
-    fn run_command(
-        &mut self,
-        command: &str,
-        args: serde_json::Value,
-    ) -> std::result::Result<CommandOutcome, PluginError> {
-        self.ws
-            .invoke_command_nested(command, args, InvokeMode::DryRun)
-    }
-}
-
-impl KernelHost<'_> {
-    /// Path assoluto di un blob: come [`Workspace::plugin_data_path`], ma il
-    /// nome vuoto non è la radice — è una richiesta malformata.
-    fn data_blob(&self, rel: &str) -> std::result::Result<Utf8PathBuf, PluginError> {
-        if rel.is_empty() {
-            return Err(PluginError::BadArgs("nome del blob vuoto".into()));
-        }
-        self.ws.plugin_data_path(self.plugin, rel)
-    }
-}
-
 /// Sottomodello con i soli blocchi della sezione di un heading: da esso
 /// (incluso) fino al prossimo heading di livello pari o superiore. `heading`
 /// matcha per slug o per testo, case-insensitive.
 fn section_of(model: &DocumentModel, heading: &str) -> Option<DocumentModel> {
-    let want = normalize(heading);
+    let want = resolution_key(heading);
     let idx = model
         .outline
         .iter()
-        .position(|h| normalize(&h.slug) == want || normalize(&h.text) == want)?;
+        .position(|h| resolution_key(&h.slug) == want || resolution_key(&h.text) == want)?;
     let start = model.outline[idx].span.start;
     let level = model.outline[idx].level;
     let end = model.outline[idx + 1..]
