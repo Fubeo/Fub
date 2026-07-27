@@ -32,8 +32,9 @@ si apre segnalando cosa non ha letto.
 
 - [ ] **`trait VaultStorage`** (list, read, write atomico, rename, remove, stat,
       exists) con impl `FsStorage` di default; `Vault` e lo spazio dati dei
-      plugin (`workspace.rs:2177` per la radice, `:2448-2470` per i `data_*`) ci
-      passano sopra invece di chiamare `std::fs`.
+      plugin (`DocumentStore::plugin_data_root` in `documents.rs` per la radice,
+      i `data_*` in `host/kernel.rs` e `host/read.rs`, più `collect_data_files`
+      in `workspace.rs`) ci passano sopra invece di chiamare `std::fs`.
 - [ ] **Un `MemStorage`, ma non come banco di prova dei test e2e.** Il movente
       «oggi ogni test e2e tocca il disco» era scritto qui e va tolto, perché
       **lavora contro il §15.2**: tutto il punto del §15.2 è temp+rename+fsync
@@ -56,7 +57,7 @@ network share), 2.3 (drive rimovibili).
 *ex §2.5 · kernel · **P2** — il journal è il meccanismo di 13.3 e dell'audit trail di 0010*
 
 - [ ] **Scrittura atomica vera**: `Vault::write` è `std::fs::write`
-      (`vault.rs:146`) — un crash a metà lascia un file troncato. Serve
+      (`vault.rs`) — un crash a metà lascia un file troncato. Serve
       temp+rename+fsync sulla directory. (Il test `write_atomicity` presidia
       un'altra cosa: l'ordine parse→scrittura.)
 - [ ] **Buffer di crash / autosave recovery**: il buffer sporco dell'editor deve
@@ -72,13 +73,13 @@ network share), 2.3 (drive rimovibili).
 *ex §2.12 · kernel · **P2** — da anticipare a **ogni formato che nasce***
 
 - [ ] **Ce l'hanno due formati, e uno dei due è il precedente da imitare.** Il
-      `SearchIndex` (`search.rs:63`) con la regola giusta ("versione diversa →
+      `SearchIndex` (`search.rs`) con la regola giusta ("versione diversa →
       butto e ricostruisco"), ma quello è **derivato**: buttarlo è gratis. Lo
-      store del versioning ce l'ha pure (`versioning.rs:80`, campo a `:128`,
-      controllo a `:507`) ed è **autorevole** — quindi la disciplina esiste già
+      store del versioning ce l'ha pure (`versioning.rs`, campo nel manifest e
+      controllo al caricamento) ed è **autorevole** — quindi la disciplina esiste già
       in repo, applicata al caso difficile. Non è un buco: è il modello.
 - [ ] **Non ce l'hanno i due che scrivono JSON nudo**: il sidecar del cestino
-      (`vault.rs:237-249`, un `serde_json::to_string` senza campo di versione) e
+      (`vault.rs`, un `serde_json::to_string` senza campo di versione) e
       `.fubmd/workspace.json` (§11.3). E non l'avranno per imitazione — di quale
       dei due precedenti? — impostazioni, allegati, canvas e database: dati
       **autorevoli**, che se non si leggono non si ricostruiscono. Costa un campo
@@ -103,7 +104,7 @@ network share), 2.3 (drive rimovibili).
 - [ ] **Il punto nuovo non è dove stanno: è che `data_*` non dichiara se ciò che
       scrive è derivato o autorevole.** Gli snapshot del versioning non si
       ricostruiscono da niente e vivono sotto `.fubmd-data/`, che il codice
-      descrive come dati derivati (`app/lib.rs:610`: «A differenza di
+      descrive come dati derivati (`host/records.rs`: «A differenza di
       `.fubmd-data` questi dati sono autorevoli»). Oggi non fa danno perché
       nessuno ha ancora scritto il codice che agisce su quella distinzione;
       domani la stessa distinzione la chiedono, ognuno per conto proprio,
@@ -130,7 +131,7 @@ network share), 2.3 (drive rimovibili).
       inconfondibile: sbagliarla vuol dire scrivere nel posto sbagliato, non
       passare l'enum sbagliato.
 - [ ] **Quindi è P0 la scelta, e le tre forme non costano lo stesso.** Il
-      parametro su `data_write` (`abi/traits.rs:283`) è oggi un ritaglio della linea
+      parametro su `data_write` (`abi/traits.rs`) è oggi un ritaglio della linea
       di base e dopo il freeze una major — quello sì scade. Il campo di manifest
       e la seconda radice sono **additivi**: `HostApi` la implementa l'host, non
       il guest, quindi una coppia `cache_read`/`cache_write` in più non rompe
@@ -168,7 +169,7 @@ repair, diagnostic bundle), 2.2 e 3.1 (vault portabile, relocation), 28
 
 *ex §2.16 · kernel · **P2** — il gemello della 15.5 sul lato *quali file* invece che *quali nomi**
 
-- [ ] **`IGNORED_DIRS` (`vault.rs:20`) è un `&[&str]` nel sorgente**, e la
+- [ ] **`IGNORED_DIRS` (`vault.rs`) è un `&[&str]` nel sorgente**, e la
       regola sta bene in un punto solo (`is_ignored_name`, usata da scansione e
       watcher). Il problema non è dove sta: è che è **una** politica quando ne
       servono cinque, e come **codice** quando serve come dato per-vault (§11.1).
@@ -186,7 +187,7 @@ repair, diagnostic bundle), 2.2 e 3.1 (vault portabile, relocation), 28
 *ex §2.23 · kernel · **P1** — il lavoro deve poter **fallire in parte***
 
 - [ ] **`reindex` fallisce l'intera apertura per un solo documento**: legge e
-      parsa tutto con `?` su ogni passo (`kernel/workspace.rs:438-450`). Una
+      parsa tutto con `?` su ogni passo (`kernel/workspace.rs`). Una
       nota illeggibile per i permessi, un file troncato da un crash, un
       documento che il parser rifiuta — e **il vault non si apre**. Il precedente
       giusto è nella stessa funzione, dieci righe sotto: il flush degli indici è
@@ -195,9 +196,10 @@ repair, diagnostic bundle), 2.2 e 3.1 (vault portabile, relocation), 28
       di ciò che chiedono 2.1 (corruption detection), 24.2 (vault repair, health
       check) e del principio per cui il vault è la verità: la verità non si
       rifiuta di aprire, si apre segnalando cosa non ha letto.
-- [ ] **E succede dentro un comando IPC** (`open_vault`, `app/lib.rs:115-236`): scansione,
-      parse di ogni documento, grafo, riconciliazione e flush in una chiamata
-      sincrona che ritorna un `VaultInfo`. Niente progresso, niente
+- [ ] **E succede in una chiamata sola** (`Host::open`, `host/session.rs`, che
+      l'IPC si limita a inoltrare): scansione, parse di ogni documento, grafo,
+      riconciliazione e flush in una chiamata sincrona che ritorna un
+      `VaultInfo`. Niente progresso, niente
       cancellazione, niente apertura parziale — «avvio rapido», «indexing
       progress», «supporto vault enormi» (24.1) non hanno dove attaccarsi.
 - [ ] Le due cose vanno insieme e cambiano la **forma dell'apertura**: da
