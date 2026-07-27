@@ -8,7 +8,7 @@
 //!
 //! Gli [`EventHandler`] registrati sono chiamati **sincronamente ma a coda**:
 //! ogni operazione pubblica che muta il workspace accoda i propri eventi e li
-//! drena alla fine ([`Workspace::dispatch_pending`]). Un handler che durante
+//! drena alla fine (`Workspace::dispatch_pending`, interno). Un handler che durante
 //! `handle` emette eventi o scrive documenti (via [`HostApi`]) non innesca un
 //! dispatch ricorsivo: i nuovi eventi finiscono in coda e sono drenati dallo
 //! stesso ciclo, con un budget che tronca i ping-pong infiniti fra handler —
@@ -28,7 +28,8 @@
 //! ed è identica a quella che il proxy WASM potrà onorare.
 //!
 //! Il lavoro **lungo** (rete, calcolo pesante, il vault camminato per intero)
-//! non passa dagli handler: un provider lo chiede via [`HostEvents::spawn_job`],
+//! non passa dagli handler: un provider lo chiede via
+//! [`HostEvents::spawn_job`](fubmd_abi::traits::HostEvents::spawn_job),
 //! l'host lo esegue fuori dal lock ([`Workspace::take_pending_jobs`]) e l'esito
 //! rientra come [`Event::JobDone`] ([`Workspace::complete_job`]). Le capacità
 //! lì dentro ci sono (decisione 0027), e il prestito del workspace se lo prende
@@ -75,7 +76,7 @@ use fubmd_abi::rules::path as rules_path;
 use fubmd_abi::rules::path::{resolution_key, strip_ext};
 
 use crate::bus::EventBus;
-use crate::dispatcher::{Dispatcher, PendingJob, ToDeliver};
+use crate::dispatcher::{Dispatcher, JobBell, PendingJob, ToDeliver};
 use crate::documents::{extension_of, DocumentStore};
 use crate::error::{KernelError, Result};
 use crate::host::{Granted, Guard, KernelHost, ReadHost, ReadOnly};
@@ -199,8 +200,9 @@ pub struct Workspace {
     /// senza freno. Vedi il § "Dispatch degli eventi" qui sopra.
     dispatch: Dispatcher,
     /// *Cosa sta guardando l'utente adesso* (§8.1): il contesto del pannello
-    /// con il focus, servito alle view da [`HostEnv::active_context`]. Lo
-    /// imposta la shell
+    /// con il focus, servito alle view da
+    /// [`HostEnv::active_context`](fubmd_abi::traits::HostEnv::active_context).
+    /// Lo imposta la shell
     /// ([`set_active_context`](Workspace::set_active_context)); il kernel non
     /// lo deriva né lo inventa — quale nota guarda l'utente, dove ha cliccato
     /// e in che modalità legge sono decisioni dell'app, e il kernel le
@@ -388,7 +390,14 @@ impl Workspace {
         self.providers.service_stack.push(service.to_string());
         let out = self.with_provider_call(|ws| {
             let mut host = ws.host_for(&owner, InvokeMode::Apply);
-            provider.call(service, method, args, &mut host)
+            // La rete contro i panici sta **attorno alla chiamata del
+            // provider** e a niente di più (§9.3): tutto ciò che viene dopo —
+            // la pila dei servizi da svuotare, il dispatch da drenare — è già
+            // scritto per girare sul ramo dell'errore, e catturare più in alto
+            // lo salterebbe.
+            crate::safety::calling(&owner, &format!("servendo `{service}.{method}`"), || {
+                provider.call(service, method, args, &mut host)
+            })
         });
         self.providers.service_stack.pop();
         self.dispatch_pending();
@@ -396,7 +405,8 @@ impl Workspace {
     }
 
     /// Dichiara una **feature ufficiale** di questo repo: [`Trust::Core`] e i
-    /// permessi di [`PluginPermissions::core`].
+    /// permessi di
+    /// [`PluginPermissions::core`](fubmd_abi::traits::PluginPermissions::core).
     ///
     /// È zucchero su [`register_plugin`](Workspace::register_plugin) e non un
     /// secondo percorso: passa dallo stesso registro, con lo stesso manifest,
@@ -651,7 +661,7 @@ impl Workspace {
     /// È l'unico modo che il kernel ha di sapere una cosa che non gli
     /// appartiene: il watcher vive in `fubmd-host`, il kernel non sa cosa sia, e
     /// però è il kernel che deve **rispondere**
-    /// ([`IndexQuery::VaultStatus`](fubmd_abi::traits::IndexQuery::VaultStatus)),
+    /// ([`IndexQuery::VaultStatus`]),
     /// perché è l'unico che conosce anche l'altra metà della risposta — quante
     /// sincronizzazioni sono fallite.
     ///
@@ -943,7 +953,9 @@ impl Workspace {
     ///
     /// L'ordine non si impone più a ogni chiamata: la cache dei metadati è
     /// ordinata per costruzione (§5.5). Chi ne vuole una **finestra** non passa
-    /// di qui ma da [`VaultRead::list_documents`], che non materializza il resto.
+    /// di qui ma da
+    /// [`VaultRead::list_documents`](fubmd_abi::traits::VaultRead::list_documents),
+    /// che non materializza il resto.
     pub fn documents(&self) -> Vec<DocId> {
         self.indexes.core.documents()
     }
@@ -1098,7 +1110,7 @@ impl Workspace {
     /// `let _ = ws.sync_path(…)`, quindi un file esterno che non si legge o non
     /// si parsa lasciava la cache, il grafo e l'indice fermi a *prima*, per
     /// sempre, senza che niente lo dicesse. Adesso lo dice
-    /// [`IndexQuery::VaultStatus`](fubmd_abi::traits::IndexQuery::VaultStatus).
+    /// [`IndexQuery::VaultStatus`].
     pub fn sync_path(&mut self, abs: &Utf8Path) -> Result<bool> {
         let outcome = self.sync_path_here(abs);
         self.note_sync(&outcome);
@@ -1766,11 +1778,11 @@ impl Workspace {
     }
 
     /// Il modello parsato di un documento (§4.2): la metà kernel di
-    /// [`VaultRead::read_model`].
+    /// [`VaultRead::read_model`](fubmd_abi::traits::VaultRead::read_model).
     ///
     /// **Rilegge e riparsa dal disco**, con le regole di sintassi registrate già
     /// applicate — è la stessa catena di `render_preview`, senza il rendering.
-    /// La cache tiene i soli metadati (vedi [`DocMeta`]), quindi il corpo non c'è
+    /// La cache tiene i soli metadati (vedi `DocMeta`, interno), quindi il corpo non c'è
     /// e non si può servire da lì: chi vuole i metadati passa da
     /// [`query_index`](Workspace::query_index), che risponde senza toccare il
     /// disco.
@@ -1786,14 +1798,14 @@ impl Workspace {
     }
 
     /// Di che formato è un documento, e che sintassi capirebbe (§4.3): la metà
-    /// kernel di [`VaultRead::format_of`].
+    /// kernel di [`VaultRead::format_of`](fubmd_abi::traits::VaultRead::format_of).
     ///
     /// Non tocca il disco e non chiede che il documento esista: è una domanda
     /// sull'**estensione**, e il registro dei formati è l'unico che sa
     /// rispondere. `None` = nessun provider la rivendica.
     ///
     /// Le capacità sono quelle **effettive**: quelle del provider, sovrapposte
-    /// da quelle che le [`SyntaxRule`](fubmd_abi::custom::SyntaxRule) registrate
+    /// da quelle che le [`SyntaxRule`] registrate
     /// gli innestano (§3.1). L'ordine della sovrapposizione dice chi vince su
     /// una chiave condivisa, ed è il provider: se sa fare `fubmd:math` per conto
     /// suo, il suo dettaglio è più informativo del semplice «acceso» che una
@@ -1886,8 +1898,8 @@ impl Workspace {
     ///
     /// Lo chiama la shell a ogni cambio di nota, di selezione o di modalità. È
     /// l'unico modo di scrivere il contesto: le view lo **leggono** via
-    /// [`HostEnv::active_context`], nessuno lo scrive dall'interno del
-    /// contratto — vedi il campo `session` e [`Session`].
+    /// [`HostEnv::active_context`](fubmd_abi::traits::HostEnv::active_context),
+    /// nessuno lo scrive dall'interno del contratto — vedi il campo `session` e [`Session`].
     ///
     /// Il conto di *cosa* ridisegnare sta qui e non nella shell perché la
     /// risposta non deve dipendere da chi la calcola: la regola è una
@@ -1940,7 +1952,7 @@ impl Workspace {
     /// su nove le serviva il kernel con un `return` anticipato, e le altre due
     /// giravano su tutti gli indici registrati in ordine finché uno non
     /// rispondeva `BadArgs`. Adesso chi serve cosa è dichiarato
-    /// ([`QueryRoute`](fubmd_abi::traits::QueryRoute)), le risposte del kernel
+    /// ([`QueryRoute`]), le risposte del kernel
     /// sono un indice registrato per primo, e ciò che nessuno serve torna come
     /// [`PluginError::Unserved`] invece che come l'errore dell'ultimo
     /// interpellato.
@@ -2132,7 +2144,11 @@ impl Workspace {
         // `ReadHost` invece di un `KernelHost` non cambia niente per la
         // politica — è la stessa, e non sa cosa ci sia sotto.
         let host = self.read_host_for(&registered.id);
-        let tree = registered.provider.render_view(instance, &host)?;
+        let tree = crate::safety::calling(
+            &registered.id,
+            &format!("disegnando `{}`", instance.view),
+            || registered.provider.render_view(instance, &host),
+        )?;
         guard_ui(registered.trust, &tree)?;
         Ok(tree)
     }
@@ -2163,7 +2179,14 @@ impl Workspace {
             |ws, views| {
                 let registered = &mut views[at];
                 let mut host = ws.host_for(&registered.id, InvokeMode::Apply);
-                registered.provider.on_action(instance, action, &mut host)
+                // Dentro il prestito, non attorno: il `lend` deve **rimettere a
+                // posto** la tabella delle view anche quando il provider pania,
+                // e lo fa perché il panico non arriva fin qui.
+                crate::safety::calling(
+                    &registered.id,
+                    &format!("reagendo a un'azione di `{}`", instance.view),
+                    || registered.provider.on_action(instance, action, &mut host),
+                )
             },
         );
         let update = updated?;
@@ -2286,7 +2309,7 @@ impl Workspace {
     /// L'attore è **chi ha chiesto**, non il provider che esegue: un comando
     /// invocato da un plugin scrive con l'origine di quel plugin. Per la stessa
     /// ragione `by` non arriva fino a
-    /// [`CommandProvider::invoke`](fubmd_abi::traits::CommandProvider::invoke):
+    /// [`CommandProvider::invoke`]:
     /// l'origine è ciò che l'host **appone**, non ciò che il comando legge, e un
     /// comando che si comportasse diversamente a seconda di chi lo chiama
     /// sarebbe una policy (§7.3) nascosta dentro un'implementazione. Il giorno
@@ -2372,7 +2395,9 @@ impl Workspace {
         let outcome = if spec.scope.writes && mode == InvokeMode::Apply {
             self.with_provider_call(|ws| {
                 let mut host = ws.host_for(&owner, mode);
-                provider.invoke(command, args, mode, &mut host)
+                crate::safety::calling(&owner, &format!("eseguendo `{command}`"), || {
+                    provider.invoke(command, args, mode, &mut host)
+                })
             })
         } else {
             let why = if mode.is_dry_run() {
@@ -2395,8 +2420,13 @@ impl Workspace {
                 },
                 (ReadOnly { why }, granted),
             );
-            provider.invoke(command, args, mode, &mut host)
+            crate::safety::calling(&owner, &format!("eseguendo `{command}`"), || {
+                provider.invoke(command, args, mode, &mut host)
+            })
         };
+        // Il `pop` è **fuori** dalla rete e prima del `?`: un comando che pania
+        // non deve restare per sempre "in giro" nella pila, o la prossima
+        // invocazione si rifiuterebbe da sé dicendo che sta chiamando sé stesso.
         self.providers.command_stack.pop();
 
         let mut outcome = outcome?;
@@ -2722,8 +2752,12 @@ impl Workspace {
                         let mut host = ws.host_for(id, InvokeMode::Apply);
                         // L'errore di un handler non deve far fallire
                         // l'operazione che ha emesso l'evento: si ignora
-                        // (M4: log/notifica).
-                        let _ = handler.handle(notice, &mut host);
+                        // (M4: log/notifica). E nemmeno il suo **panico**, che
+                        // altrimenti si porterebbe via la scrittura che ha
+                        // emesso l'evento — cioè il vault (§9.3).
+                        crate::safety::notifying(id, "ricevendo un evento", || {
+                            let _ = handler.handle(notice, &mut host);
+                        });
                     });
                 }
             },
@@ -2743,14 +2777,30 @@ impl Workspace {
         self.dispatch.enqueue_job(plugin, spec)
     }
 
+    /// **Il campanello dei job** (§9.3), da dare a chi possiede i thread.
+    ///
+    /// Il kernel non sa che esistono dei thread, e non deve: sa che qualcuno
+    /// potrebbe stare aspettando un job, e presta il pezzetto di stato che serve
+    /// a svegliarlo — esattamente come presta la bandiera del rilevamento a chi
+    /// tiene un watcher ([`watch_flag`](Workspace::watch_flag), decisione 0030).
+    /// Senza, chi drena la coda dovrebbe interrogarla a intervalli, cioè
+    /// scegliere una politica al posto di un fatto.
+    pub fn job_bell(&self) -> Arc<JobBell> {
+        self.dispatch.bell()
+    }
+
     /// Preleva i job richiesti dai provider via
     /// [`HostEvents::spawn_job`](fubmd_abi::traits::HostEvents::spawn_job).
     ///
-    /// Il kernel è sincrono e non possiede thread: chi li possiede (l'app, o
-    /// il registry dei plugin a M4/M5) drena questa coda, esegue ogni job
-    /// **fuori** dal lock del workspace (`Plugin::run_job`, a M5 su
-    /// un'istanza separata del componente) e riconsegna l'esito con
-    /// [`Workspace::complete_job`].
+    /// Il kernel è sincrono e non possiede thread: chi li possiede — il
+    /// `JobRunner` di `fubmd-host`
+    /// ([decisione 0032](../../../docs/decisions/0032-il-runner-dei-job.md)), a
+    /// M5 l'host WASM — drena questa coda, esegue ogni job **fuori** dal lock
+    /// del workspace (`Plugin::run_job`, a M5 su un'istanza separata del
+    /// componente) e riconsegna l'esito con [`Workspace::complete_job`].
+    ///
+    /// Chi drena non deve chiedere «ce n'è uno?» a intervalli: aspetta il
+    /// [campanello](Workspace::job_bell), che suona quando uno entra.
     ///
     /// «Fuori dal lock» è la parte che chi drena non può sbagliare senza
     /// rompere tutto: dalla decisione 0027 il job ha l'host, quindi la prima
