@@ -983,8 +983,9 @@ impl ViewSpec {
 /// Ora il percorso di **scrittura** (`on_action`) può mutare il provider e
 /// quello di **lettura** (`render_view`) no. Non è un compromesso: è la stessa
 /// divisione che regge `index.query` e il §8.3 — N view che si ridisegnano non
-/// si aspettano a vicenda, e il giorno che il render girasse in parallelo la
-/// firma lo permette già. Il kernel estrae il provider dal workspace per la
+/// si aspettano a vicenda, e dalla
+/// [decisione 0024](../../../docs/decisions/0024-chi-legge-non-aspetta-chi-legge.md)
+/// il render gira davvero in parallelo: era la firma a permetterlo. Il kernel estrae il provider dal workspace per la
 /// durata di `on_action`, come faceva prima per prestargli l'host in scrittura;
 /// il costo di `&mut self` è quindi zero, ed è per questo che la terza strada —
 /// l'interior mutability dichiarata a contratto — non serve più a nessuno.
@@ -1860,6 +1861,30 @@ pub trait IndexProvider: Send + Sync {
     /// [`QueryEvaluator`](crate::query::QueryEvaluator) — chi non vuole
     /// tradurla nel proprio motore implementa le due foglie e lascia fare a
     /// quella.
+    ///
+    /// # Due `query` possono essere in volo insieme
+    ///
+    /// Questo trait è `Send + Sync` e questo metodo prende `&self`: il kernel
+    /// serve le interrogazioni sotto **prestito condiviso** del workspace, e N
+    /// chiamate concorrenti sulla stessa istanza sono lecite per costruzione.
+    ///
+    /// Lecite, non necessariamente **parallele**. Un provider che metta un lock
+    /// dentro il proprio `&self` è conforme, e si rimette in fila da solo senza
+    /// che nessuno se ne accorga: il `RwLock` del workspace non attraversa il
+    /// lock di un provider. Il contratto non chiede di dichiararlo, e non è una
+    /// dimenticanza — è la [decisione
+    /// 0026](../../../docs/decisions/0026-due-query-insieme.md): una
+    /// dichiarazione non potrebbe cambiare ciò che è *lecito* (lo dice già
+    /// `Send + Sync`), quindi sarebbe un fatto che nessun chiamante può
+    /// verificare e su cui nessuno può agire, e sbagliarla non produrrebbe un
+    /// errore ma solo un'attesa.
+    ///
+    /// Resta quindi un **requisito in prosa**, e vale per chi scrive un indice:
+    /// serializzare è permesso e sconsigliato, e chi vuole sapere se il proprio
+    /// indice scala lo **misura**. Il primo indice nativo lo fa
+    /// (`fubmd_features::SearchIndex`, presidio
+    /// `due_ricerche_stanno_nell_indice_insieme`), e lo fa perché per un anno
+    /// non lo faceva senza che si vedesse.
     fn query(&self, query: IndexQuery) -> Result<IndexResult, PluginError>;
 }
 

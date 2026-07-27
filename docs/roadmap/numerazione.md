@@ -28,6 +28,7 @@ riorganizzazione è stata citata con tutti e due, e tutti e due portano qui.
 | §1.18 | [0012 — L'origine degli eventi](../decisions/0012-origine-degli-eventi.md) |
 | §1.36 | [0010 — Un comando descritto a una macchina](../decisions/0010-comando-descritto-a-una-macchina.md) |
 | §2.21 | [0004 — Il grafo e i link non-wiki](../decisions/0004-il-grafo-e-i-link-non-wiki.md) |
+| §8.4 | [0026 — Due query insieme](../decisions/0026-due-query-insieme.md) |
 | §3.11 | [0015 — La forma della shell](../decisions/0015-la-forma-della-shell.md) |
 | §3.13 | [0015 — La forma della shell](../decisions/0015-la-forma-della-shell.md) |
 | §1.2 · §2.1 | [0016 — Cosa è una view](../decisions/0016-cosa-e-una-view.md) |
@@ -61,6 +62,7 @@ riorganizzazione è stata citata con tutti e due, e tutti e due portano qui.
 | §2.25 · §7.6 | [0021 — Il confine](../decisions/0021-il-confine.md) |
 | §2.19 · §8.1 | [0022 — Il kernel a pezzi](../decisions/0022-il-kernel-a-pezzi.md) |
 | §2.15 · §8.2 | [0023 — Chi monta il kernel](../decisions/0023-chi-monta-il-kernel.md) |
+| §2.4 · §8.3 | [0024 — Il lock a grana fine](../decisions/0024-chi-legge-non-aspetta-chi-legge.md) |
 | §4.9 | [0001 — Supply chain e SBOM](../decisions/0001-supply-chain-e-sbom.md) |
 | §4.10 | [0002 — L'additività del contratto](../decisions/0002-additivita-del-contratto.md) |
 | §4.13 | [0014 — I verbali fuori da `todo.md`](../decisions/0014-i-verbali-fuori-da-todo.md) |
@@ -94,7 +96,6 @@ dice dov'è finita, e la seduta di partenza ne porta il rimando in testa.
 | §2.1 | **§15.1** | Astrazione sullo storage |
 | §2.2 | **§14.1** | Il vault non è solo documenti |
 | §2.3 | **§9.3** | Registry di plugin/feature e runner dei job |
-| §2.4 | **§8.3** | Concorrenza |
 | §2.5 | **§15.2** | Durabilità e recovery |
 | §2.6 | **§15.5** | Politica dei path e del testo, in un modulo solo |
 | §2.7 | **§9.6** | Sessioni multiple |
@@ -128,3 +129,16 @@ dice dov'è finita, e la seduta di partenza ne porta il rimando in testa.
 | §4.7 | **§16.3** | Un crate per bundle di feature |
 | §4.8 | **§16.4** | Il contratto si scrive quattro volte a mano |
 | §4.12 | **§16.2** | Il banco di prova del kernel è copiato diciotto volte |
+
+**Voci senza un numero vecchio.** Due famiglie non compaiono qui sopra perché
+non traducono niente: sono **nate** con la numerazione per sedute.
+
+- La **§8.4** l'ha trovata una misura, non un giro
+  ([decisione 0024](../decisions/0024-chi-legge-non-aspetta-chi-legge.md)).
+- Le **§21.1–§21.9** le ha aperte una decisione di prodotto, la
+  [0025](../decisions/0025-la-ricerca-predefinita.md): la ricerca è built-in e
+  di classe *omnisearch*, e quelle nove voci sono la sottrazione fra ciò che
+  quel comportamento richiede e ciò che il contratto sa dire.
+
+Cercarle in un commit di prima della riorganizzazione non ha senso: prima non
+esistevano.
