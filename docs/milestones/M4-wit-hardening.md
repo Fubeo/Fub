@@ -80,7 +80,14 @@ Resta a M4, sulla conformità:
   [../architecture/plugin-boundary.md](../architecture/plugin-boundary.md).
 - Esercita: manifest, permessi (booleani + eventuale `vault_scope`), `activate`/
   `deactivate`, registrazione presso il registry, uso di `HostApi`.
-- Il registry di M4 porta anche il **runner dei job**: un pool di thread che
+- Il registry **c'è** ([decisione 0031](../decisions/0031-chi-possiede-i-bundle.md)):
+  è `BundleRegistry` in `fubmd-host`, monta un bundle in quattro passi sempre
+  uguali (versione del contratto, dichiarazione, `Plugin::activate`, provider) e
+  possiede il `Box<dyn Plugin>` finché è vivo. Le otto feature ufficiali passano
+  già di lì, quindi il plugin nativo di M4 non inaugura una strada: ne prende una
+  battuta.
+- Il registry porta anche il **runner dei job**, che invece manca: un pool di
+  thread che
   drena `Workspace::take_pending_jobs`, esegue `Plugin::run_job` **senza tenere
   in mano nessun prestito** del workspace — il job ne prende uno per chiamata,
   con il `JobHost` di `fubmd-host`
@@ -136,6 +143,32 @@ oggi, una migrazione domani); le altre restano al freeze.
   no-op avrebbe reso invisibile — un indice che tiene un lock file e non ha dove
   rilasciarlo — è il caso normale, e perché a M5 non c'è nessun `Drop` su cui
   ripiegare.
+- **Il ciclo di vita del *vault*, che è un'altra cosa**: `event-vault-closed`
+  (record + caso del `variant event`) e `vault-closed` in `event-kind`, **in
+  coda a tutti e due** e quindi additivi
+  ([decisione 0029](../decisions/0029-chiudere-un-vault-e-chiuderli-tutti.md)).
+  È il gemello di `vault-opened`, e il suo contratto sta tutto nel *quando*:
+  arriva **prima** che si spenga chiunque, mentre chi lo riceve è ancora
+  registrato e può ancora scrivere. Sta qui e non fra le decisioni rimandate
+  perché è la risposta a una domanda di forma: chi non è un indice — cioè ogni
+  `EventHandler` — non ha un metodo di ciclo di vita e **non lo avrà**, quindi o
+  la chiusura è un evento o quel caso resta scoperto per sempre. Un evento e non
+  una capacità per la regola della [0013](../decisions/0013-elenco-delle-capacita.md):
+  chi chiude non aspetta la risposta, e la chiusura non si annulla. `event-mask`
+  è una `list<event-kind>`, quindi il tipo nuovo non tocca nessuna maschera già
+  scritta.
+- **Il rilevamento delle modifiche esterne, chiesto dal canale dati**:
+  `index-query.vault-status`, `query-kind.vault-status`,
+  `index-result.vault-status(vault-status)` e il record `vault-status`, tutti
+  **in coda** ai rispettivi variant e quindi additivi
+  ([decisione 0030](../decisions/0030-il-rilevamento-si-puo-chiedere.md)). La
+  scelta di forma che scadeva col freeze non era la variante ma **dove** vive la
+  domanda: un comando IPC nuovo sarebbe stato visibile alla shell e non a una
+  feature — che di comandi non ne ha nessuno — cioè un fatto che il core conosce
+  e i plugin no, la stessa asimmetria che il canale dati esiste per non avere. E
+  tre campi invece di un booleano, perché «FubMD saprebbe», «è già successo
+  qualcosa che non ho saputo leggere» e «cosa» sono tre domande, e un vault
+  senza rilevamento non è un vault che ha appena mancato un file.
 
 **Da chiudere al freeze:**
 

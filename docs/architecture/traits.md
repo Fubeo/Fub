@@ -505,15 +505,22 @@ pub trait IndexProvider: Send + Sync {
 ```
 
 `IndexQuery { Documents, Backlinks, Outline, Tags, Neighbors, PropertyValues,
-VaultHealth, Custom }` — è il **canale dati verso le view**, e ciò che non è
-esprimibile qui diventa un comando bespoke dell'app, cioè una superficie che un
-plugin non potrà mai avere. Le risposte stanno in `IndexResult`, con gli stessi
-nomi.
+VaultHealth, Custom, VaultStatus }` — è il **canale dati verso le view**, e ciò
+che non è esprimibile qui diventa un comando bespoke dell'app, cioè una
+superficie che un plugin non potrà mai avere. Le risposte stanno in
+`IndexResult`, con gli stessi nomi.
 
 Le forme che portano: `DocumentMatch { doc, score?, snippet?, highlights,
 properties }`, `BacklinkRef { source, context }`, `NeighborRef { doc, via,
 depth }`, `TagCount { name, count }`, `PropertyCount { value, count }`,
-`HealthIssue { doc, check, detail, span }`.
+`HealthIssue { doc, check, detail, span }`,
+`VaultStatus { watching, sync_failures, last_sync_error }`.
+
+`VaultStatus` è l'unica variante che non chiede niente **sul contenuto** del
+vault: chiede del vault stesso — *sa quando cambia da fuori?* — e sta qui per la
+ragione per cui il canale esiste ([decisione 0030](../decisions/0030-il-rilevamento-si-puo-chiedere.md)).
+I suoi clienti sono due e uno dei due non ha comandi: la shell ha `query_index`,
+una feature ha `HostQuery` e nient'altro.
 
 **La query è un albero, non una stringa** ([decisione 0019](../decisions/0019-il-canale-dati.md)).
 `Documents { matching: QueryExpr, … }` porta un OR di clausole, ogni clausola un
@@ -637,9 +644,14 @@ di terzi *possa* persistere, non che tutti persistano allo stesso modo.
 (`kernel/src/index/core.rs`) è registrato per primo e serve `Backlinks` e
 `Neighbors` (dal grafo), `Outline` (dai metadati di un documento), `Tags` e
 `PropertyValues` (dai metadati dell'intero vault), `VaultHealth` (dal grafo e dai
-link in cache), più le foglie `Property`/`Tag`/`Folder`/`Linked`: hanno tutte una
-sola fonte di verità *dentro* il kernel, e duplicarla creerebbe una seconda
-verità divergente. Sono anche il **canale metadata** — il modo con cui una view
+link in cache), `VaultStatus` (dalla bandiera del rilevamento e dal conto delle
+sincronizzazioni fallite), più le foglie `Property`/`Tag`/`Folder`/`Linked`:
+hanno tutte una sola fonte di verità *dentro* il kernel, e duplicarla creerebbe
+una seconda verità divergente. `VaultStatus` è il caso limite che lo mostra: la
+bandiera del rilevamento gliela **presta chi monta** (`Workspace::watch_flag`,
+un `Arc<AtomicBool>` che il watcher possiede finché è vivo), perché il kernel non
+sa cosa sia un watcher — ma la risposta resta sua, dato che l'altra metà, gli
+esiti scartati delle sincronizzazioni per-path, non ce l'ha nessun altro. Sono anche il **canale metadata** — il modo con cui una view
 legge struttura, tag e proprietà senza avere un `FormatProvider` (che, essendo un
 plugin, non ha). La differenza col passato è che questa scelta è **dichiarata**
 invece che cablata: chi la volesse contraddire trova un conflitto di
@@ -694,7 +706,8 @@ pub trait EventHandler: Send + Sync {
 `Actor { User, Watcher, Kernel, Plugin { id } }`,
 `Event { VaultOpened { root }, DocumentChanged { id }, DocumentRemoved { id },
 DocumentRenamed { from, to }, IndexUpdated, JobDone { id, job, result },
-Overflow { dropped }, Custom { topic, payload }, BatchEnded { batch, changed } }`,
+Overflow { dropped }, Custom { topic, payload }, BatchEnded { batch, changed },
+ViewInvalidated { view, instance }, VaultClosed { root } }`,
 `EventKind` (stesso set, senza payload), `EventMask(Vec<EventKind>)`.
 
 - `Origin` dice **chi ha chiesto** l'operazione ([decisione 0012](../decisions/0012-origine-degli-eventi.md)), non chi l'ha eseguita:
@@ -714,6 +727,18 @@ Overflow { dropped }, Custom { topic, payload }, BatchEnded { batch, changed } }
   verificabile con `EventMask::misses_batches()`. Un lotto **non è una
   transazione**: non annulla niente, e chi lo ha aperto scopre cosa non è andato
   dal proprio valore di ritorno.
+- `VaultClosed { root }` è il gemello di `VaultOpened`, e il suo contratto sta
+  tutto nel **quando** ([decisione 0029](../decisions/0029-chiudere-un-vault-e-chiuderli-tutti.md)):
+  arriva *prima* che si spenga chiunque, quindi chi lo riceve è ancora
+  registrato, ha ancora l'`HostApi` e **può ancora scrivere**. È l'ultimo
+  momento utile per rendere durevole ciò che si teneva in memoria. Un
+  `IndexProvider` non ne ha bisogno — ha `flush` e `close`, che il kernel gli
+  chiama subito dopo; ne ha bisogno chi indice non è, cioè ogni `EventHandler`,
+  che un metodo di ciclo di vita non ha e non avrà: il punto in cui un *bundle*
+  libera ciò che possiede resta `Plugin::deactivate`. Che sia un evento e non
+  una chiamata sul trait è la regola della
+  [0013](../decisions/0013-elenco-delle-capacita.md): chi chiude non aspetta la
+  risposta, e la chiusura non si annulla.
 - `DocumentRenamed` esiste perché **l'identità è il path**: un rename non è
   remove+add (vedi [data-model.md](data-model.md), "Identità e rename").
 - `JobDone { id, job, result }` è il rientro dei **job** (vedi `HostApi` sopra

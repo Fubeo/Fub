@@ -48,6 +48,7 @@
 //! [`Workspace::reindex`].
 
 use std::collections::BTreeSet;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use camino::{Utf8Path, Utf8PathBuf};
@@ -211,6 +212,14 @@ pub struct Workspace {
     /// [`Session::invalidate`]). Uno span stantio è peggio di uno span
     /// assente — chi lo usasse taglierebbe i byte sbagliati.
     session: Session,
+    /// Il vault è già stato chiuso ([`close`](Workspace::close))?
+    ///
+    /// **Non è un sesto proprietario** (§8.1): è lo stato del *tutto*, ed è
+    /// l'unica cosa che nessuno dei cinque può sapere da sé — il disco non sa
+    /// degli indici, gli indici non sanno dei provider, e «il vault è chiuso» è
+    /// esattamente la frase che li riguarda tutti insieme. Serve a una cosa
+    /// sola: chiudere due volte non è chiudere due volte.
+    closed: bool,
 }
 
 impl Workspace {
@@ -226,6 +235,7 @@ impl Workspace {
             providers: ProviderRegistry::new(),
             dispatch: Dispatcher::new(EventBus::new()),
             session: Session::default(),
+            closed: false,
         }
     }
 
@@ -421,7 +431,11 @@ impl Workspace {
     ///    export, regole sintattiche, renderer — che non hanno un momento di
     ///    chiusura perché non tengono niente: il punto in cui un bundle libera
     ///    ciò che possiede è `Plugin::deactivate`, e lo chiama chi possiede il
-    ///    bundle (il registry del §9.3), non il kernel.
+    ///    bundle — il `BundleRegistry` di `fubmd-host`
+    ///    ([decisione 0031](../../../docs/decisions/0031-chi-possiede-i-bundle.md)),
+    ///    non il kernel. Lo chiama **prima** di questa funzione, che è l'unico
+    ///    momento in cui il bundle è ancora intero: dopo, l'host intestato a
+    ///    quell'id nega tutto, perché la dichiarazione non c'è più.
     /// 3. **La dichiarazione**, che sparisce dall'inventario del §7.6.
     ///
     /// Gli errori tornano al chiamante e **non fermano niente**: chi smette
@@ -519,6 +533,134 @@ impl Workspace {
             });
         }
         Ok(errors)
+    }
+
+    /// **Chiude il vault**: l'ultimo giro sincrono, un punto di consistenza per
+    /// tutti, e poi ognuno che smette (§9.5).
+    ///
+    /// È il gemello di [`reindex`](Workspace::reindex), che è l'apertura, e
+    /// prima non esisteva: `flush_indexes` aveva **un solo chiamante in
+    /// produzione**, il callback del watcher, quindi la durabilità di un indice
+    /// dipendeva da un componente **opzionale**. Dove il watcher non c'è — un
+    /// network share, una cartella cloud, la CLI, un e2e headless, PWA e mobile
+    /// — le scritture di un indice non diventavano mai durevoli, e il sintomo
+    /// era solo una riapertura lenta: nessuno se ne accorgeva finché non
+    /// contava.
+    ///
+    /// # L'ordine, e perché è quello
+    ///
+    /// 1. **[`Event::VaultClosed`]**, con la coda drenata subito dopo. È
+    ///    l'ultimo momento in cui il vault è ancora quello di prima: chi lo
+    ///    riceve è ancora registrato, ha ancora l'`HostApi` e può ancora
+    ///    scrivere. Emetterlo dopo aver spento qualcuno sarebbe stato
+    ///    annunciare una chiusura a chi non c'è più.
+    /// 2. **Un flush di tutti gli indici**, che è il punto di consistenza che
+    ///    non è il watcher. Prima delle disattivazioni, e non dentro: ciò che
+    ///    l'evento ha fatto scrivere agli handler dev'essere già indicizzato
+    ///    quando il primo indice si chiude.
+    /// 3. **Ogni plugin, in ordine inverso di dichiarazione** — `flush` e
+    ///    `close` sui suoi indici, via tutto il resto
+    ///    ([decisione 0028](../../../docs/decisions/0028-come-un-componente-smette.md)).
+    ///    All'inverso perché è l'ordine in cui si smontano le cose che si sono
+    ///    montate in ordine: chi è arrivato per ultimo può dipendere da chi
+    ///    c'era già (§7.5), mai il contrario.
+    ///
+    /// Gli errori non fermano niente e tornano tutti insieme: una chiusura che
+    /// si interrompesse a metà lascerebbe il resto aperto, che è il caso che
+    /// questa funzione esiste per non produrre. È la stessa regola di
+    /// [`flush_indexes`](Workspace::flush_indexes) — chi ha un canale per dirlo
+    /// li mostra.
+    ///
+    /// Chiuderlo due volte non fa niente: la seconda chiamata rende una lista
+    /// vuota senza emettere un secondo `VaultClosed`.
+    ///
+    /// **L'indice del kernel non riceve `close`**, e non è una dimenticanza: non
+    /// persiste niente per conto proprio (la sua verità è il vault, e la
+    /// ricostruisce all'apertura), non ha uno spazio dati, e non potrebbe
+    /// riceverlo senza uscire da sé stesso — l'host che gli si presterebbe è
+    /// costruito sul workspace che lo contiene.
+    pub fn close(&mut self) -> Vec<PluginError> {
+        self.close_with(|_, _| Vec::new())
+    }
+
+    /// [`close`](Workspace::close), con **un passo in più su ogni plugin**:
+    /// `stopping` gira su ciascuno subito prima che il kernel lo disattivi, ed è
+    /// il posto in cui chi possiede i bundle chiama
+    /// [`Plugin::deactivate`](fubmd_abi::traits::Plugin::deactivate) (§9.3).
+    ///
+    /// Esiste perché quel passo **non può stare né prima né dopo**. Il kernel
+    /// non possiede i `Box<dyn Plugin>` — li possiede il registry, che vive in
+    /// `fubmd-host` — quindi chiuderli non è cosa sua; e chi li possiede non può
+    /// farlo fuori da qui, perché prima di questa funzione il vault non ha
+    /// ancora avuto il suo [`Event::VaultClosed`] e dopo non c'è più nessuno a
+    /// cui dirlo: [`deactivate_plugin`](Workspace::deactivate_plugin) ritira la
+    /// dichiarazione, e da lì in poi un host intestato a quell'id nega tutto.
+    ///
+    /// L'ordine è quindi, per ogni plugin e a rovescio della dichiarazione:
+    /// **`stopping` mentre il bundle è ancora intero** — provider registrati,
+    /// capacità vive — e poi il kernel che gli toglie tutto. È la stessa forma
+    /// del punto 1 qui sopra: si dice a chi c'è ancora.
+    ///
+    /// Gli errori di `stopping` si accodano agli altri e non fermano niente,
+    /// come tutto il resto della chiusura.
+    pub fn close_with(
+        &mut self,
+        mut stopping: impl FnMut(&mut Workspace, &str) -> Vec<PluginError>,
+    ) -> Vec<PluginError> {
+        if self.closed {
+            return Vec::new();
+        }
+        self.closed = true;
+
+        let root = self.docs.vault.root().to_string();
+        self.as_actor(Actor::Kernel, |ws| {
+            ws.emit_event(Event::VaultClosed { root });
+            ws.dispatch_pending();
+        });
+
+        let mut errors = self.flush_indexes();
+
+        let plugins: Vec<String> = self
+            .providers
+            .plugins
+            .iter()
+            .map(|e| e.manifest.id.clone())
+            .rev()
+            .collect();
+        for id in plugins {
+            errors.extend(stopping(self, &id));
+            match self.deactivate_plugin(&id) {
+                Ok(errs) => errors.extend(errs),
+                // Un `Busy` qui vorrebbe dire che si sta chiudendo il vault da
+                // dentro la chiamata di un provider, cioè che chi chiude è
+                // qualcuno che il vault lo sta usando. Non fa danno e va detto.
+                Err(e) => errors.push(PluginError::Internal(e.to_string())),
+            }
+        }
+        errors
+    }
+
+    /// Il vault è già stato chiuso?
+    pub fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    /// La bandiera del **rilevamento delle modifiche esterne** (§9.7), da dare a
+    /// chi tiene vivo un rilevatore.
+    ///
+    /// È l'unico modo che il kernel ha di sapere una cosa che non gli
+    /// appartiene: il watcher vive in `fubmd-host`, il kernel non sa cosa sia, e
+    /// però è il kernel che deve **rispondere**
+    /// ([`IndexQuery::VaultStatus`](fubmd_abi::traits::IndexQuery::VaultStatus)),
+    /// perché è l'unico che conosce anche l'altra metà della risposta — quante
+    /// sincronizzazioni sono fallite.
+    ///
+    /// Una bandiera **condivisa** e non un valore copiato, perché la copia
+    /// sarebbe una seconda verità: chi monta la alzerebbe all'avvio e nessuno la
+    /// abbasserebbe quando il rilevatore muore. Chi la tiene la abbassa — quando
+    /// fallisce e quando smette — e la risposta del kernel cambia da sé.
+    pub fn watch_flag(&self) -> Arc<AtomicBool> {
+        self.indexes.core.watch.watching.clone()
     }
 
     /// Questo plugin può nominare questo id? La regola del §7.4, per chi non
@@ -950,7 +1092,29 @@ impl Workspace {
     /// ([`Vault::is_ignored`](crate::vault::Vault::is_ignored)) e non una sua copia: le due porte d'ingresso del
     /// vault devono avere la stessa idea di cosa sta fuori, altrimenti una nota
     /// cestinata resterebbe cercabile.
+    ///
+    /// **Un fallimento resta scritto anche se il chiamante non lo legge** (§9.7):
+    /// i due chiamanti veri sono nel callback del watcher e scrivevano
+    /// `let _ = ws.sync_path(…)`, quindi un file esterno che non si legge o non
+    /// si parsa lasciava la cache, il grafo e l'indice fermi a *prima*, per
+    /// sempre, senza che niente lo dicesse. Adesso lo dice
+    /// [`IndexQuery::VaultStatus`](fubmd_abi::traits::IndexQuery::VaultStatus).
     pub fn sync_path(&mut self, abs: &Utf8Path) -> Result<bool> {
+        let outcome = self.sync_path_here(abs);
+        self.note_sync(&outcome);
+        outcome
+    }
+
+    /// Registra l'esito di una sincronizzazione per-path nel fatto interrogabile
+    /// del §9.7. Non cambia ciò che il chiamante riceve: aggiunge un secondo
+    /// lettore, che è il vault stesso.
+    fn note_sync(&mut self, outcome: &Result<bool>) {
+        if let Err(e) = outcome {
+            self.indexes.core.note_sync_failure(e);
+        }
+    }
+
+    fn sync_path_here(&mut self, abs: &Utf8Path) -> Result<bool> {
         if self.docs.vault.is_ignored(abs) {
             return Ok(false);
         }
@@ -1298,8 +1462,15 @@ impl Workspace {
     /// rimozione; sorgente mai vista è al più un'aggiunta ([`sync_path`]).
     ///
     /// [`sync_path`]: Workspace::sync_path
+    ///
+    /// Come [`sync_path`](Workspace::sync_path), un fallimento resta scritto
+    /// anche se il chiamante non lo legge (§9.7) — e **una volta sola**: i rami
+    /// che degradano a `sync_path` passano dal corpo interno, non dalla porta
+    /// che registra.
     pub fn sync_renamed_path(&mut self, from: &Utf8Path, to: &Utf8Path) -> Result<bool> {
-        self.as_actor(Actor::Watcher, |ws| ws.sync_renamed_path_here(from, to))
+        let outcome = self.as_actor(Actor::Watcher, |ws| ws.sync_renamed_path_here(from, to));
+        self.note_sync(&outcome);
+        outcome
     }
 
     fn sync_renamed_path_here(&mut self, from: &Utf8Path, to: &Utf8Path) -> Result<bool> {
@@ -1308,8 +1479,10 @@ impl Workspace {
             .flatten()
             .filter(|id| self.indexes.core.metas.contains_key(id));
         let Some(from_id) = from_id else {
-            // Niente da migrare: al più in `to` è comparso qualcosa.
-            return self.sync_path(to);
+            // Niente da migrare: al più in `to` è comparso qualcosa. Il corpo
+            // interno, non la porta: chi ci ha chiamati registrerà l'esito una
+            // volta sola (§9.7).
+            return self.sync_path_here(to);
         };
         let to_id = (!self.docs.vault.is_ignored(to))
             .then(|| self.docs.vault.doc_id_for_path(to).ok())
@@ -1325,7 +1498,7 @@ impl Workspace {
             return Ok(true);
         };
         if from_id == to_id {
-            return self.sync_path(to);
+            return self.sync_path_here(to);
         }
         if !to.exists() {
             self.remove_document(&from_id);

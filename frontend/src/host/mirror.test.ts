@@ -11,6 +11,7 @@ import type {
   IndexQuery,
   IndexResult,
   NeighborRef,
+  OpenVaults,
   RenderedDocument,
   Actor,
   KernelEvent,
@@ -20,6 +21,7 @@ import type {
   Selection,
   Span,
   TagCount,
+  VaultStatus,
   FieldValue,
   TrashEntry,
   UiAction,
@@ -214,6 +216,7 @@ function touchEvent(e: KernelEvent): void {
     case "custom":
     case "batch_ended":
     case "view_invalidated":
+    case "vault_closed":
       return;
     default:
       assertNever(e);
@@ -254,6 +257,7 @@ function touchIndexQuery(q: IndexQuery): void {
       return;
     case "vault_health":
     case "custom":
+    case "vault_status":
       return;
     default:
       assertNever(q);
@@ -292,6 +296,7 @@ function touchIndexResult(r: IndexResult): void {
     case "property_values":
     case "vault_health":
     case "custom":
+    case "vault_status":
       return;
     default:
       assertNever(r);
@@ -312,6 +317,11 @@ const RECORD_KEYS: Record<string, string[]> = {
   BacklinkRef: keysOf<BacklinkRef>({ source: true, context: true }),
   TrashEntry: keysOf<TrashEntry>({ id: true, original: true, deleted_at: true, size: true }),
   TagCount: keysOf<TagCount>({ name: true, count: true }),
+  VaultStatus: keysOf<VaultStatus>({
+    watching: true,
+    sync_failures: true,
+    last_sync_error: true,
+  }),
   ViewSpec: keysOf<ViewSpec>({
     id: true,
     title: true,
@@ -384,6 +394,7 @@ const APP_RECORD_KEYS: Record<string, string[]> = {
   }),
   EmbedContent: keysOf<EmbedContent>({ doc_id: true, html: true, parts: true }),
   RenderedDocument: keysOf<RenderedDocument>({ html: true, parts: true }),
+  OpenVaults: keysOf<OpenVaults>({ roots: true, current: true }),
   WorkspaceMeta: keysOf<WorkspaceMeta>({
     icons: true,
     pinned: true,
