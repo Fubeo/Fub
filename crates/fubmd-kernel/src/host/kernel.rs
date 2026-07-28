@@ -6,9 +6,11 @@ use fubmd_abi::edit::{EditReport, EditRequest, Revision};
 use fubmd_abi::format::DocumentFormat;
 use fubmd_abi::model::{DocId, DocumentModel};
 use fubmd_abi::session::ViewContext;
+use fubmd_abi::settings::SettingValue;
 use fubmd_abi::traits::{
     DataRead, DataWrite, HostCommands, HostEnv, HostEvents, HostQuery, HostServices, IndexQuery,
-    IndexResult, JobId, JobSpec, Page, Paged, TrashEntry, VaultRead, VaultStructure, VaultWrite,
+    IndexResult, JobId, JobSpec, Page, Paged, SettingsRead, SettingsWrite, TrashEntry, VaultRead,
+    VaultStructure, VaultWrite, ViewStateRead, ViewStateWrite,
 };
 use fubmd_abi::{Event, PluginError};
 
@@ -34,6 +36,9 @@ pub(crate) struct KernelHost<'a> {
     /// import) è [`InvokeMode::Apply`], che è la verità: lì non si sta
     /// simulando niente.
     pub(crate) mode: InvokeMode,
+    /// L'esemplare di view per conto del quale si sta agendo (§11.2), se ce n'è
+    /// uno. Lo timbra il workspace, non lo passa il provider.
+    pub(crate) instance: Option<&'a str>,
 }
 
 impl KernelHost<'_> {
@@ -44,6 +49,22 @@ impl KernelHost<'_> {
             return Err(PluginError::BadArgs("nome del blob vuoto".into()));
         }
         self.ws.plugin_data_path(self.plugin, rel)
+    }
+
+    /// Il secondo cancello della scrittura di un'impostazione (§11.1): il primo
+    /// è il permesso e lo applica il [`Guard`](super::Guard), questo è la
+    /// chiave e lo applica qui l'unico che ha lo schema davanti.
+    fn program_writable(&self, key: &str) -> Result<(), PluginError> {
+        match self.ws.setting_is_program_writable(key) {
+            Some(true) => Ok(()),
+            Some(false) => Err(PluginError::PermissionDenied(format!(
+                "l'impostazione `{key}` non si è dichiarata scrivibile da un \
+                 programma: la cambia chi la sta guardando"
+            ))),
+            None => Err(PluginError::BadArgs(format!(
+                "nessuno ha dichiarato l'impostazione `{key}`"
+            ))),
+        }
     }
 }
 
@@ -186,6 +207,67 @@ impl DataWrite for KernelHost<'_> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(PluginError::Internal(format!("{path}: {e}"))),
         }
+    }
+}
+
+impl SettingsRead for KernelHost<'_> {
+    fn setting(&self, key: &str) -> Result<SettingValue, PluginError> {
+        self.ws.setting(key)
+    }
+}
+
+impl ViewStateRead for KernelHost<'_> {
+    fn view_state(&self, key: &str) -> Result<Option<serde_json::Value>, PluginError> {
+        Ok(self
+            .instance
+            .and_then(|instance| self.ws.view_state(self.plugin, instance, key)))
+    }
+}
+
+impl ViewStateWrite for KernelHost<'_> {
+    fn set_view_state(
+        &mut self,
+        key: &str,
+        value: Option<serde_json::Value>,
+    ) -> Result<(), PluginError> {
+        // Fuori da un esemplare è un **errore** e non un silenzio: leggere a
+        // vuoto è il caso normale di chi non ha ancora salvato niente, scrivere
+        // nel vuoto è invece qualcuno che crede di ricordare e non ricorderà.
+        let instance = self.instance.ok_or_else(|| {
+            PluginError::BadArgs(
+                "lo stato di vista è di un esemplare di view: qui non se ne sta \
+                 disegnando né servendo nessuno"
+                    .into(),
+            )
+        })?;
+        self.ws
+            .set_view_state(self.plugin, instance, key, value)
+            .map_err(PluginError::Internal)
+    }
+}
+
+impl SettingsWrite for KernelHost<'_> {
+    /// Scrive, **se la chiave si è dichiarata scrivibile da un programma**.
+    ///
+    /// Il cancello sta qui e non su [`Workspace::set_setting`], ed è la riga che
+    /// separa le due autorità: da questo host passano i *programmi* — un
+    /// comando, un plugin, una macro — mentre la persona davanti allo schermo
+    /// passa dalla shell, che scrive sul workspace. È la stessa distinzione
+    /// dell'origine (decisione 0012), applicata alla configurazione: un
+    /// componente che potesse allargarsi i permessi da sé non ha permessi, e
+    /// «da sé» vuol dire proprio *senza che nessuno abbia cliccato*.
+    ///
+    /// Il rifiuto nomina la chiave e dice cosa manca: chi scrive un plugin deve
+    /// capire in un colpo che la chiave non è sua da toccare, non che ha
+    /// sbagliato permesso.
+    fn set_setting(&mut self, key: &str, value: SettingValue) -> Result<(), PluginError> {
+        self.program_writable(key)?;
+        self.ws.set_setting(key, value)
+    }
+
+    fn reset_setting(&mut self, key: &str) -> Result<(), PluginError> {
+        self.program_writable(key)?;
+        self.ws.reset_setting(key)
     }
 }
 

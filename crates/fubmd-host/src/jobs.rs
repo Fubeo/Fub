@@ -58,10 +58,12 @@ use fubmd_abi::edit::{EditReport, EditRequest, Revision};
 use fubmd_abi::format::DocumentFormat;
 use fubmd_abi::model::{DocId, DocumentModel};
 use fubmd_abi::session::ViewContext;
+use fubmd_abi::settings::SettingValue;
 use fubmd_abi::traits::{
     DataRead, DataWrite, HostApi, HostCommands, HostEnv, HostEvents, HostQuery, HostServices,
-    IndexQuery, IndexResult, JobId, JobProgress, JobSpec, Page, Paged, ReadApi, TrashEntry,
-    VaultRead, VaultStructure, VaultWrite,
+    IndexQuery, IndexResult, JobId, JobProgress, JobSpec, Page, Paged, ReadApi, SettingsRead,
+    SettingsWrite, TrashEntry, VaultRead, VaultStructure, VaultWrite, ViewStateRead,
+    ViewStateWrite,
 };
 use fubmd_abi::{Event, PluginError};
 use fubmd_kernel::Workspace;
@@ -198,7 +200,7 @@ impl JobHost {
     }
 }
 
-// Le dieci famiglie. Sono trentadue righe di delega e nessuna decisione: ogni
+// Le dodici famiglie. Sono righe di delega e nessuna decisione: ogni
 // decisione è già stata presa un livello più in basso (il recinto dei `DocId`,
 // la politica dei permessi, il dispatch degli eventi), e ripeterne una qui
 // sarebbe una seconda idea della stessa regola.
@@ -282,6 +284,43 @@ impl DataWrite for JobHost {
 
     fn data_remove(&mut self, path: &str) -> Result<(), PluginError> {
         self.write_result(|h| h.data_remove(path))
+    }
+}
+
+/// Un job non disegna una view, quindi **non ha uno stato di vista**: leggere
+/// torna `None` (che è il caso normale di chi non ha mai salvato) e scrivere è
+/// l'errore che il contratto dichiara. Non è una mutilazione di questo host: è
+/// la stessa riga che vale per un `EventHandler` e per un comando, scritta qui
+/// perché qui la si legge.
+impl ViewStateRead for JobHost {
+    fn view_state(&self, key: &str) -> Result<Option<serde_json::Value>, PluginError> {
+        self.read_result(|h| h.view_state(key))
+    }
+}
+
+impl ViewStateWrite for JobHost {
+    fn set_view_state(
+        &mut self,
+        key: &str,
+        value: Option<serde_json::Value>,
+    ) -> Result<(), PluginError> {
+        self.write_result(|h| h.set_view_state(key, value.clone()))
+    }
+}
+
+impl SettingsRead for JobHost {
+    fn setting(&self, key: &str) -> Result<SettingValue, PluginError> {
+        self.read_result(|h| h.setting(key))
+    }
+}
+
+impl SettingsWrite for JobHost {
+    fn set_setting(&mut self, key: &str, value: SettingValue) -> Result<(), PluginError> {
+        self.write_result(|h| h.set_setting(key, value.clone()))
+    }
+
+    fn reset_setting(&mut self, key: &str) -> Result<(), PluginError> {
+        self.write_result(|h| h.reset_setting(key))
     }
 }
 

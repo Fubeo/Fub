@@ -4,8 +4,10 @@ use fubmd_abi::edit::Revision;
 use fubmd_abi::format::DocumentFormat;
 use fubmd_abi::model::{DocId, DocumentModel};
 use fubmd_abi::session::ViewContext;
+use fubmd_abi::settings::SettingValue;
 use fubmd_abi::traits::{
-    DataRead, HostEnv, HostQuery, IndexQuery, IndexResult, Page, Paged, TrashEntry, VaultRead,
+    DataRead, HostEnv, HostQuery, IndexQuery, IndexResult, Page, Paged, SettingsRead, TrashEntry,
+    VaultRead, ViewStateRead,
 };
 use fubmd_abi::PluginError;
 
@@ -18,7 +20,7 @@ use crate::workspace::{collect_data_files, fenced_doc_id, plugin_error, Workspac
 /// carico che il futuro `RwLock` parallelizza — e un
 /// [`KernelHost`](super::KernelHost) è per costruzione un prestito esclusivo.
 ///
-/// **Implementa quattro famiglie e non le altre cinque**, e prima del §7.1 non
+/// **Implementa cinque famiglie e non le altre sette**, e prima del §7.1 non
 /// era così: implementava l'`HostApi` intero, e le dodici capacità che non
 /// poteva servire erano altrettanti `unreachable!()` con sopra un commento che
 /// spiegava perché nessuno ci sarebbe arrivato. Il commento diceva il vero e
@@ -28,6 +30,9 @@ use crate::workspace::{collect_data_files, fenced_doc_id, plugin_error, Workspac
 pub(crate) struct ReadHost<'a> {
     pub(crate) ws: &'a Workspace,
     pub(crate) plugin: &'a str,
+    /// L'esemplare di view per conto del quale si sta leggendo (§11.2), se ce
+    /// n'è uno. Lo timbra il workspace, non lo passa il provider.
+    pub(crate) instance: Option<&'a str>,
 }
 
 impl VaultRead for ReadHost<'_> {
@@ -93,6 +98,33 @@ impl DataRead for ReadHost<'_> {
         collect_data_files(&root, &dir, &mut out);
         out.sort_unstable();
         Ok(out)
+    }
+}
+
+/// Rileggere lo stato di vista è una **lettura**, e questo è il percorso che
+/// serve davvero: una view rilegge il proprio scroll — o le sezioni che aveva
+/// collassato — mentre si disegna, cioè da sotto il prestito condiviso, che è
+/// esattamente il momento in cui le serve.
+///
+/// `instance` a `None` (nessun esemplare: non si sta disegnando una view) torna
+/// `None` e non un errore, come dichiara il contratto: chi non sta disegnando
+/// per conto di un'istanza non ha uno stato di vista da rileggere.
+impl ViewStateRead for ReadHost<'_> {
+    fn view_state(&self, key: &str) -> Result<Option<serde_json::Value>, PluginError> {
+        Ok(self
+            .instance
+            .and_then(|instance| self.ws.view_state(self.plugin, instance, key)))
+    }
+}
+
+/// Leggere la configurazione è una **lettura**, e sta qui per il caso che l'ha
+/// fatta nascere: una view che disegna diversamente a seconda di come è
+/// configurata — il pannello di una feature che mostra ciò che quella feature
+/// ha acceso — deve poterlo chiedere mentre disegna, cioè da sotto il prestito
+/// condiviso.
+impl SettingsRead for ReadHost<'_> {
+    fn setting(&self, key: &str) -> Result<SettingValue, PluginError> {
+        self.ws.setting(key)
     }
 }
 
