@@ -307,8 +307,16 @@ fn aprire_un_vault_lo_fa_entrare_fra_i_conosciuti_e_ci_resta() {
     assert_eq!(conosciuti.len(), 1);
     assert!(conosciuti[0].favorite);
 
-    // Dimenticare toglie dall'elenco **e non tocca il disco**.
-    host.forget_vault(&v.root).expect("dimenticato");
+    // Dimenticare toglie dall'elenco **e non tocca il disco**. Si dimentica per
+    // una forma **non canonica** della stessa radice, che è il caso vero: la
+    // shell manda il path che l'utente ha scelto, e su macOS o Windows quello
+    // non è quasi mai la forma con cui l'apertura ha scritto la voce
+    // (`/var` → `/private/var`, il prefisso UNC). Su Linux le due forme
+    // coincidono, ed è per questo che qui se ne costruisce una a mano: un test
+    // che passasse `v.root` proverebbe la stessa cosa su un solo sistema.
+    let nome = v.root.file_name().expect("il tempdir ha un nome");
+    let storta = v.root.join("..").join(nome);
+    host.forget_vault(&storta).expect("dimenticato");
     assert!(host.known_vaults().is_empty());
     assert!(v.root.join("Nota.md").is_file());
 }
@@ -347,14 +355,17 @@ fn un_host_senza_installazione_ricorda_solo_finche_dura() {
 /// commento.
 #[test]
 fn la_chiave_del_tema_e_la_stessa_di_qua_e_di_la() {
-    let theme_ts = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../frontend/src/theme/theme.ts");
+    let theme_ts =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../frontend/src/theme/theme.ts");
     let sorgente = std::fs::read_to_string(&theme_ts)
         .unwrap_or_else(|e| panic!("la shell non ha più {}: {e}", theme_ts.display()));
 
     let dichiarata = sorgente
         .lines()
-        .find_map(|riga| riga.strip_prefix("export const CHIAVE_TEMA = \"")?.strip_suffix("\";"))
+        .find_map(|riga| {
+            riga.strip_prefix("export const CHIAVE_TEMA = \"")?
+                .strip_suffix("\";")
+        })
         .expect(
             "in `theme/theme.ts` non c'è più una riga `export const CHIAVE_TEMA = \"…\";`: \
              o la chiave si chiama in un altro modo, o questo presidio sta leggendo il vuoto",
