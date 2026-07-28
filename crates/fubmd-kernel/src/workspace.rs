@@ -53,7 +53,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, RwLock};
 
 use camino::{Utf8Path, Utf8PathBuf};
-use fubmd_abi::command::{CommandEffect, CommandOutcome, CommandSpec, InvokeMode};
+use fubmd_abi::command::{CommandEffect, CommandOutcome, CommandSpec, InvokeMode, UndoStep};
 use fubmd_abi::custom::{CustomRenderer, SyntaxRule};
 use fubmd_abi::edit::{EditReport, EditRequest, Revision, TextEdit};
 use fubmd_abi::format::{DocumentFormat, RenderOptions};
@@ -61,7 +61,7 @@ use fubmd_abi::locale::Locale;
 use fubmd_abi::model::{DocId, DocumentModel, LinkTarget, Span};
 use fubmd_abi::session::ViewContext;
 use fubmd_abi::settings::{SettingEntry, SettingScope, SettingSource, SettingValue};
-use fubmd_abi::text::{Localize, Strings};
+use fubmd_abi::text::{Localize, Strings, Text};
 use fubmd_abi::traits::{
     BacklinkRef, CommandProvider, EventHandler, HostApi, IndexProvider, IndexQuery, IndexResult,
     JobId, JobProgress, JobSpec, Page, Paged, PluginManifest, QueryRoute, ReadApi, ServiceProvider,
@@ -93,6 +93,7 @@ use crate::registry::FormatRegistry;
 use crate::renderer::{self, RenderedDocument};
 use crate::session::{ContextChange, Session};
 use crate::settings::{MachineSettings, SettingsStore, SharedSettings};
+use crate::undo::UndoStack;
 use crate::vault::TrashEntry;
 use crate::viewstate::ViewStates;
 
@@ -251,6 +252,21 @@ pub struct Workspace {
     /// impostazioni e lo stato di vista — la lingua di chi guarda non cambia
     /// perché si apre un secondo vault.
     system_locale: Arc<SystemLocale>,
+    /// La pila delle operazioni annullabili di **questa sessione** (§13.3).
+    ///
+    /// Non è un sesto proprietario dei cinque del §8.1, ed è la seconda volta
+    /// che vale la pena dirlo (la prima è `closed`): quei cinque rispondono
+    /// alla domanda «di chi è questo dato», e questa pila non ha un dato suo —
+    /// ha la **storia** di ciò che gli altri hanno fatto, che nessuno dei
+    /// cinque poteva tenere senza sapere degli altri quattro.
+    undo: UndoStack,
+    /// Quali spazi per-documento non hanno potuto seguire una rinomina (§13.2).
+    ///
+    /// Un `Vec` nudo e non un `Arc<RwLock<…>>` come le altre due liste di
+    /// avvisi: qui a scrivere è **solo** `migrate_identity`, che ha già il
+    /// prestito esclusivo del workspace. Un lucchetto in più non renderebbe
+    /// visibile niente a nessuno che non lo veda già.
+    doc_data_warnings: Vec<String>,
 }
 
 impl Workspace {
@@ -300,6 +316,8 @@ impl Workspace {
             view_states: ViewStates::in_memory(),
             organization,
             system_locale: Arc::new(SystemLocale::default()),
+            undo: UndoStack::default(),
+            doc_data_warnings: Vec::new(),
         }
     }
 
@@ -363,6 +381,27 @@ impl Workspace {
         let locale = self.locale();
         let (catalogs, default_locale) = self.providers.plugins.strings_of(plugin);
         Strings::new(catalogs, default_locale, &locale).localize(value);
+    }
+
+    /// Come [`localize`](Workspace::localize), per ciò che esce **al posto** del
+    /// valore (§12.2).
+    ///
+    /// Un errore è testo che qualcuno legge, e fino a questa seduta era l'unico
+    /// che usciva dal contratto senza passare da qui: le sei vie d'uscita
+    /// risolvevano ciò che restituivano e lasciavano non risolto ciò con cui
+    /// fallivano. Il catalogo giusto è lo stesso — quello di **chi l'ha
+    /// prodotto** — per la stessa ragione per cui lo è quello dell'esito: la
+    /// frase l'ha scritta lui.
+    ///
+    /// Si applica al solo `?` che può portare l'errore *di un provider*. Ciò che
+    /// fallisce prima che un provider sia stato chiamato — la view non esiste, i
+    /// parametri non reggono, il comando gira su sé stesso — è prosa del kernel,
+    /// cioè un [`Text::Literal`](fubmd_abi::text::Text::Literal) che nessun
+    /// catalogo tocca: farlo passare di qui non sarebbe sbagliato, sarebbe
+    /// rumore che suggerisce una traduzione che non avviene.
+    pub(crate) fn localized(&self, plugin: &str, mut e: PluginError) -> PluginError {
+        self.localize(plugin, &mut e);
+        e
     }
 
     /// Il locale di sistema condiviso: chi monta lo passa alla shell perché ci
@@ -515,7 +554,7 @@ impl Workspace {
             .plugins
             .provider_of(service)
             .ok_or_else(|| {
-                PluginError::Unserved(format!("nessun plugin offre il servizio `{service}`"))
+                PluginError::Unserved(format!("nessun plugin offre il servizio `{service}`").into())
             })?
             .to_string();
         let at = self
@@ -523,9 +562,10 @@ impl Workspace {
             .services
             .position(|(id, _)| *id == owner)
             .ok_or_else(|| {
-                PluginError::Unserved(format!(
-                    "`{owner}` dichiara `{service}` e non ha registrato chi lo serve"
-                ))
+                PluginError::Unserved(
+                    format!("`{owner}` dichiara `{service}` e non ha registrato chi lo serve")
+                        .into(),
+                )
             })?;
 
         // Il giro. Come per i comandi (decisione 0013), un servizio che rientra
@@ -534,10 +574,13 @@ impl Workspace {
         if self.providers.service_stack.iter().any(|s| s == service) {
             let mut giro = self.providers.service_stack.clone();
             giro.push(service.to_string());
-            return Err(PluginError::BadArgs(format!(
-                "un servizio non può chiamare sé stesso: {}",
-                giro.join(" → ")
-            )));
+            return Err(PluginError::BadArgs(
+                format!(
+                    "un servizio non può chiamare sé stesso: {}",
+                    giro.join(" → ")
+                )
+                .into(),
+            ));
         }
 
         let provider = Arc::clone(&self.providers.services[at].1);
@@ -689,10 +732,13 @@ impl Workspace {
             self.complete_job(
                 job.id,
                 job.spec.job.clone(),
-                Err(PluginError::Internal(format!(
-                    "`{plugin}` è stato disattivato prima che il job `{}` partisse",
-                    job.spec.job
-                ))),
+                Err(PluginError::Internal(
+                    format!(
+                        "`{plugin}` è stato disattivato prima che il job `{}` partisse",
+                        job.spec.job
+                    )
+                    .into(),
+                )),
             );
         }
 
@@ -807,7 +853,7 @@ impl Workspace {
                 // Un `Busy` qui vorrebbe dire che si sta chiudendo il vault da
                 // dentro la chiamata di un provider, cioè che chi chiude è
                 // qualcuno che il vault lo sta usando. Non fa danno e va detto.
-                Err(e) => errors.push(PluginError::Internal(e.to_string())),
+                Err(e) => errors.push(PluginError::Internal(e.to_string().into())),
             }
         }
         errors
@@ -1130,6 +1176,13 @@ impl Workspace {
         // Gli errori di flush non fanno fallire l'apertura del vault: un
         // indice è stato derivato, il vault è la verità (M4: notifica).
         let _ = self.flush_indexes();
+
+        // La raccolta dello stato per-documento (§13.2) passa di qui e non da
+        // un evento: la cancellazione definitiva si può perdere — svuotare il
+        // cestino ad app chiusa non lo annuncia nessuno — mentre un giro sul
+        // disco no. È il momento giusto perché l'anagrafe è appena stata
+        // ricostruita, cioè è al suo massimo di verità.
+        self.collect_doc_data();
 
         // L'apertura non l'ha chiesta un documento né un plugin: è il kernel che
         // dichiara di esistere (decisione 0012).
@@ -1522,6 +1575,11 @@ impl Workspace {
         // anche se il documento non era indicizzato, e chi tiene stato migra
         // la chiave sull'evento.
         if target != original {
+            // Lo stato per-documento segue la chiave anche qui, e va fatto nel
+            // kernel per la ragione di sempre: l'evento dice la stessa cosa, ma
+            // la coda ha un budget e può troncare (decisione 0034), e chi tiene
+            // stato autorevole non può dipendere da una consegna best-effort.
+            self.migrate_doc_data(&original, &target);
             self.emit_event(Event::DocumentRenamed {
                 from: original,
                 to: target.clone(),
@@ -1658,6 +1716,17 @@ impl Workspace {
                  {to}: {e}"
             ));
         }
+        // **E lo stesso vale per lo stato per-documento di chiunque altro**
+        // (§13.2). Sta accanto all'organizzazione perché è la stessa cosa vista
+        // in generale: quella è lo stato per-documento *del kernel*, questo è
+        // quello di tutti gli altri, e finché il kernel non lo migrava ognuno se
+        // lo migrava da sé ascoltando l'evento — cioè nessuno lo migrava per il
+        // rename fatto ad app chiusa o da un'altra applicazione.
+        //
+        // Cammina il **disco** e non i plugin montati, di proposito: chi è
+        // spento oggi non deve riaccendersi domani con le chiavi di ieri, ed è
+        // esattamente chi non può accorgersene da solo.
+        self.migrate_doc_data(from, to);
         // Per ogni indice — quello del kernel compreso — il rename è
         // remove+add: l'identità è la chiave, e la chiave è cambiata. (Chi
         // tiene stato *per-documento* invece migra la chiave sull'evento
@@ -2101,6 +2170,13 @@ impl Workspace {
     }
 
     /// Risolve il nome di un wikilink a un documento esistente.
+    ///
+    /// È il comodo del kernel per sé e per i propri banchi di prova. Chi sta
+    /// **fuori** — la shell, un provider — passa da
+    /// [`IndexQuery::Resolve`](fubmd_abi::traits::IndexQuery::Resolve), che è la
+    /// stessa risposta per tutti e le tre specie di bersaglio invece di una
+    /// sola: finché questa era raggiungibile solo per un comando IPC scritto
+    /// apposta, era un fatto sul vault che la shell conosceva e un plugin no.
     pub fn resolve_link(&self, page: &str) -> Option<DocId> {
         self.indexes.core.graph.resolve_wiki(page)
     }
@@ -2371,7 +2447,8 @@ impl Workspace {
             &registered.id,
             &format!("disegnando `{}`", instance.view),
             || registered.provider.render_view(instance, &host),
-        )?;
+        )
+        .map_err(|e| self.localized(&registered.id, e))?;
         guard_ui(registered.trust, &tree)?;
         // **Dopo** la validazione del confine di fiducia, non prima: risolvere
         // una chiave non può trasformare un nodo innocuo in uno riservato — i
@@ -2418,10 +2495,11 @@ impl Workspace {
                 )
             },
         );
-        let mut update = updated?;
         // Il proprietario è quello della view: un aggiornamento porta le
-        // stringhe di chi l'ha scritto, come l'albero che sostituisce.
+        // stringhe di chi l'ha scritto, come l'albero che sostituisce — e come
+        // l'errore con cui, invece dell'aggiornamento, può rispondere.
         let owner = self.providers.views[at].id.clone();
+        let mut update = updated.map_err(|e| self.localized(&owner, e))?;
         // **Ogni** albero che l'aggiornamento porta con sé, non solo quello di
         // `Replace`: una `Patch` è un nodo che entra nella webview come gli
         // altri, ed è più piccola solo nella dimensione. Il `match` è esaustivo
@@ -2619,10 +2697,13 @@ impl Workspace {
         if self.providers.command_stack.iter().any(|c| c == command) {
             let mut giro = self.providers.command_stack.clone();
             giro.push(command.to_string());
-            return Err(PluginError::BadArgs(format!(
-                "un comando non può invocare sé stesso: {}",
-                giro.join(" → ")
-            )));
+            return Err(PluginError::BadArgs(
+                format!(
+                    "un comando non può invocare sé stesso: {}",
+                    giro.join(" → ")
+                )
+                .into(),
+            ));
         }
 
         // Il provider **resta** nel registro: si condivide il puntatore (vedi
@@ -2670,7 +2751,7 @@ impl Workspace {
         // invocazione si rifiuterebbe da sé dicendo che sta chiamando sé stesso.
         self.providers.command_stack.pop();
 
-        let mut outcome = outcome?;
+        let mut outcome = outcome.map_err(|e| self.localized(&owner, e))?;
         if let CommandEffect::Plan(plan) = &mut outcome.effect {
             // L'insieme impattato è ciò che l'utente approva: lo completa
             // l'host, invece di fidarsi che chi ha scritto il piano si sia
@@ -2683,8 +2764,55 @@ impl Workspace {
         // risolto, che è giusto, perché il catalogo giusto è quello di chi ha
         // scritto la frase e non quello di chi la inoltra.
         self.localize(&owner, &mut outcome);
+        // La pila dell'annullamento si riempie **a profondità zero** (§13.3):
+        // una macro di tre rinomine è *una* cosa che qualcuno ha chiesto,
+        // quindi una voce sola — la stessa regola per cui è un `batch-ended`
+        // solo (decisione 0011). Chi compone comandi compone anche il loro
+        // inverso, e `Undo::steps` esiste per permetterglielo.
+        //
+        // Solo `Apply`: una simulazione non ha fatto niente, e mettere in pila
+        // l'inverso di ciò che non è successo sarebbe la scala per uscire dalla
+        // simulazione — annullare qualcosa che non è mai stato fatto.
+        if mode == InvokeMode::Apply && self.providers.command_stack.is_empty() {
+            if let Some(undo) = outcome.undo.clone() {
+                self.undo.push(undo);
+            }
+        }
         self.dispatch_pending();
         Ok(outcome)
+    }
+
+    /// Annulla l'ultima operazione annullabile, e dice quale era (§13.3).
+    ///
+    /// `Ok(None)` = non c'era niente, e non è un errore: è la risposta normale a
+    /// un vault appena aperto.
+    ///
+    /// I passi girano nell'ordine in cui l'operazione li ha elencati, che è già
+    /// quello in cui vanno eseguiti: chi esegue non riordina, perché riordinare
+    /// vorrebbe dire capire cosa dipende da cosa, e lo sa meglio chi ha scritto
+    /// l'operazione.
+    pub(crate) fn undo_last(&mut self) -> std::result::Result<Option<Text>, PluginError> {
+        let Some(undo) = self.undo.pop() else {
+            return Ok(None);
+        };
+        // Tutto dentro un lotto solo: annullare una rinomina che aveva riscritto
+        // quaranta sorgenti è un gesto, quindi un `batch-ended` e un ridisegno.
+        let prima = self.undo.begin_replay();
+        let esito = self.batch(|ws| {
+            for step in &undo.steps {
+                match step {
+                    UndoStep::Edit(planned) => {
+                        ws.apply_edit(&planned.doc, planned.edit.clone())?;
+                    }
+                    UndoStep::Command { command, args } => {
+                        ws.invoke_command_here(command, args.clone(), InvokeMode::Apply)?;
+                    }
+                }
+            }
+            Ok::<(), PluginError>(())
+        });
+        self.undo.end_replay(prima);
+        esito.map(|()| Some(undo.label))
     }
 
     /// Chi possiede un comando, per posizione. `UnknownCommand` se nessuno.
@@ -2767,10 +2895,13 @@ impl Workspace {
             .iter()
             .position(|(_, p)| p.can_handle(source))
             .ok_or_else(|| {
-                PluginError::BadArgs(format!(
-                    "nessun ImportProvider registrato riconosce `{}`",
-                    source.name
-                ))
+                PluginError::BadArgs(
+                    format!(
+                        "nessun ImportProvider registrato riconosce `{}`",
+                        source.name
+                    )
+                    .into(),
+                )
             })?;
         // La stessa disciplina di tutti gli altri, e non più una quarta copia:
         // vedi `Workspace::lend`.
@@ -2809,10 +2940,9 @@ impl Workspace {
             .iter()
             .find(|(_, p)| p.targets().iter().any(|t| t.id == request.target))
             .ok_or_else(|| {
-                PluginError::BadArgs(format!(
-                    "destinazione di export ignota: `{}`",
-                    request.target
-                ))
+                PluginError::BadArgs(
+                    format!("destinazione di export ignota: `{}`", request.target).into(),
+                )
             })?;
         let host = self.read_host_for(id);
         provider.export(request, &host)
@@ -3310,6 +3440,57 @@ impl Workspace {
         self.organization.take_warnings()
     }
 
+    /// Quali spazi per-documento non hanno potuto seguire una rinomina (§13.2).
+    /// Chi monta le mostra, e svuotandole se ne fa carico.
+    pub fn doc_data_warnings(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.doc_data_warnings)
+    }
+
+    /// Porta dietro a una rinomina lo stato per-documento di **ogni** plugin
+    /// (§13.2), e annota chi non ce l'ha fatta.
+    ///
+    /// Non torna un `Result` e non può tornarlo: chi la chiama ha già spostato
+    /// il file, e annullare una rinomina riuscita perché un plugin non ha potuto
+    /// seguirla sarebbe il verso sbagliato. È la stessa regola
+    /// dell'organizzazione, applicata a chi non è il kernel.
+    fn migrate_doc_data(&mut self, from: &DocId, to: &DocId) {
+        let roots = self.docs.plugin_data_roots();
+        for errore in crate::docdata::migrate(&roots, from, to) {
+            self.doc_data_warnings.push(format!(
+                "lo stato per-documento di {from} non ha potuto seguire la rinomina \
+                 in {to} — {errore}"
+            ));
+        }
+    }
+
+    /// Toglie lo stato per-documento delle note che non esistono più (§13.2).
+    ///
+    /// È un **giro sul disco** e non una reazione a un evento, ed è la sola
+    /// forma che funziona: la cancellazione definitiva la si può perdere (una
+    /// nota tolta dal cestino ad app chiusa non la annuncia nessuno), un giro
+    /// no. Gira all'apertura, quando l'anagrafe è appena stata ricostruita.
+    ///
+    /// «Non esiste più» vuol dire né indicizzata **né nel cestino**: una nota
+    /// cestinata è recuperabile, e ripristinarla senza i suoi dati sarebbe una
+    /// perdita silenziosa fatta da chi doveva impedirla.
+    fn collect_doc_data(&mut self) -> usize {
+        let roots = self.docs.plugin_data_roots();
+        if roots.is_empty() {
+            return 0;
+        }
+        let cestinate: std::collections::HashSet<DocId> = self
+            .docs
+            .list_trash()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| e.original)
+            .collect();
+        let metas = &self.indexes.core.metas;
+        crate::docdata::collect(&roots, &|doc: &DocId| {
+            metas.contains_key(doc) || cestinate.contains(doc)
+        })
+    }
+
     /// Cosa è andato storto **leggendo** la configurazione: un file malformato,
     /// una chiave di macchina scritta dentro un vault, un valore che non regge
     /// la specie dichiarata. Chi monta le mostra, e svuotandole se ne fa carico.
@@ -3370,11 +3551,11 @@ impl Workspace {
         plugin: &str,
         rel: &str,
     ) -> std::result::Result<Utf8PathBuf, PluginError> {
-        let denied = |why: &str| PluginError::PermissionDenied(format!("`{rel}`: {why}"));
+        let denied = |why: &str| PluginError::PermissionDenied(format!("`{rel}`: {why}").into());
         if !is_safe_component(plugin) {
-            return Err(PluginError::PermissionDenied(format!(
-                "id di plugin non utilizzabile come spazio dati: `{plugin}`"
-            )));
+            return Err(PluginError::PermissionDenied(
+                format!("id di plugin non utilizzabile come spazio dati: `{plugin}`").into(),
+            ));
         }
         let mut path = self.plugin_data_root(plugin);
         if rel.is_empty() {
@@ -3426,26 +3607,10 @@ pub fn valid_doc_id(name: &str) -> Result<DocId> {
 /// riceve, i due recinti si comportano allo stesso modo.
 pub(crate) fn fenced_doc_id(id: &DocId) -> std::result::Result<DocId, PluginError> {
     valid_doc_id(id.as_str()).map_err(|_| {
-        PluginError::PermissionDenied(format!(
-            "`{id}`: un documento si nomina con un path relativo dentro il vault"
-        ))
+        PluginError::PermissionDenied(
+            format!("`{id}`: un documento si nomina con un path relativo dentro il vault").into(),
+        )
     })
-}
-
-/// Un errore del kernel come lo vede un provider.
-///
-/// Le due specie della modifica chirurgica non finiscono in `Internal`: un
-/// conflitto è la sola cosa che chi chiama deve **riprovare** (rileggendo e
-/// ricalcolando), un edit malformato la sola che deve **correggere**.
-/// Appiattirli su un errore interno lascerebbe quella distinzione a chi legge il
-/// messaggio, cioè a una stringa italiana — che è il debito del §12.2, non un
-/// posto dove aggiungerne.
-pub(crate) fn plugin_error(e: KernelError) -> PluginError {
-    match e {
-        KernelError::Stale(doc) => PluginError::Conflict(doc),
-        KernelError::BadEdit { doc, why } => PluginError::BadArgs(format!("{doc}: {why}")),
-        other => PluginError::Internal(other.to_string()),
-    }
 }
 
 /// La validazione del confine di fiducia della UI, in un posto solo.

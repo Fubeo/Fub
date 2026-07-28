@@ -12,6 +12,8 @@ import type {
   EventMask,
   IndexQuery,
   IndexResult,
+  LinkTarget,
+  UndoStep,
   NeighborRef,
   OpenVaults,
   RenderedDocument,
@@ -45,10 +47,13 @@ import type {
   ViewUpdate,
   Weekday,
   Organization,
+  PluginError,
+  PluginErrorKind,
 } from "./contract";
 // Le fixture sono generate dai tipi Rust (serde) — vedi
 // `crates/fubmd-features/tests/ts_mirror.rs` (tipi del contratto) e
 // `crates/fubmd-app/tests/ts_mirror_app.rs` (tipi dell'app).
+import { asPluginError, errorText, isErrorKind } from "./errors";
 import samples from "../__fixtures__/mirror-samples.json";
 import appSamples from "../__fixtures__/mirror-samples-app.json";
 
@@ -202,6 +207,32 @@ function touchParamKind(k: CommandSpec["params"][number]["kind"]): void {
   }
 }
 
+// Le dodici specie di fallimento che il contratto sa distinguere (§12.2).
+//
+// L'esaustivita' e' il punto: un `kind` nuovo in Rust che qui non avesse un
+// ramo sarebbe una distinzione che il backend fa e la shell no — cioe'
+// esattamente il difetto che la decisione 0041 e' venuta a togliere, riaperto
+// dall'altro capo.
+function touchPluginErrorKind(k: PluginErrorKind): void {
+  switch (k) {
+    case "unknown_command":
+    case "unknown_view":
+    case "unknown_job":
+    case "bad_args":
+    case "permission_denied":
+    case "internal":
+    case "conflict":
+    case "unserved":
+    case "cancelled":
+    case "not_found":
+    case "already_exists":
+    case "io":
+      return;
+    default:
+      assertNever(k);
+  }
+}
+
 function touchReach(r: CommandScope["reach"]): void {
   switch (r) {
     case "session":
@@ -285,8 +316,37 @@ function touchIndexQuery(q: IndexQuery): void {
     case "settings":
     case "organization":
       return;
+    // Ogni **specie di bersaglio** dev'essere risolvibile: una variante nuova
+    // di `LinkTarget` in Rust deve arrivare qui come rosso, non come un
+    // riferimento che la shell passa al kernel senza saperlo nominare.
+    case "resolve":
+      touchLinkTarget(q.target);
+      return;
     default:
       assertNever(q);
+  }
+}
+
+function touchUndoStep(s: UndoStep): void {
+  switch (s.kind) {
+    case "edit":
+    case "command":
+      return;
+    default:
+      assertNever(s);
+  }
+}
+
+function touchLinkTarget(t: LinkTarget): void {
+  switch (t.kind) {
+    case "wiki":
+      t.value.page;
+      return;
+    case "url":
+    case "path":
+      return;
+    default:
+      assertNever(t);
   }
 }
 
@@ -335,6 +395,7 @@ function touchIndexResult(r: IndexResult): void {
       r.value.forEach((e: SettingEntry) => touchSettingKind(e.spec.kind));
       return;
     case "organization":
+    case "resolved":
       return;
     default:
       assertNever(r);
@@ -436,7 +497,11 @@ const RECORD_KEYS: Record<string, string[]> = {
     params: true,
     scope: true,
   }),
-  CommandOutcome: keysOf<CommandOutcome>({ notify: true, effect: true }),
+  CommandOutcome: keysOf<CommandOutcome>({ notify: true, effect: true, undo: true }),
+  // L'errore (§12.2): due chiavi, ed è la forma su cui la shell rama. Se Rust
+  // ne aggiungesse una terza senza che di qua se ne sappia niente, sarebbe
+  // un'informazione che arriva a chi disegna e che chi disegna non guarda.
+  PluginError: keysOf<PluginError>({ kind: true, message: true }),
   // Le impostazioni (§11.1): il pannello disegna ciò che la spec dichiara,
   // quindi un campo nuovo in Rust non deve poter restare invisibile di qua.
   SettingSpec: keysOf<SettingEntry["spec"]>({
@@ -533,6 +598,7 @@ describe("mirror TS↔Rust", () => {
       "CommandOutcome",
       "SettingSpec",
       "SettingEntry",
+      "PluginError",
     ]) {
       expect(fixture[type], `manca il tipo ${type} nella fixture`).toBeTruthy();
       expect(fixture[type].length, `nessun campione per ${type}`).toBeGreaterThan(0);
@@ -656,7 +722,13 @@ describe("mirror TS↔Rust", () => {
   });
 
   it("ogni effetto e ogni specie di parametro prodotti da Rust sono gestiti dal mirror", () => {
-    for (const s of fixture.CommandOutcome) touchCommandEffect((s as CommandOutcome).effect);
+    for (const s of fixture.CommandOutcome) {
+      touchCommandEffect((s as CommandOutcome).effect);
+      // Ogni **specie di passo** di un annullamento dev'essere nominabile di
+      // qua: una variante nuova in Rust deve arrivare come rosso, non come un
+      // passo che la shell inoltra senza sapere cos'è.
+      (s as CommandOutcome).undo?.steps.forEach(touchUndoStep);
+    }
     for (const s of fixture.CommandSpec) {
       const spec = s as CommandSpec;
       spec.params.forEach((p) => touchParamKind(p.kind));
@@ -667,6 +739,33 @@ describe("mirror TS↔Rust", () => {
     const ricco = (fixture.CommandSpec as CommandSpec[]).find((s) => s.params.length > 1);
     expect(ricco, "manca il campione con un parametro per specie").toBeTruthy();
     expect(ricco!.params.some((p) => p.kind.kind === "choice")).toBe(true);
+  });
+
+  it("ogni specie di fallimento che Rust sa dire ha un ramo di qua", () => {
+    const errori = fixture.PluginError as PluginError[];
+    for (const e of errori) touchPluginErrorKind(e.kind);
+    // I tre campioni sono i tre che il cestino deve saper distinguere: senza
+    // `already_exists` distinto dagli altri due, il ripristino torna a fare la
+    // domanda sbagliata a chiunque (§12.2).
+    expect(new Set(errori.map((e) => e.kind))).toEqual(
+      new Set(["already_exists", "not_found", "io"]),
+    );
+  });
+
+  it("l'errore si riconosce dalla forma, e non da una sottostringa nella prosa", () => {
+    // `asPluginError` guarda la STRUTTURA: ciò che attraversa l'IPC è JSON, e
+    // da questa parte non c'è nessuna classe da riconoscere. Un guasto della
+    // webview non deve poter passare per un errore del backend.
+    const esiste = fixture.PluginError.find(
+      (e) => (e as PluginError).kind === "already_exists",
+    )!;
+    expect(isErrorKind(esiste, "already_exists")).toBe(true);
+    expect(isErrorKind(esiste, "io")).toBe(false);
+    expect(errorText(esiste)).toBe((esiste as PluginError).message);
+
+    expect(asPluginError(new TypeError("rotto qui dentro"))).toBeNull();
+    expect(asPluginError("una stringa, come prima della 0041")).toBeNull();
+    expect(errorText(new TypeError("rotto qui dentro"))).toContain("rotto qui dentro");
   });
 
   it("i record hanno esattamente le chiavi del tipo TS", () => {

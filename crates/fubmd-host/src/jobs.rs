@@ -156,10 +156,9 @@ impl JobHost {
     /// si annulla.
     fn stopped(&self) -> Result<(), PluginError> {
         if self.cancelled.load(Ordering::Relaxed) {
-            return Err(PluginError::Cancelled(format!(
-                "il job di `{}` è stato annullato",
-                self.plugin
-            )));
+            return Err(PluginError::Cancelled(
+                format!("il job di `{}` è stato annullato", self.plugin).into(),
+            ));
         }
         Ok(())
     }
@@ -400,6 +399,12 @@ impl HostCommands for JobHost {
         args: serde_json::Value,
     ) -> Result<CommandOutcome, PluginError> {
         self.write_result(|h| h.run_command(command, args))
+    }
+
+    /// Come sopra, e per la stessa ragione: annullare è scrivere, quindi entra
+    /// nel giro sincrono invece di portarsi via il vault.
+    fn undo_last(&mut self) -> Result<Option<fubmd_abi::Text>, PluginError> {
+        self.write_result(|h| h.undo_last())
     }
 }
 

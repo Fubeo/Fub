@@ -42,8 +42,17 @@ impl Vault {
         let mut ws = Workspace::new(&self.root, registry);
         // I plugin di prova si dichiarano prima di registrare (§7.3): il
         // kernel non presta capacità a una stringa.
-        ws.register_core_feature(COMMANDS_ID, COMMANDS_ID)
-            .expect("dichiarato");
+        // **Col catalogo**, e non `register_core_feature`: da quando i comandi
+        // parlano per chiavi, un banco che dichiara il plugin senza le sue
+        // stringhe vede uscire `done.replace` invece della frase — cioè
+        // esattamente l'ultimo gradino della 0040, e nel posto sbagliato. Qui
+        // si vuole la strada vera, quella che passa dal manifest.
+        ws.register_plugin(
+            fubmd_abi::traits::PluginManifest::core(COMMANDS_ID, COMMANDS_ID)
+                .speaking("it", fubmd_features::commands::catalog()),
+            fubmd_kernel::Trust::Core,
+        )
+        .expect("dichiarato");
         ws.register_command_provider(COMMANDS_ID, Box::new(CoreCommands))
             .expect("registrato");
         ws.reindex().expect("reindex");
@@ -84,7 +93,12 @@ fn a_bulk_replace_is_shown_before_it_is_done_and_then_done() {
         "il cane dorme, il cane mangia"
     );
     let notify = outcome.notify.expect("un'operazione in blocco si racconta");
-    assert!(notify.to_string().contains("2 sostituzioni"), "{notify}");
+    assert_eq!(
+        notify.to_string(),
+        "Sostituzioni: 2 · Note aggiornate: 1",
+        "e la frase arriva risolta: il kernel la traduce sulla via d'uscita, \
+         col catalogo di chi l'ha scritta"
+    );
 }
 
 #[test]
@@ -203,7 +217,7 @@ fn the_registry_is_what_a_palette_or_a_cli_reads() {
     let vault = Vault::new();
     let ws = vault.open();
     let specs = ws.commands();
-    assert_eq!(specs.len(), 14, "i quattordici comandi ufficiali");
+    assert_eq!(specs.len(), 15, "i quindici comandi ufficiali");
     let replace = specs
         .iter()
         .find(|s| s.id == VAULT_REPLACE)
@@ -349,7 +363,10 @@ fn the_whole_life_of_a_note_goes_through_the_registry() {
             Actor::User,
         )
         .expect_err("il path è occupato");
-    assert!(matches!(e, PluginError::Internal(_)), "{e}");
+    // `AlreadyExists` e non `Internal` (§12.2): fino alla 0041 «il path è
+    // occupato» arrivava a chi disegna come «errore interno del plugin», e
+    // l'unico modo di riconoscerlo era cercare una sottostringa nella prosa.
+    assert!(matches!(e, PluginError::AlreadyExists(_)), "{e}");
 
     ws.invoke_command(
         NOTE_RENAME,
@@ -401,6 +418,77 @@ fn the_whole_life_of_a_note_goes_through_the_registry() {
         .expect("dice quante")
         .to_string()
         .contains('0'));
+}
+
+/// Il ripristino su un path **occupato** risponde `AlreadyExists`, e ci arriva
+/// attraverso tutta la catena.
+///
+/// È il presidio del cliente vero del §12.2
+/// ([decisione 0041](../../../docs/decisions/0041-un-errore-e-testo-che-qualcuno-legge.md)):
+/// `frontend/src/panels/trash.ts` rama su `already_exists` per decidere se
+/// chiedere «lo ripristino con un altro nome?», e prima aveva un `catch` nudo
+/// che faceva quella domanda a *qualunque* fallimento — anche a un disco pieno,
+/// dove la risposta affermativa ritentava qualcosa che sarebbe fallito uguale.
+///
+/// La catena ha tre anelli e ognuno può romperlo in silenzio: il kernel produce
+/// `KernelError::AlreadyExists`, il `From` lo traduce senza appiattirlo, e il
+/// comando lo propaga con un `?` invece di riavvolgerlo. Un `map_err` di troppo
+/// in mezzo non farebbe fallire niente — renderebbe solo *morto* quel ramo, e
+/// la shell tornerebbe a fare la domanda sbagliata senza che nessun test lo
+/// dica.
+#[test]
+fn restoring_onto_an_occupied_path_says_exactly_that() {
+    let vault = Vault::new();
+    let mut ws = vault.open();
+
+    ws.invoke_command(
+        NOTE_CREATE,
+        serde_json::json!({ "name": "Idee.md" }),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("crea");
+    ws.invoke_command(
+        NOTE_TRASH,
+        serde_json::json!({ "doc": "Idee.md" }),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("cestina");
+
+    // Il path torna occupato mentre la nota è nel cestino: è esattamente il caso
+    // in cui la domanda della shell ha senso.
+    ws.invoke_command(
+        NOTE_CREATE,
+        serde_json::json!({ "name": "Idee.md" }),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("ricrea sullo stesso path");
+
+    let voce = ws.list_trash().expect("cestino")[0].id.clone();
+    let e = ws
+        .invoke_command(
+            TRASH_RESTORE,
+            serde_json::json!({ "entry": voce.as_str() }),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect_err("il path originale è occupato");
+    assert!(
+        matches!(e, PluginError::AlreadyExists(_)),
+        "è la variante su cui il cestino rama, e senza la domanda torna sbagliata: {e}"
+    );
+
+    // E col nome che la shell propone, passa: l'altro capo dello stesso ramo.
+    let libero = ws.free_name(&DocId::new("Idee.md"));
+    ws.invoke_command(
+        TRASH_RESTORE,
+        serde_json::json!({ "entry": voce.as_str(), "to": libero.as_str() }),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("ripristina con un altro nome");
 }
 
 #[test]
@@ -848,7 +936,7 @@ fn an_import_says_what_it_could_not_apply_instead_of_stopping_or_lying() {
 
     let messaggio = outcome.notify.expect("dice com'è andata");
     assert!(
-        messaggio.to_string().contains("1 impostazione applicata"),
+        messaggio.to_string().contains("applicate: 1"),
         "{messaggio}"
     );
     assert!(
@@ -892,7 +980,7 @@ fn simulating_an_import_counts_the_key_gate_too() {
         .notify
         .expect("dice cosa farebbe");
     assert!(
-        simulato.to_string().contains("1 impostazione applicata")
+        simulato.to_string().contains("applicate: 1")
             && simulato.to_string().contains("privacy.telemetry"),
         "la simulazione nomina già ciò che non entrerebbe: {simulato}"
     );
@@ -908,7 +996,7 @@ fn simulating_an_import_counts_the_key_gate_too() {
         .notify
         .expect("dice com'è andata");
     assert!(
-        applicato.to_string().contains("1 impostazione applicata")
+        applicato.to_string().contains("applicate: 1")
             && applicato.to_string().contains("privacy.telemetry"),
         "e l'applicazione dice la stessa cosa: {applicato}"
     );

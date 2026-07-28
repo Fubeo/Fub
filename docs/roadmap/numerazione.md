@@ -29,6 +29,9 @@ riorganizzazione è stata citata con tutti e due, e tutti e due portano qui.
 | §1.36 | [0010 — Un comando descritto a una macchina](../decisions/0010-comando-descritto-a-una-macchina.md) |
 | §2.21 | [0004 — Il grafo e i link non-wiki](../decisions/0004-il-grafo-e-i-link-non-wiki.md) |
 | §8.4 | [0026 — Due query insieme](../decisions/0026-due-query-insieme.md) |
+| §1.10 · §13.1 | [0043 — Il path è la chiave](../decisions/0043-il-path-e-la-chiave.md) |
+| §2.24 · §13.2 | [0044 — Lo stato per-documento](../decisions/0044-lo-stato-per-documento.md) |
+| §1.17 · §13.3 | [0045 — L'undo ha due pile](../decisions/0045-l-undo-ha-due-pile.md) |
 | §3.11 | [0015 — La forma della shell](../decisions/0015-la-forma-della-shell.md) |
 | §3.13 | [0015 — La forma della shell](../decisions/0015-la-forma-della-shell.md) |
 | §1.2 · §2.1 | [0016 — Cosa è una view](../decisions/0016-cosa-e-una-view.md) |
@@ -77,6 +80,8 @@ riorganizzazione è stata citata con tutti e due, e tutti e due portano qui.
 | §2.14 · §11.3 | [0038 — Il kernel possiede il sidecar](../decisions/0038-il-kernel-possiede-il-sidecar.md) |
 | §1.25 · §12.3 | [0039 — Il locale e il caso](../decisions/0039-il-locale-e-il-caso.md) |
 | §1.8 · §12.1 | [0040 — Chi localizza](../decisions/0040-chi-localizza.md) |
+| §1.11 · §12.2 | [0041 — Un errore è testo che qualcuno legge](../decisions/0041-un-errore-e-testo-che-qualcuno-legge.md) |
+| §3.3 · §12.4 | [0042 — Il catalogo della shell](../decisions/0042-il-catalogo-della-shell.md) |
 | §4.9 | [0001 — Supply chain e SBOM](../decisions/0001-supply-chain-e-sbom.md) |
 | §4.10 | [0002 — L'additività del contratto](../decisions/0002-additivita-del-contratto.md) |
 | §4.13 | [0014 — I verbali fuori da `todo.md`](../decisions/0014-i-verbali-fuori-da-todo.md) |
@@ -98,10 +103,6 @@ dice dov'è finita, e la seduta di partenza ne porta il rimando in testa.
 
 | Vecchio | Nuovo | Voce |
 |---|---|---|
-| §1.8 | **§12.1** | Stringhe e localizzazione al confine — decisione, non implementazione |
-| §1.10 | **§13.1** | Identità del documento — il path, e l'eventuale seconda chiave |
-| §1.11 | **§12.2** | Errori tipizzati al confine, non `String` |
-| §1.17 | **§13.3** | L'undo non ha un proprietario |
 | §1.35 | **§9.2** | Non c'è un ciclo di vita: si apre e basta |
 | §2.1 | **§15.1** | Astrazione sullo storage |
 | §2.2 | **§14.1** | Il vault non è solo documenti |
@@ -116,11 +117,9 @@ dice dov'è finita, e la seduta di partenza ne porta il rimando in testa.
 | §2.20 | **§14.2** | Nessun metadato di entry: né mtime, né dimensione, né impronta |
 | §2.22 | **§9.5** | Nessuno spegne niente: la durabilità dipende dal watcher |
 | §2.23 | **§15.7** | L'apertura del vault è tutto-o-niente, sincrona e senza ritorno |
-| §2.24 | **§13.2** | Lo stato per-documento: ogni feature se lo migra da sé |
 | §2.29 | **§15.4** | I dati persistiti non hanno né una mappa né una classe |
 | §3.1 | **§1.2** | Smontare il monolite |
 | §3.2 | **§18.2** | Comandi e tastiera |
-| §3.3 | **§12.4** | Tema, token, accessibilità |
 | §3.6 | **§2.9** | Prestazioni della UI |
 | §3.7 | **§18.1** | Editor |
 | §3.8 | **§4.4** | Due parser per la stessa sintassi |
