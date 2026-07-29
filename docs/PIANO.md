@@ -28,7 +28,7 @@ invarianti, struttura dei crate, e i rimandi ai documenti di dettaglio.
 | Verità del documento **aperto** | **Il buffer dell'editor finché è sporco** | Il disco vale per i documenti chiusi. L'app flusha prima di cambiare documento, riallinea il buffer pulito sui cambi esterni e non lo sovrascrive mai da sporco (merge esplicito a M3) — [data-model.md](architecture/data-model.md), «Le tre copie». |
 | Rename | **Operazione di prima classe**: `DocumentRenamed` + riscrittura chirurgica dei link | L'identità è il path: remove+add perderebbe backlink e stato per-documento. |
 | Delete | **Cestino `.trash/` dentro il vault** (D1/D2) | È la cartella di Obsidian: un vault condiviso ha un solo cestino. Cancellare è spostare; sulle collisioni il nome prende l'istante della cancellazione. Cestino piatto, ripristino = `write_document` normale. |
-| Versioning | **Snapshot per-file + tombstone** in `.fubmd-data/plugins/fubmd.versioning/`, come `EventHandler` (D4/D5/D8) | Cronologia per-nota e «vault al tempo T» con un meccanismo solo, senza git. È dogfooding: usa solo ciò che avrà un plugin di terzi. Il ripristino è una scrittura, quindi annullabile. |
+| Versioning | **Snapshot per-file + tombstone** in `.fubmd/data/plugins/fubmd.versioning/`, come `EventHandler` (D4/D5/D8) | Cronologia per-nota e «vault al tempo T» con un meccanismo solo, senza git. È dogfooding: usa solo ciò che avrà un plugin di terzi. Il ripristino è una scrittura, quindi annullabile. |
 | Versioning vs `Overflow` | L'handler è abbonato anche a `EventKind::Overflow` e **riconcilia** | Perdere un `DocumentChanged` costa una versione in ritardo; perdere un `DocumentRenamed` spezzerebbe la storia in due chiavi, e un `DocumentRemoved` lascerebbe «vault al tempo T» a mentire. La riconciliazione riparte da `list_documents`: tombstone per chi non c'è più, rifotografia per il resto (il dedup rende gratis gli immutati). |
 | Spegnibilità | **Il versioning si spegne del tutto** (D7), anche **a runtime** con `Workspace::deactivate_plugin` ([0028](decisions/0028-come-un-componente-smette.md)) | Principio non negoziabile ([funzionalita-future.md](appendix/funzionalita-future.md)): spento = l'handler non si registra, la UI non esiste, nel vault non compare nulla. |
 | Ciclo di vita del vault | **`open` → `close`**, e la chiusura è tre momenti in ordine: `Event::VaultClosed`, flush di **tutti** gli indici, poi ogni plugin che smette in ordine inverso ([0029](decisions/0029-chiudere-un-vault-e-chiuderli-tutti.md)) | Prima `flush_indexes` aveva un solo chiamante in produzione — il file watcher —, quindi la durabilità di un indice dipendeva da un componente opzionale. Il flush finale è il punto di consistenza che *non* è il watcher; `VaultClosed` arriva prima di spegnere chiunque perché è l'unico modo che ha un `EventHandler` di rendere durevole ciò che teneva in memoria. |
@@ -100,9 +100,15 @@ fubmd-abi              contratto: modello documento comune + tutti i trait
   │                    non `fubmd-sdk::testing`, che è il banco dei PROVIDER
   └─ fubmd-wasm-host   (M5) host wasmtime per plugin di terzi
 frontend/              Vite + TS + CodeMirror 6 (+ renderer UiNode)
-wit/                   contratto WIT che rispecchia fubmd-abi (vivo da M2, freeze M4)
+crates/fubmd-abi/wit/  contratto WIT che rispecchia fubmd-abi (vivo da M2, freeze M4)
 plugins/               (M5) plugin di esempio (wasm32-wasip2)
 ```
+
+Questo elenco è di **destinazione**: nomina `fubmd-testkit` e `fubmd-wasm-host`,
+che non esistono, e l'indentazione raggruppa per ruolo, non per dipendenza. Chi
+dipende davvero da chi sta in
+[architecture/mappa-visuale.md](architecture/mappa-visuale.md#il-grafo-delle-dipendenze-e-il-test-che-lo-legge),
+dove un test rilegge il disegno e lo confronta con `cargo metadata`.
 
 Il meccanismo «un trait, due backend»: il trait vive in `fubmd-abi`,
 `fubmd-format-markdown` lo implementa nativo, `fubmd-wasm-host` lo implementerà
@@ -131,7 +137,7 @@ Mappa **di dettaglio**, documento per documento. La porta di `docs/` — percors
 di lettura, convenzioni, dove va un file nuovo — è [README.md](README.md).
 
 **Architettura** (trasversale ai milestone):
-- [architecture/mappa-visuale.md](architecture/mappa-visuale.md) — l'intera architettura in un diagramma: i sette crate, la shell, il disco, e tratteggiato ciò che non esiste ancora.
+- [architecture/mappa-visuale.md](architecture/mappa-visuale.md) — l'intera architettura in tre disegni: quello disposto a mano (i sette crate, la shell, il disco, e tratteggiato ciò che non esiste ancora), il grafo delle dipendenze presidiato da un test, e dove gira cosa mentre l'app è accesa.
 - [architecture/data-model.md](architecture/data-model.md) — `DocumentModel`, `Block`/`Inline`, `Span`, `LinkTarget`, escape hatch `Custom`.
 - [architecture/traits.md](architecture/traits.md) — i trait del contratto, chi li implementa e a quale milestone, la tabella di esprimibilità WIT.
 - [architecture/ui-protocol.md](architecture/ui-protocol.md) — protocollo `UiNode`, mapping sul frontend, regola dell'escape hatch web-view.
