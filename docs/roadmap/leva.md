@@ -86,7 +86,7 @@ modello parsato in mano ai provider — ora chiusa con la
 [decisione 0018](../decisions/0018-chi-vede-il-modello-parsato.md))**, ed era
 **scesa** prima di chiudersi: diceva che il
 `DocumentModel` non attraversa il contratto in nessuna direzione, e non è vero —
-`IndexProvider::on_document_indexed` lo spinge a ogni indicizzazione. Chi può
+`IndexProvider::on_documents_indexed` lo spinge a ogni indicizzazione. Chi può
 stare dentro un indice (task, flashcard, citazioni, chunking) è servito, quindi
 la voce non rende inesprimibile niente: rende **stretto** il percorso one-shot,
 chi vuole il modello di una nota adesso e non era in ascolto quando è passata. È
@@ -130,29 +130,35 @@ domanda «cosa manca» va accompagnata da «cosa c'è e non mantiene».
 
 Dal settimo giro se ne aggiunge una sola con lo statuto delle voci del quarto —
 **rende inesprimibile, non stretto** — e una nota che vale come criterio.
-**§20.1 (l'alimentazione dell'indice non ha un esito)**: `on_document_indexed`,
-`on_document_removed` e `reconcile` restituiscono `()`, quindi un indice che
-perde un documento **non ha modo di dirlo** — e non è ipotetico, è già scritto
-nel provider di ricerca, con il commento che spiega perché mentire sarebbe peggio
-e nessun valore di ritorno con cui non mentire. Non allarga una capacità: rende
-inesprimibile «l'indice non ha accettato questa nota», su un canale che il piano
-aveva scelto di alimentare dal kernel **proprio** per non poterla perdere in
-silenzio. E con la [decisione 0019](../decisions/0019-il-canale-dati.md) quella
-firma è **già** diventata la strada di tutto il canale dati, non del solo
-full-text: la voce non è cambiata di forma, è cresciuta di portata.
+~~**§20.1 (l'alimentazione dell'indice non ha un esito)**~~: `on_document_indexed`,
+`on_document_removed` e `reconcile` restituivano `()`, quindi un indice che
+perdeva un documento **non aveva modo di dirlo** — e non era ipotetico, era già
+scritto nel provider di ricerca, con il commento che spiega perché mentire
+sarebbe peggio e nessun valore di ritorno con cui non mentire. Non allargava una
+capacità: rendeva inesprimibile «l'indice non ha accettato questa nota», su un
+canale che il piano aveva scelto di alimentare dal kernel **proprio** per non
+poterla perdere in silenzio. **Chiusa** dalla
+[decisione 0051](../decisions/0051-l-alimentazione-risponde.md), che ha
+confermato lo statuto e ne ha aggiunto un pezzo che la voce non aveva: la stessa
+firma teneva insieme *due* domande — la forma dell'esito e la **grana** della
+chiamata — e avevano una risposta sola, l'esito per lotto. Deciderne una avrebbe
+lasciato l'altra a una major.
 
-Le altre tre voci della [seduta 20](20-quando-qualcosa-va-storto.md) non hanno
-leva alta per il criterio di questa pagina, e vanno lette con un criterio
-diverso che il settimo giro aggiunge: **una voce che non scade non sale mai, e
-per questo il suo costo si paga tutto adesso**. Nessuna delle tre è una firma —
-il kernel che scarta gli esiti che ha in mano (§20.3), la shell che non ha una
-superficie dove dire niente (§20.4), la variante di evento che il verbale della
-[decisione 0013](../decisions/0013-elenco-delle-capacita.md) ha già deciso e
-rimandato per mancanza di clienti (§20.2) — quindi il freeze non le tocca, e
-nessuna passata precedente aveva un motivo per guardarle. Ma il conto non è
-rimandato: sono le voci il cui prezzo si paga in difetti che non lasciano
-traccia, oggi, e un difetto che non lascia traccia non entra in nessuna lista di
-priorità perché nessuno lo ha visto.
+Delle altre tre voci della [seduta 20](20-quando-qualcosa-va-storto.md) ne
+restano **due**, e vanno lette con un criterio diverso che il settimo giro
+aggiunge: **una voce che non scade non sale mai, e per questo il suo costo si
+paga tutto adesso**. Nessuna delle tre era una firma — il kernel che scartava
+gli esiti che aveva in mano (§20.3) e la variante di evento che il verbale della
+[decisione 0013](../decisions/0013-elenco-delle-capacita.md) aveva già deciso e
+rimandato per mancanza di clienti (§20.2), entrambe **chiuse** dalla
+[decisione 0052](../decisions/0052-cio-che-va-storto-e-un-evento.md); e la shell
+che non ha una superficie dove dire niente (§20.4), che resta aperta — quindi il
+freeze non le toccava, e nessuna passata precedente aveva un motivo per
+guardarle. Ma il conto non era rimandato: erano le voci il cui prezzo si paga in
+difetti che non lasciano traccia, e un difetto che non lascia traccia non entra
+in nessuna lista di priorità perché nessuno lo ha visto. Averle prese guardandole
+invece che aspettando che scadessero è il criterio, e ha prodotto una voce nuova
+(§20.5) che nessuno stava cercando.
 
 Il sesto giro ha applicato quel criterio e ha trovato il secondo caso, **§5.1**,
 adesso chiuso con la [decisione 0019](../decisions/0019-il-canale-dati.md).
@@ -170,24 +176,32 @@ stavolta, è quella sul silenzio stesso — *«perdite silenziose non esistono p
 contratto»* è scritto nell'architettura ed è vero della sola coda eventi.
 Cercandola, il presupposto da non dare per buono è che un `Result` restituito sia
 un `Result` letto, e che un messaggio scritto sia un messaggio arrivato: nel repo
-di oggi quattordici messaggi vanno a `stderr` e dodici alla console della webview, e
-nessuno dei due ha un lettore in un'app impacchettata.
+di oggi **ventisette** messaggi vanno a `stderr` e **quattordici** alla console
+della webview, e nessuno dei due ha un lettore in un'app impacchettata. (I numeri
+sono stati ricontati dalla
+[decisione 0052](../decisions/0052-cio-che-va-storto-e-un-evento.md), che li ha
+trovati scritti a mano in quattro posti con tre valori diversi e nessuno giusto:
+finché il §16.7 non li presidia, si ricontano a ogni giro.) Il canale di
+destinazione adesso c'è per il primo dei due — `Event::Trouble`, con il centro
+notifiche in ascolto — e resta da costruire per il secondo (§20.4).
 
 **Fuori dai giri**, e con lo statuto delle voci del quarto scaglione — *rende
 inesprimibile, non stretto* — ne arrivano due dalla
 [decisione 0025](../decisions/0025-la-ricerca-predefinita.md), che non ha cercato
 voci: le ha **create**, decidendo cosa l'app deve fare.
 
-**§21.3 (gli estratti sono ancorati allo snippet, non al documento)**:
-`DocumentMatch.highlights` sono span *dentro `snippet`*, quindi la ricerca
+**§21.3 (gli estratti sono ancorati allo snippet, non al documento)** — ora
+chiusa con la [decisione 0049](../decisions/0049-una-posizione-dentro-un-documento.md):
+`DocumentMatch.highlights` erano span *dentro `snippet`*, quindi la ricerca
 dentro la nota aperta, il salto all'occorrenza e le occorrenze multiple per nota
-non sono strette — non si possono scrivere. E la destinazione esiste già:
-`ViewUpdate::Reveal` è in repo dal pannello outline e aspetta coordinate che
-nessuno può produrre, che è la forma più netta in cui una capacità può mancare —
-metà del giro c'è, metà è indicibile.
+non erano strette — non si potevano scrivere. E la destinazione esisteva già:
+`ViewUpdate::Reveal` era in repo dal pannello outline e aspettava coordinate che
+nessuno poteva produrre, che è la forma più netta in cui una capacità può
+mancare — metà del giro c'è, metà è indicibile.
 
-**§21.1 (la tolleranza ai refusi non è dicibile)** si legge al contrario di come
-sembra, e per questo sta qui invece che fra le rifiniture. Non è che manchi il
+**§21.1 (la tolleranza ai refusi non è dicibile)** — ora chiusa con la
+[decisione 0050](../decisions/0050-cosa-si-chiede-a-una-ricerca.md) — si legge al
+contrario di come sembra, e per questo stava qui invece che fra le rifiniture. Non è che manchi il
 fuzzy: manca il modo di chiedere l'**esattezza**, perché oggi l'esattezza è
 implicita, e ciò che è implicito non si può pretendere. Il giorno in cui il
 provider comincia a indovinare cominciano a indovinare nello stesso istante
@@ -200,20 +214,88 @@ questa pagina serve a evitare un difetto invece che a ordinarne la riparazione.
 
 **Fuori anche da quelle**, e con lo stesso statuto, ne arriva una terza che non
 l'ha portata nessuna decisione: la **§21.10 (il riferimento a un blocco si parsa
-e la risposta non ha dove metterlo)**. Sta qui per la ragione della
+e la risposta non ha dove metterlo)**, ora chiusa insieme alla §21.3 con la
+[decisione 0049](../decisions/0049-una-posizione-dentro-un-documento.md) —
+perché le due chiedevano la stessa primitiva da due firme diverse. Stava qui per
+la ragione della
 [0004](../decisions/0004-il-grafo-e-i-link-non-wiki.md) — una promessa che vale a
 metà e in silenzio — portata al suo caso limite. Nelle altre della famiglia il
 pezzo mancava; qui c'è tutto: la sintassi si scrive, il parser la riconosce, il
 modello porta l'ancora, `LinkTarget::Wiki` porta il blocco, il mirror TypeScript
-lo rispecchia, e poi `IndexResult::Resolved(Option<DocId>)` non ha dove metterlo
-e tutti e cinque i punti che risolvono un wikilink lo scartano con `..`. Il
-risultato è che `[[Nota#^blocco]]` apre la nota in cima e nessuno lo dice: non è
-una capacità stretta, è una capacità **costruita e poi troncata all'ultimo
-centimetro**, che è il modo peggiore in cui una promessa può essere falsa, perché
-ogni indizio disponibile dice che è vera.
+lo rispecchia, e poi `IndexResult::Resolved(Option<DocId>)` non aveva dove
+metterlo e tutti e cinque i punti che risolvono un wikilink lo scartavano con
+`..`. Il risultato era che `[[Nota#^blocco]]` apriva la nota in cima e niente lo
+diceva: non una capacità stretta, ma una capacità **costruita e poi troncata
+all'ultimo centimetro**, che è il modo peggiore in cui una promessa può essere
+falsa, perché ogni indizio disponibile dice che è vera.
 
 E c'è una seconda lezione, che riguarda questa pagina e non quella voce: la riga
 di [strozzature.md](strozzature.md) che diceva «nessun `^block-id`» era falsa da
 undici verbali, e nessuno l'aveva riletta. Un indice inverso invecchia come tutto
 il resto — con l'aggravante che è il posto dove si va a cercare *se una cosa
 manca*, cioè quello in cui una riga vecchia non allunga il lavoro: lo dirotta.
+
+## Due voci che stanno qui e restano P2
+
+La **seconda verifica** — quella che ha aperto la
+[seduta 22](22-cosa-sa-dire-un-abbonamento.md) — ha confermato la lezione qui
+sopra su scala più grande: altre **tre** righe di
+[strozzature.md](strozzature.md) erano morte da tempo (le view istanziabili dalla
+[0016](../decisions/0016-cosa-e-una-view.md), l'origine degli eventi scritta due
+volte e barrata una sola, la grana dell'abbonamento dalla
+[0033](../decisions/0033-la-grana-di-un-abbonamento.md)), e a trovarle è stato
+qualcuno che quelle righe non le aveva mai lette. Un indice inverso non lo
+rilegge chi lo ha scritto.
+
+Ma la parte che appartiene a **questa** pagina è un'altra, ed è il modo in cui
+quella lettura si è sbagliata: chiedeva di promuovere la
+[§15.1](15-il-disco.md#151-astrazione-sullo-storage) e la
+[§15.2](15-il-disco.md#152-durabilità-e-recovery) a P0 perché «sono il pavimento
+su cui poggia un capitolo intero e mezzo». La premessa è giusta; la conclusione
+confonde i due assi che questa pagina esiste per tenere separati. **La leva non è
+la scadenza.** P0 vuol dire *scade col freeze*, e nessuna delle due scade: la
+§15.1 è un `trait VaultStorage` interno al kernel e la §15.2 è temp+rename+fsync,
+nessuna delle due è una firma del contratto. Che la disciplina avesse già
+funzionato lo dimostra la seduta 15 stessa: la sua **unica metà di firma** era la
+§15.4 — dove si dichiara la classe di un dato persistito — ed era P0, ed è stata
+chiusa dalla [0048](../decisions/0048-una-radice-sola.md) **prima** del freeze,
+lasciando indietro solo l'implementazione.
+
+Detto questo, la premessa merita di stare scritta, ed è questo il posto:
+
+**§15.1 (astrazione sullo storage)** rende **inesprimibile**, non stretta, la
+cifratura at-rest — che è il capitolo 23.1 quasi per intero: per-note, per-folder,
+encrypted fields, encrypted cache, encrypted thumbnails, indice di ricerca
+cifrato. Il motivo per cui non può essere un plugin non è che manchi un hook sul
+VFS: è che la stratificazione funziona solo se la cifratura sta **sotto**
+`data_*` e `vault_*`, dove nessun cliente la vede. Un `VaultStorage` che cifra
+non chiede una riga a nessuno; un plugin di cifratura farebbe attraversare il
+confine a ogni byte del vault due volte, e l'indice di ricerca — che persiste
+attraverso lo spazio dati come chiunque altro — resterebbe in chiaro comunque.
+Accanto le stanno 18.1 (sync), 26.3 (PWA su OPFS), 3.1 (vault read-only e su
+share di rete) e 2.3 (drive rimovibili): sono cinque famiglie che chiedono
+**cinque supporti diversi** allo stesso identico posto.
+
+E c'è un dettaglio che vale come criterio: **il «secure delete» del 23.1 è core
+per costruzione del modello di permessi di questo progetto**. Cancellare davvero
+una nota vuol dire epurarla dal cestino, dagli snapshot del versioning,
+dall'indice e dalle thumbnail — e lo spazio dati di ogni componente è privato e
+assegnato dall'host ([0021](../decisions/0021-il-confine.md)), con i tombstone
+del versioning che stanno **fuori** da `doc/` per regola scritta
+([0044](../decisions/0044-lo-stato-per-documento.md)), cioè apposta perché
+sopravvivano al documento. Un plugin «secure delete» non può raggiungere quegli
+snapshot nemmeno volendo. O lo fa il core, o è una promessa con sopra una UI.
+
+**§15.2 (durabilità e recovery)** rende inesprimibile una promessa diversa:
+l'atomicità di scritture che non si eseguono. Il 24.2 chiede atomic writes,
+journaling, crash recovery, autosave e corruption detection, e nessuna delle
+cinque può essere un componente perché la correttezza di **tutti gli altri**
+poggia sopra. Il caso più netto non sta nemmeno nel 24: è il 22.4, che promette
+al centro di comando LLM la «transazione atomica per operazione batch» e il
+«rollback completo». Quel capitolo è per il resto un cliente del registro dei
+comandi e sta benissimo come plugin — ma quelle due righe le può mantenere solo
+il journal, perché il lotto della [0011](../decisions/0011-il-lotto.md) coalizza
+gli eventi e **non** è una transazione, e sta scritto nel suo stesso verbale.
+
+Entrambe restano **P2**, e le due cose non sono in contraddizione: è esattamente
+la frase con cui questa pagina si apre.

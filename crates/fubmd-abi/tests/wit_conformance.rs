@@ -66,7 +66,9 @@ use fubmd_abi::custom::{
 };
 use fubmd_abi::edit::{AppliedEdit, EditReport, EditRequest, Revision, TextEdit};
 use fubmd_abi::error::{FormatError, PluginError};
-use fubmd_abi::event::{Actor, BatchId, Event, EventKind, EventMask, Notice, Origin, Subject};
+use fubmd_abi::event::{
+    Actor, BatchId, Event, EventKind, EventMask, Notice, Origin, Severity, Subject,
+};
 use fubmd_abi::format::{
     DocumentFormat, DocumentSource, FormatCapabilities, FormatDescriptor, FormatProvider,
     ParseContext, RenderOptions, RenderTarget, SourceKind,
@@ -80,6 +82,7 @@ use fubmd_abi::options::OptionMap;
 use fubmd_abi::organization::Organization;
 use fubmd_abi::query::{
     QueryClause, QueryExpr, QueryLiteral, QueryPredicate, TextField, TextMode, TextQuery,
+    TextTolerance,
 };
 use fubmd_abi::session::{ContextKind, ContextMask, PaneId, PaneMode, Selection, ViewContext};
 use fubmd_abi::settings::{
@@ -87,13 +90,13 @@ use fubmd_abi::settings::{
 };
 use fubmd_abi::text::{Arg, ArgValue, Message, StringCatalog, Text};
 use fubmd_abi::traits::{
-    BacklinkRef, CommandProvider, DocumentMatch, EntryKind, EventHandler, FolderScope, HealthCheck,
-    HealthIssue, HostApi, IndexProvider, IndexQuery, IndexResult, JobId, JobProgress, JobSpec,
-    JobStatus, LinkDirection, NeighborRef, Page, Paged, Plugin, PluginManifest, PluginPermissions,
-    PredicateKind, PropertyCount, PropertyEntry, PropertyFilter, PropertySelect, PropertySort,
-    PropertyTest, QueryKind, QueryRoute, ReadApi, ServiceProvider, TagCount, TrashEntry,
-    VaultEntry, VaultFolder, VaultStatus, ViewInstance, ViewProvider, ViewSpec, ViewSurface,
-    ABI_VERSION,
+    BacklinkRef, CommandProvider, DocPosition, DocumentMatch, EntryKind, EventHandler, FolderScope,
+    HealthCheck, HealthIssue, HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, JobId,
+    JobProgress, JobSpec, JobStatus, LinkDirection, NeighborRef, Page, Paged, Plugin,
+    PluginManifest, PluginPermissions, PredicateKind, PropertyCount, PropertyEntry, PropertyFilter,
+    PropertySelect, PropertySort, PropertyTest, QueryKind, QueryRoute, ReadApi, ResolvedRef,
+    ServiceProvider, TagCount, TrashEntry, VaultEntry, VaultFolder, VaultStatus, ViewInstance,
+    ViewProvider, ViewSpec, ViewSurface, ABI_VERSION,
 };
 use fubmd_abi::transfer::{
     ConflictPolicy, ExportArtifact, ExportProvider, ExportReport, ExportRequest, ExportSelection,
@@ -304,9 +307,13 @@ wit_type! {
     BacklinkRef => "backlink-ref",
     NeighborRef => "neighbor-ref",
     DocumentMatch => "document-match",
+    DocPosition => "doc-position",
+    ResolvedRef => "resolved-ref",
     TagCount => "tag-count",
     VaultStatus => "vault-status",
     JobProgress => "job-progress",
+    IndexLoss => "index-loss",
+    Severity => "severity",
     JobStatus => "job-status",
     TrashEntry => "trash-entry",
     Page => "page",
@@ -318,6 +325,7 @@ wit_type! {
     TextQuery => "text-query",
     TextMode => "text-mode",
     TextField => "text-field",
+    TextTolerance => "text-tolerance",
     QueryKind => "query-kind",
     PredicateKind => "predicate-kind",
     QueryRoute => "query-route",
@@ -1810,6 +1818,19 @@ fn event_case(e: &Event) -> Case {
             "event-entry-renamed",
             vec![("from", wit(from)), ("to", wit(to)), ("kind", wit(kind))],
         ),
+        Event::Trouble {
+            severity,
+            subject,
+            error,
+        } => case_rec(
+            "trouble",
+            "event-trouble",
+            vec![
+                ("severity", wit(severity)),
+                ("subject", wit(subject)),
+                ("error", wit(error)),
+            ],
+        ),
     }
 }
 
@@ -1873,6 +1894,7 @@ fn event_kind_name(k: EventKind) -> &'static str {
         EventKind::EntryChanged => "entry-changed",
         EventKind::EntryRemoved => "entry-removed",
         EventKind::EntryRenamed => "entry-renamed",
+        EventKind::Trouble => "trouble",
     }
 }
 
@@ -2750,6 +2772,11 @@ fn conform(source: &str) -> Result<(), String> {
                 to: DocId::new("b"),
                 kind: EntryKind::Asset,
             }),
+            event_case(&Event::Trouble {
+                severity: Severity::Warning,
+                subject: Some(DocId::new("a")),
+                error: PluginError::Internal("x".into()),
+            }),
         ],
     );
 
@@ -2945,7 +2972,13 @@ fn conform(source: &str) -> Result<(), String> {
     contract.enumeration_src(
         "text-field",
         ("query.rs", "TextField"),
-        &["name", "body", "tags"],
+        &["name", "body", "tags", "heading"],
+    );
+
+    contract.enumeration_src(
+        "text-tolerance",
+        ("query.rs", "TextTolerance"),
+        &["exact", "typos"],
     );
 
     contract.variant_src(
@@ -2960,6 +2993,19 @@ fn conform(source: &str) -> Result<(), String> {
             property_test_case(&PropertyTest::GreaterThan(PropertyValue::Empty)),
             property_test_case(&PropertyTest::LessThan(PropertyValue::Empty)),
         ],
+    );
+
+    // Quanto pesa ciò che è andato storto (§20.2): due gradini, come i due toni
+    // del centro notifiche.
+    contract.enumeration_src(
+        "severity",
+        ("event.rs", "Severity"),
+        [Severity::Warning, Severity::Failure]
+            .map(|s| match s {
+                Severity::Warning => "warning",
+                Severity::Failure => "failure",
+            })
+            .as_slice(),
     );
 
     contract.enumeration_src(
@@ -3041,6 +3087,7 @@ fn conform(source: &str) -> Result<(), String> {
             EventKind::EntryChanged,
             EventKind::EntryRemoved,
             EventKind::EntryRenamed,
+            EventKind::Trouble,
         ]
         .map(event_kind_name)
         .as_slice(),
@@ -4006,6 +4053,7 @@ fn conform(source: &str) -> Result<(), String> {
         snippet,
         highlights,
         properties,
+        occurrences,
     } = DocumentMatch::of(DocId::new("a"));
     contract.record(
         "document-match",
@@ -4017,8 +4065,26 @@ fn conform(source: &str) -> Result<(), String> {
             ("snippet", wit(&snippet)),
             ("highlights", wit(&highlights)),
             ("properties", wit(&properties)),
+            ("occurrences", wit(&occurrences)),
         ],
     );
+
+    let DocPosition {
+        span,
+        anchor,
+        revision,
+    } = DocPosition::at(Span::EMPTY, Revision::default());
+    contract.record(
+        "doc-position",
+        &[
+            ("span", wit(&span)),
+            ("anchor", wit(&anchor)),
+            ("revision", wit(&revision)),
+        ],
+    );
+
+    let ResolvedRef { doc, at } = ResolvedRef::doc(DocId::new("a"));
+    contract.record("resolved-ref", &[("doc", wit(&doc)), ("at", wit(&at))]);
 
     let TagCount { name, count } = TagCount {
         name: String::new(),
@@ -4039,6 +4105,11 @@ fn conform(source: &str) -> Result<(), String> {
             ("last-sync-error", wit(&last_sync_error)),
         ],
     );
+
+    // L'esito dell'alimentazione (§20.1): cosa un indice non ha preso.
+    let IndexLoss { id, why } =
+        IndexLoss::new(DocId::new("a.md"), PluginError::Internal("x".into()));
+    contract.record("index-loss", &[("id", wit(&id)), ("why", wit(&why))]);
 
     // Il lavoro lungo che si racconta (§10.3): il progresso, e la riga che
     // `index-query.jobs` restituisce.
@@ -4108,13 +4179,21 @@ fn conform(source: &str) -> Result<(), String> {
         &[("negated", wit(&negated)), ("predicate", wit(&predicate))],
     );
 
-    let TextQuery { text, mode, fields } = TextQuery::terms("");
+    let TextQuery {
+        text,
+        mode,
+        fields,
+        tolerance,
+        partial_last_term,
+    } = TextQuery::terms("");
     contract.record(
         "text-query",
         &[
             ("text", wit(&text)),
             ("mode", wit(&mode)),
             ("fields", wit(&fields)),
+            ("tolerance", wit(&tolerance)),
+            ("partial-last-term", wit(&partial_last_term)),
         ],
     );
 
@@ -4803,22 +4882,23 @@ fn conform(source: &str) -> Result<(), String> {
     );
     contract.method(
         "index",
-        "on-document-indexed",
-        <dyn IndexProvider>::on_document_indexed
-            as fn(&'static mut dyn IndexProvider, &'static DocumentModel),
-        &["doc"],
+        "on-documents-indexed",
+        <dyn IndexProvider>::on_documents_indexed
+            as fn(&'static mut dyn IndexProvider, &'static [DocumentModel]) -> Vec<IndexLoss>,
+        &["docs"],
     );
     contract.method(
         "index",
-        "on-document-removed",
-        <dyn IndexProvider>::on_document_removed
-            as fn(&'static mut dyn IndexProvider, &'static DocId),
-        &["id"],
+        "on-documents-removed",
+        <dyn IndexProvider>::on_documents_removed
+            as fn(&'static mut dyn IndexProvider, &'static [DocId]) -> Vec<IndexLoss>,
+        &["ids"],
     );
     contract.method(
         "index",
         "reconcile",
-        <dyn IndexProvider>::reconcile as fn(&'static mut dyn IndexProvider, &'static [DocId]),
+        <dyn IndexProvider>::reconcile
+            as fn(&'static mut dyn IndexProvider, &'static [DocId]) -> Vec<IndexLoss>,
         &["ids"],
     );
     contract.method(
@@ -5373,8 +5453,8 @@ fn wit_conformance_actually_fails_on_drift() {
         (
             "l'host NON è eliso: riappare come parametro",
             base.replace(
-                "    reconcile: func(ids: list<doc-id>);",
-                "    reconcile: func(host: string, ids: list<doc-id>);",
+                "    reconcile: func(ids: list<doc-id>) -> list<index-loss>;",
+                "    reconcile: func(host: string, ids: list<doc-id>) -> list<index-loss>;",
             ),
             "host",
         ),

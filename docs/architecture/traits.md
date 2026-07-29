@@ -206,8 +206,10 @@ esito **anche quando "non può fallire"** — non potendo fallire, non può nemm
 essere negata.
 
 **L'elenco è chiuso** ([decisione 0013](../decisions/0013-elenco-delle-capacita.md)).
-Ventitré metodi: da qui in avanti aggiungerne uno è una minor, toglierne uno una
-major. Quel giro ha **tolto** `storage_get/set` — l'unica rottura, con la linea
+Chiuso **alla sottrazione**, non alla crescita: da quel giro in avanti aggiungere
+un metodo è una minor, toglierne uno una major. La 0013 ne contava ventidue;
+oggi, contando le funzioni delle quattordici interfacce `host-*` di
+`abi.wit`, sono **trentaquattro**. Quel giro ha **tolto** `storage_get/set` — l'unica rottura, con la linea
 di base ritagliata in `crates/fubmd-abi/wit/frozen/0.1.0.wit` — e ha deciso a
 verbale anche le capacità che restano fuori: allegati (§14.1; il modello ora c'è
 con la [0046](../decisions/0046-l-anagrafe-del-vault.md), e la capacità di
@@ -215,7 +217,8 @@ scrittura sarà **additiva** quando qualcuno la chiederà), rete (§9.1 + §7.3)
 tempo differito (§8.3), `create_folder` (§14.3), `notify`/`progress`/`log`
 (informano senza aspettare risposta: sono eventi, non capacità).
 
-Il ventitreesimo metodo, `report_progress`, **non riapre quella regola**: è la
+`report_progress` **non riapre quella regola**, ed è il caso su cui vale la pena
+fermarsi perché sembra il contrario: è la
 *porta* di un evento (`Event::JobProgress`), come `emit` lo è di ogni altro, e
 c'è perché un job non conosce il proprio `JobId`. Siccome l'id non è un
 parametro, nessuno può raccontare il progresso di un altro; fuori da un job la
@@ -524,9 +527,9 @@ chiamanti (`crates/fubmd-kernel/tests/view_trust.rs`).
 pub trait IndexProvider: Send + Sync {
     fn routes(&self) -> Vec<QueryRoute>;
     fn activate(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError>;
-    fn on_document_indexed(&mut self, doc: &DocumentModel);
-    fn on_document_removed(&mut self, id: &DocId);
-    fn reconcile(&mut self, ids: &[DocId]);
+    fn on_documents_indexed(&mut self, docs: &[DocumentModel]) -> Vec<IndexLoss>;
+    fn on_documents_removed(&mut self, ids: &[DocId]) -> Vec<IndexLoss>;
+    fn reconcile(&mut self, ids: &[DocId]) -> Vec<IndexLoss>;
     fn up_to_date(&self, entries: &[VaultEntry]) -> Vec<DocId> { Vec::new() }
     fn flush(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError>;
     fn close(&mut self, host: &mut dyn HostApi) -> Result<(), PluginError>;
@@ -568,11 +571,18 @@ Tre varianti che meritano una riga in più:
   (`rules::media::mime_of`), perché è funzione pura del nome; `fingerprint` è la
   stessa `Revision` di `document_revision` e c'è solo dove qualcuno ha già avuto
   i byte in mano.
-- `Resolve { target: LinkTarget, from: Option<DocId> }` → `Resolved(Option<DocId>)`
+- `Resolve { target: LinkTarget, from: Option<DocId> }` →
+  `Resolved(Option<ResolvedRef>)`, dove
+  `ResolvedRef { doc: DocId, at: Option<DocPosition> }`,
   è «cosa nomina questo riferimento, adesso?»
   ([0043](../decisions/0043-il-path-e-la-chiave.md), §13.1). Il bersaglio è un
   `LinkTarget` e non una stringa perché `a/b.md` è due cose — un wikilink per
-  path *e* un link markdown relativo — che non risolvono allo stesso posto.
+  path *e* un link markdown relativo — che non risolvono allo stesso posto. `at`
+  è la metà di risposta arrivata dopo
+  ([0049](../decisions/0049-una-posizione-dentro-un-documento.md)): un
+  `[[Nota#Sezione]]` o un `[[Nota#^blocco]]` porta un punto, e finché la
+  risposta sapeva dire solo *quale documento* tutti e cinque i punti che
+  risolvono un wikilink lo scartavano con un `..`.
 - `VaultStatus` è l'unica variante che non chiede niente **sul contenuto** del
   vault: chiede del vault stesso — *sa quando cambia da fuori?*
   ([0030](../decisions/0030-il-rilevamento-si-puo-chiedere.md)). Passa di qui e
@@ -612,12 +622,24 @@ dichiarato torna come `PluginError::Unserved`, distinguibile da «chi la serve h
 fallito».
 
 **L'alimentazione non passa dagli eventi.** Il `Workspace` possiede gli
-`IndexProvider` registrati e chiama `on_document_*` *dentro* le stesse operazioni
+`IndexProvider` registrati e chiama `on_documents_*` *dentro* le stesse operazioni
 che aggiornano il grafo. È deliberato e asimmetrico rispetto a `EventHandler`: la
 coda eventi ha un budget e può troncare (`Event::Overflow`), e un indice che
 perde un aggiornamento non smette di rispondere — risponde **sbagliato**, in
-silenzio. In più `on_document_indexed` riceve il `DocumentModel` **già parsato
-dalla passata che lo sta indicizzando**: dalla
+silenzio.
+
+**E adesso può dirlo.** Per un anno l'argomento qui sopra è stato vero a metà:
+il *canale* non tronca, ma il *destinatario* può rifiutare, e i tre metodi
+dell'alimentazione restituivano `()` mentre `activate` e `flush` restituivano un
+`Result`. Dalla [0051](../decisions/0051-l-alimentazione-risponde.md)
+restituiscono `Vec<IndexLoss>` — *su questa identità l'indice adesso mente*, col
+`DocId` che lo nomina — e sono **a lotto**, perché la forma dell'esito e la grana
+della chiamata avevano una risposta sola. Ciò che torna indietro diventa un
+`Event::Trouble` ([0052](../decisions/0052-cio-che-va-storto-e-un-evento.md)).
+A tagliare il lotto è il kernel, e la fetta non è nel contratto.
+
+In più `on_documents_indexed` riceve i `DocumentModel` **già parsati
+dalla passata che li sta indicizzando**: dalla
 [0018](../decisions/0018-chi-vede-il-modello-parsato.md) un handler *potrebbe*
 chiederlo (`HostApi::read_model`), ma pagherebbe una rilettura e un parse per
 evento.
@@ -648,7 +670,7 @@ WASM non potrebbe persistere *nulla*. L'host arriva dove lo stato attraversa il
 disco, e non altrove: `activate` (una volta sola, alla registrazione, prima di
 qualunque alimentazione — è dove un indice ritrova ciò che ha già visto, e
 `SearchIndex` ci carica il manifest delle impronte), `flush` (l'unico punto in
-cui si **scrive**) e `close`. Non su `on_document_*` e `reconcile`, che sono
+cui si **scrive**) e `close`. Non su `on_documents_*` e `reconcile`, che sono
 mutazioni in memoria e costringerebbero il kernel a prestare `&mut Workspace`
 dentro il ciclo di alimentazione; non su `query`, che prende `&self` ed è servita
 sotto prestito **condiviso**.
@@ -759,16 +781,25 @@ poter iniettare contenuto attivo nella webview privilegiata passando per i
 risultati di ricerca — stessa regola di `UiNode::Html` in
 [ui-protocol.md](ui-protocol.md).
 
-**Dentro `snippet` e non dentro il documento**, però, ed è una scelta con una
-scadenza: gli span non sono coordinate nel testo della nota, quindi da un
-risultato non si può tornare al punto che lo ha prodotto — mentre la
-destinazione, `ViewUpdate::Reveal { doc_id, span }`, esiste già. Con la
-[0025](../decisions/0025-la-ricerca-predefinita.md) questa forma diventa la
-[§21.3](../roadmap/21-la-ricerca-predefinita.md#213-gli-estratti-sono-ancorati-allo-snippet-non-al-documento).
-Vale lo stesso per `TextQuery`: `TextMode` sa dire `Terms` e `Phrase` e non sa
-dire «a meno di un refuso» — né, di conseguenza, «esattamente», che serve a chi
-poi **scrive** sullo stesso canale (§21.1). Tutti e due i record sono già nel
-WIT: si correggono prima del freeze di M4, o con una migrazione di versione.
+**Dentro `snippet` e non dentro il documento**, e accanto c'è l'altra metà:
+`occurrences: Vec<DocPosition>`, che sono coordinate nel **sorgente**
+([0049](../decisions/0049-una-posizione-dentro-un-documento.md)). Le due non si
+fondono perché servono a due cose — `highlights` a **disegnare** una riga,
+`occurrences` a **tornare** al testo con `ViewUpdate::Reveal { doc_id, span }` —
+e la regola di `absorb` segue chi chiede: l'estratto resta uno per documento (la
+riga di una collezione ne disegna una), le occorrenze si sommano (la ricerca ne
+mostra N).
+
+A riempirle non è chi indicizza ma il kernel, e non è una comodità: un motore
+full-text indicizza la **proiezione a testo piano** del documento, e fra quella e
+il sorgente non c'è nessuna mappa. Il sorgente ce l'ha il vault
+(`kernel/occurrences.rs`, chiamato da `Workspace::query_index`).
+
+`TextQuery` porta l'altra metà della stessa seduta
+([0050](../decisions/0050-cosa-si-chiede-a-una-ricerca.md)): `tolerance`
+(`Exact`/`Typos`, un'**intenzione** e mai una distanza di edit) e
+`partial_last_term` (l'ultimo termine è incompleto — proprietà
+dell'**invocazione**, che chi salva una query normalizza a `false`).
 
 `Custom` è il **varco di estensione** (namespaced: `ns` = plugin id): senza, gli
 enum chiusi + il freeze WIT obbligherebbero il contratto a prevedere in anticipo
@@ -854,8 +885,20 @@ EntryRenamed { from, to, kind } }`,
   buttare non è una politica di chi frena ma una proprietà dell'evento:
   `Event::is_recoverable()` distingue ciò che si riscopre riguardando il vault da
   ciò che porta **l'unica copia di un fatto** (l'esito di un job, il payload di
-  un custom, l'apertura e la chiusura di un vault, l'`Overflow` stesso), e il
-  secondo gruppo passa sempre.
+  un custom, l'apertura e la chiusura di un vault, un guasto, l'`Overflow`
+  stesso).
+
+  **E vale per due delle tre**, non per tre: qui c'era scritto che «il secondo
+  gruppo passa sempre», e il codice lo smentisce. Il tetto del bus (`bus.rs`) e
+  la raffica del ponte guardano `is_recoverable`; il **budget del dispatch** no —
+  `Dispatcher::next_to_deliver` svuota `pending` in blocco e annuncia un
+  `Overflow`. Finché in coda passavano solo `document-changed` e `index-updated`
+  la differenza non si vedeva, perché «riconcilia da zero» li ricostruisce tutti;
+  con `Event::Trouble` ([0052](../decisions/0052-cio-che-va-storto-e-un-evento.md))
+  in coda c'è un fatto che nessuna riconciliazione riporta indietro. È il
+  [§20.5](../roadmap/20-quando-qualcosa-va-storto.md#205-il-budget-del-dispatch-tronca-senza-guardare-cosa-sta-troncando),
+  e la riga è rimasta qui a dire il falso finché qualcuno non ha avuto una
+  ragione per verificarla.
 - `Custom { topic, payload }` è il varco per gli eventi dei plugin (topic
   namespaced `ns:nome`, §7.4), ed è il canale con cui i plugin comunicano fra
   loro.
@@ -993,7 +1036,7 @@ modello di permessi in [plugin-boundary.md](plugin-boundary.md).
 | `ImportProvider` | — | `MarkdownImport` ✅ **M2** ([0006](../decisions/0006-import-export-come-trait.md)) | dispatch `can_handle`; sorgente a byte; `Preview` non scrive |
 | `ExportProvider` | — | `MarkdownExport` ✅ **M2** ([0006](../decisions/0006-import-export-come-trait.md)) | `&self`: un export è una lettura, gira sotto prestito condiviso |
 | `Plugin` | firma definita | **M4** (primo plugin nativo) → **M5** (WASM) | confine di fiducia |
-| `HostApi` | `KernelHost` nel `Workspace` ✅ | **M4** (permessi) → **M5** (host function) | **elenco chiuso con la [0013](../decisions/0013-elenco-delle-capacita.md)**. Oggi i metodi sono **32**, contando le quattordici famiglie: le otto arrivate dopo la chiusura sono `spawn_job` ([0032](../decisions/0032-il-runner-dei-job.md)), `report_progress` ([0035](../decisions/0035-il-lavoro-lungo-si-racconta.md)), le tre della configurazione ([0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)), le due dello stato di vista ([0037](../decisions/0037-lo-stato-di-vista.md)) e `undo_last` ([0045](../decisions/0045-l-undo-ha-due-pile.md)). Sono **aggiunte**, cioè minor: l'elenco è chiuso alla sottrazione, non alla crescita |
+| `HostApi` | `KernelHost` nel `Workspace` ✅ | **M4** (permessi) → **M5** (host function) | **elenco chiuso con la [0013](../decisions/0013-elenco-delle-capacita.md)**. Oggi i metodi sono **34**, contando le funzioni delle quattordici interfacce `host-*` di `abi.wit`: le **dodici** arrivate dopo la chiusura sono `read_model` e `format_of` ([0018](../decisions/0018-chi-vede-il-modello-parsato.md)), `call_service` ([0021](../decisions/0021-il-confine.md)), `spawn_job` ([0032](../decisions/0032-il-runner-dei-job.md)), `report_progress` ([0035](../decisions/0035-il-lavoro-lungo-si-racconta.md)), le tre della configurazione ([0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)), le due dello stato di vista ([0037](../decisions/0037-lo-stato-di-vista.md)), `user_locale` ([0039](../decisions/0039-il-locale-e-il-caso.md)) e `undo_last` ([0045](../decisions/0045-l-undo-ha-due-pile.md)). Sono **aggiunte**, cioè minor: l'elenco è chiuso alla sottrazione, non alla crescita — e questo conteggio, tenuto a mano, ha detto ventitré e trentadue nello stesso documento prima che qualcuno lo rifacesse ([§16.7](../roadmap/16-crate-sdk-banchi-di-prova.md#167-due-presidi-sono-esaustivi-a-memoria-non-per-costruzione)) |
 
 A M1 backlink e anteprima passano dal grafo/registry del kernel, non ancora da
 `IndexProvider`/`ViewProvider`: la superficie è definita per intero (è il valore
@@ -1045,7 +1088,9 @@ materializza in `crates/fubmd-abi/wit/fubmd/*.wit` + test abi↔WIT.
 | `QueryPredicate`/`PropertySelect`/`QueryKind`/`PredicateKind`/`QueryRoute` | `variant` |
 | `PropertyTest` | `variant` (i casi senza valore — `exists`, `missing` — non portano payload) |
 | `LinkDirection`/`HealthCheck` | `enum` |
-| `Event`/`EventKind`/`EventMask` | `variant` (incl. `document-renamed`, `job-done`, `overflow`, `custom`, `batch-ended`) / `enum` / `list<event-kind>` |
+| `Event`/`EventKind`/`EventMask` | `variant` (incl. `document-renamed`, `job-done`, `overflow`, `custom`, `batch-ended`, `trouble`) / `enum` / `list<event-kind>` |
+| `Severity` | `enum` (`warning`, `failure`) — la gravità di un guasto ([0052](../decisions/0052-cio-che-va-storto-e-un-evento.md)) |
+| `IndexLoss` | `record { id, why }` — cosa un indice non ha preso ([0051](../decisions/0051-l-alimentazione-risponde.md)) |
 | `Notice`/`Origin` | `record` (interface `events`): è ciò che `event-handler.handle` riceve — l'evento **e** chi lo ha chiesto |
 | `Actor` | `variant { user, watcher, kernel, plugin(actor-plugin) }` — il payload è un record col solo `id` |
 | `BatchId` | `type batch-id = u64` — sul confine JSON è una **stringa** (regola di `fubmd_abi::ipc`), come `job-id` |
@@ -1072,7 +1117,7 @@ confermare a M4.
 ricorsivi: la ricorsione via `list<ui-node>` è una proposta aperta del component
 model, non una feature, e il contratto scritto così non passava nemmeno il
 parser. La contaminazione era transitiva — `DocumentModel.body` rendeva
-inesprimibili `FormatProvider` e `on_document_indexed`.
+inesprimibili `FormatProvider` e `on_documents_indexed`.
 
 Le due strade erano l'**arena** e la **stringa JSON**. Si è scelta l'arena:
 
