@@ -1,4 +1,4 @@
-# Cosa FubMD scrive sul disco
+# Cosa Fub scrive sul disco
 
 La mappa di **chi scrive dove**: con quale classe, con quale versione di schema e
 con quale disciplina di scrittura. È la metà documentale del
@@ -11,15 +11,15 @@ con quale disciplina di scrittura. È la metà documentale del
 
 ## La regola
 
-**Dentro un vault, ciò che FubMD scrive sta in una radice sola: `.fubmd/`.** La
+**Dentro un vault, ciò che Fub scrive sta in una radice sola: `.fub/`.** La
 profondità dice la classe:
 
 | Dove | Classe | Cosa vuol dire |
 |---|---|---|
-| `<vault>/.fubmd/` | **autorevole** | perso, non si ricostruisce da niente. Chi non riesce a leggerlo **non lo sovrascrive** |
-| `<vault>/.fubmd/data/` | **derivato** | si butta e si rifà dal vault. Chi non riesce a leggerlo lo rifà, e non avvisa nessuno |
+| `<vault>/.fub/` | **autorevole** | perso, non si ricostruisce da niente. Chi non riesce a leggerlo **non lo sovrascrive** |
+| `<vault>/.fub/data/` | **derivato** | si butta e si rifà dal vault. Chi non riesce a leggerlo lo rifà, e non avvisa nessuno |
 
-Fuori dalla radice resta `<vault>/.trash/`, che non è roba di FubMD: è il
+Fuori dalla radice resta `<vault>/.trash/`, che non è roba di Fub: è il
 cestino **condiviso con Obsidian** (`kernel/vault.rs`, `TRASH_DIR`), e dentro ci
 sono file dell'utente in attesa, non metadati nostri.
 
@@ -34,20 +34,20 @@ chiamate per nome.
 
 | Posto | Chi lo scrive | Classe | Schema | Scrittura |
 |---|---|---|---|---|
-| `.fubmd/workspace.json` | `kernel/organization.rs` | autorevole | 1 | atomica, e **non riscrive** un file che non ha potuto leggere |
-| `.fubmd/settings.json` | `kernel/settings.rs` | autorevole | 1 | atomica; le chiavi di scope `machine` scritte qui **si ignorano** |
-| `.fubmd/data/entries.json` | `kernel/entries.rs` | derivato | 2 | atomica |
-| `.fubmd/data/trash/<nome>.json` | `kernel/vault.rs` | **né l'una né l'altra** (sotto) | — | `std::fs::write`, best-effort |
-| `.fubmd/data/plugins/<id>/…` | chiunque abbia `DataWrite` | dichiarata derivata, **in pratica entrambe** (sotto) | per plugin | `std::fs::write` (`host/kernel.rs`), **non** atomica |
-| `.fubmd/data/plugins/fubmd.search/` | `features/search.rs` | derivato | 5 | l'indice tantivy, più un `manifest.json` |
-| `.fubmd/data/plugins/fubmd.versioning/` | `features/versioning.rs` | **autorevole** (sotto) | 1 | `versions.json` derivato dallo store, gli snapshot no |
-| `.fubmd/data/plugins/<id>/doc/<documento>/…` | chiunque, per regola | quella del plugin | del plugin | lo stato per-documento della [0044](../decisions/0044-lo-stato-per-documento.md): il posto è dichiarato in `abi/rules/doc_data.rs`, e il kernel lo migra al rename |
+| `.fub/workspace.json` | `kernel/organization.rs` | autorevole | 1 | atomica, e **non riscrive** un file che non ha potuto leggere |
+| `.fub/settings.json` | `kernel/settings.rs` | autorevole | 1 | atomica; le chiavi di scope `machine` scritte qui **si ignorano** |
+| `.fub/data/entries.json` | `kernel/entries.rs` | derivato | 2 | atomica |
+| `.fub/data/trash/<nome>.json` | `kernel/vault.rs` | **né l'una né l'altra** (sotto) | — | `std::fs::write`, best-effort |
+| `.fub/data/plugins/<id>/…` | chiunque abbia `DataWrite` | dichiarata derivata, **in pratica entrambe** (sotto) | per plugin | `std::fs::write` (`host/kernel.rs`), **non** atomica |
+| `.fub/data/plugins/fub.search/` | `features/search.rs` | derivato | 5 | l'indice tantivy, più un `manifest.json` |
+| `.fub/data/plugins/fub.versioning/` | `features/versioning.rs` | **autorevole** (sotto) | 1 | `versions.json` derivato dallo store, gli snapshot no |
+| `.fub/data/plugins/<id>/doc/<documento>/…` | chiunque, per regola | quella del plugin | del plugin | lo stato per-documento della [0044](../decisions/0044-lo-stato-per-documento.md): il posto è dichiarato in `abi/rules/doc_data.rs`, e il kernel lo migra al rename |
 | `.trash/` | `kernel/vault.rs` | **contenuto dell'utente** | — | un rename, condiviso con Obsidian |
 
 ## Fuori dal vault
 
 La cartella di configurazione della macchina (`host/config.rs`: `config_dir`,
-`FUBMD_CONFIG_DIR`, o il modo portable accanto all'eseguibile). Ci sta ciò che
+`FUB_CONFIG_DIR`, o il modo portable accanto all'eseguibile). Ci sta ciò che
 **non deve viaggiare col vault**: vale per questa installazione, non per queste
 note.
 
@@ -85,33 +85,22 @@ deve sistemare.
 ## Il nome di prima
 
 Fino alla [0048](../decisions/0048-una-radice-sola.md) le radici dentro il vault
-erano **due**: `.fubmd/` per l'autorevole e `.fubmd-data/` per il derivato.
-**Questo è l'unico posto del repo che traduce**, sul modello di
-[roadmap/numerazione.md](../roadmap/numerazione.md) per i numeri delle voci:
+erano **due**: una per l'autorevole e una, separata, per il derivato. Dalla 0048
+è **una**, ed è quella descritta qui sopra.
 
-| Nome di prima | Nome di adesso |
-|---|---|
-| `.fubmd-data/` | `.fubmd/data/` |
-| `.fubmd-data/plugins/<id>/` | `.fubmd/data/plugins/<id>/` |
-| `.fubmd-data/entries.json` | `.fubmd/data/entries.json` |
-| `.fubmd-data/trash/` | `.fubmd/data/trash/` |
+Non c'è niente da tradurre, e non è sempre stato vero: fino al rename del
+progetto il kernel portava avanti da sé un vault scritto prima, con un rename
+all'apertura, e questa sezione era la tabella che diceva quale nome diventava
+quale. Quel codice non c'è più — è stato tolto insieme al nome, perché un vault
+con la vecchia forma non è mai esistito fuori da questa macchina e tenersi una
+migrazione per zero vault significa tenersi per sempre un nome che non si può
+più leggere da nessuna parte.
 
-Il nome vecchio resta scritto in due posti, e in tutti e due è **giusto** che
-resti: nei verbali
-[0025](../decisions/0025-la-ricerca-predefinita.md),
-[0038](../decisions/0038-il-kernel-possiede-il-sidecar.md),
-[0044](../decisions/0044-lo-stato-per-documento.md) e
-[0046](../decisions/0046-l-anagrafe-del-vault.md), che sono immutabili, e nella
-[linea di base congelata](wit-congelato.md) del contratto
-(`wit/frozen/0.1.0.wit`), che è una fotografia di com'era una firma e non si
-aggiorna per cosmesi. In tutti e quattro i verbali e in tutte e due le righe del
-WIT congelato si tratta di **commenti**: nessuna firma nomina una cartella.
-
-Il codice non lo scrive più da nessuna parte tranne una: `LEGACY_DATA_DIR` in
-`kernel/vault.rs`, che serve solo a `migrate_layout` — il rename all'apertura che
-porta avanti un vault scritto prima. Un vault che ha entrambe le cartelle **non
-si fonde**: la migrazione lo dice e lavora sulla nuova, perché scegliere fra due
-versioni dello stesso snapshot non è una cosa che un programma sappia fare.
+Ne segue la regola per il prossimo cambio di layout, che è l'unica cosa di
+questa sezione che vale per il futuro: **finché il progetto non è pubblicato una
+migrazione di layout è facoltativa, e dopo non lo è più.** La differenza non è
+di disciplina, è di chi paga: prima del rilascio a spostare le cartelle è chi ha
+scritto il codice, dopo è qualcuno che non sa che esistono.
 
 ## Cosa non c'è ancora
 
