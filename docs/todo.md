@@ -5,7 +5,7 @@ Torna a [PIANO.md](PIANO.md). Questo documento chiede una cosa sola:
 mancano perché quelle voci si possano costruire senza riscrivere il kernel, il
 contratto e la shell ogni volta?**
 
-Sono uscite 115 voci: novantanove da sette giri sulla stessa domanda, due da una
+Sono uscite 116 voci: novantanove da sette giri sulla stessa domanda, due da una
 **misura** (la §8.4, nata dalla [0024](decisions/0024-chi-legge-non-aspetta-chi-legge.md)
 e chiusa dalla [0026](decisions/0026-due-query-insieme.md); e la §20.5, nata
 misurando la [0052](decisions/0052-cio-che-va-storto-e-un-evento.md) contro il
@@ -16,11 +16,14 @@ che ha stabilito che la ricerca di Fub è built-in e di classe *omnisearch*
 **verifiche**: la §21.10 dal controllo contro il codice di un'affermazione
 arrivata da fuori, e le §22.1–§22.3 dallo stesso controllo su una lettura
 esterna dell'intero [FEATURES.md](FEATURES.md)
-([seduta 22](roadmap/22-cosa-sa-dire-un-abbonamento.md)) — e una da una
-**separazione**, la §16.8, staccata dal §16.7 nel momento in cui lo si chiudeva
-([0056](decisions/0056-un-elenco-che-e-la-sorgente.md)). Novanta sono
+([seduta 22](roadmap/22-cosa-sa-dire-un-abbonamento.md)) — e **due** da una
+**separazione**: la §16.8, staccata dal §16.7 nel momento in cui lo si chiudeva
+([0056](decisions/0056-un-elenco-che-e-la-sorgente.md)), e la §22.4, staccata
+dalla §22.1 allo stesso modo — «alle 9» non è la stessa domanda di «ogni ora»,
+perché vuole un fuso e una regola sull'ora legale
+([0069](decisions/0069-cosa-sa-dire-un-abbonamento.md)). Novantadue sono
 chiuse e i loro verbali stanno in [decisions/](decisions/README.md); le altre
-venticinque sono qui, e questo file è il loro **indice**.
+ventiquattro sono qui, e questo file è il loro **indice**.
 
 ## Come è organizzato
 
@@ -99,12 +102,19 @@ sbagliata avrebbe fatto riaprire una firma già a posto e lasciato aperta quella
 che scade.
 
 E una **nona**, che non cerca niente: chiudendo una voce ci si accorge che ne
-teneva due. La §16.8 era la seconda metà del §16.7 — stesso *difetto*, un elenco
+teneva due. È successo due volte. La §16.8 era la seconda metà del §16.7 — stesso *difetto*, un elenco
 che smette di dire il vero senza diventare rosso, ma non lo stesso *presidio*:
 uno è un insieme che un test estrae dai sorgenti, l'altra è un'affermazione
 scritta in italiano dentro un documento. È il rovescio dell'accorpamento della
 [0053](decisions/0053-il-contratto-ha-una-sorgente.md), e lo stesso criterio: un
-verbale è un ragionamento intero.
+verbale è un ragionamento intero. La §22.4 è il secondo caso, e con una
+differenza: là il pezzo che restava era lo **stesso difetto** con un presidio
+diverso, qui è la **stessa parola** — *quando* — con due domande sotto. «Ogni
+ora» si misura in tempo trascorso e «alle 9» vuole un fuso e una regola sull'ora
+legale, e a fargliele sembrare una sola cosa era stato l'elenco di esempi della
+voce, scritto per dire *quanto è largo il buco* e letto come se dicesse *quanto è
+grande il lavoro*
+([0069](decisions/0069-cosa-sa-dire-un-abbonamento.md)).
 
 ## Le sedute
 
@@ -124,18 +134,18 @@ verbale è un ragionamento intero.
 | **12** | [Le stringhe, gli errori, il locale](roadmap/12-stringhe-errori-locale.md) | **chiusa**: il locale nel contratto ([0039](decisions/0039-il-locale-e-il-caso.md)), chi localizza ([0040](decisions/0040-chi-localizza.md)), l'errore come suo gemello ([0041](decisions/0041-un-errore-e-testo-che-qualcuno-legge.md)) e il catalogo della shell ([0042](decisions/0042-il-catalogo-della-shell.md)) | — | — |
 | **13** | [L'identità di un documento](roadmap/13-identita-del-documento.md) | **chiusa**: il path è la chiave per sempre e un id stabile è una proprietà ([0043](decisions/0043-il-path-e-la-chiave.md)), lo stato per-documento ha un posto dichiarato che il kernel migra e raccoglie ([0044](decisions/0044-lo-stato-per-documento.md)), e l'undo ha due pile che non si fondono ([0045](decisions/0045-l-undo-ha-due-pile.md)) | — | — |
 | **14** | [Le entry, le cartelle, la lista](roadmap/14-entry-cartelle-lista.md) | quattro lati a coppie, chiusi tutti: l'anagrafe del vault ([0046](decisions/0046-l-anagrafe-del-vault.md)) e la cartella come cittadino con la lista per cartella ([0047](decisions/0047-la-cartella-esiste-nel-kernel.md)); restano **tre** caselle del §14.1 — l'impronta degli allegati, la politica della cartella allegati e le derivate in `.fub/data/` | — | — |
-| **15** | [Il disco: storage, durabilità, politiche](roadmap/15-il-disco.md) | il supporto, e le politiche di cosa ci finisce sopra; la §15.4 è chiusa con la [0048](decisions/0048-una-radice-sola.md) — una radice sola dentro il vault, la mappa del disco, e la classe di un dato dichiarata da **dove** si scrive — e ne resta la casella additiva, l'implementazione; e la §15.5 con la [0058](decisions/0058-un-nome-che-nasce.md) — due tolleranze per un nome, la sorgente di uno `Span`, e un `text_policy` che rileva senza convertire; e la §15.1 con la [0064](decisions/0064-il-supporto-sta-sotto.md) — il kernel tocca i byte di un vault da un posto solo, un `trait VaultStorage` con due implementazioni e un presidio che le confronta —, e la §15.2 è **a metà** con la [0065](decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) — la scrittura del supporto o c'è o non c'è, il prezzo dell'inode si paga tranne dove quell'inode ha altri titolari, e le tre righe di `.fub/` salgono sopra il supporto nel momento in cui salirci non vuol più dire perdere qualcosa — e con la [0066](decisions/0066-un-aggiornamento-non-e-una-scrittura.md), che chiude la riga di durabilità che restava: un **aggiornamento** non è una scrittura, si rilegge sotto lock e si fonde, e il prezzo non è stato il lock ma l'MSRV a 1.89; del **recovery** è chiusa la prima delle tre caselle con la [0067](decisions/0067-il-registro-di-cio-che-e-successo.md) — il registro delle mutazioni sta in `.fub/` perché la profondità dichiara la classe, porta l'**inverso** e non il contenuto di prima, e costa l'ottava operazione sul supporto —, e restano il buffer di crash e i comandi di manutenzione | 4 | — |
+| **15** | [Il disco: storage, durabilità, politiche](roadmap/15-il-disco.md) | il supporto, e le politiche di cosa ci finisce sopra; la §15.4 è chiusa con la [0048](decisions/0048-una-radice-sola.md) — una radice sola dentro il vault, la mappa del disco, e la classe di un dato dichiarata da **dove** si scrive — e ne resta la casella additiva, l'implementazione; e la §15.5 con la [0058](decisions/0058-un-nome-che-nasce.md) — due tolleranze per un nome, la sorgente di uno `Span`, e un `text_policy` che rileva senza convertire; e la §15.1 con la [0064](decisions/0064-il-supporto-sta-sotto.md) — il kernel tocca i byte di un vault da un posto solo, un `trait VaultStorage` con due implementazioni e un presidio che le confronta —, e la §15.2 è **a metà** con la [0065](decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) — la scrittura del supporto o c'è o non c'è, il prezzo dell'inode si paga tranne dove quell'inode ha altri titolari, e le tre righe di `.fub/` salgono sopra il supporto nel momento in cui salirci non vuol più dire perdere qualcosa — e con la [0066](decisions/0066-un-aggiornamento-non-e-una-scrittura.md), che chiude la riga di durabilità che restava: un **aggiornamento** non è una scrittura, si rilegge sotto lock e si fonde, e il prezzo non è stato il lock ma l'MSRV a 1.89; del **recovery** è chiusa la prima delle tre caselle con la [0067](decisions/0067-il-registro-di-cio-che-e-successo.md) — il registro delle mutazioni sta in `.fub/` perché la profondità dichiara la classe, porta l'**inverso** e non il contenuto di prima, e costa l'ottava operazione sul supporto —, e restano il buffer di crash e i comandi di manutenzione; e la §15.7 è **a metà** con la [0068](decisions/0068-un-vault-si-apre-per-quel-che-si-legge.md) — un documento che non si legge o che non parsa non fa più fallire l'apertura, ma la **scansione** sì, perché il confine è se il vault sappia ancora dire quali documenti esistono —, e ne resta la forma: l'apertura a fasi, col progresso e la cancellazione | 4 | — |
 | **16** | [I crate, l'SDK, i banchi di prova](roadmap/16-crate-sdk-banchi-di-prova.md) | i banchi e i confini fra crate, **prima** di ciò che li moltiplica; il contratto ha **una** sorgente e due confini che non hanno la stessa forma ([0053](decisions/0053-il-contratto-ha-una-sorgente.md), che chiude §16.4 e §16.5 insieme come la seduta chiedeva); i due banchi di prova sono **due**, e lo stesso cappello che là dichiarava un accorpamento qui dichiarava un confine ([0054](decisions/0054-il-banco-del-lato-provider.md) lato provider, [0055](decisions/0055-il-banco-del-lato-host.md) lato host); e un elenco scritto a mano è sano se è **la sorgente** di ciò che elenca o se **si confronta** con essa, mai se ci si itera sopra — la stessa tassonomia con due risposte, perché la produzione può leggere l'inventario delle view e non la macro dei comandi Tauri ([0056](decisions/0056-un-elenco-che-e-la-sorgente.md), [0057](decisions/0057-la-dieta-dell-ipc.md)) | 2 | — |
 | **17** | [I presidi che restano](roadmap/17-presidi-che-restano.md) | senza precedenze e senza scadenza — e il criterio della seduta ha tagliato la §17.1 in **tre**, non in due: il corpus e il fuzzing sono chiusi dalla [0060](decisions/0060-il-modello-dice-il-vero-sui-byte.md) (il costo cresceva con l'attesa), il round-trip sul corpus dalla [0061](decisions/0061-un-giro-che-non-passa-dal-modello.md) (non aspettava una macchina: aspettava il corpus); la §17.3 dall'[0062](decisions/0062-il-log-e-il-pavimento-l-evento-e-la-porta.md) — e la seduta aveva ragione a non dedicarle un turno di *quanto*: il costo del tracing non cresce con l'attesa, ma il canale della [0052](decisions/0052-cio-che-va-storto-e-un-evento.md) aveva due destinazioni e non una; resta il **banco delle prestazioni**, che aspetta una macchina e non una decisione | 2 | — |
 | **18** | [L'editor e la tastiera, e ciò che resta della shell](roadmap/18-editor-e-tastiera.md) | ciò che resta della shell — comprese le quattro code delle sedute 1–4, chiuse | 6 | — |
 | **19** | [Debito riportato dal quarto audit](roadmap/19-debito-quarto-audit.md) | nessuna voce propria: quattro **rimandi** ai quattro giri di audit, di cui uno chiuso; restano **tre** caselle, e il lavoro sta nelle sedute che le hanno assorbite | — | — |
 | **20** | [Quando qualcosa va storto, chi lo dice e a chi](roadmap/20-quando-qualcosa-va-storto.md) | lo stesso percorso interrotto in tre punti, e tutti e tre sono chiusi: l'alimentazione ha un esito ([0051](decisions/0051-l-alimentazione-risponde.md)), ciò che va storto è un evento e il kernel non lo butta più ([0052](decisions/0052-cio-che-va-storto-e-un-evento.md)); restano la metà umana e una voce nata misurando | 2 | — |
 | **21** | [La ricerca predefinita, e cosa le manca per esserlo](roadmap/21-la-ricerca-predefinita.md) | le quattro di firma sono state decise ([0049](decisions/0049-una-posizione-dentro-un-documento.md), [0050](decisions/0050-cosa-si-chiede-a-una-ricerca.md)); quel che resta è **dove quel comportamento si vede**, cosa lo rende regolabile, cosa gli darà da mangiare, e la sola misura che dice se è veloce | 6 | — |
-| **22** | [Cosa sa dire un abbonamento](roadmap/22-cosa-sa-dire-un-abbonamento.md) | tre lati della stessa dichiarazione di interesse — *quando*, *cosa è cambiato*, *per quale esemplare* — e decise separate darebbero tre estensioni della stessa maschera disegnate da tre parti; nate da una **verifica**, e nessuna scade col freeze; la terza è chiusa dalla [0063](decisions/0063-la-maschera-e-dell-esemplare.md) — la maschera è dell'esemplare, additiva, risolta dove le spec si chiedono e senza un settimo ponte — e le altre due sono state tentate con lei e **ritirate**: una dichiarazione che il kernel non valuta mente a chi la scrive | 2 | — |
+| **22** | [Cosa sa dire un abbonamento](roadmap/22-cosa-sa-dire-un-abbonamento.md) | tre lati della stessa dichiarazione di interesse — *quando*, *cosa è cambiato*, *per quale esemplare* — nati da una **verifica**, e nessuno scade col freeze; tutti e tre chiusi: il terzo dalla [0063](decisions/0063-la-maschera-e-dell-esemplare.md) (la maschera è dell'esemplare, additiva, senza un settimo ponte) e gli altri due dalla [0069](decisions/0069-cosa-sa-dire-un-abbonamento.md), che ha ripreso i due tentati con lei e **ritirati** e ha risposto alla domanda che il ritiro poneva — *chi la valuta* —: il *cosa* si filtra per aspetto e si legge per nome, il *quando* non sta nella maschera affatto perché una maschera filtra e non causa. Il cappello della seduta diceva «tre estensioni della stessa maschera» e aveva torto due volte su tre; resta la §22.4, l'orario di parete | 1 | — |
 
 ## Le voci
 
-Venticinque. Il numero è quello con cui le nomina il resto del repo.
+Ventiquattro. Il numero è quello con cui le nomina il resto del repo.
 
 **Se una voce è in questa tabella, è aperta.** Non ci sono spunte da leggere:
 una voce chiusa **sparisce** — dalla tabella, dal conteggio della sua seduta e
@@ -147,7 +157,7 @@ seduta le caselle ci sono, e dicono a che punto è la singola voce.
 
 **Ma una voce chiusa può lasciare una casella, e quella casella non è in nessun
 totale.** La colonna *Voci* conta le voci **aperte**, e la sua somma per riga fa
-venticinque come deve; il residuo di una voce **chiusa** è un'altra specie e finora
+ventiquattro come deve; il residuo di una voce **chiusa** è un'altra specie e finora
 non aveva dove essere contato — che è il modo in cui la riga della seduta 14 ha
 detto «due caselle» mentre il suo file ne aveva tre, e la 19 non ha detto niente
 avendone tre. Le caselle residue oggi sono **nove**, e stanno in cinque posti:
@@ -199,7 +209,7 @@ chiusura trasforma ogni citazione in un rimando cieco.
 | **§15.2** | [Durabilità e recovery](roadmap/15-il-disco.md#152-durabilità-e-recovery) | 15. Il disco: storage, durabilità, politiche | kernel | **P2** |
 | **§15.3** | [Una versione di schema su ogni formato persistito](roadmap/15-il-disco.md#153-una-versione-di-schema-su-ogni-formato-persistito) | 15. Il disco: storage, durabilità, politiche | kernel | **P2** |
 | **§15.6** | [La politica di esclusione è una costante di compilazione](roadmap/15-il-disco.md#156-la-politica-di-esclusione-è-una-costante-di-compilazione) | 15. Il disco: storage, durabilità, politiche | kernel | **P2** |
-| **§15.7** | [L'apertura del vault è tutto-o-niente, sincrona e senza ritorno](roadmap/15-il-disco.md#157-lapertura-del-vault-è-tutto-o-niente-sincrona-e-senza-ritorno) | 15. Il disco: storage, durabilità, politiche | kernel | **P1** |
+| **§15.7** | [L'apertura del vault è tutto-o-niente, sincrona e senza ritorno](roadmap/15-il-disco.md#157-lapertura-del-vault-è-tutto-o-niente-sincrona-e-senza-ritorno) *(il tutto-o-niente non c'è più: [0068](decisions/0068-un-vault-si-apre-per-quel-che-si-legge.md); resta la forma)* | 15. Il disco: storage, durabilità, politiche | kernel | **P1** |
 | **§16.3** | [Un crate per bundle di feature](roadmap/16-crate-sdk-banchi-di-prova.md#163-un-crate-per-bundle-di-feature) | 16. I crate, l'SDK, i banchi di prova | presidi | **P1** |
 | **§16.8** | [La prosa che conta i sorgenti non ha nessun presidio](roadmap/16-crate-sdk-banchi-di-prova.md#168-la-prosa-che-conta-i-sorgenti-non-ha-nessun-presidio) | 16. I crate, l'SDK, i banchi di prova | presidi | **P1** |
 | **§17.1** | [Corpus, fuzzing, prestazioni](roadmap/17-presidi-che-restano.md#171-corpus-fuzzing-prestazioni) | 17. I presidi che restano | presidi | **P2** |
@@ -214,8 +224,7 @@ chiusura trasforma ogni citazione in un rimando cieco.
 | **§21.7** | [Ricerche recenti, e la nota che la ricerca non ha trovato](roadmap/21-la-ricerca-predefinita.md#217-ricerche-recenti-e-la-nota-che-la-ricerca-non-ha-trovato) | 21. La ricerca predefinita | shell | **P2** |
 | **§21.8** | [Il testo che sta dentro gli allegati](roadmap/21-la-ricerca-predefinita.md#218-il-testo-che-sta-dentro-gli-allegati) | 21. La ricerca predefinita | kernel | **P2** |
 | **§21.9** | [Una query costa 23 ms su duemila note, e nessuno sa perché](roadmap/21-la-ricerca-predefinita.md#219-una-query-costa-23-ms-su-duemila-note-e-nessuno-sa-perché) | 21. La ricerca predefinita | kernel | **P1** |
-| **§22.1** | [Un abbonamento non sa dire quando](roadmap/22-cosa-sa-dire-un-abbonamento.md#221-un-abbonamento-non-sa-dire-quando) | 22. Cosa sa dire un abbonamento | contratto | **P1** |
-| **§22.2** | [Un evento dice quale documento, non cosa è cambiato](roadmap/22-cosa-sa-dire-un-abbonamento.md#222-un-evento-dice-quale-documento-non-cosa-è-cambiato) | 22. Cosa sa dire un abbonamento | contratto | **P1** |
+| **§22.4** | [Un orario di parete non è un intervallo](roadmap/22-cosa-sa-dire-un-abbonamento.md#224-un-orario-di-parete-non-è-un-intervallo) | 22. Cosa sa dire un abbonamento | contratto | **P1** |
 
 ## Gli allegati
 
@@ -227,7 +236,7 @@ chiusura trasforma ogni citazione in un rimando cieco.
 - [Corrispondenza fra la numerazione vecchia e questa](roadmap/numerazione.md) —
   i commit e i commenti nel codice nominano i numeri di prima della
   riorganizzazione; lì si traducono.
-- [I verbali delle decisioni chiuse](decisions/README.md) — **sessantasette**,
+- [I verbali delle decisioni chiuse](decisions/README.md) — **sessantanove**,
   uno per file (`ls docs/decisions/0*.md | wc -l`; diceva «cinquantasette», ed
   erano cinquantanove). Non stanno qui perché questo è l'elenco di ciò che **resta da
   fare**.

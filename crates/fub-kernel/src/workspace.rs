@@ -65,8 +65,8 @@ use fub_abi::text::{Localize, Strings, Text};
 use fub_abi::traits::{
     BacklinkRef, CommandProvider, DocPosition, DocumentMatch, EntryKind, EventHandler, HostApi,
     IndexLoss, IndexProvider, IndexQuery, IndexResult, JobId, JobProgress, JobSpec, Page, Paged,
-    PluginManifest, QueryRoute, ReadApi, ServiceProvider, VaultEntry, ViewInstance, ViewInterests,
-    ViewProvider, ViewSpec,
+    PluginManifest, QueryRoute, ReadApi, ServiceProvider, TimerSpec, VaultEntry, ViewInstance,
+    ViewInterests, ViewProvider, ViewSpec,
 };
 use fub_abi::transfer::{
     ExportProvider, ExportReport, ExportRequest, ExportTarget, ImportProvider, ImportReport,
@@ -110,6 +110,72 @@ use crate::viewstate::ViewStates;
 /// quello di prima è, da contratto, un cambio di pannello — cioè un ridisegno
 /// di tutto ciò che segue il contesto.
 pub const MAIN_PANE: &str = "main";
+
+/// Un documento che l'apertura **non ha potuto guardare**, e perché (§15.7).
+///
+/// Il file c'è: è la scansione ad averlo trovato, e la sua voce resta
+/// nell'anagrafe con dimensione e data. Ciò che manca è il suo *contenuto* —
+/// non si è letto, o si è letto e nessun parser lo ha accettato — quindi il
+/// documento non è arrivato a nessun indice: non lo trova la ricerca, non ha
+/// archi nel grafo, non ha proprietà.
+///
+/// Non è un [`IndexLoss`](fub_abi::traits::IndexLoss), e i due non si fondono:
+/// là un **derivato** non ha preso un documento che il kernel aveva in mano —
+/// il vault sa ancora tutto e ricostruire è gratis — qui il kernel non ce l'ha
+/// affatto. È la stessa distinzione con cui la
+/// [decisione 0052](../../../docs/decisions/0052-cio-che-va-storto-e-un-evento.md)
+/// sceglie la severità, ed è la ragione per cui uno esce come
+/// [`Severity::Warning`] e l'altro come [`Severity::Failure`].
+#[derive(Clone, Debug)]
+pub struct Scarto {
+    /// Quale documento.
+    pub id: DocId,
+    /// Cosa ha risposto il disco, o il parser.
+    pub why: PluginError,
+}
+
+/// L'esito di un'apertura: cosa **non** ha letto (§15.7).
+///
+/// È la forma della [`Lettura`](crate::Lettura) del registro
+/// ([decisione 0067](../../../docs/decisions/0067-il-registro-di-cio-che-e-successo.md))
+/// applicata un piano più in su, e per lo stesso principio: un esito che porta
+/// ciò che ha scartato invece di un `Result` che si rifiuta. Là il conto
+/// bastava perché una riga di journal rotta non ha un nome; qui ciò che si
+/// scarta ha un [`DocId`], e il §15.7 chiede di aprire *segnalando cosa* non si
+/// è letto — quindi la stessa forma porta i nomi invece del numero.
+///
+/// Vuota vuol dire che il vault si è aperto intero, ed è il caso normale.
+#[derive(Clone, Debug, Default)]
+pub struct Apertura {
+    /// I documenti rimasti fuori, in ordine di scansione.
+    pub scartati: Vec<Scarto>,
+    /// Gli stessi id, per cercarli senza scorrere la lista.
+    ///
+    /// Il caso normale è zero scarti, dove non servirebbe; serve nel caso che
+    /// questa voce esiste per reggere — una cartella di file binari con
+    /// l'estensione sbagliata — dove cercare in una lista dentro il giro su
+    /// tutti i documenti sarebbe quadratico proprio dove il vault è peggio.
+    indice: BTreeSet<DocId>,
+}
+
+impl Apertura {
+    /// Il vault si è aperto per intero: niente da segnalare.
+    pub fn intera(&self) -> bool {
+        self.scartati.is_empty()
+    }
+
+    fn scarta(&mut self, id: DocId, why: impl Into<PluginError>) {
+        self.indice.insert(id.clone());
+        self.scartati.push(Scarto {
+            id,
+            why: why.into(),
+        });
+    }
+
+    fn ha_scartato(&self, id: &DocId) -> bool {
+        self.indice.contains(id)
+    }
+}
 
 /// Come il `Workspace` tiene aggiornato il grafo dopo una modifica.
 ///
@@ -548,6 +614,23 @@ impl Workspace {
         for spec in &manifest.settings {
             fub_abi::rules::ids::check(&spec.key, owner).map_err(RegistryError::Namespace)?;
         }
+        // E i **nomi delle sveglie** (§22.1), che valgono la regola opposta:
+        // nudi, come le chiavi di un catalogo di stringhe. Una sveglia vive
+        // dentro il componente che l'ha dichiarata e nessun altro la può
+        // nominare — la qualifica è strutturale, e a dire di chi è è
+        // `TimerFired.owner`. Ciò che si verifica è quindi solo che il nome ci
+        // sia e sia unico: due sveglie omonime dello stesso componente
+        // sarebbero due eventi indistinguibili da chi li riceve.
+        let mut visti = std::collections::BTreeSet::new();
+        for timer in &manifest.timers {
+            if timer.id.is_empty() || !visti.insert(timer.id.as_str()) {
+                return Err(RegistryError::Timer {
+                    plugin: manifest.id.clone(),
+                    timer: timer.id.clone(),
+                });
+            }
+        }
+        let timers_dichiarati = !manifest.timers.is_empty();
         let (id, specs) = (manifest.id.clone(), manifest.settings.clone());
         // La dichiarazione del plugin **prima** dello schema, e non per gusto
         // dell'ordine: se fosse al contrario, un id doppio lascerebbe dietro le
@@ -564,6 +647,17 @@ impl Workspace {
             self.providers.plugins.retire(&id);
             return Err(RegistryError::Setting(why));
         }
+        if !timers_dichiarati {
+            return Ok(());
+        }
+        // Chi dorme non sa che è arrivata una sveglia (§22.1, decisione 0069).
+        // Il pool aspetta senza scadenza finché nessuno dichiara timer — che è
+        // la promessa fatta a chi non ne dichiara — quindi un componente montato
+        // *dopo* che i thread si sono addormentati resterebbe senza sveglia fino
+        // al primo job di qualcun altro. È la stessa mossa con cui `stop` sveglia
+        // i dormienti: la campana non annuncia un job, annuncia che c'è da
+        // ricontare.
+        self.dispatch.bell().ring();
         Ok(())
     }
 
@@ -1229,7 +1323,18 @@ impl Workspace {
     /// ha chiesto (o non ha detto niente, che vuol dire la stessa cosa), e
     /// [`IndexProvider::reconcile`] dice a tutti qual è l'insieme completo, così
     /// ognuno cancella ciò che è sparito ad app chiusa.
-    pub fn reindex(&mut self) -> Result<()> {
+    ///
+    /// # Cosa può fallire, e cosa no (§15.7)
+    ///
+    /// **Un documento che non si legge o non si parsa non fa fallire
+    /// l'apertura**: finisce fra gli [`Scarto`] dell'[`Apertura`] che questa
+    /// funzione restituisce, e la sua voce resta nell'anagrafe — il file c'è, è
+    /// il suo contenuto che non si è potuto vedere. Il `Result` che resta porta
+    /// **solo** ciò che riguarda il vault intero, cioè la scansione: il confine
+    /// non è lettura-contro-parse, è se il vault sappia ancora dire *quali*
+    /// documenti esistono. Il perché sta nella
+    /// [decisione 0068](../../../docs/decisions/0068-un-vault-si-apre-per-quel-che-si-legge.md).
+    pub fn reindex(&mut self) -> Result<Apertura> {
         let scanned = self.docs.vault.scan()?;
         let doc_extensions = self.docs.registry.all_extensions();
 
@@ -1258,13 +1363,21 @@ impl Workspace {
         // (l'anagrafe, e chi risponde alla domanda del punto 4) li riconosce
         // tutti e mille.
         let mut sources: BTreeMap<DocId, String> = BTreeMap::new();
+        // Ciò che non si è potuto leggere o parsare: si raccoglie qui e non si
+        // solleva. Gli scarti si emettono come guasti a giro finito, perché
+        // `report_trouble` vuole `&mut self` e qui il prestito è già preso.
+        let mut apertura = Apertura::default();
         for entry in entries.iter_mut() {
             if entry.kind != EntryKind::Document || entry.fingerprint.is_some() {
                 continue;
             }
-            let source = self.docs.vault.read(&entry.id)?;
-            entry.fingerprint = Some(Revision::of(&source));
-            sources.insert(entry.id.clone(), source);
+            match self.docs.vault.read(&entry.id) {
+                Ok(source) => {
+                    entry.fingerprint = Some(Revision::of(&source));
+                    sources.insert(entry.id.clone(), source);
+                }
+                Err(why) => apertura.scarta(entry.id.clone(), why),
+            }
         }
 
         let documents: Vec<VaultEntry> = entries
@@ -1274,12 +1387,18 @@ impl Workspace {
             .collect();
         let already = self.indexes.up_to_date(&documents);
 
-        // Prima si parsa TUTTO, poi si muta: un parse fallito a metà lascia il
-        // workspace com'era. I modelli interi vivono solo qui, il tempo di
-        // alimentare indici e conteggi: in cache restano i metadati.
+        // Prima si parsa TUTTO, poi si muta: quando il parse era fatale questa
+        // riga teneva il tutto-o-niente, e adesso che non lo è più tiene
+        // un'altra cosa che vale uguale — gli indici si svuotano una volta
+        // sola, a giro di lettura finito, invece di restare vuoti per tutto il
+        // tempo in cui si cammina il disco. I modelli interi vivono solo qui,
+        // il tempo di alimentare indici e conteggi: in cache restano i metadati.
         let mut models = Vec::new();
         let mut restored = Vec::new();
         for entry in &documents {
+            if apertura.ha_scartato(&entry.id) {
+                continue;
+            }
             let remembered = self
                 .entry_store
                 .known(&entry.id)
@@ -1292,9 +1411,18 @@ impl Workspace {
                 _ => {
                     let source = match sources.remove(&entry.id) {
                         Some(source) => source,
-                        None => self.docs.vault.read(&entry.id)?,
+                        None => match self.docs.vault.read(&entry.id) {
+                            Ok(source) => source,
+                            Err(why) => {
+                                apertura.scarta(entry.id.clone(), why);
+                                continue;
+                            }
+                        },
                     };
-                    models.push(self.docs.parse(&entry.id, &source)?);
+                    match self.docs.parse(&entry.id, &source) {
+                        Ok(model) => models.push(model),
+                        Err(why) => apertura.scarta(entry.id.clone(), why),
+                    }
                 }
             }
         }
@@ -1331,7 +1459,19 @@ impl Workspace {
         // dichiarato dall'ultima nota vale anche per la prima).
         self.indexes.core.rebuild_graph();
 
-        let ids: Vec<DocId> = self.documents();
+        // **Gli scarti entrano nell'insieme completo**, e non è un dettaglio.
+        // `reconcile` dice agli indici *quali documenti esistono*, così ognuno
+        // cancella ciò che è sparito ad app chiusa; un documento che non si è
+        // potuto leggere **non è sparito** — il file c'è, è la vista sul suo
+        // contenuto che manca. Ometterlo direbbe agli indici una cosa falsa, e
+        // alla prima apertura con un permesso storto la nota uscirebbe dalla
+        // ricerca in silenzio. È lo stesso principio per cui una scansione che
+        // fallisce non apre affatto: un insieme incompleto non si dichiara
+        // completo.
+        let mut ids: Vec<DocId> = self.documents();
+        ids.extend(apertura.scartati.iter().map(|s| s.id.clone()));
+        ids.sort();
+        ids.dedup();
         let lost = self.indexes.reconcile(&ids);
         self.report_losses(lost);
         // Gli errori di flush non fanno fallire l'apertura del vault: un
@@ -1349,13 +1489,24 @@ impl Workspace {
         // L'apertura non l'ha chiesta un documento né un plugin: è il kernel che
         // dichiara di esistere (decisione 0012).
         self.as_actor(Actor::Kernel, |ws| {
+            // I guasti prima di `VaultOpened`, e nello stesso lotto: chi si
+            // abbona per disegnare il vault appena aperto ha già in mano ciò
+            // che di quel vault non si è letto, invece di vederselo arrivare
+            // dopo aver disegnato un albero che si crede intero.
+            for scarto in &apertura.scartati {
+                ws.report_trouble(
+                    Severity::Failure,
+                    Some(scarto.id.clone()),
+                    scarto.why.clone(),
+                );
+            }
             ws.emit_event(Event::VaultOpened {
                 root: ws.docs.vault.root().to_string(),
             });
             ws.emit_event(Event::IndexUpdated);
             ws.dispatch_pending();
         });
-        Ok(())
+        Ok(apertura)
     }
 
     /// Rimette in anagrafe un file che è appena cambiato, chiedendo al disco
@@ -1645,6 +1796,12 @@ impl Workspace {
         // prima direbbe che il file è quello di ieri — a chi la interroga
         // adesso, e alla prossima apertura, che sull'anagrafe decide cosa
         // rileggere.
+        // **Prima** di toccare qualunque cosa: è l'unico momento in cui il
+        // vecchio e il nuovo esistono insieme (§22.2, decisione 0069). Un
+        // istante più in là l'anagrafe ha l'impronta nuova, `self.tags` i tag
+        // nuovi e `self.metas` i metadati nuovi, e dire *cosa* è cambiato
+        // costerebbe una lettura del disco invece di zero.
+        let changes = self.indexes.core.changes_for(&model, &fingerprint);
         self.touch_entry(id, Some(fingerprint));
         // Gli indici vedono la modifica nella stessa operazione del grafo:
         // stessa verità, nessun canale che può perdere pezzi per strada. E la
@@ -1666,7 +1823,10 @@ impl Workspace {
         // salvataggio); fino ad allora il contesto dice "non so dove", che è
         // la verità.
         self.session.invalidate(id, ContextChange::Rewritten);
-        self.emit_event(Event::DocumentChanged { id: id.clone() });
+        self.emit_event(Event::DocumentChanged {
+            id: id.clone(),
+            changes: Some(changes),
+        });
         self.emit_event(Event::IndexUpdated);
     }
 
@@ -3898,8 +4058,9 @@ impl Workspace {
             |ws, handlers| {
                 let mut troubles: Vec<(String, PluginError)> = Vec::new();
                 for (id, handler) in handlers.iter_mut() {
-                    // La maschera per intero (§10.1): la specie, il prefisso di
-                    // topic per i custom, il soggetto. La regola sta nel
+                    // La maschera per intero: la specie, il prefisso di topic
+                    // per i custom, il soggetto (§10.1) e **cosa è cambiato**
+                    // nel documento (§22.2, decisione 0069). La regola sta nel
                     // contratto (`fub_abi::rules::events`) e non qui, perché
                     // il secondo lettore è la shell — che decide da sé quando
                     // ridisegnare una view dichiarata.
@@ -4051,6 +4212,65 @@ impl Workspace {
     /// il prestito per **chiamata** — è `JobHost` in `fub-host`.
     pub fn take_pending_jobs(&mut self) -> Vec<PendingJob> {
         self.dispatch.take_pending_jobs()
+    }
+
+    /// Le **sveglie dichiarate** da chi è registrato adesso (§22.1, decisione
+    /// 0069): l'id del componente e la sua `TimerSpec`.
+    ///
+    /// È ciò che uno scheduler legge per sapere quando deve svegliarsi. Il
+    /// kernel non lo tiene: lo tiene il manifest, che è dove la dichiarazione è
+    /// stata scritta, e lo perde quando il componente si ritira — che è la
+    /// proprietà per cui non c'è un secondo registro da tenere allineato.
+    ///
+    /// **Il kernel non legge l'orologio.** Questa firma non dice *quando* è
+    /// adesso e non ha un `Instant` da nessuna parte: il tempo di parete è di
+    /// chi possiede i thread, e la 0032 ha già stabilito che è l'host. Il
+    /// contratto ci mette la regola ([`TimerSchedule::nth_after`](fub_abi::traits::TimerSchedule::nth_after)) perché due
+    /// host non abbiano due idee di cosa voglia dire «ogni ora».
+    pub fn declared_timers(&self) -> Vec<(String, TimerSpec)> {
+        self.providers
+            .plugins
+            .timers()
+            .into_iter()
+            .map(|(owner, spec)| (owner.to_string(), spec.clone()))
+            .collect()
+    }
+
+    /// Fa suonare una sveglia: emette [`Event::TimerFired`] sul giro sincrono
+    /// normale, come ogni altro evento.
+    ///
+    /// Risponde `false` — e non emette niente — se quel componente non dichiara
+    /// (più) quella sveglia. È la riga che rende la dichiarazione **valutata**
+    /// invece che decorativa: senza, uno scheduler che si tiene una copia
+    /// dell'elenco continuerebbe a svegliare un plugin disattivato, e il
+    /// contratto direbbe che la sveglia è del manifest mentre in realtà è di
+    /// chi l'ha copiata.
+    ///
+    /// L'origine è [`Actor::Kernel`] per la ragione di [`Event::JobDone`]: a
+    /// far scattare la sveglia non è stato il plugin, è stato il tempo. Chi si
+    /// riconosce lo fa da `owner`, che è il campo fatto apposta.
+    pub fn fire_timer(&mut self, owner: &str, timer: &str) -> bool {
+        let dichiarata = self
+            .providers
+            .plugins
+            .timers()
+            .iter()
+            .any(|(o, spec)| *o == owner && spec.id == timer);
+        if !dichiarata {
+            return false;
+        }
+        // Come `complete_job`, e per la stessa ragione: chi chiama arriva da
+        // fuori del giro sincrono — è il pool — quindi l'evento non trova
+        // nessuno che stia già drenando, e senza questa riga resterebbe in coda
+        // fino alla prossima scrittura di qualcun altro.
+        self.as_actor(Actor::Kernel, |ws| {
+            ws.emit_event(Event::TimerFired {
+                owner: owner.to_string(),
+                timer: timer.to_string(),
+            });
+            ws.dispatch_pending();
+        });
+        true
     }
 
     /// Riconsegna l'esito di un job: emette [`Event::JobDone`] sul giro

@@ -579,6 +579,14 @@ Tre varianti che meritano una riga in più:
   (`rules::media::mime_of`), perché è funzione pura del nome; `fingerprint` è la
   stessa `Revision` di `document_revision` e c'è solo dove qualcuno ha già avuto
   i byte in mano.
+  E una riga che dalla
+  [0068](../decisions/0068-un-vault-si-apre-per-quel-che-si-legge.md) non è più
+  implicita: **l'anagrafe e i documenti indicizzati possono divergere.** Questa
+  domanda dice cosa **c'è** nel vault; `Documents` dice cosa è arrivato agli
+  indici, e un documento che l'apertura non ha potuto leggere sta nella prima e
+  non nella seconda. Prima non potevano divergere — o un documento si parsava, o
+  il vault non si apriva — e chi deducesse l'una dall'altra oggi sbaglierebbe
+  proprio sulle note che hanno un problema.
 - `Resolve { target: LinkTarget, from: Option<DocId> }` →
   `Resolved(Option<ResolvedRef>)`, dove
   `ResolvedRef { doc: DocId, at: Option<DocPosition> }`,
@@ -655,7 +663,12 @@ evento.
 Restano due giunture, ed è il compito degli altri metodi:
 
 - `reconcile(ids)` — `ids` è l'insieme **completo** dei documenti del vault e ciò
-  che l'indice ha in più è morto. Chiude l'unico modo in cui un indice
+  che l'indice ha in più è morto. «Completo» vuol dire *esistenti*, non
+  *indicizzati*: dalla
+  [0068](../decisions/0068-un-vault-si-apre-per-quel-che-si-legge.md) un
+  documento che l'apertura non è riuscita a leggere sta in questa lista pur non
+  essendo mai arrivato a nessun indice — il file c'è, e ometterlo direbbe agli
+  indici di buttare una nota che nessuno ha toccato. Chiude l'unico modo in cui un indice
   persistente può divergere: quel che succede mentre non è vivo. Il kernel lo
   chiama in coda a `reindex`. Non è un rebuild — gli immutati non vanno
   reindicizzati.
@@ -825,17 +838,41 @@ pub trait EventHandler: Send + Sync {
 `Notice { event: Event, origin: Origin }`,
 `Origin { actor: Actor, batch: Option<BatchId> }`,
 `Actor { User, Watcher, Kernel, Plugin { id } }`,
-`Event { VaultOpened { root }, DocumentChanged { id }, DocumentRemoved { id },
+`Event { VaultOpened { root }, DocumentChanged { id, changes }, DocumentRemoved { id },
 DocumentRenamed { from, to }, IndexUpdated, JobDone { id, job, result },
 Overflow { dropped }, Custom { topic, payload }, BatchEnded { batch, changed },
 ViewInvalidated { view, instance }, VaultClosed { root },
 JobStarted { id, job }, JobProgress { id, progress },
 SettingChanged { key, scope },
 EntryChanged { id, kind }, EntryRemoved { id, kind },
-EntryRenamed { from, to, kind } }`,
+EntryRenamed { from, to, kind },
+Trouble { severity, subject, error }, TimerFired { owner, timer } }`,
 `EventKind` (stesso set, senza payload),
-`EventMask { kinds, topics, subjects }` con
-`Subject { Document { id }, Folder { path } }`.
+`EventMask { kinds, topics, subjects, changes }` con
+`Subject { Document { id }, Folder { path } }` e
+`DocChange { Body, Frontmatter, Tags, Links, Outline, Anchors }`.
+
+I due campi arrivati con la [0069](../decisions/0069-cosa-sa-dire-un-abbonamento.md)
+non hanno la stessa forma, ed è la sostanza di quella decisione:
+`DocumentChanged.changes` è un `Option<DocChanges>` che porta gli **aspetti** *e i
+nomi* — quali chiavi di frontmatter, quali tag aggiunti e tolti — mentre
+`EventMask.changes` filtra sui **soli aspetti**. Si filtra su un insieme chiuso
+dal contratto, perché la maschera si valuta a ogni consegna; i nomi si leggono,
+perché il diff che li produce è già in mano a chi emette. E i due stati
+dell'`Option` sono due cose: assente è *non lo so* e passa ogni filtro, presente e
+vuoto è *niente è cambiato* e non passa.
+
+`TimerFired` è l'unico evento che non nasce da qualcosa che è successo nel vault:
+lo fa nascere una **dichiarazione nel manifest** (`PluginManifest.timers`), che è
+il posto dove sta perché una maschera filtra e non causa.
+
+`Trouble` ([0052](../decisions/0052-cio-che-va-storto-e-un-evento.md)) è
+l'unico che **non si emette** dall'esterno, e ha una riga che sorprende chi la
+scopre tardi: `EventMask::all()` **non lo nomina**, quindi un handler che chiede
+tutto non riceve i guasti — e resta l'unico che non nomina, perché la
+[0069](../decisions/0069-cosa-sa-dire-un-abbonamento.md) ci ha messo dentro
+`TimerFired` invece di allargare il buco. Chi li mostra oggi — il centro notifiche — li prende
+dal bus attraverso il ponte, che non passa da nessuna maschera.
 
 - `Origin` dice **chi ha chiesto** l'operazione
   ([0012](../decisions/0012-origine-degli-eventi.md)), non chi l'ha eseguita: un
@@ -1122,7 +1159,9 @@ materializza in `crates/fub-abi/wit/fub/*.wit` + test abi↔WIT.
 | `QueryPredicate`/`PropertySelect`/`QueryKind`/`PredicateKind`/`QueryRoute` | `variant` |
 | `PropertyTest` | `variant` (i casi senza valore — `exists`, `missing` — non portano payload) |
 | `LinkDirection`/`HealthCheck` | `enum` |
-| `Event`/`EventKind`/`EventMask` | `variant` (incl. `document-renamed`, `job-done`, `overflow`, `custom`, `batch-ended`, `trouble`) / `enum` / `list<event-kind>` |
+| `Event`/`EventKind`/`EventMask` | `variant` (incl. `document-renamed`, `job-done`, `overflow`, `custom`, `batch-ended`, `trouble`, `timer-fired`) / `enum` / `record { kinds, topics, subjects, changes }` — `event-mask` è un **record** dalla [0033](../decisions/0033-la-grana-di-un-abbonamento.md), non più un alias su `list<event-kind>` |
+| `DocChange`/`DocChanges` | `enum` / `record` — cosa è cambiato in un documento ([0069](../decisions/0069-cosa-sa-dire-un-abbonamento.md)) |
+| `TimerSpec`/`TimerSchedule` | `record` / `variant` (`every`, `after`) — una sveglia dichiarata nel manifest ([0069](../decisions/0069-cosa-sa-dire-un-abbonamento.md)) |
 | `Severity` | `enum` (`warning`, `failure`) — la gravità di un guasto ([0052](../decisions/0052-cio-che-va-storto-e-un-evento.md)) |
 | `IndexLoss` | `record { id, why }` — cosa un indice non ha preso ([0051](../decisions/0051-l-alimentazione-risponde.md)) |
 | `Notice`/`Origin` | `record` (interface `events`): è ciò che `event-handler.handle` riceve — l'evento **e** chi lo ha chiesto |
