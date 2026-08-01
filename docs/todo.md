@@ -18,9 +18,9 @@ arrivata da fuori, e le §22.1–§22.3 dallo stesso controllo su una lettura
 esterna dell'intero [FEATURES.md](FEATURES.md)
 ([seduta 22](roadmap/22-cosa-sa-dire-un-abbonamento.md)) — e una da una
 **separazione**, la §16.8, staccata dal §16.7 nel momento in cui lo si chiudeva
-([0056](decisions/0056-un-elenco-che-e-la-sorgente.md)). Ottantanove sono
+([0056](decisions/0056-un-elenco-che-e-la-sorgente.md)). Novanta sono
 chiuse e i loro verbali stanno in [decisions/](decisions/README.md); le altre
-ventisei sono qui, e questo file è il loro **indice**.
+venticinque sono qui, e questo file è il loro **indice**.
 
 ## Come è organizzato
 
@@ -124,7 +124,7 @@ verbale è un ragionamento intero.
 | **12** | [Le stringhe, gli errori, il locale](roadmap/12-stringhe-errori-locale.md) | **chiusa**: il locale nel contratto ([0039](decisions/0039-il-locale-e-il-caso.md)), chi localizza ([0040](decisions/0040-chi-localizza.md)), l'errore come suo gemello ([0041](decisions/0041-un-errore-e-testo-che-qualcuno-legge.md)) e il catalogo della shell ([0042](decisions/0042-il-catalogo-della-shell.md)) | — | — |
 | **13** | [L'identità di un documento](roadmap/13-identita-del-documento.md) | **chiusa**: il path è la chiave per sempre e un id stabile è una proprietà ([0043](decisions/0043-il-path-e-la-chiave.md)), lo stato per-documento ha un posto dichiarato che il kernel migra e raccoglie ([0044](decisions/0044-lo-stato-per-documento.md)), e l'undo ha due pile che non si fondono ([0045](decisions/0045-l-undo-ha-due-pile.md)) | — | — |
 | **14** | [Le entry, le cartelle, la lista](roadmap/14-entry-cartelle-lista.md) | quattro lati a coppie, chiusi tutti: l'anagrafe del vault ([0046](decisions/0046-l-anagrafe-del-vault.md)) e la cartella come cittadino con la lista per cartella ([0047](decisions/0047-la-cartella-esiste-nel-kernel.md)); restano **tre** caselle del §14.1 — l'impronta degli allegati, la politica della cartella allegati e le derivate in `.fub/data/` | — | — |
-| **15** | [Il disco: storage, durabilità, politiche](roadmap/15-il-disco.md) | il supporto, e le politiche di cosa ci finisce sopra; la §15.4 è chiusa con la [0048](decisions/0048-una-radice-sola.md) — una radice sola dentro il vault, la mappa del disco, e la classe di un dato dichiarata da **dove** si scrive — e ne resta la casella additiva, l'implementazione; e la §15.5 con la [0058](decisions/0058-un-nome-che-nasce.md) — due tolleranze per un nome, la sorgente di uno `Span`, e un `text_policy` che rileva senza convertire | 5 | — |
+| **15** | [Il disco: storage, durabilità, politiche](roadmap/15-il-disco.md) | il supporto, e le politiche di cosa ci finisce sopra; la §15.4 è chiusa con la [0048](decisions/0048-una-radice-sola.md) — una radice sola dentro il vault, la mappa del disco, e la classe di un dato dichiarata da **dove** si scrive — e ne resta la casella additiva, l'implementazione; e la §15.5 con la [0058](decisions/0058-un-nome-che-nasce.md) — due tolleranze per un nome, la sorgente di uno `Span`, e un `text_policy` che rileva senza convertire; e la §15.1 con la [0064](decisions/0064-il-supporto-sta-sotto.md) — il kernel tocca i byte di un vault da un posto solo, un `trait VaultStorage` con due implementazioni e un presidio che le confronta —, e la §15.2 è **a metà** con la [0065](decisions/0065-una-scrittura-o-c-e-o-non-c-e.md): la scrittura del supporto o c'è o non c'è, il prezzo dell'inode si paga tranne dove quell'inode ha altri titolari, e le tre righe di `.fub/` salgono sopra il supporto nel momento in cui salirci non vuol più dire perdere qualcosa — resta il **recovery** | 4 | — |
 | **16** | [I crate, l'SDK, i banchi di prova](roadmap/16-crate-sdk-banchi-di-prova.md) | i banchi e i confini fra crate, **prima** di ciò che li moltiplica; il contratto ha **una** sorgente e due confini che non hanno la stessa forma ([0053](decisions/0053-il-contratto-ha-una-sorgente.md), che chiude §16.4 e §16.5 insieme come la seduta chiedeva); i due banchi di prova sono **due**, e lo stesso cappello che là dichiarava un accorpamento qui dichiarava un confine ([0054](decisions/0054-il-banco-del-lato-provider.md) lato provider, [0055](decisions/0055-il-banco-del-lato-host.md) lato host); e un elenco scritto a mano è sano se è **la sorgente** di ciò che elenca o se **si confronta** con essa, mai se ci si itera sopra — la stessa tassonomia con due risposte, perché la produzione può leggere l'inventario delle view e non la macro dei comandi Tauri ([0056](decisions/0056-un-elenco-che-e-la-sorgente.md), [0057](decisions/0057-la-dieta-dell-ipc.md)) | 2 | — |
 | **17** | [I presidi che restano](roadmap/17-presidi-che-restano.md) | senza precedenze e senza scadenza — e il criterio della seduta ha tagliato la §17.1 in **tre**, non in due: il corpus e il fuzzing sono chiusi dalla [0060](decisions/0060-il-modello-dice-il-vero-sui-byte.md) (il costo cresceva con l'attesa), il round-trip sul corpus dalla [0061](decisions/0061-un-giro-che-non-passa-dal-modello.md) (non aspettava una macchina: aspettava il corpus); la §17.3 dall'[0062](decisions/0062-il-log-e-il-pavimento-l-evento-e-la-porta.md) — e la seduta aveva ragione a non dedicarle un turno di *quanto*: il costo del tracing non cresce con l'attesa, ma il canale della [0052](decisions/0052-cio-che-va-storto-e-un-evento.md) aveva due destinazioni e non una; resta il **banco delle prestazioni**, che aspetta una macchina e non una decisione | 2 | — |
 | **18** | [L'editor e la tastiera, e ciò che resta della shell](roadmap/18-editor-e-tastiera.md) | ciò che resta della shell — comprese le quattro code delle sedute 1–4, chiuse | 6 | — |
@@ -135,7 +135,7 @@ verbale è un ragionamento intero.
 
 ## Le voci
 
-Ventisei. Il numero è quello con cui le nomina il resto del repo.
+Venticinque. Il numero è quello con cui le nomina il resto del repo.
 
 **Se una voce è in questa tabella, è aperta.** Non ci sono spunte da leggere:
 una voce chiusa **sparisce** — dalla tabella, dal conteggio della sua seduta e
@@ -147,13 +147,14 @@ seduta le caselle ci sono, e dicono a che punto è la singola voce.
 
 **Ma una voce chiusa può lasciare una casella, e quella casella non è in nessun
 totale.** La colonna *Voci* conta le voci **aperte**, e la sua somma per riga fa
-ventisei come deve; il residuo di una voce **chiusa** è un'altra specie e finora
+venticinque come deve; il residuo di una voce **chiusa** è un'altra specie e finora
 non aveva dove essere contato — che è il modo in cui la riga della seduta 14 ha
 detto «due caselle» mentre il suo file ne aveva tre, e la 19 non ha detto niente
 avendone tre. Le caselle residue oggi sono **nove**, e stanno in cinque posti:
 [§14.1](roadmap/14-entry-cartelle-lista.md#141-il-vault-non-è-solo-documenti)
 (tre: l'impronta degli allegati, la politica della cartella allegati, le
-derivate), [§15.4](roadmap/15-il-disco.md#154-i-dati-persistiti-non-hanno-né-una-mappa-né-una-classe)
+derivate),
+[§15.4](roadmap/15-il-disco.md#154-i-dati-persistiti-non-hanno-né-una-mappa-né-una-classe)
 (una: l'implementazione additiva delle due radici), il
 [§16.6](roadmap/16-crate-sdk-banchi-di-prova.md#166-dieta-dellipc) (una: i cinque
 bespoke da migrare — ed è la prima casella residua che **non vive in una riga di
@@ -166,7 +167,12 @@ non ha un canale di invalidazione affatto). Non diventano voci
 sparire senza essere state fatte. La casella della §20.2 — i ventisette punti
 che scrivono su `stderr` — non è più fra queste: la
 [0062](decisions/0062-il-log-e-il-pavimento-l-evento-e-la-porta.md) l'ha chiusa
-dando loro due destinazioni invece di una.
+dando loro due destinazioni invece di una. E nemmeno quella della §15.1 — le tre
+righe di `.fub/` che scrivevano con `write_atomic`: era l'unica che sapesse già
+**quale voce** l'avrebbe risolta, e quella voce l'ha risolta
+([0065](decisions/0065-una-scrittura-o-c-e-o-non-c-e.md)). Un indirizzo scritto
+su una casella si è dimostrato qualcosa di più di un auspicio, ed è la ragione
+per cui vale la pena scriverlo quando c'è.
 
 **Una seduta chiusa non tiene le proprie code.** Le prime quattro sedute hanno
 il verbale, ma qualcuna aveva lasciato dietro dei punti di **esecuzione**: sono
@@ -190,7 +196,6 @@ chiusura trasforma ogni citazione in un rimando cieco.
 | **§3.3** | [La UI di un plugin non ha modo di entrare nella shell](roadmap/18-editor-e-tastiera.md#33-la-ui-di-un-plugin-non-ha-modo-di-entrare-nella-shell) | 18. L'editor e la tastiera *(da 3)* | shell | **P1** |
 | **§4.4** | [Due parser per la stessa sintassi](roadmap/18-editor-e-tastiera.md#44-due-parser-per-la-stessa-sintassi) | 18. L'editor e la tastiera *(da 4)* | shell | **P1** |
 | **§11.2** | [Tre stati diversi, zero contenitori](roadmap/11-impostazioni-e-i-tre-stati.md#112-tre-stati-diversi-zero-contenitori) | 11. Le impostazioni, e i tre stati | shell | **P2** |
-| **§15.1** | [Astrazione sullo storage](roadmap/15-il-disco.md#151-astrazione-sullo-storage) | 15. Il disco: storage, durabilità, politiche | kernel | **P2** |
 | **§15.2** | [Durabilità e recovery](roadmap/15-il-disco.md#152-durabilità-e-recovery) | 15. Il disco: storage, durabilità, politiche | kernel | **P2** |
 | **§15.3** | [Una versione di schema su ogni formato persistito](roadmap/15-il-disco.md#153-una-versione-di-schema-su-ogni-formato-persistito) | 15. Il disco: storage, durabilità, politiche | kernel | **P2** |
 | **§15.6** | [La politica di esclusione è una costante di compilazione](roadmap/15-il-disco.md#156-la-politica-di-esclusione-è-una-costante-di-compilazione) | 15. Il disco: storage, durabilità, politiche | kernel | **P2** |
@@ -222,7 +227,7 @@ chiusura trasforma ogni citazione in un rimando cieco.
 - [Corrispondenza fra la numerazione vecchia e questa](roadmap/numerazione.md) —
   i commit e i commenti nel codice nominano i numeri di prima della
   riorganizzazione; lì si traducono.
-- [I verbali delle decisioni chiuse](decisions/README.md) — **sessantadue**, uno
-  per file (`ls docs/decisions/0*.md | wc -l`; diceva «cinquantasette», ed erano
-  cinquantanove). Non stanno qui perché questo è l'elenco di ciò che **resta da
+- [I verbali delle decisioni chiuse](decisions/README.md) — **sessantacinque**,
+  uno per file (`ls docs/decisions/0*.md | wc -l`; diceva «cinquantasette», ed
+  erano cinquantanove). Non stanno qui perché questo è l'elenco di ciò che **resta da
   fare**.

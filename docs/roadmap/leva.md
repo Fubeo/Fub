@@ -276,7 +276,7 @@ rilegge chi lo ha scritto.
 
 Ma la parte che appartiene a **questa** pagina è un'altra, ed è il modo in cui
 quella lettura si è sbagliata: chiedeva di promuovere la
-[§15.1](15-il-disco.md#151-astrazione-sullo-storage) e la
+[§15.1](../decisions/0064-il-supporto-sta-sotto.md) e la
 [§15.2](15-il-disco.md#152-durabilità-e-recovery) a P0 perché «sono il pavimento
 su cui poggia un capitolo intero e mezzo». La premessa è giusta; la conclusione
 confonde i due assi che questa pagina esiste per tenere separati. **La leva non è
@@ -290,7 +290,9 @@ lasciando indietro solo l'implementazione.
 
 Detto questo, la premessa merita di stare scritta, ed è questo il posto:
 
-**§15.1 (astrazione sullo storage)** rende **inesprimibile**, non stretta, la
+**§15.1 (astrazione sullo storage)** — ora **chiusa** con la
+[0064](../decisions/0064-il-supporto-sta-sotto.md), e la premessa resta scritta
+perché è la ragione per cui la voce contava — rende **inesprimibile**, non stretta, la
 cifratura at-rest — che è il capitolo 23.1 quasi per intero: per-note, per-folder,
 encrypted fields, encrypted cache, encrypted thumbnails, indice di ricerca
 cifrato. Il motivo per cui non può essere un plugin non è che manchi un hook sul
@@ -317,7 +319,9 @@ snapshot nemmeno volendo. O lo fa il core, o è una promessa con sopra una UI.
 l'atomicità di scritture che non si eseguono. Il 24.2 chiede atomic writes,
 journaling, crash recovery, autosave e corruption detection, e nessuna delle
 cinque può essere un componente perché la correttezza di **tutti gli altri**
-poggia sopra. Il caso più netto non sta nemmeno nel 24: è il 22.4, che promette
+poggia sopra. Delle cinque la prima è **fatta** — la
+[0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) l'ha messa dentro il
+supporto che la 0064 aveva appena costruito — e le altre quattro sono lì. Il caso più netto non sta nemmeno nel 24: è il 22.4, che promette
 al centro di comando LLM la «transazione atomica per operazione batch» e il
 «rollback completo». Quel capitolo è per il resto un cliente del registro dei
 comandi e sta benissimo come plugin — ma quelle due righe le può mantenere solo
@@ -325,4 +329,12 @@ il journal, perché il lotto della [0011](../decisions/0011-il-lotto.md) coalizz
 gli eventi e **non** è una transazione, e sta scritto nel suo stesso verbale.
 
 Entrambe restano **P2**, e le due cose non sono in contraddizione: è esattamente
-la frase con cui questa pagina si apre.
+la frase con cui questa pagina si apre. La §15.1 è stata poi presa **da P2**,
+senza essere promossa e senza che il freeze c'entrasse, il giorno in cui non
+c'erano più P0 aperte: è la prima volta che a scegliere è stata la leva e non la
+scadenza, che è ciò per cui questa pagina esiste. E la seconda volta è stata
+mezza §15.2, il turno dopo, per la stessa ragione e con un'aggiunta che vale come
+criterio: **a scegliere è stata anche la voce già fatta**. La 0064 aveva lasciato
+scritto cosa sarebbe sceso dentro quella funzione, e una voce che ne aspetta
+un'altra scritta nero su bianco costa meno se la si prende subito — dopo, il
+posto preparato per lei bisogna ricostruirsi il perché era preparato.

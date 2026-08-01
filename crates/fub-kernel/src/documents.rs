@@ -67,9 +67,19 @@ pub struct DocumentStore {
 }
 
 impl DocumentStore {
-    pub(crate) fn new(root: impl AsRef<Utf8Path>, registry: Arc<FormatRegistry>) -> Self {
+    /// Il supporto arriva da fuori e non si costruisce qui: dentro un workspace
+    /// è **uno solo**, condiviso col sidecar dell'organizzazione, con la
+    /// configurazione del vault e con l'anagrafe (§15.1, e la
+    /// [0065](../../../docs/decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) per
+    /// il giorno in cui gliel'hanno dato). Due supporti sulla stessa cartella
+    /// sarebbero due idee di cosa c'è dentro.
+    pub(crate) fn new(
+        root: impl AsRef<Utf8Path>,
+        registry: Arc<FormatRegistry>,
+        storage: Arc<dyn crate::storage::VaultStorage>,
+    ) -> Self {
         Self {
-            vault: Vault::open(root),
+            vault: Vault::on(root, storage),
             registry,
             syntax: SyntaxRegistry::new(),
             renderers: RendererRegistry::new(),
@@ -213,18 +223,17 @@ impl DocumentStore {
     /// qualcun altro se ne accorga per lui.
     pub(crate) fn plugin_data_roots(&self) -> Vec<Utf8PathBuf> {
         let plugins = data_root(self.vault.root()).join(PLUGIN_DATA_DIR);
-        let Ok(entries) = std::fs::read_dir(&plugins) else {
-            return Vec::new();
-        };
-        let mut out: Vec<Utf8PathBuf> = entries
-            .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-            .filter_map(|e| Utf8PathBuf::from_path_buf(e.path()).ok())
-            .collect();
-        // In ordine, perché gli errori che ne escono finiscono in un messaggio
-        // e un messaggio che cambia ordine a ogni giro non si confronta.
-        out.sort();
-        out
+        // In ordine — lo dà `VaultStorage::list` — perché gli errori che ne
+        // escono finiscono in un messaggio, e un messaggio che cambia ordine a
+        // ogni giro non si confronta.
+        self.vault
+            .storage()
+            .list(&plugins)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| e.stat.is_dir())
+            .map(|e| e.path)
+            .collect()
     }
 }
 
