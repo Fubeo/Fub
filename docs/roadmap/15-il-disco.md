@@ -46,13 +46,33 @@ invece di essere scritta due volte, che era la ragione per cui la 15.1 veniva
 prima. La 15.2 resta aperta con l'altra metà, che non è la scrittura ma il
 **recovery**: cosa si fa dopo.
 
+Con la [0066](../decisions/0066-un-aggiornamento-non-e-una-scrittura.md) la metà
+*durabilità* è finita anche per l'unica riga che le restava e che recovery non
+era: un **aggiornamento** dei tre file della macchina non è una scrittura, e
+`update_atomic` rilegge sotto lock prima di comporre. Il prezzo non è stato il
+lock — sono quattro righe — ma l'**MSRV**, salito a 1.89 perché
+`std::fs::File::lock` è di lì: la voce ha pagato in una promessa verso chi
+compila invece che in lavoro, ed è la ragione per cui la 0065 l'aveva chiamata
+decisione e non casella.
+
+Del **recovery** — l'altra metà, quella che resta — la prima delle tre caselle è
+chiusa dalla
+[0067](../decisions/0067-il-registro-di-cio-che-e-successo.md): il registro delle
+mutazioni esiste, sta in `.fub/` perché la profondità dichiara la classe e un
+registro non si rifà da niente, e non conserva il contenuto di prima ma
+l'**inverso** — che è la [0045](../decisions/0045-l-undo-ha-due-pile.md) letta dal
+disco. Il taglio della voce è quello che il suo titolo diceva già, ed è la terza
+volta di fila che questa voce si chiude per pezzi senza che il criterio cambi: le
+due restanti — il buffer di crash dell'editor e i comandi di manutenzione — sono
+recovery come questa, e la seconda è un **cliente** del registro appena nato.
+
 La 15.7 sta qui e non fra i presidi perché è la stessa domanda della durabilità
 vista all'apertura invece che alla scrittura: la verità non si rifiuta di aprire,
 si apre segnalando cosa non ha letto.
 
 ### 15.2 Durabilità e recovery
 
-*ex §2.5 · kernel · **P2** — **metà chiusa** con la [0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) (la scrittura); resta il recovery, e il journal è il meccanismo di 13.3 e dell'audit trail di 0010*
+*ex §2.5 · kernel · **P2** — la **durabilità** è chiusa: la scrittura con la [0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md), l'aggiornamento con la [0066](../decisions/0066-un-aggiornamento-non-e-una-scrittura.md); del **recovery** è chiuso il journal con la [0067](../decisions/0067-il-registro-di-cio-che-e-successo.md), e restano **due** caselle: il buffer di crash e i comandi di manutenzione*
 
 - [x] **Scrittura atomica vera**, chiusa dalla
       [0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md): la promessa sta
@@ -75,39 +95,50 @@ si apre segnalando cosa non ha letto.
       chiude nella voce a cui era stata indirizzata. Con loro è salito un fatto
       che nessuno aveva scritto: dentro un workspace il supporto è **uno**, e lo
       condividono il vault e i tre store.
-- [ ] **Due processi sulla stessa cartella di configurazione si cancellano le
-      chiavi a vicenda.** `write_atomic` ([0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md))
-      è l'atomicità di *un file*, non di un *aggiornamento*: chi la chiama
-      compone il contenuto intero dalla propria copia in memoria, quindi la
-      seconda installazione che salva atterra un file integro **senza** le chiavi
-      che la prima aveva scritto dopo che lei aveva letto. Vale per i tre file
-      della macchina (`settings.json`, `vaults.json`, `view-state.json`); dentro
-      un processo il caso non esiste, perché il livello macchina è uno
-      (`Arc<MachineSettings>`) e il sidecar si scrive per chiave
-      ([0038](../decisions/0038-il-kernel-possiede-il-sidecar.md)). È la stessa
-      *lost update* che quelle due voci hanno chiuso un piano più in basso, ed è
-      qui perché la risposta è di questo strato: un lock del file, o una
-      rilettura sotto lock prima di ricomporre. Non è P0 — non scade col freeze e
-      non tocca nessuna firma — ma è un dato **autorevole** che si perde in
-      silenzio, che è il criterio della [seduta 20](20-quando-qualcosa-va-storto.md).
-      La [0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) l'ha
-      **lasciata aperta di proposito** e ha trovato il perché tecnico: il lock di
-      file portabile è `std::fs::File::lock`, stabilizzato in Rust 1.89, e l'MSRV
-      del workspace è 1.88. Chiuderla vuol dire alzare l'MSRV o prendere una
-      dipendenza, cioè decidere qualcosa — e ciò che decide qualcosa non è una
-      casella residua.
+- [x] **Due processi sulla stessa cartella di configurazione si cancellano le
+      chiavi a vicenda** — chiusa dalla
+      [0066](../decisions/0066-un-aggiornamento-non-e-una-scrittura.md):
+      `update_atomic` rilegge sotto lock e fonde, e chi la chiama adotta lo stato
+      fuso invece della propria copia. La riga che toglie la perdita è la
+      **rilettura**; il lock — su un file accanto, perché la rename sostituisce
+      l'inode — chiude la finestra che resta, ed è best-effort dove il filesystem
+      non lo implementa. È costata l'**MSRV a 1.89**
+      (`std::fs::File::lock`), preferito a una dipendenza in più: due promesse a
+      due platee, e si è rotta quella a cui si può rispondere aggiornando la
+      toolchain. Il difetto era l'atomicità di *un file* usata come atomicità di
+      un *aggiornamento*
+      ([0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)): dentro un
+      processo non esisteva — il livello macchina è uno, e il sidecar si scrive
+      per chiave ([0038](../decisions/0038-il-kernel-possiede-il-sidecar.md)) —
+      ed era un dato **autorevole** che si perdeva in silenzio, che è il criterio
+      della [seduta 20](20-quando-qualcosa-va-storto.md). I tre file non
+      perdevano la stessa cosa, e uno dei tre — `vaults.json` — non perdeva una
+      traccia ma i **preferiti**.
 - [ ] **Buffer di crash / autosave recovery**: il buffer sporco dell'editor deve
       sopravvivere a un crash (2.1, 24.2).
-- [ ] **Journal delle mutazioni** (append-only in `.fub/data/`): base di
-      rollback dell'import (17.3), undo delle automazioni (16.3), audit (23.3) —
-      e della **transazione atomica per operazione batch** che il 22.4 promette
-      al centro di comando LLM, insieme al «rollback completo dell'operazione».
-      Quel capitolo è per il resto un cliente del registro dei comandi
-      ([0009](../decisions/0009-registro-dei-comandi.md) +
-      [0010](../decisions/0010-comando-descritto-a-una-macchina.md)) e sta bene
-      dov'è; quelle due righe però nessun chiamante se le può mantenere da sé. Il
-      lotto ([0011](../decisions/0011-il-lotto.md)) coalizza gli eventi e non è
-      una transazione — il tutto-o-niente è di questo strato.
+- [x] **Journal delle mutazioni**, chiuso dalla
+      [0067](../decisions/0067-il-registro-di-cio-che-e-successo.md): una riga
+      per mutazione del kernel in `.fub/journal.jsonl`, con la versione di schema
+      **su ogni riga** e non in testa al file — un derivato di una versione ignota
+      si butta, questo no, quindi sopravvive agli aggiornamenti e la versione dopo
+      ci appende le proprie righe sotto. Il registro **non conserva il contenuto
+      di prima, conserva l'inverso**: quello di una modifica chirurgica è nella
+      riga ([0008](../decisions/0008-modifica-chirurgica.md)), quello delle quattro
+      mutazioni strutturali si deduce, e la sola variante senza inverso — la
+      riscrittura integrale, cioè il salvataggio dell'editor — è la riga che la
+      [0045](../decisions/0045-l-undo-ha-due-pile.md) aveva già tenuto fuori dalla
+      pila, e adesso lo **dichiara**. La riga di questa voce diceva
+      `.fub/data/` ed era la classe sbagliata: la profondità la dichiara
+      ([0048](../decisions/0048-una-radice-sola.md)), e un registro non si rifà da
+      niente. È costato l'**ottava operazione** sul supporto (`append`), argomentata
+      contro la frase in testa a `storage.rs` invece che scavalcandola, e la
+      politica di potatura è **dichiarata**: diecimila record, si pota
+      all'apertura, il taglio rispetta il confine di un lotto. Il rollback vero —
+      import (17.3), automazioni (16.3), audit (23.3) e la **transazione atomica
+      per operazione batch** del 22.4 — non è scritto, ed è di chi lo userà:
+      quello che questa casella doveva rendere possibile è che sia **scrivibile**,
+      e il lotto ([0011](../decisions/0011-il-lotto.md)) resta ciò che ne segna i
+      confini senza esserne la transazione.
 - [ ] **Comandi di manutenzione**: `rebuild_index`, `vault_health`,
       `diagnostic_bundle`, `repair` — come `CommandProvider` ([decisione 0009](../decisions/0009-registro-dei-comandi.md)), non come
       comandi Tauri.

@@ -36,8 +36,10 @@
 //!
 //! La promessa è di **una scrittura**, non di un aggiornamento: due processi che
 //! ricompongono lo stesso file dalla propria copia in memoria atterrano ognuno
-//! un file integro, e il secondo cancella le chiavi del primo. È la *lost
-//! update*, ed è l'altra casella del §15.2.
+//! un file integro, e il secondo cancella le chiavi del primo. Quella è la *lost
+//! update*, e chiede un'altra funzione — [`update_atomic`], che rilegge sotto
+//! lock prima di comporre
+//! ([0066](../../../docs/decisions/0066-un-aggiornamento-non-e-una-scrittura.md)).
 //!
 //! L'altro asse — la **classe** di un dato, «si può buttare o no» — non è di
 //! qui affatto: sta nel path, e l'ha deciso la
@@ -130,8 +132,21 @@ pub struct DirEntry {
 
 /// Il supporto su cui vive un vault.
 ///
-/// Sette operazioni, e sono quelle che il kernel usa davvero: chi ne aggiunge
-/// un'ottava sta chiedendo al supporto di sapere qualcosa sul contenuto.
+/// Otto operazioni, e sono quelle che il kernel usa davvero. La regola con cui
+/// questo trait è nato era «sette, e chi ne aggiunge un'ottava sta chiedendo al
+/// supporto di sapere qualcosa sul contenuto»; l'ottava è arrivata
+/// ([`VaultStorage::append`], con la
+/// [0067](../../../docs/decisions/0067-il-registro-di-cio-che-e-successo.md))
+/// e quella frase è il metro con cui è stata giudicata invece che il veto che
+/// sembrava: `append` non chiede di sapere **cosa** c'è nel file, chiede di
+/// sapere **dove finisce**, che è l'unica cosa che un supporto sa già di ogni
+/// file che tiene.
+///
+/// Il criterio vero per distinguere un'operazione da una comodità sta più sotto,
+/// in [`VaultStorage::remove_dir_all`]: ciò che si **compone** dalle altre ha un
+/// default e non è una capacità in più. `append` non si compone — leggi+riscrivi
+/// costa l'intero file a ogni riga, e non è nemmeno la stessa cosa quando la si
+/// paga — quindi è un'operazione.
 ///
 /// # Gli errori sono `io::Error` e non `KernelError`
 ///
@@ -166,6 +181,24 @@ pub trait VaultStorage: Send + Sync {
     /// [`FsStorage::write`] per cosa costa darla e per i due casi in cui il
     /// prezzo si rifiuta di pagarlo.
     fn write(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()>;
+
+    /// Aggiunge i byte **in coda** a ciò che c'è, creando il file e le cartelle
+    /// se mancano.
+    ///
+    /// Non è una [`write`](VaultStorage::write) scritta diversamente, e le due
+    /// promesse non si assomigliano: `write` dice «questi byte o quelli di
+    /// prima», `append` dice «ciò che c'era resta dov'è». Un registro
+    /// append-only riscritto per intero a ogni riga costerebbe l'intero file a
+    /// ogni salvataggio — e la riscrittura di un file **autorevole** è anche
+    /// l'unico momento in cui lo si può perdere tutto insieme.
+    ///
+    /// **L'atomicità di una `write` qui non c'è, ed è il chiamante a doverlo
+    /// sapere**: un'aggiunta interrotta a metà lascia in coda dei byte
+    /// incompleti. Il supporto non li può nascondere — non sa dove finisca un
+    /// record, perché non sa cosa sia un record — quindi a renderli
+    /// riconoscibili è il **formato** di chi scrive, e a scartarli è la sua
+    /// lettura ([`crate::journal`]).
+    fn append(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()>;
 
     /// Sposta, **creando le cartelle di destinazione che mancano**. Funziona
     /// per un file come per una cartella.
@@ -407,6 +440,28 @@ impl VaultStorage for FsStorage {
         Ok(())
     }
 
+    /// `O_APPEND` e **nessun `fsync`**: la scelta è a verbale
+    /// ([0067](../../../docs/decisions/0067-il-registro-di-cio-che-e-successo.md)),
+    /// e sta tutta nell'ordine in cui le due scritture avvengono. Chi appende lo
+    /// fa **dopo** che la mutazione è riuscita, quindi un crash può far perdere
+    /// la coda del registro — le ultime operazioni non si potranno annullare — e
+    /// mai il contrario, una riga che racconta qualcosa che non è successo. Un
+    /// `fsync` per riga metterebbe un secondo giro sul disco dentro il percorso
+    /// del salvataggio, che la
+    /// [0065](../../../docs/decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) ha
+    /// appena fatto pagare una volta, per proteggere un dato il cui smarrimento
+    /// costa un annullamento e non una nota.
+    fn append(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
+        file.write_all(bytes)
+    }
+
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> io::Result<()> {
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
@@ -486,6 +541,84 @@ pub fn write_atomic(path: &Utf8Path, bytes: &[u8]) -> Result<(), String> {
     FsStorage
         .write(path, bytes)
         .map_err(|e| format!("non riesco a scrivere {path}: {e}"))
+}
+
+/// L'**aggiornamento** di un file della macchina: rileggi sotto lock, fondi,
+/// scrivi.
+///
+/// [`write_atomic`] è l'atomicità di *un file* e non di un *aggiornamento*: chi
+/// la chiama ricompone il contenuto intero dalla propria copia in memoria,
+/// quindi la seconda installazione che salva atterra un file integro **senza**
+/// le chiavi che la prima aveva scritto dopo che lei aveva letto. Nessuna
+/// quantità di `fsync` la risolve, perché non è un file a metà: è un file
+/// intero e vecchio.
+///
+/// Le due metà di questa funzione non fanno la stessa cosa, e conviene tenerle
+/// distinte:
+///
+/// - **`rileggi` è ciò che toglie la perdita.** La copia in memoria del
+///   chiamante è vecchia per definizione — l'ha letta all'apertura — e ciò che
+///   si scrive va composto su quella che c'è sul disco *adesso*, non su quella.
+///   Per questo `fondi` riceve lo stato **riletto** e non quello del chiamante,
+///   e per questo la funzione restituisce lo stato fuso: chi la chiama deve
+///   adottarlo, o la sua copia resterebbe l'unica a non sapere;
+/// - **il lock stringe la finestra.** Fra la rilettura e la scrittura resta un
+///   istante in cui un altro processo può infilarsi, e il lock del file lo
+///   toglie. È **best-effort** di proposito: dove il lock non c'è — una share
+///   di rete che non lo implementa — la rilettura vale lo stesso, e rifiutarsi
+///   di salvare sarebbe un danno certo al posto di uno improbabile.
+///
+/// Non ci sono un `write_atomic` e un `update_atomic` fra cui il chiamante
+/// sceglie per i file che si aggiornano: chi prende il lock e poi ricompone
+/// dalla copia vecchia non ha risolto niente, e la forma giusta si ripeterebbe
+/// tre volte. È la ragione della
+/// [0065](../../../docs/decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) sul
+/// perché la scrittura del supporto è una sola.
+///
+/// `fondi` serializza ciò che ha appena mutato, invece di lasciarlo fare a chi
+/// chiama: fra la mutazione e i byte non deve poterci stare una riga.
+pub fn update_atomic<T>(
+    path: &Utf8Path,
+    rileggi: impl FnOnce() -> Result<T, String>,
+    fondi: impl FnOnce(&mut T) -> Result<Vec<u8>, String>,
+) -> Result<T, String> {
+    let _lock = lock_esclusivo(path);
+    let mut stato = rileggi()?;
+    let bytes = fondi(&mut stato)?;
+    write_atomic(path, &bytes)?;
+    Ok(stato)
+}
+
+/// Il lock esclusivo che accompagna un [`update_atomic`], finché il valore vive.
+///
+/// Sta su un file **accanto** e non sul file stesso, e non è una preferenza:
+/// [`write_atomic`] sostituisce l'inode, quindi un lock preso sul file che si
+/// sta per rimpiazzare è un lock su un inode che fra un istante non è più a quel
+/// nome — e il processo che arriva dopo la rename ne aprirebbe un altro,
+/// prendendoselo senza aspettare nessuno. Il compagno di lock non si rinomina
+/// mai, quindi è lo stesso oggetto per tutti.
+///
+/// Il nome comincia per punto per la ragione del temporaneo di
+/// [`tmp_path`]: è un file di servizio, e chi guarda la cartella non lo deve
+/// vedere.
+///
+/// `Err` non si propaga — vedi [`update_atomic`] — quindi qui il tipo di ritorno
+/// è un `Option`: o si ha il lock, o si procede senza.
+fn lock_esclusivo(path: &Utf8Path) -> Option<std::fs::File> {
+    let dir = path.parent().unwrap_or(Utf8Path::new(""));
+    let name = path.file_name().unwrap_or("senza-nome");
+    let lock_path = dir.join(format!(".{name}.lock"));
+    std::fs::create_dir_all(dir).ok()?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .ok()?;
+    // `File::lock` è bloccante e si rilascia alla chiusura del file, cioè
+    // quando il chiamante lascia cadere ciò che questa funzione ha restituito.
+    file.lock().ok()?;
+    Some(file)
 }
 
 // --- la memoria ------------------------------------------------------------
@@ -587,6 +720,28 @@ impl VaultStorage for MemStorage {
         mem.tick += 1;
         let tick = mem.tick;
         mem.files.insert(path.to_owned(), (bytes.to_vec(), tick));
+        Ok(())
+    }
+
+    fn append(&self, path: &Utf8Path, bytes: &[u8]) -> io::Result<()> {
+        let mut mem = self.lock();
+        if mem.dirs.contains(path) {
+            return Err(io::Error::new(
+                io::ErrorKind::IsADirectory,
+                format!("{path}: è una cartella"),
+            ));
+        }
+        if let Some(parent) = path.parent() {
+            mem.make_dirs(parent);
+        }
+        mem.tick += 1;
+        let tick = mem.tick;
+        let voce = mem
+            .files
+            .entry(path.to_owned())
+            .or_insert_with(|| (Vec::new(), tick));
+        voce.0.extend_from_slice(bytes);
+        voce.1 = tick;
         Ok(())
     }
 
