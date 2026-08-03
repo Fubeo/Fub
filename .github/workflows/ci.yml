@@ -70,6 +70,18 @@ jobs:
       # impedisce ai due elenchi di divergere.
       - name: una cargo feature per bundle, e l'inventario è dove si legge
         run: cargo test -p fub-features --test le_cargo_feature
+      # E la **condizione** del secondo tempo, valutata da qualcuno invece che
+      # ricordata (§16.3, decisione 0073). I tre `build` qui sopra la fanno
+      # valere per metà: nella build della sola `outline` un `use crate::search`
+      # non compila. Ma la riparazione che quell'errore suggerisce è mettergli
+      # davanti un `#[cfg(feature = "search")]`, e da lì in poi l'accoppiamento
+      # c'è e tutto è verde. Questo banco pone la domanda ai sorgenti, cioè
+      # prima del `cfg`.
+      #
+      # Se è rosso non c'è un errore da riparare: c'è una voce di roadmap che si
+      # è sbloccata, e il messaggio del test lo dice con quelle parole.
+      - name: i moduli di feature non si parlano — e se si parlano, la §16.3 si è sbloccata
+        run: cargo test -p fub-features --test i_moduli_non_si_parlano
 
   # Licenze, advisory e provenienza delle dipendenze, più l'SBOM. È l'unica
   # parte del piano il cui costo cresce con il numero di dipendenze già entrate:
@@ -155,6 +167,17 @@ jobs:
           node-version: 22
       - name: Link interni dei documenti
         run: node .github/scripts/check-doc-links.mjs
+      # E ciò che i documenti **affermano** sui sorgenti (§16.8). Il link rotto
+      # è la promessa che si vede; il numero sbagliato è quella che si legge, si
+      # crede e non si ricontrolla mai — un giro dedicato ne ha trovati falsi
+      # una dozzina, nessuno dei quali aveva mai rotto un test. Prima
+      # l'autoprova, perché qui la parte fragile è il lettore dei numeri scritti
+      # in lettere: se si spegnesse lui, il controllo direbbe verde senza aver
+      # guardato.
+      - name: Il lettore dei numeri sa leggere l'italiano
+        run: node .github/scripts/check-prosa.mjs --autoprova
+      - name: I numeri e le garanzie che la prosa afferma sui sorgenti
+        run: node .github/scripts/check-prosa.mjs
 
   frontend:
     name: frontend (type-check + test + build)
