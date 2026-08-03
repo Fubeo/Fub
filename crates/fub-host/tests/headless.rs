@@ -19,7 +19,9 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::event::EventKind;
 use fub_abi::model::DocId;
 use fub_abi::query::{QueryExpr, QueryPredicate, TextQuery};
-use fub_abi::traits::{IndexQuery, IndexResult, Page, PropertySelect, VaultStatus, ViewInstance};
+use fub_abi::traits::{
+    Excerpts, IndexQuery, IndexResult, Page, PropertySelect, VaultStatus, ViewInstance,
+};
 use fub_abi::Notice;
 use fub_features::BACKLINKS_VIEW;
 use fub_host::{EventSink, Host, NoWatcher, VaultWatcher, WatcherFactory};
@@ -93,7 +95,7 @@ fn the_whole_mounting_table_comes_up_without_a_webview() {
     // proprietario alle impostazioni dell'app (§11.1), e «dichiarato con zero
     // registrazioni» è uno stato vero.
     //
-    // **Questi nove nomi restano scritti a mano di proposito**, e non è una
+    // **Questi dieci nomi restano scritti a mano di proposito**, e non è una
     // svista rispetto alla decisione 0056: quella distingue un elenco su cui un
     // test *itera* — che smette di coprire in silenzio — da uno con cui un test
     // *asserisce un'uguaglianza*, che diventa rosso. Questo è il secondo. E la
@@ -115,6 +117,7 @@ fn the_whole_mounting_table_comes_up_without_a_webview() {
             "fub.search",
             "fub.stats",
             "fub.tags",
+            "fub.trash",
             "fub.versioning",
         ]
     );
@@ -153,6 +156,7 @@ fn the_data_channel_and_the_view_channel_answer_on_the_same_vault() {
             sort: None,
             select: PropertySelect::None,
             page: Some(Page::first(20)),
+            excerpts: Excerpts::Attach,
         }) {
             Ok(IndexResult::Documents(hits)) => hits.items,
             other => panic!("attesi documenti, trovato {other:?}"),
