@@ -90,6 +90,32 @@ const IT = {
   "search.unavailable": "Ricerca non disponibile",
   "search.occurrence": "Occorrenza {n}",
 
+  // --- la ricerca dentro la nota aperta (§21.4) --------------------------
+  // Non è il trova/sostituisci: quello è editing e cammina sulle occorrenze in
+  // ordine di posizione. Questa cerca dentro la nota con lo stesso motore di
+  // fuori, ordinata per rilevanza e con gli estratti — quindi il testo dice
+  // «cerca», non «trova».
+  "docsearch.title": "Cerca nella nota",
+  "docsearch.placeholder": "Cerca in questa nota…",
+  "docsearch.no_doc": "Nessuna nota aperta",
+  "commands.doc.search": "Cerca nella nota",
+  "commands.doc.search.desc": "Cerca dentro la nota aperta, con lo stesso motore del vault.",
+
+  // --- il quick switcher (§21.5) -----------------------------------------
+  //
+  // «Vai alla nota» e non «apri nota»: il gesto non è aprire qualcosa di nuovo,
+  // è **spostarsi** su una nota che di solito si sa già di avere — ed è la
+  // ragione per cui questa superficie si usa più della ricerca.
+  "switcher.title": "Vai alla nota",
+  "switcher.placeholder": "Vai alla nota…",
+  // A mani vuote si mostrano le recenti, quindi questa riga compare solo
+  // quando non se ne è ancora aperta nessuna: dice cosa fare, non che non c'è
+  // niente.
+  "switcher.hint": "Scrivi il nome di una nota",
+  "switcher.empty": "Nessuna nota con questo nome",
+  "commands.switcher": "Vai alla nota",
+  "commands.switcher.desc": "Apri una nota cercandola per nome, con lo stesso motore del vault.",
+
   // --- l'esplora ---------------------------------------------------------
   "explorer.notes": "Note",
   "explorer.notes.hint": "Note del vault",
@@ -348,6 +374,19 @@ const EN: Record<Chiave, string> = {
   "search.count": "Results: {count}",
   "search.unavailable": "Search unavailable",
   "search.occurrence": "Occurrence {n}",
+
+  "docsearch.title": "Search in note",
+  "docsearch.placeholder": "Search in this note…",
+  "docsearch.no_doc": "No note open",
+  "commands.doc.search": "Search in note",
+  "commands.doc.search.desc": "Search inside the open note, with the same engine as the vault.",
+
+  "switcher.title": "Go to note",
+  "switcher.placeholder": "Go to note…",
+  "switcher.hint": "Type the name of a note",
+  "switcher.empty": "No note with this name",
+  "commands.switcher": "Go to note",
+  "commands.switcher.desc": "Open a note by searching its name, with the same engine as the vault.",
 
   "explorer.notes": "Notes",
   "explorer.notes.hint": "Notes of the vault",
