@@ -14,12 +14,21 @@ import { statoDelVault, vociDelVault } from "./host/query";
 import { startKernelRouter } from "./state/kernel";
 import { mountLocale } from "./state/locale";
 import { loadOrganization } from "./state/organization";
-import { emit, loadActiveSpace, loadExpanded, loadMode, state } from "./state/store";
+import { emit, loadActiveSpace, loadExpanded, state } from "./state/store";
+import { caricaLayout, docAttivo } from "./state/layout";
 import { loadCommandSpecs, primaNota } from "./state/vault";
 import { $ } from "./ui/dom";
 import { applyIntent } from "./ui/intents";
 import { ascoltaIGuasti, mountNotifications, notify } from "./ui/notify";
-import { findByBinding, openCommandPalette, startCommand } from "./ui/palette";
+import { openCommandPalette, startCommand } from "./ui/palette";
+import {
+  allCommands,
+  findByChord,
+  frasedeiConflitti,
+  loadKeyOverrides,
+  registerShellCommand,
+} from "./ui/commands";
+import { mountSidebarCommands } from "./panels/sidebar";
 import { mountPanelHost, refreshAllPanels } from "./ui/panel-host";
 import { mountDeclaredViews, mountViewInvalidation } from "./ui/views";
 import { mountStrings, t } from "./i18n/strings";
@@ -27,12 +36,11 @@ import { mountActivity } from "./panels/activity";
 import { mountSettings } from "./panels/settings";
 import { mountTheme } from "./theme/theme";
 import {
-  closeDocument,
   mountDocument,
   openDocument,
   openWikilink,
   setEditorTheme,
-  setMode,
+  sincronizza,
 } from "./panels/document";
 import { mountExplorer } from "./panels/explorer";
 import { mountGraph } from "./panels/graph";
@@ -55,12 +63,6 @@ const paletteHost = {
 };
 
 async function init(): Promise<void> {
-  // La modalità **non si carica qui**: è per vault (§11.2), e un vault non c'è
-  // ancora. La carica `openVaultPath`, e chi apre applica; senza vault iniziale
-  // resta questo default, che è ciò che la shell mostrava prima che qualcuno
-  // guardasse qualcosa.
-  document.body.dataset.mode = state.mode;
-
   // Il tema **per primo**, e prima di qualunque cosa disegni (§12.4): applica
   // subito l'ultima scelta nota, così il primo fotogramma è già nella luce
   // giusta invece di correggersi mezzo secondo dopo. Va prima di
@@ -129,19 +131,40 @@ async function init(): Promise<void> {
 
   $("#open-vault").addEventListener("click", () => void pickVault());
 
-  // La tastiera dei comandi, in un punto solo: la palette, e le scorciatoie
-  // che i comandi **dichiarano**. La shell non ne cabla nessuna — se un domani
-  // un plugin dichiara `Mod-Shift-t`, funziona senza toccare questo file.
+  // I due comandi che sono **di qui e di nessun pannello**: aprire un vault e
+  // aprire la palette. Come ogni altro pannello, questo file dichiara i propri
+  // (§18.2) invece di tenere l'elenco di tutti.
+  //
+  // Che la palette sia un comando come gli altri non è una civetteria: fino a
+  // ieri il suo `Mod-Shift-p` era l'unica combinazione cablata dentro il
+  // `keydown`, cioè l'unica che non compariva da nessuna parte e che nessuno
+  // poteva scoprire senza leggere questo file.
+  registerShellCommand({
+    id: "shell.vault.open",
+    title: "commands.vault.open",
+    description: "commands.vault.open.desc",
+    keybinding: "Mod-Shift-o",
+    run: () => void pickVault(),
+  });
+  registerShellCommand({
+    id: "shell.palette",
+    title: "commands.palette",
+    description: "commands.palette.desc",
+    keybinding: "Mod-Shift-p",
+    run: () => void openCommandPalette(paletteHost),
+  });
+  mountSidebarCommands();
+
+  // La tastiera, in un punto solo, e adesso su **un registro solo**: i comandi
+  // del kernel e quelli della shell, con l'accordo efficace di ognuno — quello
+  // che l'utente ha scelto, o quello dichiarato. La shell non cabla nessuna
+  // combinazione: se un domani un plugin dichiara `Mod-Shift-t`, funziona senza
+  // toccare questo file.
   document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "p") {
+    const entry = findByChord(allCommands(), e);
+    if (entry) {
       e.preventDefault();
-      void openCommandPalette(paletteHost);
-      return;
-    }
-    const spec = findByBinding(state.commandSpecs, e);
-    if (spec) {
-      e.preventDefault();
-      startCommand(spec, paletteHost);
+      startCommand(entry, paletteHost);
     }
   });
 
@@ -160,12 +183,12 @@ async function init(): Promise<void> {
   mountLocale(() => void mountDeclaredViews());
 
   const initial = await api.initialVault();
-  // Chi apre un vault applica anche la sua modalità (§11.2): è là dentro che si
-  // sa quale sia. Senza vault iniziale la applica qui, perché la stessa porta
-  // fa anche il cablaggio — classe attiva, resa inline, superficie di lettura —
-  // e la finestra vuota deve comunque essere in uno stato coerente.
+  // Chi apre un vault ripristina anche la sua disposizione (§1.2): è là dentro
+  // che si sa quale fosse. Senza vault iniziale si disegna comunque il layout di
+  // default, perché la finestra vuota deve essere in uno stato coerente — un
+  // riquadro, vuoto, col fuoco — e non in nessuno stato.
   if (initial) await openVaultPath(initial);
-  else await setMode(state.mode);
+  else await sincronizza();
 }
 
 async function pickVault(): Promise<void> {
@@ -183,18 +206,18 @@ async function openVaultPath(dir: string): Promise<void> {
   // Lo stato di vista di **questo** vault (§11.2): come lo si stava guardando.
   // Dopo l'apertura, perché è il backend a tenerlo e la chiave è il vault
   // aperto; e prima del segnale, perché chi si iscrive disegna con questi.
-  state.mode = await loadMode();
+  //
+  // Il layout è il pezzo che il §11.2 aspettava: quanti riquadri, con che tab
+  // dentro, in che modalità ciascuno. Non c'è più un `closeDocument()` qui —
+  // chiudeva il documento del vault precedente perché non c'era niente da
+  // ripristinare al posto suo, e adesso c'è: la finestra riparte com'era.
+  await caricaLayout();
   await loadExpanded();
   await loadActiveSpace();
-  // La modalità passa dalla stessa porta di un click sul commutatore: il
-  // cablaggio (classe attiva, resa inline, superficie di lettura, contesto
-  // pubblicato) sta in un punto solo invece che in due che devono restare
-  // d'accordo.
-  await setMode(state.mode);
+  await sincronizza();
   // Da qui in poi lo stato del vault è coerente: chi ne dipende può ripartire.
   emit("vault", info.root);
 
-  closeDocument();
   clearSearch();
   emit("documents");
 
@@ -204,13 +227,39 @@ async function openVaultPath(dir: string): Promise<void> {
   // l'unico in cui deve essere fresco.
   await mountDeclaredViews();
   await loadCommandSpecs();
+  // Gli accordi riconfigurati vivono nelle impostazioni di **questo** vault
+  // (0076), quindi si rileggono quando il vault cambia — insieme ai comandi che
+  // ne sono i proprietari.
+  await loadKeyOverrides();
+  await avvisaSeDueComandiSiContendonoUnTasto();
 
   await avvisaSeNessunoGuarda();
 
   // La prima nota, chiesta con una finestra da uno (§14.4): l'apertura del
   // vault non porta più l'elenco intero, e per aprirne una non serve.
-  const prima = await primaNota();
-  if (prima) await openDocument(prima);
+  //
+  // **Solo se non c'era niente da ripristinare.** Aprire la prima nota era la
+  // cosa giusta quando la finestra ripartiva sempre vuota; adesso che si
+  // ricorda com'era, farlo comunque vorrebbe dire scavalcare con una nota
+  // qualunque le tab che l'utente aveva lasciato aperte.
+  if (!docAttivo()) {
+    const prima = await primaNota();
+    if (prima) await openDocument(prima);
+  }
+}
+
+/// Se due comandi si contendono la stessa combinazione, **dirlo** (§18.2).
+///
+/// È l'unica cosa di questa voce che non veniva gratis. Un conflitto non è un
+/// errore da rifiutare — chi ha rimappato ha il diritto di sbagliare, e
+/// rifiutare la scrittura vorrebbe dire non poter scambiare due scorciatoie fra
+/// loro senza passare per uno stato illegale — ma è qualcosa che nessuno
+/// scoprirebbe da sé: si preme, parte l'altro comando, e non c'è niente da
+/// guardare. L'avviso nomina i comandi, perché è da lì che si va a cambiarne
+/// uno.
+async function avvisaSeDueComandiSiContendonoUnTasto(): Promise<void> {
+  const frase = frasedeiConflitti(allCommands());
+  if (frase) notify(frase, "guasto");
 }
 
 /// Se questo vault non ha il rilevamento delle modifiche esterne, dirlo (§9.7).
