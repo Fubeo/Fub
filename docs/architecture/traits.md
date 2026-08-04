@@ -199,12 +199,21 @@ pub trait VaultRead: Send + Sync {
 }
 ```
 
-**Sei di queste capacità non sanno dire di no**, ed è una proprietà delle firme:
-`emit`, `report_progress`, `free_name`, `format_of`, `now_unix_millis`,
-`active_context` non restituiscono un `Result`, quindi una politica che le nega
-può solo dare la risposta nulla. Regola che ne segue: una capacità nuova porti un
-esito **anche quando "non può fallire"** — non potendo fallire, non può nemmeno
-essere negata.
+**Sette di queste capacità non sanno dire di no**, ed è una proprietà delle
+firme: `emit`, `report_progress`, `free_name`, `format_of`, `now_unix_millis`,
+`user_locale` e `active_context` non restituiscono un `Result`, quindi una
+politica che le nega può solo dare la risposta nulla. Regola che ne segue: una
+capacità nuova porti un esito **anche quando "non può fallire"** — non potendo
+fallire, non può nemmeno essere negata.
+
+Diceva **sei** e ne nominava sei, e ne mancavano due: `user_locale` e
+`random_bytes`, nate con la [0039](../decisions/0039-il-locale-e-il-caso.md) dopo
+che il conto era stato fatto, non ci si erano aggiunte. La regola era scritta e
+il censimento che la faceva rispettare no — che è il modo tipico in cui una
+regola giusta smette di mordere. `random_bytes` ne è uscita con la
+[0094](../decisions/0094-un-tetto-che-si-fa-sentire.md), che le ha dato l'esito;
+`user_locale` ci resta a ragione, perché il locale di default *è* la risposta del
+contratto per «nessuno me l'ha detto» e negarla non produce una bugia.
 
 **L'elenco è chiuso** ([decisione 0013](../decisions/0013-elenco-delle-capacita.md)).
 Chiuso **alla sottrazione**, non alla crescita: da quel giro in avanti aggiungere
@@ -275,8 +284,9 @@ un buco nel contratto si scopre prima del freeze, invece che a M5:
   (`Workspace::set_active_context`). Scartati l'evento (`render_view(&self)` è
   immutabile) e l'argomento di `render_view` (obbligo per ogni view a portarsi un
   contesto che non usa). Era `active_document() -> Option<DocId>`, che non regge
-  schede né split. `Selection` porta il testo **sempre** e lo span **solo a
-  buffer pulito** — plugin-boundary.md, "La regola dello span". *(Queste due le
+  schede né split. Le selezioni sono **N** (multi-cursore) con la **primaria**
+  nominata, portano il testo **sempre** e le coordinate **solo a buffer
+  pulito** — plugin-boundary.md, "La regola dello span". *(Queste due le
   ha chieste la migrazione dei backlink a view: una view che non può interrogare
   il vault né sapere quale nota è aperta è un guscio che l'app riempie.)*
 - `apply_edit` — gli edit della richiesta, tutti o nessuno, sul sorgente che la
@@ -448,7 +458,7 @@ sequenceDiagram
 
 | Pezzo | Dove | Cosa tiene |
 |---|---|---|
-| la pila del testo | [editor.ts:167](../../frontend/src/editor/editor.ts) | la history di CodeMirror: non è un tipo di questo repo, e `setDoc` la azzera rifacendo lo stato, perché CodeMirror non ha un «svuota» |
+| la pila del testo | [editor.ts:181](../../frontend/src/editor/editor.ts) | la history di CodeMirror: non è un tipo di questo repo, e `setDoc` la azzera rifacendo lo stato, perché CodeMirror non ha un «svuota» |
 | `UndoStack` | [undo.rs:52](../../crates/fub-kernel/src/undo.rs) | `Vec<Undo>` più una bandiera `replaying`; tetto a cento voci, perché una voce porta dentro il testo sostituito |
 | `Undo` / `UndoStep` | [command.rs:567](../../crates/fub-abi/src/command.rs) | i passi **nell'ordine in cui vanno eseguiti**, che è il contrario di come sono successi |
 | dove si spinge | [workspace.rs:851](../../crates/fub-kernel/src/workspace.rs) | due condizioni: modo `Apply`, e pila dei comandi vuota |
@@ -515,8 +525,8 @@ diversa del contratto:
   `ViewUpdate::RunSearch { query }`.
 - **statistiche** — primo cliente della **selezione**: conta parole e caratteri
   del documento e di ciò che è selezionato, e in lettura mostra il tempo di
-  lettura. È la view che dimostra perché `Selection` porta il testo e non solo lo
-  span.
+  lettura. È la view che dimostra perché una selezione porta il testo e non solo
+  lo span — e con più cursori somma i punti e dice quanti sono.
 
 Prove end-to-end col kernel vero:
 `crates/fub-features/tests/{backlinks,outline,tags,stats}_view_e2e.rs`.
@@ -1168,7 +1178,7 @@ materializza in `crates/fub-abi/wit/fub/*.wit` + test abi↔WIT.
 | `ViewSpec`/`ViewPlacement` | `record` / `enum` |
 | `TextEdit`/`EditRequest`/`AppliedEdit`/`EditReport` | `record` (interface `edit`) |
 | `Revision` | `type revision = string` — **opaca**: solo l'uguaglianza è contratto, la derivazione è dell'host |
-| `ViewContext`/`Selection` | `record` (interface `session`); `selection.span` è `option<span>` — c'è solo a buffer pulito |
+| `ViewContext`/`SelectionSet` | `record` / `variant` (interface `session`); `selections` è `option<selection-set>`, e il set è `anchored` o `floating` — le coordinate ci sono per tutte o per nessuna |
 | `PaneId`/`PaneMode` | `type pane-id = string` / `enum pane-mode { source, live-preview, reading }` |
 | `ContextKind`/`ContextMask` | `enum context-kind` / `type context-mask = list<context-kind>` (come `event-mask`) |
 | `UiNode` (albero) | `variant ui-node` **in arena**: `list<ui-ref>` fra i figli, nodi in `ui-tree` |
