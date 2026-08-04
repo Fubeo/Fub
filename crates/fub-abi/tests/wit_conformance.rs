@@ -66,7 +66,7 @@ use fub_abi::custom::{
     CustomBlock, CustomRenderer, CustomRendererSpec, CustomRendering, SyntaxMatch, SyntaxProduct,
     SyntaxRule, SyntaxRuleSpec, SyntaxTrigger,
 };
-use fub_abi::edit::{AppliedEdit, EditReport, EditRequest, Revision, TextEdit};
+use fub_abi::edit::{AppliedEdit, EditReport, EditRequest, Revision, TextEdit, WriteBase};
 use fub_abi::error::{FormatError, PluginError};
 use fub_abi::event::{
     Actor, BatchId, DocChange, DocChanges, Event, EventKind, EventMask, Notice, Origin, Severity,
@@ -100,7 +100,7 @@ use fub_abi::traits::{
     PropertyEntry, PropertyFilter, PropertySelect, PropertySort, PropertyTest, QueryKind,
     QueryRoute, ReadApi, ResolvedRef, ServiceProvider, TagCount, TimerSchedule, TimerSpec,
     TrashEntry, VaultEntry, VaultFolder, VaultStatus, ViewInstance, ViewInterests, ViewProvider,
-    ViewSpec, ViewSurface, ABI_VERSION,
+    ViewSpec, ViewSurface, WallClock, ABI_VERSION,
 };
 use fub_abi::transfer::{
     ConflictPolicy, ExportArtifact, ExportProvider, ExportReport, ExportRequest, ExportSelection,
@@ -333,6 +333,7 @@ wit_kebab! {
     DocChanges,
     TimerSpec,
     TimerSchedule,
+    WallClock,
     Actor,
     Origin,
     Notice,
@@ -364,6 +365,7 @@ wit_kebab! {
     EditRequest,
     AppliedEdit,
     EditReport,
+    WriteBase,
 
     // Il contesto di sessione: il pannello con il focus e ciò che contiene.
     PaneId,
@@ -3602,6 +3604,18 @@ fn conform(source: &str) -> Result<(), String> {
         &[("revision", wit(&revision)), ("applied", wit(&applied))],
     );
 
+    contract.variant_src(
+        "write-base",
+        ("edit.rs", "WriteBase"),
+        &[
+            match &WriteBase::DescendsFrom(Revision::default()) {
+                WriteBase::DescendsFrom(r) => case_ty("descends-from", wit(r)),
+                WriteBase::Dictated => unreachable!(),
+            },
+            case("dictated"),
+        ],
+    );
+
     // --- il contesto di sessione (decisione 0007)
 
     let Selection { span, text } = Selection::default();
@@ -4168,12 +4182,33 @@ fn conform(source: &str) -> Result<(), String> {
         "timer-spec",
         &[("id", wit(&id)), ("schedule", wit(&schedule))],
     );
+    // Il terzo caso è **in coda** (§22.4, decisione 0091): l'ordine dei casi è
+    // il discriminante dell'ABI, quindi additivo vuol dire in fondo — ed è
+    // `variant_src` a farlo rispettare, leggendo l'ordine dall'enum Rust.
     contract.variant_src(
         "timer-schedule",
         ("traits.rs", "TimerSchedule"),
         &[
             case_ty("every", wit_of::<u64>()),
             case_ty("after", wit_of::<u64>()),
+            case_ty("at-wall-clock", wit_of::<WallClock>()),
+        ],
+    );
+    let WallClock {
+        hour,
+        minute,
+        days,
+        zone,
+        catch_up_seconds,
+    } = WallClock::daily(0, 0);
+    contract.record(
+        "wall-clock",
+        &[
+            ("hour", wit(&hour)),
+            ("minute", wit(&minute)),
+            ("days", wit(&days)),
+            ("zone", wit(&zone)),
+            ("catch-up-seconds", wit(&catch_up_seconds)),
         ],
     );
 
@@ -4745,12 +4780,7 @@ fn conform(source: &str) -> Result<(), String> {
         "host-vault-write",
         "write-document",
         <dyn HostApi>::write_document
-            as fn(
-                Host,
-                &'static DocId,
-                &'static str,
-                Option<Revision>,
-            ) -> Result<Revision, PluginError>,
+            as fn(Host, &'static DocId, &'static str, WriteBase) -> Result<Revision, PluginError>,
         &["id", "source", "base"],
     );
     contract.method(
@@ -5272,8 +5302,8 @@ fn wit_conformance_actually_fails_on_drift() {
         (
             "tipo di un parametro cambiato",
             base.replace(
-                "    write-document: func(id: doc-id, source: string,\n                         base: option<revision>) -> result<revision, plugin-error>;",
-                "    write-document: func(id: doc-id, source: list<u8>,\n                         base: option<revision>) -> result<revision, plugin-error>;",
+                "    write-document: func(id: doc-id, source: string,\n                         base: write-base) -> result<revision, plugin-error>;",
+                "    write-document: func(id: doc-id, source: list<u8>,\n                         base: write-base) -> result<revision, plugin-error>;",
             ),
             "source",
         ),
