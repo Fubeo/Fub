@@ -28,10 +28,38 @@ già congelata — che è esattamente ciò che è successo al lotto e all'origin
 per cui la [0012](../decisions/0012-origine-degli-eventi.md) ha dichiarato di
 volersi decidere insieme alla [0011](../decisions/0011-il-lotto.md).
 
-Quello che resta non ha più niente che scada col freeze di M4. **Sono due
-voci, e sono tutte e due comportamento**: dove il comportamento si vede (§21.7)
-e cosa gli darà da mangiare (§21.8). La prima poggia su ciò che le P0 hanno
-appena messo nel contratto.
+**La seduta è chiusa.** Dieci voci, otto verbali, e l'ultima a cadere è stata la
+§21.8 — il testo che sta dentro gli allegati — con la
+[decisione 0087](../decisions/0087-il-testo-che-sta-dentro-gli-allegati.md).
+
+Quella voce merita una riga a parte, perché è l'unica della seduta che si è
+chiusa **non facendo ciò che chiedeva**. Nominava due blocchi, e mentre stava
+ferma ad aspettare la §14.1 tutti e due erano caduti sotto di lei: la
+[0046](../decisions/0046-l-anagrafe-del-vault.md) ha tolto `list_documents`, la
+[0017](../decisions/0017-chi-disegna-cio-che-il-core-non-conosce.md) aveva già
+messo `DocumentSource::Bytes` nel contratto. Ciò che restava non era né
+l'anagrafe né il parser: era il **tragitto**. Il descrittore di formato veniva
+consultato da chi apre un documento e non da chi lo **indicizza**, quindi lo
+stesso file aveva due destini a seconda di chi lo leggeva — e un provider a byte
+vedeva i propri documenti quando l'utente li apriva e li vedeva scartare in
+silenzio all'apertura del vault. La lezione riusabile è quella: **una voce che
+sta ferma va rimisurata prima di essere eseguita**, perché ciò che aspettava può
+essere già successo, e ciò che manca davvero può non essere scritto da nessuna
+parte.
+
+Il conto della seduta, alla fine: di otto verbali, **tre** hanno speso contratto
+prima di questo — le due P0 e la 0074 — e questo è il quarto, il solo arrivato
+dopo che le P0 erano chiuse.
+
+**Erano due, e la seconda è chiusa.** La §21.7 — le ricerche recenti e la nota
+che la ricerca non ha trovato — l'ha chiusa la
+[decisione 0086](../decisions/0086-una-cronologia-e-la-sua-porta.md), ed è la
+**sesta** di fila in questa seduta a chiudersi senza spendere contratto. La
+domanda vera non era dove mettere una cronologia per mancanza di posti: era se
+il posto che c'è — lo stato di vista della shell — sia quello giusto per un dato
+di quella specie. La risposta è sì, e il prezzo è scritto: quel recinto è per
+proprietario e l'id di chi scrive non è un parametro, quindi «cancella la
+cronologia» **non può** essere un comando del registro, e da CLI non si invoca.
 
 **Erano tre.** La §21.6 — i pesi dei campi — è chiusa dalla
 [decisione 0084](../decisions/0084-un-peso-e-una-preferenza.md), ed è la quinta
@@ -199,42 +227,98 @@ che lo ha prodotto.
 
 ### 21.7 Ricerche recenti, e la nota che la ricerca non ha trovato
 
-*nuova con la [decisione 0025](../decisions/0025-la-ricerca-predefinita.md) · shell · **P2***
+*nuova con la [decisione 0025](../decisions/0025-la-ricerca-predefinita.md) · shell · **P2** — **CHIUSA** dalla [decisione 0086](../decisions/0086-una-cronologia-e-la-sua-porta.md). Le caselle restano per il racconto; la voce non è più in [todo.md](../todo.md)*
 
-- [ ] **Ricerche recenti e suggerimenti** sono già in FEATURES §9.1 e non hanno
-      un posto dove stare: sono uno dei tre stati senza contenitore del §11.2.
-      La cronologia va **opzionale e spegnibile** — è materia del capitolo 23
+- [x] ~~**Ricerche recenti e suggerimenti** sono già in FEATURES §9.1 e non hanno
+      un posto dove stare: sono uno dei tre stati senza contenitore del §11.2.~~
+      **Il §11.2 è chiuso** — stato di vista con la
+      [0037](../decisions/0037-lo-stato-di-vista.md), layout con la
+      [0078](../decisions/0078-i-riquadri-sono-un-fatto-della-shell.md) — e il
+      cappello di quella seduta lo aveva già scritto: *il terzo stato senza
+      contenitore non era terzo*. Il posto c'era; la domanda era se fosse quello
+      **giusto**. È lo stato di vista della shell (chiave `history`, accanto a
+      `layout`), e la ragione è che non viaggia col vault: la sola alternativa
+      vera — lo spazio `data_*` della feature di ricerca — sta **dentro**
+      l'archivio, cioè si sincronizza, che è l'opposto di ciò che serve qui.
+      I suggerimenti **non** ci sono, ed è voluto: un suggerimento è una proposta
+      *prima* che ci sia una storia, e questa voce chiedeva la storia.
+- [x] ~~La cronologia va **opzionale e spegnibile** — è materia del capitolo 23
       (privacy), non un dettaglio di comodo: cosa si è cercato dice di una
-      persona più di cosa ha scritto.
-      **E adesso questa voce ha un cliente che l'aspetta**: il quick switcher
+      persona più di cosa ha scritto.~~ `history.enabled`, di `fub.core` perché
+      chi la legge è la **shell**, che non è una feature e non porta un manifest.
+      Non `program_writable` (la riga di privacy della
+      [0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)), **accesa** di
+      default perché il dato non esce dalla macchina, e **di vault** perché una
+      scelta di privacy che vale su un portatile e non sull'altro non protegge:
+      l'interruttore viaggia, ciò che governa no. Spegnerlo **cancella**.
+- [x] ~~**E adesso questa voce ha un cliente che l'aspetta**: il quick switcher
       mostra a mani vuote le note aperte di recente
       ([0083](../decisions/0083-le-due-superfici-che-restavano.md)), da una lista
       che vive **quanto la finestra** (`state/recenti.ts`) proprio per non
       anticipare la decisione di qui. Chi chiuderà questa voce decide dove una
       cronologia si scrive e come si spegne; quel modulo ne diventa il lettore,
-      e non è un secondo posto da riconciliare.
-- [ ] **Dal risultato vuoto si crea la nota cercata.** È il gesto che chiude il
+      e non è un secondo posto da riconciliare.~~ L'impegno è mantenuto alla
+      lettera: non è nato un modulo accanto a quello. Le ricerche stanno dentro
+      `recenti.ts`, con lo stesso tetto (dieci), la stessa regola di risalita
+      (`conInCima`), lo stesso interruttore e lo stesso gesto che le cancella —
+      e le note aperte, che la voce non nominava, diventano persistenti con loro.
+- [x] ~~**Dal risultato vuoto si crea la nota cercata.** È il gesto che chiude il
       giro in omnisearch, e da noi manca **solo il chiamante**: `note.create`
       esiste ([0013](../decisions/0013-elenco-delle-capacita.md)), sa proporre un
       nome libero (`free_name`) e rifiuta un path occupato. È anche il punto in
       cui la ricerca smette di essere sola lettura, quindi la nota nasce con
-      l'`Origin` di chi l'ha chiesta ([0012](../decisions/0012-origine-degli-eventi.md)).
+      l'`Origin` di chi l'ha chiesta ([0012](../decisions/0012-origine-degli-eventi.md)).~~
+      L'`Origin` c'era già: `invoke_command` timbra `Actor::User` dalla porta, e
+      non è un parametro che arrivi da JS. Il costo vero era la domanda che la
+      voce non fa — **cosa si passa come `name`** — perché `name` è un path e non
+      un'etichetta: `rules/nome-cercato.ts` è la risposta, e non controlla se il
+      nome sia libero perché lo sa solo il vault.
+- [x] ~~E il gesto ha **due** superfici, non una~~: lo stato vuoto della ricerca
+      del vault (`panels/search.ts`) e il quick switcher a risultati vuoti. Non
+      ne ha una terza, e vale la pena scriverlo perché sembra la stessa:
+      `panels/doc-search.ts` usa la stessa chiave `search.empty`, ma cercare
+      dentro la nota aperta e non trovare non vuol dire che manchi una nota.
 
 ### 21.8 Il testo che sta dentro gli allegati
 
-*nuova con la [decisione 0025](../decisions/0025-la-ricerca-predefinita.md) · kernel · **P2** — bloccata dalla §14.1*
+*nuova con la [decisione 0025](../decisions/0025-la-ricerca-predefinita.md) · kernel · **P2** — **CHIUSA** dalla [decisione 0087](../decisions/0087-il-testo-che-sta-dentro-gli-allegati.md). Le caselle restano per il racconto; la voce non è più in [todo.md](../todo.md)*
 
-- [ ] **PDF, immagini con OCR, audio e video trascritti** sono nove voci di
+- [x] ~~**PDF, immagini con OCR, audio e video trascritti** sono nove voci di
       FEATURES §9.1, e in omnisearch arrivano da un'estensione a parte che
       estrae il testo e glielo passa. Da noi il blocco è **prima**: finché
       `Vault::list_documents` filtra per estensione dei `FormatProvider`, un PDF
-      **non esiste** — non c'è niente da indicizzare (§14.1).
-- [ ] **E c'è un secondo blocco, più profondo**: `parse(source: &str)` e
+      **non esiste** — non c'è niente da indicizzare (§14.1).~~ **Questo blocco
+      non c'era più quando la voce si è aperta a decidere.** La
+      [0046](../decisions/0046-l-anagrafe-del-vault.md) ha tolto
+      `list_documents` da `vault.rs` e `IndexQuery::Entries` porta un
+      `VaultEntry` per **ogni** file: un PDF esiste, ha una dimensione e una
+      data. La nove voci di FEATURES §9.1 restano lavoro di provider, e questa
+      voce non ne ha scritta nessuna — nessun crate di parsing entra nel
+      workspace senza una decisione sua.
+- [x] ~~**E c'è un secondo blocco, più profondo**: `parse(source: &str)` e
       `Vault::read -> String`. Un formato binario non entra nel contratto
       (`strozzature.md`, riga dei documenti non-testo). Un estrattore di testo è
-      un provider, ma il canale che dovrebbe percorrere oggi accetta solo testo.
-- [ ] **Questa voce non chiede di risolvere né l'uno né l'altro.** Chiede di
+      un provider, ma il canale che dovrebbe percorrere oggi accetta solo
+      testo.~~ **Mezzo falso e mezzo vero, e la metà vera non era dove è
+      scritta.** `parse` prende un `&DocumentSource` dalla
+      [0017](../decisions/0017-chi-disegna-cio-che-il-core-non-conosce.md): il
+      parser sapeva già ricevere byte, e `strozzature.md` diceva il contrario in
+      una riga e la cosa giusta due righe sotto (corretto dalla
+      [0087](../decisions/0087-il-testo-che-sta-dentro-gli-allegati.md)). Il
+      canale che accettava solo testo era un altro, ed erano **due**:
+      l'indicizzazione, che non consultava `FormatDescriptor::source` e leggeva
+      testo comunque — adesso il descrittore si consulta in un posto solo,
+      `DocumentStore::source_from_disk` — e il **confine dei plugin**, che è la
+      sola parte di questa voce costata contratto: `read-document-bytes` accanto
+      a `read-document`, sotto lo stesso permesso, senza la quale un estrattore
+      di terzi non ha modo di chiedere i byte di un allegato.
+- [x] ~~**Questa voce non chiede di risolvere né l'uno né l'altro.** Chiede di
       dichiarare che **la ricerca è il cliente** di quel lavoro, così che chi
       aprirà la §14.1 sappia chi lo aspetta a valle e non progetti una entry di
-      vault che sa dire il proprio mime type e non sa produrre testo.
+      vault che sa dire il proprio mime type e non sa produrre testo.~~ **Questa
+      casella è caduta col suo destinatario**: la §14.1 è chiusa dalla 0046, e
+      le tre caselle che le restano — l'impronta degli allegati, la politica
+      della cartella allegati, le derivate — non sono «estrarre testo da un
+      PDF». Dichiarare un cliente a un lavoro senza più contenitore non serviva
+      a nessuno; misurare cosa fosse rimasto vero sotto la voce, sì.
 
