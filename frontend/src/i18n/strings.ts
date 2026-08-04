@@ -255,6 +255,15 @@ const IT = {
   // I comandi **della finestra**: gli stessi campi di quelli del kernel, perché
   // sono comandi come loro — quello che cambia è chi li esegue.
   "commands.conflict": "«{chord}» è la scorciatoia di più comandi: {commands}.",
+  // I due modi, oltre alla contesa, in cui una scorciatoia scritta non si preme
+  // (§18.2). Si dicono all'avvio insieme ai conflitti veri, perché chiedono la
+  // stessa cosa a chi legge: aprire le impostazioni e cambiare una riga.
+  "commands.shadowed":
+    "«{chord}» è già un comando da solo ({command}): le scorciatoie che cominciano di lì non si possono premere ({commands}).",
+  "commands.rejected":
+    "«{chord}» non è una scorciatoia che si possa premere ({command}): il primo tasto deve portare Mod, Shift o Alt.",
+  // L'attesa del tasto successivo, nella barra di stato.
+  "keys.pending": "{chord}…",
   "commands.mode.reading": "Passa a Lettura",
   "commands.mode.reading.desc": "Mostra la nota resa, senza l'editor.",
   "commands.mode.live": "Passa a Modifica",
@@ -271,6 +280,15 @@ const IT = {
   "commands.pane.close.desc": "Toglie questo riquadro; l'ultimo non si chiude.",
   "commands.tab.close": "Chiudi la scheda",
   "commands.tab.close.desc": "Toglie la nota da questo riquadro, salvandola se serve.",
+  // Le due vie d'uscita da un conflitto (§18.1). I titoli nominano **cosa si
+  // perde** e non «risolvi»: chi legge una riga in una palette sta scegliendo
+  // fra due testi, e «risolvi il conflitto» non dice quale dei due resta.
+  "commands.doc.conflict.mine": "Conflitto: tieni il mio testo",
+  "commands.doc.conflict.mine.desc":
+    "Riscrive il file col testo del buffer, coprendo la modifica arrivata da fuori.",
+  "commands.doc.conflict.theirs": "Conflitto: tieni il testo sul disco",
+  "commands.doc.conflict.theirs.desc":
+    "Butta le modifiche non salvate e ricarica il file come sta sul disco.",
   "panes.redraw_failed": "I riquadri non si sono ridisegnati: {reason}",
   "pane.named": "Riquadro: {name}",
   "pane.empty": "Riquadro vuoto",
@@ -313,6 +331,12 @@ const IT = {
   "document.deleted_dirty":
     "{doc} è stato cancellato su disco mentre il buffer è sporco: il buffer vince, e il prossimo salvataggio lo ricrea.",
   "document.save_failed": "{doc} non è stato salvato: {reason}",
+  // Dice **che non è stato scritto niente**, e non è un dettaglio tecnico: è la
+  // sola frase che distingue questo caso da «non ci sono riuscito», e senza di
+  // essa chi legge crede di aver perso il proprio testo.
+  "document.save_conflict":
+    "{doc} è cambiato su disco da quando l'hai aperto: non è stato scritto niente, e le tue modifiche sono ancora qui. Scegli quale testo tenere dalla palette dei comandi.",
+  "document.conflict_none": "Nessun conflitto da risolvere su questo documento.",
   "preview.open_failed": "Non riesco ad aprire «{page}»: {reason}",
   "kernel.listener_failed": "Un ascoltatore di eventi del kernel ha lanciato: {reason}",
   "store.listener_failed": "Un ascoltatore di «{signal}» ha lanciato: {reason}",
@@ -355,6 +379,7 @@ const IT = {
   "save.saving": "Salvataggio…",
   "save.unsaved": "Non salvato",
   "save.failed": "Salvataggio fallito",
+  "save.conflitto": "Cambiato su disco",
 } as const;
 
 /// Una chiave del catalogo della shell.
@@ -523,6 +548,11 @@ const EN: Record<Chiave, string> = {
   "icons.none": "No icon",
   "palette.title": "Commands",
   "commands.conflict": "«{chord}» is the shortcut of more than one command: {commands}.",
+  "commands.shadowed":
+    "«{chord}» is already a command on its own ({command}): shortcuts starting there cannot be pressed ({commands}).",
+  "commands.rejected":
+    "«{chord}» is not a shortcut that can be pressed ({command}): the first key must carry Mod, Shift or Alt.",
+  "keys.pending": "{chord}…",
   "commands.mode.reading": "Switch to Reading",
   "commands.mode.reading.desc": "Show the rendered note, without the editor.",
   "commands.mode.live": "Switch to Editing",
@@ -536,6 +566,12 @@ const EN: Record<Chiave, string> = {
   "commands.pane.close.desc": "Removes this pane; the last one does not close.",
   "commands.tab.close": "Close the tab",
   "commands.tab.close.desc": "Removes the note from this pane, saving it if needed.",
+  "commands.doc.conflict.mine": "Conflict: keep my text",
+  "commands.doc.conflict.mine.desc":
+    "Rewrites the file with the buffer text, covering the change that arrived from outside.",
+  "commands.doc.conflict.theirs": "Conflict: keep the text on disk",
+  "commands.doc.conflict.theirs.desc":
+    "Discards the unsaved changes and reloads the file as it is on disk.",
   "panes.redraw_failed": "The panes did not redraw: {reason}",
   "pane.named": "Pane: {name}",
   "pane.empty": "Empty pane",
@@ -573,6 +609,9 @@ const EN: Record<Chiave, string> = {
   "document.deleted_dirty":
     "{doc} was deleted on disk while the buffer is dirty: the buffer wins, and the next save recreates it.",
   "document.save_failed": "{doc} was not saved: {reason}",
+  "document.save_conflict":
+    "{doc} changed on disk since you opened it: nothing was written, and your changes are still here. Choose which text to keep from the command palette.",
+  "document.conflict_none": "No conflict to resolve on this document.",
   "preview.open_failed": "Cannot open «{page}»: {reason}",
   "kernel.listener_failed": "A kernel event listener threw: {reason}",
   "store.listener_failed": "A listener of «{signal}» threw: {reason}",
@@ -602,6 +641,7 @@ const EN: Record<Chiave, string> = {
   "save.saving": "Saving…",
   "save.unsaved": "Unsaved",
   "save.failed": "Save failed",
+  "save.conflitto": "Changed on disk",
 };
 
 /// La lingua di ripiego di questa shell, che è quella in cui è scritta.

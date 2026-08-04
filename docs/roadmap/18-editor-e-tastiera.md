@@ -19,9 +19,27 @@ Ne esce l'ordine in cui quelle quattro si sbloccano a vicenda, che era la cosa
 che nessuna delle quattro sedute poteva vedere da sola:
 
 **il modello di layout (~~§1.2~~) → il grafo nell'area principale (§3.3)**, e di
-lato la tastiera (§18.2) che deve arbitrare fra i comandi del kernel e quelli
+lato la tastiera (~~§18.2~~) che deve arbitrare fra i comandi del kernel e quelli
 della shell prima che §4.4 le chieda un secondo livello di decorazioni. La
 §2.9 non è in coda a nessuno: si paga quando le liste diventano lunghe.
+
+Di quell'ordine, **l'anello della tastiera si è sciolto senza essere servito a
+niente**. La §18.2 è chiusa
+([0090](../decisions/0090-una-sequenza-e-una-modalita-che-scade.md)) e la §4.4 è
+ancora aperta, ma non stava aspettando *lei*: l'arbitrato fra i due registri era
+già arrivato con la [0077](../decisions/0077-una-scorciatoia-e-una-chiave.md), e
+ciò che restava — l'accordo in sequenza — non tocca le decorazioni da nessun
+lato. È il secondo dei tre anelli che si scioglie invece di sbloccarsi, dopo il
+~~§1.2~~, e per la stessa ragione: un ordine fra voci di sedute diverse indovina
+la **dipendenza** meglio di quanto indovini *quale pezzo* della voce la porta.
+
+Di quell'ordine è caduto anche il pezzo che riguardava l'editor, e in un modo che
+nessuna delle quattro sedute poteva vedere: il secondo livello di decorazioni non
+aspettava la tastiera **né** un canale, perché il canale è stato deciso
+inesistente ([0018](../decisions/0018-chi-vede-il-modello-parsato.md)). La
+~~§18.1~~ è chiusa con la
+[0089](../decisions/0089-da-cosa-e-partita-una-scrittura.md), che ne ha eseguita
+una casella e riformulata l'altra.
 
 Il primo anello è **caduto**: il ~~§1.2~~ è chiuso con la
 [0078](../decisions/0078-i-riquadri-sono-un-fatto-della-shell.md), e l'ordine ha
@@ -30,15 +48,24 @@ non poteva prevedere è che il nodo costasse **zero firma**: i riquadri erano gi
 nel contratto dalla [0007](../decisions/0007-contesto-di-sessione.md), e ciò che
 mancava era un corpo alla shell.
 
-Le due voci native della seduta. La 18.2 dipendeva dal registro comandi
+Le due voci native della seduta sono **chiuse tutte e due**, e ciò che resta in
+questo file sono solo code di sedute concluse altrove — cioè la definizione per
+esclusione con cui la seduta era nata, arrivata fino in fondo. La ~~18.2~~
+dipendeva dal registro comandi
 ([decisione 0009](../decisions/0009-registro-dei-comandi.md)) e dai settings
-(11.1), ed è **quasi chiusa** con la
+(11.1), ed è stata chiusa in due tempi. Con la
 [0077](../decisions/0077-una-scorciatoia-e-una-chiave.md): la tastiera è
 configurabile perché una scorciatoia è una chiave di impostazione che il kernel
 fabbrica per ogni comando, e i comandi **della shell** — toggle dei pannelli,
 cambio modalità, grafo, palette — non sono più bottoni: sono comandi con la
-stessa forma, che si eseguono di qua invece che attraverso l'IPC. Resta il solo
-accordo **in sequenza**, che è un secondo problema.
+stessa forma, che si eseguono di qua invece che attraverso l'IPC. E con la
+[0090](../decisions/0090-una-sequenza-e-una-modalita-che-scade.md), che ha preso
+l'accordo **in sequenza** — «un secondo problema», diceva la voce, e lo era — e
+ha trovato che il blocco che lo teneva fermo non esisteva: la sintassi degli
+accordi non è mai stata nel contratto, quindi `Mod-k d` costa **zero firma**. Il
+resto della voce, invece, era vero fino in fondo: una sequenza ha uno stato, un
+timeout, un annullamento e una regola sul prefisso, e valeva la pena eseguirle
+tutte e quattro insieme.
 
 Con loro il residuo dichiarato della
 [decisione 0004](../decisions/0004-il-grafo-e-i-link-non-wiki.md): l'arco adesso è
@@ -46,20 +73,48 @@ vero, **il clic no** — la shell non naviga né i link markdown né i wikilink,
 in anteprima un `.internal-path` porta già il suo `data-path` che nessuno
 raccoglie.
 
-### 18.1 Editor
+### ~~18.1 Editor~~
 
-*ex §3.7 · shell · **P1** — il ponte inverso è fatto (decisione 0007); il secondo livello aspetta il capitolo 4*
+*ex §3.7 · shell · **P1** — **chiusa** con la [0089](../decisions/0089-da-cosa-e-partita-una-scrittura.md)*
 
 - [x] **Ponte inverso code unit → byte** (`offsets.ts`): fatto con la [decisione 0007](../decisions/0007-contesto-di-sessione.md)
       (`charToByteIndex`, testato su accenti ed emoji in andata e ritorno), che
       ne aveva bisogno per far attraversare il confine alla selezione. Le due
       direzioni stanno in un punto solo.
-- [ ] **Due livelli di decorazione dichiarati**: sintassi dal tree Lezer
+- [x] ~~**Due livelli di decorazione dichiarati**: sintassi dal tree Lezer
       (già fatto), semantica dagli `Span` del modello (embed risolti, callout,
-      math) — con la regola di chi vince dove.
-- [ ] **Invariante del buffer sporco** irrobustita (oggi custodita da un flag TS)
-      e conflitto buffer↔disco esplicito: è lavoro M3 già dichiarato. Ci è
-      arrivato anche il **residuo del ~~§9.7~~**
+      math) — con la regola di chi vince dove.~~ **Riformulata e passata alla
+      [§4.4](#44-due-parser-per-la-stessa-sintassi)** con la
+      [0089](../decisions/0089-da-cosa-e-partita-una-scrittura.md). La casella
+      nominava un canale — il modello parsato fino alla webview — che la
+      [0018](../decisions/0018-chi-vede-il-modello-parsato.md) ha deciso che
+      **non ci sarà**, e non per rimandarlo: la live preview decora un *buffer*,
+      che può essere sporco, mentre il modello è quello del *file*. Ciò che
+      resta di vero — il confine dichiarato, e la sintassi scritta una volta
+      sola da cui il lato TS genera le proprie decorazioni — è già una casella
+      della §4.4, scritta dal lato giusto. Eseguirla di qua avrebbe voluto dire
+      anticipare quel canale con un cliente solo, che è ciò che la §4.4 chiama
+      indovinare.
+- [x] ~~**Invariante del buffer sporco** irrobustita (oggi custodita da un flag TS)
+      e conflitto buffer↔disco esplicito: è lavoro M3 già dichiarato.~~
+      **Fatto** con la
+      [0089](../decisions/0089-da-cosa-e-partita-una-scrittura.md):
+      `write_document` prende una `base: Option<Revision>` e rende la revisione
+      **prodotta**, quindi il salvataggio dell'editor è una scrittura *guardata*
+      e non più una sovrascrittura. Le due cose che questa riga non prevedeva e
+      che sono costate di più. La prima: **il ritorno paga quanto la base**.
+      Senza, la guardia varrebbe alla prima battuta e basta — il secondo
+      salvataggio nominerebbe la base d'apertura e fallirebbe contro sé stesso —
+      e per giunta è ciò che riempie il `DraftInfo::base` che la
+      [0088](../decisions/0088-cio-che-non-e-ancora-successo.md) aveva dovuto
+      lasciare `null` un verbale fa. La seconda: **non era additiva**, in
+      nessuna delle due metà, e il ripiego di affiancare una firma nuova è stato
+      scartato perché lascerebbe per sempre due modi di scrivere un documento,
+      di cui uno cieco: si è ritagliata la linea di base, che prima del freeze è
+      l'uscita onesta. Di là dal confine il conflitto **non ha un dialogo**: il
+      buffer sporco resta e aspetta, come una bozza recuperata, e le due vie
+      d'uscita sono comandi della shell senza scorciatoia.
+      Ci è arrivato anche il **residuo del ~~§9.7~~**
       ([decisione 0030](../decisions/0030-il-rilevamento-si-puo-chiedere.md)):
       `write_document` non porta una `base`, quindi il salvataggio dell'editor
       **copre** una scrittura altrui che il watcher non ha visto, e nessuna delle
@@ -80,9 +135,9 @@ raccoglie.
       history»: `setDoc` ricostruisce lo stato. Il presidio è
       `frontend/src/editor/editor.test.ts`, verificato rosso sul codice di prima.
 
-### 18.2 Comandi e tastiera
+### ~~18.2 Comandi e tastiera~~
 
-*ex §3.2 · shell · **P1** — **quasi chiusa** con la [0077](../decisions/0077-una-scorciatoia-e-una-chiave.md): resta il solo accordo **in sequenza***
+*ex §3.2 · shell · **P1** — **chiusa** con la [0077](../decisions/0077-una-scorciatoia-e-una-chiave.md) e la [0090](../decisions/0090-una-sequenza-e-una-modalita-che-scade.md), che ne ha eseguita una casella e trasferita l'altra*
 
 - [x] ~~**Registro comandi nel frontend** alimentato da `list_commands` +
       command palette fuzzy + hotkey configurabili + conflitti segnalati.~~
@@ -94,19 +149,60 @@ raccoglie.
       un `run()` locale al posto dell'IPC. Il filtro è a sottosequenza, col rango
       di prima come spareggio; i conflitti si **dicono** all'apertura, nominando
       i comandi, invece di essere rifiutati alla scrittura.
-- [ ] **L'accordo in sequenza** (`g` poi `d`) — l'unica casella rimasta, ed è un
-      secondo problema e non un pezzo mancante del primo: una sequenza ha uno
-      stato («sto aspettando il secondo tasto»), un timeout, un modo di
-      annullarla e la domanda di cosa fare se il primo tasto è già una
-      scorciatoia da solo. Niente di tutto ciò si esprime nella sintassi che la
-      `CommandSpec` dichiara oggi, e accettare `g d` senza onorarlo sarebbe
-      peggio che non accettarlo.
-- [ ] **La scorciatoia di un comando di shell non si riconfigura**: la chiave la
+- [x] ~~**L'accordo in sequenza** (`g` poi `d`) — una sequenza ha uno stato («sto
+      aspettando il secondo tasto»), un timeout, un modo di annullarla e la
+      domanda di cosa fare se il primo tasto è già una scorciatoia da solo.
+      Niente di tutto ciò si esprime nella sintassi che la `CommandSpec` dichiara
+      oggi.~~ **Fatto** con la
+      [0090](../decisions/0090-una-sequenza-e-una-modalita-che-scade.md), e le
+      quattro cose che la riga elencava ci sono tutte e quattro — perché
+      implementarne tre su quattro voleva dire una tastiera che ogni tanto non
+      risponde. Ma l'ultima frase era **falsa**, e scoprirlo per primo ha
+      cambiato la forma di tutto il resto: `CommandSpec.keybinding` è un
+      `Option<String>` dalla [0009](../decisions/0009-registro-dei-comandi.md), e
+      il contratto non dichiara una *sintassi* — dice per iscritto che «chi
+      assegna davvero i tasti è la shell». `"Mod-k d"` ci sta dentro, quindi
+      **zero firma e zero Rust**. La voce aveva confuso il *tipo* con la
+      *sintassi*, che non è mai stata nel contratto ma in quaranta righe di
+      TypeScript.
+
+      L'esempio era ineseguibile, e non per un dettaglio: `g` poi `d` è un gesto
+      vim, e vim ha una modalità normale. Sotto questa tastiera c'è un editor, e
+      `g` è testo di qualcuno. Si è preso il modello **VS Code** — il primo tasto
+      porta un modificatore — e la cosa che non era ovvia prima di scriverla è
+      che la regola ha **due metà che si tengono**: il secondo tasto può essere
+      nudo *proprio perché il primo non lo era*. `Mod-k` apre una modalità che
+      dura due secondi, che si vede nella barra di stato e che ha una porta
+      d'uscita, e dentro quella finestra la `d` non appartiene a nessuno.
+
+      Il punto che questa riga non prevedeva e che è costato di più: il conflitto
+      di **prefisso** non è un conflitto che `conflitti` sappia vedere. `Mod-k` e
+      `Mod-k d` non sono lo stesso accordo, e però il secondo non si preme mai —
+      cioè è il modo esatto in cui una sequenza resterebbe *accettata e non
+      onorata*, che era il criterio con cui questa casella si giudicava. Vince il
+      corto, e la cosa si **dice all'avvio** perché si decide guardando il
+      registro fermo. Con lei è venuto fuori un difetto vecchio: un accordo
+      scritto male era **escluso** dal conteggio dei conflitti invece che
+      segnalato, e da quando una scorciatoia è una stringa che l'utente scrive a
+      mano è un silenzio che non si può tenere.
+- [x] ~~**La scorciatoia di un comando di shell non si riconfigura**: la chiave la
       fabbrica il kernel registrando un provider, e un comando che vive nella
       webview un provider non ce l'ha (il pannello le mostra di sola lettura). La
       via d'uscita non è un secondo registro di qua — è la shell che diventa un
-      componente come gli altri, cioè la domanda della
-      [§16.3](16-crate-sdk-banchi-di-prova.md).
+      componente come gli altri, cioè la domanda della §16.3.~~
+      **Trasferita alla
+      [§16.3](16-crate-sdk-banchi-di-prova.md#163-un-crate-per-bundle-di-feature)**
+      con la [0090](../decisions/0090-una-sequenza-e-una-modalita-che-scade.md),
+      e non per abitudine: prima si è misurata una terza strada che la casella
+      non aveva guardato — un `CommandProvider` **di prossimità**, registrato
+      dall'host per conto della shell al solo scopo di far nascere le chiavi
+      `keys.shell.*`. Gli id passerebbero davvero, e si rompe in cinque punti,
+      quattro dei quali sono lavoro e il quinto una **contraddizione**: i
+      provider si registrano per vault e le chiavi `keys.*` sono di scope
+      `Vault`, ma `shell.vault.open` è il comando che esiste *prima* di ogni
+      vault. La sua chiave nascerebbe solo dopo che un vault è aperto — quando
+      serve meno — e vivrebbe dentro il vault che serve ad aprire. I cinque punti
+      stanno nel verbale, così che chi eseguirà la §16.3 non debba rimisurarli.
 
 ---
 
@@ -280,7 +376,10 @@ decidere per loro.
       mano. Serve un canale che porti alla shell le spec registrate, e la parte di
       `livepreview.ts` che oggi è un elenco di regex diventa un interprete di
       trigger.
-- [ ] **Va con il secondo livello della [§18.1](#181-editor)**, che è la stessa
-      cosa vista dall'editor: «le decorazioni semantiche vengono dal modello»
-      diventa scrivibile solo quando la dichiarazione è condivisa, e a buffer
-      pulito.
+- [ ] **Il secondo livello della ~~§18.1~~ è arrivato qui**, ed è la stessa cosa
+      vista dall'editor: «le decorazioni semantiche vengono dal modello» diventa
+      scrivibile solo quando la dichiarazione è condivisa, e a buffer pulito. Con
+      la [0089](../decisions/0089-da-cosa-e-partita-una-scrittura.md) non è più
+      una nota di coordinamento fra due voci: la §18.1 è chiusa, e la sua casella
+      è **questa**. Chi la esegue non deve andare a cercare cosa chiedeva di là —
+      chiedeva un canale che le tre righe qui sopra dichiarano già inesistente.
