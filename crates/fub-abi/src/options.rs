@@ -275,6 +275,52 @@ pub mod permission {
     /// chiave: il permesso dice *chi*, `program_writable` dice *cosa* — perché
     /// il divieto che conta, privacy e AI, non dipende da chi sta chiedendo.
     pub const WRITE_SETTINGS: &str = "fub:write-settings";
+    /// Sapere **cosa guarda l'utente**: quale nota è aperta nel pannello con il
+    /// focus, e in che modalità
+    /// ([`HostEnv::active_context`](crate::traits::HostEnv::active_context)).
+    ///
+    /// Non è l'orologio, e non sta con lui: che ore sono è una proprietà della
+    /// macchina, quale nota ho aperto è una proprietà di **me**. Il nome di una
+    /// nota è già un fatto privato per chi tiene un diario, e per molto tempo
+    /// è viaggiato sotto la sola famiglia che nessun manifest dichiarava.
+    pub const READ_SESSION: &str = "fub:read-session";
+    /// Leggere il **testo che l'utente ha selezionato**, verbatim.
+    ///
+    /// Sta accanto a [`READ_SESSION`] e non dentro, perché sono due domande
+    /// diverse e un utente può voler rispondere di sì all'una e di no
+    /// all'altra: *«questo plugin può sapere che nota sto guardando, non cosa
+    /// ci sto scrivendo»*. Un pannello che segna la sezione corrente ha
+    /// bisogno del primo e non del secondo; un contatore di parole della
+    /// selezione ha bisogno di entrambi.
+    ///
+    /// **Non è un sottoinsieme di [`READ_VAULT`]**, ed è la ragione per cui non
+    /// gli si è appoggiato: chi legge il vault legge un documento *che ha
+    /// nominato*, chi legge la selezione riceve senza chiedere ciò che l'utente
+    /// sta facendo adesso — e alla granularità con cui lo fa, perché la shell
+    /// pubblica il contesto a ogni movimento del cursore. Appoggiarlo a
+    /// `read-vault` avrebbe reso impossibile la cosa che questo permesso
+    /// esiste per permettere: concedere il vault e negare la selezione.
+    pub const READ_SELECTION: &str = "fub:read-selection";
+    /// Leggere le **bozze**: ciò che l'utente stava scrivendo e non ha salvato
+    /// ([`IndexQuery::Drafts`](crate::traits::IndexQuery::Drafts)).
+    ///
+    /// **Non è [`READ_VAULT`] con un altro nome, e non gli sta sotto.** Un
+    /// documento salvato lo si legge **nominandolo**, ed è testo che l'utente
+    /// ha deciso di consegnare al disco; una bozza non ha un nome da chiedere —
+    /// la risposta le porta **tutte insieme, col testo dentro** — ed è
+    /// precisamente ciò che l'utente *non* ha ancora deciso di consegnare. La
+    /// [0088](../../../docs/decisions/0088-cio-che-non-e-ancora-successo.md)
+    /// lo dice nella riga con cui nega per sempre la scrittura: *«il testo che
+    /// l'utente non ha ancora salvato è il dato più privato che un vault
+    /// contenga»*. Quella frase vale anche in lettura, perché la minaccia da
+    /// cui difende è la **riservatezza** e non l'integrità.
+    ///
+    /// Sta **al posto** di `read-vault` su quella variante e non accanto, così
+    /// che la leva valga nei due versi: *«puoi leggere le mie note, non ciò che
+    /// sto scrivendo adesso»* e *«puoi ritrovare ciò che non ho salvato, il
+    /// resto del vault no»*. Un pannello di recupero è la seconda frase, ed è
+    /// il solo cliente che questa domanda abbia mai avuto.
+    pub const READ_DRAFTS: &str = "fub:read-drafts";
 }
 
 #[cfg(test)]

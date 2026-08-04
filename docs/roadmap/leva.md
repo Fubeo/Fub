@@ -431,6 +431,62 @@ sarà. È una specie diversa di obsolescenza e si trova solo nello stesso modo:
 rileggendo la voce contro i verbali venuti dopo di lei. Una voce è sempre più
 vecchia del verbale che la contraddice, e non ha modo di saperlo da sé.
 
+E la **settima** è la §23.5, con la
+[0095](../decisions/0095-cosa-guardo-e-cosa-sto-scrivendo.md), ed è la prima
+volta che a scegliere è stato un **ordine scritto dentro una voce**. Le sei prima
+erano state prese perché la leva le metteva in cima, o perché una voce già fatta
+diceva quale pezzo prendere; questa perché portava una frase — *va decisa prima
+della §23.3* — che nessuna tabella di priorità sa leggere, essendo una relazione
+fra due righe e non una proprietà di una. Le P0 erano finite col turno prima, e
+in un giro in cui la scadenza non ordina più niente **l'unica cosa che ordinava
+era quella frase**. Vale come criterio: una voce che dichiara di dover venire
+prima di un'altra si è già data una priorità, e sta a chi ordina il lavoro
+accorgersi che l'ha fatto — perché è scritta nel posto in cui nessuno la cerca,
+cioè dentro la voce e non nella colonna.
+
+E c'è una seconda cosa, che riguarda questa pagina più della precedente. La §23.5
+è la voce che ha **fondato la quinta specie** — quella che compone invece di
+moltiplicare — e chiuderla ha detto che la composizione era vera e la
+descrizione no. Presa da sola non era «innocua perché chi legge la selezione non
+ha dove mandarla»: era innocua perché chi la legge oggi è un plugin nativo, che
+gira in-process e non ha bisogno di leggerla dal contratto per averla. La rete non
+crea il difetto, lo rende **imponibile a qualcuno che prima non lo era** — un
+componente sotto sandbox. È una correzione piccola e cambia cosa cercare: le voci
+della quinta specie non si trovano chiedendo *cosa diventa possibile*, ma *a chi
+diventa possibile*.
+
+E la **rimisurazione** è arrivata per la quinta volta di fila, con il raccolto
+più grosso: **tre premesse su tre** cadute, e per la prima volta una che rendeva
+la voce **peggiore** invece che più piccola. Le quattro volte prima avevano
+trovato cose che si erano svuotate — un bloccante caduto, una richiesta decisa di
+no, un banco che vedeva. Qui la [0093](../decisions/0093-le-selezioni-sono-n-e-il-buffer-e-uno.md)
+aveva moltiplicato per N il flusso che la voce descriveva al singolare, tre
+commit prima e senza che nessuna delle due se ne accorgesse. **Una voce ferma non
+diventa solo obsoleta: può diventare più urgente stando ferma**, e il turno che
+la rilegge è l'unico posto in cui questo si vede.
+
+E l'**ottava** è la §23.10, con la
+[0096](../decisions/0096-una-bozza-non-e-una-nota.md), che a scegliere ha avuto
+lo stesso criterio della settima e ne ha scoperto il limite. La §23.10 portava
+**due** frasi d'ordine e non una — *va decisa insieme alla §23.5 e prima della
+§23.3* — e la prima delle due era già saltata: la 0095 aveva chiuso la §23.5 da
+sola, un turno prima, onorando l'ordine che la §23.5 dichiarava di sé e non
+vedendo quello che un'altra voce dichiarava su di lei. La §23.10 lo aveva
+previsto per iscritto (*«le due si decidono insieme o si decidono due volte»*), e
+si sono decise due volte.
+
+Il criterio che ne esce è la settima con un pezzo in più, e il pezzo costa poco:
+**un ordine scritto in una voce va cercato anche nelle voci che la nominano**,
+non solo in quella che si sta per fare. Una relazione fra due righe la scrive
+una delle due, e non c'è nessuna regola che dica quale — la §23.5 diceva *prima
+della §23.3* e la §23.10 diceva *insieme alla §23.5*: chi apriva la prima non
+aveva motivo di leggere la seconda. Il costo è stato piccolo qui, perché le due
+metà si sono comunque decise a un commit di distanza e la seconda ha potuto
+correggere la prima invece di ripeterla — la casella che voleva un permesso solo
+per tutt'e due è l'unica della §23.10 che non ha retto. Ma la forma dell'errore
+è la stessa che questa pagina esiste per vedere: **una relazione fra due voci non
+è di nessuna delle due, quindi non la legge nessuno.**
+
 ## La terza verifica, e le tre voci che ne escono
 
 La [seduta 23](23-cosa-costano-le-decisioni-chiuse.md) è la prima che non ha
@@ -519,9 +575,10 @@ forma della §23.5**, cioè quella che due paragrafi fa era «una quinta specie 
 questa pagina non aveva» e un caso solo. Tre su otto in un giro non è una specie
 nuova: è una **famiglia**, e va cercata apposta invece che incontrata.
 
-- **§23.10 (le bozze leggibili da chiunque legga il vault)** compone con la
+- **§23.10 (le bozze leggibili da chiunque legga il vault)** — *chiusa dalla
+  [0096](../decisions/0096-una-bozza-non-e-una-nota.md)* — compone con la
   §23.3, e lo fa esattamente come la §23.5 — al punto che le due voci vanno decise
-  insieme o si decidono due volte. La [0088](../decisions/0088-cio-che-non-e-ancora-successo.md)
+  insieme o si decidono due volte, ed è ciò che è successo. La [0088](../decisions/0088-cio-che-non-e-ancora-successo.md)
   nega la scrittura *per sempre* perché quel testo è il dato più privato del vault,
   e concede la lettura sul canale di tutti con un argomento — *leggere non è
   cambiare* — che protegge l'integrità mentre la minaccia è la riservatezza. Ogni

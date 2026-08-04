@@ -25,14 +25,40 @@ use fub_abi::{Event, PluginError};
 
 use crate::workspace::Trust;
 
-/// Le quattordici famiglie di capacità [conta: guard-famiglie], come nomi su cui
-/// una politica risponde.
+/// Le diciassette famiglie di capacità [conta: guard-famiglie], come nomi su
+/// cui una politica risponde.
 ///
-/// Sono esattamente i quattordici trait [conta: guard-famiglie] di
-/// `fub_abi::traits`, e non è una
+/// Sono i quattordici trait di `fub_abi::traits` **più tre**, e non è una
 /// duplicazione: là sono ciò che un host **sa fare**, qui ciò che gli si
-/// **concede**. Le due liste devono restare la stessa lista, e il presidio è
-/// che [`Guard`] non compila se una famiglia non è coperta.
+/// **concede**. Le due liste devono coprire le stesse cose, e il presidio è
+/// che [`Guard`] non compila se un trait non è coperto.
+///
+/// # Perché diciassette e non quattordici
+///
+/// Per undici trait su quattordici la corrispondenza è uno a uno, ed era vera
+/// per tutti e quattordici fino alla
+/// [0095](../../../docs/decisions/0095-cosa-guardo-e-cosa-sto-scrivendo.md).
+/// [`HostEnv`] ne porta **tre** perché è il solo trait che presta, dallo stesso
+/// metodo, una cosa della macchina e due dell'utente: l'orologio e il caso
+/// sono [`Capability::Env`], quale nota è aperta è [`Capability::Session`], il
+/// testo selezionato è [`Capability::SessionSelection`].
+///
+/// La scomposizione in sotto-trait — la strada della
+/// [0021](../../../docs/decisions/0021-il-confine.md), che è ciò che di norma
+/// rende una famiglia esattamente un trait — qui **non era disponibile**: le
+/// tre cose escono da una firma sola, e un trait in più non spacca un record in
+/// due. Spaccare il record era un'opzione, ed è quella che si è scartata; vedi
+/// il verbale. Il prezzo è che l'invariante da presidiare cambia forma: non
+/// «una famiglia, un trait», ma «nessun trait senza almeno una famiglia».
+///
+/// [`HostQuery`] ne porta **due** dalla
+/// [0096](../../../docs/decisions/0096-una-bozza-non-e-una-nota.md), e per una
+/// ragione diversa da quella di [`HostEnv`]: là le tre cose escono insieme da
+/// un record, qui escono da **richieste diverse** — una [`IndexQuery`] nomina
+/// già la propria famiglia ([`fub_abi::traits::QueryKind`]), e le bozze sono
+/// l'unica il cui contenuto non è nel vault. Il cancello guarda quindi *quale*
+/// domanda passa, che è la prima volta che il `Guard` legge un argomento invece
+/// del solo metodo — vedi [`Guard::query_capability`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Capability {
     /// Leggere il vault: sorgente, modello, elenco, cestino.
@@ -45,10 +71,44 @@ pub enum Capability {
     DataRead,
     /// Scrivere i propri blob persistenti.
     DataWrite,
-    /// Interrogare l'indice.
+    /// Interrogare l'indice — **tranne** le bozze, che hanno la loro.
     Query,
-    /// Sapere che ore sono e cosa guarda l'utente.
+    /// Leggere le **bozze**: ciò che l'utente stava scrivendo e non ha salvato.
+    ///
+    /// È l'unica famiglia che non copre un trait né un metodo, ma **una
+    /// variante di una richiesta**: [`IndexQuery::Drafts`] passa di qui e ogni
+    /// altra passa da [`Capability::Query`]. Il taglio è lì perché è lì che sta
+    /// la differenza — non fra due canali, ma fra ciò che l'utente ha
+    /// consegnato al disco e ciò che non ha ancora deciso di consegnare.
+    ///
+    /// Sta **al posto** di [`Capability::Query`] e non sopra: chi ha questa e
+    /// non quella legge le bozze e nient'altro, che è il pannello di recupero;
+    /// chi ha quella e non questa legge tutto il vault e non ciò che si sta
+    /// scrivendo adesso. Sono le due frasi che l'utente deve poter dire, e una
+    /// famiglia cumulativa ne avrebbe resa inesprimibile la prima.
+    Drafts,
+    /// Sapere che ore sono, e tirare a sorte.
+    ///
+    /// **Non** «cosa guarda l'utente»: quella era qui, e se n'è andata con la
+    /// [0095](../../../docs/decisions/0095-cosa-guardo-e-cosa-sto-scrivendo.md).
+    /// Ciò che resta è della macchina, non di chi la usa, e per questo non ha
+    /// un permesso.
     Env,
+    /// Sapere **quale nota** l'utente sta guardando, e in che modalità.
+    ///
+    /// È il contesto senza il suo contenuto: il pannello, il documento, la
+    /// modalità. Il nome di una nota non è il suo testo, ma è comunque un fatto
+    /// dell'utente — per questo ha un permesso, e per questo non sta con
+    /// l'orologio.
+    Session,
+    /// Leggere il **testo selezionato**, verbatim.
+    ///
+    /// Sta accanto a [`Capability::Session`] e non dentro, perché la leva che
+    /// serve all'utente è proprio fra le due: concedere «sai che nota guardo» e
+    /// negare «sai cosa ci sto scrivendo». Chi ha questa e non quella non
+    /// riceve niente — il testo arriva dentro il contesto, e senza contesto non
+    /// c'è dove metterlo.
+    SessionSelection,
     /// Emettere eventi, chiedere job.
     Events,
     /// Invocare i comandi del registro.
@@ -77,14 +137,17 @@ impl Capability {
     /// [`Granted::new`] e il presidio delle capacità simulate in
     /// `kernel/tests/invoke_command.rs` — e una famiglia che non ci finisse
     /// sparirebbe da entrambi restando verde.
-    pub const ALL: [Capability; 14] = [
+    pub const ALL: [Capability; 17] = [
         Capability::VaultRead,
         Capability::VaultWrite,
         Capability::VaultStructure,
         Capability::DataRead,
         Capability::DataWrite,
         Capability::Query,
+        Capability::Drafts,
         Capability::Env,
+        Capability::Session,
+        Capability::SessionSelection,
         Capability::Events,
         Capability::Commands,
         Capability::Services,
@@ -107,8 +170,27 @@ impl Capability {
             // perché una risposta aggregata non ha un path da confrontare con
             // una allowlist.
             Capability::VaultRead | Capability::Query => Some(permission::READ_VAULT),
+            // Le bozze non stanno sotto `read-vault`, e non è una sfumatura:
+            // chi legge il vault legge un documento **che ha nominato**, chi
+            // legge le bozze riceve in blocco il testo che l'utente non ha
+            // ancora deciso di salvare. È la stessa forma della coppia
+            // `read-session`/`read-selection` (0095), applicata al canale dati
+            // invece che al contesto — e per la stessa ragione: appoggiarcele
+            // renderebbe impossibile la sola cosa che questo permesso esiste
+            // per permettere, cioè concedere il vault e negare le bozze.
+            Capability::Drafts => Some(permission::READ_DRAFTS),
             Capability::VaultWrite | Capability::VaultStructure => Some(permission::WRITE_VAULT),
             Capability::Commands => Some(permission::RUN_COMMAND),
+            // Cosa guarda l'utente e cosa ha selezionato sono **due** permessi
+            // perché sono due domande, e la risposta a una non implica l'altra:
+            // un pannello che segna la sezione corrente vuole la prima, un
+            // contatore di parole della selezione tutte e due. Non si
+            // appoggiano a `read-vault` — che pure governa il contenuto dei
+            // documenti — perché appoggiarcisi renderebbe impossibile la sola
+            // cosa che questi due esistono per permettere: concedere il vault e
+            // negare la selezione.
+            Capability::Session => Some(permission::READ_SESSION),
+            Capability::SessionSelection => Some(permission::READ_SELECTION),
             Capability::Services => Some(permission::CALL_SERVICE),
             Capability::SettingsWrite => Some(permission::WRITE_SETTINGS),
             // Leggere la configurazione non ha un permesso, e non è una
@@ -132,7 +214,7 @@ impl Capability {
 
 /// Chi decide quali famiglie un host può servire.
 ///
-/// Una politica è **piccola per costruzione**: risponde a quattordici nomi [conta: guard-famiglie]
+/// Una politica è **piccola per costruzione**: risponde a diciassette nomi [conta: guard-famiglie]
 /// e non
 /// sa niente di documenti, di blob o di comandi. È ciò che permette di comporne
 /// due senza chiedersi cosa significhi comporre venticinque metodi.
@@ -199,7 +281,17 @@ impl Policy for ReadOnly {
             Capability::VaultRead
             | Capability::DataRead
             | Capability::Query
+            // Rileggere ciò che si stava scrivendo non è un effetto, come non
+            // lo è nessun'altra lettura: una simulazione che non vedesse le
+            // bozze direbbe cosa farebbe su un vault diverso da quello che
+            // l'utente ha davanti. È il permesso a decidere chi le vede, non la
+            // modalità.
+            | Capability::Drafts
             | Capability::Env
+            // Leggere la sessione non è un effetto: una simulazione che non
+            // sapesse quale nota è aperta direbbe cosa farebbe **su un'altra**.
+            | Capability::Session
+            | Capability::SessionSelection
             | Capability::SettingsRead
             // Rileggere dove si era rimasti non è un effetto: una simulazione
             // che disegnasse una view senza il suo scroll mostrerebbe una cosa
@@ -239,20 +331,39 @@ pub struct Granted {
 
 /// Le famiglie concesse, come insieme.
 ///
-/// Quattordici bit in un `u16`: è la forma che rende [`Granted`] clonabile senza
+/// Diciassette bit in un `u32`, ed era un `u16` fino alla diciassettesima
+/// famiglia.
+///
+/// **È il primo limite strutturale che questo elenco abbia incontrato**, e vale
+/// la pena che resti scritto: con la 0095 le famiglie erano diventate sedici,
+/// cioè esattamente i bit disponibili, e la 0096 le ha portate a diciassette.
+/// Senza questo cambio `1 << cap` sarebbe andato in overflow — in debug con un
+/// panic, in release **in silenzio**, cioè con una famiglia concessa a chi non
+/// l'aveva dichiarata. A vederlo è stato l'`assert` in coda a
+/// `i_discriminanti_coprono_ogni_famiglia`, scritto quando i bit erano appena
+/// finiti e proprio perché finivano: il presidio ha fatto il suo mestiere una
+/// riga prima del danno.
+///
+/// Un `u32` regge fino a trentadue famiglie, e la stessa riga se ne accorgerà
+/// di nuovo. Il tipo largo è la forma che rende [`Granted`] clonabile senza
 /// allocare, ed è anche il motivo per cui [`Capability`] è un enum piccolo e
 /// chiuso invece di una stringa — e per cui i suoi discriminanti devono restare
 /// contigui, che è ciò che presidia `i_discriminanti_coprono_ogni_famiglia`.
+///
+/// Che l'insieme non si **persista** da nessuna parte è ciò che ha reso questo
+/// cambio meccanico: si ricalcola da [`Capability::ALL`] a ogni registrazione,
+/// quindi allargare il tipo non ha una migrazione dietro. Se un giorno lo si
+/// salvasse su disco, quella proprietà se ne andrebbe con la prima riga.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CapabilitySet(u16);
+pub struct CapabilitySet(u32);
 
 impl CapabilitySet {
     pub fn contains(self, cap: Capability) -> bool {
-        self.0 & (1 << cap as u16) != 0
+        self.0 & (1 << cap as u32) != 0
     }
 
     pub fn with(mut self, cap: Capability) -> Self {
-        self.0 |= 1 << cap as u16;
+        self.0 |= 1 << cap as u32;
         self
     }
 }
@@ -316,7 +427,7 @@ impl Policy for Granted {
 
 /// Un host con una politica davanti.
 ///
-/// Delega ciò che la politica concede e nega il resto. Le quattordici famiglie [conta: guard-famiglie]
+/// Delega ciò che la politica concede e nega il resto. Le diciassette famiglie [conta: guard-famiglie]
 /// sono implementate una volta sola e valgono per **ogni** politica presente e
 /// futura: è la differenza fra aggiungere una politica e aggiungere una impl
 /// da venticinque metodi.
@@ -347,6 +458,18 @@ impl Policy for Granted {
 /// detto», quindi negarla dà ciò che darebbe un host senza shell — non una
 /// bugia. Era l'altro fallback muto del `Guard`, ed è la differenza fra i due
 /// che ha fatto scrivere la 0094.
+///
+/// `active_context` è il terzo caso, ed è quello che alla regola della 0094 ha
+/// dovuto aggiungere una clausola. Da quando i cancelli sono due
+/// ([0095](../../../docs/decisions/0095-cosa-guardo-e-cosa-sto-scrivendo.md))
+/// il rifiuto è anche **per campo**: `selections: None` a `Session` concessa e
+/// `SessionSelection` negata. Quel `None` significa già «nessun cursore», cioè
+/// **non** è la risposta vera — sarebbe la bugia che la 0094 condanna, se non
+/// fosse per una differenza che vale la pena scrivere: chi la riceve può sapere
+/// da sé perché la riceve, perché il permesso che non ha se l'è non-dichiarato
+/// lui, nel proprio manifest. *Un fallback muto è onesto anche quando la
+/// risposta nulla non è quella vera, purché chi la legge abbia già in mano il
+/// motivo* — e un manifest è l'unico posto in cui questo capita.
 pub struct Guard<H, P> {
     inner: H,
     policy: P,
@@ -592,11 +715,27 @@ impl<H: HostEnv, P: Policy> HostEnv for Guard<H, P> {
     }
 
     fn active_context(&self) -> Option<ViewContext> {
-        // Senza esito, e qui `None` è già una risposta del contratto: «la shell
-        // non ne ha ancora pubblicato uno».
-        self.allows(Capability::Env)
+        // **Il solo metodo del `Guard` con due cancelli**, e li ha perché
+        // pubblica due cose dell'utente che si concedono separatamente
+        // (decisione 0095). Senza `Session` non c'è contesto; con `Session` e
+        // senza `SessionSelection` c'è il contesto e non il testo.
+        //
+        // Senza esito, quindi il rifiuto è muto in entrambi i casi, e in
+        // entrambi la risposta nulla è già una frase del dominio: `None` = «la
+        // shell non ne ha ancora pubblicato uno», `selections: None` = «nessun
+        // cursore» (modalità di lettura, o nessun documento). Non è la risposta
+        // *vera* — questo è il punto in cui si va oltre il criterio della 0094 —
+        // ma chi la riceve sa da sé perché la riceve: **è nel proprio
+        // manifest**, e un permesso che non si è dichiarato non è una sorpresa
+        // che arriva a tempo d'esecuzione.
+        let mut context = self
+            .allows(Capability::Session)
             .then(|| self.inner.active_context())
-            .flatten()
+            .flatten()?;
+        if !self.allows(Capability::SessionSelection) {
+            context.selections = None;
+        }
+        Some(context)
     }
 }
 
@@ -618,8 +757,49 @@ impl<H: HostEvents, P: Policy> HostEvents for Guard<H, P> {
 
 impl<H: HostQuery, P: Policy> HostQuery for Guard<H, P> {
     fn query_index(&self, query: IndexQuery) -> Result<IndexResult, PluginError> {
-        self.check(Capability::Query, || "interrogare l'indice".into())?;
+        let (cap, what) = Guard::<H, P>::query_capability(&query.kind());
+        self.check(cap, || what.into())?;
         self.inner.query_index(query)
+    }
+}
+
+impl<H, P: Policy> Guard<H, P> {
+    /// Quale famiglia governa **questa** domanda, e cosa si stava facendo.
+    ///
+    /// Il `match` è **esaustivo di proposito**, e senza un `_`: una famiglia di
+    /// query nuova non compila finché qualcuno non ha detto sotto quale
+    /// permesso passa. Con un ramo di scarto la variante nuova sarebbe
+    /// atterrata su [`Capability::Query`] restando verde — che è esattamente il
+    /// modo in cui [`IndexQuery::Drafts`] ci è atterrata, e ci è restata per
+    /// otto verbali.
+    ///
+    /// È anche il primo punto in cui il `Guard` legge un **argomento** e non
+    /// solo il metodo. Non spacca il canale dati della
+    /// [0019](../../../docs/decisions/0019-il-canale-dati.md) — resta una
+    /// domanda sola con un instradamento solo — e non allarga la [`Policy`],
+    /// che continua a rispondere a nomi e a non sapere niente di query: è la
+    /// stessa mossa di `undo_last`, che da un metodo ricava due famiglie perché
+    /// due sono le cose che fa.
+    fn query_capability(kind: &fub_abi::traits::QueryKind) -> (Capability, &'static str) {
+        use fub_abi::traits::QueryKind;
+        match kind {
+            QueryKind::Drafts => (Capability::Drafts, "leggere le bozze"),
+            QueryKind::Documents
+            | QueryKind::Backlinks
+            | QueryKind::Outline
+            | QueryKind::Tags
+            | QueryKind::Neighbors
+            | QueryKind::PropertyValues
+            | QueryKind::VaultHealth
+            | QueryKind::Custom(_)
+            | QueryKind::VaultStatus
+            | QueryKind::Jobs
+            | QueryKind::Settings
+            | QueryKind::Organization
+            | QueryKind::Resolve
+            | QueryKind::Entries
+            | QueryKind::Folders => (Capability::Query, "interrogare l'indice"),
+        }
     }
 }
 
@@ -701,6 +881,92 @@ mod tests {
         }
     }
 
+    /// Un host che un contesto ce l'ha, con dentro una nota e del testo
+    /// selezionato: è il solo modo di provare che il cancello della selezione
+    /// taglia **un campo** e non la risposta intera.
+    struct ConContesto;
+
+    impl HostEnv for ConContesto {
+        fn now_unix_millis(&self) -> u64 {
+            0
+        }
+
+        fn user_locale(&self) -> Locale {
+            Locale::default()
+        }
+
+        fn random_bytes(&self, n: u32) -> Result<Vec<u8>, PluginError> {
+            Ok(vec![7; n as usize])
+        }
+
+        fn active_context(&self) -> Option<ViewContext> {
+            Some(
+                ViewContext::new("pane-1")
+                    .with_doc(Some(DocId::new("Diario/2026-08-04.md")))
+                    .with_selections(Some(fub_abi::session::SelectionSet::anchored(
+                        fub_abi::model::Span::new(0, 7),
+                        "segreto",
+                    ))),
+            )
+        }
+    }
+
+    /// **La leva che la 0095 esiste per dare**: il vault concesso, la nota
+    /// concessa, il testo no.
+    ///
+    /// È il caso del diario — «sai che nota guardo, non sai cosa ci sto
+    /// scrivendo» — e non sarebbe stato esprimibile appoggiando la selezione a
+    /// `read-vault`, che è la strada che la §23.5 raccomandava per prima:
+    /// negarla lì avrebbe reso il plugin cieco sul vault, cioè avrebbe tolto
+    /// all'utente proprio la scelta fine.
+    #[test]
+    fn denying_the_selection_leaves_the_note_visible() {
+        let guard = Guard::new(ConContesto, Nega(Capability::SessionSelection));
+        let context = guard
+            .active_context()
+            .expect("negare la selezione non nega il contesto");
+        assert_eq!(
+            context.doc,
+            Some(DocId::new("Diario/2026-08-04.md")),
+            "quale nota guardo resta concesso: è l'altro permesso"
+        );
+        assert!(
+            context.selections.is_none(),
+            "il testo selezionato non deve attraversare: {:?}",
+            context.selections
+        );
+    }
+
+    /// L'altro cancello, quello grosso: senza `Session` non c'è contesto, e con
+    /// lui se ne va anche il testo — che è dentro, e senza un contesto non ha
+    /// dove stare.
+    #[test]
+    fn denying_the_session_takes_the_selection_with_it() {
+        let guard = Guard::new(ConContesto, Nega(Capability::Session));
+        assert!(
+            guard.active_context().is_none(),
+            "senza `Session` la risposta è quella di un host senza shell"
+        );
+    }
+
+    /// Il cancello dell'orologio non è più quello della sessione, ed è **tutta
+    /// la voce**: prima erano la stessa famiglia, quindi negare il testo
+    /// selezionato voleva dire negare che ore sono.
+    #[test]
+    fn the_clock_and_the_session_are_no_longer_the_same_gate() {
+        let senza_sessione = Guard::new(ConContesto, Nega(Capability::Session));
+        assert_eq!(
+            senza_sessione.now_unix_millis(),
+            0,
+            "l'orologio è della macchina: negare la sessione non lo tocca"
+        );
+        let senza_orologio = Guard::new(ConContesto, Nega(Capability::Env));
+        assert!(
+            senza_orologio.active_context().is_some(),
+            "e viceversa: negare l'orologio non nega quale nota è aperta"
+        );
+    }
+
     /// Il caso negato **dice di essere negato**, e non rende il vuoto.
     ///
     /// Era l'unico fallback muto del `Guard` che mentiva: un `Vec` vuoto arriva
@@ -741,7 +1007,7 @@ mod tests {
     /// negata a tutti, che è il modo giusto di sbagliare, ma va visto»: la prima
     /// metà è vera per costruzione, la seconda non lo era da nessuna parte.
     ///
-    /// La lunghezza dichiarata (`[Capability; 14]`) obbliga a **toccare**
+    /// La lunghezza dichiarata (`[Capability; 16]`) obbliga a **toccare**
     /// l'elenco quando l'enum cresce, ma non a metterci dentro la variante
     /// giusta: chi ha fretta soddisfa il compilatore duplicando una riga già
     /// presente, e la famiglia nuova non viene iterata mai.
@@ -764,6 +1030,128 @@ mod tests {
              `ALL` non viene concesso da `Granted::new` e non viene preteso dal \
              presidio delle capacità simulate: sparisce da tutti e due restando \
              verde."
+        );
+        assert!(
+            Capability::ALL.len() <= u32::BITS as usize,
+            "`CapabilitySet` tiene le famiglie in un `u32`. Era un `u16`, e i \
+             bit sono finiti davvero: con la 0095 le famiglie erano sedici — \
+             esattamente i bit — e la 0096 le ha portate a diciassette. Questa \
+             riga se n'è accorta prima che `1 << cap` andasse in overflow (in \
+             debug con un panic, in release **in silenzio**, cioè concedendo \
+             una famiglia a chi non l'ha dichiarata). Alla trentatreesima \
+             tocca di nuovo: allargare il tipo, non togliere l'assert."
+        );
+    }
+
+    /// Un host che risponde a qualunque domanda: ciò che si prova qui è quale
+    /// **cancello** attraversa, non cosa c'è dietro.
+    struct Indice;
+
+    impl HostQuery for Indice {
+        fn query_index(&self, query: IndexQuery) -> Result<IndexResult, PluginError> {
+            match query {
+                IndexQuery::Drafts { .. } => Ok(IndexResult::Drafts(Paged::all(vec![
+                    fub_abi::traits::DraftInfo {
+                        doc: DocId::new("Diario/2026-08-04.md"),
+                        at: 0,
+                        base: None,
+                        exists: true,
+                        current: None,
+                        text: "non l'ho ancora salvato".into(),
+                    },
+                ]))),
+                _ => Ok(IndexResult::Documents(Paged::all(Vec::new()))),
+            }
+        }
+    }
+
+    /// **La leva che questa decisione esiste per dare, primo verso**: il vault
+    /// concesso, le bozze no.
+    ///
+    /// Prima della 0096 questo caso non era esprimibile — `IndexQuery::Drafts`
+    /// passava da `Capability::Query`, cioè dallo stesso `fub:read-vault` che
+    /// governa i documenti salvati — e la frase *«puoi cercare nelle mie note,
+    /// non puoi leggere ciò che sto scrivendo adesso»* non aveva una spunta con
+    /// cui dirsi.
+    #[test]
+    fn denying_drafts_leaves_the_rest_of_the_index_readable() {
+        let guard = Guard::new(Indice, Nega(Capability::Drafts));
+        guard
+            .query_index(IndexQuery::Documents {
+                matching: Default::default(),
+                sort: None,
+                select: Default::default(),
+                excerpts: Default::default(),
+                page: None,
+            })
+            .expect("il resto dell'indice resta leggibile: è l'altro permesso");
+        let err = guard
+            .query_index(IndexQuery::Drafts { page: None })
+            .expect_err("le bozze no");
+        assert!(
+            matches!(err, PluginError::PermissionDenied(_)),
+            "e il rifiuto deve dirlo invece di rendere un elenco vuoto: {err}"
+        );
+        assert!(
+            err.message().to_string().contains("bozze"),
+            "il rifiuto nomina cosa si stava facendo: {err}"
+        );
+    }
+
+    /// **Secondo verso, ed è quello che la forma cumulativa avrebbe reso
+    /// impossibile**: le bozze concesse, il vault no.
+    ///
+    /// È il pannello di recupero dopo un crash — l'unico cliente che questa
+    /// domanda abbia mai avuto — e chiede una cosa sola: ritrovare ciò che si
+    /// stava scrivendo. Farlo dipendere da `read-vault` gli avrebbe fatto
+    /// chiedere l'intero vault per leggere il testo che l'utente non gli ha
+    /// consegnato, che è il modo in cui i permessi smettono di significare
+    /// qualcosa.
+    #[test]
+    fn granting_drafts_alone_does_not_open_the_index() {
+        let guard = Guard::new(Indice, Nega(Capability::Query));
+        match guard.query_index(IndexQuery::Drafts { page: None }) {
+            Ok(IndexResult::Drafts(page)) => {
+                assert_eq!(page.items.len(), 1, "le bozze passano");
+            }
+            altro => panic!("le bozze devono passare col loro permesso: {altro:?}"),
+        }
+        assert!(
+            guard
+                .query_index(IndexQuery::Documents {
+                    matching: Default::default(),
+                    sort: None,
+                    select: Default::default(),
+                    excerpts: Default::default(),
+                    page: None,
+                })
+                .is_err(),
+            "e non devono aprire il resto dell'indice"
+        );
+    }
+
+    /// I due permessi sono **due chiavi diverse**, e il presidio è che nessuna
+    /// apra la porta dell'altra.
+    ///
+    /// Senza questa riga la coppia avrebbe potuto nascere con `read-drafts`
+    /// mappato su `fub:read-vault` — cioè con un nome nuovo davanti al cancello
+    /// vecchio, che è la forma in cui un permesso sembra esserci e non c'è.
+    #[test]
+    fn the_two_permissions_are_not_the_same_key() {
+        assert_eq!(Capability::Query.permission(), Some(permission::READ_VAULT));
+        assert_eq!(
+            Capability::Drafts.permission(),
+            Some(permission::READ_DRAFTS)
+        );
+        let solo_vault = PluginPermissions::of(&[permission::READ_VAULT]);
+        let granted = Granted::new("p", &solo_vault, Trust::Community);
+        assert!(
+            granted.denies(Capability::Query).is_none(),
+            "`read-vault` concede l'indice"
+        );
+        assert!(
+            granted.denies(Capability::Drafts).is_some(),
+            "ma non le bozze: erano la stessa spunta nello stesso manifest"
         );
     }
 }
