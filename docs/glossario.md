@@ -185,12 +185,39 @@ entry. La distinzione fra loro è la *specie*, e la specie non si persiste —
 dipende da chi è registrato adesso, e un file diventa una nota il giorno in cui
 qualcuno sa parsarlo.
 
+### finestra di conservazione
+`journal.retention.days` · [`kernel/journal.rs:172`](../crates/fub-kernel/src/journal.rs) · [0103](decisions/0103-un-registro-dice-cosa-e-successo.md)
+
+Per quanti giorni una riga resta nel [registro delle
+mutazioni](#registro-delle-mutazioni): fuori dalla finestra cade, qualunque sia
+il conto. **Zero — il default — vuol dire per sempre**, perché il registro è
+[autorevole](#autorevole) e accorciare da soli un dato che non si ricostruisce da
+niente, in un vault che si è appena aggiornato, non è difendibile. Non è il tetto
+dei diecimila record, che resta e non è la stessa cosa: quello è una scadenza che
+dipende da quanto si scrive, questa da cosa si vuole tenere. Vale da quando è
+dichiarata e da lì a ogni volta che la si cambia — chi la stringe a trenta giorni
+lo fa per far cadere ciò che c'è **adesso**.
+
 ### folder note
 — · [`frontend/src/rules/organizer.ts`](../frontend/src/rules/organizer.ts) · [0038](decisions/0038-il-kernel-possiede-il-sidecar.md)
 
 La nota che *è* la sua cartella: aprendo la cartella si apre lei. Convenzione
 presa da make.md, e una delle regole che stanno in `rules/` perché il Rust e la
 shell devono applicarla nello stesso modo.
+
+### impronta di una modifica
+`EditFootprint` · [`kernel/journal.rs:297`](../crates/fub-kernel/src/journal.rs) · [0103](decisions/0103-un-registro-dice-cosa-e-successo.md)
+
+Ciò che il [registro](#registro-delle-mutazioni) tiene di una modifica
+chirurgica: **dove** ha toccato — lo [span](#span) — e **quanti** byte c'erano al
+suo posto, mai quali. Ha preso il posto dell'inverso dell'edit, che erano i byte
+appena sostituiti dall'utente conservati in chiaro dentro un file che
+sopravviveva alla nota da cui venivano. Anche il nome è parte della decisione:
+`inverse` prometteva di poter tornare indietro, e un nome che lo promette prima o
+poi qualcuno prova ad applicarlo. Si perde la facoltà di disfare un edit da lì —
+mai esercitata, perché l'annullamento vero è l'[undo a due
+pile](#undo-a-due-pile), in memoria — e si guadagna un conto che l'inverso
+perdeva: quanti edit erano.
 
 ### organizzazione
 `Organization` · [`abi/organization.rs:61`](../crates/fub-abi/src/organization.rs) · [0038](decisions/0038-il-kernel-possiede-il-sidecar.md)
@@ -199,8 +226,24 @@ Come l'utente ha disposto la sidebar: icone, note appuntate, ordine manuale,
 spazi. Non è nel vault come contenuto, sta nel *sidecar*, e dalla 0038 è il
 kernel a possederlo — con la migrazione al rename inclusa.
 
+### registro delle mutazioni
+`Journal` / `JournalOp` · [`kernel/journal.rs:251`](../crates/fub-kernel/src/journal.rs) · [0067](decisions/0067-il-registro-di-cio-che-e-successo.md), [0103](decisions/0103-un-registro-dice-cosa-e-successo.md)
+
+`.fub/journal.jsonl`: una riga per ogni mutazione che il kernel ha fatto al
+vault — quando, chi l'ha chiesta (l'[origine](#origine)), dentro quale
+[lotto](#lotto), e quale nota è stata creata, salvata, modificata, cestinata,
+ripristinata o rinominata. È [autorevole](#autorevole), si scrive in coda dopo
+che la mutazione è riuscita, porta la versione di schema **su ogni riga** e **non
+si spegne**: un registro che si può perdere non serve a niente.
+
+Dice cosa è successo, **non cosa c'era scritto**: dalla 0103 il testo dell'utente
+non ci passa più nemmeno per una modifica chirurgica, dove resta
+l'[impronta](#impronta-di-una-modifica). Ciò che ne rimane — i path e i tempi —
+ha una [finestra di conservazione](#finestra-di-conservazione) che l'utente
+dichiara e un comando che lo svuota, `vault.clear-journal`.
+
 ### ricongiungimento
-`rejoin_renamed_while_closed` · [`kernel/workspace.rs:5680`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
+`rejoin_renamed_while_closed` · [`kernel/workspace.rs:5749`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
 
 Riconoscere all'apertura una nota **rinominata mentre Fub era chiuso**: sparita
 da un path e ricomparsa sotto un altro con la stessa impronta, quindi la stessa
@@ -360,12 +403,23 @@ rottura deliberata prima del freeze si fa *ritagliandola*, con un commit che la
 tocca e dice perché — così si vede in review.
 
 ### manifest
-`PluginManifest` · [`abi/traits.rs:3628`](../crates/fub-abi/src/traits.rs) · [0013](decisions/0013-elenco-delle-capacita.md)
+`PluginManifest` · [`abi/traits.rs:3656`](../crates/fub-abi/src/traits.rs) · [0013](decisions/0013-elenco-delle-capacita.md)
 
 La carta d'identità di un componente: id, nome, versione dell'ABI dichiarata, e i
 permessi che chiede. Anche una feature nativa ne ha uno, e non per simmetria: se
 si dichiarasse solo chi non esiste ancora, il punto di applicazione non sarebbe
 provato da nessuno.
+
+### metro del guest
+— · [architecture/plugin-boundary.md](architecture/plugin-boundary.md) · [0104](decisions/0104-la-superficie-di-scrittura-si-presta.md)
+
+Le domande con cui si decide se una cosa può essere **solo** un guest. Le prime
+tre pesano un **costo** — posizione rispetto al prestito, frequenza × payload,
+prima o dopo la scrittura — e chi inciampa in una sola non può esserlo. La
+**quarta**, *se la superficie esiste*, non pesa niente: nomina chi le passa tutte
+e resta fuori lo stesso, perché una porta non c'è. È arrivata dopo, misurando: un
+metro che sa dire solo «quanto costa» lascia quel caso non vietato, non caro e
+non previsto.
 
 ### permesso
 `permission::*` · [`abi/options.rs:18`](../crates/fub-abi/src/options.rs) · [0013](decisions/0013-elenco-delle-capacita.md)
@@ -415,8 +469,24 @@ scorciatoia. Vale **subito** e sopravvive allo spegnimento del componente; la
 frase che si legge negandolo la scrive la shell e non il manifest, perché chi
 chiede un permesso non deve poter scrivere la frase con cui glielo si concede.
 
+### porta verso un terzo
+`safety::Gate` · [`kernel/safety.rs`](../crates/fub-kernel/src/safety.rs) · [0105](decisions/0105-una-porta-si-nomina-e-un-presupposto-si-compila.md)
+
+Un punto del kernel da cui si entra in **codice di un terzo**, e quindi un punto
+in cui serve la *rete al confine*. Sono **tredici** [conta: porte-verso-un-terzo], una per specie — un comando,
+una view che disegna, una che agisce, un servizio, un evento consegnato, le
+quattro degli indici, il `parse` di un formato, l'innesto di una regola di
+sintassi, il disegno di un renderer, un job — e sono un **enum**, non una frase:
+finché stavano in prosa il conto diceva otto ed era sbagliato. Da non confondere
+con *porta* nell'altra famiglia, che è il passaggio unico verso l'host.
+
+Ogni porta dice il **verbo** della frase che l'utente legge quando un componente
+esplode («eseguendo `x`»), il sito che chiama dice il soggetto; `Gate::what` è un
+`match` senza `_`, quindi una porta nuova non compila finché non ha una frase e
+finché il banco non dichiara dove è provata.
+
 ### provider
-`FormatProvider`, `ViewProvider`, … · [`abi/traits.rs:1822`](../crates/fub-abi/src/traits.rs) · —
+`FormatProvider`, `ViewProvider`, … · [`abi/traits.rs:1850`](../crates/fub-abi/src/traits.rs) · —
 
 Chi implementa un trait del contratto e si registra: è **il** modo in cui Fub
 si estende. Il criterio di tutta la roadmap è che la stragrande maggioranza delle
@@ -424,12 +494,21 @@ voci di [FEATURES.md](FEATURES.md) sia un provider — ciò che non può esserlo
 diventa un comando cablato e un `if` nel kernel.
 
 ### rete al confine
-`safety::calling` · [`kernel/safety.rs`](../crates/fub-kernel/src/safety.rs) · [0032](decisions/0032-il-runner-dei-job.md)
+`safety::calling` · [`kernel/safety.rs`](../crates/fub-kernel/src/safety.rs) · [0032](decisions/0032-il-runner-dei-job.md), [0105](decisions/0105-una-porta-si-nomina-e-un-presupposto-si-compila.md)
 
 Il `catch_unwind` attorno alla chiamata di un provider, e a niente di più: un
 panico costa **la chiamata, non il vault**. Non è un `Result` in più nel
 contratto — un panico resta un difetto — e non è una disattivazione: sta lì per
-non avvelenare il lock e lasciare il vault irraggiungibile fino al riavvio.
+non avvelenare il lock e lasciare il vault irraggiungibile fino al riavvio. Sta
+su tutte e tredici le *porte verso un terzo*, in tre maglie a seconda che chi ha
+chiamato possa ricevere un no (`calling`, `caught`) o non aspetti niente
+(`reporting`).
+
+Presuppone una cosa sola, **che un panico srotoli**, e a verificarla non è un
+test ma il compilatore: un `#[cfg(panic = "abort")] compile_error!` rifiuta quel
+profilo. Un test non lo vedrebbe — Cargo ignora `panic` per i profili `test` e
+`bench` — e resterebbe verde attestando una rete che nel binario spedito non
+c'è più.
 
 ### superficie
 — · [architecture/wit.md](architecture/wit.md) · [0002](decisions/0002-additivita-del-contratto.md)
@@ -452,7 +531,7 @@ accanto al crate che rispecchia, ed è verificato contro di lui a ogni push
 ## Il canale dati
 
 ### canale dati
-`IndexQuery` / `IndexResult` · [`abi/traits.rs:2410`](../crates/fub-abi/src/traits.rs) · [0005](decisions/0005-canale-dati-verso-le-view.md), [0019](decisions/0019-il-canale-dati.md)
+`IndexQuery` / `IndexResult` · [`abi/traits.rs:2438`](../crates/fub-abi/src/traits.rs) · [0005](decisions/0005-canale-dati-verso-le-view.md), [0019](decisions/0019-il-canale-dati.md)
 
 L'unico modo in cui chi disegna chiede dati al kernel: si costruisce una query,
 si ottiene un risultato. Esiste perché una view non deve poter chiamare il
@@ -467,21 +546,21 @@ outline, tag, statistiche — invece che per il testo. È il canale che ha reso 
 pannelli nativi dei `ViewProvider` veri invece che rami privilegiati del kernel.
 
 ### finestra
-`Page` / `Paged<T>` · [`abi/traits.rs:1905`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`Page` / `Paged<T>` · [`abi/traits.rs:1933`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Il modo di chiedere *venti* invece di tutto, con il totale nella risposta.
 `None` resta «tutto», perché chi ha davvero bisogno dell'insieme intero non deve
 inventarsi un tetto; ma senza finestra ogni giro clona il vault.
 
 ### indice
-`IndexProvider` · [`abi/traits.rs:3295`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`IndexProvider` · [`abi/traits.rs:3323`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Chi sa rispondere a una parte delle query. Ce n'è più di uno — il grafo e
 l'anagrafe stanno nel kernel, la ricerca full-text è un provider su tantivy — e
 il canale dati esiste anche per non far sapere a chi chiede quale sia quale.
 
 ### instradamento
-`QueryRoute` · [`abi/traits.rs:2960`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`QueryRoute` · [`abi/traits.rs:2988`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Come il kernel decide **a chi** mandare una query. Si dichiara alla
 registrazione, non si scopre per tentativi: la tabella delle rotte
@@ -496,7 +575,7 @@ mandarne due **insieme**: non è una dichiarazione nel contratto, è una misura 
 la ricerca è passata da 1,0× a 6,8× su otto thread.
 
 ### risultato
-`DocumentMatch` · [`abi/traits.rs:2219`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`DocumentMatch` · [`abi/traits.rs:2247`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Un documento che risponde a una query, con quello che serve per mostrarlo: il
 punteggio, lo snippet, ciò che ha fatto scattare la corrispondenza. È il tipo su
@@ -651,7 +730,7 @@ la regola si aggira con una parola — e un test lo verifica leggendo i sorgenti
 Non è stile: è il prerequisito del PWA, del mobile e degli e2e headless.
 
 ### esemplare
-`ViewInstance` · [`abi/traits.rs:1564`](../crates/fub-abi/src/traits.rs) · [0037](decisions/0037-lo-stato-di-vista.md)
+`ViewInstance` · [`abi/traits.rs:1592`](../crates/fub-abi/src/traits.rs) · [0037](decisions/0037-lo-stato-di-vista.md)
 
 Una particolare apparizione di una view: la stessa specie di pannello può essere
 aperta due volte, e le due hanno stato diverso. La chiave dello stato la compone
@@ -710,6 +789,16 @@ della **macchina** e non nel vault, perché non è una proprietà del contenuto 
 copiare un vault su un altro computer non deve portarsi dietro dove si era
 arrivati a leggere.
 
+### superficie di scrittura
+`ViewSurface::Main` · [`abi/traits.rs:1518`](../crates/fub-abi/src/traits.rs) · [0104](decisions/0104-la-superficie-di-scrittura-si-presta.md)
+
+L'editor visto come una superficie che **si presta**: *«l'editor è della shell»*
+vuol dire questo editor, non l'editing, e un terzo che porti la propria
+esperienza di scrittura — una modalità modale, un editor strutturato — è un
+cliente previsto. Non vietata, **non attrezzata**: mancano un evento di tastiera
+nel contratto e una via di disegno non riservata a `Trust::Core`, ed è un *buco
+dichiarato*, non un divieto.
+
 ### superficie di vista
 `ViewSurface` · [`abi/traits.rs:1518`](../crates/fub-abi/src/traits.rs) · [0016](decisions/0016-cosa-e-una-view.md)
 
@@ -734,7 +823,7 @@ fermato al passo caduto. Se non è cambiato niente resta un errore — è il *me
 che aveva bisogno di un nome, non il fallimento.
 
 ### view
-`ViewProvider` / `ViewSpec` · [`abi/traits.rs:1616`](../crates/fub-abi/src/traits.rs) · [0016](decisions/0016-cosa-e-una-view.md)
+`ViewProvider` / `ViewSpec` · [`abi/traits.rs:1644`](../crates/fub-abi/src/traits.rs) · [0016](decisions/0016-cosa-e-una-view.md)
 
 Un pannello dichiarato dal core: cosa mostra, dove sta, cosa si può fare
 dentro. Backlink, outline, tag e statistiche sono view vere — non rami del
@@ -743,6 +832,15 @@ kernel — ed è la prova che il canale dati basta.
 ---
 
 ## Il metodo
+
+### buco dichiarato
+— · [architecture/plugin-boundary.md](architecture/plugin-boundary.md) · [0064](decisions/0064-il-supporto-sta-sotto.md), [0104](decisions/0104-la-superficie-di-scrittura-si-presta.md)
+
+Un fatto sulla forma del contratto che chi legge dedurrebbe **al contrario**,
+scritto nel posto in cui ci si inciampa mentre ci si chiede se una cosa si può —
+non in fondo a un verbale e non come casella da spuntare. Non entra in nessun
+totale e non è lavoro rimandato: è ciò che si sarebbe scoperto dopo. Sono
+**due**: `plugin_data_dir` (0064) e la superficie di scrittura (0104).
 
 ### giro
 — · [todo.md](todo.md) · —

@@ -324,7 +324,7 @@ il patto di questo progetto promette.
 
 ### 23.2 L'invariante dei terzi ha una seconda eccezione, e non è scritta
 
-*presidi · **P1** — una riga di prosa e una decisione di prodotto; non c'è una firma da scrivere*
+*chiusa dalla [0104](../decisions/0104-la-superficie-di-scrittura-si-presta.md) — «l'editor è della shell» vuol dire **questo** editor, non **l'editing**: la superficie si presta, e un terzo che porti la propria esperienza di scrittura è un cliente previsto. La diagnosi di questa voce era **sbagliata**: le sei decisioni non sono la barriera — quattro non sfiorano il caso e la [0018](../decisions/0018-chi-vede-il-modello-parsato.md) lo **concede per iscritto** («chi disegna un editor tiene il proprio testo») —, e ciò che impedisce l'editing di terzi sono **due assenze mai decise**: nel contratto non esiste **nessun** evento di tastiera, e `Html`/`WebView` sono riservati a `Trust::Core` per ragioni che riguardano il contenuto attivo e non l'editing. Un'assenza non si discute e non si trova: ecco perché la riga non era scritta. Le due porte restano chiuse **e dichiarate** — il primo cliente ha un nome, la modalità vim, e il suo verdetto in [funzionalità future](../appendix/funzionalita-future.md) passa da `da decidere` a lavoro con una collocazione. Il metro di [plugin-boundary.md](../architecture/plugin-boundary.md) guadagna una **quarta voce** — *se la superficie esiste* — perché un metro che pesa solo un costo non sa nominare chi non passa per assenza di porta, e con lei un **buco dichiarato** (forma della [0064](../decisions/0064-il-supporto-sta-sotto.md)): i buchi diventano due, ed è il caso per cui la forma esisteva. E l'invariante impara **dove finisce**: le feature ufficiali stanno su **quattro** superfici su **dieci**, `ViewSurface::ALL` fa da elenco unico e il banco della shell diceva «sette su otto» perché quel numero era **dedotto**. Nessuna riga di WIT, nessun tipo nuovo*
 
 L'invariante è *«una feature ufficiale è ciò che scriverà un plugin di terzi»*, e
 la [0017](../decisions/0017-chi-disegna-cio-che-il-core-non-conosce.md) la cita
@@ -348,7 +348,7 @@ sommate dicono una cosa che nessuna dice da sola, e che **non sta scritta da
 nessuna parte**: un terzo non può portare un'altra esperienza di scrittura. Può
 solo decorare la nostra.
 
-- [ ] **Scrivere l'eccezione dove sta l'invariante**, nella forma che la
+- [x] **Scrivere l'eccezione dove sta l'invariante**, nella forma che la
       [0064](../decisions/0064-il-supporto-sta-sotto.md) ha inventato: un **buco
       dichiarato**, che non è una casella da spuntare ma una riga da **trovare**
       prima di scoprirla. Chi arriverà a M5 e leggerà l'invariante ne dedurrà di
@@ -357,7 +357,7 @@ solo decorare la nostra.
       [0054](../decisions/0054-il-banco-del-lato-provider.md): là una garanzia
       dichiarata non esisteva, qui esiste una garanzia che vale su tutto tranne
       dove serve di più.
-- [ ] **Decidere fin dove arriva**, che è la parte che costa. Oggi la riga non
+- [x] **Decidere fin dove arriva**, che è la parte che costa. Oggi la riga non
       c'è, quindi non si sa se «l'editor è della shell» voglia dire *questo
       editor* o *l'editing*. Le due risposte producono due prodotti diversi:
       nella prima un terzo porta la propria superficie di scrittura e la shell le
@@ -366,7 +366,7 @@ solo decorare la nostra.
       riquadro tiene una tab di **view**, non per forza un documento; nella
       seconda non succederà mai, e allora i capitoli di FEATURES che descrivono
       modi di scrivere vanno letti con quella riga in mano.
-- [ ] **Il misuratore della domanda è la modalità vim**, e oggi non ha una
+- [x] **Il misuratore della domanda è la modalità vim**, e oggi non ha una
       posizione. La [0090](../decisions/0090-una-sequenza-e-una-modalita-che-scade.md)
       la nomina di sfuggita per scartare un esempio — `g d` è ineseguibile perché
       «sotto questa tastiera c'è un editor in cui `g` è testo di qualcuno» — e la
@@ -379,7 +379,7 @@ solo decorare la nostra.
       qui sta perché **misura** la voce: se l'editing è della shell, una modalità
       vim è una feature nostra o non è; se la superficie si presta, è il primo
       cliente di quel prestito.
-- [ ] **Perché non è P0.** Non c'è una firma da aggiungere: la superficie del
+- [x] **Perché non è P0.** Non c'è una firma da aggiungere: la superficie del
       prestito è già ospitata e il `pane` del `ViewContext` c'è dalla
       [0007](../decisions/0007-contesto-di-sessione.md). Ciò che manca è la riga
       che dice **se si può**, e una riga si scrive in qualunque momento — ma va
@@ -678,7 +678,7 @@ possa rompersi, perché non lascia traccia.
 
 ### 23.9 Il registro non si spegne, e per una modifica chirurgica porta i byte dell'utente
 
-*kernel · **P1** — un interruttore è una chiave di impostazione, additiva; ciò che va deciso è **cosa** spegne*
+*chiusa dalla [0103](../decisions/0103-un-registro-dice-cosa-e-successo.md) — un registro dice cosa è successo, non cosa c'era scritto: `Edited` porta l'**impronta** (dove, e quanti byte c'erano) e non più l'inverso. La domanda di queste caselle era mal posta e misurarla l'ha **rovesciata** — il prezzo dell'annullamento è **zero**, perché l'undo legge la pila in memoria della [0045](../decisions/0045-l-undo-ha-due-pile.md) e non è mai passato di qui, e il rollback di lotto era già parziale perché `Written` un inverso non l'ha mai avuto. Delle tre opzioni della seconda casella si è presa la **scadenza** (`journal.retention.days`, zero = per sempre) più un gesto che svuota (`vault.clear-journal`): la scrittura **non** si spegne, e la 0067 regge per intero*
 
 La [0067](../decisions/0067-il-registro-di-cio-che-e-successo.md) ha fatto
 `.fub/journal.jsonl`, e le due scelte che lo reggono sono giuste tutte e due. È
@@ -708,27 +708,27 @@ per far sparire qualcosa non lo fa sparire. E `versioning.enabled` esiste, quind
 l'utente che ha spento il versioning *credendo* di aver spento la conservazione
 delle versioni vecchie del proprio testo si sbaglia.
 
-- [ ] **Distinguere le due domande, che il verbale tratta come una.** «Il journal
+- [x] **Distinguere le due domande, che il verbale tratta come una.** «Il journal
       si può spegnere» e «il journal conserva contenuto» non sono lo stesso
       interruttore. La seconda si chiude senza toccare la prima: un `Edited` che
       porta gli **span** dell'inverso e non i byte perde la capacità di annullare e
       tiene tutto il resto. Va deciso se l'annullamento vale quel prezzo, e la
       risposta plausibile è che valga — ma allora va scritta, perché oggi la si è
       presa senza porla.
-- [ ] **Se un interruttore ci va, cosa spegne.** Le opzioni non sono
+- [x] **Se un interruttore ci va, cosa spegne.** Le opzioni non sono
       equivalenti: spegnere la **scrittura** del journal (e allora l'audit del
       23.3 di FEATURES nasce bucato), spegnere il solo **contenuto** dentro gli
       inversi, o tenerlo acceso e dargli una **scadenza** — che è la forma che il
       tetto dei diecimila record già suggerisce, applicata al tempo invece che al
       numero. La terza non contraddice la 0067: un registro autorevole può avere
       una finestra dichiarata senza smettere di essere autorevole.
-- [ ] **La cancellazione va dove sta il potere.** La
+- [x] **La cancellazione va dove sta il potere.** La
       [0086](../decisions/0086-una-cronologia-e-la-sua-porta.md) ha già la regola
       per un dato di questa specie — la dichiarazione sta nel registro,
       l'esecuzione sta dove sta il potere — e la cronologia ha un comando che la
       cancella. Il journal no. Se resta senza interruttore, un comando che lo
       **pota** è il minimo che la stessa regola imponga.
-- [ ] **Chi lo chiede.** FEATURES 23.1 (cifratura at-rest: un file che il
+- [x] **Chi lo chiede.** FEATURES 23.1 (cifratura at-rest: un file che il
       supporto cifra è un file che qualcuno ha deciso essere sensibile, e questo
       lo è per ammissione del suo verbale), 23.3 (audit), 24.2. E il patto del
       progetto: un vault è dell'utente, e ciò che l'utente cancella deve poter
@@ -1002,7 +1002,7 @@ metà**, e oggi ha solo due parole, riuscito e fallito.
 
 ### 23.15 La rete che regge i panici non ha un presidio, ha una nota
 
-*presidi · **P2** — una riga di `Cargo.toml` e un test che la legga; il costo è tutto nell'attesa*
+*chiusa dalla [0105](../decisions/0105-una-porta-si-nomina-e-un-presupposto-si-compila.md) — il presidio che questa voce chiedeva **non è scrivibile**: Cargo ignora `panic` per i profili `test` e `bench`, quindi non c'è profilo effettivo da leggere e `il_panico.rs` sotto `abort` non sarebbe la prima vittima — resterebbe **verde**, attestando una rete che nel binario spedito non esiste più. Un banco non prova le condizioni sotto cui non gira. La risposta è un `#[cfg(panic = "abort")] compile_error!` in `fub-kernel`: del compilatore e non della suite, e vede anche `RUSTFLAGS` e `.cargo/config.toml`, che al `Cargo.toml` letto come testo passerebbero sopra la testa. Non è un divieto per sempre, e la via d'uscita — isolare i componenti fuori dal processo — sta scritta nel messaggio dell'errore. Il difetto peggiore stava **fuori dalla voce per la sesta volta**: le «otto porte» che la 0032 dichiarava esaustive erano **tredici**, una delle quali nata dopo quel conto e in produzione da allora; ora sono un dato (`Gate`) con due `match` senza `_` che non compilano finché una porta nuova non ha una frase e un posto dove è provata, e le cinque porte che nessuno provava hanno un banco. Nessuna riga di WIT: un panico è un **difetto**, non una condizione. La verifica del rosso ha poi corretto due affermazioni del verbale stesso — una porta dichiarata provata in un file dove nessuno paniava, e un elenco che diceva di prendere una variante dimenticata mentre non la prende — e ne è uscita la divisione del lavoro fra i due presidi: **il compilatore prende la variante che non vuol dire niente, il conto prende la variante che nessuno ha elencato***
 
 La [0032](../decisions/0032-il-runner-dei-job.md) ha messo un `catch_unwind`
 intorno a ciò che i componenti eseguono, e nel farlo ha scritto la riga esatta del
@@ -1023,7 +1023,7 @@ E il test che copre il comportamento non aiuta: `il_panico.rs` verifica che la
 rete tenga, ma sotto `panic = "abort"` quel test **abortirebbe il processo**
 invece di fallire con un messaggio. Non è un presidio, è la prima vittima.
 
-- [ ] **Il presidio, che è piccolo.** Un test che legga il profilo effettivo e
+- [x] **Il presidio, che è piccolo.** Un test che legga il profilo effettivo e
       fallisca se `panic` è `abort` — la stessa specie di
       [`wit_additivity`](../architecture/wit-congelato.md) e del test che conta i
       verbali della [0072](../decisions/0072-un-numero-si-scrive-accanto-a-come-si-ricava.md):
@@ -1031,13 +1031,13 @@ invece di fallire con un messaggio. Non è un presidio, è la prima vittima.
       compilatore o la CI sa verificare. È il criterio della
       [§16.7/§16.8](16-crate-sdk-banchi-di-prova.md) applicato a un fatto del
       `Cargo.toml` invece che a un elenco.
-- [ ] **Perché ha senso farlo prima che serva.** Un `[profile.release]` con
+- [x] **Perché ha senso farlo prima che serva.** Un `[profile.release]` con
       `panic = "abort"`, `lto` e `strip` è la prima cosa che si aggiunge quando si
       guarda la dimensione del binario — cioè quando si prepara una release, che è
       il momento peggiore per scoprire di aver disattivato la rete che protegge
       l'utente dai plugin. Il costo di scriverlo adesso è mezz'ora; il costo di
       scriverlo dopo è che non lo si scrive.
-- [ ] **La domanda vera sta sotto, e va posta una volta.** Se un giorno il profilo
+- [x] **La domanda vera sta sotto, e va posta una volta.** Se un giorno il profilo
       lo volesse davvero, la risposta non è «allora niente `catch_unwind`»: è che
       un componente che pania va isolato altrove — il processo separato, o il guest
       WASM di M5, che quella proprietà ce l'ha per costruzione. Vale la pena
