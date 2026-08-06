@@ -547,8 +547,8 @@ sequenceDiagram
 | `UndoStack` | [undo.rs:73](../../crates/fub-kernel/src/undo.rs) | `Vec<Entry>` più una bandiera `replaying`; tetto a cento voci, perché una voce porta dentro il testo sostituito |
 | `undo::Entry` | [undo.rs:66](../../crates/fub-kernel/src/undo.rs) | la voce **e il conto dell'operazione**: i due arrivano dallo stesso esito e si separano una riga dopo, quindi o si appaiano lì o non si appaiano più (§23.14) |
 | `Undo` / `UndoStep` | [command.rs:712](../../crates/fub-abi/src/command.rs) | i passi **nell'ordine in cui vanno eseguiti**, che è il contrario di come sono successi |
-| dove si spinge | [workspace.rs:4355](../../crates/fub-kernel/src/workspace.rs) | due condizioni: modo `Apply`, e pila dei comandi vuota |
-| `undo_last` | [workspace.rs:4397](../../crates/fub-kernel/src/workspace.rs) | pop, replay, un lotto solo — e **quattro** risposte, non due: intero, a metà, per niente (che resta un `Err`), niente da annullare |
+| dove si spinge | [workspace.rs:4391](../../crates/fub-kernel/src/workspace.rs) | due condizioni: modo `Apply`, e pila dei comandi vuota |
+| `undo_last` | [workspace.rs:4433](../../crates/fub-kernel/src/workspace.rs) | pop, replay, un lotto solo — e **quattro** risposte, non due: intero, a metà, per niente (che resta un `Err`), niente da annullare |
 | `Partial` / `Failure` | [command.rs:605](../../crates/fub-abi/src/command.rs) | di N cose quante e quali; i guasti uno per uno col `PluginError` intero, perché la specie dice se ha senso riprovare |
 | `Undone` | [command.rs:822](../../crates/fub-abi/src/command.rs) | l'etichetta e i **due** conti: `operation` (era già a metà) e `replay` (l'annullamento si è fermato) |
 | `vault.undo` | [commands.rs:88](../../crates/fub-features/src/commands.rs) | un comando come gli altri, su `Mod-Alt-z` perché `Mod-z` è dell'editor |
@@ -873,11 +873,11 @@ sequenceDiagram
 |---|---|---|
 | `Workspace::query_index` | [workspace.rs:368](../../crates/fub-kernel/src/workspace.rs) | l'unico ingresso: una riga, che gira agli indici |
 | `plan::run` | [plan.rs:54](../../crates/fub-kernel/src/index/plan.rs) | proprietario → pushdown → ricomposizione, in quest'ordine |
-| `sole_evaluator` | [plan.rs:335](../../crates/fub-kernel/src/index/plan.rs) | l'intersezione dei valutatori di tutte le foglie: se è una sola, la clausola scende intera |
+| `sole_evaluator` | [plan.rs:340](../../crates/fub-kernel/src/index/plan.rs) | l'intersezione dei valutatori di tutte le foglie: se è una sola, la clausola scende intera |
 | `RouteTable` | [routing.rs:57](../../crates/fub-kernel/src/index/routing.rs) | chi ha dichiarato cosa al montaggio; `declare` è tutto-o-niente |
-| `CoreIndex` | [core.rs:118](../../crates/fub-kernel/src/index/core.rs) | tredici famiglie e quattro foglie — e **non** `Text`, che è l'assenza da cui nasce questo caso |
+| `CoreIndex` | [core.rs:119](../../crates/fub-kernel/src/index/core.rs) | tredici famiglie e quattro foglie — e **non** `Text`, che è l'assenza da cui nasce questo caso |
 | `Matches::and` | [query.rs:389](../../crates/fub-abi/src/query.rs) | la fusione; `QueryEvaluator` ha una implementazione sola, quella del contratto |
-| `properties::finish` | [properties.rs:232](../../crates/fub-abi/src/rules/properties.rs) | ordine, colonne e finestra, in coda e per tutti: rompe la parità per `DocId` o la paginazione ripete righe |
+| `properties::finish` | [properties.rs:237](../../crates/fub-abi/src/rules/properties.rs) | ordine, colonne e finestra, in coda e per tutti: rompe la parità per `DocId` o la paginazione ripete righe |
 
 **Le due chiamate sono in fila, non insieme.** Il kernel non parallelizza una
 query per conto proprio, ed è una decisione e non un debito: la concorrenza gliela
@@ -1056,17 +1056,21 @@ dal bus attraverso il ponte, che non passa da nessuna maschera.
   un custom, l'apertura e la chiusura di un vault, un guasto, l'`Overflow`
   stesso).
 
-  **E vale per due delle tre**, non per tre: qui c'era scritto che «il secondo
-  gruppo passa sempre», e il codice lo smentisce. Il tetto del bus (`bus.rs`) e
-  la raffica del ponte guardano `is_recoverable`; il **budget del dispatch** no —
-  `Dispatcher::next_to_deliver` svuota `pending` in blocco e annuncia un
-  `Overflow`. Finché in coda passavano solo `document-changed` e `index-updated`
-  la differenza non si vedeva, perché «riconcilia da zero» li ricostruisce tutti;
-  con `Event::Trouble` ([0052](../decisions/0052-cio-che-va-storto-e-un-evento.md))
-  in coda c'è un fatto che nessuna riconciliazione riporta indietro. È il
-  [§20.5](../roadmap/20-quando-qualcosa-va-storto.md#205-il-budget-del-dispatch-tronca-senza-guardare-cosa-sta-troncando),
-  e la riga è rimasta qui a dire il falso finché qualcuno non ha avuto una
-  ragione per verificarla.
+  **E adesso vale per tutte e tre.** Qui c'era scritto che «il secondo gruppo
+  passa sempre», e per due giri il codice lo smentiva: il tetto del bus
+  (`bus.rs`) e la raffica del ponte guardavano `is_recoverable`, il **budget del
+  dispatch** no — `Dispatcher::next_to_deliver` svuotava `pending` in blocco e
+  annunciava un `Overflow`. Finché in coda passavano solo `document-changed` e
+  `index-updated` la differenza non si vedeva, perché «riconcilia da zero» li
+  ricostruisce tutti; con `Event::Trouble`
+  ([0052](../decisions/0052-cio-che-va-storto-e-un-evento.md)) in coda c'è un
+  fatto che nessuna riconciliazione riporta indietro. Lo ha chiuso la
+  [0111](../decisions/0111-il-budget-e-un-tetto-sul-lavoro.md), che ha spostato
+  la riduzione nel contratto (`rules::events::degrade`) invece di scriverla una
+  terza volta: **il budget è un tetto sul lavoro, non sui fatti**. Ciò che il
+  tratto finale del troncamento non può consegnare — la coda deve terminare —
+  non si butta più in silenzio: si conta, e il conto esce in un ultimo
+  `Overflow`.
 - `Custom { topic, payload }` è il varco per gli eventi dei plugin (topic
   namespaced `ns:nome`, §7.4), ed è il canale con cui i plugin comunicano fra
   loro.

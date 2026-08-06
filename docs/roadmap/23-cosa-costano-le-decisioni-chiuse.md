@@ -1,10 +1,22 @@
 # 23. Cosa le decisioni chiuse costano a chi usa Fub
 
-Una **seduta** della [roadmap infrastrutturale](../todo.md): prezzi dichiarati da un verbale, ognuno in una riga, che nessun elenco ha poi sommato.
+Una **seduta chiusa** della [roadmap infrastrutturale](../todo.md): prezzi dichiarati da un verbale, ognuno in una riga, che nessun elenco ha poi sommato.
 
 [← indice](../todo.md) · [le voci a leva più alta](leva.md) · [i verbali delle decisioni chiuse](../decisions/README.md)
 
 ---
+
+**Chiusa**, dalla [0109](../decisions/0109-un-conteggio-che-non-si-sa-non-e-un-nome-solo.md).
+Diciassette voci, e questa seduta lascia una cosa che le altre non lasciano: il
+**consuntivo del metodo** con cui è nata. La domanda era *una decisione presa
+bene, cosa costa a chi usa l'app?*, e la risposta misurata è che il prezzo
+dichiarato dai verbali era quasi sempre **vero** e la diagnosi che ne dava la
+voce quasi sempre **incompleta** — le premesse cadute sono state almeno una per
+voce, e nelle ultime otto il difetto peggiore stava ogni volta *fuori* dalla voce
+che lo aveva fatto trovare. È il rovescio esatto del pregio che la seduta
+celebrava: scrivere il prezzo accanto alla scelta ha retto su tutti e novanta i
+verbali, e la riga scritta allora — letta a distanza — dice **dove guardare**, non
+**cosa troverai**.
 
 **Questa seduta l'ha trovata una verifica, ed è la terza.** Le due precedenti —
 quella che ha aperto la [§21.10](21-la-ricerca-predefinita.md) e quella che ha
@@ -137,7 +149,9 @@ ritrovata tre volte.
 E una seconda cosa, che è il rovescio del pregio di questo repo: **quasi tutti
 questi difetti li dichiarano i verbali stessi**, spesso nella riga accanto al
 codice che li causa — «il caso resta scoperto, e questa riga è il posto dove si
-vede» ([0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md)), «se un giorno
+vede» ([0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md), riga che la
+[§23.16](#2316-su-windows-un-hardlink-si-stacca-in-silenzio) ha poi tolto perché
+**un commento non prende nessuna decisione**), «se un giorno
 lo facesse questa è la riga da rileggere»
 ([0032](../decisions/0032-il-runner-dei-job.md)). Nessuno è stato dedotto contro
 il testo. È esattamente il difetto che questa seduta esiste per riparare, visto
@@ -168,8 +182,10 @@ e va guardato per primo:
 - **gli avvisi che finiscono su `stderr`** sembravano una classe aperta contata
   cinque volte. Sono la [seduta 20](20-quando-qualcosa-va-storto.md), e quattro
   voci su cinque sono chiuse — i quattordici della shell dalla
-  [0080](../decisions/0080-un-guasto-si-dice-a-chi-sta-lavorando.md). Resta il solo
-  §20.5;
+  [0080](../decisions/0080-un-guasto-si-dice-a-chi-sta-lavorando.md), e la quinta —
+  il §20.5, il troncamento che buttava anche i guasti — dalla
+  [0111](../decisions/0111-il-budget-e-un-tetto-sul-lavoro.md). Non ne resta
+  nessuna;
 - **l'indice di ricerca fuori dalla cifratura** è vero e non è una voce: la
   [0064](../decisions/0064-il-supporto-sta-sotto.md) lo scrive come **buco
   dichiarato**, cioè nella forma che la [§23.2](#232-linvariante-dei-terzi-ha-una-seconda-eccezione-e-non-è-scritta)
@@ -250,7 +266,7 @@ che dopo, cioè l'unica volta in questa seduta in cui è successo.
 [0095](../decisions/0095-cosa-guardo-e-cosa-sto-scrivendo.md) l'ha chiusa: quello
 che era «un ordine e non una priorità» è diventato il criterio con cui si è
 scelto, il primo turno in cui a ordinare il lavoro non era una scadenza. Ciò che
-si è trovato facendola vale per le voci di questa seduta ancora aperte: **la
+si è trovato facendola è valso per tutte le voci venute dopo: **la
 raccomandazione della voce era sbagliata**, e non per poco — diceva di guardare
 per prima l'opzione che «non inventa niente», e quell'opzione avrebbe fatto
 scomparire la scelta che la voce esiste per dare. Una voce di questa seduta
@@ -605,7 +621,7 @@ reso.
 
 ### 23.7 Una data scritta come la scrive l'utente non è una data, e non c'è modo di dirlo
 
-*kernel · **P2** — nessuna firma: `PropertyValue` c'è già e la via d'uscita è una regola, non un tipo*
+*chiusa dalla [0108](../decisions/0108-una-data-la-dichiara-chi-possiede-il-vault.md) — la regola della [0003](../decisions/0003-modello-del-documento.md) non si tocca e non deve: ciò che cambia non è la **tolleranza** del parser, è **chi dichiara il formato**. L'ISO si legge sempre e per primo, una dichiarazione **aggiunge** una lettura e non ne cambia nessuna, e senza dichiarazione il comportamento resta identico. **La premessa sulla collocazione era falsa**: non è la quinta riga di `locale_settings()` — la famiglia del locale è quella in cui *il sistema ha una risposta*, e qui la risposta del sistema sarebbe sbagliata per costruzione, perché `05/07/2026` letto su due macchine è due giorni diversi, che è il difetto rifiutato dalla [0004](../decisions/0004-il-grafo-e-i-link-non-wiki.md). Il formato è un fatto **dei file**: `properties.date-format`, di vault, con default *solo ISO*. Il pezzo di progetto vero — come il formato arriva a un parser che sta in un crate senza impostazioni — è un `DateFormats` **passato**, e la versione senza parametro **non** è stata tenuta: il chiamante che non c'è ancora lo prende solo il compilatore. Il difetto peggiore stava **fuori dalla voce**: anche l'ordinamento degrada, e il comparatore che ne esce su un vault misto **non è un ordine** — `a == b`, `a == c`, `b < c` — quindi l'ordine che si vede è una permutazione che nessuno ha deciso. Il segnale è `HealthCheck::UnrecognizedDates`, e il suo rilevatore non è una seconda regola: è lo stesso parser con tutti gli ordini insieme — **un parser largo che produce un valore inventa, uno che produce una domanda avvisa***
 
 La [0003](../decisions/0003-modello-del-documento.md) decide che *«solo
 l'ISO-8601 a larghezza fissa è una data»*, con l'argomento giusto: *«`2026-7-5`
@@ -621,27 +637,35 @@ che il filtro non trova, il raggruppamento per giorno del 10.4 non raggruppa, e
 **nessuno dice perché**. Una proprietà che non è una data si comporta esattamente
 come una data che non c'è.
 
-- [ ] **Dove sta la dichiarazione.** Il verbale la nomina già — *«sceglierle è lo
-      schema per tipo nota, non un indovinello del parser»* — e quello schema è il
-      §8.2 di FEATURES, che non esiste. Ma la [0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)
+- [x] **Dove sta la dichiarazione.** Il verbale la nomina già — *«sceglierle è lo
+      schema per tipo nota, non un indovinello del parser»* — e quello schema è
+      dentro il §8.2 di FEATURES. (Questa riga diceva *«che non esiste»*, ed era
+      **falsa**: il §8.2 c'è, e ha una casella «Schema per tipo nota»; ciò che non
+      esiste è l'implementazione.) Ma la [0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)
       ha costruito nel frattempo un posto dove una dichiarazione del vault può
       stare, con due livelli e due cancelli: va deciso se il formato delle date è
       una **impostazione del vault** — una riga, additiva, disponibile domani — o
       se aspetta lo schema per tipo nota, che è un capitolo intero. Le due
       risposte non si escludono: la prima è il default della seconda.
-- [ ] **La regola resta «non si indovina», e va scritta così.** Ciò che cambia non
+- [x] **La regola resta «non si indovina», e va scritta così.** Ciò che cambia non
       è la tolleranza del parser: è **chi** dichiara il formato. Un formato
       dichiarato dall'utente non è un indovinello, ed è la differenza esatta fra
       questa voce e la cosa che la 0003 ha giustamente rifiutato.
-- [ ] **Il segnale, che è metà del difetto.** Anche prima di qualunque formato in
+- [x] **Il segnale, che è metà del difetto.** Anche prima di qualunque formato in
       più, una proprietà che *sembra* una data e non lo è dovrebbe potersi
       **vedere** — è la sesta domanda del [criterio](../todo.md), «cosa fallisce
       senza produrre nessun segnale», applicata a un dato invece che a un
       `Result`. Oggi la sola strada è aprire la nota e guardare.
+- [ ] **I nomi dei mesi restano fuori** (`5 luglio 2026`). Un nome di mese è una
+      **parola di una lingua**, quindi non è un ordine di campi ma una tabella per
+      locale, e quelle tabelle nel repo non ci sono: il parser saprebbe leggere e
+      il rilevatore saprebbe avvisare **solo** nelle lingue che conosce, cioè
+      tacerebbe di più proprio sui vault più lontani. Si riapre quando ci sarà un
+      secondo cliente per le tabelle di locale.
 
 ### 23.8 Due file che differiscono per una maiuscola sono lo stesso arco
 
-*kernel · **P2** — una regola in `rules/path.rs`; nessuna firma, ma la scelta va scritta dove sta la regola*
+*chiusa dalla [0107](../decisions/0107-il-caso-di-una-lettera.md) — `resolution_key` non cambia di una riga e non deve: accanto nasce `exact_key`, e la differenza sta in una riga — la prima dice **chi è candidato**, la seconda **chi ha ragione fra i candidati**. Gli indici restano per chiave, quindi l'incrementale non cambia. **Il nesso della voce era falso**: il ramo «esatto» di `resolve_path_key` confrontava due chiavi già minuscolate, cioè non poteva distinguere il caso nemmeno in linea di principio, e `graph_incremental.rs` — indicato come il presidio contro cui misurare — è **strutturalmente cieco** a questo difetto, perché il suo oracolo è il full-rebuild e i due sbagliano allo stesso modo. **Il modello per il segnale era falso anche lui**: la forma della 0090 è interamente di shell, e il posto giusto c'era già ed è migliore, `IndexQuery::VaultHealth` — da cui `HealthCheck::CollidingPaths`, che cammina l'**anagrafe** perché due allegati collidono come due note. La ragione che nessuno aveva scritto: **in radice il collasso del caso non è esprimibile con un wikilink**, quindi dirlo è l'unica risposta possibile. Il difetto peggiore stava **fuori dalla voce**: `link_rewrite_plan` scriveva su disco dentro i documenti di terzi affermando che il path senza estensione «è sempre univoco» — falso, `sub/Altra.md` e `sub/Altra.txt` condividono la chiave —, e togliere la terza forma **non rendeva rosso niente***
 
 La `resolution_key` di `fub_abi::rules::path` fa `trim`, NFC e **`to_lowercase`**
 su tutta la chiave, e la [0004](../decisions/0004-il-grafo-e-i-link-non-wiki.md) ne
@@ -657,19 +681,17 @@ riferimenti che puntavano altrove. Non è un link che non risolve — è un link
 risolve **al file sbagliato**, che è il modo peggiore in cui questa famiglia
 possa rompersi, perché non lascia traccia.
 
-- [ ] **La collisione va vista, prima ancora che risolta.** Due entry
-      dell'anagrafe ([0046](../decisions/0046-l-anagrafe-del-vault.md)) che
-      normalizzano alla stessa chiave sono un fatto che il kernel conosce già al
-      `reconcile`: dirlo — come la [0090](../decisions/0090-una-sequenza-e-una-modalita-che-scade.md)
-      dice i conflitti di scorciatoia all'avvio, guardando il registro fermo —
-      costa poco e toglie la parte silenziosa del difetto.
-- [ ] **Se l'esatto vince quando c'è.** È la stessa forma della regola che la 0004
-      ha già scritto per l'estensione — *«prima l'esatto, poi il senza»* — e
-      applicarla al caso sarebbe coerente: `[t](Nota.md)` prende `Nota.md` se
-      esiste, e ricade sulla chiave normalizzata solo se non c'è. Va misurato
-      contro l'invalidazione incrementale, che oggi dipende da un paio di chiavi
-      d'indice e che il test di proprietà `graph_incremental.rs` presidia.
-- [ ] **Perché è P2 e non si chiude da sola.** Nessuna firma, e il caso è raro. Ma
+- [x] **La collisione va vista, prima ancora che risolta.** Fatto, ma non dove
+      la voce lo cercava: il `reconcile` riceve **solo id** e la forma della 0090
+      è tutta di shell. Il posto è `IndexQuery::VaultHealth`, che ha grafo e
+      anagrafe ([0046](../decisions/0046-l-anagrafe-del-vault.md)) insieme —
+      `HealthCheck::CollidingPaths`, additivo, nessun record cambia.
+- [x] **Se l'esatto vince quando c'è.** Sì, e il nesso con la 0004 era **falso**:
+      quel ramo confrontava due chiavi già minuscolate. `exact_key` è la funzione
+      che mancava; gli indici restano per chiave, quindi l'invalidazione
+      incrementale non cambia — e `graph_incremental.rs` non presidiava nulla di
+      tutto ciò, perché il suo oracolo è il full-rebuild.
+- [x] **Perché è P2 e non si chiude da sola.** Nessuna firma, e il caso è raro. Ma
       «raro» qui vuol dire *raro finché il vault sta su un disco solo*: è la
       famiglia del sync (FEATURES 18), dove due macchine con due filesystem
       diversi sono il presupposto, non l'eccezione — la stessa ragione per cui la
@@ -1046,7 +1068,7 @@ invece di fallire con un messaggio. Non è un presidio, è la prima vittima.
 
 ### 23.16 Su Windows un hardlink si stacca in silenzio
 
-*kernel · **P2** — nessuna firma: una funzione che su una piattaforma sa rispondere solo «no»*
+*chiusa dalla [0109](../decisions/0109-un-conteggio-che-non-si-sa-non-e-un-nome-solo.md) — i valori sono **quattro** e non due: `Nessuno`, `Uno`, `PiuDiUno` e **`Ignoto`**, che finché il rilevamento era un `bool` viaggiava travestito da «ne ha uno solo». Con i casi distinti la regola diventa pura (`come_scrivere`) e la riga che vale la voce si può finalmente scrivere: **`Ignoto` sceglie come `PiuDiUno`**, cioè davanti a un dubbio si paga il danno che si vede — l'argomento della 0065 preso fino in fondo. Il verso conservativo è **scartato con una misura invece che con una stima**: il conteggio su Windows si può avere (`GetFileInformationByHandle`), quindi non c'è nessuna atomicità da togliere a una piattaforma intera. La premessa del secondo punto era **falsa e la realtà peggiore**: il job `windows-latest` esiste e gira `cargo test --workspace` da sempre — passava verde **proprio perché** i quattro presidi del caso sono `#[cfg(unix)]` e là non venivano compilati. Una suite che si svuota in silenzio è indistinguibile da una suite verde*
 
 La [0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) ha deciso bene due
 volte: la scrittura è temp+rename+fsync, e dove l'inode ha **altri titolari** —
@@ -1067,7 +1089,7 @@ congelato al contenuto vecchio, senza errore e senza avviso. È esattamente il
 symlink invece funzionano ovunque: quel ramo passa da `symlink_metadata` e non da
 `nlink`.)
 
-- [ ] **La via che esiste, e va misurata.** Windows il conteggio ce l'ha —
+- [x] **La via che esiste, e va misurata.** Windows il conteggio ce l'ha —
       `GetFileInformationByHandle` restituisce `nNumberOfLinks` — quindi la
       domanda non è *se* si può, è se vale una dipendenza (`windows-sys`) o una
       chiamata FFI diretta su un progetto che ha una politica severa sulla supply
@@ -1075,17 +1097,40 @@ symlink invece funzionano ovunque: quel ramo passa da `symlink_metadata` e non d
       il verso conservativo: se il conteggio non si può avere, **scrivere sul posto
       sempre** su quella piattaforma è un'opzione — costa l'atomicità a tutti per
       proteggere pochi, ed è probabilmente troppo, ma va scartata avendola detta.
-- [ ] **Il presidio, che oggi non può esistere.** Nessun test di questo repo gira
+      **Risposta, con un numero invece di una stima**: `windows-sys 0.61` era già
+      nell'albero (tirato da tauri) e dipende dal solo `windows-link`, che c'è pure
+      lui — dichiararlo sotto `[target.'cfg(windows)'.dependencies]` muove **una
+      riga** di `Cargo.lock`. L'alternativa era una struct di dodici campi scritta
+      a mano il cui layout sbagliato non fa rumore: restituisce un numero, e il
+      numero è quello sbagliato. Il verso conservativo resta, ridotto al suo campo
+      legittimo — `NomiDelFile::Ignoto`, cioè la syscall fallita e la piattaforma
+      che la domanda non la sa proprio porre.
+- [x] **Il presidio, che oggi non può esistere.** Nessun test di questo repo gira
       su Windows, quindi il caso non è solo scoperto: è **inosservabile**. È la
       §17.2 vista da un lato che quella voce non nomina — non «i test della shell»
       ma i test di ciò che cambia con la piattaforma, di cui questo è il primo
-      esemplare vero.
-- [ ] **Perché è P2 e perché non si chiude da sola.** Nessuna firma, e chi tiene
+      esemplare vero. **La premessa è falsa, e la realtà è peggiore**: il job
+      `windows-latest` esiste, gira `cargo test --workspace` e passava verde
+      *proprio perché* i quattro presidi del caso sono `#[cfg(unix)]` e là non
+      venivano nemmeno compilati. Il presidio si può eccome, e sono tre: il corpo
+      della scrittura prende il rilevatore invece di nominarlo (quindi la regola si
+      prova ovunque), un **conto** pretende che i test non-`cfg(unix)` di
+      `la_durabilita.rs` non calino, e da CI un
+      `cargo check --target x86_64-pc-windows-msvc` porta il ramo Windows sotto il
+      compilatore dal job Linux.
+- [x] **Perché è P2 e perché non si chiude da sola.** Nessuna firma, e chi tiene
       hardlink dentro un vault è raro. Ma è la stessa parola «raro» della
       [§23.8](#238-due-file-che-differiscono-per-una-maiuscola-sono-lo-stesso-arco):
       raro finché il vault sta su una macchina sola e non lo tocca nessun altro
       strumento — e gli hardlink dentro un vault li mettono precisamente gli
-      strumenti che questo progetto promette di non ostacolare.
+      strumenti che questo progetto promette di non ostacolare. Chiusa senza dire
+      «è raro, si lascia», che era il vincolo scritto in quella riga. Resta un
+      **buco dichiarato** (forma della
+      [0064](../decisions/0064-il-supporto-sta-sotto.md), il quarto): che
+      `nNumberOfLinks` risponda giusto su un handle aperto come lo apre Fub, che la
+      `MoveFileEx` sotto `std::fs::rename` si comporti come si presume con più nomi
+      sullo stesso inode, e ReFS/SMB/UNC. Un buco dichiarato non è una casella e
+      non entra in nessun totale.
 
 ### 23.17 Tre permessi nuovi in tre commit, e nessuno li mostra a chi deve accettarli
 

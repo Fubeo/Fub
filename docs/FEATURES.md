@@ -156,6 +156,22 @@
 
 ## 2.3 File system edge cases
 
+**Sul case, la gestione c'è per intero da un lato e per scelta non c'è
+dall'altro.** La risoluzione dei link resta case-insensitive — un vault
+sincronizzato fra macOS e Linux è lo stesso vault
+([decisione 0004](decisions/0004-il-grafo-e-i-link-non-wiki.md)) — ma su un
+filesystem case-sensitive `Nota.md` e `nota.md` sono due file veri, e la
+[decisione 0107](decisions/0107-il-caso-di-una-lettera.md) ha separato le due
+domande che prima erano una: `resolution_key` dice chi è candidato, `exact_key`
+dice chi ha ragione fra i candidati. Dove nemmeno la seconda può decidere — due
+file così nella **radice** del vault, che nessun wikilink sa distinguere — il
+vault lo **dice**, con `HealthCheck::CollidingPaths` fra i controlli di salute
+(7.2). Ciò che non c'è, e non per dimenticanza, è la **riparazione**: rinominare
+uno dei due vuol dire scegliere quale abbia il nome sbagliato, che è una
+decisione dell'utente sui suoi dati. Questa casella è quindi piena sulla
+risoluzione e sulla segnalazione, e volutamente vuota sulla correzione
+automatica.
+
 - [ ] Unicode NFC/NFD normalization
 - [ ] Gestione caratteri invalidi
 - [ ] Gestione nomi riservati
@@ -243,6 +259,22 @@ vale più.
 # 3. Vault, workspace, file explorer e organizzazione base
 
 ## 3.1 Vault
+
+**Cosa fa parte di un vault lo dichiara il vault, con due eccezioni che nessuno
+può dichiarare.** Fino alla
+[decisione 0110](decisions/0110-la-struttura-non-e-una-preferenza.md)
+l'esclusione era una costante nel sorgente; adesso sono due chiavi di questo
+vault — le **cartelle escluse** (`files.excluded-folders`, con `.obsidian`,
+`.git` e `node_modules` per default) e i **file nascosti visibili su richiesta**
+(`files.show-hidden`) — perché entrambe descrivono *questi file* e viaggiano con
+loro. Restano fuori comunque, e non sono una preferenza: la cartella di Fub
+(`.fub/`), il cestino (`.trash/`) e i temporanei di una scrittura — mostrarli
+vorrebbe dire indicizzare l'indice e riesumare come documenti le note appena
+cestinate. Le tre caselle di questa sezione stanno quindi così: *ignore
+file/cartelle* è piena, *visualizzazione file nascosti opzionale* è piena, e il
+supporto a `.gitignore` è **vuoto e indirizzato** — un file come sorgente di
+politica ha una sintassi propria (pattern, non nomi), una precedenza propria e
+un proprietario che non è Fub, e il posto dove atterrare adesso c'è.
 
 - [ ] Creazione nuovo vault
 - [ ] Apertura vault esistente

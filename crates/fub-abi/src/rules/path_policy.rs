@@ -28,21 +28,40 @@
 //!
 //! - **La chiave con cui due nomi si scoprono lo stesso nome** è
 //!   [`resolution_key`](super::path::resolution_key), e ci sta già: la
-//!   *case-insensitivity* di 2.3 non è una regola nuova, è quella. Un vault che
-//!   contiene `Nota.md` e `nota.md` è già ambiguo per il grafo prima di esserlo
-//!   per il filesystem, e la risposta è una sola perché la domanda è una sola.
+//!   *case-insensitivity* di 2.3 non è una regola nuova, è quella.
+//!
+//!   Fino alla 0107 questa riga proseguiva così: «*un vault che contiene
+//!   `Nota.md` e `nota.md` è già ambiguo per il grafo prima di esserlo per il
+//!   filesystem, e la risposta è una sola perché la domanda è una sola*». Era
+//!   **falso**, e in un modo che dichiarava coperto ciò che non lo era:
+//!   `resolution_key` non *rileva* l'ambiguità, la **collassa in silenzio** —
+//!   due file diversi diventano una chiave sola e vince chi capita. La domanda
+//!   non è una: *quali nomi sono candidati* la risponde `resolution_key`, *chi
+//!   ha ragione fra i candidati* la risponde
+//!   [`exact_key`](super::path::exact_key), e *quando nessuna delle due può
+//!   rispondere* — due file nella radice del vault, dove nessun wikilink
+//!   disambigua — la risposta non è una regola, è dirlo:
+//!   `HealthCheck::CollidingPaths`.
 //! - **La normalizzazione Unicode** è la stessa NFC di `resolution_key`, applicata
 //!   ai nomi invece che alle chiavi: [`normalized`]. Non c'è una seconda
 //!   implementazione, c'è un secondo cliente.
 //! - **Se un file *partecipa*** — se la scansione lo guarda, se la ricerca lo
-//!   indicizza, se il sync lo porta — non è una domanda sul nome ed è il §15.6,
-//!   il gemello di questa voce sul lato *quali file*. L'unico punto in cui i due
-//!   si toccano è il punto iniziale, e si toccano in un modo che vale la pena
-//!   dire: `.nota.md` è **legale** su ogni filesystem, quindi non è un problema
-//!   di portabilità; è un problema perché `is_ignored_name` la salterebbe, cioè
-//!   Fub creerebbe una nota che Fub non vede. Per questo
-//!   [`NameFault::Hidden`] c'è, ed è la sola regola del modulo che non è di un
-//!   filesystem ma nostra.
+//!   indicizza, se il sync lo porta — non è una domanda sul nome, è la politica
+//!   di esclusione del §15.6 (`fub_kernel::ignore`), il gemello di questa voce
+//!   sul lato *quali file*. L'unico punto in cui i due si toccano è il punto
+//!   iniziale, e si toccano in un modo che vale la pena dire: `.nota.md` è
+//!   **legale** su ogni filesystem, quindi non è un problema di portabilità; è
+//!   un problema perché di norma la scansione la salterebbe, cioè Fub creerebbe
+//!   una nota che Fub non vede. Per questo [`NameFault::Hidden`] c'è, ed è la
+//!   sola regola del modulo che non è di un filesystem ma nostra.
+//!
+//!   **Resta vera anche in un vault che mostra i nascosti**, e l'asimmetria è
+//!   voluta: quella politica dice cosa fare dei file che *ci sono già* — un
+//!   `.gitignore`, una cartella che arriva da un altro strumento — e non
+//!   autorizza Fub a **crearne** uno. Un nome che di default sparirebbe alla
+//!   vista è un nome che l'utente non deve poter scegliere per una nota nuova:
+//!   la preferenza si può ribaltare in un clic, e le note create mentre era
+//!   accesa resterebbero invisibili senza che nessuno le nomini.
 //! - **La lunghezza del path assoluto.** Windows tronca a 260 caratteri il path
 //!   *intero*, che dipende da dove sta il vault: `C:\v\nota.md` e un vault dentro
 //!   sette cartelle con nomi lunghi hanno lo stesso nome di file e due esiti

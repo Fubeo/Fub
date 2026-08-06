@@ -219,6 +219,19 @@ pub fn core_settings() -> Vec<SettingSpec> {
     // registro (§23.9) è la prima chiave del kernel che, appena dichiarata,
     // **fa qualcosa** — vedi `Workspace::pota_il_registro`.
     settings.extend(fub_kernel::journal::journal_settings());
+    // Come le due sopra, e per il criterio di §11.1: una chiave sta dove sta
+    // chi la legge, e il formato delle date lo legge il parser del frontmatter.
+    // **Non** è una chiave `locale.*`, e la ragione sta nel modulo: la famiglia
+    // del locale è quella in cui il sistema ha una risposta, e qui la risposta
+    // del sistema sarebbe sbagliata per costruzione — lo stesso vault, aperto
+    // su due macchine, porterebbe due date diverse per lo stesso byte.
+    settings.extend(fub_kernel::properties::properties_settings());
+    // E per lo stesso criterio: quali file sono di questo vault lo legge la
+    // scansione, che sta nel kernel (§15.6). È la prima famiglia del kernel che
+    // dichiara **cosa il vault contiene** invece di come lo si legge, e per
+    // questo il suo default è scritto due volte in un posto solo — lo schema e
+    // il valutatore ne condividono l'elenco.
+    settings.extend(fub_kernel::ignore::ignore_settings());
     settings
 }
 

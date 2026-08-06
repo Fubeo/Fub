@@ -86,7 +86,7 @@ use fub_abi::rules::path::{resolution_key, strip_ext};
 use fub_abi::rules::path_policy::{self, Naming};
 
 use crate::bus::EventBus;
-use crate::dispatcher::{Dispatcher, JobBell, PendingJob, ToDeliver};
+use crate::dispatcher::{Dispatcher, JobBell, PendingJob};
 use crate::documents::{extension_of, DocumentStore};
 use crate::drafts::{Bozze, Drafts};
 use crate::entries::{EntryStore, StoredEntry};
@@ -565,7 +565,12 @@ impl Workspace {
         // con l'indice del kernel, che è chi risponde a chi le chiede (0019).
         let drafts = Arc::new(Drafts::open(root, Arc::clone(&storage)));
         Workspace {
-            docs: DocumentStore::new(root, Arc::clone(&registry), Arc::clone(&storage)),
+            docs: DocumentStore::new(
+                root,
+                Arc::clone(&registry),
+                Arc::clone(&storage),
+                Arc::clone(&settings),
+            ),
             indexes: Indexes::new(
                 registry,
                 Arc::clone(&settings),
@@ -3109,8 +3114,26 @@ impl Workspace {
         let from_path = resolution_key(&strip_ext(from.as_str()));
 
         // Nuovo riferimento: il nome pagina se nessun altro documento lo
-        // contende (a quel punto la risoluzione per nome è certa), altrimenti
-        // il path senza estensione, che è sempre univoco.
+        // contende, altrimenti il path senza estensione, altrimenti il path
+        // intero.
+        //
+        // **La terza forma esiste perché la seconda non è «sempre univoca»**,
+        // come questo commento ha dichiarato fino alla
+        // [0107](../../../docs/decisions/0107-il-caso-di-una-lettera.md): la
+        // chiave di `path_index` è `resolution_key(strip_ext(…))`, quindi
+        // `sub/Nota.md` e `sub/nota.txt` la condividono. E qui non si sta
+        // scegliendo cosa mostrare a schermo: si sta **scrivendo su disco nei
+        // documenti di terzi**, cioè producendo il riferimento che un altro
+        // programma leggerà fra un anno.
+        //
+        // **La prova non si può fare qui**, ed è stato misurato provandoci: la
+        // strada onesta sarebbe chiedere al grafo se il riferimento scelto torna
+        // davvero a `to`, ma questo piano si calcola *prima* che il rename sia
+        // applicato — il grafo conosce ancora `from` e non ha mai sentito
+        // nominare `to`. Ogni candidato risulterebbe sbagliato, e la
+        // riscrittura scriverebbe sempre la forma più lunga. Quindi resta una
+        // regola; ciò che cambia è che adesso la seconda condizione la si
+        // **verifica** invece di affermarla.
         let to_name = to.page_name();
         let ambiguous = self
             .indexes
@@ -3118,10 +3141,23 @@ impl Workspace {
             .metas
             .keys()
             .any(|id| id != from && resolution_key(id.page_name()) == resolution_key(to_name));
-        let new_ref = if ambiguous {
+        // La stessa domanda sul path senza estensione, che è la chiave di
+        // `path_index`: `sub/Nota.md` e `sub/nota.txt` la condividono, quindi
+        // due file possono contenderselo esattamente come si contendono un
+        // nome. Dove anche questa è contesa si scrive il path **intero**.
+        let to_path_key = resolution_key(&strip_ext(to.as_str()));
+        let path_ambiguous = self
+            .indexes
+            .core
+            .metas
+            .keys()
+            .any(|id| id != from && resolution_key(&strip_ext(id.as_str())) == to_path_key);
+        let new_ref = if !ambiguous {
+            to_name.to_string()
+        } else if !path_ambiguous {
             strip_ext(to.as_str())
         } else {
-            to_name.to_string()
+            to.as_str().to_string()
         };
 
         let mut sources: BTreeSet<DocId> = self
@@ -4777,11 +4813,13 @@ impl Workspace {
     /// ritorna subito e lascia drenare il ciclo esterno.
     ///
     /// Se il budget si esaurisce (handler che si rimbalzano eventi senza
-    /// convergere) il troncamento è **rumoroso**: gli eventi restanti vengono
-    /// scartati ma al loro posto viene consegnato — al bus e agli handler —
-    /// un [`Event::Overflow`] con il conteggio dei persi. Gli eventi emessi
-    /// *durante* la gestione dell'`Overflow` sono a loro volta scartati (è
-    /// l'unico modo di garantire la terminazione).
+    /// convergere) il troncamento è **rumoroso e non cieco**: ciò che si
+    /// riscopre riguardando il vault viene scartato e al suo posto viene
+    /// consegnato — al bus e agli handler — un [`Event::Overflow`] con il
+    /// conteggio dei persi, mentre ciò che porta l'unica copia di un fatto
+    /// viene consegnato lo stesso (§20.5). Gli eventi emessi *durante* quel
+    /// tratto finale non si consegnano — la coda deve terminare — ma si
+    /// contano, e il conto esce in un ultimo `Overflow`.
     ///
     /// Un lotto aperto rimanda il drenaggio come lo rimanda una chiamata a un
     /// provider, e per la stessa ragione: dentro, il vault è a metà di
@@ -4805,17 +4843,8 @@ impl Workspace {
             return;
         }
         let mut budget = Dispatcher::budget();
-        while let Some(next) = self.dispatch.next_to_deliver(&mut budget) {
-            match next {
-                ToDeliver::Notice(notice) => self.deliver_to_handlers(&notice),
-                ToDeliver::Overflow(overflow) => {
-                    self.deliver_to_handlers(&overflow);
-                    // Ciò che gli handler hanno emesso gestendo l'Overflow è
-                    // scartato: la coda deve terminare qui.
-                    self.dispatch.drop_pending();
-                    break;
-                }
-            }
+        while let Some(notice) = self.dispatch.next_to_deliver(&mut budget) {
+            self.deliver_to_handlers(&notice);
         }
         self.dispatch.end_drain();
     }
@@ -5566,20 +5595,22 @@ impl Workspace {
                     .count();
                 // Il primo lettore vero di `IndexQuery::VaultHealth`: quella
                 // query esisteva e non la chiedeva nessuno.
-                let health = [
-                    fub_abi::traits::HealthCheck::BrokenLinks,
-                    fub_abi::traits::HealthCheck::OrphanDocuments,
-                ]
-                .into_iter()
-                .map(|check| {
-                    let quanti =
-                        match self.query_index(IndexQuery::VaultHealth { check, page: None }) {
-                            Ok(IndexResult::VaultHealth(page)) => page.total as usize,
-                            _ => 0,
-                        };
-                    (format!("{check:?}"), quanti)
-                })
-                .collect();
+                //
+                // L'elenco è `HealthCheck::ALL` e non tre righe scritte qui: un
+                // elenco a mano che si dimentica un controllo lascia il rapporto
+                // valido — è ancora un array — con una riga in meno, e nessun
+                // presidio guarda dentro quell'array.
+                let health = fub_abi::traits::HealthCheck::ALL
+                    .into_iter()
+                    .map(|check| {
+                        let quanti =
+                            match self.query_index(IndexQuery::VaultHealth { check, page: None }) {
+                                Ok(IndexResult::VaultHealth(page)) => page.total as usize,
+                                _ => 0,
+                            };
+                        (format!("{check:?}"), quanti)
+                    })
+                    .collect();
                 let report = Diagnostics {
                     v: DIAGNOSTICS_VERSION,
                     at: crate::time::now_unix_millis(),

@@ -53,7 +53,7 @@ alfabetico.
 ## Il documento
 
 ### ancora
-`Anchor` · [`abi/model.rs:644`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
+`Anchor` · [`abi/model.rs:652`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
 
 L'identificatore che un blocco si porta dentro il testo — la forma `^id` in coda
 a un paragrafo — perché un link possa puntare a *quel* punto e non alla nota
@@ -62,7 +62,7 @@ regole di forma (`canonical_anchor`, `valid_anchor`) stanno in `rules/`, dove
 vanno le regole condivise con la shell.
 
 ### blocco
-`Block` · [`abi/model.rs:287`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
+`Block` · [`abi/model.rs:295`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
 
 L'unità di primo livello del documento: paragrafo, titolo, lista, tabella,
 citazione, blocco di codice, riga orizzontale, e l'escape hatch `Custom`. È un
@@ -77,13 +77,13 @@ conserva (`serde_json` con `preserve_order`), perché riscrivere un file
 dell'utente non deve riordinargli le proprietà: è fedeltà, non estetica.
 
 ### inline
-`Inline` · [`abi/model.rs:467`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
+`Inline` · [`abi/model.rs:475`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
 
 Ciò che sta *dentro* un blocco: testo, enfasi, codice, link, immagine, tag,
 interruzione. Stessa logica del blocco, incluso il `Custom`.
 
 ### modello del documento
-`DocumentModel` · [`abi/model.rs:233`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
+`DocumentModel` · [`abi/model.rs:241`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
 
 Il documento parsato in una forma che **nessun formato possiede**: né markdown né
 altro. È il centro dell'idea architetturale — il kernel lavora su questo, e il
@@ -91,7 +91,7 @@ markdown è solo il primo provider che sa produrlo. Dettaglio in
 [architecture/data-model.md](architecture/data-model.md).
 
 ### proprietà
-`PropertyValue` · [`abi/model.rs:781`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
+`PropertyValue` · [`abi/model.rs:789`](../crates/fub-abi/src/model.rs) · [0003](decisions/0003-modello-del-documento.md)
 
 Un valore del frontmatter letto con un tipo invece che come JSON nudo: scalare,
 data, ora, lista. Serve a chi interroga (ordinare per data, filtrare per stato)
@@ -133,6 +133,16 @@ nel contratto. La risoluzione segue le regole di Obsidian — nome, alias, path,
 shortest-path fra omonimi — ed è l'unica specie di link che il grafo conosce
 (il perché, e il prezzo, stanno nella 0004).
 
+Fra gli omonimi le chiavi sono **due** e fanno due lavori diversi:
+`resolution_key` ([`abi/rules/path.rs:49`](../crates/fub-abi/src/rules/path.rs))
+fa trim, NFC e minuscolo e dice **chi è candidato**; `exact_key`
+([`abi/rules/path.rs:66`](../crates/fub-abi/src/rules/path.rs)) fa trim e NFC
+senza minuscolare e dice **chi ha ragione fra i candidati**, che è la scelta che
+prima toccava all'ordine ASCII. Dove nemmeno quella può decidere — due file che
+differiscono per una maiuscola nella **radice** del vault, dove nessun wikilink
+disambigua — non si sceglie affatto: lo dice `HealthCheck::CollidingPaths`
+([0107](decisions/0107-il-caso-di-una-lettera.md)).
+
 ---
 
 ## Il vault
@@ -150,7 +160,7 @@ Elenca ciò che **esiste**, che non è ciò che è **indicizzato**: dalla
 che non si è potuto leggere resta in anagrafe e non arriva a nessun indice.
 
 ### autorevole
-`FUB_DIR` · [`kernel/vault.rs:29`](../crates/fub-kernel/src/vault.rs) · [0048](decisions/0048-una-radice-sola.md)
+`FUB_DIR` · [`kernel/vault.rs:31`](../crates/fub-kernel/src/vault.rs) · [0048](decisions/0048-una-radice-sola.md)
 
 Un dato che, perso, **non si ricostruisce da niente**: l'organizzazione della
 sidebar, le impostazioni del vault, gli snapshot del versioning. Chi lo tiene, se
@@ -167,7 +177,7 @@ sicurezza dell'utente, ed è per questo che [SECURITY.md](SECURITY.md) tratta un
 percorso che la aggira come un problema di sicurezza e non come un bug.
 
 ### derivato
-`data_root` · [`kernel/vault.rs:49`](../crates/fub-kernel/src/vault.rs) · [0048](decisions/0048-una-radice-sola.md)
+`data_root` · [`kernel/vault.rs:48`](../crates/fub-kernel/src/vault.rs) · [0048](decisions/0048-una-radice-sola.md)
 
 Un dato che si può **buttare e rifare** dal vault: l'indice di ricerca,
 l'anagrafe, le cache. Chi lo tiene, se non riesce a leggerlo, non avvisa nessuno:
@@ -184,6 +194,17 @@ difetto che il §15.4 esiste per togliere. Il suo opposto è
 entry. La distinzione fra loro è la *specie*, e la specie non si persiste —
 dipende da chi è registrato adesso, e un file diventa una nota il giorno in cui
 qualcuno sa parsarlo.
+
+### esclusione
+`IgnorePolicy` · [`kernel/ignore.rs:111`](../crates/fub-kernel/src/ignore.rs) · [0110](decisions/0110-la-struttura-non-e-una-preferenza.md)
+
+Cosa di una cartella **non** fa parte del vault, e sono **due** cose che non si
+somigliano. La *preferenza* è dato di questo vault e si dichiara — le cartelle
+escluse (`files.excluded-folders`) e se i file nascosti siano documenti
+(`files.show-hidden`). La *struttura* — `.fub/`, `.trash/`, il temporaneo di una
+scrittura — non la dichiara nessuno e nessuna impostazione la rivela: mostrarla
+vorrebbe dire indicizzare l'indice e riesumare il cestino. Le due porte che la
+chiedono sono la scansione e il watcher, e chiedono alla stessa politica.
 
 ### finestra di conservazione
 `journal.retention.days` · [`kernel/journal.rs:172`](../crates/fub-kernel/src/journal.rs) · [0103](decisions/0103-un-registro-dice-cosa-e-successo.md)
@@ -243,7 +264,7 @@ ha una [finestra di conservazione](#finestra-di-conservazione) che l'utente
 dichiara e un comando che lo svuota, `vault.clear-journal`.
 
 ### ricongiungimento
-`rejoin_renamed_while_closed` · [`kernel/workspace.rs:5749`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
+`rejoin_renamed_while_closed` · [`kernel/workspace.rs:5780`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
 
 Riconoscere all'apertura una nota **rinominata mentre Fub era chiuso**: sparita
 da un path e ricomparsa sotto un altro con la stessa impronta, quindi la stessa
@@ -403,7 +424,7 @@ rottura deliberata prima del freeze si fa *ritagliandola*, con un commit che la
 tocca e dice perché — così si vede in review.
 
 ### manifest
-`PluginManifest` · [`abi/traits.rs:3656`](../crates/fub-abi/src/traits.rs) · [0013](decisions/0013-elenco-delle-capacita.md)
+`PluginManifest` · [`abi/traits.rs:3701`](../crates/fub-abi/src/traits.rs) · [0013](decisions/0013-elenco-delle-capacita.md)
 
 La carta d'identità di un componente: id, nome, versione dell'ABI dichiarata, e i
 permessi che chiede. Anche una feature nativa ne ha uno, e non per simmetria: se
@@ -531,7 +552,7 @@ accanto al crate che rispecchia, ed è verificato contro di lui a ogni push
 ## Il canale dati
 
 ### canale dati
-`IndexQuery` / `IndexResult` · [`abi/traits.rs:2438`](../crates/fub-abi/src/traits.rs) · [0005](decisions/0005-canale-dati-verso-le-view.md), [0019](decisions/0019-il-canale-dati.md)
+`IndexQuery` / `IndexResult` · [`abi/traits.rs:2483`](../crates/fub-abi/src/traits.rs) · [0005](decisions/0005-canale-dati-verso-le-view.md), [0019](decisions/0019-il-canale-dati.md)
 
 L'unico modo in cui chi disegna chiede dati al kernel: si costruisce una query,
 si ottiene un risultato. Esiste perché una view non deve poter chiamare il
@@ -553,14 +574,14 @@ Il modo di chiedere *venti* invece di tutto, con il totale nella risposta.
 inventarsi un tetto; ma senza finestra ogni giro clona il vault.
 
 ### indice
-`IndexProvider` · [`abi/traits.rs:3323`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`IndexProvider` · [`abi/traits.rs:3368`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Chi sa rispondere a una parte delle query. Ce n'è più di uno — il grafo e
 l'anagrafe stanno nel kernel, la ricerca full-text è un provider su tantivy — e
 il canale dati esiste anche per non far sapere a chi chiede quale sia quale.
 
 ### instradamento
-`QueryRoute` · [`abi/traits.rs:2988`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`QueryRoute` · [`abi/traits.rs:3033`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Come il kernel decide **a chi** mandare una query. Si dichiara alla
 registrazione, non si scopre per tentativi: la tabella delle rotte
@@ -568,7 +589,7 @@ registrazione, non si scopre per tentativi: la tabella delle rotte
 sceglierne uno a caso.
 
 ### pianificatore
-`QueryPlan` · [`kernel/index/plan.rs:434`](../crates/fub-kernel/src/index/plan.rs) · [0026](decisions/0026-due-query-insieme.md)
+`QueryPlan` · [`kernel/index/plan.rs:439`](../crates/fub-kernel/src/index/plan.rs) · [0026](decisions/0026-due-query-insieme.md)
 
 Chi decide come eseguire una query che tocca più di un indice. Dalla 0026 può
 mandarne due **insieme**: non è una dichiarazione nel contratto, è una misura —
@@ -643,7 +664,7 @@ confrontarlo con `<` assume un ordine che un host con più sessioni non deve a
 nessuno.
 
 ### maschera
-`EventMask` · [`abi/event.rs:940`](../crates/fub-abi/src/event.rs) · [0033](decisions/0033-la-grana-di-un-abbonamento.md)
+`EventMask` · [`abi/event.rs:945`](../crates/fub-abi/src/event.rs) · [0033](decisions/0033-la-grana-di-un-abbonamento.md)
 
 Cosa un abbonato vuole ricevere. Dalla 0033 dice anche **dove** — non solo la
 specie dell'evento ma il suo soggetto, così un pannello che guarda una cartella
@@ -834,13 +855,17 @@ kernel — ed è la prova che il canale dati basta.
 ## Il metodo
 
 ### buco dichiarato
-— · [architecture/plugin-boundary.md](architecture/plugin-boundary.md) · [0064](decisions/0064-il-supporto-sta-sotto.md), [0104](decisions/0104-la-superficie-di-scrittura-si-presta.md)
+— · [architecture/plugin-boundary.md](architecture/plugin-boundary.md) · [0064](decisions/0064-il-supporto-sta-sotto.md), [0104](decisions/0104-la-superficie-di-scrittura-si-presta.md), [0106](decisions/0106-un-formato-si-presenta.md), [0109](decisions/0109-un-conteggio-che-non-si-sa-non-e-un-nome-solo.md)
 
 Un fatto sulla forma del contratto che chi legge dedurrebbe **al contrario**,
 scritto nel posto in cui ci si inciampa mentre ci si chiede se una cosa si può —
 non in fondo a un verbale e non come casella da spuntare. Non entra in nessun
 totale e non è lavoro rimandato: è ciò che si sarebbe scoperto dopo. Sono
-**due**: `plugin_data_dir` (0064) e la superficie di scrittura (0104).
+**quattro**: `plugin_data_dir` (0064), la superficie di scrittura (0104), il
+formato su disco che nasce senza costante nominata e senza riga in tabella
+(0106), e ciò che di Windows da qui non si può provare (0109) — questa riga
+diceva «due» mentre erano tre, che è precisamente il difetto per cui i totali si
+riscrivono a ogni chiusura.
 
 ### giro
 — · [todo.md](todo.md) · —
