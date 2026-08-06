@@ -6,6 +6,16 @@
 // completamenti) da chi crea l'editor: qui si compone, non si decide.
 import { EditorView, keymap } from "@codemirror/view";
 import { Compartment, EditorState, Transaction } from "@codemirror/state";
+// `basicSetup` viene dal pacchetto ombrello `codemirror`, che a sua volta
+// dipende da `@codemirror/state` come questo file. È l'import che il difetto
+// 0015 chiamava «due copie dello stato a un aggiornamento di distanza», e la
+// misura ha corretto la frase: la copia oggi è **una** — `npm ls
+// @codemirror/state` risponde `6.7.1` e undici `deduped`, e nel lock non c'è
+// nessun `node_modules/x/node_modules/y`. Due copie sarebbero due insiemi di
+// identità per i `Facet`, cioè estensioni che la configurazione non vede, e la
+// rottura sarebbe muta: nessun errore di tipo, nessuna eccezione, solo una live
+// preview che non fa niente. A tenerle una è `.github/scripts/check-npm-copie.mjs`,
+// perché quella promessa la mantiene l'albero delle dipendenze e non questa riga.
 import { basicSetup } from "codemirror";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { indentWithTab } from "@codemirror/commands";
@@ -86,6 +96,23 @@ export interface Editor {
   /// Accende o spegne la resa inline: è la differenza fra la modalità Live
   /// Preview e la modalità Sorgente (FEATURES 4.1).
   setLivePreview(on: boolean): void;
+  /// Smonta l'editor: la vista di CodeMirror, i suoi ascoltatori, i suoi
+  /// osservatori del DOM.
+  ///
+  /// Serve perché un riquadro **si chiude** (§1.2): `costruisciStruttura` in
+  /// `panels/document.ts` toglie dalla mappa i riquadri che il layout non
+  /// nomina più e ne stacca la radice dal documento. Togliere il nodo non è
+  /// distruggere la vista: un `EditorView` tiene un `MutationObserver` sul
+  /// proprio DOM, un `ResizeObserver`, e degli ascoltatori sulla finestra per
+  /// sapere quando rimisurarsi — nessuno dei tre se ne va perché un antenato è
+  /// stato staccato. Ogni divisione chiusa ne lasciava dietro uno, e il modo
+  /// per accorgersene era usare l'app per un pomeriggio.
+  ///
+  /// Non è la stessa cosa di una `Vita` (`ui/vita.ts`), ed è la ragione per cui
+  /// è un metodo qui: ciò che si perde non è un ascoltatore che questo file ha
+  /// registrato, è un oggetto di una libreria che sa smontarsi da sé. Chi ha
+  /// una `Vita` lo affida a lei con `vita.aggiungi(editor.destroy)`.
+  destroy(): void;
   /// Passa all'altra luce (§12.4).
   ///
   /// I **colori** non passano di qui — sono `var(--…)` e li cambia il CSS da
@@ -241,6 +268,9 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): Editor {
         primary: tutte[mainIndex],
         secondary: tutte.filter((_, i) => i !== mainIndex),
       };
+    },
+    destroy() {
+      view.destroy();
     },
     setLivePreview(on: boolean) {
       previewOn = on;

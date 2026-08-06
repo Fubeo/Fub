@@ -236,3 +236,34 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      # E la domanda che né `tsc` né i test si fanno: **fino a quando** vive un
+      # ascoltatore messo su `document` o su `window`? La porta è
+      # `frontend/src/ui/vita.ts` — `ascolta` è un metodo di `Vita`, quindi non
+      # lo si chiama senza avere in mano ciò che sa anche smettere — e il
+      # compilatore quella metà la tiene da sé. Non può tenere l'altra: che
+      # nessuno chiami `document.addEventListener` per conto suo, perché quella
+      # funzione è del DOM e non c'è niente di sbagliato nel suo tipo. Il difetto
+      # era misurato ed era sei volte la stessa riga (decisione 0133).
+      - name: ogni ascoltatore globale della shell ha una Vita (decisione 0133)
+        run: node .github/scripts/check-ascoltatori.mjs
+      # La stessa mossa sul tempo invece che sulla vita: dentro il corpo di un
+      # giro (`corsa.ultimo(async (atteso) => …)`) non si aspetta di nascosto.
+      # `atteso` è l'unico modo di ottenere il risultato di un'attesa, e quella
+      # metà la tiene il compilatore — per averlo bisogna già essere dentro un
+      # giro. Le due che non può tenere sono un `await` nudo e un `catch` scritto
+      # per gli errori veri, che ingoia anche il segnale di scadenza: è come
+      # erano scritte tutte e quattro le implementazioni a mano che la decisione
+      # 0134 ha sostituito.
+      - name: dentro un giro non si aspetta di nascosto (decisione 0134)
+        run: node .github/scripts/check-corse.mjs
+      # E la stessa domanda delle versioni Rust, dall'altro lato: un pacchetto
+      # npm in due copie. Non è un caso ipotetico scelto a caso — l'albero della
+      # shell porta `@codemirror/state` sia diretto sia dentro `codemirror`, e
+      # due copie di quel modulo sono due insiemi di identità per i `Facet`: le
+      # estensioni costruite con l'una la configurazione dell'altra non le vede.
+      # Nessun errore di tipo, nessuna eccezione, solo una live preview che non
+      # fa niente. Oggi la copia è una e questo passo non costa niente; serve il
+      # giorno in cui un `npm install` le separa, che è l'unico in cui nessuno
+      # guarderebbe.
+      - name: nessun pacchetto npm in due copie
+        run: node .github/scripts/check-npm-copie.mjs

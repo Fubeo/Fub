@@ -36,6 +36,7 @@
 // due registri del §1.2 si incontrano, che `ui/panel-host.ts` diceva sarebbe
 // arrivato con questa voce e non prima.
 import { api } from "../host/ipc";
+import { Corsa } from "./corsa";
 import type { ActionRef, FieldValue, UiNode, ViewSpec, ViewSurface } from "../host/contract";
 import { $ } from "./dom";
 import { attivabile, intrappolaFuoco } from "./a11y";
@@ -65,6 +66,11 @@ interface Montata {
   container: HTMLElement;
   instance: string;
   params: unknown;
+  /// I ridisegni di questo pannello, di cui conta solo l'ultimo (0134). Sta
+  /// dentro la `Montata` e non in una mappa accanto perché è **della stessa
+  /// cosa**: quando la montata se ne va, i suoi giri in volo se ne vanno con
+  /// lei, e non c'è una seconda mappa da ricordarsi di ripulire.
+  corsa: Corsa;
 }
 
 /// Le istanze montate, per **id di pannello**: il registro dei pannelli sa
@@ -120,7 +126,7 @@ export async function montaVistaInRiquadro(
     // L'esemplare **è il riquadro**: è la stessa identità che il `ViewContext`
     // porta di là dal confine (`pane`), quindi lo stato di vista di una view
     // aperta in due riquadri si separa esattamente dove l'utente vede due cose.
-    montate.set(id, { view, container, instance: pane, params: null });
+    montate.set(id, { view, container, instance: pane, params: null, corsa: new Corsa() });
     registerPanel({
       id,
       title: spec.title,
@@ -191,7 +197,30 @@ const NON_OSPITATE: Record<string, string> = {
 /// Si riparte da zero a ogni vault aperto: i provider registrati possono essere
 /// altri, e una view rimasta nel registro sarebbe un pannello che chiede di
 /// ridisegnarsi a un provider che non c'è più.
+/// I rimontaggi, di cui conta solo l'ultimo: due aperture di vault ravvicinate
+/// smontano e rimontano tutto due volte, e senza un padrone la prima
+/// finirebbe di montare dentro un mondo che la seconda ha appena svuotato.
+const corsaDelMontaggio = new Corsa();
+
 export async function mountDeclaredViews(): Promise<void> {
+  // **Si chiede prima, si smonta dopo**, ed è il difetto 0088: l'ordine di
+  // prima buttava giù tutto — pannelli, alberi, le due mappe, i sette
+  // contenitori, il nome della superficie modale — e *poi* chiedeva l'elenco.
+  // Se la domanda falliva, e basta un vault che si apre male o un kernel che si
+  // sta riavviando, non c'era nessun `catch` da nessuna parte: la shell restava
+  // vuota, `viewPrincipali()` tornava una lista vuota, e quindi nemmeno un
+  // riquadro poteva più riaprire una view principale. Nessuna concorrenza,
+  // nessun token: un solo rigetto, e non c'era niente da cui tornare indietro.
+  //
+  // Chiedere prima toglie il caso alla radice invece di ripararlo: se la
+  // domanda non risponde, ciò che c'è sullo schermo è vecchio ma **vivo**, che
+  // è la peggiore delle due cose che si possono avere e la migliore delle due
+  // che si possono scegliere.
+  const specs = await corsaDelMontaggio.ultimo(async (atteso) => await atteso(api.listViews()));
+  // Il giro è scaduto: un rimontaggio più nuovo sta già lavorando, e questo non
+  // deve smontare ciò che quello ha montato.
+  if (!specs) return;
+
   for (const [id, montata] of montate) {
     unregisterPanel(id);
     unmountTree(montata.container);
@@ -216,7 +245,6 @@ export async function mountDeclaredViews(): Promise<void> {
   // l'`aria-label` di ripiego che `index.html` porta di suo.
   viewsModalEl.removeAttribute("aria-labelledby");
 
-  const specs = await api.listViews();
   // L'ordine fra le view di una stessa superficie lo dichiara la view (§2.6);
   // i pari merito restano nell'ordine di registrazione, che è ciò che
   // `sort` stabile garantisce.
@@ -337,7 +365,13 @@ function montaSpec(spec: ViewSpec, host: HTMLElement): void {
   // sua specie e non ha parametri (§2.3). Le istanze multiple arrivano con chi
   // le apre — `CommandEffect::OpenView` — e con il modello di layout che dà
   // loro dove stare.
-  montate.set(spec.id, { view: spec.id, container, instance: spec.id, params: null });
+  montate.set(spec.id, {
+    view: spec.id,
+    container,
+    instance: spec.id,
+    params: null,
+    corsa: new Corsa(),
+  });
 
   registerPanel({
     id: spec.id,
@@ -367,8 +401,21 @@ function montaSpec(spec: ViewSpec, host: HTMLElement): void {
 async function renderDeclaredView(id: string): Promise<void> {
   const montata = montate.get(id);
   if (!montata) return;
-  const albero = await api.renderView(montata.view, montata.instance, montata.params);
-  disegna(id, montata, albero);
+  // La corsa è **del pannello montato**, non del modulo: le view dichiarate si
+  // ridisegnano tutte insieme (un `stale-views`, un `batch_ended`), e un
+  // contatore unico le farebbe annullare a vicenda lasciando disegnata solo
+  // l'ultima che risponde.
+  //
+  // Il difetto misurato nominava il ripiego da `patch` — `patchTree` fallisce e
+  // si ridisegna l'albero intero — ma la finestra non è là: è **qui**, in
+  // `renderDeclaredView` e basta, e il ripiego è solo il chiamante più
+  // evidentemente concorrente. Riparandola al posto nominato sarebbero rimasti
+  // scoperti il ramo `replace` e ogni ridisegno che arriva da un evento, che
+  // sono i più frequenti.
+  await montata.corsa.ultimo(async (atteso) => {
+    const albero = await atteso(api.renderView(montata.view, montata.instance, montata.params));
+    disegna(id, montata, albero);
+  });
 }
 
 /// Disegna un albero nel contenitore della sua istanza e chiude il giro
