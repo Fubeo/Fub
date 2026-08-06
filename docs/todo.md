@@ -461,7 +461,7 @@ chiusura trasforma ogni citazione in un rimando cieco.
 
 ## I difetti misurati
 
-**Settantadue** [conta: difetti-aperti], e non sono voci. Nessuno chiede una
+**Sessantaquattro** [conta: difetti-aperti], e non sono voci. Nessuno chiede una
 decisione — è il criterio che li tiene fuori dalla tabella qui sopra — e nessuno
 è il residuo di un verbale, che è ciò che li tiene fuori dalla colonna *Caselle*.
 Sono la **terza specie**, e ha voluto un conto suo per la stessa ragione per cui
@@ -515,9 +515,6 @@ avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0025 | `aggiorna` non riallinea le etichette di `select`/`radio` né `placeholder`/`min`/`max`/`step` | `frontend` · `ui/node.ts` `aggiorna` | shell |
 | 0027 | `openWikilink` esce su `if (!page) return`: `[[#Sezione]]` e `[[#^blocco]]` non portano da nessuna parte | `frontend` · `panels/document.ts:902` | shell |
 | 0028 | `argsFromForm` scrive `false` per un booleano opzionale mai toccato, e copre il default del kernel | `frontend` · `ui/palette.ts:163` | shell |
-| 0035 | `dispatch_pending` gira solo `if removed_indexes`: un plugin senza indici lascia i `JobDone` in coda | `fub-kernel` · `workspace.rs:1160` | eventi persi |
-| 0036 | gli eventi emessi prima dell'`AppHandle` spariscono senza traccia | `fub-app` · `lib.rs:74` | eventi persi |
-| 0037 | `let _ = app.emit(...)`: un payload che non serializza si perde in silenzio | `fub-app` · `lib.rs:79` | eventi persi |
 | 0038 | i comandi Tauri sono sincroni e prendono lock + I/O sul thread pool dell'IPC | `fub-app` · `lib.rs` | lock e I/O |
 | 0040 | `vault_replace` senza `docs` legge **ogni** documento del vault invece di chiedere all'indice | `fub-features` · `commands.rs:1287` | prestazioni |
 | 0041 | il doppio controllo di `dirty` in `SearchIndex::commit` ferma le letture per tutta la durata del commit | `fub-features` · `search.rs` `commit` | prestazioni |
@@ -526,7 +523,6 @@ avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0044 | `read_meta` converte un `meta.json` corrotto in `None` con `.ok()`, e la cartella risulta libera | `fub-features` · `versioning.rs:895` | versioning |
 | 0045 | `rebuild_from_store` carica ogni snapshot in memoria solo per calcolarne l'impronta | `fub-features` · `versioning.rs:938` | prestazioni |
 | 0046 | `VersionStore` tiene il proprio `Mutex` attraverso `data_read`/`data_write` | `fub-features` · `versioning.rs` | lock e I/O |
-| 0047 | l'azione `reveal` dell'outline rilegge il documento attivo invece di portarsi dietro il proprio `doc_id` | `fub-features` · `outline.rs:109` | corse |
 | 0048 | `escape_attr` non copre l'apice singolo | `fub-features` · `blocks.rs:299` | rendering |
 | 0049 | `StatsView` dichiara `ContextMask::all()` e rilegge il documento intero a ogni movimento del cursore | `fub-features` · `stats.rs:82` | prestazioni |
 | 0050 | `count` attraversa il testo due volte, su un percorso caldo | `fub-features` · `stats.rs:57` | prestazioni |
@@ -537,11 +533,9 @@ avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0058 | `restore_from_trash` scrive prima di cancellare: un crash in mezzo lascia due copie | `fub-kernel` · `workspace.rs` `restore_from_trash` | cestino |
 | 0059 | `link_rewrite_plan` cerca l'omonimia in `metas` e non in `entries`: gli allegati omonimi sfuggono | `fub-kernel` · `workspace.rs:3352` | anagrafe |
 | 0062 | `backlinks()` torna duplicati quando un documento linka due volte lo stesso target, e il contratto non lo dice | `fub-kernel` · `graph.rs:231` | grafo |
-| 0064 | un `Overflow` su un canale già disconnesso dice «riconcilia» a chi non riceverà mai la conferma | `fub-kernel` · `bus.rs:234` | eventi persi |
 | 0065 | il debouncer del watcher tiene il prestito esclusivo per tutta la raffica **e** per `flush_indexes` | `fub-host` · `watcher.rs:225` | lock e I/O |
 | 0067 | `Arc::get_mut` fallisce con un job in volo e `deactivate` non viene chiamato: nessun assert lo presidia | `fub-host` · `registry.rs:396` | spegnimento |
 | 0068 | `check(_, Naming::New)` accetta gli spazi in testa che `normalized` trasforma in file nascosti | `fub-abi` · `rules/path_policy.rs:286` | regole |
-| 0069 | un panico dentro `workspace.batch()` salta `end_batch` e blocca il dispatch per sempre | `fub-kernel` · `workspace.rs:5044` | eventi persi |
 | 0070 | `prefix_len_ci` confronta i minuscoli code point per code point e sbaglia sulle espansioni (`İ`) | `fub-kernel` · `occurrences.rs:215` | regole |
 | 0071 | `UndoStack::push` usa `Vec::remove(0)` oltre il tetto | `fub-kernel` · `undo.rs:99` | prestazioni |
 | 0072 | `cancel_job` con un `JobId` mai accodato lascia una bandiera orfana in `Flags::live` per sempre | `fub-host` · `runner.rs:135` | spegnimento |
@@ -549,7 +543,6 @@ avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0074 | riaprire un vault già aperto non aggiorna `last_opened`: i recenti restano nell'ordine vecchio | `fub-host` · `session.rs` `open` | registro vault |
 | 0075 | `set_look` con `name: None` non azzera: non c'è modo di tornare al nome della cartella | `fub-host` · `vaults.rs:205` | registro vault |
 | 0077 | `portable_dir` non verifica di essere scrivibile e non ripiega su `~/.config/fub` | `fub-host` · `config.rs:133` | configurazione |
-| 0078 | il thread del ponte esce dal `while let Ok(...)` senza una riga di log | `fub-host` · `bridge.rs:76` | eventi persi |
 | 0079 | `render_link` scrive `data-embed-heading` e ignora `block`: `![[Nota#^b]]` perde l'ancora | `fub-format-markdown` · `render.rs:285` | markdown |
 | 0080 | `write_link` serializza `[[page^b]]` invece di `[[page#^b]]` quando `heading` è `None` | `fub-format-markdown` · `serialize.rs:519` | markdown |
 | 0081 | lo span di un embed include il `!` nel ripiego testuale e non nel ramo comrak | `fub-format-markdown` · `parse.rs:642` | markdown |
@@ -568,7 +561,6 @@ avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0100 | il conto dei lucchetti della 0120 vede solo `fub-host` e `fub-app`: `fub-kernel` ne ha quattordici file, e nessuno li guarda | `fub-kernel`, `fub-features`, `fub-sdk` · `src/` | presidi |
 | 0101 | `EntryStore::store` mette la cache a posto **prima** di scrivere: se la scrittura fallisce, memoria e disco divergono fino alla riapertura | `fub-kernel` · `entries.rs` `EntryStore::store` | stato divergente |
 | 0102 | fra `scrivi_meta` riuscita e `scrivi_index` fallita un `meta.json` resta «viva» sotto un indice «cestinata»: una ricostruzione dai meta risuscita la nota — gemello del 0044 | `fub-features` · `versioning.rs` `applica` | versioning |
-| 0103 | la guardia sui riquadri sta **prima** di `consumaCambioSotto`: l'eco di un documento con un buffer e nessun riquadro non viene consumato mai | `frontend` · `panels/document.ts` `onEvent("document_changed")` | eventi persi |
 | 0104 | `intestazioniSchede` ricostruisce **tutte** le linguette a ogni riconciliazione, e chi ci sta sopra col tab perde il fuoco | `frontend` · `ui/node.ts` `intestazioniSchede` | shell |
 | 0105 | nei casi `select` e `radio` il lettore registrato da `valore` cattura `node` una volta sola e `aggiorna` non lo rilega: un campo riusato legge la forma di ieri — gemello del 0025 | `frontend` · `ui/node.ts` `disegna` | shell |
 | 0106 | il `.speaking()` delle tre irregolari (search, versioning, blocks) è scritto a mano ramo per ramo, e la somma del versioning non la confronta col montaggio nessuno | `fub-host` · `mount.rs` + `tests/i_cataloghi.rs` | presidi |
