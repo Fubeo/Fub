@@ -437,49 +437,6 @@ sbagliato. Otto delle quattordici affermazioni ricevute erano false o già
 risolte in codice, e non stanno qui: la loro smentita sta nel resoconto della
 verifica, non in un elenco di lavoro.
 
-- [ ] **Il conto della coda non torna se il notice arriva mentre si aspetta**
-  (`crates/fub-kernel/src/bus.rs`). In `Subscription::recv` e
-  `recv_timeout`, i rami `self.rx.recv()` e `self.rx.recv_timeout(timeout)`
-  restituiscono il notice **senza passare da `taken`**: solo `try_recv` lo
-  sottrae. La finestra è stretta — ci si arriva quando la coda era vuota al
-  `try_recv` e chi emette la riempie subito dopo — ma il conto sbagliato **non
-  si ripara più**, cresce a ogni passaggio, e arrivato a `BACKLOG_CEILING` il
-  bus comincia a buttare gli eventi ricuperabili di un abbonato che in realtà
-  non è indietro di niente. Il rimedio è di una riga per ramo.
-- [ ] **Il lucchetto esclusivo del watcher tiene dentro il disco**
-  (`crates/fub-host/src/watcher.rs`). Il lotto prende `workspace.write()` e
-  sotto quel lucchetto fa il parse di ogni file cambiato **e** `flush_indexes()`,
-  che scrive gli indici sul disco. Chi legge — ricerca, autocompletamento, il
-  disegno dei pannelli — aspetta la fine di un'I/O che non ha niente a che fare
-  con lui, e su un vault grande la sincronizzazione da fuori si vede come una
-  pausa dell'interfaccia. La regola della [0024](decisions/0024-chi-legge-non-aspetta-chi-legge.md)
-  è esattamente questa, applicata qui: mutare in memoria sotto il lucchetto,
-  rilasciarlo, rendere durevole fuori.
-- [ ] **Un frontmatter che non si serializza sparisce senza dirlo**
-  (`crates/fub-format-markdown/src/serialize.rs`). L'`if let Ok(yaml)` salta il
-  blocco intero quando `to_string` fallisce: il documento si riscrive **senza il
-  suo frontmatter**, e il giro completo modello → sorgente → disco diventa una
-  perdita di dati muta. È il caso in cui il fallimento deve risalire, non
-  essere assorbito. Accanto, e più lieve, `parse_frontmatter`
-  (`crates/fub-format-markdown/src/parse.rs`): uno YAML rotto cade in
-  `Frontmatter::default()` con un `_ =>`, e chi ha sbagliato una virgola nelle
-  proprietà vede le proprietà svanire senza un avviso.
-- [ ] **L'eco del proprio salvataggio si conta troppo tardi**
-  (`frontend/src/panels/document.ts`). `buf.echi += 1` sta **dopo**
-  `await api.writeDocument`, ma l'evento che quell'eco descrive lo emette il
-  kernel *dentro* la scrittura, cioè prima che la promise risolva. Se arriva per
-  primo, `cambioSotto` non trova nessun eco da consumare e classifica
-  `riscrittura`: compare «il file è cambiato sotto di te» per una scrittura
-  nostra, che è esattamente l'avviso a vuoto che quella funzione esiste per non
-  dare. Va incrementato prima di chiamare, e sottratto nei rami di fallimento.
-- [ ] **I campi di testo restano attaccati all'azione del primo disegno**
-  (`frontend/src/ui/node.ts`). `collega` toglie e rimette l'ascoltatore a ogni
-  riconciliazione; `scatta` e il `keydown` dell'Invio no — vengono registrati
-  una volta sola alla costruzione del campo, con l'`ActionRef` catturato nella
-  chiusura. Un `text_input` riusato dal riconciliatore (§2.8) aggiorna il valore
-  e continua a mandare l'azione **vecchia**. Non è un accumulo di ascoltatori,
-  come era stato riferito: è peggio, perché il campo funziona e manda la cosa
-  sbagliata.
 - [ ] **Che il vault avvelenato uccida l'applicazione è una scelta, e non è stata
   fatta** (`crates/fub-app/src/lib.rs`, `crates/fub-host/src/watcher.rs`,
   `crates/fub-host/src/runner.rs`). Il runner scrive `.expect("workspace
@@ -513,7 +470,7 @@ verifica, non in un elenco di lavoro.
 - [Corrispondenza fra la numerazione vecchia e questa](roadmap/numerazione.md) —
   i commit e i commenti nel codice nominano i numeri di prima della
   riorganizzazione; lì si traducono.
-- [I verbali delle decisioni chiuse](decisions/README.md) — **centodiciassette** [conta: verbali],
+- [I verbali delle decisioni chiuse](decisions/README.md) — **centodiciannove** [conta: verbali],
   uno per file. Diceva «cinquantasette» quando erano cinquantanove, e il comando
   che lo ricava era già scritto qui accanto senza che nessuno lo eseguisse: dalla
   [0072](decisions/0072-un-numero-si-scrive-accanto-a-come-si-ricava.md) lo esegue
