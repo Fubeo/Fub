@@ -196,7 +196,7 @@ dipende da chi è registrato adesso, e un file diventa una nota il giorno in cui
 qualcuno sa parsarlo.
 
 ### esclusione
-`IgnorePolicy` · [`kernel/ignore.rs:111`](../crates/fub-kernel/src/ignore.rs) · [0110](decisions/0110-la-struttura-non-e-una-preferenza.md)
+`IgnorePolicy` · [`kernel/ignore.rs:149`](../crates/fub-kernel/src/ignore.rs) · [0110](decisions/0110-la-struttura-non-e-una-preferenza.md)
 
 Cosa di una cartella **non** fa parte del vault, e sono **due** cose che non si
 somigliano. La *preferenza* è dato di questo vault e si dichiara — le cartelle
@@ -204,7 +204,12 @@ escluse (`files.excluded-folders`) e se i file nascosti siano documenti
 (`files.show-hidden`). La *struttura* — `.fub/`, `.trash/`, il temporaneo di una
 scrittura — non la dichiara nessuno e nessuna impostazione la rivela: mostrarla
 vorrebbe dire indicizzare l'indice e riesumare il cestino. Le due porte che la
-chiedono sono la scansione e il watcher, e chiedono alla stessa politica.
+chiedono sono la scansione e il watcher, e chiedono alla stessa politica. Un
+nome dichiarato e un nome che arriva dal disco si confrontano per **chiave**
+(`resolution_key`, [`abi/rules/path.rs:49`](../crates/fub-abi/src/rules/path.rs))
+e non per byte: la stessa dichiarazione deve escludere la stessa cartella su
+ogni macchina da cui il vault si apre, e `Node_Modules` su macOS è la cartella
+che `node_modules` nomina.
 
 ### finestra di conservazione
 `journal.retention.days` · [`kernel/journal.rs:172`](../crates/fub-kernel/src/journal.rs) · [0103](decisions/0103-un-registro-dice-cosa-e-successo.md)
@@ -264,7 +269,7 @@ ha una [finestra di conservazione](#finestra-di-conservazione) che l'utente
 dichiara e un comando che lo svuota, `vault.clear-journal`.
 
 ### ricongiungimento
-`rejoin_renamed_while_closed` · [`kernel/workspace.rs:5780`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
+`rejoin_renamed_while_closed` · [`kernel/workspace.rs:5790`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
 
 Riconoscere all'apertura una nota **rinominata mentre Fub era chiuso**: sparita
 da un path e ricomparsa sotto un altro con la stessa impronta, quindi la stessa
@@ -424,7 +429,7 @@ rottura deliberata prima del freeze si fa *ritagliandola*, con un commit che la
 tocca e dice perché — così si vede in review.
 
 ### manifest
-`PluginManifest` · [`abi/traits.rs:3701`](../crates/fub-abi/src/traits.rs) · [0013](decisions/0013-elenco-delle-capacita.md)
+`PluginManifest` · [`abi/traits.rs:3779`](../crates/fub-abi/src/traits.rs) · [0013](decisions/0013-elenco-delle-capacita.md)
 
 La carta d'identità di un componente: id, nome, versione dell'ABI dichiarata, e i
 permessi che chiede. Anche una feature nativa ne ha uno, e non per simmetria: se
@@ -552,7 +557,7 @@ accanto al crate che rispecchia, ed è verificato contro di lui a ogni push
 ## Il canale dati
 
 ### canale dati
-`IndexQuery` / `IndexResult` · [`abi/traits.rs:2483`](../crates/fub-abi/src/traits.rs) · [0005](decisions/0005-canale-dati-verso-le-view.md), [0019](decisions/0019-il-canale-dati.md)
+`IndexQuery` / `IndexResult` · [`abi/traits.rs:2561`](../crates/fub-abi/src/traits.rs) · [0005](decisions/0005-canale-dati-verso-le-view.md), [0019](decisions/0019-il-canale-dati.md)
 
 L'unico modo in cui chi disegna chiede dati al kernel: si costruisce una query,
 si ottiene un risultato. Esiste perché una view non deve poter chiamare il
@@ -567,21 +572,21 @@ outline, tag, statistiche — invece che per il testo. È il canale che ha reso 
 pannelli nativi dei `ViewProvider` veri invece che rami privilegiati del kernel.
 
 ### finestra
-`Page` / `Paged<T>` · [`abi/traits.rs:1933`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`Page` / `Paged<T>` · [`abi/traits.rs:1958`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Il modo di chiedere *venti* invece di tutto, con il totale nella risposta.
 `None` resta «tutto», perché chi ha davvero bisogno dell'insieme intero non deve
 inventarsi un tetto; ma senza finestra ogni giro clona il vault.
 
 ### indice
-`IndexProvider` · [`abi/traits.rs:3368`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`IndexProvider` · [`abi/traits.rs:3446`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Chi sa rispondere a una parte delle query. Ce n'è più di uno — il grafo e
 l'anagrafe stanno nel kernel, la ricerca full-text è un provider su tantivy — e
 il canale dati esiste anche per non far sapere a chi chiede quale sia quale.
 
 ### instradamento
-`QueryRoute` · [`abi/traits.rs:3033`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`QueryRoute` · [`abi/traits.rs:3111`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Come il kernel decide **a chi** mandare una query. Si dichiara alla
 registrazione, non si scopre per tentativi: la tabella delle rotte
@@ -589,26 +594,32 @@ registrazione, non si scopre per tentativi: la tabella delle rotte
 sceglierne uno a caso.
 
 ### pianificatore
-`QueryPlan` · [`kernel/index/plan.rs:439`](../crates/fub-kernel/src/index/plan.rs) · [0026](decisions/0026-due-query-insieme.md)
+`QueryPlan` · [`kernel/index/plan.rs:436`](../crates/fub-kernel/src/index/plan.rs) · [0026](decisions/0026-due-query-insieme.md)
 
 Chi decide come eseguire una query che tocca più di un indice. Dalla 0026 può
 mandarne due **insieme**: non è una dichiarazione nel contratto, è una misura —
 la ricerca è passata da 1,0× a 6,8× su otto thread.
 
 ### risultato
-`DocumentMatch` · [`abi/traits.rs:2247`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
+`DocumentMatch` · [`abi/traits.rs:2325`](../crates/fub-abi/src/traits.rs) · [0019](decisions/0019-il-canale-dati.md)
 
 Un documento che risponde a una query, con quello che serve per mostrarlo: il
 punteggio, lo snippet, ciò che ha fatto scattare la corrispondenza. È il tipo su
-cui pesano tre delle voci P0 della [seduta 21](roadmap/21-la-ricerca-predefinita.md).
+cui pesavano tre delle voci di firma della
+[seduta 21](roadmap/21-la-ricerca-predefinita.md): sono state prese prima del
+freeze, e in tutto il repo non resta aperta **nessuna** P0.
 
 ### query di testo
 `TextQuery` · [`abi/query.rs:132`](../crates/fub-abi/src/query.rs) · [0025](decisions/0025-la-ricerca-predefinita.md)
 
 Come si chiede una ricerca full-text: il testo, il modo, i campi. La 0025 ha
 stabilito che la ricerca di Fub è **built-in e di classe *omnisearch***, e da
-lì viene tutto ciò che a questo record ancora manca — tolleranza ai refusi,
-prefisso mentre si digita, ricerca dentro la nota aperta.
+lì è venuto ciò che a questo record mancava: `tolerance` — un'intenzione
+(`Exact`/`Typos`), mai una distanza di edit — e `partial_last_term` per il
+prefisso mentre si digita ([0050](decisions/0050-cosa-si-chiede-a-una-ricerca.md)),
+e le occorrenze dentro la nota aperta
+([0049](decisions/0049-una-posizione-dentro-un-documento.md)). Il fuzzy vero
+resta lavoro di provider, e non scade.
 
 ---
 
@@ -855,17 +866,30 @@ kernel — ed è la prova che il canale dati basta.
 ## Il metodo
 
 ### buco dichiarato
-— · [architecture/plugin-boundary.md](architecture/plugin-boundary.md) · [0064](decisions/0064-il-supporto-sta-sotto.md), [0104](decisions/0104-la-superficie-di-scrittura-si-presta.md), [0106](decisions/0106-un-formato-si-presenta.md), [0109](decisions/0109-un-conteggio-che-non-si-sa-non-e-un-nome-solo.md)
+— · [architecture/plugin-boundary.md](architecture/plugin-boundary.md) · [0064](decisions/0064-il-supporto-sta-sotto.md), [0069](decisions/0069-cosa-sa-dire-un-abbonamento.md), [0104](decisions/0104-la-superficie-di-scrittura-si-presta.md), [0106](decisions/0106-un-formato-si-presenta.md), [0109](decisions/0109-un-conteggio-che-non-si-sa-non-e-un-nome-solo.md), [0112](decisions/0112-un-e2e-contro-un-host-finto-prova-il-cablaggio.md), [0113](decisions/0113-il-banco-conta-le-operazioni.md)
 
 Un fatto sulla forma del contratto che chi legge dedurrebbe **al contrario**,
 scritto nel posto in cui ci si inciampa mentre ci si chiede se una cosa si può —
 non in fondo a un verbale e non come casella da spuntare. Non entra in nessun
-totale e non è lavoro rimandato: è ciò che si sarebbe scoperto dopo. Sono
-**quattro**: `plugin_data_dir` (0064), la superficie di scrittura (0104), il
-formato su disco che nasce senza costante nominata e senza riga in tabella
-(0106), e ciò che di Windows da qui non si può provare (0109) — questa riga
-diceva «due» mentre erano tre, che è precisamente il difetto per cui i totali si
-riscrivono a ogni chiusura.
+totale e non è lavoro rimandato: è ciò che si sarebbe scoperto dopo.
+
+Sono **sette** [conta: buchi-dichiarati]: `plugin_data_dir`, che consegna a un
+provider nativo una cartella vera (0064); «su task completato» che non ha un
+campo nel modello, quindi in `DocChange` non si può nominare (0069); la
+superficie di scrittura di un terzo, che non è vietata ma non è attrezzata
+(0104); il formato su disco che nasce senza costante nominata e senza riga in
+tabella (0106); ciò che di Windows da qui non si può provare (0109); che il
+ponte Tauri serializzi davvero questi record e che la webview li disegni (0112);
+e il rapporto fra due tempi, che nessun conto di operazioni sa sostituire
+(0113).
+
+Il numero ha una storia sua, ed è la ragione per cui adesso porta un conto
+accanto: questa riga ha detto «due» mentre erano tre e poi «quattro» mentre
+erano sei, cioè è rimasta indietro **tre volte** — e la serie che i verbali si
+timbrano a vicenda (*n. 5* nella 0112, *n. 6* nella 0113) è l'ordinale dei soli
+buchi numerati, non dell'inventario: la 0069 ne aveva dichiarato uno prima che
+la numerazione esistesse, e nessun consuntivo l'aveva raccolto. Un verbale non
+si riscrive, quindi il posto dove il conto torna è questo.
 
 ### giro
 — · [todo.md](todo.md) · —

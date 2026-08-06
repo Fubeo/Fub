@@ -59,10 +59,19 @@ const vaultPathEl = $("#vault-path");
 const paletteHost = {
   onEffect: applyIntent,
   notify,
-  // Dal canale dati (§14.4): la palette cerca fra tutte le note, quindi la
-  // lista resta intera — è la porta che cambia, non la domanda.
+  // Dal canale dati (§14.4), **con una finestra** (§2.9). Questi path
+  // riempiono un `<datalist>`, cioè dei suggerimenti sopra un campo che resta
+  // libero: chiedere l'anagrafe intera per proporne una manciata mandava
+  // attraverso il ponte tutto il vault e creava un `<option>` per documento a
+  // ogni apertura del pannello. Un suggerimento troncato non toglie niente a
+  // chi scrive il path per intero.
+  //
+  // La forma giusta a regime è un'altra, ed è già scritta altrove: chiedere per
+  // prefisso mentre si scrive, cioè `noteDalNome` (0082, 0083 — «le superfici
+  // che propongono dei nomi fanno *la stessa* domanda»). Cablarla qui vuol dire
+  // dare alla palette un campo che ascolta, che è la casella residua.
   listDocuments: () =>
-    vociDelVault("document")
+    vociDelVault({ offset: 0, limit: 200 }, "document")
       .then((page) => page.items.map((e) => e.id))
       .catch(() => []),
 };
@@ -354,7 +363,14 @@ async function avvisaSeNessunoGuarda(): Promise<void> {
 // cosa è successo mentre succede, la barra dice perché quella finestra è a metà
 // anche a chi la guarda un minuto dopo — che è la stessa coppia «una volta /
 // finché non è riparato» dello stato di salvataggio.
-init().catch((e) => {
+//
+// **L'avvio si esporta** (§17.2): non perché qualcuno lo attenda in produzione
+// — in produzione questo è l'ultimo file che viene eseguito, e non c'è nessuno
+// dopo — ma perché senza questa riga l'avvio non è *osservabile*. Un E2E che
+// non può aspettare la fine del montaggio deve dormire un tempo a caso e
+// sperare, cioè diventa un presidio che ogni tanto passa; e questa è l'unica
+// promessa che la shell fa sul proprio boot. Chi la esporta la dichiara.
+export const avvio: Promise<void> = init().catch((e) => {
   const reason = errorText(e);
   notify(t("app.start_failed", { reason }), "guasto");
   vaultPathEl.textContent = t("app.start_failed", { reason });

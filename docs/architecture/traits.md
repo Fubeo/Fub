@@ -166,7 +166,8 @@ un mondo che non importa `host-vault-write` non ha quella funzione da chiamare.
 
 ```rust
 // La somma, e le sue parti (le firme sono quelle di prima).
-pub trait ReadApi: VaultRead + DataRead + HostQuery + HostEnv {}
+pub trait ReadApi: VaultRead + DataRead + HostQuery + HostEnv
+    + SettingsRead + ViewStateRead + TransferRead {}
 pub trait HostApi:
     ReadApi + VaultWrite + VaultStructure + DataWrite + HostEvents + HostCommands + HostServices
     + HostNetwork + SettingsRead + SettingsWrite + ViewStateRead + ViewStateWrite {}
@@ -174,7 +175,7 @@ pub trait HostApi:
 pub trait VaultRead: Send + Sync {
     fn read_document(&self, id: &DocId) -> Result<String, PluginError>;
     // il documento intero (chi ce l'ha in mano) …
-    fn write_document(&mut self, id: &DocId, source: &str, base: Option<Revision>)
+    fn write_document(&mut self, id: &DocId, source: &str, base: WriteBase)
         -> Result<Revision, PluginError>;
     // … e un pezzo solo, sopra la revisione su cui è stato calcolato
     fn document_revision(&self, id: &DocId) -> Result<Revision, PluginError>;
@@ -211,7 +212,7 @@ pub trait VaultRead: Send + Sync {
     fn run_command(&mut self, command: &str, args: serde_json::Value)
         -> Result<CommandOutcome, PluginError>;
     // tornare indietro: la pila è del kernel ([decisione 0045](../decisions/0045-l-undo-ha-due-pile.md), §13.3)
-    fn undo_last(&mut self) -> Result<Option<Text>, PluginError>;
+    fn undo_last(&mut self) -> Result<Option<Undone>, PluginError>;
     // chiamare un altro plugin ([decisione 0021](../decisions/0021-il-confine.md), §7.5)
     fn call_service(&mut self, service: &str, method: &str, args: serde_json::Value)
         -> Result<serde_json::Value, PluginError>;
@@ -547,8 +548,8 @@ sequenceDiagram
 | `UndoStack` | [undo.rs:73](../../crates/fub-kernel/src/undo.rs) | `Vec<Entry>` più una bandiera `replaying`; tetto a cento voci, perché una voce porta dentro il testo sostituito |
 | `undo::Entry` | [undo.rs:66](../../crates/fub-kernel/src/undo.rs) | la voce **e il conto dell'operazione**: i due arrivano dallo stesso esito e si separano una riga dopo, quindi o si appaiano lì o non si appaiano più (§23.14) |
 | `Undo` / `UndoStep` | [command.rs:712](../../crates/fub-abi/src/command.rs) | i passi **nell'ordine in cui vanno eseguiti**, che è il contrario di come sono successi |
-| dove si spinge | [workspace.rs:4391](../../crates/fub-kernel/src/workspace.rs) | due condizioni: modo `Apply`, e pila dei comandi vuota |
-| `undo_last` | [workspace.rs:4433](../../crates/fub-kernel/src/workspace.rs) | pop, replay, un lotto solo — e **quattro** risposte, non due: intero, a metà, per niente (che resta un `Err`), niente da annullare |
+| dove si spinge | [workspace.rs:4401](../../crates/fub-kernel/src/workspace.rs) | due condizioni: modo `Apply`, e pila dei comandi vuota |
+| `undo_last` | [workspace.rs:4443](../../crates/fub-kernel/src/workspace.rs) | pop, replay, un lotto solo — e **quattro** risposte, non due: intero, a metà, per niente (che resta un `Err`), niente da annullare |
 | `Partial` / `Failure` | [command.rs:605](../../crates/fub-abi/src/command.rs) | di N cose quante e quali; i guasti uno per uno col `PluginError` intero, perché la specie dice se ha senso riprovare |
 | `Undone` | [command.rs:822](../../crates/fub-abi/src/command.rs) | l'etichetta e i **due** conti: `operation` (era già a metà) e `replay` (l'annullamento si è fermato) |
 | `vault.undo` | [commands.rs:88](../../crates/fub-features/src/commands.rs) | un comando come gli altri, su `Mod-Alt-z` perché `Mod-z` è dell'editor |
@@ -720,9 +721,15 @@ normale disgiuntiva esprime ogni combinazione booleana.
 **La finestra è nella domanda.** `Page { offset, limit }` sta nella query e
 `Paged<T> { items, offset, total }` nella risposta: `None` al posto della `Page`
 significa "tutto", e `total` è il conteggio *prima* della finestra — senza, chi
-disegna non sa se esiste una pagina dopo. Chi sa paginare alla sorgente lo fa
-(tantivy usa `offset`/`limit` del collector e un `Count` per il totale); chi
-risponde da una mappa in memoria ritaglia con `Paged::window`. L'unica risposta
+disegna non sa se esiste una pagina dopo. Le famiglie che chiedono una finestra
+sono **nove** [conta: famiglie-paginate], e le strade sono **tre**, e quale sia
+percorsa è un fatto che il banco del §17.1 misura invece di una promessa
+([0113](../decisions/0113-il-banco-conta-le-operazioni.md)): chi sa paginare
+alla sorgente lo fa (tantivy usa `offset`/`limit` del collector e un `Count` per
+il totale); chi ha un iteratore e un filtro conta con `Paged::from_source` e
+costruisce **solo la finestra**; chi deve **ordinare** o **aggregare** prima di
+tagliare non può fare altro che ritagliare in memoria con `Paged::window`, e lì
+la linearità non è uno spreco — è la domanda. L'unica risposta
 senza finestra è `Outline`: cresce con **un** documento, non col vault. Al
 confine WIT i generici non esistono, e ogni istanza è un record a sé
 (`backlinks-page`, `documents-page`, …). Anche `HostApi::list_documents` ha la
@@ -872,12 +879,13 @@ sequenceDiagram
 | Riquadro | Dove | Cosa fa qui |
 |---|---|---|
 | `Workspace::query_index` | [workspace.rs:368](../../crates/fub-kernel/src/workspace.rs) | l'unico ingresso: una riga, che gira agli indici |
-| `plan::run` | [plan.rs:54](../../crates/fub-kernel/src/index/plan.rs) | proprietario → pushdown → ricomposizione, in quest'ordine |
-| `sole_evaluator` | [plan.rs:340](../../crates/fub-kernel/src/index/plan.rs) | l'intersezione dei valutatori di tutte le foglie: se è una sola, la clausola scende intera |
+| `plan::run` | [plan.rs:56](../../crates/fub-kernel/src/index/plan.rs) | proprietario → pushdown → ricomposizione, in quest'ordine |
+| `sole_evaluator` | [plan.rs:337](../../crates/fub-kernel/src/index/plan.rs) | l'intersezione dei valutatori di tutte le foglie: se è una sola, la clausola scende intera |
 | `RouteTable` | [routing.rs:57](../../crates/fub-kernel/src/index/routing.rs) | chi ha dichiarato cosa al montaggio; `declare` è tutto-o-niente |
-| `CoreIndex` | [core.rs:119](../../crates/fub-kernel/src/index/core.rs) | tredici famiglie e quattro foglie — e **non** `Text`, che è l'assenza da cui nasce questo caso |
+| `CoreIndex` | [core.rs:120](../../crates/fub-kernel/src/index/core.rs) | tredici famiglie e quattro foglie — e **non** `Text`, che è l'assenza da cui nasce questo caso |
 | `Matches::and` | [query.rs:389](../../crates/fub-abi/src/query.rs) | la fusione; `QueryEvaluator` ha una implementazione sola, quella del contratto |
 | `properties::finish` | [properties.rs:237](../../crates/fub-abi/src/rules/properties.rs) | ordine, colonne e finestra, in coda e per tutti: rompe la parità per `DocId` o la paginazione ripete righe |
+| `CoreIndex::finish_documents` | [core.rs:470](../../crates/fub-kernel/src/index/core.rs) | l'unico punto da cui il kernel chiama quella coda: ci mette i formati di data che il vault dichiara ([0108](../decisions/0108-una-data-la-dichiara-chi-possiede-il-vault.md)) e dove si legge il frontmatter. Erano due punti, e il secondo poteva ordinare le date come testo mentre il primo le ordinava per giorno, sulla **stessa** domanda |
 
 **Le due chiamate sono in fila, non insieme.** Il kernel non parallelizza una
 query per conto proprio, ed è una decisione e non un debito: la concorrenza gliela
@@ -903,7 +911,7 @@ segue gli estratti: arriva già dal primo giro, perché serve a ordinare — e
 ordinare è ciò che si fa prima di sapere quale pagina resta.
 
 Il passo che il disegno non mostra sta dentro le frecce 6 e 8: `resolve_for`
-([plan.rs:246](../../crates/fub-kernel/src/index/plan.rs)) riscrive ogni
+([plan.rs:373](../../crates/fub-kernel/src/index/plan.rs)) riscrive ogni
 letterale che il destinatario **non** sa valutare in un `QueryPredicate::Docs`
 già risolto. È il motivo per cui una foglia sola può arrivare a un indice che
 della domanda originale conosceva metà.
@@ -1127,13 +1135,18 @@ Il capitolo 17 di FEATURES è ~120 voci: o ognuna è un provider, o il capitolo 
 *è* l'app. Quattro decisioni stanno nella forma dei tipi, e valgono per tutte e
 centoventi.
 
-- **Il confine è di byte, non di path.** `ImportSource { name, media_type, bytes }`
+- **Il confine è di byte, non di path.** `ImportSource { name, media_type, content }`
   arriva **già letta**; `ExportReport { artifacts, log }` esce come
-  `ExportArtifact { path, media_type, bytes }`, dove `path` è il posto *dentro
+  `ExportArtifact { path, media_type, content }`, dove `path` è il posto *dentro
   l'esito*. Chi apre il dialogo di sistema e chi posa i byte è l'host. È ciò che
-  rende import ed export esprimibili **senza** una capacità filesystem. Prezzo
-  dichiarato: sorgente e artefatti stanno in memoria — lo streaming è additivo,
-  un `path: String` non lo sarebbe.
+  rende import ed export esprimibili **senza** una capacità filesystem. Il prezzo
+  che questa riga dichiarava — *sorgente e artefatti stanno in memoria* — l'ha
+  tolto la [decisione 0102](../decisions/0102-i-byte-non-stanno-nel-record.md):
+  `content` è un `SourceContent`/`ArtifactContent`, cioè i byte **o** una chiave
+  che l'host risolve, e la lettura è **posizionale** perché la directory di un
+  archivio sta in fondo. Restare in memoria è ancora il caso comune, e adesso è
+  una scelta dichiarata invece dell'unica strada; un `path: String` resta ciò
+  che non entra.
 - **Il piano è il rapporto di una prova a vuoto.** Niente `MigrationPlan` gemello
   di `ImportReport`: c'è `ImportMode { Preview, Apply }`, e in `Preview` lo stesso
   import restituisce lo stesso rapporto senza scrivere. Due tipi che dicono la
@@ -1294,7 +1307,7 @@ materializza in `crates/fub-abi/wit/fub/*.wit` + test abi↔WIT.
 | `Actor` | `variant { user, watcher, kernel, plugin(actor-plugin) }` — il payload è un record col solo `id` |
 | `BatchId` | `type batch-id = u64` — sul confine JSON è una **stringa** (regola di `fub_abi::ipc`), come `job-id` |
 | `TransferNote`/`NoteLevel` | `record` / `enum` (interface `transfer`: due interfacce le condividono, quindi il tipo sta in una terza) |
-| `ImportSource`/`ImportRequest`/`ImportedDocument`/`ImportReport` | `record` (interface `importer`); `bytes: list<u8>` — nessun campo porta un percorso |
+| `ImportSource`/`ImportRequest`/`ImportedDocument`/`ImportReport` | `record` (interface `importer`); `content: source-content` — byte o una chiave che l'host risolve ([0102](../decisions/0102-i-byte-non-stanno-nel-record.md)), e nessun campo porta un percorso |
 | `ImportMode`/`ConflictPolicy` | `enum` |
 | `ImportOutcome` | `variant` (solo `failed` porta un payload) |
 | `ExportTarget`/`ExportRequest`/`ExportArtifact`/`ExportReport` | `record` (interface `exporter`) |

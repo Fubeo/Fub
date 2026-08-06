@@ -44,9 +44,10 @@ use fub_abi::query::{
 use fub_abi::rules::properties;
 use fub_abi::settings::SettingValue;
 use fub_abi::traits::{
-    DocPosition, DraftInfo, EntryKind, FolderScope, HostApi, IndexLoss, IndexProvider, IndexQuery,
-    IndexResult, IndexingState, JobId, JobProgress, JobStatus, LinkDirection, Paged, PredicateKind,
-    QueryKind, QueryRoute, ResolvedRef, VaultEntry, VaultFolder, VaultStatus,
+    DocPosition, DocumentMatch, DraftInfo, EntryKind, FolderScope, HostApi, IndexLoss,
+    IndexProvider, IndexQuery, IndexResult, IndexingState, JobId, JobProgress, JobStatus,
+    LinkDirection, Page, Paged, PredicateKind, PropertySelect, PropertySort, QueryKind, QueryRoute,
+    ResolvedRef, VaultEntry, VaultFolder, VaultStatus,
 };
 use fub_abi::PluginError;
 
@@ -447,6 +448,35 @@ impl CoreIndex {
                 _ => None,
             });
         crate::properties::date_formats(declared.as_deref())
+    }
+
+    /// La **coda** di una risposta `Documents`, con dentro le due cose che il
+    /// kernel sa e [`properties::finish`] no: i formati che il vault dichiara e
+    /// dove si legge il frontmatter.
+    ///
+    /// Esiste perché i chiamanti sono **due** — questo indice quando la domanda
+    /// gli arriva intera, e il pianificatore quando la ricompone — e ognuno dei
+    /// due passava i formati per conto suo. Due siti che devono passare lo
+    /// stesso valore sono un sito che prima o poi passa l'altro: chi ricompone
+    /// avrebbe ordinato le date come testo mentre chi risponde intero le
+    /// ordinava per istante, sulla **stessa** domanda, e nessuno avrebbe
+    /// confrontato le due risposte perché non si vedono fra loro. Con la coda
+    /// qui, il terzo chiamante eredita la dichiarazione senza saperla.
+    ///
+    /// I punti da cui il kernel monta quella coda a mano sono
+    /// **uno** [conta: code-delle-documents-nel-kernel], ed è un conto e non un
+    /// test perché nessun test può vedere una rotta che ancora non esiste, e il
+    /// compilatore non sa distinguere un `&DateFormats` giusto da uno sbagliato.
+    pub(crate) fn finish_documents(
+        &self,
+        matches: Matches,
+        sort: Option<&PropertySort>,
+        select: &PropertySelect,
+        page: Option<Page>,
+    ) -> Paged<DocumentMatch> {
+        properties::finish(matches, sort, select, page, &self.date_formats(), |id| {
+            self.frontmatter(id)
+        })
     }
 
     pub(crate) fn new(
@@ -938,13 +968,11 @@ impl IndexProvider for CoreIndex {
                 excerpts: _,
             } => {
                 let matches = self.expr(&matching)?;
-                Ok(IndexResult::Documents(properties::finish(
+                Ok(IndexResult::Documents(self.finish_documents(
                     matches,
                     sort.as_ref(),
                     &select,
                     page,
-                    &self.date_formats(),
-                    |id| self.frontmatter(id),
                 )))
             }
             IndexQuery::Backlinks { target, page } => Ok(IndexResult::Backlinks(Paged::window(
@@ -1022,6 +1050,15 @@ impl IndexProvider for CoreIndex {
             }
             IndexQuery::Drafts { page } => {
                 let drafts = self.drafts.read();
+                // **Qui `Paged::from_source` non guadagna niente**, ed è un
+                // fatto misurato dal banco del §17.1 (decisione 0113) e non una
+                // scelta di comodo: la linearità di questa famiglia sta *a
+                // monte*, in `drafts.read()`, che apre e deserializza ogni
+                // bozza del disco prima che questa riga cominci; e il `map` qui
+                // sotto **sposta** il testo invece di copiarlo, quindi
+                // costruirlo fuori dalla finestra non alloca. Chi volesse
+                // rendere costante il prezzo di questa pagina deve paginare la
+                // lettura, che è un'altra cosa e sta dall'altra parte.
                 let items = drafts
                     .drafts
                     .into_iter()
@@ -1052,17 +1089,20 @@ impl IndexProvider for CoreIndex {
                 of_kind,
                 within,
                 page,
-            } => Ok(IndexResult::Entries(Paged::window(
+            } => Ok(IndexResult::Entries(Paged::from_source(
                 self.entries
                     .values()
                     .filter(|e| of_kind.is_none_or(|k| e.kind == k))
                     .filter(|e| match &within {
                         Some(scope) => in_folder(&e.id, &scope.path, scope.descendants),
                         None => true,
-                    })
-                    .cloned()
-                    .collect(),
+                    }),
                 page,
+                // La clonazione è **qui dentro** e non un `.cloned()` sulla
+                // catena: il filtro cammina l'anagrafe intera per dire quanti
+                // sono, ma una `VaultEntry` la si copia solo se sta nella
+                // finestra.
+                VaultEntry::clone,
             ))),
             IndexQuery::Folders { under, page } => Ok(IndexResult::Folders(Paged::window(
                 self.folders_under(under.as_ref()),

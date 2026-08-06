@@ -135,8 +135,11 @@ aggira con una parola.
 Il presidio è `host/no-tauri-outside-host.test.ts`, che legge i sorgenti con
 `import.meta.glob` e fallisce nominando il file colpevole. Non è una regola di
 stile: è il prerequisito del PWA (26.3), del mobile (26.2) e degli e2e della
-shell ([§17.2](../roadmap/17-presidi-che-restano.md)), che girano contro un host
-finto — e prima bastava **una riga** in `main.ts` per perderlo.
+shell, che girano contro un host finto — e prima bastava **una riga** in
+`main.ts` per perderlo. Gli e2e adesso ci sono
+([0112](../decisions/0112-un-e2e-contro-un-host-finto-prova-il-cablaggio.md)): la
+shell si monta intera contro `host/finto.ts`, che il compilatore tiene fermo a
+essere un modulo intero (`typeof import("./ipc")`) e non un pezzo di modulo.
 
 Per la stessa ragione `host/ipc.ts` dichiara il ritorno del canale eventi come
 `() => void` invece che `UnlistenFn`, e `tsconfig.json` non ha i tipi di Node: la
@@ -279,11 +282,11 @@ sequenceDiagram
 
 | Pezzo | Dove | Numero |
 |---|---|---|
-| debounce del rilevatore | [watcher.rs:151](../../crates/fub-host/src/watcher.rs) | **300 ms** |
+| debounce del rilevatore | [watcher.rs:179](../../crates/fub-host/src/watcher.rs) | **300 ms** |
 | tetto della coda di un iscritto | [bus.rs:51](../../crates/fub-kernel/src/bus.rs) | **1024** notice |
-| budget di un drenaggio | [dispatcher.rs:44](../../crates/fub-kernel/src/dispatcher.rs) | **1024** consegne |
-| tetto della raffica del ponte | [bridge.rs:61](../../crates/fub-host/src/bridge.rs) | **128** notice |
-| chi timbra l'origine | [dispatcher.rs:157](../../crates/fub-kernel/src/dispatcher.rs) | un punto solo |
+| budget di un drenaggio | [dispatcher.rs:64](../../crates/fub-kernel/src/dispatcher.rs) | **1024** consegne |
+| tetto della raffica del ponte | [bridge.rs:64](../../crates/fub-host/src/bridge.rs) | **128** notice |
+| chi timbra l'origine | [dispatcher.rs:273](../../crates/fub-kernel/src/dispatcher.rs) | un punto solo |
 | chi decide cosa è sacrificabile | [event.rs `is_recoverable`](../../crates/fub-abi/src/event.rs) | un punto solo, nel contratto |
 | chi decide se un pannello è invecchiato | [panel-host.ts:186](../../frontend/src/ui/panel-host.ts) via [rules/mirrored.ts](../../frontend/src/rules/mirrored.ts) | la gemella di `mask_wants` del kernel |
 
