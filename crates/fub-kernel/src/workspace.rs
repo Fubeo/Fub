@@ -60,7 +60,7 @@ use fub_abi::custom::{CustomRenderer, SyntaxForm, SyntaxRule};
 use fub_abi::edit::{EditReport, EditRequest, Revision, TextEdit, WriteBase};
 use fub_abi::format::{DocumentFormat, DocumentSource, RenderOptions};
 use fub_abi::locale::Locale;
-use fub_abi::model::{heading_matches, DocId, DocumentModel, LinkTarget, Span};
+use fub_abi::model::{canonical_anchor, heading_matches, DocId, DocumentModel, LinkTarget, Span};
 use fub_abi::session::ViewContext;
 use fub_abi::settings::{
     SettingEntry, SettingKind, SettingScope, SettingSource, SettingSpec, SettingValue,
@@ -1618,7 +1618,13 @@ impl Workspace {
         while !indicizzazione.finita() {
             self.index_batch(&mut indicizzazione);
         }
-        Ok(self.finish_index(indicizzazione))
+        let apertura = self.finish_index(indicizzazione);
+        // La raccolta sta fuori da `finish_index` perché vuole `&self` e non
+        // `&mut` (vedi il suo doc); qui la si rifà subito, come prima, perché
+        // `reindex` è il giro sincrono e chi lo chiama ha già il prestito in
+        // mano — non c'è nessuno da non far aspettare.
+        self.collect_doc_data();
+        Ok(apertura)
     }
 
     /// **La prima fase dell'apertura** (§15.7): guarda cosa c'è, e basta.
@@ -1972,12 +1978,13 @@ impl Workspace {
         if !apertura.interrotta {
             self.sospesi_dal_dubbio = self.rejoin_renamed_while_closed();
         }
-        // La raccolta dello stato per-documento (§13.2) passa di qui e non da
-        // un evento: la cancellazione definitiva si può perdere — svuotare il
-        // cestino ad app chiusa non lo annuncia nessuno — mentre un giro sul
-        // disco no. È il momento giusto perché l'anagrafe è appena stata
-        // ricostruita, cioè è al suo massimo di verità.
-        self.collect_doc_data();
+        // **La raccolta dello stato per-documento non è qui**, ed è l'unica riga
+        // di questa funzione che sta altrove apposta: la fa
+        // [`collect_doc_data`](Workspace::collect_doc_data), che prende `&self`,
+        // e chi ha i thread la chiama sotto il prestito **condiviso**. Il perché
+        // sta là sopra; qui resta il quando — subito dopo, e dopo il
+        // ricongiungimento, che è la riga con cui la raccolta non cancella ciò
+        // che è appena stato riconosciuto.
         self.store_entries();
 
         self.as_actor(Actor::Kernel, |ws| {
@@ -3684,8 +3691,9 @@ impl Workspace {
         )?)
     }
 
-    /// Rende il contenuto di un embed `![[page#heading]]`: risolve la pagina
-    /// e rende l'intero documento, o la sola sezione del heading richiesto.
+    /// Rende il contenuto di un embed `![[page#heading]]` o `![[page#^blocco]]`:
+    /// risolve la pagina e rende l'intero documento, o la sola sezione del
+    /// heading richiesto, o il solo blocco che porta quell'ancora.
     ///
     /// È il pezzo kernel della **transclusion**: `render_html` dei provider
     /// resta una funzione pura per-documento (emette solo un placeholder per
@@ -3693,10 +3701,20 @@ impl Workspace {
     /// innesta l'HTML nel placeholder. Ricorsione, profondità massima e cicli
     /// sono gestiti dal chiamante, che conosce la catena di embed corrente
     /// (vedi `docs/architecture/ui-protocol.md`).
+    ///
+    /// # Chi vince fra i due, e perché non è una scelta di comodo
+    ///
+    /// Un `LinkTarget::Wiki` può portarli tutti e due, e allora **vince il
+    /// blocco**: un'ancora di blocco è unica nel documento — è la chiave con cui
+    /// [`canonical_anchor`] la risolve — mentre un heading nomina un intervallo
+    /// che la contiene. Chiedere «la sezione X, e dentro il blocco b» e
+    /// chiedere «il blocco b» sono la stessa domanda, e la seconda si risponde
+    /// senza guardare la prima.
     pub fn render_embed(
         &self,
         page: &str,
         heading: Option<&str>,
+        block: Option<&str>,
     ) -> Result<(DocId, RenderedDocument)> {
         let id = self
             .resolve_link(page)
@@ -3708,12 +3726,14 @@ impl Workspace {
         let model = self.docs.parse_from_disk(&id)?;
         let provider = self.docs.provider_for(&id)?;
         let opts = RenderOptions::preview();
-        let model = match heading {
-            None => model,
-            Some(h) => {
-                section_of(&model, h).ok_or_else(|| KernelError::NotFound(format!("{id}#{h}")))?
-            }
-        };
+        let model =
+            match (block, heading) {
+                (Some(b), _) => block_of(&model, b)
+                    .ok_or_else(|| KernelError::NotFound(format!("{id}#^{b}")))?,
+                (None, Some(h)) => section_of(&model, h)
+                    .ok_or_else(|| KernelError::NotFound(format!("{id}#{h}")))?,
+                (None, None) => model,
+            };
         // Anche un embed passa dai renderer: un diagramma dentro una nota
         // trascluso resta un diagramma. Gli slot delle parti sono numerati
         // dentro QUESTA composizione, e il frontend li monta dentro il
@@ -5917,7 +5937,35 @@ impl Workspace {
         }
     }
 
-    fn collect_doc_data(&mut self) -> usize {
+    /// **Toglie lo spazio per-documento delle note che non ci sono più** (§13.2),
+    /// e dice quante ne ha tolte.
+    ///
+    /// Passa di qui e non da un evento: la cancellazione definitiva si può
+    /// perdere — svuotare il cestino ad app chiusa non lo annuncia nessuno —
+    /// mentre un giro sul disco no. Il momento giusto è subito dopo
+    /// [`finish_index`](Workspace::finish_index), quando l'anagrafe è appena
+    /// stata ricostruita ed è al suo massimo di verità.
+    ///
+    /// # Perché prende `&self`, e perché non basta che lo prenda
+    ///
+    /// Perché non tocca il workspace: guarda l'anagrafe, cammina il disco degli
+    /// spazi dati e toglie cartelle. Stava dentro `finish_index`, cioè dentro il
+    /// prestito **esclusivo**, e su un vault con una storia per nota quel giro è
+    /// un `readdir` più uno `stat` per documento — più il cestino, che si legge
+    /// per intero. Chi disegna il vault appena aperto lo aspettava tutto.
+    ///
+    /// Il prestito **condiviso** non è solo più corto: è l'unico che tiene in
+    /// piedi ciò che questa funzione decide. «Questo documento non c'è più» si
+    /// legge dall'anagrafe e si esegue cancellando, e fra le due cose nessuno
+    /// deve poter far tornare quel documento — se no si cancella lo spazio di una
+    /// nota viva. Chiunque lo farebbe vuole `&mut`, quindi il prestito condiviso
+    /// lo esclude: la finestra fra il giudizio e la cancellazione non esiste,
+    /// senza che serva un piano da invalidare (0119).
+    ///
+    /// **Chi la chiama**: [`reindex`](Workspace::reindex) per il giro sincrono,
+    /// il runner di `fub-host` per l'apertura a fasi, e `vault.repair`. Che il
+    /// secondo non se la dimentichi lo guarda un banco, non questa riga.
+    pub fn collect_doc_data(&self) -> usize {
         // **Una raccolta si fa su un'anagrafe che si dichiara completa, o non si
         // fa** (§23.1). È la stessa riga con cui `finish_index` non riconcilia
         // un'indicizzazione interrotta, applicata al suo vicino di tre righe
@@ -6342,6 +6390,37 @@ fn section_of(model: &DocumentModel, heading: &str) -> Option<DocumentModel> {
         .cloned()
         .collect();
     Some(section)
+}
+
+/// Sottomodello con il solo blocco che porta l'ancora `^id`.
+///
+/// Il ritaglio si legge dalla tabella piatta `anchors` e non dal campo `anchor`
+/// dei blocchi, e la ragione sta scritta nel contratto accanto ad
+/// [`fub_abi::model::Anchor`]: quel campo porta lo **slug generato** per un
+/// heading, non l'id che l'utente ha scritto, mentre `anchors.span` è *«il
+/// blocco intero, cioè ciò che un embed di blocco ritaglia»*. Cioè: la risposta
+/// era già scritta nel modello, e mancava solo chi la chiedesse.
+///
+/// Chi matcha è [`canonical_anchor`], la stessa regola con cui il grafo risolve
+/// un `[[Nota#^blocco]]`: un embed che trovasse un blocco diverso da quello che
+/// il link apre sarebbe la stessa scritta che mostra due cose.
+fn block_of(model: &DocumentModel, block: &str) -> Option<DocumentModel> {
+    let voluto = canonical_anchor(block);
+    let ancora = model.anchors.iter().find(|a| a.id == voluto)?;
+    let mut ritaglio = DocumentModel::empty(model.id.clone());
+    ritaglio.body = model
+        .body
+        .iter()
+        .filter(|b| {
+            let s = b.span().start;
+            s >= ancora.span.start && s < ancora.span.end.max(ancora.span.start + 1)
+        })
+        .cloned()
+        .collect();
+    // Un'ancora che non ritaglia niente è un'ancora che non c'è: rispondere con
+    // un documento vuoto vorrebbe dire mostrare il nulla invece di dire che il
+    // bersaglio non si è trovato.
+    (!ritaglio.body.is_empty()).then_some(ritaglio)
 }
 
 /// **Un lotto aperto è un prestito, e si chiude cadendo.**
