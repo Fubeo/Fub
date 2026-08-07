@@ -310,6 +310,24 @@ struct Meta {
     deleted_at: Option<u64>,
 }
 
+/// Che cosa una cartella dello store **rivendica**, e i due modi diversi in cui
+/// può non dirlo.
+///
+/// I due modi sono un tipo e non un `Option` perché non vogliono dire la stessa
+/// cosa e nessun chiamante li tratta allo stesso modo: una cartella senza
+/// `meta.json` non è di nessuno, una col `meta.json` illeggibile è di qualcuno
+/// che non sappiamo nominare. Schiacciarli su `None` — un `.ok()` — faceva dire
+/// a [`Inner::dir_per`] «libera» di una cartella piena, e a quel punto la prima
+/// [`scrivi_meta`] ci scriveva sopra il nome di un altro documento.
+enum Rivendicazione {
+    /// Nessun `meta.json`: la cartella non è di nessuno.
+    Nessuna,
+    /// Un `meta.json` c'è e non si legge. **Non** è una cartella libera.
+    Illeggibile,
+    /// La cartella dice di chi è.
+    Di(Meta),
+}
+
 struct Inner {
     docs: BTreeMap<String, DocVersions>,
 }
@@ -630,9 +648,23 @@ impl Inner {
             } else {
                 format!("{base}-{n}")
             };
-            let libera = match read_meta(&nome, host)? {
-                None => true,
-                Some(meta) => meta.doc_id == id.as_str(),
+            let libera = match rivendicazione_di(&nome, host)? {
+                Rivendicazione::Nessuna => true,
+                Rivendicazione::Di(meta) => meta.doc_id == id.as_str(),
+                // Un `meta.json` che non si legge **non** è una cartella
+                // libera: è una cartella di cui non sappiamo il proprietario.
+                // Darla via vorrebbe dire scriverci sopra il nome di questo
+                // documento, e attribuirgli gli snapshot dell'altro alla prima
+                // ricostruzione — cioè proprio le due storie mescolate che
+                // questa funzione esiste per non fare. Il caso si raggiunge
+                // senza bisogno di una collisione di impronte: dopo un rename
+                // la chiave migra e la cartella resta col nome dell'impronta
+                // vecchia, quindi il primo documento che rinasce con quel path
+                // se la ritrova davanti. La direzione innocua è il nome brutto;
+                // e la cartella non resta perduta per sempre, perché il
+                // prossimo salvataggio del suo vero proprietario riscrive il
+                // `meta.json` e la rende di nuovo leggibile.
+                Rivendicazione::Illeggibile => false,
             };
             if libera {
                 return Ok(nome);
@@ -668,11 +700,24 @@ impl Inner {
     /// non c'è nessun ramo d'errore da ricordarsi di scrivere: chi aggiunge un
     /// campo a [`DocVersions`] eredita l'ordine giusto senza saperlo.
     ///
-    /// Il `meta.json` va **prima** dell'indice perché l'autorità è l'indice
-    /// (vedi [`VersionStore::open`]: si ricostruisce dai meta solo quando
-    /// l'indice manca o è illeggibile). Se il meta passa e l'indice no, il
-    /// disco resta com'era per chi lo legge, e la memoria pure: concordano.
-    /// L'ordine inverso lascerebbe un'autorità avanti e una memoria indietro.
+    /// Il `meta.json` va **prima** dell'indice perché l'autorità è il **disco**
+    /// e l'indice ne è il derivato (vedi il preambolo del modulo, e
+    /// [`VersionStore::open`], che dai meta ricostruisce). Vale per il
+    /// `meta.json` quello che vale già per il blob di una versione, scritto
+    /// anche lui prima di arrivare qui: se poi l'indice non passa, ciò che è
+    /// finito sul disco è la verità, e resta lì ad aspettare la ricostruzione
+    /// che la ritroverà.
+    ///
+    /// Quindi non è vero, e non deve esserlo, che «se il meta passa e l'indice
+    /// no il disco resta com'era»: il disco è **avanti**, verso il vero, e
+    /// l'indice e la memoria restano indietro insieme — indietro concordi, che
+    /// è la proprietà che serve. L'ordine inverso invece lascerebbe l'indice
+    /// avanti e il disco indietro, cioè un derivato che afferma una versione o
+    /// un tombstone di cui la verità non sa niente.
+    ///
+    /// Ciò che questa forma **non** basta a garantire è che le rivendicazioni
+    /// sul disco restino una per documento: quella la tiene [`trasloca`],
+    /// togliendo la rivendicazione vecchia prima che qui se ne scriva una nuova.
     fn applica(
         &mut self,
         piano: BTreeMap<String, DocVersions>,
@@ -886,12 +931,28 @@ fn trasloca(
         versions.push(v);
     }
 
-    // La cartella abbandonata non deve restare a dire di chi è: un `meta.json`
-    // sopravvissuto lì farebbe rinascere una seconda storia sullo stesso
-    // `doc_id` la prima volta che l'indice va ricostruito.
+    // La cartella abbandonata smette di dire di chi è **qui**, prima che
+    // `applica` scriva la rivendicazione nuova — e non dopo, con gli altri
+    // avanzi.
+    //
+    // La regola «prima l'indice, poi si cancella» vale per i **contenuti**, che
+    // l'indice nomina: toglierne uno che l'indice nomina ancora è il modo di
+    // rompere ogni `read`. Un `meta.json` l'indice non lo nomina, e rimandarlo
+    // apriva la sola finestra in cui **due** cartelle rivendicano lo stesso
+    // `doc_id`: se `scrivi_index` falliva lì in mezzo, il disco restava con la
+    // cartella unita e quella vecchia che dicevano tutte e due `to`, e
+    // `rebuild_from_store` — che le tiene in un `BTreeMap` per `doc_id` — ne
+    // buttava una in silenzio, senza nessuna regola su quale.
+    //
+    // Qui invece si arriva a copie **tutte** fatte, ed è la precondizione che
+    // rende questa cancellazione innocua: ciò che stava di là sta già di qua.
+    // La finestra peggiore che resta è la cartella unita che dice ancora `from`,
+    // cioè la storia intera sotto la chiave di prima — un nome vecchio, non una
+    // storia persa. E se è la cancellazione stessa a non riuscire, il `?` ferma
+    // il rename prima che la seconda rivendicazione esista.
     if let Some(esistente) = esistente {
         if esistente.dir != dir {
-            da_ripulire.push(blob(&esistente.dir, META_FILE));
+            host.data_remove(&blob(&esistente.dir, META_FILE))?;
         }
     }
     // Un contenuto che serve ancora non si cancella, per quanto il suo vecchio
@@ -936,11 +997,14 @@ fn load_index(host: &dyn ReadApi) -> Option<BTreeMap<String, DocVersions>> {
     (index.schema_version == SCHEMA_VERSION).then_some(index.docs)
 }
 
-fn read_meta(dir: &str, host: &dyn HostApi) -> Result<Option<Meta>, PluginError> {
+fn rivendicazione_di(dir: &str, host: &dyn HostApi) -> Result<Rivendicazione, PluginError> {
     let Some(raw) = host.data_read(&blob(dir, META_FILE))? else {
-        return Ok(None);
+        return Ok(Rivendicazione::Nessuna);
     };
-    Ok(serde_json::from_slice(&raw).ok())
+    Ok(match serde_json::from_slice(&raw) {
+        Ok(meta) => Rivendicazione::Di(meta),
+        Err(_) => Rivendicazione::Illeggibile,
+    })
 }
 
 /// Ricostruisce l'indice leggendo lo store: ogni cartella dice di chi è
@@ -965,9 +1029,25 @@ fn rebuild_from_store(host: &dyn HostApi) -> Result<BTreeMap<String, DocVersions
 
     let mut docs = BTreeMap::new();
     for (dir, names) in per_dir {
-        let Some(meta) = read_meta(dir, host)? else {
-            tracing::warn!(target: "fub.versioning", "{dir} non dice di chi è, la salto");
-            continue;
+        let meta = match rivendicazione_di(dir, host)? {
+            Rivendicazione::Di(meta) => meta,
+            Rivendicazione::Nessuna => {
+                tracing::warn!(target: "fub.versioning", "{dir} non dice di chi è, la salto");
+                continue;
+            }
+            // Diverso dal caso sopra, e vale la pena dirlo: qui una storia c'è
+            // e resta sul disco, fuori dall'indice finché quel `meta.json` non
+            // torna leggibile. Nessun altro se la prende — [`Inner::dir_per`]
+            // non dà via una cartella che non sa leggere — e il primo
+            // salvataggio del suo proprietario la riscrive.
+            Rivendicazione::Illeggibile => {
+                tracing::warn!(
+                    target: "fub.versioning",
+                    "il meta.json di {dir} non si legge: la sua storia resta sul \
+                     disco ma fuori dall'indice"
+                );
+                continue;
+            }
         };
         let mut versions = Vec::new();
         for name in names {
@@ -2105,6 +2185,161 @@ mod tests {
         // Anche il tombstone sopravvive: vive nella cartella, non nell'indice.
         let inner = store.inner.lock().unwrap();
         assert!(inner.docs["nota/Idea.md"].deleted_at.is_some());
+    }
+
+    /// Una cartella il cui `meta.json` non si legge **non** è una cartella
+    /// libera.
+    ///
+    /// Il caso non ha bisogno di una collisione di impronte: dopo un rename la
+    /// chiave migra e la cartella resta col nome dell'impronta vecchia, quindi
+    /// basta che una nota rinasca con quel path per trovarsela davanti. Se
+    /// l'anagrafe della cartella è illeggibile e la si dà via, la prima
+    /// `scrivi_meta` ci scrive sopra un altro `doc_id`, e alla prima
+    /// ricostruzione gli snapshot di `b.md` diventano versioni di `a.md`.
+    #[test]
+    fn a_folder_whose_meta_cannot_be_read_is_not_given_to_another_document() {
+        let mut host = MemoryHost::new();
+        let store = VersionStore::open(&mut host).unwrap();
+        store
+            .snapshot(&id("a.md"), "la storia di a\n", &mut host)
+            .unwrap();
+        let dir = store.inner.lock().unwrap().docs["a.md"].dir.clone();
+        store.rename(&id("a.md"), &id("b.md"), &mut host).unwrap();
+        assert_eq!(
+            store.inner.lock().unwrap().docs["b.md"].dir,
+            dir,
+            "il banco non prova niente se la cartella si è mossa col rename"
+        );
+        let ts_di_b = store.list(&id("b.md"))[0].ts;
+
+        // L'anagrafe della cartella si corrompe: un troncamento, un disco
+        // pieno a metà scrittura.
+        host.data_write(&blob(&dir, META_FILE), b"non sono json")
+            .unwrap();
+
+        // E una nota nuova nasce col path che quella cartella porta impresso
+        // nel nome.
+        host.avanza(1_000);
+        store
+            .snapshot(&id("a.md"), "una nota tutta nuova\n", &mut host)
+            .unwrap();
+
+        assert_ne!(
+            store.inner.lock().unwrap().docs["a.md"].dir,
+            dir,
+            "la cartella di b.md è stata data ad a.md, e il suo meta.json \
+             sovrascritto: la storia di b.md è diventata storia di a.md"
+        );
+        assert_eq!(
+            store.read(&id("b.md"), ts_di_b, &host).unwrap(),
+            "la storia di a\n",
+            "la storia di b.md è ancora dov'era"
+        );
+    }
+
+    /// Il rename che unisce due storie, con l'indice che dice di no proprio in
+    /// mezzo: sul disco deve restare **una** rivendicazione per documento.
+    ///
+    /// La rivendicazione vecchia se ne andava dopo l'indice, con gli avanzi, e
+    /// quella era la finestra: due cartelle che dicono `Nota.md`, e
+    /// `rebuild_from_store` — un `BTreeMap` per `doc_id` — ne teneva quella che
+    /// capitava per ultima. Qui capitava la cartella *senza* l'unione, quindi
+    /// si perdevano due versioni su due.
+    #[test]
+    fn a_rename_the_index_refuses_leaves_one_claim_per_document() {
+        let mut host = MemoryHost::new();
+        let store = VersionStore::open(&mut host).unwrap();
+        store
+            .snapshot(&id("vecchia.md"), "storia che arriva\n", &mut host)
+            .unwrap();
+        host.avanza(1_000);
+        store
+            .snapshot(&id("Nota.md"), "storia che c'era\n", &mut host)
+            .unwrap();
+
+        host.avanza(1_000);
+        host.nega_scrittura(INDEX_FILE);
+        assert!(
+            store
+                .rename(&id("vecchia.md"), &id("Nota.md"), &mut host)
+                .is_err(),
+            "una scrittura negata non è un successo"
+        );
+
+        let rivendicano: Vec<String> = host
+            .data_list("")
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.ends_with(META_FILE))
+            .filter(|p| {
+                let raw = host.data_read(p).unwrap().unwrap();
+                serde_json::from_slice::<Meta>(&raw).is_ok_and(|m| m.doc_id == "Nota.md")
+            })
+            .collect();
+        assert_eq!(
+            rivendicano.len(),
+            1,
+            "due cartelle dicono di essere Nota.md: {rivendicano:?}"
+        );
+
+        // E l'indice si perde davvero: è la sola strada per cui una
+        // rivendicazione doppia si vede, ed è quella per cui esiste.
+        host.data_remove(INDEX_FILE).unwrap();
+        let store = VersionStore::open(&mut host).unwrap();
+        let versioni = store.list(&id("Nota.md"));
+        assert_eq!(
+            versioni.len(),
+            2,
+            "la ricostruzione ha perso una storia: {versioni:?}"
+        );
+        for v in &versioni {
+            assert!(
+                store.read(&id("Nota.md"), v.ts, &host).is_ok(),
+                "l'indice ricostruito nomina la versione {} e il contenuto non c'è",
+                v.ts
+            );
+        }
+    }
+
+    /// Il verso che l'audit aveva letto al contrario, e che va tenuto fermo.
+    ///
+    /// Fra `scrivi_meta` riuscita e `scrivi_index` fallita il `meta.json` resta
+    /// **avanti** all'indice, e sembra una bugia sul disco. Non lo è: il disco
+    /// è l'autorità e l'indice il derivato, e il meta è avanti *verso il vero* —
+    /// la nota che risorge è viva davvero, quella che prende il tombstone è
+    /// morta davvero. La ricostruzione che «risuscita la nota» non sta
+    /// sbagliando: sta recuperando. Chi «riparasse» questo verso — riscrivendo
+    /// il meta all'indietro dopo un indice fallito, o invertendo l'ordine —
+    /// metterebbe il derivato davanti alla verità.
+    ///
+    /// Questo banco **non è mai stato rosso**, ed è il punto: tiene ferma la
+    /// metà che l'audit aveva dichiarato guasta e che guasta non era.
+    #[test]
+    fn a_meta_the_index_did_not_follow_is_ahead_of_the_index_never_behind() {
+        let mut host = MemoryHost::new();
+        let store = VersionStore::open(&mut host).unwrap();
+        store.snapshot(&id("a.md"), "identico", &mut host).unwrap();
+        store.tombstone(&id("a.md"), &mut host).unwrap();
+
+        host.nega_scrittura(INDEX_FILE);
+        host.avanza(1_000);
+        assert!(
+            store.snapshot(&id("a.md"), "identico", &mut host).is_err(),
+            "una scrittura negata non è un successo"
+        );
+        // Indice e memoria restano indietro **insieme**: è la proprietà che
+        // `applica` garantisce, e che gli altri banchi già misurano.
+        assert!(store.is_deleted(&id("a.md")));
+
+        // Ma il disco no. Persa l'anagrafe derivata, resta quella vera.
+        host.data_remove(INDEX_FILE).unwrap();
+        assert!(
+            !VersionStore::open(&mut host)
+                .unwrap()
+                .is_deleted(&id("a.md")),
+            "il meta è tornato indietro insieme all'indice: la verità sul disco \
+             adesso segue il suo derivato"
+        );
     }
 
     #[test]
