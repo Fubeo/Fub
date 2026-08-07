@@ -729,18 +729,42 @@ impl Host {
     /// accende e spegne un componente è **l'utente**, non un programma, e questa
     /// è la porta da cui passa l'utente (`plugins.disabled` non si è dichiarata
     /// scrivibile da un programma, apposta).
+    ///
+    /// **Ciò che torna sono gli errori dello spegnimento interi**, non le frasi
+    /// che li descrivono: spegnere non si annulla perché un `deactivate` è
+    /// andato storto, e chi riceve l'elenco deve poterci ramificare sopra. Una
+    /// `String` qui avrebbe fatto la stessa figura sullo schermo e tolto il
+    /// `kind` ([decisione 0041](../../../docs/decisions/0041-un-errore-che-attraversa-il-confine.md))
+    /// a un passo dal confine che quel tipo lo sa attraversare da sé — che è
+    /// come lo restituisce già [`Host::close_vault`], ed è la stessa lista.
     pub fn set_plugin_enabled(
         &self,
         vault: Option<&str>,
         id: &str,
         enabled: bool,
-    ) -> Result<Vec<String>, PluginError> {
+    ) -> Result<Vec<PluginError>, PluginError> {
         if id == crate::settings::CORE_ID {
             return Err(PluginError::BadArgs(
                 format!("`{id}` non si spegne: è chi tiene l'elenco di ciò che è spento").into(),
             ));
         }
         self.with_session(vault, |session| {
+            // **Prima i job, poi i prestiti**, e in quest'ordine soltanto.
+            //
+            // Chi esegue un job tiene una copia del bundle finché il job dura
+            // ([`BundleRegistry::body`]), e `Plugin::deactivate` vuole essere
+            // solo: spegnere un componente con un suo job in volo saltava il
+            // commiato e lo diceva in un errore. Aspettarlo qui è la stessa
+            // regola con cui si chiude un vault — chi spegne aspetta chi
+            // lavora ([0032](../../../docs/decisions/0032-il-runner-dei-job.md))
+            // — applicata a un componente invece che a tutti.
+            //
+            // E **prima** dei due prestiti, non dopo: un job dentro `run_job`
+            // chiede il workspace per riconsegnare il proprio esito, e
+            // aspettarlo tenendoglielo sarebbe aspettare sé stessi. Il permesso
+            // si dichiara per primo anche perché cada per ultimo: finché vive,
+            // nessun job di quel bundle riparte da dietro.
+            let _fermo = (!enabled).then(|| session.runner.ferma_bundle(id));
             let mut ws = session.workspace.write()?;
             let mut registry = session.registry.write()?;
             let mut errors = Vec::new();
@@ -750,7 +774,7 @@ impl Host {
             if enabled {
                 registry.enable(&mut ws, id).map_err(PluginError::from)?;
             } else {
-                errors.extend(registry.unmount(&mut ws, id).iter().map(|e| e.to_string()));
+                errors.extend(registry.unmount(&mut ws, id));
             }
 
             let mut disabled = crate::settings::disabled_plugins(&ws);
