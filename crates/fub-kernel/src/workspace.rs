@@ -69,8 +69,8 @@ use fub_abi::text::{Localize, Strings, Text};
 use fub_abi::traits::{
     BacklinkRef, CommandProvider, DocPosition, DocumentMatch, EntryKind, EventHandler, HostApi,
     IndexLoss, IndexProvider, IndexQuery, IndexResult, IndexingState, JobId, JobProgress, JobSpec,
-    Page, Paged, PluginManifest, QueryRoute, ReadApi, ServiceProvider, TimerSpec, VaultEntry,
-    ViewInstance, ViewInterests, ViewProvider, ViewSpec,
+    LinkDirection, Page, Paged, PluginManifest, QueryRoute, ReadApi, ServiceProvider, TimerSpec,
+    VaultEntry, ViewInstance, ViewInterests, ViewProvider, ViewSpec,
 };
 use fub_abi::transfer::{
     ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget, ImportProvider,
@@ -3460,6 +3460,18 @@ impl Workspace {
         // riscrittura scriverebbe sempre la forma più lunga. Quindi resta una
         // regola; ciò che cambia è che adesso la seconda condizione la si
         // **verifica** invece di affermarla.
+        // **`metas` e non `entries`, ed è la scelta giusta** (difetto 0059, che
+        // affermava il contrario). La gemella qui accanto — `entry_rewrite_plan`,
+        // che sposta un allegato — cerca gli omonimi nell'anagrafe, e la
+        // differenza fra le due non è una svista: **ogni piano cerca l'omonimia
+        // nel registro che il proprio risolutore legge**. Un wikilink verso un
+        // allegato lo risolve `named_entry_in`, che confronta il nome del file
+        // **con l'estensione** (`![[foto.png]]`, mai `[[foto]]`), quindi un
+        // allegato non contende mai un *nome pagina*; e dove le due stringhe
+        // coincidono davvero — un file senza estensione — chi risolve prova il
+        // grafo per primo e ripiega sull'anagrafe solo se lì non ha trovato
+        // niente. Allargare la ricerca a `entries` scriverebbe il path intero
+        // dentro i documenti di terzi per un'ambiguità che non esiste.
         let to_name = to.page_name();
         let ambiguous = self
             .indexes
@@ -3486,14 +3498,12 @@ impl Workspace {
             to.as_str().to_string()
         };
 
-        let mut sources: BTreeSet<DocId> = self
-            .indexes
-            .core
-            .graph
-            .backlinks(from)
-            .into_iter()
-            .map(|r| r.source)
-            .collect();
+        // Le note che linkano `from`, **una volta ciascuna**: chi lo cita tre
+        // volte va riscritto una volta sola, e il filtro per-link qui sotto
+        // cammina già tutti i suoi link. Prima questo era un `.map().collect()`
+        // in un `BTreeSet` costruito qui: adesso l'insieme lo dice la firma.
+        let mut sources: BTreeSet<DocId> =
+            self.indexes.core.graph.linked(from, LinkDirection::Inbound);
         // Il self-link è escluso dai backlink per scelta, ma al rename va
         // riscritto come gli altri: `[[Nota]]` dentro la nota stessa resterebbe
         // dangling — e verrebbe dirottato da chi ricreasse il vecchio nome. Ai
@@ -6373,14 +6383,19 @@ pub fn valid_doc_id(name: &str) -> Result<DocId> {
 /// di una forma sola per ciò che si scrive, e serve perché due nomi che
 /// differiscono solo per la composizione Unicode sono due file per il filesystem
 /// e **uno** per il grafo.
+///
+/// Qui non si normalizza *prima* di chiedere il giudizio, e prima della 0068 lo
+/// si faceva: `check(_, Naming::New)` giudica ormai da sé la forma che si
+/// scrive, quindi comporre le due funzioni in questa riga sarebbe normalizzare
+/// due volte e, soprattutto, rimettere in giro l'idea che l'ordine sia una cosa
+/// che il chiamante deve sapere.
 pub fn new_doc_id(name: &str) -> Result<DocId> {
     let id = valid_doc_id(name)?;
-    let normalizzato = path_policy::normalized(id.as_str());
-    path_policy::check(&normalizzato, Naming::New).map_err(|why| KernelError::BadName {
+    path_policy::check(id.as_str(), Naming::New).map_err(|why| KernelError::BadName {
         name: name.to_string(),
         why: why.to_string(),
     })?;
-    Ok(DocId::new(normalizzato))
+    Ok(DocId::new(path_policy::normalized(id.as_str())))
 }
 
 /// Il [`DocId`] con cui un **plugin** può nominare un documento, o
