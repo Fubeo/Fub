@@ -275,131 +275,39 @@ difetto la cui riparazione dipende da una decisione non è un difetto.
 
 ### 25.4 Quanto contesto porta un backlink
 
-*aperta · strato **contratto** · **P1***
+*chiusa dalla [0138](../decisions/0138-una-finestra-di-220-caratteri-attorno-al-link.md) · strato **contratto** · **P1***
 
-**1. La domanda.** Quanto testo porta un backlink, e chi lo produce: chi parsa o
-chi disegna?
-
-**2. Che cosa si osserva oggi, misurato.** Misure rifatte a `bc1d27d` su `docs/`,
-cartelle nascoste escluse:
-
-- 200 note, **3.258.845 byte** di sorgente, **4.367 link**, tutti col contesto.
-- Somma dei contesti, una copia per link: **53.994.565 byte** — **16,6×** il
-  vault.
-- Distribuzione: min 4, **p50 341**, p90 1.367, p99 195.738, **max 195.738**.
-- `decisions/README.md` da solo: **51.931.587 byte**, il **96,2%** del totale, da
-  **462** link.
-- `entries.json`: **54.934.932 B**. Leggerlo e parsarlo costa 53,5 + 47,8 ms,
-  riserializzarlo 66,6 ms.
-- Copie dello stesso testo in RAM: **tre** — `DocMeta.links` (`Link.context`,
-  `model.rs:713`), `LinkRef.context` (`graph.rs:95`, clonata in `register_links`,
-  `graph.rs:495`), `BacklinkRef.context` (`graph.rs:589`).
-
-**La misura che decide, e che mancava fino a questo giro: il contesto viene
-mostrato, ma su una riga sola troncata dal CSS.** A mostrarlo è
-`fub-features/src/backlinks.rs:190` (`r.context.clone().map(Text::from)`), che lo
-mette nel **sottotitolo** di un `list_item`; la shell lo disegna a
-`frontend/src/ui/node.ts:543` e lo veste a `frontend/src/style.css:713`:
-
-```css
-.ui-list-item-subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-```
-
-Tutto il resto attraversa l'IPC per essere buttato dal browser, e non è gratis:
-`backlinks.rs:81` chiede `page: None`, cioè nessuna finestra. Byte consegnati al
-pannello per apertura di nota, sul `LinkGraph` reale di `docs/`: **mediana
-203.655 byte**, massimo **1.575.186** per 29 righe (`decisions/0077-…`), e 1.406.151
-per le 200 righe di `todo.md`. Cioè **199 KB mediani per disegnare qualche riga
-da ~80 caratteri visibili**.
-
-**3. Le forme, e chi paga.**
-
-- [ ] **(a) Tetto in byte con ellissi.** Costa una costante e un taglio a confine
-      di carattere; a 220 byte il pannello disegna lo stesso identico pixel.
-      **Non paga nessuno**, e il banco `il_corpus.rs:854`
-      (`ogni_link_del_corpus_porta_il_contesto_del_suo_blocco`) resta verde:
-      verifica che il contesto ci sia e non sia vuoto, non che sia il blocco
-      intero.
-- [ ] **(b) Finestra intorno al link.** Costa un `char_indices` e due numeri
-      invece di uno, e rende di più: su un blocco lungo la (a) taglia in testa e
-      **il link finisce fuori dall'ellissi**, cioè il frammento mostrato non
-      contiene il riferimento di cui parla. **Paga chi manterrà il codice**, e chi
-      scrive un provider di terzi, che deve implementarla uguale. È ciò che il
-      repo già fa per la ricerca.
-- [ ] **(c) Nessun contesto memorizzato, si rilegge quando serve.**
-      `Link.context` resta `none` e il pannello ricava il frammento dallo `span`
-      del link contro il documento. Rompe davvero: il banco `il_corpus.rs:854`
-      cade e va riscritto contro il nuovo produttore, e `Link.context` è nel
-      **WIT congelato** (`wit/frozen/0.1.0.wit:130`, `:1738`) — resta lecito
-      riempirlo, quindi non è un ritaglio, ma diventa un campo che il provider
-      nativo non riempie e uno di terzi sì. Guadagna: `entries.json` torna a
-      ~3 MB su 3,2 MB di note, e la RAM perde tre copie su tre.
-- [ ] **(d) Blocco intero condiviso (`Arc<str>`).** **Non ripara il disco.**
-      `entries.json` è JSON: un `Arc` condiviso si serializza N volte lo stesso, e
-      i 54,9 MB restano 54,9 MB. Ripara la RAM del grafo e basta.
-
-**4. Che cosa il repo ha già deciso qui vicino — ed è la parte che cambia la
-raccomandazione.** La stessa domanda, «quanto testo porta una riga di
-risultato?», è già stata posta e risposta per la **ricerca**:
-
-- `fub-features/src/search.rs:122` — `const SNIPPET_CHARS: usize = 220;`,
-  «Lunghezza massima di uno snippet, in caratteri», applicata a `search.rs:1182`
-  (`gen.set_max_num_chars`) e `:1205`. **L'estratto della ricerca è una finestra,
-  ed è tappato a 220 caratteri.**
-- `fub-abi/src/traits.rs:2199` — l'enum `Excerpts` esiste **per una misura**,
-  scritta nel suo docstring: «*una ricerca testuale su duemila note ne costava
-  ventitré millisecondi, e ventuno erano duemila estratti generati per mostrarne
-  venti*». La conseguenza è che l'estratto **si chiede** (`excerpts: Excerpts`,
-  `traits.rs:2586`) e non si presume.
-
-Il contesto di un backlink fa **l'opposto su tutt'e due i punti**: senza tetto, e
-prodotto sempre — a tempo di parsing, per ogni link, e scritto su disco. Vicino
-c'è anche il criterio dei tetti, la **decisione
-[0094](../decisions/0094-un-tetto-che-si-fa-sentire.md)**: il tetto resta una
-costante Rust e non entra nel contratto, ma chi lo supera deve saperlo — e un
-contesto tagliato con l'ellissi lo dice da sé. E dove la regola vada scritta lo
-dice la **decisione [0020](../decisions/0020-le-regole-in-un-posto-solo.md)**:
-`fub-abi::rules`, così il provider WASM di M5 la eredita invece di reinventarla.
-
-**5. Reversibile?** **Il campo no, la politica sì.**
-`Link.context: option<string>` è nel WIT congelato: non si toglie. Ma *quanto* ci
-si mette non è nel contratto — nessuna riga del WIT lo dice — quindi la scelta
-sta dentro `fub-abi::rules` più il provider, e si cambia domani. **Con
-un'eccezione**: se la regola resta implicita, a M5 ogni provider di terzi ne
-inventa una sua, e allora la politica diventa di fatto irreversibile perché sono
-N. Scriverla nelle `rules` è ciò che la tiene reversibile.
-
-**6. La raccomandazione: (b), col numero della ricerca, e la regola in
-`fub-abi::rules`.** Una finestra di **220 caratteri** intorno al link — lo stesso
-numero di `SNIPPET_CHARS`, e in un posto solo, non due. Tre argomenti. Primo, *il
-secondo chiamante la eredita gratis*: la regola sta nelle `rules`, il provider
-WASM di M5 la chiama come la chiama il markdown nativo, e la ricerca e i backlink
-smettono di avere due idee di quanto sia un estratto. Secondo, **la (a) mostra la
-cosa sbagliata**: su un blocco da 195 KB il tetto in testa taglia prima del link,
-e la riga che l'utente legge non contiene il riferimento — è l'unica differenza
-fra le due che l'utente vede. Terzo, **la (c) è più pulita e si scarta per una
-ragione sola**: sposta il costo dall'indice alla lettura, e il pannello backlink
-si ridisegna a ogni cambio di documento, cioè in un punto in cui oggi non c'è
-I/O. La (b) lascia il costo dov'è e lo rende proporzionato: 4.367 link × ~220
-byte ≈ **960 KB** invece di 54 MB, l'1,8% di oggi.
-
-**7. Che cosa resta rotto se non si decide.** Un `entries.json` di 16,6× il
-vault, riletto e riscritto per intero a ogni apertura; 203 KB mediani, fino a
-1,5 MB, attraverso l'IPC a ogni cambio di nota per disegnare righe da 80
-caratteri; e — la parte che non si vede — **a M5 la politica si moltiplica per il
-numero dei provider**, perché non è scritta da nessuna parte.
-
-*Quello che si diceva e che non regge.* Il contesto mediano non è 297 byte ma
-**341**; il massimo non è 192.140 ma **195.738**; «il 93% dell'indice da un
-documento» è **94,5%** di `entries.json` e **96,2%** dei byte di contesto. «Il
-contesto potrebbe non essere mai usato» è falso: è mostrato, ma su una riga sola
-troncata dal CSS. «Un `Arc<str>` condiviso ripara `entries.json`» è falso: è
-JSON, si serializza N volte lo stesso. E il copia-per-link **non è il difetto
-nuovo**: esisteva già prima di `53b7817` come `link.context = Some(ptext.clone())`
-dentro il solo ramo `Paragraph`, e quel commit l'ha sollevato a tutti i blocchi.
-Ciò che resta come difetto è la **tripla copia in RAM** lungo la catena
-`DocMeta.links` → `LinkRef` → `BacklinkRef`, cioè il difetto `0110`; **quanto**
-testo sia è questa voce.
+**Com'è finita, e cosa lascia.** La risposta è la forma **(b)** che la voce
+stessa raccomandava: il contesto di un backlink è una **finestra di 220
+caratteri attorno al link**, ritagliata sul testo renderizzato del blocco che
+lo contiene, con l'ellissi ai bordi dove taglia — e il link non si taglia mai,
+perché è il riferimento di cui la riga parla. La regola sta in
+`fub-abi::rules::snippet` (`window(testo, intervallo) -> String`), così il
+provider WASM di M5 la eredita invece di reinventarla (0020), e il tetto resta
+una costante Rust fuori dal contratto, visibile quando morde e mai
+interrogabile (0094): il WIT continua a dire `context: option<string>`, e la
+(b) ci mette meno byte dentro. Il numero è lo stesso dello snippet di ricerca:
+`SNIPPET_CHARS` è migrata da `fub-features/src/search.rs` (oggi
+`search.rs:1195` per tantivy, `:1218` per `head_of`) in un posto solo, e la
+ricerca e i backlink smettono di avere due idee di quanto sia un estratto. Il
+parser registra la posizione di ogni link nel testo renderizzato del blocco —
+che non esisteva da nessuna parte, ed è il costo che la voce non contava — in
+un contenitore unico che non può disallinearsi, e il trim passa dopo il
+ritaglio. Con la voce si chiude il difetto `0110`, come «vera e trascurabile,
+detta coi numeri» e non come «riparata con la fetta condivisa»: le copie della
+catena restano strutturalmente — sono **due copie e una move**, non tre, e la
+riga non contava né il clone del render né il disco — ma ognuna scende da una
+mediana di 341 byte (massimo 195.738) a ≤222 caratteri: 4.367 link × ≤222 ≈
+**969 KB** invece di **53.994.565 byte**, l'1,8%. Le forme scartate: la (a)
+taglia in testa e il link finisce fuori dall'ellissi; la (c) sposta il costo
+dall'indice alla lettura e il pannello si ridisegna a ogni cambio di documento;
+la (d) non ripara `entries.json`, che è JSON e si serializza N volte lo stesso.
+Restano i fatti, non i difetti: `entries.json` è ancora riletto e riscritto per
+intero a ogni apertura (0112 è un'altra riga), e il pannello attraversa ancora
+l'IPC con `page: None` — ma con ≤222 caratteri per riga. Le premesse cadute
+sono nel [verbale](../decisions/0138-una-finestra-di-220-caratteri-attorno-al-link.md),
+con la più grossa che vale ripetere: il difetto non era la duplicazione, era la
+dimensione.
 
 ---
 
@@ -518,105 +426,29 @@ aperta dentro un commento.
 
 ### 25.6 Chi paga la latenza di una scrittura fatta dentro un comando IPC
 
-*aperta · strato **shell** · **P2***
+*chiusa dalla [0137](../decisions/0137-una-scrittura-su-disco-dentro-un-comando-ipc-si-accoda-nella-shell.md) · strato **shell** · **P2***
 
-**1. La domanda.** Un comando IPC che scrive su disco può tenere un lucchetto
-condiviso da tutti i vault per il tempo di un `fsync`, o quella scrittura va
-spostata — e se sì, accodata nella shell o tolta dal thread dell'IPC?
-
-**2. Che cosa si osserva oggi, misurato.** `ViewStates::muta` prende
-`self.vaults.write()` e lo tiene per tutto `update_atomic`: `flock`, rilettura,
-fusione, riscrittura atomica con `sync_all()` sul file **e** sulla directory.
-Costo di una `set`, su filesystem vero (`ext`, non tmpfs):
-
-| vault / cartelle | taglia del file | tempo |
-|---|---|---|
-| 1 / — | 2,4 KB | **2,561 ms** |
-| 5 / 30 | 20 KB | **2,792 ms** |
-| 20 / 80 | 137 KB | **5,036 ms** |
-
-Dominato dall'`fsync`, non dalla fusione: il file cresce di 57× e il tempo di 2×.
-*Chi ripete la misura in `/tmp` sottostima di ~50×: è tmpfs, e `sync_all()` lì è
-quasi gratis.*
-
-Frequenza: `cambiato()` (`frontend/src/state/layout.ts:426`) ha **8 siti di
-chiamata**, tutti gesti **discreti** — nessun gesto continuo. Due amplificazioni
-vere: `fuocoSu` scrive **a ogni click su un riquadro**, e `togliDappertutto`
-chiama `chiudiTab` in ciclo, cioè **una scrittura per tab**. E il caso peggiore
-non è `set_view_state`: è `Host::set_setting_for_user` /
-`reset_setting_for_user` (`session.rs:1082`, `:1100`), che prendono il prestito
-**esclusivo** e ci attraversano una scrittura su disco, mentre i quattro fratelli
-(`session.rs:1507`–`1565`) prendono `read()`.
-
-**3. Le forme, e chi paga.**
-
-- [ ] **(a) Accodare nella shell** — una `Coda` davanti a `scriviStato`, che
-      coalesce per chiave. Una riga in `store.ts`, non rompe niente. **Paga chi
-      mantiene la shell.** Ma non è una scelta libera:
-      `frontend/src/ui/corsa.ts` scrive già che quando il lavoro *deve arrivare*
-      — «**una scrittura su disco**, una mutazione del layout» — la risposta è
-      **accodare**. Non riduce il tempo in cui il lucchetto è preso: riduce
-      quante volte lo si prende.
-- [ ] **(b) Togliere la scrittura dal thread IPC** — `spawn_blocking`, o comandi
-      `async`. Costa una **seconda convenzione di chiamata** su una superficie
-      tenuta deliberatamente a elenco chiuso e omogeneo; da quel giorno «il
-      comando è sincrono o no?» è una domanda che ogni comando nuovo deve porsi,
-      e `dieta_ipc.rs` non la vede. **Paga chi scriverà il 38° comando.**
-- [ ] **(c) Restringere ciò che il lucchetto copre** — un file per vault. Costa
-      un **cambio di formato su disco** con migrazione, e la proprietà che `muta`
-      dichiara nella propria prosa («due finestre di Fub aperte insieme
-      depositano scroll di esemplari diversi») resterebbe vera solo per vault.
-      **Paga l'utente**, una volta, alla migrazione.
-
-**4. Che cosa il repo ha già deciso qui vicino.** La **decisione
-[0133](../decisions/0133-chi-ascolta-nomina-fino-a-quando.md)** e `corsa.ts`:
-una scrittura su disco si **accoda**, non si scarta — e il presidio
-`check-corse.mjs` esiste già. Vincola la (a). La **decisione
-[0057](../decisions/0057-la-dieta-dell-ipc.md)** («La dieta dell'IPC»): elenco
-chiuso, e ogni comando nuovo porta la ragione per cui non poteva essere altro. È
-l'argomento contro la (b).
-
-**E il codice ha già deciso metà della domanda**: `set_view_state`
-(`crates/fub-app/src/lib.rs:680`) prende il prestito condiviso *di proposito*,
-con la ragione scritta accanto — «*prendere qui quello esclusivo del workspace
-bloccherebbe chi legge per il tempo di una scrittura su disco — per salvare uno
-scroll*». Quella frase è la regola; `set_setting_for_user` non la applica, ed è
-il difetto `0138`.
-
-**5. Reversibile?** (a) e (b) sì, stanno dentro un modulo. **(c) no**: è un
-formato su disco, e vuole una migrazione e un `SchemaVersion`.
-
-**6. La raccomandazione: (a); non (b); non (c) adesso.** La (b) compra 2,5–5 ms
-su una chiamata che nessuno aspetta e che l'utente non vede, e paga con una
-seconda convenzione su una superficie che il repo tiene omogenea per decisione.
-La prova che decide — *il secondo chiamante la eredita gratis?* — dà **no**: il
-38° comando non eredita niente, deve scegliere. La (a) è già decisa dalla
-decisione 0133 e costa una riga; il suo valore vero è su `togliDappertutto`. La
-(c) risolve la cosa giusta al prezzo sbagliato, finché la misura è 5 ms su 137 KB
-con 20 vault, che è già il caso limite. Ciò che il verbale deve fissare è **il
-numero e la soglia**: si accetta il lucchetto di macchina finché il file resta
-sotto una certa taglia, e quel giorno si riapre la (c).
-
-**7. Che cosa resta rotto se non si decide.** Chi clicca fra riquadri paga 2,5–5
-ms di lucchetto condiviso per click e non lo vede; `fuocoSu` fa un `fsync` per
-ogni click; e chi scriverà il 38° comando non trova scritto da nessuna parte se
-possa scrivere su disco dentro l'IPC.
-
-*Quello che si diceva e che non regge.* Il **difetto 0073** è sbagliato due volte:
-«a ogni scroll» è falso — `grep -rn "scrollTop" frontend/src` non trova niente,
-la shell non persiste nessuno scroll — e «`set_view_state` prende il lock
-esclusivo» è falso, prende `ws.read()`, con tre righe di commento sopra che
-dicono perché; e il suo ancoraggio `lib.rs:645` è scaduto, la funzione sta a
-`crates/fub-app/src/lib.rs:680`. «Il lucchetto è a livello di macchina invece che
-per vault» è vera come fatto e falsa come diagnosi: il **file** è uno per config
-dir (`session.rs:426`), quindi lucchetto e file hanno la stessa ampiezza, e
-restringerlo è un cambio di formato e non una correzione di granularità.
-«Qualcuno aspetta quel `Result`» è falso: `store.ts::scriviStato` è
-`void … .catch()`. Regge invece il **difetto 0038**: 37 comandi registrati, 0
-`async` — e il `grep` grezzo che ne dà 39 cade nella trappola già misurata dalla
-decisione 0057, perché due sono prosa.
-
----
+**Com'è finita, e cosa lascia.** La risposta è la **forma (a)** che la voce
+stessa raccomandava: una scrittura su disco dentro un comando IPC **si accoda
+nella shell** — coalescendo per chiave, così due scritture della stessa chiave
+accavallate diventano una scrittura sola con l'ultimo valore — e non si rende
+`async` nel thread dell'IPC. La coda sta in `frontend/src/ui/corsa.ts`, accanto
+a `Coda`, perché la erediti gratis chiunque: i chiamanti di `scriviStato` sono
+**cinque** in tre moduli, e la premessa della voce che ne contava due era falsa.
+La (b) si scarta per la [0057](../decisions/0057-la-dieta-dell-ipc.md) — una
+seconda convenzione di chiamata rompe l'elenco chiuso — e la (c) resta chiusa
+**fino alla soglia**: si accetta il lucchetto di macchina finché il file di
+stato resta sotto la taglia misurata — 5,036 ms su 137 KB con 20 vault contro
+2,561 ms su 2,4 KB, dominato dall'`fsync` e non dalla fusione — e quel giorno
+si riapre la (c), che è l'unica forma irreversibile. Il «caso peggiore» che la
+voce nominava — `set_setting_for_user` e `reset_setting_for_user` con il
+prestito esclusivo del workspace — **non è un difetto aperto**: la ritrattazione
+(`53972d4`) l'aveva già tolto come falso prima che questa voce si chiudesse,
+perché il prestito esclusivo di `set_setting_for_user` non è lì per la scrittura
+su disco ma perché scrivere un'impostazione rifà i recinti, pota il registro ed
+emette, e i quattro fratelli che prendono il condiviso non fanno niente di tutto
+questo. La voce originale lo citava ancora perché la ritrattazione aveva ripulito
+la tabella senza toccare la voce che la nominava.
 
 ### 25.7 Dove stanno i byte di un `kind` di terzi
 
