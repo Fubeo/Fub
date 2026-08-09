@@ -128,148 +128,61 @@ nominano per numero invece di travestirli da ragione: una divergenza dichiarata
 
 ### 25.3 Dove sta la prima fotografia di un vault
 
-*aperta · strato **kernel** · **P1***
+*chiusa dalla [0141](../decisions/0141-la-prima-fotografia-di-un-vault-esce-dalla-fase-1.md) · strato **kernel** · **P1***
 
-**1. La domanda.** La prima fotografia di un vault mai visto deve stare dentro
-l'apertura sincrona — garantendo che nessuna nota possa essere modificata prima
-di avere il suo primo snapshot — o può essere differita, accettando una finestra
-in cui una modifica cancella per sempre lo stato in cui l'utente ha trovato
-quella nota?
+**Com'è finita, e cosa lascia.** La voce chiedeva se la prima fotografia di un
+vault mai visto debba stare dentro l'apertura sincrona o possa essere differita,
+e la risposta è la **forma (a)** che la voce stessa raccomandava: la finestra
+scoperta resta **zero**, e la sola cosa che si sposta è *dove* sta la chiamata,
+non *quando*. La passata esce dalla fase 1 e la chiama il **runner**, una volta
+per apertura, **prima della prima fetta**. Il *quando* non cambia di un'unità
+osservabile — la fotografia precede ancora qualunque scrittura dell'utente —, ma
+il *chi* sì: non più un ramo `Event::VaultOpened` dentro `VersioningHandler`, che
+ci finiva per caso perché l'evento usciva di lì, ma una chiusura che il montaggio
+consegna alla sessione. Il ramo e la sua maschera si tolgono, e `InCorso` porta
+una chiusura consumata col `take`: la garanzia una-sola-volta è **il tipo, non un
+flag**.
 
-**2. Che cosa si osserva oggi, misurato.** `scan_vault` (`workspace.rs:1692`)
-emette `VaultOpened` e chiama `dispatch_pending()` a `workspace.rs:1760-1763`,
-cioè **dentro la fase 1** — quella che `Host::open` aspetta
-(`session.rs:581`) — **prima** di `begin_index_job`, **prima** del ponte eventi,
-**prima** che il runner esista. Da lì: `versioning.rs:1276` →
-`first_snapshot_of_the_vault` (`:1191`) → `sweep(Passata::SoloNuovi)` (`:1110`).
-Non è «fuori dalla fase a fette»: è **prima che la fase a fette esista**. Non è
-annullabile — la bandiera si guarda solo in `avanza_apertura`, `runner.rs:486` —
-e non compare in nessuna barra, perché il `JobStarted` nasce dopo
-(`session.rs:601`).
+L'argomento è il numero della voce — riparato l'O(N²) restano ~167 ms su 5000
+note, il prezzo di una finestra di lunghezza zero su un dato che, perso, non si
+ricostruisce da niente — e il posto lo detta la
+[0070](../decisions/0070-un-vault-si-apre-in-due-tempi.md): la fase 1 dice
+**quali** documenti esistono, la passata legge il **contenuto**, quindi stava
+dalla parte sbagliata della riga.
 
-Vault sintetici, ~5,6 KB per nota, `.fub/` rimosso prima di ogni corsa, `mount()`
-reale, cache di pagina calda:
+**La forma approvata è morta sul banco, ed è la premessa caduta che vale il
+verbale.** Era un `JobHost` per-capacità, per far girare la passata senza il
+prestito esclusivo del workspace — la stessa mossa che nella
+[0097](../decisions/0097-un-recinto-che-vale-anche-quando-nessuno-guarda.md)
+aveva pagato. Qui **chiude un ciclo di lock**: la passata tiene il mutex interno
+dello store attraverso le proprie scritture, le scritture normali tengono il
+workspace attraverso le chiamate alla feature, e `concorrenza.rs` è rimasto
+appeso oltre sessanta secondi — non rosso, **in deadlock**. La passata gira sotto
+l'esclusivo, come girava in fase 1: della forma originale resta il taglio e cade
+l'ambizione sul lock, che nessuna riga della voce chiedeva. La seconda premessa
+caduta è di fatto: `first_snapshot_of_the_vault` sta in **`fub-features`**, non in
+`fub-kernel`.
 
-| note | `scan_vault` versioning **spento** | **acceso** | **la passata** | fase a fette |
-|---|---|---|---|---|
-| 100 | 0,5 ms | 13,0 ms | **12,5 ms** | 28 ms |
-| 1000 | 2,5 ms | 386,8 ms | **384 ms** | 240 ms |
-| 5000 | 15,9 ms | 9253,9 ms | **9238 ms** | 1703 ms |
+Le altre tre forme non si fanno. La **(b)** e la **(c)** aprono una finestra
+lunga quanto l'indicizzazione, in cui chi comincia subito a scrivere perde per
+sempre lo stato in cui ha trovato la nota — il baratto che la 0124 ha già
+rifiutato — e la (c) ci aggiunge una superficie da disegnare in cambio di niente
+che la (b) non dia. La **(d)** vuole un evento che porti il sorgente, cioè un
+campo nel WIT e un byte-per-byte dei documenti nella coda degli eventi, ed è
+l'unica non reversibile: non chiude comunque la finestra, la accorcia.
 
-Quadratico netto: ×10 note → ×31 tempo. L'O(N²) è **triplo** — due
-`inner.docs.clone()` (`versioning.rs:428`, `:507`), un `docs.clone()` dentro
-`scrivi_index` (`:756`), più la serializzazione e la scrittura atomica
-dell'intero `versions.json`. A 5000 note il `versions.json` finale è 714.514 B,
-quindi il riscritto totale è ≈ 5000²/2 × 143 B ≈ **1,79 GB**.
-
-Il **residuo lineare**, misurato direttamente (leggi il file, impronta FNV-1a
-come `versioning.rs:1085`, scrittura atomica del blob, senza mai toccare
-l'indice):
-
-| note | residuo lineare | per nota |
-|---|---|---|
-| 100 | 3,3 ms | 0,033 ms |
-| 1000 | 31,9 ms | 0,032 ms |
-| 5000 | **167,0 ms** | 0,033 ms |
-
-Cioè: **riparato l'O(N²), su 5000 note la passata passa da 9238 ms a ~167 ms** —
-un decimo della fase a fette e dieci volte la scansione. Due fatti che accorciano
-la decisione: una passata interrotta è **già gratis da riprendere**
-(`Passata::SoloNuovi` salta chi ha già versioni, `versioning.rs:1112`), e **la
-finestra scoperta di oggi è zero**.
-
-**3. Le forme, e chi paga.**
-
-- [ ] **(a) Com'è oggi, con l'O(N²) riparato.** Chi chiude a metà non vede niente
-      e alla riapertura la passata riprende gratis; chi modifica nella finestra
-      non esiste, perché finestra non ce n'è. Costo: 167 ms aggiunti
-      all'apertura sincrona su 5000 note, invisibili nella barra e non
-      annullabili. **Paga chi apre un vault grande**, e paga poco.
-- [ ] **(b) La passata diventa una fase a fette.** Annullabile, visibile, dentro
-      il `JobId` che esiste già. Ma chi modifica nella finestra **perde per
-      sempre** lo stato di quella nota, e la finestra è lunga quanto
-      l'indicizzazione — 1,7 s su 5000 note, e su disco freddo secondi. **Paga
-      l'utente che comincia a scrivere subito**, che la decisione
-      [0124](../decisions/0124-una-fetta-dell-apertura-e-un-piano-anche-lei.md)
-      chiama «non una patologia ma il comportamento normale».
-- [ ] **(c) In sottofondo dopo l'apertura, con «non ancora» nella cronologia.**
-      Come la (b), più una superficie nuova da disegnare e tradurre e uno stato
-      in più che ogni lettore della cronologia deve gestire. **Paga chi manterrà
-      il codice**, in cambio di niente che la (b) non dia già.
-- [ ] **(d) Lo snapshot viaggia con la fetta.** `plan_batch` legge già il
-      sorgente di ogni nota: una lettura invece di due, e la passata eredita
-      gratis annullamento e progresso. **Paga il contratto**: `ParsedBatch`
-      (`workspace.rs:307-321`) porta `models`, non sorgenti, e il versioning è un
-      `EventHandler` — servirebbe un evento per documento che porti il sorgente.
-      E non chiude comunque la finestra: la accorcia.
-
-**4. Che cosa il repo ha già deciso qui vicino.** La **decisione
-[0070](../decisions/0070-un-vault-si-apre-in-due-tempi.md)** scrive il criterio,
-e lo scrive **contro** il costo: «*La linea del taglio non è "quanto costa", è
-"cosa il vault sa dire". La divisione ovvia sarebbe stata per costo … Sarebbe
-stata una divisione che cambia col disco. … il confine è se il vault sappia
-ancora dire **quali** documenti esistono. Da un lato la scansione …; dopo, tutto
-ciò che serve a sapere **cosa dicono** i documenti, che è derivato e si
-ricostruisce.*» La passata legge il **contenuto** di ogni nota: sta per
-definizione dalla parte del *cosa dicono*, ed è oggi dalla parte sbagliata della
-riga. Il criterio esiste, la passata lo viola, e nessuno l'ha notato perché è
-arrivata da un evento invece che da una chiamata.
-
-La **decisione [0068](../decisions/0068-un-vault-si-apre-per-quel-che-si-legge.md)**
-è la riga da cui quel criterio deriva. La **decisione 0124** ha già affrontato lo
-stesso pericolo un piano più in basso — «*senza il confronto delle impronte
-questo commit avrebbe scambiato una lentezza con una **perdita silenziosa di
-testo***» — e la sua risposta (impronta per documento, confrontata
-all'applicazione) è il materiale già pronto se si sceglie di differire. La
-**decisione
-[0119](../decisions/0119-il-piano-si-fa-in-lettura-e-si-applica-in-scrittura.md)**
-dà la forma piano/applicazione, e la **decisione 0034** è la ragione per cui la
-passata è uno sweep e non un evento. Infine, la finestra scoperta è **già
-nominata nel sorgente**, `versioning.rs:1186-1190`: «*senza questo passaggio, la
-prima modifica a una nota mai versionata cancellerebbe per sempre lo stato in cui
-l'utente l'ha trovata — l'handler gira dopo la scrittura e vede solo il testo
-nuovo*».
-
-**5. Reversibile?** Sì per (a), (b) e (c): nessun tipo pubblico, nessun formato
-su disco — `versions.json` non cambia, e la (b) sposta soltanto *chi* chiama
-`sweep`. **No per la (d)**: vuole un evento che porti il sorgente, cioè un campo
-nel WIT — additivo, quindi non ritaglia il congelato, ma il nome e il tipo si
-pagano per sempre, e porta un byte-per-byte dei documenti dentro la coda degli
-eventi, che la decisione 0034 ha già dichiarato a budget.
-
-**6. La raccomandazione: (a), e la sola cosa da spostare è *dove* sta la
-chiamata, non *quando*.** L'argomento è il numero: 167 ms su 5000 note è il
-prezzo di una finestra di lunghezza **zero** su un dato che, perso, non si
-ricostruisce da niente. Differire per risparmiare 167 ms significa scambiare una
-lentezza che l'utente non vede con la perdita che la funzione esiste per
-impedire, cioè letteralmente il baratto che la decisione 0124 ha rifiutato tre
-commit fa.
-
-Ma la (a) **non è lo stato di oggi**: oggi quei 167 ms stanno dentro
-`scan_vault`, cioè dentro la fase che la decisione 0070 riserva a *quali
-documenti esistono*, e ci stanno **per caso**, perché `VaultOpened` esce di lì.
-La forma giusta è chiamare la passata **subito dopo la fase 1 e prima delle
-fette**, dallo stesso posto da cui il runner chiama `collect_doc_data`
-(`runner.rs:544`): sincrona rispetto alla prima fetta, quindi finestra ancora
-zero, ma **fuori dal `Result` che `Host::open` aspetta** e dentro il racconto del
-job. Costa una riga di `runner.rs` e nessuna decisione di contratto. **E prima di
-tutto questo va riparato l'O(N²)** — il difetto `0114`: finché c'è, ogni misura
-di questa voce è una misura di quello.
-
-**7. Che cosa resta rotto se non si decide.** Oggi, su un vault di 5000 note,
-l'apertura si ferma **9,2 secondi** in una fase che non si può annullare e che
-nessuna barra racconta: l'utente vede l'app appesa e non ha modo di sapere perché
-né di fermarla. Riparato l'O(N²) restano 167 ms nello stesso punto cieco — e
-nessuna riga scritta dice se quel punto sia il posto giusto, mentre la decisione
-0070 dice che non lo è.
+Ciò che la voce lascia scoperto non è una casella e non è una riga di difetto:
+**il residuo O(N²)** del versioning — `let mut piano = inner.docs.clone()`, due
+volte in `VersionStore::snapshot` e i gemelli in `rename` e `tombstone`. La copia
+*è* la forma `Durevole`, e riscriverla come un delta con rollback significa
+abbandonarla; la sua riparazione dipende dalla decisione che il difetto `0113`
+tiene aperta, e un difetto la cui riparazione dipende da una decisione non è un
+difetto. Sta nel verbale come fatto misurato in attesa di decisione.
 
 *Quello che si diceva e che non regge.* Si diceva che la passata girasse «fuori
-dal ciclo a fette del `JobRunner`»: è più grave, gira **prima che il ciclo
-esista**. E il numero che circolava — «1542 ms su 2358» — **non ha riscontro nel
-repo**: era una stima, non una misura, e le misure vere sono quelle della tabella
-qui sopra. La riga di difetto che diceva la stessa cosa è stata **tolta** invece
-che scritta: *dove* debba stare quella chiamata è precisamente questa voce, e un
-difetto la cui riparazione dipende da una decisione non è un difetto.
+dal ciclo a fette del `JobRunner`»: era più grave, girava **prima che il ciclo
+esistesse**. E il numero che circolava — «1542 ms su 2358» — non aveva riscontro
+nel repo: era una stima, non una misura.
 
 ---
 
@@ -313,116 +226,44 @@ dimensione.
 
 ### 25.5 Quando la cartella di configurazione non si può scrivere
 
-*aperta · strato **kernel** · **P1***
+*chiusa dalla [0139](../decisions/0139-un-guasto-dell-avvio-si-tira-non-si-spinge.md) · strato **kernel** · **P1***
 
-**1. La domanda.** Quando la cartella di configurazione esiste ma non si può
-scrivere, Fub parte in sola lettura dichiarandolo, si rifiuta di partire, o parte
-e perde lo stato senza dirlo?
+**Com'è finita, e cosa lascia.** La risposta è la **forma (a)** che la voce
+stessa raccomandava — si parte, e si dice una volta per sessione — con il
+**quando** che la voce non diceva e che decideva tutto: la porta non può
+essere una spinta all'avvio, perché a quell'ora non ascolta nessuno. Il ponte
+degli eventi nasce dentro `Host::open`, al primo vault aperto, e la shell si
+iscrive agli eventi ancora dopo; un `Trouble` emesso all'avvio si perderebbe
+in ogni caso — prima del `setup` di Tauri come `Consegna::Persa`, dopo come
+un `app.emit` che torna `Ok` senza nessun ascoltatore, perché Tauri non
+accoda. Quindi la diagnosi che `pavimento` componeva per `stderr` — il primo
+a provare a scrivere in quella cartella è il log — esce da `install_logging`,
+entra nell'host con `with_avviso_di_sessione`, e si consegna a un
+**tiraggio**: il comando `avviso_di_sessione`, che la shell chiede in `init()`
+appena il router è in piedi, prima di `initial_vault`. Il `take` rende la
+«una volta per sessione» strutturale: la seconda chiamata — da un secondo
+frontend, da un test, dalla CI — riceve `None`, e nessun latch serve. Anche
+il ramo in cui `config_dir()` è `None` parla, con un messaggio suo: prima
+taceva, e il banco che presidiava quel silenzio
+(`senza_cartella_di_configurazione_stderr_non_e_un_guasto`) è stato riscritto
+nel verso nuovo. I banchi tengono ferma la forma nei due versi: il `take`
+rimosso diventa rosso, il tiraggio tolto da `init()` diventa rosso, e il gesto
+nuovo della finestra senza vault — il dodicesimo di
+[17-presidi-che-restano](../roadmap/17-presidi-che-restano.md) — vede la
+chiamata arrivare alla porta e il toast comparire.
 
-**2. Che cosa si osserva oggi, misurato.** La risposta è già scritta — e dice che
-non è stata presa. `crates/fub-host/src/config.rs:172-184`, testualmente:
-
-> *«Il marcatore dice dove, non dice che ci si possa scrivere … Cosa fare in quel
-> caso — ripiegare sul profilo dell'utente, lavorare in memoria, o rifiutarsi di
-> partire — è una **scelta di prodotto e non è stata presa** … Ciò che è deciso è
-> che **non si tace**.»*
-
-Binario di HEAD, `FUB_CONFIG_DIR=/usr/lib/fub-config-prova` (non scrivibile):
-**parte, in memoria, senza panico**, ed emette **un solo** avviso, su `stderr`,
-dal bootstrap del log:
-
-```
-WARN fub.host log: '…/logs/fub.log' non si apre: Permission denied (os error 13).
-Il log di questa sessione va su stderr. Se '…' non è scrivibile non si salveranno
-nemmeno le impostazioni della macchina, il registro dei vault e lo stato di vista …
-```
-
-`ls` conferma che non è stato creato niente. **Nessun test esiste** per una
-cartella presente-ma-non-scrivibile: i due banchi vicini (`config.rs:256`,
-`log.rs:681`) iniettano il guasto come *un file al posto di una cartella*, e
-`config.rs:242-246` dice esplicitamente che il `chmod` non si usa.
-
-**Il numero che decide: quattro file, undici specie di stato.** Impostazioni
-macchina (`log.level`, `log.verbose`, `fub-host/src/settings.rs:416`); vault
-conosciuti e recenti (tetto 20, `vaults.rs:48`, `session.rs:731`); preferiti
-(`session.rs:799`); nome e icona per vault (`session.rs:809`); `keys_seen`
-(`session.rs:1257`); layout finestra e pannelli
-(`frontend/src/state/layout.ts:413,428`); cartelle espanse
-(`frontend/src/state/store.ts:163`); spazio attivo (`store.ts:164`); cronologia
-note e ricerche (`frontend/src/state/recenti.ts:66,187,198`); stato di vista dei
-provider (`fub-features/src/tags.rs:170`); il log della sessione. **Undici
-derivati, zero originali**: bozze, tema, scorciatoie, versioni, indice, journal,
-cestino e sidecar dell'organizzazione stanno tutti **dentro il vault**. Ed è
-questo che decide la forma. E c'è un secondo ramo che tace del tutto: se la
-cartella è **assente**, `config.rs:147` non emette nemmeno quella riga, e si
-perdono le stesse undici cose. Zero banchi.
-
-**3. Le forme, e chi paga.**
-
-- [ ] **(a) Sola lettura dichiarata.** Si parte, si scrive una volta sola nel
-      canale visibile (`Event::Trouble`, `Severity::Warning`), e da lì in poi
-      ogni scrittura fallisce in silenzio *perché è già stato detto*. **Paga
-      l'utente**, con un avviso all'avvio e uno stato non ricordato. È l'unica
-      forma che rende il difetto scopribile.
-- [ ] **(b) Rifiutare di partire.** **Paga l'utente in ogni scenario**: un
-      chiosco, una home di rete montata a metà, un disco pieno passeggero
-      diventano tutti «Fub non si apre», per perdere il layout dei pannelli.
-      Contraddice la riga scritta a `config.rs:40-45`: «*Perdere il tema è meglio
-      di un'app che non parte*».
-- [ ] **(c) Ripiegare** su `~/.config/fub` quando il marcatore portable punta a
-      una cartella non scrivibile. **Paga chi ha voluto l'installazione
-      portable**: lo stato finisce su una macchina invece che sulla chiavetta,
-      che è il contrario di ciò che «portable» promette. È la forma nominata e
-      non scelta a `config.rs:178-181`.
-
-**4. Che cosa il repo ha già deciso qui vicino.** La **decisione
-[0062](../decisions/0062-il-log-e-il-pavimento-l-evento-e-la-porta.md)** dà il
-criterio esatto — *il log è il pavimento, l'evento è la porta* — e dice che
-`StderrSink` vale quando manca il `config_dir`: oggi il **pavimento** c'è e la
-**porta** manca. La **decisione
-[0052](../decisions/0052-cio-che-va-storto-e-un-evento.md)** dice quale severità:
-un derivato perso è `Warning`. Le **decisioni
-[0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)** e
-[0037](../decisions/0037-lo-stato-di-vista.md) hanno già scritto la regola
-gemella per il file *illeggibile* — «non lo si sovrascrive» — che è un altro
-caso. La **decisione
-[0076](../decisions/0076-le-impostazioni-vivono-nel-vault.md)** è il motivo per
-cui tema e scorciatoie sono nel vault e quindi salvi, ed è ciò che fa «undici
-derivati, zero originali». La **decisione
-[0001](../decisions/0001-supply-chain-e-sbom.md)** è perché non c'è nessun crate
-`dirs`/`directories` e il calcolo sta tutto in `config.rs:46`. In `docs/` non c'è
-niente: i `read-only` di `FEATURES.md:197,291,2515` sono caselle future sul
-*vault*, e `glossario.md:405` è la sandbox dei plugin.
-
-**5. Reversibile?** Sì, tranne un pezzo: la scelta fra (a) e (c) cambia **dove
-finiscono i byte** di un'installazione portable, e un utente che ha già dello
-stato nella cartella accanto all'eseguibile lo vedrebbe smettere di essere letto.
-Il resto — quale severità, quale canale — si cambia domani.
-
-**6. La raccomandazione: (a), e non (c).** Il conto è undici derivati contro zero
-originali: il danno è «Fub non si ricorda com'era», e nessun danno di quella
-taglia giustifica né un'app che non parte né un ripiego che tradisce la promessa
-di «portable». Ciò che manca non è un meccanismo, è **una porta**: la riga di
-`stderr` esiste già e va duplicata in un `Event::Trouble` alla prima scrittura
-fallita, una volta per sessione. E il ramo in cui `config_dir()` è `None` deve
-dire la stessa cosa: perde le stesse undici, e oggi tace.
-
-**7. Che cosa resta rotto se non si decide.** Tre incoerenze che nessuno può
-risolvere senza la scelta: lo stesso guasto risale come `PluginError::Io` per il
-registro vault, `PluginError::Internal` per le impostazioni macchina e `String`
-nudo per lo stato di vista; arriva alla shell come `"guasto"` per le impostazioni
-(`frontend/src/panels/settings.ts:433`) e come `"info"` per il layout
-(`frontend/src/state/store.ts:210`); e chi lavora su un chiosco non ha modo di
-sapere perché Fub dimentica tutto a ogni avvio.
-
-*Quello che si diceva e che non regge.* Che il caso fosse coperto dalle decisioni
-0036/0037: quelle riguardano il file **illeggibile**, non quello non scrivibile.
-E il precedente storico va letto al contrario di come sembra: il commit `9a58184`
-ha tolto da `docs/todo.md` la riga «`0077 | portable_dir` non verifica di essere
-scrivibile» — il difetto è stato chiuso, e la domanda di prodotto è rimasta
-aperta dentro un commento.
-
----
+**Le premesse cadute, e il residuo.** La citazione «undici derivati, zero
+originali» attribuita alla [0076](../decisions/0076-le-impostazioni-vivono-nel-vault.md)
+è falsa — la frase vive solo in questa voce, e la sostanza del verbale regge
+lo stesso. E «alla prima scrittura fallita» si è rivelato essere il momento
+in cui la diagnosi nasce: la prima scrittura fallita è l'apertura del log, ed
+è quella riga che il tiraggio consegna. Resta fuori, dichiarato nel verbale e
+**non** come casella (non ha un innesco, e una casella senza innesco è una
+riga scritta a vuoto): la normalizzazione dei tre percorsi di errore del punto
+7 — `PluginError::Io` per il registro vault, `Internal` per le impostazioni
+macchina, `String` nudo per lo stato di vista — che la forma (a) informa ma
+non uniforma; e la tensione fra il toast `guasto` di `set_setting` e il tono
+`info` della porta, due frasi che dicono due momenti diversi.
 
 ### 25.6 Chi paga la latenza di una scrittura fatta dentro un comando IPC
 
@@ -452,99 +293,46 @@ la tabella senza toccare la voce che la nominava.
 
 ### 25.7 Dove stanno i byte di un `kind` di terzi
 
-*aperta · strato **contratto** · **P2***
+*chiusa dalla [0140](../decisions/0140-dove-stanno-i-byte-di-un-kind-di-terzi.md) · strato **contratto** · **P2***
 
-**1. La domanda.** Un `kind` di terzi può dichiarare **dove stanno i suoi byte**,
-o deve indovinare la chiave che il provider di ripiego campiona?
+**Com'è finita, e cosa lascia.** La risposta è la **forma (b)** che la voce
+stessa raccomandava: la chiave del carico di un `kind` di terzi è `source`, e
+la regola sta in `fub_abi::rules::carichi` (`CHIAVE_DEL_CARICO` +
+`carico_testuale`) perché la erediti gratis il secondo chiamante — il provider
+WASM di M5 (0020). `CARICHI` **non cresce e non può crescere**: il conto a due
+versi di `ogni_kind_dichiara_cosa_porta` rifiuta la riga che non nomina una
+`const` del core — la domanda che la voce poneva come scelta era già decisa, e
+a deciderla è un presidio. Il campione a tre chiavi esce da `render.rs`, che
+adesso chiede la risposta al contratto; `html` e `text` si tolgono, e le due
+fixture che li usavano su kind di terzi si migrano a `source` nello stesso
+commit — altrimenti sarebbero diventate mute in silenzio (provato: il banco
+resta verde con la fixture che rende vuoto).
 
-**2. Che cosa si osserva oggi, misurato.** `CARICHI` (`fub-abi/src/model.rs:1003`)
-è una tabella `pub const` di **12 righe**, tutte di core. `carico()` ha **tre**
-lettori in tutto il workspace (`render.rs:292`, `serialize.rs:397`, `:495`). Il
-ramo `None` della degradazione generica campiona **tre** chiavi cablate,
-`fub-format-markdown/src/render.rs:290`:
+Il silenzio a runtime resta e si dichiara nella forma della 0052: chi vede il
+guasto — la resa, in `fub-format-markdown` — non ha il bus fra le mani, e una
+porta dal render sarebbe la seconda convenzione accanto a quella dell'avvio
+della §25.5. Il pavimento (`tracing` nel provider) si rimanda a un verbale
+suo: costa una dipendenza nuova a un crate che deliberatamente non ce l'ha
+(0062).
 
-```rust
-None => ["html", "source", "text"].into_iter().filter_map(testo).find(|s| !s.is_empty()),
-```
+Il presidio è un banco nei due versi,
+`un_kind_di_terzi_degradato_mostra_i_byte_della_chiave_convenzionale`
+(`custom_blocks_e2e.rs`), provato rosso in entrambi: la chiave rinominata in
+produzione fa cadere l'asserzione con un `<div>` vuoto nel messaggio, il
+campione riallargato fa vincere `TESTO-SBAGLIATO` su `source`. È il banco che
+il §7 dichiarava mancante — ed esisteva già a metà: il passaggio c'era,
+mancava l'asserzione sul contenuto.
 
-L'esempio preciso: un plugin registra `SyntaxTrigger::Fence { info: ["spoiler"] }`,
-`produces: ["terzi:spoiler"]`, e la sua `apply` rende
-`SyntaxProduct::Block { custom_kind: "terzi:spoiler", attrs: {"corpo": "…"} }` —
-chiave `corpo`, scelta sua, perché **niente nel contratto gli dice quale usare**.
-Se non registra un `CustomRenderer`, o se il suo renderer torna `Fallback` o va in
-panico (`fub-kernel/src/renderer.rs:288`), `carico("terzi:spoiler")` è `None`, il
-campione di tre chiavi non contiene `corpo`, e il blocco esce come **un `<div>`
-vuoto**: il testo dell'utente non è a schermo. L'unico log è `mount.rs:413` («non
-ha un renderer»), che non nomina la causa vera. Rinominare la chiave in `source`
-lo fa funzionare.
+Resta aperta la sola forma **(a)**, e resta perché non è urgente, non perché
+sia stata scartata:
 
-Conseguenza viva: **una**, un `<div>` vuoto in un percorso di ripiego.
-Conseguenze immaginate e cadute: **tre**. Esercizio del caso nel repo: **zero** —
-`fub-sdk/src` non nomina mai `SyntaxRule`, e i due `examples/` nemmeno.
-
-**3. Le forme, e chi paga.**
-
-- [ ] **(a) Un campo in fondo a `syntax-rule-spec`** (`carichi: list<carico>` più
-      un `variant carico`), consultato da `render.rs:290` prima del campione.
-      **Paga chi scrive il contratto**: un tipo nuovo, additivo, per sempre.
-      Compra: chi scrive un plugin dichiara la propria chiave invece di
-      indovinarla.
-- [ ] **(b) Dichiarare la convenzione invece del campo**: scrivere in
-      `docs/architecture/plugin-boundary.md` e nel doc del WIT che la chiave del
-      carico **è `source`**, e togliere `html` e `text` dal campione. **Paga chi
-      ha già scritto un plugin** con un'altra chiave, cioè oggi nessuno. Costo
-      zero nel contratto.
-- [ ] **(c) Niente**, e il limite resta prosa in tre file. **Paga il primo terzo
-      che ci sbatte**, con un sintomo muto.
-
-**4. Che cosa il repo ha già deciso qui vicino.** La **decisione
-[0017](../decisions/0017-chi-disegna-cio-che-il-core-non-conosce.md)** ha reso
-`produces` un contratto e non una nota. La **decisione
-[0021](../decisions/0021-il-confine.md)** (§7.1-7.6) elencava a `:222` proprio
-`produces` fra i nomi «non guardati da niente». La **decisione
-[0122](../decisions/0122-una-sorgente-non-degrada-si-rifiuta.md)** governa il ramo
-`None` — «*una proiezione degrada, una sorgente si rifiuta*» — e ha **già
-scartato** la soluzione ovvia, cioè gli `attrs` verbatim timbrati dal kernel. La
-**decisione [0115](../decisions/0115-la-verita-e-la-dichiarazione.md)** (§4.4) è
-il precedente della forma identica: `SyntaxForm` ha aggiunto una *forma
-dichiarata* accanto ai *nomi dichiarati*. E la **decisione
-[0002](../decisions/0002-additivita-del-contratto.md)** è quella che rende un
-tipo nuovo caro per sempre. Nessun verbale copre `CARICHI`: è nato col commit
-`159b7ca`, che ha chiuso un difetto senza verbale.
-
-**5. Reversibile?** Non come si temeva. `CARICHI` **non è nel WIT**, e aggiungere
-un campo **in fondo** a `syntax-rule-spec` è additivo per la regola scritta del
-repo — `fub-abi/tests/wit_additivity.rs:31`: «record | un campo **in fondo** |
-rinominare, ritipare, riordinare, togliere» — quindi la (a) **non ritaglia** il
-congelato. Irreversibile è solo il **nome e la forma del `variant carico`**. La
-(b) è interamente reversibile.
-
-**6. La raccomandazione: (b) adesso, (a) quando il primo terzo lo chiede.**
-L'asimmetria è reale ma il suo raggio è **un** `<div>` vuoto in un percorso di
-ripiego, e nessun `kind` di terzi porta oggi carichi: spendere un tipo nel
-contratto per un caso che nessuno esercita è esattamente ciò che la decisione
-0002 rende caro per sempre. Ciò che costa zero e toglie il 100% della sorpresa è
-**dichiarare la chiave**: il campione a tre chiavi è una regola non scritta, e la
-regola di questo repo è che una regola non scritta è un difetto.
-
-**7. Che cosa resta rotto se non si decide.** Un plugin che nomina il proprio
-carico `corpo`, `body` o `content` rende un blocco vuoto senza nessun messaggio
-che spieghi perché, e l'unico modo di scoprirlo è leggere `render.rs`. Il
-presidio che manca è un banco `terzi:*` che passa dalla degradazione generica
-invece che dal proprio renderer.
-
-*Quello che si diceva e che non regge.* «C'è un'asimmetria fra `CARICHI` e
-`SyntaxRuleSpec::produces`»: **mal detta** — `produces` (`fub-abi/src/custom.rs:115`)
-è **simmetrico**, i terzi lo riempiono come il core
-(`fub-features/tests/custom_blocks_e2e.rs:263` = `["terzi:gantt"]`); ciò che è
-core-only è `CARICHI`, e le due cose dichiarano cose diverse: `produces` dichiara
-**nomi**, `CARICHI` dichiara **posizione del carico**. «Qualcosa a valle — indice,
-ricerca, backlink — lo indovina o lo ignora»: **falso, provato** —
-`SyntaxRegistry::apply` (`fub-kernel/src/syntax.rs:281`) muta **solo `body`**, la
-ricerca indicizza `DocumentModel::text` prodotto dal provider prima che una regola
-giri, i backlink leggono la tabella piatta `links`, e nessuno cammina
-`Block::Custom`. «Se la forma tocca il WIT la scelta non è reversibile»: **falso
-per questo caso**, come sopra. E il rifiuto del serializzatore
-(`serialize.rs:412`) **non** è la lacuna: `Some(Carico::Corpo(_))` e `None` stanno
-nello **stesso braccio del match**, quindi ogni `kind` di core prodotto da una
-regola sintattica è rifiutato identicamente a uno ignoto.
+- [ ] **(a) Un campo in fondo a `syntax-rule-spec`** (`carichi: list<carico>`
+      più un `variant carico`), consultato prima della convenzione. L'innesco
+      è osservabile: **il primo `custom_kind` di terzi che ha bisogno di
+      dichiarare il proprio carico invece di seguire la convenzione** — un
+      plugin che deve dire *dove* tiene i byte (più di una chiave, una chiave
+      che non è `source`, carichi in più punti), e per cui `source` è una
+      limitazione, non una risposta. Additivo per la regola scritta del repo
+      (un campo in fondo, `wit_additivity.rs`), ma il nome e la forma del
+      `variant` si pagano per sempre (0002): è la casella che questo verbale
+      lascia aperta, col suo trigger.
