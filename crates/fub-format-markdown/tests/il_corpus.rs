@@ -526,11 +526,6 @@ enum Perche {
     /// Nasce dalla forma dei byte, e la conseguenza è che due file identici a
     /// schermo danno due modelli diversi.
     DipendeDaiByte,
-    /// La specie peggiore: il modello dichiara qualcosa che **nel documento non
-    /// c'è**. Una perdita si nota — chi ha scritto `~~barrato~~` vede che non è
-    /// barrato; un'invenzione no, perché il posto in cui compare è un pannello
-    /// che l'utente non sta guardando mentre scrive.
-    InventataDalParser,
 }
 
 /// Dove il modello e il file **non sono d'accordo**, una riga per divergenza.
@@ -569,25 +564,6 @@ enum Perche {
 fn divergenze_dichiarate() -> Vec<(&'static str, Perche, fn(&DocumentModel, &str) -> bool)> {
     vec![
         (
-            "un link a un heading di questa nota inventa un tag",
-            Perche::InventataDalParser,
-            |d, _| {
-                d.tags.iter().any(|t| t.name == "Sezione")
-                    && d.links.first().is_some_and(|l| {
-                        matches!(&l.target, LinkTarget::Wiki { heading, .. }
-                            if heading.as_deref() == Some("Sezione"))
-                    })
-                    // E i due span si sovrappongono: il tag sta **dentro** il
-                    // link, quindi rinominare la nota e rinominare il tag
-                    // riscrivono gli stessi byte.
-                    && d.links.first().is_some_and(|l| {
-                        d.tags
-                            .iter()
-                            .any(|t| l.span.start <= t.span.start && t.span.end <= l.span.end)
-                    })
-            },
-        ),
-        (
             "il barrato non arriva nel modello",
             Perche::AccesaEnonMappata,
             |d, _| testo_piatto(d) == "barrato" && !nomi_dei_kind(d).contains("strikethrough"),
@@ -596,11 +572,6 @@ fn divergenze_dichiarate() -> Vec<(&'static str, Perche, fn(&DocumentModel, &str
             "l'apice non arriva nel modello",
             Perche::AccesaEnonMappata,
             |d, _| testo_piatto(d) == "testo apice qui" && nomi_dei_kind(d).is_empty(),
-        ),
-        (
-            "l'html inline sparisce, mentre quello a blocco resta",
-            Perche::AccesaEnonMappata,
-            |d, _| testo_piatto(d) == "un grassetto inline" && nomi_dei_kind(d).is_empty(),
         ),
         (
             "l'ancora esplicita di un heading non è raggiungibile dall'albero",
@@ -712,16 +683,16 @@ fn le_divergenze_sono_quelle_dichiarate() {
     let dichiarate = divergenze_dichiarate();
     let sorgenti = divergenti();
     assert!(
-        dichiarate.len() >= 12,
-        "l'elenco delle divergenze si è svuotato: {} righe su dodici. Se sono\n\
+        dichiarate.len() >= 10,
+        "l'elenco delle divergenze si è svuotato: {} righe su dieci. Se sono\n\
          state riparate è una bella notizia e va scritta dove la riparazione sta\n\
          — e allora si abbassa questo numero **nello stesso commit**, che è ciò\n\
          che lo tiene una soglia e non un desiderio; se è l'elenco che si è\n\
          rotto, questo file ha smesso di presidiare la cosa per cui esiste.\n\
-         L'ultima scesa: «un frontmatter che non si parsa non lascia traccia» —\n\
-         adesso la traccia c'è, e il caso è passato nel corpus curato col nome\n\
-         «frontmatter illeggibile» (vedi\n\
-         `tests/il_frontmatter_non_si_perde.rs`).",
+         L'ultima scesa: «un link a un heading di questa nota inventa un tag»\n\
+         — l'etichetta che comrak sintetizza dal bersaglio non si scandisce\n\
+         più come prosa, e la sorgente `[[#Sezione]]` stava già nel corpus\n\
+         curato col nome «wikilink al solo heading».",
         dichiarate.len()
     );
 

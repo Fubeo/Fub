@@ -167,6 +167,56 @@ mod tests {
         assert!(doc.tags.is_empty(), "tags: {:?}", doc.tags);
     }
 
+    /// **Il bersaglio di un wikilink non è prosa, l'alias sì.**
+    ///
+    /// Senza alias l'etichetta la sintetizza comrak copiando il bersaglio, e
+    /// finché veniva scandita come una frase qualunque `[[#Sezione]]` — il modo
+    /// in cui si punta a un heading di questa stessa nota — faceva nascere un
+    /// tag `Sezione` che nessuno aveva scritto, con lo span **dentro** quello
+    /// del link: gli stessi byte rivendicati da due tabelle, e una rinomina
+    /// della nota e una del tag che si contendono la stessa patch.
+    ///
+    /// **Le due metà stanno nello stesso banco apposta**, perché la
+    /// riparazione sbagliata è quella che le confonde: togliere i tag da dentro
+    /// i wikilink e basta cancellerebbe anche `#tag` in un alias, che l'autore
+    /// ha battuto lettera per lettera. Il criterio non è «dentro un link», è
+    /// «l'ha scritto qualcuno».
+    ///
+    /// Il banco è stato **rosso** sulla prima metà: `[[#Sezione]]` dichiarava
+    /// un tag `Sezione`. Era una divergenza dichiarata del corpus — «un link a
+    /// un heading di questa nota inventa un tag» — e adesso quella sorgente sta
+    /// nel corpus curato.
+    #[test]
+    fn un_tag_nasce_solo_dove_qualcuno_lo_ha_scritto() {
+        for src in [
+            "[[#Sezione]]",
+            "[[Nota#Sezione]]",
+            "[[#Sezione|alias]]",
+            "[[Nota]]",
+            "![[#Sezione]]",
+        ] {
+            let doc = parse(src);
+            assert!(
+                doc.tags.is_empty(),
+                "«{src}»: il bersaglio del link è diventato un tag: {:?}",
+                doc.tags
+            );
+            assert!(
+                !format!("{:?}", doc.body).contains("TagRef"),
+                "«{src}»: un `TagRef` dentro l'etichetta del link: {:?}",
+                doc.body
+            );
+        }
+
+        // E l'altra metà: dentro un alias il `#` è dell'autore, e resta un tag.
+        let doc = parse("[[Nota|alias con #tag]]");
+        let nomi: Vec<_> = doc.tags.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(nomi, vec!["tag"], "body: {:?}", doc.body);
+        // Lo span punta al `#tag` della sorgente, non a un'invenzione.
+        let s = doc.tags[0].span;
+        assert_eq!(&"[[Nota|alias con #tag]]"[s.start..s.end], "#tag");
+    }
+
     #[test]
     fn embed_spans_point_at_the_source_even_after_escapes() {
         let src = "pre \\# poi ![[Nota#Sez]] fine";
@@ -413,6 +463,90 @@ mod tests {
             .render_html(&doc, &RenderOptions::preview())
             .unwrap();
         assert!(html.contains("E = mc^2"), "html: {html}");
+    }
+
+    /// **Due estensioni omonime di due autori diversi non finiscono sulla
+    /// stessa classe CSS**, e questo vale sul lato blocco *e* sul lato inline.
+    ///
+    /// È il caso per cui il namespace di un `custom_kind` esiste: `terzi` e
+    /// `altri` possono chiamare `spoiler` la propria estensione senza mettersi
+    /// d'accordo, e il modello li tiene distinti. Il render li perdeva a metà
+    /// strada — il blocco scriveva il kind intero, l'inline lo tagliava al `:`
+    /// — quindi un tema scritto per lo `spoiler` di uno vestiva anche quello
+    /// dell'altro, in silenzio.
+    ///
+    /// **Il banco è stato rosso**, e sull'inline soltanto: rimettendo il taglio
+    /// del namespace i due span uscivano tutti e due su `inline-spoiler`.
+    ///
+    /// L'ultima metà è quella che tiene ferma la parte che **non** deve
+    /// cambiare: un kind del core non ha namespace, quindi la sua classe è
+    /// quella di prima. `.inline-highlight` è un selettore vero della shell
+    /// (`frontend/src/style.css`), e allargare la classe con un prefisso
+    /// avrebbe scollegato il tema senza che niente diventasse rosso.
+    #[test]
+    fn due_kind_omonimi_di_namespace_diversi_non_collidono_sulla_classe() {
+        let custom_inline = |kind: &str, text: &str| Inline::Custom {
+            custom_kind: kind.into(),
+            attrs: serde_json::json!({ "text": text }),
+            span: fub_abi::model::Span::EMPTY,
+        };
+        let custom_block = |kind: &str, source: &str| Block::Custom {
+            custom_kind: kind.into(),
+            attrs: serde_json::json!({ "source": source }),
+            blocks: vec![],
+            anchor: None,
+            span: fub_abi::model::Span::EMPTY,
+        };
+        let doc = DocumentModel {
+            body: vec![
+                Block::Paragraph {
+                    inlines: vec![
+                        custom_inline("terzi:spoiler", "di terzi"),
+                        custom_inline("altri:spoiler", "di altri"),
+                    ],
+                    anchor: None,
+                    span: fub_abi::model::Span::EMPTY,
+                },
+                custom_block("terzi:spoiler", "blocco di terzi"),
+                custom_block("altri:spoiler", "blocco di altri"),
+            ],
+            ..DocumentModel::empty(fub_abi::model::DocId::new("nota.md"))
+        };
+        let html = MarkdownProvider::new()
+            .render_html(&doc, &RenderOptions::preview())
+            .unwrap();
+
+        for lato in ["inline", "block"] {
+            for ns in ["terzi", "altri"] {
+                assert!(
+                    html.contains(&format!("class=\"{lato}-{ns}:spoiler\"")),
+                    "manca la classe `{lato}-{ns}:spoiler`: {html}"
+                );
+            }
+            // E la classe senza namespace non esce affatto: se uscisse, i due
+            // autori sarebbero di nuovo lo stesso selettore.
+            assert!(
+                !html.contains(&format!("class=\"{lato}-spoiler\"")),
+                "il namespace è stato tagliato sul lato {lato}: {html}"
+            );
+        }
+
+        // La metà che non cambia: un kind del core resta dov'era.
+        let core = DocumentModel {
+            body: vec![Block::Paragraph {
+                inlines: vec![custom_inline(custom_kind::HIGHLIGHT, "importante")],
+                anchor: None,
+                span: fub_abi::model::Span::EMPTY,
+            }],
+            ..DocumentModel::empty(fub_abi::model::DocId::new("nota.md"))
+        };
+        let html = MarkdownProvider::new()
+            .render_html(&core, &RenderOptions::preview())
+            .unwrap();
+        assert!(
+            html.contains("<span class=\"inline-highlight\">importante</span>"),
+            "html: {html}"
+        );
     }
 
     #[test]

@@ -258,13 +258,7 @@
   {
     "nome": "wikilink al solo heading",
     "source": "[[#Sezione]]\n",
-    "tag": [
-      {
-        "name": "Sezione",
-        "from": 2,
-        "to": 10
-      }
-    ],
+    "tag": [],
     "wikilink": [
       {
         "page": "",
@@ -471,6 +465,13 @@
   {
     "nome": "html a blocco",
     "source": "<div>blocco</div>\n",
+    "tag": [],
+    "wikilink": [],
+    "task": []
+  },
+  {
+    "nome": "html inline",
+    "source": "un <b>grassetto</b> inline\n",
     "tag": [],
     "wikilink": [],
     "task": []
