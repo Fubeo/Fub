@@ -2179,6 +2179,64 @@
       "out": []
     }
   ],
+  "accordo_canonico": [
+    {
+      "binding": "Mod-Shift-g",
+      "out": "mod-shift-g"
+    },
+    {
+      "binding": "Shift-Mod-g",
+      "out": "mod-shift-g"
+    },
+    {
+      "binding": "Mod-k d",
+      "out": "mod-k d"
+    },
+    {
+      "binding": "Mod-k  d",
+      "out": "mod-k d"
+    },
+    {
+      "binding": "Mod-K",
+      "out": "mod-k"
+    },
+    {
+      "binding": "  Mod-g  ",
+      "out": "mod-g"
+    },
+    {
+      "binding": "Mod-ArrowUp",
+      "out": "mod-arrowup"
+    },
+    {
+      "binding": "Alt-Mod-Shift-p",
+      "out": "alt-mod-shift-p"
+    },
+    {
+      "binding": "Ctrl-k",
+      "out": null
+    },
+    {
+      "binding": "d",
+      "out": null
+    },
+    {
+      "binding": "Mod-",
+      "out": null
+    },
+    {
+      "binding": "Mod-Mod-k",
+      "out": null
+    },
+    {
+      "binding": "",
+      "out": null
+    },
+    {
+      "binding": "   ",
+      "out": null
+    }
+  ],
   "byte_to_utf16": [
     {
       "text": "ascii puro",
@@ -2604,6 +2662,99 @@
       "text": "",
       "byte": 2,
       "out": 0
+    }
+  ],
+  "espansione": [
+    {
+      "template": "ciao {nome}",
+      "args": {
+        "nome": "mondo"
+      },
+      "out": "ciao mondo"
+    },
+    {
+      "template": "{n} e ancora {n}",
+      "args": {
+        "n": "uno"
+      },
+      "out": "uno e ancora uno"
+    },
+    {
+      "template": "{{a}}",
+      "args": {},
+      "out": "{a}"
+    },
+    {
+      "template": "{{{a}}}",
+      "args": {
+        "a": "A"
+      },
+      "out": "{A}"
+    },
+    {
+      "template": "<{ignoto}>",
+      "args": {},
+      "out": "<{ignoto}>"
+    },
+    {
+      "template": "aperta { e basta",
+      "args": {},
+      "out": "aperta { e basta"
+    },
+    {
+      "template": "chiusa } e basta",
+      "args": {},
+      "out": "chiusa } e basta"
+    },
+    {
+      "template": "{}",
+      "args": {},
+      "out": "{}"
+    },
+    {
+      "template": "{foo-bar}",
+      "args": {
+        "foo-bar": "x"
+      },
+      "out": "x"
+    },
+    {
+      "template": "{città}",
+      "args": {
+        "città": "Roma"
+      },
+      "out": "Roma"
+    },
+    {
+      "template": "{a.b}",
+      "args": {
+        "a.b": "1"
+      },
+      "out": "1"
+    },
+    {
+      "template": "{ spaziato }",
+      "args": {
+        "spaziato": "no"
+      },
+      "out": "{ spaziato }"
+    },
+    {
+      "template": "{a{b}",
+      "args": {
+        "b": "B"
+      },
+      "out": "{a{b}"
+    },
+    {
+      "template": "{constructor}",
+      "args": {},
+      "out": "{constructor}"
+    },
+    {
+      "template": "niente",
+      "args": {},
+      "out": "niente"
     }
   ],
   "utf16_to_byte": [

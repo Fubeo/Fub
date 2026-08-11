@@ -41,6 +41,9 @@ use fub_abi::model::{DocId, TaskMarker};
 use fub_abi::rules::events::{folder_contains, topic_matches};
 use fub_abi::rules::path::resolution_key;
 use fub_abi::rules::path_policy::{check, normalized, Naming};
+use fub_abi::rules::tasti;
+use fub_abi::locale::Locale;
+use fub_abi::text::{ArgValue, Message, StringCatalog, Strings, Text};
 use fub_abi::Span;
 use serde_json::{json, Value};
 
@@ -561,6 +564,102 @@ fn scan_tags_cases() -> Vec<Value> {
 ///
 /// Una chiave qui è una regola che **esiste in due lingue**: aggiungerne una
 /// vuol dire scriverne la gemella TypeScript, o il gemello vitest resta rosso.
+/// La forma canonica di una scorciatoia (§1.36).
+///
+/// I casi che contano sono le tre specie su cui due implementazioni possono
+/// dissentire senza accorgersene. **L'ordine dei modificatori**, che è il motivo
+/// per cui una forma canonica esiste: `Shift-Mod-g` e `Mod-Shift-g` sono un
+/// gesto solo. **La sequenza**: `Mod-k d` è due accordi separati da uno spazio,
+/// e la copia che spezzasse solo sul `-` la leggerebbe come un accordo con un
+/// tasto che si chiama `k d` — è precisamente ciò che le due copie Rust facevano
+/// (difetto 0148). E **ciò che non si sa premere**, che non è una forma diversa
+/// ma un rifiuto: un modificatore che non esiste, un primo tasto nudo, un
+/// accordo senza tasto. Su queste la risposta è `null` dai due lati, o la shell
+/// rifiuta una riga che il resto dell'app ha già accettato.
+fn accordo_canonico_cases() -> Vec<Value> {
+    [
+        "Mod-Shift-g",
+        "Shift-Mod-g",
+        "Mod-k d",
+        "Mod-k  d",
+        "Mod-K",
+        "  Mod-g  ",
+        "Mod-ArrowUp",
+        "Alt-Mod-Shift-p",
+        // Ciò che questa app non sa premere.
+        "Ctrl-k",    // il modificatore che non esiste
+        "d",         // il primo tasto nudo, che ruberebbe una lettera a chi scrive
+        "Mod-",      // l'accordo senza tasto
+        "Mod-Mod-k", // il modificatore ripetuto
+        "",
+        "   ",
+    ]
+    .into_iter()
+    .map(|binding| json!({"binding": binding, "out": tasti::canonica(binding)}))
+    .collect()
+}
+
+/// La sostituzione dei `{nome}` di un template (§7.4).
+///
+/// I due motori — `fub_abi::text::expand` e `espandi` in `i18n/strings.ts` —
+/// sono la sola coppia che il repo **dichiarava** gemella senza che niente la
+/// tenesse tale (difetto 0224), e i casi qui sotto sono i punti in cui due
+/// motori scritti a mano si separano senza che nessuno lo veda: **cosa può
+/// chiamarsi un nome** (una copia leggeva fino alla prima `}`, l'altra soltanto
+/// `\w+`, quindi `{foo-bar}` era un argomento per l'una e testo per l'altra),
+/// **le graffe letterali e quelle spaiate**, e **il nome che non c'è**, che
+/// deve restare a vista invece di sparire.
+///
+/// Gli argomenti sono testo e basta: come si scrive un numero o un istante è
+/// un'altra regola, che di là non esiste affatto — `ArgValue::render` col suo
+/// locale — e infilarla qui vorrebbe dire pretendere dalla shell una risposta
+/// che non le è mai stata chiesta.
+fn espansione_cases() -> Vec<Value> {
+    let locale = Locale::default();
+    let casi: Vec<(&str, Vec<(&str, &str)>)> = vec![
+        ("ciao {nome}", vec![("nome", "mondo")]),
+        ("{n} e ancora {n}", vec![("n", "uno")]),
+        // Le graffe letterali, e la letterale attaccata a un nome.
+        ("{{a}}", vec![]),
+        ("{{{a}}}", vec![("a", "A")]),
+        // Il nome che non c'è: resta scritto com'è, graffe comprese.
+        ("<{ignoto}>", vec![]),
+        // Le spaiate.
+        ("aperta { e basta", vec![]),
+        ("chiusa } e basta", vec![]),
+        ("{}", vec![]),
+        // Cosa può chiamarsi un nome.
+        ("{foo-bar}", vec![("foo-bar", "x")]),
+        ("{città}", vec![("città", "Roma")]),
+        ("{a.b}", vec![("a.b", "1")]),
+        ("{ spaziato }", vec![("spaziato", "no")]),
+        // Un'aperta dentro un nome: il nome è ciò che precede la prima chiusa.
+        ("{a{b}", vec![("b", "B")]),
+        // Un nome che in JavaScript è un membro di ogni oggetto.
+        ("{constructor}", vec![]),
+        ("niente", vec![]),
+    ];
+    casi
+        .into_iter()
+        .map(|(template, args)| {
+            let catalogo = StringCatalog::new("it").with("t", template);
+            let cataloghi = [catalogo];
+            let strings = Strings::new(&cataloghi, "it", &locale);
+            let mut messaggio = Message::new("t");
+            let mut mappa = serde_json::Map::new();
+            for (nome, valore) in &args {
+                messaggio = messaggio.with(*nome, ArgValue::Text((*valore).to_string()));
+                mappa.insert((*nome).to_string(), json!(valore));
+            }
+            json!({
+                "template": template,
+                "args": Value::Object(mappa),
+                "out": strings.render(&Text::Message(messaggio)),
+            })
+        })
+        .collect()
+}
+
 fn expected() -> Value {
     json!({
         "page_name": page_name_cases(),
@@ -572,7 +671,9 @@ fn expected() -> Value {
         "folder_contains": folder_contains_cases(),
         "mask_wants": mask_wants_cases(),
         "scan_tags": scan_tags_cases(),
+        "accordo_canonico": accordo_canonico_cases(),
         "byte_to_utf16": offset_cases(true),
+        "espansione": espansione_cases(),
         "utf16_to_byte": offset_cases(false),
     })
 }
