@@ -23,7 +23,7 @@
 //
 // # Dieci gesti, contati da fuori
 //
-// I gesti sono **dodici** [conta: gesti-della-shell], e il numero è contato da
+// I gesti sono **diciassette** [conta: gesti-della-shell], e il numero è contato da
 // `conteggi.mjs` invece che ricordato. Non è pedanteria: la
 // [0109](../../docs/decisions/0109-un-conteggio-che-non-si-sa-non-e-un-nome-solo.md)
 // ha misurato che *una suite che si svuota in silenzio è indistinguibile da una
@@ -80,6 +80,7 @@ vi.mock("./host/ipc", () => {
     ),
     onKernelEvent: (handler: (n: unknown) => void) =>
       adesso().onKernelEvent(handler as never),
+    allaChiusura: (prima: () => Promise<void>) => adesso().allaChiusura(prima),
   };
 });
 
@@ -405,6 +406,187 @@ describe("rinomina", () => {
     // coprendo qualunque cosa ci sia senza guardare. Misurato: togliendo la
     // migrazione, un presidio che guardasse solo il path resterebbe **verde**.
     expect(scritta.args[2]).toEqual({ kind: "descends_from", value: "r1" });
+  });
+});
+
+describe("chiudere la finestra col ritardo che corre", () => {
+  /// I due ritardi della shell — 400 ms il salvataggio, un secondo la bozza —
+  /// non hanno un dopo quando la finestra si chiude, e non lo aveva nessuno:
+  /// `RunEvent::Exit` di `fub-app` chiude gli indici quando la webview sta già
+  /// morendo, e ciò che era in RAM non lo chiedeva più nessuno (difetto 0205).
+  ///
+  /// I banchi non aspettano il ritardo: chiudono **mentre corre**, che è
+  /// esattamente il caso, e guardano cos'è arrivato all'host.
+  it("l'ultima battuta va sul disco invece di sparire", async () => {
+    const host = await avvia(VAULT);
+    battiNellEditor("l'ultima riga prima di chiudere");
+
+    await host.chiudi();
+
+    // Il testo battuto si aggiunge in fondo alla nota, quindi ciò che parte per
+    // il disco è **tutto** il documento: si guarda dentro, non uguale.
+    const scritte = host.aPorta("writeDocument").map((c) => String(c.args[1]));
+    expect(
+      scritte.join("\n--- e poi ---\n"),
+      "la finestra si è chiusa mentre il ritardo del salvataggio correva: " +
+        "l'ultima battuta non è arrivata al disco",
+    ).toContain("l'ultima riga prima di chiudere");
+  });
+
+  /// L'altra metà, e la ragione per cui la chiusura non chiede conferma: se il
+  /// disco rifiuta, il testo deve restare **nella bozza**, che è la rete tesa
+  /// apposta sotto questo caso (§15.2).
+  ///
+  /// La domanda qui non è «la bozza c'è» — il ramo di fallimento di `saveDoc` la
+  /// scrive comunque — ma **se la chiusura l'ha aspettata**: una scrittura
+  /// lanciata e non attesa, in questa riga, corre contro la distruzione della
+  /// finestra, e chi arriva secondo non arriva. Quindi la bozza si tiene in volo
+  /// e si guarda se la chiusura è già finita senza di lei.
+  it("la chiusura aspetta la bozza, invece di lanciarla e andarsene", async () => {
+    const host = await avvia(VAULT);
+    battiNellEditor("la riga che il disco non vuole");
+    const ripara = host.guasta("writeDocument", "disco pieno");
+    const sblocca = host.frena("saveDraft");
+
+    let chiusa = false;
+    const chiusura = host.chiudi().then(() => {
+      chiusa = true;
+    });
+    await riposa();
+
+    const bozze = host.aPorta("saveDraft").map((c) => String(c.args[1]));
+    expect(
+      bozze.join("\n--- e poi ---\n"),
+      "il salvataggio è fallito chiudendo e nessuno ha scritto la bozza: " +
+        "l'ultima battuta non è in nessuno dei due posti",
+    ).toContain("la riga che il disco non vuole");
+    expect(
+      chiusa,
+      "la finestra si è chiusa mentre la bozza era ancora in volo: la battuta " +
+        "che il disco ha rifiutato corre contro la distruzione della webview",
+    ).toBe(false);
+
+    sblocca();
+    await chiusura;
+    ripara();
+  });
+});
+
+describe("le bozze di crash che smettono di arrivare sul disco", () => {
+  /// Il buffer di crash (§15.2) è una rete: gira di fianco al lavoro vero e non
+  /// racconta i propri inciampi, per la ragione scritta accanto a `writeDraft` —
+  /// un avviso per ogni bozza non scritta insegnerebbe a ignorare gli avvisi.
+  ///
+  /// Ciò che invece va detto è il **passaggio**: un vault in sola lettura, un
+  /// disco pieno, una share caduta spengono la rete mentre chi scrive continua a
+  /// credere di averla, e lo scopre al riavvio dopo il crash, cioè quando non
+  /// può più farci niente (difetto 0209). Le due metà si guardano insieme,
+  /// perché sono l'una il limite dell'altra: **lo dice**, e **lo dice una volta
+  /// sola** — il debounce ci riprova a ogni battuta, e una riga per tentativo
+  /// sarebbe di nuovo il rumore che il silenzio voleva evitare.
+  it("lo dicono la prima volta, e non a ogni tentativo", async () => {
+    const host = await avvia(VAULT);
+    const { avvisiRecenti } = await import("./ui/notify");
+    const cieche = () =>
+      avvisiRecenti().filter((a) => a.testo.includes("non arriva più sul disco"));
+    // Il vault diventa di sola lettura sotto i piedi: la nota non si salva e la
+    // bozza nemmeno. Il primo guasto è ciò che porta la bozza al disco senza
+    // aspettare il secondo — `scriviBuffer`, fallendo, la scrive subito.
+    const riparaDisco = host.guasta("writeDocument", "vault in sola lettura");
+    const riparaBozza = host.guasta("saveDraft", "vault in sola lettura");
+
+    battiNellEditor("la prima riga");
+    await attendi("la prima bozza tentata", () => host.aPorta("saveDraft").length >= 1);
+    expect(
+      cieche().length,
+      "le bozze non arrivano più sul disco e nessuno l'ha detto: la rete di " +
+        "sicurezza è spenta mentre chi scrive crede di averla",
+    ).toBe(1);
+
+    battiNellEditor(" e la seconda");
+    await attendi("la seconda bozza tentata", () => host.aPorta("saveDraft").length >= 2);
+    expect(
+      cieche().length,
+      "una riga di avviso per ogni bozza tentata: è il rumore che insegna a " +
+        "ignorare gli avvisi",
+    ).toBe(1);
+
+    // E la terza metà, senza la quale la prima diventa «lo dice una volta e poi
+    // mai più»: una share che va e viene se ne va più di una volta, e la
+    // seconda caduta è una notizia come la prima. La nota continua a non
+    // salvarsi — è ciò che porta la bozza al disco — ma la bozza sì, e con lei
+    // il silenzio riparte da capo.
+    riparaBozza();
+    battiNellEditor(" con la rete tornata");
+    await attendi("la bozza scritta davvero", () => host.aPorta("saveDraft").length >= 3);
+    host.guasta("saveDraft", "la share se n'è andata di nuovo");
+    battiNellEditor(" e la rete di nuovo caduta");
+    await attendi("la bozza tentata da capo", () => host.aPorta("saveDraft").length >= 4);
+    expect(
+      cieche().length,
+      "la rete è caduta due volte e l'ha detto una: dopo il primo guasto il " +
+        "canale resta muto per sempre",
+    ).toBe(2);
+
+    riparaDisco();
+  });
+});
+
+describe("spostare un file col testo non ancora sul disco", () => {
+  /// Il gesto è la rinomina, e ciò che si guarda è **se parte**.
+  ///
+  /// `flushPendingSave` esiste per una ragione sola: il kernel, muovendo un
+  /// file, riscrive i wikilink entranti di file di terzi, e un buffer rimasto
+  /// sporco li ricopre col testo di prima al salvataggio successivo. La
+  /// funzione però non alzava mai — un salvataggio fallito lo dice il buffer,
+  /// che resta sporco — quindi chi la chiamava proseguiva identico che i byte
+  /// fossero sul disco o no: una precondizione di cui nessuno leggeva l'esito
+  /// (difetto 0206).
+  it("la rinomina non parte, e lo dice", async () => {
+    const host = await avvia(VAULT);
+    battiNellEditor("testo che il disco rifiuta");
+    const ripara = host.guasta("writeDocument", "disco pieno");
+
+    await menuContestuale(riga("Benvenuto"), "Rinomina");
+    const campo = document.querySelector<HTMLInputElement>("#file-list input");
+    if (!campo) throw new Error("la riga non è diventata un campo");
+    campo.value = "Indice";
+    campo.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await riposa(20);
+
+    const rinomine = host.aPorta("invokeCommand").filter((c) => c.args[0] === "note.rename");
+    expect(
+      rinomine,
+      "il file si è mosso mentre il testo battuto era solo in RAM: la " +
+        "riscrittura dei wikilink del kernel finirà sotto il salvataggio dopo",
+    ).toEqual([]);
+    expect(Object.keys(host.file())).toContain("Benvenuto.md");
+    // E chi guarda lo sa: il rifiuto è una frase, non un gesto che non fa niente.
+    expect(document.body.textContent).toContain("Benvenuto.md non è sul disco");
+
+    ripara();
+  });
+
+  /// L'altra metà: `convertToFolder` sposta il file esattamente come la
+  /// rinomina — è una rinomina — e non metteva in salvo niente affatto.
+  it("la conversione in cartella mette in salvo prima di muovere", async () => {
+    const host = await avvia(VAULT);
+    battiNellEditor("battuta prima di convertire");
+
+    await menuContestuale(riga("Benvenuto"), "Converti in cartella");
+    await riposa(20);
+
+    const scrittura = host.chiamate.findIndex((c) => c.porta === "writeDocument");
+    const mossa = host.chiamate.findIndex(
+      (c) => c.porta === "invokeCommand" && c.args[0] === "note.rename",
+    );
+    expect(mossa, "la conversione non è arrivata al kernel").toBeGreaterThan(-1);
+    expect(
+      scrittura,
+      "il file è stato mosso senza mettere in salvo il buffer: il testo battuto " +
+        "è ancora solo in RAM mentre il kernel riscrive i wikilink",
+    ).toBeGreaterThan(-1);
+    expect(scrittura).toBeLessThan(mossa);
   });
 });
 

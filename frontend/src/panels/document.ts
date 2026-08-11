@@ -1038,11 +1038,24 @@ function scheduleDraft(doc: string): void {
   buf.draftTimer = window.setTimeout(() => void writeDraft(doc), DRAFT_MS);
 }
 
-/// Mette la bozza sul disco. Non racconta il proprio fallimento all'utente, ed è
-/// una scelta: è una rete di sicurezza che gira di fianco al lavoro vero, e un
-/// avviso per ogni bozza non scritta insegnerebbe a ignorare gli avvisi — che è
-/// il difetto che `consumaCambioSotto` esiste per non avere. Chi vuole saperlo lo trova
-/// nel rapporto diagnostico.
+/// **La rete è caduta**: da qui in poi le bozze non arrivano più sul disco.
+///
+/// Uno solo per volta, e non uno per bozza: il debounce ne prova una al secondo
+/// finché si scrive, e un avviso a ogni tentativo insegnerebbe a ignorare gli
+/// avvisi — che è il difetto che `consumaCambioSotto` esiste per non avere. Una
+/// volta però va detta, perché una rete di sicurezza che non c'è **si distingue
+/// da una che non è servita solo quando è troppo tardi** (difetto 0209).
+let bozzaCieca = false;
+
+/// Mette la bozza sul disco.
+///
+/// Il fallimento della singola bozza resta muto — è una rete che gira di fianco
+/// al lavoro vero, e chi vuole il dettaglio lo trova nel rapporto diagnostico —
+/// ma il **passaggio** da «scrive» a «non scrive più» no: un vault in sola
+/// lettura, un disco pieno, una share di rete caduta spengono il buffer di crash
+/// (§15.2) mentre chi scrive continua a credere di averlo, e lo scopre al
+/// riavvio dopo il crash, cioè nell'unico momento in cui non può più farci
+/// niente.
 async function writeDraft(doc: string): Promise<void> {
   const buf = buffers.get(doc);
   if (!buf?.dirty) return;
@@ -1057,8 +1070,14 @@ async function writeDraft(doc: string): Promise<void> {
       buf.text,
       buf.base.kind === "descends_from" ? buf.base.value : null,
     );
+    // Tornata a scrivere: il silenzio riparte da capo, così una share che va e
+    // viene lo dice ogni volta che se ne va invece di dirlo la prima e basta.
+    bozzaCieca = false;
   } catch {
-    // Volutamente muto: vedi sopra.
+    if (!bozzaCieca) {
+      bozzaCieca = true;
+      notify(t("draft.blind"), "guasto");
+    }
   }
 }
 
@@ -1113,21 +1132,57 @@ function scheduleSave(doc: string): void {
   buf.timer = window.setTimeout(() => void saveDoc(doc), 400);
 }
 
-/// Salva subito **ogni** buffer che ha un salvataggio in attesa.
+/// Salva subito **ogni** buffer che ha un salvataggio in attesa, e **dice quali
+/// non ce l'hanno fatta**.
 ///
 /// Da chiamare prima di ogni operazione che riscrive file (rename, ripristino di
 /// una versione): la riscrittura del kernel finirebbe altrimenti sotto una copia
 /// più vecchia. Con N riquadri il «buffer corrente» non basta più — l'operazione
 /// può riguardare una nota aperta in un riquadro che non ha il fuoco.
-export async function flushPendingSave(): Promise<void> {
-  await Promise.all([...buffers.keys()].map(flushDoc));
+///
+/// La risposta è l'elenco dei documenti **ancora sporchi**, e prima non c'era:
+/// un salvataggio che fallisce non alza — lo dice il buffer, che resta sporco e
+/// riproverà — quindi questa funzione tornava uguale che i byte fossero sul
+/// disco o no, e chi la chiamava proseguiva a spostare il file (difetto 0206).
+/// Una precondizione di cui non si legge l'esito è una decorazione: chi chiede
+/// «mettimi in salvo» deve poter sapere che non è successo.
+export async function flushPendingSave(): Promise<string[]> {
+  const esiti = await Promise.all([...buffers.keys()].map(flushDoc));
+  return esiti.filter((doc): doc is string => doc !== null);
 }
 
-async function flushDoc(doc: string): Promise<void> {
+/// Il documento, se dopo il tentativo è **ancora** sporco; `null` se è a posto.
+async function flushDoc(doc: string): Promise<string | null> {
   const buf = buffers.get(doc);
-  if (!buf?.dirty) return;
+  if (!buf?.dirty) return null;
   window.clearTimeout(buf.timer);
   await saveDoc(doc);
+  // Riletto dalla mappa: fra l'attesa e adesso il buffer può essere stato
+  // congedato, e un buffer che non c'è più non è un lavoro rimasto indietro.
+  return buffers.get(doc)?.dirty === true ? doc : null;
+}
+
+/// **Si sta chiudendo**: ciò che è ancora in RAM esce adesso o non esce più.
+///
+/// I due ritardi della shell sono nati per non scrivere a ogni tasto — 400 ms il
+/// salvataggio, un secondo la bozza — e sono innocui finché c'è un dopo. Alla
+/// chiusura il dopo non c'è: chiudere la finestra mentre il ritardo corre
+/// buttava via l'ultima battuta senza chiedere niente e senza lasciarne traccia
+/// nemmeno nella bozza, che è la rete tesa apposta sotto questo caso e che al
+/// momento del guasto poteva essere più vecchia del testo (difetto 0205).
+///
+/// Non chiede conferma e non trattiene la chiusura oltre il proprio giro: chi ha
+/// premuto la X vuole chiudere, e la domanda giusta non è «vuoi salvare?» ma
+/// «dove finisce ciò che ho battuto». Se il disco rifiuta — vault in sola
+/// lettura, share di rete caduta — la battuta resta comunque nella bozza, cioè
+/// nel posto da cui il riavvio la ripesca (§15.2).
+export async function mettiInSalvoPrimaDiChiudere(): Promise<void> {
+  for (const buf of buffers.values()) window.clearTimeout(buf.draftTimer);
+  const appesi = await flushPendingSave();
+  // In fila e non insieme, perché sono l'ultima cosa che questa finestra fa: la
+  // chiusura aspetta questa promessa, e un `Promise.all` che ne perde una a
+  // metà lascerebbe l'ultima bozza a metà file.
+  for (const doc of appesi) await writeDraft(doc);
 }
 
 /// Disinnesca un salvataggio in attesa senza eseguirlo, e dice se ce n'era uno.
