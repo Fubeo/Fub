@@ -62,7 +62,7 @@ Sono uscite 152 voci:
 
 Centoquarantasei voci sono chiuse. I loro verbali stanno in
 [decisions/](decisions/README.md).
-Le voci ancora aperte sono **nove** [conta: voci-aperte]. Questo file è il
+Le voci ancora aperte sono **otto** [conta: voci-aperte]. Questo file è il
 loro **indice** e consuntivo.
 
 Il file conta una **terza specie**: i [difetti misurati](#i-difetti-misurati).
@@ -180,12 +180,12 @@ Si cercano le voci ponendo domande in questo ordine:
 | **24** | [Tre firme che il freeze rende definitive](roadmap/24-tre-firme-che-il-freeze-rende-definitive.md) | **chiusa** — tre voci aperte perché toccavano una firma, e su due delle tre quel criterio non reggeva | — | — |
 | **25** | [Sette scelte che il codice ha preso senza dirlo](roadmap/25-sette-scelte-che-il-codice-ha-preso-senza-dirlo.md) | **chiusa** — sette punti in cui il codice ha già preso una posizione senza che nessuno la scegliesse, e in sei la risposta era già scritta altrove nel repo: [0135](decisions/0135-una-rinomina-che-atterra-su-una-nota-viva.md), [0136](decisions/0136-una-regola-di-identita-di-un-nome-si-dichiara.md), [0137](decisions/0137-una-scrittura-su-disco-dentro-un-comando-ipc-si-accoda-nella-shell.md), [0138](decisions/0138-una-finestra-di-220-caratteri-attorno-al-link.md), [0139](decisions/0139-un-guasto-dell-avvio-si-tira-non-si-spinge.md), [0140](decisions/0140-dove-stanno-i-byte-di-un-kind-di-terzi.md), [0141](decisions/0141-la-prima-fotografia-di-un-vault-esce-dalla-fase-1.md) | — | 2 |
 | **26** | [Otto gesti che l'app fa e nessuno può dichiarare](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md) | otto gesti che l'app compie e che **nessun dato dichiara**: in tutti e otto la mossa che li renderebbe dichiarabili il repo l'ha già fatta accanto, su un problema confinante | 7 | 1 |
-| **27** | [Tre scommesse che nessuno ha ancora provato](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md) | tre affermazioni che il freeze rende definitive e che **niente nel repo ha mai esercitato**: il confine WASM, il momento in cui un plugin può intervenire, la dimensione dell'oggetto dietro il lucchetto. Il confine l'ha attraversato la [0146](decisions/0146-il-contratto-attraversa-il-confine.md), e non serviva un motore: `abi.wit` genera i binding guest del mondo intero e compilano a `wasm32` | 2 | — |
+| **27** | [Tre scommesse che nessuno ha ancora provato](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md) | tre affermazioni che il freeze rende definitive e che **niente nel repo ha mai esercitato**: il confine WASM, il momento in cui un plugin può intervenire, la dimensione dell'oggetto dietro il lucchetto. Il confine l'ha attraversato la [0146](decisions/0146-il-contratto-attraversa-il-confine.md), e non serviva un motore: `abi.wit` genera i binding guest del mondo intero e compilano a `wasm32`; il momento in cui un plugin può intervenire l'ha deciso la [0147](decisions/0147-il-contratto-osserva-dopo-e-non-si-interpone.md), ed è sempre *dopo* | 1 | — |
 | **28** | [Centoventuno eseguibili per provare una riga](roadmap/28-centoventuno-eseguibili-per-provare-una-riga.md) | **chiusa** — una voce sola, e il soggetto non era il prodotto ma **il ciclo di chi lo scrive**: la [0145](decisions/0145-gli-eseguibili-restano-a-calare-e-quanto-pesa-un-link.md) l'ha chiusa fuori dalle tre forme che proponeva, perché il costo non era il *numero* degli eseguibili ma il *peso* di ognuno | — | — |
 
 ## Le voci
 
-Le voci aperte sono **nove** [conta: voci-aperte], e stanno in due sedute.
+Le voci aperte sono **otto** [conta: voci-aperte], e stanno in due sedute.
 
 Sette formano la [seduta
 26](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md) (2026-08-10). La misura
@@ -197,13 +197,12 @@ sola **P0** e la sola che scadesse prima del freeze: l'ha chiusa la
 manifest scrivesse il nome unico. Le dichiarazioni richiedono semplici
 spostamenti, poiché le mosse sono già risolte per problemi confinanti.
 
-Due formano la [seduta
-27](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md) (2026-08-11), e sono di
-una specie che le altre venticinque sedute non avevano: non cose che mancano e
+Resta una voce alla [seduta
+27](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md) (2026-08-11), di una
+specie che le altre venticinque sedute non avevano: non cose che mancano e
 non cose misurate sbagliate, ma **affermazioni che il freeze rende definitive
-senza che niente le abbia esercitate**. Una di contratto e **P0** — il momento in
-cui un plugin può intervenire, che oggi è sempre *dopo* (§27.2) — e una di
-kernel, la dimensione dell'oggetto dietro il lucchetto (§27.3). La P0 lo è per la
+senza che niente le abbia esercitate**. È di kernel — la dimensione dell'oggetto
+dietro il lucchetto (§27.3). Le altre due erano di contratto e **P0** per la
 ragione della [0002](decisions/0002-additivita-del-contratto.md): dopo il freeze
 non c'è una seconda occasione più economica.
 
@@ -215,6 +214,14 @@ compresi — e li compila a `wasm32-unknown-unknown` senza un errore, per un mod
 di 275 073 byte che è il pedaggio di un plugin che non fa niente. Serviva un
 generatore, non un motore; il **costo** del passaggio, che il motore lo vuole,
 resta di M5 e sta scritto nel verbale.
+
+La P0 di contratto era il momento in cui un plugin può intervenire, che oggi è
+sempre *dopo* (§27.2), e la [0147](decisions/0147-il-contratto-osserva-dopo-e-non-si-interpone.md)
+l'ha chiusa nella forma **(c)** — «com'è oggi», e non per inerzia: i tre clienti
+che la voce elencava hanno già una casa decisa altrove. Il sync è un servizio
+del core (il metro di plugin-boundary nomina già il punto «prima o dopo la
+scrittura»), la cifratura sta sotto `VaultStorage`, un tratto del kernel già
+sostituibile, e la politica di vault non è in nessun piano. Zero caselle.
 
 La [seduta
 28](roadmap/28-centoventuno-eseguibili-per-provare-una-riga.md) (2026-08-11) è
@@ -449,12 +456,11 @@ nessuno è tornato a prendere la casella.
 | **§26.5** | [Il menu contestuale: la superficie c'è, il bersaglio del clic no](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#265-il-menu-contestuale-la-superficie-cè-il-bersaglio-del-clic-no) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P1** |
 | **§26.7** | [Il trascinamento è un dato, il rilascio no](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#267-un-rilascio-si-consegna-un-bersaglio-non-si-dichiara) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P1** |
 | **§26.8** | [La terza pila l'annulla dentro una view che non è del core](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#268-la-terza-pila-lannulla-dentro-una-view-che-non-è-del-core) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P2** |
-| **§27.2** | [Un plugin può osservare dopo, non decidere prima](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md#272-un-plugin-può-osservare-dopo-non-decidere-prima) | 27. Tre scommesse che nessuno ha ancora provato | contratto | **P0** |
 | **§27.3** | [La grana del lucchetto è il vault, e chi muterà non sarà di casa](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md#273-la-grana-del-lucchetto-è-il-vault-e-chi-muterà-non-sarà-di-casa) | 27. Tre scommesse che nessuno ha ancora provato | kernel | **P1** |
 
 ## I difetti misurati
 
-Sono **quarantanove** [conta: difetti-aperti] e non voci. Nessuno richiede una
+Sono **quarantasei** [conta: difetti-aperti] e non voci. Nessuno richiede una
 decisione.
 
 **Il primo blocco viene da un audit del 2026-07-31**, che aveva prodotto
@@ -534,7 +540,6 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0115 | risolvere un wikilink scandisce tutta l'anagrafe: `named_entry_in` calcola fino a due `resolution_key` per voce e chiude con un `min_by_key` che non cortocircuita, quindi trovare costa quanto non trovare — 27,8 ms a chiamata su 20.000 voci — e `entry_rewrite_plan` la chiama una volta per ogni link di ogni documento, cioè quarantasei minuti per rinominare un allegato | `fub-kernel` · `index/core.rs` `named_entry_in` | prestazioni |
 | 0118 | `DEFAULT_EXCLUDED` è `.obsidian`, `.git`, `node_modules` e non contiene `target`: su un vault che è anche un repo Rust ogni file di `target/` prende un `DocId` ed entra in anagrafe, perché il filtro a valle assegna una specie e non scarta nulla | `fub-kernel` · `ignore.rs` `DEFAULT_EXCLUDED` | regole |
 | 0130 | due letture che rispondono con dei dati hanno un comando IPC proprio invece di una variante di `IndexQuery`, e siccome `IndexQuery` non ha una variante di resa e l'`HostApi` non ha una capacità di render, un `ViewProvider` non ha nessuna porta per mostrare un documento reso mentre la shell ne ha due | `fub-app` · `lib.rs` `render_preview` / `render_embed` | regole |
-| 0141 | «sta dentro questa cartella?» ha tre risposte incompatibili in produzione — `query::within_folder` taglia gli slash finali e ha il ramo su sé stessa, `rules::events::folder_contains` li taglia e non ce l'ha, `transfer::in_folder` taglia entrambi i capi — e il banco di `transfer.rs` asserisce vero ciò che `within_folder` dà falso, mentre la prosa di `traits.rs` scrive che la regola «è una, e due copie divergerebbero sul caso che nessuno prova» | `fub-abi` · `transfer.rs` `in_folder` | regole |
 | 0148 | la forma canonica di un accordo è scritta tre volte e le due copie Rust non sono quella che dicono di essere: entrambe si annunciano «come lo normalizza la shell», ma spezzano solo su `-` e ricuciono con `-`, mentre in TypeScript una scorciatoia è una **sequenza** di accordi separati da spazio e la funzione risponde `null` per ciò che questa shell non sa premere — un primo tasto senza modificatori, un modificatore che non esiste. Oggi nessun comando dichiara una sequenza, quindi la divergenza non si vede: il giorno che la dichiara, l'oscuramento per prefisso lo vede solo la shell — `prefissiOscurati` non ha copia di là — e un accordo impremibile passa verde di qua perché la copia Rust normalizza qualunque stringa invece di rifiutarla | `fub-features` · `tests/command_keys.rs` `normalizza` (con la copia gemella in `fub-host` · `tests/shell_keys_mirror.rs`, e il presidio che le usa è `no_two_official_commands_want_the_same_chord`) | regole |
 | 0149 | due superfici catturano il fuoco con la stessa `intrappolaFuoco` — la palette (`ui/palette.ts:312`) e la superficie modale delle view (`ui/views.ts:301`) — ma stanno su due piani lontani e nessuno dei due è dichiarato rispetto all'altro: la palette si chiama `.modale` nel suo stesso commento e dipinge a `--z-popover` (70), sotto `#settings-panel` a `--z-dialog` (80) e sotto `#views-modal` a `--z-modal` (90), che si chiama modale anche lui. Chi prende il fuoco non è chi sta sopra, e la regola che dice quale delle due vince non esiste da nessuna parte; nello stesso elenco `--z-overlay` (50) porta un commento che ne spiega il ruolo ed è citato da **zero** regole | `frontend` · `style.css` `.modale` (con `theme/tokens.css` `--z-overlay`) | regole |
 | 0151 | il file di lock non viene mai rimosso: `lock_esclusivo` crea `.{nome}.lock` accanto al bersaglio e non lo toglie all'uscita, così un vault accumula un `.lock` per ogni file che ha protetto — impostazioni, organizzazione, anagrafe, `vaults.json` fuori dal vault — e chi guarda la cartella con `show-hidden` vede dei file che nessuno spiega e che nessuna riparazione spazza | `fub-kernel` · `storage.rs` `lock_esclusivo` | lock e I/O |
@@ -574,8 +579,6 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0209 | le bozze di crash possono smettere di essere scritte senza dirlo: se la scrittura periodica fallisce una volta il ciclo non riparte e non c'è nessun segnale, quindi la rete di sicurezza che esiste per il caso peggiore è spenta proprio mentre l'utente crede di averla | `frontend` · bozze di crash | regole |
 | 0210 | un tasto premuto dentro la finestra di migrazione di una rinomina ricrea il nome vecchio: il salvataggio parte con l'identità di prima mentre il file si è già mosso, e il risultato è la stessa nota in due posti con due contenuti diversi | `frontend` · rinomina (finestra di migrazione) | regole |
 | 0211 | `suspendSave` e `resumeSave` hanno un posto solo: due sospensioni annidate — una rinomina dentro una conversione, un'importazione mentre una modale è aperta — si pestano, e la seconda ripresa riaccende il salvataggio che la prima voleva ancora fermo; dalla stessa parte nasce la bozza transitoria marcata «superata» che compare e sparisce senza che nessuno l'abbia chiesta | `frontend` · `suspendSave` / `resumeSave` | regole |
-| 0219 | il doppio del contratto risponde con un codice diverso dal kernel sugli stessi fatti — `BadArgs` dove il kernel dice `already-exists` o `not-found`, la forma dell'id di `trash_document` diversa, e la manopola `scritture_negate` che insegna `io` dove il kernel risponde `internal` — quindi chi sviluppa contro il doppio scrive gestione di errore che sul kernel non combacia | `fub-abi` · `MemoryHost` | regole |
-| 0221 | il kernel contraddice il proprio `not-found` in lettura: chiedere un documento che non c'è risponde `io` invece di `not-found`, cioè il codice che il contratto dichiara per quel caso, e chi distingue i due rami non può | `fub-kernel` · lettura di un documento assente | regole |
 | 0222 | la suite di conformità non copre le famiglie di **scrittura**: prova le letture e le query, mentre creazione, scrittura, rinomina, cestinazione e ripristino — cioè tutto ciò che tocca i byte dell'utente — non hanno nessun banco che verifichi che due host rispondano allo stesso modo, ed è esattamente lì che i due divergono | `fub-abi` · suite di conformità | regole |
 | 0224 | `expand` in Rust ed `espandi` in TypeScript sono lo stesso motore di sostituzione `{nome}` scritto due volte, e sono **l'unica coppia dichiarata gemella che nessuna fixture presidia**: `rules-samples.json` lega `mirrored.ts` alle regole di `fub-abi` e non nomina né l'una né l'altra, mentre `strings.test.ts` prova `espandi` solo contro attese scritte lì accanto. Le due divergono **già**: in Rust il nome è tutto ciò che precede la prima `}` (quindi `foo-bar` è un nome), in TypeScript solo `\w+`; ogni regola nuova — un escape, una graffa letterale — va portata identica in due motori senza niente che li confronti | `fub-abi` · `text.rs` `expand` (con `frontend` · `i18n/strings.ts` `espandi`) | regole |
 
@@ -661,7 +664,7 @@ richiede l'apertura della seduta 27. Valutazioni richieste:
 - [Dove il contratto si strozza](roadmap/strozzature.md)
 - [Corrispondenza fra la numerazione vecchia e questa](roadmap/numerazione.md)
 - [I verbali delle decisioni chiuse](decisions/README.md) —
-  **centoquarantasei** [conta: verbali], uno per file. Diceva
+  **centoquarantasette** [conta: verbali], uno per file. Diceva
   «cinquantasette» quando erano cinquantanove, e il comando che lo ricava era
   già scritto qui accanto senza che nessuno lo eseguisse: dalla
   [0072](decisions/0072-un-numero-si-scrive-accanto-a-come-si-ricava.md) lo
