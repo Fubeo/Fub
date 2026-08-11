@@ -52,9 +52,10 @@ impl Vault {
             .register(MarkdownProvider::boxed())
             .expect("nessun conflitto di estensioni");
         let mut ws = match storage {
-            None => Workspace::new(&self.root, registry),
+            None => Workspace::new(&self.root, registry).expect("l'apertura del vault riesce"),
             Some(storage) => {
                 Workspace::on(&self.root, registry, storage, MachineSettings::in_memory())
+                    .expect("l'apertura del vault riesce")
             }
         };
         ws.register_plugin(
@@ -588,7 +589,11 @@ impl VaultStorage for SupportoCheEsplode {
     fn read(&self, path: &camino::Utf8Path) -> std::io::Result<Vec<u8>> {
         self.inner.read(path)
     }
-    fn write(&self, path: &camino::Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+    fn write(
+        &self,
+        path: &camino::Utf8Path,
+        bytes: &[u8],
+    ) -> std::io::Result<fub_kernel::storage::Stat> {
         self.forse_esplodi(path);
         self.inner.write(path, bytes)
     }

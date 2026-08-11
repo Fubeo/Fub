@@ -1,6 +1,6 @@
 # Roadmap infrastrutturale — reggere il peso di FEATURES.md
 
-Torna a [PIANO.md](PIANO.md). 
+Torna a [PIANO.md](PIANO.md).
 
 Questo documento pone una domanda sola. **[FEATURES.md](FEATURES.md) elenca
 ~3000 voci. Quali pezzi di infrastruttura mancano per costruire queste voci
@@ -13,6 +13,7 @@ domanda non cambia. Cambia la **grana** (la misura di precisione), da cui nasce
 la [seduta 26](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md).
 
 Sono uscite 152 voci:
+
 - novantanove voci da sette giri sulla stessa domanda.
 - due voci da una **misura**. La §8.4 nasce dalla
   [0024](decisions/0024-chi-legge-non-aspetta-chi-legge.md) e si chiude con la
@@ -75,6 +76,7 @@ voci che è utile decidere in una volta sola. Ogni seduta ha un file dedicato in
 [`roadmap/`](roadmap/).
 
 Lo **strato** etichetta la voce per fissarne la **scadenza**:
+
 - **contratto** — costa una migrazione di versione in M4. Rende la voce una P0.
 - **kernel**, **shell**, **presidi** — seguono l'implementazione. Un presidio è
   un test che diventa rosso se una promessa smette di valere. Sono P0 solo se
@@ -91,6 +93,7 @@ kernel (`ViewProvider`, `CommandProvider`, `IndexProvider`, `FormatProvider`,
 Tauri bespoke, un pannello cablato in `main.ts` e un ramo `if` nel kernel.
 
 Si cercano le voci ponendo domande in questo ordine:
+
 1. **Cosa manca**. Un pezzo assente.
 2. **Cosa ha la forma sbagliata**. Firme da aggiungere o migrare per il freeze.
 3. **Cosa c'è e non mantiene**. Promesse mantenute a metà.
@@ -150,7 +153,7 @@ Si cercano le voci ponendo domande in questo ordine:
 ## Le sedute
 
 | # | Seduta | Perché insieme | Voci | Caselle |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **1** | [La forma della shell](roadmap/01-forma-della-shell.md) | dove sta cosa, prima che la superficie cresca | — | — |
 | **2** | [Cosa è una view](roadmap/02-cosa-e-una-view.md) | le firme dicono insieme che una view è una funzione pura, sincrona, senza stato | — | — |
 | **3** | [Chi disegna ciò che il core non conosce](roadmap/03-chi-disegna-cio-che-il-core-non-conosce.md) | una decisione sola vista da tre lati: sintassi, blocco, renderer nella shell | — | — |
@@ -229,6 +232,7 @@ centotrentasette insieme da 13,8 a 4,94 GB, e non si perde un byte.
 La roadmap infrastrutturale di M4 resta finita. La [seduta
 25](roadmap/25-sette-scelte-che-il-codice-ha-preso-senza-dirlo.md) aveva chiuso
 sette voci:
+
 - §25.1: Chiusa da
   [0135](decisions/0135-una-rinomina-che-atterra-su-una-nota-viva.md). Forma (a)
   attuata, (b) rimane casella.
@@ -258,6 +262,7 @@ sette voci:
 
 La [seduta 24](roadmap/24-tre-firme-che-il-freeze-rende-definitive.md) aveva
 aperto tre voci (toccano la firma):
+
 - §24.1: [0130](decisions/0130-ogni-tipo-del-contratto-si-vede-dalla-radice.md)
   per additività di `pub use`.
 - §24.2: [0131](decisions/0131-tre-stati-e-la-firma-che-ne-diceva-due.md) per
@@ -436,7 +441,7 @@ dei permessi aspettava il §15.5, il §15.5 è chiuso da trentadue verbali, e
 nessuno è tornato a prendere la casella.
 
 | § | Voce | Seduta | Strato | |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **§26.1** | [Un accordo ha un contesto, o non ce l'ha](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#261-un-accordo-ha-un-contesto-o-non-ce-lha) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P1** |
 | **§26.2** | [Cinque registri di tastiera, e il presidio ne guarda due](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#262-cinque-registri-di-tastiera-e-il-presidio-ne-guarda-due) | 26. Otto gesti che l'app fa e nessuno può dichiarare | shell | **P1** |
 | **§26.3** | [La grammatica di un accordo non sta nel contratto](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#263-la-grammatica-di-un-accordo-non-sta-nel-contratto) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P2** |
@@ -449,7 +454,7 @@ nessuno è tornato a prendere la casella.
 
 ## I difetti misurati
 
-Sono **cinquantasei** [conta: difetti-aperti] e non voci. Nessuno richiede una
+Sono **quarantanove** [conta: difetti-aperti] e non voci. Nessuno richiede una
 decisione.
 
 **Il primo blocco viene da un audit del 2026-07-31**, che aveva prodotto
@@ -523,7 +528,7 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 **riconta**, non deduce.
 
 | # | Difetto | Dove | Famiglia |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0112 | l'anagrafe non ha forma incrementale: `EntryStore::open` deserializza l'intera `BTreeMap<DocId, StoredEntry>` e `EntryStore::store` la riserializza e la sostituisce tutta con una `VaultStorage::write`, così ogni apertura paga il vault intero anche quando non è cambiato un file | `fub-kernel` · `entries.rs` `EntryStore::store` | prestazioni |
 | 0113 | il prestito esclusivo di `finish_index` copre in fila cinque fasi, tre delle quali toccano il disco — ricostruzione integrale del grafo, riconciliazione degli indici, flush degli indici, ricongiungimento delle rinomine che cammina l'anagrafe persistita, riscrittura integrale di `entries.json` — così un lettore concorrente aspetta la somma di tutte e cinque e non la sola indicizzazione | `fub-kernel` · `workspace.rs` `Workspace::finish_index` | lock e I/O |
 | 0115 | risolvere un wikilink scandisce tutta l'anagrafe: `named_entry_in` calcola fino a due `resolution_key` per voce e chiude con un `min_by_key` che non cortocircuita, quindi trovare costa quanto non trovare — 27,8 ms a chiamata su 20.000 voci — e `entry_rewrite_plan` la chiama una volta per ogni link di ogni documento, cioè quarantasei minuti per rinominare un allegato | `fub-kernel` · `index/core.rs` `named_entry_in` | prestazioni |
@@ -535,20 +540,16 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0151 | il file di lock non viene mai rimosso: `lock_esclusivo` crea `.{nome}.lock` accanto al bersaglio e non lo toglie all'uscita, così un vault accumula un `.lock` per ogni file che ha protetto — impostazioni, organizzazione, anagrafe, `vaults.json` fuori dal vault — e chi guarda la cartella con `show-hidden` vede dei file che nessuno spiega e che nessuna riparazione spazza | `fub-kernel` · `storage.rs` `lock_esclusivo` | lock e I/O |
 | 0152 | `lock_esclusivo` blocca senza scadenza: un processo morto male, un lock di rete che non si rilascia o un'altra installazione ferma dentro l'`update` fanno aspettare per sempre chi salva un'impostazione, e non c'è nessun timeout, nessun errore e nessun modo per l'utente di sapere che cosa sta aspettando | `fub-kernel` · `storage.rs` `lock_esclusivo` | lock e I/O |
 | 0153 | la 0065 promette «questi byte o niente» e la mantiene con temp+fsync+rename+fsync della directory, ma `rename`, `remove`, `remove_dir_all` — le operazioni che muovono o tolgono l'**unica copia** della nota, cioè cestinazione, ripristino, spostamento, rimozione della bozza e del docdata — non sincronizzano niente: su un filesystem senza journaling la mossa può sparire dopo un Ok, lasciando una voce di cestino che punta al nulla o una nota che risorge dov'era, con il registro che dice il contrario | `fub-kernel` · `storage.rs` `FsStorage::rename` (con `remove` e `remove_dir_all`) | lock e I/O |
-| 0154 | il doppio in memoria non si comporta come il supporto che imita in tre punti, e un doppio che diverge fa passare verdi dei banchi che sul disco sarebbero rossi: scrivere su un path che è già una directory riesce invece di fallire, il mtime di una directory è sempre zero, e `fondi` può avvelenare il `Mutex` lasciando ogni accesso successivo in panico | `fub-kernel` · `storage.rs` `MemStorage` | regole |
 | 0155 | i temporanei di scrittura `.{nome}.tmp{pid}-{n}` si puliscono solo sui rami di errore: un crash fra `File::create` e la rename li lascia sul posto per sempre, la policy di ignore li rende invisibili e nessuna routine di apertura li spazza, così ogni crash lascia un sedimento che cresce e che il riuso di un pid può far confondere con un temporaneo vivo | `fub-kernel` · `storage.rs` `tmp_path` | lock e I/O |
 | 0157 | `empty_trash` toglie le voci una per una e poi cammina `.trash/` con `remove_dir_all`: ciò che un altro processo cestina dentro la finestra o viene cancellato in silenzio o fa fallire la camminata a metà, senza rollback, senza conteggio parziale e senza una riga di registro per ciò che è stato distrutto — è la stessa forma del bug noto `il_vault_che_sparisce`; la mossa giusta è rinominare `.trash/` con un nome temporaneo e camminare **quello**. In coda, l'errore sui sidecar è ingoiato da un `let _`, quindi i metadati orfani non li segnala nessuno | `fub-kernel` · `vault.rs` `Vault::empty_trash` | lock e I/O |
 | 0159 | il `drop` del watcher non aspetta il debouncer: la chiusura del vault lascia il thread di debounce a consegnare eventi su un workspace che sta sparendo, e il rilascio della radice non ha nessuna barriera che garantisca che nessuno stia più scrivendo dentro `.fub/` | `fub-kernel` · `vault.rs` `Vault::drop` | lock e I/O |
-| 0160 | aprire un vault non verifica niente: `Vault::open` e `Vault::on` accettano una radice che non esiste, che è un file invece di una directory o su cui non si ha permesso di scrittura, e l'errore arriva solo alla prima operazione che tocca il disco — cioè a giro avanzato, con eventi già emessi e un'interfaccia che ha già mostrato un vault aperto | `fub-kernel` · `vault.rs` `Vault::open` | regole |
 | 0167 | `docdata::migrate` rimuove la destinazione senza guardarne la forma e con l'errore ingoiato: se sotto la chiave nuova c'è già uno spazio-documento di un altro documento, quello viene tolto — annotazioni, pin, miniature — e se la rimozione fallisce nessuno lo segnala, così la migrazione prosegue su un posto che non è vuoto | `fub-kernel` · `docdata.rs` `migrate` | lock e I/O |
 | 0168 | fra la rinomina del documento e la migrazione del suo docdata c'è una finestra di crash non coperta da niente: il file è al nome nuovo e i suoi dati per-documento sono ancora sotto la chiave vecchia, dove la prima `collect` successiva li spazza perché non corrispondono a nessun documento vivo | `fub-kernel` · `workspace.rs` `rename_document_in_batch` (con `docdata.rs` `migrate`) | lock e I/O |
 | 0169 | i rami di fallimento di `Drafts::migrate` lasciano lo stato a metà: a seconda di dove si ferma restano due bozze per un documento solo, oppure una bozza il cui campo `doc` nomina un documento che non esiste più, e nessuna delle due configurazioni viene riconciliata da qualcosa | `fub-kernel` · `drafts.rs` `Drafts::migrate` | regole |
 | 0170 | il cancello che decide se si può scrivere nel vault viene da una bandiera letta **una volta** all'apertura: se il vault diventa illeggibile o di sola lettura dopo, le scritture continuano a partire e falliscono una per una invece di essere fermate, e se lo era e non lo è più restano rifiutate finché non si riapre | `fub-kernel` · `settings.rs` `vault_readable` | regole |
 | 0171 | la prima scrittura in un vault avviene senza lock: quando `.fub/` non esiste ancora, `lock_esclusivo` non ha dove creare il proprio file e il ramo di creazione procede senza protezione, cioè proprio nel momento in cui due installazioni che aprono lo stesso vault nuovo si pestano | `fub-kernel` · `settings.rs` `store_vault` | lock e I/O |
-| 0172 | `MachineSettings::write` tiene il `values.write()` per tutta la durata dell'I/O: ogni lettore di un'impostazione aspetta il disco invece della sola sostituzione in memoria, e su un supporto lento questo blocca la shell su un'operazione che con la 0066 dovrebbe costare solo la fusione | `fub-kernel` · `settings.rs` `MachineSettings::write` | lock e I/O |
 | 0174 | le chiavi JSON duplicate si perdono in silenzio: la fusione sotto lock rilegge il file e riscrive la mappa, quindi un file scritto a mano (o da un'altra versione) con due volte la stessa chiave ne conserva una sola e l'utente non sa quale delle due ha perso | `fub-kernel` · `settings.rs` `Durevole::aggiorna` | regole |
 | 0176 | l'esclusione guarda il nome e non la specie: una cartella dichiarata esclusa esclude anche i **file** che si chiamano allo stesso modo, e una dichiarazione scritta con lo slash finale — `build/`, la forma che chiunque venga da `.gitignore` scrive per prima — non combacia mai con niente, quindi non esclude un bel niente e nessuno lo dice | `fub-kernel` · `ignore.rs` `is_ignored` | regole |
-| 0179 | `touch_entry` ristata il file appena scritto per prenderne mtime e dimensione, e se in quella finestra qualcuno lo elimina risponde togliendo la voce: la scrittura ha risposto Ok, l'evento `DocumentChanged` è uscito, e l'anagrafe dice che il documento non c'è — i byte scritti bastavano a rispondere senza tornare sul disco | `fub-kernel` · `workspace.rs` `touch_entry` | lock e I/O |
 | 0180 | se il documento esisteva o no lo decide l'anagrafe in memoria e non il disco: un file creato da un'altra applicazione e non ancora indicizzato fa registrare `Created` dove il fatto è `Written`, e il registro — che la 0067 dichiara autorevole — racconta un evento che non è successo | `fub-kernel` · `workspace.rs` `write_document` | regole |
 | 0181 | `sync_renamed_path_here` sposta prima di rileggere, cioè la forma che il codice stesso documenta come difetto in `restore_from_trash` e lì evita: se la rilettura o il parse della destinazione fallisce, la funzione risponde `Err` con il disco già spostato e memoria, grafo, indici, registro ed eventi fermi al nome vecchio | `fub-kernel` · `workspace.rs` `sync_renamed_path_here` | lock e I/O |
 | 0183 | l'esportazione scrive direttamente sul destinatario: `File::create` tronca il file precedente all'apertura, i byte vanno sul path finale senza temp né rename, e la ricevuta `Delivered` esce dopo un semplice `flush()` che non garantisce niente sul disco — un export interrotto ha già distrutto quello di prima e ne certifica come consegnato uno a metà | `fub-kernel` · `transfer.rs` `DirectorySink::open_artifact` (con `close_artifact`) | lock e I/O |
@@ -559,13 +560,11 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0190 | l'ordine fra anagrafe e indici è asimmetrico fra i due punti che li scrivono — `finish_index` li salva in un ordine e `close_with` nell'altro — quindi un'interruzione a metà lascia due stati incoerenti diversi a seconda di quale dei due percorsi stava correndo, e nessuno dei due è quello che la riapertura si aspetta | `fub-kernel` · `workspace.rs` `finish_index` / `close_with` | lock e I/O |
 | 0191 | il log del kernel non regge né due processi né il mondo esterno: la rotazione non è protetta fra installazioni e può far perdere il file vecchio, le scritture non sincronizzano mai, e se qualcuno elimina o ruota il file da fuori il `FileSink` non se ne accorge e continua a scrivere in un descrittore morto **per sempre**, cioè proprio quando il log servirebbe per capire cos'è successo | `fub-kernel` · `log.rs` `FileSink` | lock e I/O |
 | 0194 | `controlla_path` è solo lessicale: confronta i segmenti come sono scritti e non risolve i link, quindi un symlink piazzato dentro il vault porta una scrittura fuori dal vault passando una guardia che crede di aver controllato | `fub-kernel` · `path` `controlla_path` | regole |
-| 0196 | ogni salvataggio del kernel torna dentro dal watcher: la scrittura produce un evento che il montaggio non riconosce come proprio, quindi il documento appena scritto viene riletto, riparsato e reingerito a ogni battuta — il costo si paga su ogni salvataggio di ogni nota | `fub-host` · `watcher` (eco della rename) | prestazioni |
 | 0197 | il watcher legge un file mentre qualcuno lo sta ancora scrivendo: non c'è nessuna prova di stabilità — né un secondo `stat` che confermi la stessa dimensione, né un'attesa — quindi un file grande scritto da un'applicazione esterna entra in anagrafe a metà e ci resta finché non arriva un altro evento | `fub-host` · `watcher` (ingestione dell'evento) | lock e I/O |
 | 0198 | una rinomina esterna lenta viene spezzata in due dal debounce: se l'evento di partenza e quello di arrivo cadono in due finestre diverse, il montaggio non li riconosce come la stessa mossa, l'identità del documento si perde e con essa la bozza non salvata che ci stava attaccata | `fub-host` · `watcher` (debounce delle rinomine) | regole |
 | 0199 | la parte «da» di una rinomina orfana non esce mai: quando l'evento di arrivo manca, quello di partenza resta appeso in attesa del gemello e nessuno lo emette come rimozione, quindi il documento sparito dal disco resta vivo in anagrafe finché non si riapre il vault | `fub-host` · `watcher` (accoppiamento delle rinomine) | regole |
 | 0200 | gli errori di sincronizzazione per-file vengono ingoiati dentro la battuta: un documento che non si riesce a sincronizzare non fa fallire il lotto e non produce nessun segnale, quindi resta indietro rispetto al disco senza che l'utente o il log lo sappiano | `fub-host` · `watcher` (battuta di sync) | lock e I/O |
 | 0201 | i temporanei di scrittura delle **altre** applicazioni entrano in anagrafe: la policy che riconosce i temporanei conosce solo la forma di quelli del kernel, quindi un `.goutputstream-xxxx` o un `~$nota.md` diventa una voce che compare nell'esploratore e sparisce da sola poco dopo | `fub-host` · `watcher` (filtro dei temporanei) | regole |
-| 0202 | una voce nata da `set_look` o da `set_favorite` nasce con `last_opened` a zero, cioè col valore che la politica di sfratto legge come «la più vecchia di tutte»: l'aspetto o il preferito che l'utente ha appena scelto è il primo candidato a essere buttato via | `fub-host` · `mount` `set_look` / `set_favorite` | regole |
 | 0203 | un workspace avvelenato lascia un job senza esito: la richiesta viene rifiutata prima di entrare, ma il canale di risposta non riceve né un risultato né un errore, quindi chi ha chiesto aspetta per sempre — e siccome è il ramo che si imbocca quando qualcosa è già andato storto, è proprio lì che l'interfaccia si pianta | `fub-host` · `session` (runner dei job) | regole |
 | 0204 | `ricorda_i_tasti_visti` legge l'insieme dei tasti già visti, lo modifica e lo riscrive senza tenerlo fermo in mezzo: due sessioni che imparano un tasto nello stesso momento se ne perdono uno | `fub-host` · `session.rs` `ricorda_i_tasti_visti` | lock e I/O |
 | 0205 | la chiusura dell'applicazione non forza il salvataggio pendente: il salvataggio è ritardato di circa un secondo e mezzo, e chiudere la finestra mentre il ritardo corre butta via l'ultima battitura senza chiedere niente e senza lasciarne traccia nella bozza | `frontend` · chiusura dell'app (salvataggio ritardato) | regole |
@@ -575,7 +574,6 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0209 | le bozze di crash possono smettere di essere scritte senza dirlo: se la scrittura periodica fallisce una volta il ciclo non riparte e non c'è nessun segnale, quindi la rete di sicurezza che esiste per il caso peggiore è spenta proprio mentre l'utente crede di averla | `frontend` · bozze di crash | regole |
 | 0210 | un tasto premuto dentro la finestra di migrazione di una rinomina ricrea il nome vecchio: il salvataggio parte con l'identità di prima mentre il file si è già mosso, e il risultato è la stessa nota in due posti con due contenuti diversi | `frontend` · rinomina (finestra di migrazione) | regole |
 | 0211 | `suspendSave` e `resumeSave` hanno un posto solo: due sospensioni annidate — una rinomina dentro una conversione, un'importazione mentre una modale è aperta — si pestano, e la seconda ripresa riaccende il salvataggio che la prima voleva ancora fermo; dalla stessa parte nasce la bozza transitoria marcata «superata» che compare e sparisce senza che nessuno l'abbia chiesta | `frontend` · `suspendSave` / `resumeSave` | regole |
-| 0212 | `scriviStato` non porta l'identità del vault: lo stato dell'interfaccia si salva con una chiave sola, quindi aprire un secondo vault ci scrive sopra e riaprire il primo ne restituisce la vista dell'altro | `frontend` · `scriviStato` | regole |
 | 0219 | il doppio del contratto risponde con un codice diverso dal kernel sugli stessi fatti — `BadArgs` dove il kernel dice `already-exists` o `not-found`, la forma dell'id di `trash_document` diversa, e la manopola `scritture_negate` che insegna `io` dove il kernel risponde `internal` — quindi chi sviluppa contro il doppio scrive gestione di errore che sul kernel non combacia | `fub-abi` · `MemoryHost` | regole |
 | 0221 | il kernel contraddice il proprio `not-found` in lettura: chiedere un documento che non c'è risponde `io` invece di `not-found`, cioè il codice che il contratto dichiara per quel caso, e chi distingue i due rami non può | `fub-kernel` · lettura di un documento assente | regole |
 | 0222 | la suite di conformità non copre le famiglie di **scrittura**: prova le letture e le query, mentre creazione, scrittura, rinomina, cestinazione e ripristino — cioè tutto ciò che tocca i byte dell'utente — non hanno nessun banco che verifichi che due host rispondano allo stesso modo, ed è esattamente lì che i due divergono | `fub-abi` · suite di conformità | regole |
@@ -589,7 +587,7 @@ La regola va posizionata nel modulo che ha il diritto di imporla
 Le case sono cinque:
 
 | Dove | Cosa ci va | Il precedente |
-|---|---|---|
+| --- | --- | --- |
 | `fub-abi` | ciò che vale per chiunque risolva la stessa domanda: l'ultimo segmento di un path, nome ed estensione, «sta dentro questa cartella», il primo nome libero, l'impronta, gli accessor di `IndexResult` | `heading_slug`, `fub_abi::html` |
 | `fub-testkit` | l'impalcatura dei banchi: la cartella usa-e-getta, i provider giocattolo, il montaggio di un vault di prova, la camminata del modello | `TestoDiProva`, `Banco` |
 | un modulo privato del crate | ciò che non esce di lì: il controllo di versione dei file di macchina, la fusione sotto lock, il prologo dei comandi | `update_atomic` in `storage.rs` |
@@ -598,7 +596,7 @@ Le case sono cinque:
 
 Un crate nuovo non costituisce una casa (aggiunge oneri come
 `check-cargo-versioni`, `check-cargo-feature-default`).
-Le regole gemelle non si estraggono a mano (es. difetto `0224`). 
+Le regole gemelle non si estraggono a mano (es. difetto `0224`).
 
 ## Come si semplifica la documentazione
 
@@ -610,7 +608,7 @@ Aggiungi undici voci a [glossario.md](glossario.md), nella sezione `## Il
 metodo`.
 
 | termine | volte in `docs/` | cosa vuol dire, in una riga | dove è già usato per esteso |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `banco` | 423 | un test — il tipo `Banco` di `fub-testkit` è il costruttore che quasi tutti usano | [PIANO.md](PIANO.md), `crates/fub-testkit/src/lib.rs` |
 | `casa` | 59 | il modulo che ha **il diritto** di imporre una regola, che è dove la regola va scritta una volta sola | la sezione qui sopra, `crates/fub-format-markdown/src/util.rs` |
 | `casella` | 367 | ciò che resta da fare dopo che una decisione è chiusa: nessuna scelta, solo lavoro | l'apertura di questo file |
@@ -645,6 +643,7 @@ manualmente.
 
 Rinominare `banco` a `test` (423 occorrenze) non è un difetto (`0143`). Si
 richiede l'apertura della seduta 27. Valutazioni richieste:
+
 1. `docs/decisions/` raccoglie 143 verbali, cioè quasi due terzi dei file di
    `docs/`. Il divieto di toccarli non c'è più — la
    [0143](decisions/0143-i-verbali-si-possono-riscrivere.md) distingue contenuto

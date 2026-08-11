@@ -49,7 +49,7 @@ impl VaultStorage for SenzaCaso {
     fn read(&self, path: &Utf8Path) -> std::io::Result<Vec<u8>> {
         self.0.read(&Self::giu(path))
     }
-    fn write(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+    fn write(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<fub_kernel::storage::Stat> {
         self.0.write(&Self::giu(path), bytes)
     }
     fn update(&self, path: &Utf8Path, fondi: Fusione<'_>) -> std::io::Result<()> {
@@ -87,7 +87,8 @@ fn workspace(storage: Arc<dyn VaultStorage>) -> Workspace {
     registry
         .register(TestoDiProva::per_estensione("md").boxed())
         .expect("nessun conflitto di estensioni");
-    let mut ws = Workspace::on("/vault", registry, storage, MachineSettings::in_memory());
+    let mut ws = Workspace::on("/vault", registry, storage, MachineSettings::in_memory())
+        .expect("l'apertura del vault riesce");
     ws.reindex().expect("reindex");
     ws
 }
