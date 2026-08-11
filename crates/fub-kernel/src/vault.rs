@@ -11,7 +11,7 @@ use fub_abi::DocId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{KernelError, Result};
-use crate::ignore::IgnorePolicy;
+use crate::ignore::{IgnorePolicy, Specie};
 use crate::settings::SharedSettings;
 use crate::storage::{EntryKind, FsStorage, Stat, VaultStorage};
 use crate::time::{now_unix, stamp_from_unix};
@@ -102,6 +102,16 @@ use fub_abi::rules::cestino::{self, file_name_of, strip_stamp};
 /// non scrive sidecar: una voce senza è il degrado garbato al comportamento
 /// di prima (si ripristina in radice col nome de-timbrato).
 const TRASH_META_DIR: &str = "trash";
+
+/// Il prefisso della cartella in cui il cestino si mette **da parte** mentre lo
+/// si svuota, dentro `.fub/` (difetto 0157).
+///
+/// Sta in `.fub/` e non accanto al cestino per due ragioni che sono la stessa:
+/// `.fub/` è struttura — nessuna dichiarazione di vault la può accendere, quindi
+/// ciò che c'è dentro non diventa un documento nemmeno per un istante — ed è
+/// dentro la radice, quindi la `rename` che ci porta il cestino resta una mossa
+/// sola sullo stesso filesystem.
+const TRASH_IN_SVUOTAMENTO: &str = "trash-in-svuotamento-";
 
 /// La versione di schema del sidecar del cestino (§15.3).
 ///
@@ -203,6 +213,16 @@ pub struct Scan {
     /// Path relativi senza slash finale, in ordine. La radice non c'è: non ha
     /// un nome, non si rinomina e non si cancella.
     pub folders: Vec<String>,
+    /// I temporanei di scrittura che nessuno sta più scrivendo, in path
+    /// assoluto e in ordine (difetto 0155).
+    ///
+    /// Sono qui e non tolti qui perché **una lettura resta una lettura**: la
+    /// camminata è il solo posto in cui questi file si vedono senza un secondo
+    /// giro sul disco — li nasconde la politica di esclusione, quindi non
+    /// compaiono in nessun elenco, in nessun evento e in nessuna anagrafe — ma
+    /// chi decide di togliere qualcosa dal vault di qualcuno è chi ha chiesto
+    /// la scansione, non chi cammina.
+    pub temporanei_rimasti_indietro: Vec<Utf8PathBuf>,
 }
 
 pub struct Vault {
@@ -334,7 +354,52 @@ impl Vault {
             return false;
         };
         let policy = self.ignore_policy();
-        rel.components().any(|c| policy.esclude(c.as_str()))
+        let mut componenti = rel.components().peekable();
+        while let Some(c) = componenti.next() {
+            let nome = c.as_str();
+            if componenti.peek().is_some() {
+                // Chi sta in mezzo a un path contiene ciò che segue, quindi è
+                // una cartella: non c'è niente da chiedere a nessuno.
+                if policy.esclude(nome, Specie::Cartella) {
+                    return true;
+                }
+            } else {
+                // L'ultimo è il solo componente che può essere un file, e la
+                // sua specie conta soltanto se quel nome è dichiarato fra le
+                // cartelle escluse: è l'unico ramo in cui le due risposte
+                // differiscono, ed è lì — e solo lì — che si chiede al
+                // supporto di cosa si tratti.
+                let escluso = policy.esclude(nome, Specie::File)
+                    || (policy.esclude(nome, Specie::Cartella) && self.e_una_cartella(abs));
+                if escluso {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// L'ultimo componente di un path è una cartella?
+    ///
+    /// Lo sa il supporto, e glielo si chiede **solo quando la risposta cambia
+    /// qualcosa**: cioè solo quando quel nome è dichiarato fra le cartelle
+    /// escluse, che è il solo ramo in cui le due specie non rispondono uguale.
+    /// Sul path di un evento qualunque del rilevatore questa domanda non si fa,
+    /// e la porta d'ingresso del watcher non paga una `stat` per file.
+    ///
+    /// Un path che non c'è più conta come cartella, ed è la scelta
+    /// conservativa detta: se quel nome è dichiarato escluso, ciò che è sparito
+    /// era quasi certamente la cartella dichiarata, e trattarlo come un file
+    /// vorrebbe dire far rientrare dalla porta del rilevatore proprio ciò che
+    /// la scansione tiene fuori — che è il difetto per cui [`is_ignored`]
+    /// esiste.
+    ///
+    /// [`is_ignored`]: Vault::is_ignored
+    fn e_una_cartella(&self, abs: &Utf8Path) -> bool {
+        self.storage
+            .stat(abs)
+            .map(|stat| stat.kind == EntryKind::Dir)
+            .unwrap_or(true)
     }
 
     /// **Tutto** ciò che il vault contiene, in ordine: i file con dimensione e
@@ -355,6 +420,7 @@ impl Vault {
         let mut out = Scan {
             files: Vec::new(),
             folders: Vec::new(),
+            temporanei_rimasti_indietro: Vec::new(),
         };
         // La politica si risolve **una volta per scansione** e non per voce di
         // directory: leggerla è prendere un lock e costruire un elenco, e una
@@ -366,6 +432,7 @@ impl Vault {
         self.walk(&self.root, &policy, &mut out)?;
         out.files.sort_by(|a, b| a.id.cmp(&b.id));
         out.folders.sort();
+        out.temporanei_rimasti_indietro.sort();
         Ok(out)
     }
 
@@ -376,7 +443,26 @@ impl Vault {
         })?;
         for entry in entries {
             let name = entry.path.file_name().unwrap_or_default();
-            if policy.esclude(name) {
+            // La specie qui è già in mano: la porta la voce di directory, e
+            // l'elenco delle cartelle escluse parla di cartelle (difetto 0176).
+            let specie = match entry.stat.kind {
+                EntryKind::Dir => Specie::Cartella,
+                _ => Specie::File,
+            };
+            if policy.esclude(name, specie) {
+                // Un temporaneo di scrittura è escluso, ed è la §15.6: quel
+                // file esiste per una frazione di secondo e chi guarda il vault
+                // in quella frazione non lo deve vedere. Ma un crash fra la
+                // creazione e la rename ne lascia uno per terra **per sempre**,
+                // e da lì in poi la stessa riga che lo nascondeva lo rende
+                // invisibile anche a chi potrebbe toglierlo: la camminata è il
+                // solo posto da cui si vede (difetto 0155).
+                if specie == Specie::File
+                    && crate::storage::e_temporaneo_di_scrittura(name)
+                    && self.storage.e_rimasto_indietro(&entry.stat)
+                {
+                    out.temporanei_rimasti_indietro.push(entry.path.clone());
+                }
                 continue;
             }
             match entry.stat.kind {
@@ -763,19 +849,121 @@ impl Vault {
         Ok(())
     }
 
+    /// La cartella dove mettere da parte il cestino, con un nome che non è di
+    /// nessun altro: il timbro dell'istante e, se due svuotamenti cadessero
+    /// nello stesso secondo, un contatore — la stessa forma con cui
+    /// [`trash`](Vault::trash) evita di sovrascrivere un omonimo.
+    fn cartella_da_parte(&self) -> Utf8PathBuf {
+        let base = self.root.join(FUB_DIR);
+        let stamp = stamp_from_unix(now_unix());
+        (0..)
+            .map(|n| base.join(format!("{TRASH_IN_SVUOTAMENTO}{stamp}-{n}")))
+            .find(|p| !self.storage.exists(p))
+            .expect("un contatore senza fine trova sempre un nome libero")
+    }
+
+    /// Ciò che un crash a metà svuotamento ha lasciato da parte se ne va adesso.
+    ///
+    /// È il prezzo di mettere da parte invece di distruggere sul posto, e si
+    /// paga qui perché qui è dove il prezzo è nullo: sono file che l'utente
+    /// aveva già chiesto di distruggere, e chi arriva a questa riga lo sta
+    /// chiedendo di nuovo. Non risale niente — un residuo che non si toglie non
+    /// è una ragione per non svuotare il cestino di adesso — ma si dice, perché
+    /// una cartella che non se ne va è un posto che continua a occupare disco
+    /// senza comparire in nessuna lista.
+    fn spazza_gli_svuotamenti_interrotti(&self) {
+        let base = self.root.join(FUB_DIR);
+        let Ok(voci) = self.storage.list(&base) else {
+            return;
+        };
+        for voce in voci {
+            let da_parte = voce.stat.is_dir()
+                && voce
+                    .path
+                    .file_name()
+                    .is_some_and(|n| n.starts_with(TRASH_IN_SVUOTAMENTO));
+            if !da_parte {
+                continue;
+            }
+            match self.storage.remove_dir_all(&voce.path) {
+                Ok(()) => tracing::info!(target: "fub.kernel",
+                    "svuotamento interrotto, ripreso: {} tolta", voce.path),
+                Err(e) => tracing::warn!(target: "fub.kernel",
+                    "svuotamento interrotto: {} non si è tolta ({e})", voce.path),
+            }
+        }
+    }
+
+    /// Quanti file ci sono là dentro, sottocartelle comprese.
+    ///
+    /// **Non risale**: si conta ciò che sta per essere distrutto, e una cartella
+    /// che non si lascia elencare toglie una cifra al conteggio, non lo
+    /// svuotamento. Rifiutarsi di svuotare perché non si è saputo *contare*
+    /// lascerebbe all'utente un cestino pieno per un guasto che non riguarda i
+    /// suoi file; il conteggio parziale però si dice, perché un numero più
+    /// piccolo del vero senza una riga accanto è un numero sbagliato.
+    fn conta_i_file(&self, dir: &Utf8Path) -> usize {
+        let voci = match self.storage.list(dir) {
+            Ok(voci) => voci,
+            Err(e) => {
+                tracing::warn!(target: "fub.kernel",
+                    "{dir} non si è lasciata elencare mentre si svuotava il cestino: \
+                     ciò che c'era dentro se ne va lo stesso, ma non è nel conto ({e})");
+                return 0;
+            }
+        };
+        voci.iter()
+            .map(|v| {
+                if v.stat.is_dir() {
+                    self.conta_i_file(&v.path)
+                } else {
+                    1
+                }
+            })
+            .sum()
+    }
+
     /// Svuota il cestino e restituisce quante voci ha cancellato. Le
     /// sottocartelle rimaste vuote se ne vanno con il loro contenuto.
+    ///
+    /// # Il cestino si mette da parte, e si distrugge **quello** (difetto 0157)
+    ///
+    /// La forma di prima elencava le voci, le toglieva una per una e poi
+    /// camminava `.trash/` con un `remove_dir_all`: fra l'elenco e la camminata
+    /// c'è una finestra, e ciò che un'altra finestra di Fub — o Obsidian —
+    /// cestina lì dentro nel frattempo o veniva distrutto **in silenzio**, senza
+    /// essere mai comparso in nessun conteggio, o faceva fallire la camminata a
+    /// metà lasciando un cestino svuotato per finta. È la forma del bug noto
+    /// `il_vault_che_sparisce`: si cammina una cartella viva mentre qualcun
+    /// altro ci scrive.
+    ///
+    /// La finestra si chiude spostando la cartella intera con **una mossa
+    /// sola**: dopo la `rename` ciò che si distrugge non è più raggiungibile da
+    /// nessuno, e chi cestina un istante dopo lo fa in un `.trash/` nuovo che
+    /// questo svuotamento non ha mai visto — la sua nota è ancora nel cestino,
+    /// che è la sola risposta giusta, perché nessuno ha chiesto di distruggerla.
+    /// È la stessa ragione per cui [`restore_trashed`](Vault::restore_trashed) è
+    /// una mossa sola e non una copia più una cancellazione.
     pub fn empty_trash(&self) -> Result<usize> {
-        let entries = self.list_trash()?;
-        for entry in &entries {
-            self.remove_trashed(&entry.id)?;
-        }
+        self.spazza_gli_svuotamenti_interrotti();
+
         let dir = self.root.join(TRASH_DIR);
+        let mut quante = 0;
         if self.storage.exists(&dir) {
+            let da_parte = self.cartella_da_parte();
             self.storage
-                .remove_dir_all(&dir)
+                .rename(&dir, &da_parte)
                 .map_err(|e| KernelError::Io {
                     path: dir.clone(),
+                    source: e,
+                })?;
+            // Il conteggio si prende **dopo** la mossa e prima della
+            // distruzione: è l'unico istante in cui quei file sono fermi.
+            quante = self.conta_i_file(&da_parte);
+            self.storage
+                .remove_dir_all(&da_parte)
+                .map_err(|e| KernelError::Io {
+                    path: da_parte,
                     source: e,
                 })?;
         }
@@ -792,7 +980,8 @@ impl Vault {
             path: meta.clone(),
             source: e,
         })?;
-        Ok(entries.len())
+        tracing::info!(target: "fub.kernel", "cestino svuotato: {quante} voci distrutte");
+        Ok(quante)
     }
 }
 
@@ -828,6 +1017,33 @@ mod tests {
         assert!(!v.is_ignored("/altrove/.trash/Idea.md".into()));
     }
 
+    /// **Un vault che è anche un repo** (difetto 0118): `target/` è ciò che
+    /// scrive Cargo, e da quando il vault dice *cosa contiene* invece di
+    /// filtrare per estensione (§14.1) ogni file lì dentro prendeva un
+    /// [`DocId`] ed entrava in anagrafe — decine di migliaia di voci, un indice
+    /// che le porta, e una ricerca che pesca artefatti.
+    ///
+    /// Il banco sta qui e non solo sulla costante perché è un difetto che si
+    /// vede **dal vault**, non dalla lista: la lista si legge e sembra a posto.
+    #[test]
+    fn un_vault_che_e_anche_un_repo_non_indicizza_cio_che_scrive_cargo() {
+        let v = Vault::on("/vault", Arc::new(crate::storage::MemStorage::new()))
+            .expect("un vault in memoria si apre");
+        for rel in ["target/debug/appunti.md", "Idea.md"] {
+            let path = Utf8Path::new("/vault").join(rel);
+            v.storage().write(&path, b"x").expect("scrittura");
+        }
+        let visti: Vec<String> = v
+            .scan()
+            .expect("scansione")
+            .files
+            .into_iter()
+            .map(|f| f.id.0)
+            .collect();
+        assert_eq!(visti, vec!["Idea.md"], "«target/» entrava in anagrafe");
+        assert!(v.is_ignored("/vault/target/debug/appunti.md".into()));
+    }
+
     /// Un vault con le impostazioni di un vero montaggio, con la politica di
     /// esclusione già dichiarata.
     fn vault_che_dichiara(valori: &[(&str, fub_abi::settings::SettingValue)]) -> Vault {
@@ -860,8 +1076,35 @@ mod tests {
         assert!(v.is_ignored("/vault/.fub/data/anagrafe.json".into()));
         assert!(v.is_ignored("/vault/.trash/Idea.2026-07-24T15-30-00.md".into()));
         assert!(v.is_ignored("/vault/note/.Idea.md.tmp1234-5".into()));
+        // Il compagno di lock è l'unico dei quattro che non se ne va mai — non
+        // si può togliere senza rompere il lock (difetto 0151) — quindi è
+        // l'unico per cui «non si vede» deve essere una regola e non un
+        // istante. Sta nella radice apposta: oggi ogni file protetto sta dentro
+        // `.fub/`, e un banco che lo mettesse lì proverebbe `.fub`.
+        assert!(
+            v.is_ignored("/vault/.Idea.md.lock".into()),
+            "il compagno di lock di un file della radice era un documento, \
+             e non se ne va mai"
+        );
         // E l'elenco delle cartelle escluse è l'altra metà, che questa non tocca.
         assert!(v.is_ignored("/vault/node_modules/pacchetto/readme.md".into()));
+    }
+
+    /// La metà che impedisce alla riparazione di diventare «tutto ciò che
+    /// finisce per `.lock`»: un `Cargo.lock` o un `flake.lock` non sono note di
+    /// nessuno, ma sono file che uno può tenersi nel vault, e non cominciano
+    /// per punto.
+    #[test]
+    fn un_file_di_lock_che_non_e_nostro_resta_nel_vault() {
+        use fub_abi::settings::SettingValue;
+        let v = vault_che_dichiara(&[(crate::ignore::SHOW_HIDDEN, SettingValue::Toggle(true))]);
+        for lock in ["/vault/Cargo.lock", "/vault/note/flake.lock"] {
+            assert!(
+                !v.is_ignored(lock.into()),
+                "{lock} è sparito dal vault: la regola del compagno di lock \
+                 si è allargata a chiunque finisca per «.lock»"
+            );
+        }
     }
 
     /// **La casella della costante** (§15.6): l'elenco è dato, e dichiararne uno
@@ -878,6 +1121,73 @@ mod tests {
         // La struttura non è nell'elenco e non ci entra: toglierla dalla lista
         // non la rivela.
         assert!(v.is_ignored("/vault/.fub/settings.json".into()));
+    }
+
+    /// **La prima metà della 0176, dalle due porte.** `build/` è la forma che
+    /// scrive per prima chi arriva da un `.gitignore`, e confrontata per
+    /// uguaglianza con il nome che il disco restituisce non combaciava con
+    /// niente: quella riga non escludeva un bel niente, e a dirlo non c'era
+    /// nessuno — un'esclusione che non scatta non dà errore, dà un vault che
+    /// indicizza `build/`.
+    #[test]
+    fn una_cartella_dichiarata_con_lo_slash_resta_fuori_dal_vault() {
+        use fub_abi::settings::SettingValue;
+        let v = vault_che_dichiara(&[(
+            crate::ignore::EXCLUDED_FOLDERS,
+            SettingValue::List(vec!["build/".into()]),
+        )]);
+        for rel in ["build/out.md", "note/Idea.md"] {
+            let path = Utf8Path::new("/vault").join(rel);
+            v.storage().write(&path, b"x").expect("scrittura");
+        }
+        let visti: Vec<String> = v
+            .scan()
+            .expect("scansione")
+            .files
+            .into_iter()
+            .map(|f| f.id.0)
+            .collect();
+        assert_eq!(visti, vec!["note/Idea.md"], "«build/» non escludeva niente");
+        assert!(v.is_ignored("/vault/build/out.md".into()));
+    }
+
+    /// **La seconda metà della 0176, dalle due porte.** L'elenco si chiama
+    /// «cartelle escluse»: un file che si chiama come una di loro è un file di
+    /// questo vault, e toglierlo è toglierlo davvero — niente [`DocId`],
+    /// niente voce d'anagrafe, nessun evento che lo dica.
+    ///
+    /// Le due porte si provano insieme apposta: la scansione la specie ce
+    /// l'ha in mano dalla voce di directory, il watcher ha in mano un path e
+    /// basta, e se le due rispondessero diverso il file rientrerebbe al primo
+    /// salvataggio o sparirebbe al primo evento.
+    #[test]
+    fn un_file_che_si_chiama_come_una_cartella_esclusa_resta_nel_vault() {
+        use fub_abi::settings::SettingValue;
+        let v = vault_che_dichiara(&[(
+            crate::ignore::EXCLUDED_FOLDERS,
+            SettingValue::List(vec!["archivio".into()]),
+        )]);
+        for rel in ["archivio", "note/archivio/vecchia.md", "note/Idea.md"] {
+            let path = Utf8Path::new("/vault").join(rel);
+            v.storage().write(&path, b"x").expect("scrittura");
+        }
+        let visti: Vec<String> = v
+            .scan()
+            .expect("scansione")
+            .files
+            .into_iter()
+            .map(|f| f.id.0)
+            .collect();
+        assert_eq!(
+            visti,
+            vec!["archivio", "note/Idea.md"],
+            "il file «archivio» spariva dal vault insieme alla cartella"
+        );
+        assert!(!v.is_ignored("/vault/archivio".into()));
+        // E la cartella che si chiama come lui resta fuori, dai due versi: il
+        // path del file dentro, e il path della cartella stessa.
+        assert!(v.is_ignored("/vault/note/archivio/vecchia.md".into()));
+        assert!(v.is_ignored("/vault/note/archivio".into()));
     }
 
     /// **Le due porte d'ingresso guardano lo stesso vault.** Il watcher chiede

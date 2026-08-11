@@ -339,6 +339,22 @@ pub trait VaultStorage: Send + Sync {
         }
     }
 
+    /// Da quanto nessuno tocca questa voce — cioè: è **rimasta indietro**?
+    ///
+    /// La domanda è del supporto per la ragione di
+    /// [`radice_valida`](VaultStorage::radice_valida): la risposta si legge sul
+    /// **suo** orologio, ed è quello con cui lui data ciò che scrive
+    /// ([`Stat::mtime`]). Il default è il tempo di un disco vero, millisecondi
+    /// dall'epoca; [`MemStorage`], dove il tempo è un contatore di operazioni,
+    /// lo sovrascrive con la stessa forma letta nella sua unità.
+    ///
+    /// Serve a una cosa sola, e sta sul trait perché quella cosa la fa il
+    /// kernel su qualunque supporto: riconoscere il temporaneo di una scrittura
+    /// che non finirà mai (difetto 0155, [`SCADENZA_DEL_TEMPORANEO_MS`]).
+    fn e_rimasto_indietro(&self, stat: &Stat) -> bool {
+        crate::time::now_unix_millis().saturating_sub(stat.mtime) >= SCADENZA_DEL_TEMPORANEO_MS
+    }
+
     /// Toglie una cartella e tutto ciò che contiene.
     ///
     /// Ha un default composto dalle altre — si cammina e si toglie — perché
@@ -439,6 +455,59 @@ fn tmp_path(path: &Utf8Path) -> Utf8PathBuf {
         std::process::id(),
         TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ))
+}
+
+/// Quanto vecchio dev'essere un temporaneo di scrittura perché nessuno lo stia
+/// più scrivendo: **un giorno**.
+///
+/// Un temporaneo vive una frazione di secondo — il file si crea, i byte
+/// atterrano, la rename lo porta al suo nome — e le vie d'errore lo tolgono
+/// tutte. L'unica cosa che gliene lascia uno per terra è un **crash** fra la
+/// creazione e la rename: da lì in poi quel file non ha più nessuno che lo
+/// scriva e nessuno che lo veda, perché la politica di esclusione lo nasconde
+/// apposta (§15.6), e ogni crash ne aggiunge un altro.
+///
+/// La soglia è generosa perché i due errori non si pagano uguale: tenersi un
+/// residuo un giorno di troppo costa un file invisibile su un disco, toglierne
+/// uno vivo costa la scrittura di qualcuno, che si ritrova la rename senza
+/// sorgente. Ed è l'**età** e non il pid che il nome pure porta: un pid è un
+/// fatto di *una* macchina — su un vault condiviso non vuol dire niente, e chi
+/// lo riusa fa scambiare per vivo un temporaneo morto — mentre un giorno fa è
+/// un giorno fa dappertutto.
+pub(crate) const SCADENZA_DEL_TEMPORANEO_MS: u64 = 24 * 60 * 60 * 1000;
+
+/// Il path del compagno di lock di un file: **accanto**, e con un nome che
+/// comincia per punto.
+///
+/// È la gemella di [`tmp_path`] e sta qui per la stessa ragione: chi conosce
+/// una forma è chi la scrive, e la forma la rilegge
+/// [`e_lock_di_scrittura`] qui accanto.
+fn lock_path(path: &Utf8Path) -> Utf8PathBuf {
+    let dir = path.parent().unwrap_or(Utf8Path::new(""));
+    let name = path.file_name().unwrap_or("senza-nome");
+    dir.join(format!(".{name}.lock"))
+}
+
+/// Questo nome è il compagno di lock di un file?
+///
+/// Il punto davanti **non basta a nasconderlo**, ed è la §15.6 nella stessa
+/// forma in cui vale per il temporaneo: da quando un vault può dichiarare che i
+/// nascosti sono documenti, un file di servizio nascosto dal punto è un
+/// documento appena qualcuno accende quella casella. Oggi ogni file protetto
+/// sta dentro `.fub/` o fuori dal vault, quindi il danno non si vede — ma a
+/// tenerlo lontano è *dove stanno quei file*, non una regola, e il giorno che
+/// qualcuno prende il lock su qualcosa che sta nella radice il suo compagno
+/// prende un [`DocId`](fub_abi::DocId), entra in anagrafe e si cerca. È il
+/// difetto 0151, e la riparazione è dichiarare la forma invece di fidarsi della
+/// posizione.
+///
+/// Riconosce `.qualcosa.lock` e non «finisce per `.lock`»: `Cargo.lock` e
+/// `flake.lock` sono note di nessuno ma sono file che uno può volersi tenere nel
+/// vault, e non cominciano per punto.
+pub(crate) fn e_lock_di_scrittura(name: &str) -> bool {
+    name.strip_prefix('.')
+        .and_then(|resto| resto.strip_suffix(".lock"))
+        .is_some_and(|base| !base.is_empty())
 }
 
 /// Questo nome è il temporaneo di una scrittura in corso?
@@ -760,10 +829,8 @@ impl FsStorage {
             let _ = std::fs::remove_file(&tmp);
             return Err(e);
         }
-        if let Some(dir) = path.parent() {
-            if let Ok(dir) = std::fs::File::open(dir) {
-                let _ = dir.sync_all();
-            }
+        for dir in cartelle_da_sincronizzare(&tmp, Some(path)) {
+            sincronizza_la_cartella(&dir);
         }
         Ok((come, stat))
     }
@@ -815,6 +882,58 @@ fn cartella_scrivibile(root: &Utf8Path) -> io::Result<()> {
         let _ = std::fs::remove_file(&prova);
         esito.map(|_| ())
     }
+}
+
+/// Le cartelle la cui **voce** cambia quando qualcosa si sposta o si toglie, e
+/// che quindi vanno sincronizzate perché la mossa sopravviva a un crash
+/// (difetto 0153).
+///
+/// La [0065](../../../docs/decisions/0065-una-scrittura-o-c-e-o-non-c-e.md)
+/// aveva già trovato la riga che conta — *è la cartella a portare il nome*, e
+/// senza il suo `fsync` un rename può sparire dopo un `Ok` — e l'aveva scritta
+/// dentro la sola scrittura. Ma le operazioni che muovono o tolgono l'**unica
+/// copia** di una nota sono le altre: cestinare, ripristinare, spostare,
+/// buttare una bozza. Lì un `Ok` che non è sceso lascia una voce di cestino che
+/// punta al nulla, o una nota che risorge dov'era, con il registro che dice il
+/// contrario — e il registro, per la
+/// [0067](../../../docs/decisions/0067-il-registro-di-cio-che-e-successo.md),
+/// si scrive *dopo* la mossa proprio per non raccontare mai ciò che non è
+/// successo: una mossa che torna indietro da sola gli toglie quella garanzia.
+///
+/// Sta qui, pura e restituita come elenco, per la ragione di
+/// [`come_scrivere`]: la regola è una tabella — *quali* cartelle, e quante
+/// volte — e una tabella si legge tutta insieme e si presidia dove gli inode
+/// non ci sono. Le due righe che dice:
+///
+/// - una mossa dentro la stessa cartella la sincronizza **una volta sola**. Non
+///   è un'ottimizzazione: è un `fsync` in più per ogni rinomina, che è il costo
+///   più caro che un disco sappia fare;
+/// - una radice senza genitore — un path relativo di un solo segmento — non
+///   produce niente da sincronizzare invece di produrre la cartella vuota, che
+///   non si apre.
+pub fn cartelle_da_sincronizzare(da: &Utf8Path, a: Option<&Utf8Path>) -> Vec<Utf8PathBuf> {
+    let mut out: Vec<Utf8PathBuf> = Vec::with_capacity(2);
+    for path in std::iter::once(da).chain(a) {
+        if let Some(dir) = path.parent().filter(|d| !d.as_str().is_empty()) {
+            if !out.iter().any(|c| c == dir) {
+                out.push(dir.to_owned());
+            }
+        }
+    }
+    out
+}
+
+/// Il `fsync` di una cartella, **best-effort**: rende `false` dove non si è
+/// potuto fare, e non è un guasto della mossa che l'ha chiesto.
+///
+/// A provarci soltanto c'è la ragione già scritta nella 0065: su Windows una
+/// cartella non si apre come file e la rename ha un'altra semantica. Una mossa
+/// che fallisse perché la sua cartella non si è lasciata aprire rifiuterebbe di
+/// cestinare una nota su una piattaforma dove il difetto che questa riga cura
+/// non esiste — un danno certo al posto di uno improbabile, che è la stessa
+/// misura con cui `update` tratta il proprio lock.
+pub fn sincronizza_la_cartella(dir: &Utf8Path) -> bool {
+    std::fs::File::open(dir).and_then(|d| d.sync_all()).is_ok()
 }
 
 impl VaultStorage for FsStorage {
@@ -927,15 +1046,31 @@ impl VaultStorage for FsStorage {
         file.write_all(bytes)
     }
 
+    /// La mossa, e poi il `fsync` delle cartelle che hanno cambiato voce: senza,
+    /// un rename può sparire dopo aver risposto `Ok`
+    /// ([`cartelle_da_sincronizzare`]). Si sincronizza **dopo il `?`**, cioè
+    /// solo se la mossa è riuscita: non c'è niente da far scendere di una mossa
+    /// che non è avvenuta, e chiederlo lo stesso trasformerebbe un errore in un
+    /// errore più lento.
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> io::Result<()> {
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::rename(from, to)
+        std::fs::rename(from, to)?;
+        for dir in cartelle_da_sincronizzare(from, Some(to)) {
+            sincronizza_la_cartella(&dir);
+        }
+        Ok(())
     }
 
+    /// Togliere è una mossa come le altre: la voce che sparisce sta in una
+    /// cartella, e finché quella non è scesa il file può tornare.
     fn remove(&self, path: &Utf8Path) -> io::Result<()> {
-        std::fs::remove_file(path)
+        std::fs::remove_file(path)?;
+        for dir in cartelle_da_sincronizzare(path, None) {
+            sincronizza_la_cartella(&dir);
+        }
+        Ok(())
     }
 
     fn list(&self, dir: &Utf8Path) -> io::Result<Vec<DirEntry>> {
@@ -1028,12 +1163,27 @@ impl VaultStorage for FsStorage {
         })
     }
 
+    /// Le voci di dentro se ne vanno con la cartella che le conteneva, quindi
+    /// ciò che resta da far scendere è la voce **della cartella**, che sta in
+    /// quella sopra.
     fn remove_dir_all(&self, dir: &Utf8Path) -> io::Result<()> {
-        std::fs::remove_dir_all(dir)
+        std::fs::remove_dir_all(dir)?;
+        for sopra in cartelle_da_sincronizzare(dir, None) {
+            sincronizza_la_cartella(&sopra);
+        }
+        Ok(())
     }
 
+    /// Anche una cartella vuota, che non porta via dati e non per questo può
+    /// risorgere: chi la toglie lo fa per un motivo — un ramo rimasto vuoto dopo
+    /// uno spostamento — e ritrovarla al riavvio è la stessa incoerenza fra ciò
+    /// che il registro dice e ciò che c'è.
     fn remove_empty_dir(&self, dir: &Utf8Path) -> io::Result<()> {
-        std::fs::remove_dir(dir)
+        std::fs::remove_dir(dir)?;
+        for sopra in cartelle_da_sincronizzare(dir, None) {
+            sincronizza_la_cartella(&sopra);
+        }
+        Ok(())
     }
 }
 
@@ -1121,10 +1271,59 @@ pub fn update_atomic<T>(
 ///
 /// `Err` non si propaga — vedi [`update_atomic`] — quindi qui il tipo di ritorno
 /// è un `Option`: o si ha il lock, o si procede senza.
+///
+/// **Il compagno non si toglie all'uscita, ed è voluto** (difetto 0151).
+/// Cancellarlo è la riparazione che sembra ovvia e che rompe il lock: fra
+/// l'`unlink` di chi esce e la `open` di chi arriva ci sta un terzo che crea un
+/// file *nuovo* a quel nome e se lo prende, mentre il secondo tiene ancora il
+/// lock sull'inode scollegato — due che scrivono, ciascuno convinto di essere
+/// solo, che è esattamente ciò che il lock esisteva per impedire. E non c'è
+/// niente da guadagnare: il compagno è **uno per file protetto**, e i file
+/// protetti sono un insieme fisso e piccolo — non cresce con le note, non
+/// cresce con l'uso, non cresce affatto. Ciò che va tolto è il fatto che si
+/// **veda**, e a toglierlo è [`e_lock_di_scrittura`].
+/// Quanto si aspetta il compagno prima di scrivere **senza** (difetto 0152).
+///
+/// Un `update_atomic` onesto tiene il lock per una lettura e una scrittura, cioè
+/// per millisecondi: due secondi sono mille volte tanto, e chi arriva mentre un
+/// altro sta davvero salvando lo aspetta senza accorgersene. Chi ci arriva
+/// contro è invece un lock che **non si libererà**: un processo morto male che
+/// il sistema non ha ripulito, una share di rete che tiene il lock di un client
+/// che non c'è più, un'altra installazione appesa dentro il proprio `update`.
+const ATTESA_DEL_LOCK: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Ogni quanto si riprova. Non è una misura di niente: è il passo con cui
+/// l'attesa si controlla, corto abbastanza da non aggiungere ritardo a un lock
+/// che si libera subito e lungo abbastanza da non essere un giro a vuoto.
+const RIPROVA_IL_LOCK: std::time::Duration = std::time::Duration::from_millis(10);
+
 fn lock_esclusivo(path: &Utf8Path) -> Option<std::fs::File> {
+    lock_esclusivo_entro(path, ATTESA_DEL_LOCK)
+}
+
+/// Il corpo di [`lock_esclusivo`] con l'attesa **detta**, perché è il solo modo
+/// di presidiare la rinuncia senza far durare un banco quanto dura la pazienza
+/// di un utente.
+///
+/// Il difetto che questa attesa toglie non è la lentezza: è che
+/// [`lock_esclusivo`] dichiarava **due** esiti — «o si ha il lock, o si procede
+/// senza» — e ne aveva un terzo che non aveva nome. `File::lock` è bloccante e
+/// non ha scadenza, quindi chi salvava un'impostazione dietro un lock che
+/// nessuno rilascia non riceveva né il lock né il permesso di procedere: restava
+/// lì, senza errore, senza messaggio e senza niente che dicesse **che cosa**
+/// stesse aspettando. E rinunciare è la risposta giusta per la ragione già
+/// scritta in [`update_atomic`]: il lock stringe una finestra, non la toglie —
+/// a togliere la perdita è la rilettura, che vale lo stesso — e rifiutarsi di
+/// salvare sarebbe un danno certo al posto di uno improbabile. Restare fermi
+/// per sempre è il danno certo scritto peggio: nemmeno l'utente sa che c'è.
+///
+/// La rinuncia **si dice**, e si dice col nome del file: un salvataggio andato
+/// a buon fine senza il lock è ciò che si voleva, ma il giorno che quella riga
+/// compare a ogni scrittura vuol dire che su quella macchina c'è un lock morto,
+/// e chi legge il log deve poterlo trovare.
+fn lock_esclusivo_entro(path: &Utf8Path, attesa: std::time::Duration) -> Option<std::fs::File> {
     let dir = path.parent().unwrap_or(Utf8Path::new(""));
-    let name = path.file_name().unwrap_or("senza-nome");
-    let lock_path = dir.join(format!(".{name}.lock"));
+    let lock_path = lock_path(path);
     std::fs::create_dir_all(dir).ok()?;
     let file = std::fs::OpenOptions::new()
         .create(true)
@@ -1132,10 +1331,29 @@ fn lock_esclusivo(path: &Utf8Path) -> Option<std::fs::File> {
         .write(true)
         .open(&lock_path)
         .ok()?;
-    // `File::lock` è bloccante e si rilascia alla chiusura del file, cioè
-    // quando il chiamante lascia cadere ciò che questa funzione ha restituito.
-    file.lock().ok()?;
-    Some(file)
+    // Il lock si rilascia alla chiusura del file, cioè quando il chiamante
+    // lascia cadere ciò che questa funzione ha restituito.
+    let scadenza = std::time::Instant::now() + attesa;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Some(file),
+            // Non è un guasto: è qualcun altro che sta salvando, ed è il caso
+            // per cui il lock esiste.
+            Err(std::fs::TryLockError::WouldBlock) => {}
+            // Un supporto che il lock non lo sa fare — una share di rete — è il
+            // caso «best-effort» di sempre: si procede senza, subito.
+            Err(std::fs::TryLockError::Error(_)) => return None,
+        }
+        if std::time::Instant::now() >= scadenza {
+            tracing::warn!(
+                target: "fub.kernel",
+                "{lock_path} è tenuto da qualcun altro da più di {attesa:?}: \
+                 si scrive senza il lock"
+            );
+            return None;
+        }
+        std::thread::sleep(RIPROVA_IL_LOCK);
+    }
 }
 
 // --- la copia in memoria di un file ----------------------------------------
@@ -1283,6 +1501,11 @@ impl<T: std::fmt::Debug> std::fmt::Debug for Durevole<T> {
 /// operativo senza scriverle, e che qui vanno scritte a mano perché nessuno le
 /// regala. Il presidio è appaiato — le stesse asserzioni sui due supporti — e
 /// sta in `crates/fub-kernel/tests/il_supporto.rs`.
+/// La [`SCADENZA_DEL_TEMPORANEO_MS`] letta nell'unità di [`MemStorage`], dove il
+/// tempo non è un orologio ma un contatore di operazioni: **sedici operazioni
+/// fa**.
+const SCADENZA_DEL_TEMPORANEO_IN_MEMORIA: u64 = 16;
+
 #[derive(Debug, Default)]
 pub struct MemStorage {
     inner: Ricovero<Mem>,
@@ -1521,6 +1744,13 @@ impl VaultStorage for MemStorage {
         Ok(())
     }
 
+    /// Qui il tempo è un contatore di operazioni e non un orologio (vedi la
+    /// nota sul tempo di [`MemStorage`]), quindi la soglia si legge in
+    /// operazioni: [`SCADENZA_DEL_TEMPORANEO_IN_MEMORIA`].
+    fn e_rimasto_indietro(&self, stat: &Stat) -> bool {
+        self.lock().tick.saturating_sub(stat.mtime) >= SCADENZA_DEL_TEMPORANEO_IN_MEMORIA
+    }
+
     fn remove(&self, path: &Utf8Path) -> io::Result<()> {
         let mut mem = self.lock();
         if mem.files.remove(path).is_none() {
@@ -1681,7 +1911,7 @@ mod tests {
             let tmp = tmp_path(Utf8Path::new(path));
             let nome = tmp.file_name().expect("il temporaneo ha un nome");
             assert!(
-                tutto.esclude(nome),
+                tutto.esclude(nome, crate::ignore::Specie::File),
                 "{nome}: la scansione lo vedrebbe come un documento nuovo"
             );
         }
@@ -1724,5 +1954,91 @@ mod tests {
         let a = tmp_path(Utf8Path::new("/vault/Nota.md"));
         let b = tmp_path(Utf8Path::new("/vault/Nota.md"));
         assert_ne!(a, b);
+    }
+
+    /// Una cartella vera e il file da proteggere dentro. I banchi del lock
+    /// stanno qui e non nel banco appaiato perché `lock_esclusivo_entro` è del
+    /// modulo: di là si vedrebbe solo `update_atomic`, che l'attesa non la sa
+    /// dire e quindi la farebbe durare quanto la pazienza di un utente.
+    fn cartella() -> (tempfile::TempDir, Utf8PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let radice = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+        let protetto = radice.join("impostazioni.json");
+        (dir, protetto)
+    }
+
+    /// Un lock libero **si prende**: l'attesa che questo modulo si è dato non
+    /// deve aver trasformato il lock in un ornamento.
+    #[test]
+    fn un_lock_libero_si_prende() {
+        let (_dir, protetto) = cartella();
+        assert!(
+            lock_esclusivo_entro(&protetto, std::time::Duration::from_millis(50)).is_some(),
+            "un lock che nessuno tiene non è stato preso: chi salva \
+             un'impostazione non è più solo mentre lo fa"
+        );
+    }
+
+    /// Chi salva un'impostazione dietro un lock che **nessuno rilascia** ci
+    /// rinuncia e scrive lo stesso (difetto 0152).
+    ///
+    /// Il banco tiene il lock e non lo lascia mai, che è il processo morto male
+    /// o la share di rete visti da dentro un solo processo. Il tentativo gira in
+    /// un thread a parte con un canale, perché il difetto che presidia non è un
+    /// esito sbagliato ma un esito che **non arriva**: senza il canale, un banco
+    /// che vede il difetto resterebbe appeso e il verde di tutti gli altri non
+    /// si vedrebbe mai. La soglia del canale è cinquanta volte l'attesa detta,
+    /// cioè non è una misura di quanto ci mette: è la riga che distingue
+    /// «rinuncia» da «per sempre».
+    #[test]
+    fn chi_aspetta_un_lock_morto_non_aspetta_per_sempre() {
+        let (_dir, protetto) = cartella();
+        let attesa = std::time::Duration::from_millis(100);
+        let tenuto = lock_esclusivo_entro(&protetto, attesa).expect("il primo lock si prende");
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let p = protetto.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(lock_esclusivo_entro(&p, attesa).is_some());
+        });
+
+        match rx.recv_timeout(attesa * 50) {
+            Ok(preso) => assert!(
+                !preso,
+                "il lock è stato dato a due insieme: la rinuncia si è mangiata \
+                 anche l'esclusione"
+            ),
+            Err(_) => panic!(
+                "chi salva un'impostazione aspetta per sempre un lock che \
+                 nessuno rilascia: nessun esito, nessun errore e niente che \
+                 dica che cosa sta aspettando"
+            ),
+        }
+        drop(tenuto);
+    }
+
+    /// Un lock tenuto **per un momento** si aspetta: la rinuncia è per chi non
+    /// rilascia mai, non per chiunque arrivi secondo.
+    ///
+    /// È la metà che impedisce alla riparazione di diventare «al primo occupato
+    /// si scrive senza», cioè di togliere il lock fingendo di tenerlo. Il banco
+    /// conta i tentativi e non i millisecondi: il lock si libera dopo un tempo
+    /// più corto dell'attesa detta, quindi o il giro riprova o non lo prende.
+    #[test]
+    fn un_lock_tenuto_per_un_momento_si_aspetta() {
+        let (_dir, protetto) = cartella();
+        let attesa = std::time::Duration::from_secs(2);
+        let tenuto = lock_esclusivo_entro(&protetto, attesa).expect("il primo lock si prende");
+
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            drop(tenuto);
+        });
+
+        assert!(
+            lock_esclusivo_entro(&protetto, attesa).is_some(),
+            "il lock non è stato aspettato: chi arriva mentre un altro sta \
+             davvero salvando scrive senza, e il lock non protegge più niente"
+        );
     }
 }
