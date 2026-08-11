@@ -59,9 +59,9 @@ Sono uscite 152 voci:
   forma della compilazione invece del prodotto, e cerca **quanto costa a chi
   lavora sapere che niente si è rotto**.
 
-Centoquarantatré voci sono chiuse. I loro verbali stanno in
+Centoquarantacinque voci sono chiuse. I loro verbali stanno in
 [decisions/](decisions/README.md).
-Le voci ancora aperte sono **dodici** [conta: voci-aperte]. Questo file è il
+Le voci ancora aperte sono **dieci** [conta: voci-aperte]. Questo file è il
 loro **indice** e consuntivo.
 
 Il file conta una **terza specie**: i [difetti misurati](#i-difetti-misurati).
@@ -176,20 +176,23 @@ Si cercano le voci ponendo domande in questo ordine:
 | **23** | [Cosa le decisioni chiuse costano a chi usa Fub](roadmap/23-cosa-costano-le-decisioni-chiuse.md) | **chiusa** — prezzi dichiarati da un verbale, ognuno in una riga, che nessun elenco ha poi sommato | — | 3 |
 | **24** | [Tre firme che il freeze rende definitive](roadmap/24-tre-firme-che-il-freeze-rende-definitive.md) | **chiusa** — tre voci aperte perché toccavano una firma, e su due delle tre quel criterio non reggeva | — | — |
 | **25** | [Sette scelte che il codice ha preso senza dirlo](roadmap/25-sette-scelte-che-il-codice-ha-preso-senza-dirlo.md) | **chiusa** — sette punti in cui il codice ha già preso una posizione senza che nessuno la scegliesse, e in sei la risposta era già scritta altrove nel repo: [0135](decisions/0135-una-rinomina-che-atterra-su-una-nota-viva.md), [0136](decisions/0136-una-regola-di-identita-di-un-nome-si-dichiara.md), [0137](decisions/0137-una-scrittura-su-disco-dentro-un-comando-ipc-si-accoda-nella-shell.md), [0138](decisions/0138-una-finestra-di-220-caratteri-attorno-al-link.md), [0139](decisions/0139-un-guasto-dell-avvio-si-tira-non-si-spinge.md), [0140](decisions/0140-dove-stanno-i-byte-di-un-kind-di-terzi.md), [0141](decisions/0141-la-prima-fotografia-di-un-vault-esce-dalla-fase-1.md) | — | 2 |
-| **26** | [Otto gesti che l'app fa e nessuno può dichiarare](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md) | otto gesti che l'app compie e che **nessun dato dichiara**: in tutti e otto la mossa che li renderebbe dichiarabili il repo l'ha già fatta accanto, su un problema confinante | 8 | — |
+| **26** | [Otto gesti che l'app fa e nessuno può dichiarare](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md) | otto gesti che l'app compie e che **nessun dato dichiara**: in tutti e otto la mossa che li renderebbe dichiarabili il repo l'ha già fatta accanto, su un problema confinante | 7 | 1 |
 | **27** | [Tre scommesse che nessuno ha ancora provato](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md) | tre affermazioni che il freeze rende definitive e che **niente nel repo ha mai esercitato**: il confine WASM, il momento in cui un plugin può intervenire, la dimensione dell'oggetto dietro il lucchetto | 3 | — |
-| **28** | [Centoventuno eseguibili per provare una riga](roadmap/28-centoventuno-eseguibili-per-provare-una-riga.md) | una voce sola, e il soggetto non è il prodotto ma **il ciclo di chi lo scrive**: la struttura in otto crate regge alla misura, il tempo sta tutto nei centoventuno eseguibili che escono da `tests/` | 1 | — |
+| **28** | [Centoventuno eseguibili per provare una riga](roadmap/28-centoventuno-eseguibili-per-provare-una-riga.md) | **chiusa** — una voce sola, e il soggetto non era il prodotto ma **il ciclo di chi lo scrive**: la [0145](decisions/0145-gli-eseguibili-restano-a-calare-e-quanto-pesa-un-link.md) l'ha chiusa fuori dalle tre forme che proponeva, perché il costo non era il *numero* degli eseguibili ma il *peso* di ognuno | — | — |
 
 ## Le voci
 
-Le voci aperte sono **dodici** [conta: voci-aperte], e stanno in tre sedute.
+Le voci aperte sono **dieci** [conta: voci-aperte], e stanno in due sedute.
 
-Otto formano la [seduta
+Sette formano la [seduta
 26](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md) (2026-08-10). La misura
 su 424 gesti in [microfeatures/](microfeatures/) ha rivelato omissioni non
-dichiarate nei dati. Sette di contratto, una di shell. La §26.6 è **P0** (scade
-col primo manifest). Le dichiarazioni richiedono semplici spostamenti, poiché le
-mosse sono già risolte per problemi confinanti.
+dichiarate nei dati. Sei di contratto, una di shell. L'ottava era la §26.6, la
+sola **P0** e la sola che scadesse prima del freeze: l'ha chiusa la
+[0144](decisions/0144-una-spunta-sola-diceva-due-cose.md), spaccando
+`fub:clipboard` in `fub:read-clipboard` e `fub:write-clipboard` prima che un
+manifest scrivesse il nome unico. Le dichiarazioni richiedono semplici
+spostamenti, poiché le mosse sono già risolte per problemi confinanti.
 
 Tre formano la [seduta
 27](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md) (2026-08-11), e sono di
@@ -202,17 +205,18 @@ dell'oggetto dietro il lucchetto (§27.3). Le due P0 lo sono per la stessa
 ragione, ed è la [0002](decisions/0002-additivita-del-contratto.md): dopo il
 freeze non c'è una seconda occasione più economica.
 
-Una sola forma la [seduta
-28](roadmap/28-centoventuno-eseguibili-per-provare-una-riga.md) (2026-08-11), ed
-è la prima voce il cui soggetto non è il prodotto ma **il ciclo di lavoro di chi
-lo scrive**. La domanda era se la struttura del progetto Rust fosse inutilmente
-complessa, e per gli otto crate la risposta misurata è no — grafo profondo
-quattro, senza cicli, e le otto librerie si compilano in una manciata di
-secondi. Il tempo sta nei **centoventuno file di `tests/`**, che sono
-centoventuno eseguibili da linkare: quattro minuti e dieci fra una riga cambiata
-nel kernel e il primo test che parte (§28.1, presidi, **P1**). È P1 e non P2 per
-il criterio della [seduta 17](roadmap/17-presidi-che-restano.md): il costo
-cresce con l'attesa, perché ogni voce chiusa aggiunge file a `tests/`.
+La [seduta
+28](roadmap/28-centoventuno-eseguibili-per-provare-una-riga.md) (2026-08-11) è
+**chiusa il giorno stesso in cui è stata aperta**, e la sua voce sola era la
+prima il cui soggetto non fosse il prodotto ma **il ciclo di lavoro di chi lo
+scrive**. La [0145](decisions/0145-gli-eseguibili-restano-a-calare-e-quanto-pesa-un-link.md)
+l'ha chiusa **fuori dalle tre forme che proponeva**, perché la premessa non
+reggeva: i quattro minuti fra una riga cambiata nel kernel e il primo test che
+parte non erano il *numero* degli eseguibili di `tests/` ma il *peso* di ognuno,
+e il peso non l'aveva scelto nessuno — era il default di cargo, che ricopia
+l'informazione di debug dentro ogni binario. Una riga di `[profile.dev]` la
+lascia nei `.o`: mediana di un eseguibile di prova da 62,4 a 25,6 MB, i
+centotrentasette insieme da 13,8 a 4,94 GB, e non si perde un byte.
 
 La roadmap infrastrutturale di M4 resta finita. La [seduta
 25](roadmap/25-sette-scelte-che-il-codice-ha-preso-senza-dirlo.md) aveva chiuso
@@ -430,17 +434,15 @@ nessuno è tornato a prendere la casella.
 | **§26.3** | [La grammatica di un accordo non sta nel contratto](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#263-la-grammatica-di-un-accordo-non-sta-nel-contratto) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P2** |
 | **§26.4** | [Il livello di una superficie non è un dato](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#264-il-livello-di-una-superficie-non-è-un-dato) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P1** |
 | **§26.5** | [Il menu contestuale: la superficie c'è, il bersaglio del clic no](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#265-il-menu-contestuale-la-superficie-cè-il-bersaglio-del-clic-no) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P1** |
-| **§26.6** | [Gli appunti sono una spunta sola, e le domande sono due](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#266-gli-appunti-sono-una-spunta-sola-e-le-domande-sono-due) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P0** |
 | **§26.7** | [Il trascinamento è un dato, il rilascio no](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#267-un-rilascio-si-consegna-un-bersaglio-non-si-dichiara) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P1** |
 | **§26.8** | [La terza pila l'annulla dentro una view che non è del core](roadmap/26-otto-gesti-che-nessuno-puo-dichiarare.md#268-la-terza-pila-lannulla-dentro-una-view-che-non-è-del-core) | 26. Otto gesti che l'app fa e nessuno può dichiarare | contratto | **P2** |
 | **§27.1** | [Il confine di M5 non è mai stato attraversato](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md#271-il-confine-di-m5-non-è-mai-stato-attraversato) | 27. Tre scommesse che nessuno ha ancora provato | contratto | **P0** |
 | **§27.2** | [Un plugin può osservare dopo, non decidere prima](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md#272-un-plugin-può-osservare-dopo-non-decidere-prima) | 27. Tre scommesse che nessuno ha ancora provato | contratto | **P0** |
 | **§27.3** | [La grana del lucchetto è il vault, e chi muterà non sarà di casa](roadmap/27-tre-scommesse-che-nessuno-ha-provato.md#273-la-grana-del-lucchetto-è-il-vault-e-chi-muterà-non-sarà-di-casa) | 27. Tre scommesse che nessuno ha ancora provato | kernel | **P1** |
-| **§28.1** | [Ogni file di prova è un eseguibile, e sono centoventuno](roadmap/28-centoventuno-eseguibili-per-provare-una-riga.md#281-ogni-file-di-prova-è-un-eseguibile-e-sono-centoventuno) | 28. Centoventuno eseguibili per provare una riga | presidi | **P1** |
 
 ## I difetti misurati
 
-Sono **sessantasette** [conta: difetti-aperti] e non voci. Nessuno richiede una
+Sono **cinquantanove** [conta: difetti-aperti] e non voci. Nessuno richiede una
 decisione.
 
 **Il primo blocco viene da un audit del 2026-07-31**, che aveva prodotto
@@ -529,12 +531,8 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0154 | il doppio in memoria non si comporta come il supporto che imita in tre punti, e un doppio che diverge fa passare verdi dei banchi che sul disco sarebbero rossi: scrivere su un path che è già una directory riesce invece di fallire, il mtime di una directory è sempre zero, e `fondi` può avvelenare il `Mutex` lasciando ogni accesso successivo in panico | `fub-kernel` · `storage.rs` `MemStorage` | regole |
 | 0155 | i temporanei di scrittura `.{nome}.tmp{pid}-{n}` si puliscono solo sui rami di errore: un crash fra `File::create` e la rename li lascia sul posto per sempre, la policy di ignore li rende invisibili e nessuna routine di apertura li spazza, così ogni crash lascia un sedimento che cresce e che il riuso di un pid può far confondere con un temporaneo vivo | `fub-kernel` · `storage.rs` `tmp_path` | lock e I/O |
 | 0157 | `empty_trash` toglie le voci una per una e poi cammina `.trash/` con `remove_dir_all`: ciò che un altro processo cestina dentro la finestra o viene cancellato in silenzio o fa fallire la camminata a metà, senza rollback, senza conteggio parziale e senza una riga di registro per ciò che è stato distrutto — è la stessa forma del bug noto `il_vault_che_sparisce`; la mossa giusta è rinominare `.trash/` con un nome temporaneo e camminare **quello**. In coda, l'errore sui sidecar è ingoiato da un `let _`, quindi i metadati orfani non li segnala nessuno | `fub-kernel` · `vault.rs` `Vault::empty_trash` | lock e I/O |
-| 0158 | il recinto di `leave_trash` è lessicale e non risolve `..`: controlla che il path di destinazione cominci per la radice del vault confrontando i segmenti così come sono scritti, quindi un `to` che risale e ridiscende passa la guardia e il ripristino atterra fuori dal vault | `fub-kernel` · `vault.rs` `leave_trash` | regole |
 | 0159 | il `drop` del watcher non aspetta il debouncer: la chiusura del vault lascia il thread di debounce a consegnare eventi su un workspace che sta sparendo, e il rilascio della radice non ha nessuna barriera che garantisca che nessuno stia più scrivendo dentro `.fub/` | `fub-kernel` · `vault.rs` `Vault::drop` | lock e I/O |
 | 0160 | aprire un vault non verifica niente: `Vault::open` e `Vault::on` accettano una radice che non esiste, che è un file invece di una directory o su cui non si ha permesso di scrittura, e l'errore arriva solo alla prima operazione che tocca il disco — cioè a giro avanzato, con eventi già emessi e un'interfaccia che ha già mostrato un vault aperto | `fub-kernel` · `vault.rs` `Vault::open` | regole |
-| 0162 | `ripara_la_coda` legge il registro fuori dal lock e poi ci appende: fra la lettura che decide che la coda è mezza scritta e la scrittura che la ripara ci sta comodamente un'altra riga, e la riparazione la mangia | `fub-kernel` · `journal.rs` `ripara_la_coda` | lock e I/O |
-| 0163 | una riga appesa a metà non fa perdere sé stessa ma **quella dopo**: la coda troncata si ricuce col primo pezzo del record successivo, che diventa illeggibile e viene scartato dalla lettura, quindi il costo di un'interruzione è una riga in più di quella interrotta | `fub-kernel` · `journal.rs` `Journal::append` | lock e I/O |
-| 0165 | la guardia che rifiuta una destinazione occupata fa fallire **ogni** rinomina di solo caso su un filesystem case-insensitive: `nota.md` → `Nota.md` trova sé stessa, `Drafts::migrate` risponde `AlreadyExists` e la bozza resta orfana sotto la chiave vecchia mentre il documento si è mosso — la guardia serve, ma deve confrontare l'identità del file e non il suo nome | `fub-kernel` · `drafts.rs` `Drafts::migrate` | regole |
 | 0167 | `docdata::migrate` rimuove la destinazione senza guardarne la forma e con l'errore ingoiato: se sotto la chiave nuova c'è già uno spazio-documento di un altro documento, quello viene tolto — annotazioni, pin, miniature — e se la rimozione fallisce nessuno lo segnala, così la migrazione prosegue su un posto che non è vuoto | `fub-kernel` · `docdata.rs` `migrate` | lock e I/O |
 | 0168 | fra la rinomina del documento e la migrazione del suo docdata c'è una finestra di crash non coperta da niente: il file è al nome nuovo e i suoi dati per-documento sono ancora sotto la chiave vecchia, dove la prima `collect` successiva li spazza perché non corrispondono a nessun documento vivo | `fub-kernel` · `workspace.rs` `rename_document_in_batch` (con `docdata.rs` `migrate`) | lock e I/O |
 | 0169 | i rami di fallimento di `Drafts::migrate` lasciano lo stato a metà: a seconda di dove si ferma restano due bozze per un documento solo, oppure una bozza il cui campo `doc` nomina un documento che non esiste più, e nessuna delle due configurazioni viene riconciliata da qualcosa | `fub-kernel` · `drafts.rs` `Drafts::migrate` | regole |
@@ -544,14 +542,11 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0174 | le chiavi JSON duplicate si perdono in silenzio: la fusione sotto lock rilegge il file e riscrive la mappa, quindi un file scritto a mano (o da un'altra versione) con due volte la stessa chiave ne conserva una sola e l'utente non sa quale delle due ha perso | `fub-kernel` · `settings.rs` `Durevole::aggiorna` | regole |
 | 0175 | `migra` produce doppioni in `order` e in `pinned`: la migrazione riscrive le liste senza deduplicare, quindi un id che era già presente compare due volte e da lì l'ordine dell'esploratore mostra la stessa voce in due posti | `fub-kernel` · `organization.rs` `migra` | regole |
 | 0176 | l'esclusione guarda il nome e non la specie: una cartella dichiarata esclusa esclude anche i **file** che si chiamano allo stesso modo, e una dichiarazione scritta con lo slash finale — `build/`, la forma che chiunque venga da `.gitignore` scrive per prima — non combacia mai con niente, quindi non esclude un bel niente e nessuno lo dice | `fub-kernel` · `ignore.rs` `is_ignored` | regole |
-| 0177 | le chiavi di `Organization` non passano dallo stesso recinto dei `DocId` nuovi: una chiave con `..` o con una barra rovescia arriva dal file su disco e viene usata per comporre un path, quindi un `workspace.json` scritto a mano può nominare posizioni fuori dal vault | `fub-kernel` · `organization.rs` (chiavi di `order` / `pinned`) | regole |
 | 0179 | `touch_entry` ristata il file appena scritto per prenderne mtime e dimensione, e se in quella finestra qualcuno lo elimina risponde togliendo la voce: la scrittura ha risposto Ok, l'evento `DocumentChanged` è uscito, e l'anagrafe dice che il documento non c'è — i byte scritti bastavano a rispondere senza tornare sul disco | `fub-kernel` · `workspace.rs` `touch_entry` | lock e I/O |
 | 0180 | se il documento esisteva o no lo decide l'anagrafe in memoria e non il disco: un file creato da un'altra applicazione e non ancora indicizzato fa registrare `Created` dove il fatto è `Written`, e il registro — che la 0067 dichiara autorevole — racconta un evento che non è successo | `fub-kernel` · `workspace.rs` `write_document` | regole |
 | 0181 | `sync_renamed_path_here` sposta prima di rileggere, cioè la forma che il codice stesso documenta come difetto in `restore_from_trash` e lì evita: se la rilettura o il parse della destinazione fallisce, la funzione risponde `Err` con il disco già spostato e memoria, grafo, indici, registro ed eventi fermi al nome vecchio | `fub-kernel` · `workspace.rs` `sync_renamed_path_here` | lock e I/O |
-| 0182 | la rinomina di solo caso salta il controllo su disco **anche** dove il filesystem distingue le maiuscole: il commento motiva lo skip con macOS e Windows, dove `exists(to)` vedrebbe lo stesso file, ma su Linux un omonimo-per-caso davvero diverso e non ancora indicizzato viene rimpiazzato senza un errore | `fub-kernel` · `workspace.rs` `rename_document_in_batch` (`solo_il_caso`) | regole |
 | 0183 | l'esportazione scrive direttamente sul destinatario: `File::create` tronca il file precedente all'apertura, i byte vanno sul path finale senza temp né rename, e la ricevuta `Delivered` esce dopo un semplice `flush()` che non garantisce niente sul disco — un export interrotto ha già distrutto quello di prima e ne certifica come consegnato uno a metà | `fub-kernel` · `transfer.rs` `DirectorySink::open_artifact` (con `close_artifact`) | lock e I/O |
 | 0184 | la rinomina **esterna** di un allegato ne perde i dati per-documento mentre quella interna li migra: il riconoscimento dell'identità filtra sui soli documenti, quindi un'immagine rinominata dal Finder degrada a «sparita e ricomparsa» e annotazioni, pin e miniatura vengono spazzate dalla prima `collect` successiva | `fub-kernel` · `workspace.rs` `sync_renamed_path_here` | regole |
-| 0186 | il ripristino dal cestino può atterrare dentro `.fub/` o `.trash/`: la destinazione passa da `Naming::Existing`, che non blocca i segmenti nascosti come fa `Naming::New` per creazione, rinomina e importazione, quindi il restore è la porta rimasta aperta e ci si crea pure la voce fantasma in anagrafe | `fub-kernel` · `workspace.rs` `restore_from_trash` | regole |
 | 0187 | la finestra «pulito per caso» si calcola sul momento del **salvataggio** e non su quello della scansione: l'indice confronta con `written_at`, quindi un file cambiato fra la scansione e la scrittura dell'indice risulta già coperto e resta indicizzato con il contenuto vecchio fino a un evento che lo tocchi di nuovo | `fub-kernel` · `index` (uso di `written_at`) | regole |
 | 0188 | l'indice di ricerca scrive i propri segmenti direttamente sul filesystem invece che attraverso `VaultStorage`, che il repo dichiara **il supporto unico** dei byte: quei file non passano da temp+rename, non passano da lock, non li vede un doppio in memoria, e ogni banco che monta un supporto finto ha un pezzo di vault che gli sfugge | `fub-kernel` · `index` (segmenti tantivy) | regole |
 | 0189 | `EntryStore::store` riscrive l'anagrafe senza prendere il lock che le altre riscritture integrali prendono: due processi che chiudono insieme si sovrascrivono l'anagrafe a vicenda, e vince l'ultimo che finisce | `fub-kernel` · `entries.rs` `EntryStore::store` | lock e I/O |
@@ -578,7 +573,6 @@ fermava a `0099` e avrebbe dichiarato meno difetti di quanti ce ne sono.
 | 0212 | `scriviStato` non porta l'identità del vault: lo stato dell'interfaccia si salva con una chiave sola, quindi aprire un secondo vault ci scrive sopra e riaprire il primo ne restituisce la vista dell'altro | `frontend` · `scriviStato` | regole |
 | 0217 | `render_link_label` ignora le `RenderOptions` che riceve: l'etichetta di un link esce sempre nella stessa forma qualunque cosa il chiamante abbia chiesto, quindi una via di configurazione del contratto è dichiarata e non ha effetto | `fub-format-markdown` · `render_link_label` | regole |
 | 0219 | il doppio del contratto risponde con un codice diverso dal kernel sugli stessi fatti — `BadArgs` dove il kernel dice `already-exists` o `not-found`, la forma dell'id di `trash_document` diversa, e la manopola `scritture_negate` che insegna `io` dove il kernel risponde `internal` — quindi chi sviluppa contro il doppio scrive gestione di errore che sul kernel non combacia | `fub-abi` · `MemoryHost` | regole |
-| 0220 | il doppio del contratto non applica **nessun** recinto sui path: accetta `..`, path assoluti e segmenti nascosti che il kernel rifiuta, quindi una view di terzi che passa la conformità può essere rifiutata dal vero host — e, peggio, chi scrive i banchi non ha modo di accorgersi che il proprio recinto non esiste | `fub-abi` · `MemoryHost` | regole |
 | 0221 | il kernel contraddice il proprio `not-found` in lettura: chiedere un documento che non c'è risponde `io` invece di `not-found`, cioè il codice che il contratto dichiara per quel caso, e chi distingue i due rami non può | `fub-kernel` · lettura di un documento assente | regole |
 | 0222 | la suite di conformità non copre le famiglie di **scrittura**: prova le letture e le query, mentre creazione, scrittura, rinomina, cestinazione e ripristino — cioè tutto ciò che tocca i byte dell'utente — non hanno nessun banco che verifichi che due host rispondano allo stesso modo, ed è esattamente lì che i due divergono | `fub-abi` · suite di conformità | regole |
 | 0224 | `expand` in Rust ed `espandi` in TypeScript sono lo stesso motore di sostituzione `{nome}` scritto due volte, e sono **l'unica coppia dichiarata gemella che nessuna fixture presidia**: `rules-samples.json` lega `mirrored.ts` alle regole di `fub-abi` e non nomina né l'una né l'altra, mentre `strings.test.ts` prova `espandi` solo contro attese scritte lì accanto. Le due divergono **già**: in Rust il nome è tutto ciò che precede la prima `}` (quindi `foo-bar` è un nome), in TypeScript solo `\w+`; ogni regola nuova — un escape, una graffa letterale — va portata identica in due motori senza niente che li confronti | `fub-abi` · `text.rs` `expand` (con `frontend` · `i18n/strings.ts` `espandi`) | regole |
@@ -664,7 +658,7 @@ richiede l'apertura della seduta 27. Valutazioni richieste:
 - [Dove il contratto si strozza](roadmap/strozzature.md)
 - [Corrispondenza fra la numerazione vecchia e questa](roadmap/numerazione.md)
 - [I verbali delle decisioni chiuse](decisions/README.md) —
-  **centoquarantatré** [conta: verbali], uno per file. Diceva
+  **centoquarantacinque** [conta: verbali], uno per file. Diceva
   «cinquantasette» quando erano cinquantanove, e il comando che lo ricava era
   già scritto qui accanto senza che nessuno lo eseguisse: dalla
   [0072](decisions/0072-un-numero-si-scrive-accanto-a-come-si-ricava.md) lo
