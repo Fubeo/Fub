@@ -1,70 +1,100 @@
 # `wit/` — contratto WIT di Fub
 
-L'albero che contiene il contratto **WIT** rispecchiante `fub-abi`. Serve a
-rendere **verificabile** la regola d'oro: ogni tipo che attraversa la firma di un
-trait è esprimibile come record/variant/enum WIT, così che il runtime WASM di
-[M5](../milestones/M5-wasm-runtime.md) sia meccanico e non una rincorsa a firme
-non serializzabili.
+Questa directory contiene il contratto **WIT** (WebAssembly Interface Type), che
+è `fub-abi` — la libreria Rust che definisce l'interfaccia dei plugin —
+riscritto una seconda volta in un'altra lingua.
 
-- Contratto: [`fub/abi.wit`](../../crates/fub-abi/wit/fub/abi.wit) — package `fub:abi@0.1.0`.
-- Contratto **com'era**, versione per versione: [`frozen/`](wit-congelato.md).
-- Mapping tipo-abi → costrutto WIT: [traits.md](traits.md).
-- Modello dati: [data-model.md](data-model.md).
+Serve a validare una regola d'oro: **ogni tipo che compare in un trait deve
+essere esprimibile come record, variant o enum WIT**. Finché la regola tiene, il
+runtime WASM di [M5](../milestones/M5-wasm-runtime.md) è lavoro meccanico, e
+tutte le firme si serializzano da sole.
+
+- **Contratto attuale**: [`fub/abi.wit`](../../crates/fub-abi/wit/fub/abi.wit) —
+  package `fub:abi@0.1.0`.
+- **Versioni storiche**: [`frozen/`](wit-congelato.md).
+- **Mapping tipo-abi → WIT**: [traits.md](traits.md).
+- **Modello dati**: [data-model.md](data-model.md).
 
 ## Ciclo di vita ("vivo da M2, freeze a M4")
 
-- **Da M2 (ora):** il WIT è mantenuto **vivo** insieme a `fub-abi`. Un test di
-  conformità gira a ogni `cargo test` e rompe se i due divergono. La superficie è
-  ancora libera di evolvere.
-- **A [M4](../milestones/M4-wit-hardening.md):** la superficie viene
-  **congelata**; da lì i cambi sono additivi e versionati, i breaking richiedono
-  un bump del package.
+- **M2 (ora)**, la milestone corrente: il WIT evolve insieme a `fub-abi` e la
+  superficie cambia liberamente. Un test di conformità gira a ogni `cargo test`
+  e diventa rosso appena i due divergono.
+- **[M4](../milestones/M4-wit-hardening.md)**, la milestone di stabilizzazione:
+  la superficie si **congela**. Da lì in poi si cresce solo per aggiunta, e una
+  rottura vuole un bump di versione del package.
 
 ## Conformità
 
-Test: [`crates/fub-abi/tests/wit_conformance.rs`](../../crates/fub-abi/tests/wit_conformance.rs).
+**Test**:
+[`crates/fub-abi/tests/wit_conformance.rs`](../../crates/fub-abi/tests/wit_conformance.rs).
 
-Parsa `abi.wit` con `wit-parser` e confronta nomi **e tipi** *dichiarati*, non
-sottostringhe del sorgente. `wit-parser` è una **dev-dependency**: l'invariante
-di `fub-abi` riguarda le dipendenze normali, presidiate da
+Il test legge `abi.wit` con `wit-parser` e confronta nomi e tipi con quelli
+dichiarati davvero in Rust. `wit-parser` è una **dev-dependency**: così
+`fub-abi` non se lo porta dietro fra le dipendenze normali, e la sua invariante
+resta intera. A presidiarla è
 [`dependency_invariant.rs`](../../crates/fub-abi/tests/dependency_invariant.rs).
 
-Le quattro direzioni di pressione, i tipi attesi dedotti invece che scritti a
-mano e il test-del-test (quattordici divergenze introdotte ad arte) sono
-descritti in [traits.md](traits.md), "Come la conformità è verificata".
+Il capitolo "Come la conformità è verificata" di [traits.md](traits.md) entra
+nel dettaglio di tre cose:
+
+- Le quattro direzioni di pressione.
+- Come i tipi attesi si deducono invece di essere scritti a mano.
+- Il test-del-test: quattordici divergenze finte, per vedere se il test le vede.
 
 ## Additività: l'altra promessa, l'altro test
 
-Test: [`crates/fub-abi/tests/wit_additivity.rs`](../../crates/fub-abi/tests/wit_additivity.rs).
+**Test**:
+[`crates/fub-abi/tests/wit_additivity.rs`](../../crates/fub-abi/tests/wit_additivity.rs).
 
-La conformità dice che abi e WIT concordano **oggi, fra di loro**. Non dice
-niente su ieri: si può rinominare un campo in tutti e due, restare conformi, e
-aver rotto ogni plugin già compilato — e `abi_compatible`, la regola a runtime,
-in quel caso dice **sì**, perché la minor non è cambiata.
+La conformità guarda **oggi**: abi e WIT devono dire la stessa cosa adesso.
+Rinominare un campo in tutti e due la lascia verde — e intanto ogni plugin già
+compilato si rompe. La regola `abi_compatible`, che gira a runtime, non se ne
+accorge nemmeno lei: accetta tutto finché la minor (la seconda cifra della
+versione semantica) resta la stessa.
 
-Il presidio è una copia del contratto per ogni versione pubblicata in
-[`frozen/`](wit-congelato.md), più un test che verifica che il contratto attuale
-sappia ancora servire ognuna di quelle che dichiara di servire: campi, casi,
-alias, firme e world già pubblicati devono essere intatti **e nella stessa
-posizione**; il nuovo può stare solo in coda. Regole complete, e come si aggiorna
-la linea di base, in [`frozen/README.md`](wit-congelato.md).
+L'additività copre quel buco. Di ogni versione si archivia una copia del
+contratto in [`frozen/`](wit-congelato.md), e un test verifica che l'host di
+oggi regga ancora ognuna di quelle copie. Devono restare **col nome e nella
+posizione di prima**:
+
+- Campi
+- Casi
+- Alias
+- Firme
+- World
+
+Il nuovo si mette solo in coda. Le regole per intero, e come si aggiorna la
+linea di base, stanno in [`frozen/README.md`](wit-congelato.md).
 
 ## Convenzioni
 
-- I nomi WIT sono in **kebab-case**; corrispondono ai nomi Rust (le varianti
-  serde usano già `rename_all = "snake_case"`, che mappa 1:1 sul kebab WIT).
-- I valori JSON liberi — frontmatter, `attrs` dell'escape hatch `Custom`,
-  argomenti dei comandi, storage dei plugin — attraversano il confine come
-  `type json = string`. Scelta deliberata per preservare la flessibilità
-  dell'escape hatch; da confermare al freeze di M4.
-- I payload di variante con più campi usano record ausiliari (`block-heading`,
-  `link-target-wiki`, `ui-stack`, …) perché una `variant` WIT porta un solo tipo
-  per caso.
-- Gli **alberi ricorsivi** (`block`, `inline`, `ui-node`) al confine sono
-  un'**arena**: lista piatta di nodi + indici `u32` (`block-ref`, `inline-ref`,
-  `ui-ref`), perché WIT non ammette tipi ricorsivi. I tipi Rust nativi restano
-  alberi; la conversione è `fub_abi::arena`, e il proxy WASM di M5 la chiamerà
-  invece di riscriverla. Il perché — e perché non una stringa JSON — è in
-  [traits.md](traits.md), "Alberi ricorsivi al confine".
-- `list`, `result` e `from` sono **keyword WIT**: dove sono nomi di variante o di
-  campo compaiono con l'escape `%`. I nomi Rust non cambiano.
+Come si traducono i tipi fra Rust e WIT.
+
+- **Nomenclatura**:
+  - I nomi WIT sono in **kebab-case** e corrispondono a quelli Rust.
+  - Le varianti serde usano `rename_all = "snake_case"`, che sul kebab WIT mappa
+    1:1.
+- **Valori JSON liberi**:
+  - Sono il frontmatter, gli `attrs` di `Custom` (la via d'uscita per dati
+    arbitrari), gli argomenti dei comandi e lo storage dei plugin.
+  - Attraversano il confine come `type json = string`, così l'escape hatch resta
+    flessibile.
+  - La scelta si riconferma al freeze di M4.
+- **Payload di variante**:
+  - Una `variant` WIT ammette un tipo solo per caso.
+  - Le varianti con più campi usano quindi un record ausiliario:
+    `block-heading`,
+    `link-target-wiki`, `ui-stack`.
+- **Alberi ricorsivi**:
+  - WIT sa solo strutture piatte, quindi `block`, `inline` e `ui-node` al
+    confine diventano un'**arena**: una lista piatta di nodi più indici `u32`
+    (`block-ref`, `inline-ref`, `ui-ref`).
+  - I tipi Rust nativi restano alberi veri. La conversione sta tutta in
+    `fub_abi::arena`, e il proxy WASM di M5 chiamerà quella.
+  - Perché un'arena e non una stringa JSON lo spiega il capitolo "Alberi
+    ricorsivi al confine" di [traits.md](traits.md).
+- **Keyword riservate**:
+  - `list`, `result` e `from` sono **keyword WIT**.
+  - Nei nomi di variante o di campo si scappano con `%`. I nomi Rust restano
+    quelli che sono.

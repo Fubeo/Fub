@@ -1,199 +1,202 @@
 # Cosa Fub scrive sul disco
 
-La mappa di **chi scrive dove**: con quale classe, con quale versione di schema e
-con quale disciplina di scrittura. È la metà documentale del
-[§15.4](../roadmap/15-il-disco.md), e il suo perché è la
-[decisione 0048](../decisions/0048-una-radice-sola.md).
+Questa è la mappa di **chi scrive dove**, e per ogni file dice classe, versione
+di schema e disciplina di scrittura. È la metà documentale del
+[§15.4](../roadmap/15-il-disco.md); il perché sta nella [decisione
+0048](../decisions/0048-una-radice-sola.md).
 
-[← architecture/](README.md) · [il colpo d'occhio](mappa-visuale.md) · [i tre numeri di versione](../versionamento.md)
-
----
+[← architecture/](README.md) · [il colpo d'occhio](mappa-visuale.md) · [i tre
+numeri di versione](../versionamento.md)
 
 ## Chi ci arriva
 
-Sotto la linea del vault i byte passano tutti da un supporto solo, il
-`VaultStorage` della [0064](../decisions/0064-il-supporto-sta-sotto.md)
-(`kernel/storage.rs`): il vault, il cestino coi suoi sidecar e lo spazio dati dei
-plugin, e da lì passano anche le tre righe di `.fub/` — `workspace.json`,
-`settings.json` ed `entries.json` — che ci sono salite con la
-[0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md), cioè quando salirci
-ha smesso di voler dire perdere l'atomicità che avevano. Dentro un workspace il
-supporto è **uno**, condiviso dal vault, dai tre store e dal registro delle
-mutazioni. Fuori dal vault il
-supporto non c'entra — quei file non sono di un vault, sono di questa macchina —
-e a dargli l'atomicità è `write_atomic`, che è lo stesso codice visto da chi un
-supporto non ce l'ha.
+Sotto la linea del vault — cioè dentro la cartella dei documenti — i byte
+passano da un solo supporto, `VaultStorage` (`kernel/storage.rs`). È la
+[0064](../decisions/0064-il-supporto-sta-sotto.md).
+
+Ci passano:
+- Il vault.
+- Il cestino e i suoi sidecar (i file di metadati che gli stanno accanto).
+- Lo spazio dati dei plugin.
+- Le tre righe di `.fub/`: `workspace.json`, `settings.json` ed `entries.json`.
+
+Passando di lì diventano atomici, ed è la
+[0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md): una scrittura o c'è
+o non c'è.
+
+Dentro un workspace il supporto è **uno**, condiviso fra il vault, i tre store e
+il registro delle mutazioni. Fuori dal vault i file sono della macchina, e
+l'atomicità la dà `write_atomic`.
 
 ## La regola
 
-**Dentro un vault, ciò che Fub scrive sta in una radice sola: `.fub/`.** La
-profondità dice la classe:
+**Tutti i dati scritti da Fub dentro un vault si trovano in una radice sola:
+`.fub/`.** La profondità definisce la classe:
 
 | Dove | Classe | Cosa vuol dire |
 |---|---|---|
-| `<vault>/.fub/` | **autorevole** | perso, non si ricostruisce da niente. Chi non riesce a leggerlo **non lo sovrascrive** |
-| `<vault>/.fub/data/` | **derivato** | si butta e si rifà dal vault. Chi non riesce a leggerlo lo rifà, e non avvisa nessuno |
+| `<vault>/.fub/` | **autorevole** | Se si perde, è perso. Chi non riesce a leggerlo tiene il file che c'è. |
+| `<vault>/.fub/data/` | **derivato** | Si rifà rileggendo il vault. Chi non riesce a leggerlo lo rifà in silenzio. |
 
-Fuori dalla radice resta `<vault>/.trash/`, che non è roba di Fub: è il
-cestino **condiviso con Obsidian** (`kernel/vault.rs`, `TRASH_DIR`), e dentro ci
-sono file dell'utente in attesa, non metadati nostri.
+`<vault>/.trash/` sta fuori dalla radice apposta: è dell'utente, e lo
+**condivide con Obsidian** (`kernel/vault.rs`, `TRASH_DIR`).
 
-La classe **non è dicibile nel contratto**: `data_write` non la chiede, e il path
-è oggi l'unico posto in cui è scritta. La forma con cui diventerà esplicita è
-scelta — una seconda famiglia di capacità per il derivato — e non è ancora
-implementata: il residuo del §15.4 è quello. Finché non c'è, questa tabella è la
-definizione operativa, e le tre righe che la contraddicono stanno qui sotto
-chiamate per nome.
+La classe il contratto non la dice: `data_write` non la guarda, e oggi si legge
+solo dal path. Il derivato diventerà esplicito con una seconda famiglia di
+capacità — è il residuo del §15.4, e ancora non c'è. Fino ad allora la
+definizione operativa è questa tabella, più le tre eccezioni qui sotto.
 
 ## Dentro il vault
 
 | Posto | Chi lo scrive | Classe | Schema | Scrittura |
 |---|---|---|---|---|
-| `.fub/workspace.json` | `kernel/organization.rs` | autorevole | 1 | `VaultStorage::write`, e **non riscrive** un file che non ha potuto leggere |
-| `.fub/settings.json` | `kernel/settings.rs` | autorevole | 1 | `VaultStorage::write`; le chiavi di scope `machine` scritte qui **si ignorano** |
-| `.fub/journal.jsonl` | `kernel/journal.rs` | autorevole | 1, **su ogni riga** | `VaultStorage::append` — in coda, senza `fsync`, e **dopo** che la mutazione è riuscita ([0067](../decisions/0067-il-registro-di-cio-che-e-successo.md)) |
-| `.fub/drafts/<documento>.json` | `kernel/drafts.rs` | autorevole | 1, **per bozza** | `VaultStorage::write` — una bozza per file, così ogni salvataggio automatico è una *scrittura* e non un *aggiornamento* ([0088](../decisions/0088-cio-che-non-e-ancora-successo.md)) |
+| `.fub/workspace.json` | `kernel/organization.rs` | autorevole | 1 | `VaultStorage::write`, conserva il file esistente in caso di errore di lettura |
+| `.fub/settings.json` | `kernel/settings.rs` | autorevole | 1 | `VaultStorage::write`; esclude le chiavi di scope `machine` |
+| `.fub/journal.jsonl` | `kernel/journal.rs` | autorevole | 1, **su ogni riga** | `VaultStorage::append` — aggiunge in coda, omettendo `fsync`, **dopo** il successo della mutazione ([0067](../decisions/0067-il-registro-di-cio-che-e-successo.md)) |
+| `.fub/drafts/<documento>.json` | `kernel/drafts.rs` | autorevole | 1, **per bozza** | `VaultStorage::write` — produce una bozza per file, rendendo ogni salvataggio automatico una *scrittura* diretta ([0088](../decisions/0088-cio-che-non-e-ancora-successo.md)) |
 | `.fub/data/entries.json` | `kernel/entries.rs` | derivato | 2 | `VaultStorage::write` |
-| `.fub/data/diagnostics.json` | `kernel/workspace.rs` (`vault.diagnostic-bundle`) | derivato | 1 | `VaultStorage::write` — è una copia di fatti che stanno altrove, quindi si butta |
-| `.fub/data/trash/<nome>.json` | `kernel/vault.rs` | **né l'una né l'altra** (sotto) | 1 | `VaultStorage::write`, best-effort |
-| `.fub/data/plugins/<id>/…` | chiunque abbia `DataWrite` | dichiarata derivata, **in pratica entrambe** (sotto) | per plugin | `VaultStorage::write` (`host/kernel.rs`) |
-| `.fub/data/plugins/fub.search/` | `features/search.rs` | derivato | 5 | l'indice tantivy, più un `manifest.json` |
-| `.fub/data/plugins/fub.versioning/` | `features/versioning.rs` | **autorevole** (sotto) | 1 | `versions.json` derivato dallo store, gli snapshot no |
-| `.fub/data/plugins/<id>/doc/<documento>/…` | chiunque, per regola | quella del plugin | del plugin | lo stato per-documento della [0044](../decisions/0044-lo-stato-per-documento.md): il posto è dichiarato in `abi/rules/doc_data.rs`, e il kernel lo migra al rename — anche a quello fatto **ad app chiusa**, che riconosce dall'impronta alla riapertura ([0099](../decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)) |
+| `.fub/data/diagnostics.json` | `kernel/workspace.rs` (`vault.diagnostic-bundle`) | derivato | 1 | `VaultStorage::write` — copia fatti esterni e permette la sua distruzione |
+| `.fub/data/trash/<nome>.json` | `kernel/vault.rs` | **classe indipendente** (sotto) | 1 | `VaultStorage::write`, best-effort |
+| `.fub/data/plugins/<id>/…` | possessori di `DataWrite` | dichiarata derivata, **di fatto entrambe** (sotto) | per plugin | `VaultStorage::write` (`kernel/host/kernel.rs`) |
+| `.fub/data/plugins/fub.search/` | `features/search.rs` | derivato | 5 | l'indice tantivy e un `manifest.json` |
+| `.fub/data/plugins/fub.versioning/` | `features/versioning.rs` | **autorevole** (sotto) | 1 | `versions.json` deriva dallo store, mentre gli snapshot sono autorevoli |
+| `.fub/data/plugins/<id>/doc/<documento>/…` | regola generale | ereditata dal plugin | del plugin | lo stato per-documento della [0044](../decisions/0044-lo-stato-per-documento.md): il posto risiede in `abi/rules/doc_data.rs`. Il kernel migra i dati durante il rename. Questo include i rename ad app chiusa, riconosciuti dall'impronta alla riapertura ([0099](../decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)) |
 | `.trash/` | `kernel/vault.rs` | **contenuto dell'utente** | — | un rename, condiviso con Obsidian |
 
 ## Cosa c'è dentro il registro delle mutazioni
 
-Delle righe qui sopra è la sola che, riga per riga, racconti ciò che l'utente ha
-fatto, e cosa ci stia dentro è una regola scritta e non una conseguenza del
-codice che ce lo mette. Ci sta **cosa è successo**: quando, chi l'ha chiesto
-(l'`Origin` intera), dentro quale lotto, e quale nota è stata creata, salvata,
-modificata, cestinata, ripristinata o rinominata. Non ci sta **cosa c'era
-scritto**, e da oggi senza eccezioni: fino alla
-[0103](../decisions/0103-un-registro-dice-cosa-e-successo.md) la modifica
-chirurgica portava l'inverso dell'edit, cioè i byte che l'utente aveva appena
-sostituito, e adesso porta l'**impronta** — lo span toccato e quanti byte c'erano
-al suo posto, mai quali. Un audit chiede *quando, chi, dove, quanto* e ha ancora
-tutto; il posto in cui il contenuto di ieri è conservato resta il versioning, che
-si spegne e si cancella. Ne segue cosa da qui si torna indietro: le quattro
-varianti strutturali sì — l'inverso di una rinomina è la rinomina
-all'incontrario — e le due che porterebbero testo no, che è ciò che
-`JournalOp::is_invertible` risponde invece di lasciarlo scoprire applicando.
+Il registro delle mutazioni scrive una riga per ogni azione dell'utente.
 
-Restano quindi i path e i tempi, in chiaro, perché sono ciò per cui il registro
-esiste; **per quanto** restino lo dichiara l'utente. La chiave
-`journal.retention.days` è una finestra in giorni: fuori dalla finestra una riga
-cade qualunque sia il conto, e zero — il default — vuol dire *per sempre*, che
-per un dato autorevole è l'unico default difendibile. Il tetto dei diecimila
-record resta e non è la stessa cosa: è una rete strutturale, cioè una scadenza
-che dipende da quanto si scrive e non da cosa si vuole tenere. I due criteri non
-fanno due potature — si prende il taglio più avanti dei due e da lì si scorre una
-volta sola fino al confine di lotto, perché un secondo passaggio taglierebbe in
-mezzo al lotto che il primo aveva appena rispettato. Una riga che non si sa
-leggere ma si sa datare si valuta come le altre; una che non porta nemmeno la
-data **ferma** la scansione invece di cadere, perché ciò che non si data non è
-vecchio, è ignoto.
+### Contenuto del registro
+Ogni riga dice:
+- **Quando**: il timestamp.
+- **Chi**: l'`Origin` intera, cioè chi l'ha chiesto.
+- **Dentro quale lotto**.
+- **Cosa**: creazione, salvataggio, modifica, cestinamento, ripristino o
+  rinomina di una nota.
 
-Per svuotarlo adesso c'è un gesto, il comando `vault.clear-journal`
-(`kernel/maintenance.rs`), ed è l'unico dei comandi di manutenzione dichiarato
-**non reversibile**: gli altri tre non perdono niente, questo perde apposta.
-Cancella tutto, comprese le righe che la potatura si guarda bene dal toccare,
-e la differenza è chi ha chiesto — potare è manutenzione, svuotare è un gesto
-esplicito che vuole esattamente quel risultato.
+Quello che **non** c'è è il testo cancellato o sostituito. Fino alla
+[0103](../decisions/0103-un-registro-dice-cosa-e-successo.md) una modifica si
+portava dietro i byte che l'utente aveva sostituito; adesso resta solo
+l'**impronta**: lo span toccato, e quanti byte c'erano prima.
+
+Così un audit risponde a *quando, chi, dove e quanto*, e il contenuto storico lo
+tiene il versioning. `JournalOp::is_invertible` dice a voce alta quali
+operazioni tornano indietro: le quattro strutturali sì, le due testuali no.
+
+### Regole di conservazione
+Path e tempi restano in chiaro: senza, il registro non servirebbe a niente. A
+decidere per quanto restano sono due criteri:
+
+1. **Una finestra di giorni (`journal.retention.days`)**. I record più vecchi
+   decadono. Zero vuol dire per sempre, ed è il default: è un dato autorevole.
+2. **Un tetto di diecimila record**, che morde quando si scrive molto.
+
+Le potature non sono due. Si prende il taglio più avanti fra i due criteri, e da
+lì si scorre una volta sola fino al confine di lotto.
+
+I record strani:
+- **Datati ma illeggibili**: si giudicano come gli altri.
+- **Senza data**: fermano la scansione, perché buttare un dato ignoto è peggio
+  che tenerlo.
+
+### Svuotamento manuale
+Il comando `vault.clear-journal` (`kernel/maintenance.rs`) butta tutto, comprese
+le righe che la potatura salterebbe. È l'unico comando di manutenzione
+irreversibile: gli altri tre lasciano i dati dove sono. Serve un gesto esplicito
+dell'utente, e questo lo distingue dalla potatura automatica.
 
 ## Fuori dal vault
 
-La cartella di configurazione della macchina (`host/config.rs`: `config_dir`,
-`FUB_CONFIG_DIR`, o il modo portable accanto all'eseguibile). Ci sta ciò che
-**non deve viaggiare col vault**: vale per questa installazione, non per queste
-note.
+La configurazione della macchina sta nella cartella della macchina
+(`host/config.rs`: `config_dir`, `FUB_CONFIG_DIR`, o la modalità portable
+accanto all'eseguibile). Riguarda l'installazione locale, non il vault, e per
+questo sta fuori.
 
 | Posto | Chi lo scrive | Classe | Schema | Scrittura |
 |---|---|---|---|---|
-| `settings.json` | `kernel/settings.rs` | autorevole | 1 | atomica, e **aggiornata** rileggendo sotto lock |
-| `vaults.json` | `host/vaults.rs` | autorevole | 1 | come sopra — il registro dei vault conosciuti ([0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)) |
-| `view-state.json` | `kernel/viewstate.rs` | autorevole | 1 | come sopra — dove si era rimasti, per esemplare di vista ([0037](../decisions/0037-lo-stato-di-vista.md)) |
-| `.<nome>.lock` | `kernel/storage.rs` | né l'una né l'altra | — | il compagno di lock di ognuno dei tre. Non contiene niente: esiste per essere aperto ([0066](../decisions/0066-un-aggiornamento-non-e-una-scrittura.md)) |
+| `settings.json` | `kernel/settings.rs` | autorevole | 1 | Atomica: si rilegge sotto lock e si riscrive. |
+| `vaults.json` | `host/vaults.rs` | autorevole | 1 | Atomica, sotto lock. È il registro dei vault conosciuti ([0036](../decisions/0036-le-impostazioni-e-i-tre-stati.md)). |
+| `view-state.json` | `kernel/viewstate.rs` | autorevole | 1 | Atomica, sotto lock. È dove si è fermato ogni esemplare di vista ([0037](../decisions/0037-lo-stato-di-vista.md)). |
+| `.<nome>.lock` | `kernel/storage.rs` | indipendente | — | Un compagno di lock per ciascuno dei tre. È vuoto: serve solo ad aprirlo ([0066](../decisions/0066-un-aggiornamento-non-e-una-scrittura.md)). |
 
-I tre non si **scrivono** e basta: si **aggiornano**. Due installazioni di Fub
-sulla stessa cartella hanno ognuna la propria copia in memoria, e ricomporre il
-file da lì cancella ciò che l'altra ha scritto nel frattempo — una scrittura
-atomica non lo impedisce, perché il file che atterra è integro. Chi li tocca
-passa quindi da `update_atomic` (`kernel/storage.rs`), che rilegge sotto lock,
-fonde e restituisce lo stato fuso a chi lo deve adottare. Il lock sta su un file
-**accanto** e non sul file stesso, perché la scrittura atomica sostituisce
-l'inode: un lock preso su ciò che si sta per rimpiazzare non esclude nessuno.
+Questi tre file si aggiornano di continuo, e due Fub aperti sulla stessa
+cartella ne tengono due copie in memoria. Riscriverli e basta cancellerebbe le
+modifiche dell'altro — anche riscrivendoli in modo atomico, perché atomico vuol
+dire che il file nuovo sostituisce il vecchio intero.
+
+Per questo passano da `update_atomic` (`kernel/storage.rs`), che fa tre cose:
+1. Rilegge sotto lock.
+2. Fonde i cambiamenti.
+3. Restituisce al chiamante lo stato fuso.
+
+Il lock sta su un file **accanto**, non sul file stesso: la scrittura atomica
+cambia l'inode (il numero con cui il sistema identifica il file), e un lock
+preso sul file sostituito non tratterrebbe più nessuno.
 
 ## Le tre righe che contraddicono la regola
 
-Sono scritte qui perché una mappa che nasconde le proprie eccezioni è peggio di
-nessuna mappa: sono anche l'elenco esatto di ciò che la seconda metà del §15.4
-deve sistemare. **Il registro delle mutazioni non è fra loro**, e vale la pena
-dire perché: è il primo posto nuovo che ha scelto la propria riga guardando questa
-tabella invece di imitare un vicino. La riga di `todo.md` che lo apriva diceva
-`.fub/data/`, cioè la classe dei derivati per un file che non si rifà da niente, e
-sarebbe stato facile convincersi che ci stava bene — gli snapshot del versioning,
-eccezione numero uno qui sotto, sono esattamente quello. Ma un'eccezione si imita
-solo se si è deciso che la regola non vale, e qui la regola vale: il registro sta
-un livello più in su, e questo elenco non ne guadagna una quarta.
+Le eccezioni stanno scritte qui perché una mappa che le nasconde è una mappa
+sbagliata. Sono anche l'elenco di cosa correggere nella seconda metà del §15.4.
 
-1. **Gli snapshot del versioning stanno sotto la radice del derivato e non lo
-   sono.** Da cosa si rigenererebbe «com'era questo file martedì»? Ci stanno
-   perché lo spazio dati di un plugin è uno solo e vive lì. Quando la famiglia
-   `cache_*` arriverà, `data_*` resterà l'autorevole e il suo spazio salirà di un
-   livello: la ricerca, che è derivata davvero, scenderà in `cache_*` e al peggio
-   si ricostruisce.
-2. **Il sidecar del cestino non è di nessuna delle due classi.** Perderlo non
-   costa una ricostruzione e non perde una nota: costa che il ripristino di
-   `progetti/Nota.md` la rimetta in radice invece che in `progetti/`. È il
-   **degrado garbato** già scritto (`kernel/vault.rs`), che è anche il
-   comportamento delle voci cestinate da Obsidian, che un sidecar non ce l'hanno
-   mai avuto.
-3. ~~**Ciò che passa da `data_write` non è scritto atomicamente**~~ — **non è
-   più vero**, e come se n'è andata vale più della riga che era. Era la terza
-   eccezione di questo elenco, e diceva che un crash a metà scrittura lasciava un
-   file troncato anche a un dato autorevole come uno snapshot. La
-   [0064](../decisions/0064-il-supporto-sta-sotto.md) ha ridotto a **uno** i
-   cinque posti da cui ripararla, e la
-   [0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) ha riparato quello:
-   `VaultStorage::write` è atomica per chiunque ci passi, senza che nessun
-   chiamante lo debba chiedere. È la ragione per cui il §15.1 veniva prima del
-   §15.2 e non dopo, vista a cose fatte.
+Il registro delle mutazioni **non** è fra loro, e per poco. Il piano in
+`todo.md` lo metteva in `.fub/data/`, cioè fra i derivati — che è esattamente il
+posto sbagliato in cui stanno gli snapshot del versioning, l'eccezione numero
+uno. Si è scritto un livello più su, dove la sua classe è quella vera, e la
+quarta eccezione non è nata.
 
-   Resta una riga da leggere e non da spuntare: **l'indice di ricerca non ci
-   passa**. `plugin_data_dir` consegna a tantivy una cartella vera del
-   filesystem — il buco dichiarato della 0064 — e quelle scritture non hanno né
-   questa atomicità né la cifratura di domani. Per un derivato è senza
-   conseguenze; per il supporto che cifrerà, è il punto in cui si ferma.
+Le tre di oggi:
+
+1. **Gli snapshot del versioning sembrano derivati e sono autorevoli.** Uno
+   stato passato non si ricostruisce da nessuna parte. Stanno lì perché lo
+   spazio dati di un plugin è uno solo. Li sistemerà la famiglia `cache_*`: i
+   `data_*` salgono di un livello e diventano autorevoli, la ricerca — che
+   derivata lo è davvero — scende in `cache_*` e si può rifare.
+2. **Il sidecar del cestino non sta in nessuna delle due classi.** Perderlo
+   costa poco: `progetti/Nota.md` ripristinato torna nella radice invece che in
+   `progetti/`. Si chiama **degrado garbato** (`kernel/vault.rs`), ed è quello
+   che fa Obsidian con i file cestinati senza sidecar.
+3. ~~**I dati di `data_write` non erano atomici**~~ — **questa eccezione non c'è
+   più.** Prima un crash a metà scrittura troncava anche un file autorevole,
+   snapshot compresi. La [0064](../decisions/0064-il-supporto-sta-sotto.md) ha
+   ridotto cinque punti di scrittura a **uno**, e la
+   [0065](../decisions/0065-una-scrittura-o-c-e-o-non-c-e.md) ha reso quell'uno
+   atomico: oggi `VaultStorage::write` lo è senza che nessuno lo chieda. È il
+   motivo per cui il §15.1 veniva prima del §15.2.
+
+**L'indice di ricerca passa di fianco al supporto.** `plugin_data_dir` dà a
+tantivy una cartella vera del filesystem, ed è un limite accettato della 0064:
+quelle scritture non sono atomiche e non saranno cifrate. Su un dato derivato
+non fa danno, ma segna fin dove arriverà il supporto cifrato.
 
 ## Il nome di prima
 
-Fino alla [0048](../decisions/0048-una-radice-sola.md) le radici dentro il vault
-erano **due**: una per l'autorevole e una, separata, per il derivato. Dalla 0048
-è **una**, ed è quella descritta qui sopra.
+Prima della [0048](../decisions/0048-una-radice-sola.md) le radici dentro il
+vault erano **due**: una per l'autorevole e una, separata, per il derivato.
+Adesso è **una**, ed è quella descritta qui sopra.
 
-Non c'è niente da tradurre, e non è sempre stato vero: fino al rename del
-progetto il kernel portava avanti da sé un vault scritto prima, con un rename
-all'apertura, e questa sezione era la tabella che diceva quale nome diventava
-quale. Quel codice non c'è più — è stato tolto insieme al nome, perché un vault
-con la vecchia forma non è mai esistito fuori da questa macchina e tenersi una
-migrazione per zero vault significa tenersi per sempre un nome che non si può
-più leggere da nessuna parte.
+I vecchi nomi non sono tradotti da nessuna parte. Il kernel aveva un rename
+automatico per i vault di prima, ed è stato tolto insieme al vecchio nome del
+progetto: fuori da questa macchina quei vault sono zero, e tenere la migrazione
+avrebbe voluto dire tenere per sempre anche il nome vecchio.
 
-Ne segue la regola per il prossimo cambio di layout, che è l'unica cosa di
-questa sezione che vale per il futuro: **finché il progetto non è pubblicato una
-migrazione di layout è facoltativa, e dopo non lo è più.** La differenza non è
-di disciplina, è di chi paga: prima del rilascio a spostare le cartelle è chi ha
-scritto il codice, dopo è qualcuno che non sa che esistono.
+Da qui la regola per i cambi di layout futuri: **prima della pubblicazione una
+migrazione è facoltativa, dopo è obbligatoria.** Cambia chi paga. Prima del
+rilascio le cartelle le sposta chi sviluppa; dopo, le migrazioni le subisce chi
+usa l'app.
 
-## Cosa non c'è ancora
+## Cosa manca attualmente
 
-Le righe che questa tabella dovrà accogliere, con la voce che le porta: temi e
-snippet (§6.2), plugin installati da file (§20.2), il buffer di crash
-([§15.2](../roadmap/15-il-disco.md#152-durabilità-e-recovery) — il journal della
-stessa voce **c'è**, ed è la prima riga di questo elenco a essere diventata una
-riga della tabella),
-thumbnail e cache derivate (§14.1), i backup (§18.2), i layout salvati (§11.2).
-**Nessuna di queste sceglie il proprio posto per imitazione**: lo sceglie da
-questa tabella, e ci aggiunge una riga con la sua classe, la sua versione di
+Queste righe la tabella non ce l'ha ancora. Ognuna ha già la sua voce aperta:
+- Temi e snippet (§6.2).
+- Plugin installati da file (§20.2).
+- Il buffer di crash
+  ([§15.2](../roadmap/15-il-disco.md#152-durabilità-e-recovery)). È l'unica voce
+  di questo elenco che una riga in tabella ce l'ha già in parte: il suo journal.
+- Thumbnail e cache derivate (§14.1).
+- I backup (§18.2).
+- I layout salvati (§11.2).
+
+**Il posto si sceglie da questa tabella, non imitando l'ultimo file che si è
+guardato.** Ognuna aggiungerà una riga con la sua classe, la sua versione di
 schema (§15.3) e la sua disciplina di scrittura.

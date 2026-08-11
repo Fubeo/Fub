@@ -1,39 +1,55 @@
 # Dove il contratto si strozza, capitolo per capitolo
 
-Una riga per **famiglia di FEATURES**: cosa servirebbe perché quelle voci siano provider, e cosa lo impedisce oggi. È l'indice inverso della roadmap — si entra dal capitolo di FEATURES invece che dalla seduta.
+Una riga per **famiglia di FEATURES**: cosa servirebbe perché quelle voci siano
+provider, e cosa lo impedisce oggi. È l'indice inverso della roadmap — si entra
+dal capitolo di FEATURES invece che dalla seduta.
 
 [← indice](../todo.md)
 
 ---
 
-**Come si legge questo file, e come mente.** Una riga barrata è chiusa e porta il
-verbale; una riga viva dice cosa manca **oggi**. Il modo in cui questo file
-diventa falso è uno solo, e non è che qualcuno ci scriva una bugia: una riga
-invecchia quando la cosa che descrive si chiude **altrove**, in un file che chi
-chiude non sta guardando. Un giro dedicato ne ha trovate **diciassette** che il
-codice smentiva — su ottantasette — e le barrate sono passate da ventinove a
-quarantasei senza che si chiudesse niente di nuovo. Prima di quel giro erano già
-successe due volte, ed è raccontato: la riga «nessun `^block-id`» è stata falsa
-per undici verbali, quella su `views()` per trentaquattro. **Chi entra da qui
-cerca se una cosa manca, ed è per questo che una riga vecchia non allunga il
-lavoro: lo dirotta.** La [§16.8](16-crate-sdk-banchi-di-prova.md#168-la-prosa-che-conta-i-sorgenti-non-ha-nessun-presidio)
-ha chiuso il presidio dei **numeri** ([0072](../decisions/0072-un-numero-si-scrive-accanto-a-come-si-ricava.md)),
-e questo file resta la metà che non copre: una riga di qui non porta un
-conteggio, porta un **giudizio**, e renderla rossa chiede prima di decidere cosa
-significhi «chiusa» per una strozzatura. Il collegamento però è verificabile
-quanto un link rotto — un `§X.Y` che si è chiuso, un simbolo che non esiste più —
-ed è da lì che ricomincia chi la prende.
+**Come si legge questo file.**
 
-**Ed è successo di nuovo.** Una rilettura riga per riga contro il codice — non un
-giro, un collaudo — ne ha trovate **ventitré** false in un colpo solo, di cui due
-nominavano un simbolo che nel repo non esiste più (`saveCurrent`,
-`ViewContext.selection`) e una si dichiarava «l'unica P0» quando di P0 aperte non
-ce n'era più nessuna. Le barrate sono passate da **sessanta** a **settantotto**,
-di nuovo senza che si chiudesse niente di nuovo. La riga che
-questo file ha imparato per la terza volta è sempre la stessa, e vale la pena
-scriverla come regola: **chi chiude una voce cerchi qui dentro il simbolo che ha
-appena cambiato**, perché la riga che lo nomina non è nella seduta che sta
-guardando.
+* Una riga barrata è chiusa e porta il verbale.
+* Una riga viva dice cosa manca **oggi**.
+
+**Come mente.** Il modo in cui questo file diventa falso è uno solo, e non è che
+qualcuno ci scriva una bugia: una riga invecchia quando la cosa che descrive si
+chiude **altrove**, in un file che chi chiude non sta guardando.
+
+* Un giro dedicato ne ha trovate **diciassette** che il codice smentiva, su
+  ottantasette. Le barrate sono passate da ventinove a quarantasei senza che si
+  chiudesse niente di nuovo.
+* Prima di quel giro era già successo due volte: la riga «nessun `^block-id`» è
+  stata falsa per undici verbali, quella su `views()` per trentaquattro.
+* **Chi entra da qui cerca se una cosa manca, ed è per questo che una riga
+  vecchia non allunga il lavoro: lo dirotta.**
+
+**Perché nessun presidio lo copre.** La
+[§16.8](16-crate-sdk-banchi-di-prova.md#168-la-prosa-che-conta-i-sorgenti-non-ha-nessun-presidio)
+ha chiuso il presidio dei **numeri**
+([0072](../decisions/0072-un-numero-si-scrive-accanto-a-come-si-ricava.md)), e
+questo file resta la metà che non copre.
+
+* Una riga di qui non porta un conteggio, porta un **giudizio**.
+* Renderla rossa chiede prima di decidere cosa significhi «chiusa» per una
+  strozzatura.
+* Il collegamento però è verificabile quanto un link rotto: un `§X.Y` che si è
+  chiuso, un simbolo che non esiste più. Ed è da lì che ricomincia chi la
+  prende.
+
+**Ed è successo di nuovo.** Una rilettura riga per riga contro il codice — non
+un giro, un collaudo — ne ha trovate **ventitré** false in un colpo solo.
+
+* Due nominavano un simbolo che nel repo non esiste più (`saveCurrent`,
+  `ViewContext.selection`).
+* Una si dichiarava «l'unica P0» quando di P0 aperte non ce n'era più nessuna.
+* Le barrate sono passate da **sessanta** a **settantotto**, di nuovo senza che
+  si chiudesse niente di nuovo.
+
+La regola che ne esce, imparata per la terza volta: **chi chiude una voce cerchi
+qui dentro il simbolo che ha appena cambiato**, perché la riga che lo nomina non
+è nella seduta che sta guardando.
 
 | Famiglia FEATURES | Cosa serve | Cosa manca oggi |
 |---|---|---|
