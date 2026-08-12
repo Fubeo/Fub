@@ -1515,6 +1515,23 @@ pub trait CommandProvider: Send + Sync {
 /// è una superficie della shell a cui ci si attacca. Le tre di prima restano
 /// dove erano, in testa e nello stesso ordine, perché sono lo stesso
 /// discriminante.
+///
+/// # Il piano è della superficie, e non della view
+///
+/// «Chi sta sopra» non è un campo di [`ViewSpec`] e non lo sarà: una view non
+/// porta una superficie, ci si **attacca**, e a dipingere è la shell. Il piano
+/// appartiene quindi alla superficie — è dichiarato una volta sola, accanto
+/// agli altri, in `frontend/src/theme/tokens.css` — e la regola che lo lega ai
+/// tasti è che fra due superfici che intrappolano il fuoco comanda **l'ultima
+/// aperta**, che sullo stesso piano è anche l'ultima dipinta. Un numero
+/// dichiarato da chi non dipinge sarebbe un secondo ordine accanto a questo, e
+/// due ordini che si contraddicono sono esattamente il difetto che quella
+/// regola ha tolto.
+///
+/// Volere un piano diverso, quindi, non è volere un campo: è volere una
+/// **superficie** diversa, e quella si chiede aggiungendo un caso in fondo a
+/// questo elenco — una mossa additiva, che il freeze non chiude (decisione
+/// 0150).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ViewSurface {
@@ -1541,9 +1558,16 @@ pub enum ViewSurface {
     Ribbon,
     /// Una voce nel menu dell'app.
     Menu,
-    /// Una voce nel menu contestuale. Cosa fosse il bersaglio del clic lo dice
-    /// il contesto di sessione (decisione 0007), non un parametro di questa
-    /// superficie.
+    /// Una voce nel menu contestuale. Questa shell non ne ospita uno
+    /// estendibile, e lo dichiara a chi ci dichiara una view (`NON_OSPITATE`,
+    /// `frontend/src/ui/views.ts`).
+    ///
+    /// Il bersaglio del clic **non** lo dice il contesto di sessione:
+    /// [`ViewContext`](crate::session::ViewContext) non ha quel campo e non lo
+    /// avrà, perché un bersaglio è vero per un istante mentre quel record si
+    /// legge quando capita. Il giorno che un terzo contribuisca una voce, il
+    /// bersaglio viaggerà con l'**invocazione**, dove già viaggia ciò su cui un
+    /// comando agisce (decisione 0152).
     ContextMenu,
     /// Una scheda nelle impostazioni (28): è ciò che rende le impostazioni di un
     /// plugin indistinguibili da quelle del core, invece di una finestra a

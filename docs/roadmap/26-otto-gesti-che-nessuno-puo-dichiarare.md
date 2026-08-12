@@ -5,11 +5,34 @@ un gesto funziona — l'app lo compie, per sé — e **non esiste il dato che lo
 dichiara**. Non sono funzionalità mancanti: sono porte mancanti fra un gesto e
 il contratto, e finché non ci sono, ogni gesto nuovo si paga per intero.
 
-**Una delle otto è chiusa**, ed era la sola la cui finestra si chiudesse prima
-del freeze: la §26.6 con la
+**Sei delle otto sono chiuse.** La §26.6 con la
 [0144](../decisions/0144-una-spunta-sola-diceva-due-cose.md), che ha spaccato
 `fub:clipboard` in `fub:read-clipboard` e `fub:write-clipboard` finché farlo
-costava sei righe e zero manifest da migrare.
+costava sei righe e zero manifest da migrare — era la sola la cui finestra si
+chiudesse prima del freeze. E la §26.3 con la
+[0149](../decisions/0149-la-grammatica-di-un-accordo-e-salita.md), che non è
+stata decisa ma **raggiunta**: la forma che raccomandava è arrivata da sé
+mentre si riparava il difetto che questa voce stessa aveva depositato, e al
+verbale è restato il residuo — dire la grammatica dove la legge chi non
+compila il contratto. La §26.4 con la
+[0150](../decisions/0150-il-piano-e-della-superficie.md), che ha detto **no** al
+campo `layer`: il piano è della superficie e non della view, e una superficie in
+più è additiva quanto il campo. E la §26.2 con la
+[0151](../decisions/0151-il-terzo-registro-si-guarda-anche-senza-salire.md),
+nella forma (b) che questa voce raccomandava: i 102 accordi montati sull'editor
+adesso un banco li confronta coi due registri dichiarati, e le tre collisioni
+che ne escono — `mod-f`, `mod-shift-\`, `mod-shift-l` — stanno scritte per nome,
+perché un presidio rosso a tempo indeterminato non è un presidio e a decidere
+chi tiene `Ctrl+F` è la §26.1. E la §26.5 con la
+[0152](../decisions/0152-il-bersaglio-di-un-clic-non-e-uno-stato.md), che ha
+detto **no** al bersaglio del clic dentro `view-context` e ha riparato la
+promessa che il contratto ne faceva: la specie è sbagliata, uno stato che dura
+non ospita un fatto vero per un istante, e il bersaglio viaggerà con
+l'invocazione il giorno che qualcuno lo chieda. E la §26.8 con la
+[0153](../decisions/0153-non-c-e-una-terza-pila.md), che non ha aggiunto una
+terza pila: una view di terzi che vuole il proprio annulla compone comandi, e il
+prezzo di quella strada — `fub:run-command` per ognuna — è il metro che dirà
+quando vale la pena di cambiarla.
 
 [← indice](../todo.md) · [le voci a leva più alta](leva.md) ·
 [i verbali delle decisioni chiuse](../decisions/README.md)
@@ -368,7 +391,8 @@ e sono le tre voci di questa seduta.
 
 ### 26.2 Cinque registri di tastiera, e il presidio ne guarda due
 
-*aperta · strato **shell** · **P1***
+*chiusa · strato **shell** · **P1** ·
+[0151](../decisions/0151-il-terzo-registro-si-guarda-anche-senza-salire.md)*
 
 **1. La domanda.** Un accordo montato **dentro l'editor** è un accordo? Cioè:
 deve stare in un registro che l'utente vede e che il presidio dei conflitti
@@ -525,7 +549,7 @@ parla dei chiamanti di `onLingua`: non è una fonte sul numero di trappole.
       È il costo unitario della forma (d) di questa stessa voce, moltiplicato
       per quattordici. In cambio l'utente rilega `Ctrl+B`, spegne l'auto-indent
       di `Tab`, e i conflitti diventano visibili al banco che li guarda.
-- [ ] **(b) Solo il presidio** — un mirror che emette `obsidianKeymap` e
+- [x] **(b) Solo il presidio** — un mirror che emette `obsidianKeymap` e
       `basicSetup` in una fixture, e la fa entrare in `tutti()`. È la forma già
       in casa: `shell_keys_mirror.rs` fa esattamente questo per il registro 1
       ([0056](../decisions/0056-un-elenco-che-e-la-sorgente.md)). Paga **chi
@@ -619,7 +643,8 @@ gli altri. Le sezioni *Movimento cursore*, *Selezione*, *Tasti di modifica*,
 
 ### 26.3 La grammatica di un accordo non sta nel contratto
 
-*aperta · strato **contratto** · **P2***
+*chiusa · strato **contratto** · **P2** ·
+[0149](../decisions/0149-la-grammatica-di-un-accordo-e-salita.md)*
 
 **1. La domanda.** «`Mod-k Shift-d`» è un accordo valido? La risposta oggi la
 sanno **due funzioni**, in due linguaggi, e non è la stessa. Dove deve vivere la
@@ -673,7 +698,7 @@ grep -n 'MODIFICATORI\|fn leggiAccordi\|fn canonico' frontend/src/ui/commands.ts
 
 **3. Le forme, e chi paga.**
 
-- [ ] **(a) `fub_abi::rules::chord`** — `normalize(&str) -> Option<String>`, i
+- [x] **(a) `fub_abi::rules::chord`** — `normalize(&str) -> Option<String>`, i
       modificatori come dato, la gemella in `mirrored.ts` e la fixture che le
       lega. È la mossa della
       [0056](../decisions/0056-un-elenco-che-e-la-sorgente.md) e della
@@ -684,7 +709,7 @@ grep -n 'MODIFICATORI\|fn leggiAccordi\|fn canonico' frontend/src/ui/commands.ts
 - [ ] **(b) Solo il difetto** — riscrivere `command_keys.rs:normalizza` perché
       splitti prima sugli spazi. Paga **chi mantiene i presidi**: quattro righe.
       Il banco smette di poter mentire, e le copie restano due.
-- [ ] **(c) La grammatica in prosa** nel doc di `keybinding` dentro `abi.wit`,
+- [x] **(c) La grammatica in prosa** nel doc di `keybinding` dentro `abi.wit`,
       senza codice condiviso. Paga **chi mantiene il contratto**: una frase. Un
       terzo la può leggere; le due copie restano e possono ancora divergere.
 - [ ] **(d) Com'è oggi.** Paga **l'utente**, che l'accordo lo scrive **a mano**:
@@ -747,7 +772,8 @@ banco, con un commento che dichiara di essere la gemella, e che gemella non è.
 
 ### 26.4 Il livello di una superficie non è un dato
 
-*aperta · strato **contratto** · **P1***
+*chiusa · strato **contratto** · **P1** ·
+[0150](../decisions/0150-il-piano-e-della-superficie.md)*
 
 **1. La domanda.** Quando due superfici sono aperte insieme, chi sta sopra e chi
 prende il tasto? È un fatto **dichiarato** — un livello che ogni superficie
@@ -810,7 +836,7 @@ grep -n 'ViewSurface::ALL' -A 14 crates/fub-abi/src/traits.rs
       capita, dietro a chiunque abbia accodato prima. In cambio un terzo che
       porta una superficie propria — un viewer PDF, un lightbox, uno slash menu
       — dichiara dove sta invece di scoprirlo.
-- [ ] **(c) La shell deduce il livello da `view-surface`** (`modal` sopra
+- [x] **(c) La shell deduce il livello da `view-surface`** (`modal` sopra
       `settings-tab` sopra `context-menu`…). Paga **chi mantiene la shell**:
       zero firma. E paga **il terzo per sempre**: due plugin che vogliono due
       livelli diversi sulla stessa superficie non hanno modo di dirlo.
@@ -876,17 +902,22 @@ piano `--z-modal`, la regola che le lega sta scritta accanto ai piani in
 `theme/tokens.css`, e `--z-overlay` — il piano che zero regole citavano — non
 c'è più. La riparazione è la sostanza della **(a)** senza il parametro: l'ordine
 si deduce dall'apertura invece di farlo scegliere a ogni chiamante, che è la
-stessa ragione per cui la trappola sta in un posto solo. **Questa voce resta
-aperta**, e la domanda che le resta è quella che la (a) non tocca: se un livello
-sia un fatto che una superficie di terzi **dichiara** — la **(b)**, il campo in
-fondo a `view-spec` — o qualcosa che il terzo prende come gli capita. Chi la
-riprende rimisuri la §2 prima di usarla.
+stessa ragione per cui la trappola sta in un posto solo. La domanda che le
+restava è quella che la (a) non tocca — se un livello sia un fatto che una
+superficie di terzi **dichiara**, la **(b)** — e l'ha chiusa la
+[0150](../decisions/0150-il-piano-e-della-superficie.md) con un no: un terzo non
+porta una superficie, ci si attacca, e il piano è della superficie; volere un
+piano diverso è volere una superficie diversa, che si chiede aggiungendo un caso
+in fondo a `view-surface` — additivo quanto il campo, quindi la decisione non
+consuma nessuna occasione. Chi rilegge la §2 la rimisuri: il verbale ha trovato
+tre trappole ancora sotto `--z-modal`, e l'ha scritto.
 
 ---
 
 ### 26.5 Il menu contestuale: la superficie c'è, il bersaglio del clic no
 
-*aperta · strato **contratto** · **P1***
+*chiusa · strato **contratto** · **P1** ·
+[0152](../decisions/0152-il-bersaglio-di-un-clic-non-e-uno-stato.md)*
 
 **1. La domanda.** Un terzo può aggiungere una voce a un menu contestuale? E,
 prima ancora: **su che cosa** sarebbe quella voce — chi dice al comando che il
@@ -1253,7 +1284,8 @@ ridimensionamento o selezione col puntatore. Il numero da citare è **14**.
 
 ### 26.8 La terza pila: l'annulla dentro una view che non è del core
 
-*aperta · strato **contratto** · **P2***
+*chiusa · strato **contratto** · **P2** ·
+[0153](../decisions/0153-non-c-e-una-terza-pila.md)*
 
 **1. La domanda.** Una view di terzi con stato manipolabile — un canvas, una
 griglia — può avere il proprio annulla? E chi arbitra fra le pile, quando i
