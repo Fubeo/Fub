@@ -1300,23 +1300,6 @@ impl Workspace {
             ws.dispatch_pending();
         });
 
-        // **L'anagrafe si scrive qui**, accanto al flush degli indici e per la
-        // sua stessa ragione: è l'ultimo momento in cui qualcuno sa che sta
-        // chiudendo (§9.5). Fra l'apertura e questa riga `touch_entry` ha
-        // aggiornato la sola memoria — cinque siti: un salvataggio, una
-        // scrittura vista dal rilevatore, il cestino, il ripristino, la rinomina
-        // — e senza questa riga tutto ciò che si è toccato dopo l'apertura
-        // veniva riletto e riparsato alla riapertura, cioè il lavoro che
-        // l'anagrafe esiste per evitare.
-        //
-        // **Non copre il processo ucciso**, e non deve: chi muore senza passare
-        // di qui ricade su ciò che c'era prima di questa riga — l'anagrafe di
-        // fine apertura, che rilegge i soli documenti toccati dopo. È il degrado
-        // di un derivato, non una perdita, quindi qui non si baratta niente:
-        // questa riga toglie del lavoro nel caso normale e non ne aggiunge in
-        // nessuno.
-        self.store_entries();
-
         let mut errors = self.flush_indexes();
 
         let plugins: Vec<String> = self
@@ -1336,6 +1319,46 @@ impl Workspace {
                 Err(e) => errors.push(PluginError::Internal(e.to_string().into())),
             }
         }
+
+        // **L'anagrafe si scrive qui**, ed è l'ultima riga della chiusura: è
+        // l'ultimo momento in cui qualcuno sa che sta chiudendo (§9.5). Fra
+        // l'apertura e questa riga `touch_entry` ha aggiornato la sola memoria
+        // — cinque siti: un salvataggio, una scrittura vista dal rilevatore, il
+        // cestino, il ripristino, la rinomina — e senza questa riga tutto ciò
+        // che si è toccato dopo l'apertura veniva riletto e riparsato alla
+        // riapertura, cioè il lavoro che l'anagrafe esiste per evitare.
+        //
+        // **Non copre il processo ucciso**, e non deve: chi muore senza passare
+        // di qui ricade su ciò che c'era prima — l'anagrafe di fine apertura,
+        // che rilegge i soli documenti toccati dopo. È il degrado di un
+        // derivato, non una perdita, quindi qui non si baratta niente: questa
+        // riga toglie del lavoro nel caso normale e non ne aggiunge in nessuno.
+        //
+        // **Ultima, e non a metà** (difetto 0190). Dove esattamente cada non è
+        // una preferenza, perché i due stati a metà che un'interruzione può
+        // lasciare non si equivalgono: l'anagrafe è ciò che alla riapertura
+        // *risparmia* il lavoro — una voce la cui impronta combacia col disco
+        // non si rilegge, non si riparsa e non torna agli indici, si riprende
+        // dalla cache —, quindi scriverla prima che gli indici abbiano finito
+        // vuol dire lasciare, per tutto il resto della chiusura, un disco che
+        // dichiara indicizzato ciò che nessun indice ha ancora scritto. Chi
+        // muore lì dentro riapre un vault in cui quelle note esistono, si
+        // aprono e si leggono, e dalla ricerca sono sparite in silenzio finché
+        // qualcuno non chiede una ricostruzione. Il verso opposto — indici
+        // scritti e anagrafe no — è il degrado del capoverso qui sopra: si
+        // rilegge, e non si perde niente. Fra i due si sceglie quello che costa
+        // lavoro invece di quello che costa verità.
+        //
+        // «Gli indici hanno finito» è più tardi di quanto sembri, ed è la parte
+        // che stava storta: non basta [`flush_indexes`](Workspace::flush_indexes),
+        // perché la disattivazione qui sopra dà a ogni indice un altro `flush` e
+        // poi il suo `close` — è il contratto (decisione 0028) —, e `stopping`
+        // in mezzo può far scrivere ancora. L'ordine che
+        // [`finish_index`](Workspace::finish_index) teneva già è lo stesso letto
+        // in una funzione più lunga: **l'anagrafe per ultima**, quando non c'è
+        // più nessuno che possa scrivere dopo di lei.
+        self.store_entries();
+
         errors
     }
 
@@ -2190,12 +2213,22 @@ impl Workspace {
     /// cache» renderebbe quel numero la somma di due incidenti diversi. Va su
     /// `stderr` come il sidecar del cestino, ed è il §20.2 che gli darà una
     /// destinazione vera.
+    /// # Ciò che si è visto nel proprio istante non si scrive
+    ///
+    /// Una voce la cui data non era nel passato quando la si è letta non è
+    /// affidabile per la **prossima** apertura, e qui è dove quella risposta —
+    /// presa al momento dell'osservazione, che è l'unico in cui la domanda ha
+    /// senso — si spende (difetto 0187). Saltarla costa la rilettura di quel
+    /// file alla riapertura; scriverla costerebbe un indice fermo su un
+    /// contenuto vecchio fino al primo evento che tornasse a toccare quel file,
+    /// e se nessuno lo toccasse, per sempre.
     fn store_entries(&mut self) {
         let table = self
             .indexes
             .core
             .entries
             .values()
+            .filter(|entry| !self.indexes.core.osservata_nel_proprio_istante(&entry.id))
             .map(|entry| {
                 (
                     entry.id.clone(),
@@ -2306,8 +2339,36 @@ impl Workspace {
     ) -> Result<Revision> {
         // Cosa si sapeva **prima**: l'impronta che l'anagrafe teneva, e se il
         // documento esistesse affatto.
-        let esisteva = self.indexes.core.metas.contains_key(id);
-        let from = match base {
+        //
+        // **«C'era» lo dice il disco** (difetto 0180). L'anagrafe è una cache
+        // di ciò che si è indicizzato, quindi «non lo conosco» e «non c'è» ci
+        // si assomigliano solo finché nessuno scrive nel vault da fuori: un
+        // file creato da un'altra applicazione e non ancora visto dal
+        // rilevatore c'è sul disco e in anagrafe no, e sopra quel file il
+        // salvataggio scriveva `Created`. Non è una parola imprecisa in una
+        // lista: il registro è **autorevole** (0067) e di quella variante c'è
+        // scritto sopra che «l'inverso è cestinarlo», quindi chi ripercorre la
+        // riga porta nel cestino un file che non abbiamo creato noi, con dentro
+        // ciò che ci aveva messo qualcun altro.
+        //
+        // La domanda è la più povera che risponda — *c'è un file lì?* — e la
+        // paga un `stat`, non una lettura: la riga tre capoversi più su dice
+        // che «una riga di registro non vale una lettura a ogni salvataggio»,
+        // ed è vera e resta vera, perché una lettura porta i byte e li fa
+        // parsare per averne l'impronta mentre qui non serve niente di tutto
+        // ciò. Con [`WriteBase::DescendsFrom`] non si paga nemmeno quello: il
+        // disco è già stato letto qui sotto, e se non fosse esistito la base non
+        // combaciava e non si arrivava a scrivere.
+        //
+        // E non si paga **quasi mai**, perché l'anagrafe sbaglia in una
+        // direzione sola: conosce meno di quanto c'è, mai di più. Quando ha la
+        // voce il file c'era, e la domanda è già risposta senza toccare il
+        // disco; il `stat` resta al solo caso in cui l'anagrafe tace, che è
+        // esattamente la finestra del difetto. Il salvataggio di una nota che
+        // si sta scrivendo non ci passa mai, ed è ciò che tiene ferma la 0179 —
+        // «un salvataggio non torna a chiedere al disco cosa ha appena
+        // scritto», che ha un banco che conta gli `stat` e li vuole zero.
+        let (esisteva, from) = match base {
             WriteBase::DescendsFrom(attesa) => {
                 // Un file che **non c'è** non è un errore da propagare: è una
                 // base che non combacia — chi scrive credeva di riscrivere
@@ -2324,14 +2385,14 @@ impl Workspace {
                 if adesso.as_ref() != Some(&attesa) {
                     return Err(KernelError::Stale(id.to_string()));
                 }
-                adesso
+                (true, adesso)
             }
-            WriteBase::Dictated => self
-                .indexes
-                .core
-                .entries
-                .get(id)
-                .and_then(|e| e.fingerprint.clone()),
+            WriteBase::Dictated => {
+                let in_anagrafe = self.indexes.core.entries.get(id);
+                let impronta = in_anagrafe.and_then(|e| e.fingerprint.clone());
+                let esisteva = in_anagrafe.is_some() || self.docs.vault.stat(id).is_some();
+                (esisteva, impronta)
+            }
         };
         let to = self.write_source(id, source)?;
         self.record(if esisteva {
@@ -2656,7 +2717,7 @@ impl Workspace {
     /// [`IndexQuery::VaultStatus`].
     pub fn sync_path(&mut self, abs: &Utf8Path) -> Result<bool> {
         let outcome = self.sync_path_here(abs);
-        self.note_sync(&outcome);
+        self.note_sync(abs, &outcome);
         outcome
     }
 
@@ -2783,17 +2844,59 @@ impl Workspace {
             ws.dispatch_pending();
             Ok(true)
         });
-        self.note_sync(&outcome);
+        self.note_sync(abs, &outcome);
         outcome
     }
 
     /// Registra l'esito di una sincronizzazione per-path nel fatto interrogabile
     /// del §9.7. Non cambia ciò che il chiamante riceve: aggiunge un secondo
     /// lettore, che è il vault stesso.
-    fn note_sync(&mut self, outcome: &Result<bool>) {
-        if let Err(e) = outcome {
-            self.indexes.core.note_sync_failure(e);
-        }
+    ///
+    /// **Pavimento e porta, non solo il registro** (0062, difetto 0200). Il
+    /// fatto interrogabile è una risposta a chi chiede, e chi chiede deve prima
+    /// sospettare: `VaultStatus` dice «è già andato storto qualcosa» a un
+    /// pannello che nessuno apre finché non si accorge che qualcosa non torna,
+    /// ed è la forma di notizia che arriva dopo il danno. Un documento che non
+    /// si sincronizza resta indietro rispetto al disco per sempre — non c'è una
+    /// riconciliazione periodica, `reindex` gira solo all'apertura —, quindi
+    /// chi apre quella nota vede il testo di ieri e chi la cerca la trova col
+    /// contenuto di ieri: è esattamente il caso per cui il canale esiste. Le
+    /// tre uscite dicono tre cose diverse e nessuna sostituisce le altre: il
+    /// registro **conta** (è già successo *n* volte), il log **resta** dopo che
+    /// l'app si è chiusa, l'evento **arriva** mentre succede.
+    ///
+    /// Sta qui e non nei chiamanti per la ragione che questa funzione aveva già
+    /// scritta accanto: i chiamanti veri scrivevano `let _ =`, e ciò che si
+    /// appoggia alla loro attenzione si perde. Le tre porte pubbliche —
+    /// [`sync_path`](Workspace::sync_path),
+    /// [`sync_path_prepared`](Workspace::sync_path_prepared),
+    /// [`sync_renamed_path`](Workspace::sync_renamed_path) — passano tutte di
+    /// qui, e la quarta che verrà la eredita senza che nessuno se ne debba
+    /// ricordare.
+    ///
+    /// [`Severity::Warning`], e per la regola di [`report_losses`]: il vault è
+    /// la verità e ciò che è rimasto indietro torna riaprendo. Non «non è
+    /// grave» — fino ad allora chi legge quella nota legge una versione vecchia
+    /// senza sapere che lo è.
+    ///
+    /// Il soggetto è il documento e non il path, perché il soggetto di un
+    /// guasto è ciò che l'utente ha in mano; se quel path un documento non lo
+    /// nomina — è fuori dal vault, o non è UTF-8 — il guasto resta senza
+    /// soggetto invece di inventarne uno.
+    ///
+    /// [`report_losses`]: Workspace::report_losses
+    fn note_sync(&mut self, abs: &Utf8Path, outcome: &Result<bool>) {
+        let Err(e) = outcome else {
+            return;
+        };
+        self.indexes.core.note_sync_failure(e);
+        tracing::warn!(target: "fub.kernel", "sincronizzazione di {abs}: {e}");
+        let soggetto = self.docs.vault.doc_id_for_path(abs).ok();
+        let motivo = PluginError::Internal(format!("sincronizzazione di {abs}: {e}").into());
+        self.as_actor(Actor::Watcher, |ws| {
+            ws.report_trouble(Severity::Warning, soggetto, motivo);
+            ws.dispatch_pending();
+        });
     }
 
     fn sync_path_here(&mut self, abs: &Utf8Path) -> Result<bool> {
@@ -3543,6 +3646,62 @@ impl Workspace {
     /// vale, ciò che resta indietro si dice.
     ///
     /// [decisione 0044]: ../../../docs/decisions/0044-lo-stato-per-documento.md
+    /// Ciò che l'utente ha attaccato addosso a un **allegato** rinominato da
+    /// un'altra applicazione (difetto 0184).
+    ///
+    /// È la metà di [`migrate_side_data`](Workspace::migrate_side_data) che vale
+    /// per chi non ha un modello: l'organizzazione e lo stato per-documento di
+    /// chiunque altro. La bozza no, e non per dimenticanza — una bozza è il
+    /// buffer sporco di un editor di testo, e un allegato non si apre in un
+    /// editor di testo.
+    ///
+    /// Il resto della rinomina lo fanno le due mezze verità che seguono, che
+    /// l'anagrafe la sistemano già: qui non si sposta niente sul disco, si
+    /// sposta ciò che sta **accanto** al disco.
+    ///
+    /// I cancelli sono quelli dei documenti, letti per la stessa ragione: la
+    /// sorgente dev'essere qualcosa che il vault conosceva davvero, e la
+    /// destinazione dev'essere **libera** — una rinomina che atterra su
+    /// un'identità viva non è una rinomina (§25.1, decisione 0135), e qui
+    /// varrebbe scrivere il pin di `from` sopra quello di `to`.
+    fn migra_lo_stato_di_un_allegato(&mut self, from: &Utf8Path, to: &Utf8Path) {
+        let identita = |ws: &Self, p: &Utf8Path| {
+            (!ws.docs.vault.is_ignored(p))
+                .then(|| ws.docs.vault.doc_id_for_path(p).ok())
+                .flatten()
+        };
+        let (Some(from_id), Some(to_id)) = (identita(self, from), identita(self, to)) else {
+            return;
+        };
+        if from_id == to_id {
+            return;
+        }
+        // In anagrafe e non fra i documenti: chi ha un modello è già passato di
+        // sopra, e non arriva mai qui.
+        if !self.indexes.core.entries.contains_key(&from_id) {
+            return;
+        }
+        if self.indexes.core.entries.contains_key(&to_id)
+            || self.indexes.core.metas.contains_key(&to_id)
+        {
+            return;
+        }
+        // Se a destinazione non c'è niente questa non è una rinomina ma una
+        // sparizione, e portarci lo stato vorrebbe dire metterlo sotto una
+        // chiave che la prima raccolta spazza: sotto quella vecchia almeno
+        // resta finché il file può tornare.
+        if !self.docs.vault.exists(&to_id) {
+            return;
+        }
+        if let Err(e) = self.organization.migrate(from_id.as_str(), to_id.as_str()) {
+            self.organization.warn(format!(
+                "l'organizzazione di {from_id} non ha potuto seguire la rinomina \
+                 in {to_id}: {e}"
+            ));
+        }
+        self.migrate_doc_data(&from_id, &to_id);
+    }
+
     fn migrate_side_data(&mut self, from: &DocId, to: &DocId) {
         // **L'organizzazione segue l'identità** (§11.3): icona, pin e posto
         // nell'ordinamento sono attaccati alla nota, non al suo vecchio path.
@@ -3607,7 +3766,9 @@ impl Workspace {
     /// che registra.
     pub fn sync_renamed_path(&mut self, from: &Utf8Path, to: &Utf8Path) -> Result<bool> {
         let outcome = self.as_actor(Actor::Watcher, |ws| ws.sync_renamed_path_here(from, to));
-        self.note_sync(&outcome);
+        // Il soggetto è **dove il file è adesso**: una rinomina che fallisce
+        // lascia indietro la destinazione, ed è quella che l'utente ha in mano.
+        self.note_sync(to, &outcome);
         outcome
     }
 
@@ -3624,6 +3785,19 @@ impl Workspace {
             // lascerebbe in anagrafe un allegato che nessuno può più aprire,
             // fino alla riapertura del vault. Il corpo interno, non la porta:
             // chi ci ha chiamati registrerà l'esito una volta sola (§9.7).
+            //
+            // **Le due mezze verità dicono dov'è il file, non che cosa gli è
+            // attaccato addosso** (difetto 0184). Un allegato non ha un modello,
+            // e per questa funzione «non ha un modello» valeva «non ha
+            // un'identità»: la rinomina dal Finder di `foto.png` usciva come
+            // «sparita e ricomparsa», cioè due voci d'anagrafe scollegate, e
+            // pin, icona, annotazioni e miniatura restavano sotto la chiave
+            // vecchia — dove non li cerca più nessuno e dove la prima `collect`
+            // li spazza, perché non corrispondono a nessun file vivo. La stessa
+            // rinomina fatta **da dentro** li porta con sé da sempre
+            // (`rename_entry_in_batch`), quindi la differenza non era una
+            // regola: era il rilevatore che ne sapeva meno.
+            self.migra_lo_stato_di_un_allegato(from, to);
             let partito = self.sync_path_here(from)?;
             return Ok(self.sync_path_here(to)? || partito);
         };

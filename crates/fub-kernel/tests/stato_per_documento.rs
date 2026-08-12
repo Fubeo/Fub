@@ -125,6 +125,81 @@ fn una_rinomina_porta_dietro_lo_stato_per_documento_anche_di_chi_e_spento() {
     );
 }
 
+/// **Un allegato rinominato da fuori porta dietro il suo stato** (difetto
+/// 0184).
+///
+/// La rinomina di un allegato fatta **da dentro** lo porta con sé da sempre, e
+/// la stessa rinomina fatta dal Finder no: il rilevatore riconosceva l'identità
+/// solo di chi ha un modello, e per tutto il resto diceva «sparita e
+/// ricomparsa» — due voci d'anagrafe scollegate, con annotazioni, pin e
+/// miniatura fermi sotto la chiave vecchia, dove non li cerca più nessuno e
+/// dove la prima raccolta li spazza.
+///
+/// Il banco guarda dallo stesso posto degli altri di questo file — un plugin
+/// **spento** —, che qui pesa il doppio: un plugin acceso può ascoltare
+/// `EntryChanged`, ma non c'è nessun evento che dica «quell'immagine e questa
+/// sono la stessa», quindi ricostruirlo da fuori non è nemmeno possibile.
+#[test]
+fn un_allegato_rinominato_da_fuori_porta_dietro_lo_stato_per_documento() {
+    let (_g, root, mut ws) = vault();
+    // Un allegato è un file che nessun provider rivendica: qui i `.md` li
+    // parsa `NudoProvider`, i `.png` nessuno.
+    std::fs::write(root.join("foto.png"), b"\x89PNG").expect("scrittura");
+    ws.reindex().expect("reindex");
+
+    let vecchio = DocId::new("foto.png");
+    let prima = doc_data::path(&vecchio, "miniatura.bin");
+    scrivi_dato(&root, SPENTO, &prima, b"anteprima");
+
+    // La rinomina la fa qualcun altro: i byte sono già al nome nuovo quando il
+    // rilevatore ce lo dice.
+    std::fs::create_dir_all(root.join("img")).expect("cartelle");
+    std::fs::rename(root.join("foto.png"), root.join("img/foto.png")).expect("rinomina");
+    assert!(ws
+        .sync_renamed_path(&root.join("foto.png"), &root.join("img/foto.png"))
+        .expect("sync"));
+
+    let dopo = doc_data::path(&DocId::new("img/foto.png"), "miniatura.bin");
+    assert_eq!(
+        leggi_dato(&root, SPENTO, &dopo).as_deref(),
+        Some(&b"anteprima"[..]),
+        "lo stato dell'allegato non ha seguito la rinomina: resta sotto la \
+         chiave vecchia, che nessuno cerca più e che la prima raccolta spazza"
+    );
+    assert!(
+        leggi_dato(&root, SPENTO, &prima).is_none(),
+        "la chiave vecchia è rimasta viva accanto alla nuova"
+    );
+}
+
+/// L'altra metà, che impedisce alla riparazione di diventare «ogni coppia di
+/// path si migra»: se a destinazione c'è già un allegato **vivo**, la mossa non
+/// è una rinomina — `mv foto.png logo.png` sovrascrive un file che era di
+/// qualcun altro — e il suo stato non si tocca. Il prezzo è dichiarato dov'è
+/// dichiarato per i documenti: la storia di chi è partito si spezza.
+#[test]
+fn un_allegato_che_atterra_su_uno_vivo_non_ne_prende_lo_stato() {
+    let (_g, root, mut ws) = vault();
+    std::fs::write(root.join("foto.png"), b"\x89PNG").expect("scrittura");
+    std::fs::write(root.join("logo.png"), b"\x89PNGlogo").expect("scrittura");
+    ws.reindex().expect("reindex");
+
+    let partenza = doc_data::path(&DocId::new("foto.png"), "miniatura.bin");
+    let arrivo = doc_data::path(&DocId::new("logo.png"), "miniatura.bin");
+    scrivi_dato(&root, SPENTO, &partenza, b"quella-di-foto");
+    scrivi_dato(&root, SPENTO, &arrivo, b"quella-di-logo");
+
+    std::fs::rename(root.join("foto.png"), root.join("logo.png")).expect("rinomina");
+    let _ = ws.sync_renamed_path(&root.join("foto.png"), &root.join("logo.png"));
+
+    assert_eq!(
+        leggi_dato(&root, SPENTO, &arrivo).as_deref(),
+        Some(&b"quella-di-logo"[..]),
+        "lo stato di un allegato vivo è stato coperto da quello di chi gli è \
+         atterrato addosso"
+    );
+}
+
 #[test]
 fn anche_il_ripristino_su_un_altro_path_e_una_rinomina() {
     // Il cestino restituisce una nota al vault; se il path d'origine è di nuovo
@@ -149,6 +224,67 @@ fn anche_il_ripristino_su_un_altro_path_e_una_rinomina() {
         leggi_dato(&root, SPENTO, &doc_data::path(&tornata, "stato.bin")).as_deref(),
         Some(&b"conservami"[..]),
         "il ripristino su un altro path non ha portato dietro i dati"
+    );
+}
+
+/// **Sulla destinazione si guarda cosa c'è, prima di togliere** (difetto 0167).
+///
+/// La migrazione sgombera la destinazione perché una cartella già lì è lo
+/// spazio di una nota che non c'è più: il kernel rifiuta una rinomina verso un
+/// documento che esiste, quindi quel residuo la raccolta l'avrebbe tolto al
+/// prossimo giro comunque. Il ragionamento parla di **cartelle**, e di ciò che
+/// cartella non è non dice niente — ma il codice toglieva lo stesso, senza
+/// guardare e ingoiando l'esito.
+///
+/// Qui sulla destinazione c'è un file, che è il caso di un plugin che scrive
+/// nel proprio spazio dati un nome che per caso è il componente codificato di
+/// una nota: di quel file non si sa niente, e ciò di cui non si sa niente non
+/// si tocca. È la stessa domanda che la raccolta pone già a ogni voce che
+/// visita — «è una cartella, e il nome è il nostro `encode`?» — posta dal
+/// fratello che stava senza.
+///
+/// E il banco guarda anche **dove sono rimasti i dati**: sgomberare prima di
+/// spostare di lato è ciò che li tiene fuori da `.in-corso`, che è il posto
+/// che la prossima raccolta spazza senza appello.
+#[test]
+fn una_destinazione_che_non_e_una_cartella_non_si_toglie() {
+    let (_g, root, mut ws) = vault();
+    let vecchia = nota(&mut ws, "Vecchia.md", "corpo");
+    let nuova = DocId::new("Nuova.md");
+
+    let dato = doc_data::path(&vecchia, "annotazioni.json");
+    scrivi_dato(&root, SPENTO, &dato, b"le mie annotazioni");
+
+    // Un file dove la migrazione vorrebbe atterrare: non è lo spazio di
+    // nessuna nota, ed è di qualcuno.
+    let ostacolo = doc_data::space(&nuova);
+    let ostacolo = ostacolo.trim_end_matches('/');
+    scrivi_dato(&root, SPENTO, ostacolo, b"non e' mio");
+
+    ws.rename_document(&vecchia, &nuova).expect("rinomina");
+
+    let avvisi = ws.doc_data_warnings();
+    assert!(
+        avvisi.iter().any(|a| a.contains(ostacolo)),
+        "una migrazione che non è potuta avvenire dice **cosa** l'ha fermata, \
+         e dove andarlo a guardare: {avvisi:?}"
+    );
+    assert_eq!(
+        leggi_dato(&root, SPENTO, &dato).as_deref(),
+        Some(&b"le mie annotazioni"[..]),
+        "i dati sono finiti in `.in-corso`, che è il posto che la prossima \
+         raccolta spazza: la migrazione fallita ne ha fatta una perdita in più"
+    );
+    // Questa riga non è una misura, ed è giusto dirlo: su un filesystem vero
+    // `remove_dir_all` su un file fallisce da sé, quindi il file sopravvive
+    // anche alla forma di prima. Sta qui per il supporto che non lo facesse —
+    // un doppio in memoria, un supporto di rete — dove togliere senza guardare
+    // vuol dire togliere davvero.
+    assert_eq!(
+        leggi_dato(&root, SPENTO, ostacolo).as_deref(),
+        Some(&b"non e' mio"[..]),
+        "sulla destinazione c'era un file, di cui non si sa niente, e la \
+         migrazione l'ha tolto"
     );
 }
 
