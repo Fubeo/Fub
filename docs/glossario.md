@@ -173,7 +173,8 @@ che non si è potuto leggere resta in anagrafe e non arriva a nessun indice.
 
 Un dato che, perso, **non si ricostruisce da niente**: l'organizzazione della
 sidebar, le impostazioni del vault, gli snapshot del versioning. Chi lo tiene,
-se non riesce a leggerlo, **non lo sovrascrive**. Oggi la classe non è dicibile
+se **adesso** non riesce a rileggerlo, **non lo sovrascrive** — e la
+domanda si rifà a ogni scrittura, non una volta all'apertura. Oggi la classe non è dicibile
 nel contratto e si legge dal path — direttamente sotto `.fub/` — che è il §15.4
 ancora aperto per metà. Il suo opposto è [derivato](#derivato).
 
@@ -206,14 +207,17 @@ registrato adesso, e un file diventa una nota il giorno in cui qualcuno sa
 parsarlo.
 
 ### esclusione
-`IgnorePolicy` · [`kernel/ignore.rs:220`](../crates/fub-kernel/src/ignore.rs) · [0110](decisions/0110-la-struttura-non-e-una-preferenza.md)
+`IgnorePolicy` · [`kernel/ignore.rs:262`](../crates/fub-kernel/src/ignore.rs) · [0110](decisions/0110-la-struttura-non-e-una-preferenza.md)
 
 Cosa di una cartella **non** fa parte del vault, e sono **due** cose che non si
 somigliano:
 
 - La *preferenza* è dato di questo vault e si dichiara: le cartelle escluse
   (`files.excluded-folders`) e se i file nascosti siano documenti
-  (`files.show-hidden`).
+  (`files.show-hidden`) — e sotto quella seconda riga ci stanno anche i file
+  d'appoggio che gli altri programmi scrivono accanto alle note (`~$x`, `x~`,
+  `#x#`), che sono nascosti per convenzione di chi li scrive invece che per un
+  punto davanti, e si rivelano con lo stesso interruttore.
 - La *struttura* — `.fub/`, `.trash/`, il temporaneo di una scrittura — non la
   dichiara nessuno e nessuna impostazione la rivela: mostrarla vorrebbe dire
   indicizzare l'indice e riesumare il cestino.
@@ -286,7 +290,7 @@ ha una [finestra di conservazione](#finestra-di-conservazione) che l'utente
 dichiara e un comando che lo svuota, `vault.clear-journal`.
 
 ### ricongiungimento
-`rejoin_renamed_while_closed` · [`kernel/workspace.rs:6453`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
+`rejoin_renamed_while_closed` · [`kernel/workspace.rs:6489`](../crates/fub-kernel/src/workspace.rs) · [0099](decisions/0099-una-rinomina-che-non-ha-visto-nessuno.md)
 
 Riconoscere all'apertura una nota **rinominata mentre Fub era chiuso**: sparita
 da un path e ricomparsa sotto un altro con la stessa impronta, quindi la stessa
