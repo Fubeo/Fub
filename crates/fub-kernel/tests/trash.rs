@@ -35,6 +35,20 @@ struct SupportoCheRifiuta {
     inner: FsStorage,
     /// Le `remove` di un path che contiene questo pezzo falliscono.
     rifiuta_remove_in: &'static str,
+    /// Alla prossima mossa un concorrente posa la destinazione dopo la guardia.
+    occupa_destinazione: std::sync::atomic::AtomicBool,
+}
+
+impl SupportoCheRifiuta {
+    fn occupa_se_richiesto(&self, to: &Utf8Path) -> std::io::Result<()> {
+        if self
+            .occupa_destinazione
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            self.inner.write(to, b"concorrente")?;
+        }
+        Ok(())
+    }
 }
 
 impl VaultStorage for SupportoCheRifiuta {
@@ -55,7 +69,12 @@ impl VaultStorage for SupportoCheRifiuta {
         self.inner.append(path, bytes)
     }
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.occupa_se_richiesto(to)?;
         self.inner.rename(from, to)
+    }
+    fn rename_no_replace(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.occupa_se_richiesto(to)?;
+        self.inner.rename_no_replace(from, to)
     }
     fn remove(&self, path: &Utf8Path) -> std::io::Result<()> {
         if path.as_str().contains(self.rifiuta_remove_in) {
@@ -74,13 +93,9 @@ impl VaultStorage for SupportoCheRifiuta {
     }
 }
 
-/// Un supporto che fa tutto come il disco e, **la prima volta che qualcuno
-/// distrugge una cartella**, ci infila dentro il cestino una nota nuova.
-///
-/// È l'altra finestra che un crash non sa aprire: non un processo che muore, ma
-/// un secondo che cestina mentre il primo sta svuotando. Un'altra finestra di
-/// Fub, o Obsidian, che cancella una nota nell'istante fra «ho elencato ciò che
-/// c'è» e «lo distruggo».
+/// Scrive una nuova voce completa quando lo svuotamento rimuove la prima voce
+/// gia censita: simula un'altra finestra fra distruzione dei file e sweep dei
+/// sidecar.
 struct SupportoCheCestinaNelMezzo {
     inner: FsStorage,
     root: Utf8PathBuf,
@@ -107,7 +122,24 @@ impl VaultStorage for SupportoCheCestinaNelMezzo {
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
         self.inner.rename(from, to)
     }
+    fn rename_no_replace(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.inner.rename_no_replace(from, to)
+    }
     fn remove(&self, path: &Utf8Path) -> std::io::Result<()> {
+        if !self
+            .gia_arrivata
+            .swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            self.inner
+                .write(&self.root.join(".trash/Arrivata.txt"), b"cestinata adesso")
+                .expect("l'altra finestra cestina");
+            self.inner
+                .write(
+                    &self.root.join(".fub/data/trash/Arrivata.txt.json"),
+                    br#"{"v":1,"original":"progetti/Arrivata.txt"}"#,
+                )
+                .expect("l'altra finestra scrive il sidecar");
+        }
         self.inner.remove(path)
     }
     fn list(&self, dir: &Utf8Path) -> std::io::Result<Vec<DirEntry>> {
@@ -118,17 +150,6 @@ impl VaultStorage for SupportoCheCestinaNelMezzo {
     }
     fn remove_empty_dir(&self, dir: &Utf8Path) -> std::io::Result<()> {
         self.inner.remove_empty_dir(dir)
-    }
-    fn remove_dir_all(&self, dir: &Utf8Path) -> std::io::Result<()> {
-        if !self
-            .gia_arrivata
-            .swap(true, std::sync::atomic::Ordering::SeqCst)
-        {
-            self.inner
-                .write(&self.root.join(".trash/Arrivata.txt"), b"cestinata adesso")
-                .expect("l'altra finestra cestina");
-        }
-        self.inner.remove_dir_all(dir)
     }
 }
 
@@ -768,6 +789,34 @@ fn restoring_onto_an_occupied_path_asks_instead_of_overwriting() {
     assert_eq!(fx.read(tornata.as_str()), "la vecchia");
 }
 
+/// Una guardia applicativa non protegge ciò che arriva mentre il ripristino
+/// legge e parsa la voce. Il supporto posa un concorrente al momento esatto
+/// della mossa: deve restare intatto, e la voce deve restare nel cestino.
+#[test]
+fn chi_occupa_la_destinazione_dopo_la_guardia_non_viene_seppellito() {
+    let fx = Fixture::new();
+    fx.put("Idea.txt", "la nota cestinata");
+    let supporto = Arc::new(SupportoCheRifiuta {
+        inner: FsStorage,
+        rifiuta_remove_in: "mai",
+        occupa_destinazione: std::sync::atomic::AtomicBool::new(false),
+    });
+    let mut ws = fx.workspace_su(supporto.clone());
+    let trashed = ws.delete_document(&DocId::new("Idea.txt")).unwrap();
+    supporto
+        .occupa_destinazione
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+
+    let esito = ws.restore_from_trash(&trashed, None);
+
+    assert!(
+        matches!(esito, Err(KernelError::AlreadyExists(_))),
+        "la collisione tardiva deve risalire come tale: {esito:?}"
+    );
+    assert_eq!(fx.read("Idea.txt"), "concorrente");
+    assert_eq!(fx.read(trashed.as_str()), "la nota cestinata");
+}
+
 /// 0058 — il ripristino è **una mossa sola**, e non c'è un istante in cui la
 /// nota sta in due posti.
 ///
@@ -783,6 +832,7 @@ fn a_restore_the_disk_interrupts_leaves_one_copy_not_two() {
     let mut ws = fx.workspace_su(Arc::new(SupportoCheRifiuta {
         inner: FsStorage,
         rifiuta_remove_in: "/.trash/",
+        occupa_destinazione: std::sync::atomic::AtomicBool::new(false),
     }));
 
     let trashed = ws.delete_document(&DocId::new("Idea.txt")).unwrap();
@@ -865,19 +915,42 @@ fn emptying_the_trash_says_how_much_it_destroyed() {
     assert!(!fx.exists(".trash/Uno.txt"));
 }
 
-/// 0157 — **ciò che arriva nel cestino mentre lo si svuota non si distrugge.**
+/// 0157 (ripreso) — una voce senza sidecar al censimento non e ancora
+/// distruttibile.
 ///
-/// Prima, `empty_trash` elencava, toglieva una per una e poi camminava
-/// `.trash/` con un `remove_dir_all`: la nota che un'altra finestra cestinava
-/// dentro quella finestra spariva senza essere mai comparsa in nessun
-/// conteggio — cioè l'utente cancellava una nota e la ritrovava distrutta da
-/// un'operazione che aveva chiesto **prima** di averla cancellata.
-///
-/// Adesso il cestino si sposta da parte con una mossa sola e si distrugge
-/// quello: chi cestina un istante dopo lo fa in un `.trash/` che questo
-/// svuotamento non ha mai visto.
+/// `trash` rinomina prima il file e scrive il sidecar dopo. Questa banca prova
+/// ferma un'altra finestra esattamente fra le due operazioni: la vecchia
+/// `rename` dell'intero cestino la includeva e la distruggeva.
 #[test]
-fn cio_che_arriva_mentre_si_svuota_resta_nel_cestino() {
+fn una_voce_senza_sidecar_al_censimento_non_viene_distrutta() {
+    let fx = Fixture::new();
+    fx.put("Uno.txt", "primo");
+    fx.put("Due.txt", "secondo");
+    let mut ws = fx.workspace();
+
+    ws.delete_document(&DocId::new("Uno.txt")).unwrap();
+    ws.delete_document(&DocId::new("Due.txt")).unwrap();
+    fx.put(
+        ".trash/Arrivata.txt",
+        "cestinata, sidecar non ancora scritto",
+    );
+    assert!(!fx.exists(".fub/data/trash/Arrivata.txt.json"));
+
+    assert_eq!(
+        ws.empty_trash().unwrap(),
+        2,
+        "si contano solo le voci gia completate al censimento"
+    );
+    assert!(
+        fx.exists(".trash/Arrivata.txt"),
+        "la voce con la rename completata ma senza sidecar e stata distrutta"
+    );
+}
+
+/// Uno sweep globale dei sidecar non deve cancellare il metadato di una voce
+/// arrivata dopo il censimento dei file da distruggere.
+#[test]
+fn il_sidecar_arrivato_durante_lo_svuotamento_resta() {
     let fx = Fixture::new();
     fx.put("Uno.txt", "primo");
     fx.put("Due.txt", "secondo");
@@ -890,55 +963,13 @@ fn cio_che_arriva_mentre_si_svuota_resta_nel_cestino() {
 
     ws.delete_document(&DocId::new("Uno.txt")).unwrap();
     ws.delete_document(&DocId::new("Due.txt")).unwrap();
+    assert_eq!(ws.empty_trash().unwrap(), 2);
 
-    assert_eq!(
-        ws.empty_trash().unwrap(),
-        2,
-        "si contano le due voci che c'erano, non la terza arrivata dopo"
-    );
-    let rimaste: Vec<String> = ws
-        .list_trash()
-        .unwrap()
-        .iter()
-        .map(|e| e.id.to_string())
-        .collect();
-    assert_eq!(
-        rimaste,
-        vec![".trash/Arrivata.txt".to_string()],
-        "la nota cestinata mentre si svuotava è stata distrutta senza che \
-         nessuno l'avesse chiesto"
-    );
-}
-
-/// E ciò che uno svuotamento interrotto ha messo da parte non resta nel vault a
-/// occupare disco: se ne va al prossimo svuotamento, che è chi lo sta chiedendo
-/// di nuovo.
-///
-/// È il prezzo di mettere da parte invece di distruggere sul posto, ed è la
-/// metà che impedisce alla riparazione di lasciare un sedimento — la stessa
-/// riga del temporaneo di scrittura rimasto indietro, letta sul cestino.
-#[test]
-fn uno_svuotamento_interrotto_non_resta_nel_vault() {
-    let fx = Fixture::new();
-    let residuo = ".fub/trash-in-svuotamento-2026-01-01T00-00-00-0";
-    fx.put(
-        &format!("{residuo}/Vecchia.txt"),
-        "di uno svuotamento morto",
-    );
-    fx.put("Uno.txt", "primo");
-    let mut ws = fx.workspace();
-    ws.delete_document(&DocId::new("Uno.txt")).unwrap();
-
-    assert_eq!(
-        ws.empty_trash().unwrap(),
-        1,
-        "si conta il cestino di adesso"
-    );
-    assert!(
-        !fx.exists(residuo),
-        "lo svuotamento interrotto è ancora nel vault: file che l'utente aveva \
-         chiesto di distruggere, che occupano disco e non compaiono in nessuna lista"
-    );
+    let rimaste = ws.list_trash().unwrap();
+    assert_eq!(rimaste.len(), 1);
+    assert_eq!(rimaste[0].id, DocId::new(".trash/Arrivata.txt"));
+    assert_eq!(rimaste[0].original, DocId::new("progetti/Arrivata.txt"));
+    assert!(fx.exists(".fub/data/trash/Arrivata.txt.json"));
 }
 
 #[test]
