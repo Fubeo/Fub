@@ -1272,6 +1272,7 @@ fn block_case(b: &arena::Block) -> Case {
             inlines,
             anchor,
             span,
+            explicit_anchor,
         } => case_rec(
             "heading",
             "block-heading",
@@ -1280,6 +1281,7 @@ fn block_case(b: &arena::Block) -> Case {
                 ("inlines", wit(inlines)),
                 ("anchor", wit(anchor)),
                 ("span", wit(span)),
+                ("explicit-anchor", wit(explicit_anchor)),
             ],
         ),
         arena::Block::Paragraph {
@@ -1379,6 +1381,23 @@ fn block_case(b: &arena::Block) -> Case {
                 ("span", wit(span)),
             ],
         ),
+        arena::Block::ReferenceDefinition {
+            label,
+            url,
+            title,
+            anchor,
+            span,
+        } => case_rec(
+            "reference-definition",
+            "block-reference-definition",
+            vec![
+                ("label", wit(label)),
+                ("url", wit(url)),
+                ("title", wit(title)),
+                ("anchor", wit(anchor)),
+                ("span", wit(span)),
+            ],
+        ),
     }
 }
 
@@ -1446,6 +1465,10 @@ fn inline_case(i: &arena::Inline) -> Case {
                 ("span", wit(span)),
             ],
         ),
+        arena::Inline::Superscript(v) => case_ty("superscript", wit(v)),
+        arena::Inline::Strikethrough(v) => case_ty("strikethrough", wit(v)),
+        arena::Inline::HardBreak => case("hard-break"),
+        arena::Inline::SoftBreak => case("soft-break"),
     }
 }
 
@@ -2330,6 +2353,7 @@ fn conform(source: &str) -> Result<(), String> {
                 inlines: vec![],
                 anchor: None,
                 span: sp,
+                explicit_anchor: None,
             }),
             block_case(&arena::Block::Paragraph {
                 inlines: vec![],
@@ -2369,6 +2393,13 @@ fn conform(source: &str) -> Result<(), String> {
                 head: None,
                 rows: vec![],
                 align: vec![],
+                anchor: None,
+                span: sp,
+            }),
+            block_case(&arena::Block::ReferenceDefinition {
+                label: String::new(),
+                url: String::new(),
+                title: None,
                 anchor: None,
                 span: sp,
             }),
@@ -2429,6 +2460,10 @@ fn conform(source: &str) -> Result<(), String> {
                 attrs: serde_json::Value::Null,
                 span: sp,
             }),
+            inline_case(&arena::Inline::Superscript(vec![])),
+            inline_case(&arena::Inline::Strikethrough(vec![])),
+            inline_case(&arena::Inline::HardBreak),
+            inline_case(&arena::Inline::SoftBreak),
         ],
     );
 
@@ -3050,11 +3085,13 @@ fn conform(source: &str) -> Result<(), String> {
         text,
         slug,
         span,
+        explicit_anchor,
     } = Heading {
         level: 1,
         text: String::new(),
         slug: String::new(),
         span: Span::EMPTY,
+        explicit_anchor: None,
     };
     contract.record(
         "heading",
@@ -3063,6 +3100,7 @@ fn conform(source: &str) -> Result<(), String> {
             ("text", wit(&text)),
             ("slug", wit(&slug)),
             ("span", wit(&span)),
+            ("explicit-anchor", wit(&explicit_anchor)),
         ],
     );
 

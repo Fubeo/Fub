@@ -303,8 +303,12 @@ impl DocumentModel {
 /// # L'ancora
 ///
 /// Ogni blocco porta un `anchor: Option<String>`, ed è la stessa cosa vista da
-/// due sintassi: per un [`Block::Heading`] è lo **slug generato** dal testo
-/// ([`heading_slug`]), per tutti gli altri è l'**id esplicito** che l'utente ha
+/// due sintassi: per un [`Block::Heading`] è lo **slug** del titolo — generato
+/// dal testo ([`heading_slug`]) o, quando l'utente ha scritto un id esplicito
+/// in coda al titolo (`## Titolo ^Mio-ID`), **quell'id com'è scritto** (vedi
+/// [`Block::Heading`] e [`Heading`]: lo slug dell'outline è la forma canonica
+/// dell'id, la chiave; l'`anchor` del blocco è l'id scritto, ciò che l'HTML
+/// porta verbatim) — per tutti gli altri è l'**id esplicito** che l'utente ha
 /// scritto in coda al blocco (`^abc123`, normalizzato da [`canonical_anchor`]).
 /// È ciò che rende indirizzabile un pezzo di documento — link a blocco (7.1),
 /// embed di blocchi (5.2), deep link a un'annotazione (13.3), diff a blocchi
@@ -319,6 +323,20 @@ pub enum Block {
         inlines: Vec<Inline>,
         anchor: Option<String>,
         span: Span,
+        /// L'ancora **scritta dall'utente** in coda al titolo (`## Titolo ^Mio-ID`),
+        /// **com'è scritta** — la maiuscola e i trattini non vengono
+        /// normalizzati: è ciò che `serialize` riscrive sul file e ciò che
+        /// l'HTML deve portare verbatim. Con un id scritto `anchor` vale questo
+        /// stesso id com'è scritto; la **chiave** — la forma canonica
+        /// ([`canonical_anchor`]), quella con cui la tabella piatta `anchors`
+        /// risolve `[[Nota#^mio-id]]` — sta nello `slug` dell'outline
+        /// ([`Heading`]), non qui. Uno slug non si può distinguere da un id
+        /// che per coincidenza gli somiglia, e senza questo campo «`## Testa`
+        /// torna `## Testa ^testa`» — un'ancora che nel file non c'era.
+        ///
+        /// Sta **in fondo** al record perché la posizione dei campi è ABI
+        /// (`wit_additivity`): ciò che c'era non si muove.
+        explicit_anchor: Option<String>,
     },
     Paragraph {
         inlines: Vec<Inline>,
@@ -396,12 +414,30 @@ pub enum Block {
         anchor: Option<String>,
         span: Span,
     },
+    /// Una reference definition CommonMark: `[etichetta]: destinazione "titolo"`.
+    /// È metadata — la riga che dichiara il bersaglio di un `[a][etichetta]` —
+    /// e la sua forma è **scalare** (etichetta, URL, titolo), non blocchi: è
+    /// per questo che `Custom { blocks }` non la regge, lo stesso criterio
+    /// che ha promosso la tabella a variante. `comrak` la consuma durante il
+    /// parsing senza lasciare un nodo nell'AST, quindi senza questa variante
+    /// la riga spariva dal modello e la prima riscrittura la cancellava dal
+    /// file (§4: `[a][rif]` + `[rif]: nota.md` → `[a](nota.md)`). Non entra
+    /// nel testo piatto del documento: è indirizzo, non prosa. `url` è la
+    /// destinazione **nuda** (le `<…>` che la racchiudono si normalizzano),
+    /// e `title` è il titolo senza i suoi delimitatatori.
+    ReferenceDefinition {
+        label: String,
+        url: String,
+        title: Option<String>,
+        anchor: Option<String>,
+        span: Span,
+    },
 }
 
 impl Block {
     /// Lo `Span` del blocco, qualunque variante sia.
     ///
-    /// Esiste perché il `match` esaustivo su sette varianti per estrarre un
+    /// Esiste perché il `match` esaustivo sulle varianti per estrarre un
     /// campo che c'è in tutte era già scritto due volte in posti diversi, e la
     /// terza copia sarebbe stata quella sbagliata.
     pub fn span(&self) -> Span {
@@ -413,7 +449,8 @@ impl Block {
             | Block::Quote { span, .. }
             | Block::ThematicBreak { span, .. }
             | Block::Custom { span, .. }
-            | Block::Table { span, .. } => *span,
+            | Block::Table { span, .. }
+            | Block::ReferenceDefinition { span, .. } => *span,
         }
     }
 
@@ -427,7 +464,8 @@ impl Block {
             | Block::Quote { anchor, .. }
             | Block::ThematicBreak { anchor, .. }
             | Block::Custom { anchor, .. }
-            | Block::Table { anchor, .. } => anchor.as_deref(),
+            | Block::Table { anchor, .. }
+            | Block::ReferenceDefinition { anchor, .. } => anchor.as_deref(),
         }
     }
 }
@@ -531,6 +569,25 @@ pub enum Inline {
         attrs: serde_json::Value,
         span: Span,
     },
+    /// `^apice^`: un apice inline, variante a sé del dialetto (l'estensione
+    /// `superscript` di comrak). Non collassa in [`Inline::Custom`] né
+    /// nell'enfasi: è un costrutto che si legge in un modo e si riscrive in
+    /// quello stesso modo.
+    Superscript(Vec<Inline>),
+    /// `~~barrato~~`: un tratto di testo barrato. Variante a sé, distinta
+    /// dall'apice e dall'enfasi — due costrutti diversi non finiscono nello
+    /// stesso stile né nello stesso testo.
+    Strikethrough(Vec<Inline>),
+    /// A-capo **duro** (`  ` o `\` a fine riga): nella resa cambia riga.
+    ///
+    /// È un nodo a sé perché il `Text(" ")` con cui prima si appiattiva faceva
+    /// sparire il salto alla prima riscrittura — e al giro dopo i due `Text`
+    /// diventavano un nodo solo, cioè una forma del modello che cambiava fra
+    /// round 1 e round 2. In coda all'enum perché l'ordine dei casi è il
+    /// discriminante dell'ABI (additivo = in fondo).
+    HardBreak,
+    /// A-capo **morbido**: la riga continua, e nella resa è uno spazio.
+    SoftBreak,
 }
 
 /// Intento di link **non risolto**. Il provider dice "questo è un wikilink alla
@@ -755,8 +812,24 @@ pub struct Link {
 pub struct Heading {
     pub level: u8,
     pub text: String,
+    /// La chiave con cui si risolve `[[Nota#Titolo]]` e con cui si nomina
+    /// l'heading nell'outline. Quando l'utente ha scritto un id esplicito in
+    /// coda al titolo (`## Titolo ^Mio-ID`), **è la forma canonica di quell'id**
+    /// ([`canonical_anchor`]) — la generazione è bypassata, e la chiave è la
+    /// stessa con cui la tabella piatta `anchors` risolve `[[Nota#^mio-id]]`;
+    /// altrimenti è lo slug generato dal testo ([`heading_slug`], con
+    /// [`HeadingSlugs`] a separare gli omonimi).
     pub slug: String,
     pub span: Span,
+    /// L'id **esplicito** che l'utente ha scritto in coda al titolo
+    /// (`## Titolo ^Mio-ID`), **com'è scritto**: la maiuscola e i trattini non
+    /// si normalizzano, perché è ciò che `serialize` deve riscrivere sul file.
+    /// `None` quando l'heading non ne porta uno — e allora `slug` è generato,
+    /// come sempre.
+    ///
+    /// Sta **in fondo** al record perché la posizione dei campi è ABI
+    /// (`wit_additivity`): ciò che c'era non si muove.
+    pub explicit_anchor: Option<String>,
 }
 
 /// Un tag `#foo` o `#foo/bar` estratto.
@@ -1816,6 +1889,7 @@ mod tests {
                 text: (*text).to_string(),
                 slug,
                 span: Span::EMPTY,
+                explicit_anchor: None,
             })
             .collect();
         let trova = |q: &str| outline.iter().position(|h| heading_matches(q, h));
@@ -1869,6 +1943,7 @@ mod tests {
             text: testo.to_string(),
             slug: format!("{}-1", heading_slug(testo)),
             span: Span::EMPTY,
+            explicit_anchor: None,
         };
         let scritto_nfd = secondo(nfd);
         assert_ne!(
@@ -2234,6 +2309,10 @@ mod tests {
                 attrs: serde_json::Value::Null,
                 span,
             },
+            Inline::Superscript(vec![Inline::Text("s".into())]),
+            Inline::Strikethrough(vec![Inline::Text("d".into())]),
+            Inline::HardBreak,
+            Inline::SoftBreak,
         ] {
             round_trip("Inline", i);
         }

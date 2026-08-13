@@ -187,6 +187,10 @@ pub enum Inline {
         attrs: serde_json::Value,
         span: Span,
     },
+    Superscript(Vec<InlineRef>),
+    Strikethrough(Vec<InlineRef>),
+    HardBreak,
+    SoftBreak,
 }
 
 /// [`model::ListItem`] con i blocchi sostituiti da indici.
@@ -246,6 +250,9 @@ pub enum Block {
         inlines: Vec<InlineRef>,
         anchor: Option<String>,
         span: Span,
+        /// L'ancora esplicita del titolo, com'è scritta (in fondo al record
+        /// perché la posizione dei campi è ABI).
+        explicit_anchor: Option<String>,
     },
     Paragraph {
         inlines: Vec<InlineRef>,
@@ -287,6 +294,13 @@ pub enum Block {
         head: Option<TableRow>,
         rows: Vec<TableRow>,
         align: Vec<model::ColumnAlign>,
+        anchor: Option<String>,
+        span: Span,
+    },
+    ReferenceDefinition {
+        label: String,
+        url: String,
+        title: Option<String>,
         anchor: Option<String>,
         span: Span,
     },
@@ -517,11 +531,13 @@ impl DocumentTree {
                 inlines,
                 anchor,
                 span,
+                explicit_anchor,
             } => model::Block::Heading {
                 level: *level,
                 inlines: self.inlines(inlines, &mut Vec::new())?,
                 anchor: anchor.clone(),
                 span: (*span).try_into()?,
+                explicit_anchor: explicit_anchor.clone(),
             },
             Block::Paragraph {
                 inlines,
@@ -607,6 +623,19 @@ impl DocumentTree {
                 anchor: anchor.clone(),
                 span: (*span).try_into()?,
             },
+            Block::ReferenceDefinition {
+                label,
+                url,
+                title,
+                anchor,
+                span,
+            } => model::Block::ReferenceDefinition {
+                label: label.clone(),
+                url: url.clone(),
+                title: title.clone(),
+                anchor: anchor.clone(),
+                span: (*span).try_into()?,
+            },
         };
         path.pop();
         Ok(block)
@@ -655,6 +684,10 @@ impl DocumentTree {
             Inline::Text(s) => model::Inline::Text(s.clone()),
             Inline::Emph(v) => model::Inline::Emph(self.inlines(v, path)?),
             Inline::Strong(v) => model::Inline::Strong(self.inlines(v, path)?),
+            Inline::Superscript(v) => model::Inline::Superscript(self.inlines(v, path)?),
+            Inline::Strikethrough(v) => model::Inline::Strikethrough(self.inlines(v, path)?),
+            Inline::HardBreak => model::Inline::HardBreak,
+            Inline::SoftBreak => model::Inline::SoftBreak,
             Inline::Code(s) => model::Inline::Code(s.clone()),
             Inline::Link {
                 target,
@@ -705,11 +738,13 @@ fn tree_push_block(tree: &mut DocumentTree, b: &model::Block) -> BlockRef {
             inlines,
             anchor,
             span,
+            explicit_anchor,
         } => Block::Heading {
             level: *level,
             inlines: tree_push_inlines(tree, inlines),
             anchor: anchor.clone(),
             span: (*span).into(),
+            explicit_anchor: explicit_anchor.clone(),
         },
         model::Block::Paragraph {
             inlines,
@@ -790,6 +825,19 @@ fn tree_push_block(tree: &mut DocumentTree, b: &model::Block) -> BlockRef {
             anchor: anchor.clone(),
             span: (*span).into(),
         },
+        model::Block::ReferenceDefinition {
+            label,
+            url,
+            title,
+            anchor,
+            span,
+        } => Block::ReferenceDefinition {
+            label: label.clone(),
+            url: url.clone(),
+            title: title.clone(),
+            anchor: anchor.clone(),
+            span: (*span).into(),
+        },
     };
     let at = BlockRef(next_index(tree.blocks.len()));
     tree.blocks.push(node);
@@ -818,6 +866,10 @@ fn tree_push_inline(tree: &mut DocumentTree, i: &model::Inline) -> InlineRef {
         model::Inline::Text(s) => Inline::Text(s.clone()),
         model::Inline::Emph(v) => Inline::Emph(tree_push_inlines(tree, v)),
         model::Inline::Strong(v) => Inline::Strong(tree_push_inlines(tree, v)),
+        model::Inline::Superscript(v) => Inline::Superscript(tree_push_inlines(tree, v)),
+        model::Inline::Strikethrough(v) => Inline::Strikethrough(tree_push_inlines(tree, v)),
+        model::Inline::HardBreak => Inline::HardBreak,
+        model::Inline::SoftBreak => Inline::SoftBreak,
         model::Inline::Code(s) => Inline::Code(s.clone()),
         model::Inline::Link {
             target,
@@ -1427,6 +1479,7 @@ mod tests {
                 ],
                 anchor: Some("titolo-con-enfasi".into()),
                 span: S::new(0, 30),
+                explicit_anchor: None,
             },
             B::Paragraph {
                 inlines: vec![

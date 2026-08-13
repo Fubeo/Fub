@@ -126,6 +126,9 @@ interface model {
         text: string,
         slug: string,
         span: span,
+        /// L'ancora esplicita del titolo (`## Titolo ^Mio-ID`), com'è scritta;
+        /// `none` quando lo slug è generato dal testo.
+        explicit-anchor: option<string>,
     }
 
     /// Un tag `#foo` / `#foo/bar` estratto.
@@ -241,18 +244,28 @@ interface model {
         link(inline-link),
         tag-ref(inline-tag-ref),
         custom(inline-custom),
+        superscript(list<inline-ref>),
+        strikethrough(list<inline-ref>),
+        hard-break,
+        soft-break,
     }
 
-    // Ogni blocco porta un `anchor`: per un heading è lo slug generato dal
-    // testo (`heading-slug`), per gli altri l'id esplicito `^abc123` scritto in
-    // coda (`canonical-anchor`). È ciò che rende indirizzabile un pezzo di
-    // documento — link a blocco, embed di blocco, deep link, diff a blocchi.
+    // Ogni blocco porta un `anchor`: per un heading è lo slug del titolo
+    // (generato da `heading-slug`, o l'id esplicito che l'utente ha scritto in
+    // coda, **com'è scritto** — la chiave canonica sta nello `slug` dell'outline
+    // e nella tabella piatta `anchors`), per gli altri l'id esplicito `^abc123`
+    // scritto in coda (`canonical-anchor`). È ciò che rende indirizzabile un
+    // pezzo di documento — link a blocco, embed di blocco, deep link, diff a
+    // blocchi.
 
     record block-heading {
         level: u8,
         inlines: list<inline-ref>,
         anchor: option<string>,
         span: span,
+        /// L'ancora esplicita del titolo, com'è scritta; `none` quando lo slug
+        /// è generato dal testo.
+        explicit-anchor: option<string>,
     }
     record block-paragraph {
         inlines: list<inline-ref>,
@@ -334,6 +347,19 @@ interface model {
         anchor: option<string>,
         span: span,
     }
+    /// Una reference definition CommonMark: `[etichetta]: destinazione "titolo"`.
+    /// È metadata — dichiara il bersaglio di un `[a][etichetta]` — e comrak la
+    /// consuma senza lasciare un nodo nell'AST: senza questo caso la riga
+    /// spariva dal modello e la prima riscrittura la cancellava dal file.
+    /// `url` è la destinazione nuda (le `<…>` si normalizzano) e `title` il
+    /// titolo senza i delimitatori; non entra nel testo piatto.
+    record block-reference-definition {
+        label: string,
+        url: string,
+        title: option<string>,
+        anchor: option<string>,
+        span: span,
+    }
     variant block {
         heading(block-heading),
         paragraph(block-paragraph),
@@ -343,6 +369,7 @@ interface model {
         thematic-break(block-thematic-break),
         custom(block-custom),
         table(block-table),
+        reference-definition(block-reference-definition),
     }
 
     /// Il corpo del documento: arena dei nodi + radici in ordine di lettura.

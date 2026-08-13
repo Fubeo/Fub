@@ -143,11 +143,11 @@ fn attr_richiesto<'a>(
 /// La forma è quella in coda alla riga, che è ciò che
 /// `parse::trailing_anchor` legge: il `^` preceduto da uno spazio.
 ///
-/// **Va bene per un paragrafo e per nient'altro**, ed è il difetto che
-/// [`write_anchor_a_capo`] chiude: un paragrafo ha una coda di testo dove
-/// scrivere l'ancora, gli altri sei blocchi hanno in coda un *delimitatore*, e
-/// appendere ` ^id` a un delimitatore lo rompe. Misurato sul giro completo,
-/// blocco per blocco:
+/// **Va bene per un paragrafo e per un heading, e per nient'altro**, ed è il
+/// difetto che [`write_anchor_a_capo`] chiude: un paragrafo e un heading hanno
+/// una coda di testo dove scrivere l'ancora, gli altri sei blocchi hanno in
+/// coda un *delimitatore*, e appendere ` ^id` a un delimitatore lo rompe.
+/// Misurato sul giro completo, blocco per blocco:
 ///
 /// | blocco | usciva | cosa succedeva al giro dopo |
 /// |---|---|---|
@@ -156,9 +156,12 @@ fn attr_richiesto<'a>(
 /// | riga | `--- ^hr` | non è più una riga orizzontale: diventa un paragrafo |
 /// | elenco, citazione, callout | `- b ^lis`, `> citata ^cit` | l'id resta, ma indirizza il **figlio** invece del contenitore |
 ///
-/// Gli heading non passano di qui: la loro `anchor` è lo **slug generato** dal
-/// testo, non un id che l'utente ha scritto, e riscriverlo lo trasformerebbe in
-/// un'ancora esplicita che nel file non c'era.
+/// L'heading ci passa con il suo **`explicit_anchor`**, non con `anchor`: la
+/// `anchor` di un heading senza id scritto è lo **slug generato** dal testo,
+/// e riscriverlo lo trasformerebbe in un'ancora esplicita che nel file non
+/// c'era (con un id scritto i due coincidono: `anchor` è quell'id com'è
+/// scritto). L'id che l'utente ha scritto — e solo quello — torna com'era,
+/// maiuscole comprese.
 fn write_anchor(anchor: &Option<String>, out: &mut String) {
     let Some(id) = anchor else {
         return;
@@ -237,11 +240,20 @@ fn write_block(block: &Block, out: &mut String) -> Result<(), FormatError> {
             inlines,
             anchor: _,
             span: _,
+            explicit_anchor,
         } => {
             out.push_str(&"#".repeat((*level).clamp(1, 6) as usize));
             out.push(' ');
             write_inlines(inlines, out)?;
             out.push('\n');
+            // L'ancora esplicita torna **com'era scritta**, sulla stessa riga
+            // del titolo — `write_anchor` toglie il `\n` appena scritto e
+            // rimette ` ^id\n` — perché è la coda di testo che
+            // `parse::trailing_anchor` legge: su una riga propria diventerebbe
+            // un'ancora isolata, che si riaggancia al blocco col `set_anchor`
+            // sbagliato. Un id che l'utente ha scritto in coda al titolo non è
+            // ricostruibile da un'ancora su riga propria.
+            write_anchor(explicit_anchor, out);
         }
         Block::Paragraph {
             inlines,
@@ -415,6 +427,37 @@ fn write_block(block: &Block, out: &mut String) -> Result<(), FormatError> {
             write_custom_block(custom_kind, attrs, blocks, out)?;
             write_anchor_a_capo(anchor, out);
         }
+        Block::ReferenceDefinition {
+            label,
+            url,
+            title,
+            anchor,
+            span: _,
+        } => {
+            // La forma normalizzata: `[etichetta]: url "titolo"`. La
+            // destinazione è quella **nuda** (parse toglie le `<…>`), il
+            // titolo si scrive fra doppi apici con gli escape di `"` e `\` —
+            // qualunque delimitatore l'utente avesse scelto, la riga resta
+            // una definizione valida per comrak.
+            out.push('[');
+            out.push_str(label);
+            out.push_str("]: ");
+            // La destinazione nuda con spazi o parentesi andrebbe in frantumi
+            // al ri-parse: la forma `<…>` resta la stessa destinazione.
+            scrivi_destinazione(url, out);
+            if let Some(t) = title {
+                out.push_str(" \"");
+                for c in t.chars() {
+                    if c == '"' || c == '\\' {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push('"');
+            }
+            out.push('\n');
+            write_anchor_a_capo(anchor, out);
+        }
     }
     Ok(())
 }
@@ -552,11 +595,32 @@ fn write_inline(inline: &Inline, out: &mut String) -> Result<(), FormatError> {
             write_inlines(children, out)?;
             out.push('*');
         }
+        // L'apice e il barrato si riscrivono con il loro delimitatore: sono
+        // costrutti del dialetto (le estensioni `superscript` e `strikethrough`
+        // di comrak), e ciascuno ha la sua forma — un `^…^` non è un `~~…~~`,
+        // e nessuno dei due è enfasi.
+        Inline::Superscript(children) => {
+            out.push('^');
+            write_inlines(children, out)?;
+            out.push('^');
+        }
+        Inline::Strikethrough(children) => {
+            out.push_str("~~");
+            write_inlines(children, out)?;
+            out.push_str("~~");
+        }
         Inline::Strong(children) => {
             out.push_str("**");
             write_inlines(children, out)?;
             out.push_str("**");
         }
+        // I due a-capo si riscrivono nella forma che rileggendola torna lo
+        // stesso nodo: il duro con due spazi + a-capo (la forma più portabile,
+        // valida anche dove `\` non è sintassi), il morbido con il solo
+        // a-capo. Prima erano entrambi un `Text(" ")` e il file si
+        // appiattiva a ogni salvataggio.
+        Inline::HardBreak => out.push_str("  \n"),
+        Inline::SoftBreak => out.push('\n'),
         Inline::Code(s) => {
             // Il delimitatore è più lungo della più lunga fila di backtick che
             // il codice contiene, e ci mette gli spazi di cortesia quando il

@@ -179,17 +179,20 @@ classDiagram
         +String text
     }
     class Block {
-        <<enum · 8 varianti>>
+        <<enum · 9 varianti>>
         Heading · Paragraph · List
         CodeBlock · Quote · Table
-        ThematicBreak · Custom
+        ThematicBreak · ReferenceDefinition
+        Custom
         +Option~String~ anchor
         +Span span
     }
     class Inline {
-        <<enum · 7 varianti>>
+        <<enum · 11 varianti>>
         Text · Emph · Strong · Code
         Link · TagRef · Custom
+        Superscript · Strikethrough
+        HardBreak · SoftBreak
     }
     class LinkTarget {
         <<enum · 3 varianti>>
@@ -205,6 +208,7 @@ classDiagram
     class Heading {
         +u8 level
         +String slug
+        +Option~String~ explicit_anchor
     }
     class Anchor {
         +String id
@@ -239,7 +243,7 @@ classDiagram
     ListItem "1" *-- "*" Block
     TableRow "1" *-- "*" TableCell
     TableCell "1" *-- "*" Inline
-    Inline "1" *-- "*" Inline : Emph, Strong
+    Inline "1" *-- "*" Inline : Emph, Strong, Superscript, Strikethrough
     Inline ..> LinkTarget : Link
     Link ..> LinkTarget
     Block ..> Span
@@ -418,13 +422,26 @@ nessuno dei due è una *seconda copia viva* del documento:
 
 `Block` (tag serde `kind`): `Heading`, `Paragraph`, `List { ordered, start, items }`,
 `CodeBlock { lang, code }`, `Quote`, `ThematicBreak`, l'escape hatch
-`Custom { custom_kind, attrs, blocks }`, e `Table { head, rows, align }`. **Ogni**
+`Custom { custom_kind, attrs, blocks }`, `Table { head, rows, align }`, e
+`ReferenceDefinition { label, url, title }` — la riga `[etichetta]: destinazione "titolo"`
+che dichiara il bersaglio di un `[a][etichetta]`: è **scalare** (etichetta, URL,
+titolo), non blocchi, quindi `Custom { blocks }` non la reggerebbe, e comrak la
+consuma senza lasciare un nodo nell'AST — senza la variante la riga spariva dal
+modello e la prima riscrittura la cancellava dal file. Non entra nel testo
+piatto: è indirizzo, non prosa. **Ogni**
 variante porta `anchor: Option<String>` e `span`, e i due accessori totali
 `Block::span()` / `Block::anchor()` evitano il `match` esaustivo ripetuto.
 
 `Inline` (tag serde `kind`): `Text`, `Emph`, `Strong`, `Code`,
-`Link { target, label, embed, span }`, `TagRef { name, span }`, e
-`Custom { custom_kind, attrs, span }`.
+`Link { target, label, embed, span }`, `TagRef { name, span }`,
+`Custom { custom_kind, attrs, span }`, i due costrutti del dialetto
+`Superscript` (`^…^`, l'apice) e `Strikethrough` (`~~…~~`, il barrato) —
+varianti distinte l'una dall'altra e dall'enfasi, ciascuna col suo delimitatore
+in scrittura (`^…^` e `~~…~~`) e il suo elemento in resa (`<sup>` e `<del>`) —
+e i due a-capo `HardBreak`/`SoftBreak` — il duro (`  ` o `\` a fine riga, nella
+resa cambia riga) e il morbido (la riga continua, nella resa è uno spazio).
+Prima entrambi si appiattivano su un `Text(" ")` e il salto spariva alla prima
+riscrittura.
 
 **L'escape hatch `Custom`** è la chiave dell'agnosticità: callout Obsidian,
 blocchi math, footnote, definition list **non sono hardcoded nell'enum**. Un
@@ -471,6 +488,16 @@ Un blocco è indirizzabile in due sintassi, che sono due spazi di nomi distinti:
   validato da `valid_anchor` (lettere, cifre, `-`, `_`). Il `^` deve essere
   preceduto da spazio, altrimenti `2^10` in fondo a un paragrafo diventerebbe
   un'ancora.
+
+Un heading può portare **anche** un id esplicito (`## Titolo ^Mio-ID`): la
+generazione dello slug è allora **bypassata** — un id che qualcuno ha scritto
+non si disambigua — e lo `slug` è la forma canonica di quell'id, la stessa
+chiave con cui la tabella piatta risolve `[[Nota#^mio-id]]`: le due sintassi
+indicano lo stesso punto con la stessa chiave. Il nuovo campo
+`explicit_anchor` tiene l'id **com'è scritto** (maiuscole e trattini compresi):
+è ciò che `serialize` riscrive sul file e che l'HTML porta verbatim
+(`id="Mio-ID"`), mentre lo slug resta la chiave di risoluzione. Senza quel
+campo, «`## Testa` torna `## Testa ^testa`» — un'ancora che nel file non c'era.
 
 La tabella piatta `DocumentModel.anchors` contiene **solo** le ancore esplicite,
 con lo span del blocco (è ciò che un embed di blocco ritaglia) e quello del solo

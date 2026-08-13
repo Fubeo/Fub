@@ -139,8 +139,8 @@ fn ogni_voce_del_corpus_produce_un_modello_che_dice_il_vero() {
         verificati += 1;
     }
     assert!(
-        verificati >= 66,
-        "il corpus ha verificato {verificati} casi su sessantasei: un corpus che si\n\
+        verificati >= 80,
+        "il corpus ha verificato {verificati} casi su ottanta: un corpus che si\n\
          svuota passa sempre, quindi la soglia è il conteggio di oggi — cresce con\n\
          lui, e scende solo in un commit che dice perché."
     );
@@ -169,6 +169,7 @@ fn nome_del_blocco(b: &Block) -> &'static str {
         Block::CodeBlock { .. } => "CodeBlock",
         Block::Quote { .. } => "Quote",
         Block::ThematicBreak { .. } => "ThematicBreak",
+        Block::ReferenceDefinition { .. } => "ReferenceDefinition",
         Block::Custom { .. } => "Custom",
         Block::Table { .. } => "Table",
     }
@@ -180,10 +181,14 @@ fn nome_dell_inline(i: &Inline) -> &'static str {
         Inline::Text(_) => "Text",
         Inline::Emph(_) => "Emph",
         Inline::Strong(_) => "Strong",
+        Inline::Superscript(_) => "Superscript",
+        Inline::Strikethrough(_) => "Strikethrough",
         Inline::Code(_) => "Code",
         Inline::Link { .. } => "Link",
         Inline::TagRef { .. } => "TagRef",
         Inline::Custom { .. } => "Custom",
+        Inline::HardBreak => "HardBreak",
+        Inline::SoftBreak => "SoftBreak",
     }
 }
 
@@ -251,7 +256,9 @@ fn osserva_blocchi(blocchi: &[Block], o: &mut Osservato) {
                     }
                 }
             }
-            Block::CodeBlock { .. } | Block::ThematicBreak { .. } => {}
+            Block::CodeBlock { .. }
+            | Block::ThematicBreak { .. }
+            | Block::ReferenceDefinition { .. } => {}
         }
     }
 }
@@ -266,8 +273,16 @@ fn osserva_inline(inlines: &[Inline], o: &mut Osservato) {
                     o.sintassi.insert(syntax::FOOTNOTES.to_string());
                 }
             }
-            Inline::Emph(dentro) | Inline::Strong(dentro) => osserva_inline(dentro, o),
-            Inline::Text(_) | Inline::Code(_) | Inline::Link { .. } | Inline::TagRef { .. } => {}
+            Inline::Emph(dentro)
+            | Inline::Strong(dentro)
+            | Inline::Superscript(dentro)
+            | Inline::Strikethrough(dentro) => osserva_inline(dentro, o),
+            Inline::Text(_)
+            | Inline::Code(_)
+            | Inline::Link { .. }
+            | Inline::TagRef { .. }
+            | Inline::HardBreak
+            | Inline::SoftBreak => {}
         }
     }
 }
@@ -517,9 +532,6 @@ fn l_estrattore_vede_il_contratto() {
 /// In che modo il modello e il file **non sono d'accordo**.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Perche {
-    /// Il parser accende l'estensione, il modello non ha dove metterla, e
-    /// mapparla è lavoro con una sua decisione (quale rappresentazione).
-    AccesaEnonMappata,
     /// Il modello la rappresenta, e chi la legge a valle non la trova dove la
     /// cerca.
     RappresentataEnonRaggiungibile,
@@ -563,24 +575,6 @@ enum Perche {
 #[allow(clippy::type_complexity)]
 fn divergenze_dichiarate() -> Vec<(&'static str, Perche, fn(&DocumentModel, &str) -> bool)> {
     vec![
-        (
-            "il barrato non arriva nel modello",
-            Perche::AccesaEnonMappata,
-            |d, _| testo_piatto(d) == "barrato" && !nomi_dei_kind(d).contains("strikethrough"),
-        ),
-        (
-            "l'apice non arriva nel modello",
-            Perche::AccesaEnonMappata,
-            |d, _| testo_piatto(d) == "testo apice qui" && nomi_dei_kind(d).is_empty(),
-        ),
-        (
-            "l'ancora esplicita di un heading non è raggiungibile dall'albero",
-            Perche::RappresentataEnonRaggiungibile,
-            |d, _| {
-                d.anchors.iter().any(|a| a.id == "xyz")
-                    && d.body.first().map(Block::anchor) == Some(Some("titolo"))
-            },
-        ),
         (
             "uno slug vuoto è un'ancora che il contratto rifiuterebbe",
             Perche::RappresentataEnonRaggiungibile,
@@ -671,16 +665,17 @@ fn le_divergenze_sono_quelle_dichiarate() {
     let dichiarate = divergenze_dichiarate();
     let sorgenti = divergenti();
     assert!(
-        dichiarate.len() >= 9,
-        "l'elenco delle divergenze si è svuotato: {} righe su nove. Se sono\n\
+        dichiarate.len() >= 6,
+        "l'elenco delle divergenze si è svuotato: {} righe. Se sono\n\
          state riparate è una bella notizia e va scritta dove la riparazione sta\n\
          — e allora si abbassa questo numero **nello stesso commit**, che è ciò\n\
          che lo tiene una soglia e non un desiderio; se è l'elenco che si è\n\
          rotto, questo file ha smesso di presidiare la cosa per cui esiste.\n\
-         L'ultima scesa: «lo slug di un heading dipende dalla normalizzazione\n\
-         unicode» — `heading_slug` compone in NFC come il resto delle regole di\n\
-         identità di un nome (difetto 0140), e l'NFD resta nel corpus curato\n\
-         col nome «nfd nel contenuto», dove le proprietà lo pretendono tutto.",
+         L'ultima scesa: l'ancora esplicita di un heading è diventata\n\
+         raggiungibile dall'albero — `Block::Heading.explicit_anchor` porta\n\
+         l'id scritto, com'è scritto, e `serialize` lo riscrive — e la sua\n\
+         sorgente («heading con ancora esplicita», `## Titolo ^Mio-ID`) sta\n\
+         adesso nel corpus curato, dove le proprietà la pretendono.",
         dichiarate.len()
     );
 
@@ -739,6 +734,66 @@ fn le_divergenze_sono_quelle_dichiarate() {
              Il modello, adesso: {doc:#?}"
         );
     }
+}
+
+/// La riparazione delle due divergenze dichiarate — «il barrato non arriva nel
+/// modello» e «l'apice non arriva nel modello» — che stavano qui sopra e ora
+/// stanno nel corpus curato, col nome «barrato» e «apice». L'apice e il barrato
+/// arrivano come **due varianti distinte** ([`Inline::Superscript`] e
+/// [`Inline::Strikethrough`]), non collassano in un unico stile né nel testo
+/// piatto, e fanno il giro intero: parsa, serializza, riparsa, rende.
+#[test]
+fn apice_e_barrato_sono_costrutti_distinti_e_fanno_il_giro_intero() {
+    let sorgente = "~~barrato~~ e testo ^apice^ qui\n";
+    let doc = parse(sorgente);
+    let inl: Vec<&Inline> = match &doc.body[0] {
+        Block::Paragraph { inlines, .. } => inlines.iter().collect(),
+        _ => panic!("atteso un paragrafo: {:?}", doc.body),
+    };
+    // Ognuno nel suo contenitore, con il suo testo: nessun collasso in uno
+    // stile unico, in `Custom` o nel solo testo.
+    assert!(
+        inl.iter().any(|i| matches!(
+            i,
+            Inline::Strikethrough(kids) if kids.as_slice() == [Inline::Text("barrato".into())]
+        )),
+        "il barrato non è arrivato come `Strikethrough`: {inl:?}"
+    );
+    assert!(
+        inl.iter().any(|i| matches!(
+            i,
+            Inline::Superscript(kids) if kids.as_slice() == [Inline::Text("apice".into())]
+        )),
+        "l'apice non è arrivato come `Superscript`: {inl:?}"
+    );
+    assert!(
+        !inl.iter().any(|i| matches!(
+            i,
+            Inline::Emph(_) | Inline::Strong(_) | Inline::Custom { .. }
+        )),
+        "il barrato e l'apice non sono enfasi, forza né Custom: {inl:?}"
+    );
+    // E nessuno dei due è passato dall'escape hatch: il registro dei
+    // `custom_kind` di questo documento è vuoto.
+    assert!(
+        nomi_dei_kind(&doc).is_empty(),
+        "i kind del documento: {:?}",
+        nomi_dei_kind(&doc)
+    );
+    // Il testo piatto conserva le parole — è quello che si legge.
+    assert_eq!(testo_piatto(&doc), "barrato e testo apice qui");
+    // La riscrittura riproduce la sintassi di partenza, costrutto per
+    // costrutto, e il giro riparte da lì identico.
+    let riscritto = provider().serialize(&doc).unwrap();
+    assert_eq!(riscritto, sorgente, "la riscrittura cambia il documento");
+    assert_eq!(parse(&riscritto), doc, "il giro non è stabile");
+    // La resa dà a ciascuno il suo elemento: `<del>` per il barrato, `<sup>`
+    // per l'apice — due elementi, non uno stile.
+    let html = provider()
+        .render_html(&doc, &fub_abi::format::RenderOptions::default())
+        .unwrap();
+    assert!(html.contains("<del>barrato</del>"), "html: {html}");
+    assert!(html.contains("<sup>apice</sup>"), "html: {html}");
 }
 
 /// I documenti di controllo: markdown senza niente di strano, più i due casi
@@ -897,7 +952,10 @@ fn blocchi_di_inline(blocks: &[Block]) -> Vec<(Span, Span)> {
     fn inline(nodes: &[Inline], out: &mut Vec<Span>) {
         for n in nodes {
             match n {
-                Inline::Emph(dentro) | Inline::Strong(dentro) => inline(dentro, out),
+                Inline::Emph(dentro)
+                | Inline::Strong(dentro)
+                | Inline::Superscript(dentro)
+                | Inline::Strikethrough(dentro) => inline(dentro, out),
                 Inline::Link { label, span, .. } => {
                     out.push(*span);
                     inline(label.as_deref().unwrap_or(&[]), out);
@@ -905,7 +963,9 @@ fn blocchi_di_inline(blocks: &[Block]) -> Vec<(Span, Span)> {
                 Inline::Text(_)
                 | Inline::Code(_)
                 | Inline::TagRef { .. }
-                | Inline::Custom { .. } => {}
+                | Inline::Custom { .. }
+                | Inline::HardBreak
+                | Inline::SoftBreak => {}
             }
         }
     }
@@ -933,7 +993,9 @@ fn blocchi_di_inline(blocks: &[Block]) -> Vec<(Span, Span)> {
                         }
                     }
                 }
-                Block::CodeBlock { .. } | Block::ThematicBreak { .. } => {}
+                Block::CodeBlock { .. }
+                | Block::ThematicBreak { .. }
+                | Block::ReferenceDefinition { .. } => {}
             }
         }
     }
@@ -1003,12 +1065,19 @@ fn testo_piatto(d: &DocumentModel) -> String {
         for i in inlines {
             match i {
                 Inline::Text(t) | Inline::Code(t) => out.push_str(t),
-                Inline::Emph(dentro) | Inline::Strong(dentro) => giro(dentro, out),
+                Inline::Emph(dentro)
+                | Inline::Strong(dentro)
+                | Inline::Superscript(dentro)
+                | Inline::Strikethrough(dentro) => giro(dentro, out),
                 Inline::TagRef { name, .. } => {
                     out.push('#');
                     out.push_str(name);
                 }
                 Inline::Link { label, .. } => giro(label.as_deref().unwrap_or(&[]), out),
+                // Gli a-capo non portano testo, ma non sono niente: il duro
+                // cambia riga, il morbido è uno spazio.
+                Inline::HardBreak => out.push('\n'),
+                Inline::SoftBreak => out.push(' '),
                 Inline::Custom { .. } => {}
             }
         }
@@ -1198,7 +1267,10 @@ fn wikilink_del_modello(model: &DocumentModel, text: &str) -> Vec<Value> {
                     let (from, to) = span_in_code_unit(text, span);
                     out.push(json!({"page": page, "embed": embed, "from": from, "to": to}));
                 }
-                Inline::Emph(kids) | Inline::Strong(kids) => inline(kids, text, out),
+                Inline::Emph(kids)
+                | Inline::Strong(kids)
+                | Inline::Superscript(kids)
+                | Inline::Strikethrough(kids) => inline(kids, text, out),
                 Inline::Link {
                     label: Some(kids), ..
                 } => inline(kids, text, out),

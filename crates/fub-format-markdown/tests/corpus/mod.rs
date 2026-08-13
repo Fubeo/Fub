@@ -64,6 +64,15 @@ pub fn corpus() -> Vec<Caso> {
         // un documento che ne abbia due uguali passerebbe senza aver provato
         // niente.
         caso("due heading omonimi", "## Note\n\nprima\n\n## Note\n\nseconda\n"),
+        // Un'ancora scritta in coda al titolo: era la divergenza
+        // «l'ancora esplicita di un heading non è raggiungibile dall'albero»
+        // (l'id finiva solo nella tabella piatta `anchors` e lo slug generato
+        // occupava il blocco), riparata col campo `explicit_anchor` — l'id
+        // scritto, com'è scritto, che `serialize` riscrive sul file. La
+        // maiuscola non è un ornamento: è ciò che distingue «la forma
+        // canonica» (la chiave di risoluzione) da «l'id esatto» (ciò che
+        // l'utente ha scritto e che il giro deve riportare).
+        caso("heading con ancora esplicita", "## Titolo ^Mio-ID\n"),
         caso("paragrafo", "Un paragrafo qualunque.\n"),
         caso("lista non ordinata", "- a\n- b\n"),
         caso("lista ordinata", "1. a\n2. b\n"),
@@ -140,7 +149,29 @@ pub fn corpus() -> Vec<Caso> {
         ),
         caso("softbreak", "una riga\nun'altra\n"),
         caso("linebreak", "una riga  \nun'altra\n"),
+        // L'apice e il barrato erano fra le [`divergenti`] («non arrivano nel
+        // modello»): il parser li accendeva (estensioni `superscript` e
+        // `strikethrough`) e il modello non aveva dove metterli — finivano nel
+        // catch-all e ne restava solo il testo. Adesso hanno una variante
+        // loro, e stanno qui come ogni altro costrutto.
+        caso("barrato", "~~barrato~~\n"),
+        caso("apice", "testo ^apice^ qui\n"),
         caso("link di riferimento", "[a][rif]\n\n[rif]: nota.md\n"),
+        // Una reference definition non è un paragrafo: comrak la consuma senza
+        // lasciare un nodo, e il parser la recupera dalla sorgente. Se non ci
+        // fosse il recupero, la definizione sparirebbe dal documento alla
+        // prima riscrittura (il serializer non ha nulla da riscrivere).
+        caso("reference definition isolata", "[rif]: nota.md\n"),
+        caso("reference definition con titolo", "[r]: nota.md \"titolo\"\n"),
+        caso(
+            "reference definition e paragrafo misto",
+            "[r]: nota.md\nparagrafo residuo sulla seconda riga\n",
+        ),
+        caso("reference definition dentro una citazione", "> [r]: nota.md\n"),
+        caso(
+            "reference definition adiacenti",
+            "[uno]: a.md\n[due]: b.md \"due\"\n\nil testo che le segue\n",
+        ),
         // --- custom_kind ---
         caso("callout senza titolo", "> [!note]\n> corpo\n"),
         caso("callout con titolo", "> [!warning] Attenzione\n> corpo\n"),
@@ -232,12 +263,6 @@ pub fn corpus() -> Vec<Caso> {
 /// nome qui senza predicato là, o un predicato là senza nome qui, è rosso.
 pub fn divergenti() -> Vec<Caso> {
     vec![
-        caso("il barrato non arriva nel modello", "~~barrato~~\n"),
-        caso("l'apice non arriva nel modello", "testo ^apice^ qui\n"),
-        caso(
-            "l'ancora esplicita di un heading non è raggiungibile dall'albero",
-            "## Titolo ^xyz\n",
-        ),
         caso(
             "uno slug vuoto è un'ancora che il contratto rifiuterebbe",
             "#\n",

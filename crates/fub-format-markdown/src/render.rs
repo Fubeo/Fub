@@ -114,6 +114,26 @@ fn render_block(block: &Block, opts: &RenderOptions, out: &mut String) {
             out.push_str("</blockquote>");
         }
         Block::ThematicBreak { .. } => out.push_str(&format!("<hr{id}>")),
+        Block::ReferenceDefinition {
+            label, url, title, ..
+        } => {
+            // La resa è **visibile** come quella del frontmatter illeggibile:
+            // una definizione è metadata, non prosa, ma un `<div>` vuoto
+            // sarebbe la sparizione muta di una riga che l'utente ha scritto.
+            // Non è un link (`<a>`) e non ha semantica di paragrafo: è un
+            // contenitore con l'etichetta come attributo, e il titolo accanto
+            // alla destinazione, entrambi escapati — dati, non markup.
+            let titolo = title
+                .as_deref()
+                .map(|t| format!(" {}", escape(t)))
+                .unwrap_or_default();
+            out.push_str(&format!(
+                "<div{id} class=\"reference-definition\"{}>{}{}</div>",
+                attr("data-label", label),
+                escape(url),
+                titolo
+            ));
+        }
         Block::Custom {
             custom_kind,
             attrs,
@@ -221,11 +241,28 @@ fn render_inline(inline: &Inline, opts: &RenderOptions, out: &mut String) {
             render_inlines(children, opts, out);
             out.push_str("</em>");
         }
+        // L'apice e il barrato hanno un elemento loro — `<sup>` e `<del>` —
+        // e non collassano in un unico stile: la resa distingue i due
+        // costrutti come li distingue il modello.
+        Inline::Superscript(children) => {
+            out.push_str("<sup>");
+            render_inlines(children, opts, out);
+            out.push_str("</sup>");
+        }
+        Inline::Strikethrough(children) => {
+            out.push_str("<del>");
+            render_inlines(children, opts, out);
+            out.push_str("</del>");
+        }
         Inline::Strong(children) => {
             out.push_str("<strong>");
             render_inlines(children, opts, out);
             out.push_str("</strong>");
         }
+        // Il duro cambia riga davvero; il morbido è uno spazio — la stessa
+        // resa che il browser dà a un a-capo singolo nel testo.
+        Inline::HardBreak => out.push_str("<br />"),
+        Inline::SoftBreak => out.push(' '),
         Inline::Code(s) => {
             out.push_str("<code>");
             out.push_str(&escape(s));
