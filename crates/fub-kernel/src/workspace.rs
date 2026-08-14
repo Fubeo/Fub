@@ -187,10 +187,6 @@ impl Apertura {
             why: why.into(),
         });
     }
-
-    fn ha_scartato(&self, id: &DocId) -> bool {
-        self.indice.contains(id)
-    }
 }
 
 /// **La seconda fase dell'apertura, mentre è in corso** (§15.7): cosa resta da
@@ -324,6 +320,17 @@ pub struct ParsedBatch {
     seen: BTreeMap<DocId, Option<Revision>>,
 }
 
+/// Il risultato di un pezzo di fetta lavorato da un thread: gli stessi campi
+/// di [`ParsedBatch`], ma senza `seen` (che si calcola una volta per tutta la
+/// fetta). Si fondono in [`Workspace::plan_batch`].
+#[derive(Default)]
+struct PlanChunk {
+    letti: Vec<VaultEntry>,
+    ripresi: Vec<(DocId, StoredMeta)>,
+    models: Vec<DocumentModel>,
+    scartati: Vec<(DocId, KernelError)>,
+}
+
 /// Come il `Workspace` tiene aggiornato il grafo dopo una modifica.
 ///
 /// L'incrementale è il percorso normale; il rebuild completo resta disponibile
@@ -427,6 +434,17 @@ const FEED_BATCH: usize = 512;
 /// chi lo guarda: chi disegna una riga di lavoro in corso non deve avere un
 /// ramo per l'apertura.
 pub const INDEX_JOB: &str = "vault.index";
+
+/// Un gancio **prima della scrittura**: ciò che una feature vuole fare con
+/// l'originale un istante prima che venga sovrascritto (0154).
+///
+/// È generico — un id di plugin e una chiusura — perché il kernel non sa cosa
+/// sia una fotografia: sa solo che c'è un momento, fra il parse e il disco, in
+/// cui il contenuto che sta per sparire è ancora leggibile, e che qualcuno può
+/// volerlo guardare. `None` è il default e non è un difetto: la maggior parte
+/// dei montaggi non registra niente.
+pub type BeforeWriteHook =
+    Arc<dyn Fn(&mut dyn HostApi, &DocId) -> std::result::Result<(), PluginError> + Send + Sync>;
 
 pub struct Workspace {
     /// *Il disco, e come ciò che ci sta sopra diventa un modello* (§8.1): il
@@ -594,6 +612,18 @@ pub struct Workspace {
     /// cancellerebbe con un clic esattamente ciò che l'apertura aveva deciso di
     /// non cancellare.
     sospesi_dal_dubbio: BTreeSet<DocId>,
+    /// Il gancio **prima della scrittura** (0154), se chi monta ne ha messo
+    /// uno: l'id del plugin a cui intestare l'host e la chiusura da chiamare
+    /// in [`write_source`](Workspace::write_source) fra il parse e il disco.
+    ///
+    /// `None` è il default e non è un difetto — è la forma di `network` e del
+    /// watcher: il kernel non sa cosa sia una fotografia, sa solo che c'è un
+    /// istante in cui l'originale è ancora leggibile, e chi lo vuole guardare
+    /// lo dichiara qui. Il gancio gira **dentro** la scrittura, sotto il
+    /// prestito esclusivo del workspace, e un suo errore ferma la scrittura:
+    /// sovrascrivere senza che la fotografia sia riuscita sarebbe la finestra
+    /// che questo meccanismo esiste per chiudere.
+    before_write: Option<(String, BeforeWriteHook)>,
 }
 
 impl Workspace {
@@ -707,6 +737,7 @@ impl Workspace {
             drafts,
             doc_data_warnings: Vec::new(),
             sospesi_dal_dubbio: BTreeSet::new(),
+            before_write: None,
         })
     }
 
@@ -1571,6 +1602,17 @@ impl Workspace {
         )
     }
 
+    /// Mette il gancio **prima della scrittura** (0154): l'id del plugin a cui
+    /// intestare l'host e la chiusura da chiamare in
+    /// [`write_source`](Workspace::write_source) fra il parse e il disco.
+    ///
+    /// Un solo gancio, l'ultimo vince: chi monta la fotografia è il montaggio
+    /// del versioning, e non c'è un secondo candidato. `None` (il default)
+    /// disattiva.
+    pub fn set_before_write_hook(&mut self, hook: Option<(String, BeforeWriteHook)>) {
+        self.before_write = hook;
+    }
+
     /// Registra un [`IndexProvider`] sotto un id. Va fatto **prima** di
     /// [`reindex`], che è il momento in cui l'indice riceve il contenuto del
     /// vault e riconcilia ciò che è cambiato mentre non era vivo.
@@ -1771,6 +1813,7 @@ impl Workspace {
     /// quindi la fase che può fallire e la fase che dura sono due fasi diverse.
     /// Chi apre aspetta la prima e non la seconda.
     pub fn scan_vault(&mut self) -> Result<Indicizzazione> {
+        let _fase = tracing::info_span!(target: "fub.apertura", "scan_vault").entered();
         let scanned = self.docs.vault.scan()?;
         self.spazza_i_temporanei(&scanned.temporanei_rimasti_indietro);
         let doc_extensions = self.docs.registry.all_extensions();
@@ -1893,10 +1936,79 @@ impl Workspace {
     /// nella 0119 lo diceva `ExternalSync::batch`.
     pub fn plan_batch(&self, work: &mut Indicizzazione) -> ParsedBatch {
         let fetta = work.prossima_fetta();
-        let mut prepared = ParsedBatch::default();
         if fetta.is_empty() {
-            return prepared;
+            return ParsedBatch::default();
         }
+
+        // Lo span copre tutto il lavoro parallelo della fetta, `thread::scope`
+        // compreso: è ciò che il banco dell'apertura legge per vedere se le
+        // fette scalano davvero (§25.3).
+        let _fase = tracing::info_span!(target: "fub.apertura", "plan_batch").entered();
+
+        // L'impronta che l'anagrafe dà a ogni voce **adesso**: è ciò che il
+        // piano si porta dietro per accorgersi di essere invecchiato (0119).
+        // Si calcola una volta per tutta la fetta, prima del lavoro parallelo.
+        let seen: BTreeMap<DocId, Option<Revision>> = fetta
+            .iter()
+            .map(|e| (e.id.clone(), self.entry_fingerprint(&e.id)))
+            .collect();
+
+        // La fetta si lavora in parallelo quando ci sono abbastanza documenti
+        // da ripagare i thread: su un vault da 30k file la prima apertura
+        // legge e parsa ogni documento, e farlo in un thread solo la rende
+        // seriale. `thread::scope` presta `&self` ai figli — `docs`,
+        // `entry_store` e `indexes` sono `Sync` — e li aspetta prima di
+        // restituire. Gli handle si raccolgono **tutti** prima di joinare:
+        // `map(spawn).map(join)` è pigro, e joinerebbe un thread alla volta.
+        let n = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .clamp(1, 8);
+        let docs = &self.docs;
+        let store = &self.entry_store;
+        let indexes = &self.indexes;
+
+        let chunks: Vec<PlanChunk> = if n > 1 && fetta.len() > n {
+            let size = (fetta.len() + n - 1) / n;
+            std::thread::scope(|s| {
+                let handles: Vec<_> = fetta
+                    .chunks(size)
+                    .map(|c| {
+                        let c = c.to_vec();
+                        s.spawn(move || Self::plan_one_chunk(docs, store, indexes, c))
+                    })
+                    .collect();
+                handles.into_iter().map(|h| h.join().unwrap()).collect()
+            })
+        } else {
+            vec![Self::plan_one_chunk(docs, store, indexes, fetta)]
+        };
+
+        let mut prepared = ParsedBatch {
+            seen,
+            ..Default::default()
+        };
+        for c in chunks {
+            prepared.letti.extend(c.letti);
+            prepared.models.extend(c.models);
+            prepared.ripresi.extend(c.ripresi);
+            for (id, why) in c.scartati {
+                work.apertura.scarta(id, why);
+            }
+        }
+        prepared
+    }
+
+    /// Il lavoro di un pezzo di fetta: lettura, impronta, domanda agli indici,
+    /// parse. Ogni pezzo è indipendente e può girare in un `thread::scope`.
+    fn plan_one_chunk(
+        docs: &DocumentStore,
+        store: &EntryStore,
+        indexes: &Indexes,
+        entries: Vec<VaultEntry>,
+    ) -> PlanChunk {
+        let mut out = PlanChunk::default();
+        let mut scartati_idx = BTreeSet::new();
 
         // Ciò che non si sa lo si legge, e leggendolo se ne prende l'impronta:
         // dopo un `git checkout` che ha ritimbrato mille file senza cambiarne
@@ -1909,15 +2021,9 @@ impl Workspace {
         // fallirebbe, e la sua impronta si prende sui byte — che per una
         // sorgente di testo è lo stesso numero di prima.
         let mut sources: BTreeMap<DocId, DocumentSource> = BTreeMap::new();
-        prepared.letti.reserve(fetta.len());
-        for mut entry in fetta {
-            // L'impronta che l'anagrafe dà a questa voce **adesso**: è ciò che
-            // il piano si porta dietro per accorgersi di essere invecchiato.
-            prepared
-                .seen
-                .insert(entry.id.clone(), self.entry_fingerprint(&entry.id));
+        for mut entry in entries {
             if entry.fingerprint.is_none() {
-                match self.docs.source_from_disk(&entry.id) {
+                match docs.source_from_disk(&entry.id) {
                     Ok(source) => {
                         entry.fingerprint = Some(Revision::of_bytes(source.bytes()));
                         sources.insert(entry.id.clone(), source);
@@ -1926,10 +2032,13 @@ impl Workspace {
                     // e non si solleva. I guasti si emettono in
                     // `finish_index`, perché `report_trouble` vuole `&mut
                     // self` e qui il prestito è già preso.
-                    Err(why) => work.apertura.scarta(entry.id.clone(), why),
+                    Err(why) => {
+                        scartati_idx.insert(entry.id.clone());
+                        out.scartati.push((entry.id.clone(), why));
+                    }
                 }
             }
-            prepared.letti.push(entry);
+            out.letti.push(entry);
         }
 
         // **La domanda agli indici è per fetta**, come lo è l'alimentazione. Un
@@ -1937,40 +2046,42 @@ impl Workspace {
         // risposta perché gliela si chiede in dieci volte; chiederla una volta
         // sola vorrebbe dire tenere in mano l'elenco intero prima di alimentare
         // il primo documento, che è esattamente ciò che questa voce toglie.
-        let already = self.indexes.up_to_date(&prepared.letti);
+        //
+        // Per fetta di chunk: ogni thread chiede per le proprie voci, e il
+        // risultato è lo stesso — la domanda è per documento.
+        let already = indexes.up_to_date(&out.letti);
 
-        for entry in &prepared.letti {
-            if work.apertura.ha_scartato(&entry.id) {
+        for entry in &out.letti {
+            if scartati_idx.contains(&entry.id) {
                 continue;
             }
-            let remembered = self
-                .entry_store
+            let remembered = store
                 .known(&entry.id)
                 .filter(|known| known.fingerprint == entry.fingerprint)
                 .and_then(|known| known.meta.clone());
             match remembered {
                 Some(meta) if already.contains(&entry.id) => {
-                    prepared.ripresi.push((entry.id.clone(), meta))
+                    out.ripresi.push((entry.id.clone(), meta))
                 }
                 _ => {
                     let source = match sources.remove(&entry.id) {
                         Some(source) => source,
-                        None => match self.docs.source_from_disk(&entry.id) {
+                        None => match docs.source_from_disk(&entry.id) {
                             Ok(source) => source,
                             Err(why) => {
-                                work.apertura.scarta(entry.id.clone(), why);
+                                out.scartati.push((entry.id.clone(), why));
                                 continue;
                             }
                         },
                     };
-                    match self.docs.parse_source(&entry.id, source) {
-                        Ok(model) => prepared.models.push(model),
-                        Err(why) => work.apertura.scarta(entry.id.clone(), why),
+                    match docs.parse_source(&entry.id, source) {
+                        Ok(model) => out.models.push(model),
+                        Err(why) => out.scartati.push((entry.id.clone(), why)),
                     }
                 }
             }
         }
-        prepared
+        out
     }
 
     /// L'applicazione di una fetta, con il lavoro di lettura **già fatto** da
@@ -2056,6 +2167,7 @@ impl Workspace {
     /// alimentato è buono, e buttarlo perché non è tutto vorrebbe dire che
     /// annullare costa più che non aver cominciato.
     pub fn finish_index(&mut self, work: Indicizzazione) -> Apertura {
+        let _fase = tracing::info_span!(target: "fub.apertura", "finish_index").entered();
         // L'apertura ricostruisce il grafo in blocco anche in modalità
         // incrementale: gli `upsert` uno per uno l'hanno già costruito, ma la
         // risoluzione dei wikilink dipende dall'insieme intero (un alias
@@ -2424,6 +2536,28 @@ impl Workspace {
         // rispetto a modelli/grafo/indici — e il chiamante riceverebbe `Err`
         // pur avendo scritto.
         let model = self.docs.parse(id, source)?;
+        // Il gancio **prima della scrittura** (0154): fra il parse e il disco
+        // l'originale è ancora leggibile, e chi ha registrato una chiusura
+        // (la fotografia del versioning) la vuole guardare in questo istante.
+        // Un suo errore ferma la scrittura: sovrascrivere senza che la
+        // fotografia sia riuscita sarebbe la finestra che il meccanismo
+        // esiste per chiudere. L'host è intestato al plugin che ha registrato
+        // il gancio, in modalità `Apply` — e non è `with_host`, che in fondo
+        // drenerebbe la coda delle scritture mentre siamo dentro una scrittura.
+        if let Some((plugin, hook)) = &self.before_write {
+            let plugin = plugin.clone();
+            let hook = hook.clone();
+            let mut host = self.host_for(&plugin, InvokeMode::Apply);
+            if let Err(e) = hook(&mut host, id) {
+                return Err(match e {
+                    PluginError::Conflict(_) => KernelError::Stale(id.to_string()),
+                    other => KernelError::BadEdit {
+                        doc: id.to_string(),
+                        why: other.to_string(),
+                    },
+                });
+            }
+        }
         // Dimensione e data arrivano dalla scrittura stessa: sono ciò che i byte
         // appena posati dicono di sé, e ripeterle al disco con una `stat` era il
         // difetto 0179.
@@ -6653,6 +6787,7 @@ impl Workspace {
         if roots.is_empty() {
             return Ok(0);
         }
+        let _fase = tracing::info_span!(target: "fub.apertura", "collect_doc_data").entered();
         let cestinate = self.trashed_originals();
         let metas = &self.indexes.core.metas;
         // Ciò che il ricongiungimento ha messo in dubbio non si raccoglie: è la

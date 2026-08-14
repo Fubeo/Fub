@@ -545,6 +545,8 @@ impl Host {
         }
         let root = canonical(root)?;
 
+        let _fase = tracing::info_span!(target: "fub.apertura", "open").entered();
+
         let gia_aperta = {
             let sessions = self.sessions.read()?;
             sessions.open.get(&root).map(info_of).transpose()?
@@ -637,15 +639,6 @@ impl Host {
             work,
             unread: unread.clone(),
             fine: Arc::clone(&indicizzato),
-            #[cfg(feature = "versioning")]
-            fotografia: versions.as_ref().map(|store| {
-                let handler = fub_features::VersioningHandler::new(store.clone());
-                Box::new(move |ws: &mut Workspace| {
-                    ws.with_host(VERSIONING_ID, |host| {
-                        handler.first_snapshot_of_the_vault(host)
-                    })
-                }) as crate::runner::PrimaFotografia
-            }),
         };
 
         let workspace = Custodia::new("il vault aperto", ws);
