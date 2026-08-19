@@ -115,11 +115,14 @@ shell vera in tutte e due le luci e confronta con le baseline in repo. Del banco
 qui sopra c'è solo il contrasto reso: il **confronto a pixel** non sta né nel
 ciclo né in CI, e non è una dimenticanza.
 
-Un browser pinnato garantisce lo stesso motore, non gli stessi caratteri: la
-scala che la shell chiede si risolve nel carattere di sistema, che è diverso su
-sistemi diversi e diverso anche fra due Linux. Le baseline sono quindi scattate
-su una macchina sola, e il confronto è un cancello **locale** — finché la §31.3
-non porta i caratteri dentro l'applicazione, e allora la riga si sposta.
+Un browser pinnato garantisce lo stesso motore: prima della
+[§31.3](roadmap/31-da-dove-viene-cio-che-si-vede.md#313-la-voce-del-tema-i-caratteri)
+non garantiva anche gli stessi caratteri, perché la scala che la shell
+chiedeva si risolveva nel carattere di sistema. La 0168 ha portato i tre
+caratteri in bundle, ma il cancello resta **locale** lo stesso: le baseline in
+repo sono scattate su una macchina che Playwright segnala come non
+supportata, non sul runner `ubuntu-latest` di CI, e nessuno ha ancora
+verificato da lì che il rendering coincida byte per byte.
 
 Chi tocca il tema lo lancia a mano, e guarda il foglio di contatto:
 
@@ -134,6 +137,30 @@ Il foglio di contatto — le due luci affiancate, scena per scena — esce in
 `frontend/banco/.uscita/foglio-di-contatto.html` a ogni corsa. È il cancello
 umano di ogni tappa della seduta, ed è scritto qui perché non resti l'abitudine
 di una persona sola.
+
+### I due fogli del tema sono generati
+
+Dalla [§31.2](roadmap/31-da-dove-viene-cio-che-si-vede.md) i colori dei due
+fogli non si scelgono: si **ricavano**. La sorgente è
+`frontend/src/theme/serie/ricetta.ts` — dichiara di ogni ruolo la tinta, il
+croma, sopra cosa sta e quanto contrasto vuole reggere — e i due
+`foglio-*.css` sono un derivato, con scritto in testa che lo sono.
+
+```bash
+# dentro frontend/
+npm run tema:genera      # riscrive i due fogli dalla ricetta
+npm run tema:verifica    # dice se su disco c'è ciò che la ricetta produce
+```
+
+Nessuno dei due sta nel ciclo locale, e non è una dimenticanza: la verifica la
+fa già `npm test`, che confronta i due file **byte per byte** con ciò che la
+ricetta produce (`src/theme/ricetta.test.ts`). `tema:verifica` è la stessa
+domanda fatta senza avviare vitest, e serve a chi sta lavorando sulla ricetta;
+`tema:genera` è un gesto, non un verdetto.
+
+Un esadecimale ritoccato a mano in un foglio sparisce alla prima rigenerazione,
+e fino ad allora dice il falso sulla ricetta. È la ragione per cui il presidio
+esiste, ed è lo stesso schema dei `*.generated.ts`.
 
 
 I fuzzer del §17.1 girano **dentro** `cargo test --workspace`, con seme fisso.
