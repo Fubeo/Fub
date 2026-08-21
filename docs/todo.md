@@ -67,7 +67,7 @@ Sono uscite 169 voci:
   29 aveva deciso senza deciderlo (due). La [seduta
   31](roadmap/31-da-dove-viene-cio-che-si-vede.md) misura il **primo esemplare**
   contro l'architettura che lo porta, e chiede da dove venga ciascuna delle cose
-  che si vedono (nove, quattro chiuse).
+  che si vedono (nove, cinque chiuse).
 
 Centosessantadue voci sono chiuse. I loro verbali stanno in
 [decisions/](decisions/README.md).
