@@ -1,9 +1,5 @@
 # Plugin nativi vs Plugin WebAssembly
 
-Per chi è: studenti che vogliono capire la differenza tra un plugin integrato nel codice (nativo) e un plugin esterno compilato in WebAssembly (WASM).
-
----
-
 ## Le due modalità di estensione
 
 In Fub esistono due modi per implementare un plugin:
@@ -47,5 +43,5 @@ La caratteristica più importante dell'architettura di Fub è che **il kernel no
 
 ## Se vuoi il dettaglio
 
-- Guarda [`docs/04-plugin/02-il-varco-hostapi.md`](file:///home/utente/Files/Progetti/Fub/docs/04-plugin/02-il-varco-hostapi.md) per capire come i plugin comunicano con il sistema.
-- Guarda [`docs/04-plugin/03-i-permessi.md`](file:///home/utente/Files/Progetti/Fub/docs/04-plugin/03-i-permessi.md) per il sistema di permessi e sicurezza.
+- Guarda [`docs/04-plugin/02-il-varco-hostapi.md`](./02-il-varco-hostapi.md) per capire come i plugin comunicano con il sistema.
+- Guarda [`docs/04-plugin/03-i-permessi.md`](./03-i-permessi.md) per il sistema di permessi e sicurezza.

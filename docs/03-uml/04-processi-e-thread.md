@@ -1,9 +1,5 @@
 # Processi e thread a runtime
 
-Per chi è: studenti che vogliono capire come è organizzata la memoria, quali processi sono in esecuzione e quanti thread lavorano mentre Fub è aperto.
-
----
-
 ## Struttura dell'esecuzione
 
 Fub gira come **un unico processo** di sistema operativo, all'interno del quale convivono l'interfaccia grafica (la webview di Tauri) e i vari thread di lavoro in Rust.
@@ -60,6 +56,6 @@ flowchart TB
 
 ## Se vuoi il dettaglio
 
-- Guarda [`crates/fub-host/src/session.rs`](file:///home/utente/Files/Progetti/Fub/crates/fub-host/src/session.rs) per la struttura `VaultSession`.
-- Guarda [`crates/fub-host/src/custodia.rs`](file:///home/utente/Files/Progetti/Fub/crates/fub-host/src/custodia.rs) per il meccanismo di protezione concorrente.
-- Guarda [`crates/fub-host/src/bridge.rs`](file:///home/utente/Files/Progetti/Fub/crates/fub-host/src/bridge.rs) per il funzionamento del ponte eventi.
+- Guarda [`crates/fub-host/src/session.rs`](../../crates/fub-host/src/session.rs) per la struttura `VaultSession`.
+- Guarda [`crates/fub-host/src/custody.rs`](../../crates/fub-host/src/custody.rs) per i dettagli sulla gestione della concorrenza protetta.
+- Guarda [`crates/fub-host/src/bridge.rs`](../../crates/fub-host/src/bridge.rs) per il funzionamento del ponte eventi.

@@ -1,9 +1,5 @@
 # I file dell'utente: Note, Formato e Convenzioni
 
-Per chi è: studenti e sviluppatori che vogliono comprendere come sono strutturati i file `.md` all'interno di un vault Fub.
-
----
-
 ## Struttura di una nota tipica
 
 Un file di note in Fub è un file di testo normale con estensione `.md` codificato in **UTF-8**. Segue lo standard GitHub Flavored Markdown (GFM) arricchito con le convenzioni più diffuse (come quelle di Obsidian).
@@ -52,5 +48,5 @@ Fub rispetta scrupolosamente i file dell'utente:
 
 ## Se vuoi il dettaglio
 
-- Guarda [`crates/fub-format-markdown/src/parse.rs`](file:///home/utente/Files/Progetti/Fub/crates/fub-format-markdown/src/parse.rs) per vedere come il parser analizza i wikilink e il frontmatter.
-- Guarda [`docs/05-disco/02-cartella-fub.md`](file:///home/utente/Files/Progetti/Fub/docs/05-disco/02-cartella-fub.md) per scoprire come Fub gestisce i propri file ausiliari.
+- Guarda [`crates/fub-format-markdown/src/parse.rs`](../../crates/fub-format-markdown/src/parse.rs) per vedere come il parser analizza i wikilink e il frontmatter.
+- Guarda [`docs/05-disco/02-cartella-fub.md`](./02-cartella-fub.md) per scoprire come Fub gestisce i propri file ausiliari.

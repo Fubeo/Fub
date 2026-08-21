@@ -1,9 +1,5 @@
 # Componenti e dipendenze del workspace
 
-Per chi è: studenti che vogliono vedere come sono collegati tra loro i diversi moduli di Fub e verificare quali librerie possono importarsi a vicenda.
-
----
-
 ## Il grafo delle dipendenze
 
 Il diagramma seguente mostra tutti i crate Rust presenti nel workspace e le relazioni tra di essi.
@@ -72,5 +68,5 @@ flowchart TD
 
 ## Se vuoi il dettaglio
 
-- Guarda [`crates/fub-abi/tests/dependency_invariant.rs`](file:///home/utente/Files/Progetti/Fub/crates/fub-abi/tests/dependency_invariant.rs) per il test automatico che verifica la fedeltà di questo diagramma.
-- Guarda la cartella [`docs/02-componenti/`](file:///home/utente/Files/Progetti/Fub/docs/02-componenti/) per la spiegazione dettagliata di ciascun crate.
+- Guarda [`crates/fub-abi/tests/dependency_invariant.rs`](../../crates/fub-abi/tests/dependency_invariant.rs) per il test automatico che verifica la fedeltà di questo diagramma.
+- Guarda la panoramica in [`docs/02-componenti/01-panoramica.md`](../02-componenti/01-panoramica.md) per la spiegazione dettagliata di ciascun crate.

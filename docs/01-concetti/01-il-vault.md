@@ -1,9 +1,5 @@
 # Il Vault: una cartella di note sul tuo disco
 
-Per chi è: studenti delle superiori che vogliono capire come Fub organizza i file delle note.
-
----
-
 ## L'analogia: la cartellina con i fogli
 
 Immagina di avere una cartellina trasparente con tanti fogli a quadretti. Su ogni foglio scrivi una lezione diversa, e su un foglio puoi scrivere una freccia che rimanda a un altro foglio (come `[[Geografia - I Fiumi]]`).
@@ -38,5 +34,5 @@ flowchart TB
 
 ## Se vuoi il dettaglio
 
-- Guarda [`docs/05-disco/01-note-utente.md`](file:///home/utente/Files/Progetti/Fub/docs/05-disco/01-note-utente.md) per scoprire i dettagli tecnici del formato delle note.
-- Guarda [`docs/05-disco/02-la-cartella-fub.md`](file:///home/utente/Files/Progetti/Fub/docs/05-disco/02-la-cartella-fub.md) per la struttura della cartella `.fub/`.
+- Guarda [`docs/05-disco/01-note-utente.md`](../05-disco/01-note-utente.md) per scoprire i dettagli tecnici del formato delle note.
+- Guarda [`docs/05-disco/02-cartella-fub.md`](../05-disco/02-cartella-fub.md) per la struttura della cartella `.fub/`.
