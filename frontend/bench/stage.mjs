@@ -76,7 +76,7 @@ export const OUTPUT = here("./.output");
 export async function openStage({ quiet = true } = {}) {
   const server = await createServer({
     configFile: here("../vite.bench.config.ts"),
-    logLevel: silenzioso ? "warn" : "info",
+    logLevel: quiet ? "warn" : "info",
   });
   await server.listen();
   const base = `http://localhost:${server.config.server.port}`;
