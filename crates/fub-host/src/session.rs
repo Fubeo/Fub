@@ -371,6 +371,19 @@ fn with_the_schema(machine: Arc<MachineSettings>) -> Arc<MachineSettings> {
     machine
 }
 
+/// Esegue una lettura del versioning con il prestito condiviso del workspace.
+///
+/// È un seam privato, così il percorso lock-sensitive di [`Host::read_version`]
+/// resta verificabile senza esporre un'API solo ai test.
+#[cfg(feature = "versioning")]
+fn with_read_version_host<R>(
+    workspace: &Custody<Workspace>,
+    f: impl FnOnce(&dyn fub_abi::traits::ReadApi) -> R,
+) -> Result<R, PluginError> {
+    let workspace = workspace.read()?;
+    Ok(workspace.with_read_host(VERSIONING_ID, f))
+}
+
 impl Host {
     /// Un host col rilevatore di default e nessun ponte eventi.
     ///
@@ -563,7 +576,7 @@ impl Host {
     }
 
     /// Il montaggio vero e proprio, che è la via lunga di [`open`](Host::open):
-    /// monta, prepara il subscriber temporaneo, avvia il rilevatore, scansiona,
+    /// monta, prende il lock di apertura, avvia il rilevatore, scansiona,
     /// registra il subscriber live, accende il ponte e avvia il pool, e
     /// mette la sessione nella mappa. **Non decide chi è corrente**: quello lo
     /// fa chi l'ha chiamata, con la stessa riga che lo fa per un vault che era
@@ -608,37 +621,18 @@ impl Host {
 
         let workspace = Custody::new("il vault aperto", ws);
 
-        // Un subscriber temporaneo si iscrive **prima del rilevatore e della
-        // scansione**. Non ha un sink: serve solo a tenere vivo il conto del bus
-        // finché il subscriber live può nascere sotto lo stesso write-lock della
-        // prima fase.
-        let temporary = if self.sink.is_some() {
-            let ws = workspace.read()?;
-            Some(ws.bus().subscribe())
-        } else {
-            None
-        };
-
-        // Il rilevatore si avvia **prima della scansione**: ogni cambiamento
-        // caduto prima è visto dalla scansione, e ogni cambiamento caduto durante
-        // o dopo entra nella coda del debouncer del rilevatore. La finestra fra
-        // scansione e watcher non esiste più per costruzione, eliminando la
-        // seconda camminata sincrona del disco (`catch_up`).
-        let watching = workspace.read()?.watch_flag();
-        let watcher = self
-            .watcher
-            .start(&root, workspace.clone(), watching)
-            .map_err(|and| PluginError::Io(and.into()))?;
-
-        // **La prima fase, e solo quella** (§15.7): si guarda cosa c'è, e da
-        // qui il vault è utilizzabile. Il `?` che resta riguarda il vault
-        // intero — la scansione — e non i suoi documenti: quelli che non si
-        // leggono diventano scarti, e li raccoglie la seconda fase.
-        let (work, index_job, work_total, live) = {
-            // La scansione, il subscriber live e JobStarted sono una sola
-            // sezione: un batch del watcher che attende qui non può precedere
-            // il live subscriber, e VaultOpened resta solo sul temporaneo.
+        // Il rilevatore parte **sotto il write-lock di apertura**. Una factory
+        // può quindi avviare un thread che tenta subito una lettura: quel
+        // thread resta fermo finché scansione, subscriber live e JobStarted
+        // non sono tutti installati. `WatcherFactory::start` non deve dunque
+        // prendere sincronicamente questo lock, ma solo avviare il rilevatore.
+        let (work, index_job, work_total, live, watcher) = {
             let mut ws = workspace.write()?;
+            let watching = ws.watch_flag();
+            let watcher = self
+                .watcher
+                .start(&root, workspace.clone(), watching)
+                .map_err(|and| PluginError::Io(and.into()))?;
             let work = ws.scan_vault().map_err(PluginError::from)?;
             let work_total = work.total();
             let live = if self.sink.is_some() {
@@ -647,10 +641,9 @@ impl Host {
                 None
             };
             let index_job = ws.begin_index_job();
-            (work, index_job, work_total, live)
+            (work, index_job, work_total, live, watcher)
         };
 
-        drop(temporary);
         if let (Some(sink), Some(live)) = (&self.sink, live) {
             crate::bridge::spawn(live, sink.clone());
         }
@@ -1608,8 +1601,7 @@ impl Host {
     ) -> Result<String, PluginError> {
         let store = self.versions(vault)?;
         let ws = self.workspace(vault)?;
-        let ws = ws.read()?;
-        ws.with_read_host(VERSIONING_ID, |host| store.read(id, ts, host))
+        with_read_version_host(&ws, |host| store.read(id, ts, host))?
     }
 
     /// Ripristina una versione riscrivendo il documento (D8): passa da parse,
@@ -1771,4 +1763,57 @@ fn root_forms(root: &Utf8Path) -> Vec<Utf8PathBuf> {
 /// questa riga sarebbe una seconda idea di cosa sia un id accettabile.
 pub fn doc_id(raw: &str) -> Result<DocId, PluginError> {
     fub_kernel::valid_doc_id(raw).map_err(PluginError::from)
+}
+
+#[cfg(all(test, feature = "versioning"))]
+mod tests {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use camino::Utf8PathBuf;
+    use fub_kernel::FormatRegistry;
+
+    use super::*;
+
+    #[test]
+    fn read_version_host_takes_a_shared_workspace_borrow() {
+        let dir = match tempfile::tempdir() {
+            Ok(dir) => dir,
+            Err(error) => panic!("tempdir: {error}"),
+        };
+        let root = match Utf8PathBuf::from_path_buf(dir.path().to_path_buf()) {
+            Ok(root) => root,
+            Err(path) => panic!("path is not utf8: {path:?}"),
+        };
+        let registry = FormatRegistry::new();
+        let workspace = match Workspace::new(&root, registry) {
+            Ok(workspace) => workspace,
+            Err(error) => panic!("workspace opens: {error}"),
+        };
+        let mut workspace = workspace;
+        if let Err(error) = workspace.register_core_feature(VERSIONING_ID, "Versioning") {
+            panic!("versioning registers: {error}");
+        }
+        let workspace = Custody::new("test workspace", workspace);
+        let inside = match workspace.read() {
+            Ok(inside) => inside,
+            Err(error) => panic!("workspace is not poisoned: {error}"),
+        };
+        let (send, receive) = mpsc::channel();
+        let worker_workspace = workspace.clone();
+        let worker = std::thread::spawn(move || {
+            let result = with_read_version_host(&worker_workspace, |_| ());
+            let _ = send.send(result);
+        });
+
+        let result = match receive.recv_timeout(Duration::from_secs(1)) {
+            Ok(result) => result,
+            Err(error) => panic!("a shared reader is blocked by another shared reader: {error}"),
+        };
+        drop(inside);
+        if let Err(error) = worker.join() {
+            panic!("reader thread panicked: {error:?}");
+        }
+        assert!(result.is_ok(), "read host is unavailable: {result:?}");
+    }
 }
