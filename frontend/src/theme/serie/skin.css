@@ -26,7 +26,7 @@
 /* La pagina e il suo fondo. Margini e altezza sono della struttura
    (`theme/struttura.css`); qui è la luce. */
 html, body, .app {
-  background: var(--bg);
+  background: var(--elevation-base-surface);
   color: var(--text);
 }
 
@@ -121,6 +121,23 @@ button.primary:active,
   background: var(--danger-wash);
   color: var(--danger);
 }
+
+/* I cinque piani nel catalogo del banco: stessa anatomia, tre token per riga. */
+.elevation-paper,
+.elevation-base,
+.elevation-chrome,
+.elevation-floating,
+.elevation-dialog {
+  min-height: var(--space-10);
+  padding: var(--space-4);
+  border: 1px solid;
+  border-radius: var(--radius-md);
+}
+.elevation-paper { background: var(--elevation-paper-surface); border-color: var(--elevation-paper-border); box-shadow: var(--elevation-paper-shadow); }
+.elevation-base { background: var(--elevation-base-surface); border-color: var(--elevation-base-border); box-shadow: var(--elevation-base-shadow); }
+.elevation-chrome { background: var(--elevation-chrome-surface); border-color: var(--elevation-chrome-border); box-shadow: var(--elevation-chrome-shadow); }
+.elevation-floating { background: var(--elevation-floating-surface); border-color: var(--elevation-floating-border); box-shadow: var(--elevation-floating-shadow); }
+.elevation-dialog { background: var(--elevation-dialog-surface); border-color: var(--elevation-dialog-border); box-shadow: var(--elevation-dialog-shadow); }
 
 /* ── skin/panels.css ────────────────────────────────────────────────────── */
 
@@ -966,11 +983,10 @@ progress::-moz-progress-bar {
   z-index: var(--z-menu);
   min-width: 140px;
   padding: var(--space-2);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
+  background: var(--elevation-floating-surface);
+  border: 1px solid var(--elevation-floating-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  animation: fub-enter-rise-sm var(--duration-med) var(--ease-out);
+  box-shadow: var(--elevation-floating-shadow);
 }
 .context-menu button {
   display: block;
@@ -1194,7 +1210,6 @@ progress::-moz-progress-bar {
   align-items: flex-start;
   padding-top: 12vh;
   background: var(--scrim);
-  animation: fub-enter-fade var(--duration-slow) var(--ease-out);
 }
 
 .modale .palette-box {
@@ -1204,12 +1219,11 @@ progress::-moz-progress-bar {
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-5);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
+  background: var(--elevation-dialog-surface);
+  border: 1px solid var(--elevation-dialog-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--elevation-dialog-shadow);
   overflow: auto;
-  animation: fub-enter-rise var(--duration-slow) var(--ease-out);
 }
 
 .modale input,
@@ -1877,12 +1891,11 @@ progress::-moz-progress-bar {
   z-index: var(--z-dialog);
   overflow-y: auto;
   padding: var(--space-3) var(--space-7) var(--space-7);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
+  background: var(--elevation-dialog-surface);
+  border: 1px solid var(--elevation-dialog-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--elevation-dialog-shadow);
   font-size: var(--text-base);
-  animation: fub-enter-rise var(--duration-slow) var(--ease-out);
 }
 
 /* L'unica cosa che le schede hanno di proprio è quanto stanno lontane dal
@@ -1996,9 +2009,10 @@ progress::-moz-progress-bar {
    che ridiceva il fondo — perché l'id nominava l'unico esemplare e la classe
    la specie: la specie basta. */
 .titlebar {
-  background: var(--bg-chrome);
-  border-bottom: 1px solid var(--border);
+  background: var(--elevation-chrome-surface);
+  border-bottom: 1px solid var(--elevation-chrome-border);
   border-radius: 0;
+  box-shadow: var(--elevation-chrome-shadow);
 }
 
 .win-ctrl {
@@ -2031,9 +2045,9 @@ progress::-moz-progress-bar {
 .rail {
   gap: var(--space-1);
   padding: var(--space-2) 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--elevation-chrome-border);
   border-bottom: none;
-  background: var(--bg-chrome);
+  background: var(--elevation-chrome-surface);
 }
 
 /* I tab dell'inspector: la tablist compatta in cima a `#right-pane`
@@ -2042,8 +2056,8 @@ progress::-moz-progress-bar {
   display: flex;
   align-items: center;
   gap: 0;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--elevation-chrome-border);
+  background: var(--elevation-chrome-surface);
   flex-shrink: 0;
   overflow-x: auto;
 }
@@ -2222,23 +2236,70 @@ progress::-moz-progress-bar {
 /* ── skin/motion.css ────────────────────────────────────────────────────── */
 
 /* --- il moto della scocca -------------------------------------------------
-   Si anima ciò che appare — una modale, un menu, un toast — non ciò che
-   sta. Solo l'ingresso: `[hidden]` in struttura spegne il display, e una
-   chiusura animata sarebbe una gara col `!important`. Transform e opacity,
-   mai geometria. `prefers-reduced-motion` lo fa la struttura, non si
-   duplica. Tre keyframe, tre durate, tre curve: tutto speso. */
+   Gli stati li possiede `ui/motion.ts`: lo stesso attributo governa entrata,
+   uscita, riannodamento e puntatore. View Transitions può avvolgere la
+   mutazione, ma questi keyframe restano il fallback completo. Transform e
+   opacity, mai geometria. Il moto ridotto resta un pavimento della struttura. */
 
 @keyframes fub-enter-fade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes fub-exit-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 @keyframes fub-enter-rise {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(var(--space-4)); }
   to { opacity: 1; transform: translateY(0); }
 }
+@keyframes fub-exit-rise {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(var(--space-4)); }
+}
 @keyframes fub-enter-rise-sm {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(var(--space-2)); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fub-exit-rise-sm {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(var(--space-2)); }
+}
+
+[data-shell-motion="pre-enter"],
+[data-shell-motion="exit"] {
+  pointer-events: none !important;
+}
+
+[data-shell-motion="pre-enter"] {
+  opacity: 0;
+}
+
+.modale[data-shell-motion="enter"] {
+  animation: fub-enter-fade var(--duration-slow) var(--ease-out);
+}
+.modale[data-shell-motion="exit"] {
+  animation: fub-exit-fade var(--duration-med) var(--ease-in);
+}
+.modale[data-shell-motion="enter"] .palette-box {
+  animation: fub-enter-rise var(--duration-slow) var(--ease-out);
+}
+.modale[data-shell-motion="exit"] .palette-box {
+  animation: fub-exit-rise var(--duration-med) var(--ease-in);
+}
+.settings-panel[data-shell-motion="enter"],
+.icon-picker[data-shell-motion="enter"] {
+  animation: fub-enter-rise var(--duration-slow) var(--ease-out);
+}
+.settings-panel[data-shell-motion="exit"],
+.icon-picker[data-shell-motion="exit"] {
+  animation: fub-exit-rise var(--duration-med) var(--ease-in);
+}
+.context-menu[data-shell-motion="enter"] {
+  animation: fub-enter-rise-sm var(--duration-med) var(--ease-out);
+}
+.context-menu[data-shell-motion="exit"] {
+  animation: fub-exit-rise-sm var(--duration-fast) var(--ease-in);
 }
 
 /* Il moto è della scocca, mai del foglio. La scrittura sta ferma. */

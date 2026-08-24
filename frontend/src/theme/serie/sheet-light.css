@@ -1,6 +1,6 @@
 /*
- * Il foglio del tema di serie, nella luce chiara: il gemello di
- * `sheet-dark.css` (§29.1, generato dalla ricetta della §31.2)
+ * Il foglio del tema di serie, nella luce chiara: il gemello dello scuro.
+ * Soglie normali WCAG AA (§31.2).
  *
  * FILE GENERATO — non modificare a mano.
  *
@@ -126,6 +126,28 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.3, 0, 1, 1);
+
+  /* --- l'elevazione: dalla carta al dialogo ------------------------------ */
+
+  /* Cinque piani. In luce scura la superficie sale e l'ombra non finge di
+     staccare dal nero; in luce chiara la superficie resta quieta e cresce
+     l'ombra. Il filetto appartiene alla stessa riga, non a un componente. */
+
+  --elevation-paper-surface: #ffffff;
+  --elevation-paper-border: #ffffff;
+  --elevation-paper-shadow: none;
+  --elevation-base-surface: #fafafb;
+  --elevation-base-border: #f5f5f7;
+  --elevation-base-shadow: 0 1px 2px rgb(20 20 40 / 4%);
+  --elevation-chrome-surface: #fafafb;
+  --elevation-chrome-border: #f1f1f3;
+  --elevation-chrome-shadow: 0 2px 6px rgb(20 20 40 / 7%);
+  --elevation-floating-surface: #fafafb;
+  --elevation-floating-border: #e7e7ec;
+  --elevation-floating-shadow: 0 6px 18px rgb(20 20 40 / 12%);
+  --elevation-dialog-surface: #fafafb;
+  --elevation-dialog-border: #dedee4;
+  --elevation-dialog-shadow: 0 12px 32px rgb(20 20 40 / 18%);
 
   /* --- le superfici: la scala, dalla carta in su ------------------------- */
 
@@ -271,16 +293,15 @@
 
   /* --- i veli e le ombre ------------------------------------------------- */
 
-  /* Il velo sotto una superficie modale, e le tre ombre. Cambiano con la luce
-     perché un'ombra nera al 45% sotto una finestra chiara è una macchia.
-     Restano letterali: **quanto** una superficie stacca è la §31.5, e qui non si
-     decide — un'ombra nera su fondo nero non solleva niente, e sarà quella voce
-     a dirlo con una tabella. */
+  /* Il velo sotto una superficie modale, e i tre nomi storici delle ombre.
+     Le ombre non hanno più numeri propri: leggono i livelli base, floating e
+     dialog della tabella, così un nome pubblico resta additivo senza diventare
+     una seconda scala. */
 
   --scrim: rgb(20 20 30 / 35%);
-  --shadow-sm: 0 4px 14px rgb(20 20 40 / 12%);
-  --shadow-md: 0 6px 20px rgb(20 20 40 / 14%);
-  --shadow-lg: 0 10px 30px rgb(20 20 40 / 18%);
+  --shadow-sm: 0 1px 2px rgb(20 20 40 / 4%);
+  --shadow-md: 0 6px 18px rgb(20 20 40 / 12%);
+  --shadow-lg: 0 12px 32px rgb(20 20 40 / 18%);
 
   /* --- il grafo ---------------------------------------------------------- */
 

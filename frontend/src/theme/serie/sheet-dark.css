@@ -1,6 +1,6 @@
 /*
  * Il foglio del tema di serie, nella luce scura: ruoli, tipografia, moto.
- * (§29.1, generato dalla ricetta della §31.2)
+ * Soglie normali WCAG AA (§31.2).
  *
  * FILE GENERATO — non modificare a mano.
  *
@@ -126,6 +126,28 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.3, 0, 1, 1);
+
+  /* --- l'elevazione: dalla carta al dialogo ------------------------------ */
+
+  /* Cinque piani. In luce scura la superficie sale e l'ombra non finge di
+     staccare dal nero; in luce chiara la superficie resta quieta e cresce
+     l'ombra. Il filetto appartiene alla stessa riga, non a un componente. */
+
+  --elevation-paper-surface: #000000;
+  --elevation-paper-border: #000000;
+  --elevation-paper-shadow: none;
+  --elevation-base-surface: #060607;
+  --elevation-base-border: #0c0c0e;
+  --elevation-base-shadow: none;
+  --elevation-chrome-surface: #0c0c0e;
+  --elevation-chrome-border: #1a1b1d;
+  --elevation-chrome-shadow: none;
+  --elevation-floating-surface: #131315;
+  --elevation-floating-border: #2a2a2e;
+  --elevation-floating-shadow: none;
+  --elevation-dialog-surface: #1a1b1d;
+  --elevation-dialog-border: #424247;
+  --elevation-dialog-shadow: none;
 
   /* --- le superfici: la scala, dalla carta in su ------------------------- */
 
@@ -271,16 +293,15 @@
 
   /* --- i veli e le ombre ------------------------------------------------- */
 
-  /* Il velo sotto una superficie modale, e le tre ombre. Cambiano con la luce
-     perché un'ombra nera al 45% sotto una finestra chiara è una macchia.
-     Restano letterali: **quanto** una superficie stacca è la §31.5, e qui non si
-     decide — un'ombra nera su fondo nero non solleva niente, e sarà quella voce
-     a dirlo con una tabella. */
+  /* Il velo sotto una superficie modale, e i tre nomi storici delle ombre.
+     Le ombre non hanno più numeri propri: leggono i livelli base, floating e
+     dialog della tabella, così un nome pubblico resta additivo senza diventare
+     una seconda scala. */
 
   --scrim: rgb(0 0 0 / 45%);
-  --shadow-sm: 0 6px 20px rgb(0 0 0 / 45%);
-  --shadow-md: 0 8px 28px rgb(0 0 0 / 50%);
-  --shadow-lg: 0 12px 40px rgb(0 0 0 / 55%);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
 
   /* --- il grafo ---------------------------------------------------------- */
 
