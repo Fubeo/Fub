@@ -92,12 +92,29 @@ struct WriteRejectingStorage {
 
 impl WriteRejectingStorage {
     fn no(&self, path: &Utf8Path) -> Option<std::io::Error> {
-        path.as_str().contains(&self.rejects).then(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::PermissionDenied,
-                "il supporto dice di no",
-            )
-        })
+        let rejected_components: Vec<_> = Utf8Path::new(&self.rejects)
+            .components()
+            .filter_map(|component| match component {
+                camino::Utf8Component::Normal(name) => Some(name),
+                _ => None,
+            })
+            .collect();
+        let path_components: Vec<_> = path
+            .components()
+            .filter_map(|component| match component {
+                camino::Utf8Component::Normal(name) => Some(name),
+                _ => None,
+            })
+            .collect();
+        path_components
+            .windows(rejected_components.len())
+            .any(|window| window == rejected_components.as_slice())
+            .then(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "il supporto dice di no",
+                )
+            })
     }
 }
 
@@ -591,7 +608,10 @@ fn the_writes_leave_the_same_vault_of_here_and_of_the() {
 fn every_name_and_every_format_is_judge_equal_of_here_and_of_the() {
     on_the_two_host(None, |host| {
         let mut journal: Vec<(String, String)> = Vec::new();
-        let source = DocId::new("Nota.md");
+        // Keep the case-only extension probe distinct from the source path:
+        // macOS and Windows filesystems compare names case-insensitively,
+        // while MemoryHost intentionally models a case-sensitive map.
+        let source = DocId::new("Sorgente.md");
         host.create_document(&source, "uno due tre")
             .expect("si scrive");
 
@@ -627,11 +647,11 @@ fn every_name_and_every_format_is_judge_equal_of_here_and_of_the() {
             ));
             journal.push((format!("leggere {name:?}"), face(&host.read_document(&id))));
             journal.push((
-                format!("rinominare Nota.md in {name:?}"),
+                format!("rinominare Sorgente.md in {name:?}"),
                 face(&host.rename_document(&source, &id)),
             ));
             journal.push((
-                format!("e Nota.md dopo il tentativo su {name:?}"),
+                format!("e Sorgente.md dopo il tentativo su {name:?}"),
                 face(&host.read_document(&source)),
             ));
             journal.push((
