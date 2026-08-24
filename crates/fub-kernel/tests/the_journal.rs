@@ -35,6 +35,12 @@ use fub_abi::model::DocId;
 use fub_kernel::{JournalOp, KernelError, Workspace};
 use fub_testkit::Bench;
 
+fn fixture_root() -> Utf8PathBuf {
+    Utf8PathBuf::from_path_buf(std::env::current_dir().expect("current dir"))
+        .expect("current dir is UTF-8")
+        .join("vault-journal")
+}
+
 fn doc(id: &str) -> DocId {
     DocId::new(id)
 }
@@ -138,6 +144,35 @@ fn a_normalized_name_collision_is_not_a_creation() {
     assert!(
         matches!(ops[0], JournalOp::Written { ref doc, .. } if doc.as_str() == "nota.md"),
         "the normalized target already existed: {ops:?}"
+    );
+}
+
+/// Su un filesystem che distingue le due grafie, un import non portabile e il
+/// suo nome normalizzato sono due documenti: la normalizzazione non deve
+/// trasformare una scrittura sul primo in una scrittura sul secondo.
+#[cfg(unix)]
+#[test]
+fn distinct_raw_and_normalized_names_remain_distinct() {
+    let mut bench = Bench::new().mounts();
+    bench.write(" nota.md", "raw import");
+    bench.write("nota.md", "normalized document");
+
+    bench
+        .write_document(&doc(" nota.md"), "updated import", WriteBase::Dictated)
+        .unwrap();
+
+    let ops = ops(&bench);
+    assert!(
+        matches!(ops[0], JournalOp::Written { ref doc, .. } if doc.as_str() == " nota.md"),
+        "two distinct files were collapsed by normalization: {ops:?}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(bench.root().join(" nota.md")).unwrap(),
+        "updated import"
+    );
+    assert_eq!(
+        std::fs::read_to_string(bench.root().join("nota.md")).unwrap(),
+        "normalized document"
     );
 }
 
@@ -620,7 +655,7 @@ impl fub_kernel::VaultStorage for CountingStorage {
 fn opening_a_vault_does_not_reread_the_journal_more_than_twice() {
     let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let inner = fub_kernel::MemStorage::new();
-    let root = Utf8PathBuf::from("/vault");
+    let root = fixture_root();
     // Un registro che **c'è già** e finisce per intero: il caso in cui le
     // letture si contano davvero. Su un file che non c'è ognuna torna subito e
     // il banco sarebbe verde per la ragione sbagliata.
