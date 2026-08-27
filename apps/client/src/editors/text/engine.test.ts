@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { EditorView } from "@codemirror/view";
-import { insertNewlineAndIndent } from "@codemirror/commands";
-import { EditorSelection, StateField, type Extension } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
+import { insertNewlineAndIndent, redoDepth, undoDepth } from "@codemirror/commands";
+import { EditorSelection, EditorState, StateField, Transaction, type Extension } from "@codemirror/state";
 import { createTextEngine, type EditorChange, type TextEngine } from "./engine";
-
+import { MAX_FOOTPRINTS, type FootprintState } from "./history-footprints";
 interface TestEditor {
   ed: TextEngine;
   view: () => EditorView;
@@ -37,6 +37,30 @@ function editor(
 /// cronologia registra.
 function writes(view: EditorView, text: string): void {
   view.dispatch({ changes: { from: 0, to: 0, insert: text } });
+}
+
+function seededRandom(seed: number): () => number {
+  let value = seed >>> 0;
+  return () => {
+    value = (value + 0x6d2b79f5) | 0;
+    let result = Math.imul(value ^ (value >>> 15), 1 | value);
+    result ^= result + Math.imul(result ^ (result >>> 7), 61 | result);
+    return ((result ^ (result >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+function renderedChange(view: EditorView, from: number, to: number, insert: string): string {
+  const { doc, lineBreak } = view.state;
+  return `${doc.sliceString(0, from, lineBreak)}${insert}${doc.sliceString(to, doc.length, lineBreak)}`;
+}
+
+type TextEngineInternals = { footprints: { state: FootprintState } };
+
+function footprintState(ed: TextEngine): FootprintState {
+  // `footprints` è privato per il motore, ma il test deve presidiare il suo
+  // contratto di metadata bounded senza introdurre una seconda API pubblica.
+  const internals = ed as unknown as TextEngineInternals;
+  return internals.footprints.state;
 }
 
 describe("setDoc", () => {
@@ -126,6 +150,112 @@ describe("syncDoc", () => {
 
     expect(ed.selections().primary).toEqual({ start: 12, end: 12, text: "" });
   });
+  it("azzera entrambi i branch prima di applicare una sostituzione sovrapposta", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abc");
+    view().dispatch({ changes: { from: 0, to: 3, insert: "local" }, userEvent: "input.type" });
+    expect(ed.getDoc()).toBe("local");
+    const initialView = view();
+    view().dispatch({ selection: EditorSelection.single(2) });
+    const selectionBeforeReset = initialView.state.selection.main.anchor;
+    expect(selectionBeforeReset).toBe(2);
+    ed.syncDoc("external");
+
+    expect(ed.getDoc()).toBe("external");
+    expect(view()).toBe(initialView);
+    expect(initialView.state.selection.main.anchor).toBe(0);
+    expect(undoDepth(initialView.state)).toBe(0);
+    expect(redoDepth(initialView.state)).toBe(0);
+    expect(ed.undo()).toBe(false);
+    expect(ed.redo()).toBe(false);
+    expect(ed.getDoc()).toBe("external");
+  });
+  it("invalida anche il redo branch su overlap dopo un undo", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abc");
+    view().dispatch({ changes: { from: 1, insert: "L" }, userEvent: "input.type" });
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("abc");
+    expect(redoDepth(view().state)).toBe(1);
+
+    ed.syncDoc("aXbc");
+
+    expect(ed.getDoc()).toBe("aXbc");
+    expect(redoDepth(view().state)).toBe(0);
+    expect(ed.redo()).toBe(false);
+  });
+  it("fallisce chiuso dopo un transaction con footprint overflow", () => {
+    const { ed, view } = editor();
+    const base = " ".repeat(MAX_FOOTPRINTS * 2 + 1);
+    ed.setDoc(base);
+    const changes = Array.from({ length: MAX_FOOTPRINTS + 1 }, (_, index) => ({
+      from: index * 2,
+      insert: "x",
+    }));
+    view().dispatch({ changes, userEvent: "input.type" });
+    const local = ed.getDoc();
+    ed.syncDoc(`${local}?`);
+
+    expect(ed.getDoc()).toBe(`${local}?`);
+    expect(ed.undo()).toBe(false);
+    expect(undoDepth(view().state)).toBe(0);
+  });
+
+  it("azzera la history quando un remote tocca l'anchor di una cancellazione", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abc");
+    view().dispatch({ changes: { from: 1, to: 2, insert: "" }, userEvent: "delete.backward" });
+    expect(ed.getDoc()).toBe("ac");
+
+    ed.syncDoc("aXc");
+
+    expect(ed.getDoc()).toBe("aXc");
+    expect(undoDepth(view().state)).toBe(0);
+    expect(ed.undo()).toBe(false);
+  });
+
+  it("non cancella l'undo per un inserimento remoto al bordo destro", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abc");
+    view().dispatch({ changes: { from: 3, insert: "L" }, userEvent: "input.type" });
+    ed.syncDoc("abcLB");
+
+    expect(ed.getDoc()).toBe("abcLB");
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("abcB");
+  });
+
+  it("controlla le modifiche effettive dopo un transactionFilter", () => {
+    let seen = 0;
+    const filter = EditorState.transactionFilter.of((transaction) => {
+      if (!transaction.isUserEvent("sync")) return transaction;
+      seen += 1;
+      return {
+        changes: {
+          from: 0,
+          to: transaction.startState.doc.length,
+          insert: transaction.newDoc.toString(),
+        },
+        annotations: [
+          Transaction.userEvent.of("sync"),
+          Transaction.addToHistory.of(false),
+          Transaction.remote.of(true),
+        ],
+        filter: false,
+      };
+    });
+    const { ed, view } = editor(() => {}, () => filter);
+    ed.setDoc("abc");
+    const initialView = view();
+    view().dispatch({ changes: { from: 1, insert: "L" }, userEvent: "input.type" });
+    ed.syncDoc("aLbc?");
+
+    expect(seen).toBe(2);
+    expect(ed.getDoc()).toBe("aLbc?");
+    expect(view()).toBe(initialView);
+    expect(undoDepth(view().state)).toBe(0);
+    expect(ed.undo()).toBe(false);
+  });
 });
 
 describe("raggruppamento degli eventi utente", () => {
@@ -156,15 +286,15 @@ describe("raggruppamento degli eventi utente", () => {
     expect(ed.getDoc()).toBe("[A]");
   });
 
-  it("mantiene separate le transazioni di composizione", () => {
+  it("adotta il raggruppamento nativo della composizione", () => {
     const { ed, view } = editor();
     ed.setDoc("");
     view().dispatch({ changes: { from: 0, insert: "あ" }, userEvent: "input.type.compose" });
     view().dispatch({ changes: { from: 1, insert: "い" }, userEvent: "input.type.compose" });
 
     expect(ed.undo()).toBe(true);
-    expect(ed.getDoc()).toBe("あ");
-    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("");
+    expect(ed.undo()).toBe(false);
     expect(ed.getDoc()).toBe("");
   });
 
@@ -195,6 +325,130 @@ describe("raggruppamento degli eventi utente", () => {
     expect(ed.selections().primary.start).toBe(1);
     expect(ed.redo()).toBe(true);
     expect(ed.selections().primary.start).toBe(2);
+  });
+  it("delega a native la finestra temporale e la contiguità", () => {
+    const { ed, view } = editor();
+    ed.setDoc("");
+    view().dispatch({
+      changes: { from: 0, insert: "a" },
+      userEvent: "input.type",
+      annotations: Transaction.time.of(100),
+    });
+    view().dispatch({
+      changes: { from: 1, insert: "b" },
+      userEvent: "input.type",
+      annotations: Transaction.time.of(599),
+    });
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("");
+
+    ed.setDoc("");
+    view().dispatch({
+      changes: { from: 0, insert: "a" },
+      userEvent: "input.type",
+      annotations: Transaction.time.of(100),
+    });
+    view().dispatch({
+      changes: { from: 1, insert: "b" },
+      userEvent: "input.type",
+      annotations: Transaction.time.of(600),
+    });
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("a");
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("");
+  });
+
+  it("raggruppa cancellazioni backward consecutive", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abc");
+    view().dispatch({ changes: { from: 2, to: 3 }, userEvent: "delete.backward" });
+    view().dispatch({ changes: { from: 1, to: 2 }, userEvent: "delete.backward" });
+
+    expect(ed.getDoc()).toBe("a");
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("abc");
+  });
+
+  it("raggruppa una sostituzione dopo la selezione", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abc");
+    view().dispatch({ selection: EditorSelection.range(1, 2) });
+    view().dispatch({
+      changes: { from: 1, to: 2, insert: "x" },
+      selection: EditorSelection.single(2),
+      userEvent: "input.type",
+    });
+    view().dispatch({
+      changes: { from: 2, insert: "y" },
+      selection: EditorSelection.single(3),
+      userEvent: "input.type",
+    });
+
+    expect(ed.getDoc()).toBe("axyc");
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("abc");
+  });
+});
+describe("keymap e input history nativi", () => {
+  it("gestisce beforeinput historyUndo e historyRedo sulla vista reale", () => {
+    const { ed, view } = editor();
+    ed.setDoc("base");
+    view().dispatch({ changes: { from: 4, insert: "!" }, userEvent: "input.type" });
+    expect(ed.getDoc()).toBe("base!");
+
+    view().contentDOM.dispatchEvent(
+      new InputEvent("beforeinput", {
+        inputType: "historyUndo",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(ed.getDoc()).toBe("base");
+
+    view().contentDOM.dispatchEvent(
+      new InputEvent("beforeinput", {
+        inputType: "historyRedo",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(ed.getDoc()).toBe("base!");
+  });
+
+  it("monta undoSelection e redoSelection nel keymap nativo", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abc");
+    view().dispatch({ selection: EditorSelection.single(2) });
+    view().dispatch({ selection: EditorSelection.single(1) });
+
+    view().contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "u", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(ed.selections().primary.start).toBe(2);
+
+    view().contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "u", altKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(ed.selections().primary.start).toBe(1);
+  });
+  it("monta ed esegue il redo Linux nativo", () => {
+    const { ed, view } = editor();
+    ed.setDoc("base");
+    view().dispatch({ changes: { from: 4, insert: "!" }, userEvent: "input.type" });
+    view().contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(ed.getDoc()).toBe("base");
+
+    const linuxRedo = view()
+      .state
+      .facet(keymap)
+      .flat()
+      .find((binding) => binding.linux === "Ctrl-Shift-z");
+    expect(linuxRedo).toBeDefined();
+    expect(linuxRedo?.run?.(view())).toBe(true);
+    expect(ed.getDoc()).toBe("base!");
   });
 });
 
@@ -244,6 +498,323 @@ describe("due superfici dello stesso documento", () => {
 
     first.ed.destroy();
     second.ed.destroy();
+  });
+});
+
+describe("stress seeded F0-F3", () => {
+  it("mantiene convergenza, dati e metadata in una sequenza mista", () => {
+    const seed = 0xf03f03;
+    const random = seededRandom(seed);
+    const pick = <T>(values: readonly T[]): T => values[Math.floor(random() * values.length)]!;
+    const trace = [`seed=0x${seed.toString(16)}`];
+    const payloads: string[] = [];
+    const callbackOrigins: string[] = [];
+    let clock = 0;
+    let second: TestEditor | undefined;
+    const first = editor((change) => {
+      callbackOrigins.push(`A:${change.origin}`);
+      second?.ed.syncDoc({ text: change.text, operation: change.operation });
+    });
+    const secondEditor = editor((change) => {
+      callbackOrigins.push(`B:${change.origin}`);
+      first.ed.syncDoc({ text: change.text, operation: change.operation });
+    });
+    second = secondEditor;
+    const surfaces = [first, secondEditor] as const;
+
+    const assertState = (label: string): void => {
+      const message = `seed=0x${seed.toString(16)} trace=${trace.join(" -> ")} (${label})`;
+      expect(first.ed.getDoc(), message).toBe(secondEditor.ed.getDoc());
+      for (const surface of surfaces) {
+        const view = surface.view();
+        const length = view.state.doc.length;
+        expect(
+          view.state.selection.ranges.every(
+            (range) =>
+              Number.isInteger(range.from) &&
+              Number.isInteger(range.to) &&
+              range.from >= 0 &&
+              range.from <= range.to &&
+              range.to <= length,
+          ),
+          message,
+        ).toBe(true);
+
+        const bytes = new TextEncoder().encode(surface.ed.getDoc()).length;
+        const selections = surface.ed.selections();
+        for (const selection of [selections.primary, ...selections.secondary]) {
+          expect(selection.start, message).toBeGreaterThanOrEqual(0);
+          expect(selection.start, message).toBeLessThanOrEqual(bytes);
+          expect(selection.end, message).toBeGreaterThanOrEqual(selection.start);
+          expect(selection.end, message).toBeLessThanOrEqual(bytes);
+        }
+
+        const footprints = footprintState(surface.ed);
+        expect(
+          footprints.ranges.length + footprints.anchors.length,
+          message,
+        ).toBeLessThanOrEqual(MAX_FOOTPRINTS);
+        expect(
+          footprints.ranges.every(
+            (range) =>
+              Number.isInteger(range.from) &&
+              Number.isInteger(range.to) &&
+              range.from >= 0 &&
+              range.from < range.to,
+          ),
+          message,
+        ).toBe(true);
+        expect(footprints.anchors.every((anchor) => Number.isInteger(anchor) && anchor >= 0), message).toBe(
+          true,
+        );
+        expect(footprints).not.toHaveProperty("text");
+        expect(footprints).not.toHaveProperty("inverse");
+        expect(footprints).not.toHaveProperty("stack");
+        const metadata = JSON.stringify(footprints);
+        for (const payload of payloads) expect(metadata, message).not.toContain(payload);
+      }
+    };
+    const expectCallbackDelta = (before: number, expected: readonly string[]): void => {
+      expect(callbackOrigins.slice(before)).toEqual(expected);
+    };
+    const step = (label: string, action: () => void): void => {
+      trace.push(label);
+      action();
+      assertState(label);
+    };
+    const nextTime = (): number => {
+      clock += 1;
+      return clock * 1_000;
+    };
+
+    const initial = "alpha\r\nbeta\r\ngamma\r\ndelta";
+    step("setDoc CRLF", () => {
+      const before = callbackOrigins.length;
+      first.ed.setDoc(initial);
+      secondEditor.ed.setDoc(initial);
+      expectCallbackDelta(before, []);
+    });
+
+    const localInsert = `L${pick(["a", "b", "c"])}`;
+    const localAt = 1 + Math.floor(random() * 3);
+    payloads.push(localInsert);
+    step(`local edit A ${JSON.stringify(localInsert)}@${localAt}`, () => {
+      const before = callbackOrigins.length;
+      first.view().dispatch({
+        changes: { from: localAt, insert: localInsert },
+        selection: EditorSelection.single(localAt + localInsert.length),
+        userEvent: "input.type",
+        annotations: Transaction.time.of(nextTime()),
+      });
+      expectCallbackDelta(before, ["A:input"]);
+      expect(first.ed.getDoc()).toContain(localInsert);
+      expect(undoDepth(first.view().state)).toBe(1);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    const remoteOne = `remote-${pick(["a", "b", "c"])}`;
+    payloads.push(remoteOne);
+    const remoteOneText = `${first.ed.getDoc()}\r\n${remoteOne}`;
+    step(`remote edit append ${JSON.stringify(remoteOne)}`, () => {
+      const before = callbackOrigins.length;
+      first.ed.syncDoc(remoteOneText);
+      secondEditor.ed.syncDoc(remoteOneText);
+      expectCallbackDelta(before, []);
+      expect(undoDepth(first.view().state)).toBe(1);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    step("undo local edit", () => {
+      const before = callbackOrigins.length;
+      expect(first.ed.undo()).toBe(true);
+      expectCallbackDelta(before, ["A:undo"]);
+      expect(first.ed.getDoc()).toBe(`${initial}\r\n${remoteOne}`);
+      expect(first.ed.getDoc()).not.toContain(localInsert);
+      expect(redoDepth(first.view().state)).toBe(1);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    const newLocalInsert = `N${pick(["x", "y", "z"])}`;
+    const newLocalAt = Math.floor(random() * 3);
+    payloads.push(newLocalInsert);
+    step(`new local edit A ${JSON.stringify(newLocalInsert)}@${newLocalAt}`, () => {
+      const before = callbackOrigins.length;
+      first.view().dispatch({
+        changes: { from: newLocalAt, insert: newLocalInsert },
+        selection: EditorSelection.single(newLocalAt + newLocalInsert.length),
+        userEvent: "input.type",
+        annotations: Transaction.time.of(nextTime()),
+      });
+      expectCallbackDelta(before, ["A:input"]);
+      expect(redoDepth(first.view().state)).toBe(0);
+      expect(undoDepth(first.view().state)).toBe(1);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    step("eliminated redo", () => {
+      const before = callbackOrigins.length;
+      const beforeDoc = first.ed.getDoc();
+      expect(first.ed.redo()).toBe(false);
+      expectCallbackDelta(before, []);
+      expect(first.ed.getDoc()).toBe(beforeDoc);
+      expect(redoDepth(first.view().state)).toBe(0);
+    });
+
+    const remoteTwo = `remote-${pick(["d", "e", "f"])}`;
+    payloads.push(remoteTwo);
+    const remoteTwoText = `${first.ed.getDoc()}\r\n${remoteTwo}`;
+    step(`remote edit append ${JSON.stringify(remoteTwo)}`, () => {
+      const before = callbackOrigins.length;
+      first.ed.syncDoc(remoteTwoText);
+      secondEditor.ed.syncDoc(remoteTwoText);
+      expectCallbackDelta(before, []);
+      expect(undoDepth(first.view().state)).toBe(1);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    const multiSource = first.view().state.doc.toString();
+    let multiFrom = Math.max(1, Math.floor(multiSource.length / 3));
+    while (multiFrom < multiSource.length - 2 && multiSource[multiFrom] === "\n") multiFrom += 1;
+    let multiTo = Math.max(multiFrom + 2, Math.floor((multiSource.length * 2) / 3));
+    while (multiTo < multiSource.length - 1 && multiSource[multiTo] === "\n") multiTo += 1;
+    const multiLeft = `M${pick(["g", "h", "i"])}`;
+    const multiRight = `Q${pick(["j", "k", "l"])}`;
+    payloads.push(multiLeft, multiRight);
+    const beforeMulti = first.ed.getDoc();
+    step(`multi-range ${multiFrom},${multiTo}`, () => {
+      const before = callbackOrigins.length;
+      const time = nextTime();
+      first.view().dispatch({
+        changes: [
+          { from: multiFrom, insert: multiLeft },
+          { from: multiTo, insert: multiRight },
+        ],
+        selection: EditorSelection.create(
+          [
+            EditorSelection.range(multiFrom, multiFrom + multiLeft.length),
+            EditorSelection.range(
+              multiTo + multiLeft.length,
+              multiTo + multiLeft.length + multiRight.length,
+            ),
+          ],
+          1,
+        ),
+        userEvent: "input.type",
+        annotations: Transaction.time.of(time),
+      });
+      expectCallbackDelta(before, ["A:input"]);
+      expect(first.view().state.selection.ranges).toHaveLength(2);
+      expect(first.view().state.selection.mainIndex).toBe(1);
+      expect(undoDepth(first.view().state)).toBe(2);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    step("undo multi-range", () => {
+      const before = callbackOrigins.length;
+      expect(first.ed.undo()).toBe(true);
+      expectCallbackDelta(before, ["A:undo"]);
+      expect(first.ed.getDoc()).toBe(beforeMulti);
+      expect(undoDepth(first.view().state)).toBe(1);
+      expect(redoDepth(first.view().state)).toBe(1);
+    });
+
+    const overwrite = `REMOTE-${pick(["m", "n", "o"])}`;
+    payloads.push(overwrite);
+    const ambiguousOverwrite = renderedChange(
+      first.view(),
+      multiFrom,
+      multiFrom + 1,
+      overwrite,
+    );
+    step(`remote ambiguous overwrite @${multiFrom}`, () => {
+      const before = callbackOrigins.length;
+      first.ed.syncDoc(ambiguousOverwrite);
+      secondEditor.ed.syncDoc(ambiguousOverwrite);
+      expectCallbackDelta(before, []);
+      expect(first.ed.getDoc()).toBe(ambiguousOverwrite);
+      expect(first.ed.undo()).toBe(false);
+      expect(first.ed.redo()).toBe(false);
+      expect(first.ed.getDoc()).toBe(ambiguousOverwrite);
+      expect(secondEditor.ed.undo()).toBe(false);
+      expect(secondEditor.ed.redo()).toBe(false);
+    });
+
+    const composed = ["あ", "い"] as const;
+    payloads.push(...composed);
+    const compositionAt = first.view().state.doc.length;
+    step("composition", () => {
+      const before = callbackOrigins.length;
+      const time = nextTime();
+      first.view().dispatch({
+        changes: { from: compositionAt, insert: composed[0] },
+        selection: EditorSelection.single(compositionAt + composed[0].length),
+        userEvent: "input.type.compose",
+        annotations: Transaction.time.of(time),
+      });
+      first.view().dispatch({
+        changes: { from: compositionAt + composed[0].length, insert: composed[1] },
+        selection: EditorSelection.single(compositionAt + composed[0].length + composed[1].length),
+        userEvent: "input.type.compose",
+        annotations: Transaction.time.of(time),
+      });
+      expectCallbackDelta(before, ["A:input", "A:input"]);
+      expect(undoDepth(first.view().state)).toBe(1);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    const paste = ` paste-${pick(["p", "q", "r"])}`;
+    payloads.push(paste);
+    const pasteAt = first.view().state.doc.length;
+    step(`paste ${JSON.stringify(paste)}`, () => {
+      const before = callbackOrigins.length;
+      first.view().dispatch({
+        changes: { from: pasteAt, insert: paste },
+        selection: EditorSelection.single(pasteAt + paste.length),
+        userEvent: "input.paste",
+        annotations: Transaction.time.of(nextTime()),
+      });
+      expectCallbackDelta(before, ["A:input"]);
+      expect(undoDepth(first.view().state)).toBe(2);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+      expect(secondEditor.ed.undo()).toBe(false);
+      expect(secondEditor.ed.redo()).toBe(false);
+    });
+
+    const crlfRemote = `\r\nremote-crlf-${pick(["s", "t", "u"])}`;
+    payloads.push(crlfRemote);
+    const crlfText = `${first.ed.getDoc()}${crlfRemote}`;
+    step("remote CRLF edit", () => {
+      const before = callbackOrigins.length;
+      first.ed.syncDoc(crlfText);
+      secondEditor.ed.syncDoc(crlfText);
+      expectCallbackDelta(before, []);
+      expect(first.ed.getDoc()).toContain("\r\n");
+      expect(first.ed.getDoc().replace(/\r\n/g, "")).not.toContain("\n");
+      expect(undoDepth(first.view().state)).toBe(2);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+    });
+
+    const unicode = pick([" 🎯", " café", " 日本語"]);
+    payloads.push(unicode);
+    const unicodeAt = first.view().state.doc.length;
+    step(`Unicode edit ${JSON.stringify(unicode)}`, () => {
+      const before = callbackOrigins.length;
+      first.view().dispatch({
+        changes: { from: unicodeAt, insert: unicode },
+        selection: EditorSelection.single(unicodeAt + unicode.length),
+        userEvent: "input.type",
+        annotations: Transaction.time.of(nextTime()),
+      });
+      expectCallbackDelta(before, ["A:input"]);
+      expect(first.ed.getDoc()).toContain(unicode);
+      expect(undoDepth(first.view().state)).toBe(3);
+      expect(undoDepth(secondEditor.view().state)).toBe(0);
+      expect(secondEditor.ed.undo()).toBe(false);
+      expect(secondEditor.ed.redo()).toBe(false);
+    });
+
+    first.ed.destroy();
+    secondEditor.ed.destroy();
   });
 });
 
@@ -297,6 +868,8 @@ describe("sola lettura", () => {
     });
     const selectionBefore = ed.selections();
     const textBefore = ed.getDoc();
+    const undoBeforeReadOnly = undoDepth(initialView.state);
+    const redoBeforeReadOnly = redoDepth(initialView.state);
 
     ed.setReadOnly(true);
     expect(view()).toBe(initialView);
@@ -307,14 +880,28 @@ describe("sola lettura", () => {
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
     );
     expect(ed.getDoc()).toBe(textBefore);
+    initialView.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    initialView.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(ed.getDoc()).toBe(textBefore);
+    expect(ed.undo()).toBe(false);
+    expect(ed.getDoc()).toBe(textBefore);
+    expect(ed.redo()).toBe(false);
+    expect(ed.getDoc()).toBe(textBefore);
+    expect(undoDepth(initialView.state)).toBe(undoBeforeReadOnly);
+    expect(redoDepth(initialView.state)).toBe(redoBeforeReadOnly);
+
+    ed.setReadOnly(false);
+    expect(view()).toBe(initialView);
+    expect(initialView.state.readOnly).toBe(false);
     expect(ed.undo()).toBe(true);
     expect(ed.getDoc()).toBe("base");
     expect(ed.redo()).toBe(true);
     expect(ed.getDoc()).toBe(textBefore);
 
-    ed.setReadOnly(false);
-    expect(view()).toBe(initialView);
-    expect(initialView.state.readOnly).toBe(false);
     initialView.dispatch({ selection: EditorSelection.single(2) });
     initialView.contentDOM.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
@@ -515,6 +1102,43 @@ describe("selections", () => {
     const sel = ed.selections();
     expect(sel.primary).toEqual({ start: 4, end: 4, text: "" });
     expect(sel.secondary).toEqual([]);
+  });
+  it("mantiene multi-selezione e indice principale in undo/redo", () => {
+    const { ed, view } = editor();
+    ed.setDoc("abcdef");
+    view().dispatch({
+      selection: EditorSelection.create(
+        [EditorSelection.range(1, 2), EditorSelection.range(4, 5)],
+        1,
+      ),
+    });
+    view().dispatch({
+      changes: [
+        { from: 1, to: 2, insert: "X" },
+        { from: 4, to: 5, insert: "Y" },
+      ],
+      selection: EditorSelection.create(
+        [EditorSelection.range(1, 2), EditorSelection.range(4, 5)],
+        1,
+      ),
+      userEvent: "input.type",
+    });
+
+    expect(ed.getDoc()).toBe("aXcdYf");
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("abcdef");
+    expect(view().state.selection.mainIndex).toBe(1);
+    expect(view().state.selection.ranges.map((range) => [range.from, range.to])).toEqual([
+      [1, 2],
+      [4, 5],
+    ]);
+    expect(ed.redo()).toBe(true);
+    expect(ed.getDoc()).toBe("aXcdYf");
+    expect(view().state.selection.mainIndex).toBe(1);
+    expect(view().state.selection.ranges.map((range) => [range.from, range.to])).toEqual([
+      [1, 2],
+      [4, 5],
+    ]);
   });
 });
 
