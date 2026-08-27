@@ -2,8 +2,9 @@
 
 > **Domanda:** come comunica la shell TypeScript con il core senza diffondere
 > Tauri e senza duplicare il contratto?
-> **Fonti autorevoli:** `apps/client/src/host/`,
-> `crates/fub-app/src/lib.rs`, `crates/fub-abi/src/ipc.rs`.
+> **Fonti autorevoli:** `apps/client/src/host/`, `apps/client/src/editors/text/`,
+> `apps/client/src/panels/document.ts`, `crates/fub-app/src/lib.rs`,
+> `crates/fub-abi/src/ipc.rs`.
 
 ## Il seam
 
@@ -109,26 +110,120 @@ Il core possiede:
 
 ## Superfici di editing
 
-La sessione documento e la superficie non sono la stessa cosa. La prima
-coordina il buffer e le scritture; la seconda possiede lo stato visuale locale.
+La sessione documento e la superficie non sono la stessa cosa. Nel codice
+corrente non esiste però un `DocumentSession` estratto: `buffers` è una mappa
+privata di `apps/client/src/panels/document.ts` con un `Buffer` per documento.
+Il `Buffer` possiede testo, revisione di base, stato dirty, coda di salvataggio,
+bozza, esito e timer; `Queue`, `scheduleSave()` e `saveDoc()` restano in quel
+pannello.
 
-L'estrazione di un registro generico di superfici non è ancora architettura
-corrente. È tracciata in
-[#11](https://github.com/Fubeo/Fub/issues/11) e richiede un secondo cliente
-reale.
+Ogni `Pane` possiede invece un `Editor`. `renderPane()` crea l'editor chiamando
+`createEditor()` da `apps/client/src/editor/editor.ts`, che costruisce un
+`TextEngine` per quel riquadro e inoltra l'API del profilo Markdown. Questo
+`createEditor()` è un adapter temporaneo di compatibilità, non un secondo
+motore.
 
-## Import consentiti
+`TextEngine` in `apps/client/src/editors/text/engine.ts` è il motore testuale
+corrente. Possiede la `EditorView` e la meccanica condivisa: aggiornamenti e
+sincronizzazione del documento, selezioni e offset byte UTF-8, terminatori di
+riga, focus, reveal, tema, sola lettura, undo/redo e `destroy()`. Il seam
+`extensions` monta la configurazione di un profilo; `reconfigure()` sostituisce
+le estensioni senza ricostruire vista, documento, selezione, tema o cronologia.
 
-Un guard CI deve impedire:
+Ogni istanza di `TextEngine` crea una `LocalHistory` distinta, implementata in
+`apps/client/src/editor/local-history.ts`. Una modifica locale aggiorna il
+`Buffer` e viene inoltrata alle altre superfici con `syncDoc()`; la ricezione
+usa il percorso esterno della cronologia e non aggiunge l'operazione all'undo
+locale. Il buffer e la coda di scrittura sono quindi condivisi per documento,
+mentre cursore, scroll, focus e history sono locali alla superficie.
+
+### Confine delle operazioni tra superfici
+
+Il flusso delle modifiche è esplicito e resta interno alla shell:
+`TextEngine.handleUpdate()` crea un `EditorChange` con `text`, `operation`
+(`TextOperation`) e `origin`; `createEditor()` lo inoltra al callback
+legacy senza ridurre l'operazione al solo testo.
+
+`written(paneId, change)` in `document.ts` legge il `Buffer` autorevole del
+documento. Quando il buffer esiste, normalizza i terminatori e applica
+`tryApplyOperation(current, operation)`, accettando il cambio soltanto se
+l'operazione è applicabile e il risultato coincide con `text`. Se la
+superficie è stantia o l'operazione è malformata o incoerente, non sovrascrive
+il buffer: riallinea la superficie sorgente con `syncDoc(existing.text)` e
+termina il percorso.
+
+Dopo una validazione riuscita, `written()` aggiorna `Buffer.text` e `dirty`,
+poi pianifica salvataggio e bozza. Il fan-out percorre `panesWithDoc(doc)` e
+chiama `syncDoc({ text, operation })` sulle altre superfici dello stesso
+documento, lasciando la superficie sorgente fuori dal giro.
+
+La superficie destinataria esegue una seconda guardia: `TextEngine.syncDoc()`
+valida l'operazione ricevuta contro il proprio testo corrente e contro il
+testo obiettivo normalizzato. Se l'operazione è stantia o non produce
+l'obiettivo, usa `operationFromText(current, normalizedText)` come fallback
+locale e limitato. Applica quindi il cambio con origine `sync` e
+`LocalHistory.acceptExternal(operation)`, così il cambio esterno aggiorna il
+journal ma non diventa una battuta nella history locale della superficie
+destinataria.
+
+`EditorChange`, `DocumentUpdate` e `TextOperation` sono tipi interni della
+shell TypeScript: non attraversano `host/contract.ts`, IPC, WIT o ABI. Non
+esiste un bridge nascosto fra motori; il coordinamento del `Buffer` e del
+fan-out resta in `document.ts`, mentre ogni `TextEngine` conserva la propria
+`LocalHistory`. `operationFromText()` è soltanto il fallback del ricevente,
+non una sostituzione del metadato tipizzato emesso dalla sorgente.
+
+I profili condividono lo stesso motore e aggiungono soltanto semantica di
+dominio:
+
+| Profilo | Responsabilità corrente |
+|---|---|
+| `MarkdownProfile` | `createMarkdownProfile()` monta linguaggio Markdown, comandi, live preview, completamenti e callback per wikilink e tag. |
+| `PlainTextProfile` | `createPlainTextProfile()` monta estensioni vuote, senza sintassi o comandi di dominio. |
+| `FormulaProfile` | `createFormulaProfile()` monta lessico, completamenti per funzioni/fogli/nomi e commit/cancel espliciti; `singleLine` è configurabile. |
+
+I moduli sono rispettivamente
+`apps/client/src/editors/text/profiles/markdown/profile.ts`,
+`apps/client/src/editors/text/profiles/plain-text.ts` e
+`apps/client/src/editors/text/profiles/formula.ts`. Le callback
+`FormulaProfileCallbacks.commit` e `.cancel` sono punti di integrazione
+TypeScript interni e iniettati dal chiamante; non attraversano IPC, WIT o ABI.
+
+Non fa parte dell'architettura corrente un `DocumentSurfaceRegistry`: il
+pannello crea direttamente i propri `Editor` e non risolve le superfici tramite
+un registro.
+
+## Confine CodeMirror
+
+Gli import `@codemirror/*` della shell sono confinati a
+`apps/client/src/editors/text/`. `TextEngine`, i tre profili, le loro estensioni
+e i test del seam vivono sotto questo percorso; `editor/editor.ts` e
+`panels/document.ts` usano l'adapter e i tipi senza importare CodeMirror.
+
+`node .github/scripts/check-codemirror-boundary.mjs` percorre
+`apps/client/src` e segnala ogni import CodeMirror fuori da
+`apps/client/src/editors/text/`. Il confine impedisce copie incompatibili e
+mantiene CodeMirror un servizio della shell testuale.
+
+Gli altri guard del frontend impediscono:
 
 - nuovi import Tauri fuori dal seam;
 - listener globali senza owner;
 - attese concorrenti senza il primitivo di cancellazione;
-- copie multiple dei pacchetti CodeMirror;
 - mirror TypeScript non aggiornati.
 
 ## Dove si trova
 
+- `apps/client/src/editors/text/engine.ts`
+- `apps/client/src/editors/text/profiles/markdown/profile.ts`
+- `apps/client/src/editors/text/profiles/markdown/commands.ts`
+- `apps/client/src/editors/text/profiles/markdown/completions.ts`
+- `apps/client/src/editors/text/profiles/markdown/livepreview.ts`
+- `apps/client/src/editors/text/profiles/plain-text.ts`
+- `apps/client/src/editors/text/profiles/formula.ts`
+- `apps/client/src/editor/editor.ts`
+- `apps/client/src/editor/local-history.ts`
+- `apps/client/src/panels/document.ts`
 - `apps/client/src/host/contract.ts`
 - `apps/client/src/host/ipc.ts`
 - `apps/client/src/host/dialog.ts`
