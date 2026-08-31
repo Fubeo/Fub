@@ -17,18 +17,31 @@ jobs:
           ref: fix/audit-integration
       - uses: dtolnay/rust-toolchain@1d1eb14921d9c2d8ea575663e5fe3a0b57868a05 # 1.89
         with:
-          toolchain: 1.89
           components: rustfmt
-      - name: Applica e verifica il backend capability
+      - name: Dipendenze di sistema di Tauri
         run: |
-          base64 -d .audit-patch | gzip -d > /tmp/storage-p0.patch
-          git apply --check /tmp/storage-p0.patch
-          git apply /tmp/storage-p0.patch
-          cargo fmt --all
-          cargo check -p fub-kernel --all-targets
-          cargo test -p fub-kernel --lib storage::rooted::tests
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+            librsvg2-dev patchelf libgtk-3-dev
+      - name: Migra la shell sulle porte Host strette
+        run: |
           git config user.name "Fubeo audit bot"
           git config user.email "83821420+Fubeo@users.noreply.github.com"
-          git add Cargo.toml Cargo.lock crates/fub-kernel/Cargo.toml crates/fub-kernel/src/lib.rs crates/fub-kernel/src/storage.rs crates/fub-kernel/src/storage/rooted.rs crates/fub-kernel/src/vault.rs crates/fub-kernel/src/workspace.rs
-          git commit -m "fix(storage): ancora il vault a capability e CAS cooperativa"
+          python .audit-host.py
+          python .audit-host-fix.py
+          cargo fmt --all
+          node .github/scripts/check-host-workspace-boundary.mjs
+          if ! (cargo check -p fub-host --all-targets && cargo check -p fub-app --all-targets) > /tmp/audit-check.log 2>&1; then
+            tail -n 220 /tmp/audit-check.log > .audit-error.txt
+            git add .audit-error.txt
+            git commit -m "ci(temp): cattura errore compile porte Host"
+            git push origin HEAD:fix/audit-integration
+            cat .audit-error.txt
+            exit 1
+          fi
+          git rm .audit-host.py .audit-host-fix.py
+          git rm -f .audit-error.txt || true
+          git add crates/fub-host crates/fub-app .github/scripts/check-host-workspace-boundary.mjs
+          git commit -m "refactor(host): espone porte strette alla shell"
           git push origin HEAD:fix/audit-integration
+# retry 4: migrate every internal bench and keep seam test-only
