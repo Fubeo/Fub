@@ -536,6 +536,82 @@ impl PreparedService {
     }
 }
 
+/// Un render di [`ViewProvider`] risolto sotto lock e invocabile senza tenere
+/// `Custody<Workspace>`. Il provider resta registrato tramite un `Arc`; il lock
+/// qui è del solo provider, non del workspace, e consente render concorrenti.
+pub struct PreparedViewRender {
+    owner: String,
+    view: String,
+    instance: ViewInstance,
+    trust: Trust,
+    provider: Arc<RwLock<Box<dyn ViewProvider>>>,
+}
+
+impl PreparedViewRender {
+    pub fn owner(&self) -> &str {
+        &self.owner
+    }
+
+    pub fn instance_id(&self) -> &str {
+        &self.instance.instance
+    }
+
+    /// Esegue soltanto il codice esterno del provider. Le letture richieste dal
+    /// provider passano dal proxy host e prendono il workspace per capacità.
+    pub fn invoke(&self, host: &dyn ReadApi) -> std::result::Result<UiNode, PluginError> {
+        let provider = self
+            .provider
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        crate::safety::calling(&self.owner, Gate::ViewRender, &self.view, || {
+            provider.render_view(&self.instance, host)
+        })
+    }
+}
+
+/// Un'azione di [`ViewProvider`] risolta sotto lock e invocabile senza tenere
+/// `Custody<Workspace>`. Il frame di provider resta logicamente aperto fino al
+/// finalize, mentre l'esclusione sulla mutabilità riguarda il solo provider.
+pub struct PreparedViewAction {
+    owner: String,
+    view: String,
+    instance: ViewInstance,
+    action: Option<UiAction>,
+    trust: Trust,
+    provider: Arc<RwLock<Box<dyn ViewProvider>>>,
+    previous_provider_call: bool,
+}
+
+impl PreparedViewAction {
+    pub fn owner(&self) -> &str {
+        &self.owner
+    }
+
+    pub fn instance_id(&self) -> &str {
+        &self.instance.instance
+    }
+
+    /// Esegue soltanto il codice esterno. Il provider ha il proprio lock; il
+    /// workspace viene ripreso dal proxy soltanto per la singola capacità che
+    /// la callback usa.
+    pub fn invoke(
+        &mut self,
+        host: &mut dyn HostApi,
+    ) -> std::result::Result<ViewUpdate, PluginError> {
+        let action = self
+            .action
+            .take()
+            .expect("a prepared view action is invoked exactly once");
+        let mut provider = self
+            .provider
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        crate::safety::calling(&self.owner, Gate::ViewAction, &self.view, || {
+            provider.on_action(&self.instance, action, host)
+        })
+    }
+}
+
 pub struct Workspace {
     /// vault, il registro dei formati, le sintassi innestate (§3.1) e i
     /// renderer dei blocchi custom (§3.2). Stanno insieme perché **ogni** parse
@@ -1705,6 +1781,20 @@ impl Workspace {
         result
     }
 
+    /// Variante del proxy di scrittura intestata a un esemplare di view. Le
+    /// capacità restano per-chiamata; cambia soltanto il timbro dello stato di
+    /// view.
+    pub fn with_host_mode_instance<R>(
+        &mut self,
+        plugin: &str,
+        mode: InvokeMode,
+        instance: &str,
+        f: impl FnOnce(&mut dyn HostApi) -> R,
+    ) -> R {
+        let mut host = self.host_for_view(plugin, mode, Some(instance));
+        f(&mut host)
+    }
+
     /// chiamata — il gemello in sola lettura di
     /// [`with_host`](Workspace::with_host).
     ///
@@ -1722,6 +1812,19 @@ impl Workspace {
         // e non si scrive, quindi non c'è nessuna coda che possa crescere.
         // L'host di **lettura** intestato a un plugin, con la stessa politica di
         let host = self.read_host_for(plugin);
+        f(&host)
+    }
+
+    /// Variante del proxy di lettura intestata a un esemplare di view. È la
+    /// stessa politica di `with_read_host`, con in più la chiave dello stato di
+    /// view che solo l'host può timbrare correttamente.
+    pub fn with_read_host_instance<R>(
+        &self,
+        plugin: &str,
+        instance: &str,
+        f: impl FnOnce(&dyn ReadApi) -> R,
+    ) -> R {
+        let host = self.read_host_for_view(plugin, Some(instance));
         f(&host)
     }
 
@@ -5345,7 +5448,7 @@ impl Workspace {
         self.providers.views.push(RegisteredView {
             id: plugin,
             specs,
-            provider,
+            provider: Arc::new(RwLock::new(provider)),
             trust,
         });
         Ok(())
@@ -5410,28 +5513,42 @@ impl Workspace {
     /// e view registrate compresi. La mutilazione del mondo osservabile resta
     /// confinata ai callback in scrittura (vedi il doc di `HostApi`).
     // Anche il percorso di lettura passa dal punto di applicazione: un
-    pub fn render_view(&self, instance: &ViewInstance) -> std::result::Result<UiNode, PluginError> {
+    pub fn prepare_view_render(
+        &self,
+        instance: &ViewInstance,
+    ) -> std::result::Result<PreparedViewRender, PluginError> {
         let at = self.view_owner(&instance.view)?;
         let registered = &self.providers.views[at];
         self.check_params(at, instance)?;
-        // provider senza `read_vault` non legge il vault **mentre disegna** più
-        // di quanto lo legga da un'azione. Che il guard qui avvolga un
-        // `ReadHost` invece di un `KernelHost` non cambia niente per la
-        // politica — è la stessa, e non sa cosa ci sia sotto.
-        // **Dopo** la validazione del confine di fiducia, non prima: risolvere
-        let host = self.read_host_for_view(&registered.id, Some(instance.instance.as_str()));
-        let mut tree =
-            crate::safety::calling(&registered.id, Gate::ViewRender, &instance.view, || {
-                registered.provider.render_view(instance, &host)
-            })
-            .map_err(|and| self.localized(&registered.id, and))?;
-        guard_ui(registered.trust, &tree)?;
-        // una chiave non può trasformare un nodo innocuo in uno riservato — i
-        // `Text` non diventano markup — ma l'ordine giusto è comunque quello che
-        // non fa passare niente dal catalogo prima del controllo.
-        // La dichiarazione di interesse di **un esemplare** (§22.3).
-        self.localize(&registered.id, &mut tree);
+        Ok(PreparedViewRender {
+            owner: registered.id.clone(),
+            view: instance.view.clone(),
+            instance: instance.clone(),
+            trust: registered.trust,
+            provider: Arc::clone(&registered.provider),
+        })
+    }
+
+    /// Applica il confine di fiducia e la localizzazione dopo che il provider è
+    /// tornato. Nessun codice del provider viene eseguito in questa fase.
+    pub fn finish_view_render(
+        &self,
+        prepared: PreparedViewRender,
+        outcome: std::result::Result<UiNode, PluginError>,
+    ) -> std::result::Result<UiNode, PluginError> {
+        let mut tree = outcome.map_err(|and| self.localized(&prepared.owner, and))?;
+        guard_ui(prepared.trust, &tree)?;
+        self.localize(&prepared.owner, &mut tree);
         Ok(tree)
+    }
+
+    pub fn render_view(&self, instance: &ViewInstance) -> std::result::Result<UiNode, PluginError> {
+        let prepared = self.prepare_view_render(instance)?;
+        let owner = prepared.owner().to_string();
+        let instance_id = prepared.instance_id().to_string();
+        let host = self.read_host_for_view(&owner, Some(instance_id.as_str()));
+        let outcome = prepared.invoke(&host);
+        self.finish_view_render(prepared, outcome)
     }
 
     ///
@@ -5447,7 +5564,11 @@ impl Workspace {
     ) -> std::result::Result<ViewInterests, PluginError> {
         let at = self.view_owner(&instance.view)?;
         let registered = &self.providers.views[at];
-        Ok(registered.provider.interests(instance))
+        let provider = registered
+            .provider
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(provider.interests(instance))
     }
 
     /// aggiornamento. Ogni albero che l'aggiornamento porta con sé —
@@ -5457,45 +5578,47 @@ impl Workspace {
     /// invece che al rendering, né per la via stretta invece che per quella
     /// larga.
     // Prima del `take`: dopo, il registro è vuoto.
-    pub fn view_action(
+    /// Prepara un'azione di view senza eseguire codice del provider. Il flag di
+    /// provider-call viene aperto qui e chiuso in `finish_view_action`, così gli
+    /// eventi prodotti dalla callback non possono rientrare nel suo frame.
+    pub fn prepare_view_action(
         &mut self,
         instance: &ViewInstance,
         action: UiAction,
-    ) -> std::result::Result<ViewUpdate, PluginError> {
+    ) -> std::result::Result<PreparedViewAction, PluginError> {
         let at = self.view_owner(&instance.view)?;
         self.check_params(at, instance)?;
-        // Il prestito rimanda il dispatch: se il provider scrive via `HostApi`
-        let trust = self.providers.views[at].trust;
-        // dentro `on_action`, gli handler NON girano nel suo frame — girano
-        // nel `dispatch_pending` qui sotto, a chiamata tornata. Senza, un
-        // plugin che è sia view sia handler (il caso versioning) sarebbe
-        // rientrato nella propria istanza: in nativo funziona, a M5 trappa.
-        // Dentro il prestito, non attorno: il `lend` deve **rimettere a
-        let updated = self.lend(
-            |ws| &mut ws.providers.views,
-            |ws, views| {
-                let registered = &mut views[at];
-                let mut host =
-                    ws.host_for_view(&registered.id, InvokeMode::Apply, Some(&instance.instance));
-                // posto** la tabella delle view anche quando il provider pania,
-                // e lo fa perché il panico non arriva fin qui.
-                // Il proprietario è quello della view: un aggiornamento porta le
-                crate::safety::calling(&registered.id, Gate::ViewAction, &instance.view, || {
-                    registered.provider.on_action(instance, action, &mut host)
-                })
-            },
-        );
-        // stringhe di chi l'ha scritto, come l'albero che sostituisce — e come
-        // l'errore con cui, invece dell'aggiornamento, può rispondere.
-        // **Ogni** albero che l'aggiornamento porta con sé, non solo quello di
-        let owner = self.providers.views[at].id.clone();
-        let mut update = updated.map_err(|and| self.localized(&owner, and))?;
-        // `Replace`: una `Patch` è un nodo che entra nella webview come gli
-        // altri, ed è più piccola solo nella dimensione. Il `match` è esaustivo
-        // di proposito — è la stessa lezione di `UiNode::children`, che elencava
-        // a mano i contenitori che c'erano: una variante nuova che portasse un
-        // nodo deve rompere la compilazione qui, non passare in silenzio.
-        // Gli eventi accodati durante `on_action` arrivano ADESSO, dopo che la
+        let (owner, trust, provider) = {
+            let registered = &self.providers.views[at];
+            (
+                registered.id.clone(),
+                registered.trust,
+                Arc::clone(&registered.provider),
+            )
+        };
+        let previous_provider_call = self.dispatch.enter_provider_call();
+        Ok(PreparedViewAction {
+            owner,
+            view: instance.view.clone(),
+            instance: instance.clone(),
+            action: Some(action),
+            trust,
+            provider,
+            previous_provider_call,
+        })
+    }
+
+    /// Chiude il frame aperto da `prepare_view_action` e riproduce l'epilogo
+    /// del vecchio percorso: ripristino flag, errore localizzato, trust gate,
+    /// localizzazione e soltanto alla fine consegna degli eventi accodati.
+    pub fn finish_view_action(
+        &mut self,
+        prepared: PreparedViewAction,
+        outcome: std::result::Result<ViewUpdate, PluginError>,
+    ) -> std::result::Result<ViewUpdate, PluginError> {
+        self.dispatch
+            .restore_provider_call(prepared.previous_provider_call);
+        let mut update = outcome.map_err(|and| self.localized(&prepared.owner, and))?;
         let tree = match &update {
             ViewUpdate::Replace { root } => Some(root),
             ViewUpdate::Patch { node, .. } => Some(node),
@@ -5506,13 +5629,28 @@ impl Workspace {
             | ViewUpdate::Custom { .. } => None,
         };
         if let Some(tree) = tree {
-            guard_ui(trust, tree)?;
+            guard_ui(prepared.trust, tree)?;
         }
-        self.localize(&owner, &mut update);
-        // chiamata del provider è tornata: è il contratto di consegna.
-        // I parametri di questa istanza reggono la spec della sua view?
+        self.localize(&prepared.owner, &mut update);
         self.dispatch_pending();
         Ok(update)
+    }
+
+    /// Compatibilità per i chiamanti diretti del kernel. L'host di processo usa
+    /// le tre fasi separatamente, perché solo lui possiede `Custody<Workspace>`.
+    pub fn view_action(
+        &mut self,
+        instance: &ViewInstance,
+        action: UiAction,
+    ) -> std::result::Result<ViewUpdate, PluginError> {
+        let mut prepared = self.prepare_view_action(instance, action)?;
+        let owner = prepared.owner().to_string();
+        let instance_id = prepared.instance_id().to_string();
+        let outcome = {
+            let mut host = self.host_for_view(&owner, InvokeMode::Apply, Some(&instance_id));
+            prepared.invoke(&mut host)
+        };
+        self.finish_view_action(prepared, outcome)
     }
 
     ///
