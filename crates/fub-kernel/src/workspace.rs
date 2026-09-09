@@ -48,6 +48,18 @@
 //! (cancellazioni ad app chiusa): lo chiude [`IndexProvider::reconcile`] in
 //! [`Workspace::reindex`].
 
+mod registration;
+pub use registration::{
+    PreparedIndexRegistration, PreparedPluginDeactivation, PreparedRegistration, RegistrationPermit,
+};
+mod lifecycle;
+pub use lifecycle::{PreparedIndexFlush, PreparedPluginTeardown, RetiredPlugin};
+mod removal;
+pub use removal::{
+    CompletedDocumentDeletion, CompletedDocumentRemoval, PreparedDocumentDeletion,
+    PreparedDocumentRemoval,
+};
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -100,8 +112,8 @@ use crate::host::{Granted, Guard, KernelHost, ReadHost, ReadOnly};
 use crate::index::plan::{QueryCore, QueryPlan};
 use crate::index::{
     feed_handles as feed_index_handles, reconcile_handles as reconcile_index_handles,
-    up_to_date_handles as up_to_date_index_handles, Indexes, PreparedIndexQuery,
-    SharedIndexProvider,
+    release_handles as release_index_handles, up_to_date_handles as up_to_date_index_handles,
+    CompletedIndexQuery, Indexes, PreparedIndexQuery, SharedIndexProvider,
 };
 use crate::journal::{Journal, JournalOp, JournalRead};
 use crate::locale::SystemLocale;
@@ -478,6 +490,10 @@ pub const INDEX_JOB: &str = "vault.index";
 pub type BeforeWriteHook =
     Arc<dyn Fn(&mut dyn HostApi, &DocId) -> std::result::Result<(), PluginError> + Send + Sync>;
 
+/// Receipt for the exact machine-setting write that materialized default deny.
+/// It can only undo that write while it is still the latest write to the key.
+pub struct PermissionInitialization(crate::settings::MachineSettingRevision);
+
 /// Una chiamata a `CommandProvider` preparata sotto lock e invocabile fuori.
 ///
 /// Contiene anche il frame da ripristinare al rientro: attore, batch, pila e
@@ -659,7 +675,7 @@ pub struct PreparedLocalProjection {
     parser: PreparedParse,
     renderers: crate::renderer::RendererRegistry,
     kind: LocalProjectionKind,
-    routing: PreparedIndexQuery,
+    routing_generation: u64,
     projection_generation: u64,
 }
 
@@ -698,7 +714,7 @@ pub struct CompletedLocalProjection {
     resolved_page: Option<String>,
     source_revision: Revision,
     result: IndexResult,
-    routing: PreparedIndexQuery,
+    routing_generation: u64,
     projection_generation: u64,
 }
 
@@ -715,7 +731,7 @@ impl PreparedLocalProjection {
             parser,
             renderers,
             kind,
-            routing,
+            routing_generation,
             projection_generation,
         } = self;
         let model = parser.invoke(source).map_err(PluginError::from)?;
@@ -747,7 +763,7 @@ impl PreparedLocalProjection {
             resolved_page,
             source_revision,
             result,
-            routing,
+            routing_generation,
             projection_generation,
         })
     }
@@ -788,16 +804,35 @@ pub struct PreparedVaultScan {
 
 /// La risposta degli indici alla scansione, pronta per la finalizzazione.
 pub struct CompletedVaultScan {
-    prepared: PreparedVaultScan,
+    folders: Vec<String>,
+    entries: Vec<VaultEntry>,
+    documents: Vec<VaultEntry>,
+    known_entries: Vec<Option<StoredEntry>>,
+    assets: Vec<VaultEntry>,
     up_to_date: BTreeSet<DocId>,
 }
 
 impl PreparedVaultScan {
     /// Esegue soltanto `IndexProvider::up_to_date`, sugli handle staccati.
     pub fn invoke(self) -> CompletedVaultScan {
-        let up_to_date = up_to_date_index_handles(&self.providers, &self.documents);
+        let PreparedVaultScan {
+            folders,
+            entries,
+            documents,
+            known_entries,
+            assets,
+            providers,
+        } = self;
+        let mut up_to_date = up_to_date_index_handles(&providers, &documents);
+        if release_index_handles(providers).is_err() {
+            up_to_date.clear();
+        }
         CompletedVaultScan {
-            prepared: self,
+            folders,
+            entries,
+            documents,
+            known_entries,
+            assets,
             up_to_date,
         }
     }
@@ -824,17 +859,25 @@ impl PreparedIndexBatchCheck {
     /// Attraversa il solo confine degli indici. Il chiamante deve aver già
     /// rilasciato qualunque guardia di `Custody<Workspace>`.
     pub fn invoke(self) -> CheckedIndexBatch {
-        let documents: Vec<VaultEntry> = self
-            .entries
+        let PreparedIndexBatchCheck {
+            seen,
+            entries,
+            discarded,
+            providers,
+        } = self;
+        let documents: Vec<VaultEntry> = entries
             .iter()
             .filter(|pending| pending.entry.kind == EntryKind::Document)
             .map(|pending| pending.entry.clone())
             .collect();
-        let already = up_to_date_index_handles(&self.providers, &documents);
+        let mut already = up_to_date_index_handles(&providers, &documents);
+        if release_index_handles(providers).is_err() {
+            already.clear();
+        }
         CheckedIndexBatch {
-            seen: self.seen,
-            entries: self.entries,
-            discarded: self.discarded,
+            seen,
+            entries,
+            discarded,
             already,
         }
     }
@@ -913,19 +956,32 @@ pub struct PreparedIndexFinish {
 }
 
 pub struct CompletedIndexFinish {
-    prepared: PreparedIndexFinish,
+    work: Indexing,
+    graph: BuiltGraph,
     external_losses: Vec<IndexLoss>,
 }
 
 impl PreparedIndexFinish {
     pub fn invoke(self) -> CompletedIndexFinish {
-        let external_losses = if self.work.finished() {
-            reconcile_index_handles(&self.providers, &self.ids)
+        let PreparedIndexFinish {
+            work,
+            graph,
+            ids,
+            providers,
+        } = self;
+        let mut external_losses = if work.finished() {
+            reconcile_index_handles(&providers, &ids)
         } else {
             Vec::new()
         };
+        if let Err(error) = release_index_handles(providers) {
+            if let Some(id) = ids.into_iter().next() {
+                external_losses.push(IndexLoss::new(id, error));
+            }
+        }
         CompletedIndexFinish {
-            prepared: self,
+            work,
+            graph,
             external_losses,
         }
     }
@@ -939,8 +995,16 @@ pub struct PreparedIndexBatchFeed {
 
 impl PreparedIndexBatchFeed {
     pub fn invoke_indexes(mut self) -> Self {
+        let providers = std::mem::take(&mut self.providers);
         self.losses
-            .extend(feed_index_handles(&self.providers, &self.models));
+            .extend(feed_index_handles(&providers, &self.models));
+        if let Err(error) = release_index_handles(providers) {
+            self.losses.extend(
+                self.models
+                    .iter()
+                    .map(|model| IndexLoss::new(model.id.clone(), error.clone())),
+            );
+        }
         self
     }
 }
@@ -1105,10 +1169,15 @@ impl PreparedEventDelivery {
 
 impl PreparedDocumentFeed {
     pub fn invoke_indexes(mut self) -> Self {
+        let providers = std::mem::take(&mut self.providers);
         self.losses.extend(feed_index_handles(
-            &self.providers,
+            &providers,
             std::slice::from_ref(&self.model),
         ));
+        if let Err(error) = release_index_handles(providers) {
+            self.losses
+                .push(IndexLoss::new(self.model.id.clone(), error));
+        }
         self
     }
 }
@@ -1780,20 +1849,10 @@ impl Workspace {
         provider: Box<dyn ServiceProvider>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        let provides = self
-            .providers
-            .plugins
-            .get(&plugin)
-            .map(|and| and.manifest.provides.clone())
-            .ok_or_else(|| RegistryError::UnknownPlugin(plugin.clone()))?;
-        if provides.is_empty() {
-            return Err(RegistryError::NothingProvided(plugin));
-        }
-        self.providers
-            .plugins
-            .record(&plugin, RegistrationKind::Service, &provides);
-        self.providers.services.push((plugin, Arc::from(provider)));
-        Ok(())
+        let permit = self.registration_permit(&plugin)?;
+        let provides = self.registration_services(&permit)?;
+        let mut prepared = PreparedRegistration::service(provides, provider);
+        self.commit_registration(&permit, &mut prepared)
     }
 
     ///
@@ -1955,7 +2014,7 @@ impl Workspace {
     /// prestito** (§7.2), la loro tabella è vuota, e una rimozione calcolata su
     /// una tabella vuota toglie zero e vede tornare tutti. Chi lo riceve
     /// richiede a chiamata tornata.
-    // Il flush **prima** della chiusura, come dice il contratto: chi
+    // Percorso sincrono legacy: chi arriva a close ha già ricevuto il flush.
     pub fn deactivate_plugin(
         &mut self,
         plugin: &str,
@@ -1967,44 +2026,63 @@ impl Workspace {
             return Err(RegistryError::Busy(plugin.to_string()));
         }
 
-        let mut errors = Vec::new();
-        let indexes = self.indexes.remove(plugin);
-        let removed_indexes = !indexes.is_empty();
-        for (id, index) in indexes {
-            let mut index = index.write();
-            let out = self.with_provider_call(|ws| {
-                let mut host = ws.host_for(&id, InvokeMode::Apply);
-                // arriva a `close` ha già avuto il proprio punto di persistenza,
-                // e ciò che scrive lì dentro è roba della chiusura.
-                // Qui il `Box` cade, ed è il momento in cui un provider nativo
-                let flushed = index.flush(&mut host);
-                let closed = index.close(&mut host);
-                [flushed, closed]
-            });
-            errors.extend(out.into_iter().filter_map(|outcome| outcome.err()));
-            // lascia andare ciò che il `close` non ha saputo lasciare.
-            // Regole sintattiche e renderer non sono in una tabella di provider: i
-            drop(index);
+        let mut prepared = self.prepare_plugin_teardown(plugin)?;
+        self.take_plugin_teardown_indexes(&mut prepared)
+            .map_err(RegistryError::Activate)?;
+        let errors = {
+            let mut host = self.host_for(plugin, InvokeMode::Apply);
+            prepared.invoke_indexes(&mut host)
+        };
+        let outcome = self
+            .finish_plugin_teardown(prepared, errors)
+            .map(RetiredPlugin::dispose)
+            .map_err(|(_, error)| RegistryError::Activate(error));
+        self.dispatch_pending();
+        outcome
+    }
+
+    /// Ritira soltanto registrazioni e dichiarazione, dopo le callback.
+    fn retire_plugin(
+        &mut self,
+        plugin: &str,
+        removed_indexes: bool,
+    ) -> lifecycle::RetiredResources {
+        let mut retired = lifecycle::RetiredResources::default();
+        retired.take("event handler", &mut self.providers.handlers, |(id, _)| {
+            id == plugin
+        });
+        retired.take("view", &mut self.providers.views, |v| v.id == plugin);
+        retired.take("command", &mut self.providers.commands, |c| c.id == plugin);
+        retired.take("service", &mut self.providers.services, |(id, _)| {
+            id == plugin
+        });
+        retired.take("import", &mut self.providers.imports, |(id, _)| {
+            id == plugin
+        });
+        retired.take("export", &mut self.providers.exports, |(id, _)| {
+            id == plugin
+        });
+        if self
+            .before_write
+            .as_ref()
+            .is_some_and(|(owner, _)| owner == plugin)
+        {
+            retired.push("before-write hook", self.before_write.take());
         }
 
-        self.providers.handlers.retain(|(id, _)| id != plugin);
-        self.providers.views.retain(|v| v.id != plugin);
-        self.providers.commands.retain(|c| c.id != plugin);
-        self.providers.services.retain(|(id, _)| id != plugin);
-        self.providers.imports.retain(|(id, _)| id != plugin);
-        self.providers.exports.retain(|(id, _)| id != plugin);
-
-        // loro registri conoscono l'id della *regola*, non quello di chi l'ha
-        // registrata. Chi lo sa è l'inventario, ed è da lì che si prendono i
-        // nomi da togliere.
-        // Lo schema delle sue impostazioni se ne va con lui: da qui in poi le
+        // Regole sintattiche e renderer hanno registri propri che conoscono
+        // l'id della regola, non quello dell'owner. L'inventario conserva
+        // l'associazione e fornisce i nomi da ritirare.
         let mut syntax_changed = false;
         for id in self
             .providers
             .plugins
             .ids_of(plugin, RegistrationKind::Syntax)
         {
-            syntax_changed |= self.docs.syntax.remove(&id);
+            if let Some(rule) = self.docs.syntax.take(&id) {
+                syntax_changed = true;
+                retired.push("syntax rule", rule);
+            }
         }
         let mut renderer_changed = false;
         for id in self
@@ -2012,7 +2090,10 @@ impl Workspace {
             .plugins
             .ids_of(plugin, RegistrationKind::Renderer)
         {
-            renderer_changed |= self.docs.renderers.remove(&id);
+            if let Some(renderer) = self.docs.renderers.take(&id) {
+                renderer_changed = true;
+                retired.push("custom renderer", renderer);
+            }
         }
         if syntax_changed {
             self.syntax_generation = self.syntax_generation.wrapping_add(1);
@@ -2022,21 +2103,15 @@ impl Workspace {
         }
 
         self.providers.plugins.retire(plugin);
-        // sue chiavi non si leggono e non si scrivono, che è ciò che vuol dire
-        // «quella feature non c'è». I **valori** restano scritti dov'erano —
-        // spegnere una feature non è riconfigurarla, e riaccenderla ritrova come
-        // l'avevi lasciata.
-        // I job che aveva in coda non partiranno: il loro corpo è
+        // Lo schema delle impostazioni se ne va con l'owner: le sue chiavi non
+        // sono più accessibili, ma i valori restano per la prossima attivazione.
         self.settings
             .write()
             .expect("store di configurazione")
             .withdraw(plugin);
 
-        // `Plugin::run_job`, e quel plugin non c'è più. Ognuno riceve il proprio
-        // esito, perché un job che sparisce senza dire niente è un chiamante che
-        // aspetta per sempre — ed è la terza faccia del §9.2, quella che la
-        // decisione 0027 aveva lasciato aperta.
-        // Il canale dati non risponde più come prima: chi disegna da una query
+        // I job ancora accodati non partiranno: il loro Plugin::run_job non
+        // esiste più. Ognuno riceve comunque un esito terminale (§9.2).
         for job in self.dispatch.take_jobs_of(plugin) {
             self.complete_job(
                 job.id,
@@ -2051,19 +2126,18 @@ impl Workspace {
             );
         }
 
-        // sta mostrando il passato. Non lo ha chiesto un documento né un plugin
-        // — è il kernel che dichiara di aver cambiato forma (decisione 0012).
-        // **Chiude il vault**: l'ultimo giro sincrono, un punto di consistenza per
+        // Le query degli indici sono cambiate: il kernel annuncia il ritiro
+        // ai consumer, dopo la restituzione dalle callback (decisione 0012).
         if removed_indexes {
             self.as_actor(Actor::Kernel, |ws| {
                 ws.emit_event(Event::IndexUpdated);
                 ws.dispatch_pending();
             });
         }
-        Ok(errors)
+        retired
     }
 
-    /// tutti, e poi ognuno che smette (§9.5).
+    /// Chiude il vault: punto di consistenza globale, poi teardown (§9.5).
     ///
     /// È il gemello di [`reindex`](Workspace::reindex), che è l'apertura, e
     /// prima non esisteva: `flush_indexes` aveva **un solo chiamante in
@@ -2264,6 +2338,42 @@ impl Workspace {
         Ok(errors)
     }
 
+    /// Ordine terminale di una chiusura valida, senza chiamate ai provider.
+    pub fn closing_plugins(
+        &self,
+        prepared: &PreparedClose,
+    ) -> std::result::Result<Vec<String>, PluginError> {
+        if prepared.workspace_id != self.workspace_id || !self.closed {
+            return Err(PluginError::Conflict("stale workspace close".into()));
+        }
+        Ok(self
+            .providers
+            .plugins
+            .iter()
+            .rev()
+            .map(|entry| entry.manifest.id.clone())
+            .collect())
+    }
+
+    /// Ultimo passo della chiusura staccata: nessun plugin può scrivere dopo
+    /// l'anagrafe. Un token errato torna al proprietario senza mutazioni.
+    pub fn finish_detached_close(
+        &mut self,
+        prepared: PreparedClose,
+    ) -> std::result::Result<(), (PreparedClose, PluginError)> {
+        if let Err(error) = self.closing_plugins(&prepared) {
+            return Err((prepared, error));
+        }
+        if self.providers.plugins.iter().next().is_some() {
+            return Err((
+                prepared,
+                PluginError::Conflict("cannot finish close while plugins remain declared".into()),
+            ));
+        }
+        self.store_entries();
+        Ok(())
+    }
+
     /// La bandiera del **rilevamento delle modifiche esterne** (§9.7), da dare a
     pub fn is_closed(&self) -> bool {
         self.closed
@@ -2354,14 +2464,9 @@ impl Workspace {
         handler: Box<dyn EventHandler>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        self.providers
-            .plugins
-            .admit(&plugin, RegistrationKind::EventHandler, &[])?;
-        self.providers
-            .plugins
-            .record(&plugin, RegistrationKind::EventHandler, &[]);
-        self.providers.handlers.push((plugin, handler));
-        Ok(())
+        let mut prepared = PreparedRegistration::event_handler(handler);
+        let permit = self.registration_permit(&plugin)?;
+        self.commit_registration(&permit, &mut prepared)
     }
 
     /// chiamata.
@@ -2545,22 +2650,19 @@ impl Workspace {
         index: Box<dyn IndexProvider>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        // regola del §7.4 vale per loro come per gli id di view: chi rivendica
-        // `acme:tasks` deve essere `acme`. Le rotte del contratto invece non
-        // sono nomi di nessuno — chi le rivendica non le nomina, le serve — e il
-        // loro conflitto lo vede la tabella delle rotte.
-        // Registra un indice **sostituendo** chi rivendicava le stesse famiglie di
-        let namespaces = plugins::custom_namespaces(&index.routes());
-        self.providers
-            .plugins
-            .admit(&plugin, RegistrationKind::Index, &namespaces)?;
-        self.indexes
-            .declare(&plugin, index.as_ref())
-            .map_err(RegistryError::Route)?;
-        self.providers
-            .plugins
-            .record(&plugin, RegistrationKind::Index, &namespaces);
-        self.activate_index(plugin, index)
+        let mut prepared =
+            PreparedIndexRegistration::new(index).map_err(RegistryError::External)?;
+        let permit = self.registration_permit(&plugin)?;
+        self.admit_index_registration(&permit, &prepared)?;
+        self.with_provider_call(|ws| {
+            let mut host = ws.host_for(&plugin, InvokeMode::Apply);
+            // The token retains the outcome for publication, including the
+            // established recoverable RegistryError::Activate case.
+            let _ = prepared.activate(&mut host);
+        });
+        let result = self.commit_index_registration(&permit, &mut prepared);
+        self.dispatch_pending();
+        result
     }
 
     /// domande.
@@ -2780,15 +2882,11 @@ impl Workspace {
     /// esterne sono tornate. Nessuna callback provider gira in questa fase.
     pub fn finalize_scan_vault(&mut self, completed: CompletedVaultScan) -> Indexing {
         let CompletedVaultScan {
-            prepared:
-                PreparedVaultScan {
-                    folders,
-                    entries,
-                    documents,
-                    known_entries,
-                    assets,
-                    providers: _,
-                },
+            folders,
+            entries,
+            documents,
+            known_entries,
+            assets,
             up_to_date,
         } = completed;
 
@@ -3199,13 +3297,8 @@ impl Workspace {
     /// tornato. Questa fase non attraversa codice esterno.
     pub fn finalize_finish_index(&mut self, completed: CompletedIndexFinish) -> Opening {
         let CompletedIndexFinish {
-            prepared:
-                PreparedIndexFinish {
-                    work,
-                    graph,
-                    ids: _,
-                    providers: _,
-                },
+            work,
+            graph,
             external_losses,
         } = completed;
         if graph.epoch == self.indexes.core.graph_epoch {
@@ -3523,6 +3616,7 @@ impl Workspace {
         id: &DocId,
         base: WriteBase,
     ) -> Result<PreparedDocumentWrite> {
+        self.indexes.ensure_mutation_available()?;
         let (id, existed, from, expected_source) = match base {
             WriteBase::DescendsFrom(expected) => {
                 let current = crate::error::optional(self.docs.vault.read(id))?;
@@ -3597,6 +3691,7 @@ impl Workspace {
         model: DocumentModel,
         before_write: std::result::Result<(), PluginError>,
     ) -> Result<PreparedDocumentFeed> {
+        self.indexes.ensure_mutation_available()?;
         let PreparedDocumentWrite {
             id,
             existed,
@@ -3711,6 +3806,7 @@ impl Workspace {
         source: &str,
         expected_source: Option<&str>,
     ) -> Result<Revision> {
+        self.indexes.ensure_mutation_available()?;
         let model = self.docs.parse(id, source)?;
         if let Some((plugin, hook)) = self.before_write.clone() {
             let mut host = self.host_for(&plugin, InvokeMode::Apply);
@@ -3745,6 +3841,7 @@ impl Workspace {
         expected_source: Option<&str>,
         model: DocumentModel,
     ) -> Result<Revision> {
+        self.indexes.ensure_mutation_available()?;
         let placed = if let Some(expected) = expected_source {
             self.docs
                 .vault
@@ -4444,19 +4541,18 @@ impl Workspace {
 
     // La nota con il focus non esiste più: `active_context` non deve
     pub fn remove_document(&mut self, id: &DocId) {
-        if self.indexes.core.contains(id) {
-            // continuare a nominarla alle view (né tenerne una selezione).
-            // Crea una nota vuota e restituisce il suo [`DocId`].
-            self.session.invalidate(id, ContextChange::Gone);
-            self.indexes.core.remove_entry(id);
-            let lost = self.indexes.on_documents_removed(std::slice::from_ref(id));
-            self.report_losses(lost);
-            if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
-                self.indexes.core.rebuild_graph();
+        match self.prepare_document_removal(id) {
+            Ok(Some(prepared)) => {
+                let completed = prepared.invoke();
+                if let Err((error, _)) = self.finish_document_removal(completed) {
+                    self.report_trouble(Severity::Warning, Some(id.clone()), error, None);
+                }
+                self.dispatch_pending();
             }
-            self.emit_event(Event::DocumentRemoved { id: id.clone() });
-            self.emit_event(Event::IndexUpdated);
-            self.dispatch_pending();
+            Ok(None) => {}
+            Err(error) => {
+                self.report_trouble(Severity::Warning, Some(id.clone()), error.into(), None)
+            }
         }
     }
 
@@ -4567,11 +4663,21 @@ impl Workspace {
     /// [`remove_document`]: Workspace::remove_document
     // **E la bozza non salvata se ne va con la nota** (§15.2). Sta qui per
     pub fn delete_document(&mut self, id: &DocId) -> Result<DocId> {
+        self.indexes.ensure_mutation_available()?;
         if !self.indexes.core.metas.contains_key(id) {
             return Err(KernelError::NotFound(id.to_string()));
         }
         let (trashed, sidecar_fault) = self.docs.vault.trash(id)?;
         self.remove_document(id);
+        Ok(self.finish_deleted_document(id, trashed, sidecar_fault))
+    }
+
+    fn finish_deleted_document(
+        &mut self,
+        id: &DocId,
+        trashed: DocId,
+        sidecar_fault: Option<KernelError>,
+    ) -> DocId {
         // la ragione per cui `migrate_side_data` la fa seguire una rinomina —
         // una bozza è indicizzata per `DocId`, e un `DocId` che non nomina più
         // niente è una bozza che nessuna vista raggiunge — ma con la risposta
@@ -4617,7 +4723,7 @@ impl Workspace {
                 None,
             );
         }
-        Ok(trashed)
+        trashed
     }
 
     /// Ripristina una voce del cestino e restituisce il [`DocId`] con cui è
@@ -4647,6 +4753,7 @@ impl Workspace {
     /// [`Vault::restore_trashed`]: crate::Vault::restore_trashed
     // `entry.original` nasce da un basename o dal sidecar scritto dal
     pub fn restore_from_trash(&mut self, trash_id: &DocId, to: Option<DocId>) -> Result<DocId> {
+        self.indexes.ensure_mutation_available()?;
         let entry = self
             .docs
             .vault
@@ -4762,6 +4869,7 @@ impl Workspace {
     /// Adesso è un `batch-ended` solo, con dentro l'elenco.
     // `to` arriva dall'IPC: senza validazione `../fuori.md` sposterebbe il
     pub fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<()> {
+        self.indexes.ensure_mutation_available()?;
         self.batch(|ws| ws.rename_document_in_batch(from, to))
     }
 
@@ -5598,35 +5706,9 @@ impl Workspace {
         rule: Box<dyn SyntaxRule>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        let spec = rule.spec();
-        let id = spec.id;
-        // propria — «serve un `ns:nome`», senza sapere di chi — e chiedeva un
-        // namespace anche al core mentre non chiedeva a nessuno che fosse il
-        // *suo*. Adesso passa di qui come le altre.
-        // E vale anche per i `custom_kind` che la regola si impegna a emettere:
-        self.providers.plugins.admit(
-            &plugin,
-            RegistrationKind::Syntax,
-            std::slice::from_ref(&id),
-        )?;
-        // sono nomi che entrano nel modello, e senza questa riga un terzo
-        // dichiara `callout` e si fa disegnare dal core. Non passano da `admit`
-        // perché produrre lo stesso kind in due non è una contesa — è come si
-        // scrivono due dialetti della stessa famiglia.
-        // Registra chi disegna un `custom_kind` (§3.2).
-        self.providers
-            .plugins
-            .check_names(&plugin, &spec.produces)?;
-        self.docs
-            .syntax
-            .register(rule)
-            .map_err(RegistryError::Syntax)?;
-        self.providers
-            .plugins
-            .record(&plugin, RegistrationKind::Syntax, std::slice::from_ref(&id));
-        self.projection_generation = self.projection_generation.wrapping_add(1);
-        self.syntax_generation = self.syntax_generation.wrapping_add(1);
-        Ok(())
+        let mut prepared = PreparedRegistration::syntax(rule).map_err(RegistryError::External)?;
+        let permit = self.registration_permit(&plugin)?;
+        self.commit_registration(&permit, &mut prepared)
     }
 
     ///
@@ -5642,24 +5724,10 @@ impl Workspace {
         renderer: Box<dyn CustomRenderer>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        let id = renderer.spec().id;
-        self.providers.plugins.admit(
-            &plugin,
-            RegistrationKind::Renderer,
-            std::slice::from_ref(&id),
-        )?;
-        let trust = self.providers.plugins.trust_of(&plugin).unwrap_or_default();
-        self.docs
-            .renderers
-            .register(trust, renderer)
-            .map_err(RegistryError::Renderer)?;
-        self.providers.plugins.record(
-            &plugin,
-            RegistrationKind::Renderer,
-            std::slice::from_ref(&id),
-        );
-        self.projection_generation = self.projection_generation.wrapping_add(1);
-        Ok(())
+        let mut prepared =
+            PreparedRegistration::renderer(renderer).map_err(RegistryError::External)?;
+        let permit = self.registration_permit(&plugin)?;
+        self.commit_registration(&permit, &mut prepared)
     }
 
     ///
@@ -6008,7 +6076,7 @@ impl Workspace {
             parser,
             renderers: self.docs.renderers.clone(),
             kind,
-            routing: self.indexes.prepare_query(),
+            routing_generation: self.indexes.routing_generation(),
             projection_generation: self.projection_generation,
         }))
     }
@@ -6022,7 +6090,8 @@ impl Workspace {
         &self,
         completed: CompletedLocalProjection,
     ) -> std::result::Result<IndexResult, PluginError> {
-        self.indexes.ensure_query_is_current(&completed.routing)?;
+        self.indexes
+            .ensure_query_is_current(completed.routing_generation)?;
         if completed.projection_generation != self.projection_generation {
             return Err(PluginError::Conflict(
                 "la pipeline di proiezione è cambiata durante la query".into(),
@@ -6069,13 +6138,13 @@ impl Workspace {
     /// alcun provider.
     pub fn finish_detached_index_query(
         &self,
-        prepared: &PreparedIndexQuery,
+        completed: CompletedIndexQuery,
         query: &IndexQuery,
-        result: IndexResult,
     ) -> std::result::Result<IndexResult, PluginError> {
-        self.indexes.ensure_query_is_current(prepared)?;
+        self.indexes
+            .ensure_query_is_current(completed.routing_generation)?;
         let needles = occurrences::wanted(query);
-        Ok(match result {
+        Ok(match completed.result {
             IndexResult::Documents(page) if !needles.is_empty() => {
                 IndexResult::Documents(self.locate(page, &needles))
             }
@@ -6290,7 +6359,11 @@ impl Workspace {
         plugin: impl Into<String>,
         provider: Box<dyn ViewProvider>,
     ) -> std::result::Result<(), RegistryError> {
-        self.mount_views(plugin.into(), provider, false)
+        let plugin = plugin.into();
+        let mut prepared =
+            PreparedRegistration::views(provider).map_err(RegistryError::External)?;
+        let permit = self.registration_permit(&plugin)?;
+        self.commit_registration(&permit, &mut prepared)
     }
 
     /// di view.
@@ -6643,44 +6716,10 @@ impl Workspace {
         provider: Box<dyn CommandProvider>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        let specs = provider.commands();
-        let ids: Vec<String> = specs.iter().map(|s| s.id.clone()).collect();
-        self.providers
-            .plugins
-            .admit(&plugin, RegistrationKind::Command, &ids)?;
-        // fabbricata qui e non chiesta a chi registra. Chiederla avrebbe voluto
-        // dire che un comando con la scorciatoia riconfigurabile è un comando il
-        // cui autore si è ricordato di dichiararne una — cioè la proprietà che
-        // interessa affidata alla diligenza, mentre l'utente che vuole
-        // rimappare *quel* comando non ha modo di sapere perché non può.
-        //
-        // Va **dopo** `admit` e prima di `record`: `admit` è ciò che verifica
-        // che quegli id siano nominabili da questo plugin, e sintetizzare una
-        // chiave dal nome di un comando che il registro sta per rifiutare
-        // vorrebbe dire dichiarare l'impostazione di un comando che non
-        // esisterà.
-        // La firma resta `Box` — è quella degli altri `register_*`, e chi
-        let keys = self.keybinding_specs(&specs);
-        if let Err(why) = self
-            .settings
-            .write()
-            .expect("store di configurazione")
-            .declare(&plugin, &keys)
-        {
-            return Err(RegistryError::Setting(why));
-        }
-        self.providers
-            .plugins
-            .record(&plugin, RegistrationKind::Command, &ids);
-        // registra non deve sapere perché qui dentro serve un `Arc` (decisione 0013:
-        // `run_command` rientra nel registro mentre il registro è in uso).
-        // Le impostazioni `keys.<id>` di un elenco di comandi (§18.2).
-        self.providers.commands.push(RegisteredCommand {
-            id: plugin,
-            specs,
-            provider: Arc::from(provider),
-        });
-        Ok(())
+        let mut prepared =
+            PreparedRegistration::commands(provider).map_err(RegistryError::External)?;
+        let permit = self.registration_permit(&plugin)?;
+        self.commit_registration(&permit, &mut prepared)
     }
 
     ///
@@ -7330,14 +7369,9 @@ impl Workspace {
         p: Box<dyn ImportProvider>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        self.providers
-            .plugins
-            .admit(&plugin, RegistrationKind::Import, &[])?;
-        self.providers
-            .plugins
-            .record(&plugin, RegistrationKind::Import, &[]);
-        self.providers.imports.push((plugin, p));
-        Ok(())
+        let mut prepared = PreparedRegistration::import(p);
+        let permit = self.registration_permit(&plugin)?;
+        self.commit_registration(&permit, &mut prepared)
     }
 
     ///
@@ -7350,15 +7384,9 @@ impl Workspace {
         p: Box<dyn ExportProvider>,
     ) -> std::result::Result<(), RegistryError> {
         let plugin = plugin.into();
-        let ids: Vec<String> = p.targets().into_iter().map(|t| t.id).collect();
-        self.providers
-            .plugins
-            .admit(&plugin, RegistrationKind::Export, &ids)?;
-        self.providers
-            .plugins
-            .record(&plugin, RegistrationKind::Export, &ids);
-        self.providers.exports.push((plugin, p));
-        Ok(())
+        let mut prepared = PreparedRegistration::export(p).map_err(RegistryError::External)?;
+        let permit = self.registration_permit(&plugin)?;
+        self.commit_registration(&permit, &mut prepared)
     }
 
     /// tutta insieme (decisione 0102).
@@ -8231,6 +8259,45 @@ impl Workspace {
             .reset(key)?;
         self.announce_setting(key, scope);
         Ok(())
+    }
+
+    /// Writes a machine-scoped permission denial only while no machine choice
+    /// exists, returning the exact write receipt needed by rollback.
+    pub fn initialize_permission_denial(
+        &mut self,
+        key: &str,
+    ) -> std::result::Result<Option<PermissionInitialization>, PluginError> {
+        if fub_abi::settings::permission_of_key(key).is_none() {
+            return Err(PluginError::BadArgs(
+                format!("`{key}` is not a permission setting").into(),
+            ));
+        }
+        let receipt = self
+            .settings
+            .read()
+            .expect("store di configurazione")
+            .initialize_machine_default_tracked(key, SettingValue::Toggle(false))?;
+        if receipt.is_some() {
+            self.announce_setting(key, SettingScope::Machine);
+        }
+        Ok(receipt.map(PermissionInitialization))
+    }
+
+    /// Undoes only the exact default-deny write represented by `receipt`.
+    /// A later write, including an ABA write back to `false`, is preserved.
+    pub fn rollback_permission_denial(
+        &mut self,
+        receipt: &PermissionInitialization,
+    ) -> std::result::Result<bool, PluginError> {
+        let reset = self
+            .settings
+            .read()
+            .expect("store di configurazione")
+            .rollback_machine_if_current(&receipt.0)?;
+        if reset {
+            self.announce_setting(receipt.0.key(), SettingScope::Machine);
+        }
+        Ok(reset)
     }
 
     fn announce_setting(&mut self, key: &str, scope: SettingScope) {
