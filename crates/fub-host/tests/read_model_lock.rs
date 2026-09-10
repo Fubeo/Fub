@@ -11,7 +11,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
+use fub_abi::command::InvokeMode;
 use fub_abi::custom::{
     CustomBlock, CustomRenderer, CustomRendererSpec, CustomRendering, SyntaxMatch, SyntaxProduct,
     SyntaxRule, SyntaxRuleSpec, SyntaxTrigger,
@@ -23,14 +24,16 @@ use fub_abi::format::{
 };
 use fub_abi::model::{Block, DocId, DocumentModel};
 use fub_abi::options::{permission, syntax};
+use fub_abi::settings::{SettingSpec, SettingValue};
 use fub_abi::traits::{
-    HostQuery, IndexQuery, IndexResult, PluginManifest, PluginPermissions, VaultRead,
-    VaultStructure,
+    DataRead, DataWrite, HostQuery, IndexQuery, IndexResult, PluginManifest, PluginPermissions,
+    SettingsRead, SettingsWrite, VaultRead, VaultStructure,
 };
 use fub_abi::PluginError;
 use fub_format_markdown::MarkdownProvider;
 use fub_host::{Custody, JobHost};
-use fub_kernel::{FormatRegistry, Trust, Workspace};
+use fub_kernel::storage::{DirEntry, FsStorage, Merge, Stat, VaultStorage};
+use fub_kernel::{FormatRegistry, MachineSettings, Trust, Workspace};
 
 const PLUGIN: &str = "fub.audit-model-lock";
 const CUSTOM_KIND: &str = "fub.audit-model-lock:block";
@@ -77,6 +80,235 @@ fn assert_workspace_is_free(workspace: &Custody<Workspace>, callback: &str) {
 enum Stage {
     Parse,
     Syntax,
+    TrashList,
+    TrashRemove,
+    TrashRename,
+    DraftDiscard,
+    JournalAppend,
+    SourceRead,
+    DataRead,
+    DataList,
+    DataWrite,
+    DataRemove,
+    SettingsWrite,
+}
+
+struct BlockingRestoreStorage {
+    inner: FsStorage,
+    trash_dir: Utf8PathBuf,
+    source: Mutex<Option<Utf8PathBuf>>,
+    armed: AtomicBool,
+    blocking: AtomicBool,
+    list_hits: AtomicUsize,
+    read_hits: AtomicUsize,
+    entered: mpsc::SyncSender<Stage>,
+    release: Mutex<mpsc::Receiver<()>>,
+    data_probe: Mutex<Option<(Stage, Utf8PathBuf)>>,
+    data_hits: AtomicUsize,
+    workspace_probe: Mutex<Option<Custody<Workspace>>>,
+}
+
+impl BlockingRestoreStorage {
+    fn arm(&self, source: Utf8PathBuf, blocking: bool) {
+        *self
+            .source
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(source);
+        self.list_hits.store(0, Ordering::SeqCst);
+        self.read_hits.store(0, Ordering::SeqCst);
+        self.blocking.store(blocking, Ordering::SeqCst);
+        self.armed.store(true, Ordering::SeqCst);
+    }
+
+    fn arm_data(&self, stage: Stage, path: Utf8PathBuf, blocking: bool) {
+        *self
+            .data_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((stage, path));
+        self.data_hits.store(0, Ordering::SeqCst);
+        self.blocking.store(blocking, Ordering::SeqCst);
+        self.armed.store(true, Ordering::SeqCst);
+    }
+    fn assert_workspace_is_free(&self, callback: &str) {
+        if let Some(workspace) = self
+            .workspace_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .cloned()
+        {
+            assert_workspace_is_free(&workspace, callback);
+        }
+    }
+
+    fn observe_data(&self, stage: Stage, path: &Utf8Path) {
+        if !self.armed.load(Ordering::SeqCst) {
+            return;
+        }
+        self.data_hits.fetch_add(1, Ordering::SeqCst);
+        let matches = self
+            .data_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .is_some_and(|probe| probe == &(stage, path.to_owned()));
+        if matches {
+            self.traverse(stage);
+        }
+    }
+
+    fn traverse(&self, stage: Stage) {
+        match stage {
+            Stage::TrashList => {
+                self.list_hits.fetch_add(1, Ordering::SeqCst);
+            }
+            Stage::SourceRead => {
+                self.read_hits.fetch_add(1, Ordering::SeqCst);
+            }
+            Stage::Parse | Stage::Syntax => unreachable!("storage stage"),
+            Stage::TrashRename
+            | Stage::DraftDiscard
+            | Stage::JournalAppend
+            | Stage::TrashRemove
+            | Stage::DataRead
+            | Stage::DataList
+            | Stage::DataWrite
+            | Stage::DataRemove
+            | Stage::SettingsWrite => {}
+        }
+        if self.blocking.load(Ordering::SeqCst) {
+            self.entered
+                .send(stage)
+                .expect("storage probe observes I/O");
+            self.release
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .recv_timeout(TIMEOUT)
+                .expect("storage I/O probe is released");
+        }
+        if matches!(
+            stage,
+            Stage::SourceRead
+                | Stage::TrashRemove
+                | Stage::DataRead
+                | Stage::DataList
+                | Stage::DataWrite
+                | Stage::DataRemove
+                | Stage::SettingsWrite
+        ) {
+            self.armed.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+impl VaultStorage for BlockingRestoreStorage {
+    fn read(&self, path: &Utf8Path) -> std::io::Result<Vec<u8>> {
+        self.observe_data(Stage::DataRead, path);
+        let source = self
+            .source
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        if self.armed.load(Ordering::SeqCst) && source.as_deref() == Some(path) {
+            self.traverse(Stage::SourceRead);
+        }
+        self.inner.read(path)
+    }
+
+    fn write(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<Stat> {
+        self.observe_data(Stage::DataWrite, path);
+        self.inner.write(path, bytes)
+    }
+
+    fn update(&self, path: &Utf8Path, merge: Merge<'_>) -> std::io::Result<()> {
+        if let Some(workspace) = self
+            .workspace_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .cloned()
+        {
+            assert_workspace_is_free(&workspace, "VaultStorage during JobHost setting I/O");
+        }
+        self.observe_data(Stage::SettingsWrite, path);
+        self.inner.update(path, merge)
+    }
+
+    fn append(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+        let probing = self
+            .workspace_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_some();
+        if probing && path.file_name() == Some("journal.jsonl") {
+            self.assert_workspace_is_free("VaultStorage::append during trash");
+            self.traverse(Stage::JournalAppend);
+        }
+        self.inner.append(path, bytes)
+    }
+
+    fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        let source = self
+            .source
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        let probing = self
+            .workspace_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_some();
+        if probing && source.as_deref() == Some(from) {
+            self.assert_workspace_is_free("VaultStorage::rename during trash");
+            self.traverse(Stage::TrashRename);
+        }
+        self.inner.rename(from, to)
+    }
+
+    fn rename_no_replace(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.inner.rename_no_replace(from, to)
+    }
+
+    fn remove(&self, path: &Utf8Path) -> std::io::Result<()> {
+        let probing = self
+            .workspace_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_some();
+        if probing && path.parent().and_then(Utf8Path::file_name) == Some("drafts") {
+            self.assert_workspace_is_free("VaultStorage::remove draft during trash");
+            self.traverse(Stage::DraftDiscard);
+        }
+        self.observe_data(Stage::DataRemove, path);
+        let source = self
+            .source
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        if self.armed.load(Ordering::SeqCst) && source.as_deref() == Some(path) {
+            self.assert_workspace_is_free("VaultStorage::remove during empty_trash");
+            self.traverse(Stage::TrashRemove);
+        }
+        self.inner.remove(path)
+    }
+
+    fn list(&self, dir: &Utf8Path) -> std::io::Result<Vec<DirEntry>> {
+        self.observe_data(Stage::DataList, dir);
+        if self.armed.load(Ordering::SeqCst) && dir == self.trash_dir {
+            self.assert_workspace_is_free("VaultStorage::list during empty_trash");
+            self.traverse(Stage::TrashList);
+        }
+        self.inner.list(dir)
+    }
+
+    fn stat(&self, path: &Utf8Path) -> std::io::Result<Stat> {
+        self.observe_data(Stage::DataRead, path);
+        self.inner.stat(path)
+    }
+
+    fn remove_empty_dir(&self, dir: &Utf8Path) -> std::io::Result<()> {
+        self.inner.remove_empty_dir(dir)
+    }
 }
 
 struct BlockingFormat {
@@ -347,6 +579,463 @@ fn restore_releases_both_workspace_guards_for_format_parse() {
 }
 
 #[test]
+fn restore_lists_and_reads_without_workspace_guards_and_denial_precedes_io() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    std::fs::create_dir(root.join("notes")).expect("notes folder");
+    let original = DocId::new("notes/Note.md");
+    std::fs::write(root.join(original.as_str()), "# Detached\n").expect("seed note");
+    let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+    let (release_tx, release_rx) = mpsc::sync_channel(1);
+    let storage = Arc::new(BlockingRestoreStorage {
+        inner: FsStorage,
+        trash_dir: root.join(".trash"),
+        source: Mutex::new(None),
+        armed: AtomicBool::new(false),
+        blocking: AtomicBool::new(false),
+        list_hits: AtomicUsize::new(0),
+        read_hits: AtomicUsize::new(0),
+        entered: entered_tx,
+        release: Mutex::new(release_rx),
+        data_probe: Mutex::new(None),
+        data_hits: AtomicUsize::new(0),
+        workspace_probe: Mutex::new(None),
+    });
+    let parses = Arc::new(AtomicUsize::new(0));
+    let mut formats = FormatRegistry::new();
+    formats
+        .register(Box::new(CountingFormat {
+            parses: Arc::clone(&parses),
+        }))
+        .expect("format registers");
+    let mut workspace = Workspace::on(
+        &root,
+        formats,
+        storage.clone(),
+        MachineSettings::in_memory(),
+    )
+    .expect("workspace opens");
+    let mut permissions = PluginPermissions::of(&[]);
+    permissions
+        .granted
+        .set(permission::READ_VAULT, serde_json::json!(["notes/"]));
+    permissions
+        .granted
+        .set(permission::WRITE_VAULT, serde_json::json!(["notes/"]));
+    workspace
+        .register_plugin(
+            PluginManifest::new(PLUGIN, "Detached restore").granting(permissions),
+            Trust::Community,
+        )
+        .expect("restore caller declares");
+    workspace.reindex().expect("seed note enters workspace");
+    let trash_id = workspace
+        .delete_document(&original)
+        .expect("seed note enters trash");
+    let workspace = Custody::new("the detached restore workspace", workspace);
+    storage.arm(root.join(trash_id.as_str()), true);
+
+    let workspace_for_call = workspace.clone();
+    let call = std::thread::spawn(move || {
+        JobHost::new(workspace_for_call, PLUGIN).restore_document(&trash_id, None)
+    });
+    assert_eq!(
+        entered_rx
+            .recv_timeout(TIMEOUT)
+            .expect("trash listing entered"),
+        Stage::TrashList
+    );
+    assert_workspace_is_free(&workspace, "VaultStorage::list during restore");
+    release_tx.send(()).expect("release trash listing");
+    assert_eq!(
+        entered_rx
+            .recv_timeout(TIMEOUT)
+            .expect("trash source read entered"),
+        Stage::SourceRead
+    );
+    assert_workspace_is_free(&workspace, "VaultStorage::read during restore");
+    release_tx.send(()).expect("release trash source read");
+    assert_eq!(
+        call.join()
+            .expect("restore thread does not panic")
+            .expect("restore succeeds"),
+        original
+    );
+
+    let denied_entry = workspace
+        .write()
+        .expect("workspace remains alive")
+        .delete_document(&original)
+        .expect("restored note enters trash again");
+    storage.arm(root.join(denied_entry.as_str()), false);
+    let parses_before = parses.load(Ordering::SeqCst);
+    assert!(matches!(
+        JobHost::new(workspace, PLUGIN)
+            .restore_document(&denied_entry, Some(DocId::new("outside/Note.md"))),
+        Err(PluginError::PermissionDenied(_))
+    ));
+    assert_eq!(
+        storage.list_hits.load(Ordering::SeqCst),
+        0,
+        "a denied explicit target is rejected before listing trash"
+    );
+    assert_eq!(
+        storage.read_hits.load(Ordering::SeqCst),
+        0,
+        "a denied explicit target is rejected before reading its source"
+    );
+    assert_eq!(
+        parses.load(Ordering::SeqCst),
+        parses_before,
+        "a denied explicit target never reaches the parser"
+    );
+}
+
+#[test]
+fn empty_trash_lists_and_removes_without_workspace_guards() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    std::fs::write(root.join("Note.md"), "# Trash\n").expect("seed note");
+    let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+    let (release_tx, release_rx) = mpsc::sync_channel(1);
+    let storage = Arc::new(BlockingRestoreStorage {
+        inner: FsStorage,
+        trash_dir: root.join(".trash"),
+        source: Mutex::new(None),
+        armed: AtomicBool::new(false),
+        blocking: AtomicBool::new(false),
+        list_hits: AtomicUsize::new(0),
+        read_hits: AtomicUsize::new(0),
+        entered: entered_tx,
+        release: Mutex::new(release_rx),
+        data_probe: Mutex::new(None),
+        data_hits: AtomicUsize::new(0),
+        workspace_probe: Mutex::new(None),
+    });
+    let mut formats = FormatRegistry::new();
+    formats
+        .register(Box::new(MarkdownProvider::new()))
+        .expect("format registers");
+    let mut workspace = Workspace::on(
+        &root,
+        formats,
+        storage.clone(),
+        MachineSettings::in_memory(),
+    )
+    .expect("workspace opens");
+    workspace
+        .register_plugin(
+            PluginManifest::core(PLUGIN, "Detached empty trash"),
+            Trust::Community,
+        )
+        .expect("trash caller declares");
+    workspace.reindex().expect("seed note enters workspace");
+    let trash_id = workspace
+        .delete_document(&DocId::new("Note.md"))
+        .expect("seed note enters trash");
+    let trashed_path = root.join(trash_id.as_str());
+    let workspace = Custody::new("the detached trash workspace", workspace);
+    *storage
+        .workspace_probe
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(workspace.clone());
+    storage.arm(trashed_path.clone(), true);
+
+    let workspace_for_call = workspace.clone();
+    let call = std::thread::spawn(move || JobHost::new(workspace_for_call, PLUGIN).empty_trash());
+    assert_eq!(
+        entered_rx
+            .recv_timeout(TIMEOUT)
+            .expect("trash listing entered"),
+        Stage::TrashList
+    );
+    release_tx.send(()).expect("release trash listing");
+    assert_eq!(
+        entered_rx
+            .recv_timeout(TIMEOUT)
+            .expect("trash removal entered"),
+        Stage::TrashRemove
+    );
+    release_tx.send(()).expect("release trash removal");
+
+    assert_eq!(
+        call.join()
+            .expect("empty trash thread does not panic")
+            .expect("empty trash succeeds"),
+        1
+    );
+    assert!(!trashed_path.exists());
+}
+
+#[test]
+fn trash_storage_and_sidecars_run_without_workspace_guards() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let id = DocId::new("Note.md");
+    std::fs::write(root.join(id.as_str()), "# Trash\n").expect("seed note");
+    let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+    let (release_tx, release_rx) = mpsc::sync_channel(1);
+    let storage = Arc::new(BlockingRestoreStorage {
+        inner: FsStorage,
+        trash_dir: root.join(".trash"),
+        source: Mutex::new(None),
+        armed: AtomicBool::new(false),
+        blocking: AtomicBool::new(false),
+        list_hits: AtomicUsize::new(0),
+        read_hits: AtomicUsize::new(0),
+        entered: entered_tx,
+        release: Mutex::new(release_rx),
+        data_probe: Mutex::new(None),
+        data_hits: AtomicUsize::new(0),
+        workspace_probe: Mutex::new(None),
+    });
+    let mut formats = FormatRegistry::new();
+    formats
+        .register(Box::new(MarkdownProvider::new()))
+        .expect("format registers");
+    let mut workspace = Workspace::on(
+        &root,
+        formats,
+        storage.clone(),
+        MachineSettings::in_memory(),
+    )
+    .expect("workspace opens");
+    workspace
+        .register_plugin(
+            PluginManifest::core(PLUGIN, "Detached document trash"),
+            Trust::Community,
+        )
+        .expect("trash caller declares");
+    workspace.reindex().expect("seed note enters workspace");
+    workspace
+        .save_draft(&id, "# Unsaved\n", None)
+        .expect("seed draft");
+    let workspace = Custody::new("the detached document trash workspace", workspace);
+    *storage
+        .workspace_probe
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(workspace.clone());
+    storage.arm(root.join(id.as_str()), true);
+
+    let workspace_for_call = workspace.clone();
+    let id_for_call = id.clone();
+    let call = std::thread::spawn(move || {
+        JobHost::new(workspace_for_call, PLUGIN).trash_document(&id_for_call)
+    });
+    for stage in [
+        Stage::SourceRead,
+        Stage::TrashRename,
+        Stage::DraftDiscard,
+        Stage::JournalAppend,
+    ] {
+        assert_eq!(
+            entered_rx
+                .recv_timeout(TIMEOUT)
+                .expect("trash callback entered"),
+            stage
+        );
+        release_tx.send(()).expect("release trash callback");
+    }
+    let trashed = call
+        .join()
+        .expect("trash thread does not panic")
+        .expect("trash succeeds");
+    assert!(root.join(trashed.as_str()).exists());
+    assert!(workspace
+        .read()
+        .expect("workspace remains alive")
+        .drafts()
+        .expect("drafts remain readable")
+        .drafts
+        .is_empty());
+}
+fn assert_data_storage_detached(
+    workspace: &Custody<Workspace>,
+    storage: &Arc<BlockingRestoreStorage>,
+    entered: &mpsc::Receiver<Stage>,
+    release: &mpsc::SyncSender<()>,
+    stage: Stage,
+    path: Utf8PathBuf,
+) {
+    storage.arm_data(stage, path, true);
+    let workspace_for_call = workspace.clone();
+    let worker = std::thread::spawn(move || {
+        let mut host = JobHost::new(workspace_for_call, PLUGIN);
+        match stage {
+            Stage::DataRead => {
+                assert_eq!(host.data_read("read.bin")?, Some(b"read".to_vec()));
+                Ok(())
+            }
+            Stage::DataList => {
+                assert!(host.data_list("")?.contains(&"read.bin".to_string()));
+                Ok(())
+            }
+            Stage::DataWrite => host.data_write("write.bin", b"write"),
+            Stage::DataRemove => host.data_remove("remove.bin"),
+            _ => unreachable!("JobHost data stage"),
+        }
+    });
+    assert_eq!(
+        entered.recv_timeout(TIMEOUT).expect("data I/O entered"),
+        stage
+    );
+    assert_workspace_is_free(workspace, "VaultStorage during JobHost data I/O");
+    release.send(()).expect("release data I/O");
+    worker
+        .join()
+        .expect("data I/O thread does not panic")
+        .expect("data I/O succeeds");
+}
+
+#[test]
+fn job_data_io_runs_without_workspace_guards_and_denial_precedes_storage() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+    let (release_tx, release_rx) = mpsc::sync_channel(1);
+    let storage = Arc::new(BlockingRestoreStorage {
+        inner: FsStorage,
+        trash_dir: root.join(".trash"),
+        source: Mutex::new(None),
+        armed: AtomicBool::new(false),
+        blocking: AtomicBool::new(false),
+        list_hits: AtomicUsize::new(0),
+        read_hits: AtomicUsize::new(0),
+        entered: entered_tx,
+        release: Mutex::new(release_rx),
+        data_probe: Mutex::new(None),
+        data_hits: AtomicUsize::new(0),
+        workspace_probe: Mutex::new(None),
+    });
+    let mut workspace = Workspace::on(
+        &root,
+        FormatRegistry::new(),
+        storage.clone(),
+        MachineSettings::in_memory(),
+    )
+    .expect("workspace opens");
+    workspace
+        .register_plugin(
+            PluginManifest::core(PLUGIN, "Detached data I/O"),
+            Trust::Community,
+        )
+        .expect("data caller declares");
+    let workspace = Custody::new("the detached data workspace", workspace);
+    let canonical = root.join(".fub/plugins").join(PLUGIN);
+    let cache = root.join(".fub/data/plugins").join(PLUGIN);
+    let mut seed = JobHost::new(workspace.clone(), PLUGIN);
+    seed.data_write("read.bin", b"read").expect("seed data");
+    seed.data_write("remove.bin", b"remove")
+        .expect("seed removable data");
+
+    for (stage, path) in [
+        (Stage::DataRead, canonical.join("read.bin")),
+        (Stage::DataList, canonical.clone()),
+        (Stage::DataWrite, canonical.join("write.bin")),
+        (Stage::DataRemove, canonical.join("remove.bin")),
+    ] {
+        assert_data_storage_detached(&workspace, &storage, &entered_rx, &release_tx, stage, path);
+    }
+
+    storage.arm_data(Stage::DataRead, canonical.join("denied.bin"), false);
+    assert!(matches!(
+        JobHost::new(workspace.clone(), "unknown").data_read("denied.bin"),
+        Err(PluginError::PermissionDenied(_))
+    ));
+    assert_eq!(
+        storage.data_hits.load(Ordering::SeqCst),
+        0,
+        "an unknown caller reaches no storage operation"
+    );
+    storage.arm_data(Stage::DataWrite, cache.join("dry-run.bin"), false);
+    assert!(matches!(
+        JobHost::new(workspace, PLUGIN)
+            .in_mode(InvokeMode::DryRun)
+            .cache_write("dry-run.bin", b"forbidden"),
+        Err(PluginError::PermissionDenied(_))
+    ));
+    assert_eq!(
+        storage.data_hits.load(Ordering::SeqCst),
+        0,
+        "DryRun is rejected before cache namespace and marker I/O"
+    );
+}
+
+#[test]
+fn job_setting_write_runs_without_workspace_guards() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+    let (release_tx, release_rx) = mpsc::sync_channel(1);
+    let storage = Arc::new(BlockingRestoreStorage {
+        inner: FsStorage,
+        trash_dir: root.join(".trash"),
+        source: Mutex::new(None),
+        armed: AtomicBool::new(false),
+        blocking: AtomicBool::new(false),
+        list_hits: AtomicUsize::new(0),
+        read_hits: AtomicUsize::new(0),
+        entered: entered_tx,
+        release: Mutex::new(release_rx),
+        data_probe: Mutex::new(None),
+        data_hits: AtomicUsize::new(0),
+        workspace_probe: Mutex::new(None),
+    });
+    let key = format!("{PLUGIN}:enabled");
+    let mut workspace = Workspace::on(
+        &root,
+        FormatRegistry::new(),
+        storage.clone(),
+        MachineSettings::in_memory(),
+    )
+    .expect("workspace opens");
+    workspace
+        .register_plugin(
+            PluginManifest::core(PLUGIN, "Detached setting I/O").configuring(vec![
+                SettingSpec::toggle(&key, "Enabled", true).program_writable(),
+            ]),
+            Trust::Community,
+        )
+        .expect("setting caller declares");
+    let workspace = Custody::new("the detached setting workspace", workspace);
+    *storage
+        .workspace_probe
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(workspace.clone());
+    storage.arm_data(Stage::SettingsWrite, root.join(".fub/settings.json"), true);
+
+    let workspace_for_call = workspace.clone();
+    let key_for_call = key.clone();
+    let worker = std::thread::spawn(move || {
+        JobHost::new(workspace_for_call, PLUGIN)
+            .set_setting(&key_for_call, SettingValue::Toggle(false))
+    });
+    assert_eq!(
+        entered_rx
+            .recv_timeout(TIMEOUT)
+            .expect("setting I/O entered"),
+        Stage::SettingsWrite
+    );
+    // La prova delle due guardie gira sul thread che possiede il writer turn:
+    // così misura il lock del workspace, non la serializzazione fra writer.
+    release_tx.send(()).expect("release setting I/O");
+    worker
+        .join()
+        .expect("setting I/O thread does not panic")
+        .expect("setting I/O succeeds");
+    *storage
+        .workspace_probe
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    assert_eq!(
+        JobHost::new(workspace, PLUGIN)
+            .setting(&key)
+            .expect("setting remains readable"),
+        SettingValue::Toggle(false)
+    );
+}
+
+#[test]
 fn scoped_restore_authorizes_the_destination_before_parsing() {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
@@ -418,6 +1107,8 @@ fn scoped_restore_authorizes_the_destination_before_parsing() {
         .expect("note enters trash for denied overrides");
     let outside = DocId::new("outside/Note.md");
     let before_denials = parses.load(Ordering::SeqCst);
+    std::fs::remove_file(root.join(denied_entry.as_str()))
+        .expect("remove the trash source behind the denied path");
     let direct_denied = workspace
         .write()
         .expect("workspace is alive")
@@ -436,11 +1127,48 @@ fn scoped_restore_authorizes_the_destination_before_parsing() {
     assert_eq!(
         parses.load(Ordering::SeqCst),
         before_denials,
-        "neither denied path reaches the format parser"
+        "neither denied path reads the missing source or reaches the format parser"
     );
     assert!(!root.join(outside.as_str()).exists());
 
+    std::fs::create_dir(root.join("outside")).expect("outside folder");
+    let hidden = DocId::new("outside/Hidden.md");
+    std::fs::write(root.join(hidden.as_str()), "# Hidden\n").expect("seed hidden note");
+    let hidden_entry = {
+        let mut ws = workspace.write().expect("workspace is alive");
+        ws.reindex().expect("hidden note enters the workspace");
+        ws.delete_document(&hidden)
+            .expect("hidden note enters trash")
+    };
+    let before_hidden = parses.load(Ordering::SeqCst);
+    assert!(matches!(
+        workspace
+            .write()
+            .expect("workspace is alive")
+            .with_host(PLUGIN, |host| host.restore_document(&hidden_entry, None)),
+        Err(PluginError::NotFound(_))
+    ));
+    assert!(matches!(
+        JobHost::new(workspace.clone(), PLUGIN).restore_document(&hidden_entry, None),
+        Err(PluginError::NotFound(_))
+    ));
+    assert_eq!(
+        parses.load(Ordering::SeqCst),
+        before_hidden,
+        "an inferred destination outside the scoped trash view reaches neither source nor parser"
+    );
+    assert!(
+        root.join(hidden_entry.as_str()).exists(),
+        "the hidden trash entry remains untouched"
+    );
+
     let missing = DocId::new(".trash/missing.md");
+    assert!(matches!(
+        JobHost::new(workspace.clone(), PLUGIN)
+            .in_mode(InvokeMode::DryRun)
+            .restore_document(&missing, None),
+        Err(PluginError::PermissionDenied(_))
+    ));
     assert!(matches!(
         workspace
             .write()

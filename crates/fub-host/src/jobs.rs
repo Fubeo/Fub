@@ -73,7 +73,7 @@ use fub_abi::traits::{
 };
 use fub_abi::{Event, PluginError};
 use fub_kernel::host::{authorize_path, Capability, Guard, Policy};
-use fub_kernel::workspace::{DeferredEvents, EventDrain};
+use fub_kernel::workspace::{DeferredEvents, EventDrain, PreparedPluginDataIo};
 use fub_kernel::{authorize_query, filter_query_result, ReadOnly, Workspace};
 
 /// L'[`HostApi`] di un job: intestato a un plugin, servito da un workspace
@@ -241,6 +241,69 @@ impl JobHost {
         self.writing(f)?
     }
 
+    fn prepare_data_io(
+        &self,
+        capability: Capability,
+        path: &str,
+        action: impl Into<String>,
+    ) -> Result<PreparedPluginDataIo, PluginError> {
+        let action = action.into();
+        let workspace = self.workspace.read()?;
+        if self.mode == InvokeMode::DryRun && capability == Capability::DataWrite {
+            authorize_path(
+                &ReadOnly {
+                    why: "simulazione del comando",
+                },
+                capability,
+                path,
+                || action.clone(),
+            )?;
+        }
+        authorize_path(
+            &workspace.granted_policy(&self.plugin),
+            capability,
+            path,
+            || action,
+        )?;
+        workspace.prepare_plugin_data_io(&self.plugin, path)
+    }
+
+    fn mutate_setting_detached(
+        &mut self,
+        key: &str,
+        value: Option<SettingValue>,
+        action: impl Into<String>,
+    ) -> Result<(), PluginError> {
+        self.stopped()?;
+        let action = action.into();
+        let workspace = self.workspace.clone();
+        let _turn = workspace.write_turn();
+        let prepared = {
+            let ws = workspace.read()?;
+            if self.mode == InvokeMode::DryRun {
+                authorize_family(
+                    &ReadOnly {
+                        why: "simulazione del comando",
+                    },
+                    Capability::SettingsWrite,
+                    || action.clone(),
+                )?;
+            }
+            authorize_family(
+                &ws.granted_policy(&self.plugin),
+                Capability::SettingsWrite,
+                || action,
+            )?;
+            ws.prepare_program_setting_mutation(key, value)?
+        };
+        let applied = prepared.invoke()?;
+        let deferred = {
+            let mut ws = workspace.write()?;
+            ws.finish_setting_mutation_deferred(applied)
+        };
+        finish_events(&workspace, deferred)
+    }
+
     fn write_document_detached(
         &mut self,
         id: &DocId,
@@ -377,6 +440,19 @@ impl JobHost {
                 ws.with_host_mode(&self.plugin, self.mode, f)
             }
         })
+    }
+}
+
+fn authorize_family<P: Policy>(
+    policy: &P,
+    capability: Capability,
+    action: impl FnOnce() -> String,
+) -> Result<(), PluginError> {
+    match policy.denies(capability) {
+        None => Ok(()),
+        Some(why) => Err(PluginError::PermissionDenied(
+            format!("{}: {why}", action()).into(),
+        )),
     }
 }
 
@@ -551,7 +627,7 @@ impl VaultStructure for JobHost {
         let workspace = self.workspace.clone();
         let _turn = workspace.write_turn();
         let prepared = {
-            let mut ws = workspace.write()?;
+            let ws = workspace.read()?;
             if self.mode == InvokeMode::DryRun {
                 authorize_path(
                     &ReadOnly {
@@ -572,8 +648,21 @@ impl VaultStructure for JobHost {
             ws.prepare_document_deletion(&id)
                 .map_err(PluginError::from)?
         };
-        let completed = prepared.invoke();
-        with_event_drain(&workspace, |ws| ws.finish_document_deletion(completed))?.map_err(
+        let completed = prepared.invoke().map_err(PluginError::from)?;
+        let committed = {
+            let mut ws = workspace.write()?;
+            ws.commit_document_deletion(completed)
+                .map_err(|failure| *failure)
+        };
+        let committed = match committed {
+            Ok(committed) => committed,
+            Err((error, completed)) => {
+                completed.rollback().map_err(PluginError::from)?;
+                return Err(PluginError::from(error));
+            }
+        };
+        let finalized = committed.invoke();
+        with_event_drain(&workspace, |ws| ws.finish_document_deletion(finalized))?.map_err(
             |failure| {
                 let (error, _) = *failure;
                 error
@@ -584,12 +673,51 @@ impl VaultStructure for JobHost {
     fn restore_document(&mut self, entry: &DocId, to: Option<DocId>) -> Result<DocId, PluginError> {
         self.stopped()?;
         let workspace = self.workspace.clone();
-        let prepared = {
+        let (policy, list_trash) = {
             let ws = workspace.read()?;
-            let prepared = ws
-                .prepare_document_restore(entry, to)
-                .map_err(PluginError::from)?;
-            let target = prepared.target();
+            let policy = ws.granted_policy(&self.plugin);
+            if self.mode == InvokeMode::DryRun {
+                authorize_family(
+                    &ReadOnly {
+                        why: "simulazione del comando",
+                    },
+                    Capability::VaultStructure,
+                    || format!("restoring `{entry}`"),
+                )?;
+            }
+            authorize_family(&policy, Capability::VaultStructure, || {
+                format!("restoring `{entry}`")
+            })?;
+            if let Some(target) = to.as_ref() {
+                if self.mode == InvokeMode::DryRun {
+                    authorize_path(
+                        &ReadOnly {
+                            why: "simulazione del comando",
+                        },
+                        Capability::VaultStructure,
+                        target.as_str(),
+                        || format!("restoring to `{target}`"),
+                    )?;
+                }
+                authorize_path(&policy, Capability::VaultStructure, target.as_str(), || {
+                    format!("restoring to `{target}`")
+                })?;
+            }
+            authorize_family(&policy, Capability::VaultRead, || "listing trash".into())?;
+            (policy, ws.detached_trash_listing())
+        };
+        let listed = list_trash()
+            .map_err(PluginError::from)?
+            .into_iter()
+            .filter(|candidate| {
+                policy
+                    .denies_path(Capability::VaultRead, candidate.original.as_str())
+                    .is_none()
+            })
+            .find(|candidate| &candidate.id == entry)
+            .ok_or_else(|| PluginError::NotFound(entry.to_string().into()))?;
+        let target = to.unwrap_or_else(|| listed.original.clone());
+        if listed.original == target {
             if self.mode == InvokeMode::DryRun {
                 authorize_path(
                     &ReadOnly {
@@ -600,14 +728,14 @@ impl VaultStructure for JobHost {
                     || format!("restoring to `{target}`"),
                 )?;
             }
-            authorize_path(
-                &ws.granted_policy(&self.plugin),
-                Capability::VaultStructure,
-                target.as_str(),
-                || format!("restoring to `{target}`"),
-            )?;
-            drop(ws);
-            prepared
+            authorize_path(&policy, Capability::VaultStructure, target.as_str(), || {
+                format!("restoring to `{target}`")
+            })?;
+        }
+        let prepared = {
+            let ws = workspace.read()?;
+            ws.prepare_listed_document_restore(listed, target)
+                .map_err(PluginError::from)?
         };
         let completed = prepared.invoke().map_err(PluginError::from)?;
         let pending = {
@@ -630,35 +758,103 @@ impl VaultStructure for JobHost {
     }
 
     fn empty_trash(&mut self) -> Result<u64, PluginError> {
-        self.write_result(|h| h.empty_trash())
+        self.stopped()?;
+        let workspace = self.workspace.clone();
+        let _turn = workspace.write_turn();
+        let prepared = {
+            let ws = workspace.read()?;
+            if self.mode == InvokeMode::DryRun {
+                authorize_family(
+                    &ReadOnly {
+                        why: "simulazione del comando",
+                    },
+                    Capability::VaultStructure,
+                    || "emptying trash".into(),
+                )?;
+            }
+            authorize_family(
+                &ws.granted_policy(&self.plugin),
+                Capability::VaultStructure,
+                || "emptying trash".into(),
+            )?;
+            ws.prepare_empty_trash()
+        };
+        prepared
+            .invoke()
+            .map(|count| count as u64)
+            .map_err(PluginError::from)
     }
 }
 
 impl DataRead for JobHost {
     fn data_read(&self, path: &str) -> Result<Option<Vec<u8>>, PluginError> {
-        self.read_result(|h| h.data_read(path))
+        self.stopped()?;
+        if path.is_empty() {
+            return Err(PluginError::BadArgs("empty blob name".into()));
+        }
+        self.prepare_data_io(Capability::DataRead, path, format!("reading blob `{path}`"))?
+            .read_authoritative()
     }
 
     fn data_list(&self, prefix: &str) -> Result<Vec<String>, PluginError> {
-        self.read_result(|h| h.data_list(prefix))
+        self.stopped()?;
+        Ok(self
+            .prepare_data_io(Capability::DataRead, prefix, "listing blobs")?
+            .list_authoritative())
     }
 
     fn cache_read(&self, path: &str) -> Result<Option<Vec<u8>>, PluginError> {
-        self.read_result(|h| h.cache_read(path))
+        self.stopped()?;
+        if path.is_empty() {
+            return Err(PluginError::BadArgs("empty cache blob name".into()));
+        }
+        self.prepare_data_io(
+            Capability::DataRead,
+            path,
+            format!("reading cache blob `{path}`"),
+        )?
+        .read_cache()
     }
 }
 
 impl DataWrite for JobHost {
     fn data_write(&mut self, path: &str, bytes: &[u8]) -> Result<(), PluginError> {
-        self.write_result(|h| h.data_write(path, bytes))
+        self.stopped()?;
+        if path.is_empty() {
+            return Err(PluginError::BadArgs("nome del blob vuoto".into()));
+        }
+        self.prepare_data_io(
+            Capability::DataWrite,
+            path,
+            format!("writing blob `{path}`"),
+        )?
+        .write_authoritative(bytes)
     }
 
     fn data_remove(&mut self, path: &str) -> Result<(), PluginError> {
-        self.write_result(|h| h.data_remove(path))
+        self.stopped()?;
+        if path.is_empty() {
+            return Err(PluginError::BadArgs("nome del blob vuoto".into()));
+        }
+        self.prepare_data_io(
+            Capability::DataWrite,
+            path,
+            format!("removing blob `{path}`"),
+        )?
+        .remove_authoritative()
     }
 
     fn cache_write(&mut self, path: &str, bytes: &[u8]) -> Result<(), PluginError> {
-        self.write_result(|h| h.cache_write(path, bytes))
+        self.stopped()?;
+        if path.is_empty() {
+            return Err(PluginError::BadArgs("nome della cache vuoto".into()));
+        }
+        self.prepare_data_io(
+            Capability::DataWrite,
+            path,
+            format!("writing cache blob `{path}`"),
+        )?
+        .write_cache(bytes)
     }
 }
 
@@ -690,11 +886,11 @@ impl SettingsRead for JobHost {
 
 impl SettingsWrite for JobHost {
     fn set_setting(&mut self, key: &str, value: SettingValue) -> Result<(), PluginError> {
-        self.write_result(|h| h.set_setting(key, value.clone()))
+        self.mutate_setting_detached(key, Some(value), format!("writing setting `{key}`"))
     }
 
     fn reset_setting(&mut self, key: &str) -> Result<(), PluginError> {
-        self.write_result(|h| h.reset_setting(key))
+        self.mutate_setting_detached(key, None, format!("resetting setting `{key}`"))
     }
 }
 

@@ -45,24 +45,101 @@ impl PreparedDocumentRemoval {
     }
 }
 
+#[must_use = "la cancellazione preparata deve essere invocata"]
 pub struct PreparedDocumentDeletion {
-    removal: PreparedDocumentRemoval,
-    trashed: DocId,
-    sidecar_fault: Option<KernelError>,
+    workspace_id: u64,
+    id: DocId,
+    entry: Option<VaultEntry>,
+    fingerprint: Option<Revision>,
+    trash: crate::vault::PreparedVaultTrash,
+    drafts: Arc<Drafts>,
+    journal: Arc<Journal>,
+    origin: fub_abi::event::Origin,
 }
 
+/// File già nel cestino, ma core e indici ancora intatti.
+#[must_use = "la cancellazione completata deve essere committata o annullata"]
 pub struct CompletedDocumentDeletion {
+    workspace_id: u64,
+    id: DocId,
+    entry: Option<VaultEntry>,
+    fingerprint: Option<Revision>,
+    trash: crate::vault::CompletedVaultTrash,
+    drafts: Arc<Drafts>,
+    journal: Arc<Journal>,
+    origin: fub_abi::event::Origin,
+}
+
+#[must_use = "gli indici della cancellazione devono essere invocati"]
+pub struct CommittedDocumentDeletion {
+    removal: PreparedDocumentRemoval,
+    trash: crate::vault::CompletedVaultTrash,
+    drafts: Arc<Drafts>,
+    journal: Arc<Journal>,
+    origin: fub_abi::event::Origin,
+}
+
+pub struct FinalizedDocumentDeletion {
     removal: CompletedDocumentRemoval,
     trashed: DocId,
     sidecar_fault: Option<KernelError>,
+    draft_fault: Option<String>,
+    journal_fault: Option<String>,
 }
 
 impl PreparedDocumentDeletion {
-    pub fn invoke(self) -> CompletedDocumentDeletion {
-        CompletedDocumentDeletion {
+    /// Esegue soltanto la mossa sullo storage e il sidecar, senza workspace.
+    pub fn invoke(self) -> Result<CompletedDocumentDeletion> {
+        Ok(CompletedDocumentDeletion {
+            workspace_id: self.workspace_id,
+            id: self.id,
+            entry: self.entry,
+            fingerprint: self.fingerprint,
+            trash: self.trash.invoke()?,
+            drafts: self.drafts,
+            journal: self.journal,
+            origin: self.origin,
+        })
+    }
+}
+
+impl CompletedDocumentDeletion {
+    /// Annulla una mossa che il workspace ha rifiutato al commit.
+    pub fn rollback(self) -> Result<()> {
+        self.trash.rollback()
+    }
+
+    pub fn trashed(&self) -> &DocId {
+        self.trash.trashed()
+    }
+}
+
+impl CommittedDocumentDeletion {
+    /// Notifica gli indici usando soltanto handle owned.
+    pub fn invoke(self) -> FinalizedDocumentDeletion {
+        let id = self.removal.id.clone();
+        let (trashed, sidecar_fault) = self.trash.into_parts();
+        let draft_fault = self
+            .drafts
+            .discard(&id)
+            .err()
+            .map(|error| error.to_string());
+        let journal_fault = self
+            .journal
+            .append(
+                self.origin,
+                JournalOp::Trashed {
+                    doc: id,
+                    trash: trashed.clone(),
+                },
+            )
+            .err();
+        FinalizedDocumentDeletion {
             removal: self.removal.invoke(),
-            trashed: self.trashed,
-            sidecar_fault: self.sidecar_fault,
+            trashed,
+            sidecar_fault,
+            draft_fault,
+            journal_fault,
         }
     }
 }
@@ -135,7 +212,8 @@ impl Workspace {
 
     /// Prepara la rimozione che una lettura detached ha già classificato come
     /// path sparito. Non consulta il filesystem: l'identità è stata
-    /// riconvalidata dal finalizzatore del piano watcher.
+    /// riconvalidata dal finalizzatore del piano watcher. Il fatto resta nel
+    /// token fino al ritorno degli indici esterni.
     pub fn prepare_sync_document_removal(
         &mut self,
         id: &DocId,
@@ -147,16 +225,12 @@ impl Workspace {
         let mut prepared = self.prepare_document_removal(id)?;
         if let Some(prepared) = &mut prepared {
             prepared.watcher = true;
-            self.as_actor(Actor::Watcher, |ws| {
-                ws.emit_event(Event::DocumentRemoved { id: id.clone() });
-                ws.emit_event(Event::IndexUpdated);
-            });
         }
         Ok(prepared)
     }
 
-    /// Chiude la callback della rimozione watcher senza riannunciare il fatto
-    /// già accodato dal commit. Il frame e le perdite appartengono comunque al
+    /// Chiude la callback della rimozione watcher e annuncia solo adesso il
+    /// fatto già committato. Il frame, il fatto e le perdite appartengono al
     /// token e vengono recuperati anche se nel frattempo il documento rinasce.
     pub(super) fn finish_sync_document_removal(
         &mut self,
@@ -170,7 +244,11 @@ impl Workspace {
         }
         self.dispatch
             .restore_provider_call(completed.previous_provider_call);
-        self.as_actor(Actor::Watcher, |ws| ws.report_losses(completed.losses));
+        self.as_actor(Actor::Watcher, |ws| {
+            ws.emit_event(Event::DocumentRemoved { id: completed.id });
+            ws.emit_event(Event::IndexUpdated);
+            ws.report_losses(completed.losses);
+        });
         Ok(())
     }
 
@@ -216,40 +294,90 @@ impl Workspace {
         }
     }
 
-    pub fn prepare_document_deletion(&mut self, id: &DocId) -> Result<PreparedDocumentDeletion> {
+    /// Cattura il documento e prepara la mossa senza I/O né mutazioni del core.
+    pub fn prepare_document_deletion(&self, id: &DocId) -> Result<PreparedDocumentDeletion> {
         self.indexes.ensure_mutation_available()?;
         if !self.indexes.core.metas.contains_key(id) {
             return Err(KernelError::NotFound(id.to_string()));
         }
-        let (trashed, sidecar_fault) = self.docs.vault.trash(id)?;
-        let removal = self
-            .prepare_document_removal(id)?
-            .expect("il documento era presente");
         Ok(PreparedDocumentDeletion {
+            workspace_id: self.workspace_id,
+            id: id.clone(),
+            entry: self.indexes.core.entries.get(id).cloned(),
+            fingerprint: self.entry_fingerprint(id),
+            trash: self.docs.vault.prepare_trash(id)?,
+            drafts: Arc::clone(&self.drafts),
+            journal: Arc::clone(&self.journal),
+            origin: self.dispatch.origin(),
+        })
+    }
+
+    /// Riconvalida workspace, core, sorgente mossa e destinazione prima di
+    /// iniziare la rimozione autorevole.
+    pub fn commit_document_deletion(
+        &mut self,
+        completed: CompletedDocumentDeletion,
+    ) -> std::result::Result<CommittedDocumentDeletion, Box<(KernelError, CompletedDocumentDeletion)>>
+    {
+        let current = completed.workspace_id == self.workspace_id
+            && completed.trash.original() == &completed.id
+            && self.indexes.core.metas.contains_key(&completed.id)
+            && self.indexes.core.entries.get(&completed.id) == completed.entry.as_ref()
+            && self.entry_fingerprint(&completed.id) == completed.fingerprint
+            && completed
+                .fingerprint
+                .as_ref()
+                .is_none_or(|revision| revision == completed.trash.revision())
+            && completed.trash.is_current();
+        if !current {
+            return Err(Box::new((
+                KernelError::Stale(completed.id.to_string()),
+                completed,
+            )));
+        }
+        if let Err(error) = self.indexes.ensure_mutation_available() {
+            return Err(Box::new((error, completed)));
+        }
+        let removal = match self.prepare_document_removal(&completed.id) {
+            Ok(Some(removal)) => removal,
+            Ok(None) => {
+                return Err(Box::new((
+                    KernelError::Stale(completed.id.to_string()),
+                    completed,
+                )))
+            }
+            Err(error) => return Err(Box::new((error, completed))),
+        };
+        Ok(CommittedDocumentDeletion {
             removal,
-            trashed,
-            sidecar_fault,
+            trash: completed.trash,
+            drafts: completed.drafts,
+            journal: completed.journal,
+            origin: completed.origin,
         })
     }
 
     pub fn finish_document_deletion(
         &mut self,
-        completed: CompletedDocumentDeletion,
-    ) -> std::result::Result<DocId, Box<(PluginError, CompletedDocumentDeletion)>> {
-        if completed.removal.workspace_id != self.workspace_id {
+        finalized: FinalizedDocumentDeletion,
+    ) -> std::result::Result<DocId, Box<(PluginError, FinalizedDocumentDeletion)>> {
+        if finalized.removal.workspace_id != self.workspace_id {
             return Err(Box::new((
                 PluginError::Conflict("la cancellazione appartiene a un altro workspace".into()),
-                completed,
+                finalized,
             )));
         }
-        let CompletedDocumentDeletion {
+        let FinalizedDocumentDeletion {
             removal,
             trashed,
             sidecar_fault,
-        } = completed;
+            draft_fault,
+            journal_fault,
+        } = finalized;
         let id = removal.id.clone();
         self.apply_document_removal(removal);
-        Ok(self.finish_deleted_document(&id, trashed, sidecar_fault))
+        self.dispatch_pending();
+        Ok(self.finish_deleted_document(&id, trashed, sidecar_fault, draft_fault, journal_fault))
     }
 }
 
@@ -358,18 +486,29 @@ mod tests {
             .indexes
             .core
             .on_documents_indexed(&[DocumentModel::empty(id.clone())]);
-
-        let completed = first.prepare_document_deletion(&id).unwrap().invoke();
-        let (error, completed) = *second.finish_document_deletion(completed).err().unwrap();
-        assert!(matches!(error, PluginError::Conflict(_)));
-        assert!(first.dispatch.in_provider_call());
+        let completed = first
+            .prepare_document_deletion(&id)
+            .unwrap()
+            .invoke()
+            .unwrap();
+        let (error, completed) = *second.commit_document_deletion(completed).err().unwrap();
+        assert!(matches!(error, KernelError::Stale(_)));
+        assert!(!first.dispatch.in_provider_call());
         assert!(!second.dispatch.in_provider_call());
 
-        let trashed = match first.finish_document_deletion(completed) {
-            Ok(trashed) => trashed,
+        let committed = match first.commit_document_deletion(completed) {
+            Ok(committed) => committed,
             Err(failure) => {
                 let (error, _) = *failure;
                 panic!("il workspace originale deve accettare il token: {error}")
+            }
+        };
+        assert!(first.dispatch.in_provider_call());
+        let trashed = match first.finish_document_deletion(committed.invoke()) {
+            Ok(trashed) => trashed,
+            Err(failure) => {
+                let (error, _) = *failure;
+                panic!("il workspace originale deve finalizzare il token: {error}")
             }
         };
         assert!(!first.dispatch.in_provider_call());

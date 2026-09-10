@@ -56,8 +56,8 @@ mod lifecycle;
 pub use lifecycle::{PreparedIndexFlush, PreparedPluginTeardown, RetiredPlugin};
 mod removal;
 pub use removal::{
-    CompletedDocumentDeletion, CompletedDocumentRemoval, PreparedDocumentDeletion,
-    PreparedDocumentRemoval,
+    CommittedDocumentDeletion, CompletedDocumentDeletion, CompletedDocumentRemoval,
+    FinalizedDocumentDeletion, PreparedDocumentDeletion, PreparedDocumentRemoval,
 };
 mod restore;
 pub use restore::{CompletedDocumentRestore, PendingDocumentRestore, PreparedDocumentRestore};
@@ -131,7 +131,7 @@ use crate::session::{ContextChange, Session};
 use crate::settings::{MachineSettings, SettingsStore, SharedSettings};
 use crate::transfer::{MemorySink, OpenSources, SourceBacking, PROLOGUE};
 use crate::undo::UndoStack;
-use crate::vault::{PreparedIgnoreCheck, TrashEntry};
+use crate::vault::{PreparedIgnoreCheck, PreparedTrashSweep, TrashEntry};
 use crate::viewstate::ViewStates;
 
 /// Identità process-local di un'istanza `Workspace`.
@@ -1990,7 +1990,7 @@ pub struct Workspace {
     /// classe: l'anagrafe è l'unico stato di questa lista che si può buttare
     /// senza perdere niente, il registro è quello che non si rifà da niente.
     /// **Ciò che l'utente ha scritto e non ha salvato** (§15.2): le bozze.
-    journal: Journal,
+    journal: Arc<Journal>,
     ///
     /// Sta accanto al registro e ne condivide la classe — autorevole, non si
     /// rifà da niente — ed è il suo opposto per verso: il registro conserva ciò
@@ -2067,6 +2067,142 @@ const TIMER_CURSORS_FILE: &str = "timers.json";
 /// è l'albero autorevole *legacy*: `cache_write` la crea, e data_* non deve
 /// scambiarla per dati.
 const PLUGIN_CACHE_MARK: &str = ".fub-cache-root";
+
+enum SettingMutation {
+    Set(SettingValue),
+    Reset,
+}
+
+/// Mutazione di configurazione validata che può persistere fuori dalla
+/// custodia del workspace.
+pub struct PreparedSettingMutation {
+    settings: SharedSettings,
+    key: String,
+    scope: SettingScope,
+    mutation: SettingMutation,
+}
+
+/// Esito persistito che autorizza il solo epilogo in memoria.
+pub struct AppliedSettingMutation {
+    key: String,
+    scope: SettingScope,
+}
+
+impl PreparedSettingMutation {
+    pub fn invoke(self) -> std::result::Result<AppliedSettingMutation, PluginError> {
+        let mut settings = self.settings.write().expect("store di configurazione");
+        let scope = match self.mutation {
+            SettingMutation::Set(value) => settings.set(&self.key, value)?,
+            SettingMutation::Reset => settings.reset(&self.key)?,
+        };
+        debug_assert_eq!(scope, self.scope);
+        Ok(AppliedSettingMutation {
+            key: self.key,
+            scope,
+        })
+    }
+}
+
+/// Token owned per l'I/O dello spazio dati di un plugin.
+///
+/// Il workspace valida e congela radici e path; ogni domanda al supporto,
+/// inclusa la scelta fra namespace canonico e legacy e il marcatore cache,
+/// avviene soltanto quando il token viene invocato.
+pub struct PreparedPluginDataIo {
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    canonical_root: Utf8PathBuf,
+    cache_root: Utf8PathBuf,
+    cache_mark: Utf8PathBuf,
+    canonical_path: Utf8PathBuf,
+    cache_path: Utf8PathBuf,
+}
+
+impl PreparedPluginDataIo {
+    fn authoritative_uses_canonical(&self) -> bool {
+        self.storage.exists(&self.canonical_root)
+            || !self.storage.exists(&self.cache_root)
+            || self.storage.exists(&self.cache_mark)
+    }
+
+    fn authoritative_path(&self) -> &Utf8Path {
+        if self.authoritative_uses_canonical() {
+            &self.canonical_path
+        } else {
+            &self.cache_path
+        }
+    }
+
+    pub fn read_authoritative(self) -> std::result::Result<Option<Vec<u8>>, PluginError> {
+        let path = self.authoritative_path();
+        match self.storage.read(path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(PluginError::Internal(format!("{path}: {error}").into())),
+        }
+    }
+
+    pub fn list_authoritative(self) -> Vec<String> {
+        let (root, dir) = if self.authoritative_uses_canonical() {
+            (&self.canonical_root, &self.canonical_path)
+        } else {
+            (&self.cache_root, &self.cache_path)
+        };
+        let mut paths = Vec::new();
+        collect_data_files(self.storage.as_ref(), root, dir, &mut paths);
+        paths.sort_unstable();
+        paths
+    }
+
+    pub fn read_cache(self) -> std::result::Result<Option<Vec<u8>>, PluginError> {
+        match self.storage.read(&self.cache_path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(PluginError::Internal(
+                format!("{}: {error}", self.cache_path).into(),
+            )),
+        }
+    }
+
+    pub fn write_authoritative(self, bytes: &[u8]) -> std::result::Result<(), PluginError> {
+        let path = self.authoritative_path();
+        self.storage
+            .write(path, bytes)
+            .map(|_| ())
+            .map_err(|error| PluginError::Io(format!("{path}: {error}").into()))
+    }
+
+    pub fn remove_authoritative(self) -> std::result::Result<(), PluginError> {
+        let path = self.authoritative_path();
+        match self.storage.remove(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(PluginError::Io(format!("{path}: {error}").into())),
+        }
+    }
+
+    pub fn write_cache(self, bytes: &[u8]) -> std::result::Result<(), PluginError> {
+        if !self.authoritative_uses_canonical() {
+            self.storage
+                .rename(&self.cache_root, &self.canonical_root)
+                .map_err(|error| {
+                    PluginError::Io(
+                        format!(
+                            "migrazione `{}` → `{}`: {error}",
+                            self.cache_root, self.canonical_root
+                        )
+                        .into(),
+                    )
+                })?;
+        }
+        self.storage
+            .write_derived(&self.cache_mark, b"cache\n")
+            .map_err(|error| PluginError::Io(format!("{}: {error}", self.cache_mark).into()))?;
+        self.storage
+            .write(&self.cache_path, bytes)
+            .map(|_| ())
+            .map_err(|error| PluginError::Io(format!("{}: {error}", self.cache_path).into()))
+    }
+}
 
 impl Workspace {
     /// popolato, e **senza livello macchina**: le impostazioni di macchina
@@ -2194,7 +2330,7 @@ impl Workspace {
             // col root: ciò che è successo a queste note viaggia con queste
             // note.
             // Aggancia lo stato di vista della macchina (§11.2).
-            journal: Journal::open(root, storage),
+            journal: Arc::new(Journal::open(root, storage)),
             drafts,
             doc_data_warnings: Vec::new(),
             suspended_from_rejoin: BTreeSet::new(),
@@ -5928,13 +6064,23 @@ impl Workspace {
     /// [`remove_document`]: Workspace::remove_document
     // **E la bozza non salvata se ne va con la nota** (§15.2). Sta qui per
     pub fn delete_document(&mut self, id: &DocId) -> Result<DocId> {
-        self.indexes.ensure_mutation_available()?;
-        if !self.indexes.core.metas.contains_key(id) {
-            return Err(KernelError::NotFound(id.to_string()));
-        }
-        let (trashed, sidecar_fault) = self.docs.vault.trash(id)?;
-        self.remove_document(id);
-        Ok(self.finish_deleted_document(id, trashed, sidecar_fault))
+        let completed = self.prepare_document_deletion(id)?.invoke()?;
+        let committed = match self.commit_document_deletion(completed) {
+            Ok(committed) => committed,
+            Err(failure) => {
+                let (error, completed) = *failure;
+                if let Err(rollback) = completed.rollback() {
+                    return Err(rollback);
+                }
+                return Err(error);
+            }
+        };
+        let finalized = committed.invoke();
+        let trashed = match self.finish_document_deletion(finalized) {
+            Ok(trashed) => trashed,
+            Err(_) => unreachable!("il commit ha già validato l'identità del workspace"),
+        };
+        Ok(trashed)
     }
 
     fn finish_deleted_document(
@@ -5942,6 +6088,8 @@ impl Workspace {
         id: &DocId,
         trashed: DocId,
         sidecar_fault: Option<KernelError>,
+        draft_fault: Option<String>,
+        journal_fault: Option<String>,
     ) -> DocId {
         // la ragione per cui `migrate_side_data` la fa seguire una rinomina —
         // una bozza è indicizzata per `DocId`, e un `DocId` che non nomina più
@@ -5958,16 +6106,22 @@ impl Workspace {
         // percorso del **watcher**, che reagisce a un file sparito dal disco per
         // mano d'altri — ed è precisamente il momento in cui la bozza è l'unica
         // copia di ciò che si era scritto, quindi lì non si tocca.
-        // Il sidecar del cestino non si è scritto: la cancellazione è riuscita
-        if let Err(and) = self.drafts.discard(id) {
+        // I callback di storage per bozza e registro sono già avvenuti dal
+        // finalizzatore owned. Qui si trasformano soltanto i loro esiti in
+        // avvisi e fatti del workspace.
+        if let Some(and) = draft_fault {
             self.organization.warn(format!(
                 "la bozza non salvata di {id} è rimasta dietro alla nota cestinata: {and}"
             ));
         }
-        self.record(JournalOp::Trashed {
-            doc: id.clone(),
-            trash: trashed.clone(),
-        });
+        if let Some(and) = journal_fault {
+            self.report_trouble(
+                Severity::Failure,
+                None,
+                PluginError::Internal(format!("registro: {and}").into()),
+                None,
+            );
+        }
         // ma chi ripristina questa voce tornerà nel posto sbagliato. È la
         // perdita di un dato autorevole (0052 la conta come `Failure`), e
         // `delete_document` è il primo chiamante con il workspace in mano —
@@ -5998,6 +6152,11 @@ impl Workspace {
     /// l'host può invocarli dopo aver rilasciato `Custody<Workspace>`.
     pub fn list_trash(&self) -> Result<Vec<TrashEntry>> {
         self.docs.vault.list_trash()
+    }
+
+    /// Prepara lo sweep del cestino senza accedere allo storage.
+    pub fn prepare_empty_trash(&self) -> PreparedTrashSweep {
+        self.docs.vault.prepare_empty_trash()
     }
 
     /// Svuota il cestino e restituisce quante voci non sono più recuperabili.
@@ -9446,6 +9605,57 @@ impl Workspace {
             .effective(key)
     }
 
+    /// Valida schema e scrivibilità prima di staccare la persistenza dal
+    /// workspace. Il token conserva soltanto dati owned e lo store condiviso.
+    pub fn prepare_program_setting_mutation(
+        &self,
+        key: &str,
+        value: Option<SettingValue>,
+    ) -> std::result::Result<PreparedSettingMutation, PluginError> {
+        let scope = {
+            let settings = self.settings.read().expect("store di configurazione");
+            let spec = settings.spec(key).ok_or_else(|| {
+                PluginError::BadArgs(format!("nobody declared setting `{key}`").into())
+            })?;
+            if !spec.program_writable {
+                return Err(PluginError::PermissionDenied(
+                    format!(
+                        "setting `{key}` was not declared writable by a \
+                         program: the person looking at it is the one who changes it"
+                    )
+                    .into(),
+                ));
+            }
+            if let Some(value) = value.as_ref() {
+                if let Some(why) = spec.kind.rejects(value) {
+                    return Err(PluginError::BadArgs(format!("`{key}`: {why}").into()));
+                }
+            }
+            spec.scope
+        };
+        Ok(PreparedSettingMutation {
+            settings: Arc::clone(&self.settings),
+            key: key.to_owned(),
+            scope,
+            mutation: match value {
+                Some(value) => SettingMutation::Set(value),
+                None => SettingMutation::Reset,
+            },
+        })
+    }
+
+    /// Annuncia una mutazione già persistita, rimandando ogni callback a dopo
+    /// il rilascio della custodia.
+    pub fn finish_setting_mutation_deferred(
+        &mut self,
+        applied: AppliedSettingMutation,
+    ) -> DeferredEvents<()> {
+        let deferred = self.defer_event_dispatch();
+        self.announce_setting(&applied.key, applied.scope);
+        self.restore_event_dispatch(deferred);
+        DeferredEvents::outcome(())
+    }
+
     /// fatto che riguarda chi la legge, e senza l'evento un interruttore
     /// spostato in una finestra resterebbe invisibile a tutto il resto finché
     /// qualcuno non ricarica.
@@ -10309,6 +10519,30 @@ impl Workspace {
         } else {
             self.plugin_cache_path(plugin, rel)
         }
+    }
+
+    /// Congela supporto, namespace e path validati per una singola operazione
+    /// `data_*`; il token non esegue I/O finché non viene invocato.
+    pub fn prepare_plugin_data_io(
+        &self,
+        plugin: &str,
+        rel: &str,
+    ) -> std::result::Result<PreparedPluginDataIo, PluginError> {
+        let canonical_root = self.plugin_data_root(plugin);
+        let cache_root = self.plugin_cache_root(plugin);
+        let canonical_path = self.plugin_data_path(plugin, rel)?;
+        let relative = canonical_path
+            .strip_prefix(&canonical_root)
+            .map_err(|_| PluginError::Internal("cache path outside plugin root".into()))?;
+        let cache_path = cache_root.join(relative);
+        Ok(PreparedPluginDataIo {
+            storage: Arc::clone(self.storage()),
+            cache_mark: cache_root.join(PLUGIN_CACHE_MARK),
+            canonical_root,
+            cache_root,
+            canonical_path,
+            cache_path,
+        })
     }
 
     /// Prima di `cache_write`: se il vecchio albero è ancora autorevole, lo
