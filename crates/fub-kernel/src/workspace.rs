@@ -301,6 +301,88 @@ pub struct SyncPlan {
     action: SyncPlanAction,
 }
 
+/// Lettura e parse owned di una rinomina esplicita di documento.
+///
+/// La preparazione fotografa il core e risolve provider e sintassi senza
+/// invocarli. [`PreparedExplicitRename::invoke`] esegue lo stat-read-stat e il
+/// parse senza prendere in prestito il workspace.
+#[must_use = "la rinomina preparata deve essere invocata e committata"]
+pub struct PreparedExplicitRename {
+    snapshot: ExplicitRenameSnapshot,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    parser: PreparedParse,
+    source_kind: SourceKind,
+    rewrites: Vec<PreparedExplicitLinkRewrite>,
+}
+
+/// Sorgente stabile e modello già parsato, ancora da riconvalidare nel core.
+#[must_use = "la rinomina parsata deve essere committata"]
+pub struct ParsedExplicitRename {
+    snapshot: ExplicitRenameSnapshot,
+    model: DocumentModel,
+    fingerprint: Revision,
+    stat: crate::storage::Stat,
+    rewrites: Vec<(DocId, EditRequest)>,
+}
+/// Core della rinomina esplicita già installato, con gli handle degli indici
+/// ancora da invocare fuori dal workspace.
+#[must_use = "gli indici della rinomina devono essere invocati e finalizzati"]
+pub struct PendingExplicitRename {
+    identity: PendingIdentityMigration,
+    rewrites: Vec<(DocId, EditRequest)>,
+    owns_batch: bool,
+}
+
+/// Callback degli indici concluse, pronto per l'epilogo sotto guard.
+pub struct CompletedExplicitRename {
+    identity: CompletedIdentityMigration,
+    rewrites: Vec<(DocId, EditRequest)>,
+    owns_batch: bool,
+}
+
+struct PendingIdentityMigration {
+    workspace_id: u64,
+    from: DocId,
+    to: DocId,
+    installed: VaultEntry,
+    removal: PreparedDocumentRemoval,
+    feed: PreparedDocumentFeed,
+}
+
+struct CompletedIdentityMigration {
+    workspace_id: u64,
+    from: DocId,
+    to: DocId,
+    installed: VaultEntry,
+    removal: CompletedDocumentRemoval,
+    feed: PreparedDocumentFeed,
+}
+
+struct ExplicitRenameSnapshot {
+    workspace_id: u64,
+    from_path: Utf8PathBuf,
+    to_path: Utf8PathBuf,
+    from: DocId,
+    to: DocId,
+    from_entry: VaultEntry,
+    to_entry: Option<VaultEntry>,
+    syntax_generation: u64,
+    routing_generation: u64,
+}
+
+struct PreparedExplicitLinkRewrite {
+    source_path: Utf8PathBuf,
+    destination: DocId,
+    edits: Vec<PreparedExplicitLinkEdit>,
+}
+
+struct PreparedExplicitLinkEdit {
+    span: Span,
+    written: String,
+    replacement: String,
+    from_end: bool,
+}
+
 /// Routing owned di una rinomina consegnata dal watcher.
 pub enum ExternalRenamePlan {
     Asset(PreparedExternalAssetRename),
@@ -547,6 +629,125 @@ impl SyncPlan {
             }
         };
         ParsedChange { snapshot, state }
+    }
+}
+
+impl PreparedExplicitRename {
+    /// Verifica la collisione sul disco, legge una sola versione stabile della
+    /// sorgente, la parsa col nuovo id e costruisce le richieste CAS dei
+    /// backlink. Tutto avviene senza un prestito del workspace.
+    pub fn invoke(self) -> Result<ParsedExplicitRename> {
+        let PreparedExplicitRename {
+            snapshot,
+            storage,
+            parser,
+            source_kind,
+            rewrites,
+        } = self;
+        let same_file = storage.same_file(&snapshot.from_path, &snapshot.to_path);
+        if !same_file && storage.exists(&snapshot.to_path) {
+            return Err(KernelError::AlreadyExists(snapshot.to.to_string()));
+        }
+
+        let path = snapshot.from_path.clone();
+        let before = storage.stat(&path).map_err(|source| KernelError::Io {
+            path: path.clone(),
+            source,
+        })?;
+        if !before.is_file() {
+            return Err(KernelError::NotFound(snapshot.from.to_string()));
+        }
+        let bytes = storage.read(&path).map_err(|source| KernelError::Io {
+            path: path.clone(),
+            source,
+        })?;
+        let after = storage.stat(&path).map_err(|source| KernelError::Io {
+            path: path.clone(),
+            source,
+        })?;
+        if !after.is_file() || before != after {
+            return Err(KernelError::Stale(snapshot.from.to_string()));
+        }
+        let fingerprint = Revision::of_bytes(&bytes);
+        let source = match source_kind {
+            SourceKind::Text => {
+                let text =
+                    fub_abi::rules::text_policy::decode(&bytes).map_err(|at| KernelError::Io {
+                        path: path.clone(),
+                        source: std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            format!("il file non è UTF-8: il primo byte non valido è a {at}"),
+                        ),
+                    })?;
+                DocumentSource::Text(text.to_string())
+            }
+            SourceKind::Bytes => DocumentSource::Bytes(bytes),
+        };
+        let model = parser.invoke(source)?;
+
+        let rewrites = rewrites
+            .into_iter()
+            .filter_map(|prepared| {
+                let bytes = storage.read(&prepared.source_path).ok()?;
+                let source = fub_abi::rules::text_policy::decode(&bytes).ok()?;
+                let mut edits = Vec::new();
+                for prepared_edit in prepared.edits {
+                    let Some(slice) = source.get(prepared_edit.span.start..prepared_edit.span.end)
+                    else {
+                        continue;
+                    };
+                    let found = if prepared_edit.from_end {
+                        slice.rfind(&prepared_edit.written)
+                    } else {
+                        slice.find(&prepared_edit.written)
+                    };
+                    let Some(relative) = found else {
+                        continue;
+                    };
+                    let start = prepared_edit.span.start + relative;
+                    edits.push(TextEdit::replace(
+                        Span::new(start, start + prepared_edit.written.len()),
+                        prepared_edit.replacement,
+                    ));
+                }
+                (!edits.is_empty()).then(|| {
+                    (
+                        prepared.destination,
+                        EditRequest::new(Revision::of(source), edits),
+                    )
+                })
+            })
+            .collect();
+        Ok(ParsedExplicitRename {
+            snapshot,
+            model,
+            fingerprint,
+            stat: after,
+            rewrites,
+        })
+    }
+}
+impl PendingExplicitRename {
+    /// Esegue soltanto le callback remove+feed usando handle owned.
+    pub fn invoke(self) -> CompletedExplicitRename {
+        CompletedExplicitRename {
+            identity: self.identity.invoke(),
+            rewrites: self.rewrites,
+            owns_batch: self.owns_batch,
+        }
+    }
+}
+
+impl PendingIdentityMigration {
+    fn invoke(self) -> CompletedIdentityMigration {
+        CompletedIdentityMigration {
+            workspace_id: self.workspace_id,
+            from: self.from,
+            to: self.to,
+            installed: self.installed,
+            removal: self.removal.invoke(),
+            feed: self.feed.invoke_indexes(),
+        }
     }
 }
 
@@ -6183,114 +6384,199 @@ impl Workspace {
     }
 
     fn rename_document_in_batch(&mut self, from: &DocId, to: &DocId) -> Result<()> {
-        // file fuori dal vault. E la destinazione di un rename è un nome che
-        // **nasce**, quindi vale la tolleranza stretta del §15.5: rinominare
-        // *verso* `CON.md` è creare un file che su Windows non si apre, mentre
-        // rinominare *via da* `CON.md` è precisamente il modo di sistemarlo — ed
-        // è per questo che qui si valida `to` e non `from`.
-        // Non è un documento, ma il vault potrebbe conoscerlo lo stesso
+        // La destinazione nasce: vale la validazione stretta del §15.5. La
+        // sorgente invece può essere proprio un nome storico che si sta
+        // correggendo.
         let to = &new_doc_id(to.as_str())?;
         if from == to {
             return Ok(());
         }
         if !self.indexes.core.metas.contains_key(from) {
-            // (§14.1): spostare un allegato è la stessa operazione, con una
-            // coda diversa — non c'è niente da riparsare, e i riferimenti che
-            // lo seguono sono quelli che lo mostrano.
-            // Rename "case-only" (`nota.md` → `Nota.md`): su un filesystem
             if self.indexes.core.entries.contains_key(from) {
                 return self.rename_entry_in_batch(from, to);
             }
             return Err(KernelError::NotFound(from.to_string()));
         }
-        // case-insensitive (macOS/Windows) `vault.exists(to)` vede lo STESSO
-        // file, non una collisione — e il check sul disco va saltato **perché è
-        // lo stesso file**, non perché i due nomi si somiglino. La differenza
-        // non è di stile: là dove il filesystem il caso lo distingue, `Nota.md`
-        // è un omonimo vero, e saltare il check lo seppelliva senza dire niente
-        // (0182). Chi risponde è il supporto, l'unico che lo sappia.
-        // Il piano di riscrittura va calcolato PRIMA di toccare il grafo:
-        let same_file = self.docs.vault.same_file(from, to);
-        if self.indexes.core.metas.contains_key(to) || (!same_file && self.docs.vault.exists(to)) {
+
+        let prepared = self
+            .prepare_explicit_rename(from, to)?
+            .expect("il documento è già stato classificato");
+        let parsed = prepared.invoke()?;
+        let pending = self.commit_explicit_rename(parsed)?;
+        let completed = pending.invoke();
+        match self.finish_explicit_rename(completed) {
+            Ok(outcome) => outcome,
+            Err(_) => unreachable!("il commit ha già validato l'identità del workspace"),
+        }
+    }
+
+    /// Classifica e fotografa core, routing e pipeline di parse senza I/O né
+    /// callback. `None` conserva i due percorsi che non hanno lavoro detached:
+    /// no-op e rinomina di una voce non-documento.
+    pub fn prepare_explicit_rename(
+        &self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Result<Option<PreparedExplicitRename>> {
+        let to = new_doc_id(to.as_str())?;
+        if from == &to {
+            return Ok(None);
+        }
+        if !self.indexes.core.metas.contains_key(from) {
+            if self.indexes.core.entries.contains_key(from) {
+                return Ok(None);
+            }
+            return Err(KernelError::NotFound(from.to_string()));
+        }
+        let to_entry = self.indexes.core.entries.get(&to).cloned();
+        if to_entry.is_some() || self.indexes.core.metas.contains_key(&to) {
             return Err(KernelError::AlreadyExists(to.to_string()));
         }
-        let ext = extension_of(to).unwrap_or_default();
-        if self.docs.registry.provider_for_ext(&ext).is_none() {
-            return Err(KernelError::NoProvider(ext));
+        let ext = extension_of(&to).unwrap_or_default();
+        let descriptor = self
+            .docs
+            .registry
+            .descriptor_for_ext(&ext)
+            .ok_or_else(|| KernelError::NoProvider(ext.clone()))?;
+        let parser = self.docs.prepare_parse(&to)?;
+        let from_entry = self
+            .indexes
+            .core
+            .entries
+            .get(from)
+            .cloned()
+            .ok_or_else(|| KernelError::NotFound(from.to_string()))?;
+        Ok(Some(PreparedExplicitRename {
+            snapshot: ExplicitRenameSnapshot {
+                workspace_id: self.workspace_id,
+                from_path: self.docs.vault.path_for(from)?,
+                to_path: self.docs.vault.path_for(&to)?,
+                from: from.clone(),
+                to: to.clone(),
+                from_entry,
+                to_entry,
+                syntax_generation: self.syntax_generation,
+                routing_generation: self.indexes.routing_generation(),
+            },
+            storage: Arc::clone(self.docs.vault.storage()),
+            parser,
+            source_kind: descriptor.source,
+            rewrites: self.prepare_explicit_link_rewrites(from, &to),
+        }))
+    }
+
+    /// Applica il file e il solo core della rinomina. Gli handle owned e il
+    /// frame del lotto restano nel token fino al finalizzatore.
+    pub fn commit_explicit_rename(
+        &mut self,
+        parsed: ParsedExplicitRename,
+    ) -> Result<PendingExplicitRename> {
+        let owns_batch = self.dispatch.open_batch();
+        match self.commit_explicit_rename_in_batch(parsed) {
+            Ok(mut pending) => {
+                pending.owns_batch = owns_batch;
+                Ok(pending)
+            }
+            Err(error) => {
+                if owns_batch {
+                    self.dispatch.close_batch();
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Riconvalida integralmente la fotografia prima della prima mutazione,
+    /// quindi conserva l'ordine storico side-data → file → core.
+    fn commit_explicit_rename_in_batch(
+        &mut self,
+        parsed: ParsedExplicitRename,
+    ) -> Result<PendingExplicitRename> {
+        let ParsedExplicitRename {
+            snapshot,
+            model,
+            fingerprint,
+            stat,
+            rewrites,
+        } = parsed;
+        let same_file = self.docs.vault.same_file(&snapshot.from, &snapshot.to);
+        let current_from = self.indexes.core.entries.get(&snapshot.from);
+        let current_to = self.indexes.core.entries.get(&snapshot.to);
+        let source_matches = snapshot.from_entry.fingerprint.as_ref() == Some(&fingerprint)
+            && snapshot.from_entry.size == stat.size
+            && snapshot.from_entry.mtime == stat.mtime;
+        if snapshot.workspace_id != self.workspace_id
+            || current_from != Some(&snapshot.from_entry)
+            || current_to != snapshot.to_entry.as_ref()
+            || !self.indexes.core.metas.contains_key(&snapshot.from)
+            || self.indexes.core.metas.contains_key(&snapshot.to)
+            || snapshot.syntax_generation != self.syntax_generation
+            || snapshot.routing_generation != self.indexes.routing_generation()
+            || model.id != snapshot.to
+            || !source_matches
+            || (!same_file && self.docs.vault.exists(&snapshot.to))
+        {
+            return Err(KernelError::Stale(snapshot.from.to_string()));
         }
 
-        // serve la risoluzione con il vecchio nome ancora in vigore.
-        // **Ciò che può fallire va prima di ciò che non si disfa.** Leggere e
-        let plan = self.link_rewrite_plan(from, to);
+        self.indexes.ensure_mutation_available()?;
+        self.migrate_side_data(&snapshot.from, &snapshot.to);
+        self.docs
+            .vault
+            .rename_no_replace(&snapshot.from, &snapshot.to)?;
+        let identity =
+            self.migrate_identity_core(&snapshot.from, &snapshot.to, model, fingerprint)?;
+        Ok(PendingExplicitRename {
+            identity,
+            rewrites,
+            owns_batch: false,
+        })
+    }
 
-        // parsare stanno qui e non dopo la `rename` per la ragione per cui ci
-        // stanno in `write_source` e in `restore_document`: un errore di parse —
-        // un provider che rifiuta quel testo, un file sparito nella finestra —
-        // risaliva con `?` **a rename avvenuta**, e allora il disco aveva il
-        // nome nuovo, la memoria il vecchio (nessun `migrate_identity`), il
-        // registro non aveva la riga `Renamed`, e chi aveva chiamato riceveva un
-        // `Err` per un'operazione che sul disco era successa. Un secondo
-        // tentativo rispondeva `NotFound(from)`, e la nota spariva dalla vista
-        // fino alla riapertura del vault.
-        //
-        // Si legge `from` e si parsa **col nome nuovo**: i byte sono gli stessi
-        // — una rinomina non li tocca — e il nome serve al parse per risolvere i
-        // link relativi, che devono essere quelli di dove il documento sta per
-        // andare.
-        // I dati per-documento si spostano **prima** del file (difetto 0168),
-        let source = self.docs.vault.read(from)?;
-        let revision = Revision::of(&source);
-        let model = self.docs.parse_owned(to, source)?;
-        // mentre `from` è ancora vivo: un crash fra le due lasciava il file al
-        // nome nuovo e i dati sotto la chiave vecchia, dove la prima `collect`
-        // li spazza. La seconda `migrate_side_data` dentro `migrate_identity`
-        // è un no-op — la bozza a `from` non c'è più (`drafts.migrate` torna
-        // `Ok(())`). `sync_renamed_path_here` resta migrate-dopo: là il file
-        // è già a `to`. Il registro `Renamed` resta dopo la mutazione del
-        // file (0067).
-        // La riga del rename va **prima** di quelle delle sorgenti riscritte:
-        self.migrate_side_data(from, to);
-        self.docs.vault.rename_no_replace(from, to)?;
-        self.migrate_identity(from, to, model, revision);
-        // sono tutte dentro lo stesso lotto, e chi le ripercorre all'indietro le
-        // trova nell'ordine in cui `UndoStep` le vuole (0045: i passi sono in
-        // ordine di esecuzione, e chi esegue non riordina).
-        // Il piano si applica TUTTO, anche se una sorgente fallisce: abortire
+    /// Recupera frame e perdite, poi completa il lotto storico. Le riscritture
+    /// dei backlink restano sincrone: il loro confine è deliberatamente un
+    /// lavoro successivo.
+    pub fn finish_explicit_rename(
+        &mut self,
+        completed: CompletedExplicitRename,
+    ) -> std::result::Result<Result<()>, (PluginError, CompletedExplicitRename)> {
+        if completed.identity.workspace_id != self.workspace_id {
+            return Err((
+                PluginError::Conflict(
+                    "la rinomina esplicita appartiene a un altro workspace".into(),
+                ),
+                completed,
+            ));
+        }
+        let CompletedExplicitRename {
+            identity,
+            rewrites,
+            owns_batch,
+        } = completed;
+        let from = identity.from.clone();
+        let to = identity.to.clone();
+        if self.finish_identity_migration(identity).is_err() {
+            unreachable!("l'identità è già stata legata a questo workspace");
+        }
         self.record(JournalOp::Renamed {
             from: from.clone(),
             to: to.clone(),
         });
-
-        // a metà lascerebbe link misti vecchio/nuovo senza possibilità di
-        // retry. Gli errori si accumulano per-sorgente e arrivano in coda.
-        // `apply_edit` riparsa, aggiorna il grafo ed emette gli eventi come
-        let mut failed: Vec<String> = Vec::new();
-        for (src, request) in plan {
-            // ogni scrittura — con in più la base: se qualcuno ha riscritto una
-            // di queste sorgenti da quando il piano è stato calcolato, quella
-            // riscrittura non viene cancellata in silenzio, il suo link resta
-            // vecchio e il fallimento è nominato qui sotto.
-            // Dentro il lotto questo `index-updated` non esce: diventa il
-            if let Err(and) = self.apply_edit(&src, request) {
-                failed.push(format!("{src}: {and}"));
+        let mut failed = Vec::new();
+        for (src, request) in rewrites {
+            if let Err(error) = self.apply_edit(&src, request) {
+                failed.push(format!("{src}: {error}"));
             }
         }
-        // `batch-ended` che la chiusura emette. Resta scritto qui perché il
-        // rename **ha** aggiornato l'indice, e chi legge questo metodo non deve
-        // dedurlo dal fatto che è avvolto in un lotto.
-        // Il lotto non annulla: le sorgenti riscritte restano riscritte anche
         self.emit_event(Event::IndexUpdated);
-        self.dispatch_pending();
-        // se una è fallita, ed è la scelta giusta *per il rename* — abortire a
-        // metà lascerebbe link misti senza possibilità di retry. Chi vuole il
-        // contrario (import, migrazioni) vuole il registro delle mutazioni, che
-        // adesso c'è (0067) e di questo lotto tiene i confini — non un campo in
-        // più qui.
-        // Sposta un file che **non è un documento**, e porta i riferimenti con sé
-        if !failed.is_empty() {
-            return Err(KernelError::LinkRewrite(failed.join("; ")));
+        if owns_batch {
+            self.dispatch.close_batch();
         }
-        Ok(())
+        if failed.is_empty() {
+            Ok(Ok(()))
+        } else {
+            Ok(Err(KernelError::LinkRewrite(failed.join("; "))))
+        }
     }
 
     /// (§14.1).
@@ -6464,13 +6750,88 @@ impl Workspace {
         plan
     }
 
-    /// modelli, documento attivo, grafo, indici, evento [`Event::DocumentRenamed`].
-    ///
-    /// È il tratto comune di [`rename_document`](Workspace::rename_document)
-    /// (che prima sposta il file) e di
-    /// [`sync_renamed_path`](Workspace::sync_renamed_path) (dove il file lo ha
-    /// già spostato qualcun altro).
-    // L'anagrafe migra come tutto il resto: la chiave è il path, e il path
+    /// Installa il cambio d'identità nel core e fotografa gli handle esterni
+    /// senza invocare alcun `IndexProvider`.
+    fn migrate_identity_core(
+        &mut self,
+        from: &DocId,
+        to: &DocId,
+        model: DocumentModel,
+        fingerprint: Revision,
+    ) -> Result<PendingIdentityMigration> {
+        let removal = self
+            .prepare_document_rename_removal(from)?
+            .ok_or_else(|| KernelError::NotFound(from.to_string()))?;
+        let changes = self.indexes.core.changes_for(&model, &fingerprint);
+        self.touch_entry(to, Some(fingerprint.clone()));
+        let installed = self
+            .indexes
+            .core
+            .entries
+            .get(to)
+            .cloned()
+            .expect("touch_entry installa l'identità");
+        let losses = self
+            .indexes
+            .core
+            .on_documents_indexed(std::slice::from_ref(&model));
+        let feed = PreparedDocumentFeed {
+            id: to.clone(),
+            model,
+            changes,
+            revision: fingerprint,
+            journal: JournalOp::Renamed {
+                from: from.clone(),
+                to: to.clone(),
+            },
+            providers: self.indexes.feed_handles(),
+            losses,
+        };
+        self.session
+            .invalidate(from, ContextChange::Renamed(to.clone()));
+        Ok(PendingIdentityMigration {
+            workspace_id: self.workspace_id,
+            from: from.clone(),
+            to: to.clone(),
+            installed,
+            removal,
+            feed,
+        })
+    }
+
+    fn finish_identity_migration(
+        &mut self,
+        completed: CompletedIdentityMigration,
+    ) -> std::result::Result<bool, CompletedIdentityMigration> {
+        if completed.workspace_id != self.workspace_id {
+            return Err(completed);
+        }
+        let CompletedIdentityMigration {
+            from,
+            to,
+            installed,
+            removal,
+            feed,
+            ..
+        } = completed;
+        let removal_losses = match self.finish_document_rename_removal(removal) {
+            Ok(losses) => losses,
+            Err(_) => unreachable!("la rimozione condivide l'identità del workspace"),
+        };
+        self.report_losses(removal_losses);
+        self.report_losses(feed.losses);
+        let current = !self.indexes.core.entries.contains_key(&from)
+            && self.indexes.core.entries.get(&to) == Some(&installed)
+            && self.entry_fingerprint(&to) == installed.fingerprint
+            && self.indexes.core.metas.contains_key(&to);
+        if current && self.indexes.core.graph_update == GraphUpdate::FullRebuild {
+            self.indexes.core.rebuild_graph();
+        }
+        self.emit_event(Event::DocumentRenamed { from, to });
+        Ok(current)
+    }
+
+    /// Percorso sincrono usato dal watcher storico.
     fn migrate_identity(
         &mut self,
         from: &DocId,
@@ -6478,36 +6839,14 @@ impl Workspace {
         model: DocumentModel,
         fingerprint: Revision,
     ) {
-        // è cambiato.
-        // La nota aperta segue il rename anche qui: senza, `active_context`
-        self.indexes.core.remove_entry(from);
-        self.touch_entry(to, Some(fingerprint));
-        // risponderebbe col path vecchio e outline/backlink si svuoterebbero
-        // fino al prossimo cambio nota. Va fatto nel kernel, non nella shell:
-        // vale anche per i rename non innescati da lei.
-        // Per ogni indice — quello del kernel compreso — il rename è
-        self.session
-            .invalidate(from, ContextChange::Renamed(to.clone()));
+        let pending = self
+            .migrate_identity_core(from, to, model, fingerprint)
+            .expect("la rinomina ha già validato l'identità");
         self.migrate_side_data(from, to);
-        // remove+add: l'identità è la chiave, e la chiave è cambiata. (Chi
-        // tiene stato *per-documento* invece migra la chiave sull'evento
-        // `DocumentRenamed`.)
-        // Porta dietro a una rinomina **tutto ciò che sta attaccato al documento e
-        let lost = self
-            .indexes
-            .on_documents_removed(std::slice::from_ref(from));
-        self.report_losses(lost);
-        let lost = self
-            .indexes
-            .on_documents_indexed(std::slice::from_ref(&model));
-        self.report_losses(lost);
-        if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
-            self.indexes.core.rebuild_graph();
+        let completed = pending.invoke();
+        if self.finish_identity_migration(completed).is_err() {
+            unreachable!("la migrazione appartiene a questo workspace");
         }
-        self.emit_event(Event::DocumentRenamed {
-            from: from.clone(),
-            to: to.clone(),
-        });
     }
 
     /// non è il documento**: l'organizzazione del kernel, lo spazio
@@ -6818,11 +7157,10 @@ impl Workspace {
     /// link, mai il resto del documento (heading `#...`, blocco `^...`, alias
     /// `|label` e formattazione restano intatti).
     ///
-    /// Il piano è fatto di [`EditRequest`], non di sorgenti intere: è lo stesso
-    /// calcolo di prima — gli span dei link li dava già il modello — detto nella
-    /// forma che il contratto ora ha (decisione 0008). La `base` di ognuna è la revisione
-    /// del sorgente **letto qui**, ed è ciò che impedisce che una riscrittura
-    /// arrivata nel frattempo venga cancellata dal piano.
+    /// La prepare conserva span, testo atteso e sostituzione senza leggere
+    /// sorgenti. L'`invoke` owned legge ciascuna sorgente e costruisce
+    /// l'[`EditRequest`] con la revisione CAS osservata in quel momento, così
+    /// una scrittura successiva non viene cancellata dal piano.
     ///
     /// Vale per **entrambe le specie di link**, e la seconda ha un caso in più
     /// della prima. Un wikilink si rompe solo se si sposta il suo bersaglio; un
@@ -6832,43 +7170,13 @@ impl Workspace {
     /// sorgenti del piano — i suoi link uscenti vanno ri-basati sulla cartella
     /// nuova — e non solo quando linka se stesso.
     // Nuovo riferimento: il nome pagina se nessun altro documento lo
-    fn link_rewrite_plan(&self, from: &DocId, to: &DocId) -> Vec<(DocId, EditRequest)> {
+    fn prepare_explicit_link_rewrites(
+        &self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Vec<PreparedExplicitLinkRewrite> {
         let from_name = resolution_key(from.page_name());
         let from_path = resolution_key(&strip_ext(from.as_str()));
-
-        // contende, altrimenti il path senza estensione, altrimenti il path
-        // intero.
-        //
-        // **La terza forma esiste perché la seconda non è «sempre univoca»**,
-        // come questo commento ha dichiarato fino alla
-        // [0107](../../../docs/decisions/0192-impostazioni-locale-e-temi.md): la
-        // chiave di `path_index` è `resolution_key(strip_ext(…))`, quindi
-        // `sub/Nota.md` e `sub/nota.txt` la condividono. E qui non si sta
-        // scegliendo cosa mostrare a schermo: si sta **scrivendo su disco nei
-        // documenti di terzi**, cioè producendo il riferimento che un altro
-        // programma leggerà fra un anno.
-        //
-        // **La prova non si può fare qui**, ed è stato misurato provandoci: la
-        // strada onesta sarebbe chiedere al grafo se il riferimento scelto torna
-        // davvero a `to`, ma questo piano si calcola *prima* che il rename sia
-        // applicato — il grafo conosce ancora `from` e non ha mai sentito
-        // nominare `to`. Ogni candidato risulterebbe sbagliato, e la
-        // riscrittura scriverebbe sempre la forma più lunga. Quindi resta una
-        // regola; ciò che cambia è che adesso la seconda condizione la si
-        // **verifica** invece di affermarla.
-        // **`metas` e non `entries`, ed è la scelta giusta** (difetto 0059, che
-        // affermava il contrario). La gemella qui accanto — `entry_rewrite_plan`,
-        // che sposta un allegato — cerca gli omonimi nell'anagrafe, e la
-        // differenza fra le due non è una svista: **ogni piano cerca l'omonimia
-        // nel registro che il proprio risolutore legge**. Un wikilink verso un
-        // allegato lo risolve la chiave dei nomi dell'anagrafe, che porta il
-        // nome del file **con l'estensione** (`![[foto.png]]`, mai `[[foto]]`),
-        // quindi un allegato non contende mai un *nome pagina*; e dove le due
-        // stringhe coincidono davvero — un file senza estensione — chi risolve
-        // prova il grafo per primo e ripiega sull'anagrafe solo se lì non ha
-        // trovato niente. Allargare la ricerca a `entries` scriverebbe il path
-        // intero dentro i documenti di terzi per un'ambiguità che non esiste.
-        // La stessa domanda sul path senza estensione, che è la chiave di
         let to_name = to.page_name();
         let ambiguous = self
             .indexes
@@ -6876,10 +7184,6 @@ impl Workspace {
             .metas
             .keys()
             .any(|id| id != from && resolution_key(id.page_name()) == resolution_key(to_name));
-        // `path_index`: `sub/Nota.md` e `sub/nota.txt` la condividono, quindi
-        // due file possono contenderselo esattamente come si contendono un
-        // nome. Dove anche questa è contesa si scrive il path **intero**.
-        // Le note che linkano `from`, **una volta ciascuna**: chi lo cita tre
         let to_path_key = resolution_key(&strip_ext(to.as_str()));
         let path_ambiguous = self
             .indexes
@@ -6895,54 +7199,32 @@ impl Workspace {
             to.as_str().to_string()
         };
 
-        // volte va riscritto una volta sola, e il filtro per-link qui sotto
-        // cammina già tutti i suoi link. Prima questo era un `.map().collect()`
-        // in un `BTreeSet` costruito qui: adesso l'insieme lo dice la firma.
-        // Il self-link è escluso dai backlink per scelta, ma al rename va
         let mut sources: BTreeSet<DocId> =
             self.indexes.core.graph.linked(from, LinkDirection::Inbound);
-        // riscritto come gli altri: `[[Nota]]` dentro la nota stessa resterebbe
-        // dangling — e verrebbe dirottato da chi ricreasse il vecchio nome. Ai
-        // link markdown serve comunque (vedi la nota sopra: sposta la
-        // sorgente), quindi `from` entra sempre e sarà il filtro per-link a
-        // dire se c'è davvero qualcosa da riscrivere.
-        // `from_end` è la direzione in cui cercare il riferimento
         sources.insert(from.clone());
 
-        let mut plan = Vec::new();
-        for src in sources {
-            let Some(metadata) = self.indexes.core.metas.get(&src) else {
+        let mut prepared = Vec::new();
+        for source in sources {
+            let Some(metadata) = self.indexes.core.metas.get(&source) else {
                 continue;
             };
-            let Ok(source_text) = self.docs.vault.read(&src) else {
-                continue;
-            };
-            let mut edits: Vec<TextEdit> = Vec::new();
+            let mut edits = Vec::new();
             for link in &metadata.links {
-                // dentro lo span, e non è una preferenza: in `[[Nota|Nota]]` la
-                // pagina è la **prima** delle due occorrenze, in
-                // `[Nota.md](Nota.md)` la destinazione è la **seconda**. Chi
-                // sbaglia direzione riscrive l'etichetta e lascia il link rotto.
-                // Riscrivi solo se il link puntava davvero a `from`
                 let (written, replacement, from_end) = match &link.target {
                     LinkTarget::Wiki { page, .. } => {
-                        // (non a un omonimo) e ci arrivava per nome o per path
-                        // — mai per alias.
-                        // La sorgente rinominata vive ormai al path nuovo: la sua
                         let key = resolution_key(page);
                         let by_name = key == from_name;
                         let by_path =
                             key == from_path || resolution_key(&strip_ext(&key)) == from_path;
-                        if !(by_name || by_path) {
+                        if !(by_name || by_path)
+                            || self.indexes.core.graph.resolve_wiki(page).as_ref() != Some(from)
+                        {
                             continue;
                         }
-                        if self.indexes.core.graph.resolve_wiki(page).as_ref() != Some(from) {
-                            continue;
-                        }
-                        (page.as_str(), new_ref.clone(), false)
+                        (page.clone(), new_ref.clone(), false)
                     }
                     LinkTarget::Path(written) => {
-                        let Some(new_target) = self.rebased_path_link(from, to, &src, written)
+                        let Some(new_target) = self.rebased_path_link(from, to, &source, written)
                         else {
                             continue;
                         };
@@ -6951,39 +7233,31 @@ impl Workspace {
                         if rewritten == *written {
                             continue;
                         }
-                        (written.as_str(), rewritten, true)
+                        (written.clone(), rewritten, true)
                     }
                     LinkTarget::Url(_) => continue,
                 };
-                let Some(slice) = source_text.get(link.span.start..link.span.end) else {
-                    continue;
-                };
-                let found = if from_end {
-                    slice.rfind(written)
-                } else {
-                    slice.find(written)
-                };
-                let Some(rel) = found else {
-                    continue;
-                };
-                let start = link.span.start + rel;
-                edits.push(TextEdit::replace(
-                    Span::new(start, start + written.len()),
+                edits.push(PreparedExplicitLinkEdit {
+                    span: link.span.clone(),
+                    written,
                     replacement,
-                ));
+                    from_end,
+                });
             }
             if edits.is_empty() {
                 continue;
             }
-            // riscrittura va applicata lì — e la base resta valida, perché un
-            // rename sposta il file senza toccarne il contenuto. È una proprietà
-            // della revisione-impronta: un contatore per-documento, qui, avrebbe
-            // detto che il documento è cambiato.
-            // La destinazione che il link markdown `written`, scritto dentro `src`,
-            let dest = if &src == from { to.clone() } else { src };
-            plan.push((dest, EditRequest::new(Revision::of(&source_text), edits)));
+            let Ok(source_path) = self.docs.vault.path_for(&source) else {
+                continue;
+            };
+            let destination = if &source == from { to.clone() } else { source };
+            prepared.push(PreparedExplicitLinkRewrite {
+                source_path,
+                destination,
+                edits,
+            });
         }
-        plan
+        prepared
     }
 
     /// deve avere dopo il rename `from` → `to`; `None` se non va toccato.
