@@ -26,7 +26,13 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::{PluginError, Severity};
-use fub_kernel::{ParsedChange, Workspace};
+use fub_kernel::workspace::{
+    ParsedExternalDocumentRename, PreparedExternalDocumentRename,
+};
+use fub_kernel::{
+    ExternalRenamePlan, ParsedChange, ParsedExternalAssetRename, ParsedExternalRename,
+    PreparedExternalAssetRename, SyncPlan, Workspace,
+};
 
 use crate::custody::{Custody, WriteTurn};
 use crate::jobs::{drain_events, with_event_drain};
@@ -441,6 +447,40 @@ impl Drop for SyncOperation {
 /// dal prestito esclusivo. Ciò che si compra tenendola in una fase sua è che
 /// chi aspetta non aspetta più il lotto **intero**: fra la 2 e la 3 il lucchetto
 /// si rilascia, e i lettori in coda passano.
+enum PlannedWatcherChange {
+    Sync(Utf8PathBuf, Option<SyncPlan>),
+    Asset(PreparedExternalAssetRename),
+    Document(PreparedExternalDocumentRename),
+}
+
+enum InvokedWatcherChange {
+    Sync(Utf8PathBuf, Option<ParsedChange>),
+    Asset(ParsedExternalAssetRename),
+    Document(ParsedExternalDocumentRename),
+}
+
+impl PlannedWatcherChange {
+    fn invoke(self) -> Vec<InvokedWatcherChange> {
+        match self {
+            PlannedWatcherChange::Sync(path, plan) => {
+                vec![InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))]
+            }
+            PlannedWatcherChange::Asset(plan) => match plan.invoke() {
+                ParsedExternalRename::Asset(parsed) => {
+                    vec![InvokedWatcherChange::Asset(parsed)]
+                }
+                ParsedExternalRename::Sync(changes) => changes
+                    .into_iter()
+                    .map(|(path, parsed)| InvokedWatcherChange::Sync(path, parsed))
+                    .collect(),
+            },
+            PlannedWatcherChange::Document(plan) => {
+                vec![InvokedWatcherChange::Document(plan.invoke())]
+            }
+        }
+    }
+}
+
 pub struct ExternalSync {
     workspace: Custody<Workspace>,
     lifecycle: Arc<SyncLifecycle>,
@@ -470,27 +510,39 @@ impl ExternalSync {
         if changes.is_empty() {
             return;
         }
-        // Fase 1a — soltanto stato del kernel e handle owned sotto read.
-        let prepared: Vec<Option<ParsedChange>> = {
+        // Fase 1a — routing e handle owned, senza I/O, sotto read.
+        let planned = {
             let Ok(ws) = self.workspace.read() else {
                 return;
             };
             changes
                 .iter()
-                .map(|change| match change {
-                    ExternalChange::Touched(path) => ws.plan_sync(path),
-                    ExternalChange::Renamed { .. } => None,
+                .flat_map(|change| match change {
+                    ExternalChange::Touched(path) => {
+                        vec![PlannedWatcherChange::Sync(path.clone(), ws.plan_sync(path))]
+                    }
+                    ExternalChange::Renamed { from, to } => {
+                        match ws.plan_external_rename(from, to) {
+                            ExternalRenamePlan::Asset(plan) => {
+                                vec![PlannedWatcherChange::Asset(plan)]
+                            }
+                            ExternalRenamePlan::Document(plan) => {
+                                vec![PlannedWatcherChange::Document(plan)]
+                            }
+                            ExternalRenamePlan::Sync(plans) => plans
+                                .into_iter()
+                                .map(|(path, plan)| PlannedWatcherChange::Sync(path, plan))
+                                .collect(),
+                        }
+                    }
                 })
-                .collect()
+                .collect::<Vec<_>>()
         };
-        // Fase 1b — stat-read-stat e Format/Syntax fuori da Custody.
-        let prepared = prepared
+        // Fase 1b — stat/read/parse e side-data restano fuori da Custody.
+        let invoked = planned
             .into_iter()
-            .map(|plan| plan.map(ParsedChange::invoke));
-        if self
-            .apply_batch_prepared(changes.iter().cloned().zip(prepared))
-            .is_err()
-        {
+            .flat_map(PlannedWatcherChange::invoke);
+        if self.apply_batch_prepared(invoked).is_err() {
             return;
         }
         // Fase 3 — la durevolezza.
@@ -512,37 +564,49 @@ impl ExternalSync {
     /// dopo su un path già allineato non trova niente da fare (l'impronta è la
     /// stessa, difetto 0196).
     ///
-    /// Le tre fasi sono quelle di [`batch`](ExternalSync::batch): leggere e
-    /// parsare sotto prestito condiviso, mutare sotto quello esclusivo, rendere
-    /// durevole da sé. Anche un vault senza rilevatore la chiama: la finestra
-    /// c'è per ogni fabbrica, e ciò che il rilevatore avrebbe visto se fosse
-    /// stato acceso lo vede il workspace stesso.
+    /// La scansione, la lettura, il parse e i feed agli indici attraversano
+    /// soltanto token owned fuori da `Custody`; sotto prestito restano le
+    /// fotografie e le brevi mutazioni del core. Anche un vault senza
+    /// rilevatore la chiama: la finestra c'è per ogni fabbrica, e ciò che il
+    /// rilevatore avrebbe visto se fosse stato acceso lo vede il workspace.
     pub fn catch_up(&mut self) {
         let Some(_operation) = self.lifecycle.enter() else {
             return;
         };
         let _phase = tracing::info_span!(target: "fub.opening", "catch_up").entered();
-        // Fase 1 — i piani, sotto prestito condiviso. Come in `batch`, un piano
-        // `None` sta per i rami che non leggono niente (un file sparito, un
-        // path di un'altra specie, una lettura fallita): la fase 2 li rifà per
-        // intero, dove stavano già.
-        let prepared = {
+        // Fase 1a — soltanto handle e cache owned sotto prestito condiviso.
+        let scan = {
             let Ok(ws) = self.workspace.read() else {
                 return;
             };
-            ws.plan_catch_up()
+            ws.prepare_catch_up()
         };
-        if prepared.is_empty() {
+        // Fase 1b — camminata e filtro delle impronte fuori da Custody.
+        let snapshot = match scan.invoke() {
+            Ok(snapshot) => snapshot,
+            Err(error) => {
+                if let Ok(mut ws) = self.workspace.write() {
+                    ws.note_catch_up_failure(error);
+                }
+                let _ = drain_events(&self.workspace);
+                return;
+            }
+        };
+        // Fase 1c — piani puri sullo stato corrente del kernel.
+        let plans = {
+            let Ok(ws) = self.workspace.read() else {
+                return;
+            };
+            ws.plan_catch_up(snapshot)
+        };
+        if plans.is_empty() {
             return;
         }
-        if self
-            .apply_prepared(
-                prepared
-                    .into_iter()
-                    .map(|(path, plan)| (ExternalChange::Touched(path), plan)),
-            )
-            .is_err()
-        {
+        // Fase 1d — stat-read-stat e Format/Syntax fuori da Custody.
+        let prepared = plans.into_iter().map(|(path, plan)| {
+            InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))
+        });
+        if self.apply_batch_prepared(prepared).is_err() {
             return;
         }
         // Fase 3 — la durevolezza.
@@ -554,63 +618,63 @@ impl ExternalSync {
     // scrittura.
     fn apply_batch_prepared(
         &self,
-        changes: impl IntoIterator<Item = (ExternalChange, Option<ParsedChange>)>,
+        changes: impl IntoIterator<Item = InvokedWatcherChange>,
     ) -> Result<(), PluginError> {
         let _turn = self.workspace.write_turn();
         let deferred = self.workspace.write()?.defer_event_dispatch();
-        for (change, plan) in changes {
-            let pending = {
-                let mut ws = self.workspace.write()?;
-                match change {
-                    ExternalChange::Touched(path) => {
-                        ws.prepare_sync_path_prepared(&path, plan)
-                            .unwrap_or_default()
-                    }
-                    ExternalChange::Renamed { from, to } => {
-                        let _ = ws.sync_renamed_path(&from, &to);
-                        None
+        for change in changes {
+            match change {
+                InvokedWatcherChange::Sync(path, parsed) => {
+                    let pending = self
+                        .workspace
+                        .write()?
+                        .prepare_sync_path_prepared(&path, parsed)
+                        .unwrap_or_default();
+                    if let Some(pending) = pending {
+                        let completed = pending.invoke();
+                        let outcome = self
+                            .workspace
+                            .write()?
+                            .finish_sync_path_prepared(completed);
+                        if let Err((error, _completed)) = outcome {
+                            {
+                                let mut ws = self.workspace.write()?;
+                                ws.restore_event_dispatch(deferred);
+                                ws.report_host_trouble(Severity::Warning, error);
+                            }
+                            return drain_events(&self.workspace);
+                        }
                     }
                 }
-            };
-            if let Some(pending) = pending {
-                let completed = pending.invoke();
-                if let Err(error) = self
-                    .workspace
-                    .write()?
-                    .finish_sync_path_prepared(completed)
-                {
-                    self.workspace
+                InvokedWatcherChange::Asset(parsed) => {
+                    let pending = self
+                        .workspace
                         .write()?
-                        .report_host_trouble(Severity::Warning, error);
+                        .prepare_external_asset_rename(parsed);
+                    if let Some(pending) = pending {
+                        let completed = pending.invoke();
+                        let _ = self
+                            .workspace
+                            .write()?
+                            .finish_external_asset_rename(completed);
+                    }
+                }
+                InvokedWatcherChange::Document(parsed) => {
+                    let pending = self
+                        .workspace
+                        .write()?
+                        .prepare_external_document_rename(parsed)?;
+                    if let Some(pending) = pending {
+                        let completed = pending.invoke();
+                        let _ = self
+                            .workspace
+                            .write()?
+                            .finish_external_document_rename(completed);
+                    }
                 }
             }
         }
         self.workspace.write()?.restore_event_dispatch(deferred);
-        drain_events(&self.workspace)
-    }
-
-    /// Percorso storico della riconciliazione d'apertura. Il slice detached di
-    /// questo cambiamento riguarda soltanto i lotti consegnati dal watcher.
-    fn apply_prepared(
-        &self,
-        changes: impl IntoIterator<Item = (ExternalChange, Option<ParsedChange>)>,
-    ) -> Result<(), PluginError> {
-        let _turn = self.workspace.write_turn();
-        let deferred = self.workspace.write()?.defer_event_dispatch();
-        {
-            let mut ws = self.workspace.write()?;
-            for (change, plan) in changes {
-                match change {
-                    ExternalChange::Touched(path) => {
-                        let _ = ws.sync_path_prepared(&path, plan);
-                    }
-                    ExternalChange::Renamed { from, to } => {
-                        let _ = ws.sync_renamed_path(&from, &to);
-                    }
-                }
-            }
-            ws.restore_event_dispatch(deferred);
-        }
         drain_events(&self.workspace)
     }
 

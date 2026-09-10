@@ -294,11 +294,160 @@ impl Indexing {
 /// Piano owned di una sincronizzazione esterna.
 ///
 /// La preparazione fotografa soltanto stato del kernel e handle condivisi. La
-/// lettura `stat-read-stat` e il parse avvengono con [`ParsedChange::invoke`],
+/// lettura `stat-read-stat` e il parse avvengono con [`SyncPlan::invoke`],
 /// senza conservare alcun prestito del workspace.
+pub struct SyncPlan {
+    snapshot: SyncSnapshot,
+    action: SyncPlanAction,
+}
+
+/// Routing owned di una rinomina consegnata dal watcher.
+pub enum ExternalRenamePlan {
+    Asset(PreparedExternalAssetRename),
+    Document(PreparedExternalDocumentRename),
+    Sync(Vec<(Utf8PathBuf, Option<SyncPlan>)>),
+}
+
+/// Lettura e parse detached della destinazione di una rinomina documento.
+pub struct PreparedExternalDocumentRename {
+    snapshot: ExternalRenameSnapshot,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    parser: PreparedParse,
+    source_kind: SourceKind,
+    organization: Arc<OrganizationStore>,
+    drafts: Arc<Drafts>,
+    doc_data_roots: Vec<Utf8PathBuf>,
+}
+
+/// Destinazione già letta e parsata fuori dal workspace.
+pub struct ParsedExternalDocumentRename {
+    snapshot: ExternalRenameSnapshot,
+    state: ParsedExternalDocumentState,
+    organization: Arc<OrganizationStore>,
+    drafts: Arc<Drafts>,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    doc_data_roots: Vec<Utf8PathBuf>,
+}
+
+enum ParsedExternalDocumentState {
+    Ready {
+        model: Box<DocumentModel>,
+        fingerprint: Revision,
+        stat: crate::storage::Stat,
+    },
+    Failed(KernelError),
+    Stale,
+}
+
+/// Core della rinomina già installato, callback e side-data ancora detached.
+pub struct PendingExternalDocumentRename {
+    snapshot: ExternalRenameSnapshot,
+    installed: VaultEntry,
+    removal: PreparedDocumentRemoval,
+    feed: PreparedDocumentFeed,
+    organization: Arc<OrganizationStore>,
+    drafts: Arc<Drafts>,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    doc_data_roots: Vec<Utf8PathBuf>,
+}
+
+/// Callback e side-data completati, pronto per l'unico epilogo.
+pub struct CompletedExternalDocumentRename {
+    snapshot: ExternalRenameSnapshot,
+    installed: VaultEntry,
+    removal: CompletedDocumentRemoval,
+    feed: PreparedDocumentFeed,
+    doc_data_errors: Vec<String>,
+}
+
+/// Prima fase owned della migrazione d'identità di un asset.
+pub struct PreparedExternalAssetRename {
+    snapshot: ExternalRenameSnapshot,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    organization: Arc<OrganizationStore>,
+    doc_data_roots: Vec<Utf8PathBuf>,
+    fallback: Vec<(Utf8PathBuf, Option<SyncPlan>)>,
+}
+
+/// Esito detached della prima fase di una rinomina asset.
+pub enum ParsedExternalRename {
+    Asset(ParsedExternalAssetRename),
+    Sync(Vec<(Utf8PathBuf, Option<ParsedChange>)>),
+}
+
+pub struct ParsedExternalAssetRename {
+    snapshot: ExternalRenameSnapshot,
+    stat: crate::storage::Stat,
+    organization: Arc<OrganizationStore>,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    doc_data_roots: Vec<Utf8PathBuf>,
+}
+
+/// Core già migrato, side-data ancora da spostare fuori dal workspace.
+pub struct PendingExternalAssetRename {
+    snapshot: ExternalRenameSnapshot,
+    installed: VaultEntry,
+    organization: Arc<OrganizationStore>,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    doc_data_roots: Vec<Utf8PathBuf>,
+}
+
+/// Side-data già migrato, pronto per l'unica finalizzazione e notifica.
+pub struct CompletedExternalAssetRename {
+    snapshot: ExternalRenameSnapshot,
+    installed: VaultEntry,
+    doc_data_errors: Vec<String>,
+}
+
+struct ExternalRenameSnapshot {
+    workspace_id: u64,
+    from_path: Utf8PathBuf,
+    to_path: Utf8PathBuf,
+    from_id: DocId,
+    to_id: DocId,
+    from_entry: VaultEntry,
+    to_entry: Option<VaultEntry>,
+    syntax_generation: u64,
+    routing_generation: u64,
+}
+
+/// Fotografia owned necessaria a confrontare il disco dopo l'avvio del watcher.
+///
+/// Il workspace la prepara senza I/O; [`PreparedCatchUp::invoke`] cammina il
+/// vault e verifica le impronte dopo che la guardia di [`Workspace`] è caduta.
+pub struct PreparedCatchUp {
+    vault: crate::Vault,
+    entries: BTreeMap<DocId, VaultEntry>,
+}
+
+/// Candidati prodotti dalla scansione detached della riconciliazione d'apertura.
+///
+/// I campi restano chiusi: soltanto [`Workspace::plan_catch_up`] può trasformare
+/// questa fotografia in piani legati allo stato corrente del workspace.
+pub struct CatchUpSnapshot {
+    candidates: BTreeMap<DocId, Utf8PathBuf>,
+}
+
+/// Esito già invocato della fase detached di una sincronizzazione esterna.
+///
+/// Questo tipo non espone `invoke`: non può quindi essere confuso con il piano
+/// che ancora possiede I/O o parse da eseguire.
 pub struct ParsedChange {
     snapshot: SyncSnapshot,
     state: ParsedChangeState,
+}
+
+/// Mutazione preparata sotto il workspace, ma non ancora notificata agli
+/// indici esterni.
+pub struct PendingSyncChange {
+    snapshot: SyncSnapshot,
+    state: PendingSyncState,
+}
+
+/// Risultato di una mutazione dopo l'unica callback esterna necessaria.
+pub struct CompletedSyncChange {
+    snapshot: SyncSnapshot,
+    state: CompletedSyncState,
 }
 
 struct SyncSnapshot {
@@ -306,37 +455,56 @@ struct SyncSnapshot {
     path: Utf8PathBuf,
     id: DocId,
     seen: Option<Revision>,
+    entry: Option<VaultEntry>,
     syntax_generation: u64,
     routing_generation: u64,
 }
 
-enum ParsedChangeState {
-    Read {
+enum SyncPlanAction {
+    Parse {
         storage: Arc<dyn crate::storage::VaultStorage>,
         parser: Box<PreparedParse>,
         source_kind: SourceKind,
         already_ingested: bool,
     },
+    Stat {
+        storage: Arc<dyn crate::storage::VaultStorage>,
+    },
+}
+
+enum ParsedChangeState {
     Ready {
         model: Box<DocumentModel>,
         fingerprint: Revision,
+        stat: crate::storage::Stat,
     },
-    Unchanged,
+    Entry(Option<crate::storage::Stat>),
+    Unchanged(crate::storage::Stat),
     Missing,
     Unstable,
     Failed(KernelError),
-    Feed(Box<PreparedDocumentFeed>),
-    Removal(PreparedDocumentRemoval),
-    CompletedRemoval(CompletedDocumentRemoval),
 }
 
-impl ParsedChange {
-    /// Esegue la sola fase esterna successiva: lettura+parse per un piano, feed
-    /// degli indici per un commit, oppure notifica di rimozione.
-    pub fn invoke(self) -> Self {
-        let ParsedChange { snapshot, state } = self;
-        let state = match state {
-            ParsedChangeState::Read {
+enum PendingSyncState {
+    Feed(Box<PreparedDocumentFeed>),
+    Removal(PreparedDocumentRemoval),
+    Entry(Option<crate::storage::Stat>),
+    Unchanged(crate::storage::Stat),
+}
+
+enum CompletedSyncState {
+    Feed(Box<PreparedDocumentFeed>),
+    Removal(CompletedDocumentRemoval),
+    Entry(Option<crate::storage::Stat>),
+    Unchanged(crate::storage::Stat),
+}
+
+impl SyncPlan {
+    /// Esegue I/O e parse senza alcun prestito del workspace.
+    pub fn invoke(self) -> ParsedChange {
+        let SyncPlan { snapshot, action } = self;
+        let state = match action {
+            SyncPlanAction::Parse {
                 storage,
                 parser,
                 source_kind,
@@ -348,15 +516,258 @@ impl ParsedChange {
                 source_kind,
                 already_ingested,
             ),
-            ParsedChangeState::Feed(feed) => {
-                ParsedChangeState::Feed(Box::new((*feed).invoke_indexes()))
+            SyncPlanAction::Stat { storage } => {
+                let state = match storage.stat(&snapshot.path) {
+                    Ok(stat) if stat.is_file() => ParsedChangeState::Entry(Some(stat)),
+                    Ok(_) => ParsedChangeState::Entry(None),
+                    Err(error) if sync_path_is_absent(&error) => ParsedChangeState::Entry(None),
+                    Err(source) => ParsedChangeState::Failed(KernelError::Io {
+                        path: snapshot.path.clone(),
+                        source,
+                    }),
+                };
+                state
             }
-            ParsedChangeState::Removal(removal) => {
-                ParsedChangeState::CompletedRemoval(removal.invoke())
-            }
-            other => other,
         };
         ParsedChange { snapshot, state }
+    }
+}
+
+impl PreparedExternalDocumentRename {
+    /// Esegue stat-read-stat e parse nella forma dichiarata dal formato.
+    pub fn invoke(self) -> ParsedExternalDocumentRename {
+        let PreparedExternalDocumentRename {
+            snapshot,
+            storage,
+            parser,
+            source_kind,
+            organization,
+            drafts,
+            doc_data_roots,
+        } = self;
+        let state = match storage.stat(&snapshot.to_path) {
+            Ok(before) if before.is_file() => match storage.read(&snapshot.to_path) {
+                Ok(bytes) => match storage.stat(&snapshot.to_path) {
+                    Ok(after) if after.is_file() && before == after => {
+                        let fingerprint = Revision::of_bytes(&bytes);
+                        let source = match source_kind {
+                            SourceKind::Text => {
+                                match fub_abi::rules::text_policy::decode(&bytes) {
+                                    Ok(text) => Ok(DocumentSource::Text(text.to_string())),
+                                    Err(at) => Err(KernelError::Io {
+                                        path: snapshot.to_path.clone(),
+                                        source: std::io::Error::new(
+                                            std::io::ErrorKind::InvalidData,
+                                            format!(
+                                                "il file non è UTF-8: il primo byte non valido è a {at}"
+                                            ),
+                                        ),
+                                    }),
+                                }
+                            }
+                            SourceKind::Bytes => Ok(DocumentSource::Bytes(bytes)),
+                        };
+                        match source.and_then(|source| parser.invoke(source)) {
+                            Ok(model) => ParsedExternalDocumentState::Ready {
+                                model: Box::new(model),
+                                fingerprint,
+                                stat: after,
+                            },
+                            Err(error) => ParsedExternalDocumentState::Failed(error),
+                        }
+                    }
+                    Ok(_) => ParsedExternalDocumentState::Stale,
+                    Err(error) if sync_path_is_absent(&error) => {
+                        ParsedExternalDocumentState::Stale
+                    }
+                    Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
+                        path: snapshot.to_path.clone(),
+                        source,
+                    }),
+                },
+                Err(error) if sync_path_is_absent(&error) => ParsedExternalDocumentState::Stale,
+                Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
+                    path: snapshot.to_path.clone(),
+                    source,
+                }),
+            },
+            Ok(_) => ParsedExternalDocumentState::Stale,
+            Err(error) if sync_path_is_absent(&error) => ParsedExternalDocumentState::Stale,
+            Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
+                path: snapshot.to_path.clone(),
+                source,
+            }),
+        };
+        ParsedExternalDocumentRename {
+            snapshot,
+            state,
+            organization,
+            drafts,
+            storage,
+            doc_data_roots,
+        }
+    }
+}
+
+impl PendingExternalDocumentRename {
+    /// Notifica remove+feed e migra i dati autorevoli senza detenere il workspace.
+    pub fn invoke(self) -> CompletedExternalDocumentRename {
+        let PendingExternalDocumentRename {
+            snapshot,
+            installed,
+            removal,
+            feed,
+            organization,
+            drafts,
+            storage,
+            doc_data_roots,
+        } = self;
+        let removal = removal.invoke();
+        let feed = feed.invoke_indexes();
+        if let Err(error) =
+            organization.migrate(snapshot.from_id.as_str(), snapshot.to_id.as_str())
+        {
+            organization.warn(format!(
+                "l'organizzazione di {} non ha potuto seguire la rinomina in {}: {error}",
+                snapshot.from_id, snapshot.to_id
+            ));
+        }
+        let mut doc_data_errors = crate::docdata::migrate_data(
+            storage.as_ref(),
+            &doc_data_roots,
+            &snapshot.from_id,
+            &snapshot.to_id,
+        );
+        if let Err(error) = drafts.migrate(&snapshot.from_id, &snapshot.to_id) {
+            doc_data_errors.push(format!("bozza non migrata: {error}"));
+        }
+        CompletedExternalDocumentRename {
+            snapshot,
+            installed,
+            removal,
+            feed,
+            doc_data_errors,
+        }
+    }
+}
+
+impl PreparedExternalAssetRename {
+    /// Verifica la destinazione e, se non è un file, invoca i due piani
+    /// per-path già fotografati. Tutto il filesystem resta fuori da Custody.
+    pub fn invoke(self) -> ParsedExternalRename {
+        let PreparedExternalAssetRename {
+            snapshot,
+            storage,
+            organization,
+            doc_data_roots,
+            fallback,
+        } = self;
+        match storage.stat(&snapshot.to_path) {
+            Ok(stat) if stat.is_file() => {
+                ParsedExternalRename::Asset(ParsedExternalAssetRename {
+                    snapshot,
+                    stat,
+                    organization,
+                    storage,
+                    doc_data_roots,
+                })
+            }
+            _ => ParsedExternalRename::Sync(
+                fallback
+                    .into_iter()
+                    .map(|(path, plan)| (path, plan.map(SyncPlan::invoke)))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+impl PendingExternalAssetRename {
+    /// Migra i dati autorevoli dell'asset senza detenere il workspace.
+    pub fn invoke(self) -> CompletedExternalAssetRename {
+        let PendingExternalAssetRename {
+            snapshot,
+            installed,
+            organization,
+            storage,
+            doc_data_roots,
+        } = self;
+        if let Err(error) =
+            organization.migrate(snapshot.from_id.as_str(), snapshot.to_id.as_str())
+        {
+            organization.warn(format!(
+                "l'organizzazione di {} non ha potuto seguire la rinomina in {}: {error}",
+                snapshot.from_id, snapshot.to_id
+            ));
+        }
+        let doc_data_errors = crate::docdata::migrate_data(
+            storage.as_ref(),
+            &doc_data_roots,
+            &snapshot.from_id,
+            &snapshot.to_id,
+        );
+        CompletedExternalAssetRename {
+            snapshot,
+            installed,
+            doc_data_errors,
+        }
+    }
+}
+
+impl PreparedCatchUp {
+    /// Cammina e legge il vault senza conservare alcun prestito del workspace.
+    ///
+    /// Soltanto un `size + mtime` uguale rende il file eleggibile al salto, e
+    /// l'impronta sui byte decide poi se è davvero rimasto uguale. Un metadato
+    /// diverso o una lettura fallita resta candidato.
+    pub fn invoke(self) -> Result<CatchUpSnapshot> {
+        let PreparedCatchUp { vault, entries } = self;
+        let scanned = vault.scan()?;
+        let mut candidates = BTreeMap::new();
+        let mut on_disk = BTreeSet::new();
+        for file in scanned.files {
+            let unchanged = entries
+                .get(&file.id)
+                .filter(|entry| entry.size == file.size && entry.mtime == file.mtime)
+                .and_then(|entry| entry.fingerprint.as_ref())
+                .is_some_and(|fingerprint| {
+                    vault
+                        .read_bytes(&file.id)
+                        .is_ok_and(|bytes| fingerprint.matches_bytes(&bytes))
+                });
+            on_disk.insert(file.id.clone());
+            if !unchanged {
+                candidates.insert(file.id.clone(), vault.root().join(file.id.as_str()));
+            }
+        }
+        for id in entries.keys() {
+            if on_disk.contains(id) {
+                continue;
+            }
+            let path = vault.root().join(id.as_str());
+            if !vault.is_ignored(&path) {
+                candidates.insert(id.clone(), path);
+            }
+        }
+        Ok(CatchUpSnapshot { candidates })
+    }
+}
+
+impl PendingSyncChange {
+    /// Esegue la sola callback esterna successiva alla mutazione del core.
+    pub fn invoke(self) -> CompletedSyncChange {
+        let PendingSyncChange { snapshot, state } = self;
+        let state = match state {
+            PendingSyncState::Feed(feed) => {
+                CompletedSyncState::Feed(Box::new((*feed).invoke_indexes()))
+            }
+            PendingSyncState::Removal(removal) => {
+                CompletedSyncState::Removal(removal.invoke())
+            }
+            PendingSyncState::Entry(stat) => CompletedSyncState::Entry(stat),
+            PendingSyncState::Unchanged(stat) => CompletedSyncState::Unchanged(stat),
+        };
+        CompletedSyncChange { snapshot, state }
     }
 }
 
@@ -404,7 +815,7 @@ fn invoke_sync_read(
     }
     let fingerprint = Revision::of_bytes(&bytes);
     if already_ingested && snapshot.seen.as_ref() == Some(&fingerprint) {
-        return ParsedChangeState::Unchanged;
+        return ParsedChangeState::Unchanged(after);
     }
     let source = match source_kind {
         SourceKind::Text => match fub_abi::rules::text_policy::decode(&bytes) {
@@ -430,6 +841,7 @@ fn invoke_sync_read(
         Ok(model) => ParsedChangeState::Ready {
             model: Box::new(model),
             fingerprint,
+            stat: after,
         },
         Err(error) => ParsedChangeState::Failed(error),
     }
@@ -4458,32 +4870,407 @@ impl Workspace {
     /// Prepara una lettura del watcher senza toccare filesystem o provider.
     ///
     /// Il valore restituito possiede storage, parser e token di routing. Chi
-    /// chiama deve eseguire [`ParsedChange::invoke`] dopo aver rilasciato la
+    /// chiama deve eseguire [`SyncPlan::invoke`] dopo aver rilasciato la
     /// guardia del workspace.
-    pub fn plan_sync(&self, abs: &Utf8Path) -> Option<ParsedChange> {
+    pub fn plan_sync(&self, abs: &Utf8Path) -> Option<SyncPlan> {
         if self.docs.vault.is_ignored(abs) {
             return None;
         }
         let id = self.docs.vault.doc_id_for_path(abs).ok()?;
-        let ext = extension_of(&id).unwrap_or_default();
-        let descriptor = self.docs.registry.descriptor_for_ext(&ext)?;
-        let parser = self.docs.prepare_parse(&id).ok()?;
-        let seen = self.entry_fingerprint(&id);
-        Some(ParsedChange {
-            snapshot: SyncSnapshot {
+        self.plan_sync_known(abs.to_owned(), id)
+    }
+
+    /// Classifica una rinomina esterna usando soltanto la fotografia del core,
+    /// i path recintati e le generazioni di routing.
+    ///
+    /// Documenti e asset riconosciuti portano handle owned; ogni caso ambiguo
+    /// degrada agli stessi piani `Touched` della consegna ordinaria.
+    pub fn plan_external_rename(
+        &self,
+        from: &Utf8Path,
+        to: &Utf8Path,
+    ) -> ExternalRenamePlan {
+        let fallback = |only_to: bool| {
+            let paths = if only_to {
+                vec![to.to_owned()]
+            } else {
+                vec![from.to_owned(), to.to_owned()]
+            };
+            ExternalRenamePlan::Sync(
+                paths
+                    .into_iter()
+                    .map(|path| {
+                        let plan = self.plan_sync(&path);
+                        (path, plan)
+                    })
+                    .collect(),
+            )
+        };
+        let identity = |path: &Utf8Path| {
+            (!self.docs.vault.is_ignored(path))
+                .then(|| self.docs.vault.doc_id_for_path(path).ok())
+                .flatten()
+        };
+        let (Some(from_id), Some(to_id)) = (identity(from), identity(to)) else {
+            return fallback(false);
+        };
+        if from_id == to_id {
+            return fallback(true);
+        }
+
+        let from_entry = self.indexes.core.entries.get(&from_id).cloned();
+        let to_entry = self.indexes.core.entries.get(&to_id).cloned();
+        let destination_free =
+            to_entry.is_none() && !self.indexes.core.metas.contains_key(&to_id);
+        let from_document = self.indexes.core.metas.contains_key(&from_id);
+        let to_has_provider = self
+            .docs
+            .registry
+            .provider_for_ext(&extension_of(&to_id).unwrap_or_default())
+            .is_some();
+        let to_kind =
+            media::kind_of_ext(&to_id, |ext| self.docs.registry.has_doc_ext(ext));
+        if from_document && destination_free && to_has_provider {
+            let Some(from_entry) = from_entry.clone() else {
+                return fallback(false);
+            };
+            let Some(descriptor) = self
+                .docs
+                .registry
+                .descriptor_for_ext(&extension_of(&to_id).unwrap_or_default())
+            else {
+                return fallback(false);
+            };
+            let Ok(parser) = self.docs.prepare_parse(&to_id) else {
+                return fallback(false);
+            };
+            return ExternalRenamePlan::Document(PreparedExternalDocumentRename {
+                snapshot: ExternalRenameSnapshot {
+                    workspace_id: self.workspace_id,
+                    from_path: from.to_owned(),
+                    to_path: to.to_owned(),
+                    from_id,
+                    to_id,
+                    from_entry,
+                    to_entry,
+                    syntax_generation: self.syntax_generation,
+                    routing_generation: self.indexes.routing_generation(),
+                },
+                storage: Arc::clone(self.docs.vault.storage()),
+                parser,
+                source_kind: descriptor.source,
+                organization: Arc::clone(&self.organization),
+                drafts: Arc::clone(&self.drafts),
+                doc_data_roots: self.docs.plugin_data_roots(),
+            });
+        }
+
+        let from_has_provider = self
+            .docs
+            .registry
+            .provider_for_ext(&extension_of(&from_id).unwrap_or_default())
+            .is_some();
+        let Some(from_entry) = from_entry else {
+            return fallback(false);
+        };
+        if !destination_free
+            || from_entry.kind != EntryKind::Asset
+            || from_has_provider
+            || to_has_provider
+            || to_kind != EntryKind::Asset
+        {
+            return fallback(false);
+        }
+
+        let fallback_plans = [from.to_owned(), to.to_owned()]
+            .into_iter()
+            .map(|path| {
+                let plan = self.plan_sync(&path);
+                (path, plan)
+            })
+            .collect();
+        ExternalRenamePlan::Asset(PreparedExternalAssetRename {
+            snapshot: ExternalRenameSnapshot {
                 workspace_id: self.workspace_id,
-                path: abs.to_owned(),
-                id: id.clone(),
-                seen,
+                from_path: from.to_owned(),
+                to_path: to.to_owned(),
+                from_id,
+                to_id,
+                from_entry,
+                to_entry,
                 syntax_generation: self.syntax_generation,
                 routing_generation: self.indexes.routing_generation(),
             },
-            state: ParsedChangeState::Read {
+            storage: Arc::clone(self.docs.vault.storage()),
+            organization: Arc::clone(&self.organization),
+            doc_data_roots: self.docs.plugin_data_roots(),
+            fallback: fallback_plans,
+        })
+    }
+
+    /// Riconvalida la fotografia e installa remove+feed nel solo core.
+    pub fn prepare_external_document_rename(
+        &mut self,
+        parsed: ParsedExternalDocumentRename,
+    ) -> Result<Option<PendingExternalDocumentRename>> {
+        let ParsedExternalDocumentRename {
+            snapshot,
+            state,
+            organization,
+            drafts,
+            storage,
+            doc_data_roots,
+        } = parsed;
+        let (model, fingerprint, stat) = match state {
+            ParsedExternalDocumentState::Ready {
+                model,
+                fingerprint,
+                stat,
+            } => (model, fingerprint, stat),
+            ParsedExternalDocumentState::Failed(error) => {
+                let outcome: Result<()> = Err(error);
+                self.notes_sync(&snapshot.to_path, &outcome);
+                return Ok(None);
+            }
+            ParsedExternalDocumentState::Stale => return Ok(None),
+        };
+        let current_from = self.indexes.core.entries.get(&snapshot.from_id);
+        let current_to = self.indexes.core.entries.get(&snapshot.to_id);
+        if snapshot.workspace_id != self.workspace_id
+            || self.docs.vault.doc_id_for_path(&snapshot.from_path).ok().as_ref()
+                != Some(&snapshot.from_id)
+            || self.docs.vault.doc_id_for_path(&snapshot.to_path).ok().as_ref()
+                != Some(&snapshot.to_id)
+            || current_from != Some(&snapshot.from_entry)
+            || current_to != snapshot.to_entry.as_ref()
+            || !self.indexes.core.metas.contains_key(&snapshot.from_id)
+            || self.indexes.core.metas.contains_key(&snapshot.to_id)
+            || snapshot.from_entry.fingerprint != self.entry_fingerprint(&snapshot.from_id)
+            || snapshot.syntax_generation != self.syntax_generation
+            || snapshot.routing_generation != self.indexes.routing_generation()
+            || model.id != snapshot.to_id
+        {
+            return Ok(None);
+        }
+        let removal = self
+            .prepare_document_rename_removal(&snapshot.from_id)?
+            .expect("il documento riconvalidato esiste");
+        let changes = self.indexes.core.changes_for(&model, &fingerprint);
+        let installed = VaultEntry {
+            id: snapshot.to_id.clone(),
+            kind: EntryKind::Document,
+            size: stat.size,
+            mtime: stat.mtime,
+            fingerprint: Some(fingerprint.clone()),
+        };
+        self.indexes.core.set_entry(installed.clone());
+        let losses = self
+            .indexes
+            .core
+            .on_documents_indexed(std::slice::from_ref(&model));
+        let feed = PreparedDocumentFeed {
+            id: snapshot.to_id.clone(),
+            model: *model,
+            changes,
+            revision: fingerprint,
+            journal: JournalOp::Renamed {
+                from: snapshot.from_id.clone(),
+                to: snapshot.to_id.clone(),
+            },
+            providers: self.indexes.feed_handles(),
+            losses,
+        };
+        self.session.invalidate(
+            &snapshot.from_id,
+            ContextChange::Renamed(snapshot.to_id.clone()),
+        );
+        Ok(Some(PendingExternalDocumentRename {
+            snapshot,
+            installed,
+            removal,
+            feed,
+            organization,
+            drafts,
+            storage,
+            doc_data_roots,
+        }))
+    }
+
+    /// Finalizza perdite, grafo, journal ed eventi se il core è ancora quello
+    /// installato dal token.
+    pub fn finish_external_document_rename(
+        &mut self,
+        completed: CompletedExternalDocumentRename,
+    ) -> bool {
+        let CompletedExternalDocumentRename {
+            snapshot,
+            installed,
+            removal,
+            feed,
+            doc_data_errors,
+        } = completed;
+        let removal_losses = match self.finish_document_rename_removal(removal) {
+            Ok(losses) => losses,
+            Err(_) => return false,
+        };
+        if self.indexes.core.entries.contains_key(&snapshot.from_id)
+            || self.indexes.core.entries.get(&snapshot.to_id) != Some(&installed)
+            || self.entry_fingerprint(&snapshot.to_id) != installed.fingerprint
+            || !self.indexes.core.metas.contains_key(&snapshot.to_id)
+            || snapshot.syntax_generation != self.syntax_generation
+            || snapshot.routing_generation != self.indexes.routing_generation()
+        {
+            return false;
+        }
+        self.report_losses(removal_losses);
+        self.report_losses(feed.losses);
+        if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
+            self.indexes.core.rebuild_graph();
+        }
+        for error in doc_data_errors {
+            self.doc_data_warnings.push(format!(
+                "lo stato di {} non ha potuto seguire la rinomina in {} — {error}",
+                snapshot.from_id, snapshot.to_id
+            ));
+        }
+        let outcome: Result<bool> = Ok(true);
+        self.notes_sync(&snapshot.to_path, &outcome);
+        self.as_actor(Actor::Watcher, |ws| {
+            ws.record(JournalOp::Renamed {
+                from: snapshot.from_id.clone(),
+                to: snapshot.to_id.clone(),
+            });
+            ws.emit_event(Event::DocumentRenamed {
+                from: snapshot.from_id,
+                to: snapshot.to_id,
+            });
+            ws.emit_event(Event::IndexUpdated);
+            ws.dispatch_pending();
+        });
+        true
+    }
+
+    /// Applica soltanto al core un asset già osservato sul path d'arrivo.
+    /// Nessun filesystem, sidecar o provider viene attraversato qui.
+    pub fn prepare_external_asset_rename(
+        &mut self,
+        parsed: ParsedExternalAssetRename,
+    ) -> Option<PendingExternalAssetRename> {
+        let ParsedExternalAssetRename {
+            snapshot,
+            stat,
+            organization,
+            storage,
+            doc_data_roots,
+        } = parsed;
+        let current_from = self.indexes.core.entries.get(&snapshot.from_id);
+        let current_to = self.indexes.core.entries.get(&snapshot.to_id);
+        if snapshot.workspace_id != self.workspace_id
+            || self.docs.vault.doc_id_for_path(&snapshot.from_path).ok().as_ref()
+                != Some(&snapshot.from_id)
+            || self.docs.vault.doc_id_for_path(&snapshot.to_path).ok().as_ref()
+                != Some(&snapshot.to_id)
+            || current_from != Some(&snapshot.from_entry)
+            || current_to != snapshot.to_entry.as_ref()
+            || self.indexes.core.metas.contains_key(&snapshot.to_id)
+            || snapshot.syntax_generation != self.syntax_generation
+            || snapshot.routing_generation != self.indexes.routing_generation()
+        {
+            return None;
+        }
+        let installed = VaultEntry {
+            id: snapshot.to_id.clone(),
+            kind: snapshot.from_entry.kind,
+            size: stat.size,
+            mtime: stat.mtime,
+            fingerprint: snapshot.from_entry.fingerprint.clone(),
+        };
+        self.as_actor(Actor::Watcher, |ws| {
+            ws.indexes.core.remove_entry(&snapshot.from_id);
+            ws.indexes.core.set_entry(installed.clone());
+        });
+        Some(PendingExternalAssetRename {
+            snapshot,
+            installed,
+            organization,
+            storage,
+            doc_data_roots,
+        })
+    }
+
+    /// Finalizza una rinomina asset solo se la voce installata è ancora quella
+    /// preparata, poi emette l'unico evento d'identità.
+    pub fn finish_external_asset_rename(
+        &mut self,
+        completed: CompletedExternalAssetRename,
+    ) -> bool {
+        let CompletedExternalAssetRename {
+            snapshot,
+            installed,
+            doc_data_errors,
+        } = completed;
+        if snapshot.workspace_id != self.workspace_id
+            || self.indexes.core.entries.contains_key(&snapshot.from_id)
+            || self.indexes.core.entries.get(&snapshot.to_id) != Some(&installed)
+            || snapshot.syntax_generation != self.syntax_generation
+            || snapshot.routing_generation != self.indexes.routing_generation()
+        {
+            return false;
+        }
+        for error in doc_data_errors {
+            self.doc_data_warnings.push(format!(
+                "lo stato per-documento di {} non ha potuto seguire la rinomina in {} — {error}",
+                snapshot.from_id, snapshot.to_id
+            ));
+        }
+        self.as_actor(Actor::Watcher, |ws| {
+            ws.record(JournalOp::Renamed {
+                from: snapshot.from_id.clone(),
+                to: snapshot.to_id.clone(),
+            });
+            ws.emit_event(Event::EntryRenamed {
+                from: snapshot.from_id,
+                to: snapshot.to_id,
+                kind: installed.kind,
+            });
+            ws.emit_event(Event::IndexUpdated);
+            ws.dispatch_pending();
+        });
+        true
+    }
+
+    /// Compone un piano da un'identità già recintata e filtrata.
+    ///
+    /// Non interroga il vault: la riconciliazione d'apertura usa questa metà
+    /// dopo che la propria scansione detached ha deciso i candidati.
+    fn plan_sync_known(&self, path: Utf8PathBuf, id: DocId) -> Option<SyncPlan> {
+        let ext = extension_of(&id).unwrap_or_default();
+        let entry = self.indexes.core.entries.get(&id).cloned();
+        let seen = entry.as_ref().and_then(|entry| entry.fingerprint.clone());
+        let action = if let Some(descriptor) = self.docs.registry.descriptor_for_ext(&ext) {
+            let parser = self.docs.prepare_parse(&id).ok()?;
+            SyncPlanAction::Parse {
                 storage: Arc::clone(self.docs.vault.storage()),
                 parser: Box::new(parser),
                 source_kind: descriptor.source,
                 already_ingested: self.indexes.core.metas.contains_key(&id),
+            }
+        } else {
+            SyncPlanAction::Stat {
+                storage: Arc::clone(self.docs.vault.storage()),
+            }
+        };
+        Some(SyncPlan {
+            snapshot: SyncSnapshot {
+                workspace_id: self.workspace_id,
+                path,
+                id,
+                seen,
+                entry,
+                syntax_generation: self.syntax_generation,
+                routing_generation: self.indexes.routing_generation(),
             },
+            action,
         })
     }
 
@@ -4543,7 +5330,7 @@ impl Workspace {
             .and_then(|and| and.fingerprint.clone())
     }
 
-    /// Valida e applica al solo core un piano già invocato.
+    /// Valida e applica al solo core un risultato già invocato.
     ///
     /// Nessun filesystem o provider viene attraversato qui. Un token stale,
     /// una lettura instabile o un routing cambiato vengono scartati senza
@@ -4552,32 +5339,36 @@ impl Workspace {
         &mut self,
         abs: &Utf8Path,
         prepared: Option<ParsedChange>,
-    ) -> Result<Option<ParsedChange>> {
-        let Some(plan) = prepared else {
+    ) -> Result<Option<PendingSyncChange>> {
+        let Some(parsed) = prepared else {
             return Ok(None);
         };
-        let plan = plan.invoke();
         let outcome = (|| {
-            if plan.snapshot.workspace_id != self.workspace_id
-                || plan.snapshot.path != abs
+            if parsed.snapshot.workspace_id != self.workspace_id
+                || parsed.snapshot.path != abs
                 || self.docs.vault.doc_id_for_path(abs).ok().as_ref()
-                    != Some(&plan.snapshot.id)
-                || self.entry_fingerprint(&plan.snapshot.id) != plan.snapshot.seen
-                || plan.snapshot.syntax_generation != self.syntax_generation
-                || plan.snapshot.routing_generation != self.indexes.routing_generation()
+                    != Some(&parsed.snapshot.id)
+                || self.indexes.core.entries.get(&parsed.snapshot.id)
+                    != parsed.snapshot.entry.as_ref()
+                || parsed.snapshot.syntax_generation != self.syntax_generation
+                || parsed.snapshot.routing_generation != self.indexes.routing_generation()
             {
                 return Ok(None);
             }
-            let ParsedChange { snapshot, state } = plan;
+            let ParsedChange { snapshot, state } = parsed;
             match state {
-                ParsedChangeState::Ready { model, fingerprint } => {
+                ParsedChangeState::Ready {
+                    model,
+                    fingerprint,
+                    stat,
+                } => {
                     self.indexes.ensure_mutation_available()?;
                     let feed = self.as_actor(Actor::Watcher, |ws| {
                         ws.prepare_ingest_model(
                             &snapshot.id,
                             *model,
                             fingerprint,
-                            None,
+                            Some((stat.size, stat.mtime)),
                             JournalOp::Written {
                                 doc: snapshot.id.clone(),
                                 from: snapshot.seen.clone(),
@@ -4586,48 +5377,131 @@ impl Workspace {
                             true,
                         )
                     });
-                    Ok(Some(ParsedChange {
+                    Ok(Some(PendingSyncChange {
                         snapshot,
-                        state: ParsedChangeState::Feed(Box::new(feed)),
+                        state: PendingSyncState::Feed(Box::new(feed)),
                     }))
                 }
                 ParsedChangeState::Missing => {
                     let removal = self
                         .prepare_sync_document_removal(&snapshot.id)?
-                        .map(|removal| ParsedChange {
+                        .map(|removal| PendingSyncChange {
                             snapshot,
-                            state: ParsedChangeState::Removal(removal),
+                            state: PendingSyncState::Removal(removal),
                         });
                     Ok(removal)
                 }
+                ParsedChangeState::Entry(stat) => Ok(Some(PendingSyncChange {
+                    snapshot,
+                    state: PendingSyncState::Entry(stat),
+                })),
                 ParsedChangeState::Failed(error) => Err(error),
-                ParsedChangeState::Unchanged | ParsedChangeState::Unstable => Ok(None),
-                ParsedChangeState::Read { .. }
-                | ParsedChangeState::Feed(_)
-                | ParsedChangeState::Removal(_)
-                | ParsedChangeState::CompletedRemoval(_) => Ok(None),
+                ParsedChangeState::Unchanged(stat) => Ok(Some(PendingSyncChange {
+                    snapshot,
+                    state: PendingSyncState::Unchanged(stat),
+                })),
+                ParsedChangeState::Unstable => Ok(None),
             }
         })();
         self.notes_sync(abs, &outcome);
         outcome
     }
 
-    /// Chiude feed o rimozione dopo la callback esterna, accodando gli eventi.
+    /// Chiude feed, rimozione o aggiornamento d'anagrafe dopo la fase detached.
+    ///
+    /// Un errore conserva il token completo: in particolare una rimozione
+    /// consegnata al workspace sbagliato deve poter tornare al proprietario,
+    /// che è l'unico autorizzato a ripristinarne il frame provider.
     pub fn finish_sync_path_prepared(
         &mut self,
-        completed: ParsedChange,
-    ) -> std::result::Result<bool, PluginError> {
-        match completed.state {
-            ParsedChangeState::Feed(feed) => {
+        completed: CompletedSyncChange,
+    ) -> std::result::Result<bool, (PluginError, CompletedSyncChange)> {
+        let CompletedSyncChange { snapshot, state } = completed;
+        match state {
+            CompletedSyncState::Feed(feed) => {
+                if snapshot.workspace_id != self.workspace_id
+                    || self.docs.vault.doc_id_for_path(&snapshot.path).ok().as_ref()
+                        != Some(&snapshot.id)
+                    || snapshot.routing_generation != self.indexes.routing_generation()
+                    || snapshot.syntax_generation != self.syntax_generation
+                    || self.entry_fingerprint(&snapshot.id).as_ref() != Some(&feed.revision)
+                {
+                    return Ok(false);
+                }
                 self.as_actor(Actor::Watcher, |ws| ws.finish_index_feed(*feed));
                 Ok(true)
             }
-            ParsedChangeState::CompletedRemoval(removal) => {
-                self.finish_document_removal(removal).map(|()| true).map_err(
-                    |(error, _)| error,
-                )
+            CompletedSyncState::Removal(removal) => {
+                match self.finish_document_removal(removal) {
+                    Ok(()) => Ok(true),
+                    Err((error, removal)) => Err((
+                        error,
+                        CompletedSyncChange {
+                            snapshot,
+                            state: CompletedSyncState::Removal(removal),
+                        },
+                    )),
+                }
             }
-            _ => Ok(false),
+            CompletedSyncState::Entry(stat) => {
+                if snapshot.workspace_id != self.workspace_id
+                    || self.docs.vault.doc_id_for_path(&snapshot.path).ok().as_ref()
+                        != Some(&snapshot.id)
+                    || self.indexes.core.entries.get(&snapshot.id) != snapshot.entry.as_ref()
+                    || snapshot.syntax_generation != self.syntax_generation
+                    || snapshot.routing_generation != self.indexes.routing_generation()
+                {
+                    return Ok(false);
+                }
+                self.as_actor(Actor::Watcher, |ws| {
+                    let before = ws.indexes.core.entries.get(&snapshot.id).cloned();
+                    let Some(stat) = stat else {
+                        let Some(kind) = ws.indexes.core.remove_entry(&snapshot.id) else {
+                            return false;
+                        };
+                        ws.emit_event(Event::EntryRemoved {
+                            id: snapshot.id,
+                            kind,
+                        });
+                        return true;
+                    };
+                    let fingerprint = before.as_ref().and_then(|entry| {
+                        (entry.size == stat.size && entry.mtime == stat.mtime)
+                            .then(|| entry.fingerprint.clone())
+                            .flatten()
+                    });
+                    let kind = ws.set_entry(&snapshot.id, stat.size, stat.mtime, fingerprint);
+                    if ws.indexes.core.entries.get(&snapshot.id) == before.as_ref() {
+                        return false;
+                    }
+                    ws.emit_event(Event::EntryChanged {
+                        id: snapshot.id,
+                        kind,
+                    });
+                    true
+                })
+            }
+            CompletedSyncState::Unchanged(stat) => {
+                if snapshot.workspace_id != self.workspace_id
+                    || self.docs.vault.doc_id_for_path(&snapshot.path).ok().as_ref()
+                        != Some(&snapshot.id)
+                    || self.indexes.core.entries.get(&snapshot.id) != snapshot.entry.as_ref()
+                    || snapshot.syntax_generation != self.syntax_generation
+                    || snapshot.routing_generation != self.indexes.routing_generation()
+                {
+                    return Ok(false);
+                }
+                let Some(fingerprint) = snapshot.seen else {
+                    return Ok(false);
+                };
+                self.set_entry(
+                    &snapshot.id,
+                    stat.size,
+                    stat.mtime,
+                    Some(fingerprint),
+                );
+                Ok(false)
+            }
         }
     }
 
@@ -4644,7 +5518,7 @@ impl Workspace {
         let completed = prepared.invoke();
         let outcome = match self.finish_sync_path_prepared(completed) {
             Ok(changed) => Ok(changed),
-            Err(error) => {
+            Err((error, _completed)) => {
                 self.report_host_trouble(Severity::Warning, error);
                 Ok(false)
             }
@@ -4667,11 +5541,11 @@ impl Workspace {
     ///
     /// L'insieme è **il disco adesso più l'anagrafe della scansione**: un file
     /// nuovo c'è solo nel disco, uno sparito solo nell'anagrafe, uno riscritto
-    /// sta in entrambi con numeri diversi. Chi è rimasto com'era — stessi
-    /// `size` e `mtime` della camminata di scansione — non si legge: è il salto
-    /// che la cache dei metadati compra (§14.1), e senza di esso ogni apertura
-    /// rileggerebbe il vault intero per dire che non è cambiato niente. Un
-    /// lotto del rilevatore che arrivasse dopo su un path già allineato non
+    /// sta in entrambi. `size` e `mtime` sono il filtro economico; quando
+    /// combaciano, l'impronta dei byte chiude la finestra delle riscritture
+    /// della stessa lunghezza nello stesso millisecondo. Solo chi supera
+    /// entrambi i confronti viene saltato.
+    /// Un lotto del rilevatore che arrivasse dopo su un path già allineato non
     /// trova niente da fare: l'impronta in anagrafe è la stessa, e
     /// `sync_path_prepared` risponde senza parsare (difetto 0196).
     ///
@@ -4679,46 +5553,30 @@ impl Workspace {
     /// applica lo fa sotto quello esclusivo: è la regola della
     /// [0119](../../../docs/decisions/README.md)
     /// sull'unico sito che le mancava.
-    // La camminata è quella della scansione — stessa politica di
-    pub fn plan_catch_up(&self) -> Vec<(Utf8PathBuf, Option<ParsedChange>)> {
-        // esclusione, stesse specie: elenca i file, non li apre.
-        // Ciò che l'anagrafe aveva e il disco non ha più: un file sparito
-        let Ok(scanned) = self.docs.vault.scan() else {
-            return Vec::new();
-        };
-        let mut paths: BTreeSet<Utf8PathBuf> = BTreeSet::new();
-        let mut on_the_disk: BTreeSet<DocId> = BTreeSet::new();
-        for file in scanned.files {
-            let unchanged = self
-                .indexes
-                .core
-                .entries
-                .get(&file.id)
-                .filter(|entry| entry.size == file.size && entry.mtime == file.mtime)
-                .and_then(|entry| entry.fingerprint.as_ref())
-                .is_some_and(|fingerprint| {
-                    self.docs
-                        .vault
-                        .read_bytes(&file.id)
-                        .is_ok_and(|bytes| fingerprint.matches_bytes(&bytes))
-                });
-            on_the_disk.insert(file.id.clone());
-            if !unchanged {
-                paths.insert(self.root().join(file.id.as_str()));
-            }
+    /// Cattura sotto prestito soltanto handle e anagrafe owned.
+    ///
+    /// La scansione non parte finché il chiamante non invoca il token dopo
+    /// aver rilasciato il workspace.
+    pub fn prepare_catch_up(&self) -> PreparedCatchUp {
+        PreparedCatchUp {
+            vault: self.docs.vault.clone(),
+            entries: self.indexes.core.entries.clone(),
         }
-        // nella finestra si toglie, e `plan_sync` risponde `None` per lui —
-        // chi applica rifà la strada intera, che è dove lo sparito si toglie.
-        // Registra l'esito di una sincronizzazione per-path nel fatto interrogabile
-        for id in self.indexes.core.entries.keys() {
-            if !on_the_disk.contains(id) {
-                paths.insert(self.root().join(id.as_str()));
-            }
-        }
-        paths
+    }
+
+    /// Crea i piani dai candidati di una scansione già completata.
+    ///
+    /// Questa fase è pura rispetto al vault: non cammina, non apre, non fa
+    /// `stat` e non ricalcola la politica di esclusione.
+    pub fn plan_catch_up(
+        &self,
+        snapshot: CatchUpSnapshot,
+    ) -> Vec<(Utf8PathBuf, Option<SyncPlan>)> {
+        snapshot
+            .candidates
             .into_iter()
-            .map(|path| {
-                let plan = self.plan_sync(&path).map(ParsedChange::invoke);
+            .map(|(id, path)| {
+                let plan = self.plan_sync_known(path.clone(), id);
                 (path, plan)
             })
             .collect()
@@ -4773,6 +5631,14 @@ impl Workspace {
             ws.report_trouble(Severity::Warning, subject, reason, None);
             ws.dispatch_pending();
         });
+    }
+
+    /// Registra un fallimento della scansione detached di catch-up sulle stesse
+    /// superfici delle sincronizzazioni per-path.
+    pub fn note_catch_up_failure(&mut self, error: KernelError) {
+        let root = self.docs.vault.root().to_owned();
+        let outcome: Result<()> = Err(error);
+        self.notes_sync(&root, &outcome);
     }
 
     fn sync_path_here(&mut self, abs: &Utf8Path) -> Result<bool> {

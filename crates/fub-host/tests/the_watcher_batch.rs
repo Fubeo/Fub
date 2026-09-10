@@ -17,19 +17,22 @@
 //! nella fase 1 di `ExternalSync::batch` compila, passa ogni test funzionale e
 //! non si vede in nessuna diff che non sia questa.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::error::FormatError;
 use fub_abi::format::{
     DocumentSource, FormatCapabilities, FormatDescriptor, ParseContext, RenderOptions,
 };
 use fub_abi::model::{DocId, DocumentModel};
-use fub_abi::traits::{IndexQuery, IndexResult, VaultEntry};
-use fub_abi::{FormatProvider, Revision, WriteBase};
+use fub_abi::rules::doc_data;
+use fub_abi::traits::{EntryKind, IndexQuery, IndexResult, VaultEntry};
+use fub_abi::{Event, FormatProvider, Revision, WriteBase};
 use fub_host::{Custody, ExternalChange, ExternalSync};
-use fub_kernel::{FormatRegistry, Workspace};
+use fub_kernel::storage::{DirEntry, Merge, Stat, VaultStorage};
+use fub_kernel::{data_root, FormatRegistry, MachineSettings, MemStorage, SyncPlan, Workspace};
 
 /// Il cancello che rende **osservabile** una lettura lenta senza dormire.
 ///
@@ -90,6 +93,76 @@ impl FormatProvider for Slow {
     }
     fn serialize(&self, m: &DocumentModel) -> Result<String, FormatError> {
         Ok(m.text.clone())
+    }
+}
+
+/// Un supporto che rende osservabile la camminata di `catch_up`.
+///
+/// Il cancello vive precisamente su `list`: bloccare il parse proverebbe
+/// soltanto la fase già coperta dal banco del lotto, non la scansione che
+/// precede i piani.
+struct BlockingListStorage {
+    inner: MemStorage,
+    gate: Arc<Gate>,
+    fail: AtomicBool,
+}
+
+impl BlockingListStorage {
+    fn new(gate: Arc<Gate>) -> Self {
+        Self {
+            inner: MemStorage::new(),
+            gate,
+            fail: AtomicBool::new(false),
+        }
+    }
+}
+
+impl VaultStorage for BlockingListStorage {
+    fn read(&self, path: &Utf8Path) -> std::io::Result<Vec<u8>> {
+        self.inner.read(path)
+    }
+
+    fn write(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<Stat> {
+        self.inner.write(path, bytes)
+    }
+
+    fn update(&self, path: &Utf8Path, merge: Merge<'_>) -> std::io::Result<()> {
+        self.inner.update(path, merge)
+    }
+
+    fn append(&self, path: &Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+        self.inner.append(path, bytes)
+    }
+
+    fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.inner.rename(from, to)
+    }
+
+    fn rename_no_replace(&self, from: &Utf8Path, to: &Utf8Path) -> std::io::Result<()> {
+        self.inner.rename_no_replace(from, to)
+    }
+
+    fn remove(&self, path: &Utf8Path) -> std::io::Result<()> {
+        self.inner.remove(path)
+    }
+
+    fn list(&self, dir: &Utf8Path) -> std::io::Result<Vec<DirEntry>> {
+        if self.fail.load(Ordering::Relaxed) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "catch-up list denied",
+            ));
+        }
+        self.gate.traverse();
+        self.inner.list(dir)
+    }
+
+    fn stat(&self, path: &Utf8Path) -> std::io::Result<Stat> {
+        self.inner.stat(path)
+    }
+
+    fn remove_empty_dir(&self, dir: &Utf8Path) -> std::io::Result<()> {
+        self.inner.remove_empty_dir(dir)
     }
 }
 
@@ -185,36 +258,261 @@ fn who_reads_enters_while_the_batch_reads_the_disk() {
     );
 }
 
-/// **Il piano dichiara cosa credeva di sapere, e chi applica lo verifica.**
+/// **La stessa proprietà comprende la camminata di apertura.**
 ///
-/// È il prezzo della fase in più: fra il parse e l'applicazione il prestito
-/// esclusivo passa di mano, e in mezzo può entrarci un salvataggio dell'utente.
-/// Applicare il modello parsato *prima* di quella scrittura la cancellerebbe
-/// dalla memoria del kernel — sul disco resterebbe, in anagrafe e negli indici
-/// no, e nessuno se ne accorgerebbe fino alla riapertura.
-/// no, e nessuno se ne accorgerebbe fino alla riapertura.
+/// Il supporto si ferma dentro `VaultStorage::list`, non dentro un formato:
+/// quando il canale segnala l'ingresso, `catch_up` sta certamente scandendo il
+/// vault e il prestito condiviso deve essere ancora disponibile.
 #[test]
-fn a_plan_aged_not_deletes_who_has_written_in_middle() {
+fn who_reads_enters_while_catch_up_scans_the_vault() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let gate: Arc<Gate> = Arc::default();
+    let storage = Arc::new(BlockingListStorage::new(Arc::clone(&gate)));
+    storage
+        .write(&root.join("nota.md"), b"before\n")
+        .expect("seed");
+
+    let mut formats = FormatRegistry::new();
+    formats
+        .register(Box::new(Slow(Arc::default())))
+        .expect("no conflict");
+    let mut ws = Workspace::on(
+        &root,
+        formats,
+        storage.clone() as Arc<dyn VaultStorage>,
+        MachineSettings::in_memory(),
+    )
+    .expect("the vault opens");
+    ws.reindex().expect("initial scan");
+    let ws = Custody::new("the catch-up vault", ws);
+
+    storage
+        .write(&root.join("nota.md"), b"after\n")
+        .expect("external write");
+    let (inside, via) = gate.arm();
+    let catch_up = {
+        let ws = ws.clone();
+        std::thread::spawn(move || ExternalSync::new(ws).catch_up())
+    };
+
+    inside.recv().expect("catch-up enters VaultStorage::list");
+    let read_result = ws.try_read();
+    assert!(
+        read_result.is_some(),
+        "the workspace is not borrowable while catch-up scans the vault"
+    );
+    assert!(read_result
+        .expect("the shared borrow is there")
+        .render_preview(&DocId::new("nota.md"))
+        .is_ok());
+    via.send(()).expect("the scan can finish");
+    catch_up.join().expect("catch-up finishes");
+
+    assert_eq!(
+        entry(&ws.read().unwrap(), &DocId::new("nota.md")).fingerprint,
+        Some(Revision::of("after\n")),
+        "catch-up scanned the vault but applied nothing"
+    );
+
+    let failures = ws.read().unwrap().bus().subscribe();
+    storage.fail.store(true, Ordering::Relaxed);
+    ExternalSync::new(ws.clone()).catch_up();
+    let status = match ws
+        .read()
+        .unwrap()
+        .query_index(IndexQuery::VaultStatus)
+    {
+        Ok(IndexResult::VaultStatus(status)) => status,
+        other => panic!("expected vault status, got {other:?}"),
+    };
+    assert_eq!(
+        status.sync_failures, 1,
+        "a failed catch-up scan must be observable in vault status"
+    );
+    assert_eq!(
+        failures
+            .try_iter()
+            .filter(|notice| matches!(&notice.event, Event::Trouble { .. }))
+            .count(),
+        1,
+        "one failed scan must be reported exactly once"
+    );
+}
+
+/// **Anche il feed completato dichiara quale revisione ha indicizzato.**
+///
+/// Fra la mutazione del core e la finalizzazione degli eventi il prestito è
+/// rilasciato per notificare i provider. Un salvataggio può quindi superare il
+/// feed già completato: il finalizzatore deve riconoscere la revisione stale e
+/// non annunciare come corrente la modifica precedente.
+#[test]
+fn a_completed_feed_does_not_announce_over_a_newer_write() {
     let bench = bench();
     let id = DocId::new("nota.md");
     let path = bench.root.join("nota.md");
     std::fs::write(&path, "from outside\n").expect("external write");
 
-    let mut ws = bench.ws.write().unwrap();
-    // Fase 1: il piano legge «da fuori».
-    let plan = ws.plan_sync(&path);
+    let plan = {
+        let ws = bench.ws.read().unwrap();
+        ws.plan_sync(&path)
+    };
     assert!(plan.is_some(), "there was a document to prepare");
-    // In mezzo, l'utente salva.
+    let parsed = plan.map(SyncPlan::invoke);
+    let pending = {
+        let mut ws = bench.ws.write().unwrap();
+        ws.prepare_sync_path_prepared(&path, parsed)
+            .expect("the parsed change is valid")
+            .expect("the feed is pending")
+    };
+
+    let completed = pending.invoke();
+    let mut ws = bench.ws.write().unwrap();
     ws.write_document(&id, "from user\n", WriteBase::Dictated)
-        .expect("the save succeeds");
-    // Fase 2: il piano è invecchiato e si butta.
-    ws.sync_path_prepared(&path, plan)
-        .expect("synchronization succeeds anyway");
+        .expect("the newer save succeeds");
+    let events = ws.bus().subscribe();
+    assert!(
+        matches!(ws.finish_sync_path_prepared(completed), Ok(false)),
+        "the stale feed must be a no-op"
+    );
 
     assert_eq!(
         entry(&ws, &id).fingerprint,
         Some(Revision::of("from user\n")),
-        "a plan made before the save was applied after: the user write \
-         vanished from kernel memory"
+        "the stale feed replaced the newer core revision"
+    );
+    assert!(
+        events.try_iter().next().is_none(),
+        "the stale feed emitted finalization events"
+    );
+}
+
+/// Un path senza `FormatProvider` attraversa le stesse tre fasi del documento:
+/// lo `stat` avviene detached e la finalizzazione conserva l'anagrafe e gli
+/// eventi di creazione, modifica, no-op e rimozione.
+#[test]
+fn a_providerless_entry_survives_the_watcher_batch() {
+    let bench = bench();
+    let path = bench.root.join("foto.png");
+    let id = DocId::new("foto.png");
+    let events = bench.ws.read().unwrap().bus().subscribe();
+    let mut sync = ExternalSync::new(bench.ws.clone());
+
+    std::fs::write(&path, b"one").expect("asset created");
+    sync.batch(&[ExternalChange::Touched(path.clone())]);
+    assert_eq!(entry(&bench.ws.read().unwrap(), &id).kind, EntryKind::Asset);
+    assert_eq!(
+        events
+            .try_iter()
+            .filter(|notice| matches!(
+                &notice.event,
+                Event::EntryChanged { id: changed, kind: EntryKind::Asset } if changed == &id
+            ))
+            .count(),
+        1,
+        "creation emits EntryChanged exactly once"
+    );
+
+    std::fs::write(&path, b"a longer asset").expect("asset changed");
+    sync.batch(&[ExternalChange::Touched(path.clone())]);
+    assert_eq!(
+        entry(&bench.ws.read().unwrap(), &id).size,
+        b"a longer asset".len() as u64
+    );
+    assert_eq!(
+        events
+            .try_iter()
+            .filter(|notice| matches!(
+                &notice.event,
+                Event::EntryChanged { id: changed, kind: EntryKind::Asset } if changed == &id
+            ))
+            .count(),
+        1,
+        "a metadata change emits EntryChanged exactly once"
+    );
+
+    sync.batch(&[ExternalChange::Touched(path.clone())]);
+    assert_eq!(
+        events
+            .try_iter()
+            .filter(|notice| matches!(&notice.event, Event::EntryChanged { id: changed, .. } if changed == &id))
+            .count(),
+        0,
+        "an unchanged entry is a no-op"
+    );
+
+    bench
+        .ws
+        .write()
+        .unwrap()
+        .set_icon(id.as_str(), Some("📌".into()))
+        .expect("asset organization");
+    let plugin_root = data_root(&bench.root).join("plugins").join("test.asset");
+    let old_data = plugin_root.join(doc_data::path(&id, "thumbnail.bin"));
+    std::fs::create_dir_all(old_data.parent().expect("data parent")).expect("data directory");
+    std::fs::write(&old_data, b"preview").expect("asset side data");
+    let before_rename = entry(&bench.ws.read().unwrap(), &id);
+    let renamed_path = bench.root.join("media/foto.png");
+    let renamed_id = DocId::new("media/foto.png");
+    std::fs::create_dir_all(renamed_path.parent().expect("asset parent"))
+        .expect("asset directory");
+    std::fs::rename(&path, &renamed_path).expect("asset renamed");
+    sync.batch(&[ExternalChange::Renamed {
+        from: path.clone(),
+        to: renamed_path.clone(),
+    }]);
+
+    let after_rename = entry(&bench.ws.read().unwrap(), &renamed_id);
+    assert_eq!(after_rename.kind, before_rename.kind);
+    assert_eq!(after_rename.size, before_rename.size);
+    assert_eq!(after_rename.fingerprint, before_rename.fingerprint);
+    let ws = bench.ws.read().unwrap();
+    assert_eq!(
+        ws.organization()
+            .icons
+            .get(renamed_id.as_str())
+            .map(String::as_str),
+        Some("📌"),
+        "organization follows the asset identity"
+    );
+    drop(ws);
+    let new_data = plugin_root.join(doc_data::path(&renamed_id, "thumbnail.bin"));
+    assert_eq!(
+        std::fs::read(&new_data).ok().as_deref(),
+        Some(&b"preview"[..]),
+        "per-document side data follows the asset identity"
+    );
+    assert!(!old_data.exists(), "the old side-data key is gone");
+    let renamed_events: Vec<_> = events
+        .try_iter()
+        .filter(|notice| {
+            matches!(
+                &notice.event,
+                Event::EntryRenamed {
+                    from,
+                    to,
+                    kind: EntryKind::Asset
+                } if from == &id && to == &renamed_id
+            )
+        })
+        .collect();
+    assert_eq!(
+        renamed_events.len(),
+        1,
+        "an asset identity rename emits EntryRenamed exactly once"
+    );
+
+    std::fs::remove_file(&renamed_path).expect("asset removed");
+    sync.batch(&[ExternalChange::Touched(renamed_path)]);
+    assert_eq!(
+        events
+            .try_iter()
+            .filter(|notice| matches!(
+                &notice.event,
+                Event::EntryRemoved { id: removed, kind: EntryKind::Asset } if removed == &renamed_id
+            ))
+            .count(),
+        1,
+        "removal emits EntryRemoved exactly once"
     );
 }
