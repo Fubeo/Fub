@@ -59,6 +59,8 @@ pub use removal::{
     CompletedDocumentDeletion, CompletedDocumentRemoval, PreparedDocumentDeletion,
     PreparedDocumentRemoval,
 };
+mod restore;
+pub use restore::{CompletedDocumentRestore, PendingDocumentRestore, PreparedDocumentRestore};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -1186,6 +1188,14 @@ impl PreparedDocumentWrite {
     /// Esegue `FormatProvider::parse` e tutte le `SyntaxRule`, e nient'altro.
     pub fn parse(&self, source: &str) -> Result<DocumentModel> {
         self.parser.invoke(DocumentSource::Text(source.to_string()))
+    }
+
+    /// Il sorgente verificato da `WriteBase::DescendsFrom`.
+    ///
+    /// Serve al percorso host dell'edit: gli span vengono applicati e il
+    /// provider di formato viene chiamato dopo aver rilasciato il workspace.
+    pub fn expected_source(&self) -> Option<&str> {
+        self.expected_source.as_deref()
     }
 
     pub fn before_write_owner(&self) -> Option<&str> {
@@ -3678,6 +3688,19 @@ impl Workspace {
         })
     }
 
+    /// Prepara una creazione senza attraversare parser o hook esterni.
+    ///
+    /// Il nome nasce in questa operazione, quindi applica anche la portabilità
+    /// stretta e rifiuta una destinazione già occupata prima di restituire il
+    /// token staccato.
+    pub fn prepare_document_creation(&self, id: &DocId) -> Result<PreparedDocumentWrite> {
+        let id = new_doc_id(id.as_str())?;
+        if self.is_taken(&id) {
+            return Err(KernelError::AlreadyExists(id.to_string()));
+        }
+        self.prepare_document_write(&id, WriteBase::Dictated)
+    }
+
     /// Finalizza una scrittura già parsata. La CAS resta qui, sotto il writer
     /// turn, quindi il tempo passato nel provider non allarga la finestra fra
     /// expected e write per gli altri writer Fub.
@@ -3710,6 +3733,13 @@ impl Workspace {
         } else {
             self.docs.vault.write(&id, source)?
         };
+        if self
+            .last_removed
+            .as_ref()
+            .is_some_and(|(removed, _)| removed == &id)
+        {
+            self.last_removed = None;
+        }
         let revision = Revision::of(source);
         let changes = self.indexes.core.changes_for(&model, &revision);
         self.set_entry(&id, placed.0, placed.1, Some(revision.clone()));
@@ -3741,6 +3771,27 @@ impl Workspace {
         })
     }
 
+    /// Come `commit_document_write`, conservando però la semantica di journal
+    /// dell'edit chirurgico invece di registrarlo come una scrittura generica.
+    pub fn commit_document_edit(
+        &mut self,
+        prepared: PreparedDocumentWrite,
+        source: &str,
+        model: DocumentModel,
+        before_write: std::result::Result<(), PluginError>,
+        base: Revision,
+        report: &EditReport,
+    ) -> Result<PreparedDocumentFeed> {
+        let mut pending = self.commit_document_write(prepared, source, model, before_write)?;
+        pending.journal = JournalOp::Edited {
+            doc: pending.id.clone(),
+            from: base,
+            to: pending.revision.clone(),
+            footprint: crate::journal::EditFootprint::of(&report.applied),
+        };
+        Ok(pending)
+    }
+
     /// Chiude la fase indici senza consegnare eventi. Il journal resta nel
     /// token e verrà registrato solo dopo il drain staccato.
     pub fn finish_document_write_deferred(
@@ -3752,6 +3803,22 @@ impl Workspace {
         self.finish_index_feed(pending);
         DeferredEvents {
             outcome: revision,
+            previous_actor: None,
+            journal: Some(journal),
+        }
+    }
+
+    /// Finalizza gli indici di un edit staccato e consegna il report originale
+    /// soltanto dopo il drain degli eventi.
+    pub fn finish_document_edit_deferred(
+        &mut self,
+        pending: PreparedDocumentFeed,
+        report: EditReport,
+    ) -> DeferredEvents<EditReport> {
+        let journal = pending.journal.clone();
+        self.finish_index_feed(pending);
+        DeferredEvents {
+            outcome: report,
             previous_actor: None,
             journal: Some(journal),
         }
@@ -4066,19 +4133,21 @@ impl Workspace {
     /// [`set_entry`](Workspace::set_entry)). `None` per chi porta dentro un
     /// cambiamento che non ha fatto lui.
     // Una rinomina esterna spezzata dal debounce arriva come «sparito» e
-    fn ingest_model(
+    fn prepare_ingest_model(
         &mut self,
         id: &DocId,
         model: DocumentModel,
         fingerprint: Revision,
         placed: Option<(u64, u64)>,
-    ) {
+        journal: JournalOp,
+        detect_external_rename: bool,
+    ) -> PreparedDocumentFeed {
         // poi «nato» (difetto 0198). Se il nato ha l'impronta di chi è appena
         // sparito, è la stessa nota: lo stato attaccato la segue. Uno a uno e
         // per impronta, come la 0099; se `id` è già in anagrafe non è una
         // rinomina (0135).
         // **E poi si dice**, con lo stesso evento della rinomina
-        if !self.indexes.core.metas.contains_key(id) {
+        if detect_external_rename && !self.indexes.core.metas.contains_key(id) {
             if let Some((from, fp)) = self.last_removed.take() {
                 if from != *id && fp == fingerprint {
                     self.migrate_side_data(&from, id);
@@ -4126,19 +4195,36 @@ impl Workspace {
             .core
             .on_documents_indexed(std::slice::from_ref(&model));
         let providers = self.indexes.feed_handles();
-        let pending = PreparedDocumentFeed {
+        PreparedDocumentFeed {
             id: id.clone(),
             model,
             changes,
             revision: fingerprint,
-            journal: JournalOp::Written {
+            journal,
+            providers,
+            losses: lost,
+        }
+    }
+
+    fn ingest_model(
+        &mut self,
+        id: &DocId,
+        model: DocumentModel,
+        fingerprint: Revision,
+        placed: Option<(u64, u64)>,
+    ) {
+        let pending = self.prepare_ingest_model(
+            id,
+            model,
+            fingerprint,
+            placed,
+            JournalOp::Written {
                 doc: id.clone(),
                 from: None,
                 to: Revision::of(""),
             },
-            providers,
-            losses: lost,
-        };
+            true,
+        );
         let pending = pending.invoke_indexes();
         self.finish_index_feed(pending);
     }

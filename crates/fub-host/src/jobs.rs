@@ -228,6 +228,65 @@ impl JobHost {
         self.writing(f)?
     }
 
+    fn write_document_detached(
+        &mut self,
+        id: &DocId,
+        source: &str,
+        base: WriteBase,
+        capability: Capability,
+        action: &str,
+        require_new: bool,
+    ) -> Result<Revision, PluginError> {
+        self.stopped()?;
+        let workspace = self.workspace.clone();
+        let _turn = workspace.write_turn();
+        let prepared = {
+            let ws = workspace.read()?;
+            if self.mode == InvokeMode::DryRun {
+                authorize_path(
+                    &ReadOnly {
+                        why: "simulazione del comando",
+                    },
+                    capability,
+                    id.as_str(),
+                    || format!("{action} `{id}`"),
+                )?;
+            }
+            authorize_path(
+                &ws.granted_policy(&self.plugin),
+                capability,
+                id.as_str(),
+                || format!("{action} `{id}`"),
+            )?;
+            let id = fenced_doc_id(id)?;
+            if require_new {
+                ws.prepare_document_creation(&id)
+                    .map_err(PluginError::from)?
+            } else {
+                ws.prepare_document_write(&id, base)
+                    .map_err(PluginError::from)?
+            }
+        };
+        let model = prepared.parse(source).map_err(PluginError::from)?;
+        let before_write = if let Some(owner) = prepared.before_write_owner().map(str::to_owned) {
+            let mut detached = self.for_provider(owner, InvokeMode::Apply);
+            prepared.invoke_before_write(&mut detached)
+        } else {
+            Ok(())
+        };
+        let pending = {
+            let mut ws = workspace.write()?;
+            ws.commit_document_write(prepared, source, model, before_write)
+                .map_err(PluginError::from)?
+        };
+        let pending = pending.invoke_indexes();
+        let deferred = {
+            let mut ws = workspace.write()?;
+            ws.finish_document_write_deferred(pending)
+        };
+        finish_events(&workspace, deferred)
+    }
+
     /// Una lettura: prestito **condiviso**, e N job che leggono non si aspettano
     /// né fra loro né con le view che disegnano.
     ///
@@ -384,47 +443,78 @@ impl VaultWrite for JobHost {
         source: &str,
         base: WriteBase,
     ) -> Result<Revision, PluginError> {
+        self.write_document_detached(id, source, base, Capability::VaultWrite, "writing", false)
+    }
+
+    fn apply_edit(&mut self, id: &DocId, request: EditRequest) -> Result<EditReport, PluginError> {
         self.stopped()?;
         let workspace = self.workspace.clone();
         let _turn = workspace.write_turn();
         let prepared = {
             let ws = workspace.read()?;
-            let policy = ws.granted_policy(&self.plugin);
-            authorize_path(&policy, Capability::VaultWrite, id.as_str(), || {
-                format!("writing `{id}`")
-            })?;
+            if self.mode == InvokeMode::DryRun {
+                authorize_path(
+                    &ReadOnly {
+                        why: "simulazione del comando",
+                    },
+                    Capability::VaultWrite,
+                    id.as_str(),
+                    || format!("editing `{id}`"),
+                )?;
+            }
+            authorize_path(
+                &ws.granted_policy(&self.plugin),
+                Capability::VaultWrite,
+                id.as_str(),
+                || format!("editing `{id}`"),
+            )?;
             let id = fenced_doc_id(id)?;
-            ws.prepare_document_write(&id, base)
+            ws.prepare_document_write(&id, WriteBase::DescendsFrom(request.base.clone()))
                 .map_err(PluginError::from)?
         };
-        let model = prepared.parse(source).map_err(PluginError::from)?;
+        let source = prepared
+            .expected_source()
+            .expect("DescendsFrom keeps the verified source");
+        let (next, report) = request.apply_to(source).map_err(|error| match error {
+            PluginError::Conflict(_) => PluginError::Conflict(id.to_string().into()),
+            other => PluginError::BadArgs(format!("{id}: {other}").into()),
+        })?;
+        if report.is_empty() {
+            return Ok(report);
+        }
+        let model = prepared.parse(&next).map_err(PluginError::from)?;
         let before_write = if let Some(owner) = prepared.before_write_owner().map(str::to_owned) {
             let mut detached = self.for_provider(owner, InvokeMode::Apply);
             prepared.invoke_before_write(&mut detached)
         } else {
             Ok(())
         };
+        let base = request.base;
         let pending = {
             let mut ws = workspace.write()?;
-            ws.commit_document_write(prepared, source, model, before_write)
+            ws.commit_document_edit(prepared, &next, model, before_write, base, &report)
                 .map_err(PluginError::from)?
         };
         let pending = pending.invoke_indexes();
         let deferred = {
             let mut ws = workspace.write()?;
-            ws.finish_document_write_deferred(pending)
+            ws.finish_document_edit_deferred(pending, report)
         };
         finish_events(&workspace, deferred)
-    }
-
-    fn apply_edit(&mut self, id: &DocId, request: EditRequest) -> Result<EditReport, PluginError> {
-        self.write_result(|h| h.apply_edit(id, request))
     }
 }
 
 impl VaultStructure for JobHost {
     fn create_document(&mut self, id: &DocId, source: &str) -> Result<(), PluginError> {
-        self.write_result(|h| h.create_document(id, source))
+        self.write_document_detached(
+            id,
+            source,
+            WriteBase::Dictated,
+            Capability::VaultStructure,
+            "creating",
+            true,
+        )
+        .map(drop)
     }
 
     fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<(), PluginError> {
@@ -467,7 +557,66 @@ impl VaultStructure for JobHost {
     }
 
     fn restore_document(&mut self, entry: &DocId, to: Option<DocId>) -> Result<DocId, PluginError> {
-        self.write_result(|h| h.restore_document(entry, to))
+        self.stopped()?;
+        let workspace = self.workspace.clone();
+        let _turn = workspace.write_turn();
+        let prepared = {
+            let ws = workspace.read()?;
+            if self.mode == InvokeMode::DryRun {
+                authorize_path(
+                    &ReadOnly {
+                        why: "simulazione del comando",
+                    },
+                    Capability::VaultStructure,
+                    entry.as_str(),
+                    || format!("restoring `{entry}`"),
+                )?;
+            }
+            authorize_path(
+                &ws.granted_policy(&self.plugin),
+                Capability::VaultStructure,
+                entry.as_str(),
+                || format!("restoring `{entry}`"),
+            )?;
+            if let Some(to) = &to {
+                if self.mode == InvokeMode::DryRun {
+                    authorize_path(
+                        &ReadOnly {
+                            why: "simulazione del comando",
+                        },
+                        Capability::VaultStructure,
+                        to.as_str(),
+                        || format!("restoring to `{to}`"),
+                    )?;
+                }
+                authorize_path(
+                    &ws.granted_policy(&self.plugin),
+                    Capability::VaultStructure,
+                    to.as_str(),
+                    || format!("restoring to `{to}`"),
+                )?;
+            }
+            ws.prepare_document_restore(entry, to)
+                .map_err(PluginError::from)?
+        };
+        let completed = prepared.invoke().map_err(PluginError::from)?;
+        let pending = {
+            let mut ws = workspace.write()?;
+            ws.commit_document_restore(completed).map_err(|failure| {
+                let (error, _) = *failure;
+                error
+            })?
+        };
+        let pending = pending.invoke_indexes();
+        let deferred = {
+            let mut ws = workspace.write()?;
+            ws.finish_document_restore_deferred(pending)
+                .map_err(|failure| {
+                    let (error, _) = *failure;
+                    error
+                })?
+        };
+        finish_events(&workspace, deferred)
     }
 
     fn empty_trash(&mut self) -> Result<u64, PluginError> {
