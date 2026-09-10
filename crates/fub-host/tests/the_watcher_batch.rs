@@ -28,11 +28,16 @@ use fub_abi::format::{
 };
 use fub_abi::model::{DocId, DocumentModel};
 use fub_abi::rules::doc_data;
-use fub_abi::traits::{EntryKind, IndexQuery, IndexResult, VaultEntry};
-use fub_abi::{Event, FormatProvider, Revision, WriteBase};
+use fub_abi::traits::{
+    EntryKind, HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, QueryRoute, VaultEntry,
+};
+use fub_abi::{Event, FormatProvider, PluginError, Revision, WriteBase};
 use fub_host::{Custody, ExternalChange, ExternalSync};
 use fub_kernel::storage::{DirEntry, Merge, Stat, VaultStorage};
-use fub_kernel::{data_root, FormatRegistry, MachineSettings, MemStorage, SyncPlan, Workspace};
+use fub_kernel::{
+    data_root, ExternalRenamePlan, FormatRegistry, MachineSettings, MemStorage,
+    ParsedExternalRename, Workspace,
+};
 
 /// Il cancello che rende **osservabile** una lettura lenta senza dormire.
 ///
@@ -96,14 +101,115 @@ impl FormatProvider for Slow {
     }
 }
 
-/// Un supporto che rende osservabile la camminata di `catch_up`.
+/// Entra nel watcher mentre questo indice sta ricevendo un feed: la prepare
+/// della rinomina incontra intenzionalmente il divieto di rientro dell'indice.
+struct PrepareErrorIndex {
+    workspace: Custody<Workspace>,
+    from: Utf8PathBuf,
+    to: Utf8PathBuf,
+    armed: AtomicBool,
+}
+
+impl IndexProvider for PrepareErrorIndex {
+    fn routes(&self) -> Vec<QueryRoute> {
+        Vec::new()
+    }
+
+    fn activate(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+
+    fn on_documents_indexed(&mut self, _: &[DocumentModel]) -> Vec<IndexLoss> {
+        if self.armed.swap(false, Ordering::SeqCst) {
+            ExternalSync::new(self.workspace.clone()).batch(&[ExternalChange::Renamed {
+                from: self.from.clone(),
+                to: self.to.clone(),
+            }]);
+        }
+        Vec::new()
+    }
+
+    fn on_documents_removed(&mut self, _: &[DocId]) -> Vec<IndexLoss> {
+        Vec::new()
+    }
+
+    fn reconcile(&mut self, _: &[DocId]) -> Vec<IndexLoss> {
+        Vec::new()
+    }
+
+    fn flush(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+
+    fn close(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+
+    fn query(&self, _: IndexQuery) -> Result<IndexResult, PluginError> {
+        Err(PluginError::Unserved("feed-only test index".into()))
+    }
+}
+
+/// Tiene aperto il primo feed mentre il test committa una revisione più nuova
+/// dello stesso documento, poi restituisce una perdita che il finalizzatore
+/// stale deve comunque riportare.
+struct ReentrantFeedIndex {
+    gate: Arc<Gate>,
+    lose_once: AtomicBool,
+}
+
+impl IndexProvider for ReentrantFeedIndex {
+    fn routes(&self) -> Vec<QueryRoute> {
+        Vec::new()
+    }
+
+    fn activate(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+
+    fn on_documents_indexed(&mut self, models: &[DocumentModel]) -> Vec<IndexLoss> {
+        self.gate.traverse();
+        if self.lose_once.swap(false, Ordering::SeqCst) {
+            vec![IndexLoss::new(
+                models[0].id.clone(),
+                PluginError::Io("perdita dal feed rientrante".into()),
+            )]
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn on_documents_removed(&mut self, _: &[DocId]) -> Vec<IndexLoss> {
+        Vec::new()
+    }
+
+    fn reconcile(&mut self, _: &[DocId]) -> Vec<IndexLoss> {
+        Vec::new()
+    }
+
+    fn flush(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+
+    fn close(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+
+    fn query(&self, _: IndexQuery) -> Result<IndexResult, PluginError> {
+        Err(PluginError::Unserved("feed-only test index".into()))
+    }
+}
+
+/// Un supporto che rende osservabili sia la camminata di `catch_up` sia lo
+/// `stat` discriminante del filtro watcher.
 ///
-/// Il cancello vive precisamente su `list`: bloccare il parse proverebbe
-/// soltanto la fase già coperta dal banco del lotto, non la scansione che
-/// precede i piani.
+/// I due cancelli sono separati: il primo prova la scansione, il secondo arma
+/// soltanto un path che combacia con una regola folder-only.
 struct BlockingListStorage {
     inner: MemStorage,
     gate: Arc<Gate>,
+    stat_gate: Arc<Gate>,
+    stat_path: Option<Utf8PathBuf>,
     fail: AtomicBool,
 }
 
@@ -112,8 +218,24 @@ impl BlockingListStorage {
         Self {
             inner: MemStorage::new(),
             gate,
+            stat_gate: Arc::default(),
+            stat_path: None,
             fail: AtomicBool::new(false),
         }
+    }
+
+    fn blocking_stat(gate: Arc<Gate>, stat_path: Utf8PathBuf) -> Self {
+        Self {
+            inner: MemStorage::new(),
+            gate,
+            stat_gate: Arc::default(),
+            stat_path: Some(stat_path),
+            fail: AtomicBool::new(false),
+        }
+    }
+
+    fn arm_stat(&self) -> (Receiver<()>, Sender<()>) {
+        self.stat_gate.arm()
     }
 }
 
@@ -158,6 +280,10 @@ impl VaultStorage for BlockingListStorage {
     }
 
     fn stat(&self, path: &Utf8Path) -> std::io::Result<Stat> {
+        let blocked = self.stat_path.as_deref() == Some(path);
+        if blocked {
+            self.stat_gate.traverse();
+        }
         self.inner.stat(path)
     }
 
@@ -318,11 +444,7 @@ fn who_reads_enters_while_catch_up_scans_the_vault() {
     let failures = ws.read().unwrap().bus().subscribe();
     storage.fail.store(true, Ordering::Relaxed);
     ExternalSync::new(ws.clone()).catch_up();
-    let status = match ws
-        .read()
-        .unwrap()
-        .query_index(IndexQuery::VaultStatus)
-    {
+    let status = match ws.read().unwrap().query_index(IndexQuery::VaultStatus) {
         Ok(IndexResult::VaultStatus(status)) => status,
         other => panic!("expected vault status, got {other:?}"),
     };
@@ -339,52 +461,195 @@ fn who_reads_enters_while_catch_up_scans_the_vault() {
         "one failed scan must be reported exactly once"
     );
 }
+/// Il ramo folder-only di `is_ignored` può chiedere uno `stat`: anche quel
+/// preflight deve vivere interamente fuori da `Custody`, per `Touched` e
+/// `Renamed`.
+#[test]
+fn watcher_ignore_preflight_releases_custody_before_folder_stat() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let excluded = root.join("node_modules");
+    let storage = Arc::new(BlockingListStorage::blocking_stat(
+        Arc::default(),
+        excluded.clone(),
+    ));
+    let ws = Workspace::on(
+        &root,
+        FormatRegistry::new(),
+        storage.clone() as Arc<dyn VaultStorage>,
+        MachineSettings::in_memory(),
+    )
+    .expect("the vault opens");
+    let ws = Custody::new("the ignore-preflight vault", ws);
 
-/// **Anche il feed completato dichiara quale revisione ha indicizzato.**
+    for (kind, change) in [
+        ("Touched", ExternalChange::Touched(excluded.clone())),
+        (
+            "Renamed",
+            ExternalChange::Renamed {
+                from: excluded.clone(),
+                to: root.join("ordinary"),
+            },
+        ),
+    ] {
+        let (inside, via) = storage.arm_stat();
+        let batch = {
+            let ws = ws.clone();
+            std::thread::spawn(move || ExternalSync::new(ws).batch(&[change]))
+        };
+
+        inside
+            .recv()
+            .expect("the ignore preflight enters VaultStorage::stat");
+        let read = ws.try_read();
+        assert!(
+            read.is_some(),
+            "the {kind} ignore preflight kept the workspace read-locked"
+        );
+        drop(read);
+        let write = ws.try_write();
+        assert!(
+            write.is_some(),
+            "the {kind} ignore preflight kept the workspace locked"
+        );
+        drop(write);
+
+        via.send(()).expect("the stat preflight can finish");
+        batch.join().expect("the watcher batch finishes");
+    }
+}
+
+/// **Il fatto Renamed precede anche una scrittura che supera il suo feed.**
 ///
-/// Fra la mutazione del core e la finalizzazione degli eventi il prestito è
-/// rilasciato per notificare i provider. Un salvataggio può quindi superare il
-/// feed già completato: il finalizzatore deve riconoscere la revisione stale e
-/// non annunciare come corrente la modifica precedente.
+/// Il provider trattiene la callback con un canale mentre il core committa una
+/// revisione più nuova sotto l'identità d'arrivo. Il completamento vecchio deve
+/// recuperare frame e perdita senza applicare il proprio grafo sul modello
+/// nuovo; il fatto di rename già accodato resta prima di quelli del rientro.
 #[test]
 fn a_completed_feed_does_not_announce_over_a_newer_write() {
+    const INDEX: &str = "test.watcher-feed-reentry";
+
     let bench = bench();
-    let id = DocId::new("nota.md");
-    let path = bench.root.join("nota.md");
-    std::fs::write(&path, "from outside\n").expect("external write");
+    let gate = Arc::new(Gate::default());
+    {
+        let mut ws = bench.ws.write().expect("the vault is alive");
+        ws.register_core_feature(INDEX, "Watcher feed reentry probe")
+            .expect("index owner declares");
+        ws.register_index_provider(
+            INDEX,
+            Box::new(ReentrantFeedIndex {
+                gate: gate.clone(),
+                lose_once: AtomicBool::new(true),
+            }),
+        )
+        .expect("index provider registers");
+    }
 
-    let plan = {
-        let ws = bench.ws.read().unwrap();
-        ws.plan_sync(&path)
+    let from_id = DocId::new("nota.md");
+    let id = DocId::new("moved/nota.md");
+    let from = bench.root.join(from_id.as_str());
+    let to = bench.root.join(id.as_str());
+    std::fs::create_dir_all(to.parent().expect("rename parent")).expect("rename directory");
+    let events = bench
+        .ws
+        .read()
+        .expect("the vault is alive")
+        .bus()
+        .subscribe();
+    std::fs::rename(&from, &to).expect("external rename");
+    let prepared = match bench
+        .ws
+        .read()
+        .expect("the vault is alive")
+        .plan_external_rename(&from, &to)
+    {
+        ExternalRenamePlan::Document(prepared) => prepared,
+        _ => panic!("the known document has a staged rename"),
     };
-    assert!(plan.is_some(), "there was a document to prepare");
-    let parsed = plan.map(SyncPlan::invoke);
-    let pending = {
-        let mut ws = bench.ws.write().unwrap();
-        ws.prepare_sync_path_prepared(&path, parsed)
-            .expect("the parsed change is valid")
-            .expect("the feed is pending")
+    let parsed = prepared.invoke();
+    let pending = bench
+        .ws
+        .write()
+        .expect("the vault is alive")
+        .prepare_external_document_rename(parsed)
+        .expect("the parsed rename is valid")
+        .expect("the feed is pending");
+
+    let (inside, via) = gate.arm();
+    let invoking = std::thread::spawn(move || pending.invoke());
+    inside.recv().expect("the old feed entered the provider");
+
+    let newer = {
+        let prepared = bench
+            .ws
+            .write()
+            .expect("the vault is alive")
+            .prepare_document_write(&id, WriteBase::Dictated)
+            .expect("the newer write prepares");
+        let model = prepared
+            .parse("from user\n")
+            .expect("the newer source parses");
+        bench
+            .ws
+            .write()
+            .expect("the vault is alive")
+            .commit_document_write(prepared, "from user\n", model, Ok(()))
+            .expect("the newer write commits while the old provider is active")
     };
 
-    let completed = pending.invoke();
-    let mut ws = bench.ws.write().unwrap();
-    ws.write_document(&id, "from user\n", WriteBase::Dictated)
-        .expect("the newer save succeeds");
-    let events = ws.bus().subscribe();
+    via.send(()).expect("the old feed can finish");
+    let completed = invoking.join().expect("the old feed returns");
+    {
+        let mut ws = bench.ws.write().expect("the vault is alive");
+        assert!(
+            matches!(ws.finish_external_document_rename(completed), Ok(false)),
+            "the stale rename epilogue must be a no-op"
+        );
+    }
+
+    let newer = newer.invoke_indexes();
+    bench
+        .ws
+        .write()
+        .expect("the vault is alive")
+        .finalize_document_write(newer)
+        .expect("the newer feed finalizes");
+
+    let mut ws = bench.ws.write().expect("the vault is alive");
     assert!(
-        matches!(ws.finish_sync_path_prepared(completed), Ok(false)),
-        "the stale feed must be a no-op"
+        !ws.documents().contains(&from_id),
+        "the stale epilogue did not resurrect the source identity"
     );
-
     assert_eq!(
         entry(&ws, &id).fingerprint,
         Some(Revision::of("from user\n")),
         "the stale feed replaced the newer core revision"
     );
-    assert!(
-        events.try_iter().next().is_none(),
-        "the stale feed emitted finalization events"
-    );
+    ws.deactivate_plugin(INDEX)
+        .expect("the stale owner restored the provider frame");
+    let observed: Vec<_> = events
+        .try_iter()
+        .filter(|notice| {
+            matches!(
+                &notice.event,
+                Event::DocumentRenamed { from, to } if from == &from_id && to == &id
+            ) || matches!(
+                &notice.event,
+                Event::DocumentChanged { id: changed, .. } if changed == &id
+            ) || matches!(
+                &notice.event,
+                Event::Trouble {
+                    subject: Some(changed),
+                    ..
+                } if changed == &id
+            )
+        })
+        .map(|notice| notice.event)
+        .collect();
+    assert_eq!(observed.len(), 3, "fact, loss and newer fact survive");
+    assert!(matches!(observed[0], Event::DocumentRenamed { .. }));
+    assert!(matches!(observed[1], Event::Trouble { .. }));
+    assert!(matches!(observed[2], Event::DocumentChanged { .. }));
 }
 
 /// Un path senza `FormatProvider` attraversa le stesse tre fasi del documento:
@@ -451,22 +716,64 @@ fn a_providerless_entry_survives_the_watcher_batch() {
     let old_data = plugin_root.join(doc_data::path(&id, "thumbnail.bin"));
     std::fs::create_dir_all(old_data.parent().expect("data parent")).expect("data directory");
     std::fs::write(&old_data, b"preview").expect("asset side data");
-    let before_rename = entry(&bench.ws.read().unwrap(), &id);
     let renamed_path = bench.root.join("media/foto.png");
     let renamed_id = DocId::new("media/foto.png");
-    std::fs::create_dir_all(renamed_path.parent().expect("asset parent"))
-        .expect("asset directory");
+    std::fs::create_dir_all(renamed_path.parent().expect("asset parent")).expect("asset directory");
     std::fs::rename(&path, &renamed_path).expect("asset renamed");
-    sync.batch(&[ExternalChange::Renamed {
-        from: path.clone(),
-        to: renamed_path.clone(),
-    }]);
+    let prepared = match bench
+        .ws
+        .read()
+        .unwrap()
+        .plan_external_rename(&path, &renamed_path)
+    {
+        ExternalRenamePlan::Asset(prepared) => prepared,
+        _ => panic!("the providerless rename has an asset plan"),
+    };
+    let renamed_bytes = b"bytes written after the rename plan";
+    std::fs::write(&renamed_path, renamed_bytes).expect("asset changes after planning");
+    let parsed = match prepared.invoke() {
+        ParsedExternalRename::Asset(parsed) => parsed,
+        _ => panic!("the stable destination remains an asset rename"),
+    };
+    let pending = bench
+        .ws
+        .write()
+        .unwrap()
+        .prepare_external_asset_rename(parsed)
+        .expect("the verified asset rename is current");
+    let completed = pending.invoke();
+    let result = bench
+        .ws
+        .write()
+        .unwrap()
+        .finish_external_asset_rename(completed);
+    let Ok(rename_is_current) = result else {
+        panic!("the token returns to its owner");
+    };
+    assert!(rename_is_current, "the asset rename remains current");
 
     let after_rename = entry(&bench.ws.read().unwrap(), &renamed_id);
-    assert_eq!(after_rename.kind, before_rename.kind);
-    assert_eq!(after_rename.size, before_rename.size);
-    assert_eq!(after_rename.fingerprint, before_rename.fingerprint);
+    assert_eq!(after_rename.kind, EntryKind::Asset);
+    assert_eq!(after_rename.size, renamed_bytes.len() as u64);
+    assert_eq!(
+        after_rename.fingerprint,
+        Some(Revision::of_bytes(renamed_bytes)),
+        "the destination fingerprint comes from the detached read, not the source entry"
+    );
     let ws = bench.ws.read().unwrap();
+    let IndexResult::Folders(folders) = ws
+        .query_index(IndexQuery::Folders {
+            under: None,
+            page: None,
+        })
+        .expect("the folder index responds")
+    else {
+        panic!("expected folders");
+    };
+    assert!(
+        folders.items.iter().any(|folder| folder.path == "media"),
+        "the asset prepare records destination folders"
+    );
     assert_eq!(
         ws.organization()
             .icons
@@ -514,5 +821,81 @@ fn a_providerless_entry_survives_the_watcher_batch() {
             .count(),
         1,
         "removal emits EntryRemoved exactly once"
+    );
+}
+
+/// Un errore della prepare non può lasciare il dispatch del watcher sospeso:
+/// il lotto seguente deve rendere visibile il proprio evento.
+#[test]
+fn a_prepare_error_does_not_silence_the_next_watcher_batch() {
+    const INDEX: &str = "test.watcher-prepare-error";
+
+    let bench = bench();
+    let from = bench.root.join("nota.md");
+    let to = bench.root.join("spostata.md");
+    {
+        let mut ws = bench.ws.write().expect("the vault is alive");
+        ws.register_core_feature(INDEX, "Watcher prepare error probe")
+            .expect("index owner declares");
+        ws.register_index_provider(
+            INDEX,
+            Box::new(PrepareErrorIndex {
+                workspace: bench.ws.clone(),
+                from: from.clone(),
+                to: to.clone(),
+                armed: AtomicBool::new(true),
+            }),
+        )
+        .expect("prepare error index registers");
+    }
+
+    let trigger = bench.root.join("trigger.md");
+    std::fs::write(&trigger, "trigger\n").expect("trigger write");
+    let plan = bench
+        .ws
+        .read()
+        .expect("the vault is alive")
+        .plan_sync(&trigger)
+        .expect("the trigger needs a feed");
+    let parsed = plan.invoke();
+    let pending = bench
+        .ws
+        .write()
+        .expect("the vault is alive")
+        .prepare_sync_path_prepared(&trigger, Some(parsed))
+        .expect("the trigger prepare succeeds")
+        .expect("the trigger feed is pending");
+
+    std::fs::rename(&from, &to).expect("external document rename");
+    let completed = pending.invoke();
+    let result = bench
+        .ws
+        .write()
+        .expect("the vault is alive")
+        .finish_sync_path_prepared(completed);
+    let Ok(true) = result else {
+        panic!("the trigger feed finishes");
+    };
+
+    let events = bench
+        .ws
+        .read()
+        .expect("the vault is alive")
+        .bus()
+        .subscribe();
+    let asset = bench.root.join("after.png");
+    let asset_id = DocId::new("after.png");
+    std::fs::write(&asset, b"after").expect("second external write");
+    ExternalSync::new(bench.ws.clone()).batch(&[ExternalChange::Touched(asset)]);
+
+    assert!(
+        events.try_iter().any(|notice| matches!(
+            notice.event,
+            Event::EntryChanged {
+                id,
+                kind: EntryKind::Asset
+            } if id == asset_id
+        )),
+        "the prepare error left dispatch deferred and silenced the next batch"
     );
 }

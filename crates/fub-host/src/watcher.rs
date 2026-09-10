@@ -26,12 +26,10 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::{PluginError, Severity};
-use fub_kernel::workspace::{
-    ParsedExternalDocumentRename, PreparedExternalDocumentRename,
-};
+use fub_kernel::workspace::{ParsedExternalDocumentRename, PreparedExternalDocumentRename};
 use fub_kernel::{
     ExternalRenamePlan, ParsedChange, ParsedExternalAssetRename, ParsedExternalRename,
-    PreparedExternalAssetRename, SyncPlan, Workspace,
+    PreparedExternalAssetRename, PreparedIgnoreCheck, SyncPlan, Workspace,
 };
 
 use crate::custody::{Custody, WriteTurn};
@@ -447,6 +445,89 @@ impl Drop for SyncOperation {
 /// dal prestito esclusivo. Ciò che si compra tenendola in una fase sua è che
 /// chi aspetta non aspetta più il lotto **intero**: fra la 2 e la 3 il lucchetto
 /// si rilascia, e i lettori in coda passano.
+enum WatcherPreflight {
+    Sync {
+        path: Utf8PathBuf,
+        ignore: PreparedIgnoreCheck,
+    },
+    Rename {
+        from: Utf8PathBuf,
+        from_ignore: PreparedIgnoreCheck,
+        to: Utf8PathBuf,
+        to_ignore: PreparedIgnoreCheck,
+    },
+}
+
+enum PreflightedWatcherChange {
+    Sync {
+        path: Utf8PathBuf,
+        admitted: bool,
+    },
+    Rename {
+        from: Utf8PathBuf,
+        from_admitted: bool,
+        to: Utf8PathBuf,
+        to_admitted: bool,
+    },
+}
+
+impl WatcherPreflight {
+    fn invoke(self) -> PreflightedWatcherChange {
+        match self {
+            WatcherPreflight::Sync { path, ignore } => PreflightedWatcherChange::Sync {
+                path,
+                admitted: !ignore.invoke(),
+            },
+            WatcherPreflight::Rename {
+                from,
+                from_ignore,
+                to,
+                to_ignore,
+            } => PreflightedWatcherChange::Rename {
+                from,
+                from_admitted: !from_ignore.invoke(),
+                to,
+                to_admitted: !to_ignore.invoke(),
+            },
+        }
+    }
+}
+
+impl PreflightedWatcherChange {
+    fn plan(self, workspace: &Workspace) -> Vec<PlannedWatcherChange> {
+        match self {
+            PreflightedWatcherChange::Sync { path, admitted } => {
+                let plan = admitted
+                    .then(|| workspace.plan_sync_admitted(&path))
+                    .flatten();
+                vec![PlannedWatcherChange::Sync(path, plan)]
+            }
+            PreflightedWatcherChange::Rename {
+                from,
+                from_admitted,
+                to,
+                to_admitted,
+            } => match workspace.plan_external_rename_admitted(
+                &from,
+                from_admitted,
+                &to,
+                to_admitted,
+            ) {
+                ExternalRenamePlan::Asset(plan) => {
+                    vec![PlannedWatcherChange::Asset(plan)]
+                }
+                ExternalRenamePlan::Document(plan) => {
+                    vec![PlannedWatcherChange::Document(plan)]
+                }
+                ExternalRenamePlan::Sync(plans) => plans
+                    .into_iter()
+                    .map(|(path, plan)| PlannedWatcherChange::Sync(path, plan))
+                    .collect(),
+            },
+        }
+    }
+}
+
 enum PlannedWatcherChange {
     Sync(Utf8PathBuf, Option<SyncPlan>),
     Asset(PreparedExternalAssetRename),
@@ -481,6 +562,46 @@ impl PlannedWatcherChange {
     }
 }
 
+/// Ripristina sempre il frame di dispatch aperto dal lotto, anche se una fase
+/// preparata restituisce un errore o propaga un panico. Il distruttore prende
+/// soltanto il breve prestito necessario al kernel: il drain, che può invocare
+/// provider, resta esplicitamente fuori.
+struct EventDispatchGuard {
+    workspace: Custody<Workspace>,
+    deferred: Option<fub_kernel::workspace::EventDispatchDeferral>,
+}
+
+impl EventDispatchGuard {
+    fn new(workspace: &Custody<Workspace>) -> Result<Self, PluginError> {
+        let deferred = workspace.write()?.defer_event_dispatch();
+        Ok(Self {
+            workspace: workspace.clone(),
+            deferred: Some(deferred),
+        })
+    }
+
+    fn restore(mut self) -> Result<(), PluginError> {
+        let mut workspace = self.workspace.write()?;
+        workspace.restore_event_dispatch(
+            self.deferred
+                .take()
+                .expect("il guard di dispatch è ancora armato"),
+        );
+        Ok(())
+    }
+}
+
+impl Drop for EventDispatchGuard {
+    fn drop(&mut self) {
+        let Some(deferred) = self.deferred.take() else {
+            return;
+        };
+        if let Ok(mut workspace) = self.workspace.write() {
+            workspace.restore_event_dispatch(deferred);
+        }
+    }
+}
+
 pub struct ExternalSync {
     workspace: Custody<Workspace>,
     lifecycle: Arc<SyncLifecycle>,
@@ -510,38 +631,44 @@ impl ExternalSync {
         if changes.is_empty() {
             return;
         }
-        // Fase 1a — routing e handle owned, senza I/O, sotto read.
-        let planned = {
+        // Fase 1a — politica e handle owned, senza I/O, sotto read.
+        let preflights = {
             let Ok(ws) = self.workspace.read() else {
                 return;
             };
             changes
                 .iter()
-                .flat_map(|change| match change {
-                    ExternalChange::Touched(path) => {
-                        vec![PlannedWatcherChange::Sync(path.clone(), ws.plan_sync(path))]
-                    }
-                    ExternalChange::Renamed { from, to } => {
-                        match ws.plan_external_rename(from, to) {
-                            ExternalRenamePlan::Asset(plan) => {
-                                vec![PlannedWatcherChange::Asset(plan)]
-                            }
-                            ExternalRenamePlan::Document(plan) => {
-                                vec![PlannedWatcherChange::Document(plan)]
-                            }
-                            ExternalRenamePlan::Sync(plans) => plans
-                                .into_iter()
-                                .map(|(path, plan)| PlannedWatcherChange::Sync(path, plan))
-                                .collect(),
-                        }
-                    }
+                .map(|change| match change {
+                    ExternalChange::Touched(path) => WatcherPreflight::Sync {
+                        path: path.clone(),
+                        ignore: ws.prepare_is_ignored(path),
+                    },
+                    ExternalChange::Renamed { from, to } => WatcherPreflight::Rename {
+                        from: from.clone(),
+                        from_ignore: ws.prepare_is_ignored(from),
+                        to: to.clone(),
+                        to_ignore: ws.prepare_is_ignored(to),
+                    },
                 })
                 .collect::<Vec<_>>()
         };
-        // Fase 1b — stat/read/parse e side-data restano fuori da Custody.
-        let invoked = planned
+        // Fase 1b — l'eventuale stat file/cartella, fuori da Custody.
+        let preflighted = preflights
             .into_iter()
-            .flat_map(PlannedWatcherChange::invoke);
+            .map(WatcherPreflight::invoke)
+            .collect::<Vec<_>>();
+        // Fase 1c — routing e piani puri sotto read, dai soli esiti del filtro.
+        let planned = {
+            let Ok(ws) = self.workspace.read() else {
+                return;
+            };
+            preflighted
+                .into_iter()
+                .flat_map(|change| change.plan(&ws))
+                .collect::<Vec<_>>()
+        };
+        // Fase 1d — stat/read/parse e side-data restano fuori da Custody.
+        let invoked = planned.into_iter().flat_map(PlannedWatcherChange::invoke);
         if self.apply_batch_prepared(invoked).is_err() {
             return;
         }
@@ -603,9 +730,9 @@ impl ExternalSync {
             return;
         }
         // Fase 1d — stat-read-stat e Format/Syntax fuori da Custody.
-        let prepared = plans.into_iter().map(|(path, plan)| {
-            InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))
-        });
+        let prepared = plans
+            .into_iter()
+            .map(|(path, plan)| InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke)));
         if self.apply_batch_prepared(prepared).is_err() {
             return;
         }
@@ -621,61 +748,79 @@ impl ExternalSync {
         changes: impl IntoIterator<Item = InvokedWatcherChange>,
     ) -> Result<(), PluginError> {
         let _turn = self.workspace.write_turn();
-        let deferred = self.workspace.write()?.defer_event_dispatch();
-        for change in changes {
-            match change {
-                InvokedWatcherChange::Sync(path, parsed) => {
-                    let pending = self
-                        .workspace
-                        .write()?
-                        .prepare_sync_path_prepared(&path, parsed)
-                        .unwrap_or_default();
-                    if let Some(pending) = pending {
-                        let completed = pending.invoke();
-                        let outcome = self
+        let dispatch = EventDispatchGuard::new(&self.workspace)?;
+        let outcome = (|| {
+            for change in changes {
+                match change {
+                    InvokedWatcherChange::Sync(path, parsed) => {
+                        let pending = self
                             .workspace
                             .write()?
-                            .finish_sync_path_prepared(completed);
-                        if let Err((error, _completed)) = outcome {
-                            {
-                                let mut ws = self.workspace.write()?;
-                                ws.restore_event_dispatch(deferred);
-                                ws.report_host_trouble(Severity::Warning, error);
+                            .prepare_sync_path_prepared(&path, parsed)?;
+                        let Some(pending) = pending else {
+                            continue;
+                        };
+                        let completed = pending.invoke();
+                        match self.workspace.write()?.finish_sync_path_prepared(completed) {
+                            Ok(true) => {}
+                            Ok(false) => continue,
+                            Err((error, completed)) => {
+                                drop(completed);
+                                return Err(error);
                             }
-                            return drain_events(&self.workspace);
+                        }
+                    }
+                    InvokedWatcherChange::Asset(parsed) => {
+                        let pending = self
+                            .workspace
+                            .write()?
+                            .prepare_external_asset_rename(parsed);
+                        let Some(pending) = pending else {
+                            continue;
+                        };
+                        let completed = pending.invoke();
+                        match self
+                            .workspace
+                            .write()?
+                            .finish_external_asset_rename(completed)
+                        {
+                            Ok(true) => {}
+                            Ok(false) => continue,
+                            Err((error, completed)) => {
+                                drop(completed);
+                                return Err(error);
+                            }
+                        }
+                    }
+                    InvokedWatcherChange::Document(parsed) => {
+                        let pending = self
+                            .workspace
+                            .write()?
+                            .prepare_external_document_rename(parsed)?;
+                        let Some(pending) = pending else {
+                            continue;
+                        };
+                        let completed = pending.invoke();
+                        match self
+                            .workspace
+                            .write()?
+                            .finish_external_document_rename(completed)
+                        {
+                            Ok(true) => {}
+                            Ok(false) => continue,
+                            Err((error, completed)) => {
+                                drop(completed);
+                                return Err(error);
+                            }
                         }
                     }
                 }
-                InvokedWatcherChange::Asset(parsed) => {
-                    let pending = self
-                        .workspace
-                        .write()?
-                        .prepare_external_asset_rename(parsed);
-                    if let Some(pending) = pending {
-                        let completed = pending.invoke();
-                        let _ = self
-                            .workspace
-                            .write()?
-                            .finish_external_asset_rename(completed);
-                    }
-                }
-                InvokedWatcherChange::Document(parsed) => {
-                    let pending = self
-                        .workspace
-                        .write()?
-                        .prepare_external_document_rename(parsed)?;
-                    if let Some(pending) = pending {
-                        let completed = pending.invoke();
-                        let _ = self
-                            .workspace
-                            .write()?
-                            .finish_external_document_rename(completed);
-                    }
-                }
             }
-        }
-        self.workspace.write()?.restore_event_dispatch(deferred);
-        drain_events(&self.workspace)
+            Ok(())
+        })();
+        let restored = dispatch.restore();
+        let drained = drain_events(&self.workspace);
+        outcome.and(restored).and(drained)
     }
 
     /// Fine del lotto: è il punto tranquillo in cui rendere durevoli gli indici.

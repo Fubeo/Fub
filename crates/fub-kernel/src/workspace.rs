@@ -131,7 +131,7 @@ use crate::session::{ContextChange, Session};
 use crate::settings::{MachineSettings, SettingsStore, SharedSettings};
 use crate::transfer::{MemorySink, OpenSources, SourceBacking, PROLOGUE};
 use crate::undo::UndoStack;
-use crate::vault::TrashEntry;
+use crate::vault::{PreparedIgnoreCheck, TrashEntry};
 use crate::viewstate::ViewStates;
 
 /// Identità process-local di un'istanza `Workspace`.
@@ -314,19 +314,14 @@ pub struct PreparedExternalDocumentRename {
     storage: Arc<dyn crate::storage::VaultStorage>,
     parser: PreparedParse,
     source_kind: SourceKind,
-    organization: Arc<OrganizationStore>,
-    drafts: Arc<Drafts>,
-    doc_data_roots: Vec<Utf8PathBuf>,
+    side_data: PreparedRenameSideData,
 }
 
 /// Destinazione già letta e parsata fuori dal workspace.
 pub struct ParsedExternalDocumentRename {
     snapshot: ExternalRenameSnapshot,
     state: ParsedExternalDocumentState,
-    organization: Arc<OrganizationStore>,
-    drafts: Arc<Drafts>,
-    storage: Arc<dyn crate::storage::VaultStorage>,
-    doc_data_roots: Vec<Utf8PathBuf>,
+    side_data: PreparedRenameSideData,
 }
 
 enum ParsedExternalDocumentState {
@@ -339,16 +334,31 @@ enum ParsedExternalDocumentState {
     Stale,
 }
 
+/// Handle owned per spostare i dati autorevoli di una rinomina fuori dal
+/// workspace.
+struct PreparedRenameSideData {
+    from: DocId,
+    to: DocId,
+    organization: Arc<OrganizationStore>,
+    drafts: Arc<Drafts>,
+    storage: Arc<dyn crate::storage::VaultStorage>,
+    doc_data_roots: Vec<Utf8PathBuf>,
+}
+
+/// Errori recuperabili prodotti dalla migrazione detached dei side-data.
+struct CompletedRenameSideData {
+    from: DocId,
+    to: DocId,
+    errors: Vec<String>,
+}
+
 /// Core della rinomina già installato, callback e side-data ancora detached.
 pub struct PendingExternalDocumentRename {
     snapshot: ExternalRenameSnapshot,
     installed: VaultEntry,
     removal: PreparedDocumentRemoval,
     feed: PreparedDocumentFeed,
-    organization: Arc<OrganizationStore>,
-    drafts: Arc<Drafts>,
-    storage: Arc<dyn crate::storage::VaultStorage>,
-    doc_data_roots: Vec<Utf8PathBuf>,
+    side_data: PreparedRenameSideData,
 }
 
 /// Callback e side-data completati, pronto per l'unico epilogo.
@@ -357,7 +367,7 @@ pub struct CompletedExternalDocumentRename {
     installed: VaultEntry,
     removal: CompletedDocumentRemoval,
     feed: PreparedDocumentFeed,
-    doc_data_errors: Vec<String>,
+    side_data: CompletedRenameSideData,
 }
 
 /// Prima fase owned della migrazione d'identità di un asset.
@@ -378,6 +388,7 @@ pub enum ParsedExternalRename {
 pub struct ParsedExternalAssetRename {
     snapshot: ExternalRenameSnapshot,
     stat: crate::storage::Stat,
+    fingerprint: Revision,
     organization: Arc<OrganizationStore>,
     storage: Arc<dyn crate::storage::VaultStorage>,
     doc_data_roots: Vec<Utf8PathBuf>,
@@ -486,14 +497,30 @@ enum ParsedChangeState {
 }
 
 enum PendingSyncState {
-    Feed(Box<PreparedDocumentFeed>),
+    Feed {
+        feed: Box<PreparedDocumentFeed>,
+        previous_provider_call: bool,
+    },
+    Rename {
+        feed: Box<PreparedDocumentFeed>,
+        previous_provider_call: bool,
+        side_data: PreparedRenameSideData,
+    },
     Removal(PreparedDocumentRemoval),
     Entry(Option<crate::storage::Stat>),
     Unchanged(crate::storage::Stat),
 }
 
 enum CompletedSyncState {
-    Feed(Box<PreparedDocumentFeed>),
+    Feed {
+        feed: Box<PreparedDocumentFeed>,
+        previous_provider_call: bool,
+    },
+    Rename {
+        feed: Box<PreparedDocumentFeed>,
+        previous_provider_call: bool,
+        side_data: CompletedRenameSideData,
+    },
     Removal(CompletedDocumentRemoval),
     Entry(Option<crate::storage::Stat>),
     Unchanged(crate::storage::Stat),
@@ -541,18 +568,17 @@ impl PreparedExternalDocumentRename {
             storage,
             parser,
             source_kind,
-            organization,
-            drafts,
-            doc_data_roots,
+            side_data,
         } = self;
         let state = match storage.stat(&snapshot.to_path) {
             Ok(before) if before.is_file() => match storage.read(&snapshot.to_path) {
                 Ok(bytes) => match storage.stat(&snapshot.to_path) {
                     Ok(after) if after.is_file() && before == after => {
                         let fingerprint = Revision::of_bytes(&bytes);
-                        let source = match source_kind {
-                            SourceKind::Text => {
-                                match fub_abi::rules::text_policy::decode(&bytes) {
+                        let source =
+                            match source_kind {
+                                SourceKind::Text => {
+                                    match fub_abi::rules::text_policy::decode(&bytes) {
                                     Ok(text) => Ok(DocumentSource::Text(text.to_string())),
                                     Err(at) => Err(KernelError::Io {
                                         path: snapshot.to_path.clone(),
@@ -564,9 +590,9 @@ impl PreparedExternalDocumentRename {
                                         ),
                                     }),
                                 }
-                            }
-                            SourceKind::Bytes => Ok(DocumentSource::Bytes(bytes)),
-                        };
+                                }
+                                SourceKind::Bytes => Ok(DocumentSource::Bytes(bytes)),
+                            };
                         match source.and_then(|source| parser.invoke(source)) {
                             Ok(model) => ParsedExternalDocumentState::Ready {
                                 model: Box::new(model),
@@ -577,9 +603,7 @@ impl PreparedExternalDocumentRename {
                         }
                     }
                     Ok(_) => ParsedExternalDocumentState::Stale,
-                    Err(error) if sync_path_is_absent(&error) => {
-                        ParsedExternalDocumentState::Stale
-                    }
+                    Err(error) if sync_path_is_absent(&error) => ParsedExternalDocumentState::Stale,
                     Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
                         path: snapshot.to_path.clone(),
                         source,
@@ -601,11 +625,32 @@ impl PreparedExternalDocumentRename {
         ParsedExternalDocumentRename {
             snapshot,
             state,
+            side_data,
+        }
+    }
+}
+
+impl PreparedRenameSideData {
+    fn invoke(self) -> CompletedRenameSideData {
+        let PreparedRenameSideData {
+            from,
+            to,
             organization,
             drafts,
             storage,
             doc_data_roots,
+        } = self;
+        if let Err(error) = organization.migrate(from.as_str(), to.as_str()) {
+            organization.warn(format!(
+                "l'organizzazione di {from} non ha potuto seguire la rinomina in {to}: {error}"
+            ));
         }
+        let mut errors =
+            crate::docdata::migrate_data(storage.as_ref(), &doc_data_roots, &from, &to);
+        if let Err(error) = drafts.migrate(&from, &to) {
+            errors.push(format!("bozza non migrata: {error}"));
+        }
+        CompletedRenameSideData { from, to, errors }
     }
 }
 
@@ -617,43 +662,22 @@ impl PendingExternalDocumentRename {
             installed,
             removal,
             feed,
-            organization,
-            drafts,
-            storage,
-            doc_data_roots,
+            side_data,
         } = self;
-        let removal = removal.invoke();
-        let feed = feed.invoke_indexes();
-        if let Err(error) =
-            organization.migrate(snapshot.from_id.as_str(), snapshot.to_id.as_str())
-        {
-            organization.warn(format!(
-                "l'organizzazione di {} non ha potuto seguire la rinomina in {}: {error}",
-                snapshot.from_id, snapshot.to_id
-            ));
-        }
-        let mut doc_data_errors = crate::docdata::migrate_data(
-            storage.as_ref(),
-            &doc_data_roots,
-            &snapshot.from_id,
-            &snapshot.to_id,
-        );
-        if let Err(error) = drafts.migrate(&snapshot.from_id, &snapshot.to_id) {
-            doc_data_errors.push(format!("bozza non migrata: {error}"));
-        }
         CompletedExternalDocumentRename {
             snapshot,
             installed,
-            removal,
-            feed,
-            doc_data_errors,
+            removal: removal.invoke(),
+            feed: feed.invoke_indexes(),
+            side_data: side_data.invoke(),
         }
     }
 }
 
 impl PreparedExternalAssetRename {
-    /// Verifica la destinazione e, se non è un file, invoca i due piani
-    /// per-path già fotografati. Tutto il filesystem resta fuori da Custody.
+    /// Verifica la destinazione con stat-read-stat e, se non è un file stabile,
+    /// invoca i due piani per-path già fotografati. Tutto il filesystem resta
+    /// fuori da Custody.
     pub fn invoke(self) -> ParsedExternalRename {
         let PreparedExternalAssetRename {
             snapshot,
@@ -662,17 +686,28 @@ impl PreparedExternalAssetRename {
             doc_data_roots,
             fallback,
         } = self;
-        match storage.stat(&snapshot.to_path) {
-            Ok(stat) if stat.is_file() => {
-                ParsedExternalRename::Asset(ParsedExternalAssetRename {
-                    snapshot,
-                    stat,
-                    organization,
-                    storage,
-                    doc_data_roots,
-                })
-            }
-            _ => ParsedExternalRename::Sync(
+        let verified = match storage.stat(&snapshot.to_path) {
+            Ok(before) if before.is_file() => match storage.read(&snapshot.to_path) {
+                Ok(bytes) => match storage.stat(&snapshot.to_path) {
+                    Ok(after) if after.is_file() && before == after => {
+                        Some((after, Revision::of_bytes(&bytes)))
+                    }
+                    _ => None,
+                },
+                Err(_) => None,
+            },
+            _ => None,
+        };
+        match verified {
+            Some((stat, fingerprint)) => ParsedExternalRename::Asset(ParsedExternalAssetRename {
+                snapshot,
+                stat,
+                fingerprint,
+                organization,
+                storage,
+                doc_data_roots,
+            }),
+            None => ParsedExternalRename::Sync(
                 fallback
                     .into_iter()
                     .map(|(path, plan)| (path, plan.map(SyncPlan::invoke)))
@@ -692,8 +727,7 @@ impl PendingExternalAssetRename {
             storage,
             doc_data_roots,
         } = self;
-        if let Err(error) =
-            organization.migrate(snapshot.from_id.as_str(), snapshot.to_id.as_str())
+        if let Err(error) = organization.migrate(snapshot.from_id.as_str(), snapshot.to_id.as_str())
         {
             organization.warn(format!(
                 "l'organizzazione di {} non ha potuto seguire la rinomina in {}: {error}",
@@ -758,12 +792,23 @@ impl PendingSyncChange {
     pub fn invoke(self) -> CompletedSyncChange {
         let PendingSyncChange { snapshot, state } = self;
         let state = match state {
-            PendingSyncState::Feed(feed) => {
-                CompletedSyncState::Feed(Box::new((*feed).invoke_indexes()))
-            }
-            PendingSyncState::Removal(removal) => {
-                CompletedSyncState::Removal(removal.invoke())
-            }
+            PendingSyncState::Feed {
+                feed,
+                previous_provider_call,
+            } => CompletedSyncState::Feed {
+                feed: Box::new((*feed).invoke_indexes()),
+                previous_provider_call,
+            },
+            PendingSyncState::Rename {
+                feed,
+                previous_provider_call,
+                side_data,
+            } => CompletedSyncState::Rename {
+                feed: Box::new((*feed).invoke_indexes()),
+                previous_provider_call,
+                side_data: side_data.invoke(),
+            },
+            PendingSyncState::Removal(removal) => CompletedSyncState::Removal(removal.invoke()),
             PendingSyncState::Entry(stat) => CompletedSyncState::Entry(stat),
             PendingSyncState::Unchanged(stat) => CompletedSyncState::Unchanged(stat),
         };
@@ -4727,7 +4772,6 @@ impl Workspace {
     /// all'esito, e non deve tornare a chiederle (difetto 0179, vedi
     /// [`set_entry`](Workspace::set_entry)). `None` per chi porta dentro un
     /// cambiamento che non ha fatto lui.
-    // Una rinomina esterna spezzata dal debounce arriva come «sparito» e
     fn prepare_ingest_model(
         &mut self,
         id: &DocId,
@@ -4735,37 +4779,7 @@ impl Workspace {
         fingerprint: Revision,
         placed: Option<(u64, u64)>,
         journal: JournalOp,
-        detect_external_rename: bool,
     ) -> PreparedDocumentFeed {
-        // poi «nato» (difetto 0198). Se il nato ha l'impronta di chi è appena
-        // sparito, è la stessa nota: lo stato attaccato la segue. Uno a uno e
-        // per impronta, come la 0099; se `id` è già in anagrafe non è una
-        // rinomina (0135).
-        // **E poi si dice**, con lo stesso evento della rinomina
-        if detect_external_rename && !self.indexes.core.metas.contains_key(id) {
-            if let Some((from, fp)) = self.last_removed.take() {
-                if from != *id && fp == fingerprint {
-                    self.migrate_side_data(&from, id);
-                    // vista: chi tiene stato per-documento fuori dallo spazio
-                    // dichiarato — il versioning, che ha uno store suo perché
-                    // deve sopravvivere alla cancellazione (0044) — non ha
-                    // altro modo di saperlo, e senza l'evento la sua storia si
-                    // spezza in due chiavi. È il gemello del rejoin a vault
-                    // chiuso (il precedente qui sotto, ~7093-7106), che però
-                    // passa da `as_actor(Actor::Kernel, …)` perché lì non c'è
-                    // un rilevatore: qui l'attore è chi ha visto — il batch del
-                    // rilevatore — e l'evento esce dal suo frame, come ogni
-                    // altro di questo ingest.
-                    // L'anagrafe segue ogni scrittura (§14.1): dimensione, data e impronta
-                    self.emit_event(Event::DocumentRenamed {
-                        from,
-                        to: id.clone(),
-                    });
-                } else if from != *id {
-                    self.last_removed = Some((from, fp));
-                }
-            }
-        }
         // di un documento appena scritto sono cambiate, e una voce ferma a
         // prima direbbe che il file è quello di ieri — a chi la interroga
         // adesso, e alla prossima apertura, che sull'anagrafe decide cosa
@@ -4818,7 +4832,6 @@ impl Workspace {
                 from: None,
                 to: Revision::of(""),
             },
-            true,
         );
         let pending = pending.invoke_indexes();
         self.finish_index_feed(pending);
@@ -4836,6 +4849,31 @@ impl Workspace {
             changes: Some(pending.changes),
         });
         self.emit_event(Event::IndexUpdated);
+    }
+
+    /// Accoda il fatto già committato prima che gli indici esterni possano
+    /// rientrare e produrre una modifica successiva dello stesso documento.
+    fn announce_index_feed(&mut self, pending: &PreparedDocumentFeed) {
+        self.emit_event(Event::DocumentChanged {
+            id: pending.id.clone(),
+            changes: Some(pending.changes.clone()),
+        });
+        self.emit_event(Event::IndexUpdated);
+    }
+
+    /// Chiude il solo feed watcher. Perdite e frame appartengono alla callback
+    /// e vanno sempre recuperati; grafo e sessione, invece, possono seguire il
+    /// risultato preparato soltanto finché quella revisione è ancora corrente.
+    fn finish_sync_index_feed(&mut self, pending: PreparedDocumentFeed, current: bool) {
+        self.report_losses(pending.losses);
+        if !current {
+            return;
+        }
+        if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
+            self.indexes.core.rebuild_graph();
+        }
+        self.session
+            .invalidate(&pending.id, ContextChange::Rewritten);
     }
 
     /// esiste ed è un documento, aggiorna l'anagrafe se è un file di
@@ -4860,58 +4898,91 @@ impl Workspace {
     /// si parsa lasciava la cache, il grafo e l'indice fermi a *prima*, per
     /// sempre, senza che niente lo dicesse. Adesso lo dice
     /// [`IndexQuery::VaultStatus`].
-    /// **La metà di [`sync_path`] che non ha bisogno del prestito esclusivo**:
+    /// La porta sincrona orchestra lo stesso protocollo staged del watcher:
+    /// pianifica senza I/O, invoca il piano detached e applica il risultato
+    /// attraverso l'unico percorso che gestisce feed, rimozioni e rinomine.
     pub fn sync_path(&mut self, abs: &Utf8Path) -> Result<bool> {
-        let outcome = self.sync_path_here(abs);
-        self.notes_sync(abs, &outcome);
-        outcome
+        let prepared = self.plan_sync(abs).map(SyncPlan::invoke);
+        self.sync_path_prepared(abs, prepared)
     }
 
-    /// Prepara una lettura del watcher senza toccare filesystem o provider.
+    /// Cattura la politica e lo storage necessari al filtro di un path.
     ///
-    /// Il valore restituito possiede storage, parser e token di routing. Chi
-    /// chiama deve eseguire [`SyncPlan::invoke`] dopo aver rilasciato la
-    /// guardia del workspace.
+    /// Questa metà non fa I/O; il watcher invoca il token dopo aver rilasciato
+    /// `Custody`, quindi rientra con il solo esito.
+    pub fn prepare_is_ignored(&self, abs: &Utf8Path) -> PreparedIgnoreCheck {
+        self.docs.vault.prepare_is_ignored(abs)
+    }
+
+    /// Prepara una lettura del watcher conservando la porta sincrona storica.
+    ///
+    /// I chiamanti sotto `Custody` usano invece [`prepare_is_ignored`] e
+    /// [`plan_sync_admitted`], separando il possibile `stat` dalla
+    /// pianificazione pura.
     pub fn plan_sync(&self, abs: &Utf8Path) -> Option<SyncPlan> {
-        if self.docs.vault.is_ignored(abs) {
+        if self.prepare_is_ignored(abs).invoke() {
             return None;
         }
+        self.plan_sync_admitted(abs)
+    }
+
+    /// Prepara un path che il filtro owned ha già ammesso.
+    ///
+    /// Non interroga lo storage e non ricalcola la politica di esclusione.
+    pub fn plan_sync_admitted(&self, abs: &Utf8Path) -> Option<SyncPlan> {
         let id = self.docs.vault.doc_id_for_path(abs).ok()?;
         self.plan_sync_known(abs.to_owned(), id)
     }
 
-    /// Classifica una rinomina esterna usando soltanto la fotografia del core,
-    /// i path recintati e le generazioni di routing.
+    /// Classifica una rinomina esterna conservando la porta sincrona storica.
+    pub fn plan_external_rename(&self, from: &Utf8Path, to: &Utf8Path) -> ExternalRenamePlan {
+        let from_admitted = !self.prepare_is_ignored(from).invoke();
+        let to_admitted = !self.prepare_is_ignored(to).invoke();
+        self.plan_external_rename_admitted(from, from_admitted, to, to_admitted)
+    }
+
+    /// Classifica una rinomina dai due esiti già valutati fuori da `Custody`.
     ///
     /// Documenti e asset riconosciuti portano handle owned; ogni caso ambiguo
-    /// degrada agli stessi piani `Touched` della consegna ordinaria.
-    pub fn plan_external_rename(
+    /// degrada agli stessi piani `Touched` della consegna ordinaria. Questa
+    /// funzione non interroga lo storage né ricalcola il filtro.
+    pub fn plan_external_rename_admitted(
         &self,
         from: &Utf8Path,
+        from_admitted: bool,
         to: &Utf8Path,
+        to_admitted: bool,
     ) -> ExternalRenamePlan {
+        let sync_plan = |path: &Utf8Path, admitted: bool| {
+            admitted.then(|| self.plan_sync_admitted(path)).flatten()
+        };
         let fallback = |only_to: bool| {
             let paths = if only_to {
-                vec![to.to_owned()]
+                vec![(to.to_owned(), to_admitted)]
             } else {
-                vec![from.to_owned(), to.to_owned()]
+                vec![
+                    (from.to_owned(), from_admitted),
+                    (to.to_owned(), to_admitted),
+                ]
             };
             ExternalRenamePlan::Sync(
                 paths
                     .into_iter()
-                    .map(|path| {
-                        let plan = self.plan_sync(&path);
+                    .map(|(path, admitted)| {
+                        let plan = sync_plan(&path, admitted);
                         (path, plan)
                     })
                     .collect(),
             )
         };
-        let identity = |path: &Utf8Path| {
-            (!self.docs.vault.is_ignored(path))
+        let identity = |path: &Utf8Path, admitted: bool| {
+            admitted
                 .then(|| self.docs.vault.doc_id_for_path(path).ok())
                 .flatten()
         };
-        let (Some(from_id), Some(to_id)) = (identity(from), identity(to)) else {
+        let (Some(from_id), Some(to_id)) =
+            (identity(from, from_admitted), identity(to, to_admitted))
+        else {
             return fallback(false);
         };
         if from_id == to_id {
@@ -4920,16 +4991,14 @@ impl Workspace {
 
         let from_entry = self.indexes.core.entries.get(&from_id).cloned();
         let to_entry = self.indexes.core.entries.get(&to_id).cloned();
-        let destination_free =
-            to_entry.is_none() && !self.indexes.core.metas.contains_key(&to_id);
+        let destination_free = to_entry.is_none() && !self.indexes.core.metas.contains_key(&to_id);
         let from_document = self.indexes.core.metas.contains_key(&from_id);
         let to_has_provider = self
             .docs
             .registry
             .provider_for_ext(&extension_of(&to_id).unwrap_or_default())
             .is_some();
-        let to_kind =
-            media::kind_of_ext(&to_id, |ext| self.docs.registry.has_doc_ext(ext));
+        let to_kind = media::kind_of_ext(&to_id, |ext| self.docs.registry.has_doc_ext(ext));
         if from_document && destination_free && to_has_provider {
             let Some(from_entry) = from_entry.clone() else {
                 return fallback(false);
@@ -4944,6 +5013,7 @@ impl Workspace {
             let Ok(parser) = self.docs.prepare_parse(&to_id) else {
                 return fallback(false);
             };
+            let side_data = self.prepare_rename_side_data(&from_id, &to_id);
             return ExternalRenamePlan::Document(PreparedExternalDocumentRename {
                 snapshot: ExternalRenameSnapshot {
                     workspace_id: self.workspace_id,
@@ -4959,9 +5029,7 @@ impl Workspace {
                 storage: Arc::clone(self.docs.vault.storage()),
                 parser,
                 source_kind: descriptor.source,
-                organization: Arc::clone(&self.organization),
-                drafts: Arc::clone(&self.drafts),
-                doc_data_roots: self.docs.plugin_data_roots(),
+                side_data,
             });
         }
 
@@ -4982,13 +5050,16 @@ impl Workspace {
             return fallback(false);
         }
 
-        let fallback_plans = [from.to_owned(), to.to_owned()]
-            .into_iter()
-            .map(|path| {
-                let plan = self.plan_sync(&path);
-                (path, plan)
-            })
-            .collect();
+        let fallback_plans = [
+            (from.to_owned(), from_admitted),
+            (to.to_owned(), to_admitted),
+        ]
+        .into_iter()
+        .map(|(path, admitted)| {
+            let plan = sync_plan(&path, admitted);
+            (path, plan)
+        })
+        .collect();
         ExternalRenamePlan::Asset(PreparedExternalAssetRename {
             snapshot: ExternalRenameSnapshot {
                 workspace_id: self.workspace_id,
@@ -5016,10 +5087,7 @@ impl Workspace {
         let ParsedExternalDocumentRename {
             snapshot,
             state,
-            organization,
-            drafts,
-            storage,
-            doc_data_roots,
+            side_data,
         } = parsed;
         let (model, fingerprint, stat) = match state {
             ParsedExternalDocumentState::Ready {
@@ -5037,9 +5105,19 @@ impl Workspace {
         let current_from = self.indexes.core.entries.get(&snapshot.from_id);
         let current_to = self.indexes.core.entries.get(&snapshot.to_id);
         if snapshot.workspace_id != self.workspace_id
-            || self.docs.vault.doc_id_for_path(&snapshot.from_path).ok().as_ref()
+            || self
+                .docs
+                .vault
+                .doc_id_for_path(&snapshot.from_path)
+                .ok()
+                .as_ref()
                 != Some(&snapshot.from_id)
-            || self.docs.vault.doc_id_for_path(&snapshot.to_path).ok().as_ref()
+            || self
+                .docs
+                .vault
+                .doc_id_for_path(&snapshot.to_path)
+                .ok()
+                .as_ref()
                 != Some(&snapshot.to_id)
             || current_from != Some(&snapshot.from_entry)
             || current_to != snapshot.to_entry.as_ref()
@@ -5063,6 +5141,7 @@ impl Workspace {
             mtime: stat.mtime,
             fingerprint: Some(fingerprint.clone()),
         };
+        self.indexes.core.ensure_folders_of(&snapshot.to_id);
         self.indexes.core.set_entry(installed.clone());
         let losses = self
             .indexes
@@ -5084,70 +5163,82 @@ impl Workspace {
             &snapshot.from_id,
             ContextChange::Renamed(snapshot.to_id.clone()),
         );
-        Ok(Some(PendingExternalDocumentRename {
-            snapshot,
-            installed,
-            removal,
-            feed,
-            organization,
-            drafts,
-            storage,
-            doc_data_roots,
-        }))
-    }
-
-    /// Finalizza perdite, grafo, journal ed eventi se il core è ancora quello
-    /// installato dal token.
-    pub fn finish_external_document_rename(
-        &mut self,
-        completed: CompletedExternalDocumentRename,
-    ) -> bool {
-        let CompletedExternalDocumentRename {
-            snapshot,
-            installed,
-            removal,
-            feed,
-            doc_data_errors,
-        } = completed;
-        let removal_losses = match self.finish_document_rename_removal(removal) {
-            Ok(losses) => losses,
-            Err(_) => return false,
-        };
-        if self.indexes.core.entries.contains_key(&snapshot.from_id)
-            || self.indexes.core.entries.get(&snapshot.to_id) != Some(&installed)
-            || self.entry_fingerprint(&snapshot.to_id) != installed.fingerprint
-            || !self.indexes.core.metas.contains_key(&snapshot.to_id)
-            || snapshot.syntax_generation != self.syntax_generation
-            || snapshot.routing_generation != self.indexes.routing_generation()
-        {
-            return false;
-        }
-        self.report_losses(removal_losses);
-        self.report_losses(feed.losses);
-        if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
-            self.indexes.core.rebuild_graph();
-        }
-        for error in doc_data_errors {
-            self.doc_data_warnings.push(format!(
-                "lo stato di {} non ha potuto seguire la rinomina in {} — {error}",
-                snapshot.from_id, snapshot.to_id
-            ));
-        }
-        let outcome: Result<bool> = Ok(true);
-        self.notes_sync(&snapshot.to_path, &outcome);
         self.as_actor(Actor::Watcher, |ws| {
             ws.record(JournalOp::Renamed {
                 from: snapshot.from_id.clone(),
                 to: snapshot.to_id.clone(),
             });
             ws.emit_event(Event::DocumentRenamed {
-                from: snapshot.from_id,
-                to: snapshot.to_id,
+                from: snapshot.from_id.clone(),
+                to: snapshot.to_id.clone(),
             });
             ws.emit_event(Event::IndexUpdated);
-            ws.dispatch_pending();
         });
-        true
+        Ok(Some(PendingExternalDocumentRename {
+            snapshot,
+            installed,
+            removal,
+            feed,
+            side_data,
+        }))
+    }
+
+    /// Recupera sempre frame, perdite e warning; grafo e note di sync seguono
+    /// il token soltanto se il core installato è ancora corrente.
+    pub fn finish_external_document_rename(
+        &mut self,
+        completed: CompletedExternalDocumentRename,
+    ) -> std::result::Result<bool, (PluginError, CompletedExternalDocumentRename)> {
+        if completed.snapshot.workspace_id != self.workspace_id {
+            return Err((
+                PluginError::Conflict(
+                    "la rinomina documento appartiene a un altro workspace".into(),
+                ),
+                completed,
+            ));
+        }
+        let CompletedExternalDocumentRename {
+            snapshot,
+            installed,
+            removal,
+            feed,
+            side_data,
+        } = completed;
+        let removal_losses = match self.finish_document_rename_removal(removal) {
+            Ok(losses) => losses,
+            Err(removal) => {
+                return Err((
+                    PluginError::Conflict(
+                        "la rimozione della rinomina appartiene a un altro workspace".into(),
+                    ),
+                    CompletedExternalDocumentRename {
+                        snapshot,
+                        installed,
+                        removal,
+                        feed,
+                        side_data,
+                    },
+                ));
+            }
+        };
+        self.report_losses(removal_losses);
+        self.report_losses(feed.losses);
+        self.report_rename_side_data(side_data);
+        let current = !self.indexes.core.entries.contains_key(&snapshot.from_id)
+            && self.indexes.core.entries.get(&snapshot.to_id) == Some(&installed)
+            && self.entry_fingerprint(&snapshot.to_id) == installed.fingerprint
+            && self.indexes.core.metas.contains_key(&snapshot.to_id)
+            && snapshot.syntax_generation == self.syntax_generation
+            && snapshot.routing_generation == self.indexes.routing_generation();
+        if !current {
+            return Ok(false);
+        }
+        if self.indexes.core.graph_update == GraphUpdate::FullRebuild {
+            self.indexes.core.rebuild_graph();
+        }
+        let outcome: Result<bool> = Ok(true);
+        self.notes_sync(&snapshot.to_path, &outcome);
+        Ok(true)
     }
 
     /// Applica soltanto al core un asset già osservato sul path d'arrivo.
@@ -5159,6 +5250,7 @@ impl Workspace {
         let ParsedExternalAssetRename {
             snapshot,
             stat,
+            fingerprint,
             organization,
             storage,
             doc_data_roots,
@@ -5166,12 +5258,23 @@ impl Workspace {
         let current_from = self.indexes.core.entries.get(&snapshot.from_id);
         let current_to = self.indexes.core.entries.get(&snapshot.to_id);
         if snapshot.workspace_id != self.workspace_id
-            || self.docs.vault.doc_id_for_path(&snapshot.from_path).ok().as_ref()
+            || self
+                .docs
+                .vault
+                .doc_id_for_path(&snapshot.from_path)
+                .ok()
+                .as_ref()
                 != Some(&snapshot.from_id)
-            || self.docs.vault.doc_id_for_path(&snapshot.to_path).ok().as_ref()
+            || self
+                .docs
+                .vault
+                .doc_id_for_path(&snapshot.to_path)
+                .ok()
+                .as_ref()
                 != Some(&snapshot.to_id)
             || current_from != Some(&snapshot.from_entry)
             || current_to != snapshot.to_entry.as_ref()
+            || snapshot.from_entry.fingerprint != self.entry_fingerprint(&snapshot.from_id)
             || self.indexes.core.metas.contains_key(&snapshot.to_id)
             || snapshot.syntax_generation != self.syntax_generation
             || snapshot.routing_generation != self.indexes.routing_generation()
@@ -5183,11 +5286,22 @@ impl Workspace {
             kind: snapshot.from_entry.kind,
             size: stat.size,
             mtime: stat.mtime,
-            fingerprint: snapshot.from_entry.fingerprint.clone(),
+            fingerprint: Some(fingerprint),
         };
         self.as_actor(Actor::Watcher, |ws| {
             ws.indexes.core.remove_entry(&snapshot.from_id);
+            ws.indexes.core.ensure_folders_of(&snapshot.to_id);
             ws.indexes.core.set_entry(installed.clone());
+            ws.record(JournalOp::Renamed {
+                from: snapshot.from_id.clone(),
+                to: snapshot.to_id.clone(),
+            });
+            ws.emit_event(Event::EntryRenamed {
+                from: snapshot.from_id.clone(),
+                to: snapshot.to_id.clone(),
+                kind: installed.kind,
+            });
+            ws.emit_event(Event::IndexUpdated);
         });
         Some(PendingExternalAssetRename {
             snapshot,
@@ -5198,45 +5312,35 @@ impl Workspace {
         })
     }
 
-    /// Finalizza una rinomina asset solo se la voce installata è ancora quella
-    /// preparata, poi emette l'unico evento d'identità.
+    /// Recupera sempre i warning detached; l'epilogo derivato resta subordinato
+    /// all'identità installata dal token.
     pub fn finish_external_asset_rename(
         &mut self,
         completed: CompletedExternalAssetRename,
-    ) -> bool {
+    ) -> std::result::Result<bool, (PluginError, CompletedExternalAssetRename)> {
+        if completed.snapshot.workspace_id != self.workspace_id {
+            return Err((
+                PluginError::Conflict("la rinomina asset appartiene a un altro workspace".into()),
+                completed,
+            ));
+        }
         let CompletedExternalAssetRename {
             snapshot,
             installed,
             doc_data_errors,
         } = completed;
-        if snapshot.workspace_id != self.workspace_id
-            || self.indexes.core.entries.contains_key(&snapshot.from_id)
-            || self.indexes.core.entries.get(&snapshot.to_id) != Some(&installed)
-            || snapshot.syntax_generation != self.syntax_generation
-            || snapshot.routing_generation != self.indexes.routing_generation()
-        {
-            return false;
-        }
         for error in doc_data_errors {
             self.doc_data_warnings.push(format!(
                 "lo stato per-documento di {} non ha potuto seguire la rinomina in {} — {error}",
                 snapshot.from_id, snapshot.to_id
             ));
         }
-        self.as_actor(Actor::Watcher, |ws| {
-            ws.record(JournalOp::Renamed {
-                from: snapshot.from_id.clone(),
-                to: snapshot.to_id.clone(),
-            });
-            ws.emit_event(Event::EntryRenamed {
-                from: snapshot.from_id,
-                to: snapshot.to_id,
-                kind: installed.kind,
-            });
-            ws.emit_event(Event::IndexUpdated);
-            ws.dispatch_pending();
-        });
-        true
+        let current = !self.indexes.core.entries.contains_key(&snapshot.from_id)
+            && self.indexes.core.entries.get(&snapshot.to_id) == Some(&installed)
+            && self.entry_fingerprint(&snapshot.to_id) == installed.fingerprint
+            && snapshot.syntax_generation == self.syntax_generation
+            && snapshot.routing_generation == self.indexes.routing_generation();
+        Ok(current)
     }
 
     /// Compone un piano da un'identità già recintata e filtrata.
@@ -5346,8 +5450,7 @@ impl Workspace {
         let outcome = (|| {
             if parsed.snapshot.workspace_id != self.workspace_id
                 || parsed.snapshot.path != abs
-                || self.docs.vault.doc_id_for_path(abs).ok().as_ref()
-                    != Some(&parsed.snapshot.id)
+                || self.docs.vault.doc_id_for_path(abs).ok().as_ref() != Some(&parsed.snapshot.id)
                 || self.indexes.core.entries.get(&parsed.snapshot.id)
                     != parsed.snapshot.entry.as_ref()
                 || parsed.snapshot.syntax_generation != self.syntax_generation
@@ -5363,32 +5466,84 @@ impl Workspace {
                     stat,
                 } => {
                     self.indexes.ensure_mutation_available()?;
+                    let renamed_from = if snapshot.entry.is_none()
+                        && !self.indexes.core.metas.contains_key(&snapshot.id)
+                    {
+                        match self.last_removed.take() {
+                            Some((from, removed_fingerprint))
+                                if from != snapshot.id && removed_fingerprint == fingerprint =>
+                            {
+                                Some(from)
+                            }
+                            Some(candidate) => {
+                                self.last_removed = Some(candidate);
+                                None
+                            }
+                            None => None,
+                        }
+                    } else {
+                        None
+                    };
+                    let side_data = renamed_from
+                        .as_ref()
+                        .map(|from| self.prepare_rename_side_data(from, &snapshot.id));
+                    let journal = renamed_from
+                        .as_ref()
+                        .map(|from| JournalOp::Renamed {
+                            from: from.clone(),
+                            to: snapshot.id.clone(),
+                        })
+                        .unwrap_or_else(|| JournalOp::Written {
+                            doc: snapshot.id.clone(),
+                            from: snapshot.seen.clone(),
+                            to: Revision::of(""),
+                        });
+                    let previous_provider_call = self.dispatch.enter_provider_call();
                     let feed = self.as_actor(Actor::Watcher, |ws| {
-                        ws.prepare_ingest_model(
+                        let feed = ws.prepare_ingest_model(
                             &snapshot.id,
                             *model,
                             fingerprint,
                             Some((stat.size, stat.mtime)),
-                            JournalOp::Written {
-                                doc: snapshot.id.clone(),
-                                from: snapshot.seen.clone(),
-                                to: Revision::of(""),
-                            },
-                            true,
-                        )
+                            journal,
+                        );
+                        if let Some(from) = &renamed_from {
+                            ws.session
+                                .invalidate(from, ContextChange::Renamed(snapshot.id.clone()));
+                            ws.record(JournalOp::Renamed {
+                                from: from.clone(),
+                                to: snapshot.id.clone(),
+                            });
+                            ws.emit_event(Event::DocumentRenamed {
+                                from: from.clone(),
+                                to: snapshot.id.clone(),
+                            });
+                            ws.emit_event(Event::IndexUpdated);
+                        } else {
+                            ws.announce_index_feed(&feed);
+                        }
+                        feed
                     });
-                    Ok(Some(PendingSyncChange {
-                        snapshot,
-                        state: PendingSyncState::Feed(Box::new(feed)),
-                    }))
+                    let state = match side_data {
+                        Some(side_data) => PendingSyncState::Rename {
+                            feed: Box::new(feed),
+                            previous_provider_call,
+                            side_data,
+                        },
+                        None => PendingSyncState::Feed {
+                            feed: Box::new(feed),
+                            previous_provider_call,
+                        },
+                    };
+                    Ok(Some(PendingSyncChange { snapshot, state }))
                 }
                 ParsedChangeState::Missing => {
-                    let removal = self
-                        .prepare_sync_document_removal(&snapshot.id)?
-                        .map(|removal| PendingSyncChange {
-                            snapshot,
-                            state: PendingSyncState::Removal(removal),
-                        });
+                    let removal =
+                        self.prepare_sync_document_removal(&snapshot.id)?
+                            .map(|removal| PendingSyncChange {
+                                snapshot,
+                                state: PendingSyncState::Removal(removal),
+                            });
                     Ok(removal)
                 }
                 ParsedChangeState::Entry(stat) => Ok(Some(PendingSyncChange {
@@ -5416,23 +5571,58 @@ impl Workspace {
         &mut self,
         completed: CompletedSyncChange,
     ) -> std::result::Result<bool, (PluginError, CompletedSyncChange)> {
+        if completed.snapshot.workspace_id != self.workspace_id {
+            return Err((
+                PluginError::Conflict("la sincronizzazione appartiene a un altro workspace".into()),
+                completed,
+            ));
+        }
         let CompletedSyncChange { snapshot, state } = completed;
         match state {
-            CompletedSyncState::Feed(feed) => {
-                if snapshot.workspace_id != self.workspace_id
-                    || self.docs.vault.doc_id_for_path(&snapshot.path).ok().as_ref()
-                        != Some(&snapshot.id)
-                    || snapshot.routing_generation != self.indexes.routing_generation()
-                    || snapshot.syntax_generation != self.syntax_generation
-                    || self.entry_fingerprint(&snapshot.id).as_ref() != Some(&feed.revision)
-                {
-                    return Ok(false);
-                }
-                self.as_actor(Actor::Watcher, |ws| ws.finish_index_feed(*feed));
-                Ok(true)
+            CompletedSyncState::Feed {
+                feed,
+                previous_provider_call,
+            } => {
+                self.dispatch.restore_provider_call(previous_provider_call);
+                let current = self
+                    .docs
+                    .vault
+                    .doc_id_for_path(&snapshot.path)
+                    .ok()
+                    .as_ref()
+                    == Some(&snapshot.id)
+                    && snapshot.routing_generation == self.indexes.routing_generation()
+                    && snapshot.syntax_generation == self.syntax_generation
+                    && self.entry_fingerprint(&snapshot.id).as_ref() == Some(&feed.revision);
+                self.as_actor(Actor::Watcher, |ws| {
+                    ws.finish_sync_index_feed(*feed, current)
+                });
+                Ok(current)
+            }
+            CompletedSyncState::Rename {
+                feed,
+                previous_provider_call,
+                side_data,
+            } => {
+                self.dispatch.restore_provider_call(previous_provider_call);
+                let current = self
+                    .docs
+                    .vault
+                    .doc_id_for_path(&snapshot.path)
+                    .ok()
+                    .as_ref()
+                    == Some(&snapshot.id)
+                    && snapshot.routing_generation == self.indexes.routing_generation()
+                    && snapshot.syntax_generation == self.syntax_generation
+                    && self.entry_fingerprint(&snapshot.id).as_ref() == Some(&feed.revision);
+                self.as_actor(Actor::Watcher, |ws| {
+                    ws.report_rename_side_data(side_data);
+                    ws.finish_sync_index_feed(*feed, current);
+                });
+                Ok(current)
             }
             CompletedSyncState::Removal(removal) => {
-                match self.finish_document_removal(removal) {
+                match self.finish_sync_document_removal(removal) {
                     Ok(()) => Ok(true),
                     Err((error, removal)) => Err((
                         error,
@@ -5444,16 +5634,20 @@ impl Workspace {
                 }
             }
             CompletedSyncState::Entry(stat) => {
-                if snapshot.workspace_id != self.workspace_id
-                    || self.docs.vault.doc_id_for_path(&snapshot.path).ok().as_ref()
-                        != Some(&snapshot.id)
+                if self
+                    .docs
+                    .vault
+                    .doc_id_for_path(&snapshot.path)
+                    .ok()
+                    .as_ref()
+                    != Some(&snapshot.id)
                     || self.indexes.core.entries.get(&snapshot.id) != snapshot.entry.as_ref()
                     || snapshot.syntax_generation != self.syntax_generation
                     || snapshot.routing_generation != self.indexes.routing_generation()
                 {
                     return Ok(false);
                 }
-                self.as_actor(Actor::Watcher, |ws| {
+                Ok(self.as_actor(Actor::Watcher, |ws| {
                     let before = ws.indexes.core.entries.get(&snapshot.id).cloned();
                     let Some(stat) = stat else {
                         let Some(kind) = ws.indexes.core.remove_entry(&snapshot.id) else {
@@ -5479,12 +5673,16 @@ impl Workspace {
                         kind,
                     });
                     true
-                })
+                }))
             }
             CompletedSyncState::Unchanged(stat) => {
-                if snapshot.workspace_id != self.workspace_id
-                    || self.docs.vault.doc_id_for_path(&snapshot.path).ok().as_ref()
-                        != Some(&snapshot.id)
+                if self
+                    .docs
+                    .vault
+                    .doc_id_for_path(&snapshot.path)
+                    .ok()
+                    .as_ref()
+                    != Some(&snapshot.id)
                     || self.indexes.core.entries.get(&snapshot.id) != snapshot.entry.as_ref()
                     || snapshot.syntax_generation != self.syntax_generation
                     || snapshot.routing_generation != self.indexes.routing_generation()
@@ -5494,12 +5692,7 @@ impl Workspace {
                 let Some(fingerprint) = snapshot.seen else {
                     return Ok(false);
                 };
-                self.set_entry(
-                    &snapshot.id,
-                    stat.size,
-                    stat.mtime,
-                    Some(fingerprint),
-                );
+                self.set_entry(&snapshot.id, stat.size, stat.mtime, Some(fingerprint));
                 Ok(false)
             }
         }
@@ -5568,15 +5761,12 @@ impl Workspace {
     ///
     /// Questa fase è pura rispetto al vault: non cammina, non apre, non fa
     /// `stat` e non ricalcola la politica di esclusione.
-    pub fn plan_catch_up(
-        &self,
-        snapshot: CatchUpSnapshot,
-    ) -> Vec<(Utf8PathBuf, Option<SyncPlan>)> {
+    pub fn plan_catch_up(&self, snapshot: CatchUpSnapshot) -> Vec<(Utf8PathBuf, Option<SyncPlan>)> {
         snapshot
             .candidates
             .into_iter()
-            .map(|(id, path)| {
-                let plan = self.plan_sync_known(path.clone(), id);
+            .map(|(_id, path)| {
+                let plan = self.plan_sync_admitted(&path);
                 (path, plan)
             })
             .collect()
@@ -6348,6 +6538,7 @@ impl Workspace {
         }
         // sparizione, e portarci lo stato vorrebbe dire metterlo sotto una
         // chiave che la prima raccolta spazza: sotto quella vecchia almeno
+
         // resta finché il file può tornare.
         // **L'organizzazione segue l'identità** (§11.3): icona, pin e posto
         if !self.docs.vault.exists(&to_id) {
@@ -6360,6 +6551,26 @@ impl Workspace {
             ));
         }
         self.migrate_doc_data(&from_id, &to_id);
+    }
+
+    fn prepare_rename_side_data(&self, from: &DocId, to: &DocId) -> PreparedRenameSideData {
+        PreparedRenameSideData {
+            from: from.clone(),
+            to: to.clone(),
+            organization: Arc::clone(&self.organization),
+            drafts: Arc::clone(&self.drafts),
+            storage: Arc::clone(self.docs.vault.storage()),
+            doc_data_roots: self.docs.plugin_data_roots(),
+        }
+    }
+
+    fn report_rename_side_data(&mut self, completed: CompletedRenameSideData) {
+        for error in completed.errors {
+            self.doc_data_warnings.push(format!(
+                "lo stato di {} non ha potuto seguire la rinomina in {} — {error}",
+                completed.from, completed.to
+            ));
+        }
     }
 
     fn migrate_side_data(&mut self, from: &DocId, to: &DocId) {
