@@ -73,7 +73,7 @@ use fub_abi::command::{
 use fub_abi::custom::{CustomRenderer, SyntaxForm, SyntaxRule};
 use fub_abi::edit::{EditReport, EditRequest, Revision, TextEdit, WriteBase};
 use fub_abi::event::DocChanges;
-use fub_abi::format::{DocumentFormat, DocumentSource, RenderOptions};
+use fub_abi::format::{DocumentFormat, DocumentSource, RenderOptions, SourceKind};
 use fub_abi::locale::Locale;
 use fub_abi::model::{canonical_anchor, heading_matches, DocId, DocumentModel, LinkTarget, Span};
 use fub_abi::query::{Matches, QueryEvaluator, QueryPredicate};
@@ -291,36 +291,158 @@ impl Indexing {
     }
 }
 
-/// workspace.
+/// Piano owned di una sincronizzazione esterna.
 ///
-/// È il valore che permette a una sincronizzazione da fuori di stare nella
-/// forma della [decisione 0024](../../../docs/decisions/README.md):
-/// leggere e parsare sotto prestito condiviso
-/// ([`Workspace::plan_sync`]), mutare sotto quello esclusivo
-/// ([`Workspace::sync_path_prepared`]).
-///
-/// I campi sono chiusi apposta: fuori dal kernel non c'è niente da guardarci
-/// dentro, e ciò che si può fare con questo valore è **darlo a chi lo applica**.
-/// È anche ciò che lo rende un presidio invece di una comodità — chi tiene un
-/// `ParsedChange` in mano ha per forza già rilasciato il prestito condiviso,
-/// perché il tipo non ne porta con sé nessun pezzo.
-/// `None` quando il file letto porta **l'impronta che l'anagrafe ha già**:
+/// La preparazione fotografa soltanto stato del kernel e handle condivisi. La
+/// lettura `stat-read-stat` e il parse avvengono con [`ParsedChange::invoke`],
+/// senza conservare alcun prestito del workspace.
 pub struct ParsedChange {
-    id: DocId,
-    /// è la scrittura del kernel che rientra dal rilevatore, e non c'è niente
-    /// da parsare né da ingerire (difetto 0196, vedi
-    /// [`Workspace::already_ingested`]).
-    /// L'impronta del sorgente che è stato letto: è quella che finirà in
-    model: Option<DocumentModel>,
-    /// anagrafe.
-    /// L'impronta che l'anagrafe aveva **al momento del piano**. Vedi
-    fingerprint: Revision,
-    /// [`Workspace::sync_path_prepared`].
-    /// **Una fetta dell'apertura già letta e già parsata**, che aspetta di entrare
-    seen: Option<Revision>,
+    snapshot: SyncSnapshot,
+    state: ParsedChangeState,
 }
 
-/// nel workspace.
+struct SyncSnapshot {
+    workspace_id: u64,
+    path: Utf8PathBuf,
+    id: DocId,
+    seen: Option<Revision>,
+    syntax_generation: u64,
+    routing_generation: u64,
+}
+
+enum ParsedChangeState {
+    Read {
+        storage: Arc<dyn crate::storage::VaultStorage>,
+        parser: Box<PreparedParse>,
+        source_kind: SourceKind,
+        already_ingested: bool,
+    },
+    Ready {
+        model: Box<DocumentModel>,
+        fingerprint: Revision,
+    },
+    Unchanged,
+    Missing,
+    Unstable,
+    Failed(KernelError),
+    Feed(Box<PreparedDocumentFeed>),
+    Removal(PreparedDocumentRemoval),
+    CompletedRemoval(CompletedDocumentRemoval),
+}
+
+impl ParsedChange {
+    /// Esegue la sola fase esterna successiva: lettura+parse per un piano, feed
+    /// degli indici per un commit, oppure notifica di rimozione.
+    pub fn invoke(self) -> Self {
+        let ParsedChange { snapshot, state } = self;
+        let state = match state {
+            ParsedChangeState::Read {
+                storage,
+                parser,
+                source_kind,
+                already_ingested,
+            } => invoke_sync_read(
+                &snapshot,
+                storage.as_ref(),
+                *parser,
+                source_kind,
+                already_ingested,
+            ),
+            ParsedChangeState::Feed(feed) => {
+                ParsedChangeState::Feed(Box::new((*feed).invoke_indexes()))
+            }
+            ParsedChangeState::Removal(removal) => {
+                ParsedChangeState::CompletedRemoval(removal.invoke())
+            }
+            other => other,
+        };
+        ParsedChange { snapshot, state }
+    }
+}
+
+fn invoke_sync_read(
+    snapshot: &SyncSnapshot,
+    storage: &dyn crate::storage::VaultStorage,
+    parser: PreparedParse,
+    source_kind: SourceKind,
+    already_ingested: bool,
+) -> ParsedChangeState {
+    let before = match storage.stat(&snapshot.path) {
+        Ok(stat) if stat.is_file() => stat,
+        Ok(_) => return ParsedChangeState::Unstable,
+        Err(error) if sync_path_is_absent(&error) => return ParsedChangeState::Missing,
+        Err(source) => {
+            return ParsedChangeState::Failed(KernelError::Io {
+                path: snapshot.path.clone(),
+                source,
+            })
+        }
+    };
+    let bytes = match storage.read(&snapshot.path) {
+        Ok(bytes) => bytes,
+        Err(error) if sync_path_is_absent(&error) => return ParsedChangeState::Missing,
+        Err(source) => {
+            return ParsedChangeState::Failed(KernelError::Io {
+                path: snapshot.path.clone(),
+                source,
+            })
+        }
+    };
+    let after = match storage.stat(&snapshot.path) {
+        Ok(stat) if stat.is_file() => stat,
+        Ok(_) => return ParsedChangeState::Unstable,
+        Err(error) if sync_path_is_absent(&error) => return ParsedChangeState::Missing,
+        Err(source) => {
+            return ParsedChangeState::Failed(KernelError::Io {
+                path: snapshot.path.clone(),
+                source,
+            })
+        }
+    };
+    if before != after {
+        return ParsedChangeState::Unstable;
+    }
+    let fingerprint = Revision::of_bytes(&bytes);
+    if already_ingested && snapshot.seen.as_ref() == Some(&fingerprint) {
+        return ParsedChangeState::Unchanged;
+    }
+    let source = match source_kind {
+        SourceKind::Text => match fub_abi::rules::text_policy::decode(&bytes) {
+            Ok(text) => DocumentSource::Text(text.to_string()),
+            Err(at) => {
+                return ParsedChangeState::Failed(KernelError::Io {
+                    path: snapshot.path.clone(),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        format!(
+                            "il file non è UTF-8: il primo byte non valido è a {at} \
+                             (0x{:02X}), su {} byte in tutto",
+                            bytes.get(at).copied().unwrap_or(0),
+                            bytes.len()
+                        ),
+                    ),
+                })
+            }
+        },
+        SourceKind::Bytes => DocumentSource::Bytes(bytes),
+    };
+    match parser.invoke(source) {
+        Ok(model) => ParsedChangeState::Ready {
+            model: Box::new(model),
+            fingerprint,
+        },
+        Err(error) => ParsedChangeState::Failed(error),
+    }
+}
+
+fn sync_path_is_absent(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidInput
+    ) || matches!(error.raw_os_error(), Some(2 | 3 | 123))
+}
+
+/// Una fetta dell'apertura già letta e parsata, che aspetta di entrare nel workspace.
 ///
 /// È il [`ParsedChange`] di un lotto invece che di un file, e il nome dice la
 /// parentela apposta: la forma è la stessa della
@@ -544,6 +666,67 @@ impl PreparedCommand {
         crate::safety::calling(&self.owner, Gate::Command, &self.command, || {
             self.provider.invoke(&self.command, args, self.mode, host)
         })
+    }
+}
+/// Stato owned di un annullamento fra un passo e il successivo.
+///
+/// Il token tiene aperti replay e batch senza prestare il [`Workspace`], così
+/// un host può eseguire provider, parser e indici dopo avere rilasciato il
+/// proprio guard. Va sempre riconsegnato a
+/// [`Workspace::finish_undo_replay_deferred`].
+pub struct UndoReplay {
+    entry: crate::undo::Entry,
+    next: usize,
+    done: usize,
+    failure: Option<Failure>,
+    before_replay: bool,
+    owns_batch: bool,
+}
+
+/// Epilogo di undo da completare soltanto dopo il drain degli eventi.
+pub struct DeferredUndo {
+    entry: crate::undo::Entry,
+    done: usize,
+    failure: Option<Failure>,
+    before_replay: bool,
+}
+
+impl UndoReplay {
+    /// Il prossimo passo, owned perché deve poter attraversare il confine del
+    /// guard del workspace.
+    pub fn next_step(&self) -> Option<UndoStep> {
+        if self.failure.is_some() {
+            return None;
+        }
+        self.entry.undo.steps.get(self.next).cloned()
+    }
+
+    /// Riconsegna l'esito del passo appena estratto.
+    pub fn finish_step(&mut self, outcome: std::result::Result<(), Failure>) {
+        debug_assert!(
+            self.failure.is_none() && self.next < self.entry.undo.steps.len(),
+            "un esito di undo deve seguire un passo preparato"
+        );
+        match outcome {
+            Ok(()) => {
+                self.done += 1;
+                self.next += 1;
+            }
+            Err(failure) => self.failure = Some(failure),
+        }
+    }
+
+    /// Registra nel token che il passo in corso è uscito per unwind.
+    ///
+    /// Il payload resta al driver, che lo riprenderà dopo l'epilogo. Qui serve
+    /// soltanto distinguere l'interruzione da un replay completo: se nessun
+    /// passo era riuscito, la normale chiusura rimette la voce in pila.
+    pub fn finish_unwind(&mut self) {
+        if self.failure.is_none() {
+            self.failure = Some(Failure::other(PluginError::Internal(
+                "undo interrotto da un panic".into(),
+            )));
+        }
     }
 }
 
@@ -4272,57 +4455,43 @@ impl Workspace {
         outcome
     }
 
-    /// legge il file dal disco e lo parsa, sotto `&self`.
+    /// Prepara una lettura del watcher senza toccare filesystem o provider.
     ///
-    /// È la regola della
-    /// [decisione 0024](../../../docs/decisions/README.md)
-    /// applicata alla porta da cui il vault cambia da fuori: leggere e parsare
-    /// N file è l'I/O più lungo di un lotto del watcher, e chi legge — la
-    /// ricerca, il disegno dei pannelli — non ha niente a che farci. Il
-    /// chiamante prepara sotto prestito **condiviso** e applica con
-    /// [`sync_path_prepared`](Workspace::sync_path_prepared).
-    ///
-    /// `None` vuol dire «qui non c'è niente da preparare», e non è un
-    /// fallimento: un path ignorato, un file di un'altra specie, un file
-    /// sparito, una lettura che non è riuscita, o un file che sta ancora
-    /// cambiando sotto (difetto 0197: due `stat` discordi). In tutti i casi
-    /// [`sync_path_prepared`] rifà la strada intera sotto il prestito
-    /// esclusivo, che è dove quei rami stavano già — e dove un errore viene
-    /// registrato come sempre (§9.7). Un file instabile si rifiuta anche
-    /// là: ingerirlo a metà è il difetto, non una lettura da ritentare subito.
-    // L'eco della propria scrittura non si riparsa (§14.1, difetto 0196).
+    /// Il valore restituito possiede storage, parser e token di routing. Chi
+    /// chiama deve eseguire [`ParsedChange::invoke`] dopo aver rilasciato la
+    /// guardia del workspace.
     pub fn plan_sync(&self, abs: &Utf8Path) -> Option<ParsedChange> {
         if self.docs.vault.is_ignored(abs) {
             return None;
         }
         let id = self.docs.vault.doc_id_for_path(abs).ok()?;
         let ext = extension_of(&id).unwrap_or_default();
-        self.docs.registry.provider_for_ext(&ext)?;
-        if !abs.exists() {
-            return None;
-        }
-        let source = self.source_if_stable(&id).ok().flatten()?;
-        let fingerprint = Revision::of(&source);
-        // **I byte, se il file sta fermo.** Due `stat` attorno alla lettura: se
-        let model = if self.already_ingested(&id, &fingerprint) {
-            None
-        } else {
-            Some(self.docs.parse_owned(&id, source).ok()?)
-        };
+        let descriptor = self.docs.registry.descriptor_for_ext(&ext)?;
+        let parser = self.docs.prepare_parse(&id).ok()?;
+        let seen = self.entry_fingerprint(&id);
         Some(ParsedChange {
-            seen: self.entry_fingerprint(&id),
-            fingerprint,
-            id,
-            model,
+            snapshot: SyncSnapshot {
+                workspace_id: self.workspace_id,
+                path: abs.to_owned(),
+                id: id.clone(),
+                seen,
+                syntax_generation: self.syntax_generation,
+                routing_generation: self.indexes.routing_generation(),
+            },
+            state: ParsedChangeState::Read {
+                storage: Arc::clone(self.docs.vault.storage()),
+                parser: Box::new(parser),
+                source_kind: descriptor.source,
+                already_ingested: self.indexes.core.metas.contains_key(&id),
+            },
         })
     }
 
-    /// dimensione o data cambiano in mezzo, qualcun altro sta ancora scrivendo
-    /// e questi byte sono una metà (difetto 0197). `None` non è un fallimento
-    /// — il debounce del rilevatore riproverà — ed è per questo che non si
-    /// aspetta: un `sleep` in un banco non è un segnale, e qui non ce n'è
-    /// bisogno, perché la prova è sui due numeri, non sul tempo.
-    /// **Questi byte sono già quelli che il kernel ha in memoria?**
+    /// Legge testo soltanto quando i due `stat` ai lati della lettura
+    /// combaciano. Il percorso sincrono legacy usa ancora questa porta.
+    ///
+    /// Se dimensione o data cambiano, qualcun altro sta ancora scrivendo e
+    /// questi byte sono una metà (difetto 0197).
     fn source_if_stable(&self, id: &DocId) -> Result<Option<String>> {
         let Some(before) = self.docs.vault.stat(id) else {
             return Ok(None);
@@ -4334,8 +4503,9 @@ impl Workspace {
         Ok((before == after).then_some(source))
     }
 
+    /// **Questi byte sono già quelli che il kernel ha in memoria?**
     ///
-    /// L'impronta in anagrafe è quella dell'ultimo sorgente ingerito, e se il
+    /// L'impronta in anagrafe è quella dell'ultimo sorgente ingerito: se il
     /// file sul disco ne porta una uguale non c'è niente da fare: il modello in
     /// cache è già quello che un parse rifarebbe identico.
     ///
@@ -4358,14 +4528,13 @@ impl Workspace {
     /// La cache dei metadati va **guardata insieme all'impronta**: un documento
     /// che sta in anagrafe ma non in cache — uno che alla scansione non si è
     /// potuto parsare — non è «già dentro», e va riprovato.
-    /// L'impronta che l'anagrafe attribuisce **adesso** a un documento: è ciò
     fn already_ingested(&self, id: &DocId, fingerprint: &Revision) -> bool {
         self.indexes.core.metas.contains_key(id)
             && self.entry_fingerprint(id).as_ref() == Some(fingerprint)
     }
 
-    /// che un piano si porta dietro per accorgersi di essere invecchiato.
-    /// [`sync_path`] con il lavoro di lettura **già fatto** da
+    /// L'impronta che un piano porta con sé per rilevare una mutazione
+    /// intervenuta prima della finalizzazione.
     fn entry_fingerprint(&self, id: &DocId) -> Option<Revision> {
         self.indexes
             .core
@@ -4374,47 +4543,113 @@ impl Workspace {
             .and_then(|and| and.fingerprint.clone())
     }
 
-    /// [`plan_sync`](Workspace::plan_sync).
+    /// Valida e applica al solo core un piano già invocato.
     ///
-    /// **Il piano dichiara cosa credeva di sapere, e chi applica lo verifica.**
-    /// Fra la fase condivisa e questa il prestito esclusivo è passato di mano, e
-    /// in mezzo può esserci stato un salvataggio dell'utente: applicare un
-    /// modello parsato *prima* di quella scrittura la cancellerebbe dalla
-    /// memoria del kernel, in silenzio. Il piano porta quindi l'impronta che
-    /// l'anagrafe aveva quando è stato fatto; se adesso è un'altra, il piano si
-    /// butta e si rifà la strada intera — che è ciò che il codice faceva sempre,
-    /// e qui succede solo nel caso raro.
-    // Il file può anche essere sparito nel frattempo: è un `stat`, non una
+    /// Nessun filesystem o provider viene attraversato qui. Un token stale,
+    /// una lettura instabile o un routing cambiato vengono scartati senza
+    /// fallback e senza eventi.
+    pub fn prepare_sync_path_prepared(
+        &mut self,
+        abs: &Utf8Path,
+        prepared: Option<ParsedChange>,
+    ) -> Result<Option<ParsedChange>> {
+        let Some(plan) = prepared else {
+            return Ok(None);
+        };
+        let plan = plan.invoke();
+        let outcome = (|| {
+            if plan.snapshot.workspace_id != self.workspace_id
+                || plan.snapshot.path != abs
+                || self.docs.vault.doc_id_for_path(abs).ok().as_ref()
+                    != Some(&plan.snapshot.id)
+                || self.entry_fingerprint(&plan.snapshot.id) != plan.snapshot.seen
+                || plan.snapshot.syntax_generation != self.syntax_generation
+                || plan.snapshot.routing_generation != self.indexes.routing_generation()
+            {
+                return Ok(None);
+            }
+            let ParsedChange { snapshot, state } = plan;
+            match state {
+                ParsedChangeState::Ready { model, fingerprint } => {
+                    self.indexes.ensure_mutation_available()?;
+                    let feed = self.as_actor(Actor::Watcher, |ws| {
+                        ws.prepare_ingest_model(
+                            &snapshot.id,
+                            *model,
+                            fingerprint,
+                            None,
+                            JournalOp::Written {
+                                doc: snapshot.id.clone(),
+                                from: snapshot.seen.clone(),
+                                to: Revision::of(""),
+                            },
+                            true,
+                        )
+                    });
+                    Ok(Some(ParsedChange {
+                        snapshot,
+                        state: ParsedChangeState::Feed(Box::new(feed)),
+                    }))
+                }
+                ParsedChangeState::Missing => {
+                    let removal = self
+                        .prepare_sync_document_removal(&snapshot.id)?
+                        .map(|removal| ParsedChange {
+                            snapshot,
+                            state: ParsedChangeState::Removal(removal),
+                        });
+                    Ok(removal)
+                }
+                ParsedChangeState::Failed(error) => Err(error),
+                ParsedChangeState::Unchanged | ParsedChangeState::Unstable => Ok(None),
+                ParsedChangeState::Read { .. }
+                | ParsedChangeState::Feed(_)
+                | ParsedChangeState::Removal(_)
+                | ParsedChangeState::CompletedRemoval(_) => Ok(None),
+            }
+        })();
+        self.notes_sync(abs, &outcome);
+        outcome
+    }
+
+    /// Chiude feed o rimozione dopo la callback esterna, accodando gli eventi.
+    pub fn finish_sync_path_prepared(
+        &mut self,
+        completed: ParsedChange,
+    ) -> std::result::Result<bool, PluginError> {
+        match completed.state {
+            ParsedChangeState::Feed(feed) => {
+                self.as_actor(Actor::Watcher, |ws| ws.finish_index_feed(*feed));
+                Ok(true)
+            }
+            ParsedChangeState::CompletedRemoval(removal) => {
+                self.finish_document_removal(removal).map(|()| true).map_err(
+                    |(error, _)| error,
+                )
+            }
+            _ => Ok(false),
+        }
+    }
+
+    /// Compatibilità dei chiamanti kernel sincroni. Il watcher di processo usa
+    /// le due porte separate sopra e non attraversa provider sotto `Custody`.
     pub fn sync_path_prepared(
         &mut self,
         abs: &Utf8Path,
         prepared: Option<ParsedChange>,
     ) -> Result<bool> {
-        let Some(plan) = prepared else {
-            return self.sync_path(abs);
-        };
-        // lettura, e il ramo che toglie un documento sta di là.
-        // Niente da parsare vuol dire niente da applicare: il piano ha
-        if self.entry_fingerprint(&plan.id) != plan.seen || !abs.exists() {
-            return self.sync_path(abs);
-        }
-        let ParsedChange {
-            id,
-            model,
-            fingerprint,
-            ..
-        } = plan;
-        // riconosciuto l'eco di una scrittura del kernel (difetto 0196).
-        // **I piani che chiudono la finestra di apertura** (§15.7): ciò che è
-        let Some(model) = model else {
+        let Some(prepared) = self.prepare_sync_path_prepared(abs, prepared)? else {
             return Ok(false);
         };
-        let outcome = self.as_actor(Actor::Watcher, |ws| {
-            ws.ingest_model(&id, model, fingerprint, None);
-            ws.dispatch_pending();
-            Ok(true)
-        });
-        self.notes_sync(abs, &outcome);
+        let completed = prepared.invoke();
+        let outcome = match self.finish_sync_path_prepared(completed) {
+            Ok(changed) => Ok(changed),
+            Err(error) => {
+                self.report_host_trouble(Severity::Warning, error);
+                Ok(false)
+            }
+        };
+        self.dispatch_pending();
         outcome
     }
 
@@ -4483,7 +4718,7 @@ impl Workspace {
         paths
             .into_iter()
             .map(|path| {
-                let plan = self.plan_sync(&path);
+                let plan = self.plan_sync(&path).map(ParsedChange::invoke);
                 (path, plan)
             })
             .collect()
@@ -4526,7 +4761,7 @@ impl Workspace {
     ///
     /// [`report_losses`]: Workspace::report_losses
     /// La stessa sincronizzazione per un file che **non è un documento**: si
-    fn notes_sync(&mut self, abs: &Utf8Path, outcome: &Result<bool>) {
+    fn notes_sync<T>(&mut self, abs: &Utf8Path, outcome: &Result<T>) {
         let Err(and) = outcome else {
             return;
         };
@@ -4812,138 +5047,23 @@ impl Workspace {
         trashed
     }
 
-    /// Ripristina una voce del cestino e restituisce il [`DocId`] con cui è
+    /// Elenca il contenuto del cestino, inclusi allegati e voci straniere.
+    ///
+    /// Il ripristino non ha un gemello sincrono su `Workspace`: parser e indici
+    /// devono attraversare il protocollo staged di `workspace::restore`, così
+    /// l'host può invocarli dopo aver rilasciato `Custody<Workspace>`.
     pub fn list_trash(&self) -> Result<Vec<TrashEntry>> {
         self.docs.vault.list_trash()
     }
 
-    /// tornata nel vault: il nome originale nella radice, oppure `to` se il
-    /// chiamante ne ha scelto un altro (è il caso in cui il path è di nuovo
-    /// occupato e l'app ha chiesto all'utente).
-    ///
-    /// Il ripristino è l'**inverso esatto** della cancellazione: una mossa sola
-    /// sul disco ([`Vault::restore_trashed`]), e poi la stessa coda che segue
-    /// ogni scrittura — parse, grafo, indici, eventi. Non è un `write` seguito
-    /// da un `remove`: quella forma ha un istante in cui la nota sta in due
-    /// posti, e un guasto lì dentro ce la lascia.
-    ///
-    /// Ciò che torna può **non essere un documento**: nel cestino ci finiscono
-    /// anche gli allegati — è condiviso con Obsidian (D1) e
-    /// [`list_trash`](Vault::list_trash) li elenca apposta — e per restituire un
-    /// `.png` non serve né un provider né che i byte siano UTF-8. Pretenderli
-    /// sarebbe il difetto, com'è per
-    /// [`rename_entry_in_batch`](Workspace::rename_entry_in_batch): la coda di
-    /// un allegato è quella di un documento per sottrazione, non un secondo
-    /// percorso.
-    ///
-    /// [`Vault::restore_trashed`]: crate::Vault::restore_trashed
-    // `entry.original` nasce da un basename o dal sidecar scritto dal
-    pub fn restore_from_trash(&mut self, trash_id: &DocId, to: Option<DocId>) -> Result<DocId> {
-        self.indexes.ensure_mutation_available()?;
-        let entry = self
-            .docs
-            .vault
-            .list_trash()?
-            .into_iter()
-            .find(|and| &and.id == trash_id)
-            .ok_or_else(|| KernelError::NotFound(trash_id.to_string()))?;
-        // vault, ed è sano per costruzione; il `to` del chiamante invece
-        // arriva dall'IPC e va validato.
-        //
-        // Le due strade fanno **due domande diverse**, ed è la distinzione del
-        // §15.5 letta sul cestino. Senza `to` non nasce nessun nome: ne torna
-        // uno che c'era, e va giudicato col solo recinto — una nota che si
-        // chiamava `CON.md` prima di finire nel cestino deve poter tornare, e
-        // sarebbe un modo curioso di perdere un file, rifiutarsi di restituirlo
-        // per un nome che il vault conteneva già. Con `to` invece il nome
-        // **nasce adesso**: `to` è opzionale proprio perché è il caso in cui il
-        // path d'origine era occupato e l'utente ne ha digitato un altro, cioè
-        // Fub sta scegliendo dove mettere un file. Finché anche questa strada
-        // chiedeva il solo recinto, un ripristino poteva atterrare su
-        // `.nascosta/Nota.md` — legale su ogni filesystem, saltato dalla
-        // scansione — e la nota tornava invisibile a chi l'aveva ripristinata,
-        // con la sua voce fantasma in anagrafe. Era il difetto 0186.
-        // Il modello si costruisce **prima** di muovere il file, per la ragione
-        let original = entry.original.clone();
-        let target = match to {
-            Some(to) => new_doc_id(to.as_str())?,
-            None => entry.original,
-        };
-        if self.indexes.core.metas.contains_key(&target) || self.docs.vault.exists(&target) {
-            return Err(KernelError::AlreadyExists(target.to_string()));
-        }
-        // di `write_source`: il parse è puro, e farlo dopo lascerebbe il disco
-        // avanti rispetto a modelli, grafo e indici davanti a un chiamante che
-        // riceve `Err`.
-        //
-        // Nessun provider per questa estensione non è un errore: è un allegato,
-        // e la sua coda è questa per sottrazione — niente lettura, niente parse,
-        // niente modello da mettere in cache.
-        // **Una** mossa sul disco, e il cestino lascia andare la voce con tutto
-        let ext = extension_of(&target).unwrap_or_default();
-        let model = match self.docs.registry.provider_for_ext(&ext) {
-            Some(_) => {
-                let source = self.docs.vault.read(trash_id)?;
-                let revision = Revision::of(&source);
-                Some((self.docs.parse_owned(&target, source)?, revision))
-            }
-            None => None,
-        };
-
-        // ciò che teneva per lei.
-        // L'impronta di un allegato non c'è, come per ogni voce che
-        self.docs.vault.restore_trashed(trash_id, &target)?;
-        match model {
-            Some((model, revision)) => self.ingest_model(&target, model, revision, None),
-            None => {
-                // nessuno parsa: l'anagrafe la ricava dal disco.
-                // Se il ripristino approda su un path diverso dall'origine (il path
-                let kind = self
-                    .touch_entry(&target, None)
-                    .unwrap_or(EntryKind::Unknown);
-                self.emit_event(Event::EntryChanged {
-                    id: target.clone(),
-                    kind,
-                });
-                self.emit_event(Event::IndexUpdated);
-            }
-        }
-        self.dispatch_pending();
-        self.record(JournalOp::Restored {
-            trash: trash_id.clone(),
-            doc: target.clone(),
-        });
-        // era di nuovo occupato e l'utente ha scelto un altro nome), lo stato
-        // per-documento — storia del versioning, meta del frontend — vive
-        // ancora sotto la chiave d'origine: è un rename a tutti gli effetti,
-        // anche se il documento non era indicizzato, e chi tiene stato migra
-        // la chiave sull'evento.
-        // Lo stato per-documento segue la chiave anche qui, e va fatto nel
-        if target != original {
-            // kernel per la ragione di sempre: l'evento dice la stessa cosa, ma
-            // la coda ha un budget e può troncare (decisione 0034), e chi tiene
-            // stato autorevole non può dipendere da una consegna best-effort.
-            // Svuota il cestino. Restituisce quante voci ha cancellato: da qui in poi
-            self.migrate_doc_data(&original, &target);
-            self.emit_event(Event::DocumentRenamed {
-                from: original,
-                to: target.clone(),
-            });
-            self.dispatch_pending();
-        }
-        Ok(target)
-    }
-
-    /// non sono più recuperabili, e chi chiama deve poterlo dire.
-    /// Rinomina/sposta un documento **preservando l'identità**: file sul disco,
+    /// Svuota il cestino e restituisce quante voci non sono più recuperabili.
     pub fn empty_trash(&mut self) -> Result<usize> {
         self.docs.vault.empty_trash()
     }
 
-    /// modello, grafo, e riscrittura chirurgica dei wikilink entranti che
-    /// puntavano al vecchio nome o path (stile Obsidian). I link per **alias**
-    /// non vengono toccati: l'alias vive nel frontmatter del documento e
-    /// sopravvive al rename.
+    /// Rinomina o sposta un documento preservandone identità, modello, grafo e
+    /// wikilink entranti. I link per alias non vengono toccati: l'alias vive nel
+    /// frontmatter del documento e sopravvive al rename.
     ///
     /// Emette [`Event::DocumentRenamed`] (non `Removed`+`Changed`): chi tiene
     /// stato per-documento migra la chiave.
@@ -5531,7 +5651,7 @@ impl Workspace {
         // una nota che sul disco non esiste, e che ad aprirla dà un errore,
         // fino alla riapertura.
         //
-        // È la regola che `restore_from_trash` enuncia dal verso in cui la si
+        // È la regola che il ripristino staged enuncia dal verso in cui la si
         // può ancora rispettare — «il parse è puro, e farlo dopo lascerebbe il
         // disco avanti rispetto a modelli, grafo e indici davanti a un
         // chiamante che riceve `Err`» —: là si legge **prima** di muovere,
@@ -7374,71 +7494,119 @@ impl Workspace {
     /// niente è ancora «fallito», che è la promessa che
     /// [`HostCommands::undo_last`](fub_abi::traits::HostCommands::undo_last)
     /// faceva già.
-    // Tutto dentro un lotto solo: annullare una rinomina che aveva riscritto
-    pub(crate) fn undo_last(&mut self) -> std::result::Result<Option<Undone>, PluginError> {
-        let Some(entry) = self.undo.pop() else {
-            return Ok(None);
-        };
-        let count = entry.undo.steps.len();
-        // quaranta sorgenti è un gesto, quindi un `batch-ended` e un ridisegno.
-        // La bandiera dell'annullamento è un prestito e si chiude cadendo (vedi
-        // [`Riproduzione`]): su questo tratto passa tutto ciò che pania — un
-        // supporto che esplode invece di rispondere, una `expect` del kernel — e
-        // una riga di ripristino scritta dopo la chiamata la salterebbe.
-        // Niente è cambiato: resta un errore, ma la voce torna in pila. Il
-        let mut replay = Replay::open(self);
-        let batch_result = replay.batch(|ws| {
-            let mut done = 0usize;
-            for step in &entry.undo.steps {
-                let outcome = match step {
-                    UndoStep::Edit(planned) => ws
-                        .apply_edit(&planned.doc, planned.edit.clone())
-                        .map(|_| ())
-                        .map_err(|and| Failure::of(planned.doc.clone(), and.into())),
-                    UndoStep::Command { command, args } => ws
-                        .invoke_command_here(command, args.clone(), InvokeMode::Apply)
-                        .map(|_| ())
-                        .map_err(Failure::other),
-                };
-                match outcome {
-                    Ok(()) => done += 1,
-                    Err(failure) => return (done, Some(failure)),
-                }
-            }
-            (done, None)
-        });
-        drop(replay);
+    pub fn prepare_undo_replay(&mut self) -> Option<UndoReplay> {
+        let entry = self.undo.pop()?;
+        Some(UndoReplay {
+            entry,
+            next: 0,
+            done: 0,
+            failure: None,
+            before_replay: self.undo.begin_replay(),
+            owns_batch: self.dispatch.open_batch(),
+        })
+    }
 
-        let (done, failure) = batch_result;
-        let Some(failure) = failure else {
-            return Ok(Some(Undone {
+    /// Chiude il batch senza chiamare handler. Replay resta attivo nel token:
+    /// come nella via sincrona, verrà ripristinato soltanto dopo che gli eventi
+    /// del batch sono stati consegnati.
+    pub fn finish_undo_replay_deferred(&mut self, replay: UndoReplay) -> DeferredUndo {
+        let UndoReplay {
+            entry,
+            done,
+            failure,
+            before_replay,
+            owns_batch,
+            ..
+        } = replay;
+        if owns_batch {
+            self.dispatch.close_batch();
+        }
+        DeferredUndo {
+            entry,
+            done,
+            failure,
+            before_replay,
+        }
+    }
+
+    /// Ripristina replay e produce lo stesso esito per il driver diretto e per
+    /// quello staccato. Va chiamato dopo il drain degli eventi.
+    pub fn finish_undo_replay(
+        &mut self,
+        deferred: DeferredUndo,
+    ) -> std::result::Result<Option<Undone>, PluginError> {
+        let DeferredUndo {
+            entry,
+            done,
+            failure,
+            before_replay,
+        } = deferred;
+        let count = entry.undo.steps.len();
+        self.undo.end_replay(before_replay);
+
+        match failure {
+            None => Ok(Some(Undone {
                 label: entry.undo.label,
                 operation: entry.partial,
                 replay: None,
-            }));
-        };
-        // conflitto può essere transitorio e chi riprova deve ritrovare lo stesso
-        // annullamento invece di una pila vuota. `replay` è già caduto, quindi
-        // `UndoStack::push` non scarta la voce come riproduzione ricorsiva.
-        // Chi possiede un comando, per posizione. `UnknownCommand` se nessuno.
-        if done == 0 {
-            let error = failure.error;
-            self.undo.push(entry.undo, entry.partial);
-            return Err(error);
+            })),
+            Some(failure) if done == 0 => {
+                let error = failure.error;
+                self.undo.push(entry.undo, entry.partial);
+                Err(error)
+            }
+            Some(failure) => Ok(Some(Undone {
+                label: entry.undo.label,
+                operation: entry.partial,
+                replay: Partial::of(count, done, vec![failure]),
+            })),
         }
-        Ok(Some(Undone {
-            label: entry.undo.label,
-            operation: entry.partial,
-            replay: Partial::of(count, done, vec![failure]),
-        }))
+    }
+
+    /// Via sincrona del kernel: guida lo stesso token usato dagli host che
+    /// devono rilasciare il workspace fra un passo e l'altro.
+    pub(crate) fn undo_last(&mut self) -> std::result::Result<Option<Undone>, PluginError> {
+        let Some(mut replay) = self.prepare_undo_replay() else {
+            return Ok(None);
+        };
+        let replayed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            while let Some(step) = replay.next_step() {
+                let outcome = match step {
+                    UndoStep::Edit(planned) => self
+                        .apply_edit(&planned.doc, planned.edit)
+                        .map(|_| ())
+                        .map_err(|and| Failure::of(planned.doc, and.into())),
+                    UndoStep::Command { command, args } => self
+                        .invoke_command_here(&command, args, InvokeMode::Apply)
+                        .map(|_| ())
+                        .map_err(Failure::other),
+                };
+                replay.finish_step(outcome);
+            }
+        }));
+        if replayed.is_err() {
+            replay.finish_unwind();
+        }
+
+        let deferred = self.finish_undo_replay_deferred(replay);
+        let dispatched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.dispatch_pending();
+        }));
+        let outcome = self.finish_undo_replay(deferred);
+
+        if let Err(payload) = replayed {
+            std::panic::resume_unwind(payload);
+        }
+        if let Err(payload) = dispatched {
+            std::panic::resume_unwind(payload);
+        }
+        outcome
     }
 
     // --- import ed export ---------------------------------------------------
     fn command_owner(&self, command: &str) -> std::result::Result<usize, PluginError> {
         self.providers.command_owner(command)
     }
-
-    //
     // Il kernel non sa cosa sia un formato di scambio: sa scegliere chi lo sa e
     // prestargli le capacità. Vedi `fub_abi::transfer`.
     /// Registra un [`ImportProvider`] sotto un id. L'ordine di registrazione è
@@ -9516,59 +9684,6 @@ impl Drop for Batch<'_> {
             return;
         }
         self.ws.end_batch();
-    }
-}
-
-///
-/// È il [`Lotto`] applicato all'altra bandiera che [`Workspace::undo_last`]
-/// alzava a mano: `replaying` dice *annullare non è annullabile*, e finché è
-/// alzata ogni [`UndoStack::push`] viene scartata. Il ripristino era una riga
-/// **dopo** la chiamata, e su quella riga passa tutto ciò che pania — un
-/// supporto che esplode invece di rispondere, una `expect` del kernel: la
-/// bandiera restava alzata, e da lì in poi nessuna operazione entrava più in
-/// pila. Ctrl-Z smetteva di funzionare per sempre, in silenzio, e chi lo premeva
-/// leggeva «non c'è niente da annullare» avendo appena scritto.
-///
-/// La ragione per cui non era già un `Drop` era vera e la risposta è
-/// nell'oggetto prestato: un guardiano sulla **pila** avrebbe tenuto occupato
-/// `self.undo` per tutta la durata delle scritture, che passano dal workspace
-/// intero. Questo presta il **workspace**, come `Lotto`, e non toglie niente a
-/// nessuno.
-/// Com'era la bandiera prima: un annullamento annidato non spegne quello di
-struct Replay<'w> {
-    ws: &'w mut Workspace,
-    /// fuori uscendo.
-    // Niente ramo per `std::thread::panicking()`, ed è la differenza con
-    before: bool,
-}
-
-impl<'w> Replay<'w> {
-    fn open(ws: &'w mut Workspace) -> Self {
-        let before = ws.undo.begin_replay();
-        Replay { ws, before }
-    }
-}
-
-impl Drop for Replay<'_> {
-    fn drop(&mut self) {
-        // `Lotto`: qui non si chiama nessuno, si rimette a posto un `bool` di
-        // questo oggetto. Non c'è un secondo panico da temere.
-        // questo oggetto. Non c'è un secondo panico da temere.
-        self.ws.undo.end_replay(self.before);
-    }
-}
-
-impl std::ops::Deref for Replay<'_> {
-    type Target = Workspace;
-
-    fn deref(&self) -> &Workspace {
-        self.ws
-    }
-}
-
-impl std::ops::DerefMut for Replay<'_> {
-    fn deref_mut(&mut self) -> &mut Workspace {
-        self.ws
     }
 }
 
