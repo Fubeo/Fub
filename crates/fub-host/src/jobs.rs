@@ -73,7 +73,9 @@ use fub_abi::traits::{
 };
 use fub_abi::{Event, PluginError};
 use fub_kernel::host::{authorize_path, Capability, Guard, Policy};
-use fub_kernel::workspace::{DeferredEvents, EventDrain, PreparedPluginDataIo};
+use fub_kernel::workspace::{
+    DeferredEvents, EventDrain, PreparedMaintenanceRebuild, PreparedPluginDataIo,
+};
 use fub_kernel::{authorize_query, filter_query_result, ReadOnly, Workspace};
 
 /// L'[`HostApi`] di un job: intestato a un plugin, servito da un workspace
@@ -527,6 +529,80 @@ pub(crate) fn finish_events<T>(
     Ok(ws.finish_deferred_events(deferred))
 }
 
+/// Porta in fondo il solo rebuild di manutenzione con la stessa sequenza a
+/// fasi dell'apertura. Il turno resta unico, mentre ogni callback di formato,
+/// sintassi e indice attraversa il confine senza guardie del workspace.
+pub(crate) fn run_detached_rebuild_index(
+    workspace: &Custody<Workspace>,
+    prepared: PreparedMaintenanceRebuild,
+) -> Result<CommandOutcome, PluginError> {
+    let rebuilding = if prepared.mode().is_dry_run() {
+        None
+    } else {
+        Some((|| {
+            let prepared_scan = {
+                let ws = workspace.read()?;
+                ws.prepare_scan_vault().map_err(|error| {
+                    PluginError::Internal(format!("l'indice non si è rifatto: {error}").into())
+                })?
+            };
+            let completed_scan = prepared_scan.invoke();
+            let mut work = {
+                let mut ws = workspace.write()?;
+                ws.finalize_scan_vault(completed_scan)
+            };
+
+            while !work.finished() {
+                let checked = {
+                    let ws = workspace.read()?;
+                    ws.prepare_index_batch_check(&mut work)
+                }
+                .invoke();
+                let parsed = {
+                    let ws = workspace.read()?;
+                    ws.prepare_index_batch_parse(checked)
+                }
+                .invoke(&mut work);
+                let pending = {
+                    let mut ws = workspace.write()?;
+                    ws.commit_index_batch_prepared(parsed)
+                };
+                let pending = pending.map(|pending| pending.invoke_indexes());
+                if let Some(pending) = pending {
+                    workspace.write()?.finalize_index_batch_prepared(pending);
+                }
+            }
+
+            let graph = {
+                let sources = workspace.read()?.graph_sources();
+                sources.build()
+            };
+            let prepared_finish = {
+                let ws = workspace.read()?;
+                ws.prepare_finish_index_with_graph(work, graph)
+            };
+            let completed_finish = prepared_finish.invoke();
+            let opening = workspace.write()?.finalize_finish_index(completed_finish);
+
+            let _ = crate::teardown::flush_indexes(workspace)?;
+            workspace.read()?.store_entries();
+            if let Err(error) = workspace.read()?.collect_doc_data() {
+                tracing::warn!(
+                    target: "fub.kernel",
+                    "spazi per-documento non raccolti: {error}"
+                );
+            }
+            Ok(opening)
+        })())
+    };
+
+    let deferred = {
+        let mut ws = workspace.write()?;
+        ws.finish_maintenance_rebuild(prepared, rebuilding)
+    };
+    finish_events(workspace, deferred)?
+}
+
 // Le dodici famiglie. Sono righe di delega e nessuna decisione: ogni
 // decisione è già stata presa un livello più in basso (il recinto dei `DocId`,
 // la politica dei permessi, il dispatch degli eventi), e ripeterne una qui
@@ -650,6 +726,14 @@ impl VaultStructure for JobHost {
                     to.as_str(),
                     || format!("renaming to `{to}`"),
                 )?;
+                authorize_path(
+                    &ReadOnly {
+                        why: "simulazione del comando",
+                    },
+                    Capability::VaultWrite,
+                    "",
+                    || format!("rewriting backlinks after renaming `{from}`"),
+                )?;
             }
             let policy = ws.granted_policy(&self.plugin);
             authorize_path(&policy, Capability::VaultStructure, from.as_str(), || {
@@ -657,6 +741,9 @@ impl VaultStructure for JobHost {
             })?;
             authorize_path(&policy, Capability::VaultStructure, to.as_str(), || {
                 format!("renaming to `{to}`")
+            })?;
+            authorize_path(&policy, Capability::VaultWrite, "", || {
+                format!("rewriting backlinks after renaming `{from}`")
             })?;
             let from = fenced_doc_id(from)?;
             let to = fenced_doc_id(to)?;
@@ -788,8 +875,8 @@ impl VaultStructure for JobHost {
             })
             .find(|candidate| &candidate.id == entry)
             .ok_or_else(|| PluginError::NotFound(entry.to_string().into()))?;
-        let target = to.unwrap_or_else(|| listed.original.clone());
-        if listed.original == target {
+        if to.is_none() {
+            let target = &listed.original;
             if self.mode == InvokeMode::DryRun {
                 authorize_path(
                     &ReadOnly {
@@ -806,7 +893,7 @@ impl VaultStructure for JobHost {
         }
         let prepared = {
             let ws = workspace.read()?;
-            ws.prepare_listed_document_restore(listed, target)
+            ws.prepare_listed_document_restore(listed, to)
                 .map_err(PluginError::from)?
         };
         let completed = prepared.invoke().map_err(PluginError::from)?;
@@ -848,17 +935,19 @@ impl VaultStructure for JobHost {
         let prepared = {
             let ws = workspace.read()?;
             if self.mode == InvokeMode::DryRun {
-                authorize_family(
+                authorize_path(
                     &ReadOnly {
                         why: "simulazione del comando",
                     },
                     Capability::VaultStructure,
+                    "",
                     || "emptying trash".into(),
                 )?;
             }
-            authorize_family(
+            authorize_path(
                 &ws.granted_policy(&self.plugin),
                 Capability::VaultStructure,
+                "",
                 || "emptying trash".into(),
             )?;
             ws.prepare_empty_trash()
@@ -1070,6 +1159,12 @@ impl HostCommands for JobHost {
             match ws.prepare_nested_provider_command(command, args.clone(), self.mode)? {
                 Some(prepared) => prepared,
                 None => {
+                    if let Some(rebuild) =
+                        ws.prepare_maintenance_rebuild(command, args.clone(), self.mode, None)?
+                    {
+                        drop(ws);
+                        return run_detached_rebuild_index(&workspace, rebuild);
+                    }
                     let deferred = ws.defer_event_dispatch();
                     let outcome = ws.invoke_nested_maintenance_command(command, args, self.mode);
                     ws.restore_event_dispatch(deferred);
@@ -1226,6 +1321,15 @@ impl HostNetwork for JobHost {
     /// controllo, senza aspettare il tetto globale dell'host.
     fn fetch(&self, request: HttpRequest) -> Result<HttpResponse, PluginError> {
         self.stopped()?;
+        if self.mode == InvokeMode::DryRun {
+            authorize_family(
+                &ReadOnly {
+                    why: "simulazione del comando",
+                },
+                Capability::Network,
+                || "performing a network request".into(),
+            )?;
+        }
         let (client, granted) = {
             let ws = self.workspace.read()?;
             (ws.network(), ws.granted_policy(&self.plugin))
@@ -1250,6 +1354,15 @@ impl HostServices for JobHost {
         args: serde_json::Value,
     ) -> Result<serde_json::Value, PluginError> {
         self.stopped()?;
+        if self.mode == InvokeMode::DryRun {
+            authorize_family(
+                &ReadOnly {
+                    why: "simulazione del comando",
+                },
+                Capability::Services,
+                || format!("calling `{service}.{method}`"),
+            )?;
+        }
         self.authorize_caller(Capability::Services, || {
             format!("calling `{service}.{method}`")
         })?;
@@ -1261,7 +1374,7 @@ impl HostServices for JobHost {
         };
 
         let owner = prepared.owner().to_string();
-        let mut host = self.for_provider(owner, InvokeMode::Apply);
+        let mut host = self.for_provider(owner, self.mode);
         let outcome = prepared.invoke(&mut host);
 
         let deferred = {
