@@ -1,7 +1,7 @@
 # Stato del progetto
 
-> **Stato aggiornato per:** `main` al commit
-> `cf50f60fd17e53d11e74ff2e7af96d572f69b10e`, 9 settembre 2026.
+> **Stato aggiornato per:** candidato locale G3 al commit
+> `e8428be9729fd2489bbf00e445329d27ec74bb58`, 12 settembre 2026.
 
 ## Governance di integrazione
 
@@ -21,41 +21,74 @@ come un nuovo bug.
 Gli incrementi vengono riconciliati e verificati sulla linea audit, senza
 sovrascriverne i contratti. Il passaggio a `main` richiede G0–G14 e un G15/GO
 esplicito sul candidato corrente, seguito dalla verifica dello SHA integrato.
-Il piano audit non è completato: la matrice conserva finding senza evidenza
-finale. Nessun gate viene spuntato per effetto di questo riallineamento.
+Il piano audit non è completato: le spunte G3 riportano prove locali sul
+candidato, non chiudono il gate né i finding ancora privi di evidenza finale.
 
-## Candidati della linea audit
+## Candidato G3 della linea audit
 
-La [PR #25](https://github.com/Fubeo/Fub/pull/25) è stata integrata nella sola
-linea audit con fast-forward a `65a0cce5ed849fc8eba46b12f88a6aa23a07a0eb`,
-dopo il verde completo delle run push e PR sullo stesso SHA. Preserva #22,
-i 284 commit esclusivi audit e i due esclusivi di `main`.
+La [PR #32](https://github.com/Fubeo/Fub/pull/32) è **OPEN, DRAFT**, con base
+`fix/audit-integration` e head `fix/lifecycle-mount-detached`. Dopo il fetch del
+12 settembre, `origin/main` è
+`cf50f60fd17e53d11e74ff2e7af96d572f69b10e`, la base remota è
+`7efc4375a7167ea3df5070673c6c2163a758a0f2` e l'head remoto della PR è
+`356c2920d9bbefeecd30317e6ec2a9cabb8cbb46`. Il candidato locale
+`work/g3-integration` è
+`e8428be9729fd2489bbf00e445329d27ec74bb58`: **2 commit avanti e 0 indietro**,
+quindi il delta è pubblicabile con un normale fast-forward dopo l'integrazione
+del nuovo commit documentale. Nessun push o merge è implicito in questo stato.
 
-Il candidato di questa documentazione include anche la sola discovery della
-[PR #26](https://github.com/Fubeo/Fub/pull/26), al commit
-`77e1b8783fbba75364644078b0735a5b709de28d`. Le prove e il gate di integrazione
-sono registrati nella PR: il codice di discovery non completa il lifecycle.
-Ogni avanzamento della linea audit richiede i controlli applicabili sullo SHA
-effettivo; nessuna di queste integrazioni autorizza a spostare `main`.
+Il candidato completa il distacco verificato delle callback di produzione:
+ripristino staged con mossa e rollback fuori custodia; rename esplicita di
+documenti e asset con I/O, parser, feed, side-data e journal staccati; watcher
+in fasi prepare/invoke/finalize; rebuild di manutenzione staccato; flush degli
+indici tramite token e protezione `IndexCall`; `BeforeWrite` eseguito e protetto
+dal panic prima di ogni scrittura. Mount, rollback, teardown e chiamate dirette
+del registry fanno parte del call graph finale verificato, non sono più
+un'eccezione dichiarata.
 
-Il candidato CAS `4b3bd77e2b7af5584a56ba3a3556e1ade99e5976` corregge l'apertura
-concorrente del lock nuovo. La diagnostica precedente identifica `open_lock`
-come stadio dell'errore `ENOENT`; il protocollo usa creazione esclusiva e apre
-un file esistente soltanto dopo `AlreadyExists`. I due test CAS sono verdi sui
-tre sistemi nelle run
-[push](https://github.com/Fubeo/Fub/actions/runs/34388493276) e
-[PR](https://github.com/Fubeo/Fub/actions/runs/34388497315), entrambe concluse
-con successo in tutti gli otto job. Anche il candidato di riconciliazione
-`65a0cce` ha superato entrambe le run
-[push](https://github.com/Fubeo/Fub/actions/runs/34391260104) e
-[PR](https://github.com/Fubeo/Fub/actions/runs/34391266023).
-Queste prove non certificano automaticamente un successivo SHA.
+Le due run sullo stesso head remoto `356c2920…` sono fallite per due sole
+osservazioni non bloccanti e racy nei test:
 
-C-04/G3 resta aperto: oltre al banco WASM, anche mount, abilitazione, rollback
-e teardown di produzione richiedono callback fuori da `Custody<Workspace>`.
-La revisione deve includere le chiamate indirette e i disposer dei provider.
-G14 conserva specifiche originali non ricostruite: la ricerca nella cronologia
-e nei tracker accessibili non consente di assegnarle per intuizione.
+- la [run PR 34707687690](https://github.com/Fubeo/Fub/actions/runs/34707687690)
+  è fallita soltanto nel job macOS `103590610888`: timeout di
+  `an_action_from_a_replaced_view_provider_is_rejected_as_stale` in attesa
+  dell'ingresso del vecchio provider;
+- la [run push 34707684943](https://github.com/Fubeo/Fub/actions/runs/34707684943)
+  è fallita soltanto nel job Ubuntu `103590603150`:
+  `opening_runner_flush_releases_custody_and_allows_host_reentry` ha perso
+  l'asserzione finale one-shot `try_write`.
+
+Tutti gli altri job delle due run sono verdi, inclusi Windows, fmt/Clippy,
+documentazione, invarianti, client, supply chain e il job dell'altro sistema
+Unix. `ca0896ca` sincronizza le osservazioni concorrenti e sostituisce nel
+provider stale l'accesso non bloccante con quello bloccante, governato dal
+watchdog esistente; `e8428be9` mantiene il turno di scrittura durante la
+verifica finale del flush. I due fix sono test-only, non ampliano timeout e non
+segnalano una violazione del confine di custodia.
+
+Sul commit `e8428be9…` sono verdi:
+
+- `cargo +1.89 fmt --all -- --check`;
+- Clippy dell'intero workspace, tutti i target, con `-D warnings`;
+- `fub-host`: 334 test verdi in 42 eseguibili.
+
+La revisione finale del call graph e le ultime suite complete di `fub-kernel`
+(800 test in 62 eseguibili, 1 ignorato) e delle feature (350 test in 36
+eseguibili, 2 ignorati) risalgono all'antenato di codice `1b0f13f…`; kernel e
+feature non sono stati rieseguiti dopo i fix host-only e non vanno attribuiti a
+`e8428be9…`.
+
+Le run su `356c2920…` non includono i due fix e non possono certificare il
+candidato locale. Dopo questo aggiornamento documentale serve un push ordinario
+e una nuova CI completa sul nuovo SHA pubblicato. Fino a tutti i job
+obbligatori verdi sul medesimo SHA, la PR resta draft, `ARCH-001` è
+**`CANDIDATE/CI_PENDING`**, G3 non è `CLOSED`, nessuna issue si chiude e
+G15/GO resta aperto.
+
+Il rischio residuo reale è il rollback di una rename in concorrenza con un
+processo esterno: `VaultStorage` non offre rename condizionale né reservation.
+Il candidato verifica l'identità osservata del file, ma non promette una
+transazione globale contro modifiche esterne.
 
 ## Release corrente
 
@@ -124,11 +157,11 @@ Il verde automatico non sostituisce queste evidenze.
 - discovery, installazione e teardown end-to-end;
 - esempio non banale.
 
-La [PR #23](https://github.com/Fubeo/Fub/pull/23) propone il primo incremento
-nativo di discovery e lifecycle. La CI del suo candidato `66141ad` è conclusa
-con successo, ma la PR resta draft: il banco deve usare i confini di mount e
-invocazione della linea audit senza callback sotto `Custody<Workspace>`.
-Non è una capacità consegnata su `main` e non chiude #8.
+La PR #32 contiene il candidato locale del lifecycle conforme al confine G3,
+ma non è una capacità consegnata su `main` e non chiude #8. Dopo il verde della
+CI sullo SHA finale e la chiusura reale di G3, il prossimo incremento è #8:
+inventory e installazione end-to-end conformi, senza eseguibili in
+`.fub/plugins`.
 
 Issue:
 
@@ -157,16 +190,19 @@ fasi 5–10: l'estrazione iniziale non va ripetuta.
 
 ## Bloccato
 
-Il merge in `main` è bloccato dal gate audit, non dal semplice stato della
-CI M5. La PR #23 richiede inoltre l'adattamento al lifecycle `BundleMount`
-della linea audit. Compilazione e test possono proseguire su branch dedicate;
-non certificano automaticamente un candidato ottenuto integrando due linee.
+Il merge in `main` è bloccato dal gate audit. Il candidato G3 è
+`CANDIDATE/CI_PENDING`: fmt, Clippy workspace e suite host sono verdi localmente
+su `e8428be9…`, ma soltanto tutti i job obbligatori verdi sullo stesso SHA
+finale possono consentire la chiusura di G3. Anche allora servono i gate
+successivi e G15/GO esplicito.
 
 ## Prossimi passi
 
-1. completare i gate del candidato audit dopo #25, discovery #26 e port
-   documentale #28; adattare il lifecycle #23 a C-04 in produzione;
-2. chiudere il percorso prodotto M5 delle issue #8 e #10;
+1. integrare questo commit documentale sopra `e8428be9…`, pubblicare l'head
+   risultante sulla PR #32 con push ordinario e attendere una nuova CI completa
+   sul medesimo SHA;
+2. solo dopo quel verde, chiudere realmente G3 e passare a #8 per inventory e
+   installazione end-to-end conformi; quindi completare #10;
 3. completare ripristino atomico e backup/restore #5/#7;
 4. separare e misurare la Graph View con #12/#6;
 5. completare le evidenze manuali e ripetibili di #17;
