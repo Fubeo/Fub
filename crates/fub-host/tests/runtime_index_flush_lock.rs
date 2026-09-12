@@ -164,19 +164,17 @@ fn exercise(path: Path) {
         nested,
     });
     let host = Host::new().with_watcher(Box::new(InstallingWatcher(probe.clone())));
+    host.open(&root).expect("open vault");
     if !is_runner {
-        host.open(&root).expect("open vault");
         host.wait_indexed(None)
-            .expect("runner finishes before arming watcher probe");
+            .expect("indicizzazione iniziale completata prima di armare la probe watcher");
         std::fs::write(root.join("External.md"), "# External\n").expect("real external change");
         probe.armed.store(true, Ordering::SeqCst);
     }
     let (done_tx, done_rx) = mpsc::channel();
     let worker = std::thread::spawn(move || {
         let result = match path {
-            Path::Runner | Path::RunnerReentry => {
-                host.open(&root).and_then(|_| host.wait_indexed(None))
-            }
+            Path::Runner | Path::RunnerReentry => host.wait_indexed(None),
             Path::WatcherBatch | Path::WatcherCatchUp => {
                 let workspace = host.debug_workspace(None).expect("opened workspace");
                 let mut watcher = ExternalSync::new(workspace);
@@ -248,11 +246,10 @@ fn exercise(path: Path) {
             observation.thread
         );
     }
-    let _turn = workspace.write_turn();
-    assert!(
-        workspace.try_write().is_some(),
-        "flush finalized and released its turn"
-    );
+    let custody = workspace
+        .write()
+        .expect("flush finalized and released its turn");
+    drop(custody);
     assert!(host.close().is_empty(), "normal shutdown remains clean");
 }
 
