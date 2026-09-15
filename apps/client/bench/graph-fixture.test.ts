@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { generateGraphFixture, graphFixtureDigest } from "./graph-fixture";
 
+const ORACLE_CASES = [
+  { nodeCount: 2_000 as const, seed: 6, digest: "eeeacc27" },
+  { nodeCount: 10_000 as const, seed: 6, digest: "abcf614b" },
+];
+
 const CASES = [
   { nodeCount: 2_000 as const, digest: "66fd12b7" },
   { nodeCount: 10_000 as const, digest: "62e1ed8b" },
@@ -33,6 +38,13 @@ describe("graph bench fixture", () => {
     "has a stable digest for $nodeCount nodes",
     ({ nodeCount, digest }) => {
       expect(generateGraphFixture(nodeCount, 0x1234_5678).digest).toBe(digest);
+    },
+  );
+
+  it.each(ORACLE_CASES)(
+    "keeps the seed six $nodeCount oracle stable",
+    ({ nodeCount, seed, digest }) => {
+      expect(generateGraphFixture(nodeCount, seed).digest).toBe(digest);
     },
   );
 
