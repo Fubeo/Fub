@@ -92,12 +92,17 @@ La regressione del fallback dei blocchi Markdown personalizzati è risolta in
 baseline visuali e accessibilità. La correzione non rigenera le immagini e non
 cambia le soglie del banco.
 
-[#17](https://github.com/Fubeo/Fub/issues/17) resta il tracker unico delle
-baseline; #16 è stata assorbita come duplicata. Prima della chiusura servono
-provenienza e revisione delle immagini, esame del foglio di contatto nelle due
-luci, due esecuzioni consecutive nello stesso ambiente, confronto delle
-soglie, diagnosi del drift e correzione del commento storico del banco.
-Il verde automatico non sostituisce queste evidenze.
+La provenienza e la stabilità delle baseline di
+[#17](https://github.com/Fubeo/Fub/issues/17) sono certificate sul candidato:
+il commit `7463f725` le ha rigenerate sul runner `ubuntu-latest`, ha spiegato
+l'allineamento delle fixture e la neutralizzazione del puntatore e ha ripetuto
+il banco 42/42 senza modificare le soglie. Il foglio di contatto canonico è
+stato riesaminato nelle due luci. Le run `34966343591` e `34966348108` sullo
+stesso SHA hanno poi completato consecutivamente banco visuale e accessibilità
+nello stesso ambiente. Un controllo locale fuori dal runner ha isolato il
+drift a rasterizzazione di testo e canvas, senza promuoverlo a baseline. #16
+resta assorbita; #17 si chiude con l'integrazione autorizzata di queste
+evidenze.
 
 ## Implementato
 
@@ -169,10 +174,15 @@ Issue:
 - [#12 — modularizzazione della Graph View 2.0](https://github.com/Fubeo/Fub/issues/12)
 - [#13 — contratto dei temi e consegna agli autori](https://github.com/Fubeo/Fub/issues/13)
 
-Per #11 le fasi 0–4 sono concluse su `main`. Il prossimo passo è
-`DocumentSurfaceRegistry`; seguono modalità e tastiera, `.fubsheet`, griglia,
-misura del protocollo e soltanto dopo ABI/WIT. Il TODO conserva i criteri delle
-fasi 5–10: l'estrazione iniziale non va ripetuta.
+Per #11 le fasi 0–7 sono concluse nello stack candidato: il pannello monta
+Markdown e plain text attraverso `DocumentSurfaceRegistry`, con collisioni,
+fallback e teardown posseduto; modalità e comandi sono dichiarati dalle
+superfici e arbitrati prima dei layer profilo, documento, riquadro e globale.
+Il crate `fub-format-sheet` aggiunge il formato JSON testuale v1, identità
+stabili di sheet, righe, colonne e celle, validazione dei limiti e proiezioni
+A1, outline, ricerca e proprietà senza modificare `DocumentModel`, ABI o WIT.
+Il prossimo passo è la vertical slice `GridEngine`; seguono misura del
+protocollo e, soltanto dopo, ABI/WIT.
 
 ## Bloccato
 
@@ -190,9 +200,9 @@ aperti. Decisione: **NO-GO — NOT READY FOR PHASE 9 — NON MERGIARE IN `main`*
 2. completare ripristino atomico e backup/restore #5/#7;
 3. separare e misurare la Graph View con #12/#6;
 4. completare le evidenze manuali e ripetibili di #17;
-5. proseguire dalle fasi 5–10 del
+5. proseguire dalle fasi 7–10 del
    [TODO sulle superfici di editing](todo-superfici-di-editing-condivise.md),
-   tracciato in #11, senza rifare le fasi 0–4;
+   tracciato in #11, senza rifare le fasi 0–6;
 6. completare il contratto dei temi #13;
 7. decidere esplicitamente se #9 blocca la prima release e verificarla oppure
    motivarne il rinvio senza chiuderla artificialmente;

@@ -359,10 +359,10 @@ Le collisioni nominano entrambi gli owner e non usano silenziosamente
 
 Criteri di uscita:
 
-- [ ] il pannello non chiama direttamente `createEditor()`;
-- [ ] Markdown e plain text vengono scelti dal registro;
-- [ ] una famiglia assente mostra il fallback;
-- [ ] unregister rimuove binding e istanze possedute.
+- [x] il pannello non chiama direttamente `createEditor()`;
+- [x] Markdown e plain text vengono scelti dal registro;
+- [x] una famiglia assente mostra il fallback;
+- [x] unregister rimuove binding e istanze possedute.
 
 ### Fase 6 — modalità e tastiera per superficie
 
@@ -382,6 +382,14 @@ Ordine di arbitrato:
 Il commutatore della shell legge la superficie attiva. Non vengono aggiunti
 listener globali isolati nei renderer.
 
+Criteri di uscita:
+
+- [x] il commutatore deriva modalità, etichette e presentazione dalla superficie;
+- [x] plain text non eredita le modalità Markdown;
+- [x] popup e keymap locale precedono i layer di superficie e shell;
+- [x] i comandi seguono l'ordine superficie, profilo, documento, riquadro, globale;
+- [x] il rimontaggio rimuove l'unico listener globale della tastiera.
+
 ### Fase 7 — formato pilota `.fubsheet`
 
 Creare `crates/fub-format-sheet/` con formato testuale e schema versionato.
@@ -397,6 +405,16 @@ Principi:
 
 Non iniziare da XLSX: OOXML, ZIP, stili e relazioni oscurerebbero la prova
 architetturale.
+
+Criteri di uscita:
+
+- [x] schema JSON v1 incluso nel crate e parser strict per campi o versioni sconosciuti;
+- [x] `SheetId`, `RowId` e `ColumnId` persistono l'identità separata dall'indirizzo A1;
+- [x] ordine, dimensioni, input, stile e proprietà sopravvivono al round trip;
+- [x] coordinate duplicate o mancanti, id invalidi e limiti fuori contratto vengono rifiutati;
+- [x] riordinare righe e colonne conserva `CellKey` e modifica soltanto la proiezione A1;
+- [x] outline, ricerca e proprietà sono proiezioni Rust del workbook;
+- [x] nessun tipo del workbook entra in `DocumentModel`, ABI o WIT.
 
 ### Fase 8 — vertical slice di `GridEngine`
 
