@@ -54,7 +54,7 @@ pub use registration::{
     RegistrationPermit,
 };
 mod lifecycle;
-pub use lifecycle::{PreparedIndexFlush, PreparedPluginTeardown, RetiredPlugin};
+pub use lifecycle::{PreparedIndexFlush, PreparedPluginTeardown, PluginTeardownFailure, RetiredPlugin};
 mod removal;
 pub use removal::{
     CommittedDocumentDeletion, CompletedDocumentDeletion, CompletedDocumentRemoval,
@@ -71,8 +71,8 @@ use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::command::{
     CommandEffect, CommandOutcome, CommandSpec, Failure, InvokeMode, Partial, UndoStep, Undone,
 };
-use fub_abi::edit::{EditReport, EditRequest, Revision, TextEdit, WriteBase};
 use fub_abi::custom::{CustomRenderer, SyntaxForm, SyntaxRule};
+use fub_abi::edit::{EditReport, EditRequest, Revision, TextEdit, WriteBase};
 use fub_abi::event::DocChanges;
 use fub_abi::format::{DocumentFormat, DocumentSource, RenderOptions, SourceKind};
 use fub_abi::locale::Locale;
@@ -3573,7 +3573,7 @@ impl Workspace {
         let outcome = self
             .finish_plugin_teardown(prepared, errors)
             .map(RetiredPlugin::dispose)
-            .map_err(|(_, error)| RegistryError::Activate(error));
+            .map_err(|failure| RegistryError::Activate(failure.error));
         self.dispatch_pending();
         outcome
     }
