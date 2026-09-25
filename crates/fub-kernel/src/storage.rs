@@ -380,7 +380,7 @@ pub trait VaultStorage: Send + Sync {
     /// per un file come per una cartella.
     fn rename(&self, from: &Utf8Path, to: &Utf8Path) -> io::Result<()>;
 
-    /// Sposta un **file** soltanto se la destinazione non esiste. L'unica
+    /// Sposta un file o una cartella soltanto se la destinazione non esiste. L'unica
     /// eccezione è una correzione del caso sullo stesso nome (`nota` → `Nota`),
     /// che alcuni filesystem espongono come destinazione già esistente.
     ///
@@ -897,14 +897,22 @@ pub fn identity_of_the_file(path: &Utf8Path) -> Option<Identity> {
     }
     #[cfg(windows)]
     {
+        use std::os::windows::fs::OpenOptionsExt;
         use std::os::windows::io::AsRawHandle;
         use windows_sys::Win32::Storage::FileSystem::{
-            GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+            GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS,
         };
 
         // Come per il conteggio dei nomi (§23.16), su questa piattaforma
         // l'identità sta dietro un handle: i metadati di `std` non la portano.
-        let file = std::fs::File::open(path).ok()?;
+        // L'handle chiede solo gli attributi, e il flag lo apre anche su una
+        // cartella (la radice di un mount): senza, una cartella risponde
+        // «accesso negato» e non ha identità. Segue i link, come `metadata`.
+        let file = std::fs::OpenOptions::new()
+            .access_mode(0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)
+            .ok()?;
         let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
         // SAFETY: l'handle è vivo per tutta la chiamata (`file` non cade prima),
         // e `info` è una struttura del chiamante che la funzione riempie.
@@ -2871,6 +2879,95 @@ mod tests {
                 "{which}"
             );
             assert_eq!(storage.read(&file).unwrap(), b"testo", "{which}");
+        }
+    }
+
+    /// Una cartella ha un'identità come un file: la radice di un mount la
+    /// chiede, e senza un mount su Windows non si registra.
+    #[test]
+    fn a_folder_has_an_identity_on_disk() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = Utf8Path::from_path(temp.path()).unwrap();
+        std::fs::create_dir(base.join("a")).unwrap();
+        std::fs::create_dir(base.join("b")).unwrap();
+        let rooted = rooted::RootedFsStorage::open(base).unwrap();
+        for (which, storage) in [
+            ("fs", &FsStorage as &dyn VaultStorage),
+            ("rooted", &rooted as &dyn VaultStorage),
+        ] {
+            let a = storage
+                .file_identity(&base.join("a"))
+                .unwrap_or_else(|error| panic!("{which}: {error}"))
+                .unwrap_or_else(|| panic!("{which}: nessuna identità"));
+            let b = storage.file_identity(&base.join("b")).unwrap().unwrap();
+            assert_ne!(a, b, "{which}");
+            assert_eq!(
+                storage.file_identity(&base.join("a")).unwrap(),
+                Some(a),
+                "{which}"
+            );
+            assert!(
+                !storage.same_file(&base.join("a"), &base.join("b")),
+                "{which}"
+            );
+        }
+    }
+
+    // Lo spazio per-documento di una nota è una cartella, e la migrazione lo
+    // sposta con `rename_no_replace`: ogni supporto deve saperlo fare, e
+    // rifiutare una destinazione presa senza toccare nessuna delle due. Su
+    // Windows il supporto radicato apriva la sorgente come file soltanto, e lo
+    // spazio restava a metà strada, dove la raccolta lo cancellava.
+    #[test]
+    fn rename_no_replace_moves_a_folder_and_refuses_a_taken_name() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = Utf8Path::from_path(temp.path()).unwrap();
+        for which in ["fs", "rooted", "mem"] {
+            let root = base.join(which);
+            std::fs::create_dir(&root).unwrap();
+            let storage: Box<dyn VaultStorage> = match which {
+                "fs" => Box::new(FsStorage),
+                "rooted" => Box::new(rooted::RootedFsStorage::open(&root).unwrap()),
+                _ => Box::new(MemStorage::new()),
+            };
+            let aside = root.join("doc/a.md.in-progress");
+            let moved = root.join("doc/b.md");
+            let taken = root.join("doc/c.md");
+            storage.write(&aside.join("annotazione"), b"a").unwrap();
+            storage.write(&taken.join("annotazione"), b"c").unwrap();
+
+            storage
+                .rename_no_replace(&aside, &moved)
+                .unwrap_or_else(|error| panic!("{which}: {error}"));
+            assert_eq!(
+                storage.read(&moved.join("annotazione")).unwrap(),
+                b"a",
+                "{which}"
+            );
+            assert_eq!(
+                storage.stat(&aside).unwrap_err().kind(),
+                io::ErrorKind::NotFound,
+                "{which}"
+            );
+
+            assert_eq!(
+                storage
+                    .rename_no_replace(&moved, &taken)
+                    .unwrap_err()
+                    .kind(),
+                io::ErrorKind::AlreadyExists,
+                "{which}"
+            );
+            assert_eq!(
+                storage.read(&moved.join("annotazione")).unwrap(),
+                b"a",
+                "{which}"
+            );
+            assert_eq!(
+                storage.read(&taken.join("annotazione")).unwrap(),
+                b"c",
+                "{which}"
+            );
         }
     }
 

@@ -44,7 +44,8 @@ fn rename_no_replace_windows(
     };
     use windows_sys::Win32::Foundation::RtlNtStatusToDosError;
     use windows_sys::Win32::Storage::FileSystem::{
-        FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE,
     };
     use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 
@@ -52,7 +53,11 @@ fn rename_no_replace_windows(
     options
         .read(true)
         .access_mode(FILE_GENERIC_READ | windows_sys::Win32::Storage::FileSystem::DELETE)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        // Anche le cartelle si spostano (lo spazio per-documento di una nota):
+        // senza questo flag CreateFileAtW apre con FILE_NON_DIRECTORY_FILE e
+        // una cartella risponde «accesso negato».
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
     let source = source_dir.open_with(from, &options)?;
     let name: Vec<u16> = destination_name.as_os_str().encode_wide().collect();
     let name_bytes = std::mem::size_of_val(name.as_slice());
@@ -202,9 +207,13 @@ impl RootedFsStorage {
             use std::mem::MaybeUninit;
             use std::os::windows::io::AsRawHandle;
             use windows_sys::Win32::Storage::FileSystem::{
-                GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+                GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS,
             };
-            let file = self.dir.open(self.rel(path)?)?;
+            // Anche una cartella ha un'identità (lo spazio per-documento che
+            // cambia solo le maiuscole): senza il flag si apre solo un file.
+            let mut options = OpenOptions::new();
+            options.read(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+            let file = self.dir.open_with(self.rel(path)?, &options)?;
             let mut info = MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
             // SAFETY: l'handle resta vivo e il puntatore indica storage valido.
             let ok =
