@@ -221,6 +221,11 @@ pub struct AckResponse {
     pub removed: usize,
 }
 
+/// Durata massima di un invito (30 giorni).
+pub const MAX_INVITE_TTL_MS: u64 = 30 * 24 * 3600 * 1000;
+/// Inviti pendenti per risorsa.
+pub const MAX_PENDING_INVITES: usize = 64;
+
 /// Cap on ops returned by one pull; a continuation offset advances the page
 /// while the snapshot vector is unchanged.
 pub const PULL_MAX_OPS: usize = 5_000;
@@ -543,6 +548,19 @@ fn authorize(
                 "vault has no recoverable owner grant",
             ));
         }
+        // Ogni vault rivendicato resta in `shares.json`, letto a ogni
+        // richiesta, e ha la propria quota di byte: senza tetto per account
+        // uno solo li moltiplicherebbe a piacere.
+        let owned = shares
+            .grants
+            .iter()
+            .filter(|(owned, acl)| {
+                owned.starts_with("vault:") && acl.role_of(account) == Some(Role::Owner)
+            })
+            .count();
+        if owned >= usize::from(state.config.quotas.max_vaults) {
+            return Err(HttpResponse::err(413, "vault quota exceeded"));
+        }
         let mut grant = ShareAcl::new(resource);
         grant.grant(account, Role::Owner);
         shares.grants.insert(resource.to_string(), grant.clone());
@@ -564,22 +582,22 @@ fn step_up_mfa(
     account_id: &str,
     code: Option<&str>,
 ) -> Result<(), HttpResponse> {
-    // Split dei borrow: il record TOTP è clonato dentro uno scope, così
-    // `check_totp` (che prende `&mut logins` + `&mut record` locale) non
-    // compete con `state.totps` sullo stesso `&mut state`.
-    let mut record = match state.totps.get(account_id) {
-        None => return Ok(()),
-        Some(record) => record.clone(),
+    // Il record TOTP è una copia: `check_totp` lo aggiorna in locale, e il
+    // contatore usato torna nell'account (persistito) prima di concedere.
+    let Some(mut record) = state.accounts.totp(account_id).active else {
+        return Ok(());
     };
     let code = code
         .filter(|c| !c.trim().is_empty())
         .ok_or_else(|| HttpResponse::err(401, "mfa required"))?;
-    let key = format!("sync-stepup:{account_id}");
-    match state.logins.check_totp(&mut record, &key, code) {
-        Ok(true) => {
-            state.totps.insert(account_id.to_string(), record);
-            Ok(())
-        }
+    match state
+        .totp_attempts
+        .check_totp(&mut record, account_id, code)
+    {
+        Ok(true) => state
+            .accounts
+            .update_totp(account_id, |totp| totp.active = Some(record))
+            .map_err(|e| HttpResponse::err(500, &e)),
         Ok(false) => Err(HttpResponse::err(401, "bad totp")),
         Err(e) => Err(HttpResponse::err(429, &e)),
     }
@@ -1280,16 +1298,17 @@ fn handle_push(state: &mut ServiceState, auth: Option<&str>, body: &[u8]) -> Htt
         let batch_bytes = lines
             .iter()
             .fold(0u64, |sum, line| sum.saturating_add(line.len() as u64 + 1));
-        let stored_bytes = folded
-            .attachments
-            .values()
-            .copied()
-            .fold(0u64, u64::saturating_add)
-            .saturating_add(queue::queue_bytes(&dir, &req.replica_id));
-        if state.config.quotas.max_vault_bytes > 0
-            && stored_bytes.saturating_add(batch_bytes) > state.config.quotas.max_vault_bytes
-        {
-            return HttpResponse::err(413, "vault quota exceeded");
+        // The quota measures what the vault holds: the version chain (the
+        // fold above already added this batch), every replica queue and the
+        // batch about to join one. Old history yields first; what is left
+        // is refused before anything is written.
+        let budget = state.config.quotas.max_vault_bytes;
+        if budget > 0 {
+            let queued = queue::vault_queue_bytes(&dir).saturating_add(batch_bytes);
+            let stored = versions::fit_history(&mut folded, budget.saturating_sub(queued));
+            if stored.saturating_add(queued) > budget {
+                return HttpResponse::err(413, "vault quota exceeded");
+            }
         }
         if let Err(e) = queue::append_lines(&dir, &req.replica_id, &lines) {
             match e {
@@ -1900,6 +1919,23 @@ fn handle_invite(state: &mut ServiceState, auth: Option<&str>, body: &[u8]) -> H
     let vault = resource.strip_prefix("vault:").unwrap_or("");
     let key_epoch = shares.key_epochs.get(vault).copied().unwrap_or(0);
     let ttl = req.ttl_ms.unwrap_or(7 * 24 * 3600 * 1000);
+    if ttl == 0 || ttl > MAX_INVITE_TTL_MS {
+        return HttpResponse::err(400, "invite ttl out of range");
+    }
+    // `shares.json` si legge a ogni richiesta: gli inviti usati o scaduti
+    // escono, quelli pendenti hanno un tetto per risorsa.
+    let now = schema::now_ms();
+    shares
+        .invites
+        .retain(|stored| !stored.invite.accepted && stored.invite.expires_ms >= now);
+    let pending = shares
+        .invites
+        .iter()
+        .filter(|stored| stored.invite.resource == resource)
+        .count();
+    if pending >= MAX_PENDING_INVITES {
+        return HttpResponse::err(429, "too many pending invites");
+    }
     let invite = match acl::new_invite(&resource, req.role, ttl) {
         Ok(i) => i,
         Err(e) => return HttpResponse::err(500, &e),
@@ -2019,7 +2055,16 @@ fn handle_revoke(state: &mut ServiceState, auth: Option<&str>, body: &[u8]) -> H
         Err(e) => return HttpResponse::err(500, &e),
     };
     merge_grants(state, &shares);
-    state.acl_mut(&resource).revoke(&req.account_id);
+    let live = state.acl_mut(&resource);
+    match acl::check_revoke(live, &account, &req.account_id) {
+        Ok(()) => live.revoke(&req.account_id),
+        Err(acl::RevokeDenied::LastOwner) => {
+            return HttpResponse::err(409, "cannot revoke the last owner")
+        }
+        Err(acl::RevokeDenied::Outranked) => {
+            return HttpResponse::err(403, "forbidden: cannot revoke an equal or higher role")
+        }
+    }
     for (res, live) in &state.acls {
         shares.grants.insert(res.clone(), live.clone());
     }
@@ -2851,5 +2896,54 @@ mod authenticated_version_tests {
         assert!(!versions::state_path(&root).exists());
         assert!(root.join(LEGACY_STATE_ASIDE).exists());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn history_yields_to_the_quota_but_never_what_it_still_serves() {
+        let mut folded = SyncState::default();
+        let mut count = 0;
+        let mut put = |folded: &mut SyncState, kind: OpKind, doc: &str| {
+            count += 1;
+            let op = sealed_op(kind, doc, count, &[b'x'; 512]);
+            if op.kind.is_delete() {
+                move_to_trash(folded, doc, op.vv.clone(), &op.replica_id, op.ts_ms);
+            }
+            versions::push_version(folded, &op, doc);
+        };
+        put(&mut folded, OpKind::Create, "notes/plain.md");
+        for _ in 0..3 {
+            put(&mut folded, OpKind::Update, "notes/plain.md");
+        }
+        for _ in 0..3 {
+            put(&mut folded, OpKind::Update, "notes/conflict.md");
+        }
+        put(&mut folded, OpKind::Create, "notes/trashed.md");
+        put(&mut folded, OpKind::Update, "notes/trashed.md");
+        put(&mut folded, OpKind::Delete, "notes/trashed.md");
+        folded.conflicts.push(SyncConflict {
+            doc_id: "notes/conflict.md".to_string(),
+            reason: "concurrent edit".to_string(),
+            replicas: vec!["replica-a".to_string(), "replica-b".to_string()],
+            ts_ms: 1,
+        });
+        let chain = |folded: &SyncState, doc: &str| -> Vec<u64> {
+            folded.versions[doc].iter().map(|v| v.version).collect()
+        };
+        let total = versions::stored_bytes(&folded);
+        assert_eq!(versions::fit_history(&mut folded, total), total);
+        let one = folded.versions["notes/plain.md"][0].ciphertext_b64.len() as u64
+            + folded.versions["notes/plain.md"][0].nonce_b64.len() as u64;
+        // The oldest history goes first, and only as much as needed.
+        assert_eq!(versions::fit_history(&mut folded, total - 1), total - one);
+        assert_eq!(chain(&folded, "notes/plain.md"), vec![2, 3, 4]);
+        assert_eq!(chain(&folded, "notes/trashed.md"), vec![1, 2, 3]);
+        // Nothing left to yield: the latest version, an open conflict's
+        // chain and the version the trash restores stay, over budget.
+        let left = versions::fit_history(&mut folded, 0);
+        assert_eq!(left, versions::stored_bytes(&folded));
+        assert!(left > 0);
+        assert_eq!(chain(&folded, "notes/plain.md"), vec![4]);
+        assert_eq!(chain(&folded, "notes/conflict.md"), vec![1, 2, 3]);
+        assert_eq!(chain(&folded, "notes/trashed.md"), vec![2, 3]);
     }
 }

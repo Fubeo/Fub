@@ -671,6 +671,209 @@ fn revocation_blocks_future_pushes() {
     assert!(p.ops.iter().any(|o| o.doc_id == "notes/guest.md"));
 }
 
+fn member(state: &mut ServiceState, name: &str) -> (String, String) {
+    let id = state
+        .accounts
+        .create_account(name, "correct-horse-99")
+        .unwrap();
+    let token = state.accounts.issue_session_token(&id).unwrap();
+    (id, format!("Bearer {token}"))
+}
+
+fn call(
+    state: &mut ServiceState,
+    path: &str,
+    auth: &str,
+    body: serde_json::Value,
+) -> (u16, serde_json::Value) {
+    let resp = sync::handle(
+        state,
+        "POST",
+        path,
+        Some(auth),
+        &serde_json::to_vec(&body).unwrap(),
+    );
+    let value = serde_json::from_slice(&resp.body).unwrap_or_default();
+    (resp.status, value)
+}
+
+fn join(state: &mut ServiceState, owner: &str, guest: &str, role: &str) {
+    let (status, invite) = call(
+        state,
+        "/v1/sync/invite",
+        owner,
+        serde_json::json!({ "vault_id": VAULT, "role": role }),
+    );
+    assert_eq!(status, 201, "{invite}");
+    let token = invite["token_b64"].clone();
+    let (status, body) = call(
+        state,
+        "/v1/sync/invite/accept",
+        guest,
+        serde_json::json!({ "token_b64": token }),
+    );
+    assert_eq!(status, 200, "{body}");
+}
+
+#[test]
+fn an_admin_cannot_revoke_the_owner_or_a_peer() {
+    let dir = temp_data_dir("revoke-rank");
+    let mut state = open_state(&dir);
+    let (owner_id, owner) = member(&mut state, "rank-owner");
+    let (admin_id, admin) = member(&mut state, "rank-admin");
+    let (peer_id, peer) = member(&mut state, "rank-peer");
+    let (writer_id, writer) = member(&mut state, "rank-writer");
+    let mut a = Replica::new("rank");
+    let op = a.op("notes/rank.md", OpKind::Create, "claim");
+    push(&mut state, &owner, &a.id, &[op]);
+    join(&mut state, &owner, &admin, "admin");
+    join(&mut state, &owner, &peer, "admin");
+    join(&mut state, &admin, &writer, "writer");
+    let revoke = |account: &str| serde_json::json!({ "vault_id": VAULT, "account_id": account });
+
+    // L'ultimo Owner resta: né un Admin né l'Owner stesso lo tolgono.
+    assert_eq!(
+        call(&mut state, "/v1/sync/revoke", &admin, revoke(&owner_id)).0,
+        409
+    );
+    assert_eq!(
+        call(&mut state, "/v1/sync/revoke", &owner, revoke(&owner_id)).0,
+        409
+    );
+    // Un Admin non toglie un altro Admin, ma toglie un Writer e sé stesso.
+    assert_eq!(
+        call(&mut state, "/v1/sync/revoke", &admin, revoke(&peer_id)).0,
+        403
+    );
+    assert_eq!(
+        call(&mut state, "/v1/sync/revoke", &admin, revoke(&writer_id)).0,
+        200
+    );
+    assert_eq!(
+        call(&mut state, "/v1/sync/revoke", &admin, revoke(&admin_id)).0,
+        200
+    );
+    // L'Owner toglie chiunque altro.
+    assert_eq!(
+        call(&mut state, "/v1/sync/revoke", &owner, revoke(&peer_id)).0,
+        200
+    );
+    let p = pull(&mut state, &owner, "replica-owner", &BTreeMap::new());
+    assert!(p.ops.iter().any(|o| o.doc_id == "notes/rank.md"));
+}
+
+#[test]
+fn pending_invites_are_bounded() {
+    let dir = temp_data_dir("invite-bound");
+    let mut state = open_state(&dir);
+    let owner = auth_for(&mut state, "bound-owner");
+    let invite = |ttl: serde_json::Value| serde_json::json!({ "vault_id": VAULT, "role": "reader", "ttl_ms": ttl });
+    for ttl in [serde_json::json!(0), serde_json::json!(u64::MAX)] {
+        assert_eq!(
+            call(&mut state, "/v1/sync/invite", &owner, invite(ttl)).0,
+            400
+        );
+    }
+    for _ in 0..sync::MAX_PENDING_INVITES {
+        assert_eq!(
+            call(&mut state, "/v1/sync/invite", &owner, invite(60_000.into())).0,
+            201
+        );
+    }
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &owner, invite(60_000.into())).0,
+        429
+    );
+    // Un invito accettato libera il suo posto.
+    let (_, guest) = member(&mut state, "bound-guest");
+    let shares: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(fub_services::schema::sync_dir(&dir).join("shares.json")).unwrap(),
+    )
+    .unwrap();
+    let token = shares["invites"][0]["invite"]["token_b64"].clone();
+    let (status, body) = call(
+        &mut state,
+        "/v1/sync/invite/accept",
+        &guest,
+        serde_json::json!({ "token_b64": token }),
+    );
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &owner, invite(60_000.into())).0,
+        201
+    );
+}
+
+/// Lo step-up della condivisione legge il secondo fattore persistito: dopo
+/// un riavvio un invito chiede ancora il codice, e un codice già usato non si
+/// rigioca.
+#[test]
+fn invite_step_up_survives_a_restart() {
+    let dir = temp_data_dir("step-up");
+    let mut state = open_state(&dir);
+    let (id, owner) = member(&mut state, "step-owner");
+    let secret = fub_services::mfa::generate_secret().unwrap().secret_b64;
+    state
+        .accounts
+        .update_totp(&id, |totp| {
+            totp.active = Some(fub_services::mfa::TotpRecord {
+                secret_b64: secret.clone(),
+                last_counter: None,
+            })
+        })
+        .unwrap();
+    let invite = |code: Option<&str>| serde_json::json!({ "vault_id": VAULT, "role": "reader", "code": code });
+
+    let mut state = open_state(&dir);
+    let (status, body) = call(&mut state, "/v1/sync/invite", &owner, invite(None));
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (401, Some("mfa required")),
+        "{body}"
+    );
+    let code = fub_services::mfa::totp_code(&secret, fub_services::schema::now_ms()).unwrap();
+    let (status, body) = call(&mut state, "/v1/sync/invite", &owner, invite(Some(&code)));
+    assert_eq!(status, 201, "{body}");
+
+    let mut state = open_state(&dir);
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &owner, invite(Some(&code))).0,
+        401,
+        "il codice usato resta usato dopo il riavvio"
+    );
+}
+
+#[test]
+fn an_account_owns_at_most_max_vaults() {
+    let dir = temp_data_dir("vault-quota");
+    let mut state = open_state(&dir);
+    state.config.quotas.max_vaults = 2;
+    let greedy = auth_for(&mut state, "greedy");
+    let other = auth_for(&mut state, "other");
+    let claim = |vault: &str| serde_json::json!({ "vault_id": vault, "role": "reader" });
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &greedy, claim("v1")).0,
+        201
+    );
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &greedy, claim("v2")).0,
+        201
+    );
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &greedy, claim("v3")).0,
+        413
+    );
+    // I vault già suoi restano usabili, e il tetto è per account.
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &greedy, claim("v1")).0,
+        201
+    );
+    assert_eq!(
+        call(&mut state, "/v1/sync/invite", &other, claim("v3")).0,
+        201
+    );
+}
+
 #[test]
 fn stale_key_epoch_holds_never_applies() {
     // Epoch 1 establishes the vault record; an epoch-0 replay is held
@@ -1447,4 +1650,46 @@ fn status_rows_are_sourced_from_authenticated_versions_and_wal_does_not_expire()
         1,
         "unacked authority cannot expire by wall clock"
     );
+}
+
+#[test]
+fn the_vault_quota_counts_history_and_every_replica_queue() {
+    let dir = temp_data_dir("vault-quota");
+    let mut state = open_state(&dir);
+    state.config.quotas.max_vault_bytes = 64 * 1024;
+    let auth = auth_for(&mut state, "quota-user");
+    let body = "x".repeat(4 * 1024);
+    let sync_dir = vault_sync_dir(&dir);
+    // Una nota riscritta molte volte: la storia vecchia cede, l'ultima resta.
+    let mut a = Replica::new("a");
+    let mut last = String::new();
+    for round in 0..64 {
+        let op = a.op("notes/a.md", OpKind::Update, &format!("{round}{body}"));
+        last = op.ciphertext_b64.clone();
+        let id = a.id.clone();
+        let resp = push(&mut state, &auth, &id, &[op]);
+        ack(&mut state, &auth, &id, &resp.ack);
+    }
+    let folded = sync::versions::load(&sync_dir).unwrap();
+    assert!(sync::versions::stored_bytes(&folded) <= 64 * 1024);
+    let chain = &folded.versions["notes/a.md"];
+    assert!(chain.len() < 64);
+    assert_eq!(chain.last().unwrap().ciphertext_b64, last);
+    // Repliche inventate che non fanno ack: ognuna aveva la propria quota.
+    let refused = (0..64).any(|n| {
+        let mut spam = Replica::new(&format!("spam{n}"));
+        let op = spam.op(&format!("notes/spam{n}.md"), OpKind::Update, &body);
+        let resp = push_raw(&mut state, &auth, &spam.id, &[op]);
+        assert!(matches!(resp.status, 200 | 413), "{}", resp.status);
+        resp.status == 413
+    });
+    assert!(refused, "the quota never refused a push");
+    let folded = sync::versions::load(&sync_dir).unwrap();
+    let held = sync::versions::stored_bytes(&folded) + sync::queue::vault_queue_bytes(&sync_dir);
+    assert!(held <= 64 * 1024, "{held}");
+    assert_eq!(
+        folded.versions["notes/a.md"].last().unwrap().ciphertext_b64,
+        last
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }

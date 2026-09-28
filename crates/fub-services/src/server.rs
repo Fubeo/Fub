@@ -50,7 +50,8 @@ impl HttpResponse {
         Self::json(status, &serde_json::json!({ "error": code }))
     }
 
-    /// Testo di stato HTTP per lo status numerico.
+    /// Testo di stato HTTP per lo status numerico. Uno status senza testo
+    /// noto ne riceve uno vuoto, che HTTP/1.1 ammette, mai "OK".
     pub fn status_text(&self) -> &'static str {
         match self.status {
             200 => "OK",
@@ -61,14 +62,18 @@ impl HttpResponse {
             404 => "Not Found",
             408 => "Request Timeout",
             409 => "Conflict",
+            410 => "Gone",
+            413 => "Content Too Large",
             414 => "Request-URI Too Long",
             417 => "Expectation Failed",
             422 => "Unprocessable Entity",
             429 => "Too Many Requests",
             431 => "Request Header Fields Too Large",
             500 => "Internal Server Error",
+            501 => "Not Implemented",
             503 => "Service Unavailable",
-            _ => "OK",
+            507 => "Insufficient Storage",
+            _ => "",
         }
     }
 }
@@ -78,12 +83,15 @@ pub struct ServiceState {
     pub data_dir: PathBuf,
     pub config: ServicesConfig,
     pub accounts: AccountStore,
-    /// Rate limiting login (chiave `account`).
+    /// Rate limiting login (chiave: il nome dato al login).
     pub logins: crate::mfa::LoginRateLimit,
+    /// Rate limiting dei codici TOTP (chiave: l'`account_id`). È un limite a
+    /// parte perché la chiave del login la sceglie chi chiama: nella stessa
+    /// mappa, login falliti col nome giusto esaurirebbero i tentativi TOTP di
+    /// un altro account.
+    pub totp_attempts: crate::mfa::LoginRateLimit,
     /// ACL per risorsa (`vault:<id>`, `site:<id>`).
     pub acls: BTreeMap<String, crate::acl::ShareAcl>,
-    /// TOTP per account (segreti mai nei log).
-    pub totps: BTreeMap<String, crate::mfa::TotpRecord>,
 }
 
 impl ServiceState {
@@ -106,8 +114,8 @@ impl ServiceState {
             config,
             accounts,
             logins: crate::mfa::LoginRateLimit::new(),
+            totp_attempts: crate::mfa::LoginRateLimit::new(),
             acls: BTreeMap::new(),
-            totps: BTreeMap::new(),
         })
     }
 
