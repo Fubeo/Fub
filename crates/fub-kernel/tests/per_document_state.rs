@@ -19,8 +19,10 @@ use fub_abi::format::{
 };
 use fub_abi::model::{DocId, DocumentModel};
 use fub_abi::rules::doc_data;
+use fub_abi::settings::SettingValue;
+use fub_abi::traits::PluginManifest;
 use fub_abi::FormatProvider;
-use fub_kernel::{data_root, FormatRegistry, Workspace};
+use fub_kernel::{data_root, FormatRegistry, Trust, Workspace};
 use fub_testkit::restore_document;
 
 /// Un provider che non legge niente: qui i documenti servono a esistere, non a
@@ -394,6 +396,164 @@ fn an_unreadable_trash_collects_nothing() {
         read_data_item(&root, OFF, &rel).as_deref(),
         Some(&b"dato"[..]),
         "la raccolta ha preso un cestino illeggibile per un cestino vuoto"
+    );
+}
+
+/// Il sidecar dell'unica voce del cestino, e la nota cestinata da una
+/// cartella che il nome da solo non ricorda.
+fn trashed_in_a_folder(root: &Utf8PathBuf, ws: &mut Workspace) -> (String, std::path::PathBuf) {
+    let doc = notes(ws, "Diario/Idea.md", "vado nel cestino");
+    let rel = doc_data::path(&doc, "x");
+    write_data_item(root, OFF, &rel, b"dato");
+    ws.delete_document(&doc).expect("cestina");
+    let sidecars: Vec<_> = std::fs::read_dir(root.join(".fub/data/trash"))
+        .expect("i sidecar del cestino")
+        .map(|entry| entry.expect("voce").path())
+        .collect();
+    assert_eq!(sidecars.len(), 1, "{sidecars:?}");
+    (rel, sidecars.into_iter().next().unwrap())
+}
+
+/// **Un sidecar che non si legge non autorizza a indovinare.** Senza il
+/// sidecar la voce del cestino degrada al nome nella radice — `Idea.md` — e
+/// per mostrare una riga va bene; ma la raccolta ci contava per sapere quali
+/// note sono ancora recuperabili, e toglieva i dati di `Diario/Idea.md`.
+#[cfg(unix)]
+#[test]
+fn an_unreadable_trash_sidecar_collects_nothing() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_g, root, mut ws) = vault();
+    let (rel, sidecar) = trashed_in_a_folder(&root, &mut ws);
+    let set = |mode| {
+        std::fs::set_permissions(&sidecar, std::fs::Permissions::from_mode(mode))
+            .expect("permessi del sidecar")
+    };
+    set(0o000);
+    if std::fs::read(&sidecar).is_ok() {
+        // Chi gira da root legge comunque: il guasto non si riproduce.
+        set(0o644);
+        return;
+    }
+
+    let reopened = ws.reindex();
+    set(0o644);
+    reopened.expect("riapertura col sidecar illeggibile");
+    assert_eq!(
+        read_data_item(&root, OFF, &rel).as_deref(),
+        Some(&b"dato"[..]),
+        "la raccolta ha indovinato l'origine di una nota cestinata"
+    );
+}
+
+/// **Nemmeno il ripristino indovina.** Con il sidecar illeggibile la voce
+/// risultava `Idea.md` nella radice, e il ripristino ce la rimetteva: la nota
+/// usciva dal cestino fuori da `Diario/`, e i suoi dati — intestati a
+/// `Diario/Idea.md`, che nessuna rinomina aveva spostato — restavano di una
+/// nota che non c'era più, pronti per la raccolta. Un guasto del supporto
+/// ferma l'elenco e il ripristino; tornato leggibile, la nota torna a casa.
+#[cfg(unix)]
+#[test]
+fn an_unreadable_trash_sidecar_stops_the_restore() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_g, root, mut ws) = vault();
+    let (rel, sidecar) = trashed_in_a_folder(&root, &mut ws);
+    let trashed = ws.list_trash().expect("il cestino")[0].id.clone();
+    let set = |mode| {
+        std::fs::set_permissions(&sidecar, std::fs::Permissions::from_mode(mode))
+            .expect("permessi del sidecar")
+    };
+    set(0o000);
+    if std::fs::read(&sidecar).is_ok() {
+        // Chi gira da root legge comunque: il guasto non si riproduce.
+        set(0o644);
+        return;
+    }
+
+    let listed = ws.list_trash();
+    let restored = restore_document(&mut ws, &trashed, None);
+    set(0o644);
+    assert!(
+        listed.is_err(),
+        "l'elenco ha indovinato l'origine: {listed:?}"
+    );
+    assert!(
+        restored.is_err(),
+        "il ripristino ha indovinato l'origine: {restored:?}"
+    );
+    assert!(
+        !root.join("Idea.md").exists(),
+        "la nota è tornata in radice"
+    );
+    assert!(
+        root.join(trashed.as_str()).exists(),
+        "la nota è uscita dal cestino"
+    );
+
+    let returned = restore_document(&mut ws, &trashed, None).expect("ripristino");
+    assert_eq!(returned, DocId::new("Diario/Idea.md"));
+    assert_eq!(
+        read_data_item(&root, OFF, &rel).as_deref(),
+        Some(&b"dato"[..]),
+        "i dati non sono tornati con la nota"
+    );
+}
+
+/// **Una nota esclusa dalle impostazioni non è sparita.** Aggiungere una
+/// cartella a `files.excluded-folders` la toglie dall'albero e dagli indici, e
+/// basta: toglierla di nuovo dall'elenco la rimette com'era. Ma la raccolta
+/// guardava soltanto l'anagrafe, e alla riapertura cancellava lo spazio
+/// per-documento di ogni nota della cartella — l'unica mossa della catena che
+/// l'impostazione non sa disfare.
+#[test]
+fn an_excluded_folder_keeps_the_space_of_its_notes() {
+    let (_g, root, mut ws) = vault();
+    let doc = notes(&mut ws, "Archivio/Idea.md", "resto sul disco");
+    let rel = doc_data::path(&doc, "x");
+    write_data_item(&root, OFF, &rel, b"dato");
+
+    // Le chiavi dell'esclusione le dichiara il montaggio dell'host; qui le
+    // dichiara un manifest di core, come farebbe lui.
+    ws.register_plugin(
+        PluginManifest::core("fub.core", "Fub").configuring(fub_kernel::ignore::ignore_settings()),
+        Trust::Core,
+    )
+    .expect("le impostazioni dell'esclusione");
+    ws.set_setting(
+        fub_kernel::ignore::EXCLUDED_FOLDERS,
+        SettingValue::List(vec!["Archivio".into()]),
+    )
+    .expect("esclusione");
+    ws.reindex().expect("riapertura con la cartella esclusa");
+    assert!(
+        !ws.documents().contains(&doc),
+        "la cartella esclusa è ancora nel vault"
+    );
+    assert_eq!(
+        read_data_item(&root, OFF, &rel).as_deref(),
+        Some(&b"dato"[..]),
+        "la raccolta ha preso una nota esclusa per una nota sparita"
+    );
+}
+
+/// Lo stesso per un sidecar scritto da una versione più nuova di Fub (un
+/// vault sincronizzato fra due macchine): questa copia non sa leggerlo, e
+/// non sapere non è sapere che la nota non c'è.
+#[test]
+fn a_trash_sidecar_from_a_newer_version_collects_nothing() {
+    let (_g, root, mut ws) = vault();
+    let (rel, sidecar) = trashed_in_a_folder(&root, &mut ws);
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&sidecar).unwrap()).unwrap();
+    json["v"] = serde_json::json!(99);
+    std::fs::write(&sidecar, serde_json::to_vec(&json).unwrap()).unwrap();
+
+    ws.reindex().expect("riapertura col sidecar più nuovo");
+    assert_eq!(
+        read_data_item(&root, OFF, &rel).as_deref(),
+        Some(&b"dato"[..]),
+        "la raccolta ha preso un sidecar sconosciuto per un sidecar assente"
     );
 }
 

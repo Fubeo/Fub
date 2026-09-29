@@ -13086,6 +13086,12 @@ impl Workspace {
         if roots.is_empty() {
             return Ok(0);
         }
+        // Un'anagrafe che non si è letta non dice cosa c'era ieri: il
+        // ricongiungimento non ha visto le rinomine fatte ad app chiusa, e chi
+        // raccogliesse ora toglierebbe i dati di note che hanno cambiato nome.
+        if let Some(fault) = self.entry_store.unread_fault() {
+            return Err(fault);
+        }
         let _phase = tracing::info_span!(target: "fub.apertura", "collect_doc_data").entered();
         // Un cestino illeggibile ferma la raccolta: preso per vuoto, toglieva
         // i dati di ogni nota cestinata, che è ancora recuperabile.
@@ -13101,26 +13107,38 @@ impl Workspace {
         // essi gira quando quel dubbio non è più in vista.
         let suspended = &self.suspended_from_rejoin;
         let storage = Arc::clone(self.docs.vault.storage());
+        // **L'anagrafe dice cosa partecipa al vault, non cosa c'è sul disco.**
+        // Una nota di una cartella aggiunta a `files.excluded-folders`, o un
+        // dotfile quando i nascosti tornano nascosti, esce dall'anagrafe ma
+        // resta dov'era: togliere l'impostazione la rimette com'era, e la
+        // raccolta era l'unica mossa della catena che non si disfaceva. Si
+        // chiede quindi al disco, e soltanto per chi è già candidato: un file
+        // che c'è non è sparito, e un `stat` che fallisce per altro che
+        // l'assenza non dice che sia sparito.
+        let on_disk = |doc: &DocId| {
+            self.docs
+                .vault
+                .path_for(doc)
+                .is_ok_and(|path| !matches!(crate::error::optional(storage.stat(&path)), Ok(None)))
+        };
         crate::docdata::collect(storage.as_ref(), &roots, &|doc: &DocId| {
             metas.contains_key(doc)
                 || entries.contains_key(doc)
                 || trashed.contains(doc)
                 || suspended.contains(doc)
+                || on_disk(doc)
         })
     }
 
     /// I documenti da cui il cestino è passato: ciò che sta lì dentro **non è
     /// sparito**, è recuperabile.
     ///
-    /// Un cestino che non si elenca non è un cestino vuoto, e l'errore risale:
-    /// chi ne ricava una cancellazione deve potersi fermare.
+    /// Un cestino che non si elenca non è un cestino vuoto, e un sidecar che
+    /// non si legge non è un sidecar assente: l'errore risale, perché chi ne
+    /// ricava una cancellazione deve potersi fermare
+    /// ([`Vault::trash_originals`](crate::vault::Vault::trash_originals)).
     fn trashed_originals(&self) -> Result<std::collections::HashSet<DocId>> {
-        Ok(self
-            .docs
-            .list_trash()?
-            .into_iter()
-            .map(|and| and.original)
-            .collect())
+        Ok(self.docs.vault.trash_originals()?.into_iter().collect())
     }
 
     /// **Riconosce le rinomine che non ha visto nessuno** (§23.1), e restituisce
