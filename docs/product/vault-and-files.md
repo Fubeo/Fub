@@ -39,6 +39,9 @@ nell'albero, non ferma l'apertura e il log lo annota. Nessun `DocId` lo sa
 nominare, quindi nessun documento del vault può trovarsi lì. Una cartella che
 non si lascia elencare invece ferma l'apertura: senza il suo contenuto l'elenco
 dei documenti sarebbe incompleto, e gli indici poterebbero ciò che non vedono.
+Le cartelle che il sistema scrive nella radice di un disco (`lost+found`,
+`System Volume Information`, `$RECYCLE.BIN`) stanno fra le cartelle escluse di
+serie, quindi un vault nella radice di una chiavetta si apre.
 
 L'anagrafe ricorda i file dell'apertura precedente: da lì Fub riconosce una
 nota rinominata ad app chiusa, per esempio da un client di sync, e le fa
@@ -192,9 +195,11 @@ vale come assente: l'elenco del cestino e il ripristino si fermano con l'errore
 invece di rimettere la nota nella radice.
 
 Finché una nota sta nel cestino, i suoi dati per-documento restano: la raccolta
-degli spazi orfani li conserva. Se il cestino non si elenca, o un sidecar
-presente non si legge o viene da una versione più nuova di Fub, la raccolta si
-ferma invece di indovinare da quale cartella venisse la nota.
+degli spazi orfani li conserva. Se il disco non sa dire se il cestino c'è, se
+il cestino non si elenca, o se un sidecar presente non si legge o viene da una
+versione più nuova di Fub, la raccolta si ferma invece di indovinare da quale
+cartella venisse la nota. Anche l'elenco del cestino risponde con l'errore
+invece di mostrarsi vuoto.
 
 L'impostazione di vault `files.trash` sceglie dove finisce una nota cancellata
 dalla shell. `vault` (default) usa il cestino interno. `system` usa il comando
