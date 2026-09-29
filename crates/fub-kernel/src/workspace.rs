@@ -294,8 +294,26 @@ impl Indexing {
         &self.opening
     }
 
+    /// Fino a [`FEED_BATCH`] voci, e fino a
+    /// [`MAX_DOCUMENT_SOURCE_BYTES`](crate::documents::MAX_DOCUMENT_SOURCE_BYTES)
+    /// di documenti: una fetta tiene in memoria tutte le sorgenti che legge e
+    /// tutti i modelli che parsa finché non si applica, e il parse costa decine
+    /// di volte la sorgente. Dieci note da 30 MB nella stessa fetta portavano
+    /// l'apertura a 3 GB. La dimensione viene dalla scansione, prima di leggere;
+    /// un documento più grande del tetto fa una fetta da solo.
     fn next_slice(&mut self) -> Vec<VaultEntry> {
-        let end = (self.cursor + FEED_BATCH).min(self.from_do.len());
+        let mut end = self.cursor;
+        let mut bytes = 0u64;
+        while end < self.from_do.len() && end - self.cursor < FEED_BATCH {
+            let entry = &self.from_do[end];
+            if entry.kind == EntryKind::Document {
+                bytes = bytes.saturating_add(entry.size);
+                if bytes > crate::documents::MAX_DOCUMENT_SOURCE_BYTES && end > self.cursor {
+                    break;
+                }
+            }
+            end += 1;
+        }
         let slice = self.from_do[self.cursor..end].to_vec();
         self.cursor = end;
         slice
@@ -788,6 +806,7 @@ impl PreparedExplicitRename {
         if !before.is_file() {
             return Err(KernelError::NotFound(snapshot.from.to_string()));
         }
+        crate::documents::within_source_limit(&snapshot.from, before.size)?;
         let identity_before = storage
             .file_identity(&path)
             .map_err(|source| KernelError::Io {
@@ -933,12 +952,12 @@ impl ParsedExplicitRename {
                     path: snapshot.to_path.clone(),
                     source,
                 })?;
-        let bytes = storage
-            .read(&snapshot.to_path)
-            .map_err(|source| KernelError::Io {
+        let current = crate::vault::fingerprint_of(storage.as_ref(), &snapshot.to_path).map_err(
+            |source| KernelError::Io {
                 path: snapshot.to_path.clone(),
                 source,
-            })?;
+            },
+        )?;
         let after = storage
             .stat(&snapshot.to_path)
             .map_err(|source| KernelError::Io {
@@ -956,7 +975,7 @@ impl ParsedExplicitRename {
             || before != after
             || identity_before != identity
             || identity_after != identity
-            || Revision::of_bytes(&bytes) != fingerprint
+            || current != fingerprint
         {
             return Err(KernelError::Stale(snapshot.to.to_string()));
         }
@@ -1212,10 +1231,13 @@ impl PreparedExplicitAssetRename {
                 path: path.clone(),
                 source,
             })?;
-        let bytes = storage.read(&path).map_err(|source| KernelError::Io {
-            path: path.clone(),
-            source,
-        })?;
+        let fingerprint =
+            crate::vault::fingerprint_of(storage.as_ref(), &path).map_err(|source| {
+                KernelError::Io {
+                    path: path.clone(),
+                    source,
+                }
+            })?;
         let after = storage.stat(&path).map_err(|source| KernelError::Io {
             path: path.clone(),
             source,
@@ -1230,7 +1252,6 @@ impl PreparedExplicitAssetRename {
             return Err(KernelError::Stale(snapshot.from.to_string()));
         }
         let identity = identity_after;
-        let fingerprint = Revision::of_bytes(&bytes);
         let durable_rewrites = invoke_prepared_link_rewrites(storage.as_ref(), rewrites)?;
         let same_file = storage.same_file(&snapshot.from_path, &snapshot.to_path);
         if !same_file && storage.exists(&snapshot.to_path) {
@@ -1321,12 +1342,12 @@ impl MovedExplicitAssetRename {
                     path: snapshot.to_path.clone(),
                     source,
                 })?;
-        let bytes = storage
-            .read(&snapshot.to_path)
-            .map_err(|source| KernelError::Io {
+        let current = crate::vault::fingerprint_of(storage.as_ref(), &snapshot.to_path).map_err(
+            |source| KernelError::Io {
                 path: snapshot.to_path.clone(),
                 source,
-            })?;
+            },
+        )?;
         let after = storage
             .stat(&snapshot.to_path)
             .map_err(|source| KernelError::Io {
@@ -1345,7 +1366,7 @@ impl MovedExplicitAssetRename {
             || before != after
             || identity_before != identity
             || identity_after != identity
-            || Revision::of_bytes(&bytes) != fingerprint
+            || current != fingerprint
         {
             return Err(KernelError::Stale(snapshot.to.to_string()));
         }
@@ -1466,14 +1487,16 @@ impl PreparedExternalDocumentRename {
             side_data,
         } = self;
         let state = match storage.stat(&snapshot.to_path) {
-            Ok(before) if before.is_file() => match storage.read(&snapshot.to_path) {
-                Ok(bytes) => match storage.stat(&snapshot.to_path) {
-                    Ok(after) if after.is_file() && before == after => {
-                        let fingerprint = Revision::of_bytes(&bytes);
-                        let source =
-                            match source_kind {
-                                SourceKind::Text => {
-                                    match fub_abi::rules::text_policy::decode(&bytes) {
+            Ok(before) if before.is_file() => {
+                match crate::documents::within_source_limit(&snapshot.to_id, before.size) {
+                    Err(error) => ParsedExternalDocumentState::Failed(error),
+                    Ok(()) => match storage.read(&snapshot.to_path) {
+                        Ok(bytes) => match storage.stat(&snapshot.to_path) {
+                            Ok(after) if after.is_file() && before == after => {
+                                let fingerprint = Revision::of_bytes(&bytes);
+                                let source = match source_kind {
+                                    SourceKind::Text => {
+                                        match fub_abi::rules::text_policy::decode(&bytes) {
                                     Ok(text) => Ok(DocumentSource::Text(text.to_string())),
                                     Err(at) => Err(KernelError::Io {
                                         path: snapshot.to_path.clone(),
@@ -1485,31 +1508,37 @@ impl PreparedExternalDocumentRename {
                                         ),
                                     }),
                                 }
+                                    }
+                                    SourceKind::Bytes => Ok(DocumentSource::Bytes(bytes)),
+                                };
+                                match source.and_then(|source| parser.invoke(source)) {
+                                    Ok(model) => ParsedExternalDocumentState::Ready {
+                                        model: Box::new(model),
+                                        fingerprint,
+                                        stat: after,
+                                    },
+                                    Err(error) => ParsedExternalDocumentState::Failed(error),
                                 }
-                                SourceKind::Bytes => Ok(DocumentSource::Bytes(bytes)),
-                            };
-                        match source.and_then(|source| parser.invoke(source)) {
-                            Ok(model) => ParsedExternalDocumentState::Ready {
-                                model: Box::new(model),
-                                fingerprint,
-                                stat: after,
-                            },
-                            Err(error) => ParsedExternalDocumentState::Failed(error),
+                            }
+                            Ok(_) => ParsedExternalDocumentState::Stale,
+                            Err(error) if sync_path_is_absent(&error) => {
+                                ParsedExternalDocumentState::Stale
+                            }
+                            Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
+                                path: snapshot.to_path.clone(),
+                                source,
+                            }),
+                        },
+                        Err(error) if sync_path_is_absent(&error) => {
+                            ParsedExternalDocumentState::Stale
                         }
-                    }
-                    Ok(_) => ParsedExternalDocumentState::Stale,
-                    Err(error) if sync_path_is_absent(&error) => ParsedExternalDocumentState::Stale,
-                    Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
-                        path: snapshot.to_path.clone(),
-                        source,
-                    }),
-                },
-                Err(error) if sync_path_is_absent(&error) => ParsedExternalDocumentState::Stale,
-                Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
-                    path: snapshot.to_path.clone(),
-                    source,
-                }),
-            },
+                        Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
+                            path: snapshot.to_path.clone(),
+                            source,
+                        }),
+                    },
+                }
+            }
             Ok(_) => ParsedExternalDocumentState::Stale,
             Err(error) if sync_path_is_absent(&error) => ParsedExternalDocumentState::Stale,
             Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
@@ -1686,15 +1715,17 @@ impl PreparedExternalAssetRename {
             fallback,
         } = self;
         let verified = match storage.stat(&snapshot.to_path) {
-            Ok(before) if before.is_file() => match storage.read(&snapshot.to_path) {
-                Ok(bytes) => match storage.stat(&snapshot.to_path) {
-                    Ok(after) if after.is_file() && before == after => {
-                        Some((after, Revision::of_bytes(&bytes)))
-                    }
-                    _ => None,
-                },
-                Err(_) => None,
-            },
+            Ok(before) if before.is_file() => {
+                match crate::vault::fingerprint_of(storage.as_ref(), &snapshot.to_path) {
+                    Ok(fingerprint) => match storage.stat(&snapshot.to_path) {
+                        Ok(after) if after.is_file() && before == after => {
+                            Some((after, fingerprint))
+                        }
+                        _ => None,
+                    },
+                    Err(_) => None,
+                }
+            }
             _ => None,
         };
         match verified {
@@ -1776,8 +1807,8 @@ impl PreparedCatchUp {
                 .and_then(|entry| entry.fingerprint.as_ref())
                 .is_some_and(|fingerprint| {
                     vault
-                        .read_bytes(&file.id)
-                        .is_ok_and(|bytes| fingerprint.matches_bytes(&bytes))
+                        .fingerprint(&file.id)
+                        .is_ok_and(|current| current == *fingerprint)
                 });
             on_disk.insert(file.id.clone());
             if !unchanged {
@@ -1838,6 +1869,9 @@ fn invoke_sync_read(
             })
         }
     };
+    if let Err(error) = crate::documents::within_source_limit(&snapshot.id, before.size) {
+        return ParsedChangeState::Failed(error);
+    }
     let bytes = match storage.read(&snapshot.path) {
         Ok(bytes) => bytes,
         Err(error) if sync_path_is_absent(&error) => return ParsedChangeState::Missing,
@@ -5381,8 +5415,8 @@ impl Workspace {
             let mut source = None;
             match entry.kind {
                 EntryKind::Asset if entry.fingerprint.is_none() => {
-                    match docs.vault.read_bytes(&entry.id) {
-                        Ok(bytes) => entry.fingerprint = Some(Revision::of_bytes(&bytes)),
+                    match docs.vault.fingerprint(&entry.id) {
+                        Ok(revision) => entry.fingerprint = Some(revision),
                         Err(why) => out.discarded.push((entry.id.clone(), why)),
                     }
                 }
@@ -5392,7 +5426,14 @@ impl Workspace {
                             entry.fingerprint = Some(Revision::of_bytes(read.bytes()));
                             source = Some(read);
                         }
-                        Err(why) => out.discarded.push((entry.id.clone(), why)),
+                        Err(why) => {
+                            // Un documento che non si legge come sorgente, troppo
+                            // grande o non UTF-8, resta un file: l'impronta dei
+                            // suoi byte è ciò con cui una rinomina verifica di
+                            // spostare lo stesso file, come per un allegato.
+                            entry.fingerprint = docs.vault.fingerprint(&entry.id).ok();
+                            out.discarded.push((entry.id.clone(), why));
+                        }
                     }
                 }
                 _ => {}
@@ -5931,7 +5972,7 @@ impl Workspace {
 
     /// Sorgente grezza di un documento dal disco.
     pub fn read_source(&self, id: &DocId) -> Result<String> {
-        self.docs.vault.read(id)
+        self.docs.read_text(id)
     }
 
     /// I byte di un documento, senza decodificarli (§21.8).
@@ -6649,7 +6690,7 @@ impl Workspace {
     /// un documento è il file, e una revisione derivata da una cache sarebbe
     /// vera solo finché la cache lo è.
     pub fn document_revision(&self, id: &DocId) -> Result<Revision> {
-        Ok(Revision::of_bytes(&self.read_source_bytes(id)?))
+        self.docs.vault.fingerprint(id)
     }
 
     /// Applica una modifica chirurgica: gli edit della richiesta, tutti o
@@ -7835,10 +7876,9 @@ impl Workspace {
                         and.fingerprint.as_ref().and_then(|fingerprint| {
                             ws.docs
                                 .vault
-                                .read_bytes(id)
+                                .fingerprint(id)
                                 .ok()
-                                .filter(|bytes| fingerprint.matches_bytes(bytes))
-                                .map(|_| fingerprint.clone())
+                                .filter(|current| current == fingerprint)
                         })
                     }
                     // Cambiato: l'impronta di prima descriveva un altro
@@ -13783,5 +13823,77 @@ impl std::ops::Deref for Batch<'_> {
 impl std::ops::DerefMut for Batch<'_> {
     fn deref_mut(&mut self) -> &mut Workspace {
         self.ws
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::documents::MAX_DOCUMENT_SOURCE_BYTES;
+
+    fn entry(name: &str, kind: EntryKind, size: u64) -> VaultEntry {
+        VaultEntry {
+            id: DocId::new(name),
+            kind,
+            size,
+            mtime: 0,
+            fingerprint: None,
+        }
+    }
+
+    fn slices(mut work: Indexing) -> Vec<Vec<String>> {
+        let mut out = Vec::new();
+        while !work.finished() {
+            out.push(
+                work.next_slice()
+                    .into_iter()
+                    .map(|entry| entry.id.to_string())
+                    .collect(),
+            );
+        }
+        out
+    }
+
+    /// **Una fetta non tiene più documenti di quanti il kernel ne legga uno.**
+    ///
+    /// Sorgenti e modelli di una fetta restano in memoria insieme fino
+    /// all'applicazione: le fette si contano in byte di documenti oltre che in
+    /// voci. Gli allegati non pesano, perché la loro impronta si prende a pezzi.
+    #[test]
+    fn a_slice_holds_at_most_the_largest_readable_document() {
+        let half = MAX_DOCUMENT_SOURCE_BYTES / 2;
+        let work = Indexing::new(vec![
+            entry("a.md", EntryKind::Document, half),
+            entry("b.md", EntryKind::Document, half),
+            entry("film.mp4", EntryKind::Asset, 10 * MAX_DOCUMENT_SOURCE_BYTES),
+            entry("c.md", EntryKind::Document, 1),
+            entry(
+                "enorme.md",
+                EntryKind::Document,
+                2 * MAX_DOCUMENT_SOURCE_BYTES,
+            ),
+            entry("d.md", EntryKind::Document, 1),
+        ]);
+        assert_eq!(
+            slices(work),
+            [
+                vec!["a.md", "b.md", "film.mp4"],
+                vec!["c.md"],
+                vec!["enorme.md"],
+                vec!["d.md"],
+            ]
+        );
+    }
+
+    /// Le note piccole riempiono la fetta fino al conto delle voci.
+    #[test]
+    fn small_notes_still_fill_a_slice() {
+        let work = Indexing::new(
+            (0..FEED_BATCH + 1)
+                .map(|n| entry(&format!("{n}.md"), EntryKind::Document, 10_000))
+                .collect(),
+        );
+        let sizes: Vec<usize> = slices(work).iter().map(Vec::len).collect();
+        assert_eq!(sizes, [FEED_BATCH, 1]);
     }
 }
