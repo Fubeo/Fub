@@ -517,8 +517,20 @@ enum ParsedExternalDocumentState {
         fingerprint: Revision,
         stat: crate::storage::Stat,
     },
-    Failed(KernelError),
-    Stale,
+    /// La destinazione non si è potuta leggere come il documento rinominato.
+    Unverified,
+}
+
+impl ParsedExternalDocumentRename {
+    /// Da dove a dove: i due path che il chiamante riconcilia quando
+    /// [`prepare_external_document_rename`](Workspace::prepare_external_document_rename)
+    /// non convalida la rinomina.
+    pub fn paths(&self) -> (Utf8PathBuf, Utf8PathBuf) {
+        (
+            self.snapshot.from_path.clone(),
+            self.snapshot.to_path.clone(),
+        )
+    }
 }
 
 /// Handle owned per spostare i dati autorevoli di una rinomina fuori dal
@@ -1478,6 +1490,12 @@ impl PendingIdentityMigration {
 
 impl PreparedExternalDocumentRename {
     /// Esegue stat-read-stat e parse nella forma dichiarata dal formato.
+    ///
+    /// Qualunque cosa impedisca di convalidarla — destinazione sparita o
+    /// instabile, troppo grande, non UTF-8, rifiutata dal parser — rende la
+    /// rinomina [non convalidata](ParsedExternalDocumentState::Unverified), senza
+    /// diagnosi: chi chiama riconcilia i due path, e il guasto della
+    /// destinazione lo dice quella sincronizzazione, una volta sola.
     pub fn invoke(self) -> ParsedExternalDocumentRename {
         let PreparedExternalDocumentRename {
             snapshot,
@@ -1486,66 +1504,34 @@ impl PreparedExternalDocumentRename {
             source_kind,
             side_data,
         } = self;
-        let state = match storage.stat(&snapshot.to_path) {
-            Ok(before) if before.is_file() => {
-                match crate::documents::within_source_limit(&snapshot.to_id, before.size) {
-                    Err(error) => ParsedExternalDocumentState::Failed(error),
-                    Ok(()) => match storage.read(&snapshot.to_path) {
-                        Ok(bytes) => match storage.stat(&snapshot.to_path) {
-                            Ok(after) if after.is_file() && before == after => {
-                                let fingerprint = Revision::of_bytes(&bytes);
-                                let source = match source_kind {
-                                    SourceKind::Text => {
-                                        match fub_abi::rules::text_policy::decode(&bytes) {
-                                    Ok(text) => Ok(DocumentSource::Text(text.to_string())),
-                                    Err(at) => Err(KernelError::Io {
-                                        path: snapshot.to_path.clone(),
-                                        source: std::io::Error::new(
-                                            std::io::ErrorKind::InvalidData,
-                                            format!(
-                                                "il file non è UTF-8: il primo byte non valido è a {at}"
-                                            ),
-                                        ),
-                                    }),
-                                }
-                                    }
-                                    SourceKind::Bytes => Ok(DocumentSource::Bytes(bytes)),
-                                };
-                                match source.and_then(|source| parser.invoke(source)) {
-                                    Ok(model) => ParsedExternalDocumentState::Ready {
-                                        model: Box::new(model),
-                                        fingerprint,
-                                        stat: after,
-                                    },
-                                    Err(error) => ParsedExternalDocumentState::Failed(error),
-                                }
-                            }
-                            Ok(_) => ParsedExternalDocumentState::Stale,
-                            Err(error) if sync_path_is_absent(&error) => {
-                                ParsedExternalDocumentState::Stale
-                            }
-                            Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
-                                path: snapshot.to_path.clone(),
-                                source,
-                            }),
-                        },
-                        Err(error) if sync_path_is_absent(&error) => {
-                            ParsedExternalDocumentState::Stale
-                        }
-                        Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
-                            path: snapshot.to_path.clone(),
-                            source,
-                        }),
-                    },
-                }
-            }
-            Ok(_) => ParsedExternalDocumentState::Stale,
-            Err(error) if sync_path_is_absent(&error) => ParsedExternalDocumentState::Stale,
-            Err(source) => ParsedExternalDocumentState::Failed(KernelError::Io {
-                path: snapshot.to_path.clone(),
-                source,
-            }),
-        };
+        let state = (|| {
+            let before = storage
+                .stat(&snapshot.to_path)
+                .ok()
+                .filter(|stat| stat.is_file())?;
+            crate::documents::within_source_limit(&snapshot.to_id, before.size).ok()?;
+            let bytes = storage.read(&snapshot.to_path).ok()?;
+            let stat = storage
+                .stat(&snapshot.to_path)
+                .ok()
+                .filter(|after| after.is_file() && *after == before)?;
+            let fingerprint = Revision::of_bytes(&bytes);
+            let source = match source_kind {
+                SourceKind::Text => DocumentSource::Text(
+                    fub_abi::rules::text_policy::decode(&bytes)
+                        .ok()?
+                        .to_string(),
+                ),
+                SourceKind::Bytes => DocumentSource::Bytes(bytes),
+            };
+            let model = parser.invoke(source).ok()?;
+            Some(ParsedExternalDocumentState::Ready {
+                model: Box::new(model),
+                fingerprint,
+                stat,
+            })
+        })()
+        .unwrap_or(ParsedExternalDocumentState::Unverified);
         ParsedExternalDocumentRename {
             snapshot,
             state,
@@ -3613,16 +3599,21 @@ impl PreparedPluginDataIo {
         }
     }
 
-    pub fn list_authoritative(self) -> Vec<String> {
+    pub fn list_authoritative(self) -> std::result::Result<Vec<String>, PluginError> {
         let (root, dir) = if self.authoritative_uses_canonical() {
             (&self.canonical_root, &self.canonical_path)
         } else {
             (&self.cache_root, &self.cache_path)
         };
         let mut paths = Vec::new();
-        collect_data_files(self.storage.as_ref(), root, dir, &mut paths);
+        collect_data_files(self.storage.as_ref(), root, dir, &mut paths).map_err(|source| {
+            PluginError::from(KernelError::Io {
+                path: dir.clone(),
+                source,
+            })
+        })?;
         paths.sort_unstable();
-        paths
+        Ok(paths)
     }
 
     pub fn read_cache(self) -> std::result::Result<Option<Vec<u8>>, PluginError> {
@@ -7115,6 +7106,13 @@ impl Workspace {
     }
 
     /// Riconvalida la fotografia e installa remove+feed nel solo core.
+    ///
+    /// `None` è una rinomina **che non si è potuta convalidare**: destinazione
+    /// sparita, instabile o illeggibile, oppure una fotografia che il workspace
+    /// ha superato. Il file però si è spostato lo stesso, e chi chiama
+    /// riconcilia i due path (`from` e `to` di
+    /// [`paths`](ParsedExternalDocumentRename::paths)) come due `Touched`: senza,
+    /// l'id vecchio restava in anagrafe fino alla riapertura.
     pub fn prepare_external_document_rename(
         &mut self,
         parsed: ParsedExternalDocumentRename,
@@ -7130,12 +7128,7 @@ impl Workspace {
                 fingerprint,
                 stat,
             } => (model, fingerprint, stat),
-            ParsedExternalDocumentState::Failed(error) => {
-                let outcome: Result<()> = Err(error);
-                self.notes_sync(&snapshot.to_path, &outcome);
-                return Ok(None);
-            }
-            ParsedExternalDocumentState::Stale => return Ok(None),
+            ParsedExternalDocumentState::Unverified => return Ok(None),
         };
         let current_from = self.indexes.core.entries.get(&snapshot.from_id);
         let current_to = self.indexes.core.entries.get(&snapshot.to_id);
@@ -8545,7 +8538,15 @@ impl Workspace {
         let snapshot = &moved.snapshot;
         let current_from = self.indexes.core.entries.get(&snapshot.from);
         let current_to = self.indexes.core.entries.get(&snapshot.to);
-        let source_matches = snapshot.from_entry.fingerprint.as_ref() == Some(&moved.fingerprint)
+        // Una voce senza impronta — un allegato arrivato dal rilevatore o dal
+        // cestino, che la prende solo alla prossima apertura — si riconosce da
+        // dimensione e data, il criterio dell'anagrafe (§14.1). Chiedere
+        // un'impronta che non c'è rispondeva `Stale` a ogni rinomina.
+        let source_matches = snapshot
+            .from_entry
+            .fingerprint
+            .as_ref()
+            .is_none_or(|fingerprint| *fingerprint == moved.fingerprint)
             && snapshot.from_entry.size == moved.stat.size
             && snapshot.from_entry.mtime == moved.stat.mtime;
         let paths_match = self.docs.vault.path_for(&snapshot.from).ok().as_ref()
@@ -13086,7 +13087,9 @@ impl Workspace {
             return Ok(0);
         }
         let _phase = tracing::info_span!(target: "fub.apertura", "collect_doc_data").entered();
-        let trashed = self.trashed_originals();
+        // Un cestino illeggibile ferma la raccolta: preso per vuoto, toglieva
+        // i dati di ogni nota cestinata, che è ancora recuperabile.
+        let trashed = self.trashed_originals()?;
         let metas = &self.indexes.core.metas;
         // Un allegato non è un documento ma è una voce dell'anagrafe, e il suo
         // spazio per-documento è vivo quanto quello di una nota: è la stessa
@@ -13108,13 +13111,16 @@ impl Workspace {
 
     /// I documenti da cui il cestino è passato: ciò che sta lì dentro **non è
     /// sparito**, è recuperabile.
-    fn trashed_originals(&self) -> std::collections::HashSet<DocId> {
-        self.docs
-            .list_trash()
-            .unwrap_or_default()
+    ///
+    /// Un cestino che non si elenca non è un cestino vuoto, e l'errore risale:
+    /// chi ne ricava una cancellazione deve potersi fermare.
+    fn trashed_originals(&self) -> Result<std::collections::HashSet<DocId>> {
+        Ok(self
+            .docs
+            .list_trash()?
             .into_iter()
             .map(|and| and.original)
-            .collect()
+            .collect())
     }
 
     /// **Riconosce le rinomine che non ha visto nessuno** (§23.1), e restituisce
@@ -13184,7 +13190,10 @@ impl Workspace {
     ///   ricongiungimento è una capacità di un **derivato**, e perso il derivato
     ///   si perde anche lei — per un giro, e in silenzio.
     fn rejoin_renamed_while_closed(&mut self) -> BTreeSet<DocId> {
-        let trashed = self.trashed_originals();
+        // Qui il cestino è una cautela in più, non la guardia: l'accoppiamento
+        // chiede lo stesso file (identità e impronta), e un file che sta nel
+        // cestino non è una voce del vault di oggi.
+        let trashed = self.trashed_originals().unwrap_or_default();
         // C'era ieri, oggi non c'è, e portava l'impronta di un contenuto.
         let mut disappeared: BTreeMap<(crate::storage::FileIdentity, Revision), Vec<DocId>> =
             BTreeMap::new();
@@ -13616,20 +13625,34 @@ fn is_safe_component(name: &str) -> bool {
 }
 
 /// Elenca ricorsivamente i file sotto `dir`, come path relativi a `root`.
+///
+/// Una cartella che non c'è è una lista vuota, non un errore: chi interroga
+/// uno storage vuoto non sta sbagliando niente. Lo stesso vale per un prefisso
+/// che nomina un blob, sotto cui non sta niente. Ogni altro guasto risale,
+/// anche quello di una sottocartella: un elenco a metà preso per intero faceva
+/// ripristinare un backup senza i file che non si erano visti, e ricostruire
+/// un indice di versioni che ne dimenticava.
 pub(crate) fn collect_data_files(
     storage: &dyn crate::storage::VaultStorage,
     root: &Utf8Path,
     dir: &Utf8Path,
     out: &mut Vec<String>,
-) {
-    let Ok(entries) = storage.list(dir) else {
-        // Una cartella che non c'è è una lista vuota, non un errore: chi
-        // interroga uno storage vuoto non sta sbagliando niente.
-        return;
+) -> std::io::Result<()> {
+    let entries = match storage.list(dir) {
+        Ok(entries) => entries,
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(())
+        }
+        Err(error) => return Err(error),
     };
     for entry in entries {
         if entry.stat.is_dir() {
-            collect_data_files(storage, root, &entry.path, out);
+            collect_data_files(storage, root, &entry.path, out)?;
         } else if let Some(rel) = entry.path.strip_prefix(root).ok().map(Utf8Path::as_str) {
             let rel = rel.replace('\\', "/");
             if rel == PLUGIN_CACHE_MARK || rel.ends_with("/.fub-cache-root") {
@@ -13638,6 +13661,7 @@ pub(crate) fn collect_data_files(
             out.push(rel);
         }
     }
+    Ok(())
 }
 
 /// Sottomodello con i soli blocchi della sezione di un heading: da esso

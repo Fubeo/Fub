@@ -522,7 +522,7 @@ enum PartialSyncPath {
 
 /// Un primo documento valido committa core e feed; il secondo, ordinato dopo,
 /// fallisce sul testo UTF-8. Il feed già staged deve essere flushato una volta
-/// senza coprire la diagnosi che ha interrotto l'applicazione.
+/// senza coprire la diagnosi del file guasto.
 #[test]
 fn a_partial_watcher_apply_still_flushes_its_staged_feed() {
     const INDEX: &str = "test.watcher-partial-flush";
@@ -635,6 +635,73 @@ fn a_partial_watcher_apply_still_flushes_its_staged_feed() {
         );
     }
 }
+/// Un file che non si legge è un guasto **di quel percorso**: i file che nel
+/// lotto vengono dopo si sincronizzano lo stesso. Prima il lotto si fermava al
+/// primo errore, e la riconciliazione con lui (eventi persi, una cartella
+/// portata nel vault): un solo file non UTF-8 lasciava fuori dall'anagrafe
+/// tutto ciò che in ordine lo seguiva, fino alla riapertura.
+#[test]
+fn a_bad_file_does_not_hold_back_the_rest_of_the_batch() {
+    #[derive(Clone, Copy, Debug)]
+    enum Via {
+        Files,
+        Folder,
+        CatchUp,
+    }
+    for via in [Via::Files, Via::Folder, Via::CatchUp] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+        let mut formats = FormatRegistry::new();
+        formats
+            .register(Box::new(Slow(Arc::default())))
+            .expect("no conflict");
+        let mut workspace = Workspace::new(&root, formats).expect("the vault opens");
+        workspace.reindex().expect("initial empty scan");
+        let workspace = Custody::new("the stubborn file vault", workspace);
+        workspace
+            .read()
+            .expect("the vault is alive")
+            .watch_flag()
+            .store(true, Ordering::SeqCst);
+
+        let folder = root.join("cartella");
+        std::fs::create_dir(&folder).expect("the folder arrives");
+        let bad = folder.join("a-bad.md");
+        let good = folder.join("z-good.md");
+        std::fs::write(&bad, [0xff]).expect("invalid UTF-8 external document");
+        std::fs::write(&good, "indicizzabile\n").expect("valid external document");
+
+        let mut sync = ExternalSync::new(workspace.clone());
+        match via {
+            Via::Files => {
+                sync.batch(&[ExternalChange::Touched(bad), ExternalChange::Touched(good)])
+            }
+            Via::Folder => sync.batch(&[ExternalChange::Touched(folder)]),
+            Via::CatchUp => sync.catch_up(),
+        }
+
+        assert_eq!(
+            entry(
+                &workspace.read().unwrap(),
+                &DocId::new("cartella/z-good.md")
+            )
+            .fingerprint,
+            Some(Revision::of("indicizzabile\n")),
+            "{via:?} dropped the file after the bad one"
+        );
+        let status = match workspace
+            .read()
+            .unwrap()
+            .query_index(IndexQuery::VaultStatus)
+        {
+            Ok(IndexResult::VaultStatus(status)) => status,
+            other => panic!("expected vault status, got {other:?}"),
+        };
+        assert!(status.watching, "{via:?} a bad file stopped the watcher");
+        assert_eq!(status.sync_failures, 1, "{via:?} lost the bad file");
+    }
+}
+
 #[test]
 fn fatal_watcher_failure_is_reported_and_clears_status() {
     let bench = bench();
@@ -907,6 +974,57 @@ fn an_explicit_rename_batch_migrates_identity_exactly_once() {
         })
         .count();
     assert_eq!(renamed, 1);
+}
+
+/// Una rinomina che non si convalida degrada ai due path, come per un
+/// allegato: la sorgente se n'è andata, la destinazione è quello che è. Prima
+/// la rinomina si perdeva, e l'id vecchio restava in anagrafe — un fantasma
+/// che nessuno poteva aprire — fino alla riapertura del vault.
+#[test]
+fn a_rename_that_cannot_be_verified_still_leaves_no_ghost() {
+    // Rinominata due volte dentro lo stesso lotto: `b.md` non c'è più quando
+    // la prima rinomina la cerca.
+    let chain = bench();
+    let a = chain.root.join("nota.md");
+    let b = chain.root.join("b.md");
+    let c = chain.root.join("c.md");
+    std::fs::rename(&a, &b).expect("first external rename");
+    std::fs::rename(&b, &c).expect("second external rename");
+    ExternalSync::new(chain.ws.clone()).batch(&[
+        ExternalChange::Renamed {
+            from: a,
+            to: b.clone(),
+        },
+        ExternalChange::Renamed { from: b, to: c },
+    ]);
+    assert_eq!(ids(&chain.ws), ["c.md"]);
+
+    // Rinominata e riscritta in un testo che non si legge: la sorgente va
+    // via, la destinazione resta fuori e il guasto si dice una volta.
+    let unreadable = bench();
+    unreadable
+        .ws
+        .read()
+        .expect("the vault is alive")
+        .watch_flag()
+        .store(true, Ordering::SeqCst);
+    let a = unreadable.root.join("nota.md");
+    let b = unreadable.root.join("b.md");
+    std::fs::rename(&a, &b).expect("external rename");
+    std::fs::write(&b, [0xff]).expect("invalid UTF-8 external document");
+    ExternalSync::new(unreadable.ws.clone()).batch(&[ExternalChange::Renamed { from: a, to: b }]);
+    assert!(ids(&unreadable.ws).is_empty());
+    let status = match unreadable
+        .ws
+        .read()
+        .unwrap()
+        .query_index(IndexQuery::VaultStatus)
+    {
+        Ok(IndexResult::VaultStatus(status)) => status,
+        other => panic!("expected vault status, got {other:?}"),
+    };
+    assert!(status.watching, "an unreadable file stopped the watcher");
+    assert_eq!(status.sync_failures, 1, "the failure was not said once");
 }
 
 /// Gli id in anagrafe, in ordine.
