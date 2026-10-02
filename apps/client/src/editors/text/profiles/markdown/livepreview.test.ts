@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { markdown } from "@codemirror/lang-markdown";
+import { markdownGrammar } from "./grammar";
 import { activeLinesOf, computeDecorations, type LiveDeco, type LiveDecoKind } from "./livepreview";
 
 // La vivi preview si testa qui, headless: la funzione pura riceve un
@@ -8,14 +9,15 @@ import { activeLinesOf, computeDecorations, type LiveDeco, type LiveDecoKind } f
 // restituisce la lista degli intervalli. Nessun EditorView, nessun DOM —
 // il guscio ViewPlugin non ha logica da verificare.
 //
-// `base: markdownLanguage` (GFM) e non il default commonmark: barrato e
-// task list esistono solo lì, ed è la stessa base che l'editor deve montare.
+// `base: markdownGrammar` (GFM con le definizioni di nota) e non il default
+// commonmark: barrato e task list esistono solo lì, ed è la stessa base che
+// l'editor monta.
 
 function state(doc: string, selection?: { anchor: number; head?: number }) {
   return EditorState.create({
     doc,
     selection: selection,
-    extensions: [markdown({ base: markdownLanguage })],
+    extensions: [markdown({ base: markdownGrammar })],
   });
 }
 
@@ -333,21 +335,164 @@ describe("il markup letterale non è sintassi Obsidian", () => {
 });
 
 describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => {
-  it("un commento sparisce intero fuori dalla riga attiva e con lui ciò che contiene", () => {
+  it("un commento sparisce intero fuori dalla riga attiva, e su quella attiva resta attenuato", () => {
+    const doc = "a %%segreto qui%% b";
+    expect(decorate(doc)).toEqual([{ from: 2, to: 17, kind: "hide" }]);
+    expect(decorate(doc, [1])).toEqual([{ from: 2, to: 17, kind: "highlight", data: "comment" }]);
+  });
+
+  it("un commento non contiene un wikilink o un tag: come nel provider, non c'è", () => {
     const doc = "a %%[[Nota]] #tag%% b";
-    const hidden = ofKind(decorate(doc), "hide");
-    expect(hidden).toContainEqual({ from: 2, to: 19, kind: "hide" });
-    expect(ofKind(decorate(doc), "wikilink")).toEqual([]);
-    expect(ofKind(decorate(doc), "tag")).toEqual([]);
-    const active = decorate(doc, [1]);
-    expect(ofKind(active, "hide")).toEqual([]);
-    expect(ofKind(active, "highlight")).toContainEqual({ from: 2, to: 19, kind: "highlight", data: "comment" });
+    expect(ofKind(decorate(doc), "hide").map((d) => [d.from, d.to])).toEqual([[4, 6], [10, 12]]);
+    expect(ofKind(decorate(doc), "wikilink").map((d) => [d.from, d.to])).toEqual([[6, 10]]);
+    expect(ofKind(decorate(doc), "tag").map((d) => [d.from, d.to])).toEqual([[13, 17]]);
+    expect(ofKind(decorate(doc, [1]), "highlight")).toEqual([]);
   });
 
   it("una formula in riga diventa widget fuori dalla riga attiva, non dentro il codice", () => {
     const math = ofKind(decorate("x $e^{i\\pi}$ e `$no$`"), "math");
     expect(math).toEqual([{ from: 2, to: 12, kind: "math", data: "e^{i\\pi}" }]);
     expect(ofKind(decorate("x $a$", [1]), "math")).toEqual([]);
+  });
+
+  it("le formule si leggono per paragrafo, e diventano widget quelle su una riga", () => {
+    // `$a…b$` va a capo e resta sorgente; `$5` non si chiude sul `$` dopo.
+    const math = ofKind(decorate("$a\nb$ e $c$, costa $5 e\n$d$"), "math");
+    expect(math.map((d) => [d.from, d.to, d.data])).toEqual([[8, 11, "c"], [24, 27, "d"]]);
+    expect(ofKind(decorate("dopo $$x$$ qui"), "math").map((d) => [d.from, d.to, d.data])).toEqual([[5, 10, "x"]]);
+  });
+
+  it("la formula che è tutto un paragrafo del documento la mostra il blocco, quella citata no", () => {
+    expect(ofKind(decorate("$$x$$"), "math")).toEqual([]);
+    expect(ofKind(decorate("$$x$$ ^abc"), "math")).toEqual([]);
+    expect(ofKind(decorate("> $$x$$"), "math").map((d) => [d.from, d.to, d.data])).toEqual([[2, 7, "x"]]);
+    expect(ofKind(decorate("# $$x$$"), "math").map((d) => [d.from, d.to, d.data])).toEqual([[2, 7, "x"]]);
+  });
+
+  it("dentro una formula non c'è un tag, su ogni riga e in ogni forma; dentro una formula persa sì", () => {
+    // L'ultima formula si giudica dove apre: il wikilink della riga dopo non la
+    // perde, e il suo `#s` resta fuori dai tag.
+    const doc = "$a #b$ e #c\n\nla $u\n#v$ fine\n\n$$x #y$$\n\n[[a$]] b #t$\n\nla $w\n[[p]] #s$";
+    for (const active of [[], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]) {
+      const ds = decorate(doc, active);
+      expect(ofKind(ds, "tag").map((d) => [d.data, d.from, d.to]), String(active)).toEqual([["c", 9, 11], ["t", 48, 50]]);
+      expect(ofKind(ds, "math").map((d) => [d.from, d.to]), String(active)).toEqual(active.length ? [] : [[0, 6]]);
+    }
+  });
+
+  it("ciò che apre dentro una formula non è sintassi, su ogni sua riga, e la formula resta", () => {
+    const inner = ["[[b]]", "![[b]]", "==b==", "%%b%%", "<b>", "https://e.it", "<https://e.it>", "*b*", "[t](u)"];
+    for (const piece of inner) {
+      const doc = `x $a ${piece} c$ y`;
+      expect(decorate(doc).map((d) => [d.kind, d.from, d.to]), piece).toEqual([["math", 2, doc.length - 2]]);
+      expect(decorate(doc, [1]), piece).toEqual([]);
+    }
+    // Su una formula di più righe non c'è un widget, e la riga dopo è ancora
+    // la formula.
+    expect(decorate("la $w\n[[p]] ==q== %%r%% #s$")).toEqual([]);
+  });
+
+  it("un nodo che attraversa una formula non si decora, e i suoi marcatori restano", () => {
+    expect(decorate("*a $b* c$ y")).toEqual([{ from: 3, to: 9, kind: "math", data: "b* c" }]);
+    expect(decorate("[a $b](u) c$ y")).toEqual([{ from: 3, to: 12, kind: "math", data: "b](u) c" }]);
+    expect(decorate("https://e.it/$x c$ y")).toEqual([{ from: 13, to: 18, kind: "math", data: "x c" }]);
+  });
+
+  it("un wikilink aperto prima vince sulla formula; un evidenziato o un commento non la attraversano", () => {
+    // Come nel provider: evidenziato e commento stanno in un testo del
+    // modello, e la formula non lo è.
+    expect(decorate("==a $b== c$ y")).toEqual([{ from: 4, to: 11, kind: "math", data: "b== c" }]);
+    expect(decorate("%%a $b$ c%% y")).toEqual([{ from: 4, to: 7, kind: "math", data: "b" }]);
+    expect(decorate("==a $b$ c== y")).toEqual([{ from: 4, to: 7, kind: "math", data: "b" }]);
+    expect(decorate("$a ==b$ c $d== e$ y").map((d) => [d.kind, d.data])).toEqual([["math", "a ==b"], ["math", "d== e"]]);
+    // Un wikilink e un'immagine non leggono la formula che racchiudono.
+    expect(ofKind(decorate("[[a $b$ c]] y"), "math")).toEqual([]);
+    expect(ofKind(decorate("![a $b$](x.png) y"), "math")).toEqual([]);
+    // Il dollaro che un wikilink ha preso non apre: la formula dopo c'è, e
+    // l'enfasi non attraversa più nessuna formula.
+    expect(ofKind(decorate("[[a$]] b$c$ y"), "math").map((d) => [d.from, d.to, d.data])).toEqual([[8, 11, "c"]]);
+    expect(ofKind(decorate("[[a$]] *b$ c* y"), "em").map((d) => [d.from, d.to])).toEqual([[8, 12]]);
+    expect(ofKind(decorate("[[a$]] ==b$ c== y"), "highlight").map((d) => [d.from, d.to])).toEqual([[9, 13]]);
+    // Non vince il wikilink che apre nel codice o dentro una formula.
+    expect(ofKind(decorate("`[[a` $b]] c$ y"), "math").map((d) => d.data)).toEqual(["b]] c"]);
+    expect(ofKind(decorate("$a [[b$ c]] d$ y"), "math").map((d) => d.data)).toEqual(["a [[b"]);
+  });
+
+  it("evidenziato e commento non attraversano un inline del provider, come in Lettura", () => {
+    // Il primo paragrafo fuori dalla riga attiva, scritto in chiaro: ciò che si
+    // nasconde sparisce, `=(…)=` un evidenziato, `*…*` un'enfasi, `[…]` un
+    // link, `[[…]]` un wikilink e `$…$` una formula. Sono i casi della Lettura
+    // (`render.test.ts`), con l'esito del provider; qui escape, entità, rimandi
+    // e note in riga restano sorgente.
+    const wrap: Partial<Record<LiveDecoKind, [string, string]>> = {
+      em: ["*", "*"], strong: ["**", "**"], highlight: ["=(", ")="], wikilink: ["[[", "]]"], link: ["[", "]"],
+    };
+    const written = (source: string) => {
+      const hidden = new Set<number>();
+      const before = Array.from({ length: source.length + 1 }, () => "");
+      for (const d of decorate(source)) {
+        const marks = wrap[d.kind];
+        if (d.kind === "hide" || d.kind === "math") for (let at = d.from; at < d.to; at++) hidden.add(at);
+        if (d.kind === "math") before[d.from] += `$${d.data}$`;
+        if (marks) {
+          before[d.from] += marks[0];
+          before[d.to] = marks[1] + before[d.to];
+        }
+      }
+      let out = "";
+      for (let at = 0; at <= source.length; at++) out += before[at] + (hidden.has(at) ? "" : source.charAt(at));
+      return out.split("\n\n")[0];
+    };
+    for (const [source, expected] of [
+      ["==a *b* c== z", "==a *b* c== z"],
+      ["*a ==b* c== z", "*a ==b* c== z"],
+      ["==a *b== c* z", "==a *b== c* z"],
+      ["**a ==b c** d== z", "**a ==b c** d== z"],
+      ["==a $b$ c== z", "==a $b$ c== z"],
+      ["==a #b c== z", "==a #b c== z"],
+      ["==a [l](u) c== z", "==a [l] c== z"],
+      ["==a <b>x</b> c== z", "==a <b>x</b> c== z"],
+      ["==a [^1] c== z\n\n[^1]: n", "==a [^1] c== z"],
+      ["==a [^no] c== z", "==a [^no] c== z"],
+      ["%%a *b* c%% z", "%%a *b* c%% z"],
+      ["*a %%b* c%% z", "*a %%b* c%% z"],
+      ["%%a *b%% c* z", "%%a *b%% c* z"],
+      ["%%a [[b]] c%% z", "%%a [[b]] c%% z"],
+      ["[[a %%b]] c%% z", "[[a %%b]] c%% z"],
+      ["%%a [[b%% c]] z", "%%a [[b%% c]] z"],
+      ["%%a $b$ c%% z", "%%a $b$ c%% z"],
+      ["%%a #b c%% z", "%%a #b c%% z"],
+      ["^[a $b] c$ z", "^[a $b] c$ z"],
+      ["^[a](u) z", "^[a] z"],
+      ["==a ^[b== c] z", "==a ^[b== c] z"],
+      ["^[a ==b] c== z", "^[a ==b] c== z"],
+      ["%%a ^[b%% c] z", "%%a ^[b%% c] z"],
+      ["^[a %%b] c%% z", "^[a %%b] c%% z"],
+      ["==a \\* c== z", "=(a \\* c)= z"],
+      ["==a https://e.it c== z", "=(a https://e.it c)= z"],
+      ["*a ==b== c* z", "*a =(b)= c* z"],
+      ["[==a==](u) z", "[=(a)=] z"],
+      ["==a *b* c== d== z", "==a *b* c=( d)= z"],
+      ["==a\nb== c== z", "==a\nb=( c)= z"],
+      ["==a %%b%% c== z", "=(a %%b%% c)= z"],
+      ["%%a ==b== c%% z", "%%a =(b)= c%% z"],
+      ["==a %%b== c%% z", "=(a %%b)= c%% z"],
+      ["[[a$]] ==b$ c== z", "[[a$]] =(b$ c)= z"],
+      ["*a ==b `c` d== e* z", "*a ==b c d== e* z"],
+      ["==a *b== $c* d$ z", "=(a *b)= $c* d$ z"],
+      ["*a ^[b] c* z", "*a ^[b] c* z"],
+      ["*a ==b ^[c] d== e* z", "*a ==b ^[c] d== e* z"],
+      ["==a [[ ]] b== z", "==a [[ ]] b== z"],
+      ["==a [b] c== z", "=(a [b] c)= z"],
+      ["==a ^[b== $c] d$ z", "=(a ^[b)= $c] d$ z"],
+      // Il testo alternativo di un'immagine non è un testo del modello.
+      ["![==b==](https://e.it/x.png) z", "![==b==](https://e.it/x.png) z"],
+    ] as const) {
+      expect(written(source), source).toBe(expected);
+    }
+    // La nota in riga che regge spezza il testo, e il suo contenuto è un testo
+    // a sé, dove la Lettura conserva la formattazione.
+    expect(written("==a ^[b] c== z ^[d ==e== f]")).toBe("==a ^[b] c== z ^[d =(e)= f]");
   });
 
   it("l'ID di blocco si nasconde solo dove un blocco finisce", () => {

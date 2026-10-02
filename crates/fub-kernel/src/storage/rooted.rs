@@ -23,7 +23,7 @@ pub struct RootedFsStorage {
     dir: Dir,
     /// Guasto iniettato nel sync delle cartelle: un `fsync` che fallisce non
     /// si provoca su un filesystem di prova.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     dir_sync_fault: std::sync::Mutex<Option<i32>>,
 }
 
@@ -143,7 +143,7 @@ impl RootedFsStorage {
         let storage = Self {
             root: root.to_owned(),
             dir,
-            #[cfg(test)]
+            #[cfg(all(test, unix))]
             dir_sync_fault: std::sync::Mutex::new(None),
         };
         Ok(storage)
@@ -408,7 +408,7 @@ impl RootedFsStorage {
             let mut options = OpenOptions::new();
             options.read(true).custom_flags(libc::O_DIRECTORY);
             let opened = self.dir.open_with(rel, &options)?;
-            #[cfg(test)]
+            #[cfg(all(test, unix))]
             if let Some(code) = *self.dir_sync_fault.lock().unwrap() {
                 return dir_sync_outcome(Err(io::Error::from_raw_os_error(code)));
             }
@@ -1124,10 +1124,19 @@ mod tests {
         let from = root.join("nota.md");
         let to = root.join("Nota.md");
         storage.write(&from, b"testo").unwrap();
-        // Dove il caso non conta i due compagni di lock sono lo stesso file:
-        // qui lo è un hardlink, su un filesystem che il caso lo distingue.
+        // Dove il caso non conta (APFS di default) i due compagni di lock sono
+        // già lo stesso file; dove il caso conta lo diventano con un hardlink.
         std::fs::write(root.join(".nota.md.lock"), b"").unwrap();
-        std::fs::hard_link(root.join(".nota.md.lock"), root.join(".Nota.md.lock")).unwrap();
+        if let Err(error) =
+            std::fs::hard_link(root.join(".nota.md.lock"), root.join(".Nota.md.lock"))
+        {
+            assert_eq!(error.kind(), io::ErrorKind::AlreadyExists, "{error}");
+        }
+        {
+            use std::os::unix::fs::MetadataExt;
+            let inode = |name: &str| std::fs::metadata(root.join(name)).unwrap().ino();
+            assert_eq!(inode(".nota.md.lock"), inode(".Nota.md.lock"));
+        }
 
         let (_, moved) = finishes_within(std::time::Duration::from_secs(5), move || {
             storage.rename_no_replace(&from, &to)
