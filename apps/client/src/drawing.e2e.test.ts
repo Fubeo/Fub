@@ -9,6 +9,7 @@
 // vera, contro l'host finto — con il registro vero e nessuna famiglia finta.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
+import { checkAccessibility, formatIssues } from "./ui/a11y-check";
 import { mountedTextEditors } from "./editors/text/test-support";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -249,6 +250,28 @@ describe("un .svg è un disegno", () => {
     expect(host.atGate("resourceWrite")).toEqual([]);
   });
 
+  it("si disegna da sola tastiera, e le scorciatoie della shell restano", async () => {
+    const host = await start();
+    await open("casa.svg");
+    const sheet = focusedPane().querySelector<HTMLElement>(".draw-surface")!;
+    sheet.focus();
+    const press = (key: string, init: KeyboardEventInit = {}): void => {
+      (document.activeElement ?? sheet).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...init }));
+    };
+    press("r");
+    press(" ");
+    press("ArrowRight", { shiftKey: true });
+    press("ArrowDown", { shiftKey: true });
+    press(" ");
+    await waitFor("il rettangolo da tastiera arriva al disco", () => written(host, "casa.svg").length === 1);
+    expect(written(host, "casa.svg")[0]!.match(/<rect /g)).toHaveLength(2);
+    expect(document.activeElement).toBe(sheet);
+    expect(formatIssues(checkAccessibility(focusedPane()))).toBe("");
+    pressModE();
+    await settle();
+    expect(paneMode()).toBe("read");
+  });
+
   it("Mod-e porta alla Lettura, il documento intero come immagine, e torna", async () => {
     await start();
     await open("casa.svg");
@@ -353,5 +376,35 @@ describe("«Apri come sorgente» su un disegno", () => {
     expect(mountedTextEditors()[0]!.state.doc.toString()).toBe(HOUSE);
     await open("albero.svg");
     expect(focusedPane().querySelector(".vector-surface")).not.toBeNull();
+  });
+});
+
+describe("uno screenshot incollato", () => {
+  it("si annota, e il file su disco resta uno, con l'immagine dentro", async () => {
+    // happy-dom non decodifica immagini: il browser dice soltanto le misure.
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 120, height: 80, close() {} }));
+    try {
+      const host = await start();
+      await open("casa.svg");
+      const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+      const data = new DataTransfer();
+      data.items.add(new File([png], "schermata.png", { type: "image/png" }));
+      const paste = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+      focusedPane().querySelector<HTMLElement>(".draw-surface")!.dispatchEvent(paste);
+      expect(paste.defaultPrevented).toBe(true);
+      await waitFor("l'immagine arriva al disco", () => written(host, "casa.svg").length === 1);
+      const [pasted] = written(host, "casa.svg");
+      expect(pasted).toMatch(/<image id="[^"]+" x="[^"]+" y="[^"]+" width="120" height="80" href="data:image\/png;base64,iVBORw0KGgoAAAAN"\/>/);
+      // Sopra l'immagine si disegna: il rettangolo viene dopo.
+      drawRect();
+      await waitFor("l'annotazione arriva al disco", () => written(host, "casa.svg").length === 2);
+      const annotated = last(written(host, "casa.svg"))!;
+      expect(annotated.indexOf("<image ")).toBeGreaterThan(-1);
+      expect(annotated.lastIndexOf("<rect ")).toBeGreaterThan(annotated.indexOf("<image "));
+      // Nessun allegato accanto: l'immagine è nel file.
+      expect(host.atGate("resourceWrite")).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

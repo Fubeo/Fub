@@ -16,9 +16,20 @@
 // - **Lo stesso dato.** Selezione e gomma toccano gli oggetti con l'indice di
 //   `hit.ts`, costruito sugli stessi nodi che il painter disegna.
 // - **Annunci.** Una regione live dice creazione, eliminazione, selezione,
-//   cambio di strumento e ciò che non si è potuto fare. L'albero degli
-//   oggetti e la mappa completa della tastiera verranno con l'accessibilità
-//   della superficie.
+//   cambio di strumento e ciò che non si è potuto fare.
+// - **Tutto da tastiera.** Ogni strumento ha la sua lettera, e funziona anche
+//   senza puntatore: le frecce muovono un cursore sul foglio e Spazio preme e
+//   rilascia, coi gesti della stessa pipeline. Con una selezione le frecce la
+//   spostano, con Ctrl o ⌘ la ridimensionano, Tab passa all'oggetto dopo e
+//   Invio apre le proprietà con i numeri; senza selezione Tab esce dal
+//   foglio, che non trattiene mai il fuoco. «?» elenca i tasti.
+// - **L'albero degli oggetti** è il disegno come elenco (`objects.ts`), con la
+//   stessa selezione del foglio; i nomi vengono da `describe.ts`.
+// - **Moto ridotto per costruzione.** La camera non si anima mai: ogni
+//   inquadratura è immediata, quindi non c'è moto da ridurre.
+// - **Immagini incollate.** Un'immagine incollata o trascinata sul foglio
+//   entra nel file come data URI (`images.ts`): il disegno resta un file
+//   solo. Oltre il peso massimo l'editor propone di ridurla.
 //
 // La superficie che lo monta nella shell gli passa il motore del
 // documento e riceve ogni modifica con `onChange`; una sincronizzazione da
@@ -26,20 +37,26 @@
 
 import { onLanguage, plural, resolvedLanguage, t, type Key } from "../../../i18n/strings";
 import { identifier } from "../../../ui/a11y";
+import { promptForm, showKeys, type FormField, type KeyGroup } from "../../../ui/form-dialog";
 import { icon, iconEl, registerIcon } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { fit as fitBounds, screenToWorld, zoomAtPoint, type Camera, type ScaleLimits } from "../../../spatial/camera";
 import type { TextOperation } from "../../core/text-operation";
+import { countObjects, describe, outline, type OutlineNode } from "../describe";
 import { brushForInput, PF1_DEFAULTS, type Pf1Brush } from "../ink/brush";
 import { pf1Outline } from "../ink/pf1";
 import { INK_MAX_SAMPLES, quantizeInk, type InkSample } from "../ink/sample";
-import { attachPenInput, type FinishedStroke, type InkPointerType, type StrokeStart } from "../pen/pen-input";
+import { formatNumber } from "../number";
+import { attachPenInput, type FinishedStroke, type InkPointerType, type PenInputOptions, type StrokeStart } from "../pen/pen-input";
 import type { TouchPolicy } from "../pen/roles";
 import { BoundsBuilder, type Bounds } from "../scene/geometry";
 import { apply, compose, type Matrix, type Point } from "../scene/matrix";
 import { elementChildren } from "../scene/model";
-import { SVG_NS } from "../scene/read";
+import { MAX_IMAGE_BYTES } from "../scene/analysis";
+import { MAX_EDIT_BYTES, SVG_NS } from "../scene/read";
+import { utf8Length } from "../scene/text";
 import type { Applied, SceneEngine } from "../scene/engine";
+import type { Item } from "../scene/classify";
 import type { Op, Reason } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
 import { createOverlay, type OverlayHandle } from "../painter/overlay";
@@ -47,6 +64,7 @@ import { PaintBuilder, type PaintNode, type PaintScene } from "../painter/paint"
 import { createSvgPainter, type PainterOptions } from "../painter/svg-dom";
 import {
   addOp,
+  boxMatrix,
   destination,
   gesture as asGesture,
   moveOps,
@@ -56,12 +74,31 @@ import {
   removeOps,
   roundDelta,
   strokeElem,
+  transformOps,
   transformValue,
   type Destination,
 } from "./edit";
 import { elemBounds, SceneIndex, SceneIndexer, type Unit } from "./hit";
 import { History, type Replay } from "./history";
-import { DEFAULT_COLOR, DEFAULT_WIDTH, PALETTE, WIDTHS } from "./palette";
+import {
+  browserCodec,
+  budgetFor,
+  carriesFiles,
+  dataUri,
+  imageElem,
+  imageFiles,
+  jpegOrientation,
+  limitsFor,
+  MIN_ROOM,
+  placeImage,
+  reduce,
+  sniffRaster,
+  type Decoded,
+  type Encoded,
+  type ImageCodec,
+} from "./images";
+import { createObjectTree, type TreeEntry } from "./objects";
+import { DEFAULT_COLOR, DEFAULT_WIDTH, PALETTE, swatchOf, WIDTHS } from "./palette";
 import { DEFAULT_TOOL, toolForKey, toolsFor, toolSpec, type Level, type ToolId, type ToolSpec } from "./registry";
 import { constrainEnd, shapeElem, type ShapeTool } from "./shapes";
 
@@ -81,6 +118,9 @@ export interface DrawEditorOptions {
   readonly images?: PainterOptions["images"];
   /// Che cosa fa un dito quando nessuna penna è vicina (default `auto`).
   readonly touch?: TouchPolicy;
+  /// Chi legge e ricodifica le immagini incollate: quello del browser, se
+  /// non è dato; `null` le rifiuta.
+  readonly imageCodec?: ImageCodec | null;
   readonly onChange?: (change: DrawChange) => void;
   /// La selezione è cambiata: altri oggetti, o gli stessi con chiavi nuove.
   readonly onSelectionChange?: () => void;
@@ -151,9 +191,42 @@ const FRAME_PX = 4;
 const ZOOM_STEP = 1.25;
 const FIT_PAD = 0.08;
 
-/// Di quanto le frecce spostano la selezione, in unità della scena.
+/// Di quanto le frecce spostano o ridimensionano la selezione, in unità
+/// della scena.
 const NUDGE = 1;
 const NUDGE_SHIFT = 10;
+
+/// La misura più piccola a cui le frecce riducono un lato della selezione.
+const MIN_SIZE = 1;
+
+/// Di quanto le frecce muovono il cursore del foglio, in pixel: con Maiusc a
+/// passi lunghi, con Ctrl o ⌘ a passi corti.
+const CURSOR_PX = 10;
+const CURSOR_PX_SHIFT = 50;
+const CURSOR_PX_FINE = 1;
+
+/// Un campione ogni tanti pixel quando il cursore traccia, a un intervallo
+/// da mouse: il tratto da tastiera è fitto come uno col puntatore.
+const CURSOR_SAMPLE_PX = 4;
+const CURSOR_SAMPLE_MS = 16;
+
+/// Quanto il cursore resta lontano dal bordo del foglio, in pixel: oltre, la
+/// vista lo segue.
+const CURSOR_MARGIN_PX = 24;
+
+/// Le frecce, come direzione.
+const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/// Le frecce come si leggono nell'elenco dei tasti.
+const ARROW_KEYS = "←↑→↓";
+
+/// Lo scarto fra due immagini incollate insieme, in pixel: si vedono tutte.
+const PASTE_STEP_PX = 24;
 
 const INK_KEY = "pen";
 
@@ -291,6 +364,21 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   let locked = false;
   /// La selezione dell'ultima notifica, per non ripeterla.
   let noticed = "";
+  /// Il cursore del foglio, nella scena: dove disegna la tastiera. `null`
+  /// finché nessuno l'ha mosso.
+  let cursor: Point | null = null;
+  /// Il gesto che la tastiera tiene premuto: i campioni dati finora, l'ultimo
+  /// punto e il suo tempo.
+  let pressed: { readonly start: StrokeStart; readonly samples: InkSample[]; at: Point; time: number } | null = null;
+  /// Gli id dei tratti da tastiera: negativi, così non incontrano mai quelli
+  /// della pipeline, che crescono da zero.
+  let keyStrokes = 0;
+  /// Una finestra dell'editor è aperta, o un'immagine sta entrando: un
+  /// secondo Invio non ne apre un'altra.
+  let asking = false;
+  /// Quante volte l'editor ha caricato un altro documento: un'immagine letta
+  /// per il documento di prima non entra in quello nuovo.
+  let loads = 0;
   const history = new History();
 
   // --- DOM ----------------------------------------------------------------
@@ -310,9 +398,15 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   live.className = "sr-only";
   live.setAttribute("role", "status");
   live.setAttribute("aria-live", "polite");
+  // Che cosa fanno i tasti sul foglio, letto quando ci arriva il fuoco.
+  const surfaceHint = document.createElement("span");
+  surfaceHint.className = "sr-only";
+  surfaceHint.id = identifier("draw-surface-hint");
+  surface.setAttribute("aria-describedby", surfaceHint.id);
   relabels.push(() => {
     toolbar.setAttribute("aria-label", t("draw.toolbar"));
     surface.setAttribute("aria-label", t("draw.surface"));
+    surfaceHint.textContent = t("draw.surface.hint");
   });
 
   const group = (label: Key, radio: boolean): HTMLElement => {
@@ -398,6 +492,24 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   redoButton.setAttribute("aria-keyshortcuts", "Control+Shift+Z Control+Y");
   const deleteButton = button(editGroup, "draw-button", () => t("draw.delete"), "trash", () => deleteSelection());
   deleteButton.setAttribute("aria-keyshortcuts", "Delete");
+  const propertiesButton = button(editGroup, "draw-button", () => t("draw.properties"), "properties", () => void properties());
+  propertiesButton.setAttribute("aria-keyshortcuts", "Enter");
+  propertiesButton.setAttribute("aria-haspopup", "dialog");
+
+  // L'albero degli oggetti, chiuso finché qualcuno non lo apre.
+  const tree = createObjectTree(life, {
+    onSelect(keys) {
+      cancelGesture();
+      select(keys);
+      const unit = keys.length === 1 ? currentIndex().get(keys[0]!) : null;
+      if (unit !== null) frameBounds(unit.bounds);
+    },
+    onActivate: () => void properties(),
+    onDelete: () => deleteSelection(),
+    onLeave: () => surface.focus({ preventScroll: true }),
+  });
+  tree.element.hidden = true;
+  relabels.push(() => tree.relabel());
 
   const viewGroup = group("draw.view", false);
   button(viewGroup, "draw-button", () => t("draw.zoom_out"), "draw-zoom-out", () => zoomBy(1 / ZOOM_STEP));
@@ -407,6 +519,12 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   button(viewGroup, "draw-button", () => t("draw.zoom_in"), "draw-zoom-in", () => zoomBy(ZOOM_STEP));
   const fitButton = button(viewGroup, "draw-button", () => t("draw.fit"), "draw-fit", () => fit());
   fitButton.setAttribute("aria-keyshortcuts", "Shift+1");
+  const objectsButton = button(viewGroup, "draw-button", () => t("draw.objects"), "outline", () => showObjects(tree.element.hidden));
+  objectsButton.setAttribute("aria-expanded", "false");
+  objectsButton.setAttribute("aria-controls", tree.element.id);
+  const keysButton = button(viewGroup, "draw-button", () => t("draw.keys"), "keyboard", () => void keys());
+  keysButton.setAttribute("aria-keyshortcuts", "?");
+  keysButton.setAttribute("aria-haspopup", "dialog");
 
   const titleField = document.createElement("label");
   titleField.className = "draw-title";
@@ -423,8 +541,12 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     titleInput.placeholder = t("draw.title.placeholder");
   });
 
+  // Il foglio e, accanto, l'albero degli oggetti.
+  const body = document.createElement("div");
+  body.className = "draw-body";
+  body.append(surface, tree.element);
   header.append(toolbar, titleField);
-  root.append(header, surface, live);
+  root.append(header, body, surfaceHint, live);
   host.append(root);
 
   // La carta, il painter, poi l'anteprima delle forme, poi lo strato sopra:
@@ -445,6 +567,12 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   preview.append(previewCamera);
   surface.append(preview);
   const overlay = createOverlay(surface, life);
+  // Il cursore del foglio: si vede quando lo muove la tastiera.
+  const cursorMark = document.createElement("div");
+  cursorMark.className = "draw-cursor";
+  cursorMark.setAttribute("aria-hidden", "true");
+  cursorMark.hidden = true;
+  surface.append(cursorMark);
 
   const builder = new PaintBuilder();
   const indexer = new SceneIndexer(builder);
@@ -500,6 +628,14 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     paper.style.height = `${scale * page.height}px`;
   };
 
+  /// Il cursore del foglio sullo schermo; pieno mentre la tastiera preme.
+  const showCursor = (): void => {
+    cursorMark.toggleAttribute("data-pressed", pressed !== null);
+    if (cursor === null) return;
+    const { scale, tx, ty } = camera;
+    cursorMark.style.transform = `translate(${tx + scale * cursor[0]}px, ${ty + scale * cursor[1]}px)`;
+  };
+
   const setCamera = (next: Camera): void => {
     camera = next;
     painter.setView(next);
@@ -507,9 +643,15 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     previewCamera.setAttribute("transform", `matrix(${next.scale} 0 0 ${next.scale} ${next.tx} ${next.ty})`);
     showPage();
     showZoom();
+    showCursor();
   };
+  /// Il formato delle coordinate dette a voce, nella lingua di adesso.
+  let coordinates: Intl.NumberFormat | null = null;
+  const numberText = (value: number): string =>
+    (coordinates ??= new Intl.NumberFormat(resolvedLanguage(), { maximumFractionDigits: 1 })).format(Math.round(value * 10) / 10 || 0);
   relabels.push(() => {
     percent = null;
+    coordinates = null;
     showZoom(true);
   });
 
@@ -592,6 +734,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const keys = selection.join("\n");
     if (keys !== noticed) {
       noticed = keys;
+      syncTree();
       options.onSelectionChange?.();
     }
   };
@@ -614,16 +757,102 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     overlay.flush();
   };
 
+  // --- L'albero degli oggetti ----------------------------------------------
+
+  /// Il disegno in albero, ricalcolato quando cambia la scena, e i suoi nodi
+  /// per chiave.
+  let outlined: { readonly items: readonly Item[]; readonly nodes: OutlineNode[]; readonly byKey: Map<string, OutlineNode> } | null = null;
+  const outlineNow = (): NonNullable<typeof outlined> => {
+    const items = engine.scene();
+    if (outlined?.items !== items) {
+      const nodes = outline(items);
+      const byKey = new Map<string, OutlineNode>();
+      const walkNodes = (list: readonly OutlineNode[]): void => {
+        for (const node of list) {
+          byKey.set(node.key, node);
+          walkNodes(node.children);
+        }
+      };
+      walkNodes(nodes);
+      outlined = { items, nodes, byKey };
+    }
+    return outlined;
+  };
+
+  /// Il nome del colore di un oggetto, se è uno della tavolozza: il
+  /// contorno, o il riempimento se non ne ha.
+  const colorOf = (unit: Unit | undefined): string | null => {
+    const attrs = new Map(unit?.paints[0]?.attrs ?? []);
+    const stroke = attrs.get("stroke");
+    const value = stroke !== undefined && stroke !== "none" ? stroke : attrs.get("fill");
+    const swatch = value === undefined ? null : swatchOf(value);
+    return swatch === null ? null : t(swatch.label);
+  };
+
+  const describeNode = (node: OutlineNode, unit: Unit | undefined): string => describe(node, { parts: true, color: colorOf(unit) });
+
+  /// Il nome a parole di un oggetto che si sceglie.
+  const labelOf = (unit: Unit): string => {
+    const node = outlineNow().byKey.get(unit.key);
+    return node === undefined ? unit.tag : describeNode(node, unit);
+  };
+
+  const entriesOf = (nodes: readonly OutlineNode[], index: SceneIndex): TreeEntry[] =>
+    nodes.map((node) => {
+      const unit = index.get(node.key) ?? undefined;
+      const layer = node.item.role === "layer";
+      return {
+        key: node.key,
+        layer,
+        selectable: unit !== undefined,
+        children: layer ? entriesOf(node.children, index) : [],
+        label: () => describeNode(node, unit),
+      };
+    });
+
+  /// Le voci dell'albero per l'indice di adesso, e la selezione mostrata.
+  let treeShown: { readonly index: SceneIndex; readonly entries: TreeEntry[]; readonly count: number; keys: string } | null = null;
+
+  /// Porta l'albero, se è aperto, alla scena e alla selezione di adesso.
+  function syncTree(): void {
+    if (tree.element.hidden) return;
+    const index = currentIndex();
+    const keys = selection.join("\n");
+    if (treeShown?.index !== index) {
+      const nodes = outlineNow().nodes;
+      treeShown = { index, entries: entriesOf(nodes, index), count: countObjects(nodes), keys: "" };
+    } else if (treeShown.keys === keys) {
+      return;
+    }
+    treeShown.keys = keys;
+    tree.update(treeShown.entries, selection, treeShown.count);
+  }
+
+  /// Apre o chiude l'albero; aperto, il fuoco ci va.
+  function showObjects(open: boolean): void {
+    tree.element.hidden = !open;
+    objectsButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      treeShown = null;
+      syncTree();
+      tree.focus();
+    } else if (tree.element.contains(document.activeElement)) {
+      surface.focus({ preventScroll: true });
+    }
+  }
+
   // --- Stato dei controlli --------------------------------------------------
 
-  const currentTitle = (): string => {
+  /// Il `title` o la `desc` del disegno: i figli della radice con quel ruolo.
+  const rootText = (role: "title" | "desc"): string => {
     const model = engine.model;
     if (model === null) return "";
     for (const child of elementChildren(model.root)) {
-      if (child.kind === "leaf" && child.details?.role === "title") return child.details.text ?? "";
+      if (child.kind === "leaf" && child.details?.role === role) return child.details.text ?? "";
     }
     return "";
   };
+  const currentTitle = (): string => rootText("title");
 
   const syncControls = (): void => {
     const canEdit = editable();
@@ -644,6 +873,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     undoButton.disabled = !canEdit || !history.canUndo;
     redoButton.disabled = !canEdit || !history.canRedo;
     deleteButton.disabled = !canEdit || selection.length === 0;
+    propertiesButton.disabled = !canEdit;
     titleInput.disabled = !canEdit;
     if (document.activeElement !== titleInput) titleInput.value = currentTitle();
     roving(null);
@@ -659,6 +889,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     selection = inOrder(selection);
     syncControls();
     showHandles();
+    syncTree();
   };
 
   // --- Operazioni -----------------------------------------------------------
@@ -834,7 +1065,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   }
 
   function cancelGesture(): void {
-    if (current !== null) pen.cancel();
+    if (pressed !== null) cancelPress();
+    else if (current !== null) pen.cancel();
   }
 
   // --- La pipeline della penna ------------------------------------------------
@@ -1056,108 +1288,236 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   const readModifiers = (event: PointerEvent): void => {
     shift = event.shiftKey;
   };
+  /// Il puntatore porta con sé il cursore del foglio, che si nasconde: la
+  /// tastiera ripartirà da lì.
+  const followPointer = (event: PointerEvent): void => {
+    if (pressed !== null) return;
+    const point = screenToWorld(camera, localPoint(event.clientX, event.clientY));
+    cursor = [point.x, point.y];
+    cursorMark.hidden = true;
+  };
   life.listen(
     surface,
     "pointerdown",
     (event) => {
       readModifiers(event);
+      // Il puntatore prende il posto della tastiera: il suo gesto finisce.
+      cancelPress();
+      followPointer(event);
       // Dopo un tratto le scorciatoie valgono: il fuoco va al foglio.
       if (document.activeElement !== surface) surface.focus({ preventScroll: true });
     },
     { capture: true },
   );
-  life.listen(surface, "pointermove", readModifiers, { capture: true });
-
-  const pen = attachPenInput(
+  life.listen(
     surface,
-    {
-      toScene: (clientX, clientY) => screenToWorld(camera, localPoint(clientX, clientY)),
-      onStart(start) {
-        // Un gesto lungo che la pipeline divide al limite dei campioni
-        // continua nel tratto nuovo; il tratto a penna si scrive a pezzi.
-        if (start.continued && current !== null && current.kind !== "ink" && current.kind !== "refused") {
-          current.stroke = start.id;
-          return;
-        }
-        current = begin(start);
-      },
-      onSamples(id, samples) {
-        const g = current;
-        if (g === null || g.stroke !== id || samples.length === 0) return;
-        switch (g.kind) {
-          case "ink":
-            for (const sample of samples) {
-              g.scene.push(sample);
-              g.local.push(toLocal(sample, g.to.inverse));
-            }
-            drawInk(g);
-            break;
-          case "shape":
-            g.from ??= toPoint(samples[0]!);
-            g.end = toPoint(samples[samples.length - 1]!);
-            drawShape(g);
-            break;
-          case "select":
-            if (g.from === null) selectStart(g, toPoint(samples[0]!));
-            g.end = toPoint(samples[samples.length - 1]!);
-            selectUpdate(g);
-            break;
-          case "erase":
-            for (const sample of samples) eraseAlong(g, toPoint(sample));
-            showErased(g);
-            break;
-          case "refused":
-            break;
-        }
-      },
-      onPredicted(id, samples) {
-        const g = current;
-        if (g === null || g.stroke !== id || g.kind !== "ink") return;
-        g.predicted = samples.map((sample) => toLocal(sample, g.to.inverse));
-        drawInk(g);
-      },
-      onEnd(stroke) {
-        const g = current;
-        if (g === null || g.stroke !== stroke.id) return;
-        if (stroke.split && g.kind !== "ink") return;
-        switch (g.kind) {
-          case "ink":
-            current = null;
-            // Prima il tratto nella scena, poi via quello in corso: nello
-            // stesso gestore, quindi a schermo non c'è un fotogramma senza
-            // nessuno dei due.
-            finishInk(g, stroke);
-            overlay.setInk(INK_KEY, null);
-            overlay.flush();
-            return;
-          case "shape":
-            current = null;
-            finishShape(g);
-            showShape(null, g.to.matrix);
-            return;
-          case "select":
-            selectEnd(g);
-            return;
-          case "erase":
-            current = null;
-            finishErase(g);
-            return;
-          case "refused":
-            current = null;
-            return;
-        }
-      },
-      onCancel(id) {
-        const g = current;
-        if (g === null || g.stroke !== id) return;
-        current = null;
-        if (g.kind === "select" && g.mode === "marquee") select(g.base);
-        clearPreviews();
-      },
-      ...(options.touch === undefined ? {} : { touch: options.touch }),
+    "pointermove",
+    (event) => {
+      readModifiers(event);
+      followPointer(event);
     },
-    life,
+    { capture: true },
   );
+
+  // I gestori della pipeline, che riceve anche il cursore del foglio.
+  const handlers: PenInputOptions = {
+    toScene: (clientX, clientY) => screenToWorld(camera, localPoint(clientX, clientY)),
+    onStart(start) {
+      // Un gesto lungo che la pipeline divide al limite dei campioni
+      // continua nel tratto nuovo; il tratto a penna si scrive a pezzi.
+      if (start.continued && current !== null && current.kind !== "ink" && current.kind !== "refused") {
+        current.stroke = start.id;
+        return;
+      }
+      current = begin(start);
+    },
+    onSamples(id, samples) {
+      const g = current;
+      if (g === null || g.stroke !== id || samples.length === 0) return;
+      switch (g.kind) {
+        case "ink":
+          for (const sample of samples) {
+            g.scene.push(sample);
+            g.local.push(toLocal(sample, g.to.inverse));
+          }
+          drawInk(g);
+          break;
+        case "shape":
+          g.from ??= toPoint(samples[0]!);
+          g.end = toPoint(samples[samples.length - 1]!);
+          drawShape(g);
+          break;
+        case "select":
+          if (g.from === null) selectStart(g, toPoint(samples[0]!));
+          g.end = toPoint(samples[samples.length - 1]!);
+          selectUpdate(g);
+          break;
+        case "erase":
+          for (const sample of samples) eraseAlong(g, toPoint(sample));
+          showErased(g);
+          break;
+        case "refused":
+          break;
+      }
+    },
+    onPredicted(id, samples) {
+      const g = current;
+      if (g === null || g.stroke !== id || g.kind !== "ink") return;
+      g.predicted = samples.map((sample) => toLocal(sample, g.to.inverse));
+      drawInk(g);
+    },
+    onEnd(stroke) {
+      const g = current;
+      if (g === null || g.stroke !== stroke.id) return;
+      if (stroke.split && g.kind !== "ink") return;
+      switch (g.kind) {
+        case "ink":
+          current = null;
+          // Prima il tratto nella scena, poi via quello in corso: nello
+          // stesso gestore, quindi a schermo non c'è un fotogramma senza
+          // nessuno dei due.
+          finishInk(g, stroke);
+          overlay.setInk(INK_KEY, null);
+          overlay.flush();
+          return;
+        case "shape":
+          current = null;
+          finishShape(g);
+          showShape(null, g.to.matrix);
+          return;
+        case "select":
+          selectEnd(g);
+          return;
+        case "erase":
+          current = null;
+          finishErase(g);
+          return;
+        case "refused":
+          current = null;
+          return;
+      }
+    },
+    onCancel(id) {
+      const g = current;
+      if (g === null || g.stroke !== id) return;
+      current = null;
+      if (g.kind === "select" && g.mode === "marquee") select(g.base);
+      clearPreviews();
+    },
+    ...(options.touch === undefined ? {} : { touch: options.touch }),
+  };
+  const pen = attachPenInput(surface, handlers, life);
+
+  // --- Il cursore del foglio ----------------------------------------------------
+  //
+  // La tastiera disegna con gli stessi gesti del puntatore: Spazio preme e,
+  // di nuovo, rilascia, e in mezzo le frecce portano il cursore. I campioni
+  // vanno ai gestori della pipeline come quelli di un mouse, così ogni
+  // strumento funziona da tastiera senza un secondo codice.
+
+  /// Il cursore dov'è, o al centro di ciò che si vede.
+  const cursorPoint = (): Point => {
+    if (cursor === null) {
+      const center = screenToWorld(camera, { x: surface.clientWidth / 2, y: surface.clientHeight / 2 });
+      cursor = [center.x, center.y];
+    }
+    return cursor;
+  };
+
+  /// La vista segue il cursore quando arriva al bordo.
+  const keepInView = (p: Point): void => {
+    const w = surface.clientWidth;
+    const h = surface.clientHeight;
+    if (w === 0 || h === 0) return;
+    const margin = Math.min(CURSOR_MARGIN_PX, w / 4, h / 4);
+    const x = camera.tx + camera.scale * p[0];
+    const y = camera.ty + camera.scale * p[1];
+    const dx = x < margin ? margin - x : x > w - margin ? w - margin - x : 0;
+    const dy = y < margin ? margin - y : y > h - margin ? h - margin - y : 0;
+    if (dx === 0 && dy === 0) return;
+    placed = true;
+    setCamera({ ...camera, tx: camera.tx + dx, ty: camera.ty + dy });
+  };
+
+  /// Dove è il cursore, e che cosa c'è sotto.
+  const announceCursor = (): void => {
+    const p = cursorPoint();
+    const at = t("draw.cursor.at", { x: numberText(p[0]), y: numberText(p[1]) });
+    const hit = pressed === null ? currentIndex().at(p, HIT_PX.mouse / camera.scale) : null;
+    announce(hit === null ? at : `${at}: ${labelOf(hit)}`);
+  };
+
+  /// Il gesto da tastiera arriva a `p`, con un campione ogni
+  /// [`CURSOR_SAMPLE_PX`] pixel. Al limite dei campioni si rilascia.
+  const trace = (p: Point): void => {
+    const g = pressed;
+    if (g === null) return;
+    const [x0, y0] = g.at;
+    const steps = Math.max(1, Math.ceil((Math.hypot(p[0] - x0, p[1] - y0) * camera.scale) / CURSOR_SAMPLE_PX));
+    const samples: InkSample[] = [];
+    for (let i = 1; i <= steps && g.samples.length + samples.length < INK_MAX_SAMPLES; i++) {
+      g.time += CURSOR_SAMPLE_MS;
+      samples.push({ x: x0 + ((p[0] - x0) * i) / steps, y: y0 + ((p[1] - y0) * i) / steps, t: g.time });
+    }
+    g.at = p;
+    g.samples.push(...samples);
+    if (samples.length > 0) handlers.onSamples(g.start.id, samples);
+    if (g.samples.length >= INK_MAX_SAMPLES) release();
+  };
+
+  /// Muove il cursore di (`dx`, `dy`) pixel dello schermo.
+  const moveCursor = (dx: number, dy: number): void => {
+    const [x, y] = cursorPoint();
+    const next: Point = [x + dx / camera.scale, y + dy / camera.scale];
+    cursor = next;
+    cursorMark.hidden = false;
+    keepInView(next);
+    showCursor();
+    trace(next);
+    announceCursor();
+  };
+
+  /// Spazio: il gesto comincia dove è il cursore.
+  const press = (timeStamp: number): void => {
+    if (pressed !== null || !editable()) return;
+    cancelGesture();
+    const at = cursorPoint();
+    const start: StrokeStart = { id: --keyStrokes, pointerType: "mouse", pressure: false, timeStamp, continued: false };
+    const first: InkSample = { x: at[0], y: at[1], t: 0 };
+    pressed = { start, samples: [first], at, time: 0 };
+    cursorMark.hidden = false;
+    showCursor();
+    handlers.onStart(start);
+    handlers.onSamples(start.id, [first]);
+    announce(t("draw.cursor.down"));
+  };
+
+  /// Spazio di nuovo, o Invio: il gesto finisce e scrive. Se non dice niente
+  /// lui, si dice che il cursore è su.
+  function release(): void {
+    const g = pressed;
+    if (g === null) return;
+    pressed = null;
+    showCursor();
+    const before = live.textContent;
+    handlers.onEnd({ ...g.start, samples: g.samples, tilt: false, split: false });
+    if (live.textContent === before) announce(t("draw.cursor.up"));
+  }
+
+  /// Il gesto da tastiera non scrive niente.
+  function cancelPress(): void {
+    const g = pressed;
+    if (g === null) return;
+    pressed = null;
+    showCursor();
+    handlers.onCancel(g.start.id, "api");
+  }
+
+  // Il fuoco che lascia il foglio porta via il gesto e il cursore.
+  life.listen(surface, "blur", () => {
+    cancelPress();
+    cursorMark.hidden = true;
+  });
 
   // --- Navigazione: tasto centrale, dita, rotella ------------------------------
 
@@ -1292,14 +1652,420 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (titleInput.value.trim() === currentTitle()) titleInput.value = currentTitle();
   });
 
-  const nudge = (event: KeyboardEvent): boolean => {
-    const step = event.shiftKey ? NUDGE_SHIFT : NUDGE;
-    const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    const move = delta[event.key];
-    if (move === undefined || selection.length === 0 || !editable()) return false;
-    moveSelection(selectedUnits(), move[0], move[1]);
+  /// Il riquadro di `units` nella scena, contorno compreso.
+  const boundsOf = (units: readonly Unit[]): Bounds | null => {
+    let bounds: Bounds | null = null;
+    for (const unit of units) bounds = union(bounds, unit.bounds);
+    return bounds;
+  };
+
+  /// Porta il riquadro `from` della selezione in `to`, e la tiene scelta: la
+  /// pagina cresce se serve, come per ogni oggetto che ne esce.
+  const placeSelection = (units: readonly Unit[], from: Bounds, to: Bounds): boolean => {
+    // Il riquadro va da `from` a `to` scalando sugli assi: ogni oggetto, il
+    // suo contorno compreso, finisce dentro `to`.
+    const moved = transformOps(units, boxMatrix(from, to), newIds());
+    const ops: Op[] = [...moved.ops];
+    const page = pageFor(scene.root.page, to);
+    if (page !== null) ops.push({ op: "page", viewBox: page });
+    if (commit("draw.action.resize", asGesture(ops)) === null) return false;
+    selection = inOrder(moved.keys);
+    syncControls();
+    showHandles();
     return true;
   };
+
+  /// Ctrl o ⌘ e le frecce: la selezione cresce o cala di (`dw`, `dh`),
+  /// ferma nell'angolo in alto a sinistra. Un lato che misura zero, come
+  /// quello di una linea dritta, resta zero.
+  const resizeSelection = (dw: number, dh: number): void => {
+    const units = selectedUnits();
+    const from = boundsOf(units);
+    if (from === null) return;
+    const w = from.max[0] - from.min[0];
+    const h = from.max[1] - from.min[1];
+    const width = w > 0 ? Math.max(Math.min(w, MIN_SIZE), w + dw) : w;
+    const height = h > 0 ? Math.max(Math.min(h, MIN_SIZE), h + dh) : h;
+    if (width === w && height === h) return;
+    const to: Bounds = { min: from.min, max: [from.min[0] + width, from.min[1] + height] };
+    if (placeSelection(units, from, to)) announce(t("draw.resized", { width: numberText(width), height: numberText(height) }));
+  };
+
+  /// Le frecce sul foglio. Con una selezione la spostano, e con Ctrl o ⌘ la
+  /// ridimensionano; senza, o mentre la tastiera preme, muovono il cursore.
+  const arrows = (event: KeyboardEvent): boolean => {
+    const direction = ARROWS[event.key];
+    if (direction === undefined) return false;
+    const [x, y] = direction;
+    const fine = event.ctrlKey || event.metaKey;
+    if (pressed === null && selection.length > 0 && editable()) {
+      const step = event.shiftKey ? NUDGE_SHIFT : NUDGE;
+      if (fine) resizeSelection(x * step, y * step);
+      else moveSelection(selectedUnits(), x * step, y * step);
+      return true;
+    }
+    const px = fine ? CURSOR_PX_FINE : event.shiftKey ? CURSOR_PX_SHIFT : CURSOR_PX;
+    moveCursor(x * px, y * px);
+    return true;
+  };
+
+  /// Sceglie l'oggetto `at` in ordine di documento, lo porta in vista e lo
+  /// dice. `false` se non c'è.
+  const visit = (at: number): boolean => {
+    const units = currentIndex().units;
+    const unit = units[at];
+    if (unit === undefined) return false;
+    cancelGesture();
+    select([unit.key]);
+    frameBounds(unit.bounds);
+    announce(t("draw.walk", { object: labelOf(unit), index: at + 1, count: units.length }));
+    return true;
+  };
+
+  /// Tab con una selezione: l'oggetto dopo l'ultimo scelto, o con Maiusc
+  /// quello prima del primo. Oltre le estremità il Tab esce dal foglio.
+  const walk = (step: 1 | -1): boolean => {
+    if (selection.length === 0 || pressed !== null) return false;
+    const anchor = step > 0 ? selection[selection.length - 1] : selection[0];
+    const at = currentIndex().units.findIndex((unit) => unit.key === anchor);
+    return at >= 0 && visit(at + step);
+  };
+
+  /// Invio: posizione e misure della selezione, o le proprietà del disegno.
+  /// Il fuoco torna dov'era, come da ogni finestra.
+  async function properties(): Promise<void> {
+    if (asking || !editable()) return;
+    asking = true;
+    cancelGesture();
+    try {
+      if (selection.length > 0) await placeDialog();
+      else await documentDialog();
+    } finally {
+      asking = false;
+    }
+  }
+
+  const PLACES = 2;
+
+  const placeDialog = async (): Promise<void> => {
+    const before = boundsOf(selectedUnits());
+    if (before === null) return;
+    const w = before.max[0] - before.min[0];
+    const h = before.max[1] - before.min[1];
+    const shown = [before.min[0], before.min[1], w, h].map((value) => formatNumber(value, PLACES));
+    const answer = await promptForm({
+      title: t("draw.properties.selection"),
+      fields: [
+        { id: "x", label: "X", value: shown[0]!, kind: "number" },
+        { id: "y", label: "Y", value: shown[1]!, kind: "number" },
+        // Un lato più corto di un centesimo non ha una misura da scrivere.
+        { id: "w", label: t("draw.field.width"), value: shown[2]!, kind: "number", min: 0.01, disabled: w < 0.01 },
+        { id: "h", label: t("draw.field.height"), value: shown[3]!, kind: "number", min: 0.01, disabled: h < 0.01 },
+      ],
+    });
+    if (answer === null || disposed || !editable()) return;
+    // Mentre la finestra era aperta il disegno può essere cambiato: valgono
+    // gli oggetti scelti adesso, e i campi non toccati restano esatti.
+    const units = selectedUnits();
+    const from = boundsOf(units);
+    if (from === null) return;
+    const exact = [from.min[0], from.min[1], from.max[0] - from.min[0], from.max[1] - from.min[1]];
+    const value = (id: string, at: number): number => (answer[id] === undefined || answer[id] === shown[at] ? exact[at]! : Number(answer[id]));
+    const [x, y, width, height] = [value("x", 0), value("y", 1), value("w", 2), value("h", 3)];
+    if (width === exact[2] && height === exact[3]) {
+      moveSelection(units, x - from.min[0], y - from.min[1]);
+      return;
+    }
+    if (placeSelection(units, from, { min: [x, y], max: [x + width, y + height] })) {
+      announce(t("draw.resized", { width: numberText(width), height: numberText(height) }));
+    }
+  };
+
+  const documentDialog = async (): Promise<void> => {
+    const title = rootText("title");
+    const desc = rootText("desc");
+    const page = scene.root.page;
+    const fields: FormField[] = [
+      { id: "title", label: t("draw.field.title"), value: title, kind: "text" },
+      { id: "desc", label: t("draw.field.desc"), value: desc, kind: "multiline" },
+    ];
+    const size = page === null ? null : [formatNumber(page.width, PLACES), formatNumber(page.height, PLACES)];
+    if (size !== null) {
+      fields.push(
+        { id: "w", label: t("draw.field.page_width"), value: size[0]!, kind: "number", min: 1 },
+        { id: "h", label: t("draw.field.page_height"), value: size[1]!, kind: "number", min: 1 },
+      );
+    }
+    const answer = await promptForm({ title: t("draw.properties.document"), fields });
+    if (answer === null || disposed || !editable()) return;
+    const ops: Op[] = [];
+    const meta: { title?: string | null; desc?: string | null } = {};
+    const nextTitle = (answer.title ?? "").trim();
+    const nextDesc = (answer.desc ?? "").trim();
+    if (nextTitle !== title.trim()) meta.title = nextTitle === "" ? null : nextTitle;
+    if (nextDesc !== desc.trim()) meta.desc = nextDesc === "" ? null : nextDesc;
+    if (Object.keys(meta).length > 0) ops.push({ op: "meta", ...meta });
+    const now = scene.root.page;
+    if (now !== null && size !== null && (answer.w !== size[0] || answer.h !== size[1])) {
+      const width = answer.w === size[0] ? now.width : Number(answer.w);
+      const height = answer.h === size[1] ? now.height : Number(answer.h);
+      ops.push({ op: "page", viewBox: [now.x, now.y, width, height].map((v) => formatNumber(v, PLACES)).join(" ") });
+    }
+    commit("draw.properties.document", asGesture(ops));
+  };
+
+  /// L'elenco dei tasti, nei gruppi in cui si usano.
+  const keyGroups = (): KeyGroup[] => [
+    { title: t("draw.keys.tools"), rows: tools.map((spec) => [spec.shortcut, t(spec.label)] as const) },
+    {
+      title: t("draw.keys.cursor"),
+      rows: [
+        [ARROW_KEYS, t("draw.keys.cursor.move")],
+        ["Space Enter", t("draw.keys.cursor.press")],
+        ["Escape", t("draw.keys.cancel")],
+      ],
+    },
+    {
+      title: t("draw.objects"),
+      rows: [
+        [ARROW_KEYS, t("draw.keys.nudge")],
+        [`Mod-${ARROW_KEYS}`, t("draw.keys.resize")],
+        ["Tab Shift-Tab", t("draw.keys.walk")],
+        ["Home End", t("draw.keys.ends")],
+        ["Enter", t("draw.properties")],
+        ["Delete", t("draw.delete")],
+        ["Mod-a", t("draw.keys.all")],
+        ["Escape", t("draw.keys.deselect")],
+      ],
+    },
+    {
+      title: t("draw.view"),
+      rows: [
+        ["+", t("draw.zoom_in")],
+        ["-", t("draw.zoom_out")],
+        ["0", t("draw.keys.actual")],
+        ["Shift-1", t("draw.fit")],
+      ],
+    },
+    {
+      title: t("draw.edit"),
+      rows: [
+        ["Mod-z", t("draw.undo")],
+        ["Mod-Shift-z Mod-y", t("draw.redo")],
+        ["Mod-v", t("draw.keys.paste")],
+        ["?", t("draw.keys")],
+      ],
+    },
+  ];
+
+  /// «?»: l'elenco dei tasti.
+  async function keys(): Promise<void> {
+    if (asking) return;
+    asking = true;
+    cancelGesture();
+    try {
+      await showKeys(t("draw.keys"), keyGroups());
+    } finally {
+      asking = false;
+    }
+  }
+
+  // --- Le immagini incollate --------------------------------------------------
+
+  const codec = options.imageCodec === undefined ? browserCodec() : options.imageCodec;
+
+  /// Un peso come si legge: KiB sotto il MiB, MiB sopra.
+  const sizeText = (bytes: number): string =>
+    bytes < 1024 * 1024 ? `${numberText(bytes / 1024)} KiB` : `${numberText(bytes / (1024 * 1024))} MiB`;
+
+  /// Ciò che si vede del foglio, nella scena.
+  const viewBounds = (): Bounds => {
+    const a = screenToWorld(camera, { x: 0, y: 0 });
+    const b = screenToWorld(camera, { x: surface.clientWidth, y: surface.clientHeight });
+    return { min: [a.x, a.y], max: [b.x, b.y] };
+  };
+
+  /// Un'immagine pronta: i byte del file e le misure dell'originale, che
+  /// decidono quanto è grande sul foglio anche dopo una riduzione.
+  interface Picture {
+    readonly decoded: Decoded;
+    encoded: Encoded;
+  }
+
+  /// I byte di `file` come entrano nel disegno: così come sono se sono PNG,
+  /// JPEG diritto, WebP o GIF; altrimenti ricodificati. `null` se non è
+  /// un'immagine che il browser sa leggere.
+  const pictureOf = async (file: File, decoder: ImageCodec): Promise<Picture | null> => {
+    let bytes: Uint8Array;
+    let decoded: Decoded | null;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+      decoded = await decoder.decode(file);
+    } catch {
+      return null;
+    }
+    if (decoded === null) return null;
+    let type = sniffRaster(bytes);
+    if (type === "image/jpeg" && jpegOrientation(bytes) !== 1) type = null;
+    if (type !== null) return { decoded, encoded: { type, bytes } };
+    // Un JPEG girato resta JPEG, diritto; il resto diventa PNG, che non perde.
+    const as = sniffRaster(bytes) === "image/jpeg" ? "image/jpeg" : "image/png";
+    const encoded = await decoded.encode(as, 1);
+    if (encoded === null) {
+      decoded.close();
+      return null;
+    }
+    return { decoded, encoded: { type: as, bytes: encoded } };
+  };
+
+  /// Chiede se ridurre le immagini oltre il loro peso massimo.
+  const askReduce = (pictures: readonly Picture[], limits: readonly number[], room: boolean): Promise<boolean> => {
+    const over = pictures.filter((picture, i) => picture.encoded.bytes.length > limits[i]!);
+    const total = pictures.reduce((sum, picture) => sum + picture.encoded.bytes.length, 0);
+    const budget = limits.reduce((sum, limit) => sum + limit, 0);
+    let message: string;
+    if (room) message = t("draw.image.room", { limit: sizeText(budget), size: sizeText(total) });
+    else if (pictures.length === 1) message = t("draw.image.large", { size: sizeText(total), limit: sizeText(limits[0]!) });
+    else message = t("draw.image.shared", { size: sizeText(total), limit: sizeText(budget) });
+    return promptForm({
+      title: plural(over.length, "draw.image.heavy.one", "draw.image.heavy.other"),
+      message,
+      fields: [],
+      okLabel: t("draw.image.reduce"),
+    }).then((answer) => answer !== null);
+  };
+
+  /// `files` sul foglio, in un gesto solo: al cursore se si vede, o al
+  /// centro della vista, scelti, con lo strumento della selezione.
+  async function addImages(files: readonly File[], at: Point | null): Promise<void> {
+    if (asking || disposed || files.length === 0) return;
+    if (!editable()) return;
+    if (codec === null) {
+      announce(t("draw.image.unreadable"));
+      return;
+    }
+    asking = true;
+    cancelGesture();
+    const loaded = loads;
+    const pictures: Picture[] = [];
+    try {
+      for (const file of files) {
+        const picture = await pictureOf(file, codec);
+        if (picture !== null) pictures.push(picture);
+      }
+      const gone = (): boolean => disposed || loads !== loaded || !editable();
+      if (gone()) return;
+      if (pictures.length === 0) {
+        announce(t("draw.image.unreadable"));
+        return;
+      }
+      const docBytes = utf8Length(engine.text);
+      const budget = budgetFor(docBytes, pictures.length);
+      if (budget < MIN_ROOM) {
+        announce(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
+        return;
+      }
+      const limits = limitsFor(pictures.map((picture) => picture.encoded.bytes.length), budget);
+      if (pictures.some((picture, i) => picture.encoded.bytes.length > limits[i]!)) {
+        if (!(await askReduce(pictures, limits, budget < MAX_IMAGE_BYTES))) return;
+        if (gone()) return;
+        announce(t("draw.image.reducing"));
+        for (const [i, picture] of pictures.entries()) {
+          if (picture.encoded.bytes.length <= limits[i]!) continue;
+          const reduced = await reduce(picture.decoded, limits[i]!);
+          if (reduced === null) {
+            announce(t("draw.image.failed"));
+            return;
+          }
+          picture.encoded = reduced;
+        }
+        if (gone()) return;
+      }
+      placeImages(pictures, at);
+    } finally {
+      for (const picture of pictures) picture.decoded.close();
+      asking = false;
+    }
+  }
+
+  /// Le immagini nel livello che riceve, una sopra l'altra con uno scarto.
+  const placeImages = (pictures: readonly Picture[], at: Point | null): void => {
+    const ids = newIds();
+    const to = target(ids);
+    if (to === null) return;
+    const view = viewBounds();
+    const inView = at !== null && at[0] >= view.min[0] && at[0] <= view.max[0] && at[1] >= view.min[1] && at[1] <= view.max[1];
+    const base: Point = inView ? at : [(view.min[0] + view.max[0]) / 2, (view.min[1] + view.max[1]) / 2];
+    const step = PASTE_STEP_PX / camera.scale;
+    // La scala del livello: una unità della scena vale `1 / k` unità sue.
+    const k = Math.sqrt(Math.abs(to.matrix[0] * to.matrix[3] - to.matrix[1] * to.matrix[2]));
+    const ops: Op[] = [...to.prelude];
+    const keys: string[] = [];
+    const bounds = new BoundsBuilder();
+    let hrefBytes = 0;
+    pictures.forEach((picture, i) => {
+      const box = placeImage(picture.decoded.width, picture.decoded.height, view, [base[0] + i * step, base[1] + i * step]);
+      const [cx, cy] = apply(to.inverse, [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2]);
+      const w = (box.max[0] - box.min[0]) / k;
+      const h = (box.max[1] - box.min[1]) / k;
+      const id = ids.next("object");
+      const elem = imageElem(id, dataUri(picture.encoded.type, picture.encoded.bytes), { min: [cx - w / 2, cy - h / 2], max: [cx + w / 2, cy + h / 2] });
+      ops.push(addOp(to, elem));
+      keys.push(id);
+      hrefBytes += utf8Length(elem.attrs.href!);
+      const extent = elemBounds(elem, to.matrix);
+      if (extent !== null) {
+        bounds.include(extent.min);
+        bounds.include(extent.max);
+      }
+    });
+    const page = pageFor(scene.root.page, bounds.finish());
+    if (page !== null) ops.push({ op: "page", viewBox: page });
+    // Il documento è cambiato mentre si decideva: deve restare modificabile.
+    if (utf8Length(engine.text) + hrefBytes > MAX_EDIT_BYTES) {
+      announce(t("draw.image.full", { limit: sizeText(MAX_EDIT_BYTES) }));
+      return;
+    }
+    if (commit("draw.action.image", asGesture(ops)) === null) return;
+    const switched = tool !== "select" && tools.some((spec) => spec.id === "select");
+    if (switched) {
+      tool = "select";
+      syncControls();
+    }
+    select(keys);
+    const added = plural(keys.length, "draw.added.image.one", "draw.added.image.other");
+    const now = switched ? ` ${t("draw.announce.tool", { tool: t(toolSpec("select").label) })}` : "";
+    announce(`${added}${now} ${objects()}`);
+  };
+
+  // Un incolla che porta immagini non va oltre; uno di solo testo, o in un
+  // campo, segue la sua strada.
+  life.listen(root, "paste", (event) => {
+    const origin = event.target;
+    if (origin instanceof Element && origin.closest("input, textarea, [contenteditable=true]")) return;
+    const files = imageFiles(event.clipboardData);
+    if (files.length === 0) return;
+    event.preventDefault();
+    void addImages(files, cursor);
+  });
+  life.listen(surface, "dragover", (event) => {
+    if (!editable() || !carriesFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = "copy";
+  });
+  life.listen(surface, "drop", (event) => {
+    if (!carriesFiles(event.dataTransfer)) return;
+    // Un file lasciato qui non apre una pagina al posto della shell.
+    event.preventDefault();
+    if (!editable()) return;
+    const files = imageFiles(event.dataTransfer);
+    if (files.length === 0) {
+      announce(t("draw.image.unreadable"));
+      return;
+    }
+    const world = screenToWorld(camera, localPoint(event.clientX, event.clientY));
+    void addImages(files, [world.x, world.y]);
+  });
 
   const onShift = (event: KeyboardEvent): void => {
     if (event.key !== "Shift") return;
@@ -1311,6 +2077,11 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   life.listen(root, "keydown", (event) => {
     onShift(event);
     if (event.defaultPrevented || event.target === titleInput) return;
+    const onSurface = event.target === surface;
+    if (onSurface && !event.altKey && arrows(event)) {
+      event.preventDefault();
+      return;
+    }
     const mod = event.ctrlKey || event.metaKey;
     if (mod) {
       if (event.altKey) return;
@@ -1330,7 +2101,21 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       return;
     }
     if (event.altKey) return;
-    if (event.key === "Delete" || event.key === "Backspace") {
+    if (onSurface && event.key === "Tab") {
+      if (!walk(event.shiftKey ? -1 : 1)) return;
+    } else if (onSurface && (event.key === "Home" || event.key === "End")) {
+      if (pressed !== null || !visit(event.key === "Home" ? 0 : currentIndex().units.length - 1)) return;
+    } else if (onSurface && event.key === " ") {
+      if (event.repeat) {
+        // Tenuto giù: un tasto, un passo.
+      } else if (pressed === null) press(event.timeStamp);
+      else release();
+    } else if (onSurface && event.key === "Enter") {
+      if (pressed !== null) release();
+      else void properties();
+    } else if (event.key === "?") {
+      void keys();
+    } else if (event.key === "Delete" || event.key === "Backspace") {
       if (selection.length === 0) return;
       deleteSelection();
     } else if (event.key === "Escape") {
@@ -1347,8 +2132,6 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       zoomBy(1 / ZOOM_STEP);
     } else if (event.key === "0") {
       zoomBy(1 / camera.scale);
-    } else if (event.target === surface && nudge(event)) {
-      // Spostato.
     } else {
       const spec: ToolSpec | null = event.shiftKey ? null : toolForKey(tools, event.key);
       if (spec === null || !editable()) return;
@@ -1413,8 +2196,11 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (next.model === null) throw new Error("documento in sola lettura: non si monta nell'editor");
       cancelGesture();
       engine = next;
+      loads++;
       history.clear();
       selection = [];
+      cursor = null;
+      cursorMark.hidden = true;
       refresh();
       placed = false;
       fit();
