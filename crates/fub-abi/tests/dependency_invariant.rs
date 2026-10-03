@@ -573,7 +573,13 @@ const SCENE_FORBIDDEN: &[&str] = &["fub-abi", "fub-kernel", "tauri", "wasmtime"]
 
 /// Le dipendenze normali che `fub-scene` può dichiarare. Elenco chiuso, come
 /// quello di `fub-abi` e `fub-kernel`.
-const SCENE_ALLOWED_DIRECT: &[&str] = &["quick-xml", "serde"];
+///
+/// `fub-ink` è il nucleo dell'inchiostro: il campione del tratto che il codec
+/// di `fub:ink` quantizza è un tipo suo. È puro e senza dipendenze
+/// (`the_ink_core_stands_alone`), quindi un componente `wasm32-wasip2` che
+/// prenda `fub-scene` via Git prende anche lui dalla stessa `rev`, e non porta
+/// con sé il contratto né il kernel.
+const SCENE_ALLOWED_DIRECT: &[&str] = &["fub-ink", "quick-xml", "serde"];
 
 /// Il lettore delle scene sta da solo.
 ///
@@ -620,6 +626,101 @@ fn the_scene_reader_stands_alone() {
          dipendenze dirette. Il crate compila per `wasm32-wasip2` e finisce nel\n\
          plugin: se serve davvero, aggiungilo a `SCENE_ALLOWED_DIRECT` con la\n\
          ragione accanto."
+    );
+}
+
+/// Il nucleo dell'inchiostro non ha dipendenze.
+///
+/// `fub-ink` è la parte dell'inchiostro che ogni prodotto di Fub deve poter
+/// usare — la scena di FubDraw, un editor futuro, un secondo client — e che un
+/// giorno può diventare un componente: per questo non nomina il contratto, il
+/// kernel, l'host, il toolkit dell'app, il runtime wasm né un formato, e non
+/// dipende da niente. La CI lo compila per `wasm32-wasip2`. Un prodotto non
+/// entra mai qui: è il prodotto a dipendere dal nucleo, mai il contrario.
+///
+/// Le dipendenze di sviluppo sono fuori: il banco dei test legge la fixture
+/// con `serde_json`, ma non finisce in nessun binario.
+#[test]
+fn the_ink_core_stands_alone() {
+    let metadata = metadata();
+    let graph = Graph::new(&metadata);
+
+    let direct = graph.direct("fub-ink");
+    assert!(
+        direct.is_empty(),
+        "`fub-ink` dichiara {direct:?} fra le dipendenze normali. Il nucleo\n\
+         dell'inchiostro non dipende da niente: se serve un tipo, va nel nucleo;\n\
+         se serve un prodotto, è il prodotto che dipende dal nucleo."
+    );
+
+    let dependents: Vec<&str> = graph
+        .members()
+        .into_iter()
+        .filter(|m| *m != "fub-ink" && graph.direct(m).contains("fub-ink"))
+        .collect();
+    assert!(
+        dependents
+            .iter()
+            .all(|m| INK_ALLOWED_DEPENDENTS.contains(m)),
+        "{dependents:?} dipendono da `fub-ink`, ma solo {INK_ALLOWED_DEPENDENTS:?}\n\
+         possono. Aggiungere un cliente del nucleo è una decisione: scrivila\n\
+         nell'ADR dell'inchiostro condiviso (docs/decisions/0204-nucleo-inchiostro.md)\n\
+         e poi qui."
+    );
+}
+
+/// Chi può dipendere dal nucleo dell'inchiostro. Elenco chiuso.
+const INK_ALLOWED_DEPENDENTS: &[&str] = &["fub-scene"];
+
+/// La sessione live sta **fuori dal core**: `fub-live` non vede il contratto,
+/// il kernel, il montaggio né il toolkit (ADR 0205).
+///
+/// È il servizio che parla con un tablet sulla rete locale: il tratto arriva
+/// alla shell come testo controllato nella forma, e la shell lo valida come
+/// un'operazione locale. Se il crate raggiungesse il kernel o l'host, un
+/// commit che viene dalla rete avrebbe una strada per toccare il documento
+/// senza passare dalla shell; se raggiungesse `tauri`, l'app compagna e la
+/// CLI non potrebbero prenderlo senza un webview. E `fub-host` resta senza
+/// runtime asincrono proprio perché il `tokio` della sessione sta qui.
+///
+/// La rete guarda la chiusura e non solo il manifesto: una dipendenza che
+/// porta con sé il kernel è lo stesso kernel.
+#[test]
+fn the_live_session_stays_outside_the_core() {
+    let metadata = metadata();
+    let graph = Graph::new(&metadata);
+    let core = ["fub-abi", "fub-kernel", "fub-host"];
+    let toolkit = ["tauri", "wry", "webkit2gtk"];
+    let banned = |name: &str| {
+        core.contains(&name)
+            || toolkit.iter().any(|family| {
+                name == *family
+                    || name.starts_with(&format!("{family}-"))
+                    || name.starts_with(&format!("{family}_"))
+            })
+    };
+
+    let declared: Vec<&str> = graph
+        .direct("fub-live")
+        .into_iter()
+        .filter(|name| banned(name))
+        .collect();
+    assert!(
+        declared.is_empty(),
+        "`fub-live` dichiara {declared:?} fra le dipendenze normali.\n\
+         La sessione live non vede il contratto, il kernel, il montaggio né il\n\
+         toolkit: lo compone `fub-app`, e i commit passano dalla shell."
+    );
+    let reached: Vec<&str> = graph
+        .closure("fub-live")
+        .into_iter()
+        .filter(|name| banned(name))
+        .collect();
+    assert!(
+        reached.is_empty(),
+        "`fub-live` raggiunge {reached:?} fra le dipendenze normali, passando\n\
+         per qualcun altro. Vale la stessa ragione: la sessione live sta fuori\n\
+         dal core."
     );
 }
 

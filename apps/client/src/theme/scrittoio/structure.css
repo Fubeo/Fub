@@ -3273,6 +3273,80 @@ body {
 .draw-editor[data-library-drop="none"] * {
   cursor: not-allowed !important;
 }
+/* La presentazione copre tutto: lo schermo intero o, dove non c'è, la
+   finestra, sul piano delle superfici che intrappolano il fuoco. Il fondo è
+   nero e gli schermi vuoti sono nero e bianco, e basta: non sono un aspetto,
+   sono ciò che uno schermo vuoto fa in una sala, spegnersi o fare luce, e
+   stanno qui come il moto ridotto, dove un tema non li cambia e i colori
+   forzati non li toccano. La tavola sta dove la mette la presentazione, al
+   centro e il più grande possibile; la sua immagine e l'inchiostro la
+   riempiono e lasciano il puntatore allo stage, dove lo legge la pipeline
+   della penna. Il laser prende il posto del cursore, e col puntatore fermo
+   il cursore sparisce. */
+.draw-present {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  overflow: hidden;
+  background: #000000;
+  forced-color-adjust: none;
+}
+.draw-present[data-laser],
+.draw-present[data-still] {
+  cursor: none;
+}
+.draw-present-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.draw-present-frame {
+  position: absolute;
+}
+.draw-present-board,
+.draw-present-ink {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.draw-present-end,
+.draw-present-blank {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.draw-present-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.draw-present-blank[data-blank="black"] {
+  background: #000000;
+}
+.draw-present-blank[data-blank="white"] {
+  background: #ffffff;
+}
+.draw-present-laser {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  pointer-events: none;
+}
 
 /* La verifica dell'accessibilità scorre tutta insieme, con l'intestazione
    ferma in cima: due sezioni che si chiudono, i problemi e l'ordine di
@@ -4003,6 +4077,60 @@ textarea.draw-properties-input {
 .vector-notice-action {
   min-height: 44px;
 }
+/* La sessione live: l'indicatore è una riga fra l'avviso e l'editor, con lo
+   stato che prende lo spazio e «Segui il tablet» accanto; tutti e due sono
+   bersagli da 44 px e vanno a capo su un telefono. Il pallino dello stato
+   è un tondo davanti al testo, che lo ripete a parole. Nel pannello il QR
+   sta al centro a pixel interi, e la diagnostica è una tabella a due
+   colonne. */
+.live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.live-state,
+.live-follow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.live-state {
+  flex: 1 1 12rem;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.live-follow {
+  flex: none;
+}
+.live-state::before {
+  content: "";
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+}
+.live-qr {
+  display: flex;
+  justify-content: center;
+}
+.live-qr img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.live-diagnostics dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+}
+.live-diagnostics dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .vector-draw,
 .vector-read {
   display: flex;
@@ -4133,7 +4261,8 @@ textarea.draw-properties-input {
 }
 @media (forced-colors: active) {
   .draw-width-bar,
-  .draw-swatch-frame {
+  .draw-swatch-frame,
+  .live-state::before {
     background: CanvasText;
   }
   /* Il punto di un campo diverso dallo stile è un fondo, e i fondi si

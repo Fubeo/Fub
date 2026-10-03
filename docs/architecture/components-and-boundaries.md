@@ -19,7 +19,8 @@ flowchart LR
     CANVAS["fub-format-canvas"] --> ABI
     CANVAS --> MARKDOWN
     BASE["fub-format-base"] --> ABI
-    SCENE["fub-scene"]
+    INK["fub-ink"]
+    SCENE["fub-scene"] --> INK
     SVG["fub-format-svg"] --> ABI
     SVG --> SCENE
     IMPORTERS["fub-importers"] --> ABI
@@ -39,6 +40,7 @@ flowchart LR
     WASM --> HOST
     APP["fub-app"] --> HOST
     APP --> WASM
+    APP --> LIVE["fub-live"]
     CLI["fub-cli"] --> HOST
     SERVICES["fub-services"] --> ABI
     FRONTEND["frontend"] --> APP
@@ -54,13 +56,15 @@ del repository verificano le eccezioni.
 | `fub-abi` | tipi, trait, errori, regole, WIT | storage, runtime, Markdown, UI desktop |
 | `fub-kernel` | workspace, path, indici, eventi, policy | Tauri, Wasmtime, parsing Markdown |
 | `fub-host` | sessioni, mount, job, watcher, configurazione | comandi Tauri e DOM |
-| `fub-app` | stato Tauri, comandi IPC, adattamento eventi | regole di business |
+| `fub-app` | stato Tauri, comandi IPC, adattamento eventi, registro delle sessioni live con la finestra che le possiede | regole di business, protocollo della sessione live |
 | `fub-sdk` | API comoda per autori e host in memoria | composition root dell'app |
 | `fub-testkit` | fixture e integrazione host/kernel | dipendenze di produzione |
 | `fub-format-markdown` | parse, render, serialize e transfer Markdown | risoluzione dei path del vault |
 | `fub-format-sheet` | workbook persistito, valutatore, sessioni derivate, provider grid e route di valutazione | host, storage, Tauri, Wasmtime |
 | `fub-format-canvas` | JSON Canvas: modello con i campi ignoti conservati, `DocumentModel`, HTML statico e riscrittura dei link; il Markdown delle card lo analizza e lo disegna il provider Markdown | host, storage, Tauri, Wasmtime |
 | `fub-format-base` | definizioni `.base`: modello YAML persistito, limiti e valutatore di formule | selezione delle righe, che resta del core (`query_index`) |
+| `fub-ink` | il nucleo dell'inchiostro, puro: campione del puntatore, ruoli (il palmo), curva della pressione, inclinazione, stabilizzatore e ciclo di vita del tratto, come riduttore di campioni in effetti; è la copia che fa fede del nucleo TypeScript di `apps/client/src/ink/` | DOM, Tauri, kernel, formati su disco, strumenti o interfaccia di un prodotto |
+| `apps/client/src/ink/` | la copia TypeScript del nucleo dell'inchiostro, per il percorso caldo, e l'adattatore del browser (`dom/`); il formato dei campioni e del pennello, la geometria dei campioni e gli strumenti: penna, evidenziatore e gomma, con il loro registro; vedi [Inchiostro e strumenti](ink-and-tools.md) | prodotti (FubDraw, shell, stato), formati su disco, Tauri, CodeMirror, globali del DOM nel nucleo |
 | `fub-scene` | lettura dei disegni di FubDraw secondo il [formato della scena](../reference/scene-format.md), e delle annotazioni PDF secondo il [loro formato](../reference/annotation-format.md): classificazione, inchiostro, indice e diagnostica | `fub-abi`, host, qualunque I/O |
 | `fub-format-svg` | i formati `svg` e `fubann`: modello per l'indice, segnaposto HTML o elenco delle annotazioni, documento nuovo e riscrittura dei riferimenti | disegno della scena, che resta della shell; verifica del PDF annotato |
 | `fub-importers` | import ed export ufficiali e comandi di conversione | kernel, Tauri |
@@ -68,6 +72,7 @@ del repository verificano le eccezioni.
 | `fub-wasm-host` | Wasmtime, binding, traduzione, store e lifecycle dei plugin installati | policy duplicata |
 | `fub-cli` | automazione locale sopra `Host`, senza Tauri | un secondo coordinatore di job o di scrittura |
 | `fub-services` | servizio self-hostable separato per account, sync e publish | kernel, host, app |
+| `fub-live` | sessione live di FubDraw: protocollo, abbinamento, TLS con certificato effimero, server sul PC e client dello scrittore ([riferimento](../reference/live-session.md)) | contratto, kernel, host, Tauri, validazione delle operazioni |
 | `frontend` | layout, interazione, resa, editor | accesso diretto al kernel |
 
 ## Dipendenze vietate
@@ -75,7 +80,9 @@ del repository verificano le eccezioni.
 - `fub-abi` → `fub-kernel`, Tauri, Wasmtime o Markdown;
 - `fub-kernel` → `fub-host`, Tauri, Wasmtime o `fub-format-markdown`;
 - `fub-host` → Tauri;
-- `fub-scene` → qualunque crate del workspace;
+- `fub-scene` → qualunque crate del workspace tranne `fub-ink`;
+- `fub-ink` → qualunque crate del workspace, Tauri, Wasmtime o un prodotto;
+- `fub-live` → `fub-abi`, `fub-kernel`, `fub-host` o Tauri;
 - qualunque crate diverso da `fub-wasm-host` → Wasmtime;
 - dipendenza normale → `fub-testkit`;
 - file frontend arbitrario → `@tauri-apps`;

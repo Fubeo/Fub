@@ -62,7 +62,7 @@ export const DRAW: PartAnatomy = {
       states: [S("rest")],
       hooks: [
         "vector-notice", "vector-about", "vector-about-desc", "vector-about-objects", "vector-about-links",
-        "vector-about-links-title", "vector-about-link",
+        "vector-about-links-title", "vector-about-link", "live-bar", "live-state", "live-follow",
       ],
     },
     {
@@ -71,6 +71,14 @@ export const DRAW: PartAnatomy = {
       hooks: [
         "pdf-notice-messages", "pdf-pages", "pdf-page-input", "pdf-list", "pdf-list-page", "pdf-list-body",
         "pdf-list-marks",
+      ],
+    },
+    {
+      name: "draw-presentation",
+      states: [S("rest"), S("focused")],
+      hooks: [
+        "draw-present-board", "draw-present-stage", "draw-present-ink", "draw-present-laser", "draw-present-end",
+        "draw-present-end-title", "draw-present-end-hint",
       ],
     },
   ],

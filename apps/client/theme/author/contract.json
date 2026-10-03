@@ -776,6 +776,9 @@
     "vector-about-links",
     "vector-about-links-title",
     "vector-about-link",
+    "live-bar",
+    "live-state",
+    "live-follow",
     "pdf-notice-messages",
     "pdf-pages",
     "pdf-page-input",
@@ -783,6 +786,13 @@
     "pdf-list-page",
     "pdf-list-body",
     "pdf-list-marks",
+    "draw-present-board",
+    "draw-present-stage",
+    "draw-present-ink",
+    "draw-present-laser",
+    "draw-present-end",
+    "draw-present-end-title",
+    "draw-present-end-hint",
     "media-image",
     "zoom-view",
     "zoom-stage",
@@ -2949,7 +2959,10 @@
         "vector-about-objects",
         "vector-about-links",
         "vector-about-links-title",
-        "vector-about-link"
+        "vector-about-link",
+        "live-bar",
+        "live-state",
+        "live-follow"
       ],
       "states": [
         "rest"
@@ -2971,6 +2984,23 @@
         "rest",
         "focused",
         "selected"
+      ]
+    },
+    {
+      "name": "draw-presentation",
+      "part": "draw",
+      "hooks": [
+        "draw-present-board",
+        "draw-present-stage",
+        "draw-present-ink",
+        "draw-present-laser",
+        "draw-present-end",
+        "draw-present-end-title",
+        "draw-present-end-hint"
+      ],
+      "states": [
+        "rest",
+        "focused"
       ]
     },
     {
@@ -5026,10 +5056,10 @@
   },
   "counts": {
     "required_roles": 154,
-    "hooks": 1017,
+    "hooks": 1027,
     "state_names": 7,
-    "assigned_states": 606,
-    "components": 178,
+    "assigned_states": 608,
+    "components": 179,
     "preference_tokens": 121
   }
 }
