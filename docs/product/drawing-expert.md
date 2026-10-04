@@ -65,7 +65,6 @@ in `apps/client/src/editors/spatial/tools/inspector.ts`.
 Un documento in sola lettura si legge tutto e non si scrive. Scendendo
 dall'Esperto il pannello si chiude e «Attributi» sparisce dalla barra.
 
-
 ## Contorno
 
 «Contorno», nella barra della selezione, cambia il contorno degli oggetti
@@ -96,3 +95,83 @@ Le regole stanno in `apps/client/src/editors/spatial/tools/outline.ts`.
   gruppo che lo contiene o da SVG, si toglie invece di scriversi.
 - **Ogni scelta è un passo**, che si annulla col suo nome: «Tratteggio»,
   «Estremi del contorno» o «Angoli del contorno».
+
+## Trasforma
+
+«Trasforma…», nella barra della selezione (`Ctrl+Maiusc+M`, come la finestra
+di Inkscape), ruota, scala e inclina gli oggetti scelti di quanto si scrive.
+La finestra parte da ciò che non cambia niente: rotazione e inclinazioni a
+zero, scale al cento per cento. Le regole stanno in
+`apps/client/src/editors/spatial/tools/transform.ts`.
+
+- **Attorno al centro degli oggetti scelti**, cioè del riquadro che si vede,
+  contorno compreso. La selezione si trasforma come un insieme, come quando
+  la si ridimensiona dalle proprietà.
+- **In un ordine fisso:** prima la scala, poi l'inclinazione orizzontale e
+  quella verticale, infine la rotazione.
+- **La rotazione va in senso orario**, in gradi, come `rotate()` di SVG e
+  come si vede sullo schermo. Le inclinazioni sono quelle di `skewX` e
+  `skewY`, fra −89° e 89°.
+- **Le scale sono percentuali**, fino a mille volte. Una scala negativa
+  rispecchia: −100 % in orizzontale scambia la sinistra con la destra. Zero
+  no: schiaccerebbe gli oggetti su una linea.
+- **Cambia solo `transform`**, come spostare e ridimensionare: la geometria
+  resta com'è scritta e il contorno si trasforma con l'oggetto. Ogni oggetto
+  riceve la stessa trasformazione, composta con quella che aveva, e un
+  oggetto che resterebbe scritto com'è non si tocca: un giro intero non
+  cambia il file.
+- **Niente che il file perderebbe.** `transform` si scrive con quattro
+  decimali: una trasformazione che rimpicciolirebbe un oggetto al punto da
+  deformarlo, scritta, non parte, e lo si dice.
+- **È un passo solo**, «Trasformazione», e la pagina si allarga se gli
+  oggetti ne escono.
+
+## Applica trasformazione
+
+«Applica trasformazione», nella barra della selezione, porta la `transform`
+degli oggetti scelti nella loro geometria: punti, estremi, angoli e raggi si
+riscrivono dove si vedono, e la `transform` si toglie. Serve per leggere e
+cambiare negli attributi le coordinate vere, o per dare il disegno a un
+programma che tratta male le trasformazioni. Le regole stanno in
+`apps/client/src/editors/spatial/tools/apply.ts`.
+
+- **Ciò che si vede resta.** Ogni forma prende della trasformazione ciò che
+  sa scrivere e tiene il resto come `transform`; lo spostamento va sempre
+  nella geometria.
+- **Percorsi, linee, spezzate, poligoni e frecce prendono tutto.** Un arco
+  cambia raggi, rotazione e verso; uno che va da un capo all'altro della sua
+  ellisse, come le due metà di un cerchio, si scrive coi raggi appena più
+  piccoli, così il centro resta nel mezzo degli estremi scritti con due
+  decimali. La punta di una freccia si ridisegna con la sua regola.
+- **Rettangoli ed ellissi prendono la scala lungo gli assi**, e i quarti di
+  giro e i ribaltamenti, che li lasciano dritti; un cerchio prende anche le
+  rotazioni, e la scala uguale nei due versi. Ciò che li storcerebbe, come un
+  rettangolo girato di 30°, resta nella `transform`. I raggi degli angoli di
+  un rettangolo scalano con lui.
+- **Con un tratteggio** un rettangolo, un'ellisse o un cerchio tengono quarti
+  di giro e ribaltamenti: il tratteggio comincerebbe da un altro punto, e
+  andrebbe nell'altro verso.
+- **Un'immagine** prende la scala lungo gli assi; se tiene le proporzioni
+  (`preserveAspectRatio` diverso da `none`), solo quella uguale nei due
+  versi. Rotazioni e ribaltamenti restano.
+- **Un tratto a penna** prende rotazioni, ribaltamenti e una scala uguale nei
+  due versi, o niente: l'inchiostro si riscrive, la direzione della penna
+  gira con lui, il pennello scala e il tratto si ridisegna. Un tratto che la
+  trasformazione deformerebbe, o il cui inchiostro riscritto sarebbe troppo
+  lungo, la tiene.
+- **Un testo tiene la sua**: le sue righe non si riscrivono.
+- **Il contorno scala con l'oggetto**, spessore e tratteggio, della radice
+  del fattore dell'area: una scala di due raddoppia lo spessore. Un contorno
+  che viene dal gruppo si scrive sull'oggetto, già scalato; su un'immagine o
+  un testo, che non hanno contorno, niente.
+- **Un gruppo o un collegamento passano la loro trasformazione** alle parti,
+  e la tolgono, se tutte la sanno prendere; se no la tengono, e le parti
+  applicano solo la loro. Le parti di un altro programma fermano il
+  passaggio.
+- **Niente che il file non sappia scrivere.** Un oggetto che, scritto,
+  uscirebbe dai numeri del formato, si deformerebbe o perderebbe il
+  contorno, tiene la sua trasformazione com'è; così un percorso con una forma
+  che questa versione non conosce.
+- **È un passo solo**, «Applicazione della trasformazione», e la selezione
+  resta quella. Si dice quanti oggetti cambiano e quanti conservano una
+  trasformazione; se non c'è niente da applicare, lo si dice.
