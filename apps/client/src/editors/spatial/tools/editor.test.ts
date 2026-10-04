@@ -101,7 +101,8 @@ describe("la barra e il foglio", () => {
     mount();
     const toolbar = host.querySelector('[role="toolbar"]')!;
     expect(toolbar.getAttribute("aria-label")).toBe("Strumenti di disegno");
-    const groups = [...toolbar.querySelectorAll(".draw-group")].map((group) => [group.getAttribute("role"), group.getAttribute("aria-label")]);
+    // Ciò che il livello Standard aggiunge c'è, nascosto.
+    const groups = [...toolbar.querySelectorAll(".draw-group:not([hidden])")].map((group) => [group.getAttribute("role"), group.getAttribute("aria-label")]);
     expect(groups).toEqual([
       ["radiogroup", "Strumento"],
       ["radiogroup", "Colore"],
@@ -109,13 +110,13 @@ describe("la barra e il foglio", () => {
       ["group", "Modifica"],
       ["group", "Vista"],
     ]);
-    const tools = [...toolbar.querySelectorAll<HTMLButtonElement>(".draw-tool")];
+    const tools = [...toolbar.querySelectorAll<HTMLButtonElement>(".draw-tool:not([hidden])")];
     expect(tools.map((control) => control.getAttribute("aria-label"))).toEqual(["Selezione", "Penna", "Gomma", "Rettangolo", "Ellisse", "Linea", "Freccia"]);
     expect(tools.map((control) => control.getAttribute("aria-checked"))).toEqual(["false", "true", "false", "false", "false", "false", "false"]);
     expect(tools[3]!.title).toBe("Rettangolo (R)");
     expect(tools[3]!.getAttribute("aria-keyshortcuts")).toBe("R");
     expect(document.getElementById(tools[3]!.getAttribute("aria-describedby")!)?.textContent).toContain("Maiusc");
-    expect(toolbar.querySelectorAll('.draw-color[role="radio"]')).toHaveLength(8);
+    expect(toolbar.querySelectorAll('.draw-color[role="radio"]:not([hidden])')).toHaveLength(8);
     expect(toolbar.querySelectorAll('.draw-width[role="radio"]')).toHaveLength(3);
     expect(host.querySelector<HTMLInputElement>(".draw-title-input")!.value).toBe("Prova");
     expect(host.querySelector(".draw-title-label")!.textContent).toBe("Che cosa hai disegnato?");
@@ -125,7 +126,7 @@ describe("la barra e il foglio", () => {
 
   it("danno alla barra un solo punto di tabulazione, e le frecce la percorrono", () => {
     mount();
-    const buttons = [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('.draw-toolbar[role="toolbar"] button')];
     expect(buttons.filter((control) => control.tabIndex === 0)).toHaveLength(1);
     buttons[0]!.focus();
     key("ArrowRight", {}, buttons[0]!);
@@ -244,6 +245,375 @@ describe("gli strumenti", () => {
     expect(editor.tool).toBe("rect");
     key("v");
     expect(editor.tool).toBe("select");
+  });
+});
+
+describe("il livello Standard", () => {
+  /// I nomi dei pulsanti che si vedono in un gruppo della barra.
+  const shown = (selector: string): string[] =>
+    [...host.querySelectorAll<HTMLButtonElement>(`[role="toolbar"] ${selector}:not([hidden])`)]
+      .filter((control) => control.closest("[hidden]") === null)
+      .map((control) => control.getAttribute("aria-label") ?? "");
+  const more = (): HTMLButtonElement => [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')].find((control) => control.getAttribute("aria-label") === "Altro colore…")!;
+  const widths = (): string[] =>
+    [...host.querySelectorAll<HTMLElement>(".draw-width")].map((control) => `${control.querySelector<HTMLElement>(".draw-width-bar")!.style.getPropertyValue("--draw-width")}${control.getAttribute("aria-checked") === "true" ? "*" : ""}`);
+
+  it("aggiunge l'evidenziatore dopo la penna e «Altro colore…», e il livello cambia dal vivo", () => {
+    mount();
+    expect(shown(".draw-tool")).not.toContain("Evidenziatore");
+    expect(shown("button")).not.toContain("Altro colore…");
+    key("h");
+    expect(editor.tool).toBe("pen");
+
+    editor.select(["o1a2b3c4d"]);
+    editor.setLevel("standard");
+    expect(editor.level).toBe("standard");
+    expect(shown(".draw-tool")).toEqual(["Selezione", "Penna", "Evidenziatore", "Gomma", "Rettangolo", "Ellisse", "Linea", "Freccia"]);
+    expect(shown("button")).toContain("Altro colore…");
+    const highlighter = host.querySelector<HTMLButtonElement>('[data-tool="highlighter"]')!;
+    expect(highlighter.title).toBe("Evidenziatore (H)");
+    expect(document.getElementById(highlighter.getAttribute("aria-describedby")!)?.textContent).toContain("spessore costante");
+    // Il documento, la selezione e la cronologia restano.
+    expect(changes).toEqual([]);
+    expect(editor.selection).toEqual(["o1a2b3c4d"]);
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+
+    key("h");
+    expect(editor.tool).toBe("highlighter");
+    // Tornati all'Essenziale, l'evidenziatore non c'è più: si riparte dalla penna.
+    editor.setLevel("essential");
+    expect(editor.tool).toBe("pen");
+    expect(shown(".draw-tool")).not.toContain("Evidenziatore");
+    expect(changes).toEqual([]);
+  });
+
+  it("l'evidenziatore scrive un tratto giallo, largo e trasparente, che si annulla col suo nome", () => {
+    mount(SOURCE, { level: "standard" });
+    editor.setTool("highlighter");
+    expect(editor.color).toBe("#f0e442");
+    expect(editor.width).toBe(16);
+    drag([[10, 10], [14, 12], [20, 15], [28, 16], [36, 16]], { pressure: 0.9 });
+    expect(editor.engine.text).toMatch(
+      /<path id="o[a-z0-9]{8}" fub:tool="highlighter" fub:at="[^"]+Z" fub:brush="pf1 size=16 thinning=0 [^"]*capStart=0 capEnd=0 sim=0" d="M[^"]+" fill="#f0e442" fill-opacity="0.4" fub:ink="1 [^"]+"\/>/,
+    );
+    expect(spoken()).toBe("Evidenziatura aggiunta. Il disegno ha 2 oggetti.");
+    // Ha un nome suo anche nel giro degli oggetti e nel loro albero.
+    key("End");
+    expect(spoken()).toBe("Evidenziatura, Giallo, 2 di 2.");
+    editor.undo();
+    expect(editor.engine.text).toBe(SOURCE);
+    expect(spoken()).toBe("Annullato: Evidenziatura.");
+  });
+
+  it("l'evidenziatore ha colore e spessori suoi, e la penna ritrova i propri", () => {
+    mount(SOURCE, { level: "standard" });
+    expect(widths()).toEqual(["2px", "4px*", "8px"]);
+    editor.setColor("#d55e00");
+    editor.setTool("highlighter");
+    expect(widths()).toEqual(["8px", "16px*", "24px"]);
+    host.querySelectorAll<HTMLButtonElement>(".draw-width")[2]!.click();
+    expect(editor.width).toBe(24);
+    // Uno spessore della penna non è dell'evidenziatore.
+    editor.setWidth(4);
+    expect(editor.width).toBe(24);
+    editor.setColor("#56b4e9");
+    editor.setTool("pen");
+    expect([editor.color, editor.width]).toEqual(["#d55e00", 4]);
+    editor.setTool("highlighter");
+    expect([editor.color, editor.width]).toEqual(["#56b4e9", 24]);
+  });
+
+  it("«Altro colore…» chiede un codice, e il colore resta come campione accanto alla tavolozza", async () => {
+    mount(SOURCE, { level: "standard" });
+    more().click();
+    expect(dialog().querySelector(".modal-title, h2")?.textContent).toBe("Colore personalizzato");
+    const code = field("color") as HTMLInputElement;
+    expect(code.value).toBe("#000000");
+    const picker = dialog().querySelector<HTMLInputElement>('input[type="color"]')!;
+    expect(picker.getAttribute("aria-label")).toBe("Selettore dei colori");
+    code.value = "3A7BD5";
+    code.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(picker.value).toBe("#3a7bd5");
+    await submit();
+
+    expect(editor.color).toBe("#3a7bd5");
+    expect(spoken()).toBe("Colore: Personalizzato #3a7bd5.");
+    const custom = host.querySelector<HTMLButtonElement>('.draw-color:has([data-shape="ring"])')!;
+    expect(custom.hidden).toBe(false);
+    expect(custom.getAttribute("aria-label")).toBe("Personalizzato #3a7bd5");
+    expect(custom.getAttribute("aria-checked")).toBe("true");
+    expect(host.querySelectorAll('.draw-color[aria-checked="true"]')).toHaveLength(1);
+
+    // Un altro colore della tavolozza, e il campione resta lì per tornarci.
+    editor.setColor("#000000");
+    expect(custom.getAttribute("aria-checked")).toBe("false");
+    custom.click();
+    expect(editor.color).toBe("#3a7bd5");
+    editor.setTool("rect");
+    drag([[10, 10], [50, 40]]);
+    expect(editor.engine.text).toContain('stroke="#3a7bd5"');
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+  });
+
+  it("un codice della tavolozza sceglie il suo campione, uno chiaro lo dice, e uno sbagliato non conferma", async () => {
+    mount(SOURCE, { level: "standard" });
+    more().click();
+    (field("color") as HTMLInputElement).value = "#0072B2";
+    await submit();
+    expect(editor.color).toBe("#0072b2");
+    expect(spoken()).toBe("Colore: Blu.");
+    expect(host.querySelector<HTMLButtonElement>('.draw-color:has([data-shape="ring"])')!.hidden).toBe(true);
+
+    more().click();
+    const code = field("color") as HTMLInputElement;
+    code.value = "rosso";
+    expect(code.checkValidity()).toBe(false);
+    code.value = "#eee";
+    await submit();
+    expect(editor.color).toBe("#eeeeee");
+    expect(spoken()).toBe("Colore: Personalizzato #eeeeee, chiaro: sulla carta bianca si legge poco.");
+  });
+
+  it("sotto lo Standard il colore a piacere non c'è: si torna al nero", () => {
+    mount(SOURCE, { level: "standard" });
+    editor.setColor("#3a7bd5");
+    editor.setLevel("essential");
+    expect(editor.color).toBe("#000000");
+    expect(host.querySelector<HTMLButtonElement>('.draw-color:has([data-shape="ring"])')!.hidden).toBe(true);
+    // All'Essenziale un colore fuori dalla tavolozza non si sceglie.
+    editor.setColor("#3a7bd5");
+    expect(editor.color).toBe("#000000");
+    editor.setLevel("standard");
+    expect(host.querySelector<HTMLButtonElement>('.draw-color:has([data-shape="ring"])')!.hidden).toBe(false);
+  });
+});
+
+describe("disporre, dal livello Standard", () => {
+  /// Tre rettangoli pieni senza contorno: i loro riquadri sono quelli scritti.
+  const ROW = doc(
+    `<title>Prova</title>${LAYER}<rect id="oa1a1a1a1" x="10" y="10" width="20" height="10" fill="#0072b2"/>` +
+      `<rect id="ob2b2b2b2" x="40" y="40" width="10" height="10" fill="#000000"/>` +
+      `<rect id="oc3c3c3c3" x="80" y="20" width="10" height="20" fill="#d55e00"/></g>`,
+  );
+  const A = "oa1a1a1a1";
+  const B = "ob2b2b2b2";
+  const C = "oc3c3c3c3";
+
+  const bar = (): HTMLElement => host.querySelector<HTMLElement>(".draw-arrange")!;
+  const named = (label: string): HTMLButtonElement => bar().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  /// Gli id dei rettangoli, nell'ordine del file.
+  const order = (): string[] => [...editor.engine.text.matchAll(/<rect id="(o[a-z0-9]{8})"/g)].map((match) => match[1]!);
+  /// Il menu aperto per ultimo, voce per voce: il nome, e se è spenta.
+  const menu = (): HTMLButtonElement[] => {
+    const open = document.querySelectorAll<HTMLElement>(".context-menu");
+    return [...open[open.length - 1]!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+  };
+  const item = (label: string): HTMLButtonElement => menu().find((entry) => entry.querySelector(".menu-label")!.textContent === label)!;
+
+  afterEach(() => {
+    for (const open of document.querySelectorAll(".context-menu")) open.remove();
+  });
+
+  it("la barra della selezione c'è dal livello Standard, con qualcosa di scelto; Alt+F10 ci va ed Esc torna al foglio", () => {
+    mount(ROW);
+    editor.select([A]);
+    expect(bar().hidden).toBe(true);
+    expect(key("d", { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(key("F10", { altKey: true }).defaultPrevented).toBe(false);
+
+    editor.setLevel("standard");
+    expect(bar().hidden).toBe(false);
+    expect(bar().getAttribute("role")).toBe("toolbar");
+    expect(bar().getAttribute("aria-label")).toBe("Disponi");
+    expect([...bar().querySelectorAll("button")].map((control) => control.getAttribute("aria-label"))).toEqual([
+      "Duplica",
+      "Raggruppa",
+      "Separa",
+      "Ordine",
+      "Allinea e distribuisci",
+    ]);
+    expect(named("Duplica").title).toBe("Duplica (Ctrl+D)");
+    expect(named("Duplica").getAttribute("aria-keyshortcuts")).toBe("Control+D");
+    expect(named("Ordine").getAttribute("aria-haspopup")).toBe("menu");
+    // Un oggetto solo non si raggruppa, e non è un gruppo da separare.
+    expect(named("Raggruppa").disabled).toBe(true);
+    expect(named("Separa").disabled).toBe(true);
+    const hint = document.getElementById(surface().getAttribute("aria-describedby")!);
+    expect(hint?.textContent).toContain("Alt+F10");
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+
+    surface().focus();
+    expect(key("F10", { altKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(named("Duplica"));
+    key("ArrowRight", {}, named("Duplica"));
+    expect(document.activeElement).toBe(named("Ordine"));
+    key("Escape", {}, named("Ordine"));
+    expect(document.activeElement).toBe(surface());
+    expect(editor.selection).toEqual([A]);
+
+    editor.select([]);
+    expect(bar().hidden).toBe(true);
+    expect(key("F10", { altKey: true }).defaultPrevented).toBe(false);
+    editor.select([A]);
+    editor.setLevel("essential");
+    expect(bar().hidden).toBe(true);
+    expect(hint?.textContent).not.toContain("Alt+F10");
+    expect(changes).toEqual([]);
+  });
+
+  it("Ctrl+D copia sopra l'originale, un passo più in là, e la selezione passa alla copia", () => {
+    mount(ROW, { level: "standard" });
+    expect(key("d", { ctrlKey: true }).defaultPrevented).toBe(false);
+    editor.select([A]);
+    expect(key("d", { ctrlKey: true }).defaultPrevented).toBe(true);
+    const [copy] = editor.selection;
+    expect(copy).toMatch(/^o[a-z0-9]{8}$/);
+    expect(order()).toEqual([A, copy, B, C]);
+    expect(editor.engine.text).toContain(`<rect id="${copy}" x="10" y="10" width="20" height="10" fill="#0072b2" transform="matrix(1 0 0 1 24 24)"/>`);
+    expect(spoken()).toBe("1 oggetto duplicato. Il disegno ha 4 oggetti.");
+    // Un secondo Ctrl+D prosegue la fila, dalla copia.
+    named("Duplica").click();
+    expect(editor.engine.text).toContain('transform="matrix(1 0 0 1 48 48)"/>');
+    key("z", { ctrlKey: true });
+    key("z", { ctrlKey: true });
+    expect(editor.engine.text).toBe(ROW);
+    expect(spoken()).toBe("Annullato: Duplicazione.");
+  });
+
+  it("Ctrl+G raggruppa al posto del più alto, e Ctrl+Maiusc+G separa", () => {
+    mount(ROW, { level: "standard" });
+    editor.select([A, C]);
+    expect(named("Raggruppa").disabled).toBe(false);
+    key("g", { ctrlKey: true });
+    const [group] = editor.selection;
+    expect(editor.engine.text).toMatch(new RegExp(`<rect id="${B}"[^>]*/>\\s*<g id="${group}">\\s*<rect id="${A}"[^>]*/>\\s*<rect id="${C}"[^>]*/>\\s*</g>`));
+    expect(spoken()).toBe("Gruppo di 2 oggetti.");
+    expect(named("Raggruppa").disabled).toBe(true);
+    expect(named("Separa").disabled).toBe(false);
+
+    key("G", { ctrlKey: true, shiftKey: true });
+    expect(editor.engine.text).not.toContain(`id="${group}"`);
+    expect(editor.engine.text).not.toContain("transform");
+    expect(order()).toEqual([B, A, C]);
+    expect(editor.selection).toEqual([A, C]);
+    expect(spoken()).toBe("1 gruppo separato.");
+    key("z", { ctrlKey: true });
+    key("z", { ctrlKey: true });
+    expect(editor.engine.text).toBe(ROW);
+  });
+
+  it("l'ordine: Ctrl+] e Ctrl+[ di un posto, con Maiusc agli estremi, anche su una tastiera italiana e con PagSu e PagGiù", () => {
+    mount(ROW, { level: "standard" });
+    editor.select([A]);
+    key("]", { ctrlKey: true, code: "BracketRight" });
+    expect(order()).toEqual([B, A, C]);
+    expect(spoken()).toBe("Un posto più avanti.");
+    // La tastiera italiana ha «+» dove quella americana ha «]».
+    key("+", { ctrlKey: true, code: "BracketRight" });
+    expect(order()).toEqual([B, C, A]);
+    key("PageDown");
+    expect(order()).toEqual([B, A, C]);
+    key("PageDown", { shiftKey: true });
+    expect(order()).toEqual([A, B, C]);
+    expect(spoken()).toBe("In secondo piano.");
+    key("{", { ctrlKey: true, shiftKey: true, code: "BracketLeft" });
+    expect(spoken()).toBe("È già così: niente da cambiare.");
+    key("PageUp", { shiftKey: true });
+    expect(order()).toEqual([B, C, A]);
+    // Ogni passo si annulla da sé.
+    key("z", { ctrlKey: true });
+    expect(order()).toEqual([A, B, C]);
+    expect(spoken()).toBe("Annullato: Cambio d’ordine.");
+    expect(editor.selection).toEqual([A]);
+  });
+
+  it("il menu dell'ordine spegne le voci che non cambierebbero niente, e dice le scorciatoie", () => {
+    mount(ROW, { level: "standard" });
+    editor.select([C]);
+    named("Ordine").click();
+    expect(named("Ordine").getAttribute("aria-expanded")).toBe("true");
+    expect(menu().map((entry) => [entry.querySelector(".menu-label")!.textContent, entry.querySelector(".menu-hint")!.textContent, entry.getAttribute("aria-disabled")])).toEqual([
+      ["Porta in primo piano", "Ctrl+Shift+]", "true"],
+      ["Porta avanti", "Ctrl+]", "true"],
+      ["Porta indietro", "Ctrl+[", null],
+      ["Porta in secondo piano", "Ctrl+Shift+[", null],
+    ]);
+    item("Porta in secondo piano").click();
+    expect(order()).toEqual([C, A, B]);
+    expect(named("Ordine").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("allinea al riquadro della selezione, o alla pagina un oggetto solo, e distribuisce lo spazio", () => {
+    mount(ROW, { level: "standard" });
+    editor.select([A, B, C]);
+    named("Allinea e distribuisci").click();
+    expect(menu().map((entry) => entry.querySelector(".menu-label")!.textContent)).toEqual([
+      "Allinea a sinistra",
+      "Allinea al centro",
+      "Allinea a destra",
+      "Allinea in alto",
+      "Allinea in mezzo",
+      "Allinea in basso",
+      "Distribuisci orizzontalmente",
+      "Distribuisci verticalmente",
+    ]);
+    item("Distribuisci orizzontalmente").click();
+    // Fra 30 e 80 restano 40 unità, dopo il quadrato largo 10: 20 per parte.
+    expect(editor.engine.text).toContain(`<rect id="${B}" x="40" y="40" width="10" height="10" fill="#000000" transform="matrix(1 0 0 1 10 0)"/>`);
+    expect(spoken()).toBe("3 oggetti distribuiti.");
+
+    named("Allinea e distribuisci").click();
+    item("Allinea a sinistra").click();
+    expect(editor.engine.text).toContain(`<rect id="${B}" x="40" y="40" width="10" height="10" fill="#000000" transform="matrix(1 0 0 1 -30 0)"/>`);
+    expect(editor.engine.text).toContain(`<rect id="${C}" x="80" y="20" width="10" height="20" fill="#d55e00" transform="matrix(1 0 0 1 -70 0)"/>`);
+    expect(spoken()).toBe("3 oggetti allineati.");
+
+    editor.select([A]);
+    named("Allinea e distribuisci").click();
+    expect(item("Distribuisci orizzontalmente").getAttribute("aria-disabled")).toBe("true");
+    expect(item("Distribuisci orizzontalmente").querySelector(".menu-description")!.textContent).toBe("Servono almeno tre oggetti.");
+    item("Allinea a destra, rispetto alla pagina").click();
+    expect(editor.engine.text).toContain(`<rect id="${A}" x="10" y="10" width="20" height="10" fill="#0072b2" transform="matrix(1 0 0 1 70 0)"/>`);
+  });
+
+  it("un pulsante che si spegne passa il fuoco a quello che prende il Tab", () => {
+    mount(doc(`${LAYER}<g id="og1g1g1g1">${"<rect id=\"oa1a1a1a1\" x=\"0\" y=\"0\" width=\"5\" height=\"5\"/>"}<rect id="ob2b2b2b2" x="10" y="0" width="5" height="5"/></g></g>`), { level: "standard" });
+    editor.select(["og1g1g1g1"]);
+    surface().focus();
+    key("F10", { altKey: true });
+    key("ArrowRight", {}, named("Duplica"));
+    expect(document.activeElement).toBe(named("Separa"));
+    named("Separa").click();
+    expect(editor.selection).toEqual([A, B]);
+    expect(spoken()).toBe("1 gruppo separato.");
+    expect(named("Separa").disabled).toBe(true);
+    expect(document.activeElement).toBe(named("Duplica"));
+  });
+
+  it("un gruppo che porta una trasformazione su parti estranee non si separa, e lo dice", () => {
+    const source = doc(`${LAYER}<g id="og1g1g1g1" transform="translate(5 0)"><rect id="oa1a1a1a1" x="0" y="0" width="5" height="5"/><use href="#oa1a1a1a1"/></g></g>`);
+    mount(source, { level: "standard" });
+    editor.select(["og1g1g1g1"]);
+    key("g", { ctrlKey: true, shiftKey: true });
+    expect(editor.engine.text).toBe(source);
+    expect(spoken()).toContain("Non separato");
+    key("d", { ctrlKey: true });
+    expect(editor.engine.text).toBe(source);
+    expect(spoken()).toContain("Non duplicato");
+  });
+
+  it("«?» elenca anche i tasti per disporre", () => {
+    mount(ROW, { level: "standard" });
+    key("?", { shiftKey: true });
+    expect([...dialog().querySelectorAll("caption")].map((caption) => caption.textContent)).toContain("Disponi");
+    const rows = [...dialog().querySelectorAll("tr")].map((row) => [row.querySelector("th")!.textContent, row.querySelector("td")!.textContent]);
+    expect(rows).toContainEqual(["Ctrl+D", "Duplica"]);
+    expect(rows).toContainEqual(["Ctrl+Shift+G", "Separa"]);
+    expect(rows).toContainEqual(["Ctrl+] o PgUp", "Porta avanti"]);
+    expect(rows).toContainEqual(["Ctrl+Shift+[ o Shift+PgDn", "Porta in secondo piano"]);
+    expect(rows).toContainEqual(["Alt+F10", "Va alla barra della selezione"]);
+    expect(formatIssues(checkAccessibility(dialog()))).toBe("");
+    dialog().querySelector<HTMLButtonElement>(".palette-actions button")!.click();
   });
 });
 

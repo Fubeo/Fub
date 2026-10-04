@@ -2097,6 +2097,17 @@ progress::-moz-progress-bar {
     var(--shadow-sm);
 }
 
+/* La barra della selezione galleggia sul disegno: il fondo della barra in
+   cima, un filo e un'ombra che la staccano da ciò che copre. */
+.draw-arrange {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
 /* La superficie nella shell: l'avviso è informazione, non allarme. Dice com'è
    il documento (estraneo, in sola lettura, illeggibile) col fondo e il filo
    dell'informazione, e il testo resta nel colore del testo. */
@@ -2851,6 +2862,21 @@ progress::-moz-progress-bar {
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--muted);
+}
+
+/* Un colore: il codice e, accanto, il selettore del sistema, un quadrato
+   alto quanto il campo. */
+.modale .palette-color-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+.modale .palette-color {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: var(--space-1);
+  cursor: pointer;
 }
 
 /* L'elenco dei tasti di un editor: una tabella per gruppo, che scorre dentro

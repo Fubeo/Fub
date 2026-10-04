@@ -1,10 +1,18 @@
-// L'editor del livello Essenziale: una barra e il foglio, nessun
-// pannello. Tiene insieme ciò che i pacchetti precedenti hanno costruito — il
-// motore delle operazioni, il painter e lo strato sopra, la pipeline della
-// penna, la camera condivisa — e ci mette sopra gli strumenti.
+// L'editor del disegno: una barra e il foglio. Tiene insieme ciò che i
+// pacchetti precedenti hanno costruito — il motore delle operazioni, il
+// painter e lo strato sopra, la pipeline della penna, la camera condivisa — e
+// ci mette sopra gli strumenti.
 //
 // Le regole:
 //
+// - **Il livello filtra.** La barra e i tasti sono quelli del livello
+//   (`registry.ts`), che cambia dal vivo: ciò che sale compare, ciò che scende
+//   sparisce, e il documento resta com'è. L'Essenziale è una barra sola,
+//   senza pannelli.
+// - **Ogni segno il suo inchiostro.** La penna e le forme condividono colore
+//   e spessore; l'evidenziatore ha i suoi, giallo e largo, e li ritrova quando
+//   lo si riprende. Dal livello Standard un colore si sceglie anche a piacere,
+//   e resta come campione in più accanto alla tavolozza.
 // - **Un gesto, un'operazione.** Ogni strumento lavora sull'anteprima finché
 //   il puntatore è giù e scrive una volta sola quando si alza: il tratto
 //   sullo strato sopra, la forma su un livello di anteprima con gli stessi
@@ -27,6 +35,11 @@
 //   stessa selezione del foglio; i nomi vengono da `describe.ts`.
 // - **Moto ridotto per costruzione.** La camera non si anima mai: ogni
 //   inquadratura è immediata, quindi non c'è moto da ridurre.
+// - **Disporre.** Dal livello Standard, con una selezione, una barra in cima
+//   al foglio duplica, raggruppa e separa, cambia l'ordine e allinea
+//   (`arrange.ts`); Alt+F10 ci porta il fuoco, Esc lo riporta al foglio.
+//   Ogni comando è un passo di annulla, e la selezione segue ciò che ha
+//   fatto: le copie, il gruppo, i figli.
 // - **Immagini incollate.** Un'immagine incollata o trascinata sul foglio
 //   entra nel file come data URI (`images.ts`): il disegno resta un file
 //   solo. Oltre il peso massimo l'editor propone di ridurla.
@@ -35,11 +48,13 @@
 // documento e riceve ogni modifica con `onChange`; una sincronizzazione da
 // un'altra superficie arriva con `setEngine`, e annulla e ripeti restano.
 
-import { onLanguage, plural, resolvedLanguage, t, type Key } from "../../../i18n/strings";
+import { onLanguage, resolvedLanguage } from "../../../i18n/strings";
 import { identifier } from "../../../ui/a11y";
+import { ariaBinding, displayBinding } from "../../../ui/commands";
 import { promptForm, showKeys, type FormField, type KeyGroup } from "../../../ui/form-dialog";
 import { icon, iconEl, registerIcon } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { showContextMenu, type MenuItem } from "../../../ui/menu";
 import { fit as fitBounds, screenToWorld, zoomAtPoint, type Camera, type ScaleLimits } from "../../../spatial/camera";
 import type { TextOperation } from "../../core/text-operation";
 import { countObjects, describe, outline, type OutlineNode } from "../describe";
@@ -56,9 +71,11 @@ import { MAX_IMAGE_BYTES } from "../scene/analysis";
 import { MAX_EDIT_BYTES, SVG_NS } from "../scene/read";
 import { utf8Length } from "../scene/text";
 import type { Applied, SceneEngine } from "../scene/engine";
+import type { Tool } from "../scene/analysis";
 import type { Item } from "../scene/classify";
 import type { Op, Reason } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
+import { plural, t, type DrawKey } from "../strings";
 import { createOverlay, type OverlayHandle } from "../painter/overlay";
 import { PaintBuilder, type PaintNode, type PaintScene } from "../painter/paint";
 import { createSvgPainter, type PainterOptions } from "../painter/svg-dom";
@@ -78,6 +95,7 @@ import {
   transformValue,
   type Destination,
 } from "./edit";
+import { alignOps, distributeOps, duplicateOps, groupOps, isGroup, orderOps, ungroupOps, type Arranged, type Axis, type Edge, type Order } from "./arrange";
 import { elemBounds, SceneIndex, SceneIndexer, type Unit } from "./hit";
 import { History, type Replay } from "./history";
 import {
@@ -98,8 +116,21 @@ import {
   type ImageCodec,
 } from "./images";
 import { createObjectTree, type TreeEntry } from "./objects";
-import { DEFAULT_COLOR, DEFAULT_WIDTH, PALETTE, swatchOf, WIDTHS } from "./palette";
-import { DEFAULT_TOOL, toolForKey, toolsFor, toolSpec, type Level, type ToolId, type ToolSpec } from "./registry";
+import {
+  customColor,
+  DEFAULT_COLOR,
+  DEFAULT_WIDTH,
+  HIGHLIGHTER_COLOR,
+  HIGHLIGHTER_OPACITY,
+  HIGHLIGHTER_WIDTH,
+  HIGHLIGHTER_WIDTHS,
+  isLight,
+  PALETTE,
+  swatchOf,
+  WIDTHS,
+  type Width,
+} from "./palette";
+import { DEFAULT_TOOL, reaches, toolForKey, TOOLS, toolsFor, toolSpec, type Level, type ToolId, type ToolSpec } from "./registry";
 import { constrainEnd, shapeElem, type ShapeTool } from "./shapes";
 
 /// Una modifica del testo fatta da questa superficie, nella forma di
@@ -113,7 +144,8 @@ export interface DrawChange {
 }
 
 export interface DrawEditorOptions {
-  /// Il livello degli strumenti (default `essential`).
+  /// Il livello degli strumenti (default `essential`); cambia con
+  /// `setLevel`.
   readonly level?: Level;
   readonly images?: PainterOptions["images"];
   /// Che cosa fa un dito quando nessuna penna è vicina (default `auto`).
@@ -129,7 +161,9 @@ export interface DrawEditorOptions {
 export interface DrawEditor {
   readonly element: HTMLElement;
   readonly engine: SceneEngine;
+  readonly level: Level;
   readonly tool: ToolId;
+  /// Il colore e lo spessore dello strumento di adesso.
   readonly color: string;
   readonly width: number;
   /// Le chiavi degli oggetti selezionati in ordine di documento: l'id, o
@@ -155,7 +189,13 @@ export interface DrawEditor {
   /// di annulla. `false` se il documento non è estraneo o la scrittura è
   /// tolta.
   adopt(): boolean;
+  /// Un altro livello, dal vivo: la barra e i tasti cambiano, il documento
+  /// e la cronologia restano. Uno strumento che il livello non ha più torna
+  /// alla penna, e un colore personalizzato al nero.
+  setLevel(level: Level): void;
   setTool(id: ToolId): void;
+  /// Il colore dello strumento di adesso: uno della tavolozza o, dal livello
+  /// Standard, uno a piacere, come lo legge `customColor`.
   setColor(color: string): void;
   setWidth(width: number): void;
   select(keys: readonly string[]): void;
@@ -225,8 +265,9 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
 /// Le frecce come si leggono nell'elenco dei tasti.
 const ARROW_KEYS = "←↑→↓";
 
-/// Lo scarto fra due immagini incollate insieme, in pixel: si vedono tutte.
-const PASTE_STEP_PX = 24;
+/// Lo scarto di una copia dal suo originale, e fra due immagini incollate
+/// insieme, in pixel dello schermo: si vedono tutte, a ogni zoom.
+const COPY_STEP_PX = 24;
 
 const INK_KEY = "pen";
 
@@ -239,11 +280,18 @@ const ICONS: Readonly<Record<string, readonly string[]>> = {
   "draw-ellipse": ["M3 12a9 6.5 0 1 0 18 0a9 6.5 0 1 0-18 0"],
   "draw-line": ["M5 19L19 5"],
   "draw-arrow": ["M5 19L19 5", "M10 5h9v9"],
+  "draw-highlighter": ["M13.5 3.5l7 7-7 7-7-7z", "M6.5 10.5L3 18l3 3 7.5-3.5", "M15 21h6"],
+  "draw-color-more": ["M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 8v8", "M8 12h8"],
   "draw-undo": ["M9 14L4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
   "draw-redo": ["M15 14l5-5-5-5", "M20 9H9.5a5.5 5.5 0 0 0 0 11H13"],
   "draw-zoom-in": ["M12 5v14", "M5 12h14"],
   "draw-zoom-out": ["M5 12h14"],
   "draw-fit": ["M4 9V4h5", "M15 4h5v5", "M20 15v5h-5", "M9 20H4v-5"],
+  "draw-duplicate": ["M9 9h11v11H9z", "M15 9V4H4v11h5"],
+  "draw-group": ["M3 7V3h4", "M17 3h4v4", "M21 17v4h-4", "M7 21H3v-4", "M7 7h6v6H7z", "M11 11h6v6h-6z"],
+  "draw-ungroup": ["M3 3h8v8H3z", "M13 13h8v8h-8z"],
+  "draw-order": ["M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5", "M3 17.5l9 5 9-5"],
+  "draw-align": ["M4 3v18", "M8 6h12v5H8z", "M8 14h7v5H8z"],
 };
 
 /// Registra le icone una volta per tutte le superfici: restano finché la
@@ -264,6 +312,7 @@ interface GestureBase {
 
 interface InkGesture extends GestureBase {
   readonly kind: "ink";
+  readonly tool: Tool;
   readonly color: string;
   readonly brush: Pf1Brush;
   readonly to: Destination;
@@ -343,13 +392,23 @@ function matrixText(m: Matrix): string {
 export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner: Lifetime, options: DrawEditorOptions = {}): DrawEditor {
   ensureIcons();
   const life = openLifetime();
-  const tools = toolsFor(options.level ?? "essential");
+  let level: Level = options.level ?? "essential";
+  let tools = toolsFor(level);
   const relabels: Array<() => void> = [];
 
   let engine = initial;
-  let tool: ToolId = tools.some((spec) => spec.id === DEFAULT_TOOL) ? DEFAULT_TOOL : tools[0]!.id;
-  let color = DEFAULT_COLOR;
-  let width = DEFAULT_WIDTH;
+  let tool: ToolId = DEFAULT_TOOL;
+  /// Il colore e lo spessore di chi scrive: la penna e le forme li
+  /// condividono, l'evidenziatore ha i suoi.
+  const styles: Record<Tool, { color: string; width: number }> = {
+    pen: { color: DEFAULT_COLOR, width: DEFAULT_WIDTH },
+    highlighter: { color: HIGHLIGHTER_COLOR, width: HIGHLIGHTER_WIDTH },
+  };
+  const style = (): { color: string; width: number } => styles[tool === "highlighter" ? "highlighter" : "pen"];
+  /// Gli spessori che la barra offre allo strumento di adesso.
+  const widthsNow = (): readonly Width[] => (tool === "highlighter" ? HIGHLIGHTER_WIDTHS : WIDTHS);
+  /// L'ultimo colore scelto a piacere: un campione in più nella barra.
+  let custom: string | null = null;
   let selection: string[] = [];
   let camera: Camera = { scale: 1, tx: 0, ty: 0 };
   /// Il formato della percentuale di zoom, nella lingua di adesso.
@@ -403,13 +462,18 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   surfaceHint.className = "sr-only";
   surfaceHint.id = identifier("draw-surface-hint");
   surface.setAttribute("aria-describedby", surfaceHint.id);
+  /// Il suggerimento del foglio dice anche come si arriva ai comandi della
+  /// selezione, dal livello che li ha.
+  const showSurfaceHint = (): void => {
+    surfaceHint.textContent = t(reaches(level, "standard") ? "draw.surface.hint.arrange" : "draw.surface.hint");
+  };
   relabels.push(() => {
     toolbar.setAttribute("aria-label", t("draw.toolbar"));
     surface.setAttribute("aria-label", t("draw.surface"));
-    surfaceHint.textContent = t("draw.surface.hint");
+    showSurfaceHint();
   });
 
-  const group = (label: Key, radio: boolean): HTMLElement => {
+  const group = (label: DrawKey, radio: boolean): HTMLElement => {
     const element = document.createElement("div");
     element.className = "draw-group";
     element.setAttribute("role", radio ? "radiogroup" : "group");
@@ -437,9 +501,11 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     return control;
   };
 
+  // Ogni strumento del registro ha il suo pulsante; quelli sopra il livello
+  // restano nascosti finché il livello non sale.
   const toolButtons = new Map<ToolId, HTMLButtonElement>();
   const toolGroup = group("draw.tools", true);
-  for (const spec of tools) {
+  for (const spec of TOOLS) {
     const shortcut = spec.shortcut.toUpperCase();
     const control = button(toolGroup, "draw-button draw-tool", () => `${t(spec.label)} (${shortcut})`, spec.icon, () => setTool(spec.id));
     control.setAttribute("role", "radio");
@@ -472,18 +538,40 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     control.append(frame);
     colorButtons.set(swatch.color, control);
   }
+  // Il colore a piacere: il suo campione, nella stessa scelta della
+  // tavolozza, e dopo il pulsante che lo chiede. Il campione ha una forma
+  // sua, l'anello, e il nome dice il codice.
+  const customLabel = (): string =>
+    custom === null ? t("draw.color.dialog") : t(isLight(custom) ? "draw.color.custom.light" : "draw.color.custom", { code: custom });
+  const customButton = button(colorGroup, "draw-button draw-color", customLabel, null, () => {
+    if (custom !== null) setColor(custom);
+  });
+  customButton.setAttribute("role", "radio");
+  const customFrame = document.createElement("span");
+  customFrame.className = "draw-swatch-frame";
+  customFrame.dataset.shape = "ring";
+  const customChip = document.createElement("span");
+  customChip.className = "draw-swatch";
+  customFrame.append(customChip);
+  customButton.append(customFrame);
+  const moreGroup = document.createElement("div");
+  moreGroup.className = "draw-group";
+  toolbar.append(moreGroup);
+  const moreButton = button(moreGroup, "draw-button", () => t("draw.color.more"), "draw-color-more", () => void chooseColor());
+  moreButton.setAttribute("aria-haspopup", "dialog");
 
-  const widthButtons = new Map<number, HTMLButtonElement>();
+  // Gli spessori, per posizione: Sottile, Medio, Spesso valgono per la penna
+  // e le forme quelli della tavolozza, per l'evidenziatore i suoi.
+  const widthButtons: Array<{ readonly control: HTMLButtonElement; readonly bar: HTMLElement }> = [];
   const widthGroup = group("draw.widths", true);
-  for (const option of WIDTHS) {
-    const control = button(widthGroup, "draw-button draw-width", () => t(option.label), null, () => setWidth(option.value));
+  WIDTHS.forEach((option, at) => {
+    const control = button(widthGroup, "draw-button draw-width", () => t(option.label), null, () => setWidth(widthsNow()[at]!.value));
     control.setAttribute("role", "radio");
     const bar = document.createElement("span");
     bar.className = "draw-width-bar";
-    bar.style.setProperty("--draw-width", `${option.value}px`);
     control.append(bar);
-    widthButtons.set(option.value, control);
-  }
+    widthButtons.push({ control, bar });
+  });
 
   const editGroup = group("draw.edit", false);
   const undoButton = button(editGroup, "draw-button", () => t("draw.undo"), "draw-undo", () => undo());
@@ -541,10 +629,47 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     titleInput.placeholder = t("draw.title.placeholder");
   });
 
-  // Il foglio e, accanto, l'albero degli oggetti.
+  // I comandi della selezione, dal livello Standard: una barra che galleggia
+  // in cima al foglio finché c'è qualcosa di scelto, così sceglie non sposta
+  // niente. Ordine e allineamento sono due menu: la barra resta corta anche
+  // su un telefono.
+  const arrangeBar = document.createElement("div");
+  arrangeBar.className = "draw-arrange";
+  arrangeBar.setAttribute("role", "toolbar");
+  arrangeBar.hidden = true;
+  relabels.push(() => arrangeBar.setAttribute("aria-label", t("draw.arrange")));
+  /// Un pulsante della barra: il nome, e nel suggerimento la scorciatoia.
+  const arrangeButton = (label: DrawKey, iconName: string, binding: string | null, run: () => void): HTMLButtonElement => {
+    const control = button(arrangeBar, "draw-button", () => (binding === null ? t(label) : `${t(label)} (${displayBinding(binding)})`), iconName, run);
+    if (binding !== null) {
+      control.setAttribute("aria-keyshortcuts", ariaBinding(binding));
+      relabels.push(() => control.setAttribute("aria-label", t(label)));
+    }
+    return control;
+  };
+  arrangeButton("draw.duplicate", "draw-duplicate", "Mod-d", () => duplicateSelection());
+  const groupButton = arrangeButton("draw.group", "draw-group", "Mod-g", () => groupSelection());
+  const ungroupButton = arrangeButton("draw.ungroup", "draw-ungroup", "Mod-Shift-g", () => ungroupSelection());
+  const orderButton = arrangeButton("draw.order", "draw-order", null, () => openArrangeMenu(orderButton, orderItems()));
+  const alignButton = arrangeButton("draw.align", "draw-align", null, () => openArrangeMenu(alignButton, alignItems()));
+  for (const control of [orderButton, alignButton]) {
+    control.setAttribute("aria-haspopup", "menu");
+    control.setAttribute("aria-expanded", "false");
+  }
+  // Esc nella barra torna al foglio, con la selezione com'era.
+  life.listen(arrangeBar, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    surface.focus({ preventScroll: true });
+  });
+
+  // Il foglio con la sua barra e, accanto, l'albero degli oggetti.
+  const stage = document.createElement("div");
+  stage.className = "draw-stage";
+  stage.append(surface, arrangeBar);
   const body = document.createElement("div");
   body.className = "draw-body";
-  body.append(surface, tree.element);
+  body.append(stage, tree.element);
   header.append(toolbar, titleField);
   root.append(header, body, surfaceHint, live);
   host.append(root);
@@ -854,29 +979,72 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   };
   const currentTitle = (): string => rootText("title");
 
+  /// Il campione del colore a piacere: il colore, il nome, e se si vede.
+  const showCustom = (): void => {
+    customButton.hidden = custom === null || !reaches(level, "standard");
+    if (custom === null) return;
+    customChip.style.setProperty("--swatch", custom);
+    const label = customLabel();
+    customButton.setAttribute("aria-label", label);
+    customButton.title = label;
+  };
+
+  /// La barra della selezione: c'è dal livello Standard, con qualcosa di
+  /// scelto e il disegno che si scrive. Un pulsante che non serve si spegne;
+  /// se aveva il fuoco, il fuoco passa a quello che prende il Tab, o al
+  /// foglio quando la barra se ne va.
+  const syncArrange = (): void => {
+    const focused = arrangeBar.contains(document.activeElement);
+    const units = reaches(level, "standard") && editable() && selection.length > 0 ? selectedUnits() : [];
+    arrangeBar.hidden = units.length === 0;
+    groupButton.disabled = units.length < 2;
+    ungroupButton.disabled = !units.some(isGroup);
+    arrangeFocus.sync(null);
+    if (!focused) return;
+    const active = document.activeElement;
+    if (!arrangeBar.hidden && active instanceof HTMLButtonElement && arrangeBar.contains(active) && !active.disabled) return;
+    const next = arrangeBar.hidden ? null : arrangeFocus.current();
+    if (next !== null) next.focus();
+    else surface.focus({ preventScroll: true });
+  };
+
   const syncControls = (): void => {
     const canEdit = editable();
+    const now = style();
     root.toggleAttribute("data-readonly", !canEdit);
     surface.dataset.tool = tool;
     for (const [id, control] of toolButtons) {
+      control.hidden = !tools.some((spec) => spec.id === id);
       control.setAttribute("aria-checked", String(id === tool));
       control.disabled = !canEdit;
     }
     for (const [value, control] of colorButtons) {
-      control.setAttribute("aria-checked", String(value === color));
+      control.setAttribute("aria-checked", String(value === now.color));
       control.disabled = !canEdit;
     }
-    for (const [value, control] of widthButtons) {
-      control.setAttribute("aria-checked", String(value === width));
+    showCustom();
+    customButton.setAttribute("aria-checked", String(custom !== null && now.color === custom));
+    customButton.disabled = !canEdit;
+    // Il gruppo intero, non solo il pulsante: un gruppo vuoto nella barra
+    // occuperebbe comunque il suo spazio.
+    moreGroup.hidden = !reaches(level, "standard");
+    moreButton.hidden = moreGroup.hidden;
+    moreButton.disabled = !canEdit;
+    const widths = widthsNow();
+    widthButtons.forEach(({ control, bar }, at) => {
+      const value = widths[at]!.value;
+      bar.style.setProperty("--draw-width", `${value}px`);
+      control.setAttribute("aria-checked", String(value === now.width));
       control.disabled = !canEdit;
-    }
+    });
     undoButton.disabled = !canEdit || !history.canUndo;
     redoButton.disabled = !canEdit || !history.canRedo;
     deleteButton.disabled = !canEdit || selection.length === 0;
     propertiesButton.disabled = !canEdit;
     titleInput.disabled = !canEdit;
     if (document.activeElement !== titleInput) titleInput.value = currentTitle();
-    roving(null);
+    toolbarFocus.sync(null);
+    syncArrange();
   };
 
   /// Porta la superficie alla scena del motore.
@@ -900,7 +1068,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   };
 
   /// Applica il gesto `op` e lo mette nella cronologia col nome `label`.
-  const commit = (label: Key, op: Op | null): Applied | null => {
+  const commit = (label: DrawKey, op: Op | null): Applied | null => {
     if (op === null || !editable()) return null;
     const outcome = engine.apply(op);
     if (outcome.outcome === "rejected") {
@@ -1046,6 +1214,24 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
 
   // --- Strumenti --------------------------------------------------------------
 
+  function setLevel(next: Level): void {
+    if (next === level) return;
+    level = next;
+    tools = toolsFor(level);
+    if (!tools.some((spec) => spec.id === tool)) {
+      cancelGesture();
+      tool = DEFAULT_TOOL;
+    }
+    // Sotto lo Standard la barra non ha un campione per un colore a piacere:
+    // chi lo usava riparte dai colori di partenza, che la barra mostra.
+    if (!reaches(level, "standard")) {
+      if (swatchOf(styles.pen.color) === null) styles.pen.color = DEFAULT_COLOR;
+      if (swatchOf(styles.highlighter.color) === null) styles.highlighter.color = HIGHLIGHTER_COLOR;
+    }
+    showSurfaceHint();
+    syncControls();
+  }
+
   function setTool(id: ToolId): void {
     if (!tools.some((spec) => spec.id === id)) return;
     if (id !== tool) cancelGesture();
@@ -1055,13 +1241,42 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   }
 
   function setColor(value: string): void {
-    color = value;
+    const code = customColor(value);
+    if (code === null) return;
+    if (swatchOf(code) === null) {
+      if (!reaches(level, "standard")) return;
+      custom = code;
+    }
+    style().color = code;
     syncControls();
   }
 
   function setWidth(value: number): void {
-    width = value;
+    if (!widthsNow().some((option) => option.value === value)) return;
+    style().width = value;
     syncControls();
+  }
+
+  /// «Altro colore…»: il codice, o il selettore del sistema. Un colore della
+  /// tavolozza sceglie il suo campione.
+  async function chooseColor(): Promise<void> {
+    if (asking || !editable() || !reaches(level, "standard")) return;
+    asking = true;
+    cancelGesture();
+    try {
+      const answer = await promptForm({
+        title: t("draw.color.dialog"),
+        fields: [{ id: "color", label: t("draw.color.code"), value: style().color, kind: "color" }],
+      });
+      if (answer === null || disposed) return;
+      const code = customColor(answer.color ?? "");
+      if (code === null) return;
+      setColor(code);
+      const swatch = swatchOf(code);
+      announce(t("draw.announce.color", { color: swatch === null ? customLabel() : t(swatch.label) }));
+    } finally {
+      asking = false;
+    }
   }
 
   function cancelGesture(): void {
@@ -1082,15 +1297,21 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const base = { stroke: start.id, pointer: start.pointerType };
     if (!editable()) return { ...base, kind: "refused" };
     switch (tool) {
-      case "pen": {
+      case "pen":
+      case "highlighter": {
         const ids = newIds();
         const to = target(ids);
         if (to === null) return { ...base, kind: "refused" };
-        let brush = brushForInput({ ...PF1_DEFAULTS, size: width, sim: false }, start.pressure);
+        const { color, width } = style();
+        // L'evidenziatore ha lo spessore costante e le punte piatte, come un
+        // pennarello a scalpello: la pressione non lo cambia.
+        let brush = tool === "highlighter"
+          ? { ...PF1_DEFAULTS, size: width, thinning: 0, capStart: false, capEnd: false, sim: false }
+          : brushForInput({ ...PF1_DEFAULTS, size: width, sim: false }, start.pressure);
         // Il seguito di un tratto chiuso al limite non si assottiglia alla
         // giunzione.
         if (start.continued) brush = { ...brush, taperStart: 0 };
-        return { ...base, kind: "ink", color, brush, to, ids, scene: [], local: [], predicted: [] };
+        return { ...base, kind: "ink", tool, color, brush, to, ids, scene: [], local: [], predicted: [] };
       }
       case "rect":
       case "ellipse":
@@ -1099,6 +1320,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         const ids = newIds();
         const to = target(ids);
         if (to === null) return { ...base, kind: "refused" };
+        const { color, width } = style();
         return { ...base, kind: "shape", tool, color, width, to, ids, from: null, end: null };
       }
       case "eraser":
@@ -1118,7 +1340,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         outline = [];
       }
     }
-    overlay.setInk(INK_KEY, outline.length === 0 ? null : { outline, matrix: g.to.matrix, color: g.color, opacity: 1 });
+    const opacity = g.tool === "highlighter" ? Number(HIGHLIGHTER_OPACITY) : 1;
+    overlay.setInk(INK_KEY, outline.length === 0 ? null : { outline, matrix: g.to.matrix, color: g.color, opacity });
     overlay.flush();
   };
 
@@ -1247,10 +1470,13 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     for (const point of outline) bounds.include(apply(to.matrix, point));
     const id = g.ids.next("object");
     const at = new Date(performance.timeOrigin + stroke.timeStamp).toISOString();
-    const ops: Op[] = [...to.prelude, addOp(to, strokeElem(id, g.color, brush, ink, at))];
+    const ops: Op[] = [...to.prelude, addOp(to, strokeElem(id, g.color, brush, ink, at, g.tool))];
     const page = pageFor(scene.root.page, bounds.finish());
     if (page !== null) ops.push({ op: "page", viewBox: page });
-    if (commit("draw.action.stroke", asGesture(ops)) !== null) announce(`${t("draw.added.stroke")} ${objects()}`);
+    const marker = g.tool === "highlighter";
+    if (commit(marker ? "draw.action.highlight" : "draw.action.stroke", asGesture(ops)) !== null) {
+      announce(`${t(marker ? "draw.added.highlight" : "draw.added.stroke")} ${objects()}`);
+    }
   };
 
   const finishShape = (g: ShapeGesture): void => {
@@ -1598,39 +1824,45 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
 
   // --- Tastiera --------------------------------------------------------------
 
-  /// I controlli della barra raggiungibili adesso: uno solo prende il Tab,
-  /// le frecce passano agli altri.
-  let rovingCurrent: HTMLButtonElement | null = null;
-  const focusable = (): HTMLButtonElement[] => [...toolbar.querySelectorAll<HTMLButtonElement>("button")].filter((control) => !control.disabled);
-
-  function roving(target: HTMLButtonElement | null): void {
-    const controls = focusable();
-    const keep = target ?? rovingCurrent;
-    rovingCurrent = keep !== null && controls.includes(keep) ? keep : controls[0] ?? null;
-    for (const control of toolbar.querySelectorAll<HTMLButtonElement>("button")) control.tabIndex = control === rovingCurrent ? 0 : -1;
-  }
-
-  life.listen(toolbar, "keydown", (event) => {
-    const controls = focusable();
-    const at = controls.indexOf(document.activeElement as HTMLButtonElement);
-    if (at < 0) return;
-    let next: number | null = null;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (at + 1) % controls.length;
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (at - 1 + controls.length) % controls.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = controls.length - 1;
-    if (next === null) return;
-    event.preventDefault();
-    roving(controls[next]!);
-    controls[next]!.focus();
-  });
-  life.listen(toolbar, "focusin", (event) => {
-    if (event.target instanceof HTMLButtonElement) roving(event.target);
-  });
-  // Il puntatore non prende il fuoco: resta al foglio, con le scorciatoie.
-  life.listen(toolbar, "mousedown", (event) => {
-    if ((event.target as Element | null)?.closest("button")) event.preventDefault();
-  });
+  /// Una barra di pulsanti col roving tabindex: uno solo prende il Tab, le
+  /// frecce, Inizio e Fine passano agli altri, e il puntatore non prende il
+  /// fuoco, che resta al foglio con le scorciatoie. Dà la funzione che porta
+  /// il Tab su `target`, o lo tiene dov'è se c'è ancora; e il pulsante che lo
+  /// tiene.
+  const rove = (bar: HTMLElement): { readonly sync: (target: HTMLButtonElement | null) => void; readonly current: () => HTMLButtonElement | null } => {
+    let current: HTMLButtonElement | null = null;
+    const focusable = (): HTMLButtonElement[] =>
+      [...bar.querySelectorAll<HTMLButtonElement>("button")].filter((control) => !control.disabled && !control.hidden);
+    const sync = (target: HTMLButtonElement | null): void => {
+      const controls = focusable();
+      const keep = target ?? current;
+      current = keep !== null && controls.includes(keep) ? keep : controls[0] ?? null;
+      for (const control of bar.querySelectorAll<HTMLButtonElement>("button")) control.tabIndex = control === current ? 0 : -1;
+    };
+    life.listen(bar, "keydown", (event) => {
+      const controls = focusable();
+      const at = controls.indexOf(document.activeElement as HTMLButtonElement);
+      if (at < 0) return;
+      let next: number | null = null;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (at + 1) % controls.length;
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (at - 1 + controls.length) % controls.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = controls.length - 1;
+      if (next === null) return;
+      event.preventDefault();
+      sync(controls[next]!);
+      controls[next]!.focus();
+    });
+    life.listen(bar, "focusin", (event) => {
+      if (event.target instanceof HTMLButtonElement) sync(event.target);
+    });
+    life.listen(bar, "mousedown", (event) => {
+      if ((event.target as Element | null)?.closest("button")) event.preventDefault();
+    });
+    return { sync, current: () => current };
+  };
+  const toolbarFocus = rove(toolbar);
+  const arrangeFocus = rove(arrangeBar);
 
   life.listen(titleInput, "change", () => {
     const value = titleInput.value.trim();
@@ -1689,6 +1921,188 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (width === w && height === h) return;
     const to: Bounds = { min: from.min, max: [from.min[0] + width, from.min[1] + height] };
     if (placeSelection(units, from, to)) announce(t("draw.resized", { width: numberText(width), height: numberText(height) }));
+  };
+
+  // --- Disporre ----------------------------------------------------------------
+
+  /// Gli oggetti su cui lavora un comando di disposizione: quelli scelti, dal
+  /// livello Standard e col disegno che si scrive. `null`, e lo si dice, se
+  /// non c'è niente di scelto.
+  const arranging = (): Unit[] | null => {
+    if (!reaches(level, "standard") || !editable()) return null;
+    const units = selectedUnits();
+    if (units.length === 0) {
+      announce(t("draw.selected.none"));
+      return null;
+    }
+    cancelGesture();
+    return units;
+  };
+
+  /// Scrive `arranged` col nome `label`, e la selezione diventa la sua; la
+  /// pagina cresce se `extent` ne esce. `false` se non c'era niente da
+  /// cambiare, e lo si dice, o se il motore ha rifiutato.
+  const arrange = (label: DrawKey, arranged: Arranged, extent: Bounds | null = null): boolean => {
+    if (arranged.ops.length === 0) {
+      announce(t("draw.unchanged"));
+      return false;
+    }
+    const ops: Op[] = [...arranged.ops];
+    const page = pageFor(scene.root.page, extent);
+    if (page !== null) ops.push({ op: "page", viewBox: page });
+    // La selezione è già quella di dopo quando l'editor si rinfresca: la
+    // barra non sparisce per un istante, e il fuoco che ci sta resta.
+    const before = selection;
+    selection = [...arranged.keys];
+    if (commit(label, asGesture(ops)) === null) {
+      select(before);
+      return false;
+    }
+    select(arranged.keys);
+    return true;
+  };
+
+  /// Copia gli oggetti scelti un passo più in basso a destra, sopra gli
+  /// originali; la selezione passa alle copie, così un secondo Ctrl+D
+  /// prosegue la fila.
+  function duplicateSelection(): void {
+    const units = arranging();
+    if (units === null) return;
+    const step = roundDelta(COPY_STEP_PX / camera.scale);
+    const arranged = duplicateOps(engine.model!, units, step, step, newIds());
+    if (arranged === null) {
+      announce(t("draw.duplicate.foreign"));
+      return;
+    }
+    if (!arrange("draw.action.duplicate", arranged, translated(boundsOf(units), step, step))) return;
+    announce(`${plural(units.length, "draw.duplicated.one", "draw.duplicated.other")} ${objects()}`);
+  }
+
+  function orderSelection(order: Order): void {
+    const units = arranging();
+    if (units === null) return;
+    if (arrange("draw.action.order", orderOps(engine.model!, currentIndex(), units, order, newIds()))) announce(t(ORDERED[order]));
+  }
+
+  function groupSelection(): void {
+    const units = arranging();
+    if (units === null) return;
+    if (units.length < 2) {
+      announce(t("draw.group.few"));
+      return;
+    }
+    const arranged = groupOps(engine.model!, units, newIds());
+    if (arranged === null) {
+      announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
+      return;
+    }
+    if (arrange("draw.action.group", arranged)) announce(t("draw.grouped", { count: units.length }));
+  }
+
+  function ungroupSelection(): void {
+    const units = arranging();
+    if (units === null) return;
+    const groups = units.filter(isGroup).length;
+    if (groups === 0) {
+      announce(t("draw.ungroup.none"));
+      return;
+    }
+    const arranged = ungroupOps(engine.model!, units, newIds());
+    if (arranged === "foreign") {
+      announce(t("draw.ungroup.foreign"));
+      return;
+    }
+    if (arrange("draw.action.ungroup", arranged)) announce(plural(groups, "draw.ungrouped.one", "draw.ungrouped.other"));
+  }
+
+  /// Il riquadro a cui si allinea la selezione: la pagina per un oggetto
+  /// solo, il riquadro della selezione per più d'uno. `null` per un oggetto
+  /// solo in un disegno senza pagina.
+  const alignReference = (units: readonly Unit[]): Bounds | null => {
+    if (units.length > 1) return boundsOf(units);
+    const page = scene.root.page;
+    return page === null ? null : { min: [page.x, page.y], max: [page.x + page.width, page.y + page.height] };
+  };
+
+  function alignSelection(edge: Edge): void {
+    const units = arranging();
+    if (units === null) return;
+    const reference = alignReference(units);
+    if (reference === null) return;
+    if (arrange("draw.action.align", alignOps(units, edge, reference, newIds()))) {
+      announce(plural(units.length, "draw.aligned.one", "draw.aligned.other"));
+    }
+  }
+
+  /// Gli oggetti scelti che disegnano qualcosa: quelli che si distribuiscono.
+  const drawn = (units: readonly Unit[]): number => units.filter((unit) => unit.bounds !== null).length;
+
+  function distributeSelection(axis: Axis): void {
+    const units = arranging();
+    if (units === null) return;
+    const count = drawn(units);
+    if (count < 3) {
+      announce(t("draw.distribute.few"));
+      return;
+    }
+    if (arrange("draw.action.distribute", distributeOps(units, axis, newIds()))) announce(t("draw.distributed", { count }));
+  }
+
+  /// Apre il menu di un pulsante della barra, sotto il pulsante.
+  const openArrangeMenu = (trigger: HTMLButtonElement, items: MenuItem[]): void => {
+    const box = trigger.getBoundingClientRect();
+    trigger.setAttribute("aria-expanded", "true");
+    showContextMenu(new MouseEvent("click", { clientX: box.left, clientY: box.bottom + 4 }), items, {
+      onClose: () => trigger.setAttribute("aria-expanded", "false"),
+    });
+  };
+
+  /// Le voci dell'ordine: spenta quella che non cambierebbe niente.
+  const orderItems = (): MenuItem[] => {
+    const units = selectedUnits();
+    const model = engine.model;
+    const index = currentIndex();
+    return ORDERS.map(({ order, label, binding }) => ({
+      label: t(label),
+      hint: displayBinding(binding),
+      disabled: model === null || units.length === 0 || orderOps(model, index, units, order, newIds()).ops.length === 0,
+      run: () => orderSelection(order),
+    }));
+  };
+
+  /// Le voci dell'allineamento e della distribuzione. Per un oggetto solo il
+  /// riferimento è la pagina, e il nome lo dice; distribuire chiede almeno
+  /// tre oggetti, e la voce spenta dice perché.
+  const alignItems = (): MenuItem[] => {
+    const units = selectedUnits();
+    const single = units.length === 1;
+    const usable = units.length > 0 && alignReference(units) !== null;
+    const items: MenuItem[] = EDGES.map(({ edge, label }) => ({
+      label: single ? t("draw.align.to_page", { action: t(label) }) : t(label),
+      disabled: !usable,
+      run: () => alignSelection(edge),
+    }));
+    const few = drawn(units) < 3;
+    for (const { axis, label } of AXES) {
+      items.push({
+        label: t(label),
+        separator: axis === "x",
+        disabled: few,
+        ...(few ? { description: t("draw.distribute.few") } : {}),
+        run: () => distributeSelection(axis),
+      });
+    }
+    return items;
+  };
+
+  /// Alt+F10: il fuoco va alla barra della selezione, se c'è.
+  const focusArrange = (): boolean => {
+    if (arrangeBar.hidden) return false;
+    arrangeFocus.sync(null);
+    const target = arrangeFocus.current();
+    if (target === null) return false;
+    target.focus();
+    return true;
   };
 
   /// Le frecce sul foglio. Con una selezione la spostano, e con Ctrl o ⌘ la
@@ -1814,6 +2228,26 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     commit("draw.properties.document", asGesture(ops));
   };
 
+  /// I tasti dei comandi della selezione, dal livello Standard.
+  const arrangeKeys = (): KeyGroup[] =>
+    reaches(level, "standard")
+      ? [
+          {
+            title: t("draw.arrange"),
+            rows: [
+              ["Mod-d", t("draw.duplicate")],
+              ["Mod-g", t("draw.group")],
+              ["Mod-Shift-g", t("draw.ungroup")],
+              ["Mod-Shift-] Shift-PageUp", t("draw.order.front")],
+              ["Mod-] PageUp", t("draw.order.forward")],
+              ["Mod-[ PageDown", t("draw.order.backward")],
+              ["Mod-Shift-[ Shift-PageDown", t("draw.order.back")],
+              ["Alt-F10", t("draw.keys.arrange")],
+            ],
+          },
+        ]
+      : [];
+
   /// L'elenco dei tasti, nei gruppi in cui si usano.
   const keyGroups = (): KeyGroup[] => [
     { title: t("draw.keys.tools"), rows: tools.map((spec) => [spec.shortcut, t(spec.label)] as const) },
@@ -1838,6 +2272,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         ["Escape", t("draw.keys.deselect")],
       ],
     },
+    ...arrangeKeys(),
     {
       title: t("draw.view"),
       rows: [
@@ -1996,7 +2431,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const view = viewBounds();
     const inView = at !== null && at[0] >= view.min[0] && at[0] <= view.max[0] && at[1] >= view.min[1] && at[1] <= view.max[1];
     const base: Point = inView ? at : [(view.min[0] + view.max[0]) / 2, (view.min[1] + view.max[1]) / 2];
-    const step = PASTE_STEP_PX / camera.scale;
+    const step = COPY_STEP_PX / camera.scale;
     // La scala del livello: una unità della scena vale `1 / k` unità sue.
     const k = Math.sqrt(Math.abs(to.matrix[0] * to.matrix[3] - to.matrix[1] * to.matrix[2]));
     const ops: Op[] = [...to.prelude];
@@ -2083,9 +2518,15 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       return;
     }
     const mod = event.ctrlKey || event.metaKey;
+    // I comandi della selezione prendono i loro tasti solo quando c'è una
+    // selezione: senza, Ctrl+D e gli altri restano a chi li aveva.
+    const arranges = reaches(level, "standard") && selection.length > 0 && editable();
     if (mod) {
       if (event.altKey) return;
       const key = event.key.toLowerCase();
+      // Le parentesi quadre per posizione, dove le ha una tastiera americana:
+      // su quella italiana sono «è» e «+», che si premono senza AltGr.
+      const bracket = event.code === "BracketRight" || key === "]" || key === "}" ? 1 : event.code === "BracketLeft" || key === "[" || key === "{" ? -1 : 0;
       if (key === "z") {
         if (event.shiftKey) redo();
         else undo();
@@ -2094,15 +2535,31 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       } else if (key === "a" && !event.shiftKey) {
         select(currentIndex().units.map((unit) => unit.key));
         announceSelection();
+      } else if (arranges && key === "d" && !event.shiftKey) {
+        duplicateSelection();
+      } else if (arranges && key === "g") {
+        if (event.shiftKey) ungroupSelection();
+        else groupSelection();
+      } else if (arranges && bracket !== 0) {
+        if (bracket > 0) orderSelection(event.shiftKey ? "front" : "forward");
+        else orderSelection(event.shiftKey ? "back" : "backward");
       } else {
         return;
       }
       event.preventDefault();
       return;
     }
-    if (event.altKey) return;
+    if (event.altKey) {
+      if (event.key !== "F10" || event.shiftKey || !focusArrange()) return;
+      event.preventDefault();
+      return;
+    }
     if (onSurface && event.key === "Tab") {
       if (!walk(event.shiftKey ? -1 : 1)) return;
+    } else if (onSurface && arranges && (event.key === "PageUp" || event.key === "PageDown")) {
+      if (pressed !== null) return;
+      if (event.key === "PageUp") orderSelection(event.shiftKey ? "front" : "forward");
+      else orderSelection(event.shiftKey ? "back" : "backward");
     } else if (onSurface && (event.key === "Home" || event.key === "End")) {
       if (pressed !== null || !visit(event.key === "Home" ? 0 : currentIndex().units.length - 1)) return;
     } else if (onSurface && event.key === " ") {
@@ -2163,14 +2620,17 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     get engine() {
       return engine;
     },
+    get level() {
+      return level;
+    },
     get tool() {
       return tool;
     },
     get color() {
-      return color;
+      return style().color;
     },
     get width() {
-      return width;
+      return style().width;
     },
     get selection() {
       return selection;
@@ -2208,6 +2668,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     setReadOnly,
     reveal,
     adopt,
+    setLevel,
     setTool,
     setColor,
     setWidth,
@@ -2224,7 +2685,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
 }
 
 /// Perché il motore ha rifiutato un gesto, detto a chi disegna.
-const REASONS: Readonly<Record<Reason, Key>> = {
+const REASONS: Readonly<Record<Reason, DrawKey>> = {
   "missing-target": "draw.reason.missing_target",
   "missing-parent": "draw.reason.missing_parent",
   "missing-anchor": "draw.reason.missing_target",
@@ -2237,8 +2698,40 @@ const REASONS: Readonly<Record<Reason, Key>> = {
   "read-only": "draw.reason.read_only",
 };
 
+/// Le voci dell'ordine, dalla cima al fondo, con le loro scorciatoie.
+const ORDERS: ReadonlyArray<{ readonly order: Order; readonly label: DrawKey; readonly binding: string }> = [
+  { order: "front", label: "draw.order.front", binding: "Mod-Shift-]" },
+  { order: "forward", label: "draw.order.forward", binding: "Mod-]" },
+  { order: "backward", label: "draw.order.backward", binding: "Mod-[" },
+  { order: "back", label: "draw.order.back", binding: "Mod-Shift-[" },
+];
+
+/// Che cosa si annuncia dopo un cambio d'ordine.
+const ORDERED: Readonly<Record<Order, DrawKey>> = {
+  front: "draw.ordered.front",
+  forward: "draw.ordered.forward",
+  backward: "draw.ordered.backward",
+  back: "draw.ordered.back",
+};
+
+/// Le voci dell'allineamento: prima i bordi e il centro in orizzontale, poi
+/// in verticale.
+const EDGES: ReadonlyArray<{ readonly edge: Edge; readonly label: DrawKey }> = [
+  { edge: "left", label: "draw.align.left" },
+  { edge: "center", label: "draw.align.center" },
+  { edge: "right", label: "draw.align.right" },
+  { edge: "top", label: "draw.align.top" },
+  { edge: "middle", label: "draw.align.middle" },
+  { edge: "bottom", label: "draw.align.bottom" },
+];
+
+const AXES: ReadonlyArray<{ readonly axis: Axis; readonly label: DrawKey }> = [
+  { axis: "x", label: "draw.distribute.x" },
+  { axis: "y", label: "draw.distribute.y" },
+];
+
 /// Che cosa si annuncia quando una forma entra nel disegno.
-const ADDED: Readonly<Record<ShapeTool, Key>> = {
+const ADDED: Readonly<Record<ShapeTool, DrawKey>> = {
   rect: "draw.added.rect",
   ellipse: "draw.added.ellipse",
   line: "draw.added.line",
