@@ -3,12 +3,36 @@
 // sessione, i documenti che non si modificano e le selezioni in byte del file.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SettingEntry } from "../../host/contract";
+import { createFakeHost, type FakeHost } from "../../host/fake";
 import type { EditorSurface } from "../core/registry";
 import type { EditorChange } from "../core/text-operation";
 import { doc, HEAD } from "./scene/test-support";
 import { VECTOR_MODES } from "./modes";
-import { mountVectorSurface } from "./surface";
+import { clearHistory, recentNotices } from "../../ui/notify";
+import { linkHref, mountVectorSurface, type VectorSurfaceOptions } from "./surface";
 import { LAYER } from "./tools/test-support";
+
+// Il livello e la griglia la superficie li chiede all'host: qui risponde il
+// finto, che non dichiara il livello finché un caso non glielo dà.
+const box = vi.hoisted(() => ({ host: null as FakeHost | null }));
+
+vi.mock("../../host/ipc", () => {
+  const now = () => {
+    if (!box.host) throw new Error("l'host finto non è stato montato");
+    return box.host.module;
+  };
+  return {
+    api: new Proxy(
+      {},
+      {
+        get: (_t, name: string) => (...args: unknown[]) =>
+          (now().api as unknown as Record<string, (...a: unknown[]) => unknown>)[name](...args),
+      },
+    ),
+    onKernelEvent: (handler: (n: unknown) => void) => now().onKernelEvent(handler as never),
+  };
+});
 
 const SOURCE = doc(
   `<title>Casa</title>${LAYER}<rect id="o1a2b3c4d" x="60" y="60" width="20" height="20" fill="none" stroke="#000000" stroke-width="2"/></g>`,
@@ -21,12 +45,16 @@ const MOUSE = { pointerId: 1, pointerType: "mouse" } as const;
 let parent: HTMLElement;
 let mounted: { surface: EditorSurface; changes: EditorChange[]; selections: { count: number }; parent: HTMLElement }[];
 
-function mount(text: string | null = SOURCE, at: HTMLElement = parent): { surface: EditorSurface; changes: EditorChange[]; selections: { count: number } } {
+function mount(
+  text: string | null = SOURCE,
+  at: HTMLElement = parent,
+  shell: Pick<VectorSurfaceOptions, "onOpenPath" | "onPickLink"> = {},
+): { surface: EditorSurface; changes: EditorChange[]; selections: { count: number } } {
   const changes: EditorChange[] = [];
   const selections = { count: 0 };
   const surface = mountVectorSurface(
     { paneId: `p${mounted.length + 1}`, documentId: "disegni/casa.svg", parent: at },
-    { onChange: (change) => changes.push(change), onSelectionChange: () => selections.count++ },
+    { onChange: (change) => changes.push(change), onSelectionChange: () => selections.count++, ...shell },
   );
   if (text !== null) surface.buffer!.setDoc(text);
   const entry = { surface, changes, selections, parent: at };
@@ -74,6 +102,7 @@ const shown = (at: HTMLElement = parent): { notice: string | null; adopt: boolea
 const lines = (text: string): string[] => text.split(/(?<=\n)/);
 
 beforeEach(() => {
+  box.host = createFakeHost();
   parent = document.createElement("div");
   document.body.append(parent);
   mounted = [];
@@ -334,6 +363,81 @@ describe("la Lettura", () => {
   });
 });
 
+describe("i collegamenti", () => {
+  const NOTE = "../Note/Ciclo%20dell'acqua.md";
+  const LINKED = doc(
+    `<title>Casa</title>${LAYER}<a id="ol1l1l1l1" href="${NOTE}"><rect id="o1a2b3c4d" x="60" y="60" width="20" height="20"/></a>` +
+      `<g id="og1g1g1g1"><a id="ol2l2l2l2" href="pianta.svg"><rect x="0" y="0" width="5" height="5"/></a><a href="${NOTE}"><rect x="10" y="0" width="5" height="5"/></a></g>` +
+      '<a id="ol3l3l3l3" href="https://example.org"><rect x="20" y="0" width="5" height="5"/></a></g>',
+  );
+  /// Aspetta che la shell riceva la richiesta.
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("portano a una nota con un href relativo al disegno, scritto come lo scrive il kernel", () => {
+    expect(linkHref("disegni/casa.svg", "Note/Ciclo dell'acqua.md")).toBe(NOTE);
+    expect(linkHref("disegni/casa.svg", "disegni/pianta.svg")).toBe("pianta.svg");
+    expect(linkHref("disegni/casa.svg", "disegni/sotto/nota.md")).toBe("sotto/nota.md");
+    expect(linkHref("casa.svg", "Perché è così.md")).toBe("Perché%20è%20così.md");
+    expect(linkHref("casa.svg", "100% vero?.md")).toBe("100%25%20vero%3F.md");
+    // Un primo segmento che si leggerebbe come uno schema prende `./`.
+    expect(linkHref("casa.svg", "nota:1.md")).toBe("./nota:1.md");
+    expect(linkHref("disegni/casa.svg", "disegni/nota:1.md")).toBe("./nota:1.md");
+    expect(linkHref("disegni/casa.svg", "altro/nota:1.md")).toBe("../altro/nota:1.md");
+  });
+
+  it("in Lettura sono una riga di pulsanti, una nota ciascuno, che la shell apre", async () => {
+    const opened: string[] = [];
+    const { surface } = mount(LINKED, parent, { onOpenPath: async (path) => void opened.push(path) });
+    surface.setMode!("read");
+    const nav = parent.querySelector<HTMLElement>(".vector-about-links")!;
+    expect(nav.hidden).toBe(false);
+    expect(document.getElementById(nav.getAttribute("aria-labelledby")!)!.textContent).toBe("Collegamenti");
+    // Anche quelli dentro un gruppo; un indirizzo del web non è una nota.
+    const buttons = [...nav.querySelectorAll<HTMLButtonElement>("li > button")];
+    expect(buttons.map((control) => [control.textContent, control.title])).toEqual([
+      ["Ciclo dell'acqua", "Apri «Ciclo dell'acqua»"],
+      ["pianta", "Apri «pianta»"],
+    ]);
+    buttons[1]!.click();
+    await settle();
+    expect(opened).toEqual(["pianta.svg"]);
+    // L'elenco degli oggetti dice dove portano.
+    const details = parent.querySelector<HTMLDetailsElement>(".vector-about-objects")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+    expect(details.querySelector("li > ul > li")!.firstChild!.textContent).toBe("Collegamento a «Ciclo dell'acqua»");
+    // Senza collegamenti, la riga non c'è.
+    surface.buffer!.syncDoc(SOURCE);
+    expect(nav.hidden).toBe(true);
+  });
+
+  it("una nota che non si apre lo dice", async () => {
+    clearHistory();
+    const { surface } = mount(LINKED, parent, { onOpenPath: () => Promise.reject(new Error("non c'è")) });
+    surface.setMode!("read");
+    parent.querySelector<HTMLButtonElement>(".vector-about-link")!.click();
+    await settle();
+    expect(recentNotices().map((notice) => notice.text)).toContain("Non riesco ad aprire «Ciclo dell'acqua»: non c'è");
+  });
+
+  it("nel Disegno i segni e Alt+Invio aprono la nota con la shell", async () => {
+    const opened: string[] = [];
+    mount(LINKED, parent, { onOpenPath: async (path) => void opened.push(path), onPickLink: async () => null });
+    const marks = [...parent.querySelectorAll<HTMLButtonElement>(".draw-link-layer .draw-link-mark")];
+    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual(["Apri «Ciclo dell'acqua»", "Apri «pianta»", "Apri «Ciclo dell'acqua»"]);
+    marks[0]!.click();
+    await settle();
+    expect(opened).toEqual([NOTE]);
+  });
+
+  it("senza una shell che le apre, niente segni né riga", () => {
+    const { surface } = mount(LINKED);
+    expect(parent.querySelector<HTMLElement>(".draw-link-layer")!.hidden).toBe(true);
+    surface.setMode!("read");
+    expect(parent.querySelector<HTMLElement>(".vector-about-links")!.hidden).toBe(true);
+  });
+});
+
 describe("le selezioni e `reveal`", () => {
   // Un titolo con lettere fuori dall'ASCII: i byte non sono più i caratteri.
   const ACCENTED = doc(
@@ -420,5 +524,92 @@ describe("montare e smontare", () => {
     expect(parent.childNodes).toHaveLength(0);
     expect(added).toEqual([]);
     expect(revoked.mock.calls.map(([url]) => url).sort()).toEqual(created.mock.results.map((r) => r.value as string).sort());
+  });
+});
+
+describe("il livello e la griglia", () => {
+  /// Il livello dichiarato da `fub.draw`, col valore `value`.
+  const level = (value: string): SettingEntry => ({
+    spec: {
+      key: "draw.level",
+      label: "Livello d'interfaccia",
+      description: "",
+      group: "Disegni",
+      scope: "vault",
+      kind: {
+        kind: "choice",
+        default: "essential",
+        options: [
+          { value: "essential", label: "Essenziale" },
+          { value: "standard", label: "Standard" },
+        ],
+      },
+      program_writable: false,
+    },
+    value,
+    source: "vault",
+  });
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+  const tools = (at: HTMLElement): string[] =>
+    [...at.querySelectorAll<HTMLElement>(".draw-tool")].filter((control) => control.closest("[hidden]") === null).map((control) => control.dataset.tool!);
+  const gridShown = (at: HTMLElement): boolean => at.querySelector<HTMLElement>(".draw-grid")!.style.display !== "none";
+  const reads = (host: FakeHost): number =>
+    host.atGate("queryIndex").filter((call) => (call.args[0] as { kind: string }).kind === "settings").length;
+
+  /// Moduli nuovi, perché il livello e la griglia letti restano in memoria,
+  /// e il router del kernel acceso: è lui che porta `setting_changed`.
+  async function fresh(host: FakeHost) {
+    box.host = host;
+    vi.resetModules();
+    const { mountVectorSurface: mountFresh } = await import("./surface");
+    await (await import("../../state/kernel")).startKernelRouter();
+    return (at: HTMLElement): EditorSurface => {
+      const surface = mountFresh(
+        { paneId: `p${mounted.length + 1}`, documentId: "disegni/casa.svg", parent: at },
+        { onChange: () => {}, onSelectionChange: () => {} },
+      );
+      surface.buffer!.setDoc(SOURCE);
+      mounted.push({ surface, changes: [], selections: { count: 0 }, parent: at });
+      return surface;
+    };
+  }
+
+  it("una superficie nuova parte dall'ultimo livello e dall'ultima griglia, senza aspettare la lettura", async () => {
+    const mountFresh = await fresh(createFakeHost({ settings: [level("standard")] }));
+    mountFresh(parent);
+    expect(tools(parent), "prima della lettura").not.toContain("highlighter");
+    await settle();
+    expect(tools(parent)).toContain("highlighter");
+    key(parent, { key: "#" });
+    expect(gridShown(parent)).toBe(true);
+
+    const other = document.createElement("div");
+    document.body.append(other);
+    try {
+      mountFresh(other);
+      expect(tools(other), "subito").toContain("highlighter");
+      expect(gridShown(other), "subito").toBe(true);
+    } finally {
+      other.remove();
+    }
+  });
+
+  it("segue il livello finché vive, e smette quando si distrugge", async () => {
+    const host = createFakeHost({ settings: [level("essential")] });
+    const mountFresh = await fresh(host);
+    const surface = mountFresh(parent);
+    await settle();
+    expect(tools(parent)).not.toContain("highlighter");
+
+    await host.module.api.setSetting("draw.level", "standard");
+    await settle();
+    expect(tools(parent)).toContain("highlighter");
+    expect(reads(host)).toBe(2);
+
+    surface.destroy();
+    mounted = [];
+    await host.module.api.setSetting("draw.level", "essential");
+    await settle();
+    expect(reads(host), "una superficie distrutta non rilegge").toBe(2);
   });
 });

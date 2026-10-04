@@ -252,6 +252,7 @@
     "draw-swatch-frame",
     "draw-swatch",
     "draw-width-bar",
+    "draw-size-glyph",
     "draw-title",
     "draw-title-input",
     "draw-surface",
@@ -267,10 +268,15 @@
     "draw-objects-tree",
     "draw-object",
     "draw-object-mark",
+    "draw-link-layer",
+    "draw-link-mark",
     "vector-notice",
     "vector-about",
     "vector-about-desc",
     "vector-about-objects",
+    "vector-about-links",
+    "vector-about-links-title",
+    "vector-about-link",
     "markdown-preview",
     "markdown-rendered",
     "markdown-code-copy",
@@ -398,6 +404,9 @@
     "palette-error",
     "keys-list",
     "keys-table",
+    "keys-more",
+    "keys-note",
+    "keys-show-all",
     "media-surface",
     "media-image",
     "zoom-view",
@@ -1031,6 +1040,7 @@
         "draw-swatch-frame",
         "draw-swatch",
         "draw-width-bar",
+        "draw-size-glyph",
         "draw-title",
         "draw-title-input",
         "draw-surface",
@@ -1045,7 +1055,9 @@
         "draw-objects-empty",
         "draw-objects-tree",
         "draw-object",
-        "draw-object-mark"
+        "draw-object-mark",
+        "draw-link-layer",
+        "draw-link-mark"
       ],
       "states": [
         "rest",
@@ -1062,7 +1074,10 @@
         "vector-notice",
         "vector-about",
         "vector-about-desc",
-        "vector-about-objects"
+        "vector-about-objects",
+        "vector-about-links",
+        "vector-about-links-title",
+        "vector-about-link"
       ],
       "states": [
         "rest"
@@ -1228,7 +1243,10 @@
         "palette-actions",
         "palette-error",
         "keys-list",
-        "keys-table"
+        "keys-table",
+        "keys-more",
+        "keys-note",
+        "keys-show-all"
       ],
       "states": [
         "rest",
@@ -1874,7 +1892,7 @@
   ],
   "counts": {
     "required_roles": 116,
-    "hooks": 432,
+    "hooks": 441,
     "state_names": 7,
     "assigned_states": 154,
     "components": 48,

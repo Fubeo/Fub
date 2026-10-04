@@ -13,10 +13,11 @@ export type Level = "essential" | "standard" | "expert";
 
 const LEVEL_ORDER: readonly Level[] = ["essential", "standard", "expert"];
 
-export type ToolId = "select" | "pen" | "highlighter" | "eraser" | "rect" | "ellipse" | "line" | "arrow";
+export type ToolId = "select" | "pen" | "highlighter" | "eraser" | "rect" | "ellipse" | "line" | "arrow" | "text";
 
-/// Come la barra raggruppa gli strumenti: scegliere, scrivere, forme.
-export type ToolGroup = "pick" | "ink" | "shape";
+/// Come la barra raggruppa gli strumenti: scegliere, scrivere a mano, forme,
+/// testo.
+export type ToolGroup = "pick" | "ink" | "shape" | "text";
 
 export interface ToolSpec {
   readonly id: ToolId;
@@ -39,15 +40,26 @@ export const TOOLS: readonly ToolSpec[] = [
   { id: "ellipse", level: "essential", group: "shape", icon: "draw-ellipse", label: "draw.tool.ellipse", description: "draw.tool.ellipse.hint", shortcut: "o" },
   { id: "line", level: "essential", group: "shape", icon: "draw-line", label: "draw.tool.line", description: "draw.tool.line.hint", shortcut: "l" },
   { id: "arrow", level: "essential", group: "shape", icon: "draw-arrow", label: "draw.tool.arrow", description: "draw.tool.arrow.hint", shortcut: "a" },
+  { id: "text", level: "standard", group: "text", icon: "draw-text", label: "draw.tool.text", description: "draw.tool.text.hint", shortcut: "t" },
 ];
 
 /// Lo strumento con cui si apre un disegno: la penna, perché un disegno si
 /// apre per disegnare.
 export const DEFAULT_TOOL: ToolId = "pen";
 
+/// Vero se `value` è il nome di un livello.
+export function isLevel(value: unknown): value is Level {
+  return typeof value === "string" && (LEVEL_ORDER as readonly string[]).includes(value);
+}
+
 /// Vero se ciò che chiede il livello `minimum` c'è al livello `level`.
 export function reaches(level: Level, minimum: Level): boolean {
   return LEVEL_ORDER.indexOf(minimum) <= LEVEL_ORDER.indexOf(level);
+}
+
+/// I livelli sopra `level`, dal più vicino.
+export function levelsAbove(level: Level): readonly Level[] {
+  return LEVEL_ORDER.slice(LEVEL_ORDER.indexOf(level) + 1);
 }
 
 /// Gli strumenti di un livello: i suoi e quelli dei livelli sotto.

@@ -40,8 +40,9 @@ In Lettura il file non entra mai nel DOM della shell: è un `<img>` da un blob,
 che non esegue script e non carica risorse. Se il disegno ha un titolo,
 l'immagine si chiama col titolo; altrimenti col nome del file. Sotto
 l'immagine ci sono la descrizione del disegno, che l'immagine annuncia come
-sua, e «Oggetti del disegno», l'elenco degli oggetti in albero: chiuso finché
-non lo si apre, e costruito soltanto allora.
+sua, i collegamenti del disegno, uno per pulsante (vedi «Collegamenti»), e
+«Oggetti del disegno», l'elenco degli oggetti in albero: chiuso finché non lo
+si apre, e costruito soltanto allora.
 
 ## Disegnare
 
@@ -59,11 +60,19 @@ usa un lettore di schermo.
 ## Il livello Standard
 
 L'editor ha più livelli d'interfaccia: l'Essenziale, quello di partenza, e lo
-Standard, che aggiunge strumenti alla stessa barra. Il livello filtra soltanto
-ciò che si offre: un disegno si apre uguale a ogni livello, e cambiare livello
-non lo modifica. Cambia dal vivo, senza riaprire il disegno e senza perdere la
+Standard, che aggiunge strumenti alla stessa barra. Si sceglie nelle
+Impostazioni, nel gruppo «Disegni», con «Livello d'interfaccia»: è
+un'impostazione del vault, `draw.level`, che vale per chiunque lo apra e che un
+plugin o una macro non cambiano. Il livello filtra soltanto ciò che si offre:
+un disegno si apre uguale a ogni livello, e cambiare livello non lo modifica.
+Cambia dal vivo, anche nei disegni aperti, senza riaprirli e senza perdere la
 selezione o la cronologia; chi monta l'editor lo sceglie con `level` e
 `setLevel` (`apps/client/src/editors/spatial/tools/editor.ts`).
+
+Dall'editor il livello non si cambia, così l'Essenziale resta tale anche in
+mano a un bambino. `?` elenca i tasti del livello di adesso, e **Mostra tutto**
+aggiunge in fondo quelli dei livelli sopra, ciascuno col livello da cui vale e
+con una frase che dice dove si sceglie.
 
 Lo Standard aggiunge:
 
@@ -135,7 +144,8 @@ sceglierne uno lo rende corrente; poi ha i comandi su quello corrente:
   sotto, o quello sopra. L'unico livello e uno bloccato non si eliminano, e la
   voce spenta dice perché.
 
-Penna, evidenziatore, forme e immagini incollate vanno nel livello corrente.
+Penna, evidenziatore, forme, testi e immagini incollate vanno nel livello
+corrente.
 Se è nascosto o bloccato il gesto non scrive, e un annuncio dice perché e che
 cosa fare. Scegliere oggetti che stanno tutti in un livello rende corrente quel
 livello, e l'albero degli oggetti dice qual è: «Livello «Note», corrente».
@@ -154,7 +164,10 @@ livello più alto che si vede e non è bloccato.
 
 Dal livello Standard la barra ha il pulsante «Pagina e griglia». La griglia è
 un aiuto della vista e non entra nel file: un disegno si apre uguale con la
-griglia e senza. Il menu ha:
+griglia e senza. Resta l'ultima scelta, su questa macchina: un disegno aperto
+dopo, anche dopo un riavvio, ha la griglia com'era nell'ultimo. Non entra
+nemmeno nelle impostazioni del vault, così su un vault condiviso ognuno ha la
+sua. Il menu ha:
 
 - **Mostra la griglia** (`#`): righe sottili sopra la carta e sotto il
   disegno, su tutto il foglio, con una riga più marcata ogni cinque. Le righe
@@ -164,8 +177,8 @@ griglia e senza. Il menu ha:
   una ogni venticinque;
 - **Aggancia alla griglia** (`%`), che vale anche con la griglia nascosta;
 - il **passo**: 5, 10, 20, 50 o 100 unità, che dividono tutti la pagina di un
-  documento nuovo. Si parte da 20, con la griglia nascosta e l'aggancio
-  spento;
+  documento nuovo. La prima volta si parte da 20, con la griglia nascosta e
+  l'aggancio spento;
 - **Adatta la pagina al disegno**.
 
 `#` e `%` valgono come si scrivono, anche con `AltGr`. Ogni cambiamento si
@@ -188,7 +201,9 @@ Con l'aggancio:
   righe più in là con `Maiusc`; con `Ctrl` o `⌘` lo muovono libero di un
   pixel;
 - **Duplica** scosta le copie di un numero intero di passi, e un'immagine
-  incollata ha l'angolo in alto a sinistra sull'incrocio più vicino.
+  incollata ha l'angolo in alto a sinistra sull'incrocio più vicino;
+- la prima linea di base di un testo nuovo comincia sull'incrocio più
+  vicino.
 
 **Adatta la pagina al disegno** porta la pagina attorno a tutto il disegno,
 livelli nascosti e bloccati compresi, con 20 unità di margine, e la allarga
@@ -198,6 +213,98 @@ spegne, e dice perché, quando il disegno è vuoto o la pagina è già adattata.
 
 All'Essenziale il pulsante non c'è, la griglia non si vede e non aggancia; le
 scelte restano, e tornano col livello Standard.
+
+## Testo
+
+Dal livello Standard lo strumento **Testo** (`T`) viene dopo la freccia. Un
+tocco sul foglio apre lì un campo, con la prima riga a metà sul punto
+toccato; un tocco su un testo lo apre com'è. Con la selezione un testo si
+apre con due tocchi, con `F2` o con «Modifica il testo» nella barra
+«Disponi»; con lo strumento Testo, `Spazio` scrive dov'è il cursore.
+
+Il campo prende il posto del testo, col suo carattere, il suo corpo, il suo
+colore, il suo allineamento e la sua trasformazione, anche ruotato o
+ingrandito, e il testo sotto si nasconde finché si scrive. `Invio` va a capo;
+`Esc`, `Tab` e `Ctrl+Invio` o `⌘Invio` concludono, e così un tocco sul
+foglio, il fuoco che va altrove o un altro strumento. Il tocco che conclude
+non apre un altro testo. Ciò che si è scritto entra nel file in un
+solo passo di annulla, mentre dentro il campo `Ctrl+Z` o `⌘Z` annulla la
+scrittura.
+
+Un testo nuovo è in Inter, il carattere dell'interfaccia, col colore della
+penna e una delle tre dimensioni che, con lo strumento Testo, prendono il
+posto degli spessori: Piccolo, Medio e Grande, 24, 32 e 48 unità. Colore e
+dimensione scelti mentre si scrive valgono per il testo nuovo nel campo. Nel
+file è un `text` col punto d'ancoraggio, una riga per `tspan`, a
+un'interlinea di 1,25 volte il corpo:
+
+```xml
+<text id="o5e6f7g8h" x="120" y="300" fill="#000000" font-family="Inter, sans-serif" font-size="32">
+  <tspan x="120" dy="0">Evaporazione</tspan>
+  <tspan x="120" dy="40">e pioggia</tspan>
+</text>
+```
+
+Il file scrive ciò che si vede: spazi e tabulazioni in fila valgono uno, e ai
+bordi di una riga niente; le righe vuote in testa e in coda non ci sono, e
+una vuota fra due scritte resta, come uno spazio indivisibile. Un testo nuovo
+vuoto non si scrive, e uno svuotato si elimina. In Lettura, dove il disegno è
+un'immagine, il testo è in Inter se il sistema lo ha, altrimenti nel
+carattere senza grazie del sistema.
+
+Cambiare un testo che c'è riscrive solo le sue righe, e il resto resta come
+l'ha scritto chi l'ha fatto, anche in un altro programma: una riga nuova
+copia la precedente e ne prende l'interlinea. Si cambia sul posto un testo di
+righe semplici, un `tspan` per riga, che non sta in un gruppo.
+
+## Collegamenti
+
+Un collegamento del disegno è un `a` attorno ad alcuni oggetti, con un `href`
+verso un documento del vault: una nota, un altro disegno, un PDF. Gli altri
+programmi lo seguono come un link, e in Fub backlink e grafo contano i
+collegamenti dei disegni come quelli delle note.
+
+Dal livello Standard, nella barra «Disponi»:
+
+- **Collega a una nota…** (`Ctrl+K`) chiede il documento in un elenco dei
+  file del vault, da filtrare per nome o percorso, e mette gli oggetti scelti
+  in un collegamento nuovo, al posto del più alto. La selezione passa al
+  collegamento. Un collegamento non ne contiene un altro: se fra gli oggetti
+  scelti ce n'è già uno il pulsante è spento, e `Ctrl+K` dice perché.
+- Con un collegamento scelto da solo lo stesso pulsante è **Cambia il
+  collegamento…**: l'elenco parte dal documento a cui porta adesso, e la
+  scelta riscrive soltanto l'`href`, insieme a un `xlink:href` accanto.
+- **Togli il collegamento** (`Ctrl+Maiusc+K`) porta gli oggetti al posto del
+  collegamento, dove si vedevano e con lo stile che ne ereditavano, e la
+  selezione passa a loro. Come per Separa, un collegamento con parti che
+  FubDraw non sa scrivere si toglie solo se non ha niente da portare loro.
+
+Ognuno è un passo di annulla. L'`href` è relativo alla cartella del disegno e
+si scrive come lo scrive Fub quando un documento cambia nome: le lettere
+accentate restano, gli spazi e gli altri caratteri che un URL non ammette
+diventano codici `%`, per esempio `../Note/Perché%20piove.md`, e un nome il
+cui primo segmento sembra uno schema (`nota:1.md`) prende `./` davanti.
+Quando il documento cambia nome o cartella, Fub riscrive il collegamento del
+disegno come quelli delle note
+([formato della scena](../reference/scene-format.md), §9).
+
+A ogni livello, ogni collegamento che si vede ha un segno sopra l'angolo in
+alto a destra, anche dentro un gruppo o in un livello bloccato. Con la
+Selezione, o in un disegno che non si modifica, un tocco sul segno apre il
+documento; con gli altri strumenti il segno si vede soltanto, e il foglio
+resta di chi disegna. `Alt+Invio` apre il documento del collegamento scelto
+da solo, e nella barra «Disponi» lo fa «Apri», col suo nome. L'albero degli
+oggetti dice dove porta un collegamento: «Collegamento a «Ciclo dell'acqua»,
+2 oggetti».
+
+In Lettura l'immagine non si tocca: sotto la descrizione la riga
+«Collegamenti» ha un pulsante per ogni documento a cui il disegno porta, col
+suo nome. Un indirizzo del web non porta nel vault, e non ha segno né
+pulsante. Un documento che non si apre, per esempio perché non c'è più, lo
+dice con un avviso.
+
+Chi monta l'editor sceglie e apre i documenti con `links`; senza, il disegno
+non ha segni né «Collega a una nota…», e un collegamento si toglie lo stesso.
 
 ## Da tastiera
 
@@ -217,7 +324,7 @@ mai.
 `Home` e `Fine` scelgono il primo e l'ultimo oggetto. `Invio` apre posizione e
 misure della selezione, da scrivere coi numeri; senza selezione apre le
 proprietà del disegno: titolo, descrizione e misure della pagina. `?` elenca
-tutti i tasti.
+i tasti del livello di adesso, e «Mostra tutto» quelli dei livelli sopra.
 
 Ridimensionare scrive un `transform`: anche lo spessore del contorno segue la
 scala, e il riquadro che si chiede è quello che l'oggetto occupa.

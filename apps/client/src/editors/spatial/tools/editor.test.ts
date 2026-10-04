@@ -268,7 +268,7 @@ describe("il livello Standard", () => {
     editor.select(["o1a2b3c4d"]);
     editor.setLevel("standard");
     expect(editor.level).toBe("standard");
-    expect(shown(".draw-tool")).toEqual(["Selezione", "Penna", "Evidenziatore", "Gomma", "Rettangolo", "Ellisse", "Linea", "Freccia"]);
+    expect(shown(".draw-tool")).toEqual(["Selezione", "Penna", "Evidenziatore", "Gomma", "Rettangolo", "Ellisse", "Linea", "Freccia", "Testo"]);
     expect(shown("button")).toContain("Altro colore…");
     const highlighter = host.querySelector<HTMLButtonElement>('[data-tool="highlighter"]')!;
     expect(highlighter.title).toBe("Evidenziatore (H)");
@@ -614,7 +614,208 @@ describe("disporre, dal livello Standard", () => {
     expect(rows).toContainEqual(["Ctrl+Shift+[ o Shift+PgDn", "Porta in secondo piano"]);
     expect(rows).toContainEqual(["Alt+F10", "Va alla barra della selezione"]);
     expect(formatIssues(checkAccessibility(dialog()))).toBe("");
-    dialog().querySelector<HTMLButtonElement>(".palette-actions button")!.click();
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
+  });
+});
+
+describe("i collegamenti a una nota", () => {
+  const A = "oa1a1a1a1";
+  const B = "ob2b2b2b2";
+  const L = "ol1l1l1l1";
+  const RECT_A = `<rect id="${A}" x="10" y="10" width="20" height="10" fill="#0072b2"/>`;
+  const RECT_B = `<rect id="${B}" x="40" y="40" width="10" height="10" fill="#000000"/>`;
+  const ROW = doc(`<title>Prova</title>${LAYER}${RECT_A}${RECT_B}</g>`);
+  const NOTE = "Note/Ciclo%20dell'acqua.md";
+  const LINKED = doc(`<title>Prova</title>${LAYER}<a id="${L}" href="${NOTE}">${RECT_A}</a>${RECT_B}</g>`);
+
+  /// Chi monta l'editor: sceglie `answer`, e apre ciò che gli si chiede.
+  const stub = (answer: string | null = NOTE) => ({ choose: vi.fn(async (_current: string | null) => answer), open: vi.fn() });
+  /// Aspetta che l'editor riceva la scelta.
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+  const bar = (): HTMLElement => host.querySelector<HTMLElement>(".draw-arrange")!;
+  const named = (label: string): HTMLButtonElement | null => bar().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const shown = (): string[] => [...bar().querySelectorAll("button:not([hidden])")].map((control) => control.getAttribute("aria-label")!);
+  const layer = (): HTMLElement => host.querySelector<HTMLElement>(".draw-link-layer")!;
+  const marks = (): HTMLButtonElement[] => [...layer().querySelectorAll<HTMLButtonElement>(".draw-link-mark")];
+
+  it("Ctrl+K mette gli oggetti scelti in un collegamento alla nota che si sceglie, al posto del più alto", async () => {
+    const links = stub();
+    mount(ROW, { level: "standard", links });
+    editor.select([A, B]);
+    expect(shown()).toEqual(["Duplica", "Raggruppa", "Separa", "Collega a una nota…", "Ordine", "Allinea e distribuisci"]);
+    const link = named("Collega a una nota…")!;
+    expect(link.title).toBe("Collega a una nota… (Ctrl+K)");
+    expect(link.getAttribute("aria-keyshortcuts")).toBe("Control+K");
+    expect(link.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+
+    expect(key("k", { ctrlKey: true }).defaultPrevented).toBe(true);
+    await settle();
+    expect(links.choose).toHaveBeenCalledWith(null);
+    const [created] = editor.selection;
+    expect(editor.engine.text).toContain(`<a id="${created}" href="${NOTE}">`);
+    expect(editor.engine.text).toMatch(new RegExp(`<a id="${created}" href="[^"]+">\\s*<rect id="${A}"[^>]*/>\\s*<rect id="${B}"[^>]*/>\\s*</a>`));
+    expect(spoken()).toBe("Collegato a «Ciclo dell'acqua».");
+    expect(changes.map((change) => change.origin)).toEqual(["input"]);
+    // Scelto da solo, il collegamento si cambia, si apre e si toglie.
+    expect(shown()).toEqual(["Duplica", "Raggruppa", "Separa", "Cambia il collegamento…", "Apri «Ciclo dell'acqua»", "Togli il collegamento", "Ordine", "Allinea e distribuisci"]);
+    expect(named("Togli il collegamento")!.title).toBe("Togli il collegamento (Ctrl+Shift+K)");
+
+    key("z", { ctrlKey: true });
+    expect(editor.engine.text).toBe(ROW);
+    expect(spoken()).toBe("Annullato: Collegamento.");
+  });
+
+  it("col collegamento scelto da solo, Ctrl+K lo porta a un'altra nota, partendo da quella di adesso", async () => {
+    const links = stub("Altre/b.md");
+    mount(LINKED, { level: "standard", links });
+    editor.select([L]);
+    named("Cambia il collegamento…")!.click();
+    await settle();
+    expect(links.choose).toHaveBeenCalledWith(NOTE);
+    expect(editor.engine.text).toContain(`<a id="${L}" href="Altre/b.md">`);
+    expect(editor.selection).toEqual([L]);
+    expect(spoken()).toBe("Ora il collegamento porta a «b».");
+    expect(named("Apri «b»")!.hidden).toBe(false);
+    key("z", { ctrlKey: true });
+    expect(editor.engine.text).toBe(LINKED);
+    expect(spoken()).toBe("Annullato: Cambio del collegamento.");
+  });
+
+  it("un collegamento non ne contiene un altro: il pulsante si spegne, e Ctrl+K lo dice", () => {
+    const links = stub();
+    mount(LINKED, { level: "standard", links });
+    editor.select([L, B]);
+    expect(named("Collega a una nota…")!.disabled).toBe(true);
+    key("k", { ctrlKey: true });
+    expect(spoken()).toContain("Non collegato");
+    expect(links.choose).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
+  });
+
+  it("una scelta lasciata a metà, o che non riesce, non cambia niente; una seconda non parte finché c'è la prima", async () => {
+    const empty = stub(null);
+    mount(ROW, { level: "standard", links: empty });
+    editor.select([A]);
+    key("k", { ctrlKey: true });
+    key("k", { ctrlKey: true });
+    await settle();
+    expect(empty.choose).toHaveBeenCalledTimes(1);
+    expect(changes).toEqual([]);
+
+    owner.close();
+    owner = openLifetime();
+    host.replaceChildren();
+    const failing = { choose: vi.fn(async () => Promise.reject(new Error("no"))), open: vi.fn() };
+    mount(ROW, { level: "standard", links: failing });
+    editor.select([A]);
+    key("k", { ctrlKey: true });
+    await settle();
+    expect(failing.choose).toHaveBeenCalledTimes(1);
+    expect(changes).toEqual([]);
+  });
+
+  it("mentre si sceglie la nota, valgono gli oggetti scelti alla fine", async () => {
+    let answer: (href: string | null) => void = () => {};
+    const links = { choose: vi.fn(() => new Promise<string | null>((resolve) => (answer = resolve))), open: vi.fn() };
+    mount(ROW, { level: "standard", links });
+    editor.select([A, B]);
+    key("k", { ctrlKey: true });
+    editor.select([B]);
+    answer("c.md");
+    await settle();
+    expect(editor.engine.text).toMatch(new RegExp(`${RECT_A}\\s*<a id="${editor.selection[0]}" href="c.md">\\s*${RECT_B}\\s*</a>`));
+  });
+
+  it("Ctrl+Maiusc+K toglie i collegamenti scelti e lascia gli oggetti dov'erano, anche senza chi sceglie le note", () => {
+    mount(LINKED, { level: "standard" });
+    editor.select([B]);
+    // Senza chi sceglie le note non si collega: Ctrl+K resta al browser.
+    expect(shown()).not.toContain("Collega a una nota…");
+    expect(key("k", { ctrlKey: true }).defaultPrevented).toBe(false);
+    key("K", { ctrlKey: true, shiftKey: true });
+    expect(spoken()).toBe("Fra gli oggetti scelti non c’è un collegamento.");
+
+    editor.select([L, B]);
+    expect(shown()).toContain("Togli il collegamento");
+    expect(shown()).not.toContain("Apri «Ciclo dell'acqua»");
+    expect(key("K", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+    expect(editor.engine.text).not.toContain("<a ");
+    expect(editor.engine.text).toMatch(new RegExp(`${RECT_A}\\s*${RECT_B}`));
+    expect(editor.selection).toEqual([A, B]);
+    expect(spoken()).toBe("1 collegamento tolto.");
+    key("z", { ctrlKey: true });
+    expect(editor.engine.text).toBe(LINKED);
+    expect(spoken()).toBe("Annullato: Rimozione del collegamento.");
+  });
+
+  it("ogni collegamento che si vede ha un segno sull'angolo in alto a destra, che apre la sua nota", () => {
+    const links = stub();
+    const source = doc(
+      `<title>Prova</title>${LAYER}<a id="${L}" href="${NOTE}">${RECT_A}</a><g id="og1g1g1g1"><a id="ol2l2l2l2" href="b.md">${RECT_B}</a></g>` +
+        `<a id="ol3l3l3l3" href="https://example.org"><rect x="70" y="70" width="5" height="5"/></a></g>`,
+    );
+    mount(source, { links });
+    // Anche al livello Essenziale, e anche dentro un gruppo; un indirizzo
+    // del web non porta a una nota, e non ha segno.
+    expect(marks().map((mark) => [mark.getAttribute("aria-label"), mark.title, mark.tabIndex, mark.style.transform])).toEqual([
+      ["Apri «Ciclo dell'acqua»", "Apri «Ciclo dell'acqua»", -1, "translate(30px, 10px)"],
+      ["Apri «b»", "Apri «b»", -1, "translate(50px, 40px)"],
+    ]);
+    // Il tocco è di chi disegna, tranne con la Selezione.
+    expect(layer().hasAttribute("data-active")).toBe(false);
+    editor.setTool("select");
+    expect(layer().hasAttribute("data-active")).toBe(true);
+    marks()[1]!.querySelector("svg")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(links.open).toHaveBeenCalledWith("b.md");
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+
+    // I segni seguono la camera e il disegno.
+    key("+");
+    expect(marks()[0]!.style.transform).not.toBe("translate(30px, 10px)");
+    key("0", { ctrlKey: true });
+    editor.select([L]);
+    editor.deleteSelection();
+    expect(marks().map((mark) => mark.getAttribute("aria-label"))).toEqual(["Apri «b»"]);
+  });
+
+  it("senza chi apre le note, i segni non ci sono", () => {
+    mount(LINKED);
+    expect(layer().hidden).toBe(true);
+    expect(marks()).toEqual([]);
+  });
+
+  it("Alt+Invio apre la nota del collegamento scelto, a ogni livello e anche in un disegno che non si modifica", () => {
+    const links = stub();
+    mount(LINKED.replace(' fub:version="1"', ""), { links });
+    expect(host.querySelector(".draw-editor")!.hasAttribute("data-readonly")).toBe(true);
+    expect(layer().hasAttribute("data-active")).toBe(true);
+    expect(key("Enter", { altKey: true }).defaultPrevented).toBe(true);
+    expect(spoken()).toBe("Scegli un collegamento per aprire la sua nota.");
+    editor.select([L]);
+    key("Enter", { altKey: true });
+    expect(links.open).toHaveBeenCalledWith(NOTE);
+    expect(changes).toEqual([]);
+  });
+
+  it("l'albero degli oggetti nomina la nota", () => {
+    mount(LINKED, { links: stub() });
+    host.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Oggetti"]')!.click();
+    expect([...host.querySelectorAll(".draw-object-label")].map((label) => label.textContent)).toEqual([
+      "Livello «Livello 1»",
+      "Collegamento a «Ciclo dell'acqua», 1 oggetto",
+      "Rettangolo, Nero",
+    ]);
+  });
+
+  it("«?» elenca i tasti dei collegamenti", () => {
+    mount(ROW, { level: "standard", links: stub() });
+    key("?", { shiftKey: true });
+    const rows = [...dialog().querySelectorAll("tr")].map((row) => [row.querySelector("th")!.textContent, row.querySelector("td")!.textContent]);
+    expect(rows).toContainEqual(["Ctrl+K", "Collega a una nota, o cambia il collegamento scelto"]);
+    expect(rows).toContainEqual(["Ctrl+Shift+K", "Togli il collegamento"]);
+    expect(rows).toContainEqual(["Alt+Enter", "Apre la nota del collegamento scelto"]);
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
   });
 });
 
@@ -1132,14 +1333,313 @@ describe("la griglia e la pagina, dal livello Standard", () => {
     expect(rows()).toContainEqual(["Ctrl", "Tenuto mentre si trascina: posa libero, fuori dalla griglia"]);
     expect(rows()).toContainEqual(["←↑→↓", "Sposta la selezione di 1, con Maiusc di 10"]);
     expect(formatIssues(checkAccessibility(dialog()))).toBe("");
-    dialog().querySelector<HTMLButtonElement>(".palette-actions button")!.click();
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     editor.setGrid(SNAP);
     key("?", { shiftKey: true });
     expect(rows()).toContainEqual(["←↑→↓", "Sposta la selezione alla riga seguente della griglia, a cinque righe con Maiusc"]);
     expect(rows()).toContainEqual(["Ctrl+←↑→↓", "Ridimensiona la selezione fino alla riga seguente della griglia, a cinque righe con Maiusc"]);
-    dialog().querySelector<HTMLButtonElement>(".palette-actions button")!.click();
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
+  });
+});
+
+describe("il testo, dal livello Standard", () => {
+  /// Un testo blu di due righe, nel corpo 20: il suo riquadro va da (10, 24)
+  /// a (46, 70).
+  const T = "ot1t1t1t1";
+  const TEXT = doc(
+    `<title>Prova</title>${LAYER}<text id="${T}" x="10" y="40" fill="#0072b2" font-family="Inter, sans-serif" font-size="20">` +
+      `<tspan x="10" dy="0">Uno</tspan><tspan x="10" dy="25">Due</tspan></text></g>`,
+  );
+  const EMPTY = doc(`<title>Prova</title>${LAYER}</g>`);
+
+  const input = (): HTMLTextAreaElement => host.querySelector<HTMLTextAreaElement>(".draw-text-input")!;
+  const layer = (): HTMLElement => host.querySelector<HTMLElement>(".draw-text-layer")!;
+  const painted = (): SVGElement => host.querySelector<SVGElement>(".spatial-painter text")!;
+  /// Un tocco col mouse in (`x`, `y`).
+  const tap = (x: number, y: number): void => drag([[x, y]]);
+  /// Scrive `value` nel campo, come la tastiera.
+  const type = (value: string): void => {
+    input().value = value;
+    input().dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  /// Le righe del testo `id`, come le scrive il file.
+  const lines = (id: string): string[] => {
+    const text = new RegExp(`<text id="${id}"[^>]*>([\\s\\S]*?)</text>`).exec(editor.engine.text)?.[1] ?? "";
+    return [...text.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((match) => match[1]!);
+  };
+
+  it("lo strumento c'è dal livello Standard: un tocco apre il campo dove resterà il testo, ed Esc lo scrive in un passo che si annulla", () => {
+    mount(EMPTY);
+    key("t");
+    expect(editor.tool).toBe("pen");
+    editor.setLevel("standard");
+    key("t");
+    expect(editor.tool).toBe("text");
+    expect(surface().dataset.tool).toBe("text");
+    tap(30, 50);
+    expect(layer().hidden).toBe(false);
+    expect(document.activeElement).toBe(input());
+    expect(input().getAttribute("aria-label")).toBe("Testo nuovo");
+    expect(document.getElementById(input().getAttribute("aria-describedby")!)?.textContent).toBe("Invio va a capo; Esc, Tab o Ctrl+Invio concludono.");
+    expect(input().style.fontFamily).toBe("Inter, sans-serif");
+    expect(input().style.fontSize).toBe("32px");
+    expect(input().style.lineHeight).toBe("40px");
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+    expect(changes).toEqual([]);
+
+    // Gli spazi in fila valgono uno, le righe vuote ai bordi non ci sono, e
+    // quella in mezzo resta.
+    type("  Ciao\t  mondo \n\n due\n\n");
+    expect(input().style.height).toBe("200px");
+    expect(key("Enter", {}, input()).defaultPrevented).toBe(false);
+    expect(key("Escape", {}, input()).defaultPrevented).toBe(true);
+    expect(layer().hidden).toBe(true);
+    expect(document.activeElement).toBe(surface());
+    expect(changes).toHaveLength(1);
+    // La prima linea di base va sotto il tocco di metà riga.
+    expect(editor.engine.text).toMatch(/<text id="o[a-z0-9]{8}" x="30" y="61.62" fill="#000000" font-family="Inter, sans-serif" font-size="32">/);
+    const [id] = editor.selection;
+    expect(lines(id!)).toEqual(["Ciao mondo", " ", "due"]);
+    expect(editor.engine.text).toContain('<tspan x="30" dy="40">due</tspan>');
+    expect(spoken()).toBe("Testo aggiunto. Il disegno ha 1 oggetto.");
+
+    key("z", { ctrlKey: true });
+    expect(editor.engine.text).not.toContain("<text");
+    expect(spoken()).toBe("Annullato: Testo.");
+  });
+
+  it("un tocco su un testo lo apre com'è, al suo posto, e Tab scrive le righe cambiate", () => {
+    mount(TEXT, { level: "standard" });
+    editor.setTool("text");
+    tap(20, 35);
+    expect(input().value).toBe("Uno\nDue");
+    expect(input().getAttribute("aria-label")).toBe("Testo");
+    expect(input().style.fontSize).toBe("20px");
+    expect(input().style.lineHeight).toBe("25px");
+    expect(input().style.textAlign).toBe("left");
+    // Il testo sotto il campo non si vede, finché il campo è aperto.
+    expect(painted().style.visibility).toBe("hidden");
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+
+    type("Uno\n\nTre");
+    expect(key("Tab", {}, input()).defaultPrevented).toBe(true);
+    expect(painted().style.visibility).toBe("");
+    expect(lines(T)).toEqual(["Uno", " ", "Tre"]);
+    // Le righe nuove copiano la precedente e ne prendono l'interlinea.
+    expect(editor.engine.text).toContain('<tspan x="10" dy="25"> </tspan>');
+    expect(editor.engine.text).toContain('<tspan x="10" dy="25">Tre</tspan>');
+    expect(editor.selection).toEqual([T]);
+    expect(spoken()).toBe("Testo modificato.");
+    expect(changes).toHaveLength(1);
+    key("z", { ctrlKey: true });
+    expect(lines(T)).toEqual(["Uno", "Due"]);
+    expect(spoken()).toBe("Annullato: Modifica del testo.");
+  });
+
+  it("Ctrl+Invio conclude; un testo nuovo vuoto, o uno che non cambia, non scrive niente; uno svuotato se ne va", () => {
+    mount(TEXT, { level: "standard" });
+    editor.setTool("text");
+    tap(80, 90);
+    type(" \n\t ");
+    expect(key("Enter", { ctrlKey: true }, input()).defaultPrevented).toBe(true);
+    expect(layer().hidden).toBe(true);
+    expect(changes).toEqual([]);
+
+    tap(20, 35);
+    type("Uno  \nDue");
+    key("Escape", {}, input());
+    expect(changes).toEqual([]);
+    expect(editor.selection).toEqual([T]);
+
+    tap(20, 35);
+    type("\n ");
+    key("Escape", {}, input());
+    expect(editor.engine.text).not.toContain(T);
+    expect(editor.selection).toEqual([]);
+    expect(spoken()).toBe("1 oggetto eliminato. Il disegno ha 0 oggetti.");
+    key("z", { ctrlKey: true });
+    expect(lines(T)).toEqual(["Uno", "Due"]);
+  });
+
+  it("con la selezione, due tocchi su un testo lo aprono; F2 e «Modifica il testo» aprono quello scelto", () => {
+    mount(doc(`<title>Prova</title>${LAYER}<rect id="oa1a1a1a1" x="60" y="60" width="20" height="20" fill="#000000"/>${TEXT.slice(TEXT.indexOf("<text"), TEXT.indexOf("</g>"))}</g>`), { level: "standard" });
+    editor.setTool("select");
+    tap(20, 35);
+    expect(editor.selection).toEqual([T]);
+    expect(layer().hidden).toBe(true);
+    tap(22, 36);
+    expect(layer().hidden).toBe(false);
+    expect(document.activeElement).toBe(input());
+    key("Escape", {}, input());
+    expect(editor.selection).toEqual([T]);
+    // Due tocchi lenti non lo aprono.
+    tap(20, 35);
+    clock += 1000;
+    tap(20, 35);
+    expect(layer().hidden).toBe(true);
+
+    const edit = host.querySelector<HTMLButtonElement>('.draw-arrange button[aria-label="Modifica il testo"]')!;
+    expect(edit.hidden).toBe(false);
+    expect(edit.title).toBe("Modifica il testo (F2)");
+    expect(edit.getAttribute("aria-keyshortcuts")).toBe("F2");
+    edit.click();
+    expect(document.activeElement).toBe(input());
+    // Mentre si scrive, la barra della selezione non c'è.
+    expect(host.querySelector<HTMLElement>(".draw-arrange")!.hidden).toBe(true);
+    key("Escape", {}, input());
+
+    surface().focus();
+    expect(key("F2").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(input());
+    key("Escape", {}, input());
+    editor.select(["oa1a1a1a1"]);
+    expect(edit.hidden).toBe(true);
+    key("F2");
+    expect(layer().hidden).toBe(true);
+    expect(spoken()).toBe("Scegli un testo da modificare.");
+    expect(changes).toEqual([]);
+    editor.setLevel("essential");
+    editor.select([T]);
+    expect(key("F2").defaultPrevented).toBe(false);
+    expect(layer().hidden).toBe(true);
+  });
+
+  it("Spazio scrive dov'è il cursore, e con l'aggancio la linea di base va sulla griglia", () => {
+    mount(EMPTY, { level: "standard", grid: { shown: false, snap: true, step: 20 } });
+    size(200, 100);
+    editor.setTool("text");
+    surface().focus();
+    expect(key(" ").defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(input());
+    type("A");
+    key("Escape", {}, input());
+    expect(editor.engine.text).toMatch(/<text id="o[a-z0-9]{8}" x="100" y="60" /);
+  });
+
+  it("toccare il foglio, cambiare strumento o livello e annullare concludono il testo; caricare un documento o la sola lettura lo lasciano", () => {
+    mount(TEXT, { level: "standard" });
+    editor.setTool("text");
+    tap(80, 90);
+    type("Tre");
+    // Il tocco che conclude un testo non ne apre un altro.
+    tap(70, 10);
+    expect(layer().hidden).toBe(true);
+    expect(changes).toHaveLength(1);
+    expect(spoken()).toBe("Testo aggiunto. Il disegno ha 2 oggetti.");
+    tap(70, 10);
+    expect(layer().hidden).toBe(false);
+    type("Quattro");
+    editor.setTool("select");
+    expect(changes).toHaveLength(2);
+
+    editor.setTool("text");
+    tap(60, 95);
+    type("Cinque");
+    editor.undo();
+    expect(changes).toHaveLength(4);
+    expect(editor.engine.text).not.toContain("Cinque");
+    expect(editor.canRedo).toBe(true);
+
+    tap(60, 95);
+    type("Sei");
+    editor.setLevel("essential");
+    expect(changes).toHaveLength(5);
+    expect(editor.engine.text).toContain(">Sei</tspan>");
+    editor.setLevel("standard");
+    editor.setTool("text");
+
+    tap(60, 80);
+    type("Sette");
+    host.querySelector<HTMLInputElement>(".draw-title-input")!.focus();
+    expect(changes).toHaveLength(6);
+    expect(editor.engine.text).toContain(">Sette</tspan>");
+
+    tap(60, 65);
+    type("Otto");
+    editor.setReadOnly(true);
+    expect(layer().hidden).toBe(true);
+    expect(changes).toHaveLength(6);
+    editor.setReadOnly(false);
+
+    tap(60, 65);
+    type("Nove");
+    editor.load(SceneEngine.open(TEXT));
+    expect(layer().hidden).toBe(true);
+    expect(changes).toHaveLength(6);
+    expect(editor.engine.text).not.toContain("Nove");
+  });
+
+  it("le dimensioni prendono il posto degli spessori; il colore è quello della penna, e cambiano il testo che si scrive", () => {
+    mount(SOURCE, { level: "standard" });
+    editor.setColor("#d55e00");
+    editor.setTool("text");
+    expect(editor.color).toBe("#d55e00");
+    expect(editor.width).toBe(32);
+    const group = host.querySelector<HTMLElement>('[role="toolbar"] .draw-group[aria-label="Dimensione"]');
+    expect(group).not.toBeNull();
+    const sizes = [...host.querySelectorAll<HTMLButtonElement>(".draw-width")];
+    expect(sizes.map((control) => [control.getAttribute("aria-label"), control.getAttribute("aria-checked")])).toEqual([
+      ["Piccolo", "false"],
+      ["Medio", "true"],
+      ["Grande", "false"],
+    ]);
+    for (const control of sizes) {
+      expect(control.querySelector<HTMLElement>(".draw-width-bar")!.hidden).toBe(true);
+      expect(control.querySelector<HTMLElement>(".draw-size-glyph")!.hidden).toBe(false);
+    }
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+
+    tap(20, 30);
+    type("Ciao");
+    // Un pulsante della barra lascia il fuoco al campo.
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    sizes[2]!.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    sizes[2]!.click();
+    expect(editor.width).toBe(48);
+    expect(input().style.fontSize).toBe("48px");
+    expect(input().style.lineHeight).toBe("60px");
+    editor.setColor("#009e73");
+    expect(input().style.color).toMatch(/^(#009e73|rgb\(0, 158, 115\))$/);
+    key("Escape", {}, input());
+    expect(editor.engine.text).toMatch(/<text id="o[a-z0-9]{8}" x="20" y="[\d.]+" fill="#009e73" font-family="Inter, sans-serif" font-size="48">/);
+
+    // La penna ha il suo spessore, e lo stesso colore.
+    editor.setTool("pen");
+    expect(editor.width).toBe(4);
+    expect(editor.color).toBe("#009e73");
+    expect(group!.getAttribute("aria-label")).toBe("Spessore");
+    expect(sizes.map((control) => control.getAttribute("aria-label"))).toEqual(["Sottile", "Medio", "Spesso"]);
+  });
+
+  it("il campo segue la trasformazione del testo e lo zoom", () => {
+    const turned = doc(`<title>Prova</title>${LAYER}<text id="${T}" x="0" y="0" transform="rotate(90 50 50)" font-size="10"><tspan x="0" dy="0">Su</tspan></text></g>`);
+    mount(turned, { level: "standard" });
+    editor.setTool("text");
+    editor.select([T]);
+    surface().focus();
+    key("F2");
+    const [, matrix] = /^matrix\(([^)]*)\) translate\(/.exec(input().style.transform) ?? [];
+    expect(matrix!.split(", ").map((n) => Math.round(Number(n) * 1e9) / 1e9 || 0)).toEqual([0, 1, -1, 0, 100, 0]);
+    expect(input().style.fontSize).toBe("10px");
+    key("+");
+    expect(input().style.fontSize).toBe("12.5px");
+    key("Escape", {}, input());
+  });
+
+  it("«?» elenca i tasti del testo", () => {
+    mount(SOURCE, { level: "standard" });
+    key("?", { shiftKey: true });
+    expect([...dialog().querySelectorAll("caption")].map((caption) => caption.textContent)).toContain("Testo");
+    const rows = [...dialog().querySelectorAll("tr")].map((row) => [row.querySelector("th")!.textContent, row.querySelector("td")!.textContent]);
+    expect(rows).toContainEqual(["Space", "Con lo strumento Testo: scrive dov’è il cursore, o cambia il testo che c’è"]);
+    expect(rows).toContainEqual(["F2", "Modifica il testo scelto"]);
+    expect(rows).toContainEqual(["Enter", "Va a capo, mentre si scrive"]);
+    expect(rows).toContainEqual(["Esc o Tab o Ctrl+Enter", "Conclude il testo, mentre si scrive"]);
+    expect(formatIssues(checkAccessibility(dialog()))).toBe("");
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
   });
 });
 
@@ -1389,7 +1889,7 @@ describe("da tastiera", () => {
     mount();
     key("?", { shiftKey: true });
     expect(dialog().querySelector("h2")!.textContent).toBe("Tasti del disegno");
-    expect([...dialog().querySelectorAll("caption")].map((caption) => caption.textContent)).toEqual([
+    expect([...dialog().querySelectorAll(".keys-list > table caption")].map((caption) => caption.textContent)).toEqual([
       "Strumenti",
       "Disegnare da tastiera",
       "Oggetti",
@@ -1403,7 +1903,48 @@ describe("da tastiera", () => {
     expect(rows).toContainEqual(["Ctrl+Shift+Z o Ctrl+Y", "Ripeti"]);
     expect(rows).toContainEqual(["Esc", "Toglie la selezione"]);
     expect(formatIssues(checkAccessibility(dialog()))).toBe("");
-    dialog().querySelector<HTMLButtonElement>(".palette-actions button")!.click();
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
+  });
+
+  it("«Mostra tutto» aggiunge i tasti dei livelli sopra, ciascuno col livello da cui vale", () => {
+    mount();
+    key("?", { shiftKey: true });
+    const extra = dialog().querySelector<HTMLElement>(".keys-more")!;
+    expect(extra.hidden).toBe(true);
+    dialog().querySelector<HTMLButtonElement>(".keys-show-all")!.click();
+    expect(extra.querySelector(".keys-note")!.textContent).toBe(
+      "Il livello di adesso è «Essenziale». I tasti qui sotto valgono da un livello più alto, che si sceglie nelle Impostazioni, nel gruppo «Disegni».",
+    );
+    const tables = [...extra.querySelectorAll("table")].map((table) => ({
+      caption: table.querySelector("caption")!.textContent,
+      rows: [...table.querySelectorAll("tr")].map((row) => [row.querySelector("th")!.textContent, row.querySelector("td")!.textContent]),
+    }));
+    expect(tables.map((table) => table.caption)).toEqual([
+      "Strumenti · dal livello Standard",
+      "Disponi · dal livello Standard",
+      "Testo · dal livello Standard",
+      "Griglia · dal livello Standard",
+    ]);
+    // Solo ciò che manca: i sette strumenti dell'Essenziale non si ripetono.
+    expect(tables[0]!.rows).toEqual([["H", "Evidenziatore"], ["T", "Testo"]]);
+    expect(tables[1]!.rows).toContainEqual(["Ctrl+D", "Duplica"]);
+    expect(tables[3]!.rows).toContainEqual(["#", "Mostra o nasconde la griglia"]);
+    expect(formatIssues(checkAccessibility(dialog()))).toBe("");
+
+    // Ciò che è elencato non si può fare: il livello resta l'Essenziale.
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
+    key("h");
+    expect(editor.tool).toBe("pen");
+    expect(editor.level).toBe("essential");
+    key("#");
+    expect(editor.grid.shown).toBe(false);
+  });
+
+  it("dallo Standard niente da aggiungere, e nessun «Mostra tutto»", () => {
+    mount(SOURCE, { level: "standard" });
+    key("?", { shiftKey: true });
+    expect(dialog().querySelector(".keys-show-all")).toBeNull();
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
   });
 
   it("i pulsanti della barra fanno lo stesso", () => {
@@ -1413,7 +1954,7 @@ describe("da tastiera", () => {
     expect(named("Tasti del disegno").getAttribute("aria-haspopup")).toBe("dialog");
     named("Tasti del disegno").click();
     expect(dialog().querySelector("h2")!.textContent).toBe("Tasti del disegno");
-    dialog().querySelector<HTMLButtonElement>(".palette-actions button")!.click();
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
   });
 
   it("la camera non si anima mai: ogni inquadratura è subito quella nuova", () => {
