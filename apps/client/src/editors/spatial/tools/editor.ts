@@ -124,7 +124,7 @@ import { BoundsBuilder, type Bounds } from "../scene/geometry";
 import { apply, compose, IDENTITY, invert, translate, type Matrix, type Point } from "../scene/matrix";
 import { elementChildren, pathOf, tagName, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../scene/model";
 import { MAX_IMAGE_BYTES } from "../scene/analysis";
-import { MAX_EDIT_BYTES, SVG_NS } from "../scene/read";
+import { auditScene, MAX_EDIT_BYTES, SVG_NS } from "../scene/read";
 import { utf8Length } from "../scene/text";
 import type { Applied, SceneEngine } from "../scene/engine";
 import type { Role, Tool } from "../scene/analysis";
@@ -197,7 +197,7 @@ import {
   UNIT_NAMES,
   type SelectionFacts,
 } from "./fields";
-import { lookOf as selectionLook, lookOps, styleOf, styleOps, type Style } from "./look";
+import { lookOf as selectionLook, lookOps, styleOf, styleOps, type LookChange, type Style } from "./look";
 import { rasterize } from "./png";
 import { createProperties, type ActionId, type FieldId, type SectionId, type TransformId } from "./properties";
 import {
@@ -328,6 +328,8 @@ import {
 import { elemBounds, linesBounds, SceneIndex, SceneIndexer, type LayerInfo, type TextLook, type Unit } from "./hit";
 import { History, HISTORY_LIMIT, type Mark, type Replay } from "./history";
 import { createHistoryPanel } from "./history-panel";
+import { createAccessPanel } from "./accessibility-panel";
+import { overlaps, problemsOf, readingOrder, type AuditCode, type Problem } from "./audit";
 import { copySvg, looksLikeSvg, pasteFrame, planPaste, readPaste, SVG_TYPE, type PasteProblem, type PasteSource } from "./clipboard";
 import {
   browserCodec,
@@ -363,7 +365,7 @@ import {
   type Shift,
 } from "./layers";
 import { createInspector } from "./inspector";
-import { cleanName, nameable, nameOps } from "./naming";
+import { cleanName, decorative, decorativeOps, NAME_MAX, nameable, nameOps } from "./naming";
 import { createObjectTree, type TreeDrop, type TreeEntry, type TreeKind, type TreeThumbnail } from "./objects";
 import { placeOps, type Place } from "./place";
 import {
@@ -400,7 +402,7 @@ import { flagged, flagOps, hasLikeness, inverseOf, nodesOf, similarTo, type Flag
 import { constrainEnd, polygonCount, POLYGON_TOOL, shapeElem, stepRatio, withCount, type PolygonTool, type ShapeStyle, type ShapeTool } from "./shapes";
 import { centerOf, heldShape, mapped, regular, shapeOfRecognized, similar, starOf, type Recognized } from "./recognize";
 import { heldShapeOps, inkShapeOps, isPenStroke } from "./inkshape";
-import { restyles } from "./styled";
+import { keepLook, refused, type Refusal as Unkept } from "./styled";
 import { editableText, ensureTextFont, LINE_SPACING, TEXT_FAMILY, TEXT_SIZE, TEXT_SIZES, textElem, textLines } from "./text";
 
 /// Una modifica del testo fatta da questa superficie, nella forma di
@@ -663,6 +665,10 @@ const BAR_FEATURES: readonly Feature[] = ["text", "arrange", "links", "layers", 
 /// foglio (`structure.css`).
 const PANEL_ROOM_REM = 36;
 
+/// Quanto aspetta la verifica dell'accessibilità, dopo l'ultimo cambio del
+/// disegno, prima di rileggerlo: rileggerlo costa quanto aprirlo.
+const AUDIT_MS = 250;
+
 /// Il tasto che mostra e nasconde gli attributi, dal livello Esperto: lo
 /// stesso dell'editor XML di Inkscape.
 const ATTRIBUTES_BINDING = "Mod-Shift-x";
@@ -848,6 +854,7 @@ const ICONS: Readonly<Record<string, readonly string[]>> = {
   "draw-selection": ["M4 7V4h3", "M10 4h4", "M17 4h3v3", "M20 10v4", "M20 17v3h-3", "M14 20h-4", "M7 20H4v-3", "M4 14v-4"],
   "draw-back": ["M10 6l-6 6 6 6", "M4 12h16"],
   "draw-history": ["M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5", "M3.5 4v4.5H8", "M12 7.5V12l3 2"],
+  "draw-access": ["M12 2.75a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5z", "M5 8.5l7 1.5 7-1.5", "M12 10v4.5", "M8.5 21l3.5-6.5 3.5 6.5"],
 };
 
 /// Registra le icone una volta per tutte le superfici: restano finché la
@@ -878,6 +885,18 @@ function comparePaths(a: readonly number[], b: readonly number[]): number {
 /// Vero se il percorso `outer` contiene `inner`, a qualunque profondità.
 function holdsPath(outer: readonly number[], inner: readonly number[]): boolean {
   return inner.length > outer.length && outer.every((step, at) => inner[at] === step);
+}
+
+/// Come un comando che sposta gli elementi senza cambiarli tiene lo stile
+/// che si vede (vedi `styled.ts`).
+interface Styled {
+  /// La frase del comando quando non si fa, col perché in `{reason}`.
+  readonly key: DrawKey;
+  /// Le altre parole della frase.
+  readonly vars?: Readonly<Record<string, string>>;
+  /// `take` se chi cambia contenitore ne prende l'opacità e la visibilità;
+  /// se no tutto resta come si vedeva.
+  readonly containers?: "keep" | "take";
 }
 
 /// Un collegamento che si vede, col suo segno sul foglio.
@@ -1857,6 +1876,35 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     syncHistory();
   });
 
+  // La verifica dell'accessibilità, dal livello Standard: i problemi del
+  // disegno con le loro correzioni, e l'ordine di lettura. Il disegno si
+  // rilegge soltanto col pannello aperto. Ciò che ha trovato nel testo
+  // `text`, e ciò che il pannello mostra.
+  let audited: { readonly text: string; readonly problems: readonly Problem[] } | null = null;
+  let accessShown: {
+    readonly problems: readonly Problem[];
+    readonly items: readonly Item[];
+    readonly selected: string | null;
+    readonly editable: boolean;
+  } | null = null;
+  let auditTimer: ReturnType<typeof setTimeout> | undefined;
+  life.add(() => clearTimeout(auditTimer));
+  const accessPanel = createAccessPanel(life, {
+    onGo: (key) => goToObject(key),
+    onFix: (problem) => fixProblem(problem),
+    onDescribe: (key, text) => describeImage(key, text),
+    onDecorative: (key) => decorateImage(key),
+    onMove: (key, later, confirmed) => moveInReading(key, later, confirmed),
+    onLeave: () => surface.focus({ preventScroll: true }),
+  });
+  accessPanel.element.hidden = true;
+  relabels.push(() => {
+    accessNames.clear();
+    accessShown = null;
+    accessPanel.relabel();
+    syncAccess();
+  });
+
   // Gli attributi dell'oggetto scelto, dal livello Esperto: chiusi finché
   // qualcuno non li apre, sotto l'albero se è aperto anche quello.
   const inspector = createInspector(life, {
@@ -1935,6 +1983,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   const historyButton = button(viewGroup, "draw-button", () => t("draw.history"), "draw-history", () => showHistory(historyPanel.element.hidden));
   historyButton.setAttribute("aria-expanded", "false");
   historyButton.setAttribute("aria-controls", historyPanel.element.id);
+  const accessButton = button(viewGroup, "draw-button", () => t("draw.access"), "draw-access", () => showAccess(accessPanel.element.hidden));
+  accessButton.setAttribute("aria-expanded", "false");
+  accessButton.setAttribute("aria-controls", accessPanel.element.id);
   // Gli attributi, dal livello Esperto.
   const attributesButton = button(viewGroup, "draw-button", () => t("draw.attributes"), "draw-attributes", () => showAttributes(inspector.element.hidden));
   attributesButton.setAttribute("aria-expanded", "false");
@@ -2149,15 +2200,61 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     progressStop.title = `${text} (Esc)`;
   });
 
+  // La descrizione delle immagini appena entrate, dallo Standard: in fondo al
+  // foglio, una alla volta, col campo, «Scrivi», «Decorativa» e «Salta». Non
+  // è una finestra: il disegno resta di chi lo fa, e la barra aspetta.
+  const describeBar = document.createElement("div");
+  describeBar.className = "draw-describe";
+  describeBar.setAttribute("role", "group");
+  describeBar.hidden = true;
+  const describeLabel = document.createElement("label");
+  describeLabel.className = "draw-describe-label";
+  describeLabel.id = identifier("draw-describe");
+  const describeInput = document.createElement("input");
+  describeInput.type = "text";
+  describeInput.className = "draw-describe-input";
+  describeInput.id = identifier("draw-describe-input");
+  describeInput.autocomplete = "off";
+  describeInput.maxLength = NAME_MAX;
+  describeLabel.htmlFor = describeInput.id;
+  describeBar.setAttribute("aria-labelledby", describeLabel.id);
+  const describeHint = document.createElement("span");
+  describeHint.className = "sr-only";
+  describeHint.id = identifier("draw-describe-hint");
+  describeInput.setAttribute("aria-describedby", describeHint.id);
+  const describeButton = (action: string): HTMLButtonElement => {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "draw-button draw-describe-action";
+    control.dataset.action = action;
+    return control;
+  };
+  const describeWrite = describeButton("write");
+  const describeDecorative = describeButton("decorative");
+  const describeSkip = describeButton("skip");
+  describeBar.append(describeLabel, describeInput, describeHint, describeWrite, describeDecorative, describeSkip);
+  relabels.push(() => {
+    describeInput.placeholder = t("draw.access.describe.placeholder");
+    describeHint.textContent = t("draw.describe.hint");
+    describeWrite.textContent = t("draw.describe.write");
+    describeDecorative.textContent = t("draw.access.fix.decorative");
+    describeDecorative.setAttribute("aria-label", t("draw.access.fix.decorative.label"));
+    describeSkip.textContent = t("draw.describe.skip");
+    describeSkip.setAttribute("aria-label", t("draw.describe.skip.label"));
+    describeLabel.textContent = t("draw.describe");
+    showDescription();
+  });
+
   // Il foglio con la sua barra e, accanto, i pannelli: l'albero degli
-  // oggetti, le proprietà, gli attributi e, in fondo, la cronologia.
+  // oggetti, le proprietà, gli attributi e, in fondo, la cronologia e
+  // l'accessibilità.
   const stage = document.createElement("div");
   stage.className = "draw-stage";
-  stage.append(surface, linkLayer, textLayer, arrangeBar, nodesBar, isolationBar, progressBar);
+  stage.append(surface, linkLayer, textLayer, arrangeBar, nodesBar, isolationBar, progressBar, describeBar);
   const dock = document.createElement("div");
   dock.className = "draw-dock";
   dock.hidden = true;
-  dock.append(tree.element, panel.element, inspector.element, historyPanel.element);
+  dock.append(tree.element, panel.element, inspector.element, historyPanel.element, accessPanel.element);
   const body = document.createElement("div");
   body.className = "draw-body";
   body.append(stage, dock);
@@ -2362,11 +2459,16 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   let coordinates: Intl.NumberFormat | null = null;
   const numberText = (value: number): string =>
     (coordinates ??= new Intl.NumberFormat(resolvedLanguage(), { maximumFractionDigits: 1 })).format(Math.round(value * 10) / 10 || 0);
+  /// Il formato di un contrasto o di un corpo detti a voce, al centesimo.
+  let hundredths: Intl.NumberFormat | null = null;
+  const hundredthsText = (value: number): string =>
+    (hundredths ??= new Intl.NumberFormat(resolvedLanguage(), { maximumFractionDigits: 2, useGrouping: false })).format(value);
   relabels.push(() => {
     percent = null;
     degrees = null;
     showTurn(true);
     coordinates = null;
+    hundredths = null;
     unitFormats = null;
     tickFormats.clear();
     showZoom(true);
@@ -3446,26 +3548,27 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     }
     // Lasciato dov'era: niente da scrivere, e niente da dire.
     if (arranged.ops.length === 0) return arranged.keys;
-    if (restyles(engine.text, arranged.ops)) {
-      announce(t("draw.move.styled"));
-      return null;
-    }
+    // Un livello si sposta con tutto ciò che ha; un oggetto prende l'opacità
+    // e la visibilità del contenitore in cui entra.
+    const looked = keptLook(arranged, { key: "draw.move.styled", containers: plan.layers ? "keep" : "take" });
+    if (looked === null) return null;
     if (plan.layers) {
       // Il livello corrente resta lui, anche se riceve un id.
       const current = currentLayer();
       const at = current === null ? -1 : keys.indexOf(keyOf(current));
-      if (!writeLayers("draw.action.layer_order", arranged, at < 0 ? null : arranged.keys[at] ?? null)) return null;
+      if (!writeLayers("draw.action.layer_order", looked, at < 0 ? null : looked.keys[at] ?? null)) return null;
     } else {
-      if (commit("draw.action.place", asGesture(arranged.ops)) === null) return null;
-      select(arranged.keys);
+      if (commit("draw.action.place", asGesture(looked.ops)) === null) return null;
+      select(looked.keys);
     }
-    announceMove(arranged.keys);
-    return arranged.keys;
+    announceMove(looked.keys, looked.kept);
+    return looked.keys;
   }
 
   /// Dice dove sono arrivate le voci `keys`: un livello a che posto dalla
-  /// cima, un oggetto dentro che cosa e a che posto dal davanti.
-  const announceMove = (keys: readonly string[]): void => {
+  /// cima, un oggetto dentro che cosa e a che posto dal davanti; poi
+  /// `note`, se c'è, con lo spazio davanti.
+  const announceMove = (keys: readonly string[], note = ""): void => {
     const outlined = outlineNow();
     const first = outlined.byKey.get(keys[0] ?? "");
     if (first === undefined) return;
@@ -3483,7 +3586,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       const layers = spot.list.filter((node) => node.item.role === "layer");
       const layer = currentIndex().layers.find((each) => keyOf(each) === first.key);
       const name = layer === undefined ? first.name ?? "" : layerTitle(layer);
-      announce(t("draw.layer.placed", { name, position: layers.length - layers.indexOf(first), total: layers.length }));
+      announce(`${t("draw.layer.placed", { name, position: layers.length - layers.indexOf(first), total: layers.length })}${note}`);
       return;
     }
     const index = currentIndex();
@@ -3499,9 +3602,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const total = spot.list.length;
     const front = outlined.byKey.get(keys[keys.length - 1] ?? "") ?? first;
     const from = total - spot.list.indexOf(front);
-    announce(keys.length === 1
+    const placed = keys.length === 1
       ? t("draw.placed", { name: describeNode(first, index.get(first.key) ?? undefined, false), where, position: from, total })
-      : plural(keys.length, "draw.placed.one", "draw.placed.other", { where, from, to: from + keys.length - 1, total }));
+      : plural(keys.length, "draw.placed.one", "draw.placed.other", { where, from, to: from + keys.length - 1, total });
+    announce(`${placed}${note}`);
   };
 
   /// «Rinomina», e F2 sul foglio su un oggetto che non è un testo: il campo
@@ -3546,6 +3650,317 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       marks: history.marks,
       editable: canEdit,
     });
+  }
+
+  /// Apre o chiude la verifica dell'accessibilità; aperta, il fuoco ci va.
+  /// Chiusa, dimentica ciò che ha letto.
+  function showAccess(open: boolean): void {
+    if (open && !has("accessibility")) return;
+    if (!open && accessPanel.element.contains(document.activeElement)) surface.focus({ preventScroll: true });
+    accessPanel.element.hidden = !open;
+    accessButton.setAttribute("aria-expanded", String(open));
+    syncDock();
+    accessShown = null;
+    if (open) {
+      syncAccess(true);
+      accessPanel.focus();
+    } else {
+      clearTimeout(auditTimer);
+      audited = null;
+      accessNames.clear();
+    }
+  }
+
+  /// I problemi del testo `text`; nessuno se non si legge.
+  const auditOf = (text: string): readonly Problem[] => {
+    try {
+      const audit = auditScene(text);
+      return problemsOf(audit.scene, audit.measures);
+    } catch {
+      return [];
+    }
+  };
+
+  /// Il nome a parole di ogni oggetto della verifica, come nell'albero, per
+  /// chiave: si rifà a ogni disegno nuovo.
+  const accessNames = new Map<string, string>();
+  const accessName = (key: string): string => {
+    let name = accessNames.get(key);
+    if (name === undefined) {
+      const node = outlineNow().byKey.get(key);
+      name = node === undefined ? key : describeNode(node, currentIndex().get(key) ?? undefined);
+      accessNames.set(key, name);
+    }
+    return name;
+  };
+
+  /// Porta la verifica, se è aperta, al disegno di adesso. L'ordine di
+  /// lettura segue subito; i problemi di un disegno cambiato si rileggono un
+  /// momento dopo l'ultimo cambio, o subito con `now`.
+  function syncAccess(now = false): void {
+    if (accessPanel.element.hidden) return;
+    const text = engine.text;
+    if (audited === null || audited.text !== text) {
+      clearTimeout(auditTimer);
+      if (now || audited === null) audited = { text, problems: auditOf(text) };
+      else auditTimer = setTimeout(() => syncAccess(true), AUDIT_MS);
+    }
+    const { items, nodes } = outlineNow();
+    const selected = selection.length === 1 ? selection[0]! : null;
+    const canEdit = editable();
+    if (accessShown !== null && accessShown.problems === audited.problems && accessShown.items === items && accessShown.selected === selected && accessShown.editable === canEdit) return;
+    if (accessShown?.items !== items) accessNames.clear();
+    accessShown = { problems: audited.problems, items, selected, editable: canEdit };
+    // Un oggetto che non si sceglie, bloccato o fuori dal gruppo isolato, non
+    // si corregge da qui: ci si va, e si dice perché.
+    const index = currentIndex();
+    const problems = audited.problems.map((problem) =>
+      problem.key === null || problem.fix === null || index.get(problem.key) !== null ? problem : { ...problem, fix: null },
+    );
+    accessPanel.update({ problems, reading: readingOrder(nodes), nameOf: accessName, selected, editable: canEdit });
+  }
+
+  /// Il problema `code` dell'oggetto `key` nel disegno di adesso, letto di
+  /// nuovo se è cambiato; `null` se non c'è più.
+  const problemNow = (code: AuditCode, key: string | null): Problem | null => {
+    syncAccess(true);
+    return audited?.problems.find((problem) => problem.code === code && problem.key === key) ?? null;
+  };
+
+  /// Sceglie l'oggetto `key` e lo mostra; uno che non si sceglie lo dice.
+  function goToObject(key: string): void {
+    cancelGesture();
+    const unit = currentIndex().get(key);
+    if (unit === null) {
+      announce(t("draw.access.unreachable", { name: accessName(key) }));
+      return;
+    }
+    select([key]);
+    frameBounds(unit.bounds);
+    announceSelection();
+  }
+
+  /// La selezione di prima, con l'oggetto `key` che ora si chiama `now`.
+  const renamedIn = (key: string, now: string): void => {
+    if (now !== key && selection.includes(key)) select(selection.map((each) => (each === key ? now : each)));
+  };
+
+  /// Corregge `stale`, com'è nel disegno di adesso, in un passo.
+  function fixProblem(stale: Problem): void {
+    const problem = problemNow(stale.code, stale.key);
+    const fix = problem?.fix ?? null;
+    if (problem === null || fix === null) return;
+    if (fix.kind === "title") {
+      titleInput.focus();
+      titleInput.select();
+      return;
+    }
+    const model = engine.model;
+    const unit = problem.key === null ? null : currentIndex().get(problem.key);
+    if (fix.kind === "describe" || model === null || unit === null || !editable()) return;
+    cancelGesture();
+    const change: LookChange = fix.kind === "size" ? { size: fix.size } : fix.paint === "fill" ? { fill: fix.color } : { stroke: fix.color };
+    const restyled = lookOps(model, [unit], change, newIds());
+    if (restyled.ops.length === 0) return;
+    const name = accessName(unit.key);
+    if (commit(fix.kind === "size" ? "draw.action.font_size" : fix.paint === "fill" ? "draw.action.fill" : "draw.action.outline_color", asGesture(restyled.ops)) === null) return;
+    renamedIn(unit.key, restyled.keys[0] ?? unit.key);
+    syncAccess(true);
+    announce(
+      fix.kind === "size"
+        ? t("draw.access.fixed.size", { name, size: hundredthsText(fix.size) })
+        : t("draw.access.fixed.color", { name, color: fix.color, ratio: hundredthsText(Math.floor(fix.ratio * 100) / 100) }),
+    );
+  }
+
+  /// Dà all'immagine `key` la descrizione `text`, il suo titolo, in un
+  /// passo. Vero se l'ha scritta.
+  function writeDescription(key: string, text: string): boolean {
+    const model = engine.model;
+    const node = outlineNow().byKey.get(key);
+    if (model === null || node === undefined || currentIndex().get(key) === null || !editable()) return false;
+    cancelGesture();
+    const change = nameOps(model, node.item, text, newIds());
+    if (change === "foreign") {
+      announce(t("draw.rename.foreign"));
+      return false;
+    }
+    if (change.ops.length === 0 || commit("draw.action.describe", asGesture(change.ops)) === null) return false;
+    renamedIn(key, change.keys[0] ?? key);
+    announce(t("draw.access.described", { text }));
+    return true;
+  }
+
+  /// Dichiara decorativa l'immagine `key`, in un passo: lo screen reader la
+  /// salta. Vero se l'ha dichiarata.
+  function writeDecorative(key: string): boolean {
+    const model = engine.model;
+    const node = outlineNow().byKey.get(key);
+    if (model === null || node === undefined || currentIndex().get(key) === null || !editable()) return false;
+    cancelGesture();
+    const name = accessName(key);
+    const change = decorativeOps(model, node.item, newIds());
+    if (change.ops.length === 0 || commit("draw.action.decorative", asGesture(change.ops)) === null) return false;
+    renamedIn(key, change.keys[0] ?? key);
+    announce(t("draw.access.decorated", { name }));
+    return true;
+  }
+
+  /// Dalla verifica: descrive l'immagine `key`, se le serve ancora.
+  function describeImage(key: string, text: string): void {
+    if (problemNow("S012", key) !== null && writeDescription(key, text)) syncAccess(true);
+  }
+
+  /// Dalla verifica: dichiara decorativa l'immagine `key`, se le serve
+  /// ancora una descrizione.
+  function decorateImage(key: string): void {
+    if (problemNow("S012", key) !== null && writeDecorative(key)) syncAccess(true);
+  }
+
+  // --- La descrizione delle immagini appena entrate -------------------------------
+
+  /// Le immagini appena entrate a cui la barra chiede una descrizione, e
+  /// quella di adesso.
+  let asked: { readonly keys: readonly string[]; at: number } | null = null;
+
+  /// Vero se l'immagine `key` c'è, si sceglie e non ha né una descrizione né
+  /// la dichiarazione di essere decorativa.
+  const undescribed = (key: string): boolean => {
+    const model = engine.model;
+    const node = outlineNow().byKey.get(key);
+    if (model === null || node === undefined || node.item.role !== "image" || currentIndex().get(key) === null) return false;
+    return (node.item.title ?? "").trim() === "" && !decorative(model, node.item);
+  };
+
+  /// Chiede la descrizione delle immagini `keys`, appena entrate, se
+  /// l'interfaccia ha la verifica dell'accessibilità; il fuoco va al campo.
+  function askDescriptions(keys: readonly string[]): void {
+    if (!has("accessibility") || !editable() || keys.length === 0) return;
+    asked = { keys, at: -1 };
+    nextDescription(true);
+  }
+
+  /// Passa alla prossima immagine che ha ancora bisogno di una descrizione,
+  /// e la sceglie se sono più d'una; senza, chiude la barra.
+  function nextDescription(focus: boolean): void {
+    if (asked === null) return;
+    let at = asked.at + 1;
+    while (at < asked.keys.length && !undescribed(asked.keys[at]!)) at++;
+    if (at >= asked.keys.length) {
+      closeDescriptions();
+      return;
+    }
+    asked.at = at;
+    describeInput.value = "";
+    showDescription();
+    if (asked.keys.length > 1) select([asked.keys[at]!]);
+    if (focus) describeInput.focus({ preventScroll: true });
+  }
+
+  /// Chiude la barra. Se si descrivevano più immagini e la scelta è ancora
+  /// quella della barra, tornano scelte tutte quelle che restano.
+  function closeDescriptions(): void {
+    const was = asked;
+    if (was === null) return;
+    asked = null;
+    const focused = describeBar.contains(document.activeElement);
+    describeBar.hidden = true;
+    const current = was.keys[was.at];
+    if (was.keys.length > 1 && current !== undefined && selection.length === 1 && selection[0] === current) {
+      select(was.keys.filter((key) => currentIndex().get(key) !== null));
+    }
+    if (focused) surface.focus({ preventScroll: true });
+  }
+
+  /// La barra, com'è adesso: il suo nome dice quale immagine, se sono più
+  /// d'una.
+  function showDescription(): void {
+    if (asked === null) return;
+    describeBar.hidden = false;
+    describeLabel.textContent =
+      asked.keys.length === 1 ? t("draw.describe") : t("draw.describe.of", { n: asked.at + 1, count: asked.keys.length });
+  }
+
+  /// Dopo ogni cambio: la barra va avanti se l'immagine di adesso non le
+  /// chiede più niente (descritta altrove, tolta, annullata), e si chiude
+  /// se l'interfaccia o il documento non la vogliono più.
+  function syncDescriptions(): void {
+    if (asked === null) return;
+    if (!has("accessibility") || !editable()) {
+      closeDescriptions();
+      return;
+    }
+    const current = asked.keys[asked.at];
+    if (current === undefined || !undescribed(current)) nextDescription(describeBar.contains(document.activeElement));
+  }
+
+  /// «Scrivi» e Invio: la descrizione del campo, e poi la prossima.
+  function writeAsked(): void {
+    const key = asked?.keys[asked.at];
+    if (key === undefined) return;
+    const text = cleanName(describeInput.value);
+    if (text === "") {
+      announce(t("draw.describe.empty"));
+      describeInput.focus({ preventScroll: true });
+      return;
+    }
+    if (!writeDescription(key, text)) {
+      describeInput.focus({ preventScroll: true });
+      return;
+    }
+    // Di solito il cambio stesso ha già portato la barra avanti.
+    if (asked?.keys[asked.at] === key) nextDescription(true);
+  }
+
+  life.listen(describeWrite, "click", () => writeAsked());
+  life.listen(describeDecorative, "click", () => {
+    const key = asked?.keys[asked.at];
+    if (key === undefined) return;
+    if (!writeDecorative(key)) describeInput.focus({ preventScroll: true });
+    else if (asked?.keys[asked.at] === key) nextDescription(true);
+  });
+  life.listen(describeSkip, "click", () => nextDescription(true));
+  life.listen(describeInput, "keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    writeAsked();
+  });
+  // Esc chiude la barra: le immagini che restano senza descrizione le
+  // elenca la verifica.
+  life.listen(describeBar, "keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeDescriptions();
+    surface.focus({ preventScroll: true });
+  });
+
+  /// Sposta l'oggetto `key` di un posto nell'ordine di lettura, dopo il
+  /// vicino seguente se `later`: è anche l'ordine in cui si dipinge, e
+  /// l'oggetto passa sopra o sotto il vicino. Se i due si sovrappongono e lo
+  /// spostamento non è `confirmed`, non si fa: torna l'avviso.
+  function moveInReading(key: string, later: boolean, confirmed: boolean): string | null {
+    const model = engine.model;
+    if (model === null || !editable()) return null;
+    const index = currentIndex();
+    const unit = index.get(key);
+    if (unit === null) {
+      announce(t("draw.access.unreachable", { name: accessName(key) }));
+      return null;
+    }
+    const siblings = index.siblings(unit);
+    const neighbor = siblings[siblings.findIndex((each) => each.key === key) + (later ? 1 : -1)];
+    if (neighbor === undefined) {
+      announce(t(later ? "draw.access.move.last" : "draw.access.move.first"));
+      return null;
+    }
+    const names = { name: accessName(key), other: accessName(neighbor.key) };
+    if (!confirmed && overlaps(unit.bounds, neighbor.bounds)) return t(later ? "draw.access.move.above" : "draw.access.move.below", names);
+    cancelGesture();
+    const kept = arrange("draw.action.reading", orderOps(model, index, [unit], later ? "forward" : "backward", newIds()), null, { key: "draw.order.styled" });
+    if (kept === null) return null;
+    announce(`${t(later ? "draw.access.moved.later" : "draw.access.moved.earlier", names)}${kept}`);
+    return null;
   }
 
   /// Apre o chiude l'albero; aperto, il fuoco ci va.
@@ -3645,7 +4060,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   /// attributi, che vogliono più spazio.
   function syncDock(): void {
     const nested = nestedNow();
-    dock.hidden = tree.element.hidden && panel.element.hidden && (nested || inspector.element.hidden) && historyPanel.element.hidden;
+    dock.hidden = tree.element.hidden && panel.element.hidden && (nested || inspector.element.hidden) && historyPanel.element.hidden && accessPanel.element.hidden;
     dock.toggleAttribute("data-wide", nested ? !panel.element.hidden : !inspector.element.hidden);
   }
 
@@ -4031,7 +4446,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     );
     const transformed = numericOps(units, m, newIds());
     if (transformed === null) return t("draw.transform.unwritable");
-    if (arrange("draw.action.transform", transformed, boundsAfter(units, m))) {
+    if (arrange("draw.action.transform", transformed, boundsAfter(units, m)) !== null) {
       announce(plural(transformed.changed, "draw.transformed.one", "draw.transformed.other"));
     }
     return null;
@@ -4346,6 +4761,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     historyButton.hidden = !has("history");
     if (historyButton.hidden && !historyPanel.element.hidden) showHistory(false);
     syncHistory();
+    accessButton.hidden = !has("accessibility");
+    if (accessButton.hidden && !accessPanel.element.hidden) showAccess(false);
+    syncAccess();
+    syncDescriptions();
     syncInspector();
     syncProperties();
     titleInput.disabled = !canEdit;
@@ -5714,7 +6133,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       return;
     }
     if (transformed.changed === 0) return;
-    if (!arrange(turn === null ? "draw.action.resize" : "draw.action.rotate", transformed, boundsAfter(units, m))) return;
+    if (arrange(turn === null ? "draw.action.resize" : "draw.action.rotate", transformed, boundsAfter(units, m)) === null) return;
     const after = movedFrame(frame, m);
     kept = units.length > 1 ? { index: currentIndex(), keys: selection.join("\n"), frame: after } : null;
     showHandles();
@@ -5821,7 +6240,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const scale = scaleOf(drag.unit.matrix);
     const reshaped = shapeOps(model, [drag.unit], { corner: drag.radius * scale }, newIds(), polygonTool);
     if (reshaped.ops.length === 0) return;
-    if (arrange("draw.action.corner", reshaped)) announce(t("draw.corner.said", { value: lengthText(drag.radius * scale) }));
+    if (arrange("draw.action.corner", reshaped) !== null) announce(t("draw.corner.said", { value: lengthText(drag.radius * scale) }));
   };
 
   /// Il rettangolo della scena fra i punti `a` e `b`.
@@ -8158,19 +8577,65 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     return units;
   };
 
+  /// Le parole di `refusal`, il perché di un comando che non si fa.
+  const unkeptText = (refusal: Unkept): string => {
+    switch (refusal.kind) {
+      case "selector":
+        return t("draw.styled.selector", { selector: refusal.text });
+      case "condition":
+        return t("draw.styled.condition", { rule: refusal.text });
+      case "lost":
+        return t("draw.styled.lost", { property: refusal.property });
+      case "new":
+        return t("draw.styled.new", { property: refusal.property });
+      case "object":
+        return t("draw.styled.object", { property: refusal.property });
+      case "copy":
+        return t("draw.styled.copy");
+      case "import":
+        return t("draw.styled.import");
+      case "unknown":
+        return t("draw.styled.unknown");
+    }
+  };
+
+  /// `arranged`, un comando che sposta gli elementi senza cambiarli, con lo
+  /// stile che serve perché si vedano com'erano (vedi `styled.ts`), e la
+  /// frase che dice su quanti elementi lo si è scritto, con lo spazio
+  /// davanti; `null` se non si può, e lo si dice con la frase `styled.key`.
+  const keptLook = (arranged: Arranged, styled: Styled): (Arranged & { readonly kept: string }) | null => {
+    const model = engine.model;
+    if (arranged.ops.length === 0 || model === null) return { ...arranged, kept: "" };
+    const result = keepLook(engine.text, model, arranged.ops, { containers: styled.containers ?? "keep", taken: (id) => engine.holder(id) !== null });
+    if (refused(result)) {
+      announce(t(styled.key, { ...styled.vars, reason: unkeptText(result) }));
+      return null;
+    }
+    // Un oggetto scelto che riceve un id per lo stile lo tiene come chiave.
+    const named = new Map<string, string>();
+    for (const op of result.ops.slice(arranged.ops.length)) if (op.op === "ident" && op.id !== null) named.set(`@${op.path.join(".")}`, op.id);
+    const kept = result.written === 0 ? "" : ` ${plural(result.written, "draw.styled.kept.one", "draw.styled.kept.other")}`;
+    return { ops: result.ops, keys: arranged.keys.map((key) => named.get(key) ?? key), kept };
+  };
+
   /// Scrive `arranged` col nome `label`, e la selezione diventa la sua; la
-  /// pagina cresce se `extent` ne esce. `false` se non c'era niente da
-  /// cambiare, e lo si dice, o se il motore ha rifiutato. Con `styled`, un
-  /// comando che sposta gli elementi senza cambiarli: se un foglio di stile
-  /// del disegno sceglierebbe altro, non si fa e si dice `styled`.
-  const arrange = (label: DrawKey, arranged: Arranged, extent: Bounds | null = null, styled: string | null = null): boolean => {
+  /// pagina cresce se `extent` ne esce. `null` se non c'era niente da
+  /// cambiare, e lo si dice, o se il motore ha rifiutato; se no la frase da
+  /// aggiungere a ciò che si dice, vuota o con lo spazio davanti. Con
+  /// `styled`, un comando che sposta gli elementi senza cambiarli: lo stile
+  /// resta com'era, o il comando non si fa e lo si dice (vedi
+  /// [`keptLook`]).
+  const arrange = (label: DrawKey, arranged: Arranged, extent: Bounds | null = null, styled: Styled | null = null): string | null => {
     if (arranged.ops.length === 0) {
       announce(t("draw.unchanged"));
-      return false;
+      return null;
     }
-    if (styled !== null && restyles(engine.text, arranged.ops)) {
-      announce(styled);
-      return false;
+    let kept = "";
+    if (styled !== null) {
+      const looked = keptLook(arranged, styled);
+      if (looked === null) return null;
+      arranged = looked;
+      kept = looked.kept;
     }
     const ops: Op[] = [...arranged.ops];
     const page = pageFor(scene.root.page, extent);
@@ -8181,10 +8646,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     selection = [...arranged.keys];
     if (commit(label, asGesture(ops)) === null) {
       select(before);
-      return false;
+      return null;
     }
     select(arranged.keys);
-    return true;
+    return kept;
   };
 
   /// Copia gli oggetti scelti un passo più in basso a destra, sopra gli
@@ -8202,14 +8667,15 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.duplicate.foreign"));
       return;
     }
-    if (!arrange("draw.action.duplicate", arranged, translated(boundsOf(units), step, step))) return;
+    if (arrange("draw.action.duplicate", arranged, translated(boundsOf(units), step, step)) === null) return;
     announce(`${plural(units.length, "draw.duplicated.one", "draw.duplicated.other")} ${objects()}`);
   }
 
   function orderSelection(order: Order): void {
     const units = arranging("arrange");
     if (units === null) return;
-    if (arrange("draw.action.order", orderOps(engine.model!, currentIndex(), units, order, newIds()), null, t("draw.order.styled"))) announce(t(ORDERED[order]));
+    const kept = arrange("draw.action.order", orderOps(engine.model!, currentIndex(), units, order, newIds()), null, { key: "draw.order.styled" });
+    if (kept !== null) announce(`${t(ORDERED[order])}${kept}`);
   }
 
   function groupSelection(): void {
@@ -8224,7 +8690,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
       return;
     }
-    if (arrange("draw.action.group", arranged, null, t("draw.group.styled"))) announce(t("draw.grouped", { count: units.length }));
+    const kept = arrange("draw.action.group", arranged, null, { key: "draw.group.styled" });
+    if (kept !== null) announce(`${t("draw.grouped", { count: units.length })}${kept}`);
   }
 
   function ungroupSelection(): void {
@@ -8235,12 +8702,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.ungroup.none"));
       return;
     }
-    const arranged = ungroupOps(engine.model!, units, newIds());
-    if (arranged === "foreign") {
-      announce(t("draw.ungroup.foreign"));
-      return;
-    }
-    if (arrange("draw.action.ungroup", arranged, null, t("draw.ungroup.styled"))) announce(plural(groups, "draw.ungrouped.one", "draw.ungrouped.other"));
+    const kept = arrange("draw.action.ungroup", ungroupOps(engine.model!, units, newIds()), null, { key: "draw.ungroup.styled" });
+    if (kept !== null) announce(`${plural(groups, "draw.ungrouped.one", "draw.ungrouped.other")}${kept}`);
   }
 
   /// Il collegamento scelto da solo, se c'è.
@@ -8279,7 +8742,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (now === null) return;
     const again = lonelyLink(now);
     if (again !== null) {
-      if (arrange("draw.action.relink", relinkOps(engine.model!, again, href, newIds()))) announce(t("draw.relinked", { note: linkName(href) }));
+      if (arrange("draw.action.relink", relinkOps(engine.model!, again, href, newIds())) !== null) announce(t("draw.relinked", { note: linkName(href) }));
       return;
     }
     const arranged = linkOps(engine.model!, now, href, newIds());
@@ -8291,7 +8754,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
       return;
     }
-    if (arrange("draw.action.link", arranged, null, t("draw.link.styled"))) announce(t("draw.linked", { note: linkName(href) }));
+    const kept = arrange("draw.action.link", arranged, null, { key: "draw.link.styled" });
+    if (kept !== null) announce(`${t("draw.linked", { note: linkName(href) })}${kept}`);
   }
 
   /// Ctrl+Maiusc+K, o «Togli il collegamento»: gli oggetti dei collegamenti
@@ -8304,12 +8768,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.unlink.none"));
       return;
     }
-    const arranged = unlinkOps(engine.model!, units, newIds());
-    if (arranged === "foreign") {
-      announce(t("draw.unlink.foreign"));
-      return;
-    }
-    if (arrange("draw.action.unlink", arranged, null, t("draw.unlink.styled"))) announce(plural(count, "draw.unlinked.one", "draw.unlinked.other"));
+    const kept = arrange("draw.action.unlink", unlinkOps(engine.model!, units, newIds()), null, { key: "draw.unlink.styled" });
+    if (kept !== null) announce(`${plural(count, "draw.unlinked.one", "draw.unlinked.other")}${kept}`);
   }
 
   /// Alt+Invio, o «Apri»: la nota del collegamento scelto da solo, a ogni
@@ -8342,7 +8802,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (units === null) return;
     const reference = alignReference(units);
     if (reference === null) return;
-    if (arrange("draw.action.align", alignOps(units, edge, reference, newIds()))) {
+    if (arrange("draw.action.align", alignOps(units, edge, reference, newIds())) !== null) {
       announce(plural(units.length, "draw.aligned.one", "draw.aligned.other"));
     }
   }
@@ -8358,7 +8818,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.distribute.few"));
       return;
     }
-    if (arrange("draw.action.distribute", distributeOps(units, axis, newIds()))) announce(t("draw.distributed", { count }));
+    if (arrange("draw.action.distribute", distributeOps(units, axis, newIds())) !== null) announce(t("draw.distributed", { count }));
   }
 
   /// Apre il menu di un pulsante, sotto il pulsante, col nome del pulsante.
@@ -8462,7 +8922,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (units === null) return;
     const model = engine.model!;
     const arranged = flagOps(model, nodesOf(model, units), flag, true, newIds());
-    if (arrange(flag === "locked" ? "draw.action.lock" : "draw.action.hide", arranged)) {
+    if (arrange(flag === "locked" ? "draw.action.lock" : "draw.action.hide", arranged) !== null) {
       const count = arranged.keys.length;
       announce(flag === "locked" ? plural(count, "draw.locked.one", "draw.locked.other") : plural(count, "draw.hidden.one", "draw.hidden.other"));
     }
@@ -8480,7 +8940,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       return;
     }
     cancelGesture();
-    if (arrange(flag === "locked" ? "draw.action.unlock" : "draw.action.show", flagOps(model, nodes, flag, false, newIds()))) {
+    if (arrange(flag === "locked" ? "draw.action.unlock" : "draw.action.show", flagOps(model, nodes, flag, false, newIds())) !== null) {
       announce(flag === "locked" ? plural(nodes.length, "draw.unlocked.one", "draw.unlocked.other") : plural(nodes.length, "draw.shown.one", "draw.shown.other"));
     }
   };
@@ -8607,7 +9067,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     }
     const outlined = outlineOps(engine.model!, units, change, newIds());
     const label: DrawKey = "dash" in change ? "draw.action.dash" : "cap" in change ? "draw.action.cap" : "draw.action.join";
-    if (arrange(label, outlined)) announce(plural(outlined.changed, "draw.outlined.one", "draw.outlined.other", { style }));
+    if (arrange(label, outlined) !== null) announce(plural(outlined.changed, "draw.outlined.one", "draw.outlined.other", { style }));
   }
 
   /// Le voci del contorno: i tratteggi, gli estremi e gli angoli, ciascuno
@@ -8689,7 +9149,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.transform.unwritable"));
       return;
     }
-    if (arrange("draw.action.transform", transformed, boundsAfter(units, m))) {
+    if (arrange("draw.action.transform", transformed, boundsAfter(units, m)) !== null) {
       announce(plural(transformed.changed, "draw.transformed.one", "draw.transformed.other"));
     }
   }
@@ -8706,7 +9166,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(`${t("draw.unchanged")}${kept}`);
       return;
     }
-    if (arrange("draw.action.apply_transform", applied)) announce(`${plural(applied.changed, "draw.applied.one", "draw.applied.other")}${kept}`);
+    if (arrange("draw.action.apply_transform", applied) !== null) announce(`${plural(applied.changed, "draw.applied.one", "draw.applied.other")}${kept}`);
   }
 
   /// «Oggetto in tracciato», dal livello Esperto: gli oggetti scelti
@@ -8720,7 +9180,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(`${t("draw.unchanged")}${refused}`);
       return;
     }
-    if (arrange("draw.action.to_path", traced)) announce(`${plural(traced.changed, "draw.traced.one", "draw.traced.other")}${refused}`);
+    if (arrange("draw.action.to_path", traced) !== null) announce(`${plural(traced.changed, "draw.traced.one", "draw.traced.other")}${refused}`);
   }
 
   /// Vero se `unit` è un tratto a penna, o ne contiene uno che non è
@@ -8742,7 +9202,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(`${t("draw.unchanged")}${refused}`);
       return;
     }
-    if (arrange("draw.action.to_shape", shaped, shaped.extent)) announce(`${plural(shaped.changed, "draw.shaped.one", "draw.shaped.other")}${refused}`);
+    if (arrange("draw.action.to_shape", shaped, shaped.extent) !== null) announce(`${plural(shaped.changed, "draw.shaped.one", "draw.shaped.other")}${refused}`);
   }
 
   /// Perché un'operazione booleana non si fa, a parole.
@@ -8761,7 +9221,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       return;
     }
     const { label, action } = BOOLEANS.find((entry) => entry.kind === kind)!;
-    if (!arrange(action, combined)) return;
+    if (arrange(action, combined) === null) return;
     announce(kind === "division" ? t("draw.divided", { count: combined.pieces }) : plural(units.length, "draw.combined.one", "draw.combined.other", { action: t(label) }));
   }
 
@@ -8864,7 +9324,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     // cercano appena il disegno cambia, e una volta trovati restano quelli.
     for (const [ink, spine] of learned) remember(ink, spine);
     const point = history.position;
-    if (written > 0 && !arrange(label, plan.finish(keys), extent)) return null;
+    if (written > 0 && arrange(label, plan.finish(keys), extent) === null) return null;
     converted = conversions;
     skipped = refusal;
     // I nodi scelti e i tipi dati, per forma, dove le forme sono finite.
@@ -9162,10 +9622,12 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       return;
     }
     const moving = units.filter((unit) => !inLayer(unit, layer)).length;
-    if (!arrange("draw.action.into_layer", arranged, null, t("draw.layer.styled", { name }))) return;
+    // Chi entra nel livello ne prende l'opacità e la visibilità.
+    const kept = arrange("draw.action.into_layer", arranged, null, { key: "draw.layer.styled", vars: { name }, containers: "take" });
+    if (kept === null) return;
     // La selezione ha le stesse chiavi, ma sta nel livello nuovo.
     followSelection();
-    announce(plural(moving, "draw.moved_to_layer.one", "draw.moved_to_layer.other", { name }));
+    announce(`${plural(moving, "draw.moved_to_layer.one", "draw.moved_to_layer.other", { name })}${kept}`);
   }
 
   /// Le voci di «Sposta in un livello», dalla cima: spento il livello che ha
@@ -9287,13 +9749,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const layers = currentIndex().layers;
     const at = layers.findIndex((other) => other.path[0] === layer.path[0]);
     const other = layers[shift === "up" ? at + 1 : at - 1];
-    const arranged = shiftLayerOps(engine.model!, layers, layer, shift, newIds());
-    if (restyles(engine.text, arranged.ops)) {
-      announce(t("draw.order.styled"));
-      return;
-    }
-    if (writeLayers("draw.action.layer_order", arranged, arranged.keys[0] ?? null) && other !== undefined) {
-      announce(t(shift === "up" ? "draw.layer.moved_up" : "draw.layer.moved_down", { name: layerTitle(layer), other: layerTitle(other) }));
+    const looked = keptLook(shiftLayerOps(engine.model!, layers, layer, shift, newIds()), { key: "draw.order.styled" });
+    if (looked === null) return;
+    if (writeLayers("draw.action.layer_order", looked, looked.keys[0] ?? null) && other !== undefined) {
+      announce(`${t(shift === "up" ? "draw.layer.moved_up" : "draw.layer.moved_down", { name: layerTitle(layer), other: layerTitle(other) })}${looked.kept}`);
     }
   }
 
@@ -10024,6 +10483,22 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         ]
       : [];
 
+  /// I tasti della verifica dell'accessibilità, se le parti `at` la offrono.
+  const accessKeys = (at: ReadonlySet<Feature>): KeyGroup[] =>
+    at.has("accessibility")
+      ? [
+          {
+            title: t("draw.access"),
+            rows: [
+              ["ArrowUp ArrowDown Home End", t("draw.keys.access.walk")],
+              ["Enter Space", t("draw.keys.access.go")],
+              ["Alt-ArrowUp Alt-ArrowDown", t("draw.keys.access.move")],
+              ["Escape", t("draw.keys.access.leave")],
+            ],
+          },
+        ]
+      : [];
+
   /// I tasti della selezione avanzata.
   const selectionKeys = (at: ReadonlySet<Feature>): KeyGroup[] =>
     at.has("selection")
@@ -10110,6 +10585,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       ],
     },
     ...historyKeys(at),
+    ...accessKeys(at),
   ];
 
   /// I tasti che i livelli sopra quello di adesso aggiungono, col livello da
@@ -10339,6 +10815,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const added = plural(keys.length, "draw.added.image.one", "draw.added.image.other");
     const now = switched ? ` ${t("draw.announce.tool", { tool: t(toolSpec("select").label) })}` : "";
     announce(`${added}${now} ${objects()}`);
+    askDescriptions(keys);
   };
 
   // --- Gli appunti --------------------------------------------------------------
@@ -10757,7 +11234,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       announce(t("draw.style.empty", { key: displayBinding(COPY_STYLE_BINDING) }));
       return;
     }
-    if (arrange("draw.action.paste_style", styleOps(engine.model!, units, copiedStyle, newIds()))) {
+    if (arrange("draw.action.paste_style", styleOps(engine.model!, units, copiedStyle, newIds())) !== null) {
       announce(plural(units.length, "draw.restyled.one", "draw.restyled.other"));
     }
   }
@@ -10869,20 +11346,21 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       event.preventDefault();
       return;
     }
-    // I pannelli delle proprietà e degli attributi, e i campi dell'albero (la
-    // ricerca, il tipo e il nome), tengono i loro tasti: un `?` o un Canc
+    // I pannelli delle proprietà, degli attributi e dell'accessibilità, e i
+    // campi dell'albero (la ricerca, il tipo e il nome), tengono i loro tasti: un `?` o un Canc
     // scritti in un valore restano lì, le frecce cambiano un numero, e un Canc
     // sul pulsante che toglie un attributo non toglie l'oggetto. Passano i
     // tasti che portano agli attributi e a «Trasforma» e, fuori da un campo
-    // di testo, annulla e ripeti.
+    // di testo, annulla e ripeti, raggruppa e separa.
     const treeField =
       (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) &&
       (tree.element.contains(event.target) || historyPanel.element.contains(event.target));
-    if (event.target instanceof Node && (inspector.element.contains(event.target) || panel.element.contains(event.target) || treeField)) {
+    const inAccess = event.target instanceof Node && (accessPanel.element.contains(event.target) || describeBar.contains(event.target));
+    if (event.target instanceof Node && (inspector.element.contains(event.target) || panel.element.contains(event.target) || treeField || inAccess)) {
       const key = event.key.toLowerCase();
       const mod = (event.ctrlKey || event.metaKey) && !event.altKey;
       const field = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-      if (!(mod && (((key === "x" || key === "m") && event.shiftKey) || (!field && (key === "z" || (key === "y" && !event.shiftKey)))))) return;
+      if (!(mod && (((key === "x" || key === "m") && event.shiftKey) || (!field && (key === "z" || key === "g" || (key === "y" && !event.shiftKey)))))) return;
     }
     const onSurface = event.target === surface;
     const inNodesBar = event.target instanceof Node && nodesBar.contains(event.target);
@@ -10929,7 +11407,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     }
     // I comandi della selezione prendono i loro tasti solo quando c'è una
     // selezione e il livello offre la loro parte: senza, Ctrl+D e gli altri
-    // restano a chi li aveva.
+    // restano a chi li aveva. Raggruppa e separa li prendono anche senza
+    // selezione, e dicono che non c'è niente di scelto: fuori dal disegno
+    // `Ctrl+Maiusc+G` apre il grafo, e chi voleva separare un gruppo non
+    // scelto si troverebbe altrove.
     const arranges = (feature: Feature): boolean => has(feature) && selection.length > 0 && editable();
     if (mod) {
       // Lo stile si copia e si incolla con Alt, la lettera per la sua
@@ -10971,7 +11452,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         if (!focusTransform()) void transformDialog();
       } else if (key === "d" && !event.shiftKey && arranges("arrange")) {
         duplicateSelection();
-      } else if (key === "g" && arranges("arrange")) {
+      } else if (key === "g" && has("arrange") && editable()) {
         if (event.shiftKey) ungroupSelection();
         else groupSelection();
       } else if (key === "i" && !event.shiftKey && insertsImages(features) && editable()) {
@@ -11186,6 +11667,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       dropBezier();
       engine = next;
       loads++;
+      closeDescriptions();
       history.clear();
       selection = [];
       chosen = null;

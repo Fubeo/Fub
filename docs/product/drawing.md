@@ -32,8 +32,7 @@ Il disegno offre due modalità:
   Proietta su `reading`, e `Mod-E` passa dall'una all'altra.
 
 Il ruolo `source` non c'è: il testo del disegno si apre con «Apri come
-sorgente». Il riquadro ricorda la modalità del disegno come quella di ogni
-altra famiglia.
+sorgente». Il riquadro ricorda la modalità, come per ogni altra famiglia.
 
 In Lettura il file non entra mai nel DOM della shell: è un `<img>` da un blob,
 che non esegue script e non carica risorse; i caratteri dell'app e le
@@ -108,7 +107,9 @@ Lo Standard aggiunge:
 - la **vista ruotata**, i **gesti** delle dita, il **menu radiale** e la curva
   della penna ([Disegni, vista ruotata, gesti e menu radiale](drawing-view.md));
 - la **«Cronologia»**, accanto al foglio: i passi, per tornare a uno qualsiasi
-  in un colpo, e i segni ([Disegni, cronologia](drawing-history.md)).
+  in un colpo, e i segni ([Disegni, cronologia](drawing-history.md));
+- la verifica dell'**«Accessibilità»**, accanto al foglio: i problemi, ognuno
+  con la sua correzione, e l'ordine di lettura ([Disegni, accessibilità](drawing-accessibility.md)).
 
 Tornati all'Essenziale, ciò che lo Standard aggiunge sparisce dalla barra:
 chi aveva in mano l'evidenziatore o il Poligono riprende la penna, chi aveva
@@ -129,8 +130,8 @@ comando è un passo di annulla, e la selezione segue ciò che ha fatto.
   posto del più alto; un oggetto di un livello trasformato vi entra con la
   trasformazione che lo lascia dov'era. **Separa** (`Ctrl+Maiusc+G`) porta i
   figli al posto del gruppo, ciascuno con la trasformazione del gruppo, con lo
-  stile che ne ereditava e con l'opacità moltiplicata dalla sua. Il titolo e
-  la descrizione del gruppo se ne vanno con lui.
+  stile che ne ereditava e con l'opacità moltiplicata dalla sua; titolo e
+  descrizione del gruppo se ne vanno con lui. Senza selezione i tasti lo dicono.
 - **Ordine** porta in primo piano (`Ctrl+Maiusc+]`), avanti di un posto
   (`Ctrl+]`), indietro di un posto (`Ctrl+[`) o in secondo piano
   (`Ctrl+Maiusc+[`), nel livello di ciascun oggetto. Sul foglio fanno lo
@@ -143,9 +144,9 @@ comando è un passo di annulla, e la selezione segue ciò che ha fatto.
 
 Ordine, gruppi e separazione spostano gli elementi come sono scritti, e
 riscrivono solo ciò che cambia davvero. Una parte che FubDraw non sa scrivere,
-come un `<use>` estraneo, non si copia, e un gruppo che la contiene si separa
-solo se non ha niente da portarle; né si fa un comando che cambierebbe lo
-stile dato da un foglio del disegno ([Disegni, appunti](drawing-clipboard.md)).
+come un `<use>` estraneo, si sposta com'è e riceve ciò che il gruppo le dava;
+se un foglio del disegno sceglierebbe altri elementi, a chi cambierebbe
+aspetto si scrive lo stile di prima ([Disegni, appunti](drawing-clipboard.md)).
 
 ## Livelli
 
@@ -176,8 +177,8 @@ rende corrente quel livello, e l'albero degli oggetti dice qual è: «Livello
 «Note», corrente».
 
 Nella barra «Disponi», **Sposta in un livello** porta gli oggetti scelti in
-cima a un altro livello, nell'ordine in cui stavano e con la trasformazione
-che li lascia dove si vedevano. Il menu spegne il livello che li ha già tutti e
+cima a un altro livello, nell'ordine in cui stavano, dove si vedevano e con lo
+stile che ereditavano. Il menu spegne il livello che li ha già tutti e
 quelli nascosti o bloccati; il pulsante non c'è quando il disegno ha un livello
 solo che ha già tutto.
 
@@ -228,8 +229,7 @@ Con l'aggancio:
   pixel;
 - **Duplica** scosta le copie di un numero intero di passi, e un'immagine
   incollata ha l'angolo in alto a sinistra sull'incrocio più vicino;
-- la prima linea di base di un testo nuovo comincia sull'incrocio più
-  vicino.
+- la prima linea di base di un testo nuovo comincia sull'incrocio più vicino.
 
 Nello stesso menu, la casella **Guide intelligenti** fa fermare ciò che si
 muove in linea con gli altri oggetti e con la pagina ([Disegni, guide
@@ -306,8 +306,8 @@ Dal livello Standard, nella barra «Disponi»:
   scelta riscrive soltanto l'`href`, insieme a un `xlink:href` accanto.
 - **Togli il collegamento** (`Ctrl+Maiusc+K`) porta gli oggetti al posto del
   collegamento, dove si vedevano e con lo stile che ne ereditavano, e la
-  selezione passa a loro. Come per Separa, un collegamento con parti che
-  FubDraw non sa scrivere si toglie solo se non ha niente da portare loro.
+  selezione passa a loro. Come per Separa, le parti che FubDraw non sa
+  scrivere si spostano come sono, con ciò che il collegamento dava loro.
 
 Ognuno è un passo di annulla. L'`href` è relativo alla cartella del disegno e
 si scrive come lo scrive Fub quando un documento cambia nome: le lettere
