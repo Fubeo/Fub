@@ -14,8 +14,7 @@ testo con l'anteprima accanto, come descrive
 
 Il codice dell'editor si scarica la prima volta che un disegno si apre, e non
 pesa su chi non ne apre. Se non arriva, il riquadro lo dice, e «Apri come
-sorgente» mostra comunque il testo
-(`apps/client/src/editors/spatial/lazy.ts`).
+sorgente» mostra comunque il testo (`apps/client/src/editors/spatial/lazy.ts`).
 
 Il file resta un SVG che qualunque browser o editor apre. I dati che servono a
 Fub stanno in pochi attributi del namespace `fub`; la forma esatta è nel
@@ -60,6 +59,9 @@ usa un lettore di schermo.
 
 Con la selezione gli oggetti scelti stanno in una cornice, con le maniglie
 che li ridimensionano e li ruotano: [Disegni, trasformare](drawing-transform.md).
+Copia, taglia e incolla parlano SVG, fra i disegni e con gli altri programmi
+([Disegni, appunti](drawing-clipboard.md)); un'immagine entra coi suoi byte, o
+dal vault per riferimento ([Disegni, immagini](drawing-images.md)).
 
 ## Il livello Standard
 
@@ -87,6 +89,8 @@ Lo Standard aggiunge:
   punte piatte, che lascia vedere ciò che copre, scritto come un tratto a penna
   con `fub:tool="highlighter"` e `fill-opacity="0.4"`. Parte giallo, con colore
   e spessori suoi, 8, 16 e 24 unità, e la penna ritrova i propri quando torna;
+- le **forme dal tratto**: un tratto a penna tenuto fermo alla fine diventa
+  una forma pulita ([Disegni, forme dal tratto](drawing-ink-shapes.md));
 - il **Poligono** (`Y`), dopo la freccia: poligoni regolari e stelle che si
   cambiano anche dopo ([Disegni, poligoni e stelle](drawing-shapes.md));
 - **«Altro colore…»**, dopo la tavolozza: un codice come `#3a7bd5`, anche di
@@ -100,11 +104,14 @@ Lo Standard aggiunge:
 - il pannello delle **«Proprietà»**, accanto al foglio, per scrivere coi
   numeri com'è fatta la selezione: [Disegni, proprietà](drawing-properties.md);
 - l'albero degli oggetti come **pannello dei livelli**: i nomi, il filtro, le
-  miniature e le righe da trascinare ([Disegni, pannello dei livelli](drawing-layers.md)).
+  miniature e le righe da trascinare ([Disegni, pannello dei livelli](drawing-layers.md));
+- la **vista ruotata**, i **gesti** delle dita, il **menu radiale** e la curva
+  della penna ([Disegni, vista ruotata, gesti e menu radiale](drawing-view.md)).
 
 Tornati all'Essenziale, ciò che lo Standard aggiunge sparisce dalla barra:
 chi aveva in mano l'evidenziatore o il Poligono riprende la penna, chi aveva
-il Lazo la Selezione, e un colore a piacere torna al colore di partenza.
+il Lazo la Selezione, un colore a piacere torna al colore di partenza e la
+vista girata si raddrizza.
 
 ## Disporre
 
@@ -363,10 +370,9 @@ fuoco esce dal foglio, che non lo trattiene mai. `Home` e `Fine` scelgono il
 primo e l'ultimo oggetto. `Invio` porta al pannello delle proprietà;
 all'Essenziale apre posizione e misure della selezione, o senza selezione
 titolo, descrizione e pagina. `?` elenca i tasti del livello di adesso, e
-«Mostra tutto» quelli dei livelli sopra.
-
-Ridimensionare scrive un `transform`: anche lo spessore del contorno segue la
-scala, e il riquadro che si chiede è quello che l'oggetto occupa.
+«Mostra tutto» quelli dei livelli sopra. Ridimensionare scrive un
+`transform`: anche lo spessore del contorno segue la scala, e il riquadro che
+si chiede è quello che l'oggetto occupa.
 
 «Oggetti», nella barra, apre accanto al foglio l'albero degli oggetti: i
 livelli e i loro oggetti, con la stessa selezione del foglio. Le frecce
@@ -379,12 +385,6 @@ nascosto. Oltre 500 righe l'albero disegna soltanto quelle che si vedono.
 La scelta non si legge mai dal solo colore: lo strumento, il colore e lo
 spessore scelti hanno un filo sotto, le righe scelte la spunta. La vista non
 si anima: ogni inquadratura è subito quella nuova, e non c'è moto da ridurre.
-
-## Appunti e immagini
-
-Copia, taglia e incolla parlano SVG, fra i disegni e con gli altri programmi
-([Disegni, appunti](drawing-clipboard.md)); un'immagine entra coi suoi byte, o
-dal vault per riferimento ([Disegni, immagini](drawing-images.md)).
 
 ## Documenti che non si modificano subito
 
