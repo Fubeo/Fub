@@ -6,10 +6,11 @@
 //   cambio nelle Impostazioni vale subito anche nei disegni aperti. Un
 //   livello che l'editor non conosce vale l'Essenziale; senza `draw.custom`
 //   il Personalizzato ha le parti dell'Essenziale.
-// - **La griglia** è uno stato della vista, della macchina e non del vault:
-//   l'ultima scelta, con cui si apre ogni disegno dopo. Non entra né nel file
-//   del disegno né in quello delle impostazioni del vault, che a ogni `#`
-//   cambierebbe, e su un vault condiviso cambierebbe la griglia degli altri.
+// - **La griglia**, con le guide intelligenti, è uno stato della vista, della
+//   macchina e non del vault: l'ultima scelta, con cui si apre ogni disegno
+//   dopo. Non entra né nel file del disegno né in quello delle impostazioni
+//   del vault, che a ogni `#` cambierebbe, e su un vault condiviso
+//   cambierebbe la griglia degli altri.
 //
 // L'ultima lettura resta qui: una superficie nuova parte da lì, e la lettura
 // che fa la conferma o la corregge, senza che la barra cambi sotto gli occhi
@@ -21,7 +22,7 @@ import { settings } from "../../host/query";
 import { t } from "../../i18n/strings";
 import { onEvent } from "../../state/kernel";
 import { notify } from "../../ui/notify";
-import { DEFAULT_GRID, validStep, type Grid } from "./tools/grid";
+import { DEFAULT_GRID, validStep, validSteps, type Grid } from "./tools/grid";
 import { CUSTOM_DEFAULT, isLevel, type Level } from "./tools/registry";
 
 /// Il bundle che dichiara il livello.
@@ -121,12 +122,25 @@ export function watchLevel(apply: (level: Level, custom: readonly string[]) => v
   };
 }
 
-/// `value` come griglia, se lo è.
+/// `value` come griglia, se lo è. Ciò che una griglia ricordata prima non
+/// aveva vale come la prima volta: le guide intelligenti accese, i righelli
+/// spenti e le loro guide accese, e in ogni unità il passo di serie. Un
+/// passo ricordato che la griglia non accetta non conta.
 function gridOf(value: unknown): Grid | null {
   if (typeof value !== "object" || value === null) return null;
-  const { shown, snap, step } = value as Record<string, unknown>;
+  const { shown, snap, step, steps, guides, rulers, rulerGuides } = value as Record<string, unknown>;
   if (typeof shown !== "boolean" || typeof snap !== "boolean" || typeof step !== "number" || !validStep(step)) return null;
-  return { shown, snap, step };
+  for (const flag of [guides, rulers, rulerGuides]) if (flag !== undefined && typeof flag !== "boolean") return null;
+  if (steps !== undefined && (typeof steps !== "object" || steps === null)) return null;
+  return {
+    shown,
+    snap,
+    step,
+    steps: validSteps(steps),
+    guides: (guides as boolean | undefined) ?? DEFAULT_GRID.guides,
+    rulers: (rulers as boolean | undefined) ?? DEFAULT_GRID.rulers,
+    rulerGuides: (rulerGuides as boolean | undefined) ?? DEFAULT_GRID.rulerGuides,
+  };
 }
 
 /// Legge la griglia ricordata: quella di serie se non ce n'è una, o se non

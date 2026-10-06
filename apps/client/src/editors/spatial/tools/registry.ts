@@ -68,6 +68,8 @@ export type Feature =
   | "arrange"
   | "layers"
   | "grid"
+  | "guides"
+  | "rulers"
   | "links"
   | "images"
   | "attributes"
@@ -91,6 +93,8 @@ const COMMANDS: readonly FeatureSpec[] = [
   { id: "arrange", level: "standard", label: "draw.feature.arrange" },
   { id: "layers", level: "standard", label: "draw.feature.layers" },
   { id: "grid", level: "standard", label: "draw.feature.grid" },
+  { id: "guides", level: "standard", label: "draw.feature.guides" },
+  { id: "rulers", level: "standard", label: "draw.feature.rulers" },
   { id: "links", level: "standard", label: "draw.feature.links" },
   { id: "images", level: "standard", label: "draw.feature.images" },
   { id: "attributes", level: "expert", label: "draw.feature.attributes" },

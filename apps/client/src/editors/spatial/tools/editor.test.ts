@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { closeContextMenu } from "../../../ui/menu";
 import { decodeInk } from "../ink/codec";
 import { SceneEngine } from "../scene/engine";
 import { doc } from "../scene/test-support";
@@ -1055,7 +1056,7 @@ describe("i livelli, dal livello Standard", () => {
 
 describe("la griglia e la pagina, dal livello Standard", () => {
   /// La griglia con l'aggancio acceso, al passo di partenza.
-  const SNAP = { shown: false, snap: true, step: 20 } as const;
+  const SNAP = { shown: false, snap: true, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true } as const;
   /// Un quadrato pieno senza contorno, fuori dalla griglia, in una pagina
   /// che lo lascia muovere: il riquadro è quello scritto.
   const OFF = doc(`<title>Prova</title>${LAYER}<rect id="oa1a1a1a1" x="13" y="7" width="40" height="40" fill="#000000"/></g>`).replace(
@@ -1111,6 +1112,11 @@ describe("la griglia e la pagina, dal livello Standard", () => {
       ["menuitemradio", "Passo di 20", "true", null],
       ["menuitemradio", "Passo di 50", "false", null],
       ["menuitemradio", "Passo di 100", "false", null],
+      ["menuitemcheckbox", "Guide intelligenti", "true", null],
+      ["menuitemcheckbox", "Mostra i righelli", "false", "Shift+R"],
+      ["menuitemcheckbox", "Mostra le guide", "true", "|"],
+      ["menuitem", "Guide…", null, null],
+      ["menuitem", "Unità: Pixel…", null, null],
       ["menuitem", "Adatta la pagina al disegno", null, null],
     ]);
     expect(entry("Aggancia alla griglia").querySelector(".menu-description")!.textContent).toBe("Tieni premuto Ctrl mentre trascini per posare libero.");
@@ -1131,11 +1137,11 @@ describe("la griglia e la pagina, dal livello Standard", () => {
     expect(entry("Mostra la griglia").getAttribute("aria-checked")).toBe("true");
     entry("Aggancia alla griglia").click();
     expect(spoken()).toBe("Aggancio alla griglia acceso.");
-    expect(editor.grid).toEqual({ shown: true, snap: true, step: 50 });
+    expect(editor.grid).toEqual({ shown: true, snap: true, step: 50, guides: true, steps: {}, rulers: false, rulerGuides: true });
     expect(grids).toEqual([
-      { shown: true, snap: false, step: 20 },
-      { shown: true, snap: false, step: 50 },
-      { shown: true, snap: true, step: 50 },
+      { shown: true, snap: false, step: 20, guides: true, steps: {}, rulers: false, rulerGuides: true },
+      { shown: true, snap: false, step: 50, guides: true, steps: {}, rulers: false, rulerGuides: true },
+      { shown: true, snap: true, step: 50, guides: true, steps: {}, rulers: false, rulerGuides: true },
     ]);
 
     // Sotto lo Standard non si vede e non aggancia, ma resta com'era.
@@ -1150,11 +1156,11 @@ describe("la griglia e la pagina, dal livello Standard", () => {
 
   it("`setGrid` la cambia senza dirlo; un passo fuori dai limiti resta quello di prima, e uno insolito entra nel menu", () => {
     const grids: unknown[] = [];
-    mount(SOURCE, { level: "standard", grid: { shown: true, snap: false, step: 0 }, onGridChange: (grid) => grids.push(grid) });
-    expect(editor.grid).toEqual({ shown: true, snap: false, step: 20 });
-    editor.setGrid({ shown: true, snap: true, step: 25 });
-    editor.setGrid({ shown: false, snap: true, step: 5000 });
-    expect(editor.grid).toEqual({ shown: false, snap: true, step: 25 });
+    mount(SOURCE, { level: "standard", grid: { shown: true, snap: false, step: 0, guides: false, steps: {}, rulers: false, rulerGuides: true }, onGridChange: (grid) => grids.push(grid) });
+    expect(editor.grid).toEqual({ shown: true, snap: false, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true });
+    editor.setGrid({ shown: true, snap: true, step: 25, guides: false, steps: {}, rulers: false, rulerGuides: true });
+    editor.setGrid({ shown: false, snap: true, step: 5000, guides: false, steps: {}, rulers: false, rulerGuides: true });
+    expect(editor.grid).toEqual({ shown: false, snap: true, step: 25, guides: false, steps: {}, rulers: false, rulerGuides: true });
     expect(spoken()).toBe("");
     expect(grids).toEqual([]);
     pageButton().click();
@@ -1177,11 +1183,11 @@ describe("la griglia e la pagina, dal livello Standard", () => {
     expect(spoken()).toBe("Aggancio alla griglia acceso.");
     expect(altGraph("#").defaultPrevented).toBe(true);
     expect(spoken()).toBe("Griglia nascosta.");
-    expect(editor.grid).toEqual({ shown: false, snap: true, step: 20 });
+    expect(editor.grid).toEqual({ shown: false, snap: true, step: 20, guides: true, steps: {}, rulers: false, rulerGuides: true });
     expect(key("#", { ctrlKey: true }).defaultPrevented).toBe(false);
     editor.setLevel("essential");
     expect(key("%", { shiftKey: true }).defaultPrevented).toBe(false);
-    expect(editor.grid).toEqual({ shown: false, snap: true, step: 20 });
+    expect(editor.grid).toEqual({ shown: false, snap: true, step: 20, guides: true, steps: {}, rulers: false, rulerGuides: true });
     // Nel titolo si scrivono.
     editor.setLevel("standard");
     const title = host.querySelector<HTMLInputElement>(".draw-title-input")!;
@@ -1340,6 +1346,552 @@ describe("la griglia e la pagina, dal livello Standard", () => {
     key("?", { shiftKey: true });
     expect(rows()).toContainEqual(["←↑→↓", "Sposta la selezione alla riga seguente della griglia, a cinque righe con Maiusc"]);
     expect(rows()).toContainEqual(["Ctrl+←↑→↓", "Ridimensiona la selezione fino alla riga seguente della griglia, a cinque righe con Maiusc"]);
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
+  });
+});
+
+describe("le guide intelligenti, dal livello Standard", () => {
+  const A = "oa1a1a1a1";
+  const B = "ob2b2b2b2";
+  const C = "oc3c3c3c3";
+  /// Un disegno in una pagina larga, perché i suoi bordi e il suo centro
+  /// restino lontani da ciò che si sposta.
+  const wide = (body: string): string => doc(`<title>Prova</title>${body}`).replace('viewBox="0 0 100 100"', 'viewBox="0 0 400 400"');
+  /// Un quadrato blu da spostare, da (20, 200) a (60, 240), e un rettangolo
+  /// arancione, da (200, 50) a (260, 80).
+  const APART = wide(
+    `${LAYER}<rect id="${A}" x="20" y="200" width="40" height="40" fill="#0072b2"/><rect id="${B}" x="200" y="50" width="60" height="30" fill="#e69f00"/></g>`,
+  );
+  /// Il quadrato blu, e due quadrati in fila a 60 l'uno dall'altro.
+  const ROW = wide(
+    `${LAYER}<rect id="${A}" x="20" y="300" width="40" height="40" fill="#0072b2"/>` +
+      `<rect id="${B}" x="100" y="100" width="40" height="40" fill="#e69f00"/><rect id="${C}" x="200" y="100" width="40" height="40" fill="#009e73"/></g>`,
+  );
+
+  const transformOf = (id: string): string | null => editor.engine.text.match(new RegExp(`id="${id}"[^>]*? transform="([^"]*)"`))?.[1] ?? null;
+  const hover = (x: number, y: number, init: Init = {}): void => {
+    surface().dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 0, clientX: x, clientY: y, timeStamp: (clock += 8), ...init }));
+  };
+  const pageButton = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Pagina e griglia"]')!;
+  const menu = (): HTMLButtonElement[] => {
+    const open = document.querySelectorAll<HTMLElement>(".context-menu");
+    return [...open[open.length - 1]!.querySelectorAll<HTMLButtonElement>("button")];
+  };
+  const labelOf = (entry: HTMLElement): string => entry.querySelector(".menu-label")!.textContent ?? "";
+  const entry = (label: string): HTMLButtonElement => menu().find((one) => labelOf(one) === label)!;
+
+  /// Lo strato sopra con un contesto che registra ciò che disegna, e i
+  /// fotogrammi, che partono quando li si chiede. Va preparato prima di
+  /// montare l'editor.
+  const recording = (): { readonly frame: () => void; readonly texts: () => string[] } => {
+    const calls: Array<readonly [string, ...unknown[]]> = [];
+    const context = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (target, name) => {
+        if (name in target) return target[name];
+        if (name === "measureText") return () => ({ width: 10 });
+        return (...args: unknown[]) => void calls.push([String(name), ...args]);
+      },
+      set: (target, name, value) => {
+        target[name] = value;
+        return true;
+      },
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+    return {
+      frame: () => {
+        for (const callback of frames.splice(0)) callback(0);
+      },
+      // Le scritte dell'ultimo disegno, che comincia pulendo.
+      texts: () =>
+        calls
+          .slice(calls.map(([name]) => name).lastIndexOf("clearRect"))
+          .filter(([name]) => name === "fillText")
+          .map(([, text]) => String(text)),
+    };
+  };
+
+  // Un menu rimasto aperto va chiuso davvero: tolto e basta, terrebbe il
+  // fuoco anche nella prova dopo.
+  afterEach(() => {
+    closeContextMenu();
+    for (const open of document.querySelectorAll(".context-menu")) open.remove();
+  });
+
+  it("spostando, un bordo si ferma in linea con quello di un altro oggetto, e lo si dice; Ctrl o ⌘ lascia libero, e le frecce non agganciano", () => {
+    mount(APART, { level: "standard" });
+    editor.setTool("select");
+    // Il bordo in alto arriva a 53, a 3 da quello del rettangolo: ci va sopra.
+    drag([[40, 220], [41, 150], [43, 73]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 3 -150)");
+    expect(spoken()).toBe("1 oggetto spostato. Agganciato: il bordo superiore in linea con quello di Rettangolo, Arancione.");
+    editor.undo();
+    drag([[40, 220], [41, 150], [43, 73]], { ctrlKey: true });
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 3 -147)");
+    expect(spoken()).toBe("1 oggetto spostato.");
+    key("ArrowUp");
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 3 -148)");
+  });
+
+  it("spostando, si ferma alla distanza che c'è fra due oggetti della fila, e mentre si trascina la mostra", () => {
+    const layer = recording();
+    mount(ROW, { level: "standard" });
+    editor.setTool("select");
+    const target = surface();
+    target.dispatchEvent(pointer("pointerdown", { ...MOUSE, button: 0, buttons: 1, pressure: 0.5, clientX: 40, clientY: 320, timeStamp: (clock += 8) }));
+    target.dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 1, pressure: 0.5, clientX: 323, clientY: 122, timeStamp: (clock += 8) }));
+    layer.frame();
+    // Le due distanze uguali; quella dal quadrato in linea non si ripete.
+    expect(layer.texts()).toEqual(["60", "60"]);
+    target.dispatchEvent(pointer("pointerup", { ...MOUSE, button: 0, buttons: 0, pressure: 0, clientX: 323, clientY: 122, timeStamp: (clock += 8) }));
+    layer.frame();
+    expect(layer.texts()).toEqual([]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 280 -200)");
+    expect(spoken()).toBe("1 oggetto spostato. Agganciato: a distanze uguali in orizzontale, 60; il bordo superiore in linea con quello di Rettangolo, Verde.");
+  });
+
+  it("con la griglia vince il più vicino fra la riga e il bersaglio", () => {
+    mount(APART, { level: "standard", grid: { shown: false, snap: true, step: 20, guides: true, steps: {}, rulers: false, rulerGuides: true } });
+    editor.setTool("select");
+    // In alto a 53: il bordo del rettangolo, a 50, è più vicino della riga a 60.
+    drag([[40, 220], [41, 150], [43, 73]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 0 -150)");
+    editor.undo();
+    // A 56 la riga è più vicina.
+    drag([[40, 220], [41, 150], [43, 76]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 0 -140)");
+  });
+
+  it("si allineano agli oggetti dei livelli bloccati, non a quelli dei livelli nascosti", () => {
+    mount(
+      wide(
+        `<g id="l1" fub:layer="Sfondo" fub:locked="true"><rect id="${B}" x="200" y="50" width="60" height="30" fill="#e69f00"/></g>` +
+          `<g id="l2" fub:layer="Note" display="none"><rect x="200" y="55" width="60" height="30" fill="#000000"/></g>` +
+          `<g id="l3" fub:layer="Disegno"><rect id="${A}" x="20" y="200" width="40" height="40" fill="#0072b2"/></g>`,
+      ),
+      { level: "standard" },
+    );
+    editor.setTool("select");
+    drag([[40, 220], [41, 150], [43, 73]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 3 -150)");
+  });
+
+  it("si allineano a ciò che si vede nella vista", () => {
+    mount(
+      wide(`${LAYER}<rect id="${A}" x="20" y="100" width="40" height="40" fill="#0072b2"/><rect id="${B}" x="200" y="60" width="40" height="40" fill="#e69f00"/></g>`),
+      { level: "standard" },
+    );
+    editor.setTool("select");
+    size(150, 150);
+    drag([[40, 120], [40, 100], [40, 83]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 0 -37)");
+    editor.undo();
+    size(300, 300);
+    drag([[40, 120], [40, 100], [40, 83]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 0 -40)");
+  });
+
+  it("ridimensionando, il bordo tirato si ferma in linea con un altro oggetto", () => {
+    mount(
+      wide(`${LAYER}<rect id="${A}" x="100" y="100" width="100" height="50" fill="#000000"/><rect id="${B}" x="236" y="20" width="20" height="20" fill="#e69f00"/></g>`),
+      { level: "standard" },
+    );
+    editor.setTool("select");
+    editor.select([A]);
+    // Il lato destro, preso a 204, arriva a 232: il bordo dell'altro è a 236.
+    drag([[204, 125], [220, 125], [236, 125]]);
+    expect(transformOf(A)).toBe("matrix(1.36 0 0 1 -36 0)");
+    expect(spoken()).toBe("Misure: 136 × 50. Agganciato: il bordo destro in linea con il bordo sinistro di Rettangolo, Arancione.");
+    editor.undo();
+    drag([[204, 125], [220, 125], [236, 125]], { ctrlKey: true });
+    expect(transformOf(A)).toBe("matrix(1.32 0 0 1 -32 0)");
+  });
+
+  it("disegnando una forma, il punto tirato si ferma in linea con gli oggetti", () => {
+    mount(APART, { level: "standard" });
+    editor.setTool("rect");
+    drag([[103, 303], [150, 320], [197, 348]]);
+    expect(editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="103" y="303" width="97" height="45" fill="none"/);
+    expect(spoken()).toBe("Rettangolo aggiunto. Il disegno ha 3 oggetti. Agganciato: il punto in linea con il bordo sinistro di Rettangolo, Arancione.");
+  });
+
+  it("modificando i nodi, il nodo trascinato si ferma in linea con gli altri nodi del tracciato", () => {
+    const P = "op3p3p3p3";
+    mount(wide(`${LAYER}<path id="${P}" d="M10 10 L150 10 L150 150" fill="none" stroke="#000000" stroke-width="2"/></g>`), { level: "expert" });
+    editor.select([P]);
+    editor.focus();
+    key("n");
+    drag([[150, 150], [100, 150], [13, 153]]);
+    expect(editor.engine.text).toContain('d="M10 10 L150 10 L10 153"');
+    expect(spoken()).toBe("Nodo spostato: x 10, y 153. Agganciato: il punto in linea con un nodo.");
+  });
+
+  it("con la penna di Bézier, il nodo nuovo si ferma in linea con quelli già posati e con la pagina", () => {
+    mount(doc(`<title>Prova</title>${LAYER}</g>`), { level: "expert" });
+    editor.focus();
+    key("b");
+    drag([[10, 10]]);
+    expect(spoken()).toBe("Nodo 1, spigolo: x 10, y 10.");
+    drag([[52, 12]]);
+    expect(spoken()).toBe("Nodo 2, spigolo: x 50, y 10. Agganciato: il punto in linea con il centro orizzontale della pagina; il punto in linea con un nodo.");
+    drag([[73, 12]], { ctrlKey: true });
+    expect(spoken()).toBe("Nodo 3, spigolo: x 73, y 12.");
+  });
+
+  it("«Pagina e griglia» le spegne e le riaccende, e chi monta l'editor lo sa", () => {
+    const grids: unknown[] = [];
+    mount(APART, { level: "standard", onGridChange: (grid) => grids.push(grid) });
+    pageButton().click();
+    const item = entry("Guide intelligenti");
+    expect(item.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(item.getAttribute("aria-checked")).toBe("true");
+    expect(item.querySelector(".menu-description")!.textContent).toBe(
+      "Allinea ai bordi e ai centri degli altri oggetti e della pagina. Tieni premuto Ctrl mentre trascini per posare libero.",
+    );
+    item.click();
+    expect(spoken()).toBe("Guide intelligenti spente.");
+    expect(editor.grid).toEqual({ shown: false, snap: false, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true });
+    expect(grids).toEqual([{ shown: false, snap: false, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true }]);
+    editor.setTool("select");
+    drag([[40, 220], [41, 150], [43, 73]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 3 -147)");
+    pageButton().click();
+    entry("Guide intelligenti").click();
+    expect(spoken()).toBe("Guide intelligenti accese.");
+    expect(grids).toHaveLength(2);
+  });
+
+  it("nel Personalizzato ci sono anche senza la griglia, sole nel menu; all'Essenziale no", () => {
+    mount(APART, { level: "custom", custom: ["pen", "eraser", "rect", "ellipse", "line", "arrow", "guides"] });
+    expect(pageButton().hidden).toBe(false);
+    pageButton().click();
+    expect(menu().map(labelOf)).toEqual(["Guide intelligenti"]);
+    editor.setLevel("essential");
+    expect(pageButton().hidden).toBe(true);
+    editor.setTool("select");
+    drag([[40, 220], [41, 150], [43, 73]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 3 -147)");
+  });
+
+  it("con Alt e una selezione, misurano le distanze dall'oggetto sotto il puntatore, o dalla pagina", () => {
+    const layer = recording();
+    mount(APART, { level: "standard" });
+    editor.setTool("select");
+    hover(230, 65, { altKey: true });
+    layer.frame();
+    expect(layer.texts(), "senza selezione niente").toEqual([]);
+    editor.select([A]);
+    hover(230, 65, { altKey: true });
+    layer.frame();
+    expect(layer.texts()).toEqual(["140", "120"]);
+    // Fuori dagli oggetti, dalla pagina.
+    hover(300, 300, { altKey: true });
+    layer.frame();
+    expect(layer.texts()).toEqual(["20", "340", "200", "160"]);
+    // Lasciato Alt, le misure se ne vanno.
+    surface().dispatchEvent(new KeyboardEvent("keyup", { key: "Alt", bubbles: true }));
+    layer.frame();
+    expect(layer.texts()).toEqual([]);
+    expect(changes).toEqual([]);
+  });
+
+  it("«?» elenca i loro tasti", async () => {
+    mount(SOURCE, { level: "standard" });
+    key("?", { shiftKey: true });
+    const rows = [...dialog().querySelectorAll("tr")].map((row) => [row.querySelector("th")!.textContent, row.querySelector("td")!.textContent]);
+    expect([...dialog().querySelectorAll("caption")].map((caption) => caption.textContent)).toContain("Guide intelligenti");
+    expect(rows).toContainEqual(["Ctrl", "Tenuto mentre si trascina: posa libero, senza agganciarsi agli altri oggetti"]);
+    expect(rows).toContainEqual(["Alt", "Tenuto con una selezione: le distanze dall’oggetto sotto il puntatore, o dalla pagina"]);
+    expect(formatIssues(checkAccessibility(dialog()))).toBe("");
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
+    // La finestra chiusa rende il fuoco dopo.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+});
+
+describe("i righelli e le guide del documento, dal livello Standard", () => {
+  const A = "oa1a1a1a1";
+  const B = "ob2b2b2b2";
+  /// Un disegno in una pagina larga, con gli attributi `root` sulla radice:
+  /// un quadrato blu da (20, 200) a (60, 240) e un rettangolo arancione da
+  /// (200, 50) a (260, 80), lontani dalle guide delle prove.
+  const sheet = (root = ""): string =>
+    doc(`<title>Prova</title>${LAYER}<rect id="${A}" x="20" y="200" width="40" height="40" fill="#0072b2"/><rect id="${B}" x="200" y="50" width="60" height="30" fill="#e69f00"/></g>`).replace(
+      'viewBox="0 0 100 100"',
+      `viewBox="0 0 400 400"${root}`,
+    );
+
+  const stage = (): HTMLElement => host.querySelector<HTMLElement>(".draw-stage")!;
+  const rulers = (): SVGSVGElement => host.querySelector<SVGSVGElement>(".draw-rulers")!;
+  const corner = (): string => rulers().querySelector('[data-part="unit"]')!.textContent ?? "";
+  const guidesOf = (): string | null => editor.engine.text.match(/fub:guides="([^"]*)"/)?.[1] ?? null;
+  const transformOf = (id: string): string | null => editor.engine.text.match(new RegExp(`id="${id}"[^>]*? transform="([^"]*)"`))?.[1] ?? null;
+  const hover = (x: number, y: number): void => {
+    surface().dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 0, clientX: x, clientY: y, timeStamp: (clock += 8) }));
+  };
+  const shift = (name: string): KeyboardEvent => key(name, { shiftKey: true });
+  const pageButton = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Pagina e griglia"]')!;
+  const menu = (): HTMLButtonElement[] => {
+    const open = document.querySelectorAll<HTMLElement>(".context-menu");
+    return [...open[open.length - 1]!.querySelectorAll<HTMLButtonElement>("button")];
+  };
+  const labelOf = (entry: HTMLElement): string => entry.querySelector(".menu-label")!.textContent ?? "";
+  const entry = (label: string): HTMLButtonElement => menu().find((one) => labelOf(one) === label)!;
+  const rightClick = (x: number, y: number): MouseEvent => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y });
+    surface().dispatchEvent(event);
+    return event;
+  };
+  /// Monta il disegno al livello Standard, col foglio di 400 per 300 e i
+  /// righelli accesi: la camera resta l'identità, e i punti dello schermo
+  /// sono quelli della scena.
+  const withRulers = (source: string, options: DrawEditorOptions = {}): void => {
+    mount(source, { level: "standard", ...options });
+    size(400, 300);
+    shift("R");
+  };
+
+  // Un menu rimasto aperto va chiuso davvero: tolto e basta, terrebbe il
+  // fuoco anche nella prova dopo.
+  afterEach(() => {
+    closeContextMenu();
+    for (const open of document.querySelectorAll(".context-menu")) open.remove();
+  });
+
+  it("Maiusc+R mostra e nasconde i righelli, «|» le guide; l'Essenziale non li ha, e chi monta l'editor lo sa", () => {
+    const grids: unknown[] = [];
+    mount(sheet(), { onGridChange: (grid) => grids.push(grid) });
+    size(400, 300);
+    shift("R");
+    expect(editor.grid.rulers).toBe(false);
+    expect(rulers().style.display).toBe("none");
+
+    editor.setLevel("standard");
+    expect(shift("R").defaultPrevented).toBe(true);
+    expect(spoken()).toBe("Righelli visibili.");
+    expect(editor.grid.rulers).toBe(true);
+    expect(stage().hasAttribute("data-rulers")).toBe(true);
+    expect(rulers().style.display).toBe("");
+    expect(rulers().getAttribute("aria-hidden")).toBe("true");
+    expect(corner()).toBe("px");
+    // Un numero ogni cento pixel; lo zero sta sotto l'angolo.
+    const labels = [...rulers().querySelectorAll('[data-ruler="x"] [data-part="labels"] text')].map((text) => text.textContent);
+    expect(labels).toContain("100");
+    expect(labels).not.toContain("0");
+    expect(formatIssues(checkAccessibility(host))).toBe("");
+
+    key("|");
+    expect(spoken()).toBe("Guide nascoste.");
+    expect(editor.grid.rulerGuides).toBe(false);
+    shift("R");
+    expect(spoken()).toBe("Righelli nascosti.");
+    expect(stage().hasAttribute("data-rulers")).toBe(false);
+    expect(rulers().style.display).toBe("none");
+    expect(grids).toEqual([
+      expect.objectContaining({ rulers: true, rulerGuides: true }),
+      expect.objectContaining({ rulers: true, rulerGuides: false }),
+      expect.objectContaining({ rulers: false, rulerGuides: false }),
+    ]);
+  });
+
+  it("una guida si tira da un righello, con qualunque strumento: orizzontale da quello in alto, verticale da quello a sinistra, un passo di annulla ciascuna", () => {
+    // Due gesti di fila, ma non così vicini da fondersi in un passo.
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    withRulers(sheet());
+    editor.setTool("pen");
+    drag([[100, 10], [100, 60], [100, 120]]);
+    expect(guidesOf()).toBe("y 120");
+    expect(spoken()).toBe("Guida orizzontale aggiunta a 120.");
+    now.mockReturnValue(MERGE_MS + 1);
+    drag([[10, 100], [60, 100], [150.4, 100]]);
+    expect(guidesOf()).toBe("y 120; x 150.4");
+    expect(spoken()).toBe("Guida verticale aggiunta a 150,4.");
+    // La penna non ha disegnato niente.
+    expect(editor.engine.text).not.toContain('fub:tool="pen"');
+    editor.undo();
+    expect(guidesOf()).toBe("y 120");
+    editor.undo();
+    expect(guidesOf()).toBeNull();
+    // Rilasciata sopra un righello, o senza averla mossa, non c'è.
+    drag([[100, 10], [100, 60], [100, 12]]);
+    drag([[100, 10], [100, 10]]);
+    expect(guidesOf()).toBeNull();
+    // Dall'angolo non se ne tira nessuna.
+    drag([[10, 10], [100, 100]]);
+    expect(guidesOf()).toBeNull();
+  });
+
+  it("si aggancia alla griglia e agli oggetti, finché Ctrl o ⌘ non è tenuto", () => {
+    withRulers(sheet(), { grid: { shown: false, snap: true, step: 20, guides: true, steps: {}, rulers: false, rulerGuides: true } });
+    drag([[10, 100], [50, 100], [93, 100]]);
+    expect(guidesOf()).toBe("x 100");
+    editor.undo();
+    drag([[10, 100], [50, 100], [93, 100]], { ctrlKey: true });
+    expect(guidesOf()).toBe("x 93");
+    editor.undo();
+    // Il bordo destro del quadrato, a 60, è più vicino della riga a 80.
+    drag([[10, 100], [50, 100], [63, 100]]);
+    expect(guidesOf()).toBe("x 60");
+  });
+
+  it("con Selezione una guida si sposta e, rilasciata su un righello, se ne va; una bloccata si attraversa", () => {
+    withRulers(sheet(' fub:guides="x 200; y 150 locked"'));
+    editor.setTool("select");
+    hover(201, 280);
+    expect(surface().dataset.grip).toBe("ew");
+    hover(300, 151);
+    expect(surface().dataset.grip).toBeUndefined();
+    hover(100, 10);
+    expect(surface().dataset.ruler).toBe("top");
+    hover(10, 10);
+    expect(surface().dataset.ruler).toBe("corner");
+
+    drag([[201, 280], [230, 280], [251, 280]]);
+    expect(guidesOf()).toBe("x 250; y 150 locked");
+    expect(spoken()).toBe("Guida verticale spostata a 250.");
+    expect(editor.selection).toEqual([]);
+    // Sulla guida bloccata il gesto è della selezione: un riquadro sul vuoto.
+    drag([[300, 151], [330, 170], [390, 290]]);
+    expect(guidesOf()).toBe("x 250; y 150 locked");
+    drag([[250, 280], [100, 280], [10, 280]]);
+    expect(guidesOf()).toBe("y 150 locked");
+    expect(spoken()).toBe("Guida verticale eliminata.");
+    editor.undo();
+    expect(guidesOf()).toBe("x 250; y 150 locked");
+  });
+
+  it("gli oggetti si agganciano alle guide finché si vedono, e lo si dice", () => {
+    withRulers(sheet(' fub:guides="x 100"'));
+    editor.setTool("select");
+    // Il bordo destro arriva a 97, a 3 dalla guida: ci va sopra. Il bordo in
+    // alto resta sul centro della pagina, dov'era.
+    drag([[40, 220], [60, 220], [77, 220]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 40 0)");
+    expect(spoken()).toBe("1 oggetto spostato. Agganciato: il bordo destro in linea con una guida; il bordo superiore in linea con il centro verticale della pagina.");
+    editor.undo();
+    key("|");
+    drag([[40, 220], [60, 220], [77, 220]]);
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 37 0)");
+    expect(spoken()).toBe("1 oggetto spostato. Agganciato: il bordo superiore in linea con il centro verticale della pagina.");
+  });
+
+  it("il tasto destro su una guida apre il suo menu, anche per una bloccata; sull'angolo, quello dei righelli", () => {
+    withRulers(sheet(' fub:guides="x 200; y 150 locked"'));
+    expect(rightClick(300, 280).defaultPrevented).toBe(false);
+    expect(document.querySelector(".context-menu")).toBeNull();
+
+    expect(rightClick(202, 280).defaultPrevented).toBe(true);
+    expect(menu().map(labelOf)).toEqual(["Blocca la guida", "Elimina la guida", "Guide…", "Blocca tutte le guide", "Elimina tutte le guide"]);
+    entry("Blocca la guida").click();
+    expect(guidesOf()).toBe("x 200 locked; y 150 locked");
+    expect(spoken()).toBe("Guida bloccata.");
+    rightClick(300, 151);
+    expect(menu().map(labelOf)).toEqual(["Sblocca la guida", "Elimina la guida", "Guide…", "Sblocca tutte le guide", "Elimina tutte le guide"]);
+    entry("Sblocca tutte le guide").click();
+    expect(guidesOf()).toBe("x 200; y 150");
+    expect(spoken()).toBe("Guide sbloccate.");
+
+    surface().dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 10 }));
+    expect(menu().map((one) => [labelOf(one), one.getAttribute("aria-checked")])).toEqual([
+      ["Pixel", "true"],
+      ["Millimetri", "false"],
+      ["Centimetri", "false"],
+      ["Pollici", "false"],
+      ["Punti", "false"],
+      ["Mostra le guide", "true"],
+      ["Guide…", null],
+      ["Blocca tutte le guide", null],
+      ["Elimina tutte le guide", null],
+      ["Nascondi i righelli", null],
+    ]);
+    entry("Elimina tutte le guide").click();
+    expect(guidesOf()).toBeNull();
+    expect(spoken()).toBe("2 guide eliminate.");
+    rightClick(100, 10);
+    entry("Nascondi i righelli").click();
+    expect(editor.grid.rulers).toBe(false);
+  });
+
+  it("l'unità del documento si sceglie dall'angolo dei righelli, in un passo che si annulla, e il disegno non cambia", () => {
+    withRulers(sheet());
+    const before = editor.engine.text;
+    surface().dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 10, clientY: 10 }));
+    entry("Millimetri").click();
+    expect(spoken()).toBe("Il documento ora misura in millimetri.");
+    expect(editor.engine.text).toBe(before.replace('viewBox="0 0 400 400"', 'viewBox="0 0 400 400" fub:units="mm"'));
+    expect(corner()).toBe("mm");
+    pageButton().click();
+    expect(entry("Unità: Millimetri…")).toBeDefined();
+    closeContextMenu();
+    editor.undo();
+    expect(editor.engine.text).toBe(before);
+    expect(corner()).toBe("px");
+  });
+
+  it("nell'unità del documento: il passo della griglia, le misure dette e i campi; il passo di ogni unità si ricorda", async () => {
+    mount(sheet(' fub:units="mm"'), { level: "standard" });
+    size(400, 300);
+    pageButton().click();
+    expect(menu().filter((one) => one.getAttribute("role") === "menuitemradio").map((one) => [labelOf(one), one.getAttribute("aria-checked")])).toEqual([
+      ["Passo di 1 mm", "false"],
+      ["Passo di 2 mm", "false"],
+      ["Passo di 5 mm", "true"],
+      ["Passo di 10 mm", "false"],
+      ["Passo di 20 mm", "false"],
+    ]);
+    entry("Passo di 10 mm").click();
+    expect(spoken()).toBe("Passo della griglia: 10 millimetri.");
+    expect(editor.grid.step).toBe(20);
+    expect(editor.grid.steps.mm).toBeCloseTo(37.795, 3);
+
+    editor.select([A]);
+    editor.focus();
+    key("Enter");
+    expect([...dialog().querySelectorAll(".palette-label")].map((label) => label.textContent)).toEqual(["X (mm)", "Y (mm)", "Larghezza (mm)", "Altezza (mm)"]);
+    expect(["x", "y", "w", "h"].map((name) => field(name).value)).toEqual(["5.292", "52.917", "10.583", "10.583"]);
+    field("w").value = "20";
+    await submit();
+    expect(spoken()).toBe("Misure: 20 millimetri × 10,6 millimetri.");
+    expect(transformOf(A)).toBe("matrix(1.8898 0 0 1 -17.795 0)");
+  });
+
+  it("«Guide…» le scrive coi numeri, in un passo, e un doppio clic su una guida apre la sua riga", async () => {
+    withRulers(sheet(' fub:guides="x 200"'));
+    pageButton().click();
+    entry("Guide…").click();
+    expect(dialog().querySelector("h2")!.textContent).toBe("Guide");
+    const buttons = (): HTMLButtonElement[] => [...dialog().querySelectorAll<HTMLButtonElement>(".draw-guides-tools button")];
+    buttons().find((one) => one.textContent === "Aggiungi un’orizzontale")!.click();
+    const positions = (): HTMLInputElement[] => [...dialog().querySelectorAll<HTMLInputElement>('input[type="number"]')];
+    // Al centro di ciò che si vede, fuori dai righelli.
+    expect(positions().map((input) => input.value)).toEqual(["200", "162"]);
+    positions()[1]!.value = "75.5";
+    await submit();
+    expect(guidesOf()).toBe("x 200; y 75.5");
+    expect(spoken()).toBe("Guide aggiornate.");
+    editor.undo();
+    expect(guidesOf()).toBe("x 200");
+
+    editor.setTool("select");
+    drag([[200, 280], [200, 280]]);
+    drag([[200, 280], [200, 280]]);
+    expect(dialog().querySelector("h2")!.textContent).toBe("Guide");
+    expect(document.activeElement).toBe(positions()[0]);
+    dialog().querySelector<HTMLButtonElement>(".palette-actions button:not(.primary)")!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(guidesOf()).toBe("x 200");
+  });
+
+  it("i tasti dei righelli stanno nell'elenco dei tasti", () => {
+    mount(sheet(), { level: "standard" });
+    shift("?");
+    const table = [...dialog().querySelectorAll("table")].find((one) => one.querySelector("caption")!.textContent === "Righelli e guide")!;
+    expect([...table.querySelectorAll("tr")].map((row) => [row.querySelector("th")!.textContent, row.querySelector("td")!.textContent])).toEqual([
+      ["Shift+R", "Mostra o nasconde i righelli"],
+      ["|", "Mostra o nasconde le guide"],
+      ["Ctrl", "Tenuto mentre si tira una guida: posa libero, senza agganciarsi"],
+    ]);
     dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
   });
 });
@@ -1507,7 +2059,7 @@ describe("il testo, dal livello Standard", () => {
   });
 
   it("Spazio scrive dov'è il cursore, e con l'aggancio la linea di base va sulla griglia", () => {
-    mount(EMPTY, { level: "standard", grid: { shown: false, snap: true, step: 20 } });
+    mount(EMPTY, { level: "standard", grid: { shown: false, snap: true, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true } });
     size(200, 100);
     editor.setTool("text");
     surface().focus();
@@ -1924,6 +2476,8 @@ describe("da tastiera", () => {
       "Disponi · dal livello Standard",
       "Testo · dal livello Standard",
       "Griglia · dal livello Standard",
+      "Guide intelligenti · dal livello Standard",
+      "Righelli e guide · dal livello Standard",
       "Strumenti · dal livello Esperto",
       "Disponi · dal livello Esperto",
       "Nodi · dal livello Esperto",
@@ -1934,6 +2488,10 @@ describe("da tastiera", () => {
     expect(tables[0]!.rows).toEqual([["H", "Evidenziatore"], ["T", "Testo"]]);
     expect(tables[1]!.rows).toContainEqual(["Ctrl+D", "Duplica"]);
     expect(tables[3]!.rows).toContainEqual(["#", "Mostra o nasconde la griglia"]);
+    expect(tables[4]!.rows).toEqual([
+      ["Ctrl", "Tenuto mentre si trascina: posa libero, senza agganciarsi agli altri oggetti"],
+      ["Alt", "Tenuto con una selezione: le distanze dall’oggetto sotto il puntatore, o dalla pagina"],
+    ]);
     expect(formatIssues(checkAccessibility(dialog()))).toBe("");
 
     // Ciò che è elencato non si può fare: il livello resta l'Essenziale.
@@ -2031,6 +2589,252 @@ describe("da tastiera", () => {
     key("Tab");
     // Nello stesso gestore del tasto: nessun fotogramma in mezzo.
     expect(host.querySelector(".draw-preview g")!.getAttribute("transform")).toBe("matrix(1 0 0 1 -455 -455)");
+  });
+});
+
+describe("la cornice di trasformazione", () => {
+  const A = "oa1a1a1a1";
+  const B = "ob2b2b2b2";
+  const G = "og1g1g1g1";
+  /// Un rettangolo pieno senza contorno, da (100, 100) a (200, 150). La
+  /// cornice gli sta a 4 px: l'angolo in basso a destra è (204, 154), il lato
+  /// destro (204, 125), la maniglia della rotazione (150, 72).
+  const RECT = `<rect id="${A}" x="100" y="100" width="100" height="50" fill="#000000"/>`;
+  const ONE = doc(`${LAYER}${RECT}</g>`);
+  /// Lo stesso riquadro, in due metà raccolte in un gruppo.
+  const GROUP = doc(
+    `${LAYER}<g id="${G}"><rect id="${A}" x="100" y="100" width="50" height="50" fill="#000000"/>` +
+      `<rect id="${B}" x="150" y="100" width="50" height="50" fill="#000000"/></g></g>`,
+  );
+  /// Due oggetti diversi: il loro riquadro comune, da (30, 30) a (62, 70),
+  /// cambia forma quando ruotano, e ruotando restano nella pagina.
+  const TWO = doc(
+    `${LAYER}<rect id="${A}" x="30" y="30" width="20" height="10" fill="#000000"/>` +
+      `<rect id="${B}" x="55" y="45" width="7" height="25" fill="#000000"/></g>`,
+  );
+
+  const transformOf = (id: string): string | null => editor.engine.text.match(new RegExp(`id="${id}"[^>]*? transform="([^"]*)"`))?.[1] ?? null;
+  const matrixOf = (id: string): number[] => transformOf(id)!.match(/^matrix\((.*)\)$/)![1]!.split(" ").map(Number);
+  const hover = (x: number, y: number): void => {
+    surface().dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 0, clientX: x, clientY: y, timeStamp: (clock += 8) }));
+  };
+  const selecting = (source: string, keys: readonly string[], options: DrawEditorOptions = {}): void => {
+    mount(source, options);
+    editor.setTool("select");
+    editor.select(keys);
+  };
+
+  it("un angolo tira due bordi e tiene fermo l'opposto; le misure si dicono, e il passo si annulla", () => {
+    selecting(ONE, [A]);
+    drag([[204, 154], [230, 170], [254, 179]]);
+    expect(transformOf(A)).toBe("matrix(1.5 0 0 1.5 -50 -50)");
+    expect(spoken()).toBe("Misure: 150 × 75.");
+    expect(editor.selection).toEqual([A]);
+    editor.undo();
+    expect(editor.engine.text).toBe(ONE);
+    expect(spoken()).toBe("Annullato: Ridimensionamento.");
+  });
+
+  it("un lato tira un bordo solo; con Alt il centro resta fermo", () => {
+    selecting(ONE, [A]);
+    drag([[204, 125], [230, 140], [254, 140]]);
+    expect(transformOf(A)).toBe("matrix(1.5 0 0 1 -50 0)");
+    editor.undo();
+    drag([[204, 125], [214, 125], [224, 125]], { altKey: true });
+    expect(transformOf(A)).toBe("matrix(1.4 0 0 1 -60 0)");
+    expect(spoken()).toBe("Misure: 140 × 50.");
+  });
+
+  it("con Maiusc un angolo tiene le proporzioni", () => {
+    selecting(ONE, [A]);
+    drag([[204, 154], [230, 154], [254, 154]], { shiftKey: true });
+    expect(transformOf(A)).toBe("matrix(1.4 0 0 1.4 -40 -40)");
+  });
+
+  it("un gruppo tiene le proporzioni da sé, e Maiusc lo lascia libero", () => {
+    selecting(GROUP, [G]);
+    drag([[204, 154], [230, 154], [254, 154]]);
+    expect(transformOf(G)).toBe("matrix(1.4 0 0 1.4 -40 -40)");
+    editor.undo();
+    drag([[204, 154], [230, 154], [254, 154]], { shiftKey: true });
+    expect(transformOf(G)).toBe("matrix(1.5 0 0 1 -50 0)");
+    expect(editor.selection).toEqual([G]);
+  });
+
+  it("più oggetti si ridimensionano insieme, nel loro riquadro comune", () => {
+    const PAIR = doc(
+      `${LAYER}<rect id="${A}" x="100" y="100" width="50" height="20" fill="#000000"/>` +
+        `<rect id="${B}" x="160" y="120" width="40" height="30" fill="#000000"/></g>`,
+    );
+    selecting(PAIR, [A, B]);
+    drag([[204, 154], [230, 170], [254, 179]]);
+    expect(transformOf(A)).toBe("matrix(1.5 0 0 1.5 -50 -50)");
+    expect(transformOf(B)).toBe("matrix(1.5 0 0 1.5 -50 -50)");
+    expect(spoken()).toBe("Misure: 150 × 75.");
+    expect(editor.selection).toEqual([A, B]);
+  });
+
+  it("con la griglia il bordo va sulla riga, e Ctrl o ⌘ lo lascia libero", () => {
+    selecting(ONE, [A], { level: "standard", grid: { shown: false, snap: true, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true } });
+    drag([[204, 125], [220, 125], [237, 125]]);
+    expect(transformOf(A)).toBe("matrix(1.4 0 0 1 -40 0)");
+    editor.undo();
+    drag([[204, 125], [220, 125], [237, 125]], { ctrlKey: true });
+    expect(transformOf(A)).toBe("matrix(1.33 0 0 1 -33 0)");
+  });
+
+  it("una linea dritta ha solo le maniglie lungo di sé, e si allunga col suo contorno", () => {
+    const LINE = doc(`${LAYER}<line id="${A}" x1="100" y1="100" x2="200" y2="100" stroke="#000000" stroke-width="2"/></g>`);
+    selecting(LINE, [A]);
+    // Il contorno arriva a 201, la cornice 4 px più in là.
+    hover(205, 100);
+    expect(surface().dataset.grip).toBe("ew");
+    hover(150, 105);
+    expect(surface().dataset.grip).toBeUndefined();
+    drag([[205, 100], [230, 100], [256, 100]]);
+    expect(transformOf(A)).toBe("matrix(1.5 0 0 1 -49.5 0)");
+  });
+
+  it("un oggetto ruotato si ridimensiona lungo i suoi assi, e le maniglie lo seguono", () => {
+    const TURNED = doc(`${LAYER}<rect id="${A}" x="100" y="100" width="100" height="50" fill="#000000" transform="rotate(90 150 125)"/></g>`);
+    selecting(TURNED, [A]);
+    // Ruotato di 90° attorno al centro, il lato destro guarda in basso.
+    hover(150, 179);
+    expect(surface().dataset.grip).toBe("ns");
+    drag([[150, 179], [150, 200], [150, 229]]);
+    expect(transformOf(A)).toBe("matrix(0 1.5 -1 0 275 -75)");
+    expect(spoken()).toBe("Misure: 150 × 50.");
+  });
+
+  it("la maniglia in alto ruota attorno al centro, e si ferma da sola sugli angoli retti", () => {
+    selecting(ONE, [A]);
+    drag([[150, 72], [180, 80], [203, 125]]);
+    expect(transformOf(A)).toBe("matrix(0 1 -1 0 275 -25)");
+    expect(spoken()).toBe("Rotazione di 90° in senso orario.");
+    editor.undo();
+    expect(spoken()).toBe("Annullato: Rotazione.");
+    // Poco più di un grado prima dell'angolo retto: la calamita lo prende,
+    // Ctrl o ⌘ la spegne.
+    drag([[150, 72], [180, 80], [203, 124]]);
+    expect(transformOf(A)).toBe("matrix(0 1 -1 0 275 -25)");
+    editor.undo();
+    drag([[150, 72], [180, 80], [203, 124]], { ctrlKey: true });
+    expect(spoken()).toBe("Rotazione di 88,9° in senso orario.");
+    editor.undo();
+    drag([[150, 72], [120, 80], [97, 125]]);
+    expect(transformOf(A)).toBe("matrix(0 -1 1 0 25 275)");
+    expect(spoken()).toBe("Rotazione di 90° in senso antiorario.");
+  });
+
+  it("con Maiusc la rotazione va a passi di 15°", () => {
+    selecting(ONE, [A]);
+    // 20° dalla maniglia: il passo più vicino è 15°.
+    drag([[150, 72], [160, 74], [168, 75]], { shiftKey: true });
+    expect(spoken()).toBe("Rotazione di 15° in senso orario.");
+    const [a, b] = matrixOf(A);
+    expect(a).toBeCloseTo(Math.cos(Math.PI / 12), 3);
+    expect(b).toBeCloseTo(Math.sin(Math.PI / 12), 3);
+  });
+
+  it("[ e ] ruotano la selezione di 15°, con Maiusc di 90°, anche con AltGr; senza selezione il tasto resta a chi lo aveva", () => {
+    mount(ONE);
+    expect(key("]").defaultPrevented).toBe(false);
+    editor.select([A]);
+    expect(key("]").defaultPrevented).toBe(true);
+    expect(spoken()).toBe("Rotazione di 15° in senso orario.");
+    const [a, b] = matrixOf(A);
+    expect(a).toBeCloseTo(Math.cos(Math.PI / 12), 3);
+    expect(b).toBeCloseTo(Math.sin(Math.PI / 12), 3);
+    key("}", { shiftKey: true });
+    expect(spoken()).toBe("Rotazione di 90° in senso orario.");
+    key("{", { shiftKey: true });
+    key("[");
+    expect(spoken()).toBe("Rotazione di 15° in senso antiorario.");
+    // Su una tastiera italiana [ è AltGr+è, che arriva come Ctrl e Alt.
+    const event = new KeyboardEvent("keydown", { key: "[", ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
+    Object.defineProperty(event, "getModifierState", { value: (state: string) => state === "AltGraph" });
+    surface().dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(spoken()).toBe("Rotazione di 15° in senso antiorario.");
+    const [c, d] = matrixOf(A);
+    expect(c).toBeCloseTo(Math.cos(Math.PI / 12), 3);
+    expect(d).toBeCloseTo(-Math.sin(Math.PI / 12), 3);
+  });
+
+  it("più oggetti tengono la loro cornice ruotata: un giro intero li riporta dov'erano, e si annulla in un passo", () => {
+    mount(TWO);
+    editor.select([A, B]);
+    for (let turn = 0; turn < 24; turn++) key("]");
+    expect(editor.selection).toEqual([A, B]);
+    for (const id of [A, B]) {
+      const [a, b, c, d, e, f] = matrixOf(id);
+      expect([a, b, c, d]).toEqual([1, 0, 0, 1].map((value) => expect.closeTo(value, 3)));
+      expect([e, f]).toEqual([0, 0].map((value) => expect.closeTo(value, 1)));
+    }
+    editor.undo();
+    expect(editor.engine.text).toBe(TWO);
+  });
+
+  it("Esc a metà del gesto lascia tutto com'era, e un tocco su una maniglia non cambia niente", () => {
+    selecting(ONE, [A]);
+    const target = surface();
+    target.dispatchEvent(pointer("pointerdown", { ...MOUSE, button: 0, buttons: 1, pressure: 0.5, clientX: 204, clientY: 154, timeStamp: (clock += 8) }));
+    target.dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 1, pressure: 0.5, clientX: 254, clientY: 179, timeStamp: (clock += 8) }));
+    expect(surface().dataset.grip).toBe("nwse");
+    key("Escape");
+    expect(surface().dataset.grip).toBeUndefined();
+    target.dispatchEvent(pointer("pointerup", { ...MOUSE, button: 0, buttons: 0, pressure: 0, clientX: 254, clientY: 179, timeStamp: (clock += 8) }));
+    drag([[204, 154], [204, 154]]);
+    drag([[150, 72], [150, 72]]);
+    expect(editor.engine.text).toBe(ONE);
+    expect(changes).toEqual([]);
+    expect(editor.selection).toEqual([A]);
+  });
+
+  it("sopra una maniglia il puntatore dice che cosa farà; con un altro strumento no", () => {
+    selecting(ONE, [A]);
+    hover(204, 154);
+    expect(surface().dataset.grip).toBe("nwse");
+    hover(204, 96);
+    expect(surface().dataset.grip).toBe("nesw");
+    hover(150, 154);
+    expect(surface().dataset.grip).toBe("ns");
+    hover(150, 72);
+    expect(surface().dataset.grip).toBe("rotate");
+    hover(150, 125);
+    expect(surface().dataset.grip).toBeUndefined();
+    hover(204, 125);
+    expect(surface().dataset.grip).toBe("ew");
+    editor.setTool("pen");
+    expect(surface().dataset.grip).toBeUndefined();
+    hover(204, 125);
+    expect(surface().dataset.grip).toBeUndefined();
+  });
+
+  it("il segno di un collegamento scelto lascia libera la maniglia d'angolo, e segue la cornice", () => {
+    const L = "ol1l1l1l1";
+    const LINKED = doc(`${LAYER}<a id="${L}" href="n.md">${RECT}</a></g>`);
+    mount(LINKED, { links: { choose: vi.fn(async () => null), open: vi.fn() } });
+    const mark = (): string => host.querySelector<HTMLElement>(".draw-link-mark")!.style.transform;
+    editor.select([L]);
+    expect(mark()).toBe("translate(200px, 100px)");
+    editor.setTool("select");
+    expect(mark()).toBe("translate(208px, 92px)");
+    const target = surface();
+    target.dispatchEvent(pointer("pointerdown", { ...MOUSE, button: 0, buttons: 1, pressure: 0.5, clientX: 204, clientY: 154, timeStamp: (clock += 8) }));
+    target.dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 1, pressure: 0.5, clientX: 254, clientY: 179, timeStamp: (clock += 8) }));
+    expect(mark()).toBe("translate(258px, 92px)");
+    target.dispatchEvent(pointer("pointerup", { ...MOUSE, button: 0, buttons: 0, pressure: 0, clientX: 254, clientY: 179, timeStamp: (clock += 8) }));
+    expect(transformOf(L)).toBe("matrix(1.5 0 0 1.5 -50 -50)");
+    expect(mark()).toBe("translate(258px, 92px)");
+  });
+
+  it("«?» elenca i tasti della rotazione", () => {
+    mount(ONE);
+    key("?", { shiftKey: true });
+    const rows = [...dialog().querySelectorAll("tr")].map((row) => [row.querySelector("th")!.textContent, row.querySelector("td")!.textContent]);
+    expect(rows).toContainEqual(["[ o ]", "Ruota la selezione di 15° in senso antiorario o orario, con Maiusc di 90°"]);
+    dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
   });
 });
 
@@ -3202,8 +4006,9 @@ describe("la penna di Bézier, dal livello Esperto", () => {
   });
 
   /// Un disegno vuoto all'Esperto, con la penna di Bézier.
+  /// La penna, senza le guide intelligenti, che hanno i loro casi.
   const drawing = (source = EMPTY): void => {
-    mount(source, { level: "expert" });
+    mount(source, { level: "expert", grid: { shown: false, snap: false, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true } });
     editor.focus();
     key("b");
   };
@@ -3332,7 +4137,7 @@ describe("la penna di Bézier, dal livello Esperto", () => {
     key("Enter");
     expect(written()).toBe("M100 0 C120.1 0 148.3 12.94 148.3 12.94");
     editor.undo();
-    editor.setGrid({ shown: false, snap: true, step: 10 });
+    editor.setGrid({ shown: false, snap: true, step: 10, guides: false, steps: {}, rulers: false, rulerGuides: true });
     tap(1, 2);
     drag([[38, 41], [44, 47], [52, 49]]);
     // Ctrl lascia il punto libero.
@@ -3340,7 +4145,7 @@ describe("la penna di Bézier, dal livello Esperto", () => {
     key("Enter");
     expect(written()).toBe("M0 0 C0 0 30 30 40 40 C50 50 73 77 73 77");
     // Due nodi sullo stesso incrocio non fanno un tracciato.
-    editor.setGrid({ shown: false, snap: true, step: 50 });
+    editor.setGrid({ shown: false, snap: true, step: 50, guides: false, steps: {}, rulers: false, rulerGuides: true });
     tap(0, 0);
     tap(20, 0);
     expect(spoken()).toBe("Nodo 2, spigolo: x 0, y 0.");
@@ -3708,7 +4513,7 @@ describe("le immagini incollate", () => {
   });
 
   it("con l'aggancio, l'angolo in alto a sinistra va sull'incrocio più vicino, e le immagini si scostano di passi interi", async () => {
-    mount(SOURCE, { imageCodec: codec(100, 50), level: "standard", grid: { shown: false, snap: true, step: 20 } });
+    mount(SOURCE, { imageCodec: codec(100, 50), level: "standard", grid: { shown: false, snap: true, step: 20, guides: false, steps: {}, rulers: false, rulerGuides: true } });
     size(1000, 500);
     editor.setTool("select");
     surface().dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 0, clientX: 300, clientY: 300 }));
@@ -4295,13 +5100,15 @@ describe("il livello Personalizzato", () => {
       "Strumenti · dal livello Standard",
       "Disponi · dal livello Standard",
       "Testo · dal livello Standard",
+      "Guide intelligenti · dal livello Standard",
+      "Righelli e guide · dal livello Standard",
       "Strumenti · dal livello Esperto",
       "Disponi · dal livello Esperto",
       "Bézier · dal livello Esperto",
       "Attributi · dal livello Esperto",
     ]);
     expect(tables[0]!.rows).toEqual([["H", "Evidenziatore"], ["T", "Testo"]]);
-    expect(tables[3]!.rows).toEqual([["B", "Bézier"]]);
+    expect(tables[5]!.rows).toEqual([["B", "Bézier"]]);
     expect(formatIssues(checkAccessibility(dialog()))).toBe("");
     dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
   });

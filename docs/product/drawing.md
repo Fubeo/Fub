@@ -59,6 +59,9 @@ La barra è un solo punto di tabulazione e si percorre con le frecce. Tasto
 centrale, due dita e rotella muovono la vista. Ogni gesto si annuncia a chi
 usa un lettore di schermo.
 
+Con la selezione gli oggetti scelti stanno in una cornice, con le maniglie
+che li ridimensionano e li ruotano: [Disegni, trasformare](drawing-transform.md).
+
 ## Il livello Standard
 
 L'editor ha più livelli d'interfaccia: l'Essenziale, quello di partenza, lo
@@ -184,9 +187,10 @@ sua. Il menu ha:
   Quando lo zoom le avvicina sotto gli 8 pixel se ne vede una ogni cinque, poi
   una ogni venticinque;
 - **Aggancia alla griglia** (`%`), che vale anche con la griglia nascosta;
-- il **passo**: 5, 10, 20, 50 o 100 unità, che dividono tutti la pagina di un
+- il **passo**: 5, 10, 20, 50 o 100 pixel, che dividono tutti la pagina di un
   documento nuovo. La prima volta si parte da 20, con la griglia nascosta e
-  l'aggancio spento;
+  l'aggancio spento. In un documento che misura in un'altra unità i passi
+  sono di quell'unità, e ciascuna ricorda il suo;
 - **Adatta la pagina al disegno**.
 
 `#` e `%` valgono come si scrivono, anche con `AltGr`. Ogni cambiamento si
@@ -212,6 +216,12 @@ Con l'aggancio:
   incollata ha l'angolo in alto a sinistra sull'incrocio più vicino;
 - la prima linea di base di un testo nuovo comincia sull'incrocio più
   vicino.
+
+Nello stesso menu, la casella **Guide intelligenti** fa fermare ciò che si
+muove in linea con gli altri oggetti e con la pagina: [Disegni, guide
+intelligenti](drawing-guides.md). I righelli, le guide che se ne tirano e
+l'unità del documento hanno le loro voci: [Disegni, righelli e
+guide](drawing-rulers.md).
 
 **Adatta la pagina al disegno** porta la pagina attorno a tutto il disegno,
 livelli nascosti e bloccati compresi, con 20 unità di margine, e la allarga
@@ -342,7 +352,8 @@ si trova e che cosa c'è sotto, per esempio «x 120, y 80: Rettangolo, Blu».
 
 Con una selezione le frecce la spostano di 1, 10 con `Maiusc`, e con `Ctrl` o
 `⌘` la ridimensionano dall'angolo in alto a sinistra; con l'aggancio alla
-griglia vanno di riga in riga, come dice «Griglia e pagina». `Tab` e
+griglia vanno di riga in riga, come dice «Griglia e pagina». `[` e `]` la
+ruotano di 15°, `{` e `}` di 90°. `Tab` e
 `Maiusc+Tab` passano all'oggetto dopo e a quello prima, e lo dicono col nome e
 la posizione; oltre l'ultimo il fuoco esce dal foglio, che non lo trattiene
 mai.
