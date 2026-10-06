@@ -36,8 +36,8 @@ sorgente». Il riquadro ricorda la modalità del disegno come quella di ogni
 altra famiglia.
 
 In Lettura il file non entra mai nel DOM della shell: è un `<img>` da un blob,
-che non esegue script e non carica risorse; le immagini del vault vi entrano
-coi loro byte ([Disegni, immagini](drawing-images.md)). Se il disegno ha un
+che non esegue script e non carica risorse; i caratteri dell'app e le
+immagini del vault vi entrano coi loro byte ([immagini](drawing-images.md)). Se il disegno ha un
 titolo, l'immagine si chiama col titolo; altrimenti col nome del file. Sotto
 l'immagine ci sono la descrizione del disegno, che l'immagine annuncia come
 sua, i collegamenti del disegno, uno per pulsante (vedi «Collegamenti»), e
@@ -106,7 +106,9 @@ Lo Standard aggiunge:
 - l'albero degli oggetti come **pannello dei livelli**: i nomi, il filtro, le
   miniature e le righe da trascinare ([Disegni, pannello dei livelli](drawing-layers.md));
 - la **vista ruotata**, i **gesti** delle dita, il **menu radiale** e la curva
-  della penna ([Disegni, vista ruotata, gesti e menu radiale](drawing-view.md)).
+  della penna ([Disegni, vista ruotata, gesti e menu radiale](drawing-view.md));
+- la **«Cronologia»**, accanto al foglio: i passi, per tornare a uno qualsiasi
+  in un colpo, e i segni ([Disegni, cronologia](drawing-history.md)).
 
 Tornati all'Essenziale, ciò che lo Standard aggiunge sparisce dalla barra:
 chi aveva in mano l'evidenziatore o il Poligono riprende la penna, chi aveva
@@ -139,11 +141,11 @@ comando è un passo di annulla, e la selezione segue ciò che ha fatto.
   suo riquadro, o alla pagina se l'oggetto è uno solo; distribuire lascia
   fermi il primo e l'ultimo e mette spazi uguali fra tre o più oggetti.
 
-Ordine, gruppi e separazione spostano gli elementi del file come sono
-scritti; solo ciò che cambia davvero, come la trasformazione di un figlio,
-si riscrive. Una parte che FubDraw non sa scrivere, come un `<use>` di un
-altro programma, non si copia, e un gruppo che la contiene si separa solo se
-non ha niente da portarle.
+Ordine, gruppi e separazione spostano gli elementi come sono scritti, e
+riscrivono solo ciò che cambia davvero. Una parte che FubDraw non sa scrivere,
+come un `<use>` estraneo, non si copia, e un gruppo che la contiene si separa
+solo se non ha niente da portarle; né si fa un comando che cambierebbe lo
+stile dato da un foglio del disegno ([Disegni, appunti](drawing-clipboard.md)).
 
 ## Livelli
 
@@ -230,10 +232,9 @@ Con l'aggancio:
   vicino.
 
 Nello stesso menu, la casella **Guide intelligenti** fa fermare ciò che si
-muove in linea con gli altri oggetti e con la pagina: [Disegni, guide
-intelligenti](drawing-guides.md). I righelli, le guide che se ne tirano e
-l'unità del documento hanno le loro voci: [Disegni, righelli e
-guide](drawing-rulers.md).
+muove in linea con gli altri oggetti e con la pagina ([Disegni, guide
+intelligenti](drawing-guides.md)); i righelli, le guide che se ne tirano e
+l'unità del documento hanno le loro voci ([Disegni, righelli e guide](drawing-rulers.md)).
 
 **Adatta la pagina al disegno** porta la pagina attorno a tutto il disegno,
 livelli nascosti e bloccati compresi, con 20 unità di margine, e la allarga
@@ -277,9 +278,9 @@ un'interlinea di 1,25 volte il corpo:
 Il file scrive ciò che si vede: spazi e tabulazioni in fila valgono uno, e ai
 bordi di una riga niente; le righe vuote in testa e in coda non ci sono, e
 una vuota fra due scritte resta, come uno spazio indivisibile. Un testo nuovo
-vuoto non si scrive, e uno svuotato si elimina. In Lettura, dove il disegno è
-un'immagine, il testo è in Inter se il sistema lo ha, altrimenti nel
-carattere senza grazie del sistema.
+vuoto non si scrive, e uno svuotato si elimina. In Lettura e in una nota,
+dove il disegno è un'immagine, il testo ha i caratteri del foglio: l'immagine
+li porta dentro, fino a 192 KB, e il file non cambia.
 
 Cambiare un testo che c'è riscrive solo le sue righe, e il resto resta come
 l'ha scritto chi l'ha fatto, anche in un altro programma: una riga nuova
@@ -341,8 +342,7 @@ L'Esperto aggiunge gli attributi di ogni oggetto, da leggere e da cambiare uno
 per uno, il contorno, le trasformazioni scritte in numeri, «Applica
 trasformazione», «Oggetto in tracciato», le operazioni booleane fra le forme,
 lo strumento Nodi, che modifica un tracciato nodo per nodo, e la penna di
-Bézier, che ne disegna uno, e ha una pagina sua: [Disegni, livello
-Esperto](drawing-expert.md).
+Bézier, che ne disegna uno: [Disegni, livello Esperto](drawing-expert.md).
 
 ## Il livello Personalizzato
 
