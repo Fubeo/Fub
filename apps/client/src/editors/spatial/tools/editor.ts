@@ -114,12 +114,13 @@ import { brushForInput, PF1_DEFAULTS, type Pf1Brush } from "../ink/brush";
 import { pf1Outline } from "../ink/pf1";
 import { imageDataUri, imageRefs, READ_IMAGE_BYTES, withImages } from "../read-images";
 import { appFonts, fontFaces, withStyle } from "../picture";
+import type { Ink } from "../ink/codec";
 import { INK_MAX_SAMPLES, quantizeInk, type InkSample } from "../ink/sample";
 import { formatNumber } from "../number";
 import { attachPenInput, type FinishedStroke, type InkPointerType, type PenInputOptions, type StrokeStart } from "../pen/pen-input";
 import { isDefaultCurve, pressureCurve, sameCurve, validCurve, type PenCurve } from "../pen/pressure";
 import type { TouchPolicy } from "../pen/roles";
-import { BoundsBuilder, parsePath, type Bounds } from "../scene/geometry";
+import { BoundsBuilder, type Bounds } from "../scene/geometry";
 import { apply, compose, IDENTITY, invert, translate, type Matrix, type Point } from "../scene/matrix";
 import { elementChildren, pathOf, tagName, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../scene/model";
 import { MAX_IMAGE_BYTES } from "../scene/analysis";
@@ -169,7 +170,6 @@ import {
   linkTarget,
   nodeOf,
   orderOps,
-  plainAttributes,
   Plan,
   relinkOps,
   ungroupOps,
@@ -251,7 +251,7 @@ import {
   deleteNodes,
   handleAt,
   handleNode,
-  handlePoint,
+  handleSpot,
   handlesFor,
   insertNode,
   insertNodes,
@@ -263,12 +263,16 @@ import {
   nodeAt,
   nodeKey,
   nodesWithin,
+  openNode,
   parseKey,
-  readNodes,
+  pullHandles,
+  pullSide,
+  realizeHandle,
   samePlace,
   setKind,
   setLinks,
   writeNodes,
+  type Edited,
   type HandleRef,
   type KindOf,
   type NodeKey,
@@ -276,6 +280,8 @@ import {
   type Subpath,
 } from "./nodes";
 import { collapsed, penKind, penNode, penPath, type PenNode } from "./bezier";
+import { draftOf, inkSpine, nodableOf, rewrite, rewriteOps, type Nodable, type NoNodes } from "./nodable";
+import type { Spine } from "./spine";
 import {
   DEFAULT_GRID,
   GRID_MAJOR,
@@ -754,6 +760,15 @@ const DOUBLE_TAP_PX: Readonly<Record<InkPointerType, number>> = { pen: 8, mouse:
 /// dito. Fra due vicini vince il più vicino.
 const NODE_PX: Readonly<Record<InkPointerType, number>> = { pen: 12, mouse: 12, touch: 20 };
 
+/// Quanto lontano dal suo nodo si mostra una maniglia ritirata, in pixel:
+/// abbastanza da prenderla senza prendere il nodo.
+const FOLDED_PX = 20;
+
+/// Quanto lontano dal suo nodo deve stare sullo schermo la maniglia di una
+/// linea, o una ritirata, per mostrarsi, in pixel: più vicina coprirebbe il
+/// nodo. Ingrandendo il foglio, si vede.
+const LATENT_PX = 8;
+
 /// Quanto dentro il vertice sta la maniglia degli angoli oltre il centro
 /// dell'arco, in pixel: lontana dalle maniglie della cornice anche quando il
 /// raggio è zero.
@@ -974,16 +989,41 @@ interface LassoGesture extends GestureBase {
   dragging: boolean;
 }
 
+/// I nodi scelti, per forma: la chiave è il percorso della forma nel
+/// modello, coi numeri separati da un punto.
+type NodePick = ReadonlyMap<string, ReadonlySet<NodeKey>>;
+
 /// Che cosa ha preso il primo punto di un gesto dei nodi: un nodo, una
-/// maniglia, un punto di un segmento, il vuoto per un riquadro, o niente da
-/// trascinare. `origin` è dov'era il punto preso, nella scena.
+/// maniglia o un punto di un segmento della forma `shape`, il vuoto per un
+/// riquadro, o niente da trascinare. `origin` è dov'era il punto preso,
+/// nella scena. Un nodo preso con Maiusc fra quelli scelti si toglie con un
+/// tocco (`toggle`); senza Maiusc, un tocco lascia scelti soltanto i nodi
+/// `alone`. Preso con Alt, trascinarlo ne tira fuori le maniglie (`pull`).
+/// Una maniglia presa con Alt si sposta da sola (`alone`), e il suo nodo
+/// diventa uno spigolo; una che sta su una linea, toccata, vale come il
+/// punto `segment` della linea.
 type NodeGrab =
-  | { readonly kind: "node"; readonly key: NodeKey; readonly origin: Point; readonly toggle: boolean; readonly only: boolean }
-  | { readonly kind: "handle"; readonly handle: HandleRef; readonly origin: Point }
-  | { readonly kind: "segment"; readonly sub: number; readonly link: number; readonly t: number }
-  /// Un riquadro sceglie nodi, o oggetti se non c'è un tracciato da
-  /// modificare; con Maiusc aggiunge a quelli scelti.
-  | { readonly kind: "marquee"; readonly objects: boolean; readonly additive: boolean }
+  | {
+    readonly kind: "node";
+    readonly shape: string;
+    readonly key: NodeKey;
+    readonly origin: Point;
+    readonly toggle: boolean;
+    readonly alone: readonly NodeKey[] | null;
+    readonly pull: boolean;
+  }
+  | {
+    readonly kind: "handle";
+    readonly shape: string;
+    readonly handle: HandleRef;
+    readonly origin: Point;
+    readonly alone: boolean;
+    readonly segment: { readonly sub: number; readonly link: number; readonly t: number } | null;
+  }
+  | { readonly kind: "segment"; readonly shape: string; readonly sub: number; readonly link: number; readonly t: number }
+  /// Un riquadro sceglie i nodi di tutte le forme che prende; con Maiusc
+  /// aggiunge a quelli scelti.
+  | { readonly kind: "marquee"; readonly additive: boolean }
   | { readonly kind: "none" };
 
 /// Un gesto dello strumento Nodi.
@@ -994,12 +1034,35 @@ interface NodesGesture extends GestureBase {
   grab: NodeGrab | null;
   /// Oltre la soglia del trascinamento.
   dragging: boolean;
-  /// I nodi scelti e la selezione di prima, che un gesto annullato
-  /// ripristina; per il riquadro, ciò che Maiusc conserva.
-  readonly nodes: ReadonlySet<NodeKey>;
+  /// I nodi scelti, le forme che si modificavano e la selezione di prima,
+  /// che un gesto annullato ripristina; per il riquadro, ciò che Maiusc
+  /// conserva. Se le forme cambiano, un tocco dice le nuove prima dei nodi
+  /// scelti.
+  readonly nodes: NodePick;
+  readonly shapes: readonly (readonly number[])[];
   readonly selection: readonly string[];
-  /// I nodi come li lascia il trascinamento, da scrivere quando si alza.
-  draft: readonly Subpath[] | null;
+  /// I nodi di ogni forma come li lascia il trascinamento, da scrivere
+  /// quando si alza.
+  draft: ReadonlyMap<string, readonly Subpath[]> | null;
+  /// Il lato del nodo di cui si tirano le maniglie, deciso dal verso in cui
+  /// il trascinamento comincia.
+  side: "in" | "out" | null;
+  /// La forma `shape` del trascinamento di una maniglia, o delle maniglie
+  /// tirate da un nodo, come la lascia: i nodi scelti e i tipi dati, e dove
+  /// è finito ogni nodo se se ne sono aggiunti.
+  reshaped: Reshaped | null;
+  /// Perché la forma toccata non ha nodi, o perché il trascinamento non fa
+  /// niente.
+  missed: DrawKey | null;
+}
+
+/// Una forma come la lascia un trascinamento che le cambia i nodi o i tipi
+/// (vedi [`NodesGesture`]).
+interface Reshaped {
+  readonly shape: string;
+  readonly chosen: ReadonlySet<NodeKey>;
+  readonly kinds: ReadonlyMap<NodeKey, NodeKind>;
+  readonly moved: ReadonlyMap<NodeKey, NodeKey> | null;
 }
 
 /// Un gesto della penna di Bézier: aggiunge un nodo, chiude il tracciato sul
@@ -1062,21 +1125,35 @@ interface Drafting {
   to: Destination;
 }
 
-/// Il tracciato di cui lo strumento Nodi modifica i nodi: uno solo, dentro
-/// l'oggetto scelto o l'oggetto stesso.
+/// Una forma di cui lo strumento Nodi modifica i nodi, dentro un oggetto
+/// scelto o l'oggetto stesso.
 interface Editing {
   readonly unit: Unit;
-  /// L'elemento `path`, e il suo percorso nel modello.
+  /// L'elemento, il suo percorso nel modello, e il percorso come chiave.
   readonly leaf: LeafNode;
   readonly path: readonly number[];
-  /// Il `d` letto, e i nodi che ne vengono.
-  readonly d: string;
+  readonly key: string;
+  /// Ciò che i nodi modificano, e i nodi.
+  readonly nodable: Nodable;
   readonly subs: readonly Subpath[];
   /// Dalle coordinate del tracciato a quelle della scena, e ritorno.
   readonly matrix: Matrix;
   readonly inverse: Matrix;
   /// Ciò che il painter disegna per lui.
   readonly paints: readonly PaintNode[];
+}
+
+/// Una modifica dei nodi della forma `edit`: i nodi nuovi, quelli scelti
+/// dopo e i tipi dati. `moved` porta i nodi che restano dove sono finiti,
+/// se la modifica ne ha aggiunti o tolti; `changed` dice quanti nodi o
+/// segmenti ha cambiato.
+interface NodeChange {
+  readonly edit: Editing;
+  readonly subs: readonly Subpath[];
+  readonly selected: Iterable<NodeKey>;
+  readonly kinds: ReadonlyMap<NodeKey, NodeKind>;
+  readonly moved?: ReadonlyMap<NodeKey, NodeKey>;
+  readonly changed?: number;
 }
 
 /// Un gesto che non scrive: il documento non si modifica, o nessun livello
@@ -1158,6 +1235,42 @@ function presentNodes(subs: readonly Subpath[], keys: Iterable<NodeKey>): NodeKe
     const [s, at] = parseKey(key);
     return subs[s]?.nodes[at] !== undefined;
   });
+}
+
+/// Nessun nodo, e nessun tipo dato.
+const NO_KEYS: ReadonlySet<NodeKey> = new Set();
+const NO_KINDS: ReadonlyMap<NodeKey, NodeKind> = new Map();
+
+/// I nodi scelti `pick` coi nodi `keys` della forma `shape` in più.
+function adding(pick: NodePick, shape: string, keys: Iterable<NodeKey>): Map<string, ReadonlySet<NodeKey>> {
+  const out = new Map(pick);
+  out.set(shape, new Set([...(pick.get(shape) ?? []), ...keys]));
+  return out;
+}
+
+/// I nodi scelti `pick` senza il nodo `key` della forma `shape`.
+function removing(pick: NodePick, shape: string, key: NodeKey): Map<string, ReadonlySet<NodeKey>> {
+  const out = new Map(pick);
+  const keys = new Set(pick.get(shape));
+  keys.delete(key);
+  if (keys.size === 0) out.delete(shape);
+  else out.set(shape, keys);
+  return out;
+}
+
+/// Il percorso `path` quando se ne vanno gli elementi di `removed`, tutti
+/// del modello di prima: ognuno tolto prima di lui fra i suoi fratelli, o
+/// fra quelli di chi lo contiene, lo porta indietro di uno. `null` se se ne
+/// va lui, o chi lo contiene.
+function pathAfter(path: readonly number[], removed: readonly (readonly number[])[]): number[] | null {
+  const out = [...path];
+  for (const gone of removed) {
+    const depth = gone.length - 1;
+    if (depth >= path.length || !gone.every((at, i) => i === depth || at === path[i])) continue;
+    if (gone[depth] === path[depth]) return null;
+    if (gone[depth]! < path[depth]!) out[depth] = out[depth]! - 1;
+  }
+  return out;
 }
 
 /// I tipi dati ai nodi, portati dove una modifica porta i nodi.
@@ -1434,27 +1547,45 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   let isolation: { readonly key: string; readonly path: readonly number[]; readonly tag: string } | null = null;
   /// Il nodo isolato nel modello di adesso, cercato una volta per modello.
   let isolatedFor: { readonly model: DocumentModel; readonly node: ContainerNode | null } | null = null;
-  /// Lo strumento Nodi: il tracciato che modifica, o perché l'oggetto
-  /// scelto non ne ha uno; i nodi scelti; il tipo che chi modifica ha dato
-  /// a un nodo, che il file non scrive e che vale finché il tracciato ha gli
-  /// stessi nodi; e la forma toccata per ultima dentro un gruppo, col suo
-  /// percorso nel modello.
-  let editing: Editing | null = null;
+  /// Lo strumento Nodi: le forme di cui modifica i nodi, in ordine di
+  /// documento, o perché gli oggetti scelti non ne hanno; i nodi scelti di
+  /// ogni forma; i tipi che chi modifica ha dato ai nodi, che il file non
+  /// scrive e che valgono finché la forma ha gli stessi nodi; e le forme
+  /// scelte con lo strumento, coi loro percorsi nel modello.
+  let edits: readonly Editing[] = [];
   let noEditing: DrawKey | null = null;
-  let nodeSelection: ReadonlySet<NodeKey> = new Set();
-  let nodeKinds: ReadonlyMap<NodeKey, NodeKind> = new Map();
-  let preferredShape: readonly number[] | null = null;
-  /// Ciò con cui il tracciato è stato trovato: cambiato, lo si ritrova.
+  let nodeSelection: NodePick = new Map();
+  let nodeKinds: ReadonlyMap<string, ReadonlyMap<NodeKey, NodeKind>> = new Map();
+  /// I tipi dati ai nodi a ogni punto della cronologia dove una modifica dei
+  /// nodi li ha lasciati: il file non li scrive, e un annulla o un ripeti li
+  /// riporta come erano lì.
+  const kindsAt = new Map<number, ReadonlyMap<string, ReadonlyMap<NodeKey, NodeKind>>>();
+  let focused: readonly (readonly number[])[] = [];
+  /// Quante forme l'ultima modifica dei nodi ha fatto tracciati, e perché
+  /// ne ha lasciata com'era qualcuna.
+  let converted = 0;
+  let skipped: DrawKey | null = null;
+  /// Ciò con cui le forme sono state trovate: cambiato, le si ritrova.
   let resolvedFor: {
     readonly index: SceneIndex;
     readonly keys: string;
     readonly tool: ToolId;
     readonly features: ReadonlySet<Feature>;
     readonly editable: boolean;
-    readonly preferred: readonly number[] | null;
+    readonly focused: readonly (readonly number[])[];
+  } | null = null;
+  /// La forma sotto il puntatore che passa, con lo strumento Nodi: il suo
+  /// contorno e i suoi nodi si vedono prima di toccarla, come con la
+  /// Selezione diretta di Illustrator. Vale per la scena in cui la si è
+  /// trovata.
+  let nodesHover: {
+    readonly index: SceneIndex;
+    readonly leaf: LeafNode;
+    readonly subs: readonly Subpath[] | null;
+    readonly matrix: Matrix;
   } | null = null;
   /// L'ultimo tocco su un segmento, per il doppio tocco che aggiunge un nodo.
-  let lastSegmentTap: { readonly sub: number; readonly link: number; readonly time: number; readonly at: Point } | null = null;
+  let lastSegmentTap: { readonly shape: string; readonly sub: number; readonly link: number; readonly time: number; readonly at: Point } | null = null;
   /// Il tracciato che la penna di Bézier sta disegnando: i nodi nella scena,
   /// i passi fatti e quelli annullati, che Annulla e Ripeti percorrono, gli
   /// id e il livello dell'anteprima. Si scrive quando si conclude, sul
@@ -1898,17 +2029,17 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     control.setAttribute("aria-haspopup", "menu");
     control.setAttribute("aria-expanded", "false");
   }
-  // I comandi dei nodi, dal livello Esperto: con lo strumento Nodi e un
-  // tracciato da modificare prendono il posto di quelli della selezione,
-  // con le scorciatoie di Inkscape.
+  // I comandi dei nodi, dal livello Esperto: con lo strumento Nodi e una
+  // forma da modificare prendono il posto di quelli della selezione, con le
+  // scorciatoie di Inkscape, e «Allinea» allinea i nodi scelti.
   const nodesBar = document.createElement("div");
   nodesBar.className = "draw-arrange";
   nodesBar.setAttribute("role", "toolbar");
   nodesBar.hidden = true;
   relabels.push(() => nodesBar.setAttribute("aria-label", t("draw.nodes.bar")));
-  const nodesButton = (label: DrawKey, iconName: string, binding: string, run: () => void): HTMLButtonElement => {
+  const nodesButton = (label: DrawKey, iconName: string, binding: string | null, run: () => void): HTMLButtonElement => {
     const control = button(nodesBar, "draw-button", () => t(label), iconName, run);
-    control.setAttribute("aria-keyshortcuts", ariaBinding(binding) || binding);
+    if (binding !== null) control.setAttribute("aria-keyshortcuts", ariaBinding(binding) || binding);
     relabels.push(() => nameArrange(control, t(label), binding));
     return control;
   };
@@ -1921,6 +2052,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   const curvesButton = nodesButton("draw.nodes.curve", "draw-segment-curve", "Shift-u", () => linkSelectedNodes("curve"));
   const breakButton = nodesButton("draw.nodes.break", "draw-node-break", "Shift-b", () => breakSelectedNodes());
   const joinButton = nodesButton("draw.nodes.join", "draw-node-join", "Shift-j", () => joinSelectedNodes());
+  const alignNodesButton = nodesButton("draw.nodes.align", "draw-align", null, () => openMenu(alignNodesButton, nodeAlignItems()));
+  alignNodesButton.setAttribute("aria-haspopup", "menu");
+  alignNodesButton.setAttribute("aria-expanded", "false");
   // Il gruppo isolato: una barra in fondo al foglio dice dove si è, dal
   // livello, o dal disegno, al gruppo; il pulsante ne esce di un gruppo, e
   // un gruppo del percorso ci riporta.
@@ -2504,37 +2638,85 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
 
   // --- I nodi -------------------------------------------------------------
 
-  /// Il tracciato di cui lo strumento Nodi modifica i nodi: con lo strumento
-  /// Nodi, se il livello lo offre, col disegno che si scrive e un oggetto solo
-  /// scelto. Dentro un gruppo vale la forma toccata per ultima, o quella di
-  /// prima, o la prima. Una chiave dice perché non ce n'è uno; `null`, che
-  /// non c'è niente da dire.
-  const nodeTarget = (): Editing | DrawKey | null => {
-    if (tool !== "nodes" || !has("nodes") || !editable() || selection.length === 0) return null;
-    const units = selectedUnits();
-    if (units.length !== 1) return "draw.nodes.many";
-    const unit = units[0]!;
-    // Una freccia e un tratto a penna sono tracciati scritti da una regola:
-    // prima diventano tracciati qualunque, con «Oggetto in tracciato».
-    const shapes = unit.shapes().filter(({ leaf }) => leaf.details?.role === "path");
-    if (shapes.length === 0) return "draw.nodes.no_path";
-    const at = (path: readonly number[] | null): (typeof shapes)[number] | undefined =>
-      path === null ? undefined : shapes.find(({ leaf }) => samePath(pathOf(leaf), path));
-    const shape = at(preferredShape) ?? at(editing?.path ?? null) ?? shapes[0]!;
-    const d = plainAttributes(shape.leaf).get("d") ?? "";
-    const segments = parsePath(d);
-    if (segments === null) return "draw.nodes.unreadable";
-    const subs = readNodes(segments);
-    if (subs.length === 0) return "draw.nodes.empty";
-    const inverse = invert(shape.matrix);
-    if (inverse === null) return "draw.nodes.flat";
-    return { unit, leaf: shape.leaf, path: pathOf(shape.leaf), d, subs, matrix: shape.matrix, inverse, paints: builder.paintsOf(shape.leaf) };
+  /// Le spine dei tratti a penna, per inchiostro: una modifica ricorda
+  /// quella che ha scritto, così i nodi restano quelli che si toccavano,
+  /// anche dopo un annulla.
+  const spines = new Map<string, Spine>();
+  const spineOf = (text: string, ink: Ink, tolerance: number): Spine => {
+    const known = spines.get(text);
+    if (known !== undefined) return known;
+    const spine = inkSpine(ink, tolerance);
+    remember(text, spine);
+    return spine;
+  };
+  const remember = (text: string, spine: Spine): void => {
+    spines.delete(text);
+    spines.set(text, spine);
+    if (spines.size > SPINES) spines.delete(spines.keys().next().value!);
   };
 
-  /// Ritrova il tracciato quando cambia ciò da cui dipende: la scena, la
-  /// selezione, lo strumento, il livello, la scrittura, la forma toccata. I
-  /// nodi scelti e i tipi dati restano finché il tracciato è lo stesso, con
-  /// gli stessi nodi. Vero se l'ha ritrovato.
+  /// I nodi della forma `leaf`, o perché non ne ha. Si ricordano per
+  /// elemento: un elemento che cambia è un altro, e il riquadro e il
+  /// passaggio del puntatore li chiedono a ogni passo.
+  const nodables = new WeakMap<LeafNode, Nodable | NoNodes>();
+  const nodableAt = (leaf: LeafNode): Nodable | NoNodes => {
+    let found = nodables.get(leaf);
+    if (found === undefined) {
+      found = nodableOf(leaf, spineOf);
+      nodables.set(leaf, found);
+    }
+    return found;
+  };
+
+  /// Le forme di cui lo strumento Nodi modifica i nodi: con lo strumento
+  /// Nodi, se il livello lo offre, col disegno che si scrive. Di ogni oggetto
+  /// scelto, le forme scelte con lo strumento, o se non ce n'è nessuna tutte
+  /// quelle che hanno nodi. Ogni forma ne ha, anche un rettangolo, una
+  /// freccia o un tratto a penna; un testo e un'immagine no. Senza nessuna
+  /// forma, una chiave dice perché; `null`, che non c'è niente da dire.
+  const nodeTargets = (): readonly Editing[] | DrawKey | null => {
+    if (tool !== "nodes" || !has("nodes") || !editable() || selection.length === 0) return null;
+    const out: Editing[] = [];
+    let first: NoNodes | "flat" | null = null;
+    for (const unit of selectedUnits()) {
+      const found: Editing[] = [];
+      const chosen: Editing[] = [];
+      for (const shape of unit.shapes()) {
+        const nodable = nodableAt(shape.leaf);
+        if (typeof nodable === "string") {
+          first ??= nodable;
+          continue;
+        }
+        const inverse = invert(shape.matrix);
+        if (inverse === null) {
+          first ??= "flat";
+          continue;
+        }
+        const path = pathOf(shape.leaf);
+        const edit: Editing = {
+          unit,
+          leaf: shape.leaf,
+          path,
+          key: path.join("."),
+          nodable,
+          subs: nodable.subs,
+          matrix: shape.matrix,
+          inverse,
+          paints: builder.paintsOf(shape.leaf),
+        };
+        found.push(edit);
+        if (focused.some((each) => samePath(each, path))) chosen.push(edit);
+      }
+      out.push(...(chosen.length > 0 ? chosen : found));
+    }
+    if (out.length > 0) return out;
+    return first === "flat" ? "draw.nodes.flat" : NO_NODES[first ?? "other"];
+  };
+
+  /// Ritrova le forme quando cambia ciò da cui dipendono: la scena, la
+  /// selezione, lo strumento, il livello, la scrittura, le forme scelte. I
+  /// nodi scelti e i tipi dati di una forma restano finché la forma è la
+  /// stessa, con gli stessi nodi. Vero se le ha ritrovate.
   const resolveNodes = (): boolean => {
     const index = currentIndex();
     const keys = selection.join("\n");
@@ -2542,60 +2724,152 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const last = resolvedFor;
     if (
       last !== null && last.index === index && last.keys === keys && last.tool === tool && last.features === features &&
-      last.editable === canEdit && last.preferred === preferredShape
+      last.editable === canEdit && last.focused === focused
     ) return false;
-    resolvedFor = { index, keys, tool, features, editable: canEdit, preferred: preferredShape };
-    const before = editing;
-    const found = nodeTarget();
-    editing = found === null || typeof found === "string" ? null : found;
+    const before = new Map(edits.map((edit) => [edit.key, edit]));
+    const found = nodeTargets();
+    edits = found === null || typeof found === "string" ? [] : found;
     noEditing = typeof found === "string" ? found : null;
-    if (editing === null || before === null || !samePath(before.path, editing.path) || !sameNodes(before.subs, editing.subs)) {
-      nodeSelection = new Set();
-      nodeKinds = new Map();
-    }
+    // Una forma scelta che non si modifica più, perché il suo oggetto non è
+    // più scelto o lo strumento è un altro, non lo è più.
+    const still = focused.filter((path) => edits.some((edit) => samePath(edit.path, path)));
+    if (still.length !== focused.length) focused = still;
+    resolvedFor = { index, keys, tool, features, editable: canEdit, focused };
+    const same = new Set(edits.flatMap((edit) => {
+      const was = before.get(edit.key);
+      return was !== undefined && sameNodes(was.subs, edit.subs) ? [edit.key] : [];
+    }));
+    nodeSelection = new Map([...nodeSelection].filter(([key]) => same.has(key)));
+    nodeKinds = new Map([...nodeKinds].filter(([key]) => same.has(key)));
     return true;
   };
 
-  /// Il tipo di ogni nodo di `subs`: quello dato da chi modifica, o quello
-  /// che si legge. I capi di un sottotracciato aperto non ne hanno uno, e
-  /// valgono come spigoli.
-  const kindsOf = (subs: readonly Subpath[]): KindOf => (s, at) => {
-    const sub = subs[s]!;
-    return innerNode(sub, at) ? nodeKinds.get(nodeKey(s, at)) ?? kindOf(sub, at) : "corner";
+  /// Le forme che si modificano, come chiave: cambiate, un tocco le dice.
+  const shapesKey = (shapes: readonly (readonly number[])[]): string => shapes.map((path) => path.join(".")).join("\n");
+
+  /// La forma di chiave `key`, fra quelle che si modificano.
+  const editOf = (key: string): Editing | undefined => edits.find((edit) => edit.key === key);
+
+  /// I nodi scelti della forma `edit`.
+  const pickedIn = (edit: Editing): ReadonlySet<NodeKey> => nodeSelection.get(edit.key) ?? NO_KEYS;
+
+  /// Quanti nodi sono scelti, in tutte le forme.
+  const chosenCount = (): number => {
+    let count = 0;
+    for (const keys of nodeSelection.values()) count += keys.size;
+    return count;
   };
 
-  /// Le maniglie che si vedono: quelle dei segmenti che toccano un nodo
-  /// scelto, tranne una ritirata sul suo nodo, che il nodo copre.
-  const shownHandles = (subs: readonly Subpath[]): HandleRef[] =>
-    handlesFor(subs, nodeSelection).filter((handle) => {
-      const point = handlePoint(subs, handle);
-      const sub = subs[handle.sub]!;
-      return point !== null && (handle.which === "control" || !samePlace(point, sub.nodes[handleNode(sub, handle)]!));
-    });
+  /// Le forme che hanno nodi scelti, in ordine di documento.
+  const chosenEdits = (): Editing[] => edits.filter((edit) => pickedIn(edit).size > 0);
 
-  /// Il contorno del tracciato, le maniglie e i nodi, come li lascia il
+  /// Le chiavi degli oggetti delle forme che si modificano.
+  const editedUnits = (): string[] => [...new Set(edits.map((edit) => edit.unit.key))];
+
+  /// Il tipo di ogni nodo di `subs`, i nodi della forma `edit`: quello dato
+  /// da chi modifica, `given`, o quello che si legge. I capi di un
+  /// sottotracciato aperto non ne hanno uno, e valgono come spigoli.
+  const kindsOf = (edit: Editing, subs = edit.subs, given = nodeKinds.get(edit.key) ?? NO_KINDS): KindOf => (s, at) => {
+    const sub = subs[s]!;
+    return innerNode(sub, at) ? given.get(nodeKey(s, at)) ?? kindOf(sub, at) : "corner";
+  };
+
+  /// Le maniglie che si vedono di `subs`, i nodi della forma `edit`, coi
+  /// nodi `chosen` scelti: ognuna dove si vede ([`handleSpot`]), anche
+  /// quella di una linea o di un arco, e quella ritirata sul suo nodo
+  /// accanto a lui, lunga `FOLDED_PX` sullo schermo. Quella di una linea, o
+  /// una ritirata, se sta più vicina al nodo di `LATENT_PX` non si vede.
+  /// L'asta di una freccia non si piega: non ne ha.
+  const shownHandles = (edit: Editing, subs = edit.subs, chosen = pickedIn(edit)): Array<{ readonly handle: HandleRef; readonly point: Point; readonly folded: boolean }> => {
+    if (edit.nodable.kind === "arrow" || chosen.size === 0) return [];
+    const m = edit.matrix;
+    // Quanto è lungo sullo schermo un passo `direction` del tracciato.
+    const onScreen = (direction: Point): number => Math.hypot(m[0] * direction[0] + m[2] * direction[1], m[1] * direction[0] + m[3] * direction[1]) * camera.scale;
+    const stub = (direction: Point): number => {
+      const size = onScreen(direction);
+      return size > 0 ? FOLDED_PX / size : 0;
+    };
+    return handlesFor(subs, chosen).flatMap((handle) => {
+      const spot = handleSpot(subs, handle, stub);
+      if (spot === null) return [];
+      const sub = subs[handle.sub]!;
+      if (spot.folded || sub.links[handle.link]!.kind === "line") {
+        const node = sub.nodes[handleNode(sub, handle)]!;
+        if (onScreen([spot.point[0] - node[0], spot.point[1] - node[1]]) < LATENT_PX) return [];
+      }
+      return [{ handle, ...spot }];
+    });
+  };
+
+  /// La forma `edit` come la lascia il trascinamento in corso: i nodi, e i
+  /// nodi scelti e i tipi dati, che una maniglia tirata fuori può cambiare.
+  const draftOfEdit = (edit: Editing): { readonly subs: readonly Subpath[]; readonly chosen: ReadonlySet<NodeKey>; readonly kinds: KindOf } => {
+    const g = current?.kind === "nodes" ? current : null;
+    const subs = g?.draft?.get(edit.key) ?? edit.subs;
+    const reshaped = g?.reshaped?.shape === edit.key && g.draft?.has(edit.key) === true ? g.reshaped : null;
+    return { subs, chosen: reshaped?.chosen ?? pickedIn(edit), kinds: kindsOf(edit, subs, reshaped?.kinds) };
+  };
+
+  /// Il contorno della forma `edit`, le maniglie e i nodi, come li lascia il
   /// trascinamento se ce n'è uno: prima il contorno, sopra le maniglie, sopra
   /// ancora i nodi.
-  const nodeHandles = (now: Editing): OverlayHandle[] => {
-    const subs = (current?.kind === "nodes" ? current.draft : null) ?? now.subs;
-    const m = now.matrix;
+  const nodeHandles = (edit: Editing): OverlayHandle[] => {
+    const { subs, chosen, kinds } = draftOfEdit(edit);
+    const m = edit.matrix;
     const out: OverlayHandle[] = [{ kind: "outline", segments: writeNodes(subs), matrix: m }];
-    for (const handle of shownHandles(subs)) {
-      const [x, y] = apply(m, handlePoint(subs, handle)!);
+    for (const { handle, point, folded } of shownHandles(edit, subs, chosen)) {
+      const [x, y] = apply(m, point);
       const sub = subs[handle.sub]!;
       // Il punto di una quadratica è dei suoi due nodi: una linea per
       // ciascuno.
       const owners = handle.which === "control" ? [handle.link, (handle.link + 1) % sub.nodes.length] : [handleNode(sub, handle)];
-      for (const owner of owners) out.push({ kind: "control", x, y, node: apply(m, sub.nodes[owner]!) });
+      for (const owner of owners) out.push({ kind: "control", x, y, node: apply(m, sub.nodes[owner]!), ...(folded ? { folded } : {}) });
     }
-    const kinds = kindsOf(subs);
     subs.forEach((sub, s) => {
       sub.nodes.forEach((node, at) => {
         const [x, y] = apply(m, node);
-        out.push({ kind: "node", x, y, shape: NODE_SHAPES[kinds(s, at)], selected: nodeSelection.has(nodeKey(s, at)) });
+        out.push({ kind: "node", x, y, shape: NODE_SHAPES[kinds(s, at)], selected: chosen.has(nodeKey(s, at)) });
       });
     });
     return out;
+  };
+
+  /// Il contorno e i nodi della forma sotto il puntatore, più tenui, se non
+  /// è una di quelle che si modificano e se nessun gesto è in corso.
+  const hoverHandles = (): OverlayHandle[] => {
+    const hovered = nodesHover;
+    if (hovered === null || hovered.subs === null || current !== null || tool !== "nodes" || hovered.index !== currentIndex()) return [];
+    if (edits.some((edit) => edit.leaf === hovered.leaf)) return [];
+    const m = hovered.matrix;
+    const out: OverlayHandle[] = [{ kind: "outline", segments: writeNodes(hovered.subs), matrix: m, hint: true }];
+    for (const sub of hovered.subs) {
+      sub.nodes.forEach((node, at) => {
+        const [x, y] = apply(m, node);
+        out.push({ kind: "node", x, y, shape: NODE_SHAPES[innerNode(sub, at) ? kindOf(sub, at) : "corner"], selected: false, hint: true });
+      });
+    }
+    return out;
+  };
+
+  /// Il puntatore passa sopra `p` senza premere: la forma che tocca mostra i
+  /// suoi nodi, se ne ha, con lo strumento Nodi. Il dito non passa: tocca.
+  const hoverNodes = (p: Point | null, pointer: InkPointerType): void => {
+    let next: typeof nodesHover = null;
+    if (p !== null && pointer !== "touch" && tool === "nodes" && has("nodes") && editable()) {
+      const index = currentIndex();
+      const tolerance = HIT_PX[pointer] / camera.scale;
+      const unit = index.at(p, tolerance);
+      const leaf = unit?.shapeAt(p, tolerance) ?? null;
+      if (unit !== null && leaf !== null) {
+        if (nodesHover !== null && nodesHover.leaf === leaf && nodesHover.index === index) return;
+        const matrix = unit.shapes().find((shape) => shape.leaf === leaf)?.matrix ?? null;
+        const nodable = matrix === null ? null : nodableAt(leaf);
+        if (matrix !== null) next = { index, leaf, subs: nodable === null || typeof nodable === "string" ? null : nodable.subs, matrix };
+      }
+    }
+    if (next === null && nodesHover === null) return;
+    nodesHover = next;
+    showHandles();
   };
 
   // --- La cornice di trasformazione ------------------------------------------
@@ -2715,6 +2989,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const delta = move === null ? null : moveDelta(move);
     const shaping = current?.kind === "select" && (current.mode === "resize" || current.mode === "rotate") ? current.matrix : null;
     let band: Bounds | null = null;
+    const edited = new Set(editedUnits());
     for (const unit of selectedUnits()) {
       const frame = unit.frame();
       if (frame === null) continue;
@@ -2730,8 +3005,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         const [x, y] = apply(matrix, corner as Point);
         band = union(band, { min: [x, y], max: [x, y] });
       }
-      // L'oggetto di cui si modificano i nodi mostra i nodi, non la cornice.
-      if (editing !== null && unit.key === editing.unit.key) continue;
+      // Un oggetto di cui si modificano i nodi mostra i nodi, non la
+      // cornice.
+      if (edited.has(unit.key)) continue;
       // Il margine è lo stesso sullo schermo lungo i due assi, anche per un
       // oggetto scalato più in un verso che nell'altro.
       const sx = Math.hypot(matrix[0], matrix[1]) * camera.scale;
@@ -2748,7 +3024,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       });
     }
     handles.push(...frameHandles());
-    if (editing !== null) handles.push(...nodeHandles(editing));
+    handles.push(...hoverHandles());
+    for (const edit of edits) handles.push(...nodeHandles(edit));
     if (drafting !== null || current?.kind === "bezier") handles.push(...bezierHandles());
     const lasso = current?.kind === "select" && current.mode === "marquee"
       ? current
@@ -3915,22 +4192,35 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   };
 
   /// I pulsanti dei nodi: si spegne quello che coi nodi scelti non farebbe
-  /// niente.
+  /// niente in nessuna forma.
   const syncNodesBar = (): void => {
-    const now = editing;
-    if (now === null) return;
-    const between = linksBetween(now.subs, nodeSelection);
-    const inner = [...nodeSelection].some((key) => {
-      const [s, at] = parseKey(key);
-      const sub = now.subs[s];
-      return sub !== undefined && innerNode(sub, at);
-    });
-    insertNodesButton.disabled = !between.any;
-    deleteNodesButton.disabled = nodeSelection.size === 0;
+    if (edits.length === 0) return;
+    const chosen = chosenEdits();
+    let between = false;
+    let toLine = false;
+    let toCurve = false;
+    let inner = false;
+    let join = false;
+    for (const edit of chosen) {
+      const keys = pickedIn(edit);
+      const links = linksBetween(edit.subs, keys);
+      between ||= links.any;
+      toLine ||= links.toLine;
+      toCurve ||= links.toCurve;
+      inner ||= [...keys].some((key) => {
+        const [s, at] = parseKey(key);
+        const sub = edit.subs[s];
+        return sub !== undefined && innerNode(sub, at);
+      });
+      join ||= joinNodes(edit.subs, keys) !== null;
+    }
+    insertNodesButton.disabled = !between;
+    deleteNodesButton.disabled = chosen.length === 0;
     for (const control of [cornerButton, smoothButton, symmetricButton, breakButton]) control.disabled = !inner;
-    linesButton.disabled = !between.toLine;
-    curvesButton.disabled = !between.toCurve;
-    joinButton.disabled = joinNodes(now.subs, nodeSelection) === null;
+    linesButton.disabled = !toLine;
+    curvesButton.disabled = !toCurve;
+    joinButton.disabled = !join;
+    alignNodesButton.disabled = nodesReference() === null;
     nodesFocus.sync(null);
   };
 
@@ -3943,7 +4233,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   const syncArrange = (): void => {
     resolveNodes();
     const focused = arrangeBar.contains(document.activeElement) || nodesBar.contains(document.activeElement);
-    const noding = typing === null && editing !== null;
+    const noding = typing === null && edits.length > 0;
     const units = !noding && typing === null && BAR_FEATURES.some(has) && editable() && selection.length > 0 ? selectedUnits() : [];
     nodesBar.hidden = !noding;
     // Canc, coi nodi, elimina i nodi: il pulsante dell'oggetto non lo dice.
@@ -4137,6 +4427,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (layer !== undefined) choose(layer);
     else if (touched.length > 0) followSelection();
     syncControls();
+    // I tipi dati ai nodi tornano come erano a questo punto.
+    resolveNodes();
+    const kinds = kindsAt.get(history.position);
+    if (kinds !== undefined) nodeKinds = kinds;
     showHandles();
   };
 
@@ -4765,25 +5059,28 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     return [along(0), along(1)];
   };
 
-  /// I nodi del tracciato `now` che restano fermi mentre si muovono quelli di
-  /// `moving`, nella scena: bersagli delle guide.
-  const fixedNodes = (now: Editing, moving: ReadonlySet<NodeKey>): Point[] => {
+  /// I nodi delle forme che si modificano che restano fermi, nella scena:
+  /// bersagli delle guide. Con `moving` si muovono quelli scelti; senza, si
+  /// muove una maniglia, che si allinea anche al suo nodo.
+  const fixedNodes = (moving: boolean): Point[] => {
     const out: Point[] = [];
-    now.subs.forEach((sub, s) => {
-      sub.nodes.forEach((node, at) => {
-        if (!moving.has(nodeKey(s, at))) out.push(apply(now.matrix, node));
+    for (const edit of edits) {
+      const chosen = moving ? pickedIn(edit) : NO_KEYS;
+      edit.subs.forEach((sub, s) => {
+        sub.nodes.forEach((node, at) => {
+          if (!chosen.has(nodeKey(s, at))) out.push(apply(edit.matrix, node));
+        });
       });
-    });
+    }
     return out;
   };
 
   /// Dove il trascinamento `g` porta il nodo o la maniglia presi, con la
   /// griglia e con le guide: un nodo si allinea agli altri oggetti e ai nodi
   /// che restano fermi, una maniglia anche al suo nodo.
-  const nodeDragTo = (g: NodesGesture, now: Editing, grab: Extract<NodeGrab, { readonly origin: Point }>): Point => {
+  const nodeDragTo = (g: NodesGesture, grab: Extract<NodeGrab, { readonly origin: Point }>): Point => {
     const p: Point = [grab.origin[0] + g.end![0] - g.from![0], grab.origin[1] + g.end![1] - g.from![1]];
-    const moving: ReadonlySet<NodeKey> = grab.kind === "node" ? nodeSelection : new Set();
-    return guided(p, () => guidesFor(g, [now.unit.key], () => fixedNodes(now, moving)), g.pointer);
+    return guided(p, () => guidesFor(g, editedUnits(), () => fixedNodes(grab.kind === "node" && !grab.pull)), g.pointer);
   };
 
   /// I nodi della penna di Bézier, finché il tracciato non ne ha.
@@ -4842,12 +5139,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       const ends = shapeEnds(g, g.to);
       return ends === null ? null : point(guidesFor(g, []), apply(g.to.matrix, ends[1]));
     }
-    if (g?.kind === "nodes" && g.dragging && g.from !== null && g.end !== null && editing !== null) {
+    if (g?.kind === "nodes" && g.dragging && g.from !== null && g.end !== null && edits.length > 0) {
       const grab = g.grab;
       if (grab?.kind !== "node" && grab?.kind !== "handle") return null;
-      const now = editing;
-      const moving: ReadonlySet<NodeKey> = grab.kind === "node" ? nodeSelection : new Set();
-      return point(guidesFor(g, [now.unit.key], () => fixedNodes(now, moving)), nodeDragTo(g, now, grab));
+      return point(guidesFor(g, editedUnits(), () => fixedNodes(grab.kind === "node" && !grab.pull)), nodeDragTo(g, grab));
     }
     if (g?.kind === "bezier" && g.mode !== null) {
       const p = g.dragging ? bezierHandle(g) : g.mode === "add" ? g.at : null;
@@ -5258,7 +5553,22 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       case "lasso":
         return { ...base, kind: "lasso", points: [], base: [...selection], mode: shift ? "add" : alt ? "remove" : "replace", dragging: false };
       case "nodes":
-        return { ...base, kind: "nodes", from: null, end: null, grab: null, dragging: false, nodes: new Set(nodeSelection), selection: [...selection], draft: null };
+        resolveNodes();
+        return {
+          ...base,
+          kind: "nodes",
+          from: null,
+          end: null,
+          grab: null,
+          dragging: false,
+          nodes: nodeSelection,
+          shapes: edits.map((edit) => edit.path),
+          selection: [...selection],
+          draft: null,
+          side: null,
+          reshaped: null,
+          missed: null,
+        };
       case "text":
         // Il tocco che ha concluso un testo non ne apre un altro.
         return closedTyping ? { ...base, kind: "refused" } : { ...base, kind: "text", from: null };
@@ -5698,37 +6008,41 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   /// Quanti nodi ha il tracciato.
   const nodeCount = (subs: readonly Subpath[]): number => subs.reduce((count, sub) => count + sub.nodes.length, 0);
 
-  /// Dove sta il nodo `key`, nella scena.
-  const nodePoint = (now: Editing, key: NodeKey): Point => {
+  /// Dove sta il nodo `key` della forma `edit`, nella scena.
+  const nodePoint = (edit: Editing, key: NodeKey): Point => {
     const [s, at] = parseKey(key);
-    return apply(now.matrix, now.subs[s]!.nodes[at]!);
+    return apply(edit.matrix, edit.subs[s]!.nodes[at]!);
   };
 
-  /// Il nodo `key` a parole: quale, di che tipo e dove.
-  const nodeText = (now: Editing, key: NodeKey): string => {
+  /// Il nome a parole della forma `edit`: quello del suo oggetto, se è lui;
+  /// altrimenti il suo, come nell'albero.
+  const shapeLabel = (edit: Editing): string => {
+    const node = samePath(edit.unit.path, edit.path) ? undefined : outlineNow().byKey.get(keyOf({ id: edit.leaf.facts.id, path: edit.path }));
+    return node === undefined ? labelOf(edit.unit) : describeNode(node, undefined);
+  };
+
+  /// Il nodo `key` della forma `edit` a parole: quale, di che tipo e dove;
+  /// con più forme, prima la forma.
+  const nodeText = (edit: Editing, key: NodeKey): string => {
     const [s, at] = parseKey(key);
     let index = at + 1;
-    for (let i = 0; i < s; i++) index += now.subs[i]!.nodes.length;
-    const sub = now.subs[s]!;
+    for (let i = 0; i < s; i++) index += edit.subs[i]!.nodes.length;
+    const sub = edit.subs[s]!;
     const end = !sub.closed && (at === 0 || at === sub.nodes.length - 1);
-    const [x, y] = nodePoint(now, key);
-    return t("draw.nodes.walk", {
-      index,
-      count: nodeCount(now.subs),
-      kind: t(KIND_NAMES[end ? "end" : kindsOf(now.subs)(s, at)]),
-      x: coordText(x),
-      y: coordText(y),
-    });
+    const [x, y] = nodePoint(edit, key);
+    const values = { index, count: nodeCount(edit.subs), kind: t(KIND_NAMES[end ? "end" : kindsOf(edit)(s, at)]), x: coordText(x), y: coordText(y) };
+    return edits.length > 1 ? t("draw.nodes.walk_in", { ...values, object: shapeLabel(edit) }) : t("draw.nodes.walk", values);
   };
 
   /// Di che cosa si modificano i nodi, o perché di niente; vuoto se non
   /// c'è niente di scelto.
   const targetText = (): string => {
     resolveNodes();
-    if (editing !== null) {
-      return plural(nodeCount(editing.subs), "draw.nodes.shown.one", "draw.nodes.shown.other", { object: labelOf(editing.unit) });
-    }
-    return noEditing === null ? "" : t(noEditing);
+    if (edits.length === 0) return noEditing === null ? "" : t(noEditing);
+    const count = edits.reduce((sum, edit) => sum + nodeCount(edit.subs), 0);
+    const objects = editedUnits().length;
+    if (objects > 1) return plural(count, "draw.nodes.shown_in.one", "draw.nodes.shown_in.other", { objects });
+    return plural(count, "draw.nodes.shown.one", "draw.nodes.shown.other", { object: labelOf(edits[0]!.unit) });
   };
 
   /// Dice di che cosa si modificano i nodi; senza niente di scelto, la
@@ -5739,192 +6053,411 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     else announce(text);
   };
 
-  /// I nodi scelti a parole: quello solo, o quanti.
-  const announceNodes = (): void => {
-    const now = editing;
-    if (now !== null && nodeSelection.size === 1) {
-      announce(nodeText(now, [...nodeSelection][0]!));
-      return;
-    }
-    announce(nodeSelection.size === 0 ? t("draw.nodes.selected.none") : plural(nodeSelection.size, "draw.nodes.selected.one", "draw.nodes.selected.other"));
+  /// I nodi scelti a parole: quello solo, o quanti, e di quanti oggetti se
+  /// sono di più d'uno; con `lead` prima.
+  const announceNodes = (lead = ""): void => {
+    const chosen = chosenEdits();
+    const count = chosenCount();
+    const objects = new Set(chosen.map((edit) => edit.unit.key)).size;
+    const text = count === 1
+      ? nodeText(chosen[0]!, [...pickedIn(chosen[0]!)][0]!)
+      : count === 0
+        ? t("draw.nodes.selected.none")
+        : objects > 1
+          ? plural(count, "draw.nodes.selected_in.one", "draw.nodes.selected_in.other", { objects })
+          : plural(count, "draw.nodes.selected.one", "draw.nodes.selected.other");
+    announce(lead === "" ? text : `${lead} ${text}`);
   };
 
-  /// I nodi `keys` diventano quelli scelti.
-  const setNodes = (keys: Iterable<NodeKey>): void => {
-    nodeSelection = new Set(editing === null ? [] : presentNodes(editing.subs, keys));
+  /// Ritrova le forme, e se sono cambiate rifà le barre.
+  const refreshNodes = (): void => {
+    if (resolveNodes()) syncArrange();
+  };
+
+  /// I nodi di `pick`, per forma, diventano quelli scelti: di una forma che
+  /// non si modifica, o che non li ha, nessuno.
+  const setNodes = (pick: ReadonlyMap<string, Iterable<NodeKey>>): void => {
+    refreshNodes();
+    const next = new Map<string, ReadonlySet<NodeKey>>();
+    for (const edit of edits) {
+      const keys = pick.get(edit.key);
+      const present = keys === undefined ? [] : presentNodes(edit.subs, keys);
+      if (present.length > 0) next.set(edit.key, new Set(present));
+    }
+    nodeSelection = next;
     syncNodesBar();
     showHandles();
   };
 
+  /// Soltanto i nodi `keys` della forma `edit`.
+  const pickOf = (edit: Editing, keys: Iterable<NodeKey>): ReadonlyMap<string, Iterable<NodeKey>> => new Map([[edit.key, keys]]);
+
+  /// Si modificano soltanto i nodi della forma `edit`, e il suo oggetto è il
+  /// solo scelto, come con la Selezione diretta di Illustrator.
+  const narrowTo = (edit: Editing): void => {
+    if (edits.length === 1 && selection.length === 1) return;
+    focused = [edit.path];
+    select([edit.unit.key]);
+  };
+
+  /// La modifica `edited` dei nodi della forma `edit`, coi tipi dati portati
+  /// dove vanno i nodi.
+  const changeOf = (edit: Editing, edited: Edited): NodeChange => ({
+    edit,
+    subs: edited.subs,
+    selected: edited.selected,
+    kinds: remapped(nodeKinds.get(edit.key) ?? NO_KINDS, edited.moved),
+    moved: edited.moved,
+    changed: edited.changed,
+  });
+
   /// Lo spostamento da `a` a `b`, due punti della scena, nelle coordinate
-  /// del tracciato.
-  const localDelta = (now: Editing, a: Point, b: Point): Point => {
-    const p = apply(now.inverse, a);
-    const q = apply(now.inverse, b);
+  /// della forma `edit`.
+  const localDelta = (edit: Editing, a: Point, b: Point): Point => {
+    const p = apply(edit.inverse, a);
+    const q = apply(edit.inverse, b);
     return [q[0] - p[0], q[1] - p[1]];
   };
 
-  /// Il nodo o la maniglia sotto `p`: il più vicino entro il raggio del
-  /// puntatore, e a pari distanza il nodo.
-  const grabAt = (now: Editing, p: Point, pointer: InkPointerType): { readonly node: NodeKey } | { readonly handle: HandleRef } | null => {
+  /// Il nodo o la maniglia sotto `p`, fra le forme `among`: il più vicino
+  /// entro il raggio del puntatore; a pari distanza la forma più in alto, e
+  /// nella stessa forma il nodo.
+  const grabAt = (
+    among: readonly Editing[],
+    p: Point,
+    pointer: InkPointerType,
+  ): { readonly edit: Editing; readonly node: NodeKey } | { readonly edit: Editing; readonly handle: HandleRef; readonly at: Point } | null => {
     const tolerance = NODE_PX[pointer] / camera.scale;
-    const node = nodeAt(now.subs, now.matrix, p, tolerance);
-    const handle = handleAt(now.subs, shownHandles(now.subs), now.matrix, p, tolerance);
-    if (handle === null) return node === null ? null : { node };
-    if (node === null) return { handle };
     const gap = (q: Point): number => Math.hypot(q[0] - p[0], q[1] - p[1]);
-    return gap(apply(now.matrix, handlePoint(now.subs, handle)!)) < gap(nodePoint(now, node)) ? { handle } : { node };
+    let best: ReturnType<typeof grabAt> = null;
+    let nearest = Infinity;
+    for (let i = among.length - 1; i >= 0; i--) {
+      const edit = among[i]!;
+      const node = nodeAt(edit.subs, edit.matrix, p, tolerance);
+      if (node !== null && gap(nodePoint(edit, node)) < nearest) {
+        best = { edit, node };
+        nearest = gap(nodePoint(edit, node));
+      }
+      const spot = handleAt(shownHandles(edit), edit.matrix, p, tolerance);
+      const at = spot === null ? null : apply(edit.matrix, spot.point);
+      if (spot !== null && gap(at!) < nearest) {
+        best = { edit, handle: spot.handle, at: at! };
+        nearest = gap(at!);
+      }
+    }
+    return best;
   };
 
-  /// Il tracciato come lo lascia il trascinamento, sul foglio e nei nodi.
-  const showNodeDraft = (now: Editing, subs: readonly Subpath[]): void => {
-    const d = pathData(writeNodes(subs));
-    painter.setDraft({ paths: new Map(now.paints.map((paint) => [paint, d])) });
+  /// Le forme come le lascia il trascinamento, sul foglio e nei nodi: la
+  /// freccia con la sua punta, il tratto col contorno del pennello.
+  const showNodeDraft = (draft: ReadonlyMap<string, readonly Subpath[]>): void => {
+    const paths = new Map<PaintNode, string>();
+    for (const [key, subs] of draft) {
+      const edit = editOf(key);
+      const d = edit === undefined ? null : draftOf(edit.nodable, subs);
+      if (d !== null) for (const paint of edit!.paints) paths.set(paint, d);
+    }
+    painter.setDraft(paths.size === 0 ? null : { paths });
     showHandles();
   };
 
-  /// Il primo punto di un gesto dei nodi. Un nodo si sceglie e si potrà
-  /// trascinare, e con Maiusc si aggiunge o si toglie; una maniglia e un
-  /// segmento si trascinano. Fuori dal tracciato, un altro oggetto, o
-  /// un'altra forma dello stesso, diventa quello di cui si modificano i
-  /// nodi; il vuoto comincia un riquadro.
+  /// Tutti i nodi della forma `edit` scelti, e presi per trascinarli
+  /// insieme: con Maiusc in aggiunta; senza, al posto degli altri. Se lo
+  /// sono già tutti, si trascinano con gli altri scelti, e un tocco lascia
+  /// soltanto loro.
+  const grabAll = (g: NodesGesture, edit: Editing): void => {
+    const keys = allNodes(edit.subs);
+    const all = pickedIn(edit).size === keys.length;
+    if (shift) setNodes(adding(nodeSelection, edit.key, keys));
+    else if (!all) {
+      narrowTo(edit);
+      setNodes(pickOf(edit, keys));
+    }
+    const alone = !shift && all && (chosenCount() > keys.length || edits.length > 1) ? keys : null;
+    g.grab = { kind: "node", shape: edit.key, key: keys[0]!, origin: nodePoint(edit, keys[0]!), toggle: false, alone, pull: false };
+  };
+
+  /// Ciò che `p` prende delle forme `among`: un nodo, che si sceglie e si
+  /// potrà trascinare, e con Maiusc si aggiunge o si toglie, o con Alt
+  /// tirarne fuori le maniglie; una maniglia, con Alt da sola, o un
+  /// segmento da trascinare. L'asta di una freccia non si piega: si porta
+  /// coi suoi due capi. Falso se `p` non prende niente.
+  const grabOn = (g: NodesGesture, p: Point, among: readonly Editing[] = edits): boolean => {
+    const hit = grabAt(among, p, g.pointer);
+    const tolerance = HIT_PX[g.pointer] / camera.scale;
+    if (hit !== null && "node" in hit) {
+      const { edit, node } = hit;
+      const chosen = pickedIn(edit).has(node);
+      if (!chosen && shift) setNodes(adding(nodeSelection, edit.key, [node]));
+      else if (!chosen) {
+        narrowTo(edit);
+        setNodes(pickOf(edit, [node]));
+      }
+      const alone = !shift && chosen && (chosenCount() > 1 || edits.length > 1) ? [node] : null;
+      g.grab = { kind: "node", shape: edit.key, key: node, origin: nodePoint(edit, node), toggle: shift && chosen, alone, pull: alt && !shift };
+      return true;
+    }
+    if (hit !== null) {
+      // La maniglia di una linea sta sulla linea, a un terzo da un capo:
+      // toccarla è toccare la linea lì.
+      const { edit, handle } = hit;
+      let segment: { readonly sub: number; readonly link: number; readonly t: number } | null = null;
+      if (edit.subs[handle.sub]!.links[handle.link]!.kind === "line") {
+        const link = linkAt(edit.subs, edit.matrix, p, tolerance);
+        segment = link !== null && link.sub === handle.sub && link.link === handle.link ? link : { sub: handle.sub, link: handle.link, t: handle.which === "c1" ? 1 / 3 : 2 / 3 };
+      }
+      g.grab = { kind: "handle", shape: edit.key, handle, origin: hit.at, alone: alt && handle.which !== "control", segment };
+      return true;
+    }
+    for (let i = among.length - 1; i >= 0; i--) {
+      const edit = among[i]!;
+      const link = linkAt(edit.subs, edit.matrix, p, tolerance);
+      if (link === null) continue;
+      if (edit.nodable.kind === "arrow") grabAll(g, edit);
+      else g.grab = { kind: "segment", shape: edit.key, sub: link.sub, link: link.link, t: link.t };
+      return true;
+    }
+    return false;
+  };
+
+  /// Il primo punto di un gesto dei nodi: un nodo, una maniglia o un
+  /// segmento delle forme che si modificano (vedi [`grabOn`]). Dentro una di
+  /// loro, lontano da nodi e segmenti, si scelgono tutti i suoi nodi, che si
+  /// trascinano insieme, come con la Selezione diretta di Illustrator.
+  /// Un'altra forma prende il posto di quelle che si modificano, o con Maiusc
+  /// si aggiunge, e il punto prende subito ciò che tocca dei suoi nodi, allo
+  /// stesso modo; una forma senza nodi sceglie il suo oggetto, e il tocco
+  /// dice perché. Il vuoto comincia un riquadro.
   const nodesStart = (g: NodesGesture, p: Point): void => {
     g.from = p;
     g.end = p;
-    const now = editing;
-    if (now !== null) {
-      const hit = grabAt(now, p, g.pointer);
-      if (hit !== null && "node" in hit) {
-        const chosen = nodeSelection.has(hit.node);
-        if (!chosen) setNodes(shift ? [...nodeSelection, hit.node] : [hit.node]);
-        g.grab = { kind: "node", key: hit.node, origin: nodePoint(now, hit.node), toggle: shift && chosen, only: !shift && chosen && nodeSelection.size > 1 };
-        return;
-      }
-      if (hit !== null) {
-        g.grab = { kind: "handle", handle: hit.handle, origin: apply(now.matrix, handlePoint(now.subs, hit.handle)!) };
-        return;
-      }
-      const link = linkAt(now.subs, now.matrix, p, HIT_PX[g.pointer] / camera.scale);
-      if (link !== null) {
-        g.grab = { kind: "segment", sub: link.sub, link: link.link, t: link.t };
-        return;
-      }
-    }
+    if (grabOn(g, p)) return;
     const tolerance = HIT_PX[g.pointer] / camera.scale;
     const unit = currentIndex().at(p, tolerance);
     const shape = unit?.shapeAt(p, tolerance) ?? null;
-    if (unit !== null && shape !== null && (now === null || unit.key !== now.unit.key || !samePath(pathOf(shape), now.path))) {
-      preferredShape = pathOf(shape);
-      select([unit.key]);
-      g.grab = { kind: "none" };
+    if (unit === null || shape === null) {
+      g.grab = { kind: "marquee", additive: shift };
       return;
     }
-    g.grab = { kind: "marquee", objects: now === null, additive: shift };
-    if (now === null && !shift) select([]);
+    const path = pathOf(shape);
+    const inside = edits.find((edit) => samePath(edit.path, path));
+    if (inside !== undefined) {
+      grabAll(g, inside);
+      return;
+    }
+    const nodable = nodableAt(shape);
+    g.grab = { kind: "none" };
+    if (typeof nodable === "string") {
+      g.missed = NO_NODES[nodable];
+      if (shift) select([...selection, unit.key]);
+      else if (selection.length !== 1 || selection[0] !== unit.key) {
+        focused = focused.filter((each) => holdsPath(unit.path, each));
+        select([unit.key]);
+      }
+      return;
+    }
+    focused = shift ? [...edits.map((edit) => edit.path), path] : [path];
+    select(shift ? [...selection, unit.key] : [unit.key]);
+    const next = edits.find((edit) => samePath(edit.path, path));
+    if (next === undefined) g.missed = "draw.nodes.flat";
+    else if (!grabOn(g, p, [next])) grabAll(g, next);
+  };
+
+  /// Il riquadro dei nodi da `from` a `end`: sceglie i nodi che racchiude,
+  /// di tutte le forme del disegno che ne hanno, e con loro i loro oggetti;
+  /// un oggetto senza nodi, se lo racchiude tutto. Con `additive` aggiunge a
+  /// ciò che era scelto prima del gesto `g`. Sul foglio girato di traverso
+  /// vale ciò che si vede dentro il rettangolo dello schermo.
+  const marqueeNodes = (g: NodesGesture, from: Point, end: Point, additive: boolean): void => {
+    const slanted = slantedMarquee(from, end);
+    let area = boxAround(from, end);
+    if (slanted !== null) {
+      const box = new BoundsBuilder();
+      for (const corner of slanted.corners) box.include(corner);
+      area = box.finish()!;
+    }
+    const view = viewMatrix(camera);
+    const keys = additive ? [...g.selection] : [];
+    const shapes = additive ? [...g.shapes] : [];
+    const pick = new Map<string, Set<NodeKey>>();
+    if (additive) for (const [key, chosen] of g.nodes) pick.set(key, new Set(chosen));
+    for (const unit of currentIndex().units) {
+      const bounds = unit.bounds;
+      if (bounds === null || bounds.max[0] < area.min[0] || bounds.min[0] > area.max[0] || bounds.max[1] < area.min[1] || bounds.min[1] > area.max[1]) continue;
+      for (const shape of unit.shapes()) {
+        const nodable = nodableAt(shape.leaf);
+        if (typeof nodable === "string") continue;
+        const within = slanted === null
+          ? nodesWithin(nodable.subs, shape.matrix, area)
+          : nodesWithin(nodable.subs, compose(view, shape.matrix), slanted.screen);
+        if (within.length === 0) continue;
+        const path = pathOf(shape.leaf);
+        const key = path.join(".");
+        keys.push(unit.key);
+        shapes.push(path);
+        const chosen = pick.get(key) ?? new Set<NodeKey>();
+        for (const node of within) chosen.add(node);
+        pick.set(key, chosen);
+      }
+    }
+    for (const unit of marqueed(from, end)) keys.push(unit.key);
+    focused = shapes;
+    selection = inOrder(keys);
+    syncControls();
+    setNodes(pick);
+  };
+
+  /// I nodi `keys` portati da `moved` dove sono finiti, se una modifica ne
+  /// ha aggiunti.
+  const movedKeys = (keys: Iterable<NodeKey>, moved: ReadonlyMap<NodeKey, NodeKey> | null): ReadonlySet<NodeKey> =>
+    new Set(moved === null ? keys : [...keys].flatMap((key) => {
+      const to = moved.get(key);
+      return to === undefined ? [] : [to];
+    }));
+
+  /// I nodi della forma `edit` con la maniglia presa dove il trascinamento
+  /// `g` la porta. Quella di una linea o di un arco diventa prima vera, e
+  /// con lei l'arco dall'altra parte di un nodo liscio ([`realizeHandle`]).
+  /// Con Alt la maniglia si sposta da sola, e il suo nodo diventa uno
+  /// spigolo.
+  const dragHandle = (g: NodesGesture, edit: Editing, grab: Extract<NodeGrab, { readonly kind: "handle" }>): Subpath[] => {
+    const was = kindsOf(edit);
+    const owner = handleNode(edit.subs[grab.handle.sub]!, grab.handle);
+    const smooth = !grab.alone && grab.handle.which !== "control" && was(grab.handle.sub, owner) !== "corner";
+    const real = realizeHandle(edit.subs, grab.handle, smooth);
+    const given = nodeKinds.get(edit.key) ?? NO_KINDS;
+    const kinds = real.moved === null ? new Map(given) : remapped(given, real.moved);
+    if (grab.alone) {
+      const s = real.handle.sub;
+      const at = handleNode(real.subs[s]!, real.handle);
+      if (innerNode(real.subs[s]!, at)) kinds.set(nodeKey(s, at), "corner");
+    }
+    g.reshaped = { shape: edit.key, chosen: movedKeys(pickedIn(edit), real.moved), kinds, moved: real.moved };
+    return moveHandle(real.subs, real.handle, apply(edit.inverse, nodeDragTo(g, grab)), kindsOf(edit, real.subs, kinds));
+  };
+
+  /// I nodi della forma `edit` con le maniglie del nodo preso tirate fuori
+  /// fin dove il trascinamento `g` porta il puntatore, come con lo strumento
+  /// Punto di ancoraggio di Illustrator: i segmenti ai suoi lati diventano
+  /// cubiche ([`openNode`]), quella dal lato verso cui il trascinamento
+  /// comincia segue il puntatore e l'altra le sta opposta, e il nodo
+  /// diventa simmetrico. `null` se il nodo non ha segmenti.
+  const pullFrom = (g: NodesGesture, edit: Editing, grab: Extract<NodeGrab, { readonly kind: "node" }>): Subpath[] | null => {
+    const opened = openNode(edit.subs, grab.key);
+    const to = apply(edit.inverse, nodeDragTo(g, grab));
+    const [s, at] = parseKey(opened.key);
+    const node = opened.subs[s]!.nodes[at]!;
+    g.side ??= pullSide(opened.subs, opened.key, [to[0] - node[0], to[1] - node[1]]);
+    if (g.side === null) return null;
+    const given = nodeKinds.get(edit.key) ?? NO_KINDS;
+    const kinds = opened.moved === null ? new Map(given) : remapped(given, opened.moved);
+    if (innerNode(opened.subs[s]!, at)) kinds.set(opened.key, "symmetric");
+    g.reshaped = { shape: edit.key, chosen: movedKeys(pickedIn(edit), opened.moved), kinds, moved: opened.moved };
+    return pullHandles(opened.subs, opened.key, g.side, to);
   };
 
   /// Il gesto dei nodi fino al punto di adesso. Oltre la soglia trascina: un
-  /// nodo con quelli scelti, e con l'aggancio il nodo preso sulla griglia;
-  /// una maniglia; o il segmento, nel punto preso. Il riquadro sceglie.
+  /// nodo con quelli scelti di ogni forma, e con l'aggancio il nodo preso
+  /// sulla griglia; le maniglie tirate fuori da un nodo preso con Alt; una
+  /// maniglia; o il segmento, nel punto preso. Il riquadro sceglie.
   const nodesUpdate = (g: NodesGesture): void => {
     const grab = g.grab;
     if (g.from === null || g.end === null || grab === null || grab.kind === "none") return;
     if (!g.dragging) {
       if (Math.hypot(g.end[0] - g.from[0], g.end[1] - g.from[1]) * camera.scale <= DRAG_PX[g.pointer]) return;
+      if (grab.kind === "node" && grab.pull && editOf(grab.shape)?.nodable.kind === "arrow") {
+        // L'asta di una freccia non si piega: non ha maniglie da tirare.
+        g.grab = { kind: "none" };
+        g.missed = "draw.nodes.arrow";
+        return;
+      }
       g.dragging = true;
       lastSegmentTap = null;
     }
     if (grab.kind === "marquee") {
-      if (grab.objects) {
-        selection = inOrder([...(grab.additive ? g.selection : []), ...marqueed(g.from, g.end).map((unit) => unit.key)]);
-        syncControls();
-      } else if (editing !== null) {
-        // Sul foglio girato di traverso, i nodi come si vedono dentro il
-        // rettangolo dello schermo.
-        const slanted = slantedMarquee(g.from, g.end);
-        const within = slanted === null
-          ? nodesWithin(editing.subs, editing.matrix, boxAround(g.from, g.end))
-          : nodesWithin(editing.subs, compose(viewMatrix(camera), editing.matrix), slanted.screen);
-        nodeSelection = new Set([...(grab.additive ? g.nodes : []), ...within]);
-        syncNodesBar();
-      }
-      showHandles();
+      marqueeNodes(g, g.from, g.end, grab.additive);
       return;
     }
-    const now = editing;
-    if (now === null) return;
-    const kinds = kindsOf(now.subs);
+    const edit = editOf(grab.shape);
+    if (edit === undefined) return;
+    const draft = new Map<string, readonly Subpath[]>();
     if (grab.kind === "segment") {
-      g.draft = bend(now.subs, grab.sub, grab.link, grab.t, localDelta(now, g.from, g.end), kinds);
+      draft.set(edit.key, bend(edit.subs, grab.sub, grab.link, grab.t, localDelta(edit, g.from, g.end), kindsOf(edit)));
+    } else if (grab.kind === "handle") {
+      draft.set(edit.key, dragHandle(g, edit, grab));
+    } else if (grab.pull) {
+      const pulled = pullFrom(g, edit, grab);
+      if (pulled !== null) draft.set(edit.key, pulled);
     } else {
-      const to = nodeDragTo(g, now, grab);
-      g.draft = grab.kind === "node"
-        ? moveNodes(now.subs, nodeSelection, localDelta(now, grab.origin, to), kinds)
-        : moveHandle(now.subs, grab.handle, apply(now.inverse, to), kinds);
+      const to = nodeDragTo(g, grab);
+      for (const each of chosenEdits()) draft.set(each.key, moveNodes(each.subs, pickedIn(each), localDelta(each, grab.origin, to), kindsOf(each)));
     }
-    showNodeDraft(now, g.draft);
+    g.draft = draft;
+    showNodeDraft(draft);
   };
 
-  /// Il gesto dei nodi finisce. Un trascinamento si scrive; un tocco su un
-  /// nodo lo sceglie da solo, o con Maiusc lo toglie; uno su un segmento
-  /// sceglie i suoi due nodi, e il doppio tocco ci aggiunge un nodo; uno sul
-  /// vuoto toglie la scelta dei nodi, poi quella dell'oggetto.
+  /// Il gesto dei nodi finisce. Un trascinamento si scrive, in un passo
+  /// solo per tutte le forme; un tocco su un nodo lo sceglie da solo, o con
+  /// Maiusc lo toglie; uno su un segmento sceglie i suoi due nodi, e il
+  /// doppio tocco ci aggiunge un nodo; uno sul vuoto toglie la scelta dei
+  /// nodi, poi quella degli oggetti. Se le forme che si modificano sono
+  /// cambiate, si dicono prima dei nodi scelti.
   const nodesEnd = (g: NodesGesture, time: number): void => {
     const note = snapNote();
     current = null;
     const grab: NodeGrab = g.grab ?? { kind: "none" };
+    const lead = (): string => {
+      resolveNodes();
+      return shapesKey(g.shapes) === shapesKey(edits.map((edit) => edit.path)) ? "" : targetText();
+    };
     if (g.dragging) {
       if (grab.kind === "marquee") {
         showHandles();
-        if (grab.objects) announceTarget();
-        else announceNodes();
+        if (edits.length === 0) announceTarget();
+        else announceNodes(lead());
         return;
       }
       painter.setDraft(null);
-      const draft = g.draft;
-      if (draft === null || editing === null) {
+      const changes = [...(g.draft ?? [])].flatMap(([key, subs]): NodeChange[] => {
+        const edit = editOf(key);
+        if (edit === undefined) return [];
+        const reshaped = g.reshaped?.shape === key ? g.reshaped : null;
+        if (reshaped === null) return [{ edit, subs, selected: pickedIn(edit), kinds: nodeKinds.get(key) ?? NO_KINDS }];
+        return [{ edit, subs, selected: reshaped.chosen, kinds: reshaped.kinds, ...(reshaped.moved === null ? {} : { moved: reshaped.moved }) }];
+      });
+      if (changes.length === 0) {
         showHandles();
         return;
       }
-      const label: DrawKey = grab.kind === "node" ? "draw.action.nodes_move" : grab.kind === "handle" ? "draw.action.handle" : "draw.action.bend";
-      if (writeEdit(label, draft, nodeSelection, nodeKinds) !== true) return;
-      if (grab.kind === "node") announceMoved(note);
-      else announce(noted(t(grab.kind === "handle" ? "draw.nodes.handle_moved" : "draw.nodes.bent"), note));
+      const pulled = grab.kind === "node" && grab.pull;
+      const label: DrawKey = pulled
+        ? "draw.action.handles_pull"
+        : grab.kind === "node" ? "draw.action.nodes_move" : grab.kind === "handle" ? "draw.action.handle" : "draw.action.bend";
+      // Ciò che si dice si legge dai nodi di prima.
+      const said: DrawKey = grab.kind === "handle" ? handleText(grab) : pulled ? pullText(grab) : "draw.nodes.bent";
+      if (writeEdits(label, changes)?.written !== true) return;
+      if (grab.kind === "node" && !pulled) announceMoved(note);
+      else announce(afterEdit(noted(t(said), note)));
       return;
     }
-    const now = editing;
     switch (grab.kind) {
-      case "node":
-        if (grab.toggle) setNodes([...nodeSelection].filter((key) => key !== grab.key));
-        else if (grab.only) setNodes([grab.key]);
-        announceNodes();
-        return;
-      case "segment": {
-        if (now === null || g.from === null) return;
-        const tap = { sub: grab.sub, link: grab.link, time, at: g.from };
-        const previous = lastSegmentTap;
-        lastSegmentTap = tap;
-        const again = previous !== null && previous.sub === tap.sub && previous.link === tap.link && tap.time - previous.time <= DOUBLE_TAP_MS &&
-          Math.hypot(tap.at[0] - previous.at[0], tap.at[1] - previous.at[1]) * camera.scale <= DOUBLE_TAP_PX[g.pointer];
-        if (again) {
-          lastSegmentTap = null;
-          const edited = insertNode(now.subs, grab.sub, grab.link, grab.t);
-          if (writeEdit("draw.action.nodes_insert", edited.subs, edited.selected, remapped(nodeKinds, edited.moved)) === true) {
-            announce(plural(edited.changed, "draw.nodes.inserted.one", "draw.nodes.inserted.other"));
-          }
-          return;
+      case "node": {
+        const edit = editOf(grab.shape);
+        if (edit !== undefined && grab.toggle) setNodes(removing(nodeSelection, grab.shape, grab.key));
+        else if (edit !== undefined && grab.alone !== null) {
+          narrowTo(edit);
+          setNodes(pickOf(edit, grab.alone));
         }
-        const sub = now.subs[grab.sub]!;
-        const ends = [nodeKey(grab.sub, grab.link), nodeKey(grab.sub, (grab.link + 1) % sub.nodes.length)];
-        setNodes(shift ? [...nodeSelection, ...ends] : ends);
-        announceNodes();
+        announceNodes(lead());
         return;
       }
+      case "segment":
+        tapSegment(g, grab.shape, grab, time, lead);
+        return;
       case "marquee":
         if (grab.additive) return;
-        if (grab.objects) announceSelection();
-        else if (nodeSelection.size > 0) {
-          setNodes([]);
+        if (chosenCount() > 0) {
+          setNodes(new Map());
           announceNodes();
         } else {
           select([]);
@@ -5932,11 +6465,70 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         }
         return;
       case "none":
-        announceTarget();
+        if (g.missed !== null && edits.length > 0) announce(t(g.missed));
+        else announceTarget();
         return;
       case "handle":
+        if (grab.segment !== null) tapSegment(g, grab.shape, grab.segment, time, lead);
         return;
     }
+  };
+
+  /// Un tocco del gesto `g` sul punto `at` di un segmento della forma
+  /// `shape`: sceglie i due nodi del segmento, con Maiusc in aggiunta; il
+  /// doppio tocco ci aggiunge un nodo. `lead` dice le forme, se sono
+  /// cambiate.
+  const tapSegment = (
+    g: NodesGesture,
+    shape: string,
+    at: { readonly sub: number; readonly link: number; readonly t: number },
+    time: number,
+    lead: () => string,
+  ): void => {
+    const edit = editOf(shape);
+    if (edit === undefined || g.from === null) return;
+    const tap = { shape, sub: at.sub, link: at.link, time, at: g.from };
+    const previous = lastSegmentTap;
+    lastSegmentTap = tap;
+    const again = previous !== null && previous.shape === tap.shape && previous.sub === tap.sub && previous.link === tap.link &&
+      tap.time - previous.time <= DOUBLE_TAP_MS && Math.hypot(tap.at[0] - previous.at[0], tap.at[1] - previous.at[1]) * camera.scale <= DOUBLE_TAP_PX[g.pointer];
+    if (again) {
+      lastSegmentTap = null;
+      const done = writeEdits("draw.action.nodes_insert", [changeOf(edit, insertNode(edit.subs, at.sub, at.link, at.t))]);
+      if (done?.written === true) announce(afterEdit(plural(done.count, "draw.nodes.inserted.one", "draw.nodes.inserted.other")));
+      return;
+    }
+    const sub = edit.subs[at.sub]!;
+    const ends = [nodeKey(at.sub, at.link), nodeKey(at.sub, (at.link + 1) % sub.nodes.length)];
+    if (shift) setNodes(adding(nodeSelection, edit.key, ends));
+    else {
+      narrowTo(edit);
+      setNodes(pickOf(edit, ends));
+    }
+    announceNodes(lead());
+  };
+
+  /// Ciò che si dice di una maniglia trascinata, dai nodi di prima: tirata
+  /// fuori da una linea o dal suo nodo, spostata da sola da un nodo che non
+  /// era uno spigolo, o spostata.
+  const handleText = (grab: Extract<NodeGrab, { readonly kind: "handle" }>): DrawKey => {
+    const edit = editOf(grab.shape);
+    if (edit === undefined || grab.handle.which === "control") return "draw.nodes.handle_moved";
+    const sub = edit.subs[grab.handle.sub]!;
+    const at = handleNode(sub, grab.handle);
+    const link = sub.links[grab.handle.link]!;
+    if (grab.alone && innerNode(sub, at) && kindsOf(edit)(grab.handle.sub, at) !== "corner") return "draw.nodes.handle_alone";
+    if (link.kind === "line" || (link.kind === "cubic" && samePlace(link[grab.handle.which], sub.nodes[at]!))) return "draw.nodes.handle_out";
+    return "draw.nodes.handle_moved";
+  };
+
+  /// Ciò che si dice delle maniglie tirate da un nodo: di un nodo in mezzo,
+  /// che è diventato simmetrico; di un capo, che ne ha una sola.
+  const pullText = (grab: Extract<NodeGrab, { readonly kind: "node" }>): DrawKey => {
+    const edit = editOf(grab.shape);
+    if (edit === undefined) return "draw.nodes.handle_out";
+    const [s, at] = parseKey(grab.key);
+    return innerNode(edit.subs[s]!, at) ? "draw.nodes.pulled" : "draw.nodes.handle_out";
   };
 
   const eraseAlong = (g: EraseGesture, p: Point): void => {
@@ -6487,10 +7079,11 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         showBezier();
       }
       // Sopra una maniglia della cornice o una guida, il cursore dice che
-      // cosa fa.
+      // cosa fa; con lo strumento Nodi, la forma sotto mostra i suoi nodi.
       if (current === null && pressed === null) {
         hoverGrip(event);
         hoverGuide(event);
+        hoverNodes(event.buttons === 0 ? point : null, pointer);
       }
       // Con Alt, le misure seguono il puntatore.
       if (current === null && pressed === null && (alt || measured)) showHandles();
@@ -6593,6 +7186,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     }
     pointerAt = null;
     if (rulersShown()) showRulers();
+    hoverNodes(null, "mouse");
     if (hover !== null) {
       hover = null;
       showBezier();
@@ -6756,8 +7350,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (g.kind === "ink") clearTimeout(holdTimer);
       if ((g.kind === "select" && g.mode === "marquee") || g.kind === "lasso") select(g.base);
       if (g.kind === "select" || g.kind === "guide") showGrip(null);
-      // I nodi tornano com'erano, e l'oggetto con loro.
+      // I nodi tornano com'erano, e le forme e gli oggetti con loro.
       if (g.kind === "nodes") {
+        focused = g.shapes;
         select(g.selection);
         setNodes(g.nodes);
       }
@@ -7737,7 +8332,12 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     return page === null ? null : { min: [page.x, page.y], max: [page.x + page.width, page.y + page.height] };
   };
 
+  /// «Allinea»: gli oggetti scelti, o con lo strumento Nodi i nodi scelti.
   function alignSelection(edge: Edge): void {
+    if (nodeKeysOn() && chosenCount() > 0) {
+      alignNodes(edge);
+      return;
+    }
     const units = arranging("arrange");
     if (units === null) return;
     const reference = alignReference(units);
@@ -8181,162 +8781,268 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
 
   // --- I comandi dei nodi -----------------------------------------------------
 
-  /// Scrive i nodi `subs` nel tracciato che si modifica, col nome `label`:
-  /// il `d` intero, in un passo di annulla, e la pagina cresce se il
-  /// tracciato ne esce. Un tracciato rimasto senza nodi se ne va. Dopo sono
-  /// scelti i nodi `selected`, coi tipi dati `kinds`. Vero se ha scritto;
-  /// falso se non c'era niente da cambiare; `null` se non si scrive, o il
-  /// motore ha rifiutato.
-  const writeEdit = (label: DrawKey, subs: readonly Subpath[], selected: Iterable<NodeKey>, kinds: ReadonlyMap<NodeKey, NodeKind>): boolean | null => {
-    const now = editing;
+  /// Scrive i nodi nuovi di ogni forma di `changes` col nome `label`, in un
+  /// passo di annulla solo, e la pagina cresce se una forma ne esce. Un
+  /// tracciato scrive il suo `d`; una forma resta lei finché i nodi ne
+  /// disegnano una come lei, altrimenti diventa un tracciato; una freccia
+  /// sposta i capi e un tratto a penna il suo inchiostro. Una forma rimasta
+  /// senza nodi se ne va. Una forma che non accetta la modifica resta com'è,
+  /// e ciò che si dice dopo aggiunge perché ([`afterEdit`]). Dopo sono scelti
+  /// i nodi `selected` di ogni forma, coi tipi `kinds`; quelli di una forma
+  /// rimasta com'è non cambiano. Torna se ha scritto, e quanto ha cambiato:
+  /// la somma di `changed` delle forme che hanno accettato. `null` se non
+  /// scrive niente, e lo dice, o il motore ha rifiutato.
+  const writeEdits = (label: DrawKey, changes: readonly NodeChange[]): { readonly written: boolean; readonly count: number } | null => {
     const model = engine.model;
-    if (now === null || model === null || !editable()) return null;
-    const segments = writeNodes(subs);
-    const d = pathData(segments);
-    const chosen = [...selected];
-    if (d === pathData(writeNodes(now.subs))) {
-      nodeKinds = kinds;
-      setNodes(chosen);
-      return false;
-    }
-    const node = nodeOf(model, now);
+    converted = 0;
+    skipped = null;
+    if (model === null || !editable() || changes.length === 0) return null;
     const plan = new Plan(model, newIds());
-    // L'oggetto è il tracciato stesso, o un gruppo che lo contiene e che
-    // resta scelto.
-    const alone = samePath(now.unit.path, now.path);
-    let keys: string[];
+    const accepted: NodeChange[] = [];
+    const removed: (readonly number[])[] = [];
+    const learned: Array<readonly [string, Spine]> = [];
+    let written = 0;
+    let conversions = 0;
     let extent: Bounds | null = null;
-    if (segments.length === 0) {
-      plan.ops.push({ op: "remove", target: node.facts.id ?? { path: [...now.path], tag: tagName(node) } });
-      keys = alone ? [] : [now.unit.key];
-    } else {
-      const id = plan.idOf(node);
-      plan.ops.push({ op: "set", id, attrs: { d } });
-      keys = alone ? [id] : [now.unit.key];
-      extent = elemBounds({ tag: "path", attrs: { ...Object.fromEntries(plainAttributes(node)), d } }, now.matrix);
+    let refusal: DrawKey | null = null;
+    for (const change of changes) {
+      const { edit } = change;
+      const rewritten = pathData(writeNodes(change.subs)) === pathData(writeNodes(edit.subs)) ? null : rewrite(edit.nodable, change.subs, change.moved ?? null);
+      if (rewritten?.kind === "refused") {
+        refusal ??= NODES_REFUSED[rewritten.reason];
+        continue;
+      }
+      if (rewritten === null || rewritten.kind === "same") {
+        accepted.push(change);
+        continue;
+      }
+      if (rewritten.kind === "remove") {
+        removed.push(edit.path);
+      } else {
+        const node = nodeOf(model, edit);
+        // Una forma che non sa diventare un tracciato si prova prima a parte:
+        // le sue operazioni a metà non entrano nel passo delle altre.
+        if (rewritten.kind === "path" && rewriteOps(new Plan(model, newIds()), node, rewritten) === null) {
+          refusal ??= "draw.nodes.unwritable";
+          continue;
+        }
+        const after = rewriteOps(plan, node, rewritten);
+        if (after === null) {
+          refusal ??= "draw.nodes.unwritable";
+          continue;
+        }
+        extent = union(extent, elemBounds(after, edit.matrix));
+        if (rewritten.kind === "set" && rewritten.spine !== undefined) learned.push([rewritten.attrs["fub:ink"]!, rewritten.spine]);
+        if (rewritten.kind === "path" && edit.nodable.kind !== "path") conversions++;
+      }
+      accepted.push(change);
+      written++;
     }
-    if (!arrange(label, plan.finish(keys), extent)) return null;
-    nodeKinds = kinds;
-    setNodes(chosen);
-    return true;
+    if (accepted.length === 0) {
+      announce(t(refusal ?? "draw.unchanged"));
+      showHandles();
+      return null;
+    }
+    // Le forme che se ne vanno, dall'ultima: i percorsi di quelle prima
+    // restano quelli del modello di adesso.
+    removed.sort((a, b) => comparePaths(b, a));
+    for (const path of removed) {
+      const node = nodeOf(model, { path });
+      plan.ops.push({ op: "remove", target: node.facts.id ?? { path: [...path], tag: tagName(node) } });
+    }
+    // Gli oggetti scelti restano, tranne una forma sola che se ne va. Uno
+    // senza id ha la chiave del suo posto, che una forma tolta prima di lui
+    // sposta.
+    const keys = selectedUnits().flatMap((unit) => {
+      const path = pathAfter(unit.path, removed);
+      return path === null ? [] : [plan.keyOf(unit.node, keyOf({ id: unit.id, path }))];
+    });
+    const before = edits;
+    const pick = nodeSelection;
+    const given = nodeKinds;
+    // Le spine si ricordano prima di scrivere: i nodi dei tratti nuovi si
+    // cercano appena il disegno cambia, e una volta trovati restano quelli.
+    for (const [ink, spine] of learned) remember(ink, spine);
+    const point = history.position;
+    if (written > 0 && !arrange(label, plan.finish(keys), extent)) return null;
+    converted = conversions;
+    skipped = refusal;
+    // I nodi scelti e i tipi dati, per forma, dove le forme sono finite.
+    const moved = (key: string): string | null => pathAfter(key.split(".").map(Number), removed)?.join(".") ?? null;
+    focused = focused.flatMap((path) => {
+      const next = pathAfter(path, removed);
+      return next === null ? [] : [next];
+    });
+    const byShape = new Map(accepted.map((change) => [change.edit.key, change]));
+    const nextPick = new Map<string, Iterable<NodeKey>>();
+    const nextKinds = new Map<string, ReadonlyMap<NodeKey, NodeKind>>();
+    for (const edit of before) {
+      const key = moved(edit.key);
+      if (key === null) continue;
+      const change = byShape.get(edit.key);
+      const chosen = change === undefined ? pick.get(edit.key) : change.selected;
+      const kinds = change === undefined ? given.get(edit.key) : change.kinds;
+      if (chosen !== undefined) nextPick.set(key, chosen);
+      if (kinds !== undefined && kinds.size > 0) nextKinds.set(key, kinds);
+    }
+    refreshNodes();
+    nodeKinds = nextKinds;
+    if (written > 0) kindsAt.set(point, given);
+    kindsAt.set(history.position, nextKinds);
+    for (const at of kindsAt.keys()) if (at < history.start) kindsAt.delete(at);
+    setNodes(nextPick);
+    return { written: written > 0, count: accepted.reduce((sum, change) => sum + (change.changed ?? 1), 0) };
   };
 
-  /// Il tracciato su cui lavora un comando dei nodi, coi nodi scelti. `null`,
-  /// e lo si dice, se non ce n'è uno o se nessun nodo è scelto.
-  const noding = (): Editing | null => {
-    if (!editable()) return null;
-    resolveNodes();
-    if (editing === null) {
+  /// `text`, e dopo l'ultima modifica dei nodi anche quante forme sono
+  /// diventate tracciati, e perché qualcuna è rimasta com'era.
+  const afterEdit = (text: string): string => {
+    let out = text;
+    if (converted > 0) out += ` ${plural(converted, "draw.nodes.converted.one", "draw.nodes.converted.other")}`;
+    if (skipped !== null) out += ` ${t(skipped)}`;
+    return out;
+  };
+
+  /// Le forme su cui lavora un comando dei nodi: quelle coi nodi scelti.
+  /// Nessuna, e lo si dice, se non ci sono forme o nodi scelti.
+  const noding = (): Editing[] => {
+    if (!editable()) return [];
+    refreshNodes();
+    if (edits.length === 0) {
       announceTarget();
-      return null;
+      return [];
     }
-    if (nodeSelection.size === 0) {
+    const chosen = chosenEdits();
+    if (chosen.length === 0) {
       announce(t("draw.nodes.selected.none"));
-      return null;
+      return [];
     }
     cancelGesture();
-    return editing;
+    return chosen;
   };
 
   /// Dice che i nodi scelti si sono spostati: dove, se è uno solo, e `note`,
   /// a che cosa si sono agganciati.
   const announceMoved = (note = ""): void => {
-    const now = editing;
-    if (now !== null && nodeSelection.size === 1) {
-      const [x, y] = nodePoint(now, [...nodeSelection][0]!);
-      announce(noted(t("draw.nodes.moved.at", { x: coordText(x), y: coordText(y) }), note));
+    const chosen = chosenEdits();
+    const count = chosenCount();
+    if (count === 1) {
+      const [x, y] = nodePoint(chosen[0]!, [...pickedIn(chosen[0]!)][0]!);
+      announce(afterEdit(noted(t("draw.nodes.moved.at", { x: coordText(x), y: coordText(y) }), note)));
       return;
     }
-    announce(noted(plural(nodeSelection.size, "draw.nodes.moved.one", "draw.nodes.moved.other"), note));
+    announce(afterEdit(noted(plural(count, "draw.nodes.moved.one", "draw.nodes.moved.other"), note)));
   };
+
+  /// Le modifiche di `edit` sulle forme `chosen`, coi loro nodi scelti, che
+  /// cambiano qualcosa.
+  const changesOf = (chosen: readonly Editing[], edit: (each: Editing, keys: ReadonlySet<NodeKey>) => Edited): NodeChange[] =>
+    chosen.flatMap((each) => {
+      const edited = edit(each, pickedIn(each));
+      return edited.changed === 0 ? [] : [changeOf(each, edited)];
+    });
 
   /// Insert, o «Aggiungi nodi»: un nodo a metà di ogni segmento fra due nodi
   /// scelti. Dopo sono scelti i nodi nuovi.
   function insertSelectedNodes(): void {
-    const now = noding();
-    if (now === null) return;
-    const edited = insertNodes(now.subs, nodeSelection);
-    if (edited.changed === 0) {
+    const chosen = noding();
+    if (chosen.length === 0) return;
+    const changes = changesOf(chosen, (each, keys) => insertNodes(each.subs, keys));
+    if (changes.length === 0) {
       announce(t("draw.nodes.insert.none"));
       return;
     }
-    if (writeEdit("draw.action.nodes_insert", edited.subs, edited.selected, remapped(nodeKinds, edited.moved)) === true) {
-      announce(plural(edited.changed, "draw.nodes.inserted.one", "draw.nodes.inserted.other"));
-    }
+    const done = writeEdits("draw.action.nodes_insert", changes);
+    if (done?.written === true) announce(afterEdit(plural(done.count, "draw.nodes.inserted.one", "draw.nodes.inserted.other")));
   }
 
   /// Canc, o «Elimina nodi»: i segmenti attorno si uniscono in una curva che
   /// passa vicino a dov'erano. Mai l'oggetto: senza nodi scelti non elimina
-  /// niente, ma un tracciato rimasto senza nodi se ne va.
+  /// niente, ma una forma rimasta senza nodi se ne va.
   function deleteSelectedNodes(): void {
-    const now = noding();
-    if (now === null) return;
-    const edited = deleteNodes(now.subs, nodeSelection);
-    if (writeEdit("draw.action.nodes_delete", edited.subs, edited.selected, remapped(nodeKinds, edited.moved)) !== true) return;
-    if (edited.subs.length === 0) announce(`${t("draw.nodes.deleted.all")} ${objects()}`);
-    else announce(plural(edited.changed, "draw.nodes.deleted.one", "draw.nodes.deleted.other"));
+    const chosen = noding();
+    if (chosen.length === 0) return;
+    const changes = changesOf(chosen, (each, keys) => deleteNodes(each.subs, keys));
+    const done = writeEdits("draw.action.nodes_delete", changes);
+    if (done?.written !== true) return;
+    const gone = changes.filter((change) => change.subs.length === 0).length;
+    if (gone === changes.length) announce(`${plural(gone, "draw.nodes.deleted.all.one", "draw.nodes.deleted.all.other")} ${objects()}`);
+    else announce(afterEdit(plural(done.count, "draw.nodes.deleted.one", "draw.nodes.deleted.other")));
   }
 
   /// Maiusc+C, S o Y: i nodi scelti a spigolo, lisci o simmetrici. Il tipo
   /// resta ai nodi anche dove la geometria non cambia, come per lo spigolo.
   function kindSelectedNodes(kind: NodeKind): void {
-    const now = noding();
-    if (now === null) return;
-    const edited = setKind(now.subs, nodeSelection, kind);
-    if (edited.changed === 0) {
+    const chosen = noding();
+    if (chosen.length === 0) return;
+    const changes = changesOf(chosen, (each, keys) => setKind(each.subs, keys, kind)).map((change) => {
+      const kinds = new Map(change.kinds);
+      for (const key of change.selected) {
+        const [s, at] = parseKey(key);
+        if (innerNode(change.subs[s]!, at)) kinds.set(key, kind);
+      }
+      return { ...change, kinds };
+    });
+    if (changes.length === 0) {
       announce(t("draw.nodes.kind.none"));
       return;
     }
-    const kinds = remapped(nodeKinds, edited.moved);
-    for (const key of edited.selected) {
-      const [s, at] = parseKey(key);
-      if (innerNode(edited.subs[s]!, at)) kinds.set(key, kind);
-    }
-    if (writeEdit("draw.action.nodes_kind", edited.subs, edited.selected, kinds) === null) return;
+    const done = writeEdits("draw.action.nodes_kind", changes);
+    if (done === null) return;
     const [one, other] = MADE[kind];
-    announce(plural(edited.changed, one, other));
+    announce(afterEdit(plural(done.count, one, other)));
   }
 
   /// Maiusc+L o U: i segmenti fra due nodi scelti in linee o in curve.
   function linkSelectedNodes(kind: "line" | "curve"): void {
-    const now = noding();
-    if (now === null) return;
-    const edited = setLinks(now.subs, nodeSelection, kind);
-    if (edited.changed === 0) {
-      announce(t(linksBetween(now.subs, nodeSelection).any ? "draw.unchanged" : "draw.nodes.links.none"));
+    const chosen = noding();
+    if (chosen.length === 0) return;
+    const changes = changesOf(chosen, (each, keys) => setLinks(each.subs, keys, kind));
+    if (changes.length === 0) {
+      announce(t(chosen.some((each) => linksBetween(each.subs, pickedIn(each)).any) ? "draw.unchanged" : "draw.nodes.links.none"));
       return;
     }
-    if (writeEdit("draw.action.segments", edited.subs, edited.selected, remapped(nodeKinds, edited.moved)) === null) return;
-    announce(kind === "line"
-      ? plural(edited.changed, "draw.nodes.lines.one", "draw.nodes.lines.other")
-      : plural(edited.changed, "draw.nodes.curves.one", "draw.nodes.curves.other"));
+    const done = writeEdits("draw.action.segments", changes);
+    if (done === null) return;
+    announce(afterEdit(kind === "line"
+      ? plural(done.count, "draw.nodes.lines.one", "draw.nodes.lines.other")
+      : plural(done.count, "draw.nodes.curves.one", "draw.nodes.curves.other")));
   }
 
-  /// Maiusc+B: il tracciato si spezza ai nodi scelti.
+  /// Maiusc+B: le forme si spezzano ai nodi scelti.
   function breakSelectedNodes(): void {
-    const now = noding();
-    if (now === null) return;
-    const edited = breakNodes(now.subs, nodeSelection);
-    if (edited.changed === 0) {
+    const chosen = noding();
+    if (chosen.length === 0) return;
+    const changes = changesOf(chosen, (each, keys) => breakNodes(each.subs, keys));
+    if (changes.length === 0) {
       announce(t("draw.nodes.break.none"));
       return;
     }
-    if (writeEdit("draw.action.nodes_break", edited.subs, edited.selected, remapped(nodeKinds, edited.moved)) === null) return;
-    announce(plural(edited.changed, "draw.nodes.broken.one", "draw.nodes.broken.other"));
+    const done = writeEdits("draw.action.nodes_break", changes);
+    if (done === null) return;
+    announce(afterEdit(plural(done.count, "draw.nodes.broken.one", "draw.nodes.broken.other")));
   }
 
-  /// Maiusc+J: unisce i due capi scelti.
+  /// Maiusc+J: unisce i due capi scelti di ogni forma. I capi di due forme
+  /// diverse non si uniscono, e lo si dice.
   function joinSelectedNodes(): void {
-    const now = noding();
-    if (now === null) return;
-    const edited = joinNodes(now.subs, nodeSelection);
-    if (edited === null) {
-      announce(t("draw.nodes.join.none"));
+    const chosen = noding();
+    if (chosen.length === 0) return;
+    const changes = chosen.flatMap((each) => {
+      const edited = joinNodes(each.subs, pickedIn(each));
+      return edited === null ? [] : [changeOf(each, edited)];
+    });
+    if (changes.length === 0) {
+      const apart = chosen.length === 2 && chosen.every((each) => pickedIn(each).size === 1);
+      announce(t(apart ? "draw.nodes.join.apart" : "draw.nodes.join.none"));
       return;
     }
-    const closed = edited.subs.length === now.subs.length;
-    if (writeEdit("draw.action.nodes_join", edited.subs, edited.selected, remapped(nodeKinds, edited.moved)) === null) return;
-    announce(t(closed ? "draw.nodes.closed" : "draw.nodes.joined"));
+    const closed = changes.length === 1 && changes[0]!.subs.length === changes[0]!.edit.subs.length;
+    const done = writeEdits("draw.action.nodes_join", changes);
+    if (done === null) return;
+    announce(afterEdit(changes.length > 1
+      ? plural(changes.length, "draw.nodes.joined_in.one", "draw.nodes.joined_in.other")
+      : t(closed ? "draw.nodes.closed" : "draw.nodes.joined")));
   }
 
   /// Un comando dei nodi di Maiusc e una lettera.
@@ -8352,33 +9058,92 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   /// sinistra del loro riquadro va di riga in riga della griglia, cinque con
   /// Maiusc, sull'asse della freccia.
   const nudgeNodes = (x: number, y: number, fine: boolean, big: boolean): void => {
-    const now = noding();
-    if (now === null) return;
+    const chosen = noding();
+    if (chosen.length === 0) return;
     let delta: Point;
     if (fine) {
       delta = [x / camera.scale, y / camera.scale];
     } else if (gridOn()) {
-      const [left, top] = nodesBox(now)!.min;
+      const [left, top] = nodesBox(chosen)!.min;
       const lines = big ? GRID_MAJOR : 1;
       delta = [x === 0 ? 0 : lineBeyond(left, stepNow(), sign(x), lines) - left, y === 0 ? 0 : lineBeyond(top, stepNow(), sign(y), lines) - top];
     } else {
       const step = big ? NUDGE_SHIFT : NUDGE;
       delta = [x * step, y * step];
     }
-    moveSelectedNodes(now, delta);
+    moveSelectedNodes(chosen, delta);
   };
 
-  /// Sposta i nodi scelti di `delta`, nella scena, e lo dice.
-  const moveSelectedNodes = (now: Editing, delta: Point): void => {
-    const subs = moveNodes(now.subs, nodeSelection, localDelta(now, [0, 0], delta), kindsOf(now.subs));
-    if (writeEdit("draw.action.nodes_move", subs, nodeSelection, nodeKinds) === true) announceMoved();
+  /// Sposta di `delta`, nella scena, i nodi scelti delle forme `chosen`, e lo
+  /// dice.
+  const moveSelectedNodes = (chosen: readonly Editing[], delta: Point): void => {
+    const changes = chosen.map((each): NodeChange => ({
+      edit: each,
+      subs: moveNodes(each.subs, pickedIn(each), localDelta(each, [0, 0], delta), kindsOf(each)),
+      selected: pickedIn(each),
+      kinds: nodeKinds.get(each.key) ?? NO_KINDS,
+    }));
+    if (writeEdits("draw.action.nodes_move", changes)?.written === true) announceMoved();
   };
 
-  /// Il riquadro dei nodi scelti, nella scena.
-  const nodesBox = (now: Editing): Bounds | null => {
+  /// Il riquadro dei nodi scelti delle forme `chosen`, nella scena.
+  const nodesBox = (chosen: readonly Editing[]): Bounds | null => {
     const box = new BoundsBuilder();
-    for (const key of presentNodes(now.subs, nodeSelection)) box.include(nodePoint(now, key));
+    for (const each of chosen) for (const key of pickedIn(each)) box.include(nodePoint(each, key));
     return box.finish();
+  };
+
+  /// Il riquadro a cui si allineano i nodi scelti: il loro, o la pagina per
+  /// un nodo solo. `null` senza nodi scelti, o per un nodo solo in un
+  /// disegno senza pagina.
+  const nodesReference = (): Bounds | null => {
+    const count = chosenCount();
+    if (count > 1) return nodesBox(chosenEdits());
+    const page = scene.root.page;
+    return count === 0 || page === null ? null : { min: [page.x, page.y], max: [page.x + page.width, page.y + page.height] };
+  };
+
+  /// «Allinea» coi nodi scelti: ognuno va sul bordo o sul centro del loro
+  /// riquadro, o della pagina per un nodo solo, e porta con sé le sue
+  /// maniglie. Le forme toccate si scrivono in un passo solo.
+  function alignNodes(edge: Edge): void {
+    const chosen = noding();
+    const reference = nodesReference();
+    if (chosen.length === 0 || reference === null) return;
+    const axis = edge === "left" || edge === "center" || edge === "right" ? 0 : 1;
+    const value = edge === "left" || edge === "top"
+      ? reference.min[axis]
+      : edge === "right" || edge === "bottom" ? reference.max[axis] : (reference.min[axis] + reference.max[axis]) / 2;
+    const changes = chosen.flatMap((each): NodeChange[] => {
+      const kinds = kindsOf(each);
+      let subs = each.subs;
+      for (const key of pickedIn(each)) {
+        const from = nodePoint(each, key);
+        if (from[axis] === value) continue;
+        const to: Point = axis === 0 ? [value, from[1]] : [from[0], value];
+        subs = moveNodes(subs, new Set([key]), localDelta(each, from, to), kinds);
+      }
+      return subs === each.subs ? [] : [{ edit: each, subs, selected: pickedIn(each), kinds: nodeKinds.get(each.key) ?? NO_KINDS }];
+    });
+    if (changes.length === 0) {
+      announce(t("draw.unchanged"));
+      return;
+    }
+    if (writeEdits("draw.action.nodes_align", changes)?.written === true) {
+      announce(afterEdit(plural(chosenCount(), "draw.nodes.aligned.one", "draw.nodes.aligned.other")));
+    }
+  }
+
+  /// Le voci di «Allinea» coi nodi scelti: per un nodo solo il riferimento
+  /// è la pagina, e il nome lo dice.
+  const nodeAlignItems = (): MenuItem[] => {
+    const single = chosenCount() === 1;
+    const usable = nodesReference() !== null;
+    return EDGES.map(({ edge, label }) => ({
+      label: single ? t("draw.align.to_page", { action: t(label) }) : t(label),
+      disabled: !usable,
+      run: () => alignNodes(edge),
+    }));
   };
 
   /// Porta gli oggetti scelti in cima a `layer`, dove si vedevano.
@@ -8822,12 +9587,12 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     return true;
   };
 
-  /// Vero se i tasti valgono per i nodi: lo strumento Nodi ha un tracciato
-  /// da modificare, e la tastiera non sta premendo.
+  /// Vero se i tasti valgono per i nodi: lo strumento Nodi ha forme da
+  /// modificare, e la tastiera non sta premendo.
   const nodeKeysOn = (): boolean => {
     if (tool !== "nodes" || pressed !== null) return false;
-    resolveNodes();
-    return editing !== null;
+    refreshNodes();
+    return edits.length > 0;
   };
 
   /// Le frecce sul foglio. Con una selezione la spostano, e con Ctrl o ⌘ la
@@ -8848,7 +9613,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const grow = direction[0] + direction[1];
     const fine = event.ctrlKey || event.metaKey;
     const lines = event.shiftKey ? GRID_MAJOR : 1;
-    if (nodeKeysOn() && nodeSelection.size > 0) {
+    if (nodeKeysOn() && chosenCount() > 0) {
       nudgeNodes(x, y, fine, event.shiftKey);
       return true;
     }
@@ -8887,28 +9652,48 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     return true;
   };
 
-  /// Sceglie da solo il nodo `at` del tracciato, in ordine, lo porta in
-  /// vista e lo dice. `false` se non c'è.
+  /// I nodi di tutte le forme che si modificano, in ordine: forma per
+  /// forma, nodo per nodo.
+  const nodeList = (): Array<{ readonly edit: Editing; readonly key: NodeKey }> =>
+    edits.flatMap((edit) => allNodes(edit.subs).map((key) => ({ edit, key })));
+
+  /// Sceglie da solo il nodo `at` delle forme, in ordine, lo porta in vista
+  /// e lo dice. `false` se non c'è.
   const visitNode = (at: number): boolean => {
-    const now = editing;
-    const key = now === null ? undefined : allNodes(now.subs)[at];
-    if (now === null || key === undefined) return false;
+    const entry = nodeList()[at];
+    if (entry === undefined) return false;
     cancelGesture();
-    setNodes([key]);
-    const p = nodePoint(now, key);
+    setNodes(pickOf(entry.edit, [entry.key]));
+    const p = nodePoint(entry.edit, entry.key);
     frameBounds({ min: p, max: p });
-    announce(nodeText(now, key));
+    announce(nodeText(entry.edit, entry.key));
     return true;
   };
 
   /// Tab con lo strumento Nodi: il nodo dopo l'ultimo scelto, o con Maiusc
-  /// quello prima del primo; senza nodi scelti, il primo o l'ultimo. Oltre
-  /// le estremità, `false`.
+  /// quello prima del primo, anche di un'altra forma; senza nodi scelti, il
+  /// primo o l'ultimo. Oltre le estremità, `false`.
   const walkNodes = (step: 1 | -1): boolean => {
-    const keys = allNodes(editing!.subs);
-    const chosen = keys.flatMap((key, i) => (nodeSelection.has(key) ? [i] : []));
-    if (chosen.length === 0) return visitNode(step > 0 ? 0 : keys.length - 1);
+    const list = nodeList();
+    const chosen = list.flatMap((entry, i) => (pickedIn(entry.edit).has(entry.key) ? [i] : []));
+    if (chosen.length === 0) return visitNode(step > 0 ? 0 : list.length - 1);
     return visitNode(step > 0 ? chosen[chosen.length - 1]! + 1 : chosen[0]! - 1);
+  };
+
+  /// Ctrl+A con lo strumento Nodi: tutti i nodi delle forme che si
+  /// modificano; se lo sono già, o se non ce ne sono, tutti gli oggetti e
+  /// tutti i nodi del disegno.
+  const selectAllNodes = (): void => {
+    refreshNodes();
+    const total = edits.reduce((sum, edit) => sum + nodeCount(edit.subs), 0);
+    if (edits.length === 0 || chosenCount() === total) {
+      focused = [];
+      select(currentIndex().units.map((unit) => unit.key));
+      refreshNodes();
+    }
+    setNodes(new Map(edits.map((edit) => [edit.key, allNodes(edit.subs)])));
+    if (edits.length === 0) announceTarget();
+    else announceNodes();
   };
 
   /// Tab con una selezione: l'oggetto dopo l'ultimo scelto, o con Maiusc
@@ -8937,7 +9722,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   /// misurano sempre nella loro finestra.
   async function properties(): Promise<void> {
     if (asking) return;
-    const nodes = tool === "nodes" && nodeSelection.size > 0 && editing !== null;
+    const nodes = nodeKeysOn() && chosenCount() > 0;
     if (has("properties") && !nodes) {
       finishText();
       cancelGesture();
@@ -8995,7 +9780,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   /// riquadro, nella scena; per un nodo solo, il nodo. Un campo non toccato
   /// resta esatto.
   const placeNodesDialog = async (): Promise<void> => {
-    const before = editing === null ? null : nodesBox(editing);
+    const before = nodesBox(chosenEdits());
     if (before === null) return;
     const fields = [lengthField("x", "X", before.min[0]), lengthField("y", "Y", before.min[1])];
     const shown = fields.map((field) => field.value);
@@ -9003,13 +9788,14 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (answer === null || disposed || !editable()) return;
     // Mentre la finestra era aperta il disegno può essere cambiato: valgono
     // i nodi scelti adesso.
-    const now = editing;
-    const from = now === null ? null : nodesBox(now);
-    if (now === null || from === null) return;
+    refreshNodes();
+    const chosen = chosenEdits();
+    const from = nodesBox(chosen);
+    if (from === null) return;
     const value = (id: string, at: number): number => (answer[id] === undefined || answer[id] === shown[at] ? from.min[at]! : fieldValue(answer[id]));
     const delta: Point = [value("x", 0) - from.min[0], value("y", 1) - from.min[1]];
     if (delta[0] === 0 && delta[1] === 0) return;
-    moveSelectedNodes(now, delta);
+    moveSelectedNodes(chosen, delta);
   };
 
   const documentDialog = async (): Promise<void> => {
@@ -9178,6 +9964,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
               ["Shift-u", t("draw.nodes.curve")],
               ["Shift-b", t("draw.nodes.break")],
               ["Shift-j", t("draw.nodes.join")],
+              ["Alt", t("draw.keys.nodes.alt")],
               ["Escape", t("draw.keys.nodes.deselect")],
               ["Alt-F10", t("draw.keys.nodes.bar")],
             ],
@@ -10168,9 +10955,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       } else if (key === "y" && !event.shiftKey) {
         redo();
       } else if (key === "a" && !event.shiftKey) {
-        if (nodeKeysOn()) {
-          setNodes(allNodes(editing!.subs));
-          announceNodes();
+        if (tool === "nodes" && pressed === null && has("nodes") && editable()) {
+          selectAllNodes();
         } else {
           select(currentIndex().units.map((unit) => unit.key));
           announceSelection();
@@ -10244,7 +11030,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (event.key === "PageUp") orderSelection(event.shiftKey ? "front" : "forward");
       else orderSelection(event.shiftKey ? "back" : "backward");
     } else if (onSurface && (event.key === "Home" || event.key === "End") && nodeKeysOn()) {
-      visitNode(event.key === "Home" ? 0 : nodeCount(editing!.subs) - 1);
+      visitNode(event.key === "Home" ? 0 : nodeList().length - 1);
     } else if (onSurface && (event.key === "Home" || event.key === "End")) {
       const units = walkList(selection.length === 0 ? null : currentIndex().get(selection[0]!));
       if (pressed !== null || !visit(units, event.key === "Home" ? 0 : units.length - 1)) return;
@@ -10290,8 +11076,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         // Esc conclude il tracciato della penna, come conclude un testo: ciò
         // che si è disegnato non si perde, e Annulla lo toglie in un passo.
         finishBezier(false);
-      } else if (tool === "nodes" && nodeSelection.size > 0) {
-        setNodes([]);
+      } else if (tool === "nodes" && chosenCount() > 0) {
+        setNodes(new Map());
         announceNodes();
       } else if (leaveIsolation(false)) {
         // Fuori di un gruppo, scelto quello da cui si è usciti.
@@ -10507,6 +11293,27 @@ const REFUSALS: Readonly<Record<Exclude<Refused["reason"], "not_shapes">, DrawKe
   foreign: "draw.boolean.foreign",
   failed: "draw.boolean.failed",
 };
+
+/// Perché un oggetto non ha nodi da modificare, a parole.
+const NO_NODES: Readonly<Record<NoNodes, DrawKey>> = {
+  text: "draw.nodes.text",
+  image: "draw.nodes.image",
+  unreadable: "draw.nodes.unreadable",
+  empty: "draw.nodes.empty",
+  stroke: "draw.nodes.stroke_fixed",
+  foreign: "draw.nodes.foreign",
+  other: "draw.nodes.no_path",
+};
+
+/// Perché una modifica dei nodi non si fa, a parole.
+const NODES_REFUSED: Readonly<Record<"arrow" | "stroke" | "long", DrawKey>> = {
+  arrow: "draw.nodes.arrow",
+  stroke: "draw.nodes.stroke",
+  long: "draw.nodes.long",
+};
+
+/// Quante spine di tratti a penna l'editor ricorda.
+const SPINES = 64;
 
 /// I comandi dei nodi di Maiusc e una lettera, quelli di Inkscape.
 type NodeCommand = NodeKind | "line" | "curve" | "break" | "join";

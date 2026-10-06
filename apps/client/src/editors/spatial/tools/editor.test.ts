@@ -8,7 +8,7 @@ import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
 import { applyOperation } from "../../core/text-operation";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { closeContextMenu } from "../../../ui/menu";
-import { decodeInk } from "../ink/codec";
+import { decodeInk, inkLength, inkPoint } from "../ink/codec";
 import { polygonalAttrs, readPolygonal } from "../scene/parametric";
 import { SceneEngine } from "../scene/engine";
 import { readScene } from "../scene/read";
@@ -17,6 +17,7 @@ import { createDrawEditor, type DrawChange, type DrawEditor, type DrawEditorOpti
 import { MERGE_MS } from "./history";
 import type { Decoded, EncodeType, ImageCodec } from "./images";
 import { rasterize } from "./png";
+import { arrowPath } from "./shapes";
 import { LAYER } from "./test-support";
 import { DEFAULT_CURVE } from "../pen/pressure";
 import { closeRadial } from "./radial";
@@ -114,6 +115,36 @@ function typeIn(target: HTMLInputElement | HTMLTextAreaElement, text: string): v
 function enter(target: HTMLInputElement, text: string): void {
   typeIn(target, text);
   key("Enter", {}, target);
+}
+
+/// Lo strato sopra con un contesto che registra ciò che disegna, e i
+/// fotogrammi, che partono quando li si chiede. Va preparato prima di
+/// montare l'editor.
+function recording(): { readonly frame: () => void; readonly texts: () => string[]; readonly calls: () => Array<readonly [string, ...unknown[]]> } {
+  const calls: Array<readonly [string, ...unknown[]]> = [];
+  const context = new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, name) => {
+      if (name in target) return target[name];
+      if (name === "measureText") return () => ({ width: 10 });
+      return (...args: unknown[]) => void calls.push([String(name), ...args]);
+    },
+    set: (target, name, value) => {
+      target[name] = value;
+      return true;
+    },
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  const frames: FrameRequestCallback[] = [];
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+  // Ciò che ha fatto l'ultimo disegno, che comincia pulendo.
+  const last = (): Array<readonly [string, ...unknown[]]> => calls.slice(calls.map(([name]) => name).lastIndexOf("clearRect"));
+  return {
+    frame: () => {
+      for (const callback of frames.splice(0)) callback(0);
+    },
+    texts: () => last().filter(([name]) => name === "fillText").map(([, text]) => String(text)),
+    calls: last,
+  };
 }
 
 beforeEach(() => {
@@ -1479,38 +1510,6 @@ describe("le guide intelligenti, dal livello Standard", () => {
   };
   const labelOf = (entry: HTMLElement): string => entry.querySelector(".menu-label")!.textContent ?? "";
   const entry = (label: string): HTMLButtonElement => menu().find((one) => labelOf(one) === label)!;
-
-  /// Lo strato sopra con un contesto che registra ciò che disegna, e i
-  /// fotogrammi, che partono quando li si chiede. Va preparato prima di
-  /// montare l'editor.
-  const recording = (): { readonly frame: () => void; readonly texts: () => string[] } => {
-    const calls: Array<readonly [string, ...unknown[]]> = [];
-    const context = new Proxy({} as Record<string | symbol, unknown>, {
-      get: (target, name) => {
-        if (name in target) return target[name];
-        if (name === "measureText") return () => ({ width: 10 });
-        return (...args: unknown[]) => void calls.push([String(name), ...args]);
-      },
-      set: (target, name, value) => {
-        target[name] = value;
-        return true;
-      },
-    });
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
-    const frames: FrameRequestCallback[] = [];
-    vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
-    return {
-      frame: () => {
-        for (const callback of frames.splice(0)) callback(0);
-      },
-      // Le scritte dell'ultimo disegno, che comincia pulendo.
-      texts: () =>
-        calls
-          .slice(calls.map(([name]) => name).lastIndexOf("clearRect"))
-          .filter(([name]) => name === "fillText")
-          .map(([, text]) => String(text)),
-    };
-  };
 
   // Un menu rimasto aperto va chiuso davvero: tolto e basta, terrebbe il
   // fuoco anche nella prova dopo.
@@ -3415,6 +3414,7 @@ describe("da tastiera", () => {
           ["Shift+U", "Segmenti in curve"],
           ["Shift+B", "Spezza ai nodi"],
           ["Shift+J", "Unisci i capi"],
+          ["Alt", "Tenuto, un nodo trascinato tira fuori le sue maniglie, e una maniglia trascinata si sposta da sola"],
           ["Esc", "Toglie la scelta dei nodi, poi quella dell’oggetto"],
           ["Alt+F10", "Va alla barra dei nodi"],
         ],
@@ -5359,6 +5359,7 @@ describe("i nodi, dal livello Esperto", () => {
       ["Segmenti in curve", "Shift+U"],
       ["Spezza ai nodi", "Shift+B"],
       ["Unisci i capi", "Shift+J"],
+      ["Allinea i nodi", null],
     ]);
     expect(command("Nodi a spigolo").title).toBe("Nodi a spigolo (Shift+C)");
     // Canc elimina i nodi: il pulsante che elimina l'oggetto non lo dichiara.
@@ -5377,41 +5378,47 @@ describe("i nodi, dal livello Esperto", () => {
     expect(changes).toEqual([]);
   });
 
-  it("dice quando l'oggetto scelto non è un tracciato, o gli oggetti sono più d'uno", () => {
-    mount(SHAPES, { level: "expert" });
-    editor.select([R]);
+  it("dice quando l'oggetto scelto non ha nodi, e di quanti oggetti si modificano i nodi", () => {
+    const T = "ot3t3t3t3";
+    const TEXT = `<text id="${T}" x="300" y="300" fill="#000000" font-family="Inter, sans-serif" font-size="20"><tspan x="300" dy="0">Ciao</tspan></text>`;
+    mount(doc(`${LAYER}${PATH}${CURVE}${RECT}${TEXT}</g>`), { level: "expert" });
+    editor.select([T]);
     editor.focus();
     key("n");
-    expect(spoken()).toBe("Strumento: Nodi. L’oggetto scelto non è un tracciato: «Oggetto in tracciato» lo rende modificabile coi nodi.");
+    expect(spoken()).toBe("Strumento: Nodi. Un testo non ha nodi: si modifica scrivendo.");
     expect(nodesBar().hidden).toBe(true);
     expect(arrangeBar().hidden).toBe(false);
     // Le frecce non spostano mai l'oggetto, con lo strumento Nodi.
     key("ArrowRight");
     expect(changes).toEqual([]);
+    // Con più oggetti scelti si modificano i nodi di tutti.
     editor.select([P, R]);
     editor.setTool("nodes");
-    expect(spoken()).toBe("Strumento: Nodi. Scegli un oggetto solo per modificarne i nodi.");
+    expect(spoken()).toBe("Strumento: Nodi. 2 oggetti: 7 nodi da modificare.");
+    expect(nodesBar().hidden).toBe(false);
     editor.select([]);
     editor.setTool("nodes");
     expect(spoken()).toBe("Strumento: Nodi.");
-    // Un tocco sceglie l'oggetto di cui modificare i nodi.
+    // Un tocco sceglie l'oggetto di cui modificare i nodi, e prende subito
+    // ciò che tocca: qui un segmento, coi suoi due nodi.
     tap(30, 10);
     expect(editor.selection).toEqual([P]);
-    expect(spoken()).toBe("Tracciato, Nero: 3 nodi da modificare.");
-    tap(210, 210);
-    expect(editor.selection).toEqual([R]);
-    expect(spoken()).toBe("L’oggetto scelto non è un tracciato: «Oggetto in tracciato» lo rende modificabile coi nodi.");
-    // Senza un tracciato il riquadro sceglie gli oggetti, con Maiusc in
-    // aggiunta, e il vuoto toglie la scelta.
+    expect(spoken()).toBe("Tracciato, Nero: 3 nodi da modificare. 2 nodi scelti.");
+    tap(310, 292);
+    expect(editor.selection).toEqual([T]);
+    expect(spoken()).toBe("Un testo non ha nodi: si modifica scrivendo.");
+    // Il riquadro sceglie i nodi che racchiude, coi loro oggetti, e con
+    // Maiusc in aggiunta; il vuoto toglie la scelta dei nodi, poi quella
+    // degli oggetti.
     drag([[0, 0], [60, 60]], { shiftKey: true });
-    expect(editor.selection).toEqual([P, R]);
-    expect(spoken()).toBe("Scegli un oggetto solo per modificarne i nodi.");
-    tap(300, 300);
+    expect(editor.selection).toEqual([P, T]);
+    expect(spoken()).toBe("Tracciato, Nero: 3 nodi da modificare. 3 nodi scelti.");
+    tap(120, 300);
+    expect(spoken()).toBe("Nessun nodo scelto.");
+    expect(editor.selection).toEqual([P, T]);
+    tap(120, 300);
     expect(editor.selection).toEqual([]);
     expect(spoken()).toBe("Nessun oggetto scelto.");
-    drag([[0, 0], [60, 60]]);
-    expect(editor.selection).toEqual([P]);
-    expect(spoken()).toBe("Tracciato, Nero: 3 nodi da modificare.");
     expect(changes).toEqual([]);
   });
 
@@ -5470,7 +5477,7 @@ describe("i nodi, dal livello Esperto", () => {
     drag([[30, 10], [31, 10]]);
     expect(spoken()).toBe("2 nodi scelti.");
     // Un segmento che è già una linea non diventa una linea.
-    expect(enabled()).toEqual(["Aggiungi nodi", "Elimina nodi", "Nodi a spigolo", "Nodi lisci", "Nodi simmetrici", "Segmenti in curve", "Spezza ai nodi"]);
+    expect(enabled()).toEqual(["Aggiungi nodi", "Elimina nodi", "Nodi a spigolo", "Nodi lisci", "Nodi simmetrici", "Segmenti in curve", "Spezza ai nodi", "Allinea i nodi"]);
     tap(30, 10);
     expect(d()).toBe("M10 10 L30 10 L50 10 L50 50");
     expect(spoken()).toBe("1 nodo aggiunto.");
@@ -5615,7 +5622,7 @@ describe("i nodi, dal livello Esperto", () => {
     key("a", { ctrlKey: true });
     key("Backspace");
     expect(editor.engine.text).not.toContain(`id="${P}"`);
-    expect(spoken()).toBe("Senza nodi il tracciato non c’è più: eliminato. Il disegno ha 2 oggetti.");
+    expect(spoken()).toBe("Senza nodi la forma non c’è più: eliminata. Il disegno ha 2 oggetti.");
     expect(editor.selection).toEqual([]);
     expect(changes).toHaveLength(4);
     editor.undo();
@@ -5626,8 +5633,8 @@ describe("i nodi, dal livello Esperto", () => {
   it("Maiusc e una lettera, o la barra, cambiano tipo dei nodi e dei segmenti, spezzano e uniscono", () => {
     editing();
     key("Home");
-    // Un capo si elimina soltanto.
-    expect(enabled()).toEqual(["Elimina nodi"]);
+    // Un capo si elimina soltanto, o si allinea.
+    expect(enabled()).toEqual(["Elimina nodi", "Allinea i nodi"]);
     key("C", { shiftKey: true });
     expect(spoken()).toBe("Il tipo è dei nodi in mezzo al tracciato: i capi di un tracciato aperto non ne hanno.");
     key("Tab");
@@ -5703,7 +5710,7 @@ describe("i nodi, dal livello Esperto", () => {
     expect(formatIssues(checkAccessibility(host))).toBe("");
   });
 
-  it("dentro un gruppo, la forma toccata è quella di cui si modificano i nodi, e il gruppo resta scelto", () => {
+  it("dentro un gruppo si vedono i nodi di tutte le forme, e la forma toccata resta quella di cui si modificano, col gruppo scelto", () => {
     const G = "og4g4g4g4";
     const A = "oa4a4a4a4";
     const B = "ob4b4b4b4";
@@ -5715,9 +5722,9 @@ describe("i nodi, dal livello Esperto", () => {
     editor.select([G]);
     editor.focus();
     key("n");
-    expect(spoken()).toBe("Strumento: Nodi. Gruppo, 2 oggetti: 2 nodi da modificare.");
+    expect(spoken()).toBe("Strumento: Nodi. Gruppo, 2 oggetti: 5 nodi da modificare.");
     tap(30, 50);
-    expect(spoken()).toBe("Gruppo, 2 oggetti: 3 nodi da modificare.");
+    expect(spoken()).toBe("Gruppo, 2 oggetti: 3 nodi da modificare. 2 nodi scelti.");
     drag([[50, 90], [60, 90], [70, 90]]);
     expect(d(B)).toBe("M10 50 L50 50 L70 90");
     expect(d(A)).toBe("M10 10 L50 10");
@@ -5725,6 +5732,236 @@ describe("i nodi, dal livello Esperto", () => {
     // La forma resta quella anche dopo la modifica.
     key("Home");
     expect(spoken()).toBe("Nodo 1 di 3, capo: x 10, y 50.");
+  });
+
+  it("i capi di due linee scelti col riquadro si allineano in un passo, che un annulla toglie, e si dice di quanti oggetti sono", () => {
+    const L = "ol5l5l5l5";
+    const M = "om5m5m5m5";
+    const LINES = `<line id="${L}" x1="10" y1="10" x2="50" y2="20" stroke="#000000" stroke-width="2"/>`
+      + `<line id="${M}" x1="10" y1="60" x2="60" y2="70" stroke="#000000" stroke-width="2"/>`;
+    mount(doc(`${LAYER}${LINES}${RECT}</g>`), { level: "expert" });
+    editor.focus();
+    key("n");
+    expect(spoken()).toBe("Strumento: Nodi.");
+    // Il riquadro prende i capi a destra delle due linee, e i loro oggetti.
+    drag([[40, 0], [80, 40], [80, 80]]);
+    expect(editor.selection).toEqual([L, M]);
+    expect(spoken()).toBe("2 oggetti: 4 nodi da modificare. 2 nodi scelti in 2 oggetti.");
+    expect(changes).toEqual([]);
+    command("Allinea i nodi").click();
+    const open = [...document.querySelectorAll<HTMLElement>(".context-menu")].pop()!;
+    const entries = [...open.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    expect(entries.map((entry) => entry.querySelector(".menu-label")!.textContent)).toEqual([
+      "Allinea a sinistra",
+      "Allinea al centro",
+      "Allinea a destra",
+      "Allinea in alto",
+      "Allinea in mezzo",
+      "Allinea in basso",
+    ]);
+    entries[1]!.click();
+    expect(editor.engine.text).toContain(`<line id="${L}" x1="10" y1="10" x2="55" y2="20" stroke="#000000" stroke-width="2"/>`);
+    expect(editor.engine.text).toContain(`<line id="${M}" x1="10" y1="60" x2="55" y2="70" stroke="#000000" stroke-width="2"/>`);
+    expect(spoken()).toBe("2 nodi allineati.");
+    expect(changes).toHaveLength(1);
+    // Maiusc+Tab va al nodo prima, anche di un'altra forma, e dice di quale.
+    key("Tab", { shiftKey: true });
+    expect(spoken()).toBe("Linea, Nero, nodo 1 di 2, capo: x 10, y 10.");
+    editor.undo();
+    expect(spoken()).toBe("Annullato: Allineamento di nodi.");
+    expect(editor.engine.text).toContain(LINES);
+    for (const menu of document.querySelectorAll(".context-menu")) menu.remove();
+  });
+
+  it("con Maiusc si aggiungono i nodi di un altro oggetto, che si trascinano insieme; Ctrl+A sceglie le forme, poi il disegno", () => {
+    editing();
+    tap(50, 50);
+    expect(spoken()).toBe("Nodo 3 di 3, capo: x 50, y 50.");
+    tap(100, 100, { shiftKey: true });
+    expect(editor.selection).toEqual([P, C]);
+    expect(spoken()).toBe("2 oggetti: 5 nodi da modificare. 2 nodi scelti in 2 oggetti.");
+    // Un nodo si trascina con tutti quelli scelti, di ogni forma, in un passo.
+    drag([[100, 100], [105, 100], [110, 110]]);
+    expect(d()).toBe("M10 10 L50 10 L60 60");
+    expect(d(C)).toBe("M110 110 C130 90 140 80 160 100");
+    expect(spoken()).toBe("2 nodi spostati.");
+    expect(changes).toHaveLength(1);
+    editor.undo();
+    expect(d()).toBe("M10 10 L50 10 L50 50");
+    expect(d(C)).toBe("M100 100 C120 80 140 80 160 100");
+    // Un tocco senza Maiusc su un nodo scelto lascia scelto soltanto lui, e
+    // la sua forma.
+    tap(100, 100);
+    expect(editor.selection).toEqual([C]);
+    expect(spoken()).toBe("Tracciato, Nero: 2 nodi da modificare. Nodo 1 di 2, capo: x 100, y 100.");
+    key("a", { ctrlKey: true });
+    expect(spoken()).toBe("2 nodi scelti.");
+    key("a", { ctrlKey: true });
+    expect(editor.selection).toEqual([P, C, R]);
+    expect(spoken()).toBe("9 nodi scelti in 3 oggetti.");
+    key("Escape");
+    expect(spoken()).toBe("Nessun nodo scelto.");
+    expect(editor.selection).toEqual([P, C, R]);
+    // Il trascinamento e il suo annulla.
+    expect(changes).toHaveLength(2);
+  });
+
+  it("un rettangolo ha i suoi quattro nodi: portati tutti resta un rettangolo, uno solo lo fa tracciato", () => {
+    mount(SHAPES, { level: "expert" });
+    editor.select([R]);
+    editor.focus();
+    key("n");
+    expect(spoken()).toBe("Strumento: Nodi. Rettangolo, Nero: 4 nodi da modificare.");
+    expect(nodesBar().hidden).toBe(false);
+    // Dentro la forma, lontano dai bordi, si prendono tutti i nodi.
+    drag([[210, 210], [220, 210], [230, 220]]);
+    expect(editor.engine.text).toContain(`<rect id="${R}" x="220" y="210" width="20" height="20" fill="#000000"/>`);
+    expect(spoken()).toBe("4 nodi spostati.");
+    // Un tocco sul nodo in basso a destra lo sceglie da solo, e trascinarlo
+    // fa della forma un tracciato, con lo stesso id e lo stesso colore.
+    tap(240, 230);
+    expect(spoken()).toBe("Nodo 3 di 4, spigolo: x 240, y 230.");
+    drag([[240, 230], [250, 240], [260, 250]]);
+    expect(editor.engine.text).toContain(`<path id="${R}" d="M220 210 L240 210 L260 250 L220 230 Z" fill="#000000"/>`);
+    expect(spoken()).toBe("Nodo spostato: x 260, y 250. La forma ora è un tracciato.");
+    expect(editor.selection).toEqual([R]);
+    editor.undo();
+    expect(editor.engine.text).toContain(`<rect id="${R}" x="220" y="210" width="20" height="20" fill="#000000"/>`);
+    expect(changes).toHaveLength(3);
+  });
+
+  it("un punto su un nodo di un altro oggetto lo prende subito, e lo trascina nello stesso gesto", () => {
+    mount(SHAPES, { level: "expert" });
+    editor.select([R]);
+    editor.focus();
+    key("n");
+    drag([[50, 50], [65, 50], [90, 50]]);
+    expect(editor.selection).toEqual([P]);
+    expect(d()).toBe("M10 10 L50 10 L90 50");
+    expect(spoken()).toBe("Nodo spostato: x 90, y 50. Agganciato: il punto in linea con il centro verticale della pagina.");
+    // Dentro un oggetto pieno, il punto prende tutti i suoi nodi.
+    drag([[210, 210], [215, 210], [220, 210]]);
+    expect(editor.selection).toEqual([R]);
+    expect(editor.engine.text).toContain(`<rect id="${R}" x="210" y="200" width="20" height="20" fill="#000000"/>`);
+    expect(spoken()).toBe("4 nodi spostati.");
+  });
+
+  it("la freccia ha i due capi dell'asta: la punta segue il suo, e l'asta non si piega", () => {
+    const F = "of3f3f3f3";
+    const arrow = (x1: number, y1: number, x2: number, y2: number): string =>
+      `<path id="${F}" fub:shape="arrow" fub:geom="${x1} ${y1} ${x2} ${y2}" d="${arrowPath(x1, y1, x2, y2, 2)}" fill="none" stroke="#000000" stroke-width="2"/>`;
+    mount(doc(`${LAYER}${arrow(20, 300, 120, 300)}</g>`), { level: "expert" });
+    editor.select([F]);
+    editor.focus();
+    key("n");
+    expect(spoken()).toBe("Strumento: Nodi. Freccia, Nero: 2 nodi da modificare.");
+    drag([[120, 300], [120, 320], [120, 340]]);
+    expect(editor.engine.text).toContain(arrow(20, 300, 120, 340));
+    expect(spoken()).toBe("Nodo spostato: x 120, y 340.");
+    // Il punto sull'asta prende tutta la freccia.
+    drag([[70, 320], [80, 320], [90, 330]]);
+    expect(editor.engine.text).toContain(arrow(40, 310, 140, 350));
+    expect(spoken()).toBe("2 nodi spostati.");
+    // In curva no, e nemmeno un nodo in più: lo dice, e niente cambia.
+    key("U", { shiftKey: true });
+    expect(spoken()).toBe("Una freccia ha un’asta dritta fra due capi: per curvarla o darle altri nodi, prima «Oggetto in tracciato».");
+    key("Insert");
+    expect(spoken()).toBe("Una freccia ha un’asta dritta fra due capi: per curvarla o darle altri nodi, prima «Oggetto in tracciato».");
+    expect(editor.engine.text).toContain(arrow(40, 310, 140, 350));
+    expect(changes).toHaveLength(2);
+  });
+
+  it("un tratto a penna ha i nodi della sua spina: spostarne uno porta l'inchiostro, e il tratto resta uno", () => {
+    mount(doc(`${LAYER}</g>`), { level: "expert" });
+    editor.setTool("pen");
+    drag([[20, 300], [40, 330], [60, 360], [80, 330], [100, 300]]);
+    const id = /<path id="(o[a-z0-9]{8})" fub:tool="pen"/.exec(editor.engine.text)![1]!;
+    const ink = () => decodeInk(/fub:ink="([^"]+)"/.exec(editor.engine.text)![1]!);
+    const shape = () => /fub:tool="pen" [^>]* d="([^"]+)"/.exec(editor.engine.text)![1]!;
+    const before = { ink: ink(), d: shape() };
+    editor.select([id]);
+    editor.focus();
+    key("n");
+    expect(spoken()).toBe("Strumento: Nodi. Tratto, Nero: 3 nodi da modificare.");
+    // Lo spigolo in basso scende di 20: il campione lì scende con lui, i capi
+    // restano, e il contorno si rifà.
+    drag([[60, 360], [60, 370], [60, 380]]);
+    expect(spoken()).toBe("Nodo spostato: x 60, y 380.");
+    const after = ink();
+    expect(inkLength(after)).toBe(inkLength(before.ink));
+    const points = Array.from({ length: inkLength(after) }, (_, i) => inkPoint(after, i));
+    expect(points).toContainEqual([60, 380]);
+    expect(points[0]).toEqual([20, 300]);
+    expect(points[points.length - 1]).toEqual([100, 300]);
+    expect(shape()).not.toBe(before.d);
+    expect(editor.selection).toEqual([id]);
+    // Non si spezza: lo dice, e niente cambia.
+    key("B", { shiftKey: true });
+    expect(spoken()).toBe("Un tratto a penna resta un tratto solo e aperto: non si spezza e non si chiude.");
+    editor.undo();
+    expect(ink()).toEqual(before.ink);
+    expect(shape()).toBe(before.d);
+  });
+
+  it("passando col puntatore, una forma mostra il contorno e i nodi prima di toccarla", () => {
+    const layer = recording();
+    mount(SHAPES, { level: "expert" });
+    editor.select([P]);
+    editor.focus();
+    key("n");
+    const hover = (x: number, y: number): void => {
+      surface().dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 0, clientX: x, clientY: y, timeStamp: (clock += 8) }));
+      layer.frame();
+    };
+    /// I rombi dei nodi a spigolo dell'ultimo disegno: dove stanno, e quanto
+    /// sono grandi.
+    const diamonds = (): string[] => {
+      const calls = layer.calls();
+      return calls.flatMap((call, i) => {
+        const next = calls[i + 1];
+        if (call[0] !== "moveTo" || next?.[0] !== "lineTo") return [];
+        const [x, top] = [call[1] as number, call[2] as number];
+        const [right, y] = [next[1] as number, next[2] as number];
+        return right - x === y - top && right > x ? [`${x},${y} r${right - x}`] : [];
+      });
+    };
+    hover(400, 400);
+    const editingOnly = diamonds();
+    // I tre nodi del tracciato, grandi.
+    expect(editingOnly).toEqual(expect.arrayContaining(["10,10 r5.5", "50,50 r5.5"]));
+    // Sopra il rettangolo: i suoi quattro spigoli, più piccoli.
+    hover(210, 210);
+    expect(diamonds().filter((each) => !editingOnly.includes(each))).toEqual(["200,200 r4.5", "220,200 r4.5", "220,220 r4.5", "200,220 r4.5"]);
+    // Sopra il tracciato che si modifica, o sul vuoto, niente in più.
+    hover(30, 10);
+    expect(diamonds()).toEqual(editingOnly);
+    hover(210, 210);
+    hover(400, 400);
+    expect(diamonds()).toEqual(editingOnly);
+    // Lo strumento Selezione non li mostra.
+    editor.setTool("select");
+    hover(210, 210);
+    expect(diamonds()).toEqual([]);
+  });
+
+  it("una parte di un altro programma non ha nodi, e un tocco lo dice", () => {
+    const G = "og5g5g5g5";
+    const A = "oa5a5a5a5";
+    mount(doc(
+      `${LAYER}<g id="${G}"><path id="${A}" d="M10 10 L50 10" fill="none" stroke="#000000" stroke-width="2"/>`
+        + `<path style="fill:none;stroke:#000000;stroke-width:2" d="M10 50 L50 50"/></g></g>`,
+    ), { level: "expert" });
+    editor.select([G]);
+    editor.focus();
+    key("n");
+    // La parte dell'altro programma non si conta fra gli oggetti.
+    expect(spoken()).toBe("Strumento: Nodi. Gruppo, 1 oggetto: 2 nodi da modificare.");
+    tap(30, 50);
+    expect(spoken()).toBe("Questa parte viene da un altro programma: FubDraw la lascia com’è, e i suoi nodi non si modificano.");
+    // I nodi restano quelli della forma di prima.
+    key("Home");
+    expect(spoken()).toBe("Nodo 1 di 2, capo: x 10, y 10.");
+    expect(changes).toEqual([]);
   });
 
   it("«?» elenca i tasti dei nodi, all'Esperto", () => {
@@ -5736,8 +5973,226 @@ describe("i nodi, dal livello Esperto", () => {
     expect(rows).toContainEqual(["Shift+C", "Nodi a spigolo"]);
     expect(rows).toContainEqual(["Alt+F10", "Va alla barra dei nodi"]);
     expect(rows).toContainEqual(["Tab o Shift+Tab", "Il nodo dopo o prima"]);
+    expect(rows).toContainEqual(["Alt", "Tenuto, un nodo trascinato tira fuori le sue maniglie, e una maniglia trascinata si sposta da sola"]);
     expect(formatIssues(checkAccessibility(dialog()))).toBe("");
     dialog().querySelector<HTMLButtonElement>(".palette-actions .primary")!.click();
+  });
+
+  describe("le maniglie di ogni nodo", () => {
+    const A = "oa6a6a6a6";
+    const Q = "oq6q6q6q6";
+    const F = "of6f6f6f6";
+    const G = "og6g6g6g6";
+    /// Una linea, mezzo giro d'arco e una cubica con la prima maniglia
+    /// ritirata sul suo nodo, come la scrive la penna di Bézier.
+    const MIXED = `<path id="${A}" d="M100 100 L160 100 A30 30 0 0 1 220 100 C220 100 280 160 280 100" fill="none" stroke="#000000" stroke-width="2"/>`;
+    const SQUARE = `<rect id="${Q}" x="100" y="200" width="60" height="60" fill="#000000"/>`;
+    const ARROW = `<path id="${F}" fub:shape="arrow" fub:geom="300 300 400 300" d="${arrowPath(300, 300, 400, 300, 2)}" fill="none" stroke="#000000" stroke-width="2"/>`;
+    const FREE = { ctrlKey: true } as const;
+
+    /// L'oggetto `id` di `source` scelto, con lo strumento Nodi; lo strato
+    /// sopra registra ciò che disegna.
+    const nodesOn = (source: string, ...ids: string[]): ReturnType<typeof recording> => {
+      const layer = recording();
+      mount(doc(`${LAYER}${source}</g>`), { level: "expert" });
+      editor.select(ids);
+      editor.focus();
+      key("n");
+      return layer;
+    };
+    /// Le maniglie dell'ultimo disegno, arrotondate al pixel: i punti, e
+    /// quelli legati al nodo da una linea tratteggiata, le ritirate.
+    const handlesIn = (layer: ReturnType<typeof recording>): { readonly dots: string[]; readonly folded: string[] } => {
+      layer.frame();
+      const calls = layer.calls();
+      const at = (x: unknown, y: unknown): string => `${Math.round(x as number)},${Math.round(y as number)}`;
+      const dots = calls.filter((call) => call[0] === "arc" && call[3] === 3).map((call) => at(call[1], call[2]));
+      const folded = calls.flatMap((call, i) => {
+        const end = calls[i + 3];
+        return call[0] === "setLineDash" && JSON.stringify(call[1]) === "[2,2]" && end?.[0] === "lineTo" ? [at(end[1], end[2])] : [];
+      });
+      return { dots, folded };
+    };
+
+    it("ogni nodo scelto mostra le sue maniglie: sulle linee, sugli archi, e quella ritirata accanto, tratteggiata", () => {
+      const layer = nodesOn(`${MIXED}${SQUARE}${ARROW}<rect id="or6r6r6r6" x="450" y="100" width="18" height="18" fill="#000000"/>`, A);
+      tap(100, 100);
+      expect(handlesIn(layer)).toEqual({ dots: ["120,100"], folded: [] });
+      tap(160, 100);
+      expect(handlesIn(layer)).toEqual({ dots: ["140,100", "160,83", "220,83"], folded: [] });
+      tap(220, 100);
+      expect(handlesIn(layer)).toEqual({ dots: ["160,83", "220,83", "234,114", "280,160"], folded: ["234,114"] });
+      // La maniglia ritirata è del nodo prima: con l'ultimo si vede l'altra.
+      tap(280, 100);
+      expect(handlesIn(layer)).toEqual({ dots: ["280,160"], folded: [] });
+      // Gli spigoli di un rettangolo, sui suoi lati.
+      tap(130, 230);
+      tap(100, 200);
+      expect(spoken()).toBe("Nodo 1 di 4, spigolo: x 100, y 200.");
+      expect(handlesIn(layer)).toEqual({ dots: ["120,200", "100,220"], folded: [] });
+      // Lo stesso andando di nodo in nodo con Tab, e col riquadro.
+      key("Tab");
+      expect(spoken()).toBe("Nodo 2 di 4, spigolo: x 160, y 200.");
+      expect(handlesIn(layer)).toEqual({ dots: ["140,200", "160,220"], folded: [] });
+      drag([[270, 90], [280, 100], [290, 110]]);
+      expect(spoken()).toBe("Tracciato, Nero: 4 nodi da modificare. Nodo 4 di 4, capo: x 280, y 100.");
+      expect(handlesIn(layer)).toEqual({ dots: ["280,160"], folded: [] });
+      // L'asta di una freccia non si piega: niente maniglie.
+      tap(350, 300);
+      tap(400, 300);
+      expect(spoken()).toBe("Nodo 2 di 2, capo: x 400, y 300.");
+      expect(handlesIn(layer).dots).toEqual([]);
+      // Su un lato corto la maniglia coprirebbe il nodo: non si vede.
+      tap(459, 109);
+      tap(450, 100);
+      expect(spoken()).toBe("Nodo 1 di 4, spigolo: x 450, y 100.");
+      expect(handlesIn(layer).dots).toEqual([]);
+      expect(changes).toEqual([]);
+    });
+
+    it("trascinare la maniglia di un lato lo curva, e il rettangolo diventa un tracciato, in un passo", () => {
+      const layer = nodesOn(SQUARE, Q);
+      tap(100, 200);
+      drag([[120, 200], [120, 190], [120, 180]], FREE);
+      expect(editor.engine.text).toContain(`<path id="${Q}" d="M100 200 C120 180 140 200 160 200 L160 260 L100 260 Z" fill="#000000"/>`);
+      expect(spoken()).toBe("Maniglia tirata fuori. La forma ora è un tracciato.");
+      // Il nodo resta scelto, e il lato curvo ha ora anche la maniglia
+      // dell'altro capo.
+      expect(handlesIn(layer).dots).toEqual(["120,180", "140,200", "100,220"]);
+      expect(changes).toHaveLength(1);
+      editor.undo();
+      expect(editor.engine.text).toContain(SQUARE);
+      expect(spoken()).toBe("Annullato: Spostamento di una maniglia.");
+      // Col dito, allo stesso modo.
+      tap(100, 200, { pointerType: "touch" });
+      drag([[100, 220], [90, 230], [80, 240]], { ...FREE, pointerType: "touch" });
+      expect(editor.engine.text).toContain(`<path id="${Q}" d="M100 200 L160 200 L160 260 L100 260 C100 240 80 240 100 200 Z" fill="#000000"/>`);
+      expect(spoken()).toBe("Maniglia tirata fuori. La forma ora è un tracciato.");
+    });
+
+    it("la maniglia di un arco si trascina come quella delle cubiche che lo approssimano, e il nodo resta scelto", () => {
+      const layer = nodesOn(`<path id="${A}" d="M100 100 L160 100 A30 30 0 0 1 220 100 L280 100" fill="none" stroke="#000000" stroke-width="2"/>`, A);
+      tap(220, 100);
+      expect(handlesIn(layer).dots).toEqual(["160,83", "220,83", "240,100"]);
+      drag([[220, 83], [225, 75], [230, 70]], FREE);
+      expect(d(A)).toBe("M100 100 L160 100 C160 83.43 173.43 70 190 70 C206.57 70 230 70.43 220 100 L280 100");
+      expect(spoken()).toBe("Maniglia spostata.");
+      // Il nodo in mezzo all'arco è nuovo: quello scelto resta il suo.
+      expect(handlesIn(layer).dots).toEqual(["207,70", "230,70", "240,100"]);
+      key("Home");
+      key("End");
+      expect(spoken()).toBe("Nodo 5 di 5, capo: x 280, y 100.");
+      editor.undo();
+      expect(d(A)).toBe("M100 100 L160 100 A30 30 0 0 1 220 100 L280 100");
+    });
+
+    it("la maniglia ritirata si tira fuori dal suo nodo", () => {
+      const layer = nodesOn(MIXED, A);
+      tap(220, 100);
+      drag([[234, 114], [234, 130], [234, 150]], FREE);
+      expect(d(A)).toBe("M100 100 L160 100 A30 30 0 0 1 220 100 C234.14 150.14 280 160 280 100");
+      expect(spoken()).toBe("Maniglia tirata fuori.");
+      expect(handlesIn(layer).folded).toEqual([]);
+    });
+
+    it("con Alt, trascinare un nodo ne tira fuori le maniglie, e il nodo diventa simmetrico", () => {
+      const layer = nodesOn(`${SQUARE}${MIXED}`, Q, A);
+      expect(spoken()).toBe("Strumento: Nodi. 2 oggetti: 8 nodi da modificare.");
+      drag([[100, 200], [110, 195], [130, 190]], { ...FREE, altKey: true });
+      expect(editor.engine.text).toContain(`<path id="${Q}" d="M100 200 C130 190 140 200 160 200 L160 260 L100 260 C100 240 70 210 100 200 Z" fill="#000000"/>`);
+      expect(spoken()).toBe("Maniglie tirate fuori: il nodo ora è simmetrico. La forma ora è un tracciato.");
+      expect(handlesIn(layer).dots).toEqual(["130,190", "140,200", "100,240", "70,210"]);
+      expect(d(A)).toBe("M100 100 L160 100 A30 30 0 0 1 220 100 C220 100 280 160 280 100");
+      expect(changes).toHaveLength(1);
+      tap(100, 200);
+      expect(spoken()).toBe("Nodo 1 di 4, simmetrico: x 100, y 200.");
+      // Trascinato verso l'altro lato, la maniglia sotto il puntatore è di
+      // quello.
+      editor.undo();
+      expect(editor.engine.text).toContain(SQUARE);
+      drag([[160, 200], [150, 205], [130, 210]], { ...FREE, altKey: true });
+      expect(editor.engine.text).toContain(`<path id="${Q}" d="M100 200 C120 200 130 210 160 200 C190 190 160 240 160 260 L100 260 Z" fill="#000000"/>`);
+      // Un capo ha una maniglia sola; un tocco con Alt sceglie e basta.
+      tap(100, 100, { altKey: true });
+      expect(spoken()).toBe("Tracciato, Nero: 4 nodi da modificare. Nodo 1 di 4, capo: x 100, y 100.");
+      drag([[100, 100], [100, 90], [110, 80]], { ...FREE, altKey: true });
+      expect(d(A)).toBe("M100 100 C110 80 140 100 160 100 A30 30 0 0 1 220 100 C220 100 280 160 280 100");
+      expect(spoken()).toBe("Maniglia tirata fuori.");
+    });
+
+    it("con Alt un tratto a penna resta un tratto, e una freccia non si piega", () => {
+      const layer = nodesOn(ARROW, F);
+      drag([[400, 300], [400, 290], [410, 280]], { ...FREE, altKey: true });
+      expect(spoken()).toBe("Una freccia ha un’asta dritta fra due capi: per curvarla o darle altri nodi, prima «Oggetto in tracciato».");
+      expect(changes).toEqual([]);
+      expect(handlesIn(layer).dots).toEqual([]);
+      owner.close();
+      host.remove();
+      host = document.createElement("div");
+      document.body.append(host);
+      owner = openLifetime();
+      mount(doc(`${LAYER}</g>`), { level: "expert" });
+      editor.setTool("pen");
+      drag([[20, 300], [40, 330], [60, 360], [80, 330], [100, 300]]);
+      const id = /<path id="(o[a-z0-9]{8})" fub:tool="pen"/.exec(editor.engine.text)![1]!;
+      const ink = (): string => /fub:ink="([^"]+)"/.exec(editor.engine.text)![1]!;
+      const before = ink();
+      editor.select([id]);
+      editor.focus();
+      key("n");
+      drag([[60, 360], [70, 360], [90, 360]], { ...FREE, altKey: true });
+      expect(spoken()).toBe("Maniglie tirate fuori: il nodo ora è simmetrico.");
+      expect(ink()).not.toBe(before);
+      expect(editor.engine.text).toMatch(new RegExp(`<path id="${id}" fub:tool="pen"`));
+      expect(inkLength(decodeInk(ink()))).toBeGreaterThanOrEqual(inkLength(decodeInk(before)));
+    });
+
+    it("con Alt una maniglia si sposta da sola, e il suo nodo diventa uno spigolo", () => {
+      const S = `<path id="${A}" d="M100 100 C120 80 140 80 160 100 C180 120 200 120 220 100" fill="none" stroke="#000000" stroke-width="2"/>`;
+      nodesOn(S, A);
+      tap(160, 100);
+      expect(spoken()).toBe("Nodo 2 di 3, simmetrico: x 160, y 100.");
+      drag([[180, 120], [180, 130], [180, 140]], { ...FREE, altKey: true });
+      expect(d(A)).toBe("M100 100 C120 80 140 80 160 100 C180 140 200 120 220 100");
+      expect(spoken()).toBe("Maniglia spostata da sola: il nodo ora è uno spigolo.");
+      tap(160, 100);
+      expect(spoken()).toBe("Nodo 2 di 3, spigolo: x 160, y 100.");
+      // Annullato il passo il nodo torna simmetrico, e ripetuto uno spigolo.
+      editor.undo();
+      tap(160, 100);
+      expect(spoken()).toBe("Nodo 2 di 3, simmetrico: x 160, y 100.");
+      editor.redo();
+      tap(160, 100);
+      expect(spoken()).toBe("Nodo 2 di 3, spigolo: x 160, y 100.");
+      // Senza Alt l'altra maniglia segue quella trascinata.
+      editor.undo();
+      drag([[180, 120], [180, 130], [180, 140]], FREE);
+      expect(d(A)).toBe("M100 100 C120 80 140 60 160 100 C180 140 200 120 220 100");
+      expect(spoken()).toBe("Maniglia spostata.");
+    });
+
+    it("toccare la maniglia di una linea sceglie la linea, e il doppio tocco ci aggiunge un nodo", () => {
+      editing();
+      tap(50, 10);
+      tap(37, 10);
+      expect(spoken()).toBe("2 nodi scelti.");
+      expect(d()).toBe("M10 10 L50 10 L50 50");
+      tap(37, 10);
+      expect(d()).toBe("M10 10 L37 10 L50 10 L50 50");
+      expect(spoken()).toBe("1 nodo aggiunto.");
+    });
+
+    it("dentro un gruppo ingrandito le maniglie stanno dove si vedono, e la ritirata è lunga uguale sullo schermo", () => {
+      const layer = nodesOn(`<g id="${G}" transform="translate(300 0) scale(2)"><path id="${A}" d="M0 50 C0 50 20 80 40 50 L60 50" fill="none" stroke="#000000" stroke-width="1"/></g>`, G);
+      tap(300, 100);
+      expect(handlesIn(layer)).toEqual({ dots: ["311,117", "340,160"], folded: ["311,117"] });
+      tap(380, 100);
+      expect(handlesIn(layer).dots).toEqual(["340,160", "393,100"]);
+      tap(300, 100);
+      drag([[311, 117], [311, 130], [311, 140]], FREE);
+      expect(d(A)).toBe("M0 50 C5.55 69.82 20 80 40 50 L60 50");
+      expect(spoken()).toBe("Maniglia tirata fuori.");
+    });
   });
 });
 
