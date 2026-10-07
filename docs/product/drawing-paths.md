@@ -7,7 +7,7 @@
 > che cosa resta dell'oggetto di prima.
 
 Dal [livello Esperto](drawing-expert.md) la barra della selezione ha il
-menu **«Tracciato»**, con cinque voci:
+menu **«Tracciato»**, con sei voci:
 
 - **«Oggetto in tracciato»** fa degli oggetti scelti dei tracciati (`path`),
   con ciò che si vede e le stesse regole di sempre ([Disegni, livello
@@ -18,12 +18,14 @@ menu **«Tracciato»**, con cinque voci:
 - **«Scostamento…»** disegna una forma più larga o più stretta di quella
   scelta;
 - **«Semplifica…»** toglie nodi lasciando la forma com'è, entro uno scarto
-  che si sceglie.
+  che si sceglie;
+- **«Unisci»** (`Ctrl+J`) fa dei tracciati aperti scelti uno solo, e un
+  tracciato solo lo chiude ([Disegni, curve e tagli](drawing-curves.md#unisci)).
 
 Una voce che non ha niente da cambiare fra gli oggetti scelti è spenta, e
 dice perché: «Fra gli oggetti scelti non c'è una forma col contorno.» Le
-voci non hanno tasti: si trovano nel menu, che si apre anche dalla tastiera
-come gli altri della barra.
+voci si trovano nel menu, che si apre anche dalla tastiera come gli altri
+della barra; soltanto «Unisci» ha un tasto, `Ctrl+J`.
 
 ## Contorno in tracciato
 
@@ -47,6 +49,9 @@ modifica.
 - **Testi, immagini e tratti a penna restano come sono**, come le forme
   senza contorno: il comando lo dice. Il tratto a penna è già una forma
   piena; per i suoi nodi c'è «Inchiostro in tracciato».
+- **Una linea a [spessore variabile](drawing-width.md)** è già il suo
+  contorno pieno: diventa il tracciato che si vede, con lo stesso id e gli
+  stessi attributi, senza la linea centrale e il profilo.
 - **Un contorno troppo intricato**, come un tratteggio di decine di
   migliaia di trattini, resta com'è, e lo si dice.
 - **È un passo solo**, «Contorno in tracciato», e la selezione resta quella.
@@ -144,6 +149,8 @@ scrive; **Annulla**, o `Esc`, lascia tutto com'era.
 - **I tratti a penna restano**: la penna li ridisegna dall'inchiostro. Per
   semplificarli li si fa prima tracciati con «Inchiostro in tracciato», e la
   barra lo ricorda.
+- **Una linea a spessore variabile** semplifica la sua linea centrale, e il
+  profilo la segue: il contorno si rifà dalla linea nuova.
 - **È un passo solo**, «Semplifica», e la selezione resta quella.
 
 ## Dalla tastiera e con un lettore di schermo
@@ -169,5 +176,5 @@ su un corpus di tracciati, nei due versi, è in `simplify.test.ts`.
 
 Non c'è niente da montare: il menu viene col livello Esperto, e nel
 Personalizzato è la parte «Tracciato: oggetti, contorni e inchiostro in
-tracciato, scostamento, semplifica» ([Disegni, livello
+tracciato, scostamento, semplifica, unisci» ([Disegni, livello
 Personalizzato](drawing-custom.md)).

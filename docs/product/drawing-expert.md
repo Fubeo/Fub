@@ -20,13 +20,11 @@ foglio. Nel Personalizzato senza il pannello, «Attributi», nella barra, apre
 accanto al foglio un pannello loro, sotto l'albero degli oggetti se è aperto
 anche quello. È il modo più corto di dare un valore preciso, e per chi non
 vede il foglio una tabella da leggere, col nome dell'attributo come nome del
-campo. Le regole
-stanno in `apps/client/src/editors/spatial/tools/attributes.ts`, il pannello
-in `apps/client/src/editors/spatial/tools/inspector.ts`.
+campo. Le regole stanno in `apps/client/src/editors/spatial/tools/attributes.ts`,
+il pannello in `apps/client/src/editors/spatial/tools/inspector.ts`.
 
 - **Le righe** sono l'id e gli attributi scritti, nell'ordine canonico del
-  formato, coi valori come sono scritti: le entità risolte, le unità
-  com'erano.
+  formato, coi valori come sono scritti: le entità risolte, le unità com'erano.
 - **Un valore si cambia** scrivendolo e premendo `Invio`, o lasciando il
   campo; una scelta, come `stroke-linecap` o il carattere di un testo, parte
   quando si fa. Si scrive come lo scrive FubDraw: un colore `#rrggbb` o
@@ -78,27 +76,28 @@ scelti. Le scelte sono di tre gruppi:
 - gli estremi: piatti, arrotondati, quadrati;
 - gli angoli: vivi, arrotondati, smussati.
 
-Le regole stanno in `apps/client/src/editors/spatial/tools/outline.ts`.
+Le regole stanno in `apps/client/src/editors/spatial/tools/outline.ts`. Dopo gli
+angoli vengono i profili dello [spessore variabile](drawing-width.md#i-profili).
 
-- **Un contorno è di una forma**: rettangoli, ellissi, cerchi, linee,
-  spezzate, poligoni, percorsi e frecce, con un `stroke` che si vede. Un
-  gruppo o un collegamento passano la scelta alle forme che contengono. Un
-  tratto a penna è tutto riempimento, e un testo o un'immagine non hanno
-  contorno; se fra gli oggetti scelti non c'è un contorno, il menu lo dice.
+- **Un contorno è di una forma**: rettangoli, ellissi, cerchi, linee, spezzate,
+  poligoni, percorsi e frecce, con un `stroke` che si vede. Un gruppo o un
+  collegamento passano la scelta alle forme che contengono. Un tratto a penna è
+  tutto riempimento, e un testo o un'immagine non hanno contorno; se fra gli
+  oggetti scelti non c'è un contorno, il menu lo dice. Una linea a spessore
+  variabile ha estremi e angoli, non il tratteggio.
 - **Il menu segna ciò che i contorni scelti hanno tutti**, e niente dove sono
   diversi. Un tratteggio che non è del menu, scritto da un altro programma o
   dagli attributi, c'è come «Su misura», segnato e spento, col suo valore.
-- **Il tratteggio si misura in spessori**, così è uguale su un contorno
-  sottile e su uno grosso: trattini di quattro spessori e spazi di tre, punti
-  di uno spessore ogni tre. Un estremo arrotondato o quadrato allunga ogni
-  trattino di mezzo spessore per parte, e il tratteggio lo toglie: i punti
-  diventano tondi o quadrati, e la misura che si vede resta. Per la stessa
-  ragione cambiare gli estremi riscrive un tratteggio del menu; uno su misura
-  resta com'è.
+- **Il tratteggio si misura in spessori**, così è uguale su un contorno sottile
+  e su uno grosso: trattini di quattro spessori e spazi di tre, punti di uno
+  spessore ogni tre. Un estremo arrotondato o quadrato allunga ogni trattino di
+  mezzo spessore per parte, e il tratteggio lo toglie: i punti diventano tondi o
+  quadrati, e la misura che si vede resta. Per la stessa ragione cambiare gli
+  estremi riscrive un tratteggio del menu; uno su misura resta com'è.
 - **Il file resta corto**: un valore che l'oggetto prenderebbe comunque, dal
   gruppo che lo contiene o da SVG, si toglie invece di scriversi.
 - **Ogni scelta è un passo**, che si annulla col suo nome: «Tratteggio»,
-  «Estremi del contorno» o «Angoli del contorno».
+  «Estremi del contorno», «Angoli del contorno» o «Profilo dello spessore».
 
 ## Trasforma
 
@@ -305,8 +304,9 @@ le forme che non sono tracciati, in `nodable.ts` accanto.
   scelti, «Elimina nodi» (`Canc`), «Nodi a spigolo», «Nodi lisci» e «Nodi
   simmetrici» (`Maiusc+C`, `S`, `Y`), «Segmenti in linee» e «Segmenti in
   curve» (`Maiusc+L` e `U`), «Spezza ai nodi» (`Maiusc+B`), «Unisci i capi»
-  (`Maiusc+J`) e «Allinea i nodi», sul bordo o sul centro del loro riquadro,
-  o della pagina per un nodo solo. `Alt+F10` ci va, ed `Esc` torna al foglio.
+  (`Maiusc+J` o `Ctrl+J`, anche di due forme) e «Allinea i nodi», sul bordo o
+  sul centro del loro riquadro, o della pagina per un nodo solo, e distribuiti
+  a passi uguali. `Alt+F10` ci va, ed `Esc` torna al foglio.
 - **Dalla tastiera** `Tab` e `Maiusc+Tab` passano di nodo in nodo, anche da
   una forma all'altra, e oltre l'ultimo all'oggetto dopo; `Home` e `Fine`
   vanno al primo e all'ultimo nodo. `Ctrl+A` sceglie tutti i nodi delle
@@ -314,11 +314,10 @@ le forme che non sono tracciati, in `nodable.ts` accanto.
   scelta dei nodi, poi quella degli oggetti. Ogni nodo si dice col numero, il
   tipo e la posizione, «Nodo 2 di 3, spigolo: x 50, y 10», e con più forme
   prima la sua; i nodi scelti di più oggetti si contano: «2 nodi scelti in 2
-  oggetti». Le frecce spostano i nodi scelti di 1,
-  10 con `Maiusc` e un pixel dello schermo con `Ctrl` o `⌘`, di riga in riga
-  con l'aggancio alla griglia; senza nodi scelti muovono il cursore, mai
-  l'oggetto. `Invio` apre la posizione dei nodi scelti, da scrivere coi
-  numeri.
+  oggetti». Le frecce spostano i nodi scelti di 1, 10 con `Maiusc` e un pixel
+  dello schermo con `Ctrl` o `⌘`, di riga in riga con l'aggancio alla
+  griglia; senza nodi scelti muovono il cursore, mai l'oggetto. `Invio` apre
+  la posizione dei nodi scelti, da scrivere coi numeri.
 - **Ogni segmento resta del suo tipo:** linea, quadratica, cubica o arco.
   Spostare un nodo porta con lui le maniglie delle sue cubiche; un arco
   tiene raggi e rotazione. Piegare una linea la fa diventare la cubica
@@ -403,7 +402,8 @@ si dividono a vicenda. Le regole stanno in
 La penna di Bézier (`B`, come in Inkscape), nella barra dopo le forme,
 disegna un tracciato nodo per nodo: i punti per cui passa e le maniglie delle
 sue curve. Il tracciato si scrive quando si conclude, sul livello corrente,
-col colore e lo spessore della barra. Le regole stanno in
+col colore e lo spessore della barra; `B` di nuovo passa alla
+[Curvatura](drawing-curves.md#curvatura). Le regole stanno in
 `apps/client/src/editors/spatial/tools/bezier.ts`.
 
 - **Col puntatore** un tocco mette uno spigolo, e un trascinamento un nodo
