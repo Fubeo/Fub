@@ -833,6 +833,24 @@ fn only_drawings_are_exported_and_names_never_collide() {
     );
     assert_eq!(report.log[0].level, NoteLevel::Info);
 
+    // In SVG il numero resta del nome del disegno, prima della parola.
+    let report = export(
+        &SvgExport,
+        &host,
+        DRAW_SVG,
+        &["disegni/mare.svg", "disegni/Mare.svg"],
+        serde_json::Value::Null,
+    )
+    .unwrap();
+    let paths: Vec<&str> = report.artifacts.iter().map(|a| a.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "disegni/Mare (exported).svg",
+            "disegni/mare 1 (exported).svg"
+        ]
+    );
+
     let outcome = export(
         &PdfExport,
         &host,
@@ -1849,14 +1867,18 @@ fn the_new_formats_give_the_same_bytes_every_time() {
 }
 
 #[test]
-fn the_svg_names_the_vault_images_it_keeps_by_path() {
+fn the_svg_carries_the_vault_images_it_can_read() {
+    use base64::Engine as _;
     let svg = with_images(&[
-        ("foto/rosso.png", 0, 80),
-        ("https://example.org/a.png", 80, 80),
+        ("foto/rosso.png", 0, 60),
+        ("foto/manca.png", 60, 40),
+        ("https://example.org/a.png", 100, 30),
+        ("foto/rosso.png", 130, 30),
     ]);
+    let red = red_png();
     let host = host()
         .with_document("disegni/acqua.svg", &svg)
-        .with_binary_document("disegni/foto/rosso.png", &red_png());
+        .with_binary_document("disegni/foto/rosso.png", &red);
     let report = export(
         &SvgExport,
         &host,
@@ -1865,13 +1887,99 @@ fn the_svg_names_the_vault_images_it_keeps_by_path() {
         serde_json::Value::Null,
     )
     .unwrap();
+    let (path, bytes) = only_artifact(&report);
+    // Il disegno è già `acqua.svg`: l'export ha la parola fra parentesi.
+    assert_eq!(path, "disegni/acqua (exported).svg");
+    let text = String::from_utf8(bytes).expect("UTF-8");
+    // Fuori dal vault un percorso non porta a niente: l'immagine entra coi
+    // suoi byte, letti una volta anche se il disegno la usa due volte.
+    let uri = format!(
+        "href=\"data:image/png;base64,{}\"",
+        base64::engine::general_purpose::STANDARD.encode(&red)
+    );
+    assert_eq!(text.matches(&uri).count(), 2, "{text}");
+    assert_eq!(host.reads_on("disegni/foto/rosso.png"), (1, red.len()));
+    // Ciò che non c'è resta com'è, e il log lo dice; un indirizzo del web
+    // resta un indirizzo.
+    assert!(text.contains("href=\"foto/manca.png\""), "{text}");
+    assert!(
+        text.contains("href=\"https://example.org/a.png\""),
+        "{text}"
+    );
     assert_eq!(
         messages(&report),
-        ["1 image is a vault file named by its path, and the SVG shows it only where that path leads to it: foto/rosso.png"]
+        ["1 image is not in the vault and was not exported: foto/manca.png"]
     );
     assert_eq!(report.log[0].entry.as_deref(), Some("disegni/acqua.svg"));
-    // Non si legge: l'SVG la nomina soltanto.
-    assert_eq!(host.reads_on("disegni/foto/rosso.png"), (0, 0));
+
+    // La parola la sceglie chi esporta, nella sua lingua.
+    let report = export(
+        &SvgExport,
+        &host,
+        DRAW_SVG,
+        &["disegni/acqua.svg"],
+        serde_json::json!({"suffix": "esportato"}),
+    )
+    .unwrap();
+    assert_eq!(only_artifact(&report).0, "disegni/acqua (esportato).svg");
+}
+
+#[test]
+fn the_svg_keeps_the_path_of_the_images_the_export_cannot_hold() {
+    use base64::Engine as _;
+    use fub_abi::transfer::PLUGIN_EXPORT_LIMIT;
+    // Due immagini da 13 MiB: in base64 una passa i 17, e due insieme non
+    // stanno nei 32 MiB che l'host consegna. Sono PNG veri con byte in coda.
+    let red = red_png();
+    let mut large = red.clone();
+    large.resize(13 * 1024 * 1024, 0);
+    let host = host()
+        .with_document(
+            "uno.svg",
+            &with_images(&[("a.png", 0, 60), ("b.png", 60, 60), ("rosso.png", 120, 40)]),
+        )
+        .with_document(
+            "due.svg",
+            &with_images(&[("a.png", 0, 80), ("rosso.png", 80, 80)]),
+        )
+        .with_binary_document("a.png", &large)
+        .with_binary_document("b.png", &large)
+        .with_binary_document("rosso.png", &red);
+    let request = ExportRequest::new(
+        DRAW_SVG,
+        ExportSelection::Documents(vec![DocId::new("uno.svg"), DocId::new("due.svg")]),
+    );
+    // Il sink dell'host, col suo tetto: l'export non fallisce.
+    let mut sink = MemorySink::bounded(PLUGIN_EXPORT_LIMIT);
+    let report = SvgExport.export(&request, &host, &mut sink).unwrap();
+    let texts: Vec<(String, String)> = report
+        .artifacts
+        .iter()
+        .map(|a| {
+            let text = String::from_utf8(a.as_bytes().expect("in memoria").to_vec());
+            (a.path.clone(), text.expect("UTF-8"))
+        })
+        .collect();
+    let paths: Vec<&str> = texts.iter().map(|(path, _)| path.as_str()).collect();
+    // L'ordine è quello dei path.
+    assert_eq!(paths, ["due (exported).svg", "uno (exported).svg"]);
+    let (due, uno) = (&texts[0].1, &texts[1].1);
+    let red_uri = format!(
+        "href=\"data:image/png;base64,{}\"",
+        base64::engine::general_purpose::STANDARD.encode(&red)
+    );
+    // Il primo file prende l'immagine grande e la piccola; il secondo, con
+    // ciò che resta, soltanto la piccola, e le grandi tengono il percorso.
+    assert!(due.len() > 17 * 1024 * 1024, "{}", due.len());
+    assert!(due.contains(&red_uri) && !due.contains("href=\"a.png\""));
+    assert!(uno.contains(&red_uri), "{uno}");
+    assert!(uno.contains("href=\"a.png\"") && uno.contains("href=\"b.png\""));
+    assert!(due.len() + uno.len() <= PLUGIN_EXPORT_LIMIT);
+    assert_eq!(
+        messages(&report),
+        ["2 vault images would take the export past 32 MiB and keep their path: a.png, b.png"]
+    );
+    assert_eq!(report.log[0].entry.as_deref(), Some("uno.svg"));
 }
 
 /// I pixel moltiplicati per la loro opacità, e l'opacità: ciò che si vede.
