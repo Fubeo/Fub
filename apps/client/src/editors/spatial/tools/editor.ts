@@ -120,7 +120,7 @@ import { formatNumber } from "../number";
 import { attachPenInput, type FinishedStroke, type InkPointerType, type PenInputOptions, type StrokeStart } from "../pen/pen-input";
 import { isDefaultCurve, pressureCurve, sameCurve, validCurve, type PenCurve } from "../pen/pressure";
 import type { TouchPolicy } from "../pen/roles";
-import { BoundsBuilder, type Bounds } from "../scene/geometry";
+import { BoundsBuilder, type Bounds, type Segment } from "../scene/geometry";
 import { apply, compose, IDENTITY, invert, translate, type Matrix, type Point } from "../scene/matrix";
 import { elementChildren, pathOf, tagName, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../scene/model";
 import { MAX_IMAGE_BYTES } from "../scene/analysis";
@@ -133,7 +133,7 @@ import { ROOT, type Op, type Reason } from "../scene/ops";
 import { MAX_GUIDES, UNITS, writeGuides, type LengthUnit, type RulerGuide } from "../scene/rulers";
 import { pathData, type Elem } from "../scene/serialize";
 import { plural, t, type DrawKey } from "../strings";
-import { createOverlay, HANDLE_REACH_PX, type NodeShape, type OverlayHandle } from "../painter/overlay";
+import { createOverlay, HANDLE_REACH_PX, type NodeShape, type OverlayHandle, type RegionTone } from "../painter/overlay";
 import { PaintBuilder, type HeadInfo, type PaintNode, type PaintScene } from "../painter/paint";
 import { createSvgPainter, miniaturePicture, paintMiniature, shapeCount, type MiniatureBox } from "../painter/svg-dom";
 import {
@@ -243,8 +243,11 @@ import {
 } from "./guides";
 import { applyOps } from "./apply";
 import { pathOps } from "./topath";
+import type { Join } from "./offset";
+import { holdsShape, holdsStroke, inkPathOps, offsetOps, outlineStrokeOps, simplifyOps } from "./paths";
 import type { BooleanKind } from "./boolean";
 import { combineOps, isShape, type Refused } from "./combine";
+import { builderOf, buildOps, type Builder, type BuildRefused } from "./builder";
 import {
   bend,
   breakNodes,
@@ -267,6 +270,7 @@ import {
   parseKey,
   pullHandles,
   pullSide,
+  readNodes,
   realizeHandle,
   samePlace,
   setKind,
@@ -564,6 +568,10 @@ const HOLD_PX: Readonly<Record<InkPointerType, number>> = { pen: 4, mouse: 3, to
 const LASSO_STEP_PX = 2;
 const LASSO_MAX_POINTS = 512;
 
+/// Il Costruttore guarda il tratto del puntatore fra un campione e l'altro a
+/// passi di tanti pixel dello schermo: una regione stretta non si salta.
+const BUILDER_STEP_PX = 3;
+
 /// Sotto questa misura, in pixel, una forma è un tocco e non si scrive.
 const MIN_SHAPE_PX = 4;
 
@@ -598,7 +606,7 @@ const RECENT_MAX = 6;
 
 /// Gli strumenti che il menu radiale offre quando chi disegna ne ha usati
 /// meno di tre: prima quelli che si alternano di più alla penna.
-const FILL_TOOLS: readonly ToolId[] = ["pen", "eraser", "select", "highlighter", "lasso", "text", "rect", "ellipse", "line", "arrow", "polygon", "bezier", "nodes"];
+const FILL_TOOLS: readonly ToolId[] = ["pen", "eraser", "select", "highlighter", "lasso", "text", "rect", "ellipse", "line", "arrow", "polygon", "bezier", "nodes", "builder"];
 
 /// La lettera dei pulsanti delle dimensioni del testo, in pixel.
 const SIZE_GLYPH_PX: readonly number[] = [12, 16, 22];
@@ -787,6 +795,29 @@ const CORNER_ROOM_PX = 32;
 /// La forma di un nodo, per tipo, come la disegna lo strato sopra.
 const NODE_SHAPES: Readonly<Record<NodeKind, NodeShape>> = { corner: "diamond", smooth: "square", symmetric: "circle" };
 
+/// Gli angoli dello scostamento, coi loro nomi, nell'ordine della barra.
+const JOIN_NAMES: ReadonlyMap<Join, DrawKey> = new Map([
+  ["miter", "draw.offset.join.miter"],
+  ["round", "draw.offset.join.round"],
+  ["bevel", "draw.offset.join.bevel"],
+]);
+
+/// La distanza dello scostamento la prima volta, in ogni unità: un passo
+/// che si vede, a numeri tondi.
+const OFFSET_START: Readonly<Record<LengthUnit, number>> = { px: 4, mm: 1, cm: 0.1, in: 0.05, pt: 3 };
+
+/// I passi del cursore di «Semplifica», e lo scarto ai due capi, in parti
+/// della diagonale delle forme scelte: da quasi niente a un ventesimo. Fra
+/// i capi lo scarto cresce in proporzione, e ogni passo semplifica in scala
+/// quanto il precedente.
+const SIMPLIFY_STEPS = 100;
+const SIMPLIFY_LEAST = 1e-4;
+const SIMPLIFY_MOST = 0.05;
+
+/// I nodi che l'anteprima di «Semplifica» mostra, al più: oltre, il solo
+/// contorno.
+const PREVIEW_NODES = 2_000;
+
 /// Dove sta la linea di base nella riga di un campo di testo, in volte il
 /// corpo, sotto la metà della riga: metà della differenza fra la parte sopra
 /// e quella sotto del carattere. Il browser la misura; dove non sa, vale
@@ -840,6 +871,7 @@ const ICONS: Readonly<Record<string, readonly string[]>> = {
   "draw-to-shape": ["M3 19c2-3 3.5 0 5.5-2.5S12 16 14 13", "M13 3h8v8h-8z"],
   "draw-boolean": ["M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "M7 14a7 7 0 1 0 14 0a7 7 0 1 0-14 0"],
   "draw-nodes": ["M4 3v12l3.2-3.1 2.3 5.1 2-.9-2.3-5H15z", "M16 16h5v5h-5z"],
+  "draw-builder": ["M3 9a6 6 0 1 0 12 0a6 6 0 1 0-12 0", "M9 9h11v11H9z", "M5 17v5", "M2.5 19.5h5"],
   "draw-bezier": ["M12 21L7 12l3-8h4l3 8z", "M12 21v-7.5", "M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"],
   "draw-node-add": ["M3 19c4-6 14-6 18 0", "M10.5 13h3v3h-3z", "M12 3v6", "M9 6h6"],
   "draw-node-delete": ["M3 19c4-6 14-6 18 0", "M10.5 13h3v3h-3z", "M9 6h6"],
@@ -908,7 +940,7 @@ interface LinkMark {
 }
 
 /// Un gesto in corso, dalla pipeline della penna.
-type Gesture = InkGesture | ShapeGesture | SelectGesture | LassoGesture | NodesGesture | BezierGesture | EraseGesture | TextGesture | GuideGesture | RefusedGesture;
+type Gesture = InkGesture | ShapeGesture | SelectGesture | LassoGesture | NodesGesture | BuilderGesture | BezierGesture | EraseGesture | TextGesture | GuideGesture | RefusedGesture;
 
 interface GestureBase {
   /// Il tratto della pipeline: cambia quando un gesto lungo continua in un
@@ -1004,6 +1036,30 @@ interface LassoGesture extends GestureBase {
   readonly points: Point[];
   readonly base: readonly string[];
   readonly mode: "replace" | "add" | "remove";
+  /// Oltre la soglia del trascinamento: prima, è un tocco.
+  dragging: boolean;
+}
+
+/// Un gesto del Costruttore di forme. Cominciato su una regione, senza
+/// Maiusc, prende le regioni che attraversa, da unire o, con Alt, da
+/// togliere; un tocco ne prende una. Altrimenti sceglie gli oggetti come la
+/// Selezione: un tocco quello sotto, un riquadro quelli dentro.
+interface BuilderGesture extends GestureBase {
+  readonly kind: "builder";
+  /// Dove è sceso il puntatore e dov'è adesso, nella scena.
+  from: Point | null;
+  end: Point | null;
+  /// Che cosa fa il gesto, deciso dal primo punto.
+  mode: "regions" | "objects" | null;
+  /// Maiusc al primo punto: il tocco e il riquadro aggiungono alla
+  /// selezione, e il tocco su un oggetto scelto lo toglie.
+  additive: boolean;
+  /// Le regioni attraversate, nell'ordine: la prima dà lo stile all'unione.
+  readonly crossed: number[];
+  /// La scia del puntatore sulle regioni, nella scena.
+  readonly trail: Point[];
+  /// La selezione di partenza, che un gesto annullato ripristina.
+  readonly base: readonly string[];
   /// Oltre la soglia del trascinamento: prima, è un tocco.
   dragging: boolean;
 }
@@ -1603,6 +1659,23 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     readonly subs: readonly Subpath[] | null;
     readonly matrix: Matrix;
   } | null = null;
+  /// Il Costruttore di forme sugli oggetti scelti, per la scena e la
+  /// selezione in cui lo si è fatto; dalla scena alle coordinate delle sue
+  /// regioni. `builder` è `null` se non c'è niente di scelto o se il calcolo
+  /// non riesce, e `complex` dice se è per le forme troppo complesse.
+  let building: {
+    readonly index: SceneIndex;
+    readonly keys: string;
+    readonly builder: Builder | null;
+    readonly complex: boolean;
+    readonly inverse: Matrix | null;
+  } | null = null;
+  /// La regione del Costruttore sotto il puntatore che passa, e quella a cui
+  /// si è arrivati con Tab; -1 per nessuna. Le regioni scelte con Spazio,
+  /// nell'ordine: la prima dà lo stile all'unione.
+  let regionHover = -1;
+  let regionActive = -1;
+  let regionsChosen: number[] = [];
   /// L'ultimo tocco su un segmento, per il doppio tocco che aggiunge un nodo.
   let lastSegmentTap: { readonly shape: string; readonly sub: number; readonly link: number; readonly time: number; readonly at: Point } | null = null;
   /// Il tracciato che la penna di Bézier sta disegnando: i nodi nella scena,
@@ -2070,13 +2143,16 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   });
   // Dal livello Esperto: la trasformazione passa nella geometria.
   const applyButton = arrangeButton("draw.apply_transform", "draw-apply-transform", null, () => applySelection());
-  const pathButton = arrangeButton("draw.to_path", "draw-to-path", null, () => traceSelection());
+  // Dal livello Esperto, il menu Tracciato: gli oggetti e i contorni
+  // diventano tracciati, l'inchiostro i suoi nodi; lo scostamento e la
+  // semplificazione si regolano in una barra, con l'anteprima.
+  const pathButton = arrangeButton("draw.path", "draw-to-path", null, () => openMenu(pathButton, pathItems()));
   // Dal livello Esperto: unione, differenza, intersezione, esclusione e
   // divisione, in un menu.
   const booleanButton = arrangeButton("draw.boolean", "draw-boolean", null, () => openMenu(booleanButton, booleanItems()));
   // Dal livello Esperto: tratteggio, estremi e angoli dei contorni scelti.
   const outlineButton = arrangeButton("draw.outline", "draw-outline", null, () => openMenu(outlineButton, outlineItems()));
-  for (const control of [orderButton, intoButton, alignButton, booleanButton, outlineButton]) {
+  for (const control of [orderButton, intoButton, alignButton, pathButton, booleanButton, outlineButton]) {
     control.setAttribute("aria-haspopup", "menu");
     control.setAttribute("aria-expanded", "false");
   }
@@ -2245,12 +2321,95 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     showDescription();
   });
 
+  // Lo scostamento e la semplificazione, dal menu Tracciato: in fondo al
+  // foglio, come la descrizione delle immagini. Non è una finestra: mentre
+  // si regola, il disegno si guarda da vicino e gli oggetti scelti
+  // cambiano, e l'anteprima li segue.
+  const pathsBar = document.createElement("div");
+  pathsBar.className = "draw-paths";
+  pathsBar.setAttribute("role", "group");
+  pathsBar.hidden = true;
+  const pathsTitle = document.createElement("span");
+  pathsTitle.className = "draw-paths-title";
+  pathsTitle.id = identifier("draw-paths");
+  pathsBar.setAttribute("aria-labelledby", pathsTitle.id);
+  /// Un campo della barra: il nome, e accanto `control`.
+  const pathsField = (control: HTMLInputElement | HTMLSelectElement): { readonly field: HTMLLabelElement; readonly name: HTMLSpanElement } => {
+    const field = document.createElement("label");
+    field.className = "draw-paths-field";
+    const name = document.createElement("span");
+    field.append(name, control);
+    return { field, name };
+  };
+  const offsetInput = document.createElement("input");
+  offsetInput.type = "number";
+  offsetInput.inputMode = "decimal";
+  offsetInput.step = "any";
+  offsetInput.autocomplete = "off";
+  const offsetField = pathsField(offsetInput);
+  const joinSelect = document.createElement("select");
+  const joinOptions = new Map<Join, HTMLOptionElement>();
+  for (const join of JOIN_NAMES.keys()) {
+    const option = document.createElement("option");
+    option.value = join;
+    joinOptions.set(join, option);
+    joinSelect.append(option);
+  }
+  const joinField = pathsField(joinSelect);
+  const limitInput = document.createElement("input");
+  limitInput.type = "number";
+  limitInput.inputMode = "decimal";
+  limitInput.step = "any";
+  limitInput.min = "1";
+  limitInput.autocomplete = "off";
+  const limitField = pathsField(limitInput);
+  const amountInput = document.createElement("input");
+  amountInput.type = "range";
+  amountInput.min = "0";
+  amountInput.max = String(SIMPLIFY_STEPS);
+  amountInput.step = "1";
+  const amountField = pathsField(amountInput);
+  const pathsStatus = document.createElement("output");
+  pathsStatus.className = "draw-paths-status";
+  pathsStatus.setAttribute("aria-live", "polite");
+  const pathsAction = (): HTMLButtonElement => {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "draw-button draw-paths-action";
+    return control;
+  };
+  const pathsApply = pathsAction();
+  const pathsCancel = pathsAction();
+  pathsBar.append(pathsTitle, offsetField.field, joinField.field, limitField.field, amountField.field, pathsApply, pathsCancel, pathsStatus);
+  /// Il comando della barra aperta; `null` se è chiusa.
+  let pathsMode: "offset" | "simplify" | null = null;
+  /// L'anteprima di adesso, con la selezione e l'indice per cui vale: le
+  /// regole della barra che cambiano la tolgono.
+  let pathsShown: { readonly selection: readonly string[]; readonly index: SceneIndex; readonly handles: readonly OverlayHandle[] } | null = null;
+  /// L'unità in cui è scritta la distanza.
+  let offsetUnit: LengthUnit = "px";
+  /// L'ultima distanza dello scostamento, in unità della scena, gli ultimi
+  /// angoli e l'ultima semplificazione: la barra riapre con quelli.
+  let offsetLast: number | null = null;
+  let joinLast: Join = "miter";
+  let limitLast = 4;
+  let amountLast = SIMPLIFY_STEPS / 2;
+  relabels.push(() => {
+    joinField.name.textContent = t("draw.offset.join");
+    for (const [join, label] of JOIN_NAMES) joinOptions.get(join)!.textContent = t(label);
+    limitField.name.textContent = t("draw.offset.limit");
+    amountField.name.textContent = t("draw.simplify.amount");
+    pathsApply.textContent = t("draw.paths.apply");
+    pathsCancel.textContent = t("draw.paths.cancel");
+    showPaths();
+  });
+
   // Il foglio con la sua barra e, accanto, i pannelli: l'albero degli
   // oggetti, le proprietà, gli attributi e, in fondo, la cronologia e
   // l'accessibilità.
   const stage = document.createElement("div");
   stage.className = "draw-stage";
-  stage.append(surface, linkLayer, textLayer, arrangeBar, nodesBar, isolationBar, progressBar, describeBar);
+  stage.append(surface, linkLayer, textLayer, arrangeBar, nodesBar, isolationBar, progressBar, describeBar, pathsBar);
   const dock = document.createElement("div");
   dock.className = "draw-dock";
   dock.hidden = true;
@@ -3092,6 +3251,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const shaping = current?.kind === "select" && (current.mode === "resize" || current.mode === "rotate") ? current.matrix : null;
     let band: Bounds | null = null;
     const edited = new Set(editedUnits());
+    // Col Costruttore le forme si vedono nelle loro regioni; mentre si
+    // scelgono gli oggetti, e per una forma che taglia soltanto, la cornice.
+    const builder = current?.kind === "builder" && current.mode === "objects" ? null : builderNow();
+    const built = new Set(builder === null ? [] : builder.shapes.filter((_, k) => !builder.cuts[k]).map((unit) => unit.key));
     for (const unit of selectedUnits()) {
       const frame = unit.frame();
       if (frame === null) continue;
@@ -3109,7 +3272,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       }
       // Un oggetto di cui si modificano i nodi mostra i nodi, non la
       // cornice.
-      if (edited.has(unit.key)) continue;
+      if (edited.has(unit.key) || built.has(unit.key)) continue;
       // Il margine è lo stesso sullo schermo lungo i due assi, anche per un
       // oggetto scalato più in un verso che nell'altro.
       const sx = Math.hypot(matrix[0], matrix[1]) * camera.scale;
@@ -3127,11 +3290,15 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     }
     handles.push(...frameHandles());
     handles.push(...hoverHandles());
+    handles.push(...regionHandles());
+    handles.push(...pathsHandles());
     for (const edit of edits) handles.push(...nodeHandles(edit));
     if (drafting !== null || current?.kind === "bezier") handles.push(...bezierHandles());
     const lasso = current?.kind === "select" && current.mode === "marquee"
       ? current
-      : current?.kind === "nodes" && current.dragging && current.grab?.kind === "marquee" ? current : null;
+      : (current?.kind === "nodes" && current.dragging && current.grab?.kind === "marquee") || (current?.kind === "builder" && current.mode === "objects" && current.dragging)
+        ? current
+        : null;
     if (lasso !== null && lasso.from !== null && lasso.end !== null) {
       const [x1, y1] = lasso.from;
       const [x2, y2] = lasso.end;
@@ -3139,6 +3306,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       handles.push({ kind: "lasso", points: slanted === null ? [[x1, y1], [x2, y1], [x2, y2], [x1, y2]] : [...slanted.corners] });
     }
     if (current?.kind === "lasso" && current.dragging) handles.push({ kind: "lasso", points: [...current.points] });
+    if (current?.kind === "builder" && current.mode === "regions" && current.dragging) handles.push({ kind: "trail", points: [...current.trail] });
+    // Sopra una regione, il cursore dice che il tocco e il trascinamento
+    // uniscono; con Alt, che tolgono, lo dice il tratteggio.
+    surface.toggleAttribute("data-region", tool === "builder" && !alt && (current?.kind === "builder" ? current.mode === "regions" : regionHover >= 0));
     // Le guide e le misure stanno sopra a tutto.
     const guides = guideHandles();
     const measures = measureHandles();
@@ -4765,6 +4936,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (accessButton.hidden && !accessPanel.element.hidden) showAccess(false);
     syncAccess();
     syncDescriptions();
+    syncPaths();
     syncInspector();
     syncProperties();
     titleInput.disabled = !canEdit;
@@ -5244,6 +5416,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       finishBezier(false, true);
       if (live.textContent !== before) finished = (live.textContent ?? "").trim();
       recentTools = [tool, ...recentTools.filter((each) => each !== tool && each !== id)].slice(0, RECENT_MAX);
+      forgetBuilder();
     }
     tool = id;
     syncControls();
@@ -5251,8 +5424,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     showHandles();
     showGrip(null);
     const named = t("draw.announce.tool", { tool: t(toolLabel(id)) });
-    // Con lo strumento Nodi, anche di che cosa si modificano i nodi.
-    const target = id === "nodes" ? targetText() : "";
+    // Con lo strumento Nodi, anche di che cosa si modificano i nodi; col
+    // Costruttore, su quante regioni lavora.
+    const target = id === "nodes" ? targetText() : id === "builder" ? builderText() : "";
     announce([finished, named, target].filter((part) => part !== "").join(" "));
   }
 
@@ -5988,6 +6162,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
           reshaped: null,
           missed: null,
         };
+      case "builder":
+        return { ...base, kind: "builder", from: null, end: null, mode: null, additive: false, crossed: [], trail: [], base: [...selection], dragging: false };
       case "text":
         // Il tocco che ha concluso un testo non ne apre un altro.
         return closedTyping ? { ...base, kind: "refused" } : { ...base, kind: "text", from: null };
@@ -6420,6 +6596,260 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     }
     showHandles();
     announceSelection();
+  };
+
+  // --- Il Costruttore di forme -------------------------------------------------
+
+  /// Il Costruttore sugli oggetti scelti, rifatto quando cambiano la scena o
+  /// la selezione: allora la regione sotto il puntatore, quella a cui si è
+  /// arrivati e quelle scelte si perdono. `null` se lo strumento non è lui,
+  /// se non c'è niente di scelto o se il calcolo non riesce.
+  const builderNow = (): Builder | null => {
+    const model = engine.model;
+    if (tool !== "builder" || !has("builder") || !editable() || model === null) return null;
+    const index = currentIndex();
+    const keys = selection.join("\n");
+    if (building === null || building.index !== index || building.keys !== keys) {
+      const units = selectedUnits();
+      const found = units.length === 0 ? null : builderOf(model, units);
+      const builder = found === "complex" ? null : found;
+      building = { index, keys, builder, complex: found === "complex", inverse: builder === null ? null : invert(builder.matrix) };
+      regionHover = -1;
+      regionActive = -1;
+      regionsChosen = [];
+    }
+    return building.builder;
+  };
+
+  /// Il Costruttore si rifà da capo: lo strumento è cambiato.
+  const forgetBuilder = (): void => {
+    building = null;
+    regionHover = -1;
+    regionActive = -1;
+    regionsChosen = [];
+  };
+
+  /// La regione del Costruttore nel punto `p` della scena, o -1.
+  const regionAt = (p: Point): number => {
+    const builder = builderNow();
+    const inverse = building?.inverse ?? null;
+    return builder === null || inverse === null ? -1 : builder.regions.at(apply(inverse, p));
+  };
+
+  /// Su che cosa lavora il Costruttore, a parole: quante regioni hanno le
+  /// forme scelte, e quanti oggetti scelti non sono forme; o perché niente.
+  const builderText = (): string => {
+    if (!has("builder") || !editable()) return "";
+    if (selection.length === 0) return t("draw.builder.none");
+    const builder = builderNow();
+    if (builder === null) return t(building?.complex === true ? "draw.builder.complex" : "draw.builder.failed");
+    const parts: string[] = [];
+    const count = builder.regions.regions.length;
+    const shapes = builder.shapes.length;
+    if (shapes > 0 && count === 0) parts.push(t("draw.builder.empty"));
+    else if (shapes === 1) parts.push(plural(count, "draw.builder.regions.single.one", "draw.builder.regions.single.other"));
+    else if (shapes > 1) parts.push(plural(count, "draw.builder.regions.one", "draw.builder.regions.other", { shapes }));
+    const others = builder.selected.length - shapes;
+    if (others > 0) parts.push(plural(others, "draw.builder.not_shapes.one", "draw.builder.not_shapes.other"));
+    return parts.join(" ");
+  };
+
+  /// La selezione e, col Costruttore, su che cosa lavora.
+  const announcePicked = (): void => {
+    const picked = selection.length === 0 ? "" : plural(selection.length, "draw.selected.one", "draw.selected.other");
+    announce([picked, builderText()].filter((part) => part !== "").join(" "));
+  };
+
+  /// La regione `at` di `builder` a parole: quale, di quante, e le forme che
+  /// la coprono, dalla più in alto, che le dà lo stile se la si unisce.
+  const regionText = (builder: Builder, at: number): string => {
+    const names = [...builder.regions.regions[at]!.cover].reverse().map((k) => labelOf(builder.shapes[k]!));
+    const values = {
+      index: at + 1,
+      total: builder.regions.regions.length,
+      shapes: new Intl.ListFormat(resolvedLanguage(), { type: "conjunction" }).format(names),
+    };
+    return t(regionsChosen.includes(at) ? "draw.builder.region.chosen" : "draw.builder.region", values);
+  };
+
+  /// Le regioni del Costruttore, appena segnate. Quella sotto il puntatore
+  /// si accende; quelle che il gesto prende e quelle scelte si riempiono, o
+  /// con Alt si tratteggiano, perché si tolgono; quella a cui si è arrivati
+  /// con Tab ha il bordo spesso. Mentre si scelgono gli oggetti, nessuna.
+  const regionHandles = (): OverlayHandle[] => {
+    const g = current?.kind === "builder" ? current : null;
+    if (g?.mode === "objects") return [];
+    const builder = builderNow();
+    if (builder === null) return [];
+    const taken = new Set(g === null ? regionsChosen : g.dragging ? g.crossed : g.crossed.slice(0, 1));
+    return builder.regions.regions.map((region, r): OverlayHandle => {
+      const tone: RegionTone = taken.has(r)
+        ? g !== null && alt ? "erase" : "chosen"
+        : g === null && r === regionHover ? (alt ? "erase" : "hover") : "plain";
+      return { kind: "region", segments: region.segments, matrix: builder.matrix, tone, active: r === regionActive };
+    });
+  };
+
+  /// Il puntatore passa sopra `p` senza premere: col Costruttore la regione
+  /// sotto si accende. Il dito non passa: tocca.
+  const hoverRegion = (p: Point | null, pointer: InkPointerType): void => {
+    const next = p !== null && pointer !== "touch" ? regionAt(p) : -1;
+    if (next === regionHover) return;
+    regionHover = next;
+    showHandles();
+  };
+
+  /// Unisce le regioni `chosen` del Costruttore in una forma, con lo stile
+  /// della prima, o con `erase` le toglie, in un passo di annulla; e dice
+  /// che cosa resta.
+  const build = (chosen: readonly number[], erase: boolean): void => {
+    const builder = builderNow();
+    const model = engine.model;
+    if (builder === null || model === null || chosen.length === 0) return;
+    const built = buildOps(model, builder, chosen, erase, newIds());
+    if ("reason" in built) {
+      announce(t(BUILD_REFUSALS[built.reason]));
+      return;
+    }
+    const label: DrawKey = erase ? "draw.action.build_erase" : chosen.length === 1 ? "draw.action.build_separate" : "draw.action.build_merge";
+    if (arrange(label, built) === null) return;
+    const done = erase
+      ? plural(chosen.length, "draw.builder.erased.one", "draw.builder.erased.other")
+      : chosen.length === 1 ? t("draw.builder.separated") : plural(chosen.length, "draw.builder.merged.one", "draw.builder.merged.other");
+    const removed = built.removed === 0 ? "" : plural(built.removed, "draw.builder.removed.one", "draw.builder.removed.other");
+    announce([done, removed, builderText()].filter((part) => part !== "").join(" "));
+  };
+
+  /// Il punto `p` del gesto del Costruttore. Il primo decide che cosa fa il
+  /// gesto: le regioni, se cade su una senza Maiusc, o gli oggetti. Poi le
+  /// regioni che il tratto attraversa si aggiungono, guardate a passi sullo
+  /// schermo, e la scia lo segue.
+  const builderAdd = (g: BuilderGesture, p: Point): void => {
+    if (g.from === null || g.end === null) {
+      g.from = p;
+      g.end = p;
+      g.additive = shift;
+      const at = shift ? -1 : regionAt(p);
+      g.mode = at >= 0 ? "regions" : "objects";
+      if (at >= 0) {
+        g.crossed.push(at);
+        g.trail.push(p);
+      }
+      return;
+    }
+    const last = g.end;
+    g.end = p;
+    if (!g.dragging && Math.hypot(p[0] - g.from[0], p[1] - g.from[1]) * camera.scale > DRAG_PX[g.pointer]) g.dragging = true;
+    if (g.mode !== "regions") return;
+    const steps = Math.max(1, Math.ceil((Math.hypot(p[0] - last[0], p[1] - last[1]) * camera.scale) / BUILDER_STEP_PX));
+    for (let i = 1; i <= steps; i++) {
+      const at = regionAt([last[0] + ((p[0] - last[0]) * i) / steps, last[1] + ((p[1] - last[1]) * i) / steps]);
+      if (at >= 0 && !g.crossed.includes(at)) g.crossed.push(at);
+    }
+    const tail = g.trail[g.trail.length - 1]!;
+    if (Math.hypot(p[0] - tail[0], p[1] - tail[1]) * camera.scale < LASSO_STEP_PX) return;
+    g.trail.push(p);
+    if (g.trail.length > LASSO_MAX_POINTS) {
+      const kept = g.trail.filter((_, at) => at % 2 === 0 || at === g.trail.length - 1);
+      g.trail.splice(0, g.trail.length, ...kept);
+    }
+  };
+
+  /// Il riquadro del Costruttore sceglie gli oggetti dentro, come quello
+  /// della Selezione; con Maiusc li aggiunge a quelli di prima.
+  const builderMarquee = (g: BuilderGesture): void => {
+    if (g.from === null || g.end === null) return;
+    selection = inOrder([...(g.additive ? g.base : []), ...marqueed(g.from, g.end).map((unit) => unit.key)]);
+    syncControls();
+  };
+
+  const builderUpdate = (g: BuilderGesture): void => {
+    if (g.mode === "objects" && g.dragging) builderMarquee(g);
+    showHandles();
+  };
+
+  /// Il gesto del Costruttore finisce. Sulle regioni un trascinamento unisce
+  /// quelle attraversate e un tocco separa la sua, o con Alt le toglie. Sugli
+  /// oggetti il riquadro resta, e un tocco sceglie l'oggetto sotto, o il
+  /// vuoto; uno già scelto tiene la selezione com'è, e con Maiusc lo si
+  /// toglie.
+  const builderEnd = (g: BuilderGesture): void => {
+    current = null;
+    if (g.mode === "regions") {
+      showHandles();
+      build(g.dragging ? g.crossed : g.crossed.slice(0, 1), alt);
+      return;
+    }
+    if (g.mode === null || g.from === null) {
+      showHandles();
+      return;
+    }
+    if (g.dragging) {
+      builderMarquee(g);
+    } else {
+      const key = currentIndex().at(g.from, HIT_PX[g.pointer] / camera.scale)?.key ?? null;
+      if (g.additive) {
+        if (key !== null) select(g.base.includes(key) ? g.base.filter((each) => each !== key) : [...g.base, key]);
+      } else if (key === null || !g.base.includes(key)) {
+        select(key === null ? [] : [key]);
+      }
+    }
+    showHandles();
+    announcePicked();
+  };
+
+  /// Vero se i tasti valgono per le regioni: il Costruttore ne ha, e la
+  /// tastiera non sta premendo.
+  const builderKeysOn = (): boolean => tool === "builder" && pressed === null && (builderNow()?.regions.regions.length ?? 0) > 0;
+
+  /// Porta alla regione `at` del Costruttore: la segna col bordo spesso, la
+  /// porta in vista e la dice. `false` se non c'è.
+  const visitRegion = (at: number): boolean => {
+    cancelGesture();
+    const builder = builderNow();
+    const region = builder?.regions.regions[at];
+    if (builder === null || region === undefined) return false;
+    regionActive = at;
+    frameBounds(mappedBounds({ min: region.min, max: region.max }, builder.matrix));
+    showHandles();
+    announce(regionText(builder, at));
+    return true;
+  };
+
+  /// Tab col Costruttore: la regione dopo quella a cui si è, o con Maiusc
+  /// quella prima; da nessuna, la prima o l'ultima. Oltre le estremità,
+  /// `false`: il Tab esce dal foglio.
+  const walkRegions = (step: 1 | -1): boolean => {
+    const total = builderNow()?.regions.regions.length ?? 0;
+    return visitRegion(regionActive < 0 ? (step > 0 ? 0 : total - 1) : regionActive + step);
+  };
+
+  /// Spazio col Costruttore: sceglie la regione a cui si è arrivati, o
+  /// quella sotto il cursore, o la lascia se era scelta.
+  const pickRegion = (): void => {
+    const builder = builderNow();
+    if (builder === null) return;
+    const at = regionActive >= 0 ? regionActive : regionAt(cursorPoint());
+    if (at < 0) {
+      announce(t("draw.builder.nowhere"));
+      return;
+    }
+    const lead = at === regionActive ? "" : `${regionText(builder, at)} `;
+    regionActive = at;
+    const was = regionsChosen.includes(at);
+    regionsChosen = was ? regionsChosen.filter((r) => r !== at) : [...regionsChosen, at];
+    showHandles();
+    announce(`${lead}${t(was ? "draw.builder.unpicked" : "draw.builder.picked", { count: regionsChosen.length })}`);
+  };
+
+  /// Invio o Canc col Costruttore: unisce le regioni scelte, o con `erase` le
+  /// toglie; senza, fa lo stesso con quella a cui si è arrivati. `false` se
+  /// non ce n'è nessuna.
+  const buildChosen = (erase: boolean): boolean => {
+    const chosen = regionsChosen.length > 0 ? [...regionsChosen] : regionActive >= 0 ? [regionActive] : [];
+    if (chosen.length === 0) return false;
+    build(chosen, erase);
+    return true;
   };
 
   // --- I gesti dei nodi --------------------------------------------------------
@@ -7498,11 +7928,13 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         showBezier();
       }
       // Sopra una maniglia della cornice o una guida, il cursore dice che
-      // cosa fa; con lo strumento Nodi, la forma sotto mostra i suoi nodi.
+      // cosa fa; con lo strumento Nodi, la forma sotto mostra i suoi nodi,
+      // e col Costruttore la regione sotto si accende.
       if (current === null && pressed === null) {
         hoverGrip(event);
         hoverGuide(event);
         hoverNodes(event.buttons === 0 ? point : null, pointer);
+        hoverRegion(event.buttons === 0 ? point : null, pointer);
       }
       // Con Alt, le misure seguono il puntatore.
       if (current === null && pressed === null && (alt || measured)) showHandles();
@@ -7606,6 +8038,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     pointerAt = null;
     if (rulersShown()) showRulers();
     hoverNodes(null, "mouse");
+    hoverRegion(null, "mouse");
     if (hover !== null) {
       hover = null;
       showBezier();
@@ -7679,6 +8112,10 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
           g.end = toPoint(samples[samples.length - 1]!);
           nodesUpdate(g);
           break;
+        case "builder":
+          for (const sample of samples) builderAdd(g, toPoint(sample));
+          builderUpdate(g);
+          break;
         case "bezier":
           if (g.from === null) bezierStart(g, toPoint(samples[0]!));
           g.end = toPoint(samples[samples.length - 1]!);
@@ -7743,6 +8180,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         case "nodes":
           nodesEnd(g, stroke.timeStamp);
           return;
+        case "builder":
+          builderEnd(g);
+          return;
         case "bezier":
           bezierEnd(g);
           return;
@@ -7767,7 +8207,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (g === null || g.stroke !== id) return;
       current = null;
       if (g.kind === "ink") clearTimeout(holdTimer);
-      if ((g.kind === "select" && g.mode === "marquee") || g.kind === "lasso") select(g.base);
+      if ((g.kind === "select" && g.mode === "marquee") || g.kind === "lasso" || (g.kind === "builder" && g.mode === "objects")) select(g.base);
       if (g.kind === "select" || g.kind === "guide") showGrip(null);
       // I nodi tornano com'erano, e le forme e gli oggetti con loro.
       if (g.kind === "nodes") {
@@ -9183,6 +9623,301 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     if (arrange("draw.action.to_path", traced) !== null) announce(`${plural(traced.changed, "draw.traced.one", "draw.traced.other")}${refused}`);
   }
 
+  /// Le voci del menu Tracciato: spente, e dicono perché, quando fra gli
+  /// oggetti scelti non c'è niente su cui lavorano.
+  const pathItems = (): MenuItem[] => {
+    const units = selectedUnits();
+    const index = currentIndex();
+    const shapes = holdsShape(index, units);
+    const when = (usable: boolean, reason: DrawKey): Pick<MenuItem, "disabled" | "description"> =>
+      usable ? { disabled: false } : { disabled: true, description: t(units.length === 0 ? "draw.selected.none" : reason) };
+    return [
+      { label: t("draw.to_path"), ...when(units.length > 0, "draw.selected.none"), run: () => traceSelection() },
+      { label: t("draw.outline_stroke"), ...when(holdsStroke(index, units), "draw.outline_stroke.none"), run: () => strokeToPath() },
+      { label: t("draw.ink_path"), ...when(units.some(holdsPenStroke), "draw.ink_path.none"), run: () => inkPathSelection() },
+      { label: t("draw.offset"), separator: true, ...when(shapes, "draw.paths.no_shape"), run: () => openPaths("offset") },
+      { label: t("draw.simplify"), ...when(shapes, "draw.paths.no_shape"), run: () => openPaths("simplify") },
+    ];
+  };
+
+  /// «Contorno in tracciato», dal livello Esperto: il contorno di ogni forma
+  /// scelta diventa una forma piena del suo colore, coi trattini, gli
+  /// estremi e gli angoli. Una forma che ha anche un riempimento diventa un
+  /// gruppo col suo id: il riempimento sotto, il contorno sopra.
+  function strokeToPath(): void {
+    const units = arranging("path");
+    if (units === null) return;
+    const done = outlineStrokeOps(engine.model!, currentIndex(), units, newIds());
+    const notes = [
+      done.refused === 0 ? "" : ` ${plural(done.refused, "draw.stroked.refused.one", "draw.stroked.refused.other")}`,
+      done.skipped === 0 ? "" : ` ${plural(done.skipped, "draw.stroked.skipped.one", "draw.stroked.skipped.other")}`,
+    ].join("");
+    if (done.ops.length === 0) {
+      announce(`${t("draw.unchanged")}${notes}`);
+      return;
+    }
+    if (arrange("draw.action.outline_stroke", done) !== null) announce(`${plural(done.changed, "draw.stroked.one", "draw.stroked.other")}${notes}`);
+  }
+
+  /// «Inchiostro in tracciato», dal livello Esperto: ogni tratto a penna
+  /// scelto diventa la sua spina, un tracciato coi nodi che lo strumento
+  /// Nodi mostra, col colore dell'inchiostro e lo spessore del pennello.
+  function inkPathSelection(): void {
+    const units = arranging("path");
+    if (units === null) return;
+    const done = inkPathOps(engine.model!, currentIndex(), units, newIds());
+    const refused = done.refused === 0 ? "" : ` ${plural(done.refused, "draw.inked.refused.one", "draw.inked.refused.other")}`;
+    if (done.ops.length === 0) {
+      announce(`${t("draw.unchanged")}${refused}`);
+      return;
+    }
+    if (arrange("draw.action.ink_path", done) !== null) announce(`${plural(done.changed, "draw.inked.one", "draw.inked.other")}${refused}`);
+  }
+
+  /// Apre la barra di `mode` sugli oggetti scelti, coi valori dell'ultima
+  /// volta, e porta il fuoco al suo campo.
+  function openPaths(mode: "offset" | "simplify"): void {
+    if (arranging("path") === null) return;
+    closeDescriptions();
+    pathsMode = mode;
+    pathsShown = null;
+    const unit = docUnit();
+    offsetUnit = unit;
+    offsetInput.value = fieldText(offsetLast ?? fromUnit(OFFSET_START[unit], unit), unit);
+    joinSelect.value = joinLast;
+    limitInput.value = formatNumber(limitLast, 2);
+    amountInput.value = String(amountLast);
+    showPaths();
+    showHandles();
+    if (mode === "offset") {
+      offsetInput.focus({ preventScroll: true });
+      offsetInput.select();
+    } else {
+      amountInput.focus({ preventScroll: true });
+    }
+  }
+
+  /// Chiude la barra e toglie l'anteprima; il fuoco, se era nella barra,
+  /// torna al foglio.
+  function closePaths(): void {
+    if (pathsMode === null) return;
+    const focused = pathsBar.contains(document.activeElement);
+    pathsMode = null;
+    pathsShown = null;
+    pathsBar.hidden = true;
+    showHandles();
+    if (focused) surface.focus({ preventScroll: true });
+  }
+
+  /// La barra com'è adesso: il titolo, i campi del suo comando, e il limite
+  /// solo con gli angoli vivi. Se il documento ha cambiato unità, la
+  /// distanza scritta passa alla nuova.
+  function showPaths(): void {
+    const unit = docUnit();
+    if (unit !== offsetUnit) {
+      const value = Number(offsetInput.value);
+      if (offsetInput.value !== "" && Number.isFinite(value)) offsetInput.value = fieldText(fromUnit(value, offsetUnit), unit);
+      offsetUnit = unit;
+    }
+    offsetField.name.textContent = unitSuffix(t("draw.offset.distance"), unit);
+    pathsBar.hidden = pathsMode === null;
+    if (pathsMode === null) return;
+    const offset = pathsMode === "offset";
+    pathsTitle.textContent = t(offset ? "draw.offset.title" : "draw.simplify.title");
+    offsetField.field.hidden = !offset;
+    joinField.field.hidden = !offset;
+    limitField.field.hidden = !offset || joinNow() !== "miter";
+    amountField.field.hidden = offset;
+  }
+
+  /// Dopo ogni cambio: la barra si chiude se il livello o il documento non
+  /// la vogliono più.
+  function syncPaths(): void {
+    if (pathsMode === null) return;
+    if (!has("path") || !editable()) closePaths();
+    else showPaths();
+  }
+
+  /// La distanza scritta, in unità della scena; 0 se non si legge.
+  function offsetNow(): number {
+    return fieldValue(offsetInput.value);
+  }
+
+  function joinNow(): Join {
+    const value = joinSelect.value as Join;
+    return JOIN_NAMES.has(value) ? value : "miter";
+  }
+
+  /// Il limite degli angoli vivi scritto: quello di SVG se non si legge.
+  function limitNow(): number {
+    const value = Number(limitInput.value);
+    return limitInput.value !== "" && Number.isFinite(value) && value >= 1 ? value : 4;
+  }
+
+  /// Lo scarto di «Semplifica» per `units`, in unità della scena: la parte
+  /// della diagonale delle loro forme che il cursore dice. `null` senza
+  /// geometria.
+  function toleranceFor(units: readonly Unit[]): number | null {
+    const bounds = geometryOf(units);
+    if (bounds === null) return null;
+    const diagonal = Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1]);
+    const step = Math.min(SIMPLIFY_STEPS, Math.max(0, Number(amountInput.value) || 0));
+    const tolerance = diagonal * SIMPLIFY_LEAST * (SIMPLIFY_MOST / SIMPLIFY_LEAST) ** (step / SIMPLIFY_STEPS);
+    return tolerance > 0 && Number.isFinite(tolerance) ? tolerance : null;
+  }
+
+  /// Uno scarto, piccolo, nell'unità del documento: due cifre significative,
+  /// in pixel il numero solo.
+  function deviationText(value: number): string {
+    const unit = docUnit();
+    const number = new Intl.NumberFormat(resolvedLanguage(), { maximumSignificantDigits: 2 }).format(toUnit(value, unit));
+    return unit === "px" ? number : `${number} ${unit}`;
+  }
+
+  /// Ciò che la barra farebbe agli oggetti `units`: le operazioni, le forme
+  /// di dopo nella scena, la frase che lo dice nella barra e quella da dire
+  /// dopo averlo fatto. Una frase sola se non c'è niente da fare.
+  function pathsPlan(units: readonly Unit[]): {
+    readonly arranged: Arranged;
+    readonly label: DrawKey;
+    readonly preview: readonly (readonly Segment[])[];
+    readonly nodes: boolean;
+    readonly extent: Bounds | null;
+    readonly status: string;
+    readonly done: string;
+  } | string {
+    const model = engine.model;
+    const index = currentIndex();
+    if (model === null || units.length === 0) return t("draw.paths.none");
+    if (!holdsShape(index, units)) return t("draw.paths.no_shape");
+    const note = (count: number, one: DrawKey, other: DrawKey): string[] => (count === 0 ? [] : [plural(count, one, other)]);
+    if (pathsMode === "offset") {
+      const distance = offsetNow();
+      if (distance === 0) return t("draw.offset.zero");
+      const done = offsetOps(model, index, units, distance, { join: joinNow(), miterLimit: limitNow() }, newIds());
+      const notes = [
+        ...note(done.vanished, "draw.offset.vanished.one", "draw.offset.vanished.other"),
+        ...note(done.refused, "draw.paths.refused.one", "draw.paths.refused.other"),
+        ...note(done.skipped, "draw.paths.skipped.one", "draw.paths.skipped.other"),
+      ];
+      const extent = new BoundsBuilder();
+      for (const segments of done.preview) extent.path(segments, IDENTITY);
+      return {
+        arranged: done,
+        label: "draw.action.offset",
+        preview: done.preview,
+        nodes: false,
+        extent: extent.finish(),
+        status: [...(done.changed === 0 ? [] : [plural(done.changed, "draw.offset.new.one", "draw.offset.new.other")]), ...notes].join(" ") || t("draw.unchanged"),
+        done: [plural(done.changed, "draw.offset.done.one", "draw.offset.done.other", { distance: lengthSpoken(distance) }), ...notes].join(" "),
+      };
+    }
+    const tolerance = toleranceFor(units);
+    if (tolerance === null) return t("draw.paths.no_shape");
+    const done = simplifyOps(model, index, units, tolerance, newIds());
+    const length = deviationText(tolerance);
+    const notes = [
+      ...note(done.refused, "draw.paths.refused.one", "draw.paths.refused.other"),
+      ...(units.some(holdsPenStroke) ? [t("draw.simplify.ink")] : []),
+    ];
+    const counts = done.after < done.before
+      ? t("draw.simplify.nodes", { before: done.before, after: done.after, length })
+      : plural(done.before, "draw.simplify.same.one", "draw.simplify.same.other", { length });
+    return {
+      arranged: done,
+      label: "draw.action.simplify",
+      preview: done.preview,
+      nodes: done.after <= PREVIEW_NODES,
+      extent: null,
+      status: [counts, ...notes].join(" "),
+      done: [plural(done.changed, "draw.simplified.one", "draw.simplified.other", { before: done.before, after: done.after }), ...notes].join(" "),
+    };
+  }
+
+  /// L'anteprima per la selezione e l'indice di adesso: si rifà solo se
+  /// sono cambiati, o se le regole della barra l'hanno tolta. Scrive anche
+  /// nella barra che cosa succederà.
+  function pathsNow(): NonNullable<typeof pathsShown> {
+    const index = currentIndex();
+    if (pathsShown !== null && pathsShown.selection === selection && pathsShown.index === index) return pathsShown;
+    const units = editable() ? selectedUnits() : [];
+    const plan = pathsPlan(units);
+    const handles: OverlayHandle[] = [];
+    if (typeof plan !== "string") {
+      for (const segments of plan.preview) handles.push({ kind: "outline", segments, matrix: IDENTITY });
+      if (plan.nodes) {
+        for (const segments of plan.preview) {
+          for (const sub of readNodes(segments)) {
+            sub.nodes.forEach(([x, y], at) => {
+              handles.push({ kind: "node", x, y, shape: NODE_SHAPES[innerNode(sub, at) ? kindOf(sub, at) : "corner"], selected: false, hint: true });
+            });
+          }
+        }
+      }
+    }
+    pathsStatus.textContent = typeof plan === "string" ? plan : plan.status;
+    if (pathsMode === "simplify") {
+      const tolerance = toleranceFor(units);
+      if (tolerance === null) amountInput.removeAttribute("aria-valuetext");
+      else amountInput.setAttribute("aria-valuetext", t("draw.simplify.tolerance", { length: deviationText(tolerance) }));
+    }
+    pathsShown = { selection, index, handles };
+    return pathsShown;
+  }
+
+  /// L'anteprima della barra aperta: le forme di dopo, e con «Semplifica»
+  /// i loro nodi.
+  function pathsHandles(): readonly OverlayHandle[] {
+    return pathsMode === null ? [] : pathsNow().handles;
+  }
+
+  /// «Applica» e Invio: lo scostamento o la semplificazione si scrive, in un
+  /// passo di annulla, e la barra si chiude. Senza niente da fare resta
+  /// aperta, e dice perché.
+  function applyPaths(): void {
+    if (pathsMode === null) return;
+    const units = arranging("path");
+    if (units === null) return;
+    const plan = pathsPlan(units);
+    if (typeof plan === "string" || plan.arranged.ops.length === 0) {
+      announce(typeof plan === "string" ? plan : plan.status);
+      return;
+    }
+    if (pathsMode === "offset") {
+      offsetLast = offsetNow();
+      joinLast = joinNow();
+      limitLast = limitNow();
+    } else {
+      amountLast = Number(amountInput.value);
+    }
+    closePaths();
+    surface.focus({ preventScroll: true });
+    if (arrange(plan.label, plan.arranged, plan.extent) !== null) announce(plan.done);
+  }
+
+  for (const control of [offsetInput, joinSelect, limitInput, amountInput]) {
+    life.listen(control, "input", () => {
+      pathsShown = null;
+      showPaths();
+      showHandles();
+    });
+  }
+  life.listen(pathsApply, "click", () => applyPaths());
+  life.listen(pathsCancel, "click", () => closePaths());
+  // Invio in un campo applica; Esc chiude la barra senza cambiare niente.
+  life.listen(pathsBar, "keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePaths();
+      surface.focus({ preventScroll: true });
+      return;
+    }
+    if (event.key !== "Enter" || event.isComposing || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    applyPaths();
+  });
+
   /// Vero se `unit` è un tratto a penna, o ne contiene uno che non è
   /// bloccato.
   function holdsPenStroke(unit: Unit): boolean {
@@ -10158,8 +10893,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   /// Tab con una selezione: l'oggetto dopo l'ultimo scelto, o con Maiusc
   /// quello prima del primo. Oltre le estremità il Tab esce dal foglio. Con
   /// lo strumento Nodi passa prima di nodo in nodo, e oltre l'ultimo
-  /// all'oggetto dopo.
+  /// all'oggetto dopo; col Costruttore, di regione in regione.
   const walk = (step: 1 | -1): boolean => {
+    if (builderKeysOn()) return walkRegions(step);
     if (nodeKeysOn() && walkNodes(step)) return true;
     if (selection.length === 0 || pressed !== null) return false;
     const anchor = currentIndex().get(step > 0 ? selection[selection.length - 1]! : selection[0]!);
@@ -10431,6 +11167,26 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         ]
       : [];
 
+  /// I tasti del Costruttore di forme, se le parti `at` lo offrono.
+  const builderKeys = (at: ReadonlySet<Feature>): KeyGroup[] =>
+    at.has("builder")
+      ? [
+          {
+            title: t("draw.tool.builder"),
+            rows: [
+              ["Tab Shift-Tab", t("draw.keys.builder.walk")],
+              ["Home End", t("draw.keys.builder.ends")],
+              ["Space", t("draw.keys.builder.pick")],
+              ["Enter", t("draw.keys.builder.merge")],
+              ["Delete", t("draw.keys.builder.erase")],
+              ["Alt", t("draw.keys.builder.alt")],
+              ["Shift", t("draw.keys.builder.shift")],
+              ["Escape", t("draw.keys.builder.clear")],
+            ],
+          },
+        ]
+      : [];
+
   /// I tasti della penna di Bézier, se le parti `at` la offrono.
   const bezierKeys = (at: ReadonlySet<Feature>): KeyGroup[] =>
     at.has("bezier")
@@ -10549,6 +11305,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     ...arrangeKeys(at),
     ...selectionKeys(at),
     ...nodeToolKeys(at),
+    ...builderKeys(at),
     ...polygonKeys(at),
     ...recognizeKeys(at),
     ...bezierKeys(at),
@@ -11333,6 +12090,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     else if (current?.kind === "nodes" && current.dragging) nodesUpdate(current);
     else if (current?.kind === "bezier") bezierUpdate(current);
     else if (hover !== null && drawing() !== null) showBezier();
+    else if (current?.kind === "builder" || (current === null && regionHover >= 0)) showHandles();
     else if (current === null && (alt || measured)) showHandles();
   };
 
@@ -11355,7 +12113,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     const treeField =
       (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) &&
       (tree.element.contains(event.target) || historyPanel.element.contains(event.target));
-    const inAccess = event.target instanceof Node && (accessPanel.element.contains(event.target) || describeBar.contains(event.target));
+    const inAccess = event.target instanceof Node && (accessPanel.element.contains(event.target) || describeBar.contains(event.target) || pathsBar.contains(event.target));
     if (event.target instanceof Node && (inspector.element.contains(event.target) || panel.element.contains(event.target) || treeField || inAccess)) {
       const key = event.key.toLowerCase();
       const mod = (event.ctrlKey || event.metaKey) && !event.altKey;
@@ -11512,6 +12270,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       else orderSelection(event.shiftKey ? "back" : "backward");
     } else if (onSurface && (event.key === "Home" || event.key === "End") && nodeKeysOn()) {
       visitNode(event.key === "Home" ? 0 : nodeList().length - 1);
+    } else if (onSurface && (event.key === "Home" || event.key === "End") && builderKeysOn()) {
+      visitRegion(event.key === "Home" ? 0 : builderNow()!.regions.regions.length - 1);
     } else if (onSurface && (event.key === "Home" || event.key === "End")) {
       const units = walkList(selection.length === 0 ? null : currentIndex().get(selection[0]!));
       if (pressed !== null || !visit(units, event.key === "Home" ? 0 : units.length - 1)) return;
@@ -11519,6 +12279,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (event.repeat) {
         // Tenuto giù: un tasto, un passo.
       } else if (pressed === null && tool === "text") openText(cursorPoint(), "mouse");
+      else if (builderKeysOn()) pickRegion();
       else if (pressed === null) press(event.timeStamp);
       else release();
     } else if (onSurface && event.key === "F2" && (has("text") || has("layers"))) {
@@ -11534,9 +12295,13 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
         // A metà gesto il tracciato aspetta che il gesto finisca, come per
         // Canc.
         if (current === null) finishBezier(false);
+      } else if (builderKeysOn() && buildChosen(false)) {
+        // Col Costruttore, le regioni scelte si uniscono.
       } else void properties();
     } else if (event.key === "?") {
       void keys();
+    } else if ((event.key === "Delete" || event.key === "Backspace") && builderKeysOn() && buildChosen(true)) {
+      // Col Costruttore Canc toglie le regioni scelte; senza, l'oggetto.
     } else if ((event.key === "Delete" || event.key === "Backspace") && nodeKeysOn()) {
       // Con lo strumento Nodi Canc elimina i nodi, mai l'oggetto.
       deleteSelectedNodes();
@@ -11560,6 +12325,11 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       } else if (tool === "nodes" && chosenCount() > 0) {
         setNodes(new Map());
         announceNodes();
+      } else if (builderNow() !== null && (regionsChosen.length > 0 || regionActive >= 0)) {
+        regionsChosen = [];
+        regionActive = -1;
+        showHandles();
+        announce(t("draw.builder.cleared"));
       } else if (leaveIsolation(false)) {
         // Fuori di un gruppo, scelto quello da cui si è usciti.
       } else if (selection.length > 0) {
@@ -11774,6 +12544,13 @@ const REFUSALS: Readonly<Record<Exclude<Refused["reason"], "not_shapes">, DrawKe
   whole: "draw.boolean.whole",
   foreign: "draw.boolean.foreign",
   failed: "draw.boolean.failed",
+};
+
+/// Che cosa si dice quando il Costruttore non fa un'operazione.
+const BUILD_REFUSALS: Readonly<Record<BuildRefused["reason"], DrawKey>> = {
+  whole: "draw.builder.whole",
+  foreign: "draw.builder.foreign",
+  failed: "draw.builder.unsolved",
 };
 
 /// Perché un oggetto non ha nodi da modificare, a parole.
