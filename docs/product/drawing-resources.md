@@ -39,7 +39,8 @@ nell'esportazione il file è quello che è.
 
 - **Un riempimento o un contorno con una risorsa** si legge «Sfumatura» o
   «Motivo». Il pulsante del colore accanto mostra i punti della sfumatura, da
-  sinistra a destra o dal centro, o una scacchiera per un motivo.
+  sinistra a destra o dal centro, o una scacchiera per un motivo. La sezione
+  «Sfumatura» la cambia ([Disegni, sfumature](drawing-gradients.md)).
 - **Scrivere un colore** e confermarlo mette il colore al posto della
   risorsa, in un passo di annulla; `Esc` prima di confermare torna alla
   risorsa, e `Invio` senza aver cambiato niente non fa niente.
@@ -48,8 +49,9 @@ nell'esportazione il file è quello che è.
 
 - **Duplica** copia le risorse proprie dell'oggetto, una volta sola anche
   se più oggetti duplicati le usano, e con nomi nuovi: cambiare la copia non
-  cambia l'originale. Le risorse condivise, come una punta di freccia, e
-  quelle scritte da un altro programma restano in comune.
+  cambia l'originale. Le risorse condivise, come una [punta di
+  freccia](drawing-tips.md), e quelle scritte da un altro programma restano
+  in comune.
 - **Separa** (`Ctrl+Maiusc+G`) non separa un gruppo con un ritaglio, una
   maschera o un filtro, che valgono per tutto il gruppo, e lo dice; con più
   gruppi separa gli altri e dice quanti ne restano interi. Allo stesso modo
