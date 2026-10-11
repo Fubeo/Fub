@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ROOT_PRESENTATION } from "../painter/paint";
 import { SceneEngine } from "../scene/engine";
+import type { RandomBytes } from "../scene/ids";
 import { LIVE_ROOT, planEditable, type EditablePlan, type EditableScope } from "./make-editable";
 
 const ALL: EditableScope = { kind: "all" };
 
 /// Il piano su `text`. Le operazioni, applicate a un motore in un passo solo,
 /// danno il testo che il piano dice; il loro inverso torna al testo di prima.
-function plan(text: string, scope: EditableScope = ALL): EditablePlan {
-  const out = planEditable(text, scope);
+function plan(text: string, scope: EditableScope = ALL, random?: RandomBytes): EditablePlan {
+  const out = planEditable(text, scope, random);
   if (out.ops.length === 0) {
     expect(out.after).toBeNull();
     return out;
@@ -236,6 +237,38 @@ describe("rendere modificabile un disegno", () => {
     expect(out.after).toBe(svg(`  <text x="10" y="20" font-family="'Myriad Pro', sans-serif" font-size="24" font-weight="bold"><tspan x="10" dy="0">Ciao</tspan></text>`));
   });
 
+  it("le righe di Inkscape scritte con la y diventano righe col dy, e una riga vuota prende uno spazio che non va a capo", () => {
+    const INK = 'xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"';
+    const out = plan(svg(`  <text xml:space="preserve" style="font-size:10.5833px;line-height:1.25;font-family:sans-serif;stroke-width:0.264583" x="30" y="40" id="text1"><tspan sodipodi:role="line" id="tspan1" style="stroke-width:0.264583" x="30" y="40">Ciao</tspan><tspan sodipodi:role="line" id="tspan2" x="30" y="53.229168" /><tspan sodipodi:role="line" style="stroke-width:0.264583" x="30" y="66.458336" id="tspan3">mondo</tspan></text>`, `viewBox="0 0 200 100" ${INK}`));
+    expect(out.after).toBe(svg(`  <text xml:space="preserve" x="30" y="40" id="text1" font-family="sans-serif" font-size="10.5833"><tspan sodipodi:role="line" id="tspan1" x="30" dy="0">Ciao</tspan><tspan sodipodi:role="line" id="tspan2" x="30" dy="13.2292"> </tspan><tspan sodipodi:role="line" x="30" id="tspan3" dy="13.2291">mondo</tspan></text>`, `viewBox="0 0 200 100" ${INK}`));
+    expect(Object.fromEntries(out.translations)).toEqual({ style: 3, text: 1 });
+  });
+
+  it("le righe di Illustrator, senza posizione sul testo, si misurano dall'origine", () => {
+    const out = plan(svg(`  <text transform="translate(10 20)" style="font-size:12px"><tspan x="0" y="0">Riga 1</tspan><tspan x="0" y="14.4">Riga 2</tspan><tspan x="0" dy="1.2em">Riga 3</tspan></text>`));
+    expect(out.after).toBe(svg(`  <text font-size="12" transform="translate(10 20)"><tspan x="0" dy="0">Riga 1</tspan><tspan x="0" dy="14.4">Riga 2</tspan><tspan x="0" dy="14.4">Riga 3</tspan></text>`));
+  });
+
+  it("il testo fuori dalle righe diventa una riga coi suoi pezzi, e gli spazi che SVG toglie restano fuori", () => {
+    const out = plan(svg(`  <text x="100" y="20" text-anchor="middle" style="font-size:12px">
+    Ciao <tspan font-weight="bold">mondo</tspan>
+  </text>`));
+    expect(out.after).toBe(svg(`  <text x="100" y="20" font-size="12" text-anchor="middle">
+    <tspan x="100" dy="0">Ciao <tspan font-weight="bold">mondo</tspan></tspan>
+  </text>`));
+    const kept = plan(svg(`  <text x="0" y="20" xml:space="preserve" data-name="Etichetta"> Ciao</text>`));
+    expect(kept.after).toBe(svg(`  <text x="0" y="20" xml:space="preserve"><title>Etichetta</title><tspan x="0" dy="0"> Ciao</tspan></text>`));
+  });
+
+  it("un testo che non si scrive a righe resta com'è", () => {
+    const out = plan(svg(`  <text x="0 10 20" y="20">ABC</text>
+  <text x="0" y="20"><tspan x="0" y="20">A<tspan y="25">b</tspan></tspan></text>
+  <text x="0" y="20" text-decoration="underline"><tspan x="0" y="20">A</tspan><tspan x="0" y="30"/><tspan x="0" y="40">B</tspan></text>
+  <text x="0" y="20"><tspan x="0" y="20">A</tspan><tspan y="20">B</tspan></text>`));
+    expect(out.ops).toEqual([]);
+    expect(out.leftovers.map((each) => [each.path, each.reason])).toEqual([0, 1, 2, 3].map((k) => [[k], { kind: "text" }]));
+  });
+
   it("i livelli bloccati, ciò che altri copiano, le copie e i comportamenti restano come sono", () => {
     const out = plan(svg(`  <g fub:layer="Livello" fub:locked="true"><rect style="fill:red" x="0" y="0" width="10" height="10"/></g>
   <rect id="r" style="fill:red" x="20" y="0" width="10" height="10"/>
@@ -300,5 +333,388 @@ describe("rendere modificabile un disegno", () => {
 
   it("gli attributi della radice che passano ai livelli vivi sono quelli del pittore", () => {
     expect([...LIVE_ROOT]).toEqual([...ROOT_PRESENTATION]);
+  });
+});
+
+const XL = 'viewBox="0 0 200 100" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"';
+
+describe("rendere modificabili le sfumature e le risorse fuori posto", () => {
+  it("una catena di Inkscape: la sfumatura prende gli stop e gli attributi del modello, che se ne va", () => {
+    const out = plan(svg(`  <defs id="defs1">
+    <linearGradient id="linearGradient1" inkscape:collect="always">
+      <stop style="stop-color:#ff0000;stop-opacity:1;" offset="0" id="stop1" />
+      <stop style="stop-color:#ff0000;stop-opacity:0;" offset="1" id="stop2" />
+    </linearGradient>
+    <linearGradient inkscape:collect="always" xlink:href="#linearGradient1" id="linearGradient2" x1="20" y1="50" x2="80" y2="50" gradientUnits="userSpaceOnUse" />
+  </defs>
+  <rect style="fill:url(#linearGradient2);stroke:none" id="rect1" x="20" y="20" width="60" height="60" />`, XL));
+    expect(out.after).toBe(svg(`  <defs id="defs1">
+    <linearGradient inkscape:collect="always" id="linearGradient2" x1="20" y1="50" x2="80" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff0000"/>
+      <stop offset="1" stop-color="#ff0000" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect id="rect1" x="20" y="20" width="60" height="60" fill="url(#linearGradient2)" />`, XL));
+    expect(out.translations.get("resource")).toBe(1);
+  });
+
+  it("un modello che qualcuno usa direttamente resta; da uno lineare una radiale prende solo gli stop", () => {
+    const shared = plan(svg(`  <defs id="defs1">
+    <linearGradient id="lg1" inkscape:collect="always"><stop offset="0" style="stop-color:#f00"/><stop offset="1" style="stop-color:#00f"/></linearGradient>
+    <radialGradient id="rg2" inkscape:collect="always" xlink:href="#lg1" cx="50" cy="50" r="40" gradientUnits="userSpaceOnUse"/>
+  </defs>
+  <rect width="10" height="10" style="fill:url(#lg1)"/>
+  <rect x="20" width="10" height="10" style="fill:url(#rg2)"/>`, XL));
+    expect(shared.after).toBe(svg(`  <defs id="defs1">
+    <linearGradient id="lg1" inkscape:collect="always"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+    <radialGradient id="rg2" inkscape:collect="always" cx="50" cy="50" r="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f00"/>
+      <stop offset="1" stop-color="#00f"/>
+    </radialGradient>
+  </defs>
+  <rect width="10" height="10" fill="url(#lg1)"/>
+  <rect x="20" width="10" height="10" fill="url(#rg2)"/>`, XL));
+  });
+
+  it("le sfumature che l'autore tiene in Inkscape e i campioni restano anche se nessuno le usa più", () => {
+    const library = plan(svg(`  <defs id="defs1">
+    <linearGradient id="lg1"><stop offset="0" style="stop-color:#f00"/></linearGradient>
+    <linearGradient id="lg2" inkscape:collect="always" xlink:href="#lg1" x1="0" y1="0" x2="10" y2="0" gradientUnits="userSpaceOnUse"/>
+  </defs>
+  <rect width="10" height="10" style="fill:url(#lg2)"/>`, XL));
+    expect(library.after).toContain(`<linearGradient id="lg1"><stop offset="0" stop-color="#f00"/></linearGradient>`);
+    const swatch = plan(svg(`  <defs id="defs1">
+    <linearGradient id="sw" inkscape:swatch="solid" inkscape:collect="always"><stop offset="0" style="stop-color:#336699"/></linearGradient>
+    <linearGradient id="lg" inkscape:collect="always" xlink:href="#sw" x1="0" y1="0" x2="10" y2="0" gradientUnits="userSpaceOnUse"/>
+  </defs>
+  <rect width="10" height="10" style="fill:url(#lg)"/>`, XL));
+    expect(swatch.after).toBe(svg(`  <defs id="defs1">
+    <linearGradient id="sw" inkscape:swatch="solid" inkscape:collect="always"><stop offset="0" stop-color="#336699"/></linearGradient>
+    <linearGradient id="lg" inkscape:collect="always" x1="0" y1="0" x2="10" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#336699"/>
+    </linearGradient>
+  </defs>
+  <rect width="10" height="10" fill="url(#lg)"/>`, XL));
+  });
+
+  it("una sfumatura con stop suoi prende dal modello solo gli attributi che non ha", () => {
+    const out = plan(svg(`  <defs id="defs1">
+    <linearGradient id="base" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse" spreadMethod="reflect" inkscape:collect="always"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+    <linearGradient id="own" xlink:href="#base" x2="50"><stop offset="0" stop-color="#0f0"/><stop offset="1" stop-color="#ff0"/></linearGradient>
+  </defs>
+  <rect width="100" height="10" style="fill:url(#own)"/>`, XL));
+    expect(out.after).toBe(svg(`  <defs id="defs1">
+    <linearGradient id="own" x1="0" y1="0" x2="50" y2="0" gradientUnits="userSpaceOnUse" spreadMethod="reflect"><stop offset="0" stop-color="#0f0"/><stop offset="1" stop-color="#ff0"/></linearGradient>
+  </defs>
+  <rect width="100" height="10" fill="url(#own)"/>`, XL));
+  });
+
+  it("le sfumature di Illustrator nei livelli vanno in fondo alla defs, che prende l'id di FubDraw", () => {
+    const out = plan(svg(`  <defs>
+    <style>
+      .cls-1 {
+        fill: url(#Sfumatura_senza_nome_2);
+      }
+
+      .cls-2 {
+        fill: url(#Sfumatura_senza_nome);
+      }
+    </style>
+    <linearGradient id="Sfumatura_senza_nome" data-name="Sfumatura senza nome" x1="0" y1="0" x2="10" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+  </defs>
+  <g id="Livello_1" data-name="Livello 1">
+    <rect class="cls-2" width="10" height="10"/>
+  </g>
+  <g id="Livello_2" data-name="Livello 2">
+    <linearGradient id="Sfumatura_senza_nome_2" data-name="Sfumatura senza nome 2" x1="20" y1="0" x2="30" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f00"/>
+      <stop offset="1" stop-color="#00f"/>
+    </linearGradient>
+    <rect class="cls-1" x="20" width="10" height="10"/>
+  </g>`));
+    expect(out.after).toBe(svg(`  <defs id="fub-defs">
+    <linearGradient id="Sfumatura_senza_nome" x1="0" y1="0" x2="10" y2="0" gradientUnits="userSpaceOnUse">
+      <title>Sfumatura senza nome</title>
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="Sfumatura_senza_nome_2" x1="20" y1="0" x2="30" y2="0" gradientUnits="userSpaceOnUse">
+      <title>Sfumatura senza nome 2</title>
+      <stop offset="0" stop-color="#f00"/>
+      <stop offset="1" stop-color="#00f"/>
+    </linearGradient>
+  </defs>
+  <g id="Livello_1">
+    <title>Livello 1</title>
+    <rect width="10" height="10" fill="url(#Sfumatura_senza_nome)"/>
+  </g>
+  <g id="Livello_2">
+    <title>Livello 2</title>
+    <rect x="20" width="10" height="10" fill="url(#Sfumatura_senza_nome_2)"/>
+  </g>`));
+    expect(out.translations.get("resource")).toBe(1);
+  });
+
+  it("senza una defs, quella di FubDraw nasce dopo il titolo; una defs chiusa si apre", () => {
+    const fresh = plan(svg(`  <title>Disegno</title>
+  <linearGradient id="g" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#f00"/>
+    <stop offset="1" stop-color="#00f"/>
+  </linearGradient>
+  <rect width="100" height="50" fill="url(#g)"/>`));
+    expect(fresh.after).toBe(svg(`  <title>Disegno</title>
+  <defs id="fub-defs">
+    <linearGradient id="g" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f00"/>
+      <stop offset="1" stop-color="#00f"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="50" fill="url(#g)"/>`));
+    const closed = plan(svg(`  <defs id="defs1" />
+  <linearGradient id="g1" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+  <rect id="r1" width="100" height="50" fill="url(#g1)"/>`));
+    expect(closed.after).toBe(svg(`  <defs id="defs1">
+    <linearGradient id="g1" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+  </defs>
+  <rect id="r1" width="100" height="50" fill="url(#g1)"/>`));
+  });
+
+  it("chi usa una risorsa che arriva e resta estraneo si toglie e si rimette dopo di lei", () => {
+    const out = plan(svg(`  <linearGradient id="g" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+  <rect width="10" height="10" fill="url(#g)" onclick="go()"/>
+  <rect x="20" width="10" height="10" style="fill:url(#g)"/>`));
+    expect(out.after).toBe(svg(`  <defs id="fub-defs">
+    <linearGradient id="g" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+  </defs>
+  <rect width="10" height="10" fill="url(#g)" onclick="go()"/>
+  <rect x="20" width="10" height="10" fill="url(#g)"/>`));
+    expect(out.leftovers.map((each) => each.reason)).toEqual([{ kind: "attribute", name: "onclick" }]);
+  });
+
+  it("su un oggetto solo, vengono con lui le risorse che usa", () => {
+    const out = plan(svg(`  <defs id="defs1">
+    <linearGradient id="lg1" inkscape:collect="always"><stop offset="0" style="stop-color:#f00"/></linearGradient>
+    <linearGradient id="lg2" inkscape:collect="always" xlink:href="#lg1" x1="0" y1="0" x2="10" y2="0" gradientUnits="userSpaceOnUse"/>
+  </defs>
+  <rect width="10" height="10" style="fill:url(#lg2)"/>
+  <rect x="20" width="10" height="10" style="fill:#00f"/>`, XL), { kind: "units", paths: [[1]] });
+    expect(out.after).toBe(svg(`  <defs id="defs1">
+    <linearGradient id="lg2" inkscape:collect="always" x1="0" y1="0" x2="10" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f00"/>
+    </linearGradient>
+  </defs>
+  <rect width="10" height="10" fill="url(#lg2)"/>
+  <rect x="20" width="10" height="10" style="fill:#00f"/>`, XL));
+  });
+
+  it("una catena chiusa o rotta e un motivo con href restano estranei, col perché", () => {
+    const reasons = (body: string): unknown[] => plan(svg(body, XL)).leftovers.map((each) => [each.name, each.reason]);
+    expect(reasons(`  <defs id="defs1">
+    <linearGradient id="a" xlink:href="#b"><stop offset="0" stop-color="#f00"/></linearGradient>
+    <linearGradient id="b" xlink:href="#a" x1="0" y1="0" x2="1" y2="0"/>
+  </defs>
+  <rect width="10" height="10" style="fill:url(#b)"/>
+  <rect x="20" width="10" height="10" style="fill:#0f0"/>`)).toEqual([["a", { kind: "resource", id: "b" }], ["b", { kind: "resource", id: "a" }], [null, { kind: "resource", id: "b" }]]);
+    expect(reasons(`  <defs id="defs1">
+    <linearGradient id="b" xlink:href="#nope"><stop offset="0" stop-color="#f00"/></linearGradient>
+  </defs>
+  <rect width="10" height="10" style="fill:url(#b)"/>
+  <rect x="20" width="10" height="10" style="fill:#0f0"/>`)).toEqual([["b", { kind: "resource", id: "nope" }], [null, { kind: "resource", id: "b" }]]);
+    expect(reasons(`  <defs id="defs1">
+    <pattern id="p1" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="2" height="2"/></pattern>
+    <pattern id="p2" xlink:href="#p1" patternTransform="rotate(45)"/>
+  </defs>
+  <rect width="10" height="10" style="fill:url(#p2)"/>
+  <rect x="20" width="10" height="10" style="fill:#0f0"/>`)).toEqual([["p2", { kind: "attribute", name: "xlink:href" }], [null, { kind: "resource", id: "p2" }]]);
+  });
+
+  it("una sfumatura in coordinate dell'utente senza la fine resta estranea: SVG la prende dalla finestra", () => {
+    const out = plan(svg(`  <defs id="defs1"><linearGradient id="g" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs>
+  <rect width="10" height="10" style="fill:#0f0"/>`));
+    expect(out.leftovers.map((each) => each.reason)).toEqual([{ kind: "missing", name: "x2" }]);
+  });
+});
+
+/// Byte sempre uguali, che cambiano a ogni id: i ritagli nuovi si chiamano
+/// `r00000000`, `r11111111` e così via.
+function counting(): RandomBytes {
+  let next = 0;
+  return (bytes) => {
+    bytes.fill(next++ % 36);
+  };
+}
+
+describe("rendere modificabili gli svg annidati", () => {
+  const nested = (body: string, attrs?: string): EditablePlan => plan(svg(body, attrs), ALL, counting());
+
+  it("un'icona diventa un gruppo: la finestra, coi rapporti e le percentuali, diventa la sua matrice", () => {
+    const icon = nested(`  <svg x="10" y="10" width="40" height="40" viewBox="0 0 20 20">
+    <rect width="20" height="20" fill="#f00"/>
+  </svg>`);
+    expect(icon.after).toBe(svg(`  <g transform="matrix(2 0 0 2 10 10)">
+    <rect width="20" height="20" fill="#f00"/>
+  </g>`));
+    expect([...icon.translations]).toEqual([["svg", 1]]);
+    expect(nested(`  <svg width="40" height="40" viewBox="0 0 20 10">
+    <rect width="20" height="10" fill="#f00"/>
+  </svg>`).after).toBe(svg(`  <g transform="matrix(2 0 0 2 0 10)">
+    <rect width="20" height="10" fill="#f00"/>
+  </g>`));
+    expect(nested(`  <svg x="10%" y="10%" width="50%" height="50%">
+    <rect width="100" height="50" fill="#f00"/>
+    <rect width="50%" height="50%" fill="#0f0"/>
+  </svg>`).after).toBe(svg(`  <g transform="matrix(1 0 0 1 20 10)">
+    <rect width="100" height="50" fill="#f00"/>
+    <rect width="50" height="25" fill="#0f0"/>
+  </g>`));
+  });
+
+  it("ciò che può uscire dalla finestra prende un ritaglio privato, in coordinate del gruppo", () => {
+    const out = nested(`  <svg x="10" y="10" width="40" height="40" viewBox="0 0 20 20">
+    <circle cx="20" cy="20" r="10" fill="#00f"/>
+  </svg>
+  <svg x="100" width="40" height="40" viewBox="0 0 20 10" preserveAspectRatio="xMinYMid slice">
+    <rect width="20" height="10" fill="#f00"/>
+  </svg>`);
+    expect(out.after).toBe(svg(`  <defs id="fub-defs">
+    <clipPath id="r00000000" fub:role="private">
+      <rect x="0" y="0" width="20" height="20"/>
+    </clipPath>
+    <clipPath id="r11111111" fub:role="private">
+      <rect x="0" y="0" width="10" height="10"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#r00000000)" transform="matrix(2 0 0 2 10 10)">
+    <circle cx="20" cy="20" r="10" fill="#00f"/>
+  </g>
+  <g clip-path="url(#r11111111)" transform="matrix(4 0 0 4 100 0)">
+    <rect width="20" height="10" fill="#f00"/>
+  </g>`));
+    expect(nested(`  <defs id="defs1" />
+  <svg x="10" y="10" width="40" height="40" viewBox="0 0 20 20">
+    <circle cx="20" cy="20" r="10" fill="#00f"/>
+  </svg>`).after).toBe(svg(`  <defs id="defs1">
+    <clipPath id="r00000000" fub:role="private">
+      <rect x="0" y="0" width="20" height="20"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#r00000000)" transform="matrix(2 0 0 2 10 10)">
+    <circle cx="20" cy="20" r="10" fill="#00f"/>
+  </g>`));
+    expect(nested(`  <svg x="10" width="20" height="20" style="overflow:visible">
+    <circle r="15" fill="#00f"/>
+  </svg>`).after).toBe(svg(`  <g transform="matrix(1 0 0 1 10 0)">
+    <circle r="15" fill="#00f"/>
+  </g>`));
+  });
+
+  it("uno dentro l'altro, e dentro un gruppo che resta estraneo", () => {
+    expect(nested(`  <svg x="10" y="10" width="80" height="80" viewBox="0 0 40 40">
+    <svg x="10" y="10" width="20" height="20" viewBox="0 0 10 10">
+      <rect width="10" height="10" fill="#f00"/>
+    </svg>
+  </svg>`).after).toBe(svg(`  <g transform="matrix(2 0 0 2 10 10)">
+    <g transform="matrix(2 0 0 2 10 10)">
+      <rect width="10" height="10" fill="#f00"/>
+    </g>
+  </g>`));
+    const out = nested(`  <g id="a">
+    <rect width="10" height="10" fill="#f00" onclick="go()"/>
+    <svg x="20" width="20" height="20" viewBox="0 0 10 10"><rect width="10" height="10" style="fill:#0f0"/></svg>
+  </g>`);
+    expect(out.after).toBe(svg(`  <g id="a">
+    <rect width="10" height="10" fill="#f00" onclick="go()"/>
+    <g transform="matrix(2 0 0 2 20 0)"><rect width="10" height="10" fill="#0f0"/></g>
+  </g>`));
+    expect(out.leftovers.map((each) => each.reason)).toEqual([{ kind: "attribute", name: "onclick" }]);
+  });
+
+  it("le risorse di Figma escono dalla defs dell'svg; il foglio di Illustrator se ne va con lei", () => {
+    expect(nested(`  <svg x="10" y="10" width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <g clip-path="url(#clip0_1_2)">
+      <path d="M2 2H22V22H2Z" fill="#111"/>
+    </g>
+    <defs>
+      <clipPath id="clip0_1_2">
+        <rect width="24" height="24" fill="white"/>
+      </clipPath>
+    </defs>
+  </svg>`).after).toBe(svg(`  <defs id="fub-defs">
+    <clipPath id="clip0_1_2">
+      <rect width="24" height="24" fill="white"/>
+    </clipPath>
+  </defs>
+  <g fill="none" transform="matrix(1 0 0 1 10 10)">
+    <g clip-path="url(#clip0_1_2)">
+      <path d="M2 2H22V22H2Z" fill="#111"/>
+    </g>
+  </g>`));
+    expect(nested(`  <svg id="Livello_1" data-name="Livello 1" x="20" y="0" width="50" height="50" viewBox="0 0 50 50">
+    <defs>
+      <style>.cls-1{fill:#e30613;}</style>
+    </defs>
+    <rect class="cls-1" width="50" height="50"/>
+  </svg>`).after).toBe(svg(`  <g id="Livello_1" transform="matrix(1 0 0 1 20 0)">
+    <title>Livello 1</title>
+    <rect width="50" height="50" fill="#e30613"/>
+  </g>`));
+  });
+
+  it("chi segue l'svg diventato gruppo si rimette dopo di lui", () => {
+    expect(nested(`  <svg x="50" y="0" width="40" height="40" viewBox="0 0 20 20">
+    <defs>
+      <linearGradient id="lg" x1="0" y1="0" x2="20" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+    </defs>
+    <rect width="20" height="20" fill="url(#lg)"/>
+  </svg>
+  <rect x="0" width="10" height="10" style="fill:#0f0"/>`).after).toBe(svg(`  <defs id="fub-defs">
+    <linearGradient id="lg" x1="0" y1="0" x2="20" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+  </defs>
+  <g transform="matrix(2 0 0 2 50 0)">
+    <rect width="20" height="20" fill="url(#lg)"/>
+  </g>
+  <rect x="0" width="10" height="10" fill="#0f0"/>`));
+  });
+
+  it("un tratto in percentuale che arriva da fuori si misura sulla finestra dell'svg, in numeri", () => {
+    expect(nested(`  <g stroke="#000" stroke-width="2%">
+    <svg x="10" width="40" height="40" viewBox="0 0 20 20">
+      <path d="M2 10H18" fill="none"/>
+    </svg>
+  </g>`).after).toBe(svg(`  <g stroke="#000" stroke-width="3.1623">
+    <g stroke-width="0.4" transform="matrix(2 0 0 2 10 0)">
+      <path d="M2 10H18" fill="none"/>
+    </g>
+  </g>`));
+  });
+
+  it("le dichiarazioni dei namespace che la radice ha già se ne vanno", () => {
+    const XLINK = 'viewBox="0 0 200 100" xmlns:xlink="http://www.w3.org/1999/xlink"';
+    expect(nested(`  <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="10" width="20" height="20"><rect width="10" height="10" fill="#f00"/></svg>`, XLINK).after)
+      .toBe(svg(`  <g transform="matrix(1 0 0 1 10 0)"><rect width="10" height="10" fill="#f00"/></g>`, XLINK));
+  });
+
+  it("una trasformazione sua, un filtro che la finestra sposta, overflow-x restano estranei, col perché", () => {
+    const out = nested(`  <svg x="10" width="20" height="20" transform="rotate(10)"><rect width="10" height="10" fill="#f00"/></svg>
+  <svg x="40" width="20" height="20" filter="url(#f)"><rect width="10" height="10" fill="#f00"/></svg>
+  <svg width="20" height="20" style="overflow-x:hidden"><rect width="10" height="10" fill="#f00"/></svg>
+  <svg width="20" height="20" style="overflow:hidden"><rect width="10" height="10" fill="#f00"/></svg>
+  <defs id="defs1"><filter id="f"><feGaussianBlur stdDeviation="1"/></filter></defs>`);
+    expect(out.leftovers.map((each) => each.reason)).toEqual([
+      { kind: "attribute", name: "transform" },
+      { kind: "property", name: "filter", value: "url(#f)" },
+      { kind: "property", name: "overflow-x", value: "hidden" },
+    ]);
+    expect(out.after).toContain(`\n  <g><rect width="10" height="10" fill="#f00"/></g>\n`);
+  });
+
+  it("su un oggetto solo, gli altri svg restano come sono", () => {
+    const text = svg(`  <svg x="10" width="20" height="20"><rect width="10" height="10" fill="#f00"/></svg>
+  <svg x="40" width="20" height="20"><rect width="10" height="10" fill="#00f"/></svg>`);
+    expect(plan(text, { kind: "units", paths: [[1]] }, counting()).after).toBe(svg(`  <svg x="10" width="20" height="20"><rect width="10" height="10" fill="#f00"/></svg>
+  <g transform="matrix(1 0 0 1 40 0)"><rect width="10" height="10" fill="#00f"/></g>`));
   });
 });
