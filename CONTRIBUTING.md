@@ -36,6 +36,7 @@ npm test
 npm run build
 npm run bench:a11y
 npm run bench:verify
+npm run bench:motion
 npm run bench:fidelity
 npm run bench:boards
 npm run bench:connectors

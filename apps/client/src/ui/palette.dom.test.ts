@@ -296,7 +296,7 @@ describe("consegnare l'esito di un comando", () => {
   it("avvisa, ricorda il comando e passa l'effetto alla shell: lo stesso giro della palette", async () => {
     const effect = { kind: "navigate" as const, doc: "Schemi/Disegno.svg" };
     await deliverOutcome({ notify: "Creato", effect, undo: null, partial: null }, host, "drawing.create");
-    expect(host.notify).toHaveBeenCalledWith("Creato", "info");
+    expect(host.notify).toHaveBeenCalledWith("Creato", "info", undefined);
     expect(host.onEffect).toHaveBeenCalledWith(effect);
   });
 
@@ -305,6 +305,6 @@ describe("consegnare l'esito di un comando", () => {
       { notify: "Creato a metà", effect: { kind: "done" }, undo: null, partial: { done: 1, total: 2 } as never },
       host,
     );
-    expect(host.notify).toHaveBeenCalledWith("Creato a metà", "guasto");
+    expect(host.notify).toHaveBeenCalledWith("Creato a metà", "guasto", undefined);
   });
 });

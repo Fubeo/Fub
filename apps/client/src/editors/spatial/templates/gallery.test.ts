@@ -492,7 +492,7 @@ describe("il gesto che crea", () => {
     expect(fake.atGate("invokeCommand").map((call) => call.args)).toEqual([["drawing.create", { name: "Atomo", folder: "Lezioni", template: "slide" }, "apply"]]);
     // Il salvataggio è venuto prima del comando.
     expect(shell.flushPendingSave.mock.invocationCallOrder[0]!).toBeLessThan(shell.onEffect.mock.invocationCallOrder[0]!);
-    expect(shell.notify).toHaveBeenCalledWith("Creato il disegno «Lezioni/Atomo.svg»", "info");
+    expect(shell.notify).toHaveBeenCalledWith("Creato il disegno «Lezioni/Atomo.svg»", "info", undefined);
     expect(shell.onEffect).toHaveBeenCalledWith({ kind: "navigate", doc: "Lezioni/Atomo.svg" });
     expect(fake.files()["Lezioni/Atomo.svg"]).toContain("<title>Atomo</title>");
     expect(fake.files()["Lezioni/Atomo.svg"]).toContain('fub:board="');

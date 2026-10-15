@@ -48,7 +48,7 @@
 
 // Gli strati del foglio stanno uno sopra l'altro con le regole del tema, come
 // nell'app.
-import "../src/theme/structure.css";
+import "../src/theme/scrittoio/structure.css";
 import { PaintBuilder } from "../src/editors/spatial/painter/paint";
 import { createSvgPainter } from "../src/editors/spatial/painter/svg-dom";
 import { DrawingFonts, markupFonts, VaultFonts, type VaultFontPort } from "../src/editors/spatial/fonts/vault";
