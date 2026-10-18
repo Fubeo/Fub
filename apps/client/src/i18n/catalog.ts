@@ -15,6 +15,7 @@
 export const IT = { // --- la scocca ---------------------------------------------------------
 "app.skip_to_editor": "Vai all'editor",
 "app.open_vault": "Apri vault…",
+"app.initial_vault_failed": "L'ultimo vault, «{path}», non si è aperto: {reason}. Scegline uno o riprova.",
 "app.settings": "Impostazioni",
 "app.settings.hint": "Le impostazioni di questo vault",
 "app.close": "Chiudi",
@@ -131,6 +132,12 @@ export const IT = { // --- la scocca -------------------------------------------
 "menu.search.placeholder": "Cerca una voce di menu",
 "menu.search.none": "Nessuna voce corrisponde",
 "menu.file.open_vault": "Apri vault…",
+"menu.file.snapshot_create": "Snapshot completo del vault…",
+"menu.file.snapshot_apply": "Ripristina uno snapshot…",
+"path_field.browse": "Scegli…",
+"path_field.browse_named": "Scegli: {title}",
+"path_field.snapshot_name": "Snapshot di Fub {stamp}",
+"path_field.backup_name": "Fub prima del ripristino {stamp}",
 "menu.edit.palette": "Palette dei comandi",
 "menu.edit.doc_search": "Cerca nella nota",
 "menu.view.files": "Mostra i file",
@@ -1520,6 +1527,8 @@ export const IT = { // --- la scocca -------------------------------------------
   "{count} note non si sono lette all'apertura: la ricerca non le trova e il grafo non le collega.",
 "vault.partial.one":
   "Una nota non si è letta all'apertura: la ricerca non la trova e il grafo non la collega.",
+"vault.close.trouble":
+  "Il vault lasciato non si è chiuso del tutto: {error}",
 
 // --- il buffer di crash (§15.2) ----------------------------------------
 //
@@ -1844,6 +1853,7 @@ export type Key = keyof typeof IT;
 /// errore di compilazione, non una chiave nuda scoperta da qualcuno.
 export const EN: Record<Key, string> = { "app.skip_to_editor": "Skip to the editor",
 "app.open_vault": "Open vault…",
+"app.initial_vault_failed": "The last vault, «{path}», did not open: {reason}. Choose one or try again.",
 "app.settings": "Settings",
 "app.settings.hint": "The settings of this vault",
 "app.close": "Close",
@@ -1956,6 +1966,12 @@ export const EN: Record<Key, string> = { "app.skip_to_editor": "Skip to the edit
 "menu.search.placeholder": "Search for a menu item",
 "menu.search.none": "No item matches",
 "menu.file.open_vault": "Open vault…",
+"menu.file.snapshot_create": "Full vault snapshot…",
+"menu.file.snapshot_apply": "Restore a snapshot…",
+"path_field.browse": "Choose…",
+"path_field.browse_named": "Choose: {title}",
+"path_field.snapshot_name": "Fub snapshot {stamp}",
+"path_field.backup_name": "Fub before restore {stamp}",
 "menu.edit.palette": "Command palette",
 "menu.edit.doc_search": "Search in note",
 "menu.view.files": "Show files",
@@ -3239,6 +3255,8 @@ export const EN: Record<Key, string> = { "app.skip_to_editor": "Skip to the edit
   "{count} notes could not be read while opening: search does not find them and the graph does not link them.",
 "vault.partial.one":
   "One note could not be read while opening: search does not find it and the graph does not link it.",
+"vault.close.trouble":
+  "The vault you left did not close cleanly: {error}",
 
 "draft.found":
   "{count} notes had unsaved text: it has been put back. Where the file changed in the meantime, or the note is gone, you will choose which text to keep.",

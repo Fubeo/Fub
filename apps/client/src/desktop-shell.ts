@@ -548,8 +548,10 @@ function mountAdaptiveShell(): void {
     emit("vault", "");
   };
   mountOnboarding({
+    // La demo: il vault di prima resta aperto nell'host, perché chiudendo la
+    // demo l'host lo rende di nuovo corrente.
     openPath: async (path) => {
-      await openVaultPath(path, () => !life.closed, true);
+      await openVaultPath(path, () => !life.closed, true, true);
       if (life.closed) return;
       syncOnboarding();
       applyAdaptive();
@@ -923,6 +925,7 @@ async function init(): Promise<Teardown> {
       ...(canCreateDrawing() ? [{ label: t("menu.file.new_drawing"), run: () => void newDrawing() }] : []),
       ...(canImportDrawing() ? [{ label: t("menu.file.import_drawing"), run: () => void pickDrawingImport() }] : []),
     ],
+    vault: vaultGestures,
   }));
   refreshTitlebarShortcuts();
   pageWindowLifetime.add(onLanguage(refreshTitlebarShortcuts));
@@ -1036,7 +1039,7 @@ async function init(): Promise<Teardown> {
   // l'onboarding a vault vuoto e applica i breakpoint, senza toccare l'ordine
   // di apertura qui sotto.
   mountAdaptiveShell();
-  if (initial) await openVaultPath(initial, alive);
+  if (initial) await openInitialVault(initial, alive);
   else await synchronize();
   if (!alive()) return teardown;
   // L'avviso di una ricarica voluta (un ripristino da snapshot): la finestra
@@ -1044,6 +1047,37 @@ async function init(): Promise<Teardown> {
   const reloaded = takeNoticeAfterReload();
   if (reloaded) notify(reloaded);
   return teardown;
+}
+
+/// L'ultimo vault, all'avvio. Se non si apre — un altro Fub lo tiene, il
+/// disco non risponde — la finestra non è un guasto: dice perché e mostra la
+/// scelta del vault, come al primo avvio. Prima l'errore chiudeva la vita della
+/// pagina, e l'unica via d'uscita era riavviare.
+async function openInitialVault(path: string, alive: () => boolean): Promise<void> {
+  try {
+    await openVaultPath(path, alive);
+  } catch (error) {
+    if (!alive()) return;
+    notify(t("app.initial_vault_failed", { path, reason: errorText(error) }), "guasto");
+    await synchronize();
+  }
+}
+
+/// I gesti sul vault intero che il menu File e il chip del vault offrono:
+/// snapshot completo e ripristino, cioè i comandi dell'host con il loro modulo
+/// (che ora sceglie le cartelle col dialogo di sistema). Senza vault aperto, o
+/// senza il comando nel registro, la voce non c'è.
+const VAULT_GESTURES = [
+  { command: "vault.snapshot.create", label: "menu.file.snapshot_create" },
+  { command: "vault.snapshot.apply", label: "menu.file.snapshot_apply" },
+] as const;
+
+export function vaultGestures(): { label: string; run(): void }[] {
+  if (!state.vaultRoot) return [];
+  return VAULT_GESTURES.flatMap(({ command, label }) => {
+    const entry = allCommands().find((candidate) => candidate.id === command);
+    return entry ? [{ label: t(label), run: () => startCommand(entry, paletteHost) }] : [];
+  });
 }
 
 /// Come si esce dalla concentrazione lo si dice una volta per finestra: chi
