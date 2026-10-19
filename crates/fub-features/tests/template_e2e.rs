@@ -256,6 +256,55 @@ fn daily_creates_and_the_second_time_opens() {
 }
 
 #[test]
+fn daily_format_names_the_note_and_makes_subfolders() {
+    use fub_abi::settings::SettingValue;
+    let vault = Vault::new();
+    vault.put("Templates/Daily.md", "# {{title}}\n");
+    let mut ws = vault.open();
+    ws.set_setting(
+        "daily.format",
+        SettingValue::Text("YYYY/MM MMMM/[Diario] DD".into()),
+    )
+    .expect("formato");
+    let daily = |ws: &mut Workspace| {
+        let outcome = ws
+            .invoke_command(
+                NOTES_DAILY,
+                serde_json::json!({ "date": "2026-10-19" }),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .expect("daily");
+        let CommandEffect::Navigate { doc } = outcome.effect else {
+            panic!("{:?}", outcome.effect);
+        };
+        doc
+    };
+    let doc = daily(&mut ws);
+    // Il locale del banco non dichiara una lingua: i nomi sono in inglese.
+    assert_eq!(doc, DocId::new("Daily/2026/10 October/Diario 19.md"));
+    assert_eq!(ws.read_source(&doc).unwrap(), "# Diario 19\n");
+    assert_eq!(daily(&mut ws), doc, "la seconda volta la ritrova");
+
+    ws.set_setting("daily.format", SettingValue::Text("../YYYY".into()))
+        .expect("formato");
+    let before = ws.documents();
+    assert!(ws
+        .invoke_command(
+            NOTES_DAILY,
+            serde_json::json!({ "date": "2026-10-20" }),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .is_err());
+    assert_eq!(
+        ws.documents(),
+        before,
+        "un nome che esce dal vault non crea niente"
+    );
+}
+
+#[test]
 fn the_view_lists_the_template() {
     let vault = Vault::new();
     vault.put("Templates/A.md", "a\n");
@@ -965,6 +1014,49 @@ fn extract_keeps_the_selection_when_the_template_does_not_place_it() {
             "Initial source text that is [[extracted_note]]"
         );
     }
+}
+
+/// «Niente» al posto della selezione: la sorgente perde il testo, la nota nuova
+/// lo tiene, e un solo annullamento rimette le cose com'erano.
+#[test]
+fn extracting_with_nothing_in_its_place_leaves_no_link_and_undoes_in_one_step() {
+    let vault = Vault::new();
+    let source = "Prima. Da spostare. Dopo.";
+    vault.put("source.md", source);
+    let mut ws = vault.open_with_properties();
+    let at = source.find("Da spostare.").unwrap();
+    ws.set_active_context(Some(
+        fub_abi::session::ViewContext::new("main")
+            .with_doc(Some(DocId::new("source.md")))
+            .with_selections(Some(fub_abi::session::SelectionSet::anchored(
+                Span::new(at, at + "Da spostare.".len()),
+                "Da spostare.",
+            ))),
+    ));
+    ws.invoke_command(
+        NOTES_EXTRACT,
+        serde_json::json!({"name": "spostata", "replace": "none"}),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("the extraction");
+    assert_eq!(
+        ws.read_source(&DocId::new("source.md")).unwrap(),
+        "Prima.  Dopo."
+    );
+    assert_eq!(
+        ws.read_source(&DocId::new("spostata.md")).unwrap(),
+        "Da spostare."
+    );
+    ws.invoke_command(
+        VAULT_UNDO,
+        serde_json::Value::Null,
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("one undo");
+    assert_eq!(ws.read_source(&DocId::new("source.md")).unwrap(), source);
+    assert!(!ws.documents().contains(&DocId::new("spostata.md")));
 }
 
 #[test]

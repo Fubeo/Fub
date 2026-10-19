@@ -156,6 +156,12 @@ titolo o al paragrafo dove sta il cursore: `[[Nota#Titolo]]`, o
 `[[Nota#^id]]` per un paragrafo, che riceve un id nuovo in coda se non ne ha
 uno. In Lettura si copia solo un id già scritto.
 
+Passando col puntatore su un wikilink si apre l'anteprima della nota: in
+Lettura dopo un breve ritardo, subito con Ctrl/Cmd; mentre si scrive soltanto
+con Ctrl/Cmd. L'impostazione `editor.preview-modifier` chiede Ctrl/Cmd
+dappertutto. Un link che non si risolve, o che nomina un allegato, non apre
+niente.
+
 Un merge che cestina una sorgente citata da altre note porta i loro link sulla
 destinazione, con alias e frammenti intatti. Il piano lo calcola il kernel come
 per una rinomina (`VaultRead::link_retarget_edits`), il testo lo scrive il
@@ -189,6 +195,13 @@ click: la sua anteprima parte dal confronto con la nota attuale e porta i
 gesti — ripristino, testo intero, copia —; la versione attuale non offre il
 ripristino. Ripristinare chiede conferma al posto del bottone, perché riscrive
 la nota; il testo di prima resta nella cronologia.
+
+I controlli di salute del vault (`vault_health` in `query_index`, `--health`
+nella CLI) trovano link rotti, note orfane, path che collidono, date non
+riconosciute, vicoli ciechi e allegati non usati. Un vicolo cieco è una nota
+senza link verso il vault: un URL o un `[[#Sezione]]` non portano altrove, un
+link rotto invece conta come uscita. Un allegato non usato è un file di specie
+allegato che nessun link o embed raggiunge, risolto come per i link rotti.
 
 Un file non letto o non parsato non può produrre link affidabili; l'apertura lo
 dichiara invece di inventare un grafo completo.
