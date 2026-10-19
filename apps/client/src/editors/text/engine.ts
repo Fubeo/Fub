@@ -21,6 +21,7 @@ import {
   keymap,
   lineNumbers,
   rectangularSelection,
+  type Command,
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
@@ -39,6 +40,7 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   completionKeymap,
+  moveCompletionSelection,
 } from "@codemirror/autocomplete";
 import {
   defaultKeymap,
@@ -59,6 +61,10 @@ import { byteToNormalizedCharIndices, charToByteIndices } from "../../rules/offs
 import { onLanguage, t } from "../../i18n/strings";
 import { editorPhrases } from "./phrases";
 import { settings } from "../../host/query";
+import { api } from "../../host/ipc";
+import { errorText } from "../../host/errors";
+import { showContextMenu } from "../../ui/menu";
+import { notify } from "../../ui/notify";
 import { onEvent } from "../../state/kernel";
 import type { Teardown } from "../../ui/lifetime";
 import { editorTheme } from "./theme";
@@ -204,6 +210,7 @@ export class TextEngine {
   private readonly listener: Extension;
   private readonly stopLanguage: Teardown;
   private readonly stopSettings: Teardown;
+  private readonly stopGutterMenu: Teardown;
   private settingsGeneration = 0;
   private vimEnabled = false;
   private spellcheckEnabled = true;
@@ -238,8 +245,12 @@ export class TextEngine {
     this.view.scrollDOM.tabIndex = 0;
     this.view.scrollDOM.setAttribute("role", "document");
     if (options.field === true) {
-      this.stopSettings = () => {};
+      this.stopSettings = this.stopGutterMenu = () => {};
     } else {
+      // Il margine sta fuori dal contenteditable, dove CodeMirror non ascolta.
+      const gutterMenu = (event: MouseEvent) => this.gutterMenu(event);
+      this.view.dom.addEventListener("contextmenu", gutterMenu);
+      this.stopGutterMenu = () => this.view.dom.removeEventListener("contextmenu", gutterMenu);
       this.stopSettings = onEvent("setting_changed", (event) => {
         if (INPUT_KEYS.has(event.key)) void this.loadInputPreferences();
       });
@@ -401,6 +412,17 @@ export class TextEngine {
   /// Esegue un comando del profilo come una battuta dell'utente: la stessa
   /// via della tastiera, quindi cronologia locale e sessione. Rifiuta in sola
   /// lettura e dopo `destroy`, come ogni altra scrittura del motore.
+  /// Un comando che vuole la vista e non il testo, come piegare: nessuna
+  /// battuta nella cronologia, e vale anche in sola lettura.
+  public runViewCommand(command: Command): boolean {
+    if (this.disposed) return false;
+    try {
+      return command(this.view);
+    } catch {
+      return false;
+    }
+  }
+
   public runCommand(command: StateCommand): boolean {
     if (this.disposed || this.readOnlyEnabled) return false;
     try {
@@ -460,6 +482,7 @@ export class TextEngine {
     if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
     this.settingsGeneration += 1;
     this.stopSettings();
+    this.stopGutterMenu();
     this.stopLanguage();
     this.footprints.reset();
     this.view.destroy();
@@ -529,6 +552,30 @@ export class TextEngine {
     }
   }
 
+  /// Il tasto destro sul margine mostra o nasconde i numeri di riga e le
+  /// frecce per piegare: le stesse impostazioni della pagina Editor, che
+  /// tornano qui da `setting_changed`. Un campo non ha margine da regolare.
+  private gutterMenu(event: MouseEvent): void {
+    if (!(event.target instanceof Element) || !event.target.closest(".cm-gutters")) return;
+    event.preventDefault();
+    const toggle = (key: string, shown: boolean) => () => {
+      void api.setSetting(key, !shown).catch((error: unknown) => {
+        notify(t("editor.gutter.failed", { reason: errorText(error) }), "guasto");
+      });
+    };
+    const { lineNumbers, foldGutter } = this.layout;
+    showContextMenu(event, [
+      {
+        label: t(lineNumbers ? "editor.gutter.line_numbers.hide" : "editor.gutter.line_numbers.show"),
+        run: toggle(EDITOR_LINE_NUMBERS_KEY, lineNumbers),
+      },
+      {
+        label: t(foldGutter ? "editor.gutter.fold.hide" : "editor.gutter.fold.show"),
+        run: toggle(EDITOR_FOLD_GUTTER_KEY, foldGutter),
+      },
+    ]);
+  }
+
   private async loadInputPreferences(): Promise<void> {
     const generation = ++this.settingsGeneration;
     try {
@@ -592,6 +639,13 @@ export class TextEngine {
       userEvent: "input",
     });
     return true;
+  }
+
+  /// La posizione del testo sotto un punto dello schermo, o `null` fuori dal
+  /// testo disegnato.
+  public posAtPoint(x: number, y: number): number | null {
+    if (this.disposed) return null;
+    return this.view.posAtCoords({ x, y });
   }
 
   /// Inserisce testo nel punto dello schermo dove qualcosa è stato lasciato
@@ -849,6 +903,10 @@ export class TextEngine {
         ),
       ),
       keymap.of([
+        // Ctrl-N/Ctrl-P scorrono i suggerimenti come nella palette; senza un
+        // completamento aperto il tasto passa oltre.
+        { key: "Ctrl-n", run: moveCompletionSelection(true) },
+        { key: "Ctrl-p", run: moveCompletionSelection(false) },
         ...defaultKeymap,
         ...historyKeymap,
         ...searchKeymap,

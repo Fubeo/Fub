@@ -1337,6 +1337,23 @@ describe("una sessione e le sue superfici", () => {
     expect(row("Benvenuto")).toBeTruthy();
   });
 
+  it("Ctrl-C su una nota e Ctrl-V su una cartella ci mettono una copia col suo nome", async () => {
+    await start(VAULT);
+    const item = (path: string) => document.querySelector<HTMLElement>(`#file-list li[data-path="${path}"]`);
+    const press = (on: HTMLElement, key: string) => {
+      const event = new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, cancelable: true });
+      on.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press(item("Benvenuto.md")!, "c")).toBe(true);
+    expect(press(item("note")!, "v")).toBe(true);
+    document.querySelector<HTMLButtonElement>('#file-list li[data-path="note"] > .tree-row > .chevron')!.click();
+    await waitFor("la copia compare nella cartella", () => !!item("note/Benvenuto.md"));
+    expect(item("Benvenuto.md")).toBeTruthy();
+    await contextMenu(item("note")!.querySelector<HTMLElement>(".tree-row")!, "Incolla");
+    await waitFor("la seconda copia prende un nome libero", () => !!item("note/Benvenuto 1.md"));
+  });
+
   it("«Aggiungi ai segnalibri» dal menu della riga salva la nota tra i segnalibri", async () => {
     await start(VAULT);
     await contextMenu(row("Benvenuto"), "Aggiungi ai segnalibri");
@@ -1607,6 +1624,19 @@ describe("trascinare nell'albero e da e verso gli altri programmi", () => {
     expect(drop.defaultPrevented).toBe(true);
     await waitFor("il rimando è nel testo", () => editorTexts().some((text) => text.includes("img/foto.png")));
     expect(editorTexts().join("\n")).not.toContain("/vault/");
+  });
+
+  it("un collegamento web lasciato in una nota diventa un link, il resto un allegato", async () => {
+    const host = await start(VAULT);
+    const shortcut = new File(["[InternetShortcut]\r\nURL=https://example.org/pagina\r\n"], "Pagina utile.url");
+    const files = [shortcut, new File([new Uint8Array([1, 2, 3])], "foto.png")];
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", { value: { types: ["Files"], files, getData: () => "" } });
+    document.querySelector(".cm-content")!.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    await waitFor("il link è nel testo", () => editorTexts().some((text) => text.includes("[Pagina utile](https://example.org/pagina)")));
+    await waitFor("l'immagine è depositata", () => host.atGate("resourceWrite").length === 1);
+    expect(String(host.atGate("resourceWrite")[0]!.args[0])).toMatch(/foto\.png$/);
   });
 
   it("i file del sistema lasciati su una cartella entrano lì, e un nome preso non si sovrascrive", async () => {
@@ -2399,6 +2429,25 @@ describe("cerca", () => {
       .find((b) => b.getAttribute("aria-pressed") === "false")!;
     collapse.click();
     expect(document.querySelectorAll("#search-results .hit-snippet").length).toBe(0);
+  });
+
+  it("un risultato si trascina come la nota che è", async () => {
+    await start(VAULT);
+    const field = document.querySelector<HTMLInputElement>("#search-input")!;
+    field.value = "arance";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor("i risultati arrivano", () => document.querySelectorAll("#search-results li > button.search-result").length > 0);
+    const result = document.querySelector<HTMLButtonElement>("#search-results li > button.search-result")!;
+    expect(result.draggable).toBe(true);
+    const offered = new Map<string, string>();
+    const begin = new Event("dragstart", { bubbles: true, cancelable: true });
+    const transfer = { effectAllowed: "", dropEffect: "", types: [], files: [], items: [], setData: (kind: string, value: string) => offered.set(kind, value) };
+    Object.defineProperty(begin, "dataTransfer", { value: transfer });
+    result.dispatchEvent(begin);
+    expect(offered.get("application/x-fub-note")).toBe("note/Spesa.md");
+    expect(JSON.parse(offered.get("application/x-fub-entries")!)).toEqual([{ id: "note/Spesa.md", note: true }]);
+    expect(offered.get("text/uri-list")).toBe("file:///vault/note/Spesa.md");
+    expect(transfer.effectAllowed).toBe("copy");
   });
 
   it("la casella trova, e il risultato apre il documento", async () => {

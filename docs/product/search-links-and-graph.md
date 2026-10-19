@@ -55,6 +55,11 @@ Un recinto ```` ```query ```` in una nota porta una ricerca con la stessa
 sintassi: in Lettura mostra al suo posto le prime 50 note trovate, come link, e
 conta le altre. Il testo del documento resta il recinto.
 
+Un risultato del pannello si trascina come una nota dell'albero: in una nota
+diventa un collegamento, sulla striscia delle schede si apre, nei segnalibri
+resta, e fuori dall'app arriva il file. Lo stesso vale per un risultato del
+cambio rapido: la modale lascia passare il rilascio e si chiude a gesto finito.
+
 Un nome seguito da `:` che non è un operatore resta testo, così un orario o un
 URL non producono un errore. Un errore di sintassi porta la specie e la
 colonna, e la barra lo mostra al posto dei risultati. Un gruppo negato non è
@@ -120,6 +125,11 @@ tutto il vault: le note che la ricerca trova per quelle parole, di cui si
 propongono i titoli che le contengono, e la scelta scrive `Nota#Titolo`, col
 percorso quando due note hanno lo stesso nome. I blocchi (`#^`, `[[^^`) non si
 completano.
+
+Il pannello Struttura mostra i titoli della nota aperta come un albero. Il
+campo in cima lo filtra: restano i titoli che contengono il testo, con i
+titoli sopra di loro. «Comprimi tutto» chiude l'albero; un filtro lo riapre
+su quello che trova.
 
 `heading.rename`, dalla palette, rinomina un titolo della nota aperta e
 aggiorna i `[[nota#titolo]]` che lo nominano, nella nota stessa
@@ -191,6 +201,8 @@ col suo alias o col nome della nota, non con la sua sintassi. Il filtro delle
 menzioni sta in fondo, in una sezione chiusa finché non è attivo, e usa la
 sintassi della barra di ricerca (un filtro salvato come JSON vale ancora); un
 filtro che non si legge lo dice accanto al campo, col carattere a cui si ferma.
+La banda di stato dice quanti collegamenti entrano nella nota attiva
+(vista `backlinks.status`); senza una nota aperta resta vuota.
 
 Il pannello Cronologia elenca le versioni della nota con l'istante e la
 variazione di dimensione rispetto alla precedente. Una versione si sceglie col
@@ -369,6 +381,9 @@ del frontmatter il tasto resta fermo, e fuori da una riga di chiave sposta le
 righe come altrove. I tre gesti sono anche comandi della palette e voci del
 menu dei blocchi nella barra di formattazione. Il pannello Proprietà
 dell'ispettore resta il modo strutturato di scrivere valori tipizzati.
+La banda di stato dice quante proprietà ha la nota attiva (vista
+`properties.status`); tace su una nota senza proprietà e su un documento che
+non è Markdown.
 
 ## Comportamenti da non confondere
 

@@ -46,19 +46,19 @@ interlinea e misura rispettano le preferenze di lettura.
 
 L'editor testuale supporta folding, selezioni multiple e rettangolari,
 indentazione, liste intelligenti, matching e chiusura delle parentesi. L'incolla
-da HTML passa dal sanitizzatore e viene convertito in Markdown, tabelle,
-barrato ed elenchi di attività GFM compresi; testo semplice e Markdown
-dichiarato restano invece input autorevole. Un allegato depositato incollando o
-trascinando si incorpora se la lettura lo sa mostrare (immagini, audio, video,
-PDF) e diventa un link col suo nome altrimenti; una nota trascinata dall'albero
-diventa un wikilink nel punto in cui cade. Correttore ortografico, modalità
-Vim, numeri di riga (visibili in Sorgente), a capo automatico e unità di
-rientro sono preferenze di macchina aggiornate senza rimontare la sessione.
-Valgono per le superfici di documento: la barra delle formule e l'editor di
-cella della griglia sono campi con una disposizione fissa, senza numeri di
-riga, Vim o correttore.
-La direzione del testo è automatica per riga e la misura leggibile riusa la
-preferenza di aspetto.
+da HTML passa dal sanitizzatore e viene convertito in Markdown, tabelle, barrato
+ed elenchi di attività GFM compresi; testo semplice e Markdown dichiarato
+restano invece input autorevole. Un allegato depositato incollando o trascinando
+si incorpora se la lettura lo sa mostrare (immagini, audio, video, PDF) e
+diventa un link col suo nome altrimenti; una nota trascinata dall'albero diventa
+un wikilink nel punto in cui cade. Correttore ortografico, modalità Vim, numeri
+di riga (visibili in Sorgente), a capo automatico e unità di rientro sono
+preferenze di macchina aggiornate senza rimontare la sessione; il tasto destro
+sul margine mostra o nasconde numeri di riga e frecce di piegatura. Valgono per
+le superfici di documento: la barra delle formule e l'editor di cella della
+griglia sono campi con una disposizione fissa, senza numeri di riga, Vim o
+correttore. La direzione del testo è automatica per riga e la misura leggibile
+riusa la preferenza di aspetto.
 
 ## Codice e diagrammi Mermaid
 
@@ -109,10 +109,10 @@ il limite Mermaid degli archi è 500. Il cambio di superficie rilascia gli
 osservatori e gli URL delle immagini; una risposta vecchia non rimonta il
 diagramma.
 
-I link espliciti contenuti nel diagramma diventano controlli adiacenti
-navigabili soltanto per destinazioni `http`, `https`, `mailto` o frammenti
-locali. Lo SVG resta un'immagine inerte: non porta callback o navigazione propria
-nella webview.
+I link espliciti del diagramma diventano controlli adiacenti, soltanto per
+`http`, `https`, `mailto` o frammenti locali; un nodo con la classe
+`internal-link` aggiunge un wikilink alla nota col suo testo. Lo SVG resta
+un'immagine inerte, senza callback o navigazione propria nella webview.
 
 ## Formule
 
@@ -346,9 +346,9 @@ Un pulsante agisce sulla selezione, o sulla parola sotto il cursore, come la
 scorciatoia corrispondente, e la modifica entra nella cronologia locale del
 riquadro. Lo stato si legge sulla barra: il grassetto è premuto con il cursore
 dentro un grassetto, il selettore dello stile dice «Titolo 2» su un titolo di
-secondo livello, le operazioni sulla tabella sono spente fuori da una tabella
-e le formattazioni in riga sono spente dentro il codice. In sola lettura tutto
-è spento.
+secondo livello, le operazioni sulla tabella sono spente fuori da una tabella e
+le formattazioni in riga sono spente dentro il codice. In sola lettura tutto è
+spento. Il tasto destro toglie una nota a piè di pagina e i suoi richiami.
 
 La barra sta su una riga: i gruppi che non entrano scendono nel menu «altri
 strumenti». La tastiera la raggiunge con un solo arresto di tabulazione:

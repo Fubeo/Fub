@@ -46,6 +46,7 @@ import {
 import { modeForContext, offersContext, offersReadingToggle, readingToggleTarget } from "../editors/core/surface-modes";
 import { draggedEntries, ENTRIES_DRAG_TYPE, NOTE_DRAG_TYPE } from "../ui/drag-types";
 import { pageName } from "../rules/organizer";
+import { looksLikeWebShortcut, webShortcut } from "../rules/web-shortcut";
 import { declaredFences } from "../rules/syntax";
 import { pdfIdWithoutFragment } from "../editors/media/pdf-view";
 import { mediaKindOfId, mimeOfId } from "../editors/media/media-types";
@@ -114,6 +115,7 @@ import {
   rename,
   sameTab,
   activateTab,
+  recentTabs,
   sameOverride,
   setTabOverride,
   tabOverride,
@@ -583,7 +585,23 @@ function mountDocumentAttachments(r: Pane, doc: string): void {
     if (!event.dataTransfer?.files.length) return;
     event.preventDefault();
     event.stopPropagation();
-    accept(Array.from(event.dataTransfer.files));
+    const files = Array.from(event.dataTransfer.files);
+    const shortcuts = files.filter((file) => looksLikeWebShortcut(file.name, file.size));
+    if (!shortcuts.length) {
+      accept(files);
+      return;
+    }
+    // Un `.webloc` o un `.url` diventa un link alla pagina dove cade; uno che
+    // non si legge entra come gli altri file, allegato.
+    const { clientX: x, clientY: y } = event;
+    const at = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
+    void Promise.all(shortcuts.map(async (file) => ({ file, link: webShortcut(file.name, await file.text()) }))).then((read) => {
+      if (life.closed || r.surface !== surface) return;
+      const links = read.flatMap(({ link }): SurfaceReference[] => (link ? [{ kind: "web", ...link }] : []));
+      if (links.length) surface.insertReferences?.(links, at);
+      const rest = files.filter((file) => !read.some((each) => each.file === file && each.link));
+      if (rest.length) accept(rest);
+    }).catch(fail);
   }, { capture: true });
   life.listen(r.editorEl, "paste", (event) => {
     if (!event.clipboardData?.files.length) return;
@@ -621,6 +639,13 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // vi si cliccano tornano qui, dove ci sono i riquadri e la ricerca.
   setDocumentWindowNavigation({ navigate: followRemote });
   lifetime.add(() => setDocumentWindowNavigation(null));
+  // Il giro di Ctrl+Tab finisce quando si lascia il modificatore.
+  lifetime.listen(document, "keyup", (event) => {
+    if (event.key === "Control" || event.key === "Meta") recentRound = null;
+  });
+  lifetime.add(() => {
+    recentRound = null;
+  });
   surfaceRegistry = createDocumentSurfaceRegistry({
     onChange: written,
     onSelectionChange: (paneId) => {
@@ -888,6 +913,27 @@ function invalidateLoads(doc: string): void {
 // riconfigurare. Passano dalla stessa porta del click, così il cablaggio sta in
 // un punto solo.
 
+/// Il giro di `Ctrl+Tab`: l'ordine d'uso preso alla prima pressione e il punto
+/// raggiunto. Finché il modificatore resta giù le pressioni scendono in quello
+/// stesso ordine; lasciato, il giro finisce e la scheda scelta è la più recente.
+let recentRound: { pane: string; order: Tab[]; at: number } | null = null;
+
+function stepRecentTab(step: 1 | -1): void {
+  const id = layout.focus;
+  const p = layout.panes[id];
+  if (!p || p.tabs.length < 2) return;
+  const current = p.tabs[p.active];
+  const round = recentRound;
+  const going = round && round.pane === id && current && sameTab(current, round.order[round.at]!) ? round : null;
+  const next = going ?? { pane: id, order: recentTabs(id).map((index) => p.tabs[index]!), at: 0 };
+  next.at = (next.at + step + next.order.length) % next.order.length;
+  recentRound = next;
+  const index = p.tabs.findIndex((each) => sameTab(each, next.order[next.at]!));
+  if (index < 0) return;
+  activateTab(id, index);
+  void synchronize();
+}
+
 function registerCommands(): void {
   // Le modalità come comandi (§18.2): erano bottoni nel commutatore, cioè
   // raggiungibili col mouse e con nient'altro. Passano dalla stessa porta del
@@ -1011,6 +1057,31 @@ function registerCommands(): void {
       if (cycleTab(layout.focus, -1)) void synchronize();
     },
   });
+  for (const [id, step] of [["shell.tab.recent", 1], ["shell.tab.recent.back", -1]] as const) {
+    registerShellCommand({
+      id,
+      title: step === 1 ? "commands.tab.recent" : "commands.tab.recent.back",
+      description: step === 1 ? "commands.tab.recent.desc" : "commands.tab.recent.back.desc",
+      layer: "global",
+      run: () => stepRecentTab(step),
+    });
+  }
+  for (const [id, action, title, description] of [
+    ["shell.fold.all", "text.fold.all", "commands.fold.all", "commands.fold.all.desc"],
+    ["shell.unfold.all", "text.unfold.all", "commands.unfold.all", "commands.unfold.all.desc"],
+    ["shell.fold.more", "text.fold.more", "commands.fold.more", "commands.fold.more.desc"],
+    ["shell.fold.less", "text.fold.less", "commands.fold.less", "commands.fold.less.desc"],
+    ["shell.fold.properties", "text.fold.properties", "commands.fold.properties", "commands.fold.properties.desc"],
+  ] as const) {
+    registerShellCommand({
+      id,
+      title,
+      description,
+      layer: "global",
+      available: () => editorActionReady(action),
+      run: () => void runEditorAction(action),
+    });
+  }
   for (const position of [1, 2, 3, 4, 5, 6, 7, 8, "last"] as const) {
     registerShellCommand({
       id: `shell.tab.go.${position}`,
@@ -1968,11 +2039,18 @@ function focusedModes(): readonly SurfaceMode[] {
 /// Esegue un'azione dell'editor nella superficie del riquadro col fuoco: è
 /// l'intento `fub.editor.action` di un comando invocato dalla palette o da una
 /// scorciatoia. La barra non passa di qui: agisce sul proprio riquadro.
+/// L'azione c'è nella superficie del riquadro col fuoco, e si può eseguire.
+export function editorActionReady(action: string): boolean {
+  const r = panes.get(layout.focus);
+  const actions = r?.shown?.k === "doc" ? r.surface?.editorActions : undefined;
+  return !!actions?.has(action) && actions.editable();
+}
+
 export function runEditorAction(action: string): "done" | "nothing" | "unavailable" {
   const r = panes.get(layout.focus);
   const surface = r?.shown?.k === "doc" ? r.surface : null;
   const actions = surface?.editorActions;
-  if (!actions?.has(action) || !actions.editable()) return "unavailable";
+  if (!actions || !editorActionReady(action)) return "unavailable";
   if (!actions.run(action)) return "nothing";
   surface?.focus?.();
   return "done";

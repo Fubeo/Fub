@@ -191,6 +191,9 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     ("shell.tab.reopen", Some("Mod-Shift-t")),
     ("shell.tab.next", Some("Mod-PageDown")),
     ("shell.tab.previous", Some("Mod-PageUp")),
+    // In ordine d'uso, come Obsidian: tenendo giù il modificatore si scende.
+    ("shell.tab.recent", Some("Mod-Tab")),
+    ("shell.tab.recent.back", Some("Mod-Shift-Tab")),
     // La scheda per posizione, come nei browser: `Mod-1…8` la n-esima,
     // `Mod-9` l'ultima. Un editor che usa lo stesso accordo (la maschera del
     // disegno, `Mod-7`) lo tiene, perché la shell cede all'evento già preso.
@@ -203,6 +206,13 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     ("shell.tab.go.7", Some("Mod-7")),
     ("shell.tab.go.8", Some("Mod-8")),
     ("shell.tab.go.last", Some("Mod-9")),
+    // Piega e apre tutti i titoli e le liste della nota col fuoco, o un
+    // livello alla volta.
+    ("shell.fold.all", None),
+    ("shell.unfold.all", None),
+    ("shell.fold.more", None),
+    ("shell.fold.less", None),
+    ("shell.fold.properties", None),
     ("shell.zoom.in", Some("Mod-=")),
     ("shell.zoom.out", Some("Mod--")),
     ("shell.zoom.reset", Some("Mod-0")),

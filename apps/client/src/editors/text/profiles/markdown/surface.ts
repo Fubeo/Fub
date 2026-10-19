@@ -19,6 +19,8 @@ import { acquireMarkdownResources } from "../../../../ui/markdown-resources";
 import { settings } from "../../../../host/query";
 import { onEvent } from "../../../../state/kernel";
 import { openLifetime } from "../../../../ui/lifetime";
+import { notify } from "../../../../ui/notify";
+import { writeClipboardText } from "../../../../platform/clipboard";
 import { closeSlashPalette, openSlashPalette } from "../../../../ui/palette";
 import type {
   BufferedSurface,
@@ -36,7 +38,11 @@ import type { CompletionSources } from "./completions";
 import { createMarkdownProfile } from "./profile";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
 import type { TableGridActions } from "./table-grid";
-import { MARKDOWN_ACTIONS, markdownActionState } from "./actions";
+import { deleteFootnoteAt, footnoteAt, MARKDOWN_ACTIONS, markdownActionState } from "./actions";
+import { showContextMenu } from "../../../../ui/menu";
+import { foldAll, unfoldAll } from "@codemirror/language";
+import { foldLess, foldMore, toggleFold } from "../../fold-levels";
+import type { EditorView } from "@codemirror/view";
 import {
   ACTION_UNAVAILABLE,
   type EditorActionState,
@@ -44,7 +50,8 @@ import {
 } from "../../../core/editor-actions";
 import { MARKDOWN_EXPORTS } from "./exports";
 import { markdownReference } from "./references";
-import { renderMarkdown } from "./render";
+import { frontmatterRange, renderMarkdown } from "./render";
+import { addProperty, clearProperties } from "./properties";
 import type { ProofPorts } from "../../../core/proof-ports";
 
 /// Le tre viste esclusive sullo stesso buffer. `source` e `live_preview`
@@ -101,6 +108,27 @@ export interface MarkdownSurface extends BufferedSurface {
   undo(): boolean;
   redo(): boolean;
 }
+
+/// Piegare e aprire tutti i titoli, le liste e i blocchi della nota, o un
+/// livello alla volta: azioni della superficie come annulla, fuori dalla
+/// barra di formattazione.
+/// «Piega le proprietà»: il frontmatter si chiude sotto la sua prima riga,
+/// e lo stesso comando lo riapre.
+const foldProperties = (view: EditorView): boolean => {
+  const range = frontmatterRange(view.state.doc);
+  if (!range) return false;
+  const from = view.state.doc.lineAt(range.from).to;
+  const to = view.state.doc.lineAt(Math.max(range.to - 1, range.from)).to;
+  return to > from && toggleFold(view, { from, to });
+};
+
+const FOLDS = new Map<string, (view: EditorView) => boolean>([
+  ["text.fold.all", foldAll],
+  ["text.unfold.all", unfoldAll],
+  ["text.fold.more", foldMore],
+  ["text.fold.less", foldLess],
+  ["text.fold.properties", foldProperties],
+]);
 
 /// La palette slash si apre a inizio riga o dopo uno spazio: dentro una
 /// parola il `/` è testo («e/o», «km/h», 24/09).
@@ -173,6 +201,25 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const actionsChanged = () => {
     for (const listener of [...actionListeners]) listener();
   };
+  // Il tasto destro su un richiamo o sulla definizione di una nota a piè di
+  // pagina offre di eliminarla tutta; sulle proprietà rese, di aggiungerne
+  // una o di svuotarle; altrove resta il menu del sistema.
+  life.listen(parent, "contextmenu", (event) => {
+    if (readOnly || mode === "reading" || event.defaultPrevented) return;
+    if (!(event.target instanceof Element) || !event.target.closest(".cm-content")) return;
+    if (event.target.closest(".cm-fub-properties")) {
+      event.preventDefault();
+      showContextMenu(event, [
+        { label: t("editor.properties.add"), run: () => void engine.runCommand(addProperty) },
+        { label: t("editor.properties.clear"), run: () => void engine.runCommand(clearProperties) },
+      ]);
+      return;
+    }
+    const pos = engine.posAtPoint(event.clientX, event.clientY);
+    if (pos === null || engine.readState((state) => footnoteAt(state, pos)) === null) return;
+    event.preventDefault();
+    showContextMenu(event, [{ label: t("editor.footnote.delete"), run: () => void engine.runCommand(deleteFootnoteAt(pos)) }]);
+  });
   life.listen(parent, "keydown", (event) => {
     const slash = opts.slash;
     if (
@@ -266,6 +313,16 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       range.selectNodeContents(reading);
       selection.removeAllRanges();
       selection.addRange(range);
+    } else if (key === "c" && !event.shiftKey) {
+      // Senza niente di selezionato nella resa, Ctrl+C copia il sorgente
+      // della nota, com'è nel buffer: una selezione vera resta del browser.
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.anchorNode && reading.contains(selection.anchorNode)) return;
+      event.preventDefault();
+      void writeClipboardText(engine.getDoc()).then(
+        () => notify(t("mode.reading.source_copied"), "info"),
+        () => notify(t("mode.reading.copy_failed"), "guasto"),
+      );
     }
   });
 
@@ -426,10 +483,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   }
   const editable = () => !readOnly && mode !== "reading" && !life.closed;
   const editorActions: SurfaceEditorActions = {
-    has: (id) => MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo",
+    has: (id) => MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id),
     editable,
     state(id): EditorActionState {
       if (!editable()) return ACTION_UNAVAILABLE;
+      if (FOLDS.has(id)) return { enabled: true, active: null };
       if (id === "text.undo" || id === "text.redo") {
         const depth = engine.historyDepth();
         return { enabled: (id === "text.undo" ? depth.undo : depth.redo) > 0, active: null };
@@ -444,6 +502,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       closeSlashPalette(parent);
       if (id === "text.undo") return engine.undo();
       if (id === "text.redo") return engine.redo();
+      const fold = FOLDS.get(id);
+      if (fold) return engine.runViewCommand(fold);
       if (tableGrid) return tableGrid.runAction(id);
       const action = MARKDOWN_ACTIONS.get(id);
       if (!action) return false;
