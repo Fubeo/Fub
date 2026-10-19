@@ -1,0 +1,109 @@
+# Importare ed esportare
+
+> **Per chi:** chi porta note in Fub da un altro programma, o le porta fuori.
+> **Risultato:** sapere da dove si importa e si esporta, che cosa si vede prima
+> di scrivere e come si torna indietro.
+
+## Importare note
+
+«Importa note…» sta nel menu File, nel menu di una cartella dell'explorer
+(«Importa note qui…») e nella palette, dove il comando `import.prepare` apre la
+stessa finestra. L'import ha tre tappe, e solo la seconda scrive nel vault.
+
+1. **Anteprima.** Si sceglie un file, la cartella del vault dove atterra e che
+   cosa fare se una nota c'è già: lasciarla com'è (di serie), entrare accanto
+   con un nome libero, o sostituirla. La finestra deposita la sorgente nello
+   spazio privato del plugin degli import e mostra il piano: quante note
+   entrerebbero, dove, quali restano com'erano e ciò che non passa (una
+   relazione che resta testo, un allegato che non c'è). Nel vault non cambia
+   niente.
+2. **Import.** «Importa N note» esegue il piano. Prima di scrivere il comando
+   ricontrolla che la sorgente depositata sia quella dell'anteprima e che i file
+   di destinazione non siano cambiati intanto.
+3. **Annullamento.** Dopo l'import la finestra offre «Annulla l'import», che
+   rimette i file come erano. Se un file importato è stato modificato dopo, il
+   rollback non lo tocca e lo dice.
+
+Chiudere la finestra dopo l'anteprima toglie la sorgente depositata
+(`import.cancel`).
+
+### Archivi grandi
+
+Un import prende al più 64 MiB e 10 000 voci per volta. Un archivio ZIP più
+grande, come un export di Notion con le immagini o un vault con le foto, entra
+**in parti**. La finestra legge la directory dell'archivio senza caricarlo
+tutto, lo divide in parti da al più 48 MiB, 5 000 voci e 192 MiB decompressi, e
+riscrive ogni parte come un archivio piccolo con le voci copiate così come
+sono. Ogni parte è un import con la sua anteprima e la sua ricevuta:
+
+- il piano le mostra insieme, con le perdite di tutte;
+- «Importa» le esegue in ordine; se una parte fallisce, le seguenti restano in
+  attesa e «Importa» riprende da lì;
+- «Annulla l'import» toglie le parti entrate, dall'ultima alla prima.
+
+L'importer degli archivi tratta ogni voce da sola, e il nome nel vault viene
+dal suo path: dividere non cambia ciò che entra. Due voci che diventano lo
+stesso nome in parti diverse seguono la scelta sui conflitti, come una nota
+che c'è già. Una voce più grande di una parte (oltre 32 MiB decompressa) non
+entra e compare fra le perdite del piano. Un file che non è uno ZIP oltre i
+64 MiB non parte.
+
+### Da Notion o da Airtable
+
+Nella stessa finestra la «Sorgente» può essere Notion o Airtable invece di un
+file. Si scrive il link o l'id di una pagina o di un database Notion, oppure
+di una base Airtable con, se serve, le tabelle separate da virgole (vuoto vuol
+dire tutte). Le tappe restano le stesse: anteprima, import, annullamento.
+
+Il connettore ha bisogno di un token. Lo si incolla una volta nel riquadro
+«Token» e si salva su questa macchina, nella cartella di configurazione,
+leggibile dal solo proprietario. La finestra dice soltanto se un token c'è e
+permette di sostituirlo o di toglierlo; non lo mostra mai. Il token non
+viaggia con la richiesta d'import: il connettore lo legge quando il job parte.
+Dalla palette gli stessi passi sono `connector.token` e `connector.tokens`.
+Dettagli del file in
+[Layout su disco](../reference/on-disk-layout.md).
+
+Un trascinamento di file dal sistema nell'explorer non è un import: copia i
+file così come sono (vedi [Explorer e cartelle](explorer-and-folders.md)).
+
+## Esportare una cartella o il vault
+
+«Esporta il vault…» nel menu File ed «Esporta la cartella…» nel menu di una
+cartella aprono la finestra del comando dell'host `vault.export`. Si sceglie
+il formato fra quelli che i provider registrano, la cartella del vault (vuoto
+vuol dire tutto il vault), le opzioni del formato e una cartella di
+destinazione **nuova**, fuori dal vault, col dialogo di sistema.
+
+- Gli artefatti si scrivono direttamente nella cartella scelta, senza il tetto
+  di memoria dell'export di una nota sola. Un formato che produce un file solo
+  (il documento unico Markdown, un PDF unico) lo mette dentro quella cartella.
+- Una cartella che esiste già non si sovrascrive mai, e una destinazione dentro
+  il vault si rifiuta.
+- Una cartella del vault che non c'è, o che non contiene niente che il formato
+  sappia scrivere, è un errore e non un export vuoto riuscito. Se l'export
+  fallisce a metà, la cartella creata per lui si toglie.
+- Prima di partire si salvano i documenti in coda: l'host esporta ciò che è sul
+  disco.
+
+L'esito resta nella finestra: quanti file, dove, e gli avvisi dell'exporter uno
+per riga. L'export di una nota sola dal suo riquadro resta quello di sempre: il
+file arriva al centro attività, da cui lo si salva.
+
+## Il formato Markdown
+
+Il provider Markdown offre due destinazioni: `markdown.files`, un file per
+nota al suo path, e `markdown.single`, la selezione concatenata in un documento.
+L'opzione `frontmatter` (predefinita `true`) tiene o toglie i metadati.
+
+- Nella cartella esportata gli allegati viaggiano con le note, al loro path,
+  così i link relativi puntano ancora al file. Una cartella o il vault intero
+  portano ogni file che contengono; delle note scelte una per una, o da una
+  query, si portano gli allegati che citano. Con `attachments: false` restano
+  fuori, e il rapporto ne nomina ciascuno.
+- Un documento che non è Markdown (canvas, base, foglio) si copia nella
+  cartella byte per byte. Nel documento unico resta fuori, invece di diventare
+  JSON o YAML fra le note.
+- Il documento unico non può contenere allegati: ogni allegato citato è un
+  avviso nel rapporto, col documento che lo cita.
+
