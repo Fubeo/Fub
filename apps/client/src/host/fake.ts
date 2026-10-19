@@ -753,6 +753,14 @@ export function createFakeHost(options: Options = {}): FakeHost {
         return new RegExp(`^${p.glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\u0000/g, ".*").replace(/\?/g, "[^/]")}$`).test(id);
       case "file":
         return id.toLowerCase().endsWith(`.${p.extension.toLowerCase()}`);
+      case "scoped": {
+        // Le righe del sorgente; un blocco è ciò che sta fra righe vuote, una
+        // sezione ciò che sta fra due titoli.
+        const units =
+          p.scope === "line" ? text.split("\n") : p.scope === "block" ? text.split(/\n\s*\n/) : text.split(/^(?=#{1,6}\s)/m);
+        const words = p.text.text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        return words.length > 0 && units.some((unit) => words.every((word) => unit.toLowerCase().includes(word)));
+      }
       default:
         throw new Error(`host fake: non so leggere il predicato ${p.kind}`);
     }
@@ -1267,6 +1275,13 @@ export function createFakeHost(options: Options = {}): FakeHost {
         gate("viewerOpen", [url, title, policy], Promise.reject(new Error("host fake: isolated viewer is unavailable"))),
       viewerSave: (url, title, allowlist, attachmentFolder, vault) =>
         gate("viewerSave", [url, title, allowlist, attachmentFolder, vault], Promise.reject(new Error("host fake: viewer download is unavailable"))),
+      viewerControl: (action) =>
+        gate("viewerControl", [action], Promise.reject(new Error("host fake: isolated viewer is unavailable"))),
+      // Il finto non ha una finestra del visore: niente da raccontare.
+      onViewer: () => {
+        calls.push({ gate: "onViewer", args: [] });
+        return Promise.resolve(() => {});
+      },
       saveArtifact: (suggestedName, mediaType, bytes) =>
         options.saveArtifact
           ? gate("saveArtifact", [suggestedName, mediaType, bytes], options.saveArtifact(suggestedName, mediaType, bytes))
@@ -1540,6 +1555,20 @@ export function createFakeHost(options: Options = {}): FakeHost {
         calls.push({ gate: "onDocumentWindowCloseRequested", args: [] });
         windowCloseRequested.add(handler);
         return Promise.resolve(() => { windowCloseRequested.delete(handler); });
+      },
+      onPendingUris: () => {
+        calls.push({ gate: "onPendingUris", args: [] });
+        return Promise.resolve(() => {});
+      },
+      // Il finto non riceve collegamenti dal sistema: la sua coda è vuota.
+      takePendingUris: () => {
+        calls.push({ gate: "takePendingUris", args: [] });
+        return Promise.resolve({
+          notify: null,
+          effect: { kind: "custom" as const, ns: "fub.uri.pending", payload: { actions: [], refused: 0 } },
+          undo: null,
+          partial: null,
+        });
       },
       onDocumentWindowClosed: (handler) => {
         calls.push({ gate: "onDocumentWindowClosed", args: [] });

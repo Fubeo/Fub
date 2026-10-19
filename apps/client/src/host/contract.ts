@@ -39,6 +39,7 @@ import type {
   TaskStatus,
   TextField,
   TextMode,
+  TextScope,
   TextTolerance,
   ThemeEngine,
   ThemeLight,
@@ -1423,7 +1424,11 @@ export type QueryPredicate =
   | { kind: "regex"; pattern: string; fields: TextField[] }
   | { kind: "task"; status: TaskStatus }
   | { kind: "path"; glob: string }
-  | { kind: "file"; extension: string };
+  | { kind: "file"; extension: string }
+  | { kind: "scoped"; scope: TextScope; text: TextQuery };
+
+// L'unità del corpo dentro cui uno `scoped` vuole tutti i suoi termini.
+export type { TextScope } from "./enums.generated";
 
 export interface QueryLiteral {
   negated: boolean;
@@ -2154,3 +2159,15 @@ export const COMMANDS = {
   undo: "vault.undo",
   replace: "vault.replace",
 } as const;
+
+/**
+ * Che cosa succede nella finestra del visore web (`fub://viewer`), detto alla
+ * finestra principale. Rispecchia `fub_app::resources::ViewerEvent`.
+ */
+export type ViewerEvent =
+  | { kind: "navigated"; url: string }
+  | { kind: "blocked"; url: string }
+  | { kind: "closed" };
+
+/** I gesti della barra del visore (`viewer_control`). */
+export type ViewerAction = "back" | "forward" | "reload" | "close" | "focus";
