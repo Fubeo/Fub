@@ -23,6 +23,12 @@ documenti e byte. La stessa espressione vale per ricerca globale, viste,
 query salvate e ricerca incorporata: il pianificatore instrada ogni foglia al
 proprietario e ricompone l'AND/OR senza divergenze.
 
+«Vai alla nota» cerca le note per nome e per alias, perché l'indice tiene gli
+alias del frontmatter nello stesso campo del nome. Una nota trovata soltanto
+per un alias mostra l'alias, con le parole scritte segnate, e sotto «alias di»
+la nota. `Maiusc+Invio` crea la nota col nome scritto anche se qualcosa
+combacia.
+
 Le query salvate stanno in `queries.json`, nello spazio dati di `fub.queries`.
 Un file scritto da una versione più recente di Fub non si usa e non si
 riscrive; i campi che questa versione non conosce tornano su disco come erano.
@@ -101,6 +107,30 @@ tramite RunSearch la stessa ricerca che si scriverebbe nella barra
 nel documento sono opzioni di presentazione degli stessi dati, non indici
 duplicati.
 
+`tag.rename`, dalla palette, rinomina un tag e i tag sotto di lui in tutto il
+vault: nel testo e nel valore di `tags` del frontmatter, riscrivendo soltanto
+i nomi, mentre il codice e il resto del YAML restano com'erano. L'anteprima
+mostra le note che cambiano; un annulla le riporta tutte indietro. Una nota
+cambiata nel frattempo, o il cui frontmatter non si lascia riscrivere senza
+cambiarne la forma, resta com'era e il risultato la elenca fra i fallimenti.
+
+Dentro un wikilink, dopo `[[Nota#` il completamento propone i titoli di quella
+nota, e dopo `[[#` quelli della nota stessa. `[[##parole` cerca i titoli di
+tutto il vault: le note che la ricerca trova per quelle parole, di cui si
+propongono i titoli che le contengono, e la scelta scrive `Nota#Titolo`, col
+percorso quando due note hanno lo stesso nome. I blocchi (`#^`, `[[^^`) non si
+completano.
+
+`heading.rename`, dalla palette, rinomina un titolo della nota aperta e
+aggiorna i `[[nota#titolo]]` che lo nominano, nella nota stessa
+(`[[#titolo]]`) e nelle altre. Si tocca un link solo se porta a quel titolo
+e col nome nuovo smetterebbe di portarci: un link a un omonimo in
+un'altra nota, o scritto con l'id esplicito del titolo, resta com'è. Il
+comando rifiuta un titolo con formattazione nel testo, un nome che un titolo
+precedente porta già e una rinomina che sposterebbe l'indirizzo di un omonimo
+(`titolo-1`). I link Markdown con un frammento `#titolo` dopo il file non si
+riscrivono. Anteprima, CAS e annulla funzionano come per `tag.rename`.
+
 ```mermaid
 flowchart LR
     SOURCE["sorgente"] --> PARSE["link estratto"]
@@ -120,6 +150,11 @@ Nell'editor, Live o Sorgente, `Alt+Invio` apre il link su cui sta il cursore:
 un wikilink porta alla nota, alla sezione o al blocco che nomina, come
 Ctrl/Cmd+click; un indirizzo esterno si apre solo se la policy di Lettura lo
 permette. Dentro il codice il tasto non apre niente.
+
+«Copia il link a questo punto», dalla palette, mette negli appunti il link al
+titolo o al paragrafo dove sta il cursore: `[[Nota#Titolo]]`, o
+`[[Nota#^id]]` per un paragrafo, che riceve un id nuovo in coda se non ne ha
+uno. In Lettura si copia solo un id già scritto.
 
 Un merge che cestina una sorgente citata da altre note porta i loro link sulla
 destinazione, con alias e frammenti intatti. Il piano lo calcola il kernel come
