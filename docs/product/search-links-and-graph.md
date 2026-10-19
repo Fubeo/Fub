@@ -50,15 +50,26 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
   riga scritta, nello stesso blocco (paragrafo, titolo, voce, codice, tabella)
   o sotto lo stesso titolo: `line:(rosa spina)`, `block:"frase"`. Diventano
   la foglia `scoped`, che l'indice full-text valuta sui suoi candidati.
+- `due:2026-10-19`, `due:<D`, `due:<=D`, `due:>D` e `due:>=D`: le note con una
+  task aperta la cui scadenza (`📅 AAAA-MM-GG` nel suo testo, la scrittura del
+  plugin Tasks) cade quel giorno o da quel lato della data. Diventano la foglia
+  `task_due`; l'indice full-text tiene le scadenze delle task aperte (schema v8).
 
 Un recinto ```` ```query ```` in una nota porta una ricerca con la stessa
 sintassi: in Lettura mostra al suo posto le prime 50 note trovate, come link, e
 conta le altre. Il testo del documento resta il recinto.
 
+«Più contesto» mette sotto ogni occorrenza la sua riga con quella prima e
+quella dopo, lette dal sorgente della nota attorno alla posizione che l'indice
+ha dato; l'estratto del kernel resta breve e non cambia.
+
 Un risultato del pannello si trascina come una nota dell'albero: in una nota
 diventa un collegamento, sulla striscia delle schede si apre, nei segnalibri
 resta, e fuori dall'app arriva il file. Lo stesso vale per un risultato del
 cambio rapido: la modale lascia passare il rilascio e si chiude a gesto finito.
+Anche le righe del pannello dei collegamenti (entranti, uscenti e menzioni non
+collegate) si trascinano come la nota che nominano, ma fuori dall'app non
+portano il file.
 
 Un nome seguito da `:` che non è un operatore resta testo, così un orario o un
 URL non producono un errore. Un errore di sintassi porta la specie e la
@@ -123,8 +134,10 @@ Dentro un wikilink, dopo `[[Nota#` il completamento propone i titoli di quella
 nota, e dopo `[[#` quelli della nota stessa. `[[##parole` cerca i titoli di
 tutto il vault: le note che la ricerca trova per quelle parole, di cui si
 propongono i titoli che le contengono, e la scelta scrive `Nota#Titolo`, col
-percorso quando due note hanno lo stesso nome. I blocchi (`#^`, `[[^^`) non si
-completano.
+percorso quando due note hanno lo stesso nome. Dopo `[[Nota#^` e `[[#^` si
+propongono gli id dei blocchi della nota, ciascuno con l'inizio del suo testo,
+letti dalla sessione aperta se c'è, altrimenti dal file. La ricerca dei blocchi
+di tutto il vault (`[[^^`) non c'è.
 
 Il pannello Struttura mostra i titoli della nota aperta come un albero. Il
 campo in cima lo filtra: restano i titoli che contengono il testo, con i
