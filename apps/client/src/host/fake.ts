@@ -148,6 +148,8 @@ export interface Options {
   file?: Record<string, string>;
   root?: string | null;
   sessionNotice?: KernelNotice | null;
+  /// La versione che `appVersion` dichiara; di serie `0.1.0`.
+  appVersion?: string;
   view?: ViewSpec[];
   commands?: CommandSpec[];
   settings?: SettingEntry[];
@@ -944,6 +946,19 @@ export function createFakeHost(options: Options = {}): FakeHost {
         emit({ type: "document_changed", id: doc });
         return { notify: null, effect: { kind: "navigate" as const, doc }, undo: null, partial: null };
       }
+      case "note.duplicate": {
+        const from = String(args?.doc);
+        const before = docs.get(from);
+        if (!before) throw new Error(`host fake: «${from}» non esiste`);
+        const dot = from.lastIndexOf(".");
+        const stem = dot > from.lastIndexOf("/") + 1 ? from.slice(0, dot) : from;
+        const ext = stem.length === from.length ? "" : from.slice(dot);
+        let doc = `${stem} copia${ext}`;
+        for (let n = 1; docs.has(doc); n += 1) doc = `${stem} copia ${n}${ext}`;
+        docs.set(doc, { ...before });
+        emit({ type: "document_changed", id: doc });
+        return { notify: null, effect: { kind: "navigate" as const, doc }, undo: null, partial: null };
+      }
       case "note.rename": {
         const from = String(args?.doc);
         const to = String(args?.to);
@@ -1195,6 +1210,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   const module: typeof import("./ipc") = {
     api: {
       initialVault: () => gate("initialVault", [], Promise.resolve(root)),
+      appVersion: () => gate("appVersion", [], Promise.resolve(options.appVersion ?? "0.1.0")),
       sessionNotice: () =>
         gate("sessionNotice", [], Promise.resolve(options.sessionNotice ?? null)),
       // Il vault in memoria non ha cartella di configurazione, log o dialog
