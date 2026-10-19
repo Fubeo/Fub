@@ -535,6 +535,25 @@ describe("navigazione accessibile dell'esploratore", () => {
   });
 });
 
+describe("comprimi ed espandi tutto dall'albero", () => {
+  const folderItem = (path: string) =>
+    document.querySelector<HTMLElement>(`#file-list li[data-path="${path}"]`);
+  const command = async (id: string) => {
+    const registry = await import("./ui/commands");
+    return registry.allCommands().find((entry) => entry.id === id);
+  };
+
+  it("espande ogni cartella, poi le comprime tutte", async () => {
+    await start(VAULT);
+    await (await command("shell.explorer.expand_all"))!.run!();
+    await settle();
+    expect(folderItem("note")?.getAttribute("aria-expanded")).toBe("true");
+    await (await command("shell.explorer.collapse_all"))!.run!();
+    await settle();
+    expect(folderItem("note")?.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("rinomina e cestino dal registro dei comandi", () => {
   const noteItem = (path: string) =>
     document.querySelector<HTMLElement>(`#file-list li[data-path="${path}"]`);
@@ -542,6 +561,26 @@ describe("rinomina e cestino dal registro dei comandi", () => {
     const registry = await import("./ui/commands");
     return registry.allCommands().find((entry) => entry.id === id);
   };
+
+  it("con «Mostra la nota aperta» l'albero apre le cartelle della nota che si apre", async () => {
+    const autoReveal = {
+      spec: {
+        key: "files.auto-reveal",
+        label: "Mostra la nota aperta nell'esplora",
+        description: "",
+        group: "",
+        scope: "machine",
+        kind: { kind: "toggle", default: false },
+        program_writable: false,
+      },
+      value: true,
+      source: "machine",
+    } as SettingEntry;
+    await start(VAULT, [autoReveal]);
+    const { openDocument } = await import("./panels/document");
+    await openDocument("note/Riunione.md");
+    await waitFor("la cartella si apre da sé", () => noteItem("note/Riunione.md") !== null);
+  });
 
   it("da fuori dell'albero rinomina la nota attiva, portandola in vista", async () => {
     await start(VAULT);
@@ -1226,11 +1265,25 @@ describe("una sessione e le sue superfici", () => {
     expect(texts[0]).toContain(" [dopo il rimonto]");
   });
 
+  it("«Apri a lato» dal menu della riga apre la nota in un secondo riquadro", async () => {
+    await start(VAULT);
+    await contextMenu(row("Benvenuto"), "Apri a lato");
+    await waitFor("il secondo riquadro si apre", () => editorViews().length === 2);
+  });
+
   it("«Duplica» dal menu della riga crea la copia accanto all'originale e la apre", async () => {
     await start(VAULT);
     await contextMenu(row("Benvenuto"), "Duplica");
     await waitFor("la copia compare nell'albero", () => !!row("Benvenuto copia"));
     expect(row("Benvenuto")).toBeTruthy();
+  });
+
+  it("«Aggiungi ai segnalibri» dal menu della riga salva la nota tra i segnalibri", async () => {
+    await start(VAULT);
+    await contextMenu(row("Benvenuto"), "Aggiungi ai segnalibri");
+    const { listBookmarks } = await import("./state/bookmarks");
+    await waitFor("il segnalibro è salvato", () =>
+      listBookmarks().some((b) => b.target.k === "doc" && b.title.includes("Benvenuto")));
   });
 
   it("la rinomina non stacca le superfici: due riquadri restano una sessione", async () => {
@@ -2267,6 +2320,28 @@ describe("spostare un file col testo non ancora sul disco", () => {
 });
 
 describe("cerca", () => {
+  it("ordina per nome e comprime i risultati, dal pannello", async () => {
+    await start(VAULT);
+    const field = document.querySelector<HTMLInputElement>("#search-input")!;
+    field.value = "e";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor("i risultati arrivano", () => document.querySelectorAll("#search-results li > button.search-result").length > 1);
+    const order = document.querySelector<HTMLSelectElement>("#search-results select")!;
+    order.value = "name-desc";
+    order.dispatchEvent(new Event("change", { bubbles: true }));
+    const titles = () =>
+      [...document.querySelectorAll<HTMLElement>("#search-results .hit-path")].map((e) => e.textContent ?? "");
+    await waitFor("l'ordine cambia", () => {
+      const list = titles();
+      return list.length > 1 && list[0] !== [...list].sort((x, y) => x.localeCompare(y, "it", { numeric: true }))[0];
+    });
+    expect(titles()).toEqual([...titles()].sort((x, y) => y.localeCompare(x, "it", { numeric: true })));
+    const collapse = [...document.querySelectorAll<HTMLButtonElement>("#search-results .search-tools button")]
+      .find((b) => b.getAttribute("aria-pressed") === "false")!;
+    collapse.click();
+    expect(document.querySelectorAll("#search-results .hit-snippet").length).toBe(0);
+  });
+
   it("la casella trova, e il risultato apre il documento", async () => {
     const host = await start(VAULT);
     const field = document.querySelector<HTMLInputElement>("#search-input");

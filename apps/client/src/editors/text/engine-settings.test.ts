@@ -1,11 +1,22 @@
 // @vitest-environment happy-dom
+import { smartLists } from "./smart-lists";
+import { pasteHtml } from "./paste-html";
 import { describe, expect, it, vi } from "vitest";
 import { getCM } from "@replit/codemirror-vim";
 import { EditorView } from "@codemirror/view";
 import type { SettingEntry } from "../../host/contract";
 import { settings } from "../../host/query";
 import { forwardNotice } from "../../state/kernel";
-import { createTextEngine, EDITOR_SPELLCHECK_KEY, EDITOR_VIM_KEY } from "./engine";
+import {
+  createTextEngine,
+  EDITOR_CLOSE_BRACKETS_KEY,
+  EDITOR_FOLD_GUTTER_KEY,
+  EDITOR_SMART_LISTS_KEY,
+  EDITOR_INDENT_GUIDES_KEY,
+  EDITOR_PASTE_HTML_KEY,
+  EDITOR_SPELLCHECK_KEY,
+  EDITOR_VIM_KEY,
+} from "./engine";
 
 vi.mock("../../host/query", () => ({ settings: vi.fn() }));
 
@@ -73,5 +84,81 @@ describe("text input settings", () => {
     cell.destroy();
     document_.remove();
     field.remove();
+  });
+
+  it("il margine di piegatura e la chiusura delle parentesi si spengono dalla stessa vista", async () => {
+    const read = vi.mocked(settings);
+    read.mockReset();
+    read.mockResolvedValue([]);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const engine = createTextEngine(host, { onChange: () => {}, onSelectionChange: () => {} });
+    const view = EditorView.findFromDOM(host)!;
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(host.querySelector(".cm-foldGutter")).not.toBeNull();
+    const typeBracket = () => {
+      view.dispatch({ selection: { anchor: 0 } });
+      const handled = view.state.facet(EditorView.inputHandler).some((h) => h(view, 0, 0, "(", () => view.state.update({ changes: { from: 0, insert: "(" } })));
+      return { handled, text: view.state.doc.toString() };
+    };
+    expect(typeBracket().handled).toBe(true);
+    read.mockResolvedValue([entry(EDITOR_FOLD_GUTTER_KEY, false), entry(EDITOR_CLOSE_BRACKETS_KEY, false)]);
+    forwardNotice({
+      event: { type: "setting_changed", key: EDITOR_FOLD_GUTTER_KEY, scope: "machine" },
+      origin: { actor: { kind: "user" }, batch: null },
+    });
+    await vi.waitFor(() => expect(host.querySelector(".cm-foldGutter")).toBeNull());
+    expect(view.state.facet(EditorView.inputHandler).some((h) => h(view, 0, 0, "(", () => view.state.update({}))))
+      .toBe(false);
+    engine.destroy();
+    host.remove();
+  });
+
+  it("gli elenchi intelligenti seguono l'impostazione", async () => {
+    const read = vi.mocked(settings);
+    read.mockReset();
+    read.mockResolvedValue([]);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const engine = createTextEngine(host, { onChange: () => {}, onSelectionChange: () => {} });
+    const view = EditorView.findFromDOM(host)!;
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(view.state.facet(smartLists)).toBe(true);
+    read.mockResolvedValue([entry(EDITOR_SMART_LISTS_KEY, false)]);
+    forwardNotice({
+      event: { type: "setting_changed", key: EDITOR_SMART_LISTS_KEY, scope: "machine" },
+      origin: { actor: { kind: "user" }, batch: null },
+    });
+    await vi.waitFor(() => expect(view.state.facet(smartLists)).toBe(false));
+    expect(view.state.facet(pasteHtml)).toBe(true);
+    read.mockResolvedValue([entry(EDITOR_PASTE_HTML_KEY, false)]);
+    forwardNotice({
+      event: { type: "setting_changed", key: EDITOR_PASTE_HTML_KEY, scope: "machine" },
+      origin: { actor: { kind: "user" }, batch: null },
+    });
+    await vi.waitFor(() => expect(view.state.facet(pasteHtml)).toBe(false));
+    engine.destroy();
+    host.remove();
+  });
+
+  it("le guide di rientro si accendono dall'impostazione e disegnano un fondo sulle righe rientrate", async () => {
+    const read = vi.mocked(settings);
+    read.mockReset();
+    read.mockResolvedValue([]);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const engine = createTextEngine(host, { onChange: () => {}, onSelectionChange: () => {} });
+    engine.setDoc("- uno\n    - due\n");
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    const guided = () => host.querySelectorAll<HTMLElement>(".cm-line[style*='repeating-linear-gradient']").length;
+    expect(guided()).toBe(0);
+    read.mockResolvedValue([entry(EDITOR_INDENT_GUIDES_KEY, true)]);
+    forwardNotice({
+      event: { type: "setting_changed", key: EDITOR_INDENT_GUIDES_KEY, scope: "machine" },
+      origin: { actor: { kind: "user" }, batch: null },
+    });
+    await vi.waitFor(() => expect(guided()).toBe(1));
+    engine.destroy();
+    host.remove();
   });
 });

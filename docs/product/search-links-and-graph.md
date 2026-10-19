@@ -38,12 +38,16 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
   `[chiave:>v]`, `[chiave:<v]`, con valori numerici, booleani o date ISO
   confrontati per specie;
 - gli operatori `tag:`, `path:`, `folder:`, `file:`, `content:`, `heading:`,
-  `ext:`, `task:todo`, `task:done` e `match-case:`, con valore anche fra
+  `ext:`, `task:todo`, `task:done` e `match-case:` e `ignore-case:` (quest’ultimo vince sull’opzione «maiuscole» della barra), con valore anche fra
   virgolette;
 - `line:`, `block:` e `section:`, che vogliono tutte le parole nella stessa
   riga scritta, nello stesso blocco (paragrafo, titolo, voce, codice, tabella)
   o sotto lo stesso titolo: `line:(rosa spina)`, `block:"frase"`. Diventano
   la foglia `scoped`, che l'indice full-text valuta sui suoi candidati.
+
+Un recinto ```` ```query ```` in una nota porta una ricerca con la stessa
+sintassi: in Lettura mostra al suo posto le prime 50 note trovate, come link, e
+conta le altre. Il testo del documento resta il recinto.
 
 Un nome seguito da `:` che non è un operatore resta testo, così un orario o un
 URL non producono un errore. Un errore di sintassi porta la specie e la
@@ -111,6 +115,11 @@ collegata in una scheda di sola lettura; in Live serve Ctrl/Cmd, per non
 disturbare chi scrive. La scheda legge dal canale dati come gli embed, non apre
 sessioni né buffer, e si chiude uscendo dal link e dalla scheda o con Esc. Un
 link che non si risolve non apre niente.
+
+Nell'editor, Live o Sorgente, `Alt+Invio` apre il link su cui sta il cursore:
+un wikilink porta alla nota, alla sezione o al blocco che nomina, come
+Ctrl/Cmd+click; un indirizzo esterno si apre solo se la policy di Lettura lo
+permette. Dentro il codice il tasto non apre niente.
 
 Un merge che cestina una sorgente citata da altre note porta i loro link sulla
 destinazione, con alias e frammenti intatti. Il piano lo calcola il kernel come

@@ -163,6 +163,12 @@ pub const EDITOR_SPELLCHECK: &str = "editor.spellcheck";
 pub const EDITOR_VIM: &str = "editor.vim";
 pub const EDITOR_LINE_NUMBERS: &str = "editor.line-numbers";
 pub const EDITOR_LINE_WRAP: &str = "editor.line-wrap";
+pub const EDITOR_CLOSE_BRACKETS: &str = "editor.close-brackets";
+pub const EDITOR_FOLD_GUTTER: &str = "editor.fold-gutter";
+pub const EDITOR_SMART_LISTS: &str = "editor.smart-lists";
+pub const EDITOR_PASTE_HTML: &str = "editor.paste-html";
+pub const EDITOR_INDENT_GUIDES: &str = "editor.indent-guides";
+pub const EDITOR_STRICT_LINE_BREAKS: &str = "editor.strict-line-breaks";
 /// Cosa inserisce Tab e con cosa si rientrano gli elenchi: `tab`, `2` o `4`
 /// spazi. Il default è quello che CodeMirror usava prima che fosse una scelta.
 pub const EDITOR_INDENT: &str = "editor.indent";
@@ -207,6 +213,8 @@ pub const DEFAULT_NEW_NOTE_EXTENSION: &str = "md";
 /// operativo tramite `trash.os`, che ripiega sull'interno se il sistema non ne
 /// offre uno. È del vault, come le altre scelte sui suoi file.
 pub const FILES_TRASH: &str = "files.trash";
+/// L'esplora segue la nota aperta: ne apre le cartelle e la porta in vista.
+pub const FILES_AUTO_REVEAL: &str = "files.auto-reveal";
 pub const FILES_TRASH_VAULT: &str = "vault";
 pub const FILES_TRASH_SYSTEM: &str = "system";
 
@@ -317,6 +325,12 @@ pub fn core_settings() -> Vec<SettingSpec> {
         .describing(Text::key(C_FILES_TRASH_DESC))
         .grouped(Text::key(C_GROUP_FILES)),
     );
+    settings.push(
+        SettingSpec::toggle(FILES_AUTO_REVEAL, Text::key(C_FILES_AUTO_REVEAL), false)
+            .describing(Text::key(C_FILES_AUTO_REVEAL_DESC))
+            .grouped(Text::key(C_GROUP_FILES))
+            .for_machine(),
+    );
     // **Non** `program_writable`, ed è la riga che conta: un componente che
     // potesse spegnere gli altri sarebbe un componente con potere di veto su
     // tutto ciò che gli sta accanto — compreso ciò che lo controlla. Chi
@@ -416,6 +430,42 @@ fn editor_settings() -> Vec<SettingSpec> {
                 EDITOR_LINE_NUMBERS,
                 C_EDITOR_LINE_NUMBERS,
                 C_EDITOR_LINE_NUMBERS_DESC,
+                true,
+            ),
+            (
+                EDITOR_CLOSE_BRACKETS,
+                C_EDITOR_CLOSE_BRACKETS,
+                C_EDITOR_CLOSE_BRACKETS_DESC,
+                true,
+            ),
+            (
+                EDITOR_FOLD_GUTTER,
+                C_EDITOR_FOLD_GUTTER,
+                C_EDITOR_FOLD_GUTTER_DESC,
+                true,
+            ),
+            (
+                EDITOR_SMART_LISTS,
+                C_EDITOR_SMART_LISTS,
+                C_EDITOR_SMART_LISTS_DESC,
+                true,
+            ),
+            (
+                EDITOR_STRICT_LINE_BREAKS,
+                C_EDITOR_STRICT_LINE_BREAKS,
+                C_EDITOR_STRICT_LINE_BREAKS_DESC,
+                true,
+            ),
+            (
+                EDITOR_INDENT_GUIDES,
+                C_EDITOR_INDENT_GUIDES,
+                C_EDITOR_INDENT_GUIDES_DESC,
+                false,
+            ),
+            (
+                EDITOR_PASTE_HTML,
+                C_EDITOR_PASTE_HTML,
+                C_EDITOR_PASTE_HTML_DESC,
                 true,
             ),
         ]
@@ -921,6 +971,8 @@ const C_NEW_NOTE_EXTENSION: &str = "core.new_note_extension";
 const C_NEW_NOTE_EXTENSION_DESC: &str = "core.new_note_extension.desc";
 const C_FILES_TRASH: &str = "core.files_trash";
 const C_FILES_TRASH_DESC: &str = "core.files_trash.desc";
+const C_FILES_AUTO_REVEAL: &str = "core.files_auto_reveal";
+const C_FILES_AUTO_REVEAL_DESC: &str = "core.files_auto_reveal.desc";
 const C_FILES_TRASH_VAULT: &str = "core.files_trash.vault";
 const C_FILES_TRASH_SYSTEM: &str = "core.files_trash.system";
 
@@ -932,6 +984,18 @@ const C_EDITOR_VIM: &str = "core.editor.vim";
 const C_EDITOR_VIM_DESC: &str = "core.editor.vim.desc";
 const C_EDITOR_LINE_NUMBERS: &str = "core.editor.line_numbers";
 const C_EDITOR_LINE_NUMBERS_DESC: &str = "core.editor.line_numbers.desc";
+const C_EDITOR_CLOSE_BRACKETS: &str = "core.editor.close_brackets";
+const C_EDITOR_CLOSE_BRACKETS_DESC: &str = "core.editor.close_brackets.desc";
+const C_EDITOR_FOLD_GUTTER: &str = "core.editor.fold_gutter";
+const C_EDITOR_FOLD_GUTTER_DESC: &str = "core.editor.fold_gutter.desc";
+const C_EDITOR_SMART_LISTS: &str = "core.editor.smart_lists";
+const C_EDITOR_SMART_LISTS_DESC: &str = "core.editor.smart_lists.desc";
+const C_EDITOR_STRICT_LINE_BREAKS: &str = "core.editor.strict_line_breaks";
+const C_EDITOR_STRICT_LINE_BREAKS_DESC: &str = "core.editor.strict_line_breaks.desc";
+const C_EDITOR_INDENT_GUIDES: &str = "core.editor.indent_guides";
+const C_EDITOR_INDENT_GUIDES_DESC: &str = "core.editor.indent_guides.desc";
+const C_EDITOR_PASTE_HTML: &str = "core.editor.paste_html";
+const C_EDITOR_PASTE_HTML_DESC: &str = "core.editor.paste_html.desc";
 const C_EDITOR_LINE_WRAP: &str = "core.editor.line_wrap";
 const C_EDITOR_LINE_WRAP_DESC: &str = "core.editor.line_wrap.desc";
 const C_EDITOR_INDENT: &str = "core.editor.indent";
@@ -1312,6 +1376,11 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             C_FILES_TRASH_DESC,
             "Dove finisce una nota cancellata: il cestino del vault o quello del sistema. Se il sistema non ne ha uno, si usa il cestino del vault.",
         )
+        .with(C_FILES_AUTO_REVEAL, "Mostra la nota aperta nell'esplora")
+        .with(
+            C_FILES_AUTO_REVEAL_DESC,
+            "Cambiando nota, l'esplora apre le cartelle che la contengono e la porta in vista.",
+        )
         .with(C_FILES_TRASH_VAULT, "Cestino del vault")
         .with(C_FILES_TRASH_SYSTEM, "Cestino del sistema")
         .with(C_GROUP_APPEARANCE, "Aspetto")
@@ -1348,6 +1417,18 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_VIM_DESC, "Usa i comandi Vim nel motore testuale; spenta per impostazione predefinita.")
         .with(C_EDITOR_LINE_NUMBERS, "Numeri di riga")
         .with(C_EDITOR_LINE_NUMBERS_DESC, "Mostra i numeri di riga in modalità Sorgente.")
+        .with(C_EDITOR_CLOSE_BRACKETS, "Chiusura automatica di parentesi")
+        .with(C_EDITOR_CLOSE_BRACKETS_DESC, "Scrivendo una parentesi, una virgoletta o un simbolo di apertura, chiude da sé la coppia.")
+        .with(C_EDITOR_FOLD_GUTTER, "Margine di piegatura")
+        .with(C_EDITOR_FOLD_GUTTER_DESC, "Mostra nel margine le frecce per piegare titoli e blocchi.")
+        .with(C_EDITOR_SMART_LISTS, "Elenchi intelligenti")
+        .with(C_EDITOR_SMART_LISTS_DESC, "Invio continua la voce dell'elenco e su una voce vuota chiude l'elenco. Spenti, Invio va a capo e basta.")
+        .with(C_EDITOR_STRICT_LINE_BREAKS, "Interruzioni di riga rigorose")
+        .with(C_EDITOR_STRICT_LINE_BREAKS_DESC, "Acceso, una riga a capo singola in Lettura si unisce alla riga prima, come in CommonMark. Spento, resta un'interruzione.")
+        .with(C_EDITOR_INDENT_GUIDES, "Guide di rientro")
+        .with(C_EDITOR_INDENT_GUIDES_DESC, "Disegna una riga verticale per ogni livello di rientro. Funziona in modalità Sorgente.")
+        .with(C_EDITOR_PASTE_HTML, "Converti l'HTML incollato")
+        .with(C_EDITOR_PASTE_HTML_DESC, "Incollando testo formattato da un'altra app, lo trasforma in Markdown. Spento, incolla il testo semplice.")
         .with(C_EDITOR_LINE_WRAP, "A capo automatico")
         .with(C_EDITOR_LINE_WRAP_DESC, "Manda a capo le righe lunghe invece di farle scorrere in orizzontale.")
         .with(C_EDITOR_INDENT, "Rientro")
@@ -1730,6 +1811,11 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             C_FILES_TRASH_DESC,
             "Where a deleted note goes: the vault trash or the system trash. If the system has none, the vault trash is used.",
         )
+        .with(C_FILES_AUTO_REVEAL, "Reveal the open note in the explorer")
+        .with(
+            C_FILES_AUTO_REVEAL_DESC,
+            "When you switch notes, the explorer opens the folders that contain it and scrolls it into view.",
+        )
         .with(C_FILES_TRASH_VAULT, "Vault trash")
         .with(C_FILES_TRASH_SYSTEM, "System trash")
         .with(C_GROUP_APPEARANCE, "Appearance")
@@ -1740,6 +1826,18 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_VIM_DESC, "Use Vim commands in text editors; off by default.")
         .with(C_EDITOR_LINE_NUMBERS, "Line numbers")
         .with(C_EDITOR_LINE_NUMBERS_DESC, "Show line numbers in Source mode.")
+        .with(C_EDITOR_CLOSE_BRACKETS, "Auto-close brackets")
+        .with(C_EDITOR_CLOSE_BRACKETS_DESC, "Typing an opening bracket, quote or symbol closes the pair for you.")
+        .with(C_EDITOR_FOLD_GUTTER, "Fold gutter")
+        .with(C_EDITOR_FOLD_GUTTER_DESC, "Shows the arrows in the margin to fold headings and blocks.")
+        .with(C_EDITOR_SMART_LISTS, "Smart lists")
+        .with(C_EDITOR_SMART_LISTS_DESC, "Enter continues the list item and ends the list on an empty item. Off, Enter just starts a new line.")
+        .with(C_EDITOR_STRICT_LINE_BREAKS, "Strict line breaks")
+        .with(C_EDITOR_STRICT_LINE_BREAKS_DESC, "On, a single newline in Reading joins the previous line, as in CommonMark. Off, it stays a line break.")
+        .with(C_EDITOR_INDENT_GUIDES, "Indentation guides")
+        .with(C_EDITOR_INDENT_GUIDES_DESC, "Draws a vertical line for each indentation level. Works in Source mode.")
+        .with(C_EDITOR_PASTE_HTML, "Convert pasted HTML")
+        .with(C_EDITOR_PASTE_HTML_DESC, "Pasting formatted text from another app turns it into Markdown. Off, it pastes plain text.")
         .with(C_EDITOR_LINE_WRAP, "Wrap lines")
         .with(C_EDITOR_LINE_WRAP_DESC, "Wrap long lines instead of scrolling horizontally.")
         .with(C_EDITOR_INDENT, "Indentation")

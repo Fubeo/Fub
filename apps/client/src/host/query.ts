@@ -402,6 +402,14 @@ export async function vaultEntries(
   return runQuery(query);
 }
 
+/// Ultima modifica (ms unix) di ogni voce del vault, per id: serve a ordinare
+/// risultati che portano solo il nome. Una domanda sola a tutto il vault, quindi
+/// si chiede soltanto quando l'ordine per data è davvero scelto.
+export async function entryTimes(): Promise<Record<string, number>> {
+  const page = await vaultEntries(WITHOUT_PAGE);
+  return Object.fromEntries(page.items.map((e) => [e.id, e.mtime]));
+}
+
 /// Le cartelle (§14.3), in ordine di path.
 ///
 /// `under` assente = ogni cartella del vault, a ogni profondità: è l'elenco da
@@ -441,6 +449,8 @@ export interface FolderContent {
   files: string[];
   otherFolders: number;
   otherNote: number;
+  /// Ultima modifica (ms unix) di ogni voce diretta, per l'ordine per data.
+  mtimes: Record<string, number>;
 }
 
 /// Un livello dell'albero: sottocartelle e **ogni** voce dell'anagrafe, note,
@@ -461,6 +471,7 @@ export async function folderContent(
     files: entries.items.filter((e) => e.kind !== "document").map((e) => e.id),
     otherFolders: Math.max(0, folders.total - folders.offset - folders.items.length),
     otherNote: Math.max(0, entries.total - entries.offset - entries.items.length),
+    mtimes: Object.fromEntries(entries.items.map((e) => [e.id, e.mtime])),
   };
 }
 
