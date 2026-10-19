@@ -204,6 +204,26 @@ filtro li aggiunge come nodi con i loro archi. Quale nodo è un documento lo
 dice il registro dei formati. Posizione e animazione restano stato della
 shell, in memoria e mai nel vault.
 
+Due altri filtri, spenti di default, aggiungono nodi che non sono file:
+
+- **Tag** aggiunge un nodo `#nome` per ogni tag delle note mostrate, con un
+  arco da ogni nota che lo porta; il click cerca il tag;
+- **Note mancanti** aggiunge un nodo per ogni destinazione di un link rotto,
+  presa dal controllo di salute del vault, con l'arco dalla nota che la scrive.
+  Il nodo è in trasparenza, e il click crea la nota come farebbe il suo
+  wikilink. Un allegato mancante segue il filtro degli allegati.
+
+Spento, il grafo mostra solo i file che esistono. Una nota collegata solo a un
+tag non conta come orfana, e tag e note mancanti non hanno gruppo di cartella.
+
+Il campo **Filtro** della barra accetta la sintassi della barra di ricerca:
+restano le note che la ricerca trova, gli allegati collegati a loro e il seme
+della vista locale. Un filtro che non si legge, o che l'indice non sa servire,
+lascia il grafo intero e si scrive in rosso. Con **Colori per → Ricerca** ogni
+ricerca del campo **Gruppi**, separate da `;`, è un gruppo: una nota prende il
+colore della prima che la trova, e la legenda le nomina. Filtro e ricerche dei
+gruppi sono stato della vista, come gli altri filtri.
+
 Il grafo non ha un posto riservato nella shell. Si apre con il comando
 `graph.open` che il componente dichiara (`Mod-Shift-g`), dalla palette, dal menu
 Vista o dalla rail, che mostrano ogni view principale apribile senza argomenti.
@@ -292,6 +312,15 @@ scritta. Il quartiere del nodo a fuoco si accende e si spegne in dissolvenza,
 senza transizione col moto ridotto. La scia del movimento è un'opzione spenta
 di default e sbiadisce verso il trasparente, senza coprire la griglia.
 
+La sezione Vista del pannello regola anche la resa degli archi e dei nodi. Le
+**Frecce** in punta agli archi indicano la nota a cui il link porta, e si
+possono spegnere. **Dimensione nodi** moltiplica il raggio da metà a due volte e
+mezza: cambiano il disegno, il bordo da cui partono etichette e frecce e la zona
+che risponde al puntatore, non il layout. **Spessore archi** moltiplica il tratto
+da metà a tre volte. **Densità etichette** sposta la soglia di grado oltre la
+quale i nomi compaiono. «Reimposta» riporta anche queste opzioni ai valori
+predefiniti.
+
 Il loop segue il refresh dello schermo, qualunque sia: il passo della fisica è
 il tempo reale fra due fotogrammi, e la scia sbiadisce a tempo, non a
 fotogrammi. Col moto ridotto il passo è invece quello nominale (1/60 s): conta
@@ -305,6 +334,25 @@ dopo cinque secondi di fotogrammi di nuovo nel budget.
 La modularizzazione del renderer è tracciata nell'issue
 [#12](https://github.com/Fubeo/Fub/issues/12). La prova di scala e durata è
 nell'issue [#6](https://github.com/Fubeo/Fub/issues/6).
+
+## Proprietà nella nota
+
+L'impostazione di macchina `editor.properties` sceglie come Live mostra il
+frontmatter in cima alla nota: **YAML** (il default) lo lascia testo,
+**Visibili** lo fa una tabella chiave–valore, **Nascoste** una riga sola col
+numero delle proprietà. La tabella è una lettura: una lista diventa `a, b`, un
+testo su più righe una riga; il valore resta quello del file. Un clic su una
+proprietà, o un cursore che entra nel frontmatter, riapre lo YAML su quella
+riga; Sorgente mostra sempre lo YAML. Con il frontmatter chiuso, ciò che si
+scrive all'inizio del documento finisce sotto la chiusura, non sopra `---`.
+
+Mod+; apre una riga vuota per una proprietà nuova prima della chiusura, o crea
+il frontmatter in cima se non c'è. Alt+↑ e Alt+↓ sulla riga di una chiave
+spostano la proprietà intera, con le righe rientrate della sua lista; ai bordi
+del frontmatter il tasto resta fermo, e fuori da una riga di chiave sposta le
+righe come altrove. I tre gesti sono anche comandi della palette e voci del
+menu dei blocchi nella barra di formattazione. Il pannello Proprietà
+dell'ispettore resta il modo strutturato di scrivere valori tipizzati.
 
 ## Comportamenti da non confondere
 
