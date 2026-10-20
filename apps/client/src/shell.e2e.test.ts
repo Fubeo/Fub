@@ -533,6 +533,64 @@ describe("navigazione accessibile dell'esploratore", () => {
     ).toBe("true");
     expect(document.activeElement).toBe(focused);
   });
+
+  it("una cartella del percorso nella testata si apre nell'esplora; il nome resta il titolo", async () => {
+    await start(VAULT);
+    const noteItem = () =>
+      document.querySelector<HTMLElement>('#file-list li[data-path="note/Riunione.md"]');
+    const chevron = () =>
+      document.querySelector<HTMLButtonElement>('#file-list li[data-path="note"] > .tree-row > .chevron')!;
+    chevron().click();
+    await waitFor("la cartella si apre", () => !!noteItem());
+    noteItem()!.querySelector<HTMLElement>(".tree-row")!.click();
+    await waitFor("la nota si apre", () => textToVideo().includes("riunione"));
+    chevron().click();
+    await waitFor("la cartella si richiude", () => !noteItem());
+
+    const crumb = document.querySelector<HTMLElement>(".pane.focus .pane-toolbar > .muted")!;
+    expect(crumb.textContent).toBe("note/Riunione.md");
+    const folder = crumb.querySelector<HTMLElement>("[data-folder]")!;
+    expect(folder.dataset.folder).toBe("note");
+    expect(folder.textContent).toBe("note");
+    // Due colpi sulla cartella non aprono il campo della rinomina.
+    folder.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    folder.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, detail: 2 }));
+    await waitFor("la cartella si apre dall'intestazione", () => !!noteItem());
+    expect(
+      document.querySelector('#file-list li[data-path="note"]')?.getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(document.querySelector(".sheet-title-edit")).toBeNull();
+  });
+});
+
+describe("filtra l'esplora per percorso", () => {
+  it("le voci col percorso giusto prendono il posto dell'albero; una cartella si apre nell'albero", async () => {
+    await start(VAULT);
+    const registry = await import("./ui/commands");
+    const command = registry.allCommands().find((entry) => entry.id === "shell.explorer.filter");
+    expect(command?.binding).toBeNull();
+    await command!.run!();
+    const input = document.querySelector<HTMLInputElement>(".explorer-filter input")!;
+    expect(document.activeElement).toBe(input);
+    const rows = () => [...document.querySelectorAll<HTMLElement>("#files-panel .search-results .search-result")];
+    input.value = "note riun";
+    input.dispatchEvent(new Event("input"));
+    await waitFor("l'elenco filtrato", () => rows().length > 0);
+    expect(rows().map((row) => row.dataset.path)).toEqual(["note/Riunione.md"]);
+    expect(document.querySelector<HTMLElement>("#file-list")!.hidden).toBe(true);
+    rows()[0].click();
+    await waitFor("la nota si apre", () => textToVideo().includes("riunione"));
+
+    input.value = "note -riunione";
+    input.dispatchEvent(new Event("input"));
+    await waitFor("l'elenco cambia", () => rows()[0]?.dataset.path === "note");
+    expect(rows().map((row) => row.dataset.path)).not.toContain("note/Riunione.md");
+    rows()[0].click();
+    await waitFor("l'albero torna", () => !document.querySelector<HTMLElement>("#file-list")!.hidden);
+    await settle();
+    expect(document.querySelector('#file-list li[data-path="note"]')?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector<HTMLElement>(".explorer-filter")!.hidden).toBe(true);
+  });
 });
 
 describe("mostra la cartella degli allegati", () => {
@@ -639,6 +697,43 @@ describe("rinomina e cestino dal registro dei comandi", () => {
     const { openDocument } = await import("./panels/document");
     await openDocument("note/Riunione.md");
     await waitFor("la cartella si apre da sé", () => noteItem("note/Riunione.md") !== null);
+  });
+
+  it("cestinare una cartella chiede, finché «Conferma prima di cestinare» non è spenta", async () => {
+    const press = () => {
+      const folder = noteItem("note")!;
+      folder.focus();
+      const canc = new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true });
+      folder.dispatchEvent(canc);
+      expect(canc.defaultPrevented).toBe(true);
+    };
+    let host = await start(VAULT);
+    let asked = box.asked;
+    box.confirm = false;
+    press();
+    await waitFor("la domanda arriva", () => box.asked === asked + 1);
+    await settle();
+    expect(host.atGate("invokeCommand").some((call) => call.args[0] === "folder.trash")).toBe(false);
+
+    const noConfirm = {
+      spec: {
+        key: "files.confirm-trash",
+        label: "Conferma prima di cestinare una cartella",
+        description: "",
+        group: "",
+        scope: "vault",
+        kind: { kind: "toggle", default: true },
+        program_writable: false,
+      },
+      value: false,
+      source: "vault",
+    } as SettingEntry;
+    host = await start(VAULT, [noConfirm]);
+    asked = box.asked;
+    press();
+    await waitFor("la cartella va nel cestino", () =>
+      host.atGate("invokeCommand").some((call) => call.args[0] === "folder.trash"));
+    expect(box.asked).toBe(asked);
   });
 
   it("da fuori dell'albero rinomina la nota attiva, portandola in vista", async () => {
@@ -1624,6 +1719,35 @@ describe("trascinare nell'albero e da e verso gli altri programmi", () => {
     expect(drop.defaultPrevented).toBe(true);
     await waitFor("il rimando è nel testo", () => editorTexts().some((text) => text.includes("img/foto.png")));
     expect(editorTexts().join("\n")).not.toContain("/vault/");
+  });
+
+  it("con i link Markdown una nota lasciata in una nota diventa un link col percorso relativo", async () => {
+    const style = {
+      spec: {
+        key: "files.link-style",
+        label: "Nuovi link",
+        description: "",
+        group: "",
+        scope: "vault",
+        kind: { kind: "choice", default: "wiki", options: [{ value: "wiki", label: "Wikilink" }, { value: "markdown", label: "Link Markdown" }] },
+        program_writable: false,
+      },
+      value: "markdown",
+      source: "vault",
+    } as SettingEntry;
+    await start(VAULT, [style]);
+    row("note")!.click();
+    await waitFor("la cartella si apre", () => !!row("note/Spesa.md"));
+    const offered = new Map<string, string>();
+    row("note/Spesa.md")!.dispatchEvent(dragEvent("dragstart", { set: offered }));
+    const entries = offered.get("application/x-fub-entries")!;
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", {
+      value: { types: ["application/x-fub-entries"], files: [], getData: (kind: string) => (kind === "application/x-fub-entries" ? entries : "") },
+    });
+    document.querySelector(".cm-content")!.dispatchEvent(drop);
+    await waitFor("il link è nel testo", () => editorTexts().some((text) => text.includes("[Spesa](note/Spesa.md)")));
+    expect(editorTexts().join("\n")).not.toContain("[[");
   });
 
   it("un collegamento web lasciato in una nota diventa un link, il resto un allegato", async () => {

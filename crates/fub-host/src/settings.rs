@@ -135,6 +135,10 @@ pub const APPEARANCE_BODY: &str = "appearance.body";
 pub const APPEARANCE_LINE_HEIGHT: &str = "appearance.line-height";
 pub const APPEARANCE_MEASURE: &str = "appearance.measure";
 pub const APPEARANCE_FONT: &str = "appearance.font";
+/// Il carattere dell'interfaccia (barre, cassetti, menu): il token `font-ui`.
+pub const APPEARANCE_FONT_UI: &str = "appearance.font-ui";
+/// Il carattere a spaziatura fissa (codice, sorgente): il token `font-mono`.
+pub const APPEARANCE_FONT_MONO: &str = "appearance.font-mono";
 pub const APPEARANCE_ACCENT: &str = "appearance.accent";
 pub const APPEARANCE_ZOOM: &str = "appearance.zoom";
 pub const APPEARANCE_CSS_SNIPPETS: &str = "appearance.css-snippets";
@@ -222,12 +226,32 @@ pub const FILES_TRASH: &str = "files.trash";
 /// L'esplora segue la nota aperta: ne apre le cartelle e la porta in vista.
 pub const FILES_AUTO_REVEAL: &str = "files.auto-reveal";
 pub const FILES_TRASH_VAULT: &str = "vault";
+/// Chiedere prima di cestinare una cartella con tutto ciò che contiene. Spenta,
+/// la cartella va nel cestino subito, e l'«Annulla» dell'avviso la riporta.
+pub const FILES_CONFIRM_TRASH: &str = "files.confirm-trash";
+/// Come nasce un link a una nota trascinata o copiata: wikilink (`[[Nota]]`)
+/// o link Markdown (`[Nota](Nota.md)`), che leggono anche gli altri programmi.
+pub const FILES_LINK_STYLE: &str = "files.link-style";
+pub const FILES_LINK_WIKI: &str = "wiki";
+pub const FILES_LINK_MARKDOWN: &str = "markdown";
+/// Quale percorso porta il nuovo link: il nome più corto che il vault
+/// risolve, il percorso relativo alla nota o quello dalla radice del vault.
+/// Un link Markdown è sempre un percorso, quindi «più corto» lo scrive
+/// relativo; un wikilink non ha forma relativa, quindi «relativo» lo scrive
+/// dalla radice.
+pub const FILES_LINK_FORMAT: &str = "files.link-format";
+pub const FILES_LINK_SHORTEST: &str = "shortest";
+pub const FILES_LINK_RELATIVE: &str = "relative";
+pub const FILES_LINK_ABSOLUTE: &str = "absolute";
 pub const FILES_TRASH_SYSTEM: &str = "system";
 /// Che cosa si apre all'avvio dell'app, sopra la sessione ripristinata: niente
-/// (`""`), la nota del giorno o una nota nuova.
+/// (`""`), la nota del giorno, una nota nuova o la nota di [`FILES_STARTUP_NOTE`].
 pub const FILES_STARTUP: &str = "files.startup";
 pub const FILES_STARTUP_DAILY: &str = "daily";
 pub const FILES_STARTUP_NEW: &str = "new";
+pub const FILES_STARTUP_FIXED: &str = "note";
+/// Il percorso nel vault della nota che `files.startup = note` apre.
+pub const FILES_STARTUP_NOTE: &str = "files.startup-note";
 
 /// La shell ricorda cosa si è cercato e cosa si è aperto? (chiave dell'app)
 ///
@@ -346,10 +370,58 @@ pub fn core_settings() -> Vec<SettingSpec> {
                     UiOption::new("", Text::key(C_FILES_STARTUP_SESSION)),
                     UiOption::new(FILES_STARTUP_DAILY, Text::key(C_FILES_STARTUP_DAILY)),
                     UiOption::new(FILES_STARTUP_NEW, Text::key(C_FILES_STARTUP_NEW)),
+                    UiOption::new(FILES_STARTUP_FIXED, Text::key(C_FILES_STARTUP_FIXED)),
                 ],
             },
         )
         .describing(Text::key(C_FILES_STARTUP_DESC))
+        .grouped(Text::key(C_GROUP_FILES)),
+    );
+    settings.push(
+        SettingSpec::new(
+            FILES_STARTUP_NOTE,
+            Text::key(C_FILES_STARTUP_NOTE),
+            SettingKind::Text {
+                default: String::new(),
+            },
+        )
+        .describing(Text::key(C_FILES_STARTUP_NOTE_DESC))
+        .grouped(Text::key(C_GROUP_FILES)),
+    );
+    settings.push(
+        SettingSpec::toggle(FILES_CONFIRM_TRASH, Text::key(C_FILES_CONFIRM_TRASH), true)
+            .describing(Text::key(C_FILES_CONFIRM_TRASH_DESC))
+            .grouped(Text::key(C_GROUP_FILES)),
+    );
+    settings.push(
+        SettingSpec::new(
+            FILES_LINK_STYLE,
+            Text::key(C_FILES_LINK_STYLE),
+            SettingKind::Choice {
+                default: FILES_LINK_WIKI.into(),
+                options: vec![
+                    UiOption::new(FILES_LINK_WIKI, Text::key(C_FILES_LINK_WIKI)),
+                    UiOption::new(FILES_LINK_MARKDOWN, Text::key(C_FILES_LINK_MARKDOWN)),
+                ],
+            },
+        )
+        .describing(Text::key(C_FILES_LINK_STYLE_DESC))
+        .grouped(Text::key(C_GROUP_FILES)),
+    );
+    settings.push(
+        SettingSpec::new(
+            FILES_LINK_FORMAT,
+            Text::key(C_FILES_LINK_FORMAT),
+            SettingKind::Choice {
+                default: FILES_LINK_SHORTEST.into(),
+                options: vec![
+                    UiOption::new(FILES_LINK_SHORTEST, Text::key(C_FILES_LINK_SHORTEST)),
+                    UiOption::new(FILES_LINK_RELATIVE, Text::key(C_FILES_LINK_RELATIVE)),
+                    UiOption::new(FILES_LINK_ABSOLUTE, Text::key(C_FILES_LINK_ABSOLUTE)),
+                ],
+            },
+        )
+        .describing(Text::key(C_FILES_LINK_FORMAT_DESC))
         .grouped(Text::key(C_GROUP_FILES)),
     );
     settings.push(
@@ -698,6 +770,28 @@ fn appearance_settings() -> Vec<SettingSpec> {
                 UiOption::new("system", Text::key(C_FONT_SYSTEM)),
             ],
         ),
+        choice(
+            APPEARANCE_FONT_UI,
+            C_FONT_UI,
+            C_FONT_UI_DESC,
+            "hanken",
+            vec![
+                UiOption::new("hanken", Text::key(C_FONT_HANKEN)),
+                UiOption::new("inter", Text::key(C_FONT_INTER)),
+                UiOption::new("system", Text::key(C_FONT_SYSTEM)),
+            ],
+        ),
+        choice(
+            APPEARANCE_FONT_MONO,
+            C_FONT_MONO,
+            C_FONT_MONO_DESC,
+            "plex",
+            vec![
+                UiOption::new("plex", Text::key(C_FONT_PLEX)),
+                UiOption::new("jetbrains", Text::key(C_FONT_JETBRAINS)),
+                UiOption::new("system", Text::key(C_FONT_SYSTEM)),
+            ],
+        ),
         number(APPEARANCE_BODY, C_BODY, C_BODY_DESC, 17.0, 12.0, 28.0),
         number(
             APPEARANCE_LINE_HEIGHT,
@@ -1019,11 +1113,25 @@ const C_FILES_AUTO_REVEAL: &str = "core.files_auto_reveal";
 const C_FILES_AUTO_REVEAL_DESC: &str = "core.files_auto_reveal.desc";
 const C_FILES_TRASH_VAULT: &str = "core.files_trash.vault";
 const C_FILES_TRASH_SYSTEM: &str = "core.files_trash.system";
+const C_FILES_CONFIRM_TRASH: &str = "core.files_confirm_trash";
+const C_FILES_CONFIRM_TRASH_DESC: &str = "core.files_confirm_trash.desc";
+const C_FILES_LINK_STYLE: &str = "core.files_link_style";
+const C_FILES_LINK_STYLE_DESC: &str = "core.files_link_style.desc";
+const C_FILES_LINK_WIKI: &str = "core.files_link_style.wiki";
+const C_FILES_LINK_MARKDOWN: &str = "core.files_link_style.markdown";
+const C_FILES_LINK_FORMAT: &str = "core.files_link_format";
+const C_FILES_LINK_FORMAT_DESC: &str = "core.files_link_format.desc";
+const C_FILES_LINK_SHORTEST: &str = "core.files_link_format.shortest";
+const C_FILES_LINK_RELATIVE: &str = "core.files_link_format.relative";
+const C_FILES_LINK_ABSOLUTE: &str = "core.files_link_format.absolute";
 const C_FILES_STARTUP: &str = "core.files_startup";
 const C_FILES_STARTUP_DESC: &str = "core.files_startup.desc";
 const C_FILES_STARTUP_SESSION: &str = "core.files_startup.session";
 const C_FILES_STARTUP_DAILY: &str = "core.files_startup.daily";
 const C_FILES_STARTUP_NEW: &str = "core.files_startup.new";
+const C_FILES_STARTUP_FIXED: &str = "core.files_startup.note";
+const C_FILES_STARTUP_NOTE: &str = "core.files_startup_note";
+const C_FILES_STARTUP_NOTE_DESC: &str = "core.files_startup_note.desc";
 
 const C_GROUP_APPEARANCE: &str = "core.group.appearance";
 const C_GROUP_EDITOR: &str = "core.group.editor";
@@ -1098,6 +1206,12 @@ const C_FONT_HANKEN: &str = "core.font.hanken";
 const C_FONT_LITERATA: &str = "core.font.literata";
 const C_FONT_INTER: &str = "core.font.inter";
 const C_FONT_SYSTEM: &str = "core.font.system";
+const C_FONT_UI: &str = "core.font_ui";
+const C_FONT_UI_DESC: &str = "core.font_ui.desc";
+const C_FONT_MONO: &str = "core.font_mono";
+const C_FONT_MONO_DESC: &str = "core.font_mono.desc";
+const C_FONT_PLEX: &str = "core.font.plex";
+const C_FONT_JETBRAINS: &str = "core.font.jetbrains";
 const C_ACCENT: &str = "core.accent";
 const C_ACCENT_DESC: &str = "core.accent.desc";
 const C_COMPACTNESS: &str = "core.compactness";
@@ -1441,6 +1555,26 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         )
         .with(C_FILES_TRASH_VAULT, "Cestino del vault")
         .with(C_FILES_TRASH_SYSTEM, "Cestino del sistema")
+        .with(C_FILES_CONFIRM_TRASH, "Conferma prima di cestinare una cartella")
+        .with(
+            C_FILES_CONFIRM_TRASH_DESC,
+            "Spenta, la cartella va subito nel cestino del vault; «Annulla» nell'avviso la riporta. Svuotare il cestino chiede sempre.",
+        )
+        .with(C_FILES_LINK_STYLE, "Nuovi link")
+        .with(
+            C_FILES_LINK_STYLE_DESC,
+            "Come si scrive il link a una nota trascinata nel testo o copiata. I link Markdown li leggono anche gli altri programmi.",
+        )
+        .with(C_FILES_LINK_WIKI, "Wikilink")
+        .with(C_FILES_LINK_MARKDOWN, "Link Markdown")
+        .with(C_FILES_LINK_FORMAT, "Percorso dei nuovi link")
+        .with(
+            C_FILES_LINK_FORMAT_DESC,
+            "Un link Markdown è sempre un percorso: «più corto» lo scrive relativo. Un wikilink non ha forma relativa: «relativo» lo scrive dalla radice del vault.",
+        )
+        .with(C_FILES_LINK_SHORTEST, "Il più corto possibile")
+        .with(C_FILES_LINK_RELATIVE, "Relativo alla nota")
+        .with(C_FILES_LINK_ABSOLUTE, "Dalla radice del vault")
         .with(C_FILES_STARTUP, "All'avvio apri")
         .with(
             C_FILES_STARTUP_DESC,
@@ -1449,6 +1583,12 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_FILES_STARTUP_SESSION, "Le schede della volta precedente")
         .with(C_FILES_STARTUP_DAILY, "La nota del giorno")
         .with(C_FILES_STARTUP_NEW, "Una nota nuova")
+        .with(C_FILES_STARTUP_FIXED, "Una nota precisa")
+        .with(C_FILES_STARTUP_NOTE, "Nota da aprire all'avvio")
+        .with(
+            C_FILES_STARTUP_NOTE_DESC,
+            "Il percorso nel vault della nota che «Una nota precisa» apre; senza estensione vale .md.",
+        )
         .with(C_GROUP_APPEARANCE, "Aspetto")
         .with(C_GROUP_CHROME, "Interfaccia")
         .with(C_CHROME_SCHEMA, "Versione configurazione dell'interfaccia")
@@ -1572,6 +1712,12 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_FONT_LITERATA, "Literata")
         .with(C_FONT_INTER, "Inter")
         .with(C_FONT_SYSTEM, "Del sistema")
+        .with(C_FONT_UI, "Carattere dell'interfaccia")
+        .with(C_FONT_UI_DESC, "Famiglia di barre, cassetti, menu e finestre.")
+        .with(C_FONT_MONO, "Carattere del codice")
+        .with(C_FONT_MONO_DESC, "Famiglia a spaziatura fissa del codice e del sorgente.")
+        .with(C_FONT_PLEX, "IBM Plex Mono")
+        .with(C_FONT_JETBRAINS, "JetBrains Mono")
         .with(C_ACCENT, "Tinta dell'accento (0–360)")
         .with(
             C_ACCENT_DESC,
@@ -1893,6 +2039,26 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         )
         .with(C_FILES_TRASH_VAULT, "Vault trash")
         .with(C_FILES_TRASH_SYSTEM, "System trash")
+        .with(C_FILES_CONFIRM_TRASH, "Confirm before trashing a folder")
+        .with(
+            C_FILES_CONFIRM_TRASH_DESC,
+            "When off, the folder goes straight to the vault trash; Undo in the notice brings it back. Deleting from the trash always asks.",
+        )
+        .with(C_FILES_LINK_STYLE, "New links")
+        .with(
+            C_FILES_LINK_STYLE_DESC,
+            "How the link to a note dropped into the text or copied is written. Other programs read Markdown links too.",
+        )
+        .with(C_FILES_LINK_WIKI, "Wikilinks")
+        .with(C_FILES_LINK_MARKDOWN, "Markdown links")
+        .with(C_FILES_LINK_FORMAT, "Path of new links")
+        .with(
+            C_FILES_LINK_FORMAT_DESC,
+            "A Markdown link is always a path: \"shortest\" writes it relative. A wikilink has no relative form: \"relative\" writes it from the vault root.",
+        )
+        .with(C_FILES_LINK_SHORTEST, "Shortest possible")
+        .with(C_FILES_LINK_RELATIVE, "Relative to the note")
+        .with(C_FILES_LINK_ABSOLUTE, "From the vault root")
         .with(C_FILES_STARTUP, "On startup open")
         .with(
             C_FILES_STARTUP_DESC,
@@ -1901,6 +2067,12 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_FILES_STARTUP_SESSION, "The tabs from last time")
         .with(C_FILES_STARTUP_DAILY, "Today's note")
         .with(C_FILES_STARTUP_NEW, "A new note")
+        .with(C_FILES_STARTUP_FIXED, "A specific note")
+        .with(C_FILES_STARTUP_NOTE, "Note to open on startup")
+        .with(
+            C_FILES_STARTUP_NOTE_DESC,
+            "The vault path of the note that «A specific note» opens; without an extension it means .md.",
+        )
         .with(C_GROUP_APPEARANCE, "Appearance")
         .with(C_GROUP_EDITOR, "Editor")
         .with(C_EDITOR_SPELLCHECK, "Spellcheck")
@@ -1992,6 +2164,12 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_FONT_LITERATA, "Literata")
         .with(C_FONT_INTER, "Inter")
         .with(C_FONT_SYSTEM, "System")
+        .with(C_FONT_UI, "Interface font")
+        .with(C_FONT_UI_DESC, "Font family of bars, drawers, menus and dialogs.")
+        .with(C_FONT_MONO, "Code font")
+        .with(C_FONT_MONO_DESC, "Monospaced font family for code and source.")
+        .with(C_FONT_PLEX, "IBM Plex Mono")
+        .with(C_FONT_JETBRAINS, "JetBrains Mono")
         .with(C_ACCENT, "Accent hue (0–360)")
         .with(
             C_ACCENT_DESC,

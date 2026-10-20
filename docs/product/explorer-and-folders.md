@@ -29,6 +29,19 @@ il ripristino lo rimette dov'era, byte per byte.
 cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati. Se la cartella non c'è ancora lo dice e non la crea: la crea il
 primo allegato.
+«Filtra l'esplora per percorso» (`shell.explorer.filter`, dalla palette) apre
+un campo sopra l'albero. Con del testo l'albero cede il posto a un elenco
+piatto delle voci e cartelle dello spazio il cui percorso intero contiene ogni
+parola, senza badare alle maiuscole. `-parola` toglie ogni voce con un pezzo di
+percorso che la contiene, quindi una cartella sparisce con tutto il contenuto;
+fra virgolette una frase vale una parola. Invio apre la prima voce, una
+cartella scelta chiude il filtro e si apre nell'albero, Esc chiude il filtro.
+L'elenco disegna duecento voci alla volta e dice quante ne restano.
+Il campo del pannello dei segnalibri segue la stessa regola, sul nome e sul
+percorso del segnalibro.
+Nella testata del foglio ogni cartella del percorso della nota si preme col
+puntatore: l'albero la apre e la porta in vista. Il nome resta il titolo che
+si rinomina col doppio clic o con F2.
 
 ## Cartelle nuove
 
@@ -66,7 +79,8 @@ nel cestino, le altre vengono ripristinate. L'annullamento ripristina ogni voce
 al suo path; le sottocartelle vuote non tornano.
 
 Nell'explorer il menu contestuale di una cartella offre «Rinomina» (F2), «Sposta
-in…» ed «Elimina» (Canc), che chiede sempre conferma. Una cartella trascinata su
+in…» ed «Elimina» (Canc), che chiede conferma finché l'impostazione del vault
+`files.confirm-trash` non è spenta; l'esito offre «Annulla». Una cartella trascinata su
 un'altra, o sul fondo del pannello, ci entra con `folder.rename`, mai dentro sé
 stessa. Prima del comando la shell salva i buffer aperti; le cartelle espanse e
 lo spazio attivo seguono il path nuovo, e l'esito offre «Annulla».
@@ -118,8 +132,10 @@ intercetterebbe Tauri, e su Windows la pagina non lo vedrebbe.
 
 La finestra riapre le schede e la disposizione della volta precedente.
 L'impostazione di vault `files.startup` può aprirci sopra la nota del giorno
-(`daily`, col comando `note.daily`) o una nota nuova (`new`); cambiare vault
-riprende soltanto le sue schede.
+(`daily`, col comando `note.daily`), una nota nuova (`new`) o una nota precisa
+(`note`, il percorso in `files.startup-note`, con `.md` se manca l'estensione).
+Una nota precisa che non c'è più si dice con un avviso e non apre una scheda
+vuota. Cambiare vault riprende soltanto le sue schede.
 
 ## Approfondimenti
 
