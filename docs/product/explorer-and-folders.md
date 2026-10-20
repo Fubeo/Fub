@@ -28,7 +28,14 @@ il ripristino lo rimette dov'era, byte per byte.
 «Mostra la cartella degli allegati», dalla palette, apre nell'albero la
 cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati. Se la cartella non c'è ancora lo dice e non la crea: la crea il
-primo allegato.
+primo allegato. Una cartella che comincia con `./` segue la nota, come in
+Obsidian: con `./` l'allegato va accanto alla nota, con `./allegati` in una sua
+sottocartella, e un `![[foto.png]]` nudo si cerca prima lì. Il comando apre
+allora quella della nota aperta. Lo stesso vale per `files.new-note-folder`:
+con `./` una nota nuova nasce accanto a quella aperta, e vince sullo spazio
+attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
+tutto, e senza una nota aperta si parte dalla radice. La regola è
+`fub_abi::rules::folders::for_note`, con la gemella `folderForNote` nella shell.
 «Filtra l'esplora per percorso» (`shell.explorer.filter`, dalla palette) apre
 un campo sopra l'albero. Con del testo l'albero cede il posto a un elenco
 piatto delle voci e cartelle dello spazio il cui percorso intero contiene ogni
@@ -136,6 +143,11 @@ L'impostazione di vault `files.startup` può aprirci sopra la nota del giorno
 (`note`, il percorso in `files.startup-note`, con `.md` se manca l'estensione).
 Una nota precisa che non c'è più si dice con un avviso e non apre una scheda
 vuota. Cambiare vault riprende soltanto le sue schede.
+
+Un avvio che con l'ultimo vault supera gli otto secondi si dice con un avviso:
+quanto è durato e quale tratto è stato il più lungo (il caricamento della
+pagina, l'avvio della shell o l'apertura del vault). «Copia i tempi» mette negli
+appunti la durata di ogni tratto.
 
 ## Approfondimenti
 

@@ -67,6 +67,60 @@ Dettagli del file in
 Un trascinamento di file dal sistema nell'explorer non è un import: copia i
 file così come sono (vedi [Explorer e cartelle](explorer-and-folders.md)).
 
+## Le impostazioni di Obsidian
+
+Un vault che viene da Obsidian ha `.obsidian/` nella radice. Fub la ignora come
+parte del vault, ma «Importa le impostazioni di Obsidian» (il comando
+dell'host `settings.import_obsidian`, dalla palette) ne legge i file e
+scrive le scelte che Fub sa esprimere:
+
+- da `app.json`: cartella degli allegati (anche `./` e `./sotto`), posizione
+  delle note nuove (radice, accanto alla nota aperta, una cartella), stile e
+  formato dei link, conferma e cestino, cartelle escluse, e gli interruttori
+  dell'editor (modalità, rientro, numeri di riga, ortografia, Vim, parentesi,
+  elenchi, guide di rientro, HTML incollato, destra a sinistra, piegatura,
+  proprietà, interruzioni di riga rigorose);
+- da `appearance.json`: la luce e la misura del testo;
+- da `daily-notes.json`: cartella, formato e modello della giornaliera;
+- da `hotkeys.json`: le scorciatoie dei comandi che hanno un gemello in Fub
+  (palette, schede, riquadri, barre laterali, piegatura, zoom, formattazione),
+  una per comando;
+- da `bookmarks.json`: i segnalibri;
+- da `snippets/*.css`: i frammenti CSS, accesi come lo erano;
+- da `workspaces.json`: gli spazi di lavoro, come workspace di Fub.
+
+Ogni impostazione va al suo livello, del vault o della macchina, con la stessa
+porta del pannello. Una chiave che Fub non sa dire (la larghezza leggibile, un
+tema di Obsidian, un filtro con un'espressione regolare, la radice come
+cartella degli allegati) torna nell'esito per nome, e così una chiave di una
+feature spenta e una scorciatoia che Fub non sa prendere: di un comando senza
+gemello, con Ctrl distinto da Cmd, la seconda di un comando. I file di
+Obsidian si leggono soltanto, dentro la radice: un collegamento che porta fuori
+dal vault non si segue. Un file guasto ferma l'import prima di scrivere.
+
+I segnalibri sono della shell, non impostazioni: l'host li consegna nell'esito
+così come Obsidian li scrive, e la shell li porta nei suoi
+(`state/obsidian-bookmarks.ts`). Note, heading, blocchi, cartelle, ricerche,
+pagine web e gruppi hanno la loro gemella; un gruppo dentro un gruppo diventa
+un gruppo suo, perché i gruppi di Fub non si annidano. Il grafo di Obsidian e
+una specie che Fub non conosce si nominano nell'avviso. Una voce che c'è già
+non si raddoppia, e un gruppo con lo stesso nome si riusa.
+
+I frammenti CSS passano dallo stesso vaglio di un frammento scritto a mano
+(`theme/snippets.ts`): uno che regge entra come `obsidian-<nome>` e si accende
+se era acceso in Obsidian; uno che nomina agganci che Fub non ha (quasi
+sempre, perché Obsidian ha le sue classi) entra spento, si nomina, e lo si
+corregge dalle impostazioni. Un id che c'è già non si riscrive; oltre i
+trentadue frammenti il resto si nomina.
+
+Di uno spazio di lavoro si porta l'area principale
+(`state/obsidian-workspaces.ts`): divisioni, gruppi di schede, le schede che
+aprono un file, quella davanti e le appuntate. Le barre laterali di Obsidian
+hanno pannelli che non sono quelli di Fub e restano fuori; una scheda che non
+apre un file (il grafo, una ricerca) si nomina per tipo. Uno spazio col nome di
+un workspace che c'è già non si raddoppia, e che i file esistano lo verifica
+l'apertura del workspace, come per ogni altro.
+
 ## Esportare una cartella o il vault
 
 «Esporta il vault…» nel menu File ed «Esporta la cartella…» nel menu di una

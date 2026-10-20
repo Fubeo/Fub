@@ -172,6 +172,8 @@ pub const EDITOR_FOLD_GUTTER: &str = "editor.fold-gutter";
 pub const EDITOR_SMART_LISTS: &str = "editor.smart-lists";
 pub const EDITOR_PASTE_HTML: &str = "editor.paste-html";
 pub const EDITOR_INDENT_GUIDES: &str = "editor.indent-guides";
+/// Il testo dell'editor e della Lettura va da destra a sinistra (arabo, ebraico).
+pub const EDITOR_RTL: &str = "editor.rtl";
 /// L'anteprima di un link al passaggio vuole sempre Ctrl/Cmd, anche in Lettura.
 pub const EDITOR_PREVIEW_MODIFIER: &str = "editor.preview-modifier";
 pub const EDITOR_STRICT_LINE_BREAKS: &str = "editor.strict-line-breaks";
@@ -229,6 +231,10 @@ pub const FILES_TRASH_VAULT: &str = "vault";
 /// Chiedere prima di cestinare una cartella con tutto ciò che contiene. Spenta,
 /// la cartella va nel cestino subito, e l'«Annulla» dell'avviso la riporta.
 pub const FILES_CONFIRM_TRASH: &str = "files.confirm-trash";
+/// I collegamenti `fub://` che scrivono senza chiedere: `new`, `daily`,
+/// `unique`, `capture`. Di macchina, e vuota di default: un vault arrivato da
+/// fuori non può decidere che un link del browser scriva in silenzio.
+pub const URI_ALLOWED: &str = "uri.allowed";
 /// Come nasce un link a una nota trascinata o copiata: wikilink (`[[Nota]]`)
 /// o link Markdown (`[Nota](Nota.md)`), che leggono anche gli altri programmi.
 pub const FILES_LINK_STYLE: &str = "files.link-style";
@@ -392,6 +398,18 @@ pub fn core_settings() -> Vec<SettingSpec> {
         SettingSpec::toggle(FILES_CONFIRM_TRASH, Text::key(C_FILES_CONFIRM_TRASH), true)
             .describing(Text::key(C_FILES_CONFIRM_TRASH_DESC))
             .grouped(Text::key(C_GROUP_FILES)),
+    );
+    settings.push(
+        SettingSpec::new(
+            URI_ALLOWED,
+            Text::key(C_URI_ALLOWED),
+            SettingKind::List {
+                default: Vec::new(),
+            },
+        )
+        .describing(Text::key(C_URI_ALLOWED_DESC))
+        .grouped(Text::key(C_GROUP_FILES))
+        .for_machine(),
     );
     settings.push(
         SettingSpec::new(
@@ -567,6 +585,7 @@ fn editor_settings() -> Vec<SettingSpec> {
                 C_EDITOR_PASTE_HTML_DESC,
                 true,
             ),
+            (EDITOR_RTL, C_EDITOR_RTL, C_EDITOR_RTL_DESC, false),
             (
                 EDITOR_PREVIEW_MODIFIER,
                 C_EDITOR_PREVIEW_MODIFIER,
@@ -1115,6 +1134,8 @@ const C_FILES_TRASH_VAULT: &str = "core.files_trash.vault";
 const C_FILES_TRASH_SYSTEM: &str = "core.files_trash.system";
 const C_FILES_CONFIRM_TRASH: &str = "core.files_confirm_trash";
 const C_FILES_CONFIRM_TRASH_DESC: &str = "core.files_confirm_trash.desc";
+const C_URI_ALLOWED: &str = "core.uri_allowed";
+const C_URI_ALLOWED_DESC: &str = "core.uri_allowed.desc";
 const C_FILES_LINK_STYLE: &str = "core.files_link_style";
 const C_FILES_LINK_STYLE_DESC: &str = "core.files_link_style.desc";
 const C_FILES_LINK_WIKI: &str = "core.files_link_style.wiki";
@@ -1150,6 +1171,8 @@ const C_EDITOR_SMART_LISTS_DESC: &str = "core.editor.smart_lists.desc";
 const C_EDITOR_STRICT_LINE_BREAKS: &str = "core.editor.strict_line_breaks";
 const C_EDITOR_STRICT_LINE_BREAKS_DESC: &str = "core.editor.strict_line_breaks.desc";
 const C_EDITOR_INDENT_GUIDES: &str = "core.editor.indent_guides";
+const C_EDITOR_RTL: &str = "core.editor.rtl";
+const C_EDITOR_RTL_DESC: &str = "core.editor.rtl.desc";
 const C_EDITOR_INDENT_GUIDES_DESC: &str = "core.editor.indent_guides.desc";
 const C_EDITOR_PREVIEW_MODIFIER: &str = "core.editor.preview_modifier";
 const C_EDITOR_PREVIEW_MODIFIER_DESC: &str = "core.editor.preview_modifier.desc";
@@ -1432,6 +1455,13 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.export.create", "Non si può creare «{target}»: {why}")
         .with("host.export.empty.vault", "Nel vault non c'è niente che questo formato sappia esportare.")
         .with("host.export.empty.folder", "La cartella «{folder}» non c'è, o non contiene niente che questo formato sappia esportare.")
+        .with("host.obsidian_import.title", "Importa le impostazioni di Obsidian")
+        .with("host.obsidian_import.desc", "Legge .obsidian/ nella radice del vault (impostazioni, aspetto, giornaliera, scorciatoie, segnalibri, frammenti CSS, spazi di lavoro) e scrive le scelte che Fub sa esprimere: allegati, note nuove, link, editor, cestino, cartelle escluse, luce, giornaliera, scorciatoie, segnalibri, frammenti CSS, spazi di lavoro. I file di Obsidian non cambiano; ciò che non si importa si dice per nome.")
+        .with("host.obsidian_import.none", "In questo vault non c'è una cartella .obsidian con impostazioni da importare.")
+        .with("host.obsidian_import.unreadable", "«{file}» non si legge: {why}")
+        .with("host.obsidian_import.plan", "Cambia {count} impostazioni: {list}. Porta {bookmarks} segnalibri, {snippets} frammenti CSS e {workspaces} spazi di lavoro. Non si importano: {lost}.")
+        .with("host.obsidian_import.done", "Impostazioni di Obsidian importate: {written} cambiate, {same} erano già così.")
+        .with("host.obsidian_import.done_lost", "Impostazioni di Obsidian importate: {written} cambiate, {same} erano già così. Non importate: {lost}.")
         .with("host.connector.notion", "Notion")
         .with("host.connector.airtable", "Airtable")
         .with("host.param.connector", "Connettore")
@@ -1531,12 +1561,12 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_ATTACHMENT_FOLDER, "Cartella degli allegati")
         .with(
             C_ATTACHMENT_FOLDER_DESC,
-            "La cartella del vault in cui cercare e depositare gli allegati.",
+            "La cartella del vault in cui cercare e depositare gli allegati. Con `./` davanti segue la nota: `./` è la sua cartella, `./allegati` una sua sottocartella.",
         )
         .with(C_NEW_NOTE_FOLDER, "Cartella delle nuove note")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "La cartella del vault per le note create senza un path esplicito; vuota indica la radice.",
+            "La cartella del vault per le note create senza un path esplicito; vuota indica la radice. Con `./` davanti segue la nota aperta: `./` è la sua cartella, `./Bozze` una sua sottocartella.",
         )
         .with(C_NEW_NOTE_EXTENSION, "Estensione delle nuove note")
         .with(
@@ -1559,6 +1589,11 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(
             C_FILES_CONFIRM_TRASH_DESC,
             "Spenta, la cartella va subito nel cestino del vault; «Annulla» nell'avviso la riporta. Svuotare il cestino chiede sempre.",
+        )
+        .with(C_URI_ALLOWED, "Collegamenti fub:// che scrivono senza chiedere")
+        .with(
+            C_URI_ALLOWED_DESC,
+            "Le azioni scelte (nota nuova, giornaliera, nota unica, cattura) scrivono appena il collegamento arriva, senza conferma. Aprire un altro vault chiede sempre. Vale su questo computer.",
         )
         .with(C_FILES_LINK_STYLE, "Nuovi link")
         .with(
@@ -1631,6 +1666,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_SMART_LISTS_DESC, "Invio continua la voce dell'elenco e su una voce vuota chiude l'elenco. Spenti, Invio va a capo e basta.")
         .with(C_EDITOR_STRICT_LINE_BREAKS, "Interruzioni di riga rigorose")
         .with(C_EDITOR_STRICT_LINE_BREAKS_DESC, "Acceso, una riga a capo singola in Lettura si unisce alla riga prima, come in CommonMark. Spento, resta un'interruzione.")
+        .with(C_EDITOR_RTL, "Testo da destra a sinistra")
+        .with(C_EDITOR_RTL_DESC, "Per l'arabo, l'ebraico e le altre scritture da destra a sinistra: l'editor e la Lettura partono dal margine destro.")
         .with(C_EDITOR_INDENT_GUIDES, "Guide di rientro")
         .with(C_EDITOR_INDENT_GUIDES_DESC, "Disegna una riga verticale per ogni livello di rientro. Funziona in modalità Sorgente.")
         .with(C_EDITOR_PREVIEW_MODIFIER, "Anteprima dei link solo con Ctrl")
@@ -1893,6 +1930,13 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.export.create", "Cannot create “{target}”: {why}")
         .with("host.export.empty.vault", "The vault holds nothing this format can export.")
         .with("host.export.empty.folder", "The folder “{folder}” does not exist, or holds nothing this format can export.")
+        .with("host.obsidian_import.title", "Import Obsidian settings")
+        .with("host.obsidian_import.desc", "Reads .obsidian/ at the vault root (settings, appearance, daily note, hotkeys, bookmarks, CSS snippets, workspaces) and writes the choices Fub can express: attachments, new notes, links, editor, trash, excluded folders, light, daily note, hotkeys, bookmarks, CSS snippets, workspaces. Obsidian's files do not change; whatever is not imported is named.")
+        .with("host.obsidian_import.none", "This vault has no .obsidian folder with settings to import.")
+        .with("host.obsidian_import.unreadable", "“{file}” cannot be read: {why}")
+        .with("host.obsidian_import.plan", "Changes {count} settings: {list}. Brings {bookmarks} bookmarks, {snippets} CSS snippets and {workspaces} workspaces. Not imported: {lost}.")
+        .with("host.obsidian_import.done", "Obsidian settings imported: {written} changed, {same} were already so.")
+        .with("host.obsidian_import.done_lost", "Obsidian settings imported: {written} changed, {same} were already so. Not imported: {lost}.")
         .with("host.connector.notion", "Notion")
         .with("host.connector.airtable", "Airtable")
         .with("host.param.connector", "Connector")
@@ -2015,12 +2059,12 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_ATTACHMENT_FOLDER, "Attachment folder")
         .with(
             C_ATTACHMENT_FOLDER_DESC,
-            "The vault folder where attachments are found and deposited.",
+            "The vault folder where attachments are found and deposited. A leading `./` follows the note: `./` is its folder, `./attachments` a subfolder of it.",
         )
         .with(C_NEW_NOTE_FOLDER, "New note folder")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "The vault folder for notes created without an explicit path; empty means the vault root.",
+            "The vault folder for notes created without an explicit path; empty means the vault root. A leading `./` follows the open note: `./` is its folder, `./Drafts` a subfolder of it.",
         )
         .with(C_NEW_NOTE_EXTENSION, "New note extension")
         .with(
@@ -2043,6 +2087,11 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(
             C_FILES_CONFIRM_TRASH_DESC,
             "When off, the folder goes straight to the vault trash; Undo in the notice brings it back. Deleting from the trash always asks.",
+        )
+        .with(C_URI_ALLOWED, "fub:// links that write without asking")
+        .with(
+            C_URI_ALLOWED_DESC,
+            "The chosen actions (new note, daily note, unique note, capture) write as soon as the link arrives, without a confirmation. Opening another vault always asks. Applies on this computer.",
         )
         .with(C_FILES_LINK_STYLE, "New links")
         .with(
@@ -2089,6 +2138,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_SMART_LISTS_DESC, "Enter continues the list item and ends the list on an empty item. Off, Enter just starts a new line.")
         .with(C_EDITOR_STRICT_LINE_BREAKS, "Strict line breaks")
         .with(C_EDITOR_STRICT_LINE_BREAKS_DESC, "On, a single newline in Reading joins the previous line, as in CommonMark. Off, it stays a line break.")
+        .with(C_EDITOR_RTL, "Right-to-left text")
+        .with(C_EDITOR_RTL_DESC, "For Arabic, Hebrew and other right-to-left scripts: the editor and Reading start from the right margin.")
         .with(C_EDITOR_INDENT_GUIDES, "Indentation guides")
         .with(C_EDITOR_INDENT_GUIDES_DESC, "Draws a vertical line for each indentation level. Works in Source mode.")
         .with(C_EDITOR_PREVIEW_MODIFIER, "Link preview only with Ctrl")
