@@ -18,12 +18,15 @@
 //! - PBKDF2 (210k round) MAI sotto il lock globale: register/login calcolano
 //!   l'hash fuori dal lock (snapshot + `insert_prepared`/`check_hash`);
 //!   la password dei siti è verificata fuori dal lock (record da fs);
+//! - un lock per sito e uno per vault, presi prima di quello globale: staging,
+//!   copia, code e fsync tengono soltanto il proprio, e il lock globale resta
+//!   a sessioni, ACL e registri (STR-05);
 //! - commit con custom JS senza isolamento = 422 (preflight fail-closed);
 //!   serve-time con header sandbox / gate isolated-origin (vedi
 //!   [`fub_services::site_isolation`]).
 //!
 //! Rotte servite qui: `GET /v1/hello`, account, MFA, isolamento siti.
-//! `/v1/sync/*` va a `sync::handle`, `/v1/publish/*` agli handler owner,
+//! `/v1/sync/*` va a `sync::admit` e `VaultWork::run`, `/v1/publish/*` agli handler owner,
 //! e `GET /s/*` al servizio statico (record da fs, gate fuori dal lock).
 //!
 //! Uso:
@@ -175,6 +178,8 @@ struct Parsed {
     headers: Vec<(String, String)>,
     req_host: Option<String>,
     body: Vec<u8>,
+    /// L'IP del peer TCP: l'origine dei limiti per chi non è autenticato.
+    peer: Option<std::net::IpAddr>,
 }
 
 /// Legge e valida testata+corpo con `httparse`. Errori = risposta immediata.
@@ -343,6 +348,7 @@ fn read_request(stream: &mut TcpStream, accepted: Instant) -> Result<Parsed, Htt
         headers: header_list,
         req_host,
         body,
+        peer: stream.peer_addr().ok().map(|addr| addr.ip()),
     })
 }
 
@@ -442,13 +448,41 @@ fn respond(stream: &mut TcpStream, response: &HttpResponse, extra: &[(&str, &str
     let _ = stream.flush();
 }
 
+/// Chi paga una KDF senza essere autenticato: i presìdi del processo e
+/// l'origine della richiesta secondo la politica dei proxy fidati (lock breve).
+fn kdf_caller(state: &Arc<Mutex<ServiceState>>, parsed: &Parsed) -> KdfCaller {
+    let state = state.lock();
+    KdfCaller {
+        abuse: Arc::clone(&state.abuse),
+        origin: fub_services::abuse::client_origin(
+            parsed.peer,
+            header_get(&parsed.headers, "x-forwarded-for"),
+            &state.config.trusted_proxies,
+        ),
+    }
+}
+
+struct KdfCaller {
+    abuse: Arc<fub_services::abuse::Abuse>,
+    origin: String,
+}
+
+impl KdfCaller {
+    /// Gettone e posto nel semaforo prima della KDF, o la risposta che rifiuta.
+    fn enter(&self) -> Result<fub_services::abuse::KdfPermit<'_>, HttpResponse> {
+        self.abuse
+            .enter(&self.origin, fub_services::schema::now_ms())
+            .map_err(|refusal| HttpResponse::err(refusal.status(), refusal.code()))
+    }
+}
+
 fn dispatch(parsed: Parsed, state: &Arc<Mutex<ServiceState>>, data_dir: &Path) -> HttpResponse {
     let route = fub_services::routing::route(&parsed.method, &parsed.path);
     let auth = header_get(&parsed.headers, "authorization");
     let response = match route {
         Route::Hello => HttpResponse::json(200, &Hello::current()),
-        Route::AccountRegister => handle_register(state, &parsed.body),
-        Route::AccountLogin => handle_login(state, &parsed.body),
+        Route::AccountRegister => handle_register(state, &kdf_caller(state, &parsed), &parsed.body),
+        Route::AccountLogin => handle_login(state, &kdf_caller(state, &parsed), &parsed.body),
         Route::MfaVerify => {
             let mut state = state.lock();
             handle_mfa(&mut state, auth, &parsed.body)
@@ -464,11 +498,21 @@ fn dispatch(parsed: Parsed, state: &Arc<Mutex<ServiceState>>, data_dir: &Path) -
         | Route::SyncInviteAccept
         | Route::SyncRevoke
         | Route::SyncVaultKeyStore
-        | Route::SyncVaultKeyGet => {
+        | Route::SyncVaultKeyGet => handle_sync(state, &parsed, auth),
+        Route::PublishDryRun => {
             let mut state = state.lock();
-            fub_services::sync::handle(&mut state, &parsed.method, &parsed.path, auth, &parsed.body)
+            fub_services::publish::handle(
+                &mut state,
+                &parsed.method,
+                &parsed.path,
+                auth,
+                &parsed.body,
+            )
         }
-        Route::PublishDryRun | Route::PublishUnpublish | Route::PublishRollback => {
+        Route::PublishUnpublish | Route::PublishRollback => {
+            // Prima il lock del sito, poi quello globale (ordine fisso).
+            let site = site_lock(state, &parsed.body);
+            let _site = site.as_ref().map(|lock| lock.lock());
             let mut state = state.lock();
             fub_services::publish::handle(
                 &mut state,
@@ -483,14 +527,7 @@ fn dispatch(parsed: Parsed, state: &Arc<Mutex<ServiceState>>, data_dir: &Path) -
             if let Err(r) = fub_services::site_isolation::preflight_commit(data_dir, &parsed.body) {
                 r
             } else {
-                let mut state = state.lock();
-                fub_services::publish::handle(
-                    &mut state,
-                    &parsed.method,
-                    &parsed.path,
-                    auth,
-                    &parsed.body,
-                )
+                handle_commit(state, auth, &parsed.body)
             }
         }
         Route::PublishStatus => {
@@ -504,12 +541,12 @@ fn dispatch(parsed: Parsed, state: &Arc<Mutex<ServiceState>>, data_dir: &Path) -
             )
         }
         Route::PublishSiteAdmin => {
-            let mut state = state.lock();
-            fub_services::publish::handle_site_admin(&mut state, auth, &parsed.body)
+            handle_site_admin(state, &kdf_caller(state, &parsed), auth, &parsed.body)
         }
         Route::PublishIsolation => handle_isolation(state, data_dir, auth, &parsed.body),
         Route::StaticSite { site, rest } => handle_static(
             state,
+            &kdf_caller(state, &parsed),
             data_dir,
             auth,
             &site,
@@ -527,9 +564,104 @@ fn dispatch(parsed: Parsed, state: &Arc<Mutex<ServiceState>>, data_dir: &Path) -
     response
 }
 
+/// Il lock del sito nominato dal corpo, se ne nomina uno valido.
+/// Sync in due tempi (STR-05): sessione e ACL sotto il lock globale breve,
+/// poi code, ripiegamento e fsync tenendo soltanto il lock del vault. Il lock
+/// del vault si prende per primo e copre anche revoche e chiavi dello stesso
+/// vault, così il lavoro autorizzato non scavalca una revoca.
+fn handle_sync(
+    state: &Arc<Mutex<ServiceState>>,
+    parsed: &Parsed,
+    auth: Option<&str>,
+) -> HttpResponse {
+    let vault = fub_services::sync::vault_of_request(&parsed.method, &parsed.path, &parsed.body)
+        .map(|vault_id| {
+            let locks = Arc::clone(&state.lock().vault_locks);
+            (locks.of(&vault_id), vault_id)
+        });
+    let _vault = vault.as_ref().map(|(lock, _)| lock.lock());
+    let admission = {
+        let mut state = state.lock();
+        fub_services::sync::admit(&mut state, &parsed.method, &parsed.path, auth, &parsed.body)
+    };
+    match admission {
+        fub_services::sync::Admission::Done(response) => response,
+        // Il vault ammesso è quello di cui si tiene il lock, o niente lavoro.
+        fub_services::sync::Admission::Vault(work)
+            if vault.as_ref().is_some_and(|(_, id)| id == work.vault_id()) =>
+        {
+            work.run()
+        }
+        fub_services::sync::Admission::Vault(_) => {
+            HttpResponse::err(400, "ambiguous sync vault scope")
+        }
+    }
+}
+
+fn site_lock(state: &Arc<Mutex<ServiceState>>, body: &[u8]) -> Option<Arc<Mutex<()>>> {
+    let site_id = fub_services::publish::peek_site_id(body)?;
+    let locks = Arc::clone(&state.lock().site_locks);
+    Some(locks.of(&site_id))
+}
+
+/// Commit in tre tempi (STR-05): autorizzazione e quota sotto il lock
+/// globale breve; staging, scrittura, copia, fsync e rename tenendo soltanto
+/// il lock del sito; proprietario e grant di nuovo sotto il lock globale
+/// breve. Un publish grande non ferma sync, login né gli altri siti.
+fn handle_commit(
+    state: &Arc<Mutex<ServiceState>>,
+    auth: Option<&str>,
+    body: &[u8],
+) -> HttpResponse {
+    let site = site_lock(state, body);
+    let _site = site.as_ref().map(|lock| lock.lock());
+    let plan = {
+        let mut state = state.lock();
+        match fub_services::publish::plan_commit(&mut state, auth, body) {
+            Err(r) => return r,
+            Ok(plan) => plan,
+        }
+    };
+    let outcome = fub_services::publish::run_commit(&plan);
+    let mut state = state.lock();
+    fub_services::publish::finish_commit(&mut state, plan, outcome)
+}
+
+/// Amministrazione del sito con la PBKDF2 della password nuova fuori dal lock
+/// globale: prima il bearer (lock breve), poi la KDF dietro i limiti, infine
+/// lock del sito e lock globale per applicare.
+fn handle_site_admin(
+    state: &Arc<Mutex<ServiceState>>,
+    caller: &KdfCaller,
+    auth: Option<&str>,
+    body: &[u8],
+) -> HttpResponse {
+    let prehashed = match fub_services::publish::site_admin_password(body) {
+        None => None,
+        Some(password) => {
+            if let Err(r) = state.lock().bearer(auth) {
+                return r;
+            }
+            let _permit = match caller.enter() {
+                Err(r) => return r,
+                Ok(permit) => permit,
+            };
+            Some(fub_services::publish::guard::hash_site_password(&password))
+        }
+    };
+    let site = site_lock(state, body);
+    let _site = site.as_ref().map(|lock| lock.lock());
+    let mut state = state.lock();
+    fub_services::publish::handle_site_admin_prehashed(&mut state, auth, body, prehashed)
+}
+
 /// Register con KDF fuori dal lock: validazione + hash sul worker, solo
 /// lookup/inserimento sotto lock breve.
-fn handle_register(state: &Arc<Mutex<ServiceState>>, body: &[u8]) -> HttpResponse {
+fn handle_register(
+    state: &Arc<Mutex<ServiceState>>,
+    caller: &KdfCaller,
+    body: &[u8],
+) -> HttpResponse {
     let creds = match parse_credentials(body) {
         Err(r) => return r,
         Ok(creds) => creds,
@@ -543,17 +675,31 @@ fn handle_register(state: &Arc<Mutex<ServiceState>>, body: &[u8]) -> HttpRespons
     }
     {
         let state = state.lock();
+        if let Err(r) = registration_open(&state) {
+            return r;
+        }
         if state.accounts.by_name.contains_key(&name) {
             return HttpResponse::err(409, "account exists");
         }
     }
-    // 210k round PBKDF2 senza lock: sync/publish non si fermano.
-    let pw = match AccountStore::prepare_hash(&creds.password) {
-        Err(e) => return HttpResponse::err(500, &e),
-        Ok(pw) => pw,
+    // 210k round PBKDF2 senza lock: sync/publish non si fermano. Prima i
+    // limiti per origine e globale, poi un posto fra le KDF concorrenti.
+    let pw = {
+        let _permit = match caller.enter() {
+            Err(r) => return r,
+            Ok(permit) => permit,
+        };
+        match AccountStore::prepare_hash(&creds.password) {
+            Err(e) => return HttpResponse::err(500, &e),
+            Ok(pw) => pw,
+        }
     };
     let mut state = state.lock();
-    // Un register concorrente può aver preso il nome mentre girava la KDF.
+    // Un register concorrente può aver preso il nome (o l'ultimo posto)
+    // mentre girava la KDF.
+    if let Err(r) = registration_open(&state) {
+        return r;
+    }
     if state.accounts.by_name.contains_key(&name) {
         return HttpResponse::err(409, "account exists");
     }
@@ -570,9 +716,22 @@ fn handle_register(state: &Arc<Mutex<ServiceState>>, body: &[u8]) -> HttpRespons
     }
 }
 
+/// La politica di registrazione e il tetto globale degli account (STR-04).
+/// `closed` lascia passare soltanto il primo account di una data dir vuota.
+fn registration_open(state: &ServiceState) -> Result<(), HttpResponse> {
+    let count = state.accounts.accounts.len();
+    if state.config.registration == fub_services::schema::Registration::Closed && count > 0 {
+        return Err(HttpResponse::err(403, "registration closed"));
+    }
+    if count >= state.config.quotas.max_accounts as usize {
+        return Err(HttpResponse::err(403, "account quota exceeded"));
+    }
+    Ok(())
+}
+
 /// Login con KDF fuori dal lock: snapshot hash sotto lock breve, verifica
 /// fuori, emissione token sotto lock breve. MFA (HMAC veloce) sotto lock.
-fn handle_login(state: &Arc<Mutex<ServiceState>>, body: &[u8]) -> HttpResponse {
+fn handle_login(state: &Arc<Mutex<ServiceState>>, caller: &KdfCaller, body: &[u8]) -> HttpResponse {
     #[derive(serde::Deserialize)]
     struct Login {
         name: String,
@@ -590,6 +749,12 @@ fn handle_login(state: &Arc<Mutex<ServiceState>>, body: &[u8]) -> HttpResponse {
         return HttpResponse::err(401, "bad credentials");
     }
     let now = fub_services::schema::now_ms();
+    // Il limite per nome lo sceglie chi chiama: davanti c'è quello per origine
+    // e globale, che nessun nome nuovo azzera, e il semaforo delle KDF.
+    let _permit = match caller.enter() {
+        Err(r) => return r,
+        Ok(permit) => permit,
+    };
     let snapshot = {
         let mut state = state.lock();
         if state.logins.blocked(&key, now) {
@@ -785,6 +950,7 @@ fn handle_isolation(
 #[allow(clippy::too_many_arguments)]
 fn handle_static(
     state: &Arc<Mutex<ServiceState>>,
+    caller: &KdfCaller,
     data_dir: &Path,
     auth: Option<&str>,
     site_id: &str,
@@ -820,7 +986,17 @@ fn handle_static(
             }
         }
     }
-    let gate = site_api::check_password_gate(&record, site_password);
+    // Una password presentata a un sito protetto costa una PBKDF2: passa dai
+    // limiti per origine e globale e dal semaforo, come il login.
+    let gate = if record.password_hash.is_some() && site_password.is_some() {
+        let _permit = match caller.enter() {
+            Err(r) => return r,
+            Ok(permit) => permit,
+        };
+        site_api::check_password_gate(&record, site_password)
+    } else {
+        site_api::check_password_gate(&record, None)
+    };
     match gate {
         site_api::PasswordGate::Public => {}
         site_api::PasswordGate::Locked { password_ok: true } => {}
@@ -862,9 +1038,11 @@ fn handle_static(
         clean
     };
     // Riparare `live` scrive l'albero del sito: lo fa soltanto chi tiene il
-    // lock, come commit, rollback e unpublish. La lettura non ne ha bisogno.
+    // lock del sito, come commit, rollback e unpublish. La lettura non ne ha
+    // bisogno, e nessuno dei due tocca il lock globale.
     if site_api::live_needs_repair(data_dir, site_id) {
-        let _state = state.lock();
+        let site = Arc::clone(&state.lock().site_locks).of(site_id);
+        let _site = site.lock();
         if site_api::recover_interrupted_commit(data_dir, site_id).is_err() {
             return HttpResponse::err(404, "static not found");
         }
@@ -1109,6 +1287,272 @@ mod sync_http_tests {
         .unwrap();
         site::create_site(&dir.0, "nuovo", "owner", None).unwrap();
         assert!(!dir.0.join("sites/nuovo/isolation.json").exists());
+    }
+
+    /// STR-04: nomi sempre nuovi non azzerano il limite. Dopo la raffica
+    /// dell'origine il login risponde 429 senza calcolare una KDF, e le
+    /// richieste autenticate restano servite.
+    #[test]
+    fn random_login_names_run_out_of_the_origin_budget_before_any_kdf() {
+        let dir = TempDir::new();
+        let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+        let bearer = {
+            let mut state = state.lock();
+            let id = state
+                .accounts
+                .create_account("legit", "correct-horse-99")
+                .unwrap();
+            format!(
+                "Bearer {}",
+                state.accounts.issue_session_token(&id).unwrap()
+            )
+        };
+        // La raffica è già stata spesa da questa origine (lo stesso conto di
+        // trenta login falliti), senza aspettare trenta KDF.
+        {
+            let state = state.lock();
+            let mut buckets = state.abuse.buckets.lock();
+            let now = fub_services::schema::now_ms();
+            while buckets.admit("127.0.0.1", now) {}
+        }
+        let (status, body) = request(
+            &state,
+            &dir.0,
+            "POST",
+            "/v1/account/login",
+            None,
+            json!({ "name": "nome-sempre-nuovo", "password": "qualunque-123" }),
+        );
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (429, Some("rate limited"))
+        );
+        let (status, _) = request(
+            &state,
+            &dir.0,
+            "POST",
+            "/v1/account/register",
+            None,
+            json!({ "name": "altro-nome", "password": "correct-horse-99" }),
+        );
+        assert_eq!(status, 429);
+        assert_eq!(state.lock().abuse.kdf.busy(), 0);
+        let (status, _) = request(
+            &state,
+            &dir.0,
+            "GET",
+            "/v1/sync/status?vault_id=v",
+            Some(&bearer),
+            json!(null),
+        );
+        assert_ne!(status, 429, "authenticated routes are not throttled");
+    }
+
+    #[test]
+    fn registration_obeys_the_policy_and_the_global_account_cap() {
+        let dir = TempDir::new();
+        let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+        state.lock().config.registration = fub_services::schema::Registration::Closed;
+        let register = |name: &str| {
+            request(
+                &state,
+                &dir.0,
+                "POST",
+                "/v1/account/register",
+                None,
+                json!({ "name": name, "password": "correct-horse-99" }),
+            )
+        };
+        assert_eq!(register("admin").0, 201, "the first account bootstraps");
+        assert_eq!(register("secondo").1["error"], "registration closed");
+        {
+            let mut state = state.lock();
+            state.config.registration = fub_services::schema::Registration::Open;
+            state.config.quotas.max_accounts = 2;
+        }
+        assert_eq!(register("secondo").0, 201);
+        assert_eq!(register("terzo").1["error"], "account quota exceeded");
+    }
+
+    #[test]
+    fn a_site_password_attempt_spends_the_origin_budget() {
+        use fub_services::publish::site;
+        let dir = TempDir::new();
+        let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+        let hash = fub_services::publish::guard::hash_site_password("site-secret").unwrap();
+        site::create_site(&dir.0, "chiuso", "owner", Some(hash)).unwrap();
+        {
+            let state = state.lock();
+            let mut buckets = state.abuse.buckets.lock();
+            let now = fub_services::schema::now_ms();
+            while buckets.admit("127.0.0.1", now) {}
+        }
+        let wire =
+            b"GET /s/chiuso/ HTTP/1.1\r\nHost: localhost\r\nx-fub-site-password: tentativo\r\n\r\n";
+        let bytes = exchange_raw(&state, &dir.0, wire);
+        assert!(
+            bytes.starts_with(b"HTTP/1.1 429"),
+            "{}",
+            String::from_utf8_lossy(&bytes)
+        );
+    }
+
+    /// STR-05: un commit che aspetta (o lavora) sul proprio sito non tiene il
+    /// lock globale. Con il lock di `blog` occupato, come durante uno
+    /// staging lento, un altro account fa login e sync subito.
+    #[test]
+    fn a_stalled_vault_does_not_stop_other_vaults_or_logins() {
+        let dir = TempDir::new();
+        let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+        let (slow, other) = {
+            let mut state = state.lock();
+            let a = state
+                .accounts
+                .create_account("lento", "correct-horse-99")
+                .unwrap();
+            let b = state
+                .accounts
+                .create_account("altro", "correct-horse-99")
+                .unwrap();
+            (
+                format!("Bearer {}", state.accounts.issue_session_token(&a).unwrap()),
+                format!("Bearer {}", state.accounts.issue_session_token(&b).unwrap()),
+            )
+        };
+        let stalled = Arc::clone(&state.lock().vault_locks).of("fermo");
+        let held = stalled.lock();
+        let waiting = {
+            let state = Arc::clone(&state);
+            let dir = dir.0.clone();
+            std::thread::spawn(move || {
+                request(
+                    &state,
+                    &dir,
+                    "GET",
+                    "/v1/sync/status?vault_id=fermo&replica_id=r1",
+                    Some(&slow),
+                    json!(null),
+                )
+            })
+        };
+        std::thread::sleep(Duration::from_millis(50));
+        let started = Instant::now();
+        let (status, body) = request(
+            &state,
+            &dir.0,
+            "POST",
+            "/v1/account/login",
+            None,
+            json!({ "name": "altro", "password": "correct-horse-99" }),
+        );
+        assert_eq!(status, 200, "{body}");
+        let (status, body) = request(
+            &state,
+            &dir.0,
+            "GET",
+            "/v1/sync/status?vault_id=libero&replica_id=r2",
+            Some(&other),
+            json!(null),
+        );
+        assert_eq!(status, 200, "{body}");
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(!waiting.is_finished(), "the stalled vault still waits");
+        drop(held);
+        let (status, body) = waiting.join().unwrap();
+        assert_eq!(status, 200, "{body}");
+    }
+
+    #[test]
+    fn admitted_vault_work_runs_without_the_global_state() {
+        let dir = TempDir::new();
+        let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+        let token = {
+            let mut state = state.lock();
+            let a = state
+                .accounts
+                .create_account("solo", "correct-horse-99")
+                .unwrap();
+            format!("Bearer {}", state.accounts.issue_session_token(&a).unwrap())
+        };
+        let admission = fub_services::sync::admit(
+            &mut state.lock(),
+            "GET",
+            "/v1/sync/status?vault_id=v&replica_id=r",
+            Some(&token),
+            b"",
+        );
+        let fub_services::sync::Admission::Vault(work) = admission else {
+            panic!("status is vault work");
+        };
+        assert_eq!(work.vault_id(), "v");
+        let _global = state.lock();
+        assert_eq!(work.run().status, 200);
+    }
+
+    #[test]
+    fn a_stalled_publish_does_not_stop_other_tenants() {
+        let dir = TempDir::new();
+        let state = Arc::new(Mutex::new(ServiceState::open(Some(dir.0.clone())).unwrap()));
+        let (publisher, other) = {
+            let mut state = state.lock();
+            let a = state
+                .accounts
+                .create_account("editore", "correct-horse-99")
+                .unwrap();
+            let b = state
+                .accounts
+                .create_account("lettore", "correct-horse-99")
+                .unwrap();
+            (
+                format!("Bearer {}", state.accounts.issue_session_token(&a).unwrap()),
+                format!("Bearer {}", state.accounts.issue_session_token(&b).unwrap()),
+            )
+        };
+        let blog = Arc::clone(&state.lock().site_locks).of("blog");
+        let held = blog.lock();
+        let committing = {
+            let state = Arc::clone(&state);
+            let dir = dir.0.clone();
+            std::thread::spawn(move || {
+                let body = json!({ "protocol": "fub-publish/1", "site_id": "blog",
+                    "manifest": { "site_id": "blog" }, "pages": [], "assets": [] });
+                request(
+                    &state,
+                    &dir,
+                    "POST",
+                    "/v1/publish/commit",
+                    Some(&publisher),
+                    body,
+                )
+            })
+        };
+        std::thread::sleep(Duration::from_millis(50));
+        let started = Instant::now();
+        let (status, body) = request(
+            &state,
+            &dir.0,
+            "POST",
+            "/v1/account/login",
+            None,
+            json!({ "name": "lettore", "password": "correct-horse-99" }),
+        );
+        assert_eq!(status, 200, "{body}");
+        let (status, _) = request(
+            &state,
+            &dir.0,
+            "GET",
+            "/v1/sync/status?vault_id=v",
+            Some(&other),
+            json!(null),
+        );
+        assert_ne!(status, 500);
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(
+            !committing.is_finished(),
+            "the commit is still waiting on its site"
+        );
+        drop(held);
+        committing.join().unwrap();
     }
 
     #[test]
