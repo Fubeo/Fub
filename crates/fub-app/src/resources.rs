@@ -594,11 +594,13 @@ pub async fn open_viewer<R: tauri::Runtime>(
     let navigation = app.clone();
     let viewer = WebviewWindowBuilder::new(&app, VIEWER_LABEL, WebviewUrl::External(prepared.url))
         .title(prepared.title)
-        .inner_size(1024.0, 760.0)
-        .center()
-        .focused(true)
+        .inner_size(1024.0, 760.0);
+    // Centro, fuoco e cornice sono del desktop: su Android e iOS la finestra
+    // occupa lo schermo.
+    #[cfg(desktop)]
+    let viewer = viewer.center().focused(true).decorations(true);
+    let viewer = viewer
         .visible(true)
-        .decorations(true)
         .incognito(true)
         .data_directory(prepared.data_dir.into_std_path_buf())
         .on_navigation(move |url| {
