@@ -8,7 +8,7 @@ import { mountMermaidBlocks } from "../../../../ui/mermaid";
 import type { DiagramLight } from "../../../../ui/mermaid-styles";
 import { mountMathBlocks } from "./math";
 import { claimQueryBlocks, fillQueryBlock } from "./query-block";
-import { hydrateVaultMedia, scenePlaceholder, showEmbeddedDrawing, vaultImageSource } from "./media";
+import { hydrateVaultMedia, scenePlaceholder, showEmbeddedDrawing, showRemoteImages, vaultImageSource } from "./media";
 import { openLightbox } from "../../../../ui/lightbox";
 import { mediaKindOfId, mimeOfId } from "../../../media/media-types";
 import type { MarkdownResources, NativeMarkdownContent } from "../../../../ui/markdown-resources";
@@ -18,10 +18,11 @@ import { mountTree, unmountTree } from "../../../../ui/node";
 import { notify } from "../../../../ui/notify";
 import { attachTooltip } from "../../../../ui/tooltip";
 import { Race, type Expected } from "../../../../ui/race";
-import { external, hasScheme, isAllowedLink, sanitizeMarkdownHtml, setSanitizedHtml } from "../../../../ui/sanitize";
+import { isAllowedLink, sanitizeMarkdownHtml, setSanitizedHtml } from "../../../../ui/sanitize";
 import { clipboardSupports, writeClipboardData, writeClipboardText } from "../../../../platform/clipboard";
 import { showContextMenu } from "../../../../ui/menu";
 import { openWebLink } from "../../../../ui/web-viewer";
+import { routeHref } from "./link-syntax";
 
 export interface MarkdownMountOptions {
   readonly documentId?: string;
@@ -35,6 +36,12 @@ export interface MarkdownMountOptions {
   readonly openSource?: (sourceOffset: number) => void;
   /** Rewrites part of a fenced block (a diagram's own style) in the buffer. */
   readonly editFence?: FenceEdit;
+  /**
+   * Downloads a remote image to the vault and relinks it in the buffer: the
+   * explicit gesture that a blocked remote image offers. Without it, the image
+   * only says why it is not shown.
+   */
+  readonly importRemoteImage?: (url: string) => Promise<void>;
   /**
    * The fence infos the vault declares, for HTML from a renderer that does not
    * mark them (the host's): without it a `mermaid` fence stays code.
@@ -253,19 +260,11 @@ function wireContent(container: HTMLElement, options: MarkdownMountOptions, life
     // visore, con l'Alt per forzarlo), un altro schema al sistema, uno
     // relativo è un documento del vault.
     event.preventDefault();
-    if (/^https?:/i.test(href)) openWebLink(href, event.altKey);
-    else if (hasScheme(href) || external(href)) window.open(href, "_blank", "noopener,noreferrer");
-    else openPath(safeDecode(href));
+    const route = routeHref(href);
+    if (route.kind === "web") openWebLink(href, event.altKey);
+    else if (route.kind === "path") openPath(route.path);
+    else window.open(href, "_blank", "noopener,noreferrer");
   });
-}
-
-/// Un `href` relativo arriva codificato (`Nota%20uno.md`), un path del vault no.
-function safeDecode(href: string): string {
-  try {
-    return decodeURI(href);
-  } catch {
-    return href;
-  }
 }
 
 function enhanceContent(
@@ -294,6 +293,7 @@ function enhanceContent(
   wireContent(container, options, life);
   wireFootnotePreviews(container, life);
   wireImageMenu(container, life);
+  showRemoteImages(container, life, options.importRemoteImage);
   life.add(highlightMarkdownCode(container));
 }
 
@@ -481,6 +481,7 @@ async function hydrateEmbeds(
       toggleTask: undefined,
       openSource: undefined,
       editFence: undefined,
+      importRemoteImage: undefined,
       navigateFragment: undefined,
       openWikilink: (page, heading, block) => options.openWikilink?.(page || content.doc_id, heading, block),
       openPath: (path, from = content.doc_id) => options.openPath?.(path, from),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState, type Transaction } from "@codemirror/state";
-import { MARKDOWN_ACTIONS, markdownActionState } from "./actions";
+import { MARKDOWN_ACTIONS, markdownActionState, relinkImage } from "./actions";
 import { markdownKeymap } from "./commands";
 import { t } from "../../../../i18n/strings";
 
@@ -54,6 +54,16 @@ function stateAt(id: string, spec: string) {
 }
 
 describe("titoli e paragrafo", () => {
+  it("un titolo Setext diventa ATX o paragrafo senza lasciare la sottolineatura", () => {
+    expect(run("markdown.heading.2", "Tito|lo\n======")).toBe("## Tito|lo");
+    expect(run("markdown.paragraph", "Tito|lo\n======")).toBe("Tito|lo");
+    expect(run("markdown.paragraph", "Titolo\n---|---")).toBe("Titolo|");
+    expect(run("markdown.heading.1", "Due| righe\ndi titolo\n---")).toBe("# Due| righe di titolo");
+    expect(stateAt("markdown.heading.1", "Tito|lo\n===").active).toBe(true);
+    expect(stateAt("markdown.heading.2", "Tito|lo\n---").active).toBe(true);
+    expect(run("markdown.heading.1", "Tito|lo\n===")).toBe("Tito|lo");
+  });
+
   it("fanno della riga un titolo, col cursore dove si stava scrivendo", () => {
     expect(run("markdown.heading.2", "Ciao| mondo")).toBe("## Ciao| mondo");
     expect(run("markdown.heading.1", "|")).toBe("# |");
@@ -125,6 +135,12 @@ describe("collegamenti e rimandi", () => {
     expect(run("markdown.link", "|")).toBe("[|]()");
   });
 
+  it("un link protegge le parentesi dell'etichetta e quelle dell'indirizzo (D02, D25)", () => {
+    expect(run("markdown.link", "‹a[b›")).toBe("[a\\[b](|)");
+    expect(run("markdown.link", "‹https://example.com/a)›")).toBe("[|](https://example.com/a%29)");
+    expect(run("markdown.image", "‹x]›")).toBe("![x\\]](|)");
+  });
+
   it("dentro un link lo toglie, e resta il testo", () => {
     expect(stateAt("markdown.link", "[te|sto](https://x.y)").active).toBe(true);
     expect(run("markdown.link", "[te|sto](https://x.y)")).toBe("‹testo›");
@@ -150,6 +166,20 @@ describe("collegamenti e rimandi", () => {
     expect(run("markdown.footnote.delete", "Testo[^1]|\n\n[^1]: x")).toBe("Testo|");
     expect(stateAt("markdown.footnote.delete", "Testo| [^1]").enabled).toBe(false);
     expect(stateAt("markdown.footnote.delete", "Testo [^1|]").enabled).toBe(true);
+  });
+
+  it("eliminare una nota lascia com'è il codice e il testo con escape", () => {
+    expect(run("markdown.footnote.delete", "Testo[^a|]\n\n`[^a]`\n\n[^a]: vera\n")).toBe("Testo|\n\n`[^a]`\n");
+    expect(run("markdown.footnote.delete", "Testo[^a|] e \\[^a]\n\n```\n[^a]\n[^a]: finta\n```\n\n[^a]: vera\n"))
+      .toBe("Testo| e \\[^a]\n\n```\n[^a]\n[^a]: finta\n```\n");
+    expect(stateAt("markdown.footnote.delete", "Testo `[^a|]`\n\n[^a]: x").enabled).toBe(false);
+    expect(stateAt("markdown.footnote.delete", "Testo \\[^a|]\n\n[^a]: x").enabled).toBe(false);
+  });
+
+  it("eliminare una nota toglie anche i blocchi rientrati che la continuano dopo una riga vuota", () => {
+    expect(run("markdown.footnote.delete", "Testo[^a|]\n\n[^a]: primo\n\n    secondo\n")).toBe("Testo|\n");
+    expect(run("markdown.footnote.delete", "Testo[^a|]\n\n[^a]: primo\n\n    secondo\n\nDopo.\n"))
+      .toBe("Testo|\n\nDopo.\n");
   });
 });
 
@@ -212,6 +242,16 @@ describe("blocchi", () => {
     expect(run("markdown.mathblock", "$$\nx|\n$$")).toBe("x|");
   });
 
+  it("il blocco di formula accoppia i `$$` in ordine, attraversa le righe vuote e ignora il codice", () => {
+    expect(run("markdown.mathblock", "$$\na\n\nb|\n$$")).toBe("a\n\nb|");
+    expect(stateAt("markdown.mathblock", "$$\na\n$$\ntesto| esterno\n$$\nb\n$$").active).toBe(false);
+    expect(run("markdown.mathblock", "$$\na\n$$\ntesto| esterno\n$$\nb\n$$"))
+      .toBe("$$\na\n$$\n$$\ntesto| esterno\n$$\n$$\nb\n$$");
+    expect(stateAt("markdown.mathblock", "```text\n$$\nx|\n$$\n```").active).toBe(false);
+    expect(run("markdown.mathblock", "```text\n$$\nx|\n$$\n```")).toBe("```text\n$$\nx|\n$$\n```");
+    expect(run("markdown.mathblock", "$$\nb\n$|$")).toBe("b|");
+  });
+
   it("la linea sta su righe sue, con una riga vuota sopra", () => {
     expect(run("markdown.rule", "Testo|")).toBe("Testo\n\n---\n|");
     expect(run("markdown.rule", "uno|\ndue")).toBe("uno\n\n---\n|\ndue");
@@ -260,5 +300,31 @@ describe("il catalogo", () => {
       entry.run({ state, dispatch: () => { wrote = true; } });
       expect(wrote, id).toBe(false);
     }
+  });
+});
+
+describe("un'immagine remota scaricata nel vault (L04)", () => {
+  function relink(doc: string, url: string, link: string): string | null {
+    let out: string | null = null;
+    relinkImage(url, link)({
+      state: mk(doc),
+      dispatch: (transaction: Transaction) => { out = transaction.state.doc.toString(); },
+    });
+    return out;
+  }
+  const url = "https://e.it/a.png";
+
+  it("riscrive le destinazioni in riga e lascia alt, titolo e link", () => {
+    expect(relink(`![un *gatto*](${url} "t") e [la pagina](${url}) e ![](<${url}>)`, url, "attachments/a%201.png"))
+      .toBe('![un *gatto*](attachments/a%201.png "t") e [la pagina](https://e.it/a.png) e ![](attachments/a%201.png)');
+  });
+
+  it("riscrive la definizione soltanto se la usano solo immagini", () => {
+    expect(relink(`![a][r]\n\n[r]: ${url}\n`, url, "a.png")).toBe("![a][r]\n\n[r]: a.png\n");
+    expect(relink(`![a][r] e [b][R]\n\n[r]: ${url}\n`, url, "a.png")).toBeNull();
+  });
+
+  it("non scrive niente se l'indirizzo non c'è più", () => {
+    expect(relink("![a](https://e.it/b.png)", url, "a.png")).toBeNull();
   });
 });

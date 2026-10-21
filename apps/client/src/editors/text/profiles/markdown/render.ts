@@ -6,6 +6,7 @@ import { declaredFences } from "../../../../rules/syntax";
 import { normalizeLineBreaks } from "../../../../rules/offsets";
 import { taskChecked } from "../../../../rules/mirrored";
 import { FOOTNOTE_DEFINITION, markdownGrammar } from "./grammar";
+import { decodeDestination } from "./link-syntax";
 import {
   escapeHtml,
   mathBlock,
@@ -13,6 +14,7 @@ import {
   normalizeLabel,
   renderInline,
   sourceAttributes,
+  visibleText,
   type ContainerMath,
 } from "./render-inline";
 import type {
@@ -210,13 +212,7 @@ function collectDefinitions(source: string, tree: Tree): Collected {
         headingIds.set(node.from, anchor.raw);
         slugs.next(canonical);
       } else {
-        let title = slice;
-        if (name.startsWith("ATX")) {
-          title = title.replace(/^#{1,6}[ \t]*/, "").replace(/[ \t]+#+[ \t]*$/, "");
-        } else {
-          title = title.replace(/\n[ \t]*[=\-]+[ \t]*$/, "");
-        }
-        const slug = headingSlug(title.trim());
+        const slug = headingSlug(visibleText(source, node));
         if (slug !== "") headingIds.set(node.from, slugs.next(slug));
       }
     } else if (name === "LinkReference") {
@@ -226,8 +222,7 @@ function collectDefinitions(source: string, tree: Tree): Collected {
         const rawLabel = source.slice(labelNode.from + 1, labelNode.to - 1);
         const key = normalizeLabel(rawLabel);
         if (key !== "" && !references.has(key)) {
-          let href = source.slice(urlNode.from, urlNode.to);
-          if (href.length >= 2 && href.startsWith("<") && href.endsWith(">")) href = href.slice(1, -1);
+          const href = decodeDestination(source.slice(urlNode.from, urlNode.to));
           const titleNode = node.getChild("LinkTitle");
           const title = titleNode ? stripDelimiters(source.slice(titleNode.from, titleNode.to)) : undefined;
           references.set(key, title === undefined ? { href } : { href, title });
@@ -262,17 +257,18 @@ function collectDefinitions(source: string, tree: Tree): Collected {
   const top = tree.topNode;
   for (let child = top.firstChild; child; child = child.nextSibling) visit(child, false);
 
+  // Una nota ha un numero se il testo la richiama, nell'ordine dei richiami,
+  // come per il core: una definizione che nessuno richiama resta nella
+  // sorgente ma non è una nota della resa (D23).
   const defKeys = new Set(defs.map((d) => d.labelNorm));
   const numbers = new Map<string, number>();
   let next = 1;
   for (const key of refOrder) {
     if (defKeys.has(key) && !numbers.has(key)) numbers.set(key, next++);
   }
-  for (const def of defs) {
-    if (!numbers.has(def.labelNorm)) numbers.set(def.labelNorm, next++);
-  }
   const footnotes = new Map<string, MarkdownFootnote>();
   for (const def of defs) {
+    if (!numbers.has(def.labelNorm)) continue;
     const offsets = (refOffsets.get(def.labelNorm) ?? []).slice().sort((a, b) => a - b);
     const ordinals = new Map<number, number>();
     offsets.forEach((offset, index) => ordinals.set(offset, index + 1));
@@ -680,16 +676,21 @@ function renderFootnoteDefNode(node: SyntaxNode, aux: RenderAux): string {
   if (!match) return `<p${mdAttrs(node.from, node.to)}>${renderInline(aux.ctx, node.from, node.to, node)}</p>`;
   const key = normalizeLabel(match[1]!);
   const footnote = aux.ctx.footnotes.get(key);
-  const number = footnote?.number ?? 0;
+  // Si mostra soltanto la definizione che vale: la prima con quell'etichetta,
+  // e richiamata. Una seconda `[^a]:` non ripete `fn-1` (D07), una che nessuno
+  // richiama non diventa una nota numerata (D23); tutte e due restano nella
+  // sorgente, che la Live mostra come testo.
+  if (!footnote || footnote.from !== node.from) return "";
+  const number = footnote.number;
   let contentFrom = node.from + match[0].length;
   while (source[contentFrom] === " " || source[contentFrom] === "\t") contentFrom++;
   const inner = contentFrom < node.to ? renderInline(aux.ctx, contentFrom, node.to, node) : "";
-  const total = footnote?.references.size ?? 0;
+  const total = footnote.references.size;
   let backlinks = "";
   for (let occurrence = 1; occurrence <= total; occurrence++) {
     backlinks += `<a href="#fnref-${number}-${occurrence}" data-md-anchor="fnref-${number}-${occurrence}" class="footnote-backref">↩</a>`;
   }
-  return `<div class="block-footnote-definition"${idAttr(number === 0 ? null : `fn-${number}`)}${mdAttrs(node.from, node.to)}>${number ? `${number}. ` : ""}${inner} ${backlinks}</div>`;
+  return `<div class="block-footnote-definition"${idAttr(`fn-${number}`)}${mdAttrs(node.from, node.to)}>${number}. ${inner} ${backlinks}</div>`;
 }
 
 interface BlockRecord {
@@ -1004,10 +1005,23 @@ export function renderMarkdown(source: string, forms?: readonly SyntaxForm[]): M
 }
 
 export function renderMarkdownState(state: EditorState, forms?: readonly SyntaxForm[]): MarkdownDocument {
+  const { source, tree } = stateTree(state);
+  return buildDocument(source, tree, forms);
+}
+
+/// Le definizioni dei link di uno stato, per chiave normalizzata: quelle che
+/// la resa usa, lette senza rendere il documento.
+export function linkReferences(state: EditorState): ReadonlyMap<string, MarkdownLinkDefinition> {
+  const { source, tree } = stateTree(state);
+  return collectDefinitions(source, tree).references;
+}
+
+/// L'albero di CodeMirror quando copre tutto il documento, altrimenti uno nuovo.
+function stateTree(state: EditorState): { source: string; tree: Tree } {
   const source = state.doc.toString();
   let tree = syntaxTree(state);
   if (tree.length !== source.length || tree.topNode.name !== "Document") {
     tree = markdownGrammar.parser.parse(source);
   }
-  return buildDocument(source, tree, forms);
+  return { source, tree };
 }
