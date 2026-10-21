@@ -774,11 +774,11 @@ fn pending_invites_are_bounded() {
             400
         );
     }
+    let mut first_token = None;
     for _ in 0..sync::MAX_PENDING_INVITES {
-        assert_eq!(
-            call(&mut state, "/v1/sync/invite", &owner, invite(60_000.into())).0,
-            201
-        );
+        let (status, body) = call(&mut state, "/v1/sync/invite", &owner, invite(60_000.into()));
+        assert_eq!(status, 201);
+        first_token.get_or_insert(body["token_b64"].clone());
     }
     assert_eq!(
         call(&mut state, "/v1/sync/invite", &owner, invite(60_000.into())).0,
@@ -786,11 +786,13 @@ fn pending_invites_are_bounded() {
     );
     // Un invito accettato libera il suo posto.
     let (_, guest) = member(&mut state, "bound-guest");
-    let shares: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(fub_services::schema::sync_dir(&dir).join("shares.json")).unwrap(),
-    )
-    .unwrap();
-    let token = shares["invites"][0]["invite"]["token_b64"].clone();
+    let shares =
+        std::fs::read_to_string(fub_services::schema::sync_dir(&dir).join("shares.json")).unwrap();
+    let token = first_token.unwrap();
+    assert!(
+        !shares.contains(token.as_str().unwrap()),
+        "shares.json keeps the invite digest, never the bearer"
+    );
     let (status, body) = call(
         &mut state,
         "/v1/sync/invite/accept",
@@ -824,6 +826,7 @@ fn invite_step_up_survives_a_restart() {
         .unwrap();
     let invite = |code: Option<&str>| serde_json::json!({ "vault_id": VAULT, "role": "reader", "code": code });
 
+    drop(state);
     let mut state = open_state(&dir);
     let (status, body) = call(&mut state, "/v1/sync/invite", &owner, invite(None));
     assert_eq!(
@@ -835,6 +838,7 @@ fn invite_step_up_survives_a_restart() {
     let (status, body) = call(&mut state, "/v1/sync/invite", &owner, invite(Some(&code)));
     assert_eq!(status, 201, "{body}");
 
+    drop(state);
     let mut state = open_state(&dir);
     assert_eq!(
         call(&mut state, "/v1/sync/invite", &owner, invite(Some(&code))).0,
@@ -900,25 +904,45 @@ fn stale_key_epoch_holds_never_applies() {
 fn vault_key_wrap_rotation_roundtrip() {
     // VDK random 32 B, wrapped explicitly by a user-supplied vault
     // passphrase via a SEPARATE PBKDF2 (never the account password).
-    use fub_services::crypto::{derive_kek, unwrap_vdk, wrap_vdk, KdfParams};
+    use fub_services::crypto::{
+        derive_kek, unwrap_vdk, unwrap_vdk_with_kek, wrap_vdk, KdfParams, WrappedVdk,
+    };
     use ring::rand::{SecureRandom, SystemRandom};
     let rng = SystemRandom::new();
     let mut vdk = [0u8; 32];
     rng.fill(&mut vdk).expect("rng");
-    let params = KdfParams::fresh().unwrap();
-    let kek = derive_kek("vault passphrase, typed by the user", &params).unwrap();
-    let wrapped = wrap_vdk(&vdk, &kek).unwrap();
-    assert_eq!(unwrap_vdk(&wrapped, &kek).unwrap(), vdk);
+    let wrapped = wrap_vdk(&vdk, "vault passphrase, typed by the user").unwrap();
+    // Recovery uses only what was serialized: passphrase + persisted params.
+    let persisted: WrappedVdk =
+        serde_json::from_slice(&serde_json::to_vec(&wrapped).unwrap()).unwrap();
+    let recovered_kek = derive_kek("vault passphrase, typed by the user", &persisted.kdf).unwrap();
+    assert_eq!(
+        unwrap_vdk_with_kek(&persisted, &recovered_kek).unwrap(),
+        vdk
+    );
+    assert_eq!(
+        unwrap_vdk(&persisted, "vault passphrase, typed by the user").unwrap(),
+        vdk
+    );
     // Rotation: a new passphrase wraps the SAME vdk; old envelope still
-    // unwraps with the old kek (already-downloaded copies survive).
-    let params2 = KdfParams::fresh().unwrap();
-    let kek2 = derive_kek("a different vault passphrase", &params2).unwrap();
-    let wrapped2 = wrap_vdk(&vdk, &kek2).unwrap();
-    assert_eq!(unwrap_vdk(&wrapped2, &kek2).unwrap(), vdk);
-    assert_eq!(unwrap_vdk(&wrapped, &kek).unwrap(), vdk);
-    // Wrong passphrase fails (constant-time compare inside).
-    let wrong = derive_kek("wrong passphrase", &params).unwrap();
-    assert!(unwrap_vdk(&wrapped, &wrong).is_err());
+    // unwraps with the old passphrase (already-downloaded copies survive).
+    let wrapped2 = wrap_vdk(&vdk, "a different vault passphrase").unwrap();
+    assert_eq!(
+        unwrap_vdk(&wrapped2, "a different vault passphrase").unwrap(),
+        vdk
+    );
+    assert_eq!(
+        unwrap_vdk(&wrapped, "vault passphrase, typed by the user").unwrap(),
+        vdk
+    );
+    // Wrong passphrase fails, and so does a KEK derived from other params.
+    assert!(unwrap_vdk(&wrapped, "wrong passphrase").is_err());
+    let other = derive_kek(
+        "vault passphrase, typed by the user",
+        &KdfParams::fresh().unwrap(),
+    )
+    .unwrap();
+    assert!(unwrap_vdk_with_kek(&wrapped, &other).is_err());
 
     // Server stores the envelope opaquely through the vault-key endpoints.
     let dir = temp_data_dir("vaultkey");
@@ -953,13 +977,13 @@ fn vault_key_wrap_rotation_roundtrip() {
 
 #[test]
 fn owner_epoch_rotation_blocks_stale_writes_and_new_devices_skip_old_ciphertext() {
-    use fub_services::crypto::{derive_kek, wrap_vdk, KdfParams};
+    use fub_services::crypto::{derive_kek, wrap_vdk_with_kek, KdfParams};
     let dir = temp_data_dir("owner-epoch");
     let mut state = open_state(&dir);
     let auth = auth_for(&mut state, "epoch-owner");
     let params = KdfParams::fresh().unwrap();
     let kek = derive_kek("separate vault passphrase", &params).unwrap();
-    let first = wrap_vdk(&[3u8; 32], &kek).unwrap();
+    let first = wrap_vdk_with_kek(&[3u8; 32], &kek, params.clone()).unwrap();
     let initial = sync::handle(
         &mut state,
         "POST",
@@ -983,7 +1007,7 @@ fn owner_epoch_rotation_blocks_stale_writes_and_new_devices_skip_old_ciphertext(
     );
     assert_eq!(fetched.status, 200);
     let fetched: serde_json::Value = serde_json::from_slice(&fetched.body).unwrap();
-    let second = wrap_vdk(&[4u8; 32], &kek).unwrap();
+    let second = wrap_vdk_with_kek(&[4u8; 32], &kek, params.clone()).unwrap();
     let rotated = sync::handle(
         &mut state,
         "POST",
@@ -1692,4 +1716,110 @@ fn the_vault_quota_counts_history_and_every_replica_queue() {
         last
     );
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// STR-03: an accept whose `shares.json` write fails answers 500 and grants
+/// nothing, neither in memory nor after a restart.
+#[cfg(unix)]
+#[test]
+fn a_failed_accept_leaves_the_invitee_unauthorized() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_data_dir("accept-fault");
+    let mut state = open_state(&dir);
+    let (_, owner) = member(&mut state, "fault-owner");
+    let (_, guest) = member(&mut state, "fault-guest");
+    let (status, body) = call(
+        &mut state,
+        "/v1/sync/invite",
+        &owner,
+        serde_json::json!({ "vault_id": VAULT, "role": "writer" }),
+    );
+    assert_eq!(status, 201, "{body}");
+    let token = body["token_b64"].clone();
+
+    let sync_dir = fub_services::schema::sync_dir(&dir);
+    std::fs::set_permissions(&sync_dir, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let probe = sync_dir.join(".probe");
+    let writable = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    let accepted = call(
+        &mut state,
+        "/v1/sync/invite/accept",
+        &guest,
+        serde_json::json!({ "token_b64": token }),
+    );
+    std::fs::set_permissions(&sync_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    if writable {
+        // Root traverses read-only directories: nothing to prove here.
+        return;
+    }
+    assert_eq!(accepted.0, 500, "{:?}", accepted.1);
+
+    let mut g = Replica::new("fault-guest-dev");
+    let op = g.op("notes/fault.md", OpKind::Create, "should not land");
+    let req = sync::PushRequest {
+        protocol: Some("fub-sync/1".to_string()),
+        replica_id: g.id.clone(),
+        ops: vec![op],
+    };
+    let resp = sync::handle(
+        &mut state,
+        "POST",
+        "/v1/sync/push",
+        Some(&guest),
+        &serde_json::to_vec(&req).unwrap(),
+    );
+    assert_eq!(
+        resp.status, 403,
+        "the failed accept granted nothing in memory"
+    );
+    drop(state);
+    let mut state = open_state(&dir);
+    let resp = sync::handle(
+        &mut state,
+        "POST",
+        "/v1/sync/push",
+        Some(&guest),
+        &serde_json::to_vec(&req).unwrap(),
+    );
+    assert_eq!(resp.status, 403, "nor on disk");
+    // The invite is still pending and can be accepted once the disk is back.
+    let (status, body) = call(
+        &mut state,
+        "/v1/sync/invite/accept",
+        &guest,
+        serde_json::json!({ "token_b64": token }),
+    );
+    assert_eq!(status, 200, "{body}");
+}
+
+#[test]
+fn an_invite_bound_to_an_account_refuses_everyone_else() {
+    let dir = temp_data_dir("bound-invite");
+    let mut state = open_state(&dir);
+    let (_, owner) = member(&mut state, "bound-owner");
+    let (bob, bob_auth) = member(&mut state, "bound-bob");
+    let (_, mallory) = member(&mut state, "bound-mallory");
+    let (status, body) = call(
+        &mut state,
+        "/v1/sync/invite",
+        &owner,
+        serde_json::json!({ "vault_id": VAULT, "role": "reader", "invitee": bob }),
+    );
+    assert_eq!(status, 201, "{body}");
+    let token = body["token_b64"].clone();
+    let stolen = call(
+        &mut state,
+        "/v1/sync/invite/accept",
+        &mallory,
+        serde_json::json!({ "token_b64": token }),
+    );
+    assert_eq!(stolen.0, 410, "{:?}", stolen.1);
+    let (status, body) = call(
+        &mut state,
+        "/v1/sync/invite/accept",
+        &bob_auth,
+        serde_json::json!({ "token_b64": token }),
+    );
+    assert_eq!(status, 200, "{body}");
 }
