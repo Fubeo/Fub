@@ -3,16 +3,18 @@
   "sha256": "953a80df19a5e8026ec747412fe523d46d6bc47288c8631c38575407d02c78ce",
   "open": {
     "readonly": "codec",
-    "projection": "4013551768d341c6ed862fae068bb2fcfc2a93f5b3f66a4fd89b1e6568df7f00",
+    "projection": "5f66f1eec85fef526e235f229cb2c45fd0ff3f0b0bd047b71ed630c326b4da4e",
     "blocks": 5,
     "comments": 0
   },
   "preservation": [
     "differenze all'apertura: 4",
     "  styles: <{http://schemas.openxmlformats.org/wordprocessingml/2006/main}tblInd>: 1 → 0",
-    "  styles: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}lang @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}eastAsia: 1 → 0",
-    "  styles: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}tblInd @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}type: 1 → 0",
-    "  styles: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}tblInd @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w: 1 → 0"
+    "  styles: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}lang @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}eastAsia=\"ja-JP\": 1 → 0",
+    "  styles: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}tblInd @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}type=\"dxa\": 1 → 0",
+    "  styles: {http://schemas.openxmlformats.org/wordprocessingml/2006/main}tblInd @{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w=\"0\": 1 → 0",
+    "normalizzazione «w:id»: 8 nel file, 8 nella prova a vuoto",
+    "normalizzazione «statistiche di app.xml»: 0 nel file, 3 nella prova a vuoto"
   ],
   "model": {
     "outline": [
