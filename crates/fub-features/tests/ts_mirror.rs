@@ -65,7 +65,9 @@ use fub_abi::ui::{
     UiNode, UiOption, UiValue, ViewUpdate,
 };
 use fub_abi::{
-    GridBytesCell, GridBytesSession, GridBytesWindow, GridJournal, GridNotice, GridValue,
+    GridBytesCell, GridBytesSession, GridBytesWindow, GridCommand, GridCommandOutcome,
+    GridCommandRequest, GridCommandState, GridDialog, GridJournal, GridNotice, GridSelection,
+    GridValue,
 };
 use fub_features::VersionRef;
 use fub_kernel::{TrashEntry, MAIN_PANE};
@@ -1304,6 +1306,7 @@ fn grid_bytes_samples() -> (Value, Value, Value, Vec<Value>) {
             count: 2,
         }],
         conflicts: vec![key.clone()],
+        commands: grid_catalog(),
     };
     let window = GridBytesWindow {
         revision: Revision::of("rev-2"),
@@ -1337,6 +1340,69 @@ fn grid_bytes_samples() -> (Value, Value, Value, Vec<Value>) {
     )
 }
 
+/// Un catalogo con un comando acceso e uno spento, con il perché.
+fn grid_catalog() -> Vec<GridCommandState> {
+    vec![
+        GridCommandState {
+            id: "home.bold".into(),
+            enabled: true,
+            reason: None,
+        },
+        GridCommandState {
+            id: "home.mergeCenter".into(),
+            enabled: false,
+            reason: Some("the selection is a single cell".into()),
+        },
+    ]
+}
+
+/// La richiesta di un comando e l'esito, con il risultato e una finestra di
+/// dialogo chiesta.
+fn grid_command_samples() -> (Value, Value, Value) {
+    let selection = GridSelection {
+        sheet: "s1".into(),
+        selection: "A1:B2,$D$4".into(),
+        active: "A1".into(),
+    };
+    let request = GridCommandRequest {
+        revision: Revision::of("rev-2"),
+        command: GridCommand {
+            id: "edit.copy".into(),
+            params: r#"{"html":true}"#.into(),
+            sheet: selection.sheet.clone(),
+            selection: selection.selection.clone(),
+            active: selection.active.clone(),
+        },
+    };
+    let outcome = GridCommandOutcome {
+        commit: GridCommit {
+            revision: Revision::of("rev-2"),
+            edit: GridSourceEdit {
+                from: 0,
+                to: 0,
+                deleted: String::new(),
+                inserted: String::new(),
+            },
+            invalidation: GridInvalidation::Cells(Vec::new()),
+        },
+        sheets: vec![GridSheet {
+            id: "s1".into(),
+            name: "Conti".into(),
+            row_count: 100,
+            column_count: 26,
+        }],
+        hidden: Vec::new(),
+        selection: selection.clone(),
+        result: Some(r#"{"range":"A1:B2","text":"1\t2"}"#.into()),
+        dialog: Some(GridDialog {
+            id: "pasteSpecial".into(),
+            params: "{}".into(),
+        }),
+        commands: grid_catalog(),
+    };
+    (to_value(selection), to_value(request), to_value(outcome))
+}
+
 /// I giornali della versione 2 e i loro rebase, scritti dal Rust: la shell
 /// riporta il suo giornale sui byte salvati con la stessa regola, e il testo
 /// che scrive deve essere quello canonico byte per byte.
@@ -1351,6 +1417,21 @@ fn grid_journal_samples() -> Vec<Value> {
         for (key, before, after) in entries {
             journal
                 .record(key.clone(), (*before).into(), (*after).into())
+                .unwrap();
+        }
+        journal
+    };
+    let commands = |commands: &[(&str, &str)]| {
+        let mut journal = GridJournal::new();
+        for (id, params) in commands {
+            journal
+                .push_command(GridCommand {
+                    id: (*id).into(),
+                    params: (*params).into(),
+                    sheet: "s1".into(),
+                    selection: "A1:B2,$D$4".into(),
+                    active: "A1".into(),
+                })
                 .unwrap();
         }
         journal
@@ -1376,6 +1457,26 @@ fn grid_journal_samples() -> Vec<Value> {
         // Una cella tornata al suo input durante il salvataggio rientra, per
         // riportarlo sul disco.
         (journal(&[]), journal(&[(key("r0", "c0"), "1", "2")])),
+        // Di comandi: esce il prefisso salvato, resta ciò che segue; i
+        // parametri restano il testo che erano, con virgolette e accenti.
+        (
+            commands(&[
+                ("home.bold", "{}"),
+                ("cell.set", r#"{"input":"=\"è\"&A2"}"#),
+            ]),
+            commands(&[("home.bold", "{}")]),
+        ),
+        // L'ultimo comando salvato si è annullato durante il salvataggio:
+        // resta nei byte, e lo si conta.
+        (
+            commands(&[("home.bold", "{}")]),
+            commands(&[("home.bold", "{}"), ("home.italic", "{}")]),
+        ),
+        // Un giornale di comandi sopra un salvataggio di celle resta com'è.
+        (
+            commands(&[("cell.set", r#"{"input":"2"}"#)]),
+            journal(&[(key("r0", "c0"), "1", "2")]),
+        ),
     ];
     cases
         .iter()
@@ -1384,6 +1485,7 @@ fn grid_journal_samples() -> Vec<Value> {
                 "current": current.to_text(),
                 "saved": saved.to_text(),
                 "rebased": current.rebase(saved).to_text(),
+                "reverted": current.reverted_by(saved),
             })
         })
         .collect()
@@ -1397,7 +1499,12 @@ fn expected() -> Value {
     let grid = grid_samples();
     let (grid_notice, grid_bytes_session, grid_bytes_window, grid_bytes_cells) =
         grid_bytes_samples();
+    let (grid_selection, grid_command_request, grid_command_outcome) = grid_command_samples();
     json!({
+        "GridSelection": [grid_selection],
+        "GridCommandState": grid_catalog().into_iter().map(to_value).collect::<Vec<_>>(),
+        "GridCommandRequest": [grid_command_request],
+        "GridCommandOutcome": [grid_command_outcome],
         "GridNotice": [grid_notice],
         "GridBytesSession": [grid_bytes_session],
         "GridBytesWindow": [grid_bytes_window],

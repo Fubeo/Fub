@@ -85,6 +85,7 @@ function bytesHost(plan: Plan = {}) {
         hidden: [],
         notices: [],
         conflicts: [],
+        commands: [],
       };
     },
     gridBytesWindow: async (_surface, instance, request) => {
@@ -142,6 +143,10 @@ function bytesHost(plan: Plan = {}) {
         edit: { from: 0, to: new TextEncoder().encode(deleted).length, deleted, inserted: journal },
         invalidation: { kind: "cells", cells: [...request.patches.map((patch) => patch.cell), ...(plan.invalidated ?? [])] },
       };
+    },
+    gridBytesCommands: async () => [],
+    gridBytesCommand: async (_surface, _instance, request) => {
+      throw { kind: "bad_args", message: `grid command \`${request.command.id}\` is not served` } satisfies PluginError;
     },
     closeGridBytes: async (_surface, instance) => {
       calls.push("close");
@@ -683,6 +688,10 @@ function workbookHost(options: { readonly base?: () => string } = {}) {
       };
       return commit;
     },
+    gridBytesCommands: async () => [],
+    gridBytesCommand: async (_surface, _instance, request) => {
+      throw { kind: "bad_args", message: `grid command \`${request.command.id}\` is not served` } satisfies PluginError;
+    },
     closeGridBytes: async (_surface, instance) => {
       calls.push("close");
       closed.push(instance);
@@ -784,7 +793,7 @@ describe("GridEngine con una cartella di Excel", () => {
     // con una seconda modifica. Il giornale va alla sessione all'invio.
     expect(changes).toHaveLength(1);
     expect(changes[0].origin).toBe("input");
-    expect(engine.getDoc()).toBe(gridJournalText({ entries: [{ sheet: "s1", row: "r1", column: "c1", before: "800", after: "9" }] }));
+    expect(engine.getDoc()).toBe(gridJournalText({ entries: [{ sheet: "s1", row: "r1", column: "c1", before: "800", after: "9" }], commands: [] }));
     expect(cell(1, 1)?.textContent).toBe("9");
     await settle();
     expect(grid.applied[0]).toEqual({
@@ -810,7 +819,7 @@ describe("GridEngine con una cartella di Excel", () => {
     // Annullare riporta i byte: il giornale si svuota.
     expect(engine.undo()).toBe(true);
     expect(changes[changes.length - 1]?.origin).toBe("undo");
-    expect(engine.getDoc()).toBe(gridJournalText({ entries: [{ sheet: "s1", row: "r1", column: "c1", before: "800", after: "9" }] }));
+    expect(engine.getDoc()).toBe(gridJournalText({ entries: [{ sheet: "s1", row: "r1", column: "c1", before: "800", after: "9" }], commands: [] }));
     expect(engine.undo()).toBe(true);
     expect(engine.getDoc()).toBe("");
     await settle();
@@ -818,7 +827,7 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(cell(1, 1)?.textContent).toBe("800");
     expect(engine.redo()).toBe(true);
     await settle();
-    expect(grid.journal()).toBe(gridJournalText({ entries: [{ sheet: "s1", row: "r1", column: "c1", before: "800", after: "9" }] }));
+    expect(grid.journal()).toBe(gridJournalText({ entries: [{ sheet: "s1", row: "r1", column: "c1", before: "800", after: "9" }], commands: [] }));
     engine.destroy();
   });
 

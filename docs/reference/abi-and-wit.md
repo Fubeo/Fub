@@ -132,6 +132,15 @@ WASM lo implementano con gli stessi tipi, limiti, errori e lifecycle.
   e `conflict`.
 - `apply` riceve le patch di `GridApplyRequest`; il `GridCommit` porta il diff del
   **testo del giornale**, e l'invalidazione.
+- `commands(instance, selection)` dà il catalogo (`GridCommandState`, fino a
+  1.024 comandi con id unici; il perché, fino a 1 KiB, soltanto per un comando
+  spento) sulla `GridSelection`. Di serie è vuoto.
+- `command(instance, request)` dà un comando del catalogo e ridà un
+  `GridCommandOutcome`: il `GridCommit` del giornale, i fogli, la selezione
+  nuova, il risultato (un oggetto JSON fino a 1 MiB), la `GridDialog` chiesta
+  e il catalogo. L'host controlla che la revisione vada avanti se e soltanto
+  se il diff non è vuoto. Di serie è `BadArgs`; l'esempio `esempi/grid-wasm`
+  dà il catalogo vuoto e rifiuta ogni comando.
 - `bytes_to_write(instance, expected)` dà i byte con il giornale innestato. La
   chiama soltanto l'host, per salvare.
 
@@ -145,6 +154,18 @@ salvataggio; la shell ne ha il mirror, legato dalla fixture
 (`MAX_GRID_BYTES_SOURCE`); il giornale ha i limiti di un'operazione (16.384
 voci, 4 MiB di input); una sessione porta al più 64 avvisi. Il perché è
 nell'[ADR 0216](../decisions/0216-protocollo-grid-2-sorgente-a-byte.md).
+
+`GridJournal` legge e scrive anche una seconda forma, mai insieme alla prima:
+il **giornale di comandi**, `{"version": 2, "commands": [...]}`, con almeno un
+comando `{"id", "params", "sheet", "selection", "active"}` (`GridCommand`) in
+ordine di applicazione. `params` è il testo di un oggetto JSON fino a 64 KiB,
+portato com'è; la selezione è in riferimenti A1 separati da virgola, la cella
+attiva è un riferimento solo. Fino a 16.384 comandi e 16 MiB di testo. Il
+rebase toglie i comandi in comune con il salvataggio dall'inizio, e
+`reverted_by` conta quelli salvati che il giornale non ha più. Nessun provider
+serve ancora questa forma: è il primo passo dell'[ADR
+0219](../decisions/0219-la-cartella-si-modifica-con-i-comandi-di-gridcraft.md),
+in proposta.
 
 ## Errori
 
