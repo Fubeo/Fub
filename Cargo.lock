@@ -2174,11 +2174,13 @@ dependencies = [
  "fub-sdk",
  "gridcraft-calc",
  "gridcraft-core",
+ "gridcraft-engine",
  "gridcraft-model",
  "gridcraft-numfmt",
  "gridcraft-xlsx",
  "quick-xml",
  "serde_json",
+ "sha2 0.11.0",
  "thiserror 2.0.19",
  "zip",
 ]
@@ -2715,7 +2717,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-calc"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "gridcraft-core",
  "gridcraft-formula",
@@ -2726,8 +2728,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gridcraft-chart"
+version = "0.11.1"
+dependencies = [
+ "gridcraft-calc",
+ "gridcraft-core",
+ "gridcraft-model",
+ "gridcraft-numfmt",
+ "serde",
+]
+
+[[package]]
 name = "gridcraft-core"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "js-sys",
  "serde",
@@ -2735,8 +2748,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "gridcraft-engine"
+version = "0.11.1"
+dependencies = [
+ "gridcraft-calc",
+ "gridcraft-chart",
+ "gridcraft-core",
+ "gridcraft-formula",
+ "gridcraft-functions",
+ "gridcraft-model",
+ "gridcraft-numfmt",
+ "gridcraft-pdf",
+ "gridcraft-xlsx",
+ "image",
+ "log",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.19",
+]
+
+[[package]]
 name = "gridcraft-formula"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "gridcraft-core",
  "serde",
@@ -2745,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-functions"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "gridcraft-core",
  "regex",
@@ -2753,7 +2786,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-model"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "gridcraft-core",
  "gridcraft-formula",
@@ -2764,14 +2797,18 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-numfmt"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "gridcraft-core",
 ]
 
 [[package]]
+name = "gridcraft-pdf"
+version = "0.11.1"
+
+[[package]]
 name = "gridcraft-xlsx"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "aes",
  "gridcraft-core",
