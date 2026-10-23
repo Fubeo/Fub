@@ -17,8 +17,12 @@ import type {
   GridBytesWindow,
   GridCellStyle as GridBytesStyle,
   GridHorizontalAlign,
+  GridMerge,
   GridNotice,
+  GridSheetView,
+  GridTable,
 } from "../../host/contract";
+import { GRID_THEME_COLORS } from "../../host/contract";
 import type { GridCell, GridCellStyle, GridColumn, GridPosition, GridRow, GridSheet, GridWorkbook } from "./model";
 
 const MAX_SHEETS = 1_024;
@@ -27,6 +31,12 @@ const MAX_COLUMNS = 16_384;
 const MAX_WINDOW_ROWS = 256;
 const MAX_WINDOW_COLUMNS = 128;
 const MAX_NOTICES = 64;
+const MAX_BOOK_NAMES = 4_096;
+const MAX_NAME_BYTES = 255;
+const MAX_WINDOW_TABLES = 1_024;
+const VIEW_MODES: ReadonlySet<string> = new Set(["normal", "page_layout", "page_break_preview"]);
+const CALCULATIONS: ReadonlySet<string> = new Set(["automatic", "automatic_except_tables", "manual"]);
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/u;
 /// Le misure di Excel sono per il suo carattere a 11 punti; la griglia usa
 /// quello dell'interfaccia, più grande. La riga di serie di Excel (20 px)
 /// diventa così quella del foglio di Fub (28 px), e il resto in proporzione.
@@ -39,11 +49,34 @@ export interface WorkbookCell {
   /// La cella come la dà il provider: l'input da scrivere, il blocco, il
   /// valore del file non ricalcolato, il conflitto.
   readonly bytes: GridBytesCell;
+  /// L'aspetto intero della cella, come la finestra lo dà.
+  readonly style: GridBytesStyle | undefined;
 }
 
 export interface WorkbookSheet {
   readonly cells: ReadonlyMap<number, WorkbookCell>;
+  /// Le unioni che le finestre lette toccano, ognuna una volta.
+  readonly merges: readonly GridMerge[];
+  /// Le tabelle che le finestre lette toccano, ognuna una volta.
+  readonly tables: readonly GridTable[];
+  /// Come il foglio si guarda; quello di serie finché nessuna finestra è letta.
+  readonly view: GridSheetView;
 }
+
+/// La vista di un foglio di cui non si è letta ancora nessuna finestra.
+export const DEFAULT_SHEET_VIEW: GridSheetView = {
+  frozen_rows: 0,
+  frozen_columns: 0,
+  gridlines: true,
+  headings: true,
+  zoom: 100,
+  right_to_left: false,
+  mode: "normal",
+  formulas: false,
+  protected: false,
+  print_gridlines: false,
+  print_headings: false,
+};
 
 export interface WorkbookView {
   /// I fogli visibili, nell'ordine della sessione.
@@ -74,6 +107,11 @@ function id(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
+/// Un nome della cartella: non vuoto e nei byte di `MAX_NAME_BYTES`.
+function bookName(value: unknown): value is string {
+  return id(value) && new TextEncoder().encode(value).length <= MAX_NAME_BYTES;
+}
+
 /// Controlla una sessione della versione 2; lancia se non si può disegnare.
 export function validateBytesSession(session: GridBytesSession): void {
   if (
@@ -87,9 +125,15 @@ export function validateBytesSession(session: GridBytesSession): void {
     || !Array.isArray(session.notices)
     || session.notices.length > MAX_NOTICES
     || !Array.isArray(session.conflicts)
+    || !Array.isArray(session.commands)
+    || session.commands.some((command) =>
+      !id(command?.id)
+      || typeof command.enabled !== "boolean"
+      || (command.reason !== null && typeof command.reason !== "string"))
   ) {
     throw new Error("malformed grid bytes session");
   }
+  validateBook(session.book);
   const sheets = new Set<string>();
   for (const sheet of session.sheets) {
     if (
@@ -109,6 +153,23 @@ export function validateBytesSession(session: GridBytesSession): void {
   if (new Set(session.hidden).size >= session.sheets.length) throw new Error("grid bytes session hides every sheet");
   for (const notice of session.notices) {
     if (!id(notice.code) || !count(notice.count, 0xffff_ffff)) throw new Error("malformed grid notice");
+  }
+}
+
+/// Controlla ciò che vale per tutta la cartella (`GridBook`).
+export function validateBook(book: GridBytesSession["book"]): void {
+  if (
+    !book
+    || !Array.isArray(book.theme_colors)
+    || book.theme_colors.length !== GRID_THEME_COLORS
+    || book.theme_colors.some((color) => typeof color !== "string" || !HEX_COLOR.test(color))
+    || !Array.isArray(book.names)
+    || book.names.length > MAX_BOOK_NAMES
+    || !book.names.every(bookName)
+    || !CALCULATIONS.has(book.calculation)
+    || typeof book.protected !== "boolean"
+  ) {
+    throw new Error("malformed grid book");
   }
 }
 
@@ -137,6 +198,67 @@ export function validateBytesWindow(window: GridBytesWindow, session: GridBytesS
   }
   if (!Array.isArray(window.styles) || window.styles.length > Math.max(window.cells.length, 1) || !Array.isArray(window.merges)) {
     throw new Error("malformed grid bytes window");
+  }
+  for (const merge of window.merges) {
+    if (
+      !count(merge.row, MAX_ROWS)
+      || !count(merge.column, MAX_COLUMNS)
+      || !count(merge.rows, MAX_ROWS)
+      || !count(merge.columns, MAX_COLUMNS)
+      || merge.rows === 0
+      || merge.columns === 0
+      || merge.rows * merge.columns < 2
+      || merge.row + merge.rows > sheet.row_count
+      || merge.column + merge.columns > sheet.column_count
+    ) {
+      throw new Error("malformed grid bytes merge");
+    }
+  }
+  if (!Array.isArray(window.tables) || window.tables.length > MAX_WINDOW_TABLES) throw new Error("malformed grid bytes window");
+  for (const table of window.tables) {
+    if (
+      !bookName(table.name)
+      || typeof table.style !== "string"
+      || new TextEncoder().encode(table.style).length > MAX_NAME_BYTES
+      || !count(table.row, MAX_ROWS)
+      || !count(table.column, MAX_COLUMNS)
+      || !count(table.rows, MAX_ROWS)
+      || !count(table.columns, MAX_COLUMNS)
+      || table.rows === 0
+      || table.columns === 0
+      || table.row + table.rows > sheet.row_count
+      || table.column + table.columns > sheet.column_count
+      || ![
+        table.header_row,
+        table.totals_row,
+        table.banded_rows,
+        table.banded_columns,
+        table.first_column,
+        table.last_column,
+        table.filter_button,
+      ].every((flag) => typeof flag === "boolean")
+    ) {
+      throw new Error("malformed grid bytes table");
+    }
+  }
+  const view = window.view;
+  if (
+    !view
+    || !count(view.frozen_rows, sheet.row_count)
+    || !count(view.frozen_columns, sheet.column_count)
+    || typeof view.gridlines !== "boolean"
+    || typeof view.headings !== "boolean"
+    || typeof view.right_to_left !== "boolean"
+    || !VIEW_MODES.has(view.mode)
+    || typeof view.formulas !== "boolean"
+    || typeof view.protected !== "boolean"
+    || typeof view.print_gridlines !== "boolean"
+    || typeof view.print_headings !== "boolean"
+    || !Number.isInteger(view.zoom)
+    || view.zoom < 10
+    || view.zoom > 400
+  ) {
+    throw new Error("malformed grid bytes view");
   }
   const rows = new Set(window.rows.map((row) => row.id));
   const columns = new Set(window.columns.map((column) => column.id));
@@ -183,6 +305,10 @@ function style(from: GridBytesStyle | undefined): GridCellStyle | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+function earlierIndex(previous: WorkbookView, sheet: string): number {
+  return previous.workbook.sheets.findIndex((candidate) => candidate.id === sheet);
+}
+
 /// La cartella da disegnare: i fogli visibili della sessione, con le righe,
 /// le colonne e le celle delle finestre lette. Una riga che nessuna finestra
 /// ha portato tiene la misura che aveva in `previous`, o quella di serie.
@@ -215,12 +341,17 @@ export function workbookView(
     });
     const map = new Map<number, WorkbookCell>();
     const list: GridCell[] = [];
+    const merges = new Map<string, GridMerge>();
+    const tables = new Map<string, GridTable>();
     for (const window of own) {
+      for (const merge of window.merges) merges.set(`${merge.row}:${merge.column}`, merge);
+      for (const table of window.tables) tables.set(table.name, table);
       const rowIndex = new Map(window.rows.map((row) => [row.id, row.index] as const));
       const columnIndex = new Map(window.columns.map((column) => [column.id, column.index] as const));
       for (const cell of window.cells) {
         const position = { row: rowIndex.get(cell.key.row)!, column: columnIndex.get(cell.key.column)! };
-        const cellStyle = style(window.styles[cell.style]);
+        const full = window.styles[cell.style];
+        const cellStyle = style(full);
         const grid: GridCell = {
           row: cell.key.row,
           column: cell.key.column,
@@ -228,7 +359,7 @@ export function workbookView(
           ...(cellStyle ? { style: cellStyle } : {}),
         };
         list.push(grid);
-        map.set(cellKey(position), { cell: grid, bytes: cell });
+        map.set(cellKey(position), { cell: grid, bytes: cell, style: full });
       }
     }
     sheets.push({
@@ -238,7 +369,12 @@ export function workbookView(
       columns,
       ...(list.length ? { cells: list } : {}),
     });
-    cells.push({ cells: map });
+    cells.push({
+      cells: map,
+      merges: [...merges.values()],
+      tables: [...tables.values()],
+      view: own[own.length - 1]?.view ?? previous?.sheets[earlierIndex(previous, sessionSheet.id)]?.view ?? DEFAULT_SHEET_VIEW,
+    });
   }
   return {
     workbook: { version: 1, sheets },

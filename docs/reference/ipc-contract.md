@@ -48,14 +48,18 @@ della sessione documento) e la revisione dei byte da cui parte. L'host legge
 il documento, controlla che il formato sia quello della superficie (`BadArgs`
 altrimenti) e risponde `Conflict` se i byte non sono più quelli di `base`. La
 sessione è un `GridBytesSession` (fogli, foglio attivo, fogli nascosti, avvisi
-`GridNotice` e celle in conflitto); la finestra è un `GridBytesWindow`, la cui
+`GridNotice`, celle in conflitto e il libro `GridBook`: i dodici colori del
+tema in `#RRGGBB`, i nomi definiti visibili, il modo di calcolo
+`GridCalculation` e la struttura protetta); la finestra è un `GridBytesWindow`, la cui
 cella porta `GridValue`, il testo formattato, blocco, `stale`, `conflict`,
 l'indice del suo stile e i segni (barra di dati, icona, commento,
 collegamento). La finestra porta gli stili delle sue celle, ognuno una volta
 (`GridCellStyle`: carattere, colori, bordi, allineamenti, rientro, a capo,
-rotazione), le unioni che la toccano (`GridMerge`) e la vista del foglio
-(`GridSheetView`: riquadri bloccati, griglia, intestazioni, zoom, da destra a
-sinistra). Il
+rotazione), le unioni e le tabelle che la toccano (`GridMerge`, `GridTable`
+con le opzioni e il nome dello stile) e la vista del foglio (`GridSheetView`:
+riquadri bloccati, griglia, intestazioni, zoom, da destra a sinistra, la
+modalità `GridViewMode`, le formule mostrate, la protezione, griglia e
+intestazioni in stampa). Il
 commit è un `GridCommit` il cui `edit` è il diff del testo del giornale, da
 applicare al buffer della sessione documento.
 
@@ -67,11 +71,13 @@ catalogo su quella selezione; `grid_bytes_command` riceve un
 testo di un oggetto JSON) e ridà un `GridCommandOutcome`: il commit del
 giornale, che resta alla revisione se il comando non cambia la cartella, i
 fogli, la selezione nuova, il risultato come testo JSON, la finestra di
-dialogo chiesta e il catalogo aggiornato. Un comando che il provider non
-serve, spento o con parametri che non tornano è `BadArgs`. Nessun provider
-serve ancora comandi: il catalogo è vuoto
+dialogo chiesta, il catalogo aggiornato e il libro. Un comando che il provider non
+serve, spento o con parametri che non tornano è `BadArgs`. Il provider delle
+cartelle di Excel serve un sottoinsieme del catalogo di GridCraft, più
+`edit.undo` ed `edit.redo` del documento
 ([ADR 0219](../decisions/0219-la-cartella-si-modifica-con-i-comandi-di-gridcraft.md),
-in proposta).
+in proposta); su una cartella che la riscrittura perderebbe i comandi che la
+cambiano sono spenti, e darne uno è `PermissionDenied` con `xlsx.rewrite.loses`.
 
 ## Limiti e semantica Grid
 
@@ -81,6 +87,8 @@ coordinate. Un commit accetta 16.384 patch e
 4 MiB di preimmagini e nuovi input; la risposta, envelope compreso, è al
 massimo 8 MiB. L'invalidazione restituisce le coordinate da rileggere fino a
 32.768 elementi, poi `all`. Il diff del giornale usa offset in byte UTF-8.
+Una finestra porta fino a 1.024 tabelle; il libro fino a 4.096 nomi; un nome
+di tabella, di stile o definito è al massimo di 255 byte.
 
 Il registro conserva ownership e disposer per ogni binding. L'unload ritira il
 binding, distrugge le istanze e soltanto dopo rilascia il provider. Nessuna
@@ -364,21 +372,27 @@ porte, e il suo testo è il **giornale** delle celle cambiate (ADR 0216):
 - `write_document` riceve il giornale nella forma canonica (`BadArgs` con
   `host.xlsx.journal` altrimenti) e lo **innesta** nei byte alla revisione
   `base`, con il CAS della stessa revisione: il resto del file resta byte
-  per byte. Un giornale vuoto, o già tutto nei byte, non scrive niente; un
+  per byte. Un giornale di comandi che cambia più dell'input di costanti si
+  rifà sui byte, e la cartella si **riscrive** con il codec soltanto se la
+  misura dice che non perde niente (`PermissionDenied` con
+  `xlsx.rewrite.loses`, che nomina la perdita, altrimenti). Un giornale vuoto, o già tutto nei byte, non scrive niente; un
   giornale per un file che non c'è si rifiuta (`host.xlsx.missing`); una
   voce che i byte non possono ricevere si rifiuta con la sua specie
   (`PermissionDenied` per una cella bloccata, `Conflict` per un foglio che
-  non c'è più, `BadArgs` per una formula), e il file resta com'era;
+  non c'è più, `BadArgs` per una formula in una voce di cella: una formula
+  entra soltanto come comando), e il file resta com'era;
 - `resource_write` deposita una cartella nuova (`expected` nullo) come ogni
   file, e rifiuta di coprirne una che c'è (`host.xlsx.readonly`): una
-  cartella cambia soltanto per innesto.
+  cartella cambia soltanto dal giornale, con `write_document`.
 
 Nella finestra:
 
 - i valori sono quelli che il file ha salvato, comprese le celle versate
   dalle matrici: niente si ricalcola. `display` è il valore nel formato
   numerico della cella, e `input` ciò che la barra mostra e la cella riceve
-  (`=…` per una formula, che non si scrive);
+  (`=…` per una formula). `apply_grid_bytes` con la prima formula da
+  scrivere porta la sessione ai comandi: la formula entra come
+  `range.setValues`, e il commit riscrive il giornale;
 - `lock` è uno fra `array`, `spill`, `shared-formula`, `data-table`,
   `table-header`, `table-totals`, `merged`, `pivot`, `rich-value`,
   `protected` e `sheet-shape` (il foglio ha una forma che l'innesto non sa
@@ -390,11 +404,11 @@ Nella finestra:
   prende il colore della shell.
 
 Gli avvisi della sessione sono `macros`, `external-links`, `incomplete` (la
-lettura ha lasciato indietro qualcosa), `not-shown-merges`,
-`not-shown-charts`, `not-shown-images`, `not-shown-shapes`,
-`not-shown-comments`, `not-shown-conditional-formats`,
-`not-shown-sparklines` e `uncomputed` (formule senza valore salvato), ciascuno
-con il suo conteggio.
+lettura ha lasciato indietro qualcosa), `not-shown-charts`,
+`not-shown-images`, `not-shown-shapes`, `not-shown-sparklines` e `uncomputed`
+(formule senza valore salvato), ciascuno con il suo conteggio. Le unioni, le
+note e la formattazione condizionale arrivano nella finestra, e non sono
+avvisi.
 
 Gli errori arrivano tipizzati con chiave di catalogo `host.xlsx.*`: una
 cartella cifrata (`encrypted`), un file oltre 256 MiB (`too_large`), un

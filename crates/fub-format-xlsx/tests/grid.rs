@@ -7,8 +7,8 @@ mod common;
 use common::{one_sheet, sheet, Package};
 use fub_abi::{
     grid_bytes_revision, GridApplyRequest, GridBytesCell, GridBytesProvider, GridBytesSession,
-    GridBytesWindow, GridCellKey, GridCellPatch, GridCommand, GridInvalidation, GridJournal,
-    GridValue, GridWindowRequest, PluginError, Revision,
+    GridBytesWindow, GridCellKey, GridCellPatch, GridInvalidation, GridJournal, GridValue,
+    GridWindowRequest, PluginError, Revision,
 };
 use fub_format_xlsx::grid::{XlsxGridProvider, XLSX_GRID_SURFACE};
 use gridcraft_core::{CellRef, Value};
@@ -233,15 +233,22 @@ fn una_modifica_entra_nel_giornale_e_segna_le_formule_che_la_leggono() {
     .unwrap();
     assert_eq!(undone.edit.inserted, "");
     assert_eq!(undone.revision, session.revision);
-    assert!(matches!(
-        apply(
-            &mut provider,
-            &session,
-            &undone.revision,
-            vec![patch("B2", "=A2*3")]
-        ),
-        Err(PluginError::BadArgs(_))
-    ));
+    // Una formula nuova entra come comando (ADR 0219), e il giornale non è
+    // più di celle.
+    let formula = apply(
+        &mut provider,
+        &session,
+        &undone.revision,
+        vec![patch("B2", "=A2*3")],
+    )
+    .unwrap();
+    assert_eq!(
+        GridJournal::parse(&formula.edit.inserted)
+            .unwrap()
+            .commands()
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -250,7 +257,12 @@ fn le_modifiche_che_non_si_scrivono_si_rifiutano() {
     let (mut provider, session) = open(&bytes, &GridJournal::new());
     let revision = &session.revision;
     assert!(matches!(
-        apply(&mut provider, &session, revision, vec![patch("A1", "=B1")]),
+        apply(
+            &mut provider,
+            &session,
+            revision,
+            vec![patch("A1", "=SUM(")]
+        ),
         Err(PluginError::BadArgs(_))
     ));
     assert!(matches!(
@@ -357,31 +369,6 @@ fn una_cella_cambiata_sul_disco_e_un_conflitto_che_il_salvataggio_scrive() {
         .bytes_to_write(&session.instance, session.revision.clone())
         .unwrap();
     assert_eq!(value(&saved, "A1"), Value::Number(3.0));
-}
-
-#[test]
-fn un_giornale_di_comandi_non_si_apre_come_vuoto() {
-    let bytes = one_sheet(BODY);
-    let mut journal = GridJournal::new();
-    journal
-        .push_command(GridCommand {
-            id: "home.bold".into(),
-            params: "{}".into(),
-            sheet: "s1".into(),
-            selection: "A1".into(),
-            active: "A1".into(),
-        })
-        .unwrap();
-    let mut provider = XlsxGridProvider::new();
-    assert!(matches!(
-        provider.open(
-            XLSX_GRID_SURFACE,
-            &bytes,
-            Revision::of_bytes(&bytes),
-            &journal
-        ),
-        Err(PluginError::BadArgs(_))
-    ));
 }
 
 #[test]
