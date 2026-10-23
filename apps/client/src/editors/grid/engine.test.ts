@@ -20,8 +20,9 @@ import {
   type PluginError,
 } from "../../host/contract";
 import { resolvedLanguage, t } from "../../i18n/strings";
+import { HOVER_OPEN_DELAY_MS } from "../../kit";
 import { gridJournalText, parseGridJournal, recordGridJournal, type GridJournal } from "../../state/grid-journal";
-import { GridEngine, type GridChange, type GridEngineOptions, type GridHost } from "./engine";
+import { fillTarget, GridEngine, type GridChange, type GridEngineOptions, type GridHost } from "./engine";
 import { cellA1, parseCellA1 } from "./merges";
 import { DEFAULT_SHEET_VIEW, decimalSeparator, localInput } from "./workbook";
 import xlsx from "../../__fixtures__/xlsx-grid.json";
@@ -681,6 +682,8 @@ function workbookHost(options: {
   readonly window?: (window: GridBytesWindow) => void;
   /// La finestra di dialogo che un comando chiede.
   readonly dialog?: (command: GridCommand) => GridDialog | null;
+  /// I comandi che il catalogo non serve.
+  readonly drop?: readonly string[];
 } = {}) {
   const calls: string[] = [];
   const opened: string[] = [];
@@ -695,7 +698,8 @@ function workbookHost(options: {
   const given: GridCommandRequest[] = [];
   const undone: GridCommand[] = [];
   const catalog = (): GridCommandState[] => (structuredClone(xlsx.session.commands) as GridCommandState[])
-    .filter((command) => options.serves !== false || command.id !== "range.setValues");
+    .filter((command) => options.serves !== false || command.id !== "range.setValues")
+    .filter((command) => !options.drop?.includes(command.id));
   const sessionFor = (text: string): GridBytesSession => {
     if (text === xlsx.conflict.journal) return structuredClone(xlsx.conflict.session) as GridBytesSession;
     const session = structuredClone(xlsx.session) as GridBytesSession;
@@ -849,6 +853,19 @@ function workbookHost(options: {
     failApply: (error: PluginError | null) => { failApply = error; },
   };
 }
+
+describe("fillTarget", () => {
+  const source = { rowStart: 1, rowEnd: 2, columnStart: 1, columnEnd: 1 };
+  it("estende lungo l'asse su cui il puntatore è uscito di più", () => {
+    expect(fillTarget(source, { row: 6, column: 3 })).toEqual({ ...source, rowEnd: 6 });
+    expect(fillTarget(source, { row: 3, column: 5 })).toEqual({ ...source, columnEnd: 5 });
+    expect(fillTarget(source, { row: 0, column: 1 })).toEqual({ ...source, rowStart: 0 });
+    expect(fillTarget(source, { row: 2, column: 0 })).toEqual({ ...source, columnStart: 0 });
+  });
+  it("dentro la sorgente non riempie", () => {
+    expect(fillTarget(source, { row: 2, column: 1 })).toBe(source);
+  });
+});
 
 describe("GridEngine con una cartella di Excel", () => {
   async function workbookMounted(
@@ -1202,7 +1219,11 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(text.style.textDecorationLine).toBe("underline line-through");
     expect(text.style.textDecorationStyle).toBe("double");
     expect(affitto.querySelector(".grid-comment-mark.threaded")).not.toBeNull();
-    expect(affitto.title).toBe("Ada: Da rivedere\nBea: Fatto");
+    // Il thread non sta più nel `title`: lo dice la cella a chi non vede, e lo
+    // mostra la scheda al passaggio.
+    expect(affitto.title).toBe("");
+    expect(affitto.dataset.comment).toBe("thread");
+    expect(affitto.getAttribute("aria-description")).toBe("Commento: Ada: Da rivedere. Bea: Fatto");
     const border = [...host.querySelectorAll<HTMLElement>(".grid-border")]
       .find((element) => element.style.borderTop.includes("#112233") || element.style.borderTop.includes("rgb(17, 34, 51)"))!;
     expect(border).toBeDefined();
@@ -1217,6 +1238,82 @@ describe("GridEngine con una cartella di Excel", () => {
     // Un numero senza allineamento del file va a destra.
     expect(cell(2, 1)!.style.textAlign).toBe("end");
     expect(cell(2, 1)!.title).toBe("https://example.org");
+    engine.destroy();
+  });
+
+  it("mostra il thread di un commento al passaggio, e i suoi gesti valgono per quella cella", async () => {
+    const grid = workbookHost({
+      window: (window) => {
+        if (window.sheet !== "s1") return;
+        const affitto = window.cells.find((cell) => cell.key.row === "r1" && cell.key.column === "c0")!;
+        affitto.comment = { author: "Ada", text: "Da rivedere", threaded: true, resolved: false, replies: [{ author: "Bea", text: "Fatto" }] };
+        const nota = window.cells.find((cell) => cell.key.row === "r2" && cell.key.column === "c0")!;
+        nota.comment = { author: "", text: "Promemoria", threaded: false, resolved: false, replies: [] };
+      },
+    });
+    const opened: string[] = [];
+    const { engine, cell, go } = await workbookMounted(grid, "", undefined, { onDialog: (dialog) => opened.push(dialog.id) });
+    go(2, 1);
+    const hover = async (target: HTMLElement) => {
+      target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+      await new Promise((resolve) => setTimeout(resolve, HOVER_OPEN_DELAY_MS + 30));
+      await settle();
+      return document.body.querySelector<HTMLElement>(".grid-comment-card");
+    };
+    const card = (await hover(cell(1, 0)!))!;
+    expect(card).not.toBeNull();
+    expect(card.closest("[role=region]")?.getAttribute("aria-label")).toBe("Commento in A2");
+    expect([...card.querySelectorAll(".grid-comment-post")].map((post) => post.textContent)).toEqual(["AdaDa rivedere", "BeaFatto"]);
+    const field = card.querySelector<HTMLTextAreaElement>(".grid-comment-field")!;
+    expect(document.body.querySelector(`label[for="${field.id}"]`)?.textContent).toBe(t("grid.comment.reply_field"));
+    field.value = "Ricontrollato";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await settle();
+    // La risposta va alla cella indicata, non alla cella attiva (B3).
+    const reply = grid.given.find((request) => request.command.id === "review.replyComment")!;
+    expect(JSON.parse(reply.command.params)).toEqual({ cell: "A2", text: "Ricontrollato" });
+    expect(reply.command.active).toBe("B3");
+    expect(document.body.querySelector(".grid-comment-card")).toBeNull();
+
+    const resolve = (await hover(cell(1, 0)!))!;
+    const labels = [...resolve.querySelectorAll<HTMLButtonElement>(".grid-comment-action")].map((button) => button.textContent);
+    expect(labels).toEqual([t("grid.comment.reply"), t("grid.comment.resolve"), t("grid.comment.edit"), t("grid.comment.delete")]);
+    [...resolve.querySelectorAll<HTMLButtonElement>(".grid-comment-action")].find((button) => button.textContent === t("grid.comment.resolve"))!.click();
+    await settle();
+    const resolved = grid.given.find((request) => request.command.id === "review.resolveComment")!;
+    expect(JSON.parse(resolved.command.params)).toEqual({ cell: "A2", resolved: true });
+
+    // La nota: niente risposta, e Modifica seleziona la cella e apre la sua finestra.
+    const note = (await hover(cell(2, 0)!))!;
+    expect(note.querySelector(".grid-comment-field")).toBeNull();
+    expect(note.closest("[role=region]")?.getAttribute("aria-label")).toBe("Nota in A3");
+    [...note.querySelectorAll<HTMLButtonElement>(".grid-comment-action")].find((button) => button.textContent === t("grid.comment.edit"))!.click();
+    await settle();
+    expect(opened).toEqual(["note"]);
+    expect(engine.selectionRefs().active).toBe("A3");
+    engine.destroy();
+    expect(document.body.querySelector(".grid-comment-card")).toBeNull();
+  });
+
+  it("in sola lettura la scheda mostra soltanto il thread", async () => {
+    const grid = workbookHost({
+      window: (window) => {
+        if (window.sheet !== "s1") return;
+        const affitto = window.cells.find((cell) => cell.key.row === "r1" && cell.key.column === "c0")!;
+        affitto.comment = { author: "Ada", text: "Da rivedere", threaded: true, resolved: true, replies: [] };
+      },
+    });
+    const { engine, cell } = await workbookMounted(grid);
+    engine.setReadOnly(true);
+    await settle();
+    expect(cell(1, 0)!.getAttribute("aria-description")).toBe("Commento risolto: Ada: Da rivedere");
+    expect(cell(1, 0)!.querySelector(".grid-comment-mark.resolved")).not.toBeNull();
+    cell(1, 0)!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    await new Promise((resolve) => setTimeout(resolve, HOVER_OPEN_DELAY_MS + 30));
+    await settle();
+    const card = document.body.querySelector<HTMLElement>(".grid-comment-card")!;
+    expect(card.querySelector(".grid-comment-resolved")?.textContent).toBe(t("grid.comment.resolved"));
+    expect(card.querySelector(".grid-comment-field, .grid-comment-action")).toBeNull();
     engine.destroy();
   });
 
@@ -1362,6 +1459,137 @@ describe("GridEngine con una cartella di Excel", () => {
   });
   /// Una griglia larga abbastanza da mostrare il disegno di «Conti», che sta
   /// dalla colonna J in poi.
+  describe("i gesti del puntatore", () => {
+    const press = (target: EventTarget, type: string, x: number, y: number, extra: PointerEventInit = {}) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x, clientY: y, ...extra }));
+    /// Il punto dentro un elemento: con la griglia a 0,0 dello schermo e niente
+    /// scorrimento, le coordinate della tela sono quelle dello schermo. Una
+    /// cella sta nella sua riga.
+    const inside = (element: HTMLElement) => {
+      const row = element.parentElement?.classList.contains("grid-row") ? parseFloat(element.parentElement.style.top) : 0;
+      return { x: parseFloat(element.style.left) + 3, y: row + parseFloat(element.style.top) + 3 };
+    };
+    const at = (cell: (row: number, column: number) => HTMLElement | null, row: number, column: number) => inside(cell(row, column)!);
+    const handle = (host: HTMLElement) => host.querySelector<HTMLElement>(".grid-fill-handle");
+
+    it("trascinando si seleziona un intervallo, anche quando la cattura manda i movimenti alla griglia", async () => {
+      const { engine, viewport, cell } = await workbookMounted(workbookHost());
+      const start = at(cell, 1, 1);
+      press(cell(1, 1)!, "pointerdown", start.x, start.y);
+      const end = at(cell, 3, 2);
+      press(viewport, "pointermove", end.x, end.y);
+      expect(engine.selection()).toMatchObject({ anchor: { row: 1, column: 1 }, focus: { row: 3, column: 2 } });
+      press(viewport, "pointerup", end.x, end.y);
+      // Dopo il rilascio il puntatore non trascina più.
+      const later = at(cell, 4, 4);
+      press(viewport, "pointermove", later.x, later.y, { buttons: 0 });
+      expect(engine.selection()).toMatchObject({ anchor: { row: 1, column: 1 }, focus: { row: 3, column: 2 } });
+      engine.destroy();
+    });
+
+    it("le intestazioni prendono la colonna o la riga intera, e l'angolo il foglio", async () => {
+      const { engine, viewport, cell } = await workbookMounted(workbookHost());
+      // La cella attiva (il fuoco) resta sulla prima riga o colonna.
+      const column = at(cell, 0, 2);
+      press(viewport, "pointerdown", column.x, 10);
+      expect(engine.selection().focus).toEqual({ row: 0, column: 2 });
+      expect(engine.selection().anchor.column).toBe(2);
+      expect(engine.selection().anchor.row).toBeGreaterThan(3);
+      const next = at(cell, 0, 4);
+      press(viewport, "pointermove", next.x, 10);
+      expect(engine.selection().focus).toEqual({ row: 0, column: 4 });
+      expect(engine.selection().anchor.column).toBe(2);
+      press(viewport, "pointerup", next.x, 10);
+
+      const row = at(cell, 2, 0);
+      press(viewport, "pointerdown", 10, row.y);
+      expect(engine.selection().focus).toEqual({ row: 2, column: 0 });
+      expect(engine.selection().anchor.row).toBe(2);
+      expect(engine.selection().anchor.column).toBeGreaterThan(4);
+      press(viewport, "pointerup", 10, row.y);
+
+      press(viewport, "pointerdown", 10, 10);
+      expect(engine.selection().focus).toEqual({ row: 0, column: 0 });
+      expect(engine.selection().anchor.row).toBeGreaterThan(3);
+      press(viewport, "pointerup", 10, 10);
+      engine.destroy();
+    });
+
+    it("il quadratino tirato riempie con `edit.autoFill`, e con Ctrl nel modo alternato", async () => {
+      const grid = workbookHost();
+      const { engine, viewport, host, cell, go } = await workbookMounted(grid);
+      go(1, 1);
+      await settle();
+      const grip = handle(host)!;
+      expect(grip).not.toBeNull();
+      expect(grip.getAttribute("aria-hidden")).toBe("true");
+      const start = inside(grip);
+      press(grip, "pointerdown", start.x, start.y);
+      const end = at(cell, 4, 1);
+      press(viewport, "pointermove", end.x, end.y);
+      const preview = host.querySelector<HTMLElement>(".grid-fill-preview")!;
+      expect(preview).not.toBeNull();
+      expect(viewport.classList.contains("filling")).toBe(true);
+      press(viewport, "pointerup", end.x, end.y);
+      await settle();
+      expect(grid.given.map((request) => request.command.id)).toEqual(["edit.autoFill"]);
+      expect(JSON.parse(grid.given[0].command.params)).toEqual({ source: "B2", target: "B2:B5" });
+      expect(viewport.classList.contains("filling")).toBe(false);
+      expect(engine.selection()).toMatchObject({ focus: { row: 1, column: 1 }, anchor: { row: 4, column: 1 } });
+
+      go(1, 2);
+      await settle();
+      const again = inside(handle(host)!);
+      press(handle(host)!, "pointerdown", again.x, again.y);
+      const side = at(cell, 1, 5);
+      press(viewport, "pointermove", side.x, side.y);
+      press(viewport, "pointerup", side.x, side.y, { ctrlKey: true });
+      await settle();
+      expect(JSON.parse(grid.given[1].command.params)).toEqual({ source: "C2", target: "C2:F2", mode: "alternate" });
+      engine.destroy();
+    });
+
+    it("rilasciato dentro la sorgente, o annullato, il quadratino non riempie", async () => {
+      const grid = workbookHost();
+      const { engine, viewport, host, cell, go } = await workbookMounted(grid);
+      go(1, 1);
+      await settle();
+      const start = inside(handle(host)!);
+      press(handle(host)!, "pointerdown", start.x, start.y);
+      press(viewport, "pointerup", start.x, start.y);
+      press(handle(host)!, "pointerdown", start.x, start.y);
+      const end = at(cell, 4, 1);
+      press(viewport, "pointermove", end.x, end.y);
+      press(viewport, "pointercancel", end.x, end.y);
+      await settle();
+      expect(grid.given).toEqual([]);
+      expect(host.querySelector(".grid-fill-preview")).toBeNull();
+      engine.destroy();
+    });
+
+    it("il doppio clic sul quadratino riempie in giù fin dove arriva la colonna accanto", async () => {
+      const grid = workbookHost();
+      const { engine, host, go } = await workbookMounted(grid);
+      go(1, 1);
+      await settle();
+      handle(host)!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await settle();
+      expect(grid.given.map((request) => request.command.id)).toEqual(["edit.autoFill"]);
+      const params = JSON.parse(grid.given[0].command.params);
+      expect(params.source).toBe("B2");
+      expect(params.target).toMatch(/^B2:B\d+$/);
+      engine.destroy();
+    });
+
+    it("senza `edit.autoFill` nel catalogo non c'è il quadratino", async () => {
+      const { engine, host, go } = await workbookMounted(workbookHost({ drop: ["edit.autoFill"] }));
+      go(1, 1);
+      await settle();
+      expect(handle(host)).toBeNull();
+      engine.destroy();
+    });
+  });
+
   async function widened(viewport: HTMLElement) {
     Object.defineProperty(viewport, "clientWidth", { configurable: true, value: 3_000 });
     Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 1_200 });
