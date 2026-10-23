@@ -106,8 +106,9 @@ pub use grid::{
     GridApplyRequest, GridBorder, GridBorderStyle, GridBorders, GridCellKey, GridCellPatch,
     GridCellStyle, GridColumn, GridCommit, GridHorizontalAlign, GridInvalidation, GridRow,
     GridScript, GridSheet, GridSourceEdit, GridSurfaceSpec, GridUnderline, GridVerticalAlign,
-    GridWindowRequest, GRID_FAMILY, GRID_STACKED_ROTATION, MAX_GRID_INVALIDATED_CELLS,
-    MAX_GRID_PATCHES, MAX_GRID_PATCH_INPUT_BYTES, MAX_GRID_RESPONSE_BYTES, MAX_GRID_SESSION_CELLS,
+    GridWindowRequest, GRID_FAMILY, GRID_STACKED_ROTATION, MAX_GRID_FONT_BYTES,
+    MAX_GRID_INVALIDATED_CELLS, MAX_GRID_KNOWN_MEDIA, MAX_GRID_MEDIA_KEY_BYTES, MAX_GRID_PATCHES,
+    MAX_GRID_PATCH_INPUT_BYTES, MAX_GRID_RESPONSE_BYTES, MAX_GRID_SESSION_CELLS,
     MAX_GRID_SESSION_COLUMNS, MAX_GRID_SESSION_ROWS, MAX_GRID_SESSION_SHEETS,
     MAX_GRID_SESSION_WINDOWS, MAX_GRID_WINDOW_CELLS, MAX_GRID_WINDOW_COLUMNS, MAX_GRID_WINDOW_ROWS,
 };
@@ -126,6 +127,11 @@ pub use grid_bytes::{
 pub use grid_bytes::{
     GridBook, GridCalculation, GridTable, GridViewMode, GRID_THEME_COLORS, MAX_GRID_BOOK_NAMES,
     MAX_GRID_NAME_BYTES, MAX_GRID_WINDOW_TABLES,
+};
+pub use grid_bytes::{
+    GridMedia, GridObject, GridObjectKind, GridObjectMissing, GridShape, GridShapeAlign,
+    GridShapeAnchor, GridShapeKind, GRID_MEDIA_TYPES, MAX_GRID_MEDIA_BYTES,
+    MAX_GRID_OBJECT_SVG_BYTES, MAX_GRID_SHAPE_TEXT_BYTES, MAX_GRID_WINDOW_OBJECTS,
 };
 pub use locale::{HourCycle, Locale, Weekday};
 pub use model::Payload;

@@ -319,6 +319,7 @@ impl GridBytesGuest for Component {
                 print_headings: false,
             },
             tables: Vec::new(),
+            objects: Vec::new(),
         })
     }
 
@@ -431,5 +432,7 @@ fn office_book() -> GridBook {
         names: Vec::new(),
         calculation: GridCalculation::Automatic,
         protected: false,
+        font: "Calibri".to_owned(),
+        font_size: 11.0,
     }
 }

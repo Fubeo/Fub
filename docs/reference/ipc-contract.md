@@ -50,7 +50,8 @@ altrimenti) e risponde `Conflict` se i byte non sono più quelli di `base`. La
 sessione è un `GridBytesSession` (fogli, foglio attivo, fogli nascosti, avvisi
 `GridNotice`, celle in conflitto e il libro `GridBook`: i dodici colori del
 tema in `#RRGGBB`, i nomi definiti visibili, il modo di calcolo
-`GridCalculation` e la struttura protetta); la finestra è un `GridBytesWindow`, la cui
+`GridCalculation`, la struttura protetta e il carattere dello stile Normale,
+nome e punti, che lo stile di una cella tace); la finestra è un `GridBytesWindow`, la cui
 cella porta `GridValue`, il testo formattato, blocco, `stale`, `conflict`,
 l'indice del suo stile e i segni (barra di dati, icona, commento,
 collegamento). La finestra porta gli stili delle sue celle, ognuno una volta
@@ -59,7 +60,15 @@ rotazione), le unioni e le tabelle che la toccano (`GridMerge`, `GridTable`
 con le opzioni e il nome dello stile) e la vista del foglio (`GridSheetView`:
 riquadri bloccati, griglia, intestazioni, zoom, da destra a sinistra, la
 modalità `GridViewMode`, le formule mostrate, la protezione, griglia e
-intestazioni in stampa). Il
+intestazioni in stampa). La finestra porta anche gli oggetti che la toccano,
+nell'ordine in cui si disegnano (`GridObject`: tipo `GridObjectKind`, id,
+cella dell'angolo, scarto e misura in pixel a zoom 100, testo alternativo):
+un grafico o un grafico sparkline con il suo disegno in SVG, un'immagine con
+i suoi byte (`GridMedia`: tipo, impronta `key` e base64), una forma con il
+suo aspetto (`GridShape`), che disegna la shell; `missing` dice perché un
+oggetto non porta ciò che mostra (`too_large`, `unsupported`). La richiesta
+della finestra elenca in `known_media` le impronte che la shell ha già: di
+quelle immagini la finestra porta la chiave senza i byte. Il
 commit è un `GridCommit` il cui `edit` è il diff del testo del giornale, da
 applicare al buffer della sessione documento.
 
@@ -71,7 +80,11 @@ catalogo su quella selezione; `grid_bytes_command` riceve un
 testo di un oggetto JSON) e ridà un `GridCommandOutcome`: il commit del
 giornale, che resta alla revisione se il comando non cambia la cartella, i
 fogli, la selezione nuova, il risultato come testo JSON, la finestra di
-dialogo chiesta, il catalogo aggiornato e il libro. Un comando che il provider non
+dialogo chiesta, il catalogo aggiornato e il libro. Il risultato è sempre un
+oggetto: un valore che non lo è sta sotto `value`, i messaggi del comando
+sotto `messages`. I parametri della finestra chiesta portano anche ciò che la
+finestra mostra all'apertura e che la shell non legge da sé (la regola di
+convalida della cella attiva per `dataValidation`). Un comando che il provider non
 serve, spento o con parametri che non tornano è `BadArgs`. Il provider delle
 cartelle di Excel serve un sottoinsieme del catalogo di GridCraft, più
 `edit.undo` ed `edit.redo` del documento
@@ -88,7 +101,11 @@ coordinate. Un commit accetta 16.384 patch e
 massimo 8 MiB. L'invalidazione restituisce le coordinate da rileggere fino a
 32.768 elementi, poi `all`. Il diff del giornale usa offset in byte UTF-8.
 Una finestra porta fino a 1.024 tabelle; il libro fino a 4.096 nomi; un nome
-di tabella, di stile o definito è al massimo di 255 byte.
+di tabella, di stile o definito è al massimo di 255 byte. Una finestra porta
+fino a 1.024 oggetti; il disegno di un grafico è al massimo di 1 MiB, i byte
+di un'immagine di 3 MiB in base64 (soltanto PNG, JPEG, GIF, BMP, WebP e SVG),
+il testo di una forma di 64 KiB; la richiesta elenca fino a 256 impronte di
+64 byte al più.
 
 Il registro conserva ownership e disposer per ogni binding. L'unload ritira il
 binding, distrugge le istanze e soltanto dopo rilascia il provider. Nessuna
@@ -404,11 +421,10 @@ Nella finestra:
   prende il colore della shell.
 
 Gli avvisi della sessione sono `macros`, `external-links`, `incomplete` (la
-lettura ha lasciato indietro qualcosa), `not-shown-charts`,
-`not-shown-images`, `not-shown-shapes`, `not-shown-sparklines` e `uncomputed`
+lettura ha lasciato indietro qualcosa), `not-shown-slicers` e `uncomputed`
 (formule senza valore salvato), ciascuno con il suo conteggio. Le unioni, le
-note e la formattazione condizionale arrivano nella finestra, e non sono
-avvisi.
+note, la formattazione condizionale e gli oggetti (grafici, grafici
+sparkline, immagini e forme) arrivano nella finestra, e non sono avvisi.
 
 Gli errori arrivano tipizzati con chiave di catalogo `host.xlsx.*`: una
 cartella cifrata (`encrypted`), un file oltre 256 MiB (`too_large`), un

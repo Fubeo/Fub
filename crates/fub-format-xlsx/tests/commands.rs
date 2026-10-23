@@ -80,6 +80,7 @@ fn cells(
                 row_count: 10,
                 column_start: 0,
                 column_count: 6,
+                known_media: Vec::new(),
             },
         )
         .unwrap()
@@ -777,6 +778,11 @@ fn la_barra_legge_vista_tabelle_e_libro_dopo_i_comandi() {
     assert_eq!(session.book.theme_colors.len(), fub_abi::GRID_THEME_COLORS);
     assert!(session.book.names.is_empty());
     assert_eq!(session.book.calculation, GridCalculation::Automatic);
+    // Il carattere dello stile Normale, che lo stile di una cella tace.
+    assert_eq!(
+        (session.book.font.as_str(), session.book.font_size),
+        ("Calibri", 11.0)
+    );
     let mut revision = session.revision.clone();
     let mut last = None;
     for (id, params, at) in [
@@ -819,6 +825,7 @@ fn la_barra_legge_vista_tabelle_e_libro_dopo_i_comandi() {
                 row_count: 4,
                 column_start: 1,
                 column_count: 4,
+                known_media: Vec::new(),
             },
         )
         .unwrap();
@@ -843,4 +850,49 @@ fn la_barra_legge_vista_tabelle_e_libro_dopo_i_comandi() {
     let view = &window.view;
     assert!(view.formulas && !view.gridlines && view.protected);
     assert_eq!(view.mode, GridViewMode::PageLayout);
+}
+
+#[test]
+fn la_finestra_della_convalida_arriva_con_la_regola_della_cella() {
+    let bytes = one_sheet(BODY);
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let ruled = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command(
+            "data.validation",
+            r#"{"type":"whole","operator":"between","formula1":"1","formula2":"10","errorStyle":"warning","errorMessage":"da 1 a 10"}"#,
+            "A1:A2",
+        ),
+    )
+    .unwrap();
+    assert!(ruled.dialog.is_none());
+    let asked = give(
+        &mut provider,
+        &session.instance,
+        &ruled.commit.revision,
+        command("data.validation", "{}", "A2"),
+    )
+    .unwrap();
+    assert_eq!(asked.commit.revision, ruled.commit.revision);
+    let dialog = asked.dialog.unwrap();
+    assert_eq!(dialog.id, "dataValidation");
+    let params: serde_json::Value = serde_json::from_str(&dialog.params).unwrap();
+    assert_eq!(params["rule"]["type"], "whole");
+    assert_eq!(params["rule"]["operator"], "between");
+    assert_eq!(params["rule"]["formula1"], "1");
+    assert_eq!(params["rule"]["formula2"], "10");
+    assert_eq!(params["rule"]["errorStyle"], "warning");
+    assert_eq!(params["rule"]["errorMessage"], "da 1 a 10");
+
+    // Una cella senza regola apre la finestra vuota.
+    let empty = give(
+        &mut provider,
+        &session.instance,
+        &ruled.commit.revision,
+        command("data.validation", "{}", "C3"),
+    )
+    .unwrap();
+    assert_eq!(empty.dialog.unwrap().params, "{}");
 }
