@@ -1709,6 +1709,26 @@ describe("trascinare nell'albero e da e verso gli altri programmi", () => {
     expect(commands(host, "folder.rename")).toEqual([]);
   });
 
+  it("la riga trascinata si solleva finché dura il gesto, poi torna giù", async () => {
+    await start({ ...VAULT, "Altro.md": "y" });
+    const source = row("Altro.md")!;
+    source.dispatchEvent(dragEvent("dragstart"));
+    expect(source.hasAttribute("data-lifted")).toBe(true);
+    // Solo la riga d'origine: le altre restano al loro posto.
+    expect(document.querySelectorAll("#file-list [data-lifted]")).toHaveLength(1);
+    source.dispatchEvent(dragEvent("dragend"));
+    expect(document.querySelector("[data-lifted]")).toBeNull();
+
+    // Lo stesso per una linguetta.
+    source.click();
+    await waitFor("la nota ha la sua linguetta", () => !!document.querySelector(".tab-entry"));
+    const tab = document.querySelector<HTMLElement>(".tab-entry")!;
+    tab.dispatchEvent(dragEvent("dragstart"));
+    expect(tab.hasAttribute("data-lifted")).toBe(true);
+    tab.dispatchEvent(dragEvent("dragend"));
+    expect(document.querySelector("[data-lifted]")).toBeNull();
+  });
+
   it("le note scelte insieme si trascinano insieme", async () => {
     const host = await start({ ...VAULT, "Altro.md": "y" });
     row("Benvenuto.md")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
@@ -2621,6 +2641,22 @@ describe("cerca", () => {
     expect(JSON.parse(offered.get("application/x-fub-entries")!)).toEqual([{ id: "note/Spesa.md", note: true }]);
     expect(offered.get("text/uri-list")).toBe("file:///vault/note/Spesa.md");
     expect(transfer.effectAllowed).toBe("copy");
+  });
+
+  it("una ricerca che tarda mostra la sagoma dei risultati, e la toglie quando arrivano", async () => {
+    const host = await start(VAULT);
+    const unlock = host.throttle("queryIndex");
+    const field = document.querySelector<HTMLInputElement>("#search-input")!;
+    field.value = "arance";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    const results = document.querySelector<HTMLElement>("#search-results")!;
+    await waitFor("la sagoma compare", () => results.querySelector(":scope > li.skeleton") !== null);
+    expect(results.getAttribute("aria-busy")).toBe("true");
+    expect(results.querySelector(".skeleton")!.getAttribute("aria-hidden")).toBe("true");
+    unlock();
+    await waitFor("i risultati arrivano", () => results.querySelectorAll("li > button.search-result").length > 0);
+    expect(results.querySelector(".skeleton")).toBeNull();
+    expect(results.hasAttribute("aria-busy")).toBe(false);
   });
 
   it("esclusa l'unica nota, la lista offre di togliere le esclusioni", async () => {
