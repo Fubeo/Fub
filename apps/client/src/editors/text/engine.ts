@@ -54,7 +54,7 @@ import {
   undoDepth,
   redoDepth,
 } from "@codemirror/commands";
-import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
 import type { SyntaxNode } from "@lezer/common";
 import { vim } from "@replit/codemirror-vim";
 import { lintKeymap } from "@codemirror/lint";
@@ -187,13 +187,24 @@ const DEFAULT_LAYOUT: LayoutPreferences = {
 };
 const FIELD_LAYOUT: LayoutPreferences = { ...DEFAULT_LAYOUT, lineNumbers: false };
 
+/// Il segno di piega: «⌄» dove la riga si può piegare, «›» dove è piegata.
+/// La pelle lo tiene nascosto finché non si passa sul margine, tranne quando
+/// la riga è piegata: è lì che c'è qualcosa da riaprire.
+function foldMarker(open: boolean): HTMLElement {
+  const marker = document.createElement("span");
+  marker.dataset.fold = open ? "open" : "folded";
+  marker.title = t(open ? "editor.cm.fold_line" : "editor.cm.unfold_line");
+  marker.textContent = open ? "⌄" : "›";
+  return marker;
+}
+
 function layoutExtensions(layout: LayoutPreferences): Extension {
   const unit = layout.indent === "tab" ? "\t" : layout.indent === "4" ? "    " : "  ";
   return [
     layout.lineNumbers ? lineNumbers() : [],
     layout.lineWrap ? EditorView.lineWrapping : [],
     indentUnit.of(unit),
-    layout.foldGutter ? foldGutter({ openText: "↓" }) : [],
+    layout.foldGutter ? foldGutter({ markerDOM: foldMarker }) : [],
     smartLists.of(layout.smartLists),
     pasteHtml.of(layout.pasteHtml),
     propertiesDisplay.of(layout.properties),
@@ -375,6 +386,15 @@ export class TextEngine {
 
   public getDoc(): string {
     return this.rendered();
+  }
+
+  /// Apre la barra trova/sostituisci di CodeMirror, la stessa di `Mod-f` nel
+  /// testo, e ci porta il fuoco: vale anche in sola lettura, dove sostituire
+  /// non c'è.
+  public openFind(): boolean {
+    if (this.disposed) return false;
+    this.view.focus();
+    return openSearchPanel(this.view);
   }
 
   public focus(): void {

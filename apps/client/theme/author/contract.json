@@ -271,6 +271,7 @@
     "danger",
     "clickable",
     "search-results",
+    "search-exclusions",
     "drop-into",
     "space-strip",
     "space-chip",
@@ -320,9 +321,9 @@
     "search-action",
     "search-tools",
     "search-syntax",
-    "search-exclusions",
     "search-chip",
     "search-options",
+    "search-options-group",
     "search-option",
     "search-replace",
     "search-replace-entry",
@@ -349,9 +350,11 @@
     "tab-close",
     "tab-new",
     "pane-toolbar",
+    "pane-mode-current",
     "sheet-title",
     "sheet-title-edit",
     "sheet-title-error",
+    "sheet-title-proposal",
     "sheet-save",
     "sheet-save-panel",
     "sheet-save-headline",
@@ -1327,6 +1330,7 @@
     "prefs-swatch-mark",
     "prefs-hue",
     "prefs-hue-value",
+    "prefs-font",
     "prefs-theme-entries",
     "prefs-preview",
     "prefs-preview-side",
@@ -1925,6 +1929,7 @@
         "danger",
         "clickable",
         "search-results",
+        "search-exclusions",
         "drop-into"
       ],
       "states": [
@@ -2148,7 +2153,9 @@
       "part": "search",
       "hooks": [
         "search-options",
-        "search-option"
+        "search-options-group",
+        "search-option",
+        "sidebar"
       ],
       "states": [
         "rest",
@@ -2221,7 +2228,8 @@
       "part": "sheets",
       "hooks": [
         "pane-toolbar",
-        "muted"
+        "muted",
+        "pane-mode-current"
       ],
       "states": [
         "rest"
@@ -2234,6 +2242,7 @@
         "sheet-title",
         "sheet-title-edit",
         "sheet-title-error",
+        "sheet-title-proposal",
         "kit-field-box"
       ],
       "states": [
@@ -4585,7 +4594,8 @@
         "prefs-swatch--custom",
         "prefs-swatch-mark",
         "prefs-hue",
-        "prefs-hue-value"
+        "prefs-hue-value",
+        "prefs-font"
       ],
       "states": [
         "rest",
@@ -5502,7 +5512,7 @@
   },
   "counts": {
     "required_roles": 154,
-    "hooks": 1206,
+    "hooks": 1210,
     "state_names": 7,
     "assigned_states": 631,
     "components": 187,
