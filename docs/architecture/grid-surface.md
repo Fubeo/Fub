@@ -40,6 +40,22 @@ possiede lettura, formule, blocchi e innesto. Limiti, coordinate, fallback e
 parità nativo/WASM sono normati in [ABI e WIT](../reference/abi-and-wit.md) e
 nel [contratto IPC](../reference/ipc-contract.md).
 
+Nei tre strati
+([ADR 0222](../decisions/0222-tre-strati-e-l-aspetto-del-contenuto.md)) le
+intestazioni di righe e colonne e la barra sono cornice, la griglia e le celle
+contenuto. La modalità `sheet` offre `file`, il predefinito, e `adattato`. In
+`file` le celle stanno sulla carta chiara del file anche di notte, con i
+riempimenti e i colori del file; in `adattato` stanno sulla carta del tema, e
+riempimento e testo vi si portano in coppia con `theme/adapt.ts`. Il testo
+automatico è l'inchiostro della carta, i fili della griglia sono quelli della
+carta (`--doc-rule`). `editors/grid/paint.ts` mette i colori sulla cella come
+variabili di dato (`--file-fill`, `--file-color` e le versioni `-a`), e la
+regola dell'aspetto sta in `theme/scrittoio/structure.css`. Una pelle non veste
+le celle: il gate del contenuto rifiuta `.grid-cell` e `.no-gridlines`, e i
+segni (selezione, cella attiva, valore non ricalcolato, conflitto) si scrivono
+dalla riga, `.grid-row .selected`. Gli oggetti del foglio non sono ancora sotto
+il gate.
+
 ## La selezione e il riempimento
 
 Il puntatore seleziona trascinando: da una cella un intervallo, da
@@ -61,9 +77,11 @@ tastiera.
 
 Sopra la barra della formula di una cartella a comandi sta la barra
 multifunzione (`apps/client/src/editors/grid/ribbon/`), che il bootstrap
-carica a parte. `tabs.ts` descrive schede, gruppi e controlli (pulsanti,
+carica a parte. La barra è quella del kit (`kit/ribbon/`); la griglia le dà
+la sua vista, le sue schede e le due specie di controllo sue, la tavolozza e
+le gallerie. `tabs.ts` descrive schede, gruppi e controlli (pulsanti,
 pulsanti divisi, menu, colori, elenchi, caselle, gallerie, campi); ogni
-controllo nomina un id del catalogo del provider, e `ribbon.ts` mostra
+controllo nomina un id del catalogo del provider, e la barra mostra
 soltanto quelli che il catalogo serve, spegne quelli spenti con il motivo
 nel suggerimento e dà il comando con i parametri della facciata. Lo stato
 viene dallo stile della cella attiva, dalle tabelle e dalla vista del foglio
@@ -167,6 +185,7 @@ byte salvati, non la sessione, e il rapporto conta ciò che il PDF non porta.
 - `apps/client/src/editors/grid/objects.ts`
 - `apps/client/src/editors/grid/comment-card.ts`
 - `apps/client/src/editors/grid/ribbon/ribbon.ts`
+- `apps/client/src/kit/ribbon/ribbon.ts`
 - `apps/client/src/editors/grid/ribbon/tabs.ts`
 - `apps/client/src/editors/grid/dialogs/host.ts`
 - `apps/client/src/editors/grid/dialogs/catalog.ts`

@@ -175,6 +175,23 @@ jobs:
           CARGO_TARGET_DIR: target/gridcraft
         run: cargo test --manifest-path vendor/gridcraft/Cargo.toml --workspace --locked --no-fail-fast
 
+  libreoffice:
+    name: i docx innestati, riletti da LibreOffice
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - name: LibreOffice senza interfaccia
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer-nogui
+      - name: un salvataggio innestato si legge come il file di partenza
+        env:
+          FUB_SOFFICE: soffice
+        run: cargo test -p fub-format-rich --test graft -- --nocapture
+
   docs:
     name: documentazione canonica
     if: github.event_name != 'schedule'
@@ -236,6 +253,10 @@ jobs:
         working-directory: apps/client
       - name: il confine CodeMirror resta nel package testuale
         run: node .github/scripts/check-codemirror-boundary.mjs
+      - name: un editor non scrive un ruolo del tema sull'elemento
+        run: |
+          node .github/scripts/check-inline-theme.mjs --self-test
+          node .github/scripts/check-inline-theme.mjs
       - name: ogni ascoltatore globale della shell ha una Vita
         run: node .github/scripts/check-listeners.mjs
       - name: dentro un giro non si aspetta di nascosto

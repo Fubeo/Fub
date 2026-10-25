@@ -9,7 +9,7 @@ import { RichEngine } from "./engine";
 import { parseProjection, type Block, type Para } from "./projection";
 import { t } from "../../i18n/strings";
 import { richSchema } from "./schema";
-import { mountStrip } from "./strip";
+import { mountRichRibbon } from "./ribbon";
 
 let engines: RichEngine[] = [];
 afterEach(() => {
@@ -64,8 +64,12 @@ describe("il paragrafo", () => {
     expect(one!.style.textAlign).toBe("center");
     expect(one!.style.marginLeft).toBe("36pt");
     expect(one!.style.textIndent).toBe("-18pt");
-    // Uno stile del documento si disegna col suo carattere, rispetto al testo.
-    expect(two!.style.fontFamily).toContain("Aptos");
+    // Lo spazio e l'interlinea del file sono dati, come il carattere.
+    expect(one!.style.getPropertyValue("--file-line")).toBe("calc(1.2 * 1.5)");
+    expect(one!.style.lineHeight).toBe("");
+    expect(two!.style.getPropertyValue("--file-font")).toContain("Aptos");
+    expect(two!.style.getPropertyValue("--file-size")).toBe("14pt");
+    expect(two!.style.fontFamily).toBe("");
     expect(two!.dataset.richS).toBe("Subtitle");
   });
 
@@ -114,33 +118,49 @@ describe("il paragrafo", () => {
     expect(paras(e)[0]!.s).toBeUndefined();
   });
 
-  it("la striscia propone gli stili del documento e la spaziatura del paragrafo", () => {
+  it("la barra propone gli stili del documento e la spaziatura del paragrafo", () => {
     const e = engine([para("uno", { p: { after: 8 } })]);
     selectParas(e, 0);
-    const strip = mountStrip(e, () => null);
-    document.body.append(strip.element);
-    const style = strip.element.querySelector<HTMLSelectElement>(".rich-strip-style")!;
-    expect(style.value).toBe("body");
-    expect([...style.options].map((o) => o.textContent)).toContain("Subtitle");
-    style.value = "s:Subtitle";
-    style.dispatchEvent(new Event("change"));
+    const ribbon = mountRichRibbon(e, () => null);
+    document.body.append(ribbon.element);
+    // La galleria: lo stile di adesso è premuto, e ogni stile si scrive col
+    // suo nome.
+    const cell = (value: string) => ribbon.element.querySelector<HTMLButtonElement>(`.rich-ribbon-style[data-style="${value}"]`)!;
+    expect(cell("body").getAttribute("aria-pressed")).toBe("true");
+    expect(cell("s:Subtitle").textContent).toBe("Subtitle");
+    cell("s:Subtitle").click();
     expect(paras(e)[0]!.s).toBe("Subtitle");
-    strip.element.querySelector<HTMLButtonElement>('[data-action="rich.align.right"]')!.click();
+    ribbon.element.querySelector<HTMLButtonElement>('[data-command="rich.align.right"] button')!.click();
     expect(paras(e)[0]!.align).toBe("right");
-    expect(strip.element.querySelector('[data-action="rich.align.right"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(ribbon.element.querySelector('[data-command="rich.align.right"] button')?.getAttribute("aria-pressed")).toBe("true");
     // La spaziatura: ogni campo ha un nome; il valore del paragrafo, o vuoto
     // dove segue lo stile.
-    const spacing = strip.element.querySelector<HTMLButtonElement>(`[aria-label="${t("rich.spacing")}"]`)!;
+    const spacing = ribbon.element.querySelector<HTMLButtonElement>(`[aria-label="${t("rich.spacing")}"]`)!;
     spacing.click();
-    const after = [...document.querySelectorAll<HTMLInputElement>('input[type="number"]')];
-    expect(after).toHaveLength(5);
-    for (const input of after) expect(document.querySelector(`label[for="${input.id}"]`)?.textContent).not.toBe("");
-    const values = after.map((input) => input.value);
-    expect(values).toEqual(["", "", "", "", "8"]);
-    after[3]!.value = "12";
-    after[3]!.dispatchEvent(new Event("change"));
+    // L'interlinea esatta, poi i rientri in centimetri e gli spazi in punti.
+    const fields = [...document.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')];
+    expect(fields).toHaveLength(6);
+    for (const input of fields) expect(document.querySelector(`label[for="${input.id}"]`)?.textContent).not.toBe("");
+    expect(fields.map((input) => input.value)).toEqual(["", "", "", "", "", "8"]);
+    expect(fields[0]!.disabled).toBe(true);
+    const set = (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event("change"));
+    };
+    set(fields[4]!, "12");
     expect(paras(e)[0]!.p).toEqual({ before: 12, after: 8 });
-    strip.destroy();
+    set(fields[1]!, "1,27");
+    expect(paras(e)[0]!.p).toEqual({ left: 36, before: 12, after: 8 });
+    // L'interlinea esatta prende i punti del suo campo.
+    const caption = [...document.querySelectorAll("label")].find((label) => label.textContent === t("rich.spacing.line"))!;
+    const line = document.getElementById(caption.htmlFor) as HTMLSelectElement;
+    line.value = "exactly";
+    line.dispatchEvent(new Event("change"));
+    expect(fields[0]!.disabled).toBe(false);
+    expect(paras(e)[0]!.p?.line).toEqual({ exactly: 12 });
+    set(fields[0]!, "14,5");
+    expect(paras(e)[0]!.p?.line).toEqual({ exactly: 14.5 });
+    ribbon.destroy();
   });
 
   it("un paragrafo incollato da un altro documento perde il k e tiene allineamento e disposizione", () => {

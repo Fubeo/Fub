@@ -48,8 +48,9 @@ use quick_xml::name::ResolveResult;
 use quick_xml::NsReader;
 
 use crate::inventory::{
-    described, read_rels, renumbered, resolve, skipped_attribute, skipped_element, ContentTypes,
-    InventoryError, Limits, Zip, MARKERS, NS_MC, NS_RELATIONSHIPS, NS_W, WRAPPERS,
+    described, empty_properties, equivalent_attribute, read_rels, renumbered, resolve,
+    side_element, skipped_attribute, skipped_element, ContentTypes, InventoryError, Limits,
+    Relationship, Zip, MARKERS, NS_MC, NS_RELATIONSHIPS, NS_W, WRAPPERS,
 };
 
 /// Le voci di una proprietà o di un contesto, ordinate: tutte, e quelle che
@@ -179,6 +180,12 @@ pub(crate) struct Unit {
 /// Il corpo del documento principale, letto.
 #[derive(Debug)]
 pub(crate) struct Scan {
+    /// Il tag di apertura di `w:document`, con le dichiarazioni degli spazi
+    /// dei nomi.
+    pub root: Range<usize>,
+    /// Dove finisce l'apertura di `w:body`: i byte prima sono il prologo.
+    pub head: usize,
+    pub units: Vec<Unit>,
     /// La sezione finale, `w:sectPr` figlio di `w:body`; vuota, alla fine del
     /// corpo, se non c'è.
     pub sect: Range<usize>,
@@ -550,6 +557,14 @@ impl<'a> Scanner<'a> {
             if skipped_attribute(&attr.ns, &attr.local).is_some() {
                 continue;
             }
+            if let Some((_, equivalent)) =
+                equivalent_attribute(el.ns == NS_W, &el.local, &attr.ns, &attr.local, &attr.value)
+            {
+                if let Some((local, value)) = equivalent {
+                    out.push((qualified(&attr.ns, &local), value));
+                }
+                continue;
+            }
             if attr.ns == NS_MC
                 || (attr.ns == "http://www.w3.org/XML/1998/namespace" && attr.local == "space")
             {
@@ -586,23 +601,33 @@ impl<'a> Scanner<'a> {
             return Ok(node);
         }
         loop {
-            match self.next()? {
-                Ev::Start(child) => {
-                    let skip = skipped_element(&child.ns, &child.local).is_some();
-                    let child = self.capture(child, false)?;
-                    if !skip {
-                        node.children.push(child);
-                    }
+            let (mut child, child_empty) = match self.next()? {
+                Ev::Start(child) => (child, false),
+                Ev::Empty(child) => (child, true),
+                Ev::Text(text) => {
+                    node.text.push_str(&text);
+                    continue;
                 }
-                Ev::Empty(child) => {
-                    if skipped_element(&child.ns, &child.local).is_none() {
-                        let child = self.capture(child, true)?;
-                        node.children.push(child);
-                    }
-                }
-                Ev::Text(text) => node.text.push_str(&text),
                 Ev::End => return Ok(node),
                 Ev::Eof => return Err(xml_error("unclosed element")),
+            };
+            // Le normalizzazioni dell'inventario: un lato di ISO 29500 con
+            // il nome che il codec scrive, un contenitore di proprietà vuoto
+            // come se non ci fosse.
+            if let Some((_, left)) =
+                side_element(&el.local, &child.local).filter(|_| el.ns == NS_W && child.ns == NS_W)
+            {
+                child.local = left.to_string();
+            }
+            let skip = skipped_element(&child.ns, &child.local).is_some();
+            let properties = empty_properties(&child.ns, &child.local).is_some();
+            let child = self.capture(child, child_empty)?;
+            let bare = properties
+                && child.attrs.is_empty()
+                && child.children.is_empty()
+                && child.text.trim().is_empty();
+            if !skip && !bare {
+                node.children.push(child);
             }
         }
     }
@@ -626,24 +651,28 @@ impl<'a> Scanner<'a> {
 
     fn document(&mut self, len: usize) -> Result<Scan, ScanError> {
         // L'elemento radice.
-        loop {
+        let root = loop {
             match self.next()? {
-                Ev::Start(el) if el.is_w("document") => break,
+                Ev::Start(el) if el.is_w("document") => break el,
                 Ev::Start(_) | Ev::Empty(_) => return Err(ScanError::Shape("root")),
                 Ev::Eof => return Err(xml_error("no root element")),
                 _ => {}
             }
-        }
+        };
+        let root = root.start..self.position();
         let mut scan = None;
         loop {
             match self.next()? {
                 Ev::Start(el) if el.is_w("body") && scan.is_none() => {
-                    scan = Some(self.body()?);
+                    scan = Some(self.body(root.clone())?);
                 }
                 Ev::Start(_) => self.skip(false)?,
                 Ev::Empty(el) if el.is_w("body") && scan.is_none() => {
                     let head = self.position();
                     scan = Some(Scan {
+                        root: root.clone(),
+                        head,
+                        units: Vec::new(),
                         sect: head..head,
                         blocks: Vec::new(),
                     });
@@ -667,13 +696,15 @@ impl<'a> Scanner<'a> {
         Ok(scan)
     }
 
-    fn body(&mut self) -> Result<Scan, ScanError> {
+    fn body(&mut self, root: Range<usize>) -> Result<Scan, ScanError> {
         let head = self.position();
         let mut units: Vec<Unit> = Vec::new();
         let (mut unit_start, mut unit_block) = (head, 0usize);
         let mut sect: Option<Range<usize>> = None;
         // Un segno dopo l'ultima unità.
         let mut trailing = false;
+        // L'ultimo blocco è una tabella.
+        let mut table = false;
         let end = loop {
             let at = self.position();
             let (el, empty) = match self.next()? {
@@ -693,6 +724,9 @@ impl<'a> Scanner<'a> {
                 continue;
             }
             let marker = el.ns == NS_W && MARKERS.contains(&el.local.as_str());
+            if !marker {
+                table = el.is_w("tbl");
+            }
             self.block_level(el, empty)?;
             if marker {
                 trailing = true;
@@ -728,8 +762,22 @@ impl<'a> Scanner<'a> {
                 }),
                 _ => return Err(ScanError::Shape("markers after the last block")),
             }
+        } else if table {
+            // Un corpo che finisce con una tabella: il modello, come Word, la
+            // fa seguire da un paragrafo vuoto. Qui è un blocco senza byte,
+            // che l'innesto lascia com'è se nessuno lo tocca
+            // (`inventory::TRAILING_PARAGRAPH`).
+            units.push(Unit {
+                bytes: unit_start..unit_start,
+                blocks: self.blocks.len()..self.blocks.len() + 1,
+            });
+            self.blocks
+                .push(vec![Token::Para(Arc::new(Sig::of(Vec::new())))]);
         }
         Ok(Scan {
+            root,
+            head,
+            units,
             sect,
             blocks: std::mem::take(&mut self.blocks),
         })
@@ -1397,11 +1445,21 @@ enum Piece {
     Instr(String),
 }
 
+/// Il documento principale di un pacchetto: la parte, i suoi byte letti e il
+/// suo corpo come flusso.
+pub(crate) struct Main {
+    pub zip: Zip,
+    pub types: ContentTypes,
+    pub part: String,
+    pub rels: Vec<Relationship>,
+    pub scan: Scan,
+}
+
 const OFFICE_DOCUMENT: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
 
-/// Legge il corpo del documento principale di un pacchetto.
-pub(crate) fn main_of(bytes: &[u8], limits: &Limits) -> Result<Scan, ScanError> {
+/// Legge il pacchetto e il corpo del suo documento principale.
+pub(crate) fn main_of(bytes: &[u8], limits: &Limits) -> Result<Main, ScanError> {
     let zip = Zip::read(bytes, limits)?;
     let types = ContentTypes::read(&zip, limits)?;
     let root = read_rels(&zip, "", limits)?;
@@ -1416,7 +1474,14 @@ pub(crate) fn main_of(bytes: &[u8], limits: &Limits) -> Result<Scan, ScanError> 
         .ok_or(ScanError::Shape("no main document"))?;
     let rels = read_rels(&zip, &part, limits)?;
     let by_id = described(&zip, &types, &part, &rels);
-    scan(xml, &by_id, limits)
+    let scan = scan(xml, &by_id, limits)?;
+    Ok(Main {
+        zip,
+        types,
+        part,
+        rels,
+        scan,
+    })
 }
 
 /// Le voci di `before` che `after` non ha; le due liste sono ordinate.
@@ -1572,6 +1637,21 @@ mod tests {
     }
 
     #[test]
+    fn dopo_una_tabella_finale_c_è_un_paragrafo_senza_byte() {
+        let table = "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        let xml =
+            format!(r#"<w:document {W}><w:body><w:p/>{table}<w:sectPr/></w:body></w:document>"#);
+        let scan = scan(xml.as_bytes(), &BTreeMap::new(), &crate::inventory::LIMITS).unwrap();
+        assert_eq!(scan.blocks.len(), 3);
+        assert_eq!(text(&scan.blocks[2]), "¶");
+        let last = scan.units.last().unwrap();
+        assert_eq!((last.bytes.len(), last.blocks.clone()), (0, 2..3));
+        assert_eq!(last.bytes.start, scan.sect.start);
+        // Dopo un paragrafo, niente.
+        assert_eq!(blocks(&format!("{table}<w:p/>")).len(), 2);
+    }
+
+    #[test]
     fn campi_semplici_e_complessi_sono_lo_stesso_flusso() {
         let simple = one(
             r#"<w:p><w:fldSimple w:instr=" PAGE  \* MERGEFORMAT "><w:r><w:t>3</w:t></w:r></w:fldSimple></w:p>"#,
@@ -1642,6 +1722,35 @@ mod tests {
         );
     }
 
+    #[test]
+    fn le_unità_coprono_il_corpo() {
+        let body = concat!(
+            r#"<w:bookmarkStart w:id="1" w:name="a"/><w:p><w:r><w:t>uno</w:t></w:r></w:p>"#,
+            r#"<w:sdt><w:sdtContent><w:p/><w:p/></w:sdtContent></w:sdt>"#,
+            r#"<w:p/><w:bookmarkEnd w:id="1"/>"#,
+            r#"<w:sectPr><w:pgSz w:w="11906"/></w:sectPr>"#,
+        );
+        let xml = format!(r#"<w:document {W}><w:body>{body}</w:body></w:document>"#);
+        let scan = scan(xml.as_bytes(), &BTreeMap::new(), &crate::inventory::LIMITS).unwrap();
+        let pieces: Vec<&str> = scan.units.iter().map(|u| &xml[u.bytes.clone()]).collect();
+        assert_eq!(
+            pieces,
+            vec![
+                r#"<w:bookmarkStart w:id="1" w:name="a"/><w:p><w:r><w:t>uno</w:t></w:r></w:p>"#,
+                r#"<w:sdt><w:sdtContent><w:p/><w:p/></w:sdtContent></w:sdt>"#,
+                r#"<w:p/><w:bookmarkEnd w:id="1"/>"#,
+            ]
+        );
+        let blocks: Vec<_> = scan.units.iter().map(|u| u.blocks.clone()).collect();
+        assert_eq!(blocks, vec![0..1, 1..3, 3..4]);
+        assert_eq!(
+            &xml[scan.sect.clone()],
+            r#"<w:sectPr><w:pgSz w:w="11906"/></w:sectPr>"#
+        );
+        assert_eq!(&xml[..scan.head], &xml[..xml.find("<w:body>").unwrap() + 8]);
+        assert!(xml[scan.root.clone()].starts_with("<w:document "));
+    }
+
     /// Il resoconto sul corpus: `cargo test -p fub-format-rich --lib
     /// flow::tests::corpus -- --ignored --nocapture`.
     #[test]
@@ -1676,10 +1785,14 @@ mod tests {
                     continue;
                 }
             };
-            let (ob, db, mb) = (o.blocks.len(), d.blocks.len(), document.body.len());
+            let (ob, db, mb) = (
+                o.scan.blocks.len(),
+                d.scan.blocks.len(),
+                document.body.len(),
+            );
             let mut lossy = Vec::new();
             if ob == db {
-                for (at, (b, a)) in o.blocks.iter().zip(&d.blocks).enumerate() {
+                for (at, (b, a)) in o.scan.blocks.iter().zip(&d.scan.blocks).enumerate() {
                     if let Err(why) = carries(b, a) {
                         lossy.push(format!("{at}: {why}"));
                     }
@@ -1690,7 +1803,7 @@ mod tests {
                 println!("    {line}");
             }
             if ob == db && std::env::var("FLOW_DETAIL").is_ok() {
-                for (b, a) in o.blocks.iter().zip(&d.blocks) {
+                for (b, a) in o.scan.blocks.iter().zip(&d.scan.blocks) {
                     let objs = |t: &[Token]| -> Vec<Arc<Obj>> {
                         t.iter()
                             .filter_map(|t| match t {

@@ -4,9 +4,12 @@
 //! Il controllo misura i byte con [`crate::inventory`] in due momenti:
 //!
 //! - **all'apertura**, sui byte del file e su quelli di una prova a vuoto del
-//!   codec (scrivere il documento letto senza modificarlo): ciò che il codec
-//!   perderebbe da solo apre il documento in sola lettura
-//!   ([`ReadOnly::Codec`](crate::ReadOnly::Codec));
+//!   codec (scrivere il documento letto senza modificarlo): un blocco del
+//!   corpo che il codec perderebbe da solo resta chiuso, e ciò che perderebbe
+//!   fuori dal corpo vieta la scrittura intera, perché l'innesto
+//!   ([`crate::graft`]) tiene l'uno e l'altro com'erano nel file. Si apre in
+//!   sola lettura ([`ReadOnly::Codec`](crate::ReadOnly::Codec)) soltanto un
+//!   pacchetto che non si misura blocco per blocco;
 //! - **a ogni salvataggio**, sui byte nuovi e su quelli della prova a vuoto
 //!   della base. La prova all'apertura dimostra che il codec conserva il
 //!   documento *così com'è*; una modifica cambia il modello, e il codec ha rami
@@ -48,6 +51,7 @@ use crate::inventory::{
     self, equal_differences, inventory, open_differences, Counts, Difference, Inventory,
     InventoryError, Key, DOCUMENT,
 };
+use crate::parallel;
 
 /// Perché un controllo non passa.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,12 +75,29 @@ fn findings(differences: Vec<Difference>) -> Result<(), Finding> {
 
 /// La prova a vuoto di un file che la regola all'apertura ha accettato: il suo
 /// inventario, che ogni salvataggio sulla stessa base confronta con i byte
-/// nuovi, e il flusso dei blocchi del file, che ogni salvataggio deve
-/// portare.
+/// nuovi, il flusso dei blocchi del file, che ogni salvataggio deve portare,
+/// e ciò che la prova a vuoto non porta.
 #[derive(Debug)]
 pub(crate) struct Baseline {
+    /// L'inventario del file: un innesto si misura contro di lui.
+    original: Inventory,
     dry: Inventory,
     file: Vec<Vec<Token>>,
+    /// I blocchi del corpo che la prova a vuoto non porta interi: restano i
+    /// byte del file, e un salvataggio che li tocca non si fa.
+    pub locked: BTreeSet<usize>,
+    /// La prova a vuoto porta tutto il pacchetto: un salvataggio può
+    /// riscriverlo intero. Altrimenti si scrive soltanto per innesto.
+    pub whole: bool,
+}
+
+impl Baseline {
+    /// Quanto la prova pesa in memoria, in voci: i segni del flusso del file e
+    /// le chiavi dei due inventari. Un documento grande ne ha milioni.
+    pub(crate) fn weight(&self) -> usize {
+        let tokens: usize = self.file.iter().map(Vec::len).sum();
+        tokens + self.original.entries() + self.dry.entries()
+    }
 }
 
 /// La regola all'apertura, sui byte del file e su quelli della prova a vuoto
@@ -84,32 +105,85 @@ pub(crate) struct Baseline {
 /// all'inventario, la prova a vuoto porta il flusso di ogni blocco
 /// ([`flow::carries`]): un segno o una proprietà spostati lasciano gli stessi
 /// conteggi.
+///
+/// La regola giudica ogni blocco da sé: un blocco che la prova a vuoto
+/// perderebbe resta chiuso ([`Baseline::locked`]), perché l'innesto lo tiene
+/// com'è nel file. Ciò che si perderebbe fuori dal corpo vieta soltanto la
+/// scrittura intera ([`Baseline::whole`]). Fallisce soltanto un pacchetto che
+/// non si misura blocco per blocco.
 pub(crate) fn check_open(original: &[u8], dry: &[u8], blocks: usize) -> Result<Baseline, Finding> {
-    let o_inventory = inventory(original).map_err(Finding::Unreadable)?;
-    let d_inventory = inventory(dry).map_err(Finding::Unreadable)?;
-    findings(open_differences(&o_inventory, &d_inventory))?;
-    let file = body_flow(original, blocks)?;
-    let written = body_flow(dry, blocks)?;
-    for (at, (before, after)) in file.iter().zip(&written).enumerate() {
-        flow::carries(before, after).map_err(|why| Finding::Flow(format!("block {at}: {why}")))?;
-    }
+    // Le quattro misure non si parlano: insieme.
+    let ((o_inventory, d_inventory), (file, written)) = parallel::join(
+        || parallel::join(|| inventory(original), || inventory(dry)),
+        || parallel::join(|| body_flow(original, blocks), || body_flow(dry, blocks)),
+    );
+    let o_inventory = o_inventory.map_err(Finding::Unreadable)?;
+    let d_inventory = d_inventory.map_err(Finding::Unreadable)?;
+    let file = file?.scan.blocks;
+    let written = written?.scan.blocks;
+    let Some(losses) = inventory::open_losses(&o_inventory, &d_inventory) else {
+        return Err(Finding::Differences(open_differences(
+            &o_inventory,
+            &d_inventory,
+        )));
+    };
+    let locked: BTreeSet<usize> = file
+        .iter()
+        .zip(&written)
+        .zip(&losses.blocks)
+        .enumerate()
+        .filter(|(_, ((before, after), lost))| {
+            !lost.is_empty() || flow::carries(before, after).is_err()
+        })
+        .map(|(at, _)| at)
+        .collect();
+    let whole = losses.outside.is_empty() && locked.is_empty();
     Ok(Baseline {
+        original: o_inventory,
         dry: d_inventory,
         file,
+        locked,
+        whole,
     })
 }
 
-/// Il flusso dei blocchi del corpo, che devono essere i `blocks` del modello.
-fn body_flow(bytes: &[u8], blocks: usize) -> Result<Vec<Vec<Token>>, Finding> {
-    let scan = flow::main_of(bytes, &inventory::LIMITS)
+/// I blocchi chiusi della base ritrovati nel documento voluto: nell'ordine,
+/// ciascuno al primo dei blocchi che la proiezione segna chiusi (`marked`,
+/// indici del voluto) che gli è uguale. Un blocco copiato porta il segno
+/// anche nella copia: la prima uguale tiene i byte del file, e le altre sono
+/// blocchi nuovi. Uguale vuol dire come per
+/// l'allineamento, con le storie che il blocco mostra ([`same_block`]). Dà il
+/// primo blocco chiuso che il voluto ha tolto o cambiato.
+pub(crate) fn anchors(
+    locked: &BTreeSet<usize>,
+    marked: &[usize],
+    base: &Document,
+    wanted: &Document,
+) -> Result<Vec<(usize, usize)>, usize> {
+    let mut marked = marked.iter().copied();
+    locked
+        .iter()
+        .map(|&b| {
+            marked
+                .find(|&w| same_block(base, &base.body[b], wanted, &wanted.body[w]))
+                .map(|w| (b, w))
+                .ok_or(b)
+        })
+        .collect()
+}
+
+/// Il pacchetto con il flusso del corpo, i cui blocchi devono essere i
+/// `blocks` del modello.
+fn body_flow(bytes: &[u8], blocks: usize) -> Result<flow::Main, Finding> {
+    let main = flow::main_of(bytes, &inventory::LIMITS)
         .map_err(|error| Finding::Flow(error.to_string()))?;
-    if scan.blocks.len() != blocks {
+    if main.scan.blocks.len() != blocks {
         return Err(Finding::Flow(format!(
             "body blocks: {blocks} in the model, {} in the flow",
-            scan.blocks.len()
+            main.scan.blocks.len()
         )));
     }
-    Ok(scan.blocks)
+    Ok(main)
 }
 
 /// La regola sul flusso al salvataggio, fra i blocchi del file e quelli
@@ -140,29 +214,84 @@ fn check_flow(
     Ok(())
 }
 
-/// La regola a ogni salvataggio. `baseline` è la prova a vuoto di `base`,
-/// `new` sono i byte che il codec ha scritto per `wanted`.
+/// I byte che il codec ha scritto per `wanted`, letti come flusso: le unità
+/// da innestare, e il flusso che il salvataggio controlla.
+pub(crate) fn written(new: &[u8], wanted: &Document) -> Result<flow::Main, Finding> {
+    body_flow(new, wanted.body.len())
+}
+
+/// La regola della scrittura intera. `baseline` è la prova a vuoto di
+/// `base`, `new` sono i byte che il codec ha scritto per `wanted`, letti come
+/// flusso in `written`, `pairs` i blocchi che l'utente non ha toccato
+/// ([`untouched_blocks`]). Una base che si scrive soltanto per innesto
+/// ([`Baseline::whole`]) non si riscrive intera: lo dice il chiamante, prima.
 pub(crate) fn check_save(
     baseline: &Baseline,
     new: &[u8],
+    written: &flow::Main,
     base: &Document,
     wanted: &Document,
+    pairs: &[(usize, usize)],
 ) -> Result<(), Finding> {
-    let pairs = untouched_blocks(base, wanted);
     let inventoried = inventory(new).map_err(Finding::Unreadable)?;
     findings(save_differences(
         &baseline.dry,
         &inventoried,
         base,
         wanted,
-        &pairs,
+        pairs,
     ))?;
-    let written = body_flow(new, wanted.body.len())?;
-    check_flow(&baseline.file, &written, &pairs).map_err(Finding::Flow)
+    check_flow(&baseline.file, &written.scan.blocks, pairs).map_err(Finding::Flow)
+}
+
+/// La regola su un innesto ([`crate::graft`]): la stessa del salvataggio,
+/// con il file (l'inventario che `baseline` ne tiene) al posto della prova a
+/// vuoto, perché ciò che l'innesto non tocca sono i byte del file.
+pub(crate) fn check_graft(
+    baseline: &Baseline,
+    grafted: &[u8],
+    base: &Document,
+    wanted: &Document,
+    pairs: &[(usize, usize)],
+) -> Result<(), Finding> {
+    let (after, written) = parallel::join(
+        || inventory(grafted),
+        || body_flow(grafted, wanted.body.len()),
+    );
+    let before = &baseline.original;
+    let after = after.map_err(Finding::Unreadable)?;
+    // La radice dichiara ignorabili gli spazi dei nomi che le unità scritte
+    // usano: un'aggiunta lì è dell'innesto.
+    let ignorable = format!(
+        "{DOCUMENT}: {{{}}}document @{{{}}}Ignorable=",
+        inventory::NS_W,
+        inventory::NS_MC
+    );
+    let differences = save_differences(before, &after, base, wanted, pairs)
+        .into_iter()
+        .filter(|d| !(d.after > d.before && d.key.starts_with(&ignorable)))
+        .collect();
+    findings(differences)?;
+    let written = written?;
+    check_flow(&baseline.file, &written.scan.blocks, pairs).map_err(Finding::Flow)
+}
+
+/// Se un salvataggio con queste coppie cambia soltanto il corpo del documento
+/// principale e le sue relazioni: allora si può innestare.
+pub(crate) fn body_only(base: &Document, wanted: &Document, pairs: &[(usize, usize)]) -> bool {
+    touched_regions(base, wanted, pairs)
+        .into_iter()
+        .all(|region| region == "document→")
 }
 
 /// Quante prove a vuoto si ricordano.
 const REMEMBERED: usize = 8;
+
+/// Quanto pesano al più, in voci ([`Baseline::weight`]), le prove che si
+/// ricordano oltre all'ultima: circa 350 MB. Un documento da centomila
+/// paragrafi ne pesa da solo più di quattro milioni; l'ultima prova si
+/// ricorda comunque, perché è quella che il salvataggio cerca.
+const REMEMBERED_WEIGHT: usize = 4_000_000;
 
 /// Le ultime prove a vuoto accettate, per impronta dei byte del file. Il
 /// writer è deterministico (lo prova il banco del corpus), quindi gli stessi
@@ -191,12 +320,29 @@ pub(crate) fn remember(key: String, baseline: Arc<Baseline>) {
         return;
     };
     baselines.retain(|(k, _)| *k != key);
-    if baselines.len() == REMEMBERED {
-        baselines.pop_front();
-    }
     baselines.push_back((key, baseline));
+    let weights: Vec<usize> = baselines.iter().map(|(_, b)| b.weight()).collect();
+    baselines.drain(..forgotten(&weights));
 }
 
+/// Quante prove, dalle più vecchie, si dimenticano, dati i pesi dalla più
+/// vecchia all'ultima: al più [`REMEMBERED`], e quelle prima dell'ultima
+/// entro [`REMEMBERED_WEIGHT`].
+fn forgotten(weights: &[usize]) -> usize {
+    let Some((_, older)) = weights.split_last() else {
+        return 0;
+    };
+    let mut weight: usize = older.iter().sum();
+    let mut out = 0;
+    while out < older.len() && (weights.len() - out > REMEMBERED || weight > REMEMBERED_WEIGHT) {
+        weight -= older[out];
+        out += 1;
+    }
+    out
+}
+
+/// Le differenze fra la base `dry` (la prova a vuoto, o il file per un
+/// innesto) e i byte nuovi `new`, per il salvataggio di `wanted` su `base`.
 fn save_differences(
     dry: &Inventory,
     new: &Inventory,
@@ -459,9 +605,30 @@ fn aligned(document: &Document) -> Vec<Aligned<'_>> {
 
 /// Le coppie (blocco della base, blocco voluto) che l'utente non ha toccato,
 /// nell'ordine: una sottosequenza comune ([`crate::diff::common`]), lineare
-/// nella memoria anche sui documenti grandi.
-pub(crate) fn untouched_blocks(base: &Document, wanted: &Document) -> Vec<(usize, usize)> {
-    crate::diff::common(&aligned(base), &aligned(wanted))
+/// nella memoria anche sui documenti grandi. Le coppie `anchors` (i blocchi
+/// chiusi, [`anchors`]) ci sono di sicuro, e il resto si allinea fra l'una e
+/// l'altra.
+pub(crate) fn untouched_blocks(
+    base: &Document,
+    wanted: &Document,
+    anchors: &[(usize, usize)],
+) -> Vec<(usize, usize)> {
+    let (b, w) = (aligned(base), aligned(wanted));
+    let mut out = Vec::new();
+    let mut from = (0usize, 0usize);
+    let ends = anchors
+        .iter()
+        .copied()
+        .chain(std::iter::once((b.len(), w.len())));
+    for (to_b, to_w) in ends {
+        let between = crate::diff::common(&b[from.0..to_b], &w[from.1..to_w]);
+        out.extend(between.into_iter().map(|(x, y)| (x + from.0, y + from.1)));
+        if to_b < b.len() {
+            out.push((to_b, to_w));
+        }
+        from = (to_b + 1, to_w + 1);
+    }
+    out
 }
 
 /// Il resoconto di misura di un `.docx`: ciò che una prova a vuoto del codec
@@ -480,6 +647,18 @@ pub fn report(bytes: &[u8]) -> Result<String, crate::RichError> {
     let _ = writeln!(out, "differenze all'apertura: {}", differences.len());
     for difference in &differences {
         let _ = writeln!(out, "  {difference}");
+    }
+    match check_open(bytes, &dry, document.body.len()) {
+        Ok(baseline) => {
+            let _ = writeln!(
+                out,
+                "blocchi chiusi: {:?}; scrittura intera: {}",
+                baseline.locked, baseline.whole
+            );
+        }
+        Err(finding) => {
+            let _ = writeln!(out, "non si misura blocco per blocco: {finding:?}");
+        }
     }
     for normalization in inventory::NORMALIZATIONS {
         let count = |inventory: &Inventory| {
@@ -596,6 +775,17 @@ mod tests {
         (base, wanted, file, dry, new)
     }
 
+    fn save(
+        baseline: &Baseline,
+        new: &[u8],
+        base: &Document,
+        wanted: &Document,
+    ) -> Result<(), Finding> {
+        let written = written(new, wanted)?;
+        let pairs = untouched_blocks(base, wanted, &[]);
+        check_save(baseline, new, &written, base, wanted, &pairs)
+    }
+
     /// La base accettata di un file che è la prova a vuoto della scena, con i
     /// suoi tre blocchi.
     fn baseline(dry: &[u8]) -> Baseline {
@@ -605,7 +795,7 @@ mod tests {
     #[test]
     fn i_byte_del_codec_passano() {
         let (base, wanted, dry, new) = scene();
-        assert_eq!(check_save(&baseline(&dry), &new, &base, &wanted), Ok(()));
+        assert_eq!(save(&baseline(&dry), &new, &base, &wanted), Ok(()));
     }
 
     /// Un elemento che il modello non possiede, sparito da un blocco che
@@ -623,8 +813,7 @@ mod tests {
             },
             &[],
         );
-        let Err(Finding::Differences(found)) = check_save(&baseline(&dry), &new, &base, &wanted)
-        else {
+        let Err(Finding::Differences(found)) = save(&baseline(&dry), &new, &base, &wanted) else {
             panic!("la perdita è passata")
         };
         assert!(
@@ -637,7 +826,7 @@ mod tests {
 
     /// La relazione della foto che punta a una parte con altri byte.
     #[test]
-    fn una_relazione_verso_la_parte_sbagliata_non_passa() {
+    fn una_relazione_verso_la_parte_sbagliata_vieta_la_scrittura_intera() {
         let (_, _, dry, _) = scene();
         let image = entries(&dry)
             .into_iter()
@@ -650,9 +839,10 @@ mod tests {
             |xml| xml.replace(&image, "media/altra.png"),
             &[("word/media/altra.png", b"\x89PNG\r\n\x1a\n due")],
         );
-        let Err(Finding::Differences(found)) = check_open(&dry, &wrong, 3).map(|_| ()) else {
-            panic!("la relazione sbagliata è passata")
-        };
+        let baseline = check_open(&dry, &wrong, 3).expect("si misura");
+        assert!(!baseline.whole, "la relazione sbagliata è passata");
+        let losses = inventory::open_losses(&inventory(&dry).unwrap(), &inventory(&wrong).unwrap());
+        let found = losses.expect("gli stessi blocchi").outside;
         assert!(
             found.iter().any(|d| d.key.contains("relationship")),
             "{found:?}"
@@ -675,8 +865,7 @@ mod tests {
             },
             &[("word/media/copia.png", PNG)],
         );
-        let Err(Finding::Differences(found)) = check_save(&baseline(&dry), &new, &base, &wanted)
-        else {
+        let Err(Finding::Differences(found)) = save(&baseline(&dry), &new, &base, &wanted) else {
             panic!("la copia doppia è passata")
         };
         assert!(
@@ -690,13 +879,16 @@ mod tests {
     /// Un valore cambiato con gli stessi conteggi (`foo="A"` che diventa
     /// `foo="B"`): all'apertura e in un blocco non toccato.
     #[test]
-    fn un_valore_cambiato_non_passa() {
+    fn un_valore_cambiato_chiude_il_blocco_e_non_passa_al_salvataggio() {
         let (base, wanted, file, dry, new) = scene_with_file();
         let other = |xml: &str| xml.replace(r#"w:edGrp="everyone""#, r#"w:edGrp="editors""#);
         let changed = rewrite(&dry, "word/document.xml", other, &[]);
-        let Err(Finding::Differences(found)) = check_open(&file, &changed, 3).map(|_| ()) else {
-            panic!("il valore cambiato è passato all'apertura")
-        };
+        let opened = check_open(&file, &changed, 3).expect("si misura");
+        assert_eq!(opened.locked, BTreeSet::from([0]), "all'apertura");
+        assert!(!opened.whole);
+        let losses =
+            inventory::open_losses(&inventory(&file).unwrap(), &inventory(&changed).unwrap());
+        let found = &losses.expect("gli stessi blocchi").blocks[0];
         assert!(
             found
                 .iter()
@@ -704,8 +896,7 @@ mod tests {
             "{found:?}"
         );
         let new = rewrite(&new, "word/document.xml", other, &[]);
-        let Err(Finding::Differences(found)) = check_save(&baseline(&dry), &new, &base, &wanted)
-        else {
+        let Err(Finding::Differences(found)) = save(&baseline(&dry), &new, &base, &wanted) else {
             panic!("il valore cambiato è passato al salvataggio")
         };
         assert!(found.iter().any(|d| d.key.contains("block 0")), "{found:?}");
@@ -721,8 +912,7 @@ mod tests {
             |xml| xml.replace(">Primo<", ">Prima<"),
             &[],
         );
-        let Err(Finding::Differences(found)) = check_save(&baseline(&dry), &new, &base, &wanted)
-        else {
+        let Err(Finding::Differences(found)) = save(&baseline(&dry), &new, &base, &wanted) else {
             panic!("il testo cambiato è passato")
         };
         assert!(
@@ -737,7 +927,7 @@ mod tests {
     /// conteggi, un altro posto. Non passa né all'apertura né in un blocco
     /// non toccato.
     #[test]
-    fn un_segno_spostato_nel_paragrafo_non_passa() {
+    fn un_segno_spostato_nel_paragrafo_chiude_il_blocco_e_non_passa_al_salvataggio() {
         let (base, wanted, file, dry, new) = scene_with_file();
         let moved = |xml: &str| {
             let start = xml.find("<w:permStart").expect("permStart scritto");
@@ -748,15 +938,16 @@ mod tests {
             format!("{}{mark}{}", &rest[..after], &rest[after..])
         };
         let changed = rewrite(&dry, "word/document.xml", moved, &[]);
-        let Err(Finding::Flow(why)) = check_open(&file, &changed, 3).map(|_| ()) else {
-            panic!("il segno spostato è passato all'apertura")
-        };
-        assert!(
-            why.starts_with("block 0") && why.contains("permStart"),
-            "{why}"
+        let opened = check_open(&file, &changed, 3).expect("si misura");
+        assert_eq!(opened.locked, BTreeSet::from([0]), "all'apertura");
+        assert_eq!(
+            inventory::open_losses(&inventory(&file).unwrap(), &inventory(&changed).unwrap())
+                .map(|losses| losses.blocks[0].len()),
+            Some(0),
+            "gli stessi conteggi: lo dice soltanto il flusso"
         );
         let new = rewrite(&new, "word/document.xml", moved, &[]);
-        let Err(Finding::Flow(why)) = check_save(&baseline(&dry), &new, &base, &wanted) else {
+        let Err(Finding::Flow(why)) = save(&baseline(&dry), &new, &base, &wanted) else {
             panic!("il segno spostato è passato al salvataggio")
         };
         assert!(why.starts_with("block 0"), "{why}");
@@ -781,7 +972,7 @@ mod tests {
         // di quel paragrafo, cambiato, non l'hanno.
         let file = rewrite(&dry, "word/document.xml", with_lang, &[]);
         let accepted = check_open(&file, &file, 3).expect("il file si accetta");
-        let Err(Finding::Flow(why)) = check_save(&accepted, &new, &base, &wanted) else {
+        let Err(Finding::Flow(why)) = save(&accepted, &new, &base, &wanted) else {
             panic!("la lingua persa è passata")
         };
         assert!(
@@ -789,7 +980,7 @@ mod tests {
             "{why}"
         );
         let kept = rewrite(&new, "word/document.xml", with_lang, &[]);
-        assert_eq!(check_save(&accepted, &kept, &base, &wanted), Ok(()));
+        assert_eq!(save(&accepted, &kept, &base, &wanted), Ok(()));
     }
 
     /// La prova a vuoto accettata si ricorda per l'impronta dei byte: altri
@@ -804,6 +995,20 @@ mod tests {
         let mut other = file.clone();
         other.push(0);
         assert!(remembered(&key(&other)).is_none());
+    }
+
+    /// Si ricordano al più otto prove, e quelle prima dell'ultima entro un
+    /// peso: l'ultima resta anche se da sola pesa di più.
+    #[test]
+    fn le_prove_ricordate_hanno_un_numero_e_un_peso() {
+        assert_eq!(forgotten(&[]), 0);
+        assert_eq!(forgotten(&[1; REMEMBERED]), 0);
+        assert_eq!(forgotten(&[1; REMEMBERED + 1]), 1);
+        assert_eq!(forgotten(&[1, 2 * REMEMBERED_WEIGHT]), 0);
+        assert_eq!(forgotten(&[REMEMBERED_WEIGHT, 1, 1]), 1);
+        assert_eq!(forgotten(&[REMEMBERED_WEIGHT - 2, 1, 1]), 0);
+        assert_eq!(forgotten(&[3, REMEMBERED_WEIGHT, 1]), 1);
+        assert_eq!(forgotten(&[1, 2 * REMEMBERED_WEIGHT, 1]), 2);
     }
 
     /// Un content control di blocco: i suoi paragrafi sono blocchi uno per uno,
@@ -860,11 +1065,62 @@ mod tests {
         }
         wanted.body.remove(7_777);
         wanted.body[42] = para("paragrafo 42");
-        let pairs = untouched_blocks(&base, &wanted);
+        let pairs = untouched_blocks(&base, &wanted, &[]);
         assert_eq!(pairs.len(), 10_000 - 10 - 1);
         assert!(pairs.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 < w[1].1));
         assert!(pairs.iter().all(|(b, w)| base.body[*b] == wanted.body[*w]));
         assert!(pairs.contains(&(42, 42)));
         assert!(pairs.contains(&(9_999, 9_998)));
+    }
+
+    fn body(texts: &[&str]) -> Document {
+        let mut document = Document::new();
+        document.body = texts
+            .iter()
+            .map(|text| {
+                let mut paragraph = wordcraft_doc::Paragraph::new();
+                paragraph.text = text.to_string();
+                wordcraft_doc::para_block(paragraph)
+            })
+            .collect();
+        document
+    }
+
+    /// Due paragrafi uguali, il secondo chiuso: l'utente toglie il primo. Il
+    /// segno della proiezione dice quale resta, e l'allineamento lo tiene.
+    #[test]
+    fn un_blocco_chiuso_si_ritrova_dove_la_proiezione_lo_segna() {
+        let base = body(&["uguale", "uguale", "fine"]);
+        let wanted = body(&["uguale", "fine"]);
+        let locked = BTreeSet::from([1]);
+        let anchors = anchors(&locked, &[0], &base, &wanted);
+        assert_eq!(anchors, Ok(vec![(1, 0)]));
+        assert_eq!(
+            untouched_blocks(&base, &wanted, &anchors.unwrap()),
+            vec![(1, 0), (2, 1)]
+        );
+    }
+
+    /// Un blocco chiuso tolto, cambiato o senza il segno non si ritrova; una
+    /// copia segnata si salta.
+    #[test]
+    fn un_blocco_chiuso_tolto_o_cambiato_si_dice() {
+        let base = body(&["chiuso", "libero"]);
+        let locked = BTreeSet::from([0]);
+        let removed = body(&["libero"]);
+        assert_eq!(anchors(&locked, &[], &base, &removed), Err(0));
+        let changed = body(&["chiuso!", "libero"]);
+        assert_eq!(anchors(&locked, &[0], &base, &changed), Err(0));
+        assert_eq!(anchors(&locked, &[], &base, &base), Err(0));
+        let copied = body(&["libero", "chiuso", "libero", "chiuso"]);
+        assert_eq!(anchors(&locked, &[1, 3], &base, &copied), Ok(vec![(0, 1)]));
+        let pairs = untouched_blocks(&base, &copied, &[(0, 1)]);
+        assert_eq!(pairs, vec![(0, 1), (1, 2)]);
+        // Due blocchi chiusi scambiati non si ritrovano in ordine: la
+        // superficie non lascia fare lo scambio, e il formato lo dice.
+        let both = body(&["uno", "due"]);
+        let swapped = body(&["due", "uno"]);
+        let locked = BTreeSet::from([0, 1]);
+        assert!(anchors(&locked, &[0, 1], &both, &swapped).is_err());
     }
 }

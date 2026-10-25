@@ -125,6 +125,19 @@ richiederebbe un contratto dichiarativo di superficie che non esiste.
 - `miniBar()` monta la mini-barra di chi ha controlli suoi (i documenti di
   Word, i fogli) sopra il menu; il Markdown usa i gruppi della barra di
   formattazione;
+- `standing`: fin dove si scrive, perché, i posti con «Vai» e le azioni; ne
+  fa il chip accanto al percorso `panels/standing.ts`; lo dà la superficie rich;
+- `ownBar` dice che la superficie disegna la sua barra dei comandi (i
+  documenti di Word, con la barra multifunzione del kit): la barra di
+  formattazione della shell allora non si mostra, mentre la bolla della
+  selezione e `fub.editor.action` restano;
+- `panels` porta le schede del documento nell'ispettore, dopo le view
+  dichiarate: ognuna ha un id, un titolo, un'icona e `mount(host)`, che
+  restituisce il suo disposer. Le segue `shells/scrittoio/frame/document-panels.ts`
+  sul riquadro a fuoco: cambiano con lui, se ne vanno col documento e si
+  rifanno soltanto quando cambia quali sono. La scheda scelta si ricorda anche
+  mentre manca. Con `onShow` la superficie chiede di mostrarne una (la barra
+  del documento apre Commenti): la shell apre l'ispettore e la sceglie;
 - `exports` dichiara gli export registrati che valgono per il documento: il
   disegno offre PNG e PDF, il profilo `pdf` il PDF annotato e quello redatto.
   Il core ne fa `shell.doc.export` e una voce del menu del riquadro ciascuno,
@@ -333,6 +346,43 @@ toggle torna all'ultima scrittura del riquadro per quella famiglia, se la
 superficie la dichiara; altrimenti alla `defaultMode` se è di scrittura, poi
 alla prima scrittura dichiarata. La command palette usa la stessa proiezione e
 non conosce nomi di profilo.
+
+### L'aspetto del contenuto
+
+Ogni superficie ha tre strati: la cornice, i segni di Fub sul contenuto e il
+contenuto ([ADR 0222](../decisions/0222-tre-strati-e-l-aspetto-del-contenuto.md)).
+Cornice e segni sono sempre del tema. Del contenuto decide la modalità: una
+`SurfaceMode` dichiara in `looks` gli aspetti che offre, il predefinito per
+primo, fra `tema`, `file` e `adattato` (`apps/client/src/theme/content-look.ts`).
+Markdown, testo, sorgenti, Lavagna e Base dichiarano `tema`; disegno,
+annotazioni, immagini e media `file`; l'SVG `tema` nel sorgente e `file`
+nell'anteprima. Il documento offre `file` e `adattato` in Pagina e in
+Lettura, `tema` in Scrittura; il foglio di calcolo `file` e `adattato`. Il
+campo è obbligatorio, e `apps/client/src/editors/core/surface-looks.test.ts`
+controlla che ogni modalità registrata lo dichiari.
+
+L'aspetto che si vede lo risolve il controller del documento: vale la scelta
+del riquadro per quella famiglia (`PaneState.looks`), se la modalità la offre;
+altrimenti l'impostazione `appearance.content-look`, dove `auto` è il
+predefinito della modalità oppure `adattato` con il contrasto alto; altrimenti
+il predefinito. La scelta non si cancella quando una modalità non la offre. La
+regione del contenuto (`.pane-editor`) riceve la classe `look-tema`,
+`look-file` o `look-adattato`, e la meccanica sta in
+`apps/client/src/theme/scrittoio/structure.css`: in `look-file` i segni di Fub
+prendono i colori della carta chiara (`--paper-*`). L'adattamento di un colore
+del file a un'altra carta è una funzione sola, `apps/client/src/theme/adapt.ts`.
+
+Dove un componente offre `file` o `adattato` il suo contenuto lo disegna
+quella meccanica, e una pelle, un tema o un frammento lo vestono soltanto
+sotto `.look-tema`. Il sanitizer lo fa rispettare con il gate del contenuto
+(`CONTENT_GATE` in `apps/client/src/theme/scrittoio/anatomia.ts`, violazione
+`content-look`): le classi di contenuto dei componenti con `gate`, e ogni
+selettore di tipo dentro le loro cornici. Hanno `gate` il documento e il
+foglio di calcolo.
+
+Un editor non scrive un ruolo del tema sull'elemento: sull'elemento vanno i
+valori del file. `.github/scripts/check-inline-theme.mjs` lo controlla in
+`apps/client/src/editors/`, con l'elenco delle righe che lo fanno ancora.
 
 La finestra documento a parte (`apps/client/src/shells/document/`) non ha IPC:
 riceve dalla finestra principale il profilo di testo che il registro ha risolto

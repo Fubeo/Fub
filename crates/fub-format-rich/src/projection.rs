@@ -5,8 +5,9 @@
 //! la superficie modifica — testo, enfasi, aspetto del carattere, link, ruolo
 //! dei paragrafi, allineamento, rientri, spaziature, interlinea e stile — e
 //! porta tutto il resto come dati opachi (vedi `blob`). L'aspetto `f` di un
-//! paragrafo e del documento, gli stili proposti, `label`, `w` e `h` sono
-//! soltanto suggerimenti di resa: il ritorno al documento li ignora.
+//! paragrafo e del documento, gli stili proposti, `label`, `w` e `h`, e i byte
+//! di un'immagine tenuta, sono soltanto suggerimenti di resa: il ritorno al
+//! documento li ignora.
 //!
 //! Il testo di un tratto è quello del modello di WordCraft: `\n` è un a-capo
 //! nel paragrafo, `\t` una tabulazione, U+000C un salto pagina e U+000E un
@@ -18,9 +19,12 @@
 //! Ciò che l'host produce è sempre la versione 2 con lo schema corrente; ciò
 //! che la shell rimanda ha la versione e lo schema che aveva ricevuto.
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use wordcraft_doc::para::OBJ;
+use wordcraft_doc::para::{NoteKind, OBJ};
+use wordcraft_doc::section::SectionStart;
 
 use wordcraft_doc::props::{Highlight, LineSpacing, TextColor, Underline, VertAlign};
 use wordcraft_doc::{
@@ -29,12 +33,25 @@ use wordcraft_doc::{
 };
 
 use crate::RichError;
-use crate::{blob, running, stories};
+use crate::{blob, fresh, running, stories};
+
+/// L'immagine del file più pesante che la proiezione porta da vedere: oltre,
+/// la superficie ne mostra il segnaposto.
+pub const MAX_SHOWN_IMAGE_BYTES: usize = 4 * 1024 * 1024;
+/// Il peso di tutte le immagini da vedere di una proiezione, nell'ordine del
+/// testo: finito, le altre restano segnaposti. La proiezione è anche il testo
+/// del buffer e della bozza, e il base64 pesa quattro terzi dei byte.
+pub const MAX_SHOWN_BYTES: usize = 8 * 1024 * 1024;
+
+/// Il peso che le immagini da vedere possono ancora portare.
+type Budget = std::cell::Cell<usize>;
 
 /// Il nome del formato della proiezione.
 pub const FORMAT: &str = "fub-rich";
-/// La versione che questo crate scrive. Legge anche la 1.
-pub const VERSION: u32 = 2;
+/// La versione che questo crate scrive. Legge anche la 1 e la 2: la 3
+/// aggiunge alla 2 i segni di ciò che il codec non riscriverebbe senza
+/// perdite (`locked`, `body_only`), che il ritorno non legge.
+pub const VERSION: u32 = 3;
 pub use crate::blob::OPAQUE_SCHEMA;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,12 +59,17 @@ pub use crate::blob::OPAQUE_SCHEMA;
 pub struct Projection {
     pub format: String,
     pub version: u32,
-    /// Lo schema dei dati opachi: c'è nella versione 2, non nella 1.
+    /// Lo schema dei dati opachi: c'è dalla versione 2, non nella 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opaque_schema: Option<u32>,
     /// Perché il documento non si modifica, quando non si modifica.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub readonly: Option<crate::ReadOnly>,
+    /// Il codec non riscriverebbe senza perdite qualcosa fuori dal corpo: si
+    /// salvano soltanto i paragrafi e le tabelle del corpo, e il resto si
+    /// legge.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub body_only: bool,
     /// Registra le modifiche: ciò che si scrive diventa una revisione
     /// tracciata, e la shell la scrive come tale.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -79,7 +101,7 @@ pub struct Projection {
 
 /// La pagina di una sezione, in punti: i lati (già scambiati se è
 /// orizzontale), i margini e le colonne, di uguale larghezza quando la shell
-/// ne cambia il numero.
+/// ne cambia il numero, e dove comincia la sezione.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Page {
@@ -91,6 +113,48 @@ pub struct Page {
     pub right: f32,
     #[serde(default = "one_column", skip_serializing_if = "is_one_column")]
     pub cols: u32,
+    #[serde(default, skip_serializing_if = "SectionBegin::is_next_page")]
+    pub start: SectionBegin,
+}
+
+/// Dove comincia una sezione, come la fine della sezione prima lo dice in
+/// Word: a pagina nuova, di seguito, alla pagina pari o dispari, alla colonna
+/// dopo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SectionBegin {
+    #[default]
+    NextPage,
+    Continuous,
+    EvenPage,
+    OddPage,
+    NextColumn,
+}
+
+impl SectionBegin {
+    fn is_next_page(&self) -> bool {
+        *self == SectionBegin::NextPage
+    }
+
+    fn of(start: SectionStart) -> SectionBegin {
+        match start {
+            SectionStart::NextPage => SectionBegin::NextPage,
+            SectionStart::Continuous => SectionBegin::Continuous,
+            SectionStart::EvenPage => SectionBegin::EvenPage,
+            SectionStart::OddPage => SectionBegin::OddPage,
+            SectionStart::NextColumn => SectionBegin::NextColumn,
+        }
+    }
+
+    fn start(self) -> SectionStart {
+        match self {
+            SectionBegin::NextPage => SectionStart::NextPage,
+            SectionBegin::Continuous => SectionStart::Continuous,
+            SectionBegin::EvenPage => SectionStart::EvenPage,
+            SectionBegin::OddPage => SectionStart::OddPage,
+            SectionBegin::NextColumn => SectionStart::NextColumn,
+        }
+    }
 }
 
 fn one_column() -> u32 {
@@ -119,6 +183,7 @@ impl Page {
             left: section.margin_left,
             right: section.margin_right,
             cols: section.columns.count.max(1),
+            start: SectionBegin::of(section.start),
         }
     }
 
@@ -144,6 +209,7 @@ impl Page {
             left: twips(self.left),
             right: twips(self.right),
             cols: self.cols,
+            start: self.start,
         }
     }
 
@@ -182,6 +248,7 @@ impl Page {
             section.columns.count = self.cols;
             section.columns.widths.clear();
         }
+        section.start = self.start.start();
         Ok(())
     }
 }
@@ -274,6 +341,10 @@ pub enum Block {
 #[serde(deny_unknown_fields)]
 pub struct Para {
     pub role: Role,
+    /// Il codec non riscriverebbe il blocco senza perdite: resta i byte del
+    /// file, e la shell non lo modifica ([`crate::preservation`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// L'allineamento risolto, stile compreso; assente a sinistra.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub align: Option<Align>,
@@ -505,7 +576,10 @@ pub enum Inline {
         w: Option<f32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         h: Option<f32>,
-        /// I byte di un'immagine nuova (PNG, JPEG o GIF), in base64.
+        /// I byte di un'immagine nuova (PNG, JPEG o GIF), in base64. In
+        /// un'immagine tenuta sono da vedere, quando il file la porta in uno
+        /// di quei formati ed entro [`MAX_SHOWN_IMAGE_BYTES`]: il ritorno al
+        /// documento li ignora.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         data: Option<String>,
         /// Il testo di una nota nuova.
@@ -561,6 +635,9 @@ pub enum AtomKind {
     Image,
     Graphic,
     Shape,
+    /// Una forma che porta testo: la casella di testo di Word, il
+    /// `draw:text-box` di OpenDocument.
+    TextBox,
     Group,
     Field,
     Note,
@@ -579,6 +656,9 @@ impl AtomKind {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Table {
+    /// Come [`Para::locked`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// La tabella senza righe, opaca. Assente in una tabella nuova, che il
     /// formato scrive con le sue proprietà predefinite.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -658,6 +738,36 @@ impl SectKeep {
 }
 
 impl Projection {
+    /// Segna ciò che il codec non riscriverebbe senza perdite: i blocchi
+    /// `locked` del corpo e, se il pacchetto non si riscrive intero
+    /// (`whole`), tutto ciò che sta fuori dal corpo ([`Projection::body_only`]).
+    /// Il ritorno non legge i segni: il salvataggio li ricava di nuovo dai
+    /// byte del file.
+    pub(crate) fn close(&mut self, locked: &BTreeSet<usize>, whole: bool) {
+        for &at in locked {
+            match self.blocks.get_mut(at) {
+                Some(Block::Para(para)) => para.locked = true,
+                Some(Block::Table(table)) => table.locked = true,
+                None => {}
+            }
+        }
+        self.body_only = !whole;
+    }
+
+    /// Gli indici dei blocchi che la proiezione segna chiusi.
+    pub(crate) fn locked(&self) -> Vec<usize> {
+        let locked = |block: &Block| match block {
+            Block::Para(para) => para.locked,
+            Block::Table(table) => table.locked,
+        };
+        self.blocks
+            .iter()
+            .enumerate()
+            .filter(|(_, block)| locked(block))
+            .map(|(at, _)| at)
+            .collect()
+    }
+
     /// Legge una proiezione dal JSON della shell.
     ///
     /// Il formato, la versione e lo schema dei dati opachi si leggono prima
@@ -681,8 +791,8 @@ impl Projection {
         let schema = match (head.version, head.opaque_schema) {
             (1, None) => 0,
             (1, Some(_)) => return Err(RichError::Malformed("opaque_schema in version 1".into())),
-            (2, Some(schema)) => schema,
-            (2, None) => return Err(RichError::Malformed("missing opaque_schema".into())),
+            (2 | 3, Some(schema)) => schema,
+            (2 | 3, None) => return Err(RichError::Malformed("missing opaque_schema".into())),
             (version, _) => return Err(RichError::Version(version)),
         };
         if !blob::readable(schema) {
@@ -705,7 +815,11 @@ impl Projection {
 /// (`Document::normalize_runs`): due tratti uguali vicini sono uno solo, come
 /// la superficie li mostra.
 pub(crate) fn project(document: &Document) -> Result<Projection, RichError> {
-    let blocks = blocks(document, &document.body)?;
+    let blocks = blocks(
+        document,
+        &document.body,
+        &std::cell::Cell::new(MAX_SHOWN_BYTES),
+    )?;
     let mut used = BTreeSet::new();
     used_styles(&blocks, &mut used);
     Ok(Projection {
@@ -713,6 +827,7 @@ pub(crate) fn project(document: &Document) -> Result<Projection, RichError> {
         version: VERSION,
         opaque_schema: Some(OPAQUE_SCHEMA),
         readonly: None,
+        body_only: false,
         track: document.settings.track_changes,
         lang: document.styles.default_chr.lang.clone(),
         f: base(&document.styles, None),
@@ -827,16 +942,22 @@ pub(crate) fn style_of(document: &Document, props: &ParaProps) -> Option<String>
         .map(str::to_string)
 }
 
-fn blocks(document: &Document, body: &[std::sync::Arc<WcBlock>]) -> Result<Vec<Block>, RichError> {
+/// I blocchi di `body`. `left` è il peso che le immagini da vedere possono
+/// ancora portare.
+fn blocks(
+    document: &Document,
+    body: &[std::sync::Arc<WcBlock>],
+    left: &Budget,
+) -> Result<Vec<Block>, RichError> {
     body.iter()
         .map(|block| match &**block {
-            WcBlock::Para(paragraph) => para(document, paragraph).map(Block::Para),
-            WcBlock::Table(table) => self::table(document, table).map(Block::Table),
+            WcBlock::Para(paragraph) => para(document, paragraph, left).map(Block::Para),
+            WcBlock::Table(table) => self::table(document, table, left).map(Block::Table),
         })
         .collect()
 }
 
-fn table(document: &Document, table: &WcTable) -> Result<Table, RichError> {
+fn table(document: &Document, table: &WcTable, left: &Budget) -> Result<Table, RichError> {
     let bare = WcTable {
         rows: Vec::new(),
         ..table.clone()
@@ -860,7 +981,7 @@ fn table(document: &Document, table: &WcTable) -> Result<Table, RichError> {
                     Ok(Cell {
                         k: Some(blob::encode(&bare)?),
                         span: (cell.span() > 1).then_some(cell.span() as u32),
-                        blocks: blocks(document, &cell.blocks)?,
+                        blocks: blocks(document, &cell.blocks, left)?,
                     })
                 })
                 .collect::<Result<_, RichError>>()?;
@@ -871,12 +992,13 @@ fn table(document: &Document, table: &WcTable) -> Result<Table, RichError> {
         })
         .collect::<Result<_, RichError>>()?;
     Ok(Table {
+        locked: false,
         k: Some(blob::encode(&bare)?),
         rows,
     })
 }
 
-fn para(document: &Document, paragraph: &Paragraph) -> Result<Para, RichError> {
+fn para(document: &Document, paragraph: &Paragraph, left: &Budget) -> Result<Para, RichError> {
     let styles = &document.styles;
     let keep = ParaKeep {
         props: paragraph.props.clone(),
@@ -895,7 +1017,7 @@ fn para(document: &Document, paragraph: &Paragraph) -> Result<Para, RichError> {
                 let object = objects.next().ok_or_else(|| {
                     RichError::Codec("paragraph has fewer objects than markers".into())
                 })?;
-                c.push(atom(document, props, object)?);
+                c.push(atom(document, props, object, left)?);
             }
             if !piece.is_empty() {
                 c.push(Inline::Text {
@@ -914,6 +1036,7 @@ fn para(document: &Document, paragraph: &Paragraph) -> Result<Para, RichError> {
     let role = role(document, &paragraph.props);
     Ok(Para {
         role,
+        locked: false,
         align: align(styles, &paragraph.props),
         k: if empty {
             None
@@ -957,6 +1080,25 @@ fn para(document: &Document, paragraph: &Paragraph) -> Result<Para, RichError> {
     })
 }
 
+/// I byte da vedere di un'immagine del file, in base64: soltanto PNG, JPEG o
+/// GIF, intera (un ritaglio disegnato per intero mentirebbe) ed entro i pesi.
+/// Chi scrive li ignora: l'immagine è quella tenuta in `k`.
+fn shown(document: &Document, object: &InlineObject, left: &Budget) -> Option<String> {
+    let InlineObject::Image { media, crop, .. } = object else {
+        return None;
+    };
+    let bytes = document.media.get(media)?;
+    if crop.iter().any(|side| *side != 0.0)
+        || bytes.len() > MAX_SHOWN_IMAGE_BYTES
+        || bytes.len() > left.get()
+        || fresh::sniff(bytes).is_none()
+    {
+        return None;
+    }
+    left.set(left.get() - bytes.len());
+    Some(STANDARD.encode(&bytes[..]))
+}
+
 /// La revisione `index` del documento, come la proiezione la mostra.
 fn rev(document: &Document, index: Option<u32>) -> Option<Rev> {
     let revision = document.revisions.get(index? as usize)?;
@@ -971,11 +1113,20 @@ fn atom(
     document: &Document,
     props: &CharProps,
     object: &InlineObject,
+    left: &Budget,
 ) -> Result<Inline, RichError> {
     let (kind, label, size) = match object {
         InlineObject::Image { w, h, alt, .. } => (AtomKind::Image, alt.clone(), Some((*w, *h))),
         InlineObject::Graphic { w, h, alt, .. } => (AtomKind::Graphic, alt.clone(), Some((*w, *h))),
-        InlineObject::Shape { w, h, .. } => (AtomKind::Shape, String::new(), Some((*w, *h))),
+        InlineObject::Shape { w, h, story, .. } => (
+            if story.is_some() {
+                AtomKind::TextBox
+            } else {
+                AtomKind::Shape
+            },
+            String::new(),
+            Some((*w, *h)),
+        ),
         InlineObject::Group { w, h, .. } => (AtomKind::Group, String::new(), Some((*w, *h))),
         InlineObject::Field { result, .. } => (AtomKind::Field, result.clone(), None),
         InlineObject::NoteRef { custom, .. } => (AtomKind::Note, custom.clone(), None),
@@ -984,6 +1135,22 @@ fn atom(
         InlineObject::Opaque { text, .. } => (AtomKind::Opaque, text.clone(), None),
         other if other.is_marker() => (AtomKind::Marker, String::new(), None),
         _ => (AtomKind::Opaque, object.plain_text().to_string(), None),
+    };
+    // Una nota tenuta dice, da leggere, il suo testo e se è di chiusura: la
+    // superficie la numera e la mostra al passaggio. Chi scrive li ignora.
+    let (note, end) = match object {
+        InlineObject::NoteRef { kind, id, .. } => (
+            document.parts.get(id).map(|part| {
+                part.blocks
+                    .iter()
+                    .filter_map(|block| block.as_para())
+                    .map(|paragraph| paragraph.plain_text().to_string())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }),
+            *kind == NoteKind::Endnote,
+        ),
+        _ => (None, false),
     };
     Ok(Inline::Atom {
         k: Some(blob::encode(&AtomKeep {
@@ -995,9 +1162,9 @@ fn atom(
         label,
         w: size.map(|(w, _)| w),
         h: size.map(|(_, h)| h),
-        data: None,
-        note: None,
-        end: false,
+        data: shown(document, object, left),
+        note,
+        end,
         toc: None,
         comment: match object {
             InlineObject::CommentStart { id } => Some(Anchor {
@@ -1182,4 +1349,73 @@ pub(crate) fn is_quote(styles: &StyleSheet, style: Option<&str>) -> bool {
                 || matches!(s.name.as_str(), "Quote" | "Intense Quote")
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+
+    fn image(media: &str, crop: [f32; 4]) -> InlineObject {
+        InlineObject::Image {
+            media: media.into(),
+            w: 12.0,
+            h: 12.0,
+            alt: String::new(),
+            float: Default::default(),
+            crop,
+            ole: None,
+        }
+    }
+
+    fn document(media: &[(&str, Vec<u8>)]) -> Document {
+        let mut document = Document::default();
+        for (key, bytes) in media {
+            document
+                .media
+                .insert((*key).into(), Arc::new(bytes.clone()));
+        }
+        document
+    }
+
+    #[test]
+    fn un_immagine_intera_png_si_vede_e_consuma_il_suo_peso() {
+        let document = document(&[("a.png", PNG.to_vec())]);
+        let left = Budget::new(100);
+        assert_eq!(
+            shown(&document, &image("a.png", [0.0; 4]), &left),
+            Some(STANDARD.encode(PNG))
+        );
+        assert_eq!(left.get(), 100 - PNG.len());
+    }
+
+    #[test]
+    fn ritagliata_sconosciuta_mancante_o_troppo_pesante_resta_un_segnaposto() {
+        let mut big = PNG.to_vec();
+        big.resize(MAX_SHOWN_IMAGE_BYTES + 1, 0);
+        let document = document(&[
+            ("a.png", PNG.to_vec()),
+            ("b.emf", b"\x01\0\0\0EMF".to_vec()),
+            ("c.png", big),
+        ]);
+        let left = Budget::new(MAX_SHOWN_BYTES);
+        assert_eq!(
+            shown(&document, &image("a.png", [0.1, 0.0, 0.0, 0.0]), &left),
+            None
+        );
+        assert_eq!(shown(&document, &image("b.emf", [0.0; 4]), &left), None);
+        assert_eq!(shown(&document, &image("manca.png", [0.0; 4]), &left), None);
+        assert_eq!(shown(&document, &image("c.png", [0.0; 4]), &left), None);
+        assert_eq!(left.get(), MAX_SHOWN_BYTES);
+    }
+
+    #[test]
+    fn finito_il_peso_le_altre_immagini_restano_segnaposti() {
+        let document = document(&[("a.png", PNG.to_vec())]);
+        let left = Budget::new(PNG.len() + 1);
+        assert!(shown(&document, &image("a.png", [0.0; 4]), &left).is_some());
+        assert_eq!(shown(&document, &image("a.png", [0.0; 4]), &left), None);
+    }
 }
