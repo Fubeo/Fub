@@ -23,7 +23,9 @@ l'IPC.
 - `editors/rich/surface.ts` è statico e leggero: tiene il buffer finché il
   motore non arriva, dichiara subito gli id delle azioni (spente) e i loro
   accordi, dice lo stato del documento (`standing`, da
-  `editors/rich/standing.ts`) e mostra in una riga soltanto un testo
+  `editors/rich/standing.ts`: in sola lettura «Che cosa manca?» elenca le
+  voci di `missing` della proiezione, con un «Vai» per quelle che stanno in
+  un blocco) e mostra in una riga soltanto un testo
   illeggibile o un motore che non si è caricato.
   Il motore (`editors/rich/engine.ts`, ProseMirror) è un chunk caricato con un
   import dinamico; una superficie smontata prima che arrivi non monta niente.
@@ -88,7 +90,9 @@ l'IPC.
   la galleria degli stili (`styles`) e l'aspetto di ogni ruolo (`roles`:
   titoli, citazione, elenco) sono suggerimenti di resa che il ritorno
   ignora: un paragrafo che diventa titolo, sottotitolo o corpo prende subito
-  il carattere che il suo stile gli darà. `BlockWriter` riscrive
+  il carattere e l'allineamento che il suo stile gli darà. Come in Word, il
+  carattere, la dimensione e il colore scritti su più di metà del suo testo
+  se ne vanno, e un allineamento scritto a mano resta. `BlockWriter` riscrive
   soltanto i blocchi cambiati. Per un `.docx` la rilettura del modello non
   basta, perché un lettore non vede ciò che lui stesso salta: il controllo di
   Fub (`fub-format-rich/src/preservation.rs`, sull'inventario di

@@ -338,10 +338,14 @@ revisioni `ins` e `del`, e il codec salva l'impostazione con il documento. Il
 codec ODT rifiuta `track`.
 
 `roles`, fra `styles` e `page`, è l'aspetto del carattere che lo stile di
-ogni ruolo darà a un paragrafo: `{"h", "quote", "list"}`, con `h` un aspetto
-per livello di titolo (senza i livelli vuoti in fondo) e ciascun campo
-assente se vuoto. È un suggerimento di resa, come `f` e `styles`: la shell lo
-ricopia in un paragrafo che cambia ruolo, e il ritorno al documento lo ignora.
+ogni ruolo darà a un paragrafo: `{"h", "quote", "list", "align"}`, con `h` un
+aspetto per livello di titolo (senza i livelli vuoti in fondo) e ciascun
+campo assente se vuoto. `align` è l'allineamento che lo stile di ogni ruolo
+dà: `{"body", "h", "quote", "list"}`, con `h` un valore o `null` per livello,
+e a sinistra ciò che manca. Anche una voce di `styles` può portare il suo
+`align`. Sono suggerimenti di resa, come `f`: la shell li ricopia in un
+paragrafo che cambia ruolo o stile (l'allineamento soltanto se seguiva lo
+stile di prima), e il ritorno al documento li ignora.
 
 `page` è la pagina di una sezione in punti, `{"w", "h", "top", "bottom",
 "left", "right", "cols", "start"}`, con `w` e `h` già nel verso della pagina,
@@ -392,6 +396,15 @@ motivo. `import` è il motivo di ogni documento `rtf` e `doc`, e di un `odt`
 che il codec OpenDocument non sa rappresentare: lo legge un importatore che non
 riporta il file intero. Un file nuovo `rtf` o `doc` non si crea
 (`host.rich.no_writer`); un `odt` sì.
+
+`missing`, subito dopo `readonly`, dice dove sta ciò che manca quando il
+motivo ha un posto: `[{"what", "block"}]`, con `block` l'indice del blocco
+del corpo, assente se non sta in un blocco. Per `revisions` le voci sono
+`format` (una revisione di formato, nel suo blocco) e una per specie di parte
+con revisioni (`header`, `footer`, `note`, `comment`, `text_box`); per
+`projection` i blocchi che non tornano identici (`changed`). `outside` è
+qualcosa fuori dal corpo senza un posto da dire. L'elenco ha al più 50 voci,
+è assente quando è vuoto e il ritorno lo ignora. Il codec ODT non lo scrive.
 `opaque_schema`, subito dopo `version`, è lo schema dei dati opachi (`k` e
 `sect`, JSON del modello del motore in base64), che si incrementa quando
 cambia la loro forma serializzata: lo schema 2 aggiunge all'1 il campo

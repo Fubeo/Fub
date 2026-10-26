@@ -43,6 +43,19 @@ export const READ_ONLY_REASONS: readonly ReadOnlyReason[] = [
   "import",
 ];
 
+/// Che cosa manca a un documento in sola lettura, quando ha un posto: una
+/// revisione di formato, le revisioni di una specie di parte, un blocco che
+/// non torna identico, o qualcosa fuori dal corpo.
+export type MissingWhat = "format" | "header" | "footer" | "note" | "comment" | "text_box" | "changed" | "outside";
+export const MISSING_WHATS: readonly MissingWhat[] = ["format", "header", "footer", "note", "comment", "text_box", "changed", "outside"];
+
+/// Una voce di «Che cosa manca?»: `block` è l'indice del blocco del corpo in
+/// cui sta, quando sta in un blocco.
+export interface Missing {
+  readonly what: MissingWhat;
+  readonly block?: number;
+}
+
 export type Role =
   | { readonly kind: "body" }
   | { readonly kind: "heading"; readonly level: number }
@@ -94,6 +107,8 @@ export interface ParaStyle {
   readonly id: string;
   readonly name: string;
   readonly f?: Look;
+  /// L'allineamento che dà al paragrafo; assente, a sinistra.
+  readonly align?: Align;
 }
 
 /// Il giallo che un tratto evidenziato senza `hl` porta.
@@ -238,6 +253,9 @@ export interface Projection {
   /// Lo schema dei dati opachi: c'è dalla versione 2, non nella 1.
   readonly opaque_schema?: number;
   readonly readonly?: ReadOnlyReason;
+  /// Con `readonly`, dove sta ciò che manca (versione 3). Il ritorno lo
+  /// ignora.
+  readonly missing?: readonly Missing[];
   /// Il formato non riscriverebbe senza perdite qualcosa fuori dal corpo: si
   /// salvano soltanto i paragrafi e le tabelle del corpo (versione 3).
   readonly body_only?: boolean;
@@ -264,6 +282,16 @@ export interface RoleLooks {
   readonly h?: readonly Look[];
   readonly quote?: Look;
   readonly list?: Look;
+  readonly align?: RoleAligns;
+}
+
+/// L'allineamento che lo stile di ogni ruolo dà al paragrafo, compreso il
+/// corpo senza stile; assente (o `null` fra i titoli), a sinistra.
+export interface RoleAligns {
+  readonly body?: Align;
+  readonly h?: readonly (Align | null)[];
+  readonly quote?: Align;
+  readonly list?: Align;
 }
 
 /// La pagina di una sezione, in punti: i lati (già scambiati se è
@@ -491,23 +519,59 @@ function readComment(value: unknown, where: string): CommentView {
 
 function readStyle(value: unknown, where: string): ParaStyle {
   const style = record(value, where);
-  closed(style, ["id", "name", "f"], where);
+  closed(style, ["id", "name", "f", "align"], where);
+  const align = readAlign(style.align, `${where}.align`);
   return {
     id: text(style.id, `${where}.id`),
     name: text(style.name, `${where}.name`),
     ...withLook(readLook(style.f, `${where}.f`)),
+    ...(align ? { align } : {}),
   };
+}
+
+const ALIGNS: readonly Align[] = ["left", "center", "right", "justify"];
+
+function readAlign(value: unknown, where: string): Align | undefined {
+  if (value === undefined) return undefined;
+  if (!(ALIGNS as readonly unknown[]).includes(value)) throw new ProjectionError(`${where}: allineamento sconosciuto`);
+  return value as Align;
+}
+
+function readAligns(value: unknown, where: string): RoleAligns {
+  const aligns = record(value, where);
+  closed(aligns, ["body", "h", "quote", "list"], where);
+  const body = readAlign(aligns.body, `${where}.body`);
+  const quote = readAlign(aligns.quote, `${where}.quote`);
+  const listed = readAlign(aligns.list, `${where}.list`);
+  return {
+    ...(body ? { body } : {}),
+    ...(aligns.h !== undefined ? { h: list(aligns.h, `${where}.h`).map((h, i) => (h === null ? null : readAlign(h, `${where}.h[${i}]`)!)) } : {}),
+    ...(quote ? { quote } : {}),
+    ...(listed ? { list: listed } : {}),
+  };
+}
+
+function readMissing(value: unknown, where: string): Missing {
+  const missing = record(value, where);
+  closed(missing, ["what", "block"], where);
+  if (!(MISSING_WHATS as readonly unknown[]).includes(missing.what)) throw new ProjectionError(`${where}.what: sconosciuto`);
+  const block = missing.block;
+  if (block !== undefined && !(typeof block === "number" && Number.isSafeInteger(block) && block >= 0)) {
+    throw new ProjectionError(`${where}.block: atteso un intero`);
+  }
+  return { what: missing.what as MissingWhat, ...(block !== undefined ? { block } : {}) };
 }
 
 function readRoles(value: unknown, where: string): RoleLooks {
   const roles = record(value, where);
-  closed(roles, ["h", "quote", "list"], where);
+  closed(roles, ["h", "quote", "list", "align"], where);
   const quote = readLook(roles.quote, `${where}.quote`);
   const listed = readLook(roles.list, `${where}.list`);
   return {
     ...(roles.h !== undefined ? { h: list(roles.h, `${where}.h`).map((h, i) => readLook(h, `${where}.h[${i}]`) ?? {}) } : {}),
     ...(quote ? { quote } : {}),
     ...(listed ? { list: listed } : {}),
+    ...(roles.align !== undefined ? { align: readAligns(roles.align, `${where}.align`) } : {}),
   };
 }
 
@@ -707,7 +771,7 @@ export function parseProjection(source: string): Projection {
   const keys = {
     1: ["format", "version", "readonly", "track", "lang", "f", "styles", "page", "header", "footer", "comments", "blocks"],
     2: ["format", "version", "opaque_schema", "readonly", "track", "lang", "f", "styles", "page", "header", "footer", "comments", "blocks"],
-    3: ["format", "version", "opaque_schema", "readonly", "body_only", "track", "lang", "f", "styles", "roles", "page", "header", "footer", "comments", "blocks"],
+    3: ["format", "version", "opaque_schema", "readonly", "missing", "body_only", "track", "lang", "f", "styles", "roles", "page", "header", "footer", "comments", "blocks"],
   }[version];
   closed(root, keys, "proiezione");
   const schema = root.opaque_schema;
@@ -725,6 +789,7 @@ export function parseProjection(source: string): Projection {
     version,
     ...(version >= 2 ? { opaque_schema: schema as number } : {}),
     ...(readonly !== undefined ? { readonly: readonly as ReadOnlyReason } : {}),
+    ...(root.missing !== undefined ? { missing: list(root.missing, "missing").map((m, i) => readMissing(m, `missing[${i}]`)) } : {}),
     ...(root.body_only === true ? { body_only: true } : {}),
     ...(root.track === true ? { track: true } : {}),
     ...(root.lang !== undefined ? { lang: text(root.lang, "lang") } : {}),
@@ -790,7 +855,19 @@ function writeRoles(roles: RoleLooks | undefined): string {
   let body = "";
   if (roles.h && roles.h.length > 0) body += `,"h":[${roles.h.map(lookBody).join(",")}]`;
   body += writeLook(roles.quote, "quote") + writeLook(roles.list, "list");
+  const aligns = writeAligns(roles.align);
+  if (aligns) body += `,"align":${aligns}`;
   return body === "" ? "" : `,"roles":{${body.slice(1)}}`;
+}
+
+function writeAligns(aligns: RoleAligns | undefined): string {
+  if (!aligns) return "";
+  const fields: string[] = [];
+  if (aligns.body) fields.push(`"body":"${aligns.body}"`);
+  if (aligns.h && aligns.h.length > 0) fields.push(`"h":[${aligns.h.map((h) => (h ? `"${h}"` : "null")).join(",")}]`);
+  if (aligns.quote) fields.push(`"quote":"${aligns.quote}"`);
+  if (aligns.list) fields.push(`"list":"${aligns.list}"`);
+  return fields.length > 0 ? `{${fields.join(",")}}` : "";
 }
 
 function writeLayout(layout: Layout | undefined): string {
@@ -890,17 +967,21 @@ export function writeBlock(block: Block): string {
 }
 
 /// L'intestazione della proiezione fino all'elenco dei blocchi escluso.
-export function writeHead(projection: Pick<Projection, "version" | "opaque_schema" | "readonly" | "body_only" | "track" | "lang" | "f" | "styles" | "roles" | "page" | "header" | "footer" | "comments">): string {
+export function writeHead(projection: Pick<Projection, "version" | "opaque_schema" | "readonly" | "missing" | "body_only" | "track" | "lang" | "f" | "styles" | "roles" | "page" | "header" | "footer" | "comments">): string {
   let out = `{"format":"${PROJECTION_FORMAT}","version":${projection.version}`;
   if (projection.opaque_schema !== undefined) out += `,"opaque_schema":${projection.opaque_schema}`;
   if (projection.readonly !== undefined) out += `,"readonly":"${projection.readonly}"`;
+  if (projection.missing && projection.missing.length > 0) {
+    const missing = projection.missing.map((m) => `{"what":"${m.what}"${m.block !== undefined ? `,"block":${m.block}` : ""}}`);
+    out += `,"missing":[${missing.join(",")}]`;
+  }
   if (projection.body_only) out += `,"body_only":true`;
   if (projection.track) out += `,"track":true`;
   if (projection.lang !== undefined) out += `,"lang":${JSON.stringify(projection.lang)}`;
   out += writeLook(projection.f);
   if (projection.styles && projection.styles.length > 0) {
     const styles = projection.styles.map(
-      (s) => `{"id":${JSON.stringify(s.id)},"name":${JSON.stringify(s.name)}${writeLook(s.f)}}`,
+      (s) => `{"id":${JSON.stringify(s.id)},"name":${JSON.stringify(s.name)}${writeLook(s.f)}${s.align ? `,"align":"${s.align}"` : ""}}`,
     );
     out += `,"styles":[${styles.join(",")}]`;
   }
