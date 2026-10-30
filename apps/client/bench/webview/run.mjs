@@ -54,14 +54,29 @@ async function ready(session) {
   await session.waitFor("return !!window.__fubProbe && !!document.querySelector('#file-list .tree-row')", [], 120_000);
 }
 
+// Ctrl+O apre il lanciatore dello Scrittoio; finché lo Scrittoio non l'ha
+// montato, nei primi istanti dopo l'avvio, apre ancora il selettore comune.
+// Lo scenario va bene con tutti e due.
+const PICKER_INPUT = ".palette-input, .launcher-input";
+const PICKER_FIRST = ".palette-list [role=option], .launcher-list [role=option]";
+
 /// Apre un documento col selettore rapido (Ctrl+O), come chi lo cerca per
 /// nome, e aspetta che il riquadro a fuoco dica `text`.
-async function openByName(session, name, text, mark = null) {
-  await chord(session, CTRL, "o");
-  await session.waitFor("return document.activeElement?.classList.contains('palette-input') === true");
+async function openByName(session, name, text, mark = null, timeoutMs = 60_000) {
+  // L'app che ha appena riaperto la sessione può perdere il primo accordo:
+  // si riprova, ma al più tre volte.
+  for (let attempt = 1; ; attempt++) {
+    await chord(session, CTRL, "o");
+    try {
+      await session.waitFor(`return document.activeElement?.matches(${JSON.stringify(PICKER_INPUT)}) === true`, [], timeoutMs / 3);
+      break;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
   await session.keys(name);
   // L'elenco deve avere il risultato prima di Invio: si aspetta la prima voce.
-  await session.waitFor("return (document.querySelector('.palette-list [role=option]')?.textContent ?? '').includes(arguments[0])", [name]);
+  await session.waitFor(`return (document.querySelector(${JSON.stringify(PICKER_FIRST)})?.textContent ?? '').includes(arguments[0])`, [name], timeoutMs);
   if (mark) {
     await session.execute("window.__fubWait = window.__fubProbe.waitFor(arguments[0], arguments[1], 15000, arguments[2]); return true;", [mark, ".pane.focus .cm-content", text]);
   }
@@ -180,6 +195,18 @@ const SCENARIOS = {
   },
 };
 
+/// Ciò che si vedeva quando uno scenario è fallito: la finestra e il fuoco,
+/// accanto al referto.
+async function keep(session, id) {
+  try {
+    writeFileSync(join(out, `${id}-fallito.png`), await session.screenshot());
+    const state = await session.execute("return { focus: document.activeElement?.className ?? null, title: document.title, palette: document.querySelector('.palette-list, .launcher-list')?.textContent?.slice(0, 400) ?? null, pane: document.querySelector('.pane.focus')?.textContent?.slice(0, 200) ?? null };");
+    writeFileSync(join(out, `${id}-fallito.json`), JSON.stringify(state, null, 2) + "\n");
+  } catch {
+    // Una sessione già persa non ha niente da mostrare.
+  }
+}
+
 function git(...command) {
   try {
     return execFileSync("git", command, { encoding: "utf8" }).trim();
@@ -203,6 +230,20 @@ async function main() {
   let failed = 0;
   try {
     await waitForDriver(base);
+    // Il primo avvio sul vault nuovo costruisce gli indici di diecimila note:
+    // una sessione che non misura aspetta che la ricerca per nome risponda,
+    // così gli scenari partono da un vault già indicizzato.
+    const warm = await openSession(base, app);
+    try {
+      await ready(warm);
+      await openByName(warm, "Lunga", "Una nota lunga", null, 300_000);
+      console.log("· vault indicizzato");
+    } catch (error) {
+      await keep(warm, "riscaldamento");
+      console.log(`✗ riscaldamento: ${String(error?.message ?? error)}`);
+    } finally {
+      await warm.close();
+    }
     // S6 dopo S1: l'avvio da misurare riapre la nota che S1 ha lasciato.
     const order = ["S1", "S6", "S2", "S3", "S4", "S5"].filter((id) => only.has(id));
     for (const id of order) {
@@ -224,6 +265,7 @@ async function main() {
         }
       } catch (error) {
         failed++;
+        await keep(session, id);
         results[id] = { error: String(error?.message ?? error) };
         console.log(`✗ ${id}: ${results[id].error}`);
       } finally {
@@ -232,7 +274,9 @@ async function main() {
     }
   } finally {
     driver.kill();
-    rmSync(root, { recursive: true, force: true });
+    // WebKitWebDriver e i suoi processi possono scrivere nel vault ancora un
+    // attimo dopo `kill`: la rimozione riprova invece di fermare il banco.
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
   const report = {
     commit: git("rev-parse", "HEAD"),
