@@ -59,6 +59,49 @@ scelta e la raccomandazione per prima.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-11-02 · N3 · Le risposte dell'utente a D-1…D-8 e a merge-n3n4: le non
+  ovvie sono tre. D-5 (c): il testo di una scheda si registra a pause di
+  circa 250 ms, Esc registra invece di buttare (la D-10 nuova chiede
+  conferma), il testo ancora nel campo va nelle bozze, e il ritardo della
+  bozza diventa una cadenza per ogni documento (T16, T19). D-7 (c): Fub
+  riscrive conservando i null dei campi noti, gli array assenti e il posto
+  degli archi, l'annulla della tela torna ai byte di prima, e una lavagna
+  che non si riscrive senza perdere niente si apre in sola lettura (T20–T22;
+  i valori sconosciuti dei campi noti restano fuori, D-9). merge-n3n4 (b):
+  N3 entra in main solo finito, dopo la CI completa e una revisione riga per
+  riga (T23) · non perdere dati e non cambiare senza dirlo i file degli
+  altri programmi vengono prima della comodità, e N3 a metà in main
+  lascerebbe due copie della logica.
+- 2026-11-02 · N3 · T17: fatto con D-4 (a), solo la misura: il banco
+  `tools/ink-wasm-banco/` (nessuna crate nuova nel lock) e `wasm.bench.ts`,
+  che si salta senza il `.wasm`. Il primo giro era a macchina carica; la
+  pagina tiene i tre giri rifatti con il carico sotto 2,5. La condizione del
+  passo 12a non è vera per intero: un evento per chiamata, il WebAssembly è
+  4,3 volte più lento col mouse e il 16% con lo stabilizzatore, pari con la
+  penna; il riduttore da solo è pari o più veloce. La pagina non dice che
+  cosa fare: resta all'utente con D-4.
+- 2026-11-02 · N3 · ADR 0234 allineato: la lavagna non è più fra i
+  componenti senza bundle, perché da T10 è il bundle fub.lavagna. Perché:
+  l'ADR deve dire com'è fatto il codice.
+- 2026-11-02 · N3 · T12: gli strumenti MCP fub_canvas_create e
+  fub_canvas_apply chiamano canvas.create e canvas.apply con gli id scritti
+  come costanti, come note.create, perché fub-cli non dipende da fub-
+  features; fub_canvas_apply risponde {doc, dry_run, outcome} in prova e
+  {doc, dry_run, created, revision} applicato, e check_read più check_write
+  valgono anche in prova (in sola lettura nemmeno la prova passa); l'MCP non
+  passa il seme, quindi gli id nuovi vengono dalla revisione. Se
+  fub_canvas_create crea un nome diverso da quello provato, lo dice invece
+  di tacerlo. Perché: un agente crea e riempie una lavagna con le stesse
+  regole di accesso degli altri strumenti.
+- 2026-11-02 · N3 · T11: canvas.create scrive come sorgente la lavagna vuota
+  del nucleo (patch_source su Canvas::default, riletta con Core::open prima
+  di scrivere), perché il nucleo non ha una funzione apposta; senza nome
+  prende il primo libero («Lavagna», «Lavagna 1», in inglese «Whiteboard»),
+  e un nome preso è un conflitto che non sovrascrive. Il codice dei nomi è
+  una copia di drawing.create, perché le feature non si importano fra loro;
+  l'annulla porta la lavagna nel cestino e richiede la feature commands,
+  come drawing.create. Perché: un file nuovo è già una lavagna che il nucleo
+  apre.
 - 2026-11-02 · N3 · T10: il componente «Lavagna» (fub.lavagna) porta
   canvas.apply; il seme degli id usa l'Fnv1a del contratto; spegnere
   fub.lavagna toglie solo canvas.apply, e il test fub-cli
