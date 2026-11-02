@@ -414,7 +414,7 @@ U+0085 da solo; un BOM da solo; `"nodes": null` con `"edges"` assente.
 Fatto quando: `tests/read_rules.rs` ha un test per regola con i casi della
 prova 2, e passa; `cargo test -p fub-format-canvas` passa ancora.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T4 · Il codificatore come `JSON.stringify`
 
@@ -485,7 +485,7 @@ Fatto quando: `tests/source_edit.rs` porta tutti i casi di
 attesi scritti a mano, e passa; per ognuno il testo di dopo, riletto, dà il
 modello di dopo.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T6 · Le toppe al modello
 
@@ -518,7 +518,7 @@ Fatto quando: `tests/patch.rs` porta i casi di `operation.test.ts` più i casi
 limite e per ognuno controlla che l'inversa applicata dopo dia il modello di
 prima; passa.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T7 · Il commit e i vettori delle toppe
 

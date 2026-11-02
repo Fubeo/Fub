@@ -59,6 +59,38 @@ scelta e la raccomandazione per prima.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-11-02 · N3 · T5: `patch_source` ritocca il sorgente con uno
+  scanner suo, più severo di quello TypeScript (rifiuta virgola finale e
+  valori vuoti, si ferma a 256 livelli, `SourceError::TooDeep`); gli archi
+  nuovi si scrivono nell'ordine di R10 (fromNode, fromSide, fromEnd,
+  toNode…), costruito in `edge_value` e non dall'ordine della struct; una
+  radice ricomposta senza `edges` lo riceve in fondo, come in TypeScript; un
+  array che non corrisponde al modello di prima si riscrive per intero. Le
+  schede si confrontano come struct e diventano JSON solo se cambiate: 2000
+  schede, una cambiata, ~0,8 ms in release (macchina carica). Il confronto
+  per valore è uno solo, `patch::same_value`, usato anche dal ritocco.
+  Perché: stessi byte di TypeScript dove TypeScript segue R1–R10; T7 porta
+  il TypeScript all'ordine R10 degli archi e lo specchio di T9 lo controlla.
+- 2026-11-02 · N3 · T6: `PatchError` ha una variante per ogni rifiuto
+  (`Stale` con il soggetto, `AtOutOfRange`, `NodeHasEdges`,
+  `MissingEndpoint`, `NotAPermutation`), tutte con la posizione della toppa,
+  dove TypeScript dà solo `null`; `after: null` si legge solo da `null`;
+  `at` negativo o con la virgola è un errore di lettura (TypeScript lo
+  scarta nella bozza); `draft` non chiama `Canvas::validate`, come
+  `canvasDraft`: il modello di dopo lo controlla il commit (T7). Portate
+  anche `upsert_node_patch` e le sorelle, che servono a T8. Restano come in
+  TypeScript l'inversa di un inserimento senza `at` e l'arco rimesso in
+  fondo, fissati da un test. Perché: errori tipati e stessa forma JSON.
+- 2026-11-02 · N3 · T3: in Rust R2 è un solo visitor (`SafeInteger`) che
+  porta il nome del campo nell'errore, R7 un `null_as_empty` su `nodes` ed
+  `edges`; il nucleo espone `read::is_blank` (la regola di
+  `isBlankCanvasSource`) e `model::MAX_SAFE_INTEGER`, nessuna variante nuova
+  di `CanvasError`. R3, R4 e R5 li rifiutava già `serde_json`: i test li
+  fissano. Fuori da R1-R10 la validazione diverge ancora: TypeScript limita
+  `background` a 8192 byte e `subpath`/`url` su ogni scheda, Rust no e solo
+  sul loro tipo; per la regola «nel dubbio si apre» si allinea il
+  TypeScript a Rust in T7, e lo specchio di T9 lo controlla.
+
 - 2026-11-02 · N3 · T4: `js.rs` espone, oltre a `js_number`, `js_string`,
   `encode` ed `encode_pretty`, anche `js_json_number`, `is_array_index` e
   `js_entries` (l'ordine delle chiavi di JavaScript, che serve a T5 per
