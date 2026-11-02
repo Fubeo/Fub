@@ -59,6 +59,35 @@ scelta e la raccomandazione per prima.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-11-02 · N3 · T4: `js.rs` espone, oltre a `js_number`, `js_string`,
+  `encode` ed `encode_pretty`, anche `js_json_number`, `is_array_index` e
+  `js_entries` (l'ordine delle chiavi di JavaScript, che serve a T5 per
+  R10); `encode_pretty` non mette il `"\n"` finale, lo aggiunge chi scrive il
+  file; `js_number` su `NaN` e infiniti fa come `String(x)`. Il pareggio
+  esatto si cerca sull'espansione decimale solo quando è possibile
+  (`x = M·2^E` con `E = unit − 1`): in release un numero costava circa 2 µs,
+  ora 0,1-0,3; i test confrontano la strada veloce con l'espansione intera su
+  202 000 numeri, e fuori dal repo 400 000 numeri contro Node non danno
+  differenze.
+
+- 2026-11-02 · N3 · T1: `fub-canvas-core` ha un blocco suo nel grafo delle
+  dipendenze di `overview.md` (il quarto diagramma), perché il primo era già
+  a 20 riquadri; `read.rs` tiene il BOM e gli spazi come li leggeva
+  `fub-format-canvas` (le regole di R1-R8 sono di T3); il nucleo riesporta
+  `PresetColor` e `parse`, e `fub-format-canvas/src/model.rs` è un `pub use`
+  del nucleo più `FORMAT_ID` e `SCHEMA_VERSION`. Il controllo per
+  `wasm32-unknown-unknown` sta nel giro completo di `scripts/check.sh` e nel
+  job `invariants` della CI, che l'orchestratore ha aggiunto.
+
+- 2026-11-02 · N3 · T2: in TypeScript i controlli di R3, R4 e R5 stanno
+  nello scanner di `source-edit.ts` (`inspectCanvasJson`), una passata sola
+  sul testo dopo `JSON.parse`, e non in un reviver: misurato a 2000 schede,
+  il reviver portava la lettura da circa 17 a 23 ms, lo scanner la lascia a
+  13-14. La regola del vuoto (`isBlankCanvasSource`) è una sola, per il
+  lettore e per il riscrittore. `backgroundStyle` è qualunque stringa senza
+  limite suo (resta quello di 16 MiB del file), come in Rust; `-0` si legge
+  `0`, come un intero Rust.
+
 - 2026-11-01 · regole · L'orchestratore e i coder decidono da soli il come
   tecnico, i formati interni, le dipendenze fra crate del workspace e i file
   legati al task; «Chiede sempre» resta per ciò che si vede, il contratto
