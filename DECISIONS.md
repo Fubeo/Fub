@@ -59,6 +59,44 @@ scelta e la raccomandazione per prima.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-11-02 · N3 · T10: il componente «Lavagna» (fub.lavagna) porta
+  canvas.apply; il seme degli id usa l'Fnv1a del contratto; spegnere
+  fub.lavagna toglie solo canvas.apply, e il test fub-cli
+  spegnere_la_lavagna_dice_che_la_penna_non_serve_piu è stato aggiornato di
+  conseguenza (opzione a: dice con precisione che cosa sparisce, non è
+  indebolito). Resta da allineare l'ADR 0234, che mette ancora la Lavagna
+  fra i componenti senza bundle. Perché: la lavagna diventa un componente
+  che si scrive come gli altri, e un componente spento toglie solo ciò che
+  porta.
+- 2026-11-02 · N3 · T9: lo specchio a caso fra fub-canvas-core e la lavagna
+  TypeScript ha 2051 casi (1333 sorgenti, 718 prove con toppe) in una
+  fixture di 501 KB, un sorgente per riga con le sue prove per stare sotto i
+  512 KB. Ha trovato una divergenza (26 casi): in una toppa il TS trattava
+  un campo noto a null diversamente dal nucleo Rust; corretto il lato TS
+  secondo R7 (null vale come assente, sia nel dopo sia nel confronto del
+  prima), vettori 44 e 45.
+- 2026-11-02 · N3 T7 · il commit in Rust (`fub-canvas-core/src/commit.rs`:
+  `Core`, `Committed{source,inverse,edit}`, `Edit::between/apply` ai confini
+  di carattere, `CommitError` Stale/Invalid/Rejected/Unstable con
+  `reason()`) e 43 vettori in `apps/client/src/__fixtures__/canvas-patches/`
+  letti da Rust e da TS; in TS `canvasCommitOutcome` accanto a
+  `commitCanvasPatches`, che non cambia; `parseNode` di `model.ts` allineato
+  a Rust (limiti solo per il campo del tipo della scheda, niente limite
+  sullo sfondo) · i due lati devono dare gli stessi byte; rischi: il TS ora
+  scrive i campi nuovi nell'ordine di Rust (stesso valore, byte diversi),
+  un'immagine con le chiavi in un altro ordine e uno sfondo di 9000 byte ora
+  si aprono; manca un vettore «unstable»; una lista di toppe vuota fa in
+  Rust un commit che non cambia niente, in TS dà null.
+- 2026-11-02 · N3 T8 · operazioni d'intento (`ops.rs`): un id che non è né
+  scheda né arco in `remove`/`set` dà `UnknownEdge`; `set` vale anche sugli
+  archi; un id dato già preso o ripetuto in `ids` dà `DuplicateId`; `reorder
+  {ids}` porta in cima gli id dati, nell'ordine dato; gli id nuovi vengono
+  da SplitMix64 sul seme (`IdSource`, sedici cifre esadecimali); ogni scheda
+  e arco messi passano `Canvas::validate`; l'`at` delle `remove-node` è la
+  posizione all'inizio della serie, anche fra due operazioni; i vettori
+  hanno l'esito `malformed` per un'operazione che non si legge · così il
+  TypeScript (T14, T16) rifà lo stesso generatore e le stesse posizioni dai
+  vettori, e l'inversa rimette ogni scheda al suo posto.
 - 2026-11-02 · N3 · T5: `patch_source` ritocca il sorgente con uno
   scanner suo, più severo di quello TypeScript (rifiuta virgola finale e
   valori vuoti, si ferma a 256 livelli, `SourceError::TooDeep`); gli archi

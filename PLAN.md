@@ -561,7 +561,7 @@ fub-canvas-core --test patch_vectors` e in `vectors.test.ts`; un vettore
 cambiato di un byte fa fallire tutti e due.
 Prova: scripts/check.sh --rapido; cargo test -p fub-canvas-core; cd
 apps/client && npx vitest run src/editors/canvas
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T8 · Le operazioni d'intento
 
@@ -598,7 +598,7 @@ preso; 100 001 schede (`TooMany`).
 Fatto quando: `cargo test -p fub-canvas-core --test op_vectors` passa su
 tutti i vettori.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T9 · Lo specchio a caso fra Rust e TypeScript
 
@@ -631,7 +631,7 @@ Fatto quando: lo specchio con almeno 2000 casi passa in tutti e due; la riga
 in `ownership.md` dice chi è la copia autorevole.
 Prova: scripts/check.sh --rapido; cargo test -p fub-canvas-core --test
 ts_mirror; cd apps/client && npx vitest run src/editors/canvas
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T10 · Il componente «Lavagna» e `canvas.apply`
 
@@ -681,7 +681,7 @@ fub-features --no-default-features --features lavagna` passa.
 Prova: scripts/check.sh --rapido; cargo check -p fub-features
 --no-default-features --features lavagna; cargo test -p fub-cli --test
 componenti
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T11 · `canvas.create`
 

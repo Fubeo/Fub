@@ -4,8 +4,14 @@ import {
   operationFromText,
   type TextOperation,
 } from "../core/text-operation";
-import { parseCanvas, type CanvasDocument, type CanvasEdge, type CanvasNode } from "./model";
-import { patchCanvasSource, sameCanvasModel } from "./source-edit";
+import { isValidCanvas, parseCanvas, type CanvasDocument, type CanvasEdge, type CanvasNode } from "./model";
+import {
+  orderedCanvasEdge,
+  orderedCanvasNode,
+  patchCanvasSource,
+  sameCanvasModel,
+  sameCanvasValue,
+} from "./source-edit";
 
 export type CanvasPatch =
   | { readonly kind: "upsert-node"; readonly before: CanvasNode | null; readonly after: CanvasNode; readonly at?: number }
@@ -23,16 +29,32 @@ export function isCanvasOperation(operation: TextOperation | null): operation is
   return operation !== null && "kind" in operation && operation.kind === "canvas";
 }
 
+// I campi noti facoltativi: in una toppa, come nel file, `null` vale come
+// assente (R7), e così li legge il nucleo Rust.
+const NODE_OPTIONAL = ["color", "text", "file", "subpath", "url", "label", "background", "backgroundStyle"] as const;
+const EDGE_OPTIONAL = ["fromSide", "fromEnd", "toSide", "toEnd", "color", "label"] as const;
+
+function withoutNulls<T extends object>(value: T, keys: readonly string[]): T {
+  const record = value as Record<string, unknown>;
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(record, key) && record[key] === null) delete record[key];
+  }
+  return value;
+}
+
+// Una copia con le chiavi nell'ordine in cui si scrivono (R10), senza i campi
+// noti a `null` (R7).
 function cloneNode(node: CanvasNode): CanvasNode {
-  return JSON.parse(JSON.stringify(node)) as CanvasNode;
+  return orderedCanvasNode(withoutNulls(JSON.parse(JSON.stringify(node)) as CanvasNode, NODE_OPTIONAL));
 }
 
 function cloneEdge(edge: CanvasEdge): CanvasEdge {
-  return JSON.parse(JSON.stringify(edge)) as CanvasEdge;
+  return orderedCanvasEdge(withoutNulls(JSON.parse(JSON.stringify(edge)) as CanvasEdge, EDGE_OPTIONAL));
 }
 
+/** Uguali come valori JSON (R9): l'ordine delle chiavi non conta, come in `patch::same_value`. */
 function sameValue(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
+  return sameCanvasValue(left, right);
 }
 
 function nodeById(doc: CanvasDocument, id: string): CanvasNode | undefined {
@@ -51,7 +73,7 @@ function canvasDraft(doc: CanvasDocument, patches: readonly CanvasPatch[]): Canv
       case "upsert-node": {
         const current = nodeById(draft, patch.after.id);
         if (patch.before === null ? current !== undefined
-          : !current || !sameValue(current, patch.before)) return null;
+          : !current || !sameValue(current, cloneNode(patch.before))) return null;
         const index = draft.nodes.findIndex((node) => node.id === patch.after.id);
         if (index >= 0) draft.nodes[index] = cloneNode(patch.after);
         else if (patch.at !== undefined && Number.isInteger(patch.at) && patch.at >= 0 && patch.at <= draft.nodes.length) {
@@ -62,7 +84,7 @@ function canvasDraft(doc: CanvasDocument, patches: readonly CanvasPatch[]): Canv
       }
       case "remove-node": {
         const current = nodeById(draft, patch.before.id);
-        if (!current || !sameValue(current, patch.before)
+        if (!current || !sameValue(current, cloneNode(patch.before))
           || draft.edges.some((edge) => edge.fromNode === current.id || edge.toNode === current.id)) return null;
         draft.nodes = draft.nodes.filter((node) => node.id !== current.id);
         break;
@@ -70,7 +92,7 @@ function canvasDraft(doc: CanvasDocument, patches: readonly CanvasPatch[]): Canv
       case "upsert-edge": {
         const current = edgeById(draft, patch.after.id);
         if (patch.before === null ? current !== undefined
-          : !current || !sameValue(current, patch.before)) return null;
+          : !current || !sameValue(current, cloneEdge(patch.before))) return null;
         if (!nodeById(draft, patch.after.fromNode) || !nodeById(draft, patch.after.toNode)) return null;
         const index = draft.edges.findIndex((edge) => edge.id === patch.after.id);
         if (index >= 0) draft.edges[index] = cloneEdge(patch.after);
@@ -79,7 +101,7 @@ function canvasDraft(doc: CanvasDocument, patches: readonly CanvasPatch[]): Canv
       }
       case "remove-edge": {
         const current = edgeById(draft, patch.before.id);
-        if (!current || !sameValue(current, patch.before)) return null;
+        if (!current || !sameValue(current, cloneEdge(patch.before))) return null;
         draft.edges = draft.edges.filter((edge) => edge.id !== current.id);
         break;
       }
@@ -104,26 +126,61 @@ export function applyCanvasPatches(doc: CanvasDocument, patches: readonly Canvas
   return true;
 }
 
-export function commitCanvasPatches(
+/**
+ * Why a commit is refused, the same word as `CommitError::reason` in the Rust
+ * core: `stale` (a patch does not fit the model, or the model is not the
+ * source's), `invalid` (the canvas after the patches is not valid),
+ * `rejected` (the source cannot be patched, for example a repeated key) or
+ * `unstable` (the text written does not read back as the canvas after).
+ */
+export type CanvasCommitReason = "stale" | "invalid" | "rejected" | "unstable";
+
+export type CanvasCommitOutcome =
+  | { readonly outcome: "applied"; readonly source: string; readonly operation: CanvasOperation }
+  | { readonly outcome: "rejected"; readonly reason: CanvasCommitReason };
+
+/**
+ * Commit `patches` on `doc`, whose source is `beforeSource`: all of them or
+ * none. On success `doc` becomes the canvas after; on a refusal it stays as it
+ * was and the outcome says why, in the order the Rust core checks (the draft,
+ * its validity, the patch of the source, the reread). An empty list is a
+ * commit that changes nothing.
+ */
+export function canvasCommitOutcome(
   doc: CanvasDocument,
   beforeSource: string,
   patches: readonly CanvasPatch[],
-): { readonly source: string; readonly operation: CanvasOperation } | null {
-  if (!patches.length) return null;
+): CanvasCommitOutcome {
   const draft = canvasDraft(doc, patches);
-  if (!draft) return null;
+  if (!draft) return { outcome: "rejected", reason: "stale" };
+  let before: CanvasDocument;
+  try {
+    before = parseCanvas(beforeSource);
+  } catch {
+    return { outcome: "rejected", reason: "stale" };
+  }
+  if (!sameCanvasModel(before, doc)) return { outcome: "rejected", reason: "stale" };
+  // La validità della bozza si guarda solo quando qualcosa non va: un testo
+  // che si rilegge come la bozza dice già che è valida.
+  const refused = (reason: CanvasCommitReason): CanvasCommitOutcome => ({
+    outcome: "rejected",
+    reason: isValidCanvas(draft) ? reason : "invalid",
+  });
   let source: string;
   try {
-    const before = parseCanvas(beforeSource);
-    if (!sameCanvasModel(before, doc)) return null;
     source = patchCanvasSource(beforeSource, before, draft);
-    if (!sameCanvasModel(parseCanvas(source), draft)) return null;
   } catch {
-    return null;
+    return refused("rejected");
+  }
+  try {
+    if (!sameCanvasModel(parseCanvas(source), draft)) return refused("unstable");
+  } catch {
+    return refused("unstable");
   }
   doc.nodes = draft.nodes;
   doc.edges = draft.edges;
   return {
+    outcome: "applied",
     source,
     operation: {
       kind: "canvas",
@@ -157,6 +214,16 @@ export function commitCanvasPatches(
       ...operationFromText(lineFeeds(beforeSource), lineFeeds(source)),
     },
   };
+}
+
+export function commitCanvasPatches(
+  doc: CanvasDocument,
+  beforeSource: string,
+  patches: readonly CanvasPatch[],
+): { readonly source: string; readonly operation: CanvasOperation } | null {
+  if (!patches.length) return null;
+  const outcome = canvasCommitOutcome(doc, beforeSource, patches);
+  return outcome.outcome === "applied" ? { source: outcome.source, operation: outcome.operation } : null;
 }
 
 export function inverseCanvasPatches(patches: readonly CanvasPatch[]): CanvasPatch[] {
