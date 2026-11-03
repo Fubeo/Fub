@@ -1037,7 +1037,7 @@ dopo il primo centinaio; senza il bersaglio, l'errore dice che cosa
 installare.
 Prova: scripts/check.sh --rapido; cd apps/client && npm run build && npx
 vitest run src/editors/canvas
-Stato: [~] in corso · coder · base f65a60a3
+Stato: [x] fatto · 81c8ec57 (+ 016ca37e, 199bcdf0) · check --rapido verde (4 test scaduti sotto carico, verdi da soli)
   Risposta (2026-11-03): l'utente approva la riga di `CLAUDE.md` e di
   `CONTRIBUTING.md` con il bersaglio `wasm32-unknown-unknown`. La parte di
   `.github/workflows/ci.yml` la fa l'orchestratore, non il coder.
@@ -1096,7 +1096,7 @@ Prova: scripts/check.sh --rapido; cargo test -p fub-app --test
 platform_configs; cd apps/client && npm run bench:webview --
 --only=<lo scenario nuovo> (con l'app costruita, come dice
 `docs/development/webview-measurements.md`)
-Stato: [ ] da fare
+Stato: [x] fatto · 8adf925e · check --rapido verde (31 passi, 3m42s); ci.yml L1 in 57f11a32
 
 ## T16 · La tela usa il nucleo
 
@@ -1174,7 +1174,7 @@ di cambiare documento, in `show`), e `syncDoc` subito dopo sul testo nuovo;
 una registrazione `Stale` o `Invalid` non perde il testo del campo.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run
 src/editors/canvas
-Stato: [ ] da fare
+Stato: [x] fatto · 7592cc3a · check --rapido 18/19: rossi solo theme/runtime e grid/engine a tempo (5 s), verdi da soli (88/88)
 
 ## T17 · L'inchiostro in WebAssembly: solo la misura
 
@@ -1363,7 +1363,7 @@ disco invece di sparire» per le note), e che una modifica esterna durante la
 pausa dà il conflitto e non perde il testo.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run src/state
 src/editors/canvas src/shell.e2e.test.ts
-Stato: [ ] da fare
+Stato: [~] in corso · coder · base 1b02213a
 
 ## T20 · Il nucleo conserva ciò che non tocca
 
