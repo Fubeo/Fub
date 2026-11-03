@@ -59,6 +59,59 @@ scelta e la raccomandazione per prima.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- Orchestratore, CI di #297 (client in OOM): la causa è la prima build
+  fredda del nucleo WebAssembly dentro il tempo massimo della prima prova
+  (shell.e2e): con target/canvas-wasm vuoto le prove scadevano una dopo
+  l'altra e la memoria cresceva. Riprodotto in locale (16 prove scadute a
+  freddo). Correzione: un globalSetup di Vitest (build/canvas-wasm.global-
+  setup.mjs) compila il modulo una volta prima delle prove; se cargo manca
+  la suite parte lo stesso e falliscono solo le prove della lavagna, col
+  messaggio del plugin. A freddo dopo la correzione: 117/117, compilazione
+  23 s, memoria massima come su main (circa 1,4 GB). Commit d2783ebf.
+- N3 T22 (6d5fb197, dal coder ed4d8c1c): una lavagna con una chiave doppia
+  si apre in sola lettura con l'avviso `canvas.unwritable` (IT ed EN, le
+  sole lingue del catalogo) e torna scrivibile da sola quando la chiave se
+  ne va. Differenze dal piano: la domanda al nucleo è `preview([])` e non
+  `commit([])` (stessi passi, non tocca la lavagna e tiene la regola di T16
+  «mai una lista vuota a commit»); la sola lettura è `#unwritable` sommata a
+  `#panelReadOnly` in un getter `#readOnly`; l'avviso si calcola in
+  `#drawToolbar` (prima l'avviso dell'ultimo gesto, se no
+  `canvas.unwritable`, mai oltre il limite interattivo); `syncDoc` chiede al
+  nucleo solo se il testo è cambiato. Aspetta: l'avviso sta in fondo alla
+  barra, che va oltre lo schermo anche a 1280 px, quindi senza scorrerla non
+  si vede (vale già per gli avvisi di prima); spostarlo cambia la pelle o il
+  layout, fuori dal Tocca: chiesto all'utente (all'inizio della barra, una
+  striscia sopra la lavagna, o com'è). Rischi: un testo con la chiave doppia
+  che arriva da un'altra superficie mentre si scrive in una scheda chiude il
+  campo e quel testo si perde, come con `setReadOnly` del pannello; ogni
+  testo nuovo costa una `preview` in più nel nucleo, non misurata.
+- N3 T21 (b652f0c1, dal coder cbdc32cf): annulla e ripeti della tela
+  rimettono il tratto di prima byte per byte con un `reset` quando il testo
+  è ancora quello lasciato dal passo; se no passano le toppe inverse al
+  nucleo, come prima. Differenze dal piano: la versione non è un contatore
+  che cresce soltanto: ogni testo nuovo (gesto, annulla per toppe, `setDoc`,
+  `syncDoc` che cambia il testo) prende un numero mai usato, mentre un
+  annulla o ripeti a byte ridà al testo il numero che aveva (ogni passo
+  tiene `version` e `restores`), se no dopo annulla e ripeti la storia più
+  vecchia ricadeva sulle toppe; il passo tiene anche le toppe dirette
+  (`back`) per il passo opposto, perché un `reset` non dà inverse; oltre
+  alla versione si controlla che il tratto sia davvero nel testo, e se
+  `reset` rifiuta restano le toppe. Controprova del coder: forzando la via
+  delle toppe cadono 11 test su 13. Rischio: un passo grande tiene in
+  memoria il testo tolto, al massimo 100 passi e senza limite di byte.
+- N3 T20 (1c3c37c0, dal coder f42acbcb): la riscrittura di una lavagna tiene
+  i null dei campi noti, non aggiunge gli array `nodes`/`edges` assenti e le
+  toppe dei collegamenti portano `at`; spostare una scheda di Obsidian
+  cambia solo i byte della coordinata (test in `fub-
+  features/src/lavagna/apply.rs`). Differenze dal piano: il coder ha
+  rigenerato `canvas-mirror.json` con UPDATE_MIRROR, che la nota diceva di
+  non toccare ma è un file derivato (25 casi cambiati, verificati uno per
+  uno: solo collegamenti, null e tratti più piccoli); `operation.test.ts`
+  ora ha `at: 0`; una scheda ricomposta tiene i byte dei campi che non
+  cambiano; il vettore 18 è diventato `18-null-kept-on-rewrite.json`.
+  Rischio: un null che prende un valore e poi si annulla sparisce del tutto
+  (vettori 74 e 86), scritto nella pagina del formato; i casi del null
+  richiesto e di BOM+CRLF su una riga stanno in `source_edit.rs`.
 - 2026-11-03 · N3 T18 · Il TypeScript della lavagna è tolto (model.ts resta
   solo tipi; parseCanvas, serializeCanvas, isValidCanvas, emptyCanvas,
   isCanvasOperation, source-edit.ts e i loro test via): i 101 casi tolti

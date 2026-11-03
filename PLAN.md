@@ -1434,7 +1434,7 @@ byte cambiano e perché tutti gli altri restano; il test di `canvas.apply`
 passa; `node .github/scripts/check-doc-links.mjs` è verde.
 Prova: scripts/check.sh --rapido; cargo test -p fub-canvas-core; cargo test
 -p fub-features lavagna; cd apps/client && npx vitest run src/editors/canvas
-Stato: [ ] da fare
+Stato: [x] fatto · 1c3c37c0 · check --rapido 32/33: rosso solo «vitest dei file cambiati» per ui/views e live.e2e a tempo sotto carico, verdi da soli (34 su 34)
 
 ## T21 · L'annulla della tela torna ai byte di prima
 
@@ -1478,7 +1478,7 @@ dopo una modifica da un'altra superficie l'annulla passa dalle toppe e dà
 il modello giusto.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run
 src/editors/canvas
-Stato: [ ] da fare
+Stato: [x] fatto · b652f0c1 · check --rapido verde (19 passi)
 
 ## T22 · Una lavagna che Fub non può riscrivere si apre in sola lettura
 
@@ -1519,7 +1519,7 @@ l'avviso con il suo ruolo `alert`, e che togliendo la chiave doppia torna a
 cambiare; il controllo delle chiavi del catalogo è verde.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run
 src/editors/canvas
-Stato: [ ] da fare
+Stato: [x] fatto · 6d5fb197 · check --rapido 18/19: rosso solo «vitest dei file cambiati» per grid/engine e theme/runtime a tempo sotto carico, verdi da soli (88 su 88)
 
 ## T23 · La CI completa e la revisione prima del merge
 
@@ -1553,7 +1553,7 @@ sono verdi, il resoconto della revisione è nel rapporto con ogni punto
 corretto o motivato, ogni riga del cancello ha la sua prova, e l'utente ha
 detto sì al merge.
 Prova: gh pr checks 297; scripts/check.sh
-Stato: [ ] da fare
+Stato: [~] in corso · orchestratore · PR #297 pronta, CI completa
 
 ## Non verificato stanotte
 
