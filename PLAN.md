@@ -1274,7 +1274,7 @@ della tela passano; la prova del byte cambiato fallisce come deve su
 `canvas-patches/`, `canvas-ops/` e `canvas-read/`.
 Prova: scripts/check.sh --rapido; cargo test -p fub-canvas-core; cd
 apps/client && npm run typecheck && npx vitest run src/editors/canvas
-Stato: [ ] da fare
+Stato: [x] fatto · 3be6626d..1a87587e · check --rapido 32/33: rosso solo ui/views.test.ts a tempo (5 s) sotto carico, verde da solo (30/30)
 
 ## T19 · Il testo in corso di una scheda nelle bozze di recupero
 
@@ -1363,7 +1363,7 @@ disco invece di sparire» per le note), e che una modifica esterna durante la
 pausa dà il conflitto e non perde il testo.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run src/state
 src/editors/canvas src/shell.e2e.test.ts
-Stato: [~] in corso · coder · base 1b02213a
+Stato: [x] fatto · b9ef72e8 + f56444dc · check --rapido verde (19 passi)
 
 ## T20 · Il nucleo conserva ciò che non tocca
 

@@ -15,7 +15,6 @@ import type {
   SurfaceMountContext,
 } from "../core/registry";
 import { CanvasEngine, type CanvasChange, type CanvasEngineOptions } from "./engine";
-import { parseCanvas } from "./model";
 import { canvasCoreLoaded, canvasCoreReady } from "./wasm/core";
 import { t } from "../../i18n/strings";
 import { errorText } from "../../host/errors";
@@ -41,6 +40,8 @@ export interface CanvasSurfaceCallbacks {
   /** A drawing's change is a plain text operation; a board's is a `CanvasOperation`. */
   readonly onChange: (paneId: string, change: CanvasChange | EditorChange) => void;
   readonly onSelectionChange: (paneId: string) => void;
+  /** The board's text turned out not to be a board after the core loaded: the shell shows its error surface. */
+  readonly onFail?: (paneId: string, error: unknown) => void;
   readonly onOpenWikilink?: CanvasEngineOptions["onOpenWikilink"];
   readonly onOpenPath?: CanvasEngineOptions["onOpenPath"];
   readonly onCreateNote?: CanvasEngineOptions["onCreateNote"];
@@ -168,6 +169,8 @@ export function mountCanvasSurface(
   source.tabIndex = 0;
   source.setAttribute("role", "document");
   context.parent.append(host, source);
+  // Chi ascolta il testo in sospeso delle schede: la sessione, tramite il controller.
+  const pendingWatchers = new Set<(pending: boolean) => void>();
   const createEngine = (): CanvasEngine => new CanvasEngine(host, {
     surfaceId: context.paneId,
     formatId: context.formatId,
@@ -182,6 +185,9 @@ export function mountCanvasSurface(
     media: callbacks.media,
     attachments: callbacks.attachments,
     renderMarkdownForCard: callbacks.renderMarkdownForCard,
+    onPendingChange: (pending) => {
+      for (const watcher of [...pendingWatchers]) watcher(pending);
+    },
   });
   // La tela usa il nucleo, che si carica alla prima lavagna aperta e poi
   // resta. Finché non c'è la superficie tiene ciò che la shell le dice, e lo
@@ -204,7 +210,7 @@ export function mountCanvasSurface(
     try {
       if (held !== null) mounted.setDoc(held);
     } catch (error) {
-      fail(error);
+      broken(error);
       return;
     }
     if (heldReadOnly) mounted.setReadOnly(true);
@@ -215,6 +221,16 @@ export function mountCanvasSurface(
       notify(t("document.reveal_unavailable", { doc: docTitle(context.documentId) }), "info");
     }
     heldReveal = null;
+  };
+  // Il testo tenuto durante il caricamento non è una lavagna: lo stesso esito
+  // di un `setDoc` che lancia, la superficie d'errore della shell. Il motore
+  // fatto a metà se ne va prima; senza chi ascolta resta l'avviso.
+  const broken = (error: unknown): void => {
+    if (destroyed) return;
+    engine?.destroy();
+    engine = null;
+    if (callbacks.onFail) callbacks.onFail(context.paneId, error);
+    else fail(error);
   };
   const fail = (error: unknown): void => {
     if (destroyed) return;
@@ -263,21 +279,24 @@ export function mountCanvasSurface(
       setDoc: (text: string): void => {
         source.textContent = canvasSourceFallback(text);
         if (engine) return engine.setDoc(text);
-        // Mentre il nucleo si carica, un testo che non è una lavagna lo si dice
-        // subito, come farebbe la tela.
-        parseCanvas(text);
+        // Mentre il nucleo si carica il testo si tiene: se non è una lavagna,
+        // `settle` lo dice alla shell (`onFail`), che mostra la superficie
+        // d'errore come per un `setDoc` che lancia.
         held = text;
       },
       syncDoc: (update: { readonly text: string; readonly operation: TextOperation | null } | string): void => {
         const text = typeof update === "string" ? update : update.text;
         if (engine) engine.syncDoc(update);
-        else {
-          parseCanvas(text);
-          held = text;
-        }
+        else held = text;
         source.textContent = canvasSourceFallback(text);
       },
       getDoc: (): string => engine?.getDoc() ?? held ?? "",
+      pendingText: (): string | null => engine?.pendingText() ?? null,
+      commitPending: (): void => engine?.commitPending(),
+      watchPending: (listener: (pending: boolean) => void): (() => void) => {
+        pendingWatchers.add(listener);
+        return () => pendingWatchers.delete(listener);
+      },
     },
     focus: (): void => {
       if (mode === "source") source.focus();
@@ -315,6 +334,7 @@ export function mountCanvasSurface(
       destroyed = true;
       engine?.destroy();
       engine = null;
+      pendingWatchers.clear();
     },
   };
   surface.setMode(mode);
