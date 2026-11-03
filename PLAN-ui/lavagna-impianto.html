@@ -1,0 +1,5296 @@
+<!doctype html>
+<!--
+  Prototipo di N6 T26 · L'impianto della lavagna: la colonna degli strumenti
+  con le tendine (T49), la riga delle opzioni con dentro il menu delle penne
+  di N4 (T50), la barra della selezione (T51), la banda di stato (T52), il
+  navigatore (T55), l'ispettore con Schede, Scheda, Fili e Fonti (T58, T59,
+  T77), Cerca nella lavagna (T60), la lavagna vuota (T62), il menu radiale
+  (T63), il dito che scrive (T64), lo spazio Semplice (T65), la notifica
+  «Tolta dalla lavagna» e Cerca un comando (Ctrl+/).
+  Fatta il 2026-11-09, Approvato: 2026-11-10, con le varianti consigliate
+  (la colonna del disegno con le tendine, il navigatore in basso a destra,
+  l'ispettore chiuso la prima volta, sei strumenti nello spazio Semplice).
+
+  Che cosa si guarda: la barra in cima passa fra gli stati, la lavagna in
+  sola lettura, l'ispettore aperto o chiuso, il tema (chiaro e scuro) e la
+  larghezza (piena e 700 px); «Il prossimo controllo» porta il fuoco avanti
+  nello schermo, uno alla volta (anche Tab lo fa). Le righe della barra che
+  cambiano con lo stato sono le sue varianti; quelle da scegliere guardando
+  sono spiegate nelle note in testa alla pagina, con la consigliata per
+  prima e accesa di serie. La lavagna è quella di T25: uno studente che
+  prepara statistica e la relazione di fisica sul pendolo.
+
+  Come si legge: ogni blocco <style> dice in quale file va (→ ...). I blocchi
+  «esistente» copiano regole che ci sono già (main per la shell, il kit e
+  il disegno; N4 per il menu delle penne; T25, approvata, per le schede),
+  tagliate alle sole che questa pagina usa: non si spostano. I token sono
+  copiati da sheet-light.css e sheet-dark.css coi loro nomi veri. Il DOM e
+  le classi sono quelli di oggi: kit/tool-rail.ts, kit/options-bar.ts,
+  kit/popover.ts, ui/menu.ts, ui/notify.ts, l'impianto del disegno
+  (editors/spatial/tools/editor/chrome/, radial.ts, command-search.ts) e
+  pen-menu.ts di N4. Le regole nuove della lavagna che copiano il disegno
+  lo dicono («come .draw-…»): stessi valori, nomi canvas-*. Le icone sono
+  copiate dal registro vero (ui/icons.ts ed ensureDrawIcons); canvas-lasso,
+  canvas-connect e canvas-finger sono nuove. Il blocco «solo del prototipo»
+  non va da nessuna parte: è la pagina, la barra e lo schermo finto; le
+  posizioni che la tela e il kit scrivono in linea qui le scrive lo script
+  in un foglio costruito (adoptedStyleSheets), perché la pagina non ha stili
+  in linea. I testi veri hanno data-i18n con la chiave del catalogo; le
+  chiavi che il catalogo non ha ancora sono nuove di T26. I caratteri sono
+  incorporati solo qui: Fub porta i suoi (theme/scrittoio/fonts.css).
+
+  Il blocco → skin/editors.css e le varianti sono passati dal cancello della
+  pelle (validateThemeBundle, sanitizeThemeCss col profilo theme-2) il
+  2026-11-09, aggiunti alla pelle Scrittoio di main, con una prova Vitest usa
+  e getta: nessuna regola, proprietà o valore scartato; restano solo 81 avvisi «hook non dichiarato» sui nomi canvas-* nuovi, che l'anatomia dichiarerà con T77. Il blocco → structure.css è l'impianto della shell e
+  non passa dal cancello.
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impianto della lavagna</title>
+
+<style>
+/* da sheet-light.css (i token del tema Scrittoio, giorno; smeraldo, 160) */
+:root {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 32px;
+  --space-10: 48px;
+  --space-11: 64px;
+  --control-h: 32px;
+  --row-h: 28px;
+  --radius-xs: 4px;
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-menu: 10px;
+  --radius-sheet: 12px;
+  --radius-dialog: 14px;
+  --radius-pill: 999px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-ui: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-reading: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-xl: 16px;
+  --text-2xl: 19px;
+  --text-3xl: 23px;
+  --text-reading: 17px;
+  --text-source: 14px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --leading-tight: 1.3;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.65;
+  --content-width: 68ch;
+  --tracking-caps: 0.06em;
+  --duration-state: 90ms;
+  --duration-fast: 140ms;
+  --duration-med: 220ms;
+  --duration-slow: 360ms;
+  --duration-scene: 560ms;
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  --spring-snap-k: 560;
+  --spring-snap-c: 38;
+  --spring-soft-k: 300;
+  --spring-soft-c: 30;
+  --spring-wide-k: 170;
+  --spring-wide-c: 24;
+  --spring-elastic-k: 420;
+  --spring-elastic-c: 20;
+  --spring-jelly-k: 260;
+  --spring-jelly-c: 12;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --bg: #e7efe9;
+  --bg-chrome: #e7efe9;
+  --bg-panel: #e7efe9;
+  --bg-hover: #dce6dd;
+  --bg-active: #d0ddd2;
+  --sheet: #fcfefd;
+  --sheet-2: #f3f7f4;
+  --bg-input: #f3f7f4;
+  --bg-elev: #ffffff;
+  --overlay-hover: rgb(23 34 27 / 5%);
+  --overlay-active: rgb(23 34 27 / 9%);
+  --scrim: rgb(9 26 16 / 32%);
+  --text: #17221b;
+  --muted: #57625b;
+  --border: #d1dad4;
+  --border-strong: #b0bbb3;
+  --outline: #7e8a82;
+  --accent: #006e46;
+  --accent-soft: #00603c;
+  --accent-contrast: #f9fdfb;
+  --accent-wash: #cceeda;
+  --accent-veil: rgb(0 110 70 / 12%);
+  --focus-ring: #006e46;
+  --danger: #ca131b;
+  --danger-wash: rgb(202 19 27 / 12%);
+  --danger-contrast: #fffbfa;
+  --warning: #905900;
+  --warning-wash: rgb(144 89 0 / 14%);
+  --warning-contrast: #fefbf8;
+  --success: #49700a;
+  --success-wash: rgb(73 112 10 / 14%);
+  --success-contrast: #f9fdfa;
+  --info: #006ba0;
+  --info-wash: rgb(0 107 160 / 12%);
+  --info-contrast: #f9fcff;
+  --highlight: #fade4e;
+  --amber: #d18500;
+  --shadow-1: 0 1px 1px rgb(24 28 44 / 5%), 0 6px 20px rgb(24 28 44 / 7%);
+  --shadow-2: 0 1px 2px rgb(24 28 44 / 6%), 0 10px 28px rgb(24 28 44 / 10%);
+  --shadow-3: 0 2px 4px rgb(24 28 44 / 8%), 0 14px 36px rgb(24 28 44 / 14%);
+  --shadow-4: 0 3px 8px rgb(24 28 44 / 9%), 0 20px 52px rgb(24 28 44 / 18%);
+  --shadow-5: 0 4px 10px rgb(24 28 44 / 10%), 0 28px 70px rgb(24 28 44 / 22%);
+  --shadow-6: 0 6px 14px rgb(24 28 44 / 12%), 0 32px 80px rgb(24 28 44 / 24%);
+  --shadow-7: 0 10px 24px rgb(24 28 44 / 16%), 0 40px 96px rgb(24 28 44 / 28%);
+  --shadow-sm: 0 1px 1px rgb(24 28 44 / 5%), 0 6px 20px rgb(24 28 44 / 7%);
+  --shadow-md: 0 2px 4px rgb(24 28 44 / 8%), 0 14px 36px rgb(24 28 44 / 14%);
+  --shadow-lg: 0 4px 10px rgb(24 28 44 / 10%), 0 28px 70px rgb(24 28 44 / 22%);
+  --elevation-paper-surface: #fcfefd;
+  --elevation-paper-border: #fcfefd;
+  --elevation-paper-shadow: 0 1px 1px rgb(24 28 44 / 5%), 0 6px 20px rgb(24 28 44 / 7%);
+  --elevation-base-surface: #e7efe9;
+  --elevation-base-border: #e7efe9;
+  --elevation-base-shadow: none;
+  --elevation-chrome-surface: #e7efe9;
+  --elevation-chrome-border: #e7efe9;
+  --elevation-chrome-shadow: none;
+  --elevation-floating-surface: #ffffff;
+  --elevation-floating-border: #ffffff;
+  --elevation-floating-shadow: 0 2px 4px rgb(24 28 44 / 8%), 0 14px 36px rgb(24 28 44 / 14%);
+  --elevation-dialog-surface: #ffffff;
+  --elevation-dialog-border: #ffffff;
+  --elevation-dialog-shadow: 0 4px 10px rgb(24 28 44 / 10%), 0 28px 70px rgb(24 28 44 / 22%);
+  --draw-desk: #edeef1;
+  --graph-node: #7d8a81;
+  --graph-node-active: #006e46;
+  --graph-node-hover: #00603c;
+  --doc-bg: #fcfefd;
+  --doc-active-line: #f4f8f5;
+  --doc-selection: #c5e8d4;
+  --doc-tooltip-bg: #ffffff;
+  --doc-fill: rgb(23 34 27 / 8%);
+  --doc-fill-soft: rgb(23 34 27 / 5%);
+  --doc-rule: rgb(23 34 27 / 30%);
+  --doc-rule-soft: rgb(23 34 27 / 16%);
+  --doc-highlight: rgb(250 222 78 / 55%);
+  --doc-fg: #1f2923;
+  --doc-link: #007249;
+  --doc-heading: #1f2923;
+  --doc-danger: #c80c19;
+  --doc-gutter-fg: #5b665f;
+  --doc-caret: #006e46;
+  --syn-keyword: #6f4797;
+  --syn-name: #9a3936;
+  --syn-function: #215da5;
+  --syn-literal: #904700;
+  --syn-type: #785800;
+  --syn-operator: #006b74;
+  --syn-comment: #5a665e;
+  --syn-string: #067132;
+  --syn-heading: #1f2923;
+  --syn-invalid: #993a33;
+  --doc-ins: #007249;
+  --doc-del: #c80c19;
+  --doc-proof-spell: #d01d21;
+  --doc-proof-gram: #a16500;
+  --doc-find: #f6e697;
+  --doc-find-now: #fac053;
+  --doc-comment: #b37100;
+  --doc-author-1: #0061c0;
+  --doc-author-2: #b02a2d;
+  --doc-author-3: #00741a;
+  --doc-author-4: #813faa;
+  --doc-author-5: #934f00;
+  --doc-author-6: #006f74;
+  --doc-syntax-near: #598a63;
+  --doc-ghost: #78827c;
+  --doc-wavy: #b17000;
+  --doc-block-hover: rgb(23 34 27 / 4%);
+  --doc-block-selected: rgb(0 110 70 / 12%);
+  --doc-drop-line: #006e46;
+  --doc-color-gray: #5c6660;
+  --doc-tint-gray: #e3eae5;
+  --doc-color-brown: #84573e;
+  --doc-tint-brown: #f6e4da;
+  --doc-color-orange: #984b00;
+  --doc-tint-orange: #ffe1ce;
+  --doc-color-yellow: #7a6000;
+  --doc-tint-yellow: #f4e7c3;
+  --doc-color-green: #007331;
+  --doc-tint-green: #d2f2d7;
+  --doc-color-blue: #0065b1;
+  --doc-tint-blue: #d7eaff;
+  --doc-color-purple: #7847a6;
+  --doc-tint-purple: #eee1ff;
+  --doc-color-pink: #9e366f;
+  --doc-tint-pink: #ffddec;
+  --doc-color-red: #b7191c;
+  --doc-tint-red: #ffdfdb;
+  --paper-bg: #ffffff;
+  --paper-ink: #131715;
+  --paper-link: #007249;
+  --paper-danger: #c80c19;
+  --paper-rule: rgb(19 23 21 / 30%);
+  --paper-rule-soft: rgb(19 23 21 / 16%);
+  --paper-fill: rgb(19 23 21 / 8%);
+  --paper-fill-soft: rgb(19 23 21 / 5%);
+  --paper-caret: #007249;
+  --paper-selection: #c5e8d4;
+  --paper-active-line: #f4f8f5;
+  --paper-highlight: rgb(250 222 78 / 55%);
+  --paper-ins: #007249;
+  --paper-del: #c80c19;
+  --paper-proof-spell: #d01d21;
+  --paper-proof-gram: #a16500;
+  --paper-find: #f6e697;
+  --paper-find-now: #fac053;
+  --paper-comment: #b37100;
+  --paper-author-1: #0061c0;
+  --paper-author-2: #b02a2d;
+  --paper-author-3: #00741a;
+  --paper-author-4: #813faa;
+  --paper-author-5: #934f00;
+  --paper-author-6: #006f74;
+  color-scheme: light;
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+}
+</style>
+
+<style>
+/* da sheet-dark.css (notte): sotto data-theme="dark", e col sistema scuro
+   se la pagina non ha ancora scelto */
+:root[data-theme="dark"] {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 32px;
+  --space-10: 48px;
+  --space-11: 64px;
+  --control-h: 32px;
+  --row-h: 28px;
+  --radius-xs: 4px;
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-menu: 10px;
+  --radius-sheet: 12px;
+  --radius-dialog: 14px;
+  --radius-pill: 999px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-ui: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-reading: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-xl: 16px;
+  --text-2xl: 19px;
+  --text-3xl: 23px;
+  --text-reading: 17px;
+  --text-source: 14px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --leading-tight: 1.3;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.65;
+  --content-width: 68ch;
+  --tracking-caps: 0.06em;
+  --duration-state: 90ms;
+  --duration-fast: 140ms;
+  --duration-med: 220ms;
+  --duration-slow: 360ms;
+  --duration-scene: 560ms;
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  --spring-snap-k: 560;
+  --spring-snap-c: 38;
+  --spring-soft-k: 300;
+  --spring-soft-c: 30;
+  --spring-wide-k: 170;
+  --spring-wide-c: 24;
+  --spring-elastic-k: 420;
+  --spring-elastic-c: 20;
+  --spring-jelly-k: 260;
+  --spring-jelly-c: 12;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --bg: #08110b;
+  --bg-chrome: #08110b;
+  --bg-panel: #08110b;
+  --bg-hover: #0f1a13;
+  --bg-active: #17221b;
+  --sheet: #131c16;
+  --sheet-2: #1b241e;
+  --bg-input: #1b241e;
+  --bg-elev: #1e2923;
+  --overlay-hover: rgb(228 233 230 / 7%);
+  --overlay-active: rgb(228 233 230 / 12%);
+  --scrim: rgb(0 0 0 / 52%);
+  --text: #e4e9e6;
+  --muted: #9ea7a1;
+  --border: #29332d;
+  --border-strong: #3f4b43;
+  --outline: #717e76;
+  --accent: #53c48e;
+  --accent-soft: #75d9a6;
+  --accent-contrast: #021109;
+  --accent-wash: #033d26;
+  --accent-veil: rgb(83 196 142 / 20%);
+  --focus-ring: #53c48e;
+  --danger: #f66d67;
+  --danger-wash: rgb(246 109 103 / 18%);
+  --danger-contrast: #180807;
+  --warning: #eeb154;
+  --warning-wash: rgb(238 177 84 / 20%);
+  --warning-contrast: #150b01;
+  --success: #8fbb5f;
+  --success-wash: rgb(143 187 95 / 20%);
+  --success-contrast: #031108;
+  --info: #73baea;
+  --info-wash: rgb(115 186 234 / 18%);
+  --info-contrast: #020f19;
+  --highlight: rgb(216 189 81 / 30%);
+  --amber: #eeb154;
+  --shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 28%), 0 10px 28px rgb(0 0 0 / 28%);
+  --shadow-3: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%);
+  --shadow-4: 0 3px 8px rgb(0 0 0 / 32%), 0 20px 52px rgb(0 0 0 / 44%);
+  --shadow-5: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%);
+  --shadow-6: 0 6px 14px rgb(0 0 0 / 38%), 0 32px 80px rgb(0 0 0 / 54%);
+  --shadow-7: 0 10px 24px rgb(0 0 0 / 42%), 0 40px 96px rgb(0 0 0 / 60%);
+  --shadow-sm: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%);
+  --shadow-lg: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%);
+  --elevation-paper-surface: #131c16;
+  --elevation-paper-border: #131c16;
+  --elevation-paper-shadow: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%);
+  --elevation-base-surface: #08110b;
+  --elevation-base-border: #08110b;
+  --elevation-base-shadow: none;
+  --elevation-chrome-surface: #08110b;
+  --elevation-chrome-border: #08110b;
+  --elevation-chrome-shadow: none;
+  --elevation-floating-surface: #1e2923;
+  --elevation-floating-border: #1e2923;
+  --elevation-floating-shadow: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%);
+  --elevation-dialog-surface: #1e2923;
+  --elevation-dialog-border: #1e2923;
+  --elevation-dialog-shadow: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%);
+  --draw-desk: #2b2e32;
+  --graph-node: #717e76;
+  --graph-node-active: #53c48e;
+  --graph-node-hover: #75d9a6;
+  --doc-bg: #131c16;
+  --doc-active-line: #19221c;
+  --doc-selection: #0b432b;
+  --doc-tooltip-bg: #1e2923;
+  --doc-fill: rgb(228 233 230 / 11%);
+  --doc-fill-soft: rgb(228 233 230 / 7%);
+  --doc-rule: rgb(228 233 230 / 34%);
+  --doc-rule-soft: rgb(228 233 230 / 20%);
+  --doc-highlight: rgb(216 189 81 / 30%);
+  --doc-fg: #dae0dc;
+  --doc-link: #53c48e;
+  --doc-heading: #dae0dc;
+  --doc-danger: #ff7b74;
+  --doc-gutter-fg: #9ea7a1;
+  --doc-caret: #53c48e;
+  --syn-keyword: #c8a5f0;
+  --syn-name: #f69b94;
+  --syn-function: #87bafd;
+  --syn-literal: #eea471;
+  --syn-type: #d8b260;
+  --syn-operator: #4fccd9;
+  --syn-comment: #99a79e;
+  --syn-string: #82cb92;
+  --syn-heading: #dae0dc;
+  --syn-invalid: #f69c91;
+  --doc-ins: #53c48e;
+  --doc-del: #ff7b74;
+  --doc-proof-spell: #f66d67;
+  --doc-proof-gram: #eeb154;
+  --doc-find: #473d13;
+  --doc-find-now: #755010;
+  --doc-comment: #eeb154;
+  --doc-author-1: #7cb4fc;
+  --doc-author-2: #f4928a;
+  --doc-author-3: #7fc581;
+  --doc-author-4: #c89bea;
+  --doc-author-5: #e99e5e;
+  --doc-author-6: #30c8cf;
+  --doc-syntax-near: #679270;
+  --doc-ghost: #7c867f;
+  --doc-wavy: #d49838;
+  --doc-block-hover: rgb(228 233 230 / 6%);
+  --doc-block-selected: rgb(83 196 142 / 20%);
+  --doc-drop-line: #53c48e;
+  --doc-color-gray: #aab4ad;
+  --doc-tint-gray: #2e3530;
+  --doc-color-brown: #cda894;
+  --doc-tint-brown: #3f2f26;
+  --doc-color-orange: #ec9c63;
+  --doc-tint-orange: #4b290f;
+  --doc-color-yellow: #cbae5e;
+  --doc-tint-yellow: #3e310b;
+  --doc-color-green: #7fc48e;
+  --doc-tint-green: #1c3b23;
+  --doc-color-blue: #78b6f6;
+  --doc-tint-blue: #193550;
+  --doc-color-purple: #c29feb;
+  --doc-tint-purple: #3a2a4b;
+  --doc-color-pink: #e793bb;
+  --doc-tint-pink: #492537;
+  --doc-color-red: #ff8b7f;
+  --doc-tint-red: #53211d;
+  --paper-bg: #ffffff;
+  --paper-ink: #131715;
+  --paper-link: #007249;
+  --paper-danger: #c80c19;
+  --paper-rule: rgb(19 23 21 / 30%);
+  --paper-rule-soft: rgb(19 23 21 / 16%);
+  --paper-fill: rgb(19 23 21 / 8%);
+  --paper-fill-soft: rgb(19 23 21 / 5%);
+  --paper-caret: #007249;
+  --paper-selection: #c5e8d4;
+  --paper-active-line: #f4f8f5;
+  --paper-highlight: rgb(250 222 78 / 55%);
+  --paper-ins: #007249;
+  --paper-del: #c80c19;
+  --paper-proof-spell: #d01d21;
+  --paper-proof-gram: #a16500;
+  --paper-find: #f6e697;
+  --paper-find-now: #fac053;
+  --paper-comment: #b37100;
+  --paper-author-1: #0061c0;
+  --paper-author-2: #b02a2d;
+  --paper-author-3: #00741a;
+  --paper-author-4: #813faa;
+  --paper-author-5: #934f00;
+  --paper-author-6: #006f74;
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 32px;
+  --space-10: 48px;
+  --space-11: 64px;
+  --control-h: 32px;
+  --row-h: 28px;
+  --radius-xs: 4px;
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-menu: 10px;
+  --radius-sheet: 12px;
+  --radius-dialog: 14px;
+  --radius-pill: 999px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-ui: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-reading: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-xl: 16px;
+  --text-2xl: 19px;
+  --text-3xl: 23px;
+  --text-reading: 17px;
+  --text-source: 14px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --leading-tight: 1.3;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.65;
+  --content-width: 68ch;
+  --tracking-caps: 0.06em;
+  --duration-state: 90ms;
+  --duration-fast: 140ms;
+  --duration-med: 220ms;
+  --duration-slow: 360ms;
+  --duration-scene: 560ms;
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  --spring-snap-k: 560;
+  --spring-snap-c: 38;
+  --spring-soft-k: 300;
+  --spring-soft-c: 30;
+  --spring-wide-k: 170;
+  --spring-wide-c: 24;
+  --spring-elastic-k: 420;
+  --spring-elastic-c: 20;
+  --spring-jelly-k: 260;
+  --spring-jelly-c: 12;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --bg: #08110b;
+  --bg-chrome: #08110b;
+  --bg-panel: #08110b;
+  --bg-hover: #0f1a13;
+  --bg-active: #17221b;
+  --sheet: #131c16;
+  --sheet-2: #1b241e;
+  --bg-input: #1b241e;
+  --bg-elev: #1e2923;
+  --overlay-hover: rgb(228 233 230 / 7%);
+  --overlay-active: rgb(228 233 230 / 12%);
+  --scrim: rgb(0 0 0 / 52%);
+  --text: #e4e9e6;
+  --muted: #9ea7a1;
+  --border: #29332d;
+  --border-strong: #3f4b43;
+  --outline: #717e76;
+  --accent: #53c48e;
+  --accent-soft: #75d9a6;
+  --accent-contrast: #021109;
+  --accent-wash: #033d26;
+  --accent-veil: rgb(83 196 142 / 20%);
+  --focus-ring: #53c48e;
+  --danger: #f66d67;
+  --danger-wash: rgb(246 109 103 / 18%);
+  --danger-contrast: #180807;
+  --warning: #eeb154;
+  --warning-wash: rgb(238 177 84 / 20%);
+  --warning-contrast: #150b01;
+  --success: #8fbb5f;
+  --success-wash: rgb(143 187 95 / 20%);
+  --success-contrast: #031108;
+  --info: #73baea;
+  --info-wash: rgb(115 186 234 / 18%);
+  --info-contrast: #020f19;
+  --highlight: rgb(216 189 81 / 30%);
+  --amber: #eeb154;
+  --shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 28%), 0 10px 28px rgb(0 0 0 / 28%);
+  --shadow-3: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%);
+  --shadow-4: 0 3px 8px rgb(0 0 0 / 32%), 0 20px 52px rgb(0 0 0 / 44%);
+  --shadow-5: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%);
+  --shadow-6: 0 6px 14px rgb(0 0 0 / 38%), 0 32px 80px rgb(0 0 0 / 54%);
+  --shadow-7: 0 10px 24px rgb(0 0 0 / 42%), 0 40px 96px rgb(0 0 0 / 60%);
+  --shadow-sm: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%);
+  --shadow-lg: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%);
+  --elevation-paper-surface: #131c16;
+  --elevation-paper-border: #131c16;
+  --elevation-paper-shadow: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%);
+  --elevation-base-surface: #08110b;
+  --elevation-base-border: #08110b;
+  --elevation-base-shadow: none;
+  --elevation-chrome-surface: #08110b;
+  --elevation-chrome-border: #08110b;
+  --elevation-chrome-shadow: none;
+  --elevation-floating-surface: #1e2923;
+  --elevation-floating-border: #1e2923;
+  --elevation-floating-shadow: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%);
+  --elevation-dialog-surface: #1e2923;
+  --elevation-dialog-border: #1e2923;
+  --elevation-dialog-shadow: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%);
+  --draw-desk: #2b2e32;
+  --graph-node: #717e76;
+  --graph-node-active: #53c48e;
+  --graph-node-hover: #75d9a6;
+  --doc-bg: #131c16;
+  --doc-active-line: #19221c;
+  --doc-selection: #0b432b;
+  --doc-tooltip-bg: #1e2923;
+  --doc-fill: rgb(228 233 230 / 11%);
+  --doc-fill-soft: rgb(228 233 230 / 7%);
+  --doc-rule: rgb(228 233 230 / 34%);
+  --doc-rule-soft: rgb(228 233 230 / 20%);
+  --doc-highlight: rgb(216 189 81 / 30%);
+  --doc-fg: #dae0dc;
+  --doc-link: #53c48e;
+  --doc-heading: #dae0dc;
+  --doc-danger: #ff7b74;
+  --doc-gutter-fg: #9ea7a1;
+  --doc-caret: #53c48e;
+  --syn-keyword: #c8a5f0;
+  --syn-name: #f69b94;
+  --syn-function: #87bafd;
+  --syn-literal: #eea471;
+  --syn-type: #d8b260;
+  --syn-operator: #4fccd9;
+  --syn-comment: #99a79e;
+  --syn-string: #82cb92;
+  --syn-heading: #dae0dc;
+  --syn-invalid: #f69c91;
+  --doc-ins: #53c48e;
+  --doc-del: #ff7b74;
+  --doc-proof-spell: #f66d67;
+  --doc-proof-gram: #eeb154;
+  --doc-find: #473d13;
+  --doc-find-now: #755010;
+  --doc-comment: #eeb154;
+  --doc-author-1: #7cb4fc;
+  --doc-author-2: #f4928a;
+  --doc-author-3: #7fc581;
+  --doc-author-4: #c89bea;
+  --doc-author-5: #e99e5e;
+  --doc-author-6: #30c8cf;
+  --doc-syntax-near: #679270;
+  --doc-ghost: #7c867f;
+  --doc-wavy: #d49838;
+  --doc-block-hover: rgb(228 233 230 / 6%);
+  --doc-block-selected: rgb(83 196 142 / 20%);
+  --doc-drop-line: #53c48e;
+  --doc-color-gray: #aab4ad;
+  --doc-tint-gray: #2e3530;
+  --doc-color-brown: #cda894;
+  --doc-tint-brown: #3f2f26;
+  --doc-color-orange: #ec9c63;
+  --doc-tint-orange: #4b290f;
+  --doc-color-yellow: #cbae5e;
+  --doc-tint-yellow: #3e310b;
+  --doc-color-green: #7fc48e;
+  --doc-tint-green: #1c3b23;
+  --doc-color-blue: #78b6f6;
+  --doc-tint-blue: #193550;
+  --doc-color-purple: #c29feb;
+  --doc-tint-purple: #3a2a4b;
+  --doc-color-pink: #e793bb;
+  --doc-tint-pink: #492537;
+  --doc-color-red: #ff8b7f;
+  --doc-tint-red: #53211d;
+  --paper-bg: #ffffff;
+  --paper-ink: #131715;
+  --paper-link: #007249;
+  --paper-danger: #c80c19;
+  --paper-rule: rgb(19 23 21 / 30%);
+  --paper-rule-soft: rgb(19 23 21 / 16%);
+  --paper-fill: rgb(19 23 21 / 8%);
+  --paper-fill-soft: rgb(19 23 21 / 5%);
+  --paper-caret: #007249;
+  --paper-selection: #c5e8d4;
+  --paper-active-line: #f4f8f5;
+  --paper-highlight: rgb(250 222 78 / 55%);
+  --paper-ins: #007249;
+  --paper-del: #c80c19;
+  --paper-proof-spell: #d01d21;
+  --paper-proof-gram: #a16500;
+  --paper-find: #f6e697;
+  --paper-find-now: #fac053;
+  --paper-comment: #b37100;
+  --paper-author-1: #0061c0;
+  --paper-author-2: #b02a2d;
+  --paper-author-3: #00741a;
+  --paper-author-4: #813faa;
+  --paper-author-5: #934f00;
+  --paper-author-6: #006f74;
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+}
+}
+</style>
+
+<style>
+/* solo del prototipo: i caratteri. Fub porta i suoi (theme/scrittoio/fonts.css); qui sono incorporati. */
+@font-face {
+  font-family: "Newsreader Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(data:font/woff2;base64,) format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(data:font/woff2;base64,) format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(data:font/woff2;base64,) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+
+<style>
+/* esistente (copia per vedere, non si sposta): structure.css di main */
+:root {
+  --z-sheet: 1;
+  --z-sheet-active: 2;
+  --z-drawer: 40;
+  --z-menu: 50;
+  --z-picker: 60;
+  --z-popover: 70;
+  --z-dialog: 80;
+  --z-toast: 85;
+  --z-modal: 90;
+  --z-drag: 95;
+  --titlebar-h: 40px;
+  --chrome-btn: 28px;
+  --win-ctrl-w: 46px;
+  --rail-w: 44px;
+  --rail-icon: 18px;
+  --rail-target: 32px;
+  --drawer-icon: 16px;
+  --tree-indent: 16px;
+  --drawer-pad: 12px;
+  --drawer-head-h: 36px;
+  --sidebar-w: 264px;
+  --sidebar-min: 208px;
+  --inspector-w: 300px;
+  --inspector-min: 248px;
+  --status-h: 26px;
+  --sheet-gap: 8px;
+  --focus-sheet-width: 56rem;
+  --tab-h: 34px;
+  --tab-min: 96px;
+  --tab-max: 220px;
+  --sheet-head-h: 40px;
+  --format-bar-h: 36px;
+  --tab-fillet: 8px;
+  --tab-air: 4px;
+  --tab-lap: 2px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  .kit-dialog-actions > :focus {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    border: 1px solid ButtonText;
+  }
+
+  [aria-current="true"],
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .context-menu .menu-separator {
+    background: CanvasText !important;
+  }
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+.kit-dialog-actions > :focus {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
+
+#right-pane {
+  flex: 0 0 var(--inspector-w);
+  width: var(--inspector-w);
+  min-width: var(--inspector-min);
+  max-width: 440px;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: drawer;
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#views-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#views-right > .declared-view-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-width: 0;
+  border-inline-end-width: 1px;
+}
+
+#views-right > .declared-view-panel > .panel-title {
+  display: none;
+}
+#layout:not(:has(> #sidebar:not([hidden]))) > #panes,
+#layout.layout-compact > #panes {
+  padding-left: var(--sheet-gap);
+}
+
+#views-status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+#status-band {
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  height: var(--status-h);
+  min-height: var(--status-h);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+#status-band > .status-side {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+#status-band > .status-side--end {
+  margin-left: auto;
+  flex: none;
+}
+.grid-dialog-format .grid-dialog-section:not(:has(> :not(legend, .grid-dialog-check))) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+}
+
+.canvas-surface {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.canvas-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.canvas-stage,
+.canvas-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.canvas-edges {
+  overflow: visible;
+}
+
+.canvas-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: auto;
+}
+
+.canvas-node-handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  cursor: grab;
+  user-select: none;
+}
+
+.canvas-node-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-connect {
+  flex: none;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.canvas-card-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.canvas-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.canvas-edge-hit {
+  pointer-events: stroke;
+  stroke-width: 16;
+  vector-effect: non-scaling-stroke;
+}
+
+.canvas-edge-line,
+.canvas-edge-arrow,
+.canvas-edge-label {
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .kit-rail-slot {
+    width: 44px;
+    height: 44px;
+  }
+}
+.draw-swatch-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  forced-color-adjust: none;
+}
+.draw-swatch {
+  display: block;
+  width: 20px;
+  height: 20px;
+  forced-color-adjust: none;
+}
+.draw-swatch-frame[data-shape="circle"],
+.draw-swatch-frame[data-shape="circle"] > .draw-swatch {
+  clip-path: circle(50%);
+}
+.draw-radial {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  touch-action: none;
+}
+.draw-radial-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.draw-radial-ring::before {
+  content: "";
+  position: absolute;
+  top: -104px;
+  left: -104px;
+  width: 208px;
+  height: 208px;
+  border-radius: 50%;
+}
+.draw-radial-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  padding: 0;
+  border-radius: 50%;
+}
+.draw-radial-center {
+  position: absolute;
+  top: -28px;
+  left: -28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+.draw-radial-caption {
+  position: absolute;
+  top: -112px;
+  left: 0;
+  max-width: 80vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+.draw-radial-caption:empty {
+  display: none;
+}
+.draw-dock > :not([hidden]) ~ :not([hidden]),
+.draw-sheet > :not([hidden]) ~ :not([hidden]) {
+  border-block-start-width: 1px;
+}
+.draw-properties-toggle {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+}
+.draw-properties-toggle-text {
+  flex: 1;
+  min-width: 0;
+}
+.draw-properties-toggle > svg {
+  flex: none;
+}
+.draw-properties-toggle[aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+@media (forced-colors: active) {
+  .draw-width-bar,
+  .draw-swatch-frame,
+  .live-state::before {
+    background: CanvasText;
+  }
+}
+</style>
+
+<style>
+/* esistente (copia per vedere, non si sposta): kit/kit.css di main */
+.kit-popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-popover, 70);
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.kit-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal, 90);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.kit-dialog {
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+.kit-list {
+  position: relative;
+  isolation: isolate;
+}
+
+.kit-list-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.kit-number-label:not(.sr-only) {
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.kit-rail-slot {
+  position: relative;
+}
+.kit-rail-corner {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+}
+</style>
+
+<style>
+/* esistente (copia per vedere, non si sposta): la pelle di main (skin/*.css,
+   nell'ordine di skin/order.ts: foundation, menus, kit, controls, centres,
+   frame, editors, draw, …) */
+html, body, .app {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  font-optical-sizing: auto;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  accent-color: var(--accent);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::selection {
+  background: var(--accent-veil);
+}
+:where(button) {
+  padding: var(--space-3) var(--space-5);
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+:where(button:hover) {
+  background: var(--overlay-hover);
+}
+:where(button:active) {
+  background: var(--overlay-active);
+}
+:where(button:disabled) {
+  opacity: 0.4;
+  cursor: default;
+}
+:where(button:disabled:hover),
+:where(button:disabled:active) {
+  background: transparent;
+}
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])),
+textarea,
+select {
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+select:where([multiple], [size]) {
+  height: auto;
+  padding: var(--space-2);
+}
+:where(.sidebar, .inspector-pane) input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])),
+:where(.sidebar, .inspector-pane) textarea,
+:where(.sidebar, .inspector-pane) select {
+  background: var(--sheet);
+}
+
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):hover,
+textarea:hover,
+select:hover {
+  border-color: var(--text);
+}
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--focus-ring);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px var(--accent-veil);
+}
+:where(input, textarea, select):disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):disabled,
+textarea:disabled,
+select:disabled {
+  border-color: var(--outline);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+input:where([type="range"]) {
+  accent-color: var(--accent);
+}
+.segmented {
+  display: inline-flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--overlay-hover);
+}
+.segmented-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segmented-option:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.segmented-option:active {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.segmented-option[aria-pressed="true"],
+.segmented-option[aria-selected="true"],
+.segmented-option[aria-checked="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}
+.segmented-option:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.segmented-option:disabled:hover,
+.segmented-option:disabled:active {
+  background: transparent;
+  color: var(--muted);
+}
+kbd,
+.titlebar-shortcut {
+  flex-shrink: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-tooltip,
+  .segmented-option,
+  input[role="switch"]::before,
+  input[type="checkbox"]:not([role="switch"])::before,
+  input[type="radio"]:not([role="switch"])::before {
+    transition: none;
+  }
+}
+.kit-popover {
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-menu);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.kit-popover:focus-visible {
+  outline: none;
+}
+
+.kit-dialog-scrim {
+  padding: var(--space-8) var(--space-6);
+  background: var(--scrim);
+}
+
+.kit-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(440px, 100%);
+  padding: var(--space-7);
+  border: none;
+  border-radius: var(--radius-dialog);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-5);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.kit-dialog:focus-visible {
+  outline: none;
+}
+
+.kit-dialog-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.kit-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.kit-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+.kit-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--control-h);
+  padding: 0 var(--space-6);
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--overlay-hover);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-button:hover,
+.kit-button:active {
+  background: var(--overlay-active);
+}
+
+.kit-button[data-kind="primary"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: var(--weight-bold);
+}
+.kit-button[data-kind="primary"]:hover,
+.kit-button[data-kind="primary"]:active {
+  background: var(--accent-soft);
+  color: var(--bg);
+}
+
+.kit-button:disabled,
+.kit-button:disabled:hover {
+  box-shadow: none;
+  opacity: 0.4;
+  cursor: default;
+}
+.kit-number {
+  display: grid;
+  grid-template-columns: minmax(0, 72px) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  min-width: 0;
+}
+.kit-number-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.kit-number-box {
+  display: flex;
+  align-items: center;
+  height: var(--control-h);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+}
+.kit-number-box:hover {
+  border-color: var(--text);
+}
+.kit-number-box:has(> .kit-number-input:focus-visible) {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 4px var(--accent-veil);
+}
+.kit-number-box:has(> .kit-number-input[aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+.kit-number-box:has(> .kit-number-input:disabled) {
+  opacity: 0.4;
+}
+.kit-number-input,
+.kit-number-input:hover,
+.kit-number-input:focus-visible,
+.kit-number-input:disabled {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-3);
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.kit-number-unit {
+  padding-right: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.kit-color-chip {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--text);
+  border-radius: 50%;
+}
+.kit-color-well-button {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.kit-color-well-button:hover {
+  border-color: var(--text);
+}
+.kit-color-well-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.kit-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.kit-rail[data-orientation="horizontal"] {
+  flex-direction: row;
+}
+.kit-rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.kit-rail[data-orientation="horizontal"] .kit-rail-group {
+  flex-direction: row;
+}
+.kit-rail-rule {
+  align-self: stretch;
+  border-top: 1px solid var(--outline);
+}
+.kit-rail[data-orientation="horizontal"] .kit-rail-rule {
+  border-top: none;
+  border-left: 1px solid var(--outline);
+}
+.kit-rail-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.kit-rail[data-size="large"] .kit-rail-slot {
+  width: 44px;
+  height: 44px;
+}
+.kit-rail-slot:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.kit-rail-slot:active {
+  background: var(--overlay-active);
+}
+.kit-rail-slot[aria-pressed="true"],
+.kit-rail-slot[aria-pressed="true"]:hover {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.kit-rail-slot:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.kit-rail-icon {
+  display: inline-flex;
+}
+.kit-rail-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.kit-rail-corner {
+  border-top: 4px solid transparent;
+  border-right: 4px solid currentColor;
+  opacity: 0.6;
+}
+.kit-rail-flyout {
+  padding: var(--space-2);
+}
+.kit-rail-flyout-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 180px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.kit-rail-flyout-label {
+  flex: 1;
+}
+.kit-rail-flyout-keys {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.kit-options {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.kit-options-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.kit-options-more {
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.kit-options-more:hover {
+  background: var(--overlay-hover);
+}
+.kit-options-more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.kit-options-overflow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.kit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--text);
+  font-size: var(--text-base);
+}
+.kit-list:focus-visible,
+.kit-list-item:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.kit-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--row-h);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-chip);
+  color: var(--text);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+}
+.kit-list-item[data-active] {
+  color: var(--accent);
+}
+.kit-list-highlight {
+  border-radius: var(--radius-chip);
+  background: var(--accent-wash);
+}
+.kit-list-item[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (forced-colors: active) {
+  .kit-popover,
+  .kit-dialog {
+    border: 1px solid CanvasText;
+  }
+  .kit-button,
+  .kit-field-box {
+    border: 1px solid ButtonText;
+  }
+  .kit-button--icon[aria-pressed="true"],
+  .kit-list-item[data-active],
+  .kit-tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-button,
+  .kit-field-box,
+  .kit-field-clear,
+  .kit-list-item,
+  .kit-tab {
+    transition: none;
+  }
+}
+.rail-btn[aria-pressed="true"] svg,
+.rail-btn[aria-expanded="true"] svg,
+.inspector-tab[aria-selected="true"] svg {
+  fill: color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+.inspector-title {
+  display: flex;
+  align-items: center;
+  min-height: var(--drawer-head-h);
+  padding: 0 var(--drawer-pad) 0 calc(var(--drawer-pad) + var(--space-4));
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inspector-title > .inspector-follows {
+  flex: 0 1 auto;
+  margin-left: auto;
+  padding-left: var(--space-5);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.inspector-tabs {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--drawer-pad) var(--space-3);
+}
+
+.inspector-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.inspector-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.inspector-tab[aria-selected="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.status-band {
+  gap: var(--space-5);
+  padding: 0 var(--space-5);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.status-side {
+  gap: var(--space-5);
+}
+
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.status-item[data-tone]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.status-item[data-tone="ok"]::before {
+  background: var(--success);
+}
+
+.status-item[data-tone="warn"]::before {
+  background: var(--warning);
+}
+
+.status-item--button {
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.status-item--button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.sidebar,
+.inspector-pane {
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-base);
+}
+.inspector-pane .declared-view-panel {
+  padding: 0 var(--drawer-pad) var(--drawer-pad);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+.views-status {
+  gap: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.views-status,
+.views-status .declared-view .ui-stack[data-dir="row"] {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+@media (forced-colors: active) {
+}
+.canvas-surface {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+}
+.canvas-viewport {
+  outline: none;
+}
+.canvas-viewport:focus-visible {
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring);
+}
+.canvas-node {
+  border-radius: var(--radius-menu);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-1);
+}
+.canvas-node.selected {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow-2);
+}
+.canvas-node:focus-visible {
+  outline-offset: 3px;
+}
+.canvas-node-group {
+  border: 1px dashed var(--border-strong);
+  box-shadow: none;
+}
+.canvas-node-handle {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0 var(--space-5);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.canvas-connect {
+  padding: 0;
+  border-radius: var(--radius-chip);
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: 1;
+}
+.canvas-connect:hover,
+.canvas-connect:focus-visible {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.canvas-connect:active {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+}
+.canvas-card-body {
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+}
+.canvas-markdown {
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-lg);
+  line-height: var(--leading-normal);
+  white-space: normal;
+}
+.canvas-markdown p,
+.canvas-markdown ul,
+.canvas-markdown ol,
+.canvas-markdown blockquote,
+.canvas-markdown pre {
+  margin: 0 0 var(--space-4);
+}
+.canvas-markdown > :last-child {
+  margin-bottom: 0;
+}
+.canvas-group-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.canvas-resize::after {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--outline);
+  border-bottom: 1.5px solid var(--outline);
+  border-bottom-right-radius: 2px;
+  content: "";
+  opacity: 0;
+}
+.canvas-node:hover > .canvas-resize::after,
+.canvas-node.selected > .canvas-resize::after {
+  opacity: 1;
+}
+.canvas-edge-hit {
+  fill: none;
+  stroke: transparent;
+}
+.canvas-edge-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.canvas-edge-line:not([stroke]) {
+  stroke: var(--border-strong);
+}
+.canvas-edge-line.selected {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.canvas-edge-arrow {
+  fill: var(--border-strong);
+}
+.canvas-edge-reconnect {
+  stroke-width: 2;
+}
+.canvas-edge-label {
+  fill: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-anchor: middle;
+}
+.draw-swatch-frame {
+  background: var(--text);
+}
+.draw-swatch {
+  background: var(--swatch);
+}
+.draw-radial-ring::before {
+  border: 1px solid var(--elevation-floating-border);
+  background: var(--elevation-floating-surface);
+  box-shadow: var(--elevation-floating-shadow);
+}
+.draw-radial-item {
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-radial-item:hover,
+.draw-radial-item[data-hot] {
+  border-color: var(--accent);
+  background: var(--bg-active);
+}
+.draw-radial-item[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.draw-radial-item[aria-disabled="true"]:hover {
+  border-color: transparent;
+  background: transparent;
+}
+.draw-radial-center {
+  border: 3px solid var(--radial-color, var(--border));
+  background: var(--bg-input);
+  box-shadow: 0 0 0 1px var(--text);
+  color: var(--text);
+}
+.draw-radial-caption {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--elevation-floating-border);
+  border-radius: var(--radius-pill);
+  background: var(--elevation-floating-surface);
+  box-shadow: var(--elevation-floating-shadow);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-properties-toggle {
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.draw-properties-toggle > svg {
+  color: var(--muted);
+  transition: transform var(--duration-fast) var(--ease);
+}
+.vector-about > :not([hidden]) ~ :not([hidden]) {
+  margin-top: var(--space-2);
+}
+:where(.ui-stack, .ui-children) > hr {
+  height: 1px;
+  margin: var(--space-2) 0;
+  border: none;
+  background: var(--border);
+}
+:where(.sidebar, .inspector-pane) .declared-view {
+  padding: 0 var(--space-4);
+}
+@media (forced-colors: active) {
+}
+.context-menu {
+  position: fixed;
+  z-index: var(--z-menu);
+  min-width: 200px;
+  max-width: min(400px, 90vw);
+  max-height: calc(100vh - 16px);
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-menu);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+  font-size: var(--text-base);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.context-menu:focus-visible {
+  outline: none;
+}
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: calc(var(--row-h) + 2px);
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-tight);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.context-menu button:hover {
+  background: var(--overlay-active);
+}
+.context-menu button:focus-visible {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.context-menu button:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.context-menu .menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.context-menu .menu-hint {
+  flex: none;
+  margin-left: auto;
+  padding: 0 0 0 var(--space-5);
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+.context-menu button:focus-visible .menu-hint {
+  color: var(--accent);
+}
+.context-menu .menu-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+}
+.context-menu .menu-icon > svg {
+  width: 24px;
+  height: 24px;
+}
+.context-menu .menu-icon ~ .menu-label,
+.context-menu .menu-icon ~ .menu-body {
+  align-self: center;
+}
+.context-menu .menu-check {
+  display: inline-flex;
+  flex: none;
+  order: -1;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 0;
+}
+.context-menu button[aria-checked="true"] .menu-check::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  clip-path: polygon(8% 54%, 20% 42%, 40% 62%, 80% 20%, 92% 32%, 40% 86%);
+}
+.context-menu button[role="menuitemradio"][aria-checked="true"] .menu-check::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  clip-path: none;
+}
+.context-menu:has(.menu-check) button:not(:has(.menu-check)) {
+  padding-left: calc(var(--space-4) * 2 + 16px);
+}
+.context-menu .menu-separator {
+  height: 1px;
+  margin: var(--space-2) var(--space-4);
+  background: color-mix(in oklab, var(--border) 50%, transparent);
+}
+.context-menu button[aria-expanded="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.context-menu .menu-more {
+  padding-left: var(--space-4);
+}
+@media (pointer: coarse) {
+  .context-menu button {
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .context-menu,
+  .context-strip {
+    border: 1px solid CanvasText;
+  }
+  .context-menu .menu-separator {
+    background: CanvasText;
+  }
+  .context-menu button[aria-checked="true"] .menu-check::before {
+    background: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .context-menu button {
+    transition: none;
+  }
+}
+.toast-stack {
+  position: fixed;
+  right: var(--space-6);
+  bottom: calc(var(--status-h) + var(--space-5));
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-4);
+  pointer-events: none;
+}
+.toast-stack > * {
+  pointer-events: auto;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: min(380px, calc(100vw - 2 * var(--space-6)));
+  padding: var(--space-5) var(--space-4) var(--space-5) var(--space-6);
+  border: none;
+  border-radius: var(--radius-menu);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-6);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+.toast::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: calc((1em * var(--leading-normal) - 8px) / 2) var(--space-1) 0 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.toast-action,
+.toast-more,
+.toast-close {
+  flex: none;
+  min-height: 24px;
+  margin: calc((1em * var(--leading-normal) - 24px) / 2) 0;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform var(--duration-state) var(--ease);
+}
+.toast-action {
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}
+.toast-action:hover {
+  background: transparent;
+  color: var(--accent-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.toast-close {
+  width: 24px;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-xl);
+}
+.toast-close:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.toast-close:active {
+  background: var(--overlay-active);
+  color: var(--text);
+  transform: scale(0.96);
+}
+.draw-commands-dialog {
+  width: min(560px, 100%);
+}
+.draw-commands {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.draw-commands-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+.draw-commands-field input {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: inherit;
+  font: inherit;
+}
+.draw-commands-list {
+  max-height: 50vh;
+  overflow: auto;
+}
+.draw-commands-row {
+  flex-wrap: wrap;
+}
+.draw-commands-label {
+  flex: 1;
+}
+.draw-commands-path,
+.draw-commands-key,
+.draw-commands-why {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.draw-commands-why {
+  flex-basis: 100%;
+}
+
+.settings-card > :not([hidden]) ~ * {
+  border-top: 1px solid var(--border);
+}
+
+.prefs-theme-entries > :not([hidden]) ~ * {
+  border-top: 1px solid var(--border);
+}
+.context-menu {
+  transform-origin: top left;
+}
+</style>
+
+<style>
+/* esistente (copia per vedere, non si sposta): il menu delle penne di N4
+   (piano/n4-inchiostro: structure.css e skin/editors.css, approvato in
+   lavagna-penne.html) */
+.canvas-ink-pen {
+  display: inline-flex;
+  align-items: center;
+}
+
+.canvas-ink-pen-chip {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.canvas-pen-menu {
+  display: flex;
+  flex-direction: column;
+  width: 288px;
+  max-width: calc(100vw - 16px);
+}
+
+.canvas-pen-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas-pen-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.canvas-pen-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.canvas-pen-preview {
+  flex: none;
+  width: 60px;
+  height: 28px;
+}
+
+.canvas-pen-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.canvas-pen-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.canvas-pen-swatch > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.canvas-pen-more {
+  display: inline-flex;
+  align-items: center;
+}
+
+.canvas-pen-width-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.canvas-pen-width {
+  width: 100%;
+}
+
+.canvas-pen-width-preview {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+
+.canvas-ink-pen {
+  gap: var(--space-3);
+}
+
+.canvas-ink-pen-name {
+  color: inherit;
+}
+
+.canvas-pen-popover {
+  padding: var(--space-4);
+}
+
+.canvas-pen-menu {
+  gap: var(--space-5);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
+
+.canvas-pen-section {
+  gap: var(--space-3);
+}
+
+.canvas-pen-heading {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.canvas-pen-list {
+  gap: var(--space-1);
+}
+
+.canvas-pen-item {
+  gap: var(--space-3);
+  padding: var(--space-1);
+  border-radius: var(--radius-chip);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: start;
+  box-shadow: inset 0 0 0 1px transparent;
+}
+
+.canvas-pen-item:hover {
+  background: var(--overlay-hover);
+}
+
+.canvas-pen-item[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.canvas-pen-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: #ffffff;
+}
+
+.canvas-pen-swatches {
+  gap: var(--space-2);
+}
+
+.canvas-pen-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+
+.canvas-pen-swatch:hover {
+  background: var(--overlay-hover);
+}
+
+.canvas-pen-swatch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.canvas-pen-more {
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-chip);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.canvas-pen-more:hover {
+  background: var(--overlay-hover);
+}
+
+.canvas-pen-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.canvas-pen-width-value {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-pen-width {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.canvas-pen-width::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--outline);
+}
+
+.canvas-pen-width::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+
+.canvas-pen-width:hover::-webkit-slider-thumb {
+  background: var(--accent-soft);
+}
+
+.canvas-pen-width::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--outline);
+}
+
+.canvas-pen-width::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+
+.canvas-pen-width:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-chip);
+}
+
+.canvas-pen-width-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: #ffffff;
+}
+
+.canvas-pen-item:focus-visible,
+.canvas-pen-swatch:focus-visible,
+.canvas-pen-more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+</style>
+
+<style>
+/* esistente nel piano (approvata con T25, non si sposta da qui): le schede
+   della lavagna, dai blocchi → structure.css e → skin/editors.css di
+   lavagna-schede.html */
+.canvas-node-file > .canvas-node-handle,
+.canvas-node-link > .canvas-node-handle {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+}
+.canvas-node-file > .canvas-node-handle > .canvas-node-title,
+.canvas-node-link > .canvas-node-handle > .canvas-node-title {
+  flex: 0 1 auto;
+}
+.canvas-node-file > .canvas-node-handle > .canvas-connect,
+.canvas-node-link > .canvas-node-handle > .canvas-connect {
+  margin-left: auto;
+}
+.canvas-node-file > .canvas-card-body,
+.canvas-node-link > .canvas-card-body {
+  overflow: hidden;
+  border-radius: inherit;
+  isolation: isolate;
+}
+.canvas-node-cites,
+.canvas-node-twins,
+.canvas-exit-hint {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+}
+.canvas-node-twins {
+  min-height: 20px;
+}
+.canvas-card-note,
+.canvas-card-sheet,
+.canvas-card-web,
+.canvas-card-pdf,
+.canvas-card-image,
+.canvas-card-craft {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.canvas-card-note-content {
+  height: 100%;
+  overflow: hidden;
+}
+.canvas-resize[data-corner] {
+  z-index: 1;
+  right: auto;
+  bottom: auto;
+  width: calc(20px / var(--canvas-zoom, 1));
+  height: calc(20px / var(--canvas-zoom, 1));
+}
+.canvas-resize[data-corner="nw"],
+.canvas-resize[data-corner="sw"] {
+  left: calc(-10px / var(--canvas-zoom, 1));
+}
+.canvas-resize[data-corner="ne"],
+.canvas-resize[data-corner="se"] {
+  left: calc(100% - 10px / var(--canvas-zoom, 1));
+}
+.canvas-resize[data-corner="nw"],
+.canvas-resize[data-corner="ne"] {
+  top: calc(-10px / var(--canvas-zoom, 1));
+}
+.canvas-resize[data-corner="sw"],
+.canvas-resize[data-corner="se"] {
+  top: calc(100% - 10px / var(--canvas-zoom, 1));
+}
+.canvas-resize[data-corner="nw"],
+.canvas-resize[data-corner="se"] {
+  cursor: nwse-resize;
+}
+.canvas-resize[data-corner="ne"],
+.canvas-resize[data-corner="sw"] {
+  cursor: nesw-resize;
+}
+.canvas-node {
+  --canvas-paper: var(--doc-bg);
+  background: var(--canvas-paper);
+}
+.canvas-node[data-canvas-color="4"] {
+  --canvas-color: var(--success);
+  --canvas-paper: color-mix(in srgb, var(--success) 18%, var(--doc-bg));
+}
+.canvas-node[data-canvas-color]:not(.canvas-node-file):not(.canvas-node-link) > .canvas-node-handle {
+  color: color-mix(in srgb, var(--text) 25%, var(--muted));
+}
+.canvas-node-file > .canvas-node-handle,
+.canvas-node-link > .canvas-node-handle {
+  padding: 0 var(--space-1) var(--space-3);
+}
+.canvas-node-file.selected > .canvas-node-handle,
+.canvas-node-link.selected > .canvas-node-handle,
+.canvas-node-file[data-card-active] > .canvas-node-handle {
+  color: var(--text);
+}
+.canvas-node-file > .canvas-node-handle > .canvas-connect,
+.canvas-node-link > .canvas-node-handle > .canvas-connect {
+  opacity: 0;
+}
+.canvas-node-file:hover > .canvas-node-handle > .canvas-connect,
+.canvas-node-link:hover > .canvas-node-handle > .canvas-connect,
+.canvas-node-file:focus-within > .canvas-node-handle > .canvas-connect,
+.canvas-node-link:focus-within > .canvas-node-handle > .canvas-connect,
+.canvas-node-file.selected > .canvas-node-handle > .canvas-connect,
+.canvas-node-link.selected > .canvas-node-handle > .canvas-connect {
+  opacity: 1;
+}
+.canvas-node-file > .canvas-card-body,
+.canvas-node-link > .canvas-card-body {
+  padding: 0;
+  white-space: normal;
+}
+.canvas-node-twins {
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+}
+.canvas-node-twins:hover,
+.canvas-node-twins:focus-visible,
+.canvas-node[data-card-twin] .canvas-node-twins {
+  background: var(--warning-wash);
+  box-shadow: inset 0 0 0 1px var(--warning);
+  color: var(--warning);
+}
+.canvas-card-note-content {
+  padding: var(--space-5) var(--space-6);
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+.canvas-card-note-content h1,
+.canvas-card-note-content h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+.canvas-card-note-content p,
+.canvas-card-note-content ul {
+  margin: 0 0 var(--space-4);
+}
+.canvas-card-note::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 40px;
+  background: linear-gradient(to bottom, transparent, var(--canvas-paper));
+  content: "";
+  pointer-events: none;
+}
+.canvas-resize[data-corner]::after {
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  width: calc(10px / var(--canvas-zoom, 1));
+  height: calc(10px / var(--canvas-zoom, 1));
+  box-sizing: border-box;
+  border: calc(1.5px / var(--canvas-zoom, 1)) solid var(--accent);
+  border-radius: calc(3px / var(--canvas-zoom, 1));
+  background: var(--bg-elev);
+  transform: translate(-50%, -50%);
+}
+.canvas-node:hover > .canvas-resize[data-corner]::after {
+  opacity: 0;
+}
+.canvas-node.selected > .canvas-resize[data-corner]::after {
+  opacity: 1;
+}
+.canvas-edge-line.selected ~ .canvas-edge-arrow {
+  fill: var(--accent);
+}
+.canvas-edge-reconnect {
+  fill: var(--accent);
+  stroke: var(--sheet);
+}
+</style>
+
+<style>
+/* → apps/client/src/theme/scrittoio/structure.css
+   L'impianto della lavagna: chi sta dove e quanto è grande. Niente colori.
+   Le regole segnate «come .draw-…» sono quelle del disegno di oggi
+   (structure.css, l'impianto di editors/spatial), copiate con i nomi della
+   lavagna: stessi valori, così le due superfici si somigliano al pixel e
+   editors/spatial non si tocca (K5). */
+
+/* La superficie (oggi .canvas-surface ha già flex, colonna e misure): in più
+   il contenitore per le misure strette, come .draw-editor. */
+.canvas-surface {
+  container-type: inline-size;
+}
+
+/* La testata: menu, Annulla, Ripeti e la riga delle opzioni (come .draw-header). */
+.canvas-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+}
+.canvas-options {
+  flex: 1 1 auto;
+}
+.canvas-top {
+  flex: none;
+}
+.canvas-top:last-child {
+  margin-inline-start: auto;
+}
+.canvas-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.canvas-group[hidden],
+.canvas-options-item[hidden] {
+  display: none;
+}
+.canvas-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+@media (pointer: coarse) {
+  .canvas-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* Un pulsante con un nome scritto (la penna, «Allinea…»): il testo accanto. */
+.canvas-button[data-label] {
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  white-space: nowrap;
+}
+.canvas-options-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Il corpo: la colonna, l'area della lavagna (come .draw-body). */
+.canvas-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.canvas-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-width: 0;
+  border-inline-end-width: 1px;
+}
+.canvas-rail-finger {
+  flex: none;
+  margin-block-start: auto;
+}
+.canvas-rail-full {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.canvas-rail-finger + .canvas-rail-full {
+  margin-block-start: var(--space-2);
+}
+.canvas-rail-full:first-child,
+.canvas-rail > .kit-rail + .canvas-rail-full {
+  margin-block-start: auto;
+}
+
+/* L'area: la vista e ciò che le sta sopra (come .draw-stage). */
+.canvas-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.canvas-area > .canvas-viewport {
+  flex: 1;
+}
+
+/* Stretta (finestra fino a 700 px o riquadro fino a 480): la colonna va
+   sotto la lavagna e si stende in riga (come .draw-editor[data-narrow]). */
+.canvas-surface[data-narrow] .canvas-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.canvas-surface[data-narrow] .canvas-area {
+  grid-column: 1;
+  grid-row: 1;
+}
+.canvas-surface[data-narrow] .canvas-rail {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex-direction: row;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-inline-end-width: 0;
+  border-block-start-width: 1px;
+}
+.canvas-surface[data-narrow] .canvas-rail-finger {
+  margin-block-start: 0;
+  margin-inline-start: auto;
+}
+.canvas-surface[data-narrow] .canvas-rail-full,
+.canvas-surface[data-narrow] .canvas-rail > .kit-rail + .canvas-rail-full {
+  margin-block-start: 0;
+  margin-inline-start: var(--space-2);
+}
+
+/* Senza interfaccia (Ctrl+.): restano la lavagna e le schede. */
+.canvas-surface[data-bare] .canvas-header,
+.canvas-surface[data-bare] .canvas-rail,
+.canvas-surface[data-bare] .canvas-selection-bar,
+.canvas-surface[data-bare] .canvas-navigator {
+  display: none;
+}
+
+/* La barra della selezione, sopra ciò che è scelto (come .draw-arrange;
+   il posto lo scrive la tela in linea con bubblePlace). */
+.canvas-selection-bar {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+}
+.canvas-selection-bar[hidden] {
+  display: none;
+}
+
+/* Il navigatore, in basso a destra (come .draw-navigator; una sola <canvas>). */
+.canvas-navigator {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 168px;
+  height: 120px;
+  cursor: pointer;
+  touch-action: none;
+}
+.canvas-navigator[hidden] {
+  display: none;
+}
+.canvas-navigator-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Cerca nella lavagna (Ctrl+F): in alto a destra, sopra la vista. */
+.canvas-find {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+}
+.canvas-find[hidden] {
+  display: none;
+}
+.canvas-find-input {
+  box-sizing: border-box;
+  width: 16rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.canvas-find-count {
+  flex: none;
+  min-width: 7ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* La lavagna vuota: tre righe e tre pulsanti, al centro. */
+.canvas-blank {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.canvas-blank[hidden] {
+  display: none;
+}
+.canvas-blank-lines {
+  margin: 0;
+}
+.canvas-blank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Le schede trovate e quelle velate. */
+.canvas-node[data-card-veiled] {
+  pointer-events: none;
+}
+
+/* L'ispettore della lavagna: le parti dentro il pannello. */
+.canvas-inspector {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.canvas-inspector-filter {
+  display: flex;
+}
+.canvas-inspector-filter > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.canvas-inspector-filter > select {
+  flex: none;
+}
+.canvas-inspector-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.canvas-inspector-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--row-h);
+  text-align: start;
+}
+.canvas-inspector-row > svg {
+  flex: none;
+}
+.canvas-inspector-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-inspector-kind {
+  flex: none;
+}
+.canvas-inspector-row[data-depth="1"] {
+  padding-inline-start: 28px;
+}
+.canvas-inspector-numbers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.canvas-inspector-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.canvas-inspector-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.canvas-inspector-field[data-wide] {
+  grid-column: 1 / -1;
+}
+.canvas-inspector-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-inspector-raw {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.canvas-inspector-raw th {
+  width: 38%;
+  text-align: start;
+}
+.canvas-inspector-raw td,
+.canvas-inspector-raw th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-inspector-raw input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.canvas-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Le fonti: una riga per file, con la barra delle pagine o delle sezioni. */
+.canvas-sources-file {
+  display: flex;
+  flex-direction: column;
+}
+.canvas-sources-head {
+  display: flex;
+  align-items: baseline;
+}
+.canvas-sources-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-sources-count {
+  flex: none;
+}
+.canvas-sources-bar {
+  display: flex;
+  height: 16px;
+}
+.canvas-sources-piece {
+  flex: 1 1 0;
+  min-width: 2px;
+  padding: 0;
+}
+
+/* La cartella dei file trascinati nella banda: un nome lunghissimo si
+   accorcia, lo zoom resta. */
+.status-item[data-surface-item="folder"] {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lo spazio Semplice: caselle da 44 px (le dà il kit con data-size). */
+.canvas-surface[data-workspace="simple"] .canvas-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+</style>
+
+<style>
+/* → apps/client/src/theme/scrittoio/skin/editors.css
+   L'aspetto dell'impianto della lavagna: colori, fili, ombre, caratteri. Le
+   regole segnate «come .draw-…» copiano i valori del disegno di oggi
+   (skin/draw.css) con i nomi della lavagna. */
+
+/* La testata (come .draw-header). */
+.canvas-header {
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2);
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}
+.canvas-options {
+  gap: var(--space-2) var(--space-5);
+}
+.canvas-group {
+  gap: var(--space-1);
+}
+
+/* I pulsanti (come .draw-button). */
+.canvas-button {
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  transition:
+    background var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
+}
+.canvas-button:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.canvas-button[aria-checked="true"],
+.canvas-button[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.canvas-button[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.canvas-button:disabled,
+.canvas-button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+.canvas-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.canvas-button[data-label] {
+  color: var(--text);
+}
+.canvas-options-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+/* Il menu delle penne di N4 nella riga delle opzioni: aperto come gli
+   altri pulsanti aperti (era `.canvas-toolbar > .canvas-ink-pen`). */
+.canvas-options .canvas-ink-pen[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+
+/* La colonna (come .draw-rail). */
+.canvas-rail {
+  gap: var(--space-2);
+  padding: var(--space-1);
+  background: var(--bg-elev);
+  border-style: solid;
+  border-color: var(--border);
+}
+.canvas-rail-finger[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+/* Uno strumento spento in sola lettura: si vede, non si sceglie. */
+.canvas-tool[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* La barra della selezione: una pillola sopra le schede (come .draw-arrange). */
+.canvas-selection-bar {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+.canvas-selection-bar .canvas-button {
+  border-radius: var(--radius-pill);
+}
+
+/* Il navigatore (come .draw-navigator): i colori delle schede li dipinge la
+   <canvas> leggendo questi token. */
+.canvas-navigator {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.canvas-navigator:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Cerca nella lavagna. */
+.canvas-find {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+.canvas-find-input {
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.canvas-find-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.canvas-find-count {
+  padding: 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.canvas-find-count[data-none] {
+  color: var(--text);
+}
+.canvas-node[data-card-veiled] {
+  opacity: 0.32;
+}
+.canvas-node[data-card-found] {
+  box-shadow: 0 0 0 2px var(--accent-wash), 0 0 0 1px var(--accent);
+}
+.canvas-node[data-card-found="current"] {
+  box-shadow: 0 0 0 4px var(--accent-wash), 0 0 0 2px var(--accent);
+}
+.canvas-find-mark {
+  border-radius: 2px;
+  background: var(--accent-wash);
+  color: inherit;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* La lavagna vuota. */
+.canvas-blank {
+  gap: var(--space-6);
+  color: var(--muted);
+}
+.canvas-blank-lines {
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+.canvas-blank-lines > span {
+  display: block;
+}
+.canvas-blank-lines > span:first-child {
+  color: var(--text);
+  font-family: var(--font-reading);
+  font-size: var(--text-lg);
+}
+.canvas-blank-actions {
+  gap: var(--space-4);
+}
+
+/* L'ispettore della lavagna. */
+.canvas-inspector {
+  gap: var(--space-5);
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+}
+.canvas-inspector-filter {
+  gap: var(--space-3);
+}
+.canvas-inspector-filter > input,
+.canvas-inspector-filter > select,
+.canvas-inspector-raw input,
+.canvas-inspector-field > input,
+.canvas-inspector-field > select {
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.canvas-inspector-heading {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.canvas-inspector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.canvas-inspector-row {
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+.canvas-inspector-row:hover {
+  background: var(--overlay-hover);
+}
+.canvas-inspector-row[aria-selected="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.canvas-inspector-row:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.canvas-inspector-row > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.canvas-inspector-row[data-group] {
+  font-weight: var(--weight-bold);
+}
+.canvas-inspector-kind {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.canvas-inspector-numbers {
+  gap: var(--space-3);
+}
+.canvas-inspector-fields {
+  gap: var(--space-4) var(--space-5);
+}
+.canvas-inspector-field {
+  gap: var(--space-2);
+}
+.canvas-inspector-field > span:first-child {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.canvas-inspector-path {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.canvas-inspector-raw {
+  font-size: var(--text-xs);
+}
+.canvas-inspector-raw th,
+.canvas-inspector-raw td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.canvas-inspector-raw th {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-regular);
+}
+.canvas-inspector-raw td {
+  font-family: var(--font-mono);
+}
+.canvas-inspector-raw tr[data-locked] td {
+  color: var(--muted);
+}
+.canvas-inspector-raw input {
+  height: 24px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.canvas-inspector-raw input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.canvas-inspector-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+.canvas-inspector-actions {
+  gap: var(--space-3);
+}
+.canvas-inspector-filter > input:focus-visible,
+.canvas-inspector-filter > select:focus-visible,
+.canvas-inspector-raw input:focus-visible,
+.canvas-inspector-field > input:focus-visible,
+.canvas-inspector-field > select:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+/* Le fonti. */
+.canvas-sources-file {
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.canvas-sources-name {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.canvas-sources-count {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.canvas-sources-bar {
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+.canvas-sources-piece {
+  border: none;
+  background: var(--overlay-active);
+  cursor: pointer;
+}
+.canvas-sources-piece[data-used] {
+  background: var(--accent);
+}
+.canvas-sources-piece:hover {
+  background: var(--border-strong);
+}
+.canvas-sources-piece[data-used]:hover {
+  background: var(--accent-soft);
+}
+.canvas-sources-piece:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+</style>
+
+<style>
+/* → le varianti da scegliere guardando. Al sì resta solo la scelta, nel suo
+   file e senza il prefisso `.proto-main[…]`; le altre si tolgono. La variante
+   consigliata è quella dei blocchi qui sopra. Le altre scelte (la colonna di
+   serie, che cosa resta nello spazio Semplice, l'ispettore aperto o chiuso)
+   non sono CSS: sono i valori di serie di `chrome/rail.ts` e della shell
+   (T49, T58, T65). */
+
+/* Il navigatore in basso a sinistra (B3, la non consigliata). */
+.proto-main[data-corner="left"] .canvas-navigator {
+  right: auto;
+  left: 8px;
+}
+</style>
+
+<style>
+/* solo del prototipo: la pagina, la barra degli stati, lo schermo finto
+   (riquadro, ispettore e banda messi in griglia qui, come li mette la shell
+   con app.css e structure.css). Le posizioni che la tela e il kit scrivono in
+   linea (schede, rialzi, barra della selezione, menu radiale) le mette lo
+   script in un foglio costruito, perché la pagina non ha stili in linea. */
+/* La pagina scorre: la shell blocca lo scorrimento di body (structure.css,
+   copiata sopra), ma qui la barra, le note e lo schermo finto stanno uno
+   sotto l'altro e devono vedersi tutti, anche in una finestra bassa. */
+html, body { margin: 0; height: auto; min-height: 100%; }
+body { overflow: auto; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: var(--text-base); }
+.proto-bar { position: relative; z-index: 40; display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); align-items: center; padding: var(--space-5) var(--space-6); border-bottom: 1px dashed var(--border-strong); background: var(--sheet-2); }
+.proto-bar fieldset { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; padding: 0; border: none; }
+.proto-bar fieldset[hidden] { display: none; }
+.proto-bar legend { float: left; margin-right: var(--space-3); color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+.proto-bar button { padding: var(--space-2) var(--space-4); border-radius: var(--radius-chip); color: var(--text); font-size: var(--text-sm); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.proto-bar button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.proto-bar button:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 1px; }
+.proto-bar .proto-scenes { flex-basis: 100%; }
+.proto-tip { flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.proto-main { padding: var(--space-6); }
+.proto-notes { max-width: 1240px; margin: 0 auto var(--space-8); color: var(--text); font-size: var(--text-base); line-height: var(--leading-normal); }
+.proto-notes h2 { margin: 0 0 var(--space-4); font-size: var(--text-md); }
+.proto-notes ol { margin: 0; padding-left: 1.4em; columns: 2 420px; column-gap: var(--space-9); }
+.proto-notes li { margin-bottom: var(--space-4); break-inside: avoid; }
+.proto-notes code { font-family: var(--font-mono); font-size: 0.92em; }
+.proto-notes .proto-consigliata { color: var(--accent); font-weight: var(--weight-bold); }
+@media (max-width: 760px) { .proto-main { padding: var(--space-6) 16px; } }
+
+/* Lo schermo: `transform` fa sì che i rialzi `position: fixed` del kit si
+   misurino dallo schermo e non dalla finestra. */
+.proto-screen { position: relative; width: 100%; max-width: 1240px; height: 780px; margin: 0 auto; overflow: hidden; transform: translate(0, 0); border-radius: var(--radius-control); background: var(--bg-chrome); box-shadow: 0 0 0 1px var(--border); }
+.proto-main[data-width="700"] .proto-screen { width: 700px; max-width: 100%; }
+.proto-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+.proto-pane { grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; padding: var(--space-4) var(--space-4) 0; }
+.proto-pane > .canvas-surface { overflow: hidden; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--sheet); box-shadow: 0 0 0 1px var(--border); }
+.proto-app > .inspector { grid-column: 2; grid-row: 1; box-sizing: border-box; width: 300px; min-height: 0; overflow: auto; padding: var(--space-4) var(--space-6); }
+.proto-app > .inspector[hidden] { display: none; }
+.proto-app > .status-band { grid-column: 1 / -1; grid-row: 2; }
+.proto-main[data-width="700"] .proto-app > .inspector { position: absolute; top: 0; right: 0; bottom: 28px; z-index: 3; background: var(--bg-chrome); box-shadow: var(--shadow-lg); }
+.proto-overlay { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.proto-overlay > * { pointer-events: auto; }
+.proto-screen > .toast-stack { z-index: 31; }
+
+/* Il mondo della lavagna: la tela scala lo stage e i fili; qui li scala un
+   contenitore. */
+.proto-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.proto-world .canvas-stage,
+.proto-world .canvas-edges { transform: none; }
+.proto-world .canvas-edges { width: 1px; height: 1px; }
+
+/* Ciò che il kit scrive in linea: il colore del campione e la misura delle «A». */
+.kit-color-chip.proto-bar-chip { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background-color: var(--success); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.canvas-button.proto-size > span { font-weight: var(--weight-bold); line-height: 1; }
+.canvas-button.proto-size[data-size="s"] > span { font-size: 12px; }
+.canvas-button.proto-size[data-size="m"] > span { font-size: 16px; }
+.canvas-button.proto-size[data-size="l"] > span { font-size: 21px; }
+.proto-disclosure { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; border: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.proto-disclosure[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.proto-disclosure:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 2px; }
+
+/* Il fuoco di «Il prossimo controllo», se il browser non accende :focus-visible. */
+[data-proto-ring] { outline: var(--focus-ring-width) solid var(--focus-ring) !important; outline-offset: 1px; }
+</style>
+
+</head>
+<body>
+<header class="proto-bar" aria-label="Stati del prototipo">
+  <fieldset class="proto-scenes">
+    <legend>Stato</legend>
+    <button type="button" data-proto-scene="colonna" aria-pressed="true">La colonna</button>
+    <button type="button" data-proto-scene="opzioni" aria-pressed="false">Le opzioni</button>
+    <button type="button" data-proto-scene="selezione" aria-pressed="false">La selezione</button>
+    <button type="button" data-proto-scene="banda" aria-pressed="false">La banda</button>
+    <button type="button" data-proto-scene="navigatore" aria-pressed="false">Il navigatore</button>
+    <button type="button" data-proto-scene="ispettore" aria-pressed="false">L'ispettore</button>
+    <button type="button" data-proto-scene="cerca" aria-pressed="false">Cerca (Ctrl+F)</button>
+    <button type="button" data-proto-scene="vuota" aria-pressed="false">La lavagna vuota</button>
+    <button type="button" data-proto-scene="radiale" aria-pressed="false">Il menu radiale</button>
+    <button type="button" data-proto-scene="semplice" aria-pressed="false">Lo spazio Semplice</button>
+    <button type="button" data-proto-scene="notifica" aria-pressed="false">La notifica</button>
+    <button type="button" data-proto-scene="comandi" aria-pressed="false">Cerca un comando (Ctrl+/)</button>
+  </fieldset>
+  <fieldset data-proto-for="colonna">
+    <legend>Tendina</legend>
+    <button type="button" data-proto-flyout="none" aria-pressed="true">Chiusa</button>
+    <button type="button" data-proto-flyout="select" aria-pressed="false">Selezione e Lazo</button>
+    <button type="button" data-proto-flyout="pen" aria-pressed="false">Penna ed Evidenziatore</button>
+  </fieldset>
+  <fieldset data-proto-for="colonna">
+    <legend>Colonna di serie</legend>
+    <button type="button" data-proto-rail="drawer" aria-pressed="true">Come il disegno, con le tendine</button>
+    <button type="button" data-proto-rail="all" aria-pressed="false">Tutti in vista</button>
+  </fieldset>
+  <fieldset data-proto-for="opzioni">
+    <legend>Strumento</legend>
+    <button type="button" data-proto-tool="select" aria-pressed="true">Selezione</button>
+    <button type="button" data-proto-tool="select-cards" aria-pressed="false">Selezione, con schede</button>
+    <button type="button" data-proto-tool="hand" aria-pressed="false">Mano</button>
+    <button type="button" data-proto-tool="pen" aria-pressed="false">Penna</button>
+    <button type="button" data-proto-tool="highlighter" aria-pressed="false">Evidenziatore</button>
+    <button type="button" data-proto-tool="eraser" aria-pressed="false">Gomma</button>
+    <button type="button" data-proto-tool="lasso" aria-pressed="false">Lazo</button>
+    <button type="button" data-proto-tool="text" aria-pressed="false">Testo</button>
+    <button type="button" data-proto-tool="connect" aria-pressed="false">Collega</button>
+  </fieldset>
+  <fieldset data-proto-for="opzioni">
+    <legend>Menu delle penne</legend>
+    <button type="button" data-proto-pen="closed" aria-pressed="true">Chiuso</button>
+    <button type="button" data-proto-pen="open" aria-pressed="false">Aperto</button>
+  </fieldset>
+  <fieldset data-proto-for="opzioni">
+    <legend>Una selezione insieme</legend>
+    <button type="button" data-proto-together="no" aria-pressed="true">No</button>
+    <button type="button" data-proto-together="yes" aria-pressed="false">Sì, tre schede</button>
+  </fieldset>
+  <fieldset data-proto-for="opzioni">
+    <legend>«…» a 700 px</legend>
+    <button type="button" data-proto-more="closed" aria-pressed="true">Chiuso</button>
+    <button type="button" data-proto-more="open" aria-pressed="false">Aperto</button>
+  </fieldset>
+  <fieldset data-proto-for="selezione">
+    <legend>Schede scelte</legend>
+    <button type="button" data-proto-count="1" aria-pressed="false">Una</button>
+    <button type="button" data-proto-count="3" aria-pressed="true">Tre</button>
+    <button type="button" data-proto-count="20" aria-pressed="false">Venti</button>
+  </fieldset>
+  <fieldset data-proto-for="banda">
+    <legend>Banda</legend>
+    <button type="button" data-proto-band="normal" aria-pressed="true">Tre schede scelte</button>
+    <button type="button" data-proto-band="none" aria-pressed="false">Nessuna scelta</button>
+    <button type="button" data-proto-band="twins" aria-pressed="false">Una nota con due copie</button>
+    <button type="button" data-proto-band="long" aria-pressed="false">Cartella lunghissima</button>
+    <button type="button" data-proto-band="zoom" aria-pressed="false">Menu dello zoom</button>
+  </fieldset>
+  <fieldset data-proto-for="navigatore">
+    <legend>Navigatore</legend>
+    <button type="button" data-proto-nav="closed" aria-pressed="false">Chiuso</button>
+    <button type="button" data-proto-nav="open" aria-pressed="true">Aperto</button>
+  </fieldset>
+  <fieldset data-proto-for="navigatore">
+    <legend>Dove sta</legend>
+    <button type="button" data-proto-corner="right" aria-pressed="true">In basso a destra</button>
+    <button type="button" data-proto-corner="left" aria-pressed="false">In basso a sinistra</button>
+  </fieldset>
+  <fieldset data-proto-for="ispettore">
+    <legend>Parte</legend>
+    <button type="button" data-proto-part="cards" aria-pressed="true">Schede</button>
+    <button type="button" data-proto-part="card" aria-pressed="false">Scheda</button>
+    <button type="button" data-proto-part="raw" aria-pressed="false">Scheda · Avanzate</button>
+    <button type="button" data-proto-part="many" aria-pressed="false">Tre schede</button>
+    <button type="button" data-proto-part="edge" aria-pressed="false">Fili</button>
+    <button type="button" data-proto-part="sources" aria-pressed="false">Fonti</button>
+  </fieldset>
+  <fieldset data-proto-for="cerca">
+    <legend>Risultati</legend>
+    <button type="button" data-proto-found="0" aria-pressed="false">Nessuno</button>
+    <button type="button" data-proto-found="3" aria-pressed="true">Tre</button>
+    <button type="button" data-proto-found="200" aria-pressed="false">Duecento</button>
+  </fieldset>
+  <fieldset data-proto-for="semplice">
+    <legend>Interfaccia</legend>
+    <button type="button" data-proto-bare="no" aria-pressed="true">In vista</button>
+    <button type="button" data-proto-bare="yes" aria-pressed="false">Nascosta (Ctrl+.)</button>
+  </fieldset>
+  <fieldset data-proto-for="semplice">
+    <legend>Che cosa resta</legend>
+    <button type="button" data-proto-simple="six" aria-pressed="true">Sei strumenti</button>
+    <button type="button" data-proto-simple="four" aria-pressed="false">Quattro strumenti</button>
+  </fieldset>
+  <fieldset>
+    <legend>Lavagna</legend>
+    <button type="button" data-proto-readonly="no" aria-pressed="true">Si modifica</button>
+    <button type="button" data-proto-readonly="yes" aria-pressed="false">Sola lettura</button>
+  </fieldset>
+  <fieldset>
+    <legend>Ispettore</legend>
+    <button type="button" data-proto-inspector="open" aria-pressed="true">Aperto</button>
+    <button type="button" data-proto-inspector="closed" aria-pressed="false">Chiuso</button>
+  </fieldset>
+  <fieldset>
+    <legend>Tema</legend>
+    <button type="button" data-proto-theme="light" aria-pressed="false">Chiaro</button>
+    <button type="button" data-proto-theme="dark" aria-pressed="false">Scuro</button>
+  </fieldset>
+  <fieldset>
+    <legend>Larghezza</legend>
+    <button type="button" data-proto-width="full" aria-pressed="true">Piena</button>
+    <button type="button" data-proto-width="700" aria-pressed="false">700 px</button>
+  </fieldset>
+  <fieldset>
+    <legend>Fuoco</legend>
+    <button type="button" id="proto-focus-prev">‹ Indietro</button>
+    <button type="button" id="proto-focus-next">Il prossimo controllo ›</button>
+  </fieldset>
+  <p class="proto-tip" id="proto-tip" aria-live="polite"></p>
+</header>
+
+<main class="proto-main" id="proto-main" data-width="full">
+
+  <section class="proto-notes" aria-labelledby="proto-notes-title">
+    <h2 id="proto-notes-title">Da decidere guardando</h2>
+    <ol>
+      <li><b>Quali strumenti stanno nella colonna di serie (T49).</b> <span class="proto-consigliata">Consigliata: «Come il disegno, con le tendine»</span>: cinque caselle, Selezione (con il Lazo nella tendina), Mano, Penna (con l'Evidenziatore), Gomma, poi Testo e Collega; chi conosce il disegno trova tutto allo stesso posto, e la colonna resta corta anche a 700 px. «Tutti in vista» mette ogni strumento in una casella sua: otto caselle, niente da scoprire, ma la colonna è più lunga di quella del disegno e i due impianti non si somigliano più. Con tutte e due, la colonna si personalizza (<code>canvas.toolbar</code>, T33) e ogni strumento tolto resta sui tasti e in Ctrl+/.</li>
+      <li><b>Dove sta il navigatore (T55).</b> <span class="proto-consigliata">Consigliata: «In basso a destra»</span>, come nel disegno e come dice B3: lontano dalla colonna, e sopra la banda dove l'occhio cerca lo zoom. «In basso a sinistra» lo avvicina alla colonna, ma a 700 px la colonna va sotto la lavagna e il navigatore le sta addosso. Chiuso, non lascia niente sulla lavagna: si riapre da ≡ › Vista › Navigatore, e sparisce da solo quando tutta la lavagna è già in vista.</li>
+      <li><b>L'ispettore aperto o chiuso di serie (T58).</b> <span class="proto-consigliata">Consigliata: «Chiuso» la prima volta, poi come l'hai lasciato</span>: la lavagna è il posto dove si pensa e le serve tutta la larghezza; l'ispettore si apre con le sue linguette (Schede, Scheda, Fili, Fonti) quando serve, e la shell ricorda la scelta come per gli altri documenti. «Aperto» aiuta a scoprire l'elenco in ordine di lettura, ma a 700 px copre metà lavagna. Nello spazio Semplice resta chiuso comunque (T65).</li>
+      <li><b>Che cosa resta nello spazio Semplice (T65).</b> <span class="proto-consigliata">Consigliata: «Sei strumenti»</span>: Selezione, Mano, Penna, Evidenziatore, Gomma, Testo, in caselle da 44 px senza tendine, con Annulla e Ripeti in cima come sempre; Collega e Lazo restano sui tasti e nel menu radiale. «Quattro strumenti» (Selezione, Penna, Gomma, Testo) è ancora più semplice, ma col solo tocco la Mano serve a spostare la lavagna con un dito quando il dito scrive. Il navigatore e l'ispettore sono chiusi; Ctrl+. nasconde anche la colonna e la riga.</li>
+      <li><b>Il menu delle penne dentro la riga (T50).</b> Da guardare, non da scegliere: è quello di N4 così com'è (approvato in <code>lavagna-penne.html</code>), aperto dal pulsante della penna nella riga delle opzioni invece che dalla barra di oggi. Con la Penna, l'Evidenziatore e la Gomma la riga ha lo stesso pulsante; la sezione «Strumento» del menu resta, anche se la colonna dice già lo stesso: cambiarla vorrebbe dire cambiare un pezzo approvato.</li>
+    </ol>
+  </section>
+
+  <div class="proto-screen" id="proto-screen">
+    <div class="proto-app" id="proto-app">
+      <div class="proto-pane">
+        <section class="canvas-surface" id="proto-board" aria-label="Lavagna" data-i18n-aria="canvas.surface">
+          <div class="canvas-header">
+            <div class="canvas-group canvas-top" id="proto-top"></div>
+            <div class="kit-options canvas-options" role="toolbar" aria-orientation="horizontal" id="proto-options">
+              <div class="kit-options-row" id="proto-options-row"></div>
+              <button type="button" class="kit-options-more" id="proto-options-more" aria-haspopup="dialog" aria-expanded="false" hidden>…</button>
+            </div>
+          </div>
+          <div class="canvas-body">
+            <div class="canvas-rail" id="proto-rail"></div>
+            <div class="canvas-area" id="proto-area">
+              <div class="canvas-viewport" id="proto-viewport" tabindex="0" role="application" aria-label="Lavagna" data-i18n-aria="canvas.surface">
+                <div class="proto-world" id="proto-world">
+                  <svg class="canvas-edges" id="proto-edges" aria-hidden="true"></svg>
+                  <div class="canvas-stage" id="proto-stage"></div>
+                </div>
+              </div>
+              <div class="canvas-blank" id="proto-blank" hidden></div>
+              <div class="canvas-find" id="proto-find" role="search" hidden></div>
+              <div class="canvas-selection-bar" id="proto-selection" role="toolbar" hidden></div>
+              <div class="canvas-navigator" id="proto-navigator" tabindex="0" role="img" hidden>
+                <canvas class="canvas-navigator-map" id="proto-navigator-map" width="336" height="240"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section id="right-pane" class="inspector inspector-pane" aria-label="Ispettore" data-i18n-aria="inspector.region">
+        <div id="views-right"></div>
+      </section>
+      <footer id="status-band" class="status-band" aria-label="Barra di stato" data-i18n-aria="region.statusbar">
+        <div id="status-start" class="status-side">
+          <span id="status-saving" class="status-item" role="status" data-tone="ok" data-i18n="status.saved">Tutto salvato</span>
+        </div>
+        <div id="views-status" class="views-status"></div>
+        <div id="status-end" class="status-side status-side--end"></div>
+      </footer>
+    </div>
+    <div class="proto-overlay" id="proto-overlay"></div>
+    <div id="toasts" class="toast-stack"></div>
+  </div>
+</main>
+<script>
+"use strict";
+(() => {
+  // ── I testi: le chiavi che il catalogo userà (`i18n/catalog.ts`). Quelle
+  // che ci sono già hanno il testo di oggi (anche quelle di N4 e di T25); le
+  // nuove sono di T26.
+  const STRINGS = {
+    "canvas.surface": "Lavagna",
+    "canvas.fit": "Mostra tutta la lavagna",
+    "canvas.fit_selection": "Inquadra la selezione",
+    "canvas.zoom_in": "Ingrandisci",
+    "canvas.zoom_out": "Riduci",
+    "canvas.bring_front": "Porta davanti",
+    "canvas.send_back": "Porta dietro",
+    "canvas.connect": "Collega la scheda {id}",
+    "canvas.edge_label": "Etichetta collegamento",
+    "canvas.edge_from_side": "Lato iniziale",
+    "canvas.edge_to_side": "Lato finale",
+    "canvas.card.open": "Apri",
+    "canvas_menu.color": "Colore",
+    "canvas_menu.color.4": "Verde",
+    "canvas_menu.align": "Allinea e distribuisci",
+    "canvas_menu.reverse": "Inverti la direzione",
+    "app.undo": "Annulla",
+    "rich.ribbon.redo": "Ripeti",
+    "app.close": "Chiudi",
+    "menu.tools": "Strumenti",
+    "menu.view": "Vista",
+    "frame.status.saved": "Tutto salvato",
+    "region.statusbar": "Barra di stato",
+    "inspector.region": "Ispettore",
+    "notices.toast": "Avviso",
+    "notices.dismiss": "Chiudi l'avviso",
+    // di N4 (il menu delle penne, approvato)
+    "canvas.ink.pen": "Penna",
+    "canvas.ink.pen.label": "Penna: {name}, {color}, {width}",
+    "canvas.ink.pen.eraser_stroke": "Penna: Gomma, il tratto intero",
+    "canvas.ink.tool.pen": "Penna",
+    "canvas.ink.tool.highlighter": "Evidenziatore",
+    "canvas.ink.tool.eraser": "Gomma",
+    "canvas.ink.kind.ballpoint": "Sfera",
+    "canvas.ink.color.blue": "Blu",
+    "canvas.ink.color.vermilion": "Vermiglio",
+    "canvas.ink.color.green": "Verde",
+    "canvas.ink.color.yellow": "Giallo",
+    // di T25 (approvata)
+    "canvas.card.label": "Scheda di {kind}, {name}",
+    "canvas.group.label": "Gruppo {name}",
+    "canvas.kind.note": "nota",
+    "canvas.kind.text": "testo",
+    "canvas.kind.pdf": "PDF",
+    "canvas.card.twins": "{n} copie su questa lavagna",
+    "canvas.command.remove": "Togli dalla lavagna",
+    // nuove (T26): la testata e la riga delle opzioni
+    "canvas.menu": "Lavagna",
+    "canvas.options": "Opzioni dello strumento",
+    "canvas.options.more": "Altre opzioni",
+    "canvas.options.select_hint": "Scegli una scheda, o trascina nel vuoto per sceglierne più d'una.",
+    "canvas.options.lasso_hint": "Disegna un giro intorno alle schede da scegliere.",
+    "canvas.options.connect_hint": "Trascina da una scheda all'altra.",
+    "canvas.options.view": "Vista",
+    "canvas.options.arrange": "Disponi",
+    "canvas.options.color_value": "Colore: {name}",
+    "canvas.options.text_size": "Misura",
+    "canvas.options.text_size.s": "Piccolo",
+    "canvas.options.text_size.m": "Medio",
+    "canvas.options.text_size.l": "Grande",
+    "canvas.options.text_align": "Allineamento",
+    "canvas.options.text_align.start": "A sinistra",
+    "canvas.options.text_align.middle": "Al centro",
+    "canvas.options.text_align.end": "A destra",
+    "canvas.options.tips": "Punte",
+    "canvas.options.tips.none": "Nessuna punta",
+    "canvas.options.tips.end": "Una punta alla fine",
+    "canvas.options.tips.start": "Una punta all'inizio",
+    // la colonna
+    "canvas.tool.select": "Selezione",
+    "canvas.tool.lasso": "Lazo",
+    "canvas.tool.hand": "Mano",
+    "canvas.tool.pen": "Penna",
+    "canvas.tool.highlighter": "Evidenziatore",
+    "canvas.tool.eraser": "Gomma",
+    "canvas.tool.text": "Testo",
+    "canvas.tool.connect": "Collega",
+    "canvas.tool.more": "Altri strumenti di {name}",
+    "canvas.tool.readonly": "{name}: la lavagna è in sola lettura",
+    "canvas.finger": "Il dito scrive",
+    "canvas.finger.hint": "Con un dito si scrive con la penna scelta; due dita spostano la lavagna. Vale su questo computer.",
+    "canvas.workspace.full": "Completo",
+    "canvas.workspace.full_hint": "Tutti gli strumenti, l'ispettore e i menu",
+    // la barra della selezione
+    "canvas.selection": "Selezione",
+    "canvas.selection.color": "Colore",
+    "canvas.selection.connect": "Collega…",
+    "canvas.selection.group": "Raggruppa",
+    "canvas.selection.align": "Allinea e distribuisci",
+    "canvas.selection.open": "Apri",
+    // la banda
+    "canvas.status.zoom": "Zoom: {n}%",
+    "canvas.status.chosen": "{n} schede scelte",
+    "canvas.status.chosen.one": "Una scheda scelta",
+    "canvas.status.twins": "{n} copie di questa nota",
+    "canvas.status.readonly": "Sola lettura",
+    "canvas.status.readonly_why": "Il file è di sola lettura sul disco: si guarda, non si cambia.",
+    "canvas.status.folder_hint": "I file trascinati vanno in {folder}. Un clic apre l'impostazione.",
+    "canvas.status.mode": "Lavagna",
+    "canvas.zoom.50": "50%",
+    "canvas.zoom.100": "100%",
+    "canvas.zoom.200": "200%",
+    "canvas.zoom.all": "Tutto",
+    "canvas.zoom.selection": "La selezione",
+    // il navigatore e il menu
+    "canvas.navigator": "Navigatore",
+    "canvas.navigator.hint": "Premi o trascina per spostare la vista",
+    "canvas.menu.add_file": "Aggiungi file…",
+    "canvas.menu.add_link": "Aggiungi pagina web…",
+    "canvas.menu.workspace": "Spazio di lavoro",
+    "canvas.menu.customize": "Personalizza la colonna…",
+    "canvas.menu.find": "Cerca nella lavagna",
+    "canvas.menu.commands": "Cerca un comando…",
+    "canvas.menu.hide_ui": "Nascondi l'interfaccia",
+    // l'ispettore
+    "canvas.inspector.follows": "Segue: {name}",
+    "canvas.inspector.cards": "Schede",
+    "canvas.inspector.card": "Scheda",
+    "canvas.inspector.edges": "Fili",
+    "canvas.inspector.sources": "Fonti",
+    "canvas.inspector.filter": "Filtra per nome",
+    "canvas.inspector.kind": "Specie",
+    "canvas.inspector.kind.all": "Tutte le specie",
+    "canvas.inspector.kind.note": "Note",
+    "canvas.inspector.kind.text": "Testi",
+    "canvas.inspector.kind.group": "Gruppi",
+    "canvas.inspector.kind.pdf": "PDF",
+    "canvas.inspector.order": "In ordine di lettura",
+    "canvas.inspector.x": "X",
+    "canvas.inspector.y": "Y",
+    "canvas.inspector.width": "Larghezza",
+    "canvas.inspector.height": "Altezza",
+    "canvas.inspector.file": "File",
+    "canvas.inspector.replace": "Sostituisci il file…",
+    "canvas.inspector.advanced": "Avanzate",
+    "canvas.inspector.raw_note": "Ogni valore si scrive come JSON e si controlla prima di salvare. I campi di Fub con una forma loro si cambiano dal loro strumento.",
+    "canvas.inspector.ink_locked": "modificabile dalla penna",
+    "canvas.inspector.mixed": "—",
+    "canvas.inspector.many": "{n} schede",
+    "canvas.inspector.tips.none": "Nessuna",
+    "canvas.inspector.tips.end": "Alla fine",
+    "canvas.inspector.tips.start": "All'inizio",
+    "canvas.inspector.side.auto": "Automatico",
+    "canvas.inspector.side.right": "Destra",
+    "canvas.inspector.side.left": "Sinistra",
+    "canvas.inspector.side.top": "Alto",
+    "canvas.inspector.side.bottom": "Basso",
+    "canvas.inspector.sources.title": "Fonti su questa lavagna",
+    "canvas.inspector.sources.count": "{n} schede",
+    "canvas.inspector.sources.count.one": "Una scheda",
+    "canvas.inspector.sources.page": "Pagina {n}",
+    "canvas.inspector.sources.page_used": "Pagina {n}, sulla lavagna",
+    "canvas.inspector.sources.section": "Sezione {name}",
+    "canvas.inspector.sources.section_used": "Sezione {name}, sulla lavagna",
+    "canvas.inspector.sources.whole": "Il file intero, sulla lavagna",
+    // cerca nella lavagna
+    "canvas.find": "Cerca nella lavagna",
+    "canvas.find.count": "{n} di {total}",
+    "canvas.find.none": "Nessun risultato",
+    "canvas.find.previous": "Risultato precedente",
+    "canvas.find.next": "Risultato successivo",
+    "canvas.find.close": "Chiudi la ricerca",
+    // la lavagna vuota
+    "canvas.blank.1": "Questa lavagna è vuota.",
+    "canvas.blank.2": "Trascina qui note, PDF, immagini e pagine web, o scrivi una scheda.",
+    "canvas.blank.3": "Doppio clic nel vuoto: una scheda di testo, lì.",
+    "canvas.blank.write": "Scrivi una scheda",
+    "canvas.blank.add": "Aggiungi file…",
+    "canvas.blank.paste": "Incolla",
+    // il menu radiale (le voci di `openRadial`)
+    "canvas.radial": "Menu radiale",
+    "canvas.radial.caption": "{name} · {key}",
+    "canvas.radial.color": "Colore: {name}",
+    // la notifica e i comandi
+    "canvas.removed": "Tolta dalla lavagna. Il file resta.",
+    "canvas.commands": "Comandi della lavagna",
+    "canvas.commands.search": "Cerca un comando",
+    "canvas.commands.path.tools": "Strumenti",
+    "canvas.commands.path.menu": "Lavagna",
+    "canvas.commands.path.arrange": "Lavagna › Disponi",
+    "canvas.commands.why.two": "Scegli prima due schede.",
+  };
+
+  function T(key, args) {
+    const text = STRINGS[key];
+    if (text === undefined) throw new Error(`testo senza chiave: ${key}`);
+    return text.replace(/\{(\w+)\}/g, (_, name) => (args && name in args ? String(args[name]) : `{${name}}`));
+  }
+
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else e.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids) if (kid !== null && kid !== undefined && kid !== false) e.append(kid);
+    return e;
+  }
+
+  /// Un elemento col testo di una chiave.
+  function say(tag, attrs, key, args) {
+    return h(tag, { ...attrs, text: T(key, args), "data-i18n": key });
+  }
+
+  /// Il nome per chi ascolta, da una chiave.
+  function aria(el, key, args) {
+    el.setAttribute("aria-label", T(key, args));
+    el.setAttribute("data-i18n-aria", key);
+    return el;
+  }
+
+  /// Il nome e il suggerimento, come fanno i pulsanti del disegno (aria-label e title).
+  function named(el, key, args) {
+    aria(el, key, args);
+    el.title = T(key, args);
+    return el;
+  }
+
+  const NS = "http://www.w3.org/2000/svg";
+  function sv(tag, attrs, ...kids) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "text") e.textContent = v;
+      else e.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids) if (kid) e.append(kid);
+    return e;
+  }
+
+  // ── Le icone: quelle di `ui/icons.ts` e di `ensureDrawIcons()` copiate dal
+  // registro vero (stessi tracciati); le tre `canvas-*` sono nuove di T26.
+  const ICONS = {"arrow-left":[["path",{"d":"M19 12H5"}],
+    ["path",{"d":"M11 6l-6 6 6 6"}]],
+    "arrow-right":[["path",{"d":"M5 12h14"}],
+    ["path",{"d":"M13 6l6 6-6 6"}]],
+    "close":[["path",{"d":"M6 6l12 12M18 6 6 18"}]],
+    "collection":[["rect",{"x":"4","y":"9","width":"16","height":"11","rx":"2"}],
+    ["path",{"d":"M6 6h12M8 3h8"}]],
+    "draw-align":[["path",{"d":"M4 3v18"}],
+    ["path",{"d":"M8 6h12v5H8z"}],
+    ["path",{"d":"M8 14h7v5H8z"}]],
+    "draw-anchor-end":[["path",{"d":"M4 6h16"}],
+    ["path",{"d":"M10 10h10"}],
+    ["path",{"d":"M4 14h16"}],
+    ["path",{"d":"M10 18h10"}]],
+    "draw-anchor-middle":[["path",{"d":"M4 6h16"}],
+    ["path",{"d":"M7 10h10"}],
+    ["path",{"d":"M4 14h16"}],
+    ["path",{"d":"M7 18h10"}]],
+    "draw-anchor-start":[["path",{"d":"M4 6h16"}],
+    ["path",{"d":"M4 10h10"}],
+    ["path",{"d":"M4 14h16"}],
+    ["path",{"d":"M4 18h10"}]],
+    "draw-commands":[["path",{"d":"M5 8l4 4-4 4"}],
+    ["path",{"d":"M12 17h7"}]],
+    "draw-eraser":[["path",{"d":"M9 20h11"}],
+    ["path",{"d":"M5.5 15.5l9.6-9.6a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12.5 18.5 9 20l-3.5-1.5a2 2 0 0 1 0-3z"}],
+    ["path",{"d":"M10 11l5 5"}]],
+    "draw-fit":[["path",{"d":"M4 9V4h5"}],
+    ["path",{"d":"M15 4h5v5"}],
+    ["path",{"d":"M20 15v5h-5"}],
+    ["path",{"d":"M9 20H4v-5"}]],
+    "draw-group":[["path",{"d":"M3 7V3h4"}],
+    ["path",{"d":"M17 3h4v4"}],
+    ["path",{"d":"M21 17v4h-4"}],
+    ["path",{"d":"M7 21H3v-4"}],
+    ["path",{"d":"M7 7h6v6H7z"}],
+    ["path",{"d":"M11 11h6v6h-6z"}]],
+    "draw-hand":[["path",{"d":"M8 13V5.5a1.5 1.5 0 0 1 3 0V11"}],
+    ["path",{"d":"M11 10V4.5a1.5 1.5 0 0 1 3 0V11"}],
+    ["path",{"d":"M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.6-2.2L3.6 15.4a1.5 1.5 0 0 1 2.3-1.9L8 15.5"}]],
+    "draw-hide-ui":[["path",{"d":"M3 5h18v14H3z"}],
+    ["path",{"d":"M7 9h0"}],
+    ["path",{"d":"M4 4l16 16"}]],
+    "draw-highlighter":[["path",{"d":"M13.5 3.5l7 7-7 7-7-7z"}],
+    ["path",{"d":"M6.5 10.5L3 18l3 3 7.5-3.5"}],
+    ["path",{"d":"M15 21h6"}]],
+    "draw-image":[["path",{"d":"M3 5h18v14H3z"}],
+    ["path",{"d":"M3 17l5-5 5 5"}],
+    ["path",{"d":"M11 15l4-4 6 6"}],
+    ["path",{"d":"M14.5 8.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"}]],
+    "draw-menu":[["path",{"d":"M4 6h16"}],
+    ["path",{"d":"M4 12h16"}],
+    ["path",{"d":"M4 18h16"}]],
+    "draw-navigator":[["path",{"d":"M3 5h18v14H3z"}],
+    ["path",{"d":"M12 10h6v6h-6z"}]],
+    "draw-open-link":[["path",{"d":"M14 4h6v6"}],
+    ["path",{"d":"M20 4l-9 9"}],
+    ["path",{"d":"M18 14v6H4V6h6"}]],
+    "draw-order-back":[["path",{"d":"M5 20h14"}],
+    ["path",{"d":"M12 4v12"}],
+    ["path",{"d":"M7 11l5 5 5-5"}]],
+    "draw-order-front":[["path",{"d":"M5 4h14"}],
+    ["path",{"d":"M12 20V8"}],
+    ["path",{"d":"M7 13l5-5 5 5"}]],
+    "draw-pen":[["path",{"d":"M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 3L8 18.5z"}],
+    ["path",{"d":"M14 6.5l3 3"}]],
+    "draw-redo":[["path",{"d":"M15 14l5-5-5-5"}],
+    ["path",{"d":"M20 9H9.5a5.5 5.5 0 0 0 0 11H13"}]],
+    "draw-section":[["path",{"d":"M8 10l4 4 4-4"}]],
+    "draw-select":[["path",{"d":"M6 3v15.5l4.2-4.1 2.9 6.6 2.6-1.1-2.9-6.5H19z"}]],
+    "draw-tip-none":[["path",{"d":"M3 12h18"}]],
+    "draw-tip-triangle-end":[["path",{"d":"M3 12h9.5"}],
+    ["path",{"d":"M12.5 6.5 21 12l-8.5 5.5z"}],
+    ["path",{"d":"M13.5 8.34 19.16 12l-5.66 3.66z"}],
+    ["path",{"d":"M14.5 10.18 17.32 12l-2.82 1.82z"}],
+    ["path",{"d":"M15.5 12h.01"}]],
+    "draw-tip-triangle-start":[["path",{"d":"M21 12h-9.5"}],
+    ["path",{"d":"M11.5 6.5 3 12l8.5 5.5z"}],
+    ["path",{"d":"M10.5 8.34 4.84 12l5.66 3.66z"}],
+    ["path",{"d":"M9.5 10.18 6.68 12l2.82 1.82z"}],
+    ["path",{"d":"M8.5 12h.01"}]],
+    "draw-undo":[["path",{"d":"M9 14L4 9l5-5"}],
+    ["path",{"d":"M4 9h10.5a5.5 5.5 0 0 1 0 11H11"}]],
+    "draw-zoom-in":[["path",{"d":"M12 5v14"}],
+    ["path",{"d":"M5 12h14"}]],
+    "draw-zoom-out":[["path",{"d":"M5 12h14"}]],
+    "fmt-text":[["path",{"d":"M6 6h12M12 6v13"}]],
+    "heading":[["path",{"d":"M6 5v14M18 5v14M6 12h12"}]],
+    "info":[["circle",{"cx":"12","cy":"12","r":"9"}],
+    ["path",{"d":"M12 11v5M12 8h.01"}]],
+    "notes":[["path",{"d":"M4 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"}],
+    ["path",{"d":"M13 3v5h5"}]],
+    "outline":[["path",{"d":"M4 6h16M4 12h12M4 18h16"}]],
+    "properties":[["rect",{"x":"4","y":"4","width":"16","height":"16","rx":"2"}],
+    ["path",{"d":"M8 8h8M8 12h8M8 16h5"}]],
+    "search":[["path",{"d":"M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"}],
+    ["path",{"d":"M21 21l-5-5"}]],
+    "trash":[["path",{"d":"M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"}]]};
+  const NEW_ICONS = {
+    "canvas-lasso": [
+      ["path", { d: "M12 4c4.4 0 8 2.2 8 5s-3.6 5-8 5-8-2.2-8-5 3.6-5 8-5z" }],
+      ["path", { d: "M7.5 13.2c-.9 1-1.3 2-1 3 .4 1.6 2.4 2.1 3.7 1.2" }],
+      ["path", { d: "M10.2 17.4 9 20.5" }],
+    ],
+    "canvas-connect": [
+      ["rect", { x: "3", y: "4", width: "7", height: "6", rx: "1.5" }],
+      ["rect", { x: "14", y: "14", width: "7", height: "6", rx: "1.5" }],
+      ["path", { d: "M10 7h2.5a2 2 0 0 1 2 2v5" }],
+    ],
+    "canvas-finger": [
+      ["path", { d: "M9 11V5.5a1.5 1.5 0 0 1 3 0V11" }],
+      ["path", { d: "M12 10.5V9a1.5 1.5 0 0 1 3 0v2" }],
+      ["path", { d: "M15 10.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.6a5 5 0 0 1-3.9-1.9L5 15.2a1.5 1.5 0 0 1 2.3-1.9L9 15" }],
+    ],
+  };
+  function icon(name) {
+    const parts = ICONS[name] || NEW_ICONS[name];
+    if (!parts) throw new Error(`icona sconosciuta: ${name}`);
+    const svg = sv("svg", {
+      viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor",
+      "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round",
+      "aria-hidden": "true", focusable: "false", "data-icon": name,
+    });
+    for (const [tag, attrs] of parts) svg.append(sv(tag, attrs));
+    return svg;
+  }
+
+  // ── Le posizioni: la tela e il kit le scrivono in linea (transform,
+  // left/top). La pagina non ha stili in linea: le mette in un foglio
+  // costruito (adoptedStyleSheets), una regola per id. Solo del prototipo.
+  const placed = new CSSStyleSheet();
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, placed];
+  const PLACES = new Map();
+  let placeSeq = 0;
+  function place(el, decls) {
+    if (!el.id) el.id = `proto-p${++placeSeq}`;
+    PLACES.set(el.id, `#${el.id} { ${decls} }`);
+  }
+  function flushPlaces() {
+    placed.replaceSync([...PLACES.values()].join("\n"));
+  }
+
+  const $ = (selector) => document.querySelector(selector);
+  const main = $("#proto-main");
+  const screen = $("#proto-screen");
+  const app = $("#proto-app");
+  const board = $("#proto-board");
+  const top = $("#proto-top");
+  const options = $("#proto-options");
+  const optionsRow = $("#proto-options-row");
+  const optionsMore = $("#proto-options-more");
+  const rail = $("#proto-rail");
+  const area = $("#proto-area");
+  const viewport = $("#proto-viewport");
+  const world = $("#proto-world");
+  const stage = $("#proto-stage");
+  const edges = $("#proto-edges");
+  const blank = $("#proto-blank");
+  const find = $("#proto-find");
+  const selectionBar = $("#proto-selection");
+  const navigator = $("#proto-navigator");
+  const navMap = $("#proto-navigator-map");
+  const views = $("#views-right");
+  const inspector = $("#right-pane");
+  const statusEnd = $("#status-end");
+  const overlay = $("#proto-overlay");
+  const toasts = $("#toasts");
+  const tip = $("#proto-tip");
+
+  aria(options, "canvas.options");
+  aria(optionsMore, "canvas.options.more");
+  aria(selectionBar, "canvas.selection");
+  named(navigator, "canvas.navigator.hint");
+
+  // ── La scelta della barra in cima ─────────────────────────────────────
+  const state = {
+    scene: "colonna",
+    flyout: "none",
+    rail: "drawer",
+    tool: "select",
+    pen: "closed",
+    together: "no",
+    more: "closed",
+    count: "3",
+    band: "normal",
+    nav: "open",
+    corner: "right",
+    part: "cards",
+    found: "3",
+    bare: "no",
+    simple: "six",
+    readonly: "no",
+    inspector: "closed",
+  };
+
+  // ── La lavagna d'esempio: uno studente che prepara statistica e la
+  // relazione di fisica (la stessa di T25). Coordinate del mondo, in px.
+  const NOTES = {
+    varianza: [["h1", "Varianza"], ["p", "La varianza misura quanto i valori si allontanano dalla media."], ["p", "Var(X) = E[(X − μ)²]"], ["p", "Sul campione si divide per n − 1."]],
+    deviazione: [["h1", "Deviazione standard"], ["p", "È la radice quadrata della varianza, σ = √Var(X), nella stessa unità dei dati."]],
+    bessel: [["h1", "Correzione di Bessel"], ["p", "Sul campione si divide per n − 1 e non per n."]],
+    pendolo: [["h1", "Pendolo semplice"], ["p", "Per piccole oscillazioni il periodo è T = 2π √(L / g) e non dipende dalla massa."]],
+    relazione: [["h1", "Relazione: il pendolo semplice"], ["h2", "Scopo"], ["p", "Misurare il periodo al variare della lunghezza del filo e ricavare g."], ["h2", "Strumenti"], ["p", "Un filo, una sfera d'acciaio, un cronometro, un metro."]],
+    esercizi: [["h1", "Esercizi sulla varianza"], ["p", "1. Calcola la varianza di 2, 4, 4, 4, 5, 5, 7, 9."], ["p", "2. Perché la varianza non è mai negativa?"]],
+  };
+  const CARDS = [
+    { id: "statistica", type: "group", name: "Statistica", x: 24, y: 28, w: 600, h: 372 },
+    { id: "varianza", kind: "note", path: "Statistica/Varianza.md", x: 44, y: 92, w: 252, h: 170, note: "varianza" },
+    { id: "deviazione", kind: "note", path: "Statistica/Deviazione standard.md", x: 356, y: 92, w: 248, h: 128, note: "deviazione" },
+    { id: "bessel", kind: "note", path: "Statistica/Correzione di Bessel.md", x: 44, y: 300, w: 252, h: 84, note: "bessel" },
+    { id: "domande", type: "text", text: ["Domande per giovedì", "Perché n − 1 e non n?"], x: 356, y: 250, w: 248, h: 92 },
+    { id: "pendolo", kind: "note", path: "Fisica/Pendolo semplice.md", x: 660, y: 28, w: 252, h: 150, note: "pendolo" },
+    { id: "relazione", kind: "note", path: "Fisica/Relazione - il pendolo semplice.md", x: 660, y: 222, w: 252, h: 200, note: "relazione", twins: 2 },
+    { id: "esercizi", kind: "note", path: "Statistica/Esercizi sulla varianza.md", x: 24, y: 432, w: 272, h: 130, note: "esercizi" },
+    { id: "rifare", type: "text", text: ["Da rifare", "Le misure di martedì: il cronometro partiva in ritardo."], x: 356, y: 432, w: 268, h: 92 },
+    { id: "relazione-2", kind: "note", path: "Fisica/Relazione - il pendolo semplice.md", x: 660, y: 458, w: 252, h: 96, note: "relazione", twins: 2 },
+  ];
+  const EDGES = [
+    { id: "e1", from: "esercizi", fromSide: "right", to: "rifare", toSide: "left", label: "rivedere" },
+    { id: "e2", from: "rifare", fromSide: "right", to: "relazione-2", toSide: "left" },
+    { id: "e3", from: "pendolo", fromSide: "bottom", to: "relazione", toSide: "top" },
+  ];
+  const IDEAS = ["Media", "Mediana", "Moda", "Varianza", "Scarto", "Quartili", "Box plot", "Istogramma", "Frequenze", "Campione",
+    "Popolazione", "Bessel", "Normale", "Z-score", "Correlazione", "Regressione", "Residui", "Intervallo", "Ipotesi", "p-value"];
+  const GRID = IDEAS.map((name, i) => ({
+    id: `idea-${i + 1}`, type: "text", text: [name], x: 24 + (i % 5) * 172, y: 36 + Math.floor(i / 5) * 104, w: 152, h: 76,
+  }));
+  const byId = (list, id) => list.find((c) => c.id === id);
+  const baseName = (path) => path.split("/").pop().replace(/\.md$/, "");
+  const nameOf = (c) => (c.type === "group" ? c.name : c.type === "text" ? c.text[0] : baseName(c.path));
+
+  // ── Le schede, come le disegna la tela (`engine.ts #nodeEl`, con ciò che
+  // T25 le aggiunge). Solo ciò che serve a vedere l'impianto.
+  function cardEl(c, o) {
+    const type = c.type || "file";
+    const cls = ["canvas-node", `canvas-node-${type}`];
+    if (o.selected) cls.push("selected");
+    const el = h("article", { class: cls.join(" "), "data-node": c.id, tabindex: "0", role: "group" });
+    if (type === "group") aria(el, "canvas.group.label", { name: c.name });
+    else aria(el, "canvas.card.label", { kind: T(`canvas.kind.${c.kind || "text"}`), name: nameOf(c) });
+    if (type === "file") {
+      el.dataset.cardKind = c.kind;
+      el.dataset.cardMode = "live";
+    }
+    if (o.color) el.dataset.canvasColor = o.color;
+    if (o.veiled) el.dataset.cardVeiled = "";
+    if (o.found) el.dataset.cardFound = o.found;
+    const handle = h("div", { class: "canvas-node-handle", "data-drag": c.id });
+    handle.append(h("span", { class: "canvas-node-title", text: type === "file" ? `${baseName(c.path)}.md` : "" }));
+    if (c.twins) handle.append(aria(h("button", { type: "button", class: "canvas-node-twins", text: `×${c.twins}` }), "canvas.card.twins", { n: c.twins }));
+    if (type !== "group") handle.append(aria(h("button", { type: "button", class: "canvas-connect", "data-connect": c.id, text: "→" }), "canvas.connect", { id: nameOf(c) }));
+    el.append(handle);
+    const body = h("div", { class: "canvas-card-body" });
+    if (type === "file") {
+      body.dataset.mediaKind = "file";
+      const content = h("div", { class: "canvas-card-note-content" });
+      for (const [tag, text] of NOTES[c.note]) content.append(h(tag, { text }));
+      body.append(h("div", { class: "canvas-card-note", "data-card-kind": "note", "data-card-state": "content" }, content));
+    } else if (type === "text") {
+      const md = h("div", { class: "canvas-markdown" });
+      for (const line of c.text) md.append(h("p", { text: line }));
+      body.append(md);
+    } else {
+      body.append(h("span", { class: "canvas-group-label", text: c.name }));
+    }
+    el.append(body);
+    if (type !== "group" && o.selected) {
+      for (const corner of ["nw", "ne", "sw", "se"]) el.append(h("div", { class: "canvas-resize", "data-corner": corner, "data-resize": c.id, "aria-hidden": "true" }));
+    }
+    place(el, `transform: translate(${c.x}px, ${c.y}px); width: ${c.w}px; height: ${c.h}px;`);
+    return el;
+  }
+
+  function sidePoint(c, side) {
+    if (side === "right") return { x: c.x + c.w, y: c.y + c.h / 2 };
+    if (side === "left") return { x: c.x, y: c.y + c.h / 2 };
+    if (side === "top") return { x: c.x + c.w / 2, y: c.y };
+    return { x: c.x + c.w / 2, y: c.y + c.h };
+  }
+
+  function edgeEl(e, cards, selected) {
+    const a = sidePoint(byId(cards, e.from), e.fromSide);
+    const b = sidePoint(byId(cards, e.to), e.toSide);
+    const vertical = e.fromSide === "top" || e.fromSide === "bottom";
+    const d = vertical
+      ? `M ${a.x} ${a.y} C ${a.x} ${(a.y + b.y) / 2}, ${b.x} ${(a.y + b.y) / 2}, ${b.x} ${b.y}`
+      : `M ${a.x} ${a.y} C ${(a.x + b.x) / 2} ${a.y}, ${(a.x + b.x) / 2} ${b.y}, ${b.x} ${b.y}`;
+    const angle = vertical ? (b.y > a.y ? Math.PI / 2 : -Math.PI / 2) : (b.x > a.x ? 0 : Math.PI);
+    const dx = Math.cos(angle) * 10, dy = Math.sin(angle) * 10;
+    const arrow = `M ${b.x} ${b.y} L ${b.x - dx - dy / 2} ${b.y - dy + dx / 2} L ${b.x - dx + dy / 2} ${b.y - dy - dx / 2} Z`;
+    const g = sv("g", { class: "canvas-edge" },
+      sv("path", { class: "canvas-edge-hit", "data-edge": e.id, d }),
+      sv("path", { class: selected ? "canvas-edge-line selected" : "canvas-edge-line", "data-edge": e.id, d }),
+      sv("path", { class: "canvas-edge-arrow", d: arrow }));
+    if (e.label) g.append(sv("text", { class: "canvas-edge-label", x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 6, text: e.label }));
+    if (selected) {
+      g.append(sv("circle", { class: "canvas-edge-reconnect", "data-reconnect": e.id, "data-endpoint": "from", cx: a.x, cy: a.y, r: 8 }));
+      g.append(sv("circle", { class: "canvas-edge-reconnect", "data-reconnect": e.id, "data-endpoint": "to", cx: b.x, cy: b.y, r: 8 }));
+    }
+    return g;
+  }
+
+  // ── La colonna (`kit/tool-rail.ts` con `slotClass: "canvas-tool"`) ─────
+  const TOOLS = {
+    select: { key: "V", icon: "draw-select" },
+    lasso: { key: "Q", icon: "canvas-lasso" },
+    hand: { key: "H", icon: "draw-hand" },
+    pen: { key: "P", icon: "draw-pen" },
+    highlighter: { key: "Shift+P", icon: "draw-highlighter" },
+    eraser: { key: "E", icon: "draw-eraser" },
+    text: { key: "T", icon: "fmt-text" },
+    connect: { key: "C", icon: "canvas-connect" },
+  };
+  const WRITES = new Set(["pen", "highlighter", "eraser", "text", "connect"]);
+  const LAYOUTS = {
+    drawer: [[["select", "lasso"], ["hand"]], [["pen", "highlighter"], ["eraser"]], [["text"], ["connect"]]],
+    all: [[["select"], ["lasso"], ["hand"]], [["pen"], ["highlighter"], ["eraser"]], [["text"], ["connect"]]],
+    six: [[["select"], ["hand"]], [["pen"], ["highlighter"], ["eraser"]], [["text"]]],
+    four: [[["select"]], [["pen"], ["eraser"]], [["text"]]],
+  };
+  const GROUPS = ["pick", "ink", "make"];
+  let railSlots = [];
+
+  function buildRail(cfg) {
+    rail.replaceChildren();
+    railSlots = [];
+    const vertical = !cfg.narrow;
+    const kit = h("div", {
+      class: "kit-rail", "data-size": cfg.simple ? "large" : "normal", role: "toolbar",
+      "aria-orientation": vertical ? "vertical" : "horizontal", "data-orientation": vertical ? "vertical" : "horizontal",
+    });
+    aria(kit, "menu.tools");
+    const layout = LAYOUTS[cfg.simple ? state.simple : state.rail];
+    layout.forEach((group, gi) => {
+      if (gi > 0) kit.append(h("div", { class: "kit-rail-rule", role: "separator" }));
+      const g = h("div", { class: "kit-rail-group", "data-group": GROUPS[gi] });
+      for (const tools of group) {
+        const shown = tools.includes(cfg.tool) ? cfg.tool : tools[0];
+        const pressed = tools.includes(cfg.tool);
+        const off = cfg.readonly && WRITES.has(shown);
+        const slot = h("button", {
+          type: "button", class: "kit-rail-slot canvas-tool", "data-slot": tools[0], "data-tools": tools.join(" "),
+          "aria-haspopup": tools.length > 1 ? "menu" : null, "aria-expanded": tools.length > 1 ? String(cfg.flyout === tools[0]) : null,
+          "data-tool": shown, "aria-keyshortcuts": TOOLS[shown].key, "aria-pressed": String(pressed),
+          "aria-disabled": off ? "true" : null, tabindex: pressed ? "0" : "-1",
+        });
+        if (off) named(slot, "canvas.tool.readonly", { name: T(`canvas.tool.${shown}`) });
+        else aria(slot, `canvas.tool.${shown}`);
+        slot.append(h("span", { class: "kit-rail-icon" }, icon(TOOLS[shown].icon)));
+        if (tools.length > 1) slot.append(h("span", { class: "kit-rail-corner", "aria-hidden": "true" }));
+        g.append(slot);
+        railSlots.push(slot);
+      }
+      kit.append(g);
+    });
+    rail.append(kit);
+    const finger = h("button", { type: "button", class: "canvas-button canvas-rail-finger", "aria-pressed": String(cfg.simple) }, icon("canvas-finger"));
+    aria(finger, "canvas.finger");
+    finger.title = T("canvas.finger.hint");
+    rail.append(finger);
+    if (cfg.simple) {
+      const full = say("button", { type: "button", class: "kit-button canvas-rail-full", "data-kind": "normal" }, "canvas.workspace.full");
+      full.title = T("canvas.workspace.full_hint");
+      rail.append(full);
+    }
+  }
+
+  // La tendina della colonna (`openPopover` del kit, una `kit-list`).
+  function flyoutEl(cfg) {
+    const slot = railSlots.find((s) => s.dataset.slot === cfg.flyout);
+    if (!slot) return null;
+    const tools = slot.dataset.tools.split(" ");
+    const label = T("canvas.tool.more", { name: T(`canvas.tool.${tools[0]}`) });
+    const pop = h("div", { class: "kit-popover kit-rail-popover", tabindex: "-1", role: "menu", "aria-label": label, "data-placement": cfg.narrow ? "top" : "right" });
+    const list = h("div", { class: "kit-rail-flyout kit-list", role: "menu", "aria-label": label });
+    const light = h("div", { class: "kit-list-highlight", "aria-hidden": "true" });
+    list.append(light);
+    tools.forEach((tool, i) => {
+      const item = h("div", {
+        class: "kit-list-item kit-rail-flyout-item", role: "menuitemradio", tabindex: i === 0 ? "0" : "-1",
+        "aria-checked": String(i === 0), "aria-keyshortcuts": TOOLS[tool].key, "data-active": i === 0 ? "" : null,
+      });
+      const off = cfg.readonly && WRITES.has(tool);
+      if (off) item.setAttribute("aria-disabled", "true");
+      item.append(h("span", { class: "kit-rail-icon", "aria-hidden": "true" }, icon(TOOLS[tool].icon)),
+        say("span", { class: "kit-rail-flyout-label" }, `canvas.tool.${tool}`),
+        h("span", { class: "kit-rail-flyout-keys", text: TOOLS[tool].key }));
+      list.append(item);
+    });
+    pop.append(list);
+    overlay.append(pop);
+    place(light, "width: 180px; height: 28px; translate: 4px 4px;");
+    const r = rel(slot);
+    if (cfg.narrow) place(pop, `left: ${Math.max(8, r.x - 8)}px; top: ${r.y - 8 - (tools.length * 28 + 16)}px;`);
+    else place(pop, `left: ${r.x + r.w + 8}px; top: ${r.y - 4}px;`);
+    return pop;
+  }
+
+  // ── La testata e la riga delle opzioni (`kit/options-bar.ts`) ──────────
+  function buildTop(cfg) {
+    top.replaceChildren();
+    const menu = named(h("button", { type: "button", class: "canvas-button", "aria-haspopup": "menu", "aria-expanded": String(cfg.menu) }, icon("draw-menu")), "canvas.menu");
+    const undo = named(h("button", { type: "button", class: "canvas-button", "aria-keyshortcuts": "Control+Z", disabled: cfg.readonly }, icon("draw-undo")), "app.undo");
+    const redo = named(h("button", { type: "button", class: "canvas-button", "aria-keyshortcuts": "Control+Shift+Z Control+Y", disabled: true }, icon("draw-redo")), "rich.ribbon.redo");
+    top.append(menu, undo, redo);
+    return menu;
+  }
+
+  function item(...kids) {
+    return h("div", { class: "canvas-options-item" }, ...kids);
+  }
+  function group(role, key, ...kids) {
+    return aria(h("div", { class: "canvas-group", role }, ...kids), key);
+  }
+  function button(iconName, key, extra = {}) {
+    return named(h("button", { type: "button", class: "canvas-button", tabindex: "-1", ...extra }, icon(iconName)), key);
+  }
+  function radios(key, entries, checked, disabled) {
+    return group("radiogroup", key, ...entries.map(([value, iconName, label]) =>
+      named(h("button", { type: "button", class: "canvas-button", role: "radio", tabindex: "-1", "aria-checked": String(value === checked), disabled }, icon(iconName)), label)));
+  }
+  function viewGroup() {
+    return item(group("group", "canvas.options.view",
+      button("draw-zoom-out", "canvas.zoom_out"),
+      button("draw-zoom-in", "canvas.zoom_in"),
+      button("draw-fit", "canvas.fit", { "aria-keyshortcuts": "Shift+1" })));
+  }
+  function penButton(cfg, tool) {
+    const b = h("button", { type: "button", class: "canvas-button canvas-ink-pen", "data-label": "", "data-canvas-action": "ink-pen", "aria-haspopup": "dialog", "aria-expanded": String(cfg.penOpen), tabindex: "0", disabled: cfg.readonly });
+    const chip = sv("circle", { cx: "6", cy: "6", r: "5", stroke: "currentColor" });
+    if (tool === "eraser") { chip.setAttribute("fill", "none"); chip.setAttribute("stroke-width", "1.5"); }
+    else { chip.setAttribute("fill", tool === "highlighter" ? "#f0e442" : "#0072b2"); chip.setAttribute("stroke-width", "0.75"); chip.setAttribute("stroke-opacity", "0.35"); }
+    b.append(sv("svg", { class: "canvas-ink-pen-chip", viewBox: "0 0 12 12", "aria-hidden": "true" }, chip));
+    const nameKey = tool === "pen" ? "canvas.ink.kind.ballpoint" : `canvas.ink.tool.${tool}`;
+    b.append(say("span", { class: "canvas-ink-pen-name" }, nameKey));
+    if (tool === "eraser") named(b, "canvas.ink.pen.eraser_stroke");
+    else named(b, "canvas.ink.pen.label", { name: T(nameKey), color: T(tool === "highlighter" ? "canvas.ink.color.yellow" : "canvas.ink.color.blue"), width: tool === "highlighter" ? "16 px" : "4 px" });
+    return b;
+  }
+
+  function buildOptions(cfg) {
+    optionsRow.replaceChildren();
+    const items = [];
+    const t = cfg.tool;
+    if (t === "select" && cfg.optionsCards) {
+      const well = h("div", { class: "kit-color-well" });
+      const wb = h("button", { type: "button", class: "kit-color-well-button canvas-color-well", "aria-haspopup": "dialog", "aria-expanded": "false", tabindex: "0", disabled: cfg.readonly });
+      const chip = h("span", { class: "kit-color-chip", "aria-hidden": "true" });
+      place(chip, "background-color: var(--success);");
+      wb.append(chip, say("span", { class: "kit-color-well-name" }, "canvas_menu.color.4"));
+      named(wb, "canvas.options.color_value", { name: T("canvas_menu.color.4") });
+      well.append(wb);
+      items.push(item(aria(h("div", { class: "canvas-group", role: "group" }, well), "canvas_menu.color")));
+      items.push(item(group("group", "canvas.options.arrange",
+        button("draw-order-front", "canvas.bring_front", { disabled: cfg.readonly }),
+        button("draw-order-back", "canvas.send_back", { disabled: cfg.readonly }),
+        button("draw-align", "canvas_menu.align", { "aria-haspopup": "menu", "aria-expanded": "false", disabled: cfg.readonly }))));
+      items.push(viewGroup());
+    } else if (t === "select" || t === "lasso" || t === "connect") {
+      const key = t === "select" ? "canvas.options.select_hint" : t === "lasso" ? "canvas.options.lasso_hint" : "canvas.options.connect_hint";
+      items.push(item(say("span", { class: "canvas-options-hint" }, key)));
+      if (t === "connect") {
+        items.push(item(radios("canvas.options.tips", [
+          ["none", "draw-tip-none", "canvas.options.tips.none"],
+          ["start", "draw-tip-triangle-start", "canvas.options.tips.start"],
+          ["end", "draw-tip-triangle-end", "canvas.options.tips.end"],
+        ], "end", cfg.readonly)));
+      }
+      items.push(viewGroup());
+    } else if (t === "hand") {
+      items.push(viewGroup());
+    } else if (t === "pen" || t === "highlighter" || t === "eraser") {
+      items.push(item(aria(h("div", { class: "canvas-group", role: "group" }, penButton(cfg, t)), "canvas.ink.pen")));
+      if (!cfg.simple) items.push(viewGroup());
+    } else if (t === "text") {
+      items.push(item(group("radiogroup", "canvas.options.text_size", ...["s", "m", "l"].map((size) => {
+        const b = h("button", { type: "button", class: "canvas-button proto-size", "data-size": size, role: "radio", tabindex: "-1", "aria-checked": String(size === "m"), disabled: cfg.readonly }, h("span", { "aria-hidden": "true", text: "A" }));
+        return named(b, `canvas.options.text_size.${size}`);
+      }))));
+      items.push(item(radios("canvas.options.text_align", [
+        ["start", "draw-anchor-start", "canvas.options.text_align.start"],
+        ["middle", "draw-anchor-middle", "canvas.options.text_align.middle"],
+        ["end", "draw-anchor-end", "canvas.options.text_align.end"],
+      ], "start", cfg.readonly)));
+      items.push(viewGroup());
+    }
+    // Il roving del kit: un solo punto di tabulazione nella riga.
+    let first = true;
+    for (const it of items) {
+      for (const b of it.querySelectorAll("button")) {
+        if (first && !b.disabled) { b.tabIndex = 0; first = false; } else b.tabIndex = -1;
+      }
+    }
+    optionsRow.append(...items);
+    // A 700 px quel che non sta va in «…», come fa il kit (qui: la Vista).
+    const overflow = cfg.narrow && items.length > 1 ? [items[items.length - 1]] : [];
+    for (const it of overflow) it.hidden = true;
+    optionsMore.hidden = overflow.length === 0;
+    optionsMore.tabIndex = -1;
+    optionsMore.setAttribute("aria-expanded", String(overflow.length > 0 && cfg.moreOpen));
+    if (overflow.length && cfg.moreOpen) {
+      const pop = aria(h("div", { class: "kit-popover kit-options-popover", role: "dialog", tabindex: "-1", "data-placement": "bottom" }), "canvas.options.more");
+      const box = h("div", { class: "kit-options-overflow" });
+      for (const it of overflow) { const copy = it.cloneNode(true); copy.hidden = false; box.append(copy); }
+      pop.append(box);
+      overlay.append(pop);
+      const r = rel(optionsMore);
+      place(pop, `left: ${Math.min(r.x, screen.clientWidth - 220)}px; top: ${r.y + r.h + 6}px;`);
+    }
+  }
+
+  // Il menu delle penne di N4 (`pen-menu.ts`, approvato in lavagna-penne.html),
+  // così com'è: lo stesso DOM, gli stessi testi.
+  const KINDS = [["ballpoint", "Sfera"], ["fountain", "Stilografica"], ["brush", "Pennello"], ["marker", "Pennarello"], ["pencil", "Matita"], ["calligraphy", "Calligrafia"]];
+  const PALETTE = [["black", "#000000", "Nero"], ["blue", "#0072b2", "Blu"], ["vermilion", "#d55e00", "Vermiglio"], ["green", "#009e73", "Verde"],
+    ["purple", "#cc79a7", "Porpora"], ["orange", "#e69f00", "Arancione"], ["sky", "#56b4e9", "Azzurro"], ["yellow", "#f0e442", "Giallo"]];
+  function outline(points, widthAt) {
+    const left = [], right = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      const w = widthAt(i / (points.length - 1), Math.atan2(dy, dx)) / 2;
+      left.push(`${(points[i].x - dy * w).toFixed(2)},${(points[i].y + dx * w).toFixed(2)}`);
+      right.push(`${(points[i].x + dy * w).toFixed(2)},${(points[i].y - dx * w).toFixed(2)}`);
+    }
+    return `M${left.join(" L")} L${right.reverse().join(" L")} Z`;
+  }
+  const pressure = (k) => Math.sin(Math.PI * k);
+  function widthFn(kind, w) {
+    switch (kind) {
+      case "fountain": return (k) => w * (0.45 + 0.9 * pressure(k));
+      case "brush": return (k) => w * (0.15 + 1.7 * pressure(k));
+      case "marker": return () => w * 1.3;
+      case "pencil": return () => w * 0.75;
+      case "calligraphy": return (k, angle) => w * (0.3 + 1.5 * Math.abs(Math.sin(angle - Math.PI / 4)));
+      case "highlighter": return () => w;
+      default: return (k) => w * (0.85 + 0.15 * pressure(k));
+    }
+  }
+  const wave = (x0, x1, y, amp, n = 40) => Array.from({ length: n }, (_, i) => {
+    const k = i / (n - 1);
+    return { x: x0 + k * (x1 - x0), y: y - Math.sin(k * Math.PI * 2) * amp };
+  });
+
+  function penMenuEl(tool) {
+    const pop = h("div", { class: "kit-popover canvas-pen-popover", role: "dialog", "aria-label": "Penna", "data-i18n-aria": "canvas.ink.pen", tabindex: "-1", "data-placement": "bottom" });
+    const menu = h("div", { class: "canvas-pen-menu" });
+    const section = (id, ...kids) => h("div", { class: "canvas-pen-section", "data-section": id }, ...kids);
+    const heading = (id, key, text) => h("h2", { class: "canvas-pen-heading", id, "data-i18n": key, text });
+    const seg = (labelledBy, entries, checked) => h("div", { class: "segmented", role: "radiogroup", "aria-labelledby": labelledBy },
+      ...entries.map(([value, key, text]) => h("button", { type: "button", class: "segmented-option", role: "radio", "aria-checked": String(value === checked), tabindex: value === checked ? "0" : "-1", "data-value": value, "data-i18n": key, text })));
+    menu.append(section("tool", heading("proto-h-tool", "canvas.ink.tool", "Strumento"),
+      seg("proto-h-tool", [["pen", "canvas.ink.tool.pen", "Penna"], ["highlighter", "canvas.ink.tool.highlighter", "Evidenziatore"], ["eraser", "canvas.ink.tool.eraser", "Gomma"]], tool)));
+    if (tool === "pen") {
+      const list = h("div", { class: "canvas-pen-list", role: "radiogroup", "aria-labelledby": "proto-h-kind" });
+      for (const [id, name] of KINDS) {
+        const path = sv("path", { d: outline(wave(6, 54, 14, 7), widthFn(id, 2.4)), "data-preview": id, fill: "#0072b2" });
+        list.append(h("button", { type: "button", class: "canvas-pen-item", role: "radio", "aria-checked": String(id === "ballpoint"), tabindex: id === "ballpoint" ? "0" : "-1", "data-value": id, "data-i18n": `canvas.ink.kind.${id}` },
+          sv("svg", { class: "canvas-pen-preview", viewBox: "0 0 60 28", "aria-hidden": "true" }, path), h("span", { text: name })));
+      }
+      menu.append(section("kind", heading("proto-h-kind", "canvas.ink.kind", "Tipo di penna"), list));
+    }
+    if (tool !== "eraser") {
+      const chosen = tool === "highlighter" ? "#f0e442" : "#0072b2";
+      const swatches = h("div", { class: "canvas-pen-swatches", role: "radiogroup", "aria-labelledby": "proto-h-color" });
+      for (const [id, color, name] of PALETTE) {
+        swatches.append(h("button", { type: "button", class: "canvas-pen-swatch", role: "radio", "aria-checked": String(color === chosen), tabindex: color === chosen ? "0" : "-1", "data-value": color, "aria-label": name, title: name, "data-i18n-aria": `canvas.ink.color.${id}` },
+          sv("svg", { viewBox: "0 0 20 20", "aria-hidden": "true" }, sv("circle", { cx: "10", cy: "10", r: "8", fill: color, stroke: "currentColor", "stroke-opacity": "0.25" }))));
+      }
+      swatches.append(h("button", { type: "button", class: "canvas-pen-more", role: "radio", "aria-checked": "false", tabindex: "-1", "aria-haspopup": "dialog", "data-value": "custom", "data-i18n": "canvas.ink.color.more", text: "Altro colore…" }));
+      menu.append(section("color", heading("proto-h-color", "canvas.ink.color", "Colore"), swatches));
+      const width = tool === "highlighter" ? 16 : 4;
+      const range = h("input", { type: "range", class: "canvas-pen-width", id: "proto-ink-width", min: tool === "highlighter" ? "4" : "0.5", max: tool === "highlighter" ? "48" : "20", step: tool === "highlighter" ? "1" : "0.5", value: String(width), "aria-valuetext": `${width} pixel` });
+      const preview = sv("path", { d: outline(wave(12, 244, 22, 9, 60), widthFn(tool === "highlighter" ? "highlighter" : "ballpoint", width)), fill: chosen, "fill-opacity": tool === "highlighter" ? "0.5" : null });
+      menu.append(section("width",
+        h("div", { class: "canvas-pen-width-head" },
+          h("label", { class: "canvas-pen-heading", for: "proto-ink-width", "data-i18n": "canvas.ink.width", text: "Spessore" }),
+          h("output", { class: "canvas-pen-width-value", for: "proto-ink-width", text: `${width} px` })),
+        range,
+        sv("svg", { class: "canvas-pen-width-preview", viewBox: "0 0 256 44", preserveAspectRatio: "none", "aria-hidden": "true" }, preview)));
+    }
+    menu.append(section("eraser", heading("proto-h-eraser", "canvas.ink.eraser", "La gomma cancella"),
+      seg("proto-h-eraser", [["stroke", "canvas.ink.eraser.stroke", "Il tratto intero"], ["piece", "canvas.ink.eraser.piece", "Solo il pezzo"]], "stroke"),
+      h("p", { class: "canvas-pen-note", "data-i18n": "canvas.ink.eraser.note", text: "Vale anche per il retro della penna e per il suo tasto laterale." })));
+    menu.append(h("p", { class: "canvas-pen-note", "data-i18n": "canvas.ink.pen.note", text: "Cambiare penna non cambia i tratti già scritti." }));
+    pop.append(menu);
+    return pop;
+  }
+
+  // ── La barra della selezione (T51) ────────────────────────────────────
+  function buildSelectionBar(cfg, cards) {
+    selectionBar.replaceChildren();
+    const chosen = cfg.selection.map((id) => byId(cards, id)).filter(Boolean);
+    if (!chosen.length || cfg.simpleHide) { selectionBar.hidden = true; return; }
+    selectionBar.hidden = false;
+    const ro = cfg.readonly;
+    const colorButton = h("button", { type: "button", class: "canvas-button", tabindex: "0", "aria-haspopup": "menu", "aria-expanded": "false", disabled: ro },
+      h("span", { class: "kit-color-chip proto-bar-chip", "aria-hidden": "true" }));
+    named(colorButton, "canvas.options.color_value", { name: T("canvas_menu.color.4") });
+    const kids = [colorButton,
+      button("canvas-connect", "canvas.selection.connect", { disabled: ro }),
+      button("draw-group", "canvas.selection.group", { disabled: ro, "aria-keyshortcuts": "Control+G" })];
+    if (chosen.length > 1) kids.push(button("draw-align", "canvas.selection.align", { "aria-haspopup": "menu", "aria-expanded": "false", disabled: ro }));
+    if (chosen.length === 1) kids.push(button("draw-open-link", "canvas.selection.open", { "aria-keyshortcuts": "Enter" }));
+    kids.push(button("trash", "canvas.command.remove", { disabled: ro, "aria-keyshortcuts": "Delete" }));
+    selectionBar.append(...kids);
+    // Il posto: sopra la scelta, al centro, dentro la vista (bubblePlace).
+    const minX = Math.min(...chosen.map((c) => c.x)), maxX = Math.max(...chosen.map((c) => c.x + c.w));
+    const minY = Math.min(...chosen.map((c) => c.y));
+    requestAnimationFrame(() => {
+      const z = cfg.zoom, o = cfg.origin;
+      const width = selectionBar.offsetWidth, height = selectionBar.offsetHeight;
+      let x = o.x + ((minX + maxX) / 2) * z - width / 2;
+      let y = o.y + minY * z - height - 26;
+      if (y < 8) y = o.y + Math.max(...chosen.map((c) => c.y + c.h)) * z + 10;
+      x = Math.max(8, Math.min(area.clientWidth - width - 8, x));
+      place(selectionBar, `left: ${x}px; top: ${y}px;`);
+      flushPlaces();
+    });
+  }
+
+  // ── La banda di stato (T52): le voci della superficie in #status-end ──
+  function buildBand(cfg) {
+    statusEnd.replaceChildren();
+    const zoom = h("button", { type: "button", class: "status-item status-item--button", "data-surface-item": "zoom", "aria-haspopup": "menu", "aria-expanded": String(cfg.zoomMenu), text: `${Math.round(cfg.zoom * 100)}%` });
+    aria(zoom, "canvas.status.zoom", { n: Math.round(cfg.zoom * 100) });
+    statusEnd.append(zoom);
+    const n = cfg.selection.length;
+    if (n === 1) statusEnd.append(say("span", { class: "status-item", "data-surface-item": "chosen" }, "canvas.status.chosen.one"));
+    else if (n > 1) statusEnd.append(say("span", { class: "status-item", "data-surface-item": "chosen" }, "canvas.status.chosen", { n }));
+    if (cfg.twins) statusEnd.append(say("button", { type: "button", class: "status-item status-item--button", "data-surface-item": "twins" }, "canvas.status.twins", { n: 2 }));
+    if (cfg.readonly) {
+      const ro = say("span", { class: "status-item", "data-surface-item": "readonly", "data-tone": "warn" }, "canvas.status.readonly");
+      ro.title = T("canvas.status.readonly_why");
+      statusEnd.append(ro);
+    }
+    const folder = cfg.longFolder ? "Università/Secondo anno/Statistica e probabilità/Materiale del corso/Allegati della lavagna" : "Allegati/Statistica";
+    const f = h("button", { type: "button", class: "status-item status-item--button", "data-surface-item": "folder", text: folder });
+    f.title = T("canvas.status.folder_hint", { folder });
+    statusEnd.append(f);
+    statusEnd.append(say("span", { id: "status-mode", class: "status-item" }, "canvas.status.mode"));
+    return zoom;
+  }
+
+  // ── I menu di `ui/menu.ts` (≡ della lavagna, lo zoom) ────────────────
+  function menuEl(entries, label) {
+    const menu = h("div", { class: "context-menu", role: "menu", "aria-orientation": "vertical", tabindex: "-1", "aria-label": label });
+    const list = h("div", { class: "menu-items", role: "none" });
+    let first = true;
+    for (const e of entries) {
+      if (e === "-") { list.append(h("div", { class: "menu-separator", role: "separator" })); continue; }
+      const role = e.check !== undefined ? (e.radio ? "menuitemradio" : "menuitemcheckbox") : "menuitem";
+      const b = h("button", { role, tabindex: first ? "0" : "-1", "aria-checked": e.check !== undefined ? String(e.check) : null });
+      first = false;
+      const pic = h("span", { class: "menu-icon", "aria-hidden": "true" });
+      if (e.icon) pic.append(icon(e.icon));
+      b.append(pic, say("span", { class: "menu-label" }, e.key, e.args));
+      if (e.check !== undefined) b.append(h("span", { class: "menu-check", "aria-hidden": "true", text: e.check ? "✓" : "" }));
+      if (e.hint) { b.append(h("kbd", { class: "menu-hint", text: e.hint })); b.setAttribute("aria-keyshortcuts", e.hint); }
+      if (e.sub) { b.append(h("span", { class: "menu-hint menu-more", "aria-hidden": "true", text: "›" })); b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", String(!!e.open)); }
+      list.append(b);
+    }
+    menu.append(list);
+    overlay.append(menu);
+    return menu;
+  }
+
+  // ── Il navigatore (T55): una sola <canvas>, i colori dai token ────────
+  function paintNavigator(cfg, cards) {
+    const ctx = navMap.getContext("2d");
+    const css = getComputedStyle(board);
+    const token = (name) => css.getPropertyValue(name).trim();
+    const w = navMap.width, hh = navMap.height;
+    ctx.clearRect(0, 0, w, hh);
+    const minX = Math.min(...cards.map((c) => c.x)) - 24, minY = Math.min(...cards.map((c) => c.y)) - 24;
+    const maxX = Math.max(...cards.map((c) => c.x + c.w)) + 24, maxY = Math.max(...cards.map((c) => c.y + c.h)) + 24;
+    const s = Math.min(w / (maxX - minX), hh / (maxY - minY));
+    const ox = (w - (maxX - minX) * s) / 2, oy = (hh - (maxY - minY) * s) / 2;
+    const at = (x, y) => [ox + (x - minX) * s, oy + (y - minY) * s];
+    for (const c of cards) {
+      const [x, y] = at(c.x, c.y);
+      if (c.type === "group") {
+        ctx.strokeStyle = token("--border-strong"); ctx.lineWidth = 2; ctx.strokeRect(x, y, c.w * s, c.h * s);
+      } else {
+        ctx.fillStyle = c.id === "varianza" || c.id === "deviazione" || c.id === "bessel" ? token("--success") : token("--border-strong");
+        ctx.fillRect(x, y, c.w * s, c.h * s);
+      }
+    }
+    // Il riquadro di ciò che si vede.
+    const vw = area.clientWidth / cfg.zoom, vh = area.clientHeight / cfg.zoom;
+    const vx = -cfg.origin.x / cfg.zoom, vy = -cfg.origin.y / cfg.zoom;
+    const [x, y] = at(vx, vy);
+    ctx.globalAlpha = 0.45; ctx.fillStyle = token("--accent-wash"); ctx.fillRect(x, y, vw * s, vh * s); ctx.globalAlpha = 1;
+    ctx.strokeStyle = token("--accent"); ctx.lineWidth = 3; ctx.strokeRect(x, y, vw * s, vh * s);
+  }
+
+  // ── L'ispettore (T58, T59, T77) ──────────────────────────────────────
+  const PARTS = [["cards", "outline", "canvas.inspector.cards"], ["card", "properties", "canvas.inspector.card"], ["edge", "canvas-connect", "canvas.inspector.edges"], ["sources", "collection", "canvas.inspector.sources"]];
+  function numberField(key, value, id) {
+    const input = h("input", { type: "text", inputmode: "decimal", class: "kit-number-input", id, autocomplete: "off", spellcheck: "false", role: "spinbutton", value, "aria-valuetext": value });
+    return h("div", { class: "kit-number" },
+      say("label", { class: "kit-number-label", for: id }, key),
+      h("div", { class: "kit-number-box" }, input, h("span", { class: "kit-number-unit", "aria-hidden": "true", text: value === "—" ? "" : "px" })));
+  }
+  function buildInspector(cfg) {
+    views.replaceChildren();
+    const shown = cfg.part === "raw" || cfg.part === "many" ? "card" : cfg.part;
+    const label = PARTS.find((p) => p[0] === shown)[2];
+    views.append(h("div", { class: "inspector-title", role: "presentation" },
+      say("span", {}, label), say("span", { class: "inspector-follows", "data-state": "doc" }, "canvas.inspector.follows", { name: "Statistica" })));
+    const tabs = aria(h("div", { class: "inspector-tabs", role: "tablist" }), "inspector.region");
+    for (const [id, iconName, key] of PARTS) {
+      const tab = h("button", { type: "button", class: "inspector-tab", id: `proto-tab-${id}`, role: "tab", "data-view-id": `canvas.${id}`, tabindex: id === shown ? "0" : "-1", "aria-selected": String(id === shown), "aria-controls": `proto-panel-${id}` }, icon(iconName));
+      aria(tab, key);
+      tab.title = T(key);
+      tab.dataset.protoPart = id;
+      tabs.append(tab);
+    }
+    views.append(tabs);
+    const panel = h("div", { class: "declared-view-panel surface-panel", "data-view-id": `canvas.${shown}`, "data-follows": "document", id: `proto-panel-${shown}`, role: "tabpanel", "aria-labelledby": `proto-tab-${shown}` });
+    panel.append(say("div", { class: "panel-title", role: "heading", "aria-level": "2" }, label));
+    const body = h("div", { class: "declared-view surface-panel-body" });
+    const box = h("div", { class: "canvas-inspector", "data-part": cfg.part });
+    body.append(box);
+    panel.append(body);
+    views.append(panel);
+
+    if (shown === "cards") {
+      const search = h("input", { type: "search", autocomplete: "off", spellcheck: "false", placeholder: T("canvas.inspector.filter"), "data-i18n-placeholder": "canvas.inspector.filter" });
+      aria(search, "canvas.inspector.filter");
+      const kind = aria(h("select", {}), "canvas.inspector.kind");
+      for (const k of ["all", "note", "text", "group", "pdf"]) kind.append(say("option", { value: k }, `canvas.inspector.kind.${k}`));
+      box.append(h("div", { class: "canvas-inspector-filter" }, search, kind));
+      box.append(say("h3", { class: "canvas-inspector-heading", id: "proto-order" }, "canvas.inspector.order"));
+      const list = h("div", { class: "canvas-inspector-list", role: "listbox", "aria-labelledby": "proto-order", tabindex: "-1" });
+      const order = ["statistica", "varianza", "deviazione", "bessel", "domande", "pendolo", "relazione", "esercizi", "rifare", "relazione-2"];
+      const inside = new Set(["varianza", "deviazione", "bessel", "domande"]);
+      for (const id of order) {
+        const c = byId(CARDS, id);
+        const kindKey = c.type === "group" ? null : `canvas.kind.${c.kind || "text"}`;
+        const row = h("div", { class: "canvas-inspector-row", role: "option", tabindex: id === "varianza" ? "0" : "-1", "aria-selected": String(id === "varianza"), "data-depth": inside.has(id) ? "1" : "0", "data-group": c.type === "group" ? "" : null },
+          icon(c.type === "group" ? "draw-group" : c.type === "text" ? "fmt-text" : "notes"),
+          h("span", { class: "canvas-inspector-name", text: nameOf(c) }),
+          kindKey ? say("span", { class: "canvas-inspector-kind" }, kindKey) : null);
+        list.append(row);
+      }
+      box.append(list);
+    } else if (shown === "card") {
+      const many = cfg.part === "many";
+      if (many) box.append(say("p", { class: "canvas-inspector-note" }, "canvas.inspector.many", { n: 3 }));
+      const v = many ? { x: "—", y: "—", w: "—", h: "—" } : { x: "44", y: "92", w: "252", h: "170" };
+      box.append(h("div", { class: "canvas-inspector-numbers" },
+        numberField("canvas.inspector.x", v.x, "proto-f-x"), numberField("canvas.inspector.y", v.y, "proto-f-y"),
+        numberField("canvas.inspector.width", v.w, "proto-f-w"), numberField("canvas.inspector.height", v.h, "proto-f-h")));
+      const well = h("button", { type: "button", class: "kit-color-well-button", "aria-haspopup": "dialog", "aria-expanded": "false" },
+        h("span", { class: "kit-color-chip proto-bar-chip", "aria-hidden": "true" }), say("span", { class: "kit-color-well-name" }, "canvas_menu.color.4"));
+      named(well, "canvas.options.color_value", { name: T("canvas_menu.color.4") });
+      box.append(h("div", { class: "canvas-inspector-field", "data-wide": "" }, say("span", {}, "canvas_menu.color"), h("div", { class: "kit-color-well" }, well)));
+      if (!many) {
+        box.append(h("div", { class: "canvas-inspector-field", "data-wide": "" }, say("span", {}, "canvas.inspector.file"),
+          h("span", { class: "canvas-inspector-path", text: "Statistica/Varianza.md" })));
+        box.append(h("div", { class: "canvas-inspector-actions" },
+          say("button", { type: "button", class: "kit-button", "data-kind": "normal", disabled: cfg.readonly }, "canvas.inspector.replace")));
+        const open = cfg.part === "raw";
+        const toggle = h("button", { type: "button", class: "draw-properties-toggle proto-disclosure", "aria-expanded": String(open), "aria-controls": "proto-raw" },
+          say("span", { class: "draw-properties-toggle-text" }, "canvas.inspector.advanced"), icon("draw-section"));
+        box.append(h("h3", { class: "canvas-inspector-heading" }, toggle));
+        if (open) {
+          const table = h("table", { class: "canvas-inspector-raw", id: "proto-raw" });
+          const rows = [["id", "\"varianza\""], ["type", "\"file\""], ["file", "\"Statistica/Varianza.md\""], ["x", "44"], ["y", "92"], ["width", "252"], ["height", "170"], ["color", "\"4\""]];
+          rows.forEach(([key, value], i) => {
+            const input = h("input", { type: "text", value, spellcheck: "false", id: `proto-raw-${i}`, readonly: key === "id" ? "" : null });
+            table.append(h("tr", {}, h("th", { scope: "row" }, h("label", { for: `proto-raw-${i}`, text: key })), h("td", {}, input)));
+          });
+          const locked = h("tr", { "data-locked": "" }, h("th", { scope: "row", text: "fub:ink" }), say("td", {}, "canvas.inspector.ink_locked"));
+          table.append(locked);
+          box.append(table, say("p", { class: "canvas-inspector-note" }, "canvas.inspector.raw_note"));
+        }
+      }
+    } else if (shown === "edge") {
+      const labelInput = h("input", { type: "text", id: "proto-edge-label", value: "rivedere" });
+      box.append(h("div", { class: "canvas-inspector-field" }, say("label", { for: "proto-edge-label" }, "canvas.edge_label"), labelInput));
+      box.append(say("h3", { class: "canvas-inspector-heading", id: "proto-tips" }, "canvas.options.tips"));
+      box.append(h("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "proto-tips" },
+        ...["none", "start", "end"].map((v) => say("button", { type: "button", class: "segmented-option", role: "radio", "aria-checked": String(v === "end"), tabindex: v === "end" ? "0" : "-1" }, `canvas.inspector.tips.${v}`))));
+      const side = (id, key, chosen) => {
+        const select = h("select", { id });
+        for (const s of ["auto", "top", "right", "bottom", "left"]) {
+          const opt = say("option", { value: s }, `canvas.inspector.side.${s}`);
+          if (s === chosen) opt.selected = true;
+          select.append(opt);
+        }
+        return h("div", { class: "canvas-inspector-field" }, say("label", { for: id }, key), select);
+      };
+      box.append(h("div", { class: "canvas-inspector-fields" }, side("proto-side-from", "canvas.edge_from_side", "right"), side("proto-side-to", "canvas.edge_to_side", "left")));
+      box.append(h("div", { class: "canvas-inspector-actions" }, say("button", { type: "button", class: "kit-button", "data-kind": "normal", disabled: cfg.readonly }, "canvas_menu.reverse")));
+    } else if (shown === "sources") {
+      box.append(say("h3", { class: "canvas-inspector-heading" }, "canvas.inspector.sources.title"));
+      const file = (name, cards, pieces, used, kind) => {
+        const bar = h("div", { class: "canvas-sources-bar", role: "group", "aria-label": name });
+        pieces.forEach((piece, i) => {
+          const on = used.includes(i + 1);
+          const key = kind === "page" ? (on ? "canvas.inspector.sources.page_used" : "canvas.inspector.sources.page") : (on ? "canvas.inspector.sources.section_used" : "canvas.inspector.sources.section");
+          const b = h("button", { type: "button", class: "canvas-sources-piece", "data-used": on ? "" : null });
+          named(b, key, kind === "page" ? { n: i + 1 } : { name: piece });
+          bar.append(b);
+        });
+        return h("div", { class: "canvas-sources-file" },
+          h("div", { class: "canvas-sources-head" }, h("span", { class: "canvas-sources-name", text: name }),
+            cards === 1 ? say("span", { class: "canvas-sources-count" }, "canvas.inspector.sources.count.one") : say("span", { class: "canvas-sources-count" }, "canvas.inspector.sources.count", { n: cards })),
+          bar);
+      };
+      box.append(file("Dispense di statistica.pdf", 3, Array.from({ length: 24 }, (_, i) => String(i + 1)), [3, 7, 8], "page"));
+      box.append(file("Relazione - il pendolo semplice.md", 2, ["Scopo", "Strumenti", "Misure", "Calcoli", "Errori", "Conclusioni"], [1, 2], "section"));
+      box.append(file("Varianza.md", 1, ["Varianza"], [1], "section"));
+    }
+  }
+
+  // ── Cerca nella lavagna (T60) ─────────────────────────────────────────
+  function buildFind(cfg) {
+    find.replaceChildren();
+    if (!cfg.find) { find.hidden = true; return; }
+    find.hidden = false;
+    aria(find, "canvas.find");
+    const input = h("input", { type: "search", class: "canvas-find-input", autocomplete: "off", spellcheck: "false", value: cfg.find.query, placeholder: T("canvas.find") });
+    aria(input, "canvas.find");
+    const count = cfg.find.total === 0
+      ? say("span", { class: "canvas-find-count", role: "status", "data-none": "" }, "canvas.find.none")
+      : say("span", { class: "canvas-find-count", role: "status" }, "canvas.find.count", { n: 1, total: cfg.find.total });
+    find.append(input, count,
+      named(h("button", { type: "button", class: "canvas-button", "aria-keyshortcuts": "Shift+Enter", disabled: cfg.find.total === 0 }, icon("arrow-left")), "canvas.find.previous"),
+      named(h("button", { type: "button", class: "canvas-button", "aria-keyshortcuts": "Enter", disabled: cfg.find.total === 0 }, icon("arrow-right")), "canvas.find.next"),
+      named(h("button", { type: "button", class: "canvas-button", "aria-keyshortcuts": "Escape" }, icon("close")), "canvas.find.close"));
+  }
+
+  // ── La lavagna vuota (T62) ───────────────────────────────────────────
+  function buildBlank(cfg) {
+    blank.replaceChildren();
+    if (!cfg.blank) { blank.hidden = true; return; }
+    blank.hidden = false;
+    blank.append(h("p", { class: "canvas-blank-lines" }, say("span", {}, "canvas.blank.1"), say("span", {}, "canvas.blank.2"), say("span", {}, "canvas.blank.3")));
+    if (!cfg.readonly) {
+      blank.append(h("div", { class: "canvas-blank-actions" },
+        say("button", { type: "button", class: "kit-button", "data-kind": "primary" }, "canvas.blank.write"),
+        say("button", { type: "button", class: "kit-button", "data-kind": "normal" }, "canvas.blank.add"),
+        say("button", { type: "button", class: "kit-button", "data-kind": "normal", "aria-keyshortcuts": "Control+V" }, "canvas.blank.paste")));
+    }
+  }
+
+  // ── Il menu radiale (`openRadial`, classi del disegno così come sono) ─
+  function radialEl() {
+    const root = h("div", { class: "draw-radial" });
+    const ring = aria(h("div", { class: "draw-radial-ring", role: "menu", tabindex: "-1" }), "canvas.radial");
+    ring.append(h("div", { class: "draw-radial-caption", "aria-hidden": "true", text: T("canvas.radial.caption", { name: T("canvas.tool.pen"), key: "P" }) }));
+    const center = h("div", { class: "draw-radial-center", "aria-hidden": "true" }, icon("draw-pen"));
+    place(center, "--radial-color: #0072b2;");
+    ring.append(center);
+    const R = 80, D = 56.57;
+    const items = [
+      ["n", 0, -R, "8", { icon: "draw-undo", key: "app.undo" }],
+      ["ne", D, -D, "9", { icon: "draw-select", key: "canvas.tool.select" }],
+      ["e", R, 0, "6", { icon: "fmt-text", key: "canvas.tool.text" }],
+      ["se", D, D, "3", { icon: "draw-highlighter", key: "canvas.tool.highlighter" }],
+      ["s", 0, R, "2", { icon: "draw-redo", key: "rich.ribbon.redo", disabled: true }],
+      ["sw", -D, D, "1", { color: "#0072b2", name: "canvas.ink.color.blue" }],
+      ["w", -R, 0, "4", { color: "#d55e00", name: "canvas.ink.color.vermilion" }],
+      ["nw", -D, -D, "7", { color: "#009e73", name: "canvas.ink.color.green" }],
+    ];
+    for (const [dir, x, y, key, o] of items) {
+      const b = h("button", { type: "button", class: "draw-radial-item", "data-direction": dir, role: "menuitem", tabindex: dir === "ne" ? "0" : "-1", "aria-keyshortcuts": key, "aria-disabled": o.disabled ? "true" : null });
+      if (o.icon) { aria(b, o.key); b.append(icon(o.icon)); }
+      else {
+        aria(b, "canvas.radial.color", { name: T(o.name) });
+        const swatch = h("span", { class: "draw-swatch" });
+        place(swatch, `--swatch: ${o.color};`);
+        b.append(h("span", { class: "draw-swatch-frame", "data-shape": "circle" }, swatch));
+      }
+      place(b, `left: ${x}px; top: ${y}px;`);
+      ring.append(b);
+    }
+    root.append(ring);
+    overlay.append(root);
+    return ring;
+  }
+
+  // ── Cerca un comando (Ctrl+/): `command-search.ts` del disegno così com'è
+  function commandsEl() {
+    const scrim = h("div", { class: "kit-dialog-scrim" });
+    const dialog = h("div", { class: "kit-dialog draw-commands-dialog", role: "dialog", "aria-modal": "true", tabindex: "-1", "aria-labelledby": "proto-commands-title" });
+    dialog.append(say("h2", { class: "kit-dialog-title", id: "proto-commands-title" }, "canvas.commands"));
+    const input = h("input", { type: "search", autocomplete: "off", spellcheck: "false", "aria-controls": "proto-commands-list", "aria-activedescendant": "proto-cmd-0", value: "pen" });
+    const list = aria(h("div", { class: "draw-commands-list kit-list", role: "listbox", id: "proto-commands-list" }), "canvas.commands");
+    const light = h("div", { class: "kit-list-highlight", "aria-hidden": "true" });
+    list.append(light);
+    const rows = [
+      ["canvas.tool.pen", "canvas.commands.path.tools", "p"],
+      ["canvas.tool.highlighter", "canvas.commands.path.tools", "P"],
+      ["canvas.finger", "canvas.commands.path.menu", null],
+      ["canvas.menu.customize", "canvas.commands.path.menu", null],
+      ["canvas.options.text_align.start", "canvas.commands.path.arrange", null, "canvas.commands.why.two"],
+    ];
+    rows.forEach(([label, path, key, why], i) => {
+      const row = h("div", { class: "kit-list-item draw-commands-row", id: `proto-cmd-${i}`, role: "option", "aria-selected": String(i === 0), "data-active": i === 0 ? "" : null, "aria-disabled": why ? "true" : null },
+        say("span", { class: "draw-commands-label" }, label), say("span", { class: "draw-commands-path" }, path));
+      if (key) row.append(h("kbd", { class: "draw-commands-key", text: key }));
+      if (why) row.append(say("span", { class: "draw-commands-why" }, why));
+      list.append(row);
+    });
+    dialog.append(h("div", { class: "kit-dialog-body" }, h("div", { class: "draw-commands" },
+      h("label", { class: "draw-commands-field" }, say("span", {}, "canvas.commands.search"), input), list)));
+    dialog.append(h("div", { class: "kit-dialog-actions" }, say("button", { type: "button", class: "kit-button", "data-kind": "normal" }, "app.close")));
+    scrim.append(dialog);
+    overlay.append(scrim);
+    requestAnimationFrame(() => { place(light, `width: ${list.clientWidth}px; height: 29px; translate: 0px;`); flushPlaces(); });
+    return input;
+  }
+
+  // ── La notifica (`ui/notify.ts`) ─────────────────────────────────────
+  function toastEl() {
+    const t = aria(h("div", { class: "toast", "data-tone": "info", role: "region" }), "notices.toast");
+    t.append(say("span", { class: "toast-text" }, "canvas.removed"),
+      say("button", { type: "button", class: "toast-action" }, "app.undo"),
+      aria(h("button", { type: "button", class: "toast-close", text: "×" }), "notices.dismiss"));
+    toasts.append(t);
+  }
+
+  // ── Dove sta un elemento, rispetto allo schermo del prototipo ─────────
+  function rel(el) {
+    const a = el.getBoundingClientRect(), b = screen.getBoundingClientRect();
+    return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+  }
+
+  // ── Che cosa mostra ogni stato ───────────────────────────────────────
+  function config() {
+    const narrow = main.dataset.width === "700";
+    const s = state.scene;
+    const cfg = {
+      narrow, readonly: state.readonly === "yes", tool: "select", flyout: null, selection: [], cards: CARDS,
+      penOpen: false, moreOpen: false, optionsCards: false, menu: false, zoomMenu: false, nav: false,
+      inspector: state.inspector === "open", part: state.part, find: null, blank: false, radial: false,
+      simple: false, bare: false, toast: false, commands: false, twins: false, longFolder: false, zoom: 1,
+      edgeSelected: null, veil: null,
+    };
+    if (s === "colonna") cfg.flyout = state.flyout === "none" ? null : state.flyout;
+    if (s === "opzioni") {
+      cfg.tool = state.tool === "select-cards" ? "select" : state.tool;
+      cfg.optionsCards = state.tool === "select-cards";
+      cfg.penOpen = state.pen === "open" && ["pen", "highlighter", "eraser"].includes(cfg.tool);
+      cfg.moreOpen = state.more === "open";
+      if (cfg.optionsCards || state.together === "yes") cfg.selection = ["varianza", "deviazione", "bessel"];
+    }
+    if (s === "selezione") {
+      if (state.count === "1") cfg.selection = ["varianza"];
+      else if (state.count === "3") cfg.selection = ["varianza", "deviazione", "bessel"];
+      else { cfg.cards = GRID; cfg.selection = GRID.map((c) => c.id); }
+    }
+    if (s === "banda") {
+      if (state.band === "normal" || state.band === "long" || state.band === "zoom") cfg.selection = ["varianza", "deviazione", "bessel"];
+      if (state.band === "twins") { cfg.selection = ["relazione"]; cfg.twins = true; }
+      cfg.longFolder = state.band === "long";
+      cfg.zoomMenu = state.band === "zoom";
+    }
+    if (s === "navigatore") {
+      cfg.zoom = 2;
+      cfg.nav = state.nav === "open";
+      cfg.menu = state.nav === "closed";
+    }
+    if (s === "ispettore") {
+      cfg.inspector = true;
+      if (state.part === "card" || state.part === "raw") cfg.selection = ["varianza"];
+      if (state.part === "many") cfg.selection = ["varianza", "deviazione", "bessel"];
+      if (state.part === "edge") cfg.edgeSelected = "e1";
+    }
+    if (s === "cerca") {
+      const total = Number(state.found);
+      cfg.find = { total, query: total === 0 ? "covarianza" : total === 3 ? "deviazione" : "varianza" };
+      if (total === 3) cfg.veil = { current: "deviazione", found: ["varianza", "deviazione", "esercizi"] };
+      if (total === 200) cfg.veil = { current: "varianza", found: ["varianza", "deviazione", "bessel", "domande", "esercizi"] };
+    }
+    if (s === "vuota") { cfg.blank = true; cfg.cards = []; }
+    if (s === "radiale") cfg.radial = true;
+    if (s === "semplice") {
+      cfg.simple = true;
+      cfg.tool = "pen";
+      cfg.inspector = false;
+      cfg.bare = state.bare === "yes";
+    }
+    if (s === "notifica") { cfg.toast = true; cfg.cards = CARDS.filter((c) => c.id !== "esercizi"); }
+    if (s === "comandi") cfg.commands = true;
+    // A 700 px la lavagna rimpicciolisce perché si veda la stessa scena.
+    if (narrow && cfg.zoom === 1 && cfg.cards !== GRID) cfg.zoom = cfg.inspector ? 0.5 : 0.72;
+    if (narrow && cfg.cards === GRID) cfg.zoom = cfg.inspector ? 0.42 : 0.72;
+    if (!narrow && cfg.inspector && cfg.zoom === 1) cfg.zoom = 0.94;
+    cfg.origin = s === "navigatore" ? { x: -60, y: -150 } : { x: 16, y: 8 };
+    return cfg;
+  }
+
+  let focusTarget = null;
+
+  function render() {
+    PLACES.clear();
+    overlay.replaceChildren();
+    toasts.replaceChildren();
+    const cfg = config();
+    main.dataset.scene = state.scene;
+    board.toggleAttribute("data-narrow", cfg.narrow);
+    board.toggleAttribute("data-readonly", cfg.readonly);
+    board.toggleAttribute("data-bare", cfg.bare);
+    board.dataset.workspace = cfg.simple ? "simple" : "full";
+    app.dataset.inspector = cfg.inspector ? "open" : "closed";
+    inspector.hidden = !cfg.inspector;
+
+    const menuButton = buildTop(cfg);
+    buildRail(cfg);
+    buildOptions(cfg);
+    buildBlank(cfg);
+    buildFind(cfg);
+    if (cfg.inspector) buildInspector(cfg);
+    const zoomButton = buildBand(cfg);
+
+    // Le schede e i fili.
+    stage.replaceChildren();
+    edges.replaceChildren();
+    const chosen = new Set(cfg.selection);
+    for (const c of cfg.cards) {
+      const o = { selected: chosen.has(c.id) };
+      if (["varianza", "deviazione", "bessel"].includes(c.id) && (cfg.optionsCards || state.scene === "selezione" || state.scene === "banda" || state.scene === "ispettore" || state.scene === "navigatore")) o.color = "4";
+      if (cfg.veil) {
+        if (cfg.veil.found.includes(c.id)) o.found = c.id === cfg.veil.current ? "current" : "match";
+        else if (c.type !== "group") o.veiled = true;
+      }
+      stage.append(cardEl(c, o));
+    }
+    if (cfg.cards === CARDS || state.scene === "notifica") {
+      for (const e of EDGES) if (byId(cfg.cards, e.from) && byId(cfg.cards, e.to)) edges.append(edgeEl(e, cfg.cards, cfg.edgeSelected === e.id));
+    }
+    place(world, `transform: translate(${cfg.origin.x}px, ${cfg.origin.y}px) scale(${cfg.zoom});`);
+    buildSelectionBar(cfg, cfg.cards);
+
+    // Il navigatore.
+    navigator.hidden = !cfg.nav;
+    main.dataset.corner = state.corner;
+
+    // Ciò che si apre sopra: tendine, menu, finestre.
+    requestAnimationFrame(() => {
+      focusTarget = null;
+      if (cfg.flyout) focusTarget = flyoutEl(cfg)?.querySelector("[tabindex='0']") ?? null;
+      if (cfg.penOpen) {
+        const pen = optionsRow.querySelector(".canvas-ink-pen");
+        const pop = penMenuEl(cfg.tool);
+        overlay.append(pop);
+        const r = rel(pen);
+        place(pop, `left: ${Math.max(8, Math.min(r.x, screen.clientWidth - 316))}px; top: ${r.y + r.h + 6}px;`);
+      }
+      if (cfg.menu) {
+        const m = menuEl([
+          { key: "canvas.menu.add_file", icon: "draw-image" },
+          { key: "canvas.menu.add_link" },
+          "-",
+          { key: "menu.view", sub: true, open: true },
+          { key: "canvas.menu.workspace", sub: true },
+          { key: "canvas.menu.customize" },
+          "-",
+          { key: "canvas.menu.find", icon: "search", hint: "Ctrl+F" },
+          { key: "canvas.menu.commands", hint: "Ctrl+/" },
+        ], T("canvas.menu"));
+        const sub = menuEl([
+          { key: "canvas.navigator", icon: "draw-navigator", check: false },
+          "-",
+          { key: "canvas.fit", icon: "draw-fit", hint: "Shift+1" },
+          { key: "canvas.fit_selection", hint: "Shift+2" },
+          "-",
+          { key: "canvas.menu.hide_ui", icon: "draw-hide-ui", hint: "Ctrl+." },
+        ], T("menu.view"));
+        const r = rel(menuButton);
+        place(m, `left: ${r.x}px; top: ${r.y + r.h + 4}px;`);
+        requestAnimationFrame(() => {
+          const row = m.querySelector("[aria-haspopup]");
+          const rr = rel(row);
+          place(sub, `left: ${rr.x + rr.w + 6}px; top: ${rr.y - 4}px;`);
+          flushPlaces();
+        });
+      }
+      if (cfg.zoomMenu) {
+        const m = menuEl([
+          { key: "canvas.zoom.50", check: cfg.zoom === 0.5, radio: true },
+          { key: "canvas.zoom.100", check: cfg.zoom === 1, radio: true },
+          { key: "canvas.zoom.200", check: cfg.zoom === 2, radio: true },
+          "-",
+          { key: "canvas.zoom.all", hint: "Shift+1" },
+          { key: "canvas.zoom.selection", hint: "Shift+2" },
+        ], T("canvas.status.zoom", { n: Math.round(cfg.zoom * 100) }));
+        requestAnimationFrame(() => {
+          const r = rel(zoomButton);
+          place(m, `left: ${Math.min(r.x, screen.clientWidth - m.offsetWidth - 8)}px; top: ${r.y - m.offsetHeight - 6}px;`);
+          flushPlaces();
+        });
+      }
+      if (cfg.radial) {
+        const ring = radialEl();
+        const r = rel(area);
+        place(ring, `left: ${r.x + r.w * 0.5}px; top: ${r.y + r.h * 0.5}px;`);
+        focusTarget = ring.querySelector("[tabindex='0']");
+      }
+      if (cfg.commands) focusTarget = commandsEl();
+      if (cfg.toast) toastEl();
+      if (cfg.nav) paintNavigator(cfg, cfg.cards);
+      flushPlaces();
+    });
+    flushPlaces();
+    tip.textContent = TIPS[state.scene];
+  }
+
+  const TIPS = {
+    colonna: "La colonna è un solo punto di tabulazione: le frecce passano fra gli strumenti, Invio sceglie, Alt+Giù (o un clic sull'angolo) apre la tendina. A 700 px la colonna va sotto la lavagna e le tendine si aprono verso l'alto.",
+    opzioni: "La riga dice le opzioni dello strumento; con la Penna, l'Evidenziatore e la Gomma c'è il pulsante del menu delle penne di N4. A 700 px quel che non sta va in «…».",
+    selezione: "La barra compare a fine gesto sopra le schede scelte, centrata, dentro la vista; vicino al bordo alto va sotto. Allinea con più schede, Apri con una.",
+    banda: "Le voci della lavagna nella banda della shell: lo zoom (un clic apre il menu), le schede scelte, le copie, la sola lettura col perché, la cartella dei file trascinati.",
+    navigatore: "Con la lavagna più grande della vista il navigatore c'è; chiuso, si riapre da ≡ › Vista. La mappa è una sola <canvas>, ridisegnata a fine gesto.",
+    ispettore: "Le linguette Schede, Scheda, Fili e Fonti stanno accanto a quelle della shell. «Avanzate» mostra il nodo grezzo, chiave e valore.",
+    cerca: "Ctrl+F apre la barra; Invio e Maiusc+Invio passano fra i risultati, le schede senza risultati si velano, Esc chiude e la vista resta.",
+    vuota: "Al centro della lavagna vuota tre righe e tre pulsanti; in sola lettura solo le righe.",
+    radiale: "Il menu radiale del disegno così com'è: Annulla in alto, Ripeti in basso, gli ultimi strumenti a destra, gli ultimi colori a sinistra; i tasti del tastierino numerico scelgono.",
+    semplice: "Lo spazio Semplice: caselle da 44 px, sei strumenti, «Completo» in fondo. Ctrl+. nasconde la colonna e la riga.",
+    notifica: "Togliere una scheda non tocca il file: la notifica lo dice e offre Annulla.",
+    comandi: "Ctrl+/ è la ricerca fra i comandi del disegno così com'è, col catalogo della lavagna (T48).",
+  };
+
+  // ── La colonna con la tastiera (il roving del kit) ───────────────────
+  rail.addEventListener("keydown", (e) => {
+    const slot = e.target instanceof Element ? e.target.closest(".kit-rail-slot") : null;
+    if (!slot) return;
+    const i = railSlots.indexOf(slot);
+    const vertical = !board.hasAttribute("data-narrow");
+    const next = vertical ? "ArrowDown" : "ArrowRight", prev = vertical ? "ArrowUp" : "ArrowLeft";
+    let j = -1;
+    if (e.key === next) j = (i + 1) % railSlots.length;
+    else if (e.key === prev) j = (i - 1 + railSlots.length) % railSlots.length;
+    else if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = railSlots.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    for (const s of railSlots) s.tabIndex = -1;
+    railSlots[j].tabIndex = 0;
+    railSlots[j].focus();
+  });
+
+  // ── Il fuoco: «Il prossimo controllo» lo porta avanti nello schermo ───
+  const FOCUSABLE = "button:not([disabled]), input, select, [tabindex]:not([tabindex='-1']), .kit-rail-slot, .canvas-node";
+  function focusables() {
+    return [...screen.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el.closest(".proto-overlay"));
+  }
+  let focusIndex = -1;
+  function moveFocus(step) {
+    const list = focusables();
+    if (!list.length) return;
+    const current = list.indexOf(document.activeElement);
+    focusIndex = ((current >= 0 ? current : focusIndex) + step + list.length) % list.length;
+    for (const el of screen.querySelectorAll("[data-proto-ring]")) el.removeAttribute("data-proto-ring");
+    const el = list[focusIndex];
+    el.focus({ focusVisible: true });
+    if (!el.matches(":focus-visible")) el.setAttribute("data-proto-ring", "");
+  }
+  $("#proto-focus-next").addEventListener("click", () => moveFocus(1));
+  $("#proto-focus-prev").addEventListener("click", () => moveFocus(-1));
+  screen.addEventListener("focusout", (e) => { if (e.target instanceof Element) e.target.removeAttribute("data-proto-ring"); });
+
+  // Un clic su una linguetta dell'ispettore la sceglie, come nella shell.
+  views.addEventListener("click", (e) => {
+    const tab = e.target instanceof Element ? e.target.closest("[data-proto-part]") : null;
+    if (!tab) return;
+    state.part = tab.dataset.protoPart;
+    render();
+    syncBar();
+  });
+
+  // ── La barra del prototipo ───────────────────────────────────────────
+  function syncBar() {
+    for (const b of document.querySelectorAll(".proto-bar button")) {
+      const key = Object.keys(b.dataset).find((k) => k.startsWith("proto"));
+      if (!key) continue;
+      const name = key.slice(5).toLowerCase();
+      let value;
+      if (name === "width") value = main.dataset.width;
+      else if (name === "theme") value = document.documentElement.dataset.theme;
+      else value = state[name];
+      b.setAttribute("aria-pressed", String(b.dataset[key] === value));
+    }
+    for (const fs of document.querySelectorAll("[data-proto-for]")) fs.hidden = !fs.dataset.protoFor.split(" ").includes(state.scene);
+  }
+
+  document.querySelector(".proto-bar").addEventListener("click", (e) => {
+    const b = e.target instanceof Element ? e.target.closest("button") : null;
+    if (!b) return;
+    const key = Object.keys(b.dataset).find((k) => k.startsWith("proto"));
+    if (!key) return;
+    const name = key.slice(5).toLowerCase();
+    const value = b.dataset[key];
+    if (name === "width") main.dataset.width = value;
+    else if (name === "theme") document.documentElement.dataset.theme = value;
+    else state[name] = value;
+    render();
+    syncBar();
+  });
+
+  if (!document.documentElement.dataset.theme) {
+    document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  render();
+  syncBar();
+  // Per le foto: window.protoSet({ scene: "opzioni", tool: "pen" }, "700").
+  window.protoSet = (patch, width) => {
+    Object.assign(state, patch);
+    if (width) main.dataset.width = width;
+    render();
+    syncBar();
+  };
+  window.protoFocus = () => focusTarget;
+})();
+</script>
+</body>
+</html>
