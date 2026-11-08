@@ -16,8 +16,14 @@
 //
 // Un tema che eredita dalla serie (`extends`, ADR 0240) non sostituisce la
 // pelle di serie: la lascia in `pelle` e mette la sua in un canale proprio,
-// `pelle-tema`, subito dopo. Il posto `caratteri-tema` aspetta i caratteri di
-// un tema allo stesso modo.
+// `pelle-tema`, subito dopo.
+//
+// I caratteri di un tema (`fonts` nel manifest) vanno in `caratteri-tema`,
+// subito dopo quelli di serie. Il CSS di un tema non può scrivere
+// `@font-face` (un `src:` scritto a mano potrebbe chiamare la rete): le regole
+// le scrive questo file, coi valori del manifest e l'URL `data:` del file, e la
+// pelle usa la famiglia per nome. Si sostituiscono nello stesso giro del
+// foglio e delle pelli, e un tema che non ne porta svuota il canale.
 //
 // **L'ordine è dichiarato, non una conseguenza di quando si monta.** Finché i
 // canali erano due, appendere in coda bastava — l'ordine di montaggio era
@@ -49,6 +55,7 @@ import { mountMirroredOptions, mountedThemeOptions, type MirroredOptions } from 
 import type { ContrastPair } from "./contrast-fixture";
 import { THEME_2_PROFILE } from "./scrittoio/profile";
 import { t } from "../i18n/strings";
+import { THEME_FONT_LIMITS, themeFontFault, type ThemeFontFault } from "../rules/mirrored";
 
 export type Layer =
   | "caratteri"
@@ -174,7 +181,7 @@ function replace(text: string, layer: Layer): void {
   else head.append(el);
 }
 
-function style(text: string, layer: "foglio" | "pelle" | "pelle-tema"): HTMLStyleElement {
+function style(text: string, layer: (typeof THEME_LAYERS)[number]): HTMLStyleElement {
   const element = document.createElement("style");
   element.dataset.fub = layer;
   element.textContent = text;
@@ -182,35 +189,156 @@ function style(text: string, layer: "foglio" | "pelle" | "pelle-tema"): HTMLStyl
 }
 
 /** I canali che un fascio di tema possiede: si sostituiscono tutti insieme. */
-const THEME_LAYERS = ["foglio", "pelle", "pelle-tema"] as const;
+const THEME_LAYERS = ["caratteri-tema", "foglio", "pelle", "pelle-tema"] as const;
+
+/** Il primo elemento montato che nella cascata viene dopo `layer`, o `null`. */
+function mountedAfter(layer: Layer): HTMLStyleElement | null {
+  const position = ORDER.indexOf(layer);
+  return [...document.head.querySelectorAll<HTMLStyleElement>("style[data-fub]")].find(
+    (existing) => ORDER.indexOf(existing.dataset.fub as Layer) > position,
+  ) ?? null;
+}
 
 /**
- * Sostituisce foglio e pelli in una sola commit, dopo che ogni cancello è
- * verde. Senza eredità monta foglio e pelle come sempre, e `pelle-tema` si
- * toglie; con l'eredità la pelle di serie va in `pelle` e quella del tema, se
- * c'è, in `pelle-tema`.
+ * Sostituisce caratteri, foglio e pelli del tema in una sola commit, dopo che
+ * ogni cancello è verde. Senza eredità monta foglio e pelle come sempre, e
+ * `pelle-tema` si toglie; con l'eredità la pelle di serie va in `pelle` e
+ * quella del tema, se c'è, in `pelle-tema`. Le regole `@font-face` del tema
+ * vanno in `caratteri-tema`; un tema senza caratteri lo lascia vuoto.
  */
-function replaceTheme(sheet: string, skin: string | undefined, inherited: string | undefined): void {
+function replaceTheme(
+  fonts: string | undefined,
+  sheet: string,
+  skin: string | undefined,
+  inherited: string | undefined,
+): void {
   const head = document.head;
   const previous = [...head.querySelectorAll<HTMLStyleElement>(
     THEME_LAYERS.map((layer) => `style[data-fub="${layer}"]`).join(", "),
   )];
+  const faces = fonts === undefined ? [] : [style(fonts, "caratteri-tema")];
   const next = inherited === undefined
     ? [style(sheet, "foglio"), ...(skin === undefined ? [] : [style(skin, "pelle")])]
     : [style(sheet, "foglio"), style(inherited, "pelle"), ...(skin === undefined ? [] : [style(skin, "pelle-tema")])];
-  // Il primo canale montato che viene dopo i canali del tema: di solito le
-  // preferenze, ma anche i frammenti quando le preferenze non ci sono ancora.
-  const last = ORDER.indexOf("pelle-tema");
-  const anchor = [...head.querySelectorAll<HTMLStyleElement>("style[data-fub]")].find(
-    (existing) => ORDER.indexOf(existing.dataset.fub as Layer) > last,
-  ) ?? null;
+  // I caratteri prima del primo canale che viene dopo di loro (di solito il
+  // foglio di prima, che se ne va subito sotto); foglio e pelli prima del primo
+  // canale che viene dopo i canali del tema: di solito le preferenze, ma anche
+  // i frammenti quando le preferenze non ci sono ancora.
+  const facesAnchor = mountedAfter("caratteri-tema");
+  const anchor = mountedAfter("pelle-tema");
   try {
+    for (const element of faces) head.insertBefore(element, facesAnchor);
     for (const element of next) head.insertBefore(element, anchor);
   } catch (error) {
-    for (const element of next) element.remove();
+    for (const element of [...faces, ...next]) element.remove();
     throw error;
   }
   for (const element of previous) element.remove();
+}
+
+/** La firma con cui comincia ogni file WOFF2: un controllo sui byte, locale. */
+const WOFF2_SIGNATURE = [0x77, 0x4f, 0x46, 0x32];
+
+/** La frase del cancello per un guasto della regola dei caratteri. */
+const FONT_FAULT_REASON: Readonly<Record<ThemeFontFault, string>> = {
+  family: `la famiglia vuole lettere e cifre ASCII, - e spazi singoli, al massimo ${THEME_FONT_LIMITS.family_chars}`,
+  series_family: "è una famiglia di serie",
+  reserved_family: "è una parola chiave del CSS, non una famiglia",
+  file: "il file non è fonts/<nome>.woff2 fra gli asset",
+  weight: `il peso dev'essere un intero fra ${THEME_FONT_LIMITS.weights[0]} e ${THEME_FONT_LIMITS.weights[1]}`,
+  style: "lo stile dev'essere normal o italic",
+};
+
+/** Una voce di `fonts` come arriva dal fascio: ogni campo va controllato. */
+interface UntrustedFont {
+  readonly family?: unknown;
+  readonly file?: unknown;
+  readonly weight?: unknown;
+  readonly style?: unknown;
+}
+
+function declaredFonts(manifest: ThemeBundleManifest): readonly UntrustedFont[] | null {
+  const fonts: unknown = (manifest as { fonts?: unknown }).fonts;
+  if (fonts === undefined) return [];
+  return Array.isArray(fonts) ? fonts as UntrustedFont[] : null;
+}
+
+/**
+ * Tutti i motivi per cui i caratteri del fascio non si possono montare. La
+ * forma di ogni voce la decide la regola rispecchiata (`themeFontFault`, la
+ * stessa dell'host per fixture); qui restano la faccia ripetuta e i byte.
+ */
+function fontReasons(
+  manifest: ThemeBundleManifest,
+  assets: Readonly<Record<string, unknown>>,
+): string[] {
+  const fonts = declaredFonts(manifest);
+  if (fonts === null) return ["caratteri: l'elenco non è una lista"];
+  const limits = THEME_FONT_LIMITS;
+  const reasons: string[] = [];
+  if (fonts.length > limits.fonts) {
+    reasons.push(`caratteri: ${fonts.length} dichiarati, al massimo ${limits.fonts}`);
+  }
+  const faces = new Set<string>();
+  const sizes = new Map<string, number>();
+  for (const font of fonts) {
+    const family = typeof font?.family === "string" ? font.family : "";
+    const where = `caratteri: ${family || "<senza famiglia>"}`;
+    const fault = themeFontFault(font?.family, font?.file, font?.weight, font?.style);
+    if (fault !== null) {
+      reasons.push(`${where}: ${FONT_FAULT_REASON[fault]}`);
+      continue;
+    }
+    const face = `${family.toLowerCase()}|${String(font.weight)}|${String(font.style)}`;
+    if (faces.has(face)) reasons.push(`${where}: la stessa faccia è dichiarata due volte`);
+    faces.add(face);
+    const file = String(font.file);
+    const asset = `${manifest.asset_namespace}${file}`;
+    const bytes = Object.prototype.hasOwnProperty.call(assets, asset) ? bytesOf(assets[asset]) : null;
+    if (bytes === null) {
+      reasons.push(`${where}: il file ${file} manca dal fascio`);
+      continue;
+    }
+    if (!WOFF2_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
+      reasons.push(`${where}: il file ${file} non è WOFF2`);
+    }
+    if (bytes.length > limits.font_bytes) {
+      reasons.push(`${where}: il file ${file} supera ${limits.font_bytes} byte`);
+    }
+    sizes.set(file, bytes.length);
+  }
+  const total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
+  if (total > limits.font_total_bytes) {
+    reasons.push(`caratteri: insieme superano ${limits.font_total_bytes} byte`);
+  }
+  return reasons;
+}
+
+/**
+ * Le regole `@font-face` dei caratteri del tema, o `undefined` se non ne
+ * porta. Si chiama solo su un fascio che ha passato il cancello: la famiglia
+ * sta fra virgolette senza fughe perché il cancello ne ha già fissato
+ * l'alfabeto, e l'unico `src` è l'URL `data:` dei byte del file.
+ */
+export function themeFontFaces(
+  manifest: ThemeBundleManifest,
+  assets: Readonly<Record<string, unknown>>,
+): string | undefined {
+  const fonts = declaredFonts(manifest);
+  if (fonts === null || fonts.length === 0) return undefined;
+  return fonts.map((font) => {
+    const bytes = bytesOf(assets[`${manifest.asset_namespace}${String(font.file)}`]) ?? [];
+    return [
+      "@font-face {",
+      `  font-family: "${String(font.family)}";`,
+      `  font-style: ${String(font.style)};`,
+      `  font-weight: ${String(font.weight)};`,
+      "  font-display: swap;",
+      `  src: url("data:font/woff2;base64,${base64(bytes)}") format("woff2");`,
+      "}",
+      "",
+    ].join("\n");
+  }).join("\n");
 }
 
 function mimeType(asset: string): string {
@@ -391,6 +519,7 @@ export function validateThemeBundle(bundle: ThemeBundle, light: ThemeLight): str
     }
     if (bytesOf(value) === null) reasons.push(`asset: ${asset} non contiene byte validi`);
   }
+  reasons.push(...fontReasons(bundle.manifest, assets));
   const referenced = themeAssetUrls(`${bundle.sheet}\n${bundle.skin ?? ""}`);
   for (const asset of referenced) {
     if (asset.startsWith(bundle.manifest.asset_namespace) &&
@@ -424,6 +553,7 @@ export function mountThemeBundle(
       ? undefined
       : materializeAssets(bundle.skin, bundle.assets, bundle.manifest.asset_namespace);
     replaceTheme(
+      themeFontFaces(bundle.manifest, bundle.assets),
       materializeAssets(bundle.sheet, bundle.assets, bundle.manifest.asset_namespace),
       skin,
       bundle.inherited?.skin,

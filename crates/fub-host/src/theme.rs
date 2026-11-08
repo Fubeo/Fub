@@ -57,6 +57,19 @@
 //! eredita e non porta niente — né fogli, né pelle, né asset — è rifiutato.
 //! Senza `extends` tutto resta com'era: un foglio per ogni luce offerta.
 //!
+//! # I caratteri di un tema
+//!
+//! Da `theme-2` un manifest può portare dei caratteri
+//! ([`ThemeFont`](fub_abi::theme::ThemeFont)): una
+//! famiglia, un file WOFF2 fra i suoi asset (`fonts/<nome>.woff2`), un peso e
+//! uno stile. Il CSS di un tema resta senza `@font-face`: la regola la scrive
+//! la shell, coi valori del manifest e l'URL `data:` del file, così nessun
+//! `src:` scritto a mano può chiamare la rete. Qui (`check_fonts` e
+//! `check_font_files`) si decide ciò che si decide senza renderer: la forma
+//! di ogni voce, che la famiglia non sia una di serie, che il file ci sia e
+//! cominci con la firma `wOF2`, e i limiti ([`MAX_THEME_FONTS`],
+//! [`MAX_THEME_FONT_BYTES`], [`MAX_THEME_FONT_TOTAL_BYTES`]).
+//!
 //! # L'installazione è una cartella, e atomica
 //!
 //! Un tema installato è `<config>/themes/<id>/` (vedi
@@ -74,9 +87,14 @@
 //! niente).
 
 use camino::{Utf8Path, Utf8PathBuf};
+use fub_abi::rules::theme_font::{
+    theme_font_fault, ThemeFontFault, MAX_THEME_FONT_FILE_NAME, THEME_FONT_WEIGHTS,
+};
 use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::theme::{
-    ThemeEngine, ThemeLight, ThemeManifest, ThemeSetting, MAX_THEME_SETTINGS, THEME_ENGINE,
+    ThemeEngine, ThemeFontStyle, ThemeLight, ThemeManifest, ThemeSetting, MAX_THEME_FONTS,
+    MAX_THEME_FONT_BYTES, MAX_THEME_FONT_FAMILY, MAX_THEME_FONT_TOTAL_BYTES, MAX_THEME_SETTINGS,
+    THEME_ENGINE,
 };
 use fub_abi::traits::{Plugin, PluginManifest};
 use fub_abi::{PluginError, Text};
@@ -112,6 +130,9 @@ pub const MAX_THEME_SETTING_NAME: usize = 48;
 /// Quante opzioni può offrire una scelta di un tema.
 pub const MAX_THEME_SETTING_OPTIONS: usize = 16;
 
+/// La firma con cui comincia ogni file WOFF2.
+const WOFF2_SIGNATURE: &[u8; 4] = b"wOF2";
+
 /// Il manifest del tema di serie: la costante che il §29.4 chiede, identica al
 /// campione pinato dal banco di `fub_abi::theme` (id, nome, versione, motore,
 /// luci e namespace fissati lì).
@@ -135,6 +156,7 @@ pub fn series_manifest() -> ThemeManifest {
         ],
         settings: Vec::new(),
         extends: None,
+        fonts: Vec::new(),
     }
 }
 
@@ -313,6 +335,7 @@ impl ThemeBundle {
         check_id(&manifest.id)?;
         check_settings(&manifest)?;
         check_extends(&manifest)?;
+        check_fonts(&manifest)?;
         // Check every well-known bundle file before any later copy/read. Missing
         // sheets and skin remain allowed here; read_theme/list_themes decide
         // whether a requested light is actually loadable.
@@ -331,6 +354,7 @@ impl ThemeBundle {
             }
         }
         brings += validate_asset_limits(&root, &manifest.id)?;
+        check_font_files(&root, &manifest)?;
         // Un tema che eredita e non porta niente — né fogli, né pelle, né un
         // asset (caratteri, icone) — è la serie con un altro nome: si dice
         // all'autore, invece di installare un doppione.
@@ -501,6 +525,133 @@ fn check_extends(manifest: &ThemeManifest) -> Result<(), ThemeError> {
             "`extends` needs `{}`: `{THEME_ENGINE}` cannot inherit",
             ThemeEngine::Theme2.as_str()
         )));
+    }
+    Ok(())
+}
+
+/// I caratteri del manifest reggono? Si decide sulla sola forma, prima di
+/// toccare il disco: motore, quanti sono, ogni voce secondo la regola del
+/// contratto ([`theme_font_fault`], la stessa che la shell rispecchia), e che
+/// la stessa faccia non sia dichiarata due volte. I file li guarda
+/// [`check_font_files`].
+fn check_fonts(manifest: &ThemeManifest) -> Result<(), ThemeError> {
+    let bad = |why: String| ThemeError::Malformed(why);
+    if manifest.fonts.is_empty() {
+        return Ok(());
+    }
+    if manifest.engine == ThemeEngine::Theme1 {
+        return Err(bad(format!(
+            "fonts need `{}`: `{THEME_ENGINE}` has none",
+            ThemeEngine::Theme2.as_str()
+        )));
+    }
+    if manifest.fonts.len() > MAX_THEME_FONTS {
+        return Err(bad(format!(
+            "{} fonts declared, at most {MAX_THEME_FONTS} are allowed",
+            manifest.fonts.len()
+        )));
+    }
+    let mut faces = std::collections::BTreeSet::new();
+    for font in &manifest.fonts {
+        let family = font.family.as_str();
+        let style = match font.style {
+            ThemeFontStyle::Normal => "normal",
+            ThemeFontStyle::Italic => "italic",
+        };
+        if let Some(fault) = theme_font_fault(family, &font.file, f64::from(font.weight), style) {
+            return Err(bad(font_fault_message(
+                fault,
+                family,
+                &font.file,
+                font.weight,
+            )));
+        }
+        // La famiglia ha già l'alfabeto ASCII della regola, e il motore
+        // confronta i nomi di `font-family` senza maiuscole: `Carta` e `carta`
+        // sono la stessa faccia.
+        if !faces.insert((family.to_ascii_lowercase(), font.weight, font.style)) {
+            return Err(bad(format!(
+                "font `{family}` declares weight {} and style {style} twice",
+                font.weight
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// La frase per l'autore di un guasto della regola dei caratteri.
+fn font_fault_message(fault: ThemeFontFault, family: &str, file: &str, weight: u16) -> String {
+    let (lightest, heaviest) = THEME_FONT_WEIGHTS;
+    match fault {
+        ThemeFontFault::Family => format!(
+            "font family `{family}` must be 1 to {MAX_THEME_FONT_FAMILY} characters \
+             of letters, digits, `-` and single spaces between words"
+        ),
+        ThemeFontFault::SeriesFamily => {
+            format!("font family `{family}` is a series family: a theme names its own")
+        }
+        ThemeFontFault::ReservedFamily => {
+            format!("font family `{family}` is a CSS keyword, not a family name")
+        }
+        ThemeFontFault::File => format!(
+            "font file `{file}` is not a theme asset: it must be `fonts/<name>.woff2`, \
+             with a name of 1 to {MAX_THEME_FONT_FILE_NAME} characters of \
+             a-z, A-Z, 0-9, `-` or `_`"
+        ),
+        ThemeFontFault::Weight => format!(
+            "font `{family}` declares weight {weight}, which is not between \
+             {lightest} and {heaviest}"
+        ),
+        // Lo stile arriva già tipato da serde: un valore sconosciuto non
+        // diventa mai un `ThemeFont`.
+        ThemeFontFault::Style => format!("font `{family}` declares an unknown style"),
+    }
+}
+
+/// I file dei caratteri ci sono, sono WOFF2 e stanno nei limiti? Un file
+/// nominato da due voci si conta una volta.
+fn check_font_files(root: &Utf8Path, manifest: &ThemeManifest) -> Result<(), ThemeError> {
+    let files: std::collections::BTreeSet<&str> = manifest
+        .fonts
+        .iter()
+        .map(|font| font.file.as_str())
+        .collect();
+    let mut total = 0_u64;
+    for file in files {
+        let path = root.join(file);
+        // Il limite degli asset qui, quello dei caratteri subito sotto: così
+        // l'autore legge che è il carattere a pesare troppo.
+        let Some(handle) = open_regular(&path, root, &manifest.id, MAX_THEME_ASSET_BYTES, false)?
+        else {
+            return Err(ThemeError::Malformed(format!(
+                "font file `{file}` is not among the theme assets"
+            )));
+        };
+        let size = handle
+            .metadata()
+            .map_err(|error| ThemeError::Io(format!("{path}: {error}")))?
+            .len();
+        if size > MAX_THEME_FONT_BYTES {
+            return Err(ThemeError::Malformed(format!(
+                "font file `{file}` exceeds {MAX_THEME_FONT_BYTES} bytes"
+            )));
+        }
+        let mut signature = Vec::with_capacity(WOFF2_SIGNATURE.len());
+        handle
+            .take(WOFF2_SIGNATURE.len() as u64)
+            .read_to_end(&mut signature)
+            .map_err(|error| ThemeError::Io(format!("{path}: {error}")))?;
+        if signature.as_slice() != WOFF2_SIGNATURE {
+            return Err(ThemeError::Malformed(format!(
+                "font file `{file}` is not WOFF2: it does not start with `wOF2`"
+            )));
+        }
+        total = total.saturating_add(size);
+        if total > MAX_THEME_FONT_TOTAL_BYTES {
+            return Err(ThemeError::Malformed(format!(
+                "the theme fonts exceed {MAX_THEME_FONT_TOTAL_BYTES} bytes together"
+            )));
+        }
     }
     Ok(())
 }
@@ -772,10 +923,19 @@ pub fn read_theme(
     }
     let skin_path = dir.join("skin.css");
     let skin = read_theme_text(&skin_path, &dir, id, MAX_THEME_CSS_BYTES, false)?;
-    let needed = referenced_assets(
+    let mut needed = referenced_assets(
         sheet.as_deref(),
         skin.as_deref(),
         &theme.manifest.asset_namespace,
+    );
+    // I file dei caratteri viaggiano col fascio anche se nessun CSS li nomina:
+    // la regola `@font-face` la scrive la shell.
+    needed.extend(
+        theme
+            .manifest
+            .fonts
+            .iter()
+            .map(|font| format!("{}{}", theme.manifest.asset_namespace, font.file)),
     );
     let assets = asset_inventory(&dir, &theme.manifest.asset_namespace, &needed)?;
     Ok(ThemePayload {
