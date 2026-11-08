@@ -324,23 +324,26 @@ Se una di queste cade, la stima si allunga.
 | K3 T17 · il sì dell'utente | K3 | aspetta solo il sì (T1–T16, T18 e T19 fatti; CI completa verde, run 42049126094) | nessuno | medio: un crate nuovo (`fub-motori`), patch nel `vendor/`, tre sistemi | — | il sì dell'utente |
 | Unire #295 (K3, con K3-IPC T8) | K3 | PR pronta, testa 165b8fa8 | il sì dell'utente | medio | S | `main` ha `crates/fub-motori` e i comandi `open_key`, `warm_engine` e `document_closed` |
 | Riallineare #290 a `main` e unirla | K2 | 7 di 7; la prova con una persona non è fatta | la prova dell'utente col protocollo di K2, prima di segnarla pronta (D13 A) | basso | S | CI completa verde, OK dell'utente |
-| PA T1 · il finto del banco con le impostazioni dell'host | PA | da fare | #295 in `main` (d90a09d0 di K3 cambia `bench/fake-ipc.ts`) | basso | S | `bench/fake-ipc.test.ts` |
+| PA T1 · il finto del banco con le impostazioni dell'host | PA | fatto (baseline delle impostazioni dal runner) | #295 in `main` (d90a09d0 di K3 cambia `bench/fake-ipc.ts`) | basso | S | `bench/fake-ipc.test.ts` |
 | PA T3 · i comandi in sola lettura non tengono il turno | PA | fatto (5432f8b4) | nessuno | medio: tocca il custode | M | test d'integrazione di `fub-host` |
 | PA T4, T5 · #237 R01–R03 | PA | T4 e T5 fatti (baseline di `conflitto-lettura` dal runner) | nessuno | medio: sessioni e conflitto | M + M | test di Vitest sulla sessione; R01 si chiude col test se non si riproduce |
-| PA T6, T7 · #289 | PA | T6 fatto, T7 in corso (coder, base 5b6c3c26) | T7 dopo T6 | medio: confine WASM | S + M | `wit_additivity`, componente vero |
-| PA T8 · la pagina della cornice del telefono | PA | da fare | nessuno | basso | S | guardie dei documenti |
-| PA T9 · su Windows il tempo scaduto ferma anche i figli | PA | da fare (D7 A) | nessuno | medio: `windows-sys` diretta, solo Windows | M | test di `fub-motori` su Windows nella CI completa |
-| PA T10 · i due punti sciolti da ritrovare | PA | da fare (D10 B) | nessuno | basso | S | la causa trovata o la riga che chiude |
-| PA T13 · il corpus senza perdite | PA | da fare, dopo #295 (registro 2026-11-08) | nessuno; si allarga quando K5 e N4 entrano | medio | M | test d'integrazione di `fub-host` |
-| PA T19 · i test instabili del Rust | PA | da fare | nessuno | medio | M | 200 giri verdi o causa trovata |
+| PA T6, T7 · #289 | PA | T6 e T7 fatti | T7 dopo T6 | medio: confine WASM | S + M | `wit_additivity`, componente vero |
+| PA T58 · la guardia stretta anche per enum, variant e funzioni esportate | PA | fatto (ADR 0238) | T7 | medio: confine WASM, ADR 0235 | M | `wit_additivity`, componente vero anche per gli import |
+| PA T8 · la pagina della cornice del telefono | PA | fatto | nessuno | basso | S | guardie dei documenti |
+| PA T9 · su Windows il tempo scaduto ferma anche i figli | PA | integrato; aspetta la CI Windows completa | nessuno | medio: `windows-sys` diretta, solo Windows | M | test di `fub-motori` su Windows nella CI completa |
+| PA T10 · i due punti sciolti da ritrovare | PA | fatto | nessuno | basso | S | la causa trovata o la riga che chiude |
+| PA T13 · il corpus senza perdite | PA | integrato; la sola lettura per permesso del file c'è (T59), aspetta Windows e macOS | nessuno; si allarga quando K5 e N4 entrano | medio | M | test d'integrazione di `fub-host` |
+| PA T59 · un file in sola lettura non si sovrascrive | PA | integrato; aspetta Windows e macOS dalla CI completa | T13 | medio: la scrittura del kernel, tre sistemi | S | test del kernel e `prealpha_corpus` sui tre sistemi |
+| PA T60 · le altre prove del lucchetto a un colpo solo | PA | da fare (cadute in CI su macOS) | T19 | basso: solo test | M | 200 corse verdi delle due cadute |
+| PA T19 · i test instabili del Rust | PA | fatto | nessuno | medio | M | 200 giri verdi o causa trovata |
 | PA T25 · il controllo degli aggiornamenti vede le pre-release | PA | fatto | nessuno | basso | S | test di `fub-host` (`updates.rs`) |
-| PA T32 · `![[x.pdf#page=3]]` apre il PDF a quella pagina | PA | da fare | nessuno | basso | S | Vitest di `media.ts` e dell'apertura |
-| PA T33 · il nome FubDraw dove le persone lo vedono | PA | da fare (D14 A) | nessuno | basso | M | test dei descrittori, di `fub-scene` e del catalogo |
-| PA T34 · il manifest dice da quale tema parte | PA | da fare (D15 A, `extends`) | nessuno | medio: la forma del manifest sul filo | M | `crates/fub-host/tests/themes.rs`, mirror |
+| PA T32 · `![[x.pdf#page=3]]` apre il PDF a quella pagina | PA | fatto | nessuno | basso | S | Vitest di `media.ts` e dell'apertura |
+| PA T33 · il nome FubDraw dove le persone lo vedono | PA | fatto | nessuno | basso | M | test dei descrittori, di `fub-scene` e del catalogo |
+| PA T34 · il manifest dice da quale tema parte | PA | fatto | nessuno | medio: la forma del manifest sul filo | M | `crates/fub-host/tests/themes.rs`, mirror |
 | PA T35 · la pelle del tema sopra quella di serie | PA | da fare | T34 | medio: tocca il montaggio di ogni tema | M | `theme/inherit.test.ts`, `gate.test.ts` |
 | PA T39 · i caratteri del tema | PA | da fare | T34, T35 | basso | M | test dell'host e del loader |
 | PA T40 · le icone del tema | PA | da fare (D16 A) | T34, T35; mai nella stessa ondata di S2 T14 | basso | M | Vitest di `ui/icons` e di `theme/` |
-| PA T44 · un documento e un foglio vuoti | PA | da fare | nessuno | basso: due comandi che creano file, dietro le loro feature | M | test d'integrazione di `fub-host`, anche con `--no-default-features` |
+| PA T44 · un documento e un foglio vuoti | PA | fatto | nessuno | basso: due comandi che creano file, dietro le loro feature | M | test d'integrazione di `fub-host`, anche con `--no-default-features` |
 | PA T46 · le parole della scheda di un componente | PA | da fare (D18 A) | K2 in `main` | basso: solo testi del catalogo | S | `i18n/lexicon-settings.test.ts` |
 | PA T47 · i 44 px del tocco sul telefono, senza deformare | PA | da fare | nessuno | basso: solo CSS del telefono | S | la scena `mobile-settings` di `bench/scene.mjs` (`bench:verify`, `bench:a11y`) |
 | PA T48 · il verde di serie | PA | da fare (D25 C) | niente (il logo definitivo conferma 160); mai con un task che rifà baseline | medio: cambia ogni schermata, le baseline vengono dal runner | M | `recipe.test.ts`, `colori.test.ts`, `theme:verify`, `cargo test -p fub-host` |
@@ -3455,7 +3458,10 @@ Fatto quando: `npx vitest run bench/fake-ipc.test.ts bench/fake-english.test.ts`
 passa; la foto della scena delle impostazioni mostra «Animazioni» come lo
 stato `aspetto` del simulatore.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run bench/
-Stato: [ ] da fare
+Stato: [x] fatto · c9d458e6 · il finto ha tutto il gruppo Aspetto dell'host
+(18 voci, non solo Animazioni; registro 2026-11-08); cambiano le scene
+`settings` e `prefs-appearance`, forse `prefs-theme-settings` e
+`confirm-danger`: baseline dal runner
 
 ## T2 · N4 e K5 allineati a `main`, e i sei errori di tipo
 
@@ -3715,7 +3721,12 @@ passa e prova i due casi; «Compatibilità» in `abi-and-wit.md` li dice; le
 voci di #289 sono spuntate nel resoconto.
 Prova: scripts/check.sh --rapido; cargo test -p fub-wasm-host (col `PATH` di
 `CLAUDE_DEVICE.md`: costruisce i componenti con cargo)
-Stato: [~] in corso · coder · base 5b6c3c26
+Stato: [x] fatto · d51efa75..b28d5886 · la risposta è «no»: un caso nuovo in un
+`enum`/`variant` o una funzione nuova in un'interfaccia esportata rompono il
+plugin già compilato (voci 3, 4 e 5 di #289); `cargo test -p fub-wasm-host`
+verde dal worktree dell'orchestratore; aperta per l'utente la regola della
+guardia e dell'ADR 0235 (stringere enum, variant e funzioni esportate come i
+record?)
 
 ## T8 · La pagina della cornice del telefono
 
@@ -3746,7 +3757,13 @@ Fatto quando: le guardie dei documenti passano (`check-doc-links`,
 `check-doc-orphans`, `check-doc-size`, `check-markdown-style`,
 `check-prose`, `check-tables`).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto · 774e24d2 · la soglia del telefono non è
+800 px (quello è il `minWidth` della finestra desktop): il telefono è un
+altro ingresso (`mobile.html`), con la sola soglia dei 600 px; le cartelle
+sono due (`shells/mobile/` e `shells/scrittoio/mobile/`). Trovato:
+i filtri `paths` di `mobile.yml` non coprono `shells/scrittoio/mobile/**`
+né `theme/scrittoio/`, quindi una PR che cambia solo la cornice del
+telefono non costruisce l'APK (da correggere fuori da T8)
 
 ## T9 · Su Windows il tempo scaduto ferma anche i figli della CLI Craft
 
@@ -3779,7 +3796,13 @@ Fatto quando: il test Windows è verde nella CI completa; la pagina non dice
 più il limite.
 Prova: scripts/check.sh --rapido (qui il test Windows non gira: lo dice
 il resoconto); CI completa
-Stato: [ ] da fare
+Stato: [~] integrato · c3b6f304..44ecd93a · manca la CI Windows completa (il
+codice Windows qui solo con clippy su `x86_64-pc-windows-msvc` in un crate
+di prova): la CLI parte sospesa, entra nel job con
+`KILL_ON_JOB_CLOSE`, poi riparte; il job si chiude dopo la raccolta, come
+il gruppo su unix; un job che non si crea è `LaunchError::Io` e la CLI non
+parte; `windows-sys` era già diretta in `fub-kernel`: la versione va alla
+radice, le feature in ogni crate (guardia `check-cargo-versions`)
 
 ## T10 · I due punti sciolti da ritrovare
 
@@ -3809,7 +3832,14 @@ difetto).
 Fatto quando: un test che falliva passa, oppure il registro dice «non
 riprodotto» con le prove fatte.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto · ea3c4fa9..17a7a4fa · la stringa: in tutte le 183 scene in
+italiano l'unico inglese dal finto è in `grid-result-error`; tradotti
+quello e gli altri errori del finto rivolti alla shell, test
+`host/fake-lingua.test.ts` (3 rossi prima, verdi dopo); le baseline
+`grid-result-error-*` dal runner. I diagrammi: 43 contati e 43 resi, ma il
+README (fuori dal controllo) dichiarava l'id `ENTRY` due volte e disegnava
+un ingresso solo; corretto, e `check-mermaid.mjs` ora guarda anche il
+README e trova un id con due etichette (44 blocchi)
 
 ## T11 · Il vassoio delle barre
 
@@ -3930,7 +3960,13 @@ Casi limite: il file che sparisce durante la prova; un file molto grande
 Fatto quando: `cargo test -p fub-host --test prealpha_corpus` passa sui
 tre sistemi nella CI completa.
 Prova: scripts/check.sh --rapido; cargo test -p fub-host --test prealpha_corpus
-Stato: [ ] da fare
+Stato: [~] integrato in parte · 2c9c9523 · 8 test verdi su Linux (aprire e
+chiudere, conflitto, file sparito, modifiche piccole; sola lettura coi motivi
+dell'host: docx protetto e cartella xlsx); manca la sola lettura per
+permesso del file: su Linux un file 0444 viene sovrascritto (rename in
+`storage/rooted.rs`); l'utente ha scelto di rifiutare, lo fa PA T59, che
+aggiunge il caso al corpus (integrato, b14b488c); Windows e macOS dalla CI
+completa
 
 ## T14 · Il giro della pre-alpha sul banco: lo scheletro e il primo avvio
 
@@ -4168,7 +4204,10 @@ Casi limite: un test che fallisce solo sotto carico (prova con
 dice, e si guarda la CI).
 Fatto quando: ogni issue ha la causa corretta o le 200 corse scritte.
 Prova: scripts/check.sh --rapido; i comandi delle corse nel resoconto
-Stato: [ ] da fare
+Stato: [x] fatto · d9de814f..156cb2aa · le sei cause corrette, 200 corse verdi
+dopo per ognuna; commenti nelle issue, che si chiudono quando il codice è in
+`main`; restano: la grana del timbro (4 ms) e altri test con un solo
+`try_read` che cadono sotto carico, da due issue nuove
 
 ## T20 · I test instabili del client e del banco visivo
 
@@ -4590,7 +4629,10 @@ Fatto quando: un test di Vitest prova che il clic su
 `![[x.pdf#page=3]]` apre la superficie con `initialPage` 3, e i casi
 limite.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto · f2fb4f79..092de966 · la pagina viaggia in `OpenOptions.page`
+fino a `initialPage`, e `showPage` per la scheda già aperta; resta: i link a
+percorso `[a](x.pdf#page=3)` non sono coperti, e una pagina chiesta mentre il
+PDF della scheda attiva carica si perde
 
 ## T33 · Il nome FubDraw dove le persone lo vedono
 
@@ -4629,7 +4671,11 @@ confrontano il testo esatto (si aggiornano con la frase nuova).
 Fatto quando: la guardia passa; i test dei descrittori, di `fub-scene` e
 del catalogo sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto · 407fd22f..42360fd8 · guardia `i18n/fubdraw.test.ts` e due
+test Rust (descrittori, diagnostica di `fub-scene`); fuori dal «Tocca» i
+due errori di `retitle` in `fub-format-svg/src/serialize.rs`, che arrivano
+alla shell, e una riga di `fub-host/tests/draw_feature.rs`; il nome
+tecnico resta in `scene-format.md` e in una nota dell'ADR 0203
 
 ## T34 · Il manifest dice da quale tema parte
 
@@ -4682,7 +4728,12 @@ mirror è quello scritto da `UPDATE_MIRROR=1`; il finto host dà un tema con
 `extends`.
 Prova: scripts/check.sh --rapido; cargo test -p fub-host --test themes;
 cargo test -p fub-app --test ts_mirror_app
-Stato: [ ] da fare
+Stato: [x] fatto · bde0c064..1df5f926 · 9 test nuovi in `themes.rs`; mirror da
+`UPDATE_MIRROR=1`; il finto espone `extendingTheme()` (non è fra i temi di
+serie del finto, per non cambiare banco e pannelli); finché non c'è T35 un
+fascio con `sheet: null` non si monta: il catalogo lo tiene fuori e lo dice
+nella diagnosi, `apply()` ripiega sulla serie; senza `extends` un foglio
+mancante resta l'errore `Io` di prima
 
 ## T35 · La pelle del tema si monta sopra quella di serie
 
@@ -5172,7 +5223,16 @@ Fatto quando: i due comandi creano file che i loro editor aprono e salvano
 (un test scrive, rilegge con il codec e salva una modifica); spenta la
 feature il comando non c'è.
 Prova: scripts/check.sh --rapido; cargo test -p fub-host --test rich_documents; cargo test -p fub-host --no-default-features --lib
-Stato: [ ] da fare
+Stato: [x] fatto · 12a8dedd..a3d55da9 · i due comandi sono provider dei
+bundle `fub.rich` e `fub.xlsx` (come `canvas.create`): stesso `Guard`,
+scrittura solo se il nome è libero, cestino, `Navigate`, e spariscono col
+bundle spento; nomi da `free_name` nella lingua di chi crea («Documento
+senza titolo», poi « 1», « 2»; il foglio «Foglio1» o «Sheet1»);
+`fub_format_xlsx::blank` sopra `Workbook::new()`; una cartella in sola
+lettura arriva come `Io` tipizzato (da T59 solo il file in sola lettura è
+`PermissionDenied`); pagina nuova `docs/product/new-documents.md`.
+Trovato: `cargo test -p fub-host --no-default-features --lib` non compila
+nemmeno alla base (errori in `legacy_tests/` e `fub-features`)
 
 ## T45 · Cinquemila file: la misura
 
@@ -5932,4 +5992,147 @@ Fatto quando: le viste dette sopra passano `bench:viste` senza le righe di
 Differenze 53 e 54; i test dei suggerimenti sono verdi; le baseline nuove
 vengono dal runner.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run src/editors src/ui src/shells/scrittoio/launcher src/panels && npm run typecheck && npm run bench:verify && npm run bench:a11y
+Stato: [ ] da fare
+
+## T58 · La guardia stretta anche per enum, variant e funzioni esportate
+
+Perché: T7 ha provato con componenti veri che un caso nuovo in un `enum` o
+in un `variant` raggiunto da un'interfaccia esportata, e una funzione nuova
+in un'interfaccia esportata, impediscono di caricare un plugin già
+compilato. `wit_additivity.rs` contro 0.2.0 li ammette ancora in coda, e
+l'ADR 0235 e alcuni commenti di `abi.wit` dicono il contrario dei test.
+L'utente ha scelto la regola stretta (registro 2026-11-08).
+Ramo: piano/fub-pre-alpha.
+Tocca: `crates/fub-abi/tests/wit_additivity.rs`;
+`crates/fub-wasm-host/tests/new_case_and_function.rs` e i suoi componenti
+(`esempi/plugin-prima-*`, `esempi/servizio-prima`), se serve il caso degli
+import; i commenti di `crates/fub-abi/wit/fub/abi.wit` che dicono «un caso
+nuovo va in coda» (solo commenti: la forma non cambia);
+`docs/decisions/0235-un-record-pubblicato-non-cresce.md` (allargata, o una
+decisione nuova che la estende, secondo `documentation-style.md`);
+`docs/reference/abi-and-wit.md` («Compatibilità»);
+`crates/fub-abi/wit/frozen/README.md`.
+Non toccare: `wit/frozen/*.wit`; la forma di `abi.wit`; le regole per
+0.1.0 e 0.1.1.
+Dipende da: T6, T7.
+Cosa fare:
+- Prima la prova degli import, col giro di T7: un guest compilato contro
+  la WIT di prima e un host con un caso in più in un `enum`/`variant` che
+  il guest riceve da un'interfaccia importata, e un host che dà una
+  funzione in più in un'interfaccia importata. I test dicono il risultato
+  com'è.
+- Contro 0.2.0 e dopo, la guardia rifiuta: un caso nuovo, tolto o
+  spostato in un `enum` o `variant` che attraversa il confine (stessa
+  raggiungibilità dei record di T6); una funzione nuova, tolta o cambiata
+  in un'interfaccia esportata dal plugin. Per le interfacce importate
+  segue quello che dice la prova degli import.
+- Passano ancora: interfacce nuove, tipi nuovi, funzioni nuove dove la
+  prova dice che non rompono.
+- Test della guardia su testi WIT finti, uno per regola, col messaggio
+  che nomina tipo e caso o funzione.
+- I commenti di `abi.wit`, l'ADR e la pagina dicono la regola nuova;
+  nessun testo dice più «un caso nuovo va in coda» per il confine.
+Casi limite: un `enum` usato solo dentro l'host (non attraversa: passa);
+un `variant` raggiunto solo da un import; un `flags` (trattalo come un
+`enum`, e scrivi perché).
+Fatto quando: `cargo test -p fub-abi --test wit_additivity` passa coi
+casi finti nuovi che falliscono come atteso; `cargo test -p fub-wasm-host
+--test new_case_and_function` prova anche gli import; ADR e pagina dicono
+la regola.
+Prova: scripts/check.sh --rapido; cargo test -p fub-abi; cargo test -p
+fub-wasm-host
+Stato: [x] fatto · 99fd7e22..7d2b157e · ADR 0238 (estende la 0235); contro
+0.2.0 enum, variant e flags del confine (import compresi) non prendono casi,
+le interfacce esportate non prendono funzioni; una funzione nuova in
+un'interfaccia importata resta additiva; `check.sh --rapido` del coder verde
+
+## T59 · Un file in sola lettura non si sovrascrive
+
+Perché: T13 ha trovato che su Linux un file coi permessi 0444 viene
+sovrascritto: `write_inner` in `crates/fub-kernel/src/storage/rooted.rs`
+scrive un temporaneo accanto, gli copia i permessi del file e lo rinomina
+sopra, e il rename non guarda i permessi del file. Su Windows il rename
+sopra un file con l'attributo di sola lettura probabilmente fallisce, ma
+come errore di I/O generico. L'utente ha scelto che Fub rifiuti (registro
+2026-11-08): il «Fatto quando» 4 dice che la sola lettura non tocca il
+file.
+Ramo: piano/fub-pre-alpha.
+Tocca: `crates/fub-kernel/src/storage/rooted.rs` (e `storage.rs` se un
+altro percorso sostituisce i byte di un file che c'è già); un test di
+`crates/fub-kernel/tests/` (nuovo o accanto a `guarded_write.rs`);
+`crates/fub-host/tests/prealpha_corpus.rs` (il caso del permesso del
+file); `apps/client/src/state/document-controller.ts`, il suo test e
+`apps/client/src/i18n/catalog.ts`, solo se il messaggio del salvataggio
+fallito non dice già che il file è in sola lettura;
+`docs/reference/` o `docs/architecture/` dove si descrive la scrittura
+atomica (la pagina che ne parla oggi).
+Non toccare: la forma di `PluginError` (c'è già `PermissionDenied`, e
+`kernel/src/error.rs` ci porta `io::ErrorKind::PermissionDenied`); i
+provider; la cancellazione e il cestino.
+Dipende da: T13.
+Cosa fare:
+- Prima di creare il temporaneo, se il file c'è e non è scrivibile, la
+  scrittura si ferma con `io::ErrorKind::PermissionDenied` e un messaggio
+  che nomina il file; il file e la cartella restano come erano (nessun
+  temporaneo lasciato).
+- «Non scrivibile»: su Windows l'attributo di sola lettura; su Unix
+  nessun permesso di scrittura per chi fa girare Fub (il bit del
+  proprietario, del gruppo o degli altri che si applica al processo, non
+  solo `readonly()` che guarda tutti e tre). Scrivi nel codice perché.
+- Il rifiuto arriva alla shell come `PermissionDenied` tipizzato: la bozza
+  resta sporca, nessun byte perso; il messaggio dice che il file è in sola
+  lettura (non un errore di I/O), e il salvataggio automatico non lo
+  ripete a ogni battuta.
+- Un file nuovo e un file scrivibile si scrivono come prima.
+Casi limite: il permesso tolto fra l'apertura e il salvataggio; un file
+scrivibile in una cartella senza permesso di scrittura (già un errore del
+sistema: resta tipizzato); un symlink (già rifiutato prima); Fub che gira
+come root su Unix (il controllo è esplicito, non dipende dal sistema).
+Fatto quando: il test del kernel e il caso nuovo di `prealpha_corpus`
+(file in sola lettura: rifiuto tipizzato e byte uguali) passano sui tre
+sistemi nella CI completa; il test della shell prova il messaggio e la
+bozza che resta.
+Prova: scripts/check.sh --rapido; cargo test -p fub-kernel; cargo test -p
+fub-host --test prealpha_corpus
+Stato: [~] integrato · 7c585e1f..b14b488c · Linux verde; Windows e macOS
+dalla CI completa · su Unix conta la classe che si applica al processo
+(per root, nessun bit di scrittura); solo questo rifiuto diventa
+`PermissionDenied` (un `ReadOnlyFile` dentro l'`io::Error`), gli altri
+permessi negati restano `Io`; l'avviso esce una volta per documento e il
+salvataggio automatico riprova a ogni pausa; resta generico
+`notice.save_failed` in `panels/document.ts` (fuori dal «Tocca»)
+
+## T60 · Le altre prove del lucchetto a un colpo solo
+
+Perché: T19 ha trovato la causa di #292, #270, #98 e #70: una prova che
+chiede il lucchetto del workspace una volta sola (`try_read`/`try_write`)
+e si aspetta di averlo libero, mentre un `fub-job-*` del runner lo può
+prendere per un istante. T19 ha corretto quei test con
+`try_read_within`/`try_write_within`/`comes_free` (`legacy_tests.rs`), ma
+nel repo ci sono ancora 95 chiamate a un colpo solo. Due sono già cadute:
+`a_nested_command_provider_runs_without_holding_the_workspace_lock` (1 su
+8 in locale, PA T9) e `a_command_provider_runs_without_holding_the_workspace_lock`
+(`concurrency.rs:501`, macOS, corsa 42481723853 della consegna 1).
+Ramo: piano/fub-pre-alpha.
+Tocca: i test di `crates/fub-host/src/legacy_tests/` e i test in
+`crates/fub-host/src/runner.rs` che aspettano un lucchetto libero; gli
+aiuti di `legacy_tests.rs` se ne serve uno in più.
+Non toccare: il codice che non è di test; le prove che si aspettano il
+lucchetto **preso** (lì un colpo solo è giusto: un lucchetto preso non si
+libera da sé, e una scadenza nasconderebbe il difetto).
+Dipende da: T19.
+Cosa fare:
+- Per ogni chiamata a un colpo solo, decidi se la prova aspetta il
+  lucchetto libero o preso. Libero: l'aiuto con la scadenza, come T19.
+  Preso: resta, con un commento di una riga che dice perché.
+- Se una sonda guarda il lucchetto da dentro un `Drop` o un provider (il
+  caso di #98), segui lo schema di T19 (`Probe::drop_resource`).
+- Le due prove cadute girano 200 volte da sole, verdi.
+Casi limite: una prova che oggi passa solo perché il colpo solo cade
+sempre nello stesso verso (la si riscrive perché dica ciò che vuole);
+`the_watcher_batch.rs`, dove alcune prove aspettano il lucchetto preso.
+Fatto quando: nessuna prova che aspetta un lucchetto libero lo chiede una
+volta sola (`grep` nel resoconto); 200 corse verdi delle due cadute.
+Prova: scripts/check.sh --rapido; cargo nextest run --retries 0 -p
+fub-host --lib legacy_tests::concurrency (200 volte)
 Stato: [ ] da fare
