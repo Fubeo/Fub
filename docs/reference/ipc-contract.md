@@ -126,6 +126,14 @@ Provider nativo e proxy WASM devono osservare la stessa famiglia/versione,
 limiti, fallback ed errori.
 
 
+## Disegno
+
+Nei disegni (`.svg`, profilo «vector») il client guida il motore del disegno
+con sei porte tipate (`open_drawing`, `drawing_sync`, `drawing_gesture`,
+`drawing_commands`, `drawing_command`, `close_drawing`) e resta lo scrittore
+del file. Forme, limiti e chi le usa: [le porte del disegno](drawing-ipc.md).
+
+
 ## Sessione live
 
 Un tablet scrive su un disegno aperto in una finestra. Il protocollo e la

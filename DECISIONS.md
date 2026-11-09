@@ -99,6 +99,24 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-11-12 · K5 T15 · `gesti/mod.rs` si allarga ancora di poco: il `Banco` tiene anche la pressione di Fub (il Down prima di `Strumento::evento`) e la passa a due metodi nuovi del tratto, con un'implementazione di base che le forme non riscrivono. Serve alla selezione per il riquadro (Fub sceglie solo ciò che sta dentro per intero, il motore ciò che il riquadro tocca) e per le maniglie (quella di Fub sta 4 px fuori dalla cornice e si prende entro 8 px, quella del motore sulla cornice entro 5 px). Una cornice inclinata da ridimensionare non si rifiuta con `unsupported`: il client, su `unsupported`, dice solo «rifiutato» senza ricadere sugli strumenti semplici, quindi si fa con la regola di Fub in `selezione.rs` · Perché: chi usa Fub non deve vedere la selezione cambiare regole né perdere un gesto che oggi funziona.
+- 2026-11-12 · K5 T14 · tenuti i due cambi di T14 fuori dal suo `Tocca`: in `src/gesti/mod.rs` il braccio delle forme in `strumento()` e l'aggancio `Strumento::evento(e, inizio, cx)` (le regole di Fub su griglia, Maiusc, Alt e Ctrl/⌘ prima dello strumento del motore, che le leggerebbe a modo suo); in `src/apertura.rs` un livello vuoto di Fub diventa un livello vuoto del motore (il lettore SVG del motore toglie i gruppi vuoti, e un disegno nuovo comincia con uno). T15 e T17 aggiungono il loro braccio in `strumento()` e impostano le loro tolleranze magnetiche (le forme le mettono a zero nelle prefs della sessione, che è condivisa) · Perché: senza, quattro vettori delle forme fallivano e in un disegno nuovo nessuna forma si scriveva; T15 ha bisogno dello stesso aggancio per la griglia di `snappedDelta`.
+- 2026-11-12 · K5 T13 · riaccesi i disegni, il Motore del disegno resta spento se il risolutore di K2 lo aveva spento con loro: il risolutore non ricorda lo stato di prima, e cambiarne le regole è fuori da K5. Il piano diceva «torna com'era prima»; vale il codice, scritto nel test di `fub-host/tests/componenti.rs`. Accettati anche `fub-disegno` per percorso in `fub-host` e i test della lavagna sotto la feature `lavagna`. Il caso di `fub.draw` in `plugins.disabled` va a T29 (nota nel piano) · Perché: una regola sola per le righe che ne richiedono un'altra, e il motore si riaccende con un clic nella pagina Componenti.
+- 2026-11-12 · K5 T11 · i caratteri non arrivano ancora alla `FontDb` del motore: costruirla dai `Caratteri` di T7 vuole `vectorcraft-text` come dipendenza diretta di `fub-disegno` (`Cargo.toml` e `Cargo.lock`, fuori dal `Tocca` di T11). Lo fa T17, a cui si aggiungono `crates/fub-disegno/Cargo.toml`, `Cargo.lock` e la sola `FontDb` in `src/motore.rs`; fino ad allora il motore usa i suoi caratteri di ripiego. Altre differenze di T11 accettate: `sincronizza`, `gesto` e `comando` rendono `Result<…, PluginError>`; l'import toglie le etichette e segna i livelli con `data-vc-layer`; un import rifiutato apre una copia vuota in sola lettura; nessun `.tsv` di differenze ammesse ancora (il lettore c'è, i file li scrivono T14–T17) · Perché: i caratteri servono solo al testo, che è T17, e la crate è già nel grafo (nessuna libreria nuova).
+- 2026-11-12 · K5 T27 · `hayro` passa da 0.5 a 0.6 in `fub-features` (rasterizzatore del PDF redatto e annotato): legge JPEG 2000 e fax e disegna con le stesse versioni del motore, e toglie quattro doppie; il motivo della 0.5 (un compilatore più nuovo) non vale con Rust 1.95; feature come prima (`embed-fonts` sì, `embed-cmaps` no). Provato uguale byte per byte su un PDF redatto semplice; su PDF complessi (JPEG 2000, JBIG2) i pixel possono cambiare. Il tetto `librerie_doppie` scende a 55 · Perché: D-3 (a), «allineo dove posso», e un rasterizzatore in comune col motore costa meno da tenere.
+- 2026-11-09 · K5 T9 · `cargo fmt --all` segue le dipendenze a percorso e
+  con `fub-disegno` nel workspace controlla anche le copie di VectorCraft e
+  craft-libs: il `rustfmt.toml` dell'upstream entra fra i file gestiti
+  (come per WordCraft e GridCraft) e le patch si riformattano senza
+  cambiare effetto · scelta dell'orchestratore fra questo e togliere
+  `vendor/` dal controllo di fmt, che sarebbe diverso per motore.
+- 2026-11-09 · K5 T9 · la licenza IJG di `jpeg-encoder` entra con
+  un'eccezione stretta in `deny.toml` (solo quel crate) e la frase di
+  ringraziamento in `THIRD_PARTY_NOTICES.md`; l'IJG non entra nell'elenco
+  generale · l'utente, fra A (eccezione stretta), B (IJG sempre ammessa) e
+  C (l'encoder di `image`): «A». L'utente vuole che le immagini restino di
+  chi le crea e nessuna responsabilità per i file rovinati: l'IJG non tocca
+  né l'una né l'altra (esclude anche lei ogni garanzia).
 - 2026-11-12 · Scrittoio 2 T26 · S3 restava rosso anche con l'ombra senza sfocatura (1235–2332 ms in tre corse): le corse CI con la cronologia dei fotogrammi (rami `prova/s3-*`) mostrano che il buco cade prima del primo `pointerdown`, nel primo disegno delle 300 schede (lavagna ferma a 1798 ms su main, 2582–2636 sul ramo), e che lo spostamento costa uguale (130–210 ms a fotogramma). Togliere `translateZ(0)` da `.pane::before` non accorcia l'apertura (2718 ms) e porta S1 a 537 ms: lo strato resta. Il difetto è di S3, che misurava dalla prima scheda: corretto in main con la PR #342 (`S3.apertura` solo referto). Baseline dell'ombra nuova dal runner (c965ede72, run 43160817254): 137 scene chiare, cambia solo l'anello dell'ombra. Il merge finale lo decide l'orchestratore, non più l'utente · parole dell'utente: «ma non eravamo d'accordo sul fatto che i merge li decidevi tu?». Delle cinque domande di gusto resta aperta solo il vassoio della barra a una riga e della colonna (vedi 2026-11-04).
 - 2026-11-11 · Scrittoio 2 T26 · la WebView del runner era rossa due volte su S3 (massimo fra fotogrammi 1754 e 1806 ms, soglia 1600; main 471): rilanciata una volta, poi indagata; la causa è la `box-shadow` sfocata a tre strati del foglio (T27), che WebKit senza GPU ridipinge a ogni passo della camera (~20 ms a fotogramma); ogni strato sfocato diventa una pila di ombre nette (`sharpLayers` in `recipe.ts`), stessa forma entro pochi livelli di colore; misura con la WebKitGTK di Playwright: max 74→49 ms (main 58) · Perché: l'utente vuole l'app «estremamente fluida» e il foglio con l'ombra approvata si tiene uguale a occhio.
 - 2026-11-05 · K2 · Il componente «File delle app Craft» (`fub.craft`, N7,
@@ -1761,6 +1779,116 @@ La più recente in cima: data · piano · decisione · perché.
   T2–T4; nel grafo di `overview.md` il crate ha un blocco suo, perché il
   primo superava 20 nodi · i provider non sono ancora registrati: chi usa
   Fub non vede niente finché non arriva il task che li monta.
+- 2026-11-05 · K5 · il prototipo di T25 è approvato così com'è: il chip
+  del disegno ha due `kind` nuovi, `"reduced"` (motore spento, e la build
+  senza motore: segno vuoto) e `"stopped"` (motore fermo: segno
+  `--danger`), al posto del solo `"body"` che T23 proponeva; lo strumento
+  Testo resta anche senza motore (A17); le parole restano quelle del
+  prototipo «per ora» · perché: l'utente («2a: ridotto e fermo, 2b: resta,
+  2c: lascia così per ora»); due segni distinguono lo spento voluto dal
+  guasto, e il rosso compare solo per un errore.
+- 2026-11-03 · K5 · D-14 (a): il Motore del disegno ha un interruttore suo
+  in «Disegnare», acceso di serie; il repository Fubeo/vectorcraft si crea
+  come fork di storytold/vectorcraft, come WordCraft e GridCraft (l'utente
+  ha detto sì; il comando lo lancia lui, perché all'orchestratore è negato)
+  · le consigliate, accettate dall'utente («ci sto»).
+- 2026-11-02 · K5 · Le risposte dell'utente a D-1…D-13: tutte come le
+  consigliate tranne D-8, (c): senza motore il disegno usa gli strumenti
+  semplici di prima e il chip lo dice. Ne nascono D-14 (il motore come riga
+  sua, che si spegne: consigliata e seguita), Testo anche senza motore
+  (A17), i task T25–T30 (il prototipo prima dei task grafici, l'ultimo con
+  la CI completa e la revisione prima del merge) e il tetto
+  `librerie_doppie` alzato una volta sola, con `usvg` doppio · disegnare
+  deve restare possibile con un componente spento, e un motore di supporto
+  che `fub.draw` richiede non si potrebbe spegnere mai.
+- 2026-11-02 · K5 · Dopo T8: la CI era rossa su `fub-
+  app/tests/ipc_permissions.rs` perché `host/ipc.ts` chiamava i sei comandi
+  del disegno, che l'app registra solo con T19 (D-4). Le porte ora
+  rispondono `unserved` senza chiamare l'app, lo stesso rifiuto dell'host
+  senza il motore (prima l'app avrebbe dato un errore «comando sconosciuto»,
+  cioè motore «errore» e non «spento»); con T19 tornano `invoke`. Il test
+  non si tocca. Il ciclo rapido non l'aveva visto: `check-scope.mjs` ora
+  aggiunge i crate i cui test nominano un file del client cambiato.
+- 2026-11-02 · K5 · T5: chiuso con la fermata del piano. Nessun `svg2pdf`
+  pubblicato usa `usvg` 0.48 (l'ultimo, 0.13.0, chiede ^0.45; anche `krilla-
+  svg` 0.8.1 chiede ^0.47; letto da crates.io il 2026-11-02), quindi
+  `Cargo.lock` e i `Cargo.toml` non cambiano e l'export resta com'è. Il file
+  di misura `docs/misure/disegno-versioni-2026-11.md` conta le librerie
+  doppie per nome (45 nomi, 109 versioni, prima e dopo uguali) e dice quali
+  resteranno doppie col motore (`usvg`, `svgtypes`, `roxmltree`, `tiny-skia-
+  path`, `imagesize`, `kurbo`; `skrifa` a tre versioni, `peniko` a due). D-3
+  resta aperta: l'opzione consigliata è tenere due `usvg`, 0.45 per l'export
+  e 0.48 per il motore. Perché: non si cambia l'export per una libreria che
+  non c'è.
+- 2026-11-02 · K5 · T12: i comandi di colore e spessore partono dai campi
+  Contorno, Riempimento e Spessore del pannello delle proprietà
+  (`changeField`), perché il pozzo colore della barra non tocca la selezione
+  e cambia solo lo stile dei gesti dopo, che arriva già al motore con
+  `DrawingGesture.style`. L'esito passa da `changeFromPanel` (la stessa
+  strada del pannello: sola lettura, lucchetto, rifiuto) e non da
+  `ctx.commit` diretto. Al motore vanno solo `#rrggbb`, il riempimento
+  «nessuno» come `null` e gli spessori ≥ 0 in unità della scena; il resto lo
+  scrive il pannello come prima. Un comando che `drawingCommands` non elenca
+  vale spento (`ctx.campiDelMotore` in `panel.ts`, una riga fuori dal
+  «Tocca»). Se il motore manca o smette di rispondere, il pannello scrive da
+  sé solo se disegno e selezione sono ancora quelli di partenza. Fra comandi
+  e gesti non c'è una fila comune: un comando lanciato mentre l'esito di un
+  gesto è in volo si calcola sulla copia senza quel gesto, e un rifiuto si
+  annuncia. Perché: senza motore la barra scrive come prima.
+- 2026-11-02 · K5 · T10: i gesti di select, rect, ellipse, line e arrow
+  passano dal motore (`editors/spatial/motore/gesti.ts`) e ogni esito è un
+  passo di annulla. L'opzione dell'editor è una porta `MotoreDelDisegno` che
+  può essere ancora «in apertura» (non la `SessioneMotore` del piano): la
+  superficie la passa subito, un gesto aspetta l'apertura fino a 2 s e poi
+  non scrive niente; con il motore assente, o se l'apertura fallisce, fanno
+  gli strumenti TypeScript come prima, in silenzio. Il motore non si usa sui
+  fogli PDF né dentro un gruppo isolato; il doppio clic resta del client; il
+  movimento senza tasto premuto non si manda. I connettori seguono con
+  l'hook `follow` del motore della scena dentro il commit, quindi
+  `followConnectors` non si chiama a mano. Toccati anche `marks.ts` e
+  `stroke-shapes.ts` (maniglie e lazo dall'anteprima del motore). I motivi
+  dei rifiuti usano le chiavi che ci sono, fino a T21. Perché: senza motore
+  niente deve cambiare, e con il motore un gesto è un solo passo.
+- 2026-11-02 · K5 · T8: la sessione del motore nel client
+  (`editors/spatial/motore/sessione.ts`) segue la `DocumentSession` come
+  superficie `motore-disegno:<n>` (un id per sessione, come `live:<n>`, così
+  due sessioni sullo stesso documento non si rimpiazzano) e non origina mai
+  modifiche. Le sei porte di `host/ipc.ts` usano i nomi della D-4
+  (`open_drawing`…`close_drawing`), ancora da confermare: l'host le avrà con
+  T19. Le richieste vanno in fila con un tempo limite di 10 s; a uno `stale`
+  si rimanda il testo intero (in LF) e si riprova una volta, anche per
+  `drawing_command`; qualunque errore o tempo scaduto ferma la sessione come
+  `{ perche: "errore" }`, la stacca dal documento e chiude l'istanza come
+  può. Il finto `DrawingFake` tiene la sua copia e controlla che ogni
+  differenza si applichi. Perché: il client deve essere pronto prima del
+  motore, e un motore che non risponde non deve bloccare il disegno.
+- 2026-11-02 · K5 · T4: il contratto del disegno in fub-abi ha limiti
+  espliciti (20 MiB di testo, 100 000 eventi per gesto, 10 000 operazioni, 8
+  MiB di operazioni, 50 000 perdite) e un validate() per ogni messaggio; gli
+  specchi TS sono controllati da ts_mirror e mirror.test.ts. Perché: un
+  messaggio fuori misura si rifiuta al confine, prima del motore.
+- 2026-11-02 · K5 · T2: l'oracolo a pixel sta in fub-testkit dietro la
+  feature `pixel`, fuori dal default e in FUORI_DAL_DEFAULT; resvg diventa
+  dipendenza di workspace e il banco lo prende con il solo `text` (niente
+  raster, niente caratteri di sistema); l'altezza viene da width/height
+  dell'SVG, con tetto di 8192 px, sfondo bianco opaco e famiglie generiche
+  sulla prima faccia. Ho aggiunto io in ci.yml clippy e nextest con
+  `--features pixel`. Perché: il confronto è identico su ogni macchina e chi
+  usa il banco per il kernel non compila un rasterizzatore.
+- 2026-11-02 · K5 · T3: i vettori dei gesti (49) sono registrati dagli
+  strumenti TypeScript così come sono; la loro forma sta in una pagina
+  nuova, docs/reference/scene-gestures.md, e il §10 di scene-operations.md è
+  un rimando, perché quella pagina era al tetto delle righe. `refused` ha
+  due valori in più del piano, `locked` e `hidden`, perché gli strumenti
+  rifiutano già quei due casi; il vettore ridimensiona-estraneo registra che
+  un elemento estraneo si ridimensiona già, non solo si sposta: il motore
+  lo rifà o lo scrive nel .tsv.
+- 2026-11-02 · K5 · T1: l'ADR 0239 «Il disegno passa dal motore vettoriale,
+  e il file lo scrive il client» (stato proposta, ambito contratto) e la
+  pagina docs/architecture/disegno.md; le domande D-1…D-13 stanno nell'ADR
+  come «Da decidere»; ciò che non esiste ancora è nominato come percorso in
+  codice con «(arriva con T…)» · il numero 0239 segue 0236–0238 di K3, N3 e
+  N4, e si rinumera alla fusione se serve.
 - 2026-11-02 · K2 · I comandi della sessione live dei disegni arrivano col
   codice dei disegni, la prima volta che un disegno si apre, e non più
   all'avvio quando `editors/spatial` è acceso: la prima misura di C1 li ha

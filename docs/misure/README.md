@@ -102,3 +102,12 @@ provare senza un host.
 | Data | Oggetto | Pagina |
 |---|---|---|
 | 2026-08-13 | il mondo dei plugin compilato a `wasm32-unknown-unknown` | [Spike WASM — rapporto](2026-08-13-spike-wasm-host.md) |
+
+## Le versioni in comune
+
+Il controllo di K5 sulle librerie che Fub e il motore del disegno hanno in
+comune: versioni, librerie doppie e che cosa manca per allinearle.
+
+| Data | Motore | Pagina |
+|---|---|---|
+| 2026-11-02 | VectorCraft `cfb30d81` | [Le versioni in comune](disegno-versioni-2026-11.md) |

@@ -1,0 +1,415 @@
+# Il disegno sul motore
+
+> **Domanda:** come un gesto in un disegno passa dal motore vettoriale e
+> torna nel file, e chi possiede che cosa fra client, motore, penna e file?
+> **Fonti autorevoli:** `crates/fub-disegno/` (arriva con T9),
+> `crates/fub-host/src/drawing.rs`,
+> `apps/client/src/editors/spatial/motore/` (arriva con T8 e T10),
+> `crates/fub-abi/src/drawing.rs` (arriva con T4).
+> **Decisioni:** [ADR 0239](../decisions/0239-il-disegno-sul-motore-vettoriale.md),
+> [ADR 0231](../decisions/0231-la-chiusura-di-fubdraw.md),
+> [ADR 0204](../decisions/0204-nucleo-inchiostro.md).
+
+Questa pagina descrive l'architettura che il piano K5 costruisce. Ciò che non
+è ancora nel codice porta accanto il task che lo porta, «(arriva con T…)»;
+quando il task si fonde, il segno si toglie.
+
+## Il percorso di un gesto
+
+Un rettangolo disegnato, uno spostamento o un riquadro di selezione seguono
+tutti lo stesso giro: il client raccoglie i campioni, il motore calcola, il
+client scrive.
+
+```mermaid
+sequenceDiagram
+    participant Penna as pipeline della penna
+    participant Gesti as motore/gesti.ts
+    participant Host as fub-host drawing.rs
+    participant Motore as fub-disegno
+    participant Scena as ctx.commit
+    participant Sessione as DocumentSession
+    Penna->>Gesti: campioni in coordinate di scena
+    Gesti->>Host: drawing_gesture, fase preview
+    Host->>Motore: strumento del motore sulla copia
+    Motore-->>Gesti: anteprima, disegnata da showShape
+    Gesti->>Host: drawing_gesture, fase commit
+    Motore-->>Gesti: differenza come operazioni di scena
+    Gesti->>Scena: parseWireOp, poi un passo di annullamento
+    Scena->>Sessione: il testo nuovo del disegno
+    Sessione->>Host: drawing_sync con le modifiche
+    Host->>Motore: reimport in sottofondo
+```
+
+Il motore non scrive mai il file: restituisce operazioni, e il file cambia
+solo quando il client le applica. Il giro finisce con il motore che rilegge
+il testo, così la copia segue il file anche quando lo cambia un'altra
+superficie.
+
+I passi, uno per uno:
+
+1. **I campioni.** La pipeline della penna di Fub
+   (`apps/client/src/ink/dom/pointer-adapter.ts`) dà campioni stabilizzati e
+   senza il palmo. Per Selezione, Rettangolo, Ellisse, Linea, Freccia e Testo
+   `tools/editor/gesture-begin.ts` apre un gesto `motore` invece di quello
+   TypeScript (arriva con T10). Le coordinate sono quelle di scena, le stesse
+   di `toPoint` in `tools/editor/curvature-tool.ts`, e lo zoom viaggia con il
+   gesto per le tolleranze.
+2. **L'anteprima.** `motore/gesti.ts` (arriva con T10) accumula gli eventi e,
+   a ogni fotogramma senza una richiesta in volo, manda `drawing_gesture` con
+   la fase `preview` e gli eventi nuovi. L'esito (`DrawingPreview`: una forma,
+   una matrice o un riquadro) si disegna con gli stessi segni della superficie
+   (`showShape`).
+3. **Il commit.** Al rilascio la fase è `commit`. Il motore confronta la copia
+   prima e dopo e scrive le operazioni più piccole sugli elementi toccati
+   (`crates/fub-disegno/src/differenza.rs`): `set` degli
+   attributi cambiati, `add` per i nuovi, `remove`, `move` per l'ordine, e
+   `ident` prima di tutto per gli elementi senza id.
+4. **L'applicazione.** Ogni operazione passa da `parseWireOp`
+   (`apps/client/src/editors/spatial/scene/ops.ts`); i connettori che
+   seguono si aggiungono come per gli strumenti TypeScript; poi `ctx.commit`
+   fa di tutto un solo passo di annullamento, con l'etichetta dello
+   strumento.
+5. **Il file.** La `DocumentSession` porta il testo nuovo al file come per
+   ogni altra modifica: bozze, conflitti e salvataggio non cambiano.
+6. **La sincronia.** La sessione del motore
+   (`motore/sessione.ts`, arriva con T8) è una superficie della
+   `DocumentSession` che non origina mai modifiche: a ogni aggiornamento manda
+   `drawing_sync` con le modifiche del testo, o il testo intero, e avanza la
+   revisione. Il motore reimporta il testo in sottofondo
+   (`crates/fub-disegno/src/sincronia.rs`).
+
+Un gesto a una revisione diversa da quella del testo tenuto dal motore è
+rifiutato come `Stale`: la sessione rimanda il testo intero e riprova una
+volta. Un gesto che arriva prima del reimport aspetta la revisione giusta
+(al più 30 secondi, poi `NotReady`). Le modifiche valgono solo su una
+revisione più nuova e solo se la lunghezza di prima e il testo cancellato
+tornano, altrimenti il `sync` è `BadArgs` e la sessione manda il testo
+intero, che vale a qualunque revisione. Un reimport che fallisce (XML rotto)
+lascia la copia alla revisione vecchia, e i gesti sono `Stale` finché non
+arriva un testo buono; il risultato di un reimport superato da un testo più
+nuovo si butta. Le richieste della
+sessione vanno in fila, una alla volta, con un tempo limite per ciascuna.
+
+## Chi possiede che cosa
+
+| Che cosa | Chi lo possiede | Perché |
+|---|---|---|
+| il file `.svg` | il client, con `ctx.commit` e la `DocumentSession` | ciò che il gesto non tocca resta byte per byte com'era |
+| la copia del motore | `fub-disegno`, nell'host | gli strumenti del motore lavorano sui loro oggetti; la copia si rifà dal testo |
+| la mappa degli id | `fub-disegno`, `src/mappa.rs` | lega ogni oggetto del motore a un id di Fub o a un percorso |
+| la cronologia | il client, un passo per gesto | annulla e ripeti sono quelli della superficie; il motore non usa la sua |
+| l'inchiostro | il client, `apps/client/src/ink/` e `crates/fub-ink` | penna, evidenziatore e gomma scrivono `fub:ink` e non chiamano mai il motore |
+| i campi dell'ispettore e i menu | il client | scrivono operazioni di scena campo per campo, senza motore |
+
+La mappa usa id sintetici `fubtmp-<n>` per gli elementi senza id, solo nella
+copia d'import: non arrivano mai nel file. Un elemento senza id che un gesto
+modifica riceve un id vero con `ident` nello stesso lotto. Gli id nuovi
+hanno il formato di `apps/client/src/editors/spatial/scene/ids.ts`, e non
+sono mai uguali a uno della scena (`crates/fub-disegno/src/id.rs`): il caso
+viene da un UUID v4, dei cui byte si usano i 14 interamente casuali.
+
+## La copia e la differenza
+
+L'apertura (`crates/fub-disegno/src/apertura.rs`) legge la scena con
+`fub_scene::read` e importa nel motore una **copia del testo** in cui ogni
+elemento senza id ha `id="fubtmp-<n>"`, le etichette che il motore
+preferirebbe all'id come nome (`data-name`, `aria-label`, `inkscape:label`,
+`serif:id`) sono tolte e i livelli di Fub hanno `data-vc-layer`, così nel
+motore sono livelli e non gruppi. Un elemento (tutti quelli della scena
+tranne `title` e `desc`) è mappato quando nel documento del motore c'è
+esattamente un oggetto con il suo nome; uno dentro `<defs>`, un'istanza
+(`<use>`) o uno che il motore non fa oggetto suo resta fuori, ed è una
+parte `Unmapped`. Il lettore SVG del motore toglie i gruppi vuoti: un
+livello di Fub sotto la radice che l'import non porta (un livello vuoto, come
+quello di un disegno nuovo) diventa un livello vuoto del motore con il suo
+nome, nascosto se lo è, così ci si può disegnare. Un documento che `fub_scene` dice non modificabile si apre
+lo stesso, con una parte `Unsupported` di nome `svg`, e ogni gesto è
+`Unsupported`; un import che il motore rifiuta apre una copia vuota.
+
+L'import cuoce tutte le `transform` nella geometria del motore. La
+differenza (`crates/fub-disegno/src/differenza.rs`) le rimette: per ogni
+elemento conosce la sua `transform` T e la matrice G dal suo genitore al
+documento del motore (le `transform` degli antenati, il `viewBox` della
+radice e la scala delle unità, 0,75 per un file in unità fisiche). Un cambio
+di posto, misura o rotazione è una matrice M che si trova dai punti
+dell'oggetto e si **verifica**, muovendo l'oggetto di prima con M; l'elemento
+riceve `transform = G⁻¹·M·G·T`. Un gruppo mosso tutto insieme la riceve lui
+quando ha più di un figlio o un figlio che non viene da Fub; un livello mai.
+I colori pieni e lo spessore diventano `fill`, `stroke` e `stroke-width`, un
+tracciato cambiato punto per punto `d`; i nuovi sono `add` (`rect`,
+`ellipse`, `line` o `path`, geometria con due decimali), i tolti `remove` e
+l'ordine `move`, uno per ogni oggetto fuori dalla sottosequenza crescente più
+lunga dei fratelli. Ciò che non si scrive così è `Unsupported`; un oggetto
+fuori dalla mappa toccato è `Unmapped`.
+
+Dopo ogni gesto la sessione del motore torna alla copia: lo stato vero è il
+file. Un panico del motore lo prende `vectorcraft_engine::guard::catch_panic`:
+il gesto è `Unsupported`, la sessione si ricarica dalla copia e l'istanza
+resta viva. Gli strumenti stanno in `crates/fub-disegno/src/gesti/`, uno per
+strumento di Fub; quelli non ancora fatti rispondono `Unsupported` (la
+selezione arriva con T15, il testo con T17, i comandi con T18). Ogni evento
+passa prima dallo strumento di Fub (`Strumento::evento`), che applica le
+regole di Fub che il motore farebbe a modo suo.
+
+Le forme (`gesti/forme.rs`) usano lo strumento forma del motore: `rectangle`,
+`ellipse` e `lineSegment`, che fa anche la freccia. Prima del motore la
+griglia aggancia la pressione e ogni punto dopo (Ctrl/⌘ la scioglie), Maiusc
+fa il quadrato, il cerchio o i passi di 15° nello spazio del livello, e
+Maiusc, Alt e Ctrl/⌘ si tolgono: nel motore varrebbero passi di 45°, il
+disegno dal centro e la selezione prestata. Il livello è quello del gesto, o
+il più alto né nascosto né bloccato (`hidden`, `locked`); il motore riceve lo
+stile del gesto e niente guide magnetiche sue. L'elemento nuovo è quello di
+`shapeElem` del client (la freccia è un `path` con `fub:shape="arrow"`);
+sotto i 4 pixel sullo schermo, o con un lato nullo, non c'è forma (`Empty`), e
+disegnare non cambia la selezione. L'anteprima è l'`Elem` della forma
+provvisoria nello spazio del livello.
+
+## Il motore come componente
+
+Il motore è il componente `fub.motore-vettoriale`, «Motore del disegno», una
+riga sua nel gruppo «Disegnare» della pagina Componenti, accesa di serie e con
+il suo interruttore (`crates/fub-features/src/componenti.rs`, la riga arriva
+con T13). `fub.draw` lo usa senza richiederlo: spento il motore, i disegni
+restano accesi. Senza la feature `draw` l'host non compila il motore, e i
+comandi del disegno rispondono `Unserved`. Il motore si costruisce al primo
+disegno aperto e chiede i caratteri di Fub (`Servizi::caratteri`, dati
+dall'host): senza, non si costruisce. Passare quei caratteri alla `FontDb` del
+motore non è ancora fatto: chiede una dipendenza diretta da `vectorcraft-text`.
+
+Il disegno usa il motore nei due spazi di lavoro, Semplice e Completo, perché
+gli strumenti sono gli stessi e cambia solo l'aspetto. Il profilo `pdf` tiene
+i suoi strumenti TypeScript ([ADR 0231](../decisions/0231-la-chiusura-di-fubdraw.md),
+§3), e la lavagna non usa il motore.
+
+Senza motore la sessione è `MotoreAssente`, e il disegno usa gli strumenti
+semplici, quelli TypeScript del client: Selezione, forme e Testo funzionano
+lo stesso. Un chip della superficie dice perché (arriva con T23, T28 e T29):
+
+- **motore spento** (la riga del componente spenta): «Accendi…» apre la
+  pagina Componenti sulla riga del motore;
+- **motore fermo** (un errore all'apertura o durante il lavoro): «Riprova»
+  lo riapre;
+- **build senza motore**: il chip c'è, senza azione.
+
+Le frasi esatte del chip si scelgono sul prototipo del piano (T25). Mano,
+Lente, Penna, Evidenziatore e Gomma non passano mai dal motore e funzionano
+sempre. I vettori dei gesti sono l'oracolo delle due strade.
+
+## I comandi IPC
+
+Sei comandi tipati, nella forma di quelli dei fogli, con le forme in
+`crates/fub-abi/src/drawing.rs` (arriva con T4) e i comandi in
+`crates/fub-app/src/lib.rs`:
+
+| Comando | Fa |
+|---|---|
+| `open_drawing` | apre un'istanza sul testo del disegno e dice quanti elementi sono mappati e che cosa non lo è |
+| `drawing_sync` | porta all'istanza le modifiche del testo, o il testo intero |
+| `drawing_gesture` | manda gli eventi nuovi di un gesto e riceve anteprima o operazioni |
+| `drawing_commands` | dice quali comandi sono attivi per una selezione |
+| `drawing_command` | esegue colore del tratto, colore del riempimento o spessore |
+| `close_drawing` | chiude l'istanza |
+
+Ogni richiesta passa da `validate()` prima di arrivare al motore. Le istanze
+stanno nell'host per vault, sotto un lucchetto che si prende per trovare
+l'istanza e si lascia prima di chiamare il motore. La chiusura del vault
+chiude i suoi disegni.
+
+## I limiti
+
+| Limite | Valore | Da dove viene |
+|---|---|---|
+| testo del disegno | 20 MiB | `MAX_EDIT_BYTES` di `crates/fub-scene/src/lib.rs` |
+| elementi di un disegno modificabile | 50 000 | `MAX_ELEMENTS` di `crates/fub-scene/src/lib.rs` |
+| operazioni di un esito | 10 000 | `MAX_BATCH` di `apps/client/src/editors/spatial/scene/ops.ts` |
+| byte delle operazioni di un esito | 8 MiB | `MAX_OP_BYTES` dello stesso file |
+| eventi di una richiesta di gesto | 100 000 | `MAX_GESTURE_EVENTS` (arriva con T4) |
+
+Un esito oltre i limiti delle operazioni è rifiutato come `TooLarge`. Un
+gesto lungo spezza i suoi eventi in più richieste, perché ognuna porta solo
+gli eventi nuovi.
+
+## Ciò che il motore non sa modificare
+
+All'apertura il motore elenca ciò che non riesce a tenere nella mappa
+(`DrawingLoss`, classificate in `crates/fub-disegno/src/perdite.rs`): una
+parte per elemento della mappa, con una frase breve in italiano. I tre tipi:
+
+| Tipo | Vuol dire | Che cosa succede |
+|---|---|---|
+| non mappato (`Unmapped`) | il motore non ha un oggetto per l'elemento: le risorse dentro `<defs>`, le istanze `<use>` che il motore scioglie | l'elemento si vede e si salva com'è; un gesto che lo cambierebbe in altro che una `transform` è rifiutato |
+| approssimato (`Approximated`) | l'oggetto c'è, ma un attributo non tornerebbe uguale: un filtro o una maschera (attributo o `style`), un testo su tracciato | si sposta con una `transform`; ogni altro cambio è rifiutato `Unmapped` |
+| non supportato (`Unsupported`) | il documento non è modificabile, per esempio troppo grande o con id ripetuti | la copia si apre, ma ogni gesto è rifiutato |
+
+Ciò che non si scrive come attributi dell'elemento originale non si fa: il
+motore non riscrive mai un elemento intero. Fub salva da sé, quindi la perdita
+evitata si dice all'apertura e al gesto: accanto al percorso del file il chip
+«N parti restano come sono» apre «Che cosa manca?» con l'elenco delle parti
+(arriva con T21), e un gesto rifiutato usa il messaggio solito della
+superficie. Gli elementi estranei della scena (`<style>`, `<foreignObject>`,
+gli elementi di altre app) non sono nella mappa e non sono parti: nessuno
+strumento li modifica, e un gesto sul loro oggetto del motore è rifiutato
+`Unmapped`. L'elenco per ogni file del corpus e dei modelli sta in
+`crates/fub-disegno/tests/corpus/perdite.tsv`: la prova
+`cargo test -p fub-disegno --test corpus` lo confronta, e
+`UPDATE_PERDITE=1` lo riscrive.
+
+## Dove sta il codice
+
+| Percorso | Contiene |
+|---|---|
+| `vendor/vectorcraft/` | la copia di VectorCraft, con le patch numerate e `UPSTREAM.md` (arriva con T6) |
+| `crates/fub-disegno/` | l'adattatore: apertura, mappa, sincronia, differenza, gesti, comandi, perdite (le forme ci sono; gli altri strumenti e i comandi arrivano con T15–T18) |
+| `crates/fub-host/src/drawing.rs` | le istanze per vault e i sei comandi lato host |
+| `crates/fub-abi/src/drawing.rs` | le forme condivise e i limiti (arriva con T4) |
+| `apps/client/src/editors/spatial/motore/` | la sessione, i gesti, i colori e il chip delle perdite (arriva con T8, T10, T12 e T21) |
+| `apps/client/src/editors/spatial/tools/` | gli strumenti TypeScript, riferimento dei gesti e strumenti del profilo `pdf` |
+
+`crates/fub-disegno` è l'unico crate che nomina `vectorcraft-*`, nei
+`Cargo.toml` e nei sorgenti (`.github/scripts/check-engine-boundary.mjs` e
+`VECTORCRAFT_OWNERS` in `crates/fub-abi/tests/dependency_invariant.rs`). La prova
+che il motore fa ciò che facevano gli strumenti TypeScript sono i vettori di
+`apps/client/src/__fixtures__/disegno-gesti/` (arrivano con T3); quella
+senza perdite è il cancello, `node tools/disegno-cancello/cancello.mjs`
+(arriva con T20).
+
+Il motore entra senza le feature di serie di `vectorcraft-engine`: niente
+caratteri di VectorCraft (`bundled-fonts`: i caratteri li dà `fub-motori`),
+niente importatori di altre app né plug-in (patch 0001), e il PDF e l'EPS
+fuori dal suo grafo (patch 0002). Le librerie che il motore porta in una
+seconda versione, e perché, sono in
+[le versioni del disegno](../misure/disegno-versioni-2026-11.md).
+
+I due blocchi qui sotto sono il seguito del [grafo dei crate](overview.md): l'adattatore,
+l'host che lo prende (dietro la feature `engine-drawing`, nel suo `default`),
+i crate di Fub da cui dipende e i crate di VectorCraft che porta. Li confronta
+con `cargo metadata` lo stesso test della panoramica
+(`the_diagram_declares_the_real_dependencies`): gli archi pieni sono le
+dipendenze normali, quelli tratteggiati le sole dipendenze di prova.
+
+```mermaid
+flowchart LR
+    %% @grafo-dipendenze
+    %% Il seguito del grafo: fub-disegno, chi lo prende (l'host, con la
+    %% feature `engine-drawing`), i crate di Fub da cui dipende e quelli di
+    %% VectorCraft che nomina.
+
+    host["fub-host"]
+    disegno["fub-disegno"]
+    abi["fub-abi"]
+    motori["fub-motori"]
+    scene["fub-scene"]
+    testkit["fub-testkit"]
+    vdoc["vectorcraft-doc"]
+    vengine["vectorcraft-engine"]
+    vgeom["vectorcraft-geom"]
+    vsvg["vectorcraft-svg"]
+    vtools["vectorcraft-tools"]
+
+    host --> disegno
+    disegno --> abi
+    disegno --> motori
+    disegno --> scene
+    disegno --> vdoc
+    disegno --> vengine
+    disegno --> vgeom
+    disegno --> vsvg
+    disegno --> vtools
+    disegno -.-> testkit
+```
+
+Il secondo blocco sono i crate di VectorCraft fra loro, con le due librerie di
+craft-libs che il motore prende per percorso.
+
+```mermaid
+flowchart LR
+    %% @grafo-dipendenze
+    %% Il seguito del grafo: i crate di VectorCraft fra loro.
+
+    cdocpath["craft-docpath"]
+    cformat["craft-vectorcraft-format"]
+    vbrush["vectorcraft-brush"]
+    vcad["vectorcraft-cad"]
+    vcolor["vectorcraft-color"]
+    vdoc["vectorcraft-doc"]
+    veffects["vectorcraft-effects"]
+    vengine["vectorcraft-engine"]
+    vformat["vectorcraft-format"]
+    vgeom["vectorcraft-geom"]
+    vpathops["vectorcraft-pathops"]
+    vrender["vectorcraft-render"]
+    vscriptcheck["vectorcraft-scriptcheck"]
+    vsvg["vectorcraft-svg"]
+    vtext["vectorcraft-text"]
+    vthreed["vectorcraft-three-d"]
+    vtools["vectorcraft-tools"]
+    vtrace["vectorcraft-trace"]
+
+    vbrush --> vcolor
+    vbrush --> vdoc
+    vbrush --> vgeom
+    vcad --> vbrush
+    vcad --> vcolor
+    vcad --> vdoc
+    vcad --> veffects
+    vcad --> vgeom
+    vcad --> vpathops
+    vcad --> vtext
+    vdoc --> vcolor
+    vdoc --> vgeom
+    veffects --> vdoc
+    veffects --> vgeom
+    veffects --> vpathops
+    veffects --> vtext
+    veffects --> vthreed
+    veffects -.-> vcolor
+    vengine --> cdocpath
+    vengine --> vbrush
+    vengine --> vcad
+    vengine --> vcolor
+    vengine --> vdoc
+    vengine --> veffects
+    vengine --> vformat
+    vengine --> vgeom
+    vengine --> vpathops
+    vengine --> vrender
+    vengine --> vscriptcheck
+    vengine --> vsvg
+    vengine --> vtext
+    vengine --> vtools
+    vengine --> vtrace
+    vformat --> cformat
+    vformat --> vdoc
+    vformat -.-> vgeom
+    vpathops --> vgeom
+    vrender --> vbrush
+    vrender --> vcolor
+    vrender --> vdoc
+    vrender --> veffects
+    vrender --> vgeom
+    vrender --> vtext
+    vsvg --> cdocpath
+    vsvg --> vbrush
+    vsvg --> vcolor
+    vsvg --> vdoc
+    vsvg --> veffects
+    vsvg --> vgeom
+    vsvg --> vtext
+    vtext --> vdoc
+    vtext --> vgeom
+    vthreed --> vgeom
+    vthreed --> vpathops
+    vtools --> vbrush
+    vtools --> vcolor
+    vtools --> vdoc
+    vtools --> veffects
+    vtools --> vgeom
+    vtools --> vpathops
+    vtools --> vtext
+    vtrace --> vgeom
+```
+
+Per l'inchiostro e gli strumenti della superficie vedi
+[Inchiostro e strumenti](ink-and-tools.md); per le superfici e le sessioni
+dei documenti [Superfici dell'editor](editor-surfaces.md); per le operazioni
+che il motore restituisce [le operazioni sulla scena](../reference/scene-operations.md).

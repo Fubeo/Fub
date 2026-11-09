@@ -1545,6 +1545,9 @@ const options: Options = {
     } as GridBytesFake,
   }),
   ...(DRAWING === null && PDF_SCENE !== "annotato" ? {} : { draw: true }),
+  // Il motore del disegno (`drawing`) non c'è: le porte del disegno
+  // rispondono `unserved` come l'host senza il componente, e gli strumenti
+  // del disegno restano quelli del client.
   ...(PHOTO === null ? {} : { craft: PHOTO_CRAFT }),
   ...(CRAFT_SCENE === null ? {} : {
     craft: craftSceneCraft(CRAFT_SCENE),
