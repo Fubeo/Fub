@@ -179,12 +179,12 @@ codice, nei rami e nelle issue il 2026-11-05.
 | K0 · misure dei motori | In `main` (`docs/misure/*-k0.md`) | fatto | — | — |
 | K1 · i componenti | In `main` (#285, `crates/fub-componenti`) | fatto | — | — |
 | K2 · la pagina «Componenti» | Ramo: 7 di 7; la prova con una persona di K2 D-2 non è fatta | dentro | I componenti accesi e spenti | `piano/k2-pagina-componenti`, #290; la prova dell'utente prima del merge (D13 A) |
-| K3 · lo strato dei motori | Ramo: 18 di 19 (T18 fatto); T17 aspetta solo il sì dell'utente per unire #295 (CI completa verde, run 42049126094) | dentro | Word ed Excel | `piano/k3-motori`, #295 |
+| K3 · lo strato dei motori | Fatto: in `main` con #295 (fb722164, 2026-11-08, unita dall'utente) | dentro | Word ed Excel | `piano/k3-motori`, #295 |
 | K4, K7–K10 | Senza piano | fuori | Vedi sopra | «Piani di Fub» |
 | K5 · il disegno | Ramo: 10 di 30 | dentro | Il disegno SVG | `piano/k5-disegno`, #300 |
 | K6 · il disegno completo | Ramo: 0 di 30 | fuori | Scelta dell'utente (D24 B) | #313 |
 | Griglia · le celle | Ramo: 0 di 9; il prototipo approvato dall'utente il 2026-11-07 (D2 A) | dentro | Il foglio che risponde subito | `piano/griglia-celle`, senza PR |
-| Scrittoio 2 | Ramo: 3 di 27 (T1, T2, T16) | dentro | La cornice | `piano/scrittoio-2`, #309 |
+| Scrittoio 2 | Ramo: 11 di 27 (T1–T8, T11, T16, T17; main unito, 8febfe3e) | dentro | La cornice | `piano/scrittoio-2`, #309 |
 | La lavagna in codice | Ramo: 0 di 26 | dentro | L'AI che disegna e dispone | `piano/lavagna-in-codice`, #311 |
 | A1 · la base per l'AI | Ramo: 5 di 13 | dentro (F1) | Le ricette | `piano/a1-base-per-ai`, #305 |
 | #304 · `/orchestra-auto` | PR pronta | fuori dal prodotto | È un attrezzo di lavoro | #304, la decide l'utente |
@@ -321,8 +321,8 @@ Se una di queste cade, la stima si allunga.
 
 | Passo | Fonte | Stato | Dipende da | Rischio | Taglia | Prova di chiusura |
 |---|---|---|---|---|---|---|
-| K3 T17 · il sì dell'utente | K3 | aspetta solo il sì (T1–T16, T18 e T19 fatti; CI completa verde, run 42049126094) | nessuno | medio: un crate nuovo (`fub-motori`), patch nel `vendor/`, tre sistemi | — | il sì dell'utente |
-| Unire #295 (K3, con K3-IPC T8) | K3 | PR pronta, testa 165b8fa8 | il sì dell'utente | medio | S | `main` ha `crates/fub-motori` e i comandi `open_key`, `warm_engine` e `document_closed` |
+| K3 T17 · il sì dell'utente | K3 | fatto: il sì è arrivato, #295 in `main` (fb722164) | nessuno | medio: un crate nuovo (`fub-motori`), patch nel `vendor/`, tre sistemi | — | il sì dell'utente |
+| Unire #295 (K3, con K3-IPC T8) | K3 | fatto: in `main` (fb722164, 2026-11-08) | il sì dell'utente | medio | S | `main` ha `crates/fub-motori` e i comandi `open_key`, `warm_engine` e `document_closed` |
 | Riallineare #290 a `main` e unirla | K2 | 7 di 7; la prova con una persona non è fatta | la prova dell'utente col protocollo di K2, prima di segnarla pronta (D13 A) | basso | S | CI completa verde, OK dell'utente |
 | PA T1 · il finto del banco con le impostazioni dell'host | PA | fatto (baseline delle impostazioni dal runner) | #295 in `main` (d90a09d0 di K3 cambia `bench/fake-ipc.ts`) | basso | S | `bench/fake-ipc.test.ts` |
 | PA T3 · i comandi in sola lettura non tengono il turno | PA | fatto (5432f8b4) | nessuno | medio: tocca il custode | M | test d'integrazione di `fub-host` |
@@ -330,35 +330,37 @@ Se una di queste cade, la stima si allunga.
 | PA T6, T7 · #289 | PA | T6 e T7 fatti | T7 dopo T6 | medio: confine WASM | S + M | `wit_additivity`, componente vero |
 | PA T58 · la guardia stretta anche per enum, variant e funzioni esportate | PA | fatto (ADR 0238) | T7 | medio: confine WASM, ADR 0235 | M | `wit_additivity`, componente vero anche per gli import |
 | PA T8 · la pagina della cornice del telefono | PA | fatto | nessuno | basso | S | guardie dei documenti |
-| PA T9 · su Windows il tempo scaduto ferma anche i figli | PA | integrato; aspetta la CI Windows completa | nessuno | medio: `windows-sys` diretta, solo Windows | M | test di `fub-motori` su Windows nella CI completa |
-| PA T10 · i due punti sciolti da ritrovare | PA | fatto | nessuno | basso | S | la causa trovata o la riga che chiude |
-| PA T13 · il corpus senza perdite | PA | integrato; la sola lettura per permesso del file c'è (T59), aspetta Windows e macOS | nessuno; si allarga quando K5 e N4 entrano | medio | M | test d'integrazione di `fub-host` |
-| PA T59 · un file in sola lettura non si sovrascrive | PA | integrato; aspetta Windows e macOS dalla CI completa | T13 | medio: la scrittura del kernel, tre sistemi | S | test del kernel e `prealpha_corpus` sui tre sistemi |
-| PA T60 · le altre prove del lucchetto a un colpo solo | PA | da fare (cadute in CI su macOS) | T19 | basso: solo test | M | 200 corse verdi delle due cadute |
+| PA T9 · su Windows il tempo scaduto ferma anche i figli | PA | fatto (in main, #317) | nessuno | medio: `windows-sys` diretta, solo Windows | M | test di `fub-motori` su Windows nella CI completa |
+| PA T10 · i due punti sciolti da ritrovare | PA | fatto (in main, #319) | nessuno | basso | S | la causa trovata o la riga che chiude |
+| PA T13 · il corpus senza perdite | PA | fatto (in main, #317) | nessuno; si allarga quando K5 e N4 entrano | medio | M | test d'integrazione di `fub-host` |
+| PA T59 · un file in sola lettura non si sovrascrive | PA | fatto (in main, #317) | T13 | medio: la scrittura del kernel, tre sistemi | S | test del kernel e `prealpha_corpus` sui tre sistemi |
+| PA T60 · le altre prove del lucchetto a un colpo solo | PA | fatto (in main, #319) | T19 | basso: solo test | M | 200 corse verdi delle due cadute |
+| PA T61 · la CI Mobile per la cornice del telefono | PA | fatto (in main, #319; la CI Mobile è partita e passata) | nessuno | basso: solo il filtro di un workflow | S | una PR che tocca solo la cornice fa partire `mobile.yml` |
+| PA T62 · la WebView fa pulizia prima di leggere la memoria | PA | in corso | T21 | basso: un gancio spento di serie, acceso solo dal banco | M | 5 corse di R1 sotto soglia, confrontate con 5 senza |
 | PA T19 · i test instabili del Rust | PA | fatto | nessuno | medio | M | 200 giri verdi o causa trovata |
 | PA T25 · il controllo degli aggiornamenti vede le pre-release | PA | fatto | nessuno | basso | S | test di `fub-host` (`updates.rs`) |
 | PA T32 · `![[x.pdf#page=3]]` apre il PDF a quella pagina | PA | fatto | nessuno | basso | S | Vitest di `media.ts` e dell'apertura |
 | PA T33 · il nome FubDraw dove le persone lo vedono | PA | fatto | nessuno | basso | M | test dei descrittori, di `fub-scene` e del catalogo |
-| PA T34 · il manifest dice da quale tema parte | PA | fatto | nessuno | medio: la forma del manifest sul filo | M | `crates/fub-host/tests/themes.rs`, mirror |
-| PA T35 · la pelle del tema sopra quella di serie | PA | da fare | T34 | medio: tocca il montaggio di ogni tema | M | `theme/inherit.test.ts`, `gate.test.ts` |
-| PA T39 · i caratteri del tema | PA | da fare | T34, T35 | basso | M | test dell'host e del loader |
-| PA T40 · le icone del tema | PA | da fare (D16 A) | T34, T35; mai nella stessa ondata di S2 T14 | basso | M | Vitest di `ui/icons` e di `theme/` |
-| PA T44 · un documento e un foglio vuoti | PA | fatto | nessuno | basso: due comandi che creano file, dietro le loro feature | M | test d'integrazione di `fub-host`, anche con `--no-default-features` |
+| PA T34 · il manifest dice da quale tema parte | PA | fatto (in main, #319) | nessuno | medio: la forma del manifest sul filo | M | `crates/fub-host/tests/themes.rs`, mirror |
+| PA T35 · la pelle del tema sopra quella di serie | PA | fatto (ADR 0240; in main, #319) | T34 | medio: tocca il montaggio di ogni tema | M | `theme/inherit.test.ts`, `gate.test.ts` |
+| PA T39 · i caratteri del tema | PA | fatto (in main, #319) | T34, T35 | basso | M | test dell'host e del loader |
+| PA T40 · le icone del tema | PA | fatto (D16 A; in main, #320) | T34, T35; mai nella stessa ondata di S2 T14 | basso | M | Vitest di `ui/icons` e di `theme/` |
+| PA T44 · un documento e un foglio vuoti | PA | fatto (in main, #319) | nessuno | basso: due comandi che creano file, dietro le loro feature | M | test d'integrazione di `fub-host`, anche con `--no-default-features` |
 | PA T46 · le parole della scheda di un componente | PA | da fare (D18 A) | K2 in `main` | basso: solo testi del catalogo | S | `i18n/lexicon-settings.test.ts` |
-| PA T47 · i 44 px del tocco sul telefono, senza deformare | PA | da fare | nessuno | basso: solo CSS del telefono | S | la scena `mobile-settings` di `bench/scene.mjs` (`bench:verify`, `bench:a11y`) |
-| PA T48 · il verde di serie | PA | da fare (D25 C) | niente (il logo definitivo conferma 160); mai con un task che rifà baseline | medio: cambia ogni schermata, le baseline vengono dal runner | M | `recipe.test.ts`, `colori.test.ts`, `theme:verify`, `cargo test -p fub-host` |
-| PA T53 · #237 R05–R08 e A03 | PA | da fare (D21 A) | S2 T10 per A03 | basso | M | un test per voce nel proprietario |
-| PA T54 · l'editor di testo vestito dal tema | PA | da fare (D22 A) | T35; prima di T41; mai con S2 T20 o la griglia T2–T3 | medio: tocca la pelle di ogni tema | M | Vitest di `theme.ts`, `check-inline-theme.mjs` |
+| PA T47 · i 44 px del tocco sul telefono, senza deformare | PA | fatto (in main, #319, con le baseline del runner) | nessuno | basso: solo CSS del telefono | S | la scena `mobile-settings` di `bench/scene.mjs` (`bench:verify`, `bench:a11y`) |
+| PA T48 · il verde di serie | PA | fatto (D25 C; in main, #320, con le baseline dal runner) | niente (il logo definitivo conferma 160); mai con un task che rifà baseline | medio: cambia ogni schermata, le baseline vengono dal runner | M | `recipe.test.ts`, `colori.test.ts`, `theme:verify`, `cargo test -p fub-host` |
+| PA T53 · #237 R05–R08 e A03 | PA | R05–R08 fatte (in main, #320); A03 dopo S2 T10 (D21 A) | S2 T10 per A03 | basso | M | un test per voce nel proprietario |
+| PA T54 · l'editor di testo vestito dal tema | PA | fatto | T35; prima di T41; mai con S2 T20 o la griglia T2–T3 | medio: tocca la pelle di ogni tema | M | Vitest di `theme.ts`, `check-inline-theme.mjs` |
 
 ### Fase B · la cornice
 
 | Passo | Fonte | Stato | Dipende da | Rischio | Taglia | Prova di chiusura |
 |---|---|---|---|---|---|---|
-| Scrittoio 2 T3–T27 | S2 | 3 di 27 (T1, T2, T16) | K3 in `main` per T20 e T21, che rifanno la barra a schede dalle regole di K3 T18; T22 costruisce la forma A (D5 A); T23 aggiunge solo l'icona (N6 vince sulla lavagna) | medio: tocca quasi ogni pelle; le baseline vengono dal runner (T25) | L | S2 T26 e la CI completa |
-| PA T2 · N4 e K5 allineati a `main` | PA | da fare | #295 in `main` | basso | S | `tsc --noEmit` pulito sui due rami |
+| Scrittoio 2 T3–T27 | S2 | 11 di 27 (T1–T8, T11, T16, T17); T10 aspetta K2 in `main` | K3 in `main` per T20 e T21, che rifanno la barra a schede dalle regole di K3 T18; T22 costruisce la forma A (D5 A); T23 aggiunge solo l'icona (N6 vince sulla lavagna) | medio: tocca quasi ogni pelle; le baseline vengono dal runner (T25) | L | S2 T26 e la CI completa |
+| PA T2 · N4 e K5 allineati a `main` | PA | fatto | #295 in `main` | basso | S | `tsc --noEmit` pulito sui due rami |
 | PA T11 · il vassoio delle barre | PA | da fare (D6 C: chiaro di serie, «marcate» in Aspetto) | S2 T20 | basso | S | Vitest delle preferenze, foto del banco |
 | Il piano del telefono | telefono | da pianificare (D1 B) | S2 in `main`; un pianificatore alla volta | medio: rifà la cornice del telefono prima dell'APK | L | il piano approvato e i suoi task in `main` |
-| PA T20, T21 · i test instabili del client e del banco | PA | da fare | nessuno | medio | M + M | 50 giri verdi o causa trovata |
+| PA T20, T21 · i test instabili del client e del banco | PA | T20 fatto (in main, #320); T21 integrato (#284 in parte) | nessuno | medio | M + M | 50 giri verdi o causa trovata |
 | PA T36 · installare da cartella, e la diagnosi | PA | da fare | T34; S2 T10 | medio: un'IPC nuova che scrive nella configurazione | M | test di `fub-host`, Vitest delle Impostazioni |
 | PA T37 · collegare una cartella, il tema cambia al salvataggio | PA | da fare | T36 | medio: un osservatore nuovo | M | test di `fub-host` con l'evento, Vitest |
 | PA T38 · la pagina «Tutti i componenti» | PA | da fare | T35, T36; S2 T10 | basso | M | foto del banco uguali, bundle iniziale uguale |
@@ -3493,7 +3495,7 @@ le righe di tutti e due).
 Fatto quando: `cd apps/client && npm run typecheck` è pulito su tutti e due
 i rami; i test di N4 e di K5 sono verdi.
 Prova: scripts/check.sh --rapido (su ogni ramo)
-Stato: [ ] da fare
+Stato: [x] fatto (K5 a dec329f3, N4 a a2ff0415: main dentro, `tsc` pulito, `check.sh --rapido` verde salvo due test di tempo rossi sotto carico e verdi da soli; l'ADR dell'inchiostro di N4 diventa la 0241, i vettori `ink-*` vanno da 87 a 103)
 
 ## T3 · I comandi in sola lettura non tengono il turno di scrittura
 
@@ -3796,8 +3798,9 @@ Fatto quando: il test Windows è verde nella CI completa; la pagina non dice
 più il limite.
 Prova: scripts/check.sh --rapido (qui il test Windows non gira: lo dice
 il resoconto); CI completa
-Stato: [~] integrato · c3b6f304..44ecd93a · manca la CI Windows completa (il
-codice Windows qui solo con clippy su `x86_64-pc-windows-msvc` in un crate
+Stato: [x] fatto · c3b6f304..44ecd93a · in main con la consegna 1 (#317,
+c1ad9eaa), «build + test (windows-latest)» verde nella CI completa (corsa
+42484380329); prima il codice Windows qui solo con clippy su `x86_64-pc-windows-msvc` in un crate
 di prova): la CLI parte sospesa, entra nel job con
 `KILL_ON_JOB_CLOSE`, poi riparte; il job si chiude dopo la raccolta, come
 il gruppo su unix; un job che non si crea è `LaunchError::Io` e la CLI non
@@ -3960,7 +3963,8 @@ Casi limite: il file che sparisce durante la prova; un file molto grande
 Fatto quando: `cargo test -p fub-host --test prealpha_corpus` passa sui
 tre sistemi nella CI completa.
 Prova: scripts/check.sh --rapido; cargo test -p fub-host --test prealpha_corpus
-Stato: [~] integrato in parte · 2c9c9523 · 8 test verdi su Linux (aprire e
+Stato: [x] fatto · 2c9c9523 · in main con la consegna 1 (#317, c1ad9eaa),
+verde anche su Windows e macOS (corsa 42484380329) · 8 test verdi su Linux (aprire e
 chiudere, conflitto, file sparito, modifiche piccole; sola lettura coi motivi
 dell'host: docx protetto e cartella xlsx); manca la sola lettura per
 permesso del file: su Linux un file 0444 viene sovrascritto (rename in
@@ -4207,7 +4211,7 @@ Prova: scripts/check.sh --rapido; i comandi delle corse nel resoconto
 Stato: [x] fatto · d9de814f..156cb2aa · le sei cause corrette, 200 corse verdi
 dopo per ognuna; commenti nelle issue, che si chiudono quando il codice è in
 `main`; restano: la grana del timbro (4 ms) e altri test con un solo
-`try_read` che cadono sotto carico, da due issue nuove
+`try_read` che cadono sotto carico, da due issue nuove (#318; la seconda è PA T60)
 
 ## T20 · I test instabili del client e del banco visivo
 
@@ -4227,7 +4231,13 @@ Casi limite: un difetto del banco che è un difetto dell'app (si corregge
 l'app).
 Fatto quando: ogni issue ha la causa corretta o le corse scritte.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] integrato · 4bea6b45..eb3e85d5 · le cinque cause corrette:
+#312 e proof.test (albero parziale nel confronto; e il correttore non
+ricontrollava la prosa che il parser raggiunge dopo l'apertura, ora sì),
+#286 (memo della pelle nel cancello, finestra della griglia, punte in sei
+prove), #279 e #273 (la Live si fotografa a salvataggio finito e a formule
+disegnate), #280 (orologio fisso nel banco del moto); 50 corse verdi;
+restano: le baseline di live-07…11 dal runner con la consegna 3
 
 ## T21 · I test instabili della WebView
 
@@ -4245,7 +4255,7 @@ Cosa fare:
 Casi limite: la WebView di Windows o di macOS che qui non c'è (lo si dice).
 Fatto quando: ogni issue ha la causa corretta o le corse scritte.
 Prova: scripts/check.sh --rapido; il banco WebView qui
-Stato: [ ] da fare
+Stato: [x] fatto · 6af52ae4 078148f1 831446ab · #287: il banco tiene un client X aperto (142/500 → 0/500 in prova); #293: la barra del formato non costruisce transazioni per i colori (keyToPaint p95 55–85 ms contro 124–176); #284 solo in parte (minimo a 60 s; serve una raccolta forzata da un gancio in fub-app, task a parte); #271 e #272 già risolti da #269; resta da aggiungere `-noreset` a Xvfb in `ci.yml`
 
 ## T22 · La versione, e la corsa a secco del rilascio
 
@@ -4792,7 +4802,14 @@ Fatto quando: `theme/inherit.test.ts` prova che:
 - un componente che il tema non nomina ha lo stile di serie;
 - «Annulla anteprima» non lascia resti.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run src/theme/
-Stato: [ ] da fare
+Stato: [x] fatto · b8aac8dc..fb734855 · ADR 0240; il fascio porta
+`inherited: { skin }` (lo riempie `theme.ts` per `extends: "fub.serie"`), e
+un fascio con `extends` senza di esso è rifiutato; la pelle di serie
+ereditata non ripassa dal sanificatore (è di serie); `replaceTheme`
+inserisce davanti al primo canale dopo `pelle-tema`, così i frammenti
+restano ultimi anche senza preferenze; via `INHERITED_SHEET_REASON` e il
+filtro del catalogo; toccati anche `runtime.test.ts`, `generate.mjs` e
+`permissions-and-security.md`, che descrivevano il rifiuto di prima
 
 ## T36 · Installare un tema da una cartella, e leggere perché è rifiutato
 
@@ -4992,7 +5009,14 @@ prova le regole generate, e che un `@font-face` scritto nella pelle è ancora
 rifiutato.
 Prova: scripts/check.sh --rapido; cargo test -p fub-host --test themes;
 cd apps/client && npx vitest run src/theme/
-Stato: [ ] da fare
+Stato: [x] fatto · 35183cb4..a0898d46 · la regola di una voce è
+`fub_abi::rules::theme_font::theme_font_fault`, legata al TS dal mirror
+delle regole (43 casi e 8 limiti); `fonts` solo con `theme-2`; `file`
+relativo, `fonts/<nome>.woff2`; famiglia ASCII senza maiuscole, niente
+parole chiave CSS; la stessa faccia due volte è rifiutata; il loader ripete
+i controlli sul fascio; `ThemeManifest` non passa da WIT. Rischio: con
+6 MiB di caratteri il canale porta circa 8 MB di base64, rifatti a ogni
+cambio di tema o di luce
 
 ## T40 · Le icone del tema
 
@@ -5038,7 +5062,14 @@ passaggio solo, sotto i 16 ms).
 Fatto quando: Vitest prova la precedenza, la validazione, il ridisegno e
 «Annulla anteprima»; i test dell'host provano i limiti.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run src/ui/ src/theme/
-Stato: [ ] da fare
+Stato: [x] fatto · 164571d3..e6419d62 · la regola sta in
+`fub_abi::rules::theme_icons`, legata al TS dal mirror delle regole, e
+l'host applica anche `PATH_DATA`; il set lo monta `mountThemeBundle` nella
+stessa transazione dei canali (rifiutato il fascio, resta il set di prima),
+e la finestra documento lo rispecchia; `undrawnThemeIcons()` aspetta la
+diagnosi di T36; i nomi ridisegnabili sono 440 su 512 (S2 T14 guardi il
+margine); 10.000 icone cambiate si ridisegnano in un passaggio solo, in
+18–35 ms headless sotto carico, non sotto i 16 ms del piano
 
 ## T41 · Gli hook congelati
 
@@ -5397,7 +5428,16 @@ tocco di 44 px, le schede delle impostazioni scorrono intere, i bottoni di
 un elenco non si toccano e il tondo della modalità ha l'anello dentro; le
 scene lo controllano; le baseline nuove vengono dal runner.
 Prova: scripts/check.sh --rapido; cd apps/client && npm run bench:verify && npm run bench:a11y
-Stato: [ ] da fare
+Stato: [x] fatto · dc573a6e..d75d5b95, 448e871a, f0da5712 · in main con
+#319, con le baseline del runner; le baseline mostravano la maniglia del
+cassetto a 44 px (le esclusioni `:not(.classe)` pesavano), corretta con
+`:not(:where(…))` e un controllo nella scena `mobile-sheet` · il tondo galleggiante non c'è ancora (viene da
+S2 T3): la regola dell'anello dentro è scritta e non agisce, da riguardare
+con S2 T3; il cestino del banco prende tre file con `?cestino=3`; allargato
+dall'orchestratore al pallino dello stato (`button.pane-standing-chip`,
+21 × 24 come sul computer, tocco 44 × 37 per non rubare quello della
+modalità accanto). Gonfiati senza vedersi, lasciati a PA T55: la pillola H1
+nel margine della nota, ‹ › della barra PDF, le icone 16 × 16 del disegno
 
 ## T48 · Il verde di serie
 
@@ -5478,7 +5518,12 @@ Fatto quando: la serie è verde nelle due luci e nel contrasto alto; il
 per ogni campione e per dieci tinte libere); `colori.test.ts` è verde; le
 baseline nuove vengono dal runner.
 Prova: scripts/check.sh --rapido; cd apps/client && npm run theme:generate && npm run theme:verify && npx vitest run src/theme src/avvio; cargo test -p fub-host
-Stato: [ ] da fare
+Stato: [~] integrato · 6dc284af..b0d938cf (cherry-pick fino a b0d938cf) ·
+smeraldo 160 di serie, `statusHue` coi 30°, l'avvio legato alla ricetta da
+`colori.test.ts`; in più i ripieghi `--paper-*` di `structure.css` e il
+fondo nativo delle finestre (`fub-app/src/avvio.rs`), legati dai loro test;
+chi aveva salvato 265 lo ritrova · mancano tutte le baseline, dal runner con
+la consegna 3
 
 ## T49 · Il logo
 
@@ -5740,7 +5785,14 @@ Casi limite: il vault da 5.000 file (R06); due cambi di vault di fila
 Fatto quando: ogni voce ha un test che falliva e passa, o un test che
 prova che non si riproduce; le caselle di #237 si spuntano dopo il merge.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run src/panels src/shells
-Stato: [ ] da fare
+Stato: [~] R05–R08 fatte · dcd06be8..46bee689 · ogni voce col suo test rosso
+alla base; R05: sotto «Elenco non aggiornato» non si dice più «nessun
+lavoro»; R06 (in `state/palette-host.ts` e `ui/palette.ts`): scrivendo, la
+domanda per nome (`notesByName`) 120 ms dopo l'ultima battuta, come il
+lanciatore; R07: vista e ricerca per vault in RAM (`state/per-vault.ts`, al
+più 32); R08: la scheda della view resta davanti, e la seconda
+`synchronize()` resta perché toglierla fa fallire la prova · resta A03, dopo
+S2 T10; le caselle di #237 dopo il merge
 
 ## T54 · L'editor di testo vestito dal tema
 
@@ -5782,7 +5834,7 @@ Fatto quando: un tema veste l'editor di testo con gli stessi cancelli del
 resto; le foto del banco dell'editor di testo sono uguali a prima; la
 guardia del tema in linea passa senza il caso a parte.
 Prova: scripts/check.sh --rapido; cd apps/client && npx vitest run src/editors/text src/theme && npm run bench:verify; node ../../.github/scripts/check-inline-theme.mjs
-Stato: [ ] da fare
+Stato: [x] fatto · c17a6742..ed920bf4 · i colori dell'editor di testo stanno nella pelle (`skin/editors.css`), il tema di CodeMirror dà solo le classi `fub-syn-*` (non `cm-fub-*`: `profile.test` le conterebbe come decorazioni Live) e la luce; tolto il caso a parte da `check-inline-theme`; pixelmatch a soglia 0 su 821 foto, 53 diverse tutte instabili (almeno un giro nuovo uguale byte per byte a un giro base) · resta: ruoli in linea in profile.ts, properties.ts, table-widget.ts (nell'elenco della guardia); bench:verify sulle baseline del runner alla consegna
 
 ## T55 · Il controllo di tutte le viste nel banco
 
@@ -6094,8 +6146,8 @@ sistemi nella CI completa; il test della shell prova il messaggio e la
 bozza che resta.
 Prova: scripts/check.sh --rapido; cargo test -p fub-kernel; cargo test -p
 fub-host --test prealpha_corpus
-Stato: [~] integrato · 7c585e1f..b14b488c · Linux verde; Windows e macOS
-dalla CI completa · su Unix conta la classe che si applica al processo
+Stato: [x] fatto · 7c585e1f..b14b488c · in main con la consegna 1 (#317,
+c1ad9eaa), verde su Linux, Windows e macOS (corsa 42484380329) · su Unix conta la classe che si applica al processo
 (per root, nessun bit di scrittura); solo questo rifiuto diventa
 `PermissionDenied` (un `ReadOnlyFile` dentro l'`io::Error`), gli altri
 permessi negati restano `Io`; l'avviso esce una volta per documento e il
@@ -6135,4 +6187,87 @@ Fatto quando: nessuna prova che aspetta un lucchetto libero lo chiede una
 volta sola (`grep` nel resoconto); 200 corse verdi delle due cadute.
 Prova: scripts/check.sh --rapido; cargo nextest run --retries 0 -p
 fub-host --lib legacy_tests::concurrency (200 volte)
+Stato: [x] fatto · 8fc9e15a..cb1e66c4 · aiuti `read_comes_free` e
+`write_comes_free` in `legacy_tests.rs`; le due cadute 200/200 da sole;
+622 prove della lib di `fub-host` verdi. Restano a un colpo solo, con un
+commento: le 4 sonde che aspettano il lucchetto preso (`long_running.rs`,
+`read_model_lock.rs`, `watcher_factory_lock.rs`). Allargato dall'orchestratore
+alle 4 sonde di test di `session.rs` (DECISIONS); il codice vero di
+`session.rs` e `custody.rs` non cambia
+
+## T61 · La CI Mobile parte anche per la cornice del telefono
+
+Perché: T8 ha trovato che i filtri `paths` di `mobile.yml` non coprono
+`apps/client/src/shells/scrittoio/mobile/**` né `apps/client/src/theme/scrittoio/`:
+una PR che cambia solo la cornice del telefono o i suoi stili non
+costruisce l'APK, e un guasto del telefono arriva in `main` senza che la CI
+lo veda. L'utente ha detto sì al task (2026-11-08).
+Ramo: piano/fub-pre-alpha.
+Tocca: `.github/workflows/mobile.yml` (solo `on.pull_request.paths`), la
+pagina dove `mobile.yml` è descritto (`docs/development/` o
+`docs/architecture/phone-frame.md`) se nomina i percorsi.
+Non toccare: i job di `mobile.yml`; `ci.yml`; i nomi dei job
+(`check-release-gate.mjs`).
+Dipende da: niente.
+Cosa fare:
+- Elenca i percorsi che l'ingresso del telefono (`mobile.html`,
+  `entrypoints/mobile*`) importa davvero: segui gli import, non i nomi delle
+  cartelle. Aggiungi ai `paths` ciò che è solo del telefono (almeno
+  `shells/scrittoio/mobile/**`) e gli stili che solo il telefono monta.
+- Non allargare a tutto `apps/client/**`: la CI Mobile è lenta, e i
+  cambi comuni passano già dai job del desktop. Se un percorso è comune
+  (per esempio `theme/scrittoio/`), mettilo solo se una sua rottura si vede
+  solo sul telefono; la scelta va scritta nel resoconto.
+Casi limite: un percorso rinominato da Scrittoio 2 (il filtro lo deve
+seguire quando Scrittoio 2 entra: una riga nel resoconto per il prossimo
+allineamento).
+Fatto quando: i `paths` coprono la cornice del telefono; la PR di consegna
+che porta T61 fa partire `mobile.yml` (la si vede nella lista dei check).
+Prova: scripts/check.sh --rapido; `actionlint` se c'è, altrimenti la CI
+Stato: [x] fatto · 9cbd4be1..b8b30682 · in main con #319, dove `mobile.yml` è partito ed è passato · entra `shells/scrittoio/mobile/**`
+(solo il telefono la importa) e, per scelta dell'orchestratore,
+`Cargo.lock`; restano fuori `theme/scrittoio/` e il resto del client
+(comuni, il build Vite del desktop fa anche `mobile.html`) e le righe `cfg`
+del telefono nei crate comuni (provate sul push in main). Se Scrittoio 2 rinomina
+`shells/scrittoio/mobile/`, il filtro va spostato
+
+## T62 · La WebView fa pulizia prima di ogni lettura della memoria
+
+Perché: #284. `R1.giri.pendenza` sullo stesso albero è uscita 10 e 56 MiB
+(soglia 20): la WebView restituisce la memoria quando vuole, e la retta dei
+giri misura quando lo fa più che quanto resta. T21 ha già preso la lettura
+più bassa in 60 s a ogni giro e ha concluso che serve una raccolta forzata
+da un gancio in fub-app. Ogni rosso a caso costa alla consegna una mezz'ora
+di CI completa in più (consegna 3, #320). Task chiesto dall'orchestratore il
+2026-11-09.
+Ramo: piano/fub-pre-alpha.
+Tocca: `crates/fub-app/src/` (il gancio, solo Linux), `apps/client/bench/webview/`
+(`run.mjs`, `memory.mjs` e i loro test), `docs/development/webview-measurements.md`.
+Non toccare: le soglie di R1 (né `docs/misure/`); l'IPC pubblica e il suo
+mirror TS; `ci.yml` oltre a una variabile d'ambiente del job `webview`, se
+serve; i nomi dei job (`check-release-gate.mjs`).
+Dipende da: T21 (integrato).
+Cosa fare:
+- Prima la prova: misura in locale quanto la raccolta cambia R1
+  (WebKitGTK 4.1: `WebContextExt::garbage_collect_javascript_objects` sul
+  contesto della WebView, via `with_webview`; guarda se basta o se serve
+  altro della WebView per restituire memoria al sistema).
+- Il gancio è spento di serie e acceso solo dal banco (una variabile
+  d'ambiente letta all'avvio, per esempio `FUB_BENCH_GC=1`). La via più
+  stretta: niente comando IPC nuovo nella build normale; se un comando serve,
+  esiste solo col gancio acceso e non entra nel contratto. Il gancio non
+  legge né scrive file del vault e non apre porte.
+- Il banco chiede la raccolta prima di ogni lettura di R1 (vuota, chiuse,
+  giri, tardi) e aspetta che sia finita prima di leggere; il resto delle
+  misure non cambia.
+Casi limite: il gancio chiesto con la variabile spenta non fa niente e il
+banco lo dice nel referto; Windows e macOS non lo hanno (R1 è solo Linux);
+la raccolta con un documento aperto non deve toccarne lo stato.
+Fatto quando: in locale R1 per 5 corse di fila (mai due banchi WebView
+insieme: l'app è una sola sul bus di sessione) dà `R1.giri.pendenza` sotto
+soglia in tutte e 5, con lo scarto fra la più alta e la più bassa scritto
+nel resoconto e confrontato con 5 corse senza il gancio; un test prova che
+senza la variabile il gancio non c'è.
+Prova: scripts/check.sh --rapido; i test di `fub-app` del gancio; i test del
+banco; le 10 corse di R1 (5 con, 5 senza)
 Stato: [ ] da fare
