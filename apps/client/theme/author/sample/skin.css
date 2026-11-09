@@ -1538,6 +1538,13 @@ kbd,
   background: var(--overlay-hover);
   color: var(--text);
 }
+/* «Le barre: marcate» (`appearance.bars`): il vassoio di tutte e tre le barre
+   torna sul tono di `--sheet-2`, più staccato dalla carta. Con «chiare»
+   l'attributo non c'è e vale il ruolo della ricetta. Lo stesso valore del
+   contrasto alto, che la ricetta già dà a `--bar-tray`. */
+:root[data-bars="marked"] {
+  --bar-tray: var(--sheet-2);
+}
 /* Il vassoio dei comandi: lo stesso raggio di un foglio; i foglietti dentro
    col raggio di un controllo, così gli angoli corrono paralleli. Il suo tono
    è un ruolo suo (`--bar-tray`), lo stesso della barra in una fila e della
@@ -3503,6 +3510,18 @@ kbd,
   background: var(--danger-wash);
   color: var(--danger);
 }
+/* Sopra il velo rosso o giallo di un avviso l'azione prende l'inchiostro
+   d'accento più forte (più scuro alla luce, più chiaro al buio), che sul
+   velo si legge meglio dell'accento. Il passaggio resta com'è: il fondo
+   d'accento e il colore dell'accento. */
+.conflict-banner .link-button,
+.sheet-notice .link-button {
+  color: var(--accent-soft);
+}
+.conflict-banner .link-button:hover,
+.sheet-notice .link-button:hover {
+  color: var(--accent);
+}
 
 /* **La striscia degli spazi**: un pozzetto come le schede dell'ispettore.
    L'acceso è un foglietto con figura e nome, gli altri soltanto la figura (il
@@ -5331,9 +5350,12 @@ kbd,
   font-weight: var(--weight-medium);
   text-overflow: ellipsis;
 }
+/* Cedere non vuol dire sparire: una cartella si stringe fino all'iniziale con
+   l'ellissi, non a zero. Larga zero lasciava le sole barre, «/ / Il banco…»,
+   quando accanto lo stato è lungo («Salvataggio fallito»). */
 .sheet-title [data-folder] {
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 1.75em;
   max-width: max-content;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5699,6 +5721,11 @@ kbd,
 .pane-preview.markdown-preview {
   width: min(100%, var(--content-width));
   margin-inline: auto;
+}
+/* Il riquadro di lettura riempie la carta, che taglia ciò che sborda: col
+   fuoco l'anello sta dentro, come sulle altre superfici a tutta carta. */
+.pane-preview:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -2);
 }
 
 /* Il riquadro vuoto: una frase nel carattere del testo e i gesti per
@@ -10739,6 +10766,18 @@ button.cm-fub-page-icon:focus-visible {
   background: var(--bg-elev);
   box-shadow: var(--shadow-2);
 }
+/* I segni della griglia sulla carta del file prendono l'accento della carta
+   (la regola è in `structure.css`, che ridichiara i ruoli); qui la cella in
+   modifica e il testo di un oggetto hanno il fondo della carta, sotto
+   l'inchiostro della carta, non quello dei pannelli, e il quadratino del
+   riempimento il bordo della carta. */
+.look-file .grid-cell-editor,
+.look-file .grid-object-text-editor {
+  background: var(--doc-bg);
+}
+.look-file .grid-fill-handle {
+  border-color: var(--doc-bg);
+}
 /* Una cella di una cartella di Excel che legge una cella cambiata mostra
    ancora il valore del file, che Fub non ricalcola: lo dice un filo a puntini
    sotto, che resta anche sul colore della cella. Una cella cambiata qui e
@@ -14921,9 +14960,11 @@ input.canvas-toolbar-item {
   cursor: pointer;
 }
 .rich-side-open:hover { background: var(--bg-hover); }
+/* L'anello sta dentro la pillola, sul suo fondo: fuori, sulla carta bianca,
+   al buio starebbe a 2,2:1. L'ombra della pillola resta. */
 .rich-side-open:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring), var(--shadow-2);
 }
 .rich-find {
   background-color: var(--doc-find, var(--doc-highlight));
@@ -24929,6 +24970,76 @@ h6.ui-heading {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-contrast);
+}
+
+/* ── La diagnosi di un tema rifiutato ──────────────────────────────────────
+   Una riga per motivo, in quattro colonne che si leggono come una tabella:
+   il file, riga:colonna, il codice, il perché. Il filo rosso a sinistra dice
+   che è un rifiuto. Stretto, il perché va a capo sotto. Un nome di file non
+   si spezza: si accorcia coi puntini (intero nel suggerimento). Un motivo che
+   riguarda tutto il tema ha solo il codice e il perché. */
+/* Il margine a destra tiene il codice, che stretto va in fondo alla riga,
+   lontano dal bordo del blocco come il testo. */
+.tema-diagnosi {
+  padding-left: var(--space-5);
+  padding-right: var(--space-4);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.tema-diagnosi-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Il codice non si spezza mai: la sua colonna tiene il più lungo
+   («blocked_pointer»), e lo stacco dal testo è lo stesso `gap` in ogni riga. */
+.tema-diagnosi-riga {
+  display: grid;
+  grid-template-columns: 7em 4em 10em minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.tema-diagnosi-riga--tema {
+  grid-template-columns: 10em minmax(0, 1fr);
+}
+.tema-diagnosi-file,
+.tema-diagnosi-dove,
+.tema-diagnosi-codice {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.tema-diagnosi-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tema-diagnosi-dove {
+  color: var(--muted);
+}
+.tema-diagnosi-codice {
+  color: var(--danger);
+  white-space: nowrap;
+}
+.tema-diagnosi-perche {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* Stretto, il file, il punto e il codice stanno su una riga, e il perché
+   sotto, largo quanto la riga: il codice resta intero. */
+@media (max-width: 560px) {
+  .tema-diagnosi-riga {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: var(--space-1);
+  }
+  .tema-diagnosi-riga--tema {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tema-diagnosi-perche {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ── skin/welcome.css ───────────────────────────────────────────────────── */
