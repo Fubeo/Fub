@@ -78,7 +78,7 @@ del banco WebView (`S5/Foglio.svg` e la cartella `R1/`), più una foto di
 3200 × 2000 e un PDF di quaranta pagine generati dallo script. Nessuna prova
 legge un vault vero.
 
-I numeri vanno in `docs/misure/motori-*.md`, con macchina, sistema e commit.
+I numeri vanno in `docs/misure/2026-*-motori-*.md`, con macchina, sistema e commit.
 
 ## I tetti
 
@@ -90,5 +90,5 @@ I numeri vanno in `docs/misure/motori-*.md`, con macchina, sistema e commit.
 - `obiettivi`, per prova e file: la prima apertura a freddo e la memoria che
   resta dopo «tutto chiuso» e `malloc_trim`, rispetto alla partenza. Sono
   misurati sulla macchina di
-  [`motori-2026-10-31-linux-ryzen`](../../docs/misure/motori-2026-10-31-linux-ryzen.md)
+  [`motori-2026-10-31-linux-ryzen`](../../docs/misure/2026-10-31-motori-linux-ryzen.md)
   e valgono soltanto lì: lo script li segnala senza fallire.
