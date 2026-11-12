@@ -46,6 +46,7 @@ fn gesto(revision: u64, tool: DrawingTool) -> DrawingGesture {
         },
         style: None,
         text: None,
+        frame: None,
         events: vec![
             punto(DrawingPointerKind::Down, 150.0, 125.0),
             punto(DrawingPointerKind::Drag, 170.0, 135.0),
@@ -242,10 +243,10 @@ fn un_reimport_che_fallisce_lascia_la_copia_vecchia_e_i_gesti_stale() {
     let esito = disegno
         .gesto(gesto(2, DrawingTool::Select))
         .expect("valido");
-    assert_eq!(
+    assert_ne!(
         esito.refused,
-        Some(DrawingRefusal::Unsupported),
-        "lo strumento non c'è ancora, ma la copia sì"
+        Some(DrawingRefusal::Stale),
+        "la copia è di nuovo in pari"
     );
     assert_eq!(disegno.revisione_importata(), 2);
 }

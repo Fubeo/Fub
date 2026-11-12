@@ -27,10 +27,11 @@ pub mod selezione;
 /// Scrivere e modificare il testo.
 pub mod testo;
 
+use std::cell::Cell;
 use std::sync::Arc;
 
 use fub_abi::{
-    DrawingGesture, DrawingOutcome, DrawingPhase, DrawingPointer, DrawingPointerKind,
+    DrawingFrame, DrawingGesture, DrawingOutcome, DrawingPhase, DrawingPointer, DrawingPointerKind,
     DrawingPreview, DrawingRefusal, DrawingTool,
 };
 use serde_json::{Map, Value};
@@ -49,6 +50,16 @@ pub(crate) struct Contesto<'a> {
     pub gesto: &'a DrawingGesture,
     pub copia: &'a Copia,
     pub vista: ViewInfo,
+    /// La pressione del gesto come l'ha mandata Fub, prima di
+    /// [`Strumento::evento`]; `None` prima di lei.
+    pub pressione: Option<DrawingPointer>,
+    /// Il gesto ha passato la soglia del trascinamento: lo strumento lo
+    /// segna, la sessione lo ricorda fra un pezzo e l'altro del gesto.
+    pub trascinato: Cell<bool>,
+    /// La cornice che il client tiene per la selezione di prima
+    /// ([`DrawingGesture::frame`], già controllata da `validate`); `None` se
+    /// non ne tiene una.
+    pub cornice: Option<DrawingFrame>,
 }
 
 /// Uno strumento di Fub fatto con uno strumento del motore.
@@ -99,7 +110,8 @@ pub(crate) fn strumento(tool: DrawingTool) -> Option<&'static dyn Strumento> {
         DrawingTool::Rect | DrawingTool::Ellipse | DrawingTool::Line | DrawingTool::Arrow => {
             Some(forme::strumento(tool))
         }
-        DrawingTool::Select | DrawingTool::Text => None,
+        DrawingTool::Select => Some(selezione::strumento()),
+        DrawingTool::Text => None,
     }
 }
 
@@ -117,6 +129,10 @@ pub(crate) struct Banco {
     /// La pressione del gesto in corso, come l'ha passata
     /// [`Strumento::evento`].
     pub inizio: Option<DrawingPointer>,
+    /// La stessa pressione come l'ha mandata Fub ([`Contesto::pressione`]).
+    pub pressione: Option<DrawingPointer>,
+    /// [`Contesto::trascinato`] del gesto in corso.
+    pub trascinato: bool,
 }
 
 impl Banco {
@@ -137,6 +153,8 @@ impl Banco {
                 sessione,
                 in_corso: None,
                 inizio: None,
+                pressione: None,
+                trascinato: false,
             })
         })
     }
@@ -146,6 +164,8 @@ impl Banco {
     pub fn installa(&mut self, copia: &mut Copia) -> Result<(), String> {
         self.in_corso = None;
         self.inizio = None;
+        self.pressione = None;
+        self.trascinato = false;
         let doc = (*copia.documento).clone();
         let sessione = &mut self.sessione;
         vectorcraft_engine::guard::catch_panic(|| sessione.replace_document(0, doc))?;
@@ -157,6 +177,8 @@ impl Banco {
     pub fn ripristina(&mut self, copia: &Copia) {
         self.in_corso = None;
         self.inizio = None;
+        self.pressione = None;
+        self.trascinato = false;
         let doc = (*copia.documento).clone();
         let sessione = &mut self.sessione;
         if vectorcraft_engine::guard::catch_panic(|| sessione.replace_document(0, doc)).is_err() {
@@ -215,9 +237,27 @@ impl Banco {
         let Some(strumento) = strumento(gesto.tool) else {
             return rifiuta(self, esito, DrawingRefusal::Unsupported);
         };
+        let qui = InCorso {
+            tool: gesto.tool,
+            revisione: gesto.revision,
+        };
+        let ricomincia = self.in_corso != Some(qui)
+            || gesto
+                .events
+                .first()
+                .is_some_and(|e| e.kind == DrawingPointerKind::Down);
+        let pressione = gesto
+            .events
+            .iter()
+            .find(|e| e.kind == DrawingPointerKind::Down)
+            .copied()
+            .or(if ricomincia { None } else { self.pressione });
         let cx = Contesto {
             gesto,
             copia,
+            pressione,
+            trascinato: Cell::new(!ricomincia && self.trascinato),
+            cornice: gesto.frame,
             vista: ViewInfo {
                 zoom: gesto.zoom
                     * copia
@@ -230,15 +270,6 @@ impl Banco {
                 ..ViewInfo::default()
             },
         };
-        let qui = InCorso {
-            tool: gesto.tool,
-            revisione: gesto.revision,
-        };
-        let ricomincia = self.in_corso != Some(qui)
-            || gesto
-                .events
-                .first()
-                .is_some_and(|e| e.kind == DrawingPointerKind::Down);
         let sessione_pronta = if ricomincia {
             if self.in_corso.is_some() {
                 self.ripristina(copia);
@@ -262,6 +293,7 @@ impl Banco {
             return rifiuta(self, esito, DrawingRefusal::Unsupported);
         }
         self.in_corso = Some(qui);
+        self.pressione = pressione;
         let (sessione, inizio) = (&mut self.sessione, &mut self.inizio);
         let eventi = vectorcraft_engine::guard::catch_panic(|| {
             for e in &gesto.events {
@@ -277,6 +309,7 @@ impl Banco {
             Ok(Ok(())) => {}
             Ok(Err(_)) | Err(_) => return rifiuta(self, esito, DrawingRefusal::Unsupported),
         }
+        self.trascinato = cx.trascinato.get();
         if gesto.phase == DrawingPhase::Preview {
             let sessione = &mut self.sessione;
             match vectorcraft_engine::guard::catch_panic(|| strumento.anteprima(sessione, &cx)) {
@@ -323,6 +356,7 @@ pub(crate) fn esito_vuoto(revisione: u64) -> DrawingOutcome {
         selection: Vec::new(),
         losses: Vec::new(),
         refused: None,
+        frame: None,
     }
 }
 
