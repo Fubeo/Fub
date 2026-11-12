@@ -1450,7 +1450,7 @@ a (100, 80) con `text: "Testo"` dà un `<text>` con `x="100" y="80"` e una
 `tspan` «Testo», l'id nuovo selezionato, e il testo del file dopo
 l'applicazione è quello di `testo.json`; senza `text` dà `Empty`.
 Prova: scripts/check.sh --rapido; cargo test -p fub-disegno --test gesti_testo
-Stato: [~] in corso (2026-11-12, coder su base 001141e9f)
+Stato: [x] fatto (2026-11-12) · differenze: fuori dal `Tocca` la riga `vectorcraft-text` nel `Cargo.toml` della radice (`default-features = false`, come il motore), `vectorcraft-text` in `VECTORCRAFT_OWNERS` di `dependency_invariant.rs`, `docs/architecture/disegno.md` e un paragrafo in `docs/reference/scene-gestures.md`; il motore crea un testo vuoto con lo strumento `type` e la riga (in `tspan` come `textLines`) e il colore entrano nell'`add` in `rifinisci`; `font-size` sempre 32 (`DrawingStyle` non ha un corpo, `TEXT_SIZE` del client è 32); un clic su un testo che c'è passa tutto il gesto alla Selezione di Fub (tolleranza 4 px, un trascinamento lo sposta); livello, rifiuti e preferenze magnetiche dal `prepara` delle forme; le facce di Fub entrano in `FontDb::global()`, che continua a catalogare i caratteri del sistema quando una famiglia manca (spegnerlo vuole una patch in `vendor/vectorcraft`, nota in T20)
 
 ## T18 · I comandi del disegno
 
@@ -1598,6 +1598,7 @@ tetti di A8 rispettati o, se no, il numero vero e un task nuovo nel piano.
 Prova: scripts/check.sh --rapido; node tools/disegno-cancello/cancello.mjs
 Nota dell'orchestratore (2026-11-12, da T14): i vettori delle forme passano tutti, ma quattro cose del client oggi non le fa il motore: l'operazione `page` quando la forma esce dalla pagina; il punto del rilascio se è diverso dall'ultimo trascinamento (il motore lo ignora); lo spessore 0 sulle linee (il motore lo porta a 0,1); su un livello ruotato rettangolo ed ellisse escono come `path`. Il cancello le prova o le scrive come differenze ammesse col perché.
 Nota dell'orchestratore (2026-11-12, da T16): la classificazione delle perdite legge solo gli attributi dell'elemento: un filtro dato da un foglio `<style>` (i file mermaid) e le gradazioni con `spreadMethod` non risultano `Approximated`. La differenza scrive solo gli attributi cambiati, quindi il file non perde il filtro; il cancello guarda se l'immagine dopo un gesto su quegli elementi resta quella dell'export.
+Nota dell'orchestratore (2026-11-12, da T17): le facce di Fub entrano in `FontDb::global()` del motore, che quando una famiglia manca cataloga anche i caratteri del sistema: i colpi sui testi possono cambiare da una macchina all'altra. Il cancello prova i testi del corpus con una famiglia che Fub non ha e scrive se il risultato dipende dalla macchina; se sì, si apre un task (una patch numerata in `vendor/vectorcraft`).
 Stato: [ ] da fare
 
 ## T21 · Che cosa resta com'è, detto
@@ -2097,7 +2098,7 @@ nuova apertura funziona; il caso dei due vault; `cargo test -p fub-host
 falso; `node .github/scripts/check-doc-links.mjs` esce con 0.
 Prova: scripts/check.sh --rapido; cargo test -p fub-host --test drawing --test engines_warm
 Nota dell'orchestratore (2026-11-12, da T13): un vault che ha già `fub.draw` in `plugins.disabled` vede oggi la riga del motore accesa di serie mentre il bundle dei disegni non è montato; `motore_disegno_spento` deve contarlo spento anche lì, con un test.
-Stato: [~] in corso (2026-11-12, coder su base 001141e9f)
+Stato: [x] fatto (2026-11-12) · differenze: tocca anche `docs/reference/drawing-ipc.md` (la pagina delle porte); `motore_disegno_spento` riceve una funzione che legge una chiave invece di un `SettingsStore`, per servire sia `serves` sia `Host::drawing_engine_off`; le impostazioni si leggono solo quando un'istanza manca (`Unserved` invece di `NotFound`), non a ogni gesto; dopo la riaccensione un'istanza vecchia è `NotFound`; `apply_components` controlla quando cambia la riga del motore o quella di `fub.draw`; l'orchestratore ha aggiunto i testi IT/EN delle chiavi `host.drawing.*` nel catalogo di `settings.rs` (mancavano già da T19); restano aperte le istanze se le impostazioni cambiano fuori da `apply_components` (profilo, file a mano): le aperture nuove rispondono `Unserved`
 
 ## T31 · La cornice girata fra un gesto e l'altro
 
@@ -2163,7 +2164,7 @@ linee variabili del corpus o dei vettori, e il `d` scritto coincide con
 quello del client entro la tolleranza; il campo dello spessore non è più
 spento sulle linee variabili col motore acceso.
 Prova: scripts/check.sh --rapido; cargo test -p fub-disegno --test comandi
-Stato: [ ] da fare
+Stato: [~] in corso (2026-11-12, coder su base 878d2b0c8)
 
 ## T30 · La CI completa e la revisione prima del merge
 
