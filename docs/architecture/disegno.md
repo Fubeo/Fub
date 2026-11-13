@@ -2,17 +2,13 @@
 
 > **Domanda:** come un gesto in un disegno passa dal motore vettoriale e
 > torna nel file, e chi possiede che cosa fra client, motore, penna e file?
-> **Fonti autorevoli:** `crates/fub-disegno/` (arriva con T9),
+> **Fonti autorevoli:** `crates/fub-disegno/`,
 > `crates/fub-host/src/drawing.rs`,
-> `apps/client/src/editors/spatial/motore/` (arriva con T8 e T10),
-> `crates/fub-abi/src/drawing.rs` (arriva con T4).
+> `apps/client/src/editors/spatial/motore/`,
+> `crates/fub-abi/src/drawing.rs`.
 > **Decisioni:** [ADR 0239](../decisions/0239-il-disegno-sul-motore-vettoriale.md),
 > [ADR 0231](../decisions/0231-la-chiusura-di-fubdraw.md),
 > [ADR 0204](../decisions/0204-nucleo-inchiostro.md).
-
-Questa pagina descrive l'architettura che il piano K5 costruisce. Ciò che non
-è ancora nel codice porta accanto il task che lo porta, «(arriva con T…)»;
-quando il task si fonde, il segno si toglie.
 
 ## Il percorso di un gesto
 
@@ -51,10 +47,10 @@ I passi, uno per uno:
    (`apps/client/src/ink/dom/pointer-adapter.ts`) dà campioni stabilizzati e
    senza il palmo. Per Selezione, Rettangolo, Ellisse, Linea, Freccia e Testo
    `tools/editor/gesture-begin.ts` apre un gesto `motore` invece di quello
-   TypeScript (arriva con T10). Le coordinate sono quelle di scena, le stesse
+   TypeScript. Le coordinate sono quelle di scena, le stesse
    di `toPoint` in `tools/editor/curvature-tool.ts`, e lo zoom viaggia con il
    gesto per le tolleranze.
-2. **L'anteprima.** `motore/gesti.ts` (arriva con T10) accumula gli eventi e,
+2. **L'anteprima.** `motore/gesti.ts` accumula gli eventi e,
    a ogni fotogramma senza una richiesta in volo, manda `drawing_gesture` con
    la fase `preview` e gli eventi nuovi. L'esito (`DrawingPreview`: una forma,
    una matrice o un riquadro) si disegna con gli stessi segni della superficie
@@ -71,11 +67,10 @@ I passi, uno per uno:
    strumento.
 5. **Il file.** La `DocumentSession` porta il testo nuovo al file come per
    ogni altra modifica: bozze, conflitti e salvataggio non cambiano.
-6. **La sincronia.** La sessione del motore
-   (`motore/sessione.ts`, arriva con T8) è una superficie della
-   `DocumentSession` che non origina mai modifiche: a ogni aggiornamento manda
-   `drawing_sync` con le modifiche del testo, o il testo intero, e avanza la
-   revisione. Il motore reimporta il testo in sottofondo
+6. **La sincronia.** La sessione del motore (`motore/sessione.ts`) è una
+   superficie della `DocumentSession` che non origina mai modifiche: a ogni
+   aggiornamento manda `drawing_sync` con le modifiche del testo, o il testo
+   intero, e avanza la revisione. Il motore reimporta il testo in sottofondo
    (`crates/fub-disegno/src/sincronia.rs`).
 
 Un gesto a una revisione diversa da quella del testo tenuto dal motore è
@@ -83,8 +78,10 @@ rifiutato come `Stale`: la sessione rimanda il testo intero e riprova una
 volta. Un gesto che arriva prima del reimport aspetta la revisione giusta
 (al più 30 secondi, poi `NotReady`). Le modifiche valgono solo su una
 revisione più nuova e solo se la lunghezza di prima e il testo cancellato
-tornano, altrimenti il `sync` è `BadArgs` e la sessione manda il testo
-intero, che vale a qualunque revisione. Un reimport che fallisce (XML rotto)
+tornano, altrimenti il `sync` è `BadArgs`: la copia non è più certa, e la
+sessione si ferma come ogni altro errore (il chip offre «Riprova», che apre
+un'istanza nuova col testo di quel momento). Il testo intero vale a
+qualunque revisione. Un reimport che fallisce (XML rotto)
 lascia la copia alla revisione vecchia, e i gesti sono `Stale` finché non
 arriva un testo buono; il risultato di un reimport superato da un testo più
 nuovo si butta. Le richieste della
@@ -114,8 +111,8 @@ L'apertura (`crates/fub-disegno/src/apertura.rs`) legge la scena con
 `fub_scene::read` e importa nel motore una **copia del testo** in cui ogni
 elemento senza id ha `id="fubtmp-<n>"`, le etichette che il motore
 preferirebbe all'id come nome (`data-name`, `aria-label`, `inkscape:label`,
-`serif:id`) sono tolte e i livelli di Fub hanno `data-vc-layer`, così nel
-motore sono livelli e non gruppi. Un elemento (tutti quelli della scena
+`serif:id`) sono tolte e i livelli di Fub hanno `data-vc-layer`: nel motore
+sono livelli, e i gruppi (anche i livelli di Inkscape) gruppi. Un elemento (tutti quelli della scena
 tranne `title` e `desc`) è mappato quando nel documento del motore c'è
 esattamente un oggetto con il suo nome; uno dentro `<defs>`, un'istanza
 (`<use>`) o uno che il motore non fa oggetto suo resta fuori, ed è una
@@ -133,14 +130,14 @@ documento del motore (le `transform` degli antenati, il `viewBox` della
 radice e la scala delle unità, 0,75 per un file in unità fisiche). Un cambio
 di posto, misura o rotazione è una matrice M che si trova dai punti
 dell'oggetto e si **verifica**, muovendo l'oggetto di prima con M; l'elemento
-riceve `transform = G⁻¹·M·G·T`. Un gruppo mosso tutto insieme la riceve lui
-quando ha più di un figlio o un figlio che non viene da Fub; un livello mai.
-I colori pieni e lo spessore diventano `fill`, `stroke` e `stroke-width`, un
-tracciato cambiato punto per punto `d`; i nuovi sono `add` (`rect`,
-`ellipse`, `line` o `path`, geometria con due decimali), i tolti `remove` e
-l'ordine `move`, uno per ogni oggetto fuori dalla sottosequenza crescente più
-lunga dei fratelli. Ciò che non si scrive così è `Unsupported`; un oggetto
-fuori dalla mappa toccato è `Unmapped`.
+riceve `transform = G⁻¹·M·G·T`. Nella Selezione la ricevono gli oggetti scelti,
+come nel client; altrimenti un gruppo mosso tutto se ha più figli o uno
+estraneo, se no il figlio; un livello mai. I colori pieni e lo spessore
+diventano `fill`, `stroke` e `stroke-width`, un tracciato cambiato punto per
+punto `d`; i nuovi sono `add` (`rect`, `ellipse`, `line` o `path`, geometria
+con due decimali), i tolti `remove` e l'ordine `move`, uno per ogni oggetto
+fuori dalla sottosequenza crescente più lunga dei fratelli. Ciò che non si
+scrive così è `Unsupported`; un oggetto fuori dalla mappa toccato è `Unmapped`.
 
 Dopo ogni gesto la sessione del motore torna alla copia: lo stato vero è il
 file. Un panico del motore lo prende `vectorcraft_engine::guard::catch_panic`:
@@ -197,15 +194,15 @@ i suoi strumenti TypeScript ([ADR 0231](../decisions/0231-la-chiusura-di-fubdraw
 
 Senza motore la sessione è `MotoreAssente`, e il disegno usa gli strumenti
 semplici, quelli TypeScript del client: Selezione, forme e Testo funzionano
-lo stesso. Un chip della superficie dice perché (arriva con T23): col
-motore **spento** (la riga del componente spenta) «Accendi…» apre la pagina
-Componenti sulla riga del motore; col motore **fermo** (un errore all'apertura
-o durante il lavoro) «Riprova» lo riapre; in una **build senza motore** il
-chip non ha azione.
-
-Le frasi esatte del chip si scelgono sul prototipo del piano (T25). Mano,
-Lente, Penna, Evidenziatore e Gomma non passano mai dal motore e funzionano
-sempre. I vettori dei gesti sono l'oracolo delle due strade.
+lo stesso, nello stesso ordine. Il chip (`motore/standing.ts`) lo dice:
+**spento** (riga spenta o `unserved`), segno vuoto, con «Accendi…» che apre
+la riga del motore nella pagina Componenti (`showComponent`); **fermo** (un
+errore), segno rosso, con «Riprova» che chiama `riapri()`, mai da sé; nella
+**build senza motore** (riga assente dalla mappa) senza azioni. Mentre una
+sessione nuova si apre resta il chip di prima; in Lettura e in sola lettura
+parla l'avviso. Mano, Lente, Penna, Evidenziatore e Gomma non passano mai dal
+motore. I vettori dei gesti sono l'oracolo delle due strade
+(`motore/due-strade.test.ts`: stesso file, annulla e selezione).
 
 ### Quando il motore manca
 
@@ -214,7 +211,7 @@ spenta, che la superficie sente da `onComponents` e chiude subito la
 sessione, o un `unserved` a metà sessione: spento in un vault, l'host chiude
 le sue istanze e libera il motore se non ne resta nessuna) o **fermo** (ogni
 altro errore, o 10 s senza risposta).
-**Riacceso**, o con «Riprova» (arriva con T23), `riapri()` apre un'istanza
+**Riacceso**, o con «Riprova» del chip, `riapri()` apre un'istanza
 nuova col testo di quel momento, senza rimontare l'editor e una alla volta.
 Un gesto a metà quando il motore manca si annulla senza scrivere e lo si
 annuncia; il gesto dopo usa gli strumenti semplici. La sessione finisce col
@@ -224,7 +221,7 @@ cambiato); col file rinominato resta.
 ## I comandi IPC
 
 Sei comandi tipati, nella forma di quelli dei fogli, con le forme in
-`crates/fub-abi/src/drawing.rs` (arriva con T4) e i comandi in
+`crates/fub-abi/src/drawing.rs` e i comandi in
 `crates/fub-app/src/lib.rs`:
 
 | Comando | Fa |
@@ -251,13 +248,16 @@ prima di chiamare il motore; la chiusura del vault chiude i suoi disegni.
 
 | Limite | Valore | Da dove viene |
 |---|---|---|
-| testo del disegno | 20 MiB | `MAX_EDIT_BYTES` di `crates/fub-scene/src/lib.rs` |
+| testo del disegno | 20 MiB | `MAX_DRAWING_TEXT_BYTES` di `crates/fub-abi/src/drawing.rs`, uguale a `MAX_EDIT_BYTES` di `crates/fub-scene/src/lib.rs` |
 | elementi di un disegno modificabile | 50 000 | `MAX_ELEMENTS` di `crates/fub-scene/src/lib.rs` |
-| operazioni di un esito | 10 000 | `MAX_BATCH` di `apps/client/src/editors/spatial/scene/ops.ts` |
-| byte delle operazioni di un esito | 8 MiB | `MAX_OP_BYTES` dello stesso file |
-| eventi di una richiesta di gesto | 100 000 | `MAX_GESTURE_EVENTS` (arriva con T4) |
+| operazioni di un esito, id di una selezione | 10 000 | `MAX_DRAWING_OPS`, uguale a `MAX_BATCH` di `apps/client/src/editors/spatial/scene/ops.ts` |
+| byte delle operazioni di un esito | 8 MiB | `MAX_DRAWING_OPS_BYTES`, uguale a `MAX_OP_BYTES` dello stesso file |
+| eventi di una richiesta di gesto | 100 000 | `MAX_GESTURE_EVENTS` |
+| parti elencate all'apertura | 50 000 | `MAX_DRAWING_LOSSES` |
+| un colore dello stile | 64 byte | `MAX_DRAWING_COLOR_BYTES` |
 
-Un esito oltre i limiti delle operazioni è rifiutato come `TooLarge`. Un
+I limiti senza file accanto sono in `crates/fub-abi/src/drawing.rs`. Un
+esito oltre i limiti delle operazioni è rifiutato come `TooLarge`. Un
 gesto lungo spezza i suoi eventi in più richieste, perché ognuna porta solo
 gli eventi nuovi.
 
@@ -275,10 +275,10 @@ parte per elemento della mappa, con una frase breve in italiano. I tre tipi:
 
 Ciò che non si scrive come attributi dell'elemento originale non si fa: il
 motore non riscrive mai un elemento intero. Fub salva da sé, quindi la perdita
-evitata si dice all'apertura e al gesto: accanto al percorso del file il chip
-«N parti restano come sono» apre «Che cosa manca?» con l'elenco delle parti
-(arriva con T21), e un gesto rifiutato usa il messaggio solito della
-superficie. Gli elementi estranei della scena (`<style>`, `<foreignObject>`,
+evitata si dice all'apertura e al gesto: il chip «N parti restano come sono»
+(`motore/standing.ts`, dalle parti di `perdite()` di `motoreDa`) apre «Che cosa
+manca?», un posto per parte col suo «Vai»; manca col motore spento o fermo, in
+Lettura e in sola lettura. Gli elementi estranei della scena (`<style>`, `<foreignObject>`,
 gli elementi di altre app) non sono nella mappa e non sono parti: nessuno
 strumento li modifica, e un gesto sul loro oggetto del motore è rifiutato
 `Unmapped`. L'elenco per ogni file del corpus e dei modelli sta in
@@ -290,18 +290,18 @@ strumento li modifica, e un gesto sul loro oggetto del motore è rifiutato
 
 | Percorso | Contiene |
 |---|---|
-| `vendor/vectorcraft/` | la copia di VectorCraft, con le patch numerate e `UPSTREAM.md` (arriva con T6) |
+| `vendor/vectorcraft/` | la copia di VectorCraft, con le patch numerate e `UPSTREAM.md` |
 | `crates/fub-disegno/` | l'adattatore: apertura, mappa, sincronia, differenza, gesti, comandi, perdite |
 | `crates/fub-host/src/drawing.rs` | le istanze per vault e i sei comandi lato host |
-| `crates/fub-abi/src/drawing.rs` | le forme condivise e i limiti (arriva con T4) |
-| `apps/client/src/editors/spatial/motore/` | la sessione, i gesti, i colori e il chip delle perdite (arriva con T8, T10, T12 e T21) |
+| `crates/fub-abi/src/drawing.rs` | le forme condivise e i limiti |
+| `apps/client/src/editors/spatial/motore/` | la sessione, i gesti, i colori e il chip delle perdite e del motore che manca (`standing.ts`) |
 | `apps/client/src/editors/spatial/tools/` | gli strumenti TypeScript, riferimento dei gesti e strumenti del profilo `pdf` |
 
 `crates/fub-disegno` è l'unico crate che nomina `vectorcraft-*`, nei
 `Cargo.toml` e nei sorgenti (`.github/scripts/check-engine-boundary.mjs` e
 `VECTORCRAFT_OWNERS` in `crates/fub-abi/tests/dependency_invariant.rs`). La prova
 che il motore fa ciò che facevano gli strumenti TypeScript sono i vettori di
-`apps/client/src/__fixtures__/disegno-gesti/` (arrivano con T3); quella
+`apps/client/src/__fixtures__/disegno-gesti/`; quella
 senza perdite è il cancello, `node tools/disegno-cancello/cancello.mjs`
 ([come funziona](../../tools/disegno-cancello/README.md), [le misure di K5](../misure/2026-11-12-disegno-linux-13600kf.md)).
 
