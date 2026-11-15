@@ -161,7 +161,11 @@ Il runtime:
   contratto, oltre è una trap;
 - non concede filesystem o rete direttamente;
 - serve soltanto le famiglie host disponibili;
-- applica limiti alla memoria lineare e alle tabelle;
+- applica limiti alla memoria lineare e alle tabelle: al più 64 MiB per
+  istanza sommando tutte le sue memorie (oltre, `memory.grow` risponde -1) e
+  1 GiB per tutte le istanze del processo insieme; chi supera il tetto del
+  processo riceve una trap tipizzata (`host.wasm.memory_budget`), e la
+  memoria torna al conto quando l'istanza viene smontata;
 - interrompe chiamate oltre la deadline;
 - converte trap in errori tipizzati;
 - limita la ricorsione delle forme;
@@ -505,6 +509,19 @@ lettura, mai una pila o una memoria esaurite.
 - L'append del kernel rifiuta symlink, hardlink e target non regolari, e
   conta i nomi del file sull'handle aperto, non riaprendo il path.
 
+### Testo verso un foglio di calcolo
+
+Un testo che esce verso un altro foglio di calcolo non diventa una formula
+(CSV injection): un campo che comincia con `=`, `+`, `-` o `@`, anche dopo
+spazi, prende un apostrofo davanti. Vale per l'export CSV dei documenti
+(`fub-importers`, `csv.rs`), per il salvataggio CSV/TSV di GridCraft e per
+il testo degli appunti della griglia (`fub.copyHtml`), con la patch
+`0012-formule-come-testo` di `vendor/gridcraft`. La griglia mette
+l'apostrofo anche davanti a una tabulazione o a un ritorno a capo iniziali,
+e lascia com'è un numero con il segno (`-12`, `-1,234.50`, `-12%`), che
+resta un numero; incollato di nuovo nella griglia, il testo torna quello di
+prima. L'HTML degli appunti non cambia.
+
 ## Servizi remoti
 
 - La chiave del vault (VDK, 32 byte casuali) viaggia avvolta da una KEK
@@ -525,6 +542,18 @@ lettura, mai una pila o una memoria esaurite.
 - Ruoli `Owner > Admin > Writer > Reader`, nel sync e nei siti: chi non è
   Owner concede, toglie o cambia soltanto ruoli sotto il proprio
   (`fub_services::acl::may_grant`, `check_revoke`).
+- Login con password (`fub_services::mfa::LoginLimits`): 5 fallimenti in 5
+  minuti bloccano quel nome da quell'origine, 20 fallimenti di un'origine su
+  nomi qualunque bloccano l'origine, 50 fallimenti di un nome da tutte le
+  origini bloccano il nome, ma non dalle origini dove l'account è entrato
+  negli ultimi 30 giorni. Chi sbaglia la password da altrove non chiude fuori
+  il titolare. L'origine è quella del limite per origine (peer TCP, o client
+  dichiarato da un proxy in `trusted_proxies`); i limiti vivono in memoria e
+  ripartono a ogni avvio.
+- Le quote di `services.json` (`ServiceQuotas`) sono tetti veri: 0 vuol dire
+  «niente», mai «senza limite». Con `max_vault_bytes: 0` il vault non tiene
+  né push né allegati (`413 vault quota exceeded`), come un sito pubblicato
+  con lo stesso tetto.
 
 ## Segnalazioni
 
