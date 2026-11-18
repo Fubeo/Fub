@@ -44,7 +44,7 @@ TypeScript è legata da una fixture, così la barra della shell, `fub-cli search
 e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 
 - parole separate da spazi in AND, `"frase esatta"`, `-x` per negare, `OR` maiuscolo fra
-  alternative e `( … )` per raggruppare;
+  alternative e `( … )` per raggruppare; una parola è fatta di lettere, cifre, accenti combinanti e CJK, mentre emoji e simboli separano (da soli non trovano niente, senza errore) e non c'è normalizzazione NFC;
 - `/regex/`, e i filtri di proprietà `[chiave]`, `[chiave:valore]`, `[chiave:>v]`, `[chiave:<v]`,
   con valori numerici, booleani o date ISO confrontati per specie;
 - gli operatori `tag:`, `path:`, `folder:`, `file:`, `content:`, `heading:`, `ext:`, `task:todo`,
@@ -59,16 +59,6 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
   task aperta la cui scadenza (`📅 AAAA-MM-GG` nel suo testo, la scrittura del
   plugin Tasks) cade quel giorno o da quel lato della data. Diventano la foglia
   `task_due`; l'indice tiene le scadenze delle task aperte lette come la vista [Compiti](tasks-and-reminders.md) (schema v10).
-
-Una parola è fatta di lettere, cifre e segni combinanti (la «é» scritta come
-`e` più accento è una lettera sola), in qualunque scrittura, CJK compreso.
-Emoji, bandiere e simboli non sono parole: in una riga stanno fra le parole come
-la punteggiatura, e da soli non trovano niente, senza errore. `match-case:` e
-`line:`/`block:`/`section:`, che leggono il testo grezzo, usano le stesse parole
-e mettono il confine solo dal lato in cui il testo cercato comincia o finisce
-con una lettera, così una frase che finisce con un'emoji combacia. L'indice non
-normalizza (NFC): una lettera precomposta non trova la stessa lettera scritta
-con l'accento combinante.
 
 Un recinto ```` ```query ```` in una nota porta una ricerca con la stessa
 sintassi: in Lettura mostra al suo posto le prime 50 note trovate, come link, e
@@ -153,7 +143,7 @@ propongono i titoli che le contengono, e la scelta scrive `Nota#Titolo`, col
 percorso quando due note hanno lo stesso nome. Dopo `[[Nota#^` e `[[#^` si
 propongono gli id dei blocchi della nota, ciascuno con l'inizio del suo testo,
 letti dalla sessione aperta se c'è, altrimenti dal file. `[[^^parole` cerca un
-blocco in tutto il vault: [Blocchi di altre note](editor-writing.md#blocchi-di-altre-note).
+blocco in tutto il vault: [Blocchi di altre note](editor-links.md#blocchi-di-altre-note).
 
 Il pannello Struttura mostra i titoli della nota aperta come un albero. Il campo
 in cima lo filtra: restano i titoli che contengono il testo, con i titoli sopra
@@ -189,7 +179,7 @@ sessioni né buffer, e si chiude uscendo dal link e dalla scheda o con Esc. Un
 link che non si risolve non apre niente.
 
 Nell'editor, Scrittura o Sorgente, `Alt+Invio` su un wikilink apre la nota, alla
-sezione o al blocco che nomina, nella [sbirciata](editor-writing.md#la-sbirciata)
+sezione o al blocco che nomina, nella [sbirciata](editor-links.md#la-sbirciata)
 (Ctrl/Cmd+click la apre come dice `editor.link-click`); su un indirizzo esterno
 lo apre solo se la policy di Lettura lo permette. Dentro il codice il tasto non apre niente. In Scrittura `Maiusc+Alt+Invio`
 su un wikilink apre la sua scheda col fuoco sulle azioni; Esc torna al testo.
@@ -291,10 +281,10 @@ ricerca del campo **Gruppi**, separate da `;`, è un gruppo: una nota prende il
 colore della prima che la trova, e la legenda le nomina. Filtro e ricerche dei
 gruppi sono stato della vista, come gli altri filtri.
 
-Il grafo non ha un posto riservato nella shell. Si apre con il comando
-`graph.open` che il componente dichiara (`Mod-Shift-g`), dalla palette, dal menu
-Vista o dalla rail, che mostrano ogni view principale apribile senza argomenti.
-Con il componente spento spariscono anche comando, voce di menu e icona.
+Il grafo non ha un posto riservato. Si apre con `graph.open` (`Mod-Shift-g`),
+dalla palette, dal menu Vista o dalla rail, uno per finestra: se è aperto,
+questi gesti, Indietro, Avanti e `Mod-Shift-t` lo mettono a fuoco nel suo
+riquadro. Spento il componente, spariscono anche loro.
 
 Questo confine deve restare stabile:
 
