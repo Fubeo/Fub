@@ -55,6 +55,86 @@ pub(super) fn from_template(
     ))
 }
 
+/// Una nota nuova da un tipo di nota: in testa `tipo` col link al tipo e le
+/// proprietà del tipo, vuote (falso per una casella, `[]` per un elenco);
+/// sotto, il testo del tipo con le variabili `{{…}}` sostituite. Nasce nella
+/// cartella `folder` se chi chiede ne dà una, se no in quella del tipo, se no
+/// alla radice; il nome, se manca, è «Senza titolo». Un tipo che manca, che è
+/// di più o che non si legge non crea niente. `expected_revision` è la
+/// revisione del file del tipo letta da chi chiede: se il tipo è cambiato, si
+/// ferma. L'annulla porta la nota nel cestino, come per un template.
+pub(super) fn from_type(
+    args: Args<'_>,
+    mode: InvokeMode,
+    host: &mut dyn HostApi,
+) -> Result<CommandOutcome, PluginError> {
+    let raw = args.text(TYPE).unwrap_or_default();
+    let found = crate::note_types::find_type(host, raw)?;
+    crate::note_types::check_revision(host, &found, args.text(EXPECTED_REVISION))?;
+    let title = args
+        .text(NAME)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| super::names::untitled(host));
+    let folder = folder_arg(args.text(FOLDER))?.or_else(|| found.folder.clone());
+    // Come `note.from_template`: un nome con `/` nomina già la cartella.
+    let wanted = match (folder, title.contains('/')) {
+        (Some(folder), false) => format!("{folder}/{title}"),
+        _ => title,
+    };
+    let id = host.free_name(&DocId::new(with_extension(host, &wanted)?));
+    crate::formats::require(host, &id, syntax::FRONTMATTER)?;
+    let name = found.reference.name.clone();
+    let summary = Text::message(P_FROM_TYPE, vec![Arg::text(TYPE, &name)]);
+    if mode.is_dry_run() {
+        return Ok(plan(summary, id));
+    }
+    let ctx = context(host)?;
+    let body = expand_full(&found.template, &file_name(&id), &ctx, host)?;
+    let registry = registry(host);
+    let mut head = String::from("---\n");
+    head.push_str(&crate::note_types::frontmatter_line(
+        crate::note_types::TYPE_KEY,
+        &serde_json::Value::String(found.reference.wikilink()),
+    ));
+    head.push('\n');
+    for property in &found.properties {
+        if property.key == crate::note_types::TYPE_KEY {
+            continue;
+        }
+        head.push_str(&crate::note_types::frontmatter_line(
+            &property.key,
+            &property.empty_value(&registry),
+        ));
+        head.push('\n');
+    }
+    head.push_str("---\n");
+    host.create_document(&id, &format!("{head}{body}"))?;
+    Ok(created(
+        Text::message(
+            D_FROM_TYPE,
+            vec![Arg::text("doc", id.as_str()), Arg::text(TYPE, &name)],
+        ),
+        Text::message(
+            U_FROM_TYPE,
+            vec![Arg::text("doc", id.as_str()), Arg::text(TYPE, &name)],
+        ),
+        id,
+    ))
+}
+
+/// Il registro dei tipi di proprietà del vault, per scegliere con che valore
+/// nasce una proprietà. Illeggibile o assente vale vuoto: decide il tipo.
+fn registry(host: &dyn ReadApi) -> fub_abi::model::PropertyTypes {
+    match host.setting(PROPERTY_TYPES_KEY) {
+        Ok(fub_abi::settings::SettingValue::Text(raw)) => {
+            serde_json::from_str(&raw).unwrap_or_default()
+        }
+        _ => fub_abi::model::PropertyTypes::default(),
+    }
+}
+
 pub(super) fn daily(
     args: Args<'_>,
     mode: InvokeMode,
@@ -158,26 +238,8 @@ pub(super) fn plan(summary: Text, id: DocId) -> CommandOutcome {
     ))
 }
 
-/// Il contesto di espansione: data e ora **civili** dell'utente, dal suo fuso.
-pub(super) struct Ctx {
-    pub(super) date: String,
-    pub(super) time: String,
-    pub(super) datetime: String,
-    pub(super) year: String,
-    pub(super) month: String,
-    pub(super) day: String,
-    pub(super) hour: String,
-    pub(super) minute: String,
-}
-
-/// Contesto di adesso, dall'orologio e dal fuso dell'host (deterministico nei
-/// test via `MemoryHost`, mai `SystemTime` diretto).
-pub(super) fn context(host: &dyn ReadApi) -> Result<Ctx, PluginError> {
-    let locale = host.user_locale();
-    context_at(host.now_unix_millis(), &locale)
-}
-
 /// Contesto per una data `YYYY-MM-DD` con l'ora di adesso: è ciò che una
+/// giornaliera di un altro giorno vede come `{{date}}`.
 fn context_of(host: &dyn ReadApi, date: &str) -> Result<Ctx, PluginError> {
     let locale = host.user_locale();
     let (_, _, _, hh, mm) = civil_parts(host.now_unix_millis(), &locale)?;
@@ -192,70 +254,6 @@ fn context_of(host: &dyn ReadApi, date: &str) -> Result<Ctx, PluginError> {
         hour: format!("{hh:02}"),
         minute: format!("{mm:02}"),
     })
-}
-
-pub(super) fn context_at(
-    now_ms: u64,
-    locale: &fub_abi::locale::Locale,
-) -> Result<Ctx, PluginError> {
-    let (y, m, d, hh, mm) = civil_parts(now_ms, locale)?;
-    let date = format!("{y:04}-{m:02}-{d:02}");
-    let time = format_time(hh, mm, locale.hour_cycle);
-    Ok(Ctx {
-        date: date.clone(),
-        time: time.clone(),
-        datetime: format!("{date} {time}"),
-        year: format!("{y:04}"),
-        month: format!("{m:02}"),
-        day: format!("{d:02}"),
-        hour: format!("{hh:02}"),
-        minute: format!("{mm:02}"),
-    })
-}
-
-/// An explicitly named zone owns its historical/DST offset; the host's
-/// snapshot offset is used only when it supplied no named zone.
-pub(super) fn civil_parts(
-    now_ms: u64,
-    locale: &fub_abi::locale::Locale,
-) -> Result<(i64, u64, u64, u64, u64), PluginError> {
-    let name = locale.timezone.trim();
-    if !name.is_empty() {
-        let zone = jiff::tz::TimeZone::get(name).map_err(|_| {
-            PluginError::BadArgs(Text::message(E_BAD_ZONE, vec![Arg::text("zone", name)]))
-        })?;
-        let instant = i64::try_from(now_ms)
-            .ok()
-            .and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok())
-            .ok_or_else(|| PluginError::BadArgs(Text::key(E_BAD_INSTANT)))?;
-        let civil = instant.to_zoned(zone);
-        return Ok((
-            civil.year() as i64,
-            civil.month() as u64,
-            civil.day() as u64,
-            civil.hour() as u64,
-            civil.minute() as u64,
-        ));
-    }
-    let civil = locale.to_civil_millis(now_ms);
-    let days = civil.div_euclid(86_400_000);
-    let in_day = civil.rem_euclid(86_400_000) as u64;
-    let (y, m, d) = civil_from_days(days);
-    Ok((y, m, d, in_day / 3_600_000, (in_day % 3_600_000) / 60_000))
-}
-
-pub(super) fn format_time(hh: u64, mm: u64, cycle: HourCycle) -> String {
-    match cycle {
-        HourCycle::H23 => format!("{hh:02}:{mm:02}"),
-        HourCycle::H12 => {
-            let suffix = if hh < 12 { "AM" } else { "PM" };
-            let h12 = match hh % 12 {
-                0 => 12,
-                h => h,
-            };
-            format!("{h12}:{mm:02} {suffix}")
-        }
-    }
 }
 
 /// Vocabolario **chiuso** delle variabili (P05.2): titolo, date/ore civili,
@@ -299,19 +297,12 @@ pub(super) fn expand_full(
     // Le `replace` a cascata restano per il caso pieno — una sostituzione può
     // contenere un segnaposto successivo, e una passata sola non lo
     // riprodurrebbe. Una variabile ignota resta testo: non si tocca.
-    Ok(src
+    let named = src
         .replace("{{title}}", title)
         .replace("{{name}}", title)
-        .replace("{{filename}}", title)
-        .replace("{{datetime}}", &ctx.datetime)
-        .replace("{{date}}", &ctx.date)
-        .replace("{{time}}", &ctx.time)
-        .replace("{{year}}", &ctx.year)
-        .replace("{{month}}", &ctx.month)
-        .replace("{{day}}", &ctx.day)
-        .replace("{{hour}}", &ctx.hour)
-        .replace("{{minute}}", &ctx.minute)
-        .replace("{{random}}", random.as_deref().unwrap_or("{{random}}")))
+        .replace("{{filename}}", title);
+    // Le date e le ore sono del vocabolario condiviso con le ricette.
+    Ok(expand_dates(&named, ctx).replace("{{random}}", random.as_deref().unwrap_or("{{random}}")))
 }
 
 /// Four readable hexadecimal digits from the host entropy capability. A

@@ -28,8 +28,10 @@ vi.mock("../host/query", () => ({ settings: async () => fake.entries }));
 vi.mock("../state/kernel", () => ({ onEvent: () => () => {} }));
 vi.mock("../ui/commands", () => ({
   allCommands: () => [],
+  commandOfKeybindingKey: () => null,
   keybindingKey: (id: string) => id,
   registerComponentRow: () => () => {},
+  hasKernelCommand: () => false,
 }));
 vi.mock("../ui/permissions", () => ({ TRUST_LABELS: {}, isPermissionKey: () => false, rows: () => [] }));
 vi.mock("../ui/a11y", () => ({ trapFocus: () => () => {} }));

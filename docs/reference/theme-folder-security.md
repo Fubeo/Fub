@@ -7,10 +7,10 @@
 > `crates/fub-host/src/theme/`, `crates/fub-host/src/theme_watch.rs`,
 > `crates/fub-app/src/lib.rs`.
 
-Le regole comuni a ogni tema (motori, manifest, caratteri, icone,
-impostazioni, limiti) sono in
-[Temi installati](permissions-and-security.md#temi-installati); le forme e
-gli esiti dei comandi sono nelle [porte dei temi](theme-ipc.md).
+Le regole comuni a ogni tema (motori, manifest, limiti) sono in
+[Temi installati](permissions-and-security.md#temi-installati), caratteri,
+icone e impostazioni in [un'altra pagina](theme-assets.md); le forme e gli
+esiti dei comandi sono nelle [porte dei temi](theme-ipc.md).
 
 ## Installare da una cartella
 

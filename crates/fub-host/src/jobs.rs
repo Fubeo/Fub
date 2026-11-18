@@ -77,8 +77,8 @@ use fub_abi::transfer::{
 };
 use fub_abi::{Event, PluginError};
 use fub_kernel::host::{
-    authorize_export, authorize_import, authorize_path, authorize_restore, Capability, Guard,
-    Policy,
+    authorize_command, authorize_export, authorize_import, authorize_path, authorize_restore,
+    authorize_undo, Capability, Guard, Policy,
 };
 use fub_kernel::transfer::{MemorySink, PLUGIN_EXPORT_LIMIT};
 use fub_kernel::workspace::{
@@ -1565,7 +1565,12 @@ impl HostCommands for JobHost {
         args: serde_json::Value,
     ) -> Result<CommandOutcome, PluginError> {
         self.stopped()?;
-        self.authorize_caller(Capability::Commands, || format!("invoking `{command}`"))?;
+        // La stessa regola del `Guard`, elenco di `fub:run-command` compreso:
+        // un job non è una scorciatoia attorno al recinto dei comandi.
+        authorize_command(
+            &self.workspace.read()?.granted_policy(&self.plugin),
+            command,
+        )?;
         let workspace = self.workspace.clone();
         // Un comando di sola lettura ha il suo frame e non prende il turno:
         // annidato o no, non ferma chi scrive. Ha una bandiera sua: chi spegne
@@ -1635,19 +1640,7 @@ impl HostCommands for JobHost {
 
         {
             let ws = workspace.read()?;
-            let policy = ws.granted_policy(&self.plugin);
-            for capability in std::iter::once(Capability::Commands).chain(
-                Capability::ALL
-                    .into_iter()
-                    .filter(|cap| cap.writes_the_vault()),
-            ) {
-                if let Some(why) = policy.denies(capability) {
-                    return Err(PluginError::PermissionDenied(
-                        format!("undoing: {why}").into(),
-                    ));
-                }
-            }
-            authorize_path(&policy, Capability::VaultWrite, "", || "undoing".into())?;
+            authorize_undo(&ws.granted_policy(&self.plugin))?;
         }
         if self.mode.is_dry_run() {
             return Err(PluginError::PermissionDenied(
@@ -1825,6 +1818,12 @@ impl HostServices for JobHost {
     /// di sola lettura: un export del vault intero non tiene in fila chi
     /// scrive. I byte tornano nel rapporto, col tetto di
     /// [`PLUGIN_EXPORT_LIMIT`].
+    ///
+    /// L'errore dell'exporter esce nel catalogo di **chi l'ha scritto** (§12.2),
+    /// come ogni errore di un provider: il job che lo chiama è di un altro
+    /// bundle, e il suo catalogo quella chiave non ce l'ha. Senza, la chiave
+    /// arrivava al centro attività non risolta e si leggeva «bad_args»
+    /// (IMP-130).
     fn run_export(&mut self, request: &ExportRequest) -> Result<ExportReport, PluginError> {
         self.stopped()?;
         let prepared = {
@@ -1833,14 +1832,29 @@ impl HostServices for JobHost {
             ws.prepare_export()
         };
         let at = prepared.choose(&request.target)?;
-        let host = self.for_provider(prepared.owner(at), self.mode);
+        let owner = prepared.owner(at).to_owned();
+        let host = self.for_provider(owner.as_str(), self.mode);
         let mut sink = MemorySink::bounded(PLUGIN_EXPORT_LIMIT);
-        prepared.invoke(at, request, &host, &mut sink)
+        prepared
+            .invoke(at, request, &host, &mut sink)
+            .map_err(|mut error| {
+                // Il workspace si riprende solo per le parole, dopo l'export:
+                // l'exporter ha girato fuori dal prestito.
+                if let Ok(ws) = self.workspace.read() {
+                    ws.localize_as(&owner, &mut error);
+                }
+                error
+            })
     }
 
     /// L'importer gira fuori dal prestito e senza il turno di scrittura: un
     /// import può durare quanto la rete che lo alimenta, e ogni sua scrittura
     /// prende il turno da sé, come quelle di un job.
+    ///
+    /// L'errore dell'importer esce nel catalogo di **chi l'ha scritto**
+    /// (§12.2), come quello di un exporter in [`run_export`](Self::run_export):
+    /// il job che lo chiama è di un altro bundle, e la chiave arrivava al
+    /// centro attività non risolta.
     fn run_import(
         &mut self,
         source: &ImportSource,
@@ -1859,13 +1873,22 @@ impl HostServices for JobHost {
             ws.prepare_import()
         };
         let at = prepared.choose(source)?;
-        let host = self.for_provider(prepared.owner(at), self.mode);
-        if self.mode == InvokeMode::DryRun {
+        let owner = prepared.owner(at).to_owned();
+        let host = self.for_provider(owner.as_str(), self.mode);
+        let outcome = if self.mode == InvokeMode::DryRun {
             let mut host = Guard::new(host, read_only);
             prepared.invoke(at, source, request, &mut host)
         } else {
             let mut host = host;
             prepared.invoke(at, source, request, &mut host)
-        }
+        };
+        outcome.map_err(|mut error| {
+            // Il workspace si riprende solo per le parole, dopo l'import:
+            // l'importer ha girato fuori dal prestito.
+            if let Ok(ws) = self.workspace.read() {
+                ws.localize_as(&owner, &mut error);
+            }
+            error
+        })
     }
 }
