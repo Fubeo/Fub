@@ -1254,7 +1254,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     keeps: keepsDiscardedText,
     keep: async (doc, text) => {
       await keepDiscardedText(doc, text);
-      notify(t("document.conflict.kept", { doc }), "info");
+      notify(t("document.conflict.kept", { doc: pageName(doc) }), "info");
     },
   });
   lifetime.add(() => setDocumentWindowKeeper(null));
@@ -1645,7 +1645,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       await write(text, at);
       // La nota è tornata: uno scarto non riuscito non la fa sembrare persa,
       // e alla riapertura il confronto mostra due testi uguali.
-      await documentSessions.discardRemovedDraft(id, at).catch((error: unknown) => console.error(error));
+      await documentSessions.discardRemovedDraft(id, at, text).catch((error: unknown) => console.error(error));
     };
     const shownIn = panesWithDoc(id);
     withdrawUnsavedQuestion(id, { kind: "removed" });
@@ -2098,8 +2098,10 @@ export async function resolveDiscardingMine(doc: string | null): Promise<void> {
     return;
   }
   // La lettura mancata lascia il conflitto aperto: la scelta si può ripetere.
+  // Se il testo dell'utente è già nella Cronologia lo si dice, e ripetere la
+  // scelta non lo conserva una seconda volta (lo sa la sessione).
   if (outcome.kind === "discarded" && outcome.reload.kind === "unavailable") {
-    notify(t("document.reload_failed", { doc: pageName(doc) }), "guasto");
+    notify(t(outcome.kept ? "document.conflict.kept_reload_failed" : "document.reload_failed", { doc: pageName(doc) }), "guasto");
   } else if (keep && outcome.kind === "discarded" && outcome.reload.kind === "reloaded") {
     notify(t("document.conflict.kept", { doc: pageName(doc) }), "info");
   }
@@ -2536,6 +2538,12 @@ async function render(): Promise<void> {
   if (state.currentDoc !== active) {
     state.currentDoc = active;
     emit("active-doc", active);
+    // Il kernel segue la nota a fuoco. Senza, il contesto resta quello di prima
+    // e le view che seguono il documento (Struttura, Collegamenti, Statistiche)
+    // mostrano i dati di una nota chiusa o della precedente (IMP-107). Il giro
+    // è finito e il testo della nota è già caricato (`show` aspetta il buffer),
+    // come quando `openDocument` pubblica dopo il suo `synchronize`.
+    void publishContext();
   }
   if (failure) throw failure.error;
 }
