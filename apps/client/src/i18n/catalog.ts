@@ -594,6 +594,7 @@ export const IT = { // --- la scocca -------------------------------------------
 "proof.add_word_failed": "Non ho potuto aggiungere «{word}» al dizionario: {reason}",
 "proof.ignore": "Ignora",
 "proof.ignore_here": "Ignora in questa nota",
+"proof.missing_dictionary": "Manca sul computer il dizionario di una lingua del correttore: {language} ({dictionary}). Senza, il correttore segna la grammatica ma non i refusi. Installa il dizionario Hunspell della lingua (dal gestore dei pacchetti, o quello di LibreOffice) e riavvia Fub.",
 "grid.surface": "Foglio di calcolo",
 "grid.a11y.superficie": "Foglio di calcolo",
 "grid.workbook.macros": "Le macro della cartella non si eseguono, e restano nel file come sono.",
@@ -3622,6 +3623,10 @@ export const IT = { // --- la scocca -------------------------------------------
   "canvas.ink.attach": "Si attacca a {name}",
   "canvas.ink.attach_card": "Si attacca alla scheda",
   "canvas.ink.free": "Libero sulla lavagna",
+  // La scheda di testo allargata o ristretta dopo i tratti: il testo rifluisce, i tratti no.
+  "canvas.ink.reflow": "La larghezza è cambiata: le sottolineature e i disegni sul testo potrebbero non stare più sulle parole, e andranno rifatti.",
+  "canvas.ink.reflow_back": "Torna a {px} px",
+  "canvas.ink.reflow_back_label": "Torna alla larghezza in cui sono stati scritti i tratti, {px} px",
   // Il lazo (T86): i tratti scelti, passati a un'altra scheda.
   "canvas.ink.moved_to": "Ora fa parte di {name}",
   "canvas.ink.moved_card": "Ora fa parte della scheda",

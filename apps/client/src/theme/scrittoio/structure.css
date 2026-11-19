@@ -1253,9 +1253,24 @@ body {
   contain: size layout;
 }
 
+/* In Scrittura i numeri di riga non si vedono, ma la colonna resta nella
+   disposizione, larga zero e senza disegno. CodeMirror le dà come altezza
+   minima quella del testo (`minHeight`): mentre ridisegna una riga, togliendo
+   il blocco d'altezza del contenuto, il fondo dello scorrimento resta dov'è.
+   Tolta del tutto (`display: none`), WebKit accorcia lo scorrimento per un
+   attimo e, a fondo nota, la prima lettera su una riga vuota (il «/» che apre
+   il menu) fa scendere la vista di una riga. */
 .pane-editor[data-markdown-mode="live_preview"] .cm-gutters,
 .pane-editor[data-markdown-mode="blocks"] .cm-gutters {
-  display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
 }
 
 .pane-editor[data-markdown-mode] > .pane-preview {
@@ -3960,6 +3975,35 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 
 .canvas-ink-card > svg {
   overflow: visible;
+}
+
+/* L'avviso dei tratti sul testo che rifluisce: sotto la scheda, fuori dal
+   testo e dall'inchiostro. Si legge a ogni zoom: le sue misure si dividono
+   per lo zoom della lavagna (`--canvas-ink-reflow-k`) fino a metà, sotto
+   rimpicciolisce con le schede. La scheda che lo porta sta sopra le vicine,
+   come quella che scrive, perché nessuna lo copra. */
+.canvas-node[data-ink-reflowed] {
+  z-index: 1;
+}
+.canvas-ink-reflow {
+  --canvas-ink-reflow-k: max(var(--canvas-zoom, 1), 0.5);
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  box-sizing: border-box;
+  width: max(100%, calc(280px / var(--canvas-ink-reflow-k)));
+  pointer-events: auto;
+}
+.canvas-ink-reflow-text {
+  flex: 1 1 14em;
+  min-width: 0;
+  margin: 0;
+}
+.canvas-ink-reflow-back {
+  flex: 0 0 auto;
 }
 
 /* Il Lazo della lavagna (T86): sopra l'inchiostro libero dello stage, il giro
