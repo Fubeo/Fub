@@ -1191,6 +1191,8 @@ export const EN: Record<Key, string> = { "app.skip_to_editor": "Skip to the edit
 "explorer.selection.move": "Move to…",
 "explorer.selection.group": "Into a new folder",
 "explorer.selection.group_menu": "Into a new folder…",
+"explorer.selection.group_where": "New folder in {folder}",
+"explorer.selection.group_where_root": "New folder at the root",
 "explorer.selection.trash": "Move to trash",
 "explorer.selection.clear": "Clear selection",
 "explorer.new_note_here": "New note here",
@@ -1250,6 +1252,10 @@ export const EN: Record<Key, string> = { "app.skip_to_editor": "Skip to the edit
 "explorer.no_viewer": "Fub has no viewer for {name}: the file stays on disk as it is.",
 "explorer.new_folder_failed": "Cannot create the folder {folder}: {reason}",
 "explorer.move_failed": "Cannot move {doc} into {folder}: {reason}",
+"explorer.moving_many": "Moving {n} notes into {folder}: {done} of {n}…",
+"explorer.moved_many": "{n} notes moved into {folder}",
+"explorer.moved_some": "{done} of {n} notes moved into {folder}; {left} stay where they are, each with its own notice",
+"explorer.move_in_flight": "it is already being moved",
 "explorer.folder_move_failed": "Cannot move the folder {folder} to {to}: {reason}",
 "explorer.folder_unsaved": "an open note is not saved yet",
 "explorer.folder_moved": "Folder {folder} moved to {to}",
@@ -2777,7 +2783,7 @@ export const EN: Record<Key, string> = { "app.skip_to_editor": "Skip to the edit
 "document.close_unprotected":
   "Close cancelled: {docs} could not be saved or kept as a draft, and the text exists only in this window. Try again when the disk responds, or copy it elsewhere.",
 "document.unsaved_blocks":
-  "{doc} is not on disk: the operation stops here, because moving the file would leave the unsaved text behind.",
+  "The latest changes to {doc} are not saved yet: the operation stops here, so the file stays as it is and the unsaved text is not lost. Try again once saving has finished.",
 "document.save_conflict":
   "“{doc}” changed on disk since you opened it: nothing was written, and your edits are still here. Choose which text to keep in the bar above the note.",
 "document.conflict_none": "No conflict to resolve for this document.",
