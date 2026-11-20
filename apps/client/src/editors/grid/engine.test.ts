@@ -89,6 +89,23 @@ describe("GridEngine", () => {
     engine.destroy();
   });
 
+  it("il campo della cella aperta nasce alla prima cella aperta, non con la cartella", async () => {
+    const { engine, host, viewport } = await mounted();
+    const field = host.querySelector<HTMLElement>(".grid-cell-editor")!;
+    // La cartella si guarda: un solo CodeMirror, quello della barra della formula.
+    expect(engine.cellEditorMounted()).toBe(false);
+    expect(field.querySelector(".cm-editor")).toBeNull();
+    expect(host.querySelectorAll(".cm-editor")).toHaveLength(1);
+    engine.setTheme("dark");
+    engine.setReadOnly(true);
+    engine.setReadOnly(false);
+    expect(engine.cellEditorMounted()).toBe(false);
+    typeInActiveCell(host, viewport, "42");
+    expect(engine.cellEditorMounted()).toBe(true);
+    expect(findTextEditorOrThrow(field).state.doc.toString()).toBe("42");
+    engine.destroy();
+  });
+
   it("le righe restano: uno scorrimento le aggiunge e le toglie solo ai bordi, nel suo gestore", async () => {
     const { engine, host, viewport } = await mounted(bytesHost({ rows: 400, cells: { "0,0": "1", "10,1": "x" } }));
     const rows = () => new Map([...host.querySelectorAll<HTMLElement>(".grid-rows > .grid-row")].map((row) => [Number(row.dataset.row), row]));
@@ -249,6 +266,29 @@ describe("GridEngine", () => {
     expect(host.querySelector(".grid-cell-name")!.textContent).toBe("B30");
     expect(host.querySelector(".grid-column-header-row")).toBe(headerRow);
     expect(host.querySelector(".grid-rows")!.getAttribute("role")).toBe("rowgroup");
+    engine.destroy();
+  });
+
+  // Le celle che lo scorrimento aggiunge non si serializzano: l'HTML serve
+  // solo a confrontare una cella che resta con quella rifatta, e costava
+  // un `outerHTML` per cella nuova a ogni passo.
+  it("scorrendo non serializza le celle che entrano", async () => {
+    const cells: Record<string, string> = {};
+    for (let row = 0; row < 400; row += 1) for (let column = 0; column < 4; column += 1) cells[`${row},${column}`] = `r${row}c${column}`;
+    const { engine, host, viewport } = await mounted(bytesHost({ rows: 400, cells }));
+    await frames();
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "outerHTML")!;
+    let serialized = 0;
+    const spy = vi.spyOn(Element.prototype, "outerHTML", "get").mockImplementation(function (this: Element) {
+      if (this.classList.contains("grid-cell")) serialized += 1;
+      return descriptor.get!.call(this);
+    });
+    const writes = await scrollWrites(host, viewport, 18, 14);
+    spy.mockRestore();
+    expect(writes.added.length).toBeGreaterThan(0);
+    expect(serialized).toBe(0);
+    const last = writes.added[writes.added.length - 1];
+    expect(cellAt(host, last, 2)!.textContent).toBe(`r${last}c2`);
     engine.destroy();
   });
 
@@ -486,7 +526,9 @@ describe("GridEngine", () => {
   });
 
   it("barra delle formule ed editor di cella sono campi, non documenti", async () => {
-    const { engine, host } = await mounted();
+    const { engine, host, viewport } = await mounted();
+    // Il campo della cella nasce con la prima cella aperta.
+    viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true }));
     for (const selector of [".grid-formula-editor", ".grid-cell-editor"]) {
       const field = host.querySelector<HTMLElement>(selector)!;
       expect(field.querySelector(".cm-lineNumbers")).toBeNull();
