@@ -46,7 +46,7 @@ facoltative:
 | `summaries` | i riepiloghi (conteggio, somma, media, minimo, massimo…) |
 | `limit` | quante righe al massimo, da 1 a 10000 |
 | `search` | un testo da cercare fra i valori delle righe |
-| `map` | le coordinate e il fornitore dei tasselli, per la vista mappa |
+| `map` | le coordinate e il fornitore dei tasselli, per [la vista mappa](bases-map.md) |
 | `fub` | il blocco di Fub per il calendario e la linea del tempo (vedi sotto) |
 
 ## Calendario e linea del tempo
@@ -256,13 +256,13 @@ contenuto, fino al riquadro; dentro una nota sta in colonna col testo.
 
 Sopra la Base c'è una barra. A sinistra le viste del file come linguette, con
 la figura del loro tipo: un clic sceglie la vista. Quando manca spazio (sotto i
-700 px della pagina, o quando le viste sono tante da non stare nella barra) le
-viste non scelte restano solo la figura, col nome nel titolo, e quella scelta
-resta in vista; sotto i 420 px anche quella scelta. Se nemmeno così stanno,
-le ultime passano in «Altre N viste», l'ultima delle linguette (una freccia e
-il numero), che le elenca in un menu; la vista scelta resta sempre nella
-barra. Subito dopo le linguette, «+» aggiunge una vista nuova (vedi sotto). A
-destra gli attrezzi:
+700 px della pagina, o con tante viste) le viste non scelte restano la figura,
+col nome nel titolo; sotto i 420 px anche la scelta. Se nemmeno così stanno, le
+ultime passano in «Altre N viste» (una freccia e il numero), che le elenca in un
+menu; la scelta resta sempre nella barra. Se nemmeno lei sta accanto agli
+attrezzi (al telefono) la barra va su due file: sopra le linguette, col nome
+della scelta, e «+»; sotto gli attrezzi e «Nuova». Subito dopo le linguette,
+«+» aggiunge una vista nuova (vedi sotto). A destra gli attrezzi:
 
 | Attrezzo | Che cosa fa | Che cosa scrive |
 |---|---|---|
@@ -340,24 +340,6 @@ oltre alle colonne, il filtro (`filters`), l'ordinamento (`sort`), le colonne
 scritte (`order`) e i riepiloghi (`summaries`, ognuno con `key`, `aggregate`,
 `expression`, `name` e la `label` con cui `derive` ne dà il valore) come il
 modello li legge; l'elenco delle viste (`op: "parse"`) porta il tipo di ognuna (`types`).
-
-### La mappa
-
-La vista Mappa mette un segnaposto per ogni riga con le coordinate (`lat_key`,
-`lon_key` della chiave `map`) su una griglia del mondo; un clic o Invio su un
-segnaposto apre la nota, `+` e `−` (o i tasti) ingrandiscono e le frecce la
-spostano. Di serie la mappa è offline e nessuna richiesta esce dal computer.
-
-Le tessere di sfondo arrivano soltanto se la Base dichiara un fornitore
-(`provider` con `url_template` https e `network: true`) **e** il suo sito sta
-in Impostazioni › Privacy › Tessere delle mappe (`map.tile-hosts`), una scelta
-di questo computer che un vault non può dare; OpenStreetMap si aggiunge con un
-clic. Allora sotto la mappa c'è «Attiva le mappe online»: è il consenso per
-quella vista, e le tessere le scarica l'host. Senza il sito nella lista la
-mappa dice «Tessere non ammesse» e offre «Apri le Impostazioni»; una tessera
-che non arriva si dice sotto la mappa, e il pulsante resta per riprovare.
-Quali tessere l'host accetta: [Le tessere delle
-mappe](../reference/permissions-and-security.md#le-tessere-delle-mappe).
 
 ### Una vista nuova
 
