@@ -7,9 +7,8 @@
 ## La testata del foglio
 
 Dice dove sei e se è salvato: la cartella disegnata, il vault (il nome scelto o la cartella) e le
-cartelle, che si aprono nell'esplora, il nome, che si rinomina col doppio clic o F2 (o scrivendo subito il nome nuovo col fuoco sul
-nome: la prima lettera apre il campo e ne è l'inizio), poi «Salvato» con la
-spunta e «…». Il formato lo dice la figura della linguetta, col nome per il lettore di schermo. Uno stato
+cartelle, che si aprono nell'esplora, il nome, che si rinomina col doppio clic, F2 o scrivendo col fuoco
+sul nome (la prima lettera apre il campo e ne è l'inizio), poi «Salvato» con la spunta e «…». Il formato lo dice la figura della linguetta, col nome per il lettore di schermo. Uno stato
 da notare («Sola lettura») è un chip accanto al percorso; «Si scrive», lo stato normale, lo dice la
 banda, sul telefono «…». Sul telefono resta il nome; in piedi il foglio è largo quanto lo schermo e
 «Salvato» è la spunta (il punto se in sospeso; errore e conflitto restano parole rosse). Sotto il titolo di una nota c'è la [riga dei dati](editor-note-facts.md): modifica, collegamenti, etichette.
@@ -172,7 +171,8 @@ segno per segno resta grassetto; la `]` battuta subito dopo una casella è quell
 messa (niente `- [ ]]`); sulla voce che Invio ha appena aperto, `- `, `* ` o `1. `
 cambiano il segno della voce invece di annidarne una a vista; un blocco `$$…$$`
 scritto su una riga resta testo, chiusura compresa, finché il cursore non ne esce, e
-poi si disegna.
+poi si disegna. Invio sul menu dei linguaggi di ` ```mermaid ` va nel corpo, e la
+` ``` ` scritta sopra la chiusura già messa è quella; `[!tip]` è sorgente finché si scrive.
 
 In un elenco Invio continua la voce (puntata, numerata o compito, rinumerando
 quelle dopo). Invio su una voce vuota esce dall'elenco con un paragrafo vero:
