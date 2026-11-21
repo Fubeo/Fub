@@ -41,7 +41,12 @@ const apri = vi.hoisted(() => vi.fn());
 vi.mock("./index", () => ({ apri }));
 /// Il Completo che `apri` torna: basta il suo registro delle sezioni, vuoto
 /// (la scheda Risorse ne prende da lì).
-const completoFinto = () => ({ sezioni: { registra: () => false, di: () => [], ascolta: () => () => undefined, chiudi: () => undefined } });
+const completoFinto = () => ({
+  sezioni: { registra: () => false, di: () => [], ascolta: () => () => undefined, chiudi: () => undefined },
+  spazio: () => undefined,
+  colonna: () => [],
+  cassetto: () => undefined,
+});
 
 const SOURCE = doc(`<title>Prova</title>${LAYER}<rect id="o1a2b3c4d" x="60" y="60" width="20" height="20" fill="none" stroke="#000000" stroke-width="2"/></g>`);
 
@@ -80,9 +85,9 @@ describe("l'ingresso del Completo", () => {
     mount({ workspace: "simple" });
     await arrivati();
     expect(apri).not.toHaveBeenCalled();
-    editor.setWorkspace("full");
-    editor.setWorkspace("simple");
-    editor.setWorkspace("full");
+    editor.setSpace("full");
+    editor.setSpace("simple");
+    editor.setSpace("full");
     await arrivati();
     expect(apri).toHaveBeenCalledTimes(1);
     const [ctx] = apri.mock.calls[0] as [{ motore: unknown; life: Lifetime }];
@@ -99,8 +104,8 @@ describe("l'ingresso del Completo", () => {
   it("col componente spento non si apre mai, nemmeno nel Completo", async () => {
     stato.acceso = false;
     mount({ workspace: "full" });
-    editor.setWorkspace("simple");
-    editor.setWorkspace("full");
+    editor.setSpace("simple");
+    editor.setSpace("full");
     await arrivati();
     expect(apri).not.toHaveBeenCalled();
   });
@@ -122,9 +127,9 @@ describe("l'ingresso del Completo", () => {
     await arrivati();
     expect(apri).not.toHaveBeenCalled();
     // La superficie ha letto lo spazio, e chi disegna sceglie il Completo.
-    editor.setWorkspace("simple");
+    editor.setSpace("simple");
     stato.vault = "full";
-    editor.setWorkspace("full");
+    editor.setSpace("full");
     await arrivati();
     expect(apri).toHaveBeenCalledTimes(1);
   });

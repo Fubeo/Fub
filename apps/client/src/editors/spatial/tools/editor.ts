@@ -173,6 +173,11 @@ import { installClipboardCommands } from "./editor/clipboard-commands";
 import { installVaultImages } from "./editor/vault-images";
 import { installLife } from "./editor/life";
 import { installGestiMotore, type MotoreDelDisegno } from "../motore/gesti";
+import type { DrawingToolState } from "../../../host/contract";
+import type { SpazioSalvato } from "./saved-workspaces";
+
+/// Il layout di uno spazio salvato: quello che lo spazio porta all'editor.
+export type SpazioSalvatoLayout = Omit<SpazioSalvato, "id" | "nome">;
 export { DRAW_SCALE_LIMITS } from "./editor/constants";
 
 /// Una modifica del testo fatta da questa superficie, nella forma di
@@ -275,12 +280,20 @@ export interface DrawSheet {
 
 export interface DrawEditorOptions {
   /// Lo spazio di lavoro, che sceglie le parti (default `full`); cambia con
-  /// `setWorkspace`.
+  /// `setSpace`.
   readonly workspace?: Workspace;
+  /// Lo spazio in uso (T7): `full`, `simple`, un preset o uno salvato. Di serie
+  /// è la base, `workspace`.
+  readonly space?: string;
   /// Gli strumenti della colonna, in ordine (default vuoto: quelli di serie).
   readonly toolbar?: readonly ToolId[];
-  /// Chi disegna ha scelto un altro spazio dal menu ≡.
-  readonly onWorkspace?: (workspace: Workspace) => void;
+  /// Chi disegna ha scelto un altro spazio dal menu ≡ o dalla banda.
+  readonly onWorkspace?: (space: string) => void;
+  /// Il Completo è arrivato o non è arrivato: la banda rilegge il menu.
+  readonly onWorkspaceChange?: () => void;
+  /// Il layout di uno spazio salvato (colonna, scheda), o `null` se lo spazio
+  /// non è salvato.
+  readonly spazioSalvato?: (space: string) => SpazioSalvatoLayout | null;
   /// Chi disegna ha salvato la colonna da «Personalizza la barra…»: vuota è
   /// quella di serie.
   readonly onToolbar?: (toolbar: readonly ToolId[]) => void;
@@ -337,6 +350,8 @@ export interface DrawEditorOptions {
   /// Senza, o finché non c'è, gli strumenti fanno da sé, come sempre. Il
   /// foglio delle annotazioni non lo usa.
   readonly motore?: MotoreDelDisegno;
+  /// La famiglia di uno strumento del motore (K6 T8) si prepara con questo: risolve `true` se è pronta. Di serie è pronta da sé.
+  readonly preparaMotore?: (id: string) => Promise<boolean>;
   /// Dove stanno barra, colonna, foglio e pannelli (default
   /// `inlineChrome()`: tutto dentro l'editor).
   readonly chrome?: DrawChrome;
@@ -399,8 +414,23 @@ export interface DrawEditor {
   /// la barra e i tasti cambiano, il documento e la cronologia restano. Uno
   /// strumento che lo spazio non ha più torna alla penna, o al primo che
   /// c'è, e un colore personalizzato al nero.
-  setWorkspace(workspace: Workspace, toolbar?: readonly ToolId[]): void;
+  /// Lo spazio in uso (T7): `full`, `simple`, un preset o uno salvato; con
+  /// `toolbar`, anche la colonna.
+  setSpace(space: string, toolbar?: readonly ToolId[]): void;
+  /// Ripristina i dati dello spazio in uso (scheda, sezione), senza cambiarlo.
+  resetSpace(): void;
+  /// Il Completo non si è caricato: riprova ad aprirlo.
+  retryCompleto(): void;
+  completoFailed(): boolean;
+  /// La colonna, la scheda e la sezione adesso, per salvare lo spazio.
+  spaceSnapshot(): { colonna: string[]; scheda: "design" | "layers"; sezione: string | null; righelli: boolean };
   setTool(id: ToolId): void;
+  /// Lo strumento del motore scelto (K6 T8), o `null` per tornare a quelli di oggi.
+  setEngineTool(id: string | null): void;
+  /// Manda l'opzione `chiave` dello strumento del motore `id` (K6 T8); il gesto dopo la vede.
+  setEngineOption(id: string, chiave: string, valore: unknown): void;
+  /// Lo stato dello strumento del motore `id` dall'ultimo esito che l'ha portato (K6 T8).
+  statoStrumento(id: string): DrawingToolState | null;
   /// Il colore dello strumento di adesso: uno della tavolozza o, dal livello
   /// Standard, uno a piacere, come lo legge `customColor`.
   setColor(color: string): void;
@@ -496,7 +526,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   const {
     has, following, style, history, root, surface, labelSurface, suggestions, panel, cursorMark, boardsNow, editable, newIds, showGrid,
     fit, selectedUnits, showHandles, closeDescriptions, showPanel, syncProperties, refresh, commit, undo, redo, deleteSelection, select,
-    reveal, adopt, setReadOnly, setTool, setColor, setWidth, cancelGesture, undoable, redoable,
+    reveal, adopt, setReadOnly, setTool, sceltaMotore, setColor, setWidth, cancelGesture, undoable, redoable,
     visibleBoundsOf, dispose
   } = ctx;
   const stage: DrawStage = {
@@ -611,8 +641,15 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     setReadOnly,
     reveal,
     adopt,
-    setWorkspace: (workspace, toolbar) => ctx.setWorkspace(workspace, toolbar),
+    setSpace: (space, toolbar) => ctx.setSpace(space, toolbar),
+    resetSpace: () => ctx.resetSpace(),
+    retryCompleto: () => ctx.retryCompleto(),
+    completoFailed: () => ctx.completoFailed(),
+    spaceSnapshot: () => ctx.spaceSnapshot(),
     setTool,
+    setEngineTool: (id) => sceltaMotore(id),
+    setEngineOption: (id, chiave, valore) => ctx.opzioneMotore(id, chiave, valore),
+    statoStrumento: (id) => ctx.statoStrumento(id),
     setColor: (color) => setColor(color),
     setWidth,
     replay: (speed) => ctx.replay(speed),

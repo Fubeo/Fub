@@ -46,8 +46,10 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   assert.deepEqual(mappa.errori, []);
   assert.equal(mappa.rev, revisione());
   assert.equal(mappa.righe.length, 1551);
-  // T10 (K6) chiude le sette righe `window.*` del menu Finestra: da fare → fub.
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1467, fub: 72, escluso: 12 });
+  // Le sette righe `window.workspace*` sono di Fub (T7), e T10 chiude le sette
+  // righe `window.*` del menu Finestra: da «da fare» a «fub». T8 chiude le dieci
+  // righe della colonna e del cassetto, e passano a «fub» allo stesso modo.
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1450, fub: 89, escluso: 12 });
 });
 
 // --- un motore finto ---------------------------------------------------------------
