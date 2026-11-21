@@ -1745,6 +1745,8 @@
     "draw-properties-export",
     "draw-properties-menu",
     "draw-properties-contrast",
+    "draw-resources-swatches",
+    "draw-resources-corpo",
     "vector-notice",
     "vector-about",
     "vector-about-desc",
@@ -4187,6 +4189,8 @@
     "draw-properties-export": "cornice",
     "draw-properties-menu": "cornice",
     "draw-properties-contrast": "cornice",
+    "draw-resources-swatches": "cornice",
+    "draw-resources-corpo": "cornice",
     "vector-notice": "cornice",
     "vector-about": "cornice",
     "vector-about-desc": "cornice",
@@ -9026,7 +9030,9 @@
         "draw-properties-bar",
         "draw-properties-export",
         "draw-properties-menu",
-        "draw-properties-contrast"
+        "draw-properties-contrast",
+        "draw-resources-swatches",
+        "draw-resources-corpo"
       ],
       "states": [
         "rest",
@@ -12656,7 +12662,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2440,
+    "hooks": 2442,
     "state_names": 7,
     "assigned_states": 1093,
     "components": 323,
