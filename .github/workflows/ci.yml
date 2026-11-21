@@ -192,6 +192,8 @@ jobs:
         run: node .github/scripts/check-engine-boundary.mjs
       - name: la mappa del disegno copre ogni funzione di VectorCraft
         run: node --test tools/disegno-mappa/estrai.test.mjs && node .github/scripts/check-disegno-mappa.mjs --self-test && node .github/scripts/check-disegno-mappa.mjs
+      - name: il disegno non tocca il disco
+        run: node --test tools/disegno-disco/elenco.test.mjs && node tools/disegno-disco/elenco.mjs --check
       - name: nessuna interfaccia delle app Craft in fub-app, librerie doppie sotto il tetto
         run: node .github/scripts/check-motori.mjs --self-test && node .github/scripts/check-motori.mjs
       - name: la copia di WordCraft è l'upstream del lock più le patch di vendor/wordcraft/patches
@@ -416,6 +418,8 @@ jobs:
         run: cargo nextest run -p fub-features --features draw --no-fail-fast --profile ci
       - name: la riga del Motore del disegno, con la feature `engine-drawing` delle feature (FUORI_DAL_DEFAULT)
         run: cargo nextest run -p fub-features --features engine-drawing --no-fail-fast --profile ci
+      - name: la riga del Disegno completo, con la feature `drawing-complete` delle feature (FUORI_DAL_DEFAULT)
+        run: cargo nextest run -p fub-features --features drawing-complete --no-fail-fast --profile ci
       - name: i disegni senza il motore, la mappa dei componenti e le porte del disegno dell'host
         run: cargo nextest run -p fub-host --no-default-features --features draw --test componenti --test drawing --no-fail-fast --profile ci
       - name: l'oracolo a pixel, con la feature `pixel` del banco (FUORI_DAL_DEFAULT)
