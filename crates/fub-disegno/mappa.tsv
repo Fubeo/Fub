@@ -77,9 +77,9 @@ motore	imageTrace.setView	Image Trace View		immagini	F3	T20	da fare	ispettore/de
 motore	imageTrace.presets	Image Trace Presets		immagini	F3	T20	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Preset ricalco immagine
 motore	imageTrace.presets.save	Save Image Trace Preset		immagini	F3	T20	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Salva preset ricalco immagine
 motore	imageTrace.presets.delete	Delete Image Trace Preset		immagini	F3	T20	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Elimina preset ricalco immagine
-motore	clipboard.exportSvg	Clipboard as SVG		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Appunti come SVG
-motore	clipboard.importSvg	Load SVG into Clipboard		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Carica SVG negli appunti
-motore	clipboard.conflicts	Swatch Conflicts		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Conflitti campioni
+motore	clipboard.exportSvg	Clipboard as SVG		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Appunti come SVG
+motore	clipboard.importSvg	Load SVG into Clipboard		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Carica SVG negli appunti
+motore	clipboard.conflicts	Swatch Conflicts		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Conflitti campioni
 motore	edit.colors.invert	Invert Colors	Edit › Edit Colors	colore	F1	T14	da fare	menu/modifica	famiglia		Inverti colori
 motore	edit.colors.toCMYK	Convert to CMYK	Edit › Edit Colors	colore	F1	T14	da fare	menu/modifica	famiglia		Converti in CMYK
 motore	edit.colors.toGrayscale	Convert to Grayscale	Edit › Edit Colors	colore	F1	T14	da fare	menu/modifica	famiglia		Converti in scala di grigi
@@ -190,31 +190,31 @@ motore	document.setup	Document Setup		tavole	F2	T19	da fare	ispettore/design/doc
 motore	file.new	New…	File	fub	—	T2	fub	fub	—	nuovo disegno di Fub (menu File, «Nuovo disegno…»); finestra	Nuovo…
 motore	file.close	Close	File	fub	—	T2	fub	fub	—	chiudere la scheda di Fub	Chiudi
 motore	document.activate	Activate Document		fub	—	T2	fub	fub	—	le schede di Fub	Attiva documento
-motore	document.inspect	Inspect Document		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Ispeziona documento
-motore	document.node	Inspect Object		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Ispeziona oggetto
-motore	document.find	Find Objects		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Trova oggetti
-motore	document.json	Document JSON		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	JSON del documento
+motore	document.inspect	Inspect Document		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Ispeziona documento
+motore	document.node	Inspect Object		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Ispeziona oggetto
+motore	document.find	Find Objects		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Trova oggetti
+motore	document.json	Document JSON		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	JSON del documento
 motore	document.setUnits	Units	File › Document Setup	tavole	F2	T19	da fare	menu/file	famiglia		Unità
 motore	document.switchUnits	Switch Units		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Cambia unità
 motore	document.rulerOrigin	Ruler Origin		tavole	F2	T19	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Origine dei righelli
 motore	document.setRulerOrigin	Ruler Origin		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Origine dei righelli
 motore	document.resetRulerOrigin	Reset Ruler Origin		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Ripristina origine dei righelli
 motore	view.globalRulers	Change to Global Rulers	View › Rulers	vista	F1	T11	da fare	menu/visualizza	famiglia		Passa a righelli globali
-motore	edit.dropSelection	Drop Artwork		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Rilascia illustrazione
+motore	edit.dropSelection	Drop Artwork		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Rilascia illustrazione
 motore	edit.undo	Undo	Edit	fub	—	T11	fub	fub	—	«Annulla» di Fub: la cronologia della superficie	Annulla
 motore	edit.redo	Redo	Edit	fub	—	T11	fub	fub	—	«Ripeti» di Fub: la cronologia della superficie	Ripeti
-motore	edit.clearHistory	Clear History		nucleo	F1	T11	da fare	tavolozza	nucleo		Cancella cronologia
+motore	edit.clearHistory	Clear History		nucleo	F1	T11	fatto	tavolozza	nucleo		Cancella cronologia
 motore	edit.undoGroup.begin	Begin Undo Group		fub	—	T11	fub	fub	—	un gesto o un comando di Fub è un passo solo della cronologia	Inizia gruppo di annullamento
 motore	edit.undoGroup.end	End Undo Group		fub	—	T11	fub	fub	—	un gesto o un comando di Fub è un passo solo della cronologia	Termina gruppo di annullamento
-motore	edit.cut	Cut	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Taglia
-motore	edit.copy	Copy	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Copia
-motore	edit.paste	Paste	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Incolla
-motore	edit.pasteInFront	Paste in Front	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Incolla davanti
-motore	edit.pasteInBack	Paste in Back	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Incolla dietro
-motore	edit.pasteInPlace	Paste in Place	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Incolla nella stessa posizione
-motore	edit.pasteOnAllArtboards	Paste on All Artboards	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Incolla su tutte le tavole da disegno
-motore	edit.clear	Clear	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Cancella
-motore	edit.duplicate	Duplicate	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Duplica
+motore	edit.cut	Cut	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Taglia
+motore	edit.copy	Copy	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Copia
+motore	edit.paste	Paste	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla
+motore	edit.pasteInFront	Paste in Front	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla davanti
+motore	edit.pasteInBack	Paste in Back	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla dietro
+motore	edit.pasteInPlace	Paste in Place	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla nella stessa posizione
+motore	edit.pasteOnAllArtboards	Paste on All Artboards	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla su tutte le tavole da disegno
+motore	edit.clear	Clear	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Cancella
+motore	edit.duplicate	Duplicate	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Duplica
 motore	effect.apply	Apply Effect		effetti	F2	T18	da fare	menu/effetto	famiglia		Applica effetto
 motore	effect.list	Effects		effetti	F2	T18	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Effetti
 motore	effect.remove	Remove Effect		effetti	F2	T18	da fare	menu/effetto	famiglia		Rimuovi effetto
@@ -501,9 +501,9 @@ motore	select.reselect	Reselect	Select	nucleo	F1	T11	da fare	menu/selezione	nucl
 motore	select.inverse	Inverse	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Inversa
 motore	select.nextAbove	Next Object Above	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Oggetto successivo sopra
 motore	select.nextBelow	Next Object Below	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Oggetto successivo sotto
-motore	select.set	Select Objects		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Seleziona oggetti
-motore	select.add	Add to Selection		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Aggiungi alla selezione
-motore	select.toggle	Toggle Selection		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Alterna selezione
+motore	select.set	Select Objects		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Seleziona oggetti
+motore	select.add	Add to Selection		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Aggiungi alla selezione
+motore	select.toggle	Toggle Selection		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Alterna selezione
 motore	select.key	Cancel Key Object		livelli	F1	T15	da fare	ispettore/livelli	famiglia		Annulla oggetto chiave
 motore	select.anchors	Select Anchors		livelli	F1	T15	da fare	ispettore/livelli	famiglia		Seleziona punti di ancoraggio
 motore	select.segments	Select Segments		livelli	F1	T15	da fare	ispettore/livelli	famiglia		Seleziona segmenti
@@ -650,7 +650,7 @@ motore	type.fillPlaceholder	Fill with Placeholder Text	Type	testo	F2	T16	da fare
 motore	type.insert	Insert Character	Type	testo	F2	T16	da fare	menu/testo	famiglia		Inserisci carattere
 motore	edit.findReplace	Find and Replace…	Edit	testo	F2	T16	da fare	menu/modifica	famiglia	finestra	Trova e sostituisci…
 motore	edit.findNext	Find Next	Edit	testo	F2	T16	da fare	menu/modifica	famiglia		Trova successivo
-motore	edit.pasteWithoutFormatting	Paste without Formatting	Edit	nucleo	F1	T11	da fare	menu/modifica	nucleo		Incolla senza formattazione
+motore	edit.pasteWithoutFormatting	Paste without Formatting	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla senza formattazione
 motore	variable.define	New Variable…	Window › Variables	dati	F4	T26	da fare	ispettore/design/documento	famiglia	finestra	Nuova variabile…
 motore	variable.delete	Delete Variable	Window › Variables	dati	F4	T26	da fare	ispettore/design/documento	famiglia		Elimina variabile
 motore	variable.rename	Rename Variable	Window › Variables	dati	F4	T26	da fare	ispettore/design/documento	famiglia		Rinomina variabile
@@ -753,15 +753,15 @@ motore	addon.pathtools.shape.set	Edit Parametric Shape		tracciati	F1	T12	da fare
 motore	addon.pathtools.shape.convert	Convert to Parametric Shape	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Converti in forma parametrica
 motore	addon.pathtools.mergeEdge	Merge Shared Edge		tracciati	F1	T12	da fare	ispettore/design	famiglia		Fondi bordo condiviso
 motore	addon.pathtools.movePointsTogether	Keep Shared Points Together		tracciati	F1	T12	da fare	ispettore/design	famiglia		Mantieni uniti i punti condivisi
-motore	clipboard.exportPng	Clipboard as PNG		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Appunti come PNG
-motore	clipboard.exportPdf	Clipboard as PDF		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Appunti come PDF
-motore	clipboard.exportText	Clipboard as Text		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Appunti come testo
-motore	clipboard.flavours	Clipboard Formats		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Formati degli appunti
-motore	clipboard.importImage	Load Image into Clipboard		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Carica immagine negli appunti
-motore	clipboard.importText	Load Text into Clipboard		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Carica testo negli appunti
-motore	clipboard.importPdf	Load PDF into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Carica PDF negli appunti
-motore	clipboard.importEmf	Load Metafile into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Carica metafile negli appunti
-motore	clipboard.importEps	Load EPS into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Carica EPS negli appunti
+motore	clipboard.exportPng	Clipboard as PNG		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Appunti come PNG
+motore	clipboard.exportPdf	Clipboard as PDF		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	aspetta T23	Appunti come PDF
+motore	clipboard.exportText	Clipboard as Text		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Appunti come testo
+motore	clipboard.flavours	Clipboard Formats		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Formati degli appunti
+motore	clipboard.importImage	Load Image into Clipboard		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Carica immagine negli appunti
+motore	clipboard.importText	Load Text into Clipboard		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Carica testo negli appunti
+motore	clipboard.importPdf	Load PDF into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	aspetta T23	Carica PDF negli appunti
+motore	clipboard.importEmf	Load Metafile into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	aspetta T23	Carica metafile negli appunti
+motore	clipboard.importEps	Load EPS into Clipboard		nucleo	F1	T11	da fare	interno	sotto:disegno-formati	aspetta T23	Carica EPS negli appunti
 motore	path.freehand	Pencil		tracciati	F1	T12	da fare	ispettore/design	famiglia		Matita
 motore	path.curvature	Curvature		tracciati	F1	T12	da fare	ispettore/design	famiglia		Curvatura
 motore	path.curvatureEdit	Curvature		tracciati	F1	T12	da fare	ispettore/design	famiglia		Curvatura
@@ -874,7 +874,7 @@ motore	object.clippingMask.editContents	Edit Contents	Object › Clipping Mask	t
 motore	object.clippingMask.editMask	Edit Clipping Path	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Modifica tracciato di ritaglio
 motore	object.isolate	Enter Isolation Mode		fub	—	T11	fub	fub	—	«Isola» di Fub nel tasto destro del disegno (il motore non tiene lo stato fra le richieste)	Entra in modalità isolamento
 motore	object.exitIsolation	Exit Isolation Mode		fub	—	T11	fub	fub	—	«Esci dall'isolamento» di Fub nel tasto destro, o Esc	Esci dalla modalità isolamento
-motore	object.setProps	Object Properties		nucleo	F1	T11	da fare	interno	nucleo	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Proprietà oggetto
+motore	object.setProps	Object Properties		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Proprietà oggetto
 motore	object.align	Align	Window › Align	trasforma	F1	T13	da fare	ispettore/design	famiglia		Allinea
 motore	object.distribute	Distribute	Window › Align	trasforma	F1	T13	da fare	ispettore/design	famiglia		Distribuisci
 motore	object.distributeSpacing	Distribute Spacing	Window › Align	trasforma	F1	T13	da fare	ispettore/design	famiglia		Distribuisci spaziatura
@@ -1029,12 +1029,12 @@ interfaccia	type.underline	Underline		testo	F2	T16	da fare	menu/testo	famiglia		
 interfaccia	type.lineComposer	Toggle Line Composer		testo	F2	T16	da fare	menu/testo	famiglia		Alterna composizione delle righe
 interfaccia	type.hyphenate	Hyphenate		testo	F2	T16	da fare	menu/testo	famiglia		Sillaba
 interfaccia	effect.last	Last Effect…		effetti	F2	T18	da fare	menu/effetto	famiglia		Ultimo effetto…
-interfaccia	view.zoomIn	Zoom In		vista	F1	T11	da fare	banda	famiglia		Ingrandisci
-interfaccia	view.zoomOut	Zoom Out		vista	F1	T11	da fare	banda	famiglia		Riduci
+interfaccia	view.zoomIn	Zoom In		vista	F1	T11	fatto	banda	famiglia		Ingrandisci
+interfaccia	view.zoomOut	Zoom Out		vista	F1	T11	fatto	banda	famiglia		Riduci
 interfaccia	view.fitArtboard	Fit Artboard in Window		tavole	F2	T19	da fare	banda	famiglia		Adatta tavola da disegno alla finestra
-interfaccia	view.fitAll	Fit All in Window		vista	F1	T11	da fare	banda	famiglia		Adatta tutto alla finestra
-interfaccia	view.actualSize	Actual Size		vista	F1	T11	da fare	banda	famiglia		Dimensioni effettive
-interfaccia	view.setZoom	Set Zoom		vista	F1	T11	da fare	banda	famiglia		Imposta zoom
+interfaccia	view.fitAll	Fit All in Window		vista	F1	T11	fatto	banda	famiglia		Adatta tutto alla finestra
+interfaccia	view.actualSize	Actual Size		vista	F1	T11	fatto	banda	famiglia		Dimensioni effettive
+interfaccia	view.setZoom	Set Zoom		vista	F1	T11	fatto	banda	famiglia		Imposta zoom
 interfaccia	view.goToArtboard	Go to Artboard		tavole	F2	T19	da fare	menu/visualizza	famiglia		Vai alla tavola da disegno
 interfaccia	view.edges	Hide Edges		vista	F1	T11	da fare	menu/visualizza	famiglia		Nascondi bordi
 interfaccia	view.artboards	Hide Artboards		tavole	F2	T19	da fare	menu/visualizza	famiglia		Nascondi tavole da disegno
@@ -1528,7 +1528,7 @@ pannello	gradient	Gradient	Window	aspetto	F1	T15	da fare	ispettore/design	famigl
 pannello	graphic_styles	Graphic Styles	Window	aspetto	F1	T15	da fare	ispettore/risorse	famiglia		Stili grafici
 pannello	history	History	Window	fub	—	T11	fub	fub	—	la cronologia della superficie e le versioni del file di Fub	Cronologia
 pannello	image_trace	Image Trace	Window	immagini	F3	T20	da fare	ispettore/design	famiglia		Ricalco immagine
-pannello	info	Info	Window	vista	F1	T11	da fare	banda	famiglia		Info
+pannello	info	Info	Window	vista	F1	T11	fatto	banda	famiglia		Info
 pannello	layers	Layers	Window	livelli	F1	T15	da fare	ispettore/livelli	famiglia		Livelli
 pannello	libraries	Libraries	Window	simboli	F3	T22	da fare	ispettore/risorse	famiglia		Librerie
 pannello	library_panel	Library Panel	Window	simboli	F3	T22	da fare	ispettore/risorse	famiglia		Library Panel

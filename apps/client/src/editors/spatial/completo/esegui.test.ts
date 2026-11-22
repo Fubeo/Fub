@@ -99,6 +99,7 @@ function dipendenze(over: Partial<DipendenzeComando> & { risposta?: DrawingOutco
     ...azioni,
     ...(over.leggi === undefined ? {} : { leggi: over.leggi }),
     ...(over.commit === undefined ? {} : { commit: over.commit }),
+    ...(over.appunti === undefined ? {} : { appunti: over.appunti }),
   };
   return { d, sessione, motore, azioni };
 }
@@ -300,5 +301,49 @@ describe("applicaEsito", () => {
     applicaEsito(esito({ ops: null }), "Lettura", azioni);
     expect(azioni.commit).not.toHaveBeenCalled();
     expect(azioni.seleziona).toHaveBeenCalled();
+  });
+});
+
+describe("eseguiVoce, con gli appunti del Completo (K6 T11)", () => {
+  /// Gli appunti finti: ogni azione registra la sua chiamata.
+  function appuntiFinti() {
+    return {
+      copia: vi.fn((_tipo: "copy" | "cut") => Promise.resolve()),
+      incolla: vi.fn((_lettura: unknown) => Promise.resolve()),
+      incollaDaMenu: vi.fn(() => Promise.resolve()),
+      cancellaCronologia: vi.fn(() => Promise.resolve()),
+    };
+  }
+
+  it("copia, taglia, incolla e cancella cronologia vanno agli appunti, non al motore", () => {
+    const appunti = appuntiFinti();
+    const { d, sessione } = dipendenze({ appunti });
+    eseguiVoce(voce({ id: "edit.copy", chiamata: { comando: "disegno.edit.copy", valore: {} } }), d);
+    eseguiVoce(voce({ id: "edit.cut", chiamata: { comando: "disegno.edit.cut", valore: {} } }), d);
+    eseguiVoce(voce({ id: "edit.paste", chiamata: { comando: "disegno.edit.paste", valore: {} } }), d);
+    eseguiVoce(voce({ id: "edit.clearHistory", chiamata: { comando: "disegno.edit.clearHistory", valore: {} } }), d);
+    expect(appunti.copia).toHaveBeenNthCalledWith(1, "copy");
+    expect(appunti.copia).toHaveBeenNthCalledWith(2, "cut");
+    expect(appunti.incollaDaMenu).toHaveBeenCalledOnce();
+    expect(appunti.cancellaCronologia).toHaveBeenCalledOnce();
+    expect(sessione.comando).not.toHaveBeenCalled();
+  });
+
+  it("le varianti d'incolla vanno agli appunti col loro comando e il nome della loro voce", () => {
+    const appunti = appuntiFinti();
+    const { d } = dipendenze({ appunti });
+    const davanti = voce({ id: "edit.pasteInFront", chiamata: { comando: "disegno.edit.pasteInFront", valore: {} }, etichetta: { it: "Incolla davanti", en: "Paste in Front" } });
+    const senzaFormato = voce({ id: "edit.pasteWithoutFormatting", chiamata: { comando: "disegno.edit.pasteWithoutFormatting", valore: {} } });
+    eseguiVoce(davanti, d);
+    eseguiVoce(senzaFormato, d);
+    expect(appunti.incollaDaMenu).toHaveBeenNthCalledWith(1, { comando: "edit.pasteInFront", etichetta: etichettaDi(davanti) });
+    expect(appunti.incollaDaMenu).toHaveBeenNthCalledWith(2, { comando: "edit.pasteWithoutFormatting", etichetta: etichettaDi(senzaFormato) });
+  });
+
+  it("senza appunti (motore assente) i comandi di appunti seguono il percorso di sempre", async () => {
+    const { d, sessione } = dipendenze();
+    eseguiVoce(voce({ id: "edit.copy", chiamata: { comando: "disegno.edit.copy", valore: {} } }), d);
+    await tick();
+    expect(sessione.comando).toHaveBeenCalledOnce();
   });
 });

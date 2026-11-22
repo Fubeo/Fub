@@ -144,6 +144,20 @@ describe("statoVoce e testoPerche", () => {
     const client = voce("x", "tavolozza", { fonte: "interfaccia", chiamata: { client: "x" } });
     expect(statoVoce(client, valgono()).disabled).toBe(true);
   });
+
+  it("una voce del client vale se l'editor la fa, spenta col suo perché se la dice spenta", () => {
+    const stato: StatoComandi = {
+      per: null,
+      assente: null,
+      clientVoce: (id) => (id === "view.zoomIn" ? null : id === "info" ? "Si vede già." : undefined),
+    };
+    const zoom = voce("view.zoomIn", "banda", { fonte: "interfaccia", chiamata: { client: "view.zoomIn" } });
+    expect(statoVoce(zoom, stato)).toEqual({ disabled: false });
+    const info = voce("info", "banda", { fonte: "pannello", chiamata: { client: "info" } });
+    expect(statoVoce(info, stato)).toEqual({ disabled: true, perche: "Si vede già." });
+    const altra = voce("tool.select", "colonna", { fonte: "interfaccia", chiamata: { client: "tool.select" } });
+    expect(statoVoce(altra, stato)).toEqual({ disabled: true, perche: "Non ancora collegato." });
+  });
 });
 
 describe("statoComandi", () => {
@@ -210,6 +224,12 @@ describe("vociRicerca", () => {
     const [riga] = vociRicerca(indice, valgono({ id: "disegno.b", enabled: false, disabled_reason: "needs_two" }), esegui);
     riga?.run();
     expect(esegui).toHaveBeenCalledTimes(1);
+  });
+
+  it("le letture interne (posto «interno») non sono voci per chi cerca", () => {
+    const indice = indiceDi({ voci: [voce("a", "menu/oggetto"), voce("lettura", "interno"), voce("b", "tavolozza")] });
+    const righe = vociRicerca(indice, valgono(), NESSUNO);
+    expect(righe.map((riga) => riga.key)).toEqual(["a", "b"]);
   });
 });
 
