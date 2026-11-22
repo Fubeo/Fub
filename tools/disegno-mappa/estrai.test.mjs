@@ -93,7 +93,24 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   // T14 campioni porta a «fatto» quattro righe dei campioni (duplica, unisci, ordina per nome, sposta).
   // Restano «da fare», con il perché: i tre comandi dei gruppi e i predefiniti non ci sono nel formato,
   // e ordina per specie non cambia niente su campioni che sono tutti colori.
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1154, fub: 114, escluso: 12, fatto: 271 });
+  // T13 disponi porta a «fatto» le sette voci di ≡ › Oggetto › Disponi (`addon.arrange.*`), con i
+  // loro casi in trasforma.json; Sposta leggermente (`object.nudge`) e Trasforma singolarmente
+  // (`object.transformEach`) restano «da fare».
+  // T12 mano libera (giro 9) porta a «fatto» i cinque comandi a mano libera: `path.freehand`,
+  // `.eraseRegion`, `.eraseSegments`, `.knife`, `.smoothRegion` (gli strumenti erano già fatti).
+  // T15 Seleziona giro 2: Riseleziona (`select.reselect`) è «fatto», con il ricordo del banco.
+  // Le selezioni salvate, Oggetto › Testo di punto e in area, la bacchetta restano «da fare».
+  // T15 livelli giro 2 porta a «fatto» tre righe di livelli: `layer.selectAll`, `layer.merge` e
+  // `layer.reverse`. Duplica, raccogli in un livello nuovo, il livello corrente e le righe di
+  // Oggetto che lavorano sul livello (sopra e altri livelli, il livello corrente) restano «da fare»,
+  // con la causa nella nota.
+  // T13 generatore (giro 7): Oggetto › Trasforma › Trasforma singolarmente
+  // (`object.transformEach`) è «fatto», con la sua finestra con l'anteprima; le due
+  // griglie (`shape.rectangularGrid`, `shape.polarGrid`) e i loro strumenti (`rectangularGrid`,
+  // `polarGrid`) sono «fatto», senza più «aspetta T27»: quattro in più.
+  // T13 generatore (giro 7): il Generatore forme (`shapeBuilder.merge`, la lettura
+  // `shapeBuilder.regions` e lo strumento `shapeBuilder`) è «fatto»: tre in più.
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1130, fub: 114, escluso: 12, fatto: 295 });
 });
 
 // --- un motore finto ---------------------------------------------------------------

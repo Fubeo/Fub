@@ -136,6 +136,16 @@ numeri (`bad_args`), rifiuta un `id` del motore nel valore, e passa l'id e le
 coordinate nel documento del motore; Canc coi punti scelti è
 `path.deleteAnchors` (`Completo.cancellaPunti`). Il prodotto: [penne](../product/drawing-pen.md#la-penna-di-bézier-disegno-completo).
 
+**I gesti a mano libera (T12, giro 9).** Matita (`path.freehand`), Gomma
+(`path.eraseRegion`), Cancella tracciato (`path.eraseSegments`), Coltello
+(`path.knife`) e Smussa (`path.smoothRegion`) sono anche comandi del disegno,
+oltre agli strumenti. `famiglie/tracciati_mano.rs` ne decide il perché: senza
+selezione, Cancella tracciato e Smussa sono `empty`; un'immagine o un testo
+scelto è `unmapped`; un tratto della penna di Fub è `fub_ink`; un oggetto
+bloccato è `locked`. I punti del valore passano da coordinate di scena a quelle
+del documento, e `extend`, `connect`, `redraw` (id del motore) sono `bad_args`.
+La Matita va nel livello più alto visibile, come le forme.
+
 ## Il Contagocce (T14, giri 6 e 7)
 
 Lo strumento `eyedropper` (famiglia `colore`) copia sulla selezione riempimento,
@@ -174,6 +184,18 @@ di Nuovo livello e Opzioni livello chiedono solo nome, occhio e lucchetto. Gli
 elementi fuori da ogni livello stanno in un livello del motore senza elemento
 nel file, che non si rinomina, non si nasconde e non si elimina (`Unmapped`);
 un livello nuovo sotto di lui non ha un posto da scrivere (`Unsupported`).
+
+Unire (`layer.merge`) e invertire (`layer.reverse`) vogliono almeno due righe,
+e unire vuole livelli, non oggetti; invertire vuole righe dello stesso livello
+o gruppo. Un argomento così è `BadArgs` col perché in italiano, prima del motore;
+un livello bloccato si rifiuta (`Locked`). Il livello nel cui nome cade l'unione
+è l'ultimo elencato in `ids`. Seleziona grafica (`layer.selectAll`) sceglie
+l'arte visibile e sbloccata del livello, e con un livello bloccato non sceglie
+niente (`Empty`). Duplica, raccogli in un livello nuovo, il livello corrente e le
+righe di Oggetto che guardano il livello (sopra, altri livelli) restano «da fare»:
+il motore vede i livelli di Fub come figli di un livello radice, e il file non
+scrive un livello dentro un livello, né dice quale livello è corrente fra un
+comando e il successivo.
 
 Nel client la scheda Livelli del Completo è l'albero nativo
 (`apps/client/src/editors/spatial/tools/objects.ts`): l'occhio, il lucchetto,

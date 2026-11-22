@@ -546,6 +546,10 @@ pub const NOMI: &[(&str, Tipo)] = &[
     ("fill", Tipo::SiNo),
     ("closed", Tipo::SiNo),
     ("clockwise", Tipo::SiNo),
+    // Le finestre di Disponi (K6 T13): la misura di ciascuno, l'opacità casuale.
+    ("min", Tipo::Numero),
+    ("max", Tipo::Numero),
+    ("proportional", Tipo::SiNo),
     // Le finestre dei tracciati (T12, giro 3): `FINESTRE_SCRITTE`.
     ("offset", Tipo::Numero),
     ("miterLimit", Tipo::Numero),
@@ -572,6 +576,23 @@ pub const NOMI: &[(&str, Tipo)] = &[
     // Le opzioni di un livello (T15, giro 3): occhio e lucchetto.
     ("visible", Tipo::SiNo),
     ("locked", Tipo::SiNo),
+    // Trasforma singolarmente (T13, giro 7): scala, spostamento e angolo.
+    ("scaleH", Tipo::Numero),
+    ("scaleV", Tipo::Numero),
+    ("moveH", Tipo::Numero),
+    ("moveV", Tipo::Numero),
+    ("rotate", Tipo::Numero),
+    // Le griglie (T13, giro 7): righe, colonne, inclinazioni, cerchi e raggi.
+    ("rows", Tipo::Numero),
+    ("columns", Tipo::Numero),
+    ("rowSkew", Tipo::Numero),
+    ("columnSkew", Tipo::Numero),
+    ("concentric", Tipo::Numero),
+    ("radial", Tipo::Numero),
+    ("concentricSkew", Tipo::Numero),
+    ("radialSkew", Tipo::Numero),
+    ("frame", Tipo::SiNo),
+    ("compound", Tipo::SiNo),
 ];
 
 /// Una finestra che Fub scrive da sé, perché lo schema del motore descrive i
@@ -596,6 +617,30 @@ pub struct FinestraScritta {
 /// Espandi non chiede come espandere le sfumature (`gradient`, `steps`): vale
 /// quello del motore, strisce piene.
 pub const FINESTRE_SCRITTE: &[FinestraScritta] = &[
+    // Le finestre di Disponi (K6 T13): la misura di ciascun oggetto scelto, e
+    // l'opacità casuale fra un minimo e un massimo (il seme dà la stessa scelta).
+    FinestraScritta {
+        id: "addon.arrange.size",
+        schema: "{width, height, proportional}",
+        predefiniti: &[
+            ("width", "100"),
+            ("height", "50"),
+            ("proportional", "false"),
+        ],
+        limiti: &[
+            ("width", Some(0.001), Some(1_000_000.0)),
+            ("height", Some(0.001), Some(1_000_000.0)),
+        ],
+    },
+    FinestraScritta {
+        id: "addon.arrange.randomizeOpacity",
+        schema: "{min, max, seed}",
+        predefiniti: &[("min", "30"), ("max", "100"), ("seed", "0")],
+        limiti: &[
+            ("min", Some(0.0), Some(100.0)),
+            ("max", Some(0.0), Some(100.0)),
+        ],
+    },
     FinestraScritta {
         id: "object.path.simplify",
         schema: "{level, cornerAngle, straightLines}",
@@ -677,6 +722,24 @@ pub const FINESTRE_SCRITTE: &[FinestraScritta] = &[
         schema: "{angle, axis?: \"horizontal\"|\"vertical\"}",
         predefiniti: &[("angle", "0"), ("axis", "horizontal")],
         limiti: &[],
+    },
+    // Trasforma singolarmente (T13, giro 7): ogni oggetto scelto si scala, si sposta e
+    // gira attorno al suo centro (`reference` 4, quello del motore senza). La scala sta
+    // fra 0,01 % e 10000 %, come Scala; lo zero lo rifiuta il motore.
+    FinestraScritta {
+        id: "object.transformEach",
+        schema: "{scaleH, scaleV, moveH, moveV, rotate}",
+        predefiniti: &[
+            ("scaleH", "100"),
+            ("scaleV", "100"),
+            ("moveH", "0"),
+            ("moveV", "0"),
+            ("rotate", "0"),
+        ],
+        limiti: &[
+            ("scaleH", Some(0.01), Some(10_000.0)),
+            ("scaleV", Some(0.01), Some(10_000.0)),
+        ],
     },
     // Modifica colori (T14, giro 1): Satura, Regola bilanciamento colore e
     // Sovrastampa nero. Satura chiede solo l'intensità, da -100 %
@@ -781,6 +844,9 @@ pub const COMANDI_DI_FORMA: &[&str] = &[
     "shape.line",
     "shape.spiral",
     "shape.arc",
+    // Le griglie (T13, giro 7): un gruppo di tracciati, con la finestra delle misure.
+    "shape.rectangularGrid",
+    "shape.polarGrid",
 ];
 
 /// Le misure di una forma che partono da 100 quando lo schema non dà un predefinito (K6 T13,

@@ -3,6 +3,118 @@
   "voci": [
     {
       "fonte": "motore",
+      "id": "addon.arrange.grid",
+      "chiamata": {
+        "comando": "disegno.addon.arrange.grid"
+      },
+      "etichetta": {
+        "it": "Disponi in griglia",
+        "en": "Arrange in Grid"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.arrange.groupOverlapping",
+      "chiamata": {
+        "comando": "disegno.addon.arrange.groupOverlapping"
+      },
+      "etichetta": {
+        "it": "Raggruppa oggetti sovrapposti",
+        "en": "Group Overlapping Objects"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.arrange.randomizeOpacity",
+      "chiamata": {
+        "comando": "disegno.addon.arrange.randomizeOpacity"
+      },
+      "etichetta": {
+        "it": "Opacità casuale",
+        "en": "Randomize Opacity"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.arrange.replace",
+      "chiamata": {
+        "comando": "disegno.addon.arrange.replace"
+      },
+      "etichetta": {
+        "it": "Sostituisci con l’oggetto superiore",
+        "en": "Replace with Top Object"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.arrange.size",
+      "chiamata": {
+        "comando": "disegno.addon.arrange.size"
+      },
+      "etichetta": {
+        "it": "Imposta dimensione di ciascuno",
+        "en": "Set Size of Each"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.arrange.sort",
+      "chiamata": {
+        "comando": "disegno.addon.arrange.sort"
+      },
+      "etichetta": {
+        "it": "Ordina oggetti",
+        "en": "Sort Objects"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.arrange.swap",
+      "chiamata": {
+        "comando": "disegno.addon.arrange.swap"
+      },
+      "etichetta": {
+        "it": "Scambia oggetti",
+        "en": "Swap Objects"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "addon.pathtools.close",
       "chiamata": {
         "comando": "disegno.addon.pathtools.close"
@@ -803,6 +915,22 @@
     },
     {
       "fonte": "motore",
+      "id": "layer.merge",
+      "chiamata": {
+        "comando": "disegno.layer.merge"
+      },
+      "etichetta": {
+        "it": "Unisci selezionati",
+        "en": "Merge Selected"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "layer.new",
       "chiamata": {
         "comando": "disegno.layer.new"
@@ -816,6 +944,38 @@
       "tasto": "Cmd+L",
       "effetto": "cambia",
       "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "layer.reverse",
+      "chiamata": {
+        "comando": "disegno.layer.reverse"
+      },
+      "etichetta": {
+        "it": "Inverti ordine",
+        "en": "Reverse Order"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "layer.selectAll",
+      "chiamata": {
+        "comando": "disegno.layer.selectAll"
+      },
+      "etichetta": {
+        "it": "Seleziona grafica",
+        "en": "Select Art"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
     },
     {
       "fonte": "motore",
@@ -1635,6 +1795,22 @@
     },
     {
       "fonte": "motore",
+      "id": "object.transformEach",
+      "chiamata": {
+        "comando": "disegno.object.transformEach"
+      },
+      "etichetta": {
+        "it": "Trasforma singolarmente…",
+        "en": "Transform Each…"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": "Cmd+Alt+Shift+D",
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "object.ungroup",
       "chiamata": {
         "comando": "disegno.object.ungroup"
@@ -2003,6 +2179,54 @@
     },
     {
       "fonte": "motore",
+      "id": "path.eraseRegion",
+      "chiamata": {
+        "comando": "disegno.path.eraseRegion"
+      },
+      "etichetta": {
+        "it": "Gomma",
+        "en": "Eraser"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.eraseSegments",
+      "chiamata": {
+        "comando": "disegno.path.eraseSegments"
+      },
+      "etichetta": {
+        "it": "Gomma tracciato",
+        "en": "Path Eraser"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.freehand",
+      "chiamata": {
+        "comando": "disegno.path.freehand"
+      },
+      "etichetta": {
+        "it": "Matita",
+        "en": "Pencil"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "path.insertAnchor",
       "chiamata": {
         "comando": "disegno.path.insertAnchor"
@@ -2030,6 +2254,22 @@
       "posto": "menu/oggetto/tracciato",
       "famiglia": "tracciati",
       "tasto": "Cmd+J",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.knife",
+      "chiamata": {
+        "comando": "disegno.path.knife"
+      },
+      "etichetta": {
+        "it": "Coltello",
+        "en": "Knife"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
       "effetto": "cambia",
       "finestra": false
     },
@@ -2122,6 +2362,22 @@
       "etichetta": {
         "it": "Sposta maniglia di direzione",
         "en": "Move Direction Handle"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.smoothRegion",
+      "chiamata": {
+        "comando": "disegno.path.smoothRegion"
+      },
+      "etichetta": {
+        "it": "Smussa",
+        "en": "Smooth"
       },
       "posto": "ispettore/design",
       "famiglia": "tracciati",
@@ -2334,6 +2590,22 @@
       "posto": "menu/selezione/oggetto",
       "famiglia": "livelli",
       "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.reselect",
+      "chiamata": {
+        "comando": "disegno.select.reselect"
+      },
+      "etichetta": {
+        "it": "Riseleziona",
+        "en": "Reselect"
+      },
+      "posto": "menu/selezione",
+      "famiglia": "nucleo",
+      "tasto": "Cmd+6",
       "effetto": "mostra",
       "finestra": false
     },
@@ -2659,6 +2931,22 @@
     },
     {
       "fonte": "motore",
+      "id": "shape.polarGrid",
+      "chiamata": {
+        "comando": "disegno.shape.polarGrid"
+      },
+      "etichetta": {
+        "it": "Griglia polare",
+        "en": "Polar Grid"
+      },
+      "posto": "finestra",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "shape.polygon",
       "chiamata": {
         "comando": "disegno.shape.polygon"
@@ -2682,6 +2970,22 @@
       "etichetta": {
         "it": "Rettangolo",
         "en": "Rectangle"
+      },
+      "posto": "finestra",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "shape.rectangularGrid",
+      "chiamata": {
+        "comando": "disegno.shape.rectangularGrid"
+      },
+      "etichetta": {
+        "it": "Griglia rettangolare",
+        "en": "Rectangular Grid"
       },
       "posto": "finestra",
       "famiglia": "forme",
@@ -2720,6 +3024,38 @@
       "tasto": null,
       "effetto": "cambia",
       "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "shapeBuilder.merge",
+      "chiamata": {
+        "comando": "disegno.shapeBuilder.merge"
+      },
+      "etichetta": {
+        "it": "Generatore forme",
+        "en": "Shape Builder"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "shapeBuilder.regions",
+      "chiamata": {
+        "comando": "disegno.shapeBuilder.regions"
+      },
+      "etichetta": {
+        "it": "Aree del Generatore forme",
+        "en": "Shape Builder Regions"
+      },
+      "posto": "interno",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
     },
     {
       "fonte": "motore",
@@ -3953,6 +4289,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "polarGrid",
+      "chiamata": {
+        "strumento": "polarGrid"
+      },
+      "etichetta": {
+        "it": "Strumento Griglia polare",
+        "en": "Polar Grid Tool"
+      },
+      "posto": "colonna/forme",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "polygon",
       "chiamata": {
         "strumento": "polygon"
@@ -3996,6 +4348,22 @@
       "posto": "colonna/forme",
       "famiglia": "forme",
       "tasto": "M",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "rectangularGrid",
+      "chiamata": {
+        "strumento": "rectangularGrid"
+      },
+      "etichetta": {
+        "it": "Strumento Griglia rettangolare",
+        "en": "Rectangular Grid Tool"
+      },
+      "posto": "colonna/forme",
+      "famiglia": "forme",
+      "tasto": null,
       "effetto": "cambia",
       "finestra": false
     },
@@ -4108,6 +4476,22 @@
       "posto": "colonna/scegli",
       "famiglia": "nucleo",
       "tasto": "V",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "shapeBuilder",
+      "chiamata": {
+        "strumento": "shapeBuilder"
+      },
+      "etichetta": {
+        "it": "Strumento Generatore forme",
+        "en": "Shape Builder Tool"
+      },
+      "posto": "colonna/forme",
+      "famiglia": "forme",
+      "tasto": "Shift+M",
       "effetto": "cambia",
       "finestra": false
     },
