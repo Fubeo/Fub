@@ -27,6 +27,7 @@ use fub_scene::{Item, ReadOnly, Role};
 use vectorcraft_doc::{Document, LayerColor, Node, NodeKind};
 use vectorcraft_geom::Affine;
 
+use crate::campioni::{self, CampioniDelFile};
 use crate::mappa::{Elemento, Mappa};
 use crate::perdite::{self, Perdite};
 use crate::ricetta;
@@ -51,6 +52,8 @@ pub(crate) struct Copia {
     /// Dallo spazio della radice (le coordinate della scena) al documento
     /// del motore.
     pub radice: Affine,
+    /// I campioni del file, che il motore ha come campioni globali.
+    pub campioni: CampioniDelFile,
 }
 
 impl Copia {
@@ -121,6 +124,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         .and_then(|at| attributi(testo, at))
         .map_or(Affine::IDENTITY, |(_, a)| matrice_della_radice(&a));
     let mut elementi = elementi(testo, &scena.items, base);
+    let (campioni_del_file, usi) = campioni::leggi(testo, &scena.items);
     let (copia_testo, _) = copia_per_l_import(testo, &mut elementi, &scena.items);
 
     let documento = if elementi.is_empty() && scena.items.len() <= 1 {
@@ -169,6 +173,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
     }
     let mut mappa = Mappa::nuova(elementi, &mut documento);
     mappa.ricette = ricette;
+    campioni::nel_motore(&campioni_del_file, &usi, &mappa, &mut documento);
     perdite::classifica(&mut perdite, testo, &scena.items, &mappa);
     Ok(Copia {
         revisione,
@@ -177,6 +182,7 @@ pub(crate) fn importa(testo: &str, revisione: u64) -> Result<Copia, ErroreApertu
         mappa,
         perdite: perdite.in_elenco(),
         radice: base,
+        campioni: campioni_del_file,
     })
 }
 
@@ -412,6 +418,7 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
                 nascosto: e.hidden,
                 nodo: None,
                 motivo,
+                testo: (e.tag == "text").then(|| info_testo(testo, e)),
             });
         }
         visti.insert(
@@ -424,6 +431,34 @@ fn elementi(testo: &str, items: &[Item], base: Affine) -> Vec<Elemento> {
         );
     }
     fuori
+}
+
+/// Le righe di un `<text>` e gli attributi dei suoi `<tspan>`.
+fn info_testo(testo: &str, e: &fub_scene::ElementItem) -> crate::mappa::InfoTesto {
+    let righe = e.lines.clone().unwrap_or_default();
+    let corpo = testo.get(e.span.bytes[0]..e.span.bytes[1]).unwrap_or("");
+    let mut attributi_delle_righe = std::collections::BTreeSet::new();
+    let mut tspan = 0usize;
+    let mut da = 0;
+    while let Some(i) = corpo[da..].find("<tspan") {
+        let inizio = da + i;
+        da = inizio + "<tspan".len();
+        if !corpo[da..].starts_with(|c: char| c.is_ascii_whitespace() || c == '>' || c == '/') {
+            continue;
+        }
+        tspan += 1;
+        for a in attributi(corpo, inizio).map(|(_, a)| a).unwrap_or_default() {
+            if !matches!(a.nome.as_str(), "x" | "dy" | "fub:join") {
+                attributi_delle_righe.insert(a.nome);
+            }
+        }
+    }
+    crate::mappa::InfoTesto {
+        di_punto: e.wrap.is_none() && e.text_path.is_none() && e.along.is_none(),
+        pezzi: tspan > righe.len(),
+        righe,
+        attributi_delle_righe,
+    }
 }
 
 /// La copia per l'import: id sintetici, etichette tolte, livelli marcati.

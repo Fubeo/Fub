@@ -42,6 +42,29 @@ pub fn disegni() -> Arc<Disegni> {
     Disegni::nuovi(servizi)
 }
 
+/// Un motore del disegno con le facce di Inter che Fub porta: i colpi sui
+/// testi vogliono le lettere disposte.
+#[allow(dead_code)]
+pub fn disegni_con_inter() -> Arc<Disegni> {
+    let servizi = Servizi::nuovi(Config {
+        fili: Some(2),
+        tetto: Tetto::fisso(256 * 1024 * 1024),
+    });
+    let facce: [&'static [u8]; 2] = [
+        include_bytes!("../../../fub-features/fonts/inter-400.ttf"),
+        include_bytes!("../../../fub-features/fonts/inter-700.ttf"),
+    ];
+    let generiche = Generiche {
+        serif: "Inter".into(),
+        sans: "Inter".into(),
+        mono: "Inter".into(),
+    };
+    servizi
+        .fornisci_caratteri(Caratteri::nuovi(facce, generiche))
+        .unwrap_or_else(|_| panic!("i caratteri si danno una volta sola"));
+    Disegni::nuovi(servizi)
+}
+
 /// Apre `testo` su un motore nuovo.
 pub fn apri(testo: &str) -> (Disegno, fub_abi::DrawingOpen) {
     Disegno::apri_con(&disegni(), testo).unwrap_or_else(|e| panic!("il disegno non si apre: {e}"))
@@ -150,6 +173,23 @@ fn canonicalizza(ops: &mut Value) {
                         nuovi.push(id.to_string());
                     }
                 }
+                // I figli di un elemento nuovo (i campioni nelle `defs` nuove)
+                // portano anche loro id nuovi.
+                if o.get("op").and_then(Value::as_str) == Some("add") {
+                    fn figli(e: &Value, nuovi: &mut Vec<String>) {
+                        for f in e["children"].as_array().into_iter().flatten() {
+                            if let Some(id) = f["attrs"]["id"].as_str() {
+                                if !nuovi.iter().any(|n| n == id) {
+                                    nuovi.push(id.to_string());
+                                }
+                            }
+                            figli(f, nuovi);
+                        }
+                    }
+                    if let Some(e) = o.get("elem") {
+                        figli(e, nuovi);
+                    }
+                }
                 // Un gruppo che il motore scrive come XML (`raw`) porta i suoi id
                 // nel testo: anche quelli sono id nuovi, e casuali a ogni prova.
                 if let Some(xml) = o.get("raw").and_then(Value::as_str) {
@@ -175,6 +215,11 @@ fn canonicalizza(ops: &mut Value) {
             Value::String(s) => {
                 if let Some(n) = mappa.get(s.as_str()) {
                     *s = n.clone();
+                } else if s.starts_with("url(#") && !s.contains('<') {
+                    // Un colore legato a un campione: `url(#id) #hex`.
+                    for (vecchio, nuovo) in mappa {
+                        *s = s.replace(&format!("url(#{vecchio})"), &format!("url(#{nuovo})"));
+                    }
                 } else if s.contains('<') {
                     // XML: l'attributo `id="…"`, il riferimento `url(#…)` o
                     // `href="#…"`, e `for="…"` della ricetta (il metadato che dice
