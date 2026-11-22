@@ -943,9 +943,31 @@ function conCampioni(text: string, count: number): string {
   return text.replace(/<defs\b[^>]*[^/]>/, (open) => `${open}${campioni}`);
 }
 
+// `?elabora=1` (K6 T12, giro 5, Elaborazione tracciati): il disegno dei connettori con
+// due forme sovrapposte in fondo al primo livello, un rettangolo dietro e un cerchio
+// davanti, nel vuoto in basso a destra. Le risposte di Unione e Meno davanti
+// (`disegno-famiglie/tracciati.json`) le tolgono e mettono il tracciato al posto del
+// cerchio, com'è il motore vero (`crates/fub-disegno/tests/famiglie/tracciati.json`).
+const ELABORA_PARAM = params.get("elabora");
+if (ELABORA_PARAM !== null && ELABORA_PARAM !== "1") throw new RangeError("elabora must be 1");
+
+/// Il testo del disegno con le due forme sovrapposte alla fine del primo livello.
+function conSovrapposte(text: string): string {
+  const forme =
+    `    <rect id="o0000001a" fub:name="Dietro" x="620" y="320" width="160" height="100" fill="#e9d8fd"/>\n` +
+    `    <ellipse id="o0000001b" fub:name="Davanti" cx="780" cy="420" rx="60" ry="60" fill="#fce7f3" stroke="#1a202c" stroke-width="2"/>\n`;
+  return text.replace(/\n  <\/g>\n<\/svg>/, (fine) => `\n${forme.trimEnd()}${fine}`);
+}
+
+/// Il testo del disegno dei connettori con le aggiunte delle query.
+function testoDeiConnettori(text: string): string {
+  const coi = CAMPIONI_PARAM === null ? text : conCampioni(text, Number(CAMPIONI_PARAM));
+  return ELABORA_PARAM === "1" ? conSovrapposte(coi) : coi;
+}
+
 /// Il disegno che il banco apre dall'albero, se ne ha uno.
 const DRAWING = CONNECTORS !== null
-  ? { doc: CONNECTORS_DOC, text: CAMPIONI_PARAM === null ? CONNECTORS.text : conCampioni(CONNECTORS.text, Number(CAMPIONI_PARAM)) }
+  ? { doc: CONNECTORS_DOC, text: testoDeiConnettori(CONNECTORS.text) }
   : LARGE !== null
     ? { doc: LARGE_DOC, text: LARGE.text }
     : null;
@@ -1073,7 +1095,8 @@ function benchWindowOutcome(request: DrawingCommandRequest): DrawingOutcome {
 /// Il banco non sa misurare il carattere: il cursore sta dopo l'ultima lettera a mezzo corpo per
 /// lettera, abbastanza per guardare la casella che si scrive.
 let benchTypeBox: { x: number; y: number; righe: string[] } | null = null;
-const BENCH_TYPE_SIZE = 24;
+/// Il corpo e il carattere di un testo nuovo, come il ponte del motore vero (`TEXT_SIZE`, `TEXT_FAMILY`).
+const BENCH_TYPE_SIZE = 32;
 
 /// L'esito di un gesto del Testo del motore del banco: il clic apre la casella, i tasti e il testo
 /// la riempiono, e finché è aperta l'anteprima mostra le righe e il cursore. La conferma scrive il
@@ -1096,7 +1119,7 @@ function benchTypeOutcome(gesture: DrawingGesture, outcome: DrawingOutcome): Dra
   const passo = BENCH_TYPE_SIZE * 1.2;
   const shape = {
     tag: "text",
-    attrs: { x: String(box.x), y: String(box.y), "font-family": "Source Sans 3, sans-serif", "font-size": String(BENCH_TYPE_SIZE), fill: "#1a1a1a" },
+    attrs: { x: String(box.x), y: String(box.y), "font-family": "Inter, sans-serif", "font-size": String(BENCH_TYPE_SIZE), fill: "#1a1a1a" },
     children: box.righe.map((riga, at) => ({
       tag: "tspan",
       attrs: { x: String(box.x), ...(at === 0 ? {} : { dy: String(passo) }) },
@@ -1143,6 +1166,57 @@ function benchDrawingOutcome(gesture: DrawingGesture, text: string): DrawingOutc
   };
 }
 
+/// I livelli di Fub del testo `testo` come li legge `document.inspect` nel motore vero (K6 T15, giro 4): il
+/// `name` è l'id della scena, il nome a parole resta in `fub:layer`; il numero è la posizione nel testo, così
+/// resta lo stesso fra una lettura e la successiva. Occhio e lucchetto vengono dagli attributi.
+function benchLivelli(testo: string): { id: number; name: string; kind: "Layer"; visible: boolean; locked: boolean; children: [] }[] {
+  return [...testo.matchAll(/<g\s([^>]*\bfub:layer="[^"]*"[^>]*)>/g)].flatMap((trovato, indice) => {
+    const attributi = trovato[1] ?? "";
+    const id = /\bid="([^"]+)"/.exec(attributi)?.[1];
+    if (id === undefined) return [];
+    const visible = !/\bdisplay="none"/.test(attributi);
+    const locked = /\bfub:locked="true"/.test(attributi);
+    return [{ id: indice + 1, name: id, kind: "Layer" as const, visible, locked, children: [] as [] }];
+  });
+}
+
+/// I comandi della famiglia `livelli` sul disegno del banco (K6 T15, giro 4), con la regola del motore vero
+/// (`crates/fub-disegno/src/famiglie/livelli.rs`): un livello bloccato non cambia nome e non si elimina, occhio
+/// e lucchetto sì; un livello nuovo va in cima. `null` per gli altri comandi.
+function benchLivelliOutcome(request: DrawingCommandRequest, testo: string): DrawingOutcome | null {
+  const esito = (extra: Partial<DrawingOutcome>): DrawingOutcome => ({
+    revision: request.revision, preview: null, ops: null, selection: request.selection, losses: [], refused: null, frame: null, ...extra,
+  });
+  const livelli = benchLivelli(testo);
+  const valore = (request.value ?? {}) as { ids?: number[]; name?: string; visible?: boolean; locked?: boolean };
+  const scelto = livelli.find((livello) => livello.id === valore.ids?.[0]);
+  switch (request.id) {
+    case "disegno.document.inspect":
+      return esito({ reading: { layers: [...livelli].reverse() } });
+    case "disegno.layer.new": {
+      // Un id di livello come quelli della scena (`l` e otto cifre o lettere).
+      const id = `lz${String(++benchDrawingIds).padStart(7, "0")}`;
+      const elem = { tag: "g", attrs: { id, "fub:layer": valore.name ?? "Livello" }, children: [] };
+      return esito({ ops: JSON.stringify([{ op: "add", parent: "#root", pos: { last: true }, elem }]) });
+    }
+    case "disegno.layer.setProps": {
+      if (scelto === undefined) return esito({ refused: "empty" });
+      if (valore.name !== undefined && scelto.locked) return esito({ refused: "locked" });
+      const attrs: Record<string, string | null> = {};
+      if (valore.name !== undefined) attrs["fub:layer"] = valore.name;
+      if (valore.visible !== undefined) attrs.display = valore.visible ? null : "none";
+      if (valore.locked !== undefined) attrs["fub:locked"] = valore.locked ? "true" : null;
+      return esito({ ops: JSON.stringify([{ op: "set", id: scelto.name, attrs }]) });
+    }
+    case "disegno.layer.delete":
+      if (scelto === undefined) return esito({ refused: "empty" });
+      if (scelto.locked) return esito({ refused: "locked" });
+      return esito({ ops: JSON.stringify([{ op: "remove", target: scelto.name }]) });
+    default:
+      return null;
+  }
+}
+
 /// Il motore del disegno del banco, se la query ne chiede uno.
 function benchDrawingEngine(): DrawingFake | undefined {
   if (DRAWING_ENGINE_PARAM === "spento") return { spento: () => true };
@@ -1181,8 +1255,9 @@ function benchDrawingEngine(): DrawingFake | undefined {
     // Il comando delle scene della finestra ha la sua risposta; gli altri
     // comandi del Disegno completo hanno quelle di `disegno-famiglie/`, e
     // `unserved` un comando che non ne ha una.
-    comando: (request) =>
-      benchStatoCoiPunti(request) ?? (request.id === BENCH_WINDOW_COMMAND
+    // I livelli (K6 T15, giro 4) leggono e cambiano la copia del disegno, come il motore vero.
+    comando: (request, copia) =>
+      benchStatoCoiPunti(request) ?? benchLivelliOutcome(request, copia.text) ?? (request.id === BENCH_WINDOW_COMMAND
         ? benchWindowOutcome(request)
         : MOTORE_PARAM !== null && request.id.startsWith("disegno.prefs.")
           ? benchPrefsOutcome(request)

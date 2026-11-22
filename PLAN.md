@@ -2331,8 +2331,12 @@ dello strumento, niente IPC nuovo); `eseguiPerId` rende una Promise; il
 banco risponde ai comandi delle fixture con `?comandi=risposti`. Restano per
 dopo la base: raggio dell'angolo, la casella di
 Converti che non sa il tipo del punto, le foto di riferimento delle 4 scene
-nuove (dal runner). Giro 5 (Elaborazione tracciati: le dieci operazioni,
-il menu e la sezione `pathfinder` in Design) in corso.
+nuove (dal runner). Giro 5 unito in 50601fdef: Elaborazione tracciati
+(le dieci operazioni senza finestra, in un passo, nel menu e nella sezione
+`pathfinder` di Design); rifiuta meno di due oggetti, bloccati, immagini,
+testi senza lettere disegnate e risultati vuoti; il risultato è un gruppo
+nuovo (`g`). Giro 6 (icone di Elaborazione tracciati, annuncio di famiglia
+non pronta, carattere di serie del testo) in corso.
 Aspetta: niente
 
 ## T13 · Le forme e le trasformazioni
@@ -2598,7 +2602,18 @@ bloccato) e `layer.setProps` (nome fino a 80 caratteri, occhio, lucchetto)
 nella famiglia `livelli`, finestre scritte a mano, colore `unsupported`; il
 nome si legge da `fub:layer` (il motore usa l'id); il livello implicito non
 si rinomina né si elimina (`unmapped`); sezione «I livelli» in
-`docs/architecture/disegno-completo.md`.
+`docs/architecture/disegno-completo.md`. Giro 4 unito in e33ee766c: la
+scheda Livelli del Completo è l'albero nativo (filtro, miniature,
+trascinamento, tastiera restano), e occhio, lucchetto, nome, livello nuovo
+ed elimina passano dal motore con gli id di `document.inspect`
+(`completo/livelli-porta.ts`); senza motore l'editor scrive da sé le
+stesse operazioni; il trascinamento resta nativo (`node.move` non è
+nell'indice del motore); 5000 livelli: 52 ms a costruire, 9 ms ad
+aggiornare. La prima scheda (lista piatta, ramo `feat/k6-t15-livelli`) non
+è entrata (DECISIONS 2026-11-22). Rifinitura dell'albero unita: la riga
+di un livello mostra solo il nome, il filtro è alto quanto i campi del kit,
+il livello corrente ha un puntino (a voce «corrente»). Giro 5 (Contorno e
+Sfumatura) in corso.
 Aspetta: niente
 
 ## T16 · Il testo

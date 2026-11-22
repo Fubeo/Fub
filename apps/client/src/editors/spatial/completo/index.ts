@@ -13,7 +13,7 @@ import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, statoComandi, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
+import { menuComando, menuNonCaricato, nomeVoce, statoComandi, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
 import type { CampoFinestra, ModuloFinestra } from "../motore/finestre";
 import type { DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -23,6 +23,7 @@ export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 // La colonna (K6 T8): le caselle e il cassetto, con il suo pezzo col `import()`.
 import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, type GruppoLayout } from "./colonna";
 import { registraAllinea } from "./allinea";
+import { registraElaborazione } from "./elaborazione";
 import { registraTrasforma } from "./trasforma-sezione";
 import { registraColore, type LatoAttivo } from "./colore-sezione";
 import { registraCampioni } from "./campioni-sezione";
@@ -42,6 +43,8 @@ import { COLONNA_IT } from "../strings/completo";
 import { applicaEsito, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
 // Gli appunti del motore (K6 T11): copia, taglia e incolla passano dal motore.
 import { creaAppuntiCompleto } from "./appunti";
+import { creaPortaLivelli, type PortaLivelli } from "./livelli-porta";
+export type { EsitoLivello, PortaLivelli, RichiestaLivello } from "./livelli-porta";
 import { registraAppuntiCompleto } from "../tools/clipboard";
 import { montaTasti } from "./montaggio-tasti";
 import { seguiTastiUtente } from "./segui-tasti";
@@ -63,6 +66,9 @@ export interface Completo {
   /// Le sezioni dell'ispettore che le famiglie registrano (T10); il pannello
   /// Risorse e le sezioni del Design le leggono di qui.
   readonly sezioni: Sezioni;
+  /// I comandi di livello dell'albero nativo che passano dal motore (K6 T15, giro 4:
+  /// `livelli-porta.ts`); `null` senza motore o senza editor.
+  readonly livelli: PortaLivelli | null;
   /// Il disegno si chiude: gli esiti in volo si buttano.
   chiudi(): void;
   /// Applica lo spazio `space` del Completo (un preset, o `full` per i dati di
@@ -320,7 +326,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         carica.stato(voce.famiglia).kind === "errore" ? await carica.riprova(voce.famiglia) : await carica.famiglia(voce.famiglia);
       if (chiuso) return;
       if (stato.kind !== "pronta") {
-        dipendenze.annuncia(t("draw.allinea.nonPronto"));
+        // Il nome della voce, non della sezione: lo stesso percorso serve Allinea,
+        // Elaborazione tracciati e Trasforma, ognuna con la sua famiglia.
+        const chiave = stato.kind === "errore" && stato.perche === "no-memory" ? "draw.comando.nonPronto.memoria" : "draw.comando.nonPronto";
+        dipendenze.annuncia(t(chiave, { comando: nomeVoce(voce) }));
         return;
       }
       const fisso = (voce.chiamata as { readonly valore?: unknown }).valore;
@@ -333,6 +342,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // La sezione «Allinea» (T13, giro 2): dall'indice, senza caricare la famiglia `trasforma`,
   // che parte solo al clic di un suo comando.
   registraAllinea(sezioni, eseguiPerId);
+  // La sezione «Elaborazione tracciati» (K6 T12, giro 5): le dieci voci dall'indice, senza
+  // finestra; la famiglia `tracciati` parte al primo clic.
+  registraElaborazione(sezioni, (id) => void eseguiPerId(id, {}, { senzaFinestra: true }));
   // La sezione «Trasforma» (K6 T13, giro 3): posizione, misura, rotazione e inclinazione.
   registraTrasforma(sezioni, eseguiPerId);
   // La sezione «Colore» (K6 T14, giro 1): riempimento e contorno, scambia, nessuno e di serie.
@@ -527,6 +539,11 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     indice,
     carica,
     sezioni,
+    // I comandi di livello dell'albero nativo (K6 T15, giro 4): con un editor e un motore.
+    livelli:
+      ctx.motore === null || opzioni.tasti === undefined
+        ? null
+        : creaPortaLivelli({ motore: ctx.motore, carica, vita: ctx.life, leggi: dipendenze.leggi }),
     clicStrumento(strumento, punto) {
       if (chiuso) return;
       const comando = COMANDO_DEL_CLIC[strumento];
