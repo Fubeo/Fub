@@ -2329,9 +2329,10 @@ ancoraggio» in Design (id `anchor`, come il prototipo), spenta senza punti,
 Converti con un solo comando e poi la rilettura dei punti (dallo stato
 dello strumento, niente IPC nuovo); `eseguiPerId` rende una Promise; il
 banco risponde ai comandi delle fixture con `?comandi=risposti`. Restano per
-dopo la base: raggio dell'angolo, Elaborazione tracciati, la casella di
+dopo la base: raggio dell'angolo, la casella di
 Converti che non sa il tipo del punto, le foto di riferimento delle 4 scene
-nuove (dal runner).
+nuove (dal runner). Giro 5 (Elaborazione tracciati: le dieci operazioni,
+il menu e la sezione `pathfinder` in Design) in corso.
 Aspetta: niente
 
 ## T13 · Le forme e le trasformazioni
@@ -2491,7 +2492,14 @@ serie; il lato attivo lo tiene il client; nel Completo il colore di
 Riempimento e Contorno del Semplice si nasconde), le dieci voci di Modifica
 › Modifica colori con le finestre Satura e Regola con anteprima (in
 `FINESTRE_SCRITTE`); le scene `disegno-fam-colore` sono Design › Colore,
-non Risorse › Campioni. Mancano: Risorse › Campioni e Temi, Guida dei
+non Risorse › Campioni. Giro 2 unito in b0278075c: Risorse › Campioni
+(`draw-resources-swatches`), i campioni nel motore (`campioni.rs`: un
+campione è un `linearGradient fub:role="swatch"` a una fermata, sempre
+globale; formato non esteso), griglia, scelta, «dai al lato attivo», le
+finestre Nuovo campione e Opzioni del campione, «Aggiungi i colori usati»,
+«Togli i non usati» (contato nel client), 2000 campioni che scorrono; con
+un testo scelto il Contorno è «Nessuno» spento col perché (Fub non dà un
+contorno ai testi). Mancano: gruppi, tinte piatte, Temi, Guida dei
 colori, Ricolora, contagocce e sfumatura, sfumature libere, profili e
 librerie.
 Aspetta: niente
@@ -2584,7 +2592,13 @@ l'oggetto sotto il punto (era il banco, non il client né il motore: scene
 › Trasparenza con opacità e metodo di fusione dalla vista (dato `blend`
 nella vista del pannello), «Aspetto» del Semplice nascosto nel Completo.
 Mancano: Aspetto, Contorno, maschere d'opacità, Sfumatura, Stili grafici,
-la scheda Livelli (giro 3 in corso).
+la scheda Livelli (giro 3 in corso). Giro 3, parte del motore, unita in
+e96cfaa16: `layer.new` (in cima, nome «Livello N» libero, nascosto e
+bloccato) e `layer.setProps` (nome fino a 80 caratteri, occhio, lucchetto)
+nella famiglia `livelli`, finestre scritte a mano, colore `unsupported`; il
+nome si legge da `fub:layer` (il motore usa l'id); il livello implicito non
+si rinomina né si elimina (`unmapped`); sezione «I livelli» in
+`docs/architecture/disegno-completo.md`.
 Aspetta: niente
 
 ## T16 · Il testo
@@ -2662,7 +2676,17 @@ Casi limite:
   con il suo errore.
 Fatto quando: il modello.
 Prova: scripts/check.sh --rapido; cargo test -p fub-disegno --test famiglie; npx vitest run src/editors/spatial/completo/famiglie/testo
-Stato: [ ] da fare
+Stato: [~] in corso (2026-11-22). Giro 1 unito in e91208f54: lo strumento
+`type` (testo di punto) dal ponte di T4, con tasti, IME, Esc, offset UTF-8
+tradotti e fine riga com'erano (`motore/scrittura.ts`); Design › Carattere
+(famiglia, stile, corpo, spaziatura) e Paragrafo (allineamento a sinistra,
+al centro, a destra), un comando per cambio (`text.setRangeStyle`,
+`text.setStyle`), senza i doppioni del Semplice; regola `peso_e_corsivo`
+dichiarata in fub-abi. Interlinea, crenatura, rientri e giustificato sono
+spenti: il motore li rifiuta (`unsupported`). Aperto: il carattere di
+serie del motore (Source Sans 3, 12) non è quello di Fub (Inter). Mancano:
+testo d'area, su tracciato e verticale, OpenType, glifi, stili, ≡ › Testo,
+caratteri mancanti, cerca e sostituisci.
 Aspetta: niente
 
 ## T17 · I pennelli, le deformazioni e la pulizia
