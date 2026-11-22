@@ -130,6 +130,21 @@ punti con `anchors` nel `value` e dopo l'esito rilegge lo stato. Gli
 strumenti e i comandi dei tracciati rifiutano l'inchiostro di Fub
 (`unmapped`) e la carta. Il prodotto: [penne](../product/drawing-pen.md#la-penna-di-bézier-disegno-completo).
 
+## Il Contagocce (T14, giro 6)
+
+Lo strumento `eyedropper` (famiglia `colore`) copia sulla selezione riempimento,
+contorno e spessore dell'oggetto sotto il primo clic: il motore fa il suo
+`appearance.copyFrom` con la sorgente che sceglie lui. Il rifiuto sta prima del
+motore, in `crates/fub-disegno/src/famiglie/colore.rs`
+(`rifiuto_del_contagocce`): un bersaglio bloccato o non mappato, un tratto
+dell'Inchiostro di Fub come bersaglio, e un'immagine come sorgente si rifiutano
+(`locked`, `unmapped`, `unsupported`); una sorgente bloccata o un tratto
+dell'Inchiostro si leggono senza cambiarli. Senza selezione il clic cambia i
+valori predefiniti del motore (riempimento e contorno), non gli oggetti. Le sue
+opzioni sono `eyedropper.setOptions`, una preferenza del motore che sta in
+`draw.motore`. Il comando `appearance.copyFrom` con `source` resta «da fare»
+(T15, famiglia `aspetto`): la sorgente è un id del motore, che Fub non traduce.
+
 ## I livelli
 
 Nel motore un livello di Fub si chiama col suo id, perché la mappa lega per
@@ -361,6 +376,10 @@ nell'impostazione di macchina `draw.motore` (`crates/fub-features/src/draw.rs`,
   sovrascrive. In tutti e due i casi `prefs.set` e `prefs.reset` si rifiutano
   con `conflict` (`host.drawing.prefs_newer`, `host.drawing.prefs_broken`)
   prima del motore, finché l'utente non azzera `draw.motore`;
+  `gradient.presets.save` e `gradient.presets.delete` invece tornano con un
+  rifiuto nell'esito (`unsupported`, il perché in `reading`), perché vengono
+  dalla sessione del disegno aperto, che un errore fermerebbe; la sezione
+  Sfumatura lo dice con la frase del caso;
 - **le quattro cartelle** (`fontsFolder`, `pluginsFolder`, `recoveryFolder`,
   `templatesFolder`: `preferenze::CARTELLE`) non si leggono, non si scrivono e
   non si mostrano: `prefs.get` e `prefs.list` le tolgono, e un `prefs.set` che
@@ -376,6 +395,18 @@ motore passato per il glossario del disegno) in
 `settings-motore.generated.json`, con la versione di `draw.motore`. Un disegno
 già aperto prende le preferenze cambiate da un altro disegno solo quando si
 riapre.
+
+Le sfumature preimpostate della sezione Sfumatura stanno qui: le 55 del motore
+sono sue, e quelle che l'utente salva sono la chiave `gradientPresets` delle
+preferenze, quindi `draw.motore`, per tutti i disegni e fuori dal file SVG.
+`gradient.presets.list`, `gradient.presets.save` e `gradient.presets.delete`
+(famiglia `aspetto`) le leggono e le cambiano senza toccare il disegno né la
+cronologia; `gradient.presets.apply` è un cambio del disegno come gli altri,
+con un passo di Annulla. Il client
+(`apps/client/src/editors/spatial/completo/sfumature-preimpostate.ts`)
+controlla il nome prima del motore, che rifiuta come `bad_args` un nome vuoto,
+già preso o di una preimpostata sua, e mostra i nomi del motore nella lingua
+dell'interfaccia (`sfumature-nomi.ts`).
 
 ## Le due strade
 
