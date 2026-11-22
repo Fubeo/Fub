@@ -2234,8 +2234,12 @@ Duplica) e le letture interne, sedici righe «fatto».
 Giro E unito in b14f18530: ≡ › Visualizza (griglia, aggancio, contorno,
 righelli di bordo, rotazione) e il navigatore nella banda; le altre voci di
 Visualizza restano «da fare» con la nota (aspettano T19, T27 o una finestra).
-Mancano: gruppo, blocca, nascondi e `select.reselect`, che toccano la
-differenza (un giro Opus, in corso). La posizione X/Y del punto si legge
+Giro G unito in 44d79e352: Raggruppa, Blocca, Nascondi e le varianti
+«grafica non selezionata», Sblocca tutto e Mostra tutto (questi due col
+comando di Fub `unflagAll`: il motore toccava anche livelli e gruppi
+bloccati), Visualizza in tre file. Restano «da fare»: Blocca/Nascondi
+soprastante e altri livelli e `object.sendToCurrentLayer` (aspettano T15),
+`select.reselect` (servirebbe uno stato nuovo nel contratto). La posizione X/Y del punto si legge
 (T12) ma non si sposta ancora (`path.moveAnchor`). Selezione, Mano e Zoom del motore si chiamano
 «… (Completo)» per non avere due nomi uguali nella tendina.
 Aspetta: niente
@@ -2373,7 +2377,19 @@ Casi limite:
 - la deformazione con i perni annullata a metà: niente resta.
 Fatto quando: il modello.
 Prova: scripts/check.sh --rapido; cargo test -p fub-disegno --test famiglie; npx vitest run src/editors/spatial/completo/famiglie/forme src/editors/spatial/completo/famiglie/trasforma
-Stato: [ ] da fare
+Stato: [~] in corso (2026-11-22). Giri 1 e 2 uniti in c5a06fc9d: le
+quattordici forme nella colonna, il clic senza trascinare apre la finestra
+delle misure (otto forme; il Rettangolo arrotondato no, `shape.rectangle`
+non porta il raggio), la sezione «Allinea» in Design costruita dall'indice
+(selezione o tavola; la famiglia si carica al primo clic), i nomi corti.
+Il riflesso (`flare`) e le griglie aspettano T27; `select.key` aspetta T15.
+La sezione Allinea non è nel prototipo: da disegnare in PLAN-ui (resta
+solo nell'app finché il pianificatore non la disegna). Mancano: i valori
+di partenza delle finestre delle forme (oggi 0, OK acceso), il messaggio
+dell'oggetto bloccato, il gruppo a icone di allineamento doppio nel
+Completo, la sezione «Trasforma», le finestre Sposta/Ruota/Rifletti/
+Scala/Inclina, «Elaborazione tracciati», costruttore di forme, perni e
+strumento forma.
 Aspetta: niente
 
 ## T14 · Il colore

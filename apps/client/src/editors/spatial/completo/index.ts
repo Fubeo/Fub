@@ -9,6 +9,7 @@
 // `apri` porta l'indice e prepara il nucleo, e basta.
 
 import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricatore } from "./carica";
+import type { Etichette } from "./opzioni";
 import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
 import { creaSezioni, type Sezioni } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
@@ -22,6 +23,8 @@ import { applicaSpazio, presetDi, type EffettiSpazio } from "./spazi";
 export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 // La colonna (K6 T8): le caselle e il cassetto, con il suo pezzo col `import()`.
 import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, type GruppoLayout } from "./colonna";
+import { registraAllinea } from "./allinea";
+import { registraTrasforma, type ValoreTrasforma } from "./trasforma-sezione";
 import type { Teardown } from "../../../ui/lifetime";
 import { languageCurrent } from "../../../i18n/strings";
 import type { ToolSpec } from "../tools/registry";
@@ -172,6 +175,9 @@ export interface OpzioniTastiCompleto extends AzioniEsito {
   /// (`segui-tasti.ts`), e un cambio vale subito.
   readonly modifiche?: () => ModificheTasti;
   readonly piattaforma?: Piattaforma;
+  /// I comandi del motore che l'editor fa con la regola di Fub
+  /// (`DipendenzeComando.diFub`).
+  readonly diFub?: (id: string) => boolean;
 }
 
 /// La piattaforma per i tasti: Cmd su macOS, altrove Ctrl (come la shell). Senza
@@ -230,6 +236,8 @@ interface CampoSchema {
   readonly valori?: readonly string[];
   /// Il minimo di un numero (T13, giro 2): sotto, OK resta spento.
   readonly minimo?: number;
+  /// Il massimo di un numero (T13, giro 3): sopra, OK resta spento (la scala).
+  readonly massimo?: number;
   /// Il valore di partenza che il motore dà al campo (`sides=6`).
   readonly predefinito?: string | number | boolean;
 }
@@ -239,10 +247,23 @@ interface SchemaFamiglia {
   readonly finestre: readonly { readonly id: string; readonly campi: readonly CampoSchema[] }[];
 }
 
+/// La parola della famiglia per `chiave` nella lingua di adesso, o `predefinito` se non c'è.
+function parolaDi(testi: Etichette | null, chiave: string, inglese: boolean, predefinito: string): string {
+  const parola = testi?.[chiave];
+  return parola === undefined ? predefinito : inglese ? parola.en : parola.it;
+}
+
 /// Un campo dello schema come lo legge la finestra di T6. I tipi che la
 /// finestra non conosce (`cella`, `json`) si leggono come testo.
 function campoDi(campo: CampoSchema): CampoFinestra {
-  if (campo.tipo === "numero") return campo.minimo === undefined ? { nome: campo.nome, tipo: "numero" } : { nome: campo.nome, tipo: "numero", min: campo.minimo };
+  if (campo.tipo === "numero") {
+    return {
+      nome: campo.nome,
+      tipo: "numero",
+      ...(campo.minimo === undefined ? {} : { min: campo.minimo }),
+      ...(campo.massimo === undefined ? {} : { max: campo.massimo }),
+    };
+  }
   if (campo.tipo === "scelta") return { nome: campo.nome, tipo: "scelta", valori: campo.valori ?? [] };
   if (campo.tipo === "sino") return { nome: campo.nome, tipo: "sino" };
   return { nome: campo.nome, tipo: "testo", facoltativo: campo.facoltativo === true };
@@ -289,18 +310,34 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     fileProprie.set(strumento, costruisci);
   };
   // Un comando dell'indice con altri valori fissi, dal percorso unico (`eseguiVoce`): la
-  // sezione «Allinea» lo usa per i suoi pulsanti. Senza indice, o chiuso il Completo, non parte.
-  const eseguiPerId = (id: string, valori: Readonly<Record<string, string>> = {}): void => {
+  // sezione «Allinea» lo usa per i suoi pulsanti. Il primo clic porta la famiglia della voce
+  // (chunk e preparazione), come la finestra di un comando; dopo un errore il clic la riprova.
+  // Il comando parte solo da una famiglia pronta. Chiuso il Completo, non parte.
+  const eseguiPerId = (id: string, valori: Readonly<Record<string, ValoreTrasforma>> = {}, opzioni: { readonly senzaFinestra?: boolean } = {}): void => {
     if (chiuso) return;
-    void indiceVero().then((pronto) => {
+    void indice().then(async (pronto) => {
       if (chiuso) return;
       const voce = pronto.voci.find((one) => one.id === id);
       if (voce === undefined || !("comando" in voce.chiamata)) return;
+      const stato =
+        carica.stato(voce.famiglia).kind === "errore" ? await carica.riprova(voce.famiglia) : await carica.famiglia(voce.famiglia);
+      if (chiuso) return;
+      if (stato.kind !== "pronta") {
+        dipendenze.annuncia(t("draw.allinea.nonPronto"));
+        return;
+      }
       const fisso = (voce.chiamata as { readonly valore?: unknown }).valore;
       const base = typeof fisso === "object" && fisso !== null ? fisso : {};
-      eseguiVoce({ ...voce, chiamata: { comando: voce.chiamata.comando, valore: { ...base, ...valori } } }, dipendenze);
+      // Una sezione che manda il comando lo manda senza la finestra della voce (la rotazione, K6 T13 giro 3).
+      const senza = opzioni.senzaFinestra === true ? { ...voce, finestra: false } : voce;
+      eseguiVoce({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: { ...base, ...valori } } }, dipendenze);
     });
   };
+  // La sezione «Allinea» (T13, giro 2): dall'indice, senza caricare la famiglia `trasforma`,
+  // che parte solo al clic di un suo comando.
+  registraAllinea(sezioni, eseguiPerId);
+  // La sezione «Trasforma» (K6 T13, giro 3): posizione, misura, rotazione e inclinazione.
+  registraTrasforma(sezioni, eseguiPerId);
   const carica = caricatore({ ctx: { ...ctx, sezioni, registraFila, esegui: eseguiPerId }, moduli: opzioni.moduli, prepara: opzioni.prepara });
   // La finestra di un comando con parametri (T6): il modulo dello schema della sua
   // famiglia. `null` se la famiglia non ha la finestra di quel comando.
@@ -323,7 +360,29 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       }),
     );
     const iniziali = Object.fromEntries(Object.entries(schema.predefiniti).filter(([nome]) => campi.some((campo) => campo.nome === nome)));
-    return { modulo: { campi }, campi: etichette, iniziali };
+    // Le scelte, le unità e il verbo del pulsante vengono dalle parole della famiglia (T13, giro 3).
+    const scelte = Object.fromEntries(
+      campi.flatMap((campo) =>
+        "valori" in campo
+          ? [[campo.nome, Object.fromEntries(campo.valori.map((valore): [string, string] => [valore, parolaDi(testi, `scelta:${campo.nome}:${valore}`, inglese, valore)]))]]
+          : [],
+      ),
+    );
+    const unita = Object.fromEntries(
+      campi.flatMap((campo) => {
+        const parola = testi?.[`unita:${campo.nome}`];
+        return parola === undefined ? [] : [[campo.nome, inglese ? parola.en : parola.it]];
+      }),
+    );
+    const azione = testi?.[`azione:${voce.id}`];
+    return {
+      modulo: { campi },
+      campi: etichette,
+      iniziali,
+      scelte,
+      unita,
+      ...(azione === undefined ? {} : { azione: inglese ? azione.en : azione.it }),
+    };
   };
   // Il percorso unico di un comando del motore (`esegui.ts`): il menu ≡, Ctrl+/ e
   // i tasti lo usano con queste stesse dipendenze, costruite qui una volta sola.
@@ -338,6 +397,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     commit: opzioni.tasti?.commit ?? (() => false),
     seleziona: opzioni.tasti?.seleziona ?? (() => undefined),
     annuncia: opzioni.tasti?.annuncia ?? (() => undefined),
+    ...(opzioni.tasti?.diFub === undefined ? {} : { diFub: opzioni.tasti.diFub }),
   };
   // Gli appunti del motore (K6 T11): mentre il Completo è aperto, copiare e incollare
   // passano dal motore, e il Semplice li cede qui (`tools/clipboard.ts`). Senza
