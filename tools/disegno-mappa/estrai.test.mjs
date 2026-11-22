@@ -76,7 +76,11 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   // T15 giro 5 `stroke.set` (la sezione Contorno) e le quattro della sfumatura
   // (`paint.editGradient`, `paint.setGradientGeom`, `gradient.selectStop`, `paint.lastGradient`).
   // T13 le quattro `object.compoundShape.*`, `object.expandShape` e `pathfinder.repeat`.
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1194, fub: 114, escluso: 12, fatto: 231 });
+  // T12 giro 6 le tre maschere di ritaglio (`object.clippingMask.make`, `.release`, `.editContents`),
+  // `select.object.clippingMasks`, e le due finestre di Media (`path.average`, `path.averageJoin`).
+  // T14 contagocce (giro 6): `eyedropper` (strumento), `paint.sampleColor` e
+  // `eyedropper.setOptions` sono «fatto»; `appearance.copyFrom` resta «da fare» (T15).
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1185, fub: 114, escluso: 12, fatto: 240 });
 });
 
 // --- un motore finto ---------------------------------------------------------------

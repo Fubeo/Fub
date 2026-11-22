@@ -305,6 +305,7 @@ export const COMPLETO_IT = {
   "draw.completo.sotto.distorci": "Distorci",
   "draw.completo.sotto.guide": "Guide",
   "draw.completo.sotto.elaborazione": "Elaborazione tracciati",
+  "draw.completo.sotto.ritaglio": "Maschera di ritaglio",
 } as const;
 
 /// Chiave del catalogo del disegno: la stessa forma di `COMPLETO_IT`.
@@ -602,6 +603,7 @@ export const COMPLETO_EN: Record<CompletoKey, string> = {
   "draw.completo.sotto.distorci": "Distort",
   "draw.completo.sotto.guide": "Guides",
   "draw.completo.sotto.elaborazione": "Pathfinder",
+  "draw.completo.sotto.ritaglio": "Clipping Mask",
 };
 
 /// La scheda Risorse dell'ispettore (K6 T10): il suo titolo, i campioni del
@@ -720,6 +722,8 @@ export const COLONNA_IT = {
   "draw.engine.name.lineSegment": "Segmento linea",
   "draw.engine.name.arc": "Arco",
   "draw.engine.name.spiral": "Spirale",
+  // Il Contagocce (T14 giro 6), nella casella «colore».
+  "draw.engine.name.eyedropper": "Contagocce",
   // Gli strumenti di trasformazione (T13 giro 5): nella casella «modificare».
   "draw.engine.name.rotate": "Ruota",
   "draw.engine.name.reflect": "Rifletti",
@@ -777,6 +781,7 @@ export const COLONNA_EN: Record<keyof typeof COLONNA_IT, string> = {
   "draw.engine.name.lineSegment": "Line Segment",
   "draw.engine.name.arc": "Arc",
   "draw.engine.name.spiral": "Spiral",
+  "draw.engine.name.eyedropper": "Eyedropper",
   "draw.engine.name.rotate": "Rotate",
   "draw.engine.name.reflect": "Reflect",
   "draw.engine.name.scale": "Scale",

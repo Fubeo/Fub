@@ -2339,7 +2339,16 @@ nuovo (`g`). Giro 6 unito in 66855e852: dieci icone disegnate da zero
 (la parte che resta tratteggiata), l'annuncio di comando non pronto nomina
 la voce cliccata, il testo nuovo nasce in Inter a 32 (`text.setStyle` nel
 ponte, nessun formato nuovo). Restano nel carattere del motore il testo
-incollato, su tracciato, in una forma, le quote e i grafici.
+incollato, su tracciato, in una forma, le quote e i grafici. Giro 7
+unito in 00e8693b6: maschere di ritaglio (Crea, Rilascia, Modifica
+contenuto, Seleziona › Maschere di ritaglio) in SVG semplice, `<g
+clip-path>` più un clipPath privato in fub-defs; rilasciata, la forma che
+ritagliava torna prima nel gruppo senza riempimento; un clip-path scritto
+sull'oggetto (Illustrator) si apre intatto ma Rilascia lo rifiuta col
+perché; Media e Media e unisci (punti della Selezione diretta, o tracciati
+interi). Rimandati col perché nella mappa: Modifica tracciato di ritaglio,
+la maschera del livello, la regola di riempimento (il formato della scena
+non li ha).
 Aspetta: niente
 
 ## T13 · Le forme e le trasformazioni
@@ -2435,8 +2444,14 @@ Oggetto, Ripeti elaborazione (ricordata finché il Completo resta aperto);
 rifiutava la composta). Rischi: il metodo attivo non si accende nella
 sezione; il rifiuto «Scegli una forma composta.» del motore resta in
 italiano; il banco non riconosce la composta, va guardata nell'app vera.
-Giro 5 (gli strumenti Ruota, Rifletti, Scala e Inclina nella colonna) in
-corso.
+Giro 5 unito in b05e948eb: gli strumenti Ruota, Rifletti, Scala e Inclina
+nella colonna (gruppo «modificare», Inclina con l'icona `draw-shear`); il
+clic apre la finestra del comando sulla selezione (centro della selezione,
+non il punto del clic: il comando non lo prende), il trascinamento passa
+dal motore con un passo di Annulla; un oggetto bloccato o non mappato
+rifiuta il gesto come la finestra (`rifiuto_dello_strumento`). Rischio: il
+banco non dà anteprima ai gesti del motore, il trascinamento va guardato
+nell'app vera.
 Aspetta: niente
 
 ## T14 · Il colore
