@@ -1546,10 +1546,47 @@ export const SCENE = touchLast(onPage("shell", [
     // sua voce come lo apre chi preme.
     ["disegno-fam-vista", 1280, "Il menu dello zoom della banda: ingrandisci, riduci, 100 %, adatta tutto e il campo della percentuale", openZoomMenu],
     ["disegno-fam-vista-800", 800, "Il menu dello zoom della banda nella finestra minima del desktop, 800 px", openZoomMenu],
+    // ≡ › Visualizza del Completo (K6 T11, giro E) e il navigatore della banda.
+    ["disegno-visualizza", 1280, "≡ › Visualizza del Completo: le voci che il client fa, con la spunta vera, e il sottomenu aperto", openVisualizza],
+    ["disegno-visualizza-800", 800, "≡ › Visualizza del Completo nella finestra minima del desktop, 800 px", openVisualizza],
+    ["disegno-navigatore", 1280, "Il navigatore della banda acceso: la panoramica del foglio in basso a destra, con il riquadro della vista", openNavigatore],
+    ["disegno-navigatore-800", 800, "Il navigatore della banda nella finestra minima del desktop, 800 px", openNavigatore],
+    ["disegno-righelli", 1280, "I righelli del bordo del foglio, accesi da ≡ › Visualizza: tacche e numeri nell'unità del documento", openRighelli],
+    ["disegno-righelli-800", 800, "I righelli del bordo nella finestra minima del desktop, 800 px", openRighelli],
   ].map(([id, width, title, prepare]) => ({
     id,
     title,
     query: "connectors=6&drawing=acceso",
+    viewport: { width, height: 800 },
+    prepare,
+  })),
+  // **La famiglia «tracciati»** (K6 T12): la tendina della casella «Penna»
+  // aperta, coi nove strumenti del motore; la Selezione diretta con un punto
+  // scelto (`?punti=1`), con la fila dei punti in testata. A 1280 e a 800 px.
+  ...[
+    ["disegno-fam-tracciati-penna", 1280, "La tendina della casella «Penna»: la Penna di Bézier e gli strumenti dei punti", "", (page) => openRailFlyout(page, "motore:pen")],
+    ["disegno-fam-tracciati-penna-800", 800, "La tendina della casella «Penna» nella finestra minima del desktop, 800 px", "", (page) => openRailFlyout(page, "motore:pen")],
+    ["disegno-fam-tracciati-punto", 1280, "La Selezione diretta con un punto scelto: Converti, Punto e la posizione del punto", "&punti=1", scegliSelezioneDirettaCoiPunti],
+    ["disegno-fam-tracciati-punto-800", 800, "La Selezione diretta con un punto scelto nella finestra minima del desktop, 800 px", "&punti=1", scegliSelezioneDirettaCoiPunti],
+  ].map(([id, width, title, extra, prepare]) => ({
+    id,
+    title,
+    query: `connectors=6&drawing=acceso${extra}`,
+    viewport: { width, height: 800 },
+    prepare,
+  })),
+  // **La famiglia «forme»** (K6 T13, giro 2): la tendina della casella delle forme,
+  // la finestra «Rettangolo» da Ctrl+/ con l'anteprima sul foglio, e la sezione
+  // Allinea nel Design con il disegno scelto. A 1280 e a 800 px.
+  ...[
+    ["disegno-fam-forme", 1280, "La tendina della casella delle forme: Rettangolo, Ellisse, Poligono, coi nomi del Completo", "", openFormeTendina],
+    ["disegno-fam-forme-800", 800, "La tendina della casella delle forme nella finestra minima del desktop, 800 px", "", openFormeTendina],
+    ["disegno-fam-trasforma", 1280, "La sezione Allinea nel Design con il disegno scelto: i pulsanti e «Allinea a»", "", openAllinea],
+    ["disegno-fam-trasforma-800", 800, "La sezione Allinea nella finestra minima del desktop, 800 px", "", openAllinea],
+  ].map(([id, width, title, extra, prepare]) => ({
+    id,
+    title,
+    query: `connectors=6&drawing=acceso${extra}`,
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -5324,6 +5361,82 @@ async function openZoomMenu(page) {
   await page.waitForSelector('[data-surface-item="zoom"]');
   await page.click('[data-surface-item="zoom"]');
   await page.waitForSelector(".draw-zoom-popover .draw-zoom-item");
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/// La tendina della casella `slot` della colonna (K6 T12), aperta con la
+/// freccia di lato come fa chi usa la tastiera.
+async function openRailFlyout(page, slot) {
+  await openDrawing(page);
+  const casella = `.draw-rail .kit-rail-slot[data-slot="${slot}"]`;
+  await page.waitForSelector(casella);
+  await page.focus(casella);
+  await page.evaluate((selettore) => {
+    const el = document.querySelector(selettore);
+    const lato = el.closest(".kit-rail").dataset.orientation === "horizontal" ? "ArrowUp" : "ArrowRight";
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: lato, bubbles: true, cancelable: true }));
+  }, casella);
+  await page.waitForSelector(".kit-rail-flyout [role='menuitemradio']");
+}
+
+/// La casella delle forme della colonna (K6 T13): quella di Rettangolo. La sua
+/// prima voce è di Fub (`rect`) o del motore (`motore:rectangle`): si legge dal DOM.
+async function openFormeTendina(page) {
+  await openDrawing(page);
+  const selettore = '.draw-rail .kit-rail-slot[data-slot="motore:rectangle"], .draw-rail .kit-rail-slot[data-slot="rect"]';
+  await page.waitForSelector(selettore);
+  const slot = await page.evaluate((sel) => document.querySelector(sel).dataset.slot, selettore);
+  await openRailFlyout(page, slot);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/// La sezione Allinea nel Design (K6 T13, giro 2) con il disegno scelto per intero:
+/// la scheda Design, poi Ctrl+A, come chi allinea una selezione.
+async function openAllinea(page) {
+  await openDesignoScelto(page);
+  await page.waitForSelector(".draw-align-to");
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/// La Selezione diretta del motore con un punto scelto (K6 T12, `?punti=1`):
+/// la fila dei punti in testata, coi pulsanti accesi e la posizione.
+async function scegliSelezioneDirettaCoiPunti(page) {
+  await scegliSelezioneDiretta(page);
+  // La posizione può stare nel «…» della riga: basta che ci sia.
+  await page.waitForSelector(".draw-point-place .draw-point-coord input", { state: "attached" });
+  await page.waitForFunction(() => document.querySelector(".draw-point-coord input")?.value !== "");
+}
+
+/// ≡ › Visualizza del Completo (K6 T11, giro E): il menu ≡ aperto dal suo bottone, e il
+/// sottomenu Visualizza aperto come lo apre chi usa il mouse.
+async function openVisualizza(page) {
+  await openDrawing(page);
+  await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
+  await page.click('.draw-header button[aria-label="Disegno"]');
+  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Visualizza')");
+  await page.hover("#context-menu [role='menuitem']:has-text('Visualizza')");
+  // Le voci con la spunta hanno il ruolo `menuitemcheckbox`: l'attesa li prende tutti.
+  await page.waitForSelector(".context-submenu [role^='menuitem']:has-text('Mostra griglia')");
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/// I righelli del bordo (K6 T11, giro E): «Mostra righelli» da ≡ › Visualizza, scelta come
+/// la sceglie chi usa il mouse.
+async function openRighelli(page) {
+  await openVisualizza(page);
+  await page.click(".context-submenu [role^='menuitem']:has-text('Mostra righelli')");
+  await page.waitForSelector(".draw-ruler-x:not([hidden])");
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/// Il navigatore della banda (K6 T11, giro E): la sua voce premuta come la preme chi
+/// usa il mouse; la panoramica compare in basso a destra del foglio.
+async function openNavigatore(page) {
+  await openDrawing(page);
+  await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
+  await page.waitForSelector('[data-surface-item="navigator"]');
+  await page.click('[data-surface-item="navigator"]');
+  await page.waitForSelector(".draw-navigator:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
 }
 

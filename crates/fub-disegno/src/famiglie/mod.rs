@@ -101,6 +101,16 @@ pub(crate) trait StatoFamiglia: Send + Sync + 'static {
     {
         None
     }
+
+    /// Il livello dove il comando `id` mette ciò che crea, quando la richiesta
+    /// non ne dà uno (un comando non porta il livello, lo strumento sì). Di
+    /// serie `None`: il motore lascia lo stato del documento com'è.
+    fn livello(_id: &str, _copia: &Copia) -> Result<Option<NodeId>, DrawingRefusal>
+    where
+        Self: Sized,
+    {
+        Ok(None)
+    }
 }
 
 /// Le 26 famiglie, nell'ordine di `fub_abi::DRAWING_FAMILIES`: per ognuna la
@@ -162,6 +172,19 @@ macro_rules! famiglie {
                     })*
                 }
             }
+
+            /// Il livello dove il comando `id` mette ciò che crea, se la famiglia lo sceglie.
+            fn livello(
+                self,
+                id: &str,
+                copia: &Copia,
+            ) -> Result<Option<NodeId>, DrawingRefusal> {
+                match self {
+                    $(Famiglia::$variante => {
+                        <$modulo::Stato as StatoFamiglia>::livello(id, copia)
+                    })*
+                }
+            }
         }
 
         /// Un `Pigro` per famiglia, nello stesso ordine.
@@ -170,6 +193,10 @@ macro_rules! famiglie {
         }
     };
 }
+
+/// L'inchiostro di Fub e gli strumenti dei tracciati (T12): il ponte lo
+/// chiede a ogni `commit`.
+pub(crate) use tracciati::inchiostro_toccato;
 
 famiglie! {
     Aspetto, aspetto, "aspetto";
@@ -838,7 +865,28 @@ pub(crate) fn esegui(
     if let Some(motivo) = famiglia.rifiuto(&riga.id, copia, &richiesta.selection) {
         return Ok(rifiuta(motivo));
     }
-    let argomenti = nata.stato().adatta(&riga.id, richiesta.value.clone())?;
+    let livello = match famiglia.livello(&riga.id, copia) {
+        Ok(livello) => livello,
+        Err(motivo) => return Ok(rifiuta(motivo)),
+    };
+    // I punti scelti di un comando sui punti (T12): tolti dal valore, vanno
+    // nella selezione del motore.
+    let mut valore = richiesta.value.clone();
+    let punti = if famiglia == Famiglia::Tracciati
+        && tracciati::SUI_PUNTI.contains(&riga.id.as_str())
+    {
+        if tracciati::sceglie_inchiostro(copia, &richiesta.selection) {
+            return Ok(rifiuta(DrawingRefusal::Unmapped));
+        }
+        match tracciati::punti(copia, &mut valore) {
+            Ok(punti) => punti,
+            Err(tracciati::Rifiuto::Motore(r)) => return Ok(rifiuta(r)),
+            Err(tracciati::Rifiuto::Argomenti(m)) => return Err(PluginError::BadArgs(m.into())),
+        }
+    } else {
+        Default::default()
+    };
+    let argomenti = nata.stato().adatta(&riga.id, valore)?;
     // Un gesto lasciato a metà non entra nel comando.
     if banco.in_corso.is_some() {
         banco.ripristina(copia);
@@ -851,6 +899,15 @@ pub(crate) fn esegui(
         let fatto = sessione.doc_mut().map(|stato| {
             stato.selection = Selection::default();
             scelti.iter().for_each(|n| stato.selection.add(*n));
+            if let Some(livello) = livello {
+                stato.active_layer = Some(livello);
+            }
+            for (n, set) in &punti {
+                if !stato.selection.objects.contains(n) {
+                    stato.selection.add(*n);
+                }
+                stato.selection.anchors.insert(*n, set.clone());
+            }
         });
         let fatto = fatto.and_then(|()| sessione.execute(&riga.id, &argomenti));
         sessione.paint = stile;
@@ -927,10 +984,28 @@ pub(crate) fn esegui(
     Ok(esito)
 }
 
+/// Perché la selezione spegne un comando che la usa, o `None` se va bene: un
+/// pezzo che il motore non ha è `unmapped`, uno bloccato è di sola lettura. È
+/// la stessa regola che `esegui` applica a ogni comando (le famiglie che
+/// chiedono la selezione la riusano, senza ripeterla).
+pub(crate) fn selezione_spenta(
+    copia: &Copia,
+    selezione: &[String],
+) -> Option<fub_abi::DrawingDisabledReason> {
+    match nodi_scelti(copia, selezione) {
+        Ok(_) => None,
+        Err(DrawingRefusal::Locked) => Some(fub_abi::DrawingDisabledReason::ReadOnly),
+        Err(_) => Some(fub_abi::DrawingDisabledReason::Unmapped),
+    }
+}
+
 /// Gli oggetti del motore della selezione di Fub: un id che la mappa non ha,
 /// o che il motore non sa modificare, è `unmapped`; uno bloccato (lui o un
 /// antenato) `locked`.
-fn nodi_scelti(copia: &Copia, selezione: &[String]) -> Result<Vec<NodeId>, DrawingRefusal> {
+pub(crate) fn nodi_scelti(
+    copia: &Copia,
+    selezione: &[String],
+) -> Result<Vec<NodeId>, DrawingRefusal> {
     let mappa = &copia.mappa;
     selezione
         .iter()

@@ -18,7 +18,7 @@ import { gesture } from "../../edit";
 import { opsDellEsito } from "../../../motore/gesti";
 import type { Sezioni } from "../../../completo/sezioni";
 import { railLayout } from "./rail";
-import { voceClienteBanda } from "./status";
+import { statoClienteCompleto, voceClienteCompleto } from "./status";
 import type { Completo } from "../../../completo";
 import type { EffettiSpazio, SchedaSpazio } from "../../../completo/spazi";
 
@@ -231,13 +231,16 @@ export function installWorkspace(ctx: EditorContext): void {
               commit: (ops, nome) => ctx.commit({ name: nome }, gesture(ops)) !== null,
               annuncia: (testo) => ctx.announce(testo),
             },
-            // Le voci del client che la banda fa (il menu dello zoom, le misure).
-            clientVoce: voceClienteBanda,
+            // Le voci del client che il Completo fa: la banda, e ≡ › Visualizza.
+            clientVoce: (id) => voceClienteCompleto(ctx, id),
+            clientStato: (id) => statoClienteCompleto(ctx, id),
           });
           sezioniAperte = aperto.sezioni;
           // Lo strumento del motore aspetta la sua famiglia dal Completo aperto
           // (`sceltaMotore`): una famiglia che non arriva non fa partire il gesto.
           ctx.preparaStrumento = (id) => aperto!.preparaStrumento(id);
+          // Il clic senza trascinare di uno strumento di forma apre la sua finestra (T13).
+          ctx.clicStrumento = (strumento, punto) => aperto?.clicStrumento(strumento, punto);
           // Le caselle degli strumenti del motore (K6 T11) cambiano col nome e
           // con lo stato della loro famiglia, e la casella accesa con lo
           // strumento scelto: la colonna si risincronizza.

@@ -1647,6 +1647,10 @@
     "draw-navigator-sheets",
     "draw-navigator-shapes",
     "draw-navigator-view",
+    "draw-engine-line",
+    "draw-engine-point",
+    "draw-engine-point-pieno",
+    "draw-engine-handle",
     "draw-arrange",
     "draw-arrange-input",
     "draw-arrange-suffix",
@@ -1749,6 +1753,8 @@
     "draw-properties-contrast",
     "draw-resources-swatches",
     "draw-resources-corpo",
+    "draw-point-place",
+    "draw-point-coord",
     "vector-notice",
     "vector-about",
     "vector-about-desc",
@@ -1775,6 +1781,10 @@
     "draw-drawer-keys",
     "draw-drawer-empty",
     "draw-drawer-edit",
+    "draw-ruler-x",
+    "draw-ruler-y",
+    "draw-ruler-tick",
+    "draw-ruler-label",
     "draw-zoom-popover",
     "draw-zoom-body",
     "draw-zoom-menu",
@@ -1788,6 +1798,8 @@
     "pdf-list-page",
     "pdf-list-body",
     "pdf-list-marks",
+    "draw-align-to",
+    "draw-align-group",
     "media-image",
     "zoom-view",
     "zoom-stage",
@@ -4117,6 +4129,10 @@
     "draw-navigator-sheets": "cornice",
     "draw-navigator-shapes": "cornice",
     "draw-navigator-view": "cornice",
+    "draw-engine-line": "cornice",
+    "draw-engine-point": "cornice",
+    "draw-engine-point-pieno": "cornice",
+    "draw-engine-handle": "cornice",
     "draw-arrange": "cornice",
     "draw-arrange-input": "cornice",
     "draw-arrange-suffix": "cornice",
@@ -4219,6 +4235,8 @@
     "draw-properties-contrast": "cornice",
     "draw-resources-swatches": "cornice",
     "draw-resources-corpo": "cornice",
+    "draw-point-place": "cornice",
+    "draw-point-coord": "cornice",
     "vector-notice": "cornice",
     "vector-about": "cornice",
     "vector-about-desc": "cornice",
@@ -4245,6 +4263,10 @@
     "draw-drawer-keys": "cornice",
     "draw-drawer-empty": "cornice",
     "draw-drawer-edit": "cornice",
+    "draw-ruler-x": "cornice",
+    "draw-ruler-y": "cornice",
+    "draw-ruler-tick": "cornice",
+    "draw-ruler-label": "cornice",
     "draw-zoom-popover": "cornice",
     "draw-zoom-body": "cornice",
     "draw-zoom-menu": "cornice",
@@ -4258,6 +4280,8 @@
     "pdf-list-page": "cornice",
     "pdf-list-body": "cornice",
     "pdf-list-marks": "cornice",
+    "draw-align-to": "cornice",
+    "draw-align-group": "cornice",
     "media-image": "contenuto",
     "zoom-view": "contenuto",
     "zoom-stage": "contenuto",
@@ -8984,6 +9008,10 @@
         "draw-navigator-sheets",
         "draw-navigator-shapes",
         "draw-navigator-view",
+        "draw-engine-line",
+        "draw-engine-point",
+        "draw-engine-point-pieno",
+        "draw-engine-handle",
         "draw-arrange",
         "draw-arrange-input",
         "draw-arrange-suffix",
@@ -9086,7 +9114,11 @@
         "draw-properties-menu",
         "draw-properties-contrast",
         "draw-resources-swatches",
-        "draw-resources-corpo"
+        "draw-resources-corpo",
+        "draw-point-place",
+        "draw-point-coord",
+        "kit-number",
+        "kit-number-box"
       ],
       "states": [
         "rest",
@@ -9148,6 +9180,24 @@
       ]
     },
     {
+      "name": "draw-rulers",
+      "part": "draw",
+      "hooks": [
+        "draw-ruler-x",
+        "draw-ruler-y",
+        "draw-ruler-tick",
+        "draw-ruler-label"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled",
+        "selected"
+      ]
+    },
+    {
       "name": "draw-zoom-menu",
       "part": "draw",
       "hooks": [
@@ -9183,6 +9233,18 @@
         "rest",
         "focused",
         "selected"
+      ]
+    },
+    {
+      "name": "align-section",
+      "part": "draw",
+      "hooks": [
+        "draw-align-to",
+        "draw-align-group"
+      ],
+      "states": [
+        "rest",
+        "focused"
       ]
     },
     {
@@ -12770,10 +12832,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2468,
+    "hooks": 2480,
     "state_names": 7,
-    "assigned_states": 1105,
-    "components": 325,
+    "assigned_states": 1113,
+    "components": 327,
     "preference_tokens": 196
   }
 }

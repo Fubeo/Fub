@@ -9,19 +9,19 @@
 // `apri` porta l'indice e prepara il nucleo, e basta.
 
 import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricatore } from "./carica";
-import { costruisciFila, type FilaOpzioni } from "./opzioni";
+import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
 import { creaSezioni, type Sezioni } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
 import { menuComando, menuNonCaricato, statoComandi, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
 import type { CampoFinestra, ModuloFinestra } from "../motore/finestre";
-import type { DrawingPreview } from "../../../host/contract";
+import type { DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
 // Blocco degli spazi del Completo (T7): i preset e la loro applicazione.
 import { applicaSpazio, presetDi, type EffettiSpazio } from "./spazi";
 export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 // La colonna (K6 T8): le caselle e il cassetto, con il suo pezzo col `import()`.
-import { iconaMotore, layoutCompleto, MOTORE_PRONTO, type GruppoLayout } from "./colonna";
+import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, type GruppoLayout } from "./colonna";
 import type { Teardown } from "../../../ui/lifetime";
 import { languageCurrent } from "../../../i18n/strings";
 import type { ToolSpec } from "../tools/registry";
@@ -29,7 +29,8 @@ import type { Lifetime } from "../../../ui/lifetime";
 import type { CassettoOptions } from "../tools/editor/chrome/drawer";
 import { openPopover } from "../../../kit/popover";
 import { keyboardPlatform } from "../../../ui/commands";
-import { t } from "../strings";
+import { t, type DrawKey } from "../strings";
+import { COLONNA_IT } from "../strings/completo";
 // I tasti del motore (K6 T9b): il montaggio sulla radice dell'editor, e il
 // percorso di un comando che fanno partire.
 import { applicaEsito, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
@@ -86,12 +87,42 @@ export interface Completo {
   /// risolve `true` se è pronta. Uno strumento senza famiglia nell'indice, o una
   /// famiglia che non arriva, risolve `false`: il gesto non parte (K6 T8).
   preparaStrumento(strumento: string): Promise<boolean>;
+  /// Il clic senza trascinare di uno strumento del motore (T13, giro 2): se la forma
+  /// ha una finestra delle misure, la apre col punto del clic; altrimenti non fa niente.
+  clicStrumento(strumento: string, punto: { readonly x: number; readonly y: number }): void;
   /// La fila delle opzioni dello strumento `strumento` con le sue etichette, quando
   /// la sua famiglia è pronta (`carica.testi`); `null` prima, o se lo stato non ha
   /// controlli da mostrare. Le etichette non si inventano: senza famiglia pronta non
-  /// c'è fila.
-  fila(strumento: string, opzioni: unknown, cambia: (chiave: string, valore: boolean | number | string) => void, vita: Lifetime): FilaOpzioni | null;
+  /// c'è fila. Una famiglia pronta che ha registrato una fila propria per lo
+  /// strumento (`registraFila`, T12: i punti della Selezione diretta) dà quella:
+  /// legge lo stato intero di `ambiente`, e dopo un suo comando lo fa rileggere.
+  fila(
+    strumento: string,
+    opzioni: unknown,
+    cambia: (chiave: string, valore: boolean | number | string) => void,
+    vita: Lifetime,
+    ambiente?: AmbienteFila,
+  ): FilaOpzioni | null;
 }
+
+/// Ciò che la testata dà a una fila propria: lo stato intero dello strumento, e
+/// come farlo rileggere al motore dopo un comando che lo cambia.
+export interface AmbienteFila {
+  readonly stato: DrawingToolState | null;
+  readonly rileggi: () => void;
+}
+
+/// Le famiglie che uno strumento porta con sé, oltre alla sua: la Selezione
+/// diretta e il Punto di ancoraggio sceglie i punti, e i comandi sui punti
+/// stanno nei tracciati (T12). Una famiglia in più che non arriva non ferma lo
+/// strumento: la sua fila non c'è.
+const FAMIGLIE_IN_PIU: Readonly<Record<string, readonly string[]>> = {
+  directSelection: ["tracciati"],
+};
+
+/// Quanto un comando di una fila propria aspetta la sessione del motore, come
+/// in `esegui.ts`.
+const ATTESA_MOTORE_FILA_MS = 2_000;
 
 /// Uno strumento del motore nella colonna (T11): il nome (dai testi della sua
 /// famiglia, o dall'indice finché la famiglia non è pronta), l'icona del
@@ -122,6 +153,8 @@ export interface OpzioniCompleto {
   /// Le voci del client che l'editor fa (`comandi.ts`, `statoVoce`): `null` se si
   /// fanno, il perché se sono spente, `undefined` se non le conosce.
   readonly clientVoce?: (id: string) => string | null | undefined;
+  /// La spunta delle voci del client (K6 T11, giro E), `undefined` se una voce non ne ha.
+  readonly clientStato?: (id: string) => boolean | undefined;
   /// I tasti del motore nell'editor (K6 T9b). Senza, nessun tasto del motore
   /// parte: il Semplice e i suoi tasti restano com'erano.
   readonly tasti?: OpzioniTastiCompleto;
@@ -195,6 +228,10 @@ interface CampoSchema {
   readonly tipo: string;
   readonly facoltativo?: boolean;
   readonly valori?: readonly string[];
+  /// Il minimo di un numero (T13, giro 2): sotto, OK resta spento.
+  readonly minimo?: number;
+  /// Il valore di partenza che il motore dà al campo (`sides=6`).
+  readonly predefinito?: string | number | boolean;
 }
 
 /// Lo schema di una famiglia: le sue finestre, per id del comando.
@@ -205,7 +242,7 @@ interface SchemaFamiglia {
 /// Un campo dello schema come lo legge la finestra di T6. I tipi che la
 /// finestra non conosce (`cella`, `json`) si leggono come testo.
 function campoDi(campo: CampoSchema): CampoFinestra {
-  if (campo.tipo === "numero") return { nome: campo.nome, tipo: "numero" };
+  if (campo.tipo === "numero") return campo.minimo === undefined ? { nome: campo.nome, tipo: "numero" } : { nome: campo.nome, tipo: "numero", min: campo.minimo };
   if (campo.tipo === "scelta") return { nome: campo.nome, tipo: "scelta", valori: campo.valori ?? [] };
   if (campo.tipo === "sino") return { nome: campo.nome, tipo: "sino" };
   return { nome: campo.nome, tipo: "testo", facoltativo: campo.facoltativo === true };
@@ -213,30 +250,80 @@ function campoDi(campo: CampoSchema): CampoFinestra {
 
 /// Il modulo della finestra del comando `id`, dallo schema della sua famiglia
 /// (il suo chunk). `null` se lo schema non arriva o non ha il comando.
-async function moduloDi(famiglia: string, id: string): Promise<ModuloFinestra | null> {
+async function moduloDi(
+  famiglia: string,
+  id: string,
+): Promise<{ readonly modulo: ModuloFinestra; readonly predefiniti: Readonly<Record<string, string | number | boolean>> } | null> {
   try {
     const file = (await import(`./famiglie/${famiglia}/schema.generated.json`)) as { readonly default?: unknown };
     const schema = (file.default ?? file) as SchemaFamiglia;
     const finestra = schema.finestre.find((one) => one.id === id);
-    return finestra === undefined ? null : { campi: finestra.campi.map(campoDi) };
+    if (finestra === undefined) return null;
+    // Il valore di partenza che lo schema dà a un campo (`sides=6`), per nome.
+    const predefiniti: Record<string, string | number | boolean> = {};
+    for (const campo of finestra.campi) if (campo.predefinito !== undefined) predefiniti[campo.nome] = campo.predefinito;
+    return { modulo: { campi: finestra.campi.map(campoDi) }, predefiniti };
   } catch {
     return null;
   }
 }
 
+/// Il nome corto dello strumento del motore `strumento` dalle parole della
+/// colonna (`draw.engine.name.<id>`, K6 T12): c'è per gli strumenti che la
+/// colonna mostra prima che la loro famiglia arrivi. `null` per gli altri, che
+/// lo prendono dai testi della famiglia pronta o dall'indice.
+export function nomeCortoColonna(strumento: string): string | null {
+  const chiave = `draw.engine.name.${strumento}`;
+  return Object.prototype.hasOwnProperty.call(COLONNA_IT, chiave) ? t(chiave as DrawKey) : null;
+}
+
 /// Apre il Completo di un disegno: chiede l'indice e prepara il nucleo. Un
 /// indice che non arriva non ferma niente: chi lo mostra (≡, Ctrl+/) lo
 /// richiede e dice che non si è caricato, con «Riprova».
-export function apri(ctx: Omit<ContestoCompleto, "sezioni">, opzioni: OpzioniCompleto = {}): Completo {
+export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "esegui">, opzioni: OpzioniCompleto = {}): Completo {
   const indice = opzioni.indice ?? indiceVero;
   const sezioni = creaSezioni();
-  const carica = caricatore({ ctx: { ...ctx, sezioni }, moduli: opzioni.moduli, prepara: opzioni.prepara });
+  // Le file proprie che le famiglie registrano, per strumento (T12).
+  const fileProprie = new Map<string, CostruisciFila>();
+  const registraFila = (strumento: string, costruisci: CostruisciFila): void => {
+    fileProprie.set(strumento, costruisci);
+  };
+  // Un comando dell'indice con altri valori fissi, dal percorso unico (`eseguiVoce`): la
+  // sezione «Allinea» lo usa per i suoi pulsanti. Senza indice, o chiuso il Completo, non parte.
+  const eseguiPerId = (id: string, valori: Readonly<Record<string, string>> = {}): void => {
+    if (chiuso) return;
+    void indiceVero().then((pronto) => {
+      if (chiuso) return;
+      const voce = pronto.voci.find((one) => one.id === id);
+      if (voce === undefined || !("comando" in voce.chiamata)) return;
+      const fisso = (voce.chiamata as { readonly valore?: unknown }).valore;
+      const base = typeof fisso === "object" && fisso !== null ? fisso : {};
+      eseguiVoce({ ...voce, chiamata: { comando: voce.chiamata.comando, valore: { ...base, ...valori } } }, dipendenze);
+    });
+  };
+  const carica = caricatore({ ctx: { ...ctx, sezioni, registraFila, esegui: eseguiPerId }, moduli: opzioni.moduli, prepara: opzioni.prepara });
   // La finestra di un comando con parametri (T6): il modulo dello schema della sua
   // famiglia. `null` se la famiglia non ha la finestra di quel comando.
   const finestraDi = async (voce: VoceIndice): Promise<OpzioniFinestraComando | null> => {
-    const modulo = await moduloDi(voce.famiglia, voce.id);
-    if (modulo === null) return null;
-    return { modulo, campi: Object.fromEntries(modulo.campi.map((campo) => [campo.nome, campo.nome])) };
+    const schema = await moduloDi(voce.famiglia, voce.id);
+    if (schema === null) return null;
+    // Ciò che il comando ha già (il punto del clic) non si chiede: la finestra non lo
+    // manda, e il comando lo prende dalla voce.
+    const valore = (voce.chiamata as { readonly valore?: unknown }).valore;
+    const dati = typeof valore === "object" && valore !== null ? Object.keys(valore) : [];
+    const campi = schema.modulo.campi.filter((campo) => !dati.includes(campo.nome));
+    // Le parole dei campi sono della famiglia: ci sono quando è pronta; prima il nome.
+    const stato = await carica.famiglia(voce.famiglia);
+    const testi = stato.kind === "pronta" ? carica.testi(voce.famiglia) : null;
+    const inglese = languageCurrent().startsWith("en");
+    const etichette = Object.fromEntries(
+      campi.map((campo): [string, string] => {
+        const parola = testi?.[`campo:${campo.nome}`];
+        return [campo.nome, parola === undefined ? campo.nome : inglese ? parola.en : parola.it];
+      }),
+    );
+    const iniziali = Object.fromEntries(Object.entries(schema.predefiniti).filter(([nome]) => campi.some((campo) => campo.nome === nome)));
+    return { modulo: { campi }, campi: etichette, iniziali };
   };
   // Il percorso unico di un comando del motore (`esegui.ts`): il menu ≡, Ctrl+/ e
   // i tasti lo usano con queste stesse dipendenze, costruite qui una volta sola.
@@ -266,6 +353,25 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni">, opzioni: OpzioniCom
     dipendenze.appunti = appunti;
     ctx.life.add(registraAppuntiCompleto(ctx.motore, appunti));
   }
+  /// Un comando di una fila propria (T12: i comandi sui punti), col suo valore:
+  /// l'esito passa da `applicaEsito` come i comandi del menu, in un passo, e
+  /// lo stato dello strumento si rilegge, perché i punti scelti cambiano.
+  const comandoDellaFila = async (id: string, valore: unknown, etichetta: string, rileggi: (() => void) | undefined): Promise<void> => {
+    const sessione = ctx.motore === null ? null : await ctx.motore.pronta(ATTESA_MOTORE_FILA_MS);
+    if (ctx.life.closed) return;
+    if (sessione === null) {
+      dipendenze.annuncia(t("draw.window.unanswered"));
+      return;
+    }
+    const esito = await sessione.comando({ id, selection: [...dipendenze.selezione()], value: valore });
+    if (ctx.life.closed) return;
+    if (esito === null || "kind" in esito) {
+      dipendenze.annuncia(t("draw.window.unanswered"));
+      return;
+    }
+    applicaEsito(esito, etichetta, dipendenze);
+    rileggi?.();
+  };
   // Una voce del menu o della ricerca: uno strumento lo sceglie l'editor; un
   // comando del motore parte dal percorso unico.
   const avvia = (voce: VoceIndice, azioni: AzioniVoci): void => {
@@ -282,7 +388,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni">, opzioni: OpzioniCom
   };
   /// Lo stato dei comandi con le voci del client dell'editor: la regola di
   /// `statoVoce` le legge da qui.
-  const conVociClient = (stato: StatoComandi): StatoComandi => ({ ...stato, clientVoce: opzioni.clientVoce });
+  const conVociClient = (stato: StatoComandi): StatoComandi => ({ ...stato, clientVoce: opzioni.clientVoce, clientStato: opzioni.clientStato });
   let chiuso = false;
   // I tasti dell'utente (`draw.keys`, T9c): con un editor e senza modifiche
   // date da chi apre, il Completo li segue, e rifà la regola a ogni cambio.
@@ -339,15 +445,40 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni">, opzioni: OpzioniCom
     indice,
     carica,
     sezioni,
+    clicStrumento(strumento, punto) {
+      if (chiuso) return;
+      const comando = COMANDO_DEL_CLIC[strumento];
+      if (comando === undefined || indiceArrivato === null) return;
+      const voce = indiceArrivato.voci.find((one) => one.id === comando.forma);
+      if (voce === undefined || !("comando" in voce.chiamata)) return;
+      // La finestra parte dal punto del clic e senza selezione: una forma nuova non la
+      // usa, e la selezione di prima non entra nel comando.
+      const derivata: VoceIndice = {
+        ...voce,
+        chiamata: { comando: voce.chiamata.comando, valore: { [comando.x]: punto.x, [comando.y]: punto.y } },
+      };
+      eseguiVoce(derivata, { ...dipendenze, selezione: () => [] });
+    },
     async preparaStrumento(strumento) {
       const famiglia = await famigliaDi(strumento);
       if (famiglia === null) return false;
+      // Le famiglie in più arrivano insieme; il loro esito non conta qui.
+      const inPiu = (FAMIGLIE_IN_PIU[strumento] ?? []).map((altra) => (carica.stato(altra).kind === "errore" ? carica.riprova(altra) : carica.famiglia(altra)));
       // Una famiglia in errore si riprova: chi sceglie lo strumento di nuovo
       // chiede di nuovo la famiglia.
       const stato = carica.stato(famiglia).kind === "errore" ? await carica.riprova(famiglia) : await carica.famiglia(famiglia);
+      await Promise.all(inPiu);
       return stato.kind === "pronta";
     },
-    fila(strumento, opzioni, cambia, vita) {
+    fila(strumento, opzioni, cambia, vita, ambiente) {
+      const propria = fileProprie.get(strumento);
+      if (propria !== undefined && ctx.motore !== null) {
+        const azioni = {
+          esegui: (id: string, valore: unknown, etichetta: string) => void comandoDellaFila(id, valore, etichetta, ambiente?.rileggi),
+          annuncia: dipendenze.annuncia,
+        };
+        return propria(ambiente?.stato ?? null, azioni, vita);
+      }
       const famiglia = famiglie.get(strumento);
       if (famiglia === undefined) return null;
       // Le etichette ci sono solo con la famiglia pronta (`carica.testi`).
@@ -376,7 +507,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni">, opzioni: OpzioniCom
       if (voce === undefined) return null;
       const inglese = languageCurrent().startsWith("en");
       const corto = carica.testi(voce.famiglia)?.[`strumento:${strumento}`];
-      const nome = corto !== undefined ? (inglese ? corto.en : corto.it) : inglese ? voce.etichetta.en : voce.etichetta.it;
+      const nome = corto !== undefined ? (inglese ? corto.en : corto.it) : (nomeCortoColonna(strumento) ?? (inglese ? voce.etichetta.en : voce.etichetta.it));
       const stato = carica.stato(voce.famiglia).kind;
       return { nome, icona: iconaMotore(strumento), famiglia: stato };
     },
