@@ -2426,9 +2426,17 @@ in px (unità della scena). Rimandati a dopo la base: Ripeti trasformazione
 senza una precedente (oggi `unsupported`; spegnerla chiede un motivo nuovo
 in `DrawingDisabledReason` e il ricordo dell'ultima trasformazione lato
 Fub, gesti compresi), Trasforma ciascuno, Distorci, «Elaborazione
-tracciati», costruttore di forme, perni e strumento forma. Giro 5 (gli
-strumenti Ruota, Rifletti, Scala e Inclina nella colonna) e giro 6 (forme
-composte, Espandi forma, Ripeti Elaborazione tracciati) in corso.
+tracciati», costruttore di forme, perni e strumento forma. Giro 6 unito
+in 8a11d0a95: forme composte (crea con Alt + metodo nella sezione o da ≡ ›
+Oggetto › Elaborazione tracciati › Forma composta, cambia metodo, rilascia,
+espandi; salvata con la ricetta e riaperta uguale), Espandi forma in
+Oggetto, Ripeti elaborazione (ricordata finché il Completo resta aperto);
+`con_gli_id` dà un id a ogni membro di un gruppo espanso (prima il client
+rifiutava la composta). Rischi: il metodo attivo non si accende nella
+sezione; il rifiuto «Scegli una forma composta.» del motore resta in
+italiano; il banco non riconosce la composta, va guardata nell'app vera.
+Giro 5 (gli strumenti Ruota, Rifletti, Scala e Inclina nella colonna) in
+corso.
 Aspetta: niente
 
 ## T14 · Il colore
@@ -2617,8 +2625,15 @@ nell'indice del motore); 5000 livelli: 52 ms a costruire, 9 ms ad
 aggiornare. La prima scheda (lista piatta, ramo `feat/k6-t15-livelli`) non
 è entrata (DECISIONS 2026-11-22). Rifinitura dell'albero unita: la riga
 di un livello mostra solo il nome, il filtro è alto quanto i campi del kit,
-il livello corrente ha un puntino (a voce «corrente»). Giro 5 (Contorno e
-Sfumatura) in corso.
+il livello corrente ha un puntino (a voce «corrente»). Giro 5 unito in
+1e4b4ae8e: le sezioni Contorno (spessore, estremi, angoli, tratteggio) e
+Sfumatura (lineare e radiale, angolo mostrato in senso orario, punti:
+aggiungi, togli, sposta, colore, opacità, inverti) passano dal motore, un
+passo di Annulla per cambio; le sfumature sono risorse private
+(`src/sfumature.rs`); limite dell'angolo e allineamento del contorno
+spenti col perché (l'SVG non li scrive); il profilo dello spessore resta
+da fare. Giro 6 (preimpostate, strumento Sfumatura sulla tela, «Punte» nel
+Completo) in corso.
 Aspetta: niente
 
 ## T16 · Il testo

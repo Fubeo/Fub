@@ -13,7 +13,7 @@ import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, nomeVoce, statoComandi, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
+import { menuComando, menuNonCaricato, nomeVoce, statoComandi, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
 import type { CampoFinestra, ModuloFinestra } from "../motore/finestre";
 import type { DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -101,8 +101,9 @@ export interface Completo {
   /// risolve `true` se è pronta. Uno strumento senza famiglia nell'indice, o una
   /// famiglia che non arriva, risolve `false`: il gesto non parte (K6 T8).
   preparaStrumento(strumento: string): Promise<boolean>;
-  /// Il clic senza trascinare di uno strumento del motore (T13, giro 2): se la forma
-  /// ha una finestra delle misure, la apre col punto del clic; altrimenti non fa niente.
+  /// Il clic senza trascinare di uno strumento del motore (T13, giro 2 e 5): se la forma
+  /// ha una finestra delle misure, la apre col punto del clic; una trasformazione apre la
+  /// sua finestra sulla selezione, e senza selezione dice perché. Altrimenti non fa niente.
   clicStrumento(strumento: string, punto: { readonly x: number; readonly y: number }): void;
   /// La fila delle opzioni dello strumento `strumento` con le sue etichette, quando
   /// la sua famiglia è pronta (`carica.testi`); `null` prima, o se lo stato non ha
@@ -338,15 +339,32 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const base = typeof fisso === "object" && fisso !== null ? fisso : {};
       // Una sezione che manda il comando lo manda senza la finestra della voce (la rotazione, K6 T13 giro 3).
       const senza = opzioni.senzaFinestra === true ? { ...voce, finestra: false } : voce;
-      await eseguiVoce({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: { ...base, ...valori } } }, dipendenze);
+      await lancia({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: { ...base, ...valori } } });
     });
+  };
+  // L'ultima elaborazione andata (`object.pathfinder.*`, dalla sezione, dal menu o dai
+  // tasti), che Ripeti Elaborazione tracciati rifà sugli oggetti scelti adesso (K6 T13,
+  // come VectorCraft): le forme composte non contano. Vale finché il Completo è aperto.
+  let ultimaElaborazione: string | null = null;
+  const ripetibili = new Set([...METODI_FORMA, ...OPERAZIONI_ELABORAZIONE]);
+  /// Il percorso unico dei comandi (`eseguiVoce`), che ricorda l'ultima elaborazione andata.
+  const lancia = async (voce: VoceIndice): Promise<void> => {
+    const andata = await eseguiVoce(voce, dipendenze);
+    if (andata && ripetibili.has(voce.id)) ultimaElaborazione = voce.id;
   };
   // La sezione «Allinea» (T13, giro 2): dall'indice, senza caricare la famiglia `trasforma`,
   // che parte solo al clic di un suo comando.
   registraAllinea(sezioni, eseguiPerId);
   // La sezione «Elaborazione tracciati» (K6 T12, giro 5): le dieci voci dall'indice, senza
-  // finestra; la famiglia `tracciati` parte al primo clic.
-  registraElaborazione(sezioni, (id) => void eseguiPerId(id, {}, { senzaFinestra: true }));
+  // finestra; la famiglia `tracciati` parte al primo clic. I metodi forma fanno e cambiano
+  // le forme composte (K6 T13): se ce n'è una fra gli oggetti scelti lo dice il motore.
+  registraElaborazione(sezioni, {
+    esegui: (id, valori = {}) => void eseguiPerId(id, valori, { senzaFinestra: true }),
+    composta: async () => {
+      const stato = await statoComandi(ctx.motore, dipendenze.selezione());
+      return stato.per?.get("disegno.object.compoundShape.setMode")?.enabled === true;
+    },
+  });
   // La sezione «Trasforma» (K6 T13, giro 3): posizione, misura, rotazione e inclinazione.
   registraTrasforma(sezioni, eseguiPerId);
   // La sezione «Colore» (K6 T14, giro 1): riempimento e contorno, scambia, nessuno e di serie.
@@ -354,6 +372,12 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   const latoAttivo: LatoAttivo = { lato: "fill" };
   // Le voci del client che il Completo fa da sé, con una sua sezione: le altre vanno all'editor.
   const vociDelCompleto = new Map<string, VoceDelCompleto>();
+  vociDelCompleto.set("pathfinder.repeat", {
+    stato: () => (ultimaElaborazione === null ? t("draw.disabled.nothing_to_repeat") : null),
+    esegui: () => {
+      if (ultimaElaborazione !== null) void eseguiPerId(ultimaElaborazione, {}, { senzaFinestra: true });
+    },
+  });
   registraColore(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), ctx.life, latoAttivo);
   // La sezione «Campioni» di Risorse (K6 T14, giro 2): la griglia, la scelta, le finestre del kit.
   registraCampioni(sezioni, (id, valori) => void eseguiPerId(id, valori, { senzaFinestra: true }), ctx.life, latoAttivo, vociDelCompleto);
@@ -477,7 +501,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       else azioni.client(chiamata.client);
       return;
     }
-    eseguiVoce(voce, dipendenze);
+    void lancia(voce);
   };
   /// Lo stato dei comandi con le voci del client dell'editor: la regola di
   /// `statoVoce` le legge da qui.
@@ -509,7 +533,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     piattaforma: opzioni.tasti?.piattaforma ?? piattaformaDi(),
     esegui: (voce) => {
       if (chiuso) return;
-      eseguiVoce(voce, dipendenze);
+      void lancia(voce);
     },
   });
   // La famiglia di uno strumento del motore, dall'indice: si chiede una volta
@@ -552,17 +576,25 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         : creaPortaLivelli({ motore: ctx.motore, carica, vita: ctx.life, leggi: dipendenze.leggi }),
     clicStrumento(strumento, punto) {
       if (chiuso) return;
-      const comando = COMANDO_DEL_CLIC[strumento];
-      if (comando === undefined || indiceArrivato === null) return;
-      const voce = indiceArrivato.voci.find((one) => one.id === comando.forma);
+      const clic = COMANDO_DEL_CLIC[strumento];
+      if (clic === undefined || indiceArrivato === null) return;
+      const voce = indiceArrivato.voci.find((one) => one.id === clic.comando);
       if (voce === undefined || !("comando" in voce.chiamata)) return;
+      // Una trasformazione lavora sulla selezione di adesso: senza, la finestra non si
+      // apre e si dice perché (il motivo che la finestra usa già).
+      if (clic.sullaSelezione === true) {
+        if (dipendenze.selezione().length === 0) {
+          dipendenze.annuncia(t("draw.disabled.no_selection"));
+          return;
+        }
+        void eseguiVoce(voce, dipendenze);
+        return;
+      }
       // La finestra parte dal punto del clic e senza selezione: una forma nuova non la
       // usa, e la selezione di prima non entra nel comando.
-      const derivata: VoceIndice = {
-        ...voce,
-        chiamata: { comando: voce.chiamata.comando, valore: { [comando.x]: punto.x, [comando.y]: punto.y } },
-      };
-      eseguiVoce(derivata, { ...dipendenze, selezione: () => [] });
+      const campi = clic.x !== undefined && clic.y !== undefined ? { [clic.x]: punto.x, [clic.y]: punto.y } : {};
+      const derivata: VoceIndice = { ...voce, chiamata: { comando: voce.chiamata.comando, valore: campi } };
+      void eseguiVoce(derivata, { ...dipendenze, selezione: () => [] });
     },
     async preparaStrumento(strumento) {
       const famiglia = await famigliaDi(strumento);

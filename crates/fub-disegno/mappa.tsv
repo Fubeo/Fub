@@ -108,10 +108,10 @@ motore	colorTheme.list	Color Themes		colore	F1	T14	da fare	interno	famiglia	lett
 motore	colorTheme.save	Save Theme	Window › Color Themes	colore	F1	T14	da fare	ispettore/risorse	famiglia		Salva tema
 motore	colorTheme.delete	Delete Theme	Window › Color Themes	colore	F1	T14	da fare	ispettore/risorse	famiglia		Elimina tema
 motore	colorTheme.addToSwatches	Add to Swatches	Window › Color Themes	colore	F1	T14	da fare	ispettore/risorse	famiglia		Aggiungi ai campioni
-motore	object.compoundShape.make	Make Compound Shape	Window › Pathfinder	forme	F1	T13	da fare	ispettore/design	famiglia	forma dal vivo: la scena non la tiene; la ricetta aspetta T27	Crea forma composta
-motore	object.compoundShape.setMode	Shape Mode	Window › Pathfinder	forme	F1	T13	da fare	ispettore/design	famiglia	forma dal vivo: la scena non la tiene; la ricetta aspetta T27	Metodo forma
-motore	object.compoundShape.release	Release Compound Shape	Window › Pathfinder	forme	F1	T13	da fare	ispettore/design	famiglia	forma dal vivo: la scena non la tiene; la ricetta aspetta T27	Rilascia forma composta
-motore	object.compoundShape.expand	Expand Compound Shape	Window › Pathfinder	forme	F1	T13	da fare	ispettore/design	famiglia	forma dal vivo: la scena non la tiene; la ricetta aspetta T27	Espandi forma composta
+motore	object.compoundShape.make	Make Compound Shape	Window › Pathfinder	forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia		Crea forma composta
+motore	object.compoundShape.setMode	Shape Mode	Window › Pathfinder	forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia	finestra, il metodo (T13: il campo in catalogo::FINESTRE_SCRITTE)	Metodo forma
+motore	object.compoundShape.release	Release Compound Shape	Window › Pathfinder	forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia		Rilascia forma composta
+motore	object.compoundShape.expand	Expand Compound Shape	Window › Pathfinder	forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia		Espandi forma composta
 motore	shape.rectangle	Rectangle		forme	F1	T13	fatto	finestra	famiglia		Rettangolo
 motore	shape.ellipse	Ellipse		forme	F1	T13	fatto	finestra	famiglia		Ellisse
 motore	shape.polygon	Polygon		forme	F1	T13	fatto	finestra	famiglia		Poligono
@@ -332,11 +332,11 @@ motore	links.placementOptions	Placement Options		immagini	F3	T20	da fare	ispetto
 motore	transparency.editOpacityMask	Edit Opacity Mask	Window › Transparency	aspetto	F1	T15	da fare	ispettore/design	famiglia		Modifica maschera di opacità
 motore	transparency.stopEditingOpacityMask	Stop Editing Opacity Mask	Window › Transparency	aspetto	F1	T15	da fare	ispettore/design	famiglia		Interrompi modifica maschera di opacità
 motore	transparency.viewOpacityMask	View Opacity Mask	Window › Transparency	aspetto	F1	T15	da fare	ispettore/design	famiglia		Visualizza maschera di opacità
-motore	object.lock.above	All Artwork Above	Object › Lock	nucleo	F1	T11	da fare	menu/oggetto/blocca	nucleo	aspetta T15, con il foglio di Fub i livelli di Fub stanno nel motore come gruppi di un livello solo, e «Tutta la grafica soprastante» del motore guarda i livelli del motore	Tutta la grafica soprastante
-motore	object.lock.otherLayers	Other Layers	Object › Lock	nucleo	F1	T11	da fare	menu/oggetto/blocca	nucleo	aspetta T15, con il foglio di Fub i livelli di Fub stanno nel motore come gruppi di un livello solo, e «Altri livelli» del motore guarda i livelli del motore	Altri livelli
+motore	object.lock.above	All Artwork Above	Object › Lock	nucleo	F1	T11	da fare	menu/oggetto/blocca	nucleo	il motore guarda i livelli del motore, e con Fub un livello è un gruppo dentro l'unico livello del motore: «Tutta la grafica soprastante» e «Altri livelli» non trovano oggetti o livelli (rispondono 0 senza cambiare niente). Serve decidere come Fub presenta i livelli al motore (DOMANDA del giro)	Tutta la grafica soprastante
+motore	object.lock.otherLayers	Other Layers	Object › Lock	nucleo	F1	T11	da fare	menu/oggetto/blocca	nucleo	il motore guarda i livelli del motore, e con Fub un livello è un gruppo dentro l'unico livello del motore: «Tutta la grafica soprastante» e «Altri livelli» non trovano oggetti o livelli (rispondono 0 senza cambiare niente). Serve decidere come Fub presenta i livelli al motore (DOMANDA del giro)	Altri livelli
 motore	object.lock.unselected	Unselected Artwork	Object › Lock	nucleo	F1	T11	fatto	menu/oggetto/blocca	nucleo		Grafica non selezionata
-motore	object.hide.above	All Artwork Above	Object › Hide	nucleo	F1	T11	da fare	menu/oggetto/nascondi	nucleo	aspetta T15, con il foglio di Fub i livelli di Fub stanno nel motore come gruppi di un livello solo, e «Tutta la grafica soprastante» del motore guarda i livelli del motore	Tutta la grafica soprastante
-motore	object.hide.otherLayers	Other Layers	Object › Hide	nucleo	F1	T11	da fare	menu/oggetto/nascondi	nucleo	aspetta T15, con il foglio di Fub i livelli di Fub stanno nel motore come gruppi di un livello solo, e «Altri livelli» del motore guarda i livelli del motore	Altri livelli
+motore	object.hide.above	All Artwork Above	Object › Hide	nucleo	F1	T11	da fare	menu/oggetto/nascondi	nucleo	il motore guarda i livelli del motore, e con Fub un livello è un gruppo dentro l'unico livello del motore: «Tutta la grafica soprastante» e «Altri livelli» non trovano oggetti o livelli (rispondono 0 senza cambiare niente). Serve decidere come Fub presenta i livelli al motore (DOMANDA del giro)	Tutta la grafica soprastante
+motore	object.hide.otherLayers	Other Layers	Object › Hide	nucleo	F1	T11	da fare	menu/oggetto/nascondi	nucleo	il motore guarda i livelli del motore, e con Fub un livello è un gruppo dentro l'unico livello del motore: «Tutta la grafica soprastante» e «Altri livelli» non trovano oggetti o livelli (rispondono 0 senza cambiare niente). Serve decidere come Fub presenta i livelli al motore (DOMANDA del giro)	Altri livelli
 motore	object.hide.unselected	Unselected Artwork	Object › Hide	nucleo	F1	T11	fatto	menu/oggetto/nascondi	nucleo		Grafica non selezionata
 motore	object.transformEach	Transform Each…	Object › Transform	trasforma	F1	T13	da fare	menu/oggetto	famiglia	finestra	Trasforma singolarmente…
 motore	object.resetBoundingBox	Reset Bounding Box	Object › Transform	trasforma	F1	T13	fatto	menu/oggetto/trasforma	famiglia		Reimposta riquadro di delimitazione
@@ -497,7 +497,7 @@ motore	script.check	Check Script		automazione	F4	T26	da fare	interno	sotto:diseg
 motore	select.all	All	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Tutto
 motore	select.allOnArtboard	All on Active Artboard	Select	livelli	F1	T15	fatto	menu/selezione	famiglia		Tutto nella tavola da disegno attiva
 motore	select.none	Deselect	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Deseleziona
-motore	select.reselect	Reselect	Select	nucleo	F1	T11	da fare	menu/selezione	nucleo	manca ancora: il motore non ricorda la selezione di prima fra le richieste (ogni comando parte da un motore tornato alla copia), e tenerla vorrebbe uno stato nuovo nel contratto	Riseleziona
+motore	select.reselect	Reselect	Select	nucleo	F1	T11	da fare	menu/selezione	nucleo	il motore ricorda l'ultima selezione in `last_selection_cmd`, che vive nella sessione e si azzera a ogni richiesta: senza uno stato fra le richieste il comando non fa niente (DOMANDA del giro)	Riseleziona
 motore	select.inverse	Inverse	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Inversa
 motore	select.nextAbove	Next Object Above	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Oggetto successivo sopra
 motore	select.nextBelow	Next Object Below	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Oggetto successivo sotto
@@ -859,7 +859,7 @@ motore	object.arrange.bringToFront	Bring to Front	Object › Arrange	nucleo	F1	T
 motore	object.arrange.bringForward	Bring Forward	Object › Arrange	nucleo	F1	T11	fatto	menu/oggetto	nucleo		Porta avanti
 motore	object.arrange.sendBackward	Send Backward	Object › Arrange	nucleo	F1	T11	fatto	menu/oggetto	nucleo		Porta indietro
 motore	object.arrange.sendToBack	Send to Back	Object › Arrange	nucleo	F1	T11	fatto	menu/oggetto	nucleo		Porta in fondo
-motore	object.arrange.sendToCurrentLayer	Send to Current Layer	Object › Arrange	nucleo	F1	T11	da fare	menu/oggetto	nucleo	aspetta T15, la richiesta non porta il livello attivo di Fub al motore	Sposta sul livello corrente
+motore	object.arrange.sendToCurrentLayer	Send to Current Layer	Object › Arrange	nucleo	F1	T11	da fare	menu/oggetto	nucleo	il motore manda la selezione nel livello attivo del motore, che è l'unico livello: per il livello corrente di Fub serve che la richiesta porti quel livello, e il motore lo prenderebbe fuori dal gruppo (DOMANDA del giro)	Sposta sul livello corrente
 motore	object.group	Group	Object	nucleo	F1	T11	fatto	menu/oggetto	nucleo		Raggruppa
 motore	object.ungroup	Ungroup	Object	nucleo	F1	T11	fatto	menu/oggetto	nucleo		Separa
 motore	object.lock	Selection	Object › Lock	nucleo	F1	T11	fatto	menu/oggetto/blocca	nucleo		Selezione
@@ -879,7 +879,7 @@ motore	object.align	Align	Window › Align	trasforma	F1	T13	fatto	ispettore/desi
 motore	object.distribute	Distribute	Window › Align	trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Distribuisci
 motore	object.distributeSpacing	Distribute Spacing	Window › Align	trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Distribuisci spaziatura
 motore	object.setBounds	Set Bounds		trasforma	F1	T13	fatto	ispettore/design	famiglia		Imposta limiti
-motore	object.expandShape	Expand Shape	Object › Shape	forme	F1	T13	da fare	menu/oggetto	famiglia	forma dal vivo: la scena non la tiene; la ricetta aspetta T27	Espandi forma
+motore	object.expandShape	Expand Shape	Object › Shape	forme	F1	T13	fatto	menu/oggetto	famiglia		Espandi forma
 motore	object.setLiveShape	Live Shape Properties		forme	F1	T13	da fare	ispettore/design	famiglia	aspetta T27	Proprietà forma dinamica
 interfaccia	addon.pathtools.cornerTool	Corner Tool		tracciati	F1	T12	da fare	ispettore/design	famiglia		Strumento Angoli
 interfaccia	addon.pathtools.sharedEdgeTool	Shared Edge Merge Tool		tracciati	F1	T12	da fare	ispettore/design	famiglia		Strumento Fondi bordo condiviso
@@ -1094,7 +1094,7 @@ interfaccia	ui.paramDialog	Command Dialog		fub	—	T11	fub	fub	—	le finestre d
 interfaccia	ui.recolorDialog	Recolor Artwork…		colore	F1	T14	da fare	finestra	famiglia		Ricolora grafica…
 interfaccia	ui.cropImage	Crop Image		immagini	F3	T20	da fare	finestra	famiglia		Ritaglia immagine
 interfaccia	effect.applyLast	Apply Last Effect		effetti	F2	T18	da fare	menu/effetto	famiglia		Applica ultimo effetto
-interfaccia	pathfinder.repeat	Repeat Pathfinder		forme	F1	T13	da fare	ispettore/design	famiglia	il ricordo dell’ultima operazione sta nell’interfaccia del motore, non nel motore: resta da fare nel Completo	Ripeti Elaborazione tracciati
+interfaccia	pathfinder.repeat	Repeat Pathfinder		forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia		Ripeti Elaborazione tracciati
 interfaccia	file.export.pdf	Save as PDF…		formati	F3	T23	da fare	menu/file	sotto:disegno-formati		Salva come PDF…
 interfaccia	help.about	About VectorCraft		fub	—	T2	fub	fub	—	Informazioni su Fub e THIRD_PARTY_NOTICES	Informazioni su VectorCraft
 interfaccia	help.checkForUpdates	Check for Updates…		fub	—	T2	fub	fub	—	gli aggiornamenti di Fub: il motore viaggia dentro Fub	Check for Updates…
@@ -1319,10 +1319,10 @@ strumento	knife	Knife		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro 
 strumento	mirrorCut	Mirror & Cut Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «eraser»	Strumento Specchia e taglia
 strumento	lineCut	Line Cut Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «eraser»	Strumento Taglio linea
 strumento	rectCut	Rectangle Cut Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «eraser»	Strumento Taglio rettangolare
-strumento	rotate	Rotate Tool		trasforma	F1	T13	da fare	colonna/trasforma	famiglia	riquadro «rotate»	Strumento Ruota
-strumento	reflect	Reflect Tool		trasforma	F1	T13	da fare	colonna/trasforma	famiglia	riquadro «rotate»	Strumento Rifletti
-strumento	scale	Scale Tool		trasforma	F1	T13	da fare	colonna/trasforma	famiglia	riquadro «scale»	Strumento Scala
-strumento	shear	Shear Tool		trasforma	F1	T13	da fare	colonna/trasforma	famiglia	riquadro «scale»	Strumento Inclina
+strumento	rotate	Rotate Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «rotate»	Strumento Ruota
+strumento	reflect	Reflect Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «rotate»	Strumento Rifletti
+strumento	scale	Scale Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «scale»	Strumento Scala
+strumento	shear	Shear Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «scale»	Strumento Inclina
 strumento	reshape	Reshape Tool		trasforma	F1	T13	da fare	colonna/trasforma	famiglia	riquadro «scale»	Strumento Rimodella
 strumento	width	Width Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Larghezza
 strumento	warp	Warp Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Altera
