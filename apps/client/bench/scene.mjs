@@ -1568,6 +1568,12 @@ export const SCENE = touchLast(onPage("shell", [
     ["disegno-fam-tracciati-penna-800", 800, "La tendina della casella «Penna» nella finestra minima del desktop, 800 px", "", (page) => openRailFlyout(page, "motore:pen")],
     ["disegno-fam-tracciati-punto", 1280, "La Selezione diretta con un punto scelto: Converti, Punto e la posizione del punto", "&punti=1", scegliSelezioneDirettaCoiPunti],
     ["disegno-fam-tracciati-punto-800", 800, "La Selezione diretta con un punto scelto nella finestra minima del desktop, 800 px", "&punti=1", scegliSelezioneDirettaCoiPunti],
+    // La sezione «Punto di ancoraggio» del Design coi punti scelti (giro 4), e
+    // Sposta tracciato con l'anteprima del banco (`disegno-famiglie/tracciati.json`).
+    ["disegno-fam-tracciati-sezione", 1280, "La sezione «Punto di ancoraggio» del Design con un punto scelto: Converti in angolo o morbido", "&punti=1&comandi=risposti", openSezionePunto],
+    ["disegno-fam-tracciati-sezione-800", 800, "La sezione «Punto di ancoraggio» nella finestra minima del desktop, 800 px", "&punti=1&comandi=risposti", openSezionePunto],
+    ["disegno-fam-tracciati-sposta", 1280, "Sposta tracciato da Ctrl+/ con l'anteprima del motore sul foglio", "&comandi=risposti", openSpostaTracciato],
+    ["disegno-fam-tracciati-sposta-800", 800, "Sposta tracciato con l'anteprima nella finestra minima del desktop, 800 px", "&comandi=risposti", openSpostaTracciato],
   ].map(([id, width, title, extra, prepare]) => ({
     id,
     title,
@@ -1586,7 +1592,15 @@ export const SCENE = touchLast(onPage("shell", [
     ["disegno-fam-trasforma", 1280, "La finestra «Ruota…» di Oggetto › Trasforma, con l'anteprima sul foglio", "", openRuotaFinestra],
     ["disegno-fam-trasforma-800", 800, "La finestra «Ruota…» nella finestra minima del desktop, 800 px", "", openRuotaFinestra],
     ["disegno-fam-trasforma-sezione", 1280, "La sezione Trasforma nel Design: posizione, misura, rotazione, inclinazione e il riquadro", "", openTrasformaSezione],
+    ["disegno-scelte-trasforma", 1280, "La sezione Trasforma con un oggetto scelto: X, Y, larghezza, altezza e rotazione dal pannello", "", (page) => openSezioneConUno(page, ".draw-transform-grid")],
+    ["disegno-scelte-trasforma-800", 800, "La sezione Trasforma con un oggetto scelto, nel cassetto dell'ispettore, 800 px", "", (page) => openSezioneConUno(page, ".draw-transform-grid")],
+    ["disegno-scelte-pannello", 1280, "Il pannello Design del Completo con un oggetto scelto: senza Posizione e misure né Distribuisci", "", (page) => openSezioneConUno(page, ".draw-properties")],
+    ["disegno-scelte-pannello-800", 800, "Il pannello Design del Completo nel cassetto dell'ispettore, 800 px: senza i doppioni", "", (page) => openSezioneConUno(page, ".draw-properties")],
     ["disegno-fam-trasforma-sezione-800", 800, "La sezione Trasforma nel cassetto dell'ispettore, 800 px", "", openTrasformaSezione],
+    ["disegno-selezione-uguale", 1280, "≡ › Selezione › Uguale con l'ellisse scelta: le voci accese, e il perché di quelle spente", "", openMenuUguale],
+    ["disegno-selezione-uguale-800", 800, "Lo stesso menu nella finestra minima del desktop, 800 px", "", openMenuUguale],
+    ["disegno-selezione-tratto", 1280, "Uguale › Colore tratto: l'ellisse e le due linee con lo stesso tratto scelte insieme sul foglio", "", openUgualeTratto],
+    ["disegno-selezione-tratto-800", 800, "Lo stesso risultato nella finestra minima del desktop, 800 px", "", openUgualeTratto],
     ["disegno-fam-forme-finestra", 1280, "La finestra delle misure del Rettangolo (Completo), aperta col clic sul foglio dopo la scelta nella tendina", "", openFormeFinestra],
     ["disegno-fam-forme-finestra-800", 800, "La finestra delle misure del Rettangolo nella finestra minima del desktop, 800 px", "", openFormeFinestra],
   ].map(([id, width, title, extra, prepare]) => ({
@@ -5457,6 +5471,36 @@ async function openTrasformaSezione(page) {
   await openSezioneDesign(page, ".draw-transform-grid");
 }
 
+/// Il Design del Completo con un oggetto scelto (K6 T13, giro 4): la scheda Design, poi la sezione
+/// `selettore` portata in vista. Sotto i 960 px l'ispettore è un cassetto, come per le altre sezioni.
+async function openSezioneConUno(page, selettore) {
+  await openDrawing(page);
+  await scegliPrimo(page);
+  if (await page.evaluate(() => window.innerWidth >= 960)) {
+    await page.click('.inspector-tab[data-view-id="draw.design"]');
+  } else {
+    await page.click("#toggle-inspector");
+    await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
+    await page.click('.inspector-tab[data-view-id="draw.design"]');
+  }
+  await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
+  await page.waitForFunction(() => {
+    const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
+    return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
+  });
+  await page.waitForSelector(selettore);
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (p.scrollHeight > p.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(p).overflowY)) {
+        p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - 8;
+        break;
+      }
+    }
+  }, selettore);
+  await page.evaluate(() => document.fonts.ready);
+}
+
 /// La finestra «Ruota…» di Oggetto › Trasforma (K6 T13, giro 3): il disegno scelto per intero, poi
 /// il comando dal menu ≡, come chi lo usa col mouse. La finestra ha l'angolo, l'anteprima e OK.
 async function openRuotaFinestra(page) {
@@ -5476,6 +5520,41 @@ async function openRuotaFinestra(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/// Il menu ≡ del Completo con ≡ › Selezione › Uguale aperto, con l'ellisse scelta (K6 T15, giro 1).
+/// Uguale vuole un oggetto scelto: «Colore tratto» e le altre voci valgono, e «Istanza di simbolo»
+/// è spenta col perché del motore. Se l'ellisse non è scelta la scena si ferma: una foto con tutto
+/// spento direbbe una cosa falsa.
+async function openMenuUguale(page) {
+  await openDrawing(page);
+  // Il primo oggetto, l'ellisse, scelto da tastiera come in openMenuOggetto: il clic del mouse sul
+  // disegno del banco non lo sceglie (misurato sull'ellisse e sulle linee, K6 T15 giro 1).
+  // Lo strumento di selezione col tasto «v», come nella scena «draw-selection»: la penna resterebbe attiva.
+  await page.keyboard.press("v");
+  await scegliPrimo(page);
+  await page.click('.draw-header button[aria-label="Disegno"]');
+  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Selezione')");
+  await page.hover("#context-menu [role='menuitem']:has-text('Selezione')");
+  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Uguale')");
+  await page.hover(".context-submenu [role='menuitem']:has-text('Uguale')");
+  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Colore tratto')");
+  const scelta = await page.evaluate(() => {
+    const voce = [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Colore tratto"));
+    return voce !== undefined && !voce.textContent.includes("Scegli un oggetto.");
+  });
+  if (!scelta) throw new Error("l'ellisse non è scelta: le voci di Uguale restano spente");
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/// «Uguale › Colore tratto» sul foglio: l'ellisse e le due linee con lo stesso tratto scelte insieme
+/// (K6 T15, giro 1). Il clic sulla voce è quello dell'elemento: il menu si chiude a ogni movimento del
+/// puntatore, come in Oggetto › Trasforma.
+async function openUgualeTratto(page) {
+  await openMenuUguale(page);
+  await page.evaluate(() => [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Colore tratto")).click());
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.fonts.ready);
+}
+
 /// La Selezione diretta del motore con un punto scelto (K6 T12, `?punti=1`):
 /// la fila dei punti in testata, coi pulsanti accesi e la posizione.
 async function scegliSelezioneDirettaCoiPunti(page) {
@@ -5483,6 +5562,38 @@ async function scegliSelezioneDirettaCoiPunti(page) {
   // La posizione può stare nel «…» della riga: basta che ci sia.
   await page.waitForSelector(".draw-point-place .draw-point-coord input", { state: "attached" });
   await page.waitForFunction(() => document.querySelector(".draw-point-coord input")?.value !== "");
+}
+
+/// La sezione «Punto di ancoraggio» del Design (K6 T12, giro 4): la Selezione
+/// diretta con un punto scelto, poi la scheda Design; sotto i 960 px l'ispettore
+/// è un cassetto, che si apre dal suo pulsante.
+async function openSezionePunto(page) {
+  await scegliSelezioneDirettaCoiPunti(page);
+  if (await page.evaluate(() => window.innerWidth < 960)) {
+    await page.click("#toggle-inspector");
+    await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
+  }
+  await page.click('.inspector-tab[data-view-id="draw.design"]');
+  const sezione = '#surface-panel-draw-design:not([hidden]) .draw-properties-section[data-section="anchor"]';
+  await page.waitForSelector(`${sezione} .draw-properties-segment:not([aria-disabled])`);
+  // La sezione sta sotto Proprietà e Documento: la si porta in vista, come chi scorre.
+  await page.locator(sezione).scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/// Sposta tracciato (K6 T12, giro 4) da Ctrl+/ con la prima forma scelta: la
+/// finestra con l'anteprima che il banco risponde (`disegno-famiglie/tracciati.json`).
+async function openSpostaTracciato(page) {
+  await openDrawing(page);
+  await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
+  await scegliPrimo(page);
+  await page.keyboard.press("Control+/");
+  await page.waitForSelector(".draw-commands-dialog .draw-commands-row");
+  await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta tracciato");
+  await page.locator(".draw-commands-dialog .draw-commands-row", { hasText: "Sposta tracciato" }).first().click();
+  await page.waitForSelector('.kit-dialog.draw-effect-dialog [data-action="ok"]:not([disabled])');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.fonts.ready);
 }
 
 /// ≡ › Visualizza del Completo (K6 T11, giro E): il menu ≡ aperto dal suo bottone, e il

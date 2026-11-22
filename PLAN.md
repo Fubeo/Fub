@@ -2311,7 +2311,27 @@ Prova: scripts/check.sh --rapido; cargo test -p fub-disegno --test famiglie; npx
 Stato: [~] in corso (2026-11-22). Giro 1 unito in 35f7352de: i ventuno
 strumenti di «disegnare» nella colonna, la Penna di Bézier dal motore e la
 fila dei punti (Converti, la posizione letta); `anchors` e `needs_anchors`
-aggiunti all'IPC. Mancano Oggetto › Tracciato e la sezione Tracciato.
+aggiunti all'IPC. Giro 2 unito in 4a3c71fff: quattordici voci di Oggetto ›
+Tracciato senza finestra (inverti, contorna, aggiungi punti, dividi sotto,
+composti, le `addon.pathtools.*` senza parametri) in quattro file; un
+composto si scrive come un solo `<path>` (regola `nonzero`; `evenodd`
+rifiutata: `fill-rule` non è della scena); il tracciato aperto della penna
+si chiude in un passo prima di un sync (`tieniAperto` della sessione). La
+ricetta di `corner_tool` resta (D10). Mancano: la sezione Tracciato in
+Design, le finestre (Semplifica, Leviga, Espandi, Sposta tracciato,
+`divideDashes`), un sottomenu «Tracciato composto», il perché vero delle
+voci spente con l'Inchiostro (oggi «Non ancora collegato»). Giro 3 unito
+in 3b51c0e28: sottomenu «Tracciato composto», il perché `fub_ink` (variante
+nuova di `DrawingDisabledReason`), finestre con anteprima di Semplifica,
+Smussa, Sposta tracciato, Espandi e Dividi in trattini (i contorni senza
+operazioni; OK scrive). Giro 4 unito in 3ba0e570e: la sezione «Punto di
+ancoraggio» in Design (id `anchor`, come il prototipo), spenta senza punti,
+Converti con un solo comando e poi la rilettura dei punti (dallo stato
+dello strumento, niente IPC nuovo); `eseguiPerId` rende una Promise; il
+banco risponde ai comandi delle fixture con `?comandi=risposti`. Restano per
+dopo la base: raggio dell'angolo, Elaborazione tracciati, la casella di
+Converti che non sa il tipo del punto, le foto di riferimento delle 4 scene
+nuove (dal runner).
 Aspetta: niente
 
 ## T13 · Le forme e le trasformazioni
@@ -2384,12 +2404,21 @@ non porta il raggio), la sezione «Allinea» in Design costruita dall'indice
 (selezione o tavola; la famiglia si carica al primo clic), i nomi corti.
 Il riflesso (`flare`) e le griglie aspettano T27; `select.key` aspetta T15.
 La sezione Allinea non è nel prototipo: da disegnare in PLAN-ui (resta
-solo nell'app finché il pianificatore non la disegna). Mancano: i valori
-di partenza delle finestre delle forme (oggi 0, OK acceso), il messaggio
-dell'oggetto bloccato, il gruppo a icone di allineamento doppio nel
-Completo, la sezione «Trasforma», le finestre Sposta/Ruota/Rifletti/
-Scala/Inclina, «Elaborazione tracciati», costruttore di forme, perni e
-strumento forma.
+solo nell'app finché il pianificatore non la disegna). Giro 3 unito in
+11d976ca0: misure di partenza 100 e OK spento sotto il minimo, oggetto
+bloccato rifiutato col perché (decisione b estesa: rifiuto, non salto),
+gruppo `align` nascosto nel Completo, sezione «Trasforma» in Design,
+finestre Sposta/Ruota/Rifletti/Scala/Inclina con anteprima (rotazione con
+`object.rotate`, inclinazione con `object.shear`); le finestre stanno in
+`catalogo::FINESTRE_SCRITTE` con quelle dei tracciati. Giro 4 unito in
+9f4cea005: i campi di Trasforma leggono la vista del pannello (vuoti se la
+selezione non ha un valore solo; l'inclinazione resta vuota), «Posizione e
+misure» e i gruppi Distribuisci nascosti nel Completo, le finestre misurano
+in px (unità della scena). Rimandati a dopo la base: Ripeti trasformazione
+senza una precedente (oggi `unsupported`; spegnerla chiede un motivo nuovo
+in `DrawingDisabledReason` e il ricordo dell'ultima trasformazione lato
+Fub, gesti compresi), Trasforma ciascuno, Distorci, «Elaborazione
+tracciati», costruttore di forme, perni e strumento forma.
 Aspetta: niente
 
 ## T14 · Il colore

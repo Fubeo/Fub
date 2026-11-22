@@ -156,18 +156,18 @@ motore	perspective.plane.matchObject	Move Plane to Match Object		prospettiva	F4	
 motore	perspective.editText	Edit Text		prospettiva	F4	T25	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Modifica testo
 motore	document.info	Document Info	Window › Document Info	dati	F4	T26	da fare	ispettore/design/documento	famiglia		Informazioni documento
 motore	object.makePixelPerfect	Make Pixel Perfect	Object	trasforma	F1	T13	da fare	menu/oggetto	famiglia		Allinea ai pixel
-motore	select.same.symbolInstance	Symbol Instance	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Istanza di simbolo
-motore	select.same.fontFamily	Font Family	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Famiglia di font
-motore	select.same.fontFamilyStyle	Font Family & Style	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Famiglia e stile font
-motore	select.same.fontFamilyStyleSize	Font Family, Style & Size	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Famiglia, stile e dimensione font
-motore	select.same.fontSize	Font Size	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Dimensione font
-motore	select.same.textFillColor	Text Fill Color	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Colore riempimento testo
-motore	select.same.textStrokeColor	Text Stroke Color	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Colore traccia testo
-motore	select.object.directionHandles	Direction Handles	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Maniglie di direzione
-motore	select.object.pointText	Point Text Objects	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Oggetti testo per punti
-motore	select.object.areaText	Area Text Objects	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Oggetti testo in area
-motore	select.object.brushStrokes	Brush Strokes	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Pennellate
-motore	select.object.bristleBrushStrokes	Bristle Brush Strokes	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Pennellate a setole
+motore	select.same.symbolInstance	Symbol Instance	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Istanza di simbolo
+motore	select.same.fontFamily	Font Family	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T18	Famiglia di font
+motore	select.same.fontFamilyStyle	Font Family & Style	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T18	Famiglia e stile font
+motore	select.same.fontFamilyStyleSize	Font Family, Style & Size	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T18	Famiglia, stile e dimensione font
+motore	select.same.fontSize	Font Size	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T18	Dimensione font
+motore	select.same.textFillColor	Text Fill Color	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T18	Colore riempimento testo
+motore	select.same.textStrokeColor	Text Stroke Color	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T18	Colore traccia testo
+motore	select.object.directionHandles	Direction Handles	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Maniglie di direzione
+motore	select.object.pointText	Point Text Objects	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Oggetti testo per punti
+motore	select.object.areaText	Area Text Objects	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Oggetti testo in area
+motore	select.object.brushStrokes	Brush Strokes	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Pennellate
+motore	select.object.bristleBrushStrokes	Bristle Brush Strokes	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Pennellate a setole
 motore	select.save	Save Selection…	Select	livelli	F1	T15	da fare	menu/selezione	famiglia	finestra	Salva selezione…
 motore	select.update	Update Selection	Select	livelli	F1	T15	da fare	menu/selezione	famiglia		Aggiorna selezione
 motore	select.recall	Recall Selection	Select	livelli	F1	T15	da fare	menu/selezione	famiglia		Richiama selezione
@@ -223,7 +223,7 @@ motore	effect.lightingPreset	3D Lighting Preset		effetti	F2	T18	da fare	menu/eff
 motore	effect.expandAppearance	Expand Appearance	Object	effetti	F2	T18	da fare	menu/oggetto	famiglia		Espandi aspetto
 motore	effect.duplicate	Duplicate Effect		effetti	F2	T18	da fare	menu/effetto	famiglia		Duplica effetto
 motore	effect.move	Move Effect		effetti	F2	T18	da fare	menu/effetto	famiglia		Sposta effetto
-motore	object.expand	Expand…	Object	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Espandi…
+motore	object.expand	Expand…	Object	tracciati	F1	T12	fatto	menu/oggetto	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Espandi…
 motore	object.expand.info	Expand Options		tracciati	F1	T12	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Opzioni di espansione
 motore	text.missingFonts	Missing Fonts		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Font mancanti
 motore	text.findFontFiles	Find Font Files		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Trova file dei font
@@ -397,10 +397,10 @@ motore	path.moveAnchors	Move Anchors		tracciati	F1	T12	da fare	ispettore/design	
 motore	path.setHandle	Move Direction Handle		tracciati	F1	T12	da fare	ispettore/design	famiglia		Sposta maniglia di direzione
 motore	path.moveAnchor	Move Anchor Point		tracciati	F1	T12	da fare	ispettore/design	famiglia		Sposta punto di ancoraggio
 motore	path.setAnchors	Set Anchors		tracciati	F1	T12	da fare	ispettore/design	famiglia		Imposta punti di ancoraggio
-motore	path.reverse	Reverse Path Direction	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Inverti direzione tracciato
-motore	path.join	Join	Object › Path	tracciati	F1	T12	fatto	menu/oggetto	famiglia		Unisci
-motore	path.average	Average…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Media…
-motore	path.averageJoin	Average & Join…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Media e unisci…
+motore	path.reverse	Reverse Path Direction	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Inverti direzione tracciato
+motore	path.join	Join	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Unisci
+motore	path.average	Average…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	finestra, aspetta T12 (giro 3: le finestre con l'anteprima)	Media…
+motore	path.averageJoin	Average & Join…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	finestra, aspetta T12 (giro 3: le finestre con l'anteprima)	Media e unisci…
 motore	path.convertAnchors	Convert Anchor Points		tracciati	F1	T12	fatto	ispettore/design	famiglia		Converti punti di ancoraggio
 motore	path.deleteAnchors	Delete Anchor Points		tracciati	F1	T12	da fare	ispettore/design	famiglia		Elimina punti di ancoraggio
 motore	path.reshape	Reshape		tracciati	F1	T12	da fare	ispettore/design	famiglia		Rimodella
@@ -418,14 +418,14 @@ motore	object.pathfinder.outline	Outline	Window › Pathfinder	tracciati	F1	T12	
 motore	object.pathfinder.minusBack	Minus Back	Window › Pathfinder	tracciati	F1	T12	da fare	ispettore/design	famiglia		Meno dietro
 motore	object.pathfinder.trap	Trap…	Window › Pathfinder	tracciati	F1	T12	da fare	ispettore/design	famiglia	finestra	Trapping…
 motore	object.pathfinder.options	Pathfinder Options…	Window › Pathfinder	tracciati	F1	T12	da fare	ispettore/design	famiglia	finestra	Opzioni elaborazione tracciati…
-motore	object.path.outlineStroke	Outline Stroke	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Contorna traccia
-motore	object.path.offsetPath	Offset Path…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Sposta tracciato…
-motore	object.path.simplify	Simplify…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Semplifica…
-motore	object.path.smooth	Smooth…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Smussa…
-motore	object.path.addAnchorPoints	Add Anchor Points	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Aggiungi punti di ancoraggio
-motore	object.path.divideObjectsBelow	Divide Objects Below	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Dividi oggetti sottostanti
-motore	object.path.splitIntoGrid	Split Into Grid…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Dividi in griglia…
-motore	object.path.cleanUp	Clean Up…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Pulisci…
+motore	object.path.outlineStroke	Outline Stroke	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Contorna traccia
+motore	object.path.offsetPath	Offset Path…	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Sposta tracciato…
+motore	object.path.simplify	Simplify…	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Semplifica…
+motore	object.path.smooth	Smooth…	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Smussa…
+motore	object.path.addAnchorPoints	Add Anchor Points	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Aggiungi punti di ancoraggio
+motore	object.path.divideObjectsBelow	Divide Objects Below	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Dividi oggetti sottostanti
+motore	object.path.splitIntoGrid	Split Into Grid…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	finestra, aspetta T12 (giro 3: le finestre con l'anteprima)	Dividi in griglia…
+motore	object.path.cleanUp	Clean Up…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	finestra, aspetta T12 (giro 3: le finestre con l'anteprima)	Pulisci…
 motore	object.pattern.make	Make	Object › Pattern	trame	F2	T21	da fare	menu/oggetto	famiglia		Crea
 motore	object.pattern.edit	Edit Pattern	Object › Pattern	trame	F2	T21	da fare	menu/oggetto	famiglia		Modifica motivo
 motore	object.pattern.done	Done		trame	F2	T21	da fare	ispettore/design	famiglia		Fine
@@ -495,7 +495,7 @@ motore	file.recovery.restore	Restore Recovered Documents		fub	—	T2	fub	fub	—
 motore	file.recovery.discard	Discard Recovered Documents		fub	—	T2	fub	fub	—	bozze e versioni del kernel	Scarta documenti recuperati
 motore	script.check	Check Script		automazione	F4	T26	da fare	interno	sotto:disegno-script	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Controlla script
 motore	select.all	All	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Tutto
-motore	select.allOnArtboard	All on Active Artboard	Select	livelli	F1	T15	da fare	menu/selezione	famiglia		Tutto nella tavola da disegno attiva
+motore	select.allOnArtboard	All on Active Artboard	Select	livelli	F1	T15	fatto	menu/selezione	famiglia		Tutto nella tavola da disegno attiva
 motore	select.none	Deselect	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Deseleziona
 motore	select.reselect	Reselect	Select	nucleo	F1	T11	da fare	menu/selezione	nucleo	manca ancora: il motore non ricorda la selezione di prima fra le richieste (ogni comando parte da un motore tornato alla copia), e tenerla vorrebbe uno stato nuovo nel contratto	Riseleziona
 motore	select.inverse	Inverse	Select	nucleo	F1	T11	fatto	menu/selezione	nucleo		Inversa
@@ -505,25 +505,25 @@ motore	select.set	Select Objects		nucleo	F1	T11	fatto	interno	nucleo	lettura del
 motore	select.add	Add to Selection		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Aggiungi alla selezione
 motore	select.toggle	Toggle Selection		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Alterna selezione
 motore	select.key	Cancel Key Object		livelli	F1	T15	da fare	ispettore/livelli	famiglia	aspetta T15 (oggetto chiave di «allinea a», T13)	Annulla oggetto chiave
-motore	select.anchors	Select Anchors		livelli	F1	T15	da fare	ispettore/livelli	famiglia		Seleziona punti di ancoraggio
-motore	select.segments	Select Segments		livelli	F1	T15	da fare	ispettore/livelli	famiglia		Seleziona segmenti
-motore	select.anchorsMany	Select Anchors		livelli	F1	T15	da fare	ispettore/livelli	famiglia		Seleziona punti di ancoraggio
-motore	select.color	Select by Color		livelli	F1	T15	da fare	ispettore/livelli	famiglia		Seleziona per colore
-motore	select.same.fillColor	Fill Color	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Colore riempimento
-motore	select.same.strokeColor	Stroke Color	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Colore traccia
-motore	select.same.strokeWeight	Stroke Weight	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Spessore traccia
-motore	select.same.fillAndStroke	Fill & Stroke	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Riempimento e traccia
-motore	select.same.opacity	Opacity	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Opacità
-motore	select.same.blendingMode	Blending Mode	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Metodo di fusione
-motore	select.same.appearance	Appearance	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Aspetto
-motore	select.same.shapeType	Shape	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Forma
-motore	select.object.allOnSameLayers	All on Same Layers	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Tutto sugli stessi livelli
-motore	select.object.clippingMasks	Clipping Masks	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Maschere di ritaglio
-motore	select.object.textObjects	All Text Objects	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Tutti gli oggetti di testo
-motore	select.object.strayPoints	Stray Points	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Punti isolati
-motore	select.object.openPaths	Open Paths	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Tracciati aperti
-motore	select.same.graphicStyle	Graphic Style	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Stile grafico
-motore	select.same.appearanceAttribute	Appearance Attribute	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia		Attributo aspetto
+motore	select.anchors	Select Anchors		livelli	F1	T15	da fare	ispettore/livelli	famiglia	non è una voce di menu: vuole un punto o un colore	Seleziona punti di ancoraggio
+motore	select.segments	Select Segments		livelli	F1	T15	da fare	ispettore/livelli	famiglia	non è una voce di menu: vuole un punto o un colore	Seleziona segmenti
+motore	select.anchorsMany	Select Anchors		livelli	F1	T15	da fare	ispettore/livelli	famiglia	non è una voce di menu: vuole un punto o un colore	Seleziona punti di ancoraggio
+motore	select.color	Select by Color		livelli	F1	T15	da fare	ispettore/livelli	famiglia	non è una voce di menu: vuole un punto o un colore	Seleziona per colore
+motore	select.same.fillColor	Fill Color	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Colore riempimento
+motore	select.same.strokeColor	Stroke Color	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Colore traccia
+motore	select.same.strokeWeight	Stroke Weight	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Spessore traccia
+motore	select.same.fillAndStroke	Fill & Stroke	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Riempimento e traccia
+motore	select.same.opacity	Opacity	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Opacità
+motore	select.same.blendingMode	Blending Mode	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Metodo di fusione
+motore	select.same.appearance	Appearance	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Aspetto
+motore	select.same.shapeType	Shape	Select › Same	livelli	F1	T15	fatto	menu/selezione/uguale	famiglia		Forma
+motore	select.object.allOnSameLayers	All on Same Layers	Select › Object	livelli	F1	T15	fatto	menu/selezione/oggetto	famiglia		Tutto sugli stessi livelli
+motore	select.object.clippingMasks	Clipping Masks	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Maschere di ritaglio
+motore	select.object.textObjects	All Text Objects	Select › Object	livelli	F1	T15	fatto	menu/selezione/oggetto	famiglia		Tutti gli oggetti di testo
+motore	select.object.strayPoints	Stray Points	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Punti isolati
+motore	select.object.openPaths	Open Paths	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Tracciati aperti
+motore	select.same.graphicStyle	Graphic Style	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T15 Aspetto	Stile grafico
+motore	select.same.appearanceAttribute	Appearance Attribute	Select › Same	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T15 Aspetto	Attributo aspetto
 motore	shaper.scribble	Shaper		forme	F1	T13	da fare	ispettore/design	famiglia		Shaper
 motore	shaper.select	Select Shaper Face		forme	F1	T13	da fare	ispettore/design	famiglia		Seleziona faccia Shaper
 motore	shaper.release	Release Shaper Group	Object › Shaper	forme	F1	T13	da fare	menu/oggetto	famiglia		Rilascia gruppo Shaper
@@ -543,7 +543,7 @@ motore	object.slice.clipToArtboard	Clip to Artboard	Object › Slice	web	F3	T22	
 motore	view.slices.hide	Hide Slices	View	web	F3	T22	da fare	menu/visualizza	famiglia		Nascondi sezioni
 motore	view.slices.lock	Lock Slices	View	web	F3	T22	da fare	menu/visualizza	famiglia		Blocca sezioni
 motore	slice.list	List Slices		web	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Elenca sezioni
-motore	select.object.slices	Slices	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia		Sezioni
+motore	select.object.slices	Slices	Select › Object	livelli	F1	T15	da fare	menu/selezione	famiglia	aspetta T27	Sezioni
 motore	object.slice.create	Create Slice		web	F3	T22	da fare	ispettore/design/documento	famiglia		Crea sezione
 motore	object.slice.setRect	Set Slice Rectangle		web	F3	T22	da fare	ispettore/design/documento	famiglia		Imposta rettangolo sezione
 motore	object.slice.move	Move Slices		web	F3	T22	da fare	ispettore/design/documento	famiglia		Sposta sezioni
@@ -720,24 +720,24 @@ motore	addon.pathtools.erase	Anchor Eraser Brush		tracciati	F1	T12	da fare	ispet
 motore	addon.pathtools.extend	Extend Path		tracciati	F1	T12	da fare	ispettore/design	famiglia		Estendi tracciato
 motore	addon.pathtools.inspect	Measure & Inspect		tracciati	F1	T12	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Misura e ispeziona
 motore	addon.pathtools.setAnchor	Set Anchor		tracciati	F1	T12	da fare	ispettore/design	famiglia		Imposta punto di ancoraggio
-motore	addon.pathtools.smooth	Make Smooth	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Rendi arrotondato
-motore	addon.pathtools.corner	Make Corner	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Rendi angolo
-motore	addon.pathtools.equalize	Equalize Handles	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Uguaglia maniglie
-motore	addon.pathtools.removeKeepShape	Remove Points, Keep Shape	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Rimuovi punti, mantieni forma
-motore	addon.pathtools.addPoints	Add Points to Segments…	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia	finestra	Aggiungi punti ai segmenti…
-motore	addon.pathtools.close	Close Path	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Chiudi tracciato
-motore	addon.pathtools.crossings	Add Points at Crossings	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Aggiungi punti agli incroci
+motore	addon.pathtools.smooth	Make Smooth	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rendi arrotondato
+motore	addon.pathtools.corner	Make Corner	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rendi angolo
+motore	addon.pathtools.equalize	Equalize Handles	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Uguaglia maniglie
+motore	addon.pathtools.removeKeepShape	Remove Points, Keep Shape	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rimuovi punti, mantieni forma
+motore	addon.pathtools.addPoints	Add Points to Segments…	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	finestra, aspetta T12 (giro 3: le finestre con l'anteprima)	Aggiungi punti ai segmenti…
+motore	addon.pathtools.close	Close Path	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Chiudi tracciato
+motore	addon.pathtools.crossings	Add Points at Crossings	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Aggiungi punti agli incroci
 motore	addon.pathtools.slideAnchor	Slide Anchor Along Path		tracciati	F1	T12	da fare	ispettore/design	famiglia		Fai scorrere il punto di ancoraggio lungo il tracciato
-motore	addon.pathtools.divideDashes	Divide into Dashes	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Dividi in trattini
-motore	addon.pathtools.expandDashes	Expand Dashes into Paths	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Espandi trattini in tracciati
+motore	addon.pathtools.divideDashes	Divide into Dashes	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Dividi in trattini
+motore	addon.pathtools.expandDashes	Expand Dashes into Paths	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Espandi trattini in tracciati
 motore	addon.pen.append	Smart Pen		tracciati	F1	T12	da fare	ispettore/design	famiglia		Penna intelligente
 motore	addon.pen.close	Close Path		tracciati	F1	T12	da fare	ispettore/design	famiglia		Chiudi tracciato
 motore	addon.pen.segment	Straight or Curved Segment		tracciati	F1	T12	da fare	ispettore/design	famiglia		Segmento diritto o curvo
 motore	addon.pen.removePoint	Remove Points, Keep Shape		tracciati	F1	T12	da fare	ispettore/design	famiglia		Rimuovi punti, mantieni forma
 motore	addon.pen.togglePoint	Convert Anchor Point		tracciati	F1	T12	da fare	ispettore/design	famiglia		Converti punto di ancoraggio
 motore	addon.pen.reshape	Reshape Segment		tracciati	F1	T12	da fare	ispettore/design	famiglia		Rimodella segmento
-motore	addon.pen.nextSegment	Next Segment	Object › Plug-ins › Smart Pen	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Segmento successivo
-motore	addon.pen.closeJoin	Close or Join	Object › Plug-ins › Smart Pen	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Chiudi o unisci
+motore	addon.pen.nextSegment	Next Segment	Object › Plug-ins › Smart Pen	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	preferenza della penna intelligente (il prossimo segmento curvo o dritto), aspetta T12 (giro 3)	Segmento successivo
+motore	addon.pen.closeJoin	Close or Join	Object › Plug-ins › Smart Pen	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Chiudi o unisci
 motore	addon.cleanup.breakText	Break Text	Object › Plug-ins › Artwork Cleanup	pulizia	F2	T17	da fare	menu/oggetto	famiglia		Dividi testo
 motore	addon.cleanup.combineText	Combine Point Text	Object › Plug-ins › Artwork Cleanup	pulizia	F2	T17	da fare	menu/oggetto	famiglia		Combina testo con punto
 motore	addon.cleanup.joinText	Join Point Text	Object › Plug-ins › Artwork Cleanup	pulizia	F2	T17	da fare	menu/oggetto	famiglia		Unisci testo con punto
@@ -750,7 +750,7 @@ motore	addon.pathtools.cornerSet	Set Corners		tracciati	F1	T12	da fare	ispettore
 motore	addon.pathtools.cornerRemove	Remove Corners		tracciati	F1	T12	da fare	ispettore/design	famiglia		Rimuovi angoli
 motore	addon.pathtools.shape.create	Parametric Shape		tracciati	F1	T12	da fare	ispettore/design	famiglia		Forma parametrica
 motore	addon.pathtools.shape.set	Edit Parametric Shape		tracciati	F1	T12	da fare	ispettore/design	famiglia		Modifica forma parametrica
-motore	addon.pathtools.shape.convert	Convert to Parametric Shape	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Converti in forma parametrica
+motore	addon.pathtools.shape.convert	Convert to Parametric Shape	Object › Plug-ins › Path Precision Tools	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	la forma viva non si scrive come tracciato semplice, aspetta T13 (le forme)	Converti in forma parametrica
 motore	addon.pathtools.mergeEdge	Merge Shared Edge		tracciati	F1	T12	da fare	ispettore/design	famiglia		Fondi bordo condiviso
 motore	addon.pathtools.movePointsTogether	Keep Shared Points Together		tracciati	F1	T12	da fare	ispettore/design	famiglia		Mantieni uniti i punti condivisi
 motore	clipboard.exportPng	Clipboard as PNG		nucleo	F1	T11	fatto	interno	nucleo	lettura degli appunti del Completo (completo/appunti.ts)	Appunti come PNG
@@ -766,7 +766,7 @@ motore	path.freehand	Pencil		tracciati	F1	T12	da fare	ispettore/design	famiglia	
 motore	path.curvature	Curvature		tracciati	F1	T12	da fare	ispettore/design	famiglia		Curvatura
 motore	path.curvatureEdit	Curvature		tracciati	F1	T12	da fare	ispettore/design	famiglia		Curvatura
 motore	path.removeAnchor	Delete Anchor Point		tracciati	F1	T12	da fare	ispettore/design	famiglia		Elimina punto di ancoraggio
-motore	path.removeAnchors	Remove Anchor Points	Object › Path	tracciati	F1	T12	fatto	menu/oggetto	famiglia		Rimuovi punti di ancoraggio
+motore	path.removeAnchors	Remove Anchor Points	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rimuovi punti di ancoraggio
 motore	path.convertAnchor	Convert Anchor Point		tracciati	F1	T12	da fare	ispettore/design	famiglia		Converti punto di ancoraggio
 motore	path.reshapeSegment	Reshape Segment		tracciati	F1	T12	da fare	ispettore/design	famiglia		Rimodella segmento
 motore	path.split	Split Path		tracciati	F1	T12	da fare	ispettore/design	famiglia		Dividi tracciato
@@ -866,12 +866,12 @@ motore	object.lock	Selection	Object › Lock	nucleo	F1	T11	fatto	menu/oggetto/bl
 motore	object.unlockAll	Unlock All	Object	nucleo	F1	T11	fatto	menu/oggetto	nucleo		Sblocca tutto
 motore	object.hide	Selection	Object › Hide	nucleo	F1	T11	fatto	menu/oggetto/nascondi	nucleo		Selezione
 motore	object.showAll	Show All	Object	nucleo	F1	T11	fatto	menu/oggetto	nucleo		Mostra tutto
-motore	object.compoundPath.make	Make	Object › Compound Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Crea
-motore	object.compoundPath.release	Release	Object › Compound Path	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Rilascia
-motore	object.clippingMask.make	Make	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Crea
-motore	object.clippingMask.release	Release	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Rilascia
-motore	object.clippingMask.editContents	Edit Contents	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Modifica contenuto
-motore	object.clippingMask.editMask	Edit Clipping Path	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia		Modifica tracciato di ritaglio
+motore	object.compoundPath.make	Make	Object › Compound Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Crea
+motore	object.compoundPath.release	Release	Object › Compound Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Rilascia
+motore	object.clippingMask.make	Make	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia	aspetta T27	Crea
+motore	object.clippingMask.release	Release	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia	aspetta T27	Rilascia
+motore	object.clippingMask.editContents	Edit Contents	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia	aspetta T27	Modifica contenuto
+motore	object.clippingMask.editMask	Edit Clipping Path	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto	famiglia	aspetta T27	Modifica tracciato di ritaglio
 motore	object.isolate	Enter Isolation Mode		fub	—	T11	fub	fub	—	«Isola» di Fub nel tasto destro del disegno (il motore non tiene lo stato fra le richieste)	Entra in modalità isolamento
 motore	object.exitIsolation	Exit Isolation Mode		fub	—	T11	fub	fub	—	«Esci dall'isolamento» di Fub nel tasto destro, o Esc	Esci dalla modalità isolamento
 motore	object.setProps	Object Properties		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Proprietà oggetto

@@ -9,7 +9,6 @@
 // `apri` porta l'indice e prepara il nucleo, e basta.
 
 import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricatore } from "./carica";
-import type { Etichette } from "./opzioni";
 import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
 import { creaSezioni, type Sezioni } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
@@ -24,7 +23,7 @@ export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 // La colonna (K6 T8): le caselle e il cassetto, con il suo pezzo col `import()`.
 import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, type GruppoLayout } from "./colonna";
 import { registraAllinea } from "./allinea";
-import { registraTrasforma, type ValoreTrasforma } from "./trasforma-sezione";
+import { registraTrasforma } from "./trasforma-sezione";
 import type { Teardown } from "../../../ui/lifetime";
 import { languageCurrent } from "../../../i18n/strings";
 import type { ToolSpec } from "../tools/registry";
@@ -236,7 +235,7 @@ interface CampoSchema {
   readonly valori?: readonly string[];
   /// Il minimo di un numero (T13, giro 2): sotto, OK resta spento.
   readonly minimo?: number;
-  /// Il massimo di un numero (T13, giro 3): sopra, OK resta spento (la scala).
+  /// Il massimo di un numero (T12 e T13, giro 3): sopra, OK resta spento.
   readonly massimo?: number;
   /// Il valore di partenza che il motore dà al campo (`sides=6`).
   readonly predefinito?: string | number | boolean;
@@ -245,12 +244,6 @@ interface CampoSchema {
 /// Lo schema di una famiglia: le sue finestre, per id del comando.
 interface SchemaFamiglia {
   readonly finestre: readonly { readonly id: string; readonly campi: readonly CampoSchema[] }[];
-}
-
-/// La parola della famiglia per `chiave` nella lingua di adesso, o `predefinito` se non c'è.
-function parolaDi(testi: Etichette | null, chiave: string, inglese: boolean, predefinito: string): string {
-  const parola = testi?.[chiave];
-  return parola === undefined ? predefinito : inglese ? parola.en : parola.it;
 }
 
 /// Un campo dello schema come lo legge la finestra di T6. I tipi che la
@@ -313,9 +306,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // sezione «Allinea» lo usa per i suoi pulsanti. Il primo clic porta la famiglia della voce
   // (chunk e preparazione), come la finestra di un comando; dopo un errore il clic la riprova.
   // Il comando parte solo da una famiglia pronta. Chiuso il Completo, non parte.
-  const eseguiPerId = (id: string, valori: Readonly<Record<string, ValoreTrasforma>> = {}, opzioni: { readonly senzaFinestra?: boolean } = {}): void => {
-    if (chiuso) return;
-    void indice().then(async (pronto) => {
+  const eseguiPerId = (id: string, valori: Readonly<Record<string, unknown>> = {}, opzioni: { readonly senzaFinestra?: boolean } = {}): Promise<void> => {
+    if (chiuso) return Promise.resolve();
+    return indice().then(async (pronto) => {
       if (chiuso) return;
       const voce = pronto.voci.find((one) => one.id === id);
       if (voce === undefined || !("comando" in voce.chiamata)) return;
@@ -330,7 +323,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const base = typeof fisso === "object" && fisso !== null ? fisso : {};
       // Una sezione che manda il comando lo manda senza la finestra della voce (la rotazione, K6 T13 giro 3).
       const senza = opzioni.senzaFinestra === true ? { ...voce, finestra: false } : voce;
-      eseguiVoce({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: { ...base, ...valori } } }, dipendenze);
+      await eseguiVoce({ ...senza, chiamata: { comando: voce.chiamata.comando, valore: { ...base, ...valori } } }, dipendenze);
     });
   };
   // La sezione «Allinea» (T13, giro 2): dall'indice, senza caricare la famiglia `trasforma`,
@@ -349,39 +342,44 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     const valore = (voce.chiamata as { readonly valore?: unknown }).valore;
     const dati = typeof valore === "object" && valore !== null ? Object.keys(valore) : [];
     const campi = schema.modulo.campi.filter((campo) => !dati.includes(campo.nome));
-    // Le parole dei campi sono della famiglia: ci sono quando è pronta; prima il nome.
+    // Le parole della finestra sono della famiglia: ci sono quando è pronta; prima il
+    // nome del campo, e niente frase, verbo, parole delle scelte né unità.
     const stato = await carica.famiglia(voce.famiglia);
     const testi = stato.kind === "pronta" ? carica.testi(voce.famiglia) : null;
     const inglese = languageCurrent().startsWith("en");
+    const parola = (chiave: string): string | undefined => {
+      const una = testi?.[chiave];
+      return una === undefined ? undefined : inglese ? una.en : una.it;
+    };
+    // Il nome di un campo: quello del comando (`campo:<id>:<nome>`) se c'è, poi quello
+    // della famiglia (`campo:<nome>`): lo stesso `level` è la semplificazione o la smussatura.
     const etichette = Object.fromEntries(
-      campi.map((campo): [string, string] => {
-        const parola = testi?.[`campo:${campo.nome}`];
-        return [campo.nome, parola === undefined ? campo.nome : inglese ? parola.en : parola.it];
-      }),
+      campi.map((campo): [string, string] => [campo.nome, parola(`campo:${voce.id}:${campo.nome}`) ?? parola(`campo:${campo.nome}`) ?? campo.nome]),
     );
+    const scelte: Record<string, Readonly<Record<string, string>>> = {};
+    const unita: Record<string, string> = {};
+    for (const campo of campi) {
+      if (campo.tipo === "scelta") {
+        const parole = campo.valori.flatMap((valore): [string, string][] => {
+          const una = parola(`scelta:${campo.nome}:${valore}`);
+          return una === undefined ? [] : [[valore, una]];
+        });
+        if (parole.length > 0) scelte[campo.nome] = Object.fromEntries(parole);
+      }
+      const sigla = campo.tipo === "numero" ? parola(`unita:${campo.nome}`) : undefined;
+      if (sigla !== undefined) unita[campo.nome] = sigla;
+    }
+    const descrizione = parola(`descrizione:${voce.id}`);
+    const azione = parola(`azione:${voce.id}`);
     const iniziali = Object.fromEntries(Object.entries(schema.predefiniti).filter(([nome]) => campi.some((campo) => campo.nome === nome)));
-    // Le scelte, le unità e il verbo del pulsante vengono dalle parole della famiglia (T13, giro 3).
-    const scelte = Object.fromEntries(
-      campi.flatMap((campo) =>
-        "valori" in campo
-          ? [[campo.nome, Object.fromEntries(campo.valori.map((valore): [string, string] => [valore, parolaDi(testi, `scelta:${campo.nome}:${valore}`, inglese, valore)]))]]
-          : [],
-      ),
-    );
-    const unita = Object.fromEntries(
-      campi.flatMap((campo) => {
-        const parola = testi?.[`unita:${campo.nome}`];
-        return parola === undefined ? [] : [[campo.nome, inglese ? parola.en : parola.it]];
-      }),
-    );
-    const azione = testi?.[`azione:${voce.id}`];
     return {
       modulo: { campi },
       campi: etichette,
       iniziali,
-      scelte,
-      unita,
-      ...(azione === undefined ? {} : { azione: inglese ? azione.en : azione.it }),
+      ...(descrizione === undefined ? {} : { descrizione }),
+      ...(azione === undefined ? {} : { azione }),
+      ...(Object.keys(scelte).length === 0 ? {} : { scelte }),
+      ...(Object.keys(unita).length === 0 ? {} : { unita }),
     };
   };
   // Il percorso unico di un comando del motore (`esegui.ts`): il menu ≡, Ctrl+/ e

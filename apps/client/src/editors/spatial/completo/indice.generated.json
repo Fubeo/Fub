@@ -3,6 +3,150 @@
   "voci": [
     {
       "fonte": "motore",
+      "id": "addon.pathtools.close",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.close"
+      },
+      "etichetta": {
+        "it": "Chiudi tracciato",
+        "en": "Close Path"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pathtools.corner",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.corner"
+      },
+      "etichetta": {
+        "it": "Rendi angolo",
+        "en": "Make Corner"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pathtools.crossings",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.crossings"
+      },
+      "etichetta": {
+        "it": "Aggiungi punti agli incroci",
+        "en": "Add Points at Crossings"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pathtools.divideDashes",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.divideDashes"
+      },
+      "etichetta": {
+        "it": "Dividi in trattini",
+        "en": "Divide into Dashes"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pathtools.equalize",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.equalize"
+      },
+      "etichetta": {
+        "it": "Uguaglia maniglie",
+        "en": "Equalize Handles"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pathtools.expandDashes",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.expandDashes"
+      },
+      "etichetta": {
+        "it": "Espandi trattini in tracciati",
+        "en": "Expand Dashes into Paths"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pathtools.removeKeepShape",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.removeKeepShape"
+      },
+      "etichetta": {
+        "it": "Rimuovi punti, mantieni forma",
+        "en": "Remove Points, Keep Shape"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pathtools.smooth",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.smooth"
+      },
+      "etichetta": {
+        "it": "Rendi arrotondato",
+        "en": "Make Smooth"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pen.closeJoin",
+      "chiamata": {
+        "comando": "disegno.addon.pen.closeJoin"
+      },
+      "etichetta": {
+        "it": "Chiudi o unisci",
+        "en": "Close or Join"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "clipboard.conflicts",
       "chiamata": {
         "comando": "disegno.clipboard.conflicts"
@@ -467,6 +611,38 @@
     },
     {
       "fonte": "motore",
+      "id": "object.compoundPath.make",
+      "chiamata": {
+        "comando": "disegno.object.compoundPath.make"
+      },
+      "etichetta": {
+        "it": "Crea",
+        "en": "Make"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": "Cmd+8",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "object.compoundPath.release",
+      "chiamata": {
+        "comando": "disegno.object.compoundPath.release"
+      },
+      "etichetta": {
+        "it": "Rilascia",
+        "en": "Release"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": "Cmd+Alt+Shift+8",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "object.distribute",
       "chiamata": {
         "comando": "disegno.object.distribute"
@@ -496,6 +672,22 @@
       "tasto": null,
       "effetto": "cambia",
       "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "object.expand",
+      "chiamata": {
+        "comando": "disegno.object.expand"
+      },
+      "etichetta": {
+        "it": "Espandi…",
+        "en": "Expand…"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
     },
     {
       "fonte": "motore",
@@ -590,6 +782,102 @@
       "posto": "menu/oggetto/trasforma",
       "famiglia": "trasforma",
       "tasto": "Cmd+Shift+M",
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.addAnchorPoints",
+      "chiamata": {
+        "comando": "disegno.object.path.addAnchorPoints"
+      },
+      "etichetta": {
+        "it": "Aggiungi punti di ancoraggio",
+        "en": "Add Anchor Points"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.divideObjectsBelow",
+      "chiamata": {
+        "comando": "disegno.object.path.divideObjectsBelow"
+      },
+      "etichetta": {
+        "it": "Dividi oggetti sottostanti",
+        "en": "Divide Objects Below"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.offsetPath",
+      "chiamata": {
+        "comando": "disegno.object.path.offsetPath"
+      },
+      "etichetta": {
+        "it": "Sposta tracciato…",
+        "en": "Offset Path…"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.outlineStroke",
+      "chiamata": {
+        "comando": "disegno.object.path.outlineStroke"
+      },
+      "etichetta": {
+        "it": "Contorna tratto",
+        "en": "Outline Stroke"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.simplify",
+      "chiamata": {
+        "comando": "disegno.object.path.simplify"
+      },
+      "etichetta": {
+        "it": "Semplifica…",
+        "en": "Simplify…"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.smooth",
+      "chiamata": {
+        "comando": "disegno.object.path.smooth"
+      },
+      "etichetta": {
+        "it": "Smussa…",
+        "en": "Smooth…"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
       "effetto": "cambia",
       "finestra": true
     },
@@ -827,7 +1115,7 @@
         "it": "Unisci",
         "en": "Join"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/tracciato",
       "famiglia": "tracciati",
       "tasto": "Cmd+J",
       "effetto": "cambia",
@@ -843,7 +1131,23 @@
         "it": "Rimuovi punti di ancoraggio",
         "en": "Remove Anchor Points"
       },
-      "posto": "menu/oggetto",
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.reverse",
+      "chiamata": {
+        "comando": "disegno.path.reverse"
+      },
+      "etichetta": {
+        "it": "Inverti direzione tracciato",
+        "en": "Reverse Path Direction"
+      },
+      "posto": "menu/oggetto/tracciato",
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
@@ -878,6 +1182,22 @@
       "posto": "menu/selezione",
       "famiglia": "nucleo",
       "tasto": "Cmd+A",
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.allOnArtboard",
+      "chiamata": {
+        "comando": "disegno.select.allOnArtboard"
+      },
+      "etichetta": {
+        "it": "Tutto nella tavola attiva",
+        "en": "All on Active Artboard"
+      },
+      "posto": "menu/selezione",
+      "famiglia": "livelli",
+      "tasto": "Cmd+Alt+A",
       "effetto": "mostra",
       "finestra": false
     },
@@ -942,6 +1262,182 @@
       "posto": "menu/selezione",
       "famiglia": "nucleo",
       "tasto": "Cmd+Shift+A",
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.object.allOnSameLayers",
+      "chiamata": {
+        "comando": "disegno.select.object.allOnSameLayers"
+      },
+      "etichetta": {
+        "it": "Tutto sugli stessi livelli",
+        "en": "All on Same Layers"
+      },
+      "posto": "menu/selezione/oggetto",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.object.textObjects",
+      "chiamata": {
+        "comando": "disegno.select.object.textObjects"
+      },
+      "etichetta": {
+        "it": "Tutti gli oggetti di testo",
+        "en": "All Text Objects"
+      },
+      "posto": "menu/selezione/oggetto",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.appearance",
+      "chiamata": {
+        "comando": "disegno.select.same.appearance"
+      },
+      "etichetta": {
+        "it": "Aspetto",
+        "en": "Appearance"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.blendingMode",
+      "chiamata": {
+        "comando": "disegno.select.same.blendingMode"
+      },
+      "etichetta": {
+        "it": "Metodo di fusione",
+        "en": "Blending Mode"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.fillAndStroke",
+      "chiamata": {
+        "comando": "disegno.select.same.fillAndStroke"
+      },
+      "etichetta": {
+        "it": "Riempimento e tratto",
+        "en": "Fill & Stroke"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.fillColor",
+      "chiamata": {
+        "comando": "disegno.select.same.fillColor"
+      },
+      "etichetta": {
+        "it": "Colore riempimento",
+        "en": "Fill Color"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.opacity",
+      "chiamata": {
+        "comando": "disegno.select.same.opacity"
+      },
+      "etichetta": {
+        "it": "Opacità",
+        "en": "Opacity"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.shapeType",
+      "chiamata": {
+        "comando": "disegno.select.same.shapeType"
+      },
+      "etichetta": {
+        "it": "Forma",
+        "en": "Shape"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.strokeColor",
+      "chiamata": {
+        "comando": "disegno.select.same.strokeColor"
+      },
+      "etichetta": {
+        "it": "Colore tratto",
+        "en": "Stroke Color"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.strokeWeight",
+      "chiamata": {
+        "comando": "disegno.select.same.strokeWeight"
+      },
+      "etichetta": {
+        "it": "Spessore tratto",
+        "en": "Stroke Weight"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.same.symbolInstance",
+      "chiamata": {
+        "comando": "disegno.select.same.symbolInstance"
+      },
+      "etichetta": {
+        "it": "Istanza di simbolo",
+        "en": "Symbol Instance"
+      },
+      "posto": "menu/selezione/uguale",
+      "famiglia": "livelli",
+      "tasto": null,
       "effetto": "mostra",
       "finestra": false
     },

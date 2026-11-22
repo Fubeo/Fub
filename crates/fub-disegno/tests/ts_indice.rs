@@ -131,7 +131,7 @@ fn indice_json(voci: &[Voce]) -> Value {
     })
 }
 
-/// Un campo con i suoi vincoli di finestra (`minimo`, `predefinito`) se il
+/// Un campo con i suoi vincoli di finestra (`minimo`, `massimo`, `predefinito`) se il
 /// comando ne ha: i predefiniti vengono dallo schema del motore, i minimi da
 /// `catalogo::minimo_del_campo`.
 fn campo_con_vincoli(campo_del_modulo: &Campo, comando: &str) -> Value {

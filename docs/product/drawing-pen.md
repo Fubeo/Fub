@@ -175,9 +175,12 @@ vedono i suoi punti, nel colore d'accento del tema; il file non cambia ancora.
 Lo chiudono:
 
 - **Invio** o **Esc**: il tracciato finisce come lo finisce il motore;
-- **un altro strumento**: il tracciato resta com'è, aperto.
+- **un altro strumento**: il tracciato resta com'è, aperto;
+- **il disegno che cambia sotto**, da un altro riquadro o dal file riletto:
+  il tracciato si chiude com'è, aperto, prima che il cambio arrivi al
+  motore, e i punti messi restano.
 
-In tutti e tre i casi il tracciato è **un passo** di Annulla. Un secondo Esc,
+In tutti i casi il tracciato è **un passo** di Annulla. Un secondo Esc,
 senza niente di aperto, torna alla Selezione. Lo stesso vale per la Penna
 intelligente e la Curvatura.
 
@@ -204,5 +207,79 @@ sono anche nella palette (`Ctrl+/`) e nel menu ≡: con un tracciato scelto e
 nessun punto, Converti e Unisci valgono sul tracciato intero, Taglia ed
 Elimina chiedono i punti. Non toccano i tratti dell'Inchiostro né la carta.
 
+Col Disegno completo acceso, la scheda **Design** dell'ispettore ha anche la
+sezione **Punto di ancoraggio**, con un oggetto o dei punti scelti: lì
+**Converti** in **Angolo** o **Morbido** manda lo stesso comando della riga
+delle opzioni sui punti scelti, e senza punti resta spento col perché. Il
+raggio dell'angolo e l'Elaborazione tracciati del prototipo non ci sono
+ancora: non hanno un comando del motore.
+
 Come ci arrivano i punti, nel contratto: `DrawingToolState.anchors` e il
 `value` dei comandi ([IPC del disegno](../reference/drawing-ipc.md)).
+
+**Angoli** arrotonda un angolo e lo tiene vivo: il raggio si cambia dopo.
+Nel file il tracciato è quello arrotondato, che ogni programma vede, e il
+raggio sta nella ricetta del motore in `<metadata>`
+([ADR del Disegno completo](../architecture/disegno-completo.md)); un
+programma che cambia il tracciato perde solo la ricetta.
+
+### Oggetto › Tracciato
+
+Con dei tracciati scelti, il sottomenu **≡ › Oggetto › Tracciato** (e la
+palette, `Ctrl+/`) fa, in un passo di Annulla e senza finestre. Le voci
+stanno in quattro file, separate da una riga:
+
+- il tracciato intero: **Unisci** e **Rimuovi punti di ancoraggio** (i
+  [punti scelti](#i-punti-scelti)), **Inverti direzione tracciato**,
+  **Contorna tratto**, che fa del tratto una forma piena, **Aggiungi punti
+  di ancoraggio**, uno a metà di ogni segmento, **Dividi oggetti
+  sottostanti**, che taglia ciò che sta sotto col tracciato scelto, che se
+  ne va;
+- il sottomenu **Tracciato composto**, con **Crea** e **Rilascia**: due
+  tracciati diventano uno solo, col buco dove si sovrappongono, e tornano
+  separati;
+- gli strumenti di precisione: **Rendi arrotondato**, **Rendi angolo**,
+  **Uguaglia maniglie**, **Rimuovi punti, mantieni forma** (sui punti
+  scelti), **Chiudi tracciato**, **Aggiungi punti agli incroci** (dove due
+  tracciati si incrociano), **Espandi trattini in tracciati** (un tracciato
+  per trattino);
+- **Chiudi o unisci** della Penna intelligente.
+
+Le file e il sottomenu sono del client (`FILE_TRACCIATO` e
+`RACCOLTE_DEI_MENU` in
+`apps/client/src/editors/spatial/completo/comandi.ts`); il posto
+`menu/oggetto/tracciato` è nella mappa del motore.
+
+Il buco di un tracciato composto viene dal verso dei suoi pezzi, come vuole
+la regola `nonzero` di SVG: Inverti e Rilascia lo rispettano, e il file torna
+uguale dopo due Inverti. Un tracciato di un altro programma con la regola
+`evenodd` resta com'è: questi comandi non lo cambiano e lo dicono. Un
+comando che non trova niente da fare (Dividi gli oggetti sotto senza niente
+sotto, Angolo su punti già angoli) non cambia il file e lo dice. Come gli
+strumenti, i comandi non toccano i tratti dell'Inchiostro: con un tratto a
+mano scelto sono spenti e dicono «L'Inchiostro di Fub non è un tracciato.».
+
+Cinque voci aprono una finestra, con l'anteprima sul foglio:
+
+- **Sposta tracciato…**: un tracciato nuovo, parallelo, alla distanza
+  scritta (un numero negativo lo porta dentro), con le giunzioni ad angolo
+  vivo, arrotondate o smussate e il limite dell'angolo vivo;
+- **Semplifica…**: meno punti di ancoraggio, con la soglia degli angoli e
+  la scelta dei soli segmenti dritti;
+- **Smussa…**: curve morbide al posto delle linee spezzate;
+- **Dividi in trattini**: trattini della lunghezza scritta, con lo spazio
+  fra l'uno e l'altro;
+- **≡ › Oggetto › Espandi…**: il riempimento e il tratto diventano forme
+  piene, su ogni oggetto scelto e non solo sui tracciati.
+
+L'anteprima mostra i contorni nuovi mentre si cambiano i valori: parte
+quando un campo prende il valore (Invio, Tab o un clic fuori), non a ogni
+tasto, e non cambia il file. OK fa il comando in un passo di Annulla;
+Annulla ed Esc chiudono la finestra e lasciano il file com'era. Anche qui un
+tratto dell'Inchiostro scelto spegne le voci. I campi, i valori di partenza
+e i limiti vengono dal motore (`FINESTRE_SCRITTE` in
+`crates/fub-disegno/src/catalogo.rs`); le parole della finestra sono della
+famiglia (`completo/famiglie/tracciati/testi.ts`).
+
+Le altre voci con una finestra (Media, Pulisci, Dividi in griglia…) e le
+maschere di ritaglio non ci sono ancora: sono spente e dicono perché.
