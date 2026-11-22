@@ -1532,6 +1532,23 @@ export const SCENE = touchLast(onPage("shell", [
     viewport: { width, height: 800 },
     prepare,
   })),
+  // **La famiglia «nucleo»** (K6 T11): gli strumenti del motore per scegliere
+  // e per la vista nella colonna del Completo, col motore del banco acceso; la
+  // tendina della casella «Scegli» aperta, e la Selezione diretta scelta (la
+  // sua famiglia pronta, la fila delle opzioni in testata senza un gesto).
+  ...[
+    ["disegno-fam-nucleo", 1280, "Il nucleo nella colonna: Selezione, Selezione diretta, Lazo e la vista del motore, coi nomi e le icone", openDrawing],
+    ["disegno-fam-nucleo-800", 800, "Il nucleo nella colonna nella finestra minima del desktop, 800 px", openDrawing],
+    ["disegno-fam-nucleo-tendina", 1280, "La tendina della casella «Scegli»: Selezione di Fub e Selezione del motore", openColumnGroup],
+    ["disegno-fam-nucleo-diretta", 1280, "La Selezione diretta del motore scelta: la casella accesa, e la famiglia pronta senza un gesto", scegliSelezioneDiretta],
+    ["disegno-fam-nucleo-diretta-800", 800, "La Selezione diretta del motore scelta nella finestra minima del desktop, 800 px", scegliSelezioneDiretta],
+  ].map(([id, width, title, prepare]) => ({
+    id,
+    title,
+    query: "connectors=6&drawing=acceso",
+    viewport: { width, height: 800 },
+    prepare,
+  })),
   // **Il menu ≡ e Ctrl+/ del Completo** (K6 T9a): le voci dell'indice di prova
   // (`?indice=prova`, vedi `fake-ipc.ts`). Il menu ≡ con Oggetto aperto, e la
   // tavolozza con la ricerca «sposta», a 1280 e a 800 px (la finestra minima).
@@ -1562,6 +1579,23 @@ export const SCENE = touchLast(onPage("shell", [
     query: "indice=prova&tasti=conflitto",
     viewport: { width, height: 800 },
     prepare,
+  })),
+  // **Le preferenze del motore in Impostazioni › Disegni** (K6 T11): il
+  // riquadro «Motore del disegno» aperto con la categoria «Guide e griglia»
+  // (colori, scelte, numeri con l'unità), largo e nella finestra minima; poi
+  // un `draw.motore` scritto da un Fub più nuovo, in sola lettura col perché
+  // (`?motore=`, vedi `fake-ipc.ts`).
+  ...[
+    ["impostazioni-motore", 1280, "prova", "Impostazioni › Disegni › Motore del disegno: le categorie del motore, «Guide e griglia» aperta"],
+    ["impostazioni-motore-800", 800, "prova", "Impostazioni › Disegni › Motore del disegno nella finestra minima del desktop, 800 px"],
+    ["impostazioni-motore-nuovo", 1280, "nuovo", "Impostazioni › Disegni › Motore del disegno: preferenze di un Fub più nuovo, in sola lettura col perché"],
+    ["impostazioni-motore-nuovo-800", 800, "nuovo", "Impostazioni › Disegni › Motore del disegno in sola lettura, 800 px"],
+  ].map(([id, width, motore, title]) => ({
+    id,
+    title,
+    query: `drawing=acceso&motore=${motore}`,
+    viewport: { width, height: 800 },
+    prepare: openEnginePrefs,
   })),
   // **La lavagna** (T61): vuota, con le schede e con una scheda attiva, le
   // lavagne di `?lavagna=1` (vedi `fake-ipc.ts`). Le schede si raggiungono
@@ -5210,6 +5244,21 @@ async function openDrawingKeys(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/// Impostazioni con il riquadro «Motore del disegno» aperto, la categoria
+/// «Guide e griglia» aperta e il riquadro portato in cima.
+async function openEnginePrefs(page) {
+  await page.click("#open-settings");
+  const riquadro = '#settings-body details[data-details-key="drawing-engine"]';
+  await page.waitForSelector(`${riquadro} > summary`);
+  await page.click(`${riquadro} > summary`);
+  const griglia = `${riquadro} details[data-details-key="drawing-engine:Guides & Grid"]`;
+  await page.waitForSelector(`${griglia} > summary`);
+  await page.click(`${griglia} > summary`);
+  await page.waitForSelector(`${griglia}[open] .kit-form`);
+  await page.$eval(riquadro, (details) => details.scrollIntoView({ block: "start" }));
+  await page.evaluate(() => document.fonts.ready);
+}
+
 /// La stessa sezione dopo «Importa un insieme…» con un file che non è JSON.
 async function importBrokenKeySet(page) {
   await openDrawingKeys(page);
@@ -5249,6 +5298,17 @@ async function openColumnGroup(page) {
     casella.dispatchEvent(new KeyboardEvent("keydown", { key: lato, bubbles: true, cancelable: true }));
   });
   await page.waitForSelector(".kit-rail-flyout [role='menuitemradio']");
+}
+
+/// La Selezione diretta del motore (K6 T11) scelta dalla sua casella: la
+/// casella si accende quando la famiglia è pronta.
+async function scegliSelezioneDiretta(page) {
+  await openDrawing(page);
+  const casella = '.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]';
+  await page.waitForSelector(casella);
+  await page.click(casella);
+  await page.waitForSelector(`${casella}[aria-pressed="true"], ${casella} [aria-pressed="true"], ${casella}.is-active, ${casella}[data-active]`, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => document.fonts.ready);
 }
 
 /// «Tutti gli strumenti» (K6 T8): il cassetto aperto dalla sua casella; con
