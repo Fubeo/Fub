@@ -74,8 +74,11 @@ mod angoli;
 #[path = "tracciati_tagli.rs"]
 mod tagli;
 
+#[path = "tracciati_strumenti.rs"]
+mod strumenti;
+
 /// I comandi che lavorano sui punti di ancoraggio scelti.
-pub(crate) const SUI_PUNTI: [&str; 9] = [
+pub(crate) const SUI_PUNTI: [&str; 10] = [
     "path.moveAnchors",
     "path.deleteAnchors",
     "path.convertAnchors",
@@ -85,19 +88,22 @@ pub(crate) const SUI_PUNTI: [&str; 9] = [
     "path.averageJoin",
     "path.removeAnchors",
     "addon.pathtools.removeKeepShape",
+    // Imposta punto di ancoraggio: muove i punti scelti (con le maniglie) e ne imposta le maniglie.
+    "addon.pathtools.setAnchor",
 ];
 
 /// I comandi sui punti che senza punti scelti non fanno niente: da ≡ sono
 /// spenti con `needs_anchors`.
-const SOLO_COI_PUNTI: [&str; 4] = [
+const SOLO_COI_PUNTI: [&str; 5] = [
     "path.deleteAnchors",
     "path.cutAtAnchors",
     "path.removeAnchors",
     "addon.pathtools.removeKeepShape",
+    "addon.pathtools.setAnchor",
 ];
 
 /// I comandi di Oggetto › Tracciato senza finestra, sui tracciati scelti.
-const SUGLI_OGGETTI: [&str; 18] = [
+const SUGLI_OGGETTI: [&str; 19] = [
     "path.reverse",
     "object.path.outlineStroke",
     "object.path.addAnchorPoints",
@@ -116,6 +122,7 @@ const SUGLI_OGGETTI: [&str; 18] = [
     "path.lineCut",
     "path.rectCut",
     "path.mirrorCut",
+    "addon.pathtools.erase",
 ];
 
 /// I comandi di Oggetto › Tracciato con una finestra (T12, giro 3), sui
@@ -209,6 +216,38 @@ const MEDIA_E_UNISCI: &str = "path.averageJoin";
 
 /// Il perché di Media e unisci spento.
 const DUE_ESTREMI: &str = "Scegli due tracciati aperti, o un tracciato aperto da chiudere.";
+
+/// Semplifica e Smussa (con il livello, o `auto`): sul testo e sulle forme vive non c'è un tracciato da
+/// cambiare, e il motore risponderebbe in modo generico. Con una scelta che ha almeno un tracciato, il
+/// motore salta il resto, come dice la sua descrizione (K6 T12, finestre).
+const SEMPLIFICA_E_SMUSSA: [&str; 2] = ["object.path.simplify", "object.path.smooth"];
+
+/// Il perché, in italiano, per un testo o una forma viva scelti da sola (o con altri che non sono tracciati).
+const TESTO_NON_SI_SEMPLIFICA: &str = "Il testo non si semplifica: prima crea i profili.";
+const FORMA_NON_SI_SEMPLIFICA: &str = "Una forma non si semplifica: prima trasformala in tracciato.";
+
+/// Il perché di Semplifica e Smussa quando la scelta non ha nessun tracciato, ma solo testo o forme
+/// primitive (un `rect` o un `ellipse` di Fub, che il motore non ha come nodo). Si guarda il tag di
+/// ciascun elemento della mappa, prima di legarlo al motore. `None` se c'è almeno un altro elemento
+/// (un tracciato, un'immagine…), o se la scelta è vuota.
+fn solo_testo_o_forme(copia: &Copia, selezione: &[String]) -> Option<&'static str> {
+    if selezione.is_empty() {
+        return None;
+    }
+    let mut c_e_testo = false;
+    for id in selezione {
+        let elemento = copia.mappa.elemento(copia.mappa.dell_id(id)?)?;
+        match elemento.tag {
+            "text" => c_e_testo = true,
+            "rect" | "ellipse" => {}
+            // Una forma viva di Fub (un rettangolo arrotondato, un'ellisse con la sua ricetta) ha un nodo
+            // con la sua forma: vale come una forma primitiva.
+            _ if elemento.nodo.and_then(|n| copia.documento.node(n)).is_some_and(|n| n.live_shape().is_some()) => {}
+            _ => return None,
+        }
+    }
+    Some(if c_e_testo { TESTO_NON_SI_SEMPLIFICA } else { FORMA_NON_SI_SEMPLIFICA })
+}
 
 /// I due estremi che Media e unisci unirebbe, come li cerca il motore
 /// (`average_join_ends` in `engine/src/cmd/path.rs`), o `None`: i due punti
@@ -320,6 +359,12 @@ impl StatoFamiglia for Stato {
         if !copia.modificabile {
             return Some(DrawingDisabledReason::ReadOnly);
         }
+        // Semplifica e Smussa: il testo e le forme primitive hanno la loro frase, prima dei nodi.
+        if SEMPLIFICA_E_SMUSSA.contains(&id) {
+            if let Some(frase) = solo_testo_o_forme(copia, selezione) {
+                return Some(DrawingDisabledReason::Other { text: frase.into() });
+            }
+        }
         let nodi = match nodi_scelti(copia, selezione) {
             Ok(nodi) => nodi,
             Err(DrawingRefusal::Locked) => return Some(DrawingDisabledReason::ReadOnly),
@@ -400,6 +445,9 @@ impl StatoFamiglia for Stato {
         if tagli::TAGLI.contains(&id) {
             return tagli::argomenti(id, &valore);
         }
+        if strumenti::STRUMENTI.contains(&id) {
+            return strumenti::argomenti(id, copia, valore);
+        }
         argomenti_del_punto(id, copia, valore)
     }
 
@@ -412,6 +460,15 @@ impl StatoFamiglia for Stato {
         mano::livello(id, copia)
     }
 
+    /// Semplifica e Smussa su solo testo o forme primitive: `unsupported`, prima dei nodi della scelta
+    /// (che per un `rect` darebbero `unmapped`), con la stessa frase della voce spenta (K6 T12).
+    fn rifiuto_prima_dei_nodi(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
+        if !SEMPLIFICA_E_SMUSSA.contains(&id) {
+            return None;
+        }
+        solo_testo_o_forme(copia, selezione).map(|_| DrawingRefusal::Unsupported)
+    }
+
     fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
         if mano::MANO.contains(&id) {
             return mano::rifiuto(id, copia, selezione);
@@ -421,6 +478,12 @@ impl StatoFamiglia for Stato {
         }
         if tagli::TAGLI.contains(&id) {
             return tagli::rifiuto(copia, selezione);
+        }
+        if id == strumenti::GOMMA_PUNTI {
+            if sceglie_inchiostro(copia, selezione) {
+                return Some(DrawingRefusal::Unmapped);
+            }
+            return strumenti::rifiuto(copia, selezione);
         }
         if (sugli_oggetti(id) || RITAGLI.contains(&id)) && sceglie_inchiostro(copia, selezione) {
             return Some(DrawingRefusal::Unmapped);
