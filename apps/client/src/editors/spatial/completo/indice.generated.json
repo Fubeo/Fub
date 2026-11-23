@@ -115,6 +115,54 @@
     },
     {
       "fonte": "motore",
+      "id": "addon.color.applyNearestSwatch",
+      "chiamata": {
+        "comando": "disegno.addon.color.applyNearestSwatch"
+      },
+      "etichetta": {
+        "it": "Applica campione più vicino",
+        "en": "Apply Nearest Swatch"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.color.nearestSwatch",
+      "chiamata": {
+        "comando": "disegno.addon.color.nearestSwatch"
+      },
+      "etichetta": {
+        "it": "Trova campione più vicino",
+        "en": "Find Nearest Swatch"
+      },
+      "posto": "interno",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.color.select",
+      "chiamata": {
+        "comando": "disegno.addon.color.select"
+      },
+      "etichetta": {
+        "it": "Seleziona per tipo di colore",
+        "en": "Select by Color Kind"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "addon.pathtools.close",
       "chiamata": {
         "comando": "disegno.addon.pathtools.close"
@@ -349,6 +397,22 @@
       },
       "posto": "ispettore/design",
       "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "appearance.reduceToBasic",
+      "chiamata": {
+        "comando": "disegno.appearance.reduceToBasic"
+      },
+      "etichetta": {
+        "it": "Riduci ad aspetto di base",
+        "en": "Reduce to Basic Appearance"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "aspetto",
       "tasto": null,
       "effetto": "cambia",
       "finestra": false
@@ -3379,6 +3443,22 @@
     },
     {
       "fonte": "motore",
+      "id": "swatch.library.add",
+      "chiamata": {
+        "comando": "disegno.swatch.library.add"
+      },
+      "etichetta": {
+        "it": "Aggiungi ai campioni",
+        "en": "Add to Swatches"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "swatch.library.get",
       "chiamata": {
         "comando": "disegno.swatch.library.get"
@@ -5067,6 +5147,22 @@
       },
       "posto": "ispettore/design",
       "famiglia": "testo",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "pannello",
+      "id": "color",
+      "chiamata": {
+        "client": "color"
+      },
+      "etichetta": {
+        "it": "Colore",
+        "en": "Color"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "colore",
       "tasto": null,
       "effetto": "mostra",
       "finestra": false

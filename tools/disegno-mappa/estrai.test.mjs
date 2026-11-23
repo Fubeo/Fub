@@ -126,7 +126,17 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   // T16 testo base le sette del testo: `type.changeCase`, `type.createOutlines`,
   // `type.convertToAreaType`, `type.convertToPointType`, `edit.findReplace`, `edit.findNext`
   // e `text.editRange`.
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1104, fub: 114, escluso: 12, fatto: 321 });
+  // T14 librerie 2 porta a «fatto» `swatch.library.add`: copia una libreria di base nel disegno, con i
+  // campioni globali e senza gruppo (casi in `tests/famiglie/colore.json`). Restano «da fare» le finestre
+  // delle librerie e le librerie dell'utente (la cartella del desktop non c'è nel Completo).
+  // T14 pannello colore: il pannello `color` diventa «fatto» (la sezione Colore del Design, con la sua
+  // prova in colore.json); `ui.colorPicker` e `ui.colorPanel` restano «da fare», con la causa nella nota.
+  // T15 aspetto: Riduci ad aspetto di base («fatto», con la riapertura dei due riempimenti); Svuota
+  // resta «da fare», perché il file riaperto perde l'oggetto (la causa è nella nota).
+  // T14 colori aggiunti (giro 9, punto 1): Seleziona per tipo di colore (con la sua finestra),
+  // Trova e Applica il campione più vicino: tre in più. Le letture del colore e le tinte piatte
+  // restano «da fare» in questo giro; stampa e filtro restano «da fare» con la causa.
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1098, fub: 114, escluso: 12, fatto: 327 });
 });
 
 // --- un motore finto ---------------------------------------------------------------
