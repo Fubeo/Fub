@@ -246,6 +246,23 @@ fn una_selezione_con_un_elemento_non_mappato_non_cambia_niente() {
         "disegno.path.close",
         "disegno.path.appendAnchor",
         "disegno.path.split",
+        // La Curvatura e la penna a passi (T12 curvatura) nominano il tracciato con `element`
+        // nel valore, e la Curvatura crea un tracciato nuovo: nessuno guarda la scelta.
+        "disegno.path.reshape",
+        "disegno.path.reshapeSegment",
+        "disegno.path.curvatureEdit",
+        "disegno.path.curvature",
+        "disegno.path.setAnchors",
+        "disegno.addon.pen.append",
+        "disegno.addon.pen.close",
+        "disegno.addon.pen.segment",
+        "disegno.addon.pen.removePoint",
+        "disegno.addon.pen.togglePoint",
+        "disegno.addon.pen.reshape",
+        // I colori recenti e i proxy di riempimento e tratto (K6 T14) sono letture della sessione:
+        // non guardano la scelta.
+        "disegno.paint.recent",
+        "disegno.paint.proxies",
         // La Matita (K6 T12, giro 9) fa un tracciato nuovo: non guarda la scelta.
         "disegno.path.freehand",
         "disegno.swatch.new",
@@ -275,6 +292,13 @@ fn una_selezione_con_un_elemento_non_mappato_non_cambia_niente() {
         "disegno.view.transparencyGrid",
         // Seleziona grafica (K6 T15, giro 2) prende il livello dal valore (`id`), non dalla scelta.
         "disegno.layer.selectAll",
+        // Le librerie di campioni (K6 T14) si leggono dal motore, senza guardare la scelta.
+        "disegno.swatch.library.list",
+        "disegno.swatch.library.get",
+        // Le letture della Trasparenza (K6 T15, giro maschere) non cambiano il disegno: con un
+        // elemento non mappato danno il vuoto, come le altre letture.
+        "disegno.transparency.info",
+        "disegno.transparency.opacityMaskInfo",
     ];
     let comandi = d.comandi(&["oa1a1a1a1".into(), "onessuno1".into()]);
     let accesi: Vec<&str> = comandi

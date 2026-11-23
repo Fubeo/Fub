@@ -62,6 +62,12 @@ colore ignoto.
 
 ## I colori recenti
 
+I recenti e i due colori del riempimento e del tratto si leggono dal motore
+con `paint.recent` e `paint.proxies` (letture, senza cambiare il file). La
+sfumatura a forma libera (punti e linee, `paint.freeform.*`) non si scrive
+ancora: il formato della scena ha solo sfumature lineari e radiali, e il
+Disegno non la accetta come argomento di una sfumatura.
+
 Un colore scritto e scelto entra fra i recenti: dal campo del
 riempimento o del contorno e come colore con cui si disegna; anche il colore con cui si disegnava prima resta fra loro. Un
 campione no, perché ha la sua griglia. I recenti valgono per tutti i disegni
@@ -134,6 +140,11 @@ griglia scorre dentro la scheda.
   scelti, o di tutto il disegno senza niente di scelto.
 - **Togli i non usati** elimina in un passo i campioni che nessun oggetto,
   gruppo o altra risorsa usa; spento se sono usati tutti.
+- **Librerie di campioni**: il motore sa l'elenco delle librerie di base e
+  i loro campioni, con il loro conto; la finestra che li mostra e il
+  comando che ne aggiunge al disegno non ci sono ancora. Aggiungere campioni
+  di una libreria rifiuterebbe comunque: le librerie di base hanno campioni
+  non globali e gruppi, che il formato del disegno non scrive.
 
 Le stesse finestre si aprono dal menu ≡ e da Ctrl+/: «Nuovo campione…» e
 «Opzioni campione…», spenta finché non c'è un campione scelto.

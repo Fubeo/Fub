@@ -110,7 +110,18 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   // `polarGrid`) sono «fatto», senza più «aspetta T27»: quattro in più.
   // T13 generatore (giro 7): il Generatore forme (`shapeBuilder.merge`, la lettura
   // `shapeBuilder.regions` e lo strumento `shapeBuilder`) è «fatto»: tre in più.
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1130, fub: 114, escluso: 12, fatto: 295 });
+  // T12 curvatura porta a «fatto» undici righe: `path.curvature`, `.curvatureEdit`, `.reshape`,
+  // `.reshapeSegment`, `.setAnchors` e le sei `addon.pen.*` (append, close, segment, removePoint,
+  // togglePoint, reshape), come comandi su un punto con `element` (la Curvatura crea o sostituisce).
+  // T14 sfumatura libera: le letture `paint.recent` e `paint.proxies` diventano «fatto»; le sette
+  // righe della sfumatura libera (`paint.freeform.*`) restano «da fare», perché il formato della
+  // scena non ha punti né linee per una sfumatura (la causa è nella nota della mappa).
+  // T14 librerie porta a «fatto» le due letture delle librerie di base, `swatch.library.list` e
+  // `swatch.library.get` (con casi in `tests/famiglie/colore.json`). Aggiungere campioni da una
+  // libreria (`swatch.library.add`) e le finestre restano «da fare», con la causa nella nota.
+  // T15 maschere: Crea maschera di opacità e le due letture della Trasparenza («fatto»); le altre
+  // maschere, il pannello e l'isolamento della pagina restano «da fare» con la causa nella nota.
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1112, fub: 114, escluso: 12, fatto: 313 });
 });
 
 // --- un motore finto ---------------------------------------------------------------

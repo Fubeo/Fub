@@ -243,6 +243,38 @@
     },
     {
       "fonte": "motore",
+      "id": "addon.pen.append",
+      "chiamata": {
+        "comando": "disegno.addon.pen.append"
+      },
+      "etichetta": {
+        "it": "Penna intelligente",
+        "en": "Smart Pen"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pen.close",
+      "chiamata": {
+        "comando": "disegno.addon.pen.close"
+      },
+      "etichetta": {
+        "it": "Chiudi tracciato",
+        "en": "Close Path"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "addon.pen.closeJoin",
       "chiamata": {
         "comando": "disegno.addon.pen.closeJoin"
@@ -252,6 +284,70 @@
         "en": "Close or Join"
       },
       "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pen.removePoint",
+      "chiamata": {
+        "comando": "disegno.addon.pen.removePoint"
+      },
+      "etichetta": {
+        "it": "Rimuovi punti, mantieni forma",
+        "en": "Remove Points, Keep Shape"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pen.reshape",
+      "chiamata": {
+        "comando": "disegno.addon.pen.reshape"
+      },
+      "etichetta": {
+        "it": "Rimodella segmento",
+        "en": "Reshape Segment"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pen.segment",
+      "chiamata": {
+        "comando": "disegno.addon.pen.segment"
+      },
+      "etichetta": {
+        "it": "Segmento diritto o curvo",
+        "en": "Straight or Curved Segment"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "addon.pen.togglePoint",
+      "chiamata": {
+        "comando": "disegno.addon.pen.togglePoint"
+      },
+      "etichetta": {
+        "it": "Converti punto di ancoraggio",
+        "en": "Convert Anchor Point"
+      },
+      "posto": "ispettore/design",
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
@@ -1955,6 +2051,38 @@
     },
     {
       "fonte": "motore",
+      "id": "paint.proxies",
+      "chiamata": {
+        "comando": "disegno.paint.proxies"
+      },
+      "etichetta": {
+        "it": "Riempimento e tratto",
+        "en": "Fill and Stroke"
+      },
+      "posto": "interno",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "paint.recent",
+      "chiamata": {
+        "comando": "disegno.paint.recent"
+      },
+      "etichetta": {
+        "it": "Colori recenti",
+        "en": "Recent Colors"
+      },
+      "posto": "interno",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "paint.sampleColor",
       "chiamata": {
         "comando": "disegno.paint.sampleColor"
@@ -2138,6 +2266,38 @@
       "etichetta": {
         "it": "Converti punti di ancoraggio",
         "en": "Convert Anchor Points"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.curvature",
+      "chiamata": {
+        "comando": "disegno.path.curvature"
+      },
+      "etichetta": {
+        "it": "Curvatura",
+        "en": "Curvature"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.curvatureEdit",
+      "chiamata": {
+        "comando": "disegno.path.curvatureEdit"
+      },
+      "etichetta": {
+        "it": "Curvatura",
+        "en": "Curvature"
       },
       "posto": "ispettore/design",
       "famiglia": "tracciati",
@@ -2339,6 +2499,38 @@
     },
     {
       "fonte": "motore",
+      "id": "path.reshape",
+      "chiamata": {
+        "comando": "disegno.path.reshape"
+      },
+      "etichetta": {
+        "it": "Rimodella",
+        "en": "Reshape"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.reshapeSegment",
+      "chiamata": {
+        "comando": "disegno.path.reshapeSegment"
+      },
+      "etichetta": {
+        "it": "Rimodella segmento",
+        "en": "Reshape Segment"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "path.reverse",
       "chiamata": {
         "comando": "disegno.path.reverse"
@@ -2348,6 +2540,22 @@
         "en": "Reverse Path Direction"
       },
       "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.setAnchors",
+      "chiamata": {
+        "comando": "disegno.path.setAnchors"
+      },
+      "etichetta": {
+        "it": "Imposta punti di ancoraggio",
+        "en": "Set Anchors"
+      },
+      "posto": "ispettore/design",
       "famiglia": "tracciati",
       "tasto": null,
       "effetto": "cambia",
@@ -3139,6 +3347,38 @@
     },
     {
       "fonte": "motore",
+      "id": "swatch.library.get",
+      "chiamata": {
+        "comando": "disegno.swatch.library.get"
+      },
+      "etichetta": {
+        "it": "Libreria campioni",
+        "en": "Swatch Library"
+      },
+      "posto": "interno",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "swatch.library.list",
+      "chiamata": {
+        "comando": "disegno.swatch.library.list"
+      },
+      "etichetta": {
+        "it": "Librerie campioni",
+        "en": "Swatch Libraries"
+      },
+      "posto": "interno",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "swatch.list",
       "chiamata": {
         "comando": "disegno.swatch.list"
@@ -3263,6 +3503,54 @@
       "famiglia": "testo",
       "tasto": null,
       "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "transparency.info",
+      "chiamata": {
+        "comando": "disegno.transparency.info"
+      },
+      "etichetta": {
+        "it": "Informazioni trasparenza",
+        "en": "Transparency Info"
+      },
+      "posto": "interno",
+      "famiglia": "aspetto",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "transparency.makeOpacityMask",
+      "chiamata": {
+        "comando": "disegno.transparency.makeOpacityMask"
+      },
+      "etichetta": {
+        "it": "Crea maschera di opacità",
+        "en": "Make Opacity Mask"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "aspetto",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "transparency.opacityMaskInfo",
+      "chiamata": {
+        "comando": "disegno.transparency.opacityMaskInfo"
+      },
+      "etichetta": {
+        "it": "Informazioni maschera di opacità",
+        "en": "Opacity Mask Info"
+      },
+      "posto": "interno",
+      "famiglia": "aspetto",
+      "tasto": null,
+      "effetto": "legge",
       "finestra": false
     },
     {
