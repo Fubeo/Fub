@@ -60,6 +60,7 @@ import { parseWireOp, type Op, type Reason } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
 import { plural, t, type DrawKey } from "../strings";
 import { gesture as asGesture, transformedMatrix, transformValue } from "../tools/edit";
+import { agganciDelMotore } from "../tools/grid";
 import { ADDED, DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX } from "../tools/editor/constants";
 import type { EditorContext } from "../tools/editor/context";
 import { layerRefusal, layerTitle, matrixText } from "../tools/editor/helpers";
@@ -580,6 +581,14 @@ export function installGestiMotore(ctx: EditorContext): void {
       });
     },
   });
+  /// I segni dell'ultima Misura (la linea e le sue misure), in coordinate di
+  /// scena: restano sul foglio fino alla misura dopo, come in VectorCraft
+  /// (`xform/measure.rs`), e tornano se quella si annulla con Esc. Li toglie
+  /// lo strumento cambiato.
+  let misura: readonly DrawingOverlay[] | null = null;
+  const mostraMisura = (): void => {
+    if (misura !== null && ctx.motoreTool === "measure") ctx.showShape(segniComeForma(misura, ctx.camera.scale), IDENTITY);
+  };
   const ingressi: DrawingInput[] = [];
   let fotogrammaScrittura: number | null = null;
   let scritturaInVolo = false;
@@ -619,6 +628,10 @@ export function installGestiMotore(ctx: EditorContext): void {
     chiudiAperto([]);
     ctx.cancelGesture();
     ctx.motoreSopra(null);
+    if (misura !== null) {
+      misura = null;
+      ctx.showShape(null, IDENTITY);
+    }
     if (id === null) {
       ctx.motoreTool = null;
       ctx.surface.style.cursor = "";
@@ -708,7 +721,9 @@ export function installGestiMotore(ctx: EditorContext): void {
     kind,
     x: sample.x,
     y: sample.y,
-    pressure: kind === "up" ? 0 : (sample.p ?? 0.5),
+    // Un campione senza pressione (il mouse, un dito) è premuto in pieno, come in VectorCraft
+    // (`PointerEvent::new`, pressione 1): il Pennello ne fa un contorno uniforme.
+    pressure: kind === "up" ? 0 : (sample.p ?? 1),
     shift: ctx.shift,
     alt: ctx.alt,
     cmd: ctx.free,
@@ -756,7 +771,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       layer,
       selection: [...ctx.selection],
       zoom: ctx.camera.scale,
-      snap: { grid: ctx.snapOn() ? ctx.snapStep() : null, free: ctx.free },
+      snap: { grid: ctx.snapOn() ? ctx.snapStep() : null, free: ctx.free, ...agganciDelMotore(ctx.grid) },
       style: shape ? { stroke: color, width, fill: null } : null,
       // Il Testo scrive la parola del testo nuovo, che poi si cambia
       // nel campo «Testo» dell'ispettore.
@@ -1136,6 +1151,31 @@ export function installGestiMotore(ctx: EditorContext): void {
     ctx.painter.setDraft(null);
   };
 
+  /// Il rilascio della Misura: gli ultimi eventi come anteprima, i cui segni
+  /// restano sul foglio, poi il `commit`, che non cambia il disegno. La
+  /// sessione rimette lo strumento a capo dopo il `commit`: i segni li tiene
+  /// il client.
+  const misuraFinita = (g: MotoreGesture, eventi: DrawingPointer[]): void => {
+    const ultimi = send(g, "preview", eventi);
+    const done = ultimi.then((anteprima) => {
+      if (ctx.disposed) return;
+      if (anteprima !== null && anteprima.refused === null) {
+        const segni = anteprima.preview?.overlays ?? [];
+        misura = segni.length > 0 ? segni : null;
+      }
+      const outcome = send(g, "commit", []);
+      void outcome.finally(() => lasciaComandi(g));
+      return outcome.then((esito) => {
+        if (ctx.disposed) return;
+        if (esito === null) clearPreview(g);
+        else applyOutcome(g, esito, tapOf(g));
+        mostraMisura();
+        ctx.showHandles();
+      });
+    });
+    ultimo = done;
+  };
+
   const motoreEnd = (g: MotoreGesture): void => {
     if (g.ended) return;
     g.ended = true;
@@ -1148,6 +1188,10 @@ export function installGestiMotore(ctx: EditorContext): void {
     for (const pezzo of pezzi.slice(0, -1)) void send(g, "preview", pezzo);
     if (typeof g.tool === "object" && (A_PIU_CLIC.has(g.tool.engine.id) || STRUMENTI_CHE_SCRIVONO.has(g.tool.engine.id))) {
       tieniAperto(g, pezzi[pezzi.length - 1] ?? []);
+      return;
+    }
+    if (typeof g.tool === "object" && g.tool.engine.id === "measure") {
+      misuraFinita(g, pezzi[pezzi.length - 1] ?? []);
       return;
     }
     const outcome = send(g, "commit", pezzi[pezzi.length - 1] ?? []);
@@ -1501,6 +1545,9 @@ export function installGestiMotore(ctx: EditorContext): void {
       lasciaComandi(g);
     }
     clearPreview(g);
+    // La misura di prima torna dopo che chi annulla ha pulito le anteprime
+    // (`clearPreviews` in `curvature-tool.ts`).
+    if (typeof g.tool === "object" && g.tool.engine.id === "measure") queueMicrotask(mostraMisura);
     if (g.before.join("\n") !== ctx.selection.join("\n")) ctx.select(g.before);
   };
   ctx.motoreCancel = motoreCancel;

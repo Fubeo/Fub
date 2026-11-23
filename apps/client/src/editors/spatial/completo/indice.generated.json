@@ -1923,6 +1923,22 @@
     },
     {
       "fonte": "motore",
+      "id": "object.liquify",
+      "chiamata": {
+        "comando": "disegno.object.liquify"
+      },
+      "etichetta": {
+        "it": "Fluidifica",
+        "en": "Liquify"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "pennelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "object.lock",
       "chiamata": {
         "comando": "disegno.object.lock"
@@ -4579,6 +4595,118 @@
     },
     {
       "fonte": "motore",
+      "id": "type.resetHorizontalScale",
+      "chiamata": {
+        "comando": "disegno.type.resetHorizontalScale"
+      },
+      "etichetta": {
+        "it": "Reimposta scala orizzontale",
+        "en": "Reset Horizontal Scale"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": "Cmd+Shift+X",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.resetTracking",
+      "chiamata": {
+        "comando": "disegno.type.resetTracking"
+      },
+      "etichetta": {
+        "it": "Reimposta spaziatura caratteri e crenatura",
+        "en": "Reset Tracking and Kerning"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": "Cmd+Alt+Q",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.size.decrease",
+      "chiamata": {
+        "comando": "disegno.type.size.decrease"
+      },
+      "etichetta": {
+        "it": "Riduci dimensione font",
+        "en": "Decrease Font Size"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": "Cmd+Shift+,",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.size.decreaseByFive",
+      "chiamata": {
+        "comando": "disegno.type.size.decreaseByFive"
+      },
+      "etichetta": {
+        "it": "Riduci dimensione font di cinque incrementi",
+        "en": "Decrease Font Size by Five Steps"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": "Cmd+Alt+Shift+,",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.size.increase",
+      "chiamata": {
+        "comando": "disegno.type.size.increase"
+      },
+      "etichetta": {
+        "it": "Aumenta dimensione font",
+        "en": "Increase Font Size"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": "Cmd+Shift+.",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.size.increaseByFive",
+      "chiamata": {
+        "comando": "disegno.type.size.increaseByFive"
+      },
+      "etichetta": {
+        "it": "Aumenta dimensione font di cinque incrementi",
+        "en": "Increase Font Size by Five Steps"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": "Cmd+Alt+Shift+.",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.step",
+      "chiamata": {
+        "comando": "disegno.type.step"
+      },
+      "etichetta": {
+        "it": "Dimensione testo a incrementi",
+        "en": "Step Type"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "view.drawMode",
       "chiamata": {
         "comando": "disegno.view.drawMode"
@@ -5351,6 +5479,38 @@
     },
     {
       "fonte": "interfaccia",
+      "id": "view.smartGuides",
+      "chiamata": {
+        "client": "view.smartGuides"
+      },
+      "etichetta": {
+        "it": "Guide sensibili",
+        "en": "Smart Guides"
+      },
+      "posto": "menu/visualizza",
+      "famiglia": "vista",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "view.snapToGlyph",
+      "chiamata": {
+        "client": "view.snapToGlyph"
+      },
+      "etichetta": {
+        "it": "Aggancia a glifo",
+        "en": "Snap to Glyph"
+      },
+      "posto": "menu/visualizza",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
       "id": "view.snapToGrid",
       "chiamata": {
         "client": "view.snapToGrid"
@@ -5374,6 +5534,22 @@
       "etichetta": {
         "it": "Aggancia ai pixel",
         "en": "Snap to Pixel"
+      },
+      "posto": "menu/visualizza",
+      "famiglia": "vista",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "view.snapToPoint",
+      "chiamata": {
+        "client": "view.snapToPoint"
+      },
+      "etichetta": {
+        "it": "Aggancia al punto",
+        "en": "Snap to Point"
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
@@ -5495,6 +5671,54 @@
     },
     {
       "fonte": "strumento",
+      "id": "areaType",
+      "chiamata": {
+        "strumento": "areaType"
+      },
+      "etichetta": {
+        "it": "Strumento Testo in area",
+        "en": "Area Type Tool"
+      },
+      "posto": "colonna/testo",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "artboard",
+      "chiamata": {
+        "strumento": "artboard"
+      },
+      "etichetta": {
+        "it": "Strumento Tavola",
+        "en": "Artboard Tool"
+      },
+      "posto": "colonna/misura",
+      "famiglia": "tavole",
+      "tasto": "Shift+O",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "bloat",
+      "chiamata": {
+        "strumento": "bloat"
+      },
+      "etichetta": {
+        "it": "Strumento Gonfia",
+        "en": "Bloat Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "blobBrush",
       "chiamata": {
         "strumento": "blobBrush"
@@ -5521,6 +5745,22 @@
       },
       "posto": "colonna/disegna",
       "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "crystallize",
+      "chiamata": {
+        "strumento": "crystallize"
+      },
+      "etichetta": {
+        "it": "Strumento Cristallizza",
+        "en": "Crystallize Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
       "tasto": null,
       "effetto": "cambia",
       "finestra": false
@@ -5783,6 +6023,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "measure",
+      "chiamata": {
+        "strumento": "measure"
+      },
+      "etichetta": {
+        "it": "Strumento Misura",
+        "en": "Measure Tool"
+      },
+      "posto": "colonna/misura",
+      "famiglia": "tavole",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "mirrorCut",
       "chiamata": {
         "strumento": "mirrorCut"
@@ -5794,6 +6050,22 @@
       "posto": "colonna/disegna",
       "famiglia": "tracciati",
       "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "paintbrush",
+      "chiamata": {
+        "strumento": "paintbrush"
+      },
+      "etichetta": {
+        "it": "Strumento Pennello",
+        "en": "Paintbrush Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": "B",
       "effetto": "cambia",
       "finestra": false
     },
@@ -5879,6 +6151,38 @@
     },
     {
       "fonte": "strumento",
+      "id": "pucker",
+      "chiamata": {
+        "strumento": "pucker"
+      },
+      "etichetta": {
+        "it": "Strumento Contrai",
+        "en": "Pucker Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "puppetWarp",
+      "chiamata": {
+        "strumento": "puppetWarp"
+      },
+      "etichetta": {
+        "it": "Strumento Alterazione marionetta",
+        "en": "Puppet Warp Tool"
+      },
+      "posto": "colonna/trasforma",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "rectCut",
       "chiamata": {
         "strumento": "rectCut"
@@ -5943,6 +6247,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "reshape",
+      "chiamata": {
+        "strumento": "reshape"
+      },
+      "etichetta": {
+        "it": "Strumento Rimodella",
+        "en": "Reshape Tool"
+      },
+      "posto": "colonna/trasforma",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "rotate",
       "chiamata": {
         "strumento": "rotate"
@@ -6002,6 +6322,22 @@
       "posto": "colonna/trasforma",
       "famiglia": "trasforma",
       "tasto": "S",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "scallop",
+      "chiamata": {
+        "strumento": "scallop"
+      },
+      "etichetta": {
+        "it": "Strumento Smerla",
+        "en": "Scallop Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": null,
       "effetto": "cambia",
       "finestra": false
     },
@@ -6167,6 +6503,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "twirl",
+      "chiamata": {
+        "strumento": "twirl"
+      },
+      "etichetta": {
+        "it": "Strumento Vortice",
+        "en": "Twirl Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "type",
       "chiamata": {
         "strumento": "type"
@@ -6178,6 +6530,54 @@
       "posto": "colonna/testo",
       "famiglia": "testo",
       "tasto": "T",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "typeOnPath",
+      "chiamata": {
+        "strumento": "typeOnPath"
+      },
+      "etichetta": {
+        "it": "Strumento Testo su tracciato",
+        "en": "Type on a Path Tool"
+      },
+      "posto": "colonna/testo",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "warp",
+      "chiamata": {
+        "strumento": "warp"
+      },
+      "etichetta": {
+        "it": "Strumento Altera",
+        "en": "Warp Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": "Shift+R",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "wrinkle",
+      "chiamata": {
+        "strumento": "wrinkle"
+      },
+      "etichetta": {
+        "it": "Strumento Grinza",
+        "en": "Wrinkle Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": null,
       "effetto": "cambia",
       "finestra": false
     },

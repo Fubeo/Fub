@@ -85,6 +85,8 @@ export const MOTORE_PRONTO: ReadonlySet<string> = new Set([
   "slideAnchor",
   "extendPath",
   "pencil",
+  // Il Pennello: la Matita con lo stile «pennello», senza riempimento.
+  "paintbrush",
   "blobBrush",
   "smooth",
   "join",
@@ -115,14 +117,32 @@ export const MOTORE_PRONTO: ReadonlySet<string> = new Set([
   "reflect",
   "scale",
   "shear",
-  // La Trasformazione libera (E), nella stessa casella.
+  // Rimodella e la Trasformazione libera (E), nella stessa casella.
+  "reshape",
   "freeTransform",
+  // La Marionetta: gli spilli restano nel documento fra un gesto e l'altro.
+  "puppetWarp",
+  // I pennelli che deformano (la casella «Larghezza»): un comando, `object.liquify`.
+  "warp",
+  "twirl",
+  "pucker",
+  "bloat",
+  "scallop",
+  "crystallize",
+  "wrinkle",
   // T16 giro 1: il Testo di punto.
   "type",
+  // Il Testo in area: trascinato fa il riquadro, sul contorno di un rettangolo lo prende come cornice.
+  "areaType",
+  "typeOnPath",
   // T15 giro 6: lo strumento Sfumatura, con il suo annotatore.
   "gradient",
-  // T14 giro 6: il Contagocce (la casella «colore»; la Misura aspetta T19).
+  // T14 giro 6: il Contagocce (la casella «colore»).
   "eyedropper",
+  // La Misura: la linea e le misure restano sul foglio fino alla misura dopo.
+  "measure",
+  // La Tavola: crea, sposta (coi disegni dentro) e ridimensiona le tavole.
+  "artboard",
 ]);
 
 /// L'icona di uno strumento del motore nella colonna e nel cassetto: quella
@@ -141,11 +161,22 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   rotateView: "draw-rotate",
   // Le trasformazioni (T13 giro 5): Inclina ha il parallelogramma del catalogo.
   eyedropper: "draw-eyedropper",
+  measure: "draw-measure",
+  artboard: "draw-artboard",
   rotate: "draw-rotate",
   reflect: "draw-flip-h",
   scale: "draw-scale",
   shear: "draw-shear",
+  reshape: "draw-reshape",
+  warp: "draw-warp",
+  twirl: "draw-twirl",
+  pucker: "draw-pucker",
+  bloat: "draw-bloat",
+  scallop: "draw-scallop",
+  crystallize: "draw-crystallize",
+  wrinkle: "draw-wrinkle",
   freeTransform: "draw-free-transform",
+  puppetWarp: "draw-puppet-warp",
   lineSegment: "draw-line",
   arc: "draw-arc",
   spiral: "draw-spiral",
@@ -170,6 +201,7 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   extendPath: "draw-point-join",
   // La Matita e la Gomma: la prima dal prototipo, le altre dal catalogo.
   pencil: "draw-pencil",
+  paintbrush: "draw-paintbrush",
   smooth: "draw-pencil",
   join: "draw-point-join",
   sharedEdge: "draw-point-join",
@@ -185,6 +217,8 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   rectCut: "draw-scissors",
   // Il Testo del motore: l'icona del Testo di Fub, con cui sta nella casella.
   type: "draw-text",
+  areaType: "draw-area-type",
+  typeOnPath: "draw-type-on-path",
   // Lo strumento Sfumatura: l'icona del prototipo (`data-slot="gradient"`).
   gradient: "draw-gradient",
 };

@@ -258,6 +258,30 @@ pub(crate) fn differenza(
     lavoro.nuovi(&prima, dopo)?;
     lavoro.ordine(&prima, dopo)?;
     lavoro.ident.extend(ident_del_confronto);
+    // Le tavole: le operazioni sui `view` e sulle loro carte, che il motore
+    // non ha come oggetti (`crate::tavole`).
+    let delle_tavole = {
+        let mappa = &copia.mappa;
+        let dati = &mut lavoro.dati;
+        crate::tavole::operazioni(
+            &copia.tavole,
+            &copia.documento.artboards,
+            &dopo.artboards,
+            copia.radice,
+            &mut |specie| {
+                let id = id::nuovo(specie, &|id| mappa.id_preso(id) || dati.contains(id))?;
+                dati.insert(id.clone());
+                Some(id)
+            },
+        )
+        .map_err(|e| match e {
+            crate::tavole::NonSiScrive::FuoriRegola => {
+                no("le carte del file non vanno con le loro tavole: le tavole non cambiano")
+            }
+            crate::tavole::NonSiScrive::Id => no("nessun id nuovo libero"),
+            crate::tavole::NonSiScrive::Matrice => no("la radice del file non si inverte"),
+        })?
+    };
     let Lavoro {
         ident,
         mut remove,
@@ -299,6 +323,9 @@ pub(crate) fn differenza(
         return Err(Rifiuto::TroppoGrande);
     }
     crate::perdite::controlla(&copia.perdite, &ops).map_err(Rifiuto::NonMappato)?;
+    // Le tavole non sono oggetti del motore: il controllo delle parti non
+    // mappate non le guarda.
+    ops.extend(delle_tavole);
     // I campioni nuovi o cambiati prima di chi li usa, quelli tolti per
     // ultimi, quando nessuno li usa più. Sono risorse, non oggetti del
     // disegno: il controllo delle parti non mappate non li guarda.
@@ -387,6 +414,20 @@ fn ops_delle_sfumature(copia: &Copia, campioni: &[Value], elems: Vec<Value>) -> 
             "elem": { "tag": "defs", "attrs": { "id": campioni::DEFS_DI_FUB }, "children": elems },
         })],
     }
+}
+
+/// Gli `add` delle risorse nuove `elems` di un gesto, come quelle delle
+/// sfumature: nella `fub-defs` del file, o in quella che le `ops` del gesto
+/// fanno, se no in una nuova.
+pub(crate) fn ops_delle_risorse(copia: &Copia, ops: &Value, elems: Vec<Value>) -> Vec<Value> {
+    let mut piatte = Vec::new();
+    for op in ops.as_array().into_iter().flatten() {
+        match op["ops"].as_array() {
+            Some(dentro) => piatte.extend(dentro.iter().cloned()),
+            None => piatte.push(op.clone()),
+        }
+    }
+    ops_delle_sfumature(copia, &piatte, elems)
 }
 
 struct Lavoro<'a> {
@@ -1363,7 +1404,13 @@ impl Lavoro<'_> {
         attrs.extend(self.foglia_scritta(&e, &b, a)?);
         if !attrs.is_empty() || righe.is_some() {
             let id = self.bersaglio(a.id)?;
-            if !attrs.is_empty() {
+            // Un `d` su una forma che non è un tracciato vuol dire che la
+            // forma è stata deformata e diventa un tracciato ([`Lavoro::foglia`]).
+            let diventa = e.tag != "path" && attrs.contains_key("d");
+            if diventa {
+                self.set
+                    .push(json!({ "op": "set", "id": id, "tag": "path", "attrs": attrs }));
+            } else if !attrs.is_empty() {
                 self.set
                     .push(json!({ "op": "set", "id": id, "attrs": attrs }));
             }
@@ -1555,6 +1602,37 @@ impl Lavoro<'_> {
             c.bbox_angle = a.bbox_angle;
             if !geometrie_vicine(&c, a) {
                 return Err(no("il tracciato cambia anche in altro"));
+            }
+            c
+        } else if let (
+            NodeKind::Path { rule: rb, .. },
+            NodeKind::Path {
+                path: pa, rule: ra, ..
+            },
+            Some(geometria),
+        ) = (&b.kind, &a.kind, geometria_della_forma(e))
+        {
+            // Una forma semplice deformata (Trasformazione libera con Ctrl,
+            // Selezione diretta): come in VectorCraft diventa un tracciato.
+            // Il `set` con `tag` la riscrive al suo posto, con gli stessi
+            // attributi meno la geometria di prima (scene-operations, «Il
+            // tipo di una forma»).
+            if rb != ra {
+                return Err(no(REGOLA_FUORI));
+            }
+            let locale = (g * t).inverse();
+            if !locale.is_finite() {
+                return Err(no("l'elemento ha una transform che non si inverte"));
+            }
+            for chiave in geometria {
+                attrs.insert((*chiave).into(), Value::Null);
+            }
+            attrs.insert("d".into(), json!(scrivi_d(&trasformato(pa, locale))));
+            let mut c = b.clone();
+            c.kind = a.kind.clone();
+            c.bbox_angle = a.bbox_angle;
+            if !geometrie_vicine(&c, a) {
+                return Err(no("la forma cambia anche in altro"));
             }
             c
         } else {
@@ -2224,7 +2302,7 @@ fn g2(v: f64) -> String {
 }
 
 /// Il `d` di un tracciato del motore: `M`, `L`, `C`, `Z`, due decimali.
-fn scrivi_d(p: &vectorcraft_geom::PathData) -> String {
+pub(crate) fn scrivi_d(p: &vectorcraft_geom::PathData) -> String {
     let mut parti: Vec<String> = Vec::new();
     for s in &p.subpaths {
         let Some(primo) = s.anchors.first() else {
@@ -2492,6 +2570,21 @@ fn ellisse(p: &vectorcraft_geom::PathData) -> Option<[f64; 4]> {
             || ((vicini(a.p.y, y0) || vicini(a.p.y, y1)) && vicini(a.p.x, cx))
     });
     sugli_estremi.then_some([cx, cy, (x1 - x0) / 2.0, (y1 - y0) / 2.0])
+}
+
+/// Gli attributi della geometria di una forma semplice che, deformata,
+/// diventa un tracciato: rettangolo, cerchio, ellisse, poligono e
+/// polilinea, come le scrive Fub (il ruolo è il tag: niente stelle o poligoni
+/// di Fub). `None` per tutto il resto, anche per `line`, che non si riempie.
+fn geometria_della_forma(e: &Elemento) -> Option<&'static [&'static str]> {
+    use fub_scene::Role;
+    Some(match (e.tag, e.ruolo) {
+        ("rect", Role::Rect) => &["x", "y", "width", "height", "rx", "ry"],
+        ("circle", Role::Circle) => &["cx", "cy", "r"],
+        ("ellipse", Role::Ellipse) => &["cx", "cy", "rx", "ry"],
+        ("polygon", Role::Polygon) | ("polyline", Role::Polyline) => &["points"],
+        _ => return None,
+    })
 }
 
 #[cfg(test)]

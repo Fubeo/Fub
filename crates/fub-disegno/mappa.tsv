@@ -138,7 +138,7 @@ motore	stroke.widthPoint.set	Width Point		aspetto	F1	T15	da fare	ispettore/desig
 motore	stroke.widthPoint.remove	Delete Width Point		aspetto	F1	T15	da fare	ispettore/design	famiglia	il profilo di spessore del motore non passa ancora alla linea a spessore variabile della scena (fub:shape=width): aspetta T27	Elimina punto di larghezza
 motore	stroke.widthPoint.copy	Copy Width Point		aspetto	F1	T15	da fare	ispettore/design	famiglia	il profilo di spessore del motore non passa ancora alla linea a spessore variabile della scena (fub:shape=width): aspetta T27	Copia punto di larghezza
 motore	stroke.widthProfile.set	Width Profile		aspetto	F1	T15	da fare	ispettore/design	famiglia	il profilo di spessore del motore non passa ancora alla linea a spessore variabile della scena (fub:shape=width): aspetta T27	Profilo larghezza
-motore	object.liquify	Liquify		pennelli	F2	T17	da fare	ispettore/risorse	famiglia		Fluidifica
+motore	object.liquify	Liquify		pennelli	F2	T17	fatto	ispettore/risorse	famiglia	il comando dei pennelli che deformano: i punti del pennello e le sue misure; con una selezione i tracciati scelti, senza quelli sotto il pennello; un tratto della penna di Fub è unmapped	Fluidifica
 motore	object.puppetWarp	Puppet Warp		trasforma	F1	T13	fatto	ispettore/design	famiglia		Alterazione marionetta
 motore	object.puppetWarp.pins	Puppet Warp Pins		trasforma	F1	T13	fatto	ispettore/design	famiglia		Perni alterazione marionetta
 motore	perspective.grid.set	Define Perspective Grid		prospettiva	F4	T25	da fare	menu/visualizza	famiglia		Definisci griglia prospettica
@@ -610,13 +610,13 @@ motore	text.touchType	Touch Type		testo	F2	T16	da fare	ispettore/design	famiglia
 motore	text.getRange	Get Text Range		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Ottieni intervallo di testo
 motore	text.createInPath	Area / Path Type		testo	F2	T16	da fare	ispettore/design	famiglia		Testo in area / su tracciato
 motore	type.fitHeadline	Fit Headline	Type	testo	F2	T16	da fare	menu/testo	famiglia		Adatta titolo
-motore	type.step	Step Type		testo	F2	T16	da fare	ispettore/design	famiglia		Dimensione testo a incrementi
-motore	type.size.increase	Increase Font Size		testo	F2	T16	da fare	ispettore/design	famiglia		Aumenta dimensione font
-motore	type.size.decrease	Decrease Font Size		testo	F2	T16	da fare	ispettore/design	famiglia		Riduci dimensione font
-motore	type.size.increaseByFive	Increase Font Size by Five Steps		testo	F2	T16	da fare	ispettore/design	famiglia		Aumenta dimensione font di cinque incrementi
-motore	type.size.decreaseByFive	Decrease Font Size by Five Steps		testo	F2	T16	da fare	ispettore/design	famiglia		Riduci dimensione font di cinque incrementi
-motore	type.resetTracking	Reset Tracking and Kerning		testo	F2	T16	da fare	ispettore/design	famiglia		Reimposta spaziatura caratteri e crenatura
-motore	type.resetHorizontalScale	Reset Horizontal Scale		testo	F2	T16	da fare	ispettore/design	famiglia		Reimposta scala orizzontale
+motore	type.step	Step Type		testo	F2	T16	fatto	ispettore/design	famiglia	passi di Preferenze › Testo: corpo e interlinea 2 pt, spaziatura 20/1000 em; lo spostamento della linea di base è rifiutato (il file non lo scrive)	Dimensione testo a incrementi
+motore	type.size.increase	Increase Font Size		testo	F2	T16	fatto	ispettore/design	famiglia	Ctrl+Maiusc+. (tasto fisico del punto): +2 pt	Aumenta dimensione font
+motore	type.size.decrease	Decrease Font Size		testo	F2	T16	fatto	ispettore/design	famiglia	Ctrl+Maiusc+, (tasto fisico della virgola): −2 pt	Riduci dimensione font
+motore	type.size.increaseByFive	Increase Font Size by Five Steps		testo	F2	T16	fatto	ispettore/design	famiglia	Ctrl+Alt+Maiusc+.: +10 pt	Aumenta dimensione font di cinque incrementi
+motore	type.size.decreaseByFive	Decrease Font Size by Five Steps		testo	F2	T16	fatto	ispettore/design	famiglia	Ctrl+Alt+Maiusc+,: −10 pt	Riduci dimensione font di cinque incrementi
+motore	type.resetTracking	Reset Tracking and Kerning		testo	F2	T16	fatto	ispettore/design	famiglia	Ctrl+Alt+Q: toglie la spaziatura	Reimposta spaziatura caratteri e crenatura
+motore	type.resetHorizontalScale	Reset Horizontal Scale		testo	F2	T16	fatto	ispettore/design	famiglia	il file non scrive la scala orizzontale: non c'è mai niente da reimpostare (rifiuto «vuoto»)	Reimposta scala orizzontale
 motore	text.discardEmpty	Discard Empty Type		testo	F2	T16	da fare	ispettore/design	famiglia		Scarta testo vuoto
 motore	object.textWrap.make	Make	Object › Text Wrap	testo	F2	T16	da fare	menu/oggetto	famiglia		Crea
 motore	object.textWrap.release	Release	Object › Text Wrap	testo	F2	T16	da fare	menu/oggetto	famiglia		Rilascia
@@ -990,7 +990,7 @@ interfaccia	view.pixelPreview	Pixel Preview		vista	F1	T11	da fare	menu/visualizz
 interfaccia	view.trimView	Trim View		stampa	F4	T25	da fare	menu/visualizza	famiglia		Vista rifilata
 interfaccia	view.cornerWidget	Hide Corner Widget		vista	F1	T11	da fare	menu/visualizza	famiglia	widget d'angolo (raggio trascinabile sul vertice) non ancora nel Completo: il motore ha solo la preferenza hideCornerWidgetAbove e il comando cornerSet (T12 fatto). Serve una lettura del raggio per vertice e un widget da trascinare (T12, azioni sul punto)	Nascondi widget angolo
 interfaccia	view.snapToPixel	Snap to Pixel		vista	F1	T11	fatto	menu/visualizza	famiglia	il pixel viaggia come passo 1 nello stesso campo di aggancio del gesto (la griglia vince); nel Semplice non agisce (test gesti_forme.rs, gesti_motore.rs, gesti_selezione.rs, grid.test.ts, visualizza.test.ts)	Aggancia ai pixel
-interfaccia	view.snapToGlyph	Snap to Glyph		testo	F2	T16	da fare	menu/visualizza	famiglia		Aggancia a glifo
+interfaccia	view.snapToGlyph	Snap to Glyph		testo	F2	T16	fatto	menu/visualizza	famiglia		Aggancia a glifo
 interfaccia	view.preciseCursors	Use Precise Cursors		vista	F1	T11	fatto	menu/visualizza	famiglia	la croce per penna, matita, forme, pennelli e gomma dei punti di ancoraggio; la scelta sta nello stato di vista (draw.preciseCursors), come la griglia	Usa cursori di precisione
 interfaccia	imageTrace.preview	Image Trace Preview		immagini	F3	T20	da fare	ispettore/design	famiglia		Anteprima di Ricalco immagine
 interfaccia	view.textThreads	Hide Text Threads		testo	F2	T16	da fare	menu/visualizza	famiglia		Nascondi concatenamenti testo
@@ -1043,10 +1043,10 @@ interfaccia	view.rulers	Show Rulers		vista	F1	T11	fatto	menu/visualizza	famiglia
 interfaccia	view.videoRulers	Show Video Rulers		stampa	F4	T25	da fare	menu/visualizza	famiglia		Mostra righelli video
 interfaccia	view.boundingBox	Hide Bounding Box		vista	F1	T11	fatto	menu/visualizza	famiglia		Nascondi riquadro di delimitazione
 interfaccia	view.guides	Hide Guides		tavole	F2	T19	da fare	menu/visualizza	famiglia		Nascondi guide
-interfaccia	view.smartGuides	Smart Guides		vista	F1	T11	da fare	menu/visualizza	famiglia	le guide magnetiche le disegna già il motore, ma il gesto non porta il flag di vista: serve un campo nuovo del contratto (fub-abi), decisione in attesa	Guide sensibili
+interfaccia	view.smartGuides	Smart Guides		vista	F1	T11	fatto	menu/visualizza	famiglia		Guide sensibili
 interfaccia	view.grid	Show Grid		vista	F1	T11	fatto	menu/visualizza	famiglia		Mostra griglia
 interfaccia	view.snapToGrid	Snap to Grid		vista	F1	T11	fatto	menu/visualizza	famiglia		Aggancia alla griglia
-interfaccia	view.snapToPoint	Snap to Point		vista	F1	T11	da fare	menu/visualizza	famiglia	l'aggancio ai punti lo fa già il motore, ma il gesto non porta il flag di vista: serve un campo nuovo del contratto (fub-abi), decisione in attesa	Aggancia al punto
+interfaccia	view.snapToPoint	Snap to Point		vista	F1	T11	fatto	menu/visualizza	famiglia		Aggancia al punto
 interfaccia	view.presentation	Presentation Mode		vista	F1	T11	da fare	menu/visualizza	famiglia	la modalità presentazione non c'è ancora nel client	Modalità presentazione
 interfaccia	view.screenMode	Screen Mode		vista	F1	T11	da fare	menu/visualizza	famiglia	la modalità schermo non c'è ancora nel client	Modalità schermo
 interfaccia	view.rotate	Rotate View		vista	F1	T11	fatto	menu/visualizza	famiglia	chiede un angolo in una finestra (tools/editor/chrome/vista-ruota.ts); gira la vista soltanto	Ruota vista
@@ -1289,8 +1289,8 @@ strumento	deleteAnchor	Delete Anchor Point Tool		tracciati	F1	T12	fatto	colonna/
 strumento	anchorPoint	Anchor Point Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «pen»	Strumento Punto di ancoraggio
 strumento	curvature	Curvature Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «curvature»	Strumento Curvatura
 strumento	type	Type Tool		testo	F2	T16	fatto	colonna/testo	famiglia	riquadro «type»	Strumento Testo
-strumento	areaType	Area Type Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo in area
-strumento	typeOnPath	Type on a Path Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo su tracciato
+strumento	areaType	Area Type Tool		testo	F2	T16	fatto	colonna/testo	famiglia	riquadro «type»; trascinato fa il riquadro; sul contorno di un rettangolo dritto lo prende come cornice, un altro tracciato è rifiutato (il file scrive solo la larghezza)	Strumento Testo in area
+strumento	typeOnPath	Type on a Path Tool		testo	F2	T16	fatto	colonna/testo	famiglia	riquadro «type»; un clic su un tracciato aperto o su una forma ci mette il testo, che parte dal punto toccato; il tracciato diventa privato del testo, in un passo solo di Annulla; un clic lontano dai tracciati fa un testo da punto; Alt passa a Testo in area	Strumento Testo su tracciato
 strumento	verticalType	Vertical Type Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo verticale
 strumento	verticalAreaType	Vertical Area Type Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo in area verticale
 strumento	verticalTypeOnPath	Vertical Type on a Path Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo verticale su tracciato
@@ -1306,7 +1306,7 @@ strumento	ellipse	Ellipse Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquad
 strumento	polygon	Polygon Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquadro «rectangle»	Strumento Poligono
 strumento	star	Star Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquadro «rectangle»	Strumento Stella
 strumento	flare	Flare Tool		forme	F1	T13	da fare	colonna/forme	famiglia	aspetta T27 (l'alone è un g senza id che la scena del client non applica)	Strumento Riflesso
-strumento	paintbrush	Paintbrush Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «paintbrush»	Strumento Pennello
+strumento	paintbrush	Paintbrush Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «paintbrush»; path.freehand con lo stile pennello: contorno senza riempimento; la pressione della penna resta nella ricetta, lo spessore variabile non si disegna ancora	Strumento Pennello
 strumento	blobBrush	Blob Brush Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	colonna «Matita», Maiusc+B; un colpo a rilascio col colore di adesso (path.blob); test in completo/pennello-strumento.test.ts e motore/pennello-tondo*.test.ts	Strumento Pennello tondo
 strumento	shaper	Shaper Tool		forme	F1	T13	da fare	colonna/forme	famiglia	riquadro «shaper»	Strumento Sagomatore
 strumento	pencil	Pencil Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «shaper»	Strumento Matita
@@ -1323,17 +1323,17 @@ strumento	rotate	Rotate Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	
 strumento	reflect	Reflect Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «rotate»	Strumento Rifletti
 strumento	scale	Scale Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «scale»	Strumento Scala
 strumento	shear	Shear Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «scale»	Strumento Inclina
-strumento	reshape	Reshape Tool		trasforma	F1	T13	da fare	colonna/trasforma	famiglia	riquadro «scale»	Strumento Rimodella
+strumento	reshape	Reshape Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «scale»	Strumento Rimodella
 strumento	width	Width Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Larghezza
-strumento	warp	Warp Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Altera
-strumento	twirl	Twirl Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Vortice
-strumento	pucker	Pucker Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Contrai
-strumento	bloat	Bloat Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Gonfia
-strumento	scallop	Scallop Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Smerla
-strumento	crystallize	Crystallize Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Cristallizza
-strumento	wrinkle	Wrinkle Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «width»	Strumento Grinza
+strumento	warp	Warp Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «width»; object.liquify a ogni campione, un passo al rilascio, Esc annulla	Strumento Altera
+strumento	twirl	Twirl Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «width»; object.liquify a ogni campione, un passo al rilascio, Esc annulla	Strumento Vortice
+strumento	pucker	Pucker Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «width»; object.liquify a ogni campione, un passo al rilascio, Esc annulla	Strumento Contrai
+strumento	bloat	Bloat Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «width»; object.liquify a ogni campione, un passo al rilascio, Esc annulla	Strumento Gonfia
+strumento	scallop	Scallop Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «width»; object.liquify a ogni campione, un passo al rilascio, Esc annulla	Strumento Smerla
+strumento	crystallize	Crystallize Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «width»; object.liquify a ogni campione, un passo al rilascio, Esc annulla	Strumento Cristallizza
+strumento	wrinkle	Wrinkle Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	riquadro «width»; object.liquify a ogni campione, un passo al rilascio, Esc annulla	Strumento Grinza
 strumento	freeTransform	Free Transform Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «freeTransform»	Strumento Trasformazione libera
-strumento	puppetWarp	Puppet Warp Tool		trasforma	F1	T13	da fare	colonna/trasforma	famiglia	riquadro «freeTransform»	Strumento Alterazione marionetta
+strumento	puppetWarp	Puppet Warp Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «freeTransform»	Strumento Alterazione marionetta
 strumento	shapeBuilder	Shape Builder Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquadro «shapeBuilder»	Strumento Generatore forme
 strumento	livePaintBucket	Live Paint Bucket		trame	F2	T21	da fare	colonna/colore	famiglia	riquadro «shapeBuilder»	Secchiello pittura dinamica
 strumento	livePaintSelection	Live Paint Selection Tool		trame	F2	T21	da fare	colonna/colore	famiglia	riquadro «shapeBuilder»	Strumento Selezione pittura dinamica
@@ -1342,7 +1342,7 @@ strumento	perspectiveSelection	Perspective Selection Tool		prospettiva	F4	T25	da
 strumento	mesh	Mesh Tool		trame	F2	T21	da fare	colonna/colore	famiglia	riquadro «mesh»	Strumento Trama
 strumento	gradient	Gradient Tool		colore	F1	T14	fatto	colonna/colore	famiglia	riquadro «gradient»; trascinare sull'oggetto scelto ne mette l'inizio e la fine della sfumatura, con l'annotatore del motore (barra, maniglie, un campione per punto) mentre si trascina; il rilascio è un passo di Annulla	Strumento Sfumatura
 strumento	eyedropper	Eyedropper Tool		colore	F1	T14	fatto	colonna/colore	famiglia	riquadro «eyedropper»	Strumento Contagocce
-strumento	measure	Measure Tool		tavole	F2	T19	da fare	colonna/misura	famiglia	riquadro «eyedropper»	Strumento Misura
+strumento	measure	Measure Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «eyedropper»; trascinato misura distanza, angolo, dX e dY; la misura resta sul foglio fino alla misura dopo (la tiene il client: la sessione rimette lo strumento a capo dopo il commit); Esc a metà riporta quella di prima	Strumento Misura
 strumento	blend	Blend Tool		dinamici	F2	T21	da fare	colonna/oggetti	famiglia	riquadro «blend»	Strumento Fusione
 strumento	objectsOnPath	Objects on Path Tool		dinamici	F2	T21	da fare	colonna/oggetti	famiglia	riquadro «blend»	Strumento Oggetti su tracciato
 strumento	dimension	Dimension Tool		tavole	F2	T19	da fare	colonna/misura	famiglia	riquadro «dimension»	Strumento Quota
@@ -1363,7 +1363,7 @@ strumento	areaGraph	Area Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	fami
 strumento	scatterGraph	Scatter Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a dispersione
 strumento	pieGraph	Pie Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a torta
 strumento	radarGraph	Radar Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico radar
-strumento	artboard	Artboard Tool		tavole	F2	T19	da fare	colonna/misura	famiglia	riquadro «artboard»	Strumento Tavola da disegno
+strumento	artboard	Artboard Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «artboard»; trascinato fuori crea una tavola (view + carta, nome «Tavola N»), dentro la sposta coi disegni, sulle maniglie la ridimensiona; nel disegno senza tavole la pagina diventa la prima; la pagina si allarga a passi di 256 (crate::tavole)	Strumento Tavola da disegno
 strumento	slice	Slice Tool		web	F3	T22	da fare	colonna/misura	famiglia	riquadro «artboard»	Strumento Sezione
 strumento	sliceSelection	Slice Selection Tool		web	F3	T22	da fare	colonna/misura	famiglia	riquadro «artboard»	Strumento Selezione sezione
 strumento	hand	Hand Tool		nucleo	F1	T11	fatto	colonna/vista	nucleo	la vista di Fub sposta il foglio (lo strumento del motore è vuoto)	Strumento Mano

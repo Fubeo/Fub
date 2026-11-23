@@ -96,8 +96,40 @@ Nella riga delle opzioni in alto, come nel riquadro di VectorCraft, ci sono
 a 45°) e i tre modi: Trasformazione libera, Distorsione prospettica (gli angoli
 si muovono a coppie lungo il loro lato) e Distorsione libera (ogni angolo per
 conto suo). Vincola vale solo nel primo modo, e negli altri è spenta. `Ctrl` su
-un angolo deforma anche nel modo libero, come nell'Illustrator classico. La deformazione vale per i tracciati:
-su un rettangolo o un'ellisse è rifiutata.
+un angolo deforma anche nel modo libero, come nell'Illustrator classico.
+
+Nella stessa casella c'è **Rimodella**: si prende il contorno di un oggetto
+scelto in un punto qualsiasi, entro 4 pixel, e lo si tira. Lì nasce un punto
+nuovo che segue il puntatore, e i punti vicini lo seguono un poco, come in
+VectorCraft; `Maiusc` tiene la direzione a multipli di 45°, `Esc` lascia tutto
+com'era. Un tiro lontano dal contorno non cambia niente, e un tratto della
+penna di Fub non si rimodella: lo si dice.
+
+Sempre lì c'è **Altera marionetta**, come in VectorCraft: con un oggetto scelto
+mostra subito gli spilli automatici, al centro e alle estremità. Un clic
+sull'oggetto aggiunge uno spillo, `Maiusc` ne sceglie più d'uno; trascinare uno
+spillo sposta quelli scelti e piega l'oggetto, mentre gli altri lo tengono
+fermo. `Alt` trascinando vicino a uno spillo gira l'oggetto attorno a lui, e
+`Canc` toglie gli spilli scelti. Ogni deformazione riparte dalla forma di
+partenza: riportare lo spillo dov'era ridà l'oggetto com'era. Gli spilli restano
+finché resta scelto lo stesso oggetto, ma il file non li salva.
+
+Nella casella «Larghezza» ci sono i sette **pennelli che deformano**, come in
+VectorCraft: Altera spinge il contorno nel verso in cui si trascina, Vortice lo
+avvolge, Contrai lo stringe verso il centro del pennello, Gonfia lo allarga,
+Smerla, Cristallizza e Grinza lo increspano. Con una selezione cambiano solo
+gli oggetti scelti; senza, tutto ciò che il pennello tocca. Il tiro intero è un
+passo di annulla, e `Esc` lo lascia com'era. Un tiro che non tocca niente non
+cambia niente, e un tratto della penna di Fub non si deforma: lo si dice.
+Larghezza, la prima della casella, non c'è ancora.
+
+Come in VectorCraft, rettangoli, ellissi, cerchi e poligoni si comportano da
+tracciati: con la Selezione diretta se ne spostano i punti, e la
+Trasformazione libera li distorce. Una forma deformata diventa un tracciato al
+suo posto nel file, con lo stesso id, gli stessi colori, il titolo e gli altri
+attributi; annulla la riporta com'era, byte per byte. Una forma solo spostata,
+scalata o ruotata resta quella che era. Una linea, un tracciato in un file con
+uno stile CSS o una forma con una freccia non si deformano, e lo si dice.
 
 La sezione Trasforma, nella scheda Design, dà posizione, misura, rotazione e
 inclinazione, e Reimposta riquadro. I campi mostrano i valori della selezione,
