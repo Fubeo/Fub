@@ -4,6 +4,20 @@
   "finestre": [
     {
       "fonte": "motore",
+      "id": "addon.pathtools.addPoints",
+      "campi": [
+        {
+          "nome": "count",
+          "tipo": "numero",
+          "facoltativo": false,
+          "minimo": 1.0,
+          "massimo": 100.0,
+          "predefinito": 1.0
+        }
+      ]
+    },
+    {
+      "fonte": "motore",
       "id": "addon.pathtools.cornerSet",
       "campi": [
         {
@@ -147,6 +161,36 @@
           "minimo": 0.0,
           "massimo": 100.0,
           "predefinito": 50.0
+        }
+      ]
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.splitIntoGrid",
+      "campi": [
+        {
+          "nome": "rows",
+          "tipo": "numero",
+          "facoltativo": false,
+          "minimo": 1.0,
+          "massimo": 500.0,
+          "predefinito": 2.0
+        },
+        {
+          "nome": "columns",
+          "tipo": "numero",
+          "facoltativo": false,
+          "minimo": 1.0,
+          "massimo": 500.0,
+          "predefinito": 2.0
+        },
+        {
+          "nome": "gutter",
+          "tipo": "numero",
+          "facoltativo": false,
+          "minimo": 0.0,
+          "massimo": 1000000.0,
+          "predefinito": 12.0
         }
       ]
     },

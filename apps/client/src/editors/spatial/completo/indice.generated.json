@@ -163,6 +163,22 @@
     },
     {
       "fonte": "motore",
+      "id": "addon.pathtools.addPoints",
+      "chiamata": {
+        "comando": "disegno.addon.pathtools.addPoints"
+      },
+      "etichetta": {
+        "it": "Aggiungi punti ai segmenti…",
+        "en": "Add Points to Segments…"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "addon.pathtools.close",
       "chiamata": {
         "comando": "disegno.addon.pathtools.close"
@@ -735,6 +751,22 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "colorTheme.addToSwatches",
+      "chiamata": {
+        "comando": "disegno.colorTheme.addToSwatches"
+      },
+      "etichetta": {
+        "it": "Aggiungi ai campioni",
+        "en": "Add to Swatches"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
       "finestra": false
     },
     {
@@ -2090,6 +2122,22 @@
       "etichetta": {
         "it": "Smussa…",
         "en": "Smooth…"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "object.path.splitIntoGrid",
+      "chiamata": {
+        "comando": "disegno.object.path.splitIntoGrid"
+      },
+      "etichetta": {
+        "it": "Dividi in griglia…",
+        "en": "Split Into Grid…"
       },
       "posto": "menu/oggetto/tracciato",
       "famiglia": "tracciati",
@@ -4099,6 +4147,22 @@
     },
     {
       "fonte": "motore",
+      "id": "swatch.editGroup",
+      "chiamata": {
+        "comando": "disegno.swatch.editGroup"
+      },
+      "etichetta": {
+        "it": "Modifica gruppo colori",
+        "en": "Edit Color Group"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "swatch.library.add",
       "chiamata": {
         "comando": "disegno.swatch.library.add"
@@ -4211,6 +4275,38 @@
     },
     {
       "fonte": "motore",
+      "id": "swatch.newGroup",
+      "chiamata": {
+        "comando": "disegno.swatch.newGroup"
+      },
+      "etichetta": {
+        "it": "Nuovo gruppo colori",
+        "en": "New Color Group"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "swatch.resetDefaults",
+      "chiamata": {
+        "comando": "disegno.swatch.resetDefaults"
+      },
+      "etichetta": {
+        "it": "Campioni predefiniti",
+        "en": "Default Swatches"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "swatch.sortByKind",
       "chiamata": {
         "comando": "disegno.swatch.sortByKind"
@@ -4234,6 +4330,22 @@
       "etichetta": {
         "it": "Ordina per nome",
         "en": "Sort by Name"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "swatch.ungroup",
+      "chiamata": {
+        "comando": "disegno.swatch.ungroup"
+      },
+      "etichetta": {
+        "it": "Separa gruppo colori",
+        "en": "Ungroup Color Group"
       },
       "posto": "ispettore/risorse",
       "famiglia": "colore",
@@ -4874,6 +4986,22 @@
         "en": "Color Guide Options…"
       },
       "posto": "finestra",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": true
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "ui.colorPicker",
+      "chiamata": {
+        "client": "ui.colorPicker"
+      },
+      "etichetta": {
+        "it": "Selettore colore…",
+        "en": "Color Picker…"
+      },
+      "posto": "menu/modifica/colori",
       "famiglia": "colore",
       "tasto": null,
       "effetto": "mostra",
