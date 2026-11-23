@@ -425,7 +425,7 @@ motore	object.path.smooth	Smooth…	Object › Path	tracciati	F1	T12	fatto	menu/
 motore	object.path.addAnchorPoints	Add Anchor Points	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Aggiungi punti di ancoraggio
 motore	object.path.divideObjectsBelow	Divide Objects Below	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia		Dividi oggetti sottostanti
 motore	object.path.splitIntoGrid	Split Into Grid…	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra righe, colonne e spaziatura (tracciati_griglia.rs; casi in tracciati.json, cornice ed errori); niente guide (addGuides, il formato non le scrive); senza anteprima	Dividi in griglia…
-motore	object.path.cleanUp	Clean Up…	Object › Path	tracciati	F1	T12	da fare	menu/oggetto/tracciato	famiglia	finestra, aspetta T12 (giro 3: le finestre con l'anteprima)	Pulisci…
+motore	object.path.cleanUp	Clean Up…	Object › Path	tracciati	F1	T12	fatto	menu/oggetto/tracciato	famiglia	finestra, con i tre interruttori del motore (T12: i campi in catalogo::FINESTRE_SCRITTE; casi in tests/famiglie/tracciati.json, finestra in completo/finestre-pulisci.test.ts)	Pulisci…
 motore	object.pattern.make	Make	Object › Pattern	trame	F2	T21	da fare	menu/oggetto	famiglia		Crea
 motore	object.pattern.edit	Edit Pattern	Object › Pattern	trame	F2	T21	da fare	menu/oggetto	famiglia		Modifica motivo
 motore	object.pattern.done	Done		trame	F2	T21	da fare	ispettore/design	famiglia		Fine
@@ -775,7 +775,7 @@ motore	path.eraseRegion	Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia
 motore	path.eraseSegments	Path Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia		Gomma tracciato
 motore	path.smoothRegion	Smooth		tracciati	F1	T12	fatto	ispettore/design	famiglia		Smussa
 motore	path.joinScrub	Join		tracciati	F1	T12	fatto	ispettore/design	famiglia		Unisci
-motore	path.blob	Blob Brush		tracciati	F1	T12	da fare	ispettore/design	famiglia		Pennello tondo
+motore	path.blob	Blob Brush		tracciati	F1	T12	fatto	ispettore/design	famiglia	colpo a rilascio col colore `color` (#rrggbb) e i punti; diametro di serie del motore (10 pt); fonde col tracciato pieno dello stesso colore che tocca; lo strumento in barra è la riga blobBrush	Pennello tondo
 motore	document.open	Open Document		fub	—	T2	fub	fub	—	aprire dal vault (il motore non legge il disco)	Apri documento
 motore	file.list	List Folder		fub	—	T2	fub	fub	—	le schede aperte di Fub	Elenca cartella
 motore	document.serialize	Serialize Document		formati	F3	T23	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Serializza documento
@@ -1102,7 +1102,7 @@ interfaccia	help.commandPalette	Search Commands…		fub	—	T9	fub	fub	—	la ta
 interfaccia	app.quit	Quit VectorCraft		fub	—	T2	fub	fub	—	chiudere Fub	Esci da VectorCraft
 interfaccia	ui.swatchOptions	Swatch Options…		colore	F1	T14	fatto	finestra	famiglia		Opzioni campione…
 interfaccia	ui.newSwatch	New Swatch…		colore	F1	T14	fatto	finestra	famiglia		Nuovo campione…
-interfaccia	ui.newColorGroup	New Color Group…		colore	F1	T14	da fare	finestra	famiglia	finestra	Nuovo gruppo colori…
+interfaccia	ui.newColorGroup	New Color Group…		colore	F1	T14	fatto	ispettore/risorse	famiglia	la finestra chiede il nome (vuoto: il motore dà «Gruppo colori») e i campioni di colore pieno con le caselle; OK manda swatch.newGroup in un solo passo; senza campioni dice il perché e non chiama il motore, perché un errore del motore chiude la sessione del disegno; la prova è il test del client (nuovo-gruppo.test.ts), il nome e il gruppo vuoto sono in campioni_gruppi.rs	Nuovo gruppo colori…
 interfaccia	ui.colorPicker	Color Picker…		colore	F1	T14	fatto	menu/modifica/colori	famiglia	il selettore è quello del kit (kit/color/picker.ts), aperto dal pozzo: la voce di Modifica › Modifica colori parte dal lato attivo e dai colori che la sezione Colore ha visto, OK manda paint.setFill o paint.setStroke in un solo passo, e un rifiuto (un livello bloccato) resta nella finestra con il suo perché; la prova è il test del client (selettore-colore.test.ts)	Selettore colore…
 interfaccia	ui.sampleScreenColor	Sample Color from Screen		colore	F1	T14	da fare	finestra	famiglia	serve l'EyeDropper della WebView, che il client non ha ancora: pezzo da fare nel client	Campiona colore dallo schermo
 interfaccia	ui.newBrush	New Brush…		pennelli	F2	T17	da fare	finestra	famiglia		Nuovo pennello…
@@ -1307,7 +1307,7 @@ strumento	polygon	Polygon Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquad
 strumento	star	Star Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquadro «rectangle»	Strumento Stella
 strumento	flare	Flare Tool		forme	F1	T13	da fare	colonna/forme	famiglia	aspetta T27 (l'alone è un g senza id che la scena del client non applica)	Strumento Riflesso
 strumento	paintbrush	Paintbrush Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «paintbrush»	Strumento Pennello
-strumento	blobBrush	Blob Brush Tool		pennelli	F2	T17	da fare	colonna/disegna	famiglia	riquadro «paintbrush»	Strumento Pennello tondo
+strumento	blobBrush	Blob Brush Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	colonna «Matita», Maiusc+B; un colpo a rilascio col colore di adesso (path.blob); test in completo/pennello-strumento.test.ts e motore/pennello-tondo*.test.ts	Strumento Pennello tondo
 strumento	shaper	Shaper Tool		forme	F1	T13	da fare	colonna/forme	famiglia	riquadro «shaper»	Strumento Sagomatore
 strumento	pencil	Pencil Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «shaper»	Strumento Matita
 strumento	smooth	Smooth Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «shaper»	Strumento Smussa

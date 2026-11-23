@@ -2051,6 +2051,22 @@
     },
     {
       "fonte": "motore",
+      "id": "object.path.cleanUp",
+      "chiamata": {
+        "comando": "disegno.object.path.cleanUp"
+      },
+      "etichetta": {
+        "it": "Pulisci…",
+        "en": "Clean Up…"
+      },
+      "posto": "menu/oggetto/tracciato",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "object.path.divideObjectsBelow",
       "chiamata": {
         "comando": "disegno.object.path.divideObjectsBelow"
@@ -2832,6 +2848,22 @@
       "tasto": "Cmd+Alt+Shift+J",
       "effetto": "cambia",
       "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "path.blob",
+      "chiamata": {
+        "comando": "disegno.path.blob"
+      },
+      "etichetta": {
+        "it": "Pennello tondo",
+        "en": "Blob Brush"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
     },
     {
       "fonte": "motore",
@@ -5025,6 +5057,22 @@
     },
     {
       "fonte": "interfaccia",
+      "id": "ui.newColorGroup",
+      "chiamata": {
+        "client": "ui.newColorGroup"
+      },
+      "etichetta": {
+        "it": "Nuovo gruppo colori…",
+        "en": "New Color Group…"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": true
+    },
+    {
+      "fonte": "interfaccia",
       "id": "ui.newSwatch",
       "chiamata": {
         "client": "ui.newSwatch"
@@ -5442,6 +5490,22 @@
       "posto": "colonna/forme",
       "famiglia": "forme",
       "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "blobBrush",
+      "chiamata": {
+        "strumento": "blobBrush"
+      },
+      "etichetta": {
+        "it": "Strumento Pennello tondo",
+        "en": "Blob Brush Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": "Shift+B",
       "effetto": "cambia",
       "finestra": false
     },

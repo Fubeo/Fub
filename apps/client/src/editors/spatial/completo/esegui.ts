@@ -13,6 +13,7 @@ import { languageCurrent } from "../../../i18n/strings";
 import type { Lifetime } from "../../../ui/lifetime";
 import { apriFinestra, type Esegui, type EsitoComando, type FinestraOpzioni, type ModuloFinestra } from "../motore/finestre";
 import type { MotoreDelDisegno } from "../motore/gesti";
+import type { ArgomentiRifiutati } from "../motore/sessione";
 import { motivoDelRifiuto } from "../motore/rifiuto";
 import type { Op } from "../scene/ops";
 import { t } from "../strings";
@@ -70,6 +71,9 @@ export interface DipendenzeComando extends AzioniEsito {
   /// I comandi del motore che Fub fa da sé, con la sua regola: vero se il
   /// comando `id` è uno di quelli ed è partito. Senza, ogni comando va al motore.
   readonly diFub?: (id: string) => boolean;
+  /// I comandi con finestra la cui finestra è aperta o si sta aprendo, per id: un secondo
+  /// comando sulla stessa voce (un doppio clic) non apre una finestra in più. Senza, nessuna guardia.
+  readonly finestreAperte?: Set<string>;
 }
 
 /// I comandi del motore che passano dagli appunti del Completo (`appunti.ts`). Le
@@ -139,19 +143,35 @@ function attesaFamiglia(stato: StatoFamiglia): Promise<void> {
   return Promise.reject(stato.kind === "errore" && stato.perche === "no-memory" ? "no_memory" : "motore");
 }
 
-/// Manda il comando al motore. `null` se il motore non c'è o non risponde.
+/// Manda il comando al motore. Gli argomenti rifiutati (`bad_args`) tornano
+/// con la frase del motore, e il motore resta pronto; `null` se il motore non
+/// c'è o non risponde.
+export async function chiamaConArgomenti(
+  dipendenze: DipendenzeComando,
+  id: string,
+  valore: unknown,
+  anteprima: boolean,
+): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
+  if (dipendenze.motore === null) return null;
+  const sessione = await dipendenze.motore.pronta(ATTESA_MOTORE_MS);
+  if (sessione === null) return null;
+  const esito = await sessione.comando({ id, selection: [...dipendenze.selezione()], value: valore, preview: anteprima });
+  if (esito === null || ("kind" in esito && esito.kind === "assente")) return null;
+  return esito;
+}
+
+/// Manda il comando al motore, per una lettura: `null` se il motore non c'è,
+/// non risponde o non ne prende gli argomenti. Un comando che cambia il
+/// disegno, o che una persona ha chiesto, passa da `chiamaConArgomenti` e dice
+/// la frase del motore.
 export async function chiama(
   dipendenze: DipendenzeComando,
   id: string,
   valore: unknown,
   anteprima: boolean,
 ): Promise<DrawingOutcome | null> {
-  if (dipendenze.motore === null) return null;
-  const sessione = await dipendenze.motore.pronta(ATTESA_MOTORE_MS);
-  if (sessione === null) return null;
-  const esito = await sessione.comando({ id, selection: [...dipendenze.selezione()], value: valore, preview: anteprima });
-  if (esito === null || "kind" in esito) return null;
-  return esito;
+  const esito = await chiamaConArgomenti(dipendenze, id, valore, anteprima);
+  return esito === null || "kind" in esito ? null : esito;
 }
 
 /// Un esito che non è un'anteprima: la selezione, le operazioni in un passo, e
@@ -191,6 +211,17 @@ export function applicaEsito(esito: DrawingOutcome, etichetta: string, azioni: A
   return true;
 }
 
+/// L'esito di un comando (`applicaEsito`), o gli argomenti che il motore ha
+/// rifiutato, detti con la sua frase: niente cambia, e il disegno resta
+/// modificabile. `true` solo se il comando è andato.
+export function applicaRisposta(esito: DrawingOutcome | ArgomentiRifiutati, etichetta: string, azioni: AzioniEsito): boolean {
+  if ("kind" in esito) {
+    azioni.annuncia(esito.message);
+    return false;
+  }
+  return applicaEsito(esito, etichetta, azioni);
+}
+
 /// Fa partire il comando della voce `voce`: subito se non ha parametri (dopo
 /// l'arrivo della sua famiglia, se serve), con la finestra di T6 se ne ha una.
 /// Una voce che non è un comando del motore non fa niente. La promessa si
@@ -214,21 +245,36 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando): Pro
   if (dipendenze.diFub?.(comando.id) === true) return Promise.resolve(false);
 
   if (voce.finestra) {
+    // Una finestra per comando: un secondo comando sulla voce, mentre la sua finestra si apre o è
+    // aperta (un doppio clic), non ne apre un'altra. Si libera quando la finestra si chiude.
+    const aperte = dipendenze.finestreAperte;
+    if (aperte?.has(voce.id) === true) return Promise.resolve(false);
+    aperte?.add(voce.id);
+    const libera = (): void => {
+      aperte?.delete(voce.id);
+    };
     return dipendenze.finestra(voce).then((opzioni) => {
       if (opzioni === null) {
+        libera();
         dipendenze.annuncia(t("draw.completo.key.nowindow"));
         return false;
       }
-      if (dipendenze.vita.closed) return false;
+      if (dipendenze.vita.closed) {
+        libera();
+        return false;
+      }
       // I punti scelti quando la finestra si apre: valgono fino a OK.
       const partenza = valoreDi(comando.id, comando.valore, dipendenze);
       const esegui: Esegui = async (valori, anteprima): Promise<EsitoComando> => {
-        const esito = await chiama(dipendenze, comando.id, { ...partenza, ...valori }, anteprima);
+        const esito = await chiamaConArgomenti(dipendenze, comando.id, { ...partenza, ...valori }, anteprima);
         if (esito === null) return { anteprima: null, rifiuto: "not_ready" };
+        // I valori che il motore non prende: la finestra dice la sua frase e resta aperta.
+        if ("kind" in esito) return { anteprima: null, rifiuto: null, argomenti: esito.message };
         // OK manda il comando una volta sola: un passo della cronologia.
         if (!anteprima) applicaEsito(esito, etichetta, dipendenze);
         return { anteprima: esito.preview, rifiuto: esito.refused };
       };
+      // La finestra risolve quando si chiude (OK, Annulla o Esc): allora la voce è di nuovo libera.
       void apriFinestra(opzioni.modulo, dipendenze.carica.famiglia(voce.famiglia).then(attesaFamiglia), esegui, {
         ...opzioni,
         id: voce.id,
@@ -238,8 +284,11 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando): Pro
         sulFoglio: dipendenze.anteprima,
         // «Riprova» dell'errore della famiglia: rifà la sua attesa.
         riprova: () => dipendenze.carica.riprova(voce.famiglia).then(attesaFamiglia),
-      });
+      }).then(libera);
       return false;
+    }, (errore: unknown) => {
+      libera();
+      throw errore;
     });
   }
 
@@ -253,12 +302,12 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando): Pro
       dipendenze.annuncia(t("draw.window.failed"));
       return false;
     }
-    const esito = await chiama(dipendenze, comando.id, valoreDi(comando.id, comando.valore, dipendenze), false);
+    const esito = await chiamaConArgomenti(dipendenze, comando.id, valoreDi(comando.id, comando.valore, dipendenze), false);
     if (dipendenze.vita.closed) return false;
     if (esito === null) {
       dipendenze.annuncia(t("draw.window.unanswered"));
       return false;
     }
-    return applicaEsito(esito, etichetta, dipendenze);
+    return applicaRisposta(esito, etichetta, dipendenze);
   });
 }

@@ -17,6 +17,9 @@
 //!   (Dividi gli oggetti sotto taglia anche quelli sotto), è rifiutato con
 //!   `unmapped`; un risultato che non divide niente è `empty`, e niente cambia
 //!   ([`StatoFamiglia::rifiuto_dopo`]).
+//! - **Pulisci** (`tracciati_pulisci.rs`, T12): il comando di Oggetto ›
+//!   Tracciato che vale su tutto il disegno, non sulla selezione, con i tre
+//!   interruttori del motore; se non cambia niente è `empty`.
 //! - **Elaborazione tracciati** (`ELABORAZIONE`, T12 giro 5): i quattro metodi
 //!   forma e le sei operazioni di `object.pathfinder.*`, senza finestra. Il
 //!   motore sostituisce gli oggetti scelti col risultato, nel posto del più
@@ -58,9 +61,15 @@ use crate::apertura::Copia;
 mod ritagli;
 use ritagli::{ritaglio_rifiutato, ritaglio_spento, RITAGLI};
 
+#[path = "tracciati_pulisci.rs"]
+mod pulisci;
+
 #[path = "tracciati_punti.rs"]
 mod su_un_punto;
 use su_un_punto::{argomenti_del_punto, punto_rifiutato, SU_UN_PUNTO};
+
+#[path = "tracciati_pennello.rs"]
+pub(crate) mod pennello;
 
 #[path = "tracciati_mano.rs"]
 mod mano;
@@ -385,6 +394,10 @@ impl StatoFamiglia for Stato {
         if SU_UN_PUNTO.contains(&id) {
             return (!copia.modificabile).then_some(DrawingDisabledReason::ReadOnly);
         }
+        // Pulisci vale su tutto il disegno: con o senza selezione, si dice solo se il disegno si cambia.
+        if id == pulisci::PULISCI {
+            return (!copia.modificabile).then_some(DrawingDisabledReason::ReadOnly);
+        }
         if !SUI_PUNTI.contains(&id) && !sugli_oggetti(id) && !RITAGLI.contains(&id) {
             return None;
         }
@@ -499,6 +512,12 @@ impl StatoFamiglia for Stato {
         if id == AGGIUNGI_PUNTI {
             return argomenti_aggiungi_punti(valore);
         }
+        if id == pennello::PENNELLO {
+            return pennello::argomenti(valore, copia);
+        }
+        if id == pulisci::PULISCI {
+            return pulisci::argomenti(valore);
+        }
         argomenti_del_punto(id, copia, valore)
     }
 
@@ -563,6 +582,10 @@ impl StatoFamiglia for Stato {
         if id == griglia::DIVIDI_IN_GRIGLIA {
             return griglia::rifiuto_del_motore(errore);
         }
+        // Il pennello su un livello bloccato: il motore dà un solo messaggio anche per uno nascosto.
+        if id == pennello::PENNELLO && matches!(errore, EngineError::Other(m) if m == "the target layer is locked or hidden") {
+            return Some(DrawingRefusal::Locked);
+        }
         let vuoto = matches!(errore, EngineError::Other(m) if m.ends_with(RISULTATO_VUOTO));
         (ELABORAZIONE.contains(&id) && vuoto).then_some(DrawingRefusal::Empty)
     }
@@ -578,6 +601,9 @@ impl StatoFamiglia for Stato {
     ) -> Option<DrawingRefusal> {
         if inchiostro_toccato(copia, dopo) {
             return Some(DrawingRefusal::Unmapped);
+        }
+        if id == pulisci::PULISCI && pulisci::non_cambia(copia, dopo) {
+            return Some(DrawingRefusal::Empty);
         }
         if id == "path.average" && media_schiaccia(copia, dopo) {
             return Some(DrawingRefusal::Empty);

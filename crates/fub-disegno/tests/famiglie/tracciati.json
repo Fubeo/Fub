@@ -1,5 +1,5 @@
 {
-  "$nota": "I casi della famiglia «tracciati» (piano K6, T12): la penna di Bézier (Esc, Invio e lo strumento cambiato, cioè il commit senza tasti, lasciano il tracciato aperto, in un passo; un Esc senza tracciato non fa niente), gli strumenti di «disegnare», l'inchiostro di Fub che gli strumenti e i comandi dei tracciati non toccano (`unmapped`), i comandi sui punti scelti con i loro `anchors`, e i comandi di Oggetto › Tracciato senza finestra. Un tracciato composto (un `<path>` di più sottotracciati, il buco fatto col verso) va e torna uguale: Inverti su `composto.svg` dà `composto-rovescio.svg`, e Inverti su quello ridà `composto.svg`; la regola `evenodd` non è un attributo della scena, e chi la tocca o la porta (`composto-pari.svg`) non cambia niente. Un risultato vuoto è `empty`. Le finestre (Semplifica, Smussa, Sposta tracciato, Espandi, Dividi in trattini) hanno i loro argomenti; Smussa vuole un tracciato seghettato (`seghettato.svg`), e su un tratto della penna di Fub anche Espandi è `unmapped`. Il disegno di partenza è di solito `tracciati/base.svg`. L'Elaborazione tracciati (giro 5) va su `elabora.svg`: due quadrati che si sovrappongono (oa1a1a1a1 sotto, blu; ob2b2b2b2 sopra, rosso con il bordo), un quadrato lontano, un testo, un oggetto bloccato, un gruppo, un'immagine e un tratto della penna. I due oggetti di prima spariscono e il risultato, con un id nuovo, prende il posto del più alto; fra due tracciati i metodi forma tengono lo stile di quello davanti (Meno davanti quello dietro), le operazioni lasciano un gruppo di pezzi. Con un oggetto solo, o un'intersezione che non lascia niente, è `empty` e niente sparisce; un oggetto bloccato è `locked`; un'immagine o l'inchiostro di Fub sono `unmapped`; un gruppo si espande. Un testo entra col contorno delle sue lettere: qui il motore non ha caratteri, il testo non ne ha, e sparirebbe senza entrare nel risultato, quindi è `unmapped`; con Inter entra (la prova `l_elaborazione_usa_le_lettere_di_un_testo` in famiglie.rs). Giro 6 (K6 T12): le maschere di ritaglio (tracciati/ritaglio*.svg: una fatta da Fub, una scritta da Inkscape con il clipPath in <defs>, una col clip-path sul tracciato come la scrive Illustrator) e Media, Media e unisci (tracciati/media.svg). T12 punti: i comandi su un punto nominato con `element` e il suo numero (sposta un punto o una maniglia, aggiungi, elimina, converti, chiudi, continua, dividi), con un elemento bloccato (`locked`), l'inchiostro (`unmapped`), un numero che il tracciato non ha o un `id` del motore nel valore (`bad_args`); Sposta ancoraggi ed Elimina punti di ancoraggio sui punti scelti (`anchors`). Giro angoli (K6 T12): Imposta angoli e Rimuovi angoli tagliano e tolgono gli angoli vivi di un tracciato, con la ricetta nel file. Un raggio fuori limiti, uno smusso che non c'è o un punto che il tracciato non ha è un errore degli argomenti in italiano, o `empty` quando non c'è nessun angolo da cambiare; Rimuovi angoli riporta la forma viva: un tracciato tagliato torna con gli stessi punti, come `polygon` con la ricetta a raggi zero (non il byte di partenza); senza angoli tagliati non c'è niente da togliere (`empty`). Giro tagli (K6 T12): Taglio con linea, Taglio con rettangolo e Specchia e taglia tagliano i tracciati scelti. Una linea o un rettangolo che non tocca niente non danno passo; un testo e un rettangolo primitivo non si tagliano (`unsupported`); un oggetto nascosto non si tocca (`empty`). Il taglio con linea di un'ellisse con contorno e tratteggio tiene il contorno e il tratteggio nei pezzi. Giro strumenti dei punti (K6 T12): Allunga tracciato, Fai scorrere il punto, Imposta punto di ancoraggio e la Gomma dei punti. Un tracciato a due punti non scende sotto i due: la gomma non dà passo. Un estremo di un tracciato aperto non scorre (`bad_args`, in italiano), e il tracciato chiuso non si allunga.",
+  "$nota": "I casi della famiglia «tracciati» (piano K6, T12): la penna di Bézier (Esc, Invio e lo strumento cambiato, cioè il commit senza tasti, lasciano il tracciato aperto, in un passo; un Esc senza tracciato non fa niente), gli strumenti di «disegnare», l'inchiostro di Fub che gli strumenti e i comandi dei tracciati non toccano (`unmapped`), i comandi sui punti scelti con i loro `anchors`, e i comandi di Oggetto › Tracciato senza finestra. Un tracciato composto (un `<path>` di più sottotracciati, il buco fatto col verso) va e torna uguale: Inverti su `composto.svg` dà `composto-rovescio.svg`, e Inverti su quello ridà `composto.svg`; la regola `evenodd` non è un attributo della scena, e chi la tocca o la porta (`composto-pari.svg`) non cambia niente. Un risultato vuoto è `empty`. Le finestre (Semplifica, Smussa, Sposta tracciato, Espandi, Dividi in trattini) hanno i loro argomenti; Smussa vuole un tracciato seghettato (`seghettato.svg`), e su un tratto della penna di Fub anche Espandi è `unmapped`. Il disegno di partenza è di solito `tracciati/base.svg`. L'Elaborazione tracciati (giro 5) va su `elabora.svg`: due quadrati che si sovrappongono (oa1a1a1a1 sotto, blu; ob2b2b2b2 sopra, rosso con il bordo), un quadrato lontano, un testo, un oggetto bloccato, un gruppo, un'immagine e un tratto della penna. I due oggetti di prima spariscono e il risultato, con un id nuovo, prende il posto del più alto; fra due tracciati i metodi forma tengono lo stile di quello davanti (Meno davanti quello dietro), le operazioni lasciano un gruppo di pezzi. Con un oggetto solo, o un'intersezione che non lascia niente, è `empty` e niente sparisce; un oggetto bloccato è `locked`; un'immagine o l'inchiostro di Fub sono `unmapped`; un gruppo si espande. Un testo entra col contorno delle sue lettere: qui il motore non ha caratteri, il testo non ne ha, e sparirebbe senza entrare nel risultato, quindi è `unmapped`; con Inter entra (la prova `l_elaborazione_usa_le_lettere_di_un_testo` in famiglie.rs). Giro 6 (K6 T12): le maschere di ritaglio (tracciati/ritaglio*.svg: una fatta da Fub, una scritta da Inkscape con il clipPath in <defs>, una col clip-path sul tracciato come la scrive Illustrator) e Media, Media e unisci (tracciati/media.svg). T12 punti: i comandi su un punto nominato con `element` e il suo numero (sposta un punto o una maniglia, aggiungi, elimina, converti, chiudi, continua, dividi), con un elemento bloccato (`locked`), l'inchiostro (`unmapped`), un numero che il tracciato non ha o un `id` del motore nel valore (`bad_args`); Sposta ancoraggi ed Elimina punti di ancoraggio sui punti scelti (`anchors`). Giro angoli (K6 T12): Imposta angoli e Rimuovi angoli tagliano e tolgono gli angoli vivi di un tracciato, con la ricetta nel file. Un raggio fuori limiti, uno smusso che non c'è o un punto che il tracciato non ha è un errore degli argomenti in italiano, o `empty` quando non c'è nessun angolo da cambiare; Rimuovi angoli riporta la forma viva: un tracciato tagliato torna con gli stessi punti, come `polygon` con la ricetta a raggi zero (non il byte di partenza); senza angoli tagliati non c'è niente da togliere (`empty`). Giro tagli (K6 T12): Taglio con linea, Taglio con rettangolo e Specchia e taglia tagliano i tracciati scelti. Una linea o un rettangolo che non tocca niente non danno passo; un testo e un rettangolo primitivo non si tagliano (`unsupported`); un oggetto nascosto non si tocca (`empty`). Il taglio con linea di un'ellisse con contorno e tratteggio tiene il contorno e il tratteggio nei pezzi. Giro strumenti dei punti (K6 T12): Allunga tracciato, Fai scorrere il punto, Imposta punto di ancoraggio e la Gomma dei punti. Un tracciato a due punti non scende sotto i due: la gomma non dà passo. Un estremo di un tracciato aperto non scorre (`bad_args`, in italiano), e il tracciato chiuso non si allunga. Pulisci (K6 T12): comando su tutto il disegno, non sulla selezione, con tre interruttori tutti veri di serie. `pulisci.svg` ha un punto isolato (un tracciato chiuso su un punto solo, che l'importazione tiene) e una carta piena; `pulisci-bloccato.svg` e `bloccato.svg` mettono il punto isolato su un livello bloccato, che il motore lascia com'è. Un tracciato senza pittura e un testo vuoto non entrano in un disegno aperto da file (l'importazione li scarta): la loro casella è provata dal motore, non qui.",
   "casi": [
     {
       "id": "pen",
@@ -8604,6 +8604,342 @@
       },
       "atteso": {
         "rifiuto": "empty"
+      }
+    },
+    {
+      "id": "path.blob",
+      "disegno": "../pennello/vuota.svg",
+      "selezione": [],
+      "argomenti": {
+        "points": [
+          [
+            50,
+            50
+          ],
+          [
+            120,
+            60
+          ],
+          [
+            160,
+            90
+          ]
+        ],
+        "color": "#ff0000"
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "add",
+            "parent": "l1a2b3c4d",
+            "pos": {
+              "last": true
+            },
+            "elem": {
+              "tag": "path",
+              "attrs": {
+                "d": "M50.71 45.05 L120.71 55.05 C121.54 55.17 122.33 55.5 123 56 L163 86 C165.21 87.66 165.66 90.79 164 93 C162.34 95.21 159.21 95.66 157 94 L118.02 64.77 L49.29 54.95 C46.56 54.56 44.66 52.03 45.05 49.29 C45.44 46.56 47.97 44.66 50.71 45.05 Z",
+                "fill": "#ff0000",
+                "id": "oavoh6rjc"
+              }
+            }
+          }
+        ]
+      },
+      "dopo": "pennello-tela.svg"
+    },
+    {
+      "id": "path.blob",
+      "disegno": "../pennello/vuota.svg",
+      "selezione": [],
+      "argomenti": {
+        "points": [
+          [
+            50,
+            50
+          ]
+        ],
+        "color": "#ff0000"
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "add",
+            "parent": "l1a2b3c4d",
+            "pos": {
+              "last": true
+            },
+            "elem": {
+              "tag": "path",
+              "attrs": {
+                "d": "M50 45 L50.01 45 C52.77 45 55.01 47.24 55.01 50 C55.01 52.76 52.77 55 50.01 55 L50 55 C47.24 55 45 52.76 45 50 C45 47.24 47.24 45 50 45 Z",
+                "fill": "#ff0000",
+                "id": "oz7f7uhei"
+              }
+            }
+          }
+        ]
+      },
+      "dopo": "pennello-clic.svg"
+    },
+    {
+      "id": "path.blob",
+      "disegno": "../pennello/un-tondo.svg",
+      "selezione": [],
+      "argomenti": {
+        "points": [
+          [
+            60,
+            60
+          ],
+          [
+            120,
+            60
+          ]
+        ],
+        "color": "#ff0000"
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "op1a1a1a1",
+            "attrs": {
+              "d": "M40 80 L40 40 L80 40 L80 55 L120 55 C122.76 55 125 57.24 125 60 C125 62.76 122.76 65 120 65 L80 65 L80 80 Z"
+            }
+          }
+        ]
+      },
+      "dopo": "pennello-fonde.svg"
+    },
+    {
+      "id": "path.blob",
+      "disegno": "../pennello/un-tondo.svg",
+      "selezione": [],
+      "argomenti": {
+        "points": [
+          [
+            60,
+            60
+          ],
+          [
+            120,
+            60
+          ]
+        ],
+        "color": "#0000ff"
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "add",
+            "parent": "l1a2b3c4d",
+            "pos": {
+              "last": true
+            },
+            "elem": {
+              "tag": "path",
+              "attrs": {
+                "d": "M60 55 L120 55 C122.76 55 125 57.24 125 60 C125 62.76 122.76 65 120 65 L60 65 C57.24 65 55 62.76 55 60 C55 57.24 57.24 55 60 55 Z",
+                "fill": "#0000ff",
+                "id": "olyo3uexr"
+              }
+            }
+          }
+        ]
+      },
+      "dopo": "pennello-altro-colore.svg"
+    },
+    {
+      "id": "path.blob",
+      "disegno": "../pennello/livello-bloccato.svg",
+      "selezione": [],
+      "argomenti": {
+        "points": [
+          [
+            50,
+            50
+          ],
+          [
+            120,
+            60
+          ]
+        ],
+        "color": "#ff0000"
+      },
+      "atteso": {
+        "rifiuto": "locked"
+      }
+    },
+    {
+      "id": "path.blob",
+      "disegno": "../pennello/vuota.svg",
+      "selezione": [],
+      "argomenti": {
+        "points": [
+          [
+            50,
+            50
+          ],
+          [
+            120,
+            60
+          ]
+        ]
+      },
+      "atteso": {
+        "errore": "bad_args"
+      }
+    },
+    {
+      "id": "path.blob",
+      "disegno": "../pennello/testo-e-gruppo.svg",
+      "selezione": [],
+      "argomenti": {
+        "points": [
+          [
+            60,
+            60
+          ],
+          [
+            120,
+            60
+          ]
+        ],
+        "color": "#ff0000"
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "op1a1a1a1",
+            "attrs": {
+              "d": "M100 55 L100 40 L140 40 L140 80 L100 80 L100 65 L60 65 C57.24 65 55 62.76 55 60 C55 57.24 57.24 55 60 55 Z"
+            }
+          }
+        ]
+      },
+      "dopo": "pennello-testo-gruppo.svg"
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "pulisci.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": true,
+        "unpaintedObjects": true,
+        "emptyTextPaths": true
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "remove",
+            "target": "op1p1p1p1"
+          }
+        ]
+      },
+      "dopo": "pulisci-tutto.svg"
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "pulisci.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": true,
+        "unpaintedObjects": false,
+        "emptyTextPaths": false
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "remove",
+            "target": "op1p1p1p1"
+          }
+        ]
+      },
+      "dopo": "pulisci-tutto.svg"
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "pulisci.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": false,
+        "unpaintedObjects": true,
+        "emptyTextPaths": false
+      },
+      "atteso": {
+        "rifiuto": "empty"
+      }
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "base.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": true,
+        "unpaintedObjects": true,
+        "emptyTextPaths": true
+      },
+      "atteso": {
+        "rifiuto": "empty"
+      }
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "pulisci-bloccato.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": true,
+        "unpaintedObjects": true,
+        "emptyTextPaths": true
+      },
+      "atteso": {
+        "ops": [
+          {
+            "op": "remove",
+            "target": "op1p1p1p1"
+          }
+        ]
+      },
+      "dopo": "pulisci-bloccato-dopo.svg"
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "bloccato.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": true,
+        "unpaintedObjects": true,
+        "emptyTextPaths": true
+      },
+      "atteso": {
+        "rifiuto": "empty"
+      }
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "pulisci.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": "sì",
+        "unpaintedObjects": true,
+        "emptyTextPaths": true
+      },
+      "atteso": {
+        "errore": "bad_args"
+      }
+    },
+    {
+      "id": "object.path.cleanUp",
+      "disegno": "pulisci.svg",
+      "selezione": [],
+      "argomenti": {
+        "strayPoints": true,
+        "stroke": true
+      },
+      "atteso": {
+        "errore": "bad_args"
       }
     }
   ]

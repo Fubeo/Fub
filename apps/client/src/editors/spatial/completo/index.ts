@@ -9,6 +9,7 @@
 // `apri` porta l'indice e prepara il nucleo, e basta.
 
 import { caricatore, type Caricatore, type ContestoCompleto, type OpzioniCaricatore } from "./carica";
+import { STRUMENTO_PENNELLO } from "../motore/pennello-tondo";
 import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni";
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
@@ -28,6 +29,8 @@ import { registraTrasforma } from "./trasforma-sezione";
 import { registraColore, type ColoriVisti, type LatoAttivo } from "./colore-sezione";
 // «Selettore colore…» (K6 T14, selettore): il selettore del pozzo da una voce del menu e della ricerca.
 import { VOCE_SELETTORE_COLORE, voceSelettoreColore } from "./selettore-colore";
+// «Nuovo gruppo colori…» (K6 T14, gruppi): la finestra del nome e dei campioni, dalla ricerca.
+import { VOCE_NUOVO_GRUPPO, voceNuovoGruppo } from "./nuovo-gruppo";
 import { registraCampioni } from "./campioni-sezione";
 import { apriModoDisegno, type ModoDisegno, type PortaModoDisegno } from "./modo-disegno";
 import { apriRicolora, motivoRicolora, VOCE_RICOLORA } from "./ricolora";
@@ -50,7 +53,7 @@ import { t, type DrawKey } from "../strings";
 import { COLONNA_IT } from "../strings/completo";
 // I tasti del motore (K6 T9b): il montaggio sulla radice dell'editor, e il
 // percorso di un comando che fanno partire.
-import { applicaEsito, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
+import { applicaEsito, applicaRisposta, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
 // Gli appunti del motore (K6 T11): copia, taglia e incolla passano dal motore.
 import { creaAppuntiCompleto } from "./appunti";
 import { creaPortaLivelli, type PortaLivelli } from "./livelli-porta";
@@ -198,6 +201,8 @@ export interface OpzioniCompleto {
 /// modifiche dell'utente quando ci sono.
 export interface OpzioniTastiCompleto extends AzioniEsito {
   readonly radice: HTMLElement;
+  /// Sceglie lo strumento del motore `id`, come la colonna (`sceltaMotore`): un tasto di strumento lo usa.
+  readonly strumento?: (id: string) => void;
   readonly selezione: () => readonly string[];
   readonly anteprima: (anteprima: DrawingPreview | null) => void;
   readonly stato: () => { readonly vuoleTesto: boolean; readonly componendo: boolean };
@@ -434,11 +439,11 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // La sezione «Colore» (K6 T14, giro 1): riempimento e contorno, scambia, nessuno e di serie.
   // Il lato attivo che Colore cambia e Risorse › Campioni usa (K6 T14, giro 2).
   const latoAttivo: LatoAttivo = { lato: "fill" };
-  // I colori che la sezione Colore ha visto (la vista del pozzo), per il selettore. Le sue finestre
-  // si chiudono col Completo (`chiudi`) e col disegno (`ctx.life`).
+  // I colori che la sezione Colore ha visto (la vista del pozzo), per il selettore. Le finestre dei
+  // colori si chiudono col Completo (`chiudi`) e col disegno (`ctx.life`).
   const coloriVisti: ColoriVisti = { valore: null };
-  const vitaSelettore = openLifetime();
-  ctx.life.add(() => vitaSelettore.close());
+  const vitaFinestreColori = openLifetime();
+  ctx.life.add(() => vitaFinestreColori.close());
   // Le voci del client che il Completo fa da sé, con una sua sezione: le altre vanno all'editor.
   const vociDelCompleto = new Map<string, VoceDelCompleto>();
   vociDelCompleto.set("pathfinder.repeat", {
@@ -533,6 +538,8 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       ...(Object.keys(unita).length === 0 ? {} : { unita }),
     };
   };
+  // Le finestre dei comandi aperte adesso, per id: una finestra per comando (`esegui.ts`).
+  const finestreAperte = new Set<string>();
   // Il percorso unico di un comando del motore (`esegui.ts`): il menu ≡, Ctrl+/ e
   // i tasti lo usano con queste stesse dipendenze, costruite qui una volta sola.
   const dipendenze: DipendenzeComando = {
@@ -544,6 +551,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     ...(opzioni.tasti?.livello === undefined ? {} : { livello: opzioni.tasti.livello }),
     anteprima: opzioni.tasti?.anteprima ?? (() => undefined),
     finestra: finestraDi,
+    finestreAperte,
     leggi: opzioni.tasti?.leggi ?? (() => null),
     commit: opzioni.tasti?.commit ?? (() => false),
     seleziona: opzioni.tasti?.seleziona ?? (() => undefined),
@@ -552,7 +560,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   };
   // Modifica › Modifica colori › «Selettore colore…» (K6 T14, selettore): il selettore del pozzo, con il
   // lato attivo e i colori che la sezione Colore ha visto. Le sue finestre passano da `dipendenze`.
-  vociDelCompleto.set(VOCE_SELETTORE_COLORE, voceSelettoreColore({ dipendenze, lato: latoAttivo, colori: coloriVisti, vita: vitaSelettore }));
+  vociDelCompleto.set(VOCE_SELETTORE_COLORE, voceSelettoreColore({ dipendenze, lato: latoAttivo, colori: coloriVisti, vita: vitaFinestreColori }));
+  // Ricerca › «Nuovo gruppo colori…» (K6 T14, gruppi): il nome e i campioni, un comando solo a OK.
+  vociDelCompleto.set(VOCE_NUOVO_GRUPPO, voceNuovoGruppo({ dipendenze, vita: vitaFinestreColori }));
   // Gli appunti del motore (K6 T11): mentre il Completo è aperto, copiare e incollare
   // passano dal motore, e il Semplice li cede qui (`tools/clipboard.ts`). Senza
   // motore o senza tasti non ci sono.
@@ -588,16 +598,23 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     }
     const esito = await sessione.comando({ id, selection: [...dipendenze.selezione()], value: valore });
     if (ctx.life.closed) return;
-    if (esito === null || "kind" in esito) {
+    if (esito === null || ("kind" in esito && esito.kind === "assente")) {
       dipendenze.annuncia(t("draw.window.unanswered"));
       return;
     }
-    applicaEsito(esito, etichetta, dipendenze);
+    // Gli argomenti rifiutati si dicono con la frase del motore; lo stato si rilegge lo stesso.
+    applicaRisposta(esito, etichetta, dipendenze);
     rileggi?.();
   };
   // Una voce del menu o della ricerca: uno strumento lo sceglie l'editor; un
   // comando del motore parte dal percorso unico.
   const avvia = (voce: VoceIndice, azioni: AzioniVoci): void => {
+    // Il comando del pennello (`path.blob`) vuole il suo tratto, che solo lo strumento dà: la voce della
+    // ricerca sceglie lo strumento Pennello tondo (K6 T12, giro 2).
+    if (voce.id === "path.blob") {
+      azioni.strumento(STRUMENTO_PENNELLO);
+      return;
+    }
     const chiamata = voce.chiamata;
     if ("strumento" in chiamata) {
       azioni.strumento(chiamata.strumento);
@@ -642,6 +659,11 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     piattaforma: opzioni.tasti?.piattaforma ?? piattaformaDi(),
     esegui: (voce) => {
       if (chiuso) return;
+      // Uno strumento del motore con tasto (Maiusc+B) lo sceglie l'editor, come dalla colonna.
+      if ("strumento" in voce.chiamata) {
+        opzioni.tasti?.strumento?.(voce.chiamata.strumento);
+        return;
+      }
       void lancia(voce);
     },
   });
@@ -740,7 +762,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     chiudi() {
       if (chiuso) return;
       chiuso = true;
-      vitaSelettore.close();
+      vitaFinestreColori.close();
       carica.chiudi();
       sezioni.chiudi();
     },
