@@ -9,8 +9,20 @@ use std::sync::Arc;
 use fub_abi::{DrawingDisabledReason, DrawingRefusal, PluginError};
 use fub_motori::{ErroreMotore, Servizi};
 use serde_json::Value;
+use vectorcraft_doc::text::TextKind;
+use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
+
+/// Due decimali, come li scrive la differenza per la geometria (`DECIMALI_GEOMETRIA`): uno scarto
+/// più piccolo di così non si vede e non si scrive.
+fn arrotonda(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
 
 use super::tracciati::sceglie_inchiostro;
+
+#[path = "trasforma_marionetta.rs"]
+mod marionetta;
+use marionetta::{MARIONETTA, MARIONETTA_PINS};
 use super::{nodi_scelti, selezione_spenta, StatoFamiglia};
 use crate::apertura::Copia;
 
@@ -26,9 +38,29 @@ const DISPONI: [&str; 7] = [
     "addon.arrange.sort",
 ];
 
-/// Le voci di ≡ › Oggetto › Sposta e Distorci (K6 T13, giro «sposta»): spostano o deformano
-/// gli oggetti scelti, e un tratto dell'inchiostro di Fub non si cambia (`unmapped`, come Disponi).
-const SPOSTA_E_DISTORCI: [&str; 2] = ["object.nudge", "object.distort"];
+/// Le voci di ≡ › Oggetto › Sposta, Distorci, Ruota, Scala, Inclina e Rifletti (K6 T13): cambiano la
+/// forma o la posizione degli oggetti scelti con un `transform`, e un tratto dell'inchiostro di Fub
+/// non si cambia (`unmapped`, come Disponi).
+const SPOSTA_E_TRASFORMA: [&str; 6] = [
+    "object.nudge",
+    "object.distort",
+    "object.rotate",
+    "object.scale",
+    "object.shear",
+    "object.reflect",
+];
+
+/// Il perché di Distorci sul testo spento: un testo deformato a quadrilatero non è più un testo,
+/// quindi si crea prima il contorno (il testo si trasforma per intero con Ruota, Scala e le altre).
+const DISTORCI_SUL_TESTO: &str = "Distorci non vale sul testo: crea prima i contorni.";
+
+/// Le trasformazioni che ruotano o inclinano il piano del testo: un testo in area resta orizzontale
+/// (`differenza_righe.rs`, RIQUADRO_FUORI), quindi per lui non valgono.
+const RUOTANO_IL_TESTO: [&str; 3] = ["object.rotate", "object.shear", "object.reflect"];
+
+/// Il perché di Ruota, Inclina e Rifletti spenti su un testo in area.
+const TESTO_IN_AREA_ORIZZONTALE: &str =
+    "Il testo in area resta orizzontale: Ruota, Inclina e Rifletti non valgono su di lui.";
 
 /// Quanti oggetti scelti vuole una voce di Disponi, come dice il motore: lo
 /// scambio esattamente due, le sostituzioni, il raggruppamento e l'ordine almeno
@@ -63,11 +95,27 @@ impl StatoFamiglia for Stato {
     /// decide la sezione del client: qui non si dice `needs_two`. Le voci di
     /// Disponi dicono quanti ne vogliono, col perché.
     fn spento(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingDisabledReason> {
+        if id == MARIONETTA {
+            return marionetta::spento(copia, selezione);
+        }
         if DISPONI.contains(&id) {
             return disponi_spenta(id, copia, selezione);
         }
-        if SPOSTA_E_DISTORCI.contains(&id) && sceglie_inchiostro(copia, selezione) {
+        if SPOSTA_E_TRASFORMA.contains(&id) && sceglie_inchiostro(copia, selezione) {
             return Some(DrawingDisabledReason::FubInk);
+        }
+        if id == RENDI_PERFETTO && selezione.is_empty() {
+            return Some(DrawingDisabledReason::NoSelection);
+        }
+        if id == "object.distort" && contiene_testo(copia, selezione, |_| true) {
+            return Some(DrawingDisabledReason::Other {
+                text: DISTORCI_SUL_TESTO.into(),
+            });
+        }
+        if RUOTANO_IL_TESTO.contains(&id) && contiene_testo(copia, selezione, in_area) {
+            return Some(DrawingDisabledReason::Other {
+                text: TESTO_IN_AREA_ORIZZONTALE.into(),
+            });
         }
         let allinea = matches!(id, "object.align" | "object.distribute" | "object.distributeSpacing");
         if allinea && selezione.is_empty() {
@@ -76,24 +124,95 @@ impl StatoFamiglia for Stato {
         selezione_spenta(copia, selezione)
     }
 
-    /// Una voce di Disponi su un inchiostro di Fub non gira: l'inchiostro non è un
-    /// oggetto del motore, e il comando lo rifiuta come `unmapped`, come il colore.
+    /// «Rendi perfetto al pixel» su oggetti già allineati non cambia niente, anche se il motore scrive di
+    /// nuovo la stessa matrice (la matrice si scrive con quattro decimali, e il riquadro che ne esce è
+    /// più preciso di così): il passo non si fa. Vale se il riquadro (a due decimali) e la larghezza del
+    /// tratto di ognuno sono gli stessi.
+    fn rifiuto_dopo(id: &str, copia: &Copia, dopo: &Document, scelti_dopo: &[NodeId]) -> Option<DrawingRefusal> {
+        if id != RENDI_PERFETTO || scelti_dopo.is_empty() {
+            return None;
+        }
+        let invariato = scelti_dopo.iter().all(|n| {
+            let (Some(prima), Some(dopo)) = (copia.documento.node(*n), dopo.node(*n)) else {
+                return false;
+            };
+            let riquadro = |nodo: &Node| nodo.geometric_bounds().map(|b| [b.x0, b.y0, b.x1, b.y1].map(arrotonda));
+            riquadro(prima) == riquadro(dopo) && arrotonda(prima.appearance.stroke_width()) == arrotonda(dopo.appearance.stroke_width())
+        });
+        invariato.then_some(DrawingRefusal::Empty)
+    }
+
+    /// Una voce di Disponi, Sposta leggermente o Distorci su un inchiostro di Fub non gira:
+    /// l'inchiostro non è un oggetto del motore, e il comando lo rifiuta come `unmapped`, come il colore.
     fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
-        let inchiostro = DISPONI.contains(&id) || SPOSTA_E_DISTORCI.contains(&id);
-        (inchiostro && sceglie_inchiostro(copia, selezione)).then_some(DrawingRefusal::Unmapped)
+        if id == MARIONETTA {
+            return marionetta::rifiuto(copia, selezione);
+        }
+        if id == RENDI_PERFETTO {
+            // L'inchiostro di Fub non è un oggetto del motore (`unmapped`); un oggetto nascosto il
+            // motore lo sposterebbe lo stesso, e Fub non lo tocca: niente da fare (`empty`).
+            if sceglie_inchiostro(copia, selezione) {
+                return Some(DrawingRefusal::Unmapped);
+            }
+            return scelto_nascosto(copia, selezione).then_some(DrawingRefusal::Empty);
+        }
+        let inchiostro = DISPONI.contains(&id) || SPOSTA_E_TRASFORMA.contains(&id);
+        if inchiostro && sceglie_inchiostro(copia, selezione) {
+            return Some(DrawingRefusal::Unmapped);
+        }
+        if id == "object.distort" && contiene_testo(copia, selezione, |_| true) {
+            return Some(DrawingRefusal::Unsupported);
+        }
+        (RUOTANO_IL_TESTO.contains(&id) && contiene_testo(copia, selezione, in_area)).then_some(DrawingRefusal::Unsupported)
     }
 
     /// Gli angoli di Distorci (TL, TR, BR, BL) devono formare un quadrilatero: due angoli
     /// uguali, cioè un lato di lunghezza zero, o quattro angoli allineati danno una trasformazione
     /// che schiaccia il tracciato (il motore ne scrive un punto solo, in 0 0). Angoli che si
     /// incrociano (un quadrilatero che si rovescia) sono uno specchio, e valgono.
-    fn argomenti_della_copia(id: &str, _copia: &Copia, valore: Value) -> Result<Value, PluginError> {
+    fn legge(&self, id: &str) -> bool {
+        id == MARIONETTA_PINS
+    }
+
+    /// Gli spilli della marionetta: il motore li vuole in documento; senza spilli, o con due liste di
+    /// lunghezza diversa, è `BadArgs` in italiano (`trasforma_marionetta.rs`).
+    fn rifiuto_valore(id: &str, copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+        if id != MARIONETTA {
+            return None;
+        }
+        marionetta::rifiuto_valore(copia, selezione, valore)
+    }
+
+    fn argomenti_della_copia(id: &str, copia: &Copia, valore: Value) -> Result<Value, PluginError> {
+        if id == MARIONETTA || id == MARIONETTA_PINS {
+            return marionetta::argomenti(id, copia, valore);
+        }
         if id == "object.distort" {
             let angoli = valore.get("corners").unwrap_or(&Value::Null);
             quadrilatero_valido(angoli).map_err(|perche| PluginError::BadArgs(format!("{id}: {perche}").into()))?;
         }
         Ok(valore)
     }
+}
+
+/// «Rendi perfetto al pixel» (`object.makePixelPerfect`, K6 T13): sposta e arrotonda gli oggetti scelti
+/// col motore (una matrice `transform`, e la larghezza del tratto a un numero intero). Un oggetto scelto
+/// nascosto, o dentro un livello nascosto, non si tocca.
+const RENDI_PERFETTO: &str = "object.makePixelPerfect";
+
+/// Vero se uno degli oggetti scelti è nascosto, da sé o perché sta in un livello o un gruppo nascosto.
+pub(crate) fn scelto_nascosto(copia: &Copia, selezione: &[String]) -> bool {
+    selezione.iter().any(|id| {
+        let mut i = copia.mappa.dell_id(id);
+        while let Some(indice) = i {
+            let Some(elemento) = copia.mappa.elemento(indice) else { break };
+            if elemento.nascosto {
+                return true;
+            }
+            i = elemento.genitore;
+        }
+        false
+    })
 }
 
 /// Una voce di Disponi (K6 T13): una selezione che il motore tocca, col numero di
@@ -154,4 +273,23 @@ fn quadrilatero_valido(angoli: &Value) -> Result<(), &'static str> {
         return Err("gli angoli sono allineati: non formano un quadrilatero");
     }
     Ok(())
+}
+
+/// Vero se fra gli oggetti scelti, anche dentro un gruppo, c'è un testo che `vale` (per esempio un
+/// testo in area).
+fn contiene_testo(copia: &Copia, selezione: &[String], vale: fn(&TextKind) -> bool) -> bool {
+    fn cerca(nodo: &Node, vale: fn(&TextKind) -> bool) -> bool {
+        match &nodo.kind {
+            NodeKind::Text(t) => vale(&t.kind),
+            NodeKind::Group { children, .. } => children.iter().any(|c| cerca(c, vale)),
+            _ => false,
+        }
+    }
+    let nodi: Vec<NodeId> = nodi_scelti(copia, selezione).unwrap_or_default();
+    nodi.iter().any(|n| copia.documento.node(*n).is_some_and(|nodo| cerca(nodo, vale)))
+}
+
+/// Il testo è un testo in area.
+fn in_area(t: &TextKind) -> bool {
+    matches!(t, TextKind::Area { .. })
 }

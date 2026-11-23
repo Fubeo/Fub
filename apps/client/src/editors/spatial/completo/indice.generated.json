@@ -1779,6 +1779,22 @@
     },
     {
       "fonte": "motore",
+      "id": "object.makePixelPerfect",
+      "chiamata": {
+        "comando": "disegno.object.makePixelPerfect"
+      },
+      "etichetta": {
+        "it": "Allinea ai pixel",
+        "en": "Make Pixel Perfect"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "object.move",
       "chiamata": {
         "comando": "disegno.object.move"
@@ -2061,6 +2077,38 @@
       },
       "posto": "menu/oggetto/elaborazione",
       "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "object.puppetWarp",
+      "chiamata": {
+        "comando": "disegno.object.puppetWarp"
+      },
+      "etichetta": {
+        "it": "Alterazione marionetta",
+        "en": "Puppet Warp"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "object.puppetWarp.pins",
+      "chiamata": {
+        "comando": "disegno.object.puppetWarp.pins"
+      },
+      "etichetta": {
+        "it": "Perni alterazione marionetta",
+        "en": "Puppet Warp Pins"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "trasforma",
       "tasto": null,
       "effetto": "cambia",
       "finestra": false
@@ -2771,6 +2819,38 @@
     },
     {
       "fonte": "motore",
+      "id": "path.lineCut",
+      "chiamata": {
+        "comando": "disegno.path.lineCut"
+      },
+      "etichetta": {
+        "it": "Taglio linea",
+        "en": "Line Cut"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.mirrorCut",
+      "chiamata": {
+        "comando": "disegno.path.mirrorCut"
+      },
+      "etichetta": {
+        "it": "Specchia e taglia",
+        "en": "Mirror & Cut"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "path.moveAnchor",
       "chiamata": {
         "comando": "disegno.path.moveAnchor"
@@ -2794,6 +2874,22 @@
       "etichetta": {
         "it": "Sposta ancoraggi",
         "en": "Move Anchors"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.rectCut",
+      "chiamata": {
+        "comando": "disegno.path.rectCut"
+      },
+      "etichetta": {
+        "it": "Taglio rettangolare",
+        "en": "Rectangle Cut"
       },
       "posto": "ispettore/design",
       "famiglia": "tracciati",
@@ -3054,6 +3150,38 @@
       "posto": "menu/selezione",
       "famiglia": "livelli",
       "tasto": "Cmd+Alt+A",
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.font",
+      "chiamata": {
+        "comando": "disegno.select.font"
+      },
+      "etichetta": {
+        "it": "Seleziona testo per font",
+        "en": "Select Text by Font"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "select.globalEditOptions",
+      "chiamata": {
+        "comando": "disegno.select.globalEditOptions"
+      },
+      "etichetta": {
+        "it": "Opzioni modifica globale",
+        "en": "Global Edit Options"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
       "effetto": "mostra",
       "finestra": false
     },
@@ -4481,6 +4609,38 @@
     },
     {
       "fonte": "interfaccia",
+      "id": "ui.colorGuideLimit",
+      "chiamata": {
+        "client": "ui.colorGuideLimit"
+      },
+      "etichetta": {
+        "it": "Limita guida colori alla libreria",
+        "en": "Limit Color Guide to Library"
+      },
+      "posto": "finestra",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": true
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "ui.colorGuideOptions",
+      "chiamata": {
+        "client": "ui.colorGuideOptions"
+      },
+      "etichetta": {
+        "it": "Opzioni guida colori…",
+        "en": "Color Guide Options…"
+      },
+      "posto": "finestra",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": true
+    },
+    {
+      "fonte": "interfaccia",
       "id": "ui.newSwatch",
       "chiamata": {
         "client": "ui.newSwatch"
@@ -5530,6 +5690,38 @@
         "en": "Color"
       },
       "posto": "ispettore/design",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "pannello",
+      "id": "color_guide",
+      "chiamata": {
+        "client": "color_guide"
+      },
+      "etichetta": {
+        "it": "Guida colori",
+        "en": "Color Guide"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "colore",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "pannello",
+      "id": "color_themes",
+      "chiamata": {
+        "client": "color_themes"
+      },
+      "etichetta": {
+        "it": "Temi colore",
+        "en": "Color Themes"
+      },
+      "posto": "ispettore/risorse",
       "famiglia": "colore",
       "tasto": null,
       "effetto": "mostra",

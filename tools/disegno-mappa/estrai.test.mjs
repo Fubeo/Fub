@@ -157,7 +157,19 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   // T14 temi del colore: `colorTheme.save` e `colorTheme.delete` sono «fatto» (letture: la libreria
   // sta nelle preferenze, casi in colore.json e temi_colore.rs): due in più. `addToSwatches` resta
   // «da fare» (il formato non ha gruppi di colori).
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1075, fub: 114, escluso: 12, fatto: 350 });
+  // T13 porta a «fatto» `object.makePixelPerfect` («Rendi perfetto al pixel»): la famiglia `trasforma`
+  // lo lascia correre sugli oggetti scelti (casi in `tests/famiglie/trasforma.json`, disegno `pixel.svg`).
+  // T14 guida colori: tre righe fatte (il pannello Guida colori, Opzioni guida colori e Limita guida
+  // colori alla libreria), con i loro casi in colore.json e i test della sezione.
+  // T14 temi, pannello: il pannello `color_themes` (Risorse, Temi di colore) è «fatto»: uno in più.
+  // Il pannello parla con i comandi già fatti (`colorTheme.list`, `save`, `delete`).
+  // T12 tagli porta a «fatto» tre righe dei tracciati: `path.lineCut` (Taglio con linea), `path.rectCut`
+  // (Taglio con rettangolo) e `path.mirrorCut` (Specchia e taglia). Casi in `tests/famiglie/tracciati.json`.
+  // T15 giro 7 porta a «fatto» Seleziona testo per font e Opzioni modifica globale (livelli); Avvia la
+  // modifica globale resta «da fare», con la causa nella nota.
+  // T13 marionetta: `object.puppetWarp` (Altera marionetta, spilli e spostamento in un comando) e
+  // `object.puppetWarp.pins` (la lettura degli spilli proposti) diventano «fatto», con i casi in trasforma.json.
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1063, fub: 114, escluso: 12, fatto: 362 });
 });
 
 // --- un motore finto ---------------------------------------------------------------

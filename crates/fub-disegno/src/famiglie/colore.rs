@@ -95,6 +95,42 @@ pub(crate) const LETTURE: [&str; 3] = ["paint.toggleActive", "paint.recent", "pa
 /// Aggiungere ai campioni cambia il disegno: quello è un passo normale, e non sta qui.
 pub(crate) const TEMI_LETTURE: [&str; 2] = ["colorTheme.save", "colorTheme.delete"];
 
+/// Il motore dice i rifiuti dei temi in inglese (`colorTheme.*`, `colortheme.rs`): qui le frasi
+/// italiane. Il nome di un tema è quello che il motore scrive tra le parole, e lo si riprende così.
+/// `None` per un messaggio che non si riconosce: resta com'è.
+fn messaggio_dei_temi(id: &str, messaggio: &str) -> Option<String> {
+    if !matches!(id, "colorTheme.save" | "colorTheme.delete") {
+        return None;
+    }
+    if messaggio == "the name is empty" {
+        return Some("Il tema ha bisogno di un nome.".into());
+    }
+    if messaggio == "missing `name`" {
+        return Some("Scegli il tema da togliere.".into());
+    }
+    if let Some(resto) = messaggio.strip_prefix("a theme is already called ") {
+        let nome = resto.split(" (replace").next().unwrap_or(resto);
+        return Some(format!("C'è già un tema «{nome}»: scegli un altro nome, o sostituisci quello."));
+    }
+    if let Some(resto) = messaggio.strip_prefix("no saved theme called ") {
+        let nome = resto.split(" (see").next().unwrap_or(resto);
+        return Some(format!("Non c'è nessun tema «{nome}»."));
+    }
+    if messaggio.starts_with("a theme has 1 to ") {
+        return Some("Un tema ha da 1 a 5 colori.".into());
+    }
+    if messaggio.starts_with("invalid colour") || messaggio == "invalid `color`" {
+        return Some("Un colore non è valido: usa la forma #rrggbb.".into());
+    }
+    if messaggio == "`color` needs a `rule` to make the theme from" {
+        return Some("Per fare il tema da un colore serve una regola d'armonia.".into());
+    }
+    if messaggio == "give `colors`, or `color` and `rule`" {
+        return Some("Dai i colori del tema, oppure un colore e una regola.".into());
+    }
+    None
+}
+
 /// Gli argomenti delle letture del colore che il motore lascerebbe passare in silenzio (K6 T14,
 /// letture): un modello che non c'è dà il RGB, e un colore che non è `#rrggbb` si salta. Il perché
 /// è in italiano, prima del motore.
@@ -121,6 +157,25 @@ fn argomenti_delle_letture(id: &str, argomenti: &Value) -> Option<&'static str> 
                 _ => Some("«colors» è una lista di colori #rrggbb."),
             }
         }
+        // La guida (K6 T14, guida): il motore stringe i passi e l'ampiezza fuori dai limiti, senza dirlo.
+        // Qui un valore fuori si rifiuta, con la regola in italiano.
+        "color.harmony" => {
+            let passi = argomenti.get("steps");
+            let ampiezza = argomenti.get("amount");
+            let variazione = argomenti.get("variation");
+            if !assente(passi) && !passi.and_then(Value::as_u64).is_some_and(|n| (1..=20).contains(&n)) {
+                return Some("«steps» è un numero intero da 1 a 20.");
+            }
+            if !assente(ampiezza) && !ampiezza.and_then(Value::as_f64).is_some_and(|n| (0.0..=100.0).contains(&n)) {
+                return Some("«amount» è un numero da 0 a 100.");
+            }
+            if !assente(variazione)
+                && !matches!(variazione.and_then(Value::as_str), Some("tintsShades" | "warmCool" | "vividMuted"))
+            {
+                return Some("«variation» è tintsShades, warmCool o vividMuted.");
+            }
+            None
+        }
         _ => None,
     }
 }
@@ -129,6 +184,11 @@ fn argomenti_delle_letture(id: &str, argomenti: &Value) -> Option<&'static str> 
 /// (K6 T14 giro 9): il motore lo direbbe in inglese, e la frase è questa.
 pub(crate) const TESTO_SENZA_CAMPIONI: &str =
     "Il disegno non ha campioni: aggiungine uno in Risorse › Campioni, o scegli «Aggiungi i colori usati», prima di cercare il campione più vicino.";
+
+/// La guida limitata ai campioni del documento, senza campioni a colore pieno (K6 T14, guida): la
+/// frase è questa, perché il motore lo direbbe in inglese.
+pub(crate) const TESTO_GUIDA_SENZA_CAMPIONI: &str =
+    "Il disegno non ha campioni: aggiungine uno in Risorse › Campioni, o scegli «Aggiungi i colori usati», prima di limitare la guida ai campioni.";
 
 /// Il documento non ha nessun campione con un colore pieno, come lo conta il motore
 /// (`library_colors`): i campioni riservati di sistema (Nessuno, Registro) non valgono,
@@ -353,6 +413,12 @@ impl StatoFamiglia for Stato {
         LETTURE.contains(&id) || LETTURE_DELLA_SCELTA.contains(&id) || TEMI_LETTURE.contains(&id)
     }
 
+    /// Le frasi in italiano per i rifiuti dei temi (K6 T14, temi): il nome vuoto o già usato, il tema
+    /// che non c'è, i colori fuori dal numero o non validi. Il motore le dice in inglese.
+    fn messaggio_del_motore(id: &str, messaggio: &str) -> Option<String> {
+        messaggio_dei_temi(id, messaggio)
+    }
+
     /// Un campione nuovo, cambiato o fatto dai colori usati è globale;
     /// eliminarne uno lascia a chi lo usava il suo colore.
     fn adatta(&self, id: &str, argomenti: Value) -> Result<Value, PluginError> {
@@ -421,6 +487,13 @@ impl StatoFamiglia for Stato {
                 if valore.get("to").is_some_and(|to| !to.is_null() && to.as_u64().is_none()) {
                     return Err(PluginError::BadArgs("La posizione è un numero intero, dal primo campione: 0.".into()));
                 }
+            }
+            // La guida limitata ai campioni del documento vuole campioni a colore pieno: senza, il motore
+            // lo direbbe in inglese, e la frase è questa.
+            "color.harmony"
+                if valore.get("limitTo").and_then(Value::as_str) == Some("document") && senza_campioni(copia) =>
+            {
+                return Err(PluginError::BadArgs(TESTO_GUIDA_SENZA_CAMPIONI.into()));
             }
             _ => {}
         }
