@@ -709,7 +709,7 @@ motore	addon.cleanup.fix	Fix All Issues	Object › Plug-ins › Artwork Cleanup	
 motore	addon.cleanup.deepUngroup	Deep Ungroup…	Object › Plug-ins › Artwork Cleanup	pulizia	F2	T17	da fare	menu/oggetto	famiglia	finestra	Separa tutti i livelli…
 motore	addon.cleanup.rejoin	Rejoin Path Pieces…	Object › Plug-ins › Artwork Cleanup	pulizia	F2	T17	da fare	menu/oggetto	famiglia	finestra	Ricongiungi parti di tracciato…
 motore	addon.color.select	Select by Color Kind	Object › Plug-ins › Color Effects	colore	F1	T14	fatto	menu/oggetto	famiglia	finestra	Seleziona per tipo di colore
-motore	addon.color.filter	Apply as Filter	Object › Plug-ins › Color Effects	colore	F1	T14	da fare	menu/oggetto	famiglia	provato: Inverti cambia i colori come edit.colors.invert; Luminosità e contrasto il motore li lascia com'erano (changed 0, rifiutato come vuoto): da verificare effetto per effetto, con T18 (gli effetti)	Applica come filtro
+motore	addon.color.filter	Apply as Filter	Object › Plug-ins › Color Effects	colore	F1	T14	da fare	menu/oggetto	famiglia	manca la finestra del filtro (effetto e valori), che è di T18: le sue finestre sono da fare (effect.dialog). Provato con una sonda sul percorso di Fub: Inverti cambia riempimento, tratto, testo, gli stop delle sfumature e i figli dei gruppi; Luminosità e contrasto cambiano con brightness e contrast in -100..100 (di serie 0, cioè nessun cambio): il motore li fa, e il «changed 0» veniva da un valore predefinito, da un valore in scala -1..1 (si arrotonda a nulla) o da un rosso puro, un blu o un bianco (punti fissi); un valore fuori scala il motore lo taglia in silenzio; i campioni globali restano, gli oggetti perdono il collegamento; un'immagine con includeImages (di serie vero) è rifiutata come non mappata, senza frase; i nomi sbagliati del motore arrivano in inglese	Applica come filtro
 motore	addon.color.printFixes	Print Ink Fixes	Object › Plug-ins › Color Effects	colore	F1	T14	da fare	menu/oggetto	famiglia	il motore lavora solo su un documento CMYK; Fub non ha ancora la modalità CMYK del documento, e su RGB il motore dà un errore chiaro (bad_args)	Correzioni inchiostri di stampa
 motore	addon.color.nearestSwatch	Find Nearest Swatch	Object › Plug-ins › Color Effects	colore	F1	T14	fatto	interno	famiglia	lettura del motore: la usa la finestra Trova campione più vicino, che non c'è ancora	Trova campione più vicino
 motore	addon.color.applyNearestSwatch	Apply Nearest Swatch	Object › Plug-ins › Color Effects	colore	F1	T14	fatto	menu/oggetto	famiglia		Applica campione più vicino
@@ -774,7 +774,7 @@ motore	path.knife	Knife		tracciati	F1	T12	fatto	ispettore/design	famiglia		Colte
 motore	path.eraseRegion	Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia		Gomma
 motore	path.eraseSegments	Path Eraser		tracciati	F1	T12	fatto	ispettore/design	famiglia		Gomma tracciato
 motore	path.smoothRegion	Smooth		tracciati	F1	T12	fatto	ispettore/design	famiglia		Smussa
-motore	path.joinScrub	Join		tracciati	F1	T12	da fare	ispettore/design	famiglia		Unisci
+motore	path.joinScrub	Join		tracciati	F1	T12	fatto	ispettore/design	famiglia		Unisci
 motore	path.blob	Blob Brush		tracciati	F1	T12	da fare	ispettore/design	famiglia		Pennello tondo
 motore	document.open	Open Document		fub	—	T2	fub	fub	—	aprire dal vault (il motore non legge il disco)	Apri documento
 motore	file.list	List Folder		fub	—	T2	fub	fub	—	le schede aperte di Fub	Elenca cartella
@@ -988,10 +988,10 @@ interfaccia	ui.shortcutImportDialog	Import Shortcut Set…		fub	—	T9	fub	fub	�
 interfaccia	view.outline	Outline		vista	F1	T11	fatto	menu/visualizza	famiglia		Contorno
 interfaccia	view.pixelPreview	Pixel Preview		vista	F1	T11	da fare	menu/visualizza	famiglia	l'anteprima dei pixel non la disegna ancora il client	Anteprima pixel
 interfaccia	view.trimView	Trim View		stampa	F4	T25	da fare	menu/visualizza	famiglia		Vista rifilata
-interfaccia	view.cornerWidget	Hide Corner Widget		vista	F1	T11	da fare	menu/visualizza	famiglia	i widget d'angolo arrivano con i punti di T12 (le azioni sul punto): nel Completo non ce ne sono ancora	Nascondi widget angolo
+interfaccia	view.cornerWidget	Hide Corner Widget		vista	F1	T11	da fare	menu/visualizza	famiglia	widget d'angolo (raggio trascinabile sul vertice) non ancora nel Completo: il motore ha solo la preferenza hideCornerWidgetAbove e il comando cornerSet (T12 fatto). Serve una lettura del raggio per vertice e un widget da trascinare (T12, azioni sul punto)	Nascondi widget angolo
 interfaccia	view.snapToPixel	Snap to Pixel		vista	F1	T11	da fare	menu/visualizza	famiglia	l'aggancio al pixel non c'è ancora: quello alla griglia è un passo diverso	Aggancia ai pixel
 interfaccia	view.snapToGlyph	Snap to Glyph		testo	F2	T16	da fare	menu/visualizza	famiglia		Aggancia a glifo
-interfaccia	view.preciseCursors	Use Precise Cursors		vista	F1	T11	da fare	menu/visualizza	famiglia	il cursore a croce di precisione non c'è ancora nel client	Usa cursori di precisione
+interfaccia	view.preciseCursors	Use Precise Cursors		vista	F1	T11	fatto	menu/visualizza	famiglia	la croce per penna, matita, forme, pennelli e gomma dei punti di ancoraggio; la scelta sta nello stato di vista (draw.preciseCursors), come la griglia	Usa cursori di precisione
 interfaccia	imageTrace.preview	Image Trace Preview		immagini	F3	T20	da fare	ispettore/design	famiglia		Anteprima di Ricalco immagine
 interfaccia	view.textThreads	Hide Text Threads		testo	F2	T16	da fare	menu/visualizza	famiglia		Nascondi concatenamenti testo
 interfaccia	view.gradientAnnotator	Hide Gradient Annotator		aspetto	F1	T15	da fare	menu/visualizza	famiglia	l'annotatore si vede con lo strumento Sfumatura (T15 giro 6); nasconderlo vuole una scelta che il gesto porti al ponte degli strumenti, che non c'è ancora	Nascondi annotatore sfumatura
