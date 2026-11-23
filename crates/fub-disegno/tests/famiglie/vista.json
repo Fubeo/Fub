@@ -42,6 +42,11 @@
       "prova": "apps/client/src/editors/spatial/tools/editor/chrome/visualizza.test.ts"
     },
     {
+      "id": "view.snapToPixel",
+      "fonte": "interfaccia",
+      "prova": "apps/client/src/editors/spatial/tools/editor/chrome/visualizza.test.ts"
+    },
+    {
       "id": "view.outline",
       "fonte": "interfaccia",
       "prova": "apps/client/src/editors/spatial/tools/editor/chrome/visualizza.test.ts"
@@ -82,9 +87,62 @@
       "prova": "apps/client/src/editors/spatial/tools/editor/chrome/vista-ruota.test.ts"
     },
     {
+      "id": "addon.arrange.zoomSelection",
+      "fonte": "interfaccia",
+      "prova": "apps/client/src/editors/spatial/tools/editor/zoom-scelta.test.ts"
+    },
+    {
       "id": "view.preciseCursors",
       "fonte": "interfaccia",
       "prova": "apps/client/src/editors/spatial/tools/editor/chrome/visualizza.test.ts"
+    },
+    {
+      "id": "view.drawMode",
+      "disegno": "base.svg",
+      "selezione": [],
+      "argomenti": {
+        "mode": "behind"
+      },
+      "atteso": {
+        "lettura": {
+          "mode": "behind"
+        }
+      }
+    },
+    {
+      "id": "view.drawMode",
+      "disegno": "base.svg",
+      "selezione": [
+        "op7a7a7a7"
+      ],
+      "argomenti": {
+        "mode": "inside"
+      },
+      "atteso": {
+        "errore": "bad_args"
+      }
+    },
+    {
+      "id": "view.drawMode",
+      "disegno": "base.svg",
+      "selezione": [],
+      "argomenti": {
+        "mode": "inside"
+      },
+      "atteso": {
+        "errore": "bad_args"
+      }
+    },
+    {
+      "id": "view.drawMode",
+      "disegno": "base.svg",
+      "selezione": [],
+      "argomenti": {
+        "mode": "zzz"
+      },
+      "atteso": {
+        "errore": "bad_args"
+      }
     }
   ]
 }

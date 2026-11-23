@@ -1571,6 +1571,22 @@
     },
     {
       "fonte": "motore",
+      "id": "object.arrange.sendToCurrentLayer",
+      "chiamata": {
+        "comando": "disegno.object.arrange.sendToCurrentLayer"
+      },
+      "etichetta": {
+        "it": "Sposta sul livello corrente",
+        "en": "Send to Current Layer"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "nucleo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "object.clippingMask.editContents",
       "chiamata": {
         "comando": "disegno.object.clippingMask.editContents"
@@ -4419,6 +4435,22 @@
     },
     {
       "fonte": "motore",
+      "id": "view.drawMode",
+      "chiamata": {
+        "comando": "disegno.view.drawMode"
+      },
+      "etichetta": {
+        "it": "Modalità di disegno",
+        "en": "Drawing Mode"
+      },
+      "posto": "menu/visualizza",
+      "famiglia": "vista",
+      "tasto": "Shift+D",
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "view.transparencyGrid",
       "chiamata": {
         "client": "view.transparencyGrid"
@@ -4431,6 +4463,22 @@
       "famiglia": "vista",
       "tasto": "Cmd+Shift+D",
       "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "addon.arrange.zoomSelection",
+      "chiamata": {
+        "client": "addon.arrange.zoomSelection"
+      },
+      "etichetta": {
+        "it": "Zoom sulla selezione",
+        "en": "Zoom to Selection"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "vista",
+      "tasto": null,
+      "effetto": "cambia",
       "finestra": false
     },
     {
@@ -5134,6 +5182,22 @@
       "etichetta": {
         "it": "Aggancia alla griglia",
         "en": "Snap to Grid"
+      },
+      "posto": "menu/visualizza",
+      "famiglia": "vista",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "view.snapToPixel",
+      "chiamata": {
+        "client": "view.snapToPixel"
+      },
+      "etichetta": {
+        "it": "Aggancia ai pixel",
+        "en": "Snap to Pixel"
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
