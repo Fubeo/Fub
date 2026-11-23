@@ -136,7 +136,28 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   // T14 colori aggiunti (giro 9, punto 1): Seleziona per tipo di colore (con la sua finestra),
   // Trova e Applica il campione più vicino: tre in più. Le letture del colore e le tinte piatte
   // restano «da fare» in questo giro; stampa e filtro restano «da fare» con la causa.
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1098, fub: 114, escluso: 12, fatto: 327 });
+  // T14 librerie finestra porta a «fatto» `window.swatchLibrary`: la finestra elenca le librerie, mostra
+  // i campioni e aggiunge (prova: `librerie-finestra.test.ts`). Resta «da fare» Altra libreria… (un file).
+  // T14 ricolora: cinque righe fatte in più (tre letture, Ricolora grafica e la sua finestra).
+  // T14 letture colore: `color.harmony`, `color.convert` e `color.gamutCheck` sono «fatto»
+  // (letture senza finestra, casi in colore.json): tre in più.
+  // T15 aggiungi aspetto: Aggiungi riempimento e Aggiungi contorno («fatto», con le riaperture nei test);
+  // il pannello Aspetto e il resto dell'aspetto restano «da fare».
+  // T15 livelli altri: `layer.showAll` e `layer.unlockAll` diventano «fatto» (la visita dell'albero, con
+  // i loro casi in livelli.json); `layer.hideOthers` e `layer.lockOthers` restano «da fare», con la causa.
+  // T12 angoli porta a «fatto» `addon.pathtools.cornerSet` («Imposta angoli», con la finestra del raggio) e
+  // `addon.pathtools.cornerRemove` («Rimuovi angoli»): la ricetta riscritta si applica nella scena del client.
+  // T15 seleziona tipo: Seleziona testo di punto e in area («fatto», nel sottomenu Oggetto); le maniglie
+  // di direzione e i pennelli restano «da fare», con la causa provata nella nota.
+  // T13 sposta e distorci: `object.nudge` (Sposta leggermente) e `object.distort` (Distorsione libera)
+  // diventano «fatto», con i loro casi in trasforma.json. `object.shape.convertToShape` e lo zoom sulla
+  // selezione restano «da fare», con la causa nella nota (la forma viva non c'è nel formato; lo zoom è della vista).
+  // T14 letture colore (temi): `color.plates` e `colorTheme.list` sono «fatto» (letture senza
+  // finestra, casi in colore.json): due in più. Il salvataggio dei temi resta «da fare» (disco).
+  // T14 temi del colore: `colorTheme.save` e `colorTheme.delete` sono «fatto» (letture: la libreria
+  // sta nelle preferenze, casi in colore.json e temi_colore.rs): due in più. `addToSwatches` resta
+  // «da fare» (il formato non ha gruppi di colori).
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 1075, fub: 114, escluso: 12, fatto: 350 });
 });
 
 // --- un motore finto ---------------------------------------------------------------

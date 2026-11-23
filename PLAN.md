@@ -2375,7 +2375,9 @@ rifiutati e con argomenti sbagliati. Restano da fare `path.joinScrub`,
 l'unione con la scelta vanno decisi). Rischi: `setAnchors` su un
 triangolo scrive un `transform` invece di riscrivere `d`; Curvatura senza
 `element` crea un tracciato col riempimento bianco della sessione del
-motore.
+motore. Imposta angoli e Rimuovi angoli uniti in d24a60a66; il difetto
+visto nel banco era del banco (il metadata della ricetta prima della
+carta), non del comando.
 Aspetta: niente
 
 ## T13 · Le forme e le trasformazioni
@@ -2489,7 +2491,13 @@ griglie rettangolare e polare (comandi e strumenti), Generatore forme
 casella «modificare» come nel prototipo). Rischi: il gesto del Generatore
 con meno di due forme tace (il contratto non ha un motivo); «Trasforma
 singolarmente…» tagliata nel menu a 1280 px (aspetto); il trascinamento
-del Generatore va guardato nell'app vera.
+del Generatore va guardato nell'app vera. Sposta leggermente e Distorci
+uniti in 56a83d11c: tutti e due rifiutano l'Inchiostro (`unmapped`).
+Converti in forma resta «da fare» (il motore la fa come forma viva, che il
+formato non scrive) e lo zoom sulla scelta è una vista, non un comando del
+file. Rischio accettato: Sposta su un oggetto nascosto scelto a mano lo
+sposta (fissato nei casi). In giro: Distorci sul testo, le trasformazioni
+sull'Inchiostro e sul testo, Rendi perfetto al pixel.
 Aspetta: niente
 
 ## T14 · Il colore
@@ -2595,9 +2603,28 @@ sostituti; la sfumatura libera (sette righe) resta «da fare» perché il
 formato non la scrive. Librerie dei campioni unite in cab430dc0:
 `swatch.library.list` e `get` in sola lettura. `swatch.library.add` segue
 la decisione del 23/11 (campioni globali, gruppi appiattiti, nessun
-formato nuovo): giro Haiku in corso; la finestra viene al giro dopo, le
+formato nuovo): unito in 27dc617fe (stesso nome e stesso colore saltato,
+colore diverso col numero; il gancio `traduci_dopo` porta il documento nel
+formato solo per la differenza). La finestra delle librerie è unita in dab0ba7da
+(«Altra libreria…» resta «da fare»); le
 librerie dell'utente (`window.userSwatchLibrary1…10`) restano «da fare»
-(cartella del desktop).
+(cartella del desktop). Pannello Colore unito in 97709e755: `color` è la
+sezione Colore del Design; `ui.colorPicker` (il selettore del kit) e
+`ui.colorPanel` (stato di sessione del motore) restano «da fare». Rischio:
+il pozzo dice «Misto» per una sola sfumatura (`kit/color/well.ts`).
+Campione più vicino e Seleziona per tipo uniti in 2399db133: senza campioni
+Applica e Trova sono spenti con la frase in italiano. Rischi: una sfumatura
+privata fa scrivere una rimozione verso «@1» (caso tolto dal banco), un
+oggetto nascosto con id esplicito cambia: tutti e due al giro Opus sulle
+ricette. Ricolora unito in 03317a5cc: un oggetto legato a un campione
+globale se ne stacca (drawing-colors.md); rischi: un oggetto nascosto scelto
+a mano si ricolora, la sfumatura vecchia resta nei defs. Letture del colore
+(`paint.toggleActive`, `recent`, `proxies`, `recolor.colors`, `reduce`,
+`randomize`) unite. Temi colore uniti in 80a9e24ec (lastre, elenco,
+salva, togli); `colorTheme.addToSwatches` resta «da fare» perché crea un
+gruppo di colori, che il formato non ha. Rischi: nome vuoto o già usato
+danno la frase del motore in inglese; Togli è acceso con la libreria
+vuota. In giro: la guida colori, le frasi dei temi e il pannello dei temi.
 Aspetta: niente
 
 ## T15 · L'aspetto e i livelli
@@ -2748,7 +2775,26 @@ regione della maschera di 200000 unità, `transform` scritto invece di `d`.
 Stili grafici: il formato ha il posto (`fub:style` e le defs, scene-format
 §3–4) ma il ponte non li importa né li scrive; `graphicStyle.list`,
 `apply` e `breakLink` aspettano un giro Opus sul ponte degli stili (disco),
-dopo il modello dei livelli.
+dopo il modello dei livelli. Pannello Contorno unito in 5db75613b: i
+campi che il formato non scrive (limite dell'angolo, allineamento) sono
+spenti col perché; i profili di spessore restano a T27. Riduci ad aspetto
+di base unito in ec8c3ac96, con la riapertura dei due riempimenti; la
+maschera del giro prima era salvata con id rinominati: rigenerata con gli
+id veri, ora si riapre senza perdite. Svuota resta «da fare» (un oggetto
+senza riempimento né contorno non si riapre come oggetto del motore).
+Riduci è spento su testi, maschere e oggetti nascosti, con la frase.
+Difetti trovati, al giro Opus sulle ricette (feat/k6-ricette-riapertura):
+nascondi e blocca scrivono sul corpo senza aggiornare la ricetta, e una
+ricetta riscritta su un oggetto con maschera non si riapre (test ignorato
+in `tests/riapertura_aspetto.rs`). Aggiungi riempimento e contorno
+unito in 81b6cbc4a; Mostra tutti e Sblocca tutti uniti in 189acf0f1.
+Nascondi altri e Blocca altri restano «da fare»: con la carta (`fub-paper`
+figlio della radice) il motore importa un solo livello (`import.rs`
+`layer_mode`) e «gli altri» si contano sul livello corrente, non sulla
+scelta; vanno col modello dei livelli. Seleziona testo di punto e
+testo in area uniti in 503c1ccf8; rischio: Seleziona testo di punto può
+prendere un testo con `fub:wrap`. In giro: Seleziona per carattere e
+Modifica globale; le ricette all'Opus prima del modello dei livelli.
 Aspetta: niente
 
 ## T16 · Il testo
@@ -2837,6 +2883,15 @@ spenti: il motore li rifiuta (`unsupported`). Aperto: il carattere di
 serie del motore (Source Sans 3, 12) non è quello di Fub (Inter). Mancano:
 testo d'area, su tracciato e verticale, OpenType, glifi, stili, ≡ › Testo,
 caratteri mancanti, cerca e sostituisci.
+Testo base unito in adc668ac5: le sette del testo (`type.changeCase`,
+`createOutlines`, `convertToAreaType`, `convertToPointType`,
+`edit.findReplace`, `findNext`, `text.editRange`). Rischi: senza caratteri
+installati Crea contorni si rifiuta; `areaOptions` da fare; sottolineato e
+barrato restano quelli del formato. Correzioni unite in d3a7ed269: il campo
+Testo c'è anche su un testo in area (manda a `text.editRange`), gli spazi
+in fondo alle righe di un testo di punto non entrano più nel motore, un
+paragrafo vuoto si scrive come spazio indivisibile, gli a capo restano
+uguali dopo salva e riapri (`tests/testo_in_area.rs`).
 Aspetta: niente
 
 ## T17 · I pennelli, le deformazioni e la pulizia
