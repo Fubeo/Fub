@@ -2,6 +2,7 @@
 // (`../editor.ts`): lavora sul contesto che i pezzi condividono.
 
 import { showContextMenu } from "../../../../ui/menu";
+import { isWritingField } from "../../../../ui/field-history";
 import { t } from "../../strings";
 import { nextTurn } from "../../view";
 import { carriesFiles, type Decoded } from "../images";
@@ -118,6 +119,53 @@ export function installVaultImages(ctx: EditorContext): void {
   life.listen(surface, "dragover", onDragOver);
   life.listen(surface, "drop", onDrop);
 
+  /// Un tasto con Ctrl o ⌘ che col Completo e il motore resta all'editor, come in
+  /// VectorCraft: annulla (`Ctrl+Z`) e ripeti (`Ctrl+Maiusc+Z`) sulla cronologia del
+  /// disegno, la vista (`Ctrl+Y` contorni, `Ctrl+'` griglia, `Ctrl+Maiusc+'` aggancio,
+  /// `Ctrl+0` e `Ctrl+Alt+0` adatta, `Ctrl+1` 100%, `Ctrl+=` e `Ctrl+-` zoom) e la
+  /// ricerca dei comandi (`Ctrl+Maiusc+/`). `true` se l'ha preso. Copia, taglia e
+  /// incolla restano al browser, che manda gli appunti al Completo.
+  function vistaComeVectorCraft(event: KeyboardEvent): boolean {
+    const key = event.key.toLowerCase();
+    const alt = event.altKey;
+    if (key === "v" && !alt) ctx.inPlaceUntil = event.shiftKey ? event.timeStamp + IN_PLACE_MS : -Infinity;
+    if (key === "z" && !alt) {
+      if (event.shiftKey) redo();
+      else undo();
+      return true;
+    }
+    if (key === "y" && !alt && !event.shiftKey) {
+      ctx.setOutline(!ctx.outline);
+      return true;
+    }
+    if (event.code === "Quote" && !alt && has("grid")) {
+      if (event.shiftKey) changeGrid({ ...ctx.grid, snap: !ctx.grid.snap });
+      else changeGrid({ ...ctx.grid, shown: !ctx.grid.shown });
+      return true;
+    }
+    if (event.code === "Digit0" && !event.shiftKey) {
+      ctx.fit();
+      return true;
+    }
+    if (event.code === "Digit1" && !alt && !event.shiftKey) {
+      zoomBy(1 / ctx.camera.scale);
+      return true;
+    }
+    if ((event.code === "Equal" || event.key === "+" || event.key === "=") && !alt) {
+      zoomBy(ZOOM_STEP);
+      return true;
+    }
+    if ((event.code === "Minus" || event.key === "-") && !alt && !event.shiftKey) {
+      zoomBy(1 / ZOOM_STEP);
+      return true;
+    }
+    if (event.code === "Slash" && event.shiftKey && !alt) {
+      ctx.searchCommands();
+      return true;
+    }
+    return false;
+  }
+
   /// Maiusc, Ctrl o ⌘, o Alt premuti o lasciati a metà gesto: la forma, lo
   /// spostamento e la cornice si ridisegnano subito.
   const onModifiers = (event: KeyboardEvent): void => {
@@ -160,6 +208,20 @@ export function installVaultImages(ctx: EditorContext): void {
     }
     const onSurface = event.target === surface;
     const inTree = event.target instanceof Node && tree.element.contains(event.target);
+    const completo = ctx.completoMotore?.() ?? null;
+    const comeVectorCraft = completo?.conMotore?.() === true;
+    // Lo strumento del motore che scrive (il Testo) prende i tasti, come in VectorCraft.
+    const scriveTesto = comeVectorCraft && ctx.motoreTool !== null && ctx.statoStrumento(ctx.motoreTool)?.wants_text === true;
+    // Nel Completo col motore le frecce spostano come VectorCraft (`nudge_and_clear`):
+    // `object.nudge` del motore, Maiusc per il passo grande, Alt per spostare una copia.
+    const freccia = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (comeVectorCraft && !scriveTesto && freccia !== undefined && !isWritingField(event.target)) {
+      event.preventDefault();
+      if (ctx.current === null && ctx.selection.length > 0 && editable()) {
+        completo?.eseguiComando?.("object.nudge", { dx: freccia[0], dy: freccia[1], big: event.shiftKey, copy: event.altKey });
+      }
+      return;
+    }
     if (onSurface && !event.altKey && arrows(event)) {
       event.preventDefault();
       return;
@@ -168,21 +230,29 @@ export function installVaultImages(ctx: EditorContext): void {
     // «#» e «%» valgono come si scrivono, anche con AltGr, che su Windows
     // arriva come Ctrl e Alt insieme.
     const altGraph = typeof event.getModifierState === "function" && event.getModifierState("AltGraph");
+    // Col Completo aperto e il motore presente i tasti sono quelli di VectorCraft
+    // (`completo/tasti.ts`): con Ctrl o Alt l'editor tiene solo annulla e ripeti, gli
+    // appunti (che il browser manda al Completo) e i tasti della vista di VectorCraft;
+    // gli altri vanno ai comandi del motore (`completo/montaggio-tasti.ts`).
+    if (comeVectorCraft && (mod || event.altKey)) {
+      if (mod && vistaComeVectorCraft(event)) event.preventDefault();
+      return;
+    }
     // `[` e `]` ruotano la selezione, `{` e `}` di un angolo retto: come si
     // scrivono, anche con AltGr; con Ctrl o ⌘ cambiano l'ordine.
     // Con la Penna e l'Evidenziatore `[` e `]` cambiano la punta (P4).
-    if ((event.key === "[" || event.key === "]") && onSurface && (altGraph || !mod) && ctx.stepNib(event.key === "[" ? -1 : 1)) {
+    if (!comeVectorCraft && (event.key === "[" || event.key === "]") && onSurface && (altGraph || !mod) && ctx.stepNib(event.key === "[" ? -1 : 1)) {
       event.preventDefault();
       return;
     }
     const turn = { "[": -ROTATE_STEP, "]": ROTATE_STEP, "{": -ROTATE_STEP_SHIFT, "}": ROTATE_STEP_SHIFT }[event.key];
-    if (turn !== undefined && onSurface && (altGraph || !mod)) {
+    if (!comeVectorCraft && turn !== undefined && onSurface && (altGraph || !mod)) {
       if (ctx.current !== null || ctx.pressed !== null || ctx.selection.length === 0 || !editable()) return;
       rotateSelection(turn);
       event.preventDefault();
       return;
     }
-    if ((event.key === "#" || event.key === "%") && (altGraph || !mod) && has("grid")) {
+    if (!comeVectorCraft && (event.key === "#" || event.key === "%") && (altGraph || !mod) && has("grid")) {
       if (event.key === "#") changeGrid({ ...ctx.grid, shown: !ctx.grid.shown });
       else changeGrid({ ...ctx.grid, snap: !ctx.grid.snap });
       event.preventDefault();
@@ -302,6 +372,43 @@ export function installVaultImages(ctx: EditorContext): void {
       const at = menuPoint();
       const menu = ctx.canvasMenu(at);
       showContextMenu(at, menu.items, { labelledBy: selectionButton.id, clipboard: menu.clipboard, searchable: menu.searchable });
+      return;
+    }
+    // Col Completo aperto e il motore presente i tasti di una lettera sono quelli di
+    // VectorCraft: le lettere, le cifre e i riflessi degli strumenti di Fub non valgono.
+    const strumentoDelMotore = completo?.strumentoDelTasto?.(`${event.shiftKey ? "Shift-" : ""}${event.key.toLowerCase()}`) ?? null;
+    if (comeVectorCraft) {
+      // Come `shortcuts.rs` di VectorCraft: Esc e Invio vanno prima allo strumento,
+      // Canc toglie i punti scelti, la lettera di uno strumento lo sceglie. Ogni altro
+      // tasto va ai comandi del motore (`montaggio-tasti.ts`: D, X, Maiusc+X, /, la
+      // virgola, il punto, Maiusc+D, Canc e Backspace). I tasti che solo Fub aveva
+      // (Tab fra gli oggetti, Pag Su/Giù, Home e Fine, Spazio, F2, ?, le cifre,
+      // Maiusc+1 e Maiusc+2) non valgono.
+      if (event.key === "Escape") {
+        if (ctx.current !== null) cancelGesture();
+        else if (ctx.motoreTasto?.("Escape") === true) {
+          // Il tracciato aperto si chiude; senza, lo strumento torna alla Selezione.
+        } else if (scriveTesto) {
+          return;
+        } else if (ctx.selection.length > 0) {
+          select([]);
+          announceSelection();
+        } else return;
+      } else if (scriveTesto) {
+        // Le lettere, Invio e Canc sono del testo che si scrive.
+        return;
+      } else if (onSurface && event.key === "Tab") {
+        // Dal foglio Tab nasconde e rimostra barra, colonna e pannelli, Maiusc+Tab i
+        // pannelli (`window.dock`, `window.panels`). Fuori dal foglio Tab va avanti fra i comandi.
+        ctx.pannelliTab(event.shiftKey);
+      } else if (onSurface && event.key === "Enter" && ctx.current === null && ctx.motoreTasto?.("Enter") === true) {
+        // Chiuso dal motore.
+      } else if ((event.key === "Delete" || event.key === "Backspace") && ctx.current === null && completo?.cancellaPunti?.() === true) {
+        // Tolti i punti scelti dalla Selezione diretta.
+      } else if (strumentoDelMotore !== null && editable()) {
+        ctx.sceltaMotore(strumentoDelMotore);
+      } else return;
+      event.preventDefault();
       return;
     }
     if (onSurface && event.key === "Tab") {

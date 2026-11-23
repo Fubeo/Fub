@@ -228,6 +228,7 @@ export function installWorkspace(ctx: EditorContext): void {
             // o i contorni nuovi in coordinate di scena; `null` la toglie.
             tasti: {
               radice: ctx.root,
+              attivo: () => vuoleCompleto(),
               selezione: () => ctx.selection,
               strumento: (id) => ctx.sceltaMotore(id),
               seleziona: (ids) => ctx.select(ids),
@@ -277,11 +278,16 @@ export function installWorkspace(ctx: EditorContext): void {
           // con lo stato della loro famiglia, e la casella accesa con lo
           // strumento scelto: la colonna si risincronizza.
           const risincronizza = (): void => {
-            if (!ctx.disposed) ctx.syncRail(ctx.editable());
+            if (ctx.disposed) return;
+            ctx.syncRail(ctx.editable());
+            ctx.syncInsert();
+            ctx.sincronizzaFila();
           };
           ctx.life.add(aperto.ascoltaColonna(risincronizza));
           ctx.life.add(ctx.ascoltaStrumentoMotore(risincronizza));
           completo = "aperto";
+          // Come in VectorCraft si parte dalla sua Selezione: nessuno strumento di Fub resta acceso.
+          if (ctx.motoreTool === null && ctx.current === null && vuoleCompleto()) ctx.tornaAllaSelezione();
           applicaSpazio();
           mostraRisorse();
           ctx.syncRail(ctx.editable());
@@ -317,6 +323,8 @@ export function installWorkspace(ctx: EditorContext): void {
     ctx.root.dataset.workspace = ctx.workspace;
     ctx.rail.element.dataset.size = sizeOf(ctx.workspace);
     full.hidden = fullHidden(ctx.workspace);
+    if (!vuoleCompleto()) ctx.pannelliTab(null);
+    ctx.sincronizzaFila();
     ctx.offer(ctx.featuresOf(ctx.workspace));
     ctx.syncRail(ctx.editable());
     ctx.syncPenOptions();

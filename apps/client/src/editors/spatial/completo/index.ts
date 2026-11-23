@@ -62,7 +62,7 @@ export type { EsitoLivello, PortaLivelli, RichiestaLivello } from "./livelli-por
 import { registraAppuntiCompleto } from "../tools/clipboard";
 import { montaTasti } from "./montaggio-tasti";
 import { seguiTastiUtente } from "./segui-tasti";
-import type { ModificheTasti, Piattaforma } from "./tasti";
+import { strumentoDelTasto, type ModificheTasti, type Piattaforma } from "./tasti";
 export type { GruppoLayout } from "./colonna";
 
 export type { Caricatore, ContestoCompleto, StatoFamiglia, PercheErrore, ModuloFamiglia } from "./carica";
@@ -121,6 +121,15 @@ export interface Completo {
   /// punti (`path.deleteAnchors`), non l'oggetto. `true` se c'erano punti scelti e il
   /// comando è partito; `false` senza punti, e Canc resta quello dell'editor.
   cancellaPunti(): boolean;
+  /// Lo strumento del motore che un tasto di strumento sceglie (`v`, `Shift-b`, la
+  /// forma di `toolForKey`), come in VectorCraft: nel Completo vince sullo strumento
+  /// di Fub con la stessa lettera. `null` se nessuno strumento pronto ha quel tasto,
+  /// o finché l'indice non arriva: il tasto resta a Fub (`tasti.ts`, `strumentoDelTasto`).
+  strumentoDelTasto(premuto: string): string | null;
+  /// Il motore c'è e l'indice è arrivato: la colonna e i tasti sono solo quelli di VectorCraft.
+  conMotore(): boolean;
+  /// Fa partire il comando `id` del motore coi suoi valori, senza la sua finestra.
+  eseguiComando(id: string, valori?: Readonly<Record<string, unknown>>): void;
   /// Le parole `testo` per il testo in area `elemento`, dal campo «Testo»
   /// dell'ispettore: passano da `text.editRange`, che rifà gli a capo nel
   /// riquadro, con un passo d'annulla solo e i rifiuti detti come per ogni
@@ -201,6 +210,8 @@ export interface OpzioniCompleto {
 /// modifiche dell'utente quando ci sono.
 export interface OpzioniTastiCompleto extends AzioniEsito {
   readonly radice: HTMLElement;
+  /// Il Completo è acceso adesso (non il Semplice): spento, nessun tasto del motore parte.
+  readonly attivo?: () => boolean;
   /// Sceglie lo strumento del motore `id`, come la colonna (`sceltaMotore`): un tasto di strumento lo usa.
   readonly strumento?: (id: string) => void;
   readonly selezione: () => readonly string[];
@@ -652,6 +663,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // (la radice); senza, la regola c'è lo stesso.
   const montaggio = montaTasti({
     radice: opzioni.tasti?.radice ?? null,
+    ...(opzioni.tasti?.attivo !== undefined ? { attivo: opzioni.tasti.attivo } : {}),
     vita: ctx.life,
     indice,
     modifiche: modificheUtente,
@@ -749,6 +761,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
           esegui: (id: string, valore: unknown, etichetta: string) => void comandoDellaFila(id, valore, etichetta, ambiente?.rileggi),
           leggi: (id: string, valore: unknown) => leggiPerLaFila(id, valore),
           annuncia: dipendenze.annuncia,
+          opzione: cambia,
         };
         return propria(ambiente?.stato ?? null, azioni, vita);
       }
@@ -773,7 +786,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (preset === null) return;
       applicaSpazio(preset, effetti, carica);
     },
-    colonna: (offerti) => layoutCompleto(offerti, MOTORE_PRONTO),
+    colonna: (offerti) => layoutCompleto(offerti, MOTORE_PRONTO, ctx.motore !== null && indiceArrivato !== null),
     strumentoMotore(strumento) {
       // Senza motore uno strumento del motore non fa niente: non si mostra.
       if (ctx.motore === null || indiceArrivato === null) return null;
@@ -784,6 +797,17 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const nome = corto !== undefined ? (inglese ? corto.en : corto.it) : (nomeCortoColonna(strumento) ?? (inglese ? voce.etichetta.en : voce.etichetta.it));
       const stato = carica.stato(voce.famiglia).kind;
       return { nome, icona: iconaMotore(strumento), famiglia: stato };
+    },
+    conMotore() {
+      return ctx.motore !== null && indiceArrivato !== null;
+    },
+    eseguiComando(id, valori = {}) {
+      void eseguiPerId(id, valori, { senzaFinestra: true });
+    },
+    strumentoDelTasto(premuto) {
+      if (ctx.motore === null || indiceArrivato === null) return null;
+      const strumenti = indiceArrivato.voci.flatMap((voce) => ("strumento" in voce.chiamata ? [{ strumento: voce.chiamata.strumento, tasto: voce.tasto }] : []));
+      return strumentoDelTasto(strumenti, premuto, (id) => MOTORE_PRONTO.has(id));
     },
     ascoltaColonna(ascolto) {
       ascoltiColonna.add(ascolto);

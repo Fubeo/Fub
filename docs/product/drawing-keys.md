@@ -8,15 +8,45 @@
 Col Completo aperto, ogni comando del motore che ha un tasto lo fa partire con
 quel tasto. Vale questo ordine:
 
-- **Vincono i tasti di Fub**: quelli della shell (come `Ctrl+P`, `Ctrl+K`,
-  `Ctrl+W`, `Ctrl+Tab`) e quelli dell'editor (`Ctrl+Z`, `Ctrl+C`, `Ctrl+D`,
-  `Ctrl+G` e gli altri che si leggono in «?»). Il comando del motore che ne
-  avrebbe uno resta senza tasto.
+- **Di Fub restano solo i tasti della finestra**: salva (`Ctrl+S`), chiudi
+  (`Ctrl+W`, `Ctrl+Maiusc+W`), le schede (`Ctrl+Tab`, `Ctrl+Pag Su/Giù`), la
+  tavolozza (`Ctrl+P`, `Ctrl+Maiusc+P`, `Ctrl+K`), apri (`Ctrl+O`), nuova nota
+  (`Ctrl+N`), le impostazioni (`Ctrl+,`) e le zone (`F6`). Restano all'editor,
+  come in VectorCraft, annulla e ripeti (`Ctrl+Z`, `Ctrl+Maiusc+Z`), copia,
+  taglia e incolla (`Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+Maiusc+V` incolla sul
+  posto: il browser li manda agli appunti del Completo) e la vista: `Ctrl+Y`
+  contorni, `Ctrl+'` griglia, `Ctrl+Maiusc+'` aggancio alla griglia, `Ctrl+0` e
+  `Ctrl+Alt+0` adatta, `Ctrl+1` 100%, `Ctrl+=` e `Ctrl+-` zoom,
+  `Ctrl+Maiusc+/` cerca i comandi. Ogni altro tasto con `Ctrl` o `Alt` è del
+  motore, anche dove lo Standard o la shell ne fanno altro: per esempio `Ctrl+G`
+  raggruppa, `Ctrl+2` blocca, `Ctrl+3` nasconde, `Ctrl+D` ripete la
+  trasformazione, `Ctrl+F` incolla davanti, `Ctrl+B` incolla dietro, `Ctrl+/`
+  aggiunge un riempimento. I tasti dell'editor di Fub senza un pari in
+  VectorCraft (immagine, collegamento, isola, allinea con `Alt`) non valgono.
+  Senza motore (non ancora caricato) i tasti sono quelli dello Standard.
 - **Due comandi del motore con lo stesso tasto**: vince l'ultimo assegnato, e
   l'altro resta senza tasto.
 - **Un comando con parametri** apre la sua finestra; **gli altri girano
   subito**. Se la parte del disegno che li fa non è ancora arrivata, il comando
   aspetta e lo dice, e parte appena è pronta.
+
+## Gli strumenti del motore
+
+Gli strumenti del motore pronti nel Completo prendono la lettera di VectorCraft,
+anche dove nello Standard la stessa lettera sceglie uno strumento di Fub:
+Selezione (`V`), Selezione diretta (`A`), Lazo (`Q`), Penna (`P`), Aggiungi e
+Togli punto (`+` e `-`), Punto di ancoraggio (`Maiusc+C`), Testo (`T`), Segmento
+(`\`), Rettangolo (`M`), Ellisse (`L`), Pennello a macchia (`Maiusc+B`), Matita
+(`N`), Gomma (`Maiusc+E`), Forbici (`C`), Ruota (`R`), Rifletti (`O`), Scala
+(`S`), Costruzione forme (`Maiusc+M`), Sfumatura (`G`), Contagocce (`I`), Mano
+(`H`), Trasformazione libera (`E`), Ruota vista (`Maiusc+H` senza selezione) e Zoom (`Z`). Col motore
+presente nessuna lettera sceglie uno strumento di Fub: una lettera di uno
+strumento non ancora pronto (per esempio `Maiusc+W`, Larghezza) non fa
+niente, e `Maiusc+H`/`Maiusc+V` non capovolgono. La lettera da sola e quella con
+`Maiusc` sono due tasti. Il Completo si apre sempre sulla Selezione di
+VectorCraft, qualunque strumento fosse acceso prima, e ci torna dopo `Esc` su un
+tracciato e all'uscita dal testo, come VectorCraft. Senza motore (non ancora
+caricato) restano i tasti di Fub.
 
 Un tasto **non parte** mentre si scrive: in un campo di testo, mentre un IME
 compone, e con una lettera, una cifra o un segno quando lo strumento vuole il
@@ -26,10 +56,37 @@ Un tasto con `Maiusc` su un segno o una cifra non si assegna, perché su
 un'altra tastiera è un altro tasto. Su macOS `Ctrl` e `⌘` restano quelli di
 sempre: `⌘` è il tasto di Fub, `Ctrl` è Control.
 
-Il menu ≡ e «Ctrl+/» mostrano il tasto che fa partire il comando, cioè lo
+Il menu ≡ e la ricerca dei comandi mostrano il tasto che fa partire il comando, cioè lo
 stesso di questa regola: un comando il cui tasto è di Fub, o che ha perso un
 conflitto, non ne mostra nessuno. Finché l'indice dei comandi non è arrivato,
 nessun tasto è mostrato.
+
+## I tasti senza Ctrl col motore
+
+Col motore presente i tasti senza `Ctrl` o `Alt` sono quelli di VectorCraft:
+
+- le frecce spostano la selezione (`Maiusc` per il passo grande, `Alt` per
+  spostare una copia), col comando Sposta leggermente del motore;
+- `Canc` e `Backspace` cancellano la selezione (o i punti scelti con la
+  Selezione diretta);
+- `D` riempimento e contorno predefiniti, `X` scambia il lato attivo,
+  `Maiusc+X` scambia i colori, `/` nessun colore, `,` l'ultimo colore, `.`
+  l'ultima sfumatura, `Maiusc+D` la modalità di disegno;
+- `Esc` e `Invio` vanno prima allo strumento; senza niente da chiudere `Esc`
+  toglie la selezione;
+- la lettera di uno strumento lo sceglie (sopra);
+- dal foglio `Tab` nasconde la barra, la colonna e i pannelli che si vedono, e
+  il `Tab` dopo rimostra quelli che aveva nascosto (tutti e tre se non se ne
+  vedeva nessuno); `Maiusc+Tab` mostra o nasconde i soli pannelli. Nello
+  Scrittoio i pannelli sono l'ispettore. Fuori dal foglio `Tab` va avanti fra i
+  comandi; uscendo dal Completo torna tutto;
+- `Spazio` tenuto, col puntatore sul foglio, trascina la vista come la Mano.
+
+Mentre lo strumento Testo scrive, le lettere, le frecce, lo `Spazio`, `Invio` e
+`Canc` sono del testo. I tasti che aveva solo lo Standard (`Tab` fra gli oggetti,
+`Pag Su/Giù`, `Home` e `Fine`, `Spazio` premuto per afferrare, `F2`, `?`, le cifre,
+`Maiusc+1` e `Maiusc+2`, `[` e `]` per ruotare, `#` e `%` per la griglia) non
+valgono.
 
 ## Cambiare i tasti
 

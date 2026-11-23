@@ -34,20 +34,20 @@ export interface Casella {
 /// posto `colonna/<gruppo>` della mappa; i nomi di Fub (`pen`, `rect`…) sono
 /// gli strumenti che Fub ha già, e stanno nella casella del loro gruppo.
 export const CASELLE: readonly Casella[] = [
-  { id: "selection", gruppo: "pick", strumenti: ["select", "motore:selection"] },
+  { id: "selection", gruppo: "pick", strumenti: ["motore:selection", "select"] },
   { id: "directSelection", gruppo: "pick", strumenti: ["motore:directSelection", "motore:groupSelection"] },
   { id: "lasso", gruppo: "pick", strumenti: ["motore:lasso", "motore:magicWand"] },
   { id: "pen", gruppo: "draw", strumenti: ["motore:pen", "motore:smartPen", "motore:curvature", "motore:addAnchor", "motore:deleteAnchor", "motore:anchorPoint", "motore:cornerTool", "motore:slideAnchor", "motore:extendPath"] },
   { id: "pencil", gruppo: "draw", strumenti: ["motore:pencil", "pen", "highlighter", "motore:paintbrush", "motore:blobBrush", "motore:smooth", "motore:join", "motore:sharedEdge"] },
   { id: "eraser", gruppo: "draw", strumenti: ["motore:eraser", "eraser", "motore:pathEraser", "motore:anchorEraserBrush", "motore:scissors", "motore:knife", "motore:mirrorCut", "motore:lineCut", "motore:rectCut"] },
-  { id: "rectangle", gruppo: "shape", strumenti: ["rect", "ellipse", "line", "arrow", "motore:rectangle", "motore:roundedRectangle", "motore:ellipse", "motore:polygon", "motore:star", "motore:flare", "motore:lineSegment", "motore:arc", "motore:spiral", "motore:rectangularGrid", "motore:polarGrid", "motore:parametricShape", "motore:shaper"] },
-  { id: "type", gruppo: "shape", strumenti: ["text", "motore:type", "motore:areaType", "motore:typeOnPath", "motore:verticalType", "motore:verticalAreaType", "motore:verticalTypeOnPath", "motore:touchType"] },
+  { id: "rectangle", gruppo: "shape", strumenti: ["motore:rectangle", "motore:roundedRectangle", "motore:ellipse", "motore:polygon", "motore:star", "motore:flare", "motore:lineSegment", "motore:arc", "motore:spiral", "motore:rectangularGrid", "motore:polarGrid", "motore:parametricShape", "motore:shaper", "rect", "ellipse", "line", "arrow"] },
+  { id: "type", gruppo: "shape", strumenti: ["motore:type", "motore:areaType", "motore:typeOnPath", "motore:verticalType", "motore:verticalAreaType", "motore:verticalTypeOnPath", "motore:touchType", "text"] },
   { id: "rotate", gruppo: "modify", strumenti: ["motore:rotate", "motore:reflect", "motore:scale", "motore:shear", "motore:reshape", "motore:freeTransform", "motore:puppetWarp"] },
   { id: "width", gruppo: "modify", strumenti: ["motore:width", "motore:warp", "motore:twirl", "motore:pucker", "motore:bloat", "motore:scallop", "motore:crystallize", "motore:wrinkle"] },
   { id: "shapeBuilder", gruppo: "modify", strumenti: ["motore:shapeBuilder", "motore:livePaintBucket", "motore:livePaintSelection", "motore:blend"] },
   { id: "gradient", gruppo: "color", strumenti: ["motore:gradient", "motore:mesh"] },
   { id: "eyedropper", gruppo: "color", strumenti: ["motore:eyedropper", "motore:measure"] },
-  { id: "hand", gruppo: "view", strumenti: ["hand", "zoom", "motore:hand", "motore:zoom", "motore:rotateView", "motore:printTiling"] },
+  { id: "hand", gruppo: "view", strumenti: ["motore:hand", "motore:zoom", "motore:rotateView", "motore:printTiling", "hand", "zoom"] },
 ];
 
 /// Il gruppo dove va uno strumento di Fub che il prototipo non nomina (la
@@ -115,6 +115,8 @@ export const MOTORE_PRONTO: ReadonlySet<string> = new Set([
   "reflect",
   "scale",
   "shear",
+  // La Trasformazione libera (E), nella stessa casella.
+  "freeTransform",
   // T16 giro 1: il Testo di punto.
   "type",
   // T15 giro 6: lo strumento Sfumatura, con il suo annotatore.
@@ -143,6 +145,7 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   reflect: "draw-flip-h",
   scale: "draw-scale",
   shear: "draw-shear",
+  freeTransform: "draw-free-transform",
   lineSegment: "draw-line",
   arc: "draw-arc",
   spiral: "draw-spiral",
@@ -238,8 +241,11 @@ export interface GruppoLayout {
 /// sua riga è «fatto». Una casella senza strumenti non c'è, e un gruppo senza
 /// caselle non c'è. Uno strumento offerto che il prototipo non nomina va in
 /// fondo al gruppo della sua famiglia, da solo, come nella colonna di Fub.
-export function layoutCompleto(offerti: readonly ToolSpec[], pronti: ReadonlySet<string> = new Set()): GruppoLayout[] {
-  const offerto = new Set(offerti.map((spec) => spec.id as string));
+export function layoutCompleto(offerti: readonly ToolSpec[], pronti: ReadonlySet<string> = new Set(), soloMotore = false): GruppoLayout[] {
+  // Col motore presente la colonna è quella di VectorCraft e basta: nessuno strumento
+  // di Fub (la richiesta dell'utente del 23/11). Senza motore restano quelli di Fub,
+  // perché il disegno si possa ancora fare.
+  const offerto = new Set(soloMotore ? [] : offerti.map((spec) => spec.id as string));
   const visibile = (strumento: string): boolean => (strumento.startsWith("motore:") ? pronti.has(strumento.slice("motore:".length)) : offerto.has(strumento));
   const scelti = new Set<string>();
   const gruppi = new Map<GruppoColonna, string[][]>(GRUPPI_COLONNA.map((id) => [id, []]));
@@ -250,7 +256,7 @@ export function layoutCompleto(offerti: readonly ToolSpec[], pronti: ReadonlySet
     gruppi.get(casella.gruppo)!.push(strumenti);
   }
   for (const spec of offerti) {
-    if (scelti.has(spec.id)) continue;
+    if (soloMotore || scelti.has(spec.id)) continue;
     gruppi.get(GRUPPO_DI_FAMIGLIA[spec.group])!.push([spec.id]);
   }
   return GRUPPI_COLONNA.map((id) => ({ id, caselle: gruppi.get(id)! })).filter((gruppo) => gruppo.caselle.length > 0);

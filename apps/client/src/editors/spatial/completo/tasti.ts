@@ -151,6 +151,20 @@ export const TASTI_DI_FUB: readonly string[] = [
   "Mod-p", "Mod-k", "Mod-w", "Ctrl-Tab",
 ];
 
+/// I tasti di Fub che vincono sul motore quando il Completo ha il motore (la
+/// richiesta dell'utente del 23/11: niente del vecchio editor). Restano di Fub
+/// solo i tasti della finestra (salvare, chiudere, cambiare scheda, la
+/// tavolozza, le impostazioni, le zone) e quelli che l'editor tiene come
+/// VectorCraft (`vault-images.ts`, `vistaComeVectorCraft`): annulla e ripeti
+/// sulla cronologia del disegno, gli appunti che il browser manda al Completo,
+/// la vista. Gli altri tasti della shell e dell'editor cedono al motore.
+export const TASTI_DELLA_FINESTRA: readonly string[] = [
+  "Mod-s", "Mod-w", "Mod-Shift-w", "Mod-p", "Mod-Shift-p", "Mod-k", "Mod-o", "Mod-n", "Mod-,",
+  "Ctrl-Tab", "Ctrl-Shift-Tab", "Mod-PageUp", "Mod-PageDown", "F6", "Shift-F6",
+  "Mod-z", "Mod-Shift-z", "Mod-y", "Mod-c", "Mod-x", "Mod-v", "Mod-Shift-v",
+  "Mod-'", "Mod-0", "Mod-Alt-0", "Mod-1", "Mod-=", "Mod--",
+];
+
 /// Applica la regola a un elenco di comandi del motore e alle modifiche
 /// dell'utente, su `piattaforma`. Pura: stessi argomenti, stesso risultato.
 ///
@@ -251,4 +265,42 @@ export function decidiTasto(
     if (matchesBinding(evento, tasto, piattaforma)) return { tipo: "esegue", comando };
   }
   return { tipo: "passa" };
+}
+
+/// Il tasto di uno strumento del motore nella forma dei tasti degli strumenti di
+/// Fub (`toolForKey`): una lettera o un segno, con o senza Maiusc (`v`, `Shift-b`,
+/// `+`, `\`). Il catalogo di VectorCraft scrive `V`, `Shift+B`. Un tasto con Ctrl,
+/// Cmd o Alt non è un tasto di strumento: `null`. Con Maiusc vale solo una
+/// lettera (Maiusc+~ dipende dalla tastiera), come in `tastoFub`.
+export function tastoStrumento(tastoMotore: string | null | undefined): string | null {
+  const testo = (tastoMotore ?? "").trim();
+  if (testo === "" || /\s/.test(testo)) return null;
+  const maiuscolo = /^Shift\+(?=.)/.test(testo);
+  const resto = maiuscolo ? testo.slice("Shift+".length) : testo;
+  if ([...resto].length !== 1) return null;
+  if (maiuscolo && !/[A-Za-z]/.test(resto)) return null;
+  return `${maiuscolo ? "Shift-" : ""}${resto.toLowerCase()}`;
+}
+
+/// Uno strumento del motore come lo dà l'indice: il suo id e il tasto del catalogo.
+export interface StrumentoConTasto {
+  readonly strumento: string;
+  readonly tasto: string | null;
+}
+
+/// Lo strumento del motore che il tasto `premuto` sceglie nel Completo, nella forma
+/// di `toolForKey` (`v`, `Shift-b`). Come in VectorCraft, ogni strumento del
+/// catalogo risponde al suo tasto, e nel Completo vince sullo strumento di Fub con
+/// la stessa lettera; uno strumento che non è `pronto` non lo prende, e il tasto
+/// resta a Fub. Due strumenti sullo stesso tasto (la tendina di una casella):
+/// vince il primo del catalogo, come la casella che VectorCraft mostra.
+export function strumentoDelTasto(
+  strumenti: readonly StrumentoConTasto[],
+  premuto: string,
+  pronto: (strumento: string) => boolean,
+): string | null {
+  for (const voce of strumenti) {
+    if (tastoStrumento(voce.tasto) === premuto && pronto(voce.strumento)) return voce.strumento;
+  }
+  return null;
 }
