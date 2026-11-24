@@ -133,6 +133,57 @@ l'oggetto che li porta, e il resto della pagina resta vettoriale. Un disegno
 con effetti molto grandi li dipinge a una risoluzione più bassa, e l'export
 si fa comunque ([Disegni, esportare](drawing-export.md)).
 
+## Il menu Effetto (spazio Completo)
+
+Nello spazio Completo il menu ≡ ha **Effetto**, con i sottomenu di VectorCraft
+(3D e materiali, Artistico, Sfocatura, Pennellate, Regolazioni colore, Effetti
+colore, Converti in forma, Distorci, Distorci e trasforma, Tracciato, Effetti
+tracciato, Elaborazione tracciati, Pixel, Nitidezza, Schizzo, Stilizza,
+Texture, Video, Deforma). Ogni voce aggiunge un **effetto dal vivo** agli
+oggetti scelti: la sua finestra (per esempio il Raggio di «Arrotonda angoli»)
+mostra l'anteprima sul disegno mentre si cambiano i valori, e OK lo aggiunge
+in un passo solo di Annulla. Le voci sono spente senza oggetti scelti, con un
+oggetto bloccato o su un disegno di sola lettura. Le voci:
+
+- **Stilizza ›** Arrotonda angoli, Ombra esterna, Bagliore interno, Bagliore
+  esterno, Sfuma bordi, Scarabocchio (il metodo di fusione dell'ombra e dei
+  bagliori si sceglie fra quelli del pannello Trasparenza);
+- **Sfocatura ›** Sfocatura gaussiana, Sfocatura radiale, Sfocatura migliore;
+- **Nitidezza ›** Maschera di contrasto;
+- **Artistico, Pennellate, Schizzo, Texture, Pixel, Video, Distorci ›** tutti
+  i filtri a pixel (Matita colorata, Neon, Acquerello, Sumi-e, Carboncino,
+  Cromatura, Mosaico, Vetro, Increspatura, Cristallizza, Deinterlaccia…), più
+  Bordi luminosi in Stilizza e **Rasterizza**: nel file l'oggetto diventa
+  un'immagine di come appare, e la ricetta tiene l'oggetto e l'effetto per
+  cambiarlo ancora;
+- **Distorci e trasforma ›** Contrai e gonfia, Torci, Zig-zag, Irruvidisci,
+  Ritocca, Trasforma (con le copie), Distorsione libera;
+- **Tracciato ›** Sposta tracciato, Contorna oggetto, Contorna traccia;
+- **Converti in forma ›** Rettangolo, Rettangolo arrotondato, Ellisse.
+- **Effetti tracciato ›** Tratti in geometria, Aggiungi punti di ancoraggio,
+  Estendi tracciato, Chiudi tracciato, Smussa e Semplifica punti di
+  ancoraggio, Ritira maniglie, Inverti direzione, Dividi ai punti di ancoraggio;
+- **Elaborazione tracciati ›** Aggiungi, Intersezione, Escludi, Sottrai, Meno
+  dietro, Dividi, Rifila, Fondi, Ritaglia, Contorno, Miscela intensa, Miscela
+  soffice, Trapping: lavorano sugli oggetti dentro un gruppo (o un livello),
+  come in VectorCraft, e il gruppo resta modificabile;
+- **Regolazioni colore ›** Luminosità/contrasto, Curve, Tonalità/saturazione,
+  Livelli tonali, Sposta verso colore, Temperatura/tinta;
+- **Effetti colore ›** Desatura, Bicromia, Esposizione, Inverti colori, Retino
+  vettoriale;
+- **Deforma ›** le quindici deformazioni (Arco, Arco inferiore e superiore,
+  Arcata, Rigonfiamento, Conchiglia inferiore e superiore, Bandiera, Onda,
+  Pesce, Ascesa, Occhio di pesce, Gonfia, Compressione, Torci), con piega,
+  distorsione orizzontale e verticale e direzione;
+- **3D e materiali ›** Estrusione e smusso, Rivoluzione, Gonfia, Ruota: il
+  file tiene le facce come poligoni ombreggiati (Gonfia ne fa migliaia);
+- **Segni di ritaglio**, in fondo al menu: linee sottili agli angoli
+  dell'oggetto, che resta com'è.
+
+Il file salva il risultato come grafica normale,
+leggibile da ogni programma, e la ricetta dell'effetto per poterlo cambiare
+([Formato della scena, ricette](../reference/scene-format-recipe.md)).
+
 ## Nel file
 
 Gli effetti stanno in `fub:effect` (con un filtro SVG 1.1 privato fra le

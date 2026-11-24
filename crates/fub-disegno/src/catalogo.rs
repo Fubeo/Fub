@@ -448,10 +448,34 @@ pub const SOTTOMENU: &[(&str, &[&str])] = &[
             "blocca",
             "nascondi",
             "ritaglio",
+            "tavole",
         ],
     ),
     ("selezione", &["uguale", "oggetto"]),
-    ("effetto", &["deforma", "stilizza", "distorci"]),
+    (
+        "effetto",
+        &[
+            "tre-d",
+            "artistico",
+            "sfocatura",
+            "pennellate",
+            "regolazioni",
+            "effetti-colore",
+            "converti",
+            "distorci",
+            "distorci-trasforma",
+            "tracciato",
+            "effetti-tracciato",
+            "elaborazione",
+            "pixel",
+            "nitidezza",
+            "schizzo",
+            "stilizza",
+            "texture",
+            "video",
+            "deforma",
+        ],
+    ),
     ("visualizza", &["guide"]),
 ];
 
@@ -616,6 +640,9 @@ pub const NOMI: &[(&str, Tipo)] = &[
     ("colorShift", Tipo::Numero),
     // I simboli (K6): le opzioni dei simboli e degli strumenti dei simboli.
     ("newName", Tipo::Testo),
+    // Ridisponi tutte le tavole: la distanza fra le tavole e il disegno che va con loro.
+    ("spacing", Tipo::Numero),
+    ("moveArtwork", Tipo::SiNo),
 ];
 
 /// Una finestra che Fub scrive da sé, perché lo schema del motore descrive i
@@ -640,6 +667,24 @@ pub struct FinestraScritta {
 /// Espandi non chiede come espandere le sfumature (`gradient`, `steps`): vale
 /// quello del motore, strisce piene.
 pub const FINESTRE_SCRITTE: &[FinestraScritta] = &[
+    // Ridisponi tutte le tavole (Oggetto › Tavole da disegno): la griglia, il
+    // verso, le colonne (le righe per colonna), la distanza e se il disegno
+    // va con le sue tavole. `patterns` resta alle preferenze del motore.
+    FinestraScritta {
+        id: "artboard.rearrange",
+        schema: "{layout: gridByRow|gridByColumn|row|column, order: leftToRight|rightToLeft, columns, spacing, moveArtwork}",
+        predefiniti: &[
+            ("layout", "gridByRow"),
+            ("order", "leftToRight"),
+            ("columns", "2"),
+            ("spacing", "20"),
+            ("moveArtwork", "true"),
+        ],
+        limiti: &[
+            ("columns", Some(1.0), Some(1000.0)),
+            ("spacing", Some(-100_000.0), Some(100_000.0)),
+        ],
+    },
     // Le finestre di Disponi (K6 T13): la misura di ciascun oggetto scelto, e
     // l'opacità casuale fra un minimo e un massimo (il seme dà la stessa scelta).
     FinestraScritta {
@@ -1352,6 +1397,36 @@ pub struct Voce {
     pub sotto: Option<String>,
 }
 
+/// I metodi di fusione nell'ordine del pannello Trasparenza di VectorCraft
+/// (`BlendMode::ALL`), coi nomi CSS di `mix-blend-mode`: il motore degli
+/// effetti li legge senza trattini e maiuscole.
+pub const FUSIONI: &[&str] = &[
+    "normal",
+    "darken",
+    "multiply",
+    "color-burn",
+    "lighten",
+    "screen",
+    "color-dodge",
+    "overlay",
+    "soft-light",
+    "hard-light",
+    "difference",
+    "exclusion",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+];
+
+/// Gli effetti col campo `mode: blend mode`, che la finestra mostra come
+/// scelta fra le [`FUSIONI`].
+const CON_FUSIONE: &[&str] = &[
+    "stylize.dropShadow",
+    "stylize.innerGlow",
+    "stylize.outerGlow",
+];
+
 /// Le voci delle righe date, importate fonte per fonte.
 ///
 /// # Errors
@@ -1372,12 +1447,21 @@ pub fn voci_di(righe: &[&RigaMappa]) -> Result<Vec<Voce>, Vec<Mancanza>> {
             .iter()
             .filter_map(|r| Some((r.id.as_str(), posto_di(&r.posto)?)))
             .collect();
+        let fusione = [(
+            "mode",
+            Tipo::Scelta {
+                valori: FUSIONI.iter().map(|f| (*f).to_owned()).collect(),
+                aperta: false,
+            },
+        )];
+        let nomi_del_comando: Vec<(&str, &[(&str, Tipo)])> =
+            CON_FUSIONE.iter().map(|id| (*id, &fusione[..])).collect();
         let adattamento = Adattamento {
             schede: SCHEDE,
             posti: &[],
             posti_del_comando: &posti,
             nomi: NOMI,
-            nomi_del_comando: &[],
+            nomi_del_comando: &nomi_del_comando,
         };
         match importa(SPAZIO, &specifiche, &adattamento) {
             Ok(comandi) => {
