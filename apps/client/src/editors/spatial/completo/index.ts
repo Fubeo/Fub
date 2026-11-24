@@ -14,7 +14,7 @@ import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, nomeVoce, statoComandi, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
+import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, statoComandi, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
 import type { CampoFinestra, ModuloFinestra, ValoreCampo } from "../motore/finestre";
 import type { DrawingAnchor, DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -25,6 +25,7 @@ export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, TIPO_DEL_GRAFICO, type GruppoLayout } from "./colonna";
 import { registraAllinea } from "./allinea";
 import { registraElaborazione } from "./elaborazione";
+import { pileDaLettura, postoDel3D, registraAspetto } from "./aspetto-sezione";
 import { infoDaLettura, registraFusione, COMANDI_FUSIONE } from "./fusione-sezione";
 import { eGruppoSulTracciato, registraOggettiSulTracciato, STRUMENTO_OGGETTI_SUL_TRACCIATO } from "./oggetti-sul-tracciato-sezione";
 import { registraTrasforma } from "./trasforma-sezione";
@@ -47,9 +48,11 @@ import { creaPortaTemi } from "./temi-porta";
 import { registraTemi } from "./temi-sezione";
 import { filaSimbolismo, STRUMENTI_SIMBOLISMO } from "./fila-simbolismo";
 import { registraSimboli, simboloCorrente as nuovoSimboloCorrente, type SimboloCorrente } from "./simboli-sezione";
-import { registraTesto } from "./testo-sezioni";
+import { passoSulTesto, VOCI_DI_STILE } from "./facce-testo";
+import { ALLINEA_TESTO, registraTesto } from "./testo-sezioni";
 import type { Teardown } from "../../../ui/lifetime";
 import { languageCurrent } from "../../../i18n/strings";
+import { confirm } from "../../../platform/confirm";
 import type { ToolSpec } from "../tools/registry";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { CassettoOptions } from "../tools/editor/chrome/drawer";
@@ -59,11 +62,12 @@ import { t, type DrawKey } from "../strings";
 import { COLONNA_IT } from "../strings/completo";
 // I tasti del motore (K6 T9b): il montaggio sulla radice dell'editor, e il
 // percorso di un comando che fanno partire.
-import { applicaEsito, applicaRisposta, chiama, conValori, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
+import { applicaEsito, applicaRisposta, chiama, conValori, etichettaDi, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
 // Gli appunti del motore (K6 T11): copia, taglia e incolla passano dal motore.
 import { creaAppuntiCompleto } from "./appunti";
 import { creaPortaLivelli, type PortaLivelli } from "./livelli-porta";
 import { apriFinestraLibrerie, creaPortaLibrerie } from "./librerie-finestra";
+import { apriTrovaCarattere, creaPortaTrovaCarattere } from "./trova-carattere";
 import { apriFinestraDatiGrafico, creaPortaDatiGrafico } from "./grafico-dati-finestra";
 export type { EsitoLivello, PortaLivelli, RichiestaLivello } from "./livelli-porta";
 import { registraAppuntiCompleto } from "../tools/clipboard";
@@ -237,6 +241,9 @@ export interface OpzioniTastiCompleto extends AzioniEsito {
   /// Fa rileggere al motore lo stato dello strumento di adesso, dopo un comando
   /// sui punti scelti (i punti cambiano, o non ci sono più).
   readonly rileggiStato?: () => void;
+  /// Fa una voce del client dell'editor (la banda, ≡ › Visualizza) quando parte dal suo tasto,
+  /// come `AzioniVociCompleto.client` dalla ricerca e dal menu.
+  readonly client?: (id: string) => void;
   /// Le modifiche dell'utente; senza, il Completo segue `draw.keys` da sé
   /// (`segui-tasti.ts`), e un cambio vale subito.
   readonly modifiche?: () => ModificheTasti;
@@ -313,8 +320,8 @@ interface SchemaFamiglia {
   readonly finestre: readonly { readonly id: string; readonly campi: readonly CampoSchema[] }[];
 }
 
-/// Un campo dello schema come lo legge la finestra di T6. I tipi che la
-/// finestra non conosce (`cella`, `json`) si leggono come testo.
+/// Un campo dello schema come lo legge la finestra di T6: un colore col selettore di
+/// colore. I tipi che la finestra non conosce (`cella`, `json`) si leggono come testo.
 function campoDi(campo: CampoSchema): CampoFinestra {
   if (campo.tipo === "numero") {
     return {
@@ -326,6 +333,7 @@ function campoDi(campo: CampoSchema): CampoFinestra {
   }
   if (campo.tipo === "scelta") return { nome: campo.nome, tipo: "scelta", valori: campo.valori ?? [] };
   if (campo.tipo === "sino") return { nome: campo.nome, tipo: "sino" };
+  if (campo.tipo === "colore") return { nome: campo.nome, tipo: "colore" };
   return { nome: campo.nome, tipo: "testo", facoltativo: campo.facoltativo === true };
 }
 
@@ -401,6 +409,11 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   // come VectorCraft): le forme composte non contano. Vale finché il Completo è aperto.
   let ultimaElaborazione: string | null = null;
   const ripetibili = new Set([...METODI_FORMA, ...OPERAZIONI_ELABORAZIONE]);
+  // L'ultimo effetto applicato dal menu Effetto, coi valori della sua finestra (vuoti per un effetto
+  // senza finestra): «Applica ultimo effetto» lo rifà sugli oggetti scelti adesso, «Ultimo effetto…»
+  // ne riapre la finestra (che parte dai valori ricordati), come VectorCraft. Le opzioni di un effetto
+  // già applicato (la sezione Aspetto) non lo cambiano. Vale finché il Completo è aperto.
+  let ultimoEffetto: { readonly id: string; readonly valori: Readonly<Record<string, ValoreCampo>> } | null = null;
   /// Canc con dei punti scelti con la Selezione diretta (o il Punto di ancoraggio)
   /// toglie quei punti, non l'oggetto intero, come VectorCraft (K6 T12, punti): i
   /// punti vanno nel `value` (`SUI_PUNTI_SCELTI`). `false` senza punti scelti.
@@ -435,7 +448,25 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     };
     apriFinestraDatiGrafico(creaPortaDatiGrafico(dipendenze, parola("dati:titolo")), parola, ctx.life);
   };
-  const lancia = async (voce: VoceIndice): Promise<void> => {
+  // Le opzioni di un effetto già applicato: la sua finestra coi valori che ha, e OK manda
+  // `effect.setParams` coi soli valori cambiati (la finestra non legge ogni valore, un colore, e
+  // uno che non tocca resta com'è). La usano la sezione Aspetto e la domanda di «Effetto…».
+  const modificaEffetto = (voce: VoceIndice, posto: Readonly<Record<string, unknown>>, params: Readonly<Record<string, unknown>>): Promise<boolean> => {
+    if (chiuso) return Promise.resolve(false);
+    const iniziali = Object.fromEntries(
+      Object.entries(params).filter((coppia): coppia is [string, string | number | boolean] => ["string", "number", "boolean"].includes(typeof coppia[1])),
+    );
+    return eseguiVoce(voce, dipendenze, {
+      id: "disegno.effect.setParams",
+      iniziali,
+      valore: (valori, partenza) => ({
+        ...posto,
+        params: Object.fromEntries(Object.entries(valori).filter(([nome, valore]) => valore !== partenza[nome])),
+      }),
+    });
+  };
+  const lancia = async (scelta: VoceIndice): Promise<void> => {
+    let voce = scelta;
     // «Modalità di disegno» (K6 T11): la voce senza modo apre la scelta; il comando parte col modo scelto.
     if (voce.id === "view.drawMode" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
       if (!chiuso) await apriModoDisegno(portaModoDisegno);
@@ -446,6 +477,43 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (!chiuso) await apriDatiGrafico();
       return;
     }
+    // Predefinito illuminazione 3D (menu Effetto): la finestra chiede il preset; il posto
+    // dell'effetto 3D nella pila degli oggetti scelti lo trova il client, come lo vuole il motore.
+    if (voce.id === "effect.lightingPreset" && (voce.chiamata as { readonly valore?: unknown }).valore === undefined) {
+      const esito = await chiama(dipendenze, "disegno.effect.list", {}, false).catch(() => null);
+      const pile = esito === null || esito.refused !== null ? null : pileDaLettura(esito.reading);
+      const posto = pile === null ? "nessuno" : postoDel3D(pile);
+      if (chiuso) return;
+      if (typeof posto === "string") {
+        dipendenze.annuncia(t(posto === "nessuno" ? "draw.lightingPreset.none" : "draw.lightingPreset.mixed"));
+        return;
+      }
+      voce = { ...voce, chiamata: { ...voce.chiamata, valore: posto } } as VoceIndice;
+    }
+    // Effetto… (`effect.dialog` di VectorCraft): un effetto che la pila del primo oggetto scelto ha
+    // già chiede prima se modificarlo (la sua finestra coi valori che ha, `effect.setParams`, su
+    // ogni oggetto che lo ha nello stesso posto) o aggiungerne un altro (la finestra coi valori di
+    // serie). Rifare l'ultimo effetto non chiede: rifà.
+    if (voce.fonte === "effetto" && voce.finestra && !rifacendo) {
+      const esito = await chiama(dipendenze, "disegno.effect.list", {}, false).catch(() => null);
+      const pile = esito === null || esito.refused !== null ? null : pileDaLettura(esito.reading);
+      const prima = pile?.[0];
+      const index = prima === undefined ? -1 : prima.effetti.findIndex((effetto) => effetto.id === voce.id);
+      if (chiuso) return;
+      if (prima !== undefined && index >= 0) {
+        const effetto = etichettaDi(voce).replace(/…$/u, "");
+        const modifica = await confirm(t("draw.effectExists.question", { effetto }), {
+          title: t("draw.effectExists.title"),
+          okLabel: t("draw.effectExists.edit"),
+          cancelLabel: t("draw.effectExists.addNew"),
+        });
+        if (chiuso) return;
+        if (modifica) {
+          await modificaEffetto(voce, { index, item: null, ...((pile?.length ?? 0) > 1 ? { aligned: true } : {}) }, prima.effetti[index]!.params);
+          return;
+        }
+      }
+    }
     const chiave = JSON.stringify([voce.id, voce.chiamata, dipendenze.selezione()]);
     if (inVolo.has(chiave)) return;
     inVolo.add(chiave);
@@ -455,6 +523,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       const coiPunti = (dipendenze.punti?.() ?? []).length > 0;
       const andata = await eseguiVoce(voce, dipendenze);
       if (andata && ripetibili.has(voce.id)) ultimaElaborazione = voce.id;
+      if (andata && voce.fonte === "effetto" && !voce.finestra && !rifacendo) ultimoEffetto = { id: voce.id, valori: {} };
       // Il segno del modo è quello che il motore ha accettato: un rifiuto non lo cambia (K6 T11).
       const modo = (voce.chiamata as { readonly valore?: { readonly mode?: unknown } }).valore?.mode;
       if (andata && voce.id === "view.drawMode" && (modo === "normal" || modo === "behind")) modoDiDisegno = modo;
@@ -491,6 +560,31 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (info === null) return null;
       const accesi = new Set(COMANDI_FUSIONE.filter((id) => stato.per?.get(`disegno.${id}`)?.enabled === true));
       return { info, accesi };
+    },
+  });
+  // La sezione «Aspetto»: la pila degli effetti degli oggetti scelti (`effect.list`), coi nomi delle
+  // voci degli effetti dall'indice, che la lettura porta con sé. Le opzioni di un effetto aprono la
+  // sua finestra coi valori che ha e mandano `effect.setParams` coi soli valori cambiati: la
+  // finestra non legge ogni valore (un colore), e uno che non tocca resta com'è.
+  let effettiDellIndice = new Map<string, VoceIndice>();
+  registraAspetto(sezioni, {
+    esegui: (id, valori) => eseguiPerId(id, valori, { senzaFinestra: true }),
+    leggi: async () => {
+      const [pronto, esito] = await Promise.all([
+        indice().catch(() => null),
+        chiama(dipendenze, "disegno.effect.list", {}, false).catch(() => null),
+      ]);
+      if (pronto !== null) effettiDellIndice = new Map(pronto.voci.filter((voce) => voce.fonte === "effetto").map((voce) => [voce.id, voce]));
+      return esito === null || esito.refused !== null ? null : esito.reading;
+    },
+    nome: (id) => {
+      const voce = effettiDellIndice.get(id);
+      return voce === undefined ? id : etichettaDi(voce).replace(/…$/u, "");
+    },
+    haOpzioni: (id) => effettiDellIndice.get(id)?.finestra === true,
+    opzioni: (id, posto, params) => {
+      const voce = effettiDellIndice.get(id);
+      if (voce !== undefined) void modificaEffetto(voce, posto, params);
     },
   });
   // La sezione «Oggetti sul tracciato»: perno e rotazione dei gruppi scelti, letti col record di
@@ -545,6 +639,66 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (ultimaElaborazione !== null) void eseguiPerId(ultimaElaborazione, {}, { senzaFinestra: true });
     },
   });
+  let rifacendo = false;
+  vociDelCompleto.set("effect.applyLast", {
+    stato: () => (ultimoEffetto === null ? t("draw.disabled.no_last_effect") : null),
+    esegui: () => {
+      const ultimo = ultimoEffetto;
+      if (ultimo === null) return;
+      // Rifatto senza finestra: non è un effetto nuovo, e i suoi valori restano quelli.
+      rifacendo = true;
+      void eseguiPerId(ultimo.id, ultimo.valori, { senzaFinestra: true }).finally(() => {
+        rifacendo = false;
+      });
+    },
+  });
+  vociDelCompleto.set("effect.last", {
+    stato: () => (ultimoEffetto === null ? t("draw.disabled.no_last_effect") : null),
+    esegui: () => {
+      const ultimo = ultimoEffetto;
+      if (ultimo === null || chiuso) return;
+      void indice().then((pronto) => {
+        const voce = pronto.voci.find((una) => una.id === ultimo.id);
+        if (voce !== undefined && !chiuso) void lancia(voce);
+      });
+    },
+  });
+  // Allinea a sinistra, al centro, a destra (Ctrl+Maiusc+L, C, R di VectorCraft): il comando della
+  // sezione Paragrafo sui testi scelti, acceso come lui. Giustifica resta fuori: il file non scrive il
+  // testo giustificato.
+  // Grassetto, Corsivo e Sottolineato (menu Testo, Ctrl+Maiusc+U): il carattere del primo testo
+  // scelto, letto dal motore, e `text.setRangeStyle` con la faccia della famiglia o il sottolineato
+  // inverso, come VectorCraft. Una famiglia senza la faccia resta com'è, e la voce dice perché.
+  for (const id of VOCI_DI_STILE) {
+    vociDelCompleto.set(id, {
+      comando: "disegno.text.setRangeStyle",
+      stato: () => null,
+      esegui: () =>
+        void passoSulTesto(dipendenze, id).then((passo) => {
+          if (passo === null || dipendenze.vita.closed) return;
+          if ("perche" in passo) {
+            if (passo.perche === "famiglia") dipendenze.annuncia(t("draw.testo.facciaMancante", { famiglia: passo.famiglia, faccia: passo.faccia }));
+            else
+              void indice().then((pronto) => {
+                const voce = pronto.voci.find((una) => una.id === id);
+                if (voce !== undefined && !chiuso) dipendenze.annuncia(t("draw.comando.nonPronto", { comando: nomeVoce(voce) }));
+              });
+            return;
+          }
+          return eseguiPerId("text.setRangeStyle", passo.valore, { senzaFinestra: true });
+        }),
+    });
+  }
+  for (const [id, justify] of ALLINEA_TESTO) {
+    vociDelCompleto.set(id, {
+      comando: "disegno.text.setStyle",
+      stato: () => null,
+      esegui: () => void eseguiPerId("text.setStyle", { justify }, { senzaFinestra: true }),
+    });
+  }
+  // Trova carattere… (menu Testo): la finestra dei caratteri del disegno, con Trova, Cambia e
+  // Cambia tutto (`trova-carattere.ts`).
+  vociDelCompleto.set("type.findFont", { stato: () => null, esegui: () => apriTrovaCarattere(creaPortaTrovaCarattere(dipendenze), ctx.life) });
   // Ricolora grafica (K6 T14): la voce di Modifica › Modifica colori apre la sua finestra. Il suo
   // stato è quello del comando che la finestra scrive (`conVociClient`).
   vociDelCompleto.set(VOCE_RICOLORA, { stato: () => null, esegui: () => void apriRicolora(dipendenze) });
@@ -683,6 +837,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     seleziona: opzioni.tasti?.seleziona ?? (() => undefined),
     annuncia: opzioni.tasti?.annuncia ?? (() => undefined),
     ...(opzioni.tasti?.diFub === undefined ? {} : { diFub: opzioni.tasti.diFub }),
+    effettoApplicato: (voce, valori) => {
+      ultimoEffetto = { id: voce.id, valori };
+    },
   };
   // Modifica › Modifica colori › «Selettore colore…» (K6 T14, selettore): il selettore del pozzo, con il
   // lato attivo e i colori che la sezione Colore ha visto. Le sue finestre passano da `dipendenze`.
@@ -767,7 +924,8 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     clientVoce: (id) => {
       if (id === VOCE_RICOLORA) return motivoRicolora(stato);
       const propria = vociDelCompleto.get(id);
-      return propria !== undefined ? propria.stato() : opzioni.clientVoce?.(id);
+      if (propria === undefined) return opzioni.clientVoce?.(id);
+      return propria.comando !== undefined ? motivoDelComando(stato, propria.comando) : propria.stato();
     },
     clientStato: opzioni.clientStato,
   });
@@ -795,6 +953,25 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       // Uno strumento del motore con tasto (Maiusc+B) lo sceglie l'editor, come dalla colonna.
       if ("strumento" in voce.chiamata) {
         opzioni.tasti?.strumento?.(voce.chiamata.strumento);
+        return;
+      }
+      // Una voce del client col tasto di VectorCraft (Righelli Ctrl+R, Applica ultimo effetto
+      // Ctrl+Maiusc+E…): parte se è accesa, come dal menu; una spenta non fa niente.
+      if ("client" in voce.chiamata) {
+        const id = voce.chiamata.client;
+        const propria = vociDelCompleto.get(id);
+        if (propria?.comando !== undefined) {
+          // Lo stato del suo comando, letto adesso: spento, il perché va detto e niente parte.
+          const comando = propria.comando;
+          void statoComandi(ctx.motore, dipendenze.selezione()).then((stato) => {
+            if (chiuso) return;
+            const motivo = motivoDelComando(stato, comando);
+            if (motivo === null) propria.esegui();
+            else dipendenze.annuncia(motivo);
+          });
+        } else if (propria !== undefined) {
+          if (propria.stato() === null) propria.esegui();
+        } else if (opzioni.clientVoce?.(id) === null) opzioni.tasti?.client?.(id);
         return;
       }
       void lancia(voce);

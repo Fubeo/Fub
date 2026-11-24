@@ -219,19 +219,19 @@ motore	effect.apply	Apply Effect		effetti	F2	T18	fatto	interno	famiglia	comando 
 motore	effect.list	Effects		effetti	F2	T18	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Effetti
 motore	effect.remove	Remove Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Rimuovi effetto
 motore	effect.setParams	Effect Options		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Opzioni effetto
-motore	effect.lightingPreset	3D Lighting Preset		effetti	F2	T18	da fare	menu/effetto	famiglia		Predefinito illuminazione 3D
-motore	effect.expandAppearance	Expand Appearance	Object	effetti	F2	T18	da fare	menu/oggetto	famiglia		Espandi aspetto
+motore	effect.lightingPreset	3D Lighting Preset		effetti	F2	T18	fatto	menu/effetto	famiglia	finestra; la finestra chiede il preset (Standard, Diffusa, In alto a sinistra, Destra); il posto dell'effetto 3D nella pila degli oggetti scelti lo trova il client (completo/index.ts, aspetto-sezione.ts postoDel3D)	Predefinito illuminazione 3D
+motore	effect.expandAppearance	Expand Appearance	Object	effetti	F2	T18	fatto	menu/oggetto	famiglia		Espandi aspetto
 motore	effect.duplicate	Duplicate Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Duplica effetto
 motore	effect.move	Move Effect		effetti	F2	T18	fatto	ispettore/design/aspetto	famiglia		Sposta effetto
 motore	object.expand	Expand…	Object	tracciati	F1	T12	fatto	menu/oggetto	famiglia	finestra, con l'anteprima (T12, giro 3: i campi in catalogo::FINESTRE_SCRITTE)	Espandi…
 motore	object.expand.info	Expand Options		tracciati	F1	T12	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Opzioni di espansione
-motore	text.missingFonts	Missing Fonts		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Font mancanti
+motore	text.missingFonts	Missing Fonts		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Font mancanti
 motore	text.findFontFiles	Find Font Files		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Trova file dei font
 motore	text.addFontFiles	Add Font Files		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Aggiungi file dei font
-motore	text.fonts	Fonts in Document		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Font nel documento
-motore	text.replaceFont	Replace Font		testo	F2	T16	da fare	ispettore/design	famiglia		Sostituisci font
+motore	text.fonts	Fonts in Document		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Font nel documento
+motore	text.replaceFont	Replace Font		testo	F2	T16	fatto	interno	famiglia	lo usa la finestra Trova carattere… del menu Testo: Cambia (solo i testi scelti) e Cambia tutto; un carattere che non c'è è un errore con il perché (BadArgs)	Sostituisci font
 motore	select.font	Select Text by Font		livelli	F1	T15	fatto	ispettore/livelli	famiglia	cerca i testi con il carattere (e lo stile, se c'è) in una delle loro parti, fra quelli visibili e sbloccati, dentro i gruppi e i livelli; la scelta della selezione non conta, e il comando non cambia il file. Un carattere che nel disegno non c'è, o c'è solo su testi nascosti o bloccati, è un errore con il perché (BadArgs)	Seleziona testo per font
-motore	text.fontList	Font List		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Elenco font
+motore	text.fontList	Font List		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Elenco font
 motore	text.rescanFonts	Refresh Font List		testo	F2	T16	da fare	ispettore/design	famiglia		Aggiorna elenco font
 motore	paint.freeform.addPoint	Add Freeform Point		colore	F1	T14	da fare	ispettore/design	famiglia	il formato della scena non ha punti né linee per una sfumatura libera: una sfumatura si scrive solo come linearGradient o radialGradient (docs/reference/scene-format-resources.md), e famiglie/colore.rs la rifiuta (sfumatura_fuori_dalla_scena)	Aggiungi punto libero
 motore	paint.freeform.setPoint	Edit Freeform Point		colore	F1	T14	da fare	ispettore/design	famiglia	il formato della scena non ha punti né linee per una sfumatura libera: una sfumatura si scrive solo come linearGradient o radialGradient (docs/reference/scene-format-resources.md), e famiglie/colore.rs la rifiuta (sfumatura_fuori_dalla_scena)	Modifica punto libero
@@ -601,7 +601,7 @@ motore	symbol.addFromLibrary	Add to Symbols	Window › Symbol Libraries	simboli	
 motore	symbol.saveLibrary	Save Symbol Library…	Window › Symbols	simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Salva libreria simboli…
 motore	symbol.loadLibrary	Other Library…	Window › Symbol Libraries	simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Altra libreria…
 motore	text.tabs.set	Set Tab Stops	Window › Tabs	testo	F2	T16	da fare	ispettore/design	famiglia		Imposta tabulazioni
-motore	text.tabs.get	Tab Stops		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Tabulazioni
+motore	text.tabs.get	Tab Stops		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Tabulazioni
 motore	text.tabs.clear	Clear All Tabs	Window › Tabs	testo	F2	T16	da fare	ispettore/design	famiglia		Cancella tutte le tabulazioni
 motore	text.editRange	Edit Text		testo	F2	T16	fatto	ispettore/design	famiglia		Modifica testo
 motore	text.startList	Bullets and Numbering		testo	F2	T16	da fare	ispettore/design	famiglia		Punti elenco e numerazione
@@ -626,11 +626,11 @@ motore	text.thread.add	Thread Text		testo	F2	T16	da fare	ispettore/design	famigl
 motore	text.thread.releaseSelection	Release Selection	Type › Threaded Text	testo	F2	T16	da fare	menu/testo	famiglia		Rilascia selezione
 motore	text.thread.remove	Remove Threading	Type › Threaded Text	testo	F2	T16	da fare	menu/testo	famiglia		Rimuovi concatenamento
 motore	text.thread.break	Break Thread		testo	F2	T16	da fare	ispettore/design	famiglia		Interrompi concatenamento
-motore	text.thread.info	Threads		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Concatenamenti
+motore	text.thread.info	Threads		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Concatenamenti
 motore	type.orientation.vertical	Vertical	Type › Orientation	testo	F2	T16	fatto	menu/testo	famiglia		Verticale
 motore	type.orientation.horizontal	Horizontal	Type › Orientation	testo	F2	T16	fatto	menu/testo	famiglia		Orizzontale
 motore	type.createOutlines	Create Outlines	Type	testo	F2	T16	fatto	menu/testo	famiglia		Crea contorni
-motore	type.scaleTextAttributes	Scale Text Attributes	Type	testo	F2	T16	da fare	menu/testo	famiglia		Scala attributi di testo
+motore	type.scaleTextAttributes	Scale Text Attributes	Type	testo	F2	T16	fatto	menu/testo	famiglia	Fub scrive la scala di un testo nella dimensione del carattere: non c'è mai una scala da fissare (rifiuto «vuoto»)	Scala attributi di testo
 motore	type.opticalMarginAlignment	Optical Margin Alignment	Type	testo	F2	T16	da fare	menu/testo	famiglia		Allineamento ottico dei margini
 motore	type.systemLayout	System Layout		testo	F2	T16	da fare	ispettore/design	famiglia		Layout di sistema
 motore	type.fractionalWidths	Fractional Widths		testo	F2	T16	da fare	ispettore/design	famiglia		Larghezze frazionarie
@@ -646,8 +646,8 @@ motore	type.smartPunctuation	Smart Punctuation…	Type	testo	F2	T16	da fare	menu
 motore	type.convertToAreaType	Convert To Area Type	Type	testo	F2	T16	fatto	menu/testo	famiglia		Converti in testo in area
 motore	type.convertToPointType	Convert To Point Type	Type	testo	F2	T16	fatto	menu/testo	famiglia		Converti in testo per punti
 motore	type.pathOptions	Type on a Path Options…	Type › Type on a Path	testo	F2	T16	da fare	menu/testo	famiglia	finestra	Opzioni testo su tracciato…
-motore	type.fillPlaceholder	Fill with Placeholder Text	Type	testo	F2	T16	da fare	menu/testo	famiglia		Riempi con testo segnaposto
-motore	type.insert	Insert Character	Type	testo	F2	T16	da fare	menu/testo	famiglia		Inserisci carattere
+motore	type.fillPlaceholder	Fill with Placeholder Text	Type	testo	F2	T16	fatto	menu/testo	famiglia	la frase di VectorCraft nel primo stile dei testi scelti; il testo in area si riempie fino alla cornice	Riempi con testo segnaposto
+motore	type.insert	Insert Character	Type	testo	F2	T16	fatto	menu/testo	famiglia	finestra; aggiunge in fondo ai testi scelti uno dei caratteri speciali di VectorCraft o un testo	Inserisci carattere
 motore	edit.findReplace	Find and Replace…	Edit	testo	F2	T16	fatto	menu/modifica	famiglia	finestra	Trova e sostituisci…
 motore	edit.findNext	Find Next	Edit	testo	F2	T16	fatto	menu/modifica	famiglia		Trova successivo
 motore	edit.pasteWithoutFormatting	Paste without Formatting	Edit	nucleo	F1	T11	fatto	menu/modifica	nucleo		Incolla senza formattazione
@@ -681,7 +681,7 @@ motore	view.saved.new	New View…	View	vista	F1	T11	da fare	menu/visualizza	fami
 motore	view.saved.edit	Edit Views…	View	vista	F1	T11	da fare	menu/visualizza	famiglia	finestra; aspetta T27 perché le viste salvate stanno nel documento, e la tabella di ricetta.rs non le ha ancora	Modifica viste…
 motore	view.saved.list	Saved Views		vista	F1	T11	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Viste salvate
 motore	view.transparencyGrid	Show Transparency Grid	View	vista	F1	T11	fatto	menu/visualizza	famiglia		Mostra griglia trasparenza
-motore	view.snapToGlyph.options	Snap to Glyph Options		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Opzioni di aggancio a glifo
+motore	view.snapToGlyph.options	Snap to Glyph Options		testo	F2	T16	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Opzioni di aggancio a glifo
 motore	select.magicWand	Magic Wand		livelli	F1	T15	fatto	ispettore/livelli	famiglia	il clic della Bacchetta magica; le opzioni sono della sessione del motore, come in VectorCraft (MenuState.wand): il client le ricorda per la corsa dell'app e le rimanda a ogni disegno aperto	Bacchetta magica
 motore	magicWand.set	Magic Wand Options	Window › Magic Wand	livelli	F1	T15	fatto	ispettore/design	famiglia	la fila della Bacchetta magica (testata): caselle e tolleranze, una lettura che non fa un passo di annulla	Opzioni bacchetta magica
 motore	magicWand.options	Magic Wand Settings		livelli	F1	T15	fatto	interno	famiglia	la fila della Bacchetta magica le legge	Impostazioni bacchetta magica
@@ -964,7 +964,7 @@ interfaccia	type.recentFont13	Recent Font 13		testo	F2	T16	da fare	menu/testo	fa
 interfaccia	type.recentFont14	Recent Font 14		testo	F2	T16	da fare	menu/testo	famiglia		Font recente 14
 interfaccia	type.recentFont15	Recent Font 15		testo	F2	T16	da fare	menu/testo	famiglia		Font recente 15
 interfaccia	file.clearRecent	Clear Recent Files		fub	—	T2	fub	fub	—	recenti di Fub	Cancella file recenti
-interfaccia	type.findFont	Find Font…		testo	F2	T16	da fare	menu/testo	famiglia		Trova font…
+interfaccia	type.findFont	Find Font…		testo	F2	T16	fatto	menu/testo	famiglia	voce del client: la finestra dei caratteri del disegno (text.fonts, anche quelli che mancano) con Trova (select.font), Cambia sui testi scelti e Cambia tutto (text.replaceFont); il carattere nuovo fra quelli che Fub conosce (text.fontList), con uno stile o lo stile più vicino; resta aperta e rilegge l'elenco dopo un cambio	Trova font…
 interfaccia	ui.missingFontsDialog	Missing Fonts Dialog		testo	F2	T16	da fare	finestra	famiglia		Finestra di dialogo Font mancanti
 interfaccia	ui.findFontsInFolder	Find Fonts in Folder…		testo	F2	T16	da fare	finestra	famiglia		Trova font in una cartella…
 interfaccia	file.recentFiles	Recent Files		fub	—	T2	fub	fub	—	recenti di Fub	File recenti
@@ -997,9 +997,9 @@ interfaccia	view.textThreads	Hide Text Threads		testo	F2	T16	da fare	menu/visual
 interfaccia	view.gradientAnnotator	Hide Gradient Annotator		aspetto	F1	T15	da fare	menu/visualizza	famiglia	l'annotatore si vede con lo strumento Sfumatura (T15 giro 6); nasconderlo vuole una scelta che il gesto porti al ponte degli strumenti, che non c'è ancora	Nascondi annotatore sfumatura
 interfaccia	view.livePaintGaps	Show Live Paint Gaps		trame	F2	T21	fatto	menu/visualizza	famiglia	voce che si scambia, spenta all'inizio; coi bordi visibili legge livePaint.info dei gruppi scelti e disegna i loro spazi nel colore d'anteprima del gruppo	Mostra spazi vuoti pittura dinamica
 interfaccia	type.hiddenCharacters	Show Hidden Characters		testo	F2	T16	da fare	menu/testo	famiglia		Mostra caratteri nascosti
-interfaccia	type.alignLeft	Align left		testo	F2	T16	da fare	menu/testo	famiglia		Allinea a sinistra
-interfaccia	type.alignCenter	Align center		testo	F2	T16	da fare	menu/testo	famiglia		Allinea al centro
-interfaccia	type.alignRight	Align right		testo	F2	T16	da fare	menu/testo	famiglia		Allinea a destra
+interfaccia	type.alignLeft	Align left		testo	F2	T16	fatto	menu/testo	famiglia	Ctrl+Maiusc+L: text.setStyle {justify: left} sui testi scelti, acceso come lui (completo/index.ts)	Allinea a sinistra
+interfaccia	type.alignCenter	Align center		testo	F2	T16	fatto	menu/testo	famiglia	Ctrl+Maiusc+C: text.setStyle {justify: center} sui testi scelti, acceso come lui (completo/index.ts)	Allinea al centro
+interfaccia	type.alignRight	Align right		testo	F2	T16	fatto	menu/testo	famiglia	Ctrl+Maiusc+R: text.setStyle {justify: right} sui testi scelti, acceso come lui (completo/index.ts)	Allinea a destra
 interfaccia	type.justifyLeft	Justify with last line aligned left		testo	F2	T16	da fare	menu/testo	famiglia		Giustifica con l'ultima riga allineata a sinistra
 interfaccia	type.justifyAll	Justify all lines		testo	F2	T16	da fare	menu/testo	famiglia		Giustifica tutte le righe
 interfaccia	type.applyBullets	Apply Bullets		testo	F2	T16	da fare	menu/testo	famiglia		Applica punti elenco
@@ -1020,15 +1020,15 @@ interfaccia	align.distributeHorizontalCenter	Horizontal Distribute Center		trasf
 interfaccia	align.distributeHorizontalRight	Horizontal Distribute Right		trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Distribuisci orizzontalmente i bordi destri
 interfaccia	align.distributeVerticalSpace	Vertical Distribute Space		trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Distribuisci spazio verticalmente
 interfaccia	align.distributeHorizontalSpace	Horizontal Distribute Space		trasforma	F1	T13	fatto	ispettore/design/allinea	famiglia		Distribuisci spazio orizzontalmente
-interfaccia	type.bold	Bold		testo	F2	T16	da fare	menu/testo	famiglia		Grassetto
-interfaccia	type.italic	Italic		testo	F2	T16	da fare	menu/testo	famiglia		Corsivo
+interfaccia	type.bold	Bold		testo	F2	T16	fatto	menu/testo	famiglia	text.setRangeStyle {style} con la faccia Bold della famiglia (o di nuovo quella normale), tiene il corsivo; famiglia senza la faccia: resta com'è e lo dice (completo/facce-testo.ts)	Grassetto
+interfaccia	type.italic	Italic		testo	F2	T16	fatto	menu/testo	famiglia	text.setRangeStyle {style} con la faccia Italic (o Oblique) della famiglia (o di nuovo dritta), tiene il peso; famiglia senza la faccia: resta com'è e lo dice (completo/facce-testo.ts)	Corsivo
 interfaccia	type.highlightFontName	Highlight Font Name		testo	F2	T16	da fare	menu/testo	famiglia		Evidenzia nome del font
 interfaccia	type.highlightKerning	Highlight Kerning		testo	F2	T16	da fare	menu/testo	famiglia		Evidenzia crenatura
 interfaccia	type.highlightTracking	Highlight Tracking		testo	F2	T16	da fare	menu/testo	famiglia		Evidenzia spaziatura caratteri
-interfaccia	type.underline	Underline		testo	F2	T16	da fare	menu/testo	famiglia		Sottolineato
+interfaccia	type.underline	Underline		testo	F2	T16	fatto	menu/testo	famiglia	Ctrl+Maiusc+U: text.setRangeStyle {underline} inverso a quello del primo testo scelto; nel file text-decoration (completo/facce-testo.ts)	Sottolineato
 interfaccia	type.lineComposer	Toggle Line Composer		testo	F2	T16	da fare	menu/testo	famiglia		Alterna composizione delle righe
 interfaccia	type.hyphenate	Hyphenate		testo	F2	T16	da fare	menu/testo	famiglia		Sillaba
-interfaccia	effect.last	Last Effect…		effetti	F2	T18	da fare	menu/effetto	famiglia		Ultimo effetto…
+interfaccia	effect.last	Last Effect…		effetti	F2	T18	fatto	menu/effetto	famiglia	riapre la finestra dell'ultimo effetto applicato dal menu Effetto, coi valori ricordati; le opzioni di un effetto già applicato (sezione Aspetto) non lo cambiano (completo/index.ts)	Ultimo effetto…
 interfaccia	view.zoomIn	Zoom In		vista	F1	T11	fatto	banda	famiglia		Ingrandisci
 interfaccia	view.zoomOut	Zoom Out		vista	F1	T11	fatto	banda	famiglia		Riduci
 interfaccia	view.fitArtboard	Fit Artboard in Window		tavole	F2	T19	fatto	banda	famiglia	Adatta tavola alla finestra nel menu dello zoom della banda: inquadra la tavola di adesso; senza tavole, tutto.	Adatta tavola da disegno alla finestra
@@ -1089,11 +1089,11 @@ interfaccia	window.nextDocument	Next Document		fub	—	T2	fub	fub	—	Vai › Sc
 interfaccia	window.previousDocument	Previous Document		fub	—	T2	fub	fub	—	Vai › Scheda precedente	Documento precedente
 interfaccia	tool.select	Select Tool		nucleo	F1	T11	fatto	colonna	nucleo		Seleziona strumento
 interfaccia	tool.setOption	Tool Option		nucleo	F1	T11	fatto	colonna	nucleo		Opzione strumento
-interfaccia	effect.dialog	Effect…		effetti	F2	T18	da fare	menu/effetto	famiglia		Effetto…
+interfaccia	effect.dialog	Effect…		effetti	F2	T18	fatto	menu/effetto	famiglia	Effetto…: le voci degli effetti del menu aprono la loro finestra; un effetto già nella pila del primo oggetto scelto chiede prima Modifica (effect.setParams al suo posto, aligned con più oggetti) o Aggiungi nuovo; la pila di un riempimento o contorno si cambia dalla sezione Aspetto (Fub non ha una voce attiva dell'aspetto)	Effetto…
 interfaccia	ui.paramDialog	Command Dialog		fub	—	T11	fub	fub	—	le finestre dei comandi di Fub (completo/finestre)	Finestra dei comandi
 interfaccia	ui.recolorDialog	Recolor Artwork…		colore	F1	T14	fatto	menu/modifica/colori	famiglia		Ricolora grafica…
 interfaccia	ui.cropImage	Crop Image		immagini	F3	T20	da fare	finestra	famiglia		Ritaglia immagine
-interfaccia	effect.applyLast	Apply Last Effect		effetti	F2	T18	da fare	menu/effetto	famiglia		Applica ultimo effetto
+interfaccia	effect.applyLast	Apply Last Effect		effetti	F2	T18	fatto	menu/effetto	famiglia	rifà l'ultimo effetto applicato dal menu Effetto, coi suoi valori, sugli oggetti scelti adesso; spento finché non se n'è applicato uno (completo/index.ts)	Applica ultimo effetto
 interfaccia	pathfinder.repeat	Repeat Pathfinder		forme	F1	T13	fatto	menu/oggetto/elaborazione	famiglia		Ripeti Elaborazione tracciati
 interfaccia	file.export.pdf	Save as PDF…		formati	F3	T23	da fare	menu/file	sotto:disegno-formati		Salva come PDF…
 interfaccia	help.about	About VectorCraft		fub	—	T2	fub	fub	—	Informazioni su Fub e THIRD_PARTY_NOTICES	Informazioni su VectorCraft

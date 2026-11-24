@@ -39,6 +39,9 @@ const MAPPA: &str = include_str!("../mappa.tsv");
 
 /// Il glossario, letto dal sorgente.
 const GLOSSARIO: &str = include_str!("../glossario.tsv");
+/// I tasti delle voci `interfaccia` (`id<TAB>tasto`), estratti da `UI_COMMANDS` di VectorCraft con
+/// `tools/disegno-mappa/estrai.mjs`: il catalogo del motore e quello degli strumenti non li hanno.
+const TASTI_INTERFACCIA: &str = include_str!("../tasti-interfaccia.tsv");
 
 // ---------------------------------------------------------------------------
 // La mappa intera
@@ -521,7 +524,7 @@ pub fn posto_di(posto: &str) -> Option<Posto> {
 /// mancano: il test `copertura` gli dice quali.
 pub const NOMI: &[(&str, Tipo)] = &[
     ("angle", Tipo::Numero),
-    ("color", Tipo::Testo),
+    ("color", Tipo::Colore),
     ("count", Tipo::Numero),
     ("dx", Tipo::Numero),
     ("dy", Tipo::Numero),
@@ -667,6 +670,15 @@ pub struct FinestraScritta {
 /// Espandi non chiede come espandere le sfumature (`gradient`, `steps`): vale
 /// quello del motore, strisce piene.
 pub const FINESTRE_SCRITTE: &[FinestraScritta] = &[
+    // Inserisci carattere (menu Testo, K6 T16): il carattere speciale da aggiungere in fondo ai
+    // testi scelti, fra quelli di `special_char` del motore. Il motore prende anche un testo
+    // libero (`text`, la finestra Glifi) e gli id: la finestra non li chiede, la selezione basta.
+    FinestraScritta {
+        id: "type.insert",
+        schema: "{char: bullet|copyright|ellipsis|paragraph|registered|section|trademark|emDash|enDash|discretionaryHyphen|nonBreakingHyphen|doubleLeftQuote|doubleRightQuote|singleLeftQuote|singleRightQuote|emSpace|enSpace|hairSpace|sixthSpace|thinSpace|nonBreakingSpace|figureSpace|punctuationSpace|thirdSpace|quarterSpace|tab|forcedLineBreak|paragraphReturn}",
+        predefiniti: &[("char", "bullet")],
+        limiti: &[],
+    },
     // Ridisponi tutte le tavole (Oggetto › Tavole da disegno): la griglia, il
     // verso, le colonne (le righe per colonna), la distanza e se il disegno
     // va con le sue tavole. `patterns` resta alle preferenze del motore.
@@ -978,6 +990,15 @@ pub const FINESTRE_SCRITTE: &[FinestraScritta] = &[
         id: "addon.color.select",
         schema: "{kind: spotColors|colorEffects|rgbImages|cmykImages|grayImages}",
         predefiniti: &[("kind", "spotColors")],
+        limiti: &[],
+    },
+    // Predefinito illuminazione 3D: dal menu si sceglie solo il preset; il
+    // posto dell'effetto 3D nella pila (`index`, `item`) lo trova il client
+    // fra gli effetti degli oggetti scelti.
+    FinestraScritta {
+        id: "effect.lightingPreset",
+        schema: "{preset: standard|diffuse|topLeft|right}",
+        predefiniti: &[("preset", "standard")],
         limiti: &[],
     },
     FinestraScritta {
@@ -1336,13 +1357,20 @@ pub fn schema_di(riga: &RigaMappa) -> String {
     }
 }
 
-/// Il tasto del motore per la riga, se ne ha uno.
+/// Il tasto della riga, se ne ha uno: del motore, dello strumento o della voce
+/// dell'interfaccia ([`TASTI_INTERFACCIA`]).
 pub fn tasto_di(riga: &RigaMappa) -> Option<&'static str> {
     match riga.fonte {
         FonteMappa::Motore => vectorcraft_engine::find_command(&riga.id).and_then(|c| c.shortcut),
         FonteMappa::Strumento => {
             vectorcraft_tools::catalog::tool_info(&riga.id).and_then(|t| t.shortcut)
         }
+        FonteMappa::Interfaccia => TASTI_INTERFACCIA
+            .lines()
+            .filter(|riga| !riga.starts_with('#'))
+            .filter_map(|riga| riga.split_once('\t'))
+            .find(|(id, _)| *id == riga.id)
+            .map(|(_, tasto)| tasto),
         _ => None,
     }
 }

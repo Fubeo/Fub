@@ -176,13 +176,55 @@ oggetto bloccato o su un disegno di sola lettura. Le voci:
   Pesce, Ascesa, Occhio di pesce, Gonfia, Compressione, Torci), con piega,
   distorsione orizzontale e verticale e direzione;
 - **3D e materiali ›** Estrusione e smusso, Rivoluzione, Gonfia, Ruota: il
-  file tiene le facce come poligoni ombreggiati (Gonfia ne fa migliaia);
+  file tiene le facce come poligoni ombreggiati (Gonfia ne fa migliaia).
+  **Predefinito illuminazione 3D…** cambia la luce di un effetto 3D già
+  applicato con uno di quattro rig (Standard, Diffusa, In alto a sinistra,
+  Destra) e lascia com'è il resto; vale sul primo effetto 3D della pila, e
+  con più oggetti scelti solo se lo hanno nello stesso posto;
 - **Segni di ritaglio**, in fondo al menu: linee sottili agli angoli
   dell'oggetto, che resta com'è.
 
 Il file salva il risultato come grafica normale,
 leggibile da ogni programma, e la ricetta dell'effetto per poterlo cambiare
 ([Formato della scena, ricette](../reference/scene-format-recipe.md)).
+
+## La sezione Aspetto (spazio Completo)
+
+Nella scheda Design del Completo la sezione **Aspetto** mostra la pila degli
+effetti degli oggetti scelti, nell'ordine in cui si applicano, come il
+pannello Aspetto di VectorCraft: prima gli effetti dell'oggetto, poi quelli di
+ogni riempimento o contorno che ne ha. Ogni riga ha:
+
+- l'**occhio**, che spegne o riaccende l'effetto senza toglierlo;
+- il **nome**, che riapre la finestra dell'effetto coi valori che ha: OK
+  cambia solo i valori toccati, e un valore che la finestra non mostra resta
+  com'è;
+- **Su** e **Giù**, che spostano l'effetto nella pila;
+- **Duplica** e **Togli**.
+
+Con più oggetti scelti e pile diverse la sezione mostra solo gli effetti che
+hanno in comune (nello stesso ordine), e un comando li cambia su tutti; lo
+spostamento è spento, come in VectorCraft. In fondo, **Espandi aspetto** (anche
+nel menu Oggetto) rende gli effetti grafica normale e toglie la ricetta.
+Ogni comando è un passo solo di Annulla.
+
+## Un effetto già applicato
+
+Se il primo oggetto scelto ha già nella sua pila l'effetto scelto dal menu,
+Fub chiede prima che cosa fare: **Modifica** apre la finestra di quell'effetto
+con i valori che ha, e OK li cambia al loro posto (con più oggetti scelti, in
+ognuno che ha l'effetto nello stesso posto); **Aggiungi nuovo** apre la finestra
+con i valori di serie e ne aggiunge un altro. Un effetto di un
+riempimento o di un contorno si cambia dalla sezione Aspetto.
+
+## Ultimo effetto
+
+Nel menu Effetto, **Applica ultimo effetto** rifà l'ultimo effetto applicato
+dal menu, con gli stessi valori, sugli oggetti scelti adesso; **Ultimo
+effetto…** lo rilancia aprendone la finestra coi valori ricordati. Le due voci
+sono spente, col perché, finché non se n'è applicato uno; un effetto rifiutato
+o cambiato dalla sezione Aspetto non conta. Il ricordo dura finché lo spazio
+Completo è aperto.
 
 ## Nel file
 

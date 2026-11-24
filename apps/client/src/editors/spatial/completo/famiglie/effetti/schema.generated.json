@@ -3,6 +3,35 @@
   "famiglia": "effetti",
   "finestre": [
     {
+      "fonte": "motore",
+      "id": "effect.lightingPreset",
+      "campi": [
+        {
+          "nome": "preset",
+          "tipo": "scelta",
+          "facoltativo": false,
+          "valori": [
+            "standard",
+            "diffuse",
+            "topLeft",
+            "right"
+          ],
+          "aperta": false,
+          "predefinito": "standard"
+        }
+      ]
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "effect.dialog",
+      "campi": []
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "effect.last",
+      "campi": []
+    },
+    {
       "fonte": "effetto",
       "id": "addon.color.duotone",
       "campi": [
@@ -447,7 +476,7 @@
       "campi": [
         {
           "nome": "color",
-          "tipo": "testo",
+          "tipo": "colore",
           "facoltativo": false
         },
         {

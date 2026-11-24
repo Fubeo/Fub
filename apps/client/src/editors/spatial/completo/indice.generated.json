@@ -1571,6 +1571,38 @@
     },
     {
       "fonte": "motore",
+      "id": "effect.expandAppearance",
+      "chiamata": {
+        "comando": "disegno.effect.expandAppearance"
+      },
+      "etichetta": {
+        "it": "Espandi aspetto",
+        "en": "Expand Appearance"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "effetti",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "effect.lightingPreset",
+      "chiamata": {
+        "comando": "disegno.effect.lightingPreset"
+      },
+      "etichetta": {
+        "it": "Predefinito illuminazione 3D",
+        "en": "3D Lighting Preset"
+      },
+      "posto": "menu/effetto",
+      "famiglia": "effetti",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "effect.list",
       "chiamata": {
         "comando": "disegno.effect.list"
@@ -5683,6 +5715,70 @@
     },
     {
       "fonte": "motore",
+      "id": "text.fontList",
+      "chiamata": {
+        "comando": "disegno.text.fontList"
+      },
+      "etichetta": {
+        "it": "Elenco font",
+        "en": "Font List"
+      },
+      "posto": "interno",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "text.fonts",
+      "chiamata": {
+        "comando": "disegno.text.fonts"
+      },
+      "etichetta": {
+        "it": "Font nel documento",
+        "en": "Fonts in Document"
+      },
+      "posto": "interno",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "text.missingFonts",
+      "chiamata": {
+        "comando": "disegno.text.missingFonts"
+      },
+      "etichetta": {
+        "it": "Font mancanti",
+        "en": "Missing Fonts"
+      },
+      "posto": "interno",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "text.replaceFont",
+      "chiamata": {
+        "comando": "disegno.text.replaceFont"
+      },
+      "etichetta": {
+        "it": "Sostituisci font",
+        "en": "Replace Font"
+      },
+      "posto": "interno",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "text.setRangeStyle",
       "chiamata": {
         "comando": "disegno.text.setRangeStyle"
@@ -5711,6 +5807,38 @@
       "famiglia": "testo",
       "tasto": null,
       "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "text.tabs.get",
+      "chiamata": {
+        "comando": "disegno.text.tabs.get"
+      },
+      "etichetta": {
+        "it": "Tabulazioni",
+        "en": "Tab Stops"
+      },
+      "posto": "interno",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "text.thread.info",
+      "chiamata": {
+        "comando": "disegno.text.thread.info"
+      },
+      "etichetta": {
+        "it": "Concatenamenti",
+        "en": "Threads"
+      },
+      "posto": "interno",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "legge",
       "finestra": false
     },
     {
@@ -5843,6 +5971,38 @@
     },
     {
       "fonte": "motore",
+      "id": "type.fillPlaceholder",
+      "chiamata": {
+        "comando": "disegno.type.fillPlaceholder"
+      },
+      "etichetta": {
+        "it": "Riempi con testo segnaposto",
+        "en": "Fill with Placeholder Text"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.insert",
+      "chiamata": {
+        "comando": "disegno.type.insert"
+      },
+      "etichetta": {
+        "it": "Inserisci carattere",
+        "en": "Insert Character"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "type.orientation.horizontal",
       "chiamata": {
         "comando": "disegno.type.orientation.horizontal"
@@ -5902,6 +6062,22 @@
       "posto": "ispettore/design",
       "famiglia": "testo",
       "tasto": "Cmd+Alt+Q",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "type.scaleTextAttributes",
+      "chiamata": {
+        "comando": "disegno.type.scaleTextAttributes"
+      },
+      "etichetta": {
+        "it": "Scala attributi di testo",
+        "en": "Scale Text Attributes"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": null,
       "effetto": "cambia",
       "finestra": false
     },
@@ -5998,6 +6174,22 @@
       "posto": "menu/visualizza",
       "famiglia": "vista",
       "tasto": "Shift+D",
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "view.snapToGlyph.options",
+      "chiamata": {
+        "comando": "disegno.view.snapToGlyph.options"
+      },
+      "etichetta": {
+        "it": "Opzioni di aggancio a glifo",
+        "en": "Snap to Glyph Options"
+      },
+      "posto": "interno",
+      "famiglia": "testo",
+      "tasto": null,
       "effetto": "mostra",
       "finestra": false
     },
@@ -6321,6 +6513,54 @@
     },
     {
       "fonte": "interfaccia",
+      "id": "effect.applyLast",
+      "chiamata": {
+        "client": "effect.applyLast"
+      },
+      "etichetta": {
+        "it": "Applica ultimo effetto",
+        "en": "Apply Last Effect"
+      },
+      "posto": "menu/effetto",
+      "famiglia": "effetti",
+      "tasto": "Cmd+Shift+E",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "effect.dialog",
+      "chiamata": {
+        "client": "effect.dialog"
+      },
+      "etichetta": {
+        "it": "Effetto…",
+        "en": "Effect…"
+      },
+      "posto": "menu/effetto",
+      "famiglia": "effetti",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "effect.last",
+      "chiamata": {
+        "client": "effect.last"
+      },
+      "etichetta": {
+        "it": "Ultimo effetto…",
+        "en": "Last Effect…"
+      },
+      "posto": "menu/effetto",
+      "famiglia": "effetti",
+      "tasto": "Cmd+Alt+Shift+E",
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "interfaccia",
       "id": "pathfinder.repeat",
       "chiamata": {
         "client": "pathfinder.repeat"
@@ -6331,7 +6571,7 @@
       },
       "posto": "menu/oggetto/elaborazione",
       "famiglia": "forme",
-      "tasto": null,
+      "tasto": "Cmd+4",
       "effetto": "cambia",
       "finestra": false
     },
@@ -6380,6 +6620,118 @@
       "posto": "colonna",
       "famiglia": "nucleo",
       "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "type.alignCenter",
+      "chiamata": {
+        "client": "type.alignCenter"
+      },
+      "etichetta": {
+        "it": "Allinea al centro",
+        "en": "Align center"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": "Cmd+Shift+C",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "type.alignLeft",
+      "chiamata": {
+        "client": "type.alignLeft"
+      },
+      "etichetta": {
+        "it": "Allinea a sinistra",
+        "en": "Align left"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": "Cmd+Shift+L",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "type.alignRight",
+      "chiamata": {
+        "client": "type.alignRight"
+      },
+      "etichetta": {
+        "it": "Allinea a destra",
+        "en": "Align right"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": "Cmd+Shift+R",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "type.bold",
+      "chiamata": {
+        "client": "type.bold"
+      },
+      "etichetta": {
+        "it": "Grassetto",
+        "en": "Bold"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "type.findFont",
+      "chiamata": {
+        "client": "type.findFont"
+      },
+      "etichetta": {
+        "it": "Trova font…",
+        "en": "Find Font…"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "type.italic",
+      "chiamata": {
+        "client": "type.italic"
+      },
+      "etichetta": {
+        "it": "Corsivo",
+        "en": "Italic"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "interfaccia",
+      "id": "type.underline",
+      "chiamata": {
+        "client": "type.underline"
+      },
+      "etichetta": {
+        "it": "Sottolineato",
+        "en": "Underline"
+      },
+      "posto": "menu/testo",
+      "famiglia": "testo",
+      "tasto": "Cmd+Shift+U",
       "effetto": "cambia",
       "finestra": false
     },
@@ -6641,7 +6993,7 @@
       },
       "posto": "banda",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+1",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6657,7 +7009,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "tavole",
-      "tasto": null,
+      "tasto": "Cmd+Shift+H",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6673,7 +7025,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+Shift+B",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6689,7 +7041,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+H",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6705,7 +7057,7 @@
       },
       "posto": "banda",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+Alt+0",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6721,7 +7073,7 @@
       },
       "posto": "banda",
       "famiglia": "tavole",
-      "tasto": null,
+      "tasto": "Cmd+0",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6753,7 +7105,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+'",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6785,7 +7137,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+Y",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6833,7 +7185,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+Shift+1",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6849,7 +7201,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+R",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6881,7 +7233,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+U",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6913,7 +7265,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+Shift+'",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6945,7 +7297,7 @@
       },
       "posto": "menu/visualizza",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+Alt+'",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6961,7 +7313,7 @@
       },
       "posto": "banda",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+=",
       "effetto": "mostra",
       "finestra": false
     },
@@ -6977,7 +7329,7 @@
       },
       "posto": "banda",
       "famiglia": "vista",
-      "tasto": null,
+      "tasto": "Cmd+-",
       "effetto": "mostra",
       "finestra": false
     },
