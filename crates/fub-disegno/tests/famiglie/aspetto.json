@@ -54,6 +54,55 @@
       }
     },
     {
+      "id": "stroke.setAdvanced",
+      "disegno": "contorno-freccia-dopo.svg",
+      "selezione": [
+        "oa1a1a1a1"
+      ],
+      "argomenti": {
+        "swapArrows": true
+      },
+      "dopo": "contorno-scambio-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "batch",
+            "ops": [
+              {
+                "op": "remove",
+                "target": "oa1a1a1a1"
+              },
+              {
+                "op": "remove",
+                "target": {
+                  "path": [
+                    1
+                  ],
+                  "tag": "metadata"
+                }
+              },
+              {
+                "op": "add",
+                "parent": "l1a2b3c4d",
+                "pos": {
+                  "first": true
+                },
+                "raw": "<rect id=\"oa1a1a1a1\" x=\"100\" y=\"100\" width=\"100\" height=\"50\" fill=\"#ff0000\" stroke=\"#000000\" stroke-width=\"2\"/>"
+              },
+              {
+                "op": "add",
+                "parent": "#root",
+                "pos": {
+                  "first": true
+                },
+                "raw": "<metadata><vectorcraft:recipe xmlns:vectorcraft=\"urn:vectorcraft:editing\" for=\"oa1a1a1a1\" hash=\"d251929d71c3caf0\" v=\"1\">eyJmb3JtYXQiOiJ2ZWN0b3JjcmFmdC1yZWNpcGUiLCJ2ZXJzaW9uIjoxLCJub2RlIjp7ImlkIjoyLCJhcHBlYXJhbmNlIjp7Iml0ZW1zIjpbeyJraW5kIjoiZmlsbCIsInBhaW50Ijp7InR5cGUiOiJzb2xpZCIsImNvbG9yIjp7Im1vZGVsIjoicmdiIiwiciI6MS4wLCJnIjowLjAsImIiOjAuMH19fSx7ImtpbmQiOiJzdHJva2UiLCJwYWludCI6eyJ0eXBlIjoic29saWQiLCJjb2xvciI6eyJtb2RlbCI6InJnYiIsInIiOjAuMCwiZyI6MC4wLCJiIjowLjB9fSwid2lkdGgiOjIuMCwibWl0ZXJfbGltaXQiOjQuMCwic3RhcnRfYXJyb3ciOiJUcmlhbmdsZSJ9XX0sImtpbmQiOnsidHlwZSI6InBhdGgiLCJwYXRoIjp7InN1YnBhdGhzIjpbeyJhbmNob3JzIjpbeyJwIjpbMTAwLjAsMTAwLjBdfSx7InAiOlsyMDAuMCwxMDAuMF19LHsicCI6WzIwMC4wLDE1MC4wXX0seyJwIjpbMTAwLjAsMTUwLjBdfV0sImNsb3NlZCI6dHJ1ZX1dfX19fQ==</vectorcraft:recipe></metadata>"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "stroke.set",
       "disegno": "contorno.svg",
       "selezione": [
@@ -262,8 +311,17 @@
       "argomenti": {
         "miterLimit": 8
       },
+      "dopo": "contorno-angolo-dopo.svg",
       "atteso": {
-        "rifiuto": "unsupported"
+        "ops": [
+          {
+            "op": "set",
+            "id": "oa1a1a1a1",
+            "attrs": {
+              "stroke-miterlimit": "8"
+            }
+          }
+        ]
       }
     },
     {
@@ -275,8 +333,35 @@
       "argomenti": {
         "align": "inside"
       },
+      "dopo": "contorno-dentro-dopo.svg",
       "atteso": {
-        "rifiuto": "unsupported"
+        "ops": [
+          {
+            "op": "batch",
+            "ops": [
+              {
+                "op": "remove",
+                "target": "oa1a1a1a1"
+              },
+              {
+                "op": "add",
+                "parent": "l1a2b3c4d",
+                "pos": {
+                  "first": true
+                },
+                "raw": "<g id=\"oa1a1a1a1\"><defs><clipPath id=\"r6fjkhpcd\"><path d=\"M100 100 L200 100 L200 150 L100 150 Z\"/></clipPath></defs><g id=\"o3wrs46nl\"><rect id=\"olymuinap\" x=\"100\" y=\"100\" width=\"100\" height=\"50\" fill=\"#ff0000\"/><rect id=\"or3t32orn\" x=\"100\" y=\"100\" width=\"100\" height=\"50\" fill=\"none\" stroke=\"#000000\" stroke-width=\"4\" clip-path=\"url(#r6fjkhpcd)\"/></g></g>"
+              },
+              {
+                "op": "add",
+                "parent": "#root",
+                "pos": {
+                  "first": true
+                },
+                "raw": "<metadata><vectorcraft:recipe xmlns:vectorcraft=\"urn:vectorcraft:editing\" for=\"oa1a1a1a1\" hash=\"733b711edcc5e7a3\" v=\"1\">eyJmb3JtYXQiOiJ2ZWN0b3JjcmFmdC1yZWNpcGUiLCJ2ZXJzaW9uIjoxLCJub2RlIjp7ImlkIjoyLCJhcHBlYXJhbmNlIjp7Iml0ZW1zIjpbeyJraW5kIjoiZmlsbCIsInBhaW50Ijp7InR5cGUiOiJzb2xpZCIsImNvbG9yIjp7Im1vZGVsIjoicmdiIiwiciI6MS4wLCJnIjowLjAsImIiOjAuMH19fSx7ImtpbmQiOiJzdHJva2UiLCJwYWludCI6eyJ0eXBlIjoic29saWQiLCJjb2xvciI6eyJtb2RlbCI6InJnYiIsInIiOjAuMCwiZyI6MC4wLCJiIjowLjB9fSwid2lkdGgiOjIuMCwibWl0ZXJfbGltaXQiOjQuMCwiYWxpZ24iOiJJbnNpZGUifV19LCJraW5kIjp7InR5cGUiOiJwYXRoIiwicGF0aCI6eyJzdWJwYXRocyI6W3siYW5jaG9ycyI6W3sicCI6WzEwMC4wLDEwMC4wXX0seyJwIjpbMjAwLjAsMTAwLjBdfSx7InAiOlsyMDAuMCwxNTAuMF19LHsicCI6WzEwMC4wLDE1MC4wXX1dLCJjbG9zZWQiOnRydWV9XX19fX0=</vectorcraft:recipe></metadata>"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -288,8 +373,35 @@
       "argomenti": {
         "endArrow": "Triangle"
       },
+      "dopo": "contorno-freccia-dopo.svg",
       "atteso": {
-        "rifiuto": "unsupported"
+        "ops": [
+          {
+            "op": "batch",
+            "ops": [
+              {
+                "op": "remove",
+                "target": "oa1a1a1a1"
+              },
+              {
+                "op": "add",
+                "parent": "l1a2b3c4d",
+                "pos": {
+                  "first": true
+                },
+                "raw": "<rect id=\"oa1a1a1a1\" x=\"100\" y=\"100\" width=\"100\" height=\"50\" fill=\"#ff0000\" stroke=\"#000000\" stroke-width=\"2\"/>"
+              },
+              {
+                "op": "add",
+                "parent": "#root",
+                "pos": {
+                  "first": true
+                },
+                "raw": "<metadata><vectorcraft:recipe xmlns:vectorcraft=\"urn:vectorcraft:editing\" for=\"oa1a1a1a1\" hash=\"d251929d71c3caf0\" v=\"1\">eyJmb3JtYXQiOiJ2ZWN0b3JjcmFmdC1yZWNpcGUiLCJ2ZXJzaW9uIjoxLCJub2RlIjp7ImlkIjoyLCJhcHBlYXJhbmNlIjp7Iml0ZW1zIjpbeyJraW5kIjoiZmlsbCIsInBhaW50Ijp7InR5cGUiOiJzb2xpZCIsImNvbG9yIjp7Im1vZGVsIjoicmdiIiwiciI6MS4wLCJnIjowLjAsImIiOjAuMH19fSx7ImtpbmQiOiJzdHJva2UiLCJwYWludCI6eyJ0eXBlIjoic29saWQiLCJjb2xvciI6eyJtb2RlbCI6InJnYiIsInIiOjAuMCwiZyI6MC4wLCJiIjowLjB9fSwid2lkdGgiOjIuMCwibWl0ZXJfbGltaXQiOjQuMCwiZW5kX2Fycm93IjoiVHJpYW5nbGUifV19LCJraW5kIjp7InR5cGUiOiJwYXRoIiwicGF0aCI6eyJzdWJwYXRocyI6W3siYW5jaG9ycyI6W3sicCI6WzEwMC4wLDEwMC4wXX0seyJwIjpbMjAwLjAsMTAwLjBdfSx7InAiOlsyMDAuMCwxNTAuMF19LHsicCI6WzEwMC4wLDE1MC4wXX1dLCJjbG9zZWQiOnRydWV9XX19fX0=</vectorcraft:recipe></metadata>"
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -301,8 +413,41 @@
       "argomenti": {
         "dashOffset": 3
       },
+      "dopo": "contorno-spostato-dopo.svg",
       "atteso": {
-        "rifiuto": "unsupported"
+        "ops": [
+          {
+            "op": "set",
+            "id": "oe1e1e1e1",
+            "attrs": {
+              "stroke-dashoffset": "3"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "stroke.set",
+      "disegno": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:fub=\"https://fubeo.github.io/ns/scene/1\" fub:version=\"1\" viewBox=\"0 0 400 300\" width=\"400\" height=\"300\">\n  <rect id=\"fub-paper\" fub:role=\"paper\" x=\"0\" y=\"0\" width=\"400\" height=\"300\" fill=\"#ffffff\"/>\n  <g id=\"l1a2b3c4d\" fub:layer=\"Livello 1\">\n    <rect id=\"oa1a1a1a1\" x=\"100\" y=\"100\" width=\"100\" height=\"50\" fill=\"#ff0000\" stroke=\"#000000\" stroke-width=\"2\"/>\n    <ellipse id=\"oe1e1e1e1\" cx=\"250\" cy=\"150\" rx=\"40\" ry=\"30\" fill=\"#0000ff\" stroke=\"#000000\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-dasharray=\"8 4\" stroke-dashoffset=\"-2\" stroke-miterlimit=\"10\"/>\n    <text id=\"ot1t1t1t1\" x=\"40\" y=\"250\" fill=\"#000000\" font-family=\"Inter, sans-serif\" font-size=\"20\">\n      <tspan x=\"40\" dy=\"0\">Ciao</tspan>\n    </text>\n    <rect id=\"ob1b1b1b1\" x=\"300\" y=\"40\" width=\"50\" height=\"50\" fill=\"#00ff00\" stroke=\"#000000\" stroke-width=\"2\" fub:locked=\"true\"/>\n  </g>\n</svg>\n",
+      "selezione": [
+        "oe1e1e1e1"
+      ],
+      "argomenti": {
+        "miterLimit": 4,
+        "dashOffset": 0
+      },
+      "dopo": "contorno-di-svg-dopo.svg",
+      "atteso": {
+        "ops": [
+          {
+            "op": "set",
+            "id": "oe1e1e1e1",
+            "attrs": {
+              "stroke-miterlimit": null,
+              "stroke-dashoffset": null
+            }
+          }
+        ]
       }
     },
     {
@@ -1197,7 +1342,8 @@
                 "id": "oa1a1a1a1",
                 "attrs": {
                         "stroke": "#000000",
-                        "stroke-width": "1"
+                        "stroke-width": "1",
+                        "stroke-miterlimit": "10"
                 }
         }
 ] },
@@ -1604,7 +1750,8 @@
             "id": "op7a7a7a7",
             "attrs": {
               "stroke": "#000000",
-              "stroke-width": "3"
+              "stroke-width": "3",
+              "stroke-miterlimit": "10"
             }
           }
         ]

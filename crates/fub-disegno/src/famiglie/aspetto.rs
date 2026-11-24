@@ -9,10 +9,12 @@
 //! sfumatura degli oggetti scelti come `paint.editGradient`, in un passo: ne prende le regole dalla
 //! famiglia `colore`, che le ha (spento, rifiuto, i testi saltati, ciò che la scena non scrive).
 //!
-//! **Il contorno.** Del pannello Contorno del motore il file dice lo spessore, gli estremi, gli angoli e
-//! il tratteggio semplice (`stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`). Il
-//! limite dell'angolo, l'allineamento dentro o fuori, lo spostamento del tratteggio e il tratteggio
-//! adattato agli angoli, le frecce del motore e i profili di spessore non hanno un attributo nella
+//! **Il contorno.** Del pannello Contorno del motore il file dice lo spessore, gli estremi, gli angoli,
+//! il loro limite e il tratteggio con il suo spostamento (`stroke-width`, `stroke-linecap`,
+//! `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset`). L'allineamento
+//! dentro o fuori, il tratteggio adattato agli angoli e le frecce del motore non hanno un attributo:
+//! l'oggetto si scrive come lo esporta VectorCraft (un ritaglio, una maschera, tracciati pieni) con la
+//! sua ricetta (`docs/reference/scene-format.md`). I profili di spessore aspettano la loro forma nella
 //! scena: chiederli è `unsupported`, e niente cambia. Un testo non ha contorno (come per il Colore): con
 //! soli testi scelti il comando è spento, e in una selezione mista il contorno va alle altre forme.
 
@@ -33,6 +35,15 @@ const TRASPARENZA: &str = "transparency.set";
 
 /// Il contorno: spessore, estremi, angoli, tratteggio.
 pub(crate) const CONTORNO: &str = "stroke.set";
+
+/// Le opzioni in più del pannello Contorno: la scala delle frecce e lo scambio delle due punte. Ha le
+/// regole del contorno (spento, rifiuti, testi saltati).
+const CONTORNO_AVANZATO: &str = "stroke.setAdvanced";
+
+/// `stroke.set` o `stroke.setAdvanced`.
+fn del_contorno(id: &str) -> bool {
+    id == CONTORNO || id == CONTORNO_AVANZATO
+}
 
 /// Crea la maschera di opacità (K6 T15, giro maschere): con due oggetti o più, il più alto fa da
 /// maschera degli altri, che vanno in un gruppo con `mask`.
@@ -64,10 +75,6 @@ type Colore = super::colore::Stato;
 fn come_sfumatura(id: &str) -> Option<&'static str> {
     (id == APPLICA_PRESET).then_some(SFUMATURE[0])
 }
-
-/// Il limite dell'angolo di SVG (4), quello che il motore legge da un file senza `stroke-miterlimit`:
-/// la scena non scrive l'attributo, quindi non se ne chiede un altro.
-const LIMITE_DELL_ANGOLO: f64 = 4.0;
 
 /// Lo stato della famiglia: non tiene niente.
 pub(crate) struct Stato;
@@ -150,7 +157,7 @@ impl StatoFamiglia for Stato {
         if matches!(id, RIDUCI | AGGIUNGI_RIEMPIMENTO | AGGIUNGI_CONTORNO) {
             return spento_oggetti(copia, selezione);
         }
-        if id != TRASPARENZA && id != CONTORNO {
+        if id != TRASPARENZA && !del_contorno(id) {
             return None;
         }
         if selezione.is_empty() {
@@ -164,7 +171,7 @@ impl StatoFamiglia for Stato {
             Err(DrawingRefusal::Locked) => return Some(DrawingDisabledReason::ReadOnly),
             Err(_) => return Some(DrawingDisabledReason::Unmapped),
         };
-        if id == CONTORNO {
+        if del_contorno(id) {
             if sceglie_inchiostro(copia, selezione) {
                 return Some(DrawingDisabledReason::FubInk);
             }
@@ -196,7 +203,7 @@ impl StatoFamiglia for Stato {
                 _ => Some(DrawingRefusal::Empty),
             };
         }
-        if id != CONTORNO {
+        if !del_contorno(id) {
             return None;
         }
         if sceglie_inchiostro(copia, selezione) {
@@ -223,6 +230,12 @@ impl StatoFamiglia for Stato {
             let c = |chiave: &str| valore.get(chiave).and_then(Value::as_bool);
             return (c("clip") == Some(false) || c("invert") == Some(true)).then_some(DrawingRefusal::Unsupported);
         }
+        if id == CONTORNO_AVANZATO {
+            // Il profilo rovesciato aspetta i profili nella scena, come `stroke.set`; il pennello non
+            // ha una forma nel file.
+            let c = |chiave: &str| valore.get(chiave).is_some();
+            return (c("flipProfile") || c("brush") || fuori_dalla_scena(valore)).then_some(DrawingRefusal::Unsupported);
+        }
         (id == CONTORNO && fuori_dalla_scena(valore)).then_some(DrawingRefusal::Unsupported)
     }
 
@@ -236,7 +249,7 @@ impl StatoFamiglia for Stato {
         if let Some(sfumatura) = come_sfumatura(id) {
             return Colore::rifiuto_dopo(sfumatura, copia, dopo, scelti_dopo);
         }
-        (id == CONTORNO && inchiostro_toccato(copia, dopo)).then_some(DrawingRefusal::Unmapped)
+        (del_contorno(id) && inchiostro_toccato(copia, dopo)).then_some(DrawingRefusal::Unmapped)
     }
 
     /// In una selezione con testi e forme il contorno va alle forme, una alla volta nella stessa
@@ -245,7 +258,7 @@ impl StatoFamiglia for Stato {
         if let Some(sfumatura) = come_sfumatura(id) {
             return Colore::uno_alla_volta(sfumatura, copia, selezione);
         }
-        if id != CONTORNO {
+        if !del_contorno(id) {
             return None;
         }
         let scelti = nodi_scelti(copia, selezione).ok()?;
@@ -264,20 +277,11 @@ pub(super) fn testo(copia: &Copia, n: NodeId) -> bool {
         .is_some_and(|nodo| matches!(nodo.kind, NodeKind::Text(_)))
 }
 
-/// Gli argomenti di `stroke.set` chiedono qualcosa che la scena non scrive: un limite dell'angolo
-/// diverso da quello di SVG, un allineamento dentro o fuori, un tratteggio spostato o adattato agli
-/// angoli, una freccia del motore (le punte di Fub sono un'altra cosa, `docs/product/drawing-tips.md`),
-/// un profilo di spessore, un tratto dell'aspetto che non è quello in cima.
+/// Gli argomenti di `stroke.set` chiedono qualcosa che il file non sa ancora scrivere: un profilo di
+/// spessore, un tratto dell'aspetto che non è quello in cima.
 fn fuori_dalla_scena(valore: &Value) -> bool {
     let c = |chiave: &str| valore.get(chiave).filter(|v| !v.is_null());
-    c("miterLimit").is_some_and(|v| v.as_f64() != Some(LIMITE_DELL_ANGOLO))
-        || c("align").is_some_and(|v| v.as_str() != Some("center"))
-        || c("dashOffset").is_some_and(|v| v.as_f64() != Some(0.0))
-        || c("alignDashes").is_some_and(|v| v.as_bool() != Some(false))
-        || c("startArrow").is_some()
-        || c("endArrow").is_some()
-        || c("arrowAlign").is_some()
-        || c("profile").is_some_and(|v| v.as_str() != Some("uniform"))
+    c("profile").is_some_and(|v| v.as_str() != Some("uniform"))
         || c("item").is_some()
         || c("target").is_some_and(|v| v.as_str() != Some("object"))
 }

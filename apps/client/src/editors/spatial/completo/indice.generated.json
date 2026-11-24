@@ -5155,6 +5155,22 @@
     },
     {
       "fonte": "motore",
+      "id": "stroke.setAdvanced",
+      "chiamata": {
+        "comando": "disegno.stroke.setAdvanced"
+      },
+      "etichetta": {
+        "it": "Opzioni tratto",
+        "en": "Stroke Options"
+      },
+      "posto": "ispettore/design/contorno",
+      "famiglia": "aspetto",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "swatch.addUsedColors",
       "chiamata": {
         "comando": "disegno.swatch.addUsedColors"
@@ -5802,6 +5818,22 @@
       "etichetta": {
         "it": "Carattere",
         "en": "Character"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "testo",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "text.setText",
+      "chiamata": {
+        "comando": "disegno.text.setText"
+      },
+      "etichetta": {
+        "it": "Imposta testo",
+        "en": "Set Text"
       },
       "posto": "ispettore/design",
       "famiglia": "testo",
