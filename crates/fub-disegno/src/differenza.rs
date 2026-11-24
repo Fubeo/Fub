@@ -477,11 +477,14 @@ impl Lavoro<'_> {
     /// I tracciati composti fatti o sciolti dal gesto ([`Lavoro::liberati`],
     /// [`Lavoro::assorbiti`]).
     fn composti(&mut self, prima: &Posti<'_>, poi: &Posti<'_>) {
-        // Un tracciato composto o una forma composta (un gruppo segnato, che il
-        // file tiene come un solo elemento con la ricetta).
+        // Un tracciato composto, una forma composta (un gruppo segnato) o una
+        // fusione: il file li tiene come un solo elemento con la ricetta.
         let composto = |n: Option<&crate::mappa::Posto<'_>>| {
             n.is_some_and(|p| {
-                matches!(p.nodo.kind, NodeKind::Compound { .. }) || p.nodo.is_compound_shape()
+                matches!(
+                    p.nodo.kind,
+                    NodeKind::Compound { .. } | NodeKind::Blend { .. }
+                ) || p.nodo.is_compound_shape()
             })
         };
         for (id, dopo) in &poi.nodi {
@@ -495,10 +498,19 @@ impl Lavoro<'_> {
             let nuovo_genitore = dopo.genitore.filter(|g| !prima.nodi.contains_key(g));
             // Le sorgenti di un gruppo del Sagomatore nuovo sono nella sua
             // ricetta, anche quelle che venivano da un gruppo di prima (che
-            // nel file non erano elementi).
+            // nel file non erano elementi). Un elemento del file che va fra
+            // le sorgenti di un gruppo di prima (Unisci della Pittura
+            // dinamica) entra nella ricetta del gruppo, riscritto.
             let nel_sagomatore =
-                in_un_sagomatore(nuovo_genitore, poi, |g| !prima.nodi.contains_key(&g));
-            if nel_sagomatore || (di_fub && composto(nuovo_genitore.and_then(|g| poi.nodi.get(&g))))
+                in_un_sagomatore(nuovo_genitore, poi, |g| !prima.nodi.contains_key(&g))
+                    || (di_fub && fra_le_sorgenti_vive(dopo.genitore, poi));
+            // Anche i pezzi di un composto di prima che passano in uno nuovo
+            // (una fusione che prende altre chiavi: le sue stanno nella
+            // ricetta di quella nuova).
+            let da_un_composto = composto(p.genitore.and_then(|g| prima.nodi.get(&g)));
+            if nel_sagomatore
+                || ((di_fub || da_un_composto)
+                    && composto(nuovo_genitore.and_then(|g| poi.nodi.get(&g))))
             {
                 self.assorbiti.insert(*id);
             } else if !di_fub
@@ -2381,12 +2393,25 @@ fn in_un_sagomatore(
         let Some(p) = posti.nodi.get(&g) else {
             return false;
         };
-        if p.nodo.extras().shaper.is_some() {
+        if p.nodo.extras().shaper.is_some() || vectorcraft_tools::builder::is_live_paint(p.nodo) {
             return true;
         }
         genitore = p.genitore;
     }
     false
+}
+
+/// Vero se `genitore` è il gruppo delle sorgenti di un gruppo della Pittura
+/// dinamica: un elemento che ci finisce (Unisci) non è più un elemento del
+/// file, ma una sorgente nella ricetta del gruppo.
+fn fra_le_sorgenti_vive(genitore: Option<NodeId>, posti: &Posti<'_>) -> bool {
+    use vectorcraft_tools::builder::{is_live_paint, SOURCES_NAME};
+    genitore
+        .and_then(|g| posti.nodi.get(&g))
+        .filter(|p| p.nodo.name.as_deref() == Some(SOURCES_NAME))
+        .and_then(|p| p.genitore)
+        .and_then(|g| posti.nodi.get(&g))
+        .is_some_and(|p| is_live_paint(p.nodo))
 }
 
 /// Come [`ha_pezzi_di_prima`], senza i pezzi assorbiti in un composto nuovo

@@ -82,6 +82,68 @@ composte o gruppi di tracciati: un'immagine o un testo non entrano, e un oggetto
 bloccato spegne il gesto. Le regioni che il motore calcola si mostrano come aree
 evidenziate mentre si trascina.
 
+La Pittura dinamica funziona come in VectorCraft. Nella stessa casella del
+Generatore forme ci sono due strumenti:
+- il Secchiello pittura dinamica (`livePaintBucket`) colora col riempimento
+  di Fub la faccia sotto il clic; sui tracciati scelti li fa prima diventare
+  un gruppo vivo. Alt prende il colore della faccia; i bordi si colorano con
+  l'opzione dello strumento per i contorni (`paintStrokes`);
+- la Selezione pittura dinamica (`livePaintSelection`) sceglie una faccia con
+  un clic (Maiusc la aggiunge) e quelle toccate con un trascinamento. Una
+  faccia scelta si colora dal pannello del colore. I bordi non si scelgono
+  ancora come oggetti del file.
+
+Il menu Oggetto offre «Crea», «Unisci», «Rilascia», «Espandi» e «Opzioni
+spazi vuoti». La finestra delle opzioni parte da quelle del gruppo scelto:
+rileva gli spazi, fin dove il colore si ferma (spazi piccoli 3 pt, medi 6,
+grandi 12, o i punti scritti fino a 72), il colore che li mostra e «Chiudi gli
+spazi con tracciati», che aggiunge una linea senza colore su ogni spazio. Il
+gruppo vivo va nel file con la ricetta, opzioni comprese: riaperto, si dipinge
+ancora; un altro programma vede le facce e i bordi come forme normali.
+Visualizza › «Mostra spazi vuoti pittura dinamica», spenta all'inizio, disegna
+sul foglio gli spazi dei gruppi scelti nel colore d'anteprima di ciascun
+gruppo, finché i bordi sono visibili; la scelta resta fra una sessione e
+l'altra e non va nel file.
+
+La Trama sfumatura funziona come in VectorCraft. Lo strumento (`mesh`) sta
+nella casella della Sfumatura:
+- un clic su un oggetto ne fa una trama 4 × 4 col suo colore;
+- un clic su una trama aggiunge una linea che passa per quel punto;
+- un trascinamento sposta un punto o una maniglia;
+- un clic su un punto lo sceglie; Maiusc lo aggiunge agli altri, o lo toglie
+  se era già scelto. I punti scelti si trascinano insieme.
+Il colore del pannello e la trasparenza vanno solo sui punti scelti. Se non ce
+n'è nessuno, il colore va a tutto l'oggetto e i punti tengono il loro. Uno
+strumento diverso dimentica i punti scelti.
+
+Il menu Oggetto offre «Crea trama sfumatura…» ed «Espandi trama sfumatura».
+La finestra chiede righe e colonne (da 1 a 50), l'aspetto (piatto, al centro,
+al bordo) e l'evidenziazione (da 0 a 100 %). Espandi è spento se fra gli
+oggetti scelti non c'è una trama, e la trasforma in un gruppo di pezzi a tinta
+piatta. La trama va nel file con la ricetta: riaperta, si modifica ancora. Un
+altro programma vede pezzi a tinta piatta, e dove i colori dei punti cambiano
+la sfumatura si approssima con tanti piccoli pezzi.
+
+La Fusione funziona come in VectorCraft. Lo strumento (`blend`) sta nella
+casella del Generatore forme:
+- un clic su un oggetto lo sceglie come primo; un clic su un altro fa la
+  fusione fra i due;
+- con una fusione scelta, un clic su un altro oggetto lo aggiunge in fondo
+  alla stessa fusione;
+- Alt-clic o doppio clic aprono le Opzioni fusione.
+
+Il menu Oggetto › Fusione offre Crea (almeno due oggetti scelti), Rilascia,
+Espandi, Sostituisci dorsale (una fusione e un tracciato), Inverti dorsale,
+Inverti davanti/dietro e i comandi sui punti della dorsale. Sono spenti, con
+la frase che dice perché, se fra gli oggetti scelti non c'è una fusione. La
+finestra «Opzioni fusione…» chiede la spaziatura (colore uniforme, passi da 1
+a 1000, distanza in punti), l'orientamento (alla pagina o al tracciato),
+l'andamento, la rampa (da 0 a 100 %) e lo spostamento del colore (da −100 a
+100). Parte dalle opzioni della fusione scelta; senza una fusione scelta
+cambia come nascono le fusioni nuove, e allora l'andamento e il colore restano
+fuori. La fusione va nel file con la ricetta: riaperta, si modifica ancora. Un
+altro programma vede gli oggetti chiave e i passi come forme normali.
+
 La sezione «Allinea», nella scheda Design dell'ispettore, offre gli allineamenti
 e le distribuzioni del motore. Alla selezione servono due oggetti; con «alla
 tavola» ne basta uno per allineare. Un pulsante spento dice perché. La famiglia

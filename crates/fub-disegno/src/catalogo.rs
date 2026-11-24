@@ -597,12 +597,23 @@ pub const NOMI: &[(&str, Tipo)] = &[
     ("concentricSkew", Tipo::Numero),
     ("radialSkew", Tipo::Numero),
     ("frame", Tipo::SiNo),
+    // Crea trama sfumatura: le colonne e l'evidenziazione (le righe sono sopra).
+    ("cols", Tipo::Numero),
+    ("highlight", Tipo::Numero),
     ("compound", Tipo::SiNo),
     // Trova e sostituisci, Trova successivo (T16): le parole da cercare.
     ("find", Tipo::Testo),
     ("replace", Tipo::Testo),
     ("matchCase", Tipo::SiNo),
     ("wholeWord", Tipo::SiNo),
+    // Le opzioni degli spazi vuoti della Pittura dinamica: rileva, chiudi coi tracciati.
+    ("detect", Tipo::SiNo),
+    ("closeGaps", Tipo::SiNo),
+    // Le Opzioni fusione: passi, distanza, rampa e spostamento del colore.
+    ("steps", Tipo::Numero),
+    ("distance", Tipo::Numero),
+    ("ramp", Tipo::Numero),
+    ("colorShift", Tipo::Numero),
 ];
 
 /// Una finestra che Fub scrive da sé, perché lo schema del motore descrive i
@@ -684,6 +695,64 @@ pub const FINESTRE_SCRITTE: &[FinestraScritta] = &[
         schema: "{object, fill, stroke}",
         predefiniti: &[("object", "true"), ("fill", "true"), ("stroke", "true")],
         limiti: &[],
+    },
+    // Opzioni spazi vuoti della Pittura dinamica, come in VectorCraft: rileva gli spazi, quanto
+    // grandi (piccoli 3 pt, medi 6, grandi 12, o i punti scritti fino a 72), il colore che li
+    // mostra e «Chiudi gli spazi con tracciati». `custom` lo traduce la famiglia `trame` nei
+    // punti; i valori di partenza veri sono quelli del gruppo scelto, che il client legge.
+    FinestraScritta {
+        id: "livePaint.gapOptions",
+        schema: "{detect, size: small|medium|large|custom, points, color, closeGaps}",
+        predefiniti: &[
+            ("detect", "false"),
+            ("size", "small"),
+            ("points", "3"),
+            ("color", "#ff4f4f"),
+            ("closeGaps", "false"),
+        ],
+        limiti: &[("points", Some(0.01), Some(72.0))],
+    },
+    // Opzioni fusione, come in VectorCraft: la spaziatura (colore uniforme, passi o
+    // distanza), i passi da 1 a 1000 (5 di serie) e la distanza in punti (10 di serie),
+    // l'orientamento (sulla pagina o sul tracciato); l'andamento, la rampa (0..100) e lo
+    // spostamento del colore (-100..100) della fusione scelta. Senza una fusione scelta
+    // valgono per le fusioni nuove, e il ponte lascia l'andamento e il colore.
+    FinestraScritta {
+        id: "object.blend.options",
+        schema: "{spacing: smooth|steps|distance, steps, distance, orientation: page|path, easingType: easeIn|easeOut|easeInOut|easeOutIn, ramp, colorShift}",
+        predefiniti: &[
+            ("spacing", "smooth"),
+            ("steps", "5"),
+            ("distance", "10"),
+            ("orientation", "page"),
+            ("easingType", "easeIn"),
+            ("ramp", "0"),
+            ("colorShift", "0"),
+        ],
+        limiti: &[
+            ("steps", Some(1.0), Some(1000.0)),
+            ("distance", Some(0.01), Some(10000.0)),
+            ("ramp", Some(0.0), Some(100.0)),
+            ("colorShift", Some(-100.0), Some(100.0)),
+        ],
+    },
+    // Crea trama sfumatura, come in VectorCraft: righe e colonne da 1 a 50 (4 di serie),
+    // l'aspetto (piatto, chiaro al centro o al bordo) e quanto è chiara la luce, da 0 a 100.
+    // `at`, `tolerance` e `ids` restano allo strumento Trama e al motore.
+    FinestraScritta {
+        id: "object.mesh.create",
+        schema: "{rows, cols, appearance: flat|center|edge, highlight}",
+        predefiniti: &[
+            ("rows", "4"),
+            ("cols", "4"),
+            ("appearance", "flat"),
+            ("highlight", "100"),
+        ],
+        limiti: &[
+            ("rows", Some(1.0), Some(50.0)),
+            ("cols", Some(1.0), Some(50.0)),
+            ("highlight", Some(0.0), Some(100.0)),
+        ],
     },
     // Pulisci (K6 T12): i tre interruttori del motore, tutti veri di serie. Il comando vale su
     // tutto il disegno, non sulla selezione: il motore non legge la selezione (`clean_up`).

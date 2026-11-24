@@ -200,7 +200,18 @@ test("la mappa del repository ha le righe dell'estrazione e la loro revisione", 
   // `snap.points`, `snap.glyphs`) alla vista del motore. Tre righe in più.
   // Il Sagomatore (`shaper`) e i suoi `shaper.scribble` e `shaper.select` diventano «fatto»: il gruppo
   // Shaper va nel file con la ricetta. Tre righe in più.
-  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 999, fub: 114, escluso: 12, fatto: 426 });
+  // La Pittura dinamica (`livePaint.*` e i suoi due strumenti) diventa «fatto»: il gruppo vivo va
+  // nel file con la ricetta, le facce hanno l'id del file. Dieci righe in più.
+  // La finestra delle Opzioni spazi vuoti (`ui.livePaintGapOptions`) diventa «fatto»: è quella di
+  // `livePaint.gapOptions`, che parte dalle opzioni del gruppo scelto. Una riga in più.
+  // Visualizza › Mostra spazi vuoti pittura dinamica (`view.livePaintGaps`) diventa «fatto»: legge
+  // gli spazi dal motore e li disegna sul foglio. Una riga in più.
+  // La trama sfumatura (`object.mesh.*`: Crea, i cinque comandi sui punti, Espandi) e lo strumento
+  // Trama sfumatura (`mesh`) diventano «fatto». Otto righe in più.
+  // La Fusione (`object.blend.*`: tredici comandi), la sua finestra (`ui.blendOptions`) e lo
+  // strumento Fusione (`blend`) diventano «fatto»: la fusione va nel file con la ricetta. Quindici
+  // righe in più.
+  assert.deepEqual(conta(mappa.righe, "stato"), { "da fare": 964, fub: 114, escluso: 12, fatto: 461 });
 });
 
 // --- un motore finto ---------------------------------------------------------------

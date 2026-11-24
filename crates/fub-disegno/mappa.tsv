@@ -61,14 +61,14 @@ motore	symbol.spray	Symbol Sprayer		simboli	F3	T22	da fare	ispettore/risorse	fam
 motore	symbol.adjust	Symbolism Tool		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Strumento Simbolismo
 motore	shapeBuilder.merge	Shape Builder		forme	F1	T13	fatto	ispettore/design	famiglia		Generatore forme
 motore	shapeBuilder.regions	Shape Builder Regions		forme	F1	T13	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Aree del Generatore forme
-motore	livePaint.make	Make	Object › Live Paint	trame	F2	T21	da fare	menu/oggetto	famiglia		Crea
-motore	livePaint.merge	Merge	Object › Live Paint	trame	F2	T21	da fare	menu/oggetto	famiglia		Fondi
-motore	livePaint.release	Release	Object › Live Paint	trame	F2	T21	da fare	menu/oggetto	famiglia		Rilascia
-motore	livePaint.expand	Expand	Object › Live Paint	trame	F2	T21	da fare	menu/oggetto	famiglia		Espandi
-motore	livePaint.gapOptions	Gap Options		trame	F2	T21	da fare	ispettore/design	famiglia		Opzioni spazi vuoti
-motore	livePaint.fill	Live Paint Bucket		trame	F2	T21	da fare	ispettore/design	famiglia		Secchiello pittura dinamica
-motore	livePaint.strokeEdge	Live Paint Bucket (Stroke)		trame	F2	T21	da fare	ispettore/design	famiglia		Secchiello pittura dinamica (traccia)
-motore	livePaint.info	Live Paint Info		trame	F2	T21	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Informazioni pittura dinamica
+motore	livePaint.make	Make	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	i tracciati scelti diventano un gruppo vivo; il gruppo va nel file con la ricetta e si riapre vivo	Crea
+motore	livePaint.merge	Merge	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	porta i tracciati scelti nel gruppo vivo scelto, che tiene il suo id	Fondi
+motore	livePaint.release	Release	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	rende i tracciati di partenza e toglie la ricetta	Rilascia
+motore	livePaint.expand	Expand	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	lascia un gruppo semplice coi pezzi dipinti	Espandi
+motore	livePaint.gapOptions	Gap Options		trame	F2	T21	fatto	menu/oggetto	famiglia	finestra, che parte dalle opzioni del gruppo scelto; le opzioni restano nel file con la ricetta; la finestra è anche «ui.livePaintGapOptions»	Opzioni spazi vuoti
+motore	livePaint.fill	Live Paint Bucket		trame	F2	T21	fatto	interno	famiglia	lo usa il Secchiello: colora la faccia sotto il punto (fa vivi i tracciati scelti se serve)	Secchiello pittura dinamica
+motore	livePaint.strokeEdge	Live Paint Bucket (Stroke)		trame	F2	T21	fatto	interno	famiglia	lo usa il Secchiello: colora il bordo vicino al punto	Secchiello pittura dinamica (traccia)
+motore	livePaint.info	Live Paint Info		trame	F2	T21	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Informazioni pittura dinamica
 motore	imageTrace.make	Make	Object › Image Trace	immagini	F3	T20	da fare	menu/oggetto	famiglia		Crea
 motore	imageTrace.makeAndExpand	Make and Expand	Object › Image Trace	immagini	F3	T20	da fare	menu/oggetto	famiglia		Crea ed espandi
 motore	imageTrace.release	Release	Object › Image Trace	immagini	F3	T20	da fare	menu/oggetto	famiglia		Rilascia
@@ -816,19 +816,19 @@ motore	graph.setType	Type…	Object › Graph	grafici	F4	T25	da fare	menu/oggett
 motore	graph.design	Design…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Design…
 motore	graph.column	Column…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Colonna…
 motore	graph.marker	Marker…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Indicatore…
-motore	object.blend.make	Make	Object › Blend	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Crea
-motore	object.blend.release	Release	Object › Blend	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Rilascia
-motore	object.blend.options	Blend Options…	Object › Blend	dinamici	F2	T21	da fare	menu/oggetto	famiglia	finestra	Opzioni fusione…
-motore	object.blend.expand	Expand	Object › Blend	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Espandi
-motore	object.blend.replaceSpine	Replace Spine	Object › Blend	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Sostituisci dorsale
-motore	object.blend.reverseSpine	Reverse Spine	Object › Blend	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Inverti dorsale
-motore	object.blend.info	Blend Info		dinamici	F2	T21	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Informazioni fusione
-motore	object.blend.spine.moveAnchor	Move Spine Point		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Sposta punto dorsale
-motore	object.blend.spine.convertAnchor	Convert Anchor Point		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Converti punto di ancoraggio
-motore	object.blend.spine.reshapeSegment	Reshape Spine Segment		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Rimodella segmento della dorsale
-motore	object.blend.spine.addAnchor	Add Spine Point		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Aggiungi punto alla dorsale
-motore	object.blend.spine.removeAnchor	Delete Spine Point		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Elimina punto della dorsale
-motore	object.blend.reverseFrontToBack	Reverse Front to Back	Object › Blend	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Inverti davanti/dietro
+motore	object.blend.make	Make	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	gli oggetti scelti (o `ids`) diventano una fusione viva; passi, distanza o colore uniforme, e i punti da cui parte; il file la tiene con la ricetta	Crea
+motore	object.blend.release	Release	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	tornano gli oggetti chiave, la dorsale resta come tracciato senza colore	Rilascia
+motore	object.blend.options	Blend Options…	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	la finestra parte dalle opzioni della fusione scelta, o da quelle delle fusioni nuove	Opzioni fusione…
+motore	object.blend.expand	Expand	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	la fusione diventa un gruppo delle chiavi e dei passi	Espandi
+motore	object.blend.replaceSpine	Replace Spine	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	il tracciato scelto diventa la dorsale della fusione scelta	Sostituisci dorsale
+motore	object.blend.reverseSpine	Reverse Spine	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	le chiavi invertono l'ordine lungo la dorsale	Inverti dorsale
+motore	object.blend.info	Blend Info		dinamici	F2	T21	fatto	interno	famiglia	le opzioni della fusione scelta, con gli id del file	Informazioni fusione
+motore	object.blend.spine.moveAnchor	Move Spine Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	sposta un punto della dorsale (o una maniglia); la chiave sopra segue	Sposta punto dorsale
+motore	object.blend.spine.convertAnchor	Convert Anchor Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	punto della dorsale liscio o d'angolo	Converti punto di ancoraggio
+motore	object.blend.spine.reshapeSegment	Reshape Spine Segment		dinamici	F2	T21	fatto	menu/oggetto	famiglia	piega un tratto della dorsale	Rimodella segmento della dorsale
+motore	object.blend.spine.addAnchor	Add Spine Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	aggiunge un punto alla dorsale	Aggiungi punto alla dorsale
+motore	object.blend.spine.removeAnchor	Delete Spine Point		dinamici	F2	T21	fatto	menu/oggetto	famiglia	toglie un punto della dorsale senza chiave	Elimina punto della dorsale
+motore	object.blend.reverseFrontToBack	Reverse Front to Back	Object › Blend	dinamici	F2	T21	fatto	menu/oggetto	famiglia	inverte l'ordine di sovrapposizione	Inverti davanti/dietro
 motore	object.envelope.makeWithWarp	Make with Warp…	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia	finestra	Crea con alterazione…
 motore	object.envelope.makeWithMesh	Make with Mesh…	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia	finestra	Crea con trama…
 motore	object.envelope.makeWithTopObject	Make with Top Object	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Crea con oggetto superiore
@@ -840,13 +840,13 @@ motore	object.envelope.options	Envelope Options…	Object › Envelope Distort	d
 motore	object.envelope.expand	Expand	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Espandi
 motore	object.envelope.editContents	Edit Contents	Object › Envelope Distort	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Modifica contenuto
 motore	object.envelope.setMeshPoint	Move Envelope Mesh Point		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Sposta punto trama involucro
-motore	object.mesh.create	Create Gradient Mesh…	Object	trame	F2	T21	da fare	menu/oggetto	famiglia	finestra	Crea trama sfumatura…
-motore	object.mesh.setPointColor	Set Mesh Point Color		trame	F2	T21	da fare	ispettore/design	famiglia		Imposta colore punto trama
-motore	object.mesh.movePoint	Move Mesh Point		trame	F2	T21	da fare	ispettore/design	famiglia		Sposta punto trama
-motore	object.mesh.movePoints	Move Mesh Points		trame	F2	T21	da fare	ispettore/design	famiglia		Sposta punti trama
-motore	object.mesh.addLine	Add Mesh Line		trame	F2	T21	da fare	ispettore/design	famiglia		Aggiungi linea trama
-motore	object.mesh.deletePoint	Delete Mesh Point		trame	F2	T21	da fare	ispettore/design	famiglia		Elimina punto trama
-motore	object.mesh.expand	Expand Gradient Mesh	Object	trame	F2	T21	da fare	menu/oggetto	famiglia		Espandi trama sfumatura
+motore	object.mesh.create	Create Gradient Mesh…	Object	trame	F2	T21	fatto	menu/oggetto	famiglia	la finestra chiede righe, colonne, aspetto e luce; un tracciato pieno, una sfumatura o un'immagine incorporata diventano trama; il file la tiene con la ricetta e la disegna a tasselli	Crea trama sfumatura…
+motore	object.mesh.setPointColor	Set Mesh Point Color		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Imposta colore punto trama
+motore	object.mesh.movePoint	Move Mesh Point		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Sposta punto trama
+motore	object.mesh.movePoints	Move Mesh Points		trame	F2	T21	fatto	ispettore/design	famiglia	id e items[].id tradotti dalla famiglia trame	Sposta punti trama
+motore	object.mesh.addLine	Add Mesh Line		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Aggiungi linea trama
+motore	object.mesh.deletePoint	Delete Mesh Point		trame	F2	T21	fatto	ispettore/design	famiglia	id della trama (o la prima scelta) tradotto dalla famiglia trame	Elimina punto trama
+motore	object.mesh.expand	Expand Gradient Mesh	Object	trame	F2	T21	fatto	menu/oggetto	famiglia	senza una trama scelta il comando è spento con la frase di VectorCraft	Espandi trama sfumatura
 motore	object.transform	Transform		trasforma	F1	T13	fatto	ispettore/design	famiglia		Trasforma
 motore	object.move	Move…	Object › Transform	trasforma	F1	T13	fatto	menu/oggetto/trasforma	famiglia	finestra	Sposta…
 motore	object.rotate	Rotate…	Object › Transform	trasforma	F1	T13	fatto	menu/oggetto/trasforma	famiglia	finestra	Ruota…
@@ -995,7 +995,7 @@ interfaccia	view.preciseCursors	Use Precise Cursors		vista	F1	T11	fatto	menu/vis
 interfaccia	imageTrace.preview	Image Trace Preview		immagini	F3	T20	da fare	ispettore/design	famiglia		Anteprima di Ricalco immagine
 interfaccia	view.textThreads	Hide Text Threads		testo	F2	T16	da fare	menu/visualizza	famiglia		Nascondi concatenamenti testo
 interfaccia	view.gradientAnnotator	Hide Gradient Annotator		aspetto	F1	T15	da fare	menu/visualizza	famiglia	l'annotatore si vede con lo strumento Sfumatura (T15 giro 6); nasconderlo vuole una scelta che il gesto porti al ponte degli strumenti, che non c'è ancora	Nascondi annotatore sfumatura
-interfaccia	view.livePaintGaps	Show Live Paint Gaps		trame	F2	T21	da fare	menu/visualizza	famiglia		Mostra spazi vuoti pittura dinamica
+interfaccia	view.livePaintGaps	Show Live Paint Gaps		trame	F2	T21	fatto	menu/visualizza	famiglia	voce che si scambia, spenta all'inizio; coi bordi visibili legge livePaint.info dei gruppi scelti e disegna i loro spazi nel colore d'anteprima del gruppo	Mostra spazi vuoti pittura dinamica
 interfaccia	type.hiddenCharacters	Show Hidden Characters		testo	F2	T16	da fare	menu/testo	famiglia		Mostra caratteri nascosti
 interfaccia	type.alignLeft	Align left		testo	F2	T16	da fare	menu/testo	famiglia		Allinea a sinistra
 interfaccia	type.alignCenter	Align center		testo	F2	T16	da fare	menu/testo	famiglia		Allinea al centro
@@ -1275,8 +1275,8 @@ interfaccia	ui.perspectiveUserPreset3.2	Three Point Perspective Preset 2		prospe
 interfaccia	ui.perspectiveUserPreset3.3	Three Point Perspective Preset 3		prospettiva	F4	T25	da fare	finestra	famiglia	voce numerata: una sola voce che elenca, non ui.perspectiveUserPresetN	Preset prospettiva a tre punti 3
 interfaccia	ui.perspectiveUserPreset3.4	Three Point Perspective Preset 4		prospettiva	F4	T25	da fare	finestra	famiglia	voce numerata: una sola voce che elenca, non ui.perspectiveUserPresetN	Preset prospettiva a tre punti 4
 interfaccia	ui.perspectiveUserPreset3.5	Three Point Perspective Preset 5		prospettiva	F4	T25	da fare	finestra	famiglia	voce numerata: una sola voce che elenca, non ui.perspectiveUserPresetN	Preset prospettiva a tre punti 5
-interfaccia	ui.blendOptions	Blend Options…		dinamici	F2	T21	da fare	finestra	famiglia		Opzioni fusione…
-interfaccia	ui.livePaintGapOptions	Gap Options…		trame	F2	T21	da fare	finestra	famiglia		Opzioni spazi vuoti…
+interfaccia	ui.blendOptions	Blend Options…		dinamici	F2	T21	fatto	finestra	famiglia	la stessa finestra di object.blend.options: parte dalla fusione scelta, o senza da come nascono le nuove (allora l'andamento e il colore restano fuori)	Opzioni fusione…
+interfaccia	ui.livePaintGapOptions	Gap Options…		trame	F2	T21	fatto	finestra	famiglia	la stessa finestra di livePaint.gapOptions: «custom» diventa i punti scritti	Opzioni spazi vuoti…
 interfaccia	ui.perspectivePlane	Perspective Plane Options…		prospettiva	F4	T25	da fare	finestra	famiglia		Opzioni piano prospettico…
 strumento	selection	Selection Tool		nucleo	F1	T11	fatto	colonna/scegli	nucleo	riquadro «selection»	Strumento Selezione
 strumento	directSelection	Direct Selection Tool		nucleo	F1	T11	fatto	colonna/scegli	nucleo	riquadro «directSelection»	Strumento Selezione diretta
@@ -1335,15 +1335,15 @@ strumento	wrinkle	Wrinkle Tool		pennelli	F2	T17	fatto	colonna/disegna	famiglia	r
 strumento	freeTransform	Free Transform Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «freeTransform»	Strumento Trasformazione libera
 strumento	puppetWarp	Puppet Warp Tool		trasforma	F1	T13	fatto	colonna/trasforma	famiglia	riquadro «freeTransform»	Strumento Alterazione marionetta
 strumento	shapeBuilder	Shape Builder Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquadro «shapeBuilder»	Strumento Generatore forme
-strumento	livePaintBucket	Live Paint Bucket		trame	F2	T21	da fare	colonna/colore	famiglia	riquadro «shapeBuilder»	Secchiello pittura dinamica
-strumento	livePaintSelection	Live Paint Selection Tool		trame	F2	T21	da fare	colonna/colore	famiglia	riquadro «shapeBuilder»	Strumento Selezione pittura dinamica
+strumento	livePaintBucket	Live Paint Bucket		trame	F2	T21	fatto	colonna/colore	famiglia	riquadro «shapeBuilder»; clic colora la faccia col riempimento di Fub (fa vivi i tracciati scelti), i bordi con «paintStrokes», Alt prende il colore	Secchiello pittura dinamica
+strumento	livePaintSelection	Live Paint Selection Tool		trame	F2	T21	fatto	colonna/colore	famiglia	riquadro «shapeBuilder»; clic sceglie una faccia (Maiusc aggiunge), trascinato sceglie quelle toccate; le facce hanno l'id del file e il pannello colore le riempie; i bordi scritti con stroke-miterlimit restano estranei alla scena e non si scelgono	Strumento Selezione pittura dinamica
 strumento	perspectiveGrid	Perspective Grid Tool		prospettiva	F4	T25	da fare	colonna/prospettiva	famiglia	riquadro «perspectiveGrid»	Strumento Griglia prospettica
 strumento	perspectiveSelection	Perspective Selection Tool		prospettiva	F4	T25	da fare	colonna/prospettiva	famiglia	riquadro «perspectiveGrid»	Strumento Selezione prospettica
-strumento	mesh	Mesh Tool		trame	F2	T21	da fare	colonna/colore	famiglia	riquadro «mesh»	Strumento Trama
+strumento	mesh	Mesh Tool		trame	F2	T21	fatto	colonna/colore	famiglia	clic dentro un oggetto pieno fa la trama, poi aggiunge linee; clic sceglie i punti (Maiusc ne aggiunge), trascinare li sposta, Alt-clic toglie le linee; il colore pieno e la trasparenza vanno ai punti scelti, che il ponte tiene fra un gesto e un comando	Strumento Trama
 strumento	gradient	Gradient Tool		colore	F1	T14	fatto	colonna/colore	famiglia	riquadro «gradient»; trascinare sull'oggetto scelto ne mette l'inizio e la fine della sfumatura, con l'annotatore del motore (barra, maniglie, un campione per punto) mentre si trascina; il rilascio è un passo di Annulla	Strumento Sfumatura
 strumento	eyedropper	Eyedropper Tool		colore	F1	T14	fatto	colonna/colore	famiglia	riquadro «eyedropper»	Strumento Contagocce
 strumento	measure	Measure Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «eyedropper»; trascinato misura distanza, angolo, dX e dY; la misura resta sul foglio fino alla misura dopo (la tiene il client: la sessione rimette lo strumento a capo dopo il commit); Esc a metà riporta quella di prima	Strumento Misura
-strumento	blend	Blend Tool		dinamici	F2	T21	da fare	colonna/oggetti	famiglia	riquadro «blend»	Strumento Fusione
+strumento	blend	Blend Tool		dinamici	F2	T21	fatto	colonna/oggetti	famiglia	riquadro «blend»; due clic su due oggetti fanno una fusione; un clic su un altro oggetto con la fusione scelta la allunga; Alt-clic o doppio clic aprono le Opzioni fusione	Strumento Fusione
 strumento	objectsOnPath	Objects on Path Tool		dinamici	F2	T21	da fare	colonna/oggetti	famiglia	riquadro «blend»	Strumento Oggetti su tracciato
 strumento	dimension	Dimension Tool		tavole	F2	T19	da fare	colonna/misura	famiglia	riquadro «dimension»	Strumento Quota
 strumento	symbolSprayer	Symbol Sprayer Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Spruzzo simboli
