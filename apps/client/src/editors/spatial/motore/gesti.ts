@@ -131,6 +131,11 @@ export interface MotoreAperto extends MotoreDelDisegno {
 /// Ciò che `motoreDa` tiene: la sessione, l'apertura in corso, il perché
 /// manca, o il disegno finito (chiuso da chi l'ha aperto, o dalla
 /// `DocumentSession` che non c'è più).
+/// I tasti che vanno a uno strumento del motore fuori da un gesto: Invio ed Esc
+/// chiudono il tracciato aperto, e tutti vanno allo strumento che li prende
+/// (`DrawingToolState.claims_keys`).
+export type TastoDelloStrumento = "Enter" | "Escape" | "Delete" | "Backspace";
+
 type StatoMotore = SessioneMotore | "apertura" | MotoreAssente | "finito";
 
 /// Il motore che `apri` apre (`apriSessione` di `sessione.ts`), riaperto con
@@ -494,7 +499,12 @@ export interface GestiMotoreContext {
   /// della penna (il tasto va al motore, che lo chiude a modo suo); senza
   /// tracciato aperto, Esc con uno strumento dei tracciati torna alla
   /// Selezione. `true` se il tasto è servito.
-  motoreTasto: (tasto: "Enter" | "Escape") => boolean;
+  motoreTasto: (tasto: TastoDelloStrumento) => boolean;
+  /// Una freccia durante il trascinamento di uno strumento del motore: va
+  /// allo strumento, nell'anteprima del gesto, come in VectorCraft (la Forma
+  /// parametrica e le forme ne cambiano i numeri mentre si trascina; uno
+  /// strumento che non la prende la ignora). `true` se il gesto c'è.
+  motoreFreccia: (tasto: DrawingInput) => boolean;
   /// La Gomma dei punti (K6 T12, giro 2): a rilascio, il tratto del trascinamento
   /// va al motore in un solo comando (`gomma-punti.ts`).
   gommaPuntiEnd: (punti: readonly Point[]) => void;
@@ -639,6 +649,13 @@ export function installGestiMotore(ctx: EditorContext): void {
       return;
     }
     const precedente = ctx.motoreTool;
+    // Lo strumento lasciato perde i suoi punti scelti (il motore ne prepara uno
+    // nuovo): i tasti che prendeva tornano alle scorciatoie.
+    const lasciato = precedente === null ? null : stati.stato(precedente);
+    if (precedente !== null && lasciato !== null && lasciato.claims_keys !== undefined) {
+      const { claims_keys: _, ...senza } = lasciato;
+      stati.registra(precedente, senza, false);
+    }
     ctx.motoreTool = id;
     applyToolCursor();
     const pronta = ctx.preparaStrumento(id);
@@ -1186,8 +1203,11 @@ export function installGestiMotore(ctx: EditorContext): void {
     // Gli eventi oltre il tetto di una richiesta partono prima, come
     // anteprime che non si disegnano.
     for (const pezzo of pezzi.slice(0, -1)) void send(g, "preview", pezzo);
+    // Il secondo clic vicino al primo: dopo il suo rilascio, il doppio clic.
+    const doppio = doppioClicDi(g);
     if (typeof g.tool === "object" && (A_PIU_CLIC.has(g.tool.engine.id) || STRUMENTI_CHE_SCRIVONO.has(g.tool.engine.id))) {
       tieniAperto(g, pezzi[pezzi.length - 1] ?? []);
+      if (doppio !== null) mandaDoppioClic(g, doppio);
       return;
     }
     if (typeof g.tool === "object" && g.tool.engine.id === "measure") {
@@ -1208,10 +1228,71 @@ export function installGestiMotore(ctx: EditorContext): void {
       }
       applyOutcome(g, esito, tap);
       if (clic !== null) ctx.clicStrumento(clic.strumento, clic.punto);
+      seguiCambio(esito);
     });
     ultimo = done;
+    if (doppio !== null) mandaDoppioClic(g, doppio);
   };
   ctx.motoreEnd = motoreEnd;
+
+  /// Il clic di prima di uno strumento del motore, per riconoscere il doppio
+  /// clic: lo strumento, il punto di scena, quando, con che puntatore.
+  let clicPrima: { readonly strumento: string; readonly x: number; readonly y: number; readonly tempo: number; readonly pointer: MotoreGesture["pointer"] } | null = null;
+
+  /// Il punto del doppio clic se `g` è il secondo clic di uno strumento del
+  /// motore vicino al primo (`DOUBLE_TAP_MS`, `DOUBLE_TAP_PX` in pixel dello
+  /// schermo, lo stesso strumento e puntatore), come i clic di VectorCraft:
+  /// giù, su, giù, su e poi il doppio clic a parte. Un doppio clic consuma i
+  /// due clic: il terzo ricomincia.
+  const doppioClicDi = (g: MotoreGesture): { readonly x: number; readonly y: number } | null => {
+    const clic = typeof g.tool === "object" ? clicDi(g) : null;
+    const prima = clicPrima;
+    clicPrima = null;
+    if (clic === null) return null;
+    const tempo = performance.now();
+    const { x, y } = clic.punto;
+    const vicino =
+      prima !== null &&
+      prima.strumento === clic.strumento &&
+      prima.pointer === g.pointer &&
+      tempo - prima.tempo <= DOUBLE_TAP_MS &&
+      Math.hypot(x - prima.x, y - prima.y) * ctx.camera.scale <= DOUBLE_TAP_PX[g.pointer];
+    if (vicino) return { x, y };
+    clicPrima = { strumento: clic.strumento, x, y, tempo, pointer: g.pointer };
+    return null;
+  };
+
+  /// Manda il doppio clic al motore dopo il secondo clic `g`. Il testo che si
+  /// scrive lo prende nello stesso tracciato aperto (la parola sotto il
+  /// cursore), senza chiuderlo; ogni altro strumento lo riceve come un gesto
+  /// suo, in coda a quello del clic: la penna sul tracciato aperto, la
+  /// Selezione col commit (il testo che passa al Testo, il gruppo isolato).
+  const mandaDoppioClic = (g: MotoreGesture, punto: { readonly x: number; readonly y: number }): void => {
+    const doppio = evento("double_click", { x: punto.x, y: punto.y });
+    const a = aperto;
+    if (a !== null && a.ultimo === g && scrive(g)) {
+      const esito = send(g, "preview", [doppio]);
+      ultimo = esito.then((e) => {
+        if (ctx.disposed || aperto !== a || e === null || e.refused !== null) return;
+        if (e.state?.busy === true) showPreview(g, e);
+        seguiCambio(e);
+      });
+      return;
+    }
+    const g2 = motoreBegin({ stroke: g.stroke, pointer: g.pointer, page: null });
+    if (g2 === null) return;
+    g2.pending.push(doppio);
+    motoreEnd(g2);
+  };
+
+  /// Lo strumento a cui il motore chiede di passare dopo un gesto (il doppio
+  /// clic della Selezione su un testo passa al Testo): lo si sceglie come dalla
+  /// colonna, solo se si lavora con uno strumento del motore.
+  const seguiCambio = (esito: DrawingOutcome): void => {
+    const verso = esito.state?.switch_tool;
+    if (verso === undefined || ctx.motoreTool === null || verso === ctx.motoreTool || ctx.disposed) return;
+    sceltaMotore(verso);
+  };
 
   /// Il rilascio di uno strumento a più clic: gli ultimi eventi come
   /// anteprima. Se il motore lavora ancora (`busy`), il tracciato resta
@@ -1244,6 +1325,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         return;
       }
       chiudiAperto([]);
+      seguiCambio(esito);
     });
     ultimo = done;
   };
@@ -1312,8 +1394,50 @@ export function installGestiMotore(ctx: EditorContext): void {
     return true;
   };
 
+  ctx.motoreFreccia = (tasto) => {
+    const g = ctx.current;
+    if (g?.kind !== "motore" || g.ended || typeof g.tool !== "object" || g.last === null || ctx.disposed) return false;
+    if (g.frame !== null) cancelAnimationFrame(g.frame);
+    g.frame = null;
+    // I punti non ancora mandati vanno prima del tasto, nella stessa richiesta.
+    const events = g.pending.splice(0, MAX_GESTURE_EVENTS);
+    void send(g, "preview", events, [tasto]).then((outcome) => {
+      if (g.ended || ctx.disposed || ctx.current !== g) return;
+      if (outcome !== null) showPreview(g, outcome);
+      if (g.pending.length > 0) schedule(g);
+    });
+    return true;
+  };
+
+  /// Il tasto `tasto` allo strumento del motore scelto, se lui lo prende
+  /// prima delle scorciatoie (`DrawingToolState.claims_keys`, come
+  /// `Tool::claims_key` di VectorCraft: la Larghezza con dei punti scelti
+  /// prende Canc ed Esc): un gesto senza puntatore, col solo tasto, che si
+  /// chiude in un passo. `false` se non lo prende, o se un gesto è in corso.
+  const tastoPreso = (tasto: TastoDelloStrumento): boolean => {
+    const motore = ctx.motoreTool;
+    if (motore === null || ctx.current !== null || ctx.disposed) return false;
+    if (!(stati.stato(motore)?.claims_keys ?? []).includes(tasto)) return false;
+    const g = motoreBegin({ stroke: 0, pointer: "mouse", page: null });
+    if (g === null) return false;
+    g.ended = true;
+    const esito = send(g, "commit", [], [{ kind: "key", key: tasto, code: tasto, pressed: true }]);
+    void esito.finally(() => lasciaComandi(g));
+    ultimo = esito.then((e) => {
+      if (ctx.disposed) return;
+      if (e === null) {
+        clearPreview(g);
+        ctx.showHandles();
+        return;
+      }
+      applyOutcome(g, e, null);
+    });
+    return true;
+  };
+
   ctx.motoreTasto = (tasto) => {
     if (aperto !== null) return chiudiAperto([{ kind: "key", key: tasto, code: tasto, pressed: true }]);
+    if (tastoPreso(tasto)) return true;
     if (tasto === "Escape" && ctx.motoreTool !== null && STRUMENTI_DEI_TRACCIATI.has(ctx.motoreTool)) {
       ctx.tornaAllaSelezione();
       return true;

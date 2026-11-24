@@ -4115,6 +4115,38 @@
     },
     {
       "fonte": "motore",
+      "id": "shaper.scribble",
+      "chiamata": {
+        "comando": "disegno.shaper.scribble"
+      },
+      "etichetta": {
+        "it": "Shaper",
+        "en": "Shaper"
+      },
+      "posto": "colonna/forme",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "shaper.select",
+      "chiamata": {
+        "comando": "disegno.shaper.select"
+      },
+      "etichetta": {
+        "it": "Seleziona faccia Shaper",
+        "en": "Select Shaper Face"
+      },
+      "posto": "colonna/forme",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "stroke.set",
       "chiamata": {
         "comando": "disegno.stroke.set"
@@ -6071,6 +6103,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "parametricShape",
+      "chiamata": {
+        "strumento": "parametricShape"
+      },
+      "etichetta": {
+        "it": "Strumento Forma parametrica",
+        "en": "Parametric Shape Tool"
+      },
+      "posto": "colonna/forme",
+      "famiglia": "forme",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "pathEraser",
       "chiamata": {
         "strumento": "pathEraser"
@@ -6391,6 +6439,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "shaper",
+      "chiamata": {
+        "strumento": "shaper"
+      },
+      "etichetta": {
+        "it": "Strumento Sagomatore",
+        "en": "Shaper Tool"
+      },
+      "posto": "colonna/forme",
+      "famiglia": "forme",
+      "tasto": "Shift+N",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "sharedEdge",
       "chiamata": {
         "strumento": "sharedEdge"
@@ -6562,6 +6626,22 @@
       "posto": "colonna/disegna",
       "famiglia": "pennelli",
       "tasto": "Shift+R",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "width",
+      "chiamata": {
+        "strumento": "width"
+      },
+      "etichetta": {
+        "it": "Strumento Larghezza",
+        "en": "Width Tool"
+      },
+      "posto": "colonna/disegna",
+      "famiglia": "pennelli",
+      "tasto": "Shift+W",
       "effetto": "cambia",
       "finestra": false
     },

@@ -47,6 +47,34 @@ radiali), le inclinazioni in per cento e la cornice esterna. Le forme dal vivo,
 cioè con angoli e lati che si cambiano dopo, aspettano ancora la ricetta del
 disegno (T27).
 
+La Forma parametrica (`parametricShape`, un'aggiunta di VectorCraft) sta nello
+stesso gruppo ed è una forma viva: un trascinamento dal centro la disegna,
+grande e girata quanto il trascinamento, e ↑↓ e ←→ ne cambiano i numeri (i lati,
+le punte, i raggi) mentre si trascina. I numeri restano nella ricetta del disegno, accanto al
+tracciato: riaperto il file, un clic sul suo contorno con lo strumento la
+riprende con le sue maniglie, che la ridimensionano, la girano e ne cambiano i
+numeri. Un doppio clic sul vuoto ne mette una con gli ultimi numeri usati. Un
+altro programma la legge come un tracciato qualunque.
+
+Il Sagomatore (`shaper`) sta nello stesso gruppo, dopo la Forma parametrica,
+e funziona come in VectorCraft. Un tratto a mano che somiglia a una forma
+diventa quella forma pulita: rettangolo, ellisse, poligono o linea. Uno
+scarabocchio sopra le forme le cambia:
+- su una forma sola la toglie;
+- su più forme le unisce, col colore di quella dove parte;
+- su un gruppo del Sagomatore ne toglie o ne unisce le facce.
+
+Le forme toccate finiscono in un gruppo del Sagomatore. Il file lo tiene come un
+solo elemento, con la ricetta del disegno; dentro ci sono le forme di partenza,
+trasparenti, e i pezzi che si vedono. Riaperto il file, il gruppo si scarabocchia
+ancora. Un altro programma vede i pezzi come forme normali. Un clic sceglie una
+faccia del gruppo; il doppio clic sceglie la forma di partenza sotto il
+puntatore e passa alla Selezione. Mancano ancora i comandi del menu Oggetto ›
+Shaper: rilascia, espandi e togli dal gruppo.
+
+Il doppio clic funziona come in VectorCraft con ogni strumento del motore: con
+la Selezione su un testo passa allo strumento Testo.
+
 Il Generatore forme (`shapeBuilder`, T13 giro 7) unisce le forme scelte: il
 trascinamento sulle regioni che toccano le unisce in un solo tracciato, e con
 Alt toglie le regioni toccate. Servono due o più oggetti, tracciati, forme

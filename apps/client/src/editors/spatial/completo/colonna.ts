@@ -122,6 +122,9 @@ export const MOTORE_PRONTO: ReadonlySet<string> = new Set([
   "freeTransform",
   // La Marionetta: gli spilli restano nel documento fra un gesto e l'altro.
   "puppetWarp",
+  // La Larghezza: trascinata dal contorno allarga una linea in un punto; il
+  // profilo dello spessore va nel file con la ricetta.
+  "width",
   // I pennelli che deformano (la casella «Larghezza»): un comando, `object.liquify`.
   "warp",
   "twirl",
@@ -143,6 +146,11 @@ export const MOTORE_PRONTO: ReadonlySet<string> = new Set([
   "measure",
   // La Tavola: crea, sposta (coi disegni dentro) e ridimensiona le tavole.
   "artboard",
+  // La Forma parametrica: una forma viva, coi suoi numeri nella ricetta del file.
+  "parametricShape",
+  // Il Sagomatore: un tratto a mano diventa una forma pulita, uno scarabocchio
+  // toglie o unisce le forme in un gruppo vivo, con la sua ricetta nel file.
+  "shaper",
 ]);
 
 /// L'icona di uno strumento del motore nella colonna e nel cassetto: quella
@@ -163,11 +171,14 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   eyedropper: "draw-eyedropper",
   measure: "draw-measure",
   artboard: "draw-artboard",
+  parametricShape: "draw-parametric",
+  shaper: "draw-to-shape",
   rotate: "draw-rotate",
   reflect: "draw-flip-h",
   scale: "draw-scale",
   shear: "draw-shear",
   reshape: "draw-reshape",
+  width: "draw-width-tool",
   warp: "draw-warp",
   twirl: "draw-twirl",
   pucker: "draw-pucker",

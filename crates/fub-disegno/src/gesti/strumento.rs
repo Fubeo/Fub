@@ -71,6 +71,10 @@ pub(crate) struct Ponte {
     /// ([`chiave`]): un passaggio del mouse o una pressione con una selezione,
     /// dei punti, uno zoom o uno stile diversi la preparano di nuovo.
     chiave: Option<DrawingGesture>,
+    /// Lo strumento a cui l'ultimo pezzo del gesto chiede di passare
+    /// (`UiRequest::SwitchTool`, come il doppio clic su un testo), per lo
+    /// stato ([`DrawingToolState::switch_tool`]).
+    cambia: Option<String>,
 }
 
 /// Ciò che decide come la sessione si prepara per il gesto `gesto`: tutto
@@ -187,6 +191,17 @@ pub(crate) fn gesto(
                 return rifiuta(banco, esito, DrawingRefusal::Unsupported);
             }
         }
+        // I punti che lo strumento aveva scelti al commit di prima tornano scelti,
+        // prima che il gesto cominci (e prima di `inizio`, così non contano come
+        // un cambio).
+        let scelti = banco.scelti_dello_strumento.take();
+        if let Some((strumento, punti)) = scelti.filter(|(s, _)| s == id) {
+            let sessione = &mut banco.sessione;
+            let _ = vectorcraft_engine::guard::catch_panic(|| {
+                rimetti_i_scelti(sessione, &punti, cx.vista)
+            });
+            banco.scelti_dello_strumento = Some((strumento, punti));
+        }
         let al_motore = forme::destinazione(&cx)
             .map(|d| d.al_motore)
             .unwrap_or(copia.radice);
@@ -199,6 +214,7 @@ pub(crate) fn gesto(
     }
     banco.in_corso = Some(qui);
     let (sessione, ponte) = (&mut banco.sessione, &mut banco.ponte);
+    ponte.cambia = None;
     let fatto = vectorcraft_engine::guard::catch_panic(|| {
         for e in &gesto.events {
             let e = sulla_griglia(*e, &cx);
@@ -206,7 +222,11 @@ pub(crate) fn gesto(
             ev.mods.space = ponte.mods.space;
             ponte.mods = ev.mods;
             ponte.punto = Some(ev.pos);
-            sessione.pointer(&ev, cx.vista)?;
+            for richiesta in sessione.pointer(&ev, cx.vista)? {
+                if let vectorcraft_engine::UiRequest::SwitchTool(t) = richiesta {
+                    ponte.cambia = Some(t);
+                }
+            }
             col_carattere_di_fub(sessione, ponte, copia)?;
         }
         for i in &gesto.inputs {
@@ -290,6 +310,11 @@ pub(crate) fn gesto(
         s.busy = sessione.tool_busy();
         s
     });
+    let scelti =
+        vectorcraft_engine::guard::catch_panic(|| scelti_da_tenere(sessione, id, cx.vista))
+            .ok()
+            .flatten();
+    banco.scelti_dello_strumento = scelti.map(|p| (id.to_string(), p));
     banco.ripristina(copia);
     let differenza = match differenza {
         Ok(Ok(d)) => d,
@@ -469,11 +494,16 @@ fn righe_del_testo(t: &vectorcraft_doc::text::TextObject, x: &str, m: Affine) ->
         .collect()
 }
 
+/// L'id del tracciato che il testo su tracciato segue nell'anteprima: una
+/// risorsa della sola anteprima, che non arriva al file.
+const ID_TRACCIATO_IN_ANTEPRIMA: &str = "fub-anteprima-tracciato";
+
 /// L'anteprima del testo che lo strumento sta scrivendo: il `<text>` nuovo
 /// o cambiato nella sessione, in coordinate di scena, con le sue righe; per
 /// un testo che c'era già, l'`id` di Fub, perché il client nasconda quello
-/// del file mentre si scrive. `None` se nessun testo è cambiato o se il
-/// testo non è di punto orizzontale.
+/// del file mentre si scrive. Un testo su tracciato è un `<g>` con la sua
+/// risorsa e il `<text>`, che ha l'id del tracciato che sostituisce. `None`
+/// se nessun testo è cambiato o se il testo è verticale.
 fn testo_in_scrittura(sessione: &Session, copia: &Copia) -> Option<Value> {
     let stato = sessione.doc().ok()?;
     let dopo = stato.doc.clone();
@@ -495,19 +525,56 @@ fn testo_in_scrittura(sessione: &Session, copia: &Copia) -> Option<Value> {
     let NodeKind::Text(t) = &nodo.kind else {
         return None;
     };
-    // Un testo su tracciato non ha righe da mostrare: il suo tracciato è una
-    // risorsa che nasce solo col rilascio.
-    if matches!(t.kind, TextKind::OnPath { .. }) {
-        return None;
-    }
     let indietro = copia.radice.inverse();
+    let id_di = |n: NodeId| {
+        copia
+            .mappa
+            .del_nodo(n)
+            .and_then(|i| copia.mappa.elemento(i))
+            .and_then(|e| e.id_del_file().map(str::to_string))
+    };
     let (tag, mut attrs) = scrivi_testo(nodo, indietro)?;
-    if let Some(id) = copia
-        .mappa
-        .del_nodo(nodo.id)
-        .and_then(|i| copia.mappa.elemento(i))
-        .and_then(|e| e.id_del_file().map(str::to_string))
-    {
+    if let TextKind::OnPath { path, start, .. } = &t.kind {
+        // Il testo su tracciato (`text.createInPath`) prende il posto del
+        // tracciato, che il motore toglie: il client nasconde quello del file,
+        // come VectorCraft, che mentre si scrive ne disegna solo la linea blu
+        // (i segni). Il tracciato da seguire è una risorsa della sola
+        // anteprima, nella forma stessa; il file la avrà col rilascio
+        // (`con_le_righe`).
+        let sotto = id_di(nodo.id).or_else(|| {
+            prima
+                .nodi
+                .values()
+                .filter(|p| {
+                    matches!(p.nodo.kind, NodeKind::Path { .. })
+                        && !ora.nodi.contains_key(&p.nodo.id)
+                })
+                .find_map(|p| id_di(p.nodo.id))
+        });
+        let in_scena = vectorcraft_doc::text::TextObject {
+            xf: indietro * t.xf,
+            ..(**t).clone()
+        };
+        let (figlio, mut tracciato) =
+            sul_tracciato(&in_scena, path, *start, ID_TRACCIATO_IN_ANTEPRIMA);
+        // Nell'anteprima l'id del tracciato è quello della sola anteprima.
+        if let Some(a) = tracciato["attrs"].as_object_mut() {
+            a.remove("fub:role");
+        }
+        let mut g = Map::new();
+        if let Some(id) = sotto {
+            g.insert("id".into(), json!(id));
+        }
+        let testo = json!({ "tag": tag, "attrs": attrs, "children": [figlio] });
+        let forma = json!({
+            "tag": "g",
+            "attrs": g,
+            "children": [{ "tag": "defs", "attrs": {}, "children": [tracciato] }, testo],
+        });
+        return (serde_json::to_string(&forma).ok()?.len() <= fub_abi::MAX_DRAWING_OPS_BYTES)
+            .then_some(forma);
+    }
+    if let Some(id) = id_di(nodo.id) {
         attrs.insert("id".into(), json!(id));
     }
     let x = attrs["x"].as_str().unwrap_or("0").to_string();
@@ -718,6 +785,59 @@ fn scegli(
         }
     }
     esito
+}
+
+/// Lo spessore del rombo di un punto di larghezza scelto nei segni della
+/// Larghezza (`distort/width.rs`, `overlays`: 2,5 scelto, 1 no, 2 quello
+/// trascinato).
+const ROMBO_SCELTO: f32 = 2.5;
+
+/// I punti che lo strumento `id` ha scelti alla fine del commit, nel documento
+/// del motore, da scegliere di nuovo al gesto dopo: per la Larghezza i centri
+/// dei punti di larghezza scelti, che lo strumento tiene per sé e mostra come
+/// rombi spessi. Canc li toglie e Maiusc ne aggiunge altri anche dopo che il
+/// disegno è cambiato, come in VectorCraft, dove lo strumento resta vivo.
+/// `None` se non ne ha.
+fn scelti_da_tenere(sessione: &mut Session, id: &str, vista: ViewInfo) -> Option<Vec<Point>> {
+    if id != "width" {
+        return None;
+    }
+    let punti: Vec<Point> = sessione
+        .overlays(vista)
+        .into_iter()
+        .filter_map(|o| match o {
+            Overlay::Path { path, width, .. } if width == ROMBO_SCELTO => {
+                let r = vectorcraft_geom::Shape::bounding_box(&path);
+                Some(r.center())
+            }
+            _ => None,
+        })
+        .collect();
+    (!punti.is_empty()).then_some(punti)
+}
+
+/// Sceglie di nuovo i punti `punti` nello strumento appena preparato: un clic
+/// senza spostamento sul primo, e con Maiusc sugli altri, come li sceglie chi
+/// usa lo strumento. Un clic fermo non cambia il disegno.
+fn rimetti_i_scelti(
+    sessione: &mut Session,
+    punti: &[Point],
+    vista: ViewInfo,
+) -> Result<(), EngineError> {
+    for (i, p) in punti.iter().enumerate() {
+        let mods = Mods {
+            shift: i > 0,
+            ..Mods::default()
+        };
+        for kind in [
+            vectorcraft_engine::tools::PointerKind::Down,
+            vectorcraft_engine::tools::PointerKind::Up,
+        ] {
+            let ev = vectorcraft_engine::tools::PointerEvent::new(kind, p.x, p.y).with_mods(mods);
+            sessione.pointer(&ev, vista)?;
+        }
+    }
+    Ok(())
 }
 
 /// Prima del primo evento: le preferenze del motore come all'apertura (gli
@@ -954,6 +1074,15 @@ fn stato(
         cursor: cursore(sessione.cursor(punto, ponte.mods, vista)),
         options: sessione.tool_options(),
         anchors,
+        switch_tool: ponte
+            .cambia
+            .clone()
+            .filter(|t| !t.is_empty() && t.len() <= fub_abi::MAX_DRAWING_TOOL_ID_BYTES),
+        claims_keys: fub_abi::DRAWING_CLAIMABLE_KEYS
+            .iter()
+            .filter(|k| tasto(k, k).is_some_and(|t| sessione.tool_claims_key(t, vista)))
+            .map(|k| k.to_string())
+            .collect(),
     }
 }
 

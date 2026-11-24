@@ -962,6 +962,82 @@ const esitoConStato = (cursor: string, options: unknown): DrawingOutcome => ({
 const statoDiSerie = (): DrawingOutcome => esitoConStato("arrow", null);
 
 describe("lo strumento del motore nei gesti (K6 T8)", () => {
+  it("due clic vicini mandano il doppio clic a parte, come VectorCraft; il cambio che il motore chiede sceglie lo strumento", async () => {
+    const fake = createFakeHost({
+      drawing: {
+        comando: statoDiSerie,
+        gesto: (gesture) => {
+          const doppio = gesture.events.some((e) => e.kind === "double_click");
+          const stato = { busy: false, transforming: false, wants_text: false, composing: false, cursor: "arrow", options: null, ...(doppio ? { switch_tool: "type" } : {}) };
+          return { revision: gesture.revision, preview: null, ops: null, selection: [], losses: [], refused: gesture.phase === "commit" ? "empty" : null, frame: null, state: stato, reading: null };
+        },
+      } as DrawingFake,
+    });
+    const preparati: string[] = [];
+    const editor = await montaConPreparazione(EMPTY, fake, (id) => {
+      preparati.push(id);
+      return Promise.resolve(true);
+    });
+    editor.setEngineTool("selection");
+    await settle();
+    // Lontani: due clic, niente doppio clic.
+    await drag(editor, [[100, 100]]);
+    await drag(editor, [[300, 200]]);
+    expect(gestures(fake).flatMap((g) => g.events).some((e) => e.kind === "double_click")).toBe(false);
+    // Vicini: il doppio clic arriva dopo il secondo rilascio, in un gesto suo.
+    await drag(editor, [[300, 200]]);
+    await settle(16, 8);
+    const tutti = gestures(fake);
+    const doppi = tutti.filter((g) => g.events.some((e) => e.kind === "double_click"));
+    expect(doppi.map((g) => g.events.map((e) => e.kind))).toEqual([["double_click"]]);
+    expect(doppi[0]!.events[0]).toEqual(expect.objectContaining({ x: 300, y: 200, pressure: 1 }));
+    expect(JSON.stringify(doppi[0]!.tool)).toBe(JSON.stringify({ engine: { id: "selection" } }));
+    // Il motore chiede il Testo: lo si sceglie.
+    expect(preparati).toEqual(["selection", "type"]);
+    // Il terzo clic ricomincia: niente altro doppio clic.
+    await drag(editor, [[300, 200]]);
+    await settle(16, 8);
+    expect(gestures(fake).filter((g) => g.events.some((e) => e.kind === "double_click"))).toHaveLength(1);
+  });
+
+  it("Canc ed Esc vanno allo strumento che li prende (`claims_keys`), e tornano alle scorciatoie quando smette o si cambia strumento", async () => {
+    // La Larghezza finta: dopo un gesto ha un punto scelto e prende Canc ed Esc;
+    // il tasto lo toglie e lo strumento non li prende più.
+    let scelto = false;
+    const fake = createFakeHost({
+      drawing: {
+        comando: statoDiSerie,
+        gesto: (gesture) => {
+          const tasti = (gesture.inputs ?? []).flatMap((i) => (i.kind === "key" ? [i.key] : []));
+          if (tasti.length > 0) scelto = false;
+          else if (gesture.phase === "commit") scelto = true;
+          const state = { busy: false, transforming: false, wants_text: false, composing: false, cursor: "width", options: null, ...(scelto ? { claims_keys: ["Delete", "Backspace", "Escape"] } : {}) };
+          return { revision: gesture.revision, preview: null, ops: null, selection: [], losses: [], refused: null, frame: null, state, reading: null };
+        },
+      } as DrawingFake,
+    });
+    const editor = await montaConPreparazione(EMPTY, fake);
+    editor.setEngineTool("width");
+    await settle();
+    await drag(editor, [[100, 100], [100, 120]]);
+    const prima = gestures(fake).length;
+    await tasto("Delete");
+    const conTasto = gestures(fake).slice(prima);
+    expect(conTasto.map((g) => [g.phase, g.events.length, (g.inputs ?? []).map((i) => (i.kind === "key" ? i.key : ""))])).toEqual([["commit", 0, ["Delete"]]]);
+    // Senza punti scelti Canc non va più allo strumento.
+    await tasto("Delete");
+    expect(gestures(fake).length).toBe(prima + 1);
+    // Scelto di nuovo, poi un altro strumento: Esc non va alla Larghezza.
+    await drag(editor, [[100, 100], [100, 130]]);
+    editor.setEngineTool("pencil");
+    await settle();
+    const dopo = gestures(fake).length;
+    editor.setEngineTool("width");
+    await settle();
+    await tasto("Escape");
+    expect(gestures(fake).slice(dopo).filter((g) => (g.inputs ?? []).length > 0)).toEqual([]);
+  });
+
   it("uno strumento del motore manda `DrawingTool::Engine` col suo id, e il cursore del foglio segue il suo stato", async () => {
     const fake = createFakeHost({ drawing: { comando: statoDiSerie } as DrawingFake });
     const editor = await montaConPreparazione(EMPTY, fake);
@@ -1247,6 +1323,31 @@ describe("la Misura del motore: la misura resta sul foglio", () => {
     editor.setEngineTool("selection");
     await settle(16, 8);
     expect(scritteSulFoglio()).toEqual([]);
+  });
+});
+
+describe("le frecce durante il trascinamento di uno strumento del motore", () => {
+  it("vanno allo strumento nell'anteprima del gesto, che non finisce; senza gesto non partono", async () => {
+    const fake = createFakeHost({ drawing: misuraFinta() });
+    const editor = await montaConPreparazione(EMPTY, fake);
+    editor.setEngineTool("parametricShape");
+    dispatch(editor, point("down", 150, 190));
+    await settle();
+    dispatch(editor, point("drag", 170, 160));
+    await settle();
+    await tasto("ArrowUp");
+    const conTasto = gestures(fake).filter((each) => (each.inputs ?? []).length > 0);
+    expect(conTasto).toHaveLength(1);
+    expect(conTasto[0]!.phase).toBe("preview");
+    expect(conTasto[0]!.inputs).toEqual([expect.objectContaining({ kind: "key", key: "ArrowUp", pressed: true })]);
+    expect(gestures(fake).map((each) => each.phase)).not.toContain("commit");
+    dispatch(editor, point("up", 170, 160));
+    await settle(16, 8);
+    expect(gestures(fake).filter((each) => each.phase === "commit")).toHaveLength(1);
+    // A gesto finito la freccia non va allo strumento.
+    const prima = gestures(fake).length;
+    await tasto("ArrowUp");
+    expect(gestures(fake).slice(prima).some((each) => (each.inputs ?? []).length > 0)).toBe(false);
   });
 });
 

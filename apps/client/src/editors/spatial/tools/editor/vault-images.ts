@@ -214,7 +214,14 @@ export function installVaultImages(ctx: EditorContext): void {
     const scriveTesto = comeVectorCraft && ctx.motoreTool !== null && ctx.statoStrumento(ctx.motoreTool)?.wants_text === true;
     // Nel Completo col motore le frecce spostano come VectorCraft (`nudge_and_clear`):
     // `object.nudge` del motore, Maiusc per il passo grande, Alt per spostare una copia.
+    // Durante il trascinamento di uno strumento del motore vanno a lui, come in
+    // VectorCraft (la Forma parametrica ne cambia i numeri).
     const freccia = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (freccia !== undefined && ctx.current?.kind === "motore" && !scriveTesto && !isWritingField(event.target)) {
+      event.preventDefault();
+      ctx.motoreFreccia?.({ kind: "key", key: event.key, code: event.code, mods: { shift: event.shiftKey, alt: event.altKey, cmd: event.ctrlKey || event.metaKey }, pressed: true });
+      return;
+    }
     if (comeVectorCraft && !scriveTesto && freccia !== undefined && !isWritingField(event.target)) {
       event.preventDefault();
       if (ctx.current === null && ctx.selection.length > 0 && editable()) {
@@ -403,6 +410,8 @@ export function installVaultImages(ctx: EditorContext): void {
         ctx.pannelliTab(event.shiftKey);
       } else if (onSurface && event.key === "Enter" && ctx.current === null && ctx.motoreTasto?.("Enter") === true) {
         // Chiuso dal motore.
+      } else if ((event.key === "Delete" || event.key === "Backspace") && ctx.current === null && ctx.motoreTasto?.(event.key) === true) {
+        // Preso dallo strumento del motore (la Larghezza toglie i suoi punti scelti).
       } else if ((event.key === "Delete" || event.key === "Backspace") && ctx.current === null && completo?.cancellaPunti?.() === true) {
         // Tolti i punti scelti dalla Selezione diretta.
       } else if (strumentoDelMotore !== null && editable()) {
@@ -455,6 +464,11 @@ export function installVaultImages(ctx: EditorContext): void {
     } else if (event.key === "Delete" || event.key === "Backspace") {
       // Coi punti scelti dalla Selezione diretta Canc toglie quei punti, non
       // l'oggetto (il Completo, K6 T12).
+      if (ctx.current === null && ctx.motoreTasto?.(event.key) === true) {
+        // Preso dallo strumento del motore (la Larghezza toglie i suoi punti scelti).
+        event.preventDefault();
+        return;
+      }
       if (ctx.current === null && ctx.completoMotore?.()?.cancellaPunti?.() === true) {
         event.preventDefault();
         return;
