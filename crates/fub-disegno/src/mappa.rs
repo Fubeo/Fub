@@ -98,6 +98,9 @@ pub struct Elemento {
     /// La forma del `clipPath` privato di un gruppo di ritaglio, legata al
     /// tracciato che ritaglia del motore ([`Mappa::lega_i_ritagli`]).
     pub ritaglia: bool,
+    /// La `fill-rule` in vigore è `evenodd`: scritta sull'elemento o, se
+    /// non c'è, ereditata dal genitore.
+    pub evenodd: bool,
 }
 
 /// Ciò che la differenza sa di un `<text>` del file per scriverne le parole
@@ -288,7 +291,6 @@ impl Mappa {
     /// sta nello spazio del gruppo (`userSpaceOnUse`): il suo genitore,
     /// per le matrici, è il gruppo.
     pub(crate) fn lega_i_ritagli(&mut self, doc: &Document) {
-        use vectorcraft_doc::NodeKind;
         let mut usi: HashMap<&str, usize> = HashMap::new();
         for e in &self.elementi {
             if let Some(r) = e.ritaglio.as_deref() {
@@ -303,13 +305,12 @@ impl Mappa {
             if usi.get(r) != Some(&1) {
                 continue;
             }
-            let Some(c) = doc.node(nodo).and_then(|n| match &n.kind {
-                NodeKind::Group {
-                    children,
-                    clip: true,
-                } => children.first(),
-                _ => None,
-            }) else {
+            let Some(c) = doc
+                .node(nodo)
+                .filter(|n| n.clips())
+                .and_then(|n| n.children())
+                .and_then(|f| f.first())
+            else {
                 continue;
             };
             if self.per_nodo.contains_key(&c.id) {

@@ -10,10 +10,10 @@ import { sameCurve } from "../../../../ink/input/pressure";
 import type { Bounds } from "../../scene/geometry";
 import { plural, t, type DrawKey } from "../../strings";
 import { fittedPage, gesture as asGesture } from "../edit";
-import type { Arranged } from "../arrange";
+import { plainAttributes, type Arranged } from "../arrange";
 import { gridStep, sameStep, unitSteps, withStep, type Grid } from "../grid";
 import { nextTurn } from "../../view";
-import type { LayerInfo } from "../hit";
+import type { LayerInfo, Unit } from "../hit";
 import {
   addLayerOps,
   canShiftLayer,
@@ -22,10 +22,13 @@ import {
   layerName,
   inLayer,
   intoLayerOps,
+  layerClips,
+  layerEmpty,
   lockLayerOps,
   MAX_LAYER_NAME,
   removeLayerOps,
   renameLayerOps,
+  rootLayers,
   shiftLayerOps,
   type Shift,
 } from "../layers";
@@ -33,6 +36,7 @@ import { BAR_FEATURES } from "./constants";
 import type { EditorContext } from "./context";
 import { checkedGrid, layerRefusal, layerState, layerTitle, union } from "./helpers";
 import type { Op } from "../../scene/ops";
+import { elementChildren } from "../../scene/model";
 import type { PortaLivelli, RichiestaLivello } from "../../completo/livelli-porta";
 
 /// Quanti caratteri del nome di un livello entrano nel nome di un comando:
@@ -73,6 +77,9 @@ export interface LayersGridContext {
   /// quello corrente.
   layerFlag: (layer: LayerInfo, flag: "hidden" | "locked", on: boolean, current: boolean) => LayerWrite;
   layerItems: () => MenuItem[];
+  /// Un clic sulla riga di un livello nell'albero (Imposta livello corrente di VectorCraft): il
+  /// livello di chiave `key` diventa quello corrente, e lo si annuncia.
+  chooseLayerKey: (key: string) => void;
   intoItems: () => MenuItem[];
   changeGrid: (next: Grid) => void;
   pageItems: () => MenuItem[];
@@ -282,7 +289,7 @@ export function installLayersGrid(ctx: EditorContext): void {
   function shiftLayer(shift: Shift): void {
     const layer = layering();
     if (layer === null) return;
-    const layers = currentIndex().layers;
+    const layers = rootLayers(currentIndex().layers);
     const at = layers.findIndex((other) => other.path[0] === layer.path[0]);
     const other = layers[shift === "up" ? at + 1 : at - 1];
     const looked = keptLook(shiftLayerOps(ctx.engine.model!, layers, layer, shift, newIds()), { key: "draw.order.styled" });
@@ -297,7 +304,7 @@ export function installLayersGrid(ctx: EditorContext): void {
   function deleteLayer(): void {
     const layer = layering();
     if (layer === null) return;
-    const layers = currentIndex().layers;
+    const layers = rootLayers(currentIndex().layers);
     if (layers.length < 2 || layer.locked) return;
     const at = layers.findIndex((other) => other.path[0] === layer.path[0]);
     const next = layers[at - 1] ?? layers[at + 1]!;
@@ -331,6 +338,74 @@ export function installLayersGrid(ctx: EditorContext): void {
     });
   }
 
+  /// Nuovo sottolivello (solo col motore del Completo): un livello vuoto in cima al livello
+  /// corrente, come in VectorCraft (ADR 0251). Si continua a disegnare nel livello corrente; il
+  /// sottolivello si vede nell'albero degli oggetti.
+  function addSublayer(): void {
+    const layer = layering();
+    if (layer === null || !editable()) return;
+    cancelGesture();
+    const name = layerTitle(layer);
+    layerWrite({
+      label: "draw.livelli.azione.sottolivello",
+      request: { kind: "sottolivello", livello: layer.id ?? "" },
+      engineKey: () => layer.id,
+      said: () => t("draw.livelli.sottolivello.fatto", { name }),
+    });
+  }
+
+  /// Crea o rilascia la maschera di ritaglio del livello corrente (solo col motore del Completo),
+  /// come in VectorCraft: l'oggetto più alto ritaglia il resto del livello; di nuovo, smette e
+  /// torna un oggetto senza colore.
+  function toggleLayerClip(): void {
+    const layer = layering();
+    if (layer === null || !editable() || layer.locked) return;
+    cancelGesture();
+    const name = layerTitle(layer);
+    const clips = layerClips(ctx.engine.model!, layer);
+    layerWrite({
+      label: "draw.livelli.azione.ritaglio",
+      request: { kind: "ritaglia", livello: layer.id ?? "" },
+      engineKey: () => layer.id,
+      said: () => t(clips ? "draw.livelli.ritaglio.rilasciato" : "draw.livelli.ritaglio.creato", { name }),
+    });
+  }
+
+  /// Il gruppo scelto da solo, con un id: il menu dei livelli ritaglia lui e non il livello, come
+  /// in VectorCraft (la riga o il gruppo scelto prima del livello corrente).
+  const chosenGroup = (): Unit | null => {
+    const units = ctx.selectedUnits();
+    const only = units.length === 1 ? units[0]! : null;
+    return only !== null && only.role === "group" && only.id !== null && ctx.selection.length === 1 ? only : null;
+  };
+
+  /// Crea o rilascia la maschera di ritaglio del gruppo scelto (solo col motore del Completo).
+  function toggleGroupClip(group: Unit): void {
+    if (!editable()) return;
+    cancelGesture();
+    const clips = plainAttributes(group.node).has("clip-path");
+    layerWrite({
+      label: "draw.livelli.azione.ritaglioGruppo",
+      request: { kind: "ritagliaGruppo", gruppo: group.id! },
+      engineKey: () => null,
+      said: () => t(clips ? "draw.livelli.ritaglioGruppo.rilasciato" : "draw.livelli.ritaglioGruppo.creato"),
+    });
+  }
+
+  /// Raccogli in un nuovo livello (solo col motore del Completo): gli oggetti scelti in un livello
+  /// nuovo accanto al più alto di loro; dentro un livello è un sottolivello.
+  function collectInNew(): void {
+    const scelti = [...ctx.selection];
+    if (scelti.length === 0 || !editable()) return;
+    cancelGesture();
+    layerWrite({
+      label: "draw.livelli.azione.raccogli",
+      request: { kind: "raccogli", oggetti: scelti },
+      engineKey: () => null,
+      said: () => t("draw.livelli.raccolto"),
+    });
+  }
+
   /// Appiattisci grafica (solo col motore del Completo): tutto il disegno nel livello corrente, i
   /// livelli nascosti si scartano, come in VectorCraft. Il livello corrente resta lui.
   function flattenLayer(): void {
@@ -346,10 +421,35 @@ export function installLayersGrid(ctx: EditorContext): void {
     });
   }
 
+  /// La voce della maschera di ritaglio del livello: Crea o Rilascia secondo il file; spenta su un
+  /// livello bloccato (o di sola lettura) e, per crearla, su un livello vuoto.
+  const clipItem = (current: LayerInfo, name: string, frozen: DrawKey | null): MenuItem => {
+    const model = ctx.engine.model!;
+    const group = chosenGroup();
+    if (group !== null) {
+      const clips = plainAttributes(group.node).has("clip-path");
+      const empty = !clips && group.node.kind === "container" && elementChildren(group.node).length === 0;
+      const off = frozen ?? (empty ? "draw.livelli.ritaglioGruppo.vuoto" : null);
+      return {
+        label: t(clips ? "draw.livelli.ritaglioGruppo.rilascia" : "draw.livelli.ritaglioGruppo.crea"),
+        ...(off === null ? {} : { disabled: true, description: t(off) }),
+        run: () => toggleGroupClip(group),
+      };
+    }
+    const clips = layerClips(model, current);
+    const empty = !clips && layerEmpty(model, current);
+    const off = frozen ?? (empty ? "draw.livelli.ritaglio.vuoto" : null);
+    return {
+      label: t(clips ? "draw.livelli.ritaglio.rilascia" : "draw.livelli.ritaglio.crea", { name }),
+      ...(off === null ? {} : { disabled: true, description: t(off) }),
+      run: () => toggleLayerClip(),
+    };
+  };
+
   /// Il menu dei livelli: i livelli dalla cima, per scegliere quello
   /// corrente, e i comandi su quello corrente.
   const layerItems = (): MenuItem[] => {
-    const layers = currentIndex().layers;
+    const layers = rootLayers(currentIndex().layers);
     const current = currentLayer();
     const items: MenuItem[] = [];
     for (let i = layers.length - 1; i >= 0; i--) {
@@ -387,6 +487,18 @@ export function installLayersGrid(ctx: EditorContext): void {
       items.push(
         { label: t("draw.livelli.duplica", { name }), run: () => duplicateLayer() },
         {
+          label: t("draw.livelli.sottolivello", { name }),
+          ...(frozen === null ? {} : { disabled: true, description: t(frozen) }),
+          run: () => addSublayer(),
+        },
+        clipItem(current, name, frozen),
+        {
+          label: t("draw.livelli.raccogli"),
+          disabled: ctx.selection.length === 0,
+          ...(ctx.selection.length === 0 ? { description: t("draw.livelli.raccogli.niente") } : {}),
+          run: () => collectInNew(),
+        },
+        {
           label: t("draw.livelli.appiattisci", { name }),
           disabled: lone || current.hidden,
           ...(lone
@@ -400,6 +512,20 @@ export function installLayersGrid(ctx: EditorContext): void {
         },
       );
     }
+    // Individua oggetto, come nel pannello Livelli di VectorCraft: apre l'albero sulla riga
+    // dell'ultimo oggetto scelto, aprendo i livelli e i gruppi che lo contengono. È solo vista.
+    const scelto = ctx.selection[ctx.selection.length - 1];
+    items.push({
+      label: t("draw.livelli.individua"),
+      separator: true,
+      disabled: scelto === undefined,
+      ...(scelto === undefined ? { description: t("draw.livelli.individua.niente") } : {}),
+      run: () => {
+        if (scelto === undefined) return;
+        ctx.showObjects(true, false);
+        ctx.tree.locate(scelto);
+      },
+    });
     items.push(
       {
         label: t("draw.layer.delete", { name }),
@@ -413,6 +539,10 @@ export function installLayersGrid(ctx: EditorContext): void {
     return items;
   };
   ctx.layerItems = layerItems;
+  ctx.chooseLayerKey = (key) => {
+    const layer = currentIndex().layers.find((each) => keyOf(each) === key);
+    if (layer !== undefined) chooseLayer(layer);
+  };
 
   // --- Griglia e pagina -------------------------------------------------------
 
@@ -572,7 +702,7 @@ export function installLayersGrid(ctx: EditorContext): void {
   /// già tutti gli oggetti scelti, e quello bloccato o nascosto, che lo dice.
   const intoItems = (): MenuItem[] => {
     const units = selectedUnits();
-    const layers = currentIndex().layers;
+    const layers = rootLayers(currentIndex().layers);
     const items: MenuItem[] = [];
     for (let i = layers.length - 1; i >= 0; i--) {
       const layer = layers[i]!;

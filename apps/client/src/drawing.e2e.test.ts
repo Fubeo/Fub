@@ -920,6 +920,38 @@ function livelliFinti(bloccato: boolean): { fake: DrawingFake; chiamate: { id: s
               },
             ]),
           });
+        case "disegno.layer.clippingMask.toggle":
+          return esito({
+            ops: JSON.stringify([
+              {
+                op: "batch",
+                ops: [
+                  {
+                    op: "add",
+                    parent: "#root",
+                    pos: { first: true },
+                    elem: {
+                      tag: "defs",
+                      attrs: { id: "fub-defs" },
+                      children: [
+                        {
+                          tag: "clipPath",
+                          attrs: { id: "r00000000", "fub:role": "private", clipPathUnits: "userSpaceOnUse" },
+                          children: [{ tag: "path", attrs: { d: "M60 60 L140 60 L140 120 L60 120 Z", fill: "#000000", id: "r00000001" } }],
+                        },
+                      ],
+                    },
+                  },
+                  { op: "remove", target: "o1a2b3c4d" },
+                  { op: "set", id: "l1", attrs: { "clip-path": "url(#r00000000)" } },
+                ],
+              },
+            ]),
+          });
+        case "disegno.layer.newSublayer":
+          return esito({
+            ops: JSON.stringify([{ op: "add", parent: "l1", pos: { last: true }, elem: { tag: "g", attrs: { id: "l00000000", "fub:layer": "Livello 2" }, children: [] } }]),
+          });
         default:
           return esito({ refused: "unsupported" });
       }
@@ -997,6 +1029,112 @@ describe("la scheda Livelli del Completo", () => {
     expect(written(host, "casa.svg")[0]).toMatch(/<g id="l00000000" fub:layer="Livello 1 copia">\s*<path id="o00000001" d="M60 60 L140 60 L140 120 L60 120 Z"\/>/);
     expect(chiamate.filter((c) => c.id === "disegno.layer.duplicate")).toEqual([{ id: "disegno.layer.duplicate", value: { ids: [3] } }]);
     await waitFor("la riga della copia", () => document.querySelector('.draw-object[data-key="l00000000"]') !== null);
+  });
+
+  it("Nuovo sottolivello passa dal motore: il livello nuovo sta nel livello corrente, che resta lui", async () => {
+    const { fake, chiamate } = livelliFinti(false);
+    const host = await start(createFakeHost({ file: VAULT, draw: true, settings: [drawWorkspace("full", "default")], drawing: fake }));
+    await open("casa.svg");
+    await waitFor("la colonna del Completo", () => tools().join(",") === COLUMN_TOOLS_COMPLETO.join(","));
+    const bottone = (): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>(".draw-objects-menu:not([hidden])");
+    await schedaLivelli();
+    await waitFor("il bottone dei livelli", () => bottone() !== null);
+    const voci = (): HTMLButtonElement[] => {
+      const aperti = document.querySelectorAll<HTMLElement>(".context-menu");
+      return aperti.length === 0 ? [] : [...aperti[aperti.length - 1]!.querySelectorAll<HTMLButtonElement>("button")];
+    };
+    const voce = (frase: string): HTMLButtonElement | undefined => voci().find((each) => each.querySelector(".menu-label")?.textContent === frase);
+    bottone()!.click();
+    await waitFor("la voce Nuovo sottolivello", () => voce("Nuovo sottolivello in «Livello 1»") !== undefined);
+    // Senza oggetti scelti non c'è niente da raccogliere.
+    expect(voce("Raccogli in un nuovo livello")?.getAttribute("aria-disabled")).toBe("true");
+    voce("Nuovo sottolivello in «Livello 1»")!.click();
+    await waitFor("il sottolivello arriva al disco", () => written(host, "casa.svg").length === 1);
+    expect(written(host, "casa.svg")[0]).toMatch(/<g id="l1" fub:layer="Livello 1">[\s\S]*<g id="l00000000" fub:layer="Livello 2">\s*<\/g>\s*<\/g>/);
+    expect(chiamate.filter((c) => c.id === "disegno.layer.newSublayer")).toEqual([{ id: "disegno.layer.newSublayer", value: { parent: 3 } }]);
+    await waitFor("la riga del sottolivello", () => document.querySelector('.draw-object[data-key="l00000000"]') !== null);
+    // Il livello corrente resta quello della radice: il menu elenca i livelli della radice soli.
+    bottone()!.click();
+    await waitFor("il menu dei livelli", () => voce("Nuovo sottolivello in «Livello 1»") !== undefined);
+    expect(voci().filter((each) => each.getAttribute("role") === "menuitemradio").map((each) => each.querySelector(".menu-label")?.textContent)).toEqual(["Livello 1"]);
+  });
+
+  it("la maschera di ritaglio del livello passa dal motore; poi la voce dice Rilascia, e su un livello vuoto è spenta", async () => {
+    const { fake, chiamate } = livelliFinti(false);
+    const host = await start(createFakeHost({ file: VAULT, draw: true, settings: [drawWorkspace("full", "default")], drawing: fake }));
+    await open("casa.svg");
+    await waitFor("la colonna del Completo", () => tools().join(",") === COLUMN_TOOLS_COMPLETO.join(","));
+    const bottone = (): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>(".draw-objects-menu:not([hidden])");
+    await schedaLivelli();
+    await waitFor("il bottone dei livelli", () => bottone() !== null);
+    const voci = (): HTMLButtonElement[] => {
+      const aperti = document.querySelectorAll<HTMLElement>(".context-menu");
+      return aperti.length === 0 ? [] : [...aperti[aperti.length - 1]!.querySelectorAll<HTMLButtonElement>("button")];
+    };
+    const voce = (frase: string): HTMLButtonElement | undefined => voci().find((each) => each.querySelector(".menu-label")?.textContent === frase);
+    bottone()!.click();
+    await waitFor("la voce Crea maschera", () => voce("Crea maschera di ritaglio del livello «Livello 1»") !== undefined);
+    expect(voce("Crea maschera di ritaglio del livello «Livello 1»")!.getAttribute("aria-disabled")).not.toBe("true");
+    voce("Crea maschera di ritaglio del livello «Livello 1»")!.click();
+    await waitFor("il ritaglio arriva al disco", () => written(host, "casa.svg").length === 1);
+    const scritto = written(host, "casa.svg")[0]!;
+    expect(scritto).toMatch(/<clipPath id="r00000000" fub:role="private" clipPathUnits="userSpaceOnUse">/);
+    expect(scritto).toMatch(/<g id="l1" fub:layer="Livello 1" clip-path="url\(#r00000000\)">/);
+    expect(scritto).not.toContain('id="o1a2b3c4d"');
+    expect(chiamate.filter((c) => c.id === "disegno.layer.clippingMask.toggle")).toEqual([{ id: "disegno.layer.clippingMask.toggle", value: { id: 3 } }]);
+    // Ora il livello ritaglia: la stessa voce lo rilascia, anche se il livello non ha più oggetti.
+    bottone()!.click();
+    await waitFor("la voce Rilascia maschera", () => voce("Rilascia maschera di ritaglio del livello «Livello 1»") !== undefined);
+    expect(voce("Rilascia maschera di ritaglio del livello «Livello 1»")!.getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("con un gruppo scelto da solo la voce ritaglia il gruppo, non il livello, come in VectorCraft", async () => {
+    const conGruppo = {
+      ...VAULT,
+      "casa.svg": HOUSE.replace(/\n    (<rect[^\n]*)/, '\n    <g id="og1a1a1a1">\n      $1\n    </g>'),
+    };
+    const { fake, chiamate } = livelliFinti(false);
+    const host = await start(createFakeHost({ file: conGruppo, draw: true, settings: [drawWorkspace("full", "default")], drawing: fake }));
+    await open("casa.svg");
+    await waitFor("la colonna del Completo", () => tools().join(",") === COLUMN_TOOLS_COMPLETO.join(","));
+    const bottone = (): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>(".draw-objects-menu:not([hidden])");
+    await schedaLivelli();
+    const rigaGruppo = (): HTMLElement | null => document.querySelector<HTMLElement>('.draw-object[data-key="og1a1a1a1"]');
+    if (rigaGruppo() === null) rigaLivello()!.querySelector<HTMLElement>(".draw-object-twisty")?.click();
+    await waitFor("la riga del gruppo", () => rigaGruppo() !== null);
+    rigaGruppo()!.querySelector<HTMLElement>(".draw-object-label")!.click();
+    await waitFor("il gruppo scelto", () => rigaGruppo()!.getAttribute("aria-selected") === "true");
+    const voci = (): HTMLButtonElement[] => {
+      const aperti = document.querySelectorAll<HTMLElement>(".context-menu");
+      return aperti.length === 0 ? [] : [...aperti[aperti.length - 1]!.querySelectorAll<HTMLButtonElement>("button")];
+    };
+    const voce = (frase: string): HTMLButtonElement | undefined => voci().find((each) => each.querySelector(".menu-label")?.textContent === frase);
+    bottone()!.click();
+    await waitFor("la voce del gruppo", () => voce("Crea maschera di ritaglio del gruppo scelto") !== undefined);
+    expect(voce("Crea maschera di ritaglio del livello «Livello 1»")).toBeUndefined();
+    voce("Crea maschera di ritaglio del gruppo scelto")!.click();
+    await waitFor("il comando del gruppo", () => chiamate.some((c) => c.id === "disegno.layer.clippingMask.toggle"));
+    expect(chiamate.filter((c) => c.id === "disegno.layer.clippingMask.toggle")).toEqual([{ id: "disegno.layer.clippingMask.toggle", value: {} }]);
+    await waitFor("il ritaglio arriva al disco", () => written(host, "casa.svg").length === 1);
+  });
+
+  it("su un livello vuoto Crea maschera di ritaglio è spenta e dice perché", async () => {
+    const vuota = { ...VAULT, "casa.svg": HOUSE.replace(/\n    <rect[^\n]*/, "") };
+    const { fake } = livelliFinti(false);
+    await start(createFakeHost({ file: vuota, draw: true, settings: [drawWorkspace("full", "default")], drawing: fake }));
+    await open("casa.svg");
+    await waitFor("la colonna del Completo", () => tools().join(",") === COLUMN_TOOLS_COMPLETO.join(","));
+    const bottone = (): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>(".draw-objects-menu:not([hidden])");
+    await schedaLivelli();
+    await waitFor("il bottone dei livelli", () => bottone() !== null);
+    bottone()!.click();
+    const voce = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>(".context-menu button")].find(
+        (each) => each.querySelector(".menu-label")?.textContent === "Crea maschera di ritaglio del livello «Livello 1»",
+      );
+    await waitFor("la voce Crea maschera", () => voce() !== undefined);
+    expect(voce()!.getAttribute("aria-disabled")).toBe("true");
+    expect(voce()!.textContent).toContain("Il livello è vuoto");
   });
 
   it("nel Semplice l'albero resta com'era: i livelli non si cambiano, e il motore non sente niente", async () => {

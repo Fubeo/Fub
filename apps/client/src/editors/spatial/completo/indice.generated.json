@@ -771,6 +771,22 @@
     },
     {
       "fonte": "motore",
+      "id": "attributes.info",
+      "chiamata": {
+        "comando": "disegno.attributes.info"
+      },
+      "etichetta": {
+        "it": "Attributi",
+        "en": "Attributes"
+      },
+      "posto": "interno",
+      "famiglia": "dati",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "clipboard.conflicts",
       "chiamata": {
         "comando": "disegno.clipboard.conflicts"
@@ -1923,6 +1939,38 @@
     },
     {
       "fonte": "motore",
+      "id": "layer.clippingMask.toggle",
+      "chiamata": {
+        "comando": "disegno.layer.clippingMask.toggle"
+      },
+      "etichetta": {
+        "it": "Crea/rilascia maschera di ritaglio",
+        "en": "Make/Release Clipping Mask"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "layer.collectInNew",
+      "chiamata": {
+        "comando": "disegno.layer.collectInNew"
+      },
+      "etichetta": {
+        "it": "Raccogli in un nuovo livello",
+        "en": "Collect in New Layer"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "layer.delete",
       "chiamata": {
         "comando": "disegno.layer.delete"
@@ -1978,6 +2026,22 @@
       "etichetta": {
         "it": "Nascondi altri",
         "en": "Hide Others"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "layer.locate",
+      "chiamata": {
+        "comando": "disegno.layer.locate"
+      },
+      "etichetta": {
+        "it": "Individua oggetto",
+        "en": "Locate Object"
       },
       "posto": "ispettore/livelli",
       "famiglia": "livelli",
@@ -2051,6 +2115,22 @@
     },
     {
       "fonte": "motore",
+      "id": "layer.newSublayer",
+      "chiamata": {
+        "comando": "disegno.layer.newSublayer"
+      },
+      "etichetta": {
+        "it": "Nuovo sottolivello…",
+        "en": "New Sublayer…"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "layer.reverse",
       "chiamata": {
         "comando": "disegno.layer.reverse"
@@ -2074,6 +2154,22 @@
       "etichetta": {
         "it": "Seleziona grafica",
         "en": "Select Art"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "layer.setCurrent",
+      "chiamata": {
+        "comando": "disegno.layer.setCurrent"
+      },
+      "etichetta": {
+        "it": "Imposta livello corrente",
+        "en": "Set Current Layer"
       },
       "posto": "ispettore/livelli",
       "famiglia": "livelli",
@@ -4506,6 +4602,22 @@
       "etichetta": {
         "it": "Imposta punti di ancoraggio",
         "en": "Set Anchors"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "tracciati",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "path.setFillRule",
+      "chiamata": {
+        "comando": "disegno.path.setFillRule"
+      },
+      "etichetta": {
+        "it": "Regola di riempimento",
+        "en": "Fill Rule"
       },
       "posto": "ispettore/design",
       "famiglia": "tracciati",

@@ -41,8 +41,8 @@
 //!   regola `nonzero`). Crea composto toglie i tracciati assorbiti e
 //!   aggiunge il composto come un `<path>` nuovo; Rilascia toglie il
 //!   composto e aggiunge i suoi tracciati liberati; Inverti o punti aggiunti
-//!   su un composto sono un `set` del `d`. Cambiare la regola di riempimento
-//!   è `unsupported`: `fill-rule` non è un attributo della scena.
+//!   su un composto sono un `set` del `d`. La regola di riempimento è
+//!   `fill-rule`, scritta solo dove cambia quella ereditata dal genitore.
 //! - **Forme composte**: una forma composta del motore (un gruppo segnato)
 //!   assorbe e libera i suoi membri come un composto, ma si scrive come un
 //!   oggetto ricco: il `g` col disegno espanso e la ricetta. Un oggetto ricco
@@ -93,12 +93,6 @@ mod testo;
 pub(crate) use righe::righe_scritte;
 use testo::{da_riscrivere, riscrittura, sul_tracciato_cambiato, testo_cambiato, TestoRiscritto};
 pub(crate) use testo::{figlio_sul_tracciato, peso_e_corsivo};
-
-/// `fill-rule` non è un attributo della scena (`docs/reference/scene-format.md`
-/// §4): un elemento che lo scrive diventerebbe estraneo, e i buchi si fanno
-/// col verso dei sottotracciati, con la regola `nonzero` di SVG.
-const REGOLA_FUORI: &str =
-    "la regola di riempimento evenodd non è un attributo della scena: i buchi vanno col verso";
 
 /// Tolleranza relativa con cui due documenti del motore sono uguali: le
 /// matrici composte dagli strumenti e quella ritrovata qui differiscono
@@ -703,6 +697,27 @@ impl Lavoro<'_> {
         false
     }
 
+    /// Vero se il genitore dell'elemento `e` dà ai figli la regola `evenodd`.
+    fn evenodd_ereditato(&self, e: &Elemento) -> bool {
+        e.genitore
+            .and_then(|g| self.copia.mappa.elemento(g))
+            .is_some_and(|p| p.evenodd)
+    }
+
+    /// Vero se l'oggetto del motore `genitore`, dove va un oggetto nuovo, dà
+    /// ai figli la regola `evenodd`: un elemento del file la sua, un gruppo
+    /// nuovo quella del suo genitore, la radice e un livello nuovo `nonzero`.
+    fn evenodd_dentro(&self, genitore: Option<NodeId>) -> bool {
+        let mut corrente = genitore;
+        while let Some(id) = corrente {
+            if let Some(e) = self.elemento(id) {
+                return e.evenodd;
+            }
+            corrente = self.gruppi_nuovi.get(&id).copied().flatten();
+        }
+        false
+    }
+
     fn id_nuovo(&mut self, specie: Specie) -> Result<String, Rifiuto> {
         let mappa = &self.copia.mappa;
         let dati = &self.dati;
@@ -965,13 +980,19 @@ impl Lavoro<'_> {
         for (i, l) in dopo.layers.iter().enumerate() {
             if !prima.nodi.contains_key(&l.id) {
                 self.livello_nuovo(dopo, i)?;
-                // Il contenuto di un livello nuovo (Duplica livello): ogni
-                // oggetto dentro, dopo il `g`, con il suo `add`; il livello
-                // nuovo sta alla radice e non ha una transform.
+                // Il contenuto di un livello nuovo: gli oggetti nuovi
+                // (Duplica livello) dentro, dopo il `g`, ciascuno col suo
+                // `add`; quelli di prima (Raccogli in un nuovo livello) con un
+                // `move` ([`Lavoro::ordine`]). Il livello nuovo sta alla radice
+                // e non ha una transform.
                 if let Some(figli) = l.children().filter(|f| !f.is_empty()) {
                     self.gruppi_nuovi.insert(l.id, None);
-                    let figli: Vec<&Arc<Node>> = figli.iter().collect();
-                    nuovi.extend((0..figli.len()).map(|j| (Some(l.id), figli.clone(), j)));
+                    // La forma di un livello che ritaglia è nel suo `clipPath`.
+                    let figli: Vec<&Arc<Node>> =
+                        figli.iter().skip(usize::from(l.clips())).collect();
+                    if !self.figli_di_prima(&figli, prima)? {
+                        nuovi.extend((0..figli.len()).map(|j| (Some(l.id), figli.clone(), j)));
+                    }
                 }
                 continue;
             }
@@ -994,6 +1015,29 @@ impl Lavoro<'_> {
             {
                 let pos = self.posto(genitore, &fratelli, i)?;
                 self.scrivi_ritaglio(nodo, genitore, parent, pos, locale)?;
+                continue;
+            }
+            // Un sottolivello nuovo (Nuovo sottolivello, Raccogli in un nuovo
+            // livello, ADR 0251): il `g` col suo `fub:layer`; gli oggetti che
+            // c'erano già ci vanno con un `move` ([`Lavoro::ordine`]), quelli
+            // nuovi dopo, ciascuno col suo `add`.
+            if !riscritto && nodo.is_layer() {
+                let figli: Vec<&Arc<Node>> = nodo
+                    .children()
+                    .map(|f| f.iter().skip(usize::from(nodo.clips())).collect())
+                    .unwrap_or_default();
+                let di_prima = self.figli_di_prima(&figli, prima)?;
+                let attrs = self.attributi_del_livello(nodo, genitore)?;
+                self.gruppi_nuovi.insert(nodo.id, genitore);
+                let pos = self.posto(genitore, &fratelli, i)?;
+                self.add.push(json!({
+                    "op": "add", "parent": parent, "pos": pos,
+                    "elem": { "tag": "g", "attrs": attrs, "children": [] },
+                }));
+                if !di_prima {
+                    let dentro = (0..figli.len()).map(|j| (Some(nodo.id), figli.clone(), j));
+                    nuovi.splice(k..k, dentro);
+                }
                 continue;
             }
             if !riscritto && gruppo_di_prima(nodo, prima, &self.riscritti) {
@@ -1134,7 +1178,12 @@ impl Lavoro<'_> {
             } else {
                 let (tag, mut attrs) = match scritto {
                     Some(e) => e,
-                    None => elem(nodo, locale, &self.riferimenti)?,
+                    None => elem(
+                        nodo,
+                        locale,
+                        &self.riferimenti,
+                        self.evenodd_dentro(genitore),
+                    )?,
                 };
                 attrs.insert("id".into(), json!(id));
                 if e_guida(nodo) {
@@ -1388,39 +1437,12 @@ impl Lavoro<'_> {
     }
 
     /// Un livello nuovo del motore in cima al documento: un `<g>` figlio della
-    /// radice con un id di livello nuovo e `fub:layer` col nome del motore
-    /// (formato della scena §3), al suo posto fra i livelli. Si scrive solo un
-    /// livello vuoto, nascosto o bloccato al più: ciò che il formato non dice
-    /// (il modello, la stampa, l'anteprima, le immagini sbiadite, una
-    /// maschera) si rifiuta. Il colore del motore non si scrive: il formato
-    /// non lo ha, e il motore ne dà uno a ogni livello nuovo.
+    /// radice ([`Lavoro::attributi_del_livello`]), al suo posto fra i livelli.
+    /// I suoi oggetti e sottolivelli vengono dopo, ciascuno col suo `add`.
     fn livello_nuovo(&mut self, dopo: &Document, i: usize) -> Result<(), Rifiuto> {
         let l = &dopo.layers[i];
-        let NodeKind::Layer {
-            children,
-            clip,
-            template,
-            printable,
-            preview,
-            dim_images,
-            ..
-        } = &l.kind
-        else {
+        if !l.is_layer() {
             return Err(no("il gesto crea in cima un oggetto che non è un livello"));
-        };
-        if children.iter().any(|c| c.is_layer()) {
-            return Err(no(
-                "il gesto crea un livello dentro un livello, che il formato della scena non ha",
-            ));
-        }
-        if *clip || *template || !*printable || !*preview || dim_images.is_some() {
-            return Err(no(
-                "il livello nuovo ha opzioni che il formato della scena non ha",
-            ));
-        }
-        let nome = self.nome_della_copia(l.name.as_deref().unwrap_or_default());
-        if let Some(perche) = crate::mappa::nome_di_livello_sbagliato(&nome) {
-            return Err(no(perche));
         }
         // Il posto: dopo il livello che gli sta sotto; il primo dei livelli va
         // dopo l'elemento che precede il primo livello del file.
@@ -1461,15 +1483,82 @@ impl Lavoro<'_> {
                 }
             }
         };
+        let attrs = self.attributi_del_livello(l, None)?;
+        self.add.push(json!({
+            "op": "add", "parent": "#root", "pos": pos,
+            "elem": { "tag": "g", "attrs": attrs, "children": [] },
+        }));
+        Ok(())
+    }
+
+    /// Se i figli di un livello nuovo c'erano già tutti (Raccogli in un nuovo
+    /// livello: ci vanno con un `move`) o sono tutti nuovi (Duplica livello:
+    /// ciascuno col suo `add`). Un livello vuoto ha figli nuovi. Gli uni e gli
+    /// altri insieme si rifiutano: i `move` e gli `add` nello stesso `g`
+    /// nuovo non hanno un ordine sicuro.
+    fn figli_di_prima(&self, figli: &[&Arc<Node>], prima: &Posti<'_>) -> Result<bool, Rifiuto> {
+        let di_prima =
+            |c: &&Arc<Node>| prima.nodi.contains_key(&c.id) && !self.riscritti.contains(&c.id);
+        if !figli.is_empty() && figli.iter().all(di_prima) {
+            return Ok(true);
+        }
+        if figli
+            .iter()
+            .all(|c| !prima.nodi.contains_key(&c.id) && !ha_pezzi_di_prima(c, prima))
+        {
+            return Ok(false);
+        }
+        Err(no(
+            "un livello nuovo con oggetti di prima e oggetti nuovi insieme non si scrive",
+        ))
+    }
+
+    /// Gli attributi di un livello nuovo, anche di un sottolivello: un id di
+    /// livello nuovo e `fub:layer` col nome del motore (formato della scena
+    /// §3, ADR 0251). Si scrive solo un livello nascosto o bloccato al più:
+    /// ciò che il formato non dice (il modello, la stampa, l'anteprima, le
+    /// immagini sbiadite) si rifiuta. Un livello che ritaglia (Duplica di un
+    /// livello che ritaglia) ha il suo `clip-path` e un `clipPath` privato
+    /// nuovo ([`Lavoro::ritaglio_del_livello_nuovo`]), nelle coordinate del
+    /// `genitore`. Il colore del motore non si scrive: il formato non lo ha,
+    /// e il motore ne dà uno a ogni livello nuovo.
+    fn attributi_del_livello(
+        &mut self,
+        l: &Node,
+        genitore: Option<NodeId>,
+    ) -> Result<Map<String, Value>, Rifiuto> {
+        let NodeKind::Layer {
+            children,
+            template,
+            printable,
+            preview,
+            dim_images,
+            ..
+        } = &l.kind
+        else {
+            return Err(no("il livello nuovo non è un livello"));
+        };
+        if *template || !*printable || !*preview || dim_images.is_some() {
+            return Err(no(
+                "il livello nuovo ha opzioni che il formato della scena non ha",
+            ));
+        }
+        let nome = self.nome_della_copia(l.name.as_deref().unwrap_or_default());
+        if let Some(perche) = crate::mappa::nome_di_livello_sbagliato(&nome) {
+            return Err(no(perche));
+        }
         let id = self.id_nuovo(Specie::Livello)?;
         self.ids.insert(l.id, id.clone());
         let mut attrs = Map::new();
         attrs.insert("id".into(), json!(id));
         attrs.insert("fub:layer".into(), json!(nome));
+        if let Some(ritaglio) = self.ritaglio_del_livello_nuovo(l, genitore)? {
+            attrs.insert("clip-path".into(), json!(ritaglio));
+        }
         // La scena non mette niente in un livello bloccato: la copia di un
         // livello bloccato (Duplica livello) nasce sbloccata, prende i suoi
         // oggetti e si blocca con un `set`, che va dopo tutti gli `add`.
-        let con_figli = !children.is_empty();
+        let con_figli = children.len() > usize::from(l.clips());
         if l.locked && con_figli {
             self.set
                 .push(json!({ "op": "set", "id": id, "attrs": { "fub:locked": "true" } }));
@@ -1479,11 +1568,7 @@ impl Lavoro<'_> {
         if !l.visible {
             attrs.insert("display".into(), json!("none"));
         }
-        self.add.push(json!({
-            "op": "add", "parent": "#root", "pos": pos,
-            "elem": { "tag": "g", "attrs": attrs, "children": [] },
-        }));
-        Ok(())
+        Ok(attrs)
     }
 
     /// Il nome di un livello nuovo. Duplica livello nomina la copia «X copy»
@@ -1557,8 +1642,19 @@ impl Lavoro<'_> {
                 // Ricco. Se i suoi costrutti cambiano, gli attributi non li
                 // direbbero: si riscrive intero con la sua ricetta. Il
                 // tratteggio semplice fa eccezione: `stroke-dasharray` lo
-                // dice, e `foglia` lo scrive (o rifiuta, e si riscrive).
-                if costrutti_non_detti(&propria_a) != costrutti_non_detti(&propria_b) {
+                // dice, e `foglia` lo scrive (o rifiuta, e si riscrive). Un
+                // gruppo che comincia a ritagliare col suo oggetto più alto
+                // (`layer.clippingMask.toggle`) lo dice con `clip-path`: lo
+                // scrive `ritaglio_messo`.
+                let comincia_a_ritagliare = !b.clips() && a.clips();
+                let senza_il_ritaglio = |n: &Node| {
+                    let mut c = costrutti_non_detti(n);
+                    if comincia_a_ritagliare {
+                        c.retain(|c| *c != ricetta::Costrutto::Ritaglio);
+                    }
+                    c
+                };
+                if senza_il_ritaglio(&propria_a) != senza_il_ritaglio(&propria_b) {
                     self.riscritti.insert(a.id);
                     return Ok(());
                 }
@@ -1759,6 +1855,14 @@ impl Lavoro<'_> {
                 }
                 None => b,
             };
+            let messo;
+            let b: &Node = match self.ritaglio_messo(b, a)? {
+                Some(c) => {
+                    messo = c;
+                    &messo
+                }
+                None => b,
+            };
             if !proprieta_uguali(b, a) {
                 return Err(no(
                     "cambia un gruppo o un livello in un modo che non si scrive",
@@ -1878,7 +1982,10 @@ impl Lavoro<'_> {
             attrs.insert("d".into(), json!(scrivi_d(&trasformato(&pa, locale))));
         }
         if rb != ra {
-            return Err(no(REGOLA_FUORI));
+            attrs.insert(
+                "fill-rule".into(),
+                scrivi_regola(ra, self.evenodd_ereditato(e)),
+            );
         }
         Ok(Some(attrs))
     }
@@ -1964,6 +2071,20 @@ impl Lavoro<'_> {
             }
             None => b,
         };
+        // La regola di riempimento cambiata (Attributi): `fill-rule`, e il
+        // confronto va avanti con la regola nuova.
+        let con_regola;
+        let b = match (regola(b), regola(a)) {
+            (Some(rb), Some(ra)) if rb != ra => {
+                attrs.insert(
+                    "fill-rule".into(),
+                    scrivi_regola(ra, self.evenodd_ereditato(e)),
+                );
+                con_regola = con_la_regola(b, ra);
+                &con_regola
+            }
+            _ => b,
+        };
         // Una matrice che schiaccia (Media che allinea tutti i punti su una
         // retta) non è uno spostamento: il tracciato si riscrive col suo `d`.
         let m = self
@@ -2009,22 +2130,14 @@ impl Lavoro<'_> {
                 return Err(no("il tracciato cambia anche in altro"));
             }
             c
-        } else if let (
-            NodeKind::Path { rule: rb, .. },
-            NodeKind::Path {
-                path: pa, rule: ra, ..
-            },
-            Some(geometria),
-        ) = (&b.kind, &a.kind, geometria_della_forma(e))
+        } else if let (NodeKind::Path { .. }, NodeKind::Path { path: pa, .. }, Some(geometria)) =
+            (&b.kind, &a.kind, geometria_della_forma(e))
         {
             // Una forma semplice deformata (Trasformazione libera con Ctrl,
             // Selezione diretta): come in VectorCraft diventa un tracciato.
             // Il `set` con `tag` la riscrive al suo posto, con gli stessi
             // attributi meno la geometria di prima (scene-operations, «Il
             // tipo di una forma»).
-            if rb != ra {
-                return Err(no(REGOLA_FUORI));
-            }
             let locale = (g * t).inverse();
             if !locale.is_finite() {
                 return Err(no("l'elemento ha una transform che non si inverte"));
@@ -2884,16 +2997,18 @@ fn elem(
     n: &Node,
     locale: Affine,
     r: &Riferimenti,
+    evenodd_genitore: bool,
 ) -> Result<(String, Map<String, Value>), Rifiuto> {
     // Un tracciato composto fatto di tracciati: un solo `<path>` con tutti i
     // sottotracciati, come lo legge la scena.
     if let Some((path, regola)) = tracciato_composto(n) {
         let mut attrs = Map::new();
         attrs.insert("d".into(), json!(scrivi_d(&trasformato(&path, locale))));
-        if regola != FillRule::NonZero {
-            return Err(no(REGOLA_FUORI));
-        }
         scrivi_aspetto(n, locale, "path", r, &mut attrs)?;
+        let valore = scrivi_regola(regola, evenodd_genitore);
+        if !valore.is_null() {
+            attrs.insert("fill-rule".into(), valore);
+        }
         return Ok(("path".to_string(), attrs));
     }
     let NodeKind::Path { path, live, .. } = &n.kind else {
@@ -2950,7 +3065,42 @@ fn elem(
         attrs.insert("d".into(), json!(scrivi_d(&p)));
     }
     scrivi_aspetto(n, locale, tag, r, &mut attrs)?;
+    if let NodeKind::Path { rule, .. } = &n.kind {
+        let valore = scrivi_regola(*rule, evenodd_genitore);
+        if !valore.is_null() {
+            attrs.insert("fill-rule".into(), valore);
+        }
+    }
     Ok((tag.to_string(), attrs))
+}
+
+/// La regola di riempimento di un tracciato o di un tracciato composto del
+/// motore; `None` per gli altri oggetti.
+fn regola(n: &Node) -> Option<FillRule> {
+    match &n.kind {
+        NodeKind::Path { rule, .. } | NodeKind::Compound { rule, .. } => Some(*rule),
+        _ => None,
+    }
+}
+
+/// `n` con la regola di riempimento `r`.
+fn con_la_regola(n: &Node, r: FillRule) -> Node {
+    let mut c = n.clone();
+    if let NodeKind::Path { rule, .. } | NodeKind::Compound { rule, .. } = &mut c.kind {
+        *rule = r;
+    }
+    c
+}
+
+/// Il valore di `fill-rule` per la regola `r` in un genitore che dà ai figli
+/// `evenodd` o no: `null` se è già quella ereditata, come la esporta
+/// VectorCraft (solo `evenodd`, ma qui anche `nonzero` dentro un `evenodd`).
+fn scrivi_regola(r: FillRule, evenodd_genitore: bool) -> Value {
+    match (r, evenodd_genitore) {
+        (FillRule::EvenOdd, false) => json!("evenodd"),
+        (FillRule::NonZero, true) => json!("nonzero"),
+        _ => Value::Null,
+    }
 }
 
 /// Il riempimento e il tratto di un oggetto nuovo, come li scrive il client.

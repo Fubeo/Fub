@@ -18,9 +18,9 @@ use fub_abi::{DrawingDisabledReason, DrawingRefusal, PluginError};
 use fub_motori::{ErroreMotore, Servizi};
 use fub_scene::Role;
 use serde_json::Value;
-use vectorcraft_doc::{Node, NodeId, NodeKind};
+use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 
-use super::{nodi_scelti, StatoFamiglia};
+use super::{nodi_scelti, StatoFamiglia, Tradotto};
 use crate::apertura::Copia;
 use crate::mappa::nome_di_livello_sbagliato;
 
@@ -110,6 +110,10 @@ impl StatoFamiglia for Stato {
         }
     }
 
+    fn traduci_dopo(id: &str, copia: &Copia, dopo: &Document) -> Result<Option<Tradotto>, PluginError> {
+        Ok(if id == "layer.collectInNew" { nome_della_raccolta(copia, dopo) } else { None })
+    }
+
     /// Il confronto del testo senza un testo fra gli oggetti scelti non parte: `empty`, come un comando
     /// che non tocca niente. Il motore lo direbbe con un errore in inglese («select a text object»).
     fn rifiuto(id: &str, copia: &Copia, selezione: &[String]) -> Option<DrawingRefusal> {
@@ -143,7 +147,7 @@ impl StatoFamiglia for Stato {
         if ALTRI_LIVELLI.contains(&id) {
             return Ok(livelli_della_selezione(copia, selezione, valore));
         }
-        if !matches!(id, "layer.new" | "layer.setProps") {
+        if !matches!(id, "layer.new" | "layer.newSublayer" | "layer.setProps") {
             return Ok(valore);
         }
         match valore.get("name") {
@@ -152,7 +156,7 @@ impl StatoFamiglia for Stato {
                     return Err(PluginError::BadArgs(perche.into()));
                 }
             }
-            Some(Value::Null) | None if id == "layer.new" => {
+            Some(Value::Null) | None if id != "layer.setProps" => {
                 if !valore.is_object() {
                     valore = Value::Object(serde_json::Map::new());
                 }
@@ -206,12 +210,23 @@ impl StatoFamiglia for Stato {
                 fuori_dal_formato(valore)
             }
             "layer.new" => fuori_dal_formato(valore),
+            "layer.newSublayer" => genitore_del_sottolivello(copia, valore).or_else(|| fuori_dal_formato(valore)),
+            // Raccogli in un nuovo livello: le righe date, o senza righe gli oggetti scelti (quelli
+            // bloccati li ha già rifiutati `esegui`). Toglierle da un livello bloccato lo cambia.
+            "layer.collectInNew" => match valore.get("ids") {
+                None | Some(Value::Null) => selezione.is_empty().then_some(DrawingRefusal::Empty),
+                Some(_) => match livelli_del_valore(copia, valore) {
+                    Ok(righe) => righe.iter().any(|&i| bloccato_con_antenati(copia, i)).then_some(DrawingRefusal::Locked),
+                    Err(motivo) => Some(motivo),
+                },
+            },
             // Duplica livello copia le righe che la scheda Livelli manda (anche un livello bloccato:
             // la copia resta bloccata, come in VectorCraft); senza righe il motore copierebbe il
             // livello corrente del motore, che non è quello del client.
             "layer.duplicate" => livelli_del_valore(copia, valore).err(),
             "layer.move" => righe_da_spostare(copia, valore),
             "layer.flatten" => livello_da_appiattire(copia, valore),
+            "layer.clippingMask.toggle" => livello_che_ritaglia(copia, selezione, valore),
             "node.move" => {
                 let Some(chi) = valore.get("id").and_then(Value::as_u64) else {
                     return Some(DrawingRefusal::Empty);
@@ -280,7 +295,10 @@ fn livelli_della_selezione(copia: &Copia, selezione: &[String], mut valore: Valu
 
 /// I comandi che cambiano il documento su un livello: la scheda Livelli li chiama con il suo livello.
 fn cambia_il_livello(id: &str) -> bool {
-    matches!(id, "layer.delete" | "layer.setProps" | "layer.merge" | "layer.reverse" | "node.move" | "layer.move" | "layer.flatten")
+    matches!(
+        id,
+        "layer.delete" | "layer.setProps" | "layer.merge" | "layer.reverse" | "node.move" | "layer.move" | "layer.flatten" | "layer.clippingMask.toggle"
+    )
 }
 
 /// Unire e invertire (T15, giro 2): le righe del comando sono almeno due, e unire vuole dei livelli
@@ -315,9 +333,87 @@ fn righe_da_unire_o_invertire(id: &str, copia: &Copia, valore: &Value) -> Result
     Ok(())
 }
 
-/// Nuovo livello e Duplica livello non vogliono un oggetto scelto, ma cambiano il documento.
+/// Nuovo livello, Nuovo sottolivello, Duplica livello e Raccogli in un nuovo livello non vogliono
+/// un oggetto scelto, ma cambiano il documento.
 fn crea_livello(id: &str) -> bool {
-    matches!(id, "layer.new" | "layer.duplicate")
+    matches!(id, "layer.new" | "layer.newSublayer" | "layer.duplicate" | "layer.collectInNew")
+}
+
+/// Il genitore di Nuovo sottolivello (`parent`) è un livello della mappa e non è bloccato: senza
+/// genitore il motore prenderebbe il suo livello corrente, che non è quello della scheda Livelli
+/// (`empty`, come Duplica livello senza righe). Un oggetto o un gruppo non prende un sottolivello.
+fn genitore_del_sottolivello(copia: &Copia, valore: &Value) -> Option<DrawingRefusal> {
+    let genitore = match valore.get("parent") {
+        None | Some(Value::Null) => return Some(DrawingRefusal::Empty),
+        Some(v) => match v.as_u64().and_then(|n| copia.mappa.del_nodo(NodeId(n))) {
+            Some(g) => g,
+            None => return Some(DrawingRefusal::Unmapped),
+        },
+    };
+    if copia.mappa.elemento(genitore).is_none_or(|e| e.ruolo != Role::Layer) {
+        return Some(DrawingRefusal::Unsupported);
+    }
+    bloccato_con_antenati(copia, genitore).then_some(DrawingRefusal::Locked)
+}
+
+/// Il livello che ritaglia (`layer.clippingMask.toggle`): la riga `id`, un livello o un gruppo, o
+/// senza riga il gruppo scelto da solo. Senza l'una né l'altro il motore prenderebbe il suo livello
+/// corrente, che non è quello del client: `empty`. Un livello o un gruppo bloccato non cambia; uno
+/// vuoto non ha con che ritagliare (`empty`), e uno con in cima un gruppo, un'immagine o un testo
+/// non si fa (`unsupported`).
+fn livello_che_ritaglia(copia: &Copia, selezione: &[String], valore: &Value) -> Option<DrawingRefusal> {
+    let nodo = match valore.get("id") {
+        None | Some(Value::Null) => match nodi_scelti(copia, selezione).as_deref() {
+            Ok([scelto]) => *scelto,
+            Err(DrawingRefusal::Unmapped) => return Some(DrawingRefusal::Unmapped),
+            _ => return Some(DrawingRefusal::Empty),
+        },
+        Some(v) => match v.as_u64() {
+            Some(n) => NodeId(n),
+            None => return Some(DrawingRefusal::Unmapped),
+        },
+    };
+    let Some(riga) = copia.mappa.del_nodo(nodo) else {
+        return Some(DrawingRefusal::Unmapped);
+    };
+    let ruolo = copia.mappa.elemento(riga).map(|e| e.ruolo);
+    // Senza un id il motore prende un gruppo scelto da solo: un altro oggetto scelto non conta.
+    if valore.get("id").is_none_or(Value::is_null) && ruolo != Some(Role::Group) {
+        return Some(DrawingRefusal::Empty);
+    }
+    if !matches!(ruolo, Some(Role::Layer | Role::Group)) {
+        return Some(DrawingRefusal::Unsupported);
+    }
+    if bloccato_con_antenati(copia, riga) {
+        return Some(DrawingRefusal::Locked);
+    }
+    // Fare il ritaglio vuole un oggetto in cima che sia un tracciato (anche composto): un livello
+    // vuoto non ha niente con cui ritagliare, e un gruppo o un'immagine in cima non ritagliano. Il
+    // testo che ritaglia il file non lo scrive ancora.
+    let n = copia.documento.node(nodo)?;
+    if n.clips() {
+        return None;
+    }
+    match n.children().and_then(|f| f.last()).map(|c| &c.kind) {
+        None => Some(DrawingRefusal::Empty),
+        Some(NodeKind::Path { guide: false, .. } | NodeKind::Compound { .. }) => None,
+        Some(_) => Some(DrawingRefusal::Unsupported),
+    }
+}
+
+/// Il livello che Raccogli in un nuovo livello crea prende il primo «Livello N» libero, come Nuovo
+/// livello: il motore lo chiamerebbe «Layer N», e non ha un argomento per il nome.
+fn nome_della_raccolta(copia: &Copia, dopo: &Document) -> Option<Tradotto> {
+    let mut nuovi = Vec::new();
+    dopo.walk(|n| {
+        if n.is_layer() && copia.documento.node(n.id).is_none() {
+            nuovi.push(n.id);
+        }
+    });
+    let [nuovo] = nuovi[..] else { return None };
+    let mut documento = dopo.clone();
+    documento.node_mut(nuovo)?.name = Some(copia.mappa.nome_libero());
+    Some(Tradotto { documento, perdite: Vec::new() })
 }
 
 /// Le voci di Uguale che confrontano il testo scelto: vogliono un testo fra gli oggetti scelti.

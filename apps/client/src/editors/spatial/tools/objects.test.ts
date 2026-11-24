@@ -266,6 +266,20 @@ describe("il puntatore", () => {
   });
 });
 
+describe("il livello corrente (Imposta livello corrente di VectorCraft)", () => {
+  it("con onCurrent un clic sul livello lo rende corrente e non lo chiude; il triangolo lo chiude", () => {
+    mount(ENTRIES, [], { onCurrent: (key) => calls.push(`current ${key}`) });
+    const prima = rows().map((row) => row.dataset.key);
+    host.querySelector('[data-key="l2"] .draw-object-label')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(calls).toEqual(["current l2"]);
+    expect(rows().map((row) => row.dataset.key)).toEqual(prima);
+    expect(chosen).toEqual([]);
+    host.querySelector('[data-key="l2"] .draw-object-twisty')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(calls).toEqual(["current l2"]);
+    expect(rows().length).toBeLessThan(prima.length);
+  });
+});
+
 describe("dentro i gruppi", () => {
   const NESTED: readonly TreeEntry[] = [
     layer("l1", [
@@ -310,6 +324,18 @@ describe("dentro i gruppi", () => {
     (document.activeElement as HTMLElement).blur();
     tree.update(NESTED, ["b"], 2);
     expect(rows().map((row) => row.dataset.key)).toEqual(["l1", "h", "g"]);
+  });
+
+  it("Individua oggetto riapre i gruppi chiusi sulla riga, anche con la stessa selezione", () => {
+    mount(NESTED);
+    tree.update(NESTED, ["b"], 2);
+    host.querySelector('[data-key="g"] .draw-object-twisty')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(rows().map((row) => row.dataset.key)).toEqual(["l1", "h", "g"]);
+    expect(tree.locate("b")).toBe(true);
+    expect(rows().map((row) => row.dataset.key)).toEqual(["l1", "h", "g", "c", "i", "b", "a"]);
+    expect(active()?.dataset.key).toBe("b");
+    expect(chosen).toEqual([]);
+    expect(tree.locate("nessuno")).toBe(false);
   });
 
   it("blocca e nasconde la riga attiva coi tasti e coi segni, dove si può", () => {
@@ -861,11 +887,21 @@ describe("spostare", () => {
     expect(rowEl("b").dataset.drop).toBe("after");
     expect(depthOf("b")).toBe("0");
     expect(host.querySelector<HTMLElement>(".draw-objects-ghost")!.textContent).toBe("l1");
-    pointer("pointermove", treeEl(), 30);
+    // Sul bordo alto della riga di l2: sopra.
+    pointer("pointermove", treeEl(), 5);
     expect(rowEl("l2").dataset.drop).toBe("before");
-    pointer("pointerup", treeEl(), 30, { buttons: 0 });
+    pointer("pointerup", treeEl(), 5, { buttons: 0 });
     expect(moves).toEqual([[["l1"], { key: "l2", place: "before" }]]);
     expect(chosen).toEqual([]);
+  });
+
+  it("nel mezzo della riga di un livello, un livello ci entra e diventa un sottolivello", () => {
+    layout();
+    mountMoving(["d"]);
+    pointer("pointerdown", labelOf("l1"), 4 * ROW_PX + 10);
+    pointer("pointermove", treeEl(), ROW_PX / 2);
+    pointer("pointerup", treeEl(), ROW_PX / 2, { buttons: 0 });
+    expect(moves).toEqual([[["l1"], { key: "l2", place: "top" }]]);
   });
 
   it("una riga scelta porta con sé le altre scelte, in ordine di documento", () => {
