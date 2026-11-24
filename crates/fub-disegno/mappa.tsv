@@ -131,9 +131,9 @@ motore	css.export	Export CSS		web	F3	T22	da fare	ispettore/design/documento	fami
 motore	path.mirrorCut	Mirror & Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia		Specchia e taglia
 motore	path.lineCut	Line Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia		Taglio linea
 motore	path.rectCut	Rectangle Cut		tracciati	F1	T12	fatto	ispettore/design	famiglia		Taglio rettangolare
-motore	dimension.create	Create Dimension		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Crea quota
-motore	dimension.update	Update Dimensions		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Aggiorna quote
-motore	dimension.applyToAll	Apply to All		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Applica a tutti
+motore	dimension.create	Create Dimension		tavole	F2	T19	fatto	interno	famiglia	la crea lo strumento Quota col suo clic (i punti e il tipo arrivano dal gesto): fuori dalla ricerca	Crea quota
+motore	dimension.update	Update Dimensions		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Aggiorna quote
+motore	dimension.applyToAll	Apply to All		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Applica a tutti
 motore	stroke.widthPoint.set	Width Point		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Punto di larghezza
 motore	stroke.widthPoint.remove	Delete Width Point		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Elimina punto di larghezza
 motore	stroke.widthPoint.copy	Copy Width Point		aspetto	F1	T15	da fare	ispettore/design	famiglia	lo strumento Larghezza scrive il profilo nella ricetta del file (letto alla riapertura); manca la voce nell'ispettore	Copia punto di larghezza
@@ -353,9 +353,9 @@ motore	appearance.newArt	New Art Appearance		aspetto	F1	T15	da fare	interno	fami
 motore	file.newPresets	New Document Presets		formati	F3	T23	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Preset nuovo documento
 motore	file.newPresets.save	Save Preset		formati	F3	T23	da fare	menu/file	famiglia		Salva preset
 motore	file.newPresets.delete	Delete Preset		formati	F3	T23	da fare	menu/file	famiglia		Elimina preset
-motore	object.objectsOnPath.attach	Attach	Object › Objects on Path	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Aggancia
-motore	object.objectsOnPath.options	Objects on Path Options		dinamici	F2	T21	da fare	menu/oggetto	famiglia		Opzioni oggetti su tracciato
-motore	object.objectsOnPath.expand	Expand	Object › Objects on Path	dinamici	F2	T21	da fare	menu/oggetto	famiglia		Espandi
+motore	object.objectsOnPath.attach	Attach	Object › Objects on Path	dinamici	F2	T21	fatto	menu/oggetto	famiglia	gli oggetti scelti vanno sul tracciato dato in un gruppo vivo, che il file tiene con la ricetta; dal menu, senza tracciato, sceglie lo strumento Oggetti sul tracciato	Aggancia
+motore	object.objectsOnPath.options	Objects on Path Options		dinamici	F2	T21	fatto	ispettore/design	famiglia	la sezione «Oggetti sul tracciato» della scheda Design: punto di aggancio e rotazione dei gruppi scelti, come il pannello Proprietà di VectorCraft	Opzioni oggetti su tracciato
+motore	object.objectsOnPath.expand	Expand	Object › Objects on Path	dinamici	F2	T21	fatto	menu/oggetto	famiglia	il gruppo diventa un gruppo semplice del tracciato e degli oggetti, senza ricetta	Espandi
 motore	transparency.makeOpacityMask	Make Opacity Mask	Window › Transparency	aspetto	F1	T15	fatto	ispettore/design	famiglia	due o più oggetti: il più alto fa da maschera e la scena la scrive con la ricetta, con un `mask` e la sua regione (un oggetto solo, la maschera per clip spento o invertita sono unsupported; K6 T15 giro maschere)	Crea maschera di opacità
 motore	transparency.releaseOpacityMask	Release Opacity Mask	Window › Transparency	aspetto	F1	T15	da fare	ispettore/design	famiglia	Rilascia rimette il contenuto sopra ogni oggetto con id nuovi (il motore lo fa in più pezzi): la differenza non ha ancora una prova sul file, e senza prova non si scrive (K6 T15 giro maschere)	Rilascia maschera di opacità
 motore	transparency.disableOpacityMask	Disable Opacity Mask	Window › Transparency	aspetto	F1	T15	da fare	ispettore/design	famiglia	la scena non ha un attributo per una maschera disattivata, scollegata o invertita, né per una che non ritaglia: la ricetta la terrebbe, ma non è ancora provato che la riscrittura regga (K6 T15 giro maschere)	Disattiva maschera di opacità
@@ -627,8 +627,8 @@ motore	text.thread.releaseSelection	Release Selection	Type › Threaded Text	tes
 motore	text.thread.remove	Remove Threading	Type › Threaded Text	testo	F2	T16	da fare	menu/testo	famiglia		Rimuovi concatenamento
 motore	text.thread.break	Break Thread		testo	F2	T16	da fare	ispettore/design	famiglia		Interrompi concatenamento
 motore	text.thread.info	Threads		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Concatenamenti
-motore	type.orientation.vertical	Vertical	Type › Orientation	testo	F2	T16	da fare	menu/testo	famiglia		Verticale
-motore	type.orientation.horizontal	Horizontal	Type › Orientation	testo	F2	T16	da fare	menu/testo	famiglia		Orizzontale
+motore	type.orientation.vertical	Vertical	Type › Orientation	testo	F2	T16	fatto	menu/testo	famiglia		Verticale
+motore	type.orientation.horizontal	Horizontal	Type › Orientation	testo	F2	T16	fatto	menu/testo	famiglia		Orizzontale
 motore	type.createOutlines	Create Outlines	Type	testo	F2	T16	fatto	menu/testo	famiglia		Crea contorni
 motore	type.scaleTextAttributes	Scale Text Attributes	Type	testo	F2	T16	da fare	menu/testo	famiglia		Scala attributi di testo
 motore	type.opticalMarginAlignment	Optical Margin Alignment	Type	testo	F2	T16	da fare	menu/testo	famiglia		Allineamento ottico dei margini
@@ -1291,7 +1291,7 @@ strumento	curvature	Curvature Tool		tracciati	F1	T12	fatto	colonna/disegna	famig
 strumento	type	Type Tool		testo	F2	T16	fatto	colonna/testo	famiglia	riquadro «type»	Strumento Testo
 strumento	areaType	Area Type Tool		testo	F2	T16	fatto	colonna/testo	famiglia	riquadro «type»; trascinato fa il riquadro; sul contorno di un rettangolo dritto lo prende come cornice, un altro tracciato è rifiutato (il file scrive solo la larghezza)	Strumento Testo in area
 strumento	typeOnPath	Type on a Path Tool		testo	F2	T16	fatto	colonna/testo	famiglia	riquadro «type»; un clic su un tracciato aperto o su una forma ci mette il testo, che parte dal punto toccato; il tracciato diventa privato del testo, in un passo solo di Annulla; un clic lontano dai tracciati fa un testo da punto; Alt passa a Testo in area	Strumento Testo su tracciato
-strumento	verticalType	Vertical Type Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo verticale
+strumento	verticalType	Vertical Type Tool		testo	F2	T16	fatto	colonna/testo	famiglia	riquadro «type»	Strumento Testo verticale
 strumento	verticalAreaType	Vertical Area Type Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo in area verticale
 strumento	verticalTypeOnPath	Vertical Type on a Path Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Testo verticale su tracciato
 strumento	touchType	Touch Type Tool		testo	F2	T16	da fare	colonna/testo	famiglia	riquadro «type»	Strumento Ritocco testo
@@ -1344,8 +1344,8 @@ strumento	gradient	Gradient Tool		colore	F1	T14	fatto	colonna/colore	famiglia	ri
 strumento	eyedropper	Eyedropper Tool		colore	F1	T14	fatto	colonna/colore	famiglia	riquadro «eyedropper»	Strumento Contagocce
 strumento	measure	Measure Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «eyedropper»; trascinato misura distanza, angolo, dX e dY; la misura resta sul foglio fino alla misura dopo (la tiene il client: la sessione rimette lo strumento a capo dopo il commit); Esc a metà riporta quella di prima	Strumento Misura
 strumento	blend	Blend Tool		dinamici	F2	T21	fatto	colonna/oggetti	famiglia	riquadro «blend»; due clic su due oggetti fanno una fusione; un clic su un altro oggetto con la fusione scelta la allunga; Alt-clic o doppio clic aprono le Opzioni fusione	Strumento Fusione
-strumento	objectsOnPath	Objects on Path Tool		dinamici	F2	T21	da fare	colonna/oggetti	famiglia	riquadro «blend»	Strumento Oggetti su tracciato
-strumento	dimension	Dimension Tool		tavole	F2	T19	da fare	colonna/misura	famiglia	riquadro «dimension»	Strumento Quota
+strumento	objectsOnPath	Objects on Path Tool		dinamici	F2	T21	fatto	colonna/oggetti	famiglia	un clic su un tracciato attacca gli oggetti scelti; la barra dello strumento dà il punto di aggancio e la rotazione	Strumento Oggetti su tracciato
+strumento	dimension	Dimension Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «eyedropper»; sopra un lato (lineare), un angolo (angolare) o un cerchio (radiale) si trascina fuori e il rilascio la posa; coi clic si scelgono due punti o due lati, poi un clic la posa; un clic su un cerchio dà il raggio; Esc annulla; la fila sceglie il tipo e apre «Opzioni quota…» per lo stile delle quote nuove; la sezione «Quota» del Design cambia la distanza e lo stile delle quote scelte e li applica a tutte	Strumento Quota
 strumento	symbolSprayer	Symbol Sprayer Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Spruzzo simboli
 strumento	symbolShifter	Symbol Shifter Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Spostamento simboli
 strumento	symbolScruncher	Symbol Scruncher Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Addensamento simboli
@@ -1372,7 +1372,7 @@ strumento	printTiling	Print Tiling Tool		stampa	F4	T25	da fare	colonna/misura	so
 strumento	zoom	Zoom Tool		nucleo	F1	T11	fatto	colonna/vista	nucleo	la vista di Fub ingrandisce (lo strumento del motore è vuoto)	Strumento Zoom
 strumento	anchorEraserBrush	Anchor Eraser Brush		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «anchorEraserBrush» (aggiunta di VectorCraft)	Pennello gomma punti di ancoraggio
 strumento	extendPath	Extend Path Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «extendPath» (aggiunta di VectorCraft)	Strumento Estendi tracciato
-strumento	measureInspect	Measure & Inspect Tool		tavole	F2	T19	da fare	colonna/misura	famiglia	riquadro «measureInspect» (aggiunta di VectorCraft)	Strumento Misura e ispeziona
+strumento	measureInspect	Measure & Inspect Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «eyedropper» (aggiunta di VectorCraft); trascinato misura come la Misura, e la misura resta sul foglio fino alla misura dopo (la tiene il client); al passaggio sopra un tracciato ne legge aperto o chiuso, i punti, le lunghezze, l'area, la curvatura e la direzione, sopra un punto anche l'angolo e le maniglie; il disegno non cambia	Strumento Misura e ispeziona
 strumento	parametricShape	Parametric Shape Tool		forme	F1	T13	fatto	colonna/forme	famiglia	riquadro «rectangle», dopo le forme; un trascinamento dal centro la disegna grande e girata, ↑↓ e ←→ ne cambiano i numeri mentre si trascina; i numeri restano nella ricetta del file, e un clic la riprende con le sue maniglie; il doppio clic sul vuoto ne mette una con gli ultimi numeri	Strumento Forma parametrica
 strumento	cornerTool	Corner Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «cornerTool» (aggiunta di VectorCraft)	Strumento Angoli
 strumento	slideAnchor	Slide Anchor Along Path		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «slideAnchor» (aggiunta di VectorCraft)	Fai scorrere il punto di ancoraggio lungo il tracciato
@@ -1514,7 +1514,7 @@ pannello	appearance	Appearance	Window	aspetto	F1	T15	da fare	ispettore/design	fa
 pannello	artboards	Artboards	Window	tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Tavole da disegno
 pannello	asset_export	Asset Export	Window	web	F3	T22	da fare	ispettore/design/documento	famiglia		Esportazione risorse
 pannello	attributes	Attributes	Window	dati	F4	T26	da fare	ispettore/design	famiglia		Attributi
-pannello	blend	Blend	Window	dinamici	F2	T21	da fare	finestra	famiglia		Fusione
+pannello	blend	Blend	Window	dinamici	F2	T21	fatto	ispettore/design/blend	famiglia	la sezione Fusione del Design: Crea, spaziatura, orientamento, andamento, rampa e spostamento colore della fusione scelta (o delle nuove), inverti, sostituisci dorso, espandi e rilascia	Fusione
 pannello	brushes	Brushes	Window	pennelli	F2	T17	da fare	ispettore/risorse	famiglia		Pennelli
 pannello	character	Character	Window	testo	F2	T16	fatto	ispettore/design	famiglia		Carattere
 pannello	color	Color	Window	colore	F1	T14	fatto	ispettore/design	famiglia	il pannello è la sezione Colore del Design (colore-sezione.ts) con i pozzi del kit; CMYK, HSB e Grigi sono modelli dell'interfaccia del motore: il formato scrive solo #rrggbb	Colore

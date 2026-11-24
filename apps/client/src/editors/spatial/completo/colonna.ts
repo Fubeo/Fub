@@ -44,9 +44,9 @@ export const CASELLE: readonly Casella[] = [
   { id: "type", gruppo: "shape", strumenti: ["motore:type", "motore:areaType", "motore:typeOnPath", "motore:verticalType", "motore:verticalAreaType", "motore:verticalTypeOnPath", "motore:touchType", "text"] },
   { id: "rotate", gruppo: "modify", strumenti: ["motore:rotate", "motore:reflect", "motore:scale", "motore:shear", "motore:reshape", "motore:freeTransform", "motore:puppetWarp"] },
   { id: "width", gruppo: "modify", strumenti: ["motore:width", "motore:warp", "motore:twirl", "motore:pucker", "motore:bloat", "motore:scallop", "motore:crystallize", "motore:wrinkle"] },
-  { id: "shapeBuilder", gruppo: "modify", strumenti: ["motore:shapeBuilder", "motore:livePaintBucket", "motore:livePaintSelection", "motore:blend"] },
+  { id: "shapeBuilder", gruppo: "modify", strumenti: ["motore:shapeBuilder", "motore:livePaintBucket", "motore:livePaintSelection", "motore:blend", "motore:objectsOnPath"] },
   { id: "gradient", gruppo: "color", strumenti: ["motore:gradient", "motore:mesh"] },
-  { id: "eyedropper", gruppo: "color", strumenti: ["motore:eyedropper", "motore:measure"] },
+  { id: "eyedropper", gruppo: "color", strumenti: ["motore:eyedropper", "motore:measure", "motore:measureInspect", "motore:dimension"] },
   { id: "hand", gruppo: "view", strumenti: ["motore:hand", "motore:zoom", "motore:rotateView", "motore:printTiling", "hand", "zoom"] },
 ];
 
@@ -134,6 +134,9 @@ export const MOTORE_PRONTO: ReadonlySet<string> = new Set([
   // aggiunge un oggetto alla stessa fusione; la fusione va nel file con la
   // ricetta. Il doppio clic (o Alt+clic) apre le Opzioni fusione.
   "blend",
+  // Gli Oggetti sul tracciato: il clic su un tracciato vi attacca gli oggetti
+  // scelti, distribuiti lungo la linea; il gruppo va nel file con la ricetta.
+  "objectsOnPath",
   // La Trama sfumatura: il clic su un oggetto ne fa una trama, sulla trama
   // aggiunge una linea; i punti scelti prendono il colore e la trasparenza.
   "mesh",
@@ -150,12 +153,17 @@ export const MOTORE_PRONTO: ReadonlySet<string> = new Set([
   // Il Testo in area: trascinato fa il riquadro, sul contorno di un rettangolo lo prende come cornice.
   "areaType",
   "typeOnPath",
+  "verticalType",
   // T15 giro 6: lo strumento Sfumatura, con il suo annotatore.
   "gradient",
   // T14 giro 6: il Contagocce (la casella «colore»).
   "eyedropper",
   // La Misura: la linea e le misure restano sul foglio fino alla misura dopo.
   "measure",
+  // Misura e ispeziona: la misura che resta, e al passaggio la lettura del tracciato sotto il mouse.
+  "measureInspect",
+  // La Quota (tavole): la fila del tipo e delle opzioni, la sezione del Design.
+  "dimension",
   // La Tavola: crea, sposta (coi disegni dentro) e ridimensiona le tavole.
   "artboard",
   // La Forma parametrica: una forma viva, coi suoi numeri nella ricetta del file.
@@ -182,6 +190,8 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   // Le trasformazioni (T13 giro 5): Inclina ha il parallelogramma del catalogo.
   eyedropper: "draw-eyedropper",
   measure: "draw-measure",
+  measureInspect: "draw-measure-inspect",
+  dimension: "draw-dimension",
   artboard: "draw-artboard",
   parametricShape: "draw-parametric",
   shaper: "draw-to-shape",
@@ -193,6 +203,7 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   width: "draw-width-tool",
   livePaintBucket: "draw-live-paint-bucket",
   blend: "draw-blend",
+  objectsOnPath: "draw-objects-on-path",
   livePaintSelection: "draw-live-paint-selection",
   mesh: "draw-mesh",
   warp: "draw-warp",
@@ -246,6 +257,7 @@ export const ICONE_MOTORE: Readonly<Record<string, string>> = {
   type: "draw-text",
   areaType: "draw-area-type",
   typeOnPath: "draw-type-on-path",
+  verticalType: "draw-vertical-type",
   // Lo strumento Sfumatura: l'icona del prototipo (`data-slot="gradient"`).
   gradient: "draw-gradient",
 };

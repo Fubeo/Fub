@@ -72,7 +72,7 @@ import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";
 import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } from "./sessione";
 import { cursoreDelloStrumento, motoreDelloStrumento, StatiStrumenti } from "./strumento";
 import { Scrittura, STRUMENTI_CHE_SCRIVONO } from "./scrittura";
-import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI } from "./tracciati";
+import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } from "./tracciati";
 
 /// Gli strumenti che scelgono un oggetto a clic e restano aperti fra un clic e
 /// l'altro finché il motore dice `busy`: la Fusione (il primo oggetto, poi il
@@ -519,6 +519,11 @@ export interface GestiMotoreContext {
   /// quando esce dal foglio o preme. Con uno strumento del motore scelto il
   /// passaggio va al motore (cursore e segni, come in VectorCraft).
   motoreSopra: (p: Point | null) => void;
+  /// La vista è cambiata (zoom, spostamento, rotazione): i segni che restano
+  /// sul foglio senza un gesto (la Misura, il passaggio) si rifanno alla
+  /// scala nuova, come VectorCraft che li ridisegna a ogni fotogramma.
+  /// Facoltativo: la vista nasce prima dei gesti del motore.
+  motoreVista?: () => void;
   /// Il Pennello tondo (K6 T12, giro 2): a rilascio il colpo va al motore in un solo comando col colore.
   pennelloEnd: (punti: readonly Point[], colore: string) => void;
 }
@@ -604,7 +609,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// lo strumento cambiato.
   let misura: readonly DrawingOverlay[] | null = null;
   const mostraMisura = (): void => {
-    if (misura !== null && ctx.motoreTool === "measure") ctx.showShape(segniComeForma(misura, ctx.camera.scale), IDENTITY);
+    if (misura !== null && tieneLaMisura(ctx.motoreTool)) ctx.showShape(segniComeForma(misura, ctx.camera.scale), IDENTITY);
   };
   const ingressi: DrawingInput[] = [];
   let fotogrammaScrittura: number | null = null;
@@ -820,13 +825,17 @@ export function installGestiMotore(ctx: EditorContext): void {
   let sopra: Point | null = null;
   let fotogrammaSopra: number | null = null;
   let sopraInVolo = false;
-  /// I segni del passaggio sono sul foglio.
+  /// I segni del passaggio sono sul foglio, e quelli che il motore ha dato.
   let segniSopra = false;
+  let ultimiSopra: readonly DrawingOverlay[] = [];
 
   const togliSegniSopra = (): void => {
     if (!segniSopra) return;
     segniSopra = false;
-    if (ctx.current === null) ctx.showShape(null, IDENTITY);
+    if (ctx.current === null) {
+      ctx.showShape(null, IDENTITY);
+      mostraMisura();
+    }
   };
 
   ctx.motoreSopra = (p) => {
@@ -843,6 +852,23 @@ export function installGestiMotore(ctx: EditorContext): void {
   ctx.life.add(() => {
     if (fotogrammaSopra !== null) cancelAnimationFrame(fotogrammaSopra);
   });
+
+  /// I segni del passaggio, con la misura che resta, alla scala di adesso.
+  /// `false` se non ce n'è nessuno.
+  const mostraSopra = (id: string): boolean => {
+    const conMisura = misura !== null && tieneLaMisura(id) ? misura : [];
+    const segni = segniComeForma([...conMisura, ...ultimiSopra], ctx.camera.scale);
+    if (segni === null) return false;
+    segniSopra = true;
+    ctx.showShape(segni, IDENTITY);
+    return true;
+  };
+  ctx.motoreVista = () => {
+    if (ctx.disposed || ctx.current !== null) return;
+    const id = ctx.motoreTool;
+    if (segniSopra && id !== null) mostraSopra(id);
+    else mostraMisura();
+  };
 
   const mandaSopra = (): void => {
     fotogrammaSopra = null;
@@ -867,12 +893,9 @@ export function installGestiMotore(ctx: EditorContext): void {
           return;
         }
         if (esito.state) ctx.surface.style.cursor = cursoreDelloStrumento(id, esito.state.cursor, ctx.preciseCursors);
-        const segni = segniComeForma(esito.preview?.overlays ?? [], ctx.camera.scale);
-        if (segni === null) togliSegniSopra();
-        else {
-          segniSopra = true;
-          ctx.showShape(segni, IDENTITY);
-        }
+        // Misura e ispeziona legge il tracciato sotto il mouse accanto alla misura che resta.
+        ultimiSopra = esito.preview?.overlays ?? [];
+        if (!mostraSopra(id)) togliSegniSopra();
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -1230,7 +1253,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       if (doppio !== null) mandaDoppioClic(g, doppio);
       return;
     }
-    if (typeof g.tool === "object" && g.tool.engine.id === "measure") {
+    if (typeof g.tool === "object" && tieneLaMisura(g.tool.engine.id)) {
       misuraFinita(g, pezzi[pezzi.length - 1] ?? []);
       return;
     }
@@ -1691,7 +1714,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     clearPreview(g);
     // La misura di prima torna dopo che chi annulla ha pulito le anteprime
     // (`clearPreviews` in `curvature-tool.ts`).
-    if (typeof g.tool === "object" && g.tool.engine.id === "measure") queueMicrotask(mostraMisura);
+    if (typeof g.tool === "object" && tieneLaMisura(g.tool.engine.id)) queueMicrotask(mostraMisura);
     if (g.before.join("\n") !== ctx.selection.join("\n")) ctx.select(g.before);
   };
   ctx.motoreCancel = motoreCancel;

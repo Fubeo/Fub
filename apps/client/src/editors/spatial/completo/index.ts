@@ -25,7 +25,11 @@ export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, type GruppoLayout } from "./colonna";
 import { registraAllinea } from "./allinea";
 import { registraElaborazione } from "./elaborazione";
+import { infoDaLettura, registraFusione, COMANDI_FUSIONE } from "./fusione-sezione";
+import { eGruppoSulTracciato, registraOggettiSulTracciato, STRUMENTO_OGGETTI_SUL_TRACCIATO } from "./oggetti-sul-tracciato-sezione";
 import { registraTrasforma } from "./trasforma-sezione";
+// La Quota (K6, tavole): la sezione del Design delle quote scelte.
+import { eQuota, registraQuota } from "./quota";
 import { registraColore, type ColoriVisti, type LatoAttivo } from "./colore-sezione";
 // «Selettore colore…» (K6 T14, selettore): il selettore del pozzo da una voce del menu e della ricerca.
 import { VOCE_SELETTORE_COLORE, voceSelettoreColore } from "./selettore-colore";
@@ -48,12 +52,12 @@ import type { ToolSpec } from "../tools/registry";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { CassettoOptions } from "../tools/editor/chrome/drawer";
 import { openPopover } from "../../../kit/popover";
-import { keyboardPlatform } from "../../../ui/commands";
+import { keyboardPlatform, type KeyChord } from "../../../ui/commands";
 import { t, type DrawKey } from "../strings";
 import { COLONNA_IT } from "../strings/completo";
 // I tasti del motore (K6 T9b): il montaggio sulla radice dell'editor, e il
 // percorso di un comando che fanno partire.
-import { applicaEsito, applicaRisposta, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
+import { applicaEsito, applicaRisposta, chiama, eseguiVoce, type AzioniEsito, type DipendenzeComando, type OpzioniFinestraComando } from "./esegui";
 // Gli appunti del motore (K6 T11): copia, taglia e incolla passano dal motore.
 import { creaAppuntiCompleto } from "./appunti";
 import { creaPortaLivelli, type PortaLivelli } from "./livelli-porta";
@@ -63,7 +67,7 @@ import { registraAppuntiCompleto } from "../tools/clipboard";
 import { PARTENZE_LETTE } from "./partenze";
 import { montaTasti } from "./montaggio-tasti";
 import { seguiTastiUtente } from "./segui-tasti";
-import { strumentoDelTasto, type ModificheTasti, type Piattaforma } from "./tasti";
+import { strumentoDelTasto, tastiPremuti, type ModificheTasti, type Piattaforma } from "./tasti";
 export type { GruppoLayout } from "./colonna";
 
 export type { Caricatore, ContestoCompleto, StatoFamiglia, PercheErrore, ModuloFamiglia } from "./carica";
@@ -124,11 +128,11 @@ export interface Completo {
   /// punti (`path.deleteAnchors`), non l'oggetto. `true` se c'erano punti scelti e il
   /// comando è partito; `false` senza punti, e Canc resta quello dell'editor.
   cancellaPunti(): boolean;
-  /// Lo strumento del motore che un tasto di strumento sceglie (`v`, `Shift-b`, la
-  /// forma di `toolForKey`), come in VectorCraft: nel Completo vince sullo strumento
-  /// di Fub con la stessa lettera. `null` se nessuno strumento pronto ha quel tasto,
-  /// o finché l'indice non arriva: il tasto resta a Fub (`tasti.ts`, `strumentoDelTasto`).
-  strumentoDelTasto(premuto: string): string | null;
+  /// Lo strumento del motore che il tasto `evento` sceglie, come in VectorCraft: nel
+  /// Completo vince sullo strumento di Fub con la stessa lettera, e un segno vale per
+  /// il suo tasto fisico (`tastiPremuti`). `null` se nessuno strumento pronto ha quel
+  /// tasto, o finché l'indice non arriva: il tasto resta a Fub (`tasti.ts`, `strumentoDelTasto`).
+  strumentoDelTasto(evento: KeyChord): string | null;
   /// Il motore c'è e l'indice è arrivato: la colonna e i tasti sono solo quelli di VectorCraft.
   conMotore(): boolean;
   /// Fa partire il comando `id` del motore coi suoi valori, senza la sua finestra.
@@ -147,7 +151,7 @@ export interface Completo {
   fila(
     strumento: string,
     opzioni: unknown,
-    cambia: (chiave: string, valore: boolean | number | string) => void,
+    cambia: (chiave: string, valore: unknown) => void,
     vita: Lifetime,
     ambiente?: AmbienteFila,
   ): FilaOpzioni | null;
@@ -448,6 +452,56 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       return stato.per?.get("disegno.object.compoundShape.setMode")?.enabled === true;
     },
   });
+  // La sezione «Fusione» (K6 T17, pannello): le opzioni lette dal motore (`object.blend.info`) e i
+  // comandi accesi; ogni cambio passa dal percorso unico, senza finestra.
+  registraFusione(sezioni, {
+    esegui: (id, valori = {}) => eseguiPerId(id, valori, { senzaFinestra: true }),
+    leggi: async () => {
+      const selezione = dipendenze.selezione();
+      const [esito, stato] = await Promise.all([
+        chiama(dipendenze, "disegno.object.blend.info", {}, false).catch(() => null),
+        statoComandi(ctx.motore, selezione),
+      ]);
+      const info = esito === null || esito.refused !== null ? null : infoDaLettura(esito.reading);
+      if (info === null) return null;
+      const accesi = new Set(COMANDI_FUSIONE.filter((id) => stato.per?.get(`disegno.${id}`)?.enabled === true));
+      return { info, accesi };
+    },
+  });
+  // La sezione «Oggetti sul tracciato»: perno e rotazione dei gruppi scelti, letti col record di
+  // ogni oggetto (`document.node`, con l'id del file); c'è solo se ogni oggetto scelto è un gruppo.
+  registraOggettiSulTracciato(sezioni, {
+    esegui: (id, valori) => eseguiPerId(id, valori, { senzaFinestra: true }),
+    leggi: async () => {
+      const ids = [...dipendenze.selezione()];
+      const nodo = async (id: string): Promise<unknown> => {
+        const esito = await chiama(dipendenze, "disegno.document.node", { id }, false).catch(() => null);
+        return esito === null || esito.refused !== null ? null : esito.reading;
+      };
+      // Il primo oggetto prima: se non è un gruppo (il caso di quasi ogni selezione) la sezione
+      // non c'è, e gli altri non si chiedono.
+      const primo = ids.length === 0 ? null : await nodo(ids[0]!);
+      if (!eGruppoSulTracciato(primo)) return null;
+      const altri = await Promise.all(ids.slice(1).map(nodo));
+      return { ids, nodi: [primo, ...altri] };
+    },
+  });
+  registraQuota(sezioni, {
+    esegui: (id, valori) => eseguiPerId(id, valori, { senzaFinestra: true }),
+    leggi: async () => {
+      const ids = [...dipendenze.selezione()];
+      const nodo = async (id: string): Promise<unknown> => {
+        const esito = await chiama(dipendenze, "disegno.document.node", { id }, false).catch(() => null);
+        return esito === null || esito.refused !== null ? null : esito.reading;
+      };
+      // Il primo oggetto prima: se non è una quota (il caso di quasi ogni selezione) la sezione
+      // non c'è, e gli altri non si chiedono.
+      const primo = ids.length === 0 ? null : await nodo(ids[0]!);
+      if (!eQuota(primo)) return null;
+      const altri = await Promise.all(ids.slice(1).map(nodo));
+      return { ids, nodi: [primo, ...altri] };
+    },
+  });
   // La sezione «Trasforma» (K6 T13, giro 3): posizione, misura, rotazione e inclinazione.
   registraTrasforma(sezioni, eseguiPerId);
   // La sezione «Colore» (K6 T14, giro 1): riempimento e contorno, scambia, nessuno e di serie.
@@ -640,6 +694,12 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     // ricerca sceglie lo strumento Pennello tondo (K6 T12, giro 2).
     if (voce.id === "path.blob") {
       azioni.strumento(STRUMENTO_PENNELLO);
+      return;
+    }
+    // Attacca degli Oggetti sul tracciato senza un tracciato sceglie lo strumento, il cui clic su un
+    // tracciato vi attacca gli oggetti scelti (come `attach` senza `path` in VectorCraft).
+    if (voce.id === "object.objectsOnPath.attach") {
+      azioni.strumento(STRUMENTO_OGGETTI_SUL_TRACCIATO);
       return;
     }
     const chiamata = voce.chiamata;
@@ -843,10 +903,14 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     eseguiComando(id, valori = {}) {
       void eseguiPerId(id, valori, { senzaFinestra: true });
     },
-    strumentoDelTasto(premuto) {
+    strumentoDelTasto(evento) {
       if (ctx.motore === null || indiceArrivato === null) return null;
       const strumenti = indiceArrivato.voci.flatMap((voce) => ("strumento" in voce.chiamata ? [{ strumento: voce.chiamata.strumento, tasto: voce.tasto }] : []));
-      return strumentoDelTasto(strumenti, premuto, (id) => MOTORE_PRONTO.has(id));
+      for (const premuto of tastiPremuti(evento)) {
+        const scelto = strumentoDelTasto(strumenti, premuto, (id) => MOTORE_PRONTO.has(id));
+        if (scelto !== null) return scelto;
+      }
+      return null;
     },
     ascoltaColonna(ascolto) {
       ascoltiColonna.add(ascolto);
