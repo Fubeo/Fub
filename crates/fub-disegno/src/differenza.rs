@@ -91,8 +91,8 @@ mod ritagli;
 #[path = "differenza_testo.rs"]
 mod testo;
 pub(crate) use righe::righe_scritte;
-pub(crate) use testo::peso_e_corsivo;
-use testo::{da_riscrivere, riscrittura, testo_cambiato, TestoRiscritto};
+use testo::{da_riscrivere, riscrittura, sul_tracciato_cambiato, testo_cambiato, TestoRiscritto};
+pub(crate) use testo::{figlio_sul_tracciato, peso_e_corsivo};
 
 /// `fill-rule` non è un attributo della scena (`docs/reference/scene-format.md`
 /// §4): un elemento che lo scrive diventerebbe estraneo, e i buchi si fanno
@@ -216,6 +216,7 @@ pub(crate) fn differenza(
         dati: HashSet::new(),
         riscritti: HashSet::new(),
         testi_riscritti: HashMap::new(),
+        tracciati_dei_testi: Vec::new(),
         ricette: ricetta::Scritte::default(),
         liberati: HashSet::new(),
         assorbiti: HashSet::new(),
@@ -313,6 +314,7 @@ pub(crate) fn differenza(
         ricette: scritte,
         sfumature,
         simboli,
+        tracciati_dei_testi,
         ..
     } = lavoro;
     // Il blocco delle ricette cambia solo con un gesto che scrive.
@@ -347,6 +349,7 @@ pub(crate) fn differenza(
     // Le tavole non sono oggetti del motore: il controllo delle parti non
     // mappate non le guarda.
     ops.extend(delle_tavole);
+    ops.extend(tracciati_dei_testi);
     // I campioni nuovi o cambiati prima di chi li usa, quelli tolti per
     // ultimi, quando nessuno li usa più. Sono risorse, non oggetti del
     // disegno: il controllo delle parti non mappate non li guarda.
@@ -564,6 +567,9 @@ struct Lavoro<'a> {
     /// dell'elemento di prima va il `<text>` con lo stesso id e le righe
     /// nuove (K6 T16).
     testi_riscritti: HashMap<NodeId, TestoRiscritto>,
+    /// I `set` del `d` dei tracciati privati dei testi su tracciato (risorse in `<defs>`): dopo il
+    /// controllo delle parti non mappate, che non guarda le risorse.
+    tracciati_dei_testi: Vec<Value>,
     /// Le ricette che il gesto scrive o fa cadere.
     ricette: ricetta::Scritte,
     /// I tracciati di un tracciato composto sciolto: c'erano, ma non erano
@@ -911,6 +917,14 @@ impl Lavoro<'_> {
         for (i, l) in dopo.layers.iter().enumerate() {
             if !prima.nodi.contains_key(&l.id) {
                 self.livello_nuovo(dopo, i)?;
+                // Il contenuto di un livello nuovo (Duplica livello): ogni
+                // oggetto dentro, dopo il `g`, con il suo `add`; il livello
+                // nuovo sta alla radice e non ha una transform.
+                if let Some(figli) = l.children().filter(|f| !f.is_empty()) {
+                    self.gruppi_nuovi.insert(l.id, None);
+                    let figli: Vec<&Arc<Node>> = figli.iter().collect();
+                    nuovi.extend((0..figli.len()).map(|j| (Some(l.id), figli.clone(), j)));
+                }
                 continue;
             }
             cerca(l, prima, &self.riscritti, &self.liberati, &mut nuovi);
@@ -1309,15 +1323,17 @@ impl Lavoro<'_> {
         else {
             return Err(no("il gesto crea in cima un oggetto che non è un livello"));
         };
-        if !children.is_empty() {
-            return Err(no("il gesto crea un livello con qualcosa dentro"));
+        if children.iter().any(|c| c.is_layer()) {
+            return Err(no(
+                "il gesto crea un livello dentro un livello, che il formato della scena non ha",
+            ));
         }
         if *clip || *template || !*printable || !*preview || dim_images.is_some() {
             return Err(no(
                 "il livello nuovo ha opzioni che il formato della scena non ha",
             ));
         }
-        let nome = l.name.clone().unwrap_or_default();
+        let nome = self.nome_della_copia(l.name.as_deref().unwrap_or_default());
         if let Some(perche) = crate::mappa::nome_di_livello_sbagliato(&nome) {
             return Err(no(perche));
         }
@@ -1365,7 +1381,14 @@ impl Lavoro<'_> {
         let mut attrs = Map::new();
         attrs.insert("id".into(), json!(id));
         attrs.insert("fub:layer".into(), json!(nome));
-        if l.locked {
+        // La scena non mette niente in un livello bloccato: la copia di un
+        // livello bloccato (Duplica livello) nasce sbloccata, prende i suoi
+        // oggetti e si blocca con un `set`, che va dopo tutti gli `add`.
+        let con_figli = !children.is_empty();
+        if l.locked && con_figli {
+            self.set
+                .push(json!({ "op": "set", "id": id, "attrs": { "fub:locked": "true" } }));
+        } else if l.locked {
             attrs.insert("fub:locked".into(), json!("true"));
         }
         if !l.visible {
@@ -1376,6 +1399,17 @@ impl Lavoro<'_> {
             "elem": { "tag": "g", "attrs": attrs, "children": [] },
         }));
         Ok(())
+    }
+
+    /// Il nome di un livello nuovo. Duplica livello nomina la copia «X copy»
+    /// col nome del livello nel motore, che per un livello di Fub è il suo
+    /// id: la copia prende il nome che si vede, `fub:layer`, con « copia».
+    fn nome_della_copia(&self, nome: &str) -> String {
+        let mappa = &self.copia.mappa;
+        nome.strip_suffix(" copy")
+            .and_then(|id| mappa.dell_id(id))
+            .and_then(|i| mappa.elementi()[i].livello.as_deref())
+            .map_or_else(|| nome.to_string(), |vero| format!("{vero} copia"))
     }
 
     /// Gli oggetti che ci sono prima e dopo, dall'alto: i `set`.
@@ -1657,6 +1691,23 @@ impl Lavoro<'_> {
         // Un testo di punto con altre parole, un altro carattere o un altro
         // allineamento (K6 T16): il resto del confronto va avanti sul testo
         // di prima che li ha già.
+        // Un testo su tracciato col tracciato o il punto d'inizio nuovi: il `<text>` col
+        // `textPath` nuovo, e il `d` del suo tracciato privato.
+        if let Some((riscritto, tracciato)) = sul_tracciato_cambiato(&e, b, a)? {
+            if let Some((href, d)) = tracciato {
+                let altri = self.copia.mappa.elementi().iter().filter(|x| {
+                    x.testo.as_ref().and_then(|i| i.tracciato.as_deref()) == Some(href.as_str())
+                });
+                if altri.count() > 1 {
+                    return Err(no("il tracciato del testo lo segue anche un altro testo"));
+                }
+                self.tracciati_dei_testi
+                    .push(json!({ "op": "set", "id": href, "attrs": { "d": d } }));
+            }
+            self.testi_riscritti.insert(a.id, riscritto);
+            self.riscritti.insert(a.id);
+            return Ok(());
+        }
         if da_riscrivere(b, a) {
             let riscritto = riscrittura(&e, b, a)?;
             self.testi_riscritti.insert(a.id, riscritto);

@@ -1317,11 +1317,34 @@ pub(crate) fn esegui(
         banco.ripristina(copia);
         return Ok(rifiuta(motivo));
     }
+    // Ispeziona documento porta anche il riquadro della selezione del pannello Trasforma, che
+    // il motore sa con le sue preferenze (`nucleo::riquadro_della_selezione`), e le proprietà
+    // della forma scelta (`nucleo::forma_della_selezione`).
+    let mut risultato = risultato;
+    if riga.id == nucleo::ISPEZIONA_DOCUMENTO {
+        if let (Some(campi), Some(riquadro)) = (
+            risultato.as_object_mut(),
+            nucleo::riquadro_della_selezione(&banco.sessione, &selezione, copia.radice),
+        ) {
+            campi.insert("transformBox".into(), riquadro);
+        }
+        if let (Some(campi), Some(forma)) = (
+            risultato.as_object_mut(),
+            nucleo::forma_della_selezione(&banco.sessione, &selezione, copia.radice),
+        ) {
+            campi.insert("liveShape".into(), forma);
+        }
+    }
     // I comandi dei tracciati spostano punti: una matrice li spiega solo se
     // è uno spostamento.
     let dei_punti = riga.famiglia == Some(Famiglia::Tracciati);
+    // Un testo nuovo (Crea testo, Testo in area o su tracciato) si scrive come quello degli
+    // strumenti Testo, con le sue righe.
+    let fa_un_testo = testo::FANNO_UN_TESTO.contains(&riga.id.as_str());
+    let scrittore: Option<differenza::Scrittore<'_>> =
+        fa_un_testo.then_some(&crate::gesti::strumento::scrivi_testo);
     let differenza = vectorcraft_engine::guard::catch_panic(|| {
-        differenza::differenza(copia, &dopo, None, None, dei_punti)
+        differenza::differenza(copia, &dopo, scrittore, None, dei_punti)
     });
     banco.ripristina(copia);
     let differenza = match differenza {
@@ -1341,6 +1364,14 @@ pub(crate) fn esegui(
             });
         }
         Ok(Some(ops)) => {
+            let ops = if fa_un_testo {
+                match crate::gesti::strumento::con_le_righe(&ops, &differenza, &dopo, copia) {
+                    Ok(ops) => ops,
+                    Err(r) => return Ok(rifiuta(r)),
+                }
+            } else {
+                ops
+            };
             esito.selection = selezione_di_fub(copia, &differenza, &selezione);
             esito.ops = Some(ops);
             esito.losses = perdite;
