@@ -1411,6 +1411,54 @@
     },
     {
       "fonte": "motore",
+      "id": "graph.create",
+      "chiamata": {
+        "comando": "disegno.graph.create"
+      },
+      "etichetta": {
+        "it": "Crea grafico",
+        "en": "Create Graph"
+      },
+      "posto": "colonna",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "graph.setData",
+      "chiamata": {
+        "comando": "disegno.graph.setData"
+      },
+      "etichetta": {
+        "it": "Dati…",
+        "en": "Data…"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "graph.setType",
+      "chiamata": {
+        "comando": "disegno.graph.setType"
+      },
+      "etichetta": {
+        "it": "Tipo…",
+        "en": "Type…"
+      },
+      "posto": "menu/oggetto",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
       "id": "layer.delete",
       "chiamata": {
         "comando": "disegno.layer.delete"
@@ -1695,6 +1743,38 @@
       "famiglia": "trame",
       "tasto": null,
       "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "magicWand.options",
+      "chiamata": {
+        "comando": "disegno.magicWand.options"
+      },
+      "etichetta": {
+        "it": "Impostazioni bacchetta magica",
+        "en": "Magic Wand Settings"
+      },
+      "posto": "interno",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "magicWand.set",
+      "chiamata": {
+        "comando": "disegno.magicWand.set"
+      },
+      "etichetta": {
+        "it": "Opzioni bacchetta magica",
+        "en": "Magic Wand Options"
+      },
+      "posto": "ispettore/design",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "legge",
       "finestra": false
     },
     {
@@ -4035,6 +4115,22 @@
     },
     {
       "fonte": "motore",
+      "id": "select.magicWand",
+      "chiamata": {
+        "comando": "disegno.select.magicWand"
+      },
+      "etichetta": {
+        "it": "Bacchetta magica",
+        "en": "Magic Wand"
+      },
+      "posto": "ispettore/livelli",
+      "famiglia": "livelli",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
       "id": "select.nextAbove",
       "chiamata": {
         "comando": "disegno.select.nextAbove"
@@ -4991,6 +5087,262 @@
       "famiglia": "colore",
       "tasto": null,
       "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.addFromLibrary",
+      "chiamata": {
+        "comando": "disegno.symbol.addFromLibrary"
+      },
+      "etichetta": {
+        "it": "Aggiungi ai simboli",
+        "en": "Add to Symbols"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.adjust",
+      "chiamata": {
+        "comando": "disegno.symbol.adjust"
+      },
+      "etichetta": {
+        "it": "Strumento Simbolismo",
+        "en": "Symbolism Tool"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.breakLink",
+      "chiamata": {
+        "comando": "disegno.symbol.breakLink"
+      },
+      "etichetta": {
+        "it": "Interrompi collegamento al simbolo",
+        "en": "Break Link to Symbol"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.delete",
+      "chiamata": {
+        "comando": "disegno.symbol.delete"
+      },
+      "etichetta": {
+        "it": "Elimina simbolo",
+        "en": "Delete Symbol"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.duplicate",
+      "chiamata": {
+        "comando": "disegno.symbol.duplicate"
+      },
+      "etichetta": {
+        "it": "Duplica simbolo",
+        "en": "Duplicate Symbol"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.libraries",
+      "chiamata": {
+        "comando": "disegno.symbol.libraries"
+      },
+      "etichetta": {
+        "it": "Librerie simboli",
+        "en": "Symbol Libraries"
+      },
+      "posto": "interno",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.library",
+      "chiamata": {
+        "comando": "disegno.symbol.library"
+      },
+      "etichetta": {
+        "it": "Libreria simboli",
+        "en": "Symbol Library"
+      },
+      "posto": "interno",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.list",
+      "chiamata": {
+        "comando": "disegno.symbol.list"
+      },
+      "etichetta": {
+        "it": "Simboli",
+        "en": "Symbols"
+      },
+      "posto": "interno",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.new",
+      "chiamata": {
+        "comando": "disegno.symbol.new"
+      },
+      "etichetta": {
+        "it": "Nuovo simbolo…",
+        "en": "New Symbol…"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.options",
+      "chiamata": {
+        "comando": "disegno.symbol.options"
+      },
+      "etichetta": {
+        "it": "Opzioni simbolo…",
+        "en": "Symbol Options…"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": true
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.place",
+      "chiamata": {
+        "comando": "disegno.symbol.place"
+      },
+      "etichetta": {
+        "it": "Inserisci istanza simbolo",
+        "en": "Place Symbol Instance"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.replace",
+      "chiamata": {
+        "comando": "disegno.symbol.replace"
+      },
+      "etichetta": {
+        "it": "Sostituisci simbolo",
+        "en": "Replace Symbol"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.selectInstances",
+      "chiamata": {
+        "comando": "disegno.symbol.selectInstances"
+      },
+      "etichetta": {
+        "it": "Seleziona tutte le istanze",
+        "en": "Select All Instances"
+      },
+      "posto": "interno",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.spray",
+      "chiamata": {
+        "comando": "disegno.symbol.spray"
+      },
+      "etichetta": {
+        "it": "Spruzzo simboli",
+        "en": "Symbol Sprayer"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.unused",
+      "chiamata": {
+        "comando": "disegno.symbol.unused"
+      },
+      "etichetta": {
+        "it": "Seleziona tutti gli elementi non usati",
+        "en": "Select All Unused"
+      },
+      "posto": "interno",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "legge",
+      "finestra": false
+    },
+    {
+      "fonte": "motore",
+      "id": "symbol.update",
+      "chiamata": {
+        "comando": "disegno.symbol.update"
+      },
+      "etichetta": {
+        "it": "Ridefinisci simbolo",
+        "en": "Redefine Symbol"
+      },
+      "posto": "ispettore/risorse",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
       "finestra": false
     },
     {
@@ -6327,6 +6679,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "areaGraph",
+      "chiamata": {
+        "strumento": "areaGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico ad area",
+        "en": "Area Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "areaType",
       "chiamata": {
         "strumento": "areaType"
@@ -6354,6 +6722,22 @@
       "posto": "colonna/misura",
       "famiglia": "tavole",
       "tasto": "Shift+O",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "barGraph",
+      "chiamata": {
+        "strumento": "barGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico a barre",
+        "en": "Bar Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": null,
       "effetto": "cambia",
       "finestra": false
     },
@@ -6402,6 +6786,22 @@
       "posto": "colonna/disegna",
       "famiglia": "pennelli",
       "tasto": "Shift+B",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "columnGraph",
+      "chiamata": {
+        "strumento": "columnGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico a colonne",
+        "en": "Column Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": "J",
       "effetto": "cambia",
       "finestra": false
     },
@@ -6695,6 +7095,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "lineGraph",
+      "chiamata": {
+        "strumento": "lineGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico a linee",
+        "en": "Line Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "lineSegment",
       "chiamata": {
         "strumento": "lineSegment"
@@ -6738,6 +7154,22 @@
       "posto": "colonna/colore",
       "famiglia": "trame",
       "tasto": "Shift+L",
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "magicWand",
+      "chiamata": {
+        "strumento": "magicWand"
+      },
+      "etichetta": {
+        "it": "Strumento Bacchetta magica",
+        "en": "Magic Wand Tool"
+      },
+      "posto": "colonna/scegli",
+      "famiglia": "livelli",
+      "tasto": "Y",
       "effetto": "cambia",
       "finestra": false
     },
@@ -6903,6 +7335,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "pieGraph",
+      "chiamata": {
+        "strumento": "pieGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico a torta",
+        "en": "Pie Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "polarGrid",
       "chiamata": {
         "strumento": "polarGrid"
@@ -6961,6 +7409,22 @@
       },
       "posto": "colonna/trasforma",
       "famiglia": "trasforma",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "radarGraph",
+      "chiamata": {
+        "strumento": "radarGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico radar",
+        "en": "Radar Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
       "tasto": null,
       "effetto": "cambia",
       "finestra": false
@@ -7127,6 +7591,22 @@
     },
     {
       "fonte": "strumento",
+      "id": "scatterGraph",
+      "chiamata": {
+        "strumento": "scatterGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico a dispersione",
+        "en": "Scatter Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "scissors",
       "chiamata": {
         "strumento": "scissors"
@@ -7287,6 +7767,38 @@
     },
     {
       "fonte": "strumento",
+      "id": "stackedBarGraph",
+      "chiamata": {
+        "strumento": "stackedBarGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico a barre sovrapposte",
+        "en": "Stacked Bar Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "stackedColumnGraph",
+      "chiamata": {
+        "strumento": "stackedColumnGraph"
+      },
+      "etichetta": {
+        "it": "Strumento Grafico a colonne sovrapposte",
+        "en": "Stacked Column Graph Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "grafici",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
       "id": "star",
       "chiamata": {
         "strumento": "star"
@@ -7298,6 +7810,102 @@
       "posto": "colonna/forme",
       "famiglia": "forme",
       "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "symbolScreener",
+      "chiamata": {
+        "strumento": "symbolScreener"
+      },
+      "etichetta": {
+        "it": "Strumento Trasparenza simboli",
+        "en": "Symbol Screener Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "symbolScruncher",
+      "chiamata": {
+        "strumento": "symbolScruncher"
+      },
+      "etichetta": {
+        "it": "Strumento Addensamento simboli",
+        "en": "Symbol Scruncher Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "symbolShifter",
+      "chiamata": {
+        "strumento": "symbolShifter"
+      },
+      "etichetta": {
+        "it": "Strumento Spostamento simboli",
+        "en": "Symbol Shifter Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "symbolSizer",
+      "chiamata": {
+        "strumento": "symbolSizer"
+      },
+      "etichetta": {
+        "it": "Strumento Ridimensionamento simboli",
+        "en": "Symbol Sizer Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "symbolSpinner",
+      "chiamata": {
+        "strumento": "symbolSpinner"
+      },
+      "etichetta": {
+        "it": "Strumento Rotazione simboli",
+        "en": "Symbol Spinner Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "simboli",
+      "tasto": null,
+      "effetto": "cambia",
+      "finestra": false
+    },
+    {
+      "fonte": "strumento",
+      "id": "symbolSprayer",
+      "chiamata": {
+        "strumento": "symbolSprayer"
+      },
+      "etichetta": {
+        "it": "Strumento Spruzzo simboli",
+        "en": "Symbol Sprayer Tool"
+      },
+      "posto": "colonna/oggetti",
+      "famiglia": "simboli",
+      "tasto": "Shift+S",
       "effetto": "cambia",
       "finestra": false
     },
@@ -7553,6 +8161,22 @@
       },
       "posto": "banda",
       "famiglia": "vista",
+      "tasto": null,
+      "effetto": "mostra",
+      "finestra": false
+    },
+    {
+      "fonte": "pannello",
+      "id": "magic_wand",
+      "chiamata": {
+        "client": "magic_wand"
+      },
+      "etichetta": {
+        "it": "Bacchetta magica",
+        "en": "Magic Wand"
+      },
+      "posto": "testata",
+      "famiglia": "livelli",
       "tasto": null,
       "effetto": "mostra",
       "finestra": false

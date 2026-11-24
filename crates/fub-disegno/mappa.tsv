@@ -41,24 +41,24 @@ motore	brush.unused	Select All Unused		pennelli	F2	T17	da fare	interno	famiglia	
 motore	brush.options	Brush Options…		pennelli	F2	T17	da fare	ispettore/risorse	famiglia	finestra	Opzioni pennello…
 motore	object.expandBrush	Expand Brush Strokes		pennelli	F2	T17	da fare	ispettore/risorse	famiglia		Espandi tracce pennello
 motore	brush.freehand	Paintbrush		pennelli	F2	T17	da fare	ispettore/risorse	famiglia		Pennello
-motore	symbol.list	Symbols		simboli	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Simboli
-motore	symbol.new	New Symbol…		simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Nuovo simbolo…
-motore	symbol.options	Symbol Options…		simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Opzioni simbolo…
-motore	symbol.place	Place Symbol Instance		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Inserisci istanza simbolo
-motore	symbol.breakLink	Break Link to Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Interrompi collegamento al simbolo
+motore	symbol.list	Symbols		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Simboli
+motore	symbol.new	New Symbol…		simboli	F3	T22	fatto	ispettore/risorse	famiglia	finestra	Nuovo simbolo…
+motore	symbol.options	Symbol Options…		simboli	F3	T22	fatto	ispettore/risorse	famiglia	finestra	Opzioni simbolo…
+motore	symbol.place	Place Symbol Instance		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Inserisci istanza simbolo
+motore	symbol.breakLink	Break Link to Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Interrompi collegamento al simbolo
 motore	symbol.edit	Edit Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Modifica simbolo
 motore	symbol.exitEditing	Exit Symbol Editing Mode		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Esci dalla modalità modifica simbolo
-motore	symbol.update	Redefine Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Ridefinisci simbolo
-motore	symbol.delete	Delete Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Elimina simbolo
-motore	symbol.duplicate	Duplicate Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Duplica simbolo
-motore	symbol.replace	Replace Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Sostituisci simbolo
+motore	symbol.update	Redefine Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Ridefinisci simbolo
+motore	symbol.delete	Delete Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Elimina simbolo
+motore	symbol.duplicate	Duplicate Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Duplica simbolo
+motore	symbol.replace	Replace Symbol		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Sostituisci simbolo
 motore	symbol.instance.setAppearance	Symbol Instance Appearance		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Aspetto dell'istanza di simbolo
 motore	symbol.instance.reset	Reset Symbol Instance		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Reimposta istanza di simbolo
-motore	symbol.setCurrent	Current Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Simbolo corrente
-motore	symbol.unused	Select All Unused		simboli	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Seleziona tutti gli elementi non usati
-motore	symbol.selectInstances	Select All Instances		simboli	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Seleziona tutte le istanze
-motore	symbol.spray	Symbol Sprayer		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Spruzzo simboli
-motore	symbol.adjust	Symbolism Tool		simboli	F3	T22	da fare	ispettore/risorse	famiglia		Strumento Simbolismo
+motore	symbol.setCurrent	Current Symbol		simboli	F3	T22	da fare	ispettore/risorse	famiglia	il simbolo corrente lo tiene la fila degli strumenti dei simboli e lo passa a ogni comando	Simbolo corrente
+motore	symbol.unused	Select All Unused		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Seleziona tutti gli elementi non usati
+motore	symbol.selectInstances	Select All Instances		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Seleziona tutte le istanze
+motore	symbol.spray	Symbol Sprayer		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Spruzzo simboli
+motore	symbol.adjust	Symbolism Tool		simboli	F3	T22	fatto	ispettore/risorse	famiglia		Strumento Simbolismo
 motore	shapeBuilder.merge	Shape Builder		forme	F1	T13	fatto	ispettore/design	famiglia		Generatore forme
 motore	shapeBuilder.regions	Shape Builder Regions		forme	F1	T13	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Aree del Generatore forme
 motore	livePaint.make	Make	Object › Live Paint	trame	F2	T21	fatto	menu/oggetto	famiglia	i tracciati scelti diventano un gruppo vivo; il gruppo va nel file con la ricetta e si riapre vivo	Crea
@@ -595,9 +595,9 @@ motore	swatch.resetDefaults	Default Swatches	Window › Swatch Libraries	colore	
 motore	swatch.library.save	Save Swatch Library…	Window › Swatches	colore	F1	T14	da fare	ispettore/risorse	famiglia	lettura pronta nel motore: il contenuto torna nella risposta, senza percorso né cartella utente. Da fare: l'indice del client non legge lo schema (path e data senza tipo, crates/fub-motori/src/modulo.rs)	Salva libreria campioni…
 motore	swatch.library.load	Other Library…	Window › Swatch Libraries	colore	F1	T14	da fare	ispettore/risorse	famiglia	lettura pronta nel motore: carica dai dati passati (data o dataBase64), mai da un percorso. Da fare: stessa causa dello schema (path e data senza tipo); la finestra è window.swatchLibrary.other	Altra libreria…
 motore	swatch.library.copyToUser	Copy to User Defined	Window › Swatch Libraries	colore	F1	T14	da fare	ispettore/risorse	famiglia	scrive la cartella utente del desktop, cioè su disco: il motore non lo fa (D11, 21/11: le librerie dell'utente stanno in .fub/plugins/fub.draw/librerie/, scritte da Fub)	Copia in Definito dall'utente
-motore	symbol.libraries	Symbol Libraries		simboli	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Librerie simboli
-motore	symbol.library	Symbol Library		simboli	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Libreria simboli
-motore	symbol.addFromLibrary	Add to Symbols	Window › Symbol Libraries	simboli	F3	T22	da fare	ispettore/risorse	famiglia		Aggiungi ai simboli
+motore	symbol.libraries	Symbol Libraries		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Librerie simboli
+motore	symbol.library	Symbol Library		simboli	F3	T22	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Libreria simboli
+motore	symbol.addFromLibrary	Add to Symbols	Window › Symbol Libraries	simboli	F3	T22	fatto	ispettore/risorse	famiglia		Aggiungi ai simboli
 motore	symbol.saveLibrary	Save Symbol Library…	Window › Symbols	simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Salva libreria simboli…
 motore	symbol.loadLibrary	Other Library…	Window › Symbol Libraries	simboli	F3	T22	da fare	ispettore/risorse	famiglia	finestra	Altra libreria…
 motore	text.tabs.set	Set Tab Stops	Window › Tabs	testo	F2	T16	da fare	ispettore/design	famiglia		Imposta tabulazioni
@@ -682,9 +682,9 @@ motore	view.saved.edit	Edit Views…	View	vista	F1	T11	da fare	menu/visualizza	f
 motore	view.saved.list	Saved Views		vista	F1	T11	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Viste salvate
 motore	view.transparencyGrid	Show Transparency Grid	View	vista	F1	T11	fatto	menu/visualizza	famiglia		Mostra griglia trasparenza
 motore	view.snapToGlyph.options	Snap to Glyph Options		testo	F2	T16	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Opzioni di aggancio a glifo
-motore	select.magicWand	Magic Wand		livelli	F1	T15	da fare	ispettore/livelli	famiglia	la bacchetta sta nello stato di sessione del motore (MenuState.wand, non salvato) e le sue opzioni non hanno un posto nelle preferenze del motore: niente voce finché non ce l’hanno (K6 T15 giro 2)	Bacchetta magica
-motore	magicWand.set	Magic Wand Options	Window › Magic Wand	livelli	F1	T15	da fare	ispettore/design	famiglia	la bacchetta sta nello stato di sessione del motore (MenuState.wand, non salvato) e le sue opzioni non hanno un posto nelle preferenze del motore: niente voce finché non ce l’hanno (K6 T15 giro 2)	Opzioni bacchetta magica
-motore	magicWand.options	Magic Wand Settings		livelli	F1	T15	da fare	interno	famiglia	la bacchetta sta nello stato di sessione del motore (MenuState.wand, non salvato) e le sue opzioni non hanno un posto nelle preferenze del motore: niente voce finché non ce l’hanno (K6 T15 giro 2)	Impostazioni bacchetta magica
+motore	select.magicWand	Magic Wand		livelli	F1	T15	fatto	ispettore/livelli	famiglia	il clic della Bacchetta magica; le opzioni sono della sessione del motore, come in VectorCraft (MenuState.wand): il client le ricorda per la corsa dell'app e le rimanda a ogni disegno aperto	Bacchetta magica
+motore	magicWand.set	Magic Wand Options	Window › Magic Wand	livelli	F1	T15	fatto	ispettore/design	famiglia	la fila della Bacchetta magica (testata): caselle e tolleranze, una lettura che non fa un passo di annulla	Opzioni bacchetta magica
+motore	magicWand.options	Magic Wand Settings		livelli	F1	T15	fatto	interno	famiglia	la fila della Bacchetta magica le legge	Impostazioni bacchetta magica
 motore	document.exportForWeb	Save for Web		web	F3	T22	da fare	ispettore/design/documento	famiglia		Salva per il web
 motore	document.exportForWeb.preview	Save for Web Preview		web	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Anteprima di Salva per il web
 motore	webExport.settings	Save for Web Settings		web	F3	T22	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Impostazioni di Salva per il web
@@ -810,9 +810,9 @@ motore	flattener.presets.delete	Delete Transparency Flattener Preset		stampa	F4	
 motore	flattener.presets.import	Import Transparency Flattener Presets		stampa	F4	T25	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Importa preset appiattimento trasparenza
 motore	flattener.presets.export	Export Transparency Flattener Presets		stampa	F4	T25	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Esporta preset di appiattimento trasparenza
 motore	flattener.preview	Flattener Preview		stampa	F4	T25	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Anteprima appiattimento
-motore	graph.create	Create Graph		grafici	F4	T25	da fare	colonna	famiglia		Crea grafico
-motore	graph.setData	Data…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Dati…
-motore	graph.setType	Type…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Tipo…
+motore	graph.create	Create Graph		grafici	F4	T25	fatto	colonna	famiglia		Crea grafico
+motore	graph.setData	Data…	Object › Graph	grafici	F4	T25	fatto	menu/oggetto	famiglia	finestra	Dati…
+motore	graph.setType	Type…	Object › Graph	grafici	F4	T25	fatto	menu/oggetto	famiglia	finestra	Tipo…
 motore	graph.design	Design…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Design…
 motore	graph.column	Column…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Colonna…
 motore	graph.marker	Marker…	Object › Graph	grafici	F4	T25	da fare	menu/oggetto	famiglia	finestra	Indicatore…
@@ -1281,7 +1281,7 @@ interfaccia	ui.perspectivePlane	Perspective Plane Options…		prospettiva	F4	T25
 strumento	selection	Selection Tool		nucleo	F1	T11	fatto	colonna/scegli	nucleo	riquadro «selection»	Strumento Selezione
 strumento	directSelection	Direct Selection Tool		nucleo	F1	T11	fatto	colonna/scegli	nucleo	riquadro «directSelection»	Strumento Selezione diretta
 strumento	groupSelection	Group Selection Tool		nucleo	F1	T11	fatto	colonna/scegli	nucleo	riquadro «directSelection»	Strumento Selezione gruppo
-strumento	magicWand	Magic Wand Tool		livelli	F1	T15	da fare	colonna/scegli	famiglia	la bacchetta sta nello stato di sessione del motore (MenuState.wand, non salvato) e le sue opzioni non hanno un posto nelle preferenze del motore: niente voce finché non ce l’hanno (K6 T15 giro 2)	Strumento Bacchetta magica
+strumento	magicWand	Magic Wand Tool		livelli	F1	T15	fatto	colonna/scegli	famiglia	la Bacchetta magica (Y): un clic sceglie i simili, Maiusc aggiunge, Alt toglie, il vuoto toglie la selezione	Strumento Bacchetta magica
 strumento	lasso	Lasso Tool		nucleo	F1	T11	fatto	colonna/scegli	nucleo	riquadro «lasso»	Strumento Lazo
 strumento	pen	Pen Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «pen»	Strumento Penna
 strumento	addAnchor	Add Anchor Point Tool		tracciati	F1	T12	fatto	colonna/disegna	famiglia	riquadro «pen»	Strumento Aggiungi punto di ancoraggio
@@ -1346,23 +1346,23 @@ strumento	measure	Measure Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riqu
 strumento	blend	Blend Tool		dinamici	F2	T21	fatto	colonna/oggetti	famiglia	riquadro «blend»; due clic su due oggetti fanno una fusione; un clic su un altro oggetto con la fusione scelta la allunga; Alt-clic o doppio clic aprono le Opzioni fusione	Strumento Fusione
 strumento	objectsOnPath	Objects on Path Tool		dinamici	F2	T21	fatto	colonna/oggetti	famiglia	un clic su un tracciato attacca gli oggetti scelti; la barra dello strumento dà il punto di aggancio e la rotazione	Strumento Oggetti su tracciato
 strumento	dimension	Dimension Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «eyedropper»; sopra un lato (lineare), un angolo (angolare) o un cerchio (radiale) si trascina fuori e il rilascio la posa; coi clic si scelgono due punti o due lati, poi un clic la posa; un clic su un cerchio dà il raggio; Esc annulla; la fila sceglie il tipo e apre «Opzioni quota…» per lo stile delle quote nuove; la sezione «Quota» del Design cambia la distanza e lo stile delle quote scelte e li applica a tutte	Strumento Quota
-strumento	symbolSprayer	Symbol Sprayer Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Spruzzo simboli
-strumento	symbolShifter	Symbol Shifter Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Spostamento simboli
-strumento	symbolScruncher	Symbol Scruncher Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Addensamento simboli
-strumento	symbolSizer	Symbol Sizer Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Ridimensionamento simboli
-strumento	symbolSpinner	Symbol Spinner Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Rotazione simboli
-strumento	symbolStainer	Symbol Stainer Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Colorazione simboli
-strumento	symbolScreener	Symbol Screener Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Trasparenza simboli
-strumento	symbolStyler	Symbol Styler Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	riquadro «symbolSprayer»	Strumento Stile simboli
-strumento	columnGraph	Column Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a colonne
-strumento	stackedColumnGraph	Stacked Column Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a colonne sovrapposte
-strumento	barGraph	Bar Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a barre
-strumento	stackedBarGraph	Stacked Bar Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a barre sovrapposte
-strumento	lineGraph	Line Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a linee
-strumento	areaGraph	Area Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico ad area
-strumento	scatterGraph	Scatter Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a dispersione
-strumento	pieGraph	Pie Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico a torta
-strumento	radarGraph	Radar Graph Tool		grafici	F4	T25	da fare	colonna/oggetti	famiglia	riquadro «columnGraph»	Strumento Grafico radar
+strumento	symbolSprayer	Symbol Sprayer Tool		simboli	F3	T22	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo gli Oggetti sul tracciato; il tratto mette istanze del simbolo corrente in un gruppo «Symbol Set»; la fila dà il simbolo (lo stesso della sezione Simboli), il diametro e la densità; Alt toglie le istanze sotto il pennello	Strumento Spruzzo simboli
+strumento	symbolShifter	Symbol Shifter Tool		simboli	F3	T22	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo lo Spruzzo; il tratto cambia le istanze sotto il pennello (Alt al contrario); la fila dà il diametro e l'intensità	Strumento Spostamento simboli
+strumento	symbolScruncher	Symbol Scruncher Tool		simboli	F3	T22	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo lo Spruzzo; il tratto cambia le istanze sotto il pennello (Alt al contrario); la fila dà il diametro e l'intensità	Strumento Addensamento simboli
+strumento	symbolSizer	Symbol Sizer Tool		simboli	F3	T22	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo lo Spruzzo; il tratto cambia le istanze sotto il pennello (Alt al contrario); la fila dà il diametro e l'intensità	Strumento Ridimensionamento simboli
+strumento	symbolSpinner	Symbol Spinner Tool		simboli	F3	T22	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo lo Spruzzo; il tratto cambia le istanze sotto il pennello (Alt al contrario); la fila dà il diametro e l'intensità	Strumento Rotazione simboli
+strumento	symbolStainer	Symbol Stainer Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	bloccato dal formato: il motore dà all'istanza un riempimento suo (sopra l'arte del simbolo), e il file non ha ancora un modo di scriverlo (come symbol.instance.setAppearance)	Strumento Colorazione simboli
+strumento	symbolScreener	Symbol Screener Tool		simboli	F3	T22	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo lo Spruzzo; il tratto cambia le istanze sotto il pennello (Alt al contrario); la fila dà il diametro e l'intensità	Strumento Trasparenza simboli
+strumento	symbolStyler	Symbol Styler Tool		simboli	F3	T22	da fare	colonna/oggetti	famiglia	bloccato dal formato: il motore dà all'istanza un riempimento suo (sopra l'arte del simbolo), e il file non ha ancora un modo di scriverlo (come symbol.instance.setAppearance)	Strumento Stile simboli
+strumento	columnGraph	Column Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico a colonne
+strumento	stackedColumnGraph	Stacked Column Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico a colonne sovrapposte
+strumento	barGraph	Bar Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico a barre
+strumento	stackedBarGraph	Stacked Bar Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico a barre sovrapposte
+strumento	lineGraph	Line Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico a linee
+strumento	areaGraph	Area Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico ad area
+strumento	scatterGraph	Scatter Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico a dispersione
+strumento	pieGraph	Pie Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico a torta
+strumento	radarGraph	Radar Graph Tool		grafici	F4	T25	fatto	colonna/oggetti	famiglia	riquadro «shapeBuilder», dopo i simboli; il trascinamento disegna il grafico (Maiusc quadrato, Alt dal centro) e apre i suoi dati; il clic chiede larghezza e altezza	Strumento Grafico radar
 strumento	artboard	Artboard Tool		tavole	F2	T19	fatto	colonna/misura	famiglia	riquadro «artboard»; trascinato fuori crea una tavola (view + carta, nome «Tavola N»), dentro la sposta coi disegni, sulle maniglie la ridimensiona; nel disegno senza tavole la pagina diventa la prima; la pagina si allarga a passi di 256 (crate::tavole)	Strumento Tavola da disegno
 strumento	slice	Slice Tool		web	F3	T22	da fare	colonna/misura	famiglia	riquadro «artboard»	Strumento Sezione
 strumento	sliceSelection	Slice Selection Tool		web	F3	T22	da fare	colonna/misura	famiglia	riquadro «artboard»	Strumento Selezione sezione
@@ -1533,7 +1533,7 @@ pannello	layers	Layers	Window	livelli	F1	T15	da fare	ispettore/livelli	famiglia	
 pannello	libraries	Libraries	Window	simboli	F3	T22	da fare	ispettore/risorse	famiglia		Librerie
 pannello	library_panel	Library Panel	Window	simboli	F3	T22	da fare	ispettore/risorse	famiglia		Library Panel
 pannello	links	Links	Window	immagini	F3	T20	da fare	ispettore/risorse	famiglia		Collegamenti
-pannello	magic_wand	Magic Wand	Window	livelli	F1	T15	da fare	testata	famiglia	la bacchetta sta nello stato di sessione del motore (MenuState.wand, non salvato) e le sue opzioni non hanno un posto nelle preferenze del motore: niente voce finché non ce l’hanno (K6 T15 giro 2)	Bacchetta magica
+pannello	magic_wand	Magic Wand	Window	livelli	F1	T15	fatto	testata	famiglia	la fila della Bacchetta magica nella testata, non un pannello: riempimento, contorno, spessore, opacità e fusione con le tolleranze	Bacchetta magica
 pannello	memo	Memo	Window	dati	F4	T26	da fare	ispettore/design/documento	famiglia		Memo
 pannello	navigator	Navigator	Window	vista	F1	T11	fatto	banda	famiglia		Navigatore
 pannello	opentype	Opentype	Window	testo	F2	T16	da fare	ispettore/design	famiglia		Opentype
