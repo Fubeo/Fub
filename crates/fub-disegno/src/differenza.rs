@@ -263,7 +263,7 @@ pub(crate) fn differenza(
         .map_err(no)?
     };
     lavoro.composti(&prima, &poi);
-    lavoro.ritagli(&prima, &poi);
+    lavoro.ritagli(&prima, &poi)?;
     // Il confronto per primo: dice quali oggetti si riscrivono interi
     // (tolti e rimessi con la loro ricetta), che le altre fasi saltano.
     for l in &dopo.layers {
@@ -281,6 +281,7 @@ pub(crate) fn differenza(
     lavoro.ident.extend(ident_del_confronto);
     // Le tavole: le operazioni sui `view` e sulle loro carte, che il motore
     // non ha come oggetti (`crate::tavole`).
+    let mut tavole_nuove = HashMap::new();
     let delle_tavole = {
         let mappa = &copia.mappa;
         let dati = &mut lavoro.dati;
@@ -294,6 +295,7 @@ pub(crate) fn differenza(
                 dati.insert(id.clone());
                 Some(id)
             },
+            &mut tavole_nuove,
         )
         .map_err(|e| match e {
             crate::tavole::NonSiScrive::FuoriRegola => {
@@ -349,6 +351,8 @@ pub(crate) fn differenza(
     // Le tavole non sono oggetti del motore: il controllo delle parti non
     // mappate non le guarda.
     ops.extend(delle_tavole);
+    // Le guide dopo le tavole: possono nominare una tavola nuova.
+    ops.extend(operazione_delle_guide(copia, dopo, &tavole_nuove, &ids)?);
     ops.extend(tracciati_dei_testi);
     // I campioni nuovi o cambiati prima di chi li usa, quelli tolti per
     // ultimi, quando nessuno li usa più. Sono risorse, non oggetti del
@@ -377,6 +381,47 @@ pub(crate) fn differenza(
         return Err(Rifiuto::TroppoGrande);
     }
     Ok(Differenza { ops, ids })
+}
+
+/// Il `set` di `fub:guides` sulla radice, se le guide del motore sono
+/// cambiate (`crate::guide`): una tavola si nomina con l'id del file (o con
+/// quello nuovo, se è nata ora), un livello con l'id del suo elemento (o con
+/// quello nuovo).
+fn operazione_delle_guide(
+    copia: &Copia,
+    dopo: &Document,
+    tavole_nuove: &HashMap<u32, String>,
+    ids: &HashMap<NodeId, String>,
+) -> Result<Option<Value>, Rifiuto> {
+    let tavola = |t: u32| {
+        copia
+            .tavole
+            .del_file
+            .iter()
+            .find(|d| d.motore == t)
+            .map(|d| d.id.clone())
+            .or_else(|| tavole_nuove.get(&t).cloned())
+    };
+    let livello = |n: NodeId| {
+        ids.get(&n).cloned().or_else(|| {
+            let e = copia.mappa.elemento(copia.mappa.del_nodo(n)?)?;
+            e.id_del_file().map(str::to_string)
+        })
+    };
+    crate::guide::operazione(
+        &copia.guide,
+        &copia.documento,
+        dopo,
+        copia.radice,
+        &tavola,
+        &livello,
+    )
+    .map_err(|e| match e {
+        crate::guide::NonSiScrive::Ferme(motivo) => no(motivo),
+        crate::guide::NonSiScrive::Bloccata => {
+            no("una guida bloccata non si sposta e non si toglie da sola")
+        }
+    })
 }
 
 /// Gli attributi del `use` di un'istanza nuova (o riscritta) `nodo`, con
@@ -838,6 +883,9 @@ impl Lavoro<'_> {
                         && !self.riscritti.contains(&c.id)
                         && !self.liberati.contains(&c.id)
                         && !self.assorbiti.contains(&c.id)
+                        // La forma che ritaglia sta nel `clipPath`, non fra i
+                        // figli del gruppo nel file.
+                        && !self.elemento(c.id).is_some_and(|e| e.ritaglia)
                 })
                 .collect();
             let chiavi: Vec<Option<usize>> = rimasti
@@ -1425,6 +1473,9 @@ impl Lavoro<'_> {
         let b = &self.stato(b, a)?;
         if uguali(b, a) {
             return Ok(());
+        }
+        if let Some(e) = self.elemento(a.id).filter(|e| e.ritaglia).cloned() {
+            return self.forma_del_ritaglio(&e, b, a);
         }
         let radice = self.copia.mappa.e_radice(a.id);
         let livello = matches!(a.kind, NodeKind::Layer { .. })

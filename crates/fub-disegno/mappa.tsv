@@ -174,15 +174,15 @@ motore	select.recall	Recall Selection	Select	livelli	F1	T15	da fare	menu/selezio
 motore	select.editSaved	Edit Selection…	Select	livelli	F1	T15	da fare	menu/selezione	famiglia	il motore tiene le selezioni salvate in saved_selections del documento (vectorcraft-doc), e il formato della scena (fub-scene) non ha un posto dove scriverle: salvarne una non arriverebbe su disco, quindi niente voce finché non c’è (K6 T15 giro 2, da chiedere con T27)	Modifica selezione…
 motore	select.savedList	Saved Selections		livelli	F1	T15	da fare	interno	famiglia	il motore tiene le selezioni salvate in saved_selections del documento (vectorcraft-doc), e il formato della scena (fub-scene) non ha un posto dove scriverle: salvarne una non arriverebbe su disco, quindi niente voce finché non c’è (K6 T15 giro 2, da chiedere con T27)	Selezioni salvate
 motore	view.guides.make	Make Guides	View › Guides	tavole	F2	T19	da fare	menu/visualizza	famiglia		Crea guide
-motore	view.guides.release	Release Guides	View › Guides	tavole	F2	T19	da fare	menu/visualizza	famiglia		Rilascia guide
-motore	view.guides.lock	Lock Guides	View › Guides	tavole	F2	T19	da fare	menu/visualizza	famiglia		Blocca guide
-motore	view.guides.clear	Clear Guides	View › Guides	tavole	F2	T19	da fare	menu/visualizza	famiglia		Cancella guide
-motore	guide.add	Add Guide		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Aggiungi guida
-motore	guide.list	Guides		tavole	F2	T19	da fare	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Guide
+motore	view.guides.release	Release Guides	View › Guides	tavole	F2	T19	fatto	menu/visualizza	famiglia	una guida del righello (index) diventa tracciato; i tracciati-guida vengono con Crea guide	Rilascia guide
+motore	view.guides.lock	Lock Guides	View › Guides	tavole	F2	T19	fatto	menu/visualizza	famiglia	blocco della sessione come in VectorCraft; il file ha anche il blocco di ogni guida (locked)	Blocca guide
+motore	view.guides.clear	Clear Guides	View › Guides	tavole	F2	T19	fatto	menu/visualizza	famiglia		Cancella guide
+motore	guide.add	Add Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Aggiungi guida
+motore	guide.list	Guides		tavole	F2	T19	fatto	interno	famiglia	lettura del motore: la usano l'ispettore, le finestre e i test, non è una voce	Guide
 motore	guide.select	Select Guides		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Seleziona guide
-motore	guide.remove	Remove Guide		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Rimuovi guida
-motore	guide.move	Move Guide		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Sposta guida
-motore	guide.setLayer	Move Guide to Layer		tavole	F2	T19	da fare	ispettore/design/documento	famiglia		Sposta guida nel livello
+motore	guide.remove	Remove Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	più guide con «guides» (indici)	Rimuovi guida
+motore	guide.move	Move Guide		tavole	F2	T19	fatto	ispettore/design/documento	famiglia	più guide con «guides» (indici)	Sposta guida
+motore	guide.setLayer	Move Guide to Layer		tavole	F2	T19	fatto	ispettore/design/documento	famiglia		Sposta guida nel livello
 motore	file.closeAll	Close All	File	fub	—	T2	fub	fub	—	chiudere le schede di Fub	Chiudi tutto
 motore	file.documentColorMode	Document Color Mode	File › Document Color Mode	formati	F3	T23	da fare	menu/file	famiglia		Metodo colore documento
 motore	file.info	File Info…	File	fub	—	T2	fub	fub	—	proprietà della nota di Fub; finestra	Informazioni file…
@@ -871,7 +871,7 @@ motore	object.compoundPath.release	Release	Object › Compound Path	tracciati	F1
 motore	object.clippingMask.make	Make	Object › Clipping Mask	tracciati	F1	T12	fatto	menu/oggetto/ritaglio	famiglia		Crea
 motore	object.clippingMask.release	Release	Object › Clipping Mask	tracciati	F1	T12	fatto	menu/oggetto/ritaglio	famiglia		Rilascia
 motore	object.clippingMask.editContents	Edit Contents	Object › Clipping Mask	tracciati	F1	T12	fatto	menu/oggetto/ritaglio	famiglia		Modifica contenuto
-motore	object.clippingMask.editMask	Edit Clipping Path	Object › Clipping Mask	tracciati	F1	T12	da fare	menu/oggetto/ritaglio	famiglia	il tracciato che ritaglia sta nel clipPath del file, non è un oggetto che la selezione di Fub sa dire	Modifica tracciato di ritaglio
+motore	object.clippingMask.editMask	Edit Clipping Path	Object › Clipping Mask	tracciati	F1	T12	fatto	menu/oggetto/ritaglio	famiglia		Modifica tracciato di ritaglio
 motore	object.isolate	Enter Isolation Mode		fub	—	T11	fub	fub	—	«Isola» di Fub nel tasto destro del disegno (il motore non tiene lo stato fra le richieste)	Entra in modalità isolamento
 motore	object.exitIsolation	Exit Isolation Mode		fub	—	T11	fub	fub	—	«Esci dall'isolamento» di Fub nel tasto destro, o Esc	Esci dalla modalità isolamento
 motore	object.setProps	Object Properties		nucleo	F1	T11	fatto	interno	nucleo	lettura del motore per l’ispettore e i test: nessuna voce di menu	Proprietà oggetto
@@ -1042,7 +1042,7 @@ interfaccia	view.template	Hide Template		vista	F1	T11	da fare	menu/visualizza	fa
 interfaccia	view.rulers	Show Rulers		vista	F1	T11	fatto	menu/visualizza	famiglia		Mostra righelli
 interfaccia	view.videoRulers	Show Video Rulers		stampa	F4	T25	da fare	menu/visualizza	famiglia		Mostra righelli video
 interfaccia	view.boundingBox	Hide Bounding Box		vista	F1	T11	fatto	menu/visualizza	famiglia		Nascondi riquadro di delimitazione
-interfaccia	view.guides	Hide Guides		tavole	F2	T19	da fare	menu/visualizza	famiglia		Nascondi guide
+interfaccia	view.guides	Hide Guides		tavole	F2	T19	fatto	menu/visualizza	famiglia	della vista, non del file: le guide non si vedono né si prendono (guide-linee.ts)	Nascondi guide
 interfaccia	view.smartGuides	Smart Guides		vista	F1	T11	fatto	menu/visualizza	famiglia		Guide sensibili
 interfaccia	view.grid	Show Grid		vista	F1	T11	fatto	menu/visualizza	famiglia		Mostra griglia
 interfaccia	view.snapToGrid	Snap to Grid		vista	F1	T11	fatto	menu/visualizza	famiglia		Aggancia alla griglia
