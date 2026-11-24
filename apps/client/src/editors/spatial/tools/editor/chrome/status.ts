@@ -13,6 +13,7 @@ import { CAMBIA_UNITA } from "./unita";
 import { plural, t } from "../../../strings";
 import type { Point } from "../../../scene/matrix";
 import type { EditorContext } from "../context";
+import { editSymbol, exitSymbol } from "../symbol-mode";
 import { creaMenuZoom, isComandoVista, type ComandoVista } from "./zoom-menu";
 import { COMANDO_ZOOM_SCELTA, comandoVisualizza, isComandoVisualizza, statoVisualizza, voceVisualizza, type ComandoVisualizza } from "./visualizza";
 
@@ -96,8 +97,50 @@ export function voceClienteCompleto(ctx: EditorContext, id: string): string | nu
   // `null` vuol dire «si fa»: non si confonde con «non è di questa parte» (`??` lo
   // scambierebbe per assente, e una voce fatta comparirebbe come non collegata).
   if (id === CAMBIA_UNITA) return null;
+  const immagini = voceImmagini(ctx, id);
+  if (immagini !== undefined) return immagini;
+  const esporta = voceEsporta(ctx, id);
+  if (esporta !== undefined) return esporta;
   const visualizza = voceVisualizza(ctx, id);
   return visualizza !== undefined ? visualizza : voceClienteBanda(id);
+}
+
+/// Le voci delle immagini dell'interfaccia di VectorCraft che fa il client: Ritaglia
+/// immagine apre lo strumento (`ritaglio-immagine.ts`), Inserisci… sceglie un'immagine
+/// del vault (`vault-images.ts`). Le loro righe del motore passano da `COMANDI_DI_FUB`.
+export const VOCI_IMMAGINI: Readonly<Record<string, (ctx: EditorContext) => void>> = {
+  "ui.cropImage": (ctx) => ctx.cropImage(),
+  "file.place": (ctx) => void ctx.vaultImage(),
+};
+
+/// Lo stato di una voce di `VOCI_IMMAGINI`: `null` se si fa, il perché se è spenta,
+/// `undefined` se non è una di loro.
+export function voceImmagini(ctx: EditorContext, id: string): string | null | undefined {
+  if (VOCI_IMMAGINI[id] === undefined) return undefined;
+  if (!ctx.editable()) return t("draw.disabled.read_only");
+  if (id === "file.place") return ctx.insertsImages(ctx.features) ? null : t("draw.place.off");
+  if (ctx.croppingImage()) return null;
+  return ctx.selectedUnits().some((unit) => unit.role === "image") ? null : t("draw.crop.none");
+}
+
+/// Le voci di File che esportano, come in VectorCraft: aprono la finestra «Esporta» di chi
+/// monta l'editor (`onExport`, `surface.ts`) già sul formato, o sulla selezione. Il file lo
+/// scrive l'host, che lo legge dal vault: si esporta anche in sola lettura.
+export const VOCI_ESPORTA: Readonly<Record<string, (ctx: EditorContext) => void>> = {
+  "file.exportAs": (ctx) => ctx.options.onExport?.(),
+  "file.export.png": (ctx) => ctx.options.onExport?.({ format: "png" }),
+  "file.export.svg": (ctx) => ctx.options.onExport?.({ format: "svg" }),
+  "file.export.pdf": (ctx) => ctx.options.onExport?.({ format: "pdf" }),
+  "file.exportSelection": (ctx) => ctx.options.onExport?.({ what: "selection" }),
+};
+
+/// Lo stato di una voce di `VOCI_ESPORTA`: `null` se si fa, il perché se è spenta,
+/// `undefined` se non è una di loro.
+export function voceEsporta(ctx: EditorContext, id: string): string | null | undefined {
+  if (VOCI_ESPORTA[id] === undefined) return undefined;
+  if (ctx.options.onExport === undefined || !ctx.has("export")) return t("draw.export.off");
+  if (id === "file.exportSelection" && ctx.selection.length === 0) return t("draw.export.noselection");
+  return null;
 }
 
 /// Lo stato con la spunta delle voci del Disegno completo, `undefined` se non ne hanno.
@@ -114,6 +157,14 @@ const COMANDI_DI_FUB: Readonly<Record<string, (ctx: EditorContext) => void>> = {
   "disegno.object.showAll": (ctx) => ctx.unflagAll("hidden"),
   // Blocca guide è della vista, come in VectorCraft: le guide le prende il client (`guide-linee.ts`).
   "disegno.view.guides.lock": (ctx) => ctx.setGuidesLocked(!ctx.guidesLocked),
+  // Modificare un simbolo è la modalità di Fub, che il motore non tiene fra le richieste.
+  "disegno.symbol.edit": editSymbol,
+  "disegno.symbol.exitEditing": exitSymbol,
+  // Il ritaglio è uno strumento sul foglio, e non perde i pixel: il clipPath di `crop.ts`.
+  "disegno.object.cropImage": VOCI_IMMAGINI["ui.cropImage"]!,
+  // Incorpora e Inserisci leggono i file del vault, che il motore non vede.
+  "disegno.links.embed": (ctx) => void ctx.embedImages(),
+  "disegno.file.place": VOCI_IMMAGINI["file.place"]!,
 };
 
 /// Fa il comando del motore `id` con la regola di Fub, se è uno di quelli

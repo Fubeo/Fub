@@ -7,6 +7,10 @@ import { openLifetime } from "../../../../ui/lifetime";
 import type { RulerGuide } from "../../scene/rulers";
 import { toScene, type View } from "../../view";
 import { rulerTicks } from "../rulers";
+import { SceneEngine } from "../../scene/engine";
+import { doc } from "../../scene/test-support";
+import { PaintBuilder } from "../../painter/paint";
+import { SceneIndexer } from "../hit/indexer";
 import type { EditorContext } from "./context";
 import {
   agganciata,
@@ -61,6 +65,9 @@ function fingi(guide: RulerGuide[], piu: Record<string, unknown> = {}): Finto {
     boardsNow: () => [{ id: "b1", box: { min: [100, 100], max: [200, 200] } }],
     currentIndex: () => ({ layers: [{ id: "l1", hidden: false, locked: false }, { id: "l2", hidden: false, locked: true }] }),
     scene: { root: { guides: guide } },
+    engine: { model: null },
+    selection: [],
+    select: vi.fn(),
     editable: () => true,
     edgeRulers: true,
     grid: { snap: false, snapPixel: false },
@@ -292,5 +299,103 @@ describe("i gesti delle guide", () => {
     expect(mobile!.getAttribute("class")).toContain("draw-guide-line-hot");
     surface.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true }));
     expect(linee(surface)[0]!.getAttribute("x1")).toBe("100");
+  });
+});
+
+describe("i tracciati-guida (Crea guide)", () => {
+  /// Un editor finto col disegno `corpo`: il motore della scena e il cercatore veri.
+  function conDisegno(corpo: string, piu: Record<string, unknown> = {}): Finto {
+    const engine = SceneEngine.open(doc(corpo));
+    const builder = new PaintBuilder();
+    const scene = builder.build(engine);
+    const indexer = new SceneIndexer(builder, (id) => engine.holder(id));
+    return fingi([], { engine, indexer, scene, ...piu });
+  }
+  const tracciati = (surface: HTMLElement) => [...surface.querySelectorAll<SVGPathElement>("svg.draw-guides path.draw-guide-path")];
+
+  it("si vedono come le guide, con la loro forma, anche se display li toglie dal disegno", () => {
+    const { surface } = conDisegno('<g id="l1" fub:layer="Livello 1"><rect id="r1" x="10" y="20" width="30" height="40" display="none" fub:guide="true"/><rect id="r2" x="0" y="0" width="5" height="5"/></g>');
+    const [p] = tracciati(surface);
+    expect(tracciati(surface)).toHaveLength(1);
+    expect(p!.getAttribute("class")).toBe("draw-guide-line draw-guide-path");
+    expect(p!.getAttribute("d")).toBe("M10 20 L40 20 L40 60 L10 60 Z");
+    expect(p!.getAttribute("transform")).toBe("matrix(1 0 0 1 0 0)");
+  });
+
+  it("Nascondi guide e un livello nascosto li tolgono; un oggetto nascosto senza fub:guide non è una guida", () => {
+    const corpo = '<g id="l1" fub:layer="Livello 1"><path id="p1" d="M0 0L50 50" display="none" fub:guide="true"/><rect id="r3" x="0" y="0" width="5" height="5" display="none"/></g><g id="l2" fub:layer="Sotto" display="none"><path id="p2" d="M0 0L9 9" display="none" fub:guide="true"/></g>';
+    const { ctx, surface } = conDisegno(corpo);
+    expect(tracciati(surface)).toHaveLength(1);
+    ctx.guidesHidden = true;
+    ctx.showGuides();
+    expect(tracciati(surface)).toHaveLength(0);
+  });
+});
+
+describe("la scelta delle guide (Seleziona guide di VectorCraft)", () => {
+  const due: RulerGuide[] = [{ axis: "x", at: 50, locked: false }, { axis: "x", at: 80, locked: false }];
+  const clic = (surface: HTMLElement, x: number, y: number, tasti: { shift?: boolean } = {}): void => {
+    surface.dispatchEvent(evento("pointerdown", x, y, tasti));
+    surface.dispatchEvent(evento("pointerup", x, y, tasti));
+  };
+  const scelte = (surface: HTMLElement) => linee(surface).filter((l) => l.classList.contains("draw-guide-line-scelta")).map((l) => Number(l.getAttribute("x1")));
+  const tasto = (key: string, tasti: { shift?: boolean; alt?: boolean } = {}) => new KeyboardEvent("keydown", { key, shiftKey: tasti.shift === true, altKey: tasti.alt === true });
+
+  it("un clic la sceglie senza cambiare il file; Maiusc+clic aggiunge, e toglie quella già scelta", () => {
+    const { surface, esegui, dopo } = fingi(due);
+    clic(surface, 50, 150);
+    expect(scelte(surface)).toEqual([50]);
+    expect(esegui).not.toHaveBeenCalled();
+    expect(dopo).not.toHaveBeenCalled();
+    clic(surface, 80, 150, { shift: true });
+    expect(scelte(surface)).toEqual([50, 80]);
+    clic(surface, 50, 150, { shift: true });
+    expect(scelte(surface)).toEqual([80]);
+  });
+
+  it("trascinarne una sposta tutte le scelte insieme, in un passo", () => {
+    const { surface, esegui } = fingi(due);
+    clic(surface, 50, 150);
+    clic(surface, 80, 150, { shift: true });
+    trascina(surface, [80, 150], [100, 150]);
+    expect(esegui).toHaveBeenCalledWith("guide.move", { guides: [0, 1], dx: 20, dy: 0 });
+  });
+
+  it("Canc le toglie, le frecce le spostano col passo della tastiera del motore", () => {
+    const { ctx, surface, esegui } = fingi(due);
+    expect(ctx.guideKey(tasto("Delete"))).toBe(false);
+    clic(surface, 50, 150);
+    expect(ctx.guideKey(tasto("ArrowRight", { shift: true }))).toBe(true);
+    expect(esegui).toHaveBeenLastCalledWith("object.nudge", { dx: 1, dy: 0, big: true, copy: false, guides: [0] });
+    expect(ctx.guideKey(tasto("a"))).toBe(false);
+    expect(ctx.guideKey(tasto("Delete"))).toBe(true);
+    expect(esegui).toHaveBeenLastCalledWith("guide.remove", { guides: [0] });
+    expect(scelte(surface)).toEqual([]);
+    expect(ctx.guideKey(tasto("Delete"))).toBe(false);
+  });
+
+  it("un clic fuori, gli oggetti scelti o Blocca guide svuotano la scelta; un clic su una guida lascia gli oggetti", () => {
+    const { ctx, surface } = fingi(due);
+    clic(surface, 50, 150);
+    clic(surface, 300, 150);
+    expect(scelte(surface)).toEqual([]);
+    (ctx as { selection: string[] }).selection = ["o1"];
+    clic(surface, 50, 150);
+    expect(ctx.select).toHaveBeenCalledWith([]);
+    (ctx as { selection: string[] }).selection = [];
+    clic(surface, 50, 150);
+    expect(scelte(surface)).toEqual([50]);
+    ctx.setGuidesLocked(true);
+    expect(scelte(surface)).toEqual([]);
+  });
+
+  it("Alt+trascina ne lascia una copia, e la copia resta scelta", () => {
+    const { ctx, surface, esegui } = fingi(due);
+    trascina(surface, [50, 150], [60, 150], { alt: true });
+    expect(esegui).toHaveBeenCalledWith("guide.move", { guides: [0], dx: 10, dy: 0, copy: true });
+    // Il motore risponde: le guide diventano tre, e la terza è la copia scelta.
+    (ctx.scene.root as unknown as { guides: RulerGuide[] }).guides = [...due, { axis: "x", at: 60, locked: false }];
+    ctx.showGuides();
+    expect(scelte(surface)).toEqual([60]);
   });
 });
