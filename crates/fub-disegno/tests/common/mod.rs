@@ -155,6 +155,69 @@ pub fn confronta_ops(attese: &Value, ottenute: &Value, ammessa: Option<&str>) ->
     }
 }
 
+/// `v` con ogni fila di elementi vuoti fratelli (`<polygon …/><polygon …/>`) di un
+/// `raw` messa in ordine e senza `id`: per le facce di un solido 3D, che il motore
+/// dipinge dalla più lontana e che a pari profondità vengono nell'ordine che dà
+/// l'ultima cifra della libreria matematica (Windows ne scambia due nella
+/// rivoluzione, 2026-11-25). L'ordine giusto lo prova l'oracolo a pixel, che
+/// confronta col disegno del motore sullo stesso sistema.
+pub fn facce_in_ordine(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, x)| match (k.as_str(), x) {
+                    ("raw", Value::String(t)) => (k.clone(), Value::String(file_in_ordine(t))),
+                    _ => (k.clone(), facce_in_ordine(x)),
+                })
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.iter().map(facce_in_ordine).collect()),
+        _ => v.clone(),
+    }
+}
+
+/// `xml` con ogni fila di elementi vuoti consecutivi in ordine, senza `id`.
+fn file_in_ordine(xml: &str) -> String {
+    let mut out = String::new();
+    let mut fila: Vec<String> = Vec::new();
+    let mut resto = xml;
+    let svuota = |fila: &mut Vec<String>, out: &mut String| {
+        fila.sort();
+        out.push_str(&fila.concat());
+        fila.clear();
+    };
+    while let Some(i) = resto.find('<') {
+        if i > 0 {
+            svuota(&mut fila, &mut out);
+            out.push_str(&resto[..i]);
+        }
+        resto = &resto[i..];
+        let Some(j) = resto.find('>') else { break };
+        let tag = &resto[..=j];
+        if tag.ends_with("/>") && !tag.starts_with("</") {
+            fila.push(senza_id(tag));
+        } else {
+            svuota(&mut fila, &mut out);
+            out.push_str(tag);
+        }
+        resto = &resto[j + 1..];
+    }
+    svuota(&mut fila, &mut out);
+    out.push_str(resto);
+    out
+}
+
+/// L'elemento `tag` senza il suo attributo `id`.
+fn senza_id(tag: &str) -> String {
+    match tag.find(" id=\"") {
+        Some(i) => match tag[i + 5..].find('"') {
+            Some(j) => format!("{}{}", &tag[..i], &tag[i + 5 + j + 1..]),
+            None => tag.to_string(),
+        },
+        None => tag.to_string(),
+    }
+}
+
 /// `v` con i byte di ogni immagine PNG incorporata (`data:image/png;base64,…`) al posto di
 /// `@pixel`: per i casi degli effetti a pixel, i cui pixel prova l'oracolo a pixel.
 pub fn senza_pixel(v: &Value) -> Value {
@@ -408,6 +471,30 @@ fn pezzi(s: &str) -> Vec<Result<f64, String>> {
     out
 }
 
+/// Il testo `xml` con ogni ricetta (`<vectorcraft:recipe …>base64</…>`) al posto
+/// `@ricetta`, e le ricette lette come JSON; `None` se non ce n'è una. Una
+/// ricetta tiene i numeri del motore in `f64` interi: la libreria matematica di
+/// Windows ne dà l'ultima cifra diversa (0.8477139135405054 contro …055,
+/// 2026-11-25), e il confronto li vuole con la tolleranza degli altri numeri.
+fn ricette(xml: &str) -> Option<(String, Vec<Value>)> {
+    const APRE: &str = "<vectorcraft:recipe ";
+    const CHIUDE: &str = "</vectorcraft:recipe>";
+    let mut testo = String::new();
+    let mut lette = Vec::new();
+    let mut resto = xml;
+    while let Some(i) = resto.find(APRE) {
+        let dentro = i + resto[i..].find('>')? + 1;
+        let fine = dentro + resto[dentro..].find(CHIUDE)?;
+        let byte = vectorcraft_svg::base64_decode(resto[dentro..fine].trim())?;
+        lette.push(serde_json::from_slice(&byte).ok()?);
+        testo.push_str(&resto[..dentro]);
+        testo.push_str("@ricetta");
+        resto = &resto[fine..];
+    }
+    testo.push_str(resto);
+    (!lette.is_empty()).then_some((testo, lette))
+}
+
 fn uguali(a: &Value, o: &Value, dove: &str) -> Result<(), String> {
     match (a, o) {
         // `"*"` nell'atteso vale qualunque testo: i byte di un PNG dipendono dal
@@ -416,6 +503,14 @@ fn uguali(a: &Value, o: &Value, dove: &str) -> Result<(), String> {
         (Value::String(x), Value::String(y)) => {
             if x == y {
                 return Ok(());
+            }
+            if let (Some((tx, rx)), Some((ty, ry))) = (ricette(x), ricette(y)) {
+                uguali(&Value::String(tx), &Value::String(ty), dove)?;
+                return uguali(
+                    &Value::Array(rx),
+                    &Value::Array(ry),
+                    &format!("{dove}.ricetta"),
+                );
             }
             if let (Some(m), Some(n)) = (matrice(x), matrice(y)) {
                 return if m.iter().zip(n).all(|(p, q)| (p - q).abs() <= 1e-6) {
@@ -525,6 +620,43 @@ mod prove {
         let altro = json!({ "outOfGamut": [{ "deltaE": 13.897602, "count": 1 }], "x": 1.0034 });
         assert!(matches!(
             confronta_ops(&letta, &altro, None),
+            Confronto::Diverse(_)
+        ));
+    }
+
+    #[test]
+    fn una_ricetta_si_confronta_coi_numeri_e_non_coi_byte() {
+        // `{"frame":[0.8477139135405055]}` in base64, da Linux e da Windows.
+        let raw = |b64: &str| {
+            json!([{ "op": "add", "raw": format!(
+                "<g id=\"x\"><metadata><vectorcraft:recipe for=\"x\" v=\"1\">{b64}</vectorcraft:recipe></metadata></g>"
+            ) }])
+        };
+        let linux = raw("eyJmcmFtZSI6WzAuODQ3NzEzOTEzNTQwNTA1NV19");
+        let windows = raw("eyJmcmFtZSI6WzAuODQ3NzEzOTEzNTQwNTA1NF19");
+        assert_eq!(confronta_ops(&linux, &windows, None), Confronto::Uguali);
+        // `{"frame":[0.85]}`: un numero davvero diverso resta una differenza.
+        let lontano = raw("eyJmcmFtZSI6WzAuODVdfQ==");
+        assert!(matches!(
+            confronta_ops(&linux, &lontano, None),
+            Confronto::Diverse(_)
+        ));
+    }
+
+    #[test]
+    fn due_facce_scambiate_sono_le_stesse_un_punto_diverso_no() {
+        let raw =
+            |dentro: &str| json!([{ "op": "add", "raw": format!("<g id=\"g\">{dentro}</g>") }]);
+        let a = raw("<polygon id=\"p1\" points=\"0,0 1,0 1,1\"/><polygon id=\"p2\" points=\"5,5 6,5 6,6\"/>");
+        let b = raw("<polygon id=\"q1\" points=\"5,5 6,5 6,6\"/><polygon id=\"q2\" points=\"0,0 1,0 1,1\"/>");
+        assert!(matches!(confronta_ops(&a, &b, None), Confronto::Diverse(_)));
+        assert_eq!(
+            confronta_ops(&facce_in_ordine(&a), &facce_in_ordine(&b), None),
+            Confronto::Uguali
+        );
+        let c = raw("<polygon id=\"q1\" points=\"5,5 6,5 6,7\"/><polygon id=\"q2\" points=\"0,0 1,0 1,1\"/>");
+        assert!(matches!(
+            confronta_ops(&facce_in_ordine(&a), &facce_in_ordine(&c), None),
             Confronto::Diverse(_)
         ));
     }
