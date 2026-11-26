@@ -99,12 +99,13 @@ export {
   GRID_WINDOW_ROWS,
   GRID_WINDOW_COLUMNS,
   MAX_GRID_SESSION_WINDOWS,
-  GridEditMode,
+  type GridEditMode,
   typingOpens,
 } from "./engine-parts";
 
 export { fillTarget, gestureRect, openSpan, pixelsToChars } from "./engine-geometry";
 export type { GridChange, GridCommandEffect, GridEngineOptions, GridHost, GridRun } from "./engine-host";
+export { GRID_OVERSCAN, uniformRowRange } from "../core/row-window";
 
 /**
  * I membri `_nome` sono interni al motore: li usano soltanto i file
