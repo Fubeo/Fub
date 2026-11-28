@@ -84,6 +84,8 @@ export type ExportMount = (container: HTMLElement, rendered: RenderedDocument, l
 
 /// Quanto si aspetta dopo l'ultimo cambio della nota prima di rifare la resa.
 export const FOLLOW_QUIET_MS = 400;
+/// Quanto lampeggia una sezione aperta da una pagina (il prototipo, riga 4650).
+const FLASH_MS = 900;
 
 export interface ExportSpaceOptions {
   /// La nota; per più note (`export/book.ts`, T78) la prima, e `render`,
@@ -184,6 +186,8 @@ export function registerExportSpaceIcons(): void {
 export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   registerExportSpaceIcons();
   const lifetime = openLifetime();
+  let flashTimer = 0;
+  lifetime.add(() => window.clearTimeout(flashTimer));
   const container = options.container ?? document.getElementById("app") ?? document.body;
   // Il collegamento «Vai all'editor» porta in un'area di lavoro coperta e
   // inerte: finché lo spazio è aperto tace anche lui.
@@ -826,7 +830,14 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       if (!SECTIONS.some((section) => section.id === id)) return;
       opened.add(id);
       renderSide();
-      heads.get(id)?.head.scrollIntoView({ block: "nearest" });
+      // Come il prototipo (`pxOpenSec`): la sezione sale in cima scorrendo e
+      // lampeggia per 900 ms, il tempo del suo `export-flash`.
+      const section = heads.get(id)?.head.closest<HTMLElement>(".export-section");
+      if (!section) return;
+      section.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+      section.classList.add("is-flash");
+      window.clearTimeout(flashTimer);
+      flashTimer = window.setTimeout(() => section.classList.remove("is-flash"), FLASH_MS);
     },
     get diagramStyles() {
       return diagramStyles;
