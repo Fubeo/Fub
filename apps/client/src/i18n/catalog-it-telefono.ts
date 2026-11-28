@@ -407,6 +407,8 @@ export const IT_TELEFONO = {
 "commands.mode.live.desc": "Modifica il documento sulla sua resa: una nota in Scrittura, coi suoi blocchi; una tela con le sue carte.",
 "commands.mode.blocks": "Passa a Scrittura (era Blocchi)",
 "commands.mode.blocks.desc": "Il comando dei vecchi Blocchi: porta la nota in Scrittura, dove ogni paragrafo, titolo o elenco ha la sua maniglia. La sua scorciatoia resta quella di prima.",
+"commands.blocks.toggle": "Blocchi: maniglie e selezione",
+"commands.blocks.toggle.desc": "Accende o spegne maniglie e selezione dei blocchi, in tutte le note.",
 "commands.mode.source": "Passa a Sorgente",
 "commands.mode.source.desc": "Mostra il documento com'è scritto, senza resa: il Markdown di una nota, il JSON di una tela.",
 "commands.doc.source.open": "Apri come sorgente",
