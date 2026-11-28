@@ -47,6 +47,7 @@ import {
   SHEET_CARD_ROW_HEIGHT,
   SHEET_NOTE_COLUMN_HEADER,
   SHEET_NOTE_ROW_HEADER,
+  SHEET_NOTE_ROW_HEIGHT,
   sheetCardRenderer,
   sheetPartAnswer,
   type SheetCardPort,
@@ -1399,7 +1400,7 @@ describe("la parte di un foglio (T43)", () => {
     // Lo spazio delle lettere e dei numeri resta, vuoto: attivarla non sposta le celle.
     expect(cell(root, 2, 2).style.left).toBe(`${SHEET_NOTE_ROW_HEADER}px`);
     expect(cell(root, 2, 2).style.top).toBe(`${SHEET_NOTE_COLUMN_HEADER}px`);
-    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 3 * SHEET_CARD_ROW_HEIGHT]);
+    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 3 * SHEET_NOTE_ROW_HEIGHT]);
     expect(card.enter!()).toBe(true);
     expect([...root.querySelectorAll(".grid-column-header")].map((h) => h.textContent)).toEqual(["C", "D"]);
     expect([...root.querySelectorAll(".grid-row-header")].map((h) => h.textContent)).toEqual(["3", "4", "5"]);
@@ -1507,7 +1508,7 @@ describe("la parte di un foglio (T43)", () => {
     b.mount("live");
     await settle();
     expect(b.root().dataset.cardState).toBe("unavailable");
-    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 2 * SHEET_CARD_ROW_HEIGHT, null]);
+    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 2 * SHEET_NOTE_ROW_HEIGHT, null]);
   });
 
   it("un provider che non serve `fub.part` mostra il foglio attivo dall'inizio", async () => {
@@ -1532,7 +1533,7 @@ describe("la parte di un foglio (T43)", () => {
     b.mount("live");
     await settle();
     expect(b.grid.opens[0]).toMatchObject({ journal: "J1", base: "base" });
-    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 2 * SHEET_CARD_ROW_HEIGHT]);
+    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 2 * SHEET_NOTE_ROW_HEIGHT]);
     // La linguetta scrive ancora (e il nome cresce con le righe nuove): la
     // sessione avvisa, la scheda riapre sul giornale nuovo e rilegge la parte.
     journal = "J2";
@@ -1543,7 +1544,7 @@ describe("la parte di un foglio (T43)", () => {
     expect(b.grid.opens[1]).toMatchObject({ journal: "J2" });
     expect(b.grid.parts).toEqual(["Totali", "Totali"]);
     expect(b.grid.windows[b.grid.windows.length - 1]!.request).toMatchObject({ revision: "rev-2", row_start: 0, row_count: 4 });
-    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 2 * SHEET_CARD_ROW_HEIGHT, SHEET_NOTE_COLUMN_HEADER + 4 * SHEET_CARD_ROW_HEIGHT]);
+    expect(b.fits).toEqual([SHEET_NOTE_COLUMN_HEADER + 2 * SHEET_NOTE_ROW_HEIGHT, SHEET_NOTE_COLUMN_HEADER + 4 * SHEET_NOTE_ROW_HEIGHT]);
   });
 
   it("un estratto (T49) segue la sua fonte: il file cambia e si rilegge la parte; la parte sparita dice «Intervallo non trovato»", async () => {
