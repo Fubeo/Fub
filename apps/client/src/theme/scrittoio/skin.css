@@ -15902,6 +15902,26 @@ input.canvas-toolbar-item {
 .base-cell-error {
   color: var(--danger);
 }
+/* Una Selezione o uno Stato: la pastiglia del valore (`.opt.st` del
+   prototipo, `cm-fub-prop-opt`) è il pulsante che apre il menu delle opzioni.
+   Il prototipo la fa `role=button` su uno `span` e non le dà altro; qui è un
+   `button`, che perde il bordo e il fondo del pulsante e prende l'anello del
+   fuoco. Una cella vuota è la pastiglia grigia con «Vuoto», più tenue. */
+.base-cell-opt {
+  border: none;
+  cursor: pointer;
+}
+.base-cell-opt:disabled {
+  cursor: default;
+}
+.base-cell-opt:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.base-cell-opt-empty {
+  color: var(--muted);
+  font-weight: var(--weight-regular);
+}
 .base-cards {
   gap: var(--space-5);
 }

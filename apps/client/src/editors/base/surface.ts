@@ -25,6 +25,7 @@ import {
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
 import { mountBaseToolbar } from "./toolbar";
+import { announceMove, choiceCell } from "./choice-cell";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { listFooter, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
@@ -680,8 +681,8 @@ export function mountBaseSurface(
     if (!destroyed) onScreen();
     else if (!quiet) notify(message, "guasto");
   };
-  const editCell = async (row: BaseRow, column: string, value: string | null): Promise<void> => {
-    if (!plan || readOnlyColumn(column)) return;
+  const editCell = async (row: BaseRow, column: string, value: string | null): Promise<boolean> => {
+    if (!plan || readOnlyColumn(column)) return false;
     const expected = expectedProperty(row, column);
     const view = plan.view;
     const definition = source;
@@ -690,7 +691,7 @@ export function mountBaseSurface(
     try {
       const mutations = await prepareBaseMutations(deps, definition, view, [{ doc: row.doc, key: column, expected, value }]);
       for (const mutation of mutations) await writeProperty(mutation);
-      if (!destroyed) await reload(true);
+      if (!destroyed) await reload(true); return true;
     } catch (failure) {
       const message = t("base.cell.unsaved", { name: noteTitle(row.doc), reason: errorText(failure) });
       // No optimistic overwrite. The original observation stays on screen and
@@ -702,7 +703,7 @@ export function mountBaseSurface(
         notice = errorText(failure);
         draw();
         status.textContent = notice;
-      } else presentError(failure);
+      } else presentError(failure); return false;
     }
   };
   // La conferma di una cella in modifica (`cellDrafts`). Si scrive contro la
@@ -1281,6 +1282,7 @@ export function mountBaseSurface(
     field.dataset.column = column;
     const value = row.values[column];
     const writable = !readOnly && !readOnlyColumn(column) && value?.kind !== "error";
+    const pill = choiceCell({ types: propertyTypes, property: columnProperty(column), value, doc: row.doc, writable, label: `${row.doc} ${column}`, write: (name) => editCell(row, column, JSON.stringify(name)) });
     if (value?.kind === "bool") {
       const control = document.createElement("input");
       control.type = "checkbox";
@@ -1289,7 +1291,7 @@ export function mountBaseSurface(
       control.setAttribute("aria-label", `${row.doc} ${column}`);
       control.addEventListener("change", () => void editCell(row, column, control.checked ? "true" : "false"));
       field.append(control);
-    } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number")) {
+    } else if (pill) { field.append(pill); } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number")) {
       const control = document.createElement("input");
       control.type = "text";
       control.value = cellText(value);
@@ -1745,10 +1747,9 @@ export function mountBaseSurface(
     const board = document.createElement("div");
     board.className = "base-kanban";
     const writable = !readOnly && !readOnlyColumn(key);
-    /// Sposta una scheda in una corsia: scrive il valore nella nota, con la
-    /// revisione letta (`editCell`).
+    /// Sposta una scheda in una corsia: la nota prende il valore, e un avviso lo dice.
     const move = (row: BaseRow, name: string) => {
-      if (cellText(row.values[key]) !== name) void editCell(row, key, JSON.stringify(name));
+      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, JSON.stringify(name)), row.doc, columnProperty(key) ?? key, name);
     };
     const remember = (name: string) => {
       let lanes = localLanes.get(view);

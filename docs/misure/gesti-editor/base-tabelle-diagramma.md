@@ -3,7 +3,7 @@
 Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'area Base, tabelle, fogli e diagramma. Si misura il comportamento, non i valori. Non corregge niente: le correzioni le fanno altri task, partendo da questo elenco.
 
 > **Per chi:** chi corregge l'editor e chi decide quali differenze chiudere.
-> **Risultato:** dopo le correzioni del 2026-11-28, su 165 gesti 111 sono uguali, 39 diversi, 7 mancano nell'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28 (Base compresa), su 165 gesti 118 sono uguali, 30 diversi, 5 mancano nell'app, 4 sono tenuti come fa l'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
 
 **Data:** 2026-11-21.
 **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, ultimo commit del file `fe8548e36` (ramo a `c8b643653`).
@@ -19,6 +19,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 - **Conti:** 105 uguali, 44 diversi, 8 mancano nell'app, 8 non provabili sul banco. Il 21/11 erano 67, 29, 11 e 28, più 30 non provati.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): il clic sul disegno sceglie il blocco del diagramma e le battute non scrivono su un blocco scelto (164, 165); il valore scritto nel foglio della scheda resta, perché il finto del banco ora tiene le celle (103, 107). Dopo: 109 uguali e 40 diversi.
 - **Correzioni del 2026-11-28, maniglia di riempimento** (ramo `fix/editor-anim-tabelle`): la maniglia tirata riempie e il doppio clic riempie fino all'ultima riga (79, 80). Dopo: 111 uguali, 39 diversi, 7 mancano.
+- **Correzioni del 2026-11-28, Base** (ramo `fix/editor-base-gesti`): la Base del banco ha Calendario e Linea del tempo (2, 3); Ordina apre il menu delle colonne e un criterio sostituisce l'altro (10, 11); lo Stato nella tabella è la pastiglia che apre il menu delle opzioni, e la scelta si scrive nel file (22, 23); la scheda della bacheca cambia corsia anche nel banco (25). Le righe 21, 24, 27 e 30 restano come fa l'app, che fa la cosa vera dove il prototipo dà solo un avviso. Dopo: 118 uguali, 30 diversi, 5 mancano, 4 tenuti.
 - **Cambiati dal 21/11:** 59 esiti.
   - Le 30 righe non provate hanno ora un esito. Il pieno schermo del diagramma (159–163) si apre da «Ingrandisci»; rotella, trascinamento, sfondo e × sono decisi dal codice.
   - Il foglio nella scheda (93–113, 116): 15 uguali e 8 diversi. Il valore scritto in una cella e Invio non restano nel banco (righe 103 e 107): da verificare nell'app vera.
@@ -45,16 +46,16 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | n | gesto | elemento (prototipo → app) | prototipo (riga dello script) | app | esito | note |
 |---|---|---|---|---|---|---|
 | 1 | Clic sulla vista Bacheca | `.bview` «Bacheca» → `.base-tab` «Bacheca» | 4370 | passa alla Bacheca | uguale | [B-01]. Dal codice: uguale il 21/11, non rifatto |
-| 2 | Clic sulla vista Calendario | `.bview` «Calendario» → nessuna linguetta | 4370 | nella barra ci sono solo Tabella, Bacheca e Schede | manca nell'app | [B-02] il calendario esiste come scena del banco (`base=calendario`), non dalla barra |
-| 3 | Clic sulla vista Linea del tempo | `.bview` «Linea del tempo» → nessuna linguetta | 4370 | come la riga 2 | manca nell'app | [B-03] |
+| 2 | Clic sulla vista Calendario | `.bview` «Calendario» → `.base-tab` «Calendario» | 4370 | passa al calendario | uguale | [B-02] Corretto il 2026-11-28 (`fix/editor-base-gesti`): la Base del banco ha le viste del prototipo, Calendario e Linea del tempo comprese; resta anche Schede, quinta linguetta dell'app |
+| 3 | Clic sulla vista Linea del tempo | `.bview` «Linea del tempo» → `.base-tab` «Linea del tempo» | 4370 | passa alla linea del tempo | uguale | [B-03] Corretto come la riga 2 |
 | 4 | Torna alla Tabella dalla Bacheca | `.bview` «Tabella» → `.base-tab` «Tabella» | 4370 | torna alla tabella | uguale | [B-04]. Dal codice: uguale il 21/11, non rifatto |
 | 5 | Pulsante Filtro | `#b-f` → `.base-tool-filter` | 4371, 3343 | apre il pannello, con il primo campo a fuoco | uguale | [B-05] forma diversa: un pannello con tre campi nel prototipo, campi a righe nell'app. Dal codice: uguale il 21/11, non rifatto |
 | 6 | Filtro: cambiare la colonna | `#bf-k` → `select.base-filter-subject` | 3350 | cambia la lista dei valori | uguale | [B-06]. Dal codice: uguale il 21/11, non rifatto |
 | 7 | Filtro: Applica | `#bf-ok` → «Applica» | 3351 | aggiunge la condizione, chiude, scrive il file e avvisa; righe da 5 a 1 | uguale | [B-07] nell'app per lo Stato l'operatore predefinito è «è più di», nel prototipo «è». Dal codice: uguale il 21/11, non rifatto |
 | 8 | Filtro: Annulla | `#bf-x` → «Annulla» | 3351 | chiude e riporta il fuoco sul pulsante Filtro | uguale | [B-08]. Dal codice: uguale il 21/11, non rifatto |
 | 9 | Togliere un filtro (×) | `[data-unf]` → `.base-chip button` | 4372 | toglie la condizione | uguale | [B-09]. Dal codice: uguale il 21/11, non rifatto |
-| 10 | Pulsante Ordina | `#b-s` → `.base-tool-sort` | 4374 | apre un pannello con «Ordina per» e «Verso» | diverso | [B-10] il prototipo apre un menu con le colonne |
-| 11 | Ordina per Stato, crescente | `#b-s`, voce Stato, Crescente → pannello Ordina | 4374, 3316 | aggiunge un criterio: Stato ↑ accanto a Consegna ↑ | diverso | [B-11] il prototipo ha un solo criterio e lo sostituisce |
+| 10 | Pulsante Ordina | `#b-s` → `.base-tool-sort` | 4374 | apre il menu «Ordina per» con una voce per colonna, ognuna con Crescente e Decrescente | uguale | [B-10] Corretto il 2026-11-28 (`fix/editor-base-gesti`). In fondo al menu l'app ha anche «Raggruppa» e «Ordine dei gruppi», che prima stavano nel pannello |
+| 11 | Ordina per Stato, crescente | `#b-s`, voce Stato, Crescente → menu Ordina, voce, Crescente | 4374, 3316 | un solo criterio: sostituisce quello di prima (sonda: «valore ↓» al posto di «consegna ↑») | uguale | [B-11] Corretto il 2026-11-28. Il menu dell'intestazione di colonna (riga 14) aggiunge ancora un criterio, come prima |
 | 12 | Togliere l'ordinamento (×) | `[data-unsort]` → ultimo chip | 4373 | toglie il criterio Stato | uguale | [B-12]. Dal codice: uguale il 21/11, non rifatto |
 | 13 | Clic sull'intestazione di colonna | `th[data-col]` → `th[data-column]` | 4380 | apre il menu di colonna | uguale | [B-13] le voci sono diverse: il prototipo ha ordina, filtra, nascondi; l'app ha ordina, raggruppa, rinomina, tipo, copia, nascondi. Dal codice: uguale il 21/11, non rifatto |
 | 14 | Menu colonna: Ordina decrescente | voce del menu → `button.kit-row` | 4380 | ordina in discesa; aggiunge un criterio | uguale | [B-14] come la riga 11 per i criteri. Dal codice: uguale il 21/11, non rifatto |
@@ -64,16 +65,16 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 18 | Pulsante Nuova (nuova opera) | `#b-n` → `.base-new-note` | 4377 | nel banco nessun effetto visibile | non provabile sul banco | [B-18] il prototipo crea «Senza titolo» e avvisa |
 | 19 | Riga «Nuova opera» in fondo | `tr.addrow` → `.base-add-row-button` | 4377 | nel banco nessun effetto visibile | non provabile sul banco | [B-19] come la riga 18 |
 | 20 | Nuova da un modello | `#b-nt` → `.base-new-template` | 4378 | apre il menu «Nuova da un modello» | uguale | [B-20]. Dal codice: uguale il 21/11, non rifatto |
-| 21 | Lente «Cerca nella vista» | `button[aria-label]` → `.base-tool-search` | 3341 | apre un campo di ricerca | diverso | [B-21] il prototipo mostra solo un avviso, che promette un filtro |
-| 22 | Clic sullo stato di una riga | `[data-cyc]` → `.base-cell[data-column=stato]` | 4379 | mette il fuoco nel campo di testo dello stato | diverso | [B-22] il prototipo apre il menu delle corsie |
-| 23 | Scegliere lo stato «Da chiedere» | voce del menu → campo di testo | 4379 | il valore scritto non resta: il campo torna «Arrivata» | diverso | [B-23] Il 28/11: scritto «Da chiedere» e Invio, il campo torna «Arrivata»; da verificare sul file. In correzione (Base) |
-| 24 | Clic su «Apri» di una riga | `.open-r` → titolo della riga | 4381 | apre la nota in una scheda nuova | diverso | [B-24] il prototipo avvisa «Sbircia» e non apre |
-| 25 | Trascinare una scheda in un'altra corsia | `.bcard` → `.base-kanban-card` | 3354, 3357 | nel banco la scheda non cambia corsia (3, 3, 2 prima e dopo) | diverso | [B-25] Il prototipo cambia lo stato; il trascinamento del banco può non riprodurre il gesto. In correzione (Base) |
+| 21 | Lente «Cerca nella vista» | `button[aria-label]` → `.base-tool-search` | 3341 | apre un campo di ricerca | tenuto: l'app fa la cosa vera | [B-21] il prototipo mostra solo un avviso che promette un filtro; l'app cerca davvero nelle righe della vista |
+| 22 | Clic sullo stato di una riga | `[data-cyc]` → `.base-cell-opt` | 4379 | apre il menu delle opzioni, con la spunta su quella di adesso | uguale | [B-22] Corretto il 2026-11-28 (`fix/editor-base-gesti`): la cella di uno Stato dichiarato è la pastiglia dell'opzione. Nel menu ogni voce ha il pallino del colore e il nome, non la pastiglia intera: il menu dell'app non disegna HTML |
+| 23 | Scegliere lo stato «Da chiedere» | voce del menu → voce del menu | 4379 | scrive il valore nel file, la pastiglia cambia e avvisa «Scritto in «…»: stato: …» | uguale | [B-23] Corretto il 2026-11-28. La causa: il finto host del banco non serviva `note.property.set`, quindi la scrittura falliva e la cella tornava al valore letto. I test Vitest provano il valore scritto nel file |
+| 24 | Clic su «Apri» di una riga | `.open-r` → titolo della riga | 4381 | apre la nota in una scheda nuova | tenuto: l'app fa la cosa vera | [B-24] il prototipo avvisa «Sbircia» e non apre; l'app apre davvero la nota della riga |
+| 25 | Trascinare una scheda in un'altra corsia | `.bcard` → `.base-kanban-card` | 3354, 3357 | la scheda cambia corsia (sonda: «Annunciazione» passa da Arrivata a Prenotata, corsie 3, 3, 2), lo stato si scrive nel file e avvisa «…, con la revisione letta.» | uguale | [B-25] Corretto il 2026-11-28: era un limite del banco (lo stesso finto host della riga 23). Test Vitest per il cambio di corsia |
 | 26 | Trascinare una consegna su un altro giorno | `.ev` → `.base-cal-event` | 3333, 3357 | non misurabile: la scena del calendario non mostra eventi nel mese del banco | non provabile sul banco | [B-26] La scena del calendario non ha eventi nel mese del banco |
-| 27 | Trascinare una barra della linea del tempo | `.tl-b` → `.base-tl-bar` | 3338 | la barra si sposta e avvisa | diverso | [B-27] nel prototipo le barre sono fisse |
+| 27 | Trascinare una barra della linea del tempo | `.tl-b` → `.base-tl-bar` | 3338 | la barra si sposta e avvisa | tenuto: l'app fa la cosa vera | [B-27] nel prototipo le barre sono fisse; l'app sposta le date e le scrive nel file |
 | 28 | Clic su «Nel file .base» | `details.byaml` → riepilogo «Nel file» | 3340 | apre il riepilogo | uguale | [B-28]. Dal codice: uguale il 21/11, non rifatto |
 | 29 | Esc con il filtro aperto | tasto Esc → pannello | 2561–2579 | chiude e riporta il fuoco sul pulsante Filtro | uguale | [B-29]. Dal codice: uguale il 21/11, non rifatto |
-| 30 | Clic sul titolo di una riga | `td.t` → titolo della riga | 3327 | apre la nota | diverso | [B-30] il prototipo non fa nulla sul titolo |
+| 30 | Clic sul titolo di una riga | `td.t` → titolo della riga | 3327 | apre la nota | tenuto: l'app fa la cosa vera | [B-30] il prototipo non fa nulla sul titolo; l'app apre la nota della riga |
 | 31 | Clic su una cella | `td[data-r][data-c]` → `.tb-cell` | 3639–3643 | cella attiva e barra aggiornate | uguale | [T-01]. Dal codice: uguale il 21/11, non rifatto |
 | 32 | Trascinare su più celle | trascinamento → idem | 3639–3651 | selezione con Somma, Media, Conteggio | uguale | [T-02] formato dei numeri diverso. Dal codice: uguale il 21/11, non rifatto |
 | 33 | Maiusc+clic su un'altra cella | `td` → `.tb-cell` | 3642 | estende la selezione | uguale | [T-03]. Dal codice: uguale il 21/11, non rifatto |
@@ -212,17 +213,18 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 
 ## Riepilogo
 
-| Esito | 21/11 | 28/11 |
-|---|---|---|
-| uguali | 67 | 109 |
-| diversi | 29 | 40 |
-| manca nell'app | 11 | 8 |
-| non provabili sul banco | 28 | 8 |
-| non provati | 30 | 0 |
-| fuori dal lavoro | 0 | 0 |
-| totale | 165 | 165 |
+| Esito | 21/11 | 28/11 | 28/11, Base corretta |
+|---|---|---|---|
+| uguali | 67 | 109 | 118 |
+| diversi | 29 | 40 | 30 |
+| manca nell'app | 11 | 8 | 5 |
+| tenuti: l'app fa la cosa vera | 0 | 0 | 4 |
+| non provabili sul banco | 28 | 8 | 8 |
+| non provati | 30 | 0 | 0 |
+| fuori dal lavoro | 0 | 0 | 0 |
+| totale | 165 | 165 | 165 |
 
-Per area, al 28/11 dopo le correzioni (uguali, diversi, mancanti, non provabili): Base 30 gesti (16, 9, 2, 3); tabella 62 (49, 9, 3, 1); foglio 24 (17, 6, 0, 1); schede 17 (5, 10, 0, 2); diagramma 32 (22, 6, 3, 1).
+Per area, al 28/11 dopo le correzioni (uguali, diversi, mancanti, non provabili): Base 30 gesti (23, 0, 0, 3, più 4 tenuti); tabella 62 (49, 9, 3, 1); foglio 24 (17, 6, 0, 1); schede 17 (5, 10, 0, 2); diagramma 32 (22, 6, 3, 1).
 
 ## I 5 più visibili per l'utente
 

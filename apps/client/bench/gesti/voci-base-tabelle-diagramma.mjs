@@ -7,7 +7,7 @@
 // il 21/11 la scena del foglio aveva le celle a dimensione zero.
 import { openBase, openCalendar, openTimeline } from "../scene/gesti-documenti.mjs";
 import { openLive } from "../scene/gesti-scrittura.mjs";
-import { vociDelMenu, vociDelPannello } from "./letture.mjs";
+import { vociDelMenu } from "./letture.mjs";
 
 export const DOC = "base-tabelle-diagramma.md";
 
@@ -19,6 +19,8 @@ const NOTA = { testo: `# Nota di prova\n\nPrima della tabella.\n\n${TABELLA.repl
 const FUORI = { testo: NOTA.testo.replace("§", "").replace("Ultima riga.", "Ultima riga.§") };
 
 const BASE = { scena: (p) => openBase(p), query: "base=1" };
+/// La Base col registro dei tipi: «stato» è uno Stato con le sue opzioni.
+const BASE_TIPI = { scena: (p) => openBase(p), query: "base=1&tipi=1" };
 const SCHEDE = { scena: (p) => openLive(p, [], "top"), query: "live=schede-vive&pdf-scena=domanda&workbook=1" };
 
 
@@ -120,14 +122,28 @@ const corsie = (p) => p.evaluate(() => [...document.querySelectorAll(".pane.focu
 export const VOCI = [
   // Base (in correzione da un altro coder): lo stato di oggi.
   { n: 2, titolo: "Viste nella barra della Base", partenza: BASE, gesto: async () => {}, leggi: (p) => p.evaluate(() => ({ viste: [...document.querySelectorAll(".pane.focus .base-tab")].map((t) => t.textContent.trim()), righe: document.querySelectorAll(".pane.focus .base-table tbody tr").length })) },
-  { n: 10, titolo: "Pulsante Ordina", partenza: BASE, gesto: (p, h) => h.clicSu(".pane.focus .base-tool-sort"), leggi: vociDelPannello },
+  { n: 10, titolo: "Pulsante Ordina", partenza: BASE, gesto: (p, h) => h.clicSu(".pane.focus .base-tool-sort"), leggi: vociDelMenu },
+  {
+    n: 11, titolo: "Ordina: una colonna, poi Decrescente", partenza: BASE,
+    gesto: async (p, h) => {
+      await h.clicSu(".pane.focus .base-tool-sort");
+      await h.clicSu('#context-menu [role^="menuitem"]:has(.menu-label:text-is("valore"))');
+      await h.clicSu('.context-submenu [role^="menuitem"]:has(.menu-label:text-is("Decrescente"))');
+      await p.waitForTimeout(400);
+    },
+    leggi: (p) => p.evaluate(() => [...document.querySelectorAll(".pane.focus .base-chip")].map((c) => c.textContent.trim())),
+  },
   { n: 18, titolo: "Pulsante Nuova", partenza: BASE, gesto: (p, h) => h.clicSu(".pane.focus .base-new-note"), leggi: (p) => p.evaluate(() => document.querySelectorAll(".pane.focus .base-table tbody tr").length) },
   { n: 19, titolo: "Riga Nuova in fondo", partenza: BASE, gesto: (p, h) => h.clicSu(".pane.focus .base-add-row-button"), leggi: (p) => p.evaluate(() => document.querySelectorAll(".pane.focus .base-table tbody tr").length) },
   { n: 21, titolo: "Lente Cerca nella vista", partenza: BASE, gesto: async (p, h) => { await h.clicSu(".pane.focus .base-tool-search"); await h.scrivi("a"); }, leggi: (p) => p.evaluate(() => document.querySelectorAll(".pane.focus .base-table tbody tr").length) },
-  { n: 22, titolo: "Clic sullo stato di una riga", partenza: BASE, gesto: (p, h) => h.clicSu(".pane.focus .base-cell[data-column=stato]"), leggi: async (p) => ({ pannello: await vociDelPannello(p), stato: await lostato(p) }) },
+  { n: 22, titolo: "Clic sullo stato di una riga", partenza: BASE_TIPI, gesto: (p, h) => h.clicSu(".pane.focus .base-cell[data-column=stato] .base-cell-opt"), leggi: async (p) => ({ menu: await vociDelMenu(p), stato: await lostato(p) }) },
   {
-    n: 23, titolo: "Scrivere uno stato e Invio", partenza: BASE,
-    gesto: async (p, h) => { await h.clicSu(".pane.focus .base-cell[data-column=stato]"); await h.scrivi("Da chiedere"); await h.tasti("Enter"); },
+    n: 23, titolo: "Scegliere uno stato dal menu", partenza: BASE_TIPI,
+    gesto: async (p, h) => {
+      await h.clicSu(".pane.focus .base-cell[data-column=stato] .base-cell-opt");
+      await h.clicSu('#context-menu [role^="menuitem"]:has(.menu-label:text-is("In restauro"))');
+      await p.waitForTimeout(400);
+    },
     leggi: lostato,
   },
   // Le corsie della bacheca prima del trascinamento della riga 25.
