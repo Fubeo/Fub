@@ -70,7 +70,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 28 | «/ripiegabile» | voce Ripiegabile | 3133 | elenco ripiegabile e avviso | blocco ripiegabile | uguale | solo l'avviso |
 | 29 | «/citazione» | voce Citazione | 3133 | citazione e avviso | «> » | uguale | solo l'avviso |
 | 30 | «/titolo 3» | voce Titolo 3 | 3133 | titolo 3 e avviso | «### » | uguale | solo l'avviso |
-| 31 | «/data» (voce del menu) | voce Data | 3161 | apre il menu «@» con persone e date | scrive «@» e apre le proposte di persone e date | uguale | il banco non ha persone: solo oggi e domani |
+| 31 | «/data» (voce del menu) | voce Data | 3161 | apre il menu «@» con persone e date | scrive «@» e apre le proposte di persone e date | uguale | il banco non ha persone: solo le date del giorno e del giorno dopo |
 | 32 | «/» in riga vuota: tessere e gruppi | tessere e gruppi | 3099-3116 | Attività, Titolo, Riquadro, Tabella, Base, Scheda | Attività, Titolo, Riquadro, Tabella, Base, Scheda | uguale | con le Basi accese (test `entries.test.ts`); la sonda, senza Base nel banco, legge Attività, Titolo, Riquadro, Tabella, Scheda, Puntato |
 | 33 | «# » a inizio riga | regola di scrittura | 3179, 3185 | titolo 2 e avviso «è diventato Titolo 2» | Titolo 1 (H1) | tenuto | segue il Markdown: «#» è un titolo 1 (nel prototipo il Titolo 1 è un H2) |
 | 34 | «## » a inizio riga | regola di scrittura | 3179 | titolo 2 e avviso | titolo 2 | uguale | solo l'avviso |
