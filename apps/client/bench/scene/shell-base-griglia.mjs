@@ -48,6 +48,28 @@ export const S_BASE_GRIGLIA = [
       await page.mouse.move(0, 0);
     },
   })),
+  // Lo Stato nella tabella (`[data-cyc]` del prototipo): la cella è la
+  // pastiglia dell'opzione, e un clic apre il menu delle opzioni.
+  {
+    id: "base-stato-tabella",
+    title: "Base: lo Stato nella tabella, la pastiglia di ogni riga",
+    query: "base=1&tipi=1",
+    prepare: async (page) => {
+      await openBase(page);
+      await page.waitForSelector(".pane.focus .base-cell-opt[data-color]");
+      await page.mouse.move(0, 0);
+    },
+  },
+  {
+    id: "base-stato-menu",
+    title: "Base: il menu dello Stato aperto da una riga, con la spunta sull'opzione di adesso",
+    query: "base=1&tipi=1",
+    prepare: async (page) => {
+      await openBase(page);
+      await page.click(".pane.focus .base-cell[data-column=stato] .base-cell-opt");
+      await page.waitForSelector("#context-menu [role=menuitemradio]");
+    },
+  },
   {
     id: "base-filtro",
     title: "Base: il filtro composto a vista, con la stessa riga come ricerca",
@@ -60,12 +82,12 @@ export const S_BASE_GRIGLIA = [
   },
   {
     id: "base-ordina",
-    title: "Base: Ordina aperto, per consegna dalla più vicina",
+    title: "Base: il menu di Ordina, una voce per colonna",
     query: "base=1",
     prepare: async (page) => {
       await openBase(page);
       await page.click(".pane.focus .base-tool-sort");
-      await page.waitForSelector(".base-popover .base-sort-row");
+      await page.waitForSelector("#context-menu [role^=menuitem]");
     },
   },
   {

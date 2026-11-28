@@ -1,12 +1,13 @@
-// **La Base delle scene `base-*`** (`?base=1`): un file `Opere.base` con tre
-// viste e le note della cartella `Opere/` che mostra, per fotografare la barra
-// della Base (T15): le linguette, Filtro, Ordina, Proprietà, le etichette del
+// **La Base delle scene `base-*`** (`?base=1`): un file `Opere.base` con
+// cinque viste (le quattro del prototipo, poi le Schede) e le note della
+// cartella `Opere/` che mostra, per fotografare la barra della Base (T15): le linguette, Filtro, Ordina, Proprietà, le etichette del
 // filtro e «Nel file .base»; e (T16) «+», il menu della colonna e il piede coi
 // riepiloghi. `?base=venti` ha venti viste, per le linguette che non stanno.
 // `?base=calendario` (T17) apre il calendario di agosto 2026, il mese
 // dell'orologio fermo del banco: cinque consegne in un giorno («+2»), una con
-// l'ora, una nei giorni di settembre in fondo al mese, una senza data; e
-// `note.property.set`, perché trascinare una nota ne riscrive la data.
+// l'ora, una nei giorni di settembre in fondo al mese, una senza data.
+// Ogni variante serve `note.property.set`: una cella, lo stato, una scheda
+// spostata di corsia o una data spostata riscrivono la nota.
 // `?base=tempo` (T34) apre la linea del tempo dalla richiesta alla consegna.
 // `?base=mappa` apre la vista Mappa sulle opere di otto musei del mondo, con
 // un fornitore di tessere di prova (`tiles.example.test`): le tessere le serve
@@ -36,9 +37,9 @@ type Json = null | boolean | number | string | readonly Json[] | { readonly [key
 /// calendario; vuota, la nota non ha la proprietà.
 interface Work {
   readonly name: string;
-  readonly stato: string;
-  readonly museo: string;
-  readonly valore: number;
+  stato: string;
+  museo: string;
+  valore: number;
   consegna: string;
   /// La richiesta, l'inizio della linea del tempo (`?base=tempo`); vuota o
   /// assente, la nota non ha la proprietà.
@@ -161,6 +162,10 @@ function initialViews(variant: BaseVariant): View[] {
       ["order", ["file.name", "stato", "museo", "valore", "consegna"]],
     ]),
     view([["name", "Bacheca"], ["type", "kanban"], ["group_by", "stato"]]),
+    // Le viste del prototipo dopo la Bacheca (`V` di `renderBase`), nella
+    // forma che il modello scrive su disco, come in `calendario` e `tempo`.
+    view([["name", "Calendario"], ["type", "table"], ["fub", { view: "calendar", date: "consegna" }]]),
+    view([["name", "Linea del tempo"], ["type", "table"], ["fub", { view: "timeline", start: "consegna" }]]),
     view([["name", "Schede"], ["type", "cards"]]),
   ];
 }
@@ -343,6 +348,9 @@ function spanKeyOf(entries: View, which: "start" | "end"): string | null {
   return typeof key === "string" ? key.replace(/^prop\./, "") : null;
 }
 
+/// Le proprietà delle opere che `note.property.set` riscrive.
+const WRITABLE_KEYS = ["stato", "museo", "valore", "consegna", "richiesta"] as const;
+
 /// Le proprietà data delle opere.
 const DATE_KEYS: ReadonlySet<string> = new Set(["consegna", "richiesta"]);
 
@@ -388,7 +396,7 @@ export interface BaseFixtureHost {
   readonly writeByCommand: (doc: string, text: string) => Promise<void>;
 }
 
-/// Quale Base: le tre viste delle scene (`1`), venti viste (`venti`), il
+/// Quale Base: le cinque viste delle scene (`1`), venti viste (`venti`), il
 /// calendario di agosto (`calendario`) o la linea del tempo (`tempo`).
 export type BaseVariant = "1" | "venti" | "calendario" | "tempo" | "mappa";
 
@@ -477,17 +485,26 @@ export function baseFixture(host: () => BaseFixtureHost, variant: BaseVariant = 
       }
     },
     invoke: (id, raw) => {
-      if (id === "note.property.set" && (variant === "calendario" || variant === "tempo")) return (async () => {
-        // Una data spostata dal calendario o dalla linea del tempo: il valore
-        // letto deve essere quello della nota, come il confronto del core.
+      if (id === "note.property.set" || id === "note.property.remove") return (async () => {
+        // La scrittura di una proprietà della nota: una cella della tabella,
+        // lo stato scelto dal suo menu, una scheda spostata in un'altra
+        // corsia, una data spostata dal calendario o dalla linea del tempo.
+        // Il valore letto deve essere quello della nota, come il confronto
+        // del core.
         const args = raw as { doc?: unknown; key?: unknown; expected?: unknown; value?: unknown };
         const work = typeof args.doc === "string" ? works.get(args.doc) : undefined;
-        const key = args.key === "consegna" || (args.key === "richiesta" && variant === "tempo") ? args.key : null;
-        if (!work || key === null || typeof args.value !== "string" || typeof args.expected !== "string") throw { kind: "bad_args", message: "base finta: proprietà sconosciuta" };
-        const current = work[key] ?? "";
-        const now = JSON.stringify(current === "" ? { kind: "absent" } : { kind: "value", value: dateValue(current) });
+        const key = WRITABLE_KEYS.find((each) => each === args.key && (each !== "richiesta" || variant === "tempo")) ?? null;
+        const removing = id === "note.property.remove";
+        if (!work || key === null || typeof args.expected !== "string" || (!removing && typeof args.value !== "string")) throw { kind: "bad_args", message: "base finta: proprietà sconosciuta" };
+        const current = propertiesOf(work).find((property) => property.key === key)?.value;
+        const now = JSON.stringify(current === undefined ? { kind: "absent" } : { kind: "value", value: current });
         if (JSON.stringify(JSON.parse(args.expected)) !== now) throw { kind: "conflict", message: `conflict: «${args.doc as string}» è cambiata sotto` };
-        work[key] = String(JSON.parse(args.value));
+        const next: unknown = removing ? "" : JSON.parse(args.value as string);
+        if (key === "valore") {
+          const number = typeof next === "number" ? next : Number(String(next).replace(",", "."));
+          if (!Number.isFinite(number)) throw { kind: "bad_args", message: "base finta: il valore è un numero" };
+          work.valore = number;
+        } else work[key] = String(next);
         await host().writeByCommand(docOf(work), noteText(work));
         return { notify: null, effect: { kind: "none" }, undo: null, partial: null };
       })();

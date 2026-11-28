@@ -272,4 +272,17 @@ export const VISTE_AREE = {
       },
     },
   },
+  /// Lo Stato nella tabella della Base (`[data-cyc]`): il prototipo al passo
+  /// «La Base si costruisce a vista», l'app dalla tabella di `Opere.base` col
+  /// registro dei tipi (lo Stato è dichiarato, la cella è la pastiglia).
+  "base-stato": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La Base si costruisce a vista");
+        await page.waitForSelector("#win #base .opt.st[data-cyc]");
+      },
+    },
+    app: { scena: "base-stato-tabella" },
+  },
 };
