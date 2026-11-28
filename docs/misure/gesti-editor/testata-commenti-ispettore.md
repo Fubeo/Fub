@@ -4,7 +4,7 @@ Inventario dei gesti del prototipo dell'editor per la testata, le proprietà,
 i commenti, la sbirciata dei link e l'ispettore, con la prova di ogni gesto
 nell'app sul banco. È una misura: le differenze si correggono in task separati.
 
-> **Risultato:** al ripasso del 2026-11-28, su 122 gesti 36 sono uguali, 49 diversi, 12 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 122 gesti 44 sono uguali, 48 diversi, 5 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
 
 - Data della misura: 2026-11-21.
 - Prototipo: `PLAN-ui/editor.html` sul ramo `piano/editor-completo`. Il file
@@ -19,6 +19,7 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 - **Prototipo:** `PLAN-ui/editor.html` al commit `9a4cf1e94`. Lo script è lo stesso del 21/11 con una riga in più prima: i numeri delle righe da 1849 in su crescono di uno.
 - **Prova:** le righe sono rifatte con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-testata-commenti-ispettore.mjs`), sulle note della Live che le scene già usano (`live=testata`, `proprieta`, `opzioni`, `relazioni`, `commenti`). Il comando è `node bench/gesti/sonda.mjs --pagina=testata-commenti-ispettore` dalla cartella `apps/client`. Le righe uguali che la sonda non ha raggiunto restano uguali «dal codice», e lo dicono nelle note.
 - **Conti:** 36 uguali, 49 diversi, 12 mancano nell'app, 4 non provabili sul banco, 21 fuori dal lavoro. Il 21/11 erano 43, 51, 19 e 9.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): «Aggiungi una proprietà» apre il menu con nome e tipo, mai il cursore nel frontmatter (27-33); togliere una proprietà dà l'avviso con «Annulla» (21). Dopo: 44 uguali, 48 diversi, 5 mancanti.
 - **Cambiati dal 21/11:** 28 esiti.
   - Ora fuori dal lavoro: l'ispettore e la barra del titolo (88, 89, 91, 92, 106-122), fuori dal foglio della cornice.
   - Ora provati: il campo del primo commento, dopo il nome (74 e 76 diversi, senza avviso; 75 uguale), e i pulsanti della sbirciata su una nota che c'è (96, 97 diversi: aprono davvero, il prototipo mostra solo l'avviso).
@@ -173,22 +174,19 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 ## Riassunto
 
 - Gesti in tabella: 122.
-- Uguali: 36. Diversi: 49. Manca nell'app: 12. Non provabili sul banco: 4.
+- Uguali: 44. Diversi: 48. Manca nell'app: 5. Non provabili sul banco: 4.
   Fuori dal lavoro: 21.
 
 ## I cinque più visibili per chi usa Fub
 
-1. «Aggiungi una proprietà» (righe 27-33): il clic non apre il menu e porta
-   il cursore nel frontmatter. Ciò che si scrive dopo finisce lì come riga
-   senza chiave, e il frontmatter diventa illeggibile.
-2. Togliere una proprietà (righe 20-21): il prototipo offre «Annulla», il banco
-   no. Un clic toglie la proprietà dalla nota senza ritorno.
-3. Il primo commento (righe 72-79): il banco chiede il nome, il pulsante
+1. Corretti il 28/11: «Aggiungi una proprietà» (righe 27-33) apre il menu,
+   e togliere una proprietà (riga 21) offre «Annulla».
+2. Il primo commento (righe 72-79): il banco chiede il nome, il pulsante
    Commenta resta spento finché il nome è vuoto, il clic fuori non chiude il
    campo, e l'invio non dà avviso. Le risposte si scrivono senza nome (riga 82).
-4. Il segno del commento nel testo (riga 80): si vede, ma il clic non apre la
+3. Il segno del commento nel testo (riga 80): si vede, ma il clic non apre la
    discussione; c'è solo la bolla nel margine.
-5. Il menu della proprietà da tastiera (righe 18, 22, 23): aperto il
+4. Il menu della proprietà da tastiera (righe 18, 22, 23): aperto il
    sottomenu Tipo, il fuoco esce dal menu e la freccia sinistra non torna
    indietro.
 
