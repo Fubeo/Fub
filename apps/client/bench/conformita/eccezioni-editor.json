@@ -66,5 +66,17 @@
     "proprieta": "white-space",
     "motivo": "La Sorgente va a capo con EditorView.lineWrapping di CodeMirror, che scrive white-space: break-spaces sul contenuto: gli spazi in fondo a una riga che va a capo restano spazi veri, e il cursore ci si ferma; con pre-wrap del prototipo sparirebbero a fine riga e il cursore salterebbe. A vista le righe vanno a capo negli stessi punti.",
     "riferimento": "apps/client/src/editors/text/engine.ts (layout.lineWrap → EditorView.lineWrapping); @codemirror/view, tema di .cm-lineWrapping"
+  },
+  {
+    "pezzo": "live.richiamo",
+    "proprieta": "display",
+    "motivo": "Il prototipo mette l'icona e un <div> col titolo e il testo in una riga flessibile; il richiamo di Fub lo scrive il renderer Markdown (Rust e render.ts, lo stesso HTML della pubblicazione), dove titolo e paragrafi sono fratelli e l'icona è il ::before. Una griglia a due colonne (auto e il resto) tiene l'icona a sinistra per tutta l'altezza e il resto accanto, come la riga flessibile del prototipo: stessi margini, stesso stacco di 12 px fra le colonne.",
+    "riferimento": "crates/fub-format-markdown/src/render.rs (il richiamo reso); skin/document-blocks.css, .markdown-rendered .callout"
+  },
+  {
+    "pezzo": "live.richiamo",
+    "proprieta": "row-gap",
+    "motivo": "Lo stacco di 12 px del prototipo è fra l'icona e il testo, cioè fra le colonne (column-gap, che coincide); nella griglia di Fub titolo e paragrafi stanno su righe diverse della seconda colonna, e uno stacco di righe di 12 px li allontanerebbe: il prototipo li tiene a 2 px (il margine del titolo).",
+    "riferimento": "come l'eccezione di display di live.richiamo"
   }
 ]

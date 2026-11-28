@@ -732,7 +732,7 @@ const CONSTANTS: readonly (readonly [string, string])[] = [
   ["weight-bold", "600"],
   ["leading-tight", "1.3"],
   ["leading-normal", "1.45"],
-  ["leading-relaxed", "1.65"],
+  ["leading-relaxed", "1.62"],
   ["content-width", "58ch"],
   ["tracking-caps", "0.06em"],
 

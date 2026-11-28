@@ -73,7 +73,7 @@ export const SCRITTOIO_SERIES: ThemeSeries = {
   defaults: {
     density: "comfortable",
     body: 18,
-    lineHeight: 1.65,
+    lineHeight: 1.62,
     measure: 58,
     font: "newsreader",
     uiFont: "hanken",

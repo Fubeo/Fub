@@ -76,6 +76,16 @@ export const PEZZI_BLOCCHI_LIVE = [
     proprieta: [...BASE, "display"],
   },
   {
+    // L'icona del tipo: un elemento nel prototipo, il `::before` del richiamo
+    // nell'app (il markup è di Rust, condiviso con la pubblicazione).
+    id: "live.richiamo-icona",
+    vista: "blocchi-live",
+    contesto: "documento",
+    prototipo: ".blk[data-t='callout'] .callout-i",
+    app: ".pane.focus .cm-markdown-block .callout::before",
+    proprieta: ["font-size", "line-height"],
+  },
+  {
     id: "live.richiamo-titolo",
     vista: "blocchi-live",
     contesto: "documento",
