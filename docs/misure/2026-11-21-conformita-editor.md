@@ -379,7 +379,7 @@ voci sono uscite da `DA_COPRIRE`, e ciò che resta diverso sono 18 eccezioni
 scritte. L'avviso è ora l'etichetta rovesciata del prototipo. L'anteprima
 della cornice è la scheda `.kit-hover-card > .link-card`, non
 `.link-preview` (solo dal menu «Anteprima»): la mappa legge quella.
-`avviso.codice` e `sbirciata.icona` sono `escluso`. Una classe che
+Restano pezzi interi `avviso.codice` e `sbirciata.icona`. Una classe che
 l'anatomia non dichiara fa scartare tutta la pelle, e nel banco l'app
 appare senza stili.
 

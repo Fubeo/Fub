@@ -403,14 +403,12 @@ export const DA_COPRIRE = [
     prototipo: ".toast code",
     app: null,
     perche: "controllo del 2026-11-28: un tasto o un nome scritto nell'avviso (`code`): l'app scrive l'avviso come testo semplice (`notify` prende una stringa), e dargli una forma è logica dell'avviso, non aspetto",
-    escluso: "logica dell'avviso, fuori dal lavoro che ne porta l'aspetto",
   },
   {
     id: "sbirciata.icona",
     prototipo: ".peek-b .pi",
     app: null,
     perche: "controllo del 2026-11-28: l'icona grande della nota in testa alla sbirciata: la nota del banco non ha un'icona, e la sbirciata dell'app mostra la nota com'è",
-    escluso: "dato della nota del banco, non aspetto della sbirciata",
   },
   // Le differenze misurate dei pezzi nuovi.
   {
