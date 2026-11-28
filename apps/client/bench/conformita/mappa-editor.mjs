@@ -66,6 +66,7 @@ import { PEZZI_LANCIATORE_MENU } from "./editor/pezzi-lanciatore-menu.mjs";
 import { PEZZI_MENU_FINESTRE } from "./editor/pezzi-menu-finestre.mjs";
 import { PEZZI_SLASH_SCHEDE } from "./editor/pezzi-slash-schede.mjs";
 import { PEZZI_TABELLE_FOGLI } from "./editor/pezzi-tabelle-fogli.mjs";
+import { PEZZI_PROPRIETA } from "./editor/pezzi-proprieta.mjs";
 import { VISTE_AREE } from "./editor/viste-aree.mjs";
 import { VISTE as VISTE_PRIME } from "./editor/viste.mjs";
 export { STATI } from "./editor/comuni.mjs";
@@ -182,6 +183,7 @@ export const PEZZI = [
   ...PEZZI_DIAGRAMMA,
   ...PEZZI_COMMENTI_SBIRCIATA,
   ...PEZZI_MENU_FINESTRE,
+  ...PEZZI_PROPRIETA,
 ];
 
 /// La ragione delle voci escluse: la cornice della finestra, la banda di
@@ -215,18 +217,6 @@ export const DA_COPRIRE = [
     prototipo: ".chk",
     app: null,
     perche: "la casella dei compiti nel testo della nota: nessun lavoro l'ha ancora portata dal prototipo",
-  },
-  {
-    id: "proprieta.opzione",
-    prototipo: ".opt",
-    app: null,
-    perche: "la pastiglia di una scelta (lo Stato): fino a T9 Selezione e Stato si scrivono come testo (#421)",
-  },
-  {
-    id: "proprieta.editor",
-    prototipo: ".pop .m",
-    app: null,
-    perche: "gli editor dei tipi aperti (#421, scene proprieta-02…09): la mappa non ha ancora le loro viste; il calendario (`.pop .dp`) è coperto dai pezzi `data.*` dal 2026-11-28",
   },
   // ── differenze trovate dal controllo del 2026-11-21 ─────────────────────
   // docs/misure/2026-11-21-conformita-editor.md: nessun lavoro le ha ancora

@@ -1027,7 +1027,13 @@ button.cm-fub-page-icon:focus-visible {
   height: 14px;
   color: var(--muted);
 }
-.cm-fub-prop-menu [data-danger="true"] > svg:first-child {
+/* La voce attiva tinge la sua figura (`.m-i.act .ic:not(.tile)`); quella
+   pericolosa resta del suo rosso. */
+.cm-fub-prop-menu .kit-list-item[data-active] > svg:first-child {
+  color: var(--accent-soft);
+}
+.cm-fub-prop-menu [data-danger="true"] > svg:first-child,
+.cm-fub-prop-menu .kit-list-item[data-danger="true"][data-active] > svg:first-child {
   color: var(--danger);
 }
 .cm-fub-prop-menu-label {

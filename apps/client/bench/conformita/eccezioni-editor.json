@@ -276,5 +276,23 @@
     "proprieta": "background",
     "motivo": "Nel prototipo la riga dell'errore eredita il fondo del riquadro `.dg-ed`; in Fub il riquadro non c'è (le righe del recinto lo fanno), e la riga dell'errore porta lo stesso fondo del vassoio (--doc-fill-soft) per continuarlo.",
     "riferimento": "brief del lavoro sul diagramma, decisione 2; skin/diagrams.css, .cm-fub-diagram-notice"
+  },
+  {
+    "pezzo": "proprieta.editor-spunta",
+    "proprieta": "font-size",
+    "motivo": "Il prototipo disegna la spunta su un ::after vuoto, che eredita il corpo della voce; in Fub la spunta è un elemento che tiene il «✓» come testo per chi legge con lo screen reader, e il segno si disegna col fondo d'accento ritagliato (clip-path: lo skin non porta url(), quindi niente mask-image). Il testo va a corpo 0 perché non si veda sotto il disegno: misura e colore sono gli stessi.",
+    "riferimento": "giro 4 del lavoro «editor uguale alla cornice nuova», sezione O; skin/document-page.css, .cm-fub-page-check"
+  },
+  {
+    "pezzo": "proprieta.editor-spunta",
+    "proprieta": "line-height",
+    "motivo": "Come il corpo: il «✓» testuale della spunta di Fub è nascosto sotto il disegno, e la sua riga va a 0 perché non allarghi la casella di 14 px.",
+    "riferimento": "giro 4 del lavoro «editor uguale alla cornice nuova», sezione O; skin/document-page.css, .cm-fub-page-check"
+  },
+  {
+    "pezzo": "proprieta.opzione",
+    "proprieta": "justify-self",
+    "motivo": "Nel prototipo la pastiglia sta in una griglia (`.lb`) e justify-self: start le impedisce di allargarsi; in Fub la voce è una riga flessibile senza `.lb` e la pastiglia è già larga quanto il suo testo (auto in una riga flex vale lo stesso).",
+    "riferimento": "giro 4 del lavoro «editor uguale alla cornice nuova», sezione O; editors.ts, le voci delle scelte"
   }
 ]
