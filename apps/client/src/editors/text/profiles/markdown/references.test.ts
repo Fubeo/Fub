@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { markdownReference } from "./references";
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { insertReferencesAtCursor, markdownReference } from "./references";
 
 const attachment = (link: string) => markdownReference({ kind: "attachment", link });
 
@@ -24,5 +25,41 @@ describe("il Markdown di un rimando", () => {
   it("scrive una pagina web come link col titolo, e chiude fra <> un indirizzo con spazi o parentesi", () => {
     expect(markdownReference({ kind: "web", title: "Sito [beta]", url: "https://example.org/a" })).toBe("[Sito \\[beta\\]](https://example.org/a)");
     expect(markdownReference({ kind: "web", title: "W", url: "https://it.wikipedia.org/wiki/Fub_(app)" })).toBe("[W](<https://it.wikipedia.org/wiki/Fub_(app)>)");
+  });
+});
+
+describe("i rimandi scritti al cursore", () => {
+  /// `|` segna il cursore nel documento di partenza e in quello d'arrivo.
+  const drop = (marked: string, text: string): string => {
+    const at = marked.indexOf("|");
+    let state = EditorState.create({ doc: marked.replace("|", ""), selection: EditorSelection.cursor(at) });
+    const ran = insertReferencesAtCursor(text)({ state, dispatch: (tr) => { state = tr.state; } });
+    expect(ran).toBe(true);
+    const head = state.selection.main.head;
+    return `${state.sliceDoc(0, head)}|${state.sliceDoc(head)}`;
+  };
+  const image = "![](attachments/schizzo.png)";
+
+  it("un'immagine depositata in testa a una riga non si attacca al testo (IMP-720)", () => {
+    expect(drop("|Il flusso lo disegno qui sotto.", image)).toBe(`${image}\n\n|Il flusso lo disegno qui sotto.`);
+  });
+
+  it("in mezzo o in fondo a una riga va in un blocco suo, staccata dalle righe vicine", () => {
+    expect(drop("Prima |dopo", image)).toBe(`Prima\n\n${image}\n\n|dopo`);
+    expect(drop("Testo|", image)).toBe(`Testo\n\n${image}|`);
+    expect(drop("Sopra\n|\nSotto", image)).toBe(`Sopra\n\n${image}\n|\nSotto`);
+    expect(drop("Sopra\n\n|\n\nSotto", image)).toBe(`Sopra\n\n${image}|\n\nSotto`);
+    expect(drop("|", `${image}\n${image}`)).toBe(`${image}\n${image}|`);
+  });
+
+  it("in una voce, una citazione o una tabella resta dove cade, e un link resta nel testo", () => {
+    expect(drop("- voce |", image)).toBe(`- voce ${image}|`);
+    expect(drop("> citata |", image)).toBe(`> citata ${image}|`);
+    expect(drop("|Vedi qui", "[dati.zip](a/dati.zip)")).toBe("[dati.zip](a/dati.zip)|Vedi qui");
+  });
+
+  it("una nota di sola lettura non cambia", () => {
+    const state = EditorState.create({ doc: "x", extensions: EditorState.readOnly.of(true) });
+    expect(insertReferencesAtCursor(image)({ state, dispatch: () => { throw new Error("scritto"); } })).toBe(false);
   });
 });
