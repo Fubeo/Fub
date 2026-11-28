@@ -24746,6 +24746,7 @@ h6.ui-heading {
   color: var(--text);
   font-weight: var(--weight-bold);
 }
+.format-bar-follow .format-bar-insert > svg { width: 14px; height: 14px; } /* il «+» piccolo del prototipo (.i.s) */
 .format-bar-follow .format-bar-insert:hover:not(:disabled) {
   background: var(--sheet);
 }
@@ -27807,7 +27808,7 @@ h6.ui-heading {
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.export-link-inline {
+.export-link.export-link-inline {
   display: inline;
   font-size: inherit;
 }
@@ -29312,6 +29313,8 @@ h6.ui-heading {
   gap: 0.62em;
 }
 :is(.export-measure, .export-page) .print-page .markdown-rendered li.task > input[type="checkbox"] {
+  /* Un campo non eredita il corpo: senza, l'em sarebbe quello del browser. */
+  font-size: inherit;
   width: 0.95em;
   min-width: 0.95em;
   height: 0.95em;

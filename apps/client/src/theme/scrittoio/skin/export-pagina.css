@@ -68,6 +68,8 @@
   gap: 0.62em;
 }
 :is(.export-measure, .export-page) .print-page .markdown-rendered li.task > input[type="checkbox"] {
+  /* Un campo non eredita il corpo: senza, l'em sarebbe quello del browser. */
+  font-size: inherit;
   width: 0.95em;
   min-width: 0.95em;
   height: 0.95em;
