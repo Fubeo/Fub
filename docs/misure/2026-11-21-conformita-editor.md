@@ -392,6 +392,9 @@ richiamo è una griglia, non una riga flessibile, perché il markup del
 renderer mette titolo e testo fratelli dell'icona. Restano voci intere
 la scheda di una nota, la scadenza lontana, la persona in riga e il
 corpo del ripiegabile: il loro CSS è spostato, ma nessuna scena li mostra.
+La pagina stampata di Esporta PDF tiene il richiamo e la casella di
+prima, finché la stampa non ha la sua forma: le regole nuove escludono
+`.print-page`.
 
 ### Come si applica `embed.css`
 
