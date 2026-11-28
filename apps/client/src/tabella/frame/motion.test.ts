@@ -65,8 +65,8 @@ describe("il moto della cornice", () => {
       // `ease-out` è `cubic-bezier(0, 0, 0.58, 1)`: il moto la scrive così.
       expect(ghost!.timing.easing).toMatch(/^(ease-out|cubic-bezier\(0, 0, 0\.58, 1\))$/);
       expect(Number(ghost!.keyframes[0]?.opacity)).toBeCloseTo(0.9);
-      expect(Number(ghost!.keyframes.at(-1)?.opacity)).toBe(0);
-      expect(String(ghost!.keyframes.at(-1)?.transform)).toMatch(/scale\(0\.96(, 0\.96)?\)/);
+      expect(Number(ghost!.keyframes[ghost!.keyframes.length - 1]?.opacity)).toBe(0);
+      expect(String(ghost!.keyframes[ghost!.keyframes.length - 1]?.transform)).toMatch(/scale\(0\.96(, 0\.96)?\)/);
       driver.advance(REMOVE_MS + 20);
       expect(ghost!.el.isConnected, "alla fine il fantasma se ne va").toBe(false);
       grid.remove();
