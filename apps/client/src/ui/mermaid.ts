@@ -39,7 +39,7 @@ import type {
   DiagramOwnColors,
   TokenReader,
 } from "./mermaid-styles";
-import { notify } from "./notify";
+import { notify, withCode } from "./notify";
 import { cssomStyleDescendants, withPageNonce } from "./stylesheets";
 import { attributeValue, external, isAllowedLink } from "./sanitize";
 import { composingKey } from "../kit/ime";
@@ -1341,7 +1341,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
         options.editSource(edit);
         if (!toldWritten) {
           toldWritten = true;
-          notify(t("mermaid.style.written", { name: style }), "info");
+          notify(withCode((m) => t("mermaid.style.written", m), { line: `%% stile: ${style}` }), "info");
         }
       } else {
         refresh();

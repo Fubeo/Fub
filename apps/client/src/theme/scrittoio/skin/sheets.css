@@ -1104,6 +1104,19 @@
   line-height: 1.2;
   letter-spacing: 0;
 }
+/* L'icona della nota in testa alla sbirciata (`.peek-b .pi` del prototipo,
+   riga 584: 40 px su 1, col testo a 16,5) scala col testo come il titolo, e
+   resta il pulsante che cambia l'icona: largo quanto il segno, non 72 px.
+   Sopra una copertina ne prende metà altezza, come nel riquadro. */
+.note-peek-body .cm-fub-page-icon {
+  width: auto;
+  height: auto;
+  font-size: calc(var(--text-reading) * 20 / 9);
+  line-height: 1;
+}
+.note-peek-body .cm-fub-page-cover + .cm-fub-page-icon {
+  margin-top: -0.5em;
+}
 .note-peek-message {
   display: grid;
   gap: 8px;

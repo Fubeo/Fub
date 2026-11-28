@@ -859,7 +859,7 @@ export const IT_TELEFONO = {
 "mermaid.style.inchiostro.desc": "Tratto sottile su avorio, una nota rossa",
 "mermaid.style.fixed": "Il sorgente chiede {name}",
 "mermaid.style.failed": "Impossibile cambiare lo stile dei diagrammi: {reason}",
-"mermaid.style.written": "Scritto nel diagramma: %% stile: {name}. Vale solo qui, e gli altri programmi lo leggono come un commento.",
+"mermaid.style.written": "Scritto nel diagramma: {line}. Vale solo qui, e gli altri programmi lo leggono come un commento.",
 "mermaid.style.for_all": "«{name}» per tutti i diagrammi senza uno stile loro. È una preferenza di questo computer: le note non cambiano.",
 "mermaid.menu.kind": "Diagramma",
 "mermaid.menu.style": "Stile",

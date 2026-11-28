@@ -176,6 +176,18 @@
     "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/centres.css (.toast .toast-action)"
   },
   {
+    "pezzo": "avviso.codice",
+    "proprieta": "color",
+    "motivo": "Il codice nell'avviso eredita l'inchiostro --sheet dell'etichetta rovesciata (rgb(252, 254, 253), di notte rgb(19, 28, 22)), come il prototipo eredita il suo (color: inherit) ma dai colori scritti a mano (#eef3f0, di notte #142019): vedi avviso.testo.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/centres.css (.toast-text code)"
+  },
+  {
+    "pezzo": "avviso.codice",
+    "proprieta": "background-color",
+    "motivo": "Il velo del codice è l'inchiostro dell'etichetta al 14% (color-mix di --sheet), come il bianco al 14% del prototipo sul suo fondo scuro; un bianco fisso sparirebbe di notte, quando l'etichetta rovesciata è chiara, mentre --sheet resta il colore che fa contrasto in tutte e due le luci.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema); apps/client/src/theme/scrittoio/skin/centres.css (.toast-text code)"
+  },
+  {
     "pezzo": "anteprima.scheda",
     "proprieta": "max-height",
     "motivo": "La scheda sui collegamenti della cornice ha sotto il testo i gesti «Apri», «Di fianco», «Nuova linguetta» (e «Crea» per un collegamento che non trova la nota), che il prototipo non ha: la sua altezza è quella del popover del kit (fino al bordo della finestra), e a scorrere è il corpo della nota (min(280px, 50vh)), con la sfumatura in fondo del prototipo. Con 260 px in tutto i gesti coprirebbero il testo o uscirebbero dalla scheda.",
