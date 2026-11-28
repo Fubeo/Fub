@@ -93,6 +93,14 @@ describe("il clic sul disegno di un diagramma", () => {
     expect(view.state.doc.toString()).toBe(DOC);
   });
 
+  it("anche da sotto, con Esc e la freccia in su", () => {
+    const view = mount({ anchor: DOC.length });
+    press(view, "Escape");
+    expect(view.state.field(blockSelection)?.anchor).toBe(DOC.indexOf("Dopo"));
+    press(view, "ArrowUp");
+    expect(view.state.field(blockSelection)?.anchor).toBe(DOC.indexOf("```mermaid"));
+  });
+
   it("il doppio clic apre il sorgente", () => {
     const view = mount();
     mousedown(view, 1);
@@ -112,6 +120,29 @@ describe("il clic sul disegno di un diagramma", () => {
     const extend = mount();
     mousedown(extend, 1, { shiftKey: true });
     expect(extend.state.field(blockSelection)).toBeNull();
+  });
+
+  it("coi Blocchi il clic che segue non apre il diagramma a tutta finestra; con Maiuscolo, sì", async () => {
+    const view = mount();
+    const image = () => vi.waitFor(() => {
+      expect(drawing(view)?.dataset.state).toBe("ready");
+      return drawing(view).querySelector("img")!;
+    }, { timeout: 3000 });
+    const click = async (extra: MouseEventInit = {}): Promise<void> => {
+      // Il disegno di adesso: scegliere il blocco può ridisegnarlo.
+      (await image()).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1, ...extra }));
+    };
+    // Il clic con Maiuscolo non è dei Blocchi: il disegno ingrandisce, ed è la
+    // prova che il clic gli arriva (e la lightbox caricata per il caso dopo).
+    await click({ shiftKey: true });
+    await vi.waitFor(() => expect(document.querySelector(".lightbox")).not.toBeNull(), { timeout: 5000 });
+    document.querySelector(".lightbox")!.remove();
+    await image();
+    mousedown(view);
+    await click();
+    expect(view.state.field(blockSelection)?.anchor).toBe(DOC.indexOf("```mermaid"));
+    await new Promise((done) => setTimeout(done, 300));
+    expect(document.querySelector(".lightbox")).toBeNull();
   });
 });
 
