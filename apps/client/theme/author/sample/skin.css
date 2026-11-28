@@ -6407,7 +6407,8 @@ kbd,
   font: 13px/1.4 var(--font-ui);
   text-align: left;
   cursor: pointer;
-  transition: box-shadow var(--duration-state) var(--ease);
+  /* Come `.card` del prototipo (riga 377): ombra e trasformazione in 0,15 s. */
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
 .cm-fub-note-card-main:hover {
   box-shadow: inset 0 0 0 1px var(--doc-rule), 0 8px 22px -14px rgb(0 0 0 / 30%);
@@ -7362,6 +7363,8 @@ kbd,
   align-items: center;
   gap: var(--space-2);
   opacity: 0;
+  /* Compaiono in 0,15 s (`.cover-act`, prototipo riga 280). */
+  transition: opacity 0.15s ease;
 }
 /* Al passaggio, col fuoco dentro, e la barra del riposizionamento finché si
    riposiziona. */
@@ -7413,6 +7416,8 @@ kbd,
   color: inherit;
   font-size: 54px;
   line-height: 1;
+  /* Il velo del passaggio in 0,12 s (`.picon`, prototipo riga 284). */
+  transition: background 0.12s ease;
 }
 button.cm-fub-page-icon {
   cursor: pointer;
@@ -7438,6 +7443,8 @@ button.cm-fub-page-icon {
   height: 28px;
   margin: var(--space-2) 0 2px calc(-1 * var(--space-4));
   opacity: 0;
+  /* Compaiono in 0,15 s (`.ptools`, prototipo riga 286). */
+  transition: opacity 0.15s ease;
 }
 .cm-fub-page:hover .cm-fub-page-tools,
 .cm-fub-page:focus-within .cm-fub-page-tools {
@@ -9981,7 +9988,8 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--doc-gutter-fg);
   font: var(--weight-bold) 11.5px/1 var(--font-ui);
   cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+  /* 0,15 s come `.bub` del prototipo (riga 455): `--duration-fast` è 140 ms. */
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 .cm-fub-comment-bubble {
   position: absolute;
@@ -10211,7 +10219,8 @@ button.cm-fub-page-icon:focus-visible {
   border-radius: 10px;
   background: var(--sheet);
   box-shadow: var(--shadow-raise, var(--shadow-1));
-  transition: box-shadow var(--duration-fast) var(--ease);
+  /* 0,15 s come `.icard` del prototipo (riga 606). */
+  transition: box-shadow 0.15s var(--ease);
 }
 .cm-fub-comments-card[data-anchor] {
   cursor: pointer;
@@ -24707,10 +24716,12 @@ h6.ui-heading {
 .context-strip .mini-bar {
   animation: none;
 }
+/* `popin` del prototipo (righe 471, 547): scende di 4 px dall'alto e cresce
+   da 0,98, in 120 ms. */
 @keyframes mini-bar-in {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(-4px) scale(0.98);
   }
 }
 .mini-bar .mini-bar-button {
@@ -25179,6 +25190,9 @@ h6.ui-heading {
 .slash-panel .slash-tile .kit-tile-icon {
   color: var(--text);
   font: var(--weight-regular) 11px/1.2 var(--font-ui);
+  /* La tessera scelta passa all'accento in 0,1 s (`.sl-q .ti`, prototipo
+     riga 799). */
+  transition: background-color 0.1s ease, box-shadow 0.1s ease, color 0.1s ease;
 }
 .slash-panel .slash-tile[data-lit] .kit-tile-icon {
   color: var(--accent-soft);

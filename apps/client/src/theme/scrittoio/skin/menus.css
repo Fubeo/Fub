@@ -585,10 +585,12 @@
 .context-strip .mini-bar {
   animation: none;
 }
+/* `popin` del prototipo (righe 471, 547): scende di 4 px dall'alto e cresce
+   da 0,98, in 120 ms. */
 @keyframes mini-bar-in {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(-4px) scale(0.98);
   }
 }
 .mini-bar .mini-bar-button {
@@ -1057,6 +1059,9 @@
 .slash-panel .slash-tile .kit-tile-icon {
   color: var(--text);
   font: var(--weight-regular) 11px/1.2 var(--font-ui);
+  /* La tessera scelta passa all'accento in 0,1 s (`.sl-q .ti`, prototipo
+     riga 799). */
+  transition: background-color 0.1s ease, box-shadow 0.1s ease, color 0.1s ease;
 }
 .slash-panel .slash-tile[data-lit] .kit-tile-icon {
   color: var(--accent-soft);
