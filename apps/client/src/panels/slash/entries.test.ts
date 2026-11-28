@@ -21,6 +21,25 @@ describe("le voci del «/» nel testo", () => {
     expect(entries.find((entry) => entry.id === "markdown.table")).toMatchObject({ picker: "table", icon: "fmt-table", section: "blocks" });
   });
 
+  it("il gruppo «Testo» comincia come il prototipo, qualunque sia l'ordine del registro; H4-H6 in fondo", () => {
+    const expected = [
+      "markdown.paragraph", "markdown.heading.1", "markdown.heading.2", "markdown.heading.3", "markdown.quote",
+      "markdown.heading.4", "markdown.heading.5", "markdown.heading.6",
+    ];
+    const text = (specs: typeof LIST) => slashMenuEntries(specs, "", ALL).entries.filter((entry) => entry.section === "text").map((entry) => entry.id);
+    expect(text(LIST)).toEqual(expected);
+    // Un registro in un altro ordine (quello del banco: titoli, citazione,
+    // poi il testo normale) dà lo stesso gruppo.
+    const shuffled = [...LIST].sort((a, b) => (a.id === "markdown.paragraph" ? 1 : 0) - (b.id === "markdown.paragraph" ? 1 : 0));
+    expect(text(shuffled)).toEqual(expected);
+  });
+
+  it("«/link»: prima il link a una nota, poi il link Markdown", () => {
+    const ids = slashMenuEntries(LIST, "link", ALL).entries.map((entry) => entry.id);
+    expect(ids.slice(0, 2)).toEqual(["markdown.wikilink", "markdown.link"]);
+    expect(slashMenuEntries(LIST, "link", ALL).entries[0]).toMatchObject({ picker: "note", hint: "[[" });
+  });
+
   it("i colori sono una voce sola, «Colore ›», che apre la tavolozza", () => {
     const { entries } = slashMenuEntries(LIST, "", ALL);
     expect(entries.filter((entry) => entry.id.startsWith("markdown.color."))).toEqual([]);
@@ -33,10 +52,10 @@ describe("le voci del «/» nel testo", () => {
     expect(slashMenuEntries(LIST, "fondo giallo", ALL).entries[0]!.id).toBe("markdown.background.yellow");
   });
 
-  it("le tessere: in un vault nuovo Attività, Titolo, Riquadro, Tabella, poi gli altri blocchi; mai stili né comandi", () => {
+  it("le tessere: in un vault nuovo Attività, Titolo, Riquadro, Tabella, (Base,) Scheda, poi gli altri blocchi; mai stili né comandi", () => {
     const { top } = slashMenuEntries(LIST, "", ALL);
     expect(top.map((entry) => entry.id)).toEqual([
-      "markdown.list.task", "markdown.heading.2", "markdown.callout", "markdown.table", "markdown.list.bullet", "markdown.codeblock",
+      "markdown.list.task", "markdown.heading.2", "markdown.callout", "markdown.table", "markdown.embed", "markdown.list.bullet",
     ]);
     expect(top).toHaveLength(SLASH_TOP);
   });
@@ -53,7 +72,7 @@ describe("le voci del «/» nel testo", () => {
   it("una tessera nascosta lascia il posto alla seguente; scrivendo, niente tessere", () => {
     const { top } = slashMenuEntries(LIST, "", ALL, undefined, { ...use(), hidden: ["markdown.callout"] });
     expect(top.map((entry) => entry.id)).toEqual([
-      "markdown.list.task", "markdown.heading.2", "markdown.table", "markdown.list.bullet", "markdown.codeblock", "markdown.quote",
+      "markdown.list.task", "markdown.heading.2", "markdown.table", "markdown.embed", "markdown.list.bullet", "markdown.codeblock",
     ]);
     expect(slashMenuEntries(LIST, "tab", ALL).top).toEqual([]);
   });
@@ -123,10 +142,10 @@ describe("la Base dal «/» (T18)", () => {
     });
   });
 
-  it("in un vault nuovo è la tessera dopo Tabella", () => {
+  it("in un vault nuovo è la tessera dopo Tabella, poi la Scheda come il prototipo", () => {
     const { top } = slashMenuEntries(WITH_BASES, "", ALL);
     expect(top.map((entry) => entry.id)).toEqual([
-      "markdown.list.task", "markdown.heading.2", "markdown.callout", "markdown.table", BASE_ENTRY, "markdown.list.bullet",
+      "markdown.list.task", "markdown.heading.2", "markdown.callout", "markdown.table", BASE_ENTRY, "markdown.embed",
     ]);
   });
 

@@ -576,7 +576,7 @@ export const IT_MENU = {
   "slash.tile.math": "Formula",
   "slash.tile.diagram": "Diagramma",
   "slash.tile.image": "Immagine",
-  "slash.tile.embed": "Incorpora",
+  "slash.tile.embed": "Scheda",
   "slash.tile.link": "Link",
   "slash.tile.person": "Persona",
   "slash.tile.date": "Data",

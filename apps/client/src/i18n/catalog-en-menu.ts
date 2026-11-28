@@ -578,7 +578,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "slash.tile.math": "Math",
  "slash.tile.diagram": "Diagram",
  "slash.tile.image": "Image",
- "slash.tile.embed": "Embed",
+ "slash.tile.embed": "Card",
  "slash.tile.link": "Link",
  "slash.tile.person": "Person",
  "slash.tile.date": "Date",
