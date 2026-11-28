@@ -102,7 +102,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 56 | Ctrl+R (riempi a destra) | tasti | 3692, 3623 | copia la cella a sinistra | uguale | [T-26]. Dal codice: uguale il 21/11, non rifatto |
 | 57 | Ctrl+; (data corrente) | tasto → tasto | 3693 | scrive la data corrente | uguale | [T-27] il prototipo ha un orologio fisso. Dal codice: uguale il 21/11, non rifatto |
 | 58 | Alt+= (somma delle celle sopra) | tasto → tasto | 3694, 3624 | scrive la somma come valore | uguale | [T-28]. Dal codice: uguale il 21/11, non rifatto |
-| 59 | Ctrl+Maiusc+= (inserisce una riga) | tasto → tasto | 3695, 3610 | prototipo: riga sotto la riga attiva | diverso | [T-29] l'app inserisce la riga sopra la riga attiva |
+| 59 | Ctrl+Maiusc+= (inserisce una riga) | tasto → tasto | 3695, 3610 | riga sotto la riga attiva; sulle colonne intere, colonna a destra | uguale | [T-29] Corretto il 28/11 (`structureEdit`): come il prototipo e «Riga sotto» del menu. Con più righe scelte l'app ne inserisce altrettante |
 | 60 | Ctrl+- (elimina la riga) | tasto → tasto | 3696, 3612 | elimina la riga | uguale | [T-30]. Dal codice: uguale il 21/11, non rifatto |
 | 61 | Maiusc+Spazio (seleziona la riga) | tasto → tasto | 3686 | seleziona la riga | uguale | [T-31]. Dal codice: uguale il 21/11, non rifatto |
 | 62 | Ctrl+Spazio (seleziona la colonna) | tasto → tasto | 3686 | seleziona la colonna | uguale | [T-32]. Dal codice: uguale il 21/11, non rifatto |
