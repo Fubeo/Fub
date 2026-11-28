@@ -3,7 +3,7 @@
 Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'area Base, tabelle, fogli e diagramma. Si misura il comportamento, non i valori. Non corregge niente: le correzioni le fanno altri task, partendo da questo elenco.
 
 > **Per chi:** chi corregge l'editor e chi decide quali differenze chiudere.
-> **Risultato:** al ripasso del 2026-11-28, su 165 gesti 105 sono uguali, 44 diversi, 8 mancano nell'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 165 gesti 109 sono uguali, 40 diversi, 8 mancano nell'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
 
 **Data:** 2026-11-21.
 **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, ultimo commit del file `fe8548e36` (ramo a `c8b643653`).
@@ -17,6 +17,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 - **Prova:** le voci stanno in `apps/client/bench/gesti/voci-base-tabelle-diagramma.mjs`. Partono dalla scena della Base, da una nota con una tabella e un diagramma, dalla nota delle schede vive (PDF e foglio) e da una nota con un documento Word e una lavagna. Il comando è `node bench/gesti/sonda.mjs --pagina=base-tabelle-diagramma` dalla cartella `apps/client`.
 - **Il foglio nella scheda.** Le celle del DOM hanno ancora dimensione zero, perché la griglia si disegna. La sonda punta la griglia in frazioni della sua misura e, dopo l'attivazione, usa la tastiera: così le righe 93–113 hanno ora un esito.
 - **Conti:** 105 uguali, 44 diversi, 8 mancano nell'app, 8 non provabili sul banco. Il 21/11 erano 67, 29, 11 e 28, più 30 non provati.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): il clic sul disegno sceglie il blocco del diagramma e le battute non scrivono su un blocco scelto (164, 165); il valore scritto nel foglio della scheda resta, perché il finto del banco ora tiene le celle (103, 107). Dopo: 109 uguali e 40 diversi.
 - **Cambiati dal 21/11:** 59 esiti.
   - Le 30 righe non provate hanno ora un esito. Il pieno schermo del diagramma (159–163) si apre da «Ingrandisci»; rotella, trascinamento, sfondo e × sono decisi dal codice.
   - Il foglio nella scheda (93–113, 116): 15 uguali e 8 diversi. Il valore scritto in una cella e Invio non restano nel banco (righe 103 e 107): da verificare nell'app vera.
@@ -144,11 +145,11 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 100 | Invio nel foglio (modifica) | tasto | 3509 | apre la modifica con il valore | uguale | [F-08] |
 | 101 | F2 nel foglio (modifica) | tasto | 3509 | apre la modifica con il valore | uguale | [F-09] |
 | 102 | Doppio clic nel foglio | `dblclick` | 3501 | sceglie 5 celle, non apre la modifica | diverso | [F-10] |
-| 103 | Scrivere 1000 e Invio nel foglio | digitare e Invio | 3492–3496, 3726 | la battuta apre la cella e Invio scende, ma il valore torna 800, senza avviso | diverso | [F-11] Rimisurato tornando sulla cella con F2: il campo dice 800. Può essere l'host del banco che non scrive: da verificare nell'app vera, dove sarebbe un valore perso in silenzio |
+| 103 | Scrivere 1000 e Invio nel foglio | digitare e Invio | 3492–3496, 3726 | la battuta apre la cella e Invio scende; il valore resta 1000, anche tornando sulla cella con F2 e uscendo dalla scheda | uguale | [F-11] Era il banco: il finto rispondeva con un commit registrato e riapriva la cartella della fixture. Ora tiene le celle scritte (`bench/fake-ipc-celle.test.ts`; sonde `103-rilettura`, `103-uscita`). L'app manda la patch giusta: `canvas-edit.e2e.test.ts` (T42), stessa scheda della nota |
 | 104 | Tab nel foglio | tasto | 3510 | cella a destra | uguale | [F-12] |
 | 105 | Maiusc+Tab nel foglio | tasto | 3510 | esce dalla griglia: nessuna cella scelta | diverso | [F-13] Il prototipo va a destra e ignora Maiusc: probabile difetto del prototipo |
 | 106 | Esc in modifica nel foglio | tasto | 3495 | chiude la modifica; resta la cella | uguale | [F-14] |
-| 107 | Canc nel foglio | tasto | 3511 | sull'intestazione nessun effetto, come il prototipo; sulla cella dei dati il valore resta (800) | diverso | [F-15] Rimisurato con F2: 800. Come la riga 103, può essere l'host del banco |
+| 107 | Canc nel foglio | tasto | 3511 | sull'intestazione nessun effetto, come il prototipo; sulla cella dei dati Canc la svuota, e F2 trova il campo vuoto | uguale | [F-15] Era il banco, come la riga 103 (`bench/fake-ipc-celle.test.ts`; sonda `107-rilettura`) |
 | 108 | Ctrl+A nel foglio | tasto | 3512 | sceglie tutto (44 celle) | uguale | [F-16] |
 | 109 | Maiusc+giù, poi Esc nel foglio | tasti | 3513 | esce dal foglio e sceglie il blocco | diverso | [F-17] Il prototipo torna a una cella |
 | 110 | Esc senza selezione nel foglio | tasto | 3513, 3725 | esce dal foglio e sceglie il blocco | uguale | [F-18] |
@@ -212,29 +213,28 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 
 | Esito | 21/11 | 28/11 |
 |---|---|---|
-| uguali | 67 | 105 |
-| diversi | 29 | 44 |
+| uguali | 67 | 109 |
+| diversi | 29 | 40 |
 | manca nell'app | 11 | 8 |
 | non provabili sul banco | 28 | 8 |
 | non provati | 30 | 0 |
 | fuori dal lavoro | 0 | 0 |
 | totale | 165 | 165 |
 
-Per area, al 28/11 (uguali, diversi, mancanti, non provabili): Base 30 gesti (16, 9, 2, 3); tabella 62 (49, 9, 3, 1); foglio 24 (15, 8, 0, 1); schede 17 (5, 10, 0, 2); diagramma 32 (20, 8, 3, 1).
+Per area, al 28/11 dopo le correzioni (uguali, diversi, mancanti, non provabili): Base 30 gesti (16, 9, 2, 3); tabella 62 (49, 9, 3, 1); foglio 24 (17, 6, 0, 1); schede 17 (5, 10, 0, 2); diagramma 32 (22, 6, 3, 1).
 
 ## I 5 più visibili per l'utente
 
 Al ripasso del 2026-11-28:
 
-1. **Clic sul diagramma, poi un tasto.** Nel prototipo il clic sul disegno sceglie il blocco, e Invio o Spazio aprono il sorgente o ingrandiscono. Nell'app il clic mette il cursore nel sorgente: Invio spezza «flowchart TD» in due righe e il diagramma non si disegna più. Con le frecce il blocco non si sceglie, e lo Spazio su un paragrafo scelto ne sostituisce tutto il testo (righe 164 e 165).
-2. **Scrivere nel foglio della scheda.** La battuta apre la cella e Invio scende, ma tornando sulla cella il valore è quello di prima, senza avviso; lo stesso con Canc (righe 103 e 107). Può essere l'host del banco: se vale anche nell'app vera, il valore si perde in silenzio.
-3. **Base, stato e bacheca.** Lo stato scritto in una riga torna quello di prima, e trascinare una scheda in un'altra corsia non la sposta (righe 23 e 25). Mancano le viste Calendario e Linea del tempo (righe 2 e 3).
-4. **Tabella, riempire.** La maniglia di riempimento sceglie il testo invece di riempire, e il doppio clic non riempie fino in fondo (righe 79 e 80). La barra di formato ha un menu al posto dei pulsanti Riga, Ordina e In foglio (righe 85–87).
-5. **Diagramma, barra e sorgente.** La barra non ha Stile, Modifica né Ingrandisci (righe 154–156). Il sorgente si scrive nel testo della nota: il messaggio «Riga N» arriva solo quando il disegno si rifà, e Tab rientra la riga invece di scrivere due spazi (righe 149–151).
+1. **Corretti il 28/11.** Il clic sul diagramma e lo Spazio su un blocco scelto (righe 164 e 165), e il valore scritto nel foglio della scheda, che era un limite del banco (righe 103 e 107).
+2. **Base, stato e bacheca.** Lo stato scritto in una riga torna quello di prima, e trascinare una scheda in un'altra corsia non la sposta (righe 23 e 25). Mancano le viste Calendario e Linea del tempo (righe 2 e 3).
+3. **Tabella, riempire.** La maniglia di riempimento sceglie il testo invece di riempire, e il doppio clic non riempie fino in fondo (righe 79 e 80). La barra di formato ha un menu al posto dei pulsanti Riga, Ordina e In foglio (righe 85–87).
+4. **Diagramma, barra e sorgente.** La barra non ha Stile, Modifica né Ingrandisci (righe 154–156). Il sorgente si scrive nel testo della nota: il messaggio «Riga N» arriva solo quando il disegno si rifà, e Tab rientra la riga invece di scrivere due spazi (righe 149–151).
 
 ## Cosa resta
 
 - Le 8 righe «non provabili sul banco» hanno bisogno di un banco dedicato o dell'app vera: i pulsanti «Nuova» della Base (18, 19), il calendario con eventi (26), la «Trasforma in foglio» con l'host vero (74), la banda del foglio (112), il documento Word e i nodi della lavagna nella scheda (128, 131), «Copia come immagine» con gli appunti veri (144).
-- Le righe 103 e 107 vanno rifatte nell'app vera, su una copia di un vault: se il valore non resta neanche lì, è una perdita di dati.
+- Le righe 103 e 107 erano il banco: l'app manda la patch e salva il giornale (`canvas-edit.e2e.test.ts`, T42). Una prova nell'app vera, su una copia di un vault, resta utile.
 - Maiusc+Tab nel foglio del prototipo va a destra (riga 3510): probabile difetto del prototipo.
 - Le differenze di operatore (riga 7) e di ordinamento multiplo (righe 11 e 14) sono scelte da decidere con l'utente.
