@@ -103,7 +103,13 @@ cssclasses: [wide, sans]
   la «×» e un campo: Invio aggiunge (più voci separate da virgola), Backspace
   nel campo vuoto toglie l'ultima. Le persone aprono una ricerca fra le note
   (la cartella delle persone, se c'è): chi è scelto sta in cima, un clic o
-  Invio mette o toglie, un nome che non si trova si aggiunge come link. Ogni
+  Invio mette o toglie, un nome che non si trova si aggiunge come link. Con
+  la cartella delle persone accesa la voce dice «Nuova persona «nome»» (sotto,
+  «crea Persone/nome.md»): crea la nota nella cartella, la lega e lo dice
+  nell'avviso; se la nota non si crea il riquadro lo dice e il valore non
+  cambia. Lo Stato, la data (scritta o tolta) e le opzioni avvisano dopo la
+  scrittura con la riga finita nel file («Scritto nel frontmatter: stato:
+  Arrivata»). Ogni
   modifica è una scrittura sola nel frontmatter della nota, con un passo
   d'annullamento suo; la voce tiene la sua chiave, la sua forma (in riga o una
   voce per riga) e le virgolette dove YAML le vuole (un testo come `1e3`,
