@@ -12,7 +12,8 @@ import { liveReveal } from "../../../live-reveal";
 import { blockIdMarks } from "../block-id";
 import { blocksMode, plainMode, type BlocksOptions } from "./index";
 import { blockSelection, selectCursorBlock } from "./selection";
-import { addBelow, colorRanges, gripLabel, handleSpan, handlesView, visibleLeft } from "./handles";
+import { addBelow } from "./add";
+import { colorRanges, gripLabel, handleSpan, handlesView, visibleLeft } from "./handles";
 import { setContentColor } from "../color";
 import { blockModel } from "./model";
 import { dragPose, LIFT_SCALE, selectedMarkers } from "./motion";
@@ -153,7 +154,7 @@ describe("le maniglie", () => {
     expect(root).not.toBeNull();
     expect(view.contentDOM.contains(root)).toBe(false);
     const buttons = root.querySelectorAll("button");
-    expect([...buttons].map((button) => button.getAttribute("aria-label"))[0]).toBe("Aggiungi un blocco sotto");
+    expect([...buttons].map((button) => button.getAttribute("aria-label"))[0]).toBe("Aggiungi un blocco sotto (Alt clic: sopra)");
     expect(gripLabel(view.state, view.state.field(blockModel).blocks, 0)).toBe("Blocco: Titolo 2, Cose da fare");
   });
 
@@ -346,30 +347,6 @@ describe("il menu della maniglia", () => {
     expect(grip.getAttribute("aria-expanded")).toBe("true");
     closeContextMenu();
     expect(grip.getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("seleziona la tratta dopo che il menu è al suo posto e ha il fuoco", () => {
-    // Selezionare prima riscriveva l'editor e `placeBeside` ne forzava il
-    // layout dentro il gesto (17–18 ms sulla WebView, giro 5 della fluidità).
-    const { view, handles } = open("Uno\n\nDue", 1);
-    const seen: { menu: boolean; field: boolean }[] = [];
-    const dispatch = view.dispatch.bind(view);
-    const spy = vi.spyOn(view, "dispatch").mockImplementation(((...args: Parameters<EditorView["dispatch"]>) => {
-      const menu = document.querySelector("#context-menu");
-      seen.push({ menu: menu !== null, field: menu !== null && menu.contains(document.activeElement) });
-      dispatch(...args);
-    }) as EditorView["dispatch"]);
-    handles.openMenu();
-    spy.mockRestore();
-    expect(seen, "una sola transazione: la selezione").toEqual([{ menu: true, field: true }]);
-    const blocks = view.state.field(blockModel).blocks;
-    expect(view.state.field(blockSelection)?.anchor, "la tratta è selezionata quando il menu è aperto").toBe(blocks[1]!.from);
-    // Riaperto sulla stessa tratta, la selezione c'è già: nessuna transazione.
-    closeContextMenu();
-    const again = vi.spyOn(view, "dispatch");
-    handles.openMenu();
-    expect(again).not.toHaveBeenCalled();
-    again.mockRestore();
   });
 
   it("il frontmatter resta il primo: il testo sotto non offre «Sposta su», lui non offre «Sposta giù»", () => {
@@ -1325,7 +1302,7 @@ describe("«Porta su una lavagna» (E25)", () => {
       .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 3, clientY: 3 }));
     const items = [...document.querySelectorAll<HTMLElement>("#context-menu [role^=menuitem]")];
     expect(items.map((each) => each.querySelector(".menu-label")?.textContent))
-      .toEqual(["Trasforma in", "Colore", "Porta su una lavagna", "Duplica", "Copia il link al blocco", "Elimina"]);
+      .toEqual(["Trasforma in", "Colore", "Mostra come", "Porta su una lavagna", "Duplica", "Copia il link al blocco", "Elimina"]);
     const entry = items.find((each) => each.querySelector(".menu-label")?.textContent === "Porta su una lavagna")!;
     expect(entry.textContent).toContain("le schede scelte diventano una lavagna, e viceversa");
     entry.click();

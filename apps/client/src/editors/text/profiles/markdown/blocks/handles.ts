@@ -28,10 +28,11 @@ import type { DetailsPair } from "../details";
 import { colorsAt, CONTENT_COLORS, lineText, setContentColor, type ColorKind, type ContentColor } from "../color";
 import { blockAnchor, blockLink } from "./anchor";
 import { columnsRun, dropAsColumn, intoColumns } from "./columns";
-import { withLineBreaks } from "../../../line-breaks";
+import { addAbove, addBelow } from "./add";
+import { commentable, commentBlock, commentItem, showAs, showAsItem } from "./menu-extra";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, pinnedFirst, sectionAt, siblingsOf } from "./move";
-import { blockSelection, cursorBlock, deleteRun, duplicateRun, runOfSelection, selectBlocks, setBlockSelection } from "./selection";
+import { blockSelection, cursorBlock, deleteRun, duplicateRun, runOfSelection, setBlockSelection } from "./selection";
 import { canTransform, targetOf, transformTo, type TransformTarget, unwrap } from "./transform";
 import {
   announceGesture, dragPose, type DragPose, isPageHeader, LIFT_SCALE, ownsRow, partedShift, type PartedRun, samePose, setDragPose, SETTLE_EASING, SETTLE_MS,
@@ -118,6 +119,9 @@ export interface BlocksOptions {
   /// lavagna): sul testo Esc non seleziona il blocco del cursore e passa
   /// all'ospite; una selezione di blocchi già fatta la chiude ancora.
   readonly escapeLeaves?: boolean;
+  /// «Commenta» nel menu del blocco: il comando dei commenti (Ctrl Alt M) sul
+  /// cursore, se adesso si può commentare. Senza, o `null`, la voce non c'è.
+  readonly comment?: () => (() => void) | null;
 }
 
 export const blocksOptions = Facet.define<BlocksOptions, BlocksOptions>({ combine: (values) => values[0] ?? {} });
@@ -187,25 +191,6 @@ export function gripLabel(state: EditorState, blocks: readonly Block[], index: n
   const text = gripExcerpt(state, blocks, index);
   const kind = kindName(block);
   return text === "" ? liveStrings.t("blocks.grip", { kind }) : liveStrings.t("blocks.grip.text", { kind, text });
-}
-
-/// La riga nuova che «+» aggiunge sotto il blocco: una voce sorella per una
-/// voce, un paragrafo vuoto altrimenti. Ridà la modifica e dove va il cursore.
-export function addBelow(state: EditorState, blocks: readonly Block[], index: number): { changes: { from: number; insert: string }; cursor: number } {
-  const block = blocks[index]!;
-  const end = blocks[index]!.to;
-  const first = state.doc.lineAt(block.from).text;
-  if (block.kind === "bullet" || block.kind === "task" || block.kind === "ordered") {
-    const head = /^(\s*)([-*+]|(\d{1,9})([.)]))/.exec(first);
-    if (head) {
-      const marker = head[3] ? `${Number(head[3]) + 1}${head[4]}` : head[2]!;
-      const insert = `\n${head[1]}${marker} ${block.kind === "task" ? "[ ] " : ""}`;
-      return { changes: { from: end, insert: withLineBreaks(state, insert) }, cursor: end + insert.length };
-    }
-  }
-  const indent = /^\s*/.exec(first)![0];
-  const insert = `\n\n${block.depth > 0 ? indent : ""}`;
-  return { changes: { from: end, insert: withLineBreaks(state, insert) }, cursor: end + insert.length };
 }
 
 /// La tratta su cui lavorano menu e trascinamento: la selezione di blocchi se
@@ -621,7 +606,7 @@ class HandlesView {
       this.pinned = null;
       this.schedule();
     });
-    life.listen(this.add, "click", () => this.addBlock());
+    life.listen(this.add, "click", (event) => this.addBlock(event.altKey));
     // Col mouse il menu si apre senza l'anello su una voce; da Invio o Spazio
     // (un clic senza `detail`) la prima voce ha già il fuoco.
     life.listen(this.grip, "click", (event) => {
@@ -794,17 +779,17 @@ class HandlesView {
     });
   }
 
-  /// «+»: una riga nuova sotto il blocco, col cursore dentro, e il «/» aperto
-  /// lì quando l'editor lo ha.
-  addBlock(): void {
+  /// «+»: una riga nuova sotto il blocco (sopra con Alt, `add.ts`), col
+  /// cursore dentro, e il «/» aperto lì quando l'editor lo ha: una modifica.
+  addBlock(above = false): void {
     const view = this.view;
     const blocks = view.state.field(blockModel).blocks;
     const index = indexOf(blocks, this.shown);
     if (index < 0 || view.state.readOnly) return;
-    const { changes, cursor } = addBelow(view.state, blocks, index);
+    const { changes, cursor } = (above ? addAbove : addBelow)(view.state, blocks, index);
     const slash = slashAvailable(view.state);
-    const insert = slash ? `${changes.insert}/` : changes.insert;
-    view.dispatch({ changes: { from: changes.from, insert }, selection: EditorSelection.cursor(slash ? cursor + 1 : cursor), userEvent: "input", scrollIntoView: true });
+    const typed = { changes: { from: cursor, insert: "/" }, selection: EditorSelection.cursor(cursor + 1), sequential: true };
+    view.dispatch(view.state.update({ changes, selection: EditorSelection.cursor(cursor), userEvent: "input", scrollIntoView: true }, ...(slash ? [typed] : [])));
     if (slash) openSlashAt(view, cursor);
     this.pinned = null;
     view.focus();
@@ -813,9 +798,12 @@ class HandlesView {
   /// Il menu del blocco, sotto la maniglia: lo stesso menu del tasto destro
   /// del resto di Fub, coi suoi gruppi, le scorciatoie e ciò che elimina in
   /// fondo. Come nel prototipo: in cima il campo «Cerca un'azione…», poi il
-  /// nome del blocco, le voci e il piede coi tasti. Mentre è aperto i blocchi
-  /// su cui lavora restano selezionati, così si vede che cosa toccherà, e i
-  /// tasti della selezione (Mod-d, Canc) sono quelli che le voci dicono.
+  /// nome del blocco, le voci e il piede coi tasti. Come nel prototipo
+  /// (`blockMenu`, riga 2930) aprirlo non tocca il testo: il cursore resta
+  /// dov'era e niente si seleziona. Il nome è quello del blocco della
+  /// maniglia anche dentro una selezione di più blocchi, su cui le azioni di
+  /// gruppo (Trasforma, Colore, Duplica, Sposta, Elimina) lavorano ancora:
+  /// il conteggio resta nel nome per chi usa un lettore di schermo.
   openMenu(pointer = false, at: MouseEvent | null = null): void {
     if (this.menu) closeContextMenu();
     const view = this.view;
@@ -823,8 +811,6 @@ class HandlesView {
     const index = indexOf(blocks, this.shown);
     if (index < 0) return;
     const run = runFor(view.state, blocks, index);
-    const value = view.state.field(blockSelection, false);
-    const select = !value || runOfSelection(blocks, value)?.first !== run.first;
     this.pinned = keyOf(blocks[index]!);
     const key = this.pinned;
     const act = (run: () => void) => () => {
@@ -832,14 +818,15 @@ class HandlesView {
       view.focus();
     };
     const many = siblingsOf(blocks, run.first).filter((i) => i >= run.first && i <= run.last).length;
-    const title = many > 1 ? liveStrings.t("blocks.drag.count", { count: String(many) }) : kindName(blocks[index]!);
+    const title = kindName(blocks[index]!);
+    const count = many > 1 ? ` · ${liveStrings.t("blocks.drag.count", { count: String(many) })}` : "";
     this.menu = true;
     this.grip.setAttribute("aria-expanded", "true");
     showContextMenu(at ?? this.grip, this.mainItems(key, act), {
       pointer,
       field: liveStrings.t("blocks.menu.search"),
       title,
-      label: `${liveStrings.t("blocks.menu.head")} · ${title}`,
+      label: `${liveStrings.t("blocks.menu.head")} · ${title}${count}`,
       searchable: this.moreItems(key, act),
       keys: menuKeyFoot(),
       onClose: () => {
@@ -849,13 +836,9 @@ class HandlesView {
         this.schedule();
       },
     });
-    // La tratta si seleziona dopo che il menu è al suo posto e ha il fuoco.
-    // Prima, `placeBeside` misurava la maniglia su un editor appena riscritto
-    // dalla selezione e la WebView ne rifaceva il layout dentro il gesto; e
-    // con il fuoco nell'editor CodeMirror riscriveva anche la selezione del
-    // documento. Le voci ritrovano il blocco dalla chiave (`withRun`), non
-    // dalla selezione (`docs/product/performance-webview.md`).
-    if (select && view.state.field(blockModel, false)?.blocks === blocks) view.dispatch(selectBlocks(view.state, blocks, run.first, run.last));
+    // Le voci ritrovano il blocco dalla chiave (`withRun`), non dalla
+    // selezione: il testo non si riscrive dentro il gesto
+    // (`docs/product/performance-webview.md`).
   }
 
   /// Ritrova il blocco e la sua tratta al momento dell'azione: il testo può
@@ -881,11 +864,22 @@ class HandlesView {
     const sibs = siblingsOf(blocks, run.first);
     const transformable = sibs.filter((i) => i >= run.first && i <= run.last).some((i) => canTransform(blocks[i]!));
     const colors = this.colorItems(key, act);
+    const comment = commentable(view.state, blocks[index]!) ? view.state.facet(blocksOptions).comment?.() ?? null : null;
+    const showAsEntry = showAsItem(view.state, blocks[index]!, (as) => act(() => this.withRun(key, (state, all, _found, at) => {
+      const spec = showAs(state, all[at]!.from, as);
+      if (spec) view.dispatch(spec);
+    })));
     // Ciò che adesso non si può fare non si vede: una voce grigia senza un
     // perché è soltanto rumore.
     const groups: (MenuItem | false)[][] = [[
       transformable && { label: liveStrings.t("blocks.menu.transform"), icon: "sync", items: this.transformItems(key, act) },
       colors.length > 0 && { label: liveStrings.t("blocks.menu.color"), icon: "fmt-color", items: colors },
+      // «Commenta» (prototipo 2886): il campo del commento sul blocco, come
+      // Ctrl Alt M. Il fuoco va al campo, non torna al testo.
+      comment !== null && commentItem(() => this.withRun(key, (_state, all, _found, at) => commentBlock(view, all[at]!, comment))),
+      // «Mostra come» di una scheda (prototipo 2888, 2891): il gesto della
+      // barra della scheda.
+      showAsEntry ?? false,
       // «Porta su una lavagna» (T48): come nel prototipo, sulle schede vive
       // (e sulle scelte che ne hanno una). Per i blocchi di testo c'è il
       // trascinamento su una lavagna a lato, e il comando nella palette.
@@ -916,9 +910,10 @@ class HandlesView {
         run: act(() => this.withRun(key, (state, all, found) => view.dispatch(duplicateRun(state, all, found)))),
       },
       view.state.facet(blocksOptions).move !== undefined && registerMoveIcon() && { label: liveStrings.t("blocks.menu.move"), icon: "move", run: act(() => this.moveTo(key)) },
-      run.first === run.last && { label: liveStrings.t("blocks.menu.link"), icon: "fmt-link", run: act(() => this.copyLink(key)) },
-      // Un blocco solo, e non le proprietà: la trasclusione porta un blocco.
-      run.first === run.last && blocks[run.first]?.kind !== "frontmatter" && view.state.facet(blocksOptions).sync !== undefined && {
+      // Il link e la trasclusione sono del blocco della maniglia, anche dentro
+      // una selezione di più blocchi (prototipo 2895–2896); mai le proprietà.
+      { label: liveStrings.t("blocks.menu.link"), icon: "fmt-link", run: act(() => this.copyLink(key)) },
+      blocks[index]?.kind !== "frontmatter" && view.state.facet(blocksOptions).sync !== undefined && {
         label: liveStrings.t("blocks.menu.sync"),
         description: liveStrings.t("blocks.menu.sync.desc"),
         icon: "sync",
@@ -1061,9 +1056,11 @@ class HandlesView {
     const doc = options.document?.()?.documentId;
     if (!port || !doc) return;
     const say = (message: string, tone: "info" | "guasto") => options.notify?.(message, tone);
-    this.withRun(key, (state, blocks, run) => {
+    // Il blocco della maniglia, anche dentro una selezione di più blocchi:
+    // la trasclusione porta un blocco solo.
+    this.withRun(key, (state, blocks, _run, index) => {
       const taken = state.doc;
-      const bytes = blockBytes(state, blocks, run);
+      const bytes = blockBytes(state, blocks, { first: index, last: index });
       const now = () => (this.view.state.doc === taken ? bytes : null);
       void import("./sync-to").then(
         (sync) => sync.syncWithQuestions(port, doc, now, say),

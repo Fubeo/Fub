@@ -45,7 +45,7 @@ in [Link, sbirciata e pagine incorporate](editor-links.md#i-segnalibri-web).
 
 Al passaggio del puntatore a sinistra del blocco compaiono, in grigio, il
 **«+»**, che aggiunge sotto un paragrafo vuoto (o una voce sorella sotto una
-voce), e la **maniglia**: i due occhi del marchio. A riposo non si vedono;
+voce; con Alt+clic sopra), e la **maniglia**: i due occhi del marchio. A riposo non si vedono;
 sugli schermi senza passaggio restano sul blocco del cursore. Stanno sempre a
 sinistra di ciò che si vede: una scheda o una tabella più larga della colonna
 li sposta, ma mai a meno di 6 px dal bordo del foglio (in un foglio stretto,
@@ -58,13 +58,21 @@ metà altezza. La maniglia sotto il puntatore prende l'accento
 e gli occhi crescono appena; il suggerimento dice «Trascina per spostare,
 clic per il menu». La maniglia ha il nome del blocco («Blocco: Titolo 2») e
 apre col clic o col tasto destro un menu col campo «Cerca un'azione…», il
-nome del blocco e il piede dei tasti ([Tasto destro](editor-menus.md)). Ha:
+nome del blocco e il piede dei tasti ([Tasto destro](editor-menus.md)).
+Aprirlo non tocca il testo: il cursore resta dov'era e niente si seleziona.
+Con più blocchi selezionati il nome è quello del blocco della maniglia;
+Trasforma, Colore, Duplica, Sposta ed Elimina lavorano sui blocchi scelti, il
+link e il blocco sincronizzato sul blocco della maniglia. Ha:
 
 - **Trasforma in…**: paragrafo, titoli, elenchi, elenco di attività, citazione,
   riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni; un titolo che
   prende più righe le unisce con uno spazio, e le sottovoci restano blocchi
   sotto. Una tabella non si trasforma;
 - **Colore ▸**, il testo e il fondo coi nove [colori](editor-note-extras.md#i-colori);
+- **Commenta** (Ctrl Alt M), sui blocchi di testo: apre il campo del commento
+  sul blocco intero, come la scorciatoia;
+- **Mostra come ▸** su una scheda viva: scheda, link, riga (e valore per una
+  cella sola), come nella barra della scheda;
 - **Duplica**, **Sposta in…** ([in un'altra nota](editor-move-to.md)) e, per
   ultimo, **Elimina**; **Sposta su**, **Sposta giù** e **Affianca in colonne** si trovano scrivendo;
 - **Copia il link al blocco**: scrive negli appunti `[[Nota#Titolo]]` per un
@@ -147,7 +155,9 @@ le lettere e lo Spazio non scrivono al posto dei blocchi scelti, incollare sì. 
 lavorano sul Markdown dei blocchi interi. La selezione è del riquadro: un altro
 riquadro sulla stessa nota non la vede, e le modifiche che arrivano da lì non
 diventano battute nella sua cronologia. Lo screen reader sente quanti blocchi
-sono selezionati.
+sono selezionati. Coi blocchi scelti la bolla del testo scelto non c'è: sono
+blocchi, non testo. Un clic fuori dai blocchi, anche sulla barra in alto, toglie
+la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
 
 ## Tasti
 

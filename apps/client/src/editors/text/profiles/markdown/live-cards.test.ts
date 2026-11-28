@@ -538,10 +538,14 @@ describe("la scheda scelta è un oggetto", () => {
       expect(card.dataset.cardActive).toBeUndefined();
       expect(card.dataset.cardChosen).toBe("true");
       expect(box()).toBeNull();
-      // Un paragrafo scelto coi Blocchi resta testo: la bolla c'è.
+      // Un paragrafo scelto coi Blocchi (Esc) è un blocco, non testo scelto:
+      // niente bolla, come nel prototipo (gesti dei blocchi, riga 38).
       view.dispatch({ selection: { anchor: 1 } });
       view.contentDOM.dispatchEvent(ESC());
       expect(view.state.field(blockSelection)).not.toBeNull();
+      expect(box()).toBeNull();
+      // Tornato al cursore, il testo scelto ha di nuovo la bolla.
+      view.dispatch({ selection: { anchor: 0, head: 5 } });
       expect(box()).not.toBeNull();
     } finally {
       coords.mockRestore();
