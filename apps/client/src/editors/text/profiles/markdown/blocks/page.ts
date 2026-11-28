@@ -10,7 +10,6 @@ import { isolateHistory, redo, undo } from "@codemirror/commands";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { propertiesDisplay } from "../../../properties-display";
 import {
-  addProperty,
   frontmatterOpen,
   headerShowsProperties,
   lastEntry,
@@ -334,9 +333,6 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
       view.focus();
     } : undefined,
     openProperty: (at) => void openPropertyAt(view, at),
-    addProperty: () => {
-      if (addProperty({ state: view.state, dispatch: (transaction) => view.dispatch(transaction) })) view.focus();
-    },
     addDescription: () => addPropertyKey(view, "description"),
     toBody: () => toBody(view),
     focusText: () => view.focus(),

@@ -299,6 +299,21 @@ export function rowIcon(kind: RowKind): string {
 /// un elenco di link.
 export const MENU_TYPES: readonly PropertyType[] = ["text", "number", "select", "status", "checkbox", "date", "date_time", "list", "tags", "relation", "url"];
 
+/// Il valore vuoto di una voce nuova del tipo `type` («Aggiungi una
+/// proprietà», come `addP` nel prototipo): un sì/no spento, un elenco senza
+/// voci, altrimenti la chiave sola.
+export function emptyWriteFor(type: PropertyType): "" | false | readonly string[] {
+  if (type === "checkbox") return false;
+  if (type === "list" || type === "tags" || type === "relation") return [];
+  return "";
+}
+
+/// Il tipo che la voce nuova `key` prende: quello scelto, o quello del
+/// registro (e delle chiavi note: `tags`, `aliases`), o testo.
+export function addedType(types: PropertyTypes, key: string, chosen: PropertyType | null): PropertyType {
+  return chosen ?? declaredType(types, key) ?? "text";
+}
+
 /// Un valore di Selezione o di Stato che non è il nome di un'opzione: resta
 /// testo, segnato. Vuoto non lo è.
 export function outsideOptions(entry: PropertyEntry, kind: RowKind, types: PropertyTypes): boolean {

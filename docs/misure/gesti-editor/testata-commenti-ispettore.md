@@ -73,13 +73,13 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 24 | Menu: Esc | tastiera → tastiera | 2575 | Chiude e riporta il fuoco sul nome della proprietà | uguale |  |
 | 25 | Menu: scrivere | tastiera → tastiera | 2587 | Nessuno dei due menu ha ricerca: scrivere non fa niente | uguale |  |
 | 26 | Nome della proprietà da tastiera | nome → nome della proprietà | 2774 | Tab porta al valore in entrambi. Invio: nel prototipo non fa niente, nel banco apre il menu | diverso | Nel prototipo la tastiera non apre il menu |
-| 27 | Clic su «Aggiungi una proprietà» | pulsante → pulsante | 2777, 2816–2820 | Il clic non apre il menu: il cursore entra nel frontmatter e lascia una riga vuota fra le proprietà. Nella nota senza proprietà il pulsante ora si vede e scrive un frontmatter vuoto («---⏎⏎---») | manca nell'app | Rischio: ciò che si scrive dopo finisce nel frontmatter (riga 29) |
-| 28 | «Aggiungi»: Tab e Invio sul pulsante | pulsante → pulsante | 2816 | Invio fa come il clic della riga 27: nessun menu, il cursore entra nel frontmatter | manca nell'app |  |
-| 29 | «Aggiungi»: scrivere un nome | campo → campo | 2816–2819 | Nessun campo: il nome battuto («Autore») entra nel frontmatter come riga senza chiave | manca nell'app | Rischio: il frontmatter diventa illeggibile |
-| 30 | «Aggiungi»: nome e tipo Testo | voce → voce | 2818–2819 | Prototipo: aggiunge la proprietà e la apre. Banco: nessun menu, quindi nessuna voce | manca nell'app |  |
-| 31 | «Aggiungi»: proprietà suggerita (Priorità) | voce → voce | 2818 | Prototipo: aggiunge la proprietà. Banco: nessun menu | manca nell'app |  |
-| 32 | «Aggiungi»: Esc | tastiera → tastiera | 2575 | Esc non chiude niente: resta la riga vuota nel frontmatter, col cursore dentro | manca nell'app |  |
-| 33 | «Aggiungi»: un tipo Numero apre il campo | voce → voce | 2819 | Prototipo: il campo del numero si apre subito. Banco: nessun menu | manca nell'app |  |
+| 27 | Clic su «Aggiungi una proprietà» | pulsante → pulsante | 2777, 2816–2820 | Il clic apre il menu col campo «Nome della proprietà…», «Usate nel vault» (dal registro dei tipi) e il piede; la nota non cambia | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 28 | «Aggiungi»: Tab e Invio sul pulsante | pulsante → pulsante | 2816 | Il pulsante è un `button` con `aria-haspopup`: Invio e Spazio aprono lo stesso menu | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 29 | «Aggiungi»: scrivere un nome | campo → campo | 2816–2819 | Il nome si scrive nel campo del menu, mai nel frontmatter | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 30 | «Aggiungi»: nome e tipo Testo | voce → voce | 2818–2819 | Aggiunge la voce vuota e apre il suo campo | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 31 | «Aggiungi»: proprietà suggerita (Priorità) | voce → voce | 2818 | Aggiunge la proprietà col tipo del registro. Le proposte sono quelle del registro del vault, non un elenco fisso | uguale | corretto (`page/properties/add-menu.dom.test.ts`); il prototipo ha cinque nomi d'esempio |
+| 32 | «Aggiungi»: Esc | tastiera → tastiera | 2575 | Esc chiude il menu; la nota resta com'era | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 33 | «Aggiungi»: un tipo Numero apre il campo | voce → voce | 2819 | Il tipo si dichiara nel registro del vault e il campo del numero si apre subito | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
 | 34 | «Altre N proprietà»: apre e chiude | pulsante → pulsante | 2775–2776 | Apre e chiude in entrambi. Il prototipo perde il fuoco; il banco lo porta nel testo della nota | diverso |  |
 | 35 | Stato: clic sul valore | valore → valore | 2796–2801 | Elenco a gruppi (Da fare, In corso, Fatto) con «Cerca o crea un'opzione…». Banco: stesso elenco, con il segno ✓ sulla scelta attuale | uguale | Le opzioni dipendono dai dati di prova |
 | 36 | Stato: scrivere per cercare | campo → campo | 2796 | Filtra e propone «Crea «fa»…» | uguale |  |

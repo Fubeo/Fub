@@ -126,8 +126,18 @@ cssclasses: [wide, sans]
   in evidenza e il menu non lo offre); «Togli dalla nota» toglie la voce con
   le sue righe, e l'avviso «Tolta «nome».» offre «Annulla», che la rimette
   al suo posto (in fondo al frontmatter se quel posto non c'è più; una
-  chiave riscritta nel frattempo non si raddoppia). «Aggiungi una proprietà» apre una riga vuota prima
-  della chiusura (o crea il frontmatter); «Aggiungi una descrizione», fra gli
+  chiave riscritta nel frattempo non si raddoppia). «Aggiungi una proprietà» apre un menu col campo
+  «Nome della proprietà…»: senza nome propone, sotto «Usate nel vault», le
+  proprietà del registro dei tipi che la nota non ha (col loro tipo); con un
+  nome nuovo propone ««nome» come…» e i tipi. La scelta scrive la voce vuota
+  prima della chiusura (o crea il frontmatter), dichiara nel registro un tipo
+  che non sia Testo (vale per tutto il vault, come dice il piede del menu) e
+  apre l'editor del valore; una casella prende soltanto il fuoco. Un nome che
+  la nota ha già apre la sua voce; uno che il registro conosce tiene il suo
+  tipo. Senza registro (`property.type.set`) i tipi offerti sono Testo,
+  Casella ed Elenco. Il cursore non entra nel frontmatter. Il comando
+  `markdown.property.add` (Mod+;, e la voce del menu contestuale) apre
+  invece una riga vuota nello YAML, come in Sorgente; «Aggiungi una descrizione», fra gli
   strumenti al passaggio, scrive `description: ` e ci porta il cursore. Gli
   strumenti stanno in una riga sola, alta 28 px: quelli che non ci stanno si
   nascondono dalla fine e il menu «⋯», sempre l'ultimo, li offre in cima. In

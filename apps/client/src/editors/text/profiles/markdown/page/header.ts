@@ -24,8 +24,8 @@ import type { PropertiesDisplay } from "../../../properties-display";
 import { matchEmoji } from "../completions";
 import { lastEntry, listItems, propertyBlock, type PropertyBlock, type PropertyEntry, type PropertyWrite } from "../properties";
 import type { PropertyType } from "../../../../../host/enums.generated";
-import { NO_TYPES, type PropertyTypes } from "./properties/kind";
-import type { WriteOutcome } from "./properties/row";
+import { addedType, declaredType, emptyWriteFor, NO_TYPES, type PropertyTypes } from "./properties/kind";
+import { propertyActions, type WriteOutcome } from "./properties/row";
 import type { NewOption, RelationPort } from "./properties/values";
 import { liveStrings } from "../strings";
 import { coverElement, coverYOf } from "./cover";
@@ -219,8 +219,6 @@ export interface PageHost {
   subpage?(name: string): Promise<void>;
   /// Il valore di una proprietà premuto: lo YAML si apre su quella voce.
   openProperty(at: number): void;
-  /// «Aggiungi una proprietà».
-  addProperty(): void;
   /// «Aggiungi una descrizione»: la voce `description:` da scrivere.
   addDescription(): void;
   /// ↓ dall'ultima voce della testata, Invio ed Esc dal titolo: al testo.
@@ -384,7 +382,13 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       editable: writable,
       types: data.properties.types,
       open: (at) => host.openProperty(at),
-      add: () => host.addProperty(),
+      add: (anchor) => propertyActions.run((actions) => actions.openAddPropertyMenu(anchor, {
+        types: data.properties!.types,
+        current: (key) => host.currentProperty(key),
+        declares: host.setPropertyType !== undefined,
+        choose: (key, type) => void addNamedProperty(host, root, data.properties!.types, key, type),
+        editing: (open) => host.popover?.(open),
+      }, life), () => !life.closed),
       more: host.more,
       measure: () => host.measure(),
       write: (key, value, expected) => host.writePropertyChecked(key, value, expected),
@@ -423,6 +427,43 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
 
 /// I posti della testata dove si ferma ↑ ↓: il titolo, i valori delle
 /// proprietà, «Altre N» e «Aggiungi una proprietà».
+/// La scelta del menu «Aggiungi una proprietà»: la voce vuota del tipo entra
+/// nella nota (un passo d'annullamento), il tipo nuovo va nel registro del
+/// vault, poi l'editor del valore si apre, come `addP` nel prototipo (2819).
+/// Una voce che la nota ha già non si riscrive: si apre la sua.
+async function addNamedProperty(host: PageHost, root: HTMLElement, types: PropertyTypes, key: string, chosen: PropertyType | null): Promise<void> {
+  if (!host.currentProperty(key)) {
+    const type = addedType(types, key, chosen);
+    if (host.writePropertyChecked(key, emptyWriteFor(type), null) !== "written") return;
+    // Il testo è ciò che una voce vuota dice da sé; gli altri tipi nuovi si
+    // dichiarano, e valgono per tutto il vault (il piede del menu lo dice).
+    if (type !== "text" && declaredType(types, key) !== type && host.setPropertyType) {
+      const problem = await host.setPropertyType(key, type).catch((error: unknown) => errorText(error, "specie"));
+      if (problem !== null) host.notify?.(liveStrings.t("page.properties.type.failed", { key, reason: problem }), "guasto");
+    }
+  }
+  // La testata si è rifatta con la scrittura (e col registro nuovo): l'editor
+  // si apre sulla riga nuova.
+  revealProperty(root, key);
+}
+
+/// Porta in vista la riga di `key` («Altre N» si apre, se ci sta dietro) e
+/// ne apre l'editor; un sì/no prende soltanto il fuoco, il clic lo
+/// cambierebbe.
+function revealProperty(root: HTMLElement, key: string): void {
+  if (!root.isConnected) return;
+  const find = () => [...root.querySelectorAll<HTMLElement>(".cm-fub-page-prop")].find((row) => row.dataset.key === key);
+  let row = find();
+  if (!row) {
+    root.querySelector<HTMLElement>(".cm-fub-page-props-more[aria-expanded=false]")?.click();
+    row = find();
+  }
+  const value = row?.querySelector<HTMLElement>(".cm-fub-page-prop-value");
+  if (!value) return;
+  if (row!.dataset.kind === "checkbox") value.focus();
+  else value.click();
+}
+
 export function pageStops(root: Element): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("[data-page-nav]")];
 }
@@ -882,7 +923,6 @@ export function mountReadingHeader(
     openType: options.openType,
     classes: () => data.classes,
     openProperty: noop,
-    addProperty: noop,
     addDescription: noop,
     toBody: noop,
     focusText: noop,
