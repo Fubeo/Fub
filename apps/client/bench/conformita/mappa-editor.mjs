@@ -330,36 +330,6 @@ export const DA_COPRIRE = [
     perche: "controllo del 2026-11-28: le celle che il riempimento raggiungerà si vedono solo mentre si tira la maniglia, e nessuna vista la tiene ferma a metà gesto",
   },
   {
-    id: "foglio.intestazione",
-    prototipo: ".scard .gr td.hd",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: le celle del foglio nella nota sono elementi (`.grid-cell`), ma l'app non dà loro ruoli: la riga d'intestazione ha il grassetto, il colore e il fondo che le dà il file (Conti.xlsx: rosso corsivo), non quelli di `.gr td.hd` (grassetto 600, fondo del vassoio). Fub mostra il file com'è e non inventa una riga d'intestazione",
-  },
-  {
-    id: "foglio.numero",
-    prototipo: ".scard .gr td.num",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: il numero sta già a destra, come vuole il formato del file; le cifre a larghezza fissa (`tabular-nums`) di `.gr td.num` l'app non le mette, perché la cella non sa di essere un numero: lo sa il file",
-  },
-  {
-    id: "foglio.totale",
-    prototipo: ".scard .gr td.tot",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: la riga del totale (grassetto e filo da 1,5 px sopra) è un ruolo del prototipo; nel file il totale è una riga come le altre, con la formattazione che il file le dà",
-  },
-  {
-    id: "foglio.formula",
-    prototipo: ".scard .gr td.fx::after",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: il segno verde nell'angolo della cella con una formula: le celle dell'app non dicono se il valore viene da una formula, e il segno non c'è",
-  },
-  {
-    id: "foglio.errore",
-    prototipo: ".scard .gr td.err",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: la cella in errore in rosso: le celle dell'app non dicono se il valore è un errore (#DIV/0! e simili), e l'app lo scrive col colore del file",
-  },
-  {
     id: "diagramma.pannello",
     prototipo: ".dg-ed",
     app: null,
