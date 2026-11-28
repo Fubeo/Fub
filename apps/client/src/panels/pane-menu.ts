@@ -24,12 +24,12 @@ import { t } from "../i18n/strings";
 import {
   blocksPreferred,
   HINTS_KEY,
-  setBlocksPreference,
   setWritingChoice,
   TYPEWRITER_KEY,
   writingChoices,
   type WritingChoice,
 } from "../state/editor-blocks";
+import { chooseBlocks } from "../state/blocks-choice";
 import { writeChrome } from "../state/machine-chrome";
 import { LINK_CLICK_KEY, type LinkClick } from "../state/note-peek";
 import { displayBinding } from "../ui/commands";
@@ -100,16 +100,7 @@ function writingItems(): MenuItem[] {
     choice: "checkbox",
     checked: blocks,
     keep: true,
-    run: toggle(() => blocks, (on) => { blocks = on; }, (on) => setBlocksPreference(on).then(
-      () => {
-        notify(t(on ? "pane.menu.blocks.turned_on" : "pane.menu.blocks.turned_off", { chord }), "info");
-        return true;
-      },
-      (error: unknown) => {
-        notify(t("pane.menu.blocks.failed", { reason: errorText(error) }), "guasto");
-        return false;
-      },
-    )),
+    run: toggle(() => blocks, (on) => { blocks = on; }, chooseBlocks),
   }, {
     label: t("pane.menu.toolbar"),
     description: t(`pane.menu.toolbar.${toolbar}`),

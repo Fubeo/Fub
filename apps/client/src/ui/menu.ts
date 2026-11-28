@@ -18,6 +18,7 @@ import { createGroupLabel } from "../kit/group-label";
 import { createRow, markGlideHost, markLit, markPressed } from "../kit/row";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
+import { toggleKept } from "./menu-keep";
 
 export interface MenuItem {
   label: string;
@@ -1431,23 +1432,7 @@ function renderMenu(
       return;
     }
     if (document.activeElement !== button) button.focus();
-    if (item.keep && item.choice === "checkbox") {
-      const show = (on: boolean): void => {
-        button.setAttribute("aria-checked", String(on));
-        const check = button.querySelector(".menu-check");
-        if (check) check.textContent = on ? "✓" : "";
-      };
-      const was = button.getAttribute("aria-checked") === "true";
-      show(!was);
-      // Torna indietro solo se nessun clic dopo ha già cambiato la spunta.
-      const undo = (): void => {
-        if (button.isConnected && button.getAttribute("aria-checked") === String(!was)) show(was);
-      };
-      const outcome = item.run?.();
-      if (outcome === false) undo();
-      else if (outcome instanceof Promise) outcome.then((ok) => { if (ok === false) undo(); }, undo);
-      return;
-    }
+    if (item.keep && item.choice === "checkbox") return toggleKept(button, item.run);
     closeContextMenu();
     item.run?.();
   }
