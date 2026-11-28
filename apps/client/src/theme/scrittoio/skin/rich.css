@@ -1027,14 +1027,15 @@
   font-size: var(--text-xs);
 }
 /* I commenti nel testo (T21): in Scrittura e in Lettura il passo commentato
-   ha un fondo giallo leggero, più pieno col cursore dentro; i segni e i
+   ha il fondo dell'evidenziatore della pagina (`mark.cmt` del prototipo,
+   `--mark` → `--doc-highlight`), più pieno col cursore dentro; i segni e i
    messaggi non si vedono. In Sorgente il commento intero, segni compresi, ha
    il colore arancione. */
 .cm-editor .cm-content .cm-fub-comment-range,
 .markdown-rendered mark.comment-range {
   padding: 0 1px;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--doc-highlight) 70%, transparent);
+  background: var(--doc-highlight);
   box-shadow: 0 2px 0 -1px var(--highlight);
   color: inherit;
 }
@@ -1047,6 +1048,12 @@
   background:
     linear-gradient(color-mix(in oklab, var(--doc-highlight) 40%, transparent), color-mix(in oklab, var(--doc-highlight) 40%, transparent)),
     var(--doc-highlight);
+}
+/* Con la discussione aperta il segno scelto avvolge il passo
+   (`comments/discussions.ts`): il fondo lo dà lui solo, e il passo dentro
+   tiene il filo. Due fondi uno sull'altro scurirebbero il testo al buio. */
+.cm-editor .cm-content .cm-fub-comment-range-on .cm-fub-comment-range {
+  background: transparent;
 }
 .cm-editor .cm-content .cm-fub-comment-source {
   border-radius: 3px;
