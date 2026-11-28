@@ -146,6 +146,195 @@ export const ANIMAZIONI = [
       { id: "vicino", prototipo: '.blk[data-id="task2"]', app: { css: RIGA_APP, testo: "Comprare i biglietti" }, proprieta: ["geometria"] },
     ],
   },
+
+  // ── formule ed Esporta PDF (`docs/misure/animazioni-editor/formule-esporta-pdf.md`) ──
+  /// Riga 8: il riquadro della formula in riga entra in 140 ms da 4 px sopra e
+  /// da 0,98 (`popin`, prototipo righe 470–471 e 2568); l'app con il moto a
+  /// tempo del popover (`md/math-live.ts`). Si parte dalla formula chiusa con
+  /// Esc: la chiusura è di colpo dai due lati.
+  {
+    id: "formula.riquadro-entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La formula si tocca");
+        await page.waitForSelector("#win .pop.mxpop:not([hidden]) .mx");
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.querySelector("#win .pop.mxpop:not([hidden])"));
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.locator('#win .blk[data-id="p-luce"] .mth').nth(2).click(),
+      attende: "#win .pop.mxpop:not([hidden]) .mx",
+    },
+    app: {
+      scena: "formula-01-riga",
+      prepara: async (page) => {
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.querySelector(".cm-fub-mx-popover"));
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.locator(".pane.focus .cm-content .cm-fub-math").first().click(),
+      attende: ".cm-fub-mx-popover .cm-fub-mx",
+    },
+    elementi: [{ id: "riquadro", prototipo: ".pop.mxpop", app: ".cm-fub-mx-popover", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Riga 4: il puntatore su un simbolo della tavolozza: il velo in 100 ms
+  /// (prototipo riga 999, `.mx-s`; app `skin/math.css`, `.cm-fub-mx-tile`).
+  {
+    id: "formula.simbolo-passaggio",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La formula si tocca");
+        await page.waitForSelector("#win .mx-quick .mx-s");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.hover("#win .mx-quick .mx-s:first-child"),
+    },
+    app: {
+      scena: "formula-01-riga",
+      gesto: (page) => page.hover(".cm-fub-mx-quick .cm-fub-mx-tile:first-child"),
+    },
+    elementi: [{ id: "simbolo", prototipo: ".mx-quick .mx-s:first-child", app: ".cm-fub-mx-quick .cm-fub-mx-tile:first-child", proprieta: ["background-color"] }],
+  },
+  /// Riga 5: «Tutti» apre la tavolozza e la freccia gira in 150 ms (prototipo
+  /// riga 1003; app `.cm-fub-mx-all-icon`, disegnata all'inverso).
+  {
+    id: "formula.tutti-freccia",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La formula si tocca");
+        await page.waitForSelector("#win .mx-all");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click("#win .mx-all"),
+    },
+    app: {
+      scena: "formula-01-riga",
+      gesto: (page) => page.click(".cm-fub-mx-all"),
+    },
+    elementi: [{ id: "freccia", prototipo: ".mx-all .i", app: ".cm-fub-mx-all-icon", proprieta: ["geometria"] }],
+  },
+  /// Righe 13 e 14: un colore della carta scelto nella tavolozza: il foglio
+  /// cambia colore in 200 ms (`.px-slot`, prototipo riga 1066; app
+  /// `skin/export-moto.css`). Si parte con la riga «Carta» aperta.
+  {
+    id: "esporta.carta",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.click('#win [data-col="paper"]');
+        await page.waitForSelector('#win [data-colset="paper"][data-v="#fbf5e9"]');
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win [data-colset="paper"][data-v="#fbf5e9"]'),
+    },
+    app: {
+      scena: "esporta-pdf-temi",
+      prepara: async (page) => {
+        await page.click("#export-color-carta");
+        await page.waitForSelector("#export-swatch-carta-fbf5e9");
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click("#export-swatch-carta-fbf5e9"),
+    },
+    elementi: [{ id: "foglio", prototipo: ".px-slot", app: ".export-slot", proprieta: ["background-color"] }],
+  },
+  /// Riga 14: un colore del testo scelto: l'inchiostro dei paragrafi della
+  /// pagina cambia in 200 ms (`.px-pg *`, prototipo riga 1066).
+  {
+    id: "esporta.testo",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.click('#win [data-col="ink"]');
+        await page.waitForSelector('#win [data-colset="ink"][data-v="#1f4f8f"]');
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win [data-colset="ink"][data-v="#1f4f8f"]'),
+    },
+    app: {
+      scena: "esporta-pdf-temi",
+      prepara: async (page) => {
+        await page.click("#export-color-testo");
+        await page.waitForSelector("#export-swatch-testo-1f4f8f");
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click("#export-swatch-testo-1f4f8f"),
+    },
+    elementi: [{ id: "paragrafo", prototipo: ".px-slot .px-pg p", app: ".export-slot .print-body > p", proprieta: ["color"] }],
+  },
+  /// Riga 18: una sezione chiusa che si apre: il corpo scende di 4 px e
+  /// appare in 200 ms (`px-in`, prototipo riga 1152; app `export-in`).
+  {
+    id: "esporta.sezione-apertura",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win .px-sec[data-sec="pagina"] .px-sh'),
+    },
+    app: {
+      scena: "esporta-pdf",
+      prepara: (page) => page.waitForTimeout(400),
+      gesto: (page) => page.click('.export-section[data-section="pagina"] .export-section-head'),
+    },
+    elementi: [
+      { id: "corpo", prototipo: '.px-sec[data-sec="pagina"] .px-sb', app: '.export-section[data-section="pagina"] .export-section-body', proprieta: ["geometria", "opacity"] },
+    ],
+  },
+  /// Riga 24: la tavolozza di un colore che si apre: 180 ms, la stessa
+  /// entrata (`.px-pal`, prototipo riga 1178).
+  {
+    id: "esporta.tavolozza-apertura",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win [data-col="ink"]'),
+    },
+    app: {
+      scena: "esporta-pdf-temi",
+      prepara: (page) => page.waitForTimeout(400),
+      gesto: (page) => page.click("#export-color-testo"),
+    },
+    elementi: [{ id: "tavolozza", prototipo: '.px-col[data-hl="ink"] .px-pal', app: "#export-color-palette-testo", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Riga 16: «Regola: Caratteri» dal menu di un paragrafo della pagina: la
+  /// sezione si apre e lampeggia col velo dell'accento per 900 ms
+  /// (`px-flash`, prototipo righe 1148 e 4650; app `export-flash`).
+  {
+    id: "esporta.sezione-lampo",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.locator('#win .px-slot .px-it[data-t="p"]').first().click();
+        await page.waitForSelector("#win .pop:not([hidden]):not(.out) .m-i");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.locator("#win .pop:not([hidden]):not(.out) .m-i", { hasText: "Regola: Caratteri" }).click(),
+    },
+    app: {
+      scena: "esporta-pdf",
+      prepara: async (page) => {
+        await page.locator(".export-slot .print-body > p").first().click();
+        await page.waitForSelector("#context-menu [role^=menuitem]");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.locator("#context-menu [role^=menuitem]", { hasText: "Regola: Caratteri" }).click(),
+      attende: '.export-section[data-section="caratteri"].is-flash',
+    },
+    elementi: [{ id: "sezione", prototipo: '.px-sec[data-sec="caratteri"]', app: '.export-section[data-section="caratteri"]', proprieta: ["background-color"] }],
+  },
 ];
 
 /// Di quanto il puntatore va oltre il centro del vicino (px): abbastanza da

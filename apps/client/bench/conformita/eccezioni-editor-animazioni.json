@@ -12,5 +12,12 @@
     "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
     "motivo": "Lo stesso scarto di partenza diverso (vedi l'eccezione sopra): il campione a 155 ms, normalizzato su un punto di partenza più vicino, cade fuori dalla fascia del prototipo. Tempi e curva del piede coincidono.",
     "riferimento": "brief animazioni giro 1; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 4 e 6"
+  },
+  {
+    "pezzo": "esporta.testo.paragrafo",
+    "proprieta": "campioni.color",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "Il paragrafo cambia inchiostro con la transizione del prototipo (color 0.2s, ease, sul posto, senza rifare le pagine: partenza e arrivo sono verdi), ma in Chromium la transizione dei blocchi copiati nella pagina che portano il testo da soli (p, li, pre, table) parte un fotogramma dopo quella dei loro contenitori: a 40 ms dal clic il corpo è a 33 ms di transizione, il paragrafo a 17. Col tempo fermo del banco il campione al 25 % cade a 0,07. Provato e scartato: togliere la transizione del colore ai contenitori che il prototipo non ha, e scrivere solo le variabili cambiate. La causa sta nel motore, non nei tempi; nell'app vera (WebKitGTK) non è misurata.",
+    "riferimento": "brief giro 3, sezione D; docs/misure/animazioni-editor/formule-esporta-pdf.md, riga 14"
   }
 ]
