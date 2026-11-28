@@ -207,6 +207,13 @@ export const ACTION_LOOKS: Readonly<Record<string, Look>> = {
   "markdown.table.column.delete": { icon: "", group: "table", menu: true },
   "markdown.table.sort.ascending": { icon: "", group: "table", menu: true },
   "markdown.table.sort.descending": { icon: "", group: "table", menu: true },
+  // La larghezza e il carattere della pagina: il menu ⋯ della nota
+  // (`panels/pane-menu.ts`), mai un pulsante della barra.
+  "markdown.page.wide": { icon: "", group: "other", menu: true },
+  "markdown.page.font.default": { icon: "", group: "other", menu: true },
+  "markdown.page.font.sans": { icon: "", group: "other", menu: true },
+  "markdown.page.font.serif": { icon: "", group: "other", menu: true },
+  "markdown.page.font.mono": { icon: "", group: "other", menu: true },
 };
 
 /// Le azioni che restano nella barra compatta, nell'ordine dei comandi: il
