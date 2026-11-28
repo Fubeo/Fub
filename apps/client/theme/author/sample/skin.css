@@ -10449,13 +10449,16 @@ button.cm-fub-page-icon:focus-visible {
 .cm-editor .cm-content .tb-grid .tb-rowhead::before {
   inset: 0 var(--space-2) 0 0;
 }
+/* Il passaggio è quello del prototipo (`.tg .gr-let span:hover`): il velo
+   del passaggio della pagina (`--hover` → `--doc-block-hover`) e l'inchiostro
+   del testo (`--ink-2` → `--doc-fg`). */
 .cm-editor .cm-content .tb-grid .tb-letter:hover,
 .cm-editor .cm-content .tb-grid .tb-rowhead:hover {
-  color: var(--text);
+  color: var(--doc-fg);
 }
 .cm-editor .cm-content .tb-grid .tb-letter:hover::before,
 .cm-editor .cm-content .tb-grid .tb-rowhead:hover::before {
-  background: var(--bg-hover);
+  background: var(--doc-block-hover);
 }
 .cm-editor .cm-content .tb-grid .tb-letter.is-selected,
 .cm-editor .cm-content .tb-grid .tb-rowhead.is-selected {
@@ -10528,16 +10531,30 @@ button.cm-fub-page-icon:focus-visible {
 .cm-editor .cm-content .tb-grid .tb-drop[hidden] {
   display: none;
 }
-/* Il campo della cella aperta non è un controllo dei moduli: niente anello
-   né angoli suoi, il segno è l'anello della cella attiva. */
+/* Il campo della cella aperta (il prototipo, `.gr-edit`): steso sopra la
+   cella intera (la cella è `position: relative`), coi 12 px di margine ai
+   lati delle celle, sul fondo del foglio e nell'inchiostro pieno. Il
+   prototipo lo mette a fuoco, e il suo anello di fuoco
+   (`.win :focus-visible`, più preciso di `.gr-edit`) gli dà l'anello
+   d'accento di 2 px a 1 px fuori e gli angoli da 6. L'altezza è quella
+   della cella: un campo con `inset: 0` e l'altezza da sé resterebbe alto
+   quanto la sua riga. */
 .cm-editor .cm-content .tb-grid .tb-input,
 .cm-editor .cm-content .tb-grid .tb-input:focus-visible {
-  height: auto;
-  padding: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
   border: 0;
-  border-radius: 0;
-  outline: none;
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
   box-shadow: none;
+  background: var(--doc-bg);
+  color: var(--doc-fg);
+  font: inherit;
 }
 /* Il completamento dalla colonna: il resto proposto è scelto, col fondo
    lavato d'accento invece della selezione piena, finché la proposta è lì
@@ -10709,10 +10726,12 @@ button.cm-fub-page-icon:focus-visible {
   width: 14px;
   height: 14px;
 }
+/* Il passaggio del prototipo (`.tg-add:hover`): il velo della pagina e
+   l'inchiostro pieno (`--ink` → `--doc-fg`). */
 .cm-editor .cm-content .tb-add:hover,
 .cm-editor .cm-content .tb-add:active {
-  background: var(--bg-hover);
-  color: var(--text);
+  background: var(--doc-block-hover);
+  color: var(--doc-fg);
 }
 /* Al telefono la barra della colonna uscirebbe dal margine: resta la riga,
    e la colonna si aggiunge dal menu. */
@@ -10735,6 +10754,13 @@ button.cm-fub-page-icon:focus-visible {
   border-radius: 2px;
   background: var(--accent);
   box-shadow: 0 0 0 1.5px var(--doc-bg);
+  transition: transform 0.12s;
+}
+/* Al passaggio la maniglia cresce di un quarto (`.tg-sel .tg-fill:hover`).
+   Il posto lo scrive la cornice nella proprietà `translate`, così
+   `transform` resta libera per l'ingrandimento, come nel prototipo. */
+.cm-editor .cm-content .tb-grid .tb-fill:hover {
+  transform: scale(1.25);
 }
 .cm-editor .cm-content .tb-grid:focus-within .tb-cell.is-fill {
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -17873,17 +17899,18 @@ input.canvas-toolbar-item {
   flex: none;
   align-items: center;
   gap: 5px;
-  color: var(--accent);
+  color: var(--accent-soft);
 }
 .live-card-escape kbd {
-  padding: 2px 4px 1px;
+  padding: 3px 5px 2px;
+  border: 0;
   border-radius: 5px;
   background: var(--doc-bg);
   box-shadow:
     inset 0 0 0 1px var(--doc-rule),
     0 1px 0 var(--doc-rule);
   color: var(--doc-gutter-fg);
-  font: var(--weight-medium) 10px/1 var(--font-mono);
+  font: var(--weight-medium) 10.5px/1 var(--font-mono);
 }
 .live-card[data-card-active="true"] .live-card-escape {
   display: inline-flex;
@@ -18054,6 +18081,28 @@ input.canvas-toolbar-item {
 .live-card[data-card-fit="true"][data-card-full="true"] .live-card-body {
   height: calc(var(--live-card-full, 80vh) - 36px);
 }
+/* Il corpo con le celle ha il margine del prototipo (`.scard-b`, 22/14/14/30):
+   la scheda e la griglia aperta (`.canvas-card-sheet`, le misure in
+   `editors/grid/card.ts`) coprono anche quello in alto e a sinistra, dove
+   stanno lettere e numeri, così le celle cominciano dove comincia il
+   contenuto del corpo; a destra e sotto resta l'aria. Un grafico, l'attesa e
+   la parte perduta tengono il corpo intero. */
+.live-card .live-card-body > .canvas-card-sheet {
+  width: 100%;
+  height: 100%;
+}
+.live-card[data-card-kind="sheet"] .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
+  box-sizing: border-box;
+  padding: 22px 14px 14px 30px;
+}
+.live-card[data-card-kind="sheet"][data-card-fit="true"]:not([data-card-full="true"]) .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
+  height: calc(var(--live-card-fit) + 14px);
+}
+.live-card .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) > .canvas-card-sheet {
+  width: calc(100% + 30px);
+  height: calc(100% + 22px);
+  margin: -22px 0 0 -30px;
+}
 .live-card .canvas-card-sheet .grid-header,
 .live-card .canvas-card-sheet .grid-corner {
   border: 0;
@@ -18061,6 +18110,27 @@ input.canvas-toolbar-item {
   color: var(--doc-gutter-fg);
   font-size: 10.5px;
   font-weight: var(--weight-bold);
+}
+/* Il numero sta in 16 px a 4 px dalle celle, la lettera in 12 px a 3 px
+   (`.gr-num`, `.gr-let`): il resto del margine resta vuoto. */
+.live-card .canvas-card-sheet .grid-row-header {
+  padding: 0 4px 0 10px;
+}
+.live-card .canvas-card-sheet .grid-column-header {
+  padding: 7px 0 3px;
+}
+/* Lettere e numeri stanno sulla scheda, senza la striscia del vassoio che
+   hanno nel foglio aperto; e sulla carta del tema i fili delle celle sono
+   quelli tenui del prototipo (`.gr td`, `--line`). Sulla carta del file
+   restano i fili della sua carta. */
+.live-card .canvas-card-sheet .grid-paper-top,
+.live-card .canvas-card-sheet .grid-paper-corner,
+.live-card .canvas-card-sheet .grid-paper-left-head {
+  border: 0;
+  background: none;
+}
+.live-card .canvas-card-sheet.look-adattato .grid-viewport {
+  --doc-rule: var(--doc-rule-soft);
 }
 /* Come nel prototipo, la lettera della colonna scelta non si accende: il
    segno della selezione è nelle celle. */

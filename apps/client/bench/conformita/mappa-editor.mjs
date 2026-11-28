@@ -208,12 +208,6 @@ export const DA_COPRIRE = [
     perche: "la casella dei compiti nel testo della nota: nessun lavoro l'ha ancora portata dal prototipo",
   },
   {
-    id: "tabella.taglio",
-    prototipo: ".tg-cut",
-    app: ".tb-grid .tb-cut",
-    perche: "il tratteggio del taglio (#432) si vede solo dopo Ctrl X: nessuna vista lo apre ancora dai due lati",
-  },
-  {
     id: "proprieta.opzione",
     prototipo: ".opt",
     app: null,
@@ -329,32 +323,32 @@ export const DA_COPRIRE = [
   {
     id: "foglio.intestazione",
     prototipo: ".scard .gr td.hd",
-    app: ".live-card .grid-paper",
-    perche: "controllo del 2026-11-28: nel foglio nella nota l'app disegna il testo delle celle nella tela (`.grid-paper`): intestazioni, numeri, totali, formule ed errori non sono elementi da leggere",
+    app: ".live-card .grid-cell",
+    perche: "controllo del 2026-11-28: le celle del foglio nella nota sono elementi (`.grid-cell`), ma l'app non dà loro ruoli: la riga d'intestazione ha il grassetto, il colore e il fondo che le dà il file (Conti.xlsx: rosso corsivo), non quelli di `.gr td.hd` (grassetto 600, fondo del vassoio). Fub mostra il file com'è e non inventa una riga d'intestazione",
   },
   {
     id: "foglio.numero",
     prototipo: ".scard .gr td.num",
-    app: ".live-card .grid-paper",
-    perche: "controllo del 2026-11-28: il numero allineato a destra è testo disegnato nella tela del foglio",
+    app: ".live-card .grid-cell",
+    perche: "controllo del 2026-11-28: il numero sta già a destra, come vuole il formato del file; le cifre a larghezza fissa (`tabular-nums`) di `.gr td.num` l'app non le mette, perché la cella non sa di essere un numero: lo sa il file",
   },
   {
     id: "foglio.totale",
     prototipo: ".scard .gr td.tot",
-    app: ".live-card .grid-paper",
-    perche: "controllo del 2026-11-28: la riga del totale è testo disegnato nella tela del foglio",
+    app: ".live-card .grid-cell",
+    perche: "controllo del 2026-11-28: la riga del totale (grassetto e filo da 1,5 px sopra) è un ruolo del prototipo; nel file il totale è una riga come le altre, con la formattazione che il file le dà",
   },
   {
     id: "foglio.formula",
     prototipo: ".scard .gr td.fx::after",
-    app: ".live-card .grid-paper",
-    perche: "controllo del 2026-11-28: il segno della formula nell'angolo della cella è disegnato nella tela del foglio",
+    app: ".live-card .grid-cell",
+    perche: "controllo del 2026-11-28: il segno verde nell'angolo della cella con una formula: le celle dell'app non dicono se il valore viene da una formula, e il segno non c'è",
   },
   {
     id: "foglio.errore",
     prototipo: ".scard .gr td.err",
-    app: ".live-card .grid-paper",
-    perche: "controllo del 2026-11-28: la cella in errore è disegnata nella tela del foglio",
+    app: ".live-card .grid-cell",
+    perche: "controllo del 2026-11-28: la cella in errore in rosso: le celle dell'app non dicono se il valore è un errore (#DIV/0! e simili), e l'app lo scrive col colore del file",
   },
   {
     id: "diagramma.pannello",
@@ -405,81 +399,6 @@ export const DA_COPRIRE = [
     perche: "controllo del 2026-11-28: l'icona grande della nota in testa alla sbirciata: la nota del banco non ha un'icona, e la sbirciata dell'app mostra la nota com'è",
   },
   // Le differenze misurate dei pezzi nuovi.
-  {
-    id: "tabella.cornice",
-    proprieta: ["padding"],
-    perche: "controllo del 2026-11-28: sotto la tabella l'app tiene 33,85 px d'aria per la barra «Aggiungi una riga», il prototipo 0",
-  },
-  {
-    id: "tabella.scatola",
-    proprieta: ["border-radius", "box-shadow", "background"],
-    perche: "controllo del 2026-11-28: il prototipo chiude la tabella in una scatola (angoli da 8, filo interno da 1 px, fondo del foglio); l'app disegna i fili sulle celle e arrotonda le celle d'angolo, e la sua `.tb-grid` è senza angoli, filo né fondo",
-  },
-  {
-    id: "tabella.lettera-passaggio",
-    proprieta: ["color"],
-    perche: "controllo del 2026-11-28: la lettera della colonna al passaggio è rgb(23, 34, 27) invece di rgb(31, 41, 35) (notte rgb(228, 233, 230) invece di rgb(218, 224, 220))",
-  },
-  {
-    id: "tabella.lettera-passaggio-fondo",
-    proprieta: ["background"],
-    perche: "controllo del 2026-11-28: al passaggio la lettera della colonna prende il fondo pieno rgb(220, 230, 221) (notte rgb(15, 26, 19)) invece del velo rgba(23, 34, 27, 0.04) (notte rgba(228, 233, 230, 0.06))",
-  },
-  {
-    id: "tabella.numero-passaggio-fondo",
-    proprieta: ["background"],
-    perche: "controllo del 2026-11-28: al passaggio il numero della riga resta senza fondo; il prototipo il velo rgba(23, 34, 27, 0.04) (notte rgba(228, 233, 230, 0.06))",
-  },
-  {
-    id: "tabella.numero-passaggio",
-    proprieta: ["color"],
-    perche: "controllo del 2026-11-28: il numero della riga al passaggio resta grigio, rgb(91, 102, 95) invece di rgb(31, 41, 35)",
-  },
-  {
-    id: "tabella.aggiungi-passaggio",
-    proprieta: ["color", "background"],
-    perche: "controllo del 2026-11-28: la barra «+» al passaggio ha un fondo pieno rgb(220, 230, 221) (notte rgb(15, 26, 19)) invece del velo rgba(23, 34, 27, 0.04), e il testo rgb(23, 34, 27) invece di rgb(31, 41, 35)",
-  },
-  {
-    id: "tabella.riempi-passaggio",
-    proprieta: ["transform"],
-    perche: "controllo del 2026-11-28: la maniglia di riempimento al passaggio non si ingrandisce (il prototipo scale 1.25); la transform dell'app la mette soltanto al suo posto",
-  },
-  {
-    id: "tabella.scelta-multipla",
-    proprieta: ["background"],
-    perche: "controllo del 2026-11-28: il velo di più celle scelte è rgba(0, 110, 70, 0.12) invece di 0.13, di notte rgba(83, 196, 142, 0.2) invece di rgba(85, 198, 144, 0.17)",
-  },
-  {
-    id: "tabella.modifica",
-    proprieta: ["padding", "border-radius", "background"],
-    perche: "controllo del 2026-11-28: il campo della cella in modifica è dentro la cella, senza margini né angoli né fondo; il prototipo lo stende sopra la cella con 12 px ai lati, angoli da 6 e il fondo del foglio",
-  },
-  {
-    id: "foglio.testata-esc",
-    proprieta: ["color"],
-    perche: "controllo del 2026-11-28: «Esc per uscire» è rgb(0, 110, 70) invece di rgb(0, 96, 60) (notte rgb(83, 196, 142) invece di rgb(117, 217, 166))",
-  },
-  {
-    id: "foglio.testata-tasto",
-    proprieta: ["padding", "border"],
-    perche: "controllo del 2026-11-28: il tasto «Esc» ha un filo da 1 px e margini 2/4/1/4 px; il prototipo nessun filo e margini 3/5/2/5 px",
-  },
-  {
-    id: "foglio.corpo",
-    proprieta: ["padding"],
-    perche: "controllo del 2026-11-28: il corpo della scheda del foglio non ha margini interni; il prototipo 22/14/14/30 px attorno alla griglia",
-  },
-  {
-    id: "foglio.numero-riga",
-    proprieta: ["width"],
-    perche: "controllo del 2026-11-28: la colonna dei numeri di riga è larga 52 px invece di 16",
-  },
-  {
-    id: "foglio.cella",
-    proprieta: ["height", "border-bottom-color", "border-right-color", "background"],
-    perche: "controllo del 2026-11-28: le celle del foglio sono alte 28 px invece di 34, coi fili più scuri (rgba(23, 34, 27, 0.3) invece di 0.16) e il fondo del foglio invece di trasparenti",
-  },
   {
     id: "diagramma.stile",
     proprieta: ["font"],

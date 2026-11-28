@@ -186,5 +186,71 @@
     "proprieta": "margin",
     "motivo": "I 6 px sotto il titolo sono lo spazio fra le parti della scheda (gap della colonna .link-card), non il margine del titolo: lo stesso spazio separa il corpo dai gesti, che il prototipo non ha.",
     "riferimento": "apps/client/src/theme/scrittoio/skin/kit.css (.link-card)"
+  },
+  {
+    "pezzo": "tabella.cornice",
+    "proprieta": "padding",
+    "motivo": "Sotto la tabella l'app tiene 33,85 px d'aria per la barra «Aggiungi una riga», che il prototipo appoggia sotto la scatola senza riservarle posto (padding 0). La tabella dell'app è un widget a blocco di CodeMirror, che misura l'altezza del blocco dal suo bordo esterno: lo spazio della barra dev'essere padding dentro il blocco, perché un margine o una barra fuori dal blocco finirebbe sopra la riga del testo che segue.",
+    "riferimento": "apps/client/src/editors/text/profiles/markdown/table-widget.ts (il widget a blocco della tabella); @codemirror/view, BlockWrapper e la misura dei widget"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "border-radius",
+    "motivo": "Il prototipo chiude le celle in una scatola a parte (.gr-box, angoli da 8), con lettere e numeri fuori. Nell'app lettere, numeri e celle sono una sola tabella ARIA (role=grid) dentro .tb-grid, che scorre di lato: una scatola su .tb-grid prenderebbe anche lettere e numeri. Gli angoli li arrotondano le quattro celle d'angolo, col raggio del documento, come la tabella Markdown resa (skin/document-blocks.css).",
+    "riferimento": "apps/client/src/tabella/frame/frame.ts (una griglia sola per lettere, numeri e celle); apps/client/src/theme/scrittoio/skin/document-blocks.css (la tabella resa)"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "box-shadow",
+    "motivo": "Il filo attorno alla scatola del prototipo (inset 1 px --line-2) nell'app è il bordo esterno delle celle, dello stesso token tradotto (--doc-rule), per la stessa ragione degli angoli: .tb-grid contiene anche lettere e numeri, e un filo su di lei li chiuderebbe dentro.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/document-blocks.css (fili delle celle: fuori --doc-rule, dentro --doc-rule-soft)"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "background",
+    "motivo": "Il fondo del foglio sotto la scatola del prototipo nell'app è il fondo delle celle (il foglio, e il vassoio per la riga d'intestazione); .tb-grid resta trasparente perché sotto lettere e numeri, che stanno fuori dalla scatola anche nel prototipo, deve vedersi la pagina.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/document-blocks.css (fondo delle celle della tabella)"
+  },
+  {
+    "pezzo": "tabella.scelta-multipla",
+    "proprieta": "background",
+    "motivo": "Il velo di più celle scelte nel prototipo è --sel, un colore scritto a mano (0,13 di giorno, rgba(85, 198, 144, 0.17) di notte) che la tabella del piano non traduce. Fub usa il velo d'accento del tema, --accent-veil (0,12 di giorno, rgb(83 196 142 / 20%) di notte), lo stesso delle celle scelte di ogni altra tabella e del foglio, che la ricetta genera dall'accento.",
+    "riferimento": "PLAN.md, «Dal prototipo» (un token senza equivalente si confronta crudo; i colori si prendono dal tema); apps/client/src/theme/scrittoio/sheet-light.css (--accent-veil)"
+  },
+  {
+    "pezzo": "foglio.cella",
+    "proprieta": "height",
+    "motivo": "Le righe della scena sono alte 28 px perché Conti.xlsx dà a ogni riga la sua altezza, e Fub mostra il file com'è: il prototipo inventa i suoi dati e non ha altezze del file. Le righe senza altezza nel file sono alte 34 px come `.scard .gr td`, a riposo e con la scheda attiva (le misure di serie della nota, `--grid-row-height` letta dal motore).",
+    "riferimento": "apps/client/src/editors/grid/card.ts (SHEET_NOTE_ROW_HEIGHT e sheetStyle); apps/client/src/editors/grid/engine-parts.ts (readMeasures)"
+  },
+  {
+    "pezzo": "foglio.cella",
+    "proprieta": "background",
+    "motivo": "Le celle del motore del foglio hanno il fondo pieno del foglio (`--doc-bg`, lo stesso colore di `--sheet` dietro le celle trasparenti del prototipo): coprono le celle che scorrono sotto le righe e le colonne bloccate. Il colore che si vede è quello del prototipo; cambia solo che è sulla cella e non dietro.",
+    "riferimento": "apps/client/src/theme/scrittoio/structure/grid.css (il fondo opaco delle celle, col suo commento)"
+  },
+  {
+    "pezzo": "foglio.numero-riga",
+    "proprieta": "width",
+    "motivo": "Il prototipo mette il numero in uno `span` largo 16 px dentro il margine sinistro di 30 px del corpo. Nel motore del foglio la colonna dei numeri è una sola cella che copre tutto il margine (30 px, misura di serie della nota): il numero sta negli stessi 16 px, a 4 px dalle celle, con i margini interni 0/4/0/10, e si sceglie la riga cliccando in tutto il margine.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/live-cards.css (`.canvas-card-sheet .grid-row-header`); apps/client/src/editors/grid/card.ts (SHEET_NOTE_ROW_HEADER)"
+  },
+  {
+    "pezzo": "foglio.cella-testo",
+    "proprieta": "padding-left",
+    "motivo": "Il testo di una cella è contenuto con l'aspetto del file: i margini interni (0,3/0,45 rem) e l'interlinea (1,3) della griglia valgono uguali nel foglio aperto e nella nota, così la stessa cartella si legge allo stesso modo. La pelle non può darle i 12 px di lato e l'interlinea 1,4 di `.scard .gr td`: il cancello delle pelli accetta `.grid-cell` solo sotto `.look-tema`, e una cella di Fub porta la formattazione del file (allineamento, colori, altezza della riga), non un ruolo del prototipo. Carattere, corpo e colore coincidono.",
+    "riferimento": "apps/client/src/ui/sanitize-css.ts (contenuto con l'aspetto del file); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell`)"
+  },
+  {
+    "pezzo": "foglio.cella-testo",
+    "proprieta": "padding-right",
+    "motivo": "Il testo di una cella è contenuto con l'aspetto del file: i margini interni (0,3/0,45 rem) e l'interlinea (1,3) della griglia valgono uguali nel foglio aperto e nella nota, così la stessa cartella si legge allo stesso modo. La pelle non può darle i 12 px di lato e l'interlinea 1,4 di `.scard .gr td`: il cancello delle pelli accetta `.grid-cell` solo sotto `.look-tema`, e una cella di Fub porta la formattazione del file (allineamento, colori, altezza della riga), non un ruolo del prototipo. Carattere, corpo e colore coincidono.",
+    "riferimento": "apps/client/src/ui/sanitize-css.ts (contenuto con l'aspetto del file); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell`)"
+  },
+  {
+    "pezzo": "foglio.cella-testo",
+    "proprieta": "line-height",
+    "motivo": "Il testo di una cella è contenuto con l'aspetto del file: i margini interni (0,3/0,45 rem) e l'interlinea (1,3) della griglia valgono uguali nel foglio aperto e nella nota, così la stessa cartella si legge allo stesso modo. La pelle non può darle i 12 px di lato e l'interlinea 1,4 di `.scard .gr td`: il cancello delle pelli accetta `.grid-cell` solo sotto `.look-tema`, e una cella di Fub porta la formattazione del file (allineamento, colori, altezza della riga), non un ruolo del prototipo. Carattere, corpo e colore coincidono.",
+    "riferimento": "apps/client/src/ui/sanitize-css.ts (contenuto con l'aspetto del file); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell`)"
   }
 ]

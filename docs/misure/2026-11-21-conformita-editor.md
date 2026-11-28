@@ -140,12 +140,6 @@ Le differenze più visibili:
   accanto al disegno (mono da 12, Fatto in una barra alta 32); la
   didascalia è in Newsreader da 12 invece che in Hanken Grotesk da 13; la
   crocetta dell'ingrandito non è nell'angolo.
-- **tabella**: niente scatola attorno (angoli da 8 e filo interno nel
-  prototipo); il campo della cella in modifica sta nella cella invece di
-  stendersi sopra con angoli da 6; il numero di riga e la lettera di colonna
-  al passaggio non prendono il velo del prototipo.
-- **foglio nella nota**: celle alte 28 px invece di 34, colonna dei numeri
-  larga 52 invece di 16, corpo senza margini (22/14/14/30 nel prototipo).
 - **commenti**: discussione, autore, testo e campo a 12 px invece di 13;
   segno del commento con un velo diverso; a 700 px l'app porta la bolla nel
   testo (34 × 20 px) invece che al margine (41,5 × 26).
@@ -153,6 +147,22 @@ Le differenze più visibili:
   arrotondati anche a destra.
 - **data**: riquadro con angoli da 10 invece di 14, fondo bianco invece del
   foglio, scelte rapide e passaggi coi fondi pieni dell'app invece dei veli.
+
+Tabella e foglio nella nota sono poi stati portati al prototipo e le loro
+voci sono uscite da `DA_COPRIRE`: angoli e filo sulle celle, campo sopra la
+cella, veli al passaggio e taglio a tratteggio (`tabella.taglio`) nella
+tabella; corpo 22/14/14/30, intestazioni 30 × 22, righe alte 34 e testata
+con «Esc» nel foglio, il cui motore legge le misure dal contenitore
+(`readMeasures`, `editors/grid/engine-parts.ts`). Il numero di riga non
+prendeva il passaggio perché le maniglie del blocco gli stavano sopra: ora
+stanno a sinistra dei numeri (`blocks/handles.ts`). Restano eccezioni col
+motivo: nella tabella la scatola a parte, l'aria della barra «Aggiungi una
+riga» e il velo di più celle; nel foglio la riga alta 28 che il file fissa,
+il fondo pieno delle celle, la colonna dei numeri da 30 e il testo della
+cella, coi margini e l'interlinea del file (la pelle non può dare stile a
+`.grid-cell` fuori da `.look-tema`). Intestazioni, totali, formule ed errori
+del prototipo restano pezzi interi: Fub mostra la formattazione del file e
+non dà ruoli alle celle.
 
 Le differenze solo di giorno (grigi 87/98/91 contro 91/102/95) sono voci con
 `stati`: `DA_COPRIRE` accetta ora `stati` come le eccezioni, perché una
@@ -293,7 +303,7 @@ Pezzi del prototipo senza una voce nella mappa, e perché:
 | esporta PDF | 24 | varianti dei pannelli che nessuna vista apre; la pagina stampata entra il 2026-11-28 (12 pezzi), ma 6 tipi di blocco la nota della scena non li ha |
 | blocchi Live | 33 | entrano il 2026-11-28 testo, compiti, richiamo, collegamento, ripiegabile, immagine, trasclusione e maniglie (17 pezzi); restano la scheda di una nota, la scadenza lontana, la persona in riga e il corpo del ripiegabile, senza scena, e citazione, elenco e codice, che il prototipo non mostra |
 | cornice di contesto | 42 | binario, cassetto e schede di Scrittoio 2: cornice d'altro piano, non dell'editor |
-| tabelle e fogli | 7 | dal 2026-11-28 solo pezzi interi in `DA_COPRIRE`: fantasma e anteprima del riempimento (si vedono solo a metà gesto); intestazioni, numeri, totali, formule ed errori del foglio nella nota (l'app li disegna nella tela) |
+| tabelle e fogli | 7 | dal 2026-11-28 solo pezzi interi in `DA_COPRIRE`: fantasma e anteprima del riempimento (si vedono solo a metà gesto); intestazioni, numeri, totali, formule ed errori del foglio nella nota (Fub mostra la formattazione del file e non dà ruoli alle celle) |
 | diagramma | 6 | dal 2026-11-28 solo pezzi interi: il riquadro del sorgente accanto al disegno (l'app non l'ha) e nodi, rombi, pillole, frecce, etichette (l'app mostra il diagramma come immagine) |
 | commenti | 0 | coperti dal 2026-11-28 |
 | menu e finestre | 4 | dal 2026-11-28 solo pezzi interi: azione e codice dell'avviso (l'app non li ha), scheda e titolo dell'anteprima di un collegamento (nessuna scena la apre) |
