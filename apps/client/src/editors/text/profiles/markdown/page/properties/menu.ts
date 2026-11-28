@@ -38,8 +38,7 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
       openRenameDialog(entry, anchor, host, life);
     } },
     ...(host.setType ? [{ id: "type", label: liveStrings.t("page.properties.type"), icon: rowIcon(kind), hint: typeName(type), role: "menuitem" as const, run: () => {
-      handle.setItems(types());
-      handle.setActive(`type-${type}`);
+      show("types", `type-${type}`);
     } }] : []),
     // Con quattro voci o meno sono tutte in evidenza: niente da spostare.
     ...(featured === null ? [] : [{ id: "feature", label: liveStrings.t(featured ? "page.properties.unfeature" : "page.properties.feature"), icon: "fmt-star", role: "menuitem" as const, run: () => {
@@ -55,8 +54,7 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
   ];
   const types = (): MenuItem[] => [
     { id: "back", label: `‹ ${liveStrings.t("page.properties.type.title", { key: entry.key })}`, role: "menuitem", run: () => {
-      handle.setItems(main());
-      handle.setActive("type");
+      show("main", "type");
     } },
     ...MENU_TYPES.map((name): MenuItem => ({
       id: `type-${name}`,
@@ -117,6 +115,31 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     onActivate: (item) => item.run?.(),
     focus: "roving",
     lifetime: own,
+  });
+  /// Passa dal menu al sottomenu «Tipo» e ritorno, come `openMenu` nel
+  /// prototipo. La riga che aveva il fuoco se ne va con le voci di prima:
+  /// il fuoco va sulla riga nuova, se no cadrebbe sul corpo della nota.
+  let level: "main" | "types" = "main";
+  const show = (next: "main" | "types", wanted: string): void => {
+    level = next;
+    handle.setItems(next === "main" ? main() : types());
+    // Un tipo letto dal valore (Persone) non sta fra le voci: si parte da
+    // «‹ Tipo di…».
+    const active = handle.element(wanted) ? wanted : next === "main" ? "rename" : "back";
+    handle.setActive(active);
+    handle.element(active)?.focus();
+  };
+  // Freccia destra su «Tipo» apre il sottomenu; freccia sinistra (o
+  // Backspace) nel sottomenu torna al menu, sulla voce «Tipo».
+  own.listen(list, "keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (level === "types" && (event.key === "ArrowLeft" || event.key === "Backspace")) {
+      event.preventDefault();
+      show("main", "type");
+    } else if (level === "main" && event.key === "ArrowRight" && handle.active()?.id === "type") {
+      event.preventDefault();
+      show("types", `type-${type}`);
+    }
   });
   handle.setActive("rename");
   host.editing(true);

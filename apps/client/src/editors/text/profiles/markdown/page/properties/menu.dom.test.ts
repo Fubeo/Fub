@@ -112,6 +112,29 @@ describe("il menu della proprietà", () => {
     expect(text(view)).toBe(NOTE);
   });
 
+  it("da tastiera il fuoco resta nel menu: Invio e → aprono «Tipo», ← e Backspace tornano su «Tipo»", () => {
+    const { view } = mount(NOTE, { setPropertyType: async () => null });
+    keyButton(view, "luogo").click();
+    const type = item("Tipo");
+    type.focus();
+    press(type, "Enter");
+    const back = item("Tipo di «luogo»");
+    expect(back).toBeDefined();
+    expect(menu().contains(document.activeElement)).toBe(true);
+    press(document.activeElement!, "ArrowLeft");
+    expect(item("Tipo di «luogo»")).toBeUndefined();
+    expect(document.activeElement).toBe(item("Tipo"));
+    press(document.activeElement!, "ArrowRight");
+    expect(item("Tipo di «luogo»")).toBeDefined();
+    expect(menu().contains(document.activeElement)).toBe(true);
+    press(document.activeElement!, "Backspace");
+    expect(document.activeElement).toBe(item("Tipo"));
+    // → su un'altra voce non apre niente.
+    item("Rinomina").focus();
+    press(document.activeElement!, "ArrowRight");
+    expect(item("Tipo di «luogo»")).toBeUndefined();
+  });
+
   it("un registro che rifiuta con un errore tipizzato lo dice con la specie, mai «[object Object]»", async () => {
     const { view, notices } = mount(NOTE, {
       setPropertyType: async () => {
