@@ -381,6 +381,18 @@ l'icona del richiamo dell'app non è un elemento. Nei fogli stretti i
 gruppi nascosti della barra non hanno stili da leggere, e la sbirciata
 non ha una scena.
 
+### I blocchi Live corretti
+
+Le 14 differenze dei blocchi Live sono state corrette nell'app spostando
+il CSS del prototipo nella pelle; le loro voci sono uscite da
+`DA_COPRIRE`. L'interlinea di lettura predefinita è passata a 1,62.
+L'icona del richiamo ora è il `::before` del richiamo, ed è un pezzo
+della mappa. Restano due eccezioni in `eccezioni-editor.json`: il
+richiamo è una griglia, non una riga flessibile, perché il markup del
+renderer mette titolo e testo fratelli dell'icona. Restano voci intere
+la scheda di una nota, la scadenza lontana, la persona in riga e il
+corpo del ripiegabile: il loro CSS è spostato, ma nessuna scena li mostra.
+
 ### Come si applica `embed.css`
 
 Le regole dei fogli stretti non sono nel prototipo: le aggiunge il
@@ -410,7 +422,7 @@ Pezzi del prototipo senza una voce nella mappa, e perché:
 | Area | Non coperti | Perché |
 |---|---|---|
 | esporta PDF | 24 | varianti dei pannelli che nessuna vista apre; la pagina stampata entra il 2026-11-28 (12 pezzi), ma 6 tipi di blocco la nota della scena non li ha |
-| blocchi Live | 33 | entrano il 2026-11-28 testo, compiti, richiamo, collegamento, ripiegabile, immagine, trasclusione e maniglie (17 pezzi); restano la scheda di una nota, la scadenza lontana, la persona in riga, il corpo del ripiegabile e l'icona del richiamo, senza scena o senza elemento, e citazione, elenco e codice, che il prototipo non mostra |
+| blocchi Live | 33 | entrano il 2026-11-28 testo, compiti, richiamo, collegamento, ripiegabile, immagine, trasclusione e maniglie (17 pezzi); restano la scheda di una nota, la scadenza lontana, la persona in riga e il corpo del ripiegabile, senza scena, e citazione, elenco e codice, che il prototipo non mostra |
 | cornice di contesto | 42 | binario, cassetto e schede di Scrittoio 2: cornice d'altro piano, non dell'editor |
 | tabelle e fogli | 31 | menu della griglia, tratteggio del taglio, scelte: nessuna vista |
 | diagramma | 21 | il pannello del diagramma: nessuna vista dai due lati |
