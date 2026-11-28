@@ -120,6 +120,17 @@ describe("una formula in riga", () => {
     expect(view.state.doc.toString()).toBe("x $z$ y");
   });
 
+  it("il clic su una formula chiusa la apre col cursore in fondo (F1)", async () => {
+    const view = mount("x $v=s$ y", 0);
+    view.focus();
+    const formula = document.querySelector<HTMLElement>(".cm-fub-math")!;
+    // Il clic cade sulla prima lettera: il cursore va comunque in fondo.
+    formula.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientX: 1, clientY: 1 }));
+    await vi.waitFor(() => expect(document.querySelector(".cm-fub-mx-surface")?.getAttribute("data-state")).toBe("ready"));
+    type(["t"]);
+    expect(view.state.doc.toString()).toBe("x $v=st$ y");
+  });
+
   it("un comando scritto per nome entra quando è finito, coi suoi spazi vuoti", async () => {
     const view = mount("x $a$ y", 2);
     view.focus();

@@ -8,7 +8,7 @@ import { TUTTI, passo } from "./comuni.mjs";
 
 /// Il prototipo al passo della tabella, col fuoco sulla griglia: i tasti del
 /// foglio li ascolta `#tb-grid` (riga 2330 del prototipo).
-async function tabellaConFuoco(page) {
+export async function tabellaConFuoco(page) {
   await passo(page, "La tabella, coi gesti del foglio");
   await page.waitForSelector("#win #tb-grid .tg-sel .tg-fill");
   await page.focus("#win #tb-grid");
@@ -19,7 +19,7 @@ async function tabellaConFuoco(page) {
 /// lo scorrimento della pagina dura di più e chiude il menu appena aperto
 /// (ogni `.pop` si chiude allo scorrere): si aspetta che il disegno stia fermo
 /// e si ripete il passo, che allora non scorre più.
-async function menuDiagramma(page) {
+export async function menuDiagramma(page) {
   await passo(page, "Il diagramma, solo il disegno");
   await page.waitForFunction(
     () =>
@@ -272,4 +272,198 @@ export const VISTE_AREE = {
       },
     },
   },
+  /// Lo Stato nella tabella della Base (`[data-cyc]`): il prototipo al passo
+  /// «La Base si costruisce a vista», l'app dalla tabella di `Opere.base` col
+  /// registro dei tipi (lo Stato è dichiarato, la cella è la pastiglia).
+  "base-stato": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La Base si costruisce a vista");
+        await page.waitForSelector("#win #base .opt.st[data-cyc]");
+      },
+    },
+    app: { scena: "base-stato-tabella" },
+  },
+  /// Il riempimento a metà gesto: la maniglia presa e portata sulla cella
+  /// accanto, senza lasciarla. Il prototipo, che al passo sceglie tre celle
+  /// in colonna, la porta a destra dell'ultima (riempie in orizzontale, riga
+  /// 3647); l'app, che parte da una cella, sotto. Il tasto resta giù mentre
+  /// il banco legge.
+  "tabella-riempimento": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await tabellaConFuoco(page);
+        await manigliaSu(page, "#win #tb-grid .tg-sel .tg-fill", () => {
+          const scelte = [...document.querySelectorAll("#win #tb-grid td.sel")];
+          const ultima = scelte[scelte.length - 1];
+          return `#win #tb-grid td[data-r="${ultima.dataset.r}"][data-c="${+ultima.dataset.c + 1}"]`;
+        });
+        await page.waitForSelector("#win #tb-grid td.fillp");
+      },
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: async (page) => {
+        await manigliaSu(page, ".tb-grid .tb-fill", () => {
+          const attiva = document.querySelector(".tb-grid .tb-cell.is-active");
+          return `.tb-grid .tb-cell[data-row="${+attiva.dataset.row + 1}"][data-col="${attiva.dataset.col}"]`;
+        });
+        await page.waitForSelector(".tb-grid .tb-cell.is-fill");
+      },
+    },
+  },
+  /// Le celle di una riga tolta, ferme al primo istante del loro svanire
+  /// (`.tg-ghost`, riga 3580 del prototipo; `tabella/frame/motion.ts`
+  /// nell'app). Serve il moto pieno: col ridotto nessuno dei due lati crea il
+  /// fantasma. Ctrl+«−» toglie le righe scelte dai due lati; il prototipo
+  /// ferma le sue corse WAAPI a tempo zero, l'app il suo moto con l'orologio
+  /// manuale (`createManualDriver`), che non avanza.
+  "tabella-cella-tolta": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.click('[data-set="motion"][data-v="pieno"]');
+        await tabellaConFuoco(page);
+        await page.keyboard.press("Control+-");
+        await page.waitForSelector("#win .tg-ghost");
+        await page.evaluate(() => {
+          for (const corsa of document.getAnimations()) {
+            if (!corsa.effect?.target?.classList?.contains("tg-ghost")) continue;
+            corsa.pause();
+            corsa.currentTime = 0;
+          }
+        });
+      },
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: async (page) => {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.evaluate(async () => {
+          const moto = await import("/src/moto/index.ts");
+          moto.setMotionDriver(moto.createManualDriver());
+        });
+        // La scena lascia il fuoco sulla griglia; lo si rimette, perché il
+        // cambio del moto passa per gli ascoltatori della pagina.
+        await page.focus(".tb-grid");
+        await page.waitForSelector(".tb-grid:focus-within .tb-cell.is-active");
+        await page.keyboard.press("Control+Minus");
+        await page.waitForSelector(".tb-frame > .tb-cell[inert]");
+      },
+    },
+  },
+  /// Lo Stato di una proprietà aperto (`propEditor`, la `.m` con le
+  /// pastiglie): il prototipo al passo «Ogni proprietà col suo editor», che
+  /// apre l'editor dello Stato; l'app dalla scena dello Stato.
+  "proprieta-stato": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Ogni proprietà col suo editor");
+        await page.waitForSelector("#win .pop .m .opt");
+      },
+    },
+    app: { scena: "opzioni-02-stato" },
+  },
+  /// Il menu di una proprietà, dal suo nome: il prototipo a riposo, col clic
+  /// sul nome «Stato»; l'app dalla scena del menu.
+  "proprieta-menu": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.click('#win [data-pk="stato"]');
+        await page.waitForSelector("#win .pop .m .m-i");
+      },
+    },
+    app: { scena: "proprieta-06-menu" },
+  },
+  /// L'avviso con del codice: il prototipo dopo il clic sulla prima etichetta
+  /// della testata («Cerca `tag:…` nel vault», riga 4360); l'app con la sua
+  /// `notify()` e un pezzo di codice tipizzato (`NoticePart`), la stessa frase.
+  "avviso-codice": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.click("#win [data-tag] >> nth=0");
+        await page.waitForSelector("#win #toast:not([hidden]) code");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "startup",
+      prepara: async (page) => {
+        await page.evaluate(async () => {
+          const { notify, noticeCode } = await import("/src/ui/notify.ts");
+          notify(["Cerca ", noticeCode("tag:mostra"), " nel vault, col pannello delle etichette."]);
+        });
+        await page.waitForSelector("#toasts .toast .toast-text code");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
+  /// La sbirciata di una nota con un'icona: il prototipo come nella vista
+  /// `sbirciata` (la sua nota ha sempre l'icona); l'app dalla nota della Live
+  /// con l'icona (`?live=pagina`), aperta nella sbirciata dal lanciatore con
+  /// Alt Invio.
+  "sbirciata-icona": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La sbirciata");
+        await page.waitForSelector("#win #peek:not([hidden]) .peek-b .pi");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "scrittura-a-riposo",
+      prepara: async (page) => {
+        await page.click("#pill");
+        await page.waitForSelector(".launcher-input:focus");
+        await page.fill(".launcher-input", "Live");
+        await page.waitForSelector('.launcher-row:has-text("Live")');
+        await page.keyboard.press("Alt+Enter");
+        await page.waitForSelector(".note-peek .note-peek-body .cm-fub-page-icon");
+      },
+    },
+  },
+  /// Il pannello dell'icona della pagina (`iconPicker`, righe 2842–2852): il
+  /// prototipo al passo «A riposo» col clic sull'icona; l'app dalla scena
+  /// della testata, col clic sull'icona della nota. Tutti e due si aprono
+  /// sulla scheda Figure, col fuoco nella ricerca.
+  icona: {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.click("#win #picon");
+        await page.waitForSelector("#win .pop .ip .ip-g button");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "testata-01-scrittura",
+      prepara: async (page) => {
+        await page.click(".pane.focus .cm-fub-page-icon");
+        await page.waitForSelector(".cm-fub-icon-popover .cm-fub-icon-grid > button");
+        await page.waitForSelector(".cm-fub-icon-popover input:focus");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
 };
+
+/// Prende la maniglia del riempimento (`maniglia`) e la porta al centro della
+/// cella che `bersaglio` sceglie nella pagina, senza lasciare il tasto.
+async function manigliaSu(page, maniglia, bersaglio) {
+  await page.evaluate((m) => document.querySelector(m).scrollIntoView({ block: "center", inline: "center" }), maniglia);
+  await page.waitForTimeout(300);
+  const presa = await page.locator(maniglia).boundingBox();
+  const cella = await page.locator(await page.evaluate(bersaglio)).boundingBox();
+  await page.mouse.move(presa.x + presa.width / 2, presa.y + presa.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(cella.x + cella.width / 2, cella.y + cella.height / 2, { steps: 6 });
+}

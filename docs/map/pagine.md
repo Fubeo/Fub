@@ -92,6 +92,7 @@
 - Come si usa un PDF, un foglio, un documento o un disegno dentro una nota? → [product/live-cards.md](../product/live-cards.md)
 - Quante schede vive regge una nota, quanto pesano e che cosa ne vede Obsidian? → [product/live-cards-measures.md](../product/live-cards-measures.md)
 - Come funzionano tasto destro, mini-barra e comando «/»? → [product/editor-menus.md](../product/editor-menus.md)
+- Quali voci hanno i menu dell'albero, delle schede, del riquadro e il menu «Nuovo»? → [product/tree-and-tab-menus.md](../product/tree-and-tab-menus.md)
 - Che cosa mostra la barra di formato e come si sceglie la sua forma? → [product/editor-toolbar.md](../product/editor-toolbar.md)
 - Come lavora il correttore mentre si scrive? → [product/proofing.md](../product/proofing.md)
 - Come si scrivono i documenti di Word nel vault? → [product/word-documents.md](../product/word-documents.md)

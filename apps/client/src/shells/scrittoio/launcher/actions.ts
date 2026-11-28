@@ -17,6 +17,7 @@ import { searchFor } from "../../../state/search-port";
 import { state } from "../../../state/store";
 import { createNote } from "../../../state/vault";
 import { notesByName } from "../../../host/query";
+import { pickMoveFolders } from "../../../panels/explorer-rows";
 import { t } from "../../../i18n/strings";
 import { childName, pageName } from "../../../rules/mirrored";
 import { allCommands, displayBinding } from "../../../ui/commands";
@@ -148,8 +149,10 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
 }
 
 /// Le azioni di una nota (Tab): aprire qui o a lato, sbirciarla (soltanto una
-/// nota: un altro file non ha sbirciata), rinominare o spostare, copiare il
-/// link, appuntare.
+/// nota: un altro file non ha sbirciata), rinominarla, spostarla in una
+/// cartella, copiare il link, appuntarla. Rinomina e Sposta sono due voci, come
+/// nel prototipo (riga 4182): il nome si cambia col modulo del comando, la
+/// cartella si sceglie dall'elenco delle cartelle, come nel menu dell'albero.
 export function actionRows(doc: string): Row[] {
   const pinned = state.meta.pinned.includes(doc);
   const rename = allCommands().find((entry) => entry.id === RENAME_COMMAND)?.binding ?? null;
@@ -166,6 +169,7 @@ export function actionRows(doc: string): Row[] {
     row("split", t("launcher.action.split"), withEnter("Mod-Enter")),
     ...(isNoteDoc(doc) ? [row("peek", t("launcher.action.peek"), withEnter("Alt-Enter"))] : []),
     row("rename", t("launcher.action.rename"), rename === null ? null : displayBinding(rename)),
+    row("move", t("launcher.action.move"), null),
     row("copy-link", t("launcher.action.copy_link"), null),
     row("pin", pinned ? t("launcher.action.unpin") : t("launcher.action.pin"), null),
   ];
@@ -192,6 +196,11 @@ export async function runAction(action: ActionId, doc: string): Promise<void> {
       startCommand(entry, paletteHost, { doc });
       return;
     }
+    case "move":
+      // Lo stesso selettore di «Sposta in…» dell'albero: le cartelle del
+      // vault, la radice, e lo stesso spostamento.
+      await pickMoveFolders([doc]);
+      return;
     case "copy-link":
       await copyNoteLinks([doc]);
       return;

@@ -7,7 +7,8 @@
 // Soltanto `transform` e `opacity`, con `moto`: le posizioni si leggono una
 // volta prima del cambio e una dopo, dall'impaginazione (`offsetLeft`,
 // `offsetTop`), che le corse in volo non spostano. Oltre `STILL_CELLS` celle,
-// e col moto ridotto, niente moto.
+// e col moto ridotto, niente moto; la selezione invece scivola a ogni misura
+// (il prototipo, `paint`), fuorché col moto ridotto.
 
 import { animate, motionLevel, prepareExit, type Ghost } from "../../moto";
 
@@ -16,8 +17,14 @@ export const SELECT_MS = 120;
 export const SELECT_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 /// Oltre queste celle la tabella non si muove: il costo crescerebbe con lei.
 export const STILL_CELLS = 600;
-/// Righe e colonne che si fanno spazio, e quelle nuove che entrano (ms).
+/// Righe e colonne che si fanno spazio (ms), con le loro lettere e i numeri.
 export const ROWS_MS = 260;
+/// Le celle nuove che entrano, e le lettere e i numeri nuovi (ms): il
+/// prototipo, `anim()`, riga 3575.
+export const ENTER_MS = 240;
+/// L'opacità da cui parte l'immagine di una cella tolta (il prototipo,
+/// `.tg-ghost`, riga 3580).
+const GHOST_OPACITY = 0.9;
 /// Le celle tolte che svaniscono (ms).
 export const REMOVE_MS = 170;
 /// Un valore nuovo che compare (ms), e il passo della cascata (ms).
@@ -121,6 +128,18 @@ export function motionAllowed(cells: number): boolean {
   return cells <= STILL_CELLS && motionLevel() !== "reduced";
 }
 
+/// Se i riquadri della selezione scivolano: a ogni grandezza della tabella,
+/// perché sono tre riquadri e non le sue celle; mai col moto ridotto.
+export function selectionMoves(): boolean {
+  return motionLevel() !== "reduced";
+}
+
+/// Le lettere delle colonne e i numeri delle righe della cornice.
+export interface ChangeHeads {
+  readonly letters: readonly HTMLElement[];
+  readonly rows: readonly HTMLElement[];
+}
+
 /// Ciò che si legge prima del cambio, per animarlo dopo.
 export interface ChangeSnapshot {
   readonly map: ChangeMap;
@@ -154,12 +173,15 @@ export function snapshotChange(
 /// Dopo il cambio: chi c'era scivola dal suo posto di prima, chi è nuovo
 /// entra (una riga da sopra, una colonna da sinistra), chi è tolto svanisce,
 /// i valori cambiati compaiono a cascata. `layer` accoglie le celle tolte.
+/// Le lettere e i numeri seguono la loro colonna e la loro riga: scivolano con
+/// lei, e quelli nuovi compaiono senza spostarsi (il prototipo, `!isTd`).
 export function playChange(
   snapshot: ChangeSnapshot,
   grid: HTMLElement,
   cells: readonly (readonly HTMLElement[])[],
   texts: readonly (readonly string[])[],
   layer: HTMLElement,
+  heads: ChangeHeads = { letters: [], rows: [] },
 ): void {
   const { map } = snapshot;
   const rowTops = cells.map((row) => (row[0] ? offsetWithin(row[0], grid).top : 0));
@@ -171,7 +193,7 @@ export function playChange(
     if (oldRow < 0 || oldColumn < 0) {
       animate(cell, {
         from: { opacity: 0, ...(oldRow < 0 ? { y: -12 } : { x: -14 }) },
-        duration: ROWS_MS,
+        duration: ENTER_MS,
         easing: EASE,
       });
       return;
@@ -192,5 +214,20 @@ export function playChange(
       easing: EASE,
     });
   }));
-  for (const ghost of snapshot.ghosts) ghost.play({ to: { opacity: 0, scale: 0.96 }, duration: REMOVE_MS, easing: "ease-out", layer });
+  const head = (element: HTMLElement | undefined, old: number, shift: { x?: number; y?: number }) => {
+    if (!element) return;
+    if (old < 0) animate(element, { from: { opacity: 0 }, duration: ENTER_MS, easing: EASE });
+    else if (Math.abs(shift.x ?? 0) > 0.5 || Math.abs(shift.y ?? 0) > 0.5) animate(element, { from: shift, duration: ROWS_MS, easing: EASE });
+  };
+  heads.letters.forEach((letter, c) => {
+    const old = map.columns[c] ?? -1;
+    head(letter, old, { x: (snapshot.columnLefts[old] ?? 0) - (columnLefts[c] ?? 0) });
+  });
+  heads.rows.forEach((number, r) => {
+    const old = map.rows[r] ?? -1;
+    head(number, old, { y: (snapshot.rowTops[old] ?? 0) - (rowTops[r] ?? 0) });
+  });
+  for (const ghost of snapshot.ghosts) {
+    ghost.play({ from: { opacity: GHOST_OPACITY }, to: { opacity: 0, scale: 0.96 }, duration: REMOVE_MS, easing: "ease-out", layer });
+  }
 }

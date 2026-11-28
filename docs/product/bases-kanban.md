@@ -31,6 +31,10 @@ tranne le date. Sceglierne una scrive `group` (`{ key: … }`) con
 `base.view.set`, come lo scriverebbe la mano. Le corsie vuote aggiunte dalla
 bacheca erano della proprietà di prima e non restano.
 
+Trascinando una scheda, la corsia sotto il puntatore prende un bordo
+d'accento in 120 ms (`laneDropTarget` in `editors/base/lane-drop.ts`), e lo
+perde quando il puntatore esce o la scheda si posa.
+
 Una bacheca il cui file non dice `group` lo scrive al posto delle corsie e
 offre la stessa scelta. In sola lettura e in una Base dentro una nota il menu
 mostra la proprietà ma è spento. La data del calendario si cambia allo stesso

@@ -5,6 +5,7 @@
 // quando la selezione ne contiene un numero intero di copie.
 
 import { parseTsv, tsvRows } from "../editors/core/tsv";
+import { plural } from "../i18n/strings";
 import type { Range } from "./navigation";
 
 /// L'attributo che segna una tabella HTML scritta da Fub: incollandola si
@@ -173,6 +174,24 @@ export function tellCutOnce(): boolean {
   if (cutTold) return false;
   cutTold = true;
   return true;
+}
+
+let copyTold = false;
+
+/// L'avviso della prima copia di celle della sessione, in qualunque tabella
+/// (il `said.cp` del prototipo): che cosa va negli appunti e dove si incolla.
+/// `null` dalla seconda volta in poi.
+export function tellCopyOnce(range: Range): string | null {
+  if (copyTold) return null;
+  copyTold = true;
+  const cells = (range.r1 - range.r0 + 1) * (range.c1 - range.c0 + 1);
+  return plural(cells, "table.copy.told.one", "table.copy.told.other");
+}
+
+/// Per le prove: ogni avviso «una volta» torna da dire.
+export function resetClipboardNotices(): void {
+  cutTold = false;
+  copyTold = false;
 }
 
 /// Dove va un taglio incollato in una tabella di `size`, se ci sta. Oltre il

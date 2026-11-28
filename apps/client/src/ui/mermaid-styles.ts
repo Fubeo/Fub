@@ -166,26 +166,48 @@ type Written = Omit<DiagramPalette, "ground" | "nodeHues" | "edge"> & { paper: s
 /// Lo spessore dei collegamenti in ogni stile (`.dg-e`: 1.4px).
 export const EDGE_STROKE = 1.4;
 
-/// Acquerello e Aurora alternano quattro tinte sui nodi; Armonia (come il
-/// prototipo), Blueprint e Inchiostro hanno un colore solo per i nodi, e il
-/// colore resta alle decisioni, ai capi e alle serie dei grafici.
+/// Ogni stile, come il prototipo (`[data-s="…"]`, PLAN-ui/editor.html righe
+/// 901–909), ha un colore per i nodi, uno per le decisioni e uno per i capi:
+/// nessuno alterna tinte sui nodi, e le serie restano ai grafici.
 const NODE_HUES: Record<DiagramStyleId, number> = {
   armonia: 0,
-  acquerello: 4,
-  aurora: 4,
+  acquerello: 0,
+  aurora: 0,
   blueprint: 0,
   inchiostro: 0,
 };
 
+/// Un velo di bianco su `paper`: i nodi e la griglia di Blueprint, che il
+/// prototipo scrive `rgba(255, 255, 255, a)` sopra la carta blu. Il disegno è
+/// un'immagine con la carta sotto: il colore composto è lo stesso.
+function veil(paper: string, alpha: number): string {
+  return mix("#ffffff", paper, alpha);
+}
+
+/// Il riempimento scurito (o schiarito) quanto basta perché la sua scritta si
+/// legga a 4,5:1: il prototipo scrive in bianco su tinte di Aurora che non ci
+/// arrivano (il verde acqua delle decisioni, 3,3:1). Il bordo resta la tinta.
+function legible(f: DiagramFill): DiagramFill {
+  if (contrast(f.text, f.fill) >= 4.5) return f;
+  const pole = luminance(f.text) > 0.18 ? "#000000" : "#ffffff";
+  for (let step = 1; step <= 20; step++) {
+    const next = mix(pole, f.fill, step / 20);
+    if (contrast(f.text, next) >= 4.5) return { ...f, fill: next };
+  }
+  return { ...f, fill: pole };
+}
+
 const ACQUERELLO: Record<DiagramLight, Written> = {
   light: {
     dark: false,
-    paper: "#fbf7ef",
+    paper: "#fbf5ea",
     ink: "#3a3632",
-    muted: "#6b645a",
-    line: "#8d8173",
+    muted: "#7a6a58",
+    line: "#b9a58f",
     accent: "#c4613f",
-    primary: fill("#fde4d6", "#e2a283", "#4a2a1c"),
+    primary: fill("#fde3cf", "#e6b48d", "#4a3f35"),
+    decision: fill("#dcecd9", "#9cc39a", "#33503a"),
+    terminal: fill("#e7dcf4", "#b9a3da", "#45366a"),
     secondary: fill("#deedde", "#8fb593", "#213d27"),
     tertiary: fill("#e9e3f6", "#a596cf", "#2e2650"),
     note: fill("#fcf0c8", "#d9b95c", "#4a3a10"),
@@ -202,12 +224,14 @@ const ACQUERELLO: Record<DiagramLight, Written> = {
   },
   dark: {
     dark: true,
-    paper: "#23201c",
+    paper: "#2a2621",
     ink: "#efe8dd",
-    muted: "#b5ab9c",
-    line: "#a39888",
+    muted: "#b9a996",
+    line: "#8d7b68",
     accent: "#f0936f",
-    primary: fill("#4a3328", "#c98c70", "#fbe9df"),
+    primary: fill("#59412f", "#8f6747", "#f3e7d7"),
+    decision: fill("#334b37", "#5f8a63", "#d9ecd6"),
+    terminal: fill("#463b5c", "#7e6aa6", "#e7ddf6"),
     secondary: fill("#2d3f30", "#86ad8b", "#e3f0e4"),
     tertiary: fill("#362f4b", "#a596cf", "#ece8f7"),
     note: fill("#453c20", "#c9ae5f", "#f7edd0"),
@@ -227,12 +251,14 @@ const ACQUERELLO: Record<DiagramLight, Written> = {
 const AURORA: Record<DiagramLight, Written> = {
   light: {
     dark: false,
-    paper: "#fcfbff",
+    paper: "#f4f2ff",
     ink: "#1f1a3d",
-    muted: "#57507a",
-    line: "#6a58c9",
+    muted: "#4d4788",
+    line: "#8079c2",
     accent: "#d6336c",
-    primary: fill("#ede8ff", "#7b5cf0", "#2c1a78"),
+    primary: fill("#5a4bd8", "#5a4bd8", "#ffffff"),
+    decision: fill("#0e9f9a", "#0e9f9a", "#ffffff"),
+    terminal: fill("#d1437c", "#d1437c", "#ffffff"),
     secondary: fill("#fde6f3", "#d6479a", "#6b0f45"),
     tertiary: fill("#d9f6f1", "#139d92", "#054840"),
     note: fill("#fff3d3", "#eca42a", "#573700"),
@@ -249,12 +275,14 @@ const AURORA: Record<DiagramLight, Written> = {
   },
   dark: {
     dark: true,
-    paper: "#15122c",
+    paper: "#141229",
     ink: "#f0ecff",
-    muted: "#b3abd9",
-    line: "#9d8cf7",
+    muted: "#c8c3f1",
+    line: "#8983c6",
     accent: "#ff6b9d",
-    primary: fill("#2a2163", "#8d6eff", "#f0ecff"),
+    primary: fill("#6c5cee", "#6c5cee", "#ffffff"),
+    decision: fill("#17b3ad", "#17b3ad", "#ffffff"),
+    terminal: fill("#e0558d", "#e0558d", "#ffffff"),
     secondary: fill("#3d1741", "#f062b8", "#fde7f5"),
     tertiary: fill("#0e3a3b", "#2dd4bf", "#dcfaf6"),
     note: fill("#3b2d0e", "#f5b93b", "#fff3d6"),
@@ -272,36 +300,44 @@ const AURORA: Record<DiagramLight, Written> = {
 };
 
 const BLUEPRINT: Record<DiagramLight, Written> = {
+  // Il prototipo tiene la carta blu anche di giorno (`[data-s="blueprint"]`,
+  // riga 906): le scritte e le serie sono quelle chiare della notte.
   light: {
-    dark: false,
-    paper: "#f4f8fd",
-    ink: "#15345e",
-    muted: "#4a6386",
-    line: "#2d5a94",
-    accent: "#d9642b",
-    primary: fill("#ffffff", "#2d5a94", "#15345e"),
-    secondary: fill("#e3eef9", "#4f86c2", "#15345e"),
-    tertiary: fill("#dff2f7", "#2b8fae", "#0d3a4a"),
-    note: fill("#fff6e8", "#d9924b", "#5a3310"),
-    cluster: fill("#eaf1fa", "#7fa3cc", "#15345e"),
+    dark: true,
+    paper: "#1f4f8f",
+    ink: "#f3f8ff",
+    // `--dg-lt` è `#dbe9ff`: sulla carta di giorno, più chiara, le attività
+    // fatte del Gantt (l'attenuato velato) non lascerebbero leggere la scritta.
+    muted: "#b3cdf2",
+    line: "#b3cdf2",
+    accent: "#ffb45e",
+    primary: fill(veil("#1f4f8f", 0.07), "#dbe9ff", "#f3f8ff"),
+    decision: fill(veil("#1f4f8f", 0.16), "#dbe9ff", "#f3f8ff"),
+    terminal: fill("#dbe9ff", "#dbe9ff", "#1b4379"),
+    secondary: fill("#1d4c84", "#79c7f2", "#eaf6ff"),
+    tertiary: fill("#17567a", "#5fd3f3", "#e3faff"),
+    note: fill("#4a3a1e", "#ffb45e", "#fff1dc"),
+    cluster: fill("#245592", "#6f9fd6", "#dcebff"),
     series: [
-      "#9fc0e6", "#8fd3e3", "#b8c7dc", "#a7d7cf", "#c3b8e6", "#f2c29b",
-      "#b0cde9", "#9ee0dc", "#cfd8e6", "#bfe3b8", "#e0c3e6", "#f0d59a",
+      "#2f63a8", "#1b7a99", "#4d6384", "#1f7a70", "#5b4fa0", "#a45a1e",
+      "#2a5f95", "#18806e", "#526b8c", "#3f7a3a", "#7a4f94", "#8a6a1a",
     ],
     font: "mono",
     radius: 3,
     stroke: 1.25,
     texture: "grid",
-    texture2: "#dfe8f4",
+    texture2: veil("#1f4f8f", 0.08),
   },
   dark: {
     dark: true,
-    paper: "#0f2e56",
+    paper: "#0f2a4d",
     ink: "#eaf3ff",
-    muted: "#a9c3e4",
-    line: "#9cc9ff",
+    muted: "#dbe9ff",
+    line: "#b3cdf2",
     accent: "#ffb45e",
-    primary: fill("#15396a", "#cfe3ff", "#eaf3ff"),
+    primary: fill(veil("#0f2a4d", 0.07), "#dbe9ff", "#f3f8ff"),
+    decision: fill(veil("#0f2a4d", 0.16), "#dbe9ff", "#f3f8ff"),
+    terminal: fill("#dbe9ff", "#dbe9ff", "#0f2a4d"),
     secondary: fill("#12436e", "#79c7f2", "#eaf6ff"),
     tertiary: fill("#0d4a5e", "#5fd3f3", "#e3faff"),
     note: fill("#4a3a1e", "#ffb45e", "#fff1dc"),
@@ -314,19 +350,21 @@ const BLUEPRINT: Record<DiagramLight, Written> = {
     radius: 3,
     stroke: 1.25,
     texture: "grid",
-    texture2: "#1b4274",
+    texture2: veil("#0f2a4d", 0.06),
   },
 };
 
 const INCHIOSTRO: Record<DiagramLight, Written> = {
   light: {
     dark: false,
-    paper: "#fbf8f1",
+    paper: "#fbf8ee",
     ink: "#1c1a17",
-    muted: "#5d5850",
-    line: "#3a3631",
+    muted: "#55524a",
+    line: "#2b2a27",
     accent: "#c2381f",
-    primary: fill("#fffdf8", "#2a2724", "#1c1a17"),
+    primary: fill("#fbf8ee", "#2b2a27", "#2b2a27"),
+    decision: fill("#fbf8ee", "#b3261e", "#b3261e"),
+    terminal: fill("#2b2a27", "#2b2a27", "#fbf8ee"),
     secondary: fill("#f2eee5", "#5d5850", "#1c1a17"),
     tertiary: fill("#fffdf8", "#c2381f", "#1c1a17"),
     note: fill("#f7f1e1", "#9b927f", "#2a2622"),
@@ -343,12 +381,14 @@ const INCHIOSTRO: Record<DiagramLight, Written> = {
   },
   dark: {
     dark: true,
-    paper: "#181715",
+    paper: "#1c1a16",
     ink: "#eee9df",
-    muted: "#b1aa9e",
-    line: "#d4cdc0",
+    muted: "#b8b2a2",
+    line: "#e9e3d3",
     accent: "#ff6a4d",
-    primary: fill("#1f1d1a", "#e6e0d5", "#eee9df"),
+    primary: fill("#1c1a16", "#e9e3d3", "#e9e3d3"),
+    decision: fill("#1c1a16", "#e8695f", "#e8695f"),
+    terminal: fill("#e9e3d3", "#e9e3d3", "#1c1a16"),
     secondary: fill("#2a2723", "#9d968a", "#eee9df"),
     tertiary: fill("#1f1d1a", "#ff6a4d", "#eee9df"),
     note: fill("#2b2720", "#8d8577", "#efe8da"),
@@ -510,6 +550,22 @@ function sharpened(p: DiagramPalette): DiagramPalette {
   };
 }
 
+/// La tavolozza di uno stile scritto a mano: i nodi, le decisioni e i capi
+/// leggibili, le linee visibili sulla carta (3:1; la linea dell'Acquerello del
+/// prototipo, `#b9a58f`, ci arriva scurita).
+function written(w: Written, nodeHues: number): DiagramPalette {
+  return {
+    ...w,
+    ground: w.paper,
+    line: readableOn(w.paper, [w.line], 3),
+    primary: legible(w.primary),
+    ...(w.decision ? { decision: legible(w.decision) } : {}),
+    ...(w.terminal ? { terminal: legible(w.terminal) } : {}),
+    nodeHues,
+    edge: EDGE_STROKE,
+  };
+}
+
 export function paletteFor(
   style: DiagramStyleId,
   light: DiagramLight,
@@ -518,7 +574,7 @@ export function paletteFor(
 ): DiagramPalette {
   const base: DiagramPalette = style === "armonia"
     ? armonia(light, read)
-    : { ...WRITTEN[style][light], ground: WRITTEN[style][light].paper, nodeHues: NODE_HUES[style], edge: EDGE_STROKE };
+    : written(WRITTEN[style][light], NODE_HUES[style]);
   return level === "high" ? sharpened(base) : base;
 }
 

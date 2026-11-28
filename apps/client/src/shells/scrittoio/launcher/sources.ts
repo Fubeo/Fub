@@ -56,10 +56,14 @@ const ENTRY_PAGE = 500;
 export const NOTE_COMMANDS: readonly string[] = ["note.export", "note.duplicate", "note.subpage"];
 /// Le sezioni del «/» che sono blocchi da inserire nella nota, nel loro ordine.
 const BLOCK_SECTIONS: readonly SlashSection[] = ["text", "lists", "blocks", "code", "media", "page"];
+/// Il blocco che apre l'elenco dei blocchi, come nel prototipo (`SL`, riga
+/// 3035): il testo semplice, col nome breve del «/» («Testo»), qualunque sia
+/// l'ordine in cui il registro dà i comandi.
+export const PARAGRAPH_BLOCK = "markdown.paragraph";
 
 /// Le azioni di una riga (Tab): qui, a lato, la sbirciata (una nota),
-/// rinomina, copia il link, appunta.
-export type ActionId = "open" | "split" | "peek" | "rename" | "copy-link" | "pin";
+/// rinomina, sposta in una cartella, copia il link, appunta.
+export type ActionId = "open" | "split" | "peek" | "rename" | "move" | "copy-link" | "pin";
 
 /// Perché una nota è in elenco: fra le recenti, per nome, o per il suo testo.
 /// Solo chi viene dal testo lascia una ricerca fra le recenti.
@@ -87,6 +91,10 @@ export interface Listing {
   /// Il nome della nota che si può creare: c'è solo quando la frase lo
   /// propone, e solo allora Maiusc-Invio crea.
   create?: string;
+  /// «Tutto» non ha trovato niente: sotto la frase il lanciatore dice che
+  /// cosa si può fare coi tasti (creare la nota, se `create` c'è, e cercare
+  /// fra i comandi), come il suggerimento del prototipo (riga 4209).
+  suggest?: true;
   /// Lo stesso elenco con ciò che arriva dopo (i file del vault ancora in
   /// lettura), o `null` se non cambia niente.
   more?: Promise<Listing | null>;
@@ -363,8 +371,8 @@ async function everything(text: string): Promise<Listing> {
     // Il testo che può essere un nome di nota si offre da creare: è l'unico
     // caso in cui Maiusc-Invio e «Crea la nota» creano.
     const name = searchedPath(written);
-    if (name === null) return nothing(t("launcher.note.all.none", { query: written }));
-    return { ...nothing(t("launcher.note.all.create", { query: written, name })), create: name };
+    const none = { ...nothing(t("launcher.note.all.none", { query: written })), suggest: true as const };
+    return name === null ? none : { ...none, create: name };
   };
   const answer = await finish(rows);
   if (reading === null) return answer;
@@ -421,14 +429,22 @@ function blocks(text: string): Listing {
   const entries = allCommands();
   const offered = slashCatalog(state.commandSpecs, (id) => id.startsWith("markdown.") && entries.some((each) => each.id === id))
     .listed.filter((each) => each.action && BLOCK_SECTIONS.includes(each.section))
-    .sort((left, right) => BLOCK_SECTIONS.indexOf(left.section) - BLOCK_SECTIONS.indexOf(right.section));
+    .sort((left, right) => blockRank(left) - blockRank(right));
   const found = offered.flatMap((each) => {
     const entry = entries.find((candidate) => candidate.id === each.id);
-    return entry ? [entry] : [];
+    if (!entry) return [];
+    // Il nome si cambia prima del filtro: «/testo» lo trova col nome che si vede.
+    return [entry.id === PARAGRAPH_BLOCK ? { ...entry, title: t("slash.tile.paragraph") } : entry];
   });
   const kept = filterCommands(found, text);
   if (kept.length === 0) return nothing(t("launcher.note.blocks.none", { query: text.trim() }));
   return capped(kept.map((entry) => ({ kind: "block", key: `b:${entry.id}`, entry })));
+}
+
+/// Il posto di un blocco: la sua sezione, e dentro la prima il testo in testa.
+/// L'ordinamento è stabile: gli altri restano nell'ordine del registro.
+function blockRank(entry: { id: string; section: SlashSection }): number {
+  return BLOCK_SECTIONS.indexOf(entry.section) * 2 + (entry.id === PARAGRAPH_BLOCK ? 0 : 1);
 }
 
 /// Ciò che si può fare qui, con il suo tasto: i comandi che hanno un accordo

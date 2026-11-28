@@ -59,7 +59,11 @@ il ripristino lo rimette dov'era, byte per byte.
 «Mostra la cartella degli allegati», dalla palette, apre nell'albero la
 cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati nelle note (i file portati sulla lavagna vanno dove dice
-`canvas.drop_folder`). Se la cartella non c'è ancora lo dice e non la crea: la crea il
+`canvas.drop_folder`). Nella nota un allegato che si incorpora (un'immagine,
+un PDF) va al cursore in un blocco suo, con una riga vuota fra lui e il testo
+prima e dopo; in una voce, una citazione o una tabella resta dove cade, e un
+allegato scritto come link resta nel testo (`insertReferencesAtCursor`).
+Se la cartella non c'è ancora lo dice e non la crea: la crea il
 primo allegato. Una cartella che comincia con `./` segue la nota, come in
 Obsidian: con `./` l'allegato va accanto alla nota, con `./allegati` in una sua
 sottocartella, e un `![[foto.png]]` nudo si cerca prima lì. Il comando apre

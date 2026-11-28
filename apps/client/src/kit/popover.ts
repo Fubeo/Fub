@@ -17,6 +17,7 @@ import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { dismissTooltip } from "../ui/tooltip";
 import { dismissChildren, isTopLayer, layerHolds, openLayer } from "./layers";
 import { adopt } from "./owned";
+import { POP_ENTER } from "./pop-enter";
 import { composingKey } from "./ime";
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
@@ -83,6 +84,9 @@ export interface PopoverOptions {
   /// All'apertura il fuoco entra nella superficie. Di serie sì.
   autoFocus?: boolean;
   onClose?: (reason: PopoverCloseReason) => void;
+  /// La curva dell'entrata; di serie quella di `POP_ENTER`. L'anteprima di un
+  /// link entra in `ease-out`, come `.hovercard` del prototipo (riga 555).
+  enterEasing?: string;
   /// Un moto a tempo al posto della molla di serie, per una superficie che il
   /// prototipo anima così (il riquadro della formula).
   motion?: PopoverMotion;
@@ -135,9 +139,6 @@ export interface Placed {
 /// Lo spazio che resta sempre fra la superficie e il bordo della finestra.
 export const POPOVER_MARGIN_PX = 8;
 const DEFAULT_GAP_PX = 6;
-/// Di quanto la superficie parte spostata verso l'ancora (px).
-const ENTER_OFFSET_PX = 6;
-const ENTER_SCALE = 0.96;
 const EXIT_SCALE = 0.98;
 
 const OPPOSITE: Record<PopoverPlacement, PopoverPlacement> = {
@@ -432,12 +433,13 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
     else animate(surface, {
       from: {
         opacity: 0,
-        scale: ENTER_SCALE,
-        x: side === "left" ? ENTER_OFFSET_PX : side === "right" ? -ENTER_OFFSET_PX : 0,
-        y: side === "top" ? ENTER_OFFSET_PX : side === "bottom" ? -ENTER_OFFSET_PX : 0,
+        scale: POP_ENTER.scale,
+        x: side === "left" ? POP_ENTER.offset : side === "right" ? -POP_ENTER.offset : 0,
+        y: side === "top" ? POP_ENTER.offset : side === "bottom" ? -POP_ENTER.offset : 0,
       },
-      spring: "soft",
-      whenReduced: "fade",
+      duration: POP_ENTER.ms,
+      easing: options.enterEasing ?? POP_ENTER.easing,
+      whenReduced: "none",
       lifetime: own,
     });
     if (options.autoFocus !== false) {

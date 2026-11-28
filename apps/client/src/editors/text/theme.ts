@@ -18,7 +18,7 @@
 // seguono, documento e cronologia di undo intatti.
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { HighlightStyle, syntaxTree } from "@codemirror/language";
-import { Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
+import { Facet, Prec, RangeSetBuilder, type EditorState, type Extension } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import { highlightTree, tags as t, type Highlighter } from "@lezer/highlight";
 import type { Theme } from "../../theme/theme";
@@ -114,6 +114,14 @@ export function highlightVisible(
   }
 }
 
+/// Chi corregge le classi che la grammatica dà a un tratto, quando il tag non
+/// basta a dire cosa sarà nella resa: il profilo Markdown toglie il segno del
+/// collegamento a `[parole]` che non rimanda a niente (`bare-brackets.ts`).
+/// Riceve stato e albero a ogni ricostruzione e dà, se serve, la funzione che
+/// per ogni tratto rende le classi da usare; una stringa vuota lo lascia senza.
+export type SyntaxRefiner = (state: EditorState, tree: Tree) => ((from: number, to: number, classes: string) => string) | null;
+export const syntaxRefiners = Facet.define<SyntaxRefiner>();
+
 /// L'evidenziatore della sintassi: quello di `syntaxHighlighting` di
 /// CodeMirror, con le stesse regole per rifarsi, che lavora sui tratti
 /// visibili con `highlightVisible`.
@@ -145,7 +153,11 @@ const highlightPlugin = ViewPlugin.fromClass(class {
   private build(view: EditorView): DecorationSet {
     if (!this.tree.length) return Decoration.none;
     const builder = new RangeSetBuilder<Decoration>();
-    highlightVisible(this.tree, syntaxStyle, view.visibleRanges, (from, to, classes) => {
+    const refine = view.state.facet(syntaxRefiners).flatMap((refiner) => refiner(view.state, this.tree) ?? []);
+    highlightVisible(this.tree, syntaxStyle, view.visibleRanges, (from, to, given) => {
+      let classes = given;
+      for (const each of refine) classes = each(from, to, classes);
+      if (!classes) return;
       let mark = this.marks.get(classes);
       if (!mark) this.marks.set(classes, mark = Decoration.mark({ class: classes }));
       builder.add(from, to, mark);

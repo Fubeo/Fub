@@ -436,22 +436,15 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       run: () => void host.write((state) => removeEmbedAt(state, block.start)),
     }] : []),
   ],
-  // Le azioni della tabella, coi nomi corti della barra: le spegne la
-  // superficie dove non c'è una tabella da cambiare.
+  // Le azioni della tabella, coi nomi corti della barra e i tre pulsanti del
+  // prototipo (`#tb-row`, `#tb-sort`, `#tb-xlsx`): Riga sotto la riga attiva,
+  // Ordina crescente sulla colonna attiva, In foglio (T52). Le altre
+  // operazioni stanno nel menu della griglia e in «Operazioni sulla tabella».
+  // Le spegne la superficie dove non c'è una tabella da cambiare.
   table: (_block, _host, writable) => [
     { id: "markdown.table.row.after", label: liveStrings.t("blockgroup.table.row"), icon: "fmt-plus", action: "markdown.table.row.after" },
-    { id: "markdown.table.column.after", label: liveStrings.t("blockgroup.table.column"), icon: "fmt-plus", action: "markdown.table.column.after" },
-    {
-      id: "markdown.table.sort",
-      label: liveStrings.t("blockgroup.table.sort"),
-      icon: "fmt-sort",
-      items: [
-        { id: "markdown.table.sort.ascending", label: t("table.menu.sub.sort_ascending"), action: "markdown.table.sort.ascending" },
-        { id: "markdown.table.sort.descending", label: t("table.menu.sub.sort_descending"), action: "markdown.table.sort.descending" },
-      ],
-    },
-    // «Trasforma in foglio» (T52), come nel menu della griglia.
-    ...(writable ? [{ id: TABLE_SHEET_ACTION, label: liveStrings.t("table_sheet.menu"), action: TABLE_SHEET_ACTION }] : []),
+    { id: "markdown.table.sort.ascending", label: liveStrings.t("blockgroup.table.sort"), icon: "fmt-sort", action: "markdown.table.sort.ascending" },
+    ...(writable ? [{ id: TABLE_SHEET_ACTION, label: liveStrings.t("blockgroup.table.sheet"), icon: "fmt-base", action: TABLE_SHEET_ACTION }] : []),
   ],
   code: (block, host, writable) => {
     const current = block.language.toLowerCase();

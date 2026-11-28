@@ -389,13 +389,13 @@ export const TABLE_CONFORMANCE: readonly ConformanceCase[] = [
     cells: [["Nome", "Voto"], ["Ada", "Ada"], ["Bea", "9"]],
   },
   {
-    name: "Ctrl+«+» su una riga intera inserisce una riga prima",
+    name: "Ctrl+«+» su una riga intera inserisce una riga sotto",
     needs: ["insertRows"],
     delegated: "home.insertRows",
     rows: ROWS,
     steps: [{ key: "ArrowDown" }, { key: "ArrowRight", shift: true }, { key: " ", shift: true, code: "Space" }, { key: "+", mod: true, shift: true, code: "Equal" }],
-    cells: [["Nome", "Voto"], ["", ""], ["Ada", "10"], ["Bea", "9"]],
-    active: { row: 1, column: 0 },
+    cells: [["Nome", "Voto"], ["Ada", "10"], ["", ""], ["Bea", "9"]],
+    active: { row: 2, column: 0 },
   },
   {
     name: "Ctrl+«−» su una riga intera la toglie",
@@ -411,7 +411,7 @@ export const TABLE_CONFORMANCE: readonly ConformanceCase[] = [
     delegated: "home.insertColumns",
     rows: ROWS,
     steps: [{ key: "ArrowRight" }, { key: " ", mod: true, code: "Space" }, { key: "+", mod: true, shift: true, code: "Equal" }],
-    cells: [["Nome", "", "Voto"], ["Ada", "", "10"], ["Bea", "", "9"]],
+    cells: [["Nome", "Voto", ""], ["Ada", "10", ""], ["Bea", "9", ""]],
   },
   {
     name: "Maiusc+F8 aggiunge un intervallo, e Canc li svuota tutti",

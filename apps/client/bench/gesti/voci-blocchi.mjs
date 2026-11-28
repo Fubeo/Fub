@@ -133,7 +133,7 @@ export const VOCI = [
     gesto: async (page, h) => { await apriMenu(h, "Il treno"); await h.voce("Colore"); await h.voce("Testo"); await page.locator("[role=menu] :is([role=menuitem],[role=menuitemradio],button,[aria-label])").filter({ hasText: /Rosso/ }).or(page.locator("[role=menu] [aria-label*=Rosso]")).first().click({ timeout: 3_000 }); },
     leggi: (page) => page.evaluate(() => { const l = [...document.querySelectorAll(".pane.focus .cm-line")].find((x) => x.textContent.includes("Il treno")); return l ? { classi: l.className, colore: getComputedStyle(l.querySelector("span") ?? l).color, fondo: getComputedStyle(l).backgroundColor } : null; }),
   },
-  { n: 23, titolo: "Menu → Commenta", partenza: a("Il treno", 4), gesto: (p, h) => apriMenu(h, "Il treno"), leggi: vociDelMenu },
+  { n: 23, titolo: "Menu → Commenta", partenza: a("Il treno", 4), gesto: async (p, h) => { await apriMenu(h, "Il treno"); await h.voce("Commenta"); } },
   // Una scheda viva: la cartella di Excel del banco (`workbook=1`) incorporata
   // da sola nel suo paragrafo.
   ...[24, 25].map((n) => ({
@@ -220,6 +220,7 @@ export const VOCI = [
     leggi: (page) => page.evaluate(() => navigator.clipboard.readText().catch((e) => `appunti illeggibili: ${e}`)),
   },
   { n: 58, titolo: "Clic fuori dai blocchi (titolo della pagina)", partenza: a("Il treno", 4), gesto: async (p, h) => { await sceltaBlocchi(h); await h.clic("Viaggio", 3); } },
+  { n: "58b", titolo: "Clic fuori dai blocchi (barra di formato)", partenza: a("Il treno", 4), gesto: async (page, h) => { await sceltaBlocchi(h); await page.mouse.click(850, 132); await h.fotogrammi(); } },
   { n: 59, titolo: "Clic nel testo del blocco scelto", partenza: a("Il treno", 4), gesto: async (p, h) => { await sceltaBlocchi(h); await h.clic("Il treno", 6); } },
   {
     n: 60, titolo: "Maiusc+clic su un altro blocco", partenza: a("Il treno", 4),

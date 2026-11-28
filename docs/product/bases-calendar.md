@@ -20,6 +20,7 @@ altre». Il piede è quello delle altre viste.
 
 ## Spostare una nota
 
+Il giorno sotto la nota trascinata prende il velo d'accento in 120 ms.
 Trascinare una nota su un altro giorno riscrive la sua data nella nota con
 `note.property.set`, una sola proprietà, col valore letto come confronto: se
 la nota è cambiata mentre la si trascinava non si scrive niente, sotto la

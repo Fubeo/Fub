@@ -26,7 +26,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   `.toast` del prototipo «Fub, la cornice nuova»: fondo dell'inchiostro del
   tema e testo del foglio, di giorno scura e di notte chiara; le azioni sono
   parole verdi alte 24 px, un guasto ha il punto rosso a sinistra
-  (`skin/centres.css`). Portano azioni e un
+  (`skin/centres.css`). Un tasto, un nome o una riga da scrivere dentro la
+  frase è un pezzo di codice tipizzato (`noticeCode`, o `withCode` per
+  metterlo al posto di un segnaposto della frase tradotta, in `ui/notify.ts`):
+  esce come `code` col velo del prototipo, anche nello storico, e il testo
+  dell'avviso non è mai HTML. Portano azioni e un
   «Annulla» generico quando l'esito del comando dichiara `outcome.undo`; il
   centro attività tiene lo storico dei lavori. Ogni lavoro ha un nome nella
   lingua dell'interfaccia: lo dà chi l'ha chiesto, appena l'esito del comando

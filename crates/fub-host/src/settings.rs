@@ -43,6 +43,7 @@ use fub_features::OfficialFeature;
 mod catalog;
 pub use catalog::*;
 mod catalog_keys;
+mod catalog_math;
 use catalog_keys::*;
 mod editor_specs;
 use editor_specs::*;

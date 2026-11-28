@@ -54,7 +54,7 @@ import type {
   ViewUpdate,
 } from "../src/host/contract";
 import { inShellLanguage } from "./fake-english";
-import { documentEmbedHtml, LIVE_DOC } from "./live-fixture";
+import { documentEmbedHtml, frontmatterProperties, LIVE_DOC } from "./live-fixture";
 import { PHOTO_CRAFT, photoResources } from "./photo-fixture";
 import {
   craftSceneCraft,
@@ -1386,6 +1386,14 @@ export const api: typeof host.module.api = {
           value: { ...result.value, items: result.value.items.map((hit) => hit.doc === LIVE_DOC ? { ...hit, properties: [{ key: "cssclasses", value }] } : hit) },
         };
       }
+    }
+    if (q.kind === "documents" && result.kind === "documents" && LIVE?.files && q.select?.kind === "keys") {
+      // Le proprietà delle note che la Live porta con sé (`files` del caso),
+      // come le leggerebbe l'indice dal frontmatter: la scheda della nota
+      // della scena `live-31-pezzi` mostra icona, descrizione e copertina.
+      const files = LIVE.files;
+      const items = result.value.items.map((hit) => ({ ...hit, ...frontmatterProperties(files[hit.doc]) }));
+      return { ...result, value: { ...result.value, items } };
     }
     if (q.kind === "entries" && result.kind === "entries") {
       // L'ultima modifica delle note della riga dei dati: il finto le dà

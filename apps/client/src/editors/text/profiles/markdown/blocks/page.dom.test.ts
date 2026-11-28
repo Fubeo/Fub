@@ -219,6 +219,69 @@ describe("la testata della pagina", () => {
     expect(view.state.doc.toString()).toBe("---\nicon: fub:heart\n---\nTesto");
   });
 
+  it("il pannello dell'icona: schede Figure ed Emoji, ricerca che filtra la scheda, scelta con avviso e fuoco sull'icona", async () => {
+    const notify = vi.fn();
+    const view = mount("---\nicon: fub:book\n---\nTesto", { notify });
+    view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon")!.click();
+    const panel = document.querySelector<HTMLElement>(".cm-fub-icon-popover")!;
+    const tabs = [...panel.querySelectorAll<HTMLButtonElement>("[role=tab]")];
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Figure", "Emoji"]);
+    expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(panel.querySelector(".cm-fub-icon-remove")?.textContent).toBe("Togli");
+    const input = panel.querySelector<HTMLInputElement>(".cm-fub-icon-search input")!;
+    expect(document.activeElement).toBe(input);
+    expect(input.placeholder).toBe("Cerca per nome, in italiano o in inglese");
+    // L'icona di adesso è segnata.
+    expect(panel.querySelector('[data-icon="fub:book"]')?.getAttribute("aria-pressed")).toBe("true");
+    // La ricerca filtra le figure…
+    input.value = "cuore";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect([...panel.querySelectorAll<HTMLElement>(".cm-fub-icon-grid > button")].map((b) => b.dataset.icon)).toEqual(["fub:heart"]);
+    // …e, sulla scheda Emoji, le emoji.
+    tabs[1]!.click();
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+    const shown = () => [...panel.querySelectorAll<HTMLElement>(".cm-fub-icon-grid > button")].map((b) => b.dataset.icon);
+    await vi.waitFor(() => expect(shown()).toContain("❤️"));
+    expect(shown().every((icon) => !icon?.startsWith("fub:"))).toBe(true);
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(shown()).toHaveLength(32));
+    panel.querySelector<HTMLButtonElement>('.cm-fub-icon-grid [data-icon="🌱"]')!.click();
+    expect(view.state.doc.toString()).toBe("---\nicon: 🌱\n---\nTesto");
+    expect(document.querySelector(".cm-fub-icon-popover")).toBeNull();
+    expect(notify).toHaveBeenCalledWith("Scritto: «icon: 🌱». Si vede anche nel cassetto, nella linguetta e davanti ai link.", "info");
+    expect(document.activeElement).toBe(view.dom.querySelector(".cm-fub-page-icon"));
+  });
+
+  it("una figura scelta dice che segue il tema; «Togli» toglie `icon:` dal frontmatter", () => {
+    const notify = vi.fn();
+    const view = mount("---\nicon: 🌱\ntags: a\n---\nTesto", { notify });
+    view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon")!.click();
+    document.querySelector<HTMLButtonElement>('.cm-fub-icon-popover [data-icon="fub:heart"]')!.click();
+    expect(view.state.doc.toString()).toBe("---\nicon: fub:heart\ntags: a\n---\nTesto");
+    expect(notify).toHaveBeenLastCalledWith("Scritto: «icon: fub:heart». Le figure seguono il colore del tema.", "info");
+    view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon")!.click();
+    document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!.click();
+    expect(view.state.doc.toString()).toBe("---\ntags: a\n---\nTesto");
+    expect(notify).toHaveBeenLastCalledWith("Tolta l'icona: «icon:» esce dal frontmatter.", "info");
+    expect(view.dom.querySelector(".cm-fub-page-icon")).toBeNull();
+    // Senza icona il fuoco va su «Aggiungi un'icona».
+    expect(document.activeElement).toBe(view.dom.querySelector('.cm-fub-page-tool[data-tool="icon"]'));
+    // E in una nota senza icona «Togli» c'è, ma spento.
+    view.dom.querySelector<HTMLButtonElement>('.cm-fub-page-tool[data-tool="icon"]')!.click();
+    expect(document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")?.disabled).toBe(true);
+  });
+
+  it("Invio nel titolo rinomina e l'avviso dice il nome nuovo", async () => {
+    const notify = vi.fn();
+    const view = mount("Testo", { rename: vi.fn(async () => null), notify });
+    const field = title(view);
+    field.value = "Diario";
+    key(field, "Enter");
+    await settle();
+    expect(notify).toHaveBeenCalledWith("Rinominata in «Diario.md».", "info");
+  });
+
   it("un `fub:` sconosciuto o un indirizzo non si mostrano, e si può scegliere un'icona", () => {
     for (const value of ["fub:astronave", "https://notion.so/icon.png"]) {
       const view = mount(`---\nicon: ${value}\n---\nTesto`);

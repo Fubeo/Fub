@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import { choiceLanes } from "./data";
 import { mountBaseSurface } from "./surface";
+import { closeContextMenu } from "../../ui/menu";
 import { parsePropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 
 const notified = vi.hoisted(() => [] as { message: string; tone?: string }[]);
@@ -58,8 +59,8 @@ const frontmatter = (text: string): Record<string, string> => Object.fromEntries
   (text.split("---")[1] ?? "").split("\n").filter((line) => line.includes(":")).map((line) => [line.slice(0, line.indexOf(":")).trim(), line.slice(line.indexOf(":") + 1).trim().replace(/^"(.*)"$/, "$1")]),
 );
 
-interface Options { group?: string; registry?: unknown; readOnly?: boolean }
-const mount = (notes: Record<string, string>, { group = "stato", registry = REGISTRY }: Options = {}) => {
+interface Options { group?: string; registry?: unknown; readOnly?: boolean; view?: "kanban" | "table" }
+const mount = (notes: Record<string, string>, { group = "stato", registry = REGISTRY, view = "kanban" }: Options = {}) => {
   const files = new Map<string, string>(Object.entries(notes));
   let registryNow: unknown = registry;
   const host = document.createElement("div");
@@ -69,10 +70,10 @@ const mount = (notes: Record<string, string>, { group = "stato", registry = REGI
     if (request.kind === "documents") { const items = docs(); return { kind: "documents", value: { offset: 0, total: items.length, items } }; }
     const query = request.kind === "custom" ? request.query as { op: string; edits?: { doc: string; key: string; expected: unknown; value: string }[] } : null;
     if (!query) throw new Error("unexpected query");
-    if (query.op === "parse") return { kind: "custom", value: { views: ["Bacheca"], types: ["kanban"] } };
+    if (query.op === "parse") return { kind: "custom", value: { views: ["Bacheca"], types: [view] } };
     if (query.op === "plan") return { kind: "custom", value: {
-      view: "Bacheca", view_type: "kanban", columns: [group], column_labels: {}, required_props: [], all_properties: true,
-      group, limit: null, map: null, create_defaults: {}, filters: "all", sort: [], order: [],
+      view: "Bacheca", view_type: view, columns: [group], column_labels: {}, required_props: [], all_properties: true,
+      group: view === "kanban" ? group : null, limit: null, map: null, create_defaults: {}, filters: "all", sort: [], order: [],
     } };
     // Come il core: la colonna `prop.x` ha il valore di `x`.
     if (query.op === "derive") return { kind: "custom", value: { summaries: {}, rows: docs().map(({ doc, properties }) => ({
@@ -141,7 +142,7 @@ const drag = (from: HTMLElement, to: HTMLElement) => {
   }
 };
 
-afterEach(() => { document.body.replaceChildren(); });
+afterEach(() => { closeContextMenu(); document.body.replaceChildren(); });
 
 describe("la Bacheca su uno Stato", () => {
   it("le corsie sono le opzioni nei tre gruppi, anche vuote, con la pastiglia e il conto; un valore fuori resta testo, segnato", async () => {
@@ -175,6 +176,8 @@ describe("la Bacheca su uno Stato", () => {
       expect(files.get("Nebbia.md")).toBe('---\nstato: "In attesa"\nfase: Bozza\n---\n# Nebbia\n\nTesto che resta.\n');
       await vi.waitFor(() => expect(cardsOf(host, "In attesa")).toEqual(["Nebbia.md"]));
       expect(cardsOf(host, "In corso")).toEqual([]);
+      // Come il prototipo, un avviso dice che cosa è stato scritto e dove.
+      expect(notified.map((each) => each.message)).toContain("Scritto in «Nebbia.md»: stato: In attesa, con la revisione letta.");
     } finally { done(); }
   });
 
@@ -206,6 +209,7 @@ describe("la Bacheca su uno Stato", () => {
   });
 
   it("una scrittura che non riesce lascia la nota e la scheda dov'erano, e la barra lo dice", async () => {
+    notified.length = 0;
     const { host, files, fail, done } = mount(NOTES);
     try {
       await ready(host);
@@ -214,6 +218,7 @@ describe("la Bacheca su uno Stato", () => {
       await vi.waitFor(() => expect(host.textContent).toContain("La nota è cambiata: riprova."));
       expect(files.get("Nebbia.md")).toBe(NOTES["Nebbia.md"]);
       expect(cardsOf(host, "In corso")).toEqual(["Nebbia.md"]);
+      expect(notified.map((each) => each.message).filter((message) => message.startsWith("Scritto"))).toEqual([]);
     } finally { done(); }
   });
 
@@ -278,6 +283,69 @@ describe("la Bacheca su uno Stato", () => {
       expect(lanes(host).map((lane) => [lane.dataset.group, lane.dataset.option ?? null, lane.dataset.outside ?? null])).toEqual([
         ["In corso", null, null], ["Fatto", null, null], ["Rivista", null, null],
       ]);
+    } finally { done(); }
+  });
+});
+
+// La cella di uno Stato nella tabella, come `[data-cyc]` del prototipo: la
+// pastiglia apre il menu delle opzioni, e la scelta resta, scritta nella nota.
+describe("la cella di uno Stato nella tabella", () => {
+  const pill = (host: HTMLElement, doc: string) => host.querySelector<HTMLButtonElement>(`.base-table tr[data-doc="${doc}"] .base-cell-opt`);
+  const readyTable = (host: HTMLElement) => vi.waitFor(() => expect(pill(host, "Nebbia.md")?.dataset.color).toBe("blue"));
+  const menuButtons = () => [...document.querySelectorAll<HTMLButtonElement>("#context-menu button")].filter((each) => each.querySelector(".menu-label") !== null);
+  const choose = (label: string) => {
+    const found = menuButtons().find((each) => each.querySelector(".menu-label")!.textContent === label);
+    if (!found) throw new Error(`nessuna voce «${label}»`);
+    found.click();
+  };
+
+  it("la pastiglia apre le opzioni con la spunta su quella di adesso; la scelta si scrive nella nota e resta", async () => {
+    notified.length = 0;
+    const { host, files, invokeCommand, done } = mount(NOTES, { view: "table" });
+    try {
+      await readyTable(host);
+      const cell = pill(host, "Nebbia.md")!;
+      expect([cell.textContent, cell.dataset.status, cell.getAttribute("aria-haspopup")]).toEqual(["In corso", "", "menu"]);
+      // Un valore fuori dalle opzioni è la pastiglia grigia, senza colore.
+      expect(pill(host, "Vecchia.md")!.dataset.color).toBeUndefined();
+      cell.click();
+      expect(cell.getAttribute("aria-expanded")).toBe("true");
+      expect(menuButtons().map((each) => [each.querySelector(".menu-label")!.textContent, each.getAttribute("aria-checked")])).toEqual([
+        ["Da fare", "false"], ["In corso", "true"], ["In attesa", "false"], ["Fatto", "false"],
+      ]);
+      choose("In attesa");
+      await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("note.property.set", {
+        doc: "Nebbia.md", key: "stato", value: JSON.stringify("In attesa"),
+        expected: JSON.stringify({ kind: "value", value: { kind: "text", value: "In corso" } }),
+      }));
+      expect(files.get("Nebbia.md")).toBe('---\nstato: "In attesa"\nfase: Bozza\n---\n# Nebbia\n\nTesto che resta.\n');
+      // Il valore scelto resta nella cella dopo la rilettura.
+      await vi.waitFor(() => expect(pill(host, "Nebbia.md")!.textContent).toBe("In attesa"));
+      expect(pill(host, "Nebbia.md")!.dataset.color).toBe("orange");
+      await vi.waitFor(() => expect(notified.map((each) => each.message)).toContain("Scritto in «Nebbia.md»: stato: In attesa."));
+    } finally { done(); }
+  });
+
+  it("una scelta che la nota rifiuta lascia la nota e la cella com'erano, senza l'avviso di scritto", async () => {
+    notified.length = 0;
+    const { host, files, fail, done } = mount(NOTES, { view: "table" });
+    try {
+      await readyTable(host);
+      fail({ kind: "conflict", message: "La nota è cambiata: riprova." });
+      pill(host, "Nebbia.md")!.click();
+      choose("Fatto");
+      await vi.waitFor(() => expect(host.textContent).toContain("La nota è cambiata: riprova."));
+      expect(files.get("Nebbia.md")).toBe(NOTES["Nebbia.md"]);
+      expect(pill(host, "Nebbia.md")!.textContent).toBe("In corso");
+      expect(notified.map((each) => each.message).filter((message) => message.startsWith("Scritto"))).toEqual([]);
+    } finally { done(); }
+  });
+
+  it("senza registro la colonna resta un campo di testo", async () => {
+    const { host, done } = mount(NOTES, { view: "table", registry: null });
+    try {
+      await vi.waitFor(() => expect(host.querySelector('.base-table tr[data-doc="Nebbia.md"] .base-cell input')).not.toBeNull());
+      expect(pill(host, "Nebbia.md")).toBeNull();
     } finally { done(); }
   });
 });

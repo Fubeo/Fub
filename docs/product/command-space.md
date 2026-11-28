@@ -44,7 +44,7 @@ che non ci stanno.
 | Comandi | `>` | i comandi del registro e le viste |
 | Etichette | `#` | le etichette del vault, con quante note le portano |
 | Persone | `@` | le note della cartella delle persone; una persona che non c'è si crea |
-| Blocchi | `/` | i blocchi che il «/» della nota aperta sa inserire |
+| Blocchi | `/` | i blocchi che il «/» della nota aperta sa inserire, con «Testo» in testa |
 | Aiuto | `?` | i comandi che hanno un tasto, col tasto che vale adesso |
 | Riga | `:` | una riga della nota aperta, come `12` o `12:5` |
 
@@ -109,7 +109,8 @@ metà o con un guasto la frase dice quello, e non si crea niente.
 | Backspace a campo vuoto | torna a Tutto |
 
 Tab non cambia modo: mostra le azioni. Le azioni di una nota sono **Apri qui**,
-**Apri a lato**, **Sbircia**, **Rinomina o sposta…** (il comando del kernel `note.rename`),
+**Apri a lato**, **Sbircia**, **Rinomina** (il comando del kernel `note.rename`, col suo
+tasto), **Sposta in…** (lo stesso elenco delle cartelle del menu dell'albero),
 **Copia il link**, **Appunta** (o **Togli dagli appunti**, se è già appuntata).
 Scrivere nel campo lascia le azioni e torna all'elenco.
 
@@ -126,6 +127,10 @@ vede lo offre: nessuna riga da scegliere, l'indice fermo, nessuna sintassi a
 metà e nessun guasto. La nota nasce nello spazio attivo, col nome scritto, e il
 fuoco va nell'editor; senza uno spazio attivo nasce nella cartella delle nuove
 note ([Destinazione delle nuove note](vault-operazioni.md#destinazione-delle-nuove-note)).
+
+Senza risultati, in Tutto il lanciatore dice «Niente con «x».» e, sotto, che
+cosa fanno i tasti: «Maiusc-Invio crea la nota «x»; > cerca fra i comandi.».
+Quando il testo non può essere un nome resta solo la parte dei comandi.
 
 - Un percorso (`Aree/Eventi/Idea`) crea la nota in quella cartella, e le
   cartelle che mancano nascono con lei: un percorso conserva la sua cartella.

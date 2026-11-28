@@ -66,6 +66,15 @@ describe("gli spazi vuoti", () => {
     expect(result(s("\\frac{a}{b|}+c"), tab(s("\\frac{a}{b|}+c"), false))).toBe("\\frac{a}{b}|+c");
     expect(result(s("a|+b"), tab(s("a|+b"), false))).toBe("leave:after");
   });
+
+  it("Maiusc Tab dal denominatore torna al numeratore anche se è già scritto (F23)", () => {
+    expect(result(s("\\frac{1}{|}"), tab(s("\\frac{1}{|}"), true))).toBe("\\frac{1|}{}");
+    expect(result(s("\\frac{ab}{|c}"), tab(s("\\frac{ab}{|c}"), true))).toBe("\\frac{ab|}{c}");
+    // Da dopo il pezzo torna in fondo all'ultimo posto; all'inizio non va da nessuna parte.
+    expect(result(s("\\sqrt{x}+|"), tab(s("\\sqrt{x}+|"), true))).toBe("\\sqrt{x|}+");
+    expect(tab(s("|\\frac{1}{2}"), true).kind).toBe("none");
+    expect(tab(s("a+|b"), true).kind).toBe("none");
+  });
 });
 
 describe("lo spazio", () => {

@@ -119,8 +119,8 @@ un evidenziato, la pastiglia prende l'elemento intero.
 
 «Scadenza», nel gruppo **Compito** della barra di formato, apre il
 **calendario della scadenza**: un campo che capisce le parole delle date
-(«venerdì», «fra due settimane», «20 marzo»), le scelte rapide Oggi, Domani,
-Fra una settimana e Venerdì, il mese che comincia di lunedì. Il giorno scelto
+(«venerdì», «fra due settimane», «20 marzo»), le scelte rapide per il giorno stesso, domani,
+fra una settimana e venerdì, il mese che comincia di lunedì. Il giorno scelto
 scrive `📅 AAAA-MM-GG`: al posto della scadenza che c'era, o in fondo al testo
 del compito; si annulla in un passo. Ciò che non si capisce resta scritto e lo
 dice, senza toccare la scadenza. «Togli la data» la cancella con lo spazio

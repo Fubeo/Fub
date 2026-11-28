@@ -74,7 +74,7 @@ import { keepEditorStylesSteady } from "./steady-styles";
 import { HistoryFootprints } from "./history-footprints";
 import { smartLists } from "./smart-lists";
 import { propertiesDisplay, propertiesDisplayOf, type PropertiesDisplay } from "./properties-display";
-import { liveGuide, liveReveal, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathHelp, mathHelpOf, mathSource, revealPolicyOf, type MathHelp, type RevealPolicy } from "./live-reveal";
+import { liveGuide, liveReveal, MATH_DOLLAR_SETTING, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathDollar, mathHelp, mathHelpOf, mathSource, revealPolicyOf, type MathHelp, type RevealPolicy } from "./live-reveal";
 import { pasteHtml } from "./paste-html";
 import { indentGuides } from "./indent-guides";
 import { softCursor } from "./soft-cursor";
@@ -144,6 +144,7 @@ export const EDITOR_LIVE_REVEAL_KEY = "editor.live-reveal";
 export const EDITOR_LIVE_GUIDE_KEY = "editor.live-guide";
 export const EDITOR_MATH_SOURCE_KEY = MATH_SOURCE_SETTING;
 export const EDITOR_MATH_HELP_KEY = MATH_HELP_SETTING;
+export const EDITOR_MATH_DOLLAR_KEY = MATH_DOLLAR_SETTING;
 const INPUT_KEYS = new Set([
   EDITOR_SPELLCHECK_KEY,
   EDITOR_VIM_KEY,
@@ -164,6 +165,7 @@ const INPUT_KEYS = new Set([
   EDITOR_LIVE_GUIDE_KEY,
   EDITOR_MATH_SOURCE_KEY,
   EDITOR_MATH_HELP_KEY,
+  EDITOR_MATH_DOLLAR_KEY,
 ]);
 
 /// Come si dispone il testo: numeri di riga (visibili solo in Sorgente, Live
@@ -203,6 +205,8 @@ interface LayoutPreferences {
   readonly mathSource: boolean;
   /// Quanto aiuta il campo del LaTeX (T63).
   readonly mathHelp: MathHelp;
+  /// Il dollaro scritto apre una formula in riga (spento di serie).
+  readonly mathDollar: boolean;
 }
 const DEFAULT_LAYOUT: LayoutPreferences = {
   lineNumbers: true,
@@ -222,6 +226,7 @@ const DEFAULT_LAYOUT: LayoutPreferences = {
   guide: true,
   mathSource: false,
   mathHelp: "piene",
+  mathDollar: false,
 };
 // Un campo è una riga sola che non si piega: niente numeri e niente margine
 // delle pieghe, che lascerebbe una striscia vuota a sinistra del testo.
@@ -261,6 +266,7 @@ function layoutExtensions(layout: LayoutPreferences): Extension {
     liveGuide.of(layout.guide),
     mathSource.of(layout.mathSource),
     mathHelp.of(layout.mathHelp),
+    mathDollar.of(layout.mathDollar),
     layout.indentGuides ? indentGuides : [],
     // Il facet tiene la cadenza più breve fra quelle dichiarate: lo zero vince
     // sui 1200 ms di `drawSelection()`, e un'animazione di zero ms non spegne
@@ -644,7 +650,8 @@ export class TextEngine {
       && next.reveal === this.layout.reveal
       && next.guide === this.layout.guide
       && next.mathSource === this.layout.mathSource
-      && next.mathHelp === this.layout.mathHelp;
+      && next.mathHelp === this.layout.mathHelp
+      && next.mathDollar === this.layout.mathDollar;
     if (this.disposed || same) return;
     this.layout = next;
     this.reconfigureInput();
@@ -729,6 +736,7 @@ export class TextEngine {
         guide: value(EDITOR_LIVE_GUIDE_KEY) !== false,
         mathSource: value(EDITOR_MATH_SOURCE_KEY) === true,
         mathHelp: mathHelpOf(value(EDITOR_MATH_HELP_KEY)),
+        mathDollar: value(EDITOR_MATH_DOLLAR_KEY) === true,
       });
     } catch {
       // Defaults remain available before a vault is open or when settings fail.

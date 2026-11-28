@@ -139,9 +139,13 @@ export function tab(state: MathState, back: boolean): Outcome {
   if (cell !== null) return move(cell);
   const holes = holesIn(map, 0, state.tex.length);
   if (back) {
-    const before = holes.filter((at) => at < state.caret);
-    const previous = before[before.length - 1];
-    return previous === undefined ? NONE : move(previous);
+    // Indietro torna al posto di prima anche se è già scritto: dal
+    // denominatore di `\frac{1}{|}` al numeratore, in fondo a ciò che c'è
+    // (F23), invece di lasciare il cursore sotto.
+    const points = new Set(map.points.map((point) => point.at));
+    const ends = map.atoms.flatMap((atom) => atom.inner.map((span) => span.to)).filter((at) => points.has(at));
+    const previous = Math.max(-1, ...[...holes, ...ends].filter((at) => at < state.caret));
+    return previous < 0 ? NONE : move(previous);
   }
   const next = holes.find((at) => at > state.caret);
   if (next !== undefined) return move(next);

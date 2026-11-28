@@ -61,9 +61,72 @@ export interface ThemeTrouble {
   readonly reasons: readonly string[];
 }
 
+/// Un pezzo del testo di un avviso: parole, o **codice**, cioè un tasto, un
+/// nome o una riga del file che l'avviso mostra com'è scritta (il `code` del
+/// prototipo «Fub, la cornice nuova»: «Scritto nel diagramma: `%% stile: …`»).
+///
+/// Il codice è un dato, non markup: si disegna con `textContent`, e un `<b>`
+/// che arriva lì dentro resta quattro caratteri. Chi chiama non scrive HTML in
+/// una stringa, perché la UI non è fidata e un nome di nota o di proprietà
+/// arriva dal vault.
+export type NoticePart = string | { readonly code: string };
+
+/// Ciò che si dice: una frase, o una frase fatta di pezzi ([`NoticePart`]).
+export type NoticeMessage = string | readonly NoticePart[];
+
+/// Un pezzo di codice da mettere in un avviso: `["Premi ", noticeCode("Esc"), "."]`.
+export function noticeCode(text: string): NoticePart {
+  return { code: text };
+}
+
+/// Una frase **tradotta** in cui alcuni nomi fra graffe sono codice.
+///
+/// `sentence` riceve un segnaposto per ogni nome di `codes` e lo passa al
+/// catalogo come un argomento qualunque; la frase che torna si spezza sui
+/// segnaposto, e al loro posto va il codice. Così l'ordine delle parole resta
+/// quello della lingua, e il codice non passa mai dentro il testo del
+/// catalogo, dove una graffa potrebbe cambiarne il senso.
+///
+/// ```ts
+/// notify(withCode((m) => t("mermaid.style.written", m), { line: "%% stile: armonia" }));
+/// ```
+export function withCode<N extends string>(
+  sentence: (marks: Record<N, string>) => string,
+  codes: Readonly<Record<N, string>>,
+): NoticePart[] {
+  const names = Object.keys(codes) as N[];
+  // Due caratteri dell'area privata di Unicode, che nessuna frase del
+  // catalogo contiene; il numero in mezzo dice quale codice va lì.
+  const marks = Object.fromEntries(names.map((name, i) => [name, `${i}`])) as Record<N, string>;
+  const parts: NoticePart[] = [];
+  sentence(marks)
+    .split(/(\d+)/u)
+    .forEach((piece, i) => {
+      if (i % 2 === 0) {
+        if (piece !== "") parts.push(piece);
+        return;
+      }
+      const name = names[Number(piece)];
+      if (name !== undefined) parts.push({ code: codes[name] });
+    });
+  return parts;
+}
+
+/// Il testo semplice di un messaggio: i pezzi di codice diventano le loro
+/// lettere. È ciò che lo storico confronta e che il lettore di schermo legge.
+export function plainText(message: NoticeMessage): string {
+  return typeof message === "string"
+    ? message
+    : message.map((part) => (typeof part === "string" ? part : part.code)).join("");
+}
+
 /// Un avviso nello storico: il testo, il tono, quando, e **quante volte**.
 export interface Notice {
+  /// Il testo semplice ([`plainText`]): due avvisi con lo stesso testo sono
+  /// lo stesso fatto.
   text: string;
+  /// I pezzi, quando l'avviso ha del codice; senza, il testo è tutto parole.
+  parts?: readonly NoticePart[];
   tone: Tone;
   /// L'ultima volta che è successo, in millisecondi (`Date.now`).
   when: number;
@@ -143,11 +206,11 @@ function notifyText(key: P8Key, args: Record<string, string | number> = {}): str
 /// Dice un messaggio all'utente. È la porta di tutta la shell, e resta una
 /// riga: chi chiama non sa che esistono uno storico e un raggruppamento.
 export function notify(
-  message: string,
+  message: NoticeMessage,
   tone: Tone = "info",
   action?: NoticeAction | readonly NoticeAction[],
 ): NoticeHandle {
-  history = collect(history, { text: message, tone, when: Date.now(), times: 1 });
+  history = collect(history, { ...noticeText(message), tone, when: Date.now(), times: 1 });
   if (!open) unreadCount += 1;
   announce(history[0]!);
   const toast = show(history[0]!, action === undefined ? [] : "label" in action ? [action] : action);
@@ -163,11 +226,12 @@ export function notify(
       holders.set(toast, left);
       if (left <= 0) dismissToast(toast);
     },
-    rewrite: (next: string) => {
+    rewrite: (next: NoticeMessage) => {
       if (!held || !toast.isConnected) return;
-      toast.dataset["text"] = next;
-      const text = toast.querySelector(".toast-text");
-      if (text) text.textContent = next;
+      const notice = noticeText(next);
+      toast.dataset["text"] = notice.text;
+      const text = toast.querySelector<HTMLElement>(".toast-text");
+      if (text) drawText(text, { ...notice, times: 1 });
     },
   };
 }
@@ -186,7 +250,29 @@ export interface NoticeHandle {
   /// Riscrive il testo del toast ancora a galla, senza rifarlo: niente nuovo
   /// annuncio, niente riga in più nello storico (la nota ha cambiato nome, il
   /// fatto è lo stesso).
-  rewrite(message: string): void;
+  rewrite(message: NoticeMessage): void;
+}
+
+/// Il testo e i pezzi di un messaggio, come li tiene lo storico: i pezzi solo
+/// se c'è del codice, perché una frase di sole parole è già il suo testo.
+function noticeText(message: NoticeMessage): Pick<Notice, "text" | "parts"> {
+  const text = plainText(message);
+  if (typeof message === "string" || message.every((part) => typeof part === "string")) return { text };
+  return { text, parts: [...message] };
+}
+
+/// Scrive il testo di un avviso in `target`: le parole come testo, il codice
+/// in un `<code>`, tutto con `textContent` (mai `innerHTML`), e il «×N» in
+/// coda come in [`lineOf`].
+function drawText(target: HTMLElement, notice: Pick<Notice, "text" | "parts" | "times">): void {
+  const nodes: Node[] = (notice.parts ?? [notice.text]).map((part) => {
+    if (typeof part === "string") return document.createTextNode(part);
+    const code = document.createElement("code");
+    code.textContent = part.code;
+    return code;
+  });
+  if (notice.times > 1) nodes.push(document.createTextNode(` ×${notice.times}`));
+  target.replaceChildren(...nodes);
 }
 
 /// Un gesto che l'avviso offre accanto al testo: «Annulla», «Apri», «Riprova».
@@ -382,8 +468,8 @@ function show(notice: Notice, actions: readonly NoticeAction[]): HTMLElement | n
   const stack = toastStack();
   const newest = stack.querySelector<HTMLElement>(".toast:last-of-type");
   if (newest && actions.length === 0 && newest.dataset["text"] === notice.text && newest.dataset.tone === notice.tone) {
-    const text = newest.querySelector(".toast-text");
-    if (text) text.textContent = lineOf(notice);
+    const text = newest.querySelector<HTMLElement>(".toast-text");
+    if (text) drawText(text, notice);
     armToast(newest, notice);
     return newest;
   }
@@ -402,8 +488,9 @@ function show(notice: Notice, actions: readonly NoticeAction[]): HTMLElement | n
   const text = document.createElement("span");
   text.className = "toast-text";
   // Testo semplice: ciò che arriva da un provider non diventa mai markup
-  // (stessa regola di `SearchHit.snippet` e `UiNode` non fidato).
-  text.textContent = lineOf(notice);
+  // (stessa regola di `SearchHit.snippet` e `UiNode` non fidato). Il codice è
+  // un pezzo tipizzato, scritto anche lui come testo (`drawText`).
+  drawText(text, notice);
   toast.append(text);
   for (const action of actions) {
     const button = document.createElement("button");
@@ -619,7 +706,7 @@ function noticeRow(notice: Notice): HTMLLIElement {
   row.dataset.tone = notice.tone;
   const text = document.createElement("span");
   text.className = "notify-testo";
-  text.textContent = lineOf(notice);
+  drawText(text, notice);
   setTooltip(text, lineOf(notice));
   const time = document.createElement("span");
   time.className = "muted notify-ora";

@@ -26,7 +26,7 @@ nome sul velo d'accento:
 | Riquadro | il tipo, Ripiegabile (scrive o toglie il `+` dopo il tipo) |
 | Base | A tutta pagina |
 | Trasclusione | Apri l'origine (la nota, al titolo o al blocco) |
-| Tabella | Riga, Colonna, Ordina |
+| Tabella | Riga (sotto la riga attiva), Ordina (crescente, sulla colonna attiva), In foglio |
 | Codice | il linguaggio, Copia |
 | Immagine | Larghezza, Testo alternativo |
 

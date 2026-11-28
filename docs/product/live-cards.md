@@ -244,15 +244,15 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
 
 - **A riposo** si vedono i valori salvati nel file: aprire la nota non
   scrive (una formula che il file ha salvato senza valore si calcola soltanto
-  per mostrarla). Un valore che Fub non sa ricalcolare ha il filo a puntini
-  del foglio. La scheda è alta quanto le righe della parte (oltre
-  sedici righe si scorre dentro), senza lettere né numeri.
+  per mostrarla); un valore che Fub non sa ricalcolare ha il filo a puntini.
+  Alta quanto la parte (oltre sedici righe scorre), senza lettere né numeri.
 - **I colori** sono quelli del file portati sulla carta della nota (l'aspetto
   adattato, `theme/adapt.ts`): la tinta resta, la chiarezza cambia quanto
-  basta per 4,5:1. Il rosso puro di un'intestazione sulla carta scura della
-  notte starebbe a 4,35:1; cambiata la luce, la scheda ridipinge le celle.
-  Per un lettore di schermo le celle sono una griglia, riga per riga, con il
-  numero della riga e della colonna del foglio.
+  basta per 4,5:1 (il rosso puro sulla notte starebbe a 4,35:1), di nuovo a
+  ogni cambio di luce. Un lettore di schermo ha riga e colonna del foglio.
+- **I ruoli** (`grid/card-roles.ts`): una formula ha un angolo d'accento, un
+  errore il colore dell'errore; in una tabella del file l'intestazione ha
+  grassetto e fondo d'accento tenue, i totali grassetto e un filo sopra.
 - **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e
   si scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un
   carattere aprono la cella, la selezione si copia con Ctrl+C come testo a

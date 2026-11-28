@@ -18,6 +18,13 @@ arrivate, o il menu è appena comparso, chiude il link sul nome scritto e il
 cursore va dopo `]]`. Dopo `[[` soltanto chiede le proposte. Dentro il codice
 e nel modo normale di Vim, Invio resta com'è.
 
+Le parentesi quadre che non rimandano a niente restano testo anche nei
+colori: `[parole]` o `![parole]` senza indirizzo, senza etichetta e senza la
+definizione `[parole]: indirizzo` nella nota non hanno il colore né la
+sottolineatura del collegamento, come nella Lettura e nell'export. Scritta la
+definizione, maiuscole e spazi a parte, il collegamento si accende
+(`bare-brackets.ts`).
+
 ## La sbirciata
 
 Alt col clic su un wikilink o su un link Markdown a una nota,
@@ -84,7 +91,8 @@ prese dall'indice e dalle proprietà
 della nota (`icon:`, `description:`, la prima fra `date:`, `updated:`,
 `modified:` e `created:`, `cover:`). Il titolo è l'alias, se c'è, altrimenti il
 nome della nota. La copertina mostra il colore scritto in `cover:` (`#cfe7d6`,
-`rgb(…)`, `oklch(…)`), e per ogni altro valore la striscia del tema.
+`rgb(…)`, `oklch(…)`), e per ogni altro valore la striscia del tema: dal giallo
+al verde della pagina, con la sagoma di un foglio.
 
 - Il file resta il wikilink; col cursore dentro il paragrafo torna il link.
 - Il clic segue `editor.link-click`, Alt col clic sbircia; Ctrl/Cmd col clic
@@ -237,6 +245,9 @@ contenuto:
 - `apps/client/src/editors/text/profiles/markdown/link-gesture.ts`: il
   criterio del clic su un link (`textLinkGesture`, `renderedLinkGesture`,
   `followWikilink`, `followPath`);
+- `apps/client/src/editors/text/profiles/markdown/bare-brackets.ts`: le
+  parentesi quadre senza collegamento, tolte al colore del link
+  (`syntaxRefiners` in `editors/text/theme.ts`);
 - `apps/client/src/editors/text/profiles/markdown/open-link.ts`: Alt-Invio e
   il link sotto il cursore;
 - `apps/client/src/editors/text/profiles/markdown/link-card.ts`: la scheda

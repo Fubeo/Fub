@@ -3,7 +3,7 @@
 Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor.html`) e l'app, nell'area dei blocchi: maniglia e «+», menu del blocco, selezione di più blocchi, eliminazione e spostamento, trascinamento, cambio di tipo, Invio, Backspace e Tab nei blocchi, cursore fra un blocco e l'altro.
 
 > **Per chi:** chi corregge l'editor, per sapere quali gesti sono diversi dal prototipo prima di cambiarli.
-> **Risultato:** dopo le correzioni del 2026-11-28, su 102 gesti 67 sono uguali, 27 diversi, 4 mancano nell'app, 1 non si può provare sul banco e 3 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 102 gesti 73 sono uguali, 11 diversi, 13 tenuti perché l'app fa la cosa vera, 1 manca nell'app, 1 non si può provare sul banco e 3 sono fuori dal lavoro.
 
 ## Ripasso del 2026-11-28
 
@@ -12,6 +12,7 @@ Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor
 - **Prova:** ogni riga è rifatta con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-blocchi.mjs`), che partono dalla stessa nota e leggono testo, cursore, fuoco, menu e avvisi prima e dopo il gesto. Il comando è `node bench/gesti/sonda.mjs --pagina=blocchi` dalla cartella `apps/client`.
 - **Conti:** 60 uguali, 34 diversi, 4 mancano nell'app, 1 non provabile sul banco, 3 fuori dal lavoro (il cassetto e l'ispettore, fuori dal foglio della cornice). Il 21/11 erano 59, 31, 3, 2 e 7 non provati.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): Invio alla fine o nel mezzo di un paragrafo fa un paragrafo nuovo (61, 62); spostare la prima o l'ultima attività lascia la riga vuota in fondo all'elenco (86, 91); eliminare un blocco dà l'avviso con «Annulla» (31, 47, 48). Dopo: 67 uguali e 27 diversi.
+- **Correzioni dei gesti dei blocchi** (ramo `fix/editor-blocchi-gesti`): Alt+clic sul «+» mette il blocco sopra (6); il clic sulla maniglia apre il menu senza selezionare il testo (7); «Commenta» e «Mostra come» nel menu del blocco (23, 25); con due blocchi scelti il menu ha il nome e le voci del prototipo (37); Esc sceglie il blocco senza la bolla del testo (38); un clic sulla barra in alto toglie la selezione (58). Tenute, con la ragione nella riga, 13 differenze dove l'app fa la cosa vera (13, 15, 20, 25, 36, 54, 56, 57, 60, 74, 76, 77, 78). Dopo: 73 uguali, 11 diversi, 13 tenuti, 1 mancante.
 - **Cambiati dal 21/11:** 14 esiti.
   - Ora uguali: il colore del testo (22), il clic fuori dal menu (35), i blocchi spenti con Ctrl A (46), Invio su un elemento vuoto (65), un'attività trascinata sotto la seconda (85).
   - Ora diversi: Invio alla fine di un paragrafo (61, il testo scritto dopo resta nel paragrafo), il trascinamento sopra la prima attività e quello con Ctrl (86, 91: l'elenco cambia struttura), il trascinamento al bordo (92: la pagina torna in cima al rilascio), «Porta su una lavagna» (24, che nell'app agisce davvero).
@@ -38,7 +39,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 
 ## Gesti
 
-Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella riga), **manca nell'app** (il gesto del prototipo non fa niente nell'app), **non provabile sul banco** (il banco non può farlo: la riga dice che cosa dice il codice), **fuori dal lavoro** (fuori dal foglio della cornice: ispettore, barra del titolo, banda, binario, linguette, cassetto). Le righe del prototipo sono quelle del commit `9a4cf1e94`.
+Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella riga), **manca nell'app** (il gesto del prototipo non fa niente nell'app), **non provabile sul banco** (il banco non può farlo: la riga dice che cosa dice il codice), **fuori dal lavoro** (fuori dal foglio della cornice: ispettore, barra del titolo, banda, binario, linguette, cassetto), **tenuto** (l'app fa la cosa vera dove il prototipo finge o non ha il gesto: la ragione è nella riga). Le righe del prototipo sono quelle del commit `9a4cf1e94`.
 
 | n | gesto | elemento (prototipo → app) | prototipo (riga dello script) | app | esito | note |
 |---|---|---|---|---|---|---|
@@ -47,26 +48,26 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 3 | Il puntatore esce dalla colonna a destra | `#gutter` → `.cm-fub-block-handles` | 2867: La maniglia si nasconde | La maniglia si nasconde | uguale | — |
 | 4 | Il puntatore esce dall'area di scorrimento | `#scroll` → area di scorrimento | 2871: La maniglia si nasconde | La maniglia si nasconde | uguale | — |
 | 5 | Clic sul «+» | `#g-add` → `.cm-fub-block-add` | 3021–3024: Paragrafo nuovo sotto, cursore dentro, «/» scritto come testo; nessun menu | Riga nuova sotto, cursore dentro, «/» scritto e si apre il pannello dei comandi «/» | diverso | nel prototipo il «/» resta testo; nell'app il pannello propone Collegamenti e media, Persone e date, Promemoria |
-| 6 | Alt+clic sul «+» | `#g-add` (con Alt) → `.cm-fub-block-add` (con Alt) | 3022: Blocco nuovo sopra il blocco | Blocco nuovo sotto, come il clic normale | manca nell'app | l'app non legge il tasto Alt sul «+»: come il 21/11 |
-| 7 | Clic sulla maniglia, senza trascinare | `#g-grip` → `.cm-fub-block-grip` | 2930: Menu del blocco sotto la maniglia; il cursore resta dov'era | Menu del blocco; il testo del blocco si seleziona e il fuoco va alla ricerca del menu | diverso | nell'app il testo del blocco diventa selezione all'apertura del menu |
+| 6 | Alt+clic sul «+» | `#g-add` (con Alt) → `.cm-fub-block-add` (con Alt) | 3022: Blocco nuovo sopra il blocco | Blocco nuovo sopra, col «/» aperto; senza Alt sotto | uguale | corretto il 28/11 (`fix/editor-blocchi-gesti`) |
+| 7 | Clic sulla maniglia, senza trascinare | `#g-grip` → `.cm-fub-block-grip` | 2930: Menu del blocco sotto la maniglia; il cursore resta dov'era | Menu del blocco; il cursore resta dov'era e niente si seleziona; il fuoco va alla ricerca del menu | uguale | corretto il 28/11 (`fix/editor-blocchi-gesti`) |
 | 8 | Tasto destro sulla maniglia | `#g-grip` → `.cm-fub-block-grip` | 2920–2932 (risponde a ogni pulsante): Lo stesso menu, sotto la maniglia | Lo stesso menu, nel punto del puntatore; il testo del blocco si seleziona | diverso | stesso menu, punto di apertura diverso |
 | 9 | Tasto destro sul testo di un paragrafo, senza selezione | testo del blocco → testo del blocco | 4267–4301: Incolla, Trasforma il blocco, Inserisci un blocco…, Copia il link a questo punto | Stesse quattro voci | uguale | — |
 | 10 | Menu del blocco → «Trasforma in» (apre i tipi) | voce «Trasforma in» → voce «Trasforma» | 2880, 2884: Otto tipi: Testo, Titolo 2, Titolo 3, Elenco puntato, Elenco di attività, Citazione, Riquadro, Ripiegabile | Undici tipi: Testo, Titolo 1, Titolo 2, Titolo 3, Elenco puntato, Elenco numerato, Elenco di attività, Citazione, Riquadro, Blocco di codice, Ripiegabile | diverso | l'app ha in più Titolo 1, Elenco numerato e Blocco di codice |
 | 11 | Trasforma → Titolo 2 | voce del tipo | 2752–2759: Il paragrafo diventa titolo 2 | Il testo riceve «## » in testa | uguale | — |
 | 12 | Trasforma → Titolo 3 | voce del tipo | 2752–2759: Il paragrafo diventa titolo 3 | Il testo riceve «### » in testa | uguale | — |
-| 13 | Trasforma → Titolo 1 | voce del tipo | voce assente: Non c'è la voce | Il testo riceve «# » in testa | diverso | solo nell'app |
+| 13 | Trasforma → Titolo 1 | voce del tipo | voce assente: Non c'è la voce | Il testo riceve «# » in testa | tenuto | tenuto: l'app fa la cosa vera: «Trasforma in» offre tutti i tipi che il «/» crea, e il titolo 1 è un titolo di Markdown |
 | 14 | Trasforma → Elenco puntato | voce del tipo | 2752–2759: Il paragrafo diventa elemento di elenco | Il testo riceve «- » in testa | uguale | — |
-| 15 | Trasforma → Elenco numerato | voce del tipo | voce assente: Non c'è la voce | Il testo riceve «1. » in testa | diverso | solo nell'app |
+| 15 | Trasforma → Elenco numerato | voce del tipo | voce assente: Non c'è la voce | Il testo riceve «1. » in testa | tenuto | tenuto: l'app fa la cosa vera: l'elenco numerato è un tipo del «/», e «Trasforma in» lo offre |
 | 16 | Trasforma → Elenco di attività | voce del tipo | 2752–2759: Il paragrafo diventa attività | Il testo riceve «- [ ] » in testa | uguale | — |
 | 17 | Trasforma → Citazione | voce del tipo | 2752–2759: Il paragrafo diventa citazione | Il testo riceve «> » in testa | uguale | — |
 | 18 | Trasforma → Riquadro | voce del tipo | 2752–2759: Diventa riquadro con titolo «Nota» | Diventa riquadro «> [!note]» con titolo «Note» | uguale | solo il titolo cambia di parola |
 | 19 | Trasforma → Ripiegabile | voce del tipo | 2752–2759: Diventa blocco ripiegabile | Diventa blocco `<details>` | uguale | nel file l'app scrive HTML |
-| 20 | Trasforma → Codice | voce del tipo | voce assente: Non c'è la voce: il codice nasce dal «/» | Diventa blocco di codice con recinto | diverso | solo nell'app |
+| 20 | Trasforma → Codice | voce del tipo | voce assente: Non c'è la voce: il codice nasce dal «/» | Diventa blocco di codice con recinto | tenuto | tenuto: l'app fa la cosa vera: un paragrafo diventa codice senza riscriverlo, come col «/» |
 | 21 | Trasforma → Testo (da un titolo) | voce del tipo | 2752–2759: Il titolo torna paragrafo | Via il «## » in testa: torna paragrafo | uguale | — |
 | 22 | Menu del blocco → Colore → rosso | `[data-sw]` → campione «Rosso» di Testo | 2885: Il testo riceve uno span con la classe del colore (avviso «Scritto in HTML ammesso») | Sottomenu Colore → Testo → Rosso: il testo diventa `<span class="fub-color-red">…</span>`; nessun avviso | uguale | cambiato dal 21/11 (allora non misurato); manca solo l'avviso |
-| 23 | Menu del blocco → Commenta | voce «Commenta» → assente | 2886: Si apre il campo del commento sul blocco | La voce non c'è nel menu del blocco | manca nell'app | Ctrl Alt M nell'app apre il campo del commento (ultima riga della tabella) |
+| 23 | Menu del blocco → Commenta | voce «Commenta» → assente | 2886: Si apre il campo del commento sul blocco | Si apre il campo del commento sul blocco intero, come Ctrl Alt M; il fuoco è nel campo | uguale | corretto il 28/11 (`fix/editor-blocchi-gesti`) |
 | 24 | Menu del blocco → Porta su una lavagna | voce «Porta su una lavagna» → (scheda) | 2889: Avviso che descrive la lavagna; non fa nulla | La voce «Porta su una lavagna» c'è nel menu della scheda e porta davvero i blocchi su una lavagna nuova (dal codice: `blocks/handles.ts`, `state/board-from-note.ts`) | diverso | cambiato dal 21/11 (allora non provato); il clic sulla voce non è provato, scrive due file |
-| 25 | Menu del blocco → Mostra come (scheda) | voce «Mostra come» → (scheda) | 2890–2891: Avviso che descrive; non fa nulla | Nel menu della scheda non c'è «Mostra come» | manca nell'app | cambiato dal 21/11 (allora non provato) |
+| 25 | Menu del blocco → Mostra come (scheda) | voce «Mostra come» → (scheda) | 2890–2891: Avviso che descrive; non fa nulla | «Mostra come ▸» con scheda, link e riga (e valore per una cella): cambia davvero il modo della scheda, come la barra della scheda | tenuto | tenuto: l'app fa la cosa vera: il prototipo descrive soltanto; la voce c'è, al suo posto |
 | 26 | Menu del blocco su una tabella → Trasforma in foglio | voce «Trasforma in foglio» → voce della tabella | 2887: Avviso che descrive il foglio; non fa nulla | Il menu di una tabella non ha «Trasforma in foglio»: ha Duplica, Sposta in…, Copia il link al blocco, Blocco sincronizzato ed Elimina | manca nell'app | la voce del prototipo per le tabelle non esiste nell'app |
 | 27 | Menu del blocco → Duplica | voce «Duplica» → (Ctrl D) | 2893: Copia sotto il blocco | Copia sotto il blocco; il cursore va sulla copia | uguale | nel prototipo il cursore resta sull'originale |
 | 28 | Menu del blocco → Sposta in… → scelta della nota | voce «Sposta in…» → nota | 2894, 2908–2911: Il blocco va in fondo alla nota; al suo posto resta un link ↗ e un avviso con «Annulla» | Si apre la scelta della nota; poi il comando di spostamento non è nell'host finto del banco | non provabile sul banco | il banco non ha il comando; dal codice (`state/move-block.ts`) il nucleo scrive le due note insieme e l'avviso ha «Annulla»: se al posto resti il link ↗ va visto nell'app vera |
@@ -77,9 +78,9 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 33 | Si scrive «Elim» nel menu | campo di ricerca del menu | 2587–2681: La lista si riduce a «Elimina» | La lista si riduce a «Elimina» | uguale | — |
 | 34 | Esc chiude il menu del blocco | menu del blocco | 2660–2671: Il menu si chiude | Il menu si chiude | uguale | — |
 | 35 | Clic fuori dal menu del blocco | titolo della pagina / barra in alto | 4336–4338: Il menu si chiude (clic sul titolo) | Si chiude con un clic nello spazio vuoto del foglio e con un clic sulla barra di formato | uguale | cambiato dal 21/11 (la barra lo lasciava aperto); il menu si apre in alto e copre il titolo, perciò la sonda clicca a lato |
-| 36 | Si scrive «Sposta» nel menu | campo di ricerca del menu | 2894: Solo «Sposta in…» | «Sposta in…», «Sposta su» e «Sposta giù» (con Ctrl Maiusc ↑↓) | diverso | voci in più dell'app |
-| 37 | Due blocchi selezionati, poi la maniglia del primo | `#g-grip` con selezione | 2879–2900: Menu del blocco singolo (il primo) | Il menu si intitola «Blocco · 2 blocchi» e ha Trasforma in, Colore, Duplica, Sposta in… ed Elimina; mancano Copia il link al blocco e Blocco sincronizzato | diverso | il prototipo apre il menu del solo primo blocco, senza il conteggio |
-| 38 | Esc nel testo di un paragrafo: il blocco si seleziona | paragrafo → blocco selezionato (`.sel`, `.cm-fub-block-selected`) | 4391–4400, 2872–2878: Il blocco è segnato come selezionato; banda «1 blocco: Paragrafo» | Il testo del blocco si seleziona e il blocco è evidenziato | diverso | nel prototipo si evidenzia il blocco, nell'app il suo testo |
+| 36 | Si scrive «Sposta» nel menu | campo di ricerca del menu | 2894: Solo «Sposta in…» | «Sposta in…», «Sposta su» e «Sposta giù» (con Ctrl Maiusc ↑↓) | tenuto | tenuto: l'app fa la cosa vera: Sposta su e giù hanno le loro scorciatoie e si trovano scrivendo, come dice il menu |
+| 37 | Due blocchi selezionati, poi la maniglia del primo | `#g-grip` con selezione | 2879–2900: Menu del blocco singolo (il primo) | Il menu si intitola «Testo», il blocco della maniglia, con Trasforma in, Colore, Commenta, Duplica, Sposta in…, Copia il link al blocco, Blocco sincronizzato… ed Elimina; Trasforma, Colore, Duplica, Sposta ed Elimina lavorano sui blocchi scelti | uguale | corretto il 28/11; le azioni di gruppo restano, il conteggio solo per il lettore di schermo |
+| 38 | Esc nel testo di un paragrafo: il blocco si seleziona | paragrafo → blocco selezionato (`.sel`, `.cm-fub-block-selected`) | 4391–4400, 2872–2878: Il blocco è segnato come selezionato; banda «1 blocco: Paragrafo» | Il blocco è selezionato col velo; niente testo evidenziato né bolla del testo scelto | uguale | corretto il 28/11 (`fix/editor-blocchi-gesti`) |
 | 39 | Blocco selezionato: Maiusc+freccia giù | tasti della selezione | 4413–4414: La selezione diventa di due blocchi | La selezione diventa di due blocchi | uguale | — |
 | 40 | Blocco selezionato: freccia giù | tasti della selezione | 4414: La selezione passa al blocco dopo | La selezione passa al blocco dopo | uguale | — |
 | 41 | Blocco selezionato: freccia su | tasti della selezione | 4414: La selezione passa al blocco prima | La selezione passa al blocco prima | uguale | — |
@@ -95,13 +96,13 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 51 | Cursore in un paragrafo: Ctrl Maiusc+freccia giù | tasti nel blocco | 4423: Il blocco scende di un posto | Il blocco scende di un posto | uguale | — |
 | 52 | Cursore in un titolo: Ctrl Maiusc+freccia su | tasti nel blocco | 4423: Il blocco sale di un posto | Il blocco sale di un posto | uguale | — |
 | 53 | Blocco selezionato: Ctrl D | tasti della selezione | 4415: Copia sotto la selezione | Copia sotto la selezione | uguale | — |
-| 54 | Cursore in un paragrafo: Ctrl D | tasti nel blocco | 4403–4415 (solo con selezione): Nessun effetto | Duplica il blocco e il cursore va sulla copia | diverso | nell'app Ctrl D funziona anche senza selezione |
+| 54 | Cursore in un paragrafo: Ctrl D | tasti nel blocco | 4403–4415 (solo con selezione): Nessun effetto | Duplica il blocco e il cursore va sulla copia | tenuto | tenuto: l'app fa la cosa vera: Ctrl D duplica il blocco del cursore, come dice la voce Duplica |
 | 55 | Blocco selezionato: Invio | tasti della selezione | 4418: Il cursore torna alla fine del testo del blocco | Il cursore torna alla fine del testo del blocco | uguale | — |
-| 56 | Blocco selezionato: Ctrl C | tasti della selezione | 4419: Avviso «Copiati N blocchi come Markdown»; negli appunti non va nulla | Il Markdown del blocco va negli appunti | diverso | il prototipo mostra solo l'avviso |
-| 57 | Blocco selezionato: Ctrl X | nessun gestore | —: Nessun effetto: il blocco resta | Il blocco si taglia e il Markdown va negli appunti | diverso | — |
-| 58 | Clic fuori dai blocchi | titolo della pagina / barra in alto | 4340: La selezione si toglie (clic sul titolo) | Nello spazio vuoto dell'editor la selezione si toglie; sulla barra in alto resta | diverso | dipende dal punto del clic |
+| 56 | Blocco selezionato: Ctrl C | tasti della selezione | 4419: Avviso «Copiati N blocchi come Markdown»; negli appunti non va nulla | Il Markdown del blocco va negli appunti | tenuto | tenuto: l'app fa la cosa vera: il Markdown va davvero negli appunti; il prototipo finge con l'avviso |
+| 57 | Blocco selezionato: Ctrl X | nessun gestore | —: Nessun effetto: il blocco resta | Il blocco si taglia e il Markdown va negli appunti | tenuto | tenuto: l'app fa la cosa vera: tagliare i blocchi scelti è il gesto che ci si aspetta |
+| 58 | Clic fuori dai blocchi | titolo della pagina / barra in alto | 4340: La selezione si toglie (clic sul titolo) | La selezione si toglie: sul titolo, nello spazio vuoto e sulla barra in alto, dopo il gesto del pulsante; un clic in un menu la tiene | uguale | corretto il 28/11; sonda 58b per la barra |
 | 59 | Clic nel testo di un blocco selezionato | testo del blocco | 4336–4340: La selezione si toglie; il cursore va nel punto del clic | La selezione si toglie; il cursore va nel punto del clic | uguale | — |
-| 60 | Maiusc+clic su un altro blocco | testo di un altro blocco | nessun gestore: Nessuna selezione fra blocchi: il cursore resta | Seleziona il testo fra i due blocchi | diverso | — |
+| 60 | Maiusc+clic su un altro blocco | testo di un altro blocco | nessun gestore: Nessuna selezione fra blocchi: il cursore resta | Seleziona il testo fra i due blocchi | tenuto | tenuto: l'app fa la cosa vera: Maiusc+clic allarga la selezione del testo, come in ogni editor |
 | 61 | Invio alla fine di un paragrafo | testo del blocco | 4425–4430: Paragrafo vuoto nuovo sotto, cursore dentro | Paragrafo nuovo sotto, col cursore dentro (`otto.⏎⏎Nuovo`) | uguale | corretto il 28/11 da IMP-6106 (`blocks/keys.ts`, prova in `enter.dom.test.ts`); risondato |
 | 62 | Invio nel mezzo di un paragrafo | testo del blocco | 4425–4430: Il paragrafo si divide in due blocchi | Il paragrafo si divide in due blocchi (`Il treno ⏎⏎parte…`) | uguale | corretto il 28/11 da IMP-6106, come la riga 61; risondato |
 | 63 | Invio all'inizio di un paragrafo | testo del blocco | 4425–4430: Blocco vuoto sopra, testo sotto | Riga vuota sopra, testo sotto | uguale | — |
@@ -115,11 +116,11 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 71 | Backspace su un paragrafo vuoto | paragrafo vuoto | 4435–4436: Il blocco va via; il cursore va in fondo al blocco sopra | La riga vuota va via; il cursore va in fondo alla riga sopra | uguale | — |
 | 72 | Backspace all'inizio di un titolo | inizio del titolo | 4434: Il titolo diventa paragrafo | Via il «## » in testa: diventa paragrafo | uguale | — |
 | 73 | Backspace all'inizio di un elemento di elenco | inizio dell'elemento | 4434: L'elemento diventa paragrafo | Via il «- » in testa: diventa paragrafo | uguale | — |
-| 74 | Backspace al primo blocco della nota | inizio del primo blocco | 4431–4438: Nessun effetto (il primo blocco è un paragrafo) | Il titolo principale diventa paragrafo | diverso | i due primi blocchi non sono uguali: nell'app è un titolo |
+| 74 | Backspace al primo blocco della nota | inizio del primo blocco | 4431–4438: Nessun effetto (il primo blocco è un paragrafo) | Il titolo principale diventa paragrafo | tenuto | tenuto: l'app fa la cosa vera: la nota comincia col titolo, e Backspace all'inizio ne toglie i segni come in ogni blocco |
 | 75 | Backspace nel mezzo del testo | testo del blocco | 4431: Cancella un carattere | Cancella un carattere | uguale | — |
-| 76 | Tab in un paragrafo | testo del blocco | nessun gestore: Il fuoco passa al blocco dopo; nessun rientro | Inserisce due spazi in testa al paragrafo | diverso | — |
-| 77 | Tab in un elemento di elenco | elemento di elenco | nessun gestore: Il fuoco passa al blocco dopo; nessun rientro | L'elemento rientra e diventa annidato | diverso | — |
-| 78 | Maiusc+Tab in un elemento di elenco | elemento di elenco | nessun gestore: Il fuoco torna al pulsante prima | Nessun cambio: è già al primo livello | diverso | — |
+| 76 | Tab in un paragrafo | testo del blocco | nessun gestore: Il fuoco passa al blocco dopo; nessun rientro | Inserisce due spazi in testa al paragrafo | tenuto | tenuto: l'app fa la cosa vera: Tab rientra nel testo e il fuoco non lascia la nota; Tab non cambia |
+| 77 | Tab in un elemento di elenco | elemento di elenco | nessun gestore: Il fuoco passa al blocco dopo; nessun rientro | L'elemento rientra e diventa annidato | tenuto | tenuto: l'app fa la cosa vera: Tab annida la voce, come in ogni editor di elenchi |
+| 78 | Maiusc+Tab in un elemento di elenco | elemento di elenco | nessun gestore: Il fuoco torna al pulsante prima | Nessun cambio: è già al primo livello | tenuto | tenuto: l'app fa la cosa vera: Maiusc+Tab toglie il rientro; al primo livello non fa niente e il fuoco resta nel testo |
 | 79 | Tab dentro un blocco di codice | codice | nessun gestore: Il fuoco esce dal codice; nessun rientro | Inserisce un carattere di tabulazione al cursore | diverso | il codice del prototipo nasce dal «/» (sonda) |
 | 80 | Freccia giù alla fine di un blocco | testo del blocco | nessun gestore (nativo): Il cursore resta nel blocco | Il cursore passa alla riga vuota dopo | diverso | nel prototipo ogni blocco è un campo a sé; da verificare nel motore dell'app (WebKit) |
 | 81 | Freccia su all'inizio di un titolo | testo del titolo | nessun gestore (nativo): Il cursore resta nel titolo | Il cursore passa alla riga vuota sopra | diverso | come la riga precedente |
@@ -147,9 +148,10 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 
 ## Riepilogo
 
-- Uguali: 67.
-- Diversi: 27.
-- Mancano nell'app: 4.
+- Uguali: 73.
+- Diversi: 11.
+- Tenuti, perché l'app fa la cosa vera: 13.
+- Mancano nell'app: 1.
 - Non provabili sul banco: 1.
 - Fuori dal lavoro: 3.
 - Totale: 102 gesti.
@@ -158,7 +160,7 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 
 1. **Corretti il 28/11.** Invio alla fine o nel mezzo di un paragrafo (righe 61 e 62), la prima o l'ultima attività trascinata (86 e 91), l'eliminazione senza «Annulla» (31, 47 e 48).
 2. **Trascinare al bordo della pagina.** La pagina scorre e il blocco va dove punta il mouse, ma al rilascio la pagina torna in cima e il cursore all'inizio della nota.
-3. **«Commenta» manca nel menu del blocco.** Nell'app il commento si apre con Ctrl Alt M, che il prototipo ha anch'esso.
+3. **Corretti dopo.** «Commenta» e «Mostra come» nel menu del blocco, Alt+clic sul «+», il menu della maniglia che non seleziona il testo (righe 6, 7, 23, 25, 37, 38, 58).
 
 ## Da provare nel passo successivo
 

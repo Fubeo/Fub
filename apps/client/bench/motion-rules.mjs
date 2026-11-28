@@ -86,6 +86,60 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "la tessera rapida del «/» accesa passa dal vassoio all'accento in 100 ms (fondo, anello e inchiostro), come `.sl-q .ti` del prototipo (PLAN-ui/editor.html, righe 799-801)",
   }),
+  Object.freeze({
+    target: /button\.kit-row[^ ]* > span\.(?:kit-row-icon\.menu-icon|menu-label)(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["color"]),
+    motivo:
+      "nome e figura della voce del menu cambiano colore in 120 ms quando la voce si accende, come `.m-i .lb` e `.m-i .ic` del prototipo dell'editor (PLAN-ui/editor.html, righe 1220 e 1274)",
+  }),
+  Object.freeze({
+    target: /div\.menu-glide(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "la pastiglia del menu cambia tinta in 120 ms passando a una voce pericolosa, come `.m-hl` del prototipo dell'editor (PLAN-ui/editor.html, righe 1271-1272)",
+  }),
+  Object.freeze({
+    target: /(?:button\.kit-tile\.menu-quick[^ ]*(?: > span\.kit-tile-icon(?::nth-child\(\d+\))? > svg(?::nth-child\(\d+\))?)?|div\.menu-clipboard-glide(?::nth-child\(\d+\))?)$/,
+    properties: Object.freeze(["color", "background-color", "box-shadow"]),
+    motivo:
+      "nella barra degli appunti la parte e la sua figura cambiano colore in 140 ms, e la linguetta si fa d'accento in 140 ms, come `.m-t`, `.m-t .ti` e `.m-thl` del prototipo dell'editor (PLAN-ui/editor.html, righe 1319-1324)",
+  }),
+  Object.freeze({
+    target: /\.tb-add(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "le barre «aggiungi una riga» e «aggiungi una colonna» della tabella prendono il velo del passaggio in 120 ms, come `.tg-add` del prototipo (PLAN-ui/editor.html, righe 875 e 896)",
+  }),
+  Object.freeze({
+    target: /\.tb-(?:letter|rowhead)(?:\.[\w-]+)?(?::nth-child\(\d+\))?(?:::before)?$/,
+    properties: Object.freeze(["color", "background-color"]),
+    motivo:
+      "le lettere e i numeri della tabella prendono fondo e inchiostro in 100 ms al passaggio e alla scelta, e i numeri compaiono col colore in 120 ms, come `.tg .gr-let span` e `.gr-num` del prototipo (PLAN-ui/editor.html, righe 714 e 871)",
+  }),
+  Object.freeze({
+    target: /\.base-kanban-column(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["box-shadow"]),
+    motivo:
+      "la corsia della bacheca sotto una scheda trascinata prende il bordo d'accento in 120 ms, come `.lane` del prototipo (PLAN-ui/editor.html, righe 422-423)",
+  }),
+  Object.freeze({
+    target: /\.base-cal-day(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "il giorno del calendario sotto una nota trascinata prende il velo d'accento in 120 ms, come `.cal > div` del prototipo (PLAN-ui/editor.html, righe 431 e 437)",
+  }),
+  Object.freeze({
+    target: /button\.cm-fub-mx-tile(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "il simbolo della tavolozza delle formule prende il velo in 100 ms al passaggio, come `.mx-s` del prototipo (PLAN-ui/editor.html, riga 999)",
+  }),
+  Object.freeze({
+    target: /div\.export-slot(?:\.[\w-]+)?(?::nth-child\(\d+\))?$|\.export-page(?:\.[\w-]+)?(?::nth-child\(\d+\))? > /,
+    properties: Object.freeze(["background-color", "color", "border-color", "fill", "stroke"]),
+    motivo:
+      "il foglio e la pagina dello spazio «Esporta in PDF» cambiano colore in 200 ms quando cambia un colore della carta o dell'inchiostro, come `.px-pg *, .px-slot` del prototipo (PLAN-ui/editor.html, riga 1066)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di

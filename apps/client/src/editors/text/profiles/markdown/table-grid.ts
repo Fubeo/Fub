@@ -62,8 +62,9 @@ export interface TableGridHost {
   readOnly(): boolean;
   undo(): void;
   redo(): void;
-  /// Esce dalla griglia e rimette il cursore nel testo, prima o dopo la tabella.
-  leave(where: "before" | "after"): void;
+  /// Esce dalla griglia e rimette il cursore nel testo, prima o dopo la
+  /// tabella; `block` (Esc) la sceglie come blocco, se si può.
+  leave(where: "before" | "after" | "block"): void;
   /// La resa in riga di una cella, da sanificare, o `null` per il testo nudo.
   cellHtml(row: number, col: number): string | null;
   /// Monta ciò che la resa delle celle chiede (le formule); restituisce lo smontaggio.

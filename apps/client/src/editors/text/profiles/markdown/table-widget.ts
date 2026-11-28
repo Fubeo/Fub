@@ -13,6 +13,7 @@ import { redo, undo, undoDepth } from "@codemirror/commands";
 import { resolvedLanguage } from "../../../../i18n/strings";
 import { isAllowedLink } from "../../../../ui/sanitize";
 import { notify } from "../../../../ui/notify";
+import { motionLevel } from "../../../../moto";
 import { withLineBreaks } from "../../line-breaks";
 import { followPath, followWikilink, textLinkGesture, type WikilinkFollow } from "./link-gesture";
 import { routeHref } from "./link-syntax";
@@ -30,8 +31,12 @@ import {
   type ParsedTable,
   type TableData,
 } from "./table-model";
+import { blockSelection, runOfSelection, selectBlocks, setBlockSelection } from "./blocks/selection";
+import { innermostAt } from "./blocks/model";
+import { modelOf } from "./blocks/transform";
 import { generatedChartAfter, tableChart } from "./table-chart";
 import { proposesSheet, sheetCells, type TableSheetPort } from "./table-sheet";
+import { slideBelow } from "./slide-below";
 import { TableGrid, type TableChartAction, type TableGridActions } from "./table-grid";
 import { liveStrings } from "./strings";
 
@@ -133,11 +138,15 @@ class TableController {
     this.#propose(parsed);
   }
 
-  /// Un widget nuovo per la stessa tabella: la griglia si aggiorna sul posto.
+  /// Un widget nuovo per la stessa tabella: la griglia si aggiorna sul posto,
+  /// e se cresce o cala le righe sotto scivolano (il `flip()` del prototipo).
   setWidget(widget: TableWidget, parsed: ParsedTable): void {
     this.#widget = widget;
     this.#parsed = parsed;
+    const moves = motionLevel() !== "reduced" && this.grid.element.isConnected;
+    const before = moves ? this.grid.element.offsetHeight : 0;
     this.grid.update(parsed);
+    if (moves) slideBelow(this.grid.element, this.grid.element.offsetHeight - before);
     this.#propose(parsed);
   }
 
@@ -377,13 +386,27 @@ class TableController {
   }
 
   /// Rimette il cursore nel testo prima o dopo la tabella. Una tabella in
-  /// cima o in fondo al documento guadagna una riga su cui scrivere.
-  #leave(where: "before" | "after"): void {
+  /// cima o in fondo al documento guadagna una riga su cui scrivere. Esc
+  /// (`block`) coi Blocchi lascia la tabella scelta come blocco, come il
+  /// prototipo (4398): Invio vi rientra (`enterChosenGrid`) e non scrive una
+  /// riga; senza i Blocchi va dopo.
+  #leave(where: "before" | "after" | "block"): void {
     const view = this.#view;
     const located = this.locate();
     if (!located) {
       view.focus();
       return;
+    }
+    if (where === "block") {
+      const blocks = view.state.field(blockSelection, false) === undefined ? null : modelOf(view.state);
+      const index = blocks ? innermostAt(blocks, located.from) : -1;
+      if (blocks && index >= 0 && blocks[index]!.kind === "table") {
+        // Il fuoco prima della scelta: prenderlo dopo rileggerebbe la selezione.
+        view.focus();
+        view.dispatch({ ...selectBlocks(view.state, blocks, index, index), userEvent: "select" });
+        return;
+      }
+      where = "after";
     }
     const doc = view.state.doc;
     const writable = !view.state.readOnly;
@@ -594,8 +617,10 @@ const theme = EditorView.baseTheme({
     font: "inherit",
   },
   ".tb-adders": { display: "flex", gap: "0.5em", paddingLeft: "2.4em", minHeight: "1.6em" },
+  // Nascoste con l'opacità, come `.tg-add` del prototipo: così compaiono
+  // sfumando (la transizione è della pelle).
   ".tb-add": {
-    visibility: "hidden",
+    opacity: "0",
     border: "none",
     background: "transparent",
     font: "inherit",
@@ -603,7 +628,7 @@ const theme = EditorView.baseTheme({
     padding: "0.1em 0.4em",
     cursor: "pointer",
   },
-  ".tb-frame:hover .tb-add, .tb-frame:focus-within .tb-add": { visibility: "visible" },
+  ".tb-frame:hover .tb-add, .tb-frame:focus-within .tb-add": { opacity: "1" },
   ".tb-add[hidden]": { display: "none" },
 });
 
@@ -620,6 +645,23 @@ function enterSelectedGrid(view: EditorView): boolean {
     return true;
   }
   return false;
+}
+
+/// Invio sulla tabella scelta come blocco vi rientra, sulla cella di prima
+/// (il prototipo, 4418: `GT.focus()`), invece di tornare al testo in fondo al
+/// blocco: la tabella non ha testo dove scrivere.
+function enterChosenGrid(view: EditorView): boolean {
+  const value = view.state.field(blockSelection, false);
+  if (!value) return false;
+  const blocks = modelOf(view.state);
+  const run = runOfSelection(blocks, value);
+  if (!run || run.first !== run.last || blocks[run.first]!.kind !== "table") return false;
+  const from = blocks[run.first]!.from;
+  const controller = mounted(view).find((each) => each.locate()?.from === from);
+  if (!controller) return false;
+  view.dispatch({ effects: setBlockSelection.of(null) });
+  controller.grid.focus();
+  return true;
 }
 
 /// La parte della Live che conosce le griglie: la tastiera per entrarci, la
@@ -654,5 +696,7 @@ export function tableGrids(callbacks: TableWidgetCallbacks): Extension {
       { key: "ArrowDown", run: (view) => enter(view, 1) },
       { key: "ArrowUp", run: (view) => enter(view, -1) },
     ])),
+    // Sopra l'Invio della selezione dei blocchi, che torna al testo.
+    Prec.highest(keymap.of([{ key: "Enter", run: enterChosenGrid }])),
   ];
 }

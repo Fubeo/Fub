@@ -308,7 +308,7 @@ export async function touchFormula(page, gesture) {
     // I riquadri di «Copia come» non hanno testo: si leggono dal nome.
     const items = await page.locator("#context-menu [role=menuitem]").evaluateAll((nodes) =>
       nodes.map((node) => node.getAttribute("aria-label") || node.textContent || ""));
-    for (const label of ["Modifica", "Copia come LaTeX", "Copia come immagine", "Copia come equazione", "Da riga a blocco"]) {
+    for (const label of ["Modifica la formula", "Copia il LaTeX", "Copia come equazione", "Porta su una riga sua"]) {
       if (!items.some((item) => item.includes(label))) throw new Error(`nel menu della formula manca «${label}»: ${items.join(" · ")}`);
     }
     await page.mouse.move(0, 0);

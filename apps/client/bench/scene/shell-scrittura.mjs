@@ -261,6 +261,7 @@ export const S_SCRITTURA = [
     ["live-28-promemoria", "promemoria", "La Live coi promemoria: le pastiglie blu con l'ora, il giorno se non è oggi, grigia col compito fatto"],
     ["live-29-promemoria-stretta", "promemoria", "I promemoria nella finestra minima, 800 px", [], { width: 800, height: 800 }],
     ["live-26-colonne-stretta", "colonne", "La Live con le colonne nella finestra minima, 800 px", [], { width: 800, height: 800 }],
+    ["live-31-pezzi", "pezzi-live", "La Live con una persona, una scadenza lontana, un ripiegabile aperto e la scheda di una nota"],
   ].map(([id, live, title, keys = [], viewport]) => ({
     id,
     title,
@@ -355,7 +356,7 @@ export const S_SCRITTURA = [
     ["formula-18-latex-piu-correzioni", "formula-toccata&mathsource=1&mathhelp=spente", "Un nome con più simboli vicini: la frase li elenca, senza pulsante", "source-guesses"],
     // Il tasto destro e Invio a blocco (T65): il menu della formula, con le
     // copie e il posto; Invio nel blocco va a capo e allinea gli uguali.
-    ["formula-19-menu", "formula-toccata", "Il tasto destro su una formula: Modifica, «Copia come» in riga e «Da riga a blocco»", "menu"],
+    ["formula-19-menu", "formula-toccata", "Il tasto destro su una formula: Modifica la formula, Copia il LaTeX, Porta su una riga sua e «Copia come» in riga", "menu"],
     ["formula-20-allinea", "formula-toccata", "Invio in un blocco $$: un aligned con gli uguali allineati e la riga nuova", "align"],
     // Scegliere un pezzo e le matrici (T66): Maiusc ← sceglie pezzi interi,
     // colorati; in una matrice Tab va alla cella dopo, Invio alla riga dopo.
@@ -441,6 +442,7 @@ export const S_SCRITTURA = [
     ["schede-vive-04-stretta", "Le schede vive nella finestra minima, 800 px", "top", null, NOTE_NARROW],
     ["schede-vive-05-parte-persa", "Il foglio di cui l'intervallo non c'è più: «Intervallo non trovato: Budget!A1:E7» e «Scegli di nuovo» (T43)", "lost", null],
     ["schede-vive-06-scelta", "Il foglio scelto coi Blocchi (un clic sulla testata): il filo della selezione lo circonda (T56)", "top", null, null, null, "sheet"],
+    ["schede-vive-07-ruoli", "Il foglio attivo coi conti come tabella del file: l'intestazione, i numeri, il totale col suo filo, il segno delle formule e l'errore in rosso", "top", "sheet", null, "&formatbar=1&grid=conti-tabella"],
   ].map(([id, title, scroll, activate, viewport, extra, choose]) => ({
     id,
     title,

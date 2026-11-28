@@ -65,7 +65,7 @@
 // si riapre e il disegno si rilegge. Un grafico non ha celle in cui entrare
 // né da scrivere: si cambia nel foglio aperto, con «Apri».
 
-import type { GridBytesCell, GridBytesSession, GridBytesWindow, GridCellStyle, GridMerge, GridObject, GridWindowRequest } from "../../host/contract";
+import type { GridBytesCell, GridBytesSession, GridBytesWindow, GridCellStyle, GridMerge, GridObject, GridTable, GridWindowRequest } from "../../host/contract";
 import { GRID_BYTES_PROTOCOL_VERSION, GRID_FAMILY } from "../../host/contract";
 import { isErrorKind } from "../../host/errors";
 import { t } from "../../i18n/strings";
@@ -81,6 +81,7 @@ import type { CanvasNode } from "../canvas/model";
 import { tsvRows } from "../core/tsv";
 import { editCellIn } from "./compact";
 import type { GridHost } from "./engine";
+import { markCell } from "./card-roles";
 import { cellA1, expandToMerges, mergeAnchor, mergeAt, parseCellA1, parseRangeA1, type GridRange } from "./merges";
 import { columnLabel, type GridPosition } from "./model";
 import { drawObject, GridMediaCache, objectLabel } from "./objects";
@@ -1177,14 +1178,16 @@ class SheetCard implements CardView {
 
   // ── Il disegno ─────────────────────────────────────────────────────────
 
-  #cells(): { readonly cells: Map<number, { readonly cell: GridBytesCell; readonly style: GridCellStyle | undefined }>; readonly merges: GridMerge[] } {
+  #cells(): { readonly cells: Map<number, { readonly cell: GridBytesCell; readonly style: GridCellStyle | undefined }>; readonly merges: GridMerge[]; readonly tables: GridTable[] } {
     const cells = new Map<number, { readonly cell: GridBytesCell; readonly style: GridCellStyle | undefined }>();
     const merges = new Map<string, GridMerge>();
+    const tables = new Map<string, GridTable>();
     for (const window of this.#windows) {
       if (window.sheet !== this.#sheet) continue;
       const rows = new Map(window.rows.map((row) => [row.id, row.index] as const));
       const columns = new Map(window.columns.map((column) => [column.id, column.index] as const));
       for (const merge of window.merges) merges.set(`${merge.row}:${merge.column}`, merge);
+      for (const table of window.tables) tables.set(table.name, table);
       for (const cell of window.cells) {
         const row = rows.get(cell.key.row);
         const column = columns.get(cell.key.column);
@@ -1192,7 +1195,7 @@ class SheetCard implements CardView {
         cells.set(cellKey({ row, column }), { cell, style: window.styles[cell.style] });
       }
     }
-    return { cells, merges: [...merges.values()] };
+    return { cells, merges: [...merges.values()], tables: [...tables.values()] };
   }
 
   #gridlines(): boolean {
@@ -1210,7 +1213,7 @@ class SheetCard implements CardView {
     // scheda può non essere ancora nella pagina.
     if (this.#inNote) this.#paper = this.#readPaper();
     const font = getComputedStyle(this.#root).fontFamily ?? "";
-    const { cells, merges } = this.#cells();
+    const { cells, merges, tables } = this.#cells();
     const rows = this.#rows;
     const columns = this.#columns;
     const range = this.#selectionRange(merges);
@@ -1286,12 +1289,9 @@ class SheetCard implements CardView {
         text.className = "grid-cell-text";
         text.textContent = known?.cell.display ?? "";
         paintCell(element, text, known?.style, known?.cell, font, this.#paper);
-        // Un valore che Fub non ha ricalcolato porta il segno del foglio
-        // (`.stale`): è quello salvato nel file.
-        if (known?.cell.stale) {
-          element.classList.add("stale");
-          element.title = t("grid.workbook.stale");
-        }
+        // I ruoli della cella (intestazione, totale, numero, formula,
+        // errore) e il segno del valore che Fub non ha ricalcolato.
+        markCell(element, known?.cell, tables, source);
         element.append(text);
         place(element, column.offset, row.offset, width, height);
         line.append(element);

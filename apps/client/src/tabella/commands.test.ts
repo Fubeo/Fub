@@ -42,10 +42,17 @@ describe("il catalogo dei comandi della Tabella", () => {
 });
 
 describe("Ctrl+«+» e Ctrl+«−»", () => {
-  it("le righe scelte si inseriscono prima, e la selezione va su quelle nuove", () => {
+  it("le righe scelte si inseriscono sotto, e la selezione va su quelle nuove", () => {
     expect(structureEdit(at(1, 0, 2, 0), "insert")).toEqual({
-      edit: { kind: "insert-rows", at: 1, count: 2 },
-      select: { anchor: { row: 1, column: 0 }, focus: { row: 2, column: 0 } },
+      edit: { kind: "insert-rows", at: 3, count: 2 },
+      select: { anchor: { row: 3, column: 0 }, focus: { row: 4, column: 0 } },
+    });
+  });
+
+  it("una cella del corpo: la riga nuova va sotto la riga attiva", () => {
+    expect(structureEdit(at(2, 1), "insert")).toEqual({
+      edit: { kind: "insert-rows", at: 3, count: 1 },
+      select: { anchor: { row: 3, column: 1 }, focus: { row: 3, column: 1 } },
     });
   });
 
@@ -54,7 +61,7 @@ describe("Ctrl+«+» e Ctrl+«−»", () => {
   });
 
   it("le colonne intere inseriscono e tolgono colonne", () => {
-    expect(structureEdit(at(0, 1, 3, 1), "insert")!.edit).toEqual({ kind: "insert-columns", at: 1, count: 1 });
+    expect(structureEdit(at(0, 1, 3, 1), "insert")!.edit).toEqual({ kind: "insert-columns", at: 2, count: 1 });
     expect(structureEdit(at(0, 1, 3, 1), "delete")!.edit).toEqual({ kind: "delete-columns", from: 1, to: 1 });
   });
 

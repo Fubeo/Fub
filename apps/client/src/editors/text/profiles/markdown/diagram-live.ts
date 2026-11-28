@@ -25,16 +25,14 @@ import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { withLineBreaks } from "../../line-breaks";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, vimOn } from "./blocks/selection";
 import { modelOf } from "./blocks/transform";
+import { slideBelow } from "./slide-below";
 import { liveStrings } from "./strings";
 
 /// La quiete dopo l'ultima battuta prima di ridisegnare.
 export const DIAGRAM_QUIET_MS = 300;
-/// Un disegno nuovo entra in 200 ms, e i blocchi sotto scivolano insieme.
+/// Un disegno nuovo entra in 200 ms (il prototipo, `dgRender`, riga 3855);
+/// le righe sotto scivolano col `flip()` del prototipo (`slide-below.ts`).
 export const DIAGRAM_ENTER_MS = 200;
-const ENTER_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
-/// Le righe sotto che scivolano al più, e quanto oltre la vista (px).
-const SLIDE_MAX = 60;
-const SLIDE_MARGIN = 200;
 
 /// Il corpo di un recinto: senza la riga d'apertura e senza quella di chiusura.
 export function fenceBody(source: string): string {
@@ -143,9 +141,10 @@ export class DiagramLive {
         this.problem = null;
         this.notice.hidden = true;
         this.notice.replaceChildren();
-        // Il disegno nuovo entra (200 ms); il primo è già lì.
+        // Il disegno nuovo entra (200 ms); il primo è già lì. Sfuma il solo
+        // disegno, non la tavola col suo fondo (il prototipo, `.dg-svg`).
         if (previous) {
-          animate(element.querySelector(".mermaid-diagram-view") ?? element, {
+          animate(element.querySelector<HTMLElement>(".mermaid-diagram-view > img") ?? element, {
             from: { opacity: 0.25 }, duration: DIAGRAM_ENTER_MS, easing: "ease-out", whenReduced: "none", lifetime: this.life,
           });
           this.slideFrom = before;
@@ -232,16 +231,10 @@ export class DiagramLive {
     return rest !== before;
   }
 
-  /// Le righe sotto il widget scendono (o salgono) di `delta` px in 200 ms,
-  /// invece di saltare. Soltanto quelle in vista, e non più di `SLIDE_MAX`.
+  /// Le righe sotto il widget scendono (o salgono) di `delta` px, invece di
+  /// saltare (`slideBelow`).
   private slide(delta: number): void {
-    if (Math.abs(delta) < 1 || !this.root.isConnected) return;
-    const limit = (this.root.ownerDocument.defaultView?.innerHeight ?? 0) + SLIDE_MARGIN;
-    let count = 0;
-    for (let line = this.root.nextElementSibling; line && count < SLIDE_MAX; line = line.nextElementSibling, count++) {
-      if (line.getBoundingClientRect().top > limit) break;
-      animate(line, { from: { y: -delta }, duration: DIAGRAM_ENTER_MS, easing: ENTER_EASING, whenReduced: "none" });
-    }
+    slideBelow(this.root, delta);
   }
 
   /// Il disegno che si vede, se c'è: quello che il menu e i tasti usano.

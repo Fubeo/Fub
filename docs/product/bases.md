@@ -267,7 +267,7 @@ della scelta, e «+»; sotto gli attrezzi e «Nuova». Subito dopo le linguette,
 | Attrezzo | Che cosa fa | Che cosa scrive |
 |---|---|---|
 | Filtro | compone il filtro della vista a vista (proprietà, operatore, valore) o come riga di ricerca (`[stato:Arrivata]`); le due forme mostrano lo stesso filtro | `filters` |
-| Ordina | le chiavi dell'ordinamento con la direzione, e il raggruppamento di questa finestra | `sort` |
+| Ordina | un menu «Ordina per» con una voce per colonna, ognuna con Crescente e Decrescente: la scelta sostituisce l'ordinamento con quel solo criterio, e quello in vigore ha la spunta. Più criteri si aggiungono dal menu dell'intestazione di colonna. In fondo, separati, «Raggruppa» e «Ordine dei gruppi» di questa finestra | `sort` |
 | Proprietà | quali colonne mostrare e in che ordine: si trascinano, o Alt+↑ e Alt+↓ dalla tastiera. In cima c'è sempre la colonna della nota, spuntata e fissa («sempre la prima»): non si sposta e non si nasconde, e un `file.name` scritto in `order` resta al suo posto. Sotto, le colonne della vista e poi le proprietà delle note non mostrate; se le note non hanno proprietà, il pannello lo dice | `order` |
 | Cerca | filtra le righe mentre scrivi | niente |
 | «…» | copia ed esporta le righe come CSV | niente |
@@ -411,7 +411,7 @@ filo divide le colonne. Le date si leggono come giorno e mese («2 mar», con
 l'anno se non è questo) e i numeri col separatore delle migliaia («2.600»):
 è solo da guardare, perché il campo di una cella col fuoco torna al valore
 com'è, e la ricerca, il CSV e le copie usano il valore. Le colonne `file.*`,
-`container.*` e le formule sono di sola lettura: la loro cella è testo. In fondo alle righe
+`container.*` e le formule sono di sola lettura: la loro cella è testo. La cella di una Selezione o di uno Stato è la pastiglia dell'opzione, e il clic apre il menu delle opzioni ([Nella tabella di una Base](../reference/property-types.md#nella-tabella-di-una-base)). In fondo alle righe
 «Nuova nota» fa quello che fa «Nuova» nella barra; in sola lettura non c'è.
 Una modifica chiesta (cella, colonna della bacheca, nota spostata nel calendario o nella linea del tempo, gesto della barra) passa anche se il vault cambia o la Base si chiude; se la nota o il file è cambiato o la Base è in sola lettura no, e lo dice la riga di stato o, a Base chiusa, un avviso, che per un gesto rimasto a metà dice che cosa manca. Il testo di una cella non ancora confermato e la nota cambiata da fuori: [la cella in modifica](bases-cell-edit.md).
 

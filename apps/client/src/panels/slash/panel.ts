@@ -22,7 +22,8 @@ import type {
 } from "../../editors/core/editor-menu";
 import { t, type Key } from "../../i18n/strings";
 import { createGroupLabel, createRow, createTile, iconButton, markLit } from "../../kit";
-import { enter, exitGhost, stagger } from "../../moto";
+import { POP_ENTER } from "../../kit/pop-enter";
+import { enter, exitGhost } from "../../moto";
 import { identifier } from "../../ui/a11y";
 import { displayBinding } from "../../ui/commands";
 import { openLifetime } from "../../ui/lifetime";
@@ -663,7 +664,7 @@ export function createSlashPanel(events: SlashPanelEvents, deps: SlashPanelDeps)
       }
       return false;
     },
-    placed(above, caretX) {
+    placed() {
       if (life.closed) return;
       home = dom.parentElement;
       // L'editor può accorciare il pannello dopo che la scelta è già scesa
@@ -685,14 +686,14 @@ export function createSlashPanel(events: SlashPanelEvents, deps: SlashPanelDeps)
       const sheet = sheetWanted();
       dom.classList.toggle("is-sheet", sheet);
       if (sheet) pinSheet(dom);
-      dom.style.transformOrigin = sheet ? "50% 100%" : `${Math.round(caretX)}px ${above ? "100%" : "0"}`;
-      enter(dom, {
-        from: sheet ? { y: 24, opacity: 0 } : { scale: 0.96, y: above ? 6 : -6, opacity: 0 },
-        spring: "snap",
-        whenReduced: "fade",
-        lifetime: life,
-      });
-      stagger(items.slice(0, 8).map((item) => item.element), (element) => enter(element, { from: { y: 6, opacity: 0 }, spring: "soft", lifetime: life }));
+      // Accanto al testo entra come ogni pannello del prototipo (`.pop.slash.in`,
+      // `popin`, PLAN-ui/editor.html righe 469-471 e 3141): dall'angolo in alto
+      // a sinistra, 4 px più su e a scala 0,98, in 140 ms; le voci arrivano con
+      // lui, senza sfalsarsi (riga 1297). Il foglio dal basso, che il
+      // prototipo non ha, sale dal bordo. Col moto ridotto c'è e basta.
+      dom.style.transformOrigin = sheet ? "50% 100%" : "0 0";
+      if (sheet) enter(dom, { from: { y: 24, opacity: 0 }, spring: "snap", whenReduced: "none", lifetime: life });
+      else enter(dom, { from: { scale: POP_ENTER.scale, y: -POP_ENTER.offset, opacity: 0 }, duration: POP_ENTER.ms, easing: POP_ENTER.easing, whenReduced: "none", lifetime: life });
     },
     close() {
       if (life.closed) return;

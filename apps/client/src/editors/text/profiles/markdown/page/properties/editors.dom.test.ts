@@ -1054,3 +1054,94 @@ describe("i bordi", () => {
     expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe("fatto: true # controllato");
   });
 });
+
+describe("gli avvisi dopo una scrittura nel frontmatter (prototipo, `propEditor`)", () => {
+  const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+  const choices = () => [...popover().querySelectorAll<HTMLElement>("[role=option]")];
+
+  it("Stato: l'opzione scelta si scrive e l'avviso dice la riga del file", () => {
+    const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { stato: "status" }, options: { stato: [{ name: "In corso", group: "doing" }, { name: "Fatto", group: "done" }] } }));
+    const { view, notices } = mount("---\nstato: In corso\n---\nTesto", { propertyTypes: () => types });
+    valueOf(view, "stato").click();
+    choices().find((element) => element.textContent === "Fatto" && !element.classList.contains("cm-fub-prop-group"))!.click();
+    expect(text(view)).toBe("---\nstato: Fatto\n---\nTesto");
+    expect(notices).toEqual(["Scritto nel frontmatter: stato: Fatto"]);
+  });
+
+  it("Data: a parole con Invio, «Domani», un giorno; «Togli la data» dice che l'ha tolta", () => {
+    const { view, notices } = mount("---\nscadenza: 2026-03-02\n---\nTesto");
+    valueOf(view, "scadenza").click();
+    const input = popover().querySelector<HTMLInputElement>("input")!;
+    type(input, "venerdì");
+    key(input, "Enter");
+    expect(text(view)).toBe("---\nscadenza: 2026-03-27\n---\nTesto");
+    valueOf(view, "scadenza").click();
+    [...popover().querySelectorAll<HTMLElement>(".cm-fub-prop-date-choice")].find((b) => b.textContent === "Domani")!.click();
+    valueOf(view, "scadenza").click();
+    popover().querySelector<HTMLElement>("[data-day='2026-03-12']")!.click();
+    valueOf(view, "scadenza").click();
+    [...popover().querySelectorAll<HTMLElement>(".cm-fub-prop-date-action")].find((b) => b.textContent === "Togli la data")!.click();
+    expect(text(view)).toBe("---\nscadenza:\n---\nTesto");
+    expect(notices).toEqual([
+      "Scritto: scadenza: 2026-03-27",
+      "Scritto: scadenza: 2026-03-21",
+      "Scritto: scadenza: 2026-03-12",
+      "Tolta la data di «scadenza».",
+    ]);
+  });
+
+  it("Data: un conflitto non dice «Scritto»", () => {
+    const { view, notices } = mount("---\nscadenza: 2026-03-02\n---\nTesto");
+    valueOf(view, "scadenza").click();
+    view.dispatch({ changes: { from: 14, to: 24, insert: "2026-04-01" } });
+    popover().querySelector<HTMLElement>("[data-day='2026-03-12']")!.click();
+    expect(text(view)).toBe("---\nscadenza: 2026-04-01\n---\nTesto");
+    expect(notices).toEqual([]);
+  });
+
+  it("Persone: con la cartella delle persone un nome nuovo nasce come nota lì, si lega e lo si dice", async () => {
+    const made: [string, unknown][] = [];
+    const relations = {
+      search: async () => [],
+      create: async (name: string, target: unknown) => {
+        made.push([name, target]);
+        return { doc: `Persone/${name}.md`, link: `[[Persone/${name}]]` };
+      },
+      open: () => {},
+    };
+    const { view, notices } = mount("---\npersone: [\"[[Anna Rossi]]\"]\n---\n", { searchPeople: async () => [], peopleFolder: () => "Persone", relations });
+    valueOf(view, "persone").click();
+    type(popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!, "Chiara Neri");
+    await settle();
+    const add = choices().find((element) => element.textContent?.includes("Nuova persona «Chiara Neri»"))!;
+    expect(add.querySelector("small")!.textContent).toBe("crea Persone/Chiara Neri.md");
+    add.click();
+    await settle();
+    expect(made).toEqual([["Chiara Neri", { kind: "folder", path: "Persone" }]]);
+    expect(text(view)).toBe("---\npersone: [\"[[Anna Rossi]]\", \"[[Persone/Chiara Neri]]\"]\n---\n");
+    expect(notices).toEqual(["Creata Persone/Chiara Neri.md e aggiunta."]);
+  });
+
+  it("Persone: una nota che non si crea lo dice nel riquadro, e il valore non cambia", async () => {
+    const relations = { search: async () => [], create: async () => { throw { kind: "internal", message: "disk" }; }, open: () => {} };
+    const { view, notices } = mount("---\npersone: [\"[[Anna Rossi]]\"]\n---\n", { searchPeople: async () => [], peopleFolder: () => "Persone", relations });
+    valueOf(view, "persone").click();
+    type(popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!, "Chiara Neri");
+    await settle();
+    choices().find((element) => element.textContent?.includes("Nuova persona"))!.click();
+    await settle();
+    expect(text(view)).toBe("---\npersone: [\"[[Anna Rossi]]\"]\n---\n");
+    expect(popover().querySelector(".cm-fub-prop-note")!.textContent).toContain("«Chiara Neri» non è stata creata");
+    expect(notices).toEqual([]);
+  });
+
+  it("Persone: con la cartella spenta un nome nuovo resta un link, come prima", async () => {
+    const relations = { search: async () => [], create: async () => null, open: () => {} };
+    const { view } = mount("---\npersone: [\"[[Anna Rossi]]\"]\n---\n", { searchPeople: async () => [], peopleFolder: () => "", relations });
+    valueOf(view, "persone").click();
+    type(popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!, "Dario");
+    await settle();
+    choices().find((element) => element.textContent === "Aggiungi «Dario»")!.click();
+    expect(text(view)).toBe("---\npersone: [\"[[Anna Rossi]]\", \"[[Dario]]\"]\n---\n");
+  });
+});

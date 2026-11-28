@@ -232,19 +232,16 @@ describe("i gruppi", () => {
     expect(ids(markdownBlockGroup(hostOf("![[Diario#^a1]]\n", 3).host, null))).toEqual(["markdown.link.open"]);
   });
 
-  it("Tabella: riga, colonna e ordina sono le azioni della tabella", () => {
+  it("Tabella: Riga, Ordina e In foglio, i tre pulsanti del prototipo", () => {
     const doc = "| a | b |\n| - | - |\n| 1 | 2 |\n";
     const { host } = hostOf(doc, doc.indexOf("1"));
     const group = markdownBlockGroup(host, null);
     expect(group?.id).toBe("table");
-    expect(item(group, "markdown.table.row.after").action).toBe("markdown.table.row.after");
-    expect(item(group, "markdown.table.column.after").action).toBe("markdown.table.column.after");
-    // «Trasforma in foglio» (T52): un'azione della tabella, spenta dove non si scrive.
-    expect(item(group, "markdown.table.sheet")).toMatchObject({ label: "Trasforma in foglio", action: "markdown.table.sheet" });
-    const sort = item(group, "markdown.table.sort");
-    expect(sort.items!.map((entry) => (typeof entry === "string" ? entry : entry.action))).toEqual([
-      "markdown.table.sort.ascending",
-      "markdown.table.sort.descending",
+    expect(group!.items.map((entry) => (typeof entry === "string" ? entry : [entry.label, entry.icon, entry.action]))).toEqual([
+      ["Riga", "fmt-plus", "markdown.table.row.after"],
+      ["Ordina", "fmt-sort", "markdown.table.sort.ascending"],
+      // «In foglio» (T52): un'azione della tabella, spenta dove non si scrive.
+      ["In foglio", "fmt-base", "markdown.table.sheet"],
     ]);
     // Tutte le righe della tabella sono lo stesso blocco.
     expect(blockAt(host.read((s) => s), 1)?.start).toBe(blockAt(host.read((s) => s), doc.indexOf("2"))?.start);

@@ -20,6 +20,26 @@ export const VISTE = {
     },
     app: { scena: "launcher-files" },
   },
+  /// Il lanciatore senza risultati in Tutto (L27 dei gesti): «Niente con «x».»
+  /// e i tasti per creare la nota o cercare fra i comandi. Lo stesso testo
+  /// nei due, che non trova niente né nel prototipo né nel vault del banco.
+  "lanciatore-vuoto": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.click("#win #pill");
+        await page.fill("#win #k-q", "zzqqx");
+        await page.waitForSelector("#win .k-none");
+      },
+    },
+    app: {
+      scena: "launcher-files",
+      prepara: async (page) => {
+        await page.fill(".launcher-input", "zzqqx");
+        await page.waitForSelector(".launcher-note[data-suggest]:not([hidden])");
+      },
+    },
+  },
 
   /// Il menu della maniglia: il prototipo lo apre al passo «Al passaggio»
   /// (maniglie sul blocco «punto») col clic sulla presa; l'app dalla scena
@@ -329,6 +349,26 @@ export const VISTE = {
       },
     },
     app: { scena: "schede-vive-02-attiva" },
+  },
+  /// I ruoli delle celle del foglio nella nota: il prototipo allo stesso
+  /// passo, con il Previsto di Stampa (B5) a zero perché la sua quota (E5,
+  /// `=C5/B5`) diventi un errore, che a riposo il prototipo non ha; l'app
+  /// dalla scena coi conti come tabella del file (intestazione e totali).
+  "foglio-ruoli": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Il foglio nella nota");
+        await page.waitForSelector("#win .scard.active");
+        // Il foglio del prototipo vive dentro il suo script: B5 si scrive
+        // come farebbe la persona, un clic sulla cella, «0» e Invio.
+        await page.locator('#win #sh-grid td[data-r="4"][data-c="1"]').click();
+        await page.keyboard.type("0");
+        await page.keyboard.press("Enter");
+        await page.waitForSelector("#win .scard.active .gr td.err");
+      },
+    },
+    app: { scena: "schede-vive-07-ruoli" },
   },
   /// La scheda di documento a riposo (T44): il prototipo al passo «Ogni
   /// formato è una scheda» (la lettera in `.docx` accanto al PDF, che il passo

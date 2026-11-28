@@ -255,6 +255,10 @@ pub const EDITOR_MATH_SOURCE: &str = "editor.math.source";
 /// lascia parentesi e completamento, e la tavolozza a richiesta; `spente`
 /// lascia il LaTeX e la sua anteprima, nient'altro.
 pub const EDITOR_MATH_HELP: &str = "editor.math.help";
+/// Il dollaro scritto all'inizio della riga o dopo uno spazio apre una
+/// formula in riga vuota, col campo a fuoco; chiusa vuota, il dollaro torna
+/// testo. Spento di serie: cambia ciò che si scrive (prezzi, valute).
+pub const EDITOR_MATH_DOLLAR: &str = "editor.math.dollar";
 /// Il nome di chi scrive su questa macchina (Impostazioni › Profilo): firma i
 /// commenti delle note (`{>>@Nome 2026-11-08 17:40: …<<}`). Vuoto finché la
 /// persona non lo sceglie; il primo commento lo chiede, con l'avviso che il

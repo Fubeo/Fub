@@ -128,6 +128,7 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
       anchor: target,
       content,
       className: "kit-hover-card",
+      enterEasing: "ease-out",
       placement: options.placement,
       align: options.align,
       gap: options.gap,

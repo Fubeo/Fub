@@ -3,6 +3,7 @@
 // La shell dice **cosa** mettere nel documento — un allegato appena
 // depositato, una nota trascinata dall'albero — e il profilo dice **come**:
 // la sintassi è del formato, non di chi deposita il file.
+import { EditorSelection, type StateCommand } from "@codemirror/state";
 import type { SurfaceReference } from "../../../core/registry";
 import { mediaKindOfId } from "../../../media/media-types";
 
@@ -31,4 +32,54 @@ export function markdownReference(reference: SurfaceReference): string {
   }
   if (mediaKindOfId(name) !== "other") return `![](${link})`;
   return `[${name.replace(/[[\]\\]/g, "\\$&")}](${link})`;
+}
+
+/// Le righe che stanno in un contenitore (citazione, voce di elenco, riga di
+/// tabella): lì un incorporamento resta dove cade, perché una riga vuota
+/// chiuderebbe il contenitore.
+const CONTAINER_LINE = /^\s*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]|\|)/;
+
+/// Scrive al cursore i rimandi `text`; gli incorporamenti (un'immagine, un PDF
+/// depositati) vanno in un blocco loro (IMP-720). Prima finivano attaccati al testo
+/// della riga, `![](x.png)Il testo…`, e nella Scrittura l'immagine copriva le
+/// parole: ora una riga vuota li separa dal testo che sta prima e dopo,
+/// anche sulle righe vicine, perché senza la riga vuota il Markdown li
+/// legge nello stesso paragrafo. Dentro un contenitore restano dove cadono.
+/// Il cursore va dopo, sul testo che segue. I rimandi scritti come link
+/// (una nota, uno zip) restano nel testo, al cursore.
+export function insertReferencesAtCursor(text: string): StateCommand {
+  return ({ state, dispatch }) => {
+    if (state.readOnly || !text) return false;
+    const doc = state.doc;
+    let { from, to } = state.selection.main;
+    const first = doc.lineAt(from);
+    const last = doc.lineAt(to);
+    let prefix = "";
+    let suffix = "";
+    const embeds = text.split("\n").every((each) => each.startsWith("!["));
+    if (embeds && !CONTAINER_LINE.test(first.text)) {
+      const before = doc.sliceString(first.from, from);
+      const after = doc.sliceString(to, last.to);
+      if (before.trim()) {
+        prefix = "\n\n";
+        from -= before.length - before.trimEnd().length;
+      } else if (first.number > 1 && doc.line(first.number - 1).text.trim()) {
+        prefix = "\n";
+      }
+      if (after.trim()) {
+        suffix = "\n\n";
+        to += after.length - after.trimStart().length;
+      } else if (last.number < doc.lines && doc.line(last.number + 1).text.trim()) {
+        suffix = "\n";
+      }
+    }
+    const insert = `${prefix}${text}${suffix}`;
+    dispatch(state.update({
+      changes: { from, to, insert },
+      selection: EditorSelection.cursor(from + insert.length),
+      userEvent: "input",
+      scrollIntoView: true,
+    }));
+    return true;
+  };
 }

@@ -27,7 +27,8 @@ import {
 } from "./filter";
 import { useBaseIcons, viewIcon } from "./icons";
 import { errorText } from "../../host/errors";
-import { moveColumn, sameColumns, sameKey, sortValue, sortedBy, toggleColumn, withoutSort, type SortEntry } from "./sort";
+import { moveColumn, sameColumns, sameKey, sortValue, toggleColumn, withoutSort } from "./sort";
+import { sortMenuItems } from "./sort-menu";
 import { composingKey } from "../../kit/ime";
 
 /// Perché il file `.base` non si riscrive da qui: la superficie è in sola
@@ -478,54 +479,23 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
   };
 
   // ---- Ordina -------------------------------------------------------------
-  const sortContent = (): HTMLElement => {
-    const plan = model.plan!;
-    const content = element("div", "base-sort");
-    content.append(element("p", "base-pop-title", t("base.sort.title", { name: plan.view })));
-    const list = element("div", "base-sort-rows");
-    const write = (next: SortEntry[]) => { if (writable()) actions.write("sort", sortValue(next)); };
-    for (const entry of plan.sort) {
-      const row = element("div", "base-sort-row");
-      const name = element("span", "base-sort-name", labelOf(plan, entry.key));
-      const direction = element("select", "base-sort-direction");
-      direction.setAttribute("aria-label", t("base.sort.direction", { name: labelOf(plan, entry.key) }));
-      direction.append(option(t("base.sort.asc"), "asc", !entry.descending), option(t("base.sort.desc"), "desc", entry.descending));
-      direction.value = entry.descending ? "desc" : "asc";
-      direction.disabled = !writable();
-      direction.addEventListener("change", () => write(plan.sort.map((each) => sameKey(each.key, entry.key) ? { key: each.key, descending: direction.value === "desc" } : each)));
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "base-sort-remove";
-      remove.setAttribute("aria-label", t("base.sort.remove", { name: labelOf(plan, entry.key) }));
-      remove.append(icon("close"));
-      remove.disabled = !writable();
-      remove.addEventListener("click", () => write(withoutSort(plan.sort, entry.key)));
-      row.append(name, direction, remove);
-      list.append(row);
-    }
-    if (plan.sort.length === 0) list.append(element("p", "base-pop-note", t("base.sort.none")));
-    const add = element("select", "base-sort-add");
-    add.setAttribute("aria-label", t("base.sort.add"));
-    add.append(option(t("base.sort.add"), "", true));
-    const candidates = [...plan.columns.filter((key) => !key.startsWith("formula.")), ...subjects(plan, []).filter((key) => !plan.columns.some((column) => sameKey(column, key)))];
-    for (const key of candidates) if (!sortedBy(plan.sort, key)) add.append(option(labelOf(plan, key), key));
-    add.disabled = !writable() || add.options.length === 1;
-    add.addEventListener("change", () => { if (add.value) write([...plan.sort, { key: add.value, descending: false }]); });
-    content.append(list, add);
-    if (!actions.grouping.hidden) {
-      content.append(element("p", "base-pop-title", t("base.group.by")), actions.grouping);
-    }
-    return content;
+  // Il menu delle colonne (`sort-menu.ts`), come `#b-s` del prototipo: la
+  // colonna scelta col suo verso sostituisce l'ordinamento della vista.
+  const sortKeyIcon = (key: string): string => {
+    if (key === NOTE_NAME) return "fmt-text";
+    const kind = model.kinds(plain(key));
+    return kind === "date" ? "calendar" : kind === "number" ? "hash" : "fmt-text";
   };
   const openSort = (): void => {
     const plan = model.plan;
     if (!plan) return;
-    const box = element("div", "base-pop-box");
-    box.append(sortContent());
-    open(sortButton, t("base.sort.title", { name: plan.view }), "base-sort-popover", box, () => {
-      if (model.plan) box.replaceChildren(sortContent());
-      popover?.reposition();
+    const keys = [...plan.columns.filter((key) => !key.startsWith("formula.")), ...subjects(plan, []).filter((key) => !plan.columns.some((column) => sameKey(column, key)))];
+    const items = sortMenuItems({
+      sort: plan.sort, keys, label: (key) => labelOf(plan, key), icon: sortKeyIcon, writable: writable(),
+      write: (value) => { if (writable()) actions.write("sort", value); },
+      grouping: actions.grouping,
     });
+    openMenu(sortButton, items, t("base.sort.title", { name: plan.view }), undefined, t("base.sort.by"));
   };
 
   // ---- Proprietà ----------------------------------------------------------
@@ -692,11 +662,11 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     closeContextMenu();
   };
   lifetime.add(closeMenu);
-  const openMenu = (anchor: HTMLButtonElement, items: MenuItem[], label: string, header?: { icon: string; kind: string }): void => {
+  const openMenu = (anchor: HTMLButtonElement, items: MenuItem[], label: string, header?: { icon: string; kind: string }, title?: string): void => {
     anchor.setAttribute("aria-expanded", "true");
     menuOpen = true;
     showContextMenu(anchor, items, {
-      label, ...(header ? { header } : {}),
+      label, ...(header ? { header } : {}), ...(title ? { title } : {}),
       onClose: () => { menuOpen = false; anchor.setAttribute("aria-expanded", "false"); },
     });
   };
@@ -872,7 +842,8 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     search.setAttribute("aria-label", t("base.tool.search"));
     search.placeholder = t("base.search.placeholder");
     writtenSummary.textContent = t("base.written");
-    for (const button of [filterButton, sortButton, columnsButton]) button.setAttribute("aria-haspopup", "dialog");
+    for (const button of [filterButton, columnsButton]) button.setAttribute("aria-haspopup", "dialog");
+    sortButton.setAttribute("aria-haspopup", "menu");
     for (const button of [moreButton, templateButton]) button.setAttribute("aria-haspopup", "menu");
     if (!searchButton.hasAttribute("aria-pressed")) searchButton.setAttribute("aria-pressed", "false");
     drawTools();

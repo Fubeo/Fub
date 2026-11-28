@@ -24,7 +24,7 @@ feature `draw` è accesa e i disegni sono accesi:
 - come «Disegno (.svg)» nel menu «Nuovo» del «+» dell'albero, anche al
   telefono, e in «Nuovo ▸» del menu File, del titolo dell'albero e di una
   cartella, che apre la finestra con quella cartella
-  ([il menu «Nuovo»](editor-menus.md#il-menu-nuovo));
+  ([il menu «Nuovo»](tree-and-tab-menus.md#il-menu-nuovo));
 - nel riquadro vuoto e nell'albero vuoto, come «Nuovo disegno…».
 
 Ogni porta apre la stessa finestra. Senza la feature `draw` non c'è nessuna

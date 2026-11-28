@@ -594,13 +594,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_LIVE_REVEAL_LINE, "Della riga del cursore")
         .with(C_EDITOR_LIVE_GUIDE, "Guida mentre scrivi")
         .with(C_EDITOR_LIVE_GUIDE_DESC, "In Scrittura un segno aperto dà subito lo stile al testo e mostra in grigio la chiusura che manca; lo spazio chiude apice e pedice.")
-        .with(C_EDITOR_MATH_SOURCE, "Mostra il LaTeX delle formule")
-        .with(C_EDITOR_MATH_SOURCE_DESC, "Accesa, sotto la formula toccata c'è il campo del suo LaTeX e si scrive lì; il clic sulla formula porta solo agli spazi vuoti. Spenta, la formula resta disegnata e si modifica toccandola: si clicca dove si vuole scrivere.")
-        .with(C_EDITOR_MATH_HELP, "Aiuti nel LaTeX delle formule")
-        .with(C_EDITOR_MATH_HELP_DESC, "Con «Mostra il LaTeX delle formule» accesa. Pieni: parentesi che si chiudono, completamento dopo \\, scrittura veloce (a/b, alpha, ->) e tavolozza. Discreti: solo parentesi e completamento, la tavolozza a richiesta. Spenti: il LaTeX che scrivi e la sua anteprima, nient'altro.")
-        .with(C_EDITOR_MATH_HELP_FULL, "Pieni")
-        .with(C_EDITOR_MATH_HELP_DISCREET, "Discreti")
-        .with(C_EDITOR_MATH_HELP_OFF, "Spenti")
         .with(C_EDITOR_BLOCKS, "Blocchi: maniglie e selezione")
         .with(C_EDITOR_BLOCKS_DESC, "Accesi, ogni blocco ha la maniglia e il «+», Esc seleziona il blocco e Ctrl A prende il blocco, poi tutti. Spenti, Scrittura è un editor di testo: Ctrl A seleziona tutto il testo e Ctrl D la prossima occorrenza.")
         .with(C_MODE_SOURCE, "Sorgente")
@@ -843,6 +836,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             "La cartella del tema in sviluppo: Fub la guarda e rimonta il tema a \
              ogni salvataggio. Si sceglie e si scollega da «Temi installati».",
         );
+    it = super::catalog_math::editor_math_it(it);
     for level in fub_kernel::log::Level::ALL {
         it = it.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),
@@ -1371,13 +1365,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_LIVE_REVEAL_LINE, "Of the line at the cursor")
         .with(C_EDITOR_LIVE_GUIDE, "Guide while typing")
         .with(C_EDITOR_LIVE_GUIDE_DESC, "In Writing an opened mark styles the text at once and shows the missing close in grey; a space closes superscript and subscript.")
-        .with(C_EDITOR_MATH_SOURCE, "Show the LaTeX of formulas")
-        .with(C_EDITOR_MATH_SOURCE_DESC, "On, under the touched formula there is the field with its LaTeX, and you write there; clicking the formula only reaches the empty slots. Off, the formula stays drawn and you edit it by touching it: click where you want to write.")
-        .with(C_EDITOR_MATH_HELP, "Help in the LaTeX of formulas")
-        .with(C_EDITOR_MATH_HELP_DESC, "With “Show the LaTeX of formulas” on. Full: brackets that close themselves, completion after \\, quick writing (a/b, alpha, ->) and the palette. Light: only brackets and completion, the palette on request. Off: the LaTeX you write and its preview, nothing else.")
-        .with(C_EDITOR_MATH_HELP_FULL, "Full")
-        .with(C_EDITOR_MATH_HELP_DISCREET, "Light")
-        .with(C_EDITOR_MATH_HELP_OFF, "Off")
         .with(C_EDITOR_BLOCKS, "Blocks: handles and selection")
         .with(C_EDITOR_BLOCKS_DESC, "On, every block has its handle and «+», Esc selects the block and Ctrl A takes the block, then all of them. Off, Writing is a text editor: Ctrl A selects all the text and Ctrl D the next occurrence.")
         .with(C_MODE_SOURCE, "Source")
@@ -1614,6 +1601,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             "The folder of the theme in development: Fub watches it and remounts \
              the theme at every save. It is chosen and unlinked under «Installed themes».",
         );
+    en = super::catalog_math::editor_math_en(en);
     for level in fub_kernel::log::Level::ALL {
         en = en.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),

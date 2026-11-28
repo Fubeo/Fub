@@ -130,6 +130,7 @@ vi.mock("../../../state/organization", () => ({
     world.log.push(`pin ${doc} ${pinned}`);
   },
 }));
+vi.mock("../../../panels/explorer-rows", () => ({ pickMoveFolders: async (docs: string[]) => world.log.push(`move ${docs.join(",")}`) }));
 vi.mock("../../../state/people", () => ({
   createPerson: async (name: string) => {
     world.log.push(`person ${name}`);
@@ -177,7 +178,7 @@ import { PREVIEW_DELAY_MS, PREVIEW_SLOW_MS } from "./preview";
 
 const nothing = (note: string | null = null): Listing => ({ rows: [], note, total: null });
 /// Una risposta senza righe che offre di creare la nota `name`.
-const offer = (name: string, note = `launcher.note.all.create ${JSON.stringify({ query: name, name })}`): Listing => ({ ...nothing(note), create: name });
+const offer = (name: string, note = `launcher.note.all.none ${JSON.stringify({ query: name })}`): Listing => ({ ...nothing(note), suggest: true, create: name });
 const listed = (rows: Row[], total: number | null = null): Listing => ({ rows, note: null, total });
 const note = (doc: string, extra: Partial<Extract<Row, { kind: "note" }>> = {}): Row => ({
   kind: "note",
@@ -758,7 +759,7 @@ describe("scegliere una riga", () => {
     world.answer = () => offer("Idea nuova");
     launcher.open("all");
     typed("Idea nuova");
-    expect(said()).toBe('launcher.note.all.create {"query":"Idea nuova","name":"Idea nuova"}');
+    expect([...document.querySelectorAll(".launcher-note b, .launcher-note kbd")].map((each) => each.textContent)).toEqual(['launcher.note.all.none {"query":"Idea nuova"}', "Shift+Enter", ">"]);
     press(field(), "Enter", { shiftKey: true });
     await settle();
     expect(world.log).toEqual(["create Idea nuova in -", "open Nuova.md", "focus editor"]);
@@ -999,8 +1000,8 @@ describe("le azioni di una riga (Tab)", () => {
     press(field(), "Tab");
     const shown = rowsShown();
     expect(shown[0]).toBe('launcher.group.actions {"name":"Uno"}');
-    expect(shown).toHaveLength(7);
-    expect(titles()).toEqual(["launcher.action.open", "launcher.action.split", "launcher.action.peek", "launcher.action.rename", "launcher.action.copy_link", "launcher.action.pin"]);
+    expect(shown).toHaveLength(8);
+    expect(titles()).toEqual(["launcher.action.open", "launcher.action.split", "launcher.action.peek", "launcher.action.rename", "launcher.action.move", "launcher.action.copy_link", "launcher.action.pin"]);
     expect(bandSays()).toContain("launcher.hint.back");
     // Con le azioni aperte la domanda non si porta al pannello: il controllo sparisce.
     expect(toPanel().hidden).toBe(true);
@@ -1078,8 +1079,8 @@ describe("le azioni di una riga (Tab)", () => {
   it("Copia il link copia il link della nota, e Appunta la appunta o la toglie", async () => {
     launcher.open("all");
     press(field(), "Tab");
-    // Dalla prima azione (Apri qui): tre giù, a Copia il link.
-    for (let step = 0; step < 4; step++) press(field(), "ArrowDown");
+    // Dalla prima azione (Apri qui): cinque giù, a Copia il link.
+    for (let step = 0; step < 5; step++) press(field(), "ArrowDown");
     press(field(), "Enter");
     await settle();
     expect(world.log).toEqual(["copy links Guida/Uno.md"]);
@@ -1088,7 +1089,7 @@ describe("le azioni di una riga (Tab)", () => {
   it("Appunta scrive l'appunto della nota, e la voce dice se è già appuntata", async () => {
     launcher.open("all");
     press(field(), "Tab");
-    for (let step = 0; step < 5; step++) press(field(), "ArrowDown");
+    for (let step = 0; step < 6; step++) press(field(), "ArrowDown");
     press(field(), "Enter");
     await settle();
     expect(world.log).toEqual(["pin Guida/Uno.md true"]);
@@ -1334,7 +1335,7 @@ describe("le risposte che arrivano tardi", () => {
     world.answer = () => offer("Stampa");
     launcher.open("all");
     typed("Stampa");
-    expect(said()).toBe('launcher.note.all.create {"query":"Stampa","name":"Stampa"}');
+    expect(said()).toBe('launcher.note.all.none {"query":"Stampa"}launcher.note.suggest.create {"key":"Shift+Enter","name":"Stampa","commands":">"}');
     world.answer = () => listed([note("R1/Stampa.pdf")]);
     emit("documents");
     expect(titles()).toEqual(["Stampa"]);
@@ -1605,15 +1606,14 @@ describe("la corsa dalla pillola", () => {
     expect(surface()!.closest(".launcher-layer")).not.toBeNull();
   });
 
-  it("col moto ridotto resta una dissolvenza, e lo stato finale è lo stesso", () => {
+  it("col moto ridotto c'è e basta, e lo stato finale è lo stesso", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("reduced");
     fakeBoxes();
     launcher.open("all");
-    for (const play of driver.plays) {
-      for (const frame of play.keyframes) expect(frame.transform ?? "none").toBe("none");
-    }
+    // Né la scatola né il velo si muovono, come nel prototipo (riga 1237).
+    expect(driver.plays).toHaveLength(0);
     driver.advance(2000);
     expect(surface()!.getAttribute("style")).toBeNull();
     launcher.close();
@@ -1987,7 +1987,7 @@ describe("l'anteprima accanto all'elenco", () => {
     await settle();
     expect(page().textContent).toBe("Resa di a/Uno.md");
 
-    world.answer = () => nothing("launcher.note.all.create");
+    world.answer = () => nothing("launcher.note.all.none");
     type("Nuova");
     vi.advanceTimersByTime(ASK_DELAY_MS);
     await settle();

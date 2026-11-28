@@ -36,7 +36,7 @@ I/O del kernel, e non nasce niente. La prova a vuoto nomina il file senza
 scriverlo; l'annullamento lo manda nel cestino.
 
 Nella shell i due comandi sono «Documento (.docx)» e «Foglio (.xlsx)» del
-[menu «Nuovo»](editor-menus.md#il-menu-nuovo), quando il loro editor è
+[menu «Nuovo»](tree-and-tab-menus.md#il-menu-nuovo), quando il loro editor è
 acceso; la palette chiede il nome, con la cartella già scritta.
 
 I comandi appartengono ai bundle `fub.rich` e `fub.xlsx`: spento il bundle, o

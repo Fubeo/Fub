@@ -7,6 +7,7 @@ import type { GridMerge } from "../../host/contract";
 import { columnLabel, type GridPosition } from "./model";
 import { cellA1, mergeAt, mergesIn, type GridRange } from "./merges";
 import { commentDescription } from "./comment-card";
+import { cellRoles } from "./card-roles";
 import { rectPieces, type Bands, type MarkPart, type Rect } from "./marks";
 import { horizontalOf, iconOf, paintBorders, paintCell, spills } from "./paint";
 import { morphChildren, placeInOrder, setAttributeIfChanged, syncAttributes } from "./dom-sync";
@@ -811,6 +812,10 @@ export const paintMethods = {
     } else if (bytes?.link) {
       element.title = bytes.link.tooltip ?? bytes.link.target;
     }
+    // I ruoli (intestazione e totale di una tabella, numero, formula, errore)
+    // come sulla resa della scheda: si vedono solo nel foglio dentro la nota
+    // (`structure/grid.css`, sotto `.live-card`).
+    for (const role of cellRoles(bytes, this.tables(), position)) element.classList.add(`cell-${role}`);
     if (bytes?.stale) element.classList.add("stale");
     if (bytes && this._pendingCells.has(bytes)) element.classList.add("pending");
     if (bytes?.conflict) {

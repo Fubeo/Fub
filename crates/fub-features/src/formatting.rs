@@ -620,7 +620,9 @@ const BUTTONS: &[Button] = &[
 /// che cambia il blocco della riga. Fuori la cronologia, i gesti sul
 /// carattere, le operazioni sulla tabella e sulle proprietà già scritte: un
 /// «/» si scrive dove si comincia qualcosa, non su una selezione. Il
-/// sottolineato fa eccezione, come in Notion: col «/» apre la coppia vuota.
+/// sottolineato fa eccezione, come in Notion: col «/» apre la coppia vuota;
+/// così la formula in riga, che col «/» apre una formula vuota col campo a
+/// fuoco, come nel prototipo.
 /// I colori non ci sono: il «/» li mostra in una voce sola, «Colore ›», e li
 /// trova scrivendo, perché restano azioni dell'editor.
 const SLASH: &[&str] = &[
@@ -646,6 +648,7 @@ const SLASH: &[&str] = &[
     "markdown.linkcard",
     "markdown.codeblock",
     "markdown.mathblock",
+    "markdown.math",
     "markdown.diagram",
     "markdown.image",
     "markdown.link",

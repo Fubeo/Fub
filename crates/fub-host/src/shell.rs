@@ -233,6 +233,10 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // La barra di formato (`editor.toolbar`): nascosta, o l'ultima forma
     // visibile.
     ("shell.toolbar.toggle", None),
+    // Maniglie e selezione dei blocchi (`editor.blocks`), come la voce del
+    // menu «…» della pagina. **Senza accordo**: si cambia una volta, come una
+    // preferenza, non cento volte al giorno.
+    ("shell.blocks.toggle", None),
     // Lo spazio dell'interfaccia (`chrome.compactness`), un passo alla volta
     // come lo zoom: più compatta lascia più posto al foglio. **Senza accordo**:
     // `Mod-=` e `Mod--` sono dello zoom, e un gesto che si fa quando si cambia

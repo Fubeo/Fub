@@ -1,5 +1,5 @@
 // I passi del «/»: ciò che una voce con «›» apre nello stesso riquadro. La
-// tabella, il colore, la data, il riquadro, la nota da collegare o
+// tabella, il colore, il riquadro, la nota da collegare o
 // incorporare, il linguaggio del codice e il diagramma.
 //
 // Un passo non prende il fuoco: il pannello gli passa i tasti finché è
@@ -8,7 +8,6 @@
 import type { SlashMenuEntry, SlashPicker } from "../../../editors/core/editor-menu";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { calloutStep, colorStep, diagramStep, tableStep } from "./grids";
-import { dateStep } from "./date";
 import { codeStep, noteStep } from "./search";
 
 /// Una nota che si può collegare, com'è scritta nel link.
@@ -67,7 +66,6 @@ export interface StepContext {
 const STEPS: Readonly<Record<SlashPicker, (context: StepContext) => SlashStep>> = {
   table: tableStep,
   color: colorStep,
-  date: dateStep,
   callout: calloutStep,
   note: (context) => noteStep(context, false),
   embed: (context) => noteStep(context, true),

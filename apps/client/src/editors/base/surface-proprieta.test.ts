@@ -187,9 +187,10 @@ describe("una Base nuova vede le proprietà delle note della sua cartella", () =
       popover("base-columns-popover").querySelector<HTMLInputElement>('.base-column[data-column="stato"] input')!.click();
       await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("base.view.set", expect.objectContaining({ key: "order", value: JSON.stringify(["stato"]) })));
       await vi.waitFor(() => expect(host.querySelector('.base-table th[data-column="stato"]')).not.toBeNull());
-      const cellOf = (doc: string) => host.querySelector<HTMLInputElement>(`.base-table tr[data-doc="${doc}"] .base-cell[data-column="stato"] input`);
-      await vi.waitFor(() => expect(cellOf("Redazione/Il brodo lungo.md")?.value).toBe("Pubblicato"));
-      expect(cellOf("Redazione/Il pane della nonna.md")!.value).toBe("Bozza");
+      // «stato» è uno Stato del registro: la cella è la sua pastiglia.
+      const cellOf = (doc: string) => host.querySelector<HTMLButtonElement>(`.base-table tr[data-doc="${doc}"] .base-cell[data-column="stato"] .base-cell-opt`);
+      await vi.waitFor(() => expect(cellOf("Redazione/Il brodo lungo.md")?.textContent).toBe("Pubblicato"));
+      expect(cellOf("Redazione/Il pane della nonna.md")!.textContent).toBe("Bozza");
       // A `derive` vanno solo le proprietà che il piano chiede.
       expect(derivedProps[0]).toEqual([]);
       expect(derivedProps[derivedProps.length - 1]).toEqual(["stato"]);

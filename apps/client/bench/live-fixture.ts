@@ -1056,8 +1056,50 @@ export const LIVE_CASES: Readonly<Record<string, LiveCase>> = {
   "battuta-valori-100": typingValuesNote(50, 100),
   // I grafici (T54): dal foglio e da una tabella.
   grafici: { text: CHARTS_NOTE, cursor: null },
+  // I pezzi della Live che le altre note non hanno, come nella nota del
+  // prototipo (`B0`, righe 2716-2741 di `editor.html`): un compito con una
+  // persona e una scadenza lontana (il banco è fermo al 19 agosto 2026, il
+  // prototipo al 9 novembre: nove giorni dopo, grigia), un ripiegabile aperto
+  // e la scheda di una nota. Il cursore resta sotto, fuori da tutto.
+  "pezzi-live": {
+    ...at([
+      "# La mostra",
+      "",
+      "- [ ] Mandare l'elenco delle opere a [[Persone/Luca Ferri|Luca Ferri]] 📅 2026-08-28",
+      "- [x] Fissare la data con la biblioteca",
+      "",
+      "<details open>",
+      "<summary>Dove stanno i preventivi</summary>",
+      "",
+      "Le lettere dei fornitori sono in Risorse/Preventivi.",
+      "",
+      "</details>",
+      "",
+      "[[Allestimento]]",
+      "",
+      "§",
+    ].join("\n")),
+    files: {
+      "Persone/Luca Ferri.md": "# Luca Ferri\n",
+      "Allestimento.md": "---\nicon: 🧰\ndescription: Pianta della sala, luci e percorso.\ncover: true\ndate: 2026-08-18\n---\n# Allestimento\n",
+    },
+  },
   "lunga-4000": longNote(4000),
 };
+
+/// Le proprietà del frontmatter di un file della Live (`files` del caso), come
+/// le leggerebbe l'indice: righe `chiave: valore` semplici, i valori come
+/// testo. Un file senza frontmatter non ne ha (`{}`, così chi le sparge nella
+/// risposta lascia la voce com'è).
+export function frontmatterProperties(text: string | undefined): { properties?: { key: string; value: string }[] } {
+  const block = text === undefined ? null : /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!block) return {};
+  const properties = block[1]!.split("\n").flatMap((line) => {
+    const pair = /^([\w-]+):\s*(.+)$/.exec(line);
+    return pair ? [{ key: pair[1]!, value: pair[2]!.trim() }] : [];
+  });
+  return properties.length === 0 ? {} : { properties };
+}
 
 /// Il caso della query, o niente. `sonda` prende il testo da `text` (vedi
 /// `probeCase`).

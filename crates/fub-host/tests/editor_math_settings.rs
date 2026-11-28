@@ -12,6 +12,7 @@ use fub_kernel::{MachineSettings, SystemLocale, ViewStates};
 
 const SOURCE: &str = "editor.math.source";
 const HELP: &str = "editor.math.help";
+const DOLLAR: &str = "editor.math.dollar";
 
 /// Il vault in `root`, con le impostazioni della macchina nel file `machine`.
 fn mounted(root: &Utf8Path, machine: &Utf8Path) -> fub_host::mount::Mounted {
@@ -92,6 +93,33 @@ fn the_math_settings_start_off_and_full_and_survive_a_restart() {
     assert_eq!(
         std::fs::read_to_string(root.join("nota.md")).unwrap(),
         "# Nota\n\n$x^2$\n"
+    );
+}
+
+/// Il dollaro che apre una formula cambia ciò che si scrive (prezzi,
+/// valute): è spento di serie, della macchina, e resta dopo il riavvio.
+#[test]
+fn the_dollar_rule_starts_off_and_survives_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, machine) = places(&dir);
+    {
+        let mut mounted = mounted(&root, &machine);
+        let ws = &mut mounted.workspace;
+        assert_eq!(ws.setting(DOLLAR).unwrap(), SettingValue::Toggle(false));
+        ws.set_setting(DOLLAR, SettingValue::Toggle(true)).unwrap();
+        assert!(ws
+            .set_setting(DOLLAR, SettingValue::Text("sì".into()))
+            .is_err());
+    }
+    let machine_text = std::fs::read_to_string(&machine).expect("il file della macchina");
+    assert!(
+        machine_text.contains(&format!("\"{DOLLAR}\"")),
+        "{machine_text}"
+    );
+    let reopened = mounted(&root, &machine);
+    assert_eq!(
+        reopened.workspace.setting(DOLLAR).unwrap(),
+        SettingValue::Toggle(true)
     );
 }
 

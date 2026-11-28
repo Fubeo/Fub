@@ -66,6 +66,7 @@ import { PEZZI_LANCIATORE_MENU } from "./editor/pezzi-lanciatore-menu.mjs";
 import { PEZZI_MENU_FINESTRE } from "./editor/pezzi-menu-finestre.mjs";
 import { PEZZI_SLASH_SCHEDE } from "./editor/pezzi-slash-schede.mjs";
 import { PEZZI_TABELLE_FOGLI } from "./editor/pezzi-tabelle-fogli.mjs";
+import { PEZZI_PROPRIETA } from "./editor/pezzi-proprieta.mjs";
 import { VISTE_AREE } from "./editor/viste-aree.mjs";
 import { VISTE as VISTE_PRIME } from "./editor/viste.mjs";
 export { STATI } from "./editor/comuni.mjs";
@@ -182,6 +183,7 @@ export const PEZZI = [
   ...PEZZI_DIAGRAMMA,
   ...PEZZI_COMMENTI_SBIRCIATA,
   ...PEZZI_MENU_FINESTRE,
+  ...PEZZI_PROPRIETA,
 ];
 
 /// La ragione delle voci escluse: la cornice della finestra, la banda di
@@ -209,24 +211,6 @@ export const DA_COPRIRE = [
     app: '.declared-view[data-view-id="tasks"] .ui-list-item',
     perche:
       "i Compiti nell'ispettore (#432, `.ith`/`.trow`): il banco non ha una scena con la vista dei compiti, e l'ispettore del banco non ne ha la scheda",
-  },
-  {
-    id: "compiti.nota",
-    prototipo: ".chk",
-    app: null,
-    perche: "la casella dei compiti nel testo della nota: nessun lavoro l'ha ancora portata dal prototipo",
-  },
-  {
-    id: "proprieta.opzione",
-    prototipo: ".opt",
-    app: null,
-    perche: "la pastiglia di una scelta (lo Stato): fino a T9 Selezione e Stato si scrivono come testo (#421)",
-  },
-  {
-    id: "proprieta.editor",
-    prototipo: ".pop .m",
-    app: null,
-    perche: "gli editor dei tipi aperti (#421, scene proprieta-02…09): la mappa non ha ancora le loro viste; il calendario (`.pop .dp`) è coperto dai pezzi `data.*` dal 2026-11-28",
   },
   // ── differenze trovate dal controllo del 2026-11-21 ─────────────────────
   // docs/misure/2026-11-21-conformita-editor.md: nessun lavoro le ha ancora
@@ -318,48 +302,6 @@ export const DA_COPRIRE = [
   // voce diventa rossa. I numeri sono «prototipo → app», giorno e notte.
   // I pezzi interi che nessuna vista apre dai due lati, o che l'app non ha.
   {
-    id: "tabella.fantasma",
-    prototipo: ".tg-ghost",
-    app: ".tb-grid .tb-drop",
-    perche: "controllo del 2026-11-28: la riga o la colonna fantasma si vede solo mentre se ne trascina una, e nessuna vista la tiene ferma a metà gesto",
-  },
-  {
-    id: "tabella.riempi-anteprima",
-    prototipo: ".tg .gr td.fillp",
-    app: ".tb-grid .tb-cell.is-fill",
-    perche: "controllo del 2026-11-28: le celle che il riempimento raggiungerà si vedono solo mentre si tira la maniglia, e nessuna vista la tiene ferma a metà gesto",
-  },
-  {
-    id: "foglio.intestazione",
-    prototipo: ".scard .gr td.hd",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: le celle del foglio nella nota sono elementi (`.grid-cell`), ma l'app non dà loro ruoli: la riga d'intestazione ha il grassetto, il colore e il fondo che le dà il file (Conti.xlsx: rosso corsivo), non quelli di `.gr td.hd` (grassetto 600, fondo del vassoio). Fub mostra il file com'è e non inventa una riga d'intestazione",
-  },
-  {
-    id: "foglio.numero",
-    prototipo: ".scard .gr td.num",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: il numero sta già a destra, come vuole il formato del file; le cifre a larghezza fissa (`tabular-nums`) di `.gr td.num` l'app non le mette, perché la cella non sa di essere un numero: lo sa il file",
-  },
-  {
-    id: "foglio.totale",
-    prototipo: ".scard .gr td.tot",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: la riga del totale (grassetto e filo da 1,5 px sopra) è un ruolo del prototipo; nel file il totale è una riga come le altre, con la formattazione che il file le dà",
-  },
-  {
-    id: "foglio.formula",
-    prototipo: ".scard .gr td.fx::after",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: il segno verde nell'angolo della cella con una formula: le celle dell'app non dicono se il valore viene da una formula, e il segno non c'è",
-  },
-  {
-    id: "foglio.errore",
-    prototipo: ".scard .gr td.err",
-    app: ".live-card .grid-cell",
-    perche: "controllo del 2026-11-28: la cella in errore in rosso: le celle dell'app non dicono se il valore è un errore (#DIV/0! e simili), e l'app lo scrive col colore del file",
-  },
-  {
     id: "diagramma.pannello",
     prototipo: ".dg-ed",
     app: null,
@@ -400,17 +342,5 @@ export const DA_COPRIRE = [
     prototipo: ".dg-svg .lt",
     app: ".mermaid-diagram-view img",
     perche: "controllo del 2026-11-28: le etichette delle frecce stanno dentro l'immagine del diagramma",
-  },
-  {
-    id: "avviso.codice",
-    prototipo: ".toast code",
-    app: null,
-    perche: "controllo del 2026-11-28: un tasto o un nome scritto nell'avviso (`code`): l'app scrive l'avviso come testo semplice (`notify` prende una stringa), e dargli una forma è logica dell'avviso, non aspetto",
-  },
-  {
-    id: "sbirciata.icona",
-    prototipo: ".peek-b .pi",
-    app: null,
-    perche: "controllo del 2026-11-28: l'icona grande della nota in testa alla sbirciata: la nota del banco non ha un'icona, e la sbirciata dell'app mostra la nota com'è",
   },
 ];

@@ -45,6 +45,23 @@ function commit(session: Session, value: PropertyWrite | null): WriteOutcome {
   return outcome;
 }
 
+/// La voce che crea: il «+», il nome e, sotto, più piano, dove va (`.lb
+/// small` nel prototipo).
+function createRow(element: HTMLElement, text: string, where: string): void {
+  const figure = iconEl("plus");
+  figure?.setAttribute("aria-hidden", "true");
+  const label = document.createElement("span");
+  label.className = "cm-fub-prop-menu-label";
+  const named = document.createElement("span");
+  named.textContent = text;
+  const hint = document.createElement("small");
+  hint.className = "cm-fub-prop-menu-hint";
+  hint.textContent = where;
+  label.append(named, hint);
+  element.classList.add("cm-fub-prop-create");
+  element.replaceChildren(...(figure ? [figure] : []), label);
+}
+
 function conflictText(session: Session): string {
   return liveStrings.t("page.properties.conflict", { key: session.key, value: session.host.current(session.key)?.value ?? "" });
 }
@@ -395,6 +412,12 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
       return;
     }
     popover.close();
+    // Com'è finita nel file, come l'avviso del prototipo (`datePicker`).
+    if (outcome === "written") {
+      host.notify?.(value === ""
+        ? liveStrings.t("page.properties.date.cleared", { key: entry.key })
+        : liveStrings.t("page.properties.date.written", { key: entry.key, value }), "info");
+    }
     if (withTime && date !== "" && declared === "date") void promote();
   };
   /// La proprietà dichiarata Data diventa Data e ora nel registro, come
@@ -622,6 +645,9 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
   let found: string[] = [];
   let query = "";
   let asked = 0;
+  let creating = false;
+  // Con la cartella delle persone, un nome nuovo nasce come nota lì.
+  const folder = host.relations?.create ? (host.peopleFolder?.() ?? "") : "";
   const body = document.createElement("div");
   body.className = "cm-fub-prop-people";
   const search = document.createElement("div");
@@ -666,6 +692,10 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     items: [],
     key: (option) => option.id,
     render: (option, row) => {
+      if (option.add && folder) {
+        createRow(row, liveStrings.t("page.properties.people.new", { name: option.name }), liveStrings.t("page.properties.people.new.where", { path: `${folder}/${option.name}.md` }));
+        return;
+      }
       if (option.add) {
         row.textContent = liveStrings.t("page.properties.people.add", { name: option.name });
         return;
@@ -678,7 +708,8 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     },
     selected: (option) => option.chosen,
     onActivate: (option) => {
-      write(option.chosen ? chosen.filter((link) => link !== option.link) : [...chosen, option.link]);
+      if (option.add && folder) void create(option.name);
+      else write(option.chosen ? chosen.filter((link) => link !== option.link) : [...chosen, option.link]);
     },
     owner: input,
     focus: "activedescendant",
@@ -686,7 +717,7 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
   });
   /// Scrive le persone scelte. Se il valore è cambiato sotto, la scelta resta
   /// (le spunte la mostrano), lo si dice, e «Scrivi la mia» la scrive.
-  function write(next: string[]): void {
+  function write(next: string[]): WriteOutcome {
     const outcome = commit(state, next);
     if (outcome === "conflict") {
       chosen = next;
@@ -697,6 +728,28 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
     }
     refresh();
     input.focus();
+    return outcome;
+  }
+  /// «Nuova persona»: la sua nota nella cartella delle persone, poi il link,
+  /// come `@` nel testo e il prototipo. Se la nota non si crea il riquadro lo
+  /// dice e la proprietà non cambia.
+  async function create(name: string): Promise<void> {
+    if (creating || !folder || !host.relations?.create) return;
+    creating = true;
+    const made = await host.relations.create(name, { kind: "folder", path: folder }).then(
+      (created) => created ?? liveStrings.t("page.properties.relation.create.unknown"),
+      (error: unknown) => errorText(error, "specie"),
+    );
+    creating = false;
+    if (own.closed) return;
+    if (typeof made === "string") {
+      say(note, liveStrings.t("page.properties.relation.create.failed", { name, reason: made }));
+      input.focus();
+      return;
+    }
+    query = "";
+    input.value = "";
+    if (write([...chosen, made.link]) === "written") host.notify?.(liveStrings.t("page.properties.people.created", { path: made.doc }), "info");
   }
   /// `first`: una ricerca nuova attiva la prima proposta, che Invio sceglie.
   const refresh = (first = false) => {
@@ -841,20 +894,9 @@ export function openRelationEditor(entry: PropertyEntry, anchor: HTMLButtonEleme
         return;
       }
       if (row.kind === "create") {
-        const figure = iconEl("plus");
-        figure?.setAttribute("aria-hidden", "true");
-        const label = document.createElement("span");
-        label.className = "cm-fub-prop-menu-label";
-        const named = document.createElement("span");
-        named.textContent = liveStrings.t("page.properties.relation.create", { name: row.name });
-        const hint = document.createElement("small");
-        hint.className = "cm-fub-prop-menu-hint";
-        hint.textContent = target === null
+        createRow(element, liveStrings.t("page.properties.relation.create", { name: row.name }), target === null
           ? liveStrings.t("page.properties.relation.create.any")
-          : liveStrings.t(target.kind === "type" ? "page.properties.relation.create.type" : "page.properties.relation.create.folder", { target: targetLabel(target) });
-        label.append(named, hint);
-        element.classList.add("cm-fub-prop-create");
-        element.replaceChildren(...(figure ? [figure] : []), label);
+          : liveStrings.t(target.kind === "type" ? "page.properties.relation.create.type" : "page.properties.relation.create.folder", { target: targetLabel(target) }));
         return;
       }
       const check = document.createElement("span");
@@ -1009,7 +1051,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
   const note = noteElement();
   const foot = document.createElement("p");
   foot.className = "cm-fub-prop-foot";
-  const footIcon = iconEl("base-sliders");
+  const footIcon = iconEl("prop-sliders");
   footIcon?.setAttribute("aria-hidden", "true");
   const footText = document.createElement("span");
   footText.textContent = liveStrings.t("page.properties.options.foot", { key: entry.key });
@@ -1045,19 +1087,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
         return;
       }
       if (row.kind === "create") {
-        const figure = iconEl("plus");
-        figure?.setAttribute("aria-hidden", "true");
-        // Il nome e, sotto, più piano, dove va e con che colore (`.lb small`).
-        const label = document.createElement("span");
-        label.className = "cm-fub-prop-menu-label";
-        const named = document.createElement("span");
-        named.textContent = liveStrings.t("page.properties.options.create", { name: row.name });
-        const hint = document.createElement("small");
-        hint.className = "cm-fub-prop-menu-hint";
-        hint.textContent = liveStrings.t(status ? "page.properties.options.create.status" : "page.properties.options.create.select");
-        label.append(named, hint);
-        element.classList.add("cm-fub-prop-create");
-        element.replaceChildren(...(figure ? [figure] : []), label);
+        createRow(element, liveStrings.t("page.properties.options.create", { name: row.name }), liveStrings.t(status ? "page.properties.options.create.status" : "page.properties.options.create.select"));
         return;
       }
       const check = document.createElement("span");
@@ -1101,6 +1131,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
       return;
     }
     popover.close();
+    if (outcome === "written") host.notify?.(liveStrings.t("page.properties.options.written", { key: entry.key, value: name }), "info");
   }
 
   /// Crea l'opzione nel registro, poi la scrive. Un rifiuto del registro si

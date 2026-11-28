@@ -85,7 +85,7 @@ import { join } from "node:path";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
 import { GESTURE_SCENE, SCENE, sceneUrl } from "./scene.mjs";
-import { openStage, prepareScene, stillShot, watchCsp, MOMENT, OUTPUT, WINDOW } from "./stage.mjs";
+import { openStage, prepareScene, stillShot, watchCsp, MOMENT, OUTPUT, WINDOW, portFromArgs } from "./stage.mjs";
 import {
   CHOREOGRAPHIES,
   UNCOVERED,
@@ -979,7 +979,7 @@ await mkdir(REPORT, { recursive: true });
 // Una corsa dura minuti: un file salvato intanto non deve ricaricare la pagina
 // sotto la misura. Il server non guarda il disco e non manda aggiornamenti
 // (`watch: false` di `openStage`: un `watch: null` in linea Vite lo ignora).
-const stage = await openStage({ watch: false, browserArgs: BROWSER_ARGS });
+const stage = await openStage({ port: portFromArgs(), watch: false, browserArgs: BROWSER_ARGS });
 const report = [];
 try {
   for (const choreography of chosen) {

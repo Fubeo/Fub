@@ -958,6 +958,20 @@
   "fine/elemento/1-28": "b471f4ce0d104deb",
   "fine/mai/1-28": "b471f4ce0d104deb"
  },
+ "live/pezzi-live": {
+  "zero/riga/1-15": "91db7fa20503ad4d",
+  "zero/elemento/1-15": "91db7fa20503ad4d",
+  "zero/mai/1-15": "776adb25bd7845ee",
+  "terzo/riga/1-15": "441834267505fd63",
+  "terzo/elemento/1-15": "776adb25bd7845ee",
+  "terzo/mai/1-15": "776adb25bd7845ee",
+  "fine/riga/1-15": "776adb25bd7845ee",
+  "fine/elemento/1-15": "776adb25bd7845ee",
+  "fine/mai/1-15": "776adb25bd7845ee",
+  "caso/riga/1-15": "776adb25bd7845ee",
+  "caso/elemento/1-15": "776adb25bd7845ee",
+  "caso/mai/1-15": "776adb25bd7845ee"
+ },
  "live/lunga-4000": {
   "zero/riga/1-8000": "741638a51685432c",
   "zero/elemento/1-8000": "741638a51685432c",

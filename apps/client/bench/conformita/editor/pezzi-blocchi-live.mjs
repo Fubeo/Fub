@@ -177,4 +177,69 @@ export const PEZZI_BLOCCHI_LIVE = [
     proprieta: ["background-color", "color", "opacity"],
     gesto: { tipo: "hover", prototipo: [BLOCCO_PROTOTIPO, "#g-grip"], app: [BLOCCO_APP, ".pane.focus .cm-fub-block-handles[data-active='true'] .cm-fub-block-grip"] },
   },
+  // ── i pezzi della scena `live-31-pezzi` (giro 4 del 2026-11-28) ─────────
+  // La casella del compito nel testo, intera: il quadretto a riposo, dove
+  // sta rispetto alla riga e la sua pittura (`live.casella` ne guarda solo
+  // misura e colori).
+  {
+    id: "compiti.nota",
+    vista: "live-pezzi",
+    contesto: "documento",
+    prototipo: ".blk[data-id='task2'] .chk",
+    app: ".pane.focus .cm-line:has(.cm-fub-person) .cm-fub-checkbox",
+    proprieta: [...BASE, ...DIMENSIONI, "display"],
+  },
+  // La persona in riga (`@`): la pastiglia col vassoio e il filo.
+  {
+    id: "live.persona",
+    vista: "live-pezzi",
+    contesto: "documento",
+    prototipo: ".pill-in.at",
+    app: ".pane.focus .cm-fub-person",
+    proprieta: [...BASE, "display", "vertical-align", "white-space"],
+  },
+  // La scadenza lontana, grigia: nove giorni dopo, dai due lati.
+  {
+    id: "live.scadenza",
+    vista: "live-pezzi",
+    contesto: "documento",
+    prototipo: ".blk[data-id='task2'] .due",
+    app: ".pane.focus .cm-fub-due:not(.cm-fub-due-near)",
+    proprieta: [...BASE, "height"],
+  },
+  // La scheda di una nota: il prototipo `.card` è il pulsante, nell'app il
+  // pulsante `.cm-fub-note-card-main` dentro il suo gruppo.
+  {
+    id: "live.scheda-nota",
+    vista: "live-pezzi",
+    contesto: "documento",
+    prototipo: ".blk[data-t='card'] .card",
+    app: ".pane.focus .cm-fub-note-card-main",
+    proprieta: [...BASE, "display"],
+  },
+  {
+    id: "live.scheda-nota-titolo",
+    vista: "live-pezzi",
+    contesto: "documento",
+    prototipo: ".blk[data-t='card'] .card-t",
+    app: ".pane.focus .cm-fub-note-card-title",
+    proprieta: ["font", "color", "gap", "display", "align-items"],
+  },
+  {
+    id: "live.scheda-nota-copertina",
+    vista: "live-pezzi",
+    contesto: "documento",
+    prototipo: ".blk[data-t='card'] .card-img",
+    app: ".pane.focus .cm-fub-note-card-cover",
+    proprieta: ["width", "background", "border-radius"],
+  },
+  // Il corpo del ripiegabile aperto.
+  {
+    id: "live.ripiegabile-corpo",
+    vista: "live-ripiegabile-aperto",
+    contesto: "documento",
+    prototipo: ".blk[data-id='prev'] .toggle-b",
+    app: ".pane.focus .cm-fub-details-body",
+    proprieta: ["padding", "font", "color", "display"],
+  },
 ];

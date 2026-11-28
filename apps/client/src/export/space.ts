@@ -430,7 +430,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
 
   function flashRun(section: HTMLElement): Animation | undefined {
-    return section.getAnimations?.().find((run) => run instanceof CSSAnimation && run.animationName === "export-flash");
+    return section.getAnimations?.().find((run) => run instanceof CSSAnimation && run.animationName.startsWith("export-flash"));
   }
 
   function toggleSection(id: string): void {

@@ -203,6 +203,17 @@ describe("la regola 3: la pittura che viene dal prototipo", () => {
     expect(prototypePaint("transizione CSS", "div > button.cm-fub-block-menu", "color")).toBe(false);
     expect(prototypePaint("transizione CSS", `${grip} > svg`, "color")).toBe(false);
   });
+  it("lascia passare il simbolo della tavolozza e i colori del foglio d'esportazione, non la loro geometria", () => {
+    const tile = "div.cm-fub-mx-quick:nth-child(1) > button.cm-fub-mx-tile:nth-child(3)";
+    const slot = "div.export-doc:nth-child(1) > div.export-slot.is-out:nth-child(2)";
+    const text = "div.export-slot:nth-child(2) > div.export-page:nth-child(1) > div.export-page-body:nth-child(2) > p:nth-child(4)";
+    expect(prototypePaint("transizione CSS", tile, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "transform")).toBe(false);
+    expect(prototypePaint("transizione CSS", slot, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", text, "color")).toBe(true);
+    expect(prototypePaint("transizione CSS", text, "width")).toBe(false);
+    expect(prototypePaint("transizione CSS", "div.export-page:nth-child(1)", "color")).toBe(false);
+  });
 });
 
 describe("la regola 2: nessun residuo", () => {

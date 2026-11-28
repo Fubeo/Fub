@@ -26,7 +26,10 @@
 // elementi, «causa» il gesto, «proprietà» le proprietà; «da → a», durata,
 // ritardo, curva e moto ridotto li misura il banco (`docs/development/
 // visual-bench.md`, «Le animazioni»).
+import { fromTreeDrawer } from "../../scene/gesti-documenti.mjs";
+import { chooseMode, openNote } from "../../scene/gesti-scrittura.mjs";
 import { passo } from "./comuni.mjs";
+import { menuDiagramma, tabellaConFuoco } from "./viste-aree.mjs";
 
 const MANIGLIA_APP = '.pane.focus .pane-editor .cm-fub-block-handles[data-active="true"] .cm-fub-block-grip';
 /// Le righe del documento nell'app: CodeMirror le rifà dopo una modifica, e
@@ -103,6 +106,175 @@ export const ANIMAZIONI = [
       { id: "voce-2", prototipo: ".pop.cx:not(.out) .m-l > :nth-child(2)", app: "#context-menu .menu-items > :nth-child(3)", proprieta: ["geometria", "opacity"] },
       { id: "piede", prototipo: ".pop.cx:not(.out) .m.fresh > .m-find", app: "#context-menu > .menu-foot", proprieta: ["geometria", "opacity"] },
     ],
+  },
+  /// La pastiglia della voce accesa che passa alla voce dopo con ↓: scivola in
+  /// 150 ms con `cubic-bezier(.2, .8, .2, 1)`. Prototipo righe 1271 e
+  /// 2617–2622 (`.m-hl`); app `ui/menu.ts`, `slide`. La prima ↓ accende la
+  /// prima voce (la pastiglia ci salta, senza corsa); la seconda è il gesto.
+  {
+    id: "menu.pastiglia-voce",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Il tasto destro");
+        await page.waitForSelector("#win .pop.cx .m-tiles");
+        await page.waitForTimeout(600);
+        await page.keyboard.press("ArrowDown");
+        await page.waitForSelector("#win .m-l .act");
+      },
+      gesto: (page) => page.keyboard.press("ArrowDown"),
+    },
+    app: {
+      scena: "menu-selezione",
+      prepara: async (page) => {
+        await page.waitForTimeout(600);
+        await page.keyboard.press("ArrowDown");
+        await page.waitForSelector("#context-menu .menu-items .menu-lit");
+      },
+      gesto: (page) => page.keyboard.press("ArrowDown"),
+    },
+    elementi: [{ id: "pastiglia", prototipo: ".pop.cx .m-hl", app: "#context-menu .menu-glide", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Il menu aperto da un pulsante (il menu della pagina): scende di 4 px da
+  /// scala 0,98 e trasparente, in 140 ms con `cubic-bezier(.2, .8, .2, 1)`.
+  /// Prototipo righe 469–471 (`popin`) e 4346; app `ui/motion.ts`, la
+  /// superficie `.context-menu`.
+  {
+    id: "menu.tendina",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click("#win #page-menu"),
+      attende: "#win .pop:not(.cx):not([hidden]) .m",
+    },
+    app: {
+      scena: "startup",
+      gesto: (page) => page.click(".pane.focus [data-pane-menu]"),
+      attende: "#context-menu .menu-head",
+    },
+    elementi: [{ id: "menu", prototipo: ".pop:not(.cx):not([hidden])", app: "#context-menu", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Il pannello del «/» che si apre scrivendo la barra su una riga vuota:
+  /// come ogni pannello (`popin`, 140 ms), e le voci arrivano insieme.
+  /// Prototipo righe 470–471 e 3141; app `panels/slash/panel.ts`. Si parte
+  /// dal passo già aperto, chiuso con Esc e senza la barra.
+  {
+    id: "slash.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Il «/»");
+        await page.waitForSelector("#win .pop.slash:not([hidden])");
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Backspace");
+        await page.waitForFunction(() => !document.querySelector("#win .pop.slash:not([hidden])"));
+      },
+      gesto: (page) => page.keyboard.type("/"),
+      attende: "#win .pop.slash:not([hidden])",
+    },
+    app: {
+      scena: "slash-01-aperto",
+      prepara: async (page) => {
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Backspace");
+        await page.waitForFunction(() => !document.querySelector(".slash-panel"));
+      },
+      gesto: (page) => page.keyboard.type("/"),
+      attende: ".slash-panel",
+    },
+    elementi: [{ id: "pannello", prototipo: ".pop.slash:not([hidden])", app: ".slash-panel", proprieta: ["geometria", "opacity"] }],
+  },
+  /// La sbirciata che si apre con Alt e il clic su un link: entra da destra,
+  /// 24 px e trasparente, 220 ms; col moto ridotto c'è e basta. Prototipo
+  /// righe 577–578 e 3287 (`slidein`); app `state/note-peek.ts`.
+  {
+    id: "sbirciata.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click('#win .lnk[data-note="Biblioteca civica"]:visible >> nth=0', { modifiers: ["Alt"] }),
+      attende: "#win #peek:not([hidden])",
+    },
+    app: {
+      scena: "launcher-files",
+      gesto: (page) => page.keyboard.press("Alt+Enter"),
+      attende: ".note-peek",
+    },
+    elementi: [{ id: "sbirciata", prototipo: "#peek", app: ".note-peek", proprieta: ["geometria", "opacity"] }],
+  },
+  /// L'avviso in basso: sale di 8 px da trasparente in 200 ms con
+  /// `cubic-bezier(.2, .8, .2, 1)`. Prototipo righe 631 e 635 (`toastin`);
+  /// app `ui/motion.ts`, la superficie `.toast`.
+  {
+    id: "avviso.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La sbirciata");
+        await page.waitForSelector("#win #peek:not([hidden])");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click('#win [data-peek="here"]'),
+      attende: "#win #toast:not([hidden])",
+    },
+    app: {
+      scena: "startup",
+      gesto: (page) =>
+        page.evaluate(async () => {
+          const { notify } = await import("/src/ui/notify.ts");
+          notify("Apre «Biblioteca civica» in questo riquadro.", "info");
+        }),
+      attende: "#toasts .toast",
+    },
+    elementi: [{ id: "avviso", prototipo: "#toast", app: "#toasts .toast", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Il velo dello spazio comandi con Ctrl O: sfuma in 120 ms `ease-out`.
+  /// Prototipo righe 559–560 (`fade`); app
+  /// `shells/scrittoio/launcher/launcher.ts`. La scatola esce dalla pillola
+  /// (PLAN T82), non scende come `kin`: non è una voce.
+  {
+    id: "lanciatore.velo",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.keyboard.press("Control+o"),
+      attende: "#win .veil:not([hidden])",
+    },
+    app: {
+      scena: "startup",
+      gesto: (page) => page.keyboard.press("Control+o"),
+      attende: ".launcher-veil",
+    },
+    elementi: [{ id: "velo", prototipo: ".veil:not([hidden])", app: ".launcher-veil", proprieta: ["opacity"] }],
+  },
+  /// L'anteprima di un link con Ctrl: come ogni pannello (`popin`) ma in
+  /// `ease-out`, 140 ms. Prototipo righe 555 e 3295; app `kit/hover-card.ts`
+  /// e `kit/popover.ts`.
+  {
+    id: "anteprima.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await page.mouse.move(0, 0);
+        await page.keyboard.down("Control");
+      },
+      gesto: (page) => page.hover("#win .lnk[data-note] >> nth=0"),
+      attende: "#win #hovercard:not([hidden]) h4",
+    },
+    app: {
+      scena: "startup",
+      prepara: async (page) => {
+        await fromTreeDrawer(page, () => openNote(page, "Guida/Sintassi di Fub.md"));
+        await chooseMode(page, "reading");
+        await page.mouse.move(0, 0);
+        await page.keyboard.down("Control");
+      },
+      gesto: (page) => page.hover('.pane.focus .markdown-rendered a.wikilink[data-wikilink-page="Benvenuto"]'),
+      attende: ".kit-hover-card .link-card-title",
+    },
+    elementi: [{ id: "anteprima", prototipo: "#hovercard", app: ".kit-hover-card", proprieta: ["geometria", "opacity"] }],
   },
   /// La posa di un blocco trascinato un posto più giù: il blocco scende dal
   /// punto in cui era in mano al suo posto nuovo e il vicino sale nel posto
@@ -255,6 +427,333 @@ export const ANIMAZIONI = [
     },
     elementi: [{ id: "casella", prototipo: '.blk[data-id="task1"] .chk', app: ".pane.focus .cm-content .cm-fub-checkbox", proprieta: ["geometria"] }],
   },
+  /// Il puntatore che arriva su una tabella senza fuoco: le barre «aggiungi
+  /// una riga» e «aggiungi una colonna» compaiono sfumando in 120 ms (prima
+  /// scattavano). Prototipo `.tg-add`, righe 875–877 e 896; app `.tb-add`,
+  /// `skin/tabella.css`. Si parte senza fuoco e col puntatore lontano.
+  {
+    id: "tabella.aggiungi-compare",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La tabella, coi gesti del foglio");
+        await page.waitForSelector("#win #tb-grid .tg-sel .tg-fill");
+        await senzaFuoco(page);
+      },
+      gesto: (page) => page.hover("#win #tb-grid .gr td.hd"),
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: senzaFuoco,
+      gesto: (page) => page.hover(".pane.focus .tb-grid tbody td.tb-cell"),
+    },
+    elementi: [{ id: "riga", prototipo: ".tg-add.row", app: '.pane.focus .tb-add[data-add="row"]', proprieta: ["opacity"] }],
+  },
+  /// Il fuoco che entra nella tabella: le lettere delle colonne compaiono in
+  /// 120 ms. Prototipo `.gr-let`, righe 714 e 717; app `.tb-letter`,
+  /// `skin/tabella.css`. Il gesto è un clic su una cella, dai due lati.
+  {
+    id: "tabella.lettere-fuoco",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La tabella, coi gesti del foglio");
+        await page.waitForSelector("#win #tb-grid .tg-sel .tg-fill");
+        await senzaFuoco(page);
+      },
+      gesto: (page) => page.click('#win #tb-grid .gr td[data-r="1"][data-c="1"]'),
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: senzaFuoco,
+      gesto: (page) => page.click(".pane.focus .tb-grid tbody tr:nth-child(2) td.tb-cell:nth-of-type(2)"),
+    },
+    elementi: [
+      { id: "lettera", prototipo: ".gr-let", app: ".pane.focus .tb-grid .tb-letter:nth-child(2)", proprieta: ["opacity"] },
+    ],
+  },
+  /// Una riga aggiunta in fondo dalla barra: le sue celle entrano scendendo
+  /// di 12 px e sfumando in 240 ms, il suo numero compare (prima il numero
+  /// scattava). Prototipo `anim()`, righe 3567–3580; app `playChange` di
+  /// `tabella/frame/motion.ts`. Si parte col fuoco nella tabella, le barre
+  /// accese.
+  {
+    id: "tabella.riga-nuova",
+    prototipo: {
+      prepara: async (page) => {
+        await tabellaConFuoco(page);
+        await page.hover("#win .tg-add.row");
+      },
+      gesto: (page) => page.click("#win .tg-add.row"),
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: (page) => page.hover('.pane.focus .tb-add[data-add="row"]'),
+      gesto: (page) => page.click('.pane.focus .tb-add[data-add="row"]'),
+    },
+    elementi: [
+      { id: "cella", prototipo: "#tb-grid .gr tr:last-child td:first-child", app: ".pane.focus .tb-grid tbody tr:last-child td.tb-cell", proprieta: ["geometria", "opacity"] },
+      { id: "numero", prototipo: ".gr-num span:last-child", app: ".pane.focus .tb-grid tbody tr:last-child .tb-rowhead", proprieta: ["opacity"] },
+    ],
+  },
+  /// «Ingrandisci» dal menu del diagramma: il fondo sfuma in 200 ms, il
+  /// disegno cresce da 0,96 della sua misura e appare in 240 ms, con la curva
+  /// `cubic-bezier(0.16, 1, 0.3, 1)`. Prototipo `.dg-full` (righe 956 e 961) e
+  /// `dgFull` (riga 3871); app `ui/lightbox.ts`, l'opzione `diagram`.
+  {
+    id: "diagramma.ingrandisci",
+    prototipo: {
+      prepara: menuDiagramma,
+      gesto: (page) => page.click('#win .pop.dgmenu .m-i[data-do="full"]'),
+      attende: "#win .dg-full .dg-svg",
+    },
+    app: {
+      scena: "diagramma-03-menu",
+      gesto: (page) => page.click(".diagram-menu [data-action='enlarge']"),
+      attende: ".lightbox-diagram .zoom-content",
+    },
+    elementi: [
+      { id: "fondo", prototipo: ".dg-full", app: ".lightbox.lightbox-diagram", proprieta: ["opacity"] },
+      { id: "disegno", prototipo: ".dg-full .dg-svg", app: ".lightbox-diagram .zoom-stage", proprieta: ["geometria", "opacity"] },
+    ],
+  },
+  /// Una nota trascinata sopra un giorno del calendario: il giorno prende il
+  /// velo d'accento in 120 ms (prima scattava). Prototipo `.cal > div`, righe
+  /// 431 e 437; app `.base-cal-day`, `skin/base-views.css`. Il trascinamento
+  /// del browser non si tiene fermo a metà: il banco manda lui `dragstart` e
+  /// `dragover` (come la scena `base-calendario-trascina`).
+  {
+    id: "base.calendario-sopra",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Bacheca e calendario");
+        // Il passo del giro rimette la bacheca dopo 60 ms: il calendario
+        // si apre solo dopo, o il passo lo richiude.
+        await page.waitForTimeout(200);
+        await page.click('#win [data-bv="calendario"]');
+        await page.waitForSelector('#win .cal [data-day="2026-11-06"]');
+        await page.evaluate(() => document.querySelector('#win .cal [data-day="2026-11-06"]').scrollIntoView({ block: "center" }));
+      },
+      // Il prototipo accende il giorno a ogni `dragover`, senza guardare gli appunti.
+      gesto: (page) => sopra(page, null, '#win .cal [data-day="2026-11-06"]'),
+    },
+    app: {
+      scena: "base-calendario",
+      gesto: (page) =>
+        sopra(page, '.pane.focus .base-cal-event[data-doc="Opere/Ritratto di signora.md"]', '.pane.focus .base-cal-day[data-day="2026-08-06"]'),
+    },
+    elementi: [
+      { id: "giorno", prototipo: '.cal [data-day="2026-11-06"]', app: '.pane.focus .base-cal-day[data-day="2026-08-06"]', proprieta: ["background-color"] },
+    ],
+  },
+  /// Il pannello dell'icona della pagina: come ogni pannello (`popin`, 140 ms
+  /// con `cubic-bezier(.2, .8, .2, 1)`, da 4 px sopra, scala 0,98 e
+  /// trasparente). Prototipo righe 2842–2852 e 2568; app
+  /// `page/icon-picker.ts`, col moto di `openPopover` del kit.
+  {
+    id: "pagina.icona-pannello",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click("#win #picon"),
+      attende: "#win .pop .ip .ip-g button",
+    },
+    app: {
+      scena: "testata-01-scrittura",
+      gesto: (page) => page.click(".pane.focus .cm-fub-page-icon"),
+      attende: ".cm-fub-icon-popover .cm-fub-icon-grid > button",
+    },
+    elementi: [{ id: "pannello", prototipo: ".pop:has(> .ip)", app: ".kit-popover.cm-fub-icon-popover", proprieta: ["geometria", "opacity"] }],
+  },
+
+  // ── formule ed Esporta PDF (`docs/misure/animazioni-editor/formule-esporta-pdf.md`) ──
+  /// Riga 8: il riquadro della formula in riga entra in 140 ms da 4 px sopra e
+  /// da 0,98 (`popin`, prototipo righe 470–471 e 2568); l'app con il moto a
+  /// tempo del popover (`md/math-live.ts`). Si parte dalla formula chiusa con
+  /// Esc: la chiusura è di colpo dai due lati.
+  {
+    id: "formula.riquadro-entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La formula si tocca");
+        await page.waitForSelector("#win .pop.mxpop:not([hidden]) .mx");
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.querySelector("#win .pop.mxpop:not([hidden])"));
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.locator('#win .blk[data-id="p-luce"] .mth').nth(2).click(),
+      attende: "#win .pop.mxpop:not([hidden]) .mx",
+    },
+    app: {
+      scena: "formula-01-riga",
+      prepara: async (page) => {
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.querySelector(".cm-fub-mx-popover"));
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.locator(".pane.focus .cm-content .cm-fub-math").first().click(),
+      attende: ".cm-fub-mx-popover .cm-fub-mx",
+    },
+    elementi: [{ id: "riquadro", prototipo: ".pop.mxpop", app: ".cm-fub-mx-popover", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Riga 4: il puntatore su un simbolo della tavolozza: il velo in 100 ms
+  /// (prototipo riga 999, `.mx-s`; app `skin/math.css`, `.cm-fub-mx-tile`).
+  {
+    id: "formula.simbolo-passaggio",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La formula si tocca");
+        await page.waitForSelector("#win .mx-quick .mx-s");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.hover("#win .mx-quick .mx-s:first-child"),
+    },
+    app: {
+      scena: "formula-01-riga",
+      gesto: (page) => page.hover(".cm-fub-mx-quick .cm-fub-mx-tile:first-child"),
+    },
+    elementi: [{ id: "simbolo", prototipo: ".mx-quick .mx-s:first-child", app: ".cm-fub-mx-quick .cm-fub-mx-tile:first-child", proprieta: ["background-color"] }],
+  },
+  /// Riga 5: «Tutti» apre la tavolozza e la freccia gira in 150 ms (prototipo
+  /// riga 1003; app `.cm-fub-mx-all-icon`, disegnata all'inverso).
+  {
+    id: "formula.tutti-freccia",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La formula si tocca");
+        await page.waitForSelector("#win .mx-all");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click("#win .mx-all"),
+    },
+    app: {
+      scena: "formula-01-riga",
+      gesto: (page) => page.click(".cm-fub-mx-all"),
+    },
+    elementi: [{ id: "freccia", prototipo: ".mx-all .i", app: ".cm-fub-mx-all-icon", proprieta: ["geometria"] }],
+  },
+  /// Righe 13 e 14: un colore della carta scelto nella tavolozza: il foglio
+  /// cambia colore in 200 ms (`.px-slot`, prototipo riga 1066; app
+  /// `skin/export-moto.css`). Si parte con la riga «Carta» aperta.
+  {
+    id: "esporta.carta",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.click('#win [data-col="paper"]');
+        await page.waitForSelector('#win [data-colset="paper"][data-v="#fbf5e9"]');
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win [data-colset="paper"][data-v="#fbf5e9"]'),
+    },
+    app: {
+      scena: "esporta-pdf-temi",
+      prepara: async (page) => {
+        await page.click("#export-color-carta");
+        await page.waitForSelector("#export-swatch-carta-fbf5e9");
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click("#export-swatch-carta-fbf5e9"),
+    },
+    elementi: [{ id: "foglio", prototipo: ".px-slot", app: ".export-slot", proprieta: ["background-color"] }],
+  },
+  /// Riga 14: un colore del testo scelto: l'inchiostro dei paragrafi della
+  /// pagina cambia in 200 ms (`.px-pg *`, prototipo riga 1066).
+  {
+    id: "esporta.testo",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.click('#win [data-col="ink"]');
+        await page.waitForSelector('#win [data-colset="ink"][data-v="#1f4f8f"]');
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win [data-colset="ink"][data-v="#1f4f8f"]'),
+    },
+    app: {
+      scena: "esporta-pdf-temi",
+      prepara: async (page) => {
+        await page.click("#export-color-testo");
+        await page.waitForSelector("#export-swatch-testo-1f4f8f");
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click("#export-swatch-testo-1f4f8f"),
+    },
+    elementi: [{ id: "paragrafo", prototipo: ".px-slot .px-pg p", app: ".export-slot .print-body > p", proprieta: ["color"] }],
+  },
+  /// Riga 18: una sezione chiusa che si apre: il corpo scende di 4 px e
+  /// appare in 200 ms (`px-in`, prototipo riga 1152; app `export-in`).
+  {
+    id: "esporta.sezione-apertura",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win .px-sec[data-sec="pagina"] .px-sh'),
+    },
+    app: {
+      scena: "esporta-pdf",
+      prepara: (page) => page.waitForTimeout(400),
+      gesto: (page) => page.click('.export-section[data-section="pagina"] .export-section-head'),
+    },
+    elementi: [
+      { id: "corpo", prototipo: '.px-sec[data-sec="pagina"] .px-sb', app: '.export-section[data-section="pagina"] .export-section-body', proprieta: ["geometria", "opacity"] },
+    ],
+  },
+  /// Riga 24: la tavolozza di un colore che si apre: 180 ms, la stessa
+  /// entrata (`.px-pal`, prototipo riga 1178).
+  {
+    id: "esporta.tavolozza-apertura",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.click('#win [data-col="ink"]'),
+    },
+    app: {
+      scena: "esporta-pdf-temi",
+      prepara: (page) => page.waitForTimeout(400),
+      gesto: (page) => page.click("#export-color-testo"),
+    },
+    elementi: [{ id: "tavolozza", prototipo: '.px-col[data-hl="ink"] .px-pal', app: "#export-color-palette-testo", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Riga 16: «Regola: Caratteri» dal menu di un paragrafo della pagina: la
+  /// sezione si apre e lampeggia col velo dell'accento per 900 ms
+  /// (`px-flash`, prototipo righe 1148 e 4650; app `export-flash`).
+  {
+    id: "esporta.sezione-lampo",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        await page.locator('#win .px-slot .px-it[data-t="p"]').first().click();
+        await page.waitForSelector("#win .pop:not([hidden]):not(.out) .m-i");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.locator("#win .pop:not([hidden]):not(.out) .m-i", { hasText: "Regola: Caratteri" }).click(),
+    },
+    app: {
+      scena: "esporta-pdf",
+      prepara: async (page) => {
+        await page.locator(".export-slot .print-body > p").first().click();
+        await page.waitForSelector("#context-menu [role^=menuitem]");
+        await page.waitForTimeout(400);
+      },
+      gesto: (page) => page.locator("#context-menu [role^=menuitem]", { hasText: "Regola: Caratteri" }).click(),
+      attende: '.export-section[data-section="caratteri"].is-flash',
+    },
+    elementi: [{ id: "sezione", prototipo: '.px-sec[data-sec="caratteri"]', app: '.export-section[data-section="caratteri"]', proprieta: ["background-color"] }],
+  },
 ];
 
 /// Un clic in fondo al testo della riga che contiene `testo`, a tempo vero:
@@ -271,6 +770,27 @@ async function cliccaNellaRiga(page, testo) {
   );
   if (!punto) throw new Error(`manca la riga «${testo}»`);
   await page.mouse.click(punto[0], punto[1]);
+}
+
+/// Toglie il fuoco dalla pagina e porta il puntatore nell'angolo: la tabella
+/// a riposo, senza barre né lettere.
+async function senzaFuoco(page) {
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+}
+
+/// Un trascinamento del browser a metà: `dragstart` sulla nota presa e
+/// `dragover` sul bersaglio, con gli stessi appunti.
+async function sopra(page, presa, bersaglio) {
+  await page.evaluate(
+    ([p, b]) => {
+      const transfer = new DataTransfer();
+      if (p) document.querySelector(p).dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: transfer }));
+      document.querySelector(b).dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    },
+    [presa, bersaglio],
+  );
 }
 
 /// Di quanto il puntatore va oltre il centro del vicino (px): abbastanza da

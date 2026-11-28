@@ -114,11 +114,21 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Togli il link |
 | Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
+| Persona (link a una persona) | Apri la nota di «Anna», Sbircia; Togli la menzione, che lascia il nome come testo |
+| Commento | Apri la discussione, Risolvi (con l'avviso e «Annulla»), Copia il testo commentato |
+| Scadenza di un compito (`📅`) | Cambia la data… (il calendario), Aggiungi un promemoria…; Togli la scadenza |
+| Valore dal foglio | Apri il foglio su questa cella, Copia il valore, Ferma il valore com'è adesso (diventa testo e non segue più il foglio) |
+| Scheda di un PDF | con un passo scelto Copia e Copia con la citazione; Estrai il passo nella nota (spento finché non c'è il motore dei PDF), Annota, Copia il link alla pagina; Apri in una linguetta, Mostra come ▸; Togli dalla nota |
+| Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
 | Titolo | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
 | Elenco e attività | Segna come fatta, Aumenta o Riduci il rientro, Tipo di elenco ▸ |
 | Blocco di codice | Copia il codice, Linguaggio ▸, «Togli il blocco, tieni il testo» in fondo |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
 | Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota |
+
+La testata nomina la cosa: la persona, il testo commentato, la data per esteso,
+il file con la cella o la pagina. Le schede hanno le voci del gruppo «Scheda»
+della barra; in sola lettura non c'è niente che cambi il file.
 
 Il tasto destro fuori dalla selezione porta lì il cursore; dentro, la lascia.
 In Lettura il menu offre «Modifica qui», che porta il cursore nel punto
@@ -137,8 +147,17 @@ Il menu nasce dal punto del clic in meno di un quinto di secondo. Testata,
 barra e voci salgono dal basso una dopo l'altra, 15 ms l'una dall'altra, e la
 riga della ricerca in fondo arriva con la decima: l'entrata intera dura meno
 di mezzo secondo. L'icona della testata fa un piccolo salto. Il sottomenu
-entra da destra, e chiuso il menu sfuma senza muoversi. I menu a tendina
-entrano con una dissolvenza breve. Col moto ridotto niente si muove.
+entra da destra in un quinto di secondo; chiuso con Esc o con un clic fuori,
+il menu si stringe appena e sfuma. La pastiglia della voce accesa scivola da
+una voce all'altra e sfuma quando nessuna voce è accesa; una scelta in riga o
+una parte della barra degli appunti premuta fa un piccolo rimbalzo.
+
+I menu a tendina (il «…» del riquadro, quelli della barra di formato e della
+mini-barra) si aprono sotto il pulsante, larghi quanto le loro voci, e
+scendono di 4 px mentre appaiono, come i pannelli, le anteprime dei link e il
+menu del «/». Gli avvisi salgono dal basso di 8 px. Col moto ridotto niente
+si muove e niente sfuma: menu, pannelli, avvisi, spazio comandi e sbirciata
+ci sono e basta.
 
 Su Linux il menu compare alla pressione del tasto destro, non al rilascio come
 su Windows. Il rilascio che segue non lo chiude e non sceglie la voce che
@@ -206,7 +225,7 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   comandi («Puntato» per «Elenco puntato», «Attività» per «Elenco di
   attività»; solo «Piega» resta più corta di «Ripiegabile»). In un
   vault nuovo: Attività, Titolo, Riquadro, Tabella, Base (con le Basi accese)
-  e Puntato; senza Base, Codice prende il sesto posto. L'uso li riordina: prima i Preferiti,
+  e Scheda (`![[`), come il prototipo; senza Base, Puntato. L'uso li riordina: prima i Preferiti,
   poi i blocchi scelti di recente, poi l'ordine scritto; una voce nascosta
   lascia il posto alla seguente, e stili e comandi del vault non diventano
   tessere (`byUse` in `panels/slash/rank.ts`). A menu appena aperto Invio mette
@@ -215,15 +234,14 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   destra, in grigio, ciò che si scrive per farne a meno (`- [ ]`, `##`), o «›»
   per le voci che aprono un passo. I gruppi sono Testo, Elenchi, Blocchi,
   Codice e formule, Collegamenti e media, Persone e date, Stile, Pagina e Dal
-  vault; i loro titoli restano in cima mentre si scorre. Tab salta al gruppo
-  dopo (le tessere sono una tappa), Maiusc+Tab torna.
+  vault; i loro titoli restano in cima mentre si scorre. Testo apre con Titolo 1-3 e Citazione, Codice e
+  formule con Formula e Formula in riga, i collegamenti col link a una nota
+  (`PINNED_ORDER`). Tab salta al gruppo dopo (le tessere sono una tappa), Maiusc+Tab torna.
 - **In fondo, il disegno** della voce scelta: una miniatura della forma del
   blocco, che cosa fa in una frase, come scriverlo senza menu e gli argomenti
   rapidi («Scrivendo `##` · anche `/h2`»). La stella mette la voce fra i
   Preferiti; «Nascondi dal menu» la toglie dal «/», e resta un comando.
-- **I tasti** non stanno nel pannello: li dice la riga dei suggerimenti della
-  banda di stato (frecce, Invio, Tab per il gruppo dopo, Esc che lascia il
-  testo, Ctrl+/ per tutti i comandi).
+- **I tasti** non stanno nel pannello: li dice la banda di stato.
 - **Trovare.** Scrivendo, l'elenco diventa uno solo, ordinato per
   pertinenza, con la parte trovata in evidenza, e in fondo «Cerca fra tutti i
   comandi». Con due lettere valgono gli inizi di parola, dei nomi in italiano
@@ -235,9 +253,8 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   risultati. I comandi rapidi vanno in cima: «/tab 3x4», «/col 3», «/code
   py», «/h2», «/domani», «/venerdì», «/fra una settimana».
 - **I passi.** Tabella (una griglia fino a 6 × 8), Colore (dieci testi e
-  dieci fondi, col nome), Data (i giorni vicini e il mese), Riquadro (la
-  galleria dei tipi), Link a una nota e Incorpora (le note, poi una sezione),
-  Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
+  dieci fondi, col nome), Riquadro (la galleria dei tipi), Link a una nota e
+  Incorpora (le note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
   nello stesso riquadro, sotto una testata col nome del passo; ⌫ o Esc tornano
   all'elenco. Finché il passo è aperto il «/nome» resta nel testo; Invio
   sceglie la voce accesa del passo e la mette al suo posto. Nella galleria dei diagrammi chi scrive subito il sorgente
@@ -255,7 +272,9 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   cambia le righe scelte, e il disegno in fondo dice il dopo.
 
 Scegliere una voce toglie il «/…» e applica il blocco come una sola modifica:
-un Annulla fa tornare il testo scritto. «e/o», «24/09» e gli indirizzi non lo
+un Annulla fa tornare il testo scritto. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
+vuota. Senza menu: >»); Data scrive «@»; Formula e Formula in riga aprono il
+campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo
 aprono, né dentro codice, link e formule.
 
 Le impostazioni, in Editor: «Menu «/» nel testo» (`editor.slash`) lo spegne;
@@ -323,80 +342,9 @@ degli appunti, Inserisci ▸, Sposta ▸, Ordina la colonna ▸, Allinea la colo
 
 ## L'albero, le schede e il riquadro
 
-I menu dell'esploratore, della barra delle schede e del riquadro hanno la
-stessa anatomia: una testata, le voci nei loro gruppi, i sottomenu dove le
-voci sono parenti, «Sposta nel cestino» in rosso per ultimo.
-
-| Dove | Voci |
-|---|---|
-| Nota | Apri a lato, Apri in una nuova finestra, Rinomina, Sposta in…, Duplica, Copia ▸ (il link, il percorso, il file), Appuntata, Organizza ▸ (icona, segnalibri, converti in cartella, ordine, mostra nella cartella del sistema, apri con un'altra app), Sposta nel cestino |
-| Altro file | Apri, Apri a lato, Apri con un'altra app, Rinomina, Sposta in…, Copia ▸, Mostra le note che lo usano, Sposta nel cestino |
-| Cartella | Nuova nota qui, Nuovo ▸ (l'elenco del «+», sotto), Importa ▸, Rinomina, Sposta in…, Cerca nella cartella, Esporta in PDF…, Organizza ▸ (icona, usa come spazio, segnalibri, ordine, copia il percorso, esporta la cartella, mostra nella cartella del sistema), Sposta nel cestino |
-| Titolo e spazio vuoto | Nuova nota, Nuovo ▸ (l'elenco del «+»), Ordina ▸, Comprimi tutto, Importa ▸ |
-| Scelta multipla | Sposta in…, In una cartella nuova…, Copia i link, Esporta in PDF…, Sposta nel cestino |
-| Scheda | Chiudi, Chiudi le altre, Chiudi anche ▸ (a destra, non appuntate, tutte), Appuntata, Dividi a destra, Apri in una nuova finestra, Pila ▸, Copia il percorso, Mostra nell'esploratore |
-| Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸, Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Questa pagina: Copia il link alla nota, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio, Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
-| Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
-
-### Il menu «Nuovo»
-
-Il «+» del titolo dell'albero, anche al telefono, apre sotto di sé il menu
-«Nuovo»: Nota (con la scorciatoia di «Nuova nota»), Documento (.docx), Foglio
-(.xlsx), Disegno (.svg), Lavagna (.canvas), una riga, Nota da un modello… e
-Cartella. Il «+» è un interruttore: il secondo clic chiude il menu (come
-«Ordina» accanto). Lo stesso elenco è «Nuovo ▸» nel menu di una cartella, nel
-menu del titolo dell'albero e nel menu File dell'app; la ricerca del menu
-dell'app trova le sue voci come «Nuovo › Cartella», ma non «Nuovo › Nota», che
-è «Nuova nota».
-
-Dal menu di una cartella ogni file, la nota da un modello compresa, nasce in
-quella cartella: «Nota da un modello…» apre allora il modulo di
-`note.from_template` con la cartella già scritta. Dal «+», dal titolo e dal menu File la nota nasce dove la fa
-nascere Ctrl+N (con `files.new-note-folder` a `./`, accanto alla nota aperta),
-la cartella e gli altri file nella radice di ciò che si vede (lo spazio
-attivo, o il vault) e la nota da un modello nella radice del vault, dal
-comando «Nuova nota da un modello» della cornice. «Cartella»
-mostra l'albero, se il pannello era chiuso o su Cerca, e ci apre il campo del
-nome.
-
-Ogni voce c'è soltanto se si può fare: la nota e la cartella sempre; il
-documento, il foglio, il disegno e la lavagna se il kernel dichiara
-`document.create`, `sheet.create`, `drawing.create` o `canvas.create` e il loro
-editor è acceso; «Nota da un modello…» se la cornice ha il comando «Nuova
-nota da un modello» e il kernel dichiara `note.from_template`. L'elenco si rilegge a ogni
-apertura. Una voce che a menu aperto non si può più fare resta fino alla
-chiusura e, scelta, lo dice con un avviso: «il componente che lo fa non è più
-acceso» se se ne sono andati il suo comando o il suo editor, «non si può creare
-da questa finestra» se c'è tutto ma manca chi lo fa partire. Ctrl+N fa ancora
-una nota diretta, senza menu, ed Esc chiude il menu e torna al «+». L'elenco
-sta in `apps/client/src/ui/commands.ts` (`newEntries`).
-
-Si trovano scrivendo: Espandi tutto nel titolo dell'albero; Copia i file e
-Deseleziona nella scelta; gli spostamenti fra riquadri e pile di una scheda;
-apri e chiudi la sorgente nel riquadro. «Mostra le note che lo usano» apre il
-file e la scheda dei collegamenti dell'ispettore. Il tasto destro su una nota
-della scelta multipla apre il menu della scelta; fuori dalla scelta vale il
-menu della nota.
-
-### Apri con un'altra app
-
-Senza app Craft installate «Apri con un'altra app» passa il file all'app
-predefinita del sistema. Con almeno una installata (Fub lo chiede all'host
-all'apertura del vault, e di nuovo quando cambia `craft.editor-paths` o si
-accende o spegne il componente «File delle app Craft») la voce diventa un
-sottomenu ▸: per prima «L'app predefinita del sistema», poi le app Craft che
-aprono quel file, nell'ordine della
-[tabella delle app](../reference/external-editors.md), chieste all'host
-quando il sottomenu si apre. Un'app che apre il file ma non è installata si
-vede spenta con la riga «Non installata»; una che Fub ha avviato e che non è
-uscita porta la riga «Già aperta», e la scelta le passa il file. Un file che
-nessuna app Craft apre (una nota, un file senza estensione) ha il sottomenu
-con la sola app di sistema. Un'apertura che non riesce dice la frase
-dell'host. Vale nel menu della nota (dentro Organizza ▸), in quello di un
-altro file e in quello di un'immagine, di un PDF, di un audio o di un video
-aperti; col dito il sottomenu si apre al posto del menu, con la voce per
-tornare. Scegliere un'app Craft per un documento che ha una scheda aperta lo
-presta all'app ([Il prestito](craft-files.md#il-prestito)).
+I menu dell'esploratore, della barra delle schede e del riquadro (con il menu
+«Nuovo» e «Apri con un'altra app») hanno la loro pagina:
+[Menu dell'albero, delle schede e del riquadro](tree-and-tab-menus.md).
 
 Il disegno ha i suoi menu ([Disegni, selezione](drawing-selection.md)); la
 griglia delle tabelle in Scrittura ha il suo

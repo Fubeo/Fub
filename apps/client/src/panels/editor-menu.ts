@@ -45,6 +45,7 @@ const HEAD_ICONS: Partial<Record<SurfaceMenuTargetKind, string>> = {
   image: "fmt-image", properties: "properties", block: "outline", cell: "format-sheet", row: "format-sheet",
   column: "format-sheet", corner: "format-sheet", sheet: "format-sheet", node: "format-drawing",
   edge: "format-drawing", group: "format-drawing", object: "format-drawing", media: "fmt-image",
+  comment: "fmt-comment", person: "fmt-person", due: "fmt-date", value: "format-sheet", pdf: "book", document: "format-word",
 };
 
 /// Il tipo della testata, per ciò che lo ha uguale in ogni superficie.
@@ -56,6 +57,8 @@ const HEAD_LABELS: Partial<Record<SurfaceMenuTargetKind, Key>> = {
   spelling: "editor_menu.head.spelling", block: "editor_menu.head.block", cell: "editor_menu.head.cell",
   row: "editor_menu.head.row", column: "editor_menu.head.column", sheet: "editor_menu.head.sheet",
   edge: "editor_menu.head.edge", group: "editor_menu.head.group",
+  comment: "editor_menu.head.comment", person: "editor_menu.head.person", due: "editor_menu.head.due",
+  value: "editor_menu.head.value", pdf: "editor_menu.head.pdf", document: "editor_menu.head.document",
 };
 
 export interface EditorMenuHost {

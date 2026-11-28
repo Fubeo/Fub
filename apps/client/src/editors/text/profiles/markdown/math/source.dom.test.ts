@@ -284,6 +284,10 @@ describe("i tre puntini", () => {
     expect(root.dataset.help).toBe("spente");
     expect(options.querySelector("[data-help=spente]")!.getAttribute("aria-pressed")).toBe("true");
     expect(told[told.length - 1]).toBe("Aiuti spenti: il LaTeX che scrivi e la sua anteprima, nient'altro.");
+    // Come nel prototipo (F34) gli aiuti non chiudono il menu: si provano uno
+    // dopo l'altro.
+    expect(options.hidden).toBe(false);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
     // «No» torna alla formula che si tocca, col suo TeX.
     options.querySelector<HTMLElement>("[data-source=off]")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(chosen[chosen.length - 1]).toEqual({ source: false, help: "spente" });

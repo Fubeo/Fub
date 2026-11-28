@@ -10,11 +10,12 @@ import rich from "./skin/rich.css?raw";
 import transclusion from "./skin/transclusion.css?raw";
 import document from "./skin/document.css?raw";
 import documentPage from "./skin/document-page.css?raw";
+import documentIcon from "./skin/document-icon.css?raw";
 import documentBlocks from "./skin/document-blocks.css?raw";
 import documentMeta from "./skin/document-meta.css?raw";
 
 /// La pelle degli editor: `editors.css` e i sette pezzi dopo.
 export const EDITORS_SKIN = [editors, grid, canvas, canvasCards, baseBar, baseViews, rich, transclusion].join("\n");
 
-/// La pelle del documento: `document.css` e i tre pezzi dopo.
-export const DOCUMENT_SKIN = [document, documentPage, documentBlocks, documentMeta].join("\n");
+/// La pelle del documento: `document.css` e i quattro pezzi dopo.
+export const DOCUMENT_SKIN = [document, documentPage, documentIcon, documentBlocks, documentMeta].join("\n");
