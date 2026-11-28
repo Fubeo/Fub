@@ -11,7 +11,7 @@
 // - Esc è del piano in cima, e riporta il fuoco a chi l'aveva;
 // - un gesto fuori la chiude senza consumarlo: il clic arriva a chi doveva;
 // - un popover aperto da dentro un altro non è «fuori» per il primo.
-import { DURATION, animate, exitGhost } from "../moto";
+import { DURATION, animate, exitGhost, type Pose } from "../moto";
 import { focusableElements, identifier } from "../ui/a11y";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { dismissTooltip } from "../ui/tooltip";
@@ -83,8 +83,21 @@ export interface PopoverOptions {
   /// All'apertura il fuoco entra nella superficie. Di serie sì.
   autoFocus?: boolean;
   onClose?: (reason: PopoverCloseReason) => void;
+  /// Un moto a tempo al posto della molla di serie, per una superficie che il
+  /// prototipo anima così (il riquadro della formula).
+  motion?: PopoverMotion;
   /// Chiuderla chiude il popover.
   lifetime: Lifetime;
+}
+
+export interface PopoverMotion {
+  /// La posa da cui entra, in `duration` ms lungo `easing`; col moto ridotto
+  /// non si muove.
+  readonly from: Pose;
+  readonly duration: number;
+  readonly easing: string;
+  /// Chiusa, sparisce di colpo invece di sfumare.
+  readonly instantExit?: boolean;
 }
 
 export interface PopoverHandle {
@@ -289,7 +302,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
     released();
     release();
     // L'uscita è di un'immagine: la superficie vera va via subito.
-    exitGhost(surface, { to: { opacity: 0, scale: EXIT_SCALE }, duration: DURATION.swap });
+    if (!options.motion?.instantExit) exitGhost(surface, { to: { opacity: 0, scale: EXIT_SCALE }, duration: DURATION.swap });
     surface.remove();
     own.close();
     if (button) {
@@ -411,7 +424,9 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
   reposition();
   if (!closed) {
     const side = surface.dataset.placement as PopoverPlacement | undefined;
-    animate(surface, {
+    const timed = options.motion;
+    if (timed) animate(surface, { from: timed.from, duration: timed.duration, easing: timed.easing, whenReduced: "none", lifetime: own });
+    else animate(surface, {
       from: {
         opacity: 0,
         scale: ENTER_SCALE,

@@ -21,7 +21,7 @@ import { Annotation, type ChangeDesc, type EditorState, type Extension, Facet, P
 import { EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { errorText } from "../../../../host/errors";
 import { api } from "../../../../host/ipc";
-import { openPopover, type PopoverHandle, textField, type VirtualAnchor } from "../../../../kit";
+import { openPopover, type PopoverHandle, type PopoverMotion, textField, type VirtualAnchor } from "../../../../kit";
 import { openLifetime, type Lifetime, type Teardown } from "../../../../ui/lifetime";
 import { notify } from "../../../../ui/notify";
 import { liveReveal, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathHelp, mathSource } from "../../live-reveal";
@@ -38,6 +38,11 @@ import { liveStrings } from "./strings";
 /// chiede a thread libero appena monta, e al passaggio del puntatore su una
 /// formula; un gesto che arriva prima aspetta il modulo e non si perde.
 export const mathEditing = lazyPart(() => import("./math-editing"));
+
+/// Il riquadro della formula entra come `.pop.in` del prototipo (`popin`,
+/// righe 470-471: 140 ms, da 4 px sopra e al 98%) e se ne va di colpo
+/// (`closePop`, riga 2579).
+const MATH_POPOVER_MOTION: PopoverMotion = { from: { opacity: 0, y: -4, scale: 0.98 }, duration: 140, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", instantExit: true };
 type MathEditing = typeof import("./math-editing");
 
 /// Una formula in riga come la mostra la Live: dove sta, quanto sono lunghi i
@@ -333,6 +338,7 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
     align: "center",
     autoFocus: false,
     dismissOnEscape: false,
+    motion: MATH_POPOVER_MOTION,
     lifetime: owner,
     onClose: () => {
       life.close();
