@@ -37,6 +37,11 @@ export function languageName(info: string): string {
   return LANGUAGE_NAMES[word.toLowerCase()] ?? word;
 }
 
+/// Un'info string di diagramma: la prima parola è `mermaid`.
+function diagramInfo(info: string): boolean {
+  return /^mermaid$/i.test(info.trim().split(/\s+/)[0] ?? "");
+}
+
 /// Un recinto di codice: la riga d'apertura, quella di chiusura se c'è, e il
 /// corpo fra le due.
 export interface CodeFence {
@@ -97,7 +102,10 @@ export function setLanguage(fence: CodeFence, language: string): TransactionSpec
 
 const toggleWrap = StateEffect.define<number>();
 
-/// Gli inizi dei blocchi che non vanno a capo, portati attraverso le modifiche.
+/// Gli inizi dei blocchi che l'utente ha cambiato con «A capo», portati
+/// attraverso le modifiche. Un blocco di codice va a capo, salvo che sia qui;
+/// il sorgente di un diagramma no (E26, `.dg-src` del prototipo: le righe
+/// scorrono di lato), salvo che sia qui.
 const unwrapped = StateField.define<readonly number[]>({
   create: () => [],
   update(value, tr) {
@@ -112,7 +120,13 @@ const unwrapped = StateField.define<readonly number[]>({
 
 /// Il blocco che comincia a `from` va a capo.
 export function codeWraps(state: EditorState, from: number): boolean {
-  return !(state.field(unwrapped, false) ?? []).includes(from);
+  const toggled = (state.field(unwrapped, false) ?? []).includes(from);
+  return diagramFence(state, codeFenceAt(state, from)) ? toggled : !toggled;
+}
+
+/// Il recinto è il sorgente di un diagramma.
+function diagramFence(state: EditorState, fence: CodeFence | null): boolean {
+  return fence?.info != null && diagramInfo(state.sliceDoc(fence.info.from, fence.info.to));
 }
 
 /// L'aggiornamento ha cambiato «A capo» di qualche blocco, non soltanto
@@ -127,6 +141,8 @@ export function codeWrapChanged(update: ViewUpdate): boolean {
 }
 
 const noWrapLine = Decoration.line({ class: "cm-fub-code-nowrap" });
+/// Il sorgente di un diagramma a cui si è chiesto di andare a capo.
+const wrapLine = Decoration.line({ class: "cm-fub-code-wrapping" });
 
 function wrapDecorations(view: EditorView): DecorationSet {
   const off = view.state.field(unwrapped, false) ?? [];
@@ -136,7 +152,8 @@ function wrapDecorations(view: EditorView): DecorationSet {
     const fence = codeFenceAt(view.state, start);
     if (!fence?.body) continue;
     const doc = view.state.doc;
-    for (let n = doc.lineAt(fence.body.from).number; n <= doc.lineAt(fence.body.to).number; n++) out.push(noWrapLine.range(doc.line(n).from));
+    const line = diagramFence(view.state, fence) ? wrapLine : noWrapLine;
+    for (let n = doc.lineAt(fence.body.from).number; n <= doc.lineAt(fence.body.to).number; n++) out.push(line.range(doc.line(n).from));
   }
   return Decoration.set(out, true);
 }
@@ -166,7 +183,7 @@ export class CodeHeaderWidget extends WidgetType {
     copy.textContent = liveStrings.t("live.code.copy");
     header.append(language, wrap, copy);
     // Il sorgente di un diagramma si chiude da qui (E26): «Fatto», come Esc.
-    if (/^mermaid$/i.test(this.info.trim().split(/\s+/)[0] ?? "")) {
+    if (diagramInfo(this.info)) {
       const done = document.createElement("button");
       done.type = "button";
       done.className = "cm-fub-code-done";
@@ -380,6 +397,9 @@ const theme = EditorView.baseTheme({
   ".cm-fub-code-lang": { marginRight: "auto" },
   ".cm-fub-fence-close-line": { fontSize: "0", lineHeight: "0" },
   ".cm-fub-code-nowrap": { whiteSpace: "pre", overflowX: "auto" },
+  // Il sorgente di un diagramma scorre di lato (`.dg-src`), salvo «A capo».
+  ".cm-line.cm-fub-diagram-src": { whiteSpace: "pre", overflowX: "auto" },
+  ".cm-line.cm-fub-diagram-src.cm-fub-code-wrapping": { whiteSpace: "break-spaces", overflowX: "visible" },
   // Il disegno sotto il diagramma che si scrive (C5): la resa nuova si prova
   // fuori vista e prende il posto della vecchia quando è pronta.
   ".cm-fub-diagram-live": { position: "relative" },
