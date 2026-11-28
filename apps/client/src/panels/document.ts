@@ -69,12 +69,13 @@ import { createFormatBar, currentToolbarForm, registerFormatIcons, type FormatBa
 import { createSelectionBubble, type SelectionBubble } from "./selection-bubble";
 import { bubbleWanted, miniBarMode, mountMiniBar } from "./mini-bar";
 import { openEditorMenu, type EditorMenuHost } from "./editor-menu";
-import { blocksPreferred, setBlocksPreference } from "../state/editor-blocks";
+import { notePaneItems } from "./pane-menu";
 import { createStandingChip, type StandingChip } from "./standing";
 import { activeShell, platformSupports } from "../platform/capabilities";
 import { writeClipboardText } from "../platform/clipboard";
 import {
   chooseExport,
+  copyNoteLinks,
   closeAllAndRelease,
   closeOthersAndRelease,
   closeRightAndRelease,
@@ -1403,10 +1404,8 @@ function hostPaneStatus(slot: HTMLElement): void {
   group.hidden = false;
 }
 
-/// Menu riquadro con sole azioni esistenti (U25): dividere, la sorgente,
-/// esportare e stampare, presentare e registrare, e in fondo le due chiusure,
-/// dove la mano le cerca. Registratore, slide e stampa seguono le capacità
-/// che la superficie montata dichiara.
+/// Menu riquadro con sole azioni esistenti (U25). Registratore, slide e
+/// stampa seguono le capacità che la superficie montata dichiara.
 function openPaneMenu(r: Pane, event: MouseEvent): void {
   // La stampa, le slide e il registratore arrivano con un `import()`: si
   // chiedono adesso, e quando se ne sceglie uno il codice c'è già.
@@ -1435,87 +1434,51 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
   const sourceView = offeredSourceView(r);
   const sourceShown = tabOverride(activeTab(r.id)) !== null;
   const markdownNote = surface?.family === "text" && surface.profile === "markdown";
-  const exports: MenuItem[] = [
-    ...offeredExports(r).map((format) => ({
-      label: t("pane.menu.export_as", { what: format.label() }),
-      run: () => {
-        focusPane(r.id);
-        if (r.shown?.k === "doc") void runExport(r.shown.doc, format);
-      },
-    })),
-    // Il PDF di una nota Markdown è lo spazio «Esporta in PDF», con le pagine
-    // vere: «PDF…» lo apre, al posto del vecchio PDF di solo testo.
-    ...(doc && markdownNote && surface?.printable && offeredExports(r).length > 0 ? [{
-      label: t("pane.menu.export_as", { what: t("markdown.export.pdf") }),
-      run: () => void presentExport(r, doc),
-    }] : []),
-    ...(exportWindow(r) ? [{
-      label: t("pane.menu.export_other"),
-      run: () => {
-        focusPane(r.id);
-        void chooseExport(r.id);
-      },
-    }] : []),
-  ];
-  // Le scelte di Scrittura, sulle note: per prima i blocchi (`editor.blocks`),
-  // la stessa chiave delle Impostazioni, che cambia senza riaprire la nota.
-  const blocksOn = blocksPreferred();
-  // Poi la concentrazione: il comando della shell, lo stesso del menu Vista e
-  // di Ctrl O. La macchina da scrivere del prototipo non entra: il menu sta
-  // nel bilancio di nove voci (le prove `shell-*.e2e.test.ts`), e la preferenza
-  // `editor.typewriter` sta nelle Impostazioni › Editor.
   const focusCommand = command("shell.focus.toggle");
-  const writingRest: MenuItem[] = [
-    ...(focusCommand ? [{
-      label: t("pane.menu.focus"),
-      description: t("pane.menu.focus.desc"),
-      hint: chord("shell.focus.toggle"),
-      icon: "eye",
-      group: t("pane.menu.writing"),
-      run: () => runCommand("shell.focus.toggle"),
-    }] : []),
-  ];
-  const writing: MenuItem[] = doc && markdownNote ? [{
-    label: t("pane.menu.blocks"),
-    description: t(blocksOn ? "pane.menu.blocks.on" : "pane.menu.blocks.off", { chord: displayBinding("Mod-a") }),
-    icon: "blocks",
-    group: t("pane.menu.writing"),
-    choice: "checkbox",
-    checked: blocksOn,
+  const sourceItem: MenuItem[] = sourceView ? [{
+    label: t("pane.menu.source_side"),
     run: () => {
-      void setBlocksPreference(!blocksOn).then(
-        () => notify(t(blocksOn ? "pane.menu.blocks.turned_off" : "pane.menu.blocks.turned_on", { chord: displayBinding("Mod-a") }), "info"),
-        (error: unknown) => notify(t("pane.menu.blocks.failed", { reason: errorText(error) }), "guasto"),
-      );
+      focusPane(r.id);
+      void openSourceViewBeside(r.id);
     },
-  }, ...writingRest] : [];
-  const items: MenuItem[] = [
-    ...writing,
-    ...offered("shell.pane.split.right", t("pane.menu.split_right")),
-    ...offered("shell.pane.split.down", t("pane.menu.split_down")),
-    ...(sourceView ? [{
-      label: t("pane.menu.source_side"),
-      run: () => {
-        focusPane(r.id);
-        void openSourceViewBeside(r.id);
-      },
-    }] : []),
-    ...(exports.length > 0 ? [{ separator: true, label: t("pane.menu.export"), items: exports }] : []),
-    // Una nota Markdown si stampa dallo spazio «Esporta in PDF», che ha le
-    // pagine vere e «Stampa…»: la voce ne prende il posto, e il menu resta
-    // nel bilancio di nove voci. Le altre superfici stampabili (la tela)
-    // tengono «Stampa».
-    ...(doc && surface?.printable ? [markdownNote
-      ? { separator: exports.length === 0, label: t("pane.export_pdf"), run: () => void presentExport(r, doc) }
-      : { separator: exports.length === 0, label: t("pane.print"), run: () => void presentPrint(r, doc) }] : []),
+  }] : [];
+  const tools: MenuItem[] = [
     ...(doc && surface?.mountPresentation ? [{ label: t("pane.slides"), run: () => presentSlides(r, doc) }] : []),
     ...(doc && surface?.insertReferences ? [{
       label: t(r.disposeRecorder ? "pane.recorder.close" : "pane.recorder.open"),
       run: () => void toggleRecorder(r, doc),
     }] : []),
+  ];
+  const closing = [
     ...offered("shell.tab.close", t("pane.menu.close_tab")).map((item) => ({ ...item, separator: true })),
     ...offered("shell.pane.close", t("pane.menu.close_pane")),
   ];
+  const chooseOther = (): void => {
+    focusPane(r.id);
+    void chooseExport(r.id);
+  };
+  // Una nota Markdown ha il menu del prototipo (`pane-menu.ts`): «Esporta in
+  // PDF…» apre lo spazio con le pagine vere e la sua «Stampa…», «Esporta…»
+  // gli altri formati, una volta sola ciascuno (UX-210).
+  const items: MenuItem[] = doc && markdownNote ? notePaneItems({
+    actions: surface?.editorActions,
+    focus: focusCommand ? {
+      label: t("pane.menu.focus"),
+      description: t("pane.menu.focus.desc"),
+      hint: chord("shell.focus.toggle"),
+      run: () => runCommand("shell.focus.toggle"),
+    } : null,
+    copyLink: () => void copyNoteLinks([doc]),
+    exportPdf: surface?.printable ? () => void presentExport(r, doc) : null,
+    exportOther: offeredExports(r).length > 0 ? { formats: offeredExports(r).map((format) => format.label()), run: chooseOther } : null,
+    more: tools,
+    pane: [
+      ...offered("shell.pane.split.right", t("pane.menu.split_right")),
+      ...offered("shell.pane.split.down", t("pane.menu.split_down")),
+      ...sourceItem,
+      ...closing,
+    ],
+  }) : paneItems(r, doc, offered, sourceItem, tools, closing, chooseOther);
   // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
   showContextMenu(event, [...writes, ...items], {
@@ -1529,6 +1492,30 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
       },
     }] : [],
   });
+}
+
+/// Il menu ⋯ delle altre superfici: dividere, la sorgente, esportare e
+/// stampare, presentare e registrare, e in fondo le due chiusure.
+function paneItems(r: Pane, doc: string | null | undefined, offered: (id: string, label: string) => MenuItem[], source: MenuItem[], tools: MenuItem[], closing: MenuItem[], chooseOther: () => void): MenuItem[] {
+  const exports: MenuItem[] = [
+    ...offeredExports(r).map((format) => ({
+      label: t("pane.menu.export_as", { what: format.label() }),
+      run: () => {
+        focusPane(r.id);
+        if (r.shown?.k === "doc") void runExport(r.shown.doc, format);
+      },
+    })),
+    ...(exportWindow(r) ? [{ label: t("pane.menu.export_other"), run: chooseOther }] : []),
+  ];
+  return [
+    ...offered("shell.pane.split.right", t("pane.menu.split_right")),
+    ...offered("shell.pane.split.down", t("pane.menu.split_down")),
+    ...source,
+    ...(exports.length > 0 ? [{ separator: true, label: t("pane.menu.export"), items: exports }] : []),
+    ...(doc && r.surface?.printable ? [{ separator: exports.length === 0, label: t("pane.print"), run: () => void presentPrint(r, doc) }] : []),
+    ...tools,
+    ...closing,
+  ];
 }
 
 /// Banner conflitto persistente nel riquadro coinvolto (U59-U60): documento,
