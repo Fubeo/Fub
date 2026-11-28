@@ -15,6 +15,7 @@ import { declareClipboard } from "../../../../platform/clipboard";
 import { trapFocus } from "../../../../ui/a11y";
 import { liveStrings } from "./strings";
 import { parsedView } from "./test-support";
+import { recentNotices } from "../../../../ui/notify";
 
 interface TestEditor {
   ed: MarkdownSurface;
@@ -1053,7 +1054,7 @@ describe("le azioni dell'editor della superficie", () => {
     ed.destroy();
   });
 
-  it("la formula si copia con «Copia come»: LaTeX, immagine dove gli appunti prendono un PNG, equazione", async () => {
+  it("la formula ha le voci del prototipo, poi «Copia come»: immagine dove gli appunti prendono un PNG, equazione (F44)", async () => {
     const texts: string[] = [];
     let png = true;
     const undeclare = declareClipboard(async (text) => void texts.push(text), {
@@ -1067,22 +1068,20 @@ describe("le azioni dell'editor della superficie", () => {
       const doc = "Vale $a+b$ qui\n";
       const menu = at(ed, view, doc, doc.indexOf("a+b") + 1);
       expect(menu?.target).toMatchObject({ kind: "block", name: "a+b" });
-      // Le tre voci separate di prima non ci sono più: restano Modifica e il posto.
-      expect(contextLabels(menu)).toEqual([liveStrings.t("live.math.menu.edit"), "—", liveStrings.t("live.math.menu.to_block")]);
+      // Come nel prototipo: Modifica la formula, Copia il LaTeX, Porta su una riga sua.
+      expect(contextLabels(menu)).toEqual(["Modifica la formula", "Copia il LaTeX", "Porta su una riga sua"]);
       const copyAs = menu?.clipboard?.copyAs ?? [];
-      expect(copyAs.map((item) => [item.label, item.icon])).toEqual([
-        [liveStrings.t("live.math.copy_as.latex"), "copy-latex"],
-        [liveStrings.t("live.math.copy_as.image"), "copy-image"],
-        [liveStrings.t("live.math.copy_as.equation"), "copy-equation"],
-      ]);
+      const labels = [liveStrings.t("live.math.copy_as.image"), liveStrings.t("live.math.copy_as.equation")];
+      expect(copyAs.map((item) => [item.label, item.icon])).toEqual([[labels[0], "copy-image"], [labels[1], "copy-equation"]]);
       // Nessun gesto «Copia»: Ctrl C copia la selezione, non la formula.
       expect(menu?.clipboard?.offers).toEqual({});
-      copyAs[0]!.run!();
+      entryOf(menu, "Copia il LaTeX")!.run!();
       await vi.waitFor(() => expect(texts).toEqual(["a+b"]));
+      await vi.waitFor(() => expect(recentNotices()[0]?.text).toBe("Copiato: a+b"));
 
       png = false;
       const plain = at(ed, view, doc, doc.indexOf("a+b") + 1);
-      expect(plain?.clipboard?.copyAs?.map((item) => item.icon), "senza PNG negli appunti, niente immagine").toEqual(["copy-latex", "copy-equation"]);
+      expect(plain?.clipboard?.copyAs?.map((item) => item.icon), "senza PNG negli appunti, niente immagine").toEqual(["copy-equation"]);
       ed.destroy();
     } finally {
       undeclare();

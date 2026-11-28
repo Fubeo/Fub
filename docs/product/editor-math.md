@@ -11,7 +11,8 @@ cursore).
 
 - **Formula in riga.** Un clic sulla formula, o → e ← che ci entrano, aprono
   sotto di lei un riquadro con la formula in grande: si scrive lì, e la
-  formula nella frase cambia mentre si scrive, evidenziata.
+  formula nella frase cambia mentre si scrive, evidenziata. Col clic il
+  cursore è in fondo alla formula, pronto a continuarla.
 - **Formula a blocco.** Un blocco `$$` sulle sue righe si modifica sul posto,
   con un bordo del colore d'accento. Un blocco dentro una citazione o un
   elenco resta sorgente, e così un blocco che si sta scrivendo a mano nella
@@ -21,14 +22,15 @@ cursore).
 
 ## Il cursore
 
-- Il clic mette il cursore nel punto toccato; l'altezza decide fra numeratore
-  e denominatore, esponente e base.
+- Nel riquadro aperto, e su un blocco `$$`, il clic mette il cursore nel punto
+  toccato; l'altezza decide fra numeratore e denominatore, esponente e base.
 - ← e → vanno un pezzo alla volta; ↑ e ↓ passano fra numeratore e
   denominatore, poi fra le righe della formula; oltre il bordo si esce nella
   nota.
-- Gli spazi vuoti sono quadratini: Tab va al seguente, Maiusc Tab al
-  precedente (in una matrice, alla cella dopo: vedi «Le matrici»). Spazio
-  esce dal pezzo in cui si scrive.
+- Gli spazi vuoti sono quadratini: Tab va al seguente; Maiusc Tab torna al
+  posto precedente, anche se è già scritto (dal denominatore al numeratore,
+  in fondo a ciò che c'è). In una matrice Tab va alla cella dopo: vedi «Le
+  matrici». Spazio esce dal pezzo in cui si scrive.
 - Un comando scritto per nome (`\frac`, `\alpha`) entra quando è finito, con
   spazio, Tab o Invio; Esc lo toglie. Anche dentro uno spazio vuoto
   (`\frac{\ln x}{2}`).
@@ -168,7 +170,7 @@ avviso lo spiega.
 | `pi`, `alpha`, `sin`, `sum`, `inf`… seguiti da uno spazio o da un segno | `\pi`, `\alpha`, `\sin`, `\sum`, `\infty`; `sqrt` apre la radice |
 | `3,14` | `3{,}14`, la virgola decimale; solo con l'app in italiano: in inglese la virgola separa |
 | `"due parole"` | `\text{due parole}`; nella formula che si tocca `"` apre il testo e la seconda lo chiude |
-| `α`, `×`, `≤`, `²`… già disegnati | il loro comando |
+| `α`, `×`, `≤`, `²`… già disegnati (anche con AltGr, un tasto morto o la tastiera a schermo) | il loro comando |
 
 Nel testo (`\text{…}`) niente si trasforma, `->` compreso; una parola dentro
 un'altra (`pin`) resta com'è. Il testo di un IME (cinese, giapponese, coreano)
@@ -260,17 +262,18 @@ parole.
   testo con dollari che non sono formule (`costa $5 e $6`) entra com'è. Le
   regole stanno in `math/paste.ts`.
 - **Il tasto destro.** Su una formula, in Live, il menu ha in testa «Formula»
-  col suo TeX, e poi: «Modifica» (apre il riquadro o il blocco), «Copia come»
-  e «Da riga a blocco» o «Da blocco a riga». «Copia come» è la stessa del
-  testo, una riga di riquadri col segno di ogni scelta: **LaTeX** (il TeX
-  come testo), **immagine** (un PNG disegnato dalla resa di KaTeX, col colore
-  della pagina, più il TeX come testo; solo dove gli appunti prendono un PNG)
-  ed **equazione** (il MathML, che i programmi di scrittura incollano come
-  equazione modificabile). Chi ascolta sente «Copia come LaTeX» e così via, e
-  ogni scelta dice con un avviso cosa ha copiato. Il menu non offre «Copia»:
-  Ctrl C copia la selezione, non la formula. Al passaggio del mouse non
-  compare niente.
-- **Il posto.** «Da riga a blocco» porta la formula su un blocco `$$` suo:
+  col suo TeX, e poi, come nel prototipo: «Modifica la formula» (apre il
+  riquadro o il blocco), «Copia il LaTeX» (il TeX come testo, con l'avviso
+  «Copiato: …») e «Porta su una riga sua» (su un blocco: «Da blocco a riga»).
+  Chiude il gruppo «Copia come», la stessa del testo, una riga di riquadri
+  col segno di ogni scelta: **immagine** (un PNG disegnato dalla resa di
+  KaTeX, col colore della pagina, più il TeX come testo; solo dove gli
+  appunti prendono un PNG) ed **equazione** (il MathML, che i programmi di
+  scrittura incollano come equazione modificabile). Chi ascolta sente «Copia
+  come immagine» e così via, e ogni scelta dice con un avviso cosa ha
+  copiato. Il menu non offre «Copia»: Ctrl C copia la selezione, non la
+  formula. Al passaggio del mouse non compare niente.
+- **Il posto.** «Porta su una riga sua» porta la formula su un blocco `$$` suo:
   se era in mezzo a una frase, la frase si divide prima e dopo. «Da blocco a
   riga» la rimette fra `$`, con gli a capo diventati spazi. Lo stesso fanno
   «In riga» e «A blocco» nella riga «Posto» dei tre puntini. Solo in un

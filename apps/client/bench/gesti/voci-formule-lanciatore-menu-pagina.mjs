@@ -133,7 +133,7 @@ export const VOCI = [
     leggi: laFormula,
   },
   { n: "F44", titolo: "Tasto destro sulla formula", partenza: NOTA, gesto: (p, h) => h.clicSu(".pane.focus .cm-content .cm-fub-math", { button: "right" }), leggi: vociDelMenu },
-  { n: "F47", titolo: "«Da riga a blocco»", partenza: NOTA, gesto: async (p, h) => { await h.clicSu(".pane.focus .cm-content .cm-fub-math", { button: "right" }); await h.voce("Da riga a blocco"); } },
+  { n: "F47", titolo: "«Porta su una riga sua»", partenza: NOTA, gesto: async (p, h) => { await h.clicSu(".pane.focus .cm-content .cm-fub-math", { button: "right" }); await h.voce("Porta su una riga sua"); } },
   { n: "F50", titolo: "«$» nel testo", partenza: NOTA, gesto: async (p, h) => { await vedi(p, "Ultima riga"); await h.clic("Ultima riga", 11); await h.scrivi(" $x"); } },
 
   { n: "L7", titolo: "Prefisso @", partenza: NOTA, gesto: lancia("@"), leggi: ilLanciatore },

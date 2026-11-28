@@ -2065,8 +2065,9 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     };
   };
 
-  /// Le voci di una formula (T65): Modifica, «Copia come ▸», il posto. Al
-  /// passaggio del puntatore non compare niente: soltanto il tasto destro.
+  /// Le voci di una formula (T65, F44), nell'ordine del prototipo: Modifica la
+  /// formula, Copia il LaTeX, il posto; «Copia come ▸» (immagine, equazione)
+  /// chiude il gruppo. Al passaggio del puntatore non compare niente.
   const mathMenu = (formula: FormulaAt, pos: number, element: Element | null): SurfaceMenu => {
     const writable = editable();
     const s = liveStrings.t.bind(liveStrings);
@@ -2106,21 +2107,20 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       target: { kind: "block", label: s("blocks.kind.math"), name: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex },
       context: [
         ...(writable ? [{ id: "markdown.math.edit", label: s("live.math.menu.edit"), icon: "pen", run: () => void engine.runViewCommand((view) => editFormulaAt(view, pos)) }] : []),
-        MENU_RULE,
+        { id: "markdown.math.copy_latex", label: s("live.math.menu.copy_latex"), icon: "copy", run: () => copyText(formula.tex, s("live.math.menu.copied_latex", { tex: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex })) },
         ...(writable && toPlace !== null ? [{
           id: formula.block ? "markdown.math.to_inline" : "markdown.math.to_block",
           label: s(formula.block ? "live.math.menu.to_inline" : "live.math.menu.to_block"),
           run: () => void engine.runViewCommand((view) => placeFormulaAt(view, pos, !formula.block)),
         }] : []),
       ],
-      // «Copia come ▸» come nel testo: prima il sorgente, poi l'immagine
-      // (dove gli appunti prendono un PNG) e l'equazione. Nessun gesto
-      // «Copia»: Ctrl C copia la selezione, non la formula toccata.
+      // «Copia come ▸» come nel testo, per i formati in più dell'app:
+      // l'immagine (dove gli appunti prendono un PNG) e l'equazione. Nessun
+      // gesto «Copia»: Ctrl C copia la selezione, non la formula toccata.
       clipboard: {
         offers: {},
         run: () => undefined,
         copyAs: [
-          { id: "markdown.math.copy_latex", label: s("live.math.copy_as.latex"), icon: "copy-latex", run: () => copyText(formula.tex, s("live.math.menu.copied_latex")) },
           ...(clipboardSupports("image/png") ? [{ id: "markdown.math.copy_image", label: s("live.math.copy_as.image"), icon: "copy-image", run: copyImage }] : []),
           { id: "markdown.math.copy_equation", label: s("live.math.copy_as.equation"), icon: "copy-equation", run: copyEquation },
         ],

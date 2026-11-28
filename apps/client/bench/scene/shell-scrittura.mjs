@@ -355,7 +355,7 @@ export const S_SCRITTURA = [
     ["formula-18-latex-piu-correzioni", "formula-toccata&mathsource=1&mathhelp=spente", "Un nome con più simboli vicini: la frase li elenca, senza pulsante", "source-guesses"],
     // Il tasto destro e Invio a blocco (T65): il menu della formula, con le
     // copie e il posto; Invio nel blocco va a capo e allinea gli uguali.
-    ["formula-19-menu", "formula-toccata", "Il tasto destro su una formula: Modifica, «Copia come» in riga e «Da riga a blocco»", "menu"],
+    ["formula-19-menu", "formula-toccata", "Il tasto destro su una formula: Modifica la formula, Copia il LaTeX, Porta su una riga sua e «Copia come» in riga", "menu"],
     ["formula-20-allinea", "formula-toccata", "Invio in un blocco $$: un aligned con gli uguali allineati e la riga nuova", "align"],
     // Scegliere un pezzo e le matrici (T66): Maiusc ← sceglie pezzi interi,
     // colorati; in una matrice Tab va alla cella dopo, Invio alla riga dopo.
