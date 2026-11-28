@@ -29798,19 +29798,25 @@ h6.ui-heading {
     transform: translateY(-4px);
   }
 }
-.export-section {
-  --export-flash-veil: 10%;
-}
-:root[data-theme="dark"] .export-section {
-  --export-flash-veil: 13%;
-}
 .export-section.is-flash {
   animation: export-flash 0.9s;
+}
+:root[data-theme="dark"] .export-section.is-flash {
+  animation-name: export-flash-scuro;
 }
 @keyframes export-flash {
   0%,
   35% {
-    background: color-mix(in srgb, var(--accent) var(--export-flash-veil), transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+@keyframes export-flash-scuro {
+  0%,
+  35% {
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
   }
   100% {
     background: transparent;
