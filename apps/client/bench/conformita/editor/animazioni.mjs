@@ -544,6 +544,27 @@ export const ANIMAZIONI = [
       { id: "giorno", prototipo: '.cal [data-day="2026-11-06"]', app: '.pane.focus .base-cal-day[data-day="2026-08-06"]', proprieta: ["background-color"] },
     ],
   },
+  /// Il pannello dell'icona della pagina: come ogni pannello (`popin`, 140 ms
+  /// con `cubic-bezier(.2, .8, .2, 1)`, da 4 px sopra, scala 0,98 e
+  /// trasparente). Prototipo righe 2842–2852 e 2568; app
+  /// `page/icon-picker.ts`, col moto di `openPopover` del kit.
+  {
+    id: "pagina.icona-pannello",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click("#win #picon"),
+      attende: "#win .pop .ip .ip-g button",
+    },
+    app: {
+      scena: "testata-01-scrittura",
+      gesto: (page) => page.click(".pane.focus .cm-fub-page-icon"),
+      attende: ".cm-fub-icon-popover .cm-fub-icon-grid > button",
+    },
+    elementi: [{ id: "pannello", prototipo: ".pop:has(> .ip)", app: ".kit-popover.cm-fub-icon-popover", proprieta: ["geometria", "opacity"] }],
+  },
 ];
 
 /// Un clic in fondo al testo della riga che contiene `testo`, a tempo vero:

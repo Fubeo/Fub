@@ -272,4 +272,28 @@ export const VISTE_AREE = {
       },
     },
   },
+  /// Il pannello dell'icona della pagina (`iconPicker`, righe 2842–2852): il
+  /// prototipo al passo «A riposo» col clic sull'icona; l'app dalla scena
+  /// della testata, col clic sull'icona della nota. Tutti e due si aprono
+  /// sulla scheda Figure, col fuoco nella ricerca.
+  icona: {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.click("#win #picon");
+        await page.waitForSelector("#win .pop .ip .ip-g button");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "testata-01-scrittura",
+      prepara: async (page) => {
+        await page.click(".pane.focus .cm-fub-page-icon");
+        await page.waitForSelector(".cm-fub-icon-popover .cm-fub-icon-grid > button");
+        await page.waitForSelector(".cm-fub-icon-popover input:focus");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
 };
