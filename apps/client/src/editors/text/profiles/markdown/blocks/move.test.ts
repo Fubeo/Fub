@@ -123,6 +123,42 @@ describe("spostare", () => {
   });
 });
 
+describe("la riga vuota che chiude un elenco resta al suo posto (#86, #91)", () => {
+  const LIST = "## Da fare\n\n- [ ] Uno\n- [ ] Due\n- [ ] Tre\n\n- Punto\n- Altro";
+  const moveTo = (doc: string, at: string, before: string | null): string => {
+    const state = stateOf(doc);
+    const index = indexAt(state, at);
+    const spec = moveSiblings(state, blocksOf(state), index, index, before === null ? -1 : indexAt(state, before));
+    return spec ? state.update(spec).state.doc.toString() : doc;
+  };
+
+  it("l'ultimo compito portato sopra il primo resta nell'elenco dei compiti", () => {
+    expect(moveTo(LIST, "- [ ] Tre", "- [ ] Uno")).toBe("## Da fare\n\n- [ ] Tre\n- [ ] Uno\n- [ ] Due\n\n- Punto\n- Altro");
+  });
+
+  it("il primo compito portato in fondo ai compiti non si attacca all'elenco puntato", () => {
+    expect(moveTo(LIST, "- [ ] Uno", "- Punto")).toBe("## Da fare\n\n- [ ] Due\n- [ ] Tre\n- [ ] Uno\n\n- Punto\n- Altro");
+  });
+
+  it("una voce puntata portata sopra il punto entra nel suo elenco, non in quello dei compiti", () => {
+    expect(moveTo(LIST, "- Altro", "- Punto")).toBe("## Da fare\n\n- [ ] Uno\n- [ ] Due\n- [ ] Tre\n\n- Altro\n- Punto");
+  });
+
+  it("un compito portato fra due voci puntate entra in quell'elenco e i compiti restano chiusi", () => {
+    expect(moveTo(LIST, "- [ ] Tre", "- Altro")).toBe("## Da fare\n\n- [ ] Uno\n- [ ] Due\n\n- Punto\n- [ ] Tre\n- Altro");
+  });
+
+  it("l'elenco in fondo alla nota: l'ultima voce sale e la prima scende senza righe in più", () => {
+    const doc = "Testo\n\n- a\n- b\n- c\n";
+    expect(moveTo(doc, "- c", "- a")).toBe("Testo\n\n- c\n- a\n- b\n");
+    expect(moveTo(doc, "- a", null)).toBe("Testo\n\n- b\n- c\n- a\n");
+  });
+
+  it("un paragrafo portato dentro l'elenco lo spezza con le righe vuote, e il buco si chiude stretto", () => {
+    expect(moveTo("- a\n- b\n\nTesto", "Testo", "- b")).toBe("- a\n\nTesto\n\n- b");
+  });
+});
+
 describe("il frontmatter resta il primo", () => {
   const step = (state: EditorState, cmd: StateCommand): EditorState => {
     let next = state;

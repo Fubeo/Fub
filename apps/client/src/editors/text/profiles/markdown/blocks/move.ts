@@ -38,6 +38,58 @@ function gapBetween(left: Block, right: Block, base: string): string {
   return LISTISH.has(left.kind) && LISTISH.has(right.kind) ? base : "\n\n";
 }
 
+/// Quanti a capo ha un intervallo fra due blocchi.
+const breaks = (gap: string): number => gap.split("\n").length - 1;
+
+/// Le righe vuote fra due fratelli che diventano vicini quando la tratta
+/// `[a, b]` (posti fra i fratelli) va davanti al posto `p`. Le righe vuote
+/// dicono dove un elenco finisce: restano al loro posto, e si spostano i
+/// blocchi, così spostare il primo o l'ultimo compito non porta con sé la
+/// riga vuota che chiude l'elenco.
+///
+/// - Due vicini che lo erano già tengono le righe che avevano.
+/// - Il buco lasciato dalla tratta tiene la più larga delle due: togliere
+///   l'ultima voce di un elenco non attacca l'elenco al blocco dopo.
+/// - Al posto d'arrivo, fra un blocco e l'altro di un elenco stretto, la
+///   tratta di voci entra nell'elenco. Dove c'era una riga vuota (la fine di
+///   un elenco), una voce si attacca all'elenco vicino, quello del suo tipo
+///   se sono due, e la riga vuota resta dall'altra parte.
+function gapsForMove(
+  blocks: readonly Block[],
+  sibs: readonly number[],
+  a: number,
+  b: number,
+  p: number,
+  gapAfter: (k: number) => string | null,
+): (prev: number, k: number) => string {
+  const block = (k: number) => blocks[sibs[k]!]!;
+  const before = p > 0 ? p - 1 : -1;
+  const after = p < sibs.length ? p : -1;
+  const drop = before >= 0 && after >= 0 ? gapAfter(before)! : "\n\n";
+  let joins: "before" | "after" | null = null;
+  if (drop.includes("\n\n")) {
+    const withBefore = before >= 0 && isListItem(block(before)) && isListItem(block(a));
+    const withAfter = after >= 0 && isListItem(block(after)) && isListItem(block(b));
+    if (withBefore && withAfter) {
+      joins = block(after).kind === block(b).kind && block(before).kind !== block(a).kind ? "after" : "before";
+    } else joins = withBefore ? "before" : withAfter ? "after" : null;
+  }
+  return (prev, k) => {
+    if (prev + 1 === k) return gapAfter(prev)!;
+    const left = block(prev);
+    const right = block(k);
+    if (prev === a - 1 && k === b + 1) {
+      const one = gapAfter(a - 1)!;
+      const two = gapAfter(b)!;
+      return gapBetween(left, right, breaks(two) > breaks(one) ? two : one);
+    }
+    if (k === a) return joins === "before" ? "\n" : gapBetween(left, right, drop);
+    if (prev === b) return joins === "after" ? "\n" : gapBetween(left, right, drop);
+    // Non succede: ogni coppia nuova è una di quelle sopra.
+    return gapBetween(left, right, gapAfter(prev) ?? "\n\n");
+  };
+}
+
 /// Lo spostamento, con il posto nuovo di un punto dei blocchi spostati:
 /// serve a chi deve portarsi dietro qualcosa, come la selezione di blocchi.
 export interface MoveSpec extends TransactionSpec {
@@ -73,7 +125,6 @@ export function moveSiblings(
   const doc = state.doc;
   const chunk = (k: number) => doc.sliceString(blocks[sibs[k]!]!.from, blocks[sibs[k]!]!.to);
   const gapAfter = (k: number) => (k + 1 < sibs.length ? doc.sliceString(blocks[sibs[k]!]!.to, blocks[sibs[k + 1]!]!.from) : null);
-  const gapBefore = (k: number) => (k > 0 ? gapAfter(k - 1) : null);
   // La finestra che cambia: dal primo fratello toccato all'ultimo.
   const lo = Math.min(a, p);
   const hi = Math.max(b, p - 1);
@@ -87,6 +138,7 @@ export function moveSiblings(
   // separano dalla finestra possono dover cambiare.
   if (lo > 0) order.unshift(lo - 1);
   if (hi + 1 < sibs.length) order.push(hi + 1);
+  const gapOf = gapsForMove(blocks, sibs, a, b, p, gapAfter);
   let text = "";
   let movedFrom = -1;
   // Ogni pezzo del testo nuovo con il suo posto di prima: i blocchi e, dopo
@@ -95,9 +147,7 @@ export function moveSiblings(
   order.forEach((k, i) => {
     if (i > 0) {
       const prev = order[i - 1]!;
-      const gap = prev + 1 === k
-        ? gapAfter(prev)!
-        : gapBetween(blocks[sibs[prev]!]!, blocks[sibs[k]!]!, gapAfter(prev) ?? gapBefore(prev) ?? gapBefore(k) ?? gapAfter(k) ?? "\n\n");
+      const gap = gapOf(prev, k);
       pieces.push({ at: text.length, length: gap.length, old: blocks[sibs[prev]!]!.to });
       text += gap;
     }
