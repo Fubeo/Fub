@@ -97,7 +97,7 @@ import {
   type SurfaceEditorActions,
 } from "../../../core/editor-actions";
 import { MARKDOWN_EXPORTS } from "./exports";
-import { markdownReference } from "./references";
+import { insertReferencesAtCursor, markdownReference } from "./references";
 import { declaredLanguage, frontmatterRange, renderMarkdown } from "./render";
 import { clipboardHtml } from "./copy-html";
 import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, type CarriedCut } from "./comments/copy";
@@ -2537,7 +2537,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     insertReferences: (references, at) => {
       if (!references.length) return false;
       const text = references.map(markdownReference).join("\n");
-      return at ? engine.insertAtPoint(at.x, at.y, text) : engine.insertAtCursor(text);
+      return at ? engine.insertAtPoint(at.x, at.y, text) : engine.runCommand(insertReferencesAtCursor(text));
     },
     // In lettura il testo a schermo non è quello dell'editor: niente cursore.
     caretAt: (at) => mode !== "reading" && engine.caretAtPoint(at.x, at.y),
