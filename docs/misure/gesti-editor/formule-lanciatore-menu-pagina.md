@@ -2,7 +2,7 @@
 
 Per ogni gesto della mia area: che cosa fa il prototipo approvato e che cosa fa l'app, provati con lo stesso gesto. È un inventario, non una lista di correzioni: le correzioni le faranno altri task, partendo da queste righe.
 
-> **Risultato:** al ripasso del 2026-11-28, su 190 gesti 117 sono uguali, 45 diversi, 20 mancano nell'app, 6 non si possono provare sul banco e 2 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 190 gesti 128 sono uguali, 43 diversi, 11 mancano nell'app, 6 non si possono provare sul banco e 2 sono fuori dal lavoro.
 
 - **Data:** 2026-11-21.
 - **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, commit `c8b643653`. Il comportamento è letto dal codice dello script (il numero tra parentesi è la riga del file) e confermato con una sonda sul file.
@@ -20,6 +20,13 @@ Per ogni gesto della mia area: che cosa fa il prototipo approvato e che cosa fa 
   - Ora uguali: il clic su un'altra formula (F3), la lista dopo `\fr` con Esc e Tab (F18-F20), il clic fuori dal blocco (F29), il menu del modo (M1).
   - Ora presenti: la tavolozza ha il campo di ricerca (F40) e il suggerimento sulla tessera, ancora senza il comando (F39).
   - Ora fuori dal lavoro: il tasto Aiuto del binario (L3) e la riga dei tasti, che sta nella banda (L38).
+
+## Correzioni del 2026-11-28
+
+- Il menu ⋯ della nota ha le sezioni e le voci del prototipo (P1-P7, P9, P10, P13): 11 righe diventano uguali.
+- La sezione Uscita dello spazio «Esporta in PDF» sceglie le pagine (E37).
+- Resta da fare la Cronologia delle versioni (P11): l'app non ha ancora una vista delle versioni.
+- Conti: 128 uguali, 43 diversi, 11 mancano nell'app.
 
 ## Come leggere la tabella
 
@@ -149,19 +156,19 @@ Limiti del banco. La scrittura negli appunti è negata: le copie non si verifica
 | C28 | sottomenu «Trasforma il blocco ›» | menu | apre il sottomenu (2639) | apre il sottomenu (scena) | uguale | il tasto Indietro non provato. Dal codice: uguale il 21/11, non rifatto |
 | C29 | scrivere per cercare altro nel menu | menu | filtra e aggiunge comandi (2672, 4262) | filtra le voci («cop» lascia Copia il link a questo punto) | uguale |  |
 | C30 | clic fuori dal menu | menu | chiude (2640) | chiude | uguale |  |
-| P1 | apri il menu ⋯ della pagina | `#page-menu` → «Azioni del riquadro» | sezioni Scrittura e Questa pagina, 14 voci (4346, 4309) | 9 voci: Blocchi, Concentrazione, Dividi a destra, Dividi in basso, Esporta in PDF…, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro | diverso |  |
-| P2 | Blocchi: maniglie e selezione (casella) | voce del menu | commuta, il menu resta aperto (4312) | commuta, il menu si chiude | diverso |  |
-| P3 | Barra di formato: Compatta, Completa, Nascosta | voce con sottomenu | tre scelte (4313) | non c'è | manca nell'app |  |
-| P4 | Riga dei suggerimenti (casella) | voce del menu | commuta (4314) | non c'è | manca nell'app |  |
-| P5 | Clic su un link: Apre la nota, Sbircia a lato | voce con sottomenu | sottomenu (4315) | non c'è | manca nell'app |  |
-| P6 | Larghezza piena (casella) | voce del menu | commuta (4317) | non c'è | manca nell'app |  |
-| P7 | Carattere: Con grazie, Senza grazie, Monospaziato | voce con sottomenu | cambia il carattere della nota (4318) | non c'è (il carattere sta nell'esportazione) | manca nell'app |  |
+| P1 | apri il menu ⋯ della pagina | `#page-menu` → «Azioni del riquadro» | sezioni Scrittura e Questa pagina, 14 voci (4346, 4309) | sezioni Scrittura e Questa pagina, 14 voci | uguale | Corretto il 28/11. Manca la Cronologia (P11); in fondo restano Presenta come slide, Registra audio e il sottomenu Riquadro (Dividi, Sorgente accanto, Chiudi) |
+| P2 | Blocchi: maniglie e selezione (casella) | voce del menu | commuta, il menu resta aperto (4312) | commuta, il menu resta aperto | uguale | Corretto il 28/11 |
+| P3 | Barra di formato: Compatta, Completa, Nascosta | voce con sottomenu | tre scelte (4313) | tre scelte, scritte nelle impostazioni | uguale | Corretto il 28/11 |
+| P4 | Riga dei suggerimenti (casella) | voce del menu | commuta (4314) | commuta | uguale | Corretto il 28/11 |
+| P5 | Clic su un link: Apre la nota, Sbircia a lato | voce con sottomenu | sottomenu (4315) | sottomenu | uguale | Corretto il 28/11 |
+| P6 | Larghezza piena (casella) | voce del menu | commuta (4317) | commuta, scritto in `cssclasses` della nota | uguale | Corretto il 28/11 |
+| P7 | Carattere: Con grazie, Senza grazie, Monospaziato | voce con sottomenu | cambia il carattere della nota (4318) | le tre scelte più «Quello del tema», scritte in `cssclasses` della nota | uguale | Corretto il 28/11. La scelta in più toglie il carattere scritto |
 | P8 | Concentrazione | voce del menu | entra nella concentrazione (4319) | entra nella concentrazione | uguale | l'avviso è diverso. Dal codice: uguale il 21/11, non rifatto |
-| P9 | Macchina da scrivere (casella) | voce del menu | la riga del cursore resta a metà (4320) | non c'è (sta nelle impostazioni) | manca nell'app |  |
-| P10 | Copia il link alla nota | voce del menu | copia e avvisa (4322) | non c'è (nel lanciatore c'è il comando) | manca nell'app |  |
+| P9 | Macchina da scrivere (casella) | voce del menu | la riga del cursore resta a metà (4320) | commuta la stessa impostazione delle Impostazioni | uguale | Corretto il 28/11 |
+| P10 | Copia il link alla nota | voce del menu | copia e avvisa (4322) | copia e avvisa | uguale | Corretto il 28/11 |
 | P11 | Cronologia delle versioni | voce del menu | apre la scheda Cronologia (4323) | non c'è | manca nell'app |  |
 | P12 | Esporta in PDF… | voce del menu | apre lo spazio (4324) | apre lo spazio | uguale | Dal codice: uguale il 21/11, non rifatto |
-| P13 | Esporta… (HTML, Markdown) | voce del menu | solo un avviso (4325) | non c'è | manca nell'app |  |
+| P13 | Esporta… (HTML, Markdown) | voce del menu | solo un avviso (4325) | apre il sottomenu dei formati offerti (HTML); il PDF sta solo in «Esporta in PDF…» | uguale | Corretto il 28/11 |
 | P14 | Esc chiude il menu | tastiera | chiude (4388) | chiude | uguale | Dal codice: uguale il 21/11, non rifatto |
 | M1 | clic sul pulsante del modo | `#modeb` → `.pane-mode-current` | menu Scrittura, Sorgente, Lettura (4345) | menu Scrittura, Sorgente, Lettura (dalla voce della banda) | uguale | Il 21/11 la lista era vuota nella scena |
 | M2 | scegliere Lettura | voce del menu | modo Lettura, testo non modificabile (4345) | Ctrl+E e il comando «Passa a Lettura» portano in Lettura | uguale | con i gesti alternativi. Dal codice: uguale il 21/11, non rifatto |
@@ -217,21 +224,21 @@ Limiti del banco. La scrittura negli appunti è negata: le copie non si verifica
 | E34 | righe del codice numerate | `[data-k=codeNum]` | numerate (4631) | interruttore cambia | uguale | Dal codice: uguale il 21/11, non rifatto |
 | E35 | diagrammi: stile e fondo | `[data-dg]`, `[data-k=dgBg]` | cambia lo stile (4632) | stile e fondo dei diagrammi | uguale | dal codice |
 | E36 | interruzioni: ogni Titolo 2, separatore, intestazione ripetuta | `[data-k=brkH2]`, `[data-k=brkRule]`, `[data-k=repeatHead]` | cambiano le pagine (4633) | 10 e 9 pagine | uguale | Dal codice: uguale il 21/11, non rifatto |
-| E37 | uscita: pagine, immagini, PDF accessibile, PDF/A | `[data-k=range]`, `[data-k=img]`, `[data-k=tagged]`, `[data-k=pdfa]` | cambiano l'uscita (4634) | la sezione Uscita ha solo il riassunto: nessun controllo per pagine, immagini, PDF accessibile, PDF/A | manca nell'app | Dal codice: la sezione `uscita` non ha corpo (`sections/index.ts`) |
+| E37 | uscita: pagine, immagini, PDF accessibile, PDF/A | `[data-k=range]`, `[data-k=img]`, `[data-k=tagged]`, `[data-k=pdfa]` | cambiano l'uscita (4634) | la sezione Uscita sceglie le pagine da esportare | uguale | Corretto il 28/11. Immagini, PDF accessibile e PDF/A non hanno ancora un motore che li scriva |
 | E38 | clic su un blocco della pagina | `.px-it` | Comincia qui una pagina nuova, Lascia fuori dal PDF, Regola: …, Vai al blocco nella nota (4702–4714) | le stesse quattro voci | uguale | Dal codice: uguale il 21/11, non rifatto |
 | E39 | clic sulla testata della pagina | `.px-hd` | apre la sezione Testata (4704) | il clic sulla testata non apre la sezione | manca nell'app | Dal codice: il clic sulle pagine sceglie solo il foglio o un blocco (`export/pages.ts`, `block-actions.ts`) |
 | E40 | Esc con un menu aperto | tastiera | chiude solo il menu (4388) | chiude solo il menu, il fuoco torna al pulsante | uguale |  |
 
 ## I riassunti
 
-| esito | 21/11 | 28/11 |
-|---|---|---|
-| uguale | 82 | 117 |
-| diverso | 41 | 45 |
-| manca nell'app | 14 | 20 |
-| non provabile sul banco | 5 | 6 |
-| non provato | 48 | 0 |
-| fuori dal lavoro | 0 | 2 |
+| esito | 21/11 | 28/11 | 28/11, corretti |
+|---|---|---|---|
+| uguale | 82 | 117 | 128 |
+| diverso | 41 | 45 | 43 |
+| manca nell'app | 14 | 20 | 11 |
+| non provabile sul banco | 5 | 6 | 6 |
+| non provato | 48 | 0 | 0 |
+| fuori dal lavoro | 0 | 2 | 2 |
 
 Le righe sono 190.
 
@@ -239,8 +246,8 @@ Le righe sono 190.
 
 Al ripasso del 2026-11-28:
 
-1. **Menu ⋯ della pagina.** Il prototipo ha Barra di formato, Riga dei suggerimenti, Larghezza piena, Carattere, Macchina da scrivere, Copia il link alla nota, Cronologia delle versioni ed Esporta… (HTML, Markdown). L'app ne ha nove, diverse (Dividi, Presenta come slide, Registra audio, Chiudi). Righe P1–P13.
+1. **Menu ⋯ della pagina.** Corretto il 28/11: le voci sono quelle del prototipo, tranne la Cronologia delle versioni. Righe P1–P13.
 2. **Menu col tasto destro che mancano.** Sul commento, sulla persona, sulla scadenza, sul valore dal foglio e sulle schede PDF e Word l'app apre il menu del paragrafo o niente. Righe C8–C11, C21, C22.
 3. **Nuova nota.** Il prototipo chiede il tipo in un solo menu; l'app crea una nota «Senza titolo» dal lanciatore e chiede il tipo solo dopo «+», «Nota». Righe N1, N2, N5, L32.
-4. **Uscita del PDF.** La sezione Uscita dello spazio «Esporta in PDF» non ha controlli: niente pagine da esportare, immagini, PDF accessibile o PDF/A. Riga E37.
+4. **Uscita del PDF.** Corretta il 28/11: la sezione Uscita sceglie le pagine da esportare. Riga E37.
 5. **Scrivere nelle formule.** `alpha` o `sqrt` seguiti dallo spazio si convertono nell'app, non nel prototipo; `α` non entra; Maiusc+Tab non torna al buco di prima. Righe F10, F13, F14, F23.
