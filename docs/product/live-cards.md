@@ -244,9 +244,8 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
 
 - **A riposo** si vedono i valori salvati nel file: aprire la nota non
   scrive (una formula che il file ha salvato senza valore si calcola soltanto
-  per mostrarla). Un valore che Fub non sa ricalcolare ha il filo a puntini.
-  La scheda è alta quanto le righe della parte (oltre sedici righe si scorre
-  dentro), senza lettere né numeri.
+  per mostrarla); un valore che Fub non sa ricalcolare ha il filo a puntini.
+  Alta quanto la parte (oltre sedici righe scorre), senza lettere né numeri.
 - **I colori** sono quelli del file portati sulla carta della nota (l'aspetto
   adattato, `theme/adapt.ts`): la tinta resta, la chiarezza cambia quanto
   basta per 4,5:1 (il rosso puro sulla notte starebbe a 4,35:1), di nuovo a
