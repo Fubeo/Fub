@@ -2024,7 +2024,7 @@ describe("l'anteprima accanto all'elenco", () => {
     await settle();
     expect(page().textContent).toBe("Resa di a/Uno.md");
 
-    world.answer = () => nothing("launcher.note.all.create");
+    world.answer = () => nothing("launcher.note.all.none");
     type("Nuova");
     vi.advanceTimersByTime(ASK_DELAY_MS);
     await settle();

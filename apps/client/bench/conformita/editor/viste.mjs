@@ -20,6 +20,26 @@ export const VISTE = {
     },
     app: { scena: "launcher-files" },
   },
+  /// Il lanciatore senza risultati in Tutto (L27 dei gesti): «Niente con «x».»
+  /// e i tasti per creare la nota o cercare fra i comandi. Lo stesso testo
+  /// nei due, che non trova niente né nel prototipo né nel vault del banco.
+  "lanciatore-vuoto": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.click("#win #pill");
+        await page.fill("#win #k-q", "zzqqx");
+        await page.waitForSelector("#win .k-none");
+      },
+    },
+    app: {
+      scena: "launcher-files",
+      prepara: async (page) => {
+        await page.fill(".launcher-input", "zzqqx");
+        await page.waitForSelector(".launcher-note[data-suggest]:not([hidden])");
+      },
+    },
+  },
 
   /// Il menu della maniglia: il prototipo lo apre al passo «Al passaggio»
   /// (maniglie sul blocco «punto») col clic sulla presa; l'app dalla scena

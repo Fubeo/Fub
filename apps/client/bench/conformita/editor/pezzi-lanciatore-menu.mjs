@@ -184,6 +184,28 @@ export const PEZZI_LANCIATORE_MENU = [
     app: ".launcher-preview-meta",
     proprieta: ["display", "gap", "padding", "font", "color"],
   },
+  // Niente con «x» (L27 dei gesti): la frase in grassetto e i tasti sotto.
+  {
+    id: "lanciatore.vuoto",
+    vista: "lanciatore-vuoto",
+    prototipo: ".k-none",
+    app: ".launcher-note[data-suggest]",
+    proprieta: [...BASE, "display", "text-align"],
+  },
+  {
+    id: "lanciatore.vuoto-frase",
+    vista: "lanciatore-vuoto",
+    prototipo: ".k-none b",
+    app: ".launcher-note[data-suggest] b",
+    proprieta: ["font", "color"],
+  },
+  {
+    id: "lanciatore.vuoto-tasto",
+    vista: "lanciatore-vuoto",
+    prototipo: ".k-none kbd",
+    app: ".launcher-note[data-suggest] kbd",
+    proprieta: [...BASE, "white-space"],
+  },
 
   // ── i menu dell'editor (T81) e le maniglie dei blocchi (T2a): #431 ───────
   // Il tasto destro su una selezione.
