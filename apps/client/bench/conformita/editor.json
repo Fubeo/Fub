@@ -24797,6 +24797,84 @@
         }
       }
     },
+    "foglio.cella-testo": {
+      "chiaro-1280": {
+        "prototipo": ".scard.active .gr tr:nth-child(3) td:nth-child(2)",
+        "contesto": "documento",
+        "proprieta": {
+          "padding-left": "12px",
+          "padding-right": "12px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13.5px",
+          "font-weight": "400",
+          "line-height": "18.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(52, 65, 58)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "scuro-1280": {
+        "prototipo": ".scard.active .gr tr:nth-child(3) td:nth-child(2)",
+        "contesto": "documento",
+        "proprieta": {
+          "padding-left": "12px",
+          "padding-right": "12px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13.5px",
+          "font-weight": "400",
+          "line-height": "18.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(199, 207, 202)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "chiaro-700": {
+        "prototipo": ".scard.active .gr tr:nth-child(3) td:nth-child(2)",
+        "contesto": "documento",
+        "proprieta": {
+          "padding-left": "12px",
+          "padding-right": "12px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13.5px",
+          "font-weight": "400",
+          "line-height": "18.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(52, 65, 58)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "scuro-700": {
+        "prototipo": ".scard.active .gr tr:nth-child(3) td:nth-child(2)",
+        "contesto": "documento",
+        "proprieta": {
+          "padding-left": "12px",
+          "padding-right": "12px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13.5px",
+          "font-weight": "400",
+          "line-height": "18.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(199, 207, 202)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      }
+    },
     "scheda-documento.testo": {
       "chiaro-1280": {
         "prototipo": ".scard[data-kind=\"doc\"] .docw",
@@ -42455,6 +42533,136 @@
         "fub": {
           "color": [
             "var(--doc-fg)"
+          ]
+        }
+      }
+    },
+    "tabella.taglio": {
+      "chiaro-1280": {
+        "prototipo": ".tg-cut",
+        "contesto": "documento",
+        "proprieta": {
+          "border-top-width": "0px",
+          "border-top-style": "none",
+          "border-top-color": "none",
+          "border-right-width": "0px",
+          "border-right-style": "none",
+          "border-right-color": "none",
+          "border-bottom-width": "0px",
+          "border-bottom-style": "none",
+          "border-bottom-color": "none",
+          "border-left-width": "0px",
+          "border-left-style": "none",
+          "border-left-color": "none",
+          "border-top-left-radius": "0px",
+          "border-top-right-radius": "0px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "box-shadow": "none",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "linear-gradient(90deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px)",
+          "z-index": "2",
+          "pointer-events": "none"
+        },
+        "fub": {
+          "background-image": [
+            "linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px)"
+          ]
+        }
+      },
+      "scuro-1280": {
+        "prototipo": ".tg-cut",
+        "contesto": "documento",
+        "proprieta": {
+          "border-top-width": "0px",
+          "border-top-style": "none",
+          "border-top-color": "none",
+          "border-right-width": "0px",
+          "border-right-style": "none",
+          "border-right-color": "none",
+          "border-bottom-width": "0px",
+          "border-bottom-style": "none",
+          "border-bottom-color": "none",
+          "border-left-width": "0px",
+          "border-left-style": "none",
+          "border-left-color": "none",
+          "border-top-left-radius": "0px",
+          "border-top-right-radius": "0px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "box-shadow": "none",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "linear-gradient(90deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px)",
+          "z-index": "2",
+          "pointer-events": "none"
+        },
+        "fub": {
+          "background-image": [
+            "linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px)"
+          ]
+        }
+      },
+      "chiaro-700": {
+        "prototipo": ".tg-cut",
+        "contesto": "documento",
+        "proprieta": {
+          "border-top-width": "0px",
+          "border-top-style": "none",
+          "border-top-color": "none",
+          "border-right-width": "0px",
+          "border-right-style": "none",
+          "border-right-color": "none",
+          "border-bottom-width": "0px",
+          "border-bottom-style": "none",
+          "border-bottom-color": "none",
+          "border-left-width": "0px",
+          "border-left-style": "none",
+          "border-left-color": "none",
+          "border-top-left-radius": "0px",
+          "border-top-right-radius": "0px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "box-shadow": "none",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "linear-gradient(90deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(0, 110, 70) 50%, rgba(0, 0, 0, 0) 0px)",
+          "z-index": "2",
+          "pointer-events": "none"
+        },
+        "fub": {
+          "background-image": [
+            "linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px)"
+          ]
+        }
+      },
+      "scuro-700": {
+        "prototipo": ".tg-cut",
+        "contesto": "documento",
+        "proprieta": {
+          "border-top-width": "0px",
+          "border-top-style": "none",
+          "border-top-color": "none",
+          "border-right-width": "0px",
+          "border-right-style": "none",
+          "border-right-color": "none",
+          "border-bottom-width": "0px",
+          "border-bottom-style": "none",
+          "border-bottom-color": "none",
+          "border-left-width": "0px",
+          "border-left-style": "none",
+          "border-left-color": "none",
+          "border-top-left-radius": "0px",
+          "border-top-right-radius": "0px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-left-radius": "0px",
+          "box-shadow": "none",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "linear-gradient(90deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, rgb(85, 198, 144) 50%, rgba(0, 0, 0, 0) 0px)",
+          "z-index": "2",
+          "pointer-events": "none"
+        },
+        "fub": {
+          "background-image": [
+            "linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(90deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(0deg, var(--accent) 50%, rgba(0, 0, 0, 0) 0px)"
           ]
         }
       }
