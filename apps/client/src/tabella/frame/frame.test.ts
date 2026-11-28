@@ -6,6 +6,7 @@ import { caseApplies, expectedOf, playCase, seenOf, TABLE_CONFORMANCE, type Conf
 import { sortOrder } from "../sort";
 import { fillRange } from "../selection";
 import { todayText } from "../series";
+import { resetClipboardNotices } from "../clipboard";
 import { columnName, forgetToldNotices, TableFrame, type TableFrameHost } from "./frame";
 import { framePointer } from "./test-support";
 
@@ -274,6 +275,56 @@ describe("la cornice della Tabella", () => {
     await Promise.resolve();
     expect(copied[0]?.text).toBe("Ada\t10\n");
     expect(copied[0]?.html).toContain("<table");
+  });
+
+  it("la prima copia della sessione dice dove si incollano le celle, una volta sola", async () => {
+    resetClipboardNotices();
+    const { frame, notices } = mount(ROWS);
+    frame.focus({ row: 1, column: 0 });
+    key("ArrowRight", { shiftKey: true });
+    frame.menu().find((entry) => entry.id === "table.copy")!.run();
+    await Promise.resolve();
+    expect(notices).toEqual([t("table.copy.told.other", { count: 2 })]);
+    expect(notices[0]).toContain("Copiate 2 celle");
+    // Con l'evento degli appunti, la seconda volta, niente.
+    clipboardEvent("copy", { text: "", html: "" });
+    expect(notices).toHaveLength(1);
+  });
+
+  it("il taglio tiene il suo avviso, e non consuma quello della copia", () => {
+    resetClipboardNotices();
+    const { frame, notices } = mount(ROWS);
+    frame.focus({ row: 1, column: 0 });
+    clipboardEvent("cut", { text: "", html: "" });
+    clipboardEvent("copy", { text: "", html: "" });
+    expect(notices).toEqual([t("table.cut.marked"), t("table.copy.told.one", { count: 1 })]);
+  });
+
+  it("il fuoco che va al testo chiude il taglio e gli altri intervalli; verso un menu no", async () => {
+    const { frame, grid } = mount(ROWS);
+    const text = document.createElement("textarea");
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    const item = document.createElement("button");
+    menu.append(item);
+    document.body.append(text, menu);
+    try {
+      frame.focus({ row: 1, column: 0 });
+      key("ArrowDown", { shiftKey: true });
+      clipboardEvent("cut", { text: "", html: "" });
+      item.focus();
+      await Promise.resolve();
+      expect(frame.cutRange).not.toBeNull();
+      expect(frame.range).toEqual({ r0: 1, c0: 0, r1: 2, c1: 0 });
+      grid.focus();
+      text.focus();
+      await Promise.resolve();
+      expect(frame.cutRange).toBeNull();
+      expect(frame.range).toEqual({ r0: 1, c0: 0, r1: 1, c1: 0 });
+    } finally {
+      text.remove();
+      menu.remove();
+    }
   });
 
   it("i «+» aggiungono una riga e una colonna in fondo", () => {

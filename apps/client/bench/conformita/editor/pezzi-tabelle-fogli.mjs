@@ -240,4 +240,23 @@ export const PEZZI_TABELLE_FOGLI = [
     app: '.live-card[data-card-active="true"] .grid-cell[data-row="1"][data-column="1"]',
     proprieta: ["padding-left", "padding-right", "font", "color"],
   },
+  // ── la tabella a metà gesto ─────────────────────────────────────────────
+  // Le celle che la maniglia riempirà, col tasto ancora giù.
+  {
+    id: "tabella.riempi-anteprima",
+    vista: "tabella-riempimento",
+    contesto: "documento",
+    prototipo: "#tb-grid .gr td.fillp",
+    app: ".tb-grid .tb-cell.is-fill",
+    proprieta: ["background", "box-shadow"],
+  },
+  // La copia di una cella tolta, al primo istante dello svanire.
+  {
+    id: "tabella.fantasma",
+    vista: "tabella-cella-tolta",
+    contesto: "documento",
+    prototipo: ".tg-ghost",
+    app: ".tb-frame > .tb-cell[inert]",
+    proprieta: ["padding", "display", "align-items", "white-space", "overflow", "font", "color", "opacity", "z-index"],
+  },
 ];

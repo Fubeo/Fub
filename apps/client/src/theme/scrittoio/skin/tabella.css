@@ -502,8 +502,34 @@
 .cm-editor .cm-content .tb-grid .tb-fill:hover {
   transform: scale(1.25);
 }
+/* Le celle che la maniglia riempirà (`.tg .gr td.fillp`, riga 865 del
+   prototipo): il velo d'accento (`--acc-soft` del prototipo, `--accent-veil`
+   qui) e il filo d'accento al 35 %. */
 .cm-editor .cm-content .tb-grid:focus-within .tb-cell.is-fill {
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-veil);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+/* La cella tolta che svanisce (`.tg-ghost`, riga 894 del prototipo): la
+   copia che `tabella/frame/motion.ts` posa sulla cornice, sopra le celle, in
+   inchiostro tenue e col testo a metà altezza. Il contenuto prende tutta la
+   larghezza, così l'allineamento della colonna resta. Fuori dalla `<table>`
+   la copia non ne eredita i caratteri: li riprende da lei
+   (`document-blocks.css`, la tabella del documento). */
+.cm-editor .cm-content .tb-frame > .tb-cell[inert] {
+  z-index: 1;
+  font-family: var(--font-ui);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--doc-gutter-fg, var(--muted));
+}
+.cm-editor .cm-content .tb-frame > .tb-cell[inert] > .tb-content {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 /* Le celle scelte di una tabella del documento (`editors/rich/cell-selection.ts`):
    il velo d'accento sopra il fondo della cella, che resta quello del file, e
