@@ -152,12 +152,6 @@
     "riferimento": "apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek-body); docs/product/editor-links.md (la sbirciata mostra la nota com'è)"
   },
   {
-    "pezzo": "sbirciata.paragrafo",
-    "proprieta": "line-height",
-    "motivo": "Il testo della nota nella sbirciata ha l'interlinea della lettura della nota (1,65: 27,2 px) invece di 1,6 (26,4 px): la sbirciata mostra la nota com'è nel riquadro, con le misure del suo editor, e una seconda interlinea solo qui la farebbe andare a capo in punti diversi.",
-    "riferimento": "docs/product/editor-links.md (la sbirciata mostra la nota com'è); apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek-body)"
-  },
-  {
     "pezzo": "avviso.superficie",
     "proprieta": "background-color",
     "motivo": "L'etichetta rovesciata è il modello delle superfici rovesciate di Fub: fondo --text (rgb(23, 34, 27), di notte rgb(228, 233, 230)); il prototipo scrive a mano #1b2620 (di notte #e9efeb), due colori fuori dalla sua tavolozza. Così l'avviso segue il tema e il contrasto alto.",
