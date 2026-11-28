@@ -10358,6 +10358,17 @@ button.cm-fub-page-icon:focus-visible {
   margin-top: -15px;
   margin-left: calc(-1 * var(--space-7));
   padding: 0;
+  /* La maniglia di riempimento esce dall'angolo della tabella (il prototipo,
+     `.tg-fill` con `right: -5px`, ingrandita di un quarto al passaggio): il
+     prototipo non taglia niente (`.tg .gr-box { overflow: visible }`), qui
+     la griglia scorre di lato e taglierebbe la metà fuori. Otto pixel d'aria
+     a destra e sotto, ripresi dal margine negativo, la lasciano intera senza
+     spostare la tabella; sopra quell'aria la maniglia (z-index 3) sta sopra
+     la barra «Aggiungi una colonna» e prende il trascinamento. */
+  padding-right: 8px;
+  padding-bottom: 8px;
+  margin-right: -8px;
+  margin-bottom: -8px;
 }
 .cm-editor .cm-content .tb-grid table {
   display: table;

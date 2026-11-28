@@ -45,6 +45,7 @@ import { structureEdit, TABLE_ALIGNS, TABLE_COMMANDS, tableCommand, type TableCo
 import { columnCompletion, type ColumnCompletion } from "../completion";
 import { editingIntent, sheetIntent, type TableFormat } from "../keys";
 import { boundedShape, dataEdge, isMultiCell, nextInRange, type Cell, type Move, type Range, type Shape } from "../navigation";
+import { cellNear } from "./near";
 import { fillCopy, fillRange, fillToEndRange, rangeBetween, wholeRange, withRange } from "../selection";
 import { fillSeries, todayText } from "../series";
 import { sumAbove } from "../sum";
@@ -1373,8 +1374,8 @@ export class TableFrame {
     mark.hidden = false;
   }
 
-  /// Segue il puntatore fino al rilascio, cella per cella.
-  #follow(over: (cell: Cell) => void, done: () => void): void {
+  /// Segue il puntatore fino al rilascio, cella per cella (`near`: anche appena fuori).
+  #follow(over: (cell: Cell) => void, done: () => void, near = false): void {
     this.#drag?.close();
     const drag = openLifetime();
     this.#drag = drag;
@@ -1382,7 +1383,8 @@ export class TableFrame {
     drag.listen(doc, "mousemove", (move) => {
       const under = doc.elementFromPoint?.(move.clientX, move.clientY) ?? null;
       const hit = this.#positionOf(under);
-      if (hit?.kind === "cell") over(hit);
+      const cell = hit?.kind === "cell" ? hit : near ? cellNear(this.#cells, move.clientX, move.clientY) : null;
+      if (cell) over(cell);
     });
     drag.listen(doc, "mouseup", () => {
       drag.close();
@@ -1410,7 +1412,7 @@ export class TableFrame {
         return;
       }
       this.fill(source, target);
-    });
+    }, true);
   }
 
   /// Riempie `target` a partire da `source`, che vi sta dentro a un capo:
@@ -1453,16 +1455,14 @@ export class TableFrame {
     return this.apply({ kind: "set", blocks }, { anchor: { row: target.r0, column: target.c0 }, focus: { row: target.r1, column: target.c1 } });
   }
 
-  /// Il doppio clic sulla maniglia: la serie scende quanto la colonna
-  /// accanto, senza scrivere sopra una cella piena (`fillToEndRange`).
+  /// Il doppio clic sulla maniglia: la serie scende fino all'ultima riga
+  /// (`fillToEndRange`); si annulla con un passo solo.
   #fillToEnd(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
     if (this.#host.readOnly() || this.#refuseMany()) return;
     const source = this.range;
-    const { rows, columns } = this.#host.size();
-    const filled = (row: number, column: number) => this.#host.cellText(row, column).trim() !== "";
-    const target = fillToEndRange(source, rows, columns, filled, this.#host.caps().headerRows);
+    const target = fillToEndRange(source, this.#host.size().rows, this.#host.caps().headerRows);
     if (target) this.fill(source, target);
   }
 
