@@ -176,6 +176,39 @@ describe("il menu ⋯ di una nota", () => {
     expect(world.notes).toEqual([[t("pane.menu.setting_failed", { what: t("pane.menu.hints"), reason: "disco pieno" }), "guasto"]]);
   });
 
+  it("una casella la cui scrittura non riesce torna com'era, e il clic dopo riprova da lì", async () => {
+    world.fail = true;
+    open(notePaneItems(menu()));
+    for (const label of [t("pane.menu.hints"), t("pane.menu.blocks"), t("pane.menu.typewriter")]) {
+      const box = button(label);
+      const before = box.getAttribute("aria-checked");
+      box.click();
+      expect(box.getAttribute("aria-checked"), `${label}: la spunta cambia subito`).not.toBe(before);
+      await settle();
+      expect(box.getAttribute("aria-checked"), `${label}: e torna indietro`).toBe(before);
+    }
+    world.fail = false;
+    const hints = button(t("pane.menu.hints"));
+    hints.click();
+    await settle();
+    expect(hints.getAttribute("aria-checked")).toBe("false");
+    expect(world.writes).toEqual([["editor.hints", false]]);
+  });
+
+  it("Larghezza piena che la nota non accetta più rimette la spunta e lo dice", () => {
+    const actions = pageActions([]);
+    actions.run = (id: string) => {
+      actions.runs.push(id);
+      return false;
+    };
+    open(notePaneItems(menu({ actions })));
+    const wide = button(t("pane.menu.wide"));
+    wide.click();
+    expect(wide.getAttribute("aria-checked")).toBe("false");
+    expect(menuEl(), "il menu resta aperto").not.toBeNull();
+    expect(world.notes).toEqual([[t("pane.menu.page_unwritable"), "info"]]);
+  });
+
   it("Larghezza piena e Carattere si scrivono con le azioni della superficie, e dicono quello che c'è", () => {
     const actions = pageActions(["wide", "mono"]);
     const items = notePaneItems(menu({ actions }));

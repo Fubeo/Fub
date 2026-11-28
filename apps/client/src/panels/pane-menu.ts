@@ -59,9 +59,26 @@ const TOOLBAR_FORMS: readonly ToolbarForm[] = ["compatta", "completa", "nascosta
 const LINK_CLICKS: readonly LinkClick[] = ["apri", "sbircia"];
 
 /// Scrive una scelta di Scrittura; non riuscita, lo dice con il nome della voce.
-function choose(choice: WritingChoice, what: string): void {
-  void setWritingChoice(choice).catch((error: unknown) =>
-    notify(t("pane.menu.setting_failed", { what, reason: errorText(error) }), "guasto"));
+/// Dà se è riuscita, perché la spunta di una casella torni indietro se no.
+function choose(choice: WritingChoice, what: string): Promise<boolean> {
+  return setWritingChoice(choice).then(() => true, (error: unknown) => {
+    notify(t("pane.menu.setting_failed", { what, reason: errorText(error) }), "guasto");
+    return false;
+  });
+}
+
+/// Una casella che resta aperta: commuta lo stato che il menu mostra, lo
+/// scrive, e se la scrittura non riesce lo rimette com'era (anche la spunta,
+/// tramite il `false` che dà al menu).
+function toggle(get: () => boolean, set: (on: boolean) => void, write: (on: boolean) => Promise<boolean>): () => Promise<boolean> {
+  return () => {
+    const on = !get();
+    set(on);
+    return write(on).then((ok) => {
+      if (!ok && get() === on) set(!on);
+      return ok;
+    });
+  };
 }
 
 /// Il gruppo «Scrittura».
@@ -83,14 +100,16 @@ function writingItems(): MenuItem[] {
     choice: "checkbox",
     checked: blocks,
     keep: true,
-    run: () => {
-      blocks = !blocks;
-      const on = blocks;
-      void setBlocksPreference(on).then(
-        () => notify(t(on ? "pane.menu.blocks.turned_on" : "pane.menu.blocks.turned_off", { chord }), "info"),
-        (error: unknown) => notify(t("pane.menu.blocks.failed", { reason: errorText(error) }), "guasto"),
-      );
-    },
+    run: toggle(() => blocks, (on) => { blocks = on; }, (on) => setBlocksPreference(on).then(
+      () => {
+        notify(t(on ? "pane.menu.blocks.turned_on" : "pane.menu.blocks.turned_off", { chord }), "info");
+        return true;
+      },
+      (error: unknown) => {
+        notify(t("pane.menu.blocks.failed", { reason: errorText(error) }), "guasto");
+        return false;
+      },
+    )),
   }, {
     label: t("pane.menu.toolbar"),
     description: t(`pane.menu.toolbar.${toolbar}`),
@@ -114,10 +133,7 @@ function writingItems(): MenuItem[] {
     choice: "checkbox",
     checked: hints,
     keep: true,
-    run: () => {
-      hints = !hints;
-      choose({ key: HINTS_KEY, value: hints }, t("pane.menu.hints"));
-    },
+    run: toggle(() => hints, (on) => { hints = on; }, (on) => choose({ key: HINTS_KEY, value: on }, t("pane.menu.hints"))),
   }, {
     label: t("pane.menu.link_click"),
     description: t(`pane.menu.link_click.${now.linkClick}`),
@@ -142,7 +158,7 @@ function pageItems(menu: NotePaneMenu): MenuItem[] {
   const ready = (id: string): boolean => actions !== undefined && actions.has(id) && actions.editable() && actions.state(id).enabled;
   const items: MenuItem[] = [];
   if (actions && ready(PAGE_WIDE_ACTION)) {
-    let wide = actions.state(PAGE_WIDE_ACTION).active === true;
+    const wide = actions.state(PAGE_WIDE_ACTION).active === true;
     items.push({
       label: t("pane.menu.wide"),
       icon: "page-width",
@@ -150,8 +166,9 @@ function pageItems(menu: NotePaneMenu): MenuItem[] {
       checked: wide,
       keep: true,
       run: () => {
-        if (actions.run(PAGE_WIDE_ACTION)) wide = !wide;
-        else notify(t("pane.menu.page_unwritable"), "info");
+        if (actions.run(PAGE_WIDE_ACTION)) return true;
+        notify(t("pane.menu.page_unwritable"), "info");
+        return false;
       },
     });
   }
@@ -183,10 +200,7 @@ function pageItems(menu: NotePaneMenu): MenuItem[] {
     choice: "checkbox",
     checked: typewriter,
     keep: true,
-    run: () => {
-      typewriter = !typewriter;
-      choose({ key: TYPEWRITER_KEY, value: typewriter }, t("pane.menu.typewriter"));
-    },
+    run: toggle(() => typewriter, (on) => { typewriter = on; }, (on) => choose({ key: TYPEWRITER_KEY, value: on }, t("pane.menu.typewriter"))),
   });
   return items.map((item, index) => ({ ...item, group, ...(index === 0 ? { heading: true } : {}) }));
 }
