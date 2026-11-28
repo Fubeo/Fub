@@ -34,7 +34,7 @@ import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, 
 import { blockSelection, cursorBlock, deleteRun, duplicateRun, runOfSelection, selectBlocks, setBlockSelection } from "./selection";
 import { canTransform, targetOf, transformTo, type TransformTarget, unwrap } from "./transform";
 import {
-  announceGesture, dragPose, type DragPose, isPageHeader, LIFT_SCALE, ownsRow, partedShift, type PartedRun, samePose, setDragPose,
+  announceGesture, dragPose, type DragPose, isPageHeader, LIFT_SCALE, ownsRow, partedShift, type PartedRun, samePose, setDragPose, SETTLE_EASING, SETTLE_MS,
 } from "./motion";
 import {
   besideSide, heldHeight, type Lean, leanOf, magnet, NEST_PX, neighbourAt, nextPlace, type PlaceGeometry, shiftOf,
@@ -445,8 +445,8 @@ const TAG_IN_EASING = "cubic-bezier(0.3, 1.4, 0.5, 1)";
 const KEEP_IN = 4;
 /// Il rientro della carta attorno alle righe del blocco in mano (px).
 const CARD_PAD = 8;
-/// L'inclinazione più grande del blocco che corre di lato (gradi).
-const TILT_MAX = 1;
+/// L'inclinazione più grande del blocco che corre di lato (gradi, prototipo 2954).
+const TILT_MAX = 1.1;
 
 /// Il puntatore c'è (E18, «Al tocco»): basta che uno dei puntatori sappia
 /// passare sopra le cose. Un tablet con la tastiera e il mouse segue il
@@ -1684,7 +1684,7 @@ class HandlesView {
     const appears = hold.to.hidden && label !== "";
     hold.to.hidden = label === "";
     hold.to.textContent = label;
-    if (appears) animate(hold.to, { from: { scale: 0.85, opacity: 0 }, duration: TAG_IN_MS, easing: TAG_IN_EASING });
+    if (appears) animate(hold.to, { from: { y: 3, scale: 0.94, opacity: 0 }, duration: TAG_IN_MS, easing: TAG_IN_EASING });
     this.announce(hold, blocks, section);
   }
 
@@ -1826,8 +1826,8 @@ class HandlesView {
       halt(row.el);
       animate(row.el, {
         from: { y: row.y + partedShift(was, row.pos) - partedShift(parted, row.pos) },
-        duration: PART_MS,
-        easing: PART_EASING,
+        // Al ritorno con Esc, il tempo della posa (prototipo, righe 3014-3017).
+        ...(hold.flying ? { duration: SETTLE_MS, easing: SETTLE_EASING } : { duration: PART_MS, easing: PART_EASING }),
       });
     }
   }
@@ -1981,7 +1981,7 @@ class HandlesView {
 
   /// Il rilascio sul bersaglio fuori dalla colonna: il blocco va dove il
   /// bersaglio dice («In fondo a …»), in un passo d'annullamento, e la vista
-  /// lo porta al centro. Nessun volo: il blocco ricompare al suo posto nuovo.
+  /// lo porta al centro. Nessun volo: il blocco compare al suo posto nuovo.
   dropOn(target: DropTarget, run: BlockRun, copy = false): boolean {
     const view = this.view;
     const state = view.state;
@@ -2003,7 +2003,7 @@ class HandlesView {
         EditorView.scrollIntoView(moved.from, { y: "center" }),
         ...(value ? [setBlockSelection.of({ anchor: follow(value.anchor) ?? value.anchor, head: follow(value.head) ?? value.head, depth: value.depth })] : []),
       ],
-      annotations: blockGesture.of({ kind: "drop", origin, lead: moved }),
+      annotations: blockGesture.of({ kind: "drop", origin, lead: moved, far: true }),
     });
     view.focus();
     return false;
@@ -2084,7 +2084,7 @@ class HandlesView {
     const { el, card, shade, slot } = hold;
     this.part([], true, hold);
     const runs: Motion[] = [];
-    const timing = { duration: PART_MS, easing: PART_EASING };
+    const timing = { duration: SETTLE_MS, easing: SETTLE_EASING };
     const fade = { duration: SLOT_IN_MS, easing: "ease-out" };
     // La copia segue il puntatore scrivendo in linea: da lì parte il volo.
     const { cx: x, cy: y, tilt: rotate } = hold;

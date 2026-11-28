@@ -22,6 +22,9 @@ export interface BlockGesture {
   /// `clip`: fin dove (px dal suo bordo alto) il blocco in mano si vedeva;
   /// le righe di un blocco alto oltre il taglio entrano in dissolvenza.
   readonly lift?: { readonly x: number; readonly y: number; readonly scale?: number; readonly clip?: number };
+  /// Il protagonista è stato lasciato lontano (un bersaglio «In fondo a …»):
+  /// la vista lo porta al centro e lui compare lì, senza posa.
+  readonly far?: boolean;
   /// Il tratto del documento che sparisce senza che il testo cambi: il corpo
   /// di un ripiegabile che si chiude.
   readonly hides?: { readonly from: number; readonly to: number };

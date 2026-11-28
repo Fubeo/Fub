@@ -244,6 +244,16 @@ describe("che cosa si muove", () => {
     }
   });
 
+  it("il blocco lasciato lontano compare scendendo di 8 px, e i vicini stanno fermi", async () => {
+    const view = await mounted("Uno\n\nDue\n\nTre", 0);
+    const spec = moveSiblings(view.state, view.state.field(blockModel).blocks, 0, 0, -1)!;
+    const { origin, moved, follow: _follow, ...move } = spec;
+    view.dispatch({ ...move, annotations: blockGesture.of({ kind: "drop", origin, lead: moved, far: true }) });
+    await frame();
+    expect(view.state.doc.toString()).toBe("Due\n\nTre\n\nUno");
+    expect(moto.runs.map((run) => [run.el.textContent, run.spec])).toEqual([["Uno", { from: { y: -8, opacity: 0 }, duration: 220, easing: "ease-out" }]]);
+  });
+
   it("col moto ridotto uno scambio non muove niente", async () => {
     moto.level = "reduced";
     const view = await mounted("Uno\n\nDue\n\nTre", 1);

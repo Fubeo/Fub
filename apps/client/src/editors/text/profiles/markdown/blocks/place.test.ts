@@ -47,9 +47,9 @@ describe("il blocco in mano", () => {
     expect(HELD_MAX).toBe(104);
   });
 
-  it("segue il puntatore di lato per un terzo, fino a 28 px", () => {
-    expect(sideways(30)).toBe(10);
-    expect(sideways(-30)).toBe(-10);
+  it("segue il puntatore di lato per 0,3, fino a 28 px", () => {
+    expect(sideways(30)).toBe(9);
+    expect(sideways(-30)).toBe(-9);
     expect(sideways(300)).toBe(SIDEWAYS_MAX);
     expect(sideways(-300)).toBe(-SIDEWAYS_MAX);
   });
