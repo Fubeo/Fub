@@ -60,12 +60,12 @@ export const S_BASE_GRIGLIA = [
   },
   {
     id: "base-ordina",
-    title: "Base: Ordina aperto, per consegna dalla più vicina",
+    title: "Base: il menu di Ordina, una voce per colonna",
     query: "base=1",
     prepare: async (page) => {
       await openBase(page);
       await page.click(".pane.focus .base-tool-sort");
-      await page.waitForSelector(".base-popover .base-sort-row");
+      await page.waitForSelector("#context-menu [role^=menuitem]");
     },
   },
   {

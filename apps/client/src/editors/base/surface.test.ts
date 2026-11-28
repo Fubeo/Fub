@@ -7,6 +7,38 @@ import { mountBaseSurface } from "./surface";
 import type { BaseDocumentWrites } from "./data";
 import { filterProperties, parseFilter } from "./filter";
 import type { NoticeAction } from "../../ui/notify";
+import { closeContextMenu } from "../../ui/menu";
+
+// Le voci del menu aperto, o del suo sottomenu.
+const menuButtons = (selector = "#context-menu") => [...document.querySelectorAll<HTMLButtonElement>(`${selector} button`)].filter((each) => each.querySelector(".menu-label") !== null);
+const menuLabels = (selector = "#context-menu") => menuButtons(selector).map((each) => each.querySelector(".menu-label")!.textContent);
+const menuItem = (label: string, selector = "#context-menu"): HTMLButtonElement => {
+  const found = menuButtons(selector).find((each) => each.querySelector(".menu-label")!.textContent === label);
+  if (!found) throw new Error(`nessuna voce «${label}»: ${menuLabels(selector).join(", ")}`);
+  return found;
+};
+// «Ordina», la colonna, il verso: il gesto del menu di «Ordina».
+const sortBy = async (host: HTMLElement, column: string, descending = false): Promise<void> => {
+  closeContextMenu();
+  host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
+  menuItem(column).click();
+  await vi.waitFor(() => expect(document.querySelector(".context-submenu button")).not.toBeNull());
+  menuItem(descending ? "Decrescente" : "Crescente", ".context-submenu").click();
+};
+// Un sottomenu del menu di «Ordina» («Raggruppa», «Ordine dei gruppi»):
+// le sue voci, quella con la spunta, e la scelta di una.
+const sortSubmenu = async (host: HTMLElement, label: string) => {
+  closeContextMenu();
+  host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
+  menuItem(label).click();
+  await vi.waitFor(() => expect(document.querySelector(".context-submenu button")).not.toBeNull());
+  const buttons = menuButtons(".context-submenu");
+  return {
+    labels: buttons.map((each) => each.querySelector(".menu-label")!.textContent),
+    checked: buttons.find((each) => each.getAttribute("aria-checked") === "true")?.querySelector(".menu-label")!.textContent ?? null,
+    pick: (choice: string) => menuItem(choice, ".context-submenu").click(),
+  };
+};
 
 // Gli avvisi della shell: la prova guarda che cosa la Base dice e quale gesto
 // offre, senza il centro avvisi.
@@ -242,10 +274,6 @@ describe("Base raggruppata", () => {
   const toggles = (host: HTMLElement) =>
     [...host.querySelectorAll<HTMLButtonElement>(".base-group-toggle")].map((toggle) => toggle.textContent);
   // «Raggruppa» sta in «Ordina»: il popover lo porta nel documento.
-  const grouping = (host: HTMLElement, selector: string): HTMLSelectElement => {
-    if (!document.querySelector(selector)) host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-    return document.querySelector<HTMLSelectElement>(selector)!;
-  };
 
   it("la tabella intercala un'intestazione per gruppo, nell'ordine della vista, e un gruppo si chiude", async () => {
     const { host, done } = mount("table");
@@ -267,11 +295,10 @@ describe("Base raggruppata", () => {
     const { host, setViewState, done } = mount("table");
     try {
       await vi.waitFor(() => expect(toggles(host)).toHaveLength(3));
-      const select = grouping(host, ".base-group-by");
-      expect(select.hidden).toBe(false);
-      expect(select.value).toBe("status");
-      select.value = "";
-      select.dispatchEvent(new Event("change"));
+      // «Raggruppa» sta nel menu di «Ordina», dopo le colonne.
+      const menu = await sortSubmenu(host, "Raggruppa");
+      expect(menu.checked).toBe("Raggruppa per status");
+      menu.pick("Senza gruppi");
       expect(toggles(host)).toEqual([]);
       await vi.waitFor(() => expect(setViewState).toHaveBeenCalledWith("base.group:views/gruppi.base:Vista", ""));
     } finally { done(); }
@@ -279,7 +306,8 @@ describe("Base raggruppata", () => {
     try {
       await vi.waitFor(() => expect(again.host.querySelectorAll(".base-table tbody tr[data-doc]").length).toBe(4));
       expect(toggles(again.host)).toEqual([]);
-      expect(grouping(again.host, ".base-group-by").value).toBe("");
+      expect((await sortSubmenu(again.host, "Raggruppa")).checked).toBe("Senza gruppi");
+      closeContextMenu();
     } finally { again.done(); }
   });
 
@@ -287,20 +315,21 @@ describe("Base raggruppata", () => {
     const { host, setViewState, done } = mount("table");
     try {
       await vi.waitFor(() => expect(toggles(host)).toHaveLength(3));
-      const order = grouping(host, ".base-group-order");
-      expect(order.hidden).toBe(false);
-      expect(order.value).toBe("rows");
-      order.value = "asc";
-      order.dispatchEvent(new Event("change"));
+      const order = await sortSubmenu(host, "Ordine dei gruppi");
+      expect(order.labels).toEqual(["Gruppi come le righe", "Gruppi dalla A alla Z", "Gruppi dalla Z alla A"]);
+      expect(order.checked).toBe("Gruppi come le righe");
+      order.pick("Gruppi dalla A alla Z");
       expect(toggles(host)).toEqual(["aperto (1)", "fatto (2)", "∅ (1)"]);
-      order.value = "desc";
-      order.dispatchEvent(new Event("change"));
+      (await sortSubmenu(host, "Ordine dei gruppi")).pick("Gruppi dalla Z alla A");
       expect(toggles(host)).toEqual(["fatto (2)", "aperto (1)", "∅ (1)"]);
       await vi.waitFor(() => expect(setViewState).toHaveBeenCalledWith("base.group-order:views/gruppi.base:Vista", "desc"));
-      const select = grouping(host, ".base-group-by");
-      select.value = "";
-      select.dispatchEvent(new Event("change"));
-      expect(order.hidden).toBe(true);
+      (await sortSubmenu(host, "Raggruppa")).pick("Senza gruppi");
+      // Senza gruppi l'ordine dei gruppi non ha voce.
+      closeContextMenu();
+      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
+      expect(menuLabels()).toContain("Raggruppa");
+      expect(menuLabels()).not.toContain("Ordine dei gruppi");
+      closeContextMenu();
     } finally { done(); }
     const again = mount("cards", { "base.group-order:views/gruppi.base:Vista": "asc" });
     try {
@@ -578,25 +607,37 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
-  it("Ordina aggiunge una chiave e ne cambia il verso, scrivendo soltanto `sort`", async () => {
+  it("Ordina apre il menu delle colonne: un solo criterio, che sostituisce, scrivendo soltanto `sort`", async () => {
     const { host, invokeCommand, deliver, done } = mount();
     try {
       await ready(host);
-      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      const pop = popover("base-sort-popover");
-      expect(pop.textContent).toContain("Nessun ordinamento");
-      const add = pop.querySelector<HTMLSelectElement>(".base-sort-add")!;
-      expect([...add.options].map((option) => option.value)).toEqual(["", "stato", "artista", "consegna"]);
-      add.value = "consegna";
-      add.dispatchEvent(new Event("change"));
+      const button = host.querySelector<HTMLButtonElement>(".base-tool-sort")!;
+      expect(button.getAttribute("aria-haspopup")).toBe("menu");
+      button.click();
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      // Come `#b-s` del prototipo: «Ordina per», poi una voce per colonna.
+      expect(document.querySelector("#context-menu")!.textContent).toContain("Ordina per");
+      expect(menuLabels()).toEqual(["stato", "artista", "consegna", "Raggruppa"]);
+      menuItem("consegna").click();
+      await vi.waitFor(() => expect(document.querySelector(".context-submenu button")).not.toBeNull());
+      expect(menuLabels(".context-submenu")).toEqual(["Crescente", "Decrescente"]);
+      expect(menuButtons(".context-submenu").map((each) => each.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+      menuItem("Crescente", ".context-submenu").click();
       expect(lastSet(invokeCommand)).toEqual({ doc: "Opere.base", view: "Tabella", key: "sort", value: JSON.stringify([{ key: "consegna", descending: false }]), base: "r1" });
       deliver();
       await settled(host);
-      // Il popover resta aperto e mostra il file nuovo.
-      const direction = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-direction")!;
-      direction.value = "desc";
-      direction.dispatchEvent(new Event("change"));
+      // Il verso scelto ha la spunta; l'altro sostituisce il criterio.
+      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
+      menuItem("consegna").click();
+      await vi.waitFor(() => expect(document.querySelector(".context-submenu button")).not.toBeNull());
+      expect(menuButtons(".context-submenu").map((each) => each.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+      menuItem("Decrescente", ".context-submenu").click();
       expect(JSON.parse(lastSet(invokeCommand)!.value as string)).toEqual([{ key: "consegna", descending: true }]);
+      deliver();
+      await settled(host);
+      // Un'altra colonna non si aggiunge: prende il posto di consegna.
+      await sortBy(host, "stato");
+      expect(JSON.parse(lastSet(invokeCommand)!.value as string)).toEqual([{ key: "stato", descending: false }]);
     } finally { done(); }
   });
 
@@ -695,17 +736,12 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     try {
       await ready(host);
       failNext({ kind: "bad_args", message: "La chiave è scritta in YAML di flusso" });
-      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      const add = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-      add.value = "stato";
-      add.dispatchEvent(new Event("change"));
+      await sortBy(host, "stato");
       await vi.waitFor(() => expect(host.querySelector(".base-status")!.textContent).toBe("Niente è stato scritto nel file .base: La chiave è scritta in YAML di flusso"));
       expect(host.querySelector<HTMLDetailsElement>(".base-written")!.hidden).toBe(true);
       await settled(host);
       failNext({ kind: "conflict", message: "revisione diversa" });
-      const again = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-      again.value = "stato";
-      again.dispatchEvent(new Event("change"));
+      await sortBy(host, "stato");
       await vi.waitFor(() => expect(host.querySelector(".base-status")!.textContent).toContain("Il file .base è cambiato altrove: niente è stato scritto"));
       expect(invokeCommand).toHaveBeenCalledTimes(2);
     } finally { done(); }
@@ -742,7 +778,9 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       expect(host.querySelector(".base-note")!.textContent).toContain("un blocco dentro la nota");
       expect(host.querySelector(".base-chip button")).toBeNull();
       host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      expect(popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!.disabled).toBe(true);
+      expect(menuItem("stato").getAttribute("aria-disabled") === "true" || menuItem("stato").disabled).toBe(true);
+      menuItem("stato").click();
+      expect(document.querySelector(".context-submenu button")).toBeNull();
       expect(invokeCommand).not.toHaveBeenCalled();
       const openFile = host.querySelector<HTMLButtonElement>(".base-open-file")!;
       expect(openFile.hidden).toBe(false);
@@ -763,10 +801,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     notified.length = 0;
     try {
       await ready(host);
-      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      const add = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-      add.value = "stato";
-      add.dispatchEvent(new Event("change"));
+      await sortBy(host, "stato");
       await vi.waitFor(() => expect(notified.map((each) => each.message)).toEqual(["sort scritto"]));
       expect(order).toEqual(["flush", "expect Opere.base"]);
       // Annunciata prima del comando: il suo evento arriva mentre scrive.
@@ -818,18 +853,12 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     const { host, invokeCommand, done } = mount({}, { documentWrites, unchanged: true });
     try {
       await ready(host);
-      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      const add = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-      add.value = "stato";
-      add.dispatchEvent(new Event("change"));
+      await sortBy(host, "stato");
       await vi.waitFor(() => expect(withdraw).toHaveBeenCalledTimes(1));
-      await vi.waitFor(() => expect(host.querySelector<HTMLSelectElement>(".base-sort-add")?.disabled ?? false).toBe(false));
+      await settled(host);
       unsaved = ["Opere.base"];
       const sets = invokeCommand.mock.calls.length;
-      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      const again = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-      again.value = "artista";
-      again.dispatchEvent(new Event("change"));
+      await sortBy(host, "artista");
       await vi.waitFor(() => expect(host.querySelector(".base-status")!.textContent).toContain("modifiche che non si sono potute salvare"));
       expect(invokeCommand.mock.calls.length).toBe(sets);
     } finally { done(); }
@@ -846,12 +875,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     const documentWrites: BaseDocumentWrites = { flush: async () => { announce(); await held; return []; }, expect: () => () => {} };
     return { documentWrites, reached, release };
   };
-  const addSort = (host: HTMLElement): void => {
-    host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-    const add = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-    add.value = "stato";
-    add.dispatchEvent(new Event("change"));
-  };
+  const addSort = (host: HTMLElement): Promise<void> => sortBy(host, "stato");
 
   it("un gesto della barra si scrive anche se la Base si chiude mentre il .base si salva (#484)", async () => {
     const { documentWrites, reached, release } = heldFlush();
@@ -859,7 +883,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     notified.length = 0;
     try {
       await ready(host);
-      addSort(host);
+      await addSort(host);
       await reached;
       done();
       release();
@@ -874,7 +898,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     notified.length = 0;
     try {
       await ready(host);
-      addSort(host);
+      await addSort(host);
       await reached;
       failNext({ kind: "conflict", message: "revisione diversa" });
       done();
@@ -987,10 +1011,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
       const viewport = host.querySelector<HTMLElement>(".base-table-viewport")!;
       viewport.scrollTop = 900;
       viewport.dispatchEvent(new Event("scroll"));
-      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      const add = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-      add.value = "stato";
-      add.dispatchEvent(new Event("change"));
+      await sortBy(host, "stato");
       deliver();
       await settled(host);
       const redrawn = host.querySelector<HTMLElement>(".base-table-viewport")!;
@@ -1135,10 +1156,7 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     let closed = false;
     try {
       await ready(host);
-      host.querySelector<HTMLButtonElement>(".base-tool-sort")!.click();
-      const add = popover("base-sort-popover").querySelector<HTMLSelectElement>(".base-sort-add")!;
-      add.value = "stato";
-      add.dispatchEvent(new Event("change"));
+      await sortBy(host, "stato");
       await vi.waitFor(() => expect(notified.length).toBe(1));
       deliver();
       await settled(host);

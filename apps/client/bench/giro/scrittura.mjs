@@ -882,8 +882,9 @@ const baseOrdina = {
   nome: "L'ordinamento cambia verso, e il file lo dice",
   async fai(pagina) {
     await pagina.click(".pane.focus .base-tool-sort");
-    await pagina.waitForSelector(".base-popover .base-sort-row");
-    await pagina.selectOption(".base-popover .base-sort-direction", "desc");
+    // Il menu di «Ordina»: la colonna, poi il verso nel suo sottomenu.
+    await pagina.click('#context-menu [role^="menuitem"]:has(.menu-label:text-is("consegna"))');
+    await pagina.locator(".context-submenu [role^=menuitem]", { hasText: "Decrescente" }).click();
     await baseFerma(pagina);
     await pagina.keyboard.press("Escape");
   },
