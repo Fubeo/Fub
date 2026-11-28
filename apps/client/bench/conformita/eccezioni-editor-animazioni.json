@@ -12,5 +12,26 @@
     "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
     "motivo": "Lo stesso scarto di partenza diverso (vedi l'eccezione sopra): il campione a 155 ms, normalizzato su un punto di partenza più vicino, cade fuori dalla fascia del prototipo. Tempi e curva del piede coincidono.",
     "riferimento": "brief animazioni giro 1; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 4 e 6"
+  },
+  {
+    "pezzo": "anteprima.entrata.anteprima",
+    "proprieta": "da.geometria.x",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "Durata (140 ms), curva (ease-out), scala 0,98 e 4 px sono quelli del prototipo (quei canali sono verdi). Cambia l'origine: il prototipo fa entrare ogni pannello dall'angolo in alto a sinistra e sempre dall'alto (`.pop`, `transform-origin: top left`), anche quando il pannello sta sopra il link; i popover del kit crescono dal lato del link a cui sono attaccati, al centro del bordo, e scendono o salgono verso il link. Nell'app l'anteprima si apre sopra il link (c'è più spazio), nel prototipo sotto: il punto di partenza è un altro, il moto no.",
+    "riferimento": "brief animazioni giro 3, sezione A; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 3 e 24"
+  },
+  {
+    "pezzo": "anteprima.entrata.anteprima",
+    "proprieta": "da.geometria.y",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "Lo stesso lato diverso (vedi l'eccezione sopra): sopra il link l'anteprima dell'app parte 4 px più in basso e cresce dal bordo di sotto, invece di partire 4 px più su dall'angolo in alto a sinistra.",
+    "riferimento": "brief animazioni giro 3, sezione A; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 3 e 24"
+  },
+  {
+    "pezzo": "menu.tendina.menu",
+    "proprieta": "da.geometria.x",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "Durata (140 ms), curva, discesa di 4 px e scala 0,98 sono quelle del prototipo (quei canali sono verdi). Cambia l'origine orizzontale: il prototipo fa crescere ogni pannello dal suo angolo in alto a sinistra (`.pop`, `transform-origin: top left`) anche quando il menu sta allineato a destra del pulsante; il menu dell'app cresce dal lato del pulsante che lo apre (`growFrom` in `placeBeside`, `ui/menu.ts`), così sembra uscire da «…» e non da un punto a sinistra del pulsante. Il menu «…» sta sul bordo destro e si allinea a destra: la scala .98 lo fa partire 7 px più in là.",
+    "riferimento": "brief animazioni giro 3, sezione A; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 1 e 3"
   }
 ]

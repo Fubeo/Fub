@@ -26,6 +26,8 @@
 // elementi, «causa» il gesto, «proprietà» le proprietà; «da → a», durata,
 // ritardo, curva e moto ridotto li misura il banco (`docs/development/
 // visual-bench.md`, «Le animazioni»).
+import { fromTreeDrawer } from "../../scene/gesti-documenti.mjs";
+import { chooseMode, openNote } from "../../scene/gesti-scrittura.mjs";
 import { passo } from "./comuni.mjs";
 
 const MANIGLIA_APP = '.pane.focus .pane-editor .cm-fub-block-handles[data-active="true"] .cm-fub-block-grip';
@@ -103,6 +105,175 @@ export const ANIMAZIONI = [
       { id: "voce-2", prototipo: ".pop.cx:not(.out) .m-l > :nth-child(2)", app: "#context-menu .menu-items > :nth-child(3)", proprieta: ["geometria", "opacity"] },
       { id: "piede", prototipo: ".pop.cx:not(.out) .m.fresh > .m-find", app: "#context-menu > .menu-foot", proprieta: ["geometria", "opacity"] },
     ],
+  },
+  /// La pastiglia della voce accesa che passa alla voce dopo con ↓: scivola in
+  /// 150 ms con `cubic-bezier(.2, .8, .2, 1)`. Prototipo righe 1271 e
+  /// 2617–2622 (`.m-hl`); app `ui/menu.ts`, `slide`. La prima ↓ accende la
+  /// prima voce (la pastiglia ci salta, senza corsa); la seconda è il gesto.
+  {
+    id: "menu.pastiglia-voce",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Il tasto destro");
+        await page.waitForSelector("#win .pop.cx .m-tiles");
+        await page.waitForTimeout(600);
+        await page.keyboard.press("ArrowDown");
+        await page.waitForSelector("#win .m-l .act");
+      },
+      gesto: (page) => page.keyboard.press("ArrowDown"),
+    },
+    app: {
+      scena: "menu-selezione",
+      prepara: async (page) => {
+        await page.waitForTimeout(600);
+        await page.keyboard.press("ArrowDown");
+        await page.waitForSelector("#context-menu .menu-items .menu-lit");
+      },
+      gesto: (page) => page.keyboard.press("ArrowDown"),
+    },
+    elementi: [{ id: "pastiglia", prototipo: ".pop.cx .m-hl", app: "#context-menu .menu-glide", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Il menu aperto da un pulsante (il menu della pagina): scende di 4 px da
+  /// scala 0,98 e trasparente, in 140 ms con `cubic-bezier(.2, .8, .2, 1)`.
+  /// Prototipo righe 469–471 (`popin`) e 4346; app `ui/motion.ts`, la
+  /// superficie `.context-menu`.
+  {
+    id: "menu.tendina",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click("#win #page-menu"),
+      attende: "#win .pop:not(.cx):not([hidden]) .m",
+    },
+    app: {
+      scena: "startup",
+      gesto: (page) => page.click(".pane.focus [data-pane-menu]"),
+      attende: "#context-menu .menu-head",
+    },
+    elementi: [{ id: "menu", prototipo: ".pop:not(.cx):not([hidden])", app: "#context-menu", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Il pannello del «/» che si apre scrivendo la barra su una riga vuota:
+  /// come ogni pannello (`popin`, 140 ms), e le voci arrivano insieme.
+  /// Prototipo righe 470–471 e 3141; app `panels/slash/panel.ts`. Si parte
+  /// dal passo già aperto, chiuso con Esc e senza la barra.
+  {
+    id: "slash.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Il «/»");
+        await page.waitForSelector("#win .pop.slash:not([hidden])");
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Backspace");
+        await page.waitForFunction(() => !document.querySelector("#win .pop.slash:not([hidden])"));
+      },
+      gesto: (page) => page.keyboard.type("/"),
+      attende: "#win .pop.slash:not([hidden])",
+    },
+    app: {
+      scena: "slash-01-aperto",
+      prepara: async (page) => {
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Backspace");
+        await page.waitForFunction(() => !document.querySelector(".slash-panel"));
+      },
+      gesto: (page) => page.keyboard.type("/"),
+      attende: ".slash-panel",
+    },
+    elementi: [{ id: "pannello", prototipo: ".pop.slash:not([hidden])", app: ".slash-panel", proprieta: ["geometria", "opacity"] }],
+  },
+  /// La sbirciata che si apre con Alt e il clic su un link: entra da destra,
+  /// 24 px e trasparente, 220 ms; col moto ridotto c'è e basta. Prototipo
+  /// righe 577–578 e 3287 (`slidein`); app `state/note-peek.ts`.
+  {
+    id: "sbirciata.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click('#win .lnk[data-note="Biblioteca civica"]:visible >> nth=0', { modifiers: ["Alt"] }),
+      attende: "#win #peek:not([hidden])",
+    },
+    app: {
+      scena: "launcher-files",
+      gesto: (page) => page.keyboard.press("Alt+Enter"),
+      attende: ".note-peek",
+    },
+    elementi: [{ id: "sbirciata", prototipo: "#peek", app: ".note-peek", proprieta: ["geometria", "opacity"] }],
+  },
+  /// L'avviso in basso: sale di 8 px da trasparente in 200 ms con
+  /// `cubic-bezier(.2, .8, .2, 1)`. Prototipo righe 631 e 635 (`toastin`);
+  /// app `ui/motion.ts`, la superficie `.toast`.
+  {
+    id: "avviso.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La sbirciata");
+        await page.waitForSelector("#win #peek:not([hidden])");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.click('#win [data-peek="here"]'),
+      attende: "#win #toast:not([hidden])",
+    },
+    app: {
+      scena: "startup",
+      gesto: (page) =>
+        page.evaluate(async () => {
+          const { notify } = await import("/src/ui/notify.ts");
+          notify("Apre «Biblioteca civica» in questo riquadro.", "info");
+        }),
+      attende: "#toasts .toast",
+    },
+    elementi: [{ id: "avviso", prototipo: "#toast", app: "#toasts .toast", proprieta: ["geometria", "opacity"] }],
+  },
+  /// Il velo dello spazio comandi con Ctrl O: sfuma in 120 ms `ease-out`.
+  /// Prototipo righe 559–560 (`fade`); app
+  /// `shells/scrittoio/launcher/launcher.ts`. La scatola esce dalla pillola
+  /// (PLAN T82), non scende come `kin`: non è una voce.
+  {
+    id: "lanciatore.velo",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.keyboard.press("Control+o"),
+      attende: "#win .veil:not([hidden])",
+    },
+    app: {
+      scena: "startup",
+      gesto: (page) => page.keyboard.press("Control+o"),
+      attende: ".launcher-veil",
+    },
+    elementi: [{ id: "velo", prototipo: ".veil:not([hidden])", app: ".launcher-veil", proprieta: ["opacity"] }],
+  },
+  /// L'anteprima di un link con Ctrl: come ogni pannello (`popin`) ma in
+  /// `ease-out`, 140 ms. Prototipo righe 555 e 3295; app `kit/hover-card.ts`
+  /// e `kit/popover.ts`.
+  {
+    id: "anteprima.entrata",
+    prototipo: {
+      prepara: async (page) => {
+        await page.mouse.move(0, 0);
+        await page.keyboard.down("Control");
+      },
+      gesto: (page) => page.hover("#win .lnk[data-note] >> nth=0"),
+      attende: "#win #hovercard:not([hidden]) h4",
+    },
+    app: {
+      scena: "startup",
+      prepara: async (page) => {
+        await fromTreeDrawer(page, () => openNote(page, "Guida/Sintassi di Fub.md"));
+        await chooseMode(page, "reading");
+        await page.mouse.move(0, 0);
+        await page.keyboard.down("Control");
+      },
+      gesto: (page) => page.hover('.pane.focus .markdown-rendered a.wikilink[data-wikilink-page="Benvenuto"]'),
+      attende: ".kit-hover-card .link-card-title",
+    },
+    elementi: [{ id: "anteprima", prototipo: "#hovercard", app: ".kit-hover-card", proprieta: ["geometria", "opacity"] }],
   },
   /// La posa di un blocco trascinato un posto più giù: il blocco scende dal
   /// punto in cui era in mano al suo posto nuovo e il vicino sale nel posto

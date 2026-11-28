@@ -17264,6 +17264,4796 @@
     }
    }
   },
+  "menu.pastiglia-voce": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "pastiglia": {
+       "prototipo": ".pop.cx .m-hl",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pastiglia": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "transform",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 150,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 150,
+     "finestre": {
+      "pastiglia": [
+       0,
+       37.5,
+       75,
+       112.5,
+       150
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      20.833,
+      37.5,
+      54.167,
+      58.333,
+      75,
+      91.667,
+      95.833,
+      112.5,
+      129.167,
+      133.333,
+      150
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          932.046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          946.8863525390625,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 20.833,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          949.9830932617188,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 37.5,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          958.134521484375,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 54.167,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          961.9389038085938,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 58.333,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          962.5447998046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 75,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          964.2135620117188,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 91.667,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.1414794921875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.301025390625,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.7445678710938,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 129.167,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.9663696289062,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.9970703125,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          966.046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pastiglia": {
+       "prototipo": ".pop.cx .m-hl",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pastiglia": []
+     },
+     "fine": 0,
+     "finestre": {
+      "pastiglia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          966.046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "pastiglia": {
+       "prototipo": ".pop.cx .m-hl",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pastiglia": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "transform",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 150,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 150,
+     "finestre": {
+      "pastiglia": [
+       0,
+       37.5,
+       75,
+       112.5,
+       150
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      20.833,
+      37.5,
+      54.167,
+      58.333,
+      75,
+      91.667,
+      95.833,
+      112.5,
+      129.167,
+      133.333,
+      150
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          932.046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          946.8863525390625,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 20.833,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          949.9830932617188,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 37.5,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          958.134521484375,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 54.167,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          961.9389038085938,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 58.333,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          962.5447998046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 75,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          964.2135620117188,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 91.667,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.1414794921875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.301025390625,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.7445678710938,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 129.167,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.9663696289062,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          965.9970703125,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          966.046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pastiglia": {
+       "prototipo": ".pop.cx .m-hl",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pastiglia": []
+     },
+     "fine": 0,
+     "finestre": {
+      "pastiglia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pastiglia": {
+         "rect": [
+          682.34375,
+          966.046875,
+          304,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pastiglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "menu.tendina": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "menu": {
+       "prototipo": ".pop:not(.cx):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "menu": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "popin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "menu": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          944.890625,
+          257.6021728515625,
+          431.199951171875
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          946.7456665039062,
+          260.040283203125,
+          435.28094482421875
+         ],
+         "valori": {
+          "opacity": "0.463755"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          946.90185546875,
+          260.24560546875,
+          435.624755859375
+         ],
+         "valori": {
+          "opacity": "0.50281"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          947.9597778320312,
+          261.635986328125,
+          437.95208740234375
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.4288940429688,
+          262.2525634765625,
+          438.98419189453125
+         ],
+         "valori": {
+          "opacity": "0.884568"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.4594116210938,
+          262.2926025390625,
+          439.05133056640625
+         ],
+         "valori": {
+          "opacity": "0.892195"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.6749267578125,
+          262.575927734375,
+          439.5255126953125
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.7897338867188,
+          262.726806640625,
+          439.77813720703125
+         ],
+         "valori": {
+          "opacity": "0.974782"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.7977905273438,
+          262.7373046875,
+          439.79571533203125
+         ],
+         "valori": {
+          "opacity": "0.976792"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.8550415039062,
+          262.8126220703125,
+          439.92181396484375
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.88232421875,
+          262.848388671875,
+          439.981689453125
+         ],
+         "valori": {
+          "opacity": "0.997916"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.8838500976562,
+          262.8504638671875,
+          439.98504638671875
+         ],
+         "valori": {
+          "opacity": "0.998303"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.890625,
+          262.859375,
+          440
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "menu": null
+     },
+     "dopo": {
+      "menu": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "menu": {
+       "prototipo": ".pop:not(.cx):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "menu": []
+     },
+     "fine": 0,
+     "finestre": {
+      "menu": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.890625,
+          262.859375,
+          440
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "menu": null
+     },
+     "dopo": {
+      "menu": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "menu": {
+       "prototipo": ".pop:not(.cx):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "menu": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "popin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "menu": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          944.890625,
+          257.6021728515625,
+          431.199951171875
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          946.7456665039062,
+          260.040283203125,
+          435.28094482421875
+         ],
+         "valori": {
+          "opacity": "0.463755"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          946.90185546875,
+          260.24560546875,
+          435.624755859375
+         ],
+         "valori": {
+          "opacity": "0.50281"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          947.9597778320312,
+          261.635986328125,
+          437.95208740234375
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.4288940429688,
+          262.2525634765625,
+          438.98419189453125
+         ],
+         "valori": {
+          "opacity": "0.884568"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.4594116210938,
+          262.2926025390625,
+          439.05133056640625
+         ],
+         "valori": {
+          "opacity": "0.892195"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.6749267578125,
+          262.575927734375,
+          439.5255126953125
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.7897338867188,
+          262.726806640625,
+          439.77813720703125
+         ],
+         "valori": {
+          "opacity": "0.974782"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.7977905273438,
+          262.7373046875,
+          439.79571533203125
+         ],
+         "valori": {
+          "opacity": "0.976792"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.8550415039062,
+          262.8126220703125,
+          439.92181396484375
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.88232421875,
+          262.848388671875,
+          439.981689453125
+         ],
+         "valori": {
+          "opacity": "0.997916"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.8838500976562,
+          262.8504638671875,
+          439.98504638671875
+         ],
+         "valori": {
+          "opacity": "0.998303"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.890625,
+          262.859375,
+          440
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "menu": null
+     },
+     "dopo": {
+      "menu": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "menu": {
+       "prototipo": ".pop:not(.cx):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "menu": []
+     },
+     "fine": 0,
+     "finestre": {
+      "menu": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "menu": {
+         "rect": [
+          999,
+          948.890625,
+          262.859375,
+          440
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "menu": null
+     },
+     "dopo": {
+      "menu": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "slash.entrata": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "pannello": {
+       "prototipo": ".pop.slash:not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pannello": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "popin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "pannello": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          509.796875,
+          344.96002197265625,
+          412.1512451171875
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          511.6518859863281,
+          348.224853515625,
+          416.0519714355469
+         ],
+         "valori": {
+          "opacity": "0.463755"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          511.80810546875,
+          348.499755859375,
+          416.3804931640625
+         ],
+         "valori": {
+          "opacity": "0.50281"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          512.865966796875,
+          350.3616943359375,
+          418.6051025390625
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.3351440429688,
+          351.1873779296875,
+          419.591552734375
+         ],
+         "valori": {
+          "opacity": "0.884568"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.3656616210938,
+          351.2410888671875,
+          419.65570068359375
+         ],
+         "valori": {
+          "opacity": "0.892195"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.5811767578125,
+          351.620361328125,
+          420.1090087890625
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.696044921875,
+          351.82244873046875,
+          420.350341796875
+         ],
+         "valori": {
+          "opacity": "0.974782"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.7040405273438,
+          351.83660888671875,
+          420.3673095703125
+         ],
+         "valori": {
+          "opacity": "0.976792"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.7613525390625,
+          351.9373779296875,
+          420.4876708984375
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.78857421875,
+          351.9853515625,
+          420.544921875
+         ],
+         "valori": {
+          "opacity": "0.997916"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.7901000976562,
+          351.988037109375,
+          420.54827880859375
+         ],
+         "valori": {
+          "opacity": "0.998303"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.796875,
+          352,
+          420.5625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pannello": null
+     },
+     "dopo": {
+      "pannello": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pannello": {
+       "prototipo": ".pop.slash:not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pannello": []
+     },
+     "fine": 0,
+     "finestre": {
+      "pannello": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.796875,
+          352,
+          420.5625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pannello": null
+     },
+     "dopo": {
+      "pannello": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "pannello": {
+       "prototipo": ".pop.slash:not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pannello": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "popin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "pannello": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          509.796875,
+          344.96002197265625,
+          412.1512451171875
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          511.6518859863281,
+          348.224853515625,
+          416.0519714355469
+         ],
+         "valori": {
+          "opacity": "0.463755"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          511.80810546875,
+          348.499755859375,
+          416.3804931640625
+         ],
+         "valori": {
+          "opacity": "0.50281"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          512.865966796875,
+          350.3616943359375,
+          418.6051025390625
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.3351440429688,
+          351.1873779296875,
+          419.591552734375
+         ],
+         "valori": {
+          "opacity": "0.884568"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.3656616210938,
+          351.2410888671875,
+          419.65570068359375
+         ],
+         "valori": {
+          "opacity": "0.892195"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.5811767578125,
+          351.620361328125,
+          420.1090087890625
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.696044921875,
+          351.82244873046875,
+          420.350341796875
+         ],
+         "valori": {
+          "opacity": "0.974782"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.7040405273438,
+          351.83660888671875,
+          420.3673095703125
+         ],
+         "valori": {
+          "opacity": "0.976792"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.7613525390625,
+          351.9373779296875,
+          420.4876708984375
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.78857421875,
+          351.9853515625,
+          420.544921875
+         ],
+         "valori": {
+          "opacity": "0.997916"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.7901000976562,
+          351.988037109375,
+          420.54827880859375
+         ],
+         "valori": {
+          "opacity": "0.998303"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.796875,
+          352,
+          420.5625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pannello": null
+     },
+     "dopo": {
+      "pannello": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pannello": {
+       "prototipo": ".pop.slash:not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pannello": []
+     },
+     "fine": 0,
+     "finestre": {
+      "pannello": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pannello": {
+         "rect": [
+          569.734375,
+          513.796875,
+          352,
+          420.5625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pannello": null
+     },
+     "dopo": {
+      "pannello": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "sbirciata.entrata": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "sbirciata": {
+       "prototipo": "#peek",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "sbirciata": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "slidein",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 220,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 220,
+     "finestre": {
+      "sbirciata": [
+       0,
+       55,
+       110,
+       165,
+       220
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      38.333,
+      55,
+      71.667,
+      93.333,
+      110,
+      126.667,
+      148.333,
+      165,
+      181.667,
+      203.333,
+      220
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          841.328125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          834.0118408203125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.304847"
+         }
+        }
+       }
+      },
+      {
+       "t": 38.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          826.3433837890625,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.624365"
+         }
+        }
+       }
+      },
+      {
+       "t": 55,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          822.913330078125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 71.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          820.8857421875,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.851767"
+         }
+        }
+       }
+      },
+      {
+       "t": 93.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          819.345458984375,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.915945"
+         }
+        }
+       }
+      },
+      {
+       "t": 110,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          818.6221923828125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 126.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          818.136474609375,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.96632"
+         }
+        }
+       }
+      },
+      {
+       "t": 148.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.7332763671875,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.983118"
+         }
+        }
+       }
+      },
+      {
+       "t": 165,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.54150390625,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 181.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.4216918945312,
+          127.890625,
+          454.67181396484375,
+          768
+         ],
+         "valori": {
+          "opacity": "0.996102"
+         }
+        }
+       }
+      },
+      {
+       "t": 203.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.34375,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.999348"
+         }
+        }
+       }
+      },
+      {
+       "t": 220,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.328125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "sbirciata": null
+     },
+     "dopo": {
+      "sbirciata": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "sbirciata": {
+       "prototipo": "#peek",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "sbirciata": []
+     },
+     "fine": 0,
+     "finestre": {
+      "sbirciata": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.328125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "sbirciata": null
+     },
+     "dopo": {
+      "sbirciata": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "sbirciata": {
+       "prototipo": "#peek",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "sbirciata": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "slidein",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 220,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 220,
+     "finestre": {
+      "sbirciata": [
+       0,
+       55,
+       110,
+       165,
+       220
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      38.333,
+      55,
+      71.667,
+      93.333,
+      110,
+      126.667,
+      148.333,
+      165,
+      181.667,
+      203.333,
+      220
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          841.328125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          834.0118408203125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.304847"
+         }
+        }
+       }
+      },
+      {
+       "t": 38.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          826.3433837890625,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.624365"
+         }
+        }
+       }
+      },
+      {
+       "t": 55,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          822.913330078125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 71.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          820.8857421875,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.851767"
+         }
+        }
+       }
+      },
+      {
+       "t": 93.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          819.345458984375,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.915945"
+         }
+        }
+       }
+      },
+      {
+       "t": 110,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          818.6221923828125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 126.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          818.136474609375,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.96632"
+         }
+        }
+       }
+      },
+      {
+       "t": 148.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.7332763671875,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.983118"
+         }
+        }
+       }
+      },
+      {
+       "t": 165,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.54150390625,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 181.667,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.4216918945312,
+          127.890625,
+          454.67181396484375,
+          768
+         ],
+         "valori": {
+          "opacity": "0.996102"
+         }
+        }
+       }
+      },
+      {
+       "t": 203.333,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.34375,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "0.999348"
+         }
+        }
+       }
+      },
+      {
+       "t": 220,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.328125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "sbirciata": null
+     },
+     "dopo": {
+      "sbirciata": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "sbirciata": {
+       "prototipo": "#peek",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "sbirciata": []
+     },
+     "fine": 0,
+     "finestre": {
+      "sbirciata": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "sbirciata": {
+         "rect": [
+          817.328125,
+          127.890625,
+          454.671875,
+          768
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "sbirciata": null
+     },
+     "dopo": {
+      "sbirciata": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "avviso.entrata": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "avviso": {
+       "prototipo": "#toast",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "avviso": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "toastin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 200,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 200,
+     "finestre": {
+      "avviso": [
+       0,
+       50,
+       100,
+       150,
+       200
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      33.333,
+      50,
+      66.667,
+      83.333,
+      100,
+      116.667,
+      133.333,
+      150,
+      166.667,
+      183.333,
+      200
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1588.828125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1586.154541015625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.334189"
+         }
+        }
+       }
+      },
+      {
+       "t": 33.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1583.984619140625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.605435"
+         }
+        }
+       }
+      },
+      {
+       "t": 50,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1582.68994140625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 66.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.962890625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.858151"
+         }
+        }
+       }
+      },
+      {
+       "t": 83.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.530517578125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.912194"
+         }
+        }
+       }
+      },
+      {
+       "t": 100,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.259521484375,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 116.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.0845947265625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.967941"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.97119140625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.982115"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.899169921875,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 166.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.8564453125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.996468"
+         }
+        }
+       }
+      },
+      {
+       "t": 183.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.83447265625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.999204"
+         }
+        }
+       }
+      },
+      {
+       "t": 200,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.828125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "avviso": null
+     },
+     "dopo": {
+      "avviso": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "avviso": {
+       "prototipo": "#toast",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "avviso": []
+     },
+     "fine": 0,
+     "finestre": {
+      "avviso": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.828125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "avviso": null
+     },
+     "dopo": {
+      "avviso": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "avviso": {
+       "prototipo": "#toast",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "avviso": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "toastin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 200,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+       }
+      ]
+     },
+     "fine": 200,
+     "finestre": {
+      "avviso": [
+       0,
+       50,
+       100,
+       150,
+       200
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      33.333,
+      50,
+      66.667,
+      83.333,
+      100,
+      116.667,
+      133.333,
+      150,
+      166.667,
+      183.333,
+      200
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1588.828125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1586.154541015625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.334189"
+         }
+        }
+       }
+      },
+      {
+       "t": 33.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1583.984619140625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.605435"
+         }
+        }
+       }
+      },
+      {
+       "t": 50,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1582.68994140625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.767284"
+         }
+        }
+       }
+      },
+      {
+       "t": 66.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.962890625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.858151"
+         }
+        }
+       }
+      },
+      {
+       "t": 83.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.530517578125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.912194"
+         }
+        }
+       }
+      },
+      {
+       "t": 100,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.259521484375,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.946079"
+         }
+        }
+       }
+      },
+      {
+       "t": 116.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1581.0845947265625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.967941"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.97119140625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.982115"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.899169921875,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.991108"
+         }
+        }
+       }
+      },
+      {
+       "t": 166.667,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.8564453125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.996468"
+         }
+        }
+       }
+      },
+      {
+       "t": 183.333,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.83447265625,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "0.999204"
+         }
+        }
+       }
+      },
+      {
+       "t": 200,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.828125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "avviso": null
+     },
+     "dopo": {
+      "avviso": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "avviso": {
+       "prototipo": "#toast",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "avviso": []
+     },
+     "fine": 0,
+     "finestre": {
+      "avviso": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "avviso": {
+         "rect": [
+          707.6640625,
+          1580.828125,
+          264.671875,
+          36.125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "avviso": null
+     },
+     "dopo": {
+      "avviso": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "lanciatore.velo": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "velo": {
+       "prototipo": ".veil:not([hidden])",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "fade",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease-out"
+       }
+      ]
+     },
+     "fine": 200,
+     "finestre": {
+      "velo": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120,
+      136.667,
+      200
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.177551"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.219388"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.378138"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.523357"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.557487"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.684643"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.795406"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.820246"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.906535"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.968325"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.979202"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 200,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": null
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "velo": {
+       "prototipo": ".veil:not([hidden])",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": []
+     },
+     "fine": 0,
+     "finestre": {
+      "velo": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          819.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": null
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "velo": {
+       "prototipo": ".veil:not([hidden])",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "fade",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease-out"
+       }
+      ]
+     },
+     "fine": 200,
+     "finestre": {
+      "velo": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120,
+      136.667,
+      200
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.177551"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.219388"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.378138"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.523357"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.557487"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.684643"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.795406"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.820246"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.906535"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.968325"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.979202"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 200,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          827.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": null
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "velo": {
+       "prototipo": ".veil:not([hidden])",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": []
+     },
+     "fine": 0,
+     "finestre": {
+      "velo": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          140,
+          819.890625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": null
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "anteprima.entrata": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "anteprima": {
+       "prototipo": "#hovercard",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "anteprima": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "popin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "ease-out"
+       }
+      ]
+     },
+     "fine": 150,
+     "finestre": {
+      "anteprima": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140,
+      150
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          716.0875244140625,
+          512.9581298828125,
+          333.2000732421875,
+          153.614990234375
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          715.44287109375,
+          513.4193115234375,
+          334.4892578125,
+          154.20941162109375
+         ],
+         "valori": {
+          "opacity": "0.1896"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          715.3819580078125,
+          513.462890625,
+          334.6112060546875,
+          154.265625
+         ],
+         "valori": {
+          "opacity": "0.207519"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          714.8018188476562,
+          513.8779296875,
+          335.77130126953125,
+          154.80047607421875
+         ],
+         "valori": {
+          "opacity": "0.378138"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          714.2745971679688,
+          514.255126953125,
+          336.82574462890625,
+          155.28662109375
+         ],
+         "valori": {
+          "opacity": "0.533205"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          714.2249145507812,
+          514.2907104492188,
+          336.92523193359375,
+          155.33245849609375
+         ],
+         "valori": {
+          "opacity": "0.547823"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.7597045898438,
+          514.62353515625,
+          337.85552978515625,
+          155.7613525390625
+         ],
+         "valori": {
+          "opacity": "0.684643"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.3585205078125,
+          514.9105224609375,
+          338.6578369140625,
+          156.1312255859375
+         ],
+         "valori": {
+          "opacity": "0.80263"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.3223876953125,
+          514.9364013671875,
+          338.730224609375,
+          156.16461181640625
+         ],
+         "valori": {
+          "opacity": "0.81327"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.0052490234375,
+          515.1632690429688,
+          339.3643798828125,
+          156.45697021484375
+         ],
+         "valori": {
+          "opacity": "0.906535"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.783935546875,
+          515.3216552734375,
+          339.80712890625,
+          156.66107177734375
+         ],
+         "valori": {
+          "opacity": "0.971639"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.76806640625,
+          515.3330078125,
+          339.8388671875,
+          156.6756591796875
+         ],
+         "valori": {
+          "opacity": "0.9763"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.6875,
+          515.390625,
+          340,
+          156.75
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.6875,
+          515.390625,
+          340,
+          156.75
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "anteprima": null
+     },
+     "dopo": {
+      "anteprima": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "anteprima": {
+       "prototipo": "#hovercard",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "anteprima": []
+     },
+     "fine": 0,
+     "finestre": {
+      "anteprima": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.6875,
+          515.390625,
+          340,
+          156.75
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "anteprima": null
+     },
+     "dopo": {
+      "anteprima": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "anteprima": {
+       "prototipo": "#hovercard",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "anteprima": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "popin",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "ease-out"
+       }
+      ]
+     },
+     "fine": 150,
+     "finestre": {
+      "anteprima": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140,
+      150
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          716.0875244140625,
+          512.9581298828125,
+          333.2000732421875,
+          153.614990234375
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          715.44287109375,
+          513.4193115234375,
+          334.4892578125,
+          154.20941162109375
+         ],
+         "valori": {
+          "opacity": "0.1896"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          715.3819580078125,
+          513.462890625,
+          334.6112060546875,
+          154.265625
+         ],
+         "valori": {
+          "opacity": "0.207519"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          714.8018188476562,
+          513.8779296875,
+          335.77130126953125,
+          154.80047607421875
+         ],
+         "valori": {
+          "opacity": "0.378138"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          714.2745971679688,
+          514.255126953125,
+          336.82574462890625,
+          155.28662109375
+         ],
+         "valori": {
+          "opacity": "0.533205"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          714.2249145507812,
+          514.2907104492188,
+          336.92523193359375,
+          155.33245849609375
+         ],
+         "valori": {
+          "opacity": "0.547823"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.7597045898438,
+          514.62353515625,
+          337.85552978515625,
+          155.7613525390625
+         ],
+         "valori": {
+          "opacity": "0.684643"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.3585205078125,
+          514.9105224609375,
+          338.6578369140625,
+          156.1312255859375
+         ],
+         "valori": {
+          "opacity": "0.80263"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.3223876953125,
+          514.9364013671875,
+          338.730224609375,
+          156.16461181640625
+         ],
+         "valori": {
+          "opacity": "0.81327"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          713.0052490234375,
+          515.1632690429688,
+          339.3643798828125,
+          156.45697021484375
+         ],
+         "valori": {
+          "opacity": "0.906535"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.783935546875,
+          515.3216552734375,
+          339.80712890625,
+          156.66107177734375
+         ],
+         "valori": {
+          "opacity": "0.971639"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.76806640625,
+          515.3330078125,
+          339.8388671875,
+          156.6756591796875
+         ],
+         "valori": {
+          "opacity": "0.9763"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.6875,
+          515.390625,
+          340,
+          156.75
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.6875,
+          515.390625,
+          340,
+          156.75
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "anteprima": null
+     },
+     "dopo": {
+      "anteprima": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "anteprima": {
+       "prototipo": "#hovercard",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "anteprima": []
+     },
+     "fine": 0,
+     "finestre": {
+      "anteprima": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "anteprima": {
+         "rect": [
+          712.6875,
+          515.390625,
+          340,
+          156.75
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "anteprima": null
+     },
+     "dopo": {
+      "anteprima": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
   "blocchi.posa-trascinato": {
    "chiaro-1280": {
     "pieno": {
