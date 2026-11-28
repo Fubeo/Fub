@@ -357,18 +357,20 @@ Le differenze più visibili:
   foglio, scelte rapide e passaggi coi fondi pieni dell'app invece dei veli.
 
 Tabella e foglio nella nota sono poi stati portati al prototipo e le loro
-voci sono uscite da `DA_COPRIRE`: scatola, campo steso sopra la cella, veli
-al passaggio e taglio a tratteggio (`tabella.taglio`) nella tabella; corpo
-22/14/14/30, intestazioni 30 × 22, righe alte 34 e testata con «Esc» nel
-foglio, il cui motore legge le misure dal contenitore (`readMeasures`,
-`editors/grid/engine-parts.ts`). Il numero di riga non prendeva il passaggio
-perché le maniglie del blocco gli stavano sopra: ora stanno a sinistra dei
-numeri (`blocks/handles.ts`). Restano eccezioni col motivo: la riga alta 28
-che il file fissa, il fondo pieno delle celle, la colonna dei numeri da 30 e
-il testo della cella, coi margini e l'interlinea del file (la pelle non può
-dare stile a `.grid-cell` fuori da `.look-tema`). Intestazioni, totali,
-formule ed errori del prototipo restano pezzi interi: Fub mostra la
-formattazione del file e non dà ruoli alle celle.
+voci sono uscite da `DA_COPRIRE`: angoli e filo sulle celle, campo sopra la
+cella, veli al passaggio e taglio a tratteggio (`tabella.taglio`) nella
+tabella; corpo 22/14/14/30, intestazioni 30 × 22, righe alte 34 e testata
+con «Esc» nel foglio, il cui motore legge le misure dal contenitore
+(`readMeasures`, `editors/grid/engine-parts.ts`). Il numero di riga non
+prendeva il passaggio perché le maniglie del blocco gli stavano sopra: ora
+stanno a sinistra dei numeri (`blocks/handles.ts`). Restano eccezioni col
+motivo: nella tabella la scatola a parte, l'aria della barra «Aggiungi una
+riga» e il velo di più celle; nel foglio la riga alta 28 che il file fissa,
+il fondo pieno delle celle, la colonna dei numeri da 30 e il testo della
+cella, coi margini e l'interlinea del file (la pelle non può dare stile a
+`.grid-cell` fuori da `.look-tema`). Intestazioni, totali, formule ed errori
+del prototipo restano pezzi interi: Fub mostra la formattazione del file e
+non dà ruoli alle celle.
 
 Le differenze solo di giorno (grigi 87/98/91 contro 91/102/95) sono voci con
 `stati`: `DA_COPRIRE` accetta ora `stati` come le eccezioni, perché una
