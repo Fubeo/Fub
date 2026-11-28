@@ -364,7 +364,7 @@ vedeva, anche a metà di una corsa, a quello nuovo. Lo zoom e i fogli rifatti
 da una modifica scritta li annuncia il motore: lo zoom tiene il centro della
 vista, un foglio nuovo esce da quello sopra, di uno tolto resta una sagoma
 (`.rich-sheet-ghost`) che si dissolve. Un documento aperto o cambiato da fuori
-non muove niente; le coreografie `rich-*` di `bench/motion-rules.mjs` lo misurano.
+non muove niente; le coreografie `rich-*` di `bench/motion-choreographies.mjs` lo misurano.
 
 Andare a un punto (Trova, la revisione dopo o prima, una voce di Commenti o
 di Revisioni) è una transazione col segno `GO_TO`. Il motore la scorre da sé,

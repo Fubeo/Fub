@@ -687,11 +687,6 @@ export const DA_COPRIRE = [
     perche: "controllo del 2026-11-28: il titolo della nota nella sbirciata è da 31 px su 37 con spaziatura -0,372 invece di 30 su 36 senza spaziatura",
   },
   {
-    id: "sbirciata.paragrafo",
-    proprieta: ["font"],
-    perche: "controllo del 2026-11-28: il testo della nota nella sbirciata ha l'interlinea a 27,2 px invece di 26,4",
-  },
-  {
     id: "data.finestra",
     proprieta: ["padding", "border-radius", "box-shadow", "background"],
     perche: "controllo del 2026-11-28: il riquadro della data ha 4 px di margine interno, angoli da 10 invece di 14, l'ombra dei riquadri di Fub invece di quella del prototipo (anello da 1 px più due ombre) e il fondo rgb(255, 255, 255) (notte rgb(30, 41, 35)) invece di rgb(252, 254, 253) (notte rgb(19, 28, 22))",
