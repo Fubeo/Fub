@@ -376,6 +376,9 @@ function focusKey(element: Element): string {
   // proprio con la scrittura.
   const row = element.closest<HTMLElement>(".cm-fub-page-prop");
   if (row) return `${element.className}\u0000prop\u0000${row.dataset.key ?? ""}`;
+  // «Altre N proprietà» diventa «Meno proprietà» col gesto che la rifà: è lo
+  // stesso pulsante, e il fuoco ci resta.
+  if (element.classList.contains("cm-fub-page-props-more")) return element.className;
   return `${element.className}\u0000${element.getAttribute("aria-label") ?? element.textContent ?? ""}`;
 }
 
@@ -689,9 +692,6 @@ const toHeader = Prec.high(keymap.of([{
 /// in Lettura.
 const theme = EditorView.baseTheme({
   ".cm-fub-page-picker": { display: "grid", gap: "0.5em", padding: "0.5em", width: "17em" },
-  ".cm-fub-page-emoji": { display: "flex", flexWrap: "wrap", gap: "2px", maxHeight: "12em", overflowY: "auto" },
-  ".cm-fub-page-emoji-choice > svg": { width: "1em", height: "1em", verticalAlign: "-0.1em" },
-  ".cm-fub-page-emoji-choice": { width: "2em", height: "2em", padding: "0", border: "none", background: "none", fontSize: "1.2em", cursor: "pointer" },
   ".cm-fub-page-actions": { display: "flex", gap: "0.5em", justifyContent: "flex-end" },
 });
 

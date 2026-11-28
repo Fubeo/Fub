@@ -8632,6 +8632,142 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--muted);
 }
 
+
+/* Il pannello dell'icona della pagina: `.pop.ip` del prototipo (righe
+   2842–2852), spostato. Piccolo, sotto l'icona: le schede Figure ed Emoji
+   con «Togli» a destra (`.slash-tabs`), la ricerca (`.m-s`) e la griglia
+   (`.ip-g`). I gettoni sono quelli della traduzione della mappa:
+   --line → --border, --ink → --text, --faint → --muted, --acc → --accent,
+   --hover → --overlay-hover. */
+.kit-popover.cm-fub-icon-popover {
+  box-sizing: border-box;
+  width: 316px;
+  min-width: 220px;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-dialog);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font: 13px / 1.4 var(--font-ui);
+}
+.cm-fub-icon-picker button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cm-fub-icon-picker button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.cm-fub-icon-picker :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+.cm-fub-icon-tabs {
+  display: flex;
+  gap: 1px;
+  padding: 6px 8px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border);
+}
+/* Le due schede sono un `tablist` per chi legge con la voce; per la riga
+   contano come i pulsanti del prototipo, fratelli di «Togli». */
+.cm-fub-icon-tablist {
+  display: contents;
+}
+.cm-fub-icon-tabs-gap {
+  flex: 1;
+}
+.cm-fub-icon-tabs button {
+  position: relative;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px 7px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.cm-fub-icon-tabs button[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.cm-fub-icon-tabs button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.cm-fub-icon-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.cm-fub-icon-search > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.5;
+}
+.cm-fub-icon-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+}
+.cm-fub-icon-search input:focus-visible {
+  outline: none;
+}
+.cm-fub-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  padding: 6px 8px 10px;
+}
+.cm-fub-icon-grid button {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 21px;
+}
+.cm-fub-icon-grid button:hover {
+  background: var(--overlay-hover);
+}
+/* L'icona di adesso: la stessa tinta del passaggio, perché si riconosca. */
+.cm-fub-icon-grid button[aria-pressed="true"] {
+  background: var(--overlay-hover);
+}
+.cm-fub-icon-grid button > svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+}
+.cm-fub-icon-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px 4px;
+  color: var(--muted);
+}
+
 /* ── skin/document-blocks.css ───────────────────────────────────────────── */
 
 /* La pelle del documento: i blocchi (citazioni, ripiegabili, colonne, indice, elenchi, codice, tabelle, filetti, formule, immagini, incorporamenti). */

@@ -757,6 +757,15 @@
     "cm-fub-prop-menu-head",
     "cm-fub-prop-menu-label",
     "cm-fub-prop-menu-hint",
+    "cm-fub-icon-popover",
+    "cm-fub-icon-picker",
+    "cm-fub-icon-tabs",
+    "cm-fub-icon-tablist",
+    "cm-fub-icon-tabs-gap",
+    "cm-fub-icon-remove",
+    "cm-fub-icon-search",
+    "cm-fub-icon-grid",
+    "cm-fub-icon-empty",
     "note-facts",
     "note-fact",
     "note-fact-tags",
@@ -3332,6 +3341,15 @@
     "cm-fub-prop-menu-head": "cornice",
     "cm-fub-prop-menu-label": "cornice",
     "cm-fub-prop-menu-hint": "cornice",
+    "cm-fub-icon-popover": "cornice",
+    "cm-fub-icon-picker": "cornice",
+    "cm-fub-icon-tabs": "cornice",
+    "cm-fub-icon-tablist": "cornice",
+    "cm-fub-icon-tabs-gap": "cornice",
+    "cm-fub-icon-remove": "cornice",
+    "cm-fub-icon-search": "cornice",
+    "cm-fub-icon-grid": "cornice",
+    "cm-fub-icon-empty": "cornice",
     "note-facts": "contenuto",
     "note-fact": "contenuto",
     "note-fact-tags": "contenuto",
@@ -7257,6 +7275,28 @@
         "hover",
         "selected",
         "focused"
+      ]
+    },
+    {
+      "name": "document-page-icon-picker",
+      "part": "document-page",
+      "hooks": [
+        "cm-fub-icon-popover",
+        "cm-fub-icon-picker",
+        "cm-fub-icon-tabs",
+        "cm-fub-icon-tablist",
+        "cm-fub-icon-tabs-gap",
+        "cm-fub-icon-remove",
+        "cm-fub-icon-search",
+        "cm-fub-icon-grid",
+        "cm-fub-icon-empty"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "selected",
+        "focused",
+        "disabled"
       ]
     },
     {
@@ -13694,10 +13734,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2573,
+    "hooks": 2582,
     "state_names": 7,
-    "assigned_states": 1239,
-    "components": 369,
+    "assigned_states": 1244,
+    "components": 370,
     "preference_tokens": 196
   }
 }
