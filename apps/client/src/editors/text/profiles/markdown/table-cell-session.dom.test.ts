@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorView } from "@codemirror/view";
 import { DocumentSessionCollection, DRAFT_MS, type DocumentSessionApi } from "../../../../state/document-session";
 import type { DocumentSource } from "../../../../host/contract";
+import { blockSelection } from "./blocks/selection";
 import { mountMarkdownSurface, type MarkdownSurface } from "./surface";
 
 const NOTE = "Paragrafo.\n\n| A | B |\n| --- | --- |\n|  |  |\n";
@@ -300,5 +301,24 @@ describe("la cella della griglia e la sessione del documento", () => {
         expect(sessions.text(ID)).toBe(FULL);
       });
     }
+  });
+});
+
+describe("Esc sulla tabella, poi Invio (gesti-editor T-62)", () => {
+  it("Esc sceglie la tabella come blocco e Invio vi rientra, senza cambiare il testo", async () => {
+    const { sessions, ed, view, grid } = await setup();
+    grid.focus();
+    press(grid, "ArrowDown");
+    press(grid, "Escape");
+    // La tabella è il blocco scelto: la selezione sotto la copre tutta.
+    expect(view.state.field(blockSelection)).not.toBeNull();
+    const { main } = view.state.selection;
+    expect(view.state.sliceDoc(main.from, main.to)).toBe("| A | B |\n| --- | --- |\n|  |  |");
+    press(view.contentDOM, "Enter");
+    expect(view.state.field(blockSelection)).toBeNull();
+    expect(grid.contains(document.activeElement)).toBe(true);
+    expect(ed.buffer.getDoc()).toBe(NOTE);
+    expect(sessions.text(ID)).toBe(NOTE);
+    expect(sessions.get(ID)!.dirty).toBe(false);
   });
 });

@@ -3,7 +3,7 @@
 Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'area Base, tabelle, fogli e diagramma. Si misura il comportamento, non i valori. Non corregge niente: le correzioni le fanno altri task, partendo da questo elenco.
 
 > **Per chi:** chi corregge l'editor e chi decide quali differenze chiudere.
-> **Risultato:** dopo le correzioni del 2026-11-28, su 165 gesti 111 sono uguali, 39 diversi, 7 mancano nell'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 165 gesti 118 sono uguali, 32 diversi, 6 mancano nell'app, 8 non si possono provare sul banco e 1 è diverso per scelta (tenuto). Nessuno è fuori dal lavoro.
 
 **Data:** 2026-11-21.
 **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, ultimo commit del file `fe8548e36` (ramo a `c8b643653`).
@@ -19,6 +19,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 - **Conti:** 105 uguali, 44 diversi, 8 mancano nell'app, 8 non provabili sul banco. Il 21/11 erano 67, 29, 11 e 28, più 30 non provati.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): il clic sul disegno sceglie il blocco del diagramma e le battute non scrivono su un blocco scelto (164, 165); il valore scritto nel foglio della scheda resta, perché il finto del banco ora tiene le celle (103, 107). Dopo: 109 uguali e 40 diversi.
 - **Correzioni del 2026-11-28, maniglia di riempimento** (ramo `fix/editor-anim-tabelle`): la maniglia tirata riempie e il doppio clic riempie fino all'ultima riga (79, 80). Dopo: 111 uguali, 39 diversi, 7 mancano.
+- **Correzioni del 2026-11-28, gesti della tabella** (ramo `fix/editor-tabelle-gesti`): Ctrl+Maiusc+= inserisce sotto (59), la barra ha Riga, Ordina e In foglio (85–87), la prima copia avvisa (66, 76), il clic fuori torna alla cella attiva (90), Esc e Invio scelgono il blocco senza aggiungere righe (92); l'Incolla vero resta, per scelta (68, «tenuto»). Dopo: 118 uguali, 32 diversi, 6 mancano, 1 tenuto.
 - **Cambiati dal 21/11:** 59 esiti.
   - Le 30 righe non provate hanno ora un esito. Il pieno schermo del diagramma (159–163) si apre da «Ingrandisci»; rotella, trascinamento, sfondo e × sono decisi dal codice.
   - Il foglio nella scheda (93–113, 116): 15 uguali e 8 diversi. Il valore scritto in una cella e Invio non restano nel banco (righe 103 e 107): da verificare nell'app vera.
@@ -109,9 +110,9 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 63 | Esc con più celle selezionate | tasti | 3698 | torna a una cella | uguale | [T-33] il passo intermedio non si legge dal confronto prima e dopo. Dal codice: uguale il 21/11, non rifatto |
 | 64 | Maiusc+F10 (menu della tabella) | tasto → tasto | 3697 | apre il menu | uguale | [T-34]. Dal codice: uguale il 21/11, non rifatto |
 | 65 | Tasto destro su una cella | `contextmenu` → idem | 3653, 3626 | apre il menu e sposta la selezione | uguale | [T-35]. Dal codice: uguale il 21/11, non rifatto |
-| 66 | Menu: Copia | voce del menu → `button.kit-row` | 3629 | copia «Latte», senza avviso | diverso | [T-36] Il prototipo copia e avvisa la prima volta |
+| 66 | Menu: Copia | voce del menu → `button.kit-row` | 3629 | copia «Latte» e, la prima volta nella sessione, avvisa dove si incolla | uguale | [T-36] Corretto il 28/11 (`tellCopyOnce` in `tabella/clipboard.ts`): l'avviso dice quante celle e dove si incollano, una volta sola |
 | 67 | Menu: Taglia | voce del menu → `button.kit-row` | 3629 | taglia e avvisa «Celle tagliate: incollale…»; il testo resta fino all'incolla | uguale | [T-37] Come il taglia del prototipo |
-| 68 | Menu: Incolla | voce del menu → `button.kit-row` | 3629 | incolla davvero il testo degli appunti («Uova») | diverso | [T-38] Il prototipo dà solo un avviso |
+| 68 | Menu: Incolla | voce del menu → `button.kit-row` | 3629 | incolla davvero il testo degli appunti («Uova») | tenuto | [T-38] Il prototipo dà solo un avviso. L'app tiene l'incolla vero, deciso il 28/11: una voce che incolla è ciò che la persona si aspetta |
 | 69 | Menu: Inserisci, Riga sotto | voci del menu | 3630 | riga sotto la riga scelta | uguale | [T-39]. Dal codice: uguale il 21/11, non rifatto |
 | 70 | Menu: Sposta, Riga giù | voci del menu | 3631 | sposta la riga giù | uguale | [T-40] nel banco dalla riga 1: «Riga in giù» non c'è sull'ultima riga. Dal codice: uguale il 21/11, non rifatto |
 | 71 | Menu: Ordina, Dalla A alla Z | voci del menu | 3632 | ordina la colonna: Burro, Latte, Pane | uguale | [T-41] |
@@ -119,7 +120,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 73 | Menu: Scrivi qui la somma | voce del menu | 3634 | nel menu non c'è | manca nell'app | [T-43] la somma si fa con Alt+= (riga 58); il menu dell'app ha «Grafico da questa tabella» |
 | 74 | Menu: Trasforma in foglio | voce del menu → `button.kit-row` | 3634, 3625 | prova a crearlo: «host fake: il comando non c'è» | non provabile sul banco | [T-44] il banco finge l'host |
 | 75 | Menu: Elimina la riga | voce del menu | 3635 | elimina la riga; la cella attiva resta nella stessa posizione | uguale | [T-45] Il 21/11 diverso: ora la cella attiva è quella sotto, come nel prototipo |
-| 76 | Ctrl+C (copia) | tasti | 3662–3663 | copia e avvisa la prima volta | diverso | [T-46] nel banco l'app copia senza avviso |
+| 76 | Ctrl+C (copia) | tasti | 3662–3663 | copia e avvisa la prima volta | uguale | [T-46] Corretto il 28/11: lo stesso avviso della riga 66, anche nelle celle scelte dell'editor ricco |
 | 77 | Ctrl+X (taglia) | tasti | 3663 | taglia e avvisa | uguale | [T-47] il segno tratteggiato non è nel confronto. Dal codice: uguale il 21/11, non rifatto |
 | 78 | Incollare testo a tabulazioni | evento incolla simulato (non Ctrl+V) | 3664–3671 | incolla il blocco nelle celle | uguale | [T-48]. Dal codice: uguale il 21/11, non rifatto |
 | 79 | Trascinare la maniglia per riempire | `.tg-fill` → `.tb-fill` | 3640, 3647–3651 | riempie in giù (corretto il 2026-11-28: la griglia non taglia più la maniglia, che stava sotto la barra «Aggiungi una colonna») | uguale | [T-49] |
@@ -133,9 +134,9 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 87 | Barra di formato: In foglio | `#tb-xlsx` → pulsante «In foglio» del gruppo Tabella | 3723, 3625 | trasforma la tabella in foglio | uguale | [T-57] Corretto il 28/11: pulsante con l'icona `i-base`; la superficie ora dichiara l'azione `markdown.table.sheet`. Nel banco l'ospite finto non ha il comando, e lo dice |
 | 88 | Scrivere una formula «=1+1» | digitare e Invio | 3601 | scrive il testo e avvisa che resta testo | uguale | [T-58] l'azione «In foglio» del messaggio non è nel confronto. Dal codice: uguale il 21/11, non rifatto |
 | 89 | Più numeri selezionati: la banda | trascinamento | 3584, 3707 | Somma, Media, Conteggio | uguale | [T-59]. Dal codice: uguale il 21/11, non rifatto |
-| 90 | Clic fuori dalla tabella | `focusout` → `onBlur` | 3702, 3722 | la cella resta attiva; il fuoco va alla pagina | diverso | [T-60] |
+| 90 | Clic fuori dalla tabella | `focusout` → `onBlur` | 3702, 3722 | la selezione torna alla cella attiva, il taglio si toglie; il fuoco va alla pagina | uguale | [T-60] Corretto il 28/11 (`TableFrame.#blurred`): come `GT.clear()`. Verso il menu, la barra di formato o un dialogo la selezione resta, perché il gesto torna alla tabella |
 | 91 | Freccia su due volte | tasto → tasto | 3678 | esce al testo sopra | uguale | [T-61]. Dal codice: uguale il 21/11, non rifatto |
-| 92 | Esc sulla tabella, poi Invio | tasto Esc → blocco | 3698, 4418 | Esc e Invio aggiungono una riga vuota dopo la tabella | diverso | [T-62] Il prototipo sceglie il blocco |
+| 92 | Esc sulla tabella, poi Invio | tasto Esc → blocco | 3698, 4418 | Esc sceglie la tabella come blocco, Invio rientra nella griglia; il testo non cambia | uguale | [T-62] Corretto il 28/11 (`table-widget.ts`): senza i Blocchi accesi Esc torna al testo dopo la tabella, come prima. Test in `table-cell-session.dom.test.ts` |
 | 93 | Clic su una cella del foglio | `#sh-grid td` → `.grid-cell` | 3498–3499 | sceglie la cella (1,1 «800») | uguale | [F-01] La barra di formato non è accesa in questa scena; la cella si punta in frazioni della griglia, le celle del DOM hanno dimensione zero |
 | 94 | Trascinare sulle celle del foglio | trascinamento → idem | 3498–3499 | sceglie un intervallo (10 celle) | uguale | [F-02] |
 | 95 | Maiusc+clic nel foglio | `td` → `.grid-cell` | 3498 | estende la selezione (8 celle) | uguale | [F-03] |

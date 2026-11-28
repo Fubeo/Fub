@@ -124,9 +124,17 @@ celle il puntatore resta la freccia.
 - Dove si scrive col dito, col cursore in una tabella la barra di
   formattazione apre in testa Tab, Invio e «+ riga»: i primi due arrivano
   alla tabella come i tasti veri, il terzo aggiunge una riga sotto.
-- Freccia su dalla prima riga, freccia giù dall'ultima ed Escape tornano al
-  testo; freccia giù dalla riga sopra la tabella, e su da quella sotto, vi
-  entrano. Mod+Z e Mod+Y annullano e ripetono come nel resto della nota.
+- Freccia su dalla prima riga e freccia giù dall'ultima tornano al testo;
+  freccia giù dalla riga sopra la tabella, e su da quella sotto, vi entrano.
+  Escape sceglie la tabella come blocco, se i Blocchi sono accesi, e Invio
+  sul blocco scelto rientra nella griglia, senza cambiare il testo; con i
+  Blocchi spenti Escape torna al testo dopo la tabella.
+- Il fuoco che esce verso il testo o la pagina toglie il segno del taglio e
+  gli intervalli aggiunti, e la selezione torna alla cella attiva; verso il
+  menu, la barra di formato o un dialogo resta com'era.
+- La prima copia della sessione (menu, Mod+C) avvisa una volta quante celle
+  ha copiato e che si incollano in un foglio di calcolo, in Word o in
+  un'altra tabella. Mod+Z e Mod+Y annullano e ripetono come nel resto della nota.
 - Alt+Invio in una cella aperta conferma e scende come Invio: la cella delle
   tabelle Markdown è su una riga sola.
 
@@ -223,7 +231,8 @@ Sulle celle scelte Canc svuota tutti gli intervalli, copia passa TSV e una
 tabella HTML (con più intervalli rifiuta, e lo dice, come i fogli), e
 «Unisci celle» unisce una riga. Taglia segna le celle come nel
 modo foglio, dentro la loro tabella, e l'incolla le sposta in un passo solo;
-Escape toglie prima il segno, poi gli intervalli aggiunti, poi le celle. Ogni
+Escape toglie prima il segno, poi gli intervalli aggiunti, poi le celle. La
+prima copia della sessione lo dice con lo stesso avviso della griglia. Ogni
 gesto è un passo d'annullamento, e le celle restano scelte.
 
 Nessuna modifica toglie una cella da una riga. Una selezione di testo che va

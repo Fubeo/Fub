@@ -590,6 +590,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "table.grid.label": "Table: arrows to move, Enter to write in a cell",
 "table.grid.cell": "Cell {cell}",
 "table.menu.cut": "Cut",
+"table.copy.told.one": "Copied 1 cell, as tab-separated text and as a table: paste it into Excel, Sheets, Word, or another table.",
+"table.copy.told.other": "Copied {count} cells, as tab-separated text and as a table: paste them into Excel, Sheets, Word, or another table.",
 "table.cut.marked": "Cells cut: paste them in this table to move them. Pasted elsewhere, they are copied and stay where they are.",
 "table.completion.told": "Completes with the values already in the column: Enter or Tab accepts, typing on ignores it, Delete removes it.",
 "table.sum.value": "Wrote the sum of the cells above, as a value: it doesn't update by itself. For figures that update there's the spreadsheet.",

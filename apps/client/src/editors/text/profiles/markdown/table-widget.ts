@@ -31,6 +31,9 @@ import {
   type ParsedTable,
   type TableData,
 } from "./table-model";
+import { blockSelection, runOfSelection, selectBlocks, setBlockSelection } from "./blocks/selection";
+import { innermostAt } from "./blocks/model";
+import { modelOf } from "./blocks/transform";
 import { generatedChartAfter, tableChart } from "./table-chart";
 import { proposesSheet, sheetCells, type TableSheetPort } from "./table-sheet";
 import { slideBelow } from "./slide-below";
@@ -383,13 +386,27 @@ class TableController {
   }
 
   /// Rimette il cursore nel testo prima o dopo la tabella. Una tabella in
-  /// cima o in fondo al documento guadagna una riga su cui scrivere.
-  #leave(where: "before" | "after"): void {
+  /// cima o in fondo al documento guadagna una riga su cui scrivere. Esc
+  /// (`block`) coi Blocchi lascia la tabella scelta come blocco, come il
+  /// prototipo (4398): Invio vi rientra (`enterChosenGrid`) e non scrive una
+  /// riga; senza i Blocchi va dopo.
+  #leave(where: "before" | "after" | "block"): void {
     const view = this.#view;
     const located = this.locate();
     if (!located) {
       view.focus();
       return;
+    }
+    if (where === "block") {
+      const blocks = view.state.field(blockSelection, false) === undefined ? null : modelOf(view.state);
+      const index = blocks ? innermostAt(blocks, located.from) : -1;
+      if (blocks && index >= 0 && blocks[index]!.kind === "table") {
+        // Il fuoco prima della scelta: prenderlo dopo rileggerebbe la selezione.
+        view.focus();
+        view.dispatch({ ...selectBlocks(view.state, blocks, index, index), userEvent: "select" });
+        return;
+      }
+      where = "after";
     }
     const doc = view.state.doc;
     const writable = !view.state.readOnly;
@@ -630,6 +647,23 @@ function enterSelectedGrid(view: EditorView): boolean {
   return false;
 }
 
+/// Invio sulla tabella scelta come blocco vi rientra, sulla cella di prima
+/// (il prototipo, 4418: `GT.focus()`), invece di tornare al testo in fondo al
+/// blocco: la tabella non ha testo dove scrivere.
+function enterChosenGrid(view: EditorView): boolean {
+  const value = view.state.field(blockSelection, false);
+  if (!value) return false;
+  const blocks = modelOf(view.state);
+  const run = runOfSelection(blocks, value);
+  if (!run || run.first !== run.last || blocks[run.first]!.kind !== "table") return false;
+  const from = blocks[run.first]!.from;
+  const controller = mounted(view).find((each) => each.locate()?.from === from);
+  if (!controller) return false;
+  view.dispatch({ effects: setBlockSelection.of(null) });
+  controller.grid.focus();
+  return true;
+}
+
 /// La parte della Live che conosce le griglie: la tastiera per entrarci, la
 /// griglia attiva che si spegne quando il fuoco torna al testo, e la
 /// selezione portata in una tabella da fuori che vi entra sulla cella giusta.
@@ -662,5 +696,7 @@ export function tableGrids(callbacks: TableWidgetCallbacks): Extension {
       { key: "ArrowDown", run: (view) => enter(view, 1) },
       { key: "ArrowUp", run: (view) => enter(view, -1) },
     ])),
+    // Sopra l'Invio della selezione dei blocchi, che torna al testo.
+    Prec.highest(keymap.of([{ key: "Enter", run: enterChosenGrid }])),
   ];
 }

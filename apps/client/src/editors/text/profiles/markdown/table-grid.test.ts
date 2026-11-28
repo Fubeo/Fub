@@ -166,14 +166,14 @@ describe("la griglia", () => {
     expect(writes[0]!.rows[1]).toEqual(["", ""]);
   });
 
-  it("dai bordi e con Escape si torna al testo", () => {
+  it("dai bordi si torna al testo, e Escape lascia la tabella scelta come blocco", () => {
     const { grid, root, left } = mount(ROWS);
     grid.focus("first");
     key(root, "ArrowUp");
     grid.focus("last");
     key(root, "ArrowDown");
     key(root, "Escape");
-    expect(left).toEqual(["before", "after", "after"]);
+    expect(left).toEqual(["before", "after", "block"]);
   });
 
   it("Mod+Z chiede l'annulla all'editor", () => {

@@ -600,6 +600,8 @@ export const IT_TELEFONO = {
 "table.grid.label": "Tabella: frecce per muoversi, Invio per scrivere in una cella",
 "table.grid.cell": "Cella {cell}",
 "table.menu.cut": "Taglia",
+"table.copy.told.one": "Copiata 1 cella, come testo a tabulazioni e come tabella: si incolla in Excel, in Fogli, in Word, o in un'altra tabella.",
+"table.copy.told.other": "Copiate {count} celle, come testo a tabulazioni e come tabella: si incollano in Excel, in Fogli, in Word, o in un'altra tabella.",
 "table.cut.marked": "Celle tagliate: incollale in questa tabella per spostarle. Incollate altrove, si copiano e restano dove sono.",
 "table.completion.told": "Completa coi valori già scritti nella colonna: Invio o Tab accetta, continuare a scrivere lo ignora, Canc lo toglie.",
 "table.sum.value": "Scritta la somma delle celle sopra, come valore: non si aggiorna da sola. Per i conti che si aggiornano c'è il foglio.",

@@ -39,13 +39,16 @@
 import { resolvedLanguage, t, type Key } from "../../i18n/strings";
 import { iconButton, labelButton } from "../../kit";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import type { TableAlign, TableBlock, TableCaps, TableClipboard, TableEdit, TableMenuEntry, TableSize } from "../adapter";
-import { clipboardData, clipboardRows, cutMoves, cutTarget, pasteTargets, tellCutOnce, type CutMark } from "../clipboard";
+import type { TableAlign, TableCaps, TableClipboard, TableEdit, TableMenuEntry, TableSize } from "../adapter";
+import { clipboardData, clipboardRows, cutMoves, cutTarget, pasteTargets, tellCopyOnce, tellCutOnce, type CutMark } from "../clipboard";
 import { structureEdit, TABLE_ALIGNS, TABLE_COMMANDS, tableCommand, type TableCommandContext, type TableTarget } from "../commands";
 import { columnCompletion, type ColumnCompletion } from "../completion";
 import { editingIntent, sheetIntent, type TableFormat } from "../keys";
 import { boundedShape, dataEdge, isMultiCell, nextInRange, type Cell, type Move, type Range, type Shape } from "../navigation";
 import { cellNear } from "./near";
+import { blank, columnName, inside, one, overlay } from "./pieces";
+
+export { columnName };
 import { fillCopy, fillRange, fillToEndRange, rangeBetween, wholeRange, withRange } from "../selection";
 import { fillSeries, todayText } from "../series";
 import { sumAbove } from "../sum";
@@ -76,8 +79,9 @@ export interface TableFrameHost {
   draft?(edit: TableEdit): boolean;
   undo(): void;
   redo(): void;
-  /// Esce dalla tabella, prima o dopo.
-  leave(where: "before" | "after"): void;
+  /// Esce dalla tabella, prima o dopo; `block` (Esc) la lascia scelta come
+  /// blocco dove l'ospite lo sa fare, altrimenti dopo.
+  leave(where: "before" | "after" | "block"): void;
   /// Un clic con Ctrl su un link o un tag in una cella: `true` se l'ha seguito.
   activate?(event: MouseEvent): boolean;
   /// Un'enfasi sulle celle scelte; `false` se il formato non l'ha.
@@ -137,6 +141,9 @@ const PROPOSAL = "is-proposal";
 /// I tasti che da soli non scrivono e non spostano il cursore: tenerli non
 /// toglie il colore della proposta.
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
+
+/// Dove il fuoco va senza lasciare la tabella: il suo menu, la barra, un dialogo.
+const KEEPS_SELECTION = '[role="menu"], [role="dialog"], [role="toolbar"], [role="listbox"]';
 
 /// Gli avvisi che la Tabella dà una volta sola in una sessione: il primo
 /// completamento, la prima somma scritta come valore, il primo «=».
@@ -254,7 +261,7 @@ export class TableFrame {
       this.#host.focused?.();
       this.#placeOverlays();
     });
-    this.#life.listen(this.#grid, "focusout", () => queueMicrotask(() => this.#placeOverlays()));
+    this.#life.listen(this.#grid, "focusout", () => queueMicrotask(() => this.#blurred()));
     // La griglia scorsa di lato lo dice con `data-scrolled`: la pelle della
     // Live dà il fondo del foglio ai numeri delle righe fermi a sinistra solo
     // allora, quando le celle ci passano sotto. A inizio corsa sotto non c'è
@@ -892,7 +899,24 @@ export class TableFrame {
       this.#select(this.active, false);
       return;
     }
-    this.#host.leave("after");
+    this.#host.leave("block");
+  }
+
+  /// Il fuoco uscito verso il testo o la pagina chiude il taglio e gli altri
+  /// intervalli, e la selezione torna alla cella attiva (`onBlur` del
+  /// prototipo, 3702). Verso un menu, una barra, un dialogo o un'altra
+  /// finestra resta tutto: il gesto torna qui.
+  #blurred(): void {
+    const doc = this.#grid.ownerDocument;
+    const there = doc.activeElement;
+    if (!this.hasFocus() && this.#grid.isConnected && doc.hasFocus() && !there?.closest(KEEPS_SELECTION)) {
+      this.#cut = null;
+      this.#adding = false;
+      this.#others = [];
+      this.#anchor = this.#focus = this.active;
+      this.#active = null;
+      this.#paintSelection();
+    } else this.#placeOverlays();
   }
 
   /// Canc: svuota ogni intervallo scelto, in un passo solo.
@@ -1644,11 +1668,7 @@ export class TableFrame {
     const data = this.#clipboard(this.range);
     event.clipboardData.setData("text/plain", data.text);
     event.clipboardData.setData("text/html", data.html);
-    if (cut && !this.#host.readOnly()) this.#markCut(this.range, data.text);
-    else if (this.#cut) {
-      this.#cut = null;
-      this.#paintSelection();
-    }
+    this.#copied(this.range, data.text, cut);
   }
 
   /// Copia e taglio dal menu: gli appunti rispondono dopo, e intanto la
@@ -1664,15 +1684,20 @@ export class TableFrame {
       return;
     }
     if (this.#life.closed) return;
-    if (!cut || this.#host.readOnly()) {
-      if (this.#cut) {
-        this.#cut = null;
-        this.#paintSelection();
-      }
-      return;
+    if (cut && !this.#host.readOnly() && this.#clipboard(range).text !== data.text) return;
+    this.#copied(range, data.text, cut);
+  }
+
+  /// Gli appunti hanno le celle: il taglio le segna; la copia toglie un segno
+  /// vecchio e, la prima volta della sessione, dice dove si incollano.
+  #copied(range: Range, text: string, cut: boolean): void {
+    if (cut && !this.#host.readOnly()) return this.#markCut(range, text);
+    if (this.#cut) {
+      this.#cut = null;
+      this.#paintSelection();
     }
-    if (this.#clipboard(range).text !== data.text) return;
-    this.#markCut(range, data.text);
+    const told = this.#host.notice ? tellCopyOnce(range) : null;
+    if (told) this.#host.notice!(told);
   }
 
   #paste(event: ClipboardEvent): void {
@@ -1719,40 +1744,4 @@ export class TableFrame {
       { anchor: { row: destination.r0, column: destination.c0 }, focus: { row: destination.r1, column: destination.c1 } },
     );
   }
-}
-
-const one = (row: number, column: number): TableTarget => ({ anchor: { row, column }, focus: { row, column } });
-
-/// Un blocco di celle vuote grande come `range`.
-function blank(range: Range): TableBlock {
-  return {
-    row: range.r0,
-    column: range.c0,
-    rows: Array.from({ length: range.r1 - range.r0 + 1 }, () => Array.from({ length: range.c1 - range.c0 + 1 }, () => "")),
-  };
-}
-
-/// Un riquadro sopra le celle, nascosto finché non lo si posa.
-function overlay(className: string): HTMLElement {
-  const element = document.createElement("div");
-  element.className = className;
-  element.setAttribute("aria-hidden", "true");
-  element.hidden = true;
-  return element;
-}
-
-function inside(range: Range, row: number, column: number): boolean {
-  return row >= range.r0 && row <= range.r1 && column >= range.c0 && column <= range.c1;
-}
-
-/// Il nome di una colonna come nei fogli di calcolo: A … Z, AA, AB, …
-export function columnName(index: number): string {
-  let name = "";
-  let n = index + 1;
-  while (n > 0) {
-    const rest = (n - 1) % 26;
-    name = String.fromCharCode(65 + rest) + name;
-    n = Math.floor((n - 1) / 26);
-  }
-  return name;
 }

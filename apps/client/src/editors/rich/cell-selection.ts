@@ -33,7 +33,7 @@ import { Fragment, type Node as PmNode, type ResolvedPos } from "prosemirror-mod
 import { EditorState, Plugin, PluginKey, TextSelection, type Command, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import type { TableCaps } from "../../tabella/adapter";
-import { clipboardData, cutMoves, cutTarget, tellCutOnce, type CutMark } from "../../tabella/clipboard";
+import { clipboardData, cutMoves, cutTarget, tellCopyOnce, tellCutOnce, type CutMark } from "../../tabella/clipboard";
 import { structureEdit } from "../../tabella/commands";
 import { documentIntent } from "../../tabella/keys";
 import { boundedShape, isMultiCell, nextInRange, type Cell, type Move, type Range } from "../../tabella/navigation";
@@ -582,6 +582,8 @@ function copyCells(view: EditorView, event: ClipboardEvent, cut: boolean): boole
   const mark = cut && view.editable ? { range: selected.range, text: data.text, tablePos: selected.tablePos } : null;
   view.dispatch(view.state.tr.setMeta(cellKey, { ...plugin, cut: mark } satisfies CellState));
   if (mark && tellCutOnce()) notify(t("table.cut.marked"), "info");
+  const told = mark ? null : tellCopyOnce(selected.range);
+  if (told) notify(told, "info");
   return true;
 }
 
