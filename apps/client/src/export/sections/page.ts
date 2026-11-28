@@ -46,7 +46,7 @@ export const WATERMARK_MAX = 18;
 
 /// Ciò che la sezione mette sui fogli oltre alle fasce (`pages.ts`).
 export function pageMarksOf(profile: ExportProfile): PageMarks {
-  return { mirror: profile.pagina.specchio, watermark: profile.pagina.filigrana.slice(0, WATERMARK_MAX) };
+  return { mirror: profile.pagina.specchio, watermark: profile.pagina.filigrana.slice(0, WATERMARK_MAX), range: profile.uscita.pagine };
 }
 
 /// La pagina con un campo cambiato, e i margini tenuti dentro il foglio

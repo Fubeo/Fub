@@ -84,8 +84,11 @@ testo scelto), Seleziona tutto e le voci in più dell'editor. «Cerca
 nel documento» c'è dove l'editor ha la sua barra di ricerca: note, documenti
 di Word, codice; non su PDF, immagini, fogli e lavagne.
 
-Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello. Una
-voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
+Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
+L'eccezione è il menu ⋯ di una nota, che ne tiene fino a quattordici in due
+gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato: le
+caselle e le scelte della scrittura stanno insieme e si cambiano senza
+chiudere il menu. Una voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
 perché. Le parole sono quelle del lessico dei menu (`i18n/lexicon.ts`): «Togli
 il link», «Apri con un'altra app», «Mostra nell'esploratore», «Incolla senza
 formattazione».
@@ -354,7 +357,7 @@ griglia delle tabelle in Scrittura ha il suo
 - `apps/client/src/panels/editor-menu.ts`: il compositore e l'apertura;
 - `apps/client/src/panels/explorer.ts`, `explorer-selection.ts` e
   `document.ts`: i menu dell'albero, della scelta, delle schede e del
-  riquadro;
+  riquadro; `panels/pane-menu.ts` le voci del menu ⋯ di una nota;
 - `apps/client/src/ui/menu.ts`: il menu, il fuoco, la tastiera e il moto;
   `apps/client/src/theme/scrittoio/skin/menus.css` il suo aspetto;
 - `apps/client/src/editors/text/profiles/markdown/surface.ts` e `menu.ts`: le

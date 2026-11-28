@@ -55,8 +55,10 @@ describe("il costrutto delle icone", () => {
     // dieci figure del tipo di una proprietà della testata (testo, numero,
     // selezione, stato, data, casella, persone, indirizzo, etichette,
     // elenco) e i cursori del piede dei loro editor; infine i tre segni di
-    // «Copia come» della formula (LaTeX, immagine, equazione).
-    expect(names).toHaveLength(81);
+    // «Copia come» della formula (LaTeX, immagine, equazione); poi le sette
+    // del menu ⋯ della nota (link, cursori, larghezza della pagina, carattere,
+    // bersaglio, sveglia, apri fuori).
+    expect(names).toHaveLength(88);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {

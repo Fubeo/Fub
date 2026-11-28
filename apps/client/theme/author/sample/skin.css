@@ -11355,7 +11355,8 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--text);
   font-size: 13.5px;
   cursor: pointer;
-  transition: background var(--duration-state), transform var(--duration-state);
+  /* Come `.mx-s` del prototipo (riga 999): 100 ms, non i 90 di `--duration-state`. */
+  transition: background 0.1s, transform 0.1s;
 }
 /* Il velo del passaggio solo dove c'è un puntatore: al tocco (T66) resterebbe
    acceso sull'ultimo pezzo toccato. Così per ogni pulsante del riquadro. */
@@ -11408,7 +11409,8 @@ button.cm-fub-page-icon:focus-visible {
   width: 14px;
   height: 14px;
   transform: rotate(180deg);
-  transition: transform var(--duration-fast);
+  /* Come `.mx-all .i` del prototipo (riga 1003): 150 ms. */
+  transition: transform 0.15s;
 }
 .cm-fub-mx-all[aria-expanded="true"] .cm-fub-mx-all-icon {
   transform: none;
@@ -30119,6 +30121,84 @@ h6.ui-heading {
 :is(.export-measure, .export-page) .print-page .markdown-rendered td:not(:where(.base-surface *)) {
   height: auto;
   padding: 0.4em 0.7em;
+}
+
+/* ── skin/export-moto.css ───────────────────────────────────────────────── */
+
+/* Il moto dello spazio «Esporta in PDF», come nel prototipo. Un pezzo a sé
+   perché `export.css` è al suo tetto di righe.
+
+   Il foglio e la pagina cambiano colore piano quando cambia il tema o la
+   luce (il prototipo `.px-pg *, .px-slot`, riga 1066); i disegni dei
+   diagrammi no, come `.pdg .dg-svg *` (riga 1113). Il foglio fuori dalle
+   pagine da esportare si spegne (`.px-slot.out`, riga 1060). La sezione si
+   apre scendendo (`.px-sb`, riga 1152), la tavolozza dei colori pure
+   (`.px-pal`, riga 1178), e quella chiamata da una pagina lampeggia
+   (`.px-sec.flash`, riga 1148: il velo dell'accento è `--acc-soft`, al 10%
+   nella luce chiara e al 13% nella scura). */
+.export-slot,
+.export-page * {
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, fill 0.2s, stroke 0.2s;
+}
+.export-page svg * {
+  transition: none;
+}
+.export-slot.is-out {
+  opacity: 0.32;
+}
+.export-section-body {
+  animation: export-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.export-palette {
+  animation: export-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes export-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.export-section.is-flash {
+  animation: export-flash 0.9s;
+}
+:root[data-theme="dark"] .export-section.is-flash {
+  animation-name: export-flash-scuro;
+}
+@keyframes export-flash {
+  0%,
+  35% {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+@keyframes export-flash-scuro {
+  0%,
+  35% {
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-slot,
+  .export-page * {
+    transition: none;
+  }
+  .export-section-body,
+  .export-palette,
+  .export-section.is-flash {
+    animation: none;
+  }
+}
+:root[data-motion="reduced"] :is(.export-slot, .export-page *) {
+  transition: none;
+}
+:root[data-motion="reduced"] :is(.export-section-body, .export-palette, .export-section.is-flash) {
+  animation: none;
 }
 
 /* ── skin/draw-dialogs.css ──────────────────────────────────────────────── */

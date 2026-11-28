@@ -48,7 +48,7 @@ describe("le dieci sezioni del pannello", () => {
     expect(said.testata).toBe("Vuoti");
     expect(said.fronte).toBe("Frontespizio e indice");
     expect(said.interruzioni).toBe("A ogni Titolo 2");
-    expect(said.uscita).toBe("Pagine 1-3 · PDF/A");
+    expect(said.uscita).toBe("pp. 1-3 · PDF/A");
     expect(summaries({ ...base, inchiostro: { bianco_e_nero: true, risparmio: false } }).colori).toBe("Bianco e nero");
   });
 

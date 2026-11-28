@@ -18,7 +18,8 @@ voci sono parenti, «Sposta nel cestino» in rosso per ultimo.
 | Titolo e spazio vuoto | Nuova nota, Nuovo ▸ (l'elenco del «+»), Ordina ▸, Comprimi tutto, Importa ▸ |
 | Scelta multipla | Sposta in…, In una cartella nuova…, Copia i link, Esporta in PDF…, Sposta nel cestino |
 | Scheda | Chiudi, Chiudi le altre, Chiudi anche ▸ (a destra, non appuntate, tutte), Appuntata, Dividi a destra, Apri in una nuova finestra, Pila ▸, Copia il percorso, Mostra nell'esploratore |
-| Riquadro (⋯) | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
+| Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸, Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Questa pagina: Copia il link alla nota, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio, Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
+| Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
 
 ## Il menu «Nuovo»
 

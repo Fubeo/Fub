@@ -31,6 +31,7 @@ import { NOTE_OFFSET_MM } from "./content/comments";
 import { printBlocks } from "./paginate/measure";
 import type { Placement } from "./paginate/model";
 import { frameOf, type PrintLayout, type SlicedResult, type VisiblePages } from "./paginate/slices";
+import { pageRangeOf } from "./page-range";
 import { MM } from "./profile";
 import type { Sheet } from "./paginate/toc";
 import type { ExportView } from "./toolbar";
@@ -76,9 +77,12 @@ export interface PageMarks {
   readonly mirror: boolean;
   /// La filigrana su ogni pagina; vuota, nessuna.
   readonly watermark: string;
+  /// Le pagine da esportare, come le scrive la persona («1-3, 5»): i fogli
+  /// fuori si spengono e non si stampano. Vuoto, tutte.
+  readonly range: string;
 }
 
-const NO_MARKS: PageMarks = { mirror: false, watermark: "" };
+const NO_MARKS: PageMarks = { mirror: false, watermark: "", range: "" };
 
 /// I lati delle guide, coi nomi dei margini del profilo.
 const GUIDES = ["sopra", "destra", "sotto", "sinistra"] as const;
@@ -170,8 +174,13 @@ export class ExportPages {
   /// Lo specchio e la filigrana: si ridisegnano i fogli pieni, senza
   /// rifare l'impaginazione.
   setMarks(marks: PageMarks): void {
-    if (marks.mirror === this.marks.mirror && marks.watermark === this.marks.watermark) return;
-    this.marks = { mirror: marks.mirror, watermark: marks.watermark };
+    const range = marks.range !== this.marks.range;
+    const drawn = marks.mirror !== this.marks.mirror || marks.watermark !== this.marks.watermark;
+    if (!range && !drawn) return;
+    this.marks = { mirror: marks.mirror, watermark: marks.watermark, range: marks.range };
+    // L'intervallo spegne i fogli fuori, senza ridisegnarli (`pxMarkRange`).
+    if (range) for (const [index, slot] of this.slots.entries()) this.markRange(slot, index);
+    if (!drawn) return;
     for (const index of this.filled) this.clear(index);
     this.lastVisible = "";
     this.refresh();
@@ -284,7 +293,9 @@ export class ExportPages {
     if (!drawn) return [];
     const pages: HTMLElement[] = [];
     const count = Math.min(drawn.decor.front + Math.min(drawn.result.ready, drawn.result.pagination.pages.length), drawn.decor.sheets.length);
+    const range = pageRangeOf(this.marks.range);
     for (let index = 0; index < count; index++) {
+      if (range && !range.has(index + 1)) continue;
       const page = this.pageElement(drawn, index, 1, true);
       for (const [name, value] of Object.entries(this.colors)) page.style.setProperty(name, value);
       pages.push(page);
@@ -328,9 +339,16 @@ export class ExportPages {
     slot.className = "export-slot";
     slot.dataset["page"] = String(index);
     this.markPickable(slot, index);
+    this.markRange(slot, index);
     const geometry = this.drawn?.layout.page;
     if (geometry) this.sizeSlot(slot, geometry.width, geometry.height, this.zoomNow);
     return slot;
+  }
+
+  /// Il foglio fuori dalle pagine da esportare si vede spento (`.px-slot.out`).
+  private markRange(slot: HTMLElement, index: number): void {
+    const range = pageRangeOf(this.marks.range);
+    slot.classList.toggle("is-out", range !== null && !range.has(index + 1));
   }
 
   /// Nella vista «tutte» ogni miniatura è un pulsante che porta alla sua

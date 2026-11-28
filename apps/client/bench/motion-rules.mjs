@@ -128,6 +128,18 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "il giorno del calendario sotto una nota trascinata prende il velo d'accento in 120 ms, come `.cal > div` del prototipo (PLAN-ui/editor.html, righe 431 e 437)",
   }),
+  Object.freeze({
+    target: /button\.cm-fub-mx-tile(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "il simbolo della tavolozza delle formule prende il velo in 100 ms al passaggio, come `.mx-s` del prototipo (PLAN-ui/editor.html, riga 999)",
+  }),
+  Object.freeze({
+    target: /div\.export-slot(?:\.[\w-]+)?(?::nth-child\(\d+\))?$|\.export-page(?:\.[\w-]+)?(?::nth-child\(\d+\))? > /,
+    properties: Object.freeze(["background-color", "color", "border-color", "fill", "stroke"]),
+    motivo:
+      "il foglio e la pagina dello spazio «Esporta in PDF» cambiano colore in 200 ms quando cambia un colore della carta o dell'inchiostro, come `.px-pg *, .px-slot` del prototipo (PLAN-ui/editor.html, riga 1066)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di

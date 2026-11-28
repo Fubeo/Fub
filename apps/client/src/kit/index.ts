@@ -53,6 +53,7 @@ export type {
   PopoverAnchor,
   PopoverCloseReason,
   PopoverHandle,
+  PopoverMotion,
   PopoverOptions,
   PopoverPlacement,
   VirtualAnchor,

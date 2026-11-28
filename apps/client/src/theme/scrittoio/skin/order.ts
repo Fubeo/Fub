@@ -54,6 +54,7 @@ export const ORDER = [
   "centres",
   "export",
   "export-pagina",
+  "export-moto",
   "draw-dialogs",
   "settings",
   "welcome",

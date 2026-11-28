@@ -2442,6 +2442,8 @@
     "export-band-pages",
     "export-band-ms",
     "export-band-hint",
+    "is-out",
+    "is-flash",
     "draw-new-overlay",
     "draw-import-overlay",
     "palette-color-row",
@@ -5020,6 +5022,8 @@
     "export-band-pages": "cornice",
     "export-band-ms": "cornice",
     "export-band-hint": "cornice",
+    "is-out": "cornice",
+    "is-flash": "cornice",
     "draw-new-overlay": "cornice",
     "draw-import-overlay": "cornice",
     "palette-color-row": "cornice",
@@ -11765,6 +11769,23 @@
       ]
     },
     {
+      "name": "export-motion",
+      "part": "export-moto",
+      "hooks": [
+        "export-slot",
+        "export-page",
+        "is-out",
+        "export-section-body",
+        "export-palette",
+        "export-section",
+        "is-flash"
+      ],
+      "states": [
+        "rest",
+        "selected"
+      ]
+    },
+    {
       "name": "draw-dialog-base",
       "part": "draw-dialogs",
       "hooks": [
@@ -13721,10 +13742,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2576,
+    "hooks": 2578,
     "state_names": 7,
-    "assigned_states": 1244,
-    "components": 370,
+    "assigned_states": 1246,
+    "components": 371,
     "preference_tokens": 196
   }
 }
