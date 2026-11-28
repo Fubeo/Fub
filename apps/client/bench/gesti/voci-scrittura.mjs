@@ -71,7 +71,10 @@ export const VOCI = [
   slash(19, "compito"),
   slash(20, "elenco puntato"),
   slash(21, "codice", vociDelPannello),
-  slash(22, "formula"),
+  // Il campo del LaTeX sta dentro il testo della nota: «fuoco» dice la nota, e
+  // `leggi` dice se il fuoco è nel campo. L'attesa lascia arrivare il codice
+  // del riquadro, che si carica alla prima formula.
+  { ...slash(22, "formula"), attesa: 1500, leggi: (page) => page.evaluate(() => ({ blocco: Boolean(document.querySelector(".cm-fub-mx-block")), campoAFuoco: document.activeElement?.classList.contains("cm-fub-mx-input") ?? false })) },
   { n: 23, titolo: "«/formula in riga»", partenza: VUOTA, gesto: scrive("/formula in riga"), leggi: vociDelPannello },
   slash(24, "link"),
   { n: 25, titolo: "«/base» (con la Base nel banco)", partenza: { ...VUOTA, query: "base=nota" }, gesto: scrive("/base"), leggi: vociDelPannello },

@@ -2,7 +2,7 @@
 
 Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la prova di ogni gesto nell'app sul banco, prototipo contro app.
 
-> **Risultato:** dopo le correzioni del 2026-11-28, su 150 gesti 74 sono uguali, 67 diversi, 3 mancano nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 150 gesti 84 sono uguali, 44 diversi, 14 tenuti di proposito, 2 mancano nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
 
 ## Ripasso del 2026-11-28
 
@@ -12,6 +12,7 @@ Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la pro
 - **Conti:** 70 uguali, 70 diversi, 4 mancano nell'app, 1 non provabile sul banco, 5 fuori dal lavoro (la banda dei suggerimenti, fuori dal foglio della cornice). Il 21/11 erano 75, 66, 5 e 4.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): Invio dentro un link appena scritto non va mai a capo, e «[[» offre «Crea «Nome»» (91, 92, 94, 95). Dopo: 72 uguali, 69 diversi, 3 mancanti.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-menu`): il pannello del link propone anche «Crea» e Invio scrive la prima nota proposta (83, già uguale); i tipi di riquadro sono i cinque del prototipo, in italiano (136); «Scadenza» apre il calendario (134). Dopo: 74 uguali, 67 diversi, 3 mancanti.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-slash-gesti`): il «/» parte dal gruppo «Testo» (4, 6, 8), dice con un avviso il blocco fatto (10, 11), «/formula» e «Formula in riga» aprono il campo a fuoco (22, 23), «/link» dà prima il link a una nota (24), «/data» scrive «@» (31), le tessere hanno Base e Scheda (32). Quattordici righe diventano «tenuto»: l'app fa la cosa vera o segue il Markdown (14, 16-18, 21, 25-27, 33, 37, 40, 47, 51), e il dollaro apre una formula solo con la sua impostazione (41). Dopo: 84 uguali, 44 diversi, 14 tenuti, 2 mancanti.
 - **Cambiati dal 21/11:** 13 esiti.
   - Ora uguali: Esc seleziona il blocco (149).
   - Ora diversi: Invio alla fine e a metà di un paragrafo (42, 43: si va a capo nello stesso paragrafo, come nella pagina dei blocchi), «[[bib» (91: nessuna proposta e niente «Crea»), la voce «Base» del «/» (25, che ora c'è e crea la Base), i pulsanti della Base, del foglio e della trasclusione (140, 141, 142, che nell'app agiscono davvero).
@@ -30,7 +31,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 
 ## Come leggere la tabella
 
-- Esito: **uguale**; **diverso** (le note dicono in che cosa); **manca nell'app** (il gesto nell'app non c'è); **non provabile sul banco** (con il motivo); **fuori dal lavoro** (fuori dal foglio della cornice: ispettore, barra del titolo, banda, binario, linguette). Le righe del prototipo sono quelle del commit `9a4cf1e94`.
+- Esito: **uguale**; **diverso** (le note dicono in che cosa); **tenuto** (diverso di proposito: l'app fa la cosa vera o segue il Markdown, e la nota dice perché); **manca nell'app** (il gesto nell'app non c'è); **non provabile sul banco** (con il motivo); **fuori dal lavoro** (fuori dal foglio della cornice: ispettore, barra del titolo, banda, binario, linguette). Le righe del prototipo sono quelle del commit `9a4cf1e94`.
 - La colonna «prototipo (riga dello script)» dà la riga di `PLAN-ui/editor.html` del gestore.
 - Due cose non sono differenze di gesto. Le date relative: nel prototipo il giorno corrente è fissato al 9 novembre 2026, nel banco è il giorno della prova (21 novembre 2026 nella prima misura, 28 novembre nel ripasso). Le persone: il vault del banco non ha la cartella Persone, quindi l'app non propone persone.
 - Dove il prototipo sbaglia, l'esito dice «diverso» e la nota dice «difetto del prototipo»: il comportamento è stato osservato nella prova, e il codice non fa quello che la sua banda promette.
@@ -42,54 +43,54 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 1 | «/» in riga vuota apre il menu | menu «/» (`#pop.slash`) → `.slash-panel` | 3187, 3095 | menu con tessere, gruppi e dettaglio | menu con tessere, gruppi e dettaglio | uguale | le voci differiscono, vedi sotto |
 | 2 | «/» dopo uno spazio in una frase | trigger del «/» | 3187 | apre il menu | apre il menu | uguale | - |
 | 3 | «/» attaccato a una parola (`a/`) | trigger del «/» | 3187 | nessun menu | nessun menu | uguale | - |
-| 4 | «/tit» filtra le voci | filtro del menu | 3100-3107 | tre voci: Titolo 1, 2, 3 | Titolo 1-6, Indice, «Cerca «tit» fra tutti i comandi» | diverso | l'app ha anche H4-H6 e l'indice |
+| 4 | «/tit» filtra le voci | filtro del menu | 3100-3107 | tre voci: Titolo 1, 2, 3 | Titolo 1, 2, 3, poi Titolo 4-6, Indice e «Cerca «tit» fra tutti i comandi» | uguale | le voci in più dell'app vengono dopo le tre del prototipo |
 | 5 | Esc chiude il «/» e lascia il testo | tasto Esc | 4391-4400, 3151 | chiude, il «/» resta | chiude, il «/» resta | uguale | - |
-| 6 | Frecce ↓ due volte | tasti freccia | 3145-3146 | evidenzia «Titolo 1» | evidenzia «Titolo 2» | diverso | il prototipo parte dal gruppo «Testo» |
+| 6 | Frecce ↓ due volte | tasti freccia | 3145-3146 | evidenzia «Titolo 1» | evidenzia «Titolo 1» | uguale | si parte dal gruppo «Testo», come nel prototipo |
 | 7 | Frecce ← → fra le tessere | tessere rapide | 3147 | due volte → porta su «Riquadro» | due volte → porta su «Riquadro» | uguale | - |
-| 8 | Tab va al gruppo dopo | tasto Tab | 3148 | va alla prima voce di «Testo» | va alla prima voce «Titolo 1» | diverso | gruppo di partenza diverso |
+| 8 | Tab va al gruppo dopo | tasto Tab | 3148 | va alla prima voce di «Testo» | va alla prima voce di «Testo» («Testo normale») | uguale | - |
 | 9 | Passaggio del mouse su una voce | voci del menu | 3138 | cambia la voce attiva | cambia la voce attiva | uguale | - |
-| 10 | Clic su una voce («Citazione») | voce del menu | 3137, 3123-3135 | citazione e avviso | citazione, nessun avviso | diverso | manca l'avviso |
-| 11 | Invio su «Titolo 2» | voce del menu | 3123-3135 | titolo 2 e avviso «al posto della riga vuota» | «## » senza avviso | diverso | manca l'avviso |
+| 10 | Clic su una voce («Citazione») | voce del menu | 3137, 3123-3135 | citazione e avviso | citazione e avviso «Citazione» al posto della riga vuota. Senza menu: >» | uguale | - |
+| 11 | Invio su «Titolo 2» | voce del menu | 3123-3135 | titolo 2 e avviso «al posto della riga vuota» | «## » e avviso «Titolo 2» al posto della riga vuota. Senza menu: ##» | uguale | - |
 | 12 | Invio senza risultati (`/qwerty`) | ricerca dei comandi | 3136, 4172 | apre la ricerca dei comandi | apre la ricerca dei comandi, senza risultati | uguale | le scritte degli stati vuoti differiscono |
 | 13 | «/persona» scrive «@» e apre le persone | voce Persona | 3165, 3128 | «@» e quattro persone con le date | «@» e solo le date del giorno e del giorno dopo | diverso | il banco non ha persone nel vault; «Nuova persona» compare solo scrivendo un nome |
-| 14 | «/domani» inserisce la data | voce Data (parseWhen) | 3106, 3131 | pillola «10 novembre 2026» | link alla nota giornaliera con la data | diverso | forma diversa |
+| 14 | «/domani» inserisce la data | voce Data (parseWhen) | 3106, 3131 | pillola «10 novembre 2026» | link alla nota giornaliera con la data | tenuto | l'app fa la cosa vera: la data è il link alla nota del giorno, come nei vault Markdown e Obsidian (forma diversa) |
 | 15 | «/separatore» | voce Separatore | 3132 | linea e paragrafo sotto | linea «---» e riga nuova | uguale | - |
-| 16 | «/tabella» (voce del menu) | voce Tabella | 3134 | solo avviso «Nel prodotto», nessuna tabella | passo della tabella (griglia 3 × 3) | diverso | il prototipo non inserisce la tabella |
-| 17 | «/tab 3x4» (comando rapido) | comando rapido | 3102-3103 | solo avviso «Nel prodotto»: 3 colonne e 4 righe | tabella di 4 colonne: il primo numero sono le righe | diverso | nel prototipo il primo numero sono le colonne |
-| 18 | «/riquadro» | voce Riquadro | 3133 | riquadro di tipo predefinito e avviso | passo della scelta del tipo, coi nomi in italiano (Nota, Consiglio, Informazione…) | diverso | - |
+| 16 | «/tabella» (voce del menu) | voce Tabella | 3134 | solo avviso «Nel prodotto», nessuna tabella | passo della tabella (griglia 3 × 3) | tenuto | l'app fa la cosa vera: inserisce la tabella, il prototipo mostra solo l'avviso (il prototipo non inserisce la tabella) |
+| 17 | «/tab 3x4» (comando rapido) | comando rapido | 3102-3103 | solo avviso «Nel prodotto»: 3 colonne e 4 righe | tabella di 4 colonne: il primo numero sono le righe | tenuto | l'app fa la cosa vera: la tabella c'è, e il primo numero sono le righe come nella griglia del passo (nel prototipo il primo numero sono le colonne) |
+| 18 | «/riquadro» | voce Riquadro | 3133 | riquadro di tipo predefinito e avviso | passo della scelta del tipo, coi nomi in italiano (Nota, Consiglio, Informazione…) | tenuto | l'app fa la cosa vera: prima si sceglie il tipo, poi il riquadro c'è |
 | 19 | «/compito» | voce Elenco di attività | 3133 | compito e avviso | compito | uguale | solo l'avviso |
 | 20 | «/elenco puntato» | voce Elenco puntato | 3133 | elenco e avviso | elenco | uguale | solo l'avviso |
-| 21 | «/codice» | voce Codice | 3133 | blocco di codice e avviso | passo della lingua, poi il blocco | diverso | - |
-| 22 | «/formula» (blocco) | voce Formula | 3130 | blocco con il campo LaTeX a fuoco | blocco con i due dollari | diverso | nel prototipo il campo è a vista |
-| 23 | «/formula in riga» | voce Formula in riga | 3129 | formula in riga con il campo a fuoco | nessuna voce: «Nessun blocco per «formula in»» | manca nell'app | anche il dollaro singolo non la apre |
-| 24 | «/link» (link a una nota) | voce Link a una nota | 3128 | scrive «[[» e apre l'elenco delle note | prima voce «Link» (Markdown): scrive «[testo]()» | diverso | l'app ha anche «Link a una nota [[» come seconda voce |
-| 25 | «/base» | voce Base | 3134 | solo avviso «Nel prodotto» | con la Base nel banco (`base=nota`) la prima voce è «Base», che crea una Base accanto alla nota; senza, Invio inserisce un elenco di attività | diverso | il prototipo mostra solo l'avviso; il 21/11 il banco non aveva la Base |
-| 26 | «/colonne» | voce Colonne | 3134 | solo avviso «Nel prodotto» | inserisce le colonne | diverso | - |
-| 27 | «/diagramma» | voce Diagramma | 3134 | solo avviso «Nel prodotto» | passo della scelta del tipo di diagramma | diverso | - |
+| 21 | «/codice» | voce Codice | 3133 | blocco di codice e avviso | passo della lingua, poi il blocco | tenuto | l'app fa la cosa vera: il blocco nasce con la sua lingua |
+| 22 | «/formula» (blocco) | voce Formula | 3130 | blocco con il campo LaTeX a fuoco | blocco «$$» vuoto con il campo LaTeX a fuoco | uguale | un Annulla dopo l'altro tornano al «/formula» |
+| 23 | «/formula in riga» | voce Formula in riga | 3129 | formula in riga con il campo a fuoco | formula in riga vuota con il campo a fuoco | uguale | voce «Formula in riga» (`$`) nel gruppo Codice e formule |
+| 24 | «/link» (link a una nota) | voce Link a una nota | 3128 | scrive «[[» e apre l'elenco delle note | prima voce «Link a una nota»: il passo con l'elenco delle note | uguale | l'elenco delle note è il passo del «/»; il link Markdown resta la seconda voce |
+| 25 | «/base» | voce Base | 3134 | solo avviso «Nel prodotto» | con la Base nel banco (`base=nota`) la prima voce è «Base», che crea una Base accanto alla nota; senza, Invio inserisce un elenco di attività | tenuto | l'app fa la cosa vera: crea la Base, il prototipo mostra solo l'avviso (il prototipo mostra solo l'avviso; il 21/11 il banco non aveva la Base) |
+| 26 | «/colonne» | voce Colonne | 3134 | solo avviso «Nel prodotto» | inserisce le colonne | tenuto | l'app fa la cosa vera: inserisce le colonne, il prototipo mostra solo l'avviso |
+| 27 | «/diagramma» | voce Diagramma | 3134 | solo avviso «Nel prodotto» | passo della scelta del tipo di diagramma | tenuto | l'app fa la cosa vera: il passo dei modelli, poi il diagramma |
 | 28 | «/ripiegabile» | voce Ripiegabile | 3133 | elenco ripiegabile e avviso | blocco ripiegabile | uguale | solo l'avviso |
 | 29 | «/citazione» | voce Citazione | 3133 | citazione e avviso | «> » | uguale | solo l'avviso |
 | 30 | «/titolo 3» | voce Titolo 3 | 3133 | titolo 3 e avviso | «### » | uguale | solo l'avviso |
-| 31 | «/data» (voce del menu) | voce Data | 3161 | apre il menu «@» con persone e date | passo Data con il calendario | diverso | - |
-| 32 | «/» in riga vuota: tessere e gruppi | tessere e gruppi | 3099-3116 | Attività, Titolo, Riquadro, Tabella, Base, Scheda | Attività, Titolo, Riquadro, Tabella, Punti, Codice | diverso | Base e Scheda non ci sono nel banco |
-| 33 | «# » a inizio riga | regola di scrittura | 3179, 3185 | titolo 2 e avviso «è diventato Titolo 2» | Titolo 1 (H1) | diverso | nel prototipo il Titolo 1 è un H2 |
+| 31 | «/data» (voce del menu) | voce Data | 3161 | apre il menu «@» con persone e date | scrive «@» e apre le proposte di persone e date | uguale | il banco non ha persone: solo oggi e domani |
+| 32 | «/» in riga vuota: tessere e gruppi | tessere e gruppi | 3099-3116 | Attività, Titolo, Riquadro, Tabella, Base, Scheda | Attività, Titolo, Riquadro, Tabella, Base, Scheda | uguale | con le Basi accese (test `entries.test.ts`); la sonda, senza Base nel banco, legge Attività, Titolo, Riquadro, Tabella, Scheda, Puntato |
+| 33 | «# » a inizio riga | regola di scrittura | 3179, 3185 | titolo 2 e avviso «è diventato Titolo 2» | Titolo 1 (H1) | tenuto | segue il Markdown: «#» è un titolo 1 (nel prototipo il Titolo 1 è un H2) |
 | 34 | «## » a inizio riga | regola di scrittura | 3179 | titolo 2 e avviso | titolo 2 | uguale | solo l'avviso |
 | 35 | «### » a inizio riga | regola di scrittura | 3179 | titolo 3 e avviso | titolo 3 | uguale | solo l'avviso |
 | 36 | «- » a inizio riga | regola di scrittura | 3179 | elenco puntato e avviso | elenco puntato | uguale | solo l'avviso |
-| 37 | «- [ ] » a inizio riga | regola di scrittura | 3179 | elenco puntato con «[ ]» nel testo | compito | diverso | nel prototipo il trattino converte prima: il compito non si crea così |
+| 37 | «- [ ] » a inizio riga | regola di scrittura | 3179 | elenco puntato con «[ ]» nel testo | compito | tenuto | segue il Markdown: «- [ ]» è un compito; nel prototipo è un difetto (nel prototipo il trattino converte prima: il compito non si crea così) |
 | 38 | «[] » a inizio riga | regola di scrittura | 3179 | compito e avviso | compito | uguale | - |
 | 39 | «> » a inizio riga | regola di scrittura | 3179 | citazione e avviso | citazione | uguale | solo l'avviso |
-| 40 | «1. » a inizio riga | nessuna regola | non c'è | resta testo | elenco numerato | diverso | solo nell'app |
-| 41 | «$» a inizio riga | regola del dollaro | 3190-3191 | formula in riga con il campo a fuoco | resta il dollaro | diverso | - |
+| 40 | «1. » a inizio riga | nessuna regola | non c'è | resta testo | elenco numerato | tenuto | segue il Markdown: «1.» è un elenco numerato (solo nell'app) |
+| 41 | «$» a inizio riga | regola del dollaro | 3190-3191 | formula in riga con il campo a fuoco | resta il dollaro; con «Il dollaro apre una formula» acceso, formula in riga con il campo a fuoco | tenuto | impostazione `editor.math.dollar`, spenta di serie: il dollaro si scrive anche nei prezzi e nelle valute (sonda 41b) |
 | 42 | Invio a fine paragrafo | gestore di Invio | 4425-4430 | nuovo paragrafo | a capo nello stesso paragrafo: «Uno⏎Due» resta un paragrafo solo | diverso | rivalutato il 28/11 dal Markdown: la resa è quella del 21/11, ma il paragrafo nuovo non nasce |
 | 43 | Invio a metà paragrafo | gestore di Invio | 4425-4430 | la coda passa nel paragrafo nuovo | la coda va a capo nello stesso paragrafo | diverso | come la riga 42 |
 | 44 | Invio in un elenco puntato | gestore di Invio | 4427 | nuovo elemento | nuovo elemento | uguale | - |
 | 45 | Invio su una voce vuota di elenco | gestore di Invio | 4428 | torna paragrafo | torna testo | uguale | - |
 | 46 | Invio in un compito | gestore di Invio | 4427 | nuovo compito | nuovo compito | uguale | - |
-| 47 | Ctrl Invio spunta il compito | gestore di Ctrl Invio | 4424 | spunta e scrive la data del giorno | spunta e scrive [x] | diverso | il prototipo aggiunge la data di completamento |
+| 47 | Ctrl Invio spunta il compito | gestore di Ctrl Invio | 4424 | spunta e scrive la data del giorno | spunta e scrive [x] | tenuto | segue il Markdown e Obsidian: «[x]» senza data aggiunta nel testo (il prototipo aggiunge la data di completamento) |
 | 48 | Backspace in testa a un titolo | gestore di Backspace | 4434 | torna paragrafo | toglie il segno del titolo | uguale | - |
 | 49 | Backspace in testa a un paragrafo | gestore di Backspace | 4435-4438 | unisce con il precedente | unisce con il precedente | uguale | - |
 | 50 | Backspace su una riga vuota | gestore di Backspace | 4436 | la riga va via | la riga va via | uguale | - |
-| 51 | Tab in un elenco | nessun gestore: Tab nativo | non c'è | il cursore va al blocco successivo | rientra la voce | diverso | - |
+| 51 | Tab in un elenco | nessun gestore: Tab nativo | non c'è | il cursore va al blocco successivo | rientra la voce | tenuto | come ogni editor di elenchi: Tab rientra la voce |
 | 52 | Ctrl Alt 0: testo | tasti Ctrl Alt | 4404 | torna paragrafo | torna testo | uguale | - |
 | 53 | Ctrl Alt 2: titolo 2 | tasti Ctrl Alt | 4404 | titolo 2 | titolo 2 | uguale | - |
 | 54 | Ctrl Alt 1: titolo | tasti Ctrl Alt | 4404 | titolo 2 | titolo 1 | diverso | nel prototipo il tasto 1 dà H2 |
@@ -192,9 +193,10 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 
 ## Riassunti
 
-- Uguali: 72.
-- Diversi: 69.
-- Mancanti nell'app: 3.
+- Uguali: 84.
+- Diversi: 44.
+- Tenuti di proposito: 14.
+- Mancanti nell'app: 2.
 - Non provabili sul banco: 1.
 - Fuori dal lavoro: 5.
 - Totale dei gesti: 150.
