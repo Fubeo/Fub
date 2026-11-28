@@ -13,6 +13,7 @@ import { redo, undo, undoDepth } from "@codemirror/commands";
 import { resolvedLanguage } from "../../../../i18n/strings";
 import { isAllowedLink } from "../../../../ui/sanitize";
 import { notify } from "../../../../ui/notify";
+import { motionLevel } from "../../../../moto";
 import { withLineBreaks } from "../../line-breaks";
 import { followPath, followWikilink, textLinkGesture, type WikilinkFollow } from "./link-gesture";
 import { routeHref } from "./link-syntax";
@@ -32,6 +33,7 @@ import {
 } from "./table-model";
 import { generatedChartAfter, tableChart } from "./table-chart";
 import { proposesSheet, sheetCells, type TableSheetPort } from "./table-sheet";
+import { slideBelow } from "./slide-below";
 import { TableGrid, type TableChartAction, type TableGridActions } from "./table-grid";
 import { liveStrings } from "./strings";
 
@@ -133,11 +135,15 @@ class TableController {
     this.#propose(parsed);
   }
 
-  /// Un widget nuovo per la stessa tabella: la griglia si aggiorna sul posto.
+  /// Un widget nuovo per la stessa tabella: la griglia si aggiorna sul posto,
+  /// e se cresce o cala le righe sotto scivolano (il `flip()` del prototipo).
   setWidget(widget: TableWidget, parsed: ParsedTable): void {
     this.#widget = widget;
     this.#parsed = parsed;
+    const moves = motionLevel() !== "reduced" && this.grid.element.isConnected;
+    const before = moves ? this.grid.element.offsetHeight : 0;
     this.grid.update(parsed);
+    if (moves) slideBelow(this.grid.element, this.grid.element.offsetHeight - before);
     this.#propose(parsed);
   }
 
@@ -594,8 +600,10 @@ const theme = EditorView.baseTheme({
     font: "inherit",
   },
   ".tb-adders": { display: "flex", gap: "0.5em", paddingLeft: "2.4em", minHeight: "1.6em" },
+  // Nascoste con l'opacità, come `.tg-add` del prototipo: così compaiono
+  // sfumando (la transizione è della pelle).
   ".tb-add": {
-    visibility: "hidden",
+    opacity: "0",
     border: "none",
     background: "transparent",
     font: "inherit",
@@ -603,7 +611,7 @@ const theme = EditorView.baseTheme({
     padding: "0.1em 0.4em",
     cursor: "pointer",
   },
-  ".tb-frame:hover .tb-add, .tb-frame:focus-within .tb-add": { visibility: "visible" },
+  ".tb-frame:hover .tb-add, .tb-frame:focus-within .tb-add": { opacity: "1" },
   ".tb-add[hidden]": { display: "none" },
 });
 

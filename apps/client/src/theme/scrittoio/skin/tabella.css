@@ -156,6 +156,25 @@
   z-index: -1;
   border-radius: var(--radius-xs);
 }
+/* Il moto del prototipo: le lettere compaiono col fuoco in 0,12 s
+   (`.gr-let`, riga 714); il fondo e l'inchiostro del passaggio e della scelta
+   arrivano in 0,1 s (`.tg .gr-let span`, riga 871). I numeri restano opachi
+   per coprire le celle che scorrono: compaiono col colore in 0,12 s, e il
+   loro fondo con l'opacità. */
+.cm-editor .cm-content .tb-grid .tb-letter {
+  transition: opacity 0.12s, color 0.1s;
+}
+.cm-editor .cm-content .tb-grid .tb-rowhead {
+  transition: color 0.12s;
+}
+.cm-editor .cm-content .tb-grid .tb-rowhead:hover,
+.cm-editor .cm-content .tb-grid .tb-rowhead.is-selected {
+  transition-duration: 0.1s;
+}
+.cm-editor .cm-content .tb-grid .tb-letter::before,
+.cm-editor .cm-content .tb-grid .tb-rowhead::before {
+  transition: opacity 0.12s, background 0.1s;
+}
 .cm-editor .cm-content .tb-grid .tb-letter::before {
   inset: 0 0 2px;
 }
@@ -215,7 +234,7 @@
   color: transparent;
 }
 .cm-editor .cm-content .tb-grid:not(:focus-within) .tb-rowhead::before {
-  visibility: hidden;
+  opacity: 0;
 }
 /* Mentre si trascinano le intestazioni scelte il puntatore dice che si
    sposta qualcosa, e una linea d'accento segna dove arriverà. */
@@ -445,6 +464,14 @@
 .cm-editor .cm-content .tb-add:active {
   background: var(--doc-block-hover);
   color: var(--doc-fg);
+}
+/* Il moto del prototipo (righe 875 e 896): la barra compare sfumando, il velo
+   del passaggio arriva in 0,12 s, e sotto la pressione si stringe appena. */
+.cm-editor .cm-content .tb-add {
+  transition: opacity 0.12s, background 0.12s, transform 0.12s;
+}
+.cm-editor .cm-content .tb-add:active {
+  transform: scale(0.94);
 }
 /* Al telefono la barra della colonna uscirebbe dal margine: resta la riga,
    e la colonna si aggiunge dal menu. */

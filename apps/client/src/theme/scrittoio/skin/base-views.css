@@ -264,6 +264,12 @@
   padding: var(--space-4);
   border-radius: var(--radius-control);
   background: var(--sheet-2);
+  transition: box-shadow 0.12s;
+}
+/* La corsia sotto la scheda trascinata (`.lane.over` del prototipo, righe
+   422-423): un bordo d'accento dentro, che arriva in 0,12 s. */
+.base-kanban-column[data-over="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .base-kanban-column > h3 {
   margin: 0 0 var(--space-2);
@@ -383,7 +389,8 @@
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   font-size: 11.5px;
-  transition: background-color var(--duration-fast);
+  /* 0,12 s come `.cal > div` del prototipo (riga 431). */
+  transition: background-color 0.12s;
 }
 .base-cal-week > :last-child {
   border-right: 0;

@@ -28,7 +28,7 @@ import { mountBaseToolbar } from "./toolbar";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { listFooter, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
+import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
 import { renderTimeline, timelineState, type TimelineRow, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
@@ -39,6 +39,7 @@ import { keyboardPlatform } from "../../ui/commands";
 import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/field-history";
 import { writeClipboardText } from "../../platform/clipboard";
 import { composingKey } from "../../kit/ime";
+import { laneDropTarget } from "./lane-drop";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
 /// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
@@ -1832,7 +1833,7 @@ export function mountBaseSurface(
         const opener = button(row.doc, () => open(row.doc));
         card.append(opener);
         if (writable) {
-          card.addEventListener("dragstart", (event) => event.dataTransfer?.setData("application/x-fub-base-doc", row.doc));
+          card.addEventListener("dragstart", (event) => event.dataTransfer?.setData(BASE_DOC_MIME, row.doc));
           // Da tastiera: Alt ← e Alt → spostano la scheda nella corsia
           // accanto, come il trascinamento.
           opener.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
@@ -1847,10 +1848,8 @@ export function mountBaseSurface(
         lane.append(card);
       }
       if (writable) {
-        lane.addEventListener("dragover", (event) => event.preventDefault());
-        lane.addEventListener("drop", (event) => {
-          event.preventDefault();
-          const target = page.find((row) => row.doc === event.dataTransfer?.getData("application/x-fub-base-doc"));
+        laneDropTarget(lane, (doc) => {
+          const target = page.find((row) => row.doc === doc);
           if (target) move(target, name);
         });
       }

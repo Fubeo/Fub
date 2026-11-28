@@ -50,7 +50,7 @@ import { fillCopy, fillRange, fillToEndRange, rangeBetween, wholeRange, withRang
 import { fillSeries, todayText } from "../series";
 import { sumAbove } from "../sum";
 import { animate } from "../../moto";
-import { motionAllowed, offsetWithin, playChange, SELECT_EASE, SELECT_MS, snapshotChange, type ChangeSnapshot } from "./motion";
+import { motionAllowed, offsetWithin, playChange, SELECT_EASE, SELECT_MS, selectionMoves, snapshotChange, type ChangeSnapshot } from "./motion";
 import { composingKey } from "../../kit/ime";
 
 /// Ciò che la cornice chiede a chi ospita la tabella.
@@ -316,7 +316,7 @@ export class TableFrame {
     if (this.#active) this.#active = this.#clamp(this.#active);
     this.#others = this.#others.map((range) => this.#clampRange(range));
     this.#render();
-    if (snapshot) playChange(snapshot, this.#grid, this.#cells, this.#texts, this.element);
+    if (snapshot) playChange(snapshot, this.#grid, this.#cells, this.#texts, this.element, { letters: this.#letters, rows: this.#rowHeads });
   }
 
   /// Porta il fuoco nella tabella: sulla prima o sull'ultima riga (entrando
@@ -642,7 +642,7 @@ export class TableFrame {
     const writable = this.hasFocus() && this.#editing === null && !this.#host.readOnly();
     const corner = this.#box({ r0: range.r1, c0: range.c1, r1: range.r1, c1: range.c1 });
     const whole = placed[0]!.box;
-    const moves = this.#moves();
+    const moves = selectionMoves();
     // Si scrive.
     for (const { element, box, was } of placed) this.#place(element, box, was, moves);
     this.#selectionBox.classList.toggle("is-multi", isMultiCell(range) || this.#others.length > 0);
