@@ -1042,7 +1042,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
     }, { capture: true });
   };
   life.listen(image, "click", (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.defaultPrevented) return; // preso da chi ospita (i Blocchi)
     event.preventDefault();
     enlarge();
   });

@@ -98,89 +98,6 @@ export const DA_COPRIRE_PARTE_2 = [
     app: ".export-slot .print-body blockquote",
     perche: `${C}: al contrario, la nota del prototipo non ha una citazione (il suo CSS sì, riga 1099): dal lato del prototipo non c'è un elemento da leggere`,
   },
-  // ── blocchi Live: le differenze misurate ────────────────────────────────
-  {
-    id: "live.paragrafo",
-    proprieta: ["line-height"],
-    perche: `${C}: il paragrafo: interlinea 1,62 nel prototipo, 1,65 nell'app. Prototipo → app: line-height: 29.16px → 29.7px`,
-  },
-  {
-    id: "live.compito",
-    proprieta: ["line-height"],
-    perche: `${C}: il compito: la stessa interlinea del paragrafo. Prototipo → app: line-height: 29.16px → 29.7px`,
-  },
-  {
-    id: "live.casella",
-    proprieta: ["width","height","border-top-width","border-top-style","border-top-color","border-right-width","border-right-style","border-right-color","border-bottom-width","border-bottom-style","border-bottom-color","border-left-width","border-left-style","border-left-color","border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius","box-shadow","background-color"],
-    perche: `${C}: la casella del compito: 17 px con un'ombra interna nel prototipo, 16 px con un bordo nell'app. Prototipo → app: width, height: 17px → 16px; border-top-width, border-right-width, border-bottom-width, border-left-width: 0px → 1px; border-top-style, border-right-style, border-bottom-style, border-left-style: none → solid; border-top-color, border-right-color, border-bottom-color, border-left-color: none → rgb(126, 138, 130) (giorno 1280, giorno 700); none → rgb(113, 126, 118) (notte 1280, notte 700); border-top-left-radius, border-top-right-radius, border-bottom-right-radius, border-bottom-left-radius: 5px → 4px; box-shadow: rgba(23, 34, 27, 0.3) 0px 0px 0px 1.5px inset → none (giorno 1280, giorno 700); rgba(228, 233, 230, 0.34) 0px 0px 0px 1.5px inset → none (notte 1280, notte 700); background-color: rgba(0, 0, 0, 0) → rgb(255, 255, 255) (giorno 1280, giorno 700); rgba(0, 0, 0, 0) → rgb(30, 41, 35) (notte 1280, notte 700)`,
-  },
-  {
-    id: "live.casella-fatta",
-    proprieta: ["width","height","border-top-width","border-top-style","border-top-color","border-right-width","border-right-style","border-right-color","border-bottom-width","border-bottom-style","border-bottom-color","border-left-width","border-left-style","border-left-color","border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius"],
-    perche: `${C}: la casella del compito fatto. Prototipo → app: width, height: 17px → 16px; border-top-width, border-right-width, border-bottom-width, border-left-width: 0px → 1px; border-top-style, border-right-style, border-bottom-style, border-left-style: none → solid; border-top-color, border-right-color, border-bottom-color, border-left-color: none → rgb(0, 110, 70) (giorno 1280, giorno 700); none → rgb(83, 196, 142) (notte 1280, notte 700); border-top-left-radius, border-top-right-radius, border-bottom-right-radius, border-bottom-left-radius: 5px → 4px`,
-  },
-  {
-    id: "live.fatto",
-    proprieta: ["text-decoration-color"],
-    perche: `${C}: il testo del compito fatto. Prototipo → app: color: rgb(91, 102, 95) → rgb(87, 98, 91) (giorno 1280, giorno 700); text-decoration-color: rgba(23, 34, 27, 0.3) → rgb(87, 98, 91) (giorno 1280, giorno 700); rgba(228, 233, 230, 0.34) → rgb(158, 167, 161) (notte 1280, notte 700)`,
-  },
-  {
-    id: "live.fatto",
-    proprieta: ["color"],
-    stati: ["chiaro-1280", "chiaro-700"],
-    perche: `${C}: il colore del documento attenuato, diverso solo di giorno (di notte coincide): vedi la voce sopra`,
-  },
-  {
-    id: "live.richiamo",
-    proprieta: ["padding-top","padding-right","padding-bottom","padding-left","row-gap","column-gap","border-top-width","border-top-style","border-top-color","border-right-width","border-right-style","border-right-color","border-bottom-width","border-bottom-style","border-bottom-color","border-left-width","border-left-style","border-left-color","border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius","box-shadow","font-family","font-size","line-height","background-color","display"],
-    perche: `${C}: il richiamo: nel prototipo una riga flessibile (icona e testo) col carattere di lettura; nell'app un blocco col carattere dell'interfaccia e l'icona nel margine. Prototipo → app: padding-top, padding-bottom: 14px → 12px; padding-right: 16px → 20px; padding-left: 16px → 44px; row-gap, column-gap: 12px → normal; border-top-width, border-right-width, border-bottom-width, border-left-width: 0px → 1px; border-top-style, border-right-style, border-bottom-style, border-left-style: none → solid; border-top-color, border-right-color, border-bottom-color, border-left-color: none → rgb(209, 218, 212) (giorno 1280, giorno 700); none → rgb(41, 51, 45) (notte 1280, notte 700); border-top-left-radius, border-top-right-radius, border-bottom-right-radius, border-bottom-left-radius: 10px → 8px; box-shadow: color(srgb 0 0.43 0.27 / 0.14) 0px 0px 0px 1px inset → none (giorno 1280, giorno 700); color(srgb 0.32 0.76 0.55 / 0.14) 0px 0px 0px 1px inset → none (notte 1280, notte 700); font-family: Newsreader, Georgia, "Times New Roman", serif → "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 18px → 14px; line-height: 29.16px → 21.7px; background-color: color(srgb 0.92 0.96 0.94) → rgb(243, 247, 244) (giorno 1280, giorno 700); color(srgb 0.08 0.14 0.11) → rgb(27, 36, 30) (notte 1280, notte 700); display: flex → block`,
-  },
-  {
-    id: "live.richiamo-titolo",
-    proprieta: ["line-height","color","margin-right","margin-bottom"],
-    perche: `${C}: il titolo del richiamo. Prototipo → app: line-height: 19.6px → 21.7px; color: rgb(0, 96, 60) → rgb(31, 41, 35) (giorno 1280, giorno 700); rgb(117, 217, 166) → rgb(218, 224, 220) (notte 1280, notte 700); margin-right: 0px → 4px; margin-bottom: 2px → 0px`,
-  },
-  {
-    id: "live.collegamento",
-    proprieta: ["color","text-decoration-color","text-underline-offset"],
-    perche: `${C}: il collegamento: nel prototipo testo del documento sottolineato in verde, nell'app testo verde. Prototipo → app: color: rgb(31, 41, 35) → rgb(0, 114, 73) (giorno 1280, giorno 700); rgb(218, 224, 220) → rgb(83, 196, 142) (notte 1280, notte 700); text-decoration-color: color(srgb 0 0.43 0.27 / 0.5) → oklab(0.48 -0.10 0.03 / 0.42) (giorno 1280, giorno 700); color(srgb 0.32 0.76 0.55 / 0.5) → oklab(0.74 -0.12 0.04 / 0.42) (notte 1280, notte 700); text-underline-offset: 3px → 3.96px`,
-  },
-  {
-    id: "live.ripiegabile-titolo",
-    proprieta: ["line-height"],
-    perche: `${C}: la riga del ripiegabile: la stessa interlinea del paragrafo. Prototipo → app: line-height: 29.16px → 29.7px`,
-  },
-  {
-    id: "live.ripiegabile-freccia",
-    proprieta: ["height","padding-right","padding-left","border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius"],
-    perche: `${C}: la freccia del ripiegabile. Prototipo → app: height: 22px → 18px; padding-right, padding-left: 0px → 2.7px; border-top-left-radius, border-top-right-radius, border-bottom-right-radius, border-bottom-left-radius: 5px → 4px`,
-  },
-  {
-    id: "live.immagine",
-    proprieta: ["border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius","background-color"],
-    perche: `${C}: gli angoli e il fondo dell'immagine. Prototipo → app: border-top-left-radius, border-top-right-radius, border-bottom-right-radius, border-bottom-left-radius: 10px → 6px; background-color: rgba(23, 34, 27, 0.08) → rgba(0, 0, 0, 0) (giorno 1280, giorno 700); rgba(228, 233, 230, 0.11) → rgba(0, 0, 0, 0) (notte 1280, notte 700)`,
-  },
-  {
-    id: "live.didascalia",
-    proprieta: ["font-size", "line-height", "padding-top"],
-    perche: `${C}: la didascalia dell'immagine. Prototipo → app: font-size: 13px → 12px; line-height: 19.5px → 17.4px; color: rgb(91, 102, 95) → rgb(87, 98, 91) (giorno 1280, giorno 700); padding-top: 8px → 0px`,
-  },
-  {
-    id: "live.didascalia",
-    proprieta: ["color"],
-    stati: ["chiaro-1280", "chiaro-700"],
-    perche: `${C}: il colore del documento attenuato, diverso solo di giorno (di notte coincide): vedi la voce sopra`,
-  },
-  {
-    id: "live.trasclusione",
-    proprieta: ["line-height"],
-    perche: `${C}: la trasclusione: la stessa interlinea del paragrafo. Prototipo → app: line-height: 29.16px → 29.7px`,
-  },
-  {
-    id: "live.scadenza-vicina",
-    proprieta: ["padding-top","padding-bottom","margin-left","row-gap","column-gap","font-size","line-height","height"],
-    perche: `${C}: la pastiglia della scadenza vicina. Prototipo → app: padding-top, padding-bottom: 0px → 1.72px; margin-left: 4px → 0px; row-gap, column-gap: 4px → normal; font-size: 12px → 14.4px; line-height: 12px → 23.76px; height: 21px → auto`,
-  },
   // ── blocchi Live: ciò che il banco non apre ancora ──────────────────────
   {
     id: "live.scheda-nota",
@@ -199,12 +116,6 @@ export const DA_COPRIRE_PARTE_2 = [
     prototipo: ".card-img",
     app: ".cm-fub-note-card-cover",
     perche: `${C}: come la scheda della nota; nel prototipo la copertina è larga 132 px`,
-  },
-  {
-    id: "live.richiamo-icona",
-    prototipo: ".callout-i",
-    app: ".pane.focus .cm-markdown-block .callout-title::before",
-    perche: `${C}: nel prototipo l'icona del richiamo è un elemento a sé, 20 px, accanto al testo; nell'app è nel margine sinistro del richiamo (44 px di rientro) e non ha un elemento da leggere`,
   },
   {
     id: "live.scadenza",

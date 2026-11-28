@@ -6280,7 +6280,7 @@ kbd,
 .note-peek-here:hover:not(:disabled),
 .note-peek-side:hover:not(:disabled),
 .note-peek-close:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
   color: var(--text);
 }
 .note-peek-here:disabled,
@@ -6306,10 +6306,19 @@ kbd,
   flex: 1;
   min-height: 0;
   overflow: auto;
+  font: calc(var(--text-reading) * 11 / 12) / 1.6 var(--font-reading);
 }
 .note-peek-body .cm-editor .cm-content,
 .note-peek-body .cm-editor .markdown-rendered {
   font-size: calc(var(--text-reading) * 11 / 12);
+}
+/* Il titolo della nota nella sbirciata è più piccolo di quello del
+   riquadro (`.peek-b h3` del prototipo: 30 px su 1,2 col testo a 16,5),
+   e scala col testo. */
+.note-peek-body .cm-fub-page-title {
+  font-size: calc(var(--text-reading) * 5 / 3);
+  line-height: 1.2;
+  letter-spacing: 0;
 }
 .note-peek-message {
   display: grid;
@@ -6345,7 +6354,8 @@ kbd,
 /* ── La scheda della nota (E11) ──────────────────────────────────────────── */
 
 /* Un paragrafo fatto soltanto di un wikilink, fuori dal cursore
-   (`editors/text/profiles/markdown/link-card.ts`). */
+   (`editors/text/profiles/markdown/link-card.ts`, il prototipo `.card`). Sta
+   nella pagina, e ne prende la tavolozza. */
 .cm-fub-note-card {
   margin: 4px 0;
 }
@@ -6358,16 +6368,16 @@ kbd,
   overflow: hidden;
   border: 0;
   border-radius: 12px;
-  background: var(--sheet);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--muted);
+  background: var(--doc-bg);
+  box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
+  color: var(--doc-gutter-fg);
   font: 13px/1.4 var(--font-ui);
   text-align: left;
   cursor: pointer;
   transition: box-shadow var(--duration-state) var(--ease);
 }
 .cm-fub-note-card-main:hover {
-  box-shadow: inset 0 0 0 1px var(--border-strong), 0 8px 22px -14px rgb(0 0 0 / 30%);
+  box-shadow: inset 0 0 0 1px var(--doc-rule), 0 8px 22px -14px rgb(0 0 0 / 30%);
 }
 .cm-fub-note-card-main:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -6385,7 +6395,7 @@ kbd,
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: var(--text);
+  color: var(--doc-fg);
   font: 600 16px/1.3 var(--font-reading);
   overflow-wrap: anywhere;
 }
@@ -6497,8 +6507,11 @@ kbd,
 .cm-editor .cm-fub-h6 {
   line-height: var(--leading-tight, 1.2);
 }
+/* L'immagine in Live (il prototipo `.imgf svg`): gli angoli tondi e, sotto
+   un'immagine trasparente, il vassoio della pagina. */
 .cm-editor .cm-fub-image img {
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--radius-menu);
+  background: var(--doc-fill-soft);
 }
 /* Le proprietà della Live (`editor.properties`): la tabella, la riga che si
    apre, il vuoto. */
@@ -6864,25 +6877,25 @@ kbd,
 
 /* ── Collegamenti, etichette, evidenziati ────────────────────────────────── */
 
-/* Un `[testo](url)` e un `[[Nota]]` sono lo stesso gesto: lo stesso inchiostro
-   blu e lo stesso filo sottile, a metà forza; sotto il puntatore il filo
-   prende l'inchiostro pieno. La regola copre ogni `<a>` reso, così il viola
-   dello user-agent non compare mai. */
+/* Un `[testo](url)` e un `[[Nota]]` sono lo stesso gesto (il prototipo
+   `.lnk`): l'inchiostro del testo, con sotto un filo sottile d'accento a metà
+   forza, staccato di 3 px; sotto il puntatore il filo prende l'accento pieno.
+   La regola copre ogni `<a>` reso, così il viola dello user-agent non compare
+   mai. */
 .markdown-rendered a,
 .cm-editor .cm-content .cm-fub-link,
 .cm-editor .cm-content .cm-fub-wikilink {
-  color: var(--doc-link);
+  color: var(--doc-fg);
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, var(--doc-link) 42%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.22em;
+  text-underline-offset: 3px;
 }
 .markdown-rendered a:hover,
 .cm-editor .cm-content .cm-fub-link:hover,
 .cm-editor .cm-content .cm-fub-wikilink:hover {
-  color: var(--accent-soft);
-  text-decoration-color: currentColor;
+  text-decoration-color: var(--accent);
 }
 /* La nota che non esiste ancora (UX-016): lo stesso inchiostro, il filo a
    tratti, come il collegamento rotto della Lettura ma senza il suo rosso: qui
@@ -6913,16 +6926,24 @@ kbd,
   color: var(--doc-link);
 }
 /* Una persona (K5): il link a una nota di `Persone/` è una pastiglia con la
-   `@` davanti, come la si è chiamata, senza il filo del collegamento. */
+   `@` davanti, come la si è chiamata, senza il filo del collegamento (il
+   prototipo `.pill-in.at`): il vassoio col filo della carta, nel carattere
+   dell'interfaccia, e la `@` d'accento. */
 .cm-editor .cm-content .cm-fub-wikilink.cm-fub-person {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
+  padding: 0 6px 0 3px;
+  border-radius: var(--radius-chip);
   background: var(--doc-fill-soft);
+  box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
+  font: var(--weight-medium) 0.82em / 1.6 var(--font-ui);
   text-decoration: none;
+  white-space: nowrap;
+  vertical-align: 1px;
 }
 .cm-editor .cm-content .cm-fub-wikilink.cm-fub-person:not([data-page-icon])::before {
   content: "@";
-  color: var(--doc-gutter-fg);
+  padding-left: 3px;
+  color: var(--accent);
+  font-weight: 700;
 }
 /* Il segnalibro web (K8): un indirizzo da solo è una scheda con il titolo,
    due righe di descrizione e il sito con la sua icona. Senza scheda, l'indirizzo
@@ -7829,6 +7850,10 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--doc-fg);
   font: inherit;
 }
+.cm-fub-prop-date-field input {
+  padding: 1px 2px;
+  color: var(--text);
+}
 .cm-fub-prop-input:focus-visible,
 .cm-fub-prop-date-field input:focus-visible,
 .cm-fub-prop-search input:focus-visible {
@@ -7839,6 +7864,18 @@ button.cm-fub-page-icon:focus-visible {
   flex: none;
   width: 120px;
 }
+/* Il riquadro degli editor delle proprietà è il `.pop` del prototipo:
+   il foglio, l'ombra dei rialzi e 14 px di raggio. Sta sopra la pagina, e
+   i suoi colori sono quelli dell'interfaccia. La data e l'elenco hanno il
+   margine loro (`.dp`), e il riquadro non ne aggiunge un altro. */
+.kit-popover.cm-fub-prop-popover {
+  border-radius: var(--radius-dialog);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.kit-popover.cm-fub-prop-popover:has(> .cm-fub-prop-date, > .cm-fub-prop-list) {
+  padding: 0;
+}
 /* I riquadri degli editor (`.dp` del prototipo): la data, l'elenco, le
    persone. */
 .cm-fub-prop-date,
@@ -7846,8 +7883,7 @@ button.cm-fub-page-icon:focus-visible {
   box-sizing: border-box;
   width: 300px;
   padding: 10px;
-  font-family: var(--font-ui);
-  font-size: 13px;
+  font: var(--text-base) / 1.4 var(--font-ui);
 }
 .cm-fub-prop-date-field,
 .cm-fub-prop-list-input,
@@ -7881,10 +7917,10 @@ button.cm-fub-page-icon:focus-visible {
   flex: none;
   width: 14px;
   height: 14px;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
 }
 .cm-fub-prop-date-field input[aria-invalid] {
-  color: var(--doc-danger);
+  color: var(--danger);
 }
 .cm-fub-prop-date-quick {
   display: flex;
@@ -7897,14 +7933,14 @@ button.cm-fub-page-icon:focus-visible {
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-chip);
-  background: var(--doc-fill);
-  color: var(--doc-fg);
+  background: var(--sheet-2);
+  color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
 }
 .cm-fub-prop-date-choice:hover {
-  background: var(--accent-wash);
+  background: var(--accent-veil);
 }
 .cm-fub-prop-date-head {
   display: flex;
@@ -7917,12 +7953,12 @@ button.cm-fub-page-icon:focus-visible {
   text-transform: uppercase;
 }
 .cm-fub-prop-date-nav {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
-  border-radius: var(--radius-chip);
+  border-radius: 7px;
   background: none;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
   font: inherit;
   font-size: var(--text-lg);
   cursor: pointer;
@@ -7936,7 +7972,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-prop-date-grid > span {
   padding: var(--space-2) 0;
-  color: var(--doc-ghost);
+  color: var(--muted);
   font-size: 10.5px;
   text-transform: uppercase;
 }
@@ -7946,7 +7982,7 @@ button.cm-fub-page-icon:focus-visible {
   border: 0;
   border-radius: 7px;
   background: none;
-  color: var(--doc-fg);
+  color: var(--text);
   font: inherit;
   cursor: pointer;
 }
@@ -7968,7 +8004,7 @@ button.cm-fub-page-icon:focus-visible {
   align-items: center;
   gap: var(--space-4);
   margin-top: var(--space-4);
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
 }
 .cm-fub-prop-date-time[hidden] {
   display: none;
@@ -7981,7 +8017,7 @@ button.cm-fub-page-icon:focus-visible {
   justify-content: space-between;
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--doc-rule-soft);
+  border-top: 1px solid var(--border);
 }
 .cm-fub-prop-date-action {
   height: 26px;
@@ -7989,7 +8025,7 @@ button.cm-fub-page-icon:focus-visible {
   border: 0;
   border-radius: var(--radius-chip);
   background: none;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
@@ -8000,9 +8036,14 @@ button.cm-fub-page-icon:focus-visible {
   height: 14px;
   margin-right: var(--space-2);
 }
+/* Il calendario sta sopra la pagina: il passaggio è il velo
+   dell'interfaccia (`--hover` del prototipo). */
 .cm-fub-prop-date-nav:hover,
 .cm-fub-prop-date-day:not([data-selected]):hover,
-.cm-fub-prop-date-action:hover,
+.cm-fub-prop-date-action:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
 .cm-fub-prop-chip-remove:hover {
   background: var(--doc-block-hover);
   color: var(--doc-fg);
@@ -8561,12 +8602,96 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--doc-gutter-fg);
   font-style: normal;
 }
-/* Il richiamo è una scheda neutra: ogni tipo ha la stessa carta e lo stesso
-   filo, nel carattere dell'interfaccia. Il colore del tipo resta solo sul
-   cerchietto davanti al titolo (in Lettura) e sulla pastiglia del tipo (in
-   Live); il titolo in grassetto apre la riga e il testo lo segue. Un tipo che
-   la pelle non conosce ha il cerchietto dell'informazione. */
-.markdown-rendered .callout {
+/* Il richiamo (il prototipo `.callout`): una scheda appena velata d'accento,
+   col filo d'accento, l'icona del tipo a sinistra e, accanto, il titolo nel
+   carattere dell'interfaccia sopra il testo. Il markup (Rust e `render.ts`,
+   condiviso con la pubblicazione) mette titolo e testo fratelli dell'icona:
+   la griglia tiene l'icona nella prima colonna per tutta l'altezza e il resto
+   nella seconda, dove il prototipo ha un `<div>` in più. Carattere, corpo e
+   interlinea del testo sono quelli della pagina, che seguono le impostazioni
+   di lettura. */
+.markdown-rendered:where(:not(.print-page *)) .callout {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 0;
+  padding: 14px var(--space-6);
+  border: 0;
+  border-radius: var(--radius-menu);
+  background: color-mix(in srgb, var(--accent) 6%, var(--doc-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--doc-fg);
+}
+.markdown-rendered:where(:not(.print-page *)) .callout > * {
+  grid-column: 2;
+}
+.markdown-rendered:where(:not(.print-page *)) .callout > :last-child {
+  margin-bottom: 0;
+}
+/* L'icona del tipo (il prototipo `.callout-i`): un segno a colori alto una
+   riga del testo, così sta sul primo rigo qualunque sia l'interlinea scelta.
+   Un tipo che la pelle non conosce ha la lampadina, come nel prototipo. */
+.markdown-rendered:where(:not(.print-page *)) .callout::before {
+  content: "💡";
+  grid-column: 1;
+  grid-row: 1 / span 99;
+  font-size: 20px;
+  line-height: calc(var(--text-reading) * var(--leading-relaxed));
+}
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="note"], [data-callout="info"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"], [data-callout="todo"], [data-callout="example"])::before {
+  content: "📝";
+}
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"], [data-callout="important"])::before {
+  content: "⚠️";
+}
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="question"], [data-callout="help"], [data-callout="faq"])::before {
+  content: "❓";
+}
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="success"], [data-callout="check"], [data-callout="done"])::before {
+  content: "✅";
+}
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"], [data-callout="missing"])::before {
+  content: "⛔";
+}
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="quote"], [data-callout="cite"])::before {
+  content: "💬";
+}
+/* Il richiamo ripiegabile è un `<details>`, che non ogni motore lascia fare
+   da griglia: lì l'icona sta in assoluto, nello stesso posto. */
+.markdown-rendered:where(:not(.print-page *)) details.callout {
+  display: block;
+  padding-left: calc(var(--space-6) + 32px);
+}
+.markdown-rendered:where(:not(.print-page *)) details.callout::before {
+  position: absolute;
+  top: 14px;
+  left: var(--space-6);
+}
+/* Il titolo (il prototipo `.callout-t`): una riga a sé sopra il testo, nel
+   carattere dell'interfaccia, col verde scuro dell'accento. */
+.markdown-rendered:where(:not(.print-page *)) .callout > .callout-title {
+  display: block;
+  margin: 0 0 2px;
+  color: var(--accent-soft);
+  font: var(--weight-bold) var(--text-md) / 1.4 var(--font-ui);
+}
+/* Il richiamo ripiegabile tiene il suo triangolo: il sommario resta una riga
+   a sé, e il testo comincia sotto. */
+.markdown-rendered .callout > summary.callout-title {
+  display: list-item;
+  cursor: pointer;
+}
+.markdown-rendered summary.callout-title:focus-visible {
+  border-radius: var(--radius-xs);
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+/* La pagina stampata (Esporta PDF) tiene il suo richiamo, finché la sua
+   forma non arriva dal prototipo della stampa: una scheda neutra nel
+   carattere dell'interfaccia, il titolo in grassetto che apre la riga e il
+   cerchietto del tipo nel margine. */
+.print-page .markdown-rendered .callout {
   position: relative;
   padding: var(--space-5) var(--space-7) var(--space-5) 44px;
   border: 1px solid var(--border);
@@ -8577,31 +8702,20 @@ button.cm-fub-page-icon:focus-visible {
   font-size: var(--text-md);
   line-height: 1.55;
 }
-.markdown-rendered .callout > .callout-title {
+.print-page .markdown-rendered .callout > .callout-title {
   display: inline;
   margin: 0 var(--space-2) 0 0;
   color: var(--doc-heading);
   font-size: 1em;
   font-weight: var(--weight-bold);
 }
-.markdown-rendered .callout > .callout-title + p {
+.print-page .markdown-rendered .callout > .callout-title + p {
   display: inline;
 }
-/* Il richiamo ripiegabile tiene il suo triangolo: il sommario resta una riga
-   a sé, e il testo comincia sotto. */
-.markdown-rendered .callout > summary.callout-title {
-  display: list-item;
-  cursor: pointer;
-}
-.markdown-rendered .callout > summary.callout-title + p {
+.print-page .markdown-rendered .callout > summary.callout-title + p {
   display: block;
 }
-.markdown-rendered summary.callout-title:focus-visible {
-  border-radius: var(--radius-xs);
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-.markdown-rendered .callout > .callout-title::before {
+.print-page .markdown-rendered .callout > .callout-title::before {
   content: "i";
   position: absolute;
   top: 14px;
@@ -8620,23 +8734,17 @@ button.cm-fub-page-icon:focus-visible {
   font-weight: var(--weight-bold);
   line-height: 1;
 }
-.markdown-rendered .callout[data-callout="warning"] > .callout-title::before,
-.markdown-rendered .callout[data-callout="caution"] > .callout-title::before,
-.markdown-rendered .callout[data-callout="important"] > .callout-title::before {
+.print-page .markdown-rendered .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="important"]) > .callout-title::before {
   content: "!";
   border-color: var(--warning);
   color: var(--warning);
 }
-.markdown-rendered .callout[data-callout="danger"] > .callout-title::before,
-.markdown-rendered .callout[data-callout="error"] > .callout-title::before,
-.markdown-rendered .callout[data-callout="bug"] > .callout-title::before {
+.print-page .markdown-rendered .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"]) > .callout-title::before {
   content: "!";
   border-color: var(--danger);
   color: var(--danger);
 }
-.markdown-rendered .callout[data-callout="tip"] > .callout-title::before,
-.markdown-rendered .callout[data-callout="success"] > .callout-title::before,
-.markdown-rendered .callout[data-callout="done"] > .callout-title::before {
+.print-page .markdown-rendered .callout:is([data-callout="tip"], [data-callout="success"], [data-callout="done"]) > .callout-title::before {
   content: "✓";
   border-color: var(--success);
   color: var(--success);
@@ -8687,24 +8795,24 @@ button.cm-fub-page-icon:focus-visible {
 }
 
 /* In Live, col cursore dentro, il callout resta un riquadro (D1): le righe
-   hanno la stessa carta neutra per ogni tipo, gli angoli la prima e l'ultima; la testata è la
-   pastiglia del tipo e il titolo. */
+   hanno la carta del richiamo a riposo, la stessa per ogni tipo, gli angoli la
+   prima e l'ultima; la testata è la pastiglia del tipo e il titolo. */
 .cm-editor .cm-content .cm-line.cm-fub-callout-line {
   padding-inline: var(--space-6);
-  background: var(--sheet-2);
+  background: color-mix(in srgb, var(--accent) 6%, var(--doc-bg));
 }
 /* La prima riga del riquadro: quella che non segue un'altra sua riga (il
    fratello a sinistra ha un nome, vedi `theme/fratelli.test.ts`). */
 .cm-editor .cm-content .cm-fub-callout-line:not(.cm-fub-callout-line + :where(.cm-fub-callout-line)) {
-  padding-top: var(--space-5);
-  border-top-left-radius: var(--radius-control);
-  border-top-right-radius: var(--radius-control);
+  padding-top: 14px;
+  border-top-left-radius: var(--radius-menu);
+  border-top-right-radius: var(--radius-menu);
 }
 .cm-editor .cm-content .cm-fub-callout-line:has(+ :not(.cm-fub-callout-line)),
 .cm-editor .cm-content .cm-fub-callout-line:last-child {
-  padding-bottom: var(--space-5);
-  border-bottom-right-radius: var(--radius-control);
-  border-bottom-left-radius: var(--radius-control);
+  padding-bottom: 14px;
+  border-bottom-right-radius: var(--radius-menu);
+  border-bottom-left-radius: var(--radius-menu);
 }
 /* Sulla carta del riquadro il verde dei segni vicini non si legge abbastanza
    (il tipo scritto a mano, `[!tip`, resta sorgente col cursore dentro): lì i
@@ -8771,13 +8879,20 @@ button.cm-fub-page-icon:focus-visible {
 .markdown-rendered details.fub-details > :not(summary) {
   margin-left: 1.4em;
 }
+/* La freccia del ripiegabile (il prototipo `.tw`): un quadretto di 22 px col
+   segno al centro, che al passaggio prende il fondo dei blocchi. */
 .cm-editor .cm-content .cm-fub-details-arrow {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
   color: var(--doc-gutter-fg);
-  border-radius: var(--radius-xs);
 }
 .cm-editor .cm-content .cm-fub-details-arrow:hover {
-  color: var(--doc-fg);
-  background: var(--doc-fill-soft);
+  background: var(--doc-block-hover);
 }
 .cm-editor .cm-content .cm-fub-details-arrow:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -8904,24 +9019,57 @@ button.cm-fub-page-icon:focus-visible {
 .markdown-rendered ul > li.task {
   margin-left: -1.25em;
 }
-/* La casella è quella dei controlli generici — una sola in tutta l'app, alta
-   quanto il corpo del testo. Qui c'è solo dove sta rispetto alla riga:
-   CodeMirror e il pezzo dei controlli le tolgono entrambi il margine. */
+/* La casella del compito (il prototipo `.chk`): la casella dei controlli
+   generici, vestita da pagina. Un quadretto di 17 px col filo della carta
+   disegnato dentro, che al passaggio prende l'accento; fatta, si riempie
+   d'accento e mostra la spunta. La spunta è il tratto `M3 8.5l3 3 7-7` del
+   prototipo a 12 px, ritagliato (la pelle non porta `url()`), nel colore che
+   l'accento chiede sopra di sé. La pagina stampata tiene la casella dei
+   controlli generici (la sua forma è di Esporta PDF); dove sta rispetto alla
+   riga vale per tutte: CodeMirror e i controlli le tolgono il margine. */
 .markdown-rendered li.task > input[type="checkbox"],
 .cm-editor .cm-content .cm-fub-checkbox {
   margin: 0 0.46em 0 0;
   vertical-align: -0.14em;
 }
-/* Il fatto arretra in grafite, con un tratto sopra. Solo il suo testo: ciò
-   che gli sta annidato sotto è un'altra voce, col suo stato. */
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"],
+.cm-editor .cm-content .cm-fub-checkbox {
+  width: 17px;
+  min-width: 17px;
+  height: 17px;
+  min-height: 17px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--doc-rule);
+}
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"]::before,
+.cm-editor .cm-content .cm-fub-checkbox::before {
+  width: 12px;
+  height: 12px;
+  clip-path: polygon(2.89px 5.74px, 4.5px 7.35px, 9.11px 2.74px, 10.39px 2.74px, 10.39px 4.01px, 5.14px 9.26px, 4.5px 9.53px, 3.86px 9.26px, 1.61px 7.01px, 1.61px 5.74px);
+}
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"]:hover,
+.cm-editor .cm-content .cm-fub-checkbox:hover {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"]:checked,
+.cm-editor .cm-content .cm-fub-checkbox:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+/* Il fatto (il prototipo `.blk.done .bc`) arretra nel grigio della pagina,
+   col tratto sopra nel filo della carta. Solo il suo testo: ciò che gli sta
+   annidato sotto è un'altra voce, col suo stato. */
 .markdown-rendered li.task[data-task="x"] > span,
 .markdown-rendered li.task[data-task="X"] > span,
 .markdown-rendered li.task[data-task="x"] > p,
 .markdown-rendered li.task[data-task="X"] > p,
 .cm-editor .cm-content .cm-fub-done {
-  color: var(--muted);
+  color: var(--doc-gutter-fg);
   opacity: 1;
   text-decoration: line-through;
+  text-decoration-color: var(--doc-rule);
   text-decoration-thickness: 1px;
 }
 /* Gli stati personalizzati conservano il simbolo accanto al controllo. */
@@ -9246,22 +9394,21 @@ button.cm-fub-page-icon:focus-visible {
   display: block;
   max-width: 100%;
   height: auto;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-menu);
 }
-/* Un'immagine da sola nel paragrafo è una figura (K10): la didascalia è il
-   suo testo alternativo, piccola e quieta sotto di lei, in Lettura come in
-   Live. */
+/* Un'immagine da sola nel paragrafo è una figura (K10, il prototipo `.imgf`):
+   la didascalia è il suo testo alternativo, piccola e quieta sotto di lei,
+   in Lettura come in Live. */
 .markdown-rendered figure:not(.mermaid-diagram),
 .cm-editor .cm-content .cm-fub-image figure {
   margin: var(--space-4) 0;
 }
 .markdown-rendered figure:not(.mermaid-diagram) > figcaption,
 .cm-editor .cm-content .cm-fub-image figcaption {
-  margin-top: var(--space-2);
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
+  margin-top: 0;
+  padding-top: var(--space-4);
+  color: var(--doc-gutter-fg);
+  font: var(--text-base) / 1.5 var(--font-ui);
   text-align: center;
 }
 /* La figura di un file Craft, di un PDF o di un documento (T15, T31) è
@@ -9769,7 +9916,7 @@ button.cm-fub-page-icon:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--sheet);
   box-shadow: var(--shadow-raise, var(--shadow-1));
-  color: var(--muted);
+  color: var(--doc-gutter-fg);
   font: var(--weight-bold) 11.5px/1 var(--font-ui);
   cursor: pointer;
   transition: transform var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
@@ -9781,7 +9928,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-comment-sign:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow-pop, var(--shadow-3));
-  color: var(--text);
+  color: var(--doc-fg);
 }
 .cm-fub-comment-bubble[data-active],
 .cm-fub-comment-sign[data-active] {
@@ -9792,18 +9939,13 @@ button.cm-fub-page-icon:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: 2px;
 }
-/* Nel testo il segno è più basso della riga: non la allarga. */
+/* Nel testo il segno ha la misura della bolla al margine (`.bub` del
+   prototipo, 26 px): i margini negativi in alto e in basso lo fanno contare
+   18 px nella riga, così non la allarga. */
 .cm-fub-comment-sign {
-  height: 20px;
+  margin-block: -4px;
   margin-inline: 3px 1px;
-  padding: 0 6px 0 2px;
-  vertical-align: -3px;
-  font-size: 11px;
-}
-.cm-fub-comment-sign .cm-fub-comment-avatar {
-  width: 16px;
-  height: 16px;
-  font-size: 8px;
+  vertical-align: middle;
 }
 /* Sul telefono i bottoni sono alti 44 px: il segno nel testo resta della sua
    misura, e il tocco lo dà un `::after` trasparente, che non disegna niente
@@ -9827,10 +9969,10 @@ button.cm-fub-page-icon:focus-visible {
 .kit-popover.cm-fub-comment-popover {
   padding: 0;
   overflow: hidden auto;
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-dialog);
   background: var(--sheet);
   box-shadow: var(--shadow-pop, var(--shadow-3));
-  font: var(--text-sm) / 1.4 var(--font-ui);
+  font: var(--text-base) / 1.4 var(--font-ui);
 }
 .cm-fub-comment-discussion {
   width: min(340px, calc(100vw - 16px));
@@ -9872,13 +10014,13 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-comment-message time {
   margin-left: 6px;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
   font-size: 12px;
   font-weight: var(--weight-regular);
 }
 .cm-fub-comment-message p {
   margin: 0;
-  color: var(--doc-fg);
+  color: var(--text);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -9902,6 +10044,7 @@ button.cm-fub-page-icon:focus-visible {
   min-width: 0;
   min-height: 20px;
   max-height: 120px;
+  padding: 2px;
   border: 0;
   outline: none;
   resize: none;
@@ -16916,18 +17059,25 @@ input.canvas-toolbar-item {
 /* La scadenza di un compito (`📅 AAAA-MM-GG`): una pastiglia sulla carta,
    nella Live come segno sul testo, in Lettura e nel recinto ```tasks``` come
    elemento. Rossa quando è passata, arancio quando è vicina: oggi o entro
-   una settimana. */
+   una settimana. La forma è quella del prototipo `.due`: alta 21 px, nel
+   carattere dell'interfaccia a 12 px; il corpo segue quello di lettura (due
+   terzi), così la pastiglia cresce col testo che la porta. */
 .cm-editor .cm-content .cm-fub-due,
 .markdown-rendered .task-due {
-  padding: 0.12em 0.5em;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: 1.75em;
+  margin-left: var(--space-2);
+  padding: 0 7px;
   border-radius: var(--radius-chip);
   background: var(--doc-fill-soft);
-  box-shadow: inset 0 0 0 1px var(--doc-rule);
+  box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
   color: var(--doc-gutter-fg);
-  font-family: var(--font-ui);
-  font-size: 0.8em;
-  font-weight: var(--weight-medium);
+  font: var(--weight-medium) calc(var(--text-reading) * 2 / 3) / 1 var(--font-ui);
   white-space: nowrap;
+  vertical-align: 2px;
 }
 .cm-editor .cm-content .cm-fub-due-near,
 .markdown-rendered .task-due-near {
@@ -16955,14 +17105,10 @@ input.canvas-toolbar-item {
 .cm-editor .cm-content .cm-fub-code .cm-fub-due-bad {
   background: transparent;
 }
-/* La misura della pastiglia è la stessa dovunque stia: dentro un codice, che
-   è già a 0.88em, i suoi 0.8em si contano dal testo intorno al codice. E un
-   codice che la pastiglia prende intero (`📅 \`2026-11-16\``) ne veste il
-   corpo: niente seconda toppa, niente seconda riduzione, la stessa voce. */
-.cm-editor .cm-content .cm-fub-code .cm-fub-due,
-.markdown-rendered code .task-due {
-  font-size: calc(0.8em / 0.88);
-}
+/* La misura della pastiglia è la stessa dovunque stia: il suo corpo si conta
+   da quello di lettura, non dal codice che la porta. E un codice che la
+   pastiglia prende intero (`📅 \`2026-11-16\``) ne veste il corpo: niente
+   seconda toppa, niente seconda riduzione, la stessa voce. */
 .cm-editor .cm-content .cm-fub-due .cm-fub-code,
 .markdown-rendered .task-due code {
   padding: 0;
@@ -17308,14 +17454,15 @@ input.canvas-toolbar-item {
   font-size: var(--text-xs);
 }
 /* I commenti nel testo (T21): in Scrittura e in Lettura il passo commentato
-   ha un fondo giallo leggero, più pieno col cursore dentro; i segni e i
+   ha il fondo dell'evidenziatore della pagina (`mark.cmt` del prototipo,
+   `--mark` → `--doc-highlight`), più pieno col cursore dentro; i segni e i
    messaggi non si vedono. In Sorgente il commento intero, segni compresi, ha
    il colore arancione. */
 .cm-editor .cm-content .cm-fub-comment-range,
 .markdown-rendered mark.comment-range {
   padding: 0 1px;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--doc-highlight) 70%, transparent);
+  background: var(--doc-highlight);
   box-shadow: 0 2px 0 -1px var(--highlight);
   color: inherit;
 }
@@ -17328,6 +17475,12 @@ input.canvas-toolbar-item {
   background:
     linear-gradient(color-mix(in oklab, var(--doc-highlight) 40%, transparent), color-mix(in oklab, var(--doc-highlight) 40%, transparent)),
     var(--doc-highlight);
+}
+/* Con la discussione aperta il segno scelto avvolge il passo
+   (`comments/discussions.ts`): il fondo lo dà lui solo, e il passo dentro
+   tiene il filo. Due fondi uno sull'altro scurirebbero il testo al buio. */
+.cm-editor .cm-content .cm-fub-comment-range-on .cm-fub-comment-range {
+  background: transparent;
 }
 .cm-editor .cm-content .cm-fub-comment-source {
   border-radius: 3px;
@@ -26912,20 +27065,23 @@ h6.ui-heading {
 
 /* --- il toast -------------------------------------------------------------- */
 /* Il messaggio che non chiede niente: l'esito di un comando, un lavoro finito,
-   un errore che non blocca. In basso a destra, sopra la banda di stato che
-   altrimenti coprirebbe; è la superficie più alta di tutte, e lo dice l'ombra.
-   La specie la dice il punto a sinistra — blu per una notizia, rosso per un
-   guasto — e il testo resta inchiostro: un guasto deve farsi notare senza
-   diventare più difficile da leggere. */
+   un errore che non blocca. È il `.toast` del prototipo «Fub, la cornice
+   nuova»: un'etichetta rovesciata in basso al centro, 14 px sopra la banda di
+   stato, la superficie più alta di tutte. Rovesciata vuol dire che il fondo è
+   l'inchiostro del tema e il testo è il foglio: di giorno scura, di notte
+   chiara, in ogni tema senza un colore suo. Un guasto lo dice il punto rosso
+   a sinistra; il testo resta della stessa tinta, perché un guasto deve farsi
+   notare senza diventare più difficile da leggere. */
 .toast-stack {
   position: fixed;
-  right: var(--space-6);
-  bottom: calc(var(--status-h) + var(--space-5));
+  left: 50%;
+  bottom: calc(var(--status-h) + 14px);
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-4);
+  transform: translateX(-50%);
   /* La pila è geometria: lascia passare il puntatore fra un toast e l'altro. */
   pointer-events: none;
 }
@@ -26934,30 +27090,29 @@ h6.ui-heading {
 }
 .toast {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  max-width: min(380px, calc(100vw - 2 * var(--space-6)));
-  padding: var(--space-5) var(--space-4) var(--space-5) var(--space-6);
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 9px 10px 9px 14px;
   border: none;
   border-radius: var(--radius-menu);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-6);
-  color: var(--text);
-  font-size: var(--text-base);
+  background: var(--text);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--sheet);
+  font-size: 12.5px;
   line-height: var(--leading-normal);
 }
-/* Il punto sta a metà della prima riga, qualunque sia il corpo del testo. */
-.toast::before {
+/* Il punto del guasto. Sul fondo rovesciato il rosso del tema si leggerebbe
+   poco (sotto 3:1 di giorno e di notte): mescolato col foglio diventa più
+   chiaro sull'etichetta scura e più scuro su quella chiara. Una notizia non
+   ha punto, come nel prototipo. */
+.toast[data-tone="guasto"]::before {
   content: "";
   flex: none;
   width: 8px;
   height: 8px;
-  margin: calc((1em * var(--leading-normal) - 8px) / 2) var(--space-1) 0 0;
   border-radius: var(--radius-pill);
-  background: var(--accent);
-}
-.toast[data-tone="guasto"]::before {
-  background: var(--danger);
+  background: color-mix(in oklab, var(--danger) 60%, var(--sheet));
 }
 
 /* Il testo va a capo dove l'avviso lo dice: un elenco di motivi resta un
@@ -26969,8 +27124,8 @@ h6.ui-heading {
   overflow-wrap: anywhere;
 }
 
-/* Le azioni sono parole, non bottoni: alte 24 per il dito e per il puntatore,
-   ma rientrate nella riga del testo con cui stanno. */
+/* Le azioni sono parole, non bottoni: alte 24 per il dito e per il puntatore
+   (`.toast button` del prototipo). */
 .toast-action,
 .toast-more,
 .toast-close {
@@ -26996,36 +27151,55 @@ h6.ui-heading {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Nel toast l'azione è verde come nel prototipo, ma sul fondo rovesciato:
+   l'accento mescolato a metà col foglio, chiaro sull'etichetta scura e scuro
+   su quella chiara. */
+.toast .toast-action {
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  color: color-mix(in oklab, var(--accent) 50%, var(--sheet));
+}
+.toast .toast-action:hover {
+  color: color-mix(in oklab, var(--accent) 50%, var(--sheet));
+}
 .toast-more {
   margin: 0;
   min-height: 24px;
   padding: 0 var(--space-4);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-6);
-  color: var(--muted);
+  background: var(--text);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: color-mix(in oklab, var(--sheet) 72%, var(--text));
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .toast-more:hover {
-  background: var(--bg-elev);
-  color: var(--text);
+  background: var(--text);
+  color: var(--sheet);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* La crocetta: il foglio attenuato, e al passaggio un velo del foglio, che
+   sul fondo rovesciato si vede (il velo dell'interfaccia è d'inchiostro). */
 .toast-close {
   width: 24px;
   padding: 0;
-  color: var(--muted);
+  color: color-mix(in oklab, var(--sheet) 72%, var(--text));
   font-size: var(--text-xl);
 }
 .toast-close:hover {
-  background: var(--overlay-hover);
-  color: var(--text);
+  background: color-mix(in oklab, var(--sheet) 14%, transparent);
+  color: var(--sheet);
 }
 .toast-close:active {
-  background: var(--overlay-active);
-  color: var(--text);
+  background: color-mix(in oklab, var(--sheet) 22%, transparent);
+  color: var(--sheet);
   transform: scale(0.96);
+}
+/* L'anello del fuoco d'accento sul fondo rovesciato si perderebbe: prende
+   il colore del testo del toast. */
+.toast :focus-visible {
+  outline-color: var(--sheet);
 }
 
 /* --- lo stato del documento ------------------------------------------------- */

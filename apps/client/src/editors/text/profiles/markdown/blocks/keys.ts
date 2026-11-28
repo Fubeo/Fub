@@ -15,23 +15,15 @@ import { indentLess, indentMore, insertTab, moveLineDown, moveLineUp } from "@co
 import { selectNextOccurrence } from "@codemirror/search";
 import { EditorSelection, type EditorState, type Extension, Prec } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
-import { getCM } from "@replit/codemirror-vim";
 import { calloutHead } from "../callout-head";
 import { keepingHeader, movesHeader } from "../commands";
 import { frontmatterRange } from "../render";
 import { type Block, type BlockKind, innermostAt, subtreeEnd } from "./model";
 import { cursorRun, moveRun, siblingsOf } from "./move";
-import { blockSelection, duplicateRun, runOfSelection, selectBlocks, setBlockSelection, spanOf, vimOn } from "./selection";
+import { blockSelection, duplicateRun, runOfSelection, selectBlocks, setBlockSelection, spanOf, vimNormal } from "./selection";
 import { modelOf, unwrap } from "./transform";
 
 type Command = (view: EditorView) => boolean;
-
-/// Vim acceso e fuori dal modo inserimento: i tasti sono suoi.
-function vimNormal(view: EditorView): boolean {
-  if (!vimOn(view)) return false;
-  const vim = (getCM(view)?.state as { vim?: { insertMode?: boolean } } | undefined)?.vim;
-  return !vim?.insertMode;
-}
 
 /// Un comando che si fa da parte durante una composizione e con Vim normale.
 function guarded(run: Command): Command {

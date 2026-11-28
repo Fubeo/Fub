@@ -3,7 +3,7 @@
 Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor.html`) e l'app, nell'area dei blocchi: maniglia e «+», menu del blocco, selezione di più blocchi, eliminazione e spostamento, trascinamento, cambio di tipo, Invio, Backspace e Tab nei blocchi, cursore fra un blocco e l'altro.
 
 > **Per chi:** chi corregge l'editor, per sapere quali gesti sono diversi dal prototipo prima di cambiarli.
-> **Risultato:** al ripasso del 2026-11-28, su 102 gesti 60 sono uguali, 34 diversi, 4 mancano nell'app, 1 non si può provare sul banco e 3 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 102 gesti 67 sono uguali, 27 diversi, 4 mancano nell'app, 1 non si può provare sul banco e 3 sono fuori dal lavoro.
 
 ## Ripasso del 2026-11-28
 
@@ -11,6 +11,7 @@ Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor
 - **Prototipo:** `PLAN-ui/editor.html` al commit `9a4cf1e94`. Lo script è lo stesso del 21/11 con una riga in più prima: i numeri delle righe crescono di uno.
 - **Prova:** ogni riga è rifatta con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-blocchi.mjs`), che partono dalla stessa nota e leggono testo, cursore, fuoco, menu e avvisi prima e dopo il gesto. Il comando è `node bench/gesti/sonda.mjs --pagina=blocchi` dalla cartella `apps/client`.
 - **Conti:** 60 uguali, 34 diversi, 4 mancano nell'app, 1 non provabile sul banco, 3 fuori dal lavoro (il cassetto e l'ispettore, fuori dal foglio della cornice). Il 21/11 erano 59, 31, 3, 2 e 7 non provati.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): Invio alla fine o nel mezzo di un paragrafo fa un paragrafo nuovo (61, 62); spostare la prima o l'ultima attività lascia la riga vuota in fondo all'elenco (86, 91); eliminare un blocco dà l'avviso con «Annulla» (31, 47, 48). Dopo: 67 uguali e 27 diversi.
 - **Cambiati dal 21/11:** 14 esiti.
   - Ora uguali: il colore del testo (22), il clic fuori dal menu (35), i blocchi spenti con Ctrl A (46), Invio su un elemento vuoto (65), un'attività trascinata sotto la seconda (85).
   - Ora diversi: Invio alla fine di un paragrafo (61, il testo scritto dopo resta nel paragrafo), il trascinamento sopra la prima attività e quello con Ctrl (86, 91: l'elenco cambia struttura), il trascinamento al bordo (92: la pagina torna in cima al rilascio), «Porta su una lavagna» (24, che nell'app agisce davvero).
@@ -146,8 +147,8 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 
 ## Riepilogo
 
-- Uguali: 60.
-- Diversi: 34.
+- Uguali: 67.
+- Diversi: 27.
 - Mancano nell'app: 4.
 - Non provabili sul banco: 1.
 - Fuori dal lavoro: 3.
@@ -155,11 +156,9 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 
 ## I cinque più visibili
 
-1. **Invio alla fine o nel mezzo di un paragrafo.** Nel prototipo nasce un paragrafo nuovo; nell'app si va a capo nello stesso paragrafo, e nel Markdown il testo scritto dopo resta attaccato a quello sopra.
-2. **Trascinare la prima o l'ultima attività di un elenco.** Il blocco si sposta, ma la riga vuota che chiude l'elenco resta al posto sbagliato: l'elenco si spezza o si unisce a quello sotto.
-3. **Eliminare un blocco senza un passo visibile per annullare.** Nel prototipo l'avviso «Eliminato» ha «Annulla»; nell'app il blocco sparisce senza avviso.
-4. **Trascinare al bordo della pagina.** La pagina scorre e il blocco va dove punta il mouse, ma al rilascio la pagina torna in cima e il cursore all'inizio della nota.
-5. **«Commenta» manca nel menu del blocco.** Nell'app il commento si apre con Ctrl Alt M, che il prototipo ha anch'esso.
+1. **Corretti il 28/11.** Invio alla fine o nel mezzo di un paragrafo (righe 61 e 62), la prima o l'ultima attività trascinata (86 e 91), l'eliminazione senza «Annulla» (31, 47 e 48).
+2. **Trascinare al bordo della pagina.** La pagina scorre e il blocco va dove punta il mouse, ma al rilascio la pagina torna in cima e il cursore all'inizio della nota.
+3. **«Commenta» manca nel menu del blocco.** Nell'app il commento si apre con Ctrl Alt M, che il prototipo ha anch'esso.
 
 ## Da provare nel passo successivo
 

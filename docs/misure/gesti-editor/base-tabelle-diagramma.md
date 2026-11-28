@@ -206,8 +206,8 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 161 | Pieno schermo: clic sullo sfondo | `pointerup` → idem | 3875 | un clic sullo sfondo senza trascinare chiude | uguale | [D-28] Dal codice (`ui/lightbox.ts`) |
 | 162 | Pieno schermo: Esc | tasto | 3876 | chiude | uguale | [D-29] |
 | 163 | Pieno schermo: × | `.dg-full-x` → idem | 3877 | chiude | uguale | [D-30] Dal codice (`ui/lightbox.ts`) |
-| 164 | Blocco del diagramma selezionato, Invio | tasto | 4417 | coi Blocchi il clic sul disegno sceglie il blocco, e Invio apre il sorgente col cursore all'inizio del corpo; il doppio clic lo apre subito | uguale | [D-31] corretto (`diagram-pointer.dom.test.ts`); anche le frecce da un blocco vicino lo scelgono |
-| 165 | Blocco del diagramma selezionato, Spazio | tasto | 4417 | col diagramma scelto lo Spazio ingrandisce e non scrive nel recinto; su un paragrafo scelto le lettere e lo Spazio non scrivono, Invio torna al testo | uguale | [D-32] corretto (`diagram-pointer.dom.test.ts`); incollare sui blocchi scelti li sostituisce ancora |
+| 164 | Blocco del diagramma selezionato, Invio | tasto | 4417 | coi Blocchi il clic sul disegno sceglie il blocco, e Invio apre il sorgente col cursore all'inizio del corpo; il doppio clic lo apre subito | uguale | [D-31] corretto (`diagram-pointer.dom.test.ts`; sonde `164-clic`, `164-su`); anche le frecce da un blocco vicino lo scelgono, e il clic non apre più lo schermo intero |
+| 165 | Blocco del diagramma selezionato, Spazio | tasto | 4417 | col diagramma scelto lo Spazio ingrandisce e non scrive nel recinto; su un paragrafo scelto le lettere e lo Spazio non scrivono, Invio torna al testo | uguale | [D-32] corretto (`diagram-pointer.dom.test.ts`; sonda `165-clic`); incollare sui blocchi scelti li sostituisce ancora |
 
 ## Riepilogo
 

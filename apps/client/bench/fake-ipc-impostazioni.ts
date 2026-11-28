@@ -501,10 +501,10 @@ export const SETTINGS: SettingEntry[] = [
       description: "Passo verticale della prosa lunga.",
       group: "Aspetto",
       scope: "machine",
-      kind: { kind: "number", default: 1.65, min: 1.2, max: 2.4 },
+      kind: { kind: "number", default: 1.62, min: 1.2, max: 2.4 },
       program_writable: false,
     },
-    value: 1.65,
+    value: 1.62,
     source: "default",
   },
   {

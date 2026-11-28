@@ -172,7 +172,7 @@ export const VOCI = [
   { n: 28, titolo: "«Aggiungi»: Tab e Invio", partenza: PROPRIETA, gesto: (page, h) => fuoco(page, h, AGGIUNGI, "Enter"), leggi: vociDelMenu },
   { n: 29, titolo: "«Aggiungi»: scrivere un nome", partenza: PROPRIETA, gesto: async (page, h) => { await clic(page, h, AGGIUNGI); await h.scrivi("Autore"); }, leggi: vociDelMenu },
   { n: 30, titolo: "«Aggiungi»: nome e tipo Testo", partenza: PROPRIETA, gesto: async (page, h) => { await clic(page, h, AGGIUNGI); await h.scrivi("Autore"); await voceIn(page, h, "Testo"); }, leggi: laTestata },
-  { n: 31, titolo: "«Aggiungi»: una proprietà suggerita", partenza: PROPRIETA, gesto: async (page, h) => { await clic(page, h, AGGIUNGI); await page.locator("[role=menu] [role^=menuitem]").nth(1).click({ timeout: 3_000 }); await h.fotogrammi(); }, leggi: laTestata },
+  { n: 31, titolo: "«Aggiungi»: una proprietà suggerita", partenza: PROPRIETA, gesto: async (page, h) => { await clic(page, h, AGGIUNGI); await page.locator(".cm-fub-page-popover .cm-fub-prop-menu-label").first().click({ timeout: 3_000 }); await h.fotogrammi(); }, leggi: laTestata },
   { n: 32, titolo: "«Aggiungi»: Esc", partenza: PROPRIETA, gesto: async (page, h) => { await clic(page, h, AGGIUNGI); await h.tasti("Escape"); } },
   { n: 33, titolo: "«Aggiungi»: tipo Numero", partenza: PROPRIETA, gesto: async (page, h) => { await clic(page, h, AGGIUNGI); await h.scrivi("Pagine"); await voceIn(page, h, "Numero"); }, leggi: laTestata },
   { n: 34, titolo: "«Altre N proprietà»: apre e chiude", partenza: PROPRIETA, gesto: async (page, h) => { await clic(page, h, ALTRE); await clic(page, h, ALTRE); }, leggi: (page) => page.locator(ALTRE).getAttribute("aria-expanded") },
