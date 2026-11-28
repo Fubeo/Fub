@@ -2,6 +2,8 @@
 // tabella e foglio coi gesti, diagramma, commenti, sbirciata, data e avviso.
 // Un pezzo di `bench/conformita/mappa-editor.mjs`, che lo monta accanto a
 // `viste.mjs` (che ha già la tabella a riposo e il foglio nella nota).
+import { fromTreeDrawer } from "../../scene/gesti-documenti.mjs";
+import { chooseMode, openNote } from "../../scene/gesti-scrittura.mjs";
 import { TUTTI, passo } from "./comuni.mjs";
 
 /// Il prototipo al passo della tabella, col fuoco sulla griglia: i tasti del
@@ -200,7 +202,7 @@ export const VISTE_AREE = {
       },
     },
     app: {
-      scena: "reading",
+      scena: "startup",
       prepara: async (page) => {
         await page.evaluate(async () => {
           const { notify } = await import("/src/ui/notify.ts");
@@ -226,8 +228,12 @@ export const VISTE_AREE = {
       },
     },
     app: {
-      scena: "reading",
+      scena: "startup",
       prepara: async (page) => {
+        // Come la scena `reading`, ma anche nella finestra stretta, dove
+        // l'albero sta nel cassetto.
+        await fromTreeDrawer(page, () => openNote(page, "Guida/Sintassi di Fub.md"));
+        await chooseMode(page, "reading");
         await page.keyboard.down("Control");
         await page.hover('.pane.focus .markdown-rendered a.wikilink[data-wikilink-page="Benvenuto"]');
         await page.waitForSelector(".link-preview .doc-preview > h1:first-child");
