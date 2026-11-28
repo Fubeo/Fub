@@ -12415,7 +12415,14 @@
       "name": "context-menu",
       "part": "motion",
       "hooks": [
-        "context-menu"
+        "context-menu",
+        "menu-items",
+        "menu-label",
+        "menu-icon",
+        "menu-glide",
+        "menu-clipboard",
+        "menu-clipboard-glide",
+        "menu-quick"
       ],
       "states": [
         "rest",

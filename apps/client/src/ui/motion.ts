@@ -68,11 +68,12 @@ const SURFACES: readonly (readonly [string, SurfaceMotion])[] = [
   ],
   // Il menu del tasto destro entra con `enterAtPoint` (`ui/menu-enter.ts`) ed
   // esce lasciando una copia che si stringe e sfuma, come `cxout` del
-  // prototipo (riga 1278): scala 0,965, 170 ms, `cubic-bezier(.4, 0, .8, .4)`.
-  // Col moto ridotto nessuna copia (riga 2578).
+  // prototipo (riga 1278): scala 0,965, `cubic-bezier(.4, 0, .8, .4)`, ma in
+  // 140 ms invece di 170, il tetto delle uscite del banco del moto (regola 5:
+  // chi chiude ha già deciso). Col moto ridotto nessuna copia (riga 2578).
   [
     ".context-menu.menu-at-point",
-    { from: { opacity: 0 }, to: { scale: 0.965, opacity: 0 }, spring: "snap", leave: "state", leaveTimed: { ms: 170, easing: "cubic-bezier(0.4, 0, 0.8, 0.4)" }, reduced: "none" },
+    { from: { opacity: 0 }, to: { scale: 0.965, opacity: 0 }, spring: "snap", leave: "state", leaveTimed: { ms: 140, easing: "cubic-bezier(0.4, 0, 0.8, 0.4)" }, reduced: "none" },
   ],
   // Il menu aperto da un pulsante entra come ogni pannello del prototipo
   // (`popin`, righe 469-471): 4 px più su e a scala 0,98, in 140 ms, dal bordo

@@ -1241,8 +1241,7 @@ describe("il moto del menu", () => {
     const play = driver.plays.find((p) => p.el.id === "context-menu")!;
     expect(play).toBeDefined();
     expect(play.timing.duration).toBe(140);
-    expect(String(play.keyframes[0]!.transform)).toContain("translate(0px, -4px)");
-    expect(String(play.keyframes[0]!.transform)).toContain("scale(0.98");
+    expect(String(play.keyframes[0]!.transform)).toMatch(/translate\(0px, -4px\).*scale\(0\.98/);
   });
 
   it("il sottomenu entra da destra", async () => {

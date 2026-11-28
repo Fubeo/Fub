@@ -749,12 +749,14 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
   }
 
   function openMenu(trigger: HTMLButtonElement, items: readonly MenuItem[], options: Omit<ContextMenuOptions, "onClose"> = {}): void {
-    const box = trigger.getBoundingClientRect();
     trigger.setAttribute("aria-expanded", "true");
+    // Un menu a tendina, non quello del posto: si apre sotto il pulsante ed
+    // entra come i pannelli del prototipo (`popin`). La ricerca scrivendo resta.
     showContextMenu(
-      new MouseEvent("click", { clientX: box.left, clientY: box.bottom }),
+      trigger,
       [...items],
       {
+        search: true,
         ...options,
         onClose: () => {
           trigger.setAttribute("aria-expanded", "false");

@@ -113,16 +113,6 @@
 .context-menu .menu-lit .menu-icon {
   color: var(--accent-soft);
 }
-/* Il nome e la figura cambiano in 120 ms; premuta, il nome si sposta di un
-   pixel (`.m-i .lb`, `.m-i .ic`, PLAN-ui/editor.html riga 1274). Le scelte in
-   riga non hanno nome che si sposti. */
-.context-menu .menu-items .menu-label,
-.context-menu .menu-items .menu-icon {
-  transition: transform 0.12s, color 0.12s;
-}
-.context-menu .menu-items [role^="menuitem"]:active .menu-label {
-  transform: translateX(1px);
-}
 .context-menu .menu-more {
   transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.12s;
 }
@@ -144,8 +134,6 @@
   border-radius: var(--radius-control);
   background: var(--overlay-hover);
   pointer-events: none;
-  /* La tinta delle voci pericolose cambia in 120 ms (`.m-hl`, riga 1271). */
-  transition: background-color 0.12s;
 }
 .context-menu button:focus-visible {
   outline-offset: calc(var(--focus-ring-width) * -1);
@@ -348,9 +336,6 @@
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--text) 6%, transparent), var(--shadow-1);
   opacity: 0;
   pointer-events: none;
-  /* Appare e si fa d'accento in 140 ms (`.m-thl`, riga 1319); lo scivolare è
-     di `ui/menu.ts`. */
-  transition: opacity 0.14s, background-color 0.14s, box-shadow 0.14s;
 }
 .context-menu .menu-clipboard.is-on .menu-clipboard-glide,
 .context-menu .menu-clipboard.menu-pressed .menu-clipboard-glide {
@@ -370,7 +355,6 @@
   bottom: 9px;
   width: 1px;
   background: var(--border-strong);
-  transition: opacity 0.14s;
 }
 .context-menu .menu-clipboard.is-on .menu-quick::before,
 .context-menu .menu-clipboard.menu-pressed .menu-quick::before {
@@ -385,15 +369,6 @@
 .context-menu .menu-clipboard .menu-quick {
   padding-inline: 0;
   line-height: inherit;
-  /* Il colore cambia in 140 ms e premuta si stringe (`.m-t`, righe 1322 e
-     1324); la figura cambia colore in 140 ms (`.m-t .ti`, riga 1323). */
-  transition: color 0.14s, transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.context-menu .menu-clipboard .menu-quick:active {
-  transform: scale(0.97);
-}
-.context-menu .menu-clipboard .menu-quick svg {
-  transition: color 0.14s;
 }
 .context-menu .menu-clipboard .menu-quick.menu-lit {
   color: var(--text);
