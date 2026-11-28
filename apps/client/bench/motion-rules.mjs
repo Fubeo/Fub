@@ -69,6 +69,27 @@ const SERVICE = new Set(["offset", "easing", "composite", "computed-offset"]);
 /// pelle da un'animazione di geometria.
 const PAINT = /^(color|background-color|background|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?-color|border-color|outline-color|box-shadow|text-shadow|fill|stroke|text-decoration-color|caret-color|column-rule-color|accent-color)$/;
 
+/// Le transizioni di sola pittura che vengono dal prototipo approvato della
+/// cornice e che la regola 3 lascia passare: il colore della pelle di un
+/// pulsante sotto il puntatore, non il moto della coreografia. Ognuna ha il
+/// bersaglio (la fine del percorso dell'elemento), le proprietà e il motivo.
+export const PROTOTYPE_PAINT = Object.freeze([
+  Object.freeze({
+    target: /button\.cm-fub-block-grip(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "la maniglia dei blocchi prende fondo e colore in 120 ms al passaggio e alla pressione, come `.gutter .grip` del prototipo (PLAN-ui/editor.html, righe 854-855)",
+  }),
+]);
+
+/// Se una transizione CSS di sola pittura su `target` è una di
+/// `PROTOTYPE_PAINT`. Vale solo per le transizioni CSS: una scrittura in linea
+/// a ogni fotogramma resta estranea.
+export function prototypePaint(kind, target, property) {
+  if (kind !== "transizione CSS") return false;
+  return PROTOTYPE_PAINT.some((entry) => entry.target.test(target) && entry.properties.includes(property));
+}
+
 /// Il nome di una proprietà come lo scrive il CSS: i fotogrammi chiave la
 /// danno in `camelCase`, gli eventi delle transizioni col trattino.
 export function cssName(name) {

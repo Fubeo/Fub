@@ -86,6 +86,8 @@ export declare const CONTINUITY: { readonly px: number; readonly opacity: number
 export declare const CHOREOGRAPHIES: readonly Choreography[];
 export declare const UNCOVERED: readonly Uncovered[];
 export declare function cssName(name: string): string;
+export declare const PROTOTYPE_PAINT: readonly { readonly target: RegExp; readonly properties: readonly string[]; readonly motivo: string }[];
+export declare function prototypePaint(kind: string, target: string, property: string): boolean;
 export declare function family(name: string): "allowed" | "paint" | "layout";
 export declare function foreignProperties(names: readonly string[]): string[];
 export declare function foreignInKeyframes(keyframes: readonly object[]): string[];

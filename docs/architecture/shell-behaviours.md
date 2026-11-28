@@ -21,7 +21,12 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   alla chiusura il fuoco torna al comando che ha aperto la superficie. Le
   guardie sono `ui/a11y.test.ts`, `kit/dialog.test.ts` e la scena
   `dialog-long` del banco.
-- **Avvisi.** I toast si impilano (al più tre visibili), portano azioni e un
+- **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
+  stato (al più tre visibili). Ognuno è un'etichetta rovesciata, come il
+  `.toast` del prototipo «Fub, la cornice nuova»: fondo dell'inchiostro del
+  tema e testo del foglio, di giorno scura e di notte chiara; le azioni sono
+  parole verdi alte 24 px, un guasto ha il punto rosso a sinistra
+  (`skin/centres.css`). Portano azioni e un
   «Annulla» generico quando l'esito del comando dichiara `outcome.undo`; il
   centro attività tiene lo storico dei lavori. Ogni lavoro ha un nome nella
   lingua dell'interfaccia: lo dà chi l'ha chiesto, appena l'esito del comando

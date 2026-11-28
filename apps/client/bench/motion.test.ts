@@ -31,6 +31,7 @@ import {
   midpoint,
   perFrame,
   residue,
+  prototypePaint,
 } from "./motion-rules.mjs";
 
 /// Le scene da cui una coreografia può partire: quelle con le foto e quelle
@@ -179,6 +180,20 @@ describe("la regola 3: solo le proprietà ammesse", () => {
       { target: slot, property: "translate", frames: 30 },
       { target: slot, property: "opacity", frames: 12 },
     ])).toEqual([{ target: slot, property: "height", frames: 2 }]);
+  });
+});
+
+describe("la regola 3: la pittura che viene dal prototipo", () => {
+  const grip = "div.cm-fub-block-handles:nth-child(3) > button.cm-fub-block-grip:nth-child(2)";
+  it("lascia passare il colore della maniglia, solo come transizione CSS", () => {
+    expect(prototypePaint("transizione CSS", grip, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", grip, "color")).toBe(true);
+  });
+  it("non lascia passare altro: geometria, scritture in linea, altri bersagli", () => {
+    expect(prototypePaint("transizione CSS", grip, "width")).toBe(false);
+    expect(prototypePaint("scrittura in linea a ogni fotogramma", grip, "color")).toBe(false);
+    expect(prototypePaint("transizione CSS", "div > button.cm-fub-block-menu", "color")).toBe(false);
+    expect(prototypePaint("transizione CSS", `${grip} > svg`, "color")).toBe(false);
   });
 });
 
