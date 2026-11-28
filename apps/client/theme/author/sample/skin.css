@@ -27172,6 +27172,19 @@ h6.ui-heading {
 .launcher-note[data-failed] {
   color: var(--danger);
 }
+/* «Tutto» senza risultati, come `.k-none` del prototipo: la frase in
+   inchiostro e sotto i tasti che servono, allineati a sinistra. */
+.launcher-note[data-suggest] {
+  display: grid;
+  gap: 4px;
+  padding: 16px 10px;
+  font-size: 13px;
+  text-align: start;
+}
+.launcher-note[data-suggest] b {
+  color: var(--text);
+  font-weight: 600;
+}
 
 /* L'anteprima della nota attiva, accanto all'elenco: un vassoio un gradino
    sotto la carta, e sopra il foglio della nota, rialzato, con la resa della
@@ -27290,7 +27303,8 @@ h6.ui-heading {
 }
 /* Un tasto o una sintassi dentro una frase dei dati: la pastiglia dei tasti,
    come nella banda. */
-.launcher-preview-key {
+.launcher-preview-key,
+.launcher-note-key {
   padding: 3px 5px 2px;
   border: none;
   border-radius: 5px;

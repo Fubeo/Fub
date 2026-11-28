@@ -2252,6 +2252,7 @@
     "launcher-row-title",
     "launcher-row-meta",
     "launcher-note",
+    "launcher-note-key",
     "launcher-preview",
     "launcher-preview-sheet",
     "launcher-preview-page",
@@ -4827,6 +4828,7 @@
     "launcher-row-title": "cornice",
     "launcher-row-meta": "cornice",
     "launcher-note": "cornice",
+    "launcher-note-key": "cornice",
     "launcher-preview": "cornice",
     "launcher-preview-sheet": "cornice",
     "launcher-preview-page": "cornice",
@@ -11210,7 +11212,8 @@
         "launcher-row-icon",
         "launcher-row-title",
         "launcher-row-meta",
-        "launcher-note"
+        "launcher-note",
+        "launcher-note-key"
       ],
       "states": [
         "rest",
@@ -13694,7 +13697,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2573,
+    "hooks": 2574,
     "state_names": 7,
     "assigned_states": 1239,
     "components": 369,

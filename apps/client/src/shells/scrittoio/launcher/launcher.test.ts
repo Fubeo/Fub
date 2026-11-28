@@ -130,6 +130,13 @@ vi.mock("../../../state/organization", () => ({
     world.log.push(`pin ${doc} ${pinned}`);
   },
 }));
+// «Sposta in…» delle azioni: lo stesso selettore delle cartelle dell'albero.
+vi.mock("../../../panels/explorer-rows", () => ({
+  pickMoveFolders: async (docs: string[]) => {
+    world.log.push(`move ${docs.join(",")}`);
+    return true;
+  },
+}));
 vi.mock("../../../state/people", () => ({
   createPerson: async (name: string) => {
     world.log.push(`person ${name}`);
@@ -167,7 +174,9 @@ vi.mock("../../../state/vault", () => ({
   },
 }));
 vi.mock("../../../ui/palette", () => ({
-  startCommand: (entry: { id: string }) => world.log.push(`start ${entry.id}`),
+  // Un comando che parte a lanciatore ancora aperto lo dice: la domanda che
+  // apre (il tipo della nota nuova, un modulo) non avrebbe il fuoco.
+  startCommand: (entry: { id: string }) => world.log.push(`start ${entry.id}${document.querySelector(".launcher") ? " (lanciatore aperto)" : ""}`),
   rememberCommand: (id: string) => world.log.push(`remember command ${id}`),
   scopeLabel: () => "legge · una nota",
 }));
@@ -177,7 +186,7 @@ import { PREVIEW_DELAY_MS, PREVIEW_SLOW_MS } from "./preview";
 
 const nothing = (note: string | null = null): Listing => ({ rows: [], note, total: null });
 /// Una risposta senza righe che offre di creare la nota `name`.
-const offer = (name: string, note = `launcher.note.all.create ${JSON.stringify({ query: name, name })}`): Listing => ({ ...nothing(note), create: name });
+const offer = (name: string, note = `launcher.note.all.none ${JSON.stringify({ query: name })}`): Listing => ({ ...nothing(note), suggest: true, create: name });
 const listed = (rows: Row[], total: number | null = null): Listing => ({ rows, note: null, total });
 const note = (doc: string, extra: Partial<Extract<Row, { kind: "note" }>> = {}): Row => ({
   kind: "note",
@@ -758,7 +767,10 @@ describe("scegliere una riga", () => {
     world.answer = () => offer("Idea nuova");
     launcher.open("all");
     typed("Idea nuova");
-    expect(said()).toBe('launcher.note.all.create {"query":"Idea nuova","name":"Idea nuova"}');
+    // La frase in grassetto, e sotto i tasti nei loro riquadri (prototipo, `.k-none`).
+    expect(document.querySelector(".launcher-note b")?.textContent).toBe('launcher.note.all.none {"query":"Idea nuova"}');
+    expect([...document.querySelectorAll(".launcher-note kbd.launcher-note-key")].map((key) => key.textContent)).toEqual(["Shift+Enter", ">"]);
+    expect(said()).toBe('launcher.note.all.none {"query":"Idea nuova"}launcher.note.suggest.create {"key":"Shift+Enter","name":"Idea nuova","commands":">"}');
     press(field(), "Enter", { shiftKey: true });
     await settle();
     expect(world.log).toEqual(["create Idea nuova in -", "open Nuova.md", "focus editor"]);
@@ -867,6 +879,21 @@ describe("scegliere una riga", () => {
     press(field(), "Enter", { shiftKey: true });
     await settle();
     expect(world.log).toEqual(["create Aree/Eventi/prova caccia in -", "open Nuova.md", "focus editor"]);
+  });
+
+  it("«Nuova nota» parte a lanciatore chiuso e col fuoco restituito: la domanda del tipo che apre resta sua", async () => {
+    const elsewhere = document.getElementById("altrove")!;
+    elsewhere.focus();
+    const shell = command("shell.note.new", "Mod-N");
+    world.answer = () => listed([{ kind: "command", key: "c:1", entry: shell }]);
+    launcher.open("commands");
+    typed("nuova nota");
+    press(field(), "Enter");
+    expect(world.log).toEqual(["remember command shell.note.new", "start shell.note.new"]);
+    expect(surface()).toBeNull();
+    // Il fuoco è tornato prima che il comando partisse: un menu aperto da lui
+    // lo prende e nessuno glielo toglie dopo.
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("un comando si avvia col modulo che esiste già; uno di shell si ricorda", async () => {
@@ -999,8 +1026,9 @@ describe("le azioni di una riga (Tab)", () => {
     press(field(), "Tab");
     const shown = rowsShown();
     expect(shown[0]).toBe('launcher.group.actions {"name":"Uno"}');
-    expect(shown).toHaveLength(7);
-    expect(titles()).toEqual(["launcher.action.open", "launcher.action.split", "launcher.action.peek", "launcher.action.rename", "launcher.action.copy_link", "launcher.action.pin"]);
+    expect(shown).toHaveLength(8);
+    // Rinomina e Sposta in… sono due voci, come nel prototipo.
+    expect(titles()).toEqual(["launcher.action.open", "launcher.action.split", "launcher.action.peek", "launcher.action.rename", "launcher.action.move", "launcher.action.copy_link", "launcher.action.pin"]);
     expect(bandSays()).toContain("launcher.hint.back");
     // Con le azioni aperte la domanda non si porta al pannello: il controllo sparisce.
     expect(toPanel().hidden).toBe(true);
@@ -1078,8 +1106,8 @@ describe("le azioni di una riga (Tab)", () => {
   it("Copia il link copia il link della nota, e Appunta la appunta o la toglie", async () => {
     launcher.open("all");
     press(field(), "Tab");
-    // Dalla prima azione (Apri qui): tre giù, a Copia il link.
-    for (let step = 0; step < 4; step++) press(field(), "ArrowDown");
+    // Dalla prima azione (Apri qui): cinque giù, a Copia il link.
+    for (let step = 0; step < 5; step++) press(field(), "ArrowDown");
     press(field(), "Enter");
     await settle();
     expect(world.log).toEqual(["copy links Guida/Uno.md"]);
@@ -1088,10 +1116,20 @@ describe("le azioni di una riga (Tab)", () => {
   it("Appunta scrive l'appunto della nota, e la voce dice se è già appuntata", async () => {
     launcher.open("all");
     press(field(), "Tab");
-    for (let step = 0; step < 5; step++) press(field(), "ArrowDown");
+    for (let step = 0; step < 6; step++) press(field(), "ArrowDown");
     press(field(), "Enter");
     await settle();
     expect(world.log).toEqual(["pin Guida/Uno.md true"]);
+  });
+
+  it("Sposta in… apre il selettore delle cartelle per la nota, senza rinominarla", async () => {
+    launcher.open("all");
+    press(field(), "Tab");
+    for (let step = 0; step < 4; step++) press(field(), "ArrowDown");
+    press(field(), "Enter");
+    await settle();
+    expect(world.log).toEqual(["move Guida/Uno.md"]);
+    expect(surface()).toBeNull();
   });
 
   it("Rinomina lancia il comando di rinominare con la nota già scritta", async () => {
@@ -1334,7 +1372,7 @@ describe("le risposte che arrivano tardi", () => {
     world.answer = () => offer("Stampa");
     launcher.open("all");
     typed("Stampa");
-    expect(said()).toBe('launcher.note.all.create {"query":"Stampa","name":"Stampa"}');
+    expect(said()).toBe('launcher.note.all.none {"query":"Stampa"}launcher.note.suggest.create {"key":"Shift+Enter","name":"Stampa","commands":">"}');
     world.answer = () => listed([note("R1/Stampa.pdf")]);
     emit("documents");
     expect(titles()).toEqual(["Stampa"]);
