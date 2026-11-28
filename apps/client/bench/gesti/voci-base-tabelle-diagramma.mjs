@@ -206,6 +206,8 @@ export const VOCI = [
   // Il valore scritto resta? Si torna sulla cella e si legge il campo di F2.
   { n: "103-rilettura", titolo: "Scrivere 1000, Invio, tornare su e F2", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowDown", "ArrowRight", "1000", "Enter")(p, h); await p.waitForTimeout(1000); await h.tasti("ArrowUp"); await h.tasti("F2"); }, leggi: ilFoglio },
   { n: "107-rilettura", titolo: "Canc su una cella dei dati, poi F2", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowDown", "ArrowRight", "Delete")(p, h); await p.waitForTimeout(1000); await h.tasti("F2"); }, leggi: ilFoglio },
+  // Il valore scritto resta anche uscendo dalla scheda: la resa si rilegge.
+  { n: "103-uscita", titolo: "Scrivere 1000, Invio, poi uscire dalla scheda", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowDown", "ArrowRight", "1000", "Enter")(p, h); await p.waitForTimeout(1000); await h.tasti("Escape"); await h.tasti("Escape"); await p.waitForTimeout(1500); }, leggi: ilFoglio },
   { n: 104, titolo: "Tab nel foglio", partenza: SCHEDE, gesto: nelFoglio("Tab"), leggi: ilFoglio },
   { n: 105, titolo: "Maiusc Tab nel foglio", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowRight")(p, h); await h.tasti("Shift+Tab"); }, leggi: ilFoglio },
   { n: 106, titolo: "Esc in modifica nel foglio", partenza: SCHEDE, gesto: nelFoglio("9", "Escape"), leggi: ilFoglio },
@@ -263,6 +265,7 @@ export const VOCI = [
   { n: 162, titolo: "Esc nel riquadro grande", partenza: FUORI, gesto: async (p, h) => { await menuDelDiagramma(p, h); await h.voce("Ingrandisci"); await h.tasti("Escape"); }, leggi: ilDiagramma },
   // Il blocco del diagramma scelto davvero: si sceglie «Ultima riga.» e si sale.
   { n: "164-blocco", titolo: "Blocco del diagramma scelto (dal paragrafo sotto), Invio", partenza: FUORI, gesto: async (p, h) => { await h.clic("Ultima riga", 3); await h.tasti("Escape", "ArrowUp", "Enter"); }, leggi: ilDiagramma },
+  { n: "164-su", titolo: "Esc sul paragrafo sotto, freccia in su, Invio", partenza: FUORI, gesto: async (p, h) => { await h.tasti("Escape", "ArrowUp", "Enter"); }, leggi: ilDiagramma },
   { n: "165-blocco", titolo: "Blocco del diagramma scelto (dal paragrafo sotto), Spazio", partenza: FUORI, gesto: async (p, h) => { await h.clic("Ultima riga", 3); await h.tasti("Escape", "ArrowUp", "Space"); }, leggi: ilDiagramma },
   { n: "138-questo", titolo: "Vale per Questo, poi uno stile", partenza: FUORI, gesto: async (p, h) => { await menuDelDiagramma(p, h); await p.locator(".diagram-menu-segment", { hasText: "Questo" }).first().click(); await p.locator(".diagram-menu-style").nth(2).click(); await h.fotogrammi(); }, leggi: ilDiagramma },
   // Il blocco del diagramma scelto con un clic sul disegno.

@@ -3,7 +3,7 @@
 Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor.html`) e l'app, nell'area dei blocchi: maniglia e «+», menu del blocco, selezione di più blocchi, eliminazione e spostamento, trascinamento, cambio di tipo, Invio, Backspace e Tab nei blocchi, cursore fra un blocco e l'altro.
 
 > **Per chi:** chi corregge l'editor, per sapere quali gesti sono diversi dal prototipo prima di cambiarli.
-> **Risultato:** al ripasso del 2026-11-28, su 102 gesti 60 sono uguali, 34 diversi, 4 mancano nell'app, 1 non si può provare sul banco e 3 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 102 gesti 67 sono uguali, 27 diversi, 4 mancano nell'app, 1 non si può provare sul banco e 3 sono fuori dal lavoro.
 
 ## Ripasso del 2026-11-28
 
@@ -11,6 +11,7 @@ Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor
 - **Prototipo:** `PLAN-ui/editor.html` al commit `9a4cf1e94`. Lo script è lo stesso del 21/11 con una riga in più prima: i numeri delle righe crescono di uno.
 - **Prova:** ogni riga è rifatta con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-blocchi.mjs`), che partono dalla stessa nota e leggono testo, cursore, fuoco, menu e avvisi prima e dopo il gesto. Il comando è `node bench/gesti/sonda.mjs --pagina=blocchi` dalla cartella `apps/client`.
 - **Conti:** 60 uguali, 34 diversi, 4 mancano nell'app, 1 non provabile sul banco, 3 fuori dal lavoro (il cassetto e l'ispettore, fuori dal foglio della cornice). Il 21/11 erano 59, 31, 3, 2 e 7 non provati.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): Invio alla fine o nel mezzo di un paragrafo fa un paragrafo nuovo (61, 62); spostare la prima o l'ultima attività lascia la riga vuota in fondo all'elenco (86, 91); eliminare un blocco dà l'avviso con «Annulla» (31, 47, 48). Dopo: 67 uguali e 27 diversi.
 - **Cambiati dal 21/11:** 14 esiti.
   - Ora uguali: il colore del testo (22), il clic fuori dal menu (35), i blocchi spenti con Ctrl A (46), Invio su un elemento vuoto (65), un'attività trascinata sotto la seconda (85).
   - Ora diversi: Invio alla fine di un paragrafo (61, il testo scritto dopo resta nel paragrafo), il trascinamento sopra la prima attività e quello con Ctrl (86, 91: l'elenco cambia struttura), il trascinamento al bordo (92: la pagina torna in cima al rilascio), «Porta su una lavagna» (24, che nell'app agisce davvero).
@@ -71,7 +72,7 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 28 | Menu del blocco → Sposta in… → scelta della nota | voce «Sposta in…» → nota | 2894, 2908–2911: Il blocco va in fondo alla nota; al suo posto resta un link ↗ e un avviso con «Annulla» | Si apre la scelta della nota; poi il comando di spostamento non è nell'host finto del banco | non provabile sul banco | il banco non ha il comando; dal codice (`state/move-block.ts`) il nucleo scrive le due note insieme e l'avviso ha «Annulla»: se al posto resti il link ↗ va visto nell'app vera |
 | 29 | Menu del blocco → Copia il link al blocco | voce «Copia il link al blocco» | 2895: Avviso «Copiato [[…]]», e il blocco riceve un id | Avviso «Link al blocco copiato: [[Live#^…]]»; il blocco riceve l'id ` ^…` in fondo al testo | uguale | il 21/11 il testo non cambiava; ora l'id si scrive come nel prototipo |
 | 30 | Menu del blocco → Blocco sincronizzato | voce «Blocco sincronizzato» | 2896: Avviso che la trasclusione è copiata; non fa nulla | Si apre la scelta della nota dove incollare il blocco | diverso | — |
-| 31 | Menu del blocco → Elimina | voce «Elimina» (Canc) | 2898, 2901–2907: Il blocco va via; avviso «Eliminato» con «Annulla» | Il blocco va via; nessun avviso e nessun «Annulla» | diverso | manca un passo d'annullamento visibile |
+| 31 | Menu del blocco → Elimina | voce «Elimina» (Canc) | 2898, 2901–2907: Il blocco va via; avviso «Eliminato» con «Annulla» | Il blocco va via; avviso «Eliminato: Testo.» con «Annulla», che rimette il testo anche dopo altre modifiche | uguale | corretto (`undo-offer.ts`, `blocks/delete-undo.dom.test.ts`) |
 | 32 | Menu della maniglia: freccia giù e Invio | tasti del menu | 2660–2671: Invio su «Colore» apre il sottomenu Testo e Sfondo | Stesso sottomenu Testo e Fondo | uguale | — |
 | 33 | Si scrive «Elim» nel menu | campo di ricerca del menu | 2587–2681: La lista si riduce a «Elimina» | La lista si riduce a «Elimina» | uguale | — |
 | 34 | Esc chiude il menu del blocco | menu del blocco | 2660–2671: Il menu si chiude | Il menu si chiude | uguale | — |
@@ -87,8 +88,8 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 44 | Ctrl A nel testo (prima pressione) | testo del blocco | 4406–4408: Seleziona il testo del blocco | Seleziona il testo del blocco | uguale | — |
 | 45 | Ctrl A nel testo (seconda pressione) | testo del blocco | 4408–4409: Seleziona tutti i blocchi (28 nella nota di prova) | Seleziona tutti i blocchi del corpo | uguale | — |
 | 46 | Blocchi spenti dal menu della pagina: Ctrl A | preferenza «Blocchi: maniglie e selezione» | 4305–4307, 4312: Ctrl A prende tutto il testo della nota | «Blocchi: maniglie e selezione» nel menu ⋯ del riquadro: spenti, l'avviso lo dice, le maniglie spariscono e Ctrl A prende tutto il testo | uguale | cambiato dal 21/11 (allora non provato): la voce sta nel menu del riquadro, non nelle impostazioni |
-| 47 | Blocco selezionato: Canc | tasti della selezione | 4416: Elimina il blocco; avviso «Eliminato» con «Annulla» | Elimina il blocco; nessun avviso | diverso | manca il passo d'annullamento visibile |
-| 48 | Blocco selezionato: Backspace | tasti della selezione | 4416: Elimina il blocco; avviso «Eliminato» con «Annulla» | Elimina il blocco; nessun avviso | diverso | come la riga precedente |
+| 47 | Blocco selezionato: Canc | tasti della selezione | 4416: Elimina il blocco; avviso «Eliminato» con «Annulla» | Elimina il blocco; avviso «Eliminato» con «Annulla» | uguale | corretto (`blocks/delete-undo.dom.test.ts`) |
+| 48 | Blocco selezionato: Backspace | tasti della selezione | 4416: Elimina il blocco; avviso «Eliminato» con «Annulla» | Elimina il blocco; avviso «Eliminato» con «Annulla» | uguale | come la riga precedente |
 | 49 | Blocco selezionato: Ctrl Maiusc+freccia giù | tasti della selezione | 4413, 2912–2917: Il blocco scende di un posto | Il blocco scende di un posto | uguale | — |
 | 50 | Blocco selezionato: Ctrl Maiusc+freccia su | tasti della selezione | 4413, 2912–2917: Il blocco sale di un posto | Il blocco sale di un posto | uguale | — |
 | 51 | Cursore in un paragrafo: Ctrl Maiusc+freccia giù | tasti nel blocco | 4423: Il blocco scende di un posto | Il blocco scende di un posto | uguale | — |
@@ -101,8 +102,8 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 58 | Clic fuori dai blocchi | titolo della pagina / barra in alto | 4340: La selezione si toglie (clic sul titolo) | Nello spazio vuoto dell'editor la selezione si toglie; sulla barra in alto resta | diverso | dipende dal punto del clic |
 | 59 | Clic nel testo di un blocco selezionato | testo del blocco | 4336–4340: La selezione si toglie; il cursore va nel punto del clic | La selezione si toglie; il cursore va nel punto del clic | uguale | — |
 | 60 | Maiusc+clic su un altro blocco | testo di un altro blocco | nessun gestore: Nessuna selezione fra blocchi: il cursore resta | Seleziona il testo fra i due blocchi | diverso | — |
-| 61 | Invio alla fine di un paragrafo | testo del blocco | 4425–4430: Paragrafo vuoto nuovo sotto, cursore dentro | Va a capo nello stesso paragrafo: il testo scritto dopo resta nel paragrafo sopra (`otto.⏎Nuovo`) | diverso | cambiato dal 21/11: la sonda ora scrive dopo l'Invio, e nel Markdown la riga nuova non è un paragrafo a sé |
-| 62 | Invio nel mezzo di un paragrafo | testo del blocco | 4425–4430: Il paragrafo si divide in due blocchi | Va a capo nello stesso paragrafo: nessun blocco nuovo | diverso | — |
+| 61 | Invio alla fine di un paragrafo | testo del blocco | 4425–4430: Paragrafo vuoto nuovo sotto, cursore dentro | Paragrafo nuovo sotto, col cursore dentro (`otto.⏎⏎Nuovo`) | uguale | corretto il 28/11 da IMP-6106 (`blocks/keys.ts`, prova in `enter.dom.test.ts`); risondato |
+| 62 | Invio nel mezzo di un paragrafo | testo del blocco | 4425–4430: Il paragrafo si divide in due blocchi | Il paragrafo si divide in due blocchi (`Il treno ⏎⏎parte…`) | uguale | corretto il 28/11 da IMP-6106, come la riga 61; risondato |
 | 63 | Invio all'inizio di un paragrafo | testo del blocco | 4425–4430: Blocco vuoto sopra, testo sotto | Riga vuota sopra, testo sotto | uguale | — |
 | 64 | Invio alla fine di un elemento di elenco | elemento di elenco | 4427: Nuovo elemento di elenco vuoto | Nuovo «- » in testa | uguale | — |
 | 65 | Invio su un elemento di elenco vuoto | elemento di elenco vuoto | 4428: Diventa paragrafo | L'elemento vuoto si toglie e resta una riga vuota: il testo che segue è un paragrafo | uguale | cambiato dal 21/11 (allora non provato) |
@@ -126,12 +127,12 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 83 | Clic dentro un paragrafo | testo del blocco | nativo: Il cursore va nel punto del clic | Stesso comportamento | uguale | — |
 | 84 | Trascinare la maniglia oltre la soglia: il blocco si solleva | `#g-grip` → `.cm-fub-block-grip` | 2920–2932, 2935–2955: Il blocco si solleva e il suo posto si apre; l'etichetta dice «in «Da fare»» | Il blocco si solleva con il suo testo e l'etichetta «in «Da fare»» | uguale | il 21/11 l'etichetta mancava; si vede nella foto della riga 92 |
 | 85 | Trascinare un'attività in basso, oltre la seconda | maniglia dell'attività | 2968–2987: Diventa fratella: si mette dopo la seconda | Diventa fratella: si mette dopo la seconda | uguale | cambiato dal 21/11 (allora annidata) |
-| 86 | Trascinare in alto, sopra la prima | maniglia dell'attività | 2968–2987: Sale sopra la prima | Sale sopra la prima, ma la riga vuota che chiudeva l'elenco resta dopo di lei: l'elenco si spezza in due e le altre attività si attaccano all'elenco puntato sotto | diverso | cambiato dal 21/11: il Markdown cambia struttura (nessun testo perso) |
+| 86 | Trascinare in alto, sopra la prima | maniglia dell'attività | 2968–2987: Sale sopra la prima | Sale sopra la prima; la riga vuota che chiude l'elenco resta in fondo alle attività | uguale | corretto il 28/11 (`blocks/move.ts`, `gapsForMove`; prova in `move.test.ts`). Prima la riga vuota saliva con l'attività e l'elenco si spezzava |
 | 87 | Esc durante il trascinamento | tasto Esc | 2929: Il blocco torna al suo posto | Il blocco torna al suo posto | uguale | — |
 | 88 | Trascinare appena e rilasciare nello stesso posto | maniglia | 2924, 2930: sotto i 4 px è un clic: si apre il menu del blocco | Si apre il menu del blocco (3 px) | uguale | il 21/11 la riga del prototipo diceva «nessun cambio», ma il gestore apre il menu sotto la soglia |
 | 89 | Trascinare fuori dalla colonna a sinistra | maniglia → fuori dalla colonna | 2971–2973: Rilascio su una riga del cassetto, se sotto il puntatore | Il punto scelto non era un bersaglio: nessun cambio | fuori dal lavoro | il bersaglio è il cassetto, fuori dal foglio della cornice |
 | 90 | Trascinare su una nota del cassetto | riga del cassetto → nota | 2972–2973: Il blocco diventa un link ↗ nella nota, con avviso e «Annulla» | Avviso «Il blocco non si è spostato» dall'host finto del banco | fuori dal lavoro | il cassetto è fuori dal foglio della cornice; l'host del banco non sposta nemmeno il blocco |
-| 91 | Ctrl mentre si trascina | maniglia con Ctrl | 2935–2955 (Ctrl non letto): Nessuna copia: il blocco si sposta | Nessuna copia; il blocco va dopo l'ultima attività ma oltre la riga vuota, attaccato all'elenco puntato sotto | diverso | cambiato dal 21/11: come la riga 86, il Markdown cambia struttura |
+| 91 | Ctrl mentre si trascina | maniglia con Ctrl | 2935–2955 (Ctrl non letto): Nessuna copia: il blocco si sposta | Nessuna copia; il blocco va dopo l'ultima attività, prima della riga vuota che chiude l'elenco | uguale | corretto il 28/11 come la riga 86. Prima si attaccava all'elenco puntato sotto |
 | 92 | Trascinare al bordo inferiore e aspettare | maniglia vicino al bordo | 2988–2996: La pagina scorre (954 px) e il blocco scende | La pagina scorre (736 px) e lo spazio si apre dove punta il mouse; il blocco va lì, ma al rilascio la pagina torna in cima e il cursore va all'inizio della nota | diverso | cambiato dal 21/11; nel prototipo la pagina resta dov'è (`endDrag`, 2998–3020) |
 | 93 | Due blocchi selezionati: si trascina la maniglia di uno | maniglia di un blocco selezionato | 2920–2932, 2935–2955: Si sposta solo il blocco preso; l'altro resta dov'era | Si spostano insieme i due blocchi selezionati | diverso | — |
 | 94 | Trascinare sulla voce «In cima alla nota» della struttura | voce della struttura → `In cima` | 3005: Non provato: la struttura è un pannello a parte, che la sonda non apre | Non provato: l'app ha bersagli «In fondo a …» fuori colonna, non misurati | fuori dal lavoro | la struttura sta nell'ispettore, fuori dal foglio della cornice |
@@ -146,8 +147,8 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 
 ## Riepilogo
 
-- Uguali: 60.
-- Diversi: 34.
+- Uguali: 67.
+- Diversi: 27.
 - Mancano nell'app: 4.
 - Non provabili sul banco: 1.
 - Fuori dal lavoro: 3.
@@ -155,11 +156,9 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 
 ## I cinque più visibili
 
-1. **Invio alla fine o nel mezzo di un paragrafo.** Nel prototipo nasce un paragrafo nuovo; nell'app si va a capo nello stesso paragrafo, e nel Markdown il testo scritto dopo resta attaccato a quello sopra.
-2. **Trascinare la prima o l'ultima attività di un elenco.** Il blocco si sposta, ma la riga vuota che chiude l'elenco resta al posto sbagliato: l'elenco si spezza o si unisce a quello sotto.
-3. **Eliminare un blocco senza un passo visibile per annullare.** Nel prototipo l'avviso «Eliminato» ha «Annulla»; nell'app il blocco sparisce senza avviso.
-4. **Trascinare al bordo della pagina.** La pagina scorre e il blocco va dove punta il mouse, ma al rilascio la pagina torna in cima e il cursore all'inizio della nota.
-5. **«Commenta» manca nel menu del blocco.** Nell'app il commento si apre con Ctrl Alt M, che il prototipo ha anch'esso.
+1. **Corretti il 28/11.** Invio alla fine o nel mezzo di un paragrafo (righe 61 e 62), la prima o l'ultima attività trascinata (86 e 91), l'eliminazione senza «Annulla» (31, 47 e 48).
+2. **Trascinare al bordo della pagina.** La pagina scorre e il blocco va dove punta il mouse, ma al rilascio la pagina torna in cima e il cursore all'inizio della nota.
+3. **«Commenta» manca nel menu del blocco.** Nell'app il commento si apre con Ctrl Alt M, che il prototipo ha anch'esso.
 
 ## Da provare nel passo successivo
 

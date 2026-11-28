@@ -1,9 +1,22 @@
 # Link, sbirciata e pagine incorporate
 
 > **Per chi:** chi scrive nelle note Markdown e chi lavora sui loro link.
-> **Risultato:** sapere che cosa fa il clic su un link, come si apre la
-> sbirciata, quando un link diventa una scheda, che cosa succede quando si
+> **Risultato:** sapere come si scrive un link a una nota, che cosa fa il
+> clic su un link, come si apre la sbirciata, quando un link diventa una scheda, che cosa succede quando si
 > incolla un indirizzo e come si incorpora una pagina web.
+
+## Scrivere un link a una nota
+
+`[[` propone le note, nell'ordine della ricerca. Se nessuna nota si chiama
+come ciò che si è scritto, in fondo c'è «Crea «Nome»»: scrive `[[Nome]]` e crea
+la nota nella cartella delle note nuove; una barra nel nome è una cartella,
+come nel lanciatore. Se la nota non si crea, il link resta e non si risolve.
+
+Invio dentro un `[[…` aperto non va mai a capo, perché spezzerebbe il link.
+Col menu a vista sceglie la voce evidenziata. Se le proposte non sono ancora
+arrivate, o il menu è appena comparso, chiude il link sul nome scritto e il
+cursore va dopo `]]`. Dopo `[[` soltanto chiede le proposte. Dentro il codice
+e nel modo normale di Vim, Invio resta com'è.
 
 ## La sbirciata
 
@@ -212,6 +225,10 @@ contenuto:
 | tldraw (`tldraw.com`, `www.`) | disegno | una stanza o un file condiviso |
 
 ## Dove sta nel codice
+
+- `apps/client/src/editors/text/profiles/markdown/completions.ts`: le
+  proposte di `[[`, «Crea» (`newNoteCompletion`) e Invio nel link aperto
+  (`enterInOpenLink`);
 
 - `apps/client/src/state/note-peek.ts`: la sbirciata (`createNotePeek`), con
   l'editor montato dalla porta delle schede (`editors/core/cards/editor-port.ts`);

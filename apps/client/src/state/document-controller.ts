@@ -77,7 +77,7 @@ import {
   rename,
   removeEverywhere,
 } from "./layout";
-import { handToSystem, loadCommandSpecs, openVaultRoot } from "./vault";
+import { createNote, handToSystem, loadCommandSpecs, openVaultRoot } from "./vault";
 import { lendHeld, renameLend } from "./lend";
 import { EXPORT_COMMAND } from "../ui/shell-ids.generated";
 import { trashWithConfirm } from "../panels/trash";
@@ -625,6 +625,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       vaultBlocks: vaultBlockPort,
       people: { folder: peopleFolder, search: searchPeople, create: createPerson },
       dates: { dailyPath, dailyDate, firstDay: firstWeekday },
+      createNote: (path: string) => createNote(path),
     },
     gridHost: cachedGridSurfaces(api, lifetime),
     exportDocument: {

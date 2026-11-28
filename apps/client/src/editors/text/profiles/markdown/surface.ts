@@ -964,7 +964,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     setPropertyType: async (key, type) => {
       try {
         await api.invokeCommand("property.type.set", { key, type }, "apply");
-        void readSurfaceSettings();
+        await readSurfaceSettings(); // il registro nuovo prima di rispondere: «Aggiungi» apre l'editor del tipo
         return null;
       } catch (error) {
         return errorText(error);

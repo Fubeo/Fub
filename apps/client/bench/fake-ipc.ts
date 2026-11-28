@@ -74,6 +74,7 @@ import { CRAFT_BUNDLE_NS, CRAFT_PREVIEW_COMMAND, type CraftPreview } from "../sr
 import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
 import { GiroWorkbook, giroResources } from "./giro-fixture";
+import { CellWorkbook, type CellPorts } from "./fake-ipc-celle";
 import {
   GraphBenchMetadata,
   ConnectorsBenchMetadata,
@@ -1205,6 +1206,22 @@ function sheetPartOutcome(text: string | null, selection = { sheet: BENCH_SESSIO
   };
 }
 
+/// La cartella delle schede vive (`live=schede-vive`) tiene le celle scritte
+/// (`fake-ipc-celle.ts`): sopra le istanze delle schede, una per apertura.
+let CELL_BOOK: CellWorkbook | null = null;
+function withCells<P extends CellPorts>(ports: P): P {
+  if (SHEET_PARTS_LIVE !== "schede-vive" || WORKBOOK_DOC === null) return ports;
+  const book = new CellWorkbook(WORKBOOK_DOC, ports, (call) => host.calls.push(call));
+  CELL_BOOK = book;
+  return {
+    ...ports,
+    openGridBytes: (surface: string, doc: string, journal: string, base: string) => book.openGridBytes(surface, doc, journal, base),
+    gridBytesWindow: (surface: string, instance: string, request: Parameters<CellPorts["gridBytesWindow"]>[2]) => book.gridBytesWindow(surface, instance, request),
+    applyGridBytes: (surface: string, instance: string, request: Parameters<CellPorts["applyGridBytes"]>[2]) => book.applyGridBytes(surface, instance, request),
+    closeGridBytes: (surface: string, instance: string) => book.closeGridBytes(surface, instance),
+  };
+}
+
 export const api: typeof host.module.api = {
   ...behind,
   // Il documento davanti è quello che la Struttura legge: quando cambia, la
@@ -1216,7 +1233,7 @@ export const api: typeof host.module.api = {
     frontDoc = doc;
     return stale.includes("outline") ? stale : [...stale, "outline"];
   },
-  ...(SHEET_PARTS === null ? {} : {
+  ...(SHEET_PARTS === null ? {} : withCells({
     openGridBytes: async (...args: Parameters<typeof behind.openGridBytes>) => {
       const session = await behind.openGridBytes(...args);
       const instance = `${session.instance}.${++sheetOpens}`;
@@ -1251,6 +1268,14 @@ export const api: typeof host.module.api = {
       if (request.command.id !== "fub.part") return behind.gridBytesCommand(...args);
       const asked = (JSON.parse(request.command.params || "{}") as { part?: string }).part ?? "";
       return Promise.resolve(sheetPartOutcome(asked) as Awaited<ReturnType<typeof behind.gridBytesCommand>>);
+    },
+  })),
+  // La cartella delle schede vive scrive le celle: salvare innesta il giornale.
+  ...(CELL_BOOK === null ? {} : {
+    writeDocument: async (...args: Parameters<typeof behind.writeDocument>) => {
+      const revision = await behind.writeDocument(...args);
+      CELL_BOOK?.saved(args[0], args[1]);
+      return revision;
     },
   }),
   ...(SIZES_ANSWER || CELLS_ANSWER ? {

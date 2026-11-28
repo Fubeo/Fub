@@ -16,7 +16,7 @@ Gli stili con una carta loro (Acquerello, Aurora, Blueprint, Inchiostro) stanno
 su una tavola dagli angoli morbidi, larga quanto la colonna, con la vignetta,
 l'alone o la griglia dello stile. Il sorgente si vede sotto il disegno soltanto
 quando il disegno manca: un errore di sintassi, un diagramma troppo grande.
-Un clic sul disegno lo apre a schermo intero.
+Un clic sul disegno lo apre a schermo intero, fuori dai Blocchi (sotto).
 
 Il disegno non supera mai la sua misura naturale e, nella colonna stretta, non
 scende sotto il 72%: oltre, la tavola scorre di lato. Finché scorre la tavola
@@ -87,7 +87,11 @@ Invio o Spazio scelgono, Esc chiude.
 
 ## Il diagramma scelto come blocco
 
-Con i Blocchi accesi, quando la selezione è il solo blocco del diagramma:
+Con i Blocchi accesi e in Scrittura un clic sul disegno sceglie il blocco del
+diagramma (come le frecce da un blocco vicino, o Esc dal sorgente), e il doppio
+clic apre il sorgente: lì il clic non apre lo schermo intero, che resta di
+Spazio e del menu. Senza Blocchi il clic porta il cursore nel sorgente.
+Quando la selezione è il solo blocco del diagramma:
 
 - **Invio** apre il sorgente, col cursore all'inizio del corpo (finché si
   scelgono blocchi il diagramma si vede disegnato, non nel suo sorgente);

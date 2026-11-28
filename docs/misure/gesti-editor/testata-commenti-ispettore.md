@@ -4,7 +4,7 @@ Inventario dei gesti del prototipo dell'editor per la testata, le proprietà,
 i commenti, la sbirciata dei link e l'ispettore, con la prova di ogni gesto
 nell'app sul banco. È una misura: le differenze si correggono in task separati.
 
-> **Risultato:** al ripasso del 2026-11-28, su 122 gesti 36 sono uguali, 49 diversi, 12 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 122 gesti 44 sono uguali, 48 diversi, 5 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
 
 - Data della misura: 2026-11-21.
 - Prototipo: `PLAN-ui/editor.html` sul ramo `piano/editor-completo`. Il file
@@ -19,6 +19,7 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 - **Prototipo:** `PLAN-ui/editor.html` al commit `9a4cf1e94`. Lo script è lo stesso del 21/11 con una riga in più prima: i numeri delle righe da 1849 in su crescono di uno.
 - **Prova:** le righe sono rifatte con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-testata-commenti-ispettore.mjs`), sulle note della Live che le scene già usano (`live=testata`, `proprieta`, `opzioni`, `relazioni`, `commenti`). Il comando è `node bench/gesti/sonda.mjs --pagina=testata-commenti-ispettore` dalla cartella `apps/client`. Le righe uguali che la sonda non ha raggiunto restano uguali «dal codice», e lo dicono nelle note.
 - **Conti:** 36 uguali, 49 diversi, 12 mancano nell'app, 4 non provabili sul banco, 21 fuori dal lavoro. Il 21/11 erano 43, 51, 19 e 9.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): «Aggiungi una proprietà» apre il menu con nome e tipo, mai il cursore nel frontmatter (27-33); togliere una proprietà dà l'avviso con «Annulla» (21). Dopo: 44 uguali, 48 diversi, 5 mancanti.
 - **Cambiati dal 21/11:** 28 esiti.
   - Ora fuori dal lavoro: l'ispettore e la barra del titolo (88, 89, 91, 92, 106-122), fuori dal foglio della cornice.
   - Ora provati: il campo del primo commento, dopo il nome (74 e 76 diversi, senza avviso; 75 uguale), e i pulsanti della sbirciata su una nota che c'è (96, 97 diversi: aprono davvero, il prototipo mostra solo l'avviso).
@@ -67,19 +68,19 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 18 | Menu: Tipo | voce → voce Tipo | 2814 | Prototipo: sottomenu con 10 tipi. Banco: 11 tipi (Testo, Numero, Selezione, Stato, Casella, Data, Data e ora, Elenco, Etichette, Relazione, URL), senza «Persone». Il fuoco esce dal menu | diverso | Nel banco il fuoco si perde |
 | 19 | Menu Tipo: scegliere un tipo | voce del sottomenu → voce del sottomenu | 2814 | Prototipo: il tipo cambia per tutto il vault, con avviso. Banco: avviso «Il tipo di «stato» non è cambiato: host fake…» | non provabile sul banco | Il finto host non ha il comando per cambiare il tipo |
 | 20 | Menu: Togli dall'evidenza | voce → voce | 2814 | Prototipo: la proprietà passa dalla testata alle «Altre», senza avviso (verificato). Banco: esce dalla testata con l'avviso «…non è più in evidenza nelle note di tipo Progetto» e «Annulla» | diverso | Nel banco si può annullare |
-| 21 | Menu: Togli dalla nota, poi Annulla | voce rossa → voce | 2814 | Prototipo: la proprietà esce, con avviso e «Annulla», che la rimette (verificato). Banco: la proprietà esce subito, senza avviso e senza «Annulla» | diverso | Rischio: nel banco un clic toglie la proprietà senza ritorno |
+| 21 | Menu: Togli dalla nota, poi Annulla | voce rossa → voce | 2814 | Prototipo: la proprietà esce, con avviso e «Annulla», che la rimette (verificato). Banco: la proprietà esce con l'avviso «Tolta «nome».» e «Annulla», che la rimette al suo posto | uguale | corretto (`page/properties/menu.dom.test.ts`) |
 | 22 | Menu: freccia giù e Invio | tastiera → tastiera | 2660 | Prototipo: la freccia va su «Tipo», Invio apre il sottomenu, il fuoco resta sulla voce. Banco: stesso sottomenu, ma il fuoco va al corpo della nota | diverso | Il fuoco si perde |
 | 23 | Menu: freccia sinistra | tastiera → tastiera | 2660 | Prototipo: torna al menu principale. Banco: resta nel sottomenu, senza fuoco | diverso | Stessa causa della riga 22 |
 | 24 | Menu: Esc | tastiera → tastiera | 2575 | Chiude e riporta il fuoco sul nome della proprietà | uguale |  |
 | 25 | Menu: scrivere | tastiera → tastiera | 2587 | Nessuno dei due menu ha ricerca: scrivere non fa niente | uguale |  |
 | 26 | Nome della proprietà da tastiera | nome → nome della proprietà | 2774 | Tab porta al valore in entrambi. Invio: nel prototipo non fa niente, nel banco apre il menu | diverso | Nel prototipo la tastiera non apre il menu |
-| 27 | Clic su «Aggiungi una proprietà» | pulsante → pulsante | 2777, 2816–2820 | Il clic non apre il menu: il cursore entra nel frontmatter e lascia una riga vuota fra le proprietà. Nella nota senza proprietà il pulsante ora si vede e scrive un frontmatter vuoto («---⏎⏎---») | manca nell'app | Rischio: ciò che si scrive dopo finisce nel frontmatter (riga 29) |
-| 28 | «Aggiungi»: Tab e Invio sul pulsante | pulsante → pulsante | 2816 | Invio fa come il clic della riga 27: nessun menu, il cursore entra nel frontmatter | manca nell'app |  |
-| 29 | «Aggiungi»: scrivere un nome | campo → campo | 2816–2819 | Nessun campo: il nome battuto («Autore») entra nel frontmatter come riga senza chiave | manca nell'app | Rischio: il frontmatter diventa illeggibile |
-| 30 | «Aggiungi»: nome e tipo Testo | voce → voce | 2818–2819 | Prototipo: aggiunge la proprietà e la apre. Banco: nessun menu, quindi nessuna voce | manca nell'app |  |
-| 31 | «Aggiungi»: proprietà suggerita (Priorità) | voce → voce | 2818 | Prototipo: aggiunge la proprietà. Banco: nessun menu | manca nell'app |  |
-| 32 | «Aggiungi»: Esc | tastiera → tastiera | 2575 | Esc non chiude niente: resta la riga vuota nel frontmatter, col cursore dentro | manca nell'app |  |
-| 33 | «Aggiungi»: un tipo Numero apre il campo | voce → voce | 2819 | Prototipo: il campo del numero si apre subito. Banco: nessun menu | manca nell'app |  |
+| 27 | Clic su «Aggiungi una proprietà» | pulsante → pulsante | 2777, 2816–2820 | Il clic apre il menu col campo «Nome della proprietà…», «Usate nel vault» (dal registro dei tipi) e il piede; la nota non cambia | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 28 | «Aggiungi»: Tab e Invio sul pulsante | pulsante → pulsante | 2816 | Il pulsante è un `button` con `aria-haspopup`: Invio e Spazio aprono lo stesso menu | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 29 | «Aggiungi»: scrivere un nome | campo → campo | 2816–2819 | Il nome si scrive nel campo del menu, mai nel frontmatter | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 30 | «Aggiungi»: nome e tipo Testo | voce → voce | 2818–2819 | Aggiunge la voce vuota e apre il suo campo | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 31 | «Aggiungi»: proprietà suggerita (Priorità) | voce → voce | 2818 | Aggiunge la proprietà col tipo del registro. Le proposte sono quelle del registro del vault, non un elenco fisso | uguale | corretto (`page/properties/add-menu.dom.test.ts`); il prototipo ha cinque nomi d'esempio |
+| 32 | «Aggiungi»: Esc | tastiera → tastiera | 2575 | Esc chiude il menu; la nota resta com'era | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
+| 33 | «Aggiungi»: un tipo Numero apre il campo | voce → voce | 2819 | Il tipo si dichiara nel registro del vault e il campo del numero si apre subito | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
 | 34 | «Altre N proprietà»: apre e chiude | pulsante → pulsante | 2775–2776 | Apre e chiude in entrambi. Il prototipo perde il fuoco; il banco lo porta nel testo della nota | diverso |  |
 | 35 | Stato: clic sul valore | valore → valore | 2796–2801 | Elenco a gruppi (Da fare, In corso, Fatto) con «Cerca o crea un'opzione…». Banco: stesso elenco, con il segno ✓ sulla scelta attuale | uguale | Le opzioni dipendono dai dati di prova |
 | 36 | Stato: scrivere per cercare | campo → campo | 2796 | Filtra e propone «Crea «fa»…» | uguale |  |
@@ -173,22 +174,19 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 ## Riassunto
 
 - Gesti in tabella: 122.
-- Uguali: 36. Diversi: 49. Manca nell'app: 12. Non provabili sul banco: 4.
+- Uguali: 44. Diversi: 48. Manca nell'app: 5. Non provabili sul banco: 4.
   Fuori dal lavoro: 21.
 
 ## I cinque più visibili per chi usa Fub
 
-1. «Aggiungi una proprietà» (righe 27-33): il clic non apre il menu e porta
-   il cursore nel frontmatter. Ciò che si scrive dopo finisce lì come riga
-   senza chiave, e il frontmatter diventa illeggibile.
-2. Togliere una proprietà (righe 20-21): il prototipo offre «Annulla», il banco
-   no. Un clic toglie la proprietà dalla nota senza ritorno.
-3. Il primo commento (righe 72-79): il banco chiede il nome, il pulsante
+1. Corretti il 28/11: «Aggiungi una proprietà» (righe 27-33) apre il menu,
+   e togliere una proprietà (riga 21) offre «Annulla».
+2. Il primo commento (righe 72-79): il banco chiede il nome, il pulsante
    Commenta resta spento finché il nome è vuoto, il clic fuori non chiude il
    campo, e l'invio non dà avviso. Le risposte si scrivono senza nome (riga 82).
-4. Il segno del commento nel testo (riga 80): si vede, ma il clic non apre la
+3. Il segno del commento nel testo (riga 80): si vede, ma il clic non apre la
    discussione; c'è solo la bolla nel margine.
-5. Il menu della proprietà da tastiera (righe 18, 22, 23): aperto il
+4. Il menu della proprietà da tastiera (righe 18, 22, 23): aperto il
    sottomenu Tipo, il fuoco esce dal menu e la freccia sinistra non torna
    indietro.
 

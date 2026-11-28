@@ -95,8 +95,8 @@ function sameEntries(a: readonly PropertyEntry[], b: readonly PropertyEntry[]): 
 /// Chi ospita le proprietà: ciò che chiedono le righe (`PropertyRowHost`),
 /// più la sezione.
 export interface PropertiesHost extends PropertyRowHost {
-  /// «Aggiungi una proprietà».
-  add(): void;
+  /// «Aggiungi una proprietà»: il menu sotto il pulsante `anchor`.
+  add(anchor: HTMLElement): void;
   /// «Altre N proprietà» aperto o chiuso, ricordato da chi ospita.
   readonly more: { readonly open: boolean; set(open: boolean): void };
   /// L'altezza della testata è cambiata.
@@ -157,8 +157,10 @@ export function propertiesElement(model: PageProperties, host: PropertiesHost, l
       add.type = "button";
       add.className = "cm-fub-page-props-add";
       add.dataset.pageNav = "";
+      add.setAttribute("aria-haspopup", "dialog");
+      add.setAttribute("aria-expanded", "false");
       labelled(add, "plus", t("editor.properties.add"));
-      life.listen(add, "click", () => host.add());
+      life.listen(add, "click", () => host.add(add));
       children.push(add);
     }
     section.replaceChildren(...children);

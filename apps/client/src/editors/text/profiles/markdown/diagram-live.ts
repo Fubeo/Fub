@@ -17,7 +17,7 @@
 // sorgente, Spazio ingrandisce, Ctrl C copia come immagine, e il tasto Menu
 // (o Maiusc F10) apre il menu.
 import { EditorSelection, Prec, type EditorState, type Extension, type Range } from "@codemirror/state";
-import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
 import { animate } from "../../../../moto";
 import { createMermaidView, mermaidViewOf, type DiagramProblem, type MermaidView, type MermaidViewOptions } from "../../../../ui/mermaid";
 import type { SourceEdit } from "../../../../theme/diagram-style";
@@ -455,10 +455,64 @@ function menuPoint(view: EditorView, chosen: { from: number; drawn: MermaidView 
   return { x: at?.left ?? 0, y: at?.bottom ?? 0 };
 }
 
+/// Apre il sorgente del recinto che comincia in `from`: il cursore all'inizio
+/// del corpo, dopo la riga che apre, e nessun blocco scelto.
+function openDiagramSource(view: EditorView, from: number): void {
+  const line = view.state.doc.lineAt(from);
+  const anchor = Math.min(line.to + 1, view.state.doc.length);
+  view.dispatch({ selection: EditorSelection.cursor(anchor), effects: [setBlockSelection.of(null), EditorView.scrollIntoView(anchor)], userEvent: "select" });
+}
+
+/// Ciò che dentro il disegno ha un gesto suo (i pulsanti, un link): il clic
+/// resta a lui.
+const DIAGRAM_CONTROL = "button, a[href], input, select, textarea, [role=button], [role=menuitem], [contenteditable=true]";
+
+/// Il clic sul disegno di un diagramma chiuso, coi Blocchi e in Scrittura:
+/// sceglie il blocco (gesti-editor D-31, prototipo 3908), e il doppio clic
+/// apre il sorgente (`dblclick` → `dgEdit`). Senza Blocchi, in sola lettura o
+/// con un tasto di modifica, il clic resta quello della Live (il cursore nel
+/// sorgente, o la selezione che si allarga).
+function pointerFence(event: MouseEvent, view: EditorView): { from: number; index: number } | null {
+  if (event.button !== 0 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return null;
+  if (view.state.readOnly || view.state.field(blockSelection, false) === undefined || vimOn(view)) return null;
+  const target = event.target instanceof Element ? event.target : null;
+  const drawn = target?.closest<HTMLElement>(".mermaid-diagram");
+  const root = drawn?.closest<HTMLElement>(".cm-markdown-block");
+  const control = target?.closest(DIAGRAM_CONTROL);
+  if (!drawn || !root || (control && drawn.contains(control))) return null;
+  let at: number;
+  try { at = view.posAtDOM(root); } catch { return null; }
+  return diagramBlockAt(view.state, at);
+}
+
+const diagramPointer = EditorView.domEventHandlers({
+  mousedown(event, view) {
+    const fence = pointerFence(event, view);
+    if (!fence) return false;
+    event.preventDefault();
+    if (!view.hasFocus) view.focus();
+    if (event.detail >= 2) openDiagramSource(view, fence.from);
+    else view.dispatch({ ...selectBlocks(view.state, modelOf(view.state), fence.index, fence.index), userEvent: "select.pointer" });
+    return true;
+  },
+});
+
+/// Il `click` che segue quel `mousedown` non ingrandisce: il disegno lo
+/// ingrandisce al clic (`ui/mermaid.ts`) fuori dai Blocchi, ma qui il clic
+/// sceglie, e ingrandiscono Spazio e il menu. Va preso in cattura, prima del
+/// disegno, che salta un clic già prevenuto.
+const diagramClick = ViewPlugin.define((view) => {
+  const capture = (event: MouseEvent): void => {
+    if (pointerFence(event, view)) event.preventDefault();
+  };
+  view.contentDOM.addEventListener("click", capture, true);
+  return { destroy: () => view.contentDOM.removeEventListener("click", capture, true) };
+});
+
 /// I tasti del diagramma scelto come blocco, ed Esc nel suo sorgente. Stanno
 /// sopra quelli della selezione dei blocchi: lì Invio torna al testo in fondo
-/// al blocco.
-export const diagramBlockKeys: Extension = Prec.highest(keymap.of([
+/// al blocco. Con loro il clic sul disegno (`diagramPointer`).
+export const diagramBlockKeys: Extension = [Prec.highest(diagramPointer), diagramClick, Prec.highest(keymap.of([
   {
     key: "Escape",
     // Esc nel sorgente lo chiude e sceglie il blocco. Con Vim Esc è di Vim, e
@@ -475,10 +529,7 @@ export const diagramBlockKeys: Extension = Prec.highest(keymap.of([
     run: (view) => {
       const chosen = selectedDiagram(view);
       if (!chosen) return false;
-      // Il sorgente: il cursore all'inizio del corpo, dopo la riga che apre.
-      const line = view.state.doc.lineAt(chosen.from);
-      const anchor = Math.min(line.to + 1, view.state.doc.length);
-      view.dispatch({ selection: EditorSelection.cursor(anchor), effects: [setBlockSelection.of(null), EditorView.scrollIntoView(anchor)], userEvent: "select" });
+      openDiagramSource(view, chosen.from);
       return true;
     },
   },
@@ -510,4 +561,4 @@ export const diagramBlockKeys: Extension = Prec.highest(keymap.of([
       return true;
     },
   })),
-]));
+]))];

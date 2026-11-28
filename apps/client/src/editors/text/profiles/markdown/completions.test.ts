@@ -151,7 +151,8 @@ describe("wikilinkSource (headless)", () => {
     const res = (await wikilinkSource(searchNotes)(ctxAt(doc, doc.length))) as CompletionResult;
     expect(res).not.toBeNull();
     expect(res.from).toBe(7);
-    expect(res.options.map((o) => o.label)).toEqual(["Alpha", "Beta"]);
+    // In fondo «Crea «Al»»: nessuna nota si chiama così (scrittura #95).
+    expect(res.options.map((o) => o.label)).toEqual(["Alpha", "Beta", "Al"]);
     expect(res.options[0].apply).toBe("Alpha]]");
   });
 
@@ -227,7 +228,7 @@ describe("wikilinkSource (headless)", () => {
     const source = async () => ["Zeta.md", "Alpha.md", "Mu.md"];
     const doc = "vedi [[a";
     const res = (await wikilinkSource(source)(ctxAt(doc, doc.length))) as CompletionResult;
-    expect(res.options.map((o) => o.label)).toEqual(["Zeta", "Alpha", "Mu"]);
+    expect(res.options.map((o) => o.label)).toEqual(["Zeta", "Alpha", "Mu", "a"]);
   });
 });
 

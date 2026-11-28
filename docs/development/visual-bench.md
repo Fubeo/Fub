@@ -61,6 +61,12 @@ da `scrollLiveToEnd` in `bench/scene/gesti-scrittura.mjs`: la finestra si allung
 nota è disegnata tutta e misurata, poi torna com'era e si scorre in fondo; la
 scena fallisce se in fondo restano vuoti stimati (`.cm-gap`).
 
+Nella nota delle schede vive (`live=schede-vive&workbook=1`) la cartella del
+banco scrive davvero le celle (`bench/fake-ipc-celle.ts`): una patch entra nel
+giornale della sessione, le finestre la mostrano, e il salvataggio la innesta
+nei byte, così la cartella riaperta tiene il valore. Non ricalcola le formule.
+Le altre scene della cartella rispondono ancora coi commit registrati.
+
 Lo strato d'avvio ha quattro scene: `avvio-attesa` (il marchio e la riga del
 vault che si apre), `avvio-lento` («Ci vuole più del solito.», a 10 s),
 `avvio-guasto` (il motivo, col fuoco su Riprova) e `avvio-telefono` (l'attesa

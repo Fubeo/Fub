@@ -2,7 +2,7 @@
 
 Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la prova di ogni gesto nell'app sul banco, prototipo contro app.
 
-> **Risultato:** al ripasso del 2026-11-28, su 150 gesti 70 sono uguali, 70 diversi, 4 mancano nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 150 gesti 72 sono uguali, 69 diversi, 3 mancano nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
 
 ## Ripasso del 2026-11-28
 
@@ -10,6 +10,7 @@ Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la pro
 - **Prototipo:** `PLAN-ui/editor.html` al commit `9a4cf1e94`. Lo script è lo stesso del 21/11 con una riga in più prima: i numeri delle righe crescono di uno.
 - **Prova:** ogni riga è rifatta con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-scrittura.mjs`), che partono dalla stessa nota e leggono testo, cursore, fuoco, pannelli, barre e avvisi prima e dopo il gesto. Il comando è `node bench/gesti/sonda.mjs --pagina=scrittura` dalla cartella `apps/client`. La Base, il foglio e la trasclusione ora si provano: la nota di prova li incorpora, con `base=nota` e `workbook=1`.
 - **Conti:** 70 uguali, 70 diversi, 4 mancano nell'app, 1 non provabile sul banco, 5 fuori dal lavoro (la banda dei suggerimenti, fuori dal foglio della cornice). Il 21/11 erano 75, 66, 5 e 4.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): Invio dentro un link appena scritto non va mai a capo, e «[[» offre «Crea «Nome»» (91, 92, 94, 95). Dopo: 72 uguali, 69 diversi, 3 mancanti.
 - **Cambiati dal 21/11:** 13 esiti.
   - Ora uguali: Esc seleziona il blocco (149).
   - Ora diversi: Invio alla fine e a metà di un paragrafo (42, 43: si va a capo nello stesso paragrafo, come nella pagina dei blocchi), «[[bib» (91: nessuna proposta e niente «Crea»), la voce «Base» del «/» (25, che ora c'è e crea la Base), i pulsanti della Base, del foglio e della trasclusione (140, 141, 142, che nell'app agiscono davvero).
@@ -127,11 +128,11 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 88 | Link: Alt clic (sbirciata) | clic con Alt sul link (`#peek`) | 3290 | apre la sbirciata: «Apri qui», «A lato» | apre la sbirciata: «Apri qui», «A lato» | uguale | - |
 | 89 | Link: Ctrl sopra il link (anteprima) | anteprima sul link (`#hovercard`) | 3292-3297 | scheda con il testo della nota | scheda con «Apri», «Di fianco», «Nuova linguetta» e il testo | uguale | pulsanti diversi |
 | 90 | «[[» apre l'elenco delle note | trigger «[[» | 3189, 3173 | elenco di sei note | note del vault; chiude da sé le parentesi [[]] | diverso | auto-chiusura nell'app |
-| 91 | «[[bib» filtra | filtro | 3174 | Biblioteca civica e «Crea «bib»» | nessuna proposta, e niente «Crea» | diverso | il vault del banco non ha «bib»; il 21/11 l'app proponeva Benvenuto |
-| 92 | «[[» con Invio sulla nota | scelta della voce | 4384, 3174 | nessun link: errore nella pagina e a capo | inserisce [[Live]], la prima nota proposta | diverso | difetto del prototipo; nell'app, Invio battuto subito dopo «[[» (entro 150 ms, prima che arrivino le proposte) va a capo dentro «[[ ]]» |
+| 91 | «[[bib» filtra | filtro | 3174 | Biblioteca civica e «Crea «bib»» | «Crea «bib»» nella cartella delle note nuove; nessuna nota, perché il vault del banco non ha «bib» | uguale | la Biblioteca civica è una nota del vault del prototipo |
+| 92 | «[[» con Invio sulla nota | scelta della voce | 4384, 3174 | nessun link: errore nella pagina e a capo | inserisce [[Live]], la prima nota proposta; Invio battuto prima delle proposte non va più a capo: chiede le proposte | diverso | difetto del prototipo. Corretto il 28/11: prima Invio entro 150 ms andava a capo dentro «[[ ]]» (`link-enter.dom.test.ts`) |
 | 93 | «[[» con clic su una nota | clic sulla voce | 3174 | nessun link: errore nella pagina | inserisce il link alla nota cliccata ([[Live]]) | diverso | difetto del prototipo |
-| 94 | «[[Zeta» (nome nuovo) | voce Crea | 3174 | «Crea «Zeta» nella cartella delle note nuove» | nessuna proposta | manca nell'app | - |
-| 95 | «[[Zeta» con Invio | scelta della voce Crea | 3174 | nessun link: errore e a capo | a capo dentro il link: «]]» va alla riga dopo | diverso | entrambi sbagliano; l'app lascia il link spezzato |
+| 94 | «[[Zeta» (nome nuovo) | voce Crea | 3174 | «Crea «Zeta» nella cartella delle note nuove» | «Crea «Zeta» nella cartella delle note nuove» | uguale | Corretto il 28/11 (`newNoteCompletion`); «Crea» manca se una nota ha già quel nome |
+| 95 | «[[Zeta» con Invio | scelta della voce Crea | 3174 | nessun link: errore e a capo | scrive [[Zeta]], il cursore va dopo «]]», e crea la nota | diverso | difetto del prototipo (errore e a capo). Corretto il 28/11: prima «]]» andava alla riga dopo; Invio nel link aperto non va mai a capo (`link-enter.dom.test.ts`) |
 | 96 | «[[^^» cerca i blocchi | ricerca di blocchi | 3174 | solo «Crea «^^»»: nessun blocco | nessuna proposta | diverso | - |
 | 97 | «[[^^tema» cerca i blocchi | ricerca di blocchi | non c'è | solo «Crea»: il prototipo non cerca i blocchi | blocchi del vault, per esempio «Sintassi di Fub» | diverso | manca nel prototipo |
 | 98 | «[[#» cerca i titoli | ricerca di titoli | 3174 | solo «Crea «#»» | etichette del vault (#banco…) e il titolo «Nota di prova» | diverso | l'app propone etichette e titoli insieme |
@@ -190,9 +191,9 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 
 ## Riassunti
 
-- Uguali: 70.
-- Diversi: 70.
-- Mancanti nell'app: 4.
+- Uguali: 72.
+- Diversi: 69.
+- Mancanti nell'app: 3.
 - Non provabili sul banco: 1.
 - Fuori dal lavoro: 5.
 - Totale dei gesti: 150.
@@ -201,7 +202,7 @@ Non provabile sul banco, con il motivo: il clic su una persona da «@» (il vaul
 
 ## I cinque più visibili per chi scrive
 
-1. **Invio chiude male un link nuovo.** Con «[[Zeta» e Invio l'app va a capo dentro il link e lascia «]]» sulla riga dopo (tabella, n. 95); lo stesso succede con Invio battuto subito dopo «[[», prima che arrivino le proposte (n. 92).
+1. **Corretto il 28/11: Invio chiudeva male un link nuovo.** Con «[[Zeta» e Invio l'app andava a capo dentro il link (tabella, n. 95, e n. 92 prima delle proposte). Ora Invio sceglie la voce, «Crea «Zeta»» o chiude il link.
 2. **Invio non fa un paragrafo nuovo.** Si va a capo nello stesso paragrafo (tabella, n. 42 e 43): nel Markdown le due righe restano un paragrafo solo.
 3. **Grassetto senza testo scelto.** Il pulsante B dell'app scrive «`<strong></strong>`» nel testo (tabella, n. 122). Il prototipo mostra un avviso che spiega come fare.
 4. **Tipi di riquadro in inglese.** Il menu del riquadro nell'app dice Note, Abstract, Info, Todo, Tip, e così via (tabella, n. 136), mentre il «/» li dice in italiano. Il prototipo ha Consiglio, Nota, Attenzione, Domanda, Fatto.

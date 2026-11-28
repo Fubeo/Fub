@@ -25,6 +25,7 @@ import {
   closeCompletion,
   completionStatus,
   selectedCompletion,
+  startCompletion,
   type Completion,
   type CompletionContext,
   type CompletionResult,
@@ -42,9 +43,11 @@ import { catalogLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import { pageName, resolutionKey } from "../../../../rules/mirrored";
 import { TAG_CHARACTER } from "../../../../rules/mirrored";
 import { tagInProgress } from "../../../../rules/syntax";
+import { searchedPath } from "../../../../rules/searched-name";
 import { calloutTypeSource, codeLanguageSource, slashMenuExtension, type SlashMenuSource } from "./slash";
 import { headingLinkText, noteTargets, pathWithoutExtension } from "./kinds";
 import type { VaultBlockPort } from "./blocks/vault-blocks";
+import { vimNormal } from "./blocks/selection";
 
 export { headingLinkText };
 
@@ -84,6 +87,9 @@ export interface CompletionSources {
   people?: PeopleSource;
   /// Le date per `@` (K6). Assente, `@` non propone date.
   dates?: DateSource;
+  /// Crea la nota `path` (cartella delle note nuove se senza barre) per
+  /// «Crea «Nome»» dei wikilink. Assente, la voce scrive soltanto il link.
+  createNote?(path: string): Promise<string | null>;
 }
 
 /// Le date come le vede `@`: dove sta la giornaliera di un giorno
@@ -298,7 +304,10 @@ export function tagCompletions(tags: { name: string; count: number }[]): Complet
 /// La sorgente CM6 dei wikilink. Esportata (oltre che composta in
 /// `markdownCompletions`) perché è testabile headless con un
 /// `CompletionContext` costruito su un `EditorState`.
-export function wikilinkSource(searchNotes: CompletionSources["searchNotes"]): CompletionSource {
+export function wikilinkSource(
+  searchNotes: CompletionSources["searchNotes"],
+  createNote?: CompletionSources["createNote"],
+): CompletionSource {
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
@@ -320,11 +329,14 @@ export function wikilinkSource(searchNotes: CompletionSources["searchNotes"]): C
       // della riga la portava oltre la fine fuori dalla prima riga, e Invio
       // falliva in silenzio lasciando il posto all'a capo.
       to,
-      options: noteCompletions(
-        docs,
-        after.startsWith("]]") || after.startsWith("|") || after.startsWith("#"),
-        match.query.includes("/"),
-      ),
+      options: [
+        ...noteCompletions(
+          docs,
+          after.startsWith("]]") || after.startsWith("|") || after.startsWith("#"),
+          match.query.includes("/"),
+        ),
+        ...newNoteCompletion(docs, match.query, createNote),
+      ],
       // **Due righe che erano una, e sono la §21.5.**
       //
       // Prima c'era `validFor: /^[^\[\]\n]*$/`, e non era un dettaglio: era la
@@ -343,6 +355,74 @@ export function wikilinkSource(searchNotes: CompletionSources["searchNotes"]): C
       filter: false,
     };
   };
+}
+
+/// «Crea «Nome»» in fondo alle proposte, se nessuna nota si chiama come ciò
+/// che si è scritto (gesti-editor scrittura #94, #95; prototipo 3174): scrive
+/// il link chiuso, col cursore dopo `]]`, e crea la nota, come «Nuova
+/// persona» di `@`. Il nome passa da `searchedPath`, la regola del lanciatore:
+/// una barra è una cartella, e ciò che non può essere un path non si offre.
+/// Una creazione che non riesce lascia il link, che non si risolve.
+export function newNoteCompletion(
+  docs: readonly string[],
+  query: string,
+  create?: CompletionSources["createNote"],
+): Completion[] {
+  const name = searchedPath(query);
+  if (name === null) return [];
+  const key = resolutionKey(name);
+  if (docs.some((doc) => resolutionKey(pageName(doc)) === key || resolutionKey(pathWithoutExtension(doc)) === key)) return [];
+  return [{
+    label: name,
+    displayLabel: liveStrings.t("link.create", { name }),
+    detail: liveStrings.t(name.includes("/") ? "link.create.path" : "link.create.detail"),
+    type: "text",
+    apply: (view, _completion, from, to) => {
+      closeLinkAt(view, from, to, name);
+      void create?.(name).catch(() => null);
+    },
+  }];
+}
+
+/// Scrive `text` fra `from` e `to` e chiude il link: il cursore va dopo il
+/// `]]` che c'è già subito dopo, o dopo quello che scrive.
+function closeLinkAt(view: EditorView, from: number, to: number, text: string): void {
+  const closed = view.state.sliceDoc(to, to + 2) === "]]";
+  const insert = closed ? text : `${text}]]`;
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + text.length + 2 },
+    userEvent: "input.complete",
+  });
+}
+
+/// Invio dentro un `[[…` aperto non va mai a capo: un a capo spezzerebbe il
+/// link, e `]]` finirebbe sulla riga dopo (scrittura #92, #95). Col menu a
+/// vista sceglie la voce scelta. Senza menu (le proposte non ancora arrivate,
+/// o nessuna), o nei primi istanti del menu, quando CodeMirror non accetta
+/// ancora per non scegliere al posto di una battuta già partita, chiude il
+/// link sul nome scritto; con `[[` soltanto chiede le proposte e aspetta.
+export function enterInOpenLink(view: EditorView): boolean {
+  const state = view.state;
+  const range = state.selection.main;
+  if (state.selection.ranges.length !== 1 || !range.empty || state.readOnly || vimNormal(view)) return false;
+  if (isStrictlyInsideCode(state, range.head)) return false;
+  const line = state.doc.lineAt(range.head);
+  const before = state.sliceDoc(line.from, range.head);
+  const match = wikilinkContext(before);
+  if (!match) return false;
+  if (completionStatus(state) === "active" && acceptCompletion(view)) return true;
+  if (completionStatus(state) !== null) closeCompletion(view);
+  if (before.slice(match.from).trim() === "") {
+    startCompletion(view);
+    return true;
+  }
+  const rest = state.sliceDoc(range.head, line.to);
+  const close = rest.indexOf("]]");
+  const reaches = close >= 0 && !rest.slice(0, close).includes("[[");
+  if (reaches) view.dispatch({ selection: { anchor: range.head + close + 2 }, userEvent: "select" });
+  else closeLinkAt(view, range.head, range.head, "");
+  return true;
 }
 
 /// Fin dove arriva il campo che si completa: fino a `|`, `#` o `]]` dopo il
@@ -876,10 +956,10 @@ export function markdownCompletions(sources: CompletionSources): Extension {
     ...(sources.slash ? [slashMenuExtension(sources.slash)] : []),
     // Prima dei tasti del completamento, che `autocompletion` mette qui sotto
     // con la stessa precedenza.
-    Prec.highest(keymap.of([{ key: "Escape", run: escapeWhilePending }])),
+    Prec.highest(keymap.of([{ key: "Escape", run: escapeWhilePending }, { key: "Enter", run: enterInOpenLink }])),
     autocompletion({
       override: [
-        wikilinkSource(sources.searchNotes),
+        wikilinkSource(sources.searchNotes, sources.createNote),
         ...(sources.headingsOf ? [headingSource(sources.headingsOf)] : []),
         ...(sources.searchHeadings ? [vaultHeadingSource(sources.searchHeadings)] : []),
         ...(sources.blocksOf ? [blockSource(sources.blocksOf)] : []),
