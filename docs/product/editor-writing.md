@@ -13,7 +13,11 @@
 Una nota Markdown ha tre modalità:
 
 - **Scrittura**, dove si scrive sulla pagina resa: i segni Markdown si
-  attenuano o spariscono, e coi blocchi accesi ogni blocco ha la sua maniglia;
+  attenuano o spariscono, e coi blocchi accesi ogni blocco ha la sua maniglia.
+  Le entità HTML (`&amp;`, `&lt;`, `&#39;`) fuori dal codice, dall'HTML
+  grezzo e dai wikilink si leggono risolte, come in Lettura; il file le tiene
+  scritte com'erano, e la sorgente torna dove tornano i segni (la riga del
+  cursore, o accanto all'entità con gli altri livelli);
 - **Sorgente**, con la sintassi esplicita;
 - **Lettura**, la resa senza cursore di testo (**Ctrl+E** ci va e torna alla
   modalità di prima).
@@ -134,6 +138,7 @@ sta facendo. Niente finestre che coprono il lavoro: la riga suggerisce e basta.
 | Dove sta il cursore | Che cosa dice la riga |
 | --- | --- |
 | in una riga qualunque | «/ inserisce un blocco · @ persone e date · Ctrl+O cerca o esegue · Esc seleziona il blocco» |
+| in un paragrafo, coi blocchi accesi | come sopra, e dopo «@» anche «Shift+Enter a capo nel paragrafo»: lì Invio apre un paragrafo nuovo ([i blocchi](editor-blocks.md)) |
 | su un testo scelto | «Ctrl+B grassetto · Ctrl+I corsivo · Ctrl+K collega» |
 | in un compito | «Ctrl+Enter spunta · @ una data diventa la scadenza · Tab rientra» |
 | su un link | «Ctrl sopra il link: l'anteprima · Alt+Enter lo apre» |
