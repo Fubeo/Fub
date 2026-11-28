@@ -382,8 +382,10 @@
   border-top: 1.5px solid var(--live-sheet-rule);
 }
 /* Il filo del totale prende il posto di quello sotto la riga prima, come
-   nella tabella del prototipo coi bordi uniti. */
-.live-card .look-adattato .canvas-card-sheet-row:has(+ .canvas-card-sheet-row > .cell-total) > .grid-cell {
+   nella tabella del prototipo coi bordi uniti: sulla resa della scheda e
+   sulla griglia del foglio attivo (`engine-paint.ts`). */
+.live-card .look-adattato .canvas-card-sheet-row:has(+ .canvas-card-sheet-row > .cell-total) > .grid-cell,
+.live-card .look-adattato .grid-row:has(+ .grid-row > .cell-total) > .grid-cell {
   border-bottom-color: transparent;
 }
 .live-card .look-adattato .grid-cell.cell-error {
@@ -391,6 +393,7 @@
 }
 .live-card .look-adattato .grid-cell.cell-formula::after {
   content: "";
+  box-sizing: border-box;
   position: absolute;
   top: 0;
   right: 0;
