@@ -188,6 +188,9 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   const lifetime = openLifetime();
   let flashTimer = 0;
   lifetime.add(() => window.clearTimeout(flashTimer));
+  /// La sezione che lampeggia e da quando: il pannello che si ridisegna a
+  /// metà lampo (i caratteri del vault arrivati) la riaccende al punto giusto.
+  let flash: { readonly id: string; readonly since: number } | null = null;
   const container = options.container ?? document.getElementById("app") ?? document.body;
   // Il collegamento «Vai all'editor» porta in un'area di lavoro coperta e
   // inerte: finché lo spazio è aperto tace anche lui.
@@ -395,9 +398,39 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     pages.element.dataset["guides"] = String(opened.has("pagina"));
     side.replaceChildren(...SECTIONS.map(renderSection));
     side.scrollTop = scroll;
+    showFlash();
     if (!active) return;
     const again = (activeId ? side.querySelector<HTMLElement>(`#${CSS.escape(activeId)}`) : null) ?? heads.get(activeSection)?.head ?? null;
     again?.focus({ preventScroll: true });
+  }
+
+  function sectionNode(id: string): HTMLElement | null {
+    return heads.get(id)?.head.closest<HTMLElement>(".export-section") ?? null;
+  }
+
+  /// Il lampo della sezione che lo ha, sul nodo appena disegnato: riparte
+  /// da dove era arrivato e finisce con la sua animazione, non con un
+  /// orologio a parte, così un'animazione rallentata o ferma non perde la
+  /// classe a metà.
+  function showFlash(): void {
+    const mine = flash;
+    const section = mine ? sectionNode(mine.id) : null;
+    if (!mine || !section) return;
+    section.classList.add("is-flash");
+    const run = flashRun(section);
+    if (!run) return;
+    run.currentTime = performance.now() - mine.since;
+    run.finished.then(
+      () => {
+        if (flash === mine) flash = null;
+        section.classList.remove("is-flash");
+      },
+      () => undefined,
+    );
+  }
+
+  function flashRun(section: HTMLElement): Animation | undefined {
+    return section.getAnimations?.().find((run) => run instanceof CSSAnimation && run.animationName === "export-flash");
   }
 
   function toggleSection(id: string): void {
@@ -501,7 +534,10 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     const key = diagramLookKey(diagramLook);
     if (key === diagramKey) return;
     diagramKey = key;
-    if (!closed) void paginator.remount();
+    // Senza diagrammi nella resa non c'è niente da ridisegnare: le pagine
+    // restano, e i loro colori cambiano piano sul posto (`export-moto.css`),
+    // come nel prototipo, che per un colore non reimpagina (`after`, 4662).
+    if (!closed && paginator.host.querySelector(".mermaid-diagram, [data-export-diagram]")) void paginator.remount();
   }
 
   const paginator: PrintPaginator = new PrintPaginator({
@@ -829,15 +865,22 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     openSection(id) {
       if (!SECTIONS.some((section) => section.id === id)) return;
       opened.add(id);
-      renderSide();
       // Come il prototipo (`pxOpenSec`): la sezione sale in cima scorrendo e
       // lampeggia per 900 ms, il tempo del suo `export-flash`.
-      const section = heads.get(id)?.head.closest<HTMLElement>(".export-section");
+      window.clearTimeout(flashTimer);
+      const mine = { id, since: performance.now() };
+      flash = mine;
+      renderSide();
+      const section = sectionNode(id);
       if (!section) return;
       section.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
-      section.classList.add("is-flash");
-      window.clearTimeout(flashTimer);
-      flashTimer = window.setTimeout(() => section.classList.remove("is-flash"), FLASH_MS);
+      // Senza animazione (moto ridotto) il lampo finisce con l'orologio.
+      if (!flashRun(section)) {
+        flashTimer = window.setTimeout(() => {
+          if (flash === mine) flash = null;
+          sectionNode(id)?.classList.remove("is-flash");
+        }, FLASH_MS);
+      }
     },
     get diagramStyles() {
       return diagramStyles;
