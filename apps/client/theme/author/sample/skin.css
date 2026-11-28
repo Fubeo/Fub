@@ -8770,6 +8770,9 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--muted);
 }
 
+/* ── skin/document-icon.css ─────────────────────────────────────────────── */
+
+/* La pelle del documento: il pannello dell'icona della pagina. Viene subito dopo `document-page.css`, da cui è uscito quando quel pezzo ha passato le 1500 righe: l'ordine delle regole resta lo stesso. */
 
 /* Il pannello dell'icona della pagina: `.pop.ip` del prototipo (righe
    2842–2852), spostato. Piccolo, sotto l'icona: le schede Figure ed Emoji

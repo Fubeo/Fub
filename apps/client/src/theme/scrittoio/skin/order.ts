@@ -30,6 +30,7 @@ export const ORDER = [
   "sheets",
   "document",
   "document-page",
+  "document-icon",
   "document-blocks",
   "document-meta",
   "tabella",

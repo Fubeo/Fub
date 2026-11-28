@@ -19,6 +19,7 @@ import { DOCUMENT } from "./anatomia/document";
 import { DOCUMENT_BLOCKS } from "./anatomia/document-blocks";
 import { DOCUMENT_META } from "./anatomia/document-meta";
 import { DOCUMENT_PAGE } from "./anatomia/document-page";
+import { DOCUMENT_ICON } from "./anatomia/document-icon";
 import { DRAW } from "./anatomia/draw";
 import { DRAW_DIALOGS } from "./anatomia/draw-dialogs";
 import { DRAWERS } from "./anatomia/drawers";
@@ -65,6 +66,7 @@ const DECLARED: readonly PartAnatomy[] = [
   SHEETS,
   DOCUMENT,
   DOCUMENT_PAGE,
+  DOCUMENT_ICON,
   DOCUMENT_BLOCKS,
   DOCUMENT_META,
   TABELLA,
