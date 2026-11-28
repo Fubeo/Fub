@@ -374,6 +374,15 @@ dalla larghezza del momento. Ora aspetta la larghezza ferma: il valore vero
 ripetuta; i log mostrano la coda dei controlli pesanti piena (fino a 565 s
 d'attesa), causa probabile, non provata.
 
+**Commenti, data, sbirciata, avviso e anteprima** sono corretti: le loro 40
+voci sono uscite da `DA_COPRIRE`, e ciò che resta diverso sono 18 eccezioni
+scritte. L'avviso è ora l'etichetta rovesciata del prototipo. L'anteprima
+della cornice è la scheda `.kit-hover-card > .link-card`, non
+`.link-preview` (solo dal menu «Anteprima»): la mappa legge quella.
+`avviso.codice` e `sbirciata.icona` sono `escluso`. Una classe che
+l'anatomia non dichiara fa scartare tutta la pelle, e nel banco l'app
+appare senza stili.
+
 ## Le eccezioni
 
 Le 9 voci di `apps/client/bench/conformita/eccezioni-editor.json` valgono

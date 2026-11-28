@@ -21,6 +21,7 @@ export const ORDER = [
   "foundation",
   "controls",
   "kit",
+  "link-card",
   "frame",
   "drawers",
   "tree",

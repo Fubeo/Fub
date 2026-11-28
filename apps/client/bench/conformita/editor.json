@@ -50032,7 +50032,7 @@
     "anteprima.titolo": {
       "chiaro-1280": {
         "prototipo": "#hovercard h4",
-        "contesto": "documento",
+        "contesto": "interfaccia",
         "proprieta": {
           "margin-top": "0px",
           "margin-right": "0px",
@@ -50047,13 +50047,13 @@
         },
         "fub": {
           "color": [
-            "var(--doc-fg)"
+            "var(--text)"
           ]
         }
       },
       "scuro-1280": {
         "prototipo": "#hovercard h4",
-        "contesto": "documento",
+        "contesto": "interfaccia",
         "proprieta": {
           "margin-top": "0px",
           "margin-right": "0px",
@@ -50068,13 +50068,13 @@
         },
         "fub": {
           "color": [
-            "var(--doc-fg)"
+            "var(--text)"
           ]
         }
       },
       "chiaro-700": {
         "prototipo": "#hovercard h4",
-        "contesto": "documento",
+        "contesto": "interfaccia",
         "proprieta": {
           "margin-top": "0px",
           "margin-right": "0px",
@@ -50089,13 +50089,13 @@
         },
         "fub": {
           "color": [
-            "var(--doc-fg)"
+            "var(--text)"
           ]
         }
       },
       "scuro-700": {
         "prototipo": "#hovercard h4",
-        "contesto": "documento",
+        "contesto": "interfaccia",
         "proprieta": {
           "margin-top": "0px",
           "margin-right": "0px",
@@ -50110,7 +50110,7 @@
         },
         "fub": {
           "color": [
-            "var(--doc-fg)"
+            "var(--text)"
           ]
         }
       }

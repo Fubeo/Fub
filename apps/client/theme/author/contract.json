@@ -181,15 +181,6 @@
     "titlebar-shortcut",
     "kit-popover",
     "kit-hover-card",
-    "link-card",
-    "link-card-head",
-    "link-card-title",
-    "link-card-where",
-    "link-card-body",
-    "link-card-note",
-    "link-card-actions",
-    "link-card-action",
-    "link-card-primary",
     "kit-dialog-scrim",
     "kit-dialog",
     "kit-dialog-title",
@@ -311,6 +302,15 @@
     "kit-tab-label",
     "kit-tab-indicator",
     "kit-splitter",
+    "link-card",
+    "link-card-head",
+    "link-card-title",
+    "link-card-where",
+    "link-card-body",
+    "link-card-note",
+    "link-card-actions",
+    "link-card-action",
+    "link-card-primary",
     "titlebar",
     "titlebar-side",
     "titlebar-side--left",
@@ -2753,15 +2753,6 @@
     "titlebar-shortcut": "cornice",
     "kit-popover": "cornice",
     "kit-hover-card": "cornice",
-    "link-card": "cornice",
-    "link-card-head": "cornice",
-    "link-card-title": "cornice",
-    "link-card-where": "cornice",
-    "link-card-body": "cornice",
-    "link-card-note": "cornice",
-    "link-card-actions": "cornice",
-    "link-card-action": "cornice",
-    "link-card-primary": "cornice",
     "kit-dialog-scrim": "cornice",
     "kit-dialog": "cornice",
     "kit-dialog-title": "cornice",
@@ -2883,6 +2874,15 @@
     "kit-tab-label": "cornice",
     "kit-tab-indicator": "cornice",
     "kit-splitter": "cornice",
+    "link-card": "cornice",
+    "link-card-head": "cornice",
+    "link-card-title": "cornice",
+    "link-card-where": "cornice",
+    "link-card-body": "cornice",
+    "link-card-note": "cornice",
+    "link-card-actions": "cornice",
+    "link-card-action": "cornice",
+    "link-card-primary": "cornice",
     "titlebar": "cornice",
     "titlebar-side": "cornice",
     "titlebar-side--left": "cornice",
@@ -5508,36 +5508,6 @@
       ]
     },
     {
-      "name": "link-card",
-      "part": "kit",
-      "hooks": [
-        "link-card",
-        "link-card-head",
-        "link-card-title",
-        "link-card-where",
-        "link-card-body",
-        "link-card-note",
-        "link-card-actions"
-      ],
-      "states": [
-        "rest"
-      ]
-    },
-    {
-      "name": "link-card-action",
-      "part": "kit",
-      "hooks": [
-        "link-card-action",
-        "link-card-primary"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "pressed",
-        "focused"
-      ]
-    },
-    {
       "name": "kit-dialog",
       "part": "kit",
       "hooks": [
@@ -5904,6 +5874,47 @@
         "hover",
         "focused",
         "dragging"
+      ]
+    },
+    {
+      "name": "link-card-popover",
+      "part": "link-card",
+      "hooks": [
+        "kit-popover",
+        "kit-hover-card"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "link-card",
+      "part": "link-card",
+      "hooks": [
+        "link-card",
+        "link-card-head",
+        "link-card-title",
+        "link-card-where",
+        "link-card-body",
+        "link-card-note",
+        "link-card-actions"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "link-card-action",
+      "part": "link-card",
+      "hooks": [
+        "link-card-action",
+        "link-card-primary"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused"
       ]
     },
     {
@@ -13592,8 +13603,8 @@
     "optional_roles": 73,
     "hooks": 2570,
     "state_names": 7,
-    "assigned_states": 1224,
-    "components": 364,
+    "assigned_states": 1225,
+    "components": 365,
     "preference_tokens": 196
   }
 }

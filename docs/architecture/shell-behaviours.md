@@ -90,7 +90,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   sistema o quello proprio; il tasto Menu e Maiusc+F10 lo aprono sotto il
   cursore. Sui collegamenti una scheda al passaggio mostra
   la destinazione (`render_embed`) con apri, di fianco e nuova linguetta; un
-  collegamento irrisolto offre «Crea». In Live, col cursore in un
+  collegamento irrisolto offre «Crea». La scheda è l'anteprima del
+  prototipo «Fub, la cornice nuova» (`.hovercard`): un foglio largo 340 px
+  col carattere della lettura, il titolo della nota in grassetto e una
+  sfumatura in fondo quando la nota continua; la cartella e i tre gesti
+  restano nel carattere dell'interfaccia. In Live, col cursore in un
   collegamento, Maiusc+Alt+Invio apre la scheda col fuoco sulla prima azione;
   Esc riporta il fuoco nel testo.
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
