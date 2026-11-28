@@ -442,6 +442,7 @@ export const S_SCRITTURA = [
     ["schede-vive-04-stretta", "Le schede vive nella finestra minima, 800 px", "top", null, NOTE_NARROW],
     ["schede-vive-05-parte-persa", "Il foglio di cui l'intervallo non c'è più: «Intervallo non trovato: Budget!A1:E7» e «Scegli di nuovo» (T43)", "lost", null],
     ["schede-vive-06-scelta", "Il foglio scelto coi Blocchi (un clic sulla testata): il filo della selezione lo circonda (T56)", "top", null, null, null, "sheet"],
+    ["schede-vive-07-ruoli", "Il foglio attivo coi conti come tabella del file: l'intestazione, i numeri, il totale col suo filo, il segno delle formule e l'errore in rosso", "top", "sheet", null, "&formatbar=1&grid=conti-tabella"],
   ].map(([id, title, scroll, activate, viewport, extra, choose]) => ({
     id,
     title,

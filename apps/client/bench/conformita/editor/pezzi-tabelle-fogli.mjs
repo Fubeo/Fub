@@ -259,4 +259,49 @@ export const PEZZI_TABELLE_FOGLI = [
     app: ".tb-frame > .tb-cell[inert]",
     proprieta: ["padding", "display", "align-items", "white-space", "overflow", "font", "color", "opacity", "z-index"],
   },
+  // ── il foglio nella nota: i ruoli delle celle ───────────────────────────
+  // `editors/grid/card-roles.ts`: intestazione e totale vengono da una
+  // tabella del file (la scena ha i conti come tabella), numero, formula ed
+  // errore dal valore e da ciò che la cella contiene. Si leggono celle fuori
+  // dalla selezione, come `foglio.cella`.
+  {
+    id: "foglio.intestazione",
+    vista: "foglio-ruoli",
+    contesto: "documento",
+    prototipo: ".scard.active .gr td.hd:not(.sel):not(.act)",
+    app: '.live-card[data-card-active="true"] .grid-cell.cell-header:not(.selected)',
+    proprieta: ["font-weight", "color", "background-color"],
+  },
+  {
+    id: "foglio.numero",
+    vista: "foglio-ruoli",
+    contesto: "documento",
+    prototipo: ".scard.active .gr td.num:not(.sel):not(.act)",
+    app: '.live-card[data-card-active="true"] .grid-cell.cell-number:not(.selected)',
+    proprieta: ["text-align", "font-variant-numeric"],
+  },
+  {
+    id: "foglio.totale",
+    vista: "foglio-ruoli",
+    contesto: "documento",
+    prototipo: ".scard.active .gr td.tot:not(.sel):not(.act)",
+    app: '.live-card[data-card-active="true"] .grid-cell.cell-total:not(.selected)',
+    proprieta: ["font-weight", "border-top-width", "border-top-style", "border-top-color"],
+  },
+  {
+    id: "foglio.formula",
+    vista: "foglio-ruoli",
+    contesto: "documento",
+    prototipo: ".scard.active .gr td.fx:not(.sel):not(.act)::after",
+    app: '.live-card[data-card-active="true"] .grid-cell.cell-formula:not(.selected)::after',
+    proprieta: ["position", "top", "right", "width", "height", "border", "opacity"],
+  },
+  {
+    id: "foglio.errore",
+    vista: "foglio-ruoli",
+    contesto: "documento",
+    prototipo: ".scard.active .gr td.err:not(.sel):not(.act)",
+    app: '.live-card[data-card-active="true"] .grid-cell.cell-error:not(.selected)',
+    proprieta: ["color"],
+  },
 ];

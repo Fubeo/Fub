@@ -358,6 +358,50 @@
 .look-adattato .grid-cell.pending {
   color: color-mix(in srgb, var(--file-color-a, var(--doc-fg, #14161a)) 55%, var(--file-fill-a, var(--doc-bg, #ffffff)));
 }
+/* I ruoli delle celle del foglio nella nota (`editors/grid/card-roles.ts`),
+   dal prototipo «Fub, la cornice nuova» (`.gr td.hd`, `.tot`, `.fx::after`,
+   `.err`, e `.scard .gr td.hd` per il fondo dell'intestazione): la riga
+   d'intestazione e quella dei totali di una tabella del file, la formula, il
+   valore in errore. Stanno qui e non nella pelle perché sono contenuto con
+   l'aspetto del file. Ciò che il file scrive (grassetto, corsivo, colore,
+   riempimento: gli stili in linea e le `--file-*-a` di `paint.ts`) resta più
+   forte: il ruolo dà solo ciò che il file non dice. Le cifre a larghezza
+   fissa dei numeri le hanno già tutte le celle (sopra). Il filo del totale è
+   il secondo filo del prototipo (`--line-2`): quello vero della pagina,
+   preso sulla scheda prima che la pelle ammorbidisca i fili della griglia
+   (`--doc-rule` sulla `.grid-viewport`, `skin/live-cards.css`). */
+.live-card .canvas-card-sheet.look-adattato {
+  --live-sheet-rule: var(--doc-rule, rgb(20 22 26 / 30%));
+}
+.live-card .look-adattato .grid-cell.cell-header {
+  font-weight: var(--weight-bold, 600);
+  background-color: var(--file-fill-a, var(--accent-wash, transparent));
+}
+.live-card .look-adattato .grid-cell.cell-total {
+  font-weight: var(--weight-bold, 600);
+  border-top: 1.5px solid var(--live-sheet-rule);
+}
+/* Il filo del totale prende il posto di quello sotto la riga prima, come
+   nella tabella del prototipo coi bordi uniti: sulla resa della scheda e
+   sulla griglia del foglio attivo (`engine-paint.ts`). */
+.live-card .look-adattato .canvas-card-sheet-row:has(+ .canvas-card-sheet-row > .cell-total) > .grid-cell,
+.live-card .look-adattato .grid-row:has(+ .grid-row > .cell-total) > .grid-cell {
+  border-bottom-color: transparent;
+}
+.live-card .look-adattato .grid-cell.cell-error {
+  color: var(--file-color-a, var(--doc-danger));
+}
+.live-card .look-adattato .grid-cell.cell-formula::after {
+  content: "";
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: 4px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  opacity: 0.65;
+}
 /* La cella aperta ha la carta e l'inchiostro della sua cella, in ogni luce:
    la griglia le copia le proprietà del file (`--file-*`). */
 .look-file .grid-plane .grid-cell-editor {

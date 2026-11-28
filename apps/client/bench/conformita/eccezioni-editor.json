@@ -360,5 +360,29 @@
     "proprieta": "padding",
     "motivo": "Nel prototipo il corpo rientra di 28 px di padding. Nell'app il corpo è fatto di righe di CodeMirror, e il rientro è un margine di 1,4em per livello (25 px al primo): il padding delle righe è della pelle e del rientro sospeso degli elenchi, che vi si sommano, e un ripiegabile dentro un altro rientra ancora.",
     "riferimento": "details-live.ts, il tema dei ripiegabili (.cm-line[data-details-depth])"
+  },
+  {
+    "pezzo": "foglio.intestazione",
+    "proprieta": "font-weight",
+    "motivo": "Nel banco l'intestazione A1:C1 di «Conti.xlsx» è scritta in grassetto dal file (700, con corsivo e rosso). Il ruolo dà il grassetto del prototipo (600) solo a un'intestazione che il file non formatta: ciò che il file scrive è il contenuto della cella e vince sempre, come in tutte le celle con l'aspetto del file.",
+    "riferimento": "apps/client/src/editors/grid/card-roles.ts; apps/client/src/theme/scrittoio/structure/grid.css (`.live-card .look-adattato .grid-cell.cell-*`); apps/client/src/editors/grid/paint.ts (stili in linea del file)"
+  },
+  {
+    "pezzo": "foglio.intestazione",
+    "proprieta": "color",
+    "motivo": "Il rosso è quello che il file dà all'intestazione A1:C1 (adattato alla carta per 4,5:1, `theme/adapt.ts`). Il ruolo non sovrascrive un colore del file: senza colore suo l'intestazione ha il colore del testo della pagina (--doc-fg), come il prototipo.",
+    "riferimento": "apps/client/src/editors/grid/card-roles.ts; apps/client/src/theme/scrittoio/structure/grid.css (`.live-card .look-adattato .grid-cell.cell-*`); docs/product/live-cards.md (I colori)"
+  },
+  {
+    "pezzo": "foglio.numero",
+    "proprieta": "text-align",
+    "motivo": "La griglia allinea i numeri con `end` in linea (`horizontalOf` in paint.ts), valore logico che segue la direzione della scrittura; il prototipo scrive `right`. Da sinistra a destra, la sola direzione di Fub oggi, i due valori mettono il numero nello stesso punto. Le cifre a larghezza fissa coincidono.",
+    "riferimento": "apps/client/src/editors/grid/paint.ts (horizontalOf)"
+  },
+  {
+    "pezzo": "foglio.totale",
+    "proprieta": "border-top-color",
+    "motivo": "Il filo del totale è il secondo filo del prototipo (--line-2, più marcato dei fili tra le celle). Il banco traduce --line-2 in --doc-rule e lo risolve sulla cella, dove la pelle della scheda ha già ammorbidito --doc-rule in --doc-rule-soft per i fili della griglia; il filo usa invece il --doc-rule vero della pagina, preso sulla scheda (--live-sheet-rule), così resta più marcato degli altri fili come nel prototipo.",
+    "riferimento": "apps/client/src/theme/scrittoio/structure/grid.css (--live-sheet-rule); apps/client/src/theme/scrittoio/skin/live-cards.css (`--doc-rule: var(--doc-rule-soft)` sulla .grid-viewport)"
   }
 ]
