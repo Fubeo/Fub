@@ -1,5 +1,6 @@
 // La mappa dell'editor: le finestre piccole, il calendario della data e
-// l'avviso in basso, aggiunti dal controllo del 2026-11-28.
+// l'avviso in basso, aggiunti dal controllo del 2026-11-28; l'avviso con
+// un'azione e l'anteprima di un collegamento, aggiunti dopo.
 // Un pezzo di `bench/conformita/mappa-editor.mjs`, che lo monta.
 import { ALLINEAMENTO, DIMENSIONI } from "./comuni.mjs";
 
@@ -137,5 +138,28 @@ export const PEZZI_MENU_FINESTRE = [
     prototipo: "#toast > span",
     app: "#toasts .toast .toast-text",
     proprieta: ["font", "color"],
+  },
+  {
+    id: "avviso.azione",
+    vista: "avviso-azione",
+    prototipo: "#toast > button",
+    app: "#toasts .toast .toast-action",
+    proprieta: ["height", "padding", "border-radius", "font", "color", "background"],
+  },
+  // ── l'anteprima di un collegamento (`.hovercard`, riga 555 del prototipo):
+  // nella cornice è la scheda del kit sui collegamenti (`sheets/link-card.ts`)
+  {
+    id: "anteprima.scheda",
+    vista: "anteprima",
+    prototipo: "#hovercard",
+    app: ".kit-popover.kit-hover-card:has(> .link-card)",
+    proprieta: ["width", "max-height", "padding", "border-radius", "box-shadow", "font", "color", "background"],
+  },
+  {
+    id: "anteprima.titolo",
+    vista: "anteprima",
+    prototipo: "#hovercard h4",
+    app: ".kit-hover-card .link-card-title",
+    proprieta: ["margin", "font", "color"],
   },
 ];

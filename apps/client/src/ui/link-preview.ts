@@ -148,7 +148,8 @@ export function mountLinkPreview(life: Lifetime): void {
     const rect = link.getBoundingClientRect();
     const popover = document.createElement("div");
     popover.className = "link-preview";
-    popover.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 488))}px`;
+    // 348: la scheda larga 340 (`.link-preview` nella pelle) e 8 px dal bordo.
+    popover.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 348))}px`;
     const below = rect.bottom + 6;
     if (below + 300 > window.innerHeight && rect.top > 320) {
       popover.style.bottom = `${window.innerHeight - rect.top + 6}px`;

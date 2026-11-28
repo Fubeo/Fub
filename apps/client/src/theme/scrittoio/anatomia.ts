@@ -30,6 +30,7 @@ import { GRAPH } from "./anatomia/graph";
 import { GRID } from "./anatomia/grid";
 import { KIT } from "./anatomia/kit";
 import { LAUNCHER } from "./anatomia/launcher";
+import { LINK_CARD } from "./anatomia/link-card";
 import { EXPORT } from "./anatomia/export";
 import { EXPORT_PAGINA } from "./anatomia/export-pagina";
 import { LIVE_CARDS } from "./anatomia/live-cards";
@@ -56,6 +57,7 @@ const DECLARED: readonly PartAnatomy[] = [
   FOUNDATION,
   CONTROLS,
   KIT,
+  LINK_CARD,
   FRAME,
   DRAWERS,
   TREE,

@@ -8,7 +8,10 @@
   {
     "pezzo": "schede.pdf.pagina",
     "proprieta": "filter",
-    "stati": ["scuro-1280", "scuro-700"],
+    "stati": [
+      "scuro-1280",
+      "scuro-700"
+    ],
     "motivo": "Di Notte il prototipo abbassa la pagina con filter: brightness(0.9); il vocabolario dei temi (THEME_2_VOCABULARY) non ammette brightness(), e la pelle stende sulla pagina un velo nero al 10% (.canvas-card-pdf::after), che dà lo stesso colore pixel per pixel (0,9 × il colore della pagina). Di Giorno i due valori coincidono (none).",
     "riferimento": "PLAN.md, T45 «Dal prototipo» (passo 17, .win[data-light=\"notte\"] .pdfp)"
   },
@@ -39,7 +42,10 @@
   {
     "pezzo": "esporta.dg-miniatura-scelta",
     "proprieta": "box-shadow",
-    "stati": ["scuro-1280", "scuro-700"],
+    "stati": [
+      "scuro-1280",
+      "scuro-700"
+    ],
     "motivo": "Lo stile scelto nel prototipo ha l'anello dell'accento della carta di stampa (--p-acc, #006e46) anche di notte, dove sul pannello scuro si distingue appena; Fub usa l'accento del tema (--acc → --accent), che di notte è il verde chiaro e dice quale stile è scelto con contrasto. Di giorno i due valori coincidono; lo spessore (2 px) è lo stesso.",
     "riferimento": "PLAN.md, «Dal prototipo» (--acc → --accent); T75"
   },
@@ -78,5 +84,113 @@
     "proprieta": "row-gap",
     "motivo": "Lo stacco di 12 px del prototipo è fra l'icona e il testo, cioè fra le colonne (column-gap, che coincide); nella griglia di Fub titolo e paragrafi stanno su righe diverse della seconda colonna, e uno stacco di righe di 12 px li allontanerebbe: il prototipo li tiene a 2 px (il margine del titolo).",
     "riferimento": "come l'eccezione di display di live.richiamo"
+  },
+  {
+    "pezzo": "commenti.segno",
+    "proprieta": "box-shadow",
+    "motivo": "Il filo sotto il testo commentato è il filo dell'evidenziatore del tema (--highlight: rgb(250, 222, 78) di giorno, rgba(216, 189, 81, 0.3) di notte), sotto il fondo --doc-highlight che il piano dà per --mark; il prototipo scrive un giallo suo (--mark: rgb(246, 219, 107), di notte rgb(108, 89, 21)) che la tavolozza di Fub non ha. Un colore solo per «segnato» in tutta la nota, e un tema che cambia l'evidenziato cambia anche i commenti.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/rich.css (.cm-fub-comment-range)"
+  },
+  {
+    "pezzo": "commenti.segno-scelto",
+    "proprieta": "background",
+    "motivo": "Il segno della discussione aperta somma al velo del segno (rgba(250, 222, 78, 0.55), di notte 0,3) un secondo velo dello stesso giallo al 40%, invece del fondo pieno --mark del prototipo (rgb(246, 219, 107), di notte rgb(108, 89, 21)): più giallo del riposo senza un colore nuovo, e al buio il testo resta sopra 4,9:1 (due strati pieni davano 3,85:1). Il giallo è --doc-highlight, che il piano dà per --mark.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/rich.css (.cm-fub-comment-range-on)"
+  },
+  {
+    "pezzo": "commenti.segno-scelto",
+    "proprieta": "box-shadow",
+    "motivo": "Il segno scelto non ha il filo sotto: il secondo velo lo distingue già dagli altri segni, e il filo del prototipo (il suo giallo pieno) sul fondo più scuro non si vedrebbe.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/rich.css (.cm-fub-comment-range-on)"
+  },
+  {
+    "pezzo": "commenti.citazione",
+    "proprieta": "border-left-color",
+    "motivo": "Il filo della citazione nella discussione è il filo dell'evidenziatore del tema (--highlight: rgb(250, 222, 78), di notte rgba(216, 189, 81, 0.3)), lo stesso sotto il testo commentato a cui rimanda; il prototipo usa il suo --mark (rgb(246, 219, 107), di notte rgb(108, 89, 21)), che Fub non ha.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/document-meta.css (.cm-fub-comment-quote)"
+  },
+  {
+    "pezzo": "commenti.risposta",
+    "proprieta": "box-shadow",
+    "motivo": "L'app apre la discussione col fuoco nella casella della risposta, per scrivere subito: la casella mostra l'anello del fuoco della shell (2 px d'accento, :focus-within) invece del filo da 1 px --border-strong. Il prototipo non mette il fuoco nella casella; senza fuoco il filo è quello del prototipo.",
+    "riferimento": "CLAUDE.md, «Looking at the UI» (il fuoco si vede); apps/client/src/theme/scrittoio/skin/document-meta.css (.cm-fub-comment-write:focus-within)"
+  },
+  {
+    "pezzo": "commenti.invia",
+    "proprieta": "opacity",
+    "motivo": "Con la casella vuota «Invia» è spento (disabled, opacità 0,45): un commento vuoto non si manda. Il prototipo lo disegna sempre acceso, e acceso a vuoto prometterebbe un gesto che non fa niente (come Annulla della barra, barra.pulsante). Con del testo l'opacità è 1, come nel prototipo.",
+    "riferimento": "apps/client/src/editors/text/profiles/markdown/comments (il pulsante si accende col testo); eccezione barra.pulsante"
+  },
+  {
+    "pezzo": "commenti.invia",
+    "proprieta": "color",
+    "motivo": "La freccia su accento è l'inchiostro d'accento del tema, --accent-contrast (rgb(249, 253, 251), di notte rgb(2, 17, 9)), generato col contrasto garantito; il prototipo scrive a mano #fff (di notte #06140c). Come calendario.oggi.",
+    "riferimento": "PLAN.md, «Dal prototipo» (--acc → --accent); eccezione calendario.oggi"
+  },
+  {
+    "pezzo": "data.giorno-scelto",
+    "proprieta": "color",
+    "motivo": "Il giorno scelto è scritto con --accent-contrast (rgb(249, 253, 251), di notte rgb(2, 17, 9)), l'inchiostro che la ricetta del tema genera sull'accento: di notte l'accento è un verde chiaro e il bianco del prototipo non si leggerebbe. Come calendario.oggi.",
+    "riferimento": "PLAN.md, «Dal prototipo» (--acc → --accent); eccezione calendario.oggi"
+  },
+  {
+    "pezzo": "sbirciata.superficie",
+    "proprieta": "width",
+    "motivo": "La sbirciata dell'app sta dentro il foglio del riquadro e ne prende una parte (382 px a 1280, 346 a 700); quella del prototipo sta sopra la finestra intera (455 e 353 px). La larghezza la decide il riquadro, che a 1280 è più stretto della finestra del prototipo per la colonna dell'ispettore.",
+    "riferimento": "apps/client/src/state/note-peek.ts; apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek)"
+  },
+  {
+    "pezzo": "sbirciata.superficie",
+    "proprieta": "border-radius",
+    "motivo": "La sbirciata del prototipo tocca il bordo destro della finestra e lì ha gli angoli dritti; quella dell'app sta dentro il foglio, che ha gli angoli da 12 px (--radius-sheet), e li segue anche a destra: angoli dritti sporgerebbero dall'arrotondamento del foglio.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek)"
+  },
+  {
+    "pezzo": "sbirciata.corpo",
+    "proprieta": "padding",
+    "motivo": "Il corpo della sbirciata dell'app contiene l'editor della nota, che ha già i suoi margini (quelli della pagina in un riquadro stretto); i margini del prototipo (26/30/40/30 px) sul corpo si sommerebbero a quelli e stringerebbero il testo. A vista il testo parte a 18 px dal bordo.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek-body); docs/product/editor-links.md (la sbirciata mostra la nota com'è)"
+  },
+  {
+    "pezzo": "sbirciata.paragrafo",
+    "proprieta": "line-height",
+    "motivo": "Il testo della nota nella sbirciata ha l'interlinea della lettura della nota (1,65: 27,2 px) invece di 1,6 (26,4 px): la sbirciata mostra la nota com'è nel riquadro, con le misure del suo editor, e una seconda interlinea solo qui la farebbe andare a capo in punti diversi.",
+    "riferimento": "docs/product/editor-links.md (la sbirciata mostra la nota com'è); apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek-body)"
+  },
+  {
+    "pezzo": "avviso.superficie",
+    "proprieta": "background-color",
+    "motivo": "L'etichetta rovesciata è il modello delle superfici rovesciate di Fub: fondo --text (rgb(23, 34, 27), di notte rgb(228, 233, 230)); il prototipo scrive a mano #1b2620 (di notte #e9efeb), due colori fuori dalla sua tavolozza. Così l'avviso segue il tema e il contrasto alto.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
+  },
+  {
+    "pezzo": "avviso.superficie",
+    "proprieta": "color",
+    "motivo": "Sul fondo --text l'inchiostro è --sheet (rgb(252, 254, 253), di notte rgb(19, 28, 22)), come in ogni superficie rovesciata di Fub; il prototipo scrive a mano #eef3f0 (di notte #142019).",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
+  },
+  {
+    "pezzo": "avviso.testo",
+    "proprieta": "color",
+    "motivo": "Il testo dell'avviso eredita l'inchiostro --sheet dell'etichetta rovesciata (rgb(252, 254, 253), di notte rgb(19, 28, 22)) invece dei colori scritti a mano dal prototipo (#eef3f0, di notte #142019): vedi avviso.superficie.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
+  },
+  {
+    "pezzo": "avviso.azione",
+    "proprieta": "color",
+    "motivo": "L'azione dell'avviso è l'accento del tema mescolato a metà col foglio (color-mix in oklab): chiara sull'etichetta scura (rgb(140, 180, 157)) e scura su quella chiara di notte (rgb(52, 106, 78)). Il prototipo scrive a mano #8fe0b5 (di notte #006e46), fuori dalla tavolozza; così l'azione segue l'accento scelto da chi usa Fub, e resta leggibile in tutte e due le luci.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/centres.css (.toast .toast-action)"
+  },
+  {
+    "pezzo": "anteprima.scheda",
+    "proprieta": "max-height",
+    "motivo": "La scheda sui collegamenti della cornice ha sotto il testo i gesti «Apri», «Di fianco», «Nuova linguetta» (e «Crea» per un collegamento che non trova la nota), che il prototipo non ha: la sua altezza è quella del popover del kit (fino al bordo della finestra), e a scorrere è il corpo della nota (min(280px, 50vh)), con la sfumatura in fondo del prototipo. Con 260 px in tutto i gesti coprirebbero il testo o uscirebbero dalla scheda.",
+    "riferimento": "apps/client/src/shells/scrittoio/sheets/link-card.ts (CARD_HEIGHT, i gesti); docs/architecture/shell-behaviours.md (scheda al passaggio)"
+  },
+  {
+    "pezzo": "anteprima.titolo",
+    "proprieta": "margin",
+    "motivo": "I 6 px sotto il titolo sono lo spazio fra le parti della scheda (gap della colonna .link-card), non il margine del titolo: lo stesso spazio separa il corpo dai gesti, che il prototipo non ha.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/kit.css (.link-card)"
   }
 ]

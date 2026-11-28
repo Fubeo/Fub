@@ -609,6 +609,10 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--doc-fg);
   font: inherit;
 }
+.cm-fub-prop-date-field input {
+  padding: 1px 2px;
+  color: var(--text);
+}
 .cm-fub-prop-input:focus-visible,
 .cm-fub-prop-date-field input:focus-visible,
 .cm-fub-prop-search input:focus-visible {
@@ -619,6 +623,18 @@ button.cm-fub-page-icon:focus-visible {
   flex: none;
   width: 120px;
 }
+/* Il riquadro degli editor delle proprietà è il `.pop` del prototipo:
+   il foglio, l'ombra dei rialzi e 14 px di raggio. Sta sopra la pagina, e
+   i suoi colori sono quelli dell'interfaccia. La data e l'elenco hanno il
+   margine loro (`.dp`), e il riquadro non ne aggiunge un altro. */
+.kit-popover.cm-fub-prop-popover {
+  border-radius: var(--radius-dialog);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.kit-popover.cm-fub-prop-popover:has(> .cm-fub-prop-date, > .cm-fub-prop-list) {
+  padding: 0;
+}
 /* I riquadri degli editor (`.dp` del prototipo): la data, l'elenco, le
    persone. */
 .cm-fub-prop-date,
@@ -626,8 +642,7 @@ button.cm-fub-page-icon:focus-visible {
   box-sizing: border-box;
   width: 300px;
   padding: 10px;
-  font-family: var(--font-ui);
-  font-size: 13px;
+  font: var(--text-base) / 1.4 var(--font-ui);
 }
 .cm-fub-prop-date-field,
 .cm-fub-prop-list-input,
@@ -661,10 +676,10 @@ button.cm-fub-page-icon:focus-visible {
   flex: none;
   width: 14px;
   height: 14px;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
 }
 .cm-fub-prop-date-field input[aria-invalid] {
-  color: var(--doc-danger);
+  color: var(--danger);
 }
 .cm-fub-prop-date-quick {
   display: flex;
@@ -677,14 +692,14 @@ button.cm-fub-page-icon:focus-visible {
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-chip);
-  background: var(--doc-fill);
-  color: var(--doc-fg);
+  background: var(--sheet-2);
+  color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
 }
 .cm-fub-prop-date-choice:hover {
-  background: var(--accent-wash);
+  background: var(--accent-veil);
 }
 .cm-fub-prop-date-head {
   display: flex;
@@ -697,12 +712,12 @@ button.cm-fub-page-icon:focus-visible {
   text-transform: uppercase;
 }
 .cm-fub-prop-date-nav {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
-  border-radius: var(--radius-chip);
+  border-radius: 7px;
   background: none;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
   font: inherit;
   font-size: var(--text-lg);
   cursor: pointer;
@@ -716,7 +731,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-prop-date-grid > span {
   padding: var(--space-2) 0;
-  color: var(--doc-ghost);
+  color: var(--muted);
   font-size: 10.5px;
   text-transform: uppercase;
 }
@@ -726,7 +741,7 @@ button.cm-fub-page-icon:focus-visible {
   border: 0;
   border-radius: 7px;
   background: none;
-  color: var(--doc-fg);
+  color: var(--text);
   font: inherit;
   cursor: pointer;
 }
@@ -748,7 +763,7 @@ button.cm-fub-page-icon:focus-visible {
   align-items: center;
   gap: var(--space-4);
   margin-top: var(--space-4);
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
 }
 .cm-fub-prop-date-time[hidden] {
   display: none;
@@ -761,7 +776,7 @@ button.cm-fub-page-icon:focus-visible {
   justify-content: space-between;
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--doc-rule-soft);
+  border-top: 1px solid var(--border);
 }
 .cm-fub-prop-date-action {
   height: 26px;
@@ -769,7 +784,7 @@ button.cm-fub-page-icon:focus-visible {
   border: 0;
   border-radius: var(--radius-chip);
   background: none;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
@@ -780,9 +795,14 @@ button.cm-fub-page-icon:focus-visible {
   height: 14px;
   margin-right: var(--space-2);
 }
+/* Il calendario sta sopra la pagina: il passaggio è il velo
+   dell'interfaccia (`--hover` del prototipo). */
 .cm-fub-prop-date-nav:hover,
 .cm-fub-prop-date-day:not([data-selected]):hover,
-.cm-fub-prop-date-action:hover,
+.cm-fub-prop-date-action:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
 .cm-fub-prop-chip-remove:hover {
   background: var(--doc-block-hover);
   color: var(--doc-fg);

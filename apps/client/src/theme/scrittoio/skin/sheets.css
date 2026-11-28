@@ -1062,7 +1062,7 @@
 .note-peek-here:hover:not(:disabled),
 .note-peek-side:hover:not(:disabled),
 .note-peek-close:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
   color: var(--text);
 }
 .note-peek-here:disabled,
@@ -1088,10 +1088,19 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  font: calc(var(--text-reading) * 11 / 12) / 1.6 var(--font-reading);
 }
 .note-peek-body .cm-editor .cm-content,
 .note-peek-body .cm-editor .markdown-rendered {
   font-size: calc(var(--text-reading) * 11 / 12);
+}
+/* Il titolo della nota nella sbirciata è più piccolo di quello del
+   riquadro (`.peek-b h3` del prototipo: 30 px su 1,2 col testo a 16,5),
+   e scala col testo. */
+.note-peek-body .cm-fub-page-title {
+  font-size: calc(var(--text-reading) * 5 / 3);
+  line-height: 1.2;
+  letter-spacing: 0;
 }
 .note-peek-message {
   display: grid;
