@@ -168,6 +168,20 @@ export const PEZZI_SLASH_SCHEDE = [
     proprieta: [...BASE, "height", ...ALLINEAMENTO],
   },
   {
+    id: "base.icona",
+    vista: "base-nota",
+    prototipo: '.blk[data-t="base"] .bb > svg',
+    app: '.pane.focus .base-surface[data-embedded="true"] .base-tool > svg',
+    proprieta: DIMENSIONI,
+  },
+  {
+    id: "base.icona-vista",
+    vista: "base-nota",
+    prototipo: '.blk[data-t="base"] .bview > svg',
+    app: '.pane.focus .base-surface[data-embedded="true"] .base-tab[data-view] > svg',
+    proprieta: DIMENSIONI,
+  },
+  {
     id: "base.tabella",
     vista: "base-nota",
     prototipo: '.blk[data-t="base"] .btab',

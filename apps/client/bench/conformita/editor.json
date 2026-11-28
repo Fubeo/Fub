@@ -3040,7 +3040,7 @@
         "proprieta": {
           "padding-left": "8px",
           "padding-right": "10px",
-          "width": "85.3281px"
+          "width": "85.3594px"
         },
         "fub": {}
       },
@@ -24743,6 +24743,82 @@
             "var(--muted)"
           ]
         }
+      }
+    },
+    "base.icona": {
+      "chiaro-1280": {
+        "prototipo": ".blk[data-t=\"base\"] .bb > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".blk[data-t=\"base\"] .bb > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".blk[data-t=\"base\"] .bb > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".blk[data-t=\"base\"] .bb > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
+      }
+    },
+    "base.icona-vista": {
+      "chiaro-1280": {
+        "prototipo": ".blk[data-t=\"base\"] .bview > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".blk[data-t=\"base\"] .bview > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".blk[data-t=\"base\"] .bview > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".blk[data-t=\"base\"] .bview > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px"
+        },
+        "fub": {}
       }
     },
     "base.tabella": {
@@ -56061,7 +56137,7 @@
           "background-color": "rgba(0, 0, 0, 0)",
           "background-image": "none",
           "opacity": "1",
-          "width": "53.1406px",
+          "width": "53.1562px",
           "height": "28px"
         },
         "fub": {

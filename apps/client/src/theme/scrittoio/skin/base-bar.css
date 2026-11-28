@@ -132,6 +132,15 @@
   color: var(--muted);
   opacity: 0.5;
 }
+/* Le figure della barra sono quelle piccole del prototipo (`ic(…, "i s")`,
+   `.i.s` di 14 px): con quelle di 16 ogni linguetta e strumento cresceva di
+   2 px, e a 700 px le viste non scelte finivano in «Altre N viste». */
+.base-tab > svg,
+.base-tool > svg,
+.base-new > button > svg {
+  width: 14px;
+  height: 14px;
+}
 .base-tool-count:empty {
   display: none;
 }
