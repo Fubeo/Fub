@@ -218,6 +218,13 @@ export function vimOn(view: EditorView): boolean {
   return getCM(view) != null;
 }
 
+/// Vim acceso e fuori dal modo inserimento: i tasti sono suoi.
+export function vimNormal(view: EditorView): boolean {
+  if (!vimOn(view)) return false;
+  const vim = (getCM(view)?.state as { vim?: { insertMode?: boolean } } | undefined)?.vim;
+  return !vim?.insertMode;
+}
+
 /// Torna al testo, col cursore in fondo al blocco della testa.
 const leave = whenSelected((view, blocks, selected) => {
   view.dispatch({ selection: EditorSelection.cursor(blocks[selected.head]!.to), effects: setBlockSelection.of(null), scrollIntoView: true });
