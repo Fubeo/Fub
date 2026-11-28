@@ -786,7 +786,10 @@ const mathClicks = Prec.highest(EditorView.domEventHandlers({
     const formula = lookup?.(view, view.posAtDOM(inline), 1);
     if (!formula) return false;
     event.preventDefault();
-    plugin.open(formula, inline, { x: event.clientX, y: event.clientY });
+    // Come nel prototipo (`mathInline`, F1): il riquadro si apre col cursore
+    // in fondo alla formula, pronto a continuarla. Il punto del clic vale
+    // dentro il riquadro aperto e sui blocchi `$$`.
+    plugin.open(formula, inline, "end");
     return true;
   },
 }));
