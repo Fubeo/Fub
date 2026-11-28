@@ -815,7 +815,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "mermaid.style.inchiostro.desc": "Fine lines on ivory, one red note",
 "mermaid.style.fixed": "The source asks for {name}",
 "mermaid.style.failed": "Could not change the diagram style: {reason}",
-"mermaid.style.written": "Written into the diagram: %% stile: {name}. It applies only here, and other programs read it as a comment.",
+"mermaid.style.written": "Written into the diagram: {line}. It applies only here, and other programs read it as a comment.",
 "mermaid.style.for_all": "“{name}” for every diagram without a style of its own. It is a preference of this computer: notes don’t change.",
 "mermaid.menu.kind": "Diagram",
 "mermaid.menu.style": "Style",

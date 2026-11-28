@@ -27414,6 +27414,25 @@ h6.ui-heading {
   overflow-wrap: anywhere;
 }
 
+/* Un tasto, un nome o una riga del file detti dall'avviso (`NoticePart` di
+   `ui/notify.ts`): il `code` del prototipo, che somma la sua regola generale
+   (`code`: carattere a spaziatura fissa all'84%) e quella del toast (velo
+   chiaro al 14%, padding 1px 5px, raggio 4px). Il velo è il foglio al 14%
+   invece del bianco: sull'etichetta rovesciata di Notte, chiara, il bianco
+   non si vedrebbe. Lo storico lo mostra con lo stesso carattere. */
+.toast-text code,
+.notify-testo code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+.toast-text code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sheet) 14%, transparent);
+  color: inherit;
+}
+
 /* Le azioni sono parole, non bottoni: alte 24 per il dito e per il puntatore
    (`.toast button` del prototipo). */
 .toast-action,
