@@ -178,7 +178,7 @@ export type SlashSection =
   | "text" | "lists" | "blocks" | "code" | "media" | "people" | "style" | "page" | "vault";
 
 /// Il passo che una voce con «›» apre nello stesso riquadro.
-export type SlashPicker = "table" | "color" | "date" | "callout" | "note" | "embed" | "code" | "diagram";
+export type SlashPicker = "table" | "color" | "callout" | "note" | "embed" | "code" | "diagram";
 
 /// Una voce del menu «/» nel testo, già filtrata e ordinata dalla shell
 /// (`panels/slash/entries.ts`): la superficie la disegna e, scelta, la esegue.

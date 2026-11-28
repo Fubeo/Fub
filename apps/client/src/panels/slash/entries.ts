@@ -83,6 +83,7 @@ const MARKDOWN_HINTS: Readonly<Record<string, string>> = {
   "markdown.rule": "---",
   "markdown.codeblock": "```",
   "markdown.mathblock": "$$",
+  "markdown.math": "$",
   "markdown.diagram": "```mermaid",
   "markdown.wikilink": "[[",
   "markdown.embed": "![[",
@@ -121,7 +122,10 @@ const ALIASES: Readonly<Record<string, string>> = {
   "markdown.table": "tabella table griglia grid",
   "markdown.rule": "separatore linea divider rule hr",
   "markdown.codeblock": "codice code blocco block",
-  "markdown.mathblock": "formula math latex equazione equation",
+  // «blocco di»: il «/» la chiama «Formula», ma il suo titolo nella barra,
+  // «Blocco di formula», la trova lo stesso.
+  "markdown.mathblock": "formula math latex equazione equation blocco di block",
+  "markdown.math": "formula riga inline math latex equazione equation dollaro dollar",
   "markdown.diagram": "diagramma diagram mermaid grafico schema",
   "markdown.image": "immagine image img foto picture",
   "markdown.link": "link collegamento url",
@@ -175,7 +179,6 @@ export function markdownHint(id: string): string | null {
 /// Le voci che aprono un passo.
 const PICKERS: Readonly<Record<string, SlashPicker>> = {
   "markdown.table": "table",
-  "markdown.date": "date",
   "markdown.callout": "callout",
   "markdown.wikilink": "note",
   "markdown.embed": "embed",
@@ -194,7 +197,7 @@ function sectionOf(id: string): SlashSection {
   if (id === "markdown.paragraph" || id.startsWith("markdown.heading.") || id === "markdown.quote") return "text";
   if (id.startsWith("markdown.list.")) return "lists";
   if (["markdown.callout", "markdown.details", "markdown.columns", "markdown.table", BASE_ENTRY, "markdown.rule"].includes(id)) return "blocks";
-  if (["markdown.codeblock", "markdown.mathblock", "markdown.diagram"].includes(id)) return "code";
+  if (["markdown.codeblock", "markdown.mathblock", "markdown.math", "markdown.diagram"].includes(id)) return "code";
   if (["markdown.mention", "markdown.date", REMINDER_ENTRY].includes(id)) return "people";
   if (id === "markdown.underline" || id === COLOR_ENTRY || isColorAction(id)) return "style";
   if (["markdown.toc", "markdown.property.add", "markdown.comment", "markdown.footnote"].includes(id)) return "page";
@@ -270,7 +273,18 @@ const PINNED_ORDER: readonly (readonly string[])[] = [
     "markdown.heading.4", "markdown.heading.5", "markdown.heading.6",
   ],
   ["markdown.wikilink", "markdown.link"],
+  // «Codice e formule» come nel prototipo: il codice, la formula a blocco,
+  // la formula in riga. Così «/formula» dà prima il blocco (riga 22 dei
+  // gesti) e «/formula in riga» la formula in riga.
+  ["markdown.codeblock", "markdown.mathblock", "markdown.math"],
 ];
+
+/// I nomi che il «/» dà a una voce invece del titolo del registro, come nel
+/// prototipo: il blocco di formula vi si chiama «Formula», accanto a
+/// «Formula in riga».
+const SLASH_LABELS: Readonly<Record<string, Parameters<typeof t>[0]>> = {
+  "markdown.mathblock": "slash.mathblock",
+};
 
 /// Rimette in ordine le voci di ogni catena di `PINNED_ORDER` nei posti che
 /// occupano.
@@ -308,7 +322,7 @@ export function slashCatalog(specs: readonly CommandSpec[], has: (id: string) =>
     const binding = action ? use.chord(spec.id) : spec.keybinding;
     listed.push(entry({
       id: spec.id,
-      label: spec.title,
+      label: SLASH_LABELS[spec.id] ? t(SLASH_LABELS[spec.id]!) : spec.title,
       description: spec.description,
       icon: SLASH_ICONS[spec.id] ?? ACTION_LOOKS[spec.id]?.icon ?? "",
       hint: MARKDOWN_HINTS[spec.id] ?? (binding ? displayBinding(binding) : null),

@@ -40,6 +40,21 @@ describe("le voci del «/» nel testo", () => {
     expect(slashMenuEntries(LIST, "link", ALL).entries[0]).toMatchObject({ picker: "note", hint: "[[" });
   });
 
+  it("«/formula»: prima il blocco «Formula», poi «Formula in riga» col suo «$»", () => {
+    const found = slashMenuEntries(LIST, "formula", ALL).entries;
+    expect(found.slice(0, 2).map((entry) => [entry.id, entry.label, entry.hint])).toEqual([
+      ["markdown.mathblock", "Formula", "$$"],
+      ["markdown.math", "Formula in riga", "$"],
+    ]);
+    expect(slashMenuEntries(LIST, "formula in riga", ALL).entries[0]).toMatchObject({ id: "markdown.math", section: "code", picker: null });
+    const code = slashMenuEntries(LIST, "", ALL).entries.filter((entry) => entry.section === "code").map((entry) => entry.id);
+    expect(code.slice(0, 3)).toEqual(["markdown.codeblock", "markdown.mathblock", "markdown.math"]);
+  });
+
+  it("«/data» non apre un passo: scrive «@», che propone persone e date", () => {
+    expect(slashMenuEntries(LIST, "data", ALL).entries.find((entry) => entry.id === "markdown.date")).toMatchObject({ picker: null, hint: "@", action: true });
+  });
+
   it("i colori sono una voce sola, «Colore ›», che apre la tavolozza", () => {
     const { entries } = slashMenuEntries(LIST, "", ALL);
     expect(entries.filter((entry) => entry.id.startsWith("markdown.color."))).toEqual([]);
