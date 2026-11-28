@@ -2,15 +2,41 @@
   {
     "pezzo": "menu.entrata-selezione.piede",
     "proprieta": "da.geometria.y",
-    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
     "motivo": "Il piede sale di 5 px con gli stessi tempi del prototipo (ritardo 155 ms, 240 ms, stessa curva: quei canali sono verdi), ma mentre il menu cresce da scala 0,94 dal suo angolo in alto, il piede viene tirato su in proporzione a quanto sta sotto quell'angolo. Nel menu della selezione dell'app il piede sta circa 173 px sotto la cima, nel prototipo circa 247 px, perché le voci del menu dell'app non sono quelle del prototipo: lo scarto di partenza è -5,4 px invece di -10,1. È la lunghezza del menu, non il moto.",
     "riferimento": "brief animazioni giro 1; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 4 e 6"
   },
   {
     "pezzo": "menu.entrata-selezione.piede",
     "proprieta": "campioni.geometria.y",
-    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
     "motivo": "Lo stesso scarto di partenza diverso (vedi l'eccezione sopra): il campione a 155 ms, normalizzato su un punto di partenza più vicino, cade fuori dalla fascia del prototipo. Tempi e curva del piede coincidono.",
     "riferimento": "brief animazioni giro 1; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 4 e 6"
+  },
+  {
+    "pezzo": "diagramma.ingrandisci.disegno",
+    "proprieta": "da.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il disegno a schermo intero cresce dal centro da 0,96 della sua misura finale a 1, con la stessa durata (240 ms), la stessa curva e la stessa opacità del prototipo: quei canali sono verdi. Lo scarto di partenza è il 2% del riquadro che si ingrandisce: nel prototipo è l'SVG, circa 736 × 750 px, nell'app è il palco dello zoom, che occupa la finestra (circa 1256 × 665 px) perché il disegno resta un'immagine che si può avvicinare e spostare. Cambia la misura del riquadro, non il moto.",
+    "riferimento": "brief giro 3, sezione C; docs/misure/animazioni-editor/tabelle-base-diagramma.md, riga 20"
+  },
+  {
+    "pezzo": "diagramma.ingrandisci.disegno",
+    "proprieta": "da.geometria.y",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il disegno a schermo intero cresce dal centro da 0,96 della sua misura finale a 1, con la stessa durata (240 ms), la stessa curva e la stessa opacità del prototipo: quei canali sono verdi. Lo scarto di partenza è il 2% del riquadro che si ingrandisce: nel prototipo è l'SVG, circa 736 × 750 px, nell'app è il palco dello zoom, che occupa la finestra (circa 1256 × 665 px) perché il disegno resta un'immagine che si può avvicinare e spostare. Cambia la misura del riquadro, non il moto.",
+    "riferimento": "brief giro 3, sezione C; docs/misure/animazioni-editor/tabelle-base-diagramma.md, riga 20"
   }
 ]

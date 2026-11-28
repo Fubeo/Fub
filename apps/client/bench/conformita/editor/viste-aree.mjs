@@ -8,7 +8,7 @@ import { TUTTI, passo } from "./comuni.mjs";
 
 /// Il prototipo al passo della tabella, col fuoco sulla griglia: i tasti del
 /// foglio li ascolta `#tb-grid` (riga 2330 del prototipo).
-async function tabellaConFuoco(page) {
+export async function tabellaConFuoco(page) {
   await passo(page, "La tabella, coi gesti del foglio");
   await page.waitForSelector("#win #tb-grid .tg-sel .tg-fill");
   await page.focus("#win #tb-grid");
@@ -19,7 +19,7 @@ async function tabellaConFuoco(page) {
 /// lo scorrimento della pagina dura di più e chiude il menu appena aperto
 /// (ogni `.pop` si chiude allo scorrere): si aspetta che il disegno stia fermo
 /// e si ripete il passo, che allora non scorre più.
-async function menuDiagramma(page) {
+export async function menuDiagramma(page) {
   await passo(page, "Il diagramma, solo il disegno");
   await page.waitForFunction(
     () =>
