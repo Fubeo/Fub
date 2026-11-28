@@ -120,6 +120,15 @@ export const PEZZI_TABELLE_FOGLI = [
     app: ".tb-grid .tb-cell.is-active",
     proprieta: ["color", "background"],
   },
+  // ── le celle tagliate ───────────────────────────────────────────────────
+  {
+    id: "tabella.taglio",
+    vista: "tabella-taglio",
+    contesto: "documento",
+    prototipo: ".tg-cut",
+    app: ".tb-grid .tb-cut",
+    proprieta: ["border", "border-radius", "box-shadow", "background", "z-index", "pointer-events"],
+  },
   // ── una cella in modifica ───────────────────────────────────────────────
   {
     id: "tabella.modifica",

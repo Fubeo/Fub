@@ -214,12 +214,6 @@ export const DA_COPRIRE = [
     perche: "la casella dei compiti nel testo della nota: nessun lavoro l'ha ancora portata dal prototipo",
   },
   {
-    id: "tabella.taglio",
-    prototipo: ".tg-cut",
-    app: ".tb-grid .tb-cut",
-    perche: "il tratteggio del taglio (#432) si vede solo dopo Ctrl X: nessuna vista lo apre ancora dai due lati",
-  },
-  {
     id: "proprieta.opzione",
     prototipo: ".opt",
     app: null,
@@ -429,56 +423,6 @@ export const DA_COPRIRE = [
     perche: "controllo del 2026-11-28: l'icona grande della nota in testa alla sbirciata: la nota del banco non ha un'icona, e la sbirciata dell'app mostra la nota com'è",
   },
   // Le differenze misurate dei pezzi nuovi.
-  {
-    id: "tabella.cornice",
-    proprieta: ["padding"],
-    perche: "controllo del 2026-11-28: sotto la tabella l'app tiene 33,85 px d'aria per la barra «Aggiungi una riga», il prototipo 0",
-  },
-  {
-    id: "tabella.scatola",
-    proprieta: ["border-radius", "box-shadow", "background"],
-    perche: "controllo del 2026-11-28: il prototipo chiude la tabella in una scatola (angoli da 8, filo interno da 1 px, fondo del foglio); l'app disegna i fili sulle celle e arrotonda le celle d'angolo, e la sua `.tb-grid` è senza angoli, filo né fondo",
-  },
-  {
-    id: "tabella.lettera-passaggio",
-    proprieta: ["color"],
-    perche: "controllo del 2026-11-28: la lettera della colonna al passaggio è rgb(23, 34, 27) invece di rgb(31, 41, 35) (notte rgb(228, 233, 230) invece di rgb(218, 224, 220))",
-  },
-  {
-    id: "tabella.lettera-passaggio-fondo",
-    proprieta: ["background"],
-    perche: "controllo del 2026-11-28: al passaggio la lettera della colonna prende il fondo pieno rgb(220, 230, 221) (notte rgb(15, 26, 19)) invece del velo rgba(23, 34, 27, 0.04) (notte rgba(228, 233, 230, 0.06))",
-  },
-  {
-    id: "tabella.numero-passaggio-fondo",
-    proprieta: ["background"],
-    perche: "controllo del 2026-11-28: al passaggio il numero della riga resta senza fondo; il prototipo il velo rgba(23, 34, 27, 0.04) (notte rgba(228, 233, 230, 0.06))",
-  },
-  {
-    id: "tabella.numero-passaggio",
-    proprieta: ["color"],
-    perche: "controllo del 2026-11-28: il numero della riga al passaggio resta grigio, rgb(91, 102, 95) invece di rgb(31, 41, 35)",
-  },
-  {
-    id: "tabella.aggiungi-passaggio",
-    proprieta: ["color", "background"],
-    perche: "controllo del 2026-11-28: la barra «+» al passaggio ha un fondo pieno rgb(220, 230, 221) (notte rgb(15, 26, 19)) invece del velo rgba(23, 34, 27, 0.04), e il testo rgb(23, 34, 27) invece di rgb(31, 41, 35)",
-  },
-  {
-    id: "tabella.riempi-passaggio",
-    proprieta: ["transform"],
-    perche: "controllo del 2026-11-28: la maniglia di riempimento al passaggio non si ingrandisce (il prototipo scale 1.25); la transform dell'app la mette soltanto al suo posto",
-  },
-  {
-    id: "tabella.scelta-multipla",
-    proprieta: ["background"],
-    perche: "controllo del 2026-11-28: il velo di più celle scelte è rgba(0, 110, 70, 0.12) invece di 0.13, di notte rgba(83, 196, 142, 0.2) invece di rgba(85, 198, 144, 0.17)",
-  },
-  {
-    id: "tabella.modifica",
-    proprieta: ["padding", "border-radius", "background"],
-    perche: "controllo del 2026-11-28: il campo della cella in modifica è dentro la cella, senza margini né angoli né fondo; il prototipo lo stende sopra la cella con 12 px ai lati, angoli da 6 e il fondo del foglio",
-  },
   {
     id: "foglio.testata-esc",
     proprieta: ["color"],

@@ -250,4 +250,55 @@ describe("la cella della griglia e la sessione del documento", () => {
       expect(sessions.text(ID)).toBe(BEFORE);
     });
   });
+
+  // Il campo della cella si stende sopra la cella (`skin/tabella.css`, come il
+  // `.gr-edit` del prototipo): il valore che arriva al file dipende soltanto
+  // dal tasto che chiude la cella, nella prima come nell'ultima.
+  describe("il valore che il tasto d'uscita porta al file", () => {
+    const FULL = "| A | B |\n| --- | --- |\n| x | y |\n";
+    const FIRST = { name: "la prima cella", down: 0, right: 0, expected: "| Nuovo | B |\n| --- | --- |\n| x | y |\n" };
+    const LAST = { name: "l'ultima cella", down: 1, right: 1, expected: "| A | B |\n| --- | --- |\n| x | Nuovo |\n" };
+
+    async function written(cell: typeof FIRST, key: "Enter" | "Tab" | "Escape") {
+      const made = await setup(FULL);
+      vi.useFakeTimers();
+      made.grid.focus();
+      for (let n = 0; n < cell.down; n++) press(document.activeElement as HTMLElement, "ArrowDown");
+      for (let n = 0; n < cell.right; n++) press(document.activeElement as HTMLElement, "ArrowRight");
+      press(document.activeElement as HTMLElement, "N");
+      const input = cellInput(made.parent);
+      typeInto(input, "uovo");
+      press(input, key);
+      expect(made.parent.querySelector(".tb-input")).toBeNull();
+      await vi.advanceTimersByTimeAsync(DRAFT_MS + 50);
+      const calls = vi.mocked(made.api.writeDocument).mock.calls;
+      return { ...made, file: calls.length ? calls[calls.length - 1]![1] : FULL };
+    }
+
+    for (const cell of [FIRST, LAST]) {
+      it(`${cell.name}: Invio scrive il valore nel file`, async () => {
+        const { file, sessions } = await written(cell, "Enter");
+        expect(file).toBe(cell.expected);
+        expect(sessions.get(ID)!.dirty).toBe(false);
+      });
+      it(`${cell.name}: Tab scrive il valore nel file`, async () => {
+        const { file } = await written(cell, "Tab");
+        if (cell === FIRST) {
+          expect(file).toBe(cell.expected);
+          return;
+        }
+        // Il Tab dall'ultima cella conferma e aggiunge una riga vuota, e la
+        // tabella riscritta allinea le colonne: conta il contenuto delle celle.
+        const cells = (text: string) =>
+          text.trimEnd().split("\n").filter((line) => !/^\|[\s|:-]*-[\s|:-]*\|$/u.test(line))
+            .map((line) => line.slice(1, -1).split("|").map((value) => value.trim()));
+        expect(cells(file)).toEqual([["A", "B"], ["x", "Nuovo"], ["", ""]]);
+      });
+      it(`${cell.name}: Esc non scrive niente di nuovo`, async () => {
+        const { file, sessions } = await written(cell, "Escape");
+        expect(file).toBe(FULL);
+        expect(sessions.text(ID)).toBe(FULL);
+      });
+    }
+  });
 });

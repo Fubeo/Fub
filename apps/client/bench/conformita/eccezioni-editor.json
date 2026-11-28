@@ -66,5 +66,35 @@
     "proprieta": "white-space",
     "motivo": "La Sorgente va a capo con EditorView.lineWrapping di CodeMirror, che scrive white-space: break-spaces sul contenuto: gli spazi in fondo a una riga che va a capo restano spazi veri, e il cursore ci si ferma; con pre-wrap del prototipo sparirebbero a fine riga e il cursore salterebbe. A vista le righe vanno a capo negli stessi punti.",
     "riferimento": "apps/client/src/editors/text/engine.ts (layout.lineWrap → EditorView.lineWrapping); @codemirror/view, tema di .cm-lineWrapping"
+  },
+  {
+    "pezzo": "tabella.cornice",
+    "proprieta": "padding",
+    "motivo": "Sotto la tabella l'app tiene 33,85 px d'aria per la barra «Aggiungi una riga», che il prototipo appoggia sotto la scatola senza riservarle posto (padding 0). La tabella dell'app è un widget a blocco di CodeMirror, che misura l'altezza del blocco dal suo bordo esterno: lo spazio della barra dev'essere padding dentro il blocco, perché un margine o una barra fuori dal blocco finirebbe sopra la riga del testo che segue.",
+    "riferimento": "apps/client/src/editors/text/profiles/markdown/table-widget.ts (il widget a blocco della tabella); @codemirror/view, BlockWrapper e la misura dei widget"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "border-radius",
+    "motivo": "Il prototipo chiude le celle in una scatola a parte (.gr-box, angoli da 8), con lettere e numeri fuori. Nell'app lettere, numeri e celle sono una sola tabella ARIA (role=grid) dentro .tb-grid, che scorre di lato: una scatola su .tb-grid prenderebbe anche lettere e numeri. Gli angoli li arrotondano le quattro celle d'angolo, col raggio del documento, come la tabella Markdown resa (skin/document-blocks.css).",
+    "riferimento": "apps/client/src/tabella/frame/frame.ts (una griglia sola per lettere, numeri e celle); apps/client/src/theme/scrittoio/skin/document-blocks.css (la tabella resa)"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "box-shadow",
+    "motivo": "Il filo attorno alla scatola del prototipo (inset 1 px --line-2) nell'app è il bordo esterno delle celle, dello stesso token tradotto (--doc-rule), per la stessa ragione degli angoli: .tb-grid contiene anche lettere e numeri, e un filo su di lei li chiuderebbe dentro.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/document-blocks.css (fili delle celle: fuori --doc-rule, dentro --doc-rule-soft)"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "background",
+    "motivo": "Il fondo del foglio sotto la scatola del prototipo nell'app è il fondo delle celle (il foglio, e il vassoio per la riga d'intestazione); .tb-grid resta trasparente perché sotto lettere e numeri, che stanno fuori dalla scatola anche nel prototipo, deve vedersi la pagina.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/document-blocks.css (fondo delle celle della tabella)"
+  },
+  {
+    "pezzo": "tabella.scelta-multipla",
+    "proprieta": "background",
+    "motivo": "Il velo di più celle scelte nel prototipo è --sel, un colore scritto a mano (0,13 di giorno, rgba(85, 198, 144, 0.17) di notte) che la tabella del piano non traduce. Fub usa il velo d'accento del tema, --accent-veil (0,12 di giorno, rgb(83 196 142 / 20%) di notte), lo stesso delle celle scelte di ogni altra tabella e del foglio, che la ricetta genera dall'accento.",
+    "riferimento": "PLAN.md, «Dal prototipo» (un token senza equivalente si confronta crudo; i colori si prendono dal tema); apps/client/src/theme/scrittoio/sheet-light.css (--accent-veil)"
   }
 ]

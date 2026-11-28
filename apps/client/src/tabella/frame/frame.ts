@@ -647,7 +647,7 @@ export class TableFrame {
     this.#selectionBox.classList.toggle("is-multi", isMultiCell(range) || this.#others.length > 0);
     this.#fillHandle.hidden = !writable || corner === null;
     if (corner && writable) {
-      this.#fillHandle.style.transform = `translate(${corner.left + corner.width}px, ${corner.top + corner.height}px)`;
+      this.#fillHandle.style.translate = `${corner.left + corner.width}px ${corner.top + corner.height}px`;
     }
     const [start, end] = this.#handles;
     start.hidden = end.hidden = !writable || whole === null;
