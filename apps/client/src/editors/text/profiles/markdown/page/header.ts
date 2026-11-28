@@ -188,6 +188,9 @@ export interface PageHost {
   /// Lo stesso, da un editor delle proprietà: scrive solo se la voce vale
   /// ancora `expected` (`entryStamp`), se no dice `conflict` (T8).
   writePropertyChecked(key: string, value: PropertyWrite | null, expected: string | null): WriteOutcome;
+  /// «Togli dalla nota»: come `writePropertyChecked` con `null`, con
+  /// l'avviso «Tolta» e il suo «Annulla». Senza, si toglie senza avviso.
+  removeProperty?(key: string, expected: string | null): WriteOutcome;
   /// La voce di `key` adesso.
   currentProperty(key: string): PropertyEntry | undefined;
   /// Rinomina la chiave nella nota: `null` se è andata, se no il perché no.
@@ -385,6 +388,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       more: host.more,
       measure: () => host.measure(),
       write: (key, value, expected) => host.writePropertyChecked(key, value, expected),
+      remove: host.removeProperty ? (key, expected) => host.removeProperty!(key, expected) : undefined,
       current: (key) => host.currentProperty(key),
       renameKey: (key, name) => host.renameProperty(key, name),
       feature: (key, on) => host.featureProperty(key, on),

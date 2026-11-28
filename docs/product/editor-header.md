@@ -124,7 +124,9 @@ cssclasses: [wide, sans]
   «Metti in evidenza» porta la voce fra le prime quattro, «Togli
   dall'evidenza» in fondo al frontmatter (con quattro voci o meno sono tutte
   in evidenza e il menu non lo offre); «Togli dalla nota» toglie la voce con
-  le sue righe. «Aggiungi una proprietà» apre una riga vuota prima
+  le sue righe, e l'avviso «Tolta «nome».» offre «Annulla», che la rimette
+  al suo posto (in fondo al frontmatter se quel posto non c'è più; una
+  chiave riscritta nel frattempo non si raddoppia). «Aggiungi una proprietà» apre una riga vuota prima
   della chiusura (o crea il frontmatter); «Aggiungi una descrizione», fra gli
   strumenti al passaggio, scrive `description: ` e ci porta il cursore. Gli
   strumenti stanno in una riga sola, alta 28 px: quelli che non ci stanno si

@@ -21,11 +21,13 @@ import {
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { getCM } from "@replit/codemirror-vim";
+import { isolateHistory } from "@codemirror/commands";
+import { offerUndo, undoOffers } from "../undo-offer";
 import { liveStrings } from "../strings";
 import { blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { concentrating } from "../../../../../state/concentration";
-import { blockModel, blockStartingAt, innermostAt, type Block } from "./model";
+import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { type BlockRun, siblingsOf } from "./move";
 import { modelOf } from "./transform";
 
@@ -116,17 +118,44 @@ function removalRange(state: EditorState, blocks: readonly Block[], run: BlockRu
   return span;
 }
 
-/// Toglie la tratta con le sue righe vuote, in una transazione.
+/// La frase di una tratta tolta: «Eliminato: Testo.», «Eliminati 3 blocchi.».
+function deletedPhrase(blocks: readonly Block[], run: BlockRun): string {
+  const count = siblingsOf(blocks, run.first).filter((i) => i >= run.first && i <= run.last).length;
+  return count === 1
+    ? liveStrings.t("blocks.deleted.one", { kind: kindName(blocks[run.first]!) })
+    : liveStrings.t("blocks.deleted.many", { count: String(count) });
+}
+
+/// Toglie la tratta con le sue righe vuote, in una transazione e in un passo
+/// d'annullamento suo. L'avviso «Eliminato» ha «Annulla», come nel prototipo
+/// (`undo-offer.ts`): l'avviso dice anche la frase alla regione viva, che il
+/// moto dei blocchi allora non ripete.
 export function deleteRun(state: EditorState, blocks: readonly Block[], run: BlockRun): TransactionSpec {
   const range = removalRange(state, blocks, run);
-  const count = siblingsOf(blocks, run.first).filter((i) => i >= run.first && i <= run.last).length;
-  const text = count === 1 ? liveStrings.t("blocks.deleted.one") : liveStrings.t("blocks.deleted.many", { count: String(count) });
+  const message = deletedPhrase(blocks, run);
+  return {
+    changes: range,
+    selection: EditorSelection.cursor(range.from),
+    effects: [
+      setBlockSelection.of(null),
+      offerUndo.of({ message, hint: liveStrings.t("blocks.deleted.undo"), at: range.from, text: state.sliceDoc(range.from, range.to) }),
+    ],
+    annotations: [blockGesture.of({ kind: "gone", say: "" }), isolateHistory.of("full")],
+    userEvent: "delete.block",
+    scrollIntoView: true,
+  };
+}
+
+/// Il taglio di una tratta: la toglie come `deleteRun`, senza l'avviso (ciò
+/// che è andato via sta negli appunti); il moto dice la frase.
+export function cutRun(state: EditorState, blocks: readonly Block[], run: BlockRun): TransactionSpec {
+  const range = removalRange(state, blocks, run);
   return {
     changes: range,
     selection: EditorSelection.cursor(range.from),
     effects: setBlockSelection.of(null),
-    annotations: blockGesture.of({ kind: "gone", say: text }),
-    userEvent: "delete.block",
+    annotations: [blockGesture.of({ kind: "gone", say: deletedPhrase(blocks, run) }), isolateHistory.of("full")],
+    userEvent: "delete.cut",
     scrollIntoView: true,
   };
 }
@@ -258,7 +287,7 @@ const clipboard = EditorView.domEventHandlers({
     const span = spanOf(blocks, selected);
     event.preventDefault();
     event.clipboardData.setData("text/plain", view.state.sliceDoc(span.from, span.to));
-    view.dispatch({ ...deleteRun(view.state, blocks, selected), userEvent: "delete.cut" });
+    view.dispatch(cutRun(view.state, blocks, selected));
     return true;
   },
 });
@@ -268,6 +297,7 @@ const attributes = EditorView.editorAttributes.compute([blockSelection], (state)
 
 export const blockSelectionExtension: Extension = [
   blockSelection,
+  undoOffers,
   selectionDecorations,
   attributes,
   clipboard,
