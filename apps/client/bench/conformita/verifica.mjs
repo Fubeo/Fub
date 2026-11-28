@@ -41,7 +41,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { SCENE, sceneUrl } from "../scene.mjs";
-import { OUTPUT, openPage, openStage, prepareScene } from "../stage.mjs";
+import { OUTPUT, openPage, openStage, prepareScene, portFromArgs } from "../stage.mjs";
 import {
   CONTESTO_DI_BASE,
   TOLLERANZA,
@@ -118,7 +118,7 @@ function controllaAttesi(nome, attesi, pezzi, viste) {
   return errori;
 }
 
-const stage = await openStage();
+const stage = await openStage({ port: portFromArgs() });
 let rosso = false;
 try {
   for (const nome of prototipi) {

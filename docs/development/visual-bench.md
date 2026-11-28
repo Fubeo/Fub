@@ -8,6 +8,11 @@ sta in [le baseline dal runner](testing-and-quality.md#le-baseline-dal-runner).
 Il banco visuale usa scene deterministiche e baseline del runner Linux. In caso
 di differenza, la CI conserva immagini attuali, diff e foglio di contatto.
 
+I banchi che aprono il server di Vite partono sulla porta 1431, o su quella di
+`FUB_BENCH_PORT`; `bench:conformita`, `bench:animazioni`, `bench:motion` e
+`bench:giro` accettano anche `-- --port=<n>` per una corsa sola. Due banchi
+insieme vogliono due porte: il secondo sulla stessa cade.
+
 Le baseline coprono le scene in
 [`bench/scene.mjs`](../../apps/client/bench/scene.mjs) (i pezzi in `bench/scene/`), in luce scura e chiara.
 L'ambiente di riferimento usa Ubuntu, Node 22, Chromium della revisione

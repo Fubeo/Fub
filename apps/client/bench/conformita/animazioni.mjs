@@ -37,7 +37,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { SCENE, sceneUrl } from "../scene.mjs";
-import { OUTPUT, openPage, openStage, prepareScene } from "../stage.mjs";
+import { OUTPUT, openPage, openStage, prepareScene, portFromArgs } from "../stage.mjs";
 import {
   FOTOGRAMMA,
   campionaNellaPagina,
@@ -453,7 +453,7 @@ async function verificaApp(stage, { nome, mappa }) {
 if (estrai) {
   for (const m of mappe) await estraiPrototipo(m);
 } else {
-  const stage = await openStage();
+  const stage = await openStage({ port: portFromArgs() });
   let rosso = false;
   try {
     for (const m of mappe) if (await verificaApp(stage, m)) rosso = true;

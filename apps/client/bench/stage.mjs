@@ -117,6 +117,20 @@ export function unwatched() {
   };
 }
 
+/// La porta di `--port=<n>` fra gli argomenti di un banco, o `undefined` senza
+/// (vale allora `FUB_BENCH_PORT` o la porta della config). Ogni banco che apre
+/// il palco la passa a `openStage`: senza, due banchi di coder diversi partono
+/// sulla stessa porta e il secondo cade («Port 1431 is already in use»).
+export function portFromArgs(argv = process.argv) {
+  const text = argv.find((arg) => arg.startsWith("--port="))?.slice("--port=".length);
+  if (text === undefined) return undefined;
+  const port = Number(text);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new RangeError(`--port=${text}: non è una porta`);
+  }
+  return port;
+}
+
 /// Apre il palco: server di Vite e browser. Restituisce anche come si chiude,
 /// perché un banco che lascia in giro un server è un banco che alla seconda
 /// corsa non parte.
