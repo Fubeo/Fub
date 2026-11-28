@@ -55,7 +55,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 15 | «/separatore» | voce Separatore | 3132 | linea e paragrafo sotto | linea «---» e riga nuova | uguale | - |
 | 16 | «/tabella» (voce del menu) | voce Tabella | 3134 | solo avviso «Nel prodotto», nessuna tabella | passo della tabella (griglia 3 × 3) | diverso | il prototipo non inserisce la tabella |
 | 17 | «/tab 3x4» (comando rapido) | comando rapido | 3102-3103 | solo avviso «Nel prodotto»: 3 colonne e 4 righe | tabella di 4 colonne: il primo numero sono le righe | diverso | nel prototipo il primo numero sono le colonne |
-| 18 | «/riquadro» | voce Riquadro | 3133 | riquadro di tipo predefinito e avviso | passo della scelta del tipo, coi nomi in italiano (Nota, Suggerimento, Informazione…) | diverso | - |
+| 18 | «/riquadro» | voce Riquadro | 3133 | riquadro di tipo predefinito e avviso | passo della scelta del tipo, coi nomi in italiano (Nota, Consiglio, Informazione…) | diverso | - |
 | 19 | «/compito» | voce Elenco di attività | 3133 | compito e avviso | compito | uguale | solo l'avviso |
 | 20 | «/elenco puntato» | voce Elenco puntato | 3133 | elenco e avviso | elenco | uguale | solo l'avviso |
 | 21 | «/codice» | voce Codice | 3133 | blocco di codice e avviso | passo della lingua, poi il blocco | diverso | - |
@@ -173,7 +173,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 133 | Barra: Inserisci, scelta di Titolo 2 | voce del menu | 3425 | titolo 2 | titolo 2 | uguale | - |
 | 134 | Barra del compito: Scadenza | pulsante Scadenza | 3413 | calendario con le scelte rapide per il giorno, domani e la settimana, il mese, Togli la data | inserisce «@» nel compito, nessun calendario | diverso | - |
 | 135 | Barra del compito: Promemoria | pulsante Promemoria | 3413 | calendario con l'ora | calendario del promemoria | uguale | l'ora non è stata provata nell'app |
-| 136 | Barra del riquadro: tipo | pulsante del tipo | 3414 | cinque tipi con nomi in italiano: Consiglio, Nota, Attenzione, Domanda, Fatto | tredici tipi con nomi in inglese: Note, Abstract, Info, Todo, Tip…; il pulsante dice «Note» | diverso | nomi in inglese nell'app, mentre il «/» li dice in italiano |
+| 136 | Barra del riquadro: tipo | pulsante del tipo | 3414 | cinque tipi con nomi in italiano: Consiglio, Nota, Attenzione, Domanda, Fatto | gli stessi cinque tipi, in italiano e nello stesso ordine; il pulsante e la pastiglia dicono «Nota»; un tipo di Obsidian fuori dai cinque (per esempio `[!bug]`) si legge in italiano («Errore») e resta in cima | uguale | dal 2026-11-28 (ramo `fix/editor-gesti-menu`); il file tiene la parola di Obsidian; le emoji davanti ai nomi non ci sono, il menu dell'app ha icone e non glifi |
 | 137 | Barra del riquadro: Ripiegabile | pulsante Ripiegabile | 3415 | solo avviso che spiega il «+» | scrive «+» nel tipo: il riquadro si ripiega | diverso | - |
 | 138 | Barra della tabella: Riga | pulsante Riga | non c'è | aggiunge la riga e la mette a fuoco | aggiunge una riga | uguale | conteggio e schermata |
 | 139 | Barra della tabella: Ordina | pulsante Ordina (`#tb-sort`) | 3723 | ordina subito in crescente, sulla colonna della cella scelta | apre il menu: «Dalla A alla Z», «Dalla Z alla A» | diverso | nel prototipo una sola direzione |
