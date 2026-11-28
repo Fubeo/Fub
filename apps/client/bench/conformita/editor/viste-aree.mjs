@@ -236,7 +236,7 @@ export const VISTE_AREE = {
         await chooseMode(page, "reading");
         await page.keyboard.down("Control");
         await page.hover('.pane.focus .markdown-rendered a.wikilink[data-wikilink-page="Benvenuto"]');
-        await page.waitForSelector(".link-preview .doc-preview > h1:first-child");
+        await page.waitForSelector(".kit-hover-card .link-card-title");
         await page.keyboard.up("Control");
       },
     },

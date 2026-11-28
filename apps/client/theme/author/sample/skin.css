@@ -634,11 +634,22 @@ kbd,
 }
 
 /* **La scheda sui collegamenti.** Titolo e cartella, il ritaglio della nota con
-   la stessa resa della Lettura, e sotto i gesti. Sta sul rialzo del popover. */
+   la stessa resa della Lettura, e sotto i gesti. È l'anteprima del prototipo
+   (`.hovercard`): un foglio largo 340 px col carattere della lettura, non il
+   rialzo di un menu. */
+.kit-popover.kit-hover-card:has(> .link-card) {
+  width: min(340px, calc(100vw - 16px));
+  padding: 14px 16px;
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font: calc(var(--text-reading) * 29 / 36) / 1.5 var(--font-reading);
+}
 .link-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 6px;
   min-width: 260px;
 }
 .link-card-head {
@@ -648,11 +659,13 @@ kbd,
 }
 .link-card-title {
   color: var(--text);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
+  font: 600 calc(var(--text-reading) * 19 / 18) / 1.25 var(--font-reading);
 }
+/* La cartella e i gesti non sono nel prototipo: restano nel carattere
+   dell'interfaccia. */
 .link-card-where {
   color: var(--muted);
+  font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
 .link-card-body {
@@ -660,11 +673,23 @@ kbd,
   scrollbar-width: thin;
 }
 .link-card .link-card-body {
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
+  color: inherit;
+  font: inherit;
+}
+/* La sfumatura in fondo dice che la nota continua (`.hovercard::after`): resta
+   ferma sul fondo mentre il corpo scorre. */
+.link-card .link-card-body::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 40px;
+  margin-top: -40px;
+  background: linear-gradient(transparent, var(--sheet));
+  pointer-events: none;
 }
 .link-card .link-card-body > * {
-  margin-bottom: var(--space-4);
+  margin: 0 0 6px;
 }
 .link-card .link-card-body h1,
 .link-card .link-card-body h2,
@@ -681,6 +706,7 @@ kbd,
   color: var(--muted);
 }
 .link-card-actions {
+  font-family: var(--font-ui);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

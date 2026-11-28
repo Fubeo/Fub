@@ -146,20 +146,20 @@ export const PEZZI_MENU_FINESTRE = [
     app: "#toasts .toast .toast-action",
     proprieta: ["height", "padding", "border-radius", "font", "color", "background"],
   },
-  // ── l'anteprima di un collegamento (`.hovercard`, riga 555 del prototipo) ─
+  // ── l'anteprima di un collegamento (`.hovercard`, riga 555 del prototipo):
+  // nella cornice è la scheda del kit sui collegamenti (`sheets/link-card.ts`)
   {
     id: "anteprima.scheda",
     vista: "anteprima",
     prototipo: "#hovercard",
-    app: ".link-preview",
+    app: ".kit-popover.kit-hover-card:has(> .link-card)",
     proprieta: ["width", "max-height", "padding", "border-radius", "box-shadow", "font", "color", "background"],
   },
   {
     id: "anteprima.titolo",
     vista: "anteprima",
-    contesto: "documento",
     prototipo: "#hovercard h4",
-    app: ".link-preview .doc-preview > h1:first-child",
+    app: ".kit-hover-card .link-card-title",
     proprieta: ["margin", "font", "color"],
   },
 ];
