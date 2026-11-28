@@ -161,6 +161,10 @@ const CREATE_CHORD = "Shift-Enter";
 /// si vede subito, mentre la misura segue la molla.
 const OPENING_FADE_SPEED = 0.02;
 
+/// La curva della scatola che scende senza pillola (`kin`, PLAN-ui/editor.html
+/// riga 1235).
+const KIN_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+
 interface Shown extends Listing {
   failed?: boolean;
 }
@@ -1111,13 +1115,14 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     setMode(first, text);
 
     // La corsa: lo stato è già quello finale, e ciò che si vede è la differenza
-    // dalla pillola. La superficie ne esce intera, con una scala sola per i
-    // due assi: ciò che contiene cresce, non si deforma mai. Col moto ridotto
-    // resta una dissolvenza.
+    // dalla pillola, che si allarga sul posto (PLAN T82). La superficie ne
+    // esce intera, con una scala sola per i due assi: ciò che contiene cresce,
+    // non si deforma mai. Col moto ridotto c'è e basta, come la scatola e il
+    // velo del prototipo (PLAN-ui/editor.html righe 667, 668 e 1237).
     const from = pill?.getBoundingClientRect() ?? null;
     const box = surface.getBoundingClientRect();
     if (motionLevel() === "reduced") {
-      animate(surface, { from: { opacity: 0 }, whenReduced: "fade", lifetime: life });
+      // Niente corsa.
     } else if (from && from.width > 0 && box.width > 0 && box.height > 0) {
       animate(surface, {
         from: { ...pillPose(from, box), opacity: 0 },
@@ -1126,9 +1131,15 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
         lifetime: life,
       });
     } else {
-      animate(surface, { from: { opacity: 0, scale: 0.98 }, spring: "wide", lifetime: life });
+      // Senza pillola scende come la scatola del prototipo (`kin`, riga 1236):
+      // 6 px e scala 0,975 dal centro del bordo alto, in 200 ms. L'origine
+      // della superficie è l'angolo (`launcher.css`): lo spostamento di lato
+      // la riporta al centro.
+      const scale = 0.975;
+      animate(surface, { from: { x: (box.width * (1 - scale)) / 2, y: -6, scale, opacity: 0 }, duration: 200, easing: KIN_EASING, lifetime: life });
     }
-    animate(veil, { from: { opacity: 0 }, duration: DURATION.short, whenReduced: "fade", lifetime: life });
+    // Il velo come `fade` del prototipo (righe 559-560): 120 ms `ease-out`.
+    animate(veil, { from: { opacity: 0 }, duration: 120, easing: "ease-out", whenReduced: "none", lifetime: life });
   };
 
   const launcher: Launcher = {

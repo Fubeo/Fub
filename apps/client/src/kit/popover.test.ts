@@ -637,7 +637,7 @@ describe("lo smontaggio", () => {
 });
 
 describe("il movimento", () => {
-  it("entra con la molla morbida da scala e opacità, e non lascia niente", () => {
+  it("entra come `popin` del prototipo, da scala e opacità, e non lascia niente", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     const popover = openPopover({ anchor, content: content("uno"), lifetime: life });
@@ -645,9 +645,9 @@ describe("il movimento", () => {
     const play = driver.plays[0];
     expect(play.el).toBe(popover.element);
     expect(play.keyframes[0].opacity).toBe(0);
-    expect(String(play.keyframes[0].transform)).toContain("scale(0.96");
+    expect(String(play.keyframes[0].transform)).toContain("scale(0.98");
     // Sotto l'ancora: parte spostata verso di lei.
-    expect(String(play.keyframes[0].transform)).toContain("translate(0px, -6px)");
+    expect(String(play.keyframes[0].transform)).toContain("translate(0px, -4px)");
     expect(activeMotions()).toBe(1);
     driver.advance(2000);
     expect(activeMotions()).toBe(0);
@@ -665,15 +665,13 @@ describe("il movimento", () => {
     expect(activeMotions()).toBe(0);
   });
 
-  it("nel livello ridotto resta la sola opacità", () => {
+  it("nel livello ridotto c'è e basta, come nel prototipo", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("reduced");
-    openPopover({ anchor, content: content("uno"), lifetime: life });
-    expect(driver.plays.length).toBe(1);
-    expect(driver.plays[0].keyframes.every((frame) => frame.transform === undefined)).toBe(true);
-    expect(driver.plays[0].keyframes[0].opacity).toBe(0);
-    driver.advance(1000);
+    const popover = openPopover({ anchor, content: content("uno"), lifetime: life });
+    expect(driver.plays.length).toBe(0);
     expect(activeMotions()).toBe(0);
+    expect(popover.element.style.opacity).toBe("");
   });
 });

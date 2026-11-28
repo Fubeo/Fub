@@ -823,7 +823,8 @@
   background: var(--sheet-2);
   color: var(--text);
   font: var(--weight-bold) 13px/1 var(--font-mono);
-  transition: background var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+  /* 120 ms come `.k-sc .ti` (PLAN-ui/editor.html riga 1243). */
+  transition: background 0.12s ease, box-shadow 0.12s ease, color 0.12s ease;
 }
 .launcher-mode-tile > svg {
   width: 14px;

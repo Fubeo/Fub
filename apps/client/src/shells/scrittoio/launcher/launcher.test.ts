@@ -1605,15 +1605,14 @@ describe("la corsa dalla pillola", () => {
     expect(surface()!.closest(".launcher-layer")).not.toBeNull();
   });
 
-  it("col moto ridotto resta una dissolvenza, e lo stato finale è lo stesso", () => {
+  it("col moto ridotto c'è e basta, e lo stato finale è lo stesso", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("reduced");
     fakeBoxes();
     launcher.open("all");
-    for (const play of driver.plays) {
-      for (const frame of play.keyframes) expect(frame.transform ?? "none").toBe("none");
-    }
+    // Né la scatola né il velo si muovono, come nel prototipo (riga 1237).
+    expect(driver.plays).toHaveLength(0);
     driver.advance(2000);
     expect(surface()!.getAttribute("style")).toBeNull();
     launcher.close();

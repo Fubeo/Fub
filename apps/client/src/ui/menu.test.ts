@@ -1234,14 +1234,15 @@ describe("il moto del menu", () => {
     expect(driver.plays.find((p) => p.el === icon)).toMatchObject({ timing: { duration: 340, delay: 40 }, keyframes: [{ transform: expect.stringContaining("rotate(-12deg)") }, {}] });
   });
 
-  it("a tendina entra con una dissolvenza di 90 ms, senza spostarsi", () => {
+  it("a tendina entra come i pannelli del prototipo: 140 ms, 4 px più su, scala 0,98", () => {
     const trigger = document.createElement("button");
     document.body.appendChild(trigger);
     showContextMenu(trigger, [{ label: "Apri", run: () => {} }]);
     const play = driver.plays.find((p) => p.el.id === "context-menu")!;
     expect(play).toBeDefined();
-    expect(play.timing.duration).toBe(90);
-    expect(Object.keys(play.keyframes[0] ?? {})).not.toContain("transform");
+    expect(play.timing.duration).toBe(140);
+    expect(String(play.keyframes[0]!.transform)).toContain("translate(0px, -4px)");
+    expect(String(play.keyframes[0]!.transform)).toContain("scale(0.98");
   });
 
   it("il sottomenu entra da destra", async () => {

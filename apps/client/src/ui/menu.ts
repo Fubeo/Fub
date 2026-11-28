@@ -12,8 +12,8 @@ import { icon, iconEl } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { figureLabel, figureValue, PAGE_FIGURES } from "./page-mark";
 import { enterSurface, exitSurface } from "./motion";
-import { DURATION, enter, flip, motionLevel } from "../moto";
-import { ENTER_EASING, SUB_SHIFT, enterAtPoint } from "./menu-enter";
+import { enter, flip, motionLevel } from "../moto";
+import { GLIDE_EASING, SUB_ENTER_MS, SUB_SHIFT, enterAtPoint, hideGlide, pressPop, showGlide } from "./menu-enter";
 import { createGroupLabel } from "../kit/group-label";
 import { createRow, markGlideHost, markLit, markPressed } from "../kit/row";
 import { createTile } from "../kit/tile";
@@ -486,10 +486,10 @@ export function showContextMenu(
   menuHost(at).appendChild(menu);
   if (anchor === null) placeInViewport(menu, x, y, at instanceof MouseEvent ? undefined : (at as MenuPoint).avoid);
   else placeBeside(menu, anchor, chrome.full);
-  // WebKitGTK può terminare il processo web mentre fotografa in una View
-  // Transition un menu fisso appena inserito. Conserviamo l'animazione CSS
-  // canonica, senza portare questa superficie effimera nel percorso nativo.
-  lifetime.add(() => exitSurface(menu, () => menu.remove()));
+  // Esce con l'immagine di `exitSurface`, non con una View Transition (WebKitGTK
+  // può terminare il processo web fotografando un menu fisso appena inserito).
+  // Col dito, al posto del menu ne entra un altro: questo se ne va di colpo.
+  lifetime.add(() => (nextEntry !== null ? menu.remove() : exitSurface(menu, () => menu.remove())));
   // La barra si misura sul menu fermo: a entrata cominciata il suo riquadro è
   // già scalato, e la barra resterebbe dove il menu era al primo fotogramma.
   const strip = options.strip ? mountStrip(menu, options, lifetime) : null;
@@ -667,7 +667,7 @@ function renderMenu(
     placeCascade(sub, button.getBoundingClientRect(), parentBox);
     // Entra dal suo lato: da destra quando sta a destra del menu.
     const right = sub.getBoundingClientRect().left >= parentBox.left;
-    enter(sub, { from: { x: right ? SUB_SHIFT : -SUB_SHIFT, opacity: 0 }, duration: DURATION.swap, easing: ENTER_EASING, whenReduced: "none", lifetime: childLifetime });
+    enter(sub, { from: { x: right ? SUB_SHIFT : -SUB_SHIFT, opacity: 0 }, duration: SUB_ENTER_MS, easing: GLIDE_EASING, whenReduced: "none", lifetime: childLifetime });
     childLifetime.add(() => sub.remove());
     // Un sottomenu lasciato dal puntatore non si chiude finché il puntatore
     // ci sta sopra: la tolleranza diagonale è questa.
@@ -1173,12 +1173,10 @@ function renderMenu(
         tab.style.left = `${left}px`;
         tab.style.width = `${width}px`;
       });
-      tabOn = true;
-    } else {
-      tabOn = false;
     }
+    tabOn = inBar;
     if (!inList) {
-      glide.hidden = true;
+      hideGlide(glide, glideOn);
       glideOn = false;
       return;
     }
@@ -1190,7 +1188,7 @@ function renderMenu(
       choices.name.textContent = choices.items[choices.current]!.label;
     }
     glide.classList.toggle("danger", row.classList.contains("danger"));
-    glide.hidden = false;
+    showGlide(glide);
     slide(glide, row, glideOn, (_left, _width, top, height) => {
       glide.style.top = `${top}px`;
       glide.style.height = `${height}px`;
@@ -1201,7 +1199,7 @@ function renderMenu(
   /// parti all'entrata, la corsa non muore col menu: l'uscita la porta con sé.
   const slide = (mark: HTMLElement, under: HTMLElement, on: boolean, place: (left: number, width: number, top: number, height: number) => void): void => {
     const move = (): void => place(under.offsetLeft, under.offsetWidth, under.offsetTop, under.offsetHeight);
-    if (on) flip([mark], move, { duration: mark === tab ? TAB_GLIDE_MS : GLIDE_MS, easing: ENTER_EASING, scale: false });
+    if (on) flip([mark], move, { duration: mark === tab ? TAB_GLIDE_MS : GLIDE_MS, easing: GLIDE_EASING, scale: false });
     else move();
   };
   // Col fuoco nel campo resta accesa la voce che Invio sceglie, come nel
@@ -1455,6 +1453,7 @@ function renderMenu(
     pressing = true;
     button.classList.add("menu-pressed");
     markPressed(button, true);
+    pressPop(button);
     if (bar !== null && quick.includes(button)) bar.classList.add("menu-pressed");
     // Esc durante la spunta chiude il menu e annulla il gesto: il tempo muore
     // con il menu.
@@ -1682,10 +1681,11 @@ function placeBeside(menu: HTMLElement, anchor: DOMRectReadOnly, grows = false):
   if (box.height > room || (grows && top > anchor.top)) menu.style.maxHeight = `${Math.max(0, room)}px`;
   let left = anchor.left;
   if (left + box.width > window.innerWidth - margin) left = anchor.right - box.width;
-  menu.style.left = `${Math.max(margin, left)}px`;
-  menu.style.top = `${top}px`;
-  // Dal lato del pulsante: sotto cresce dal bordo alto, sopra dal basso.
-  growFrom(menu, Math.max(margin, left), top, anchor.left, top > anchor.top ? anchor.bottom : anchor.top);
+  const at = { left: Math.round(Math.max(margin, left)), top: Math.round(top) };
+  Object.assign(menu.style, { left: `${at.left}px`, top: `${at.top}px` });
+  // Dal lato del pulsante: sotto cresce dal bordo alto e scende, sopra dal basso e sale.
+  if (at.top < anchor.top) menu.dataset.opens = "above";
+  growFrom(menu, at.left, at.top, anchor.left, at.top > anchor.top ? anchor.bottom : anchor.top);
 }
 
 /// Chiude il menu contestuale se l'ha aperto qualcosa dentro `container` (il
