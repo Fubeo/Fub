@@ -8722,11 +8722,16 @@ button.cm-fub-page-icon:focus-visible {
   height: 14px;
   stroke-width: 1.5;
 }
+/* Il campo è nudo come nel prototipo: niente dell'aspetto dei campi della
+   pelle (altezza, raggio, fondo, il velo del fuoco), che la riga della
+   ricerca già disegna. */
 .cm-fub-icon-search input {
   flex: 1;
   min-width: 0;
+  height: auto;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: none;
   outline: none;
   color: var(--text);
@@ -8734,6 +8739,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-icon-search input:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 .cm-fub-icon-grid {
   display: grid;
