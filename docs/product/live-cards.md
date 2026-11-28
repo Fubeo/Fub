@@ -253,6 +253,14 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
   notte starebbe a 4,35:1; cambiata la luce, la scheda ridipinge le celle.
   Per un lettore di schermo le celle sono una griglia, riga per riga, con il
   numero della riga e della colonna del foglio.
+- **I ruoli delle celle** vengono soltanto da ciò che il file dice
+  (`editors/grid/card-roles.ts`): le cifre hanno tutte la stessa larghezza;
+  una formula ha un piccolo angolo d'accento in alto a destra; un errore
+  (`#DIV/0!`) è nel colore dell'errore, se il file non dà un colore suo.
+  Dentro una tabella del file la riga d'intestazione ha il grassetto e il
+  fondo d'accento tenue, quella dei totali il grassetto e un filo sopra. Un
+  foglio senza tabelle non ha intestazione né totale: Fub non indovina la
+  prima riga.
 - **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e
   si scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un
   carattere aprono la cella, la selezione si copia con Ctrl+C come testo a
