@@ -1056,7 +1056,6 @@
 .slash-panel .slash-tile .kit-tile-icon {
   color: var(--text);
   font: var(--weight-regular) 11px/1.2 var(--font-ui);
-  transition: background-color var(--duration-state), box-shadow var(--duration-state), color var(--duration-state);
 }
 .slash-panel .slash-tile[data-lit] .kit-tile-icon {
   color: var(--accent-soft);
@@ -1491,8 +1490,3 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .slash-panel .slash-tile .kit-tile-icon {
-    transition: none;
-  }
-}
