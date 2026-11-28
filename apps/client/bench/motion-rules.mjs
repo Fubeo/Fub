@@ -104,6 +104,30 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "nella barra degli appunti la parte e la sua figura cambiano colore in 140 ms, e la linguetta si fa d'accento in 140 ms, come `.m-t`, `.m-t .ti` e `.m-thl` del prototipo dell'editor (PLAN-ui/editor.html, righe 1319-1324)",
   }),
+  Object.freeze({
+    target: /\.tb-add(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "le barre «aggiungi una riga» e «aggiungi una colonna» della tabella prendono il velo del passaggio in 120 ms, come `.tg-add` del prototipo (PLAN-ui/editor.html, righe 875 e 896)",
+  }),
+  Object.freeze({
+    target: /\.tb-(?:letter|rowhead)(?:\.[\w-]+)?(?::nth-child\(\d+\))?(?:::before)?$/,
+    properties: Object.freeze(["color", "background-color"]),
+    motivo:
+      "le lettere e i numeri della tabella prendono fondo e inchiostro in 100 ms al passaggio e alla scelta, e i numeri compaiono col colore in 120 ms, come `.tg .gr-let span` e `.gr-num` del prototipo (PLAN-ui/editor.html, righe 714 e 871)",
+  }),
+  Object.freeze({
+    target: /\.base-kanban-column(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["box-shadow"]),
+    motivo:
+      "la corsia della bacheca sotto una scheda trascinata prende il bordo d'accento in 120 ms, come `.lane` del prototipo (PLAN-ui/editor.html, righe 422-423)",
+  }),
+  Object.freeze({
+    target: /\.base-cal-day(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "il giorno del calendario sotto una nota trascinata prende il velo d'accento in 120 ms, come `.cal > div` del prototipo (PLAN-ui/editor.html, righe 431 e 437)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di

@@ -29,6 +29,7 @@
 import { fromTreeDrawer } from "../../scene/gesti-documenti.mjs";
 import { chooseMode, openNote } from "../../scene/gesti-scrittura.mjs";
 import { passo } from "./comuni.mjs";
+import { menuDiagramma, tabellaConFuoco } from "./viste-aree.mjs";
 
 const MANIGLIA_APP = '.pane.focus .pane-editor .cm-fub-block-handles[data-active="true"] .cm-fub-block-grip';
 /// Le righe del documento nell'app: CodeMirror le rifà dopo una modifica, e
@@ -426,6 +427,123 @@ export const ANIMAZIONI = [
     },
     elementi: [{ id: "casella", prototipo: '.blk[data-id="task1"] .chk', app: ".pane.focus .cm-content .cm-fub-checkbox", proprieta: ["geometria"] }],
   },
+  /// Il puntatore che arriva su una tabella senza fuoco: le barre «aggiungi
+  /// una riga» e «aggiungi una colonna» compaiono sfumando in 120 ms (prima
+  /// scattavano). Prototipo `.tg-add`, righe 875–877 e 896; app `.tb-add`,
+  /// `skin/tabella.css`. Si parte senza fuoco e col puntatore lontano.
+  {
+    id: "tabella.aggiungi-compare",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La tabella, coi gesti del foglio");
+        await page.waitForSelector("#win #tb-grid .tg-sel .tg-fill");
+        await senzaFuoco(page);
+      },
+      gesto: (page) => page.hover("#win #tb-grid .gr td.hd"),
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: senzaFuoco,
+      gesto: (page) => page.hover(".pane.focus .tb-grid tbody td.tb-cell"),
+    },
+    elementi: [{ id: "riga", prototipo: ".tg-add.row", app: '.pane.focus .tb-add[data-add="row"]', proprieta: ["opacity"] }],
+  },
+  /// Il fuoco che entra nella tabella: le lettere delle colonne compaiono in
+  /// 120 ms. Prototipo `.gr-let`, righe 714 e 717; app `.tb-letter`,
+  /// `skin/tabella.css`. Il gesto è un clic su una cella, dai due lati.
+  {
+    id: "tabella.lettere-fuoco",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La tabella, coi gesti del foglio");
+        await page.waitForSelector("#win #tb-grid .tg-sel .tg-fill");
+        await senzaFuoco(page);
+      },
+      gesto: (page) => page.click('#win #tb-grid .gr td[data-r="1"][data-c="1"]'),
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: senzaFuoco,
+      gesto: (page) => page.click(".pane.focus .tb-grid tbody tr:nth-child(2) td.tb-cell:nth-of-type(2)"),
+    },
+    elementi: [
+      { id: "lettera", prototipo: ".gr-let", app: ".pane.focus .tb-grid .tb-letter:nth-child(2)", proprieta: ["opacity"] },
+    ],
+  },
+  /// Una riga aggiunta in fondo dalla barra: le sue celle entrano scendendo
+  /// di 12 px e sfumando in 240 ms, il suo numero compare (prima il numero
+  /// scattava). Prototipo `anim()`, righe 3567–3580; app `playChange` di
+  /// `tabella/frame/motion.ts`. Si parte col fuoco nella tabella, le barre
+  /// accese.
+  {
+    id: "tabella.riga-nuova",
+    prototipo: {
+      prepara: async (page) => {
+        await tabellaConFuoco(page);
+        await page.hover("#win .tg-add.row");
+      },
+      gesto: (page) => page.click("#win .tg-add.row"),
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: (page) => page.hover('.pane.focus .tb-add[data-add="row"]'),
+      gesto: (page) => page.click('.pane.focus .tb-add[data-add="row"]'),
+    },
+    elementi: [
+      { id: "cella", prototipo: "#tb-grid .gr tr:last-child td:first-child", app: ".pane.focus .tb-grid tbody tr:last-child td.tb-cell", proprieta: ["geometria", "opacity"] },
+      { id: "numero", prototipo: ".gr-num span:last-child", app: ".pane.focus .tb-grid tbody tr:last-child .tb-rowhead", proprieta: ["opacity"] },
+    ],
+  },
+  /// «Ingrandisci» dal menu del diagramma: il fondo sfuma in 200 ms, il
+  /// disegno cresce da 0,96 della sua misura e appare in 240 ms, con la curva
+  /// `cubic-bezier(0.16, 1, 0.3, 1)`. Prototipo `.dg-full` (righe 956 e 961) e
+  /// `dgFull` (riga 3871); app `ui/lightbox.ts`, l'opzione `diagram`.
+  {
+    id: "diagramma.ingrandisci",
+    prototipo: {
+      prepara: menuDiagramma,
+      gesto: (page) => page.click('#win .pop.dgmenu .m-i[data-do="full"]'),
+      attende: "#win .dg-full .dg-svg",
+    },
+    app: {
+      scena: "diagramma-03-menu",
+      gesto: (page) => page.click(".diagram-menu [data-action='enlarge']"),
+      attende: ".lightbox-diagram .zoom-content",
+    },
+    elementi: [
+      { id: "fondo", prototipo: ".dg-full", app: ".lightbox.lightbox-diagram", proprieta: ["opacity"] },
+      { id: "disegno", prototipo: ".dg-full .dg-svg", app: ".lightbox-diagram .zoom-stage", proprieta: ["geometria", "opacity"] },
+    ],
+  },
+  /// Una nota trascinata sopra un giorno del calendario: il giorno prende il
+  /// velo d'accento in 120 ms (prima scattava). Prototipo `.cal > div`, righe
+  /// 431 e 437; app `.base-cal-day`, `skin/base-views.css`. Il trascinamento
+  /// del browser non si tiene fermo a metà: il banco manda lui `dragstart` e
+  /// `dragover` (come la scena `base-calendario-trascina`).
+  {
+    id: "base.calendario-sopra",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Bacheca e calendario");
+        // Il passo del giro rimette la bacheca dopo 60 ms: il calendario
+        // si apre solo dopo, o il passo lo richiude.
+        await page.waitForTimeout(200);
+        await page.click('#win [data-bv="calendario"]');
+        await page.waitForSelector('#win .cal [data-day="2026-11-06"]');
+        await page.evaluate(() => document.querySelector('#win .cal [data-day="2026-11-06"]').scrollIntoView({ block: "center" }));
+      },
+      // Il prototipo accende il giorno a ogni `dragover`, senza guardare gli appunti.
+      gesto: (page) => sopra(page, null, '#win .cal [data-day="2026-11-06"]'),
+    },
+    app: {
+      scena: "base-calendario",
+      gesto: (page) =>
+        sopra(page, '.pane.focus .base-cal-event[data-doc="Opere/Ritratto di signora.md"]', '.pane.focus .base-cal-day[data-day="2026-08-06"]'),
+    },
+    elementi: [
+      { id: "giorno", prototipo: '.cal [data-day="2026-11-06"]', app: '.pane.focus .base-cal-day[data-day="2026-08-06"]', proprieta: ["background-color"] },
+    ],
+  },
 ];
 
 /// Un clic in fondo al testo della riga che contiene `testo`, a tempo vero:
@@ -442,6 +560,27 @@ async function cliccaNellaRiga(page, testo) {
   );
   if (!punto) throw new Error(`manca la riga «${testo}»`);
   await page.mouse.click(punto[0], punto[1]);
+}
+
+/// Toglie il fuoco dalla pagina e porta il puntatore nell'angolo: la tabella
+/// a riposo, senza barre né lettere.
+async function senzaFuoco(page) {
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+}
+
+/// Un trascinamento del browser a metà: `dragstart` sulla nota presa e
+/// `dragover` sul bersaglio, con gli stessi appunti.
+async function sopra(page, presa, bersaglio) {
+  await page.evaluate(
+    ([p, b]) => {
+      const transfer = new DataTransfer();
+      if (p) document.querySelector(p).dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: transfer }));
+      document.querySelector(b).dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    },
+    [presa, bersaglio],
+  );
 }
 
 /// Di quanto il puntatore va oltre il centro del vicino (px): abbastanza da

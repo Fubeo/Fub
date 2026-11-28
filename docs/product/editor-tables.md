@@ -69,11 +69,13 @@ celle il puntatore resta la freccia.
   dicembre di nuovo gennaio e con le maiuscole del primo valore. Dove una
   parola è di due lingue («mar») o un numero si legge in due modi («1.000»)
   vale la lingua della nota (`lang:` nel frontmatter), altrimenti quella di
-  Fub; i numeri si leggono come nella somma. Il doppio clic sul quadratino
-  riempie in giù quanto la colonna accanto (quella a sinistra, altrimenti
-  quella a destra), come Excel: si ferma prima di una cella già piena, non
-  fa niente senza una colonna accanto piena e non porta l'intestazione nel
-  corpo.
+  Fub; i numeri si leggono come nella somma. Il quadratino sporge
+  dall'angolo della tabella: si prende anche accanto alla barra «Aggiungi una
+  colonna», e tirato lungo il bordo, appena fuori dalle celle, segue la
+  riga o la colonna più vicina. Il doppio clic sul quadratino riempie in giù
+  fino all'ultima riga della tabella, come il prototipo, anche sopra le
+  celle già piene; un solo annulla rimette tutto. Non porta l'intestazione
+  nel corpo.
 - Scrivendo in una cella la Tabella propone un valore già scritto nella
   stessa colonna, col resto scelto e lavato d'accento: Invio o Tab lo
   accetta, e la cella prende il valore com'è scritto nella colonna («r»
@@ -130,13 +132,22 @@ celle il puntatore resta la freccia.
 
 ### Il moto
 
-La selezione e la cella attiva scivolano al posto nuovo in 120 ms. Quando la
-tabella cambia, le righe e le colonne si fanno spazio in 260 ms, quelle tolte
-svaniscono in 170 ms e i valori cambiati compaiono a cascata, 16 ms l'uno
-dall'altro. Annulla e ripeti fanno lo stesso moto al contrario, perché il moto
-si legge dalla tabella di prima e da quella di dopo. Si muovono soltanto
-`transform` e `opacity`, con `apps/client/src/moto/`; oltre 600 celle e col
-moto ridotto la tabella sta ferma.
+La selezione e la cella attiva scivolano al posto nuovo in 120 ms, anche
+nelle tabelle grandi. Quando la tabella cambia, le righe e le colonne si fanno
+spazio in 260 ms, con le loro lettere e i loro numeri; le celle nuove entrano
+in 240 ms (scendendo una riga, da sinistra una colonna) e le lettere e i
+numeri nuovi compaiono insieme a loro; quelle tolte svaniscono in 170 ms dal
+90% e i valori cambiati compaiono a cascata, 16 ms l'uno dall'altro. Se la
+tabella cresce o cala, le righe della nota sotto scivolano al loro posto in
+260 ms invece di saltare. Annulla e ripeti fanno lo stesso moto al contrario,
+perché il moto si legge dalla tabella di prima e da quella di dopo. Si muovono
+soltanto `transform` e `opacity`, con `apps/client/src/moto/`; oltre 600 celle
+la tabella non anima i cambi, e col moto ridotto sta ferma.
+
+Le barre «Aggiungi una riga» e «Aggiungi una colonna» compaiono sfumando in
+120 ms quando il puntatore arriva sulla tabella o la griglia prende il fuoco, e
+alla pressione si stringono un poco; le lettere e i numeri compaiono sfumando
+in 120 ms, e al passaggio e alla scelta prendono fondo e colore in 100 ms.
 
 ### Sul disco
 

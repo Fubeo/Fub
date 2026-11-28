@@ -381,6 +381,9 @@ const BOXED_LINE = ".cm-fub-quote, .cm-fub-callout-line, .cm-fub-codeblock";
 /// prototipo: a metà altezza starebbero lontane dall'inizio del blocco, e
 /// fuori dalla vista in una tabella lunga.
 const WIDGET_HEAD = 36;
+/// Il bordo che le maniglie non passano (6 px, il prototipo); `left` è il loro
+/// bordo destro, più lo scarto del `transform` (0,4rem).
+const EDGE_KEEP = 6;
 
 /// La riga del blocco fra i figli del contenuto: una `.cm-line` o il widget.
 /// Davanti a un widget sostituito la posizione cade nel contenuto, fra due
@@ -752,11 +755,14 @@ class HandlesView {
         // widget di blocco conta la testa, non tutta l'altezza.
         const row = rowOf(view, block);
         const glyph = coords.bottom - coords.top;
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
         return {
           index,
           key: keyOf(block),
           label: gripLabel(view.state, blocks, index),
-          left: visibleLeft(row, coords.left) - scroller.left + view.scrollDOM.scrollLeft,
+          // Mai oltre 6 px dal bordo dello scorrimento (il prototipo, `Math.max(6, …)`):
+          // accanto ai numeri di una tabella, in un foglio stretto, il «+» resta intero.
+          left: Math.max(visibleLeft(row, coords.left) - scroller.left + view.scrollDOM.scrollLeft, EDGE_KEEP + (this.root.offsetWidth || 48) + 0.4 * rem),
           top: glyph > 0
             ? coords.top - scroller.top + view.scrollDOM.scrollTop
             : lineBlock.top + view.documentTop - scroller.top + view.scrollDOM.scrollTop,

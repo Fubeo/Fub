@@ -12,6 +12,7 @@ import { mountZoomView, type Backdrop, type Size } from "../editors/media/zoom-v
 import { trapFocus } from "./a11y";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { enterSurface, exitSurface } from "./motion";
+import { animate, exitGhost } from "../moto";
 import { attachTooltip } from "./tooltip";
 
 export interface LightboxOptions {
@@ -29,6 +30,9 @@ export interface LightboxOptions {
   readonly background?: string;
   /// Un disegno vettoriale: si adatta alla finestra anche ingrandendo.
   readonly vector?: boolean;
+  /// Un diagramma (`lightbox-diagram`): entra ed esce col moto di `.dg-full`
+  /// del prototipo invece che con quello delle modali.
+  readonly diagram?: boolean;
 }
 
 export interface Lightbox {
@@ -50,11 +54,21 @@ export function svgSource(svg: string): (life: Lifetime) => string {
 /// Il movimento oltre il quale un clic sul fondo è un trascinamento.
 const CLICK_SLOP = 4;
 
+/// Il moto del diagramma a tutta finestra, dal prototipo: il fondo sfuma in
+/// 200 ms (`.dg-full`, `dg-in`, righe 956 e 961); il disegno cresce da 0,96
+/// della sua misura e appare in 240 ms (riga 3871); alla chiusura tutto
+/// sfuma in 140 ms lineari (riga 3879). Col moto ridotto niente: si apre e si
+/// toglie subito.
+const DIAGRAM_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
+const DIAGRAM_VEIL_MS = 200;
+const DIAGRAM_DRAWING_MS = 240;
+const DIAGRAM_CLOSE_MS = 140;
+
 export function openLightbox(options: LightboxOptions): Lightbox {
   current?.close();
   const life = openLifetime();
   const overlay = document.createElement("div");
-  overlay.className = "modale lightbox";
+  overlay.className = options.diagram ? "modale lightbox lightbox-diagram" : "modale lightbox";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", options.label || t("lightbox.title"));
@@ -89,8 +103,16 @@ export function openLightbox(options: LightboxOptions): Lightbox {
   current = handle;
 
   document.body.append(overlay);
-  enterSurface(overlay);
-  life.add(() => exitSurface(overlay, () => overlay.remove()));
+  if (options.diagram) {
+    animate(overlay, { from: { opacity: 0 }, duration: DIAGRAM_VEIL_MS, easing: DIAGRAM_EASE, whenReduced: "none" });
+    life.add(() => {
+      exitGhost(overlay, { to: { opacity: 0 }, duration: DIAGRAM_CLOSE_MS, easing: "linear", whenReduced: "none" });
+      overlay.remove();
+    });
+  } else {
+    enterSurface(overlay);
+    life.add(() => exitSurface(overlay, () => overlay.remove()));
+  }
   life.add(trapFocus(overlay, () => handle.close()));
   life.add(attachTooltip(closeButton, t("lightbox.close")));
   life.listen(closeButton, "click", () => handle.close());
@@ -121,6 +143,12 @@ export function openLightbox(options: LightboxOptions): Lightbox {
       }, life);
       if (options.background) view.image.style.backgroundColor = options.background;
       body.replaceChildren(view.element);
+      // Il disegno cresce col suo palco, centrato come lui, insieme al fondo:
+      // la misura adattata resta della `ZoomView`, che scrive il `transform`
+      // del disegno. Un SVG in un blob si decodifica in pochi millisecondi.
+      if (options.diagram) {
+        animate(view.stage, { from: { scale: 0.96, opacity: 0 }, duration: DIAGRAM_DRAWING_MS, easing: DIAGRAM_EASE, whenReduced: "none", lifetime: life });
+      }
       // Un clic sul fondo — non sull'immagine, e senza trascinare — chiude.
       let down: { x: number; y: number } | null = null;
       life.listen(view.stage, "pointerdown", (event) => {

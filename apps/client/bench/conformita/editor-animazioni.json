@@ -27565,6 +27565,5074 @@
      "dopo": {}
     }
    }
+  },
+  "tabella.aggiungi-compare": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "riga": {
+       "prototipo": ".tg-add.row",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riga": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease"
+       }
+      ]
+     },
+     "fine": 120,
+     "finestre": {
+      "riga": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.112625"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.163164"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.623222"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.666399"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.892602"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.909649"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.988744"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riga": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "riga": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "riga": {
+       "prototipo": ".tg-add.row",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riga": []
+     },
+     "fine": 0,
+     "finestre": {
+      "riga": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riga": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "riga": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "riga": {
+       "prototipo": ".tg-add.row",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riga": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease"
+       }
+      ]
+     },
+     "fine": 120,
+     "finestre": {
+      "riga": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.112625"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.163164"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.623222"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.666399"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.892602"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.909649"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.988744"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riga": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "riga": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "riga": {
+       "prototipo": ".tg-add.row",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riga": []
+     },
+     "fine": 0,
+     "finestre": {
+      "riga": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riga": {
+         "rect": [
+          562.6875,
+          656.984375,
+          584.625,
+          15
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riga": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "riga": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "tabella.lettere-fuoco": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "lettera": {
+       "prototipo": ".gr-let",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "lettera": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease"
+       }
+      ]
+     },
+     "fine": 120,
+     "finestre": {
+      "lettera": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.112625"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.163164"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.623222"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.666399"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.892602"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.909649"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.988744"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "lettera": {
+       "prototipo": ".gr-let",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "lettera": []
+     },
+     "fine": 0,
+     "finestre": {
+      "lettera": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "lettera": {
+       "prototipo": ".gr-let",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "lettera": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease"
+       }
+      ]
+     },
+     "fine": 120,
+     "finestre": {
+      "lettera": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.112625"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.163164"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.623222"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.666399"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.892602"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.909649"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.988744"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "lettera": {
+       "prototipo": ".gr-let",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "lettera": []
+     },
+     "fine": 0,
+     "finestre": {
+      "lettera": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "lettera": {
+         "rect": [
+          562.6875,
+          433.984375,
+          584.625,
+          12
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "lettera": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "tabella.riga-nuova": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "cella": {
+       "prototipo": "#tb-grid .gr tr:last-child td:first-child",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "numero": {
+       "prototipo": ".gr-num span:last-child",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "cella": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 240,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ],
+      "numero": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 240,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ]
+     },
+     "fine": 260,
+     "finestre": {
+      "cella": [
+       0,
+       60,
+       120,
+       180,
+       240
+      ],
+      "numero": [
+       0,
+       60,
+       120,
+       180,
+       240
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      43.333,
+      60,
+      76.667,
+      103.333,
+      120,
+      136.667,
+      163.333,
+      180,
+      196.667,
+      223.333,
+      240,
+      256.667,
+      260
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          534.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          539.4491577148438,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.372064"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.372064"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          543.57080078125,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.715536"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.715536"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          544.891845703125,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          545.6987915039062,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.89287"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.89287"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.4070434570312,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.951891"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.951891"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.645751953125,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.79443359375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.98417"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.98417"
+         }
+        }
+       }
+      },
+      {
+       "t": 163.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.9198608398438,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.994624"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.994624"
+         }
+        }
+       }
+      },
+      {
+       "t": 180,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.9564819335938,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        }
+       }
+      },
+      {
+       "t": 196.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.974853515625,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999205"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999205"
+         }
+        }
+       }
+      },
+      {
+       "t": 223.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.98388671875,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999961"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999961"
+         }
+        }
+       }
+      },
+      {
+       "t": 240,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 256.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 260,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "cella": {
+       "prototipo": "#tb-grid .gr tr:last-child td:first-child",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "numero": {
+       "prototipo": ".gr-num span:last-child",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "cella": [],
+      "numero": []
+     },
+     "fine": 0,
+     "finestre": {
+      "cella": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "numero": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.6875,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "cella": {
+       "prototipo": "#tb-grid .gr tr:last-child td:first-child",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "numero": {
+       "prototipo": ".gr-num span:last-child",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "cella": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 240,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ],
+      "numero": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 240,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ]
+     },
+     "fine": 260,
+     "finestre": {
+      "cella": [
+       0,
+       60,
+       120,
+       180,
+       240
+      ],
+      "numero": [
+       0,
+       60,
+       120,
+       180,
+       240
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      43.333,
+      60,
+      76.667,
+      103.333,
+      120,
+      136.667,
+      163.333,
+      180,
+      196.667,
+      223.333,
+      240,
+      256.667,
+      260
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          534.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          539.4491577148438,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.372064"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.372064"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          543.57080078125,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.715536"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.715536"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          544.891845703125,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          545.6987915039062,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.89287"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.89287"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.4070434570312,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.951891"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.951891"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.645751953125,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.79443359375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.98417"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.98417"
+         }
+        }
+       }
+      },
+      {
+       "t": 163.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.9198608398438,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.994624"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.994624"
+         }
+        }
+       }
+      },
+      {
+       "t": 180,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.9564819335938,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        }
+       }
+      },
+      {
+       "t": 196.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.974853515625,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999205"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999205"
+         }
+        }
+       }
+      },
+      {
+       "t": 223.333,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.98388671875,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999961"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "0.999961"
+         }
+        }
+       }
+      },
+      {
+       "t": 240,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 256.667,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 260,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "cella": {
+       "prototipo": "#tb-grid .gr tr:last-child td:first-child",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "numero": {
+       "prototipo": ".gr-num span:last-child",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "cella": [],
+      "numero": []
+     },
+     "fine": 0,
+     "finestre": {
+      "cella": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "numero": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "cella": {
+         "rect": [
+          562.6875,
+          546.984375,
+          202.65625,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "numero": {
+         "rect": [
+          542.6875,
+          546.984375,
+          16,
+          34
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "cella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "numero": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "diagramma.ingrandisci": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "fondo": {
+       "prototipo": ".dg-full",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "disegno": {
+       "prototipo": ".dg-full .dg-svg",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "fondo": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "dg-in",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 200,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ],
+      "disegno": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 240,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ]
+     },
+     "fine": 240,
+     "finestre": {
+      "fondo": [
+       0,
+       50,
+       100,
+       150,
+       200
+      ],
+      "disegno": [
+       0,
+       60,
+       120,
+       180,
+       240
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      33.333,
+      43.333,
+      50,
+      60,
+      66.667,
+      76.667,
+      83.333,
+      100,
+      103.333,
+      116.667,
+      120,
+      133.333,
+      136.667,
+      150,
+      163.333,
+      166.667,
+      180,
+      183.333,
+      196.667,
+      200,
+      216.667,
+      223.333,
+      240
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "disegno": {
+         "rect": [
+          486.75,
+          128.140625,
+          706.5,
+          720
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.430719"
+         }
+        },
+        "disegno": {
+         "rect": [
+          481.273681640625,
+          122.55966186523438,
+          717.45263671875,
+          731.161865234375
+         ],
+         "valori": {
+          "opacity": "0.372064"
+         }
+        }
+       }
+      },
+      {
+       "t": 33.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.686023"
+         }
+        },
+        "disegno": {
+         "rect": [
+          477.6658630371094,
+          118.88290405273438,
+          724.668212890625,
+          738.515380859375
+         ],
+         "valori": {
+          "opacity": "0.617181"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.779615"
+         }
+        },
+        "disegno": {
+         "rect": [
+          476.21820068359375,
+          117.4075927734375,
+          727.5635375976562,
+          741.466064453125
+         ],
+         "valori": {
+          "opacity": "0.715536"
+         }
+        }
+       }
+      },
+      {
+       "t": 50,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        },
+        "disegno": {
+         "rect": [
+          475.4712219238281,
+          116.64633178710938,
+          729.0576171875,
+          742.988525390625
+         ],
+         "valori": {
+          "opacity": "0.766287"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.877174"
+         }
+        },
+        "disegno": {
+         "rect": [
+          474.5978698730469,
+          115.75628662109375,
+          730.80419921875,
+          744.7686767578125
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        }
+       }
+      },
+      {
+       "t": 66.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.902871"
+         }
+        },
+        "disegno": {
+         "rect": [
+          474.1439208984375,
+          115.29367065429688,
+          731.712158203125,
+          745.69384765625
+         ],
+         "valori": {
+          "opacity": "0.856465"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.932018"
+         }
+        },
+        "disegno": {
+         "rect": [
+          473.6080627441406,
+          114.74758911132812,
+          732.783935546875,
+          746.7861328125
+         ],
+         "valori": {
+          "opacity": "0.89287"
+         }
+        }
+       }
+      },
+      {
+       "t": 83.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.94668"
+         }
+        },
+        "disegno": {
+         "rect": [
+          473.326904296875,
+          114.4610595703125,
+          733.34619140625,
+          747.359130859375
+         ],
+         "valori": {
+          "opacity": "0.911972"
+         }
+        }
+       }
+      },
+      {
+       "t": 100,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.8160400390625,
+          113.9404296875,
+          734.367919921875,
+          748.400390625
+         ],
+         "valori": {
+          "opacity": "0.94668"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.975316"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.7393493652344,
+          113.86227416992188,
+          734.521240234375,
+          748.556640625
+         ],
+         "valori": {
+          "opacity": "0.951891"
+         }
+        }
+       }
+      },
+      {
+       "t": 116.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.986"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.4947509765625,
+          113.61297607421875,
+          735.010498046875,
+          749.0552978515625
+         ],
+         "valori": {
+          "opacity": "0.968509"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.987965"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.4466247558594,
+          113.56393432617188,
+          735.106689453125,
+          749.1533203125
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.993757"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.29400634765625,
+          113.40841674804688,
+          735.4120483398438,
+          749.46435546875
+         ],
+         "valori": {
+          "opacity": "0.982148"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.994785"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.2642517089844,
+          113.37808227539062,
+          735.471435546875,
+          749.525146484375
+         ],
+         "valori": {
+          "opacity": "0.98417"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.17120361328125,
+          113.28323364257812,
+          735.6576538085938,
+          749.71484375
+         ],
+         "valori": {
+          "opacity": "0.990492"
+         }
+        }
+       }
+      },
+      {
+       "t": 163.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999165"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.1103820800781,
+          113.22128295898438,
+          735.779296875,
+          749.838623046875
+         ],
+         "valori": {
+          "opacity": "0.994624"
+         }
+        }
+       }
+      },
+      {
+       "t": 166.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999386"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.09906005859375,
+          113.209716796875,
+          735.8018188476562,
+          749.86181640625
+         ],
+         "valori": {
+          "opacity": "0.995395"
+         }
+        }
+       }
+      },
+      {
+       "t": 180,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999878"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0654296875,
+          113.17547607421875,
+          735.869140625,
+          749.9302978515625
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        }
+       }
+      },
+      {
+       "t": 183.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999931"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0594787597656,
+          113.16940307617188,
+          735.881103515625,
+          749.9423828125
+         ],
+         "valori": {
+          "opacity": "0.998082"
+         }
+        }
+       }
+      },
+      {
+       "t": 196.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999999"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.04296875,
+          113.15255737304688,
+          735.9140625,
+          749.97607421875
+         ],
+         "valori": {
+          "opacity": "0.999205"
+         }
+        }
+       }
+      },
+      {
+       "t": 200,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.040283203125,
+          113.14984130859375,
+          735.91943359375,
+          749.9815673828125
+         ],
+         "valori": {
+          "opacity": "0.999386"
+         }
+        }
+       }
+      },
+      {
+       "t": 216.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0328674316406,
+          113.14227294921875,
+          735.934326171875,
+          749.9967041015625
+         ],
+         "valori": {
+          "opacity": "0.999889"
+         }
+        }
+       }
+      },
+      {
+       "t": 223.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0318298339844,
+          113.1412353515625,
+          735.936279296875,
+          749.998779296875
+         ],
+         "valori": {
+          "opacity": "0.999961"
+         }
+        }
+       }
+      },
+      {
+       "t": 240,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.03125,
+          113.140625,
+          735.9375,
+          750
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "fondo": null,
+      "disegno": null
+     },
+     "dopo": {
+      "fondo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "disegno": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "fondo": {
+       "prototipo": ".dg-full",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "disegno": {
+       "prototipo": ".dg-full .dg-svg",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "fondo": [],
+      "disegno": []
+     },
+     "fine": 0,
+     "finestre": {
+      "fondo": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "disegno": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.03125,
+          113.140625,
+          735.9375,
+          750
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "fondo": null,
+      "disegno": null
+     },
+     "dopo": {
+      "fondo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "disegno": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "fondo": {
+       "prototipo": ".dg-full",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "disegno": {
+       "prototipo": ".dg-full .dg-svg",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "fondo": [
+       {
+        "tipo": "CSSAnimation",
+        "nome": "dg-in",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 200,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ],
+      "disegno": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 240,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.16, 1, 0.3, 1)"
+       }
+      ]
+     },
+     "fine": 240,
+     "finestre": {
+      "fondo": [
+       0,
+       50,
+       100,
+       150,
+       200
+      ],
+      "disegno": [
+       0,
+       60,
+       120,
+       180,
+       240
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      33.333,
+      43.333,
+      50,
+      60,
+      66.667,
+      76.667,
+      83.333,
+      100,
+      103.333,
+      116.667,
+      120,
+      133.333,
+      136.667,
+      150,
+      163.333,
+      166.667,
+      180,
+      183.333,
+      196.667,
+      200,
+      216.667,
+      223.333,
+      240
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "disegno": {
+         "rect": [
+          486.75,
+          128.140625,
+          706.5,
+          720
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.430719"
+         }
+        },
+        "disegno": {
+         "rect": [
+          481.273681640625,
+          122.55966186523438,
+          717.45263671875,
+          731.161865234375
+         ],
+         "valori": {
+          "opacity": "0.372064"
+         }
+        }
+       }
+      },
+      {
+       "t": 33.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.686023"
+         }
+        },
+        "disegno": {
+         "rect": [
+          477.6658630371094,
+          118.88290405273438,
+          724.668212890625,
+          738.515380859375
+         ],
+         "valori": {
+          "opacity": "0.617181"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.779615"
+         }
+        },
+        "disegno": {
+         "rect": [
+          476.21820068359375,
+          117.4075927734375,
+          727.5635375976562,
+          741.466064453125
+         ],
+         "valori": {
+          "opacity": "0.715536"
+         }
+        }
+       }
+      },
+      {
+       "t": 50,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        },
+        "disegno": {
+         "rect": [
+          475.4712219238281,
+          116.64633178710938,
+          729.0576171875,
+          742.988525390625
+         ],
+         "valori": {
+          "opacity": "0.766287"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.877174"
+         }
+        },
+        "disegno": {
+         "rect": [
+          474.5978698730469,
+          115.75628662109375,
+          730.80419921875,
+          744.7686767578125
+         ],
+         "valori": {
+          "opacity": "0.825622"
+         }
+        }
+       }
+      },
+      {
+       "t": 66.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.902871"
+         }
+        },
+        "disegno": {
+         "rect": [
+          474.1439208984375,
+          115.29367065429688,
+          731.712158203125,
+          745.69384765625
+         ],
+         "valori": {
+          "opacity": "0.856465"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.932018"
+         }
+        },
+        "disegno": {
+         "rect": [
+          473.6080627441406,
+          114.74758911132812,
+          732.783935546875,
+          746.7861328125
+         ],
+         "valori": {
+          "opacity": "0.89287"
+         }
+        }
+       }
+      },
+      {
+       "t": 83.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.94668"
+         }
+        },
+        "disegno": {
+         "rect": [
+          473.326904296875,
+          114.4610595703125,
+          733.34619140625,
+          747.359130859375
+         ],
+         "valori": {
+          "opacity": "0.911972"
+         }
+        }
+       }
+      },
+      {
+       "t": 100,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.8160400390625,
+          113.9404296875,
+          734.367919921875,
+          748.400390625
+         ],
+         "valori": {
+          "opacity": "0.94668"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.975316"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.7393493652344,
+          113.86227416992188,
+          734.521240234375,
+          748.556640625
+         ],
+         "valori": {
+          "opacity": "0.951891"
+         }
+        }
+       }
+      },
+      {
+       "t": 116.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.986"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.4947509765625,
+          113.61297607421875,
+          735.010498046875,
+          749.0552978515625
+         ],
+         "valori": {
+          "opacity": "0.968509"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.987965"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.4466247558594,
+          113.56393432617188,
+          735.106689453125,
+          749.1533203125
+         ],
+         "valori": {
+          "opacity": "0.971779"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.993757"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.29400634765625,
+          113.40841674804688,
+          735.4120483398438,
+          749.46435546875
+         ],
+         "valori": {
+          "opacity": "0.982148"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.994785"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.2642517089844,
+          113.37808227539062,
+          735.471435546875,
+          749.525146484375
+         ],
+         "valori": {
+          "opacity": "0.98417"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.17120361328125,
+          113.28323364257812,
+          735.6576538085938,
+          749.71484375
+         ],
+         "valori": {
+          "opacity": "0.990492"
+         }
+        }
+       }
+      },
+      {
+       "t": 163.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999165"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.1103820800781,
+          113.22128295898438,
+          735.779296875,
+          749.838623046875
+         ],
+         "valori": {
+          "opacity": "0.994624"
+         }
+        }
+       }
+      },
+      {
+       "t": 166.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999386"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.09906005859375,
+          113.209716796875,
+          735.8018188476562,
+          749.86181640625
+         ],
+         "valori": {
+          "opacity": "0.995395"
+         }
+        }
+       }
+      },
+      {
+       "t": 180,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999878"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0654296875,
+          113.17547607421875,
+          735.869140625,
+          749.9302978515625
+         ],
+         "valori": {
+          "opacity": "0.997677"
+         }
+        }
+       }
+      },
+      {
+       "t": 183.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999931"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0594787597656,
+          113.16940307617188,
+          735.881103515625,
+          749.9423828125
+         ],
+         "valori": {
+          "opacity": "0.998082"
+         }
+        }
+       }
+      },
+      {
+       "t": 196.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "0.999999"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.04296875,
+          113.15255737304688,
+          735.9140625,
+          749.97607421875
+         ],
+         "valori": {
+          "opacity": "0.999205"
+         }
+        }
+       }
+      },
+      {
+       "t": 200,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.040283203125,
+          113.14984130859375,
+          735.91943359375,
+          749.9815673828125
+         ],
+         "valori": {
+          "opacity": "0.999386"
+         }
+        }
+       }
+      },
+      {
+       "t": 216.667,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0328674316406,
+          113.14227294921875,
+          735.934326171875,
+          749.9967041015625
+         ],
+         "valori": {
+          "opacity": "0.999889"
+         }
+        }
+       }
+      },
+      {
+       "t": 223.333,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.0318298339844,
+          113.1412353515625,
+          735.936279296875,
+          749.998779296875
+         ],
+         "valori": {
+          "opacity": "0.999961"
+         }
+        }
+       }
+      },
+      {
+       "t": 240,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.03125,
+          113.140625,
+          735.9375,
+          750
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "fondo": null,
+      "disegno": null
+     },
+     "dopo": {
+      "fondo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "disegno": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "fondo": {
+       "prototipo": ".dg-full",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "disegno": {
+       "prototipo": ".dg-full .dg-svg",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "fondo": [],
+      "disegno": []
+     },
+     "fine": 0,
+     "finestre": {
+      "fondo": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "disegno": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "fondo": {
+         "rect": [
+          140,
+          48.140625,
+          1400,
+          880
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "disegno": {
+         "rect": [
+          472.03125,
+          113.140625,
+          735.9375,
+          750
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "fondo": null,
+      "disegno": null
+     },
+     "dopo": {
+      "fondo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "disegno": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "base.calendario-sopra": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "giorno": {
+       "prototipo": ".cal [data-day=\"2026-11-06\"]",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "giorno": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease"
+       }
+      ]
+     },
+     "fine": 120,
+     "finestre": {
+      "giorno": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.01)"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.016)"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.043)"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.063)"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.067)"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.082)"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.09)"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.094)"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.098)"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(0, 110, 70, 0.1)"
+       },
+       "fub": {
+        "background-color": [
+         "var(--accent-soft)",
+         "var(--accent-veil)"
+        ]
+       }
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "giorno": {
+       "prototipo": ".cal [data-day=\"2026-11-06\"]",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "giorno": []
+     },
+     "fine": 0,
+     "finestre": {
+      "giorno": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(0, 110, 70, 0.1)"
+       },
+       "fub": {
+        "background-color": [
+         "var(--accent-soft)",
+         "var(--accent-veil)"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "giorno": {
+       "prototipo": ".cal [data-day=\"2026-11-06\"]",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "giorno": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "ease"
+       }
+      ]
+     },
+     "fine": 120,
+     "finestre": {
+      "giorno": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      30,
+      43.333,
+      46.667,
+      60,
+      73.333,
+      76.667,
+      90,
+      103.333,
+      106.667,
+      120
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.016)"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.02)"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.05)"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.082)"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.086)"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.1)"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.114)"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.118)"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.125)"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.13)"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.13)"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.13)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(85, 198, 144, 0.13)"
+       },
+       "fub": {
+        "background-color": [
+         "var(--accent-soft)",
+         "var(--accent-veil)"
+        ]
+       }
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "giorno": {
+       "prototipo": ".cal [data-day=\"2026-11-06\"]",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "giorno": []
+     },
+     "fine": 0,
+     "finestre": {
+      "giorno": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "giorno": {
+         "rect": [
+          932.1875,
+          512.453125,
+          92.375,
+          76
+         ],
+         "valori": {
+          "background-color": "rgba(85, 198, 144, 0.13)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "giorno": {
+       "proprieta": {
+        "background-color": "rgba(85, 198, 144, 0.13)"
+       },
+       "fub": {
+        "background-color": [
+         "var(--accent-soft)",
+         "var(--accent-veil)"
+        ]
+       }
+      }
+     }
+    }
+   }
   }
  }
 }

@@ -19,11 +19,20 @@ in Hanken Grotesk da 13 px. Un tema che non dichiara i token del vassoio, del
 bordo e del velo li ricava dal testo, dalla pagina e dall'accento.
 Gli stili con una carta loro (Acquerello, Aurora, Blueprint, Inchiostro) stanno
 su una tavola dagli angoli morbidi, larga quanto la colonna, con la vignetta,
-l'alone o la griglia dello stile. Il sorgente si vede sotto il disegno soltanto
+l'alone o la griglia dello stile. Anche loro, come Armonia, danno un colore ai
+nodi, uno alle scelte e uno all'inizio e alla fine, mai tinte che si alternano:
+Acquerello pesca, salvia e lavanda; Aurora viola, verde acqua e rosa pieni con
+la scritta bianca (le tinte che col bianco non arrivano a 4,5:1 si scuriscono
+quanto basta); Blueprint nodi velati di bianco sulla carta blu, anche con la
+luce chiara, e capi pieni; Inchiostro nodi a filo nero, scelte a filo rosso e
+capi pieni d'inchiostro. Il sorgente si vede sotto il disegno soltanto
 quando il disegno manca: un errore di sintassi, un diagramma troppo grande.
 Un clic sul disegno lo apre a schermo intero, fuori dai Blocchi (sotto): il
 diagramma sul velo della pagina (o sulla carta dello stile), la crocetta
-trasparente a 12 px dall'angolo, l'aiuto in basso, a 14 px dal fondo.
+trasparente a 12 px dall'angolo, l'aiuto in basso, a 14 px dal fondo. Il velo
+compare in 200 ms e il disegno cresce dal 96% della sua misura in 240 ms; alla
+chiusura tutto sfuma in 140 ms. Col movimento ridotto si apre e si chiude
+subito. Cambiando stile dal menu il disegno vecchio sfuma nel nuovo in 220 ms.
 
 Il disegno non supera mai la sua misura naturale e, nella colonna stretta, non
 scende sotto il 72%: oltre, la tavola scorre di lato. Finché scorre la tavola

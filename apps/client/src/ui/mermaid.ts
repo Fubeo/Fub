@@ -1022,9 +1022,9 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
         : null,
       background: rendered.background,
       vector: true,
+      diagram: true,
     });
     const overlay = box.element;
-    overlay.classList.add("lightbox-diagram");
     if (rendered.board) overlay.style.setProperty("--diagram-veil", `color-mix(in srgb, ${rendered.background} 96%, transparent)`);
     const hint = document.createElement("p");
     hint.className = "lightbox-diagram-hint";
@@ -1098,7 +1098,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
     // Un altro stile sullo stesso diagramma: i colori sfumano dai vecchi ai
     // nuovi (220 ms), invece di scattare. Col moto ridotto, niente.
     if (shown !== null && shown !== rendered && !image.hidden && image.isConnected) {
-      prepareExit(image).play({ to: { opacity: 0 }, duration: DURATION.short, easing: "ease-out" });
+      prepareExit(image).play({ to: { opacity: 0 }, duration: DURATION.short, easing: "ease" });
     }
     // Ogni vista ha il suo URL, anche quando la resa viene dalla cache: così
     // lo revoca da sola, senza contare chi altro lo mostra.

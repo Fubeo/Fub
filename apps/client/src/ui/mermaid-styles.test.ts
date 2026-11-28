@@ -120,7 +120,8 @@ describe("le tavolozze", () => {
     ]) {
       expect(v[key], key).toBeDefined();
     }
-    expect(v.darkMode).toBe(light === "dark");
+    // Blueprint tiene la carta blu anche di giorno, come il prototipo.
+    expect(v.darkMode).toBe(light === "dark" || style === "blueprint");
     expect((v.xyChart as { plotColorPalette: string }).plotColorPalette.split(",")).toHaveLength(12);
     const colors: [string, string][] = [];
     hexes(v, "v", colors);
@@ -131,13 +132,34 @@ describe("le tavolozze", () => {
     }
   });
 
+  it.each(CASES)("$style $light $level: nodi, decisioni e capi hanno ognuno il suo colore, leggibile", ({ style, light, level }) => {
+    const p = paletteFor(style, light, level);
+    const decision = p.decision!;
+    const terminal = p.terminal!;
+    expect(decision, "decisioni").toBeDefined();
+    expect(terminal, "capi").toBeDefined();
+    for (const f of [p.primary, decision, terminal]) expect(contrast(f.text, f.fill)).toBeGreaterThanOrEqual(4.5);
+    // Le tre forme non si confondono: cambia il fondo o almeno il bordo.
+    const looks = new Set([p.primary, decision, terminal].map((f) => `${f.fill}/${f.border}`));
+    expect(looks.size).toBe(3);
+  });
+
+  it("i colori dei nodi sono quelli del prototipo, e Aurora scurisce quanto basta sotto il bianco", () => {
+    expect(paletteFor("acquerello", "light").decision).toEqual({ fill: "#dcecd9", border: "#9cc39a", text: "#33503a" });
+    expect(paletteFor("inchiostro", "dark").terminal).toEqual({ fill: "#e9e3d3", border: "#e9e3d3", text: "#1c1a16" });
+    const aurora = paletteFor("aurora", "light").decision!;
+    expect(aurora.border).toBe("#0e9f9a");
+    expect(aurora.text).toBe("#ffffff");
+    expect(aurora.fill).not.toBe("#0e9f9a");
+  });
+
   it("gli stili sono davvero diversi, e la luce li cambia", () => {
     const papers = new Set(DIAGRAM_STYLE_IDS.map((style) => paletteFor(style, "light").primary.fill));
     expect(papers.size).toBe(DIAGRAM_STYLE_IDS.length);
     for (const style of DIAGRAM_STYLE_IDS) {
       const day = paletteFor(style, "light");
       const night = paletteFor(style, "dark");
-      expect(day.dark).toBe(false);
+      expect(day.dark).toBe(style === "blueprint");
       expect(night.dark).toBe(true);
       expect(day.ground).not.toBe(night.ground);
       expect(swatchesOf(day)).toHaveLength(6);
@@ -221,8 +243,8 @@ describe("la configurazione di Mermaid", () => {
         expect(contrast(text!, fill!), `${style} ${light} ${level} ${fill}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-    expect(paletteFor("inchiostro", "light").nodeHues).toBe(0);
-    expect(paletteFor("aurora", "light").nodeHues).toBeGreaterThan(0);
+    // Come il prototipo: un colore per i nodi in ogni stile.
+    for (const style of DIAGRAM_STYLE_IDS) expect(paletteFor(style, "light").nodeHues).toBe(0);
   });
 
   it("i colori del sankey restano ai suoi nodi, che non hanno classe", () => {
