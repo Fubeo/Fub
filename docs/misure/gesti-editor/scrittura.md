@@ -2,7 +2,7 @@
 
 Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la prova di ogni gesto nell'app sul banco, prototipo contro app.
 
-> **Risultato:** dopo le correzioni del 2026-11-28, su 150 gesti 72 sono uguali, 69 diversi, 3 mancano nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 150 gesti 74 sono uguali, 67 diversi, 3 mancano nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
 
 ## Ripasso del 2026-11-28
 
@@ -11,6 +11,7 @@ Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la pro
 - **Prova:** ogni riga è rifatta con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-scrittura.mjs`), che partono dalla stessa nota e leggono testo, cursore, fuoco, pannelli, barre e avvisi prima e dopo il gesto. Il comando è `node bench/gesti/sonda.mjs --pagina=scrittura` dalla cartella `apps/client`. La Base, il foglio e la trasclusione ora si provano: la nota di prova li incorpora, con `base=nota` e `workbook=1`.
 - **Conti:** 70 uguali, 70 diversi, 4 mancano nell'app, 1 non provabile sul banco, 5 fuori dal lavoro (la banda dei suggerimenti, fuori dal foglio della cornice). Il 21/11 erano 75, 66, 5 e 4.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): Invio dentro un link appena scritto non va mai a capo, e «[[» offre «Crea «Nome»» (91, 92, 94, 95). Dopo: 72 uguali, 69 diversi, 3 mancanti.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-menu`): il pannello del link propone anche «Crea» e Invio scrive la prima nota proposta (83, già uguale); i tipi di riquadro sono i cinque del prototipo, in italiano (136); «Scadenza» apre il calendario (134). Dopo: 74 uguali, 67 diversi, 3 mancanti.
 - **Cambiati dal 21/11:** 13 esiti.
   - Ora uguali: Esc seleziona il blocco (149).
   - Ora diversi: Invio alla fine e a metà di un paragrafo (42, 43: si va a capo nello stesso paragrafo, come nella pagina dei blocchi), «[[bib» (91: nessuna proposta e niente «Crea»), la voce «Base» del «/» (25, che ora c'è e crea la Base), i pulsanti della Base, del foglio e della trasclusione (140, 141, 142, che nell'app agiscono davvero).
@@ -171,7 +172,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 131 | Barra: tabella (barra completa) | pulsante tabella | 3421 | solo avviso «Nel prodotto» | tabella di due colonne, dal menu «Altri strumenti» | diverso | - |
 | 132 | Barra: Inserisci (menu dei blocchi) | pulsante Inserisci | 3423-3426 | menu «Cerca un blocco» con i blocchi del «/» | menu «Cerca un blocco» con i blocchi | uguale | stesse sezioni, voci diverse |
 | 133 | Barra: Inserisci, scelta di Titolo 2 | voce del menu | 3425 | titolo 2 | titolo 2 | uguale | - |
-| 134 | Barra del compito: Scadenza | pulsante Scadenza | 3413 | calendario con le scelte rapide per il giorno, domani e la settimana, il mese, Togli la data | inserisce «@» nel compito, nessun calendario | diverso | - |
+| 134 | Barra del compito: Scadenza | pulsante Scadenza | 3413 | calendario con le scelte rapide per il giorno, domani e la settimana, il mese, Togli la data | il calendario `.dp`: il campo che capisce le parole, Oggi, Domani, Fra una settimana, Venerdì, il mese, «Togli la data» e «Aggiungi l'ora»; il giorno scelto scrive `📅 AAAA-MM-GG` in fondo al compito, o al posto di quella che c'è | uguale | dal 2026-11-28 (ramo `fix/editor-gesti-menu`); «Aggiungi l'ora» apre il promemoria sullo stesso giorno, perché la scadenza di Tasks non ha ora (il prototipo mostra solo un avviso) |
 | 135 | Barra del compito: Promemoria | pulsante Promemoria | 3413 | calendario con l'ora | calendario del promemoria | uguale | l'ora non è stata provata nell'app |
 | 136 | Barra del riquadro: tipo | pulsante del tipo | 3414 | cinque tipi con nomi in italiano: Consiglio, Nota, Attenzione, Domanda, Fatto | gli stessi cinque tipi, in italiano e nello stesso ordine; il pulsante e la pastiglia dicono «Nota»; un tipo di Obsidian fuori dai cinque (per esempio `[!bug]`) si legge in italiano («Errore») e resta in cima | uguale | dal 2026-11-28 (ramo `fix/editor-gesti-menu`); il file tiene la parola di Obsidian; le emoji davanti ai nomi non ci sono, il menu dell'app ha icone e non glifi |
 | 137 | Barra del riquadro: Ripiegabile | pulsante Ripiegabile | 3415 | solo avviso che spiega il «+» | scrive «+» nel tipo: il riquadro si ripiega | diverso | - |

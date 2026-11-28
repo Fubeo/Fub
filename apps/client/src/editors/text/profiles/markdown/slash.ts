@@ -689,6 +689,11 @@ export const SYNC_BLOCK_ACTION = "markdown.syncblock";
 /// il promemoria; senza, apre la scelta del giorno e dell'ora.
 export const REMINDER_ACTION = "markdown.reminder";
 
+/// L'azione «Scadenza» del gruppo «Compito» della barra e di «Cambia la
+/// data…» nel menu della scadenza (#134): apre la scelta del giorno, che
+/// scrive `📅 AAAA-MM-GG` sul compito (`due-picker.ts`).
+export const DUE_ACTION = "markdown.due";
+
 /// Gli argomenti dell'azione, se sono un promemoria scritto bene.
 export function reminderParams(params: Readonly<Record<string, unknown>>): ReminderTime | null {
   const date = params["date"];

@@ -72,7 +72,7 @@ import type { EditorChange } from "../../../core/text-operation";
 import { createTextEngine } from "../../engine";
 import { withLineBreaks } from "../../line-breaks";
 import type { CompletionSources } from "./completions";
-import { BASE_ACTION, CANVAS_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type NewBasePort, type SlashMenuSource } from "./slash";
+import { BASE_ACTION, CANVAS_ACTION, DUE_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type NewBasePort, type SlashMenuSource } from "./slash";
 import { promptText } from "../../../../ui/dialogs";
 import { dailyLink } from "./completions";
 import type { SlashMenuHost, SlashTransform } from "../../../core/editor-menu";
@@ -536,14 +536,14 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   /// compito se non lo è; col giorno detto («/promemoria venerdì 9») il
   /// promemoria si scrive subito; senza, si apre la scelta, caricata al primo
   /// uso.
-  const startReminder = (view: EditorView, from: number, to: number, when: ReminderTime | null): boolean => {
-    const at = reminderHere(view, from, to, when);
+  const startReminder = (view: EditorView, from: number, to: number, when: ReminderTime | null, due = false): boolean => {
+    const at = due ? from : reminderHere(view, from, to, when);
     if (at === null) return false;
     if (when) return true;
-    void import("./reminder-picker").then((picker) => {
+    void Promise.all([import("./reminder-picker"), due ? import("./due-picker") : null]).then(([picker, duePicker]) => {
       if (life.closed || !view.dom.isConnected) return;
       const end = view.state.doc.lineAt(Math.min(at, view.state.doc.length)).to;
-      picker.openReminderPicker(view, at, picker.caretAnchor(view, end));
+      (duePicker?.openDuePicker ?? picker.openReminderPicker)(view, at, picker.caretAnchor(view, end));
     }, (error: unknown) => {
       if (!life.closed) notify(errorText(error), "guasto");
     });
@@ -1567,7 +1567,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const editorActions: SurfaceEditorActions = {
     has: (id) =>
       MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id) || id === COMMENT_ACTION || id === BASE_ACTION || id === LINK_EDIT_ACTION ||
-      id === REMINDER_ACTION ||
+      id === REMINDER_ACTION || id === DUE_ACTION ||
       (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) ||
       // La lavagna dal «/» (T47) dove la nota ha le schede vive, che la
       // mostrano.
@@ -1579,7 +1579,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (id === BASE_ACTION) return { enabled: !tableGrid && !creatingBase, active: null };
       if (id === CANVAS_ACTION) return { enabled: !tableGrid && !creatingBase && liveCards !== null, active: null };
       if (id === SYNC_BLOCK_ACTION) return { enabled: !tableGrid && !syncing && opts.syncBlock !== undefined, active: null };
-      if (id === REMINDER_ACTION) return { enabled: !tableGrid, active: null };
+      if (id === REMINDER_ACTION || id === DUE_ACTION) return { enabled: !tableGrid, active: null };
       if (id === "text.undo" || id === "text.redo") {
         const depth = engine.historyDepth();
         return { enabled: (id === "text.undo" ? depth.undo : depth.redo) > 0, active: null };
@@ -1625,13 +1625,13 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
           return true;
         });
       }
-      if (id === REMINDER_ACTION) {
-        // Da un menu, al cursore: senza «/» da togliere.
+      if (id === REMINDER_ACTION || id === DUE_ACTION) {
+        // Da un menu, al cursore, senza «/»; la scadenza solo su un compito.
         if (tableGrid) return false;
         const when = reminderParams(params);
         return engine.runViewCommand((view) => {
           const at = view.state.selection.main.head;
-          return startReminder(view, at, at, when);
+          return startReminder(view, at, at, id === DUE_ACTION ? null : when, id === DUE_ACTION);
         });
       }
       if (id === LINK_EDIT_ACTION) {
