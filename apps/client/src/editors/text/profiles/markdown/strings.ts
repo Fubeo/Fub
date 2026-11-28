@@ -738,6 +738,9 @@ const IT = {
   "canvas.new.fallback": "Lavagna",
   "canvas.new.failed": "La lavagna «{name}» non è stata creata: {reason}. La nota resta com'era.",
   "canvas.new.orphan": "La lavagna «{name}» è creata, ma la nota non si può più scrivere: il file resta accanto alla nota.",
+  "live.slash.done.empty": "«{label}» al posto della riga vuota",
+  "live.slash.done.below": "«{label}» sotto il testo",
+  "live.slash.done.keys": "{done}. Senza menu: {hint}",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -1464,6 +1467,9 @@ const EN: Record<keyof typeof IT, string> = {
   "canvas.new.fallback": "Whiteboard",
   "canvas.new.failed": "The whiteboard “{name}” wasn't created: {reason}. The note is unchanged.",
   "canvas.new.orphan": "The whiteboard “{name}” is created, but the note can no longer be written: the file stays next to the note.",
+  "live.slash.done.empty": "“{label}” in place of the empty line",
+  "live.slash.done.below": "“{label}” below the text",
+  "live.slash.done.keys": "{done}. Without the menu: {hint}",
 };
 
 // Il catalogo nasce alla prima frase, non all'import: chi importa la Live

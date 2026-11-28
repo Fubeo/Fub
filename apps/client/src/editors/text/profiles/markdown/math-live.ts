@@ -17,14 +17,14 @@
 // «Posto» nei tre puntini e il tasto destro (T65) passano una formula da riga
 // a blocco e indietro (`math/place.ts`), e la riaprono nel posto nuovo.
 import { syntaxTree } from "@codemirror/language";
-import { Annotation, type ChangeDesc, type EditorState, type Extension, Facet, Prec, StateField } from "@codemirror/state";
+import { Annotation, type ChangeDesc, type EditorState, type Extension, Facet, Prec, StateField, Transaction } from "@codemirror/state";
 import { EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { errorText } from "../../../../host/errors";
 import { api } from "../../../../host/ipc";
 import { openPopover, type PopoverHandle, textField, type VirtualAnchor } from "../../../../kit";
 import { openLifetime, type Lifetime, type Teardown } from "../../../../ui/lifetime";
 import { notify } from "../../../../ui/notify";
-import { liveReveal, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathHelp, mathSource } from "../../live-reveal";
+import { liveReveal, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathDollar, mathHelp, mathSource } from "../../live-reveal";
 import { lazyPart } from "../../../../ui/lazy-part";
 import { mountMathBlocks } from "./math";
 import type { LeaveReason, MathEditor, MathEditorOptions, MathPreferences, MathStart } from "./math/editor";
@@ -265,15 +265,19 @@ interface InlineSession {
   mark(): void;
 }
 
-function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, formula: LiveFormula, start: MathStart, owner: Lifetime): InlineSession {
+/// `quiet`: la formula nata dal dollaro scritto (`editor.math.dollar`), come
+/// la regola del prototipo: senza tavolozza, e chiusa vuota il dollaro torna
+/// testo, perché chi l'ha scritto voleva forse soltanto un dollaro.
+function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, formula: LiveFormula, start: MathStart, owner: Lifetime, quiet = false): InlineSession {
   const life = openLifetime();
   const dollars = dollarsOf(view.state, formula);
   const marks = "$".repeat(dollars);
   // Dove sta la formula nella nota; `gone` quando è vuota e il testo non c'è
-  // più (`$$` vuoti sarebbero un blocco, non una formula vuota).
+  // più (`$$` vuoti sarebbero un blocco, non una formula vuota). Una formula
+  // nuova (`from === to`) comincia così: non c'è ancora niente nella nota.
   let from = formula.from;
   let to = formula.to;
-  let gone = false;
+  let gone = formula.from === formula.to;
   const anchor: VirtualAnchor = {
     getBoundingClientRect() {
       const a = view.coordsAtPos(from, 1);
@@ -324,7 +328,7 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
     lifetime: life,
   });
   plugin.adopt(editor, life);
-  parts.attachPalette(editor, life);
+  if (!quiet) parts.attachPalette(editor, life);
   const popover = openPopover({
     anchor,
     content: editor.element,
@@ -338,6 +342,11 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
       life.close();
       marked?.classList.remove(EDITING_CLASS);
       marked = null;
+      // Fuori dall'aggiornamento della vista, che può essere quello che chiude.
+      if (quiet && gone) queueMicrotask(() => {
+        if (owner.closed || view.state.readOnly || from > view.state.doc.length) return;
+        view.dispatch({ changes: { from, insert: "$" }, selection: { anchor: from + 1 }, userEvent: "input" });
+      });
     },
   });
   let marked: HTMLElement | null = null;
@@ -633,6 +642,29 @@ class MathPlugin {
     }, () => !this.life.closed);
   }
 
+  /// Una formula in riga nuova in `at`, vuota, col campo a fuoco: «Formula in
+  /// riga» del «/» e il dollaro scritto (`quiet`). Nella nota entra al primo
+  /// TeX scritto.
+  openEmpty(at: number, quiet: boolean): void {
+    this.editing?.close();
+    this.inline = null;
+    this.queued = null;
+    const parts = mathEditing.current();
+    if (!parts) {
+      const queued = { from: at, start: "end" as MathStart };
+      this.queued = queued;
+      mathEditing.run(() => {
+        if (this.queued !== queued) return;
+        this.queued = null;
+        this.openEmpty(queued.from, quiet);
+      }, () => !this.life.closed);
+      return;
+    }
+    const session = editInline(parts, this.view, this, { from: at, to: at, tex: "" }, "end", this.life, quiet);
+    this.inline = session;
+    this.editing = session.popover;
+  }
+
   /// Il TeX nuovo di un blocco aperto: soltanto i byte fra i dollari.
   writeBlock(root: HTMLElement, tex: string): void {
     const view = this.view;
@@ -641,7 +673,16 @@ class MathPlugin {
     if (!range) return;
     const text = tex.trim();
     if (view.state.sliceDoc(range.from, range.to) === text) return;
-    view.dispatch({ changes: { from: range.from, to: range.to, insert: text }, userEvent: "input", annotations: ownEdit.of(true) });
+    // Il blocco vuoto del «/» è `$$\n$$`: il TeX va su una riga sua, e
+    // tornando vuoto la riga se ne va, perché `$$\n\n$$` sono due paragrafi.
+    const { doc } = view.state;
+    const ownLine = range.from > 0 && doc.sliceString(range.from - 1, range.from) === "\n";
+    const closing = ownLine && doc.sliceString(range.to, range.to + 2) === "$$";
+    const lined = ownLine && doc.sliceString(range.to, range.to + 3) === "\n$$";
+    const changes = closing && range.from === range.to
+      ? { from: range.from, insert: `${text}\n` }
+      : lined && !text ? { from: range.from, to: range.to + 1, insert: "" } : { from: range.from, to: range.to, insert: text };
+    view.dispatch({ changes, userEvent: "input", annotations: ownEdit.of(true) });
   }
 
   /// Il cursore esce da un blocco aperto: sopra, sulla riga prima; altrimenti
@@ -732,6 +773,38 @@ export function editFormulaAt(view: EditorView, pos: number): boolean {
   return true;
 }
 
+/// «Formula in riga» del «/» e il dollaro scritto (`quiet`): una formula in
+/// riga vuota nel cursore, col campo a fuoco. Dove la formula non si tocca
+/// (Sorgente, le altre rivelazioni, Vim, sola lettura) non fa niente.
+export function openInlineFormula(view: EditorView, quiet = false): boolean {
+  const plugin = view.plugin(mathPlugin);
+  const { main } = view.state.selection;
+  if (!plugin || !mathTouchable(view.state) || !main.empty || view.state.selection.ranges.length > 1) return false;
+  plugin.openEmpty(main.head, quiet);
+  return true;
+}
+
+/// Il blocco vuoto appena nato dal «/» (`$$`, una riga vuota, `$$`, col
+/// cursore nella riga vuota) si apre col campo del LaTeX a fuoco, come nel
+/// prototipo. La riga vuota se ne va: `$$\n\n$$` sono due paragrafi, mentre
+/// `$$\n$$` è una formula vuota. Dove la formula non si tocca (Sorgente, le
+/// altre rivelazioni, Vim) resta com'è, col cursore dove si scrive il TeX.
+export function openNewMathBlock(view: EditorView): boolean {
+  const plugin = view.plugin(mathPlugin);
+  const { state } = view;
+  if (!plugin || !mathTouchable(state) || !state.selection.main.empty) return false;
+  const line = state.doc.lineAt(state.selection.main.head);
+  if (line.length > 0 || line.number <= 1 || line.number >= state.doc.lines) return false;
+  const open = state.doc.line(line.number - 1);
+  const close = state.doc.line(line.number + 1);
+  if (open.text.trim() !== "$$" || close.text.trim() !== "$$") return false;
+  plugin.entryFocus = true;
+  // Fuori dalla cronologia: un Annulla toglie il blocco col «/formula» che
+  // l'ha fatto, invece di tornare ai due paragrafi `$$` di mezzo.
+  view.dispatch({ changes: { from: open.to, to: line.to }, selection: { anchor: open.from }, scrollIntoView: true, userEvent: "input", annotations: Transaction.addToHistory.of(false) });
+  return true;
+}
+
 /// «Da riga a blocco» e «Da blocco a riga» dal tasto destro. Nella Live la
 /// formula si riapre nel posto nuovo; in Sorgente cambia soltanto il testo.
 export function placeFormulaAt(view: EditorView, pos: number, display: boolean): boolean {
@@ -813,6 +886,22 @@ function hoverPreview(formula: LiveFormula, anchor: Element, owner: Lifetime): {
   return { popover, preview: shown };
 }
 
+/// Il dollaro che apre una formula (`editor.math.dollar`, spento di serie): la
+/// regola del prototipo, un `$` scritto all'inizio della riga o dopo uno
+/// spazio. Mai nel codice, in una formula o nell'HTML, dove il dollaro è
+/// testo.
+const dollarRule = EditorView.inputHandler.of((view, from, to, text) => {
+  const { state } = view;
+  if (text !== "$" || from !== to || !state.facet(mathDollar) || view.compositionStarted) return false;
+  const line = state.doc.lineAt(from);
+  if (from > line.from && !/\s/.test(state.sliceDoc(from - 1, from))) return false;
+  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
+    if (/Code|Math|HTML|Comment/.test(node.name)) return false;
+  }
+  if (state.selection.main.head !== from) return false;
+  return openInlineFormula(view, true);
+});
+
 /// Le formule della Live. `lookup` trova la formula in riga in un punto.
 export function mathPopovers(lookup: FormulaLookup): Extension {
   const enter = (side: -1 | 1) => (view: EditorView): boolean => {
@@ -826,6 +915,7 @@ export function mathPopovers(lookup: FormulaLookup): Extension {
   };
   return [
     formulaLookup.of(lookup),
+    dollarRule,
     typedBlock,
     mathPlugin,
     mathClicks,

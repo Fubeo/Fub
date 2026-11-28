@@ -51,7 +51,7 @@ export const MENUS: PartAnatomy = {
     {
       name: "slash-step",
       states: [S("rest"), S("hover"), S("selected")],
-      hooks: ["slash-step", "slash-step-calendar", "slash-step-cell", "slash-step-chips", "slash-step-empty", "slash-step-field", "slash-step-grid", "slash-step-label", "slash-step-lead", "slash-step-list", "slash-step-row", "is-table", "is-color", "is-gallery", "is-diagram", "is-on", "is-out", "is-today", "is-empty"],
+      hooks: ["slash-step", "slash-step-cell", "slash-step-empty", "slash-step-field", "slash-step-grid", "slash-step-lead", "slash-step-list", "slash-step-row", "is-table", "is-color", "is-gallery", "is-diagram", "is-on", "is-empty"],
     },
     { name: "menu-item-danger", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["danger"] },
   ],

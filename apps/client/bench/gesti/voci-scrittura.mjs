@@ -71,7 +71,10 @@ export const VOCI = [
   slash(19, "compito"),
   slash(20, "elenco puntato"),
   slash(21, "codice", vociDelPannello),
-  slash(22, "formula"),
+  // Il campo del LaTeX sta dentro il testo della nota: «fuoco» dice la nota, e
+  // `leggi` dice se il fuoco è nel campo. L'attesa lascia arrivare il codice
+  // del riquadro, che si carica alla prima formula.
+  { ...slash(22, "formula"), attesa: 1500, leggi: (page) => page.evaluate(() => ({ blocco: Boolean(document.querySelector(".cm-fub-mx-block")), campoAFuoco: document.activeElement?.classList.contains("cm-fub-mx-input") ?? false })) },
   { n: 23, titolo: "«/formula in riga»", partenza: VUOTA, gesto: scrive("/formula in riga"), leggi: vociDelPannello },
   slash(24, "link"),
   { n: 25, titolo: "«/base» (con la Base nel banco)", partenza: { ...VUOTA, query: "base=nota" }, gesto: scrive("/base"), leggi: vociDelPannello },
@@ -91,6 +94,7 @@ export const VOCI = [
   regola(39, "> "),
   regola(40, "1. "),
   { n: 41, titolo: "«$» a inizio riga", partenza: VUOTA, gesto: scrive("$") },
+  { n: "41b", titolo: "«$» a inizio riga, con «Il dollaro apre una formula» acceso", partenza: { ...VUOTA, query: "mathdollar=1" }, gesto: scrive("$x") },
   { n: 42, titolo: "Invio a fine paragrafo, poi «Due»", partenza: nota("Uno§"), gesto: async (p, h) => { await h.tasti("Enter"); await h.scrivi("Due"); } },
   { n: 43, titolo: "Invio a metà paragrafo", partenza: nota("Uno §due"), gesto: (p, h) => h.tasti("Enter") },
   { n: 44, titolo: "Invio in un elenco puntato", partenza: nota("- uno§"), gesto: (p, h) => h.tasti("Enter") },

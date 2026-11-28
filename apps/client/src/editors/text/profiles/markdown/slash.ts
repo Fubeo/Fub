@@ -32,6 +32,8 @@ import { errorText } from "../../../../host/errors";
 import { openLifetime } from "../../../../ui/lifetime";
 import { pageName } from "../../../../rules/mirrored";
 import { liveStrings } from "./strings";
+import { notify } from "../../../../ui/notify";
+import { openInlineFormula, openNewMathBlock } from "./math-live";
 
 /// Ciò che il pannello dice all'editor; il resto glielo aggiunge la superficie.
 export type SlashPanelCore = Pick<SlashPanelEvents, "choose" | "dismiss" | "active">;
@@ -610,12 +612,44 @@ function onNewLineBelow(command: StateCommand): StateCommand {
   };
 }
 
+/// Le voci che, scelte, lo dicono con un avviso, come `apply()` del prototipo
+/// (PLAN-ui/editor.html, «al posto della riga vuota» / «sotto il testo»): i
+/// blocchi di testo, gli elenchi, il riquadro, il ripiegabile e il codice.
+/// Il prototipo non ha i titoli 4–6 né l'elenco numerato: qui li hanno, come
+/// i loro fratelli.
+const TOLD_ACTIONS = new Set([
+  "markdown.paragraph", "markdown.heading.1", "markdown.heading.2", "markdown.heading.3",
+  "markdown.heading.4", "markdown.heading.5", "markdown.heading.6", "markdown.quote",
+  "markdown.list.task", "markdown.list.bullet", "markdown.list.ordered", "markdown.callout",
+  "markdown.details", "markdown.codeblock",
+]);
+
+/// Ciò che l'avviso di una voce scelta nomina: il nome della voce e la sua
+/// scorciatoia Markdown, se ne ha una.
+export interface SlashTold {
+  readonly label: string;
+  readonly hint: string | null;
+}
+
+/// L'avviso dopo una voce: dove è andato il blocco e come si scrive senza
+/// menu. `below`: sotto il testo della riga; altrimenti al posto della riga
+/// vuota.
+function tellSlashDone(told: SlashTold, below: boolean): void {
+  const t = liveStrings.t;
+  const done = t(below ? "live.slash.done.below" : "live.slash.done.empty", { label: told.label });
+  const hint = told.hint?.trim();
+  notify(hint ? t("live.slash.done.keys", { done, hint }) : done);
+}
+
 /// Esegue dal «/» l'azione dell'editor `id`: toglie «/query», applica
 /// l'azione nella stessa transazione e, per le voci eseguite senza il loro
 /// passo, riapre il completamento dove serve — le note dopo `[[` e `![[`, i
 /// modelli nel recinto `mermaid`, il tipo del riquadro, il linguaggio del
 /// codice. `params` sono gli argomenti del passo o del comando rapido;
-/// `below` (⇧↵) mette il blocco sotto anche su una riga vuota.
+/// `below` (⇧↵) mette il blocco sotto anche su una riga vuota. `told`: la voce
+/// scelta, per l'avviso dei blocchi di testo (`TOLD_ACTIONS`). «Formula in
+/// riga» apre una formula vuota col campo a fuoco, e un blocco di formula
+/// appena nato il campo del suo LaTeX.
 export function runSlashAction(
   view: EditorView,
   id: string,
@@ -623,9 +657,14 @@ export function runSlashAction(
   to: number,
   params: Readonly<Record<string, unknown>> = {},
   below = false,
+  told?: SlashTold,
 ): boolean {
   const action = MARKDOWN_ACTIONS.get(id);
   const given = Object.keys(params).length > 0;
+  if (id === "markdown.math" && !given && action) {
+    view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.complete" });
+    return openInlineFormula(view) || (markdownActionState(action, view.state).enabled && action.run(view));
+  }
   const base = action ? (given ? action.withParams?.(params) ?? null : action.run) : null;
   if (!action || !base) {
     view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "input.complete" });
@@ -636,7 +675,12 @@ export function runSlashAction(
   const command = under ? onNewLineBelow(base) : base;
   const ran = removeThenRun(view, from, to, (target) =>
     markdownActionState(action, target.state).enabled && command(target));
+  if (ran && told && TOLD_ACTIONS.has(id)) tellSlashDone(told, under);
   if (!ran || given) return ran;
+  if (id === "markdown.mathblock") {
+    openNewMathBlock(view);
+    return true;
+  }
   if (id === "markdown.callout" || id === "markdown.codeblock") {
     // Il tipo e il linguaggio stanno sulla prima riga del blocco, che comincia
     // dove cominciava la riga del «/», o sulla riga dopo se è nato sotto.

@@ -94,6 +94,12 @@ pub(super) fn editor_settings() -> Vec<SettingSpec> {
                 false,
             ),
             (
+                EDITOR_MATH_DOLLAR,
+                C_EDITOR_MATH_DOLLAR,
+                C_EDITOR_MATH_DOLLAR_DESC,
+                false,
+            ),
+            (
                 EDITOR_FOLD_GUTTER,
                 C_EDITOR_FOLD_GUTTER,
                 C_EDITOR_FOLD_GUTTER_DESC,

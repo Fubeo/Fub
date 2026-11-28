@@ -460,7 +460,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         const command = action && (Object.keys(params).length > 0 ? action.withParams?.(params) : action.run);
         if (command) engine.runCommand(command);
       } else if (entry.action) {
-        runSlashAction(view, entry.id, from, to, params, choice.below);
+        runSlashAction(view, entry.id, from, to, params, choice.below, entry);
       } else if (from < to) {
         view.dispatch({ changes: { from, to }, userEvent: "input.complete" });
       }

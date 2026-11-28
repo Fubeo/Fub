@@ -85,24 +85,6 @@ describe("i passi del «/»", () => {
     expect(done).toHaveLength(1);
   });
 
-  it("la data: domani di serie, le frecce per giorni e settimane", () => {
-    const { opened, done, key } = step("date");
-    expect(opened.dom.querySelector(".slash-step-calendar .is-selected")?.textContent).toBe("30");
-    expect(opened.dom.querySelector(".slash-step-calendar .is-today")?.textContent).toBe("29");
-    key("ArrowDown");
-    key("Enter");
-    expect(done).toEqual([{ params: { date: "2026-11-06" } }]);
-    opened.dom.querySelector<HTMLElement>(".slash-step-chips [data-iso='2026-10-30']")!.click();
-    expect(done[1]).toEqual({ params: { date: "2026-10-30" } });
-  });
-
-  it("il calendario comincia di lunedì", () => {
-    const { opened } = step("date");
-    const first = opened.dom.querySelector<HTMLElement>(".slash-step-calendar [role=option]")!;
-    // Il 1° ottobre 2026 è un giovedì: la settimana comincia lunedì 28 settembre.
-    expect(first.dataset["iso"]).toBe("2026-09-28");
-  });
-
   it("i riquadri: soltanto i tipi che la resa conosce", () => {
     expect(CALLOUTS.map((each) => each.type).sort()).toEqual([...CALLOUT_TYPES].sort());
     const { done, key } = step("callout");
