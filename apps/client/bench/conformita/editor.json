@@ -891,6 +891,44 @@
         }
       }
     },
+    "live.richiamo-icona": {
+      "chiaro-1280": {
+        "prototipo": ".blk[data-t='callout'] .callout-i",
+        "contesto": "documento",
+        "proprieta": {
+          "font-size": "20px",
+          "line-height": "29.16px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".blk[data-t='callout'] .callout-i",
+        "contesto": "documento",
+        "proprieta": {
+          "font-size": "20px",
+          "line-height": "29.16px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".blk[data-t='callout'] .callout-i",
+        "contesto": "documento",
+        "proprieta": {
+          "font-size": "20px",
+          "line-height": "29.16px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".blk[data-t='callout'] .callout-i",
+        "contesto": "documento",
+        "proprieta": {
+          "font-size": "20px",
+          "line-height": "29.16px"
+        },
+        "fub": {}
+      }
+    },
     "live.richiamo-titolo": {
       "chiaro-1280": {
         "prototipo": ".callout-t",
