@@ -353,7 +353,8 @@
   color: var(--doc-gutter-fg);
   font: var(--weight-bold) 11.5px/1 var(--font-ui);
   cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+  /* 0,15 s come `.bub` del prototipo (riga 455): `--duration-fast` è 140 ms. */
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 .cm-fub-comment-bubble {
   position: absolute;
@@ -583,7 +584,8 @@
   border-radius: 10px;
   background: var(--sheet);
   box-shadow: var(--shadow-raise, var(--shadow-1));
-  transition: box-shadow var(--duration-fast) var(--ease);
+  /* 0,15 s come `.icard` del prototipo (riga 606). */
+  transition: box-shadow 0.15s var(--ease);
 }
 .cm-fub-comments-card[data-anchor] {
   cursor: pointer;

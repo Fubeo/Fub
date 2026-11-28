@@ -85,7 +85,7 @@ e torna indietro solo ripassandola: niente tremolii. In un'altra sezione
 un'etichetta in basso a destra dice «in «Sezione»»; per chi non vede, a ogni
 cambio di posto la regione viva dice «Posizione 4 di 14, in «I conti»».
 
-Di lato il blocco segue il puntatore per un terzo, al più 28 px. Una voce
+Di lato il blocco segue il puntatore per 0,3, al più 28 px. Una voce
 d'elenco spostata di 24 px a destra entra nella voce sopra; di 24 px a
 sinistra, in fondo alla sua lista, ne esce. Col puntatore sull'ultimo ottavo
 a destra di un vicino, o fuori dalla colonna a sinistra, 48 px oltre la
@@ -100,8 +100,8 @@ del cursore si raggiungono con Tab, e con Vim acceso restano cliccabili.
 
 **Lo scorrimento al bordo.** Col blocco in mano, a meno di 72 px dal bordo
 alto o basso della nota (al più un terzo della sua altezza) la nota scorre:
-più piano lontano dal bordo, fino a circa 800 px al secondo sul bordo (col
-quadrato della vicinanza), con una partenza morbida di mezzo secondo. Si
+più piano lontano dal bordo, fino a 780 px al secondo sul bordo (col
+quadrato della vicinanza), con una partenza morbida di poco più di 0,4 s. Si
 ferma fuori dalla fascia, a fine nota, al rilascio e quando il blocco esce
 dalla colonna; col moto ridotto resta.
 
@@ -216,12 +216,12 @@ delle righe prima che CodeMirror le riscriva e le anima dal posto vecchio con
 
 - **Prendere e posare.** Preso, il blocco cresce dell'1,5% e l'ombra si forma
   in 240 ms con una molla appena accennata; in mano raggiunge il puntatore in
-  due o tre fotogrammi, si inclina al più di 1° quando corre di lato, e vicino
+  due o tre fotogrammi, si inclina al più di 1,1° quando corre di lato, e vicino
   al posto ne è attratto. Sale soltanto il blocco: la testata della pagina e i
   widget degli altri blocchi restano fermi. I vicini scivolano in 300 ms
   superando l'arrivo di un soffio. Al rilascio il blocco si posa in 340 ms, e
   poi niente: nessun alone. Esc (o il rilascio al suo posto) lo riporta a casa
-  in 300 ms da dove si vede e con la grandezza che ha, anche a metà presa:
+  in 340 ms, con la curva della posa, da dove si vede e con la grandezza che ha, anche a metà presa:
   l'ombra, il posto e le etichette svaniscono e i vicini tornano scivolando;
   una presa nuova o il testo cambiato lo posano subito. Al tocco
   presa e posa danno un colpetto aptico. Le misure si prendono alla presa e
@@ -230,20 +230,25 @@ delle righe prima che CodeMirror le riscriva e le anima dal posto vecchio con
   blocco non ha raggiunto il puntatore (e solo allora ha uno strato suo), e il
   documento cambia al rilascio. Trascinato
   sopra il frontmatter, il blocco si posa subito sotto di lui, che non si
-  trascina.
-- **Scambiare.** Mod+Shift+↑/↓ fa scivolare le righe dal posto vecchio, con
-  lo stesso moto della posa, e dice il posto come il trascinamento
+  trascina. Lasciato su un bersaglio lontano («In fondo a …»), la nota lo
+  porta al centro e il blocco compare lì scendendo di 8 px in 220 ms, senza
+  posa.
+- **Scambiare.** Mod+Shift+↑/↓ fa scivolare le righe dal posto vecchio in
+  260 ms, e dice il posto come il trascinamento
   («Posizione 3 di 5, in «I conti»»). Il
   frontmatter resta sempre il primo blocco: niente gli passa davanti, lui non
   scende, e «Sposta su» non compare sul primo testo che lo segue.
-- **Trasformare.** Il testo cresce o cala sul posto con la scala dei
-  caratteri, il segno nuovo entra con un rimbalzo e i blocchi sotto scivolano.
-  Un gesto che ne interrompe uno ancora in corsa riparte da dov'era.
-- **Nascere e sparire.** Una riga nuova scende di 8 px e appare; una tolta si
-  alza di 4 px e svanisce entro 120 ms mentre le altre salgono.
-- **Ripiegare.** Il contenuto entra uno dopo l'altro, la freccia ruota.
+- **Trasformare.** Il blocco nella specie nuova riappare da un'opacità di 0,4
+  e da una scala di 0,985 in 200 ms, segni compresi, e i blocchi sotto
+  scivolano. Un gesto che ne interrompe uno ancora in corsa riparte da dov'era.
+- **Nascere e sparire.** Una riga nuova sale di 6 px e appare in 200 ms; una
+  tolta si alza di 4 px e svanisce in 120 ms, a passo costante, mentre le altre
+  salgono.
+- **Ripiegare.** Il contenuto entra uno dopo l'altro, la freccia ruota in
+  180 ms.
 - **Colore, colonne, casella.** Il fondo vecchio si ritira, l'etichetta della
-  colonna cresce, la casella fa un rimbalzo.
+  colonna cresce, la casella cliccata pulsa (0,8, poi 1,08, in 260 ms) e la
+  spunta cresce da 0,6 in 180 ms.
 - **La selezione.** Il velo dei blocchi scelti (`--doc-block-selected`) appare
   di blocco in blocco.
 
@@ -252,7 +257,7 @@ e una battuta che non è un gesto (la lettera scritta subito dopo Invio) porta
 subito al loro posto le righe ancora in movimento.
 
 Oltre 60 righe in movimento, le righe si limitano a una dissolvenza. Col moto
-ridotto non si muove niente: chi nasce appare soltanto in dissolvenza, il
+ridotto non si muove niente: chi nasce appare di colpo, il
 posto appare senza scivolare e il blocco in mano si posa senza volo.
 Ogni gesto si dice anche nella regione viva dei blocchi («Posizione 3 di 5, in
 «I conti»» dopo uno spostamento, «Ora è Titolo 2», «Aperto»).

@@ -1156,7 +1156,8 @@
   font: 13px/1.4 var(--font-ui);
   text-align: left;
   cursor: pointer;
-  transition: box-shadow var(--duration-state) var(--ease);
+  /* Come `.card` del prototipo (riga 377): ombra e trasformazione in 0,15 s. */
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
 .cm-fub-note-card-main:hover {
   box-shadow: inset 0 0 0 1px var(--doc-rule), 0 8px 22px -14px rgb(0 0 0 / 30%);

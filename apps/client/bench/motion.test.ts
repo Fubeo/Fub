@@ -189,6 +189,14 @@ describe("la regola 3: la pittura che viene dal prototipo", () => {
     expect(prototypePaint("transizione CSS", grip, "background-color")).toBe(true);
     expect(prototypePaint("transizione CSS", grip, "color")).toBe(true);
   });
+  it("lascia passare la tessera rapida accesa del «/», e non il resto della voce", () => {
+    const tile = "#slash-option-47 > span.kit-tile-icon:nth-child(1)";
+    expect(prototypePaint("transizione CSS", tile, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "box-shadow")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "color")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "width")).toBe(false);
+    expect(prototypePaint("transizione CSS", "#slash-option-47 > span.kit-tile-label", "color")).toBe(false);
+  });
   it("non lascia passare altro: geometria, scritture in linea, altri bersagli", () => {
     expect(prototypePaint("transizione CSS", grip, "width")).toBe(false);
     expect(prototypePaint("scrittura in linea a ogni fotogramma", grip, "color")).toBe(false);
