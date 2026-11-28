@@ -38,7 +38,6 @@ export const PEZZI_FOGLI_STRETTI = [
   {
     id: "foglio.copertina",
     vista: "foglio-testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".cover",
     app: ".pane.focus .cm-fub-page-cover",

@@ -164,7 +164,6 @@ export const PEZZI_CORNICE_PANNELLI = [
   {
     id: "proprieta.elenco",
     vista: "proprieta",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".props",
     app: ".cm-fub-page-props",
@@ -173,7 +172,6 @@ export const PEZZI_CORNICE_PANNELLI = [
   {
     id: "proprieta.chiave",
     vista: "proprieta",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".pk",
     app: ".cm-fub-page-prop-key",
@@ -182,7 +180,6 @@ export const PEZZI_CORNICE_PANNELLI = [
   {
     id: "proprieta.valore",
     vista: "proprieta",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".pv",
     app: ".cm-fub-page-prop-value",
@@ -191,7 +188,6 @@ export const PEZZI_CORNICE_PANNELLI = [
   {
     id: "proprieta.persona",
     vista: "proprieta",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".person",
     app: ".cm-fub-prop-person",
@@ -208,7 +204,6 @@ export const PEZZI_CORNICE_PANNELLI = [
   {
     id: "proprieta.altre",
     vista: "proprieta",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".props .more",
     app: ".cm-fub-page-props-more",

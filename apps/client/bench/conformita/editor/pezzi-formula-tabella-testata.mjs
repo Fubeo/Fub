@@ -348,11 +348,10 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
     proprieta: ["font", "color"],
   },
 
-  // ── la testata (T7) e le proprietà (T8): #421 ────────────────────────────
+  // ── la testata (T7) e le proprietà (T8) ──────────────────────────────────
   {
     id: "testata.copertina",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".cover",
     app: ".cm-fub-page-cover",
@@ -361,7 +360,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.strumenti",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".ptools",
     app: ".cm-fub-page-tools",
@@ -370,7 +368,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.strumento",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".ptools button",
     app: ".cm-fub-page-tool",
@@ -379,7 +376,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.titolo",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".ptitle",
     app: ".cm-fub-page-title",
@@ -388,7 +384,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.dati",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".facts",
     app: ".note-facts",
@@ -397,7 +392,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.dato",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".facts button:not(.tag)",
     app: ".note-fact:not(.note-fact-tags)",
@@ -406,7 +400,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.etichetta",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".facts .tag",
     app: ".note-tag",
