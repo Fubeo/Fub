@@ -15,6 +15,7 @@
 // - «Togli» c'è sempre, come nel prototipo, ma è spento finché la nota non ha
 //   un'icona sua: l'icona del tipo non sta nella nota, e non si toglie da qui.
 import { openPopover, type PopoverHandle } from "../../../../../kit";
+import { composingKey } from "../../../../../kit/ime";
 import { catalogLanguage, resolvedLanguage } from "../../../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { iconEl } from "../../../../../ui/icons";
@@ -212,7 +213,7 @@ export function openIconPicker(
     draw();
   });
   own.listen(input, "keydown", (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    if (event.key !== "Enter" || composingKey(event)) return;
     event.preventDefault();
     if (first) choose(first);
   });

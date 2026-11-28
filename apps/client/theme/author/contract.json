@@ -762,7 +762,6 @@
     "cm-fub-icon-tabs",
     "cm-fub-icon-tablist",
     "cm-fub-icon-tabs-gap",
-    "cm-fub-icon-remove",
     "cm-fub-icon-search",
     "cm-fub-icon-grid",
     "cm-fub-icon-empty",
@@ -3346,7 +3345,6 @@
     "cm-fub-icon-tabs": "cornice",
     "cm-fub-icon-tablist": "cornice",
     "cm-fub-icon-tabs-gap": "cornice",
-    "cm-fub-icon-remove": "cornice",
     "cm-fub-icon-search": "cornice",
     "cm-fub-icon-grid": "cornice",
     "cm-fub-icon-empty": "cornice",
@@ -7286,7 +7284,6 @@
         "cm-fub-icon-tabs",
         "cm-fub-icon-tablist",
         "cm-fub-icon-tabs-gap",
-        "cm-fub-icon-remove",
         "cm-fub-icon-search",
         "cm-fub-icon-grid",
         "cm-fub-icon-empty"
@@ -13734,7 +13731,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2582,
+    "hooks": 2581,
     "state_names": 7,
     "assigned_states": 1244,
     "components": 370,
