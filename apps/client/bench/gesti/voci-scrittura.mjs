@@ -91,6 +91,7 @@ export const VOCI = [
   regola(39, "> "),
   regola(40, "1. "),
   { n: 41, titolo: "«$» a inizio riga", partenza: VUOTA, gesto: scrive("$") },
+  { n: "41b", titolo: "«$» a inizio riga, con «Il dollaro apre una formula» acceso", partenza: { ...VUOTA, query: "mathdollar=1" }, gesto: scrive("$x") },
   { n: 42, titolo: "Invio a fine paragrafo, poi «Due»", partenza: nota("Uno§"), gesto: async (p, h) => { await h.tasti("Enter"); await h.scrivi("Due"); } },
   { n: 43, titolo: "Invio a metà paragrafo", partenza: nota("Uno §due"), gesto: (p, h) => h.tasti("Enter") },
   { n: 44, titolo: "Invio in un elenco puntato", partenza: nota("- uno§"), gesto: (p, h) => h.tasti("Enter") },

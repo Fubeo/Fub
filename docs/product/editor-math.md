@@ -19,6 +19,18 @@ cursore).
 - **Formula con un errore.** Si apre col suo LaTeX a vista, e sotto il campo
   c'è subito che cosa non va (vedi «Gli errori»); si corregge lì.
 
+## Una formula nuova
+
+- **Dal «/».** «Formula» mette un blocco `$$` vuoto, «Formula in riga» una
+  formula vuota nella frase; in tutte e due il campo è già a fuoco e si scrive
+  subito. Un Annulla dopo l'altro tornano al «/formula», senza i passi di
+  mezzo (`openNewMathBlock` e `openInlineFormula` in `math-live.ts`).
+- **Col dollaro.** Con «Il dollaro apre una formula» (`editor.math.dollar`,
+  spenta di partenza) un `$` scritto a inizio riga o dopo uno spazio apre una
+  formula in riga vuota, senza tavolozza; dentro una parola (`US$`) resta un
+  dollaro, e una formula chiusa vuota rimette il `$` nel testo. È spenta di
+  serie perché il dollaro si scrive anche nei prezzi e nelle valute.
+
 ## Il cursore
 
 - Il clic mette il cursore nel punto toccato; l'altezza decide fra numeratore

@@ -222,7 +222,7 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   comandi («Puntato» per «Elenco puntato», «Attività» per «Elenco di
   attività»; solo «Piega» resta più corta di «Ripiegabile»). In un
   vault nuovo: Attività, Titolo, Riquadro, Tabella, Base (con le Basi accese)
-  e Puntato; senza Base, Codice prende il sesto posto. L'uso li riordina: prima i Preferiti,
+  e Scheda (`![[`), come il prototipo; senza Base, Puntato. L'uso li riordina: prima i Preferiti,
   poi i blocchi scelti di recente, poi l'ordine scritto; una voce nascosta
   lascia il posto alla seguente, e stili e comandi del vault non diventano
   tessere (`byUse` in `panels/slash/rank.ts`). A menu appena aperto Invio mette
@@ -231,15 +231,14 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   destra, in grigio, ciò che si scrive per farne a meno (`- [ ]`, `##`), o «›»
   per le voci che aprono un passo. I gruppi sono Testo, Elenchi, Blocchi,
   Codice e formule, Collegamenti e media, Persone e date, Stile, Pagina e Dal
-  vault; i loro titoli restano in cima mentre si scorre. Tab salta al gruppo
-  dopo (le tessere sono una tappa), Maiusc+Tab torna.
+  vault; i loro titoli restano in cima mentre si scorre. Testo apre con Titolo 1-3 e Citazione, Codice e
+  formule con Formula e Formula in riga, i collegamenti col link a una nota
+  (`PINNED_ORDER`). Tab salta al gruppo dopo (le tessere sono una tappa), Maiusc+Tab torna.
 - **In fondo, il disegno** della voce scelta: una miniatura della forma del
   blocco, che cosa fa in una frase, come scriverlo senza menu e gli argomenti
   rapidi («Scrivendo `##` · anche `/h2`»). La stella mette la voce fra i
   Preferiti; «Nascondi dal menu» la toglie dal «/», e resta un comando.
-- **I tasti** non stanno nel pannello: li dice la riga dei suggerimenti della
-  banda di stato (frecce, Invio, Tab per il gruppo dopo, Esc che lascia il
-  testo, Ctrl+/ per tutti i comandi).
+- **I tasti** non stanno nel pannello: li dice la banda di stato.
 - **Trovare.** Scrivendo, l'elenco diventa uno solo, ordinato per
   pertinenza, con la parte trovata in evidenza, e in fondo «Cerca fra tutti i
   comandi». Con due lettere valgono gli inizi di parola, dei nomi in italiano
@@ -251,9 +250,8 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   risultati. I comandi rapidi vanno in cima: «/tab 3x4», «/col 3», «/code
   py», «/h2», «/domani», «/venerdì», «/fra una settimana».
 - **I passi.** Tabella (una griglia fino a 6 × 8), Colore (dieci testi e
-  dieci fondi, col nome), Data (i giorni vicini e il mese), Riquadro (la
-  galleria dei tipi), Link a una nota e Incorpora (le note, poi una sezione),
-  Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
+  dieci fondi, col nome), Riquadro (la galleria dei tipi), Link a una nota e
+  Incorpora (le note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
   nello stesso riquadro, sotto una testata col nome del passo; ⌫ o Esc tornano
   all'elenco. Finché il passo è aperto il «/nome» resta nel testo; Invio
   sceglie la voce accesa del passo e la mette al suo posto. Nella galleria dei diagrammi chi scrive subito il sorgente
@@ -271,7 +269,9 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   cambia le righe scelte, e il disegno in fondo dice il dopo.
 
 Scegliere una voce toglie il «/…» e applica il blocco come una sola modifica:
-un Annulla fa tornare il testo scritto. «e/o», «24/09» e gli indirizzi non lo
+un Annulla fa tornare il testo scritto. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
+vuota. Senza menu: >»); Data scrive «@»; Formula e Formula in riga aprono il
+campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo
 aprono, né dentro codice, link e formule.
 
 Le impostazioni, in Editor: «Menu «/» nel testo» (`editor.slash`) lo spegne;
