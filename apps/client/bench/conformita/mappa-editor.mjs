@@ -526,8 +526,8 @@ export const DA_COPRIRE = [
   },
   {
     id: "diagramma.sorgente-fatto",
-    proprieta: ["padding", "border-radius", "font", "color", "height"],
-    perche: "controllo del 2026-11-28: «Fatto» è alto 17,5 px con testo da 9,75, margini da 4,4 e angoli da 4, rgb(0, 110, 70); il prototipo alto 24 con testo da 12, margini da 9 e angoli da 6, rgb(0, 96, 60)",
+    proprieta: ["padding", "color"],
+    perche: "controllo del 2026-11-28: «Fatto» ha margini da 8 e rgb(0, 110, 70); il prototipo margini da 9 e rgb(0, 96, 60). Altezza, testo e angoli coincidono da «i pulsanti della testata del codice alti 24 px» (39e47fb7f)",
   },
   {
     id: "diagramma.sorgente",
