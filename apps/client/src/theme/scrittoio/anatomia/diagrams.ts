@@ -14,7 +14,7 @@ export const DIAGRAMS: PartAnatomy = {
     {
       name: "diagram-source",
       states: [S("rest"), S("hover"), S("focused")],
-      hooks: ["cm-fub-diagram-live", "cm-fub-diagram-src", "cm-fub-diagram-notice", "cm-fub-diagram-rest", "cm-fub-code-done", "cm-fub-code-header", "cm-fub-code-header-line", "cm-fub-codeblock", "cm-fub-fence-close-line", "cm-editor", "cm-content", "cm-line"],
+      hooks: ["cm-fub-diagram-live", "cm-fub-diagram-src", "cm-fub-diagram-notice", "cm-fub-diagram-rest", "cm-fub-code-done", "cm-fub-code-wrap", "cm-fub-code-header", "cm-fub-code-header-line", "cm-fub-codeblock", "cm-fub-fence-close-line", "cm-editor", "cm-content", "cm-line"],
     },
     // A tutta finestra: la lightbox sul fondo dello stile.
     { name: "diagram-full", layer: "cornice", layers: { "zoom-content": "contenuto", "lightbox-body": "contenuto" }, states: REST, hooks: ["lightbox", "lightbox-diagram", "lightbox-diagram-hint", "lightbox-header", "lightbox-body", "lightbox-close", "zoom-content", "modale"] },
