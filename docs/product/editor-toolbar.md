@@ -47,6 +47,16 @@ su un velo d'accento, e quando la riga non basta scendono in «…» prima i
 fissi, annulla e ripeti compresi; la scena `mobile-tocco-02-cursore` del
 banco lo fotografa.
 
+Conta anche la larghezza del foglio, non solo quella della finestra: due
+fogli affiancati sono stretti anche in una finestra larga. Sotto i 620 px il
+testo tiene 60 px a sinistra, per la maniglia dei blocchi, e 24 a destra, e
+la copertina segue; da 540 «Inserisci» resta il suo «+», col nome nel
+suggerimento; da 400 la barra toglie annulla e ripeti (restano dalla tastiera),
+da 340 anche gli elenchi (restano nel «/» e in «Inserisci»):
+questi due gruppi non scendono in «…». La sbirciata, sotto i 620 px, lascia
+a vista solo una striscia di 40 px della nota. Al telefono valgono le regole
+sue.
+
 ## Le forme della barra
 
 L'impostazione `editor.toolbar` sceglie la forma: `compatta` (di serie),

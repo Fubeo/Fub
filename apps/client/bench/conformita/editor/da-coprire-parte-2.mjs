@@ -226,31 +226,13 @@ export const DA_COPRIRE_PARTE_2 = [
   },
   // ── fogli stretti: le differenze misurate ───────────────────────────────
   {
-    id: "foglio.pagina",
-    proprieta: ["padding-left","padding-right"],
-    perche: `${C}: i margini della pagina nel foglio stretto: il prototipo tiene 60 e 24 px (\`cornice-embed.css\`), l'app li stringe a 104/96 a 620, 40/20 a 540 e 18 sotto. Prototipo → app: padding-left: 60px → 104px (620); 60px → 40px (540); 60px → 18px (400, 340); padding-right: 24px → 96px (620); 24px → 20px (540); 24px → 18px (400, 340)`,
-  },
-  {
     id: "foglio.inserisci",
-    proprieta: ["width","padding-left","padding-right"],
+    proprieta: ["width"],
     perche: `${C}: «Inserisci» nel foglio stretto: il prototipo lo riduce all'icona, l'app tiene la parola. Prototipo → app: width: 85.35px → 83.64px (620); 28px → 83.64px (540, 400, 340); padding-left: 6px → 8px (540, 400, 340); padding-right: 6px → 10px (540, 400, 340)`,
   },
   {
     id: "foglio.copertina",
     proprieta: ["margin-left", "margin-right"],
     perche: `${C}: la copertina segue i margini della pagina, dai due lati (misurata con \`--attese\`, il pezzo aspetta #421). Prototipo → app: margin-left: -60px → -104px (620); -60px → -40px (540); -60px → -18px (400, 340); margin-right: -24px → -96px (620); -24px → -20px (540); -24px → -18px (400, 340)`,
-  },
-  // ── fogli stretti: ciò che non si legge come stile ──────────────────────
-  {
-    id: "foglio.gruppi-barra",
-    prototipo: ".fbar > .fg",
-    app: ".pane.focus .format-bar > .format-bar-group",
-    perche: `${C}: nel foglio stretto il prototipo toglie il primo gruppo (annulla e ripeti) a 400 px e sotto, e il quarto a 340 e sotto (\`cornice-embed.css\`), senza un menu «Altro»; l'app tiene sempre annulla e ripeti e toglie i gruppi da destra: a 340 restano annulla e ripeti, lo stile del blocco, «Altro» e «Inserisci». Un gruppo nascosto non ha stili da leggere: si confronta guardando quali restano`,
-  },
-  {
-    id: "foglio.sbirciata",
-    prototipo: ".peek",
-    app: ".note-peek",
-    perche: `${C}: nel foglio sotto i 620 px la sbirciata del prototipo prende tutto il foglio meno 40 px; l'app ha \`.note-peek\`, ma nessuna scena del banco la apre`,
   },
 ];

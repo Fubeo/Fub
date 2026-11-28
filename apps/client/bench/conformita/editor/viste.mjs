@@ -397,6 +397,35 @@ export const VISTE = {
     },
     app: { scena: "esporta-pdf-diagrammi" },
   },
+  /// La sezione Diagrammi con uno stile dato a un diagramma solo: «Togli lo
+  /// stile dato a 1» nella nota della sezione. Dai due lati lo stile lo dà il
+  /// clic sul diagramma nella pagina (T76), «Acquerello» nel suo menu; poi si
+  /// apre la sezione.
+  "esporta-pdf-diagramma-proprio": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        const diagramma = page.locator('#win .px-slot .px-it[data-t="diagram"]').first();
+        await diagramma.scrollIntoViewIfNeeded();
+        await diagramma.click();
+        await page.locator('#win .m-i[role="menuitemcheckbox"]', { hasText: "Acquerello" }).click();
+        await page.click('#win .px-sec[data-sec="diagrammi"] .px-sh');
+        await page.waitForSelector('#win .px-sec[data-sec="diagrammi"] .px-link.in');
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "esporta-pdf-blocco-diagramma",
+      prepara: async (page) => {
+        await page.locator("#context-menu [role^=menuitem]", { hasText: "Acquerello" }).click();
+        await page.click('.export-section[data-section="diagrammi"] .export-section-head');
+        await page.waitForSelector("#export-dg-clear-own");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
   // I valori di cella nel testo (T53): nel prototipo il paragrafo `p-conti`
   // del documento d'apertura («Finora abbiamo speso … su … previsti»), nel
   // banco lo stesso paragrafo sulla cartella del banco.

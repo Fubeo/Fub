@@ -15,7 +15,16 @@ export const PEZZI_ESPORTA_PAGINE = [
     vista: "esporta-pdf",
     prototipo: ".px-slot .ph1",
     app: ".export-slot .print-page > h1",
-    proprieta: ["font", "color", "margin", "letter-spacing"],
+    proprieta: ["font", "color", "margin-top", "margin-left", "margin-right", "letter-spacing"],
+  },
+  // Lo spazio sotto il titolo: il prototipo lo dà al blocco (`.pt-h1`),
+  // l'app al titolo.
+  {
+    id: "esporta.pagina-titolo-spazio",
+    vista: "esporta-pdf",
+    prototipo: ".px-slot .px-it.pt-h1",
+    app: ".export-slot .print-page > h1",
+    proprieta: ["margin-bottom"],
   },
   {
     id: "esporta.pagina-titolo2",
