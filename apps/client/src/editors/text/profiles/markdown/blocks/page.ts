@@ -10,7 +10,6 @@ import { isolateHistory, redo, undo } from "@codemirror/commands";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { propertiesDisplay } from "../../../properties-display";
 import {
-  addProperty,
   frontmatterOpen,
   headerShowsProperties,
   lastEntry,
@@ -35,6 +34,7 @@ import { liveStrings } from "../strings";
 import { typedChanges } from "../page/note-type";
 import type { NoteType } from "../../../../../state/note-types";
 import { errorText } from "../../../../../host/errors";
+import { offerUndo, undoOffers } from "../undo-offer";
 
 export { PAGE_FONTS, pageClassesWith, type PageData, type PageFont } from "../page/header";
 
@@ -117,6 +117,59 @@ function writePropertyChecked(view: EditorView, key: string, value: PropertyWrit
   if (!change || view.state.sliceDoc(change.from, change.to) === change.insert) return "written";
   view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
   return "written";
+}
+
+/// «Togli dalla nota» (testata #21): toglie la voce come
+/// `writePropertyChecked` con `null`, e l'avviso «Tolta «chiave».» ha
+/// «Annulla», che la rimette al suo posto (`undo-offer.ts`), come nel
+/// prototipo (2814).
+function removePropertyInNote(view: EditorView, key: string, expected: string | null): WriteOutcome {
+  if (view.state.readOnly) return "refused";
+  const block = propertyBlock(view.state);
+  if (!block || block.unreadable) return "refused";
+  const entry = lastEntry(block.entries, key);
+  if (entryStamp(entry) !== expected) return "conflict";
+  if (!entry) return "written";
+  if (!entry.simple) {
+    openPropertyAt(view, entry.from);
+    return "refused";
+  }
+  const change = setProperty(view.state, key, null);
+  if (!change) return "written";
+  const text = view.state.sliceDoc(change.from, change.to);
+  view.dispatch({
+    changes: change,
+    effects: offerUndo.of({
+      message: liveStrings.t("page.properties.removed", { key }),
+      hint: liveStrings.t("page.properties.removed.undo", { key }),
+      at: change.from,
+      text,
+      restore: (target, at) => restoreEntry(target, key, text, at),
+    }),
+    annotations: isolateHistory.of("full"),
+    userEvent: "input",
+  });
+  return "written";
+}
+
+/// «Annulla» di «Togli dalla nota» quando la nota è cambiata dopo: la voce
+/// torna dov'era se quel punto è ancora l'inizio di una riga del frontmatter,
+/// se no in fondo al frontmatter (o in un frontmatter nuovo). Una chiave
+/// scritta di nuovo nel frattempo non si raddoppia: vince quella nuova.
+function restoreEntry(view: EditorView, key: string, text: string, at: number): boolean {
+  const state = view.state;
+  const block = propertyBlock(state);
+  if (block && (block.unreadable || lastEntry(block.entries, key))) return true;
+  const line = text.endsWith("\n") ? text : `${text}\n`;
+  if (!block) {
+    const start = state.doc.sliceString(0, 1) === "﻿" ? 1 : 0;
+    view.dispatch({ changes: { from: start, insert: withLineBreaks(state, `---\n${line}---\n`) }, userEvent: "input.restore" });
+    return true;
+  }
+  const closing = state.doc.line(block.closing).from;
+  const inside = at > state.doc.lineAt(block.from).to && at <= closing && state.doc.lineAt(at).from === at;
+  view.dispatch({ changes: { from: inside ? at : closing, insert: withLineBreaks(state, line) }, userEvent: "input.restore" });
+  return true;
 }
 
 /// Rinomina la chiave nella nota, valore e posto restano: `null` se è
@@ -240,6 +293,7 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
     mountImage: options.mountImage,
     writeProperty: (key, value) => writeProperty(view, key, value),
     writePropertyChecked: (key, value, expected) => writePropertyChecked(view, key, value, expected),
+    removeProperty: (key, expected) => removePropertyInNote(view, key, expected),
     currentProperty: (key) => {
       const block = propertyBlock(view.state);
       return block ? lastEntry(block.entries, key) : undefined;
@@ -279,9 +333,6 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
       view.focus();
     } : undefined,
     openProperty: (at) => void openPropertyAt(view, at),
-    addProperty: () => {
-      if (addProperty({ state: view.state, dispatch: (transaction) => view.dispatch(transaction) })) view.focus();
-    },
     addDescription: () => addPropertyKey(view, "description"),
     toBody: () => toBody(view),
     focusText: () => view.focus(),
@@ -644,4 +695,4 @@ const theme = EditorView.baseTheme({
   ".cm-fub-page-actions": { display: "flex", gap: "0.5em", justifyContent: "flex-end" },
 });
 
-export const pageHeaderExtension: Extension = [pageMore, pageHeader, titleFold, Prec.high(foldGuard), headerShowsProperties.of(true), toHeader, foldKeys, theme];
+export const pageHeaderExtension: Extension = [undoOffers, pageMore, pageHeader, titleFold, Prec.high(foldGuard), headerShowsProperties.of(true), toHeader, foldKeys, theme];

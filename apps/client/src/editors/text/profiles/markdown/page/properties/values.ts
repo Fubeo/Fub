@@ -52,6 +52,9 @@ export interface PropertyRowHost {
   /// suo, se vale ancora `expected` (`entryStamp`): se no non scrive e dice
   /// `conflict`.
   write(key: string, value: PropertyWrite | null, expected: string | null): WriteOutcome;
+  /// «Togli dalla nota»: come `write(key, null, expected)`, con l'avviso
+  /// «Tolta» e il suo «Annulla». Senza, il menu toglie con `write`.
+  remove?(key: string, expected: string | null): WriteOutcome;
   /// La voce di `key` adesso, nel testo.
   current(key: string): PropertyEntry | undefined;
   /// Rinomina la chiave nella nota: `null` se è andata, se no il perché no.

@@ -61,6 +61,12 @@ da `scrollLiveToEnd` in `bench/scene/gesti-scrittura.mjs`: la finestra si allung
 nota è disegnata tutta e misurata, poi torna com'era e si scorre in fondo; la
 scena fallisce se in fondo restano vuoti stimati (`.cm-gap`).
 
+Nella nota delle schede vive (`live=schede-vive&workbook=1`) la cartella del
+banco scrive davvero le celle (`bench/fake-ipc-celle.ts`): una patch entra nel
+giornale della sessione, le finestre la mostrano, e il salvataggio la innesta
+nei byte, così la cartella riaperta tiene il valore. Non ricalcola le formule.
+Le altre scene della cartella rispondono ancora coi commit registrati.
+
 Lo strato d'avvio ha quattro scene: `avvio-attesa` (il marchio e la riga del
 vault che si apre), `avvio-lento` («Ci vuole più del solito.», a 10 s),
 `avvio-guasto` (il motivo, col fuoco su Riprova) e `avvio-telefono` (l'attesa
@@ -184,14 +190,24 @@ un'eccezione non copre più niente. Le eccezioni (`eccezioni-<prototipo>.json`)
 hanno pezzo, proprietà, motivo e il riferimento alla voce di DECISIONS o del
 piano che le giustifica. `DA_COPRIRE` nella mappa elenca invece ciò che va
 ancora corretto: un pezzo intero non si confronta; una proprietà di un pezzo
-coperto si confronta, e diventa rossa quando coincide, perché la si tolga. Una
-voce con `escluso` (la ragione: per l'editor «fuori dal foglio della cornice»,
+coperto si confronta, e diventa rossa quando coincide, perché la si tolga
+(`stati` restringe la voce a una differenza che c'è solo in alcuni stati, per
+esempio solo di giorno). Una voce con `escluso` (la ragione: per l'editor «fuori dal foglio della cornice»,
 sulla cornice della finestra, la banda di stato e l'ispettore) vale come le
 altre, ma è fuori dal lavoro che corregge queste: la riga di riepilogo conta a
 parte le differenze da coprire e quelle escluse, coi pezzi interi di ognuna,
 e una riga `esclusi:` dice per ogni ragione quante voci e quante differenze;
 il referto le scrive in `esclusi`. Un task grafico aggiunge i suoi pezzi alla mappa, rigenera l'estrazione e passa il
 controllo; il referto intero va in `bench/.output/conformita/`.
+
+Uno stato può montare i due lati prima della vista: `prototipo.monta` e
+`app.monta` in `STATI`. Gli stati `chiaro-foglio-N` e `scuro-foglio-N`
+dell'editor (620, 540, 400 e 340 px) mettono il prototipo dentro un foglio
+come quello della cornice, con la copia delle regole del simulatore
+(`editor/cornice-embed.css`), e stringono a N px il foglio a fuoco
+dell'app. Il gesto di un pezzo può essere un elenco di selettori, percorsi
+in ordine: serve a un pulsante che compare solo col puntatore sopra un
+altro elemento.
 
 Un pezzo con `attende: "#<PR>"` ha i valori attesi già estratti, ma la verifica
 non lo legge finché quella PR non è in `main`: il suo selettore, e a volte la

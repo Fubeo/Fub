@@ -48,7 +48,9 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     } }]),
     { id: "remove", label: liveStrings.t("page.properties.remove"), icon: "trash", role: "menuitem", danger: true, run: () => {
       close();
-      host.write(entry.key, null, entryStamp(host.current(entry.key)));
+      const expected = entryStamp(host.current(entry.key));
+      if (host.remove) host.remove(entry.key, expected);
+      else host.write(entry.key, null, expected);
     } },
   ];
   const types = (): MenuItem[] => [

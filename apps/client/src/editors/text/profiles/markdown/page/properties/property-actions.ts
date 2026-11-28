@@ -4,3 +4,4 @@
 // nota. Un modulo solo, e quindi un chunk solo.
 export { openEditor, toggleCheckbox } from "./editors";
 export { openPropertyMenu } from "./menu";
+export { openAddPropertyMenu } from "./add-menu";

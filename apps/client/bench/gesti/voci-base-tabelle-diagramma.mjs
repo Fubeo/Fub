@@ -206,6 +206,8 @@ export const VOCI = [
   // Il valore scritto resta? Si torna sulla cella e si legge il campo di F2.
   { n: "103-rilettura", titolo: "Scrivere 1000, Invio, tornare su e F2", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowDown", "ArrowRight", "1000", "Enter")(p, h); await p.waitForTimeout(1000); await h.tasti("ArrowUp"); await h.tasti("F2"); }, leggi: ilFoglio },
   { n: "107-rilettura", titolo: "Canc su una cella dei dati, poi F2", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowDown", "ArrowRight", "Delete")(p, h); await p.waitForTimeout(1000); await h.tasti("F2"); }, leggi: ilFoglio },
+  // Il valore scritto resta anche uscendo dalla scheda: la resa si rilegge.
+  { n: "103-uscita", titolo: "Scrivere 1000, Invio, poi uscire dalla scheda", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowDown", "ArrowRight", "1000", "Enter")(p, h); await p.waitForTimeout(1000); await h.tasti("Escape"); await h.tasti("Escape"); await p.waitForTimeout(1500); }, leggi: ilFoglio },
   { n: 104, titolo: "Tab nel foglio", partenza: SCHEDE, gesto: nelFoglio("Tab"), leggi: ilFoglio },
   { n: 105, titolo: "Maiusc Tab nel foglio", partenza: SCHEDE, gesto: async (p, h) => { await nelFoglio("ArrowRight")(p, h); await h.tasti("Shift+Tab"); }, leggi: ilFoglio },
   { n: 106, titolo: "Esc in modifica nel foglio", partenza: SCHEDE, gesto: nelFoglio("9", "Escape"), leggi: ilFoglio },
