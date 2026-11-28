@@ -303,6 +303,7 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
     setPropertyType: options.setPropertyType,
     addPropertyOption: options.addPropertyOption,
     searchPeople: options.searchPeople,
+    peopleFolder: options.peopleFolder,
     relations: options.relations,
     listTypes: options.listTypes,
     chooseType: (type) => chooseTypeInNote(view, type),

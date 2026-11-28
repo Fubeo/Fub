@@ -988,6 +988,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       const people = opts.completions.people;
       return people && people.folder() !== "" ? people.search(text) : opts.completions.searchNotes(text);
     },
+    peopleFolder: () => opts.completions.people?.folder() ?? "",
     relations: relationPort,
   };
   const blocksOptions: BlocksOptions = {
