@@ -91,6 +91,7 @@ import {
   UNCOVERED,
   family,
   foreignProperties,
+  prototypePaint,
   EXIT_LIMIT_MS,
   BROWSER_ARGS,
   jumps,
@@ -816,6 +817,7 @@ function foreign(seen) {
   const found = new Map();
   const note = (origin, target, pseudo, names) => {
     for (const property of foreignProperties(names)) {
+      if (prototypePaint(origin, `${target}${pseudo}`, property)) continue;
       const key = `${origin}\n${target}${pseudo}\n${property}`;
       if (!found.has(key)) found.set(key, { origin, target: `${target}${pseudo}`, property, family: family(property) });
     }

@@ -172,7 +172,7 @@ pezzi copre la mappa, quante differenze restano e quanto si vedono.
 
 | Data | Prototipo | Commit | Pagina |
 |---|---|---|---|
-| 2026-11-21 | `PLAN-ui/editor.html` (`piano/editor-completo`) | `25299965f` | [La conformità dell'editor al prototipo](2026-11-21-conformita-editor.md) |
+| 2026-11-21 | `PLAN-ui/editor.html` (`piano/editor-completo`) | `25299965f` | [La conformità dell'editor al prototipo](2026-11-21-conformita-editor.md), con [le differenze area per area](2026-11-21-conformita-editor-aree.md) |
 
 ## I gesti dell'editor
 
