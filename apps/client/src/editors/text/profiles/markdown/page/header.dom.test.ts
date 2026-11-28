@@ -113,6 +113,20 @@ describe("la testata in Scrittura", () => {
     expect(toggle(header(view))?.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("dopo «Altre N» il fuoco resta sul pulsante, anche quando la testata si rifà", () => {
+    const view = mount(NOTE);
+    toggle(header(view))!.focus();
+    toggle(header(view))!.click();
+    expect(document.activeElement).toBe(toggle(header(view)));
+    expect(toggle(header(view))?.textContent).toBe("Meno proprietà");
+    const at = view.state.doc.toString().indexOf("Biblioteca");
+    view.dispatch({ changes: { from: at, to: at + "Biblioteca".length, insert: "Archivio" } });
+    expect(document.activeElement).toBe(toggle(header(view)));
+    toggle(header(view))!.click();
+    expect(document.activeElement).toBe(toggle(header(view)));
+    expect(toggle(header(view))?.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("in `hidden` le proprietà stanno tutte dietro «Altre N»", () => {
     const view = mount(NOTE, "hidden");
     expect(rows(header(view))).toEqual([]);
