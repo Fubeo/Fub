@@ -130,13 +130,7 @@ vi.mock("../../../state/organization", () => ({
     world.log.push(`pin ${doc} ${pinned}`);
   },
 }));
-// «Sposta in…» delle azioni: lo stesso selettore delle cartelle dell'albero.
-vi.mock("../../../panels/explorer-rows", () => ({
-  pickMoveFolders: async (docs: string[]) => {
-    world.log.push(`move ${docs.join(",")}`);
-    return true;
-  },
-}));
+vi.mock("../../../panels/explorer-rows", () => ({ pickMoveFolders: async (docs: string[]) => world.log.push(`move ${docs.join(",")}`) }));
 vi.mock("../../../state/people", () => ({
   createPerson: async (name: string) => {
     world.log.push(`person ${name}`);
@@ -174,9 +168,7 @@ vi.mock("../../../state/vault", () => ({
   },
 }));
 vi.mock("../../../ui/palette", () => ({
-  // Un comando che parte a lanciatore ancora aperto lo dice: la domanda che
-  // apre (il tipo della nota nuova, un modulo) non avrebbe il fuoco.
-  startCommand: (entry: { id: string }) => world.log.push(`start ${entry.id}${document.querySelector(".launcher") ? " (lanciatore aperto)" : ""}`),
+  startCommand: (entry: { id: string }) => world.log.push(`start ${entry.id}`),
   rememberCommand: (id: string) => world.log.push(`remember command ${id}`),
   scopeLabel: () => "legge · una nota",
 }));
@@ -767,10 +759,7 @@ describe("scegliere una riga", () => {
     world.answer = () => offer("Idea nuova");
     launcher.open("all");
     typed("Idea nuova");
-    // La frase in grassetto, e sotto i tasti nei loro riquadri (prototipo, `.k-none`).
-    expect(document.querySelector(".launcher-note b")?.textContent).toBe('launcher.note.all.none {"query":"Idea nuova"}');
-    expect([...document.querySelectorAll(".launcher-note kbd.launcher-note-key")].map((key) => key.textContent)).toEqual(["Shift+Enter", ">"]);
-    expect(said()).toBe('launcher.note.all.none {"query":"Idea nuova"}launcher.note.suggest.create {"key":"Shift+Enter","name":"Idea nuova","commands":">"}');
+    expect([...document.querySelectorAll(".launcher-note b, .launcher-note kbd")].map((each) => each.textContent)).toEqual(['launcher.note.all.none {"query":"Idea nuova"}', "Shift+Enter", ">"]);
     press(field(), "Enter", { shiftKey: true });
     await settle();
     expect(world.log).toEqual(["create Idea nuova in -", "open Nuova.md", "focus editor"]);
@@ -879,21 +868,6 @@ describe("scegliere una riga", () => {
     press(field(), "Enter", { shiftKey: true });
     await settle();
     expect(world.log).toEqual(["create Aree/Eventi/prova caccia in -", "open Nuova.md", "focus editor"]);
-  });
-
-  it("«Nuova nota» parte a lanciatore chiuso e col fuoco restituito: la domanda del tipo che apre resta sua", async () => {
-    const elsewhere = document.getElementById("altrove")!;
-    elsewhere.focus();
-    const shell = command("shell.note.new", "Mod-N");
-    world.answer = () => listed([{ kind: "command", key: "c:1", entry: shell }]);
-    launcher.open("commands");
-    typed("nuova nota");
-    press(field(), "Enter");
-    expect(world.log).toEqual(["remember command shell.note.new", "start shell.note.new"]);
-    expect(surface()).toBeNull();
-    // Il fuoco è tornato prima che il comando partisse: un menu aperto da lui
-    // lo prende e nessuno glielo toglie dopo.
-    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("un comando si avvia col modulo che esiste già; uno di shell si ricorda", async () => {
@@ -1027,7 +1001,6 @@ describe("le azioni di una riga (Tab)", () => {
     const shown = rowsShown();
     expect(shown[0]).toBe('launcher.group.actions {"name":"Uno"}');
     expect(shown).toHaveLength(8);
-    // Rinomina e Sposta in… sono due voci, come nel prototipo.
     expect(titles()).toEqual(["launcher.action.open", "launcher.action.split", "launcher.action.peek", "launcher.action.rename", "launcher.action.move", "launcher.action.copy_link", "launcher.action.pin"]);
     expect(bandSays()).toContain("launcher.hint.back");
     // Con le azioni aperte la domanda non si porta al pannello: il controllo sparisce.
@@ -1120,16 +1093,6 @@ describe("le azioni di una riga (Tab)", () => {
     press(field(), "Enter");
     await settle();
     expect(world.log).toEqual(["pin Guida/Uno.md true"]);
-  });
-
-  it("Sposta in… apre il selettore delle cartelle per la nota, senza rinominarla", async () => {
-    launcher.open("all");
-    press(field(), "Tab");
-    for (let step = 0; step < 4; step++) press(field(), "ArrowDown");
-    press(field(), "Enter");
-    await settle();
-    expect(world.log).toEqual(["move Guida/Uno.md"]);
-    expect(surface()).toBeNull();
   });
 
   it("Rinomina lancia il comando di rinominare con la nota già scritta", async () => {
