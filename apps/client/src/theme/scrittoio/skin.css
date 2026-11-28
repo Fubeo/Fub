@@ -6463,7 +6463,7 @@ kbd,
   font-size: 12px;
 }
 /* La copertina: il colore scritto in `cover:`, o la striscia del prototipo
-   (`.card-img`, riga 379), dal giallo della copertina al suo verde. Fub non ha
+   (`.card-img`, riga 383), dal giallo della copertina al suo verde. Fub non ha
    i `--cover-c` e `--cover-a` del prototipo: prende le tinte gialla e verde
    della pagina, le stesse della copertina della testata. Dentro, la sagoma
    di una pagina con le due righe di testo del prototipo. */

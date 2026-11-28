@@ -84,7 +84,8 @@ prese dall'indice e dalle proprietà
 della nota (`icon:`, `description:`, la prima fra `date:`, `updated:`,
 `modified:` e `created:`, `cover:`). Il titolo è l'alias, se c'è, altrimenti il
 nome della nota. La copertina mostra il colore scritto in `cover:` (`#cfe7d6`,
-`rgb(…)`, `oklch(…)`), e per ogni altro valore la striscia del tema.
+`rgb(…)`, `oklch(…)`), e per ogni altro valore la striscia del tema: dal giallo
+al verde della pagina, con la sagoma di un foglio.
 
 - Il file resta il wikilink; col cursore dentro il paragrafo torna il link.
 - Il clic segue `editor.link-click`, Alt col clic sbircia; Ctrl/Cmd col clic
