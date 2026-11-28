@@ -49,8 +49,50 @@ async function open(display: boolean) {
       await settle();
     }
   };
-  return { type, tex: () => written[written.length - 1] ?? "", left };
+  /// Un tasto che le regole prendono (Tab, Maiusc Tab).
+  const press = async (key: string, init: KeyboardEventInit = {}) => {
+    field.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+    await settle();
+  };
+  /// Un testo che arriva senza tasto: AltGr, un tasto morto, la tastiera a
+  /// schermo. Il navigatore lo annuncia con `beforeinput` e, se nessuno lo
+  /// ferma, lo scrive nel campo.
+  const insert = async (text: string) => {
+    const event = new InputEvent("beforeinput", { data: text, inputType: "insertText", bubbles: true, cancelable: true });
+    field.dispatchEvent(event);
+    await settle();
+    return event.defaultPrevented;
+  };
+  return { type, press, insert, tex: () => written[written.length - 1] ?? "", left };
 }
+
+describe("i segni che arrivano come testo e Maiusc Tab", () => {
+  it("«α» arrivato senza tasto entra come \\alpha, e la formula continua dopo (F14)", async () => {
+    const formula = await open(false);
+    await formula.type("x+");
+    expect(await formula.insert("α")).toBe(true);
+    await formula.type("2");
+    expect(formula.tex()).toBe("x+\\alpha 2");
+  });
+
+  it("un segno di AltGr, che il tasto non scrive, entra lo stesso", async () => {
+    const formula = await open(false);
+    await formula.press("@", { altKey: true });
+    await formula.insert("@");
+    expect(formula.tex()).toBe("@");
+  });
+
+  it("Maiusc Tab dal denominatore torna al numeratore scritto, e ciò che segue va lì (F23)", async () => {
+    const formula = await open(false);
+    await formula.type("+\\fr");
+    await formula.press("Tab");
+    await formula.type("1");
+    await formula.press("Tab");
+    await formula.press("Tab", { shiftKey: true });
+    await formula.type("3");
+    expect(formula.tex()).toBe("+\\frac{13}{}");
+  });
+});
 
 describe("il LaTeX scritto a mano nella formula che si tocca", () => {
   it("un comando per nome dentro uno spazio vuoto resta lì, e le graffe scritte chiudono i pezzi", async () => {
