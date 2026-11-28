@@ -7113,6 +7113,12 @@ kbd,
 .cm-editor .cm-fub-block-add,
 .cm-editor .cm-fub-block-grip {
   color: var(--doc-gutter-fg);
+  transition: opacity 0.12s;
+}
+/* Solo la maniglia sfuma fondo e colore (`.gutter .grip`, prototipo
+   854-855): il «+» del prototipo (`.gutter button`, 463-464) cambia a
+   scatto, e compare con la dissolvenza del margine. */
+.cm-editor .cm-fub-block-grip {
   transition: opacity 0.12s, background 0.12s, color 0.12s;
 }
 .cm-editor:not(.cm-fub-blocks-touch) .cm-fub-block-handles:not([data-active="true"]):not(:focus-within) .cm-fub-block-add,
@@ -25009,7 +25015,6 @@ h6.ui-heading {
 .slash-panel .slash-tile .kit-tile-icon {
   color: var(--text);
   font: var(--weight-regular) 11px/1.2 var(--font-ui);
-  transition: background-color var(--duration-state), box-shadow var(--duration-state), color var(--duration-state);
 }
 .slash-panel .slash-tile[data-lit] .kit-tile-icon {
   color: var(--accent-soft);
@@ -25441,12 +25446,6 @@ h6.ui-heading {
   .cm-tooltip.slash-panel,
   .pane-editor .cm-editor .cm-tooltip.slash-panel {
     border: 1px solid CanvasText;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .slash-panel .slash-tile .kit-tile-icon {
-    transition: none;
   }
 }
 
