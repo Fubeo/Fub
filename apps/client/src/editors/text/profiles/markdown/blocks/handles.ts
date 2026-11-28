@@ -94,6 +94,8 @@ export interface BlocksOptions {
   readonly addPropertyOption?: (key: string, option: NewOption) => Promise<string | null>;
   /// Le persone il cui nome combacia col testo, per l'editor delle persone.
   readonly searchPeople?: (text: string) => Promise<string[]>;
+  /// La cartella delle persone, come in `PageOptions`.
+  readonly peopleFolder?: () => string;
   /// Le note delle Relazioni della testata (T35), come in `PageOptions`.
   readonly relations?: RelationPort;
   /// «Sposta in…» (E13): le note del vault, i loro titoli e il comando che

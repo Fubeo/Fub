@@ -90,7 +90,7 @@ export function openAddPropertyMenu(anchor: HTMLElement, host: AddPropertyHost, 
   list.setAttribute("aria-label", label);
   const foot = document.createElement("p");
   foot.className = "cm-fub-prop-foot";
-  const footIcon = iconEl("base-sliders");
+  const footIcon = iconEl("prop-sliders");
   footIcon?.setAttribute("aria-hidden", "true");
   const footText = document.createElement("span");
   footText.textContent = liveStrings.t("page.properties.add.foot");

@@ -4,7 +4,7 @@ Inventario dei gesti del prototipo dell'editor per la testata, le proprietà,
 i commenti, la sbirciata dei link e l'ispettore, con la prova di ogni gesto
 nell'app sul banco. È una misura: le differenze si correggono in task separati.
 
-> **Risultato:** dopo le correzioni del 2026-11-28, su 122 gesti 45 sono uguali, 48 diversi, 4 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 122 gesti 54 sono uguali, 33 diversi, 6 tenuti, 4 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
 
 - Data della misura: 2026-11-21.
 - Prototipo: `PLAN-ui/editor.html` sul ramo `piano/editor-completo`. Il file
@@ -20,6 +20,7 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 - **Prova:** le righe sono rifatte con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-testata-commenti-ispettore.mjs`), sulle note della Live che le scene già usano (`live=testata`, `proprieta`, `opzioni`, `relazioni`, `commenti`). Il comando è `node bench/gesti/sonda.mjs --pagina=testata-commenti-ispettore` dalla cartella `apps/client`. Le righe uguali che la sonda non ha raggiunto restano uguali «dal codice», e lo dicono nelle note.
 - **Conti:** 36 uguali, 49 diversi, 12 mancano nell'app, 4 non provabili sul banco, 21 fuori dal lavoro. Il 21/11 erano 43, 51, 19 e 9.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): «Aggiungi una proprietà» apre il menu con nome e tipo, mai il cursore nel frontmatter (27-33); togliere una proprietà dà l'avviso con «Annulla» (21). Dopo: 44 uguali, 48 diversi, 5 mancanti. Poi (ramo `fix/editor-anim-blocchi`): il clic sul testo commentato apre la discussione (80), e la risposta porta il nome, chiesto come al primo commento se manca (82, ancora diverso per l'avviso). Dopo: 45 uguali, 48 diversi, 4 mancanti.
+- **Correzioni del giro 4** (ramo `fix/editor-proprieta-gesti`): nel menu della proprietà il fuoco resta nel sottomenu «Tipo» e la freccia sinistra torna indietro (22, 23); lo Stato e la data avvisano dopo una scrittura (37, 40, 42, 44, 45); un nome nuovo fra le persone nasce come nota nella cartella delle persone (50, 51). Tenuti, con il motivo nelle note: 17, 18, 20, 26, 39, 46. La 52 era la stessa regola dei due lati. Dopo: 54 uguali, 33 diversi, 6 tenuti.
 - **Cambiati dal 21/11:** 28 esiti.
   - Ora fuori dal lavoro: l'ispettore e la barra del titolo (88, 89, 91, 92, 106-122), fuori dal foglio della cornice.
   - Ora provati: il campo del primo commento, dopo il nome (74 e 76 diversi, senza avviso; 75 uguale), e i pulsanti della sbirciata su una nota che c'è (96, 97 diversi: aprono davvero, il prototipo mostra solo l'avviso).
@@ -38,7 +39,9 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
   **diverso** (con la differenza scritta); **manca nell'app** (il gesto non
   fa niente o l'elemento non c'è); **non provabile sul banco** (con il motivo);
   **fuori dal lavoro** (fuori dal foglio della cornice: ispettore, barra del
-  titolo, banda, binario, linguette). Le righe del prototipo sono quelle del
+  titolo, banda, binario, linguette). **tenuto** (l'app fa un'azione vera dove il
+  prototipo mostra solo un avviso, o tiene di proposito una cosa in più: il
+  motivo sta nelle note). Le righe del prototipo sono quelle del
   commit `9a4cf1e94`.
 - Le parole diverse non cambiano l'esito: si annotano nelle note.
 - Il banco usa un finto host. Dove il comando non c'è, l'app mostra il suo
@@ -64,16 +67,16 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 14 | Clic fuori dal pannello | pannello → pannello | 4336 | Chiude | uguale | Nel banco il clic porta anche il cursore nel testo |
 | 15 | Nota senza icona: «Aggiungi un'icona» | icona → strumento della testata | 1575 | Il prototipo ha sempre l'icona. Il banco mostra lo strumento «Aggiungi un'icona», che apre lo stesso pannello | diverso | Il prototipo non ha lo stato senza icona |
 | 16 | Clic sul nome di una proprietà | nome → nome della proprietà | 2774, 4356, 2812–2815 | Menu con l'intestazione (nome · tipo), Rinomina, Tipo, Togli dall'evidenza, Togli dalla nota. Il fuoco va sulla prima voce | uguale | Le intestazioni dipendono dal tipo dei dati di prova |
-| 17 | Menu: Rinomina | voce → voce Rinomina | 2814 | Prototipo: solo un avviso («Rinomina la proprietà in ogni nota…»), nessun nome cambia. Banco: apre il campo «Nuovo nome di «stato»» | diverso |  |
-| 18 | Menu: Tipo | voce → voce Tipo | 2814 | Prototipo: sottomenu con 10 tipi. Banco: 11 tipi (Testo, Numero, Selezione, Stato, Casella, Data, Data e ora, Elenco, Etichette, Relazione, URL), senza «Persone». Il fuoco esce dal menu | diverso | Nel banco il fuoco si perde |
+| 17 | Menu: Rinomina | voce → voce Rinomina | 2814 | Prototipo: solo un avviso («Rinomina la proprietà in ogni nota…»), nessun nome cambia. Banco: apre il campo «Nuovo nome di «stato»» e rinomina davvero | tenuto | L'app fa l'azione vera, il prototipo la annuncia soltanto |
+| 18 | Menu: Tipo | voce → voce Tipo | 2814 | Prototipo: sottomenu con 10 tipi. Banco: 11 tipi (Testo, Numero, Selezione, Stato, Casella, Data, Data e ora, Elenco, Etichette, Relazione, URL), senza «Persone». Il fuoco resta nel sottomenu, sul tipo in vigore | tenuto | «Persone» non è un tipo del registro dei tipi (`PropertyType`): l'app lo riconosce dal valore, una lista di link a persone. Aggiungerlo cambia il contratto del nucleo, fuori da questo lavoro. Il fuoco perso è corretto il 28/11 (ramo `fix/editor-proprieta-gesti`), con la prova in `menu.dom.test.ts` |
 | 19 | Menu Tipo: scegliere un tipo | voce del sottomenu → voce del sottomenu | 2814 | Prototipo: il tipo cambia per tutto il vault, con avviso. Banco: avviso «Il tipo di «stato» non è cambiato: host fake…» | non provabile sul banco | Il finto host non ha il comando per cambiare il tipo |
-| 20 | Menu: Togli dall'evidenza | voce → voce | 2814 | Prototipo: la proprietà passa dalla testata alle «Altre», senza avviso (verificato). Banco: esce dalla testata con l'avviso «…non è più in evidenza nelle note di tipo Progetto» e «Annulla» | diverso | Nel banco si può annullare |
+| 20 | Menu: Togli dall'evidenza | voce → voce | 2814 | Prototipo: la proprietà passa dalla testata alle «Altre», senza avviso (verificato). Banco: esce dalla testata con l'avviso «…non è più in evidenza nelle note di tipo Progetto» e «Annulla» | tenuto | Nel banco si può annullare: l'avviso con «Annulla» resta |
 | 21 | Menu: Togli dalla nota, poi Annulla | voce rossa → voce | 2814 | Prototipo: la proprietà esce, con avviso e «Annulla», che la rimette (verificato). Banco: la proprietà esce con l'avviso «Tolta «nome».» e «Annulla», che la rimette al suo posto | uguale | corretto (`page/properties/menu.dom.test.ts`) |
-| 22 | Menu: freccia giù e Invio | tastiera → tastiera | 2660 | Prototipo: la freccia va su «Tipo», Invio apre il sottomenu, il fuoco resta sulla voce. Banco: stesso sottomenu, ma il fuoco va al corpo della nota | diverso | Il fuoco si perde |
-| 23 | Menu: freccia sinistra | tastiera → tastiera | 2660 | Prototipo: torna al menu principale. Banco: resta nel sottomenu, senza fuoco | diverso | Stessa causa della riga 22 |
+| 22 | Menu: freccia giù e Invio | tastiera → tastiera | 2660 | La freccia va su «Tipo», Invio apre il sottomenu, il fuoco resta nel menu, sul tipo in vigore. Anche la freccia destra su «Tipo» lo apre | uguale | Corretto il 28/11 (ramo `fix/editor-proprieta-gesti`), prova in `menu.dom.test.ts` |
+| 23 | Menu: freccia sinistra | tastiera → tastiera | 2660 | Torna al menu principale, col fuoco su «Tipo». Nel banco fa lo stesso anche Backspace | uguale | Corretto il 28/11, come la riga 22 |
 | 24 | Menu: Esc | tastiera → tastiera | 2575 | Chiude e riporta il fuoco sul nome della proprietà | uguale |  |
 | 25 | Menu: scrivere | tastiera → tastiera | 2587 | Nessuno dei due menu ha ricerca: scrivere non fa niente | uguale |  |
-| 26 | Nome della proprietà da tastiera | nome → nome della proprietà | 2774 | Tab porta al valore in entrambi. Invio: nel prototipo non fa niente, nel banco apre il menu | diverso | Nel prototipo la tastiera non apre il menu |
+| 26 | Nome della proprietà da tastiera | nome → nome della proprietà | 2774 | Tab porta al valore in entrambi. Invio: nel prototipo non fa niente, nel banco apre il menu | tenuto | Nel banco il nome è un pulsante: Invio e Spazio lo premono, come chiede l'accessibilità. Senza, il menu non si aprirebbe da tastiera |
 | 27 | Clic su «Aggiungi una proprietà» | pulsante → pulsante | 2777, 2816–2820 | Il clic apre il menu col campo «Nome della proprietà…», «Usate nel vault» (dal registro dei tipi) e il piede; la nota non cambia | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
 | 28 | «Aggiungi»: Tab e Invio sul pulsante | pulsante → pulsante | 2816 | Il pulsante è un `button` con `aria-haspopup`: Invio e Spazio aprono lo stesso menu | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
 | 29 | «Aggiungi»: scrivere un nome | campo → campo | 2816–2819 | Il nome si scrive nel campo del menu, mai nel frontmatter | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
@@ -84,22 +87,22 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 34 | «Altre N proprietà»: apre e chiude | pulsante → pulsante | 2775–2776 | Apre e chiude in entrambi. Il prototipo perde il fuoco; il banco lo porta nel testo della nota | diverso |  |
 | 35 | Stato: clic sul valore | valore → valore | 2796–2801 | Elenco a gruppi (Da fare, In corso, Fatto) con «Cerca o crea un'opzione…». Banco: stesso elenco, con il segno ✓ sulla scelta attuale | uguale | Le opzioni dipendono dai dati di prova |
 | 36 | Stato: scrivere per cercare | campo → campo | 2796 | Filtra e propone «Crea «fa»…» | uguale |  |
-| 37 | Stato: scegliere un'opzione | opzione → opzione | 2796–2800 | Prototipo: imposta «Fatto», con avviso «Scritto nel frontmatter: stato: Fatto». Banco: imposta «Arrivata» (nel gruppo Fatto), senza avviso | diverso | Nel banco il gruppo Fatto non ha un'opzione «Fatto» |
+| 37 | Stato: scegliere un'opzione | opzione → opzione | 2796–2800 | Imposta l'opzione e avvisa «Scritto nel frontmatter: stato: Fatto». Nel banco l'opzione è «Arrivata» (il gruppo Fatto della scena non ha un'opzione «Fatto») | uguale | Avviso aggiunto il 28/11, prova in `editors.dom.test.ts`. Nel prototipo la riga del file è in `<code>`, nell'app è testo semplice |
 | 38 | Stato: «Crea» un'opzione nuova | voce Crea → voce Crea | 2800 | Banco: «L'opzione «Bloccato» non è stata creata: host fake…» | non provabile sul banco | Il finto host non ha il comando per creare opzioni |
-| 39 | Data: clic sul valore | valore → valore | 2821–2839 | Calendario con le scelte rapide, il mese, i giorni, «Togli la data» e «Aggiungi l'ora». Il banco ha in più il pulsante «Ora» | diverso |  |
-| 40 | Data: scrivere «venerdì» e Invio | campo → campo | 2834–2835 | Imposta la data e chiude. Prototipo: avviso «Scritto: scadenza: …» | diverso | Nel banco nessun avviso |
+| 39 | Data: clic sul valore | valore → valore | 2821–2839 | Calendario con le scelte rapide, il mese, i giorni, «Togli la data» e «Aggiungi l'ora». Il banco ha in più il pulsante «Ora» | tenuto | «Ora» scrive l'istante di adesso con un tasto: è utile e non toglie niente |
+| 40 | Data: scrivere «venerdì» e Invio | campo → campo | 2834–2835 | Imposta la data, chiude e avvisa «Scritto: scadenza: …» | uguale | Avviso aggiunto il 28/11, prova in `editors.dom.test.ts` |
 | 41 | Data: testo non valido | campo → campo | 2834 | Il testo del campo diventa rosso in entrambi (verificato) | uguale |  |
-| 42 | Data: scelta rapida del giorno dopo | pulsante → pulsante | 2832 | Imposta e chiude; il prototipo mostra l'avviso | diverso | Nel banco nessun avviso |
+| 42 | Data: scelta rapida del giorno dopo | pulsante → pulsante | 2832 | Imposta, chiude e avvisa «Scritto: scadenza: …» | uguale | Avviso aggiunto il 28/11 |
 | 43 | Data: mese successivo | pulsante → pulsante | 2837 | Cambia mese e il calendario resta aperto, in entrambi (verificato) | uguale |  |
-| 44 | Data: clic su un giorno | giorno → giorno | 2837 | Imposta e chiude; il prototipo mostra l'avviso | diverso | Nel banco nessun avviso |
-| 45 | Data: «Togli la data» | pulsante → pulsante | 2832 | Vuota la data; il prototipo mostra l'avviso «Tolta la scadenza.» | diverso | Nel banco nessun avviso |
-| 46 | Data: «Aggiungi l'ora» | pulsante → pulsante | 2832 | Prototipo: il campo non cambia e un avviso spiega che con l'ora il valore diventa data e ora. Banco: apre il campo dell'ora («Togli l'ora») | diverso |  |
+| 44 | Data: clic su un giorno | giorno → giorno | 2837 | Imposta, chiude e avvisa «Scritto: scadenza: …» | uguale | Avviso aggiunto il 28/11 |
+| 45 | Data: «Togli la data» | pulsante → pulsante | 2832 | Vuota la data e avvisa. Prototipo: «Tolta la scadenza.»; banco: «Tolta la data di «scadenza».» | uguale | Avviso aggiunto il 28/11, prova in `editors.dom.test.ts`. La frase dell'app regge qualunque nome di proprietà |
+| 46 | Data: «Aggiungi l'ora» | pulsante → pulsante | 2832 | Prototipo: il campo non cambia e un avviso spiega che con l'ora il valore diventa data e ora. Banco: apre il campo dell'ora («Togli l'ora») | tenuto | L'app aggiunge davvero l'ora, il prototipo lo annuncia soltanto |
 | 47 | Data: Esc | tastiera → tastiera | 2575 | Chiude senza cambiare; il fuoco torna sul valore | uguale |  |
 | 48 | Persone: clic sul valore | valore → valore | 2802 | Elenco con le spunte e il campo «Cerca una persona…» | uguale | Il banco ha solo due persone |
 | 49 | Persone: clic su una persona | voce → voce | 2802 | Spunta o toglie la persona; l'elenco resta aperto (verificato in entrambi) | uguale |  |
-| 50 | Persone: scrivere per cercare | campo → campo | 2802 | Filtra e propone di crearla. Prototipo: «Nuova persona «ma»»; banco: «Aggiungi «ma»» | uguale | Cambia solo l'etichetta |
-| 51 | Persone: nome nuovo | voce → voce | 2802 | Prototipo: crea la nota Persone/Chiara Neri.md e avvisa «Creata…». Banco: aggiunge «[[Chiara Neri]]» con la spunta, senza avviso | diverso | Non verificato se il banco crea la nota |
-| 52 | Relazione: clic sul valore | valore → valore | 2803 | Prototipo: elenco delle note con le spunte. Banco: il clic al centro del valore apre la nota legata (qui «Il libro perduto», che non c'è: si apre vuota); l'elenco si apre dalla parte destra del valore | diverso |  |
+| 50 | Persone: scrivere per cercare | campo → campo | 2802 | Filtra e propone di crearla: «Nuova persona «ma»», sotto «crea Persone/ma.md» | uguale | Dal 28/11 il banco usa la stessa etichetta quando la cartella delle persone è accesa; spenta, resta «Aggiungi «ma»» |
+| 51 | Persone: nome nuovo | voce → voce | 2802 | Crea la nota nella cartella delle persone (Persone/Chiara Neri.md), la lega e avvisa. Prototipo: «Creata Persone/Chiara Neri.md.»; banco: «Creata Persone/Chiara Neri.md e aggiunta.» | uguale | Corretto il 28/11, prova in `editors.dom.test.ts`. Se la nota non si crea, il riquadro lo dice e il valore non cambia |
+| 52 | Relazione: clic sul valore | valore → valore | 2803 | Il clic sul nome di una nota legata apre la nota; il clic sul resto del valore apre l'elenco delle note con le spunte | uguale | Stessa regola dei due lati. Nella scena del banco la nota legata («Il libro perduto») non c'è e si apre vuota |
 | 53 | Relazione: spuntare una nota | voce → voce | 2803 | Spunta o toglie; l'elenco resta aperto (verificato nel banco) | uguale |  |
 | 54 | Relazione: clic sul nome della nota | nome → nome | 2803, 3280 | Prototipo: avviso «Apre «Biblioteca civica» in questo riquadro…», la nota non cambia. Banco: apre la nota «Dune» | diverso |  |
 | 55 | Numero: clic sul valore | valore → valore | 2804–2806 | Campo con il numero selezionato | uguale |  |

@@ -54,9 +54,9 @@ describe("il costrutto delle icone", () => {
     // di «Copia come» (Markdown, HTML, testo senza formattazione); poi le
     // dieci figure del tipo di una proprietà della testata (testo, numero,
     // selezione, stato, data, casella, persone, indirizzo, etichette,
-    // elenco); infine i tre segni di «Copia come» della formula (LaTeX,
-    // immagine, equazione).
-    expect(names).toHaveLength(80);
+    // elenco) e i cursori del piede dei loro editor; infine i tre segni di
+    // «Copia come» della formula (LaTeX, immagine, equazione).
+    expect(names).toHaveLength(81);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {

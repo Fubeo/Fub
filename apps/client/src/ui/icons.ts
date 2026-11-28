@@ -166,6 +166,10 @@ const SVG: Record<string, string> = {
   // Elenco e data e ora non sono nel prototipo: l'elenco puntato della barra
   // del formato e l'orologio del set.
   "prop-list": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  // Il piede degli editor della testata («Le opzioni stanno nel registro»):
+  // `i-sliders` del prototipo ×1,5. Lì i pomelli coprono le righe con un
+  // riempimento; qui le righe si fermano prima di ogni pomello.
+  "prop-sliders": '<path d="M3 6.75h9.9M17.1 6.75H21M3 12h2.4M9.6 12H21M3 17.25h8.4M15.6 17.25H21"/><circle cx="15" cy="6.75" r="2.1"/><circle cx="7.5" cy="12" r="2.1"/><circle cx="13.5" cy="17.25" r="2.1"/>',
 };
 
 /// L'SVG di un'icona, come stringa HTML pronta per `innerHTML`.

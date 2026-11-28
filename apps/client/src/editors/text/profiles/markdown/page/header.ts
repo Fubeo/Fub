@@ -71,6 +71,8 @@ export interface PageOptions {
   /// Le persone il cui nome combacia con il testo, per l'editor delle
   /// persone.
   readonly searchPeople?: (text: string) => Promise<string[]>;
+  /// La cartella delle persone, `""` se spenta: dove nasce una persona nuova.
+  readonly peopleFolder?: () => string;
   /// Le note delle Relazioni (T35): cercarle nel bersaglio, crearle, aprirle.
   readonly relations?: RelationPort;
   /// Il tipo (E5) che il valore `raw` di `tipo` nomina, se si sa già; `null`
@@ -203,6 +205,8 @@ export interface PageHost {
   addPropertyOption?(key: string, option: NewOption): Promise<string | null>;
   /// Le persone per l'editor delle persone.
   searchPeople?(text: string): Promise<string[]>;
+  /// La cartella delle persone, dove nasce una persona nuova.
+  peopleFolder?(): string;
   /// Le note delle Relazioni: cercarle, crearle, aprirle.
   readonly relations?: RelationPort;
   /// «Scegli il tipo»: i tipi del vault, e la scelta scritta nella nota.
@@ -399,6 +403,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       setType: host.setPropertyType ? (key, type) => host.setPropertyType!(key, type) : undefined,
       addOption: host.addPropertyOption ? (key, option) => host.addPropertyOption!(key, option) : undefined,
       searchPeople: host.searchPeople ? (text) => host.searchPeople!(text) : undefined,
+      peopleFolder: host.peopleFolder ? () => host.peopleFolder!() : undefined,
       relations: host.relations,
       chooseType: openChooser,
       notify: host.notify ? (message, tone) => host.notify!(message, tone) : undefined,

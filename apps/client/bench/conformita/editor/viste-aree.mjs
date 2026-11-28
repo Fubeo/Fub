@@ -355,6 +355,32 @@ export const VISTE_AREE = {
       },
     },
   },
+  /// Lo Stato di una proprietà aperto (`propEditor`, la `.m` con le
+  /// pastiglie): il prototipo al passo «Ogni proprietà col suo editor», che
+  /// apre l'editor dello Stato; l'app dalla scena dello Stato.
+  "proprieta-stato": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Ogni proprietà col suo editor");
+        await page.waitForSelector("#win .pop .m .opt");
+      },
+    },
+    app: { scena: "opzioni-02-stato" },
+  },
+  /// Il menu di una proprietà, dal suo nome: il prototipo a riposo, col clic
+  /// sul nome «Stato»; l'app dalla scena del menu.
+  "proprieta-menu": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.click('#win [data-pk="stato"]');
+        await page.waitForSelector("#win .pop .m .m-i");
+      },
+    },
+    app: { scena: "proprieta-06-menu" },
+  },
 };
 
 /// Prende la maniglia del riempimento (`maniglia`) e la porta al centro della
