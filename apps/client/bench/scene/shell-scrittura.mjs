@@ -261,6 +261,7 @@ export const S_SCRITTURA = [
     ["live-28-promemoria", "promemoria", "La Live coi promemoria: le pastiglie blu con l'ora, il giorno se non è oggi, grigia col compito fatto"],
     ["live-29-promemoria-stretta", "promemoria", "I promemoria nella finestra minima, 800 px", [], { width: 800, height: 800 }],
     ["live-26-colonne-stretta", "colonne", "La Live con le colonne nella finestra minima, 800 px", [], { width: 800, height: 800 }],
+    ["live-31-pezzi", "pezzi-live", "La Live con una persona, una scadenza lontana, un ripiegabile aperto e la scheda di una nota"],
   ].map(([id, live, title, keys = [], viewport]) => ({
     id,
     title,
