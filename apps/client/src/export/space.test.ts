@@ -229,6 +229,27 @@ describe("lo spazio «Esporta in PDF»", () => {
     space.close();
   });
 
+  it("la sezione chiamata da una pagina lampeggia anche se il pannello si ridisegna a metà", async () => {
+    const { space } = open();
+    await settle();
+    vi.useFakeTimers();
+    try {
+      const root = space.element;
+      space.openSection("pagina");
+      expect(root.querySelector('[data-section="pagina"]')?.classList.contains("is-flash")).toBe(true);
+      // Un altro ridisegno (i caratteri del vault arrivati): il nodo è nuovo, il lampo resta.
+      space.setProfile({ ...defaultProfile() });
+      expect(root.querySelector('[data-section="pagina"]')?.classList.contains("is-flash")).toBe(true);
+      vi.advanceTimersByTime(900);
+      expect(root.querySelector('[data-section="pagina"]')?.classList.contains("is-flash")).toBe(false);
+      space.setProfile({ ...defaultProfile() });
+      expect(root.querySelector(".is-flash")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      space.close();
+    }
+  });
+
   it("segue la nota cambiata in un altro riquadro: salva, poi rifà la resa", async () => {
     let tell: ((event: "changed" | "saved") => void) | null = null;
     const save = vi.fn(async () => {});
@@ -256,7 +277,7 @@ describe("lo spazio «Esporta in PDF»", () => {
   it("lo stile dei diagrammi rimonta la resa che c'è, senza chiederla al core", async () => {
     const looks: (string | undefined)[][] = [];
     const mount = vi.fn((container: HTMLElement, rendered: RenderedDocument, look: { diagramLook(index: number | null): { style?: string } | null }) => {
-      container.innerHTML = rendered.html;
+      container.innerHTML = `${rendered.html}<figure class="mermaid-diagram"></figure>`;
       looks.push([look.diagramLook(0)?.style, look.diagramLook(1)?.style, look.diagramLook(null)?.style]);
       return { ready: Promise.resolve(), dispose: () => undefined };
     });
@@ -286,6 +307,22 @@ describe("lo spazio «Esporta in PDF»", () => {
     expect(space.diagramStyles.size).toBe(0);
     expect(looks[looks.length - 1]).toEqual(["aurora", "aurora", "aurora"]);
     expect(render).toHaveBeenCalledTimes(1);
+    space.close();
+  });
+
+  it("senza diagrammi un colore nuovo non rifà le pagine: cambiano sul posto", async () => {
+    const mount = vi.fn((container: HTMLElement, rendered: RenderedDocument) => {
+      container.innerHTML = rendered.html;
+      return { ready: Promise.resolve(), dispose: () => undefined };
+    });
+    const { space } = open({ mount });
+    await settle();
+    const before = space.element.querySelector(".export-page");
+    expect(before).not.toBeNull();
+    space.setProfile({ ...space.profile, colori: { ...space.profile.colori, testo: "#1f4f8f" } });
+    await settle();
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(space.element.querySelector(".export-page")).toBe(before);
     space.close();
   });
 
