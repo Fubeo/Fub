@@ -40,6 +40,16 @@ export const mathSource = Facet.define<boolean, boolean>({
   combine: (values) => values.some(Boolean),
 });
 
+/// Il dollaro scritto all'inizio della riga o dopo uno spazio apre una formula
+/// in riga vuota, come nel prototipo (impostazione `editor.math.dollar`,
+/// spenta di serie: chi scrive prezzi e valute vuole il dollaro). Chiusa
+/// vuota, il dollaro torna testo. Vince un valore acceso qualunque.
+export const MATH_DOLLAR_SETTING = "editor.math.dollar";
+
+export const mathDollar = Facet.define<boolean, boolean>({
+  combine: (values) => values.some(Boolean),
+});
+
 /// Le formule restano com'erano prima della formula che si modifica toccandola
 /// (T60): il clic apre il riquadro col TeX e un blocco `$$` toccato mostra la
 /// sorgente col disegno sotto. La accendono i tasti di Vim, che restano

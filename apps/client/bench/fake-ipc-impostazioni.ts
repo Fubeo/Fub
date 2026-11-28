@@ -940,8 +940,11 @@ export const PROPERTIES_DISPLAY: readonly SettingEntry[] = [{
 const MATH_SOURCE_CHOSEN = params.get("mathsource") === "1";
 const MATH_HELP_PARAM = params.get("mathhelp");
 const MATH_HELP_CHOSEN = MATH_HELP_PARAM === "piene" || MATH_HELP_PARAM === "discrete" || MATH_HELP_PARAM === "spente" ? MATH_HELP_PARAM : null;
+/// Il dollaro che apre una formula (`editor.math.dollar`, spento di serie):
+/// lo accende `?mathdollar=1`.
+const MATH_DOLLAR_CHOSEN = params.get("mathdollar") === "1";
 /// Solo nelle scene che le chiedono: le altre (le Impostazioni) restano com'erano.
-export const MATH_SETTINGS: readonly SettingEntry[] = !params.has("mathsource") && !params.has("mathhelp") ? [] : [{
+export const MATH_SETTINGS: readonly SettingEntry[] = !params.has("mathsource") && !params.has("mathhelp") && !params.has("mathdollar") ? [] : [{
   spec: {
     key: "editor.math.source",
     label: "Mostra il LaTeX delle formule",
@@ -973,6 +976,18 @@ export const MATH_SETTINGS: readonly SettingEntry[] = !params.has("mathsource") 
   },
   value: MATH_HELP_CHOSEN ?? "piene",
   source: MATH_HELP_CHOSEN ? "machine" : "default",
+}, {
+  spec: {
+    key: "editor.math.dollar",
+    label: "Il dollaro apre una formula",
+    description: "Acceso, un $ all'inizio della riga o dopo uno spazio apre una formula in riga.",
+    group: "Editor",
+    scope: "machine",
+    kind: { kind: "toggle", default: false },
+    program_writable: true,
+  },
+  value: MATH_DOLLAR_CHOSEN,
+  source: MATH_DOLLAR_CHOSEN ? "machine" : "default",
 }];
 
 /// Le due preferenze della griglia (griglia T9), come le voci dell'host
