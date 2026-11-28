@@ -39,6 +39,12 @@ export async function readSigner(): Promise<Signer> {
   return known;
 }
 
+/// Se chiedere il nome a chi scrive un messaggio, il primo o una risposta:
+/// il vault firma e Fub non conosce ancora il nome della persona.
+export function asksName(signer: Signer): boolean {
+  return signer.mode !== "niente" && signer.name === "";
+}
+
 /// Scrive il nome scelto al primo commento. Il valore ricordato cambia
 /// subito: il commento lo porta anche se la scrittura non riesce, e l'errore
 /// torna a chi l'ha chiesta.

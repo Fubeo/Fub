@@ -4,7 +4,7 @@ Inventario dei gesti del prototipo dell'editor per la testata, le proprietà,
 i commenti, la sbirciata dei link e l'ispettore, con la prova di ogni gesto
 nell'app sul banco. È una misura: le differenze si correggono in task separati.
 
-> **Risultato:** dopo le correzioni del 2026-11-28, su 122 gesti 44 sono uguali, 48 diversi, 5 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 122 gesti 45 sono uguali, 48 diversi, 4 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
 
 - Data della misura: 2026-11-21.
 - Prototipo: `PLAN-ui/editor.html` sul ramo `piano/editor-completo`. Il file
@@ -19,7 +19,7 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 - **Prototipo:** `PLAN-ui/editor.html` al commit `9a4cf1e94`. Lo script è lo stesso del 21/11 con una riga in più prima: i numeri delle righe da 1849 in su crescono di uno.
 - **Prova:** le righe sono rifatte con le sonde dei gesti (`apps/client/bench/gesti/`, voci in `voci-testata-commenti-ispettore.mjs`), sulle note della Live che le scene già usano (`live=testata`, `proprieta`, `opzioni`, `relazioni`, `commenti`). Il comando è `node bench/gesti/sonda.mjs --pagina=testata-commenti-ispettore` dalla cartella `apps/client`. Le righe uguali che la sonda non ha raggiunto restano uguali «dal codice», e lo dicono nelle note.
 - **Conti:** 36 uguali, 49 diversi, 12 mancano nell'app, 4 non provabili sul banco, 21 fuori dal lavoro. Il 21/11 erano 43, 51, 19 e 9.
-- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): «Aggiungi una proprietà» apre il menu con nome e tipo, mai il cursore nel frontmatter (27-33); togliere una proprietà dà l'avviso con «Annulla» (21). Dopo: 44 uguali, 48 diversi, 5 mancanti.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): «Aggiungi una proprietà» apre il menu con nome e tipo, mai il cursore nel frontmatter (27-33); togliere una proprietà dà l'avviso con «Annulla» (21). Dopo: 44 uguali, 48 diversi, 5 mancanti. Poi (ramo `fix/editor-anim-blocchi`): il clic sul testo commentato apre la discussione (80), e la risposta porta il nome, chiesto come al primo commento se manca (82, ancora diverso per l'avviso). Dopo: 45 uguali, 48 diversi, 4 mancanti.
 - **Cambiati dal 21/11:** 28 esiti.
   - Ora fuori dal lavoro: l'ispettore e la barra del titolo (88, 89, 91, 92, 106-122), fuori dal foglio della cornice.
   - Ora provati: il campo del primo commento, dopo il nome (74 e 76 diversi, senza avviso; 75 uguale), e i pulsanti della sbirciata su una nota che c'è (96, 97 diversi: aprono davvero, il prototipo mostra solo l'avviso).
@@ -127,9 +127,9 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 77 | Campo del commento vuoto: «Commenta» | pulsante → pulsante | 3238 | Prototipo: non fa niente. Banco: il pulsante è disattivato, quindi non si clicca | uguale |  |
 | 78 | Campo del commento: Esc | tastiera → tastiera | 2575, 3236 | Chiude il campo e riporta il fuoco nel testo. Il prototipo toglie anche il segno; nel banco non è stato controllato | uguale | Il 28/11: il campo si chiude, il fuoco torna nel testo e il testo scelto resta senza segno |
 | 79 | Campo del commento: clic fuori | pannello → pannello | 4336, 3236 | Prototipo: chiude e toglie il segno. Banco: il campo resta aperto | diverso |  |
-| 80 | Clic sul segno nel testo | segno → segno | 3245, 4361 | Prototipo: apre la discussione (verificato). Banco: il segno nel testo c'è, ma il clic porta il cursore dentro il segno e non apre la discussione | manca nell'app | Il 21/11 il segno non si vedeva |
+| 80 | Clic sul segno nel testo | segno → segno | 3245, 4361 | Prototipo: apre la discussione (verificato). App: il clic sul testo commentato apre la discussione e lascia il cursore dove cade; un clic che sceglie del testo no | uguale | Corretto il 28/11 (`fix/editor-anim-blocchi`, prova in `comments/discussions.dom.test.ts`); prima il clic portava solo il cursore dentro il segno |
 | 81 | Clic sulla bolla nel margine | bolla → bolla | 3245, 4361 | Apre la discussione in entrambi (verificato) | uguale |  |
-| 82 | Discussione: risposta con Ctrl Invio | campo → campo | 3249 | Aggiunge il messaggio. Prototipo: avviso «Risposta aggiunta in coda». Banco: nessun avviso, e la risposta è scritta senza nome («Senza nome») | diverso |  |
+| 82 | Discussione: risposta con Ctrl Invio | campo → campo | 3249 | Aggiunge il messaggio. Prototipo: avviso «Risposta aggiunta in coda». App: la risposta porta l'autore; se Fub non conosce il nome lo chiede come al primo commento. Nessun avviso, come al primo commento (74, 76) | diverso | Il nome corretto il 28/11 (`fix/editor-anim-blocchi`, prova in `comments/discussions.dom.test.ts`); prima la risposta era scritta senza nome |
 | 83 | Discussione: pulsante «Rispondi» | pulsante → pulsante | 3249 | Aggiunge il messaggio (verificato), senza avviso nel banco | diverso |  |
 | 84 | Discussione: Risolvi | pulsante → pulsante | 3260–3266 | Il segno esce dal testo e la discussione va in archivio, con l'avviso e «Annulla» | uguale | Le parole dell'avviso sono diverse |
 | 85 | Discussione risolta: Annulla | avviso → avviso | 3260 | Tornano bolle e segni (verificato in entrambi) | uguale |  |
