@@ -186,4 +186,53 @@ export const VISTE_AREE = {
     },
     app: { scena: "toast" },
   },
+  /// L'avviso con un'azione: il prototipo dopo «Togli dalla nota» sulla
+  /// prima proprietà (riga 2814, «Annulla»); l'app con la sua `notify()` e
+  /// un'azione, come i gesti che si annullano.
+  "avviso-azione": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.click("#win [data-pk] >> nth=0");
+        await page.click("text=Togli dalla nota");
+        await page.waitForSelector("#win #toast:not([hidden]) button");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "reading",
+      prepara: async (page) => {
+        await page.evaluate(async () => {
+          const { notify } = await import("/src/ui/notify.ts");
+          notify("Tolta «Tipo».", "info", { label: "Annulla", run: () => {} });
+        });
+        await page.waitForSelector("#toasts .toast .toast-action");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
+  /// L'anteprima di un collegamento: il prototipo col passaggio su un
+  /// collegamento e Ctrl premuto (riga 3296); l'app in Lettura, sul
+  /// collegamento a «Benvenuto» di «Sintassi di Fub», con Ctrl, che la apre
+  /// subito.
+  anteprima: {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.hover("#win .lnk[data-note] >> nth=0");
+        await page.keyboard.down("Control");
+        await page.waitForSelector("#win #hovercard:not([hidden]) h4");
+        await page.keyboard.up("Control");
+      },
+    },
+    app: {
+      scena: "reading",
+      prepara: async (page) => {
+        await page.keyboard.down("Control");
+        await page.hover('.pane.focus .markdown-rendered a.wikilink[data-wikilink-page="Benvenuto"]');
+        await page.waitForSelector(".link-preview .doc-preview > h1:first-child");
+        await page.keyboard.up("Control");
+      },
+    },
+  },
 };

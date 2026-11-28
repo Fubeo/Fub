@@ -49796,6 +49796,324 @@
         },
         "fub": {}
       }
+    },
+    "avviso.azione": {
+      "chiaro-1280": {
+        "prototipo": "#toast > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "line-height": "18.125px",
+          "letter-spacing": "normal",
+          "color": "rgb(143, 224, 181)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#toast > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "line-height": "18.125px",
+          "letter-spacing": "normal",
+          "color": "rgb(0, 110, 70)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": "#toast > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "line-height": "18.125px",
+          "letter-spacing": "normal",
+          "color": "rgb(143, 224, 181)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": "#toast > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "line-height": "18.125px",
+          "letter-spacing": "normal",
+          "color": "rgb(0, 110, 70)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "anteprima.scheda": {
+      "chiaro-1280": {
+        "prototipo": "#hovercard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "340px",
+          "max-height": "260px",
+          "padding-top": "14px",
+          "padding-right": "16px",
+          "padding-bottom": "14px",
+          "padding-left": "16px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "14.5px",
+          "font-weight": "400",
+          "line-height": "21.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(52, 65, 58)",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none"
+        },
+        "fub": {
+          "color": [
+            "var(--text)"
+          ],
+          "background-color": [
+            "var(--sheet)"
+          ]
+        }
+      },
+      "scuro-1280": {
+        "prototipo": "#hovercard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "340px",
+          "max-height": "260px",
+          "padding-top": "14px",
+          "padding-right": "16px",
+          "padding-bottom": "14px",
+          "padding-left": "16px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "14.5px",
+          "font-weight": "400",
+          "line-height": "21.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(199, 207, 202)",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none"
+        },
+        "fub": {
+          "color": [
+            "var(--text)"
+          ],
+          "background-color": [
+            "var(--sheet)"
+          ]
+        }
+      },
+      "chiaro-700": {
+        "prototipo": "#hovercard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "340px",
+          "max-height": "260px",
+          "padding-top": "14px",
+          "padding-right": "16px",
+          "padding-bottom": "14px",
+          "padding-left": "16px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "14.5px",
+          "font-weight": "400",
+          "line-height": "21.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(52, 65, 58)",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none"
+        },
+        "fub": {
+          "color": [
+            "var(--text)"
+          ],
+          "background-color": [
+            "var(--sheet)"
+          ]
+        }
+      },
+      "scuro-700": {
+        "prototipo": "#hovercard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "340px",
+          "max-height": "260px",
+          "padding-top": "14px",
+          "padding-right": "16px",
+          "padding-bottom": "14px",
+          "padding-left": "16px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "14.5px",
+          "font-weight": "400",
+          "line-height": "21.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(199, 207, 202)",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none"
+        },
+        "fub": {
+          "color": [
+            "var(--text)"
+          ],
+          "background-color": [
+            "var(--sheet)"
+          ]
+        }
+      }
+    },
+    "anteprima.titolo": {
+      "chiaro-1280": {
+        "prototipo": "#hovercard h4",
+        "contesto": "documento",
+        "proprieta": {
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "6px",
+          "margin-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "19px",
+          "font-weight": "600",
+          "line-height": "23.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "scuro-1280": {
+        "prototipo": "#hovercard h4",
+        "contesto": "documento",
+        "proprieta": {
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "6px",
+          "margin-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "19px",
+          "font-weight": "600",
+          "line-height": "23.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 234, 230)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "chiaro-700": {
+        "prototipo": "#hovercard h4",
+        "contesto": "documento",
+        "proprieta": {
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "6px",
+          "margin-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "19px",
+          "font-weight": "600",
+          "line-height": "23.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "scuro-700": {
+        "prototipo": "#hovercard h4",
+        "contesto": "documento",
+        "proprieta": {
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "6px",
+          "margin-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "19px",
+          "font-weight": "600",
+          "line-height": "23.75px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 234, 230)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      }
     }
   }
 }

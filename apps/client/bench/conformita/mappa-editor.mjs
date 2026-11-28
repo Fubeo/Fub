@@ -399,24 +399,6 @@ export const DA_COPRIRE = [
     perche: "controllo del 2026-11-28: le etichette delle frecce stanno dentro l'immagine del diagramma",
   },
   {
-    id: "anteprima.scheda",
-    prototipo: ".hovercard",
-    app: ".link-preview",
-    perche: "controllo del 2026-11-28: l'anteprima di un collegamento al passaggio: nel banco Ctrl e passaggio su un collegamento della Live non la apre, e nessuna scena la mostra",
-  },
-  {
-    id: "anteprima.titolo",
-    prototipo: ".hovercard h4",
-    app: ".link-preview h4",
-    perche: "controllo del 2026-11-28: il titolo dell'anteprima di un collegamento: nessuna scena la apre",
-  },
-  {
-    id: "avviso.azione",
-    prototipo: ".toast button",
-    app: null,
-    perche: "controllo del 2026-11-28: l'avviso del prototipo ha un'azione verde («Annulla», «Apri»); quello dell'app ha solo la crocetta per chiudere",
-  },
-  {
     id: "avviso.codice",
     prototipo: ".toast code",
     app: null,
