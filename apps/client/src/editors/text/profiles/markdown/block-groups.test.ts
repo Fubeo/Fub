@@ -64,15 +64,15 @@ describe("il blocco sotto il cursore", () => {
 });
 
 describe("i gruppi", () => {
-  it("Compito: «Scadenza» porta il cursore in fondo al compito e apre la @ della data", () => {
+  it("Compito: «Scadenza» porta il cursore in fondo al compito e apre il calendario della scadenza (#134)", () => {
     const doc = "- [ ] comprare il pane\naltro\n";
     const { host, text } = hostOf(doc, 4);
     const group = markdownBlockGroup(host, null);
     expect(group?.id).toBe("task");
     expect(group?.label).toBe("Compito");
-    const due = item(group, "markdown.date");
+    const due = item(group, "markdown.due");
     expect(due.label).toBe("Scadenza");
-    expect(due.action).toBe("markdown.date");
+    expect(due.action).toBe("markdown.due");
     due.run?.();
     expect(host.read((state) => state.selection.main.head)).toBe(doc.indexOf("\n"));
     expect(text()).toBe(doc);
@@ -82,7 +82,7 @@ describe("i gruppi", () => {
     const doc = "- [ ] comprare il pane\naltro\n";
     const { host, text } = hostOf(doc, 4);
     const group = markdownBlockGroup(host, null);
-    expect(ids(group)).toEqual(["markdown.date", "markdown.reminder"]);
+    expect(ids(group)).toEqual(["markdown.due", "markdown.reminder"]);
     const reminder = item(group, "markdown.reminder");
     expect(reminder.label).toBe("Promemoria");
     expect(reminder.icon).toBe("fmt-alarm");

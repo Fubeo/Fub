@@ -79,6 +79,20 @@ export function linkSyntax(text: string, target: string): string {
 
 type Answer = "apply" | "remove" | null;
 
+/// Il nome di una nota senza l'estensione, per confrontarlo con ciò che si batte.
+function bare(name: string): string {
+  return name.trim().replace(/\.md$/i, "").toLowerCase();
+}
+
+/// La nota che il riquadro scrive (#83b): ciò che si batte, se è già una nota
+/// proposta o se si è scelto «Crea»; se no la prima nota proposta, come Invio
+/// in «[[». Un indirizzo resta com'è.
+export function chosenTarget(typed: string, offered: readonly string[], create: boolean): string {
+  const goal = typed.trim();
+  if (!goal || create || isAddress(goal) || !offered.length) return goal;
+  return offered.find((name) => bare(name) === bare(goal)) ?? offered[0]!;
+}
+
 /// Apre il riquadro sulla selezione principale della vista.
 export function openLinkDialog(view: EditorView, searchNotes: CompletionSources["searchNotes"], owner: Lifetime): void {
   const { state } = view;
@@ -105,7 +119,7 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
     else suggestions.remove();
   };
   const update = (): void => {
-    const target = targetField.value().trim();
+    const target = chosenTarget(targetField.value(), offered, create);
     code.textContent = target ? linkSyntax(textField_.value(), target) : "";
     preview.hidden = !target;
   };
@@ -116,6 +130,27 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
     onInput: update,
   });
   let asked = 0;
+  // Le note proposte per l'ultima destinazione battuta, e se si è scelto di
+  // crearne una nuova con quel nome.
+  let offered: string[] = [];
+  let create = false;
+  let searching: Promise<unknown> = Promise.resolve();
+  const noteButton = (label: string, fresh: boolean, pick: () => void): HTMLElement => {
+    const item = document.createElement("li");
+    const choose = document.createElement("button");
+    choose.type = "button";
+    choose.className = "md-link-dialog-note";
+    choose.textContent = label;
+    if (fresh) choose.dataset.create = "";
+    own.listen(choose, "click", () => {
+      pick();
+      showNotes([]);
+      update();
+      targetField.focus();
+    });
+    item.append(choose);
+    return item;
+  };
   const targetField = textField({
     label: t("live.link.target"),
     placeholder: t("live.link.target.placeholder"),
@@ -124,25 +159,24 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
     onInput(value) {
       update();
       const question = ++asked;
+      offered = [];
+      create = false;
       showNotes([]);
-      if (!value.trim() || isAddress(value.trim())) return;
-      void searchNotes(value.trim()).then((names) => {
+      const goal = value.trim();
+      if (!goal || isAddress(goal)) return;
+      searching = searchNotes(goal).then((names) => {
         if (question !== asked || own.closed) return;
-        showNotes(names.slice(0, 6).map((name) => {
-          const item = document.createElement("li");
-          const choose = document.createElement("button");
-          choose.type = "button";
-          choose.className = "md-link-dialog-note";
-          choose.textContent = name;
-          own.listen(choose, "click", () => {
+        offered = names.slice(0, 6);
+        const exact = offered.some((name) => bare(name) === bare(goal));
+        showNotes([
+          ...offered.map((name) => noteButton(name, false, () => {
             targetField.setValue(name);
-            showNotes([]);
-            update();
-            targetField.focus();
-          });
-          item.append(choose);
-          return item;
-        }));
+            offered = [name];
+          })),
+          // Come «[[»: una nota che non c'è si crea dicendolo, mai per sbaglio.
+          ...exact ? [] : [noteButton(t("link.create", { name: goal }), true, () => { create = true; })],
+        ]);
+        update();
       }, () => {});
     },
   });
@@ -164,9 +198,11 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
     confirm: (answer) => answer !== "apply" || targetField.value().trim() !== "",
     className: "md-link-dialog-surface",
   });
-  void dialog.result.then((answer) => {
+  void dialog.result.then(async (answer) => {
+    // Invio subito dopo l'ultima battuta aspetta le note proposte.
+    if (answer === "apply") await searching;
     const text = textField_.value();
-    const target = targetField.value();
+    const target = chosenTarget(targetField.value(), offered, create);
     own.close();
     if (!answer || view.state.doc !== state.doc) {
       view.focus();

@@ -74,6 +74,12 @@ export interface MarkdownComments {
   comment(): boolean;
   /// Apre la discussione del commento che si guarda da `anchor`.
   open(anchor: number): void;
+  /// La discussione che contiene `pos`, se la nota ha i commenti: il menu
+  /// del tasto destro sul commento (C8) la legge da qui.
+  at(pos: number): Discussion | null;
+  /// «Risolvi» dal menu del commento: come il pulsante della discussione,
+  /// con l'avviso e il suo «Annulla».
+  resolve(anchor: number): void;
   /// Il pannello: lo stato di adesso e chi lo segue.
   snapshot(): CommentsSnapshot;
   watch(listener: () => void): () => void;
@@ -360,9 +366,10 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     });
   }
 
-  function finish(kind: "resolve" | "delete"): void {
+  /// Risolve o elimina la discussione aperta, o quella in `anchor` (dal menu).
+  function finish(kind: "resolve" | "delete", anchor: number | null = null): void {
     host.withView((view) => {
-      const found = currentDiscussion(view);
+      const found = anchor === null ? currentDiscussion(view) : discussionAt(view.state, anchor, forms());
       if (!found) return;
       if (!writable()) {
         notify(t("comments.read_only"), "info");
@@ -536,6 +543,8 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     canComment: () => !life.closed && host.mode() !== "reading" && writable() && commentsDeclared(forms()),
     comment,
     open,
+    at: (pos) => (life.closed || !commentsDeclared(forms()) ? null : host.withView((view) => discussionAt(view.state, pos, forms())) ?? null),
+    resolve: (anchor) => finish("resolve", anchor),
     snapshot,
     watch(listener) {
       watchers.add(listener);

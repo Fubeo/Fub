@@ -206,7 +206,7 @@ Lettura e nell'export. `data:` resta sorgente; una remota è un
 [segnaposto](../reference/permissions-and-security.md#immagini-remote).
 
 A riposo un callout è una scheda con l'icona del tipo (💡, 📝, ⚠️, ❓, ✅, ⛔, 💬) e il titolo sopra il testo. In Scrittura
-un callout col cursore dentro resta un riquadro: la pastiglia del tipo apre i tipi, la freccia scambia `+` e `-`. Le voci d'elenco (e le righe che
+un callout col cursore dentro resta un riquadro: la pastiglia del tipo, col nome in italiano («Consiglio» per `[!tip]`), apre i cinque tipi Consiglio, Nota, Attenzione, Domanda e Fatto (un altro tipo di Obsidian che il riquadro ha già resta in cima; gli altri si scrivono a mano), la freccia scambia `+` e `-`. Le voci d'elenco (e le righe che
 ne continuano il paragrafo) vanno a capo sotto il testo; cancellare o spostare righe rinumera le seguenti. L'HTML ammesso
 (`<kbd>`, `<u>`, i [colori](editor-note-extras.md#i-colori)) si vede senza tag. I
 recinti con info string dichiarata (Mermaid, formule) tornano sorgente col

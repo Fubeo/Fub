@@ -55,7 +55,7 @@ describe("in Live", () => {
     const lines = [...document.querySelectorAll(".cm-fub-callout-line")];
     expect(lines).toHaveLength(2);
     expect(lines.every((line) => line.getAttribute("data-callout") === "tip")).toBe(true);
-    expect(document.querySelector(".cm-fub-callout-type")?.textContent).toBe("Tip");
+    expect(document.querySelector(".cm-fub-callout-type")?.textContent).toBe("Consiglio");
     expect(document.querySelector(".cm-fub-callout-fold")?.getAttribute("aria-expanded")).toBe("false");
     expect(document.querySelector(".cm-fub-callout-title")?.textContent).toBe("Consiglio");
     expect(document.querySelector(".cm-content")!.textContent).not.toContain("[!tip]");
@@ -72,11 +72,22 @@ describe("in Live", () => {
     const view = mount(SOURCE, SOURCE.indexOf("tram"));
     document.querySelector<HTMLButtonElement>(".cm-fub-callout-type")!.click();
     const items = [...document.querySelectorAll<HTMLElement>('.cm-fub-callout-menu [role="menuitemradio"]')];
-    expect(items).toHaveLength(13);
-    items.find((item) => item.textContent === "Warning")!.click();
+    // I cinque tipi del prototipo, coi nomi in italiano (#136).
+    expect(items.map((item) => item.textContent)).toEqual(["Consiglio", "Nota", "Attenzione", "Domanda", "Fatto"]);
+    items.find((item) => item.textContent === "Attenzione")!.click();
     expect(view.state.doc.toString()).toBe(SOURCE.replace("[!tip]", "[!warning]"));
     document.querySelector<HTMLButtonElement>(".cm-fub-callout-fold")!.click();
     expect(view.state.doc.toString()).toContain("[!warning]+ Consiglio");
+  });
+
+  it("un tipo di Obsidian fuori dai cinque si legge in italiano e resta in cima al menu (#136)", () => {
+    const doc = "Prima\n\n> [!BUG] Guasto\n> testo";
+    mount(doc, doc.indexOf("testo"));
+    expect(document.querySelector(".cm-fub-callout-type")?.textContent).toBe("Errore");
+    document.querySelector<HTMLButtonElement>(".cm-fub-callout-type")!.click();
+    const items = [...document.querySelectorAll<HTMLElement>('.cm-fub-callout-menu [role="menuitemradio"]')];
+    expect(items.map((item) => item.textContent)).toEqual(["Errore", "Consiglio", "Nota", "Attenzione", "Domanda", "Fatto"]);
+    expect(items[0]!.getAttribute("aria-checked")).toBe("true");
   });
 
   it("con `elemento` la sorgente torna col cursore nel prefisso", () => {

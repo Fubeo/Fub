@@ -19,11 +19,10 @@ import type { SurfaceBlockGroup } from "../../../core/registry";
 import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../../core/editor-menu";
 import { t } from "../../../../i18n/strings";
 import { calloutHead, type CalloutHead } from "./callout-head";
-import { calloutName } from "./callout";
-import { CALLOUT_TYPES } from "./kinds";
+import { calloutChoices, calloutName } from "./callout";
 import { parseImage, widthWritable, rewriteImage, openImageAt, type ImageSource } from "./image-live";
 import { codeBlockAt, linkAt, tableRowAt, taskAt } from "./menu";
-import { REMINDER_ACTION } from "./slash";
+import { DUE_ACTION, REMINDER_ACTION } from "./slash";
 import { liveStrings } from "./strings";
 import {
   besideCardAt,
@@ -336,8 +335,8 @@ const LABELS = {
 type Build<K extends BlockKind> = (block: Extract<MarkdownBlock, { kind: K }>, host: BlockGroupHost, writable: boolean) => SurfaceMenuEntry[];
 
 const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
-  // La scadenza è la `@` del compito, che in un compito propone `📅` (il
-  // comando `markdown.date`), scritta in fondo alla riga. Il promemoria
+  // La scadenza (#134) apre il calendario, che scrive `📅 AAAA-MM-GG` in
+  // fondo alla riga (`DUE_ACTION`, `due-picker.ts`). Il promemoria
   // (T36) apre la scelta del giorno e dell'ora sul compito (`REMINDER_ACTION`).
   task: (block, host, writable) => {
     if (!writable) return [];
@@ -346,10 +345,10 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       return { selection: { anchor: line.to }, scrollIntoView: true };
     });
     return [{
-      id: "markdown.date",
+      id: DUE_ACTION,
       label: liveStrings.t("blockgroup.task.due"),
       icon: "fmt-date",
-      action: "markdown.date",
+      action: DUE_ACTION,
       run: toEnd,
     }, {
       id: REMINDER_ACTION,
@@ -365,11 +364,11 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       label: calloutName(block.head.type),
       icon: "fmt-callout",
       description: liveStrings.t("live.callout.types"),
-      items: CALLOUT_TYPES.map((type): SurfaceMenuItem => ({
+      items: calloutChoices(block.head.type).map((type): SurfaceMenuItem => ({
         id: `markdown.callout.type.${type}`,
         label: calloutName(type),
         radio: true,
-        checked: type === block.head.type,
+        checked: type === block.head.type.toLowerCase(),
         run: () => void host.write((state) => setType(state, block.start, type)),
       })),
     },
