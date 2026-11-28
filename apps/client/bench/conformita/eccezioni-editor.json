@@ -78,5 +78,29 @@
     "proprieta": "row-gap",
     "motivo": "Lo stacco di 12 px del prototipo è fra l'icona e il testo, cioè fra le colonne (column-gap, che coincide); nella griglia di Fub titolo e paragrafi stanno su righe diverse della seconda colonna, e uno stacco di righe di 12 px li allontanerebbe: il prototipo li tiene a 2 px (il margine del titolo).",
     "riferimento": "come l'eccezione di display di live.richiamo"
+  },
+  {
+    "pezzo": "diagramma.segmenti",
+    "proprieta": "background",
+    "motivo": "La guida dei due segmenti (Questo / Tutti) nel prototipo è --tray-2 (#eaf0ec di giorno, #1f2922 di notte), un token che la tavolozza di Fub non ha; come il vassoio delle viste (esporta.viste), Fub usa --sheet-2, il vassoio che il piano dà per --tray, invece di un colore scritto a mano.",
+    "riferimento": "PLAN.md, «Dal prototipo» (--tray → --sheet-2); come esporta.viste"
+  },
+  {
+    "pezzo": "diagramma.sorgente",
+    "proprieta": "background",
+    "motivo": "Nel prototipo il fondo del vassoio sta sul riquadro `.dg-ed` e le righe `.dg-src` sono trasparenti; in Fub il sorgente resta nelle righe del recinto (scelta del lavoro: si scrive come la nota) e il riquadro non c'è, quindi il fondo del vassoio (--doc-fill-soft) sta su ogni riga, che insieme fanno il riquadro con gli angoli in cima e in fondo.",
+    "riferimento": "brief del lavoro sul diagramma, decisione 2 (il sorgente resta nelle righe del recinto); skin/diagrams.css, .cm-fub-diagram-src"
+  },
+  {
+    "pezzo": "diagramma.errore",
+    "proprieta": "margin",
+    "motivo": "Nel prototipo la riga dell'errore è dentro il riquadro, sotto il sorgente; in Fub è nel widget del disegno sotto le righe del recinto, e sale di 10 px per attaccarsi all'ultima riga e chiudere il riquadro.",
+    "riferimento": "brief del lavoro sul diagramma, decisione 2; skin/diagrams.css, .cm-fub-diagram-notice"
+  },
+  {
+    "pezzo": "diagramma.errore",
+    "proprieta": "background",
+    "motivo": "Nel prototipo la riga dell'errore eredita il fondo del riquadro `.dg-ed`; in Fub il riquadro non c'è (le righe del recinto lo fanno), e la riga dell'errore porta lo stesso fondo del vassoio (--doc-fill-soft) per continuarlo.",
+    "riferimento": "brief del lavoro sul diagramma, decisione 2; skin/diagrams.css, .cm-fub-diagram-notice"
   }
 ]
