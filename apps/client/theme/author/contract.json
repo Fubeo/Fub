@@ -757,6 +757,7 @@
     "cm-fub-prop-menu-head",
     "cm-fub-prop-menu-label",
     "cm-fub-prop-menu-hint",
+    "cm-fub-prop-menu-more",
     "note-facts",
     "note-fact",
     "note-fact-tags",
@@ -3332,6 +3333,7 @@
     "cm-fub-prop-menu-head": "cornice",
     "cm-fub-prop-menu-label": "cornice",
     "cm-fub-prop-menu-hint": "cornice",
+    "cm-fub-prop-menu-more": "cornice",
     "note-facts": "contenuto",
     "note-fact": "contenuto",
     "note-fact-tags": "contenuto",
@@ -7250,7 +7252,10 @@
         "cm-fub-prop-menu",
         "cm-fub-prop-menu-head",
         "cm-fub-prop-menu-label",
-        "cm-fub-prop-menu-hint"
+        "cm-fub-prop-menu-hint",
+        "cm-fub-prop-menu-more",
+        "kit-list-item",
+        "kit-list-highlight"
       ],
       "states": [
         "rest",
@@ -13694,7 +13699,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2573,
+    "hooks": 2574,
     "state_names": 7,
     "assigned_states": 1239,
     "components": 369,

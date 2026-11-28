@@ -1051,7 +1051,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
   const note = noteElement();
   const foot = document.createElement("p");
   foot.className = "cm-fub-prop-foot";
-  const footIcon = iconEl("base-sliders");
+  const footIcon = iconEl("prop-sliders");
   footIcon?.setAttribute("aria-hidden", "true");
   const footText = document.createElement("span");
   footText.textContent = liveStrings.t("page.properties.options.foot", { key: entry.key });

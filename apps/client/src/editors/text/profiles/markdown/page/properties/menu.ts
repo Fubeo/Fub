@@ -17,8 +17,11 @@ interface MenuItem {
   readonly id: string;
   readonly label: string;
   readonly icon?: string;
-  /// Ciò che sta a destra, più piano: il tipo attuale accanto a «Tipo».
+  /// Ciò che sta sotto il nome, più piano: il tipo attuale sotto «Tipo»
+  /// (`.lb small` del prototipo).
   readonly hint?: string;
+  /// La voce apre un sottomenu: la freccia a destra lo dice.
+  readonly submenu?: boolean;
   readonly role: "menuitem" | "menuitemradio" | "heading";
   readonly checked?: boolean;
   readonly danger?: boolean;
@@ -37,7 +40,7 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
       close();
       openRenameDialog(entry, anchor, host, life);
     } },
-    ...(host.setType ? [{ id: "type", label: liveStrings.t("page.properties.type"), icon: rowIcon(kind), hint: typeName(type), role: "menuitem" as const, run: () => {
+    ...(host.setType ? [{ id: "type", label: liveStrings.t("page.properties.type"), icon: rowIcon(kind), hint: typeName(type), submenu: true, role: "menuitem" as const, run: () => {
       show("types", `type-${type}`);
     } }] : []),
     // Con quattro voci o meno sono tutte in evidenza: niente da spostare.
@@ -90,13 +93,20 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
       figure?.setAttribute("aria-hidden", "true");
       const text = document.createElement("span");
       text.className = "cm-fub-prop-menu-label";
-      text.textContent = item.label;
       const parts: Node[] = [...(figure ? [figure] : []), text];
       if (item.hint) {
-        const hint = document.createElement("span");
+        const name = document.createElement("span");
+        name.textContent = item.label;
+        const hint = document.createElement("small");
         hint.className = "cm-fub-prop-menu-hint";
         hint.textContent = item.hint;
-        parts.push(hint);
+        text.append(name, hint);
+      } else text.textContent = item.label;
+      if (item.submenu) {
+        const more = iconEl("chevron");
+        more?.classList.add("cm-fub-prop-menu-more");
+        more?.setAttribute("aria-hidden", "true");
+        if (more) parts.push(more);
       }
       if (item.role === "menuitemradio") {
         const check = document.createElement("span");
