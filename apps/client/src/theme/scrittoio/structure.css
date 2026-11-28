@@ -855,6 +855,10 @@ body {
 /* Il foglio sta sopra i vicini, perché la sua ombra cada su di loro e non
    sotto: l'ispettore viene dopo nel DOM e la coprirebbe. Divisori, cassetti
    e menu restano sopra. */
+/* Il riquadro misura sé stesso (`container: pane`, come il foglio della
+   cornice nuova): nel foglio stretto la pelle stringe la barra di formato e
+   allarga la sbirciata (`skin/fogli-stretti.css`). La sua larghezza la dà la
+   divisione dei riquadri, mai il contenuto. */
 .pane {
   display: flex;
   flex-direction: column;
@@ -863,6 +867,8 @@ body {
   position: relative;
   z-index: var(--z-sheet);
   isolation: isolate;
+  container-type: inline-size;
+  container-name: pane;
 }
 
 /* La carta comincia `--tab-lap` sopra il fondo della striscia: lì la linguetta

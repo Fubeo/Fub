@@ -192,12 +192,6 @@ const FUORI_DAL_FOGLIO = "fuori dal foglio della cornice";
 /// I pezzi che hanno ancora differenze, e chi li corregge. Non si
 /// confrontano finché non passano in `PEZZI`.
 export const DA_COPRIRE = [
-  {
-    id: "esporta.dg-togli-stili",
-    prototipo: '.px-sec[data-sec="diagrammi"] .px-link.in',
-    app: "#export-dg-clear-own",
-    perche: "«Togli lo stile dato a N» c'è solo con uno stile dato a un diagramma solo, e quello lo dà il clic sulla pagina (T76): nessuna vista lo apre ancora dai due lati",
-  },
   // ── pezzi che la mappa nomina ma non può ancora leggere ──────────────────
   {
     id: "compiti.ispettore",

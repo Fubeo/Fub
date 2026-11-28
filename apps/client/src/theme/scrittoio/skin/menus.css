@@ -914,6 +914,7 @@
   color: var(--text);
   font-weight: var(--weight-bold);
 }
+.format-bar-follow .format-bar-insert > svg { width: 14px; height: 14px; } /* il «+» piccolo del prototipo (.i.s) */
 .format-bar-follow .format-bar-insert:hover:not(:disabled) {
   background: var(--sheet);
 }

@@ -11683,6 +11683,24 @@
       ]
     },
     {
+      "name": "export-print-page",
+      "part": "export-pagina",
+      "hooks": [
+        "export-measure",
+        "export-page",
+        "print-page",
+        "markdown-rendered",
+        "callout",
+        "callout-title",
+        "task",
+        "base-surface"
+      ],
+      "states": [
+        "rest",
+        "selected"
+      ]
+    },
+    {
       "name": "draw-dialog-base",
       "part": "draw-dialogs",
       "hooks": [
@@ -12308,6 +12326,52 @@
         "rest",
         "hover",
         "focused"
+      ]
+    },
+    {
+      "name": "document-column",
+      "part": "fogli-stretti",
+      "hooks": [
+        "pane-editor",
+        "pane-preview",
+        "markdown-preview",
+        "cm-content",
+        "fub-note--wide",
+        "cm-fub-page-cover"
+      ],
+      "states": [
+        "rest",
+        "focused"
+      ]
+    },
+    {
+      "name": "format-bar",
+      "part": "fogli-stretti",
+      "hooks": [
+        "format-bar-follow",
+        "format-bar-insert",
+        "format-bar-text"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
+      "name": "note-peek",
+      "part": "fogli-stretti",
+      "hooks": [
+        "note-peek"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
       ]
     },
     {
@@ -13588,8 +13652,8 @@
     "optional_roles": 73,
     "hooks": 2569,
     "state_names": 7,
-    "assigned_states": 1224,
-    "components": 364,
+    "assigned_states": 1238,
+    "components": 368,
     "preference_tokens": 196
   }
 }
