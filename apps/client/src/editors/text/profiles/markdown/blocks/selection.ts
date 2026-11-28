@@ -73,8 +73,8 @@ export const blockSelection = StateField.define<BlockSelection | null>({
       head: tr.changes.mapPos(value.head, 1),
       depth: value.depth,
     };
-    // Resta finché la selezione sotto copre ancora quei blocchi: una battuta,
-    // un clic o un incolla la fanno tornare testo.
+    // Resta finché la selezione sotto copre ancora quei blocchi: un clic o un
+    // incolla la fanno tornare testo (le battute non scrivono: `noTyping`).
     return stillCovers(tr.state, mapped) ? mapped : null;
   },
 });
@@ -292,6 +292,12 @@ const clipboard = EditorView.domEventHandlers({
   },
 });
 
+/// Con dei blocchi scelti le lettere e lo Spazio non scrivono al loro posto:
+/// la selezione è di blocchi, non di testo (gesti-editor D-32, prototipo
+/// 4411: lì un tasto qualsiasi non tocca i blocchi). Invio o Esc tornano al
+/// testo; incollare resta un gesto voluto e sostituisce.
+const noTyping = EditorView.inputHandler.of((view) => !view.state.readOnly && Boolean(view.state.field(blockSelection, false)));
+
 const attributes = EditorView.editorAttributes.compute([blockSelection], (state): Record<string, string> =>
   state.field(blockSelection) ? { class: "cm-fub-blocks-selecting" } : {});
 
@@ -301,5 +307,6 @@ export const blockSelectionExtension: Extension = [
   selectionDecorations,
   attributes,
   clipboard,
+  Prec.high(noTyping),
   Prec.high(keymap.of(blockSelectionKeys)),
 ];

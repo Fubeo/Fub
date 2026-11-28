@@ -140,7 +140,8 @@ Shift+↑/↓ allarga ai fratelli, ↑/↓
 passano al blocco vicino, Canc e Backspace eliminano i blocchi con le loro righe
 vuote e l'avviso «Eliminato: Testo.» (o «Eliminati N blocchi.») offre
 «Annulla», che rimette il testo anche dopo altre modifiche (`undo-offer.ts`);
-tagliare non ha l'avviso, il testo è negli appunti. Mod+D duplica, Invio ed Esc tornano al testo. Copiare e tagliare
+tagliare non ha l'avviso, il testo è negli appunti. Mod+D duplica, Invio ed Esc tornano al testo;
+le lettere e lo Spazio non scrivono al posto dei blocchi scelti, incollare sì. Copiare e tagliare
 lavorano sul Markdown dei blocchi interi. La selezione è del riquadro: un altro
 riquadro sulla stessa nota non la vede, e le modifiche che arrivano da lì non
 diventano battute nella sua cronologia. Lo screen reader sente quanti blocchi

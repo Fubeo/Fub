@@ -205,8 +205,8 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 161 | Pieno schermo: clic sullo sfondo | `pointerup` → idem | 3875 | un clic sullo sfondo senza trascinare chiude | uguale | [D-28] Dal codice (`ui/lightbox.ts`) |
 | 162 | Pieno schermo: Esc | tasto | 3876 | chiude | uguale | [D-29] |
 | 163 | Pieno schermo: × | `.dg-full-x` → idem | 3877 | chiude | uguale | [D-30] Dal codice (`ui/lightbox.ts`) |
-| 164 | Blocco del diagramma selezionato, Invio | tasto | 4417 | con il blocco scelto (Esc dal sorgente) Invio apre il sorgente; ma il blocco non si sceglie con le frecce, e un clic sul disegno mette il cursore nel sorgente | diverso | [D-31] Dal codice (`diagram-live.ts`, `diagramBlockKeys`) e dalla sonda. Il prototipo sceglie il blocco col clic sul disegno (riga 3908); nell'app, dopo il clic, Invio spezza «flowchart TD» in due righe e il diagramma non si disegna più |
-| 165 | Blocco del diagramma selezionato, Spazio | tasto | 4417 | con il blocco scelto (Esc dal sorgente) lo Spazio ingrandisce; dopo un clic sul disegno lo Spazio scrive nel sorgente; su un paragrafo scelto ne sostituisce il testo | diverso | [D-32] Il prototipo ingrandisce e non cancella un blocco di testo scelto. Sonde: dopo il clic «flowchart TD» diventa «flowchart T D»; con «Dopo la tabella.» scelto resta solo uno spazio. Che Ctrl+Z li riporti non è provato |
+| 164 | Blocco del diagramma selezionato, Invio | tasto | 4417 | coi Blocchi il clic sul disegno sceglie il blocco, e Invio apre il sorgente col cursore all'inizio del corpo; il doppio clic lo apre subito | uguale | [D-31] corretto (`diagram-pointer.dom.test.ts`); anche le frecce da un blocco vicino lo scelgono |
+| 165 | Blocco del diagramma selezionato, Spazio | tasto | 4417 | col diagramma scelto lo Spazio ingrandisce e non scrive nel recinto; su un paragrafo scelto le lettere e lo Spazio non scrivono, Invio torna al testo | uguale | [D-32] corretto (`diagram-pointer.dom.test.ts`); incollare sui blocchi scelti li sostituisce ancora |
 
 ## Riepilogo
 

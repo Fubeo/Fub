@@ -87,7 +87,10 @@ Invio o Spazio scelgono, Esc chiude.
 
 ## Il diagramma scelto come blocco
 
-Con i Blocchi accesi, quando la selezione è il solo blocco del diagramma:
+Con i Blocchi accesi e in Scrittura un clic sul disegno sceglie il blocco del
+diagramma (come le frecce da un blocco vicino, o Esc dal sorgente), e il doppio
+clic apre il sorgente; senza Blocchi il clic porta il cursore nel sorgente.
+Quando la selezione è il solo blocco del diagramma:
 
 - **Invio** apre il sorgente, col cursore all'inizio del corpo (finché si
   scelgono blocchi il diagramma si vede disegnato, non nel suo sorgente);
