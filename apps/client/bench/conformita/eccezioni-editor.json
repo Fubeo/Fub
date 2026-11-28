@@ -276,5 +276,59 @@
     "proprieta": "background",
     "motivo": "Nel prototipo la riga dell'errore eredita il fondo del riquadro `.dg-ed`; in Fub il riquadro non c'è (le righe del recinto lo fanno), e la riga dell'errore porta lo stesso fondo del vassoio (--doc-fill-soft) per continuarlo.",
     "riferimento": "brief del lavoro sul diagramma, decisione 2; skin/diagrams.css, .cm-fub-diagram-notice"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "margin",
+    "motivo": "Nel prototipo la riga del compito è una riga flessibile, e la casella scende di calc(.81em − 8.5px) per stare al centro della prima riga di testo. Nell'app la casella è un widget dentro la riga di CodeMirror, in fila col testo: la allinea vertical-align: -0.14em, e i 0,46em a destra sono lo spazio fra casella e testo che nel prototipo dà il gap della riga. A vista la casella sta nello stesso punto.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox; prototipo riga 336 (.chk)"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "display",
+    "motivo": "La casella dell'app è un <input type=checkbox> nella riga di testo di CodeMirror, in fila col testo: inline-grid (il segno al centro, come la grid del prototipo) e non grid, che la staccherebbe dalla riga e romperebbe la misura del cursore.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox; prototipo riga 336 (.chk)"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "font",
+    "motivo": "La casella dell'app è un <input> senza testo, col carattere predefinito dei controlli; nel prototipo è un elemento che eredita il carattere della riga. Il carattere non si vede (la casella non ha testo), e cambiarlo sposterebbe l'allineamento, che è in em.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "color",
+    "motivo": "La casella dell'app è un <input> senza testo, col colore predefinito dei controlli: la spunta è un fondo (::before), non testo, e quel colore non si vede.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox::before"
+  },
+  {
+    "pezzo": "live.persona",
+    "proprieta": "display",
+    "motivo": "La persona dell'app è un segno di CodeMirror sul testo del collegamento, in fila con la riga: inline-flex la farebbe una scatola, e il cursore non entrerebbe più nel nome per correggerlo. A vista la pastiglia è la stessa.",
+    "riferimento": "skin/document.css, .cm-fub-person; prototipo riga 356 (.pill-in)"
+  },
+  {
+    "pezzo": "live.persona",
+    "proprieta": "gap",
+    "motivo": "Lo spazio fra la @ e il nome è quello di una scatola flessibile; la persona dell'app sta in fila col testo (vedi display), e la @ sta a ridosso del nome come nel prototipo.",
+    "riferimento": "come l'eccezione di display di live.persona"
+  },
+  {
+    "pezzo": "live.persona",
+    "proprieta": "white-space",
+    "motivo": "CodeMirror scrive white-space: pre sulle righe del testo, e la persona lo eredita: gli spazi del nome restano quelli del file. nowrap del prototipo li fonderebbe, e il cursore non corrisponderebbe più ai caratteri.",
+    "riferimento": "skin/document.css, .cm-fub-person; prototipo riga 356 (.pill-in)"
+  },
+  {
+    "pezzo": "live.scheda-nota-copertina",
+    "proprieta": "background",
+    "motivo": "La striscia del prototipo va da --cover-c a --cover-a, colori della sua copertina che la tavolozza di Fub non ha. L'app usa le tinte gialla e verde della pagina (--doc-tint-yellow, --doc-tint-green), le stesse della copertina della testata, che il tema genera anche ad alto contrasto: lo stesso giallo che va al verde, un poco più carico.",
+    "riferimento": "skin/sheets.css, .cm-fub-note-card-cover; skin/document-page.css, .cm-fub-page-cover"
+  },
+  {
+    "pezzo": "live.ripiegabile-corpo",
+    "proprieta": "padding",
+    "motivo": "Nel prototipo il corpo rientra di 28 px di padding. Nell'app il corpo è fatto di righe di CodeMirror, e il rientro è un margine di 1,4em per livello (25 px al primo): il padding delle righe è della pelle e del rientro sospeso degli elenchi, che vi si sommano, e un ripiegabile dentro un altro rientra ancora.",
+    "riferimento": "details-live.ts, il tema dei ripiegabili (.cm-line[data-details-depth])"
   }
 ]

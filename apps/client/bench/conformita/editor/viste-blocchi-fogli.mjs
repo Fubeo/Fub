@@ -59,6 +59,30 @@ export const VISTE_BLOCCHI_FOGLI = {
     },
     app: { scena: "blocchi-01-passaggio" },
   },
+  /// I pezzi della Live che le altre scene non hanno: la persona, la
+  /// scadenza lontana, la casella del compito e la scheda di una nota. Il
+  /// prototipo a riposo li ha nel compito «Mandare l'elenco» e in fondo alla
+  /// nota (`B0`); l'app dalla scena che li mette in una nota sola.
+  "live-pezzi": {
+    stati: TUTTI,
+    prototipo: { prepara: aRiposo },
+    app: { scena: "live-31-pezzi" },
+  },
+  /// Il ripiegabile aperto: il prototipo lo tiene chiuso, e il clic sulla sua
+  /// freccia (riga 4365) lo apre; poi il puntatore torna a riposo. L'app
+  /// dalla stessa scena dei pezzi, col ripiegabile scritto aperto.
+  "live-ripiegabile-aperto": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await aRiposo(page);
+        await page.click("#win .blk[data-id='prev'] .tw");
+        await page.waitForSelector("#win .blk.open[data-id='prev'] .toggle-b");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: { scena: "live-31-pezzi" },
+  },
   /// L'editor dentro un foglio stretto della cornice (620, 540, 400 e 340
   /// px): il prototipo montato come nel simulatore della cornice, con le sue
   /// regole (`comuni.mjs`, `nelFoglio`); l'app con il foglio a fuoco largo

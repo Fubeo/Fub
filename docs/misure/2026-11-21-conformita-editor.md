@@ -251,9 +251,9 @@ contro 12.
 I pezzi interi da coprire sono tipi che una delle due parti non mostra: la
 nota della scena `esporta-pdf` non ha ripiegabili, figure, formule in
 blocco, trasclusioni né schede di nota (il prototipo non ha una
-citazione); nessuna scena della Live mostra la scheda di una nota, la
-scadenza lontana, la persona in riga o il corpo del ripiegabile aperto;
-l'icona del richiamo dell'app non è un elemento. Nei fogli stretti i
+citazione); la scheda di una nota, la scadenza lontana, la persona in
+riga e il corpo del ripiegabile aperto hanno una scena dal 2026-11-28
+(`live-31-pezzi`, sotto); l'icona del richiamo dell'app non è un elemento. Nei fogli stretti i
 gruppi nascosti della barra non hanno stili da leggere, e la sbirciata
 non ha una scena.
 
@@ -265,12 +265,32 @@ il CSS del prototipo nella pelle; le loro voci sono uscite da
 L'icona del richiamo ora è il `::before` del richiamo, ed è un pezzo
 della mappa. Restano due eccezioni in `eccezioni-editor.json`: il
 richiamo è una griglia, non una riga flessibile, perché il markup del
-renderer mette titolo e testo fratelli dell'icona. Restano voci intere
-la scheda di una nota, la scadenza lontana, la persona in riga e il
-corpo del ripiegabile: il loro CSS è spostato, ma nessuna scena li mostra.
+renderer mette titolo e testo fratelli dell'icona.
 La pagina stampata di Esporta PDF tiene il richiamo e la casella di
 prima, finché la stampa non ha la sua forma: le regole nuove escludono
 `.print-page`.
+
+### La scena dei pezzi della Live
+
+Dal 2026-11-28 la scena `live-31-pezzi` mette in una nota sola i pezzi
+che le altre scene non avevano: un compito con una persona (`@`) e una
+scadenza lontana, un ripiegabile aperto e la scheda di una nota con
+icona, descrizione e copertina. La leggono due viste della mappa:
+`live-pezzi` (il prototipo a riposo) e `live-ripiegabile-aperto` (il
+prototipo col ripiegabile aperto dal clic sulla sua freccia). Ne escono
+da `DA_COPRIRE` sette pezzi interi: la casella del compito, la persona,
+la scadenza lontana, la scheda, il suo titolo, la sua copertina e il
+corpo del ripiegabile.
+
+La scheda è stata corretta nella pelle: il testo nell'inchiostro della
+pagina (descrizione e data restano grigie), e la copertina che va dal
+giallo al verde con la sagoma di una pagina a due righe, come il
+prototipo. Restano eccezioni scritte in `eccezioni-editor.json`: la
+casella e la persona stanno in fila nella riga di CodeMirror (margine,
+`display`, `gap`, `white-space`; carattere e colore della casella, che
+non ha testo); la copertina usa le tinte della pagina, perché Fub non ha
+i colori di copertina del prototipo; il corpo del ripiegabile rientra di
+un margine per livello, non di un padding.
 
 ### Come si applica `embed.css`
 
@@ -301,7 +321,7 @@ Pezzi del prototipo senza una voce nella mappa, e perché:
 | Area | Non coperti | Perché |
 |---|---|---|
 | esporta PDF | 24 | varianti dei pannelli che nessuna vista apre; la pagina stampata entra il 2026-11-28 (12 pezzi), ma 6 tipi di blocco la nota della scena non li ha |
-| blocchi Live | 33 | entrano il 2026-11-28 testo, compiti, richiamo, collegamento, ripiegabile, immagine, trasclusione e maniglie (17 pezzi); restano la scheda di una nota, la scadenza lontana, la persona in riga e il corpo del ripiegabile, senza scena, e citazione, elenco e codice, che il prototipo non mostra |
+| blocchi Live | 27 | entrano il 2026-11-28 testo, compiti, richiamo, collegamento, ripiegabile, immagine, trasclusione e maniglie (17 pezzi); il 2026-11-28 entrano anche la casella intera, la scheda di una nota, la scadenza lontana, la persona in riga e il corpo del ripiegabile (scena `live-31-pezzi`); restano citazione, elenco e codice, che il prototipo non mostra |
 | cornice di contesto | 42 | binario, cassetto e schede di Scrittoio 2: cornice d'altro piano, non dell'editor |
 | tabelle e fogli | 7 | dal 2026-11-28 solo pezzi interi in `DA_COPRIRE`: fantasma e anteprima del riempimento (si vedono solo a metà gesto); intestazioni, numeri, totali, formule ed errori del foglio nella nota (Fub mostra la formattazione del file e non dà ruoli alle celle) |
 | diagramma | 6 | dal 2026-11-28 solo pezzi interi: il riquadro del sorgente accanto al disegno (l'app non l'ha) e nodi, rombi, pillole, frecce, etichette (l'app mostra il diagramma come immagine) |

@@ -211,12 +211,6 @@ export const DA_COPRIRE = [
       "i Compiti nell'ispettore (#432, `.ith`/`.trow`): il banco non ha una scena con la vista dei compiti, e l'ispettore del banco non ne ha la scheda",
   },
   {
-    id: "compiti.nota",
-    prototipo: ".chk",
-    app: null,
-    perche: "la casella dei compiti nel testo della nota: nessun lavoro l'ha ancora portata dal prototipo",
-  },
-  {
     id: "proprieta.opzione",
     prototipo: ".opt",
     app: null,

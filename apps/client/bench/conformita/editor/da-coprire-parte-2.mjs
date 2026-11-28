@@ -51,41 +51,4 @@ export const DA_COPRIRE_PARTE_2 = [
     app: ".export-slot .print-body blockquote",
     perche: `${C}: al contrario, la nota del prototipo non ha una citazione (il suo CSS sì, riga 1099): dal lato del prototipo non c'è un elemento da leggere`,
   },
-  // ── blocchi Live: ciò che il banco non apre ancora ──────────────────────
-  {
-    id: "live.scheda-nota",
-    prototipo: ".card",
-    app: ".cm-fub-note-card",
-    perche: `${C}: la scheda di una nota (un paragrafo che è solo il collegamento a una nota) c'è nell'app (\`link-card.ts\`), ma nessuna scena del banco la mostra; aggiungerla vuole le foto del runner`,
-  },
-  {
-    id: "live.scheda-nota-titolo",
-    prototipo: ".card-t",
-    app: ".cm-fub-note-card-title",
-    perche: `${C}: come la scheda della nota; nel prototipo il titolo è 600 16 px/1.3 col carattere di lettura`,
-  },
-  {
-    id: "live.scheda-nota-copertina",
-    prototipo: ".card-img",
-    app: ".cm-fub-note-card-cover",
-    perche: `${C}: come la scheda della nota; nel prototipo la copertina è larga 132 px`,
-  },
-  {
-    id: "live.scadenza",
-    prototipo: ".due:not(.soon)",
-    app: ".pane.focus .cm-fub-due:not(.cm-fub-due-near)",
-    perche: `${C}: la scadenza lontana (grigia): la scena dei promemoria ha solo una scadenza vicina`,
-  },
-  {
-    id: "live.persona",
-    prototipo: ".pill-in.at",
-    app: ".pane.focus .cm-fub-person",
-    perche: `${C}: la persona in riga (@): nessuna scena della Live la mostra`,
-  },
-  {
-    id: "live.ripiegabile-corpo",
-    prototipo: ".toggle-b",
-    app: ".pane.focus .cm-fub-details-body",
-    perche: `${C}: il prototipo ha il ripiegabile chiuso in ogni passo: il corpo non è visibile dal suo lato`,
-  },
 ];
