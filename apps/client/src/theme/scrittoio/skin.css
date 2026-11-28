@@ -6405,7 +6405,7 @@ kbd,
   border-radius: 12px;
   background: var(--doc-bg);
   box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
-  color: var(--doc-gutter-fg);
+  color: var(--doc-fg);
   font: 13px/1.4 var(--font-ui);
   text-align: left;
   cursor: pointer;
@@ -6447,7 +6447,11 @@ kbd,
   width: 100%;
   height: 100%;
 }
+/* La descrizione (il prototipo `.card-d`) nel grigio della pagina; la riga
+   della data (`.card-m`, il suo `--faint`) nello stesso grigio, perché Fub
+   non ha un terzo grigio. */
 .cm-fub-note-card-desc {
+  color: var(--doc-gutter-fg);
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -6455,21 +6459,29 @@ kbd,
   overflow-wrap: anywhere;
 }
 .cm-fub-note-card-meta {
+  color: var(--doc-gutter-fg);
   font-size: 12px;
 }
-/* La copertina: il colore scritto in `cover:`, o la striscia del tema. */
+/* La copertina: il colore scritto in `cover:`, o la striscia del prototipo
+   (`.card-img`, riga 379), dal giallo della copertina al suo verde. Fub non ha
+   i `--cover-c` e `--cover-a` del prototipo: prende le tinte gialla e verde
+   della pagina, le stesse della copertina della testata. Dentro, la sagoma
+   di una pagina con le due righe di testo del prototipo. */
 .cm-fub-note-card-cover {
   position: relative;
   flex: none;
   width: 132px;
-  background: linear-gradient(135deg, var(--sheet-2), var(--accent-wash));
+  background: linear-gradient(135deg, var(--doc-tint-yellow), var(--doc-tint-green));
 }
 .cm-fub-note-card-cover::after {
   content: "";
   position: absolute;
   inset: 18px 22px;
-  border: 1.5px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--doc-fg) 18%, transparent);
   border-radius: 3px;
+  box-shadow:
+    inset 18px 0 0 -16px color-mix(in srgb, var(--doc-fg) 18%, transparent),
+    inset -30px 0 0 -28px color-mix(in srgb, var(--doc-fg) 18%, transparent);
 }
 :root[data-client-shell="mobile"] .cm-fub-note-card-cover {
   width: 88px;
