@@ -272,4 +272,54 @@ export const VISTE_AREE = {
       },
     },
   },
+  /// L'avviso con del codice: il prototipo dopo il clic sulla prima etichetta
+  /// della testata («Cerca `tag:…` nel vault», riga 4360); l'app con la sua
+  /// `notify()` e un pezzo di codice tipizzato (`NoticePart`), la stessa frase.
+  "avviso-codice": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.click("#win [data-tag] >> nth=0");
+        await page.waitForSelector("#win #toast:not([hidden]) code");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "startup",
+      prepara: async (page) => {
+        await page.evaluate(async () => {
+          const { notify, noticeCode } = await import("/src/ui/notify.ts");
+          notify(["Cerca ", noticeCode("tag:mostra"), " nel vault, col pannello delle etichette."]);
+        });
+        await page.waitForSelector("#toasts .toast .toast-text code");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
+  /// La sbirciata di una nota con un'icona: il prototipo come nella vista
+  /// `sbirciata` (la sua nota ha sempre l'icona); l'app dalla nota della Live
+  /// con l'icona (`?live=pagina`), aperta nella sbirciata dal lanciatore con
+  /// Alt Invio.
+  "sbirciata-icona": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La sbirciata");
+        await page.waitForSelector("#win #peek:not([hidden]) .peek-b .pi");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "scrittura-a-riposo",
+      prepara: async (page) => {
+        await page.click("#pill");
+        await page.waitForSelector(".launcher-input:focus");
+        await page.fill(".launcher-input", "Live");
+        await page.waitForSelector('.launcher-row:has-text("Live")');
+        await page.keyboard.press("Alt+Enter");
+        await page.waitForSelector(".note-peek .note-peek-body .cm-fub-page-icon");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
 };

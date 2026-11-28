@@ -50610,6 +50610,194 @@
           ]
         }
       }
+    },
+    "avviso.codice": {
+      "chiaro-1280": {
+        "prototipo": "#toast code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1px",
+          "padding-right": "5px",
+          "padding-bottom": "1px",
+          "padding-left": "5px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          "font-size": "10.5px",
+          "font-weight": "400",
+          "line-height": "15.225px",
+          "letter-spacing": "normal",
+          "color": "rgb(238, 243, 240)",
+          "background-color": "rgba(255, 255, 255, 0.14)",
+          "background-image": "none",
+          "overflow-wrap": "anywhere"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#toast code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1px",
+          "padding-right": "5px",
+          "padding-bottom": "1px",
+          "padding-left": "5px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          "font-size": "10.5px",
+          "font-weight": "400",
+          "line-height": "15.225px",
+          "letter-spacing": "normal",
+          "color": "rgb(20, 32, 25)",
+          "background-color": "rgba(255, 255, 255, 0.14)",
+          "background-image": "none",
+          "overflow-wrap": "anywhere"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": "#toast code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1px",
+          "padding-right": "5px",
+          "padding-bottom": "1px",
+          "padding-left": "5px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          "font-size": "10.5px",
+          "font-weight": "400",
+          "line-height": "15.225px",
+          "letter-spacing": "normal",
+          "color": "rgb(238, 243, 240)",
+          "background-color": "rgba(255, 255, 255, 0.14)",
+          "background-image": "none",
+          "overflow-wrap": "anywhere"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": "#toast code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1px",
+          "padding-right": "5px",
+          "padding-bottom": "1px",
+          "padding-left": "5px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          "font-size": "10.5px",
+          "font-weight": "400",
+          "line-height": "15.225px",
+          "letter-spacing": "normal",
+          "color": "rgb(20, 32, 25)",
+          "background-color": "rgba(255, 255, 255, 0.14)",
+          "background-image": "none",
+          "overflow-wrap": "anywhere"
+        },
+        "fub": {}
+      }
+    },
+    "sbirciata.icona": {
+      "chiaro-1280": {
+        "prototipo": ".peek-b .pi",
+        "contesto": "documento",
+        "proprieta": {
+          "height": "40px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "40px",
+          "font-weight": "400",
+          "line-height": "40px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "scuro-1280": {
+        "prototipo": ".peek-b .pi",
+        "contesto": "documento",
+        "proprieta": {
+          "height": "40px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "40px",
+          "font-weight": "400",
+          "line-height": "40px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 234, 230)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "chiaro-700": {
+        "prototipo": ".peek-b .pi",
+        "contesto": "documento",
+        "proprieta": {
+          "height": "40px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "40px",
+          "font-weight": "400",
+          "line-height": "40px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      },
+      "scuro-700": {
+        "prototipo": ".peek-b .pi",
+        "contesto": "documento",
+        "proprieta": {
+          "height": "40px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "font-family": "Newsreader, Georgia, \"Times New Roman\", serif",
+          "font-size": "40px",
+          "font-weight": "400",
+          "line-height": "40px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 234, 230)"
+        },
+        "fub": {
+          "color": [
+            "var(--doc-fg)"
+          ]
+        }
+      }
     }
   }
 }

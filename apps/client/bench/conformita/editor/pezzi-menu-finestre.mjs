@@ -146,6 +146,15 @@ export const PEZZI_MENU_FINESTRE = [
     app: "#toasts .toast .toast-action",
     proprieta: ["height", "padding", "border-radius", "font", "color", "background"],
   },
+  // Un tasto o un nome detto dall'avviso (`.toast code`, riga 965, sopra la
+  // regola generale di `code`, riga 30): un pezzo tipizzato di `notify()`.
+  {
+    id: "avviso.codice",
+    vista: "avviso-codice",
+    prototipo: "#toast code",
+    app: "#toasts .toast .toast-text code",
+    proprieta: ["padding", "border-radius", "font", "color", "background", "overflow-wrap"],
+  },
   // ── l'anteprima di un collegamento (`.hovercard`, riga 555 del prototipo):
   // nella cornice è la scheda del kit sui collegamenti (`sheets/link-card.ts`)
   {

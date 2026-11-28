@@ -235,4 +235,14 @@ export const PEZZI_COMMENTI_SBIRCIATA = [
     app: ".note-peek-body .cm-content > .cm-line:not(.cm-fub-heading-line):not(.cm-fub-code-line)",
     proprieta: ["font", "color"],
   },
+  // L'icona grande della nota in testa alla sbirciata (`.peek-b .pi`, riga
+  // 584): nell'app è il pulsante dell'icona della testata della pagina.
+  {
+    id: "sbirciata.icona",
+    vista: "sbirciata-icona",
+    contesto: "documento",
+    prototipo: ".peek-b .pi",
+    app: ".note-peek-body .cm-fub-page-icon",
+    proprieta: ["height", "padding", "font", "color"],
+  },
 ];

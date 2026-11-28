@@ -401,16 +401,4 @@ export const DA_COPRIRE = [
     app: ".mermaid-diagram-view img",
     perche: "controllo del 2026-11-28: le etichette delle frecce stanno dentro l'immagine del diagramma",
   },
-  {
-    id: "avviso.codice",
-    prototipo: ".toast code",
-    app: null,
-    perche: "controllo del 2026-11-28: un tasto o un nome scritto nell'avviso (`code`): l'app scrive l'avviso come testo semplice (`notify` prende una stringa), e dargli una forma è logica dell'avviso, non aspetto",
-  },
-  {
-    id: "sbirciata.icona",
-    prototipo: ".peek-b .pi",
-    app: null,
-    perche: "controllo del 2026-11-28: l'icona grande della nota in testa alla sbirciata: la nota del banco non ha un'icona, e la sbirciata dell'app mostra la nota com'è",
-  },
 ];
