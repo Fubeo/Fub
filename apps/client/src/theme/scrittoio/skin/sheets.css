@@ -1058,6 +1058,8 @@
 }
 .note-peek-close {
   padding: 0 5px;
+  /* Il bottone a icona del prototipo (`.ib`, PLAN-ui/editor.html riga 189). */
+  transition: background 0.12s, color 0.12s;
 }
 .note-peek-here:hover:not(:disabled),
 .note-peek-side:hover:not(:disabled),

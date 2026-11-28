@@ -144,8 +144,17 @@ Il menu nasce dal punto del clic in meno di un quinto di secondo. Testata,
 barra e voci salgono dal basso una dopo l'altra, 15 ms l'una dall'altra, e la
 riga della ricerca in fondo arriva con la decima: l'entrata intera dura meno
 di mezzo secondo. L'icona della testata fa un piccolo salto. Il sottomenu
-entra da destra, e chiuso il menu sfuma senza muoversi. I menu a tendina
-entrano con una dissolvenza breve. Col moto ridotto niente si muove.
+entra da destra in un quinto di secondo; chiuso con Esc o con un clic fuori,
+il menu si stringe appena e sfuma. La pastiglia della voce accesa scivola da
+una voce all'altra e sfuma quando nessuna voce è accesa; una scelta in riga o
+una parte della barra degli appunti premuta fa un piccolo rimbalzo.
+
+I menu a tendina (il «…» del riquadro, quelli della barra di formato e della
+mini-barra) si aprono sotto il pulsante, larghi quanto le loro voci, e
+scendono di 4 px mentre appaiono, come i pannelli, le anteprime dei link e il
+menu del «/». Gli avvisi salgono dal basso di 8 px. Col moto ridotto niente
+si muove e niente sfuma: menu, pannelli, avvisi, spazio comandi e sbirciata
+ci sono e basta.
 
 Su Linux il menu compare alla pressione del tasto destro, non al rilascio come
 su Windows. Il rilascio che segue non lo chiude e non sceglie la voce che

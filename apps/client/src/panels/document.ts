@@ -1518,7 +1518,7 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
   ];
   // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
-  showContextMenu(event, [...writes, ...items], {
+  showContextMenu(menuButton ?? event, [...writes, ...items], { pointer: event.detail > 0,
     header: { icon: "layout-dashboard", kind: t("pane.menu.head") },
     search: true,
     searchable: sourceView || sourceShown ? [{

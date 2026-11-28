@@ -265,8 +265,9 @@ export interface SlashPanel {
   /// Un tasto mentre il pannello è aperto: `true` se l'ha preso.
   key(event: KeyboardEvent): boolean;
   /// Posato sotto o sopra il cursore, dentro il contenitore dei tooltip;
-  /// `caretX` è dove sta il cursore, in coordinate del pannello: l'entrata
-  /// nasce da lì. Torna a ogni nuova posa; l'entrata parte la prima volta.
+  /// `caretX` è dove sta il cursore, in coordinate del pannello (il pannello
+  /// del «/» non li usa: entra dal suo angolo, come nel prototipo). Torna a
+  /// ogni nuova posa; l'entrata parte la prima volta.
   placed(above: boolean, caretX: number): void;
   /// Chiude, con la sua uscita.
   close(): void;

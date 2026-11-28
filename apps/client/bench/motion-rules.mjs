@@ -86,6 +86,24 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "la tessera rapida del «/» accesa passa dal vassoio all'accento in 100 ms (fondo, anello e inchiostro), come `.sl-q .ti` del prototipo (PLAN-ui/editor.html, righe 799-801)",
   }),
+  Object.freeze({
+    target: /button\.kit-row[^ ]* > span\.(?:kit-row-icon\.menu-icon|menu-label)(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["color"]),
+    motivo:
+      "nome e figura della voce del menu cambiano colore in 120 ms quando la voce si accende, come `.m-i .lb` e `.m-i .ic` del prototipo dell'editor (PLAN-ui/editor.html, righe 1220 e 1274)",
+  }),
+  Object.freeze({
+    target: /div\.menu-glide(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "la pastiglia del menu cambia tinta in 120 ms passando a una voce pericolosa, come `.m-hl` del prototipo dell'editor (PLAN-ui/editor.html, righe 1271-1272)",
+  }),
+  Object.freeze({
+    target: /(?:button\.kit-tile\.menu-quick[^ ]*(?: > span\.kit-tile-icon(?::nth-child\(\d+\))? > svg(?::nth-child\(\d+\))?)?|div\.menu-clipboard-glide(?::nth-child\(\d+\))?)$/,
+    properties: Object.freeze(["color", "background-color", "box-shadow"]),
+    motivo:
+      "nella barra degli appunti la parte e la sua figura cambiano colore in 140 ms, e la linguetta si fa d'accento in 140 ms, come `.m-t`, `.m-t .ti` e `.m-thl` del prototipo dell'editor (PLAN-ui/editor.html, righe 1319-1324)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di
