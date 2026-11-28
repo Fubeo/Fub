@@ -28,7 +28,7 @@
    nella seconda, dove il prototipo ha un `<div>` in più. Carattere, corpo e
    interlinea del testo sono quelli della pagina, che seguono le impostazioni
    di lettura. */
-.markdown-rendered .callout {
+.markdown-rendered:where(:not(.print-page *)) .callout {
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -41,54 +41,54 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--doc-fg);
 }
-.markdown-rendered .callout > * {
+.markdown-rendered:where(:not(.print-page *)) .callout > * {
   grid-column: 2;
 }
-.markdown-rendered .callout > :last-child {
+.markdown-rendered:where(:not(.print-page *)) .callout > :last-child {
   margin-bottom: 0;
 }
 /* L'icona del tipo (il prototipo `.callout-i`): un segno a colori alto una
    riga del testo, così sta sul primo rigo qualunque sia l'interlinea scelta.
    Un tipo che la pelle non conosce ha la lampadina, come nel prototipo. */
-.markdown-rendered .callout::before {
+.markdown-rendered:where(:not(.print-page *)) .callout::before {
   content: "💡";
   grid-column: 1;
   grid-row: 1 / span 99;
   font-size: 20px;
   line-height: calc(var(--text-reading) * var(--leading-relaxed));
 }
-.markdown-rendered .callout:is([data-callout="note"], [data-callout="info"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"], [data-callout="todo"], [data-callout="example"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="note"], [data-callout="info"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"], [data-callout="todo"], [data-callout="example"])::before {
   content: "📝";
 }
-.markdown-rendered .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"], [data-callout="important"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"], [data-callout="important"])::before {
   content: "⚠️";
 }
-.markdown-rendered .callout:is([data-callout="question"], [data-callout="help"], [data-callout="faq"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="question"], [data-callout="help"], [data-callout="faq"])::before {
   content: "❓";
 }
-.markdown-rendered .callout:is([data-callout="success"], [data-callout="check"], [data-callout="done"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="success"], [data-callout="check"], [data-callout="done"])::before {
   content: "✅";
 }
-.markdown-rendered .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"], [data-callout="missing"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"], [data-callout="missing"])::before {
   content: "⛔";
 }
-.markdown-rendered .callout:is([data-callout="quote"], [data-callout="cite"])::before {
+.markdown-rendered:where(:not(.print-page *)) .callout:is([data-callout="quote"], [data-callout="cite"])::before {
   content: "💬";
 }
 /* Il richiamo ripiegabile è un `<details>`, che non ogni motore lascia fare
    da griglia: lì l'icona sta in assoluto, nello stesso posto. */
-.markdown-rendered details.callout {
+.markdown-rendered:where(:not(.print-page *)) details.callout {
   display: block;
   padding-left: calc(var(--space-6) + 32px);
 }
-.markdown-rendered details.callout::before {
+.markdown-rendered:where(:not(.print-page *)) details.callout::before {
   position: absolute;
   top: 14px;
   left: var(--space-6);
 }
 /* Il titolo (il prototipo `.callout-t`): una riga a sé sopra il testo, nel
    carattere dell'interfaccia, col verde scuro dell'accento. */
-.markdown-rendered .callout > .callout-title {
+.markdown-rendered:where(:not(.print-page *)) .callout > .callout-title {
   display: block;
   margin: 0 0 2px;
   color: var(--accent-soft);
@@ -104,6 +104,68 @@
   border-radius: var(--radius-xs);
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
+}
+/* La pagina stampata (Esporta PDF) tiene il suo richiamo, finché la sua
+   forma non arriva dal prototipo della stampa: una scheda neutra nel
+   carattere dell'interfaccia, il titolo in grassetto che apre la riga e il
+   cerchietto del tipo nel margine. */
+.print-page .markdown-rendered .callout {
+  position: relative;
+  padding: var(--space-5) var(--space-7) var(--space-5) 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--sheet-2);
+  color: var(--doc-fg);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+.print-page .markdown-rendered .callout > .callout-title {
+  display: inline;
+  margin: 0 var(--space-2) 0 0;
+  color: var(--doc-heading);
+  font-size: 1em;
+  font-weight: var(--weight-bold);
+}
+.print-page .markdown-rendered .callout > .callout-title + p {
+  display: inline;
+}
+.print-page .markdown-rendered .callout > summary.callout-title + p {
+  display: block;
+}
+.print-page .markdown-rendered .callout > .callout-title::before {
+  content: "i";
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+.print-page .markdown-rendered .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="important"]) > .callout-title::before {
+  content: "!";
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.print-page .markdown-rendered .callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"]) > .callout-title::before {
+  content: "!";
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.print-page .markdown-rendered .callout:is([data-callout="tip"], [data-callout="success"], [data-callout="done"]) > .callout-title::before {
+  content: "✓";
+  border-color: var(--success);
+  color: var(--success);
 }
 .markdown-rendered .callout kbd {
   font-size: var(--text-sm);
@@ -380,31 +442,36 @@
    disegnato dentro, che al passaggio prende l'accento; fatta, si riempie
    d'accento e mostra la spunta. La spunta è il tratto `M3 8.5l3 3 7-7` del
    prototipo a 12 px, ritagliato (la pelle non porta `url()`), nel colore che
-   l'accento chiede sopra di sé. */
+   l'accento chiede sopra di sé. La pagina stampata tiene la casella dei
+   controlli generici (la sua forma è di Esporta PDF); dove sta rispetto alla
+   riga vale per tutte: CodeMirror e i controlli le tolgono il margine. */
 .markdown-rendered li.task > input[type="checkbox"],
+.cm-editor .cm-content .cm-fub-checkbox {
+  margin: 0 0.46em 0 0;
+  vertical-align: -0.14em;
+}
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"],
 .cm-editor .cm-content .cm-fub-checkbox {
   width: 17px;
   min-width: 17px;
   height: 17px;
   min-height: 17px;
-  margin: 0 0.46em 0 0;
   border: 0;
   border-radius: 5px;
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--doc-rule);
-  vertical-align: -0.14em;
 }
-.markdown-rendered li.task > input[type="checkbox"]::before,
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"]::before,
 .cm-editor .cm-content .cm-fub-checkbox::before {
   width: 12px;
   height: 12px;
   clip-path: polygon(2.89px 5.74px, 4.5px 7.35px, 9.11px 2.74px, 10.39px 2.74px, 10.39px 4.01px, 5.14px 9.26px, 4.5px 9.53px, 3.86px 9.26px, 1.61px 7.01px, 1.61px 5.74px);
 }
-.markdown-rendered li.task > input[type="checkbox"]:hover,
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"]:hover,
 .cm-editor .cm-content .cm-fub-checkbox:hover {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-.markdown-rendered li.task > input[type="checkbox"]:checked,
+.markdown-rendered:where(:not(.print-page *)) li.task > input[type="checkbox"]:checked,
 .cm-editor .cm-content .cm-fub-checkbox:checked {
   background: var(--accent);
   box-shadow: none;
