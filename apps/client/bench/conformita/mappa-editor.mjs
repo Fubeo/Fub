@@ -188,6 +188,15 @@ export const PEZZI = [
 /// stato e l'ispettore non sono nel foglio della cornice nuova, e li corregge
 /// un altro lavoro.
 const FUORI_DAL_FOGLIO = "fuori dal foglio della cornice";
+/// Il disegno del diagramma è un `<img>` per sicurezza (`mermaid.ts`, il
+/// diagramma non entra nella pagina come SVG vivo): il suo aspetto segue il
+/// prototipo dentro l'immagine (`mermaid-styles.ts`, Armonia), provato a foto.
+/// Il sorgente del diagramma resta nelle righe del recinto ```mermaid (si
+/// scrive come il resto della nota, con l'annulla e la ricerca della nota),
+/// con l'aspetto del riquadro del prototipo: il riquadro come elemento a sé
+/// non c'è.
+const SORGENTE_NEL_RECINTO = "il sorgente sta nelle righe del recinto, con l'aspetto del riquadro: il riquadro a sé non c'è";
+const DISEGNO_IMMAGINE = "il disegno è un'immagine per sicurezza: i pezzi interni non sono elementi da leggere";
 
 /// I pezzi che hanno ancora differenze, e chi li corregge. Non si
 /// confrontano finché non passano in `PEZZI`.
@@ -354,34 +363,40 @@ export const DA_COPRIRE = [
     id: "diagramma.pannello",
     prototipo: ".dg-ed",
     app: null,
+    escluso: SORGENTE_NEL_RECINTO,
     perche: "controllo del 2026-11-28: il prototipo apre il sorgente in un riquadro accanto al disegno (fondo del vassoio, angoli da 10); l'app lo scrive nelle righe del blocco di codice sopra il disegno, e il riquadro non c'è",
   },
   {
     id: "diagramma.nodo",
+    escluso: DISEGNO_IMMAGINE,
     prototipo: ".dg-svg .box",
     app: ".mermaid-diagram-view img",
     perche: "controllo del 2026-11-28: l'app mostra il diagramma come immagine (`<img>` dal disegno di Mermaid): nodi, rombi, pillole, frecce ed etichette non sono elementi da leggere",
   },
   {
     id: "diagramma.rombo",
+    escluso: DISEGNO_IMMAGINE,
     prototipo: ".dg-svg .dec",
     app: ".mermaid-diagram-view img",
     perche: "controllo del 2026-11-28: il rombo della scelta sta dentro l'immagine del diagramma",
   },
   {
     id: "diagramma.pillola",
+    escluso: DISEGNO_IMMAGINE,
     prototipo: ".dg-svg .pill",
     app: ".mermaid-diagram-view img",
     perche: "controllo del 2026-11-28: la pillola d'inizio e di fine sta dentro l'immagine del diagramma",
   },
   {
     id: "diagramma.arco",
+    escluso: DISEGNO_IMMAGINE,
     prototipo: ".dg-svg .dg-e",
     app: ".mermaid-diagram-view img",
     perche: "controllo del 2026-11-28: le frecce stanno dentro l'immagine del diagramma",
   },
   {
     id: "diagramma.etichetta",
+    escluso: DISEGNO_IMMAGINE,
     prototipo: ".dg-svg .lt",
     app: ".mermaid-diagram-view img",
     perche: "controllo del 2026-11-28: le etichette delle frecce stanno dentro l'immagine del diagramma",
@@ -397,73 +412,5 @@ export const DA_COPRIRE = [
     prototipo: ".peek-b .pi",
     app: null,
     perche: "controllo del 2026-11-28: l'icona grande della nota in testa alla sbirciata: la nota del banco non ha un'icona, e la sbirciata dell'app mostra la nota com'è",
-  },
-  // Le differenze misurate dei pezzi nuovi.
-  {
-    id: "diagramma.stile",
-    proprieta: ["font"],
-    perche: "controllo del 2026-11-28: il nome dello stile ha l'interlinea a 12,6 px invece di 14,7",
-  },
-  {
-    id: "diagramma.segmenti",
-    proprieta: ["background"],
-    perche: "controllo del 2026-11-28: la guida dei due segmenti è rgb(243, 247, 244) invece di rgb(234, 240, 236) (notte rgb(27, 36, 30) invece di rgb(31, 41, 34))",
-  },
-  {
-    id: "diagramma.didascalia",
-    proprieta: ["font"],
-    perche: "controllo del 2026-11-28: la didascalia è in Newsreader da 12 px su 18 invece che in Hanken Grotesk da 13 su 19,5",
-  },
-  {
-    id: "diagramma.didascalia",
-    proprieta: ["color"],
-    stati: ["chiaro-1280", "chiaro-700"],
-    perche: "controllo del 2026-11-28: di giorno la didascalia è rgb(87, 98, 91) invece di rgb(91, 102, 95)",
-  },
-  {
-    id: "diagramma.sorgente-testata",
-    proprieta: ["height", "padding", "font", "color"],
-    perche: "controllo del 2026-11-28: la testata del sorgente è la riga del recinto di codice (alta 17,5 px, mono da 14, senza margini, del colore del testo); il prototipo una barra alta 32 px, 12 px a sinistra, Hanken Grotesk da 12 a voce bassa",
-  },
-  {
-    id: "diagramma.sorgente-fatto",
-    proprieta: ["padding", "color"],
-    perche: "controllo del 2026-11-28: «Fatto» ha margini da 4,4 e rgb(0, 110, 70); il prototipo margini da 9 e rgb(0, 96, 60). Altezza 24, testo da 12 e angoli da 6 sono uguali dall'unione dei problemi d'uso (UX-017, i pulsanti della testata del codice)",
-  },
-  {
-    id: "diagramma.sorgente",
-    proprieta: ["font", "background", "white-space"],
-    perche: "controllo del 2026-11-28: le righe del sorgente sono da 14 px invece di 12, sul fondo rgb(243, 247, 244) del blocco di codice invece che trasparenti, e vanno a capo (`break-spaces`) invece di scorrere (`pre`)",
-  },
-  {
-    id: "diagramma.errore",
-    proprieta: ["margin", "border-top-color", "background"],
-    perche: "controllo del 2026-11-28: l'avviso d'errore sale di 10 px, ha un filo pieno rgb(209, 218, 212) invece del velo rgba(23, 34, 27, 0.16) e un fondo rgba(23, 34, 27, 0.05) invece di nessuno",
-  },
-  {
-    id: "diagramma.errore",
-    proprieta: ["color"],
-    stati: ["chiaro-1280", "chiaro-700"],
-    perche: "controllo del 2026-11-28: di giorno il testo dell'avviso d'errore è rgb(87, 98, 91) invece di rgb(91, 102, 95)",
-  },
-  {
-    id: "diagramma.errore-riga",
-    proprieta: ["color"],
-    perche: "controllo del 2026-11-28: il numero di riga dell'errore è rgb(23, 34, 27) invece di rgb(31, 41, 35) (notte rgb(228, 233, 230) invece di rgb(218, 224, 220))",
-  },
-  {
-    id: "diagramma.ingrandito",
-    proprieta: ["background", "padding"],
-    perche: "controllo del 2026-11-28: il diagramma ingrandito ha 16 px di margine interno e il fondo al 96% invece del 97%",
-  },
-  {
-    id: "diagramma.ingrandito-chiudi",
-    proprieta: ["top", "right", "border-radius", "background"],
-    perche: "controllo del 2026-11-28: la crocetta dell'ingrandito non è a 12 px dall'angolo (top e right `auto`), è tonda (999 px invece di 9) e ha un fondo pieno rgb(255, 255, 255) (notte rgb(30, 41, 35)) invece di trasparente",
-  },
-  {
-    id: "diagramma.ingrandito-aiuto",
-    proprieta: ["bottom", "font"],
-    perche: "controllo del 2026-11-28: l'aiuto in basso dell'ingrandito non è a 14 px dal fondo (`auto`) e ha l'interlinea a 17,4 px invece di `normal`",
   },
 ];

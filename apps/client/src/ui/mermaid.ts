@@ -137,7 +137,7 @@ function loadStyles(): Promise<MermaidStyles> {
 const THEME_TOKENS = [
   "--doc-bg", "--doc-fg", "--muted", "--accent", "--warning",
   "--syn-function", "--syn-keyword", "--syn-string", "--syn-literal",
-  "--syn-operator", "--syn-name", "--syn-type",
+  "--syn-operator", "--syn-name", "--syn-type", "--doc-fill-soft", "--border", "--accent-wash", "--accent-soft",
 ] as const;
 
 /// I token già risolti, finché il tema dichiara gli stessi valori.
@@ -1025,7 +1025,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
     });
     const overlay = box.element;
     overlay.classList.add("lightbox-diagram");
-    overlay.style.setProperty("--diagram-paper", rendered.background);
+    if (rendered.board) overlay.style.setProperty("--diagram-veil", `color-mix(in srgb, ${rendered.background} 96%, transparent)`);
     const hint = document.createElement("p");
     hint.className = "lightbox-diagram-hint";
     hint.setAttribute("aria-hidden", "true");

@@ -153,9 +153,16 @@ describe("le tavolozze", () => {
     expect(p.ground).toBe("#ffffff");
     expect(p.ink).toBe("#101010");
     expect(p.accent).toBe("#d11d6a");
-    // Il nodo primario è una velatura dell'accento, col testo della nota.
-    expect(p.primary.fill).toBe(mix("#d11d6a", "#ffffff", 0.14));
+    // Senza i token dei nodi, il vassoio si deriva dal testo e dalla pagina,
+    // la decisione dall'accento; il capo è l'accento pieno, scritto chiaro.
+    expect(p.primary.fill).toBe(mix("#101010", "#ffffff", 0.05));
     expect(p.primary.text).toBe("#101010");
+    expect(p.decision).toEqual({ fill: mix("#d11d6a", "#ffffff", 0.2), border: "#d11d6a", text: readableOn(mix("#d11d6a", "#ffffff", 0.2), ["#d11d6a"]) });
+    expect(p.terminal).toEqual({ fill: "#d11d6a", border: "#d11d6a", text: "#ffffff" });
+    expect(p.nodeHues).toBe(0);
+    // Coi token dei nodi, i colori sono quelli del tema (`[data-s="armonia"]`).
+    const full = paletteFor("armonia", "light", "normal", (name) => ({ ...tokens, "--doc-fill-soft": "#f2f6f3", "--border": "#ccd7cf", "--accent-wash": "#d8f0e3", "--accent-soft": "#00573a" } as Record<string, string>)[name] ?? null);
+    expect([full.primary.fill, full.primary.border, full.decision?.fill, full.decision?.text]).toEqual(["#f2f6f3", "#ccd7cf", "#d8f0e3", "#00573a"]);
     // Un token che non è un esadecimale vale come assente.
     const odd = paletteFor("armonia", "dark", "normal", () => "rgb(1, 2, 3)");
     expect(odd.ground).toBe(paletteFor("armonia", "dark").ground);
