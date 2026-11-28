@@ -2,7 +2,7 @@
 
 Per ogni gesto della mia area: che cosa fa il prototipo approvato e che cosa fa l'app, provati con lo stesso gesto. È un inventario, non una lista di correzioni: le correzioni le faranno altri task, partendo da queste righe.
 
-> **Risultato:** al ripasso del 2026-11-28, su 190 gesti 121 sono uguali, 47 diversi, 14 mancano nell'app, 6 non si possono provare sul banco e 2 sono fuori dal lavoro.
+> **Risultato:** al ripasso del 2026-11-28, su 190 gesti 126 sono uguali, 36 diversi, 6 tenuti, 14 mancano nell'app, 6 non si possono provare sul banco e 2 sono fuori dal lavoro.
 
 - **Data:** 2026-11-21.
 - **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, commit `c8b643653`. Il comportamento è letto dal codice dello script (il numero tra parentesi è la riga del file) e confermato con una sonda sul file.
@@ -16,6 +16,7 @@ Per ogni gesto della mia area: che cosa fa il prototipo approvato e che cosa fa 
 - **Prova:** le voci stanno in `apps/client/bench/gesti/voci-formule-lanciatore-menu-pagina.mjs`. Partono da una nota della Live con formule, compito, elenco, titolo, link, commento e codice, e dalle scene del foglio, della lavagna e della Base. Il comando è `node bench/gesti/sonda.mjs --pagina=formule-lanciatore-menu-pagina` dalla cartella `apps/client`.
 - **Conti:** 117 uguali, 45 diversi, 20 mancano nell'app, 6 non provabili sul banco, 2 fuori dal lavoro. Il 21/11 erano 82, 41, 14 e 5, più 48 non provati.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-menu`): i menu del tasto destro sul commento, sulla persona, sulla scadenza, sul valore dal foglio e sulle schede PDF e Word (C8–C11, C21, C22). Dopo: 121 uguali, 47 diversi, 14 mancanti.
+- **Correzioni del 2026-11-28** (ramo `fix/editor-lanciatore-gesti`): il lanciatore. «Testo» in testa ai blocchi (L8), «Rinomina» e «Sposta in…» separate (L20), la frase e il suggerimento senza risultati (L27), il comando «Blocchi: maniglie e selezione» (L30), la domanda del tipo di «Nuova nota» (L32). Sei righe dove l'app fa di più restano come sono, con esito **tenuto** (L9, L10, L16–L19). Dopo: 126 uguali, 36 diversi, 6 tenuti, 14 mancanti.
 - **Cambiati dal 21/11:** 56 esiti.
   - Le 48 righe non provate hanno ora un esito. Quelle dello spazio «Esporta in PDF» sono decise dal codice.
   - Ora uguali: il clic su un'altra formula (F3), la lista dopo `\fr` con Esc e Tab (F18-F20), il clic fuori dal blocco (F29), il menu del modo (M1).
@@ -24,7 +25,7 @@ Per ogni gesto della mia area: che cosa fa il prototipo approvato e che cosa fa 
 
 ## Come leggere la tabella
 
-Esito: **uguale** (stesso risultato); **diverso** (il risultato cambia, la differenza è nella nota); **manca nell'app** (il prototipo lo ha, l'app no); **non provabile sul banco** (serve il sistema, per esempio gli appunti); **fuori dal lavoro** (fuori dal foglio della cornice: ispettore, barra del titolo, banda, binario, linguette). Il 21/11 c'era anche **non provato**: al ripasso ogni riga ha un esito. Le righe del prototipo sono quelle del commit `9a4cf1e94`.
+Esito: **uguale** (stesso risultato); **diverso** (il risultato cambia, la differenza è nella nota); **tenuto** (l'app fa di più del prototipo, o fa davvero quello che il prototipo annuncia: si tiene, la ragione è nella nota); **manca nell'app** (il prototipo lo ha, l'app no); **non provabile sul banco** (serve il sistema, per esempio gli appunti); **fuori dal lavoro** (fuori dal foglio della cornice: ispettore, barra del titolo, banda, binario, linguette). Il 21/11 c'era anche **non provato**: al ripasso ogni riga ha un esito. Le righe del prototipo sono quelle del commit `9a4cf1e94`.
 
 Limiti del banco. La scrittura negli appunti è negata: le copie non si verificano. Il banco finto non dichiara alcune impostazioni (`editor.math.source`, `editor.math.help`) e il comando dei profili (`pdf.profiles`): nel banco la scelta Sì/No del LaTeX dà un errore di pagina e l'elenco dei profili non si legge. La nota di prova non ha compiti, elenchi, codice, immagini, persone né commenti: quei menu li ho letti dal codice o dalla scena del banco che li apre.
 
@@ -89,31 +90,31 @@ Limiti del banco. La scrittura negli appunti è negata: le copie non si verifica
 | L5 | prefisso `>` | `#k-q` → `.launcher-mode` | solo i comandi (4183) | solo i comandi (107) | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L6 | prefisso `#` |  | etichette con conteggio (4184) | etichette con conteggio | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L7 | prefisso `@` |  | persone e giorni (4185) | «Nel vault non ci sono persone.»; nessun giorno | diverso | dati di prova; i giorni non provati |
-| L8 | prefisso `/` (Blocchi) |  | elenco dei blocchi: Testo, Titolo 1… (4186) | elenco dei blocchi: Titolo 1, Titolo 2, Citazione…, senza Testo in testa | diverso | Il 21/11 l'elenco era vuoto |
-| L9 | prefisso `?` (Aiuto) |  | 11 scorciatoie (4187) | 45 scorciatoie | diverso |  |
-| L10 | prefisso `:` (Riga) |  | non c'è (4162–4187) | modo «Riga»: numero di riga da 1 al numero delle righe | diverso | solo nell'app |
+| L8 | prefisso `/` (Blocchi) |  | elenco dei blocchi: Testo, Titolo 1… (4186) | elenco dei blocchi: Testo, Titolo 1, Titolo 2…, poi liste e blocchi | uguale | corretto (`launcher/sources.test.ts`). L'intestazione «Blocchi, nella nota aperta» e il tetto di 12 voci del prototipo non ci sono: l'app mostra tutti i blocchi, ognuno con la sua anteprima |
+| L9 | prefisso `?` (Aiuto) |  | 11 scorciatoie (4187) | 45 scorciatoie | tenuto | l'app elenca tutte le scorciatoie vere, cercabili; il prototipo ne mostra un campione |
+| L10 | prefisso `:` (Riga) |  | non c'è (4162–4187) | modo «Riga»: numero di riga da 1 al numero delle righe | tenuto | solo nell'app: un gesto in più, che non toglie niente al prototipo |
 | L11 | clic su una scheda di ambito | `[data-p]` → `.launcher-mode` | cambia ambito (4223) | cambia ambito | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L12 | Backspace a campo vuoto | `#k-q` | torna a Tutto (4215) | torna a Tutto | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L13 | frecce su e giù nella lista | `#k-q` | riga attiva, con giro (4216–4217) | riga attiva | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L14 | Invio su una nota | `#k-q` | apre la nota nel riquadro (4218, 4212) | apre la nota nel riquadro | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L15 | Alt+Invio su una nota | `#k-q` | apre la sbirciata (4218) | il lanciatore si chiude e apre la sbirciata | uguale |  |
-| L16 | Ctrl+Invio su una nota | `#k-q` | solo un avviso: «Apre … in un riquadro a lato» (4218, 4212) | apre la nota in un secondo riquadro a lato | diverso |  |
-| L17 | Ctrl+Maiusc+Invio | `#k-q` | non previsto | sposta il fuoco sulla ricerca nel vault | diverso | solo nell'app |
-| L18 | Maiusc+Invio senza risultati | `#k-q` | nessuna azione: la riga d'aiuto dice «Maiusc ↵ crea la nota» (4218) | crea la nota col nome digitato | diverso |  |
-| L19 | pulsante «Crea la nota» | `.launcher-create` | non c'è | crea la nota | diverso | solo nell'app, senza risultati |
-| L20 | Tab su una nota: azioni | `#k-q` | Apri qui, Apri a lato, Sbircia, Rinomina (F2), Sposta in…, Copia il link, Appunta (4219) | Apri qui, Apri a lato, Sbircia, Rinomina o sposta…, Copia il link, Appunta | diverso | in Rinomina e Sposta l'app ha una voce sola |
+| L16 | Ctrl+Invio su una nota | `#k-q` | solo un avviso: «Apre … in un riquadro a lato» (4218, 4212) | apre la nota in un secondo riquadro a lato | tenuto | l'app fa davvero quello che il prototipo annuncia |
+| L17 | Ctrl+Maiusc+Invio | `#k-q` | non previsto | sposta il fuoco sulla ricerca nel vault | tenuto | solo nell'app: porta la domanda nel pannello Cerca, coi risultati nel testo |
+| L18 | Maiusc+Invio senza risultati | `#k-q` | nessuna azione: la riga d'aiuto dice «Maiusc ↵ crea la nota» (4218) | la riga d'aiuto dice «Shift+Enter crea la nota» e il tasto crea la nota col nome digitato | tenuto | la riga d'aiuto è quella del prototipo; l'app fa davvero quello che dice |
+| L19 | pulsante «Crea la nota» | `.launcher-create` | non c'è | crea la nota | tenuto | solo nell'app, senza risultati: la strada di chi non ha la tastiera (telefono, mouse) |
+| L20 | Tab su una nota: azioni | `#k-q` | Apri qui, Apri a lato, Sbircia, Rinomina (F2), Sposta in…, Copia il link, Appunta (4219) | Apri qui, Apri a lato, Sbircia, Rinomina (Ctrl+Shift+R), Sposta in…, Copia il link, Appunta | uguale | corretto (`launcher/launcher.test.ts`). «Sposta in…» apre il selettore delle cartelle dell'albero; il tasto di Rinomina è quello vero dell'app, non F2 |
 | L21 | Esc dalle azioni | `#k-q` | torna ai risultati (4220) | torna ai risultati | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L22 | clic su una riga | `[data-ix]` → `[role=option]` | esegue (4223) | esegue | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L23 | passaggio su una riga | `[data-ix]` | evidenzia (4224) | evidenzia | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L24 | Esc | tastiera | chiude (4220, 4213) | chiude | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L25 | pulsante Esc del campo | `[data-kx]` → `.launcher-close` | chiude (4223) | chiude | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L26 | clic sullo sfondo | `#veil` | chiude (4223) | chiude | uguale |  |
-| L27 | nessun risultato | `.k-none` → `.launcher-note` | «Niente con «x»» e un suggerimento (4209) | «Nessuna nota per «x». Puoi crearla col nome «x»» | diverso | è il testo |
+| L27 | nessun risultato | `.k-none` → `.launcher-note` | «Niente con «x»» e un suggerimento (4209) | «Niente con «x».» in grassetto e sotto «Shift+Enter crea la nota «x»; > cerca fra i comandi.» | uguale | corretto (`launcher/launcher.test.ts`, `launcher/sources.test.ts`). Senza un nome possibile resta solo «> cerca fra i comandi.»; sotto c'è ancora il pulsante «Crea la nota» (L19) |
 | L28 | comando «Esporta in PDF…» | voce `CMDS` | apre lo spazio «Esporta in PDF» (4166) | apre lo spazio | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L29 | comando «Concentrazione» | voce `CMDS` | concentrazione, avviso (4163) | concentrazione, avviso | uguale | l'avviso è diverso. Dal codice: uguale il 21/11, non rifatto |
-| L30 | comando «Blocchi: maniglie e selezione» | voce `CMDS` | accende o spegne i blocchi (4165) | la prima voce è «Passa a Scrittura (era Blocchi)» | diverso | nell'ordine dei risultati |
+| L30 | comando «Blocchi: maniglie e selezione» | voce `CMDS` | accende o spegne i blocchi (4165) | la prima voce di «>blocchi» è «Blocchi: maniglie e selezione», che accende o spegne i blocchi | uguale | corretto: comando di shell `shell.blocks.toggle`, lo stesso avviso del menu «…» |
 | L31 | comandi «Passa a Lettura», «Passa a Sorgente», «Passa a Scrittura» | voci `CMDS` | cambiano modo (4164) | cambiano modo | uguale | Dal codice: uguale il 21/11, non rifatto |
-| L32 | comando «Nuova nota…» | voce `CMDS` | chiede il tipo (4163, 4302) | crea subito «Senza titolo» | diverso |  |
+| L32 | comando «Nuova nota…» | voce `CMDS` | chiede il tipo (4163, 4302) | chiede il tipo quando il vault ha dei tipi di nota; senza tipi crea subito «Senza titolo» | uguale | provato sul banco con `live=tipo` (menu Nota, Libro, Progetto, Riunione col fuoco); `state/new-note.test.ts` e `launcher/launcher.test.ts`. Il titolo resta «Nuova nota» senza i puntini: la domanda c'è solo coi tipi |
 | L33 | comando «Cronologia delle versioni» | voce `CMDS` | apre la scheda Cronologia (4167) | non c'è (la ricerca trova Indietro e Avanti) | manca nell'app |  |
 | L34 | comando «Commenta la selezione» | voce `CMDS` | commento sulla selezione (4165) | non c'è | manca nell'app |  |
 | L35 | comando «Copia il link alla nota» | voce `CMDS` | copia e avvisa (4167) | «Copia il link a questo punto»: la copia è negata nel banco | non provabile sul banco |  |

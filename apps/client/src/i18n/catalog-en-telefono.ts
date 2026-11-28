@@ -400,6 +400,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "commands.mode.live.desc": "Edit the document on its rendering: a note in Writing, with its blocks; a canvas with its cards.",
 "commands.mode.blocks": "Switch to Writing (was Blocks)",
 "commands.mode.blocks.desc": "The command of the old Blocks: it takes the note to Writing, where every paragraph, heading or list has its handle. Its shortcut stays the one it had.",
+"commands.blocks.toggle": "Blocks: handles and selection",
+"commands.blocks.toggle.desc": "Turns block handles and selection on or off, in every note.",
 "commands.mode.source": "Switch to Source",
 "commands.mode.source.desc": "Show the document as written, with nothing rendered: the Markdown of a note, the JSON of a canvas.",
 "commands.doc.source.open": "Open as source",

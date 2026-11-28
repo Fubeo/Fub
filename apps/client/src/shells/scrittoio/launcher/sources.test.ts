@@ -406,7 +406,7 @@ describe("Tutto con un testo", () => {
     open();
     const later = (await answer.more)!;
     expect(later.rows).toEqual([]);
-    expect(later.note).toBe('launcher.note.all.create {"query":"stampa","name":"stampa"}');
+    expect(later.note).toBe('launcher.note.all.none {"query":"stampa"}');
     expect(later.create).toBe("stampa");
   });
 
@@ -477,13 +477,15 @@ describe("Tutto con un testo", () => {
 
   it("senza risultati propone di creare la nota, se il testo può essere un nome: solo allora la risposta dice che si può", async () => {
     const answer = await ask("all", "Idea nuova");
-    expect(answer.note).toBe('launcher.note.all.create {"query":"Idea nuova","name":"Idea nuova"}');
+    expect(answer.note).toBe('launcher.note.all.none {"query":"Idea nuova"}');
     expect(answer.create).toBe("Idea nuova");
+    // Sotto la frase, il suggerimento dei tasti (prototipo, `.k-none`).
+    expect(answer.suggest).toBe(true);
   });
 
   it("un percorso scritto propone la nota in quella cartella, con le barre e non appiattito (IMP-6200)", async () => {
     const answer = await ask("all", "Aree/Eventi/prova caccia");
-    expect(answer.note).toBe('launcher.note.all.create {"query":"Aree/Eventi/prova caccia","name":"Aree/Eventi/prova caccia"}');
+    expect(answer.note).toBe('launcher.note.all.none {"query":"Aree/Eventi/prova caccia"}');
     expect(answer.create).toBe("Aree/Eventi/prova caccia");
     expect((await ask("all", "/Aree//Eventi/./x")).create).toBe("Aree/Eventi/x");
     expect((await ask("all", "Aree/../x")).create).toBeUndefined();
@@ -502,10 +504,13 @@ describe("Tutto con un testo", () => {
     const refused = await ask("all", "///");
     expect(refused.rows).toEqual([]);
     expect(refused.note).toBe('launcher.note.all.none {"query":"///"}');
+    // Il suggerimento resta, ma solo per i comandi: niente da creare.
+    expect(refused.suggest).toBe(true);
+    expect(refused.create).toBeUndefined();
   });
 
   it("senza risultati distingue l'indice ancora in corso", async () => {
-    expect((await ask("all", "x")).note).toBe('launcher.note.all.create {"query":"x","name":"x"}');
+    expect((await ask("all", "x")).note).toBe('launcher.note.all.none {"query":"x"}');
     world.indexing = "running";
     expect((await ask("all", "x")).note).toBe("launcher.note.all.indexing");
   });
@@ -618,6 +623,21 @@ describe("i blocchi", () => {
     const answer = listing("blocks", "") as Awaited<ReturnType<typeof listing>>;
     expect(answersAtOnce("blocks")).toBe(true);
     expect(keys(answer.rows)).toEqual(["b:markdown.list.bullet", "b:markdown.table"]);
+  });
+
+  it("mette «Testo» in testa, prima dei titoli della sua sezione, col nome breve del «/» (prototipo, `SL`)", async () => {
+    declareBlocks();
+    world.specs.push(spec("markdown.heading.1", "Titolo 1"), spec("markdown.paragraph", "Testo normale"));
+    world.slash.push(
+      { id: "markdown.heading.1", label: "Titolo 1", section: "text", action: true },
+      { id: "markdown.paragraph", label: "Testo normale", section: "text", action: true },
+    );
+    const answer = listing("blocks", "") as Awaited<ReturnType<typeof listing>>;
+    expect(keys(answer.rows)).toEqual(["b:markdown.paragraph", "b:markdown.heading.1", "b:markdown.list.bullet", "b:markdown.table"]);
+    const first = answer.rows[0] as Extract<Row, { kind: "block" }>;
+    expect(first.entry.title).toBe("slash.tile.paragraph");
+    // Si trova col nome che si vede.
+    expect(keys((listing("blocks", "slash.tile") as Awaited<ReturnType<typeof listing>>).rows)).toEqual(["b:markdown.paragraph"]);
   });
 
   it("filtra per testo, e senza niente lo dice", async () => {

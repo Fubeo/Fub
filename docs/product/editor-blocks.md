@@ -18,8 +18,10 @@ duplicare, trasformare, il link al blocco, le colonne, «+») sono quelli della
 nota: una nota tutta CRLF resta tutta CRLF (`editors/text/line-breaks.ts`).
 
 I blocchi sono una preferenza della macchina, `editor.blocks` (accesa di
-fabbrica): si cambia dalle Impostazioni o dal menu «…» del riquadro
-(«Blocchi: maniglie e selezione», gruppo Scrittura), e la nota aperta cambia
+fabbrica): si cambia dalle Impostazioni, dal menu «…» del riquadro
+(«Blocchi: maniglie e selezione», gruppo Scrittura) o dal comando con lo
+stesso nome nel lanciatore e nella palette (`shell.blocks.toggle`, senza
+tasto), e la nota aperta cambia
 subito, senza riaprirsi; vedi [I blocchi spenti](#i-blocchi-spenti).
 
 Blocchi non è più una modalità a sé. Un riquadro salvato in `blocks`, e
@@ -295,6 +297,7 @@ sempre.
 - `apps/client/src/editors/text/profiles/markdown/block-id.ts`: gli id nascosti;
 - `apps/client/src/state/editor-blocks.ts`: la preferenza `editor.blocks`,
   letta all'avvio della finestra e dalla superficie, scritta dal menu «…»
-  del riquadro;
+  del riquadro e dal comando `shell.blocks.toggle`
+  (`state/document-controller-commands.ts`);
 - `crates/fub-host/src/settings/editor_specs.rs`: la modalità dei riquadri nuovi, il
   cursore morbido e `editor.blocks`.

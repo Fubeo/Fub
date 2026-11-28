@@ -118,6 +118,7 @@ const ACTION_ICON: Readonly<Record<ActionId, string>> = {
   split: "struttura",
   peek: "eye",
   rename: "pen",
+  move: "folder",
   "copy-link": "backlinks",
   pin: "pin",
 };
@@ -207,6 +208,30 @@ const KEY_MARK = "\uE000";
 function withKey(sentence: string, key: string): PreviewFact["parts"] {
   const [before = "", ...rest] = sentence.split(KEY_MARK);
   return rest.length === 0 ? [sentence] : [before, { key }, rest.join("")];
+}
+
+/// La frase di quando «Tutto» non trova niente, come `.k-none` del prototipo
+/// (riga 4209): la frase in grassetto, e sotto che cosa fanno i tasti (creare
+/// la nota col nome scritto, se si può, e `>` per i comandi). I tasti stanno
+/// nei loro riquadri: il catalogo li segna con `KEY_MARK`, nell'ordine.
+function fillSuggestion(note: HTMLElement, said: string, create: string | undefined): void {
+  const head = document.createElement("b");
+  head.textContent = said;
+  const keys = create === undefined ? [">"] : [displayBinding(CREATE_CHORD), ">"];
+  const sentence = create === undefined
+    ? t("launcher.note.suggest.commands", { commands: KEY_MARK })
+    : t("launcher.note.suggest.create", { key: KEY_MARK, name: create, commands: KEY_MARK });
+  const line = document.createElement("span");
+  sentence.split(KEY_MARK).forEach((words, index) => {
+    if (index > 0) {
+      const key = document.createElement("kbd");
+      key.className = "launcher-note-key";
+      key.textContent = keys[index - 1] ?? "";
+      line.append(key);
+    }
+    if (words) line.append(words);
+  });
+  note.replaceChildren(head, line);
 }
 
 /// L'icona di un blocco: quella della barra di formato, se ne ha una.
@@ -373,6 +398,8 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     const note = el("p", "launcher-note");
     note.setAttribute("role", "status");
     note.hidden = true;
+    // Che cosa dice la frase ora: la firma con cui parla solo quando cambia.
+    let noteSaid = "";
     const status = el("span", "sr-only launcher-status");
     status.setAttribute("role", "status");
     // Crea la nota col nome scritto, quando la risposta lo offre: lo stesso che
@@ -747,7 +774,15 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       note.hidden = count > 0;
       note.toggleAttribute("data-failed", answer.failed === true);
       const said = count > 0 ? "" : (answer.note ?? "");
-      if (note.textContent !== said) note.textContent = said;
+      // La voce parla solo quando cambia: la firma tiene la frase e, per il
+      // suggerimento, il nome che si può creare.
+      const signed = answer.suggest && said ? `${said}\n${answer.create ?? ""}` : said;
+      if (noteSaid !== signed) {
+        noteSaid = signed;
+        note.toggleAttribute("data-suggest", answer.suggest === true && said !== "");
+        if (answer.suggest && said) fillSuggestion(note, said, answer.create);
+        else note.textContent = said;
+      }
       const counted = count === 0
         ? ""
         : answer.total !== null

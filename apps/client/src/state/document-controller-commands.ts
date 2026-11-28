@@ -32,7 +32,9 @@ import {
   activeTab,
   type Tab,
 } from "./layout";
-import { registerShellCommand } from "../ui/commands";
+import { displayBinding, registerShellCommand } from "../ui/commands";
+import { errorText } from "../host/errors";
+import { blocksPreferred, setBlocksPreference } from "./editor-blocks";
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
@@ -92,6 +94,20 @@ function stepRecentTab(step: 1 | -1): void {
   void focusShownAfter(synchronize());
 }
 
+/// Accende o spegne i blocchi e lo dice, con l'avviso del menu «…»; una
+/// scrittura che non riesce lascia la scelta di prima e dice perché.
+export async function toggleBlocks(): Promise<void> {
+  const on = blocksPreferred();
+  const chord = displayBinding("Mod-a");
+  try {
+    await setBlocksPreference(!on);
+  } catch (error) {
+    notify(t("pane.menu.blocks.failed", { reason: errorText(error) }), "guasto");
+    return;
+  }
+  notify(t(on ? "pane.menu.blocks.turned_off" : "pane.menu.blocks.turned_on", { chord }), "info");
+}
+
 export function registerCommands(): void {
   // Le modalità come comandi (§18.2): erano bottoni nel commutatore, cioè
   // raggiungibili col mouse e con nient'altro. Passano dalla stessa porta del
@@ -142,6 +158,17 @@ export function registerCommands(): void {
     layer: "profile",
     available: () => offersMode(focusedModes(), "blocks"),
     run: () => void setMode("blocks"),
+  });
+  // Maniglie e selezione dei blocchi (`editor.blocks`), dal lanciatore e dalla
+  // palette come dal menu «…» della pagina (prototipo, `CMDS`: «Blocchi:
+  // maniglie e selezione»). È la stessa preferenza delle Impostazioni: vale
+  // per tutte le note, e le superfici montate la sentono da `setting_changed`.
+  registerShellCommand({
+    id: "shell.blocks.toggle",
+    title: "commands.blocks.toggle",
+    description: "commands.blocks.toggle.desc",
+    layer: "global",
+    run: () => void toggleBlocks(),
   });
   // La vista sorgente di una scheda (ADR 0203): lo stesso documento, sulla
   // stessa sessione, nella superficie che la sua dichiara come sorgente — un
