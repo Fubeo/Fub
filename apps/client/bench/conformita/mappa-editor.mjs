@@ -318,18 +318,6 @@ export const DA_COPRIRE = [
   // voce diventa rossa. I numeri sono «prototipo → app», giorno e notte.
   // I pezzi interi che nessuna vista apre dai due lati, o che l'app non ha.
   {
-    id: "tabella.fantasma",
-    prototipo: ".tg-ghost",
-    app: ".tb-grid .tb-drop",
-    perche: "controllo del 2026-11-28: la riga o la colonna fantasma si vede solo mentre se ne trascina una, e nessuna vista la tiene ferma a metà gesto",
-  },
-  {
-    id: "tabella.riempi-anteprima",
-    prototipo: ".tg .gr td.fillp",
-    app: ".tb-grid .tb-cell.is-fill",
-    perche: "controllo del 2026-11-28: le celle che il riempimento raggiungerà si vedono solo mentre si tira la maniglia, e nessuna vista la tiene ferma a metà gesto",
-  },
-  {
     id: "foglio.intestazione",
     prototipo: ".scard .gr td.hd",
     app: ".live-card .grid-cell",

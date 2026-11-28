@@ -272,4 +272,86 @@ export const VISTE_AREE = {
       },
     },
   },
+  /// Il riempimento a metà gesto: la maniglia presa e portata sulla cella
+  /// accanto, senza lasciarla. Il prototipo, che al passo sceglie tre celle
+  /// in colonna, la porta a destra dell'ultima (riempie in orizzontale, riga
+  /// 3647); l'app, che parte da una cella, sotto. Il tasto resta giù mentre
+  /// il banco legge.
+  "tabella-riempimento": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await tabellaConFuoco(page);
+        await manigliaSu(page, "#win #tb-grid .tg-sel .tg-fill", () => {
+          const scelte = [...document.querySelectorAll("#win #tb-grid td.sel")];
+          const ultima = scelte[scelte.length - 1];
+          return `#win #tb-grid td[data-r="${ultima.dataset.r}"][data-c="${+ultima.dataset.c + 1}"]`;
+        });
+        await page.waitForSelector("#win #tb-grid td.fillp");
+      },
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: async (page) => {
+        await manigliaSu(page, ".tb-grid .tb-fill", () => {
+          const attiva = document.querySelector(".tb-grid .tb-cell.is-active");
+          return `.tb-grid .tb-cell[data-row="${+attiva.dataset.row + 1}"][data-col="${attiva.dataset.col}"]`;
+        });
+        await page.waitForSelector(".tb-grid .tb-cell.is-fill");
+      },
+    },
+  },
+  /// Le celle di una riga tolta, ferme al primo istante del loro svanire
+  /// (`.tg-ghost`, riga 3580 del prototipo; `tabella/frame/motion.ts`
+  /// nell'app). Serve il moto pieno: col ridotto nessuno dei due lati crea il
+  /// fantasma. Ctrl+«−» toglie le righe scelte dai due lati; il prototipo
+  /// ferma le sue corse WAAPI a tempo zero, l'app il suo moto con l'orologio
+  /// manuale (`createManualDriver`), che non avanza.
+  "tabella-cella-tolta": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.click('[data-set="motion"][data-v="pieno"]');
+        await tabellaConFuoco(page);
+        await page.keyboard.press("Control+-");
+        await page.waitForSelector("#win .tg-ghost");
+        await page.evaluate(() => {
+          for (const corsa of document.getAnimations()) {
+            if (!corsa.effect?.target?.classList?.contains("tg-ghost")) continue;
+            corsa.pause();
+            corsa.currentTime = 0;
+          }
+        });
+      },
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: async (page) => {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.evaluate(async () => {
+          const moto = await import("/src/moto/index.ts");
+          moto.setMotionDriver(moto.createManualDriver());
+        });
+        // La scena lascia il fuoco sulla griglia; lo si rimette, perché il
+        // cambio del moto passa per gli ascoltatori della pagina.
+        await page.focus(".tb-grid");
+        await page.waitForSelector(".tb-grid:focus-within .tb-cell.is-active");
+        await page.keyboard.press("Control+Minus");
+        await page.waitForSelector(".tb-frame > .tb-cell[inert]");
+      },
+    },
+  },
 };
+
+/// Prende la maniglia del riempimento (`maniglia`) e la porta al centro della
+/// cella che `bersaglio` sceglie nella pagina, senza lasciare il tasto.
+async function manigliaSu(page, maniglia, bersaglio) {
+  await page.evaluate((m) => document.querySelector(m).scrollIntoView({ block: "center", inline: "center" }), maniglia);
+  await page.waitForTimeout(300);
+  const presa = await page.locator(maniglia).boundingBox();
+  const cella = await page.locator(await page.evaluate(bersaglio)).boundingBox();
+  await page.mouse.move(presa.x + presa.width / 2, presa.y + presa.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(cella.x + cella.width / 2, cella.y + cella.height / 2, { steps: 6 });
+}

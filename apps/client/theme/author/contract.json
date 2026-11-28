@@ -869,6 +869,7 @@
     "is-moving-lines",
     "tb-input",
     "is-proposal",
+    "tb-content",
     "has-cell-selection",
     "is-cell-selected",
     "is-cell-cut",
@@ -3444,6 +3445,7 @@
     "is-moving-lines": "segno",
     "tb-input": "segno",
     "is-proposal": "segno",
+    "tb-content": "contenuto",
     "has-cell-selection": "contenuto",
     "is-cell-selected": "segno",
     "is-cell-cut": "segno",
@@ -7693,7 +7695,8 @@
         "tb-drop",
         "is-moving-lines",
         "tb-input",
-        "is-proposal"
+        "is-proposal",
+        "tb-content"
       ],
       "states": [
         "rest",
@@ -13694,7 +13697,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2573,
+    "hooks": 2574,
     "state_names": 7,
     "assigned_states": 1239,
     "components": 369,

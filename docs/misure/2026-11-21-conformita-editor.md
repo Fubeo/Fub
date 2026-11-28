@@ -303,7 +303,7 @@ Pezzi del prototipo senza una voce nella mappa, e perché:
 | esporta PDF | 24 | varianti dei pannelli che nessuna vista apre; la pagina stampata entra il 2026-11-28 (12 pezzi), ma 6 tipi di blocco la nota della scena non li ha |
 | blocchi Live | 33 | entrano il 2026-11-28 testo, compiti, richiamo, collegamento, ripiegabile, immagine, trasclusione e maniglie (17 pezzi); restano la scheda di una nota, la scadenza lontana, la persona in riga e il corpo del ripiegabile, senza scena, e citazione, elenco e codice, che il prototipo non mostra |
 | cornice di contesto | 42 | binario, cassetto e schede di Scrittoio 2: cornice d'altro piano, non dell'editor |
-| tabelle e fogli | 7 | dal 2026-11-28 solo pezzi interi in `DA_COPRIRE`: fantasma e anteprima del riempimento (si vedono solo a metà gesto); intestazioni, numeri, totali, formule ed errori del foglio nella nota (Fub mostra la formattazione del file e non dà ruoli alle celle) |
+| tabelle e fogli | 5 | dal 2026-11-28 solo pezzi interi in `DA_COPRIRE`; fantasma e anteprima del riempimento coperti dalle viste `tabella-cella-tolta` e `tabella-riempimento`, ferme a metà gesto; restano intestazioni, numeri, totali, formule ed errori del foglio nella nota (Fub mostra la formattazione del file e non dà ruoli alle celle) |
 | diagramma | 6 | dal 2026-11-28 solo pezzi interi: il riquadro del sorgente accanto al disegno (l'app non l'ha) e nodi, rombi, pillole, frecce, etichette (l'app mostra il diagramma come immagine) |
 | commenti | 0 | coperti dal 2026-11-28 |
 | menu e finestre | 4 | dal 2026-11-28 solo pezzi interi: azione e codice dell'avviso (l'app non li ha), scheda e titolo dell'anteprima di un collegamento (nessuna scena la apre) |
