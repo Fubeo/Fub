@@ -17,7 +17,7 @@ import { renamedPageName, renamedPagePath } from "../../../../state/page-rename"
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
 import { noteFactsChanged, noteFactsExtensions, noteFactsLabels, renderNoteFacts } from "./note-facts";
-import { blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
+import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
 import { TYPES_FOLDER_SETTING } from "../../../../state/note-type-commands";
@@ -1000,6 +1000,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     ...(opts.syncBlock ? { sync: opts.syncBlock } : {}),
     // In una scheda della lavagna Esc esce dalla scrittura: non seleziona il blocco.
     escapeLeaves: context.escapeLeaves === true,
+    // «Commenta» nel menu del blocco: lo stesso comando di Ctrl Alt M.
+    comment: () => (comments.canComment() ? () => void comments.comment() : null),
   };
   // Un testo che non è una pagina (la scheda di testo della lavagna) non ha
   // testata: niente titolo dal nome del file, proprietà, icona né copertina.
@@ -1667,9 +1669,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     // La bolla di selezione compare solo dove si scrive con la resa accanto:
     // nella lettura la selezione non ha niente da formattare. Una scheda viva
     // scelta è un oggetto, non testo: la sua riga di contesto basta (T41).
+    // Così una selezione di blocchi (Esc, prototipo 2876: niente testo scelto).
     selectionBox: () => {
       if (!editable()) return null;
-      if (liveCards && engine.runViewCommand((view) => liveCards.objectsChosen(view))) return null;
+      if (engine.runViewCommand((view) => Boolean(view.state.field(blockSelection, false)) || (liveCards?.objectsChosen(view) ?? false))) return null;
       return engine.selectionBox();
     },
   };

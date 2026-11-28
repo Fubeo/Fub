@@ -19,7 +19,7 @@ import {
   type Transaction,
   type TransactionSpec,
 } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, keymap, type KeyBinding } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, keymap, type KeyBinding, ViewPlugin } from "@codemirror/view";
 import { getCM } from "@replit/codemirror-vim";
 import { isolateHistory } from "@codemirror/commands";
 import { offerUndo, undoOffers } from "../undo-offer";
@@ -308,7 +308,45 @@ const noTyping = EditorView.inputHandler.of((view) => !view.state.readOnly && Bo
 const attributes = EditorView.editorAttributes.compute([blockSelection], (state): Record<string, string> =>
   state.field(blockSelection) ? { class: "cm-fub-blocks-selecting" } : {});
 
+/// Dove un clic non toglie la selezione di blocchi: i menu e i pannelli che
+/// agiscono su di lei (il menu del blocco, i suggerimenti, una finestra).
+const KEEPS_SELECTION = ".context-menu, #context-menu, .cm-tooltip, [role=menu], [role=dialog]";
+
+/// Un clic fuori dai blocchi toglie la selezione, anche sulla barra in alto
+/// del foglio, come nel prototipo (riga 4340: `win click` fuori da `.blocks`
+/// e dai menu). È il `click`, che arriva dopo il gesto del pulsante: un
+/// pulsante agisce ancora sui blocchi scelti, poi la selezione si chiude. Un
+/// trascinamento cominciato nel testo e finito fuori non conta (`pointerdown`).
+const clickOutside = ViewPlugin.define((view) => {
+  const win = view.dom.ownerDocument.defaultView ?? window;
+  let downOutside = false;
+  const outside = (target: EventTarget | null) =>
+    target instanceof Node && !view.dom.contains(target) && !(target instanceof Element && target.closest(KEEPS_SELECTION));
+  const down = (event: PointerEvent) => {
+    downOutside = outside(event.target);
+  };
+  const click = (event: MouseEvent) => {
+    if (!downOutside || !outside(event.target)) return;
+    downOutside = false;
+    const value = view.state.field(blockSelection, false);
+    if (!value) return;
+    // Come Invio (`leave`): il cursore in fondo al blocco della testa.
+    const blocks = modelOf(view.state);
+    const run = runOfSelection(blocks, value);
+    view.dispatch({ ...(run ? { selection: EditorSelection.cursor(blocks[run.head]!.to) } : {}), effects: setBlockSelection.of(null) });
+  };
+  win.addEventListener("pointerdown", down, true);
+  win.addEventListener("click", click);
+  return {
+    destroy() {
+      win.removeEventListener("pointerdown", down, true);
+      win.removeEventListener("click", click);
+    },
+  };
+});
+
 export const blockSelectionExtension: Extension = [
+  clickOutside,
   blockSelection,
   undoOffers,
   selectionDecorations,

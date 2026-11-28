@@ -7,7 +7,7 @@ import { EditorState, type StateCommand, type TransactionSpec } from "@codemirro
 import { markdownGrammar } from "../grammar";
 import { blockAnchor } from "./anchor";
 import { dropAsColumn, intoColumns } from "./columns";
-import { addBelow } from "./handles";
+import { addAbove, addBelow } from "./add";
 import { blockModel } from "./model";
 import { moveBlockBy, moveSiblings, nestRun, outdentRun } from "./move";
 import { subpageLink } from "./page";
@@ -155,6 +155,12 @@ describe("i blocchi in una nota CRLF", () => {
       expect(next.doc.lineAt(next.selection.main.head).text).toBe("- ");
       expect(next.selection.main.head).toBe(next.doc.lineAt(next.selection.main.head).to);
     }
+    // Alt+«+»: la voce sorella e il paragrafo sopra (gesti 6).
+    for (const next of both("Uno\n\n- a", null, (state) => {
+      const { changes, cursor } = addAbove(state, blocksOf(state), indexAt(state, "- a"));
+      return { changes, selection: { anchor: cursor } };
+    }, "Uno\n\n- \n- a")) expect(next.doc.lineAt(next.selection.main.head).text).toBe("- ");
+    both("Uno\n- a", null, (state) => ({ changes: addAbove(state, blocksOf(state), indexAt(state, "Uno")).changes }), "\n\nUno\n- a");
     for (const next of both("Testo", "Testo", (state) => {
       const at = subpageLink(state, "Nuova");
       return { changes: { from: at.from, insert: at.insert }, selection: { anchor: at.cursor } };
