@@ -120,7 +120,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 80 | Minibarra: commenta | pulsante Commenta | 3216 | apre il commento sulla selezione | apre il commento sulla selezione | uguale | - |
 | 81 | Selezione tolta: la minibarra si nasconde | selectionchange | 3201-3203 | si nasconde | si nasconde | uguale | - |
 | 82 | Pannello del link: incolla un indirizzo https | voce «indirizzo web» | 3220 | link sul testo scelto | [testo](https://…) | uguale | forma diversa |
-| 83 | Pannello del link: sceglie una nota | voce della nota | 3220 | link alla nota con il testo scelto | il clic sulla nota proposta riempie il campo («Si scriverà [[Benvenuto.md\|testo]]»), Applica la scrive | uguale | forma diversa; Invio prima di scegliere scrive il testo battuto, «[[Benv\|testo]]», un link a una nota che non c'è |
+| 83 | Pannello del link: sceglie una nota | voce della nota | 3220 | link alla nota con il testo scelto | il clic sulla nota proposta riempie il campo («Si scriverà [[Benvenuto.md\|testo]]»), Applica la scrive | uguale | forma diversa; dal 2026-11-28 (ramo `fix/editor-gesti-menu`) l'elenco propone anche «Crea «Benv»», e Invio prima di scegliere scrive la prima nota proposta, «[[Benvenuto.md\|testo]]» |
 | 84 | Pannello del link: Esc | tasto Esc | 4391 | chiude, il testo resta | chiude, il testo resta | uguale | - |
 | 85 | Pannello del link: scrive per filtrare | campo di ricerca | 3220 | elenco filtrato (vuoto per «sint») | elenco filtrato dal vault | uguale | dati diversi |
 | 86 | Pannello del link: pulsante Annulla | nessun pulsante | non c'è | non c'è | chiude senza inserire | diverso | solo nell'app |

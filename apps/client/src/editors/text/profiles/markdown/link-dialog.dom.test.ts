@@ -4,7 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdown } from "@codemirror/lang-markdown";
 import { markdownGrammar } from "./grammar";
-import { isAddress, linkAt, linkDialog, linkSyntax } from "./link-dialog";
+import { chosenTarget, isAddress, linkAt, linkDialog, linkSyntax } from "./link-dialog";
 import { markdownEditingExtensions } from "./commands";
 import { parsed } from "./test-support";
 
@@ -121,9 +121,38 @@ describe("il riquadro «Collegamento»", () => {
     field(1).dispatchEvent(new Event("input"));
     await settle();
     const notes = Array.from(dialog().querySelectorAll<HTMLButtonElement>(".md-link-dialog-note"), (b) => b.textContent);
-    expect(notes).toEqual(["Viaggio", "Viaggio a Lisbona"]);
+    expect(notes).toEqual(["Viaggio", "Viaggio a Lisbona", "Crea «Viag»"]);
     dialog().querySelector<HTMLButtonElement>(".md-link-dialog-note")!.click();
     expect(field(1).value).toBe("Viaggio");
+  });
+
+  it("Invio prima di scegliere scrive la prima nota proposta, non il nome a metà (#83b)", async () => {
+    const { view, pressK } = mount("vai al viaggio", 7, 14);
+    pressK();
+    field(1).value = "Viag";
+    field(1).dispatchEvent(new Event("input"));
+    action("apply").click();
+    await settle();
+    await settle();
+    expect(view.state.doc.toString()).toBe("vai al [[Viaggio|viaggio]]");
+  });
+
+  it("«Crea» tiene il nome battuto, e un nome già intero non lo propone (#83b)", async () => {
+    const { view, pressK } = mount("vai al viaggio", 7, 14);
+    pressK();
+    field(1).value = "Viag";
+    field(1).dispatchEvent(new Event("input"));
+    await settle();
+    dialog().querySelector<HTMLButtonElement>(".md-link-dialog-note[data-create]")!.click();
+    expect(dialog().querySelector("code")?.textContent).toBe("[[Viag|viaggio]]");
+    action("apply").click();
+    await settle();
+    expect(view.state.doc.toString()).toBe("vai al [[Viag|viaggio]]");
+
+    expect(chosenTarget("viaggio", ["Viaggio a Lisbona", "Viaggio"], false)).toBe("Viaggio");
+    expect(chosenTarget("Viaggio", ["Viaggio.md"], false)).toBe("Viaggio.md");
+    expect(chosenTarget("https://x.it", ["Viaggio"], false)).toBe("https://x.it");
+    expect(chosenTarget("Nuova", [], false)).toBe("Nuova");
   });
 
   it("Annulla non tocca il testo, e il riquadro si chiude con la vista", async () => {
