@@ -104,10 +104,10 @@ celle il puntatore resta la freccia.
 - Chi scrive una cella che comincia con un `=` solo (non `==`) vede, la prima volta, che nelle
   tabelle Markdown resta testo e che le formule che si aggiornano sono quelle
   del foglio.
-- Mod+«+» inserisce prima della selezione tante righe quante ne sono scelte
-  (sotto, se la selezione è sull'intestazione), o tante colonne se sono scelte
-  colonne intere; Mod+«−» toglie le righe scelte, l'intestazione esclusa, o
-  le colonne intere scelte.
+- Mod+«+» inserisce sotto la selezione tante righe quante ne sono scelte, o
+  a destra tante colonne se sono scelte colonne intere, e la selezione va su
+  quelle nuove (come «Riga sotto» del menu); Mod+«−» toglie le righe scelte,
+  l'intestazione esclusa, o le colonne intere scelte.
 - Mod+B, Mod+I e Mod+Maiusc+X mettono grassetto, corsivo e barrato.
 - Il menu contestuale (tasto destro, tasto menu, Maiusc+F10 o, al tocco, il
   tocco lungo) inserisce, sposta ed elimina righe e colonne, ordina secondo la

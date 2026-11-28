@@ -84,7 +84,7 @@ import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
 import { detachedTable } from "./table-sheet";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
-import type { TableGridActions } from "./table-grid";
+import { TABLE_SHEET_ACTION, type TableGridActions } from "./table-grid";
 import { deleteFootnoteAt, footnoteAt, MARKDOWN_ACTIONS, markdownActionState, relinkImage } from "./actions";
 import { foldable, foldAll, unfoldAll } from "@codemirror/language";
 import { foldLess, foldMore, toggleFold } from "../../fold-levels";
@@ -1567,7 +1567,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const editorActions: SurfaceEditorActions = {
     has: (id) =>
       MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id) || id === COMMENT_ACTION || id === BASE_ACTION || id === LINK_EDIT_ACTION ||
-      id === REMINDER_ACTION || id === DUE_ACTION ||
+      id === REMINDER_ACTION || id === DUE_ACTION || id === TABLE_SHEET_ACTION ||
       (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) ||
       // La lavagna dal «/» (T47) dove la nota ha le schede vive, che la
       // mostrano.

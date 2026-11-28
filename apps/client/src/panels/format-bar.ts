@@ -443,6 +443,8 @@ const FORMAT_ICONS: Readonly<Record<string, readonly string[]>> = {
   "fmt-expand": ["M14.25 3.75h6v6M20.25 3.75 13.5 10.5", "M9.75 20.25h-6v-6M3.75 20.25l6.75-6.75"],
   "fmt-open": ["M13.5 4.5h6v6M19.5 4.5 12 12", "M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h4.5"],
   "fmt-sort": ["M7.5 4.5v15M3.75 15.75 7.5 19.5l3.75-3.75", "M16.5 19.5v-15M12.75 8.25 16.5 4.5l3.75 3.75"],
+  // `i-base` del prototipo (In foglio), in scala 24.
+  "fmt-base": ["M6 3.75h12a3 3 0 0 1 3 3v10.5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6.75a3 3 0 0 1 3-3z", "M3 9h18M9.3 9v11.25M15.3 9v11.25"],
   "fmt-chevron-down": ["M6 9l6 6 6-6"],
   "fmt-more": ["M6 12h.01M12 12h.01M18 12h.01"],
 };
