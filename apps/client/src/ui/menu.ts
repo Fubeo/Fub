@@ -27,10 +27,11 @@ export interface MenuItem {
   selected?: boolean;
   /// Una riga di separazione prima della voce: raggruppa i gesti affini.
   separator?: boolean;
-  /// Il nome del gruppo di voci che comincia qui, per chi ascolta: le voci
-  /// consecutive con lo stesso nome stanno in un `role="group"` con quel nome,
-  /// e un gruppo nuovo porta con sé la sua riga di separazione.
+  /// Il nome del gruppo di voci che comincia qui, per chi ascolta: le voci consecutive con lo stesso
+  /// nome stanno in un `role="group"` con quel nome, e un gruppo nuovo porta la sua riga di separazione.
   group?: string;
+  /// Il nome del gruppo si vede anche, in testa alle sue voci («Scrittura» nel menu della pagina).
+  heading?: boolean;
   /// La voce c'è ma adesso non si può usare: si vede, non si attiva.
   disabled?: boolean;
   /// La scorciatoia del gesto, scritta come si preme.
@@ -39,10 +40,9 @@ export interface MenuItem {
   description?: string;
   /// Una striscia di colori prima del nome: la voce è un aspetto da scegliere.
   swatches?: readonly string[];
-  /// Il nome di un'icona (`icons.ts`), disegnata prima del nome: decorativa,
-  /// perché il nome dice già tutto. Un nome che l'icona non conosce non
-  /// disegna niente. Se anche una sola voce del menu ha la sua figura, le
-  /// altre ne tengono il posto vuoto, perché i nomi stiano allineati.
+  /// Il nome di un'icona (`icons.ts`), disegnata prima del nome: decorativa, perché il nome dice già
+  /// tutto. Un nome che l'icona non conosce non disegna niente. Se anche una sola voce del menu ha la
+  /// sua figura, le altre ne tengono il posto vuoto, perché i nomi stiano allineati.
   icon?: string;
   /// Un'anteprima al posto dell'icona: la voce è un aspetto con un nome,
   /// come uno stile del disegno. Decorativa come l'icona.
@@ -51,13 +51,13 @@ export interface MenuItem {
   /// (`checkbox`), con il suo stato in `checked`.
   choice?: "radio" | "checkbox";
   checked?: boolean;
-  /// La voce apre un altro menu al posto di questo: la freccia lo dice a chi
-  /// guarda, `aria-haspopup` a chi ascolta.
+  /// Un interruttore (`checkbox`) che lascia il menu aperto: la spunta cambia e il gesto si fa.
+  keep?: boolean;
+  /// La voce apre un altro menu al posto di questo: la freccia lo dice a chi guarda, `aria-haspopup`.
   submenu?: boolean;
-  /// Le voci di un sottomenu a cascata, o chi le prepara quando serve. Col
-  /// mouse si apre di lato (→ e il passaggio del puntatore lo aprono, ← lo
-  /// chiude); con un puntatore grossolano, il dito, si apre al posto del menu,
-  /// con una prima voce per tornare indietro. La voce non ha bisogno di `run`.
+  /// Le voci di un sottomenu a cascata, o chi le prepara quando serve. Col mouse si apre di lato (→ e
+  /// il passaggio del puntatore lo aprono, ← lo chiude); con un puntatore grossolano, il dito, si
+  /// apre al posto del menu, con una prima voce per tornare indietro. La voce non ha bisogno di `run`.
   items?: readonly MenuItem[] | (() => Promise<readonly MenuItem[]>);
   run?: () => void;
 }
@@ -441,8 +441,7 @@ export function showContextMenu(
   // Dove il menu comincia, perché si misuri largo quanto sarà.
   const anchor = at instanceof HTMLElement ? at.getBoundingClientRect() : null;
   const [x, y] = at instanceof MouseEvent ? [at.clientX, at.clientY] : anchor ? [anchor.left, anchor.bottom + ANCHOR_GAP] : [(at as MenuPoint).x, (at as MenuPoint).y];
-  // Col dito un sottomenu prende il posto del menu, e il menu di prima è la
-  // prima voce: si riapre nello stesso punto.
+  // Col dito un sottomenu prende il posto del menu, e il menu di prima è la prima voce: si riapre lì.
   const replaceWith = async (item: MenuItem): Promise<void> => {
     const children = await itemsOf(item);
     if (menuLifetime !== lifetime) return;
@@ -936,9 +935,8 @@ function renderMenu(
     const pictured = rows.some(({ item }) => item.sample !== undefined || (item.icon !== undefined && icon(item.icon) !== ""));
     let group = null as { name: string; node: HTMLElement } | null;
     for (const { item, path, heading } of rows) {
-      // Un gruppo con un nome è un `role="group"` per chi ascolta e una riga per
-      // chi guarda; una riga semplice chiude il gruppo aperto. Un gruppo con la
-      // sua etichetta («Altri comandi») non ha bisogno anche della riga.
+      // Un gruppo con un nome è un `role="group"` per chi ascolta e una riga per chi guarda; una riga
+      // semplice chiude il gruppo aperto. Un gruppo con la sua etichetta («Altri comandi») non ha la riga.
       const named = item.group ?? null;
       if (named !== (group?.name ?? null) || item.separator) {
         if (list.childElementCount > 1 && !heading && (item.separator || named !== null || group !== null)) {
@@ -953,7 +951,7 @@ function renderMenu(
           node.className = "menu-group";
           node.setAttribute("role", "group");
           node.setAttribute("aria-label", named);
-          if (heading) node.append(createGroupLabel({ text: named, className: "menu-group-label" }));
+          if (heading || item.heading) node.append(createGroupLabel({ text: named, className: "menu-group-label" }));
           list.appendChild(node);
           group = { name: named, node };
         }
@@ -1013,9 +1011,8 @@ function renderMenu(
         trail.textContent = `${path} ›`;
         drawn.label.before(trail);
       }
-      // Una riga sola: la spiegazione sta a destra, in grigio, dove non c'è una
-      // scorciatoia; con la scorciatoia la sente soltanto chi ascolta. Il
-      // perché di una voce spenta si vede sempre.
+      // Una riga sola: la spiegazione sta a destra, in grigio, dove non c'è una scorciatoia; con la
+      // scorciatoia la sente soltanto chi ascolta. Il perché di una voce spenta si vede sempre.
       if (drawn.note !== null && item.hint && !item.disabled) drawn.note.classList.add("menu-quiet");
       if (item.choice) {
         const check = document.createElement("span");
@@ -1426,8 +1423,7 @@ function renderMenu(
     else menu.focus({ preventScroll: true });
   }
   function activate(button: HTMLButtonElement, item: MenuItem): void {
-    // Una voce già chiusa non deve rispondere a click tardivi.
-    if (lifetime.closed || item.disabled || pressing) return;
+    if (lifetime.closed || item.disabled || pressing) return; // una voce già chiusa non risponde
     if (item.items !== undefined) {
       cancelHover();
       if (coarse()) void replaceWith(item);
@@ -1435,12 +1431,16 @@ function renderMenu(
       return;
     }
     if (document.activeElement !== button) button.focus();
-    closeContextMenu();
+    if (item.keep && item.choice === "checkbox") {
+      const on = button.getAttribute("aria-checked") !== "true";
+      button.setAttribute("aria-checked", String(on));
+      const check = button.querySelector(".menu-check");
+      if (check) check.textContent = on ? "✓" : "";
+    } else closeContextMenu();
     item.run?.();
   }
-  /// Una parte degli appunti o una scelta nella riga: risponde con la spunta
-  /// d'accento, poi il menu si chiude e il gesto si fa. Col moto ridotto si fa
-  /// subito.
+  /// Una parte degli appunti o una scelta nella riga: risponde con la spunta d'accento, poi il menu si
+  /// chiude e il gesto si fa. Col moto ridotto si fa subito.
   function press(button: HTMLButtonElement, item: MenuItem): void {
     if (lifetime.closed || item.disabled || pressing) return;
     if (document.activeElement !== button) button.focus({ preventScroll: true });

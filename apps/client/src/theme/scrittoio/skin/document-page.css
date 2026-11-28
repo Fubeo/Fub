@@ -195,9 +195,15 @@ button.cm-fub-page-icon {
   height: 14px;
   flex: none;
 }
-.cm-fub-page-tool:hover,
-button.cm-fub-page-icon:hover {
+.cm-fub-page-tool:hover {
   background: var(--doc-block-hover);
+  color: var(--doc-fg);
+}
+/* L'icona sotto il puntatore schiarisce col foglio stesso, non col velo dei
+   blocchi: `.picon:hover` del prototipo (riga 285), il --sheet tradotto nel
+   fondo del documento. */
+button.cm-fub-page-icon:hover {
+  background: color-mix(in srgb, var(--doc-bg) 70%, transparent);
   color: var(--doc-fg);
 }
 /* Il titolo: in Scrittura è un campo, e un campo taglia ciò che esce dalla

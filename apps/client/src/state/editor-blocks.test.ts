@@ -31,7 +31,7 @@ vi.mock("./kernel", () => ({
   },
 }));
 
-import { blocksPreferred, mountBlocksPreference, setBlocksPreference } from "./editor-blocks";
+import { blocksPreferred, mountBlocksPreference, setBlocksPreference, setWritingChoice, writingChoices } from "./editor-blocks";
 import { Lifetime } from "../ui/lifetime";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -79,5 +79,34 @@ describe("mountBlocksPreference", () => {
     await setBlocksPreference(false);
     expect(world.writes).toEqual([["editor.blocks", false]]);
     expect(blocksPreferred()).toBe(false);
+  });
+});
+
+describe("le altre scelte di Scrittura del menu ⋯", () => {
+  it("si leggono con i blocchi, si rileggono quando una cambia, e una scrittura fallita lascia quella di prima", async () => {
+    world.host = [
+      { spec: { key: "editor.hints" }, value: false },
+      { spec: { key: "editor.link-click" }, value: "sbircia" },
+      { spec: { key: "editor.typewriter" }, value: true },
+    ];
+    const lifetime = new Lifetime();
+    mountBlocksPreference(lifetime);
+    await settle();
+    expect(writingChoices()).toEqual({ hints: false, linkClick: "sbircia", typewriter: true });
+
+    world.host = [{ spec: { key: "editor.link-click" }, value: "boh" }];
+    fire("setting_changed", "editor.link-click");
+    await settle();
+    expect(writingChoices(), "un valore che non si conosce vale quello di serie").toEqual({ hints: true, linkClick: "apri", typewriter: false });
+
+    world.fail = true;
+    await expect(setWritingChoice({ key: "editor.typewriter", value: true })).rejects.toThrow("disco pieno");
+    expect(writingChoices().typewriter).toBe(false);
+    world.fail = false;
+    await setWritingChoice({ key: "editor.typewriter", value: true });
+    await setWritingChoice({ key: "editor.link-click", value: "sbircia" });
+    expect(writingChoices()).toEqual({ hints: true, linkClick: "sbircia", typewriter: true });
+    lifetime.close();
+    expect(writingChoices(), "chiusa la finestra si torna a quelle di serie").toEqual({ hints: true, linkClick: "apri", typewriter: false });
   });
 });

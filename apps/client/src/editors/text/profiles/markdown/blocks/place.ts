@@ -9,15 +9,16 @@
 // centro: un margine alto quanto il posto, così il posto non trema sui
 // confini, nemmeno accanto a un blocco alto.
 //
-// In orizzontale il blocco segue il puntatore per un terzo, fino a
+// In orizzontale il blocco segue il puntatore per 0,3, fino a
 // `SIDEWAYS_MAX`; in un elenco `NEST_PX` a destra annidano la voce sotto
 // quella sopra e altrettanti a sinistra la portano fuori; sull'ultimo ottavo
 // a destra o a sinistra di un blocco il posto diventa «Accanto» (le colonne).
 
 /// Il blocco in mano non è mai più alto di così (px): tre righe di testo.
 export const HELD_MAX = 104;
-/// Di quanto il blocco segue il puntatore di lato: un terzo, fino a 28 px.
-export const SIDEWAYS_SHARE = 1 / 3;
+/// Di quanto il blocco segue il puntatore di lato: 0,3, fino a 28 px (prototipo
+/// riga 2976).
+export const SIDEWAYS_SHARE = 0.3;
 export const SIDEWAYS_MAX = 28;
 /// Quanti px di lato annidano o portano fuori una voce d'elenco.
 export const NEST_PX = 24;

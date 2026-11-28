@@ -80,6 +80,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "la maniglia dei blocchi prende fondo e colore in 120 ms al passaggio e alla pressione, come `.gutter .grip` del prototipo (PLAN-ui/editor.html, righe 854-855)",
   }),
+  Object.freeze({
+    target: /^#slash-option-\d+ > span\.kit-tile-icon(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "box-shadow", "color"]),
+    motivo:
+      "la tessera rapida del «/» accesa passa dal vassoio all'accento in 100 ms (fondo, anello e inchiostro), come `.sl-q .ti` del prototipo (PLAN-ui/editor.html, righe 799-801)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di

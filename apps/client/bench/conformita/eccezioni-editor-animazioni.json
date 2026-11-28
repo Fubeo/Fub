@@ -12,5 +12,19 @@
     "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
     "motivo": "Lo stesso scarto di partenza diverso (vedi l'eccezione sopra): il campione a 155 ms, normalizzato su un punto di partenza più vicino, cade fuori dalla fascia del prototipo. Tempi e curva del piede coincidono.",
     "riferimento": "brief animazioni giro 1; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 4 e 6"
+  },
+  {
+    "pezzo": "blocchi.scambio-tastiera.blocco",
+    "proprieta": "da.geometria.y",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "Nello scambio ognuno dei due blocchi parte dal posto dell'altro: la corsa è il passo fra due attività di fila. Nel prototipo è 34,7 px (ogni `.blk` ha la sua imbottitura), nell'app 29,2 px (le righe dell'elenco di CodeMirror, alte quanto il testo). Durata (260 ms), curva e campioni coincidono: la differenza è nella distanza fra le righe, non nel moto.",
+    "riferimento": "brief giro 3, sezione B; docs/misure/animazioni-editor/blocchi.md, riga 23"
+  },
+  {
+    "pezzo": "blocchi.scambio-tastiera.vicino",
+    "proprieta": "da.geometria.y",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "Lo stesso passo fra le righe dell'eccezione sopra, visto dal vicino che sale: 34,7 px nel prototipo, 29,2 nell'app. Tempi e curva coincidono.",
+    "riferimento": "brief giro 3, sezione B; docs/misure/animazioni-editor/blocchi.md, riga 23"
   }
 ]

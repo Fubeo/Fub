@@ -12,6 +12,7 @@ import { openLifetime } from "../../../../ui/lifetime";
 import { DEFAULT_REMINDER_TIME } from "../../../../rules/mirrored";
 import { firstWeekday } from "../../../../state/dates";
 import { isoDay, saidDay } from "./dates";
+import { addDays, dayButton, dayCalendar } from "./day-calendar";
 import { liveStrings } from "./strings";
 import {
   alarmFigure,
@@ -28,36 +29,11 @@ import { composingKey } from "../../../../kit/ime";
 /// Il riquadro aperto, uno per finestra: aprirne un altro chiude questo.
 let open: PopoverHandle | null = null;
 
-function button(className: string, text: string, label?: string): HTMLButtonElement {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = className;
-  element.textContent = text;
-  if (label) element.setAttribute("aria-label", label);
-  return element;
-}
-
-function dateOf(iso: string): Date {
-  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(year, month - 1, day);
-}
-
-function addDays(iso: string, days: number): string {
-  const date = dateOf(iso);
-  date.setDate(date.getDate() + days);
-  return isoDay(date);
-}
-
-function addMonths(iso: string, months: number): string {
-  const date = dateOf(iso);
-  const first = new Date(date.getFullYear(), date.getMonth() + months, 1);
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  return isoDay(new Date(first.getFullYear(), first.getMonth(), Math.min(date.getDate(), last)));
-}
-
 /// Apre la scelta del promemoria del compito sulla riga di `pos`, ancorata ad
-/// `anchor`. `false` se lì non c'è un compito o la nota non si scrive.
-export function openReminderPicker(view: EditorView, pos: number, anchor: PopoverAnchor): boolean {
+/// `anchor`. `false` se lì non c'è un compito o la nota non si scrive. `day`
+/// è il giorno già scelto quando il compito non ha un promemoria: la scelta
+/// della scadenza lo passa con «Aggiungi l'ora».
+export function openReminderPicker(view: EditorView, pos: number, anchor: PopoverAnchor, day: string | null = null): boolean {
   if (view.state.readOnly || !view.state.facet(EditorView.editable)) return false;
   const task = reminderTaskAt(view.state, pos);
   if (!task) return false;
@@ -68,8 +44,6 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
   const today = isoDay(now);
   const firstDay = firstWeekday();
   const original = reminderTimeOf(task.reminder?.when ?? null);
-  let selected: string | null = original?.date ?? null;
-  let cursor = selected ?? today;
   const boxFrom = task.boxFrom;
 
   const body = document.createElement("div");
@@ -91,23 +65,13 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     ["page.properties.date.week", addDays(today, 7)],
     ["page.properties.date.friday", saidDay("venerdì", now, firstDay, language) ?? addDays(today, 7)],
   ] as const) {
-    const choice = button("cm-fub-prop-date-choice", liveStrings.t(label));
+    const choice = dayButton("cm-fub-prop-date-choice", liveStrings.t(label));
     choice.dataset.quick = day;
     own.listen(choice, "click", () => write({ date: day, time: clock() }));
     quick.append(choice);
   }
 
-  const head = document.createElement("div");
-  head.className = "cm-fub-prop-date-head";
-  const previous = button("cm-fub-prop-date-nav", "‹", liveStrings.t("page.properties.date.previous"));
-  const next = button("cm-fub-prop-date-nav", "›", liveStrings.t("page.properties.date.next"));
-  const title = document.createElement("span");
-  title.setAttribute("aria-live", "polite");
-  head.append(previous, title, next);
-
-  const grid = document.createElement("div");
-  grid.className = "cm-fub-prop-date-grid";
-  grid.setAttribute("role", "group");
+  const calendar = dayCalendar(own, language, today, original?.date ?? day, (day) => write({ date: day, time: clock() }));
 
   const timeRow = document.createElement("label");
   timeRow.className = "cm-fub-prop-date-time";
@@ -135,50 +99,12 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
 
   const foot = document.createElement("div");
   foot.className = "cm-fub-prop-date-foot";
-  const clear = button("cm-fub-prop-date-action", liveStrings.t("reminder.picker.clear"));
+  const clear = dayButton("cm-fub-prop-date-action", liveStrings.t("reminder.picker.clear"));
   foot.append(clear);
   // «Togli il promemoria» c'è soltanto dove c'è un promemoria da togliere.
-  body.append(field, quick, head, grid, timeRow, note, silent, ...(task.reminder ? [foot] : []));
+  body.append(field, quick, calendar.head, calendar.grid, timeRow, note, silent, ...(task.reminder ? [foot] : []));
 
   const clock = () => (/^\d{2}:\d{2}$/.test(timeInput.value) ? timeInput.value : DEFAULT_REMINDER_TIME);
-
-  const weekdays = (() => {
-    const format = new Intl.DateTimeFormat(language, { weekday: "narrow" });
-    // Il 5 gennaio 2026 è un lunedì: la settimana comincia da lì.
-    return Array.from({ length: 7 }, (_, i) => format.format(new Date(2026, 0, 5 + i)));
-  })();
-
-  const drawGrid = (focus: boolean) => {
-    const first = dateOf(`${cursor.slice(0, 7)}-01`);
-    const month = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(first);
-    title.textContent = month;
-    grid.setAttribute("aria-label", month);
-    const lead = (first.getDay() + 6) % 7;
-    const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    const cells: HTMLElement[] = weekdays.map((name) => {
-      const cell = document.createElement("span");
-      cell.setAttribute("aria-hidden", "true");
-      cell.textContent = name;
-      return cell;
-    });
-    const long = new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    for (let i = -lead; i < days; i++) {
-      const day = isoDay(new Date(first.getFullYear(), first.getMonth(), i + 1));
-      const cell = button("cm-fub-prop-date-day", String(dateOf(day).getDate()), long.format(dateOf(day)));
-      cell.dataset.day = day;
-      if (i < 0) cell.dataset.outside = "";
-      if (day === today) {
-        cell.dataset.today = "";
-        cell.setAttribute("aria-current", "date");
-      }
-      cell.setAttribute("aria-pressed", String(day === selected));
-      if (day === selected) cell.dataset.selected = "";
-      cell.tabIndex = day === cursor ? 0 : -1;
-      cells.push(cell);
-    }
-    grid.replaceChildren(...cells);
-    if (focus) grid.querySelector<HTMLButtonElement>(`[data-day="${cursor}"]:not([data-outside])`)?.focus();
-  };
 
   /// Scrive il promemoria (o lo toglie con `null`) sul compito di adesso: se
   /// intanto la riga non è più quel compito, non scrive e lo dice.
@@ -194,36 +120,6 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     view.focus();
   };
 
-  own.listen(grid, "click", (event) => {
-    const cell = (event.target as Element).closest<HTMLElement>("[data-day]");
-    if (cell?.dataset.day) write({ date: cell.dataset.day, time: clock() });
-  });
-  own.listen(grid, "keydown", (event) => {
-    const moves: Record<string, () => string> = {
-      ArrowLeft: () => addDays(cursor, -1),
-      ArrowRight: () => addDays(cursor, 1),
-      ArrowUp: () => addDays(cursor, -7),
-      ArrowDown: () => addDays(cursor, 7),
-      PageUp: () => addMonths(cursor, -1),
-      PageDown: () => addMonths(cursor, 1),
-      Home: () => addDays(cursor, -((dateOf(cursor).getDay() + 6) % 7)),
-      End: () => addDays(cursor, 6 - ((dateOf(cursor).getDay() + 6) % 7)),
-    };
-    const move = moves[event.key];
-    if (!move) return;
-    event.preventDefault();
-    event.stopPropagation();
-    cursor = move();
-    drawGrid(true);
-  });
-  own.listen(previous, "click", () => {
-    cursor = addMonths(cursor, -1);
-    drawGrid(false);
-  });
-  own.listen(next, "click", () => {
-    cursor = addMonths(cursor, 1);
-    drawGrid(false);
-  });
   const understood = () => saidReminder(input.value, new Date(), firstDay, language);
   // Mentre si scrive, il giorno capito si vede scelto nel suo mese e l'ora
   // nel suo campo; il campo vuoto torna al promemoria di prima.
@@ -233,10 +129,8 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     input.toggleAttribute("aria-invalid", !empty && !parsed);
     say(null);
     if (parsed || empty) {
-      selected = parsed?.date ?? original?.date ?? null;
-      cursor = selected ?? today;
+      calendar.show(parsed?.date ?? original?.date ?? null);
       timeInput.value = parsed?.time ?? original?.time ?? DEFAULT_REMINDER_TIME;
-      drawGrid(false);
     }
   });
   own.listen(input, "keydown", (event) => {
@@ -245,10 +139,8 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     if (input.value.trim() === "") return;
     const parsed = understood();
     if (!parsed) {
-      selected = original?.date ?? null;
-      cursor = selected ?? today;
+      calendar.show(original?.date ?? null);
       timeInput.value = original?.time ?? DEFAULT_REMINDER_TIME;
-      drawGrid(false);
       say(liveStrings.t("reminder.picker.invalid", { text: input.value.trim() }));
       return;
     }
@@ -257,11 +149,10 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
   own.listen(timeInput, "keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    write({ date: selected ?? cursor, time: clock() });
+    write({ date: calendar.selected() ?? calendar.cursor(), time: clock() });
   });
   own.listen(clear, "click", () => write(null));
 
-  drawGrid(false);
   const label = original
     ? liveStrings.t("reminder.picker.label_set", { when: reminderLong(original, language) })
     : liveStrings.t("reminder.picker.label");

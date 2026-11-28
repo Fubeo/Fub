@@ -1451,7 +1451,7 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     await vi.waitFor(() => expect(parts(tabOf("2026-08-19"))).toEqual([["tab-name-head", "2026-08-19"]]));
   });
 
-  it("il menu «…» di una nota ha le voci di oggi", async () => {
+  it("il menu «…» di una nota ha le voci del prototipo, e il riquadro in fondo (P1–P13)", async () => {
     await start("off", null, { [NOTA]: "# Diario\n" });
     await open(NOTA);
     const { t } = await import("../i18n/strings");
@@ -1466,16 +1466,11 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     menu.click();
     await settle();
     expect([...document.querySelectorAll("#context-menu .menu-label")].map((l) => l.textContent)).toEqual([
-      t("pane.menu.blocks"),
-      t("pane.menu.focus"),
-      t("pane.menu.split_right"),
-      t("pane.menu.split_down"),
-      t("pane.export_pdf"),
-      t("pane.slides"),
-      t("pane.recorder.open"),
-      t("pane.menu.close_tab"),
-      t("pane.menu.close_pane"),
+      ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "copy_link"].map((key) => t(`pane.menu.${key}` as never)),
+      t("pane.export_pdf"), t("pane.slides"), t("pane.recorder.open"), t("pane.menu.head"),
     ]);
+    // I due gruppi del prototipo si vedono col loro nome.
+    expect([...document.querySelectorAll("#context-menu .menu-group-label")].map((l) => l.textContent)).toEqual([t("pane.menu.writing"), t("pane.menu.this_page")]);
   });
 
   it("una superficie con una modalità sola non ha il bottone, e un riquadro vuoto nemmeno", async () => {

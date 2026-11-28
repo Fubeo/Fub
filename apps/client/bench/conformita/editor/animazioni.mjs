@@ -146,7 +146,132 @@ export const ANIMAZIONI = [
       { id: "vicino", prototipo: '.blk[data-id="task2"]', app: { css: RIGA_APP, testo: "Comprare i biglietti" }, proprieta: ["geometria"] },
     ],
   },
+  /// Il puntatore sull'icona della pagina: il fondo dell'icona si accende in
+  /// 120 ms e gli strumenti della testata compaiono in 150 ms. Prototipo righe
+  /// 284–287 (`.picon`, `.ptools`); app `skin/document-page.css`. Si parte
+  /// col puntatore nell'angolo, fuori dalla pagina.
+  {
+    id: "pagina.icona-passaggio",
+    contesto: "documento",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.hover("#win #picon"),
+    },
+    app: {
+      scena: "blocchi-05-pagina",
+      prepara: (page) => page.mouse.move(0, 0),
+      gesto: (page) => page.hover(".pane.focus .cm-fub-page-icon"),
+    },
+    elementi: [
+      { id: "icona", prototipo: "#picon", app: ".pane.focus .cm-fub-page-icon", proprieta: ["background-color"] },
+      { id: "strumenti", prototipo: ".ptools", app: ".pane.focus .cm-fub-page-tools", proprieta: ["opacity"] },
+    ],
+  },
+  /// Il puntatore sulla copertina: i suoi strumenti compaiono in 150 ms.
+  /// Prototipo righe 280–281 (`.cover-act`); app `skin/document-page.css`,
+  /// `.cm-fub-page-cover-tools`. Il puntatore va a sinistra in alto nella
+  /// copertina, lontano dall'icona.
+  {
+    id: "pagina.copertina-passaggio",
+    contesto: "documento",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.hover("#win #cover", { position: { x: 200, y: 30 } }),
+    },
+    app: {
+      scena: "blocchi-05-pagina",
+      prepara: (page) => page.mouse.move(0, 0),
+      gesto: (page) => page.hover(".pane.focus .cm-fub-page-cover", { position: { x: 200, y: 30 } }),
+    },
+    elementi: [{ id: "strumenti", prototipo: ".cover-act", app: ".pane.focus .cm-fub-page-cover-tools", proprieta: ["opacity"] }],
+  },
+  /// Il puntatore su una bolla dei commenti al margine: sale di 1 px in
+  /// 150 ms. Prototipo righe 455–456 (`.bub`); app `skin/document-meta.css`,
+  /// `.cm-fub-comment-bubble`.
+  {
+    id: "commenti.bolla-passaggio",
+    contesto: "documento",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Un commento, nel testo");
+        await page.waitForSelector("#win .margin .bub:not(.on)");
+        await page.mouse.move(0, 0);
+      },
+      gesto: (page) => page.hover("#win .margin .bub:not(.on)"),
+    },
+    app: {
+      scena: "commenti-02-discussione",
+      prepara: (page) => page.mouse.move(0, 0),
+      gesto: (page) => page.hover(".cm-fub-comment-bubble:not([data-active])"),
+    },
+    elementi: [{ id: "bolla", prototipo: ".margin .bub:not(.on)", app: ".cm-fub-comment-bubble:not([data-active])", proprieta: ["geometria"] }],
+  },
+  /// Il blocco spostato con la tastiera (Ctrl Maiusc ↓ col cursore dentro):
+  /// lui e il vicino si scambiano il posto in 260 ms con
+  /// `cubic-bezier(0.2, 0.8, 0.2, 1)`. Prototipo `flip`, righe 2912–2916;
+  /// app `blocks/motion.ts`, `SWAP_MS` e `SWAP_EASING`.
+  {
+    id: "blocchi.scambio-tastiera",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.evaluate(() => document.querySelector('#win .blk[data-id="task1"]').scrollIntoView({ block: "center" }));
+        await page.click('#win .blk[data-id="task1"] .bc');
+      },
+      gesto: (page) => page.keyboard.press("Control+Shift+ArrowDown"),
+    },
+    app: {
+      scena: "blocchi-01-passaggio",
+      prepara: (page) => cliccaNellaRiga(page, "Prenotare"),
+      gesto: (page) => page.keyboard.press("Control+Shift+ArrowDown"),
+    },
+    elementi: [
+      { id: "blocco", prototipo: '.blk[data-id="task1"]', app: { css: RIGA_APP, testo: "Prenotare" }, proprieta: ["geometria"] },
+      { id: "vicino", prototipo: '.blk[data-id="task2"]', app: { css: RIGA_APP, testo: "Comprare i biglietti" }, proprieta: ["geometria"] },
+    ],
+  },
+  /// La spunta di un'attività: la casella pulsa (scala 0,8 → 1,08 → 1, in
+  /// 260 ms). Prototipo riga 4362 (`.chk`); app `blocks/motion.ts`,
+  /// `CHECK_KEYFRAMES` e `CHECK_MS`. Il segno di spunta che entra
+  /// (`::before`) il banco non lo campiona: lo prova `motion.test.ts`.
+  {
+    id: "blocchi.casella-spunta",
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "A riposo");
+        await page.evaluate(() => document.querySelector('#win .blk[data-id="task1"]').scrollIntoView({ block: "center" }));
+      },
+      gesto: (page) => page.click('#win .blk[data-id="task1"] .chk'),
+    },
+    app: {
+      scena: "blocchi-01-passaggio",
+      gesto: (page) => page.click(".pane.focus .cm-content .cm-fub-checkbox >> nth=0"),
+    },
+    elementi: [{ id: "casella", prototipo: '.blk[data-id="task1"] .chk', app: ".pane.focus .cm-content .cm-fub-checkbox", proprieta: ["geometria"] }],
+  },
 ];
+
+/// Un clic in fondo al testo della riga che contiene `testo`, a tempo vero:
+/// il cursore entra nel blocco.
+async function cliccaNellaRiga(page, testo) {
+  const punto = await page.evaluate(
+    ([c, t]) => {
+      const el = [...document.querySelectorAll(c)].find((e) => e.getClientRects().length > 0 && e.textContent.includes(t));
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return [r.right - 8, r.top + r.height / 2];
+    },
+    [RIGA_APP, testo],
+  );
+  if (!punto) throw new Error(`manca la riga «${testo}»`);
+  await page.mouse.click(punto[0], punto[1]);
+}
 
 /// Di quanto il puntatore va oltre il centro del vicino (px): abbastanza da
 /// cambiare posto, e da lasciare il blocco in mano lontano dal suo posto nuovo

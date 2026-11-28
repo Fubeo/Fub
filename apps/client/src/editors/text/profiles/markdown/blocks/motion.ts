@@ -51,6 +51,9 @@ export const SWAP_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const BORN_Y = 6;
 const BORN_MS = 200;
 const GONE_Y = -4;
+/// Il blocco lasciato lontano compare scendendo di 8 px, in 220 ms (riga 3009).
+const FAR_Y = -8;
+const FAR_MS = 220;
 /// Il blocco che cambia specie riappare da 0,4 e da 0,985 in 200 ms
 /// (`setType`, riga 2756), con la curva dello scambio.
 const TYPE_FROM = { opacity: 0.4, scale: 0.985 } as const;
@@ -579,6 +582,10 @@ class BlockMotion {
   animate(before: Before, after: { boxes: Box[]; live: Map<Element, ReturnType<typeof liveState>> }): void {
     const { gesture, boxes, ghosts, handoffs, update } = before;
     const reduced = motionLevel() === "reduced";
+    if (gesture.far) {
+      this.arriveFar(gesture.lead);
+      return;
+    }
     const matched = new Set<string>();
     const born: Box[] = [];
     const moves: { box: Box; from: Pose; typed: boolean }[] = [];
@@ -659,6 +666,25 @@ class BlockMotion {
     }
     if (reduced) return;
     this.extras(gesture, after.boxes, before);
+  }
+
+  /// Il blocco lasciato lontano: la vista lo ha già portato al centro (le
+  /// misure prese prima dello scorrimento non valgono più), e le sue righe
+  /// compaiono scendendo; i vicini non scorrono, come nel prototipo.
+  arriveFar(lead: { from: number; to: number } | undefined): void {
+    if (!lead) return;
+    const lines: Motion[] = [];
+    for (const child of Array.from(this.view.contentDOM.children)) {
+      if (!(child instanceof HTMLElement) || isPageHeader(child)) continue;
+      let pos: number;
+      try {
+        pos = this.view.posAtDOM(child, 0);
+      } catch {
+        continue;
+      }
+      if (inside(lead, pos)) lines.push(animate(child, { from: { y: FAR_Y, opacity: 0 }, duration: FAR_MS, easing: "ease-out" }));
+    }
+    this.lines = lines;
   }
 
   /// Una riga del documento nuovo che nessuna riga vecchia in vista spiega,

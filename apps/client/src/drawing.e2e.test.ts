@@ -780,28 +780,36 @@ describe("«Esporta…» su un disegno", () => {
     }
   });
 
-  it("una nota offre l'HTML e il PDF dal menu del riquadro", async () => {
+  /// Le voci della nota stanno in cima al menu del riquadro, una per il PDF e
+  /// una per gli altri formati (UX-210): niente sottomenu «Esporta ▸».
+  const noteEntry = async (label: string): Promise<HTMLButtonElement> => {
+    focusedPane().querySelector<HTMLButtonElement>("[data-pane-menu]")!.click();
+    await settle();
+    return [...document.querySelectorAll<HTMLButtonElement>("#context-menu button")]
+      .find((button) => button.querySelector(".menu-label")?.textContent === label)!;
+  };
+
+  it("una nota offre l'HTML da «Esporta…» e il PDF una volta sola, dal menu del riquadro", async () => {
     const host = await start(withExport());
     const { t } = await import("./i18n/strings");
     await open("Benvenuto.md");
     expect(await offered(EXPORT_COMMANDS)).toEqual(EXPORT_COMMANDS);
-    const { labels, entries } = await exportEntries();
-    expect(labels.slice(0, 2)).toEqual([
-      t("pane.menu.export_as", { what: t("markdown.export.html") }),
-      t("pane.menu.export_as", { what: t("markdown.export.pdf") }),
-    ]);
-    entries[0]!.click();
+    const other = await noteEntry(t("pane.menu.export_more"));
+    expect(other.querySelector(".menu-description")?.textContent).toBe(t("markdown.export.html"));
+    const pdf = [...document.querySelectorAll("#context-menu .menu-label")].filter((label) => /PDF/.test(label.textContent ?? ""));
+    expect(pdf.map((label) => label.textContent)).toEqual([t("pane.export_pdf")]);
+    other.click();
     await waitFor("l'export è chiesto", () => requests(host).length === 1);
     expect(requests(host)).toEqual([
       { target: "importers.html", selection: { kind: "documents", value: ["Benvenuto.md"] }, options: {} },
     ]);
   });
 
-  it("«PDF…» di una nota apre lo spazio «Esporta in PDF», non il vecchio PDF di solo testo", async () => {
+  it("«Esporta in PDF…» di una nota apre lo spazio «Esporta in PDF», non il vecchio PDF di solo testo", async () => {
     const host = await start(withExport());
+    const { t } = await import("./i18n/strings");
     await open("Benvenuto.md");
-    const { entries } = await exportEntries();
-    entries[1]!.click();
+    (await noteEntry(t("pane.export_pdf"))).click();
     await waitFor("lo spazio si apre", () => document.querySelector(".export-space") !== null);
     expect(requests(host)).toEqual([]);
     document.querySelector<HTMLButtonElement>(".export-back")!.click();

@@ -84,8 +84,11 @@ testo scelto), Seleziona tutto e le voci in più dell'editor. «Cerca
 nel documento» c'è dove l'editor ha la sua barra di ricerca: note, documenti
 di Word, codice; non su PDF, immagini, fogli e lavagne.
 
-Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello. Una
-voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
+Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
+L'eccezione è il menu ⋯ di una nota, che ne tiene fino a quattordici in due
+gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato: le
+caselle e le scelte della scrittura stanno insieme e si cambiano senza
+chiudere il menu. Una voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
 perché. Le parole sono quelle del lessico dei menu (`i18n/lexicon.ts`): «Togli
 il link», «Apri con un'altra app», «Mostra nell'esploratore», «Incolla senza
 formattazione».
@@ -332,7 +335,8 @@ voci sono parenti, «Sposta nel cestino» in rosso per ultimo.
 | Titolo e spazio vuoto | Nuova nota, Nuovo ▸ (l'elenco del «+»), Ordina ▸, Comprimi tutto, Importa ▸ |
 | Scelta multipla | Sposta in…, In una cartella nuova…, Copia i link, Esporta in PDF…, Sposta nel cestino |
 | Scheda | Chiudi, Chiudi le altre, Chiudi anche ▸ (a destra, non appuntate, tutte), Appuntata, Dividi a destra, Apri in una nuova finestra, Pila ▸, Copia il percorso, Mostra nell'esploratore |
-| Riquadro (⋯) | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
+| Riquadro (⋯) di una nota | Scrittura: Blocchi: maniglie e selezione, Barra di formato ▸, Riga dei suggerimenti, Clic su un link ▸, Larghezza piena, Carattere ▸, Concentrazione, Macchina da scrivere. Questa pagina: Copia il link alla nota, Esporta in PDF…, Esporta… (gli altri formati, mai il PDF), Presenta come slide, Registra audio, Riquadro ▸ (Dividi a destra, Dividi in basso, Sorgente accanto, Chiudi la scheda, Chiudi il riquadro) |
+| Riquadro (⋯) di un altro file | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
 
 ### Il menu «Nuovo»
 
@@ -405,7 +409,7 @@ griglia delle tabelle in Scrittura ha il suo
 - `apps/client/src/panels/editor-menu.ts`: il compositore e l'apertura;
 - `apps/client/src/panels/explorer.ts`, `explorer-selection.ts` e
   `document.ts`: i menu dell'albero, della scelta, delle schede e del
-  riquadro;
+  riquadro; `panels/pane-menu.ts` le voci del menu ⋯ di una nota;
 - `apps/client/src/ui/menu.ts`: il menu, il fuoco, la tastiera e il moto;
   `apps/client/src/theme/scrittoio/skin/menus.css` il suo aspetto;
 - `apps/client/src/editors/text/profiles/markdown/surface.ts` e `menu.ts`: le

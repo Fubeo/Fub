@@ -64,6 +64,8 @@ import {
 } from "./commands";
 import { decodeDestination, escapeLinkLabel, linkDestination, normalizeLabel } from "./link-syntax";
 import { CALLOUT_TYPES } from "./kinds";
+import { changePageClasses, writablePageClasses } from "./page/classes";
+import { PAGE_FONTS, PAGE_WIDE_ACTION, pageFontAction } from "./page/page-action-ids";
 
 export interface MarkdownAction {
   readonly run: StateCommand;
@@ -1117,6 +1119,22 @@ function heading(level: number): MarkdownAction {
   return { run: setHeading(level), active: headingActive(level), prose: true };
 }
 
+/// «Larghezza piena» e «Carattere» della pagina (P6, P7), dal menu del
+/// riquadro: scrivono `cssclasses` come il menu «…» della testata. Premute
+/// quando la nota ha già quella classe (il carattere del tema: quando non ne
+/// ha nessuno); spente dove la testata non scrive.
+function pageActions(): [string, MarkdownAction][] {
+  const applicable = (state: EditorState) => writablePageClasses(state) !== null;
+  const has = (name: string) => (state: EditorState) => writablePageClasses(state)?.includes(name) ?? false;
+  const themed = (state: EditorState) => !PAGE_FONTS.some((font) => has(font)(state));
+  return [
+    [PAGE_WIDE_ACTION, { run: changePageClasses({ toggle: "wide" }), active: has("wide"), applicable }],
+    [pageFontAction(null), { run: changePageClasses({ font: null }), active: themed, applicable }],
+    ...PAGE_FONTS.map((font): [string, MarkdownAction] =>
+      [pageFontAction(font), { run: changePageClasses({ font }), active: has(font), applicable }]),
+  ];
+}
+
 /// Id → azione. L'ordine non conta: quello della barra è della dichiarazione
 /// del plugin.
 export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map<string, MarkdownAction>([
@@ -1272,6 +1290,7 @@ export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map<str
   ["markdown.table.sort.ascending", { ...tableAction(sortTableRows(1)), chord: "Mod-Alt-s" }],
   ["markdown.table.sort.descending", { ...tableAction(sortTableRows(-1)), chord: "Mod-Alt-Shift-s" }],
   ...colorActions(),
+  ...pageActions(),
 ]);
 
 /// Lo stato di un'azione del catalogo, già deciso per chi non scrive (sola

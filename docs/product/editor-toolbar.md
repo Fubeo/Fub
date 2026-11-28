@@ -22,7 +22,7 @@ nome sul velo d'accento:
 
 | Blocco | Gesti |
 | --- | --- |
-| Compito | Scadenza (la `@` della data in fondo alla riga) |
+| Compito | Scadenza (il calendario, che scrive `📅 AAAA-MM-GG`), Promemoria |
 | Riquadro | il tipo, Ripiegabile (scrive o toglie il `+` dopo il tipo) |
 | Base | A tutta pagina |
 | Trasclusione | Apri l'origine (la nota, al titolo o al blocco) |

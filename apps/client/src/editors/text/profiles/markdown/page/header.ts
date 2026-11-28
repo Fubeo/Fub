@@ -35,13 +35,11 @@ import type { NoteType, NoteTypeList, NoteTypeState } from "../../../../../state
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
 import { composingKey } from "../../../../../kit/ime";
+import { PAGE_FONTS, pageClassesWith } from "./classes";
 
 export type { PageProperties } from "./featured";
 
-/// Le classi della pagina che il menu «…» scrive in `cssclasses`; il tema le
-/// applica al riquadro (`fub-note--*`). Le altre classi della nota restano.
-export const PAGE_FONTS = ["serif", "sans", "mono"] as const;
-export type PageFont = (typeof PAGE_FONTS)[number];
+export { PAGE_FONTS, pageClassesWith, type PageFont } from "./classes";
 
 /// Ciò che la testata sa della pagina da chi la ospita.
 export interface PageOptions {
@@ -161,19 +159,6 @@ export function samePage(a: PageData, b: PageData): boolean {
     && a.unreadable === b.unreadable && typeStamp(a.noteType) === typeStamp(b.noteType)
     && a.classes.length === b.classes.length && a.classes.every((name, i) => name === b.classes[i])
     && samePageProperties(a.properties, b.properties);
-}
-
-/// Le classi dopo un gesto del menu: `wide` e `small` si accendono e si
-/// spengono, il carattere è uno solo (o quello del tema, `null`).
-export function pageClassesWith(
-  classes: readonly string[],
-  change: { readonly toggle: "wide" | "small" } | { readonly font: PageFont | null },
-): string[] {
-  if ("toggle" in change) {
-    return classes.includes(change.toggle) ? classes.filter((name) => name !== change.toggle) : [...classes, change.toggle];
-  }
-  const rest = classes.filter((name) => !(PAGE_FONTS as readonly string[]).includes(name));
-  return change.font ? [...rest, change.font] : rest;
 }
 
 /// Chi ospita la testata: Scrittura (l'editor) o Lettura.
