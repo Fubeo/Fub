@@ -15,13 +15,11 @@
 // `mountReadingHeader`) sa scrivere, rinominare e portare il cursore.
 import type { EditorState } from "@codemirror/state";
 import { createList, openPopover, textField, type PopoverHandle } from "../../../../../kit";
-import { catalogLanguage, resolvedLanguage, t } from "../../../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { iconEl } from "../../../../../ui/icons";
-import { drawPageMark, figureLabel, figureValue, PAGE_FIGURES, pageMarkLabel, pageMarkValue } from "../../../../../ui/page-mark";
+import { drawPageMark, pageMarkLabel, pageMarkValue } from "../../../../../ui/page-mark";
 import { markPresence } from "../../../../core/presence";
 import type { PropertiesDisplay } from "../../../properties-display";
-import { matchEmoji } from "../completions";
 import { lastEntry, listItems, propertyBlock, type PropertyBlock, type PropertyEntry, type PropertyWrite } from "../properties";
 import type { PropertyType } from "../../../../../host/enums.generated";
 import { addedType, declaredType, emptyWriteFor, NO_TYPES, type PropertyTypes } from "./properties/kind";
@@ -32,6 +30,7 @@ import { coverElement, coverYOf } from "./cover";
 import { foldedHeading } from "./title";
 import { featuredProperties, propertiesElement, samePageProperties, type PageProperties } from "./featured";
 import type { NoteType, NoteTypeList, NoteTypeState } from "../../../../../state/note-types";
+import { openIconPicker } from "./icon-picker";
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
 import { composingKey } from "../../../../../kit/ime";
@@ -264,7 +263,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
     popover = null;
   };
   life.add(closePopover);
-  const opener = (open: typeof openIconPicker) => (anchor: HTMLElement) => {
+  const opener = (open: typeof openCoverDialog) => (anchor: HTMLElement) => {
     closePopover();
     host.popover?.(true);
     popover = open(host, anchor, data, life, () => {
@@ -272,7 +271,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       host.popover?.(false);
     });
   };
-  const iconButton = opener(openIconPicker);
+  const iconButton = opener((host, anchor, data, life, closed) => openIconPicker(host, anchor, data, life, closed, root));
   const coverButton = opener(openCoverDialog);
   const subpageButton = opener(openSubpageDialog);
   // Gli strumenti che la riga ha nascosto perché non ci stavano: il menu «⋯»
@@ -335,7 +334,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       tools.append(button);
       return button;
     };
-    if (label === null && !typeIcon) tool("fmt-icon", liveStrings.t("page.icon.add"), iconButton);
+    if (label === null && !typeIcon) tool("fmt-icon", liveStrings.t("page.icon.add"), iconButton).dataset.tool = "icon";
     if (!data.cover) tool("fmt-cover", liveStrings.t("page.cover.add"), coverButton);
     if (!data.description) tool("fmt-text", liveStrings.t("page.description.add"), () => host.addDescription());
     if (data.subpages) tool("notes", liveStrings.t("page.subpage.add"), subpageButton);
@@ -526,6 +525,9 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
       host.notify?.(problem, "guasto");
       return;
     }
+    // Come il prototipo (riga 4441): l'avviso dice il nome nuovo del file, o
+    // della cartella per la pagina di una cartella.
+    host.notify?.(liveStrings.t("page.renamed", { name: data.folder ? name : `${name}.md` }), "info");
     host.refresh();
   };
   life.listen(title, "keydown", (event) => {
@@ -558,113 +560,6 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   });
   life.listen(title, "blur", () => void commit());
   return title;
-}
-
-/// La scelta dell'icona: un campo che cerca fra le emoji (italiano e inglese)
-/// e la griglia dei risultati; «Togli l'icona» se ce n'è una.
-function openIconPicker(host: PageHost, anchor: HTMLElement, data: PageData, life: Lifetime, closed: () => void): PopoverHandle {
-  const own = openLifetime();
-  const body = document.createElement("div");
-  body.className = "cm-fub-page-picker";
-  const grid = document.createElement("div");
-  grid.className = "cm-fub-page-emoji";
-  grid.setAttribute("role", "group");
-  grid.setAttribute("aria-label", liveStrings.t("page.icon.picker"));
-  // Le figure del set, prima delle emoji come nel selettore dell'esplora:
-  // scritte nel frontmatter come `icon: fub:<nome>`. La ricerca le filtra per
-  // nome, come le emoji.
-  const figures = document.createElement("div");
-  figures.className = "cm-fub-page-emoji cm-fub-page-figures";
-  figures.setAttribute("role", "group");
-  figures.setAttribute("aria-label", t("icons.figures"));
-  // Una figura che nessuno disegna adesso (la stella senza la cornice) non
-  // si offre.
-  const figureButtons = PAGE_FIGURES.flatMap((name) => {
-    const drawn = iconEl(name);
-    if (!drawn) return [];
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "cm-fub-page-emoji-choice";
-    button.dataset.icon = figureValue(name);
-    button.append(drawn);
-    button.setAttribute("aria-label", figureLabel(name));
-    button.title = figureLabel(name);
-    own.listen(button, "click", () => choose(figureValue(name)));
-    figures.append(button);
-    return [{ name, button }];
-  });
-  const language = catalogLanguage(resolvedLanguage()) === "it" ? "it" : "en";
-  let first: string | null = null;
-  const choose = (char: string | null) => {
-    popover.close();
-    host.writeProperty("icon", char);
-    host.focusText();
-  };
-  let asked = 0;
-  const show = (query: string) => {
-    const question = ++asked;
-    const wanted = query.trim().toLocaleLowerCase();
-    let shown = 0;
-    for (const { name, button } of figureButtons) {
-      button.hidden = wanted !== "" && !figureLabel(name).toLocaleLowerCase().includes(wanted) && !name.includes(wanted);
-      if (!button.hidden) shown++;
-    }
-    figures.hidden = shown === 0;
-    void import("../emoji-data").then(({ EMOJI }) => {
-      if (question !== asked || own.closed) return;
-      const found = query.trim() ? matchEmoji(EMOJI, query.trim(), language) : EMOJI.slice(0, 40).map((entry) => ({ char: entry.char, name: (language === "it" ? entry.it : entry.en)[0] ?? "" }));
-      first = found[0]?.char ?? null;
-      grid.replaceChildren(...found.map(({ char, name }) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "cm-fub-page-emoji-choice";
-        button.textContent = char;
-        button.setAttribute("aria-label", name.replace(/_/g, " "));
-        button.title = name.replace(/_/g, " ");
-        own.listen(button, "click", () => choose(char));
-        return button;
-      }));
-      if (found.length === 0) {
-        const none = document.createElement("p");
-        none.className = "cm-fub-page-empty";
-        none.textContent = liveStrings.t("page.icon.none");
-        grid.append(none);
-      }
-    }, () => {});
-  };
-  const search = textField({
-    label: liveStrings.t("page.icon.search"),
-    labelHidden: true,
-    placeholder: liveStrings.t("page.icon.search"),
-    lifetime: own,
-    onInput: (value) => show(value),
-    onSubmit: () => { if (first) choose(first); },
-  });
-  body.append(search.element, figures, grid);
-  if (data.icon) {
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "cm-fub-page-tool";
-    remove.textContent = liveStrings.t("page.icon.remove");
-    own.listen(remove, "click", () => choose(null));
-    body.append(remove);
-  }
-  show("");
-  const popover = openPopover({
-    anchor,
-    content: body,
-    label: liveStrings.t("page.icon.picker"),
-    placement: "bottom",
-    align: "start",
-    className: "cm-fub-page-popover",
-    lifetime: life,
-    onClose: () => {
-      own.close();
-      closed();
-    },
-  });
-  search.focus();
-  return popover;
 }
 
 /// La copertina: un'immagine del vault (il path, come in `![](…)`), un colore

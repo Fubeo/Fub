@@ -73,5 +73,15 @@
     ],
     "motivo": "Il disegno a schermo intero cresce dal centro da 0,96 della sua misura finale a 1, con la stessa durata (240 ms), la stessa curva e la stessa opacità del prototipo: quei canali sono verdi. Lo scarto di partenza è il 2% del riquadro che si ingrandisce: nel prototipo è l'SVG, circa 736 × 750 px, nell'app è il palco dello zoom, che occupa la finestra (circa 1256 × 665 px) perché il disegno resta un'immagine che si può avvicinare e spostare. Cambia la misura del riquadro, non il moto.",
     "riferimento": "brief giro 3, sezione C; docs/misure/animazioni-editor/tabelle-base-diagramma.md, riga 20"
+  },
+  {
+    "pezzo": "pagina.icona-pannello.pannello",
+    "proprieta": "da.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Durata (140 ms), curva, discesa di 4 px, scala 0,98 e opacità sono quelle del prototipo (quei canali sono verdi). Cambia l'origine orizzontale: il prototipo fa crescere ogni pannello dal suo angolo in alto a sinistra (`.pop`, `transform-origin: top left`); il pannello dell'icona usa il popover del kit, che cresce dal centro del bordo attaccato all'icona, così sembra uscire dall'icona. La scala .98 lo fa partire 0,7 px più in là: il punto di partenza è un altro, il moto no.",
+    "riferimento": "brief giro 4, sezione N; docs/misure/gesti-editor/testata-commenti-ispettore.md, riga 6; stessa scelta di anteprima.entrata e menu.tendina"
   }
 ]

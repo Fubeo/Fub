@@ -139,6 +139,10 @@ describe("i contesti della Live", () => {
     const context = hints(view, { editor: false, title: true });
     expect(context?.id).toBe("title");
     expect(named(context)).toEqual(["Enter", "ArrowDown", "Escape"]);
+    expect(context?.items[1]?.say).toBe("scende nel testo");
+    // Con le proprietà sotto il titolo ↓ porta lì, e la banda lo dice.
+    const down = hints(view, { editor: false, title: true, titleDown: "properties" });
+    expect(down?.items[1]?.say).toBe("alle proprietà");
   });
 
   it("col «/» aperto: i tasti del menu", () => {
