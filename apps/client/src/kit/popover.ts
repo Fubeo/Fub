@@ -98,6 +98,9 @@ export interface PopoverMotion {
   readonly easing: string;
   /// Chiusa, sparisce di colpo invece di sfumare.
   readonly instantExit?: boolean;
+  /// Da che punto cresce la scala: di serie dal lato dell'ancora; `corner`
+  /// dall'angolo in alto a sinistra della superficie, qualunque lato tocchi.
+  readonly origin?: "anchor" | "corner";
 }
 
 export interface PopoverHandle {
@@ -288,7 +291,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
     );
     surface.style.left = `${placed.left}px`;
     surface.style.top = `${placed.top}px`;
-    surface.style.transformOrigin = `${placed.originX}px ${placed.originY}px`;
+    surface.style.transformOrigin = options.motion?.origin === "corner" ? "0px 0px" : `${placed.originX}px ${placed.originY}px`;
     surface.dataset.placement = placed.placement;
   };
 

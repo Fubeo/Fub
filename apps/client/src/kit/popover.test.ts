@@ -123,6 +123,16 @@ describe("la superficie", () => {
     expect(popover.closed).toBe(false);
   });
 
+  it("col moto a tempo `corner` cresce dall'angolo in alto a sinistra, ovunque stia", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    const motion = { from: { opacity: 0, y: -4, scale: 0.98 }, duration: 140, easing: "ease", origin: "corner" } as const;
+    const popover = openPopover({ anchor, content: content("uno"), motion, lifetime: life });
+    expect(popover.element.style.transformOrigin).toBe("0px 0px");
+    popover.reposition();
+    expect(popover.element.style.transformOrigin).toBe("0px 0px");
+  });
+
   it("senza nome è un gruppo: un dialogo senza nome non si annuncia", () => {
     const popover = openPopover({ anchor, content: content("uno"), lifetime: life });
     expect(popover.element.getAttribute("role")).toBe("group");

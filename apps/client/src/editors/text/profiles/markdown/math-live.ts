@@ -40,9 +40,9 @@ import { liveStrings } from "./strings";
 export const mathEditing = lazyPart(() => import("./math-editing"));
 
 /// Il riquadro della formula entra come `.pop.in` del prototipo (`popin`,
-/// righe 470-471: 140 ms, da 4 px sopra e al 98%) e se ne va di colpo
-/// (`closePop`, riga 2579).
-const MATH_POPOVER_MOTION: PopoverMotion = { from: { opacity: 0, y: -4, scale: 0.98 }, duration: 140, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", instantExit: true };
+/// righe 470-471: 140 ms, da 4 px sopra e al 98% dall'angolo in alto a
+/// sinistra, `.pop` riga 469) e se ne va di colpo (`closePop`, riga 2579).
+const MATH_POPOVER_MOTION: PopoverMotion = { from: { opacity: 0, y: -4, scale: 0.98 }, duration: 140, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", instantExit: true, origin: "corner" };
 type MathEditing = typeof import("./math-editing");
 
 /// Una formula in riga come la mostra la Live: dove sta, quanto sono lunghi i
