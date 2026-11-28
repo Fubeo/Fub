@@ -298,6 +298,52 @@ describe("la discussione", () => {
     expect(undoDepth(view.state)).toBe(1);
   });
 
+  it("la risposta senza nome noto lo chiede come il primo commento, lo firma e lo salva", async () => {
+    store.name = "";
+    const { view, comments } = mount(NOTE, 0);
+    comments.open(ANCHOR);
+    await settle();
+    expect(popover()!.textContent).toContain("Il nome finisce nel file della nota");
+    const name = popover()!.querySelector<HTMLInputElement>(".kit-field-input")!;
+    name.value = "Luca Ferri";
+    typeAndSend("Fatto");
+    await settle();
+    expect(dated(view.state.doc.toString())).toBe(dated(NOTE).replace("Sì.<<}", "Sì.<<}{>>@Luca Ferri DATA: Fatto<<}"));
+    expect(store.saved).toEqual([["profile.name", "Luca Ferri"]]);
+    // Il nome è noto: il campo se ne va, e la risposta dopo lo porta.
+    expect(popover()!.querySelector(".cm-fub-comment-name")).toBeNull();
+    typeAndSend("Ancora");
+    expect(dated(view.state.doc.toString())).toContain("{>>@Luca Ferri DATA: Ancora<<}");
+  });
+
+  it("con la firma «niente» la risposta non chiede il nome e non ha autore", async () => {
+    store.name = "";
+    store.mode = "niente";
+    const { view, comments } = mount(NOTE, 0);
+    comments.open(ANCHOR);
+    await settle();
+    expect(popover()!.querySelector(".cm-fub-comment-name")).toBeNull();
+    typeAndSend("Fatto");
+    expect(dated(view.state.doc.toString())).toBe(dated(NOTE).replace("Sì.<<}", "Sì.<<}{>>DATA: Fatto<<}"));
+  });
+
+  it("il clic sul testo commentato apre la discussione; un clic che sceglie del testo no", async () => {
+    const { view } = mount(NOTE, 0);
+    const click = (selection: EditorSelection) => {
+      view.dispatch({ selection });
+      const mark = view.contentDOM.querySelector<HTMLElement>(".cm-fub-comment-range")!;
+      mark.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+    };
+    click(EditorSelection.single(ANCHOR, ANCHOR + 3));
+    await settle();
+    expect(popover()).toBeNull();
+    click(EditorSelection.single(ANCHOR + 2));
+    await settle();
+    expect(popover()!.querySelector(".cm-fub-comment-quote")!.textContent).toBe("passo");
+    // Il cursore resta dove il clic l'ha messo.
+    expect(view.state.selection.main.head).toBe(ANCHOR + 2);
+  });
+
   it("Risolvi toglie i segni, archivia in fondo, e Annulla torna indietro di un passo", async () => {
     const { view, comments } = mount(NOTE, 0);
     comments.open(ANCHOR);

@@ -8,13 +8,28 @@ import type { EditorState, Extension, TransactionSpec } from "@codemirror/state"
 import { EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { createList, openPopover, type PopoverHandle } from "../../../../kit";
 import { openLifetime } from "../../../../ui/lifetime";
-import { CALLOUT_TYPES } from "./slash";
+import { t } from "../../../../i18n/strings";
 import { liveStrings } from "./strings";
 import { calloutHead } from "./callout-head";
 
-/// Il nome di un tipo come si legge.
+/// Il nome di un tipo come si legge, nella lingua dell'interfaccia (#136): il
+/// file tiene la parola di Obsidian (`[!tip]`), la pastiglia dice «Consiglio».
+/// Un tipo che il catalogo non conosce si legge com'è, con la maiuscola.
 export function calloutName(type: string): string {
+  const key = `slash.callout.${type.toLowerCase()}`;
+  const said = t(key as Parameters<typeof t>[0]);
+  if (said !== key) return said;
   return type ? type[0]!.toUpperCase() + type.slice(1) : type;
+}
+
+/// I tipi che si scelgono dalla pastiglia e dalla barra, nell'ordine del
+/// prototipo; il tipo che il riquadro ha già, se è un altro, resta in cima
+/// perché si veda quale è. Gli altri tipi di Obsidian si scrivono a mano.
+export const CALLOUT_CHOICES = ["tip", "note", "warning", "question", "success"] as const;
+
+export function calloutChoices(current: string): string[] {
+  const now = current.toLowerCase();
+  return (CALLOUT_CHOICES as readonly string[]).includes(now) || !now ? [...CALLOUT_CHOICES] : [now, ...CALLOUT_CHOICES];
 }
 
 const ATTR_TYPE = "data-fub-callout";
@@ -151,7 +166,8 @@ export function calloutGestures(): Extension {
         this.menu?.close();
         const view = this.view;
         const at = view.posAtDOM(button);
-        const current = button.getAttribute(ATTR_TYPE) ?? "";
+        const current = (button.getAttribute(ATTR_TYPE) ?? "").toLowerCase();
+        const choices = calloutChoices(current);
         const list = document.createElement("div");
         list.className = "cm-fub-callout-menu";
         list.setAttribute("aria-label", liveStrings.t("live.callout.types"));
@@ -159,7 +175,7 @@ export function calloutGestures(): Extension {
         const handle = createList<string>({
           container: list,
           role: "menu",
-          items: CALLOUT_TYPES,
+          items: choices,
           key: (type) => type,
           render: (type, row) => {
             row.textContent = calloutName(type);
@@ -175,7 +191,7 @@ export function calloutGestures(): Extension {
           focus: "roving",
           lifetime: life,
         });
-        if ((CALLOUT_TYPES as readonly string[]).includes(current)) handle.setActive(current);
+        if (choices.includes(current)) handle.setActive(current);
         const popover = openPopover({
           anchor: button,
           content: list,

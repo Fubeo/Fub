@@ -3,7 +3,7 @@
 Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'area Base, tabelle, fogli e diagramma. Si misura il comportamento, non i valori. Non corregge niente: le correzioni le fanno altri task, partendo da questo elenco.
 
 > **Per chi:** chi corregge l'editor e chi decide quali differenze chiudere.
-> **Risultato:** dopo le correzioni del 2026-11-28, su 165 gesti 109 sono uguali, 40 diversi, 8 mancano nell'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-28, su 165 gesti 111 sono uguali, 39 diversi, 7 mancano nell'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
 
 **Data:** 2026-11-21.
 **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, ultimo commit del file `fe8548e36` (ramo a `c8b643653`).
@@ -18,6 +18,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 - **Il foglio nella scheda.** Le celle del DOM hanno ancora dimensione zero, perché la griglia si disegna. La sonda punta la griglia in frazioni della sua misura e, dopo l'attivazione, usa la tastiera: così le righe 93–113 hanno ora un esito.
 - **Conti:** 105 uguali, 44 diversi, 8 mancano nell'app, 8 non provabili sul banco. Il 21/11 erano 67, 29, 11 e 28, più 30 non provati.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): il clic sul disegno sceglie il blocco del diagramma e le battute non scrivono su un blocco scelto (164, 165); il valore scritto nel foglio della scheda resta, perché il finto del banco ora tiene le celle (103, 107). Dopo: 109 uguali e 40 diversi.
+- **Correzioni del 2026-11-28, maniglia di riempimento** (ramo `fix/editor-anim-tabelle`): la maniglia tirata riempie e il doppio clic riempie fino all'ultima riga (79, 80). Dopo: 111 uguali, 39 diversi, 7 mancano.
 - **Cambiati dal 21/11:** 59 esiti.
   - Le 30 righe non provate hanno ora un esito. Il pieno schermo del diagramma (159–163) si apre da «Ingrandisci»; rotella, trascinamento, sfondo e × sono decisi dal codice.
   - Il foglio nella scheda (93–113, 116): 15 uguali e 8 diversi. Il valore scritto in una cella e Invio non restano nel banco (righe 103 e 107): da verificare nell'app vera.
@@ -121,8 +122,8 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 76 | Ctrl+C (copia) | tasti | 3662–3663 | copia e avvisa la prima volta | diverso | [T-46] nel banco l'app copia senza avviso |
 | 77 | Ctrl+X (taglia) | tasti | 3663 | taglia e avvisa | uguale | [T-47] il segno tratteggiato non è nel confronto. Dal codice: uguale il 21/11, non rifatto |
 | 78 | Incollare testo a tabulazioni | evento incolla simulato (non Ctrl+V) | 3664–3671 | incolla il blocco nelle celle | uguale | [T-48]. Dal codice: uguale il 21/11, non rifatto |
-| 79 | Trascinare la maniglia per riempire | `.tg-fill` → `.tb-fill` | 3640, 3647–3651 | il trascinamento sceglie il testo, non riempie | diverso | [T-49] |
-| 80 | Doppio clic sulla maniglia | `.tg-fill` → `.tb-fill` | 3652 | riempie fino in fondo | manca nell'app | [T-50] nessun effetto nel banco |
+| 79 | Trascinare la maniglia per riempire | `.tg-fill` → `.tb-fill` | 3640, 3647–3651 | riempie in giù (corretto il 2026-11-28: la griglia non taglia più la maniglia, che stava sotto la barra «Aggiungi una colonna») | uguale | [T-49] |
+| 80 | Doppio clic sulla maniglia | `.tg-fill` → `.tb-fill` | 3652 | riempie fino all'ultima riga, anche sopra le celle piene (corretto il 2026-11-28) | uguale | [T-50] |
 | 81 | Clic sulla lettera di colonna | `.gr-let span` → `.tb-letter` | 3654–3656 | seleziona la colonna | uguale | [T-51]. Dal codice: uguale il 21/11, non rifatto |
 | 82 | Clic sul numero di riga | `.gr-num span` → `.tb-rowhead` | 3654–3657 | seleziona la riga | uguale | [T-52]. Dal codice: uguale il 21/11, non rifatto |
 | 83 | Pulsante + per una riga | `.tg-add.row` → «Aggiungi una riga» | 3658 | aggiunge una riga in fondo | uguale | [T-53]. Dal codice: uguale il 21/11, non rifatto |

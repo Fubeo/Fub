@@ -204,7 +204,8 @@
   color: var(--text);
   font-size: 13.5px;
   cursor: pointer;
-  transition: background var(--duration-state), transform var(--duration-state);
+  /* Come `.mx-s` del prototipo (riga 999): 100 ms, non i 90 di `--duration-state`. */
+  transition: background 0.1s, transform 0.1s;
 }
 /* Il velo del passaggio solo dove c'è un puntatore: al tocco (T66) resterebbe
    acceso sull'ultimo pezzo toccato. Così per ogni pulsante del riquadro. */
@@ -257,7 +258,8 @@
   width: 14px;
   height: 14px;
   transform: rotate(180deg);
-  transition: transform var(--duration-fast);
+  /* Come `.mx-all .i` del prototipo (riga 1003): 150 ms. */
+  transition: transform 0.15s;
 }
 .cm-fub-mx-all[aria-expanded="true"] .cm-fub-mx-all-icon {
   transform: none;

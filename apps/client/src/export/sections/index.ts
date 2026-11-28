@@ -13,7 +13,7 @@
 // | Testata e piè, Frontespizio e indice | `header-footer.ts`, `cover-toc.ts` (T73) |
 // | Contenuto, Interruzioni | `content.ts` (T74)            |
 // | Diagrammi               | `diagrams.ts` (T75)           |
-// | Uscita                  | (T77b, T79)                   |
+// | Uscita                  | `output.ts`                   |
 //
 // Finché una sezione non ha il suo corpo, aperta dice che le sue regolazioni
 // arrivano e che vale ciò che è scritto in testa.
@@ -32,6 +32,7 @@ import { DIAGRAMS_SECTION } from "./diagrams";
 import { colorsBody } from "./colors";
 import { breaksBody, contentBody, contentSummary } from "./content";
 import { fontsBody, fontsSummary, type PrintFonts } from "./fonts";
+import { outputBody } from "./output";
 import { pageBody } from "./page";
 import { coverTocBody } from "./cover-toc";
 import { headerFooterBody, SLOT_IDS, slotShortName } from "./header-footer";
@@ -202,5 +203,6 @@ export const SECTIONS: readonly ExportSection[] = [
       const pages = uscita.pagine.trim() ? t("pdf_export.output.range", { range: uscita.pagine.trim() }) : t("pdf_export.output.all");
       return uscita.pdfa ? `${pages} · PDF/A` : pages;
     },
+    body: outputBody,
   },
 ];

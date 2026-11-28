@@ -207,6 +207,47 @@ describe("la cornice della Tabella", () => {
     expect(fillRange(source, { row: 2, column: 1 })).toBeNull();
   });
 
+  it("la maniglia tirata lungo il bordo destro, fuori dalle celle, riempie lo stesso", () => {
+    // La maniglia sporge dall'angolo: tirata in giù, il puntatore passa sopra
+    // la barra «Aggiungi una colonna», non su una cella (gesto 79).
+    const { frame, grid, rows } = mount([["Voce", "Costo"], ["Pane", "3"], ["Latte", "2"], ["Burro", "5"]]);
+    for (const cell of grid.querySelectorAll<HTMLElement>(".tb-cell")) {
+      const r = Number(cell.dataset.row);
+      const c = Number(cell.dataset.col);
+      cell.getBoundingClientRect = () => new DOMRect(100 + c * 50, 100 + r * 20, 50, 20);
+    }
+    frame.focus({ row: 1, column: 1 });
+    const beside = document.createElement("button");
+    document.body.append(beside);
+    const own = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => beside });
+    try {
+      grid.querySelector(".tb-fill")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      // Bordo destro (x 200), all'altezza dell'ultima riga.
+      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 203, clientY: 170 }));
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      // Troppo lontano dalla tabella: nessuna cella, nessun riempimento.
+      grid.querySelector(".tb-fill")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 400, clientY: 400 }));
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    } finally {
+      if (own) Object.defineProperty(document, "elementFromPoint", own);
+      else delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      beside.remove();
+    }
+    expect(rows.map((row) => row[1])).toEqual(["Costo", "3", "4", "5"]);
+    expect(frame.range).toEqual({ r0: 1, c0: 1, r1: 3, c1: 1 });
+  });
+
+  it("il doppio clic sulla maniglia riempie fino all'ultima riga, in un passo solo", () => {
+    // Gesto 80: come il prototipo, anche sopra le celle piene.
+    const { frame, grid, rows, edits } = mount([["Voce", "Costo"], ["Pane", "3"], ["Latte", "2"], ["Burro", "9"]]);
+    frame.focus({ row: 1, column: 1 });
+    framePointer(grid, { kind: "fill-double" });
+    expect(rows.map((row) => row[1])).toEqual(["Costo", "3", "4", "5"]);
+    expect(edits).toHaveLength(1);
+  });
+
   it("incolla un valore su tutta la selezione, e un blocco dall'angolo in alto a sinistra", () => {
     const { frame, grid, rows } = mount([["a", "b"], ["c", "d"], ["e", "f"]]);
     frame.focus({ row: 1, column: 0 });

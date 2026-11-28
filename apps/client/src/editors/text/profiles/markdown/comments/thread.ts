@@ -143,19 +143,44 @@ function action(label: string, hint: string, figure: string, life: Lifetime, run
   return button;
 }
 
+/// Il campo che chiede il nome a chi scrive per primo, o risponde, quando il
+/// vault firma e Fub non conosce ancora il nome: il campo e la frase che dice
+/// dove finisce il nome.
+interface NameField {
+  readonly element: HTMLElement;
+  readonly field: TextField;
+}
+
+function nameField(life: Lifetime): NameField {
+  const t = liveStrings.t;
+  const element = document.createElement("div");
+  element.className = "cm-fub-comment-name";
+  const field = textField({ label: t("comments.name.label"), lifetime: life });
+  const hint = document.createElement("p");
+  hint.className = "cm-fub-comment-name-hint";
+  hint.textContent = t("comments.name.hint");
+  hint.id = `${field.input.id}-hint`;
+  field.input.setAttribute("aria-describedby", hint.id);
+  element.append(field.element, hint);
+  return { element, field };
+}
+
 /// La discussione aperta.
 export interface DiscussionView {
   readonly element: HTMLElement;
   /// Rifà la citazione e i messaggi: la risposta che si sta scrivendo resta.
   update(discussion: Discussion): void;
-  /// Le iniziali di chi risponde, quando le impostazioni arrivano.
-  signer(name: string | null): void;
+  /// Chi risponde, quando le impostazioni arrivano: le sue iniziali, e se
+  /// chiedergli il nome (la regola del primo commento).
+  signer(name: string | null, askName?: boolean): void;
   focus(): void;
 }
 
 export interface DiscussionActions {
   readonly readOnly: boolean;
-  reply(text: string): void;
+  /// La risposta; `name` è il nome scritto nel campo che lo chiede, `null`
+  /// se il campo non c'è.
+  reply(text: string, name: string | null): void;
   resolve(): void;
   remove(): void;
 }
@@ -179,12 +204,19 @@ export function discussionView(discussion: Discussion, me: string | null, action
   fill(discussion);
   element.append(quote, list);
   let reply: Writer | null = null;
+  let name: NameField | null = null;
   if (!actions.readOnly) {
     reply = writer(me, t("comments.reply.placeholder"), t("comments.reply.label"), t("comments.reply.send"), life, () => {
       const text = reply!.input.value;
+      const written = name ? name.field.value() : null;
       reply!.input.value = "";
       reply!.input.dispatchEvent(new Event("input"));
-      actions.reply(text);
+      actions.reply(text, written);
+      // Il nome è scritto: le risposte dopo lo portano già.
+      if (written !== null && written.trim() !== "") {
+        name?.element.remove();
+        name = null;
+      }
     });
     const bar = document.createElement("div");
     bar.className = "cm-fub-comment-actions";
@@ -202,8 +234,16 @@ export function discussionView(discussion: Discussion, me: string | null, action
       quote = fresh;
       fill(next);
     },
-    signer(name) {
-      reply?.row.querySelector(".cm-fub-comment-avatar")?.replaceWith(avatar(name));
+    signer(who, askName = false) {
+      if (!reply) return;
+      reply.row.querySelector(".cm-fub-comment-avatar")?.replaceWith(avatar(who));
+      if (askName && !name) {
+        name = nameField(life);
+        reply.row.before(name.element);
+      } else if (!askName && name && name.field.value().trim() === "") {
+        name.element.remove();
+        name = null;
+      }
     },
     focus() {
       (reply?.input ?? list).focus?.();
@@ -243,16 +283,9 @@ export function composerView(options: ComposerOptions, life: Lifetime): Composer
   }
   let name: TextField | null = null;
   if (options.askName) {
-    const ask = document.createElement("div");
-    ask.className = "cm-fub-comment-name";
-    name = textField({ label: t("comments.name.label"), lifetime: life });
-    const hint = document.createElement("p");
-    hint.className = "cm-fub-comment-name-hint";
-    hint.textContent = t("comments.name.hint");
-    hint.id = `${name.input.id}-hint`;
-    name.input.setAttribute("aria-describedby", hint.id);
-    ask.append(name.element, hint);
-    element.append(ask);
+    const ask = nameField(life);
+    name = ask.field;
+    element.append(ask.element);
   }
   const write = writer(options.me, t("comments.compose.placeholder"), t("comments.compose.label"), t("comments.compose.send"), life, () => {
     options.send(write.input.value, name ? name.value() : null);

@@ -14,7 +14,7 @@
 // soltanto i gesti che si fanno scrivendo — un a capo che fa nascere una
 // riga, un Backspace che ne toglie una, «##␣» che cambia la specie del
 // blocco — e costano un confronto del modello, non una lettura del layout.
-// Con «ridotto» non si sposta niente: resta la sola dissolvenza di chi nasce.
+// Con «ridotto» non si muove niente, come nel prototipo.
 //
 // Sopra le righe sta un livello (`layer()`) col velo della selezione di
 // blocchi; le immagini di chi se ne va e il blocco in mano stanno nello
@@ -42,9 +42,27 @@ export const LIFT_SCALE = 1.015;
 /// vicini con la stessa curva, che supera l'arrivo di un soffio e torna.
 export const SETTLE_MS = 340;
 export const SETTLE_EASING = "cubic-bezier(0.22, 1.12, 0.36, 1)";
-/// Da dove scende chi nasce, e dove sale chi se ne va (px).
-const BORN_Y = -8;
+/// Lo scambio con la tastiera, le righe delle tabelle e le formule: il `flip`
+/// del prototipo (PLAN-ui/editor.html, riga 2916), più corto della posa.
+export const SWAP_MS = 260;
+export const SWAP_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+/// Chi nasce sale di 6 px da sotto e appare in 200 ms (`insertAfter`, riga
+/// 2760); chi se ne va sale di 4 px sparendo, in 120 ms lineari (riga 2903).
+const BORN_Y = 6;
+const BORN_MS = 200;
 const GONE_Y = -4;
+/// Il blocco che cambia specie riappare da 0,4 e da 0,985 in 200 ms
+/// (`setType`, riga 2756), con la curva dello scambio.
+const TYPE_FROM = { opacity: 0.4, scale: 0.985 } as const;
+const TYPE_MS = 200;
+/// La casella spuntata col clic: 0,8 → 1,08 → riposo in 260 ms lineari (riga
+/// 4362); la spunta dentro cresce da 0,6 in 0,18 s (`.chk .i`, riga 342).
+const CHECK_KEYFRAMES: Keyframe[] = [{ transform: "scale(0.8)" }, { transform: "scale(1.08)" }, { transform: "none" }];
+const CHECK_MS = 260;
+const TICK_MS = 180;
+const TICK_EASING = "cubic-bezier(0.3, 1.6, 0.5, 1)";
+/// La freccia di un ripiegabile gira in 0,18 s (`.toggle-h .tw`, riga 353).
+const ARROW_MS = 180;
 /// Le uscite: chi se ne va, e chi sale al suo posto entro lo stesso tempo.
 const GONE_MS = 120;
 const FOLD_MS = 110;
@@ -304,9 +322,14 @@ function inside(range: { from: number; to: number } | undefined, pos: number): b
   return !!range && pos >= range.from && pos <= range.to;
 }
 
-/// I segni che una trasformazione fa entrare: la casella, il punto, l'icona
-/// di un riquadro, la freccia di un ripiegabile.
-const MARKS = ".cm-fub-checkbox, .cm-fub-details-arrow, .cm-fub-callout-icon";
+/// La casella cliccata pulsa in tre tappe; `moto` corre fra due pose, e le tre
+/// tappe del prototipo (riga 4362) passano dalla Web Animations API, sulla
+/// sola trasformazione. Spuntata, la spunta dentro cresce da 0,6 e appare: lo
+/// pseudo-elemento che il CSS mostra già a riposo.
+function checkPop(checkbox: HTMLInputElement): void {
+  if (typeof checkbox.animate === "function") checkbox.animate(CHECK_KEYFRAMES, { duration: CHECK_MS });
+  if (checkbox.checked) animate(checkbox, { pseudo: "::before", from: { opacity: 0, scale: 0.6 }, duration: TICK_MS, easing: TICK_EASING });
+}
 
 /// L'origine della trasformazione di `el` in px dal suo angolo.
 function originPx(el: Element): [number, number] {
@@ -419,14 +442,13 @@ class BlockMotion {
   }
 
   play(update: ViewUpdate, gesture: BlockGesture): void {
-    const level = motionLevel();
-    // Col moto ridotto resta soltanto la dissolvenza di chi nasce.
-    if (level === "reduced" && gesture.kind !== "born") return;
+    // Col moto ridotto niente si muove, come nel prototipo (`if (!reduced())`):
+    // resta la frase della regione viva, già detta.
+    if (motionLevel() === "reduced") return;
     const view = this.view;
     const ranges = changedRanges(update.changes);
-    const reduced = level === "reduced";
     // Il DOM è ancora quello di prima.
-    const old = reduced ? [] : visibleBoxes(view, (pos) => gesture.kind === "transform" && ranges.some((range) => pos >= range.fromA && pos <= range.toA));
+    const old = visibleBoxes(view, (pos) => gesture.kind === "transform" && ranges.some((range) => pos >= range.fromA && pos <= range.toA));
     const boxes = new Map(old.map((box) => [box.key, box]));
     // Prima le righe che una trasformazione coglie in corsa: la loro immagine
     // fa anche da uscita, se poi nessuna riga nuova viene da loro.
@@ -435,7 +457,7 @@ class BlockMotion {
       for (const box of old) if (box.font > 0 && liveState(box.el)) handoffs.set(box.key, prepareExit(box.el));
     }
     const ghosts = new Map<string, Ghost>();
-    if (!reduced && !gesture.origin) {
+    if (!gesture.origin) {
       for (const box of old) {
         if (handoffs.has(box.key)) continue;
         // Una riga che comincia dentro un tratto tolto, o subito dopo: se
@@ -446,7 +468,7 @@ class BlockMotion {
         if (removed || hidden) ghosts.set(box.key, prepareExit(box.el));
       }
     }
-    const tints = gesture.kind === "color" && !reduced ? this.readTints(update, ranges) : [];
+    const tints = gesture.kind === "color" ? this.readTints(update, ranges) : [];
     const before: Before = { gesture, boxes, ghosts, handoffs, ranges, update, tints };
     // Il DOM nuovo si legge appena CodeMirror lo ha scritto (`flush`, da
     // `updateListener`): letto più tardi, un gesto che ne interrompe un altro
@@ -559,7 +581,7 @@ class BlockMotion {
     const reduced = motionLevel() === "reduced";
     const matched = new Set<string>();
     const born: Box[] = [];
-    const moves: { box: Box; from: Pose }[] = [];
+    const moves: { box: Box; from: Pose; typed: boolean }[] = [];
     const pairs: { box: Box; was: Box; lead: boolean }[] = [];
     for (const box of after.boxes) {
       const origin = originOf(update, before.ranges, gesture, box.pos);
@@ -577,31 +599,30 @@ class BlockMotion {
     const leadTop = Math.min(...pairs.filter((pair) => pair.lead).map((pair) => pair.was.top));
     for (const { box, was, lead } of pairs) {
       const lift = lead && gesture.lift ? gesture.lift : null;
-      const scale = lift
-        ? lift.scale ?? 1
-        : gesture.kind === "transform" && was.font > 0 && box.font > 0 ? was.font / box.font : 1;
+      // Le righe del blocco che ha cambiato specie: misurate col carattere.
+      const typed = gesture.kind === "transform" && was.font > 0 && box.font > 0;
+      const scale = lift ? lift.scale ?? 1 : 1;
       const [ox, oy] = scale !== 1 ? originPx(box.el) : [0, 0];
       const top = lift ? leadTop + lift.y + scale * (was.top - leadTop) : was.top;
       const x = was.left + (lift?.x ?? 0) - box.left - ox * (1 - scale);
       const y = top - box.top - oy * (1 - scale);
       const live = after.live.get(box.el);
-      if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && scale === 1 && !live) continue;
+      if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && scale === 1 && !live && !typed) continue;
       const handoff = handoffs.get(was.key);
       if (handoff) handoff.play({ layer: this.ghostLayer, to: { opacity: 0 }, duration: GONE_MS, easing: "ease-out" });
       // Le righe di un blocco alto che il blocco in mano non mostrava (oltre
       // il suo taglio) entrano in dissolvenza mentre scendono.
       const clipped = lift?.clip !== undefined && was.top - leadTop >= lift.clip;
-      moves.push({ box, from: { x, y, ...(scale !== 1 ? { scale } : {}), ...(handoff || clipped ? { opacity: 0 } : {}) } });
+      moves.push({ box, typed, from: { x, y, ...(scale !== 1 ? { scale } : {}), ...(typed ? TYPE_FROM : {}), ...(handoff || clipped ? { opacity: 0 } : {}) } });
     }
     const leaving = [...ghosts, ...handoffs].filter(([key]) => !matched.has(key)).map(([, ghost]) => ghost);
     const exit = gesture.kind === "fold" ? FOLD_MS : GONE_MS;
     const crowd = moves.length > MOVING_MAX;
     // Chi se ne va: in dissolvenza alzandosi, entro il tempo dell'uscita.
-    for (const ghost of leaving) ghost.play({ layer: this.ghostLayer, to: { y: GONE_Y, opacity: 0 }, duration: exit, easing: "ease-out" });
+    for (const ghost of leaving) ghost.play({ layer: this.ghostLayer, to: { y: GONE_Y, opacity: 0 }, duration: exit, easing: "linear" });
     const rising = leaving.length > 0;
-    const settles = gesture.kind === "drop" || gesture.kind === "swap";
     const lines: Motion[] = [];
-    for (const { box, from } of moves) {
+    for (const { box, from, typed } of moves) {
       const live = after.live.get(box.el);
       if (crowd) {
         animate(box.el, { from: { opacity: 0.4 }, duration: CROWD_MS, easing: "ease-out" });
@@ -610,19 +631,24 @@ class BlockMotion {
       lines.push(animate(box.el, {
         from,
         ...(live ? { velocity: live.velocity } : {}),
-        // Chi sale al posto di ciò che esce finisce col tempo dell'uscita; la
-        // posa e lo scambio hanno il loro tempo, lo stesso per tutte le righe.
-        ...(rising
-          ? { delay: RISE_DELAY, duration: exit - RISE_DELAY, easing: "ease-out" }
-          : settles ? { duration: SETTLE_MS, easing: SETTLE_EASING } : { spring: "soft" }),
+        // Il blocco che cambia specie riappare col suo tempo; chi sale al posto
+        // di ciò che esce finisce col tempo dell'uscita; la posa e lo scambio
+        // hanno il loro tempo, lo stesso per tutte le righe.
+        ...(typed
+          ? { duration: TYPE_MS, easing: SWAP_EASING }
+          : rising
+            ? { delay: RISE_DELAY, duration: exit - RISE_DELAY, easing: "ease-out" }
+            : gesture.kind === "drop"
+              ? { duration: SETTLE_MS, easing: SETTLE_EASING }
+              : gesture.kind === "swap" ? { duration: SWAP_MS, easing: SWAP_EASING } : { spring: "soft" }),
       }));
     }
-    // Chi nasce scende di poco e appare; aprendo un ripiegabile, uno dopo
-    // l'altro. Col moto ridotto, la sola dissolvenza.
+    // Chi nasce sale di poco e appare; aprendo un ripiegabile, uno dopo
+    // l'altro.
     lines.push(stagger(born, (box) => animate(box.el, {
       from: { y: BORN_Y, opacity: 0 },
-      spring: "soft",
-      whenReduced: "fade",
+      duration: BORN_MS,
+      easing: "ease-out",
     }), { each: gesture.kind === "fold" ? EACH_MS : 0, max: STAGGER_MAX }));
     if (lines.some((motion) => motion.running)) {
       this.lines = lines;
@@ -645,25 +671,17 @@ class BlockMotion {
   extras(gesture: BlockGesture, boxes: readonly Box[], before: Before): void {
     const leadBoxes = boxes.filter((box) => inside(gesture.lead, box.pos));
     switch (gesture.kind) {
-      case "transform":
-        // Il segno nuovo entra con un rimbalzo; il punto di una voce è un
-        // segno disegnato, e si muove il suo pseudo-elemento.
-        for (const box of leadBoxes) {
-          for (const mark of Array.from(box.el.querySelectorAll(MARKS))) animate(mark, { from: { scale: 0.6 }, spring: "jelly" });
-          for (const bullet of Array.from(box.el.querySelectorAll(".cm-fub-bullet:not(.cm-fub-bullet-task)"))) {
-            animate(bullet, { pseudo: "::before", from: { scale: 0.4 }, spring: "jelly" });
-          }
-        }
-        break;
+      // La trasformazione non aggiunge niente: i segni nuovi (la casella, il
+      // punto, l'icona) riappaiono col blocco, come nel prototipo.
       case "fold": {
         const arrow = leadBoxes[0]?.el.querySelector(".cm-fub-details-arrow");
         const open = arrow?.getAttribute("aria-expanded") === "true";
-        if (arrow) animate(arrow, { from: { rotate: open ? -90 : 90 }, spring: "snap" });
+        if (arrow) animate(arrow, { from: { rotate: open ? -90 : 90 }, duration: ARROW_MS, easing: "ease" });
         break;
       }
       case "check":
         for (const box of leadBoxes) {
-          for (const mark of Array.from(box.el.querySelectorAll(".cm-fub-checkbox"))) animate(mark, { from: { scale: 0.7 }, spring: "jelly" });
+          for (const checkbox of Array.from(box.el.querySelectorAll<HTMLInputElement>(".cm-fub-checkbox"))) checkPop(checkbox);
         }
         break;
       case "columns":

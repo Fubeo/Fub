@@ -48,8 +48,10 @@ Al passaggio del puntatore a sinistra del blocco compaiono, in grigio, il
 voce), e la **maniglia**: i due occhi del marchio. A riposo non si vedono;
 sugli schermi senza passaggio restano sul blocco del cursore. Stanno sempre a
 sinistra di ciò che si vede: una scheda o una tabella più larga della colonna
-li sposta, e su una citazione, un riquadro o un blocco di codice stanno a
-sinistra del filo o del fondo, non del testo rientrato (figure da 16 px). In
+li sposta, ma mai a meno di 6 px dal bordo del foglio (in un foglio stretto,
+accanto ai numeri di una tabella, il «+» resta intero), e su una citazione, un
+riquadro o un blocco di codice stanno a sinistra del filo o del fondo, non del
+testo rientrato (figure da 16 px). In
 altezza stanno sulla prima riga di testo; su un blocco alto che non comincia
 con una riga (una tabella, una scheda, un'immagine) stanno in testa, non a
 metà altezza. La maniglia sotto il puntatore prende l'accento

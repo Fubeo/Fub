@@ -69,11 +69,13 @@ celle il puntatore resta la freccia.
   dicembre di nuovo gennaio e con le maiuscole del primo valore. Dove una
   parola è di due lingue («mar») o un numero si legge in due modi («1.000»)
   vale la lingua della nota (`lang:` nel frontmatter), altrimenti quella di
-  Fub; i numeri si leggono come nella somma. Il doppio clic sul quadratino
-  riempie in giù quanto la colonna accanto (quella a sinistra, altrimenti
-  quella a destra), come Excel: si ferma prima di una cella già piena, non
-  fa niente senza una colonna accanto piena e non porta l'intestazione nel
-  corpo.
+  Fub; i numeri si leggono come nella somma. Il quadratino sporge
+  dall'angolo della tabella: si prende anche accanto alla barra «Aggiungi una
+  colonna», e tirato lungo il bordo, appena fuori dalle celle, segue la
+  riga o la colonna più vicina. Il doppio clic sul quadratino riempie in giù
+  fino all'ultima riga della tabella, come il prototipo, anche sopra le
+  celle già piene; un solo annulla rimette tutto. Non porta l'intestazione
+  nel corpo.
 - Scrivendo in una cella la Tabella propone un valore già scritto nella
   stessa colonna, col resto scelto e lavato d'accento: Invio o Tab lo
   accetta, e la cella prende il valore com'è scritto nella colonna («r»

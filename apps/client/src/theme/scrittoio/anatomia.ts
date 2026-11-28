@@ -33,6 +33,7 @@ import { LAUNCHER } from "./anatomia/launcher";
 import { LINK_CARD } from "./anatomia/link-card";
 import { EXPORT } from "./anatomia/export";
 import { EXPORT_PAGINA } from "./anatomia/export-pagina";
+import { EXPORT_MOTO } from "./anatomia/export-moto";
 import { LIVE_CARDS } from "./anatomia/live-cards";
 import { MEDIA } from "./anatomia/media";
 import { MATH } from "./anatomia/math";
@@ -88,6 +89,7 @@ const DECLARED: readonly PartAnatomy[] = [
   CENTRES,
   EXPORT,
   EXPORT_PAGINA,
+  EXPORT_MOTO,
   DRAW_DIALOGS,
   SETTINGS,
   WELCOME,

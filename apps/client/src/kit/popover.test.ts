@@ -676,4 +676,21 @@ describe("il movimento", () => {
     driver.advance(1000);
     expect(activeMotions()).toBe(0);
   });
+
+  it("un moto a tempo sostituisce la molla, esce di colpo e col moto ridotto non si muove", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const motion = { from: { opacity: 0, y: -4, scale: 0.98 }, duration: 140, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", instantExit: true };
+    const popover = openPopover({ anchor, content: content("uno"), motion, lifetime: life });
+    expect(driver.plays.length).toBe(1);
+    expect(driver.plays[0].timing.duration).toBe(140);
+    expect(String(driver.plays[0].keyframes[0].transform)).toContain("scale(0.98");
+    driver.advance(200);
+    popover.close();
+    expect(driver.plays.length).toBe(1);
+    expect(document.querySelector(".kit-popover")).toBeNull();
+    setMotionPreference("reduced");
+    openPopover({ anchor, content: content("due"), motion, lifetime: life });
+    expect(driver.plays.length).toBe(1);
+  });
 });

@@ -37,7 +37,9 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   margine non ha posto (a 700 px, sul telefono, con la pagina larga) il segno
   sta nel testo, subito dopo il passo, più piccolo della riga. Lo stesso in
   Lettura. Un commento su un punto non ha segno: sta nel pannello.
-- Un clic sul segno (o Invio quando ha il fuoco) apre la discussione: la
+- Un clic sul segno (o Invio quando ha il fuoco), o sul testo commentato in
+  Scrittura, apre la discussione; il clic sul testo lascia il cursore dove
+  cade, e un clic che sceglie del testo non apre niente. La discussione: la
   citazione del passo, i messaggi con chi e quando («ieri 17:40», il giorno del mese,
   l'anno se è un altro), il campo per rispondere (Ctrl Invio, ⌘ Invio su macOS, invia),
   poi «Risolvi» ed «Elimina». Un messaggio senza autore si legge «Senza
@@ -57,8 +59,9 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   primo messaggio lo dice. Nel codice e nelle formule un commento non sta: va
   su un punto, subito dopo il blocco, e il primo messaggio lo dice.
 - La firma viene da Impostazioni › Profilo (`profile.name`, di questa
-  macchina). Al primo commento, se manca, il primo messaggio la chiede, con
-  l'avviso che il nome finisce nel file. Ogni vault sceglie come firmare
+  macchina). Se manca, il primo messaggio la chiede, con l'avviso che il nome
+  finisce nel file; lo stesso fa la discussione prima della prima risposta.
+  Il nome scritto lì resta nelle Impostazioni. Ogni vault sceglie come firmare
   (`comments.author`): il nome, le iniziali o nessuna firma; senza firma il
   messaggio ha solo la data.
 - In una nota in sola lettura i commenti si leggono: la discussione non ha il

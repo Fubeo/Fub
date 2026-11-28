@@ -19,8 +19,7 @@ import type { SurfaceBlockGroup } from "../../../core/registry";
 import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../../core/editor-menu";
 import { t } from "../../../../i18n/strings";
 import { calloutHead, type CalloutHead } from "./callout-head";
-import { calloutName } from "./callout";
-import { CALLOUT_TYPES } from "./kinds";
+import { calloutChoices, calloutName } from "./callout";
 import { parseImage, widthWritable, rewriteImage, openImageAt, type ImageSource } from "./image-live";
 import { codeBlockAt, linkAt, tableRowAt, taskAt } from "./menu";
 import { REMINDER_ACTION } from "./slash";
@@ -365,11 +364,11 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
       label: calloutName(block.head.type),
       icon: "fmt-callout",
       description: liveStrings.t("live.callout.types"),
-      items: CALLOUT_TYPES.map((type): SurfaceMenuItem => ({
+      items: calloutChoices(block.head.type).map((type): SurfaceMenuItem => ({
         id: `markdown.callout.type.${type}`,
         label: calloutName(type),
         radio: true,
-        checked: type === block.head.type,
+        checked: type === block.head.type.toLowerCase(),
         run: () => void host.write((state) => setType(state, block.start, type)),
       })),
     },

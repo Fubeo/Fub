@@ -18,7 +18,7 @@ import { notify } from "../../../../../ui/notify";
 import type { SurfacePanels } from "../../../../core/registry";
 import { commentsDeclared } from "../render-inline";
 import { liveStrings } from "../strings";
-import { lastSigner, readSigner, saveName } from "./author";
+import { asksName, lastSigner, readSigner, saveName } from "./author";
 import { commentMargin, hiddenArchive, hideReadingArchive, mountReadingMargin } from "./margin";
 import {
   allDiscussions,
@@ -198,7 +198,23 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
   });
 
   const keys = Prec.high(keymap.of([{ key: COMMENT_CHORD, run: () => comment() }]));
-  const writing: Extension = [margin.extension, lit, follow, keys];
+  /// Il clic sul testo commentato apre la sua discussione, come il clic sul
+  /// segno al margine (prototipo, `mark.cmt`). Il cursore resta dove il clic
+  /// l'ha messo; non apre niente un clic che ha scelto del testo, un doppio
+  /// clic, un clic con un tasto di modifica.
+  const markClick = EditorView.domEventHandlers({
+    click(event, view) {
+      if (event.button !== 0 || event.detail > 1 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
+      const mark = event.target instanceof Element ? event.target.closest(".cm-fub-comment-range") : null;
+      if (!mark || !view.contentDOM.contains(mark) || !view.state.selection.main.empty) return false;
+      const found = discussionAt(view.state, view.posAtDOM(mark, 0), forms());
+      if (!found) return false;
+      if (current?.key === identity(found)) return false;
+      open(discussionAnchor(found.thread));
+      return false;
+    },
+  });
+  const writing: Extension = [margin.extension, lit, follow, keys, markClick];
   const live: Extension = [writing, hiddenArchive];
 
   /// Scrive un gesto: una transazione sola, un passo d'annullamento.
@@ -279,7 +295,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       const me = lastSigner();
       const shown = discussionView(found, signature(me.name, me.mode), {
         readOnly: !writable(),
-        reply: (text) => reply(text),
+        reply: (text, name) => reply(text, name),
         resolve: () => finish("resolve"),
         remove: () => finish("delete"),
       }, own);
@@ -304,7 +320,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       refreshMargin(view, passage && host.mode() !== "reading" ? { from: passage.contentFrom, to: passage.contentTo, fresh: false } : undefined);
       changed();
       void readSigner().then((signer) => {
-        if (!own.closed) shown.signer(signature(signer.name, signer.mode));
+        if (!own.closed) shown.signer(signature(signer.name, signer.mode), asksName(signer));
       });
     });
   }
@@ -322,12 +338,24 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     return found;
   };
 
-  function reply(text: string): void {
+  /// Il nome che firma un messaggio: quello scritto nel campo che lo chiede,
+  /// ricordato nelle Impostazioni, o quello che Fub conosce già. Vale per il
+  /// primo messaggio e per le risposte.
+  function author(name: string | null): string {
+    const signer = lastSigner();
+    if (name === null || cleanName(name) === "") return signer.name;
+    saveName(name).catch((error: unknown) => {
+      notify(t("comments.name.save_failed", { reason: errorText(error) }), "guasto");
+    });
+    return cleanName(name);
+  }
+
+  function reply(text: string, name: string | null): void {
     host.withView((view) => {
       const found = currentDiscussion(view);
       if (!found || text.trim() === "") return;
-      const me = lastSigner();
-      const message = messageSource(signature(me.name, me.mode), stamp(new Date()), text, found.inCell);
+      const who = author(name);
+      const message = messageSource(signature(who, lastSigner().mode), stamp(new Date()), text, found.inCell);
       write(view, { from: found.thread.to, insert: message }, "comment.reply");
     });
   }
@@ -376,7 +404,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       const note = place.kind === "after"
         ? t(`comments.compose.after.${place.block}`)
         : place.clipped ? t("comments.compose.clipped") : null;
-      const askName = signer.mode !== "niente" && signer.name === "";
+      const askName = asksName(signer);
       let sent = false;
       const content = composerView({
         quote,
@@ -435,13 +463,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     name: string | null,
   ): void {
     const signer = lastSigner();
-    let who = signer.name;
-    if (name !== null && cleanName(name) !== "") {
-      who = cleanName(name);
-      saveName(name).catch((error: unknown) => {
-        notify(t("comments.name.save_failed", { reason: errorText(error) }), "guasto");
-      });
-    }
+    const who = author(name);
     const since = tracker.since;
     const mapped: Extract<CommentPlace, { kind: "passage" | "after" }> = place.kind === "passage"
       ? { ...place, from: since.mapPos(place.from, 1), to: since.mapPos(place.to, -1) }
