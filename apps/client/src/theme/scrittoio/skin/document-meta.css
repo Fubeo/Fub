@@ -486,6 +486,11 @@
   color: var(--text);
   font: inherit;
 }
+/* Il fuoco lo mostra la casella intera (`:focus-within` qui sopra): l'alone
+   dei campi della shell, dentro, sarebbe un secondo riquadro. */
+.cm-fub-comment-input:focus-visible {
+  box-shadow: none;
+}
 .cm-fub-comment-send {
   display: grid;
   flex: none;

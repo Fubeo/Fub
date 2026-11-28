@@ -296,6 +296,15 @@ export const PEZZI_ESPORTA_PDF = [
     app: '.export-section[data-section="diagrammi"] .export-note',
     proprieta: ["font", "color", "margin"],
   },
+  // «Togli lo stile dato a N»: un link dentro la nota della sezione, che
+  // c'è solo con uno stile dato a un diagramma solo.
+  {
+    id: "esporta.dg-togli-stili",
+    vista: "esporta-pdf-diagramma-proprio",
+    prototipo: '.px-sec[data-sec="diagrammi"] .px-link.in',
+    app: "#export-dg-clear-own",
+    proprieta: ["display", "font", "color", "padding", "border", "background-color", "text-decoration", "text-underline-offset", "cursor"],
+  },
   {
     id: "esporta.dg-colori",
     vista: "esporta-pdf-diagrammi",

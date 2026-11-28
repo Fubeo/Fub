@@ -43,7 +43,38 @@ async function diagrammaARiposo(page) {
   await page.mouse.move(0, 0);
 }
 
+/// Il taglio delle celle scelte, dai due lati. Né il prototipo né l'app
+/// leggono il tasto: ascoltano l'evento `cut` della griglia col fuoco (riga
+/// 3662 del prototipo, `#copy` di `tabella/frame/frame.ts`). Il banco lo manda
+/// lui, con appunti suoi, perché Ctrl X in un Chromium senza schermo non
+/// manda il `cut` a una griglia che non è testo modificabile.
+async function taglia(page) {
+  await page.evaluate(() => {
+    const evento = new ClipboardEvent("cut", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    document.activeElement.dispatchEvent(evento);
+  });
+}
+
 export const VISTE_AREE = {
+  /// Le celle tagliate, tratteggiate: il prototipo taglia le tre celle che il
+  /// passo sceglie, l'app la cella attiva della scena.
+  "tabella-taglio": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await tabellaConFuoco(page);
+        await taglia(page);
+        await page.waitForSelector("#win #tb-grid .tg-cut:not([hidden])");
+      },
+    },
+    app: {
+      scena: "live-14-tabella-attiva",
+      prepara: async (page) => {
+        await taglia(page);
+        await page.waitForSelector(".tb-grid .tb-cut:not([hidden])");
+      },
+    },
+  },
   /// Più celle scelte: il prototipo, che al passo ne sceglie già tre in
   /// colonna, allarga di una colonna (A2:B4); l'app, che parte da una cella,
   /// allarga di una riga in giù. La cella attiva resta la prima.

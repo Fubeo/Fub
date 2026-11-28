@@ -14,7 +14,7 @@ Le tabelle dicono il valore del prototipo e quello dell'app a 1280 di
 giorno, e i colori anche di notte; le righe valgono in tutti e quattro gli
 stati, salvo quelle segnate «(1280)», solo larghe.
 
-### La cornice: barra del titolo
+## La cornice: barra del titolo
 
 File: `apps/client/src/theme/scrittoio/skin/frame.css` (`.titlebar`,
 `.pill`, `.vault-chip`, `.titlebar-btn`), misure in
@@ -56,7 +56,7 @@ Viste in foto (`01-barra-titolo-*`, `07-barra-titolo-700-*`):
 - bassa: il tasto nella pillola, «Ctrl 0» in carattere fisso nel
   prototipo, «Ctrl+O» nell'app.
 
-### La cornice: banda di stato
+## La cornice: banda di stato
 
 File: `apps/client/src/theme/scrittoio/skin/frame.css` (`.status-band`,
 `.status-item[data-tone]::before`, `.status-mode`), altezza in
@@ -92,7 +92,7 @@ correggerla. Viste in foto (`02-banda-*`, `07-banda-700-*`):
 - (già misurato sopra) il modo «Scrittura» nel prototipo è in colore
   testo e semigrassetto, con la matita piena; nell'app è attenuato.
 
-### La barra di formato
+## La barra di formato
 
 File: `apps/client/src/theme/scrittoio/skin/menus.css`
 (`.format-bar-follow`, righe 784–900).
@@ -119,7 +119,7 @@ L'opacità di `barra.pulsante` non è un difetto della pelle: nella scena
 prototipo; il pulsante dei compiti ha un'icona diversa (elenco numerato al
 posto della casella): visibilità bassa.
 
-### L'ispettore
+## L'ispettore
 
 File: `apps/client/src/theme/scrittoio/skin/frame.css` (`.inspector-tabs`,
 riga 628) e `structure.css` (`#right-pane`, riga 639).
@@ -154,7 +154,7 @@ differenza di fondo diventa un'eccezione, non un difetto. Viste in foto
   prototipo su Struttura: la scheda scelta si confronta su due schede
   diverse.
 
-### La Base dentro una nota
+## La Base dentro una nota
 
 File: `apps/client/src/theme/scrittoio/skin/editors.css` (`.base-tool`
 riga 3614, `.base-table` riga 4085, `.base-add-row-button` riga 4193) e,
@@ -193,7 +193,7 @@ Viste in foto:
 - media, **manca nell'app** (già in `DA_COPRIRE`, #421): le pastiglie di
   Stato nelle celle, scritte come testo; la riga dei totali c'è.
 
-### La Sorgente
+## La Sorgente
 
 File: `apps/client/src/theme/scrittoio/skin/document.css`
 (`.pane-editor[data-markdown-mode="source"] .cm-content`).
@@ -207,14 +207,14 @@ In foto (`06-sorgente-*`) i colori della sintassi coincidono; l'app ha un
 trattino solitario in alto a destra del foglio e la riga del titolo su un
 fondo proprio (la riga attiva): visibilità bassa.
 
-### Lanciatore e «/»
+## Lanciatore e «/»
 
 I 10 pezzi nuovi (elenco, nome, posto e dati dell'anteprima del
 lanciatore; nomi e icone delle tessere e delle righe del menu «/»; testo
 del disegno; l'icona della testata) sono uguali al prototipo in tutti gli
 stati.
 
-### Telefono
+## Telefono
 
 Il banco non ha uno stato telefono: `STATI` della mappa ha solo 1280 e
 700. I 15 pezzi del prototipo che compaiono solo stretti (fra cui

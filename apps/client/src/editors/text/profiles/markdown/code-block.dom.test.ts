@@ -10,10 +10,14 @@ import { codeBodyText, codeFenceAt, languageName, removeEmptyBlock, setLanguage 
 import { parsed, parsedView } from "./test-support";
 
 const clipboard = vi.hoisted(() => ({ text: [] as string[] }));
+const drawn = vi.hoisted(() => [] as string[]);
 vi.mock("mermaid", () => ({
   default: {
     initialize() {},
-    render: async () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>' }),
+    render: async (_id: string, source: string) => {
+      drawn.push(source);
+      return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>' };
+    },
   },
 }));
 vi.mock("../../../../platform/clipboard", async (original) => ({
@@ -163,6 +167,39 @@ describe("il diagramma che si scrive (C5)", () => {
     expect(text()).toContain("A-->B");
     view.dispatch({ selection: { anchor: doc.length } });
     expect(document.querySelector(".cm-fub-diagram-live")).toBeNull();
+  });
+
+  it("il sorgente scorre di lato; «A capo» lo manda a capo senza scrivere nel file", () => {
+    const doc = "Prima\n\n```mermaid\ngraph TD\nA-->B\n```\n\nDopo";
+    const view = mount(doc, doc.indexOf("A-->"));
+    const wrap = () => document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!;
+    const wrapping = () => document.querySelectorAll(".cm-line.cm-fub-diagram-src.cm-fub-code-wrapping").length;
+    expect(document.querySelectorAll(".cm-line.cm-fub-diagram-src").length).toBeGreaterThan(0);
+    expect(wrap().getAttribute("aria-pressed")).toBe("false");
+    expect(wrapping()).toBe(0);
+    wrap().click();
+    expect(wrap().getAttribute("aria-pressed")).toBe("true");
+    expect(wrapping()).toBe(2);
+    expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
+    expect(view.state.doc.toString()).toBe(doc);
+    wrap().click();
+    expect(wrap().getAttribute("aria-pressed")).toBe("false");
+    expect(wrapping()).toBe(0);
+  });
+
+  it("scrivere nel sorgente e premere «Fatto» non perde testo, e il disegno si rifà", async () => {
+    const doc = "Prima\n\n```mermaid\ngraph TD\nA-->B\n```\n\nDopo";
+    const view = mount(doc, doc.indexOf("A-->B") + 5);
+    drawn.length = 0;
+    view.dispatch({ changes: { from: doc.indexOf("A-->B") + 5, insert: "\nB-->C" }, userEvent: "input.type" });
+    const typed = "Prima\n\n```mermaid\ngraph TD\nA-->B\nB-->C\n```\n\nDopo";
+    expect(view.state.doc.toString()).toBe(typed);
+    await vi.waitFor(() => expect(drawn.some((source) => source.includes("B-->C"))).toBe(true), { timeout: 3000 });
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-done")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(view.state.doc.toString()).toBe(typed);
+    expect(document.querySelector(".cm-fub-diagram-live")).toBeNull();
+    expect(view.state.selection.main.head).toBeGreaterThan(typed.indexOf("```\n\nDopo"));
   });
 });
 

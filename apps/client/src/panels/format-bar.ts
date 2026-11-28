@@ -97,6 +97,16 @@ const GROUP_LABELS: Record<GroupId, Key> = {
   other: "format_bar.group.other",
 };
 
+/// Il foglio stretto della cornice (`embed.css` della cornice nuova): da 400
+/// px di riquadro la barra toglie annulla e ripeti, da 340 anche gli elenchi.
+/// Non scendono in «…», come nel prototipo: annulla e ripeti restano Ctrl Z e
+/// Ctrl Y, gli elenchi stanno nel «/» e in «Inserisci». Vale per la barra
+/// del riquadro che segue il blocco, non per la bolla né al telefono.
+export const NARROW_GROUPS: readonly { readonly group: GroupId; readonly upTo: number }[] = [
+  { group: "history", upTo: 400 },
+  { group: "lists", upTo: 340 },
+];
+
 /// Il nome della tendina di un gruppo, per chi ascolta e nel suggerimento. Lo
 /// stile del paragrafo dice lo stile corrente; un gruppo senza nome suo dice
 /// «Altro in «gruppo»».
@@ -484,10 +494,19 @@ export interface FormatBarHost {
   readonly blocks?: boolean;
   /// La forma scelta (`editor.toolbar`). Assente = la fila intera.
   form?(): ToolbarForm;
+  /// La larghezza del foglio che tiene la barra, in px (`NARROW_GROUPS`).
+  /// Assente = quella del riquadro (`.pane`) che la contiene.
+  sheetWidth?(): number;
 }
 
 /// L'azione che dice se il cursore sta in una tabella, e che «+ riga» esegue.
 const ROW_AFTER = "markdown.table.row.after";
+
+function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
+  if (a.size !== b.size) return false;
+  for (const item of a) if (!b.has(item)) return false;
+  return true;
+}
 
 function coarsePointer(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
@@ -608,6 +627,8 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
   /// I controlli che portano stato: pulsanti in riga e grilletti dei menu.
   let refreshers: (() => void)[] = [];
   let groupEls: HTMLElement[] = [];
+  /// I gruppi tolti dal foglio stretto: nascosti, e fuori da «…».
+  let narrowed = new Set<HTMLElement>();
   let overflowButton: HTMLButtonElement | null = null;
   let frame: number | null = null;
   let fitFrame: number | null = null;
@@ -1125,7 +1146,8 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
     more.addEventListener("click", () => {
       const items: MenuItem[] = [];
       groups.forEach((group, index) => {
-        if (!groupEls[index]?.hidden) return;
+        const box = groupEls[index];
+        if (!box?.hidden || narrowed.has(box)) return;
         const entries = menuItems([...group.inline, ...group.menu]);
         if (entries[0]) entries[0] = { ...entries[0], separator: items.length > 0 };
         items.push(...entries);
@@ -1146,10 +1168,15 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
   /// il primo gruppo, annulla e ripeti, che restano nel menu.
   function fit(): void {
     if (element.hidden || !overflowButton) return;
-    for (const group of groupEls) group.hidden = false;
+    const before = narrowed;
+    narrowed = narrowGroups();
+    for (const group of groupEls) group.hidden = narrowed.has(group);
     if (contextBox) contextBox.hidden = !contextShown;
     overflowButton.hidden = true;
-    if (element.scrollWidth <= element.clientWidth) return;
+    if (element.scrollWidth <= element.clientWidth) {
+      if (!sameSet(before, narrowed)) keys.refresh();
+      return;
+    }
     overflowButton.hidden = false;
     const wide = () => element.scrollWidth > element.clientWidth;
     for (let index = groupEls.length - 1; index > 0; index--) {
@@ -1161,11 +1188,27 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
       if (first && follows && (host.coarse ?? coarsePointer)()) first.hidden = true;
       if (wide()) {
         contextBox.hidden = true;
-        // Il gruppo del blocco non entra comunque: il primo gruppo torna.
-        if (first) first.hidden = false;
+        // Il gruppo del blocco non entra comunque: il primo gruppo torna,
+        // se il foglio stretto non l'ha tolto.
+        if (first && !narrowed.has(first)) first.hidden = false;
       }
     }
     keys.refresh();
+  }
+
+  /// I gruppi che il foglio stretto toglie (`NARROW_GROUPS`): solo nella
+  /// barra del riquadro che segue il blocco, mai al telefono, dove la barra
+  /// sta sopra la tastiera ed è larga quanto lo schermo.
+  function narrowGroups(): Set<HTMLElement> {
+    const out = new Set<HTMLElement>();
+    if (!follows || document.documentElement.dataset["clientShell"] === "mobile") return out;
+    const width = host.sheetWidth ? host.sheetWidth() : element.closest(".pane")?.getBoundingClientRect().width;
+    if (width === undefined || !(width > 0)) return out;
+    groups.forEach((group, index) => {
+      const box = groupEls[index];
+      if (box && NARROW_GROUPS.some((rule) => rule.group === group.id && width <= rule.upTo)) out.add(box);
+    });
+    return out;
   }
 
   // Senza `ResizeObserver` (un banco senza layout) la barra resta intera.

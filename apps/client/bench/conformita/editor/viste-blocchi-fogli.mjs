@@ -75,4 +75,25 @@ export const VISTE_BLOCCHI_FOGLI = {
     prototipo: { prepara: nelFoglio },
     app: { scena: "testata-01-scrittura" },
   },
+  /// La sbirciata nel foglio stretto: il prototipo la apre da sé al passo «La
+  /// sbirciata»; l'app dal lanciatore, con Alt Invio sulla nota scelta, nel
+  /// riquadro già stretto. Gli stessi passi della vista `sbirciata`.
+  "foglio-sbirciata": {
+    stati: FOGLI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "La sbirciata");
+        await page.waitForSelector("#win #peek:not([hidden]) .peek-b h3");
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "launcher-files",
+      prepara: async (page) => {
+        await page.keyboard.press("Alt+Enter");
+        await page.waitForSelector(".note-peek .note-peek-body .cm-fub-page-title");
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
 };

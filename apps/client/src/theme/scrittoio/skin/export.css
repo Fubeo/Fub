@@ -422,7 +422,7 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.export-link-inline {
+.export-link.export-link-inline {
   display: inline;
   font-size: inherit;
 }

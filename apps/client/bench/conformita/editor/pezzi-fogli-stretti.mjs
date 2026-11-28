@@ -6,8 +6,9 @@
 // Le regole stringono il margine della pagina sotto i 620 px (60 a sinistra
 // per la maniglia, 24 a destra) e la barra di formato sotto i 540, 400 e 340.
 // Un gruppo della barra nascosto non si legge (non c'è un elemento visibile):
-// i gruppi stanno in `da-coprire-parte-2.mjs`, la loro larghezza si vede
-// nella barra intera.
+// quali gruppi toglie la barra a 400 e a 340 px lo prova
+// `src/panels/format-bar.test.ts` («la barra nel foglio stretto della
+// cornice»); la loro larghezza si vede nella barra intera.
 
 export const PEZZI_FOGLI_STRETTI = [
   {
@@ -42,5 +43,13 @@ export const PEZZI_FOGLI_STRETTI = [
     prototipo: ".cover",
     app: ".pane.focus .cm-fub-page-cover",
     proprieta: ["margin-left", "margin-right"],
+  },
+  // La sbirciata sotto i 620 px: larga quanto il foglio meno 40 px.
+  {
+    id: "foglio.sbirciata",
+    vista: "foglio-sbirciata",
+    prototipo: "#peek",
+    app: ".note-peek",
+    proprieta: ["width"],
   },
 ];

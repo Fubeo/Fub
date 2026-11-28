@@ -97,7 +97,7 @@ function printTokens(profile: ExportProfile): Record<string, string> {
   take("--doc-fg", paper["--doc-fg"]);
   take("--muted", paper["--muted"]);
   take("--accent", paper["--accent"] ?? profile.colori["accento"]);
-  for (const name of ["--syn-function", "--syn-keyword", "--syn-string", "--syn-literal", "--syn-operator", "--syn-name", "--syn-type"]) {
+  for (const name of ["--syn-function", "--syn-keyword", "--syn-string", "--syn-literal", "--syn-operator", "--syn-name", "--syn-type", "--border", "--accent-wash", "--accent-soft"]) {
     take(name, paper[name]);
   }
   return tokens;

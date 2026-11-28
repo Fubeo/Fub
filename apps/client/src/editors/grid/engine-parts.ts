@@ -23,6 +23,33 @@ export const DEFAULT_ROW_HEIGHT = 28;
 export const DEFAULT_COLUMN_WIDTH = 120;
 export const ROW_HEADER_WIDTH = 52;
 export const COLUMN_HEADER_HEIGHT = 28;
+/// Le misure di serie della griglia: l'altezza delle righe senza misura e
+/// lo spazio dei numeri e delle lettere, a zoom 1. Chi ospita il foglio le
+/// può cambiare con le proprietà `--grid-row-height`, `--grid-row-header` e
+/// `--grid-column-header` del contenitore, in pixel senza unità (la scheda
+/// nella nota, prototipo `.scard-b`); lette una volta all'apertura.
+export interface GridMeasures {
+  readonly rowHeight: number;
+  readonly rowHeader: number;
+  readonly columnHeader: number;
+}
+export const DEFAULT_MEASURES: GridMeasures = {
+  rowHeight: DEFAULT_ROW_HEIGHT,
+  rowHeader: ROW_HEADER_WIDTH,
+  columnHeader: COLUMN_HEADER_HEIGHT,
+};
+export function readMeasures(host: HTMLElement): GridMeasures {
+  const style = host.isConnected ? getComputedStyle(host) : host.style;
+  const read = (name: string, fallback: number, least: number): number => {
+    const value = Number.parseFloat(style.getPropertyValue(name));
+    return Number.isFinite(value) && value >= least && value <= 400 ? value : fallback;
+  };
+  return {
+    rowHeight: read("--grid-row-height", DEFAULT_ROW_HEIGHT, 1),
+    rowHeader: read("--grid-row-header", ROW_HEADER_WIDTH, 0),
+    columnHeader: read("--grid-column-header", COLUMN_HEADER_HEIGHT, 0),
+  };
+}
 export const EMPTY_SHEET: GridSheet = { id: "", name: "", rows: [], columns: [] };
 /// Quante celle già disegnate rifà al più un disegno che arriva nel mezzo
 /// dello scorrimento (una finestra arrivata, il fotogramma dopo): le altre

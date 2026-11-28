@@ -65,6 +65,8 @@ import {
   DEFAULT_ROW_HEIGHT,
   ROW_HEADER_WIDTH,
   COLUMN_HEADER_HEIGHT,
+  type GridMeasures,
+  readMeasures,
   GRID_FRAME_NEW_ROWS,
   Copied,
   Waiting,
@@ -186,6 +188,8 @@ export class GridEngine {
   _cellEngine: TextEngine | null = null;
   _cellTheme: Theme | undefined;
   readonly _options: GridEngineOptions;
+  /// Le misure di serie, dal contenitore (`readMeasures`).
+  readonly _measures: GridMeasures;
   readonly _stopLanguage: () => void;
   readonly _abort = new AbortController();
   _workbook: GridWorkbook | null = null;
@@ -395,6 +399,7 @@ export class GridEngine {
   constructor(parent: HTMLElement, options: GridEngineOptions) {
     const signal = this._abort.signal;
     this._options = options;
+    this._measures = readMeasures(parent);
     this._root = document.createElement("div");
     this._root.className = "grid-surface";
     this._notice = document.createElement("p");

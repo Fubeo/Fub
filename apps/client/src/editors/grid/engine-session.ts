@@ -19,10 +19,7 @@ import { cellKey, validateBytesSession, validateBytesWindow, type WorkbookCell }
 import { viewportRange, type AxisLayout } from "./engine-geometry";
 import { applySourceEdit, keptWindows, type BytesState } from "./engine-host";
 import {
-  DEFAULT_ROW_HEIGHT,
   DEFAULT_COLUMN_WIDTH,
-  ROW_HEADER_WIDTH,
-  COLUMN_HEADER_HEIGHT,
   EMPTY_SHEET,
   GRID_WINDOW_ROWS,
   GRID_WINDOW_COLUMNS,
@@ -291,15 +288,15 @@ export const sessionMethods = {
       layout ? this._rows : none,
       this._viewport.scrollTop,
       this._viewport.clientHeight,
-      frame?.columnHeader ?? COLUMN_HEADER_HEIGHT,
-      DEFAULT_ROW_HEIGHT * zoom,
+      frame?.columnHeader ?? this._measures.columnHeader,
+      this._measures.rowHeight * zoom,
     );
     const columnRange = viewportRange(
       sheet.column_count,
       layout ? this._columns : none,
       this._viewport.scrollLeft,
       this._viewport.clientWidth,
-      frame?.rowHeader ?? ROW_HEADER_WIDTH,
+      frame?.rowHeader ?? this._measures.rowHeader,
       DEFAULT_COLUMN_WIDTH * zoom,
     );
     if (!rowRange || !columnRange) return [];

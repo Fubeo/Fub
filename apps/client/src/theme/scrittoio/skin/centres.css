@@ -101,6 +101,7 @@
   margin: 0;
   padding: 0 var(--space-4);
   color: color-mix(in oklab, var(--accent) 50%, var(--sheet));
+  line-height: var(--leading-normal);
 }
 .toast .toast-action:hover {
   color: color-mix(in oklab, var(--accent) 50%, var(--sheet));

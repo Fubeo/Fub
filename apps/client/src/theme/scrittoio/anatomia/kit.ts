@@ -6,18 +6,6 @@ export const KIT: PartAnatomy = {
   layer: "cornice",
   components: [
     { name: "kit-popover", states: [S("rest"), S("focused")], hooks: ["kit-popover", "kit-hover-card"] },
-    // Dentro la scheda al passaggio sui collegamenti: titolo, ritaglio della nota
-    // e i tre gesti (apri, di fianco, nuova linguetta) o «Crea».
-    {
-      name: "link-card",
-      states: [S("rest")],
-      hooks: ["link-card", "link-card-head", "link-card-title", "link-card-where", "link-card-body", "link-card-note", "link-card-actions"],
-    },
-    {
-      name: "link-card-action",
-      states: [S("rest"), S("hover"), S("pressed"), S("focused")],
-      hooks: ["link-card-action", "link-card-primary"],
-    },
     {
       name: "kit-dialog",
       states: [S("rest"), S("focused")],

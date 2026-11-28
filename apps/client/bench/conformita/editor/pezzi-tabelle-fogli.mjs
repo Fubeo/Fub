@@ -120,6 +120,15 @@ export const PEZZI_TABELLE_FOGLI = [
     app: ".tb-grid .tb-cell.is-active",
     proprieta: ["color", "background"],
   },
+  // ── le celle tagliate ───────────────────────────────────────────────────
+  {
+    id: "tabella.taglio",
+    vista: "tabella-taglio",
+    contesto: "documento",
+    prototipo: ".tg-cut",
+    app: ".tb-grid .tb-cut",
+    proprieta: ["border", "border-radius", "box-shadow", "background", "z-index", "pointer-events"],
+  },
   // ── una cella in modifica ───────────────────────────────────────────────
   {
     id: "tabella.modifica",
@@ -138,8 +147,9 @@ export const PEZZI_TABELLE_FOGLI = [
     proprieta: ["box-shadow", "background"],
   },
   // ── il foglio nella nota (T43): la scheda attiva ────────────────────────
-  // Il testo delle celle l'app lo disegna nella tela (`.grid-paper`): delle
-  // celle si leggono misure e fili, non i caratteri.
+  // Le celle sono elementi (`.grid-cell`) con la formattazione del file:
+  // delle celle si leggono misure, fili e fondo, non i caratteri, che sono
+  // quelli che il file dà.
   {
     id: "foglio.scheda",
     vista: "foglio-nella-nota",
@@ -219,5 +229,15 @@ export const PEZZI_TABELLE_FOGLI = [
     prototipo: ".scard.active .gr tr:nth-child(3) td:nth-child(2)",
     app: '.live-card[data-card-active="true"] .grid-cell:not(.selected):not(.merged)',
     proprieta: ["height", ...FILO_BASSO, ...FILO_DESTRO, "background"],
+  },
+  // Il testo di una cella senza formattazione del file: la B3 del prototipo
+  // (un numero) e la B2 della scena («800»), la prima cella semplice.
+  {
+    id: "foglio.cella-testo",
+    vista: "foglio-nella-nota",
+    contesto: "documento",
+    prototipo: ".scard.active .gr tr:nth-child(3) td:nth-child(2)",
+    app: '.live-card[data-card-active="true"] .grid-cell[data-row="1"][data-column="1"]',
+    proprieta: ["padding-left", "padding-right", "font", "color"],
   },
 ];

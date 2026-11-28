@@ -181,15 +181,6 @@
     "titlebar-shortcut",
     "kit-popover",
     "kit-hover-card",
-    "link-card",
-    "link-card-head",
-    "link-card-title",
-    "link-card-where",
-    "link-card-body",
-    "link-card-note",
-    "link-card-actions",
-    "link-card-action",
-    "link-card-primary",
     "kit-dialog-scrim",
     "kit-dialog",
     "kit-dialog-title",
@@ -311,6 +302,15 @@
     "kit-tab-label",
     "kit-tab-indicator",
     "kit-splitter",
+    "link-card",
+    "link-card-head",
+    "link-card-title",
+    "link-card-where",
+    "link-card-body",
+    "link-card-note",
+    "link-card-actions",
+    "link-card-action",
+    "link-card-primary",
     "titlebar",
     "titlebar-side",
     "titlebar-side--left",
@@ -1594,6 +1594,7 @@
     "canvas-card-pdf-text",
     "markedContent",
     "canvas-card-pdf-message",
+    "canvas-card-sheet-chart",
     "canvas-card-lost",
     "canvas-card-message",
     "format-bar-context",
@@ -2172,6 +2173,8 @@
     "cm-fub-diagram-notice",
     "cm-fub-diagram-rest",
     "cm-fub-code-done",
+    "cm-fub-code-header-line",
+    "cm-fub-fence-close-line",
     "lightbox-diagram",
     "lightbox-diagram-hint",
     "diagram-menu",
@@ -2753,15 +2756,6 @@
     "titlebar-shortcut": "cornice",
     "kit-popover": "cornice",
     "kit-hover-card": "cornice",
-    "link-card": "cornice",
-    "link-card-head": "cornice",
-    "link-card-title": "cornice",
-    "link-card-where": "cornice",
-    "link-card-body": "cornice",
-    "link-card-note": "cornice",
-    "link-card-actions": "cornice",
-    "link-card-action": "cornice",
-    "link-card-primary": "cornice",
     "kit-dialog-scrim": "cornice",
     "kit-dialog": "cornice",
     "kit-dialog-title": "cornice",
@@ -2883,6 +2877,15 @@
     "kit-tab-label": "cornice",
     "kit-tab-indicator": "cornice",
     "kit-splitter": "cornice",
+    "link-card": "cornice",
+    "link-card-head": "cornice",
+    "link-card-title": "cornice",
+    "link-card-where": "cornice",
+    "link-card-body": "cornice",
+    "link-card-note": "cornice",
+    "link-card-actions": "cornice",
+    "link-card-action": "cornice",
+    "link-card-primary": "cornice",
     "titlebar": "cornice",
     "titlebar-side": "cornice",
     "titlebar-side--left": "cornice",
@@ -4166,6 +4169,7 @@
     "canvas-card-pdf-text": "contenuto",
     "markedContent": "contenuto",
     "canvas-card-pdf-message": "contenuto",
+    "canvas-card-sheet-chart": "cornice",
     "canvas-card-lost": "cornice",
     "canvas-card-message": "cornice",
     "format-bar-context": "cornice",
@@ -4744,6 +4748,8 @@
     "cm-fub-diagram-notice": "contenuto",
     "cm-fub-diagram-rest": "contenuto",
     "cm-fub-code-done": "contenuto",
+    "cm-fub-code-header-line": "contenuto",
+    "cm-fub-fence-close-line": "contenuto",
     "lightbox-diagram": "cornice",
     "lightbox-diagram-hint": "cornice",
     "diagram-menu": "cornice",
@@ -5508,36 +5514,6 @@
       ]
     },
     {
-      "name": "link-card",
-      "part": "kit",
-      "hooks": [
-        "link-card",
-        "link-card-head",
-        "link-card-title",
-        "link-card-where",
-        "link-card-body",
-        "link-card-note",
-        "link-card-actions"
-      ],
-      "states": [
-        "rest"
-      ]
-    },
-    {
-      "name": "link-card-action",
-      "part": "kit",
-      "hooks": [
-        "link-card-action",
-        "link-card-primary"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "pressed",
-        "focused"
-      ]
-    },
-    {
       "name": "kit-dialog",
       "part": "kit",
       "hooks": [
@@ -5904,6 +5880,47 @@
         "hover",
         "focused",
         "dragging"
+      ]
+    },
+    {
+      "name": "link-card-popover",
+      "part": "link-card",
+      "hooks": [
+        "kit-popover",
+        "kit-hover-card"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "link-card",
+      "part": "link-card",
+      "hooks": [
+        "link-card",
+        "link-card-head",
+        "link-card-title",
+        "link-card-where",
+        "link-card-body",
+        "link-card-note",
+        "link-card-actions"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "link-card-action",
+      "part": "link-card",
+      "hooks": [
+        "link-card-action",
+        "link-card-primary"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused"
       ]
     },
     {
@@ -9461,8 +9478,16 @@
       "part": "live-cards",
       "hooks": [
         "canvas-card-sheet",
+        "canvas-card-sheet-chart",
         "grid-header",
+        "grid-row-header",
+        "grid-column-header",
         "grid-corner",
+        "grid-paper-top",
+        "grid-paper-corner",
+        "grid-paper-left-head",
+        "grid-viewport",
+        "look-adattato",
         "selected",
         "stale",
         "canvas-card-lost",
@@ -10914,7 +10939,11 @@
         "cm-fub-diagram-notice",
         "cm-fub-diagram-rest",
         "cm-fub-code-done",
+        "cm-fub-code-wrap",
         "cm-fub-code-header",
+        "cm-fub-code-header-line",
+        "cm-fub-codeblock",
+        "cm-fub-fence-close-line",
         "cm-editor",
         "cm-content",
         "cm-line"
@@ -10932,6 +10961,9 @@
         "lightbox",
         "lightbox-diagram",
         "lightbox-diagram-hint",
+        "lightbox-header",
+        "lightbox-body",
+        "lightbox-close",
         "zoom-content",
         "modale"
       ],
@@ -11688,6 +11720,24 @@
       ]
     },
     {
+      "name": "export-print-page",
+      "part": "export-pagina",
+      "hooks": [
+        "export-measure",
+        "export-page",
+        "print-page",
+        "markdown-rendered",
+        "callout",
+        "callout-title",
+        "task",
+        "base-surface"
+      ],
+      "states": [
+        "rest",
+        "selected"
+      ]
+    },
+    {
       "name": "draw-dialog-base",
       "part": "draw-dialogs",
       "hooks": [
@@ -12313,6 +12363,52 @@
         "rest",
         "hover",
         "focused"
+      ]
+    },
+    {
+      "name": "document-column",
+      "part": "fogli-stretti",
+      "hooks": [
+        "pane-editor",
+        "pane-preview",
+        "markdown-preview",
+        "cm-content",
+        "fub-note--wide",
+        "cm-fub-page-cover"
+      ],
+      "states": [
+        "rest",
+        "focused"
+      ]
+    },
+    {
+      "name": "format-bar",
+      "part": "fogli-stretti",
+      "hooks": [
+        "format-bar-follow",
+        "format-bar-insert",
+        "format-bar-text"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
+      "name": "note-peek",
+      "part": "fogli-stretti",
+      "hooks": [
+        "note-peek"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
       ]
     },
     {
@@ -13591,10 +13687,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2570,
+    "hooks": 2573,
     "state_names": 7,
-    "assigned_states": 1224,
-    "components": 364,
+    "assigned_states": 1239,
+    "components": 369,
     "preference_tokens": 196
   }
 }

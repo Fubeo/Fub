@@ -23,13 +23,16 @@ import { DRAW } from "./anatomia/draw";
 import { DRAW_DIALOGS } from "./anatomia/draw-dialogs";
 import { DRAWERS } from "./anatomia/drawers";
 import { EDITORS } from "./anatomia/editors";
+import { FOGLI_STRETTI } from "./anatomia/fogli-stretti";
 import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
 import { GRAPH } from "./anatomia/graph";
 import { GRID } from "./anatomia/grid";
 import { KIT } from "./anatomia/kit";
 import { LAUNCHER } from "./anatomia/launcher";
+import { LINK_CARD } from "./anatomia/link-card";
 import { EXPORT } from "./anatomia/export";
+import { EXPORT_PAGINA } from "./anatomia/export-pagina";
 import { LIVE_CARDS } from "./anatomia/live-cards";
 import { MEDIA } from "./anatomia/media";
 import { MATH } from "./anatomia/math";
@@ -54,6 +57,7 @@ const DECLARED: readonly PartAnatomy[] = [
   FOUNDATION,
   CONTROLS,
   KIT,
+  LINK_CARD,
   FRAME,
   DRAWERS,
   TREE,
@@ -83,9 +87,11 @@ const DECLARED: readonly PartAnatomy[] = [
   LAUNCHER,
   CENTRES,
   EXPORT,
+  EXPORT_PAGINA,
   DRAW_DIALOGS,
   SETTINGS,
   WELCOME,
+  FOGLI_STRETTI,
   MOTION,
 ];
 

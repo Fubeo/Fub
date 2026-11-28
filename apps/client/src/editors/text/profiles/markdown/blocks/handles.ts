@@ -382,11 +382,14 @@ const BOXED_LINE = ".cm-fub-quote, .cm-fub-callout-line, .cm-fub-codeblock";
 /// fuori dalla vista in una tabella lunga.
 const WIDGET_HEAD = 36;
 
-/// La riga del blocco fra i figli diretti del contenuto: una `.cm-line`, o
-/// il widget di blocco quando la posizione cade dentro di lui.
+/// La riga del blocco fra i figli del contenuto: una `.cm-line` o il widget.
+/// Davanti a un widget sostituito la posizione cade nel contenuto, fra due
+/// figli: è quello che segue (`visibleLeft` vede i numeri della tabella).
 function rowOf(view: EditorView, block: Block): Element | null {
-  const node = view.domAtPos(block.from).node;
-  let row = node instanceof Element ? node : node.parentElement;
+  const at = view.domAtPos(block.from);
+  const next = at.node === view.contentDOM ? at.node.childNodes.item(at.offset) : undefined;
+  if (next !== undefined) return next instanceof Element ? next : null;
+  let row = at.node instanceof Element ? at.node : at.node.parentElement;
   while (row && row.parentElement !== view.contentDOM) row = row.parentElement;
   return row;
 }
@@ -397,18 +400,6 @@ function rowOf(view: EditorView, block: Block): Element | null {
 export function handleSpan(glyph: number, line: number, widget: boolean): number {
   const span = glyph > 0 ? glyph : line;
   return widget ? Math.min(span, WIDGET_HEAD) : span;
-}
-
-/// Il blocco comincia con un widget di blocco (una tabella, una scheda,
-/// un'immagine), non con una riga di testo. Davanti a un widget sostituito
-/// la posizione cade nel contenuto stesso, fra due suoi figli: si guarda il
-/// figlio che segue.
-function startsWithWidget(view: EditorView, block: Block, row: Element | null): boolean {
-  if (row) return !row.classList.contains("cm-line");
-  const at = view.domAtPos(block.from);
-  if (at.node !== view.contentDOM) return false;
-  const next = at.node.childNodes[at.offset];
-  return next instanceof Element && !next.classList.contains("cm-line");
 }
 
 /// Il bordo sinistro di ciò che si vede del blocco: il testo; il bordo della
@@ -769,7 +760,7 @@ class HandlesView {
           top: glyph > 0
             ? coords.top - scroller.top + view.scrollDOM.scrollTop
             : lineBlock.top + view.documentTop - scroller.top + view.scrollDOM.scrollTop,
-          height: handleSpan(glyph, lineBlock.height, startsWithWidget(view, block, row)),
+          height: handleSpan(glyph, lineBlock.height, row !== null && !row.classList.contains("cm-line")),
         };
       },
       write: (place) => {

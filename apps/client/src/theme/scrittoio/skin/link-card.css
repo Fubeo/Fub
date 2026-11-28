@@ -1,0 +1,109 @@
+/* La scheda al passaggio sui collegamenti (`shells/scrittoio/sheets/link-card.ts`),
+   dentro il popover del kit. Sta in un pezzo suo, montato subito dopo `kit`,
+   perché le sue regole battono quelle generiche della scheda al passaggio a
+   pari specificità. */
+
+/* **La scheda sui collegamenti.** Titolo e cartella, il ritaglio della nota con
+   la stessa resa della Lettura, e sotto i gesti. È l'anteprima del prototipo
+   (`.hovercard`): un foglio largo 340 px col carattere della lettura, non il
+   rialzo di un menu. */
+.kit-popover.kit-hover-card:has(> .link-card) {
+  width: min(340px, calc(100vw - 16px));
+  padding: 14px 16px;
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font: calc(var(--text-reading) * 29 / 36) / 1.5 var(--font-reading);
+}
+.link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+}
+.link-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.link-card-title {
+  color: var(--text);
+  font: 600 calc(var(--text-reading) * 19 / 18) / 1.25 var(--font-reading);
+}
+/* La cartella e i gesti non sono nel prototipo: restano nel carattere
+   dell'interfaccia. */
+.link-card-where {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
+.link-card-body {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.link-card .link-card-body {
+  color: inherit;
+  font: inherit;
+}
+/* La sfumatura in fondo dice che la nota continua (`.hovercard::after`): resta
+   ferma sul fondo mentre il corpo scorre. */
+.link-card .link-card-body::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 40px;
+  margin-top: -40px;
+  background: linear-gradient(transparent, var(--sheet));
+  pointer-events: none;
+}
+.link-card .link-card-body > * {
+  margin: 0 0 6px;
+}
+.link-card .link-card-body h1,
+.link-card .link-card-body h2,
+.link-card .link-card-body h3,
+.link-card .link-card-body h4 {
+  padding-top: 0;
+  font-size: 1.12em;
+}
+.link-card .link-card-body > :first-child {
+  margin-top: 0;
+}
+.link-card-note {
+  margin: 0;
+  color: var(--muted);
+}
+.link-card-actions {
+  font-family: var(--font-ui);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.link-card-action {
+  display: inline-flex;
+  align-items: center;
+  height: var(--space-9);
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--bg-hover);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.link-card-action:hover,
+.link-card-action:active {
+  background: var(--bg-active);
+}
+.link-card-primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.link-card-primary:hover,
+.link-card-primary:active {
+  background: color-mix(in oklch, var(--accent) 88%, var(--text));
+}

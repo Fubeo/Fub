@@ -18,7 +18,7 @@ import type { DiagramStyleId } from "../theme/diagram-style";
 
 export type DiagramLight = "light" | "dark";
 export type DiagramContrast = "normal" | "high";
-export type DiagramFont = "inter" | "literata" | "mono";
+export type DiagramFont = "hanken" | "inter" | "literata" | "mono";
 
 /// Un riempimento con il suo bordo e il suo testo.
 export interface DiagramFill {
@@ -45,6 +45,11 @@ export interface DiagramPalette {
   readonly tertiary: DiagramFill;
   readonly note: DiagramFill;
   readonly cluster: DiagramFill;
+  /// Le decisioni (rombi, esagoni) e i capi (capsule, cerchi) quando lo stile
+  /// li distingue dai nodi (`--dg-d`, `--dg-p` del prototipo); assenti, hanno
+  /// il colore dei nodi.
+  readonly decision?: DiagramFill;
+  readonly terminal?: DiagramFill;
   /// Dodici colori per le serie: torte, mappe mentali, rami, barre.
   readonly series: readonly string[];
   /// Quanti colori della serie si alternano sui nodi di flowchart, stati ed
@@ -161,10 +166,11 @@ type Written = Omit<DiagramPalette, "ground" | "nodeHues" | "edge"> & { paper: s
 /// Lo spessore dei collegamenti in ogni stile (`.dg-e`: 1.4px).
 export const EDGE_STROKE = 1.4;
 
-/// Gli stili a colori alternano quattro tinte sui nodi; Blueprint e
-/// Inchiostro restano monocromi, e il colore resta alle serie dei grafici.
+/// Acquerello e Aurora alternano quattro tinte sui nodi; Armonia (come il
+/// prototipo), Blueprint e Inchiostro hanno un colore solo per i nodi, e il
+/// colore resta alle decisioni, ai capi e alle serie dei grafici.
 const NODE_HUES: Record<DiagramStyleId, number> = {
-  armonia: 4,
+  armonia: 0,
   acquerello: 4,
   aurora: 4,
   blueprint: 0,
@@ -367,15 +373,22 @@ const INCHIOSTRO: Record<DiagramLight, Written> = {
 /// `ground` è il fondo sotto i diagrammi senza carta: la pagina (`--doc-bg`).
 export type TokenReader = (token: string) => string | null;
 
-export const ARMONIA_TOKENS = [
+const ARMONIA_BASE_TOKENS = [
   "ground", "--doc-fg", "--muted", "--accent", "--warning",
   "--syn-function", "--syn-keyword", "--syn-string", "--syn-literal",
   "--syn-operator", "--syn-name", "--syn-type",
 ] as const;
 
+/// I token dei nodi (vassoio, bordo, velo e scritta dell'accento): quando
+/// mancano si derivano dagli altri, così un tema di terzi o la carta di stampa
+/// che non li dichiara hanno nodi nei loro colori.
+const ARMONIA_NODE_TOKENS = ["--doc-fill-soft", "--border", "--accent-wash", "--accent-soft"] as const;
+
+export const ARMONIA_TOKENS = [...ARMONIA_BASE_TOKENS, ...ARMONIA_NODE_TOKENS] as const;
+
 /// I valori del tema di serie: valgono quando un token manca (un tema di
 /// terzi che non lo dichiara, o i test senza tela).
-const ARMONIA_FALLBACK: Record<DiagramLight, Record<(typeof ARMONIA_TOKENS)[number], string>> = {
+const ARMONIA_FALLBACK: Record<DiagramLight, Record<(typeof ARMONIA_BASE_TOKENS)[number], string>> = {
   light: {
     ground: "#f2f0ed",
     "--doc-fg": "#34312e",
@@ -408,10 +421,11 @@ const ARMONIA_FALLBACK: Record<DiagramLight, Record<(typeof ARMONIA_TOKENS)[numb
 
 function armonia(light: DiagramLight, read: TokenReader): DiagramPalette {
   const dark = light === "dark";
-  const token = (name: (typeof ARMONIA_TOKENS)[number]): string => {
+  const given = (name: (typeof ARMONIA_TOKENS)[number]): string | null => {
     const value = read(name);
-    return value && parseHex(value) ? value : ARMONIA_FALLBACK[light][name];
+    return value && parseHex(value) ? value : null;
   };
+  const token = (name: (typeof ARMONIA_BASE_TOKENS)[number]): string => given(name) ?? ARMONIA_FALLBACK[light][name];
   const ground = token("ground");
   const ink = token("--doc-fg");
   const muted = token("--muted");
@@ -430,24 +444,31 @@ function armonia(light: DiagramLight, read: TokenReader): DiagramPalette {
   };
   const deep = dark ? 0.5 : 0.36;
   const soft = dark ? 0.34 : 0.22;
+  // I nodi del prototipo (`[data-s="armonia"]`): un colore solo, il vassoio
+  // col bordo della pagina; le decisioni nel velo dell'accento, i capi pieni
+  // d'accento. Ogni scritta resta leggibile sul suo fondo.
+  const tray = given("--doc-fill-soft") ?? mix(ink, ground, dark ? 0.07 : 0.05);
+  const wash = given("--accent-wash") ?? mix(accent, ground, dark ? 0.24 : 0.2);
   return {
     dark,
     paper: null,
     ground,
     ink,
     muted,
-    line: readableOn(ground, [mix(ink, ground, 0.62)], 3),
+    line: readableOn(ground, [mix(ink, ground, 0.5)], 3),
     accent,
-    primary: tone(accent),
+    primary: fill(tray, given("--border") ?? mix(ink, ground, dark ? 0.16 : 0.18), readableOn(tray, [ink])),
+    decision: fill(wash, accent, readableOn(wash, [given("--accent-soft") ?? accent])),
+    terminal: fill(accent, accent, readableOn(accent, [ground, ink])),
     secondary: tone(hues[0]!),
     tertiary: tone(hues[1]!),
     note: tone(token("--warning")),
     cluster: fill(mix(ink, ground, dark ? 0.05 : 0.035), mix(ink, ground, 0.28), ink),
     series: [...hues.map((hue) => mix(hue, ground, deep)), ...hues.slice(0, 4).map((hue) => mix(hue, ground, soft))],
     nodeHues: NODE_HUES.armonia,
-    font: "inter",
-    radius: 10,
-    stroke: 1.5,
+    font: "hanken",
+    radius: 8,
+    stroke: 1.3,
     edge: EDGE_STROKE,
     texture: "none",
   };
@@ -482,6 +503,8 @@ function sharpened(p: DiagramPalette): DiagramPalette {
     tertiary: firm(p.tertiary),
     note: firm(p.note),
     cluster: firm(p.cluster),
+    ...(p.decision ? { decision: firm(p.decision) } : {}),
+    ...(p.terminal ? { terminal: firm(p.terminal) } : {}),
     stroke: p.stroke + 0.75,
     edge: p.edge + 0.6,
   };
@@ -552,6 +575,12 @@ export function inkTint(p: DiagramPalette, color: string): string {
 /// Le famiglie, come le dichiara `theme/scrittoio/fonts.css`, con il ripiego del
 /// sistema in coda; il file è quello che la shell serve già.
 export const DIAGRAM_FONTS: Record<DiagramFont, { family: string; stack: string; file: string; size: number }> = {
+  hanken: {
+    family: "Hanken Grotesk Variable",
+    stack: '"Hanken Grotesk Variable", "Hanken Grotesk", "Segoe UI", system-ui, sans-serif',
+    file: "/fonts/hanken-grotesk-latin-wght-normal.woff2",
+    size: 13,
+  },
   inter: {
     family: "Inter Variable",
     stack: '"Inter Variable", Inter, "Segoe UI", system-ui, sans-serif',

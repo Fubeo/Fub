@@ -116,7 +116,7 @@ describe("la copertura", () => {
     const missing = moving.filter((path) => !covered.has(path));
     expect(
       missing,
-      "un movimento che il banco non guarda: aggiungi una coreografia a `motion-rules.mjs`, o una riga a `UNCOVERED` con la ragione",
+      "un movimento che il banco non guarda: aggiungi una coreografia a `motion-choreographies.mjs`, o una riga a `UNCOVERED` con la ragione",
     ).toEqual([]);
   });
 
