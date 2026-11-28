@@ -57,8 +57,8 @@ describe("il rilascio del tasto destro che ha aperto il menu", () => {
     row.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       showContextMenu(e, [
-        { label: "Apri a lato", run: () => opened.push("lato") },
-        { label: "Rinomina", run: () => opened.push("rinomina") },
+        { label: "Apri a lato", run: () => void opened.push("lato") },
+        { label: "Rinomina", run: () => void opened.push("rinomina") },
       ], { header: { icon: "note", kind: "Nota", name: "appunti" }, onClose: () => closed++ });
     });
   });
@@ -176,7 +176,7 @@ describe("il rilascio del tasto destro che ha aperto il menu", () => {
     workspace.append(editor);
     editor.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      void Promise.resolve().then(() => showContextMenu({ x: 12, y: 50 }, [{ label: "Incolla", run: () => opened.push("incolla") }]));
+      void Promise.resolve().then(() => showContextMenu({ x: 12, y: 50 }, [{ label: "Incolla", run: () => void opened.push("incolla") }]));
     });
     pointer(editor, "pointerdown", { button: 2, buttons: 2 });
     mouse(editor, "mousedown", { button: 2, buttons: 2 });

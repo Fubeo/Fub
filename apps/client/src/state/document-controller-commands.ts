@@ -32,9 +32,9 @@ import {
   activeTab,
   type Tab,
 } from "./layout";
-import { displayBinding, registerShellCommand } from "../ui/commands";
-import { errorText } from "../host/errors";
-import { blocksPreferred, setBlocksPreference } from "./editor-blocks";
+import { registerShellCommand } from "../ui/commands";
+import { chooseBlocks } from "./blocks-choice";
+import { blocksPreferred } from "./editor-blocks";
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
@@ -94,18 +94,9 @@ function stepRecentTab(step: 1 | -1): void {
   void focusShownAfter(synchronize());
 }
 
-/// Accende o spegne i blocchi e lo dice, con l'avviso del menu «…»; una
-/// scrittura che non riesce lascia la scelta di prima e dice perché.
-export async function toggleBlocks(): Promise<void> {
-  const on = blocksPreferred();
-  const chord = displayBinding("Mod-a");
-  try {
-    await setBlocksPreference(!on);
-  } catch (error) {
-    notify(t("pane.menu.blocks.failed", { reason: errorText(error) }), "guasto");
-    return;
-  }
-  notify(t(on ? "pane.menu.blocks.turned_off" : "pane.menu.blocks.turned_on", { chord }), "info");
+/// Accende o spegne i blocchi e lo dice, come la casella del menu «…».
+export function toggleBlocks(): Promise<boolean> {
+  return chooseBlocks(!blocksPreferred());
 }
 
 export function registerCommands(): void {

@@ -1306,9 +1306,9 @@ describe("«Copia come» nella riga", () => {
   const copyAs = (runs: string[]) => ({
     label: "Copia come",
     items: [
-      { label: "Markdown", icon: "copy-markdown", run: () => runs.push("md") },
-      { label: "HTML", icon: "copy-html", run: () => runs.push("html") },
-      { label: "testo senza formattazione", run: () => runs.push("text") },
+      { label: "Markdown", icon: "copy-markdown", run: () => void runs.push("md") },
+      { label: "HTML", icon: "copy-html", run: () => void runs.push("html") },
+      { label: "testo senza formattazione", run: () => void runs.push("text") },
     ],
   });
 
@@ -1579,7 +1579,7 @@ describe("il menu col campo, il titolo e il piede dei tasti", () => {
   let runs: string[];
   const open = (): HTMLInputElement => {
     runs = [];
-    const item = (label: string) => ({ label, run: () => runs.push(label) });
+    const item = (label: string) => ({ label, run: () => void runs.push(label) });
     showContextMenu(clickEvent(), [item("Duplica"), item("Copia il link al blocco"), item("Elimina")], {
       pointer: true,
       field: "Cerca un'azione…",

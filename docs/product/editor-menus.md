@@ -88,7 +88,9 @@ Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
 L'eccezione è il menu ⋯ di una nota, che ne tiene fino a quattordici in due
 gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato: le
 caselle e le scelte della scrittura stanno insieme e si cambiano senza
-chiudere il menu. Una voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
+chiudere il menu. La spunta di una casella cambia subito; se la scelta non si
+scrive (il disco non risponde, la nota non si riscrive più), torna com'era e un
+avviso dice perché, così il menu non mostra mai una scelta che non c'è. Una voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
 perché. Le parole sono quelle del lessico dei menu (`i18n/lexicon.ts`): «Togli
 il link», «Apri con un'altra app», «Mostra nell'esploratore», «Incolla senza
 formattazione».

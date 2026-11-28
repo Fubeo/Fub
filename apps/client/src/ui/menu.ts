@@ -18,6 +18,7 @@ import { createGroupLabel } from "../kit/group-label";
 import { createRow, markGlideHost, markLit, markPressed } from "../kit/row";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
+import { toggleKept } from "./menu-keep";
 
 export interface MenuItem {
   label: string;
@@ -51,7 +52,9 @@ export interface MenuItem {
   /// (`checkbox`), con il suo stato in `checked`.
   choice?: "radio" | "checkbox";
   checked?: boolean;
-  /// Un interruttore (`checkbox`) che lascia il menu aperto: la spunta cambia e il gesto si fa.
+  /// Un interruttore (`checkbox`) che lascia il menu aperto: la spunta cambia e il gesto si fa. Se
+  /// `run` dice che il gesto non è riuscito (`false`, o una promessa che dà `false` o fallisce), la
+  /// spunta torna com'era: il menu non mostra una scelta che non è stata scritta.
   keep?: boolean;
   /// La voce apre un altro menu al posto di questo: la freccia lo dice a chi guarda, `aria-haspopup`.
   submenu?: boolean;
@@ -59,7 +62,7 @@ export interface MenuItem {
   /// il passaggio del puntatore lo aprono, ← lo chiude); con un puntatore grossolano, il dito, si
   /// apre al posto del menu, con una prima voce per tornare indietro. La voce non ha bisogno di `run`.
   items?: readonly MenuItem[] | (() => Promise<readonly MenuItem[]>);
-  run?: () => void;
+  run?: () => void | boolean | Promise<unknown>;
 }
 
 /// L'anteprima di una voce: un testo breve, come «Aa», o niente per un
@@ -1429,12 +1432,8 @@ function renderMenu(
       return;
     }
     if (document.activeElement !== button) button.focus();
-    if (item.keep && item.choice === "checkbox") {
-      const on = button.getAttribute("aria-checked") !== "true";
-      button.setAttribute("aria-checked", String(on));
-      const check = button.querySelector(".menu-check");
-      if (check) check.textContent = on ? "✓" : "";
-    } else closeContextMenu();
+    if (item.keep && item.choice === "checkbox") return toggleKept(button, item.run);
+    closeContextMenu();
     item.run?.();
   }
   /// Una parte degli appunti o una scelta nella riga: risponde con la spunta d'accento, poi il menu si
