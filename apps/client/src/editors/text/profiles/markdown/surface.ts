@@ -99,7 +99,6 @@ import {
 import { MARKDOWN_EXPORTS } from "./exports";
 import { markdownReference } from "./references";
 import { declaredLanguage, frontmatterRange, renderMarkdown } from "./render";
-import { addProperty, clearProperties } from "./properties";
 import { clipboardHtml } from "./copy-html";
 import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, type CarriedCut } from "./comments/copy";
 import { COMMENT_ACTION, COMMENT_CHORD, markdownComments } from "./comments/discussions";
@@ -131,6 +130,7 @@ import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
 import { openWebLink } from "../../../../ui/web-viewer";
 import { pngOf } from "../../../core/png";
 import { IMAGE_WIDTHS, MENU_CODE_LANGUAGES as CODE_LANGUAGES, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
+import { elementMenu, pointMenu, propertiesMenu, type PlaceMenuHost } from "./place-menus";
 import { dispatchTaskToggles } from "./task-toggle";
 import { composingKey } from "../../../../kit/ime";
 
@@ -2129,6 +2129,35 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     };
   };
 
+  /// I gesti che i gruppi della barra e i menu delle cose nel testo chiedono
+  /// alla superficie (`block-groups.ts`, `place-menus.ts`).
+  const placeHost: PlaceMenuHost = {
+    read: (read) => engine.readState(read),
+    write: (change) => editable() && engine.runViewCommand((view) => {
+      const spec = change(view.state);
+      if (!spec) return false;
+      view.dispatch(spec);
+      return true;
+    }),
+    view: (gesture) => engine.runViewCommand(gesture),
+    editable,
+    copy: (text) => copyText(text, t("editor_menu.copied")),
+    openLink: (page, heading, block) => void openWikilink(page, heading, block),
+    editHere: (start) => engine.runViewCommand((view) => transclusions.editAt(view, start)),
+    ...(liveCards ? {
+      activateCard: (start: number) => engine.runViewCommand((view) => liveCards.activateAt(view, start)),
+      annotateCard: (start: number) => engine.runViewCommand((view) => liveCards.annotateAt(view, start)),
+    } : {}),
+    ...(opts.cellValues ? { detachCard: (card: DetachCard) => void detachCard(card) } : {}),
+    docId,
+    isPerson: (page) => opts.pageIcons?.isPerson?.(page) === true,
+    ...(opts.onPeekLink ? { peek: (page: string) => void opts.onPeekLink!({ kind: "wiki", page, heading: null, block: null }, docId()) } : {}),
+    comments,
+    runAction: (id) => editorActions.run(id),
+    cellValues,
+    liveCards,
+  };
+
   /// Il menu dove si scrive: Sorgente e Live.
   function writingMenu(at: SurfacePoint | null): SurfaceMenu | null {
     let pos = engine.readState((state) => state.selection.main.head);
@@ -2137,12 +2166,15 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       element = document.elementFromPoint(at.x, at.y);
       if (!element || !parent.contains(element) || !element.closest(".cm-editor")) return null;
       // Le proprietà rese hanno i loro gesti, e soltanto quelli.
-      if (element.closest(".cm-fub-properties, .cm-fub-page-props")) return propertiesMenu();
+      if (element.closest(".cm-fub-properties, .cm-fub-page-props")) return propertiesMenu(placeHost);
       const picture = element.closest<HTMLElement>(".cm-fub-image[data-fub-image]");
       if (picture) {
         const menu = imageMenu(picture);
         if (menu) return menu;
       }
+      // Il valore di una cella e una scheda: il cursore li cambierebbe.
+      const place = mode === "live_preview" ? elementMenu(placeHost, element) : null;
+      if (place) return place;
       // Una formula resa (T65) non ha testo sotto il puntatore, e il punto
       // dello schermo può cadere fuori da lei: vale la sua posizione nel DOM.
       const formulaHost = mode === "live_preview" ? element.closest(".cm-fub-math, .math-block, .cm-fub-mx-block") : null;
@@ -2171,26 +2203,6 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const box = engine.anchorBox();
     return { ...menu, at: box ? menuBelow(box) : undefined };
   }
-
-  /// Le proprietà rese: aggiungere, copiare, svuotare.
-  const propertiesMenu = (): SurfaceMenu => {
-    const writable = editable();
-    return {
-      target: { kind: "properties" },
-      context: [
-        ...(writable ? [{ id: "markdown.property.add", label: t("editor.properties.add"), chord: "Mod-;", run: () => void engine.runCommand(addProperty) }] : []),
-        {
-          id: "markdown.property.copy",
-          label: t("editor_menu.properties.copy"),
-          run: () => {
-            const range = engine.readState((state) => frontmatterRange(state.doc));
-            if (range) copyText(engine.getDoc().slice(range.from, range.to), t("editor_menu.copied"));
-          },
-        },
-        ...(writable ? [{ id: "markdown.property.clear", label: t("editor.properties.clear"), danger: true, run: () => void engine.runCommand(clearProperties) }] : []),
-      ],
-    };
-  };
 
   /// Le voci per ciò che sta in `pos`, dalla cosa più piccola alla più grande.
   function writingMenuAt(pos: number, element: Element | null): SurfaceMenu {
@@ -2226,6 +2238,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       };
     }
     const link = engine.readState((state) => linkAt(state, pos));
+    const place = hasSelection ? null : pointMenu(placeHost, pos, link);
+    if (place) return place;
     if (link && !hasSelection) return linkMenu(link, element);
     const tag = engine.readState((state) => tagAt(state, pos));
     if (tag && !hasSelection) {
@@ -2578,25 +2592,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (sheet) return sheetCardGroup(sheet);
       const pos = at ? engine.posAtPoint(at.x, at.y) : null;
       if (at && pos === null) return null;
-      return markdownBlockGroup({
-        read: (read) => engine.readState(read),
-        write: (change) => editable() && engine.runViewCommand((view) => {
-          const spec = change(view.state);
-          if (!spec) return false;
-          view.dispatch(spec);
-          return true;
-        }),
-        view: (gesture) => engine.runViewCommand(gesture),
-        editable,
-        copy: (text) => copyText(text, t("editor_menu.copied")),
-        openLink: (page, heading, block) => void openWikilink(page, heading, block),
-        editHere: (start) => engine.runViewCommand((view) => transclusions.editAt(view, start)),
-        ...(liveCards ? {
-          activateCard: (start: number) => engine.runViewCommand((view) => liveCards.activateAt(view, start)),
-          annotateCard: (start: number) => engine.runViewCommand((view) => liveCards.annotateAt(view, start)),
-        } : {}),
-        ...(opts.cellValues ? { detachCard: (card: DetachCard) => void detachCard(card) } : {}),
-      }, pos);
+      return markdownBlockGroup(placeHost, pos);
     },
     find: () => !life.closed && mode !== "reading" && engine.openFind(),
     anchorHere: () => {

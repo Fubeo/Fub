@@ -55,7 +55,13 @@ export type SurfaceMenuTargetKind =
   | "tag"
   | "task"
   | "spelling"
-  | "block";
+  | "block"
+  | "comment"
+  | "person"
+  | "due"
+  | "value"
+  | "pdf"
+  | "document";
 
 /// Fra due voci di `context`: chiude un gruppo e ne apre un altro.
 export const MENU_RULE = "—";

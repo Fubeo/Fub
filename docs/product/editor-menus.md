@@ -111,11 +111,21 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Togli il link |
 | Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
+| Persona (link a una persona) | Apri la nota di «Anna», Sbircia; Togli la menzione, che lascia il nome come testo |
+| Commento | Apri la discussione, Risolvi (con l'avviso e «Annulla»), Copia il testo commentato |
+| Scadenza di un compito (`📅`) | Cambia la data… (il calendario), Aggiungi un promemoria…; Togli la scadenza |
+| Valore dal foglio | Apri il foglio su questa cella, Copia il valore, Ferma il valore com'è adesso (diventa testo e non segue più il foglio) |
+| Scheda di un PDF | con un passo scelto Copia e Copia con la citazione; Estrai il passo nella nota (spento finché non c'è il motore dei PDF), Annota, Copia il link alla pagina; Apri in una linguetta, Mostra come ▸; Togli dalla nota |
+| Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
 | Titolo | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
 | Elenco e attività | Segna come fatta, Aumenta o Riduci il rientro, Tipo di elenco ▸ |
 | Blocco di codice | Copia il codice, Linguaggio ▸, «Togli il blocco, tieni il testo» in fondo |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
 | Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota |
+
+La testata nomina la cosa: la persona, il testo commentato, la data per esteso,
+il file con la cella o la pagina. Le schede hanno le voci del gruppo «Scheda»
+della barra; in sola lettura non c'è niente che cambi il file.
 
 Il tasto destro fuori dalla selezione porta lì il cursore; dentro, la lascia.
 In Lettura il menu offre «Modifica qui», che porta il cursore nel punto
