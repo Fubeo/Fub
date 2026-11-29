@@ -60,16 +60,6 @@
     "riferimento": "brief animazioni giro 3, sezione A; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 3 e 24"
   },
   {
-    "pezzo": "menu.tendina.menu",
-    "proprieta": "da.geometria.x",
-    "stati": [
-      "chiaro-1280/pieno",
-      "scuro-1280/pieno"
-    ],
-    "motivo": "Durata (140 ms), curva, discesa di 4 px e scala 0,98 sono quelle del prototipo (quei canali sono verdi). Cambia l'origine orizzontale: il prototipo fa crescere ogni pannello dal suo angolo in alto a sinistra (`.pop`, `transform-origin: top left`) anche quando il menu sta allineato a destra del pulsante; il menu dell'app cresce dal lato del pulsante che lo apre (`growFrom` in `placeBeside`, `ui/menu.ts`), così sembra uscire da «…» e non da un punto a sinistra del pulsante. Il menu «…» sta sul bordo destro e si allinea a destra: la scala .98 lo fa partire 7 px più in là.",
-    "riferimento": "brief animazioni giro 3, sezione A; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 1 e 3"
-  },
-  {
     "pezzo": "diagramma.ingrandisci.disegno",
     "proprieta": "da.geometria.x",
     "stati": [

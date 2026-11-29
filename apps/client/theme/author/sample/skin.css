@@ -24680,35 +24680,18 @@ h6.ui-heading {
   box-shadow: 0 0 0 1px var(--border);
 }
 /* La spiegazione sta sotto il nome, piccola e in grigio, come `.m-i .lb`
-   del prototipo (una griglia: il nome sopra, `small` sotto): accanto al nome
-   allargava il menu della maniglia di 120 px. La figura e la freccia restano
-   centrate sulle due righe. Con una scorciatoia la nota la sente soltanto
-   chi ascolta (`menu-quiet`); `menu-stacked` lo mette `ui/menu.ts`. */
-.context-menu button.menu-stacked {
+   del prototipo: nome e spiegazione in una griglia (`menu-text`, la mette
+   `ui/menu-note.ts`), la voce resta una riga con la figura e la freccia
+   centrate. Accanto al nome allargava il menu della maniglia di 120 px. Con
+   una scorciatoia la nota la sente soltanto chi ascolta (`menu-quiet`). */
+.context-menu .menu-text {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "fig nome fine"
-    "fig nota fine";
-  gap: 0;
-  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
 }
-.context-menu button.menu-stacked > .menu-icon {
-  grid-area: fig;
-  margin-right: 10px;
-}
-.context-menu button.menu-stacked > .menu-label {
-  grid-area: nome;
-}
-.context-menu button.menu-stacked > .menu-description {
-  grid-area: nota;
+.context-menu .menu-text > .menu-description {
   max-width: none;
   margin-left: 0;
-}
-.context-menu button.menu-stacked > :is(.menu-more, .menu-check) {
-  grid-area: fine;
-  align-self: center;
-  margin-left: 10px;
 }
 .context-menu .menu-description.menu-quiet {
   position: absolute;

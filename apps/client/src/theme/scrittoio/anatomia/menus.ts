@@ -35,7 +35,7 @@ export const MENUS: PartAnatomy = {
     {
       name: "menu-item",
       states: [S("rest"), S("hover"), S("focused"), S("selected"), S("disabled")],
-      hooks: ["menu-label", "menu-hint", "menu-description", "menu-quiet", "menu-stacked", "menu-swatches", "menu-swatch", "menu-check", "menu-icon", "menu-sample", "menu-sample-box"],
+      hooks: ["menu-label", "menu-hint", "menu-description", "menu-quiet", "menu-text", "menu-swatches", "menu-swatch", "menu-check", "menu-icon", "menu-sample", "menu-sample-box"],
     },
     {
       name: "slash-panel",

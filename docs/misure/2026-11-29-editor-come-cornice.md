@@ -59,8 +59,8 @@ Chromium di Playwright per i banchi, WebKitGTK 2.54 per l'app vera.
 - Menu del tasto destro e del «/» con la durata e lo sfalsamento del
   prototipo.
 - Le segnalazioni UX-015…021 e UX-102.
-- La Base incorporata `![[Opere.base]]` si comporta come il blocco
-  ```` ```base ````: il «+» crea viste e le scrive nel file.
+- La Base incorporata `![[Opere.base]]` si comporta come un blocco di
+  codice `base`: il «+» crea viste e le scrive nel file.
 - La barra di formato nel riquadro stretto nasconde i gruppi invece di
   andare a capo (il riquadro è un contenitore CSS).
 - «/Colore» con due Invio e niente selezione non lascia più uno span
@@ -143,8 +143,11 @@ gesti).
   - nel menu della maniglia la spiegazione piccola («lo stesso blocco in
     più note») stava accanto al nome e allargava il menu di circa 120 px;
     nel prototipo sta sotto il nome (`.m-i .lb` è una griglia). Ora sta
-    sotto, e due pezzi nuovi misurano l'altezza della riga e la larghezza
-    del menu;
+    sotto (`ui/menu-note.ts`: nome e spiegazione in una griglia, come
+    `.lb`), e due pezzi nuovi misurano l'altezza della riga e la larghezza
+    del menu. Il menu «⋯» del riquadro, più stretto, ora entra a destra del
+    pulsante e cresce dall'angolo in alto a sinistra come il prototipo:
+    l'eccezione della sua entrata non serve più;
   - la prima voce del «/», del menu dei livelli e del lanciatore si
     chiamava «Testo normale»; il prototipo la chiama «Testo» ovunque. Il
     nome viene dal comando `markdown.paragraph` del nucleo, cambiato lì.

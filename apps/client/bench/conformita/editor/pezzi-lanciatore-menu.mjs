@@ -352,7 +352,7 @@ export const PEZZI_LANCIATORE_MENU = [
     id: "menu.voce-con-descrizione",
     vista: "menu-blocco",
     prototipo: ".m-i:has(.lb small)",
-    app: ".context-menu button.menu-stacked",
+    app: ".context-menu button:has(> .menu-text)",
     proprieta: ["height"],
   },
   {

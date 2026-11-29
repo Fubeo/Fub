@@ -16,6 +16,7 @@ import { enter, flip, motionLevel } from "../moto";
 import { GLIDE_EASING, SUB_ENTER_MS, SUB_SHIFT, enterAtPoint, hideGlide, pressPop, showGlide } from "./menu-enter";
 import { createGroupLabel } from "../kit/group-label";
 import { createRow, markGlideHost, markLit, markPressed } from "../kit/row";
+import { placeMenuNote } from "./menu-note";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
 import { toggleKept } from "./menu-keep";
@@ -1014,17 +1015,13 @@ function renderMenu(
         trail.textContent = `${path} ›`;
         drawn.label.before(trail);
       }
-      // La spiegazione sta sotto il nome, in grigio, dove non c'è una scorciatoia (come il prototipo);
-      // con la scorciatoia la sente soltanto chi ascolta. Il perché di una voce spenta si vede sempre.
-      // Una riga con la scorciatoia, le strisce dei colori o il percorso resta su una linea sola.
-      if (drawn.note !== null && item.hint && !item.disabled) drawn.note.classList.add("menu-quiet");
-      else if (drawn.note !== null && !item.hint && !item.swatches?.length && !path) b.classList.add("menu-stacked");
+      const textEnd = placeMenuNote(drawn, { hint: Boolean(item.hint), disabled: item.disabled === true, inline: Boolean(item.swatches?.length || path) });
       if (item.choice) {
         const check = document.createElement("span");
         check.className = "menu-check";
         check.setAttribute("aria-hidden", "true");
         check.textContent = item.checked ? "✓" : "";
-        (drawn.note ?? drawn.label).after(check);
+        textEnd.after(check);
       }
       if (nested) b.setAttribute("aria-expanded", "false");
       b.addEventListener("pointerenter", (e) => hoverCascade(e, b, item));
