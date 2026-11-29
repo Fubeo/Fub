@@ -473,6 +473,9 @@
   background: var(--overlay-hover);
   color: var(--text);
 }
+/* «Aggiungi una proprietà» è un bottone secondario del dialogo: ha la velatura
+   e la misura delle azioni secondarie qui sotto (`.palette-actions button`),
+   non l'aspetto di un testo. */
 .modale .palette-props-add {
   align-self: flex-start;
 }
@@ -686,7 +689,8 @@
 .modale .palette-box > .palette-actions {
   order: 1;
 }
-.modale .palette-actions button {
+.modale .palette-actions button,
+.modale .palette-props-add {
   min-height: var(--control-h);
   padding: 0 var(--space-6);
   border: none;
@@ -698,10 +702,12 @@
   cursor: pointer;
   transition: transform var(--duration-state) var(--ease);
 }
-.modale .palette-actions button:hover {
+.modale .palette-actions button:hover,
+.modale .palette-props-add:hover {
   background: var(--overlay-active);
 }
-.modale .palette-actions button:active {
+.modale .palette-actions button:active,
+.modale .palette-props-add:active {
   transform: scale(0.98);
 }
 
