@@ -10,6 +10,13 @@ virtualizzata. Supporta tastiera, schede dei fogli, formula bar e copia TSV
 le celle visibili; raggiunti i due estremi, lasciano la griglia e proseguono
 verso gli altri controlli della shell. Nessuna battuta attraversa IPC.
 
+Inserire o eliminare righe e colonne intere (dal menu delle intestazioni o
+dalla barra) lascia la griglia dov'era, e così il loro annulla: la selezione
+diventa la riga o la colonna intera che il motore restituisce, ma la vista non
+corre all'altro capo (fino a `XFD` o all'ultima riga). Una riga intera fuori
+vista si porta in vista solo in verticale, una colonna solo in orizzontale
+(`_adoptSelection` in `apps/client/src/editors/grid/engine-commands.ts`).
+
 La **casella del nome**, a sinistra della formula, mostra la cella attiva e,
 come in Excel, ci si scrive per andare altrove: una cella (`B12`), un
 intervallo (`B2:C5`, `Foglio2!A1:C3`), un nome o una tabella, poi Invio. La

@@ -361,7 +361,15 @@ export const commandsMethods = {
       void this._loadViewport();
     }
     this._selection = this._clampedSelection(next);
-    this._ensureVisible(this._selection.focus);
+    // Righe o colonne intere (Inserisci o Elimina righe, e il loro annulla:
+    // UX-6402): la vista porta in vista la riga o la colonna, non l'altro
+    // capo della selezione, che sta all'ultima colonna o all'ultima riga.
+    const sheet = this._sheet();
+    const whole = area ?? { rowStart: active.row, rowEnd: active.row, columnStart: active.column, columnEnd: active.column };
+    this._ensureVisible(this._selection.focus, {
+      columns: !(whole.columnStart === 0 && whole.columnEnd >= sheet.columns.length - 1),
+      rows: !(whole.rowStart === 0 && whole.rowEnd >= sheet.rows.length - 1),
+    });
     if (!this._editing) this._syncFormulaBar();
     this._render();
     this._options.onSelectionChange();
