@@ -41,6 +41,7 @@ import { withPathPicker } from "./path-fields";
 import { listStep } from "./list-step";
 import { composingKey } from "../kit/ime";
 import { fuzzyScore } from "./fuzzy";
+import { proseNodes } from "./prose";
 
 /// Ciò che la palette chiede alla shell: executere gli intenti, dire qualcosa
 /// all'utente, e mettere in salvo i buffer prima di un comando che scrive. Il
@@ -976,7 +977,7 @@ function chooseSpecs(
 
       const desc = document.createElement("div");
       desc.className = "palette-desc";
-      desc.textContent = spec.description;
+      desc.replaceChildren(...proseNodes(spec.description));
       // Un comando spento resta nell'elenco col suo motivo al posto della
       // descrizione: si trova, e si sa perché adesso non va.
       if (spec.unavailable) {
@@ -1097,7 +1098,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   title.textContent = spec.title;
   const desc = document.createElement("div");
   desc.className = "palette-desc";
-  desc.textContent = spec.description;
+  desc.replaceChildren(...proseNodes(spec.description));
   const form = document.createElement("form");
   form.className = "palette-form";
   box.append(title, desc, form);
@@ -1173,7 +1174,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     if (param.description) {
       const help = document.createElement("span");
       help.className = "palette-help";
-      help.textContent = param.description;
+      help.replaceChildren(...proseNodes(param.description));
       label.appendChild(help);
     }
     form.appendChild(label);

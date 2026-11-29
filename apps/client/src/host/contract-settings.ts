@@ -44,6 +44,9 @@ export interface SettingSpec {
   description: string;
   // Sotto quale intestazione raggrupparla. Vuoto = le sciolte in fondo.
   group: string;
+  // Il titolo dentro il gruppo (UX-029): i gruppi lunghi si leggono a pezzi
+  // («Scrittura», «Cursore e righe»). Assente = la riga sta in testa, senza.
+  subgroup?: string;
   scope: SettingScope;
   kind: SettingKind;
   // Un PROGRAMMA la può scrivere? Non riguarda questa shell — di qui passa

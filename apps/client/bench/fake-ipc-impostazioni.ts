@@ -527,8 +527,9 @@ export const SETTINGS: SettingEntry[] = [
   {
     spec: {
       key: "appearance.css-snippets",
-      label: "Frammenti CSS locali",
-      description: "Frammenti attivabili, locali e limitati agli hook visivi; nessuna rete o importazione CSS.",
+      label: "Frammenti di stile",
+      description:
+        "Piccoli fogli CSS scritti da te, da accendere uno per uno. Restano su questo computer, cambiano solo le parti dell'aspetto che il tema lascia aperte e non scaricano niente dalla rete.",
       group: "Aspetto",
       scope: "machine",
       kind: { kind: "text", default: '{"version":1,"snippets":[]}' },
@@ -1065,6 +1066,50 @@ export const MAP_TILE_SETTING: readonly SettingEntry[] = TILES_PARAM === null ? 
   value: TILES_PARAM === "1" ? [MAP_TILE_SITE] : [],
   source: TILES_PARAM === "1" ? "machine" : "default",
 }];
+
+/// I titoli dentro Aspetto ed Editor, come li dice la tabella dell'host
+/// (`fub-host/src/settings/subgroups.rs`), per le chiavi che la scenografia
+/// ha. `editor.line_numbers` e `editor.column_width` sono chiavi solo del banco.
+const BENCH_SUBGROUPS: Readonly<Record<string, string>> = {
+  "appearance.theme": "Tema e colori",
+  "appearance.theme-id": "Tema e colori",
+  "appearance.contrast": "Tema e colori",
+  "appearance.accent": "Tema e colori",
+  "appearance.bars": "Spazio e movimento",
+  "appearance.css-snippets": "Tema e colori",
+  "appearance.density": "Spazio e movimento",
+  "chrome.compactness": "Spazio e movimento",
+  "appearance.zoom": "Spazio e movimento",
+  "appearance.motion": "Spazio e movimento",
+  "appearance.frame-rate": "Spazio e movimento",
+  "appearance.font": "Testo",
+  "appearance.font-ui": "Testo",
+  "appearance.font-mono": "Testo",
+  "appearance.body": "Testo",
+  "appearance.line-height": "Testo",
+  "appearance.measure": "Testo",
+  "appearance.content-look": "Documenti e diagrammi",
+  "appearance.diagram-style": "Documenti e diagrammi",
+  "editor.blocks": "Scrittura",
+  "editor.typewriter": "Cursore e righe",
+  "editor.line_numbers": "Cursore e righe",
+  "editor.column_width": "Cursore e righe",
+  "editor.toolbar": "Barre e menu",
+  "editor.properties": "Barre e menu",
+  "editor.math.source": "Formule",
+  "editor.math.dollar": "Formule",
+  "editor.math.help": "Formule",
+  "editor.grid.copy-mark": "Fogli di calcolo",
+  "editor.grid.selection-speed": "Fogli di calcolo",
+};
+
+/// Le righe della scenografia col loro sottogruppo, come le manda l'host.
+export function withSubgroups(entries: readonly SettingEntry[]): SettingEntry[] {
+  return entries.map((entry) => {
+    const subgroup = BENCH_SUBGROUPS[entry.spec.key];
+    return subgroup === undefined ? entry : { ...entry, spec: { ...entry.spec, subgroup } };
+  });
+}
 
 /// Una tessera di prova, disegnata qui: un riquadro chiaro con la griglia e
 /// il suo indirizzo, come PNG. Le tessere sono immagini del fornitore e non

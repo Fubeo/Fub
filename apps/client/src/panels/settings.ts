@@ -54,7 +54,7 @@ import { on } from "../state/store";
 import { $ } from "../ui/dom";
 import { trapFocus } from "../ui/a11y";
 import { notify } from "../ui/notify";
-import { allCommands, keybindingKey, registerComponentRow } from "../ui/commands";
+import { keybindingKey, registerComponentRow, shortcutCommands } from "../ui/commands";
 import { isPermissionKey } from "../ui/permissions";
 import { errorText } from "../host/errors";
 import { onLanguage, plural, t, type Key } from "../i18n/strings";
@@ -80,14 +80,14 @@ import {
   renderFormRow,
 } from "./settings-form";
 import { renderShortcuts } from "./settings-shortcuts";
+import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 
 /// Le righe risolte per chiave: è ciò con cui una scheda ritrova il valore di
 /// una chiave che ha composto invece di leggerla da un elenco.
 export type EntryMap = Map<string, SettingEntry>;
 
-/// Un gruppo del form: l'intestazione e le sue righe, nell'ordine in cui il
-/// canale dati le ha date (che è l'ordine in cui sono state dichiarate).
+/// Un gruppo del form: l'intestazione e le sue righe, nell'ordine dichiarato.
 export interface Group {
   title: string;
   rows: SettingEntry[];
@@ -361,7 +361,7 @@ export async function revealSetting(key: string): Promise<void> {
 /// conto di `renderForm`).
 function tabOfSetting(key: string): SettingsTab {
   if (isPermissionKey(key)) return "components";
-  if (allCommands().some((command) => keybindingKey(command.id) === key)) return "shortcuts";
+  if (shortcutCommands().some((command) => keybindingKey(command.id) === key)) return "shortcuts";
   return "settings";
 }
 
@@ -858,9 +858,9 @@ let rendersInFlight = 0;
 /// quello nuovo rilegge e confronta tutte le righe comunque.
 let rowsGeneration = 0;
 
-/// Le righe della scheda della configurazione, fra tutte le impostazioni.
+/// Le righe della configurazione; la scorciatoia di un comando, anche spento, sta nella sua scheda (UX-026).
 export function formRows(all: readonly SettingEntry[]): SettingEntry[] {
-  const shortcuts = new Set(allCommands().map((command) => keybindingKey(command.id)));
+  const shortcuts = new Set(shortcutCommands().map((command) => keybindingKey(command.id)));
   return all.filter(
     (e) => !shortcuts.has(e.spec.key) && !isPermissionKey(e.spec.key) && !MANAGED_ELSEWHERE.has(e.spec.key),
   );
@@ -1108,9 +1108,9 @@ function applyFilter(): void {
     item.hidden = !visible;
     if (visible) shown++;
   }
+  hideEmptySubgroups(bodyEl);
   for (const section of sections()) {
-    if (!section.querySelector("[data-search]")) continue;
-    section.hidden = section.querySelector("[data-search]:not([hidden])") === null;
+    if (section.querySelector("[data-search]")) section.hidden = !section.querySelector("[data-search]:not([hidden])");
   }
   if (countEl) {
     countEl.textContent = active ? plural(shown, "settings.search.count.one", "settings.search.count") : "";
