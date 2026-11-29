@@ -12,8 +12,33 @@
 // Il presidio che le tiene ferme è `ui/a11y.test.ts`, ed è la metà che la 0014
 // chiede: *una promessa senza presidio meccanico decade*, e questa decadrebbe
 // alla prima view nuova.
-import { openLifetime, type Teardown } from "./lifetime";
+import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
 import { composingKey } from "../kit/ime";
+
+/// Dove stava il fuoco prima che il puntatore premesse `control`. Chi apre un
+/// pannello da un pulsante gli rende il fuoco alla chiusura: aperto da
+/// tastiera è il pulsante stesso, ma il clic del puntatore dà il fuoco al
+/// pulsante prima che il pannello si apra, e il fuoco tornava lì invece che
+/// nel testo dove si stava scrivendo (UX-202). La funzione che torna dice a chi
+/// renderlo: chi l'aveva prima del clic se c'è ancora, se no chi l'ha adesso.
+export function focusBeforePress(control: HTMLElement, lifetime: Lifetime): () => HTMLElement | null {
+  let before: HTMLElement | null = null;
+  lifetime.listen(control, "pointerdown", () => {
+    const active = document.activeElement;
+    before = active instanceof HTMLElement && active !== document.body && active !== control ? active : null;
+  });
+  // Un tasto sul pulsante è un'apertura da tastiera: vale chi ha il fuoco.
+  lifetime.listen(control, "keydown", () => {
+    before = null;
+  });
+  return () => {
+    const pressed = before;
+    before = null;
+    if (pressed?.isConnected) return pressed;
+    const active = document.activeElement;
+    return active instanceof HTMLElement ? active : null;
+  };
+}
 
 /// Un id unico nel documento, per legare due elementi (`for`, `aria-labelledby`,
 /// `aria-controls`).
