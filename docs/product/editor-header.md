@@ -22,7 +22,8 @@ cssclasses: [wide, sans]
 
 - **Il titolo** è il nome del file; per la pagina di una cartella
   (`Viaggio/_index.md`, vedi [Esplora e cartelle](explorer-and-folders.md)) è
-  il nome della cartella. In Scrittura si scrive in riga: Invio o l'uscita dal
+  il nome della cartella. Svuotato, il campo dice «Senza titolo» in grigio,
+  come il prototipo. In Scrittura si scrive in riga: Invio o l'uscita dal
   campo rinominano il file, o la cartella, coi link, e un avviso dice il nome
   nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima e porta il
   cursore all'inizio del testo, senza scegliere un blocco (nel prototipo Esc
