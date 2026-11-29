@@ -494,14 +494,14 @@ impl SearchIndex {
             }
             QueryPredicate::Regex { pattern, fields } => {
                 if pattern.len() > MAX_REGEX_BYTES {
-                    return Err(PluginError::BadArgs("regex exceeds 256 bytes".into()));
+                    return Err(PluginError::BadArgs(Text::key(REGEX_TOO_LONG)));
                 }
                 let regex = regex::RegexBuilder::new(pattern)
                     .multi_line(true)
                     .size_limit(1 << 20)
                     .dfa_size_limit(1 << 20)
                     .build()
-                    .map_err(|err| PluginError::BadArgs(format!("invalid regex: {err}").into()))?;
+                    .map_err(|err| PluginError::BadArgs(reason(REGEX_INVALID, err)))?;
                 self.exact_regex(pattern, &regex, fields)
             }
             QueryPredicate::Scoped { scope, text } => {

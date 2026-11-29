@@ -5,6 +5,6 @@ export const EXPORT_MOTO: PartAnatomy = {
   part: "export-moto",
   layer: "cornice",
   components: [
-    { name: "export-motion", states: [S("rest"), S("selected")], hooks: ["export-slot", "export-page", "is-out", "export-section-body", "export-palette", "export-section", "is-flash"] },
+    { name: "export-motion", layers: { "markdown-rendered": "contenuto" }, states: [S("rest"), S("selected")], hooks: ["export-slot", "export-page", "is-out", "export-section-body", "export-palette", "export-section", "is-flash", "markdown-rendered"] },
   ],
 };

@@ -412,3 +412,29 @@ fn a_plain_archive_keeps_its_names_and_its_markdown() {
     let text = host.read_document(&DocId::new("cartella/nota.md")).unwrap();
     assert_eq!(text, "<aside>\nresta\n</aside>\n[x](altra%20nota.md)\n");
 }
+
+#[test]
+fn rows_past_the_note_limit_are_said_not_dropped() {
+    // Un database più grande del tetto delle note di un import: il CSV entra
+    // intero, le righe che non diventano note si dicono nel rapporto.
+    let limit = fub_importers::common::MAX_DOCS_PER_IMPORT;
+    let mut csv = String::from("Nome,Valore\n");
+    for n in 0..=limit {
+        csv.push_str(&format!("Riga {n},{n}\n"));
+    }
+    let entries = vec![(format!("{ROOT}/Grande {INVOICES}.csv"), csv.into_bytes())];
+    let source = ImportSource::from_bytes("Grande.zip", stored_zip(&entries));
+    let mut host = MemoryHost::new();
+    let report = ArchiveImport
+        .import(&source, &ImportRequest::preview(), &mut host)
+        .unwrap();
+    assert_eq!(report.documents.len(), limit);
+    assert!(report.documents[0].doc.as_str().ends_with("Grande.csv"));
+    let warning = report
+        .log
+        .iter()
+        .find(|note| note.message.contains("stay only in its CSV"))
+        .expect("the rows left out are reported");
+    // Il CSV e 9 999 righe entrano: ne restano fuori 2.
+    assert!(warning.message.contains("; 2 rows"), "{}", warning.message);
+}

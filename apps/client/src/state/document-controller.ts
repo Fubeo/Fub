@@ -146,7 +146,7 @@ import {
   noteBlocks,
   vaultHeadings,
 } from "./document-controller-ports";
-import { headlessExportPart, exportMountOf, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
+import { headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
 import { endRecentRound, registerCommands, loadLiveCommands, scrollLinks } from "./document-controller-commands";
 import { synchronize, enqueueDraw, render } from "./document-controller-draw";
 import {
@@ -358,6 +358,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         await documentSessions.flush(doc);
       },
       properties: (doc) => noteProperties(doc),
+      keepLineBreaks: printKeepsLineBreaks,
       title: pageName,
       invoke: (command, args, mode) => api.invokeCommand(command, args, mode),
       listen: (handler) => onEvent("custom", (event) => handler(event.topic, event.payload)),

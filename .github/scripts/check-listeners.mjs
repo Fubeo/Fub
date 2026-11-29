@@ -14,7 +14,11 @@
 //   dove non lo chiama nessuno: un altro `stop` locale omonimo lo fa
 //   sembrare usato;
 // - un timer conta come cancellato se il suo nome compare in un `clear…`,
-//   senza guardare se quel ramo gira.
+//   senza guardare se quel ramo gira;
+// - un `addEventListener` nudo (il globale implicito) conta solo col nome
+//   dell'evento scritto come letterale: un nome in una variabile
+//   (`addEventListener(type, f)`) è indistinguibile dalla firma di
+//   un'interfaccia.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -53,6 +57,14 @@ const ALLOWED_TIMER_FILES = new Set([
   "apps/client/src/shell-e2e-support.ts",
 ]);
 
+/// I file in cui un ascoltatore sul globale non ha bisogno di una `Lifetime`.
+const ALLOWED_GLOBAL_FILES = new Set([
+  // L'ingresso del worker dei PDF: il globale è quello del worker, e il suo
+  // ascoltatore dei messaggi vive quanto il worker, che il cliente chiude con
+  // `terminate()` (`pdf-render-client.ts`).
+  "apps/client/src/editors/media/pdf-render-worker.ts",
+]);
+
 /// `const nome = <un globale>`: la finestra, il documento e i loro figli
 /// fissi, il documento o la finestra di un nodo, una `matchMedia(…)`. Anche
 /// con gli idiomi di TypeScript dopo il valore: l'asserzione non nulla
@@ -60,12 +72,29 @@ const ALLOWED_TIMER_FILES = new Set([
 /// che prima facevano sfuggire l'alias (revisione di GUARDIE-1).
 const GLOBAL_ALIAS = new RegExp(
   String.raw`(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*` +
-    String.raw`(?:(?:window|document|globalThis)(?:\s*\.\s*(?:body|documentElement|defaultView|visualViewport))?` +
+    String.raw`(?:(?:window|document|globalThis|self)(?:\s*\.\s*(?:body|documentElement|defaultView|visualViewport))?` +
     String.raw`|[\w$.#]*\.\s*(?:ownerDocument|defaultView)(?:\s*\??\.\s*defaultView)?` +
     String.raw`|(?:window\s*\.\s*)?matchMedia\s*\([^()]*\))` +
     String.raw`(?:\s*!(?!=))?(?:\s+as\s+[\w$.<>[\]|&\s]+?)?\s*[;,\n)]`,
   "g",
 );
+
+/// `const { body } = document`, `const { visualViewport: vv } = window`: i
+/// figli fissi di un globale presi per destrutturazione. Solo questi nomi:
+/// `const { source } = document` è quasi sempre un `document` locale.
+const DESTRUCTURED_ALIAS = /(?:const|let|var)\s*\{([^{}]*)\}\s*(?::[^=;\n]+)?=\s*(?:window|document|globalThis|self)\s*[;,\n)]/g;
+const FIXED_CHILDREN = new Set(["body", "documentElement", "defaultView", "visualViewport"]);
+
+function destructuredAliases(source) {
+  const names = [];
+  for (const match of source.matchAll(DESTRUCTURED_ALIAS)) {
+    for (const item of match[1].split(",")) {
+      const binding = /^\s*([A-Za-z_$][\w$]*)\s*(?::\s*([A-Za-z_$][\w$]*))?\s*(?:=[^,]*)?$/.exec(item);
+      if (binding && FIXED_CHILDREN.has(binding[1])) names.push(binding[2] ?? binding[1]);
+    }
+  }
+  return names;
+}
 
 function quoted(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -100,12 +129,19 @@ export function violations(text, relative, ownerText = text) {
   // Un globale raggiunto per una catena di proprietà (`window.visualViewport`,
   // `document.fonts`), o il documento e la finestra di un nodo
   // (`el.ownerDocument`, `doc.defaultView`): sfuggivano (#509).
-  const deepGlobal = /(?<![.\w$])(?:window|document|globalThis)(?:\s*\??\.\s*[A-Za-z_$][\w$]*)+?\s*\??\.\s*addEventListener\b/;
+  const deepGlobal = /(?<![.\w$])(?:window|document|globalThis|self)(?:\s*\??\.\s*[A-Za-z_$][\w$]*)+?\s*\??\.\s*addEventListener\b/;
+  // I globali che si usano senza `window.` davanti: `visualViewport`,
+  // `screen.orientation`, `navigator.serviceWorker`. E l'`addEventListener`
+  // nudo, che nella pagina è quello della finestra. Sfuggivano (#509).
+  const bareGlobal = /(?<![.\w$#])(?:visualViewport|screen|navigator)(?:\s*\??\.\s*[A-Za-z_$][\w$]*)*?\s*\??\.\s*addEventListener\b/;
+  const implicitGlobal = /(?<![.\w$#])addEventListener\s*\(\s*["'`]/;
   const nodeGlobal = /\.\s*(?:ownerDocument|defaultView)(?:\s*\??\.\s*[A-Za-z_$][\w$]*)*?\s*\??\.\s*addEventListener\b/;
   const subscription = /\??\.\s*subscribe\s*\(/;
   // `requestIdleCallback` sfuggiva (#509): si cancella con `cancelIdleCallback`.
   const timer = /\b(?:window\s*\.\s*)?(?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\s*\(/;
-  const observer = /\bnew\s+(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\(/;
+  // Anche costruito dal globale (`new window.ResizeObserver(f)`), che
+  // sfuggiva (#509).
+  const observer = /\bnew\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\(/;
   const found = [];
   // Commenti e letterali svuotati (`ts-code.mjs`): un commento descrive il
   // primitivo sorvegliato e non è una violazione, ma non deve nemmeno
@@ -119,18 +155,26 @@ export function violations(text, relative, ownerText = text) {
   // attaccato al nome è un ascoltatore globale (#509). Un globale che arriva
   // da una funzione (`const mq = ensureMedia()`) resta fuori: senza un
   // parser la guardia non sa che cosa torna.
-  const aliases = [...source.matchAll(GLOBAL_ALIAS)].map((match) => match[1]);
+  const aliases = [...[...source.matchAll(GLOBAL_ALIAS)].map((match) => match[1]), ...destructuredAliases(source)];
   const aliasListener = aliases.length
     ? new RegExp(String.raw`(?<![.\w$])(?:${aliases.map(quoted).join("|")})\s*\??\.\s*(?:addEventListener|addListener)\b`)
     : null;
+  // Un gestore scritto come proprietà di un globale (`window.onresize = f`):
+  // è un ascoltatore come gli altri, e nessuno lo toglie allo smontaggio.
+  // Rimetterlo a `null` (o `undefined`) è la sua chiusura, non un ascoltatore.
+  const handlerTargets = [...GLOBAL_TARGETS.map((target) => target.replace(".", "\\s*\\.\\s*")), ...aliases.map(quoted)];
+  const handlerProperty = new RegExp(
+    String.raw`(?<![.\w$])(?:${handlerTargets.join("|")})\s*\.\s*on[a-z]+\s*=(?![=>])(?!\s*(?:null|undefined)\b)`,
+  );
   for (const { line: number, code } of logicalLines(source)) {
     if (!code) continue;
     const index = number - 1;
     const line = original[index];
 
     if (
-      globalListener.test(code) || mediaListener.test(code) || deepGlobal.test(code) || nodeGlobal.test(code) ||
-      aliasListener?.test(code)
+      !ALLOWED_GLOBAL_FILES.has(relative) &&
+      (globalListener.test(code) || mediaListener.test(code) || deepGlobal.test(code) || nodeGlobal.test(code) ||
+        bareGlobal.test(code) || implicitGlobal.test(code) || handlerProperty.test(code) || aliasListener?.test(code))
     ) {
       found.push({ line: index + 1, kind: "global listener", text: line.trim() });
       continue;
@@ -190,7 +234,8 @@ export function violations(text, relative, ownerText = text) {
     }
 
     if (observer.test(code)) {
-      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*=\s*new\s+(?:MutationObserver|ResizeObserver|IntersectionObserver)\s*\(/.exec(code);
+      // `PerformanceObserver` mancava qui, e il suo `disconnect` non contava.
+      const assignment = /(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\.#[\w$]+|\.[\w$]+)?)\s*(?::[^=;\n]+)?=\s*new\s+(?:(?:window|globalThis|self)\s*\.\s*)?(?:MutationObserver|ResizeObserver|IntersectionObserver|PerformanceObserver)\s*\(/.exec(code);
       const owned = assignment &&
         new RegExp(String.raw`\b${quoted(assignment[1])}\s*(?:\?\s*)?\.\s*disconnect\s*\(`).test(owners);
       if (!owned) {
@@ -266,6 +311,31 @@ function selfTest() {
     ["un timer che registra sulla Vita privata", 'setTimeout(() => this.#lifetime.listen(document, "x", f), 0);', 0],
     ["un timer che registra su una Vita con un altro nome", 'setTimeout(() => drag.listen(document, "x", f), 0);', 0],
     ["un'attesa del thread libero che registra su una Vita", 'requestIdleCallback(() => lifetime.listen(document, "x", f));', 0],
+    // Il terzo giro di #509: i globali senza `window.`, l'ascoltatore nudo,
+    // i gestori come proprietà, l'alias di `self` e per destrutturazione, gli
+    // osservatori costruiti dal globale.
+    ["il visualViewport senza window (sfuggiva)", 'visualViewport?.addEventListener("resize", f);', 1],
+    ["l'orientamento dello schermo (sfuggiva)", 'screen.orientation.addEventListener("change", f);', 1],
+    ["il service worker del navigatore (sfuggiva)", 'navigator.serviceWorker.addEventListener("message", f);', 1],
+    ["un addEventListener nudo (sfuggiva)", 'addEventListener("resize", f);', 1],
+    ["la firma di un'interfaccia", 'interface W { addEventListener(type: "message", l: L): void; }', 0],
+    ["il metodo di un altro oggetto", 'el.addEventListener("x", f);\nthis.#addEventListener("y", g);', 0],
+    ["un gestore come proprietà della finestra (sfuggiva)", "window.onresize = f;", 1],
+    ["un gestore come proprietà del documento (sfuggiva)", "document.onkeydown = (e) => go(e);", 1],
+    ["un gestore come proprietà di un alias (sfuggiva)", "const w = window;\nw.onresize = f;", 1],
+    ["il gestore della finestra tolto", "window.onresize = null;\ndocument.onkeydown = undefined;", 0],
+    ["un confronto col gestore", "if (window.onresize === f) go();", 0],
+    ["il gestore di un elemento", "el.onclick = f;", 0],
+    ["self in un nome locale (sfuggiva)", 'const scope = self as unknown as WorkerSelf;\nscope.addEventListener("message", f);', 1],
+    ["self con una catena (sfuggiva)", 'self.navigator.connection.addEventListener("change", f);', 1],
+    ["il body per destrutturazione (sfuggiva)", 'const { body } = document;\nbody.addEventListener("x", f);', 1],
+    ["il visualViewport rinominato (sfuggiva)", 'const { visualViewport: vv } = window;\nvv?.addEventListener("resize", f);', 1],
+    ["una destrutturazione di un document locale", 'const { source } = document;\nsource.addEventListener("x", f);', 0],
+    ["un osservatore dalla finestra (sfuggiva)", "new window.ResizeObserver(f).observe(el);", 1],
+    ["un osservatore da globalThis (sfuggiva)", "new globalThis.MutationObserver(f).observe(el);", 1],
+    ["un osservatore dalla finestra col disconnect", "const o = new window.ResizeObserver(f);\no.disconnect();", 0],
+    ["un PerformanceObserver col disconnect (falso rosso)", "const o = new PerformanceObserver(f);\no.disconnect();", 0],
+    ["un osservatore tipato col disconnect", "const o: ResizeObserver = new ResizeObserver(f);\no.disconnect();", 0],
     ["un timer che registra e poi fa altro", 'setTimeout(() => { lifetime.listen(document, "x", f); setTimeout(g, 9); }, 0);', 1],
   ];
   const failures = [];

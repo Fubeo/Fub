@@ -99,6 +99,9 @@ export interface ExportSpaceOptions {
   readonly backLabel?: string;
   readonly render: PrintRenderer;
   readonly mount?: ExportMount;
+  /// «Interruzioni di riga rigorose» spente: un a capo singolo resta
+  /// un'interruzione, come in Lettura.
+  readonly keepLineBreaks?: boolean;
   /// Gli stili dati a un diagramma solo, per la sua posizione nella nota.
   readonly diagramStyles?: ReadonlyMap<number, string>;
   /// Dove sta lo spazio: di serie `#app`, sotto la barra del titolo.
@@ -551,6 +554,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     },
     mount,
     prepare: (page) => preparePrintVectors(page, diagramMemory),
+    keepLineBreaks: options.keepLineBreaks,
     settings,
     onUpdate,
     onError,

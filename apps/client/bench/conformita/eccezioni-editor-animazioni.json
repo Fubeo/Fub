@@ -88,15 +88,5 @@
     ],
     "motivo": "Durata (140 ms), curva, discesa di 4 px, scala 0,98 e opacità sono quelle del prototipo (quei canali sono verdi). Cambia l'origine orizzontale: il prototipo fa crescere ogni pannello dal suo angolo in alto a sinistra (`.pop`, `transform-origin: top left`); il pannello dell'icona usa il popover del kit, che cresce dal centro del bordo attaccato all'icona, così sembra uscire dall'icona. La scala .98 lo fa partire 0,7 px più in là: il punto di partenza è un altro, il moto no.",
     "riferimento": "brief giro 4, sezione N; docs/misure/gesti-editor/testata-commenti-ispettore.md, riga 6; stessa scelta di anteprima.entrata e menu.tendina"
-  },
-  {
-    "pezzo": "esporta.testo.paragrafo",
-    "proprieta": "campioni.color",
-    "stati": [
-      "chiaro-1280/pieno",
-      "scuro-1280/pieno"
-    ],
-    "motivo": "Il paragrafo cambia inchiostro con la transizione del prototipo (color 0.2s, ease, sul posto, senza rifare le pagine: partenza e arrivo sono verdi), ma in Chromium la transizione dei blocchi copiati nella pagina che portano il testo da soli (p, li, pre, table) parte un fotogramma dopo quella dei loro contenitori: a 40 ms dal clic il corpo è a 33 ms di transizione, il paragrafo a 17. Col tempo fermo del banco il campione al 25 % cade a 0,07. Provato e scartato: togliere la transizione del colore ai contenitori che il prototipo non ha, e scrivere solo le variabili cambiate. La causa sta nel motore, non nei tempi; nell'app vera (WebKitGTK) non è misurata.",
-    "riferimento": "brief giro 3, sezione D; docs/misure/animazioni-editor/formule-esporta-pdf.md, riga 14"
   }
 ]

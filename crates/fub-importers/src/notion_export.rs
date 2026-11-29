@@ -190,12 +190,16 @@ impl Layout {
 
     fn plan(names: &[&str]) -> Layout {
         // Notion chiude tutto in `Export-<uuid>/`: una cartella che non dice
-        // niente a chi legge, e che si toglie solo se contiene ogni voce.
+        // niente a chi legge, e che si toglie solo se contiene ogni voce. Lo
+        // stesso vale per la cartella con un altro nome che nasce quando
+        // l'export si estrae e si ricomprime («Esportazione Notion…»): una
+        // cartella sola sopra a tutto, senza l'id di una pagina, è un
+        // involucro. La cartella di una pagina (col suo id) resta.
         let root = names
             .first()
             .and_then(|name| name.split_once('/'))
             .map(|(top, _)| top.to_string())
-            .filter(|top| is_export_root(top))
+            .filter(|top| is_export_root(top) || split_name(top, false).id.is_empty())
             .filter(|top| {
                 names.iter().all(|name| {
                     name.strip_prefix(top.as_str())
@@ -1057,6 +1061,37 @@ mod tests {
         let layout = Layout::detect(&refs).unwrap();
         assert_eq!(layout.target(&names[0]), "Pagina.md");
         assert_eq!(layout.target(&names[1]), "foto.png");
+    }
+
+    #[test]
+    fn a_wrapping_folder_with_another_name_goes_away_but_a_page_folder_stays() {
+        // L'export estratto e ricompresso: la cartella sopra a tutto ha il
+        // nome che le ha dato chi l'ha ricompresso (IMP-710).
+        let names = [
+            format!("Esportazione Notion del team/Pagina {ID_A}.md"),
+            format!("Esportazione Notion del team/Pagina {ID_A}/Figlia {ID_B}.md"),
+            "Esportazione Notion del team/foto.png".to_string(),
+        ];
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let layout = Layout::detect(&refs).unwrap();
+        assert_eq!(layout.target(&names[0]), "Pagina.md");
+        assert_eq!(layout.target(&names[1]), "Pagina/Figlia.md");
+        assert_eq!(layout.target(&names[2]), "foto.png");
+
+        // Una cartella con l'id è una pagina: tiene il suo titolo.
+        let names = [format!("Diario {ID_A}/Oggi {ID_B}.md")];
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let layout = Layout::detect(&refs).unwrap();
+        assert_eq!(layout.target(&names[0]), "Diario/Oggi.md");
+
+        // Una voce fuori dalla cartella: la cartella resta.
+        let names = [
+            format!("Cartella/Pagina {ID_A}.md"),
+            "altro.png".to_string(),
+        ];
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let layout = Layout::detect(&refs).unwrap();
+        assert_eq!(layout.target(&names[0]), "Cartella/Pagina.md");
     }
 
     #[test]

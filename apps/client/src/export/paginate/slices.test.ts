@@ -265,7 +265,7 @@ describe("le regolazioni", () => {
     expect(() => frameOf(settings({ page: { ...A4, margin: { top: 600, bottom: 600, left: 72, right: 72 } } }).layout)).toThrow(RangeError);
   });
 
-  function paginator(options: { render?: () => Promise<RenderedDocument>; initial?: PrintSettings } = {}) {
+  function paginator(options: { render?: () => Promise<RenderedDocument>; initial?: PrintSettings; keepLineBreaks?: boolean } = {}) {
     const clock = new ManualScheduler();
     const note = fakeNote(120, clock);
     const measured = vi.fn(() => note.source);
@@ -280,6 +280,7 @@ describe("le regolazioni", () => {
       scheduler: clock,
       measure: measured,
       waitMs: 10,
+      keepLineBreaks: options.keepLineBreaks,
     });
     return { p, clock, measured, updates, render, note };
   }
@@ -318,6 +319,18 @@ describe("le regolazioni", () => {
     expect(updates[updates.length - 1]!.final).toBe(true);
     p.dispose();
     expect(p.host.isConnected).toBe(false);
+  });
+
+  it("con «Interruzioni di riga rigorose» spente la pagina tiene gli a capo, come la Lettura (IMP-619)", async () => {
+    for (const keepLineBreaks of [true, false]) {
+      const { p, clock, measured } = paginator({ keepLineBreaks });
+      await p.open();
+      clock.drain();
+      const page = (measured.mock.calls as unknown as [HTMLElement][])[0]![0];
+      expect(page.classList.contains("print-page")).toBe(true);
+      expect(page.dataset["lineBreaks"]).toBe(keepLineBreaks ? "keep" : undefined);
+      p.dispose();
+    }
   });
 
   it("i margini cambiano la larghezza della colonna; una variabile che non è una variabile si rifiuta", async () => {

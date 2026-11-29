@@ -93,8 +93,10 @@ import {
 } from "./stage.mjs";
 import {
   OUTCOMES,
+  SHEET_STYLE,
   combineShots,
   needsSecondShot,
+  outcomeClass,
   stepSummary,
   unstableRecord,
   verifySummary,
@@ -323,7 +325,7 @@ async function sideBySide(report) {
                   .join("\n")
               : "";
           return `<figure class="luce-${r.light}">
-        <figcaption>${r.light === "dark" ? "scuro" : "chiaro"} · <span class="esito esito-${slug(r.outcome)}">${esc(r.outcome)}</span>${reason}</figcaption>
+        <figcaption>${r.light === "dark" ? "scuro" : "chiaro"} · <span class="${outcomeClass(r.outcome)}">${esc(r.outcome)}</span>${reason}</figcaption>
         ${image}
         ${difference ? `<img loading="lazy" class="differenza" src="differenze/${r.name}" alt="differenza">` : ""}
         ${firstShot}
@@ -349,29 +351,7 @@ async function sideBySide(report) {
 <meta charset="utf-8">
 <title>Foglio di contatto — ${esc(SET.name)}</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; background: #14171c; color: #e6e8eb;
-         font: 15px/1.5 system-ui, sans-serif; }
-  header { padding: 24px 32px; border-bottom: 1px solid #2a2f37; }
-  h1 { margin: 0 0 4px; font-size: 20px; }
-  .sommario { color: #9aa3ad; font-size: 13px; }
-  .sommario b { color: #e6e8eb; }
-  section { padding: 24px 32px; border-bottom: 1px solid #2a2f37; }
-  h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
-  h2 code { color: #9aa3ad; font-weight: 400; font-size: 13px; }
-  .coppia { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  figure { margin: 0; min-width: 0; }
-  figcaption { color: #9aa3ad; font-size: 12px; margin-bottom: 6px;
-               font-family: ui-monospace, monospace; }
-  img { width: 100%; height: auto; display: block; border: 1px solid #2a2f37; border-radius: 6px; }
-  img.differenza { margin-top: 8px; border-color: #b4453f; }
-  img.primo { margin-top: 8px; border-color: #c9a227; }
-  .esito-uguale, .esito-scritta { color: #66b98a; }
-  .esito-cambiata, .esito-senza-baseline, .esito-instabile { color: #e0776f; }
-  .esito-instabile-ma-ripresa { color: #e0b84f; }
-  .guasto { color: #e0776f; font-family: ui-monospace, monospace; font-size: 13px;
-            border: 1px dashed #b4453f; border-radius: 6px; padding: 24px; margin: 0; }
-</style>
+${SHEET_STYLE}</style>
 </head>
 <body>
 <header>
@@ -390,7 +370,6 @@ ${sections}
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const slug = (s) => String(s).replace(/\s+/g, "-");
 
 // ---------------------------------------------------------------------------
 

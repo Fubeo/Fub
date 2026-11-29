@@ -34,6 +34,41 @@ export const OUTCOMES = Object.freeze({
   recovered: "instabile ma ripresa",
 });
 
+/// La classe di un esito nel foglio di contatto (`esito-senza-baseline`): il
+/// colore che dice a colpo d'occhio quali foto guardare.
+export function outcomeClass(outcome) {
+  return `esito-${String(outcome).replace(/\s+/g, "-")}`;
+}
+
+/// Lo stile del foglio di contatto. Sta qui, accanto agli esiti e alla loro
+/// classe, perché il presidio controlli che ogni classe del foglio abbia la
+/// sua regola: il 20/11 le classi del foglio erano diventate `esito-…` e lo
+/// stile diceva ancora `.result-…`, e il foglio è uscito senza colori (audit
+/// del 20/11, P-66), senza che niente cadesse.
+export const SHEET_STYLE = `  :root { color-scheme: dark; }
+  body { margin: 0; background: #14171c; color: #e6e8eb;
+         font: 15px/1.5 system-ui, sans-serif; }
+  header { padding: 24px 32px; border-bottom: 1px solid #2a2f37; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .sommario { color: #9aa3ad; font-size: 13px; }
+  .sommario b { color: #e6e8eb; }
+  section { padding: 24px 32px; border-bottom: 1px solid #2a2f37; }
+  h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+  h2 code { color: #9aa3ad; font-weight: 400; font-size: 13px; }
+  .coppia { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  figure { margin: 0; min-width: 0; }
+  figcaption { color: #9aa3ad; font-size: 12px; margin-bottom: 6px;
+               font-family: ui-monospace, monospace; }
+  img { width: 100%; height: auto; display: block; border: 1px solid #2a2f37; border-radius: 6px; }
+  img.differenza { margin-top: 8px; border-color: #b4453f; }
+  img.primo { margin-top: 8px; border-color: #c9a227; }
+  .esito-uguale, .esito-scritta { color: #66b98a; }
+  .esito-cambiata, .esito-senza-baseline, .esito-instabile { color: #e0776f; }
+  .esito-instabile-ma-ripresa { color: #e0b84f; }
+  .guasto { color: #e0776f; font-family: ui-monospace, monospace; font-size: 13px;
+            border: 1px dashed #b4453f; border-radius: 6px; padding: 24px; margin: 0; }
+`;
+
 /// Gli esiti che fanno cadere il banco in verifica.
 const FAILING = new Set([OUTCOMES.changed, OUTCOMES.withoutBaseline, OUTCOMES.unstable]);
 

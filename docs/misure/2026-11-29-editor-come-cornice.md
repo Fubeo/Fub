@@ -208,8 +208,9 @@ gesti).
 - La foto della Base, di `live-31-pezzi` e di `schede-vive-07-ruoli` vanno
   rifatte sul runner della CI.
 - `tabella-cella-tolta` è stata verde in una corsa sola prima del test.
-- Le classi dei ruoli su ogni cella del foglio aperto: il costo non è
-  misurato.
+- Le classi dei ruoli su ogni cella del foglio aperto: misurate dopo, il
+  costo sta sotto il rumore, circa 0,1 ms per aggiornamento
+  ([Il costo dei ruoli delle celle](2026-11-29-foglio-nota-ruoli.md)).
 - L'avviso «link copiato» dei blocchi resta testo semplice.
 - `esporta.testo.paragrafo` cambia colore un fotogramma dopo in Chromium,
   causa non isolata.

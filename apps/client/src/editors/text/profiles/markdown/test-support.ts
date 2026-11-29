@@ -59,6 +59,39 @@ export function withStarvedParser<T>(create: () => T): T {
   }
 }
 
+/// Esegue `create` con il parser che, in ogni suo lavoro a tempo da 20 ms (la
+/// nascita di uno stato, una transazione), fa esattamente `steps` passi e poi
+/// si ferma, qualunque sia il carico vero: ogni lettura dell'orologio salta
+/// avanti di 20 ms / `steps`. Con `steps` diversi un test ferma l'albero in
+/// punti diversi, gli stessi a ogni corsa. Un lavoro con un tempo lungo
+/// (`ensureSyntaxTree` da 60 s) va lanciato fuori: qui farebbe 3000 × `steps`
+/// passi e basta.
+export function withParserSteps<T>(steps: number, create: () => T): T {
+  if (!Number.isInteger(steps) || steps < 1) throw new Error(`passi del parser non validi: ${steps}`);
+  // Un soffio sopra 20 / steps, e un orologio che parte da zero: con i
+  // millisecondi veri (1,7 × 10¹²) l'arrotondamento mangerebbe il soffio e
+  // regalerebbe o toglierebbe un passo.
+  const jump = 20 / steps + 1e-6;
+  let now = 0;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += jump));
+  try {
+    return create();
+  } finally {
+    clock.mockRestore();
+  }
+}
+
+/// Esegue `run` con l'orologio fermo: ogni lavoro a tempo del parser arriva
+/// in fondo a quello che gli è chiesto, anche su un PC carico.
+export function withStoppedClock<T>(run: () => T): T {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+  try {
+    return run();
+  } finally {
+    clock.mockRestore();
+  }
+}
+
 /// Esegue `run` con ogni stato nuovo nato col parser a corto di tempo: vale
 /// per gli stati che il codice crea da sé (una nota letta dal disco), che un
 /// test non può avvolgere uno per uno. Solo la nascita è affamata: chi poi

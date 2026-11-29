@@ -69,9 +69,7 @@ impl SearchIndex {
         stored: &[Field],
     ) -> Result<Option<Box<dyn Query>>, PluginError> {
         if text.text.len() > MAX_REGEX_BYTES {
-            return Err(PluginError::BadArgs(
-                "case-sensitive text exceeds 256 bytes".into(),
-            ));
+            return Err(PluginError::BadArgs(Text::key(EXACT_TOO_LONG)));
         }
         let parts: Vec<&str> = match text.mode {
             TextMode::Phrase => Some(text.text.trim())

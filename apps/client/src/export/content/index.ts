@@ -34,6 +34,7 @@ import { MM } from "../profile";
 import { applyBases, basesPending } from "./bases";
 import { applyCards, type CardPages } from "./cards";
 import { ContentChanges } from "./changes";
+import { applyListMarks } from "./lists";
 import { applyCodeNumbers } from "./code";
 import { markComments, noteElement, notesHeading, NOTE_TRIM_MM, type CommentThread, type NotesShape } from "./comments";
 import { applyFolds } from "./folds";
@@ -110,7 +111,10 @@ export class ExportContent {
     this.undo();
     this.options.pristine?.(page);
     const content = layout.content;
-    if (!content) return withDispose(build(page), () => {});
+    if (!content) {
+      applyListMarks(page, this.changes);
+      return withDispose(build(page), () => {});
+    }
     // Le identità di prima dei cambi: un blocco aggiunto non sposta le altre.
     const before = new Map<HTMLElement, string>();
     printBlocks(page).forEach((element, index) => before.set(element, blockId(element, index)));
@@ -130,6 +134,8 @@ export class ExportContent {
     const { width, frame } = frameOf(layout);
     const cards = applyCards(page, content.cards, this.cardPages, { width, height: frame.height }, changes);
     for (const target of cards.wanted) this.loadCard(target, width);
+    // I segni degli elenchi sulla resa già completa, senza le voci tolte.
+    applyListMarks(page, changes);
     applyCodeNumbers(page, content.codeNumbers, changes);
     const shape = notesShapeOf(layout);
     const threads = shape ? markComments(page, changes) : [];

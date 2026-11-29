@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type ChangeSpec, EditorState } from "@codemirror/state";
 import { markdownGrammar } from "../grammar";
-import { parsed } from "../test-support";
+import { parsed, withParserSteps, withStoppedClock } from "../test-support";
 import { blockAt, blockModel, buildBlocks, updateBlocks, type Block } from "./model";
 import corpus from "../../../../../__fixtures__/corpus-syntax.json";
 
@@ -12,17 +12,6 @@ import corpus from "../../../../../__fixtures__/corpus-syntax.json";
 
 function stateOf(doc: string): EditorState {
   return parsed(EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), blockModel] }));
-}
-
-/// `run` con `Date.now()` fermo: il tempo che CodeMirror concede all'analisi
-/// di una transazione non scade mai, qualunque sia il carico.
-function withStoppedClock<T>(run: () => T): T {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  try {
-    return run();
-  } finally {
-    vi.useRealTimers();
-  }
 }
 
 const shape = (blocks: readonly Block[]) => blocks.map((b) => `${b.kind}${b.level || ""}@${b.depth}:${b.from}-${b.to}^${b.parent}`);
@@ -158,22 +147,33 @@ describe("le modifiche", () => {
   // Su una macchina carica il parser si ferma a metà nei suoi 20 ms: il
   // modello nato da quell'albero non ha i gruppi dopo il punto dove si era
   // fermato, e quando l'albero arriva in fondo non può tenere quelli di prima.
+  //
+  // Nessun passo dipende dall'orologio vero (#451): la nascita e la prima
+  // modifica fanno un numero fisso di passi del parser, e ogni numero ferma
+  // l'albero in un punto diverso, sempre lo stesso; il completamento ha un
+  // minuto ed è controllato; la seconda modifica ha l'orologio fermo, così i
+  // 20 ms che CodeMirror le concede non scadono e l'albero arriva in fondo.
   it("un modello letto da un albero a metà si rifà quando l'albero arriva in fondo", () => {
     const long = Array.from({ length: 80 }, (_, i) => base.replace("Titolo", `Titolo ${i}`)).join("\n\n");
-    const start = EditorState.create({ doc: long, extensions: [markdown({ base: markdownGrammar }), blockModel] });
-    expect(syntaxTree(start).length).toBeLessThan(start.doc.length);
-    let model = buildBlocks(start);
-    const first = start.update({ changes: { from: 3, insert: "a" } });
-    model = updateBlocks(model, first);
-    ensureSyntaxTree(first.state, first.state.doc.length, 5000);
-    // Lo stato nuovo rianalizza la nota nei 20 ms che CodeMirror concede a
-    // ogni transazione, misurati con `Date.now()`: con la macchina carica non
-    // bastano, l'albero resta a metà e la prova guarderebbe un altro caso
-    // (#451). Con l'orologio fermo l'analisi arriva sempre in fondo.
-    const second = withStoppedClock(() => first.state.update({ changes: { from: 4, insert: "b" } }));
-    expect(syntaxTree(second.state).length).toBe(second.state.doc.length);
-    model = updateBlocks(model, second);
-    expect(shape(model.blocks)).toEqual(shape(buildBlocks(second.state).blocks));
+    const halves = new Set<string>();
+    for (const steps of [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377]) {
+      const start = withParserSteps(steps, () =>
+        EditorState.create({ doc: long, extensions: [markdown({ base: markdownGrammar }), blockModel] }),
+      );
+      expect(syntaxTree(start).length, `${steps} passi`).toBeLessThan(start.doc.length);
+      let model = buildBlocks(start);
+      const first = withParserSteps(steps, () => start.update({ changes: { from: 3, insert: "a" } }));
+      expect(syntaxTree(first.state).length, `${steps} passi`).toBeLessThan(first.state.doc.length);
+      halves.add(`${syntaxTree(start).length}/${syntaxTree(first.state).length}`);
+      model = updateBlocks(model, first);
+      expect(ensureSyntaxTree(first.state, first.state.doc.length, 60_000), `${steps} passi`).not.toBeNull();
+      const second = withStoppedClock(() => first.state.update({ changes: { from: 4, insert: "b" } }));
+      expect(syntaxTree(second.state).length, `${steps} passi`).toBe(second.state.doc.length);
+      model = updateBlocks(model, second);
+      expect(shape(model.blocks), `${steps} passi`).toEqual(shape(buildBlocks(second.state).blocks));
+    }
+    // I passi diversi fermano davvero l'albero in punti diversi.
+    expect(halves.size).toBeGreaterThan(5);
   });
 
   // Il modello cerca il punto da rifare e i gruppi che tornano uguali per

@@ -63,7 +63,10 @@ Notion (32 cifre esadecimali) in fondo. Diventa un vault ordinato, in
 Markdown nativo:
 
 - l'id si toglie dai nomi di file e cartelle, e la cartella `Export-…` che
-  Notion mette sopra a tutto sparisce. Due pagine nella stessa cartella con lo
+  Notion mette sopra a tutto sparisce. Sparisce anche una cartella con un
+  altro nome che contiene tutto, come quella che nasce quando l'export si
+  estrae e si ricomprime; la cartella di una pagina, col suo id, resta col
+  titolo della pagina. Due pagine nella stessa cartella con lo
   stesso titolo diventano `Titolo` e `Titolo 2`. I link fra le pagine, alle
   immagini e al database seguono il nome nuovo;
 - un database arriva da Notion due volte, il `.csv` e la cartella con una
@@ -85,7 +88,9 @@ Markdown nativo:
 Il rapporto dice quanti nomi hanno perso l'id, quante righe di ogni database
 si sono unite a una pagina e quante vengono dal solo CSV, e quali colonne
 sono diventate numeri, date o vero/falso. Un CSV che non si legge resta un
-file, e il rapporto dice perché le sue righe non sono diventate note.
+file, e il rapporto dice perché le sue righe non sono diventate note. Se un
+database supera il tetto di 10 000 note di un import, il CSV entra lo stesso
+intero e l'avviso dice quante righe restano solo nel CSV.
 
 Un archivio diviso in parti si importa una parte alla volta: un database il
 cui `.csv` e le cui pagine cadono in parti diverse non si unisce, e i link a

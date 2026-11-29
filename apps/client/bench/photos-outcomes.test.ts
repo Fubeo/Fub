@@ -5,15 +5,20 @@ import { describe, expect, it } from "vitest";
 
 import {
   OUTCOMES,
+  SHEET_STYLE,
   combineShots,
   failures,
   needsSecondShot,
+  outcomeClass,
   stepSummary,
   unstableRecord,
   verifySummary,
   type Outcome,
   type PhotoRow,
 } from "./photos-outcomes.mjs";
+// Il fotografo apre un browser e non gira qui; il suo testo sì, per vedere
+// quali classi mette nel foglio.
+import photosSource from "./photos.mjs?raw";
 
 const row = (outcome: Outcome, extra: Partial<PhotoRow> = {}): PhotoRow => ({
   scene: { id: "mini-barra-colore" },
@@ -119,5 +124,53 @@ describe("il riepilogo", () => {
     expect(text).toContain("✗ `mini-barra-colore-dark.png`: instabile · page.waitForSelector");
     expect(text).toContain("⚠ `mini-barra-colore-dark.png`: instabile ma ripresa · al primo scatto 4304 pixel");
     expect(text).not.toContain("kit-dark.png");
+  });
+});
+
+/// Le classi a cui `SHEET_STYLE` dà una regola, ciascuna con le dichiarazioni
+/// della regola. Lo stile è piatto (niente `@media`), e basta leggere i blocchi.
+function styledClasses(style: string): Map<string, string> {
+  const classes = new Map<string, string>();
+  for (const [, selectors, body] of style.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    for (const selector of selectors.split(",")) {
+      for (const [, name] of selector.matchAll(/\.([\w-]+)/g)) {
+        classes.set(name, `${classes.get(name) ?? ""}${body}`);
+      }
+    }
+  }
+  return classes;
+}
+
+describe("il foglio di contatto ha i suoi colori", () => {
+  // Il 20/11 le classi del foglio erano diventate `esito-…` e lo stile diceva
+  // ancora `.result-…`: il foglio è uscito senza colori (P-66).
+  const styled = styledClasses(SHEET_STYLE);
+
+  it("ogni esito ha la sua classe e un colore", () => {
+    for (const outcome of Object.values(OUTCOMES)) {
+      const name = outcomeClass(outcome);
+      expect(styled.get(name), `la regola di .${name}`).toMatch(/(?:^|[\s;])color\s*:/);
+    }
+  });
+
+  it("le classi degli esiti sono diverse fra loro", () => {
+    const names = Object.values(OUTCOMES).map(outcomeClass);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("il fotografo usa la classe e lo stile di qui", () => {
+    expect(photosSource).toContain("outcomeClass(r.outcome)");
+    expect(photosSource).toContain("${SHEET_STYLE}");
+    expect(photosSource).not.toMatch(/<style>(?!\s*\$\{SHEET_STYLE\})/);
+  });
+
+  it("ogni classe fissa del foglio ha una regola", () => {
+    const fixed = [...photosSource.matchAll(/class="([^"]*)"/g)]
+      .flatMap(([, list]) => list.split(/\s+/))
+      // Le classi composte (`luce-${…}`, `${outcomeClass(…)}`) le controllano
+      // i casi qui sopra o non hanno stile.
+      .filter((name) => name !== "" && !name.includes("$"));
+    expect(fixed.length).toBeGreaterThan(3);
+    for (const name of fixed) expect(styled.has(name), `una regola per .${name}`).toBe(true);
   });
 });

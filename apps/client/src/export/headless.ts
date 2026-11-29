@@ -74,6 +74,9 @@ export interface HeadlessDeps {
   /// Salva la nota, se ha modifiche: il core la rende dal disco.
   readonly save: (doc: string) => Promise<void>;
   readonly properties?: (doc: string) => Promise<readonly { readonly key: string; readonly value: unknown }[]>;
+  /// Se un a capo singolo resta un'interruzione («Interruzioni di riga
+  /// rigorose» spente), letto a ogni richiesta come allo spazio.
+  readonly keepLineBreaks?: () => Promise<boolean>;
   readonly title: (doc: string) => string;
   readonly invoke: (command: string, args: Record<string, unknown>, mode: InvokeMode) => Promise<CommandOutcome>;
   /// Si iscrive agli eventi `custom` del core; torna lo smontaggio.

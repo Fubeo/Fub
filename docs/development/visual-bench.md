@@ -36,6 +36,13 @@ va aperta una issue. Il primo scatto sta in `.output/instabili/`, fuori da
 secondo scatto è diverso, la foto resta «cambiata». `--only=<id>,…` fotografa
 soltanto le scene chieste.
 
+Nel foglio di contatto ogni esito ha il suo colore: verde «uguale» e
+«scritta», rosso «cambiata», «senza baseline» e «instabile», giallo
+«instabile ma ripresa». Lo stile del foglio e la classe di ogni esito stanno in
+[`bench/photos-outcomes.mjs`](../../apps/client/bench/photos-outcomes.mjs), e
+`photos-outcomes.test.ts` controlla che ogni classe del foglio abbia la sua
+regola: un nome cambiato da una parte sola lascia il foglio senza colori.
+
 Un confronto locale fuori da questo ambiente può superare il limite per
 rasterizzazione di testo o canvas pur senza una regressione applicativa. Va
 esaminato il diff; non va promosso a baseline. Un cambiamento intenzionale

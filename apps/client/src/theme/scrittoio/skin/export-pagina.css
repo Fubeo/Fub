@@ -95,6 +95,34 @@
   text-decoration-thickness: 0.05em;
 }
 
+/* Il segno delle voci (il prototipo `.pli > i`): un elemento vero, che la
+   sonda del PDF legge, al posto di quello del browser (`content/lists.ts`).
+   Il pallino nell'accento, 0,3em dal bordo, 0,2em + 0,62em prima del testo;
+   il numero nel testo secondario, come `::marker` in Lettura. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered ul:has(> li[data-print-mark]) {
+  padding-left: 1.46em;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark] {
+  position: relative;
+  list-style: none;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="punto"] > svg.print-mark {
+  position: absolute;
+  top: calc((var(--leading-relaxed) * 1em - 0.34em) / 2);
+  left: -1.16em;
+  width: 0.34em;
+  height: 0.34em;
+  fill: var(--print-accent);
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="numero"] > .print-mark {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.4em);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* La tabella: larga quanto la colonna, coi fili che si toccano, nel
    carattere dei titoli. I fili restano quelli della tabella a linee, a righe
    alterne o a griglia (`export.css`, T74). */

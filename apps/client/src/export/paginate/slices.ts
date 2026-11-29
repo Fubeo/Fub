@@ -503,6 +503,10 @@ export interface PrintPaginatorOptions {
   /// colonna (`export/vectors.ts`: i diagrammi con un errore, ciò che non ci
   /// sta in larghezza).
   readonly prepare?: (page: HTMLElement) => void;
+  /// «Interruzioni di riga rigorose» spente: un a capo singolo resta
+  /// un'interruzione, come in Lettura. Va sulla pagina di stampa, e le copie
+  /// nei fogli lo portano con sé.
+  readonly keepLineBreaks?: boolean;
 }
 
 /// L'impaginatore di una nota per l'esportazione: chiede la resa per la
@@ -630,6 +634,7 @@ export class PrintPaginator {
       return;
     }
     this.surface = surface;
+    if (this.options.keepLineBreaks) surface.page.dataset["lineBreaks"] = "keep";
     await surface.settled;
     if (generation !== this.generation || this.disposed) return;
     this.relayout();

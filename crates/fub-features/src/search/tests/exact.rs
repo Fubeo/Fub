@@ -472,3 +472,45 @@ fn exact_case_timing_on_ten_thousand_notes() {
         println!("2048 note, «{q}»: scansione intera {before:?} ({found}); candidati {after:?}");
     }
 }
+
+/// Un testo lungo scritto nella barra (IMP-415, mille caratteri senza spazi)
+/// si cerca come testo, in ogni forma che la barra manda: nessun automa da
+/// compilare, quindi nessun «RegexQueryError». Dove la domanda diventa davvero
+/// un'espressione regolare (maiuscole esatte, `/regex/`) il rifiuto è una
+/// chiave del catalogo, che la UI dice nella sua lingua, mai una frase inglese.
+#[test]
+fn a_long_query_is_text_and_its_refusals_are_keys() {
+    use fub_abi::query::TextMode;
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ =
+        idx.on_documents_indexed(&[doc("a.md", "abcdefghijklmnopqrstuvwxyz0123456789 e altro")]);
+    let long = "abcdefghijklmnopqrstuvwxyz0123456789".repeat(30);
+    let typing = || TextQuery::terms(&long).while_typing();
+    for (what, matching) in [
+        ("termini", text(&long)),
+        ("mentre si scrive", partial_text(&long)),
+        (
+            "nel nome",
+            clause(vec![lit(QueryPredicate::Text(TextQuery {
+                fields: vec![TextField::Name],
+                ..typing()
+            }))]),
+        ),
+        (
+            "frase",
+            clause(vec![lit(QueryPredicate::Text(TextQuery {
+                mode: TextMode::Phrase,
+                ..typing()
+            }))]),
+        ),
+    ] {
+        match outcome(&idx, matching) {
+            Ok(IndexResult::Documents(hits)) => assert!(hits.items.is_empty(), "{what}"),
+            other => panic!("{what}: attesa una pagina vuota, trovato {other:?}"),
+        }
+    }
+    assert!(refused_with(&idx, exact(&long)).contains(EXACT_TOO_LONG));
+    assert!(refused_with(&idx, regex(&long, vec![])).contains(REGEX_TOO_LONG));
+    assert!(refused_with(&idx, regex("(rust", vec![])).contains(REGEX_INVALID));
+}

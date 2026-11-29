@@ -46,6 +46,27 @@ fn a_backslash_id_never_composes_a_path() {
     assert!(vault.path_for(&DocId::new("note/a.md")).is_ok());
 }
 
+/// Un documento che non c'è si dice col suo id, mai col percorso del disco:
+/// l'errore arriva a una notifica o alla risposta a un agente.
+#[test]
+fn a_missing_document_is_named_by_its_id_not_by_the_disk() {
+    let root = test_root();
+    let vault = Vault::on(&root, Arc::new(crate::storage::MemStorage::new())).expect("vault");
+    let id = DocId::new("Newsletter/Manca.md");
+    for error in [
+        vault.read(&id).unwrap_err(),
+        vault.read_bytes(&id).unwrap_err(),
+        vault.fingerprint(&id).unwrap_err(),
+    ] {
+        assert!(
+            matches!(&error, KernelError::NotFound(said) if said == id.as_str()),
+            "{error:?}"
+        );
+        let shown = fub_abi::PluginError::from(error).to_string();
+        assert!(!shown.contains(root.as_str()), "{shown}");
+    }
+}
+
 #[test]
 fn a_missing_gitignore_is_an_empty_policy() {
     let root = test_root();

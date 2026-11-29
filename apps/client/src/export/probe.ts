@@ -360,9 +360,12 @@ class Probe {
       run = null;
     };
     let offset = 0;
-    for (const char of data) {
+    for (const source of data) {
       const start = offset;
-      offset += char.length;
+      offset += source.length;
+      // L'a capo morbido della resa (e un tab) è uno spazio dove il browser
+      // lo mostra così: nel testo del PDF le parole restano separate.
+      const char = source === "\n" || source === "\t" ? " " : source;
       if (CONTROL.test(char)) continue;
       this.range.setStart(node, start);
       this.range.setEnd(node, offset);

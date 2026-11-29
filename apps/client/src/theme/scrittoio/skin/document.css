@@ -250,8 +250,9 @@
 .markdown-rendered ::selection {
   background: var(--doc-selection);
 }
-/* «Interruzioni di riga rigorose» spente: un a capo singolo resta un a capo. */
-.pane-editor[data-line-breaks="keep"] .markdown-rendered p {
+/* «Interruzioni di riga rigorose» spente: un a capo singolo resta un a capo,
+   in Lettura e nelle pagine del PDF (la pagina di stampa porta l'attributo). */
+:is(.pane-editor, .print-page)[data-line-breaks="keep"] .markdown-rendered p {
   white-space: pre-line;
 }
 .markdown-rendered strong,
