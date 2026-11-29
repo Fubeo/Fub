@@ -162,6 +162,10 @@ for (const blocks of [false, true]) {
       await settle();
       await settle();
       expect(document.activeElement?.closest(".tb-frame")).not.toBeNull();
+      // La scelta di «Colonna 1» non resta nella sorgente nascosta: la bolla
+      // del testo non compare sopra la griglia.
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.state.selection.main.head).toBe(at);
     });
   });
 }
