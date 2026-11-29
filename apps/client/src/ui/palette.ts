@@ -30,7 +30,7 @@ import { stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
-import { allCommands, displayBinding, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
+import { allCommands, displayBinding, hasCommandForm, loadKeyOverrides, openCommandForm, paletteCommands, type CommandEntry } from "./commands";
 import { enterSurface, exitSurface } from "./motion";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
@@ -488,7 +488,7 @@ export async function openCommandPalette(host: PaletteHost) {
   const first = await Promise.race([loaded, waited]);
   window.clearTimeout(waitTimer);
   if (generation !== paletteGeneration) return;
-  const entries = (): CommandEntry[] => [...allCommands(), ...viewEntries(host)];
+  const entries = (): CommandEntry[] => [...paletteCommands(), ...viewEntries(host)];
   const refresh = chooseSpecs(orderCommands(entries(), paletteHistory), openOverlay(), host);
   // `openOverlay` chiude la palette di prima, e chiudere fa avanzare la
   // generazione: quella che vale adesso è quella di questa palette aperta.
