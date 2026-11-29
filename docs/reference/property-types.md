@@ -45,20 +45,38 @@ Un registro senza opzioni né bersagli non scrive i campi `options` e
 
 ## I tipi
 
-| Tipo | Il valore nel frontmatter | Che cosa diventa |
-|---|---|---|
-| `text` | un testo | testo |
-| `list` | una lista, o un testo solo | lista |
-| `number` | un numero, o un testo che è un numero | numero |
-| `checkbox` | `true`/`false`, anche scritti come testo | vero o falso |
-| `date` | una data ISO, o nel formato che il vault dichiara | data senza ora |
-| `date_time` | una data con l'ora | data con l'ora |
-| `tags` | una lista di testi, o un testo solo | lista di tag |
-| `select` | un testo | il testo dell'opzione |
-| `status` | un testo | il testo dell'opzione, col suo gruppo |
-| `url` | un testo | testo, così com'è scritto |
-| `relation` | una lista di `[[link]]`, o un link solo | lista di link a note |
-| `people` | una lista di `[[link]]` alle note delle persone, o un link solo | lista di link a note, come `relation` |
+| Tipo | Nome (it · en) | Il valore nel frontmatter | Che cosa diventa |
+|---|---|---|---|
+| `text` | Testo · Text | un testo | testo |
+| `number` | Numero · Number | un numero, o un testo che è un numero | numero |
+| `select` | Selezione · Select | un testo | il testo dell'opzione |
+| `status` | Stato · Status | un testo | il testo dell'opzione, col suo gruppo |
+| `checkbox` | Casella · Checkbox | `true`/`false`, anche scritti come testo | vero o falso |
+| `date` | Data · Date | una data ISO, o nel formato che il vault dichiara | data senza ora |
+| `date_time` | Data e ora · Date and time | una data con l'ora | data con l'ora |
+| `list` | Elenco · List | una lista, o un testo solo | lista |
+| `tags` | Etichette · Tags | una lista di testi, o un testo solo | lista di tag |
+| `people` | Persone · People | una lista di `[[link]]` alle note delle persone, o un link solo | lista di link a note, come `relation` |
+| `relation` | Relazione · Relation | una lista di `[[link]]`, o un link solo | lista di link a note |
+| `url` | URL · URL | un testo | testo, così com'è scritto |
+
+### I nomi dei tipi
+
+Nel file e nel registro sta l'id (`select`, `date_time`); chi usa Fub vede
+soltanto il nome, e un tipo ha **un nome solo** in tutta l'interfaccia: il
+dialogo «Dichiara tipo proprietà» (un elenco di tipi, non un campo da
+scrivere), l'esito del comando, l'avviso di un tipo in conflitto, il pannello
+Proprietà, il menu Tipo della testata e il menu Tipo della colonna di una
+Base. I nomi italiani sono quelli del prototipo approvato della cornice; i menu
+li offrono nell'ordine della tabella.
+
+La tavola è una sola, in `crates/fub-features/src/property_kinds.rs`
+(`kind_name`). Il core la mette nei suoi cataloghi con le chiavi
+`property.kind.<id>`; la shell la riceve generata in
+`apps/client/src/i18n/catalog-{it,en}-tipi.ts`, con le stesse chiavi
+(`UPDATE_MIRROR=1 cargo test -p fub-features --test ts_property_kinds`). Un
+nome si cambia nella tavola e si rigenera; `property_kind_names.rs` e
+`apps/client/src/i18n/property-kinds.test.ts` controllano ogni posto.
 
 Un valore che non ha la forma del suo tipo resta com'è nel file e si mostra
 come sorgente: niente si converte. Un valore YAML che non è un testo (`3`,

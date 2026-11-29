@@ -352,7 +352,7 @@ export function columnMenu(model: ColumnMenuModel, actions: ColumnMenuActions): 
       { id: "base.column.rename", label: t("base.column.rename"), icon: "pen", separator: true, ...off(notes, noteReason), run: () => actions.rename(column) },
       {
         id: "base.column.type", label: t("base.column.type"), icon: "properties", ...off(notes, noteReason),
-        items: PROPERTY_TYPES.map((type) => ({ id: `base.column.type.${type}`, label: t(`base.type.${type}`), enabled: true, run: () => actions.setType(column, type) })),
+        items: PROPERTY_TYPES.map((type) => ({ id: `base.column.type.${type}`, label: t(`property.kind.${type}`), enabled: true, run: () => actions.setType(column, type) })),
       },
     );
   }
