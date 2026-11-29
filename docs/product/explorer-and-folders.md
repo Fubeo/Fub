@@ -169,12 +169,29 @@ path è già occupato da una cartella o da un file, l'esito è un conflitto e il
 disco resta invariato. La prova a vuoto esegue lo stesso controllo senza
 scrivere. La creazione non è annullabile dal registro dei comandi.
 
+## La cartella scelta
+
+Un clic su una cartella (o Invio, o Spazio, sulla sua voce) la sceglie: la
+riga prende il segno a sinistra, e un file nuovo che non dice dove nascere ci
+nasce: la nota e ogni file del menu «Nuovo» del «+», Ctrl+N e il campo di
+«Nuova cartella» della palette, che compare sotto la sua riga. Con una pagina
+la cartella si apre anche, e resta scelta. La scelta cade quando si apre una
+nota che non è la sua pagina (dall'albero, dal selettore rapido, da un link),
+con un clic nel vuoto dell'albero, quando la cartella non si vede più (chiusa
+dentro un'altra, rinominata, cestinata) e al cambio di vault: un file non nasce
+in un posto che non si vede segnato. La regola è `newEntryPlace` e
+`newNotePlace` in `apps/client/src/state/new-place.ts`; la scelta è
+`apps/client/src/panels/explorer-chosen.ts`.
+
 ## La pagina della cartella
 
 La pagina di una cartella `X` è la nota `X/_index.<ext>`
 ([0229](../decisions/0229-pagina-della-cartella.md)). Cliccare la cartella la
 apre, e la lista dei figli non la mostra. Il suo nome è quello della cartella in
-schede, ricerca, grafo e wikilink: `[[Viaggio]]` porta a `Viaggio/_index.md`, e
+schede, percorso sopra la pagina, titolo della finestra, segnalibri, selettore
+rapido, ricerca, grafo e wikilink, mai «_index»: il percorso finisce sulla
+cartella, e due schede di cartelle omonime dicono la cartella che le contiene.
+`[[Viaggio]]` porta a `Viaggio/_index.md`, e
 quando la cartella cambia nome i link seguono. Alla radice del vault
 `_index.md` è una nota normale. `X/X.md` e `X/index.md` sono note come le
 altre, e Fub non rinomina niente da solo. L'opzione del vault

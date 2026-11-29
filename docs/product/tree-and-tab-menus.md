@@ -34,12 +34,20 @@ dell'app trova le sue voci come «Nuovo › Cartella», ma non «Nuovo › Nota�
 
 Dal menu di una cartella ogni file, la nota da un modello compresa, nasce in
 quella cartella: «Nota da un modello…» apre allora il modulo di
-`note.from_template` con la cartella già scritta. Dal «+», dal titolo e dal menu File la nota nasce dove la fa
-nascere Ctrl+N (di serie accanto alla nota aperta: `files.new-note-folder`
-vale `./`),
-la cartella e gli altri file nella radice di ciò che si vede (lo spazio
-attivo, o il vault) e la nota da un modello nella radice del vault, dal
-comando «Nuova nota da un modello» della cornice. «Cartella»
+`note.from_template` con la cartella già scritta. Dal «+», dal titolo e dal
+menu File ogni file nasce dove nasce un file nuovo, con una regola sola per
+ogni porta, Ctrl+N e «Nuova cartella» della palette compresi
+(`apps/client/src/state/new-place.ts`):
+
+1. la cartella scelta nell'albero: l'ultima cliccata, segnata a sinistra
+   della riga ([la cartella scelta](explorer-and-folders.md#la-cartella-scelta));
+2. per una nota, la cartella delle nuove note (di serie accanto alla nota
+   aperta: `files.new-note-folder` vale `./`);
+3. la radice di ciò che si vede: lo spazio attivo, o il vault. Senza una
+   cartella scelta la nota da un modello parte dal comando «Nuova nota da un
+   modello» della cornice, nella radice del vault.
+
+«Cartella»
 mostra l'albero, se il pannello era chiuso o su Cerca, e ci apre il campo del
 nome.
 
