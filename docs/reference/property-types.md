@@ -1,7 +1,8 @@
 # I tipi delle proprietà
 
 > **Ambito:** il registro `properties.types` del vault, i tipi che dichiara,
-> le opzioni di Selezione e Stato, il bersaglio delle Relazioni, la relazione
+> le opzioni di Selezione e Stato, il bersaglio delle Relazioni, il tipo
+> Persone, la relazione
 > inversa, il riepilogo di una Relazione nelle Basi e i comandi che scrivono
 > il registro.
 > **Fonti autorevoli:** `crates/fub-abi/src/model/property.rs`,
@@ -57,6 +58,7 @@ Un registro senza opzioni né bersagli non scrive i campi `options` e
 | `status` | un testo | il testo dell'opzione, col suo gruppo |
 | `url` | un testo | testo, così com'è scritto |
 | `relation` | una lista di `[[link]]`, o un link solo | lista di link a note |
+| `people` | una lista di `[[link]]` alle note delle persone, o un link solo | lista di link a note, come `relation` |
 
 Un valore che non ha la forma del suo tipo resta com'è nel file e si mostra
 come sorgente: niente si converte. Un valore YAML che non è un testo (`3`,
@@ -178,6 +180,28 @@ scritto da solo come testo (`tipo: "[[Tipi/Libro]]"`) si mostra come una
 Relazione anche senza tipo nel registro. In sola lettura il nome apre la
 nota e niente si scrive.
 
+### Persone
+
+Il tipo `people` (Persone) è una Relazione con le persone del vault: il
+valore si scrive e si legge come quello di una Relazione,
+`persone: ["[[Persone/Anna Bianchi]]", "[[Persone/Luca Ferri]]"]`, e un link
+solo è una lista di uno. Un numero o un sì/no non virgolettati non sono una
+persona: la riga resta testo, segnata. Non ha bersaglio nel registro: le
+persone sono le note della cartella delle persone (`files.people-folder`, di
+norma `Persone`), la stessa sorgente della menzione `@` nel testo, e la
+scelta segue un cambio di quella cartella. `property.target.set` su una
+chiave Persone si rifiuta (`bad_args`).
+
+Nella testata ogni persona è una pastiglia con le iniziali e il nome.
+Il riquadro cerca fra le persone («Cerca una persona…»), mette o toglie con
+un clic, Invio o Spazio (più persone insieme), e scrive il link per percorso
+senza estensione (`[[Persone/Anna Bianchi]]`). Un nome che la ricerca non
+trova crea la nota nella cartella delle persone, come `@`; senza cartella
+diventa solo un link. Nel menu «Tipo» della proprietà e della colonna di una
+Base, Persone sta subito prima della Relazione. Rinominare una persona
+riscrive i suoi link nella proprietà come per ogni Relazione (sotto), e
+«Collegata da» della persona mostra le note che la nominano.
+
 Rinominare o spostare una nota legata (`note.rename`, `folder.rename` per
 le voci di una cartella, e `vault.archive` che la sposta nell'archivio)
 riscrive anche i link delle proprietà che la
@@ -206,7 +230,7 @@ di proprietà rimasti al percorso vecchio e li riscrive allo stesso modo
 
 La relazione inversa di una nota sono le note che la legano con una
 Relazione (`fub_features::properties::linked_from`), e non scrive niente in
-nessuna nota. Contano solo le chiavi dichiarate `relation`; un link rotto
+nessuna nota. Contano solo le chiavi dichiarate `relation` o `people`; un link rotto
 non lega; una nota che lega sé stessa compare fra chi la lega.
 
 ### I link nelle proprietà, all'indice
@@ -298,8 +322,10 @@ legge: Fub usa le chiavi convenzionali e **non lo riscrive mai**. I comandi
 che scrivono nel registro (`property.type.set`, `property.key.rename`,
 `property.option.set`, `property.target.set`, `property.types.restore`) si
 rifiutano e lo lasciano com'è. Un Fub più vecchio che trova `options`,
-`targets` o il tipo `relation` nel registro fa lo stesso: per lui il campo o
-il tipo è sconosciuto.
+`targets` o i tipi `relation` o `people` nel registro fa lo stesso: per lui
+il campo o il tipo è sconosciuto. Non si perde niente: i valori restano nel
+frontmatter, il testo del registro resta in `.fub/settings.json` così
+com'è, e il Fub nuovo lo rilegge intero.
 
 ## I comandi
 

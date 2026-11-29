@@ -997,6 +997,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.type.select": "Select",
 "base.type.status": "Status",
 "base.type.url": "Web address",
+"base.type.people": "People",
 "base.type.relation": "Relation",
 "base.type.failed": "The type did not change: {reason}",
 "base.rename.title": "Rename “{name}”",

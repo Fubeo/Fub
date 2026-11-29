@@ -6,8 +6,9 @@
 //! parte, con la loro chiave, e la foglia
 //! [`PROPERTY_LINK_PREDICATE_NS`](fub_abi::query::PROPERTY_LINK_PREDICATE_NS)
 //! di `query_index` ne è la via inversa. «Collegata da» è quella domanda,
-//! una per ogni chiave che il registro dichiara Relazione: costa i link che
-//! arrivano alla nota, non il vault. Niente si scrive nelle altre note.
+//! una per ogni chiave che il registro dichiara Relazione o Persone: costa i
+//! link che arrivano alla nota, non il vault. Niente si scrive nelle altre
+//! note.
 
 use fub_abi::query::PropertyLinkPredicate;
 
@@ -23,8 +24,9 @@ pub struct LinkedFrom {
 /// Le note che legano `doc` con una Relazione, in ordine di documento e di
 /// chiave.
 ///
-/// Conta solo una chiave che il registro dichiara Relazione: lo stesso link
-/// in una proprietà Testo non è una relazione. Un link rotto non lega niente;
+/// Conta solo una chiave che il registro dichiara Relazione o Persone (una
+/// Relazione con le persone del vault): lo stesso link in una proprietà
+/// Testo non è una relazione. Un link rotto non lega niente;
 /// una nota che lega sé stessa compare, perché è un fatto della nota. Una nota
 /// che lega `doc` due volte con la stessa chiave compare una volta. Il
 /// bersaglio non conta: restringe la scelta nell'editor, non il valore.
@@ -138,6 +140,30 @@ mod tests {
             .map(|id| host.read_document(&DocId::new(*id)).unwrap())
             .collect();
         assert_eq!(before, after);
+    }
+
+    /// Una chiave Persone lega come una Relazione: la persona vede chi la
+    /// nomina, col link scritto per percorso o per nome.
+    #[test]
+    fn a_people_key_links_back_like_a_relation() {
+        let host = host(
+            r#"{"version":1,"types":{"persone":"people"}}"#,
+            &[
+                ("Persone/Anna Bianchi.md", "Testi.\n"),
+                (
+                    "Progetti/Mostra.md",
+                    "---\npersone: [\"[[Persone/Anna Bianchi]]\"]\n---\n",
+                ),
+                ("Riunione.md", "---\npersone: \"[[Anna Bianchi]]\"\n---\n"),
+            ],
+        );
+        assert_eq!(
+            froms(linked_from(&host, &DocId::new("Persone/Anna Bianchi.md")).unwrap()),
+            [
+                ("Progetti/Mostra.md".to_string(), "persone".to_string()),
+                ("Riunione.md".to_string(), "persone".to_string()),
+            ]
+        );
     }
 
     /// Senza Relazioni dichiarate, o con un registro che non si legge, non

@@ -74,7 +74,6 @@
 2039 crates/fub-features/src/draw/interop.rs
 1641 crates/fub-features/src/graph.rs
 1580 crates/fub-features/src/lavagna/note.rs
-1593 crates/fub-features/src/note_types.rs
 1849 crates/fub-features/tests/commands_e2e.rs
 2330 crates/fub-features/tests/lavagna.rs
 1614 crates/fub-features/tests/properties_view_e2e.rs
