@@ -22,6 +22,7 @@ use fub_abi::transfer::{
 };
 use fub_abi::PluginError;
 
+use crate::command_strings as strings;
 use crate::common::{bad_args, content_hash_hex, MAX_MANIFEST_BYTES, MAX_SOURCE_BYTES};
 
 pub const TEMPLATE_SCHEMA: u32 = 1;
@@ -93,6 +94,15 @@ impl ImportTemplate {
 
 // --- staging pipeline -------------------------------------------------------
 
+/// Il nome con cui un messaggio chiama l'importazione `job`: quello della
+/// sorgente se il manifest c'è e si legge, sennò l'id. Non fallisce mai: serve
+/// a comporre un errore, e un secondo errore lo coprirebbe.
+pub(crate) fn source_label(job: &str, host: &dyn DataRead) -> String {
+    StagingManifest::load(job, host)
+        .map(|manifest| manifest.label())
+        .unwrap_or_else(|_| job.to_string())
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StagingManifest {
     pub schema: u32,
@@ -131,9 +141,10 @@ impl StagingManifest {
         Self::validate_job(job)?;
         preflight(source, MAX_SOURCE_BYTES)?;
         if host.data_read(&Self::manifest_path(job))?.is_some() {
-            return Err(PluginError::Conflict(
-                format!("staged job `{job}` already exists").into(),
-            ));
+            return Err(PluginError::Conflict(strings::named(
+                strings::ERR_ALREADY_STAGED,
+                job,
+            )));
         }
         let bytes = match &source.content {
             SourceContent::Bytes(b) => b.clone(),
@@ -174,7 +185,7 @@ impl StagingManifest {
         Self::validate_job(job)?;
         let raw = host
             .data_read(&Self::manifest_path(job))?
-            .ok_or_else(|| bad_args(format!("no staged job `{job}`")))?;
+            .ok_or_else(|| PluginError::BadArgs(strings::named(strings::ERR_NO_PREVIEW, job)))?;
         if raw.len() > MAX_MANIFEST_BYTES {
             return Err(bad_args("staged manifest exceeds 1 MiB"));
         }
@@ -199,7 +210,11 @@ impl StagingManifest {
             .data_read(&crate::migration::journal_path(job))?
             .is_some()
         {
-            return Err(PluginError::Conflict(format!("job `{job}` has a commit journal: roll back or finish it before cancelling staging").into()));
+            let name = source_label(job, host);
+            return Err(PluginError::Conflict(strings::named(
+                strings::ERR_CANCEL_COMMITTED,
+                name,
+            )));
         }
         host.data_remove(&Self::staging_path(job))?;
         host.data_remove(&Self::manifest_path(job))?;
@@ -210,14 +225,27 @@ impl StagingManifest {
     pub fn verify(&self, host: &dyn HostApi) -> Result<Vec<u8>, PluginError> {
         let bytes = host
             .data_read(&Self::staging_path(&self.job))?
-            .ok_or_else(|| bad_args(format!("staged source for `{}` is gone", self.job)))?;
+            .ok_or_else(|| {
+                PluginError::BadArgs(strings::named(strings::ERR_SOURCE_GONE, self.label()))
+            })?;
         let sha = content_hash_hex(&bytes);
         if sha != self.source_sha {
-            return Err(PluginError::Conflict(
-                format!("staged source changed since preview (job `{}`)", self.job).into(),
-            ));
+            return Err(PluginError::Conflict(strings::named(
+                strings::ERR_SOURCE_CHANGED,
+                self.label(),
+            )));
         }
         Ok(bytes)
+    }
+
+    /// Come chiamare questa importazione con chi usa Fub: il nome della
+    /// sorgente, o l'id se la sorgente non aveva nome.
+    pub(crate) fn label(&self) -> String {
+        if self.source_name.trim().is_empty() {
+            self.job.clone()
+        } else {
+            self.source_name.clone()
+        }
     }
 
     pub(crate) fn validate_job(job: &str) -> Result<(), PluginError> {

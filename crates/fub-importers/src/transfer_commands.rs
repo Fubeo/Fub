@@ -5,12 +5,15 @@
 //! third-party provider takes part in the same dispatch as the bundled ones.
 
 use fub_abi::command::{
-    Choice, CommandEffect, CommandOutcome, CommandReach, CommandScope, CommandSpec, InvokeMode,
-    ParamKind, ParamSpec,
+    Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
+    InvokeMode, ParamKind, ParamSpec,
 };
 use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{DataRead, HostApi, JobProgress, JobSpec};
-use fub_abi::transfer::{ExportRequest, ImportMode, ImportRequest, ImportSource, SourceContent};
+use fub_abi::transfer::{
+    ExportRequest, ImportMode, ImportOutcome, ImportReport, ImportRequest, ImportSource, NoteLevel,
+    SourceContent,
+};
 use fub_abi::PluginError;
 
 use crate::command_strings as strings;
@@ -28,6 +31,11 @@ pub const EXPORT_RUN: &str = "export.run";
 pub const TRANSFER_JOB: &str = "import.transfer";
 /// Il namespace dell'effetto di un comando che ha accodato il job.
 pub const TRANSFER_QUEUED: &str = "fub.transfer.queued";
+/// Il namespace dei dati di `import.status`: `{manifest, status}`, lo stesso
+/// JSON che il comando scriveva prima nella notifica.
+pub const IMPORT_STATUS_DATA: &str = "fub.import.status";
+/// Il namespace dei dati di `import.sample`: l'`ImportReport` del campione.
+pub const IMPORT_SAMPLE_DATA: &str = "fub.import.sample";
 
 /// Titoli e descrizioni sono chiavi del catalogo del plugin
 /// ([`crate::command_strings`]): il registro le risolve nella lingua di chi
@@ -257,23 +265,38 @@ pub fn invoke(
     if command == IMPORT_SAMPLE || command == IMPORT_STATUS {
         let job = required(&args, "job")?;
         let manifest = StagingManifest::load(job, host)?;
-        let value = if command == IMPORT_SAMPLE {
+        // La frase è per chi guarda; i dati di prima, interi, viaggiano in un
+        // effetto che una shell vecchia ignora e uno script legge.
+        return if command == IMPORT_SAMPLE {
             let count = match args.get("count") {
                 Some(value) => value
                     .as_u64()
                     .filter(|count| (1..=20).contains(count))
-                    .ok_or_else(|| bad_args("sample count must be an integer between 1 and 20"))?
+                    .ok_or_else(|| PluginError::BadArgs(Text::key(strings::ERR_SAMPLE_COUNT)))?
                     as usize,
                 None => 10,
             };
-            result(manifest.sample(count))?
+            let sample = manifest.sample(count);
+            let notify = sample_text(&manifest, &sample);
+            Ok(
+                CommandOutcome::notify(notify).with_effect(CommandEffect::Custom {
+                    ns: IMPORT_SAMPLE_DATA.into(),
+                    payload: result(sample)?,
+                }),
+            )
         } else {
-            result(serde_json::json!({
-                "manifest": manifest,
-                "status": crate::migration::status(job, host)?,
-            }))?
+            let status = crate::migration::status(job, host)?;
+            let notify = status_text(&manifest, status);
+            Ok(
+                CommandOutcome::notify(notify).with_effect(CommandEffect::Custom {
+                    ns: IMPORT_STATUS_DATA.into(),
+                    payload: result(serde_json::json!({
+                        "manifest": manifest,
+                        "status": status,
+                    }))?,
+                }),
+            )
         };
-        return Ok(CommandOutcome::notify(Text::from(value.to_string())));
     }
     let payload = if command == IMPORT_PREPARE {
         let source: ImportSource = serde_json::from_str(required(&args, "source_json")?)
@@ -335,21 +358,30 @@ pub fn invoke(
             .iter()
             .any(|t| t.id == request.target)
         {
-            return Err(bad_args(format!(
-                "unknown export target `{}`",
-                request.target
+            return Err(PluginError::BadArgs(Text::message(
+                strings::ERR_UNKNOWN_TARGET,
+                vec![Arg::text("target", request.target.clone())],
             )));
         }
         serde_json::json!({"op":"export", "request":request})
     } else {
         serde_json::json!({"op":command.strip_prefix("import.").unwrap_or(""), "job":required(&args,"job")?})
     };
-    if mode.is_dry_run() {
-        return Ok(CommandOutcome::notify(Text::from(format!(
-            "{command}: would queue {TRANSFER_JOB}"
-        ))));
-    }
     let op = payload["op"].as_str().unwrap_or("").to_owned();
+    let phrases = Queued::of(&op);
+    if mode.is_dry_run() {
+        // Un piano, non una notifica: la palette prova prima a vuoto ogni
+        // comando che scrive nel vault, e applica solo dopo «Applica» su un
+        // piano. Con una notifica il lavoro non partiva mai.
+        let summary = queued_text(phrases.plan, command, &payload, host);
+        return Ok(
+            CommandOutcome::done().with_effect(CommandEffect::Plan(CommandPlan {
+                summary,
+                ..CommandPlan::default()
+            })),
+        );
+    }
+    let notify = queued_text(phrases.queued, command, &payload, host);
     let id = host.spawn_job(JobSpec {
         job: TRANSFER_JOB.to_string(),
         payload,
@@ -357,12 +389,135 @@ pub fn invoke(
     // L'id del job nell'esito, tipizzato: chi aspetta il `job_done` lo
     // riconosce da questo, non dalla frase.
     Ok(
-        CommandOutcome::notify(Text::from(format!("{command} queued (job {})", id.0))).with_effect(
-            CommandEffect::Custom {
-                ns: TRANSFER_QUEUED.into(),
-                payload: serde_json::json!({ "job_id": id.0.to_string(), "op": op }),
-            },
+        CommandOutcome::notify(notify).with_effect(CommandEffect::Custom {
+            ns: TRANSFER_QUEUED.into(),
+            payload: serde_json::json!({ "job_id": id.0.to_string(), "op": op }),
+        }),
+    )
+}
+
+/// Le due frasi di un comando che accoda un lavoro: il piano della prova a
+/// vuoto e l'avviso che il lavoro è partito.
+struct Queued {
+    plan: &'static str,
+    queued: &'static str,
+}
+
+impl Queued {
+    fn of(op: &str) -> Queued {
+        let (plan, queued) = match op {
+            "prepare" => (strings::PLAN_PREPARE, strings::QUEUED_PREPARE),
+            "commit" => (strings::PLAN_COMMIT, strings::QUEUED_COMMIT),
+            "cancel" => (strings::PLAN_CANCEL, strings::QUEUED_CANCEL),
+            "rollback" => (strings::PLAN_ROLLBACK, strings::QUEUED_ROLLBACK),
+            "abandon" => (strings::PLAN_ABANDON, strings::QUEUED_ABANDON),
+            _ => (strings::PLAN_EXPORT, strings::QUEUED_EXPORT),
+        };
+        Queued { plan, queued }
+    }
+}
+
+/// Una frase di [`Queued`] coi suoi argomenti: il nome della sorgente per
+/// un'importazione (e le note, per il piano del commit), il nome del formato
+/// per un'esportazione.
+fn queued_text(key: &str, command: &str, payload: &serde_json::Value, host: &dyn HostApi) -> Text {
+    if command == EXPORT_RUN {
+        let id = payload["request"]["target"].as_str().unwrap_or_default();
+        let target = host
+            .export_targets()
+            .ok()
+            .and_then(|targets| targets.into_iter().find(|t| t.id == id))
+            .map_or_else(|| id.to_string(), |t| t.name);
+        return Text::message(key, vec![Arg::text("target", target)]);
+    }
+    let job = payload["job"].as_str().unwrap_or_default();
+    if command == IMPORT_PREPARE {
+        let name = payload["source"]["name"]
+            .as_str()
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or(job);
+        return strings::named(key, name);
+    }
+    match StagingManifest::load(job, host) {
+        Ok(manifest) => Text::message(
+            key,
+            vec![
+                Arg::text("name", manifest.label()),
+                Arg::int("notes", notes_to_import(&manifest) as i64),
+            ],
         ),
+        Err(_) => Text::message(key, vec![Arg::text("name", job), Arg::int("notes", 0)]),
+    }
+}
+
+/// Le note che l'anteprima crea o sostituisce: quelle che l'importazione
+/// scrive nel vault.
+fn notes_to_import(manifest: &StagingManifest) -> usize {
+    manifest
+        .preview
+        .documents
+        .iter()
+        .filter(|doc| {
+            matches!(
+                doc.outcome,
+                ImportOutcome::Created | ImportOutcome::Replaced
+            )
+        })
+        .count()
+}
+
+/// I problemi dell'anteprima come li conta il dialogo d'importazione: le
+/// perdite più le righe del giornale che non sono semplici informazioni.
+fn problems(manifest: &StagingManifest) -> usize {
+    manifest.losses.len()
+        + manifest
+            .preview
+            .log
+            .iter()
+            .filter(|note| note.level != NoteLevel::Info)
+            .count()
+}
+
+/// La risposta leggibile di `import.status`.
+fn status_text(manifest: &StagingManifest, status: &str) -> Text {
+    let key = match status {
+        "committed" => strings::STATUS_COMMITTED,
+        "recovery_required" => strings::STATUS_INTERRUPTED,
+        _ => strings::STATUS_STAGED,
+    };
+    Text::message(
+        key,
+        vec![
+            Arg::text("name", manifest.label()),
+            Arg::timestamp("when", manifest.staged_at),
+            Arg::int("notes", notes_to_import(manifest) as i64),
+            Arg::int("problems", problems(manifest) as i64),
+        ],
+    )
+}
+
+/// La risposta leggibile di `import.sample`: quante note, e i nomi delle prime.
+fn sample_text(manifest: &StagingManifest, sample: &ImportReport) -> Text {
+    let notes = notes_to_import(manifest);
+    let list = sample
+        .documents
+        .iter()
+        .map(|doc| doc.doc.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let problems = Arg::int("problems", problems(manifest) as i64);
+    let name = Arg::text("name", manifest.label());
+    if notes == 0 {
+        return Text::message(strings::SAMPLE_EMPTY, vec![name, problems]);
+    }
+    Text::message(
+        strings::SAMPLE_RESULT,
+        vec![
+            name,
+            Arg::int("notes", notes as i64),
+            Arg::text("list", list),
+            problems,
+        ],
     )
 }
 

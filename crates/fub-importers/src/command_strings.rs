@@ -1,5 +1,6 @@
 //! Le frasi dei comandi dell'importatore — titoli, descrizioni, nomi dei
-//! campi e delle importazioni da scegliere — nelle due lingue del progetto.
+//! campi e delle importazioni da scegliere, esiti, piani ed errori che una
+//! persona incontra importando — nelle due lingue del progetto.
 //!
 //! I comandi `import.*` e `export.run` arrivano a palette e CLI attraverso il
 //! registro, che li risolve col catalogo di chi li ha registrati
@@ -11,7 +12,7 @@
 //! cominciano con `importers.`, e non toccano quelle del rapporto
 //! (`transfer.`).
 
-use fub_abi::text::StringCatalog;
+use fub_abi::text::{Arg, StringCatalog, Text};
 
 /// Una frase: la chiave, l'italiano, l'inglese.
 type Phrase = (&'static str, &'static str, &'static str);
@@ -58,6 +59,73 @@ pub(crate) const JOB_INTERRUPTED: &str = "importers.job.interrupted";
 /// Le stesse tre senza la data, quando l'anteprima non c'è più.
 pub(crate) const JOB_COMMITTED_UNDATED: &str = "importers.job.committed.undated";
 pub(crate) const JOB_INTERRUPTED_UNDATED: &str = "importers.job.interrupted.undated";
+
+// --- Gli esiti dei comandi di sistemazione (`normalize.rs`) -------------------
+// `{count}` e `{total}` sono numeri di note, `{failed}` quante non sono riuscite.
+
+/// Il piano di «Normalizza»: quante note cambierebbe, su quante guardate.
+pub(crate) const NORMALIZE_PLAN: &str = "importers.normalize.plan";
+pub(crate) const NORMALIZE_DONE: &str = "importers.normalize.done";
+pub(crate) const NORMALIZE_DONE_PARTIAL: &str = "importers.normalize.done.partial";
+/// Che cosa disfa «Annulla» dopo «Normalizza».
+pub(crate) const NORMALIZE_UNDO: &str = "importers.normalize.undo";
+pub(crate) const CONVERT_PLAN: &str = "importers.convert_legacy.plan";
+pub(crate) const CONVERT_DONE: &str = "importers.convert_legacy.done";
+pub(crate) const CONVERT_DONE_PARTIAL: &str = "importers.convert_legacy.done.partial";
+pub(crate) const CONVERT_UNDO: &str = "importers.convert_legacy.undo";
+pub(crate) const DEDUPE_PLAN: &str = "importers.dedupe.plan";
+pub(crate) const DEDUPE_DONE: &str = "importers.dedupe.done";
+
+// --- Le risposte dei comandi d'importazione (`transfer_commands.rs`) ----------
+// `{name}` è il nome della sorgente (un dato), `{notes}` quante note,
+// `{problems}` quante righe del rapporto chiedono attenzione.
+
+/// «Stato»: in anteprima dal `{when}`.
+pub(crate) const STATUS_STAGED: &str = "importers.status.staged";
+pub(crate) const STATUS_COMMITTED: &str = "importers.status.committed";
+pub(crate) const STATUS_INTERRUPTED: &str = "importers.status.interrupted";
+/// «Esempio»: `{list}` sono i nomi delle prime note, separati da virgole.
+pub(crate) const SAMPLE_RESULT: &str = "importers.sample.result";
+pub(crate) const SAMPLE_EMPTY: &str = "importers.sample.empty";
+/// Che cosa farebbe un comando che accoda un lavoro: il piano che la palette
+/// mostra prima di «Applica».
+pub(crate) const PLAN_PREPARE: &str = "importers.plan.prepare";
+pub(crate) const PLAN_COMMIT: &str = "importers.plan.commit";
+pub(crate) const PLAN_CANCEL: &str = "importers.plan.cancel";
+pub(crate) const PLAN_ROLLBACK: &str = "importers.plan.rollback";
+pub(crate) const PLAN_ABANDON: &str = "importers.plan.abandon";
+/// `{target}` è il nome leggibile del formato d'esportazione.
+pub(crate) const PLAN_EXPORT: &str = "importers.plan.export";
+/// Il lavoro è partito: dove seguirlo.
+pub(crate) const QUEUED_PREPARE: &str = "importers.queued.prepare";
+pub(crate) const QUEUED_COMMIT: &str = "importers.queued.commit";
+pub(crate) const QUEUED_CANCEL: &str = "importers.queued.cancel";
+pub(crate) const QUEUED_ROLLBACK: &str = "importers.queued.rollback";
+pub(crate) const QUEUED_ABANDON: &str = "importers.queued.abandon";
+pub(crate) const QUEUED_EXPORT: &str = "importers.queued.export";
+
+// --- Gli errori che una persona incontra importando ---------------------------
+// `{name}` è il nome della sorgente (o l'id, se l'anteprima non c'è più),
+// `{doc}` una nota del vault, `{reason}` il dettaglio di un altro errore.
+// Gli errori di integrità (un registro illeggibile, un tetto superato) restano
+// frasi tecniche: dicono un guasto, non un gesto da fare.
+
+pub(crate) const ERR_SAMPLE_COUNT: &str = "importers.error.sample_count";
+pub(crate) const ERR_UNKNOWN_TARGET: &str = "importers.error.unknown_target";
+pub(crate) const ERR_NO_PREVIEW: &str = "importers.error.no_preview";
+pub(crate) const ERR_ALREADY_STAGED: &str = "importers.error.already_staged";
+pub(crate) const ERR_CANCEL_COMMITTED: &str = "importers.error.cancel_committed";
+pub(crate) const ERR_SOURCE_GONE: &str = "importers.error.source_gone";
+pub(crate) const ERR_SOURCE_CHANGED: &str = "importers.error.source_changed";
+pub(crate) const ERR_INTERRUPTED: &str = "importers.error.interrupted";
+pub(crate) const ERR_PREVIEW_STALE: &str = "importers.error.preview_stale";
+pub(crate) const ERR_DOC_CHANGED: &str = "importers.error.doc_changed";
+pub(crate) const ERR_NEEDS_RECOVERY: &str = "importers.error.needs_recovery";
+pub(crate) const ERR_DIVERGED: &str = "importers.error.diverged";
+pub(crate) const ERR_VANISHED: &str = "importers.error.vanished";
+pub(crate) const ERR_CHANGED_AFTER: &str = "importers.error.changed_after";
+pub(crate) const ERR_UNPROVEN: &str = "importers.error.unproven";
+pub(crate) const ERR_ABANDON_COMMITTED: &str = "importers.error.abandon_committed";
 
 const PHRASES: &[Phrase] = &[
     (
@@ -206,7 +274,225 @@ const PHRASES: &[Phrase] = &[
         "{name} — interrotta",
         "{name} — interrupted",
     ),
+    (
+        NORMALIZE_PLAN,
+        "Note da sistemare: {count} su {total}",
+        "Notes to tidy up: {count} of {total}",
+    ),
+    (NORMALIZE_DONE, "Note sistemate: {count}", "Notes tidied up: {count}"),
+    (
+        NORMALIZE_DONE_PARTIAL,
+        "Note sistemate: {count} · Non riuscite: {failed}",
+        "Notes tidied up: {count} · Failed: {failed}",
+    ),
+    (
+        NORMALIZE_UNDO,
+        "la sistemazione delle note importate · Note: {count}",
+        "tidying up the imported notes · Notes: {count}",
+    ),
+    (
+        CONVERT_PLAN,
+        "Note da convertire: {count} su {total}",
+        "Notes to convert: {count} of {total}",
+    ),
+    (CONVERT_DONE, "Note convertite: {count}", "Notes converted: {count}"),
+    (
+        CONVERT_DONE_PARTIAL,
+        "Note convertite: {count} · Non riuscite: {failed}",
+        "Notes converted: {count} · Failed: {failed}",
+    ),
+    (
+        CONVERT_UNDO,
+        "la conversione della sintassi di altre app · Note: {count}",
+        "converting other apps' syntax · Notes: {count}",
+    ),
+    (
+        DEDUPE_PLAN,
+        "Copie ripetute da saltare: {count} su {total} note",
+        "Repeated copies to skip: {count} of {total} notes",
+    ),
+    (
+        DEDUPE_DONE,
+        "Copie ripetute trovate: {count} su {total} note",
+        "Repeated copies found: {count} of {total} notes",
+    ),
+    (
+        STATUS_STAGED,
+        "L'importazione di «{name}» è in anteprima dal {when} · Note da importare: {notes} · Problemi: {problems}",
+        "The import of «{name}» is in preview since {when} · Notes to import: {notes} · Problems: {problems}",
+    ),
+    (
+        STATUS_COMMITTED,
+        "L'importazione di «{name}» è completata · Note importate: {notes} · Problemi: {problems}",
+        "The import of «{name}» is complete · Notes imported: {notes} · Problems: {problems}",
+    ),
+    (
+        STATUS_INTERRUPTED,
+        "L'importazione di «{name}» si è interrotta: annullala, o lasciala com'è · Note: {notes} · Problemi: {problems}",
+        "The import of «{name}» was interrupted: roll it back, or leave it as it is · Notes: {notes} · Problems: {problems}",
+    ),
+    (
+        SAMPLE_RESULT,
+        "«{name}» · Note: {notes} · Le prime: {list} · Problemi: {problems}",
+        "«{name}» · Notes: {notes} · First ones: {list} · Problems: {problems}",
+    ),
+    (
+        SAMPLE_EMPTY,
+        "«{name}» non crea nessuna nota · Problemi: {problems}",
+        "«{name}» creates no notes · Problems: {problems}",
+    ),
+    (
+        PLAN_PREPARE,
+        "Prepara l'anteprima di «{name}»: nel vault non si scrive niente.",
+        "Prepares the preview of «{name}»: nothing is written to the vault.",
+    ),
+    (
+        PLAN_COMMIT,
+        "Importa «{name}» nel vault · Note: {notes}",
+        "Imports «{name}» into the vault · Notes: {notes}",
+    ),
+    (
+        PLAN_CANCEL,
+        "Scarta l'anteprima di «{name}»: il vault resta com'è.",
+        "Discards the preview of «{name}»: the vault stays as it is.",
+    ),
+    (
+        PLAN_ROLLBACK,
+        "Rimette le note com'erano prima dell'importazione di «{name}», se nessuno le ha cambiate dopo.",
+        "Puts the notes back as they were before importing «{name}», if nobody changed them since.",
+    ),
+    (
+        PLAN_ABANDON,
+        "Dimentica l'importazione interrotta di «{name}» e lascia le note come sono adesso.",
+        "Forgets the interrupted import of «{name}» and leaves the notes as they are now.",
+    ),
+    (
+        PLAN_EXPORT,
+        "Esporta in «{target}»: le copie arrivano nel centro attività.",
+        "Exports to «{target}»: the copies arrive in the activity center.",
+    ),
+    (
+        QUEUED_PREPARE,
+        "Anteprima di «{name}» in preparazione: la segui nel centro attività.",
+        "Preparing the preview of «{name}»: follow it in the activity center.",
+    ),
+    (
+        QUEUED_COMMIT,
+        "Importazione di «{name}» avviata: la segui nel centro attività.",
+        "Import of «{name}» started: follow it in the activity center.",
+    ),
+    (
+        QUEUED_CANCEL,
+        "Scarto dell'anteprima di «{name}» avviato: lo segui nel centro attività.",
+        "Discarding the preview of «{name}»: follow it in the activity center.",
+    ),
+    (
+        QUEUED_ROLLBACK,
+        "Annullamento dell'importazione di «{name}» avviato: lo segui nel centro attività.",
+        "Rolling back the import of «{name}»: follow it in the activity center.",
+    ),
+    (
+        QUEUED_ABANDON,
+        "L'importazione interrotta di «{name}» si lascia com'è: lo segui nel centro attività.",
+        "Leaving the interrupted import of «{name}» as it is: follow it in the activity center.",
+    ),
+    (
+        QUEUED_EXPORT,
+        "Esportazione in «{target}» avviata: la segui nel centro attività.",
+        "Export to «{target}» started: follow it in the activity center.",
+    ),
+    (
+        ERR_SAMPLE_COUNT,
+        "Quante note mostrare: un numero intero da 1 a 20.",
+        "Sample size: a whole number from 1 to 20.",
+    ),
+    (
+        ERR_UNKNOWN_TARGET,
+        "Il formato d'esportazione «{target}» non c'è: forse il plugin che lo offriva è stato tolto.",
+        "The export format «{target}» is not available: the plugin that offered it may have been removed.",
+    ),
+    (
+        ERR_NO_PREVIEW,
+        "L'importazione «{name}» non ha più l'anteprima: preparala di nuovo.",
+        "The import «{name}» has no preview any more: prepare it again.",
+    ),
+    (
+        ERR_ALREADY_STAGED,
+        "C'è già un'importazione «{name}» in anteprima: completala o scartala prima.",
+        "There is already an import «{name}» in preview: complete or discard it first.",
+    ),
+    (
+        ERR_CANCEL_COMMITTED,
+        "L'importazione di «{name}» è già entrata nel vault, del tutto o in parte: annullala invece di scartarla.",
+        "The import of «{name}» has already reached the vault, fully or in part: roll it back instead of discarding it.",
+    ),
+    (
+        ERR_SOURCE_GONE,
+        "La sorgente di «{name}» non c'è più: prepara di nuovo l'importazione.",
+        "The source of «{name}» is gone: prepare the import again.",
+    ),
+    (
+        ERR_SOURCE_CHANGED,
+        "La sorgente di «{name}» è cambiata dopo l'anteprima: prepara di nuovo l'importazione.",
+        "The source of «{name}» changed after the preview: prepare the import again.",
+    ),
+    (
+        ERR_INTERRUPTED,
+        "L'importazione di «{name}» si è interrotta: annullala, o lasciala com'è, prima di riprovare.",
+        "The import of «{name}» was interrupted: roll it back, or leave it as it is, before trying again.",
+    ),
+    (
+        ERR_PREVIEW_STALE,
+        "Il vault è cambiato dopo l'anteprima di «{name}»: nessuna nota è stata toccata. Prepara di nuovo l'importazione.",
+        "The vault changed after the preview of «{name}»: no note was touched. Prepare the import again.",
+    ),
+    (
+        ERR_DOC_CHANGED,
+        "«{doc}» è cambiata dopo l'anteprima: nessuna nota è stata toccata. Prepara di nuovo l'importazione.",
+        "«{doc}» changed after the preview: no note was touched. Prepare the import again.",
+    ),
+    (
+        ERR_NEEDS_RECOVERY,
+        "L'importazione di «{name}» si è fermata a metà e non è tornata indietro da sola ({reason}): annullala, o lasciala com'è. Le copie delle note di prima restano da parte.",
+        "The import of «{name}» stopped halfway and did not undo itself ({reason}): roll it back, or leave it as it is. The copies of the notes as they were are kept.",
+    ),
+    (
+        ERR_DIVERGED,
+        "L'importazione di «{name}» ha scritto qualcosa di diverso dall'anteprima: le note sono tornate com'erano.",
+        "The import of «{name}» wrote something different from the preview: the notes are back as they were.",
+    ),
+    (
+        ERR_VANISHED,
+        "«{doc}» non c'è più: l'annullamento non tocca niente, e le copie delle note di prima restano da parte.",
+        "«{doc}» is gone: the rollback touches nothing, and the copies of the notes as they were are kept.",
+    ),
+    (
+        ERR_CHANGED_AFTER,
+        "«{doc}» è cambiata dopo l'importazione: l'annullamento non cancella le tue modifiche e non tocca niente.",
+        "«{doc}» changed after the import: the rollback does not erase your edits and touches nothing.",
+    ),
+    (
+        ERR_UNPROVEN,
+        "«{doc}» non è com'era prima dell'importazione, e niente dice che l'abbia scritta l'importazione: resta com'è, e le copie delle note di prima restano da parte.",
+        "«{doc}» is not as it was before the import, and nothing shows the import wrote it: it stays as it is, and the copies of the notes as they were are kept.",
+    ),
+    (
+        ERR_ABANDON_COMMITTED,
+        "L'importazione di «{name}» è completata: annullala invece di lasciarla com'è.",
+        "The import of «{name}» is complete: roll it back instead of leaving it as it is.",
+    ),
 ];
+
+/// Una frase con il solo nome della sorgente, `{name}`: la forma più comune
+/// degli esiti e degli errori d'importazione.
+pub(crate) fn named(key: &str, name: impl Into<String>) -> Text {
+    Text::message(key, vec![Arg::text("name", name)])
+}
+
+/// Una frase su una nota del vault, `{doc}`.
+pub(crate) fn about_doc(key: &str, doc: impl std::fmt::Display) -> Text {
+    Text::message(key, vec![Arg::text("doc", doc.to_string())])
+}
 
 /// Il catalogo dei comandi, una voce per lingua.
 pub fn catalog() -> Vec<StringCatalog> {

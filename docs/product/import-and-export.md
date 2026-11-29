@@ -45,6 +45,24 @@ scartare offre solo quelle in anteprima, annullare solo quelle importate o
 interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
 elenco mostra il campo di testo di prima.
 
+Anche le risposte di questi comandi sono frasi del catalogo, mai JSON.
+`import.status` dice sorgente, stato, note e problemi («L'importazione di
+«Diario.enex» è in anteprima dal 2026-11-29 10:14 · Note da importare: 12 ·
+Problemi: 1»; i problemi si contano come nella finestra: perdite più avvisi del
+giornale). `import.sample` dice quante note e i nomi delle prime. I dati interi
+viaggiano in un effetto `custom` (`fub.import.status`, con `manifest` e
+`status`; `fub.import.sample`, col rapporto del campione), che una shell che
+non lo conosce ignora. Completare, scartare, annullare, lasciare com'è ed
+esportare mostrano prima un **piano** («Importa «Diario.enex» nel vault ·
+Note: 12») e partono con «Applica»; poi l'avviso dice che il lavoro è avviato
+e si segue nel centro attività. Gli errori che una persona incontra
+(l'anteprima che non c'è più, la sorgente cambiata, una nota cambiata dopo
+l'anteprima o dopo l'importazione, un'importazione già completata) dicono che
+cosa è successo e che cosa fare; restano tecnici solo i guasti d'integrità
+(un registro illeggibile, un tetto superato). Lo stesso vale per
+`import.normalize`, `import.convert_legacy` e `import.dedupe`: piano, esito,
+note non riuscite ed etichetta di «Annulla» sono frasi del catalogo.
+
 Ogni tappa è un lavoro del centro attività, col nome della sorgente:
 «Lettura di «Diario.enex» per l'importazione», «Importazione di
 «Diario.enex»», «Annullamento dell'importazione di «Diario.enex»». Se

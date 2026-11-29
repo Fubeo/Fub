@@ -47,6 +47,7 @@ use fub_abi::transfer::{
 };
 use fub_abi::PluginError;
 
+use crate::command_strings as strings;
 use crate::common::{bad_args, content_hash_hex, MAX_MANIFEST_BYTES, MAX_TOTAL_UNCOMPRESSED};
 use crate::receipts;
 use crate::template::{Importer, StagingManifest};
@@ -230,13 +231,7 @@ fn commit_with(
             ));
         }
         return journal.committed.ok_or_else(|| {
-            PluginError::Conflict(
-                format!(
-                    "job `{job}` has an interrupted commit; roll it back (or abandon it) before \
-                     retrying"
-                )
-                .into(),
-            )
+            PluginError::Conflict(strings::named(strings::ERR_INTERRUPTED, manifest.label()))
         });
     }
     let bytes = manifest.verify(host)?;
@@ -254,9 +249,10 @@ fn commit_with(
     if current_plan.documents != manifest.preview.documents
         || current_plan.log != manifest.preview.log
     {
-        return Err(PluginError::Conflict(
-            format!("job `{job}` no longer matches its preview; no targets changed").into(),
-        ));
+        return Err(PluginError::Conflict(strings::named(
+            strings::ERR_PREVIEW_STALE,
+            manifest.label(),
+        )));
     }
     let mut seen = HashSet::new();
     let mut journal = Journal {
@@ -286,9 +282,10 @@ fn commit_with(
             None => (None, None),
         };
         if before.is_some() != existed {
-            return Err(PluginError::Conflict(
-                format!("`{}` changed since preview", document.doc).into(),
-            ));
+            return Err(PluginError::Conflict(strings::about_doc(
+                strings::ERR_DOC_CHANGED,
+                &document.doc,
+            )));
         }
         if let Some(revision) = before_revision {
             expect.push((document.doc.clone(), revision));
@@ -389,10 +386,7 @@ fn commit_with(
         }
     }
     if let Err(error) = save(job, &journal, host) {
-        return Err(PluginError::Conflict(
-            format!("job `{job}` stopped and rollback needs recovery: {error}; preimages retained")
-                .into(),
-        ));
+        return Err(needs_recovery(&manifest, &error));
     }
     match rollback(job, host) {
         Ok(()) => {
@@ -400,20 +394,45 @@ fn commit_with(
                 Err(e)
             } else {
                 match result {
-                    Ok(_) => Err(PluginError::Conflict(
-                        "apply diverged from staged preview; changes rolled back".into(),
-                    )),
+                    Ok(_) => Err(PluginError::Conflict(strings::named(
+                        strings::ERR_DIVERGED,
+                        manifest.label(),
+                    ))),
                     Err(error) => Err(error),
                 }
             }
         }
-        Err(rollback_error) => Err(PluginError::Conflict(
-            format!(
-            "job `{job}` stopped and rollback needs recovery: {rollback_error}; preimages retained"
-        )
-            .into(),
-        )),
+        Err(rollback_error) => Err(needs_recovery(&manifest, &rollback_error)),
     }
+}
+
+/// Un commit fermato a metà che non è riuscito a tornare indietro da solo. Il
+/// motivo tecnico resta nel messaggio, tra parentesi, perché chi aiuta a
+/// recuperare ne ha bisogno; la frase intorno dice che cosa fare.
+fn needs_recovery(manifest: &StagingManifest, reason: &PluginError) -> PluginError {
+    use fub_abi::text::{Arg, Strings, Text};
+    // Un argomento è testo già composto, e il plugin non sa in che lingua
+    // guarda chi lo legge: un motivo che è una frase del nostro catalogo (una
+    // nota cambiata dopo l'importazione, al rollback) si compone nella lingua
+    // del plugin, invece di arrivare come chiave grezza.
+    let reason = match reason.message() {
+        Text::Literal(text) => text.clone(),
+        message => {
+            let catalogs = strings::catalog();
+            let locale = fub_abi::locale::Locale {
+                language: crate::notes::DEFAULT_LOCALE.to_string(),
+                ..Default::default()
+            };
+            Strings::new(&catalogs, crate::notes::DEFAULT_LOCALE, &locale).render(message)
+        }
+    };
+    PluginError::Conflict(Text::message(
+        strings::ERR_NEEDS_RECOVERY,
+        vec![
+            Arg::text("name", manifest.label()),
+            Arg::text("reason", reason),
+        ],
+    ))
 }
 
 /// Che cosa fare di un bersaglio al rollback.
@@ -433,9 +452,10 @@ fn decide(
 ) -> Result<Undo, PluginError> {
     let Some((bytes, revision)) = current else {
         return if entry.existed {
-            Err(PluginError::Conflict(
-                format!("`{}` vanished before rollback", entry.doc).into(),
-            ))
+            Err(PluginError::Conflict(strings::about_doc(
+                strings::ERR_VANISHED,
+                &entry.doc,
+            )))
         } else {
             // Creato e poi tolto da chi l'ha voluto: non c'è niente da riportare.
             Ok(Undo::Leave)
@@ -445,28 +465,17 @@ fn decide(
     if entry.before_sha.as_deref() == Some(sha.as_str()) {
         return Ok(Undo::Leave);
     }
-    let changed_after = || {
-        PluginError::Conflict(
-            format!(
-                "`{}` changed after import; refusing to erase user's edit",
-                entry.doc
-            )
-            .into(),
-        )
-    };
+    let changed_after =
+        || PluginError::Conflict(strings::about_doc(strings::ERR_CHANGED_AFTER, &entry.doc));
     match (receipt, entry.after_sha.as_deref()) {
         (Some(receipt), _) if receipt == revision => Ok(Undo::Revert(revision)),
         (Some(_), _) => Err(changed_after()),
         (None, Some(after)) if after == sha => Ok(Undo::Revert(revision)),
         (None, Some(_)) => Err(changed_after()),
-        (None, None) => Err(PluginError::Conflict(
-            format!(
-                "`{}` is not as it was before the import, and nothing proves the import wrote \
-                 it: left as it is, preimages retained",
-                entry.doc
-            )
-            .into(),
-        )),
+        (None, None) => Err(PluginError::Conflict(strings::about_doc(
+            strings::ERR_UNPROVEN,
+            &entry.doc,
+        ))),
     }
 }
 
@@ -557,9 +566,10 @@ pub fn abandon(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
         committed: Some(_), ..
     })) = load(job, host)
     {
-        return Err(PluginError::Conflict(
-            format!("job `{job}` is committed; roll it back instead of abandoning it").into(),
-        ));
+        return Err(PluginError::Conflict(strings::named(
+            strings::ERR_ABANDON_COMMITTED,
+            crate::template::source_label(job, host),
+        )));
     }
     // Come il rollback: prima la ricevuta e il journal, poi i byte. Se si
     // interrompe resta al più qualche byte orfano, mai un journal appeso.

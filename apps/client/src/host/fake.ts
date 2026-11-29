@@ -1411,7 +1411,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
       }
       case "export.run": {
         // Come il comando del kernel: un target che non è registrato si
-        // rifiuta, gli altri accodano il lavoro e lo dicono, in inglese, con
+        // rifiuta, gli altri accodano il lavoro e lo dicono in italiano, con
         // l'id del job nell'esito tipizzato. Qui il lavoro parte e non
         // finisce, e il file non arriva.
         const request = JSON.parse(String(args?.request_json)) as { target?: unknown };
@@ -1422,7 +1422,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
         liveJobs.push({ id, job: "import.transfer", plugin: "fub.importers", since: Date.now(), progress: null });
         emit({ type: "job_started", id, job: "import.transfer" });
         return {
-          notify: `export.run queued (job ${id})`,
+          notify: `Esportazione in «${String(request.target)}» avviata: la segui nel centro attività.`,
           effect: { kind: "custom" as const, ns: "fub.transfer.queued", payload: { job_id: id, op: "export" } },
           undo: null,
           partial: null,
