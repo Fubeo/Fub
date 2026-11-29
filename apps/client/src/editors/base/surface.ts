@@ -70,6 +70,9 @@ function tileMime(kind: "raster" | "vector", bytes: ArrayBuffer): string {
 
 export interface BaseMountDeps extends BaseSurfaceDeps {
   readonly onOpenDocument: (doc: string) => void | Promise<void>;
+  /// «Sbircia» sul menu di una riga: la nota a lato, nella sbirciata della
+  /// finestra. Assente (un incorporamento, una prova), la voce non c'è.
+  readonly onPeekDocument?: (doc: string) => void | Promise<void>;
   /// Le tessere della vista Mappa, dall'host. Assente (una prova), la mappa
   /// resta offline.
   readonly mapTiles?: BaseMapTiles;
@@ -2458,6 +2461,7 @@ export function mountBaseSurface(
     if (!row) return { target: { kind: "empty" }, context: viewItems() };
     const items: SurfaceMenuItem[] = [
       { id: "base.row.open", label: t("base_menu.open"), run: () => open(row.doc) },
+      ...(deps.onPeekDocument ? [{ id: "base.row.peek", label: t("base_menu.peek"), run: () => void Promise.resolve(deps.onPeekDocument!(row.doc)).catch(presentError) }] : []),
       { id: "base.row.copy_link", label: t("base_menu.copy_link"), run: () => copy(`[[${row.doc.replace(/\.md$/i, "")}]]`) },
       {
         id: "base.row.copy",

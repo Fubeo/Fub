@@ -439,6 +439,8 @@ export const IT_TELEFONO = {
 "commands.mode.blocks.desc": "Il comando dei vecchi Blocchi: porta la nota in Scrittura, dove ogni paragrafo, titolo o elenco ha la sua maniglia. La sua scorciatoia resta quella di prima.",
 "commands.blocks.toggle": "Blocchi: maniglie e selezione",
 "commands.blocks.toggle.desc": "Accende o spegne maniglie e selezione dei blocchi, in tutte le note.",
+"commands.comment.selection": "Commenta la selezione",
+"commands.comment.selection.desc": "Un commento sul testo scelto, scritto nella nota in CriticMarkup (come Ctrl Alt M).",
 "commands.mode.source": "Passa a Sorgente",
 "commands.mode.source.desc": "Mostra il documento com'è scritto, senza resa: il Markdown di una nota, il JSON di una tela.",
 "commands.doc.source.open": "Apri come sorgente",

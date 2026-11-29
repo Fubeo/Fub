@@ -2,7 +2,7 @@
 
 Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la prova di ogni gesto nell'app sul banco, prototipo contro app.
 
-> **Risultato:** dopo le correzioni del 2026-11-29, su 150 gesti 93 sono uguali, nessuno è diverso, 49 sono tenuti di proposito, 2 mancano nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-29, su 150 gesti 95 sono uguali, nessuno è diverso, 49 sono tenuti di proposito, nessuno manca nell'app, 1 non si può provare sul banco e 5 sono fuori dal lavoro.
 
 ## Ripasso del 2026-11-28
 
@@ -19,6 +19,11 @@ Inventario dei gesti del prototipo `PLAN-ui/editor.html` in quest'area, e la pro
   - Il pulsante Link della barra apre la finestra «Collegamento», come la minibarra e Ctrl K (126, 127).
   - Ora tenuti (35): i gesti che ci sono solo nell'app e non fanno danni, quelli dove il prototipo mostra solo un avviso o ha un difetto e l'app fa la cosa vera, e le scelte del Markdown e di CodeMirror (il titolo 1, l'annullamento per parole, le parentesi chiuse da sé, il grassetto vuoto come in Word).
   - Dopo: 93 uguali, 0 diversi, 49 tenuti, 2 mancanti.
+- **Correzioni del 2026-11-29** (ramo delle righe rimaste): i due gesti mancanti ci sono.
+  - Il pulsante «Barrato» della barra completa c'era già nell'app vera: la barra finta del banco non lo aveva (124).
+  - L'avviso dopo un inserimento dal «/» c'era già dalle correzioni del 28/11 (150).
+  - Tab nel codice e nel sorgente di un diagramma mette il rientro scelto nelle impostazioni (di serie due spazi, come il prototipo), non più un carattere Tab: la riga è la 151 della pagina della Base, delle tabelle e dei diagrammi (`blocks.dom.test.ts`).
+  - Dopo: 95 uguali, 0 diversi, 49 tenuti, 0 mancanti.
 - **Cambiati dal 21/11:** 13 esiti.
   - Ora uguali: Esc seleziona il blocco (149).
   - Ora diversi: Invio alla fine e a metà di un paragrafo (42, 43: si va a capo nello stesso paragrafo, come nella pagina dei blocchi), «[[bib» (91: nessuna proposta e niente «Crea»), la voce «Base» del «/» (25, che ora c'è e crea la Base), i pulsanti della Base, del foglio e della trasclusione (140, 141, 142, che nell'app agiscono davvero).
@@ -169,7 +174,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 121 | Barra: grassetto con testo scelto | pulsante B | 3418 | grassetto | grassetto | uguale | - |
 | 122 | Barra: grassetto senza testo scelto | pulsante B | 3418 | avviso «Seleziona del testo…» | scrive «`<strong></strong>`» nel testo | tenuto | come Word: senza testo scelto il grassetto si apre vuoto e si scrive dentro; se il cursore esce senza scrivere, la coppia vuota sparisce e il testo resta com'era |
 | 123 | Barra: corsivo con testo scelto | pulsante I | 3418 | corsivo | corsivo | uguale | - |
-| 124 | Barra: barrato (barra completa) | pulsante S | 3418 | barrato | nessun pulsante nella barra, neanche nella barra completa | manca nell'app | il barrato c'è nella minibarra e con Ctrl Maiusc X |
+| 124 | Barra: barrato (barra completa) | pulsante S | 3418 | barrato | pulsante «Barrato» nella barra completa: barrato | uguale | c'era già nell'app vera (`fub.formatting` lo dichiara, `format-bar.test.ts`); mancava solo nella barra finta del banco, che dal 29/11 lo ha con `toolbar=completa`. Come nel prototipo, la barra compatta non lo ha |
 | 125 | Barra: codice in riga (barra completa) | pulsante codice | 3421 | solo avviso «Nel prodotto» | codice in riga | tenuto | l'app fa la cosa vera: il prototipo mostra solo l'avviso |
 | 126 | Barra: collega senza testo scelto | pulsante Link | 3419 | avviso «Seleziona il testo da collegare» | apre la finestra «Collegamento»: testo e destinazione | tenuto | dal 29/11 il pulsante apre la finestra «Collegamento», come Ctrl K: senza testo scelto ci si scrivono testo e destinazione (`format-bar.test.ts`); il prototipo mostra solo un avviso. In Sorgente fa il wikilink, come Ctrl K |
 | 127 | Barra: collega con testo scelto | pulsante Link | 3419 | menu delle note | apre la finestra «Collegamento» con le note | tenuto | dal 29/11 il pulsante apre la finestra «Collegamento» con le note, come la minibarra (riga 77) e Ctrl K (`format-bar.test.ts`) |
@@ -195,14 +200,14 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 147 | Banda: passaggio su un link | suggerimenti del link | 2531, 3297 | «Ctrl sopra un link: l'anteprima · Alt clic: la sbirciata · Alt Invio lo apre» | «Ctrl sopra il link: l'anteprima · Alt+Enter lo apre» | fuori dal lavoro | la banda è fuori dal foglio della cornice; il 21/11: diverso, manca «Alt clic: la sbirciata» |
 | 148 | Ctrl E: lettura | modo lettura | 4402, 4113 | passa alla lettura | passa alla lettura | uguale | il testo della banda in lettura non è stato confrontato |
 | 149 | Esc seleziona il blocco | gestore di Esc | 4397-4398 | seleziona il blocco | seleziona il blocco (un blocco scelto) e mostra la minibarra | uguale | il 21/11 selezionava solo il testo della riga |
-| 150 | Avviso dopo un inserimento dal «/» | avviso (`#toast`) | 2513-2520, 3133 | avviso con il testo e la scorciatoia | nessun avviso | manca nell'app | il prototipo spiega la scorciatoia |
+| 150 | Avviso dopo un inserimento dal «/» | avviso (`#toast`) | 2513-2520, 3133 | avviso con il testo e la scorciatoia | avviso «Elenco di attività» al posto della riga vuota. Senza menu: `- [ ]` | uguale | c'era già dal 28/11 (righe 10 e 11, `slash-gesti.dom.test.ts`); la misura del 28/11 era di prima |
 
 ## Riassunti
 
-- Uguali: 93.
+- Uguali: 95.
 - Diversi: 0.
 - Tenuti di proposito: 49.
-- Mancanti nell'app: 2.
+- Mancanti nell'app: 0.
 - Non provabili sul banco: 1.
 - Fuori dal lavoro: 5.
 - Totale dei gesti: 150.

@@ -857,6 +857,7 @@ export const IT_MENU = {
   "canvas.code.problem.unknown_stroke": "Non c'è un tratto con questo id nel livello.",
   "canvas.code.problem.foreign_layer": "L'inchiostro di questo livello non è di Fub: si conserva com'è.",
   "base_menu.open": "Apri la nota",
+  "base_menu.peek": "Sbircia",
   "base_menu.copy_link": "Copia il link [[ ]]",
   "base_menu.row.copy": "Copia la riga",
   "base_menu.cell.copy": "Copia il valore",

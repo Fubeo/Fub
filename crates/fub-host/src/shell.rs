@@ -242,6 +242,10 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // menu «…» della pagina. **Senza accordo**: si cambia una volta, come una
     // preferenza, non cento volte al giorno.
     ("shell.blocks.toggle", None),
+    // «Commenta la selezione», dal lanciatore come nel prototipo. **Senza
+    // accordo**: Ctrl Alt M è già della keymap dell'editor, che lo prende
+    // prima della shell.
+    ("shell.comment.selection", None),
     // Lo spazio dell'interfaccia (`chrome.compactness`), un passo alla volta
     // come lo zoom: più compatta lascia più posto al foglio. **Senza accordo**:
     // `Mod-=` e `Mod--` sono dello zoom, e un gesto che si fa quando si cambia

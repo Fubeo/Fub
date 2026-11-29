@@ -204,7 +204,10 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   elenchi, citazioni e codice hanno il loro Invio.
 - Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra; sulla
   riga vuota che Invio ha appena aperto torna in fondo al paragrafo in un colpo.
-- Dentro un blocco di codice Tab e Shift+Tab rientrano il codice.
+- Dentro un blocco di codice, anche nel sorgente di un diagramma, Tab mette al
+  cursore il rientro scelto nelle impostazioni (di serie due spazi; quattro, o
+  il carattere Tab); con delle righe scelte le rientra. Shift+Tab toglie un
+  rientro alle righe.
 - Mod+Alt+0 fa un paragrafo, Mod+Alt+1…3 un titolo, 4 un'attività, 5 un
   elenco puntato, 6 uno numerato, 7 un ripiegabile, 8 un blocco di codice;
   valgono anche coi blocchi spenti.

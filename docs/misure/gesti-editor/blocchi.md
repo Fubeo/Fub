@@ -3,7 +3,7 @@
 Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor.html`) e l'app, nell'area dei blocchi: maniglia e «+», menu del blocco, selezione di più blocchi, eliminazione e spostamento, trascinamento, cambio di tipo, Invio, Backspace e Tab nei blocchi, cursore fra un blocco e l'altro.
 
 > **Per chi:** chi corregge l'editor, per sapere quali gesti sono diversi dal prototipo prima di cambiarli.
-> **Risultato:** dopo le correzioni del 2026-11-29, su 102 gesti 75 sono uguali, 22 tenuti perché l'app fa la cosa vera, 1 rimandato, 1 non si può provare sul banco e 3 sono fuori dal lavoro; nessuno è più diverso o manca.
+> **Risultato:** dopo le correzioni del 2026-11-29, su 102 gesti 75 sono uguali, 23 tenuti perché l'app fa la cosa vera, nessuno rimandato, 1 non si può provare sul banco e 3 sono fuori dal lavoro; nessuno è più diverso o manca.
 
 ## Ripasso del 2026-11-28
 
@@ -14,6 +14,7 @@ Confronto gesto per gesto fra il prototipo dell'editor Markdown (`PLAN-ui/editor
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): Invio alla fine o nel mezzo di un paragrafo fa un paragrafo nuovo (61, 62); spostare la prima o l'ultima attività lascia la riga vuota in fondo all'elenco (86, 91); eliminare un blocco dà l'avviso con «Annulla» (31, 47, 48). Dopo: 67 uguali e 27 diversi.
 - **Correzioni dei gesti dei blocchi** (ramo `fix/editor-blocchi-gesti`): Alt+clic sul «+» mette il blocco sopra (6); il clic sulla maniglia apre il menu senza selezionare il testo (7); «Commenta» e «Mostra come» nel menu del blocco (23, 25); con due blocchi scelti il menu ha il nome e le voci del prototipo (37); Esc sceglie il blocco senza la bolla del testo (38); un clic sulla barra in alto toglie la selezione (58). Tenute, con la ragione nella riga, 13 differenze dove l'app fa la cosa vera (13, 15, 20, 25, 36, 54, 56, 57, 60, 74, 76, 77, 78). Dopo: 73 uguali, 11 diversi, 13 tenuti, 1 mancante.
 - **Correzioni del 2026-11-29**: il tasto destro sulla maniglia apre il menu sotto la maniglia (8); al rilascio di un trascinamento la pagina resta dov'è (92). Tenute 9 differenze, con la ragione nella riga (5, 10, 24, 26, 30, 79, 80, 81, 93); rimandato Ctrl+Alt+cifra (96), che è un gesto di scrittura. Dopo: 75 uguali, 22 tenuti, 1 rimandato.
+- **Correzioni del 2026-11-29** (ramo delle righe rimaste): Ctrl+Alt+1 resta il titolo 1 (96), con la ragione della riga 54 di `scrittura.md`. Dopo: 75 uguali, 23 tenuti, 0 rimandati.
 - **Cambiati dal 21/11:** 14 esiti.
   - Ora uguali: il colore del testo (22), il clic fuori dal menu (35), i blocchi spenti con Ctrl A (46), Invio su un elemento vuoto (65), un'attività trascinata sotto la seconda (85).
   - Ora diversi: Invio alla fine di un paragrafo (61, il testo scritto dopo resta nel paragrafo), il trascinamento sopra la prima attività e quello con Ctrl (86, 91: l'elenco cambia struttura), il trascinamento al bordo (92: la pagina torna in cima al rilascio), «Porta su una lavagna» (24, che nell'app agisce davvero).
@@ -139,7 +140,7 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 | 93 | Due blocchi selezionati: si trascina la maniglia di uno | maniglia di un blocco selezionato | 2920–2932, 2935–2955: Si sposta solo il blocco preso; l'altro resta dov'era | Si spostano insieme i due blocchi selezionati | tenuto | tenuto: nell'app si trascina la scelta intera, come in Notion: prendere un blocco scelto e lasciare l'altro indietro sorprende |
 | 94 | Trascinare sulla voce «In cima alla nota» della struttura | voce della struttura → `In cima` | 3005: Non provato: la struttura è un pannello a parte, che la sonda non apre | Non provato: l'app ha bersagli «In fondo a …» fuori colonna, non misurati | fuori dal lavoro | la struttura sta nell'ispettore, fuori dal foglio della cornice |
 | 95 | Ctrl Alt 0 su un titolo | tasti nel blocco | 4404: Il titolo diventa testo | Il titolo diventa testo | uguale | — |
-| 96 | Ctrl Alt 1 su un paragrafo | tasti nel blocco | 4404 (la cifra 1 dà h2): Diventa titolo 2 | Diventa titolo 1 | rimandato | rimandato: Ctrl+Alt+cifra è un gesto di scrittura, in lavoro su `scrittura.md` in un altro ramo |
+| 96 | Ctrl Alt 1 su un paragrafo | tasti nel blocco | 4404 (la cifra 1 dà h2): Diventa titolo 2 | Diventa titolo 1 | tenuto | come la riga 54 di `scrittura.md`: il prototipo non ha il blocco titolo 1 (anche la sua voce «Titolo 1» fa un H2); l'app tiene l'H1 del Markdown, con la cifra uguale al livello in tutta la serie Ctrl Alt 0-8, nei menu e nel «/» (`transform-chords.dom.test.ts`) |
 | 97 | Ctrl Alt 2 su un paragrafo | tasti nel blocco | 4404: Diventa titolo 2 | Diventa titolo 2 | uguale | — |
 | 98 | Ctrl Alt 3 su un paragrafo | tasti nel blocco | 4404: Diventa titolo 3 | Diventa titolo 3 | uguale | — |
 | 99 | Ctrl Alt 4 su un paragrafo | tasti nel blocco | 4404: Diventa elenco di attività | Diventa elenco di attività | uguale | — |
@@ -150,8 +151,8 @@ Esiti: **uguale** (stesso effetto), **diverso** (effetto diverso, dettagli nella
 ## Riepilogo
 
 - Uguali: 75.
-- Tenuti, perché l'app fa la cosa vera: 22.
-- Rimandati: 1.
+- Tenuti, perché l'app fa la cosa vera: 23.
+- Rimandati: 0.
 - Non provabili sul banco: 1.
 - Fuori dal lavoro: 3.
 - Totale: 102 gesti.

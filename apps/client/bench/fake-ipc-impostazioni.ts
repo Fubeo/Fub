@@ -136,6 +136,11 @@ export const FORMAT_COMMANDS: CommandSpec[] = (
     ["markdown.heading.2", "Titolo 2"],
     ["markdown.bold", "Grassetto"],
     ["markdown.italic", "Corsivo"],
+    // Il barrato sta solo nella forma completa (`COMPACT_ACTIONS` di
+    // `panels/format-bar.ts` lo lascia fuori dalla compatta), come nell'app
+    // vera, dove `fub.formatting` lo dichiara: qui c'è soltanto con
+    // `?toolbar=completa`, perché le foto delle altre scene restino quelle.
+    ...(params.get("toolbar") === "completa" ? [["markdown.strikethrough", "Barrato"] as const] : []),
     ["markdown.code", "Codice"],
     ["markdown.link", "Collegamento"],
     ["markdown.list.bullet", "Elenco puntato"],

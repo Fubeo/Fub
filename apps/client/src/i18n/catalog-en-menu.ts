@@ -856,6 +856,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "canvas.code.problem.unknown_stroke": "There is no stroke with this id in the layer.",
  "canvas.code.problem.foreign_layer": "The ink of this layer is not Fub's: it is kept as it is.",
  "base_menu.open": "Open note",
+ "base_menu.peek": "Peek",
  "base_menu.copy_link": "Copy [[ ]] link",
  "base_menu.row.copy": "Copy row",
  "base_menu.cell.copy": "Copy value",

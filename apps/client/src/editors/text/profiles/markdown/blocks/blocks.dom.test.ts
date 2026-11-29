@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
+import { indentUnit } from "@codemirror/language";
 import { history, undo } from "@codemirror/commands";
 import { EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state";
 import { Decoration, EditorView, runScopeHandlers, WidgetType } from "@codemirror/view";
@@ -248,6 +249,18 @@ describe("il codice", () => {
     const view = mount(doc, doc.indexOf("const b"));
     expect(press(view, "Tab")).toBe(true);
     expect(view.state.doc.line(3).text.startsWith("\t") || view.state.doc.line(3).text.startsWith("  ")).toBe(true);
+  });
+
+  // Il prototipo (riga 3910) mette due spazi al cursore nel sorgente di un
+  // diagramma; l'app mette il rientro scelto, di serie due spazi.
+  it("Tab nel sorgente di un diagramma mette il rientro scelto, non un carattere Tab", () => {
+    const diagram = "```mermaid\ngraph TD\nA --> B\n```";
+    const view = mount(diagram, diagram.indexOf("A -->"));
+    expect(press(view, "Tab")).toBe(true);
+    expect(view.state.doc.line(3).text).toBe("  A --> B");
+    const tabbed = mount(diagram, diagram.indexOf("A -->"), vi.fn(), indentUnit.of("\t"));
+    expect(press(tabbed, "Tab")).toBe(true);
+    expect(tabbed.state.doc.line(3).text).toBe("\tA --> B");
   });
 
   it("Mod-a prende prima il codice, poi tutti i blocchi", () => {

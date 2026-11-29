@@ -357,6 +357,7 @@ describe("il tasto destro nella base", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const opened: string[] = [];
+    const peeked: string[] = [];
     const invokeCommand = vi.fn(async () => ({}));
     const surface = mountBaseSurface("base", { paneId: "base-menu", documentId: "views/all.base", parent: host }, {
       queryIndex: query,
@@ -364,6 +365,7 @@ describe("il tasto destro nella base", () => {
       viewState: async () => null,
       setViewState: async () => {},
       onOpenDocument: (doc) => void opened.push(doc),
+      onPeekDocument: (doc) => void peeked.push(doc),
     });
     const pointing = vi.spyOn(document, "elementFromPoint");
     try {
@@ -375,8 +377,13 @@ describe("il tasto destro nella base", () => {
       expect(menu.note).toEqual({ kind: "note", id: "00000.md" });
       const items = menu.context as readonly SurfaceMenuItem[];
       // Come nel prototipo (C19, riga 4252): prima la nota, poi la cella.
-      expect(items.map((item) => item.id)).toEqual(["base.row.open", "base.row.copy_link", "base.row.copy", "base.cell.copy", "base.cell.search", "base.cell.clear"]);
+      expect(items.map((item) => item.id)).toEqual(["base.row.open", "base.row.peek", "base.row.copy_link", "base.row.copy", "base.cell.copy", "base.cell.search", "base.cell.clear"]);
       items.find((item) => item.id === "base.row.open")!.run!();
+      expect(opened).toEqual(["00000.md"]);
+      // «Sbircia» porta la nota della riga alla sbirciata, senza aprirla.
+      expect(items.find((item) => item.id === "base.row.peek")!.label).toBe("Sbircia");
+      items.find((item) => item.id === "base.row.peek")!.run!();
+      expect(peeked).toEqual(["00000.md"]);
       expect(opened).toEqual(["00000.md"]);
       items.find((item) => item.id === "base.cell.search")!.run!();
       expect(host.querySelector<HTMLInputElement>(".base-search")!.value).toBe("ready");
