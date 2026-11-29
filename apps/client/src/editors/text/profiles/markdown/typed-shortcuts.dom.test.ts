@@ -31,7 +31,7 @@ afterEach(() => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function note(doc: string, blocks: boolean, cursor = doc.length): Promise<EditorView> {
+async function note(doc: string, blocks: boolean, cursor = doc.length, mode?: "source"): Promise<EditorView> {
   vi.mocked(settings).mockResolvedValue([toggle("editor.blocks", blocks), toggle("editor.vim", false)]);
   const parent = document.createElement("div");
   document.body.append(parent);
@@ -45,6 +45,7 @@ async function note(doc: string, blocks: boolean, cursor = doc.length): Promise<
   });
   mounted.push({ ed, parent });
   ed.buffer.setDoc(doc);
+  if (mode) ed.setMode(mode);
   await settle();
   await settle();
   const view = EditorView.findFromDOM(parent)!;
@@ -100,6 +101,10 @@ const START = "Testo.\n\n";
 /// Il testo che resta dopo il cursore quando si scrive a metà nota.
 const END = "\n\nRiga dopo.\n";
 
+/// Il fondo del modello «Giornaliera» dei tester, scritto come la tastiera:
+/// la chiusura scritta a mano non ne lascia una seconda in fondo (IMP-2801).
+const DAILY = "## Compiti di oggi\n```tasks\nnot done\ndue today\nsort by due\n```\n\n## Pensieri\n";
+
 const CASES: readonly { name: string; typed: string; saved: string }[] = [
   { name: "il grassetto scritto coi suoi asterischi (IMP-611)", typed: "Paragrafo normale: **grassetto** qui.", saved: "Paragrafo normale: **grassetto** qui." },
   { name: "il corsivo e il grassetto insieme", typed: "Un *corsivo* e un **forte**.", saved: "Un *corsivo* e un **forte**." },
@@ -109,9 +114,23 @@ const CASES: readonly { name: string; typed: string; saved: string }[] = [
   { name: "il richiamo «[!tip]» scritto a mano (IMP-6108)", typed: "> [!tip] Consiglio di prova\ntesto", saved: "> [!tip] Consiglio di prova\n> testo" },
   { name: "il richiamo «[!note]» scritto a mano (IMP-6108)", typed: "> [!note] Titolo del richiamo", saved: "> [!note] Titolo del richiamo" },
   { name: "il blocco mermaid scritto a mano e chiuso a mano (IMP-6107)", typed: "```mermaid\nflowchart TD\nA -->\n```\nDopo.", saved: "```mermaid\nflowchart TD\nA -->\n```\nDopo." },
+  { name: "il recinto «tasks» del modello «Giornaliera» scritto riga dopo riga (IMP-2801)", typed: DAILY, saved: DAILY },
   { name: "il collegamento scritto a mano coi suoi segni", typed: "Vedi [la guida](https://a.b/c) qui.", saved: "Vedi [la guida](https://a.b/c) qui." },
   { name: "la frazione a blocco scritta in LaTeX (IMP-420)", typed: "$$r = \\frac{\\ln L_t}{t}$$\nFine.", saved: "$$r = \\frac{\\ln L_t}{t}$$\nFine." },
 ];
+
+describe("in Sorgente", () => {
+  it("il recinto «tasks» del modello «Giornaliera» scritto riga dopo riga resta chiuso una volta (IMP-2801)", async () => {
+    const view = await note(START, false, START.length, "source");
+    await type(view, DAILY);
+    expect(view.state.doc.toString()).toBe(START + DAILY);
+  });
+  it("lo stesso a metà nota", async () => {
+    const view = await note(START + END, false, START.length, "source");
+    await type(view, DAILY);
+    expect(view.state.doc.toString()).toBe(START + DAILY + END);
+  });
+});
 
 for (const blocks of [false, true]) {
   describe(blocks ? "coi Blocchi" : "nella Live", () => {
