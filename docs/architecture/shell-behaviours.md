@@ -119,7 +119,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Aprire o chiudere una cartella rifà solo il suo sottoalbero, e si muove
   solo ciò che si vede (`panels/explorer-view.ts`, `explorer-motion.ts`).
 - **Binario.** Riordino e nascondimento sono `chrome.rail.order` e
-  `chrome.rail.hidden`; la voce «Ripristina ordine e icone predefiniti» li
+  `chrome.rail.hidden`. Le icone si riordinano trascinandole (la metà alta
+  di quella sotto il puntatore mette prima, la bassa dopo, e il tratto
+  d'accento dell'albero segna dove), con Alt+↑ e Alt+↓ o dal menu: tutte e
+  tre le strade scrivono lo stesso ordine, e se la scrittura fallisce torna
+  quello di prima con un avviso (`panels/rail.ts`); la voce «Ripristina ordine e icone predefiniti» li
   riporta a `[]`. Il clic su Cerca o su Note fa la strada della loro
   scorciatoia (`enterPanel` in `panels/sidebar.ts`): la barra si apre e il
   fuoco entra nel campo della ricerca, col testo già scritto selezionato, o
@@ -161,6 +165,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`panels/tab-names.ts`) e a cedere con l'ellissi è la testa, così resta a
   vista la parte che li distingue. Il nome intero resta nel nome accessibile
   e nel suggerimento.
+  Una linguetta lasciata su un'altra, nello stesso riquadro o in un altro,
+  cade dal lato scelto: la metà sinistra la mette prima, la destra dopo, e
+  mentre si trascina un tratto d'accento dritto di 2 px, quello dell'albero,
+  segna il posto; dove non cambierebbe niente il tratto non c'è
+  (`panels/tab-drag.ts`).
   Chiusa, aperta o spostata una linguetta, le altre (e il «+») scorrono dal
   posto di prima a quello nuovo in un passo solo: la misura è già quella
   finale dal primo fotogramma e si muove solo una trasformazione; col moto

@@ -41,6 +41,7 @@
 // la forma dei record; questo file non ne è un secondo, e infatti le risposte
 // che compone sono tipizzate dal contratto e non da sé.
 import { fakeNoteTypes } from "./fake-note-types";
+import { fakeUndoJournal } from "./fake-undo";
 import type {
   ComponentAction,
   InstalledPluginInfo,
@@ -1223,14 +1224,14 @@ export function createFakeHost(options: Options = {}): FakeHost {
     return answer;
   }
 
-  /// I tipi di nota (E5): elenco, tipo di una nota, nota da un tipo, e la
-  /// proprietà scritta in un file con il suo annulla.
+  /// I tipi di nota (E5): elenco, tipo, nota da un tipo, proprietà col suo annulla.
   const noteTypes = fakeNoteTypes({
     docs: () => [...docs].map(([id, doc]) => [id, { text: doc.text, revision: doc.revision }]),
     read: (id) => docs.get(id),
     write,
     changed: (id) => void emit({ type: "document_changed", id }),
   });
+  const journaled = fakeUndoJournal((id, args, mode) => command(id, args, mode)); // `vault.undo` come il kernel
 
   function command(id: string, args: Record<string, unknown> | null, mode: InvokeMode) {
     const typed = noteTypes.command(id, args);
@@ -1296,8 +1297,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
         const to = String(args?.to);
         const before = docs.get(from);
         if (!before) throw new Error(`host fake: «${from}» non esiste`);
-        // Come il kernel, una destinazione occupata è un rifiuto e mai una
-        // sovrascrittura: la nota che c'era resta, e quella spostata pure.
+        // Come il kernel, una destinazione occupata è un rifiuto, mai una sovrascrittura.
         if (to !== from && docs.has(to)) throw { kind: "already_exists", message: `«${to}» c'è già` } satisfies PluginError;
         // Come il kernel, la rinomina si porta dietro i wikilink che la
         // nominavano (anche quelli della nota stessa): le note toccate
@@ -1314,7 +1314,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           write(id, text);
           emit({ type: "document_changed", id });
         }
-        return { notify: null, effect: { kind: "done" as const }, undo: null, partial: null };
+        return { notify: `«${from}» è diventata «${to}»`, effect: { kind: "done" as const }, undo: { label: `lo spostamento di «${from}» in «${to}»`, steps: [{ kind: "command" as const, command: "note.rename", args: { doc: to, to: from } }] }, partial: null };
       }
       case "trash.os": {
         // Il finto non ha un cestino di sistema: ripiega, come l'host vero su
@@ -1912,7 +1912,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           // Un comando che rifiuta **rifiuta la promessa**, come attraverso l'IPC:
           // un'eccezione sincrona qui sfuggirebbe a chi aspetta con `.catch`.
           try {
-            return Promise.resolve(command(commandId, args ?? null, mode ?? "apply"));
+            return Promise.resolve(journaled(commandId, args ?? null, mode ?? "apply"));
           } catch (error) {
             return Promise.reject(error);
           }

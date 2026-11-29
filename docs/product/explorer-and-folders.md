@@ -53,6 +53,9 @@ crea la cartella dove stanno le note scelte se sono tutte nella stessa
 cartella, altrimenti nella radice visibile (il vault o lo spazio attivo), e il
 dialogo del nome lo dice prima («Nuova cartella in Progetti», «Nuova cartella
 nella radice»).
+Una nota trascinata in una cartella lo dice con l'avviso di una cartella
+spostata, con «Annulla»: Annulla la riporta dov'era, anche aperta in una
+linguetta con modifiche non ancora salvate, che la seguono.
 Più note spostate insieme (dalla barra, dal trascinamento o in una cartella
 nuova) vanno una alla volta: un avviso dice a che punto sono («Sposto 60 note
 in Clienti: 12 di 60…»), e alla fine uno solo dice quante sono arrivate. Una

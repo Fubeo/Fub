@@ -58,7 +58,7 @@ export const FRAME: PartAnatomy = {
     {
       name: "rail",
       states: SELECTABLE,
-      hooks: ["rail", "rail-main", "rail-foot", "rail-btn", "rail-btn-manage", "rail-notch"],
+      hooks: ["rail", "rail-main", "rail-foot", "rail-btn", "rail-btn-manage", "rail-notch", "drop-before", "drop-after"],
     },
     { name: "inspector-tabs", states: SELECTABLE, hooks: ["inspector-tabs", "inspector-tab", "inspector-title", "inspector-follows"] },
     {
