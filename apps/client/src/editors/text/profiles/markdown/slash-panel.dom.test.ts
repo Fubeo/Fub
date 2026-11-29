@@ -85,11 +85,13 @@ function editor(real = false) {
   };
   const key = (name: string) => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
   const inStep = () => open?.classList.contains("is-step") === true && open.isConnected;
+  /// La voce accesa del pannello, quella che Invio sceglie.
+  const lit = () => open?.querySelector('[aria-selected="true"]')?.textContent ?? null;
   const destroy = () => {
     engine.destroy();
     parent.remove();
   };
-  return { engine, view, type, key, inStep, destroy };
+  return { engine, view, type, key, inStep, lit, destroy };
 }
 
 afterEach(() => document.body.replaceChildren());
@@ -185,6 +187,55 @@ describe("il menu «/» con le battute vere", () => {
       key("Enter");
       key("Enter");
       expect(engine.getDoc()).toBe('Riga di prova.\n<span class="fub-color-brown">uova </span>');
+    } finally {
+      destroy();
+    }
+  });
+});
+
+// UX-610: «tabella» scritta nel «/» e Invio. Invio sceglie la voce accesa,
+// che apre il passo della griglia (3 × 3 di partenza, come il prototipo); il
+// secondo Invio mette la tabella. Con la query le tessere non ci sono; senza,
+// la Tabella è la quarta tessera.
+describe("la tabella dal «/» con Invio (UX-610)", () => {
+  const rows = (doc: string) => doc.split("\n").filter((line) => line.startsWith("|"));
+
+  for (const query of ["tabella", "tab", "table", "Tabella"]) {
+    it(`«/${query}», Invio, Invio: la tabella 3 × 3 al posto della query`, () => {
+      const { engine, view, type, key, inStep, lit, destroy } = editor();
+      try {
+        engine.setDoc("Riga di prova.\n");
+        view.dispatch({ selection: EditorSelection.cursor(engine.getDoc().length) });
+        type(`/${query}`);
+        expect(lit()).toContain("Tabella");
+        key("Enter");
+        expect(inStep()).toBe(true);
+        key("Enter");
+        expect(inStep()).toBe(false);
+        const doc = engine.getDoc();
+        expect(doc).not.toContain(`/${query}`);
+        // L'intestazione, la riga dei trattini e due righe di celle.
+        expect(rows(doc)).toHaveLength(4);
+        expect(rows(doc)[0]!.split("|").length - 2).toBe(3);
+      } finally {
+        destroy();
+      }
+    });
+  }
+
+  it("dalle tessere in cima: tre frecce a destra accendono la Tabella, e Invio, Invio la mettono", () => {
+    const { engine, view, type, key, inStep, lit, destroy } = editor();
+    try {
+      engine.setDoc("Riga di prova.\n");
+      view.dispatch({ selection: EditorSelection.cursor(engine.getDoc().length) });
+      type("/");
+      for (let n = 0; n < 3; n++) key("ArrowRight");
+      expect(lit()).toContain("Tabella");
+      key("Enter");
+      expect(inStep()).toBe(true);
+      key("Enter");
+      expect(rows(engine.getDoc())).toHaveLength(4);
+      expect(engine.getDoc()).not.toContain("/");
     } finally {
       destroy();
     }
