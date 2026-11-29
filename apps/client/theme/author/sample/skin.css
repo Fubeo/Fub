@@ -33038,7 +33038,7 @@ h6.ui-heading {
   color: var(--accent);
 }
 
-.components-tag--orphan {
+.components-tag--orphan, .components-tag--missing {
   background: var(--warning-wash);
   color: var(--warning);
 }

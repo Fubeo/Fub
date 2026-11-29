@@ -527,6 +527,36 @@ export function showComponent(id: string): boolean {
   return true;
 }
 
+/// Se qualcuno sa aprire le righe dei componenti e delle impostazioni: senza
+/// il pannello (una finestra che non lo monta) i comandi che ci portano non
+/// stanno nella palette.
+export function settingRowsReachable(): boolean {
+  return componentRowOpener !== null && settingRowOpener !== null;
+}
+
+/// Chi apre le impostazioni sulla sezione di una riga.
+export type SettingRowOpener = (key: string) => void;
+
+let settingRowOpener: SettingRowOpener | null = null;
+
+/// Registra chi apre le impostazioni sulla riga di una chiave; restituisce chi
+/// la toglie. Vince l'ultima registrazione, come per i componenti.
+export function registerSettingRow(open: SettingRowOpener): () => void {
+  settingRowOpener = open;
+  return () => {
+    if (settingRowOpener === open) settingRowOpener = null;
+  };
+}
+
+/// Apre le impostazioni sulla sezione della chiave `key`; falso se nessuno sa
+/// aprirle. Una chiave che non c'è (il suo componente spento) apre le
+/// impostazioni e basta.
+export function showSetting(key: string): boolean {
+  if (settingRowOpener === null) return false;
+  settingRowOpener(key);
+  return true;
+}
+
 /// Gli accordi riconfigurati, letti dalle impostazioni.
 ///
 /// La mappa è chiave d'impostazione → valore, e non id di comando → accordo:

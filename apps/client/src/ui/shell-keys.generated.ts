@@ -82,6 +82,8 @@ export const SHELL_KEYS = {
   "shell.note.new": "Mod-n",
   "shell.draw.import": null,
   "shell.settings": "Mod-,",
+  "shell.proof.component": null,
+  "shell.proof.language": null,
   "shell.sidebar.toggle": "Mod-Alt-b",
   "shell.inspector.toggle": "Mod-Alt-i",
   "shell.tab.reopen": "Mod-Shift-t",

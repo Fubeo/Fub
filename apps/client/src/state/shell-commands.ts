@@ -10,7 +10,7 @@ import { promptText } from "../ui/dialogs";
 import { activeDoc, layout } from "./layout";
 import { applyWorkspace, deleteWorkspace, getWorkspace, renameWorkspace, updateWorkspace } from "./workspaces";
 import { state } from "./store";
-import { registerShellCommand } from "../ui/commands";
+import { registerShellCommand, settingRowsReachable, showComponent, showSetting } from "../ui/commands";
 import { applyShellLayout } from "./shell-layout";
 import { addBookmark, type BookmarkTarget } from "./bookmarks";
 import { openDocument } from "./document-controller";
@@ -99,6 +99,24 @@ function currentExpanded(): string[] {
 /// manifest mandato a Main/FrontendIntegration; gli accordi restano quelli
 /// del generato (tutti `None`, personalizzabili, zero collisioni nuove).
 export function mountShellOwnerCommands(): void {
+  // Il correttore dalla palette: chi cerca «correttore» trova il
+  // suo interruttore, con lo stato del dizionario, e la lingua del testo.
+  registerShellCommand({
+    id: "shell.proof.component",
+    title: "commands.proof.component",
+    description: "commands.proof.component.desc",
+    layer: "global",
+    available: settingRowsReachable,
+    run: () => void showComponent("fub.proof"),
+  });
+  registerShellCommand({
+    id: "shell.proof.language",
+    title: "commands.proof.language",
+    description: "commands.proof.language.desc",
+    layer: "global",
+    available: settingRowsReachable,
+    run: () => void showSetting("proof.language"),
+  });
   registerShellCommand({
     id: "shell.tab.pin",
     title: "commands.tab.pin",
