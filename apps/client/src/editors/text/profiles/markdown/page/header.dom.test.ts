@@ -478,6 +478,7 @@ describe("«Collegata da» (#479)", () => {
     const key = row.querySelector(".cm-fub-page-prop-key")!;
     expect(key.tagName).toBe("SPAN");
     expect(key.textContent).toBe("Collegata da · libri");
+    expect(key.getAttribute("title"), "la colonna stretta taglia l'etichetta").toBe("Collegata da · libri");
     expect(row.querySelector("button")).toBeNull();
     expect(row.querySelector(".cm-fub-page-prop-value")!.textContent).toBe("Dune, Fondazione e altre 3");
     const names = [...row.querySelectorAll<HTMLAnchorElement>("a.cm-fub-prop-rel")];

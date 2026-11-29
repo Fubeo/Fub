@@ -255,10 +255,12 @@ export function linkerRow(group: LinkerGroup, host: PropertyRowHost, life: Lifet
   row.dataset.key = group.key;
   const key = document.createElement("span");
   key.className = "cm-fub-page-prop-key";
-  key.title = group.key;
   const name = document.createElement("span");
   name.className = "cm-fub-page-prop-name";
   name.textContent = liveStrings.t("page.properties.linked_from", { key: group.key });
+  // Tutta l'etichetta: nella colonna stretta (700 px) si taglia, e la chiave
+  // è la parte che conta.
+  key.title = name.textContent;
   key.replaceChildren(...[figure(KIND_ICONS.relation)].filter((node): node is SVGElement => node !== null), name);
   const value = document.createElement("span");
   value.className = "cm-fub-page-prop-value";
