@@ -20,7 +20,7 @@ cover-y: 30         # dove sta la copertina, da 0 (in cima) a 100
 cssclasses: [wide, sans]
 ```
 
-- **Il titolo** è il nome del file; per la pagina di una cartella
+- **Il titolo** è il nome del file (o `title:`, sotto); per la pagina di una cartella
   (`Viaggio/_index.md`, vedi [Esplora e cartelle](explorer-and-folders.md)) è
   il nome della cartella. Svuotato, il campo dice «Senza titolo» in grigio,
   come il prototipo. In Scrittura si scrive in riga: Invio o l'uscita dal
@@ -46,6 +46,30 @@ cssclasses: [wide, sans]
   per tasto, e Ctrl+Maiusc+Z o Ctrl+Y ripetono; con un nome scritto nel campo
   annullano prima quello.
   In sola lettura non si modifica.
+- **Il titolo da `title:`.** Se il frontmatter ha `title:` con un testo non
+  vuoto, il titolo grande dice quello, in Scrittura e in Lettura; la scheda e
+  l'albero tengono il nome del file. Il motivo: chi arriva da Notion, Zotero o
+  un'esportazione ha file con nomi tecnici (`Ferrante 2021 5a3f.md`) e il
+  titolo vero in `title:`; Obsidian e i generatori di siti lo leggono così.
+  Il campo lo dice al passaggio del mouse, e scriverci riscrive `title:` con un
+  passo d'annullamento, senza rinominare il file: un avviso lo dice («Scritto
+  nel frontmatter: title: … Il file resta «Nota.md».»), e la riga dei
+  suggerimenti dice «scrive il titolo e scende nel testo». Se `title:` è
+  cambiato intanto (un altro riquadro, il disco), la scrittura si rifiuta, il
+  titolo torna e un avviso lo dice. Un titolo svuotato torna a quello di prima:
+  `title:` si toglie dal menu della sua proprietà, che resta fra le altre.
+  Un `title:` che non è un testo (una lista, un numero, una data, `true`,
+  una mappa; `"2021"` fra virgolette sì), un frontmatter che non si legge e la
+  pagina di una cartella (`_index.md`) tengono il nome del file. L'H1 in cima
+  che dice il titolo mostrato si ripiega come col nome, e scrivere il titolo
+  lo riscrive nello stesso passo.
+- **La nota appena nata.** Una nota creata col nome di serie («Crea un file
+  nuovo → Nota» o un tipo, Ctrl+N, la palette) apre col cursore nel titolo e
+  il nome selezionato: ciò che si scrive per primo è il nome, come in Notion.
+  Invio o Tab lo applicano con la rinomina del titolo (coi link) e portano al
+  testo; Esc lascia il nome di serie e porta al testo. Vale una volta sola: una
+  nota che c'era già, aperta in qualsiasi modo, mette il cursore nel testo, e
+  lì Tab nel titolo resta il giro dei controlli della testata.
 - **Il primo H1.** Se la prima riga che si legge dopo il frontmatter (righe
   vuote e commenti `%%` o `<!-- -->` a parte) è un H1 che, a parte maiuscole,
   spazi, punteggiatura e formattazione, dice il nome (l'id di blocco `^x` e i
@@ -249,6 +273,12 @@ Le scene `testata-*` e `mobile-testata` del banco la fotografano.
   le scrive con un passo d'annullamento e controlla l'impronta
   (`writePropertyChecked`), `surface.ts` legge il registro e cabla «Tipo» e la
   ricerca delle persone;
+- `apps/client/src/editors/text/profiles/markdown/page/title-source.ts`:
+  quando `title:` dà il titolo (`titleEntry`); `blocks/page.ts` lo scrive
+  (`writeTitleInNote`);
+- `apps/client/src/state/fresh-title.ts`: il segno della nota appena nata,
+  messo da `state/new-note.ts`; `blocks/fresh-title.ts` porta il cursore nel
+  titolo (`focusTitleForNaming` in `page/header.ts`);
 - `apps/client/src/state/page-rename.ts`: la rinomina dal titolo;
   `apps/client/src/state/page-icons.ts`: le icone fuori dalla pagina;
   `apps/client/src/ui/page-mark.ts`: che cosa vuol dire un valore d'icona

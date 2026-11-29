@@ -5,7 +5,8 @@
 //
 // Il titolo è il nome del file, e per la pagina di una cartella
 // (`X/_index.md`, decisione 0229) il nome della cartella: in Scrittura si
-// scrive in riga, e cambiarlo è una rinomina. Icona, copertina, larghezza e
+// scrive in riga, e cambiarlo è una rinomina. Una nota con `title:` nel
+// frontmatter mostra quello, e cambiarlo riscrive `title:` (`title-source.ts`). Icona, copertina, larghezza e
 // carattere stanno nel frontmatter, scritti col codice delle proprietà
 // (toppe mirate: commenti e ordine del YAML restano). Il file resta
 // Markdown, e Sorgente mostra le stesse righe.
@@ -24,11 +25,12 @@ import type { PropertiesDisplay } from "../../../properties-display";
 import { lastEntry, listItems, propertyBlock, type PropertyBlock, type PropertyEntry, type PropertyWrite } from "../properties";
 import type { PropertyType } from "../../../../../host/enums.generated";
 import { addedType, declaredType, emptyWriteFor, NO_TYPES, type PropertyTypes } from "./properties/kind";
-import { propertyActions, type WriteOutcome } from "./properties/row";
+import { entryStamp, propertyActions, type WriteOutcome } from "./properties/row";
 import type { NewOption, RelationPort } from "./properties/values";
 import { liveStrings } from "../strings";
 import { coverElement, coverYOf } from "./cover";
 import { foldedHeading } from "./title";
+import { titleEntry } from "./title-source";
 import { featuredProperties, propertiesElement, samePageProperties, type PageProperties } from "./featured";
 import type { NoteType, NoteTypeList, NoteTypeState } from "../../../../../state/note-types";
 import { openIconPicker } from "./icon-picker";
@@ -92,7 +94,17 @@ export interface PageOptions {
 
 /// Ciò che la testata mostra, letto dallo stato e dalle opzioni.
 export interface PageData {
+  /// Il titolo grande: `title:` del frontmatter, se è un testo, se no il nome
+  /// della pagina.
   readonly title: string;
+  /// Da dove viene il titolo: cambiarlo rinomina il file (`file`) o riscrive
+  /// `title:` (`property`).
+  readonly titleFrom: "file" | "property";
+  /// Il nome della pagina (del file, o della cartella di cui è la pagina).
+  readonly page: string;
+  /// L'impronta della voce `title` (`entryStamp`), quando il titolo viene da
+  /// lì: la scrittura dal titolo non copre un valore cambiato intanto.
+  readonly titleStamp: string | null;
   readonly folder: boolean;
   readonly icon: string | null;
   readonly cover: string | null;
@@ -130,9 +142,15 @@ export function pageData(
   const typed = noteType?.state === "typed" ? noteType.type : null;
   const split = featuredProperties(entries, factTags, typed ? typed.featured : null);
   const unreadable = block?.unreadable ?? false;
+  const page = options.page?.() ?? "";
+  const folder = options.folderPage?.() ?? false;
+  const own = titleEntry(block, folder);
   return {
-    title: options.page?.() ?? "",
-    folder: options.folderPage?.() ?? false,
+    title: own ? own.value.trim() : page,
+    titleFrom: own ? "property" : "file",
+    page,
+    titleStamp: own ? entryStamp(own) : null,
+    folder,
     // Un'emoji o una figura (`icon: fub:book`); un path o un indirizzo
     // scritto da un'altra app non è un'icona (`page-mark.ts`).
     icon: pageMarkValue(value("icon")),
@@ -161,7 +179,8 @@ export function pageData(
 
 /// La stessa testata, a parte la riga dei dati.
 export function samePage(a: PageData, b: PageData): boolean {
-  return a.title === b.title && a.folder === b.folder && a.icon === b.icon && a.cover === b.cover
+  return a.title === b.title && a.titleFrom === b.titleFrom && a.page === b.page && a.titleStamp === b.titleStamp
+    && a.folder === b.folder && a.icon === b.icon && a.cover === b.cover
     && a.coverY === b.coverY && a.description === b.description
     && a.readOnly === b.readOnly && a.renamable === b.renamable && a.subpages === b.subpages
     && a.unreadable === b.unreadable && typeStamp(a.noteType) === typeStamp(b.noteType)
@@ -210,6 +229,10 @@ export interface PageHost {
   /// Rinomina col titolo scritto; `null` (o quanti link ha aggiornato) se
   /// è andata.
   rename?(name: string): Promise<PageRenameAnswer>;
+  /// Il titolo che viene da `title:` (UX-413): riscrive la voce, se vale
+  /// ancora `expected` (`entryStamp`), con un passo d'annullamento, e l'H1
+  /// ripiegato nello stesso gesto. Il file non cambia nome.
+  writeTitle?(name: string, expected: string | null): WriteOutcome;
   notify?(message: NoticeMessage, tone: "info" | "guasto"): void;
   /// «Nuova sottopagina»: crea, scrive il link e dice com'è andata.
   subpage?(name: string): Promise<void>;
@@ -492,29 +515,68 @@ export function renamedNotice(name: string, links: number): string {
   return liveStrings.plural(links, "page.renamed.links.one", "page.renamed.links", { name, count: links });
 }
 
-/// Il titolo in Scrittura: un campo. Invio o l'uscita rinominano, Esc torna
-/// al nome di prima; Invio ed Esc portano al testo.
+/// La nota appena nata col nome di serie (UX-412): il cursore va nel titolo,
+/// col nome scelto, così ciò che si scrive per primo è il nome. Finché il
+/// fuoco resta lì anche Tab porta al testo, come Invio. Torna `false` se il
+/// titolo non si scrive (sola lettura, nessuna rinomina).
+export function focusTitleForNaming(root: Element): boolean {
+  const title = root.querySelector<HTMLInputElement>("input.cm-fub-page-title");
+  if (!title || title.readOnly) return false;
+  title.dataset.naming = "";
+  title.focus({ preventScroll: true });
+  title.select();
+  return true;
+}
+
+/// L'avviso del titolo scritto in `title:`: la riga finita nel file, e il nome
+/// del file che resta.
+function titleWrittenNotice(name: string, page: string): string {
+  return liveStrings.t("page.title.written", { name, file: `${page}.md` });
+}
+
+/// Il titolo in Scrittura: un campo. Invio o l'uscita rinominano (o, per il
+/// titolo che viene da `title:`, riscrivono la voce), Esc torna al nome di
+/// prima; Invio ed Esc portano al testo.
 function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lifetime): HTMLInputElement {
   const title = document.createElement("input");
+  const fromProperty = data.titleFrom === "property";
   title.type = "text";
   title.className = "cm-fub-page-title";
   title.dataset.pageNav = "";
+  title.dataset.titleFrom = data.titleFrom;
   title.value = data.title;
   title.spellcheck = false;
   title.autocomplete = "off";
   title.setAttribute("aria-label", liveStrings.t("page.title"));
   // Svuotato, il campo dice cosa manca, come il prototipo (`.ptitle:empty`).
   title.placeholder = liveStrings.t("page.title.placeholder");
-  title.title = liveStrings.t(data.folder ? "page.title.folder" : "page.title.file");
-  title.readOnly = data.readOnly || !data.renamable || !host.rename;
+  title.title = liveStrings.t(fromProperty ? "page.title.property" : data.folder ? "page.title.folder" : "page.title.file");
+  title.readOnly = data.readOnly || (fromProperty ? data.unreadable || !host.writeTitle : !data.renamable || !host.rename);
   let busy = false;
+  // Il titolo di `title:`: una scrittura nel frontmatter, con l'H1 ripiegato,
+  // e il file tiene il suo nome.
+  const writeTitle = (name: string): void => {
+    const outcome = host.writeTitle!(name, data.titleStamp);
+    if (outcome === "written") {
+      host.notify?.(titleWrittenNotice(name, data.page), "info");
+      return;
+    }
+    if (life.closed) return;
+    title.value = data.title;
+    if (outcome === "conflict") host.notify?.(liveStrings.t("page.title.conflict"), "guasto");
+  };
   const commit = async (): Promise<void> => {
     const name = title.value.trim();
-    if (busy || title.readOnly || !host.rename) return;
+    if (busy || title.readOnly || (fromProperty ? !host.writeTitle : !host.rename)) return;
     if (name === "" || name === data.title) {
       title.value = data.title;
       return;
     }
+    if (fromProperty) {
+      writeTitle(name);
+      return;
+    }
+    if (!host.rename) return;
     busy = true;
     title.readOnly = true;
     root.setAttribute("aria-busy", "true");
@@ -548,7 +610,11 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
       }
       return;
     }
-    if (event.key === "Enter") {
+    // Tab porta al testo solo nella nota appena nata, dove il titolo è il
+    // primo passo (`focusTitleForNaming`); altrove resta il giro dei controlli.
+    const naming = event.key === "Tab" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey
+      && title.dataset.naming !== undefined;
+    if (event.key === "Enter" || naming) {
       event.preventDefault();
       event.stopPropagation();
       void commit();
@@ -560,7 +626,10 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
       host.toBody();
     }
   });
-  life.listen(title, "blur", () => void commit());
+  life.listen(title, "blur", () => {
+    delete title.dataset.naming;
+    void commit();
+  });
   return title;
 }
 
@@ -642,7 +711,7 @@ function openSubpageDialog(host: PageHost, anchor: HTMLElement, data: PageData, 
   });
   const note = document.createElement("p");
   note.className = "cm-fub-page-note";
-  note.textContent = liveStrings.t(data.folder ? "page.subpage.inside" : "page.subpage.move", { page: data.title });
+  note.textContent = liveStrings.t(data.folder ? "page.subpage.inside" : "page.subpage.move", { page: data.page });
   const actions = document.createElement("div");
   actions.className = "cm-fub-page-actions";
   const make = document.createElement("button");

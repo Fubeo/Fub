@@ -630,6 +630,12 @@ export type PropertyWrite = string | number | boolean | readonly string[] | { re
 
 const ISO_STAMP = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/;
 
+/// Un valore nudo che YAML non legge come un testo: un sì/no, un nullo, un
+/// numero, una data o una data e ora. Fra virgolette sarebbe un testo.
+export function plainNotText(value: string): boolean {
+  return RESOLVES_ELSEWHERE.test(value) || ISO_STAMP.test(value);
+}
+
 /// La chiave come YAML la scrive: nuda se si legge uguale, se no fra
 /// virgolette doppie.
 function keyText(key: string): string {

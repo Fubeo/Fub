@@ -129,6 +129,8 @@ export interface HintFocus {
   /// Dove porta ↓ dal titolo: alle voci della testata (le proprietà,
   /// «Aggiungi una proprietà»), se ce ne sono, se no al testo.
   readonly titleDown?: "properties" | "text";
+  /// Il titolo viene da `title:` (UX-413): Invio lo scrive, non rinomina.
+  readonly titleProperty?: boolean;
 }
 
 type LiveKey = Parameters<typeof liveStrings.t>[0];
@@ -145,7 +147,7 @@ export function markdownHints(state: EditorState, focus: HintFocus, slash: boole
   if (state.readOnly) return null;
   if (focus.title) {
     return { id: "title", items: [
-      keys(["Enter"], "live.keys.title.rename"),
+      keys(["Enter"], focus.titleProperty ? "live.keys.title.write" : "live.keys.title.rename"),
       keys(["ArrowDown"], focus.titleDown === "properties" ? "live.keys.title.properties" : "live.keys.title.down"),
       keys(["Escape"], "live.keys.title.cancel"),
     ] };
@@ -222,10 +224,12 @@ export function liveHints(slash: () => boolean = () => false): Extension {
       title = false;
       /// Dove porta ↓ dal titolo che ha il fuoco (`HintFocus.titleDown`).
       titleDown: "properties" | "text" = "text";
+      /// Il titolo che ha il fuoco viene da `title:`.
+      titleProperty = false;
       readonly hints: HintSource;
       constructor(readonly view: EditorView) {
         this.decorations = decorate(view, slash);
-        this.hints = openHintSource(() => markdownHints(this.view.state, { editor: this.view.hasFocus, title: this.title, titleDown: this.titleDown, vim: vimOn(this.view) }, slash()));
+        this.hints = openHintSource(() => markdownHints(this.view.state, { editor: this.view.hasFocus, title: this.title, titleDown: this.titleDown, titleProperty: this.titleProperty, vim: vimOn(this.view) }, slash()));
         if (view.hasFocus) this.hints.changed(true);
         // Il fuoco del titolo si ascolta su `view.dom` direttamente, non con
         // gli `eventHandlers` del plugin: CodeMirror scarta gli eventi nati in
@@ -240,6 +244,7 @@ export function liveHints(slash: () => boolean = () => false): Extension {
           // (`data-page-nav`): con un altro dopo, ↓ porta lì.
           const header = (event.target as Element).closest(".cm-fub-page");
           this.titleDown = (header?.querySelectorAll("[data-page-nav]").length ?? 0) > 1 ? "properties" : "text";
+          this.titleProperty = (event.target as HTMLElement).dataset.titleFrom === "property";
           this.hints.changed(true);
         });
         this.life.listen(view.dom, "focusout", (event: FocusEvent) => {
