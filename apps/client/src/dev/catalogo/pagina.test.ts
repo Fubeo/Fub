@@ -67,6 +67,7 @@ vi.mock("../../ui/commands", () => ({
   keybindingKey: (id: string) => id,
   newKinds: () => ["note"],
   registerComponentRow: () => () => {},
+  registerSettingRow: () => () => {},
   showComponent: () => false,
 }));
 vi.mock("../../ui/motion", () => ({

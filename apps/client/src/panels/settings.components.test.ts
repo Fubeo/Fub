@@ -93,6 +93,7 @@ vi.mock("../ui/commands", async (importOriginal) => {
     newKinds: () => ["note"],
     newKindLabel: () => "Nota",
     registerComponentRow: actual.registerComponentRow,
+    registerSettingRow: actual.registerSettingRow,
     showComponent: actual.showComponent,
   };
 });

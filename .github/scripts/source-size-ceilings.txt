@@ -22,7 +22,7 @@
 1600 apps/client/src/editors/spatial/tools/objects.ts
 1960 apps/client/src/editors/spatial/tools/properties.ts
 1964 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
-2325 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
+2254 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
 2069 apps/client/src/editors/text/profiles/markdown/live-cards.ts
 1950 apps/client/src/editors/text/profiles/markdown/livepreview.ts
 1852 apps/client/src/editors/text/profiles/markdown/math/editor.ts
@@ -50,7 +50,7 @@
 2168 apps/client/src/ui/node.ts
 1886 crates/fub-abi/src/command.rs
 1928 crates/fub-abi/src/grid_bytes.rs
-2451 crates/fub-abi/tests/a_named_rule_is_declared/regole.rs # una tabella sola (l'allowlist delle regole di un nome): divisa si leggerebbe peggio
+2452 crates/fub-abi/tests/a_named_rule_is_declared/regole.rs # una tabella sola (l'allowlist delle regole di un nome): divisa si leggerebbe peggio
 1603 crates/fub-abi/tests/dependency_invariant.rs
 1677 crates/fub-abi/tests/wit_additivity.rs
 1598 crates/fub-app/src/resources.rs
