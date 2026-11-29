@@ -147,7 +147,12 @@ disco ([scrivere dentro una scheda](../reference/canvas-cards.md#scrivere-dentro
   copertina di una pagina. Il doppio clic sul testo mette il cursore lì, come
   in ogni editor; fuori dal testo, e con Invio, il cursore va in fondo. Il
   doppio clic nel vuoto fa nascere una scheda di testo lì, o al posto libero
-  più vicino se coprirebbe un'altra scheda. Il testo resta nel `.canvas`. La scheda cresce col testo fino a
+  più vicino se coprirebbe un'altra scheda, a ogni zoom: anche da lontano la
+  scheda nuova si apre com'è da vicino, col cursore dentro. Le lettere scritte
+  subito dopo un doppio clic che non apre niente (su un filo, su un controllo,
+  a lavagna di sola lettura) non diventano tasti degli strumenti: la barra dice
+  che non sono finite in nessuna scheda; il clic seguente le rende di nuovo
+  tasti. Il testo resta nel `.canvas`. La scheda cresce col testo fino a
   480 px di larghezza, poi va a capo; Ctrl+Invio apre una scheda nuova sotto,
   Ctrl+Maiusc+Invio a destra con un filo. «Aggiungi testo» (la riga delle
   opzioni, il menu, o cercato per nome con Ctrl+/) apre la scheda già in scrittura in un posto libero
