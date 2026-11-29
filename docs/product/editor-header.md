@@ -64,8 +64,11 @@ cssclasses: [wide, sans]
   che dice il titolo mostrato si ripiega come col nome, e scrivere il titolo
   lo riscrive nello stesso passo.
 - **La nota appena nata.** Una nota creata col nome di serie («Crea un file
-  nuovo → Nota» o un tipo, Ctrl+N, la palette) apre col cursore nel titolo e
-  il nome selezionato: ciò che si scrive per primo è il nome, come in Notion.
+  nuovo → Nota» o un tipo, Ctrl+N, la palette) si apre nella modalità di
+  serie (quella di `editor.default-mode`, o Scrittura se è la Lettura), anche da un
+  riquadro rimasto in Sorgente, che passa a quella; e apre col cursore nel
+  titolo e il nome selezionato: ciò che si scrive per primo è il nome, come in
+  Notion.
   Invio o Tab lo applicano con la rinomina del titolo (coi link) e portano al
   testo; Esc lascia il nome di serie e porta al testo. Vale una volta sola: una
   nota che c'era già, aperta in qualsiasi modo, mette il cursore nel testo, e

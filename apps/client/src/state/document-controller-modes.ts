@@ -586,6 +586,23 @@ export async function setMode(next: string): Promise<void> {
   await publishContext();
 }
 
+/// La nota appena nata si mostra nella modalità di serie (UX-4802): quella
+/// scelta per i riquadri nuovi (`editor.default-mode`, `preferred`), o la
+/// predefinita della superficie, Scrittura, se la scelta è una lettura o non
+/// si legge. Così Ctrl+N, «Nota» e la palette danno la nota col titolo anche
+/// da un riquadro rimasto in Sorgente. Il riquadro tiene la modalità scelta,
+/// come dopo ogni cambio; non tocca niente se il riquadro col fuoco non mostra
+/// `doc`.
+export async function showNewNoteMode(doc: string, preferred: string | undefined): Promise<void> {
+  const r = panes.get(layout.focus);
+  if (!r?.surface || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
+  const { modes, defaultMode } = r.surface;
+  const chosen = modeById(modes, preferred);
+  const target = chosen && chosen.contextMode !== "reading" ? chosen : modeById(modes, defaultMode);
+  if (!target || selectedMode(r)?.id === target.id) return;
+  await setMode(target.id);
+}
+
 /// Porta a schermo un punto di un documento, nel riquadro che lo mostra.
 ///
 /// Il riquadro è quello col fuoco se il documento è la sua tab attiva, poi il
