@@ -914,7 +914,7 @@ export const IT_ESPLORA = {
 "base.search.placeholder": "Cerca nelle righe, senza toccare il file",
 "base.new": "Nuova",
 "base.new.template": "Nuova da un modello",
-"base.new.no_templates": "Nessun modello nella cartella Templates",
+"base.new.no_templates": "Nessun modello: la cartella dei modelli è vuota",
 "base.new.templates_failed": "Non ho potuto leggere i modelli: {reason}",
 "base.filter.title": "Filtro della vista {name}",
 "base.filter.subject": "Proprietà",

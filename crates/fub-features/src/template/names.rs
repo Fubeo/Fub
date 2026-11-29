@@ -84,6 +84,15 @@ pub(super) fn unique(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string);
+    // Il modello si legge anche per l'anteprima: uno che manca si dice prima
+    // di «Applica».
+    let grezzo = match &template {
+        Some(tpl) => Some(read_template(
+            host,
+            &DocId::new(with_extension(host, tpl)?),
+        )?),
+        None => None,
+    };
     if mode.is_dry_run() {
         let id = unique_name(args, host)?;
         return Ok(plan(
@@ -92,9 +101,8 @@ pub(super) fn unique(
         ));
     }
     let id = unique_name(args, host)?;
-    let body = match &template {
-        Some(tpl) => {
-            let grezzo = host.read_document(&DocId::new(with_extension(host, tpl)?))?;
+    let body = match grezzo {
+        Some(grezzo) => {
             let ctx = context(host)?;
             expand_full(&grezzo, &file_name(&id), &ctx, host)?
         }

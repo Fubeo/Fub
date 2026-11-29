@@ -85,6 +85,19 @@ cartella si scrive per intero. L'elenco dei campi che nominano un modello è
 in `apps/client/src/ui/template-fields.ts`, la domanda in
 `apps/client/src/state/palette-host.ts` (`listTemplates`).
 
+Un modello che non c'è si dice già all'«Anteprima…», non dopo «Applica»: la
+nota da un modello, l'inserimento al cursore, l'estrazione e la nota univoca
+leggono il modello anche per il piano. Il rifiuto è un `NotFound` con la
+frase «Il modello «Modelli/Riunione.md» non c'è nel vault: controlla il nome o
+scegline uno fra quelli proposti.», col nome nel vault e mai col percorso sul
+disco (`read_template` in `crates/fub-features/src/template/create.rs`). La
+palette resta aperta con la frase sotto i campi: corretto il nome, si ripreme
+«Anteprima…»; un «Applica» rifiutato (il modello tolto fra l'anteprima e il
+sì) torna premibile. Nell'interfaccia italiana un template è sempre un
+«modello»: lo controllano `italian_calls_a_template_modello`
+(`crates/fub-host/tests/catalogs.rs`) sui testi del nucleo e il glossario
+`apps/client/src/i18n/gergo.ts` su quelli della finestra.
+
 Una nota che nasce da un modello non è un modello. Molti vault segnano i
 modelli anche nelle proprietà, perché una Base o una ricerca li separi
 (`categoria: modello`, `tags: [template]`): la nota nuova perde **solo quel

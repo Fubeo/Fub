@@ -79,6 +79,16 @@ pub(super) fn extract(
             Arg::text(FROM, from.as_str()),
         ],
     );
+    // Il modello si legge anche per l'anteprima: uno che manca si dice prima
+    // di «Applica».
+    let template = args.text(TEMPLATE).map(str::trim).filter(|s| !s.is_empty());
+    let grezzo = match template {
+        Some(tpl) => Some(read_template(
+            host,
+            &DocId::new(with_extension(host, tpl)?),
+        )?),
+        None => None,
+    };
     if mode.is_dry_run() {
         return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(
             CommandPlan::of_edits(summary, Vec::new())
@@ -87,10 +97,8 @@ pub(super) fn extract(
         )));
     }
     // 1. La destinazione: corpo = selezione, avvolta dal template se detto.
-    let template = args.text(TEMPLATE).map(str::trim).filter(|s| !s.is_empty());
-    let body = match template {
-        Some(tpl) => {
-            let grezzo = host.read_document(&DocId::new(with_extension(host, tpl)?))?;
+    let body = match grezzo {
+        Some(grezzo) => {
             let ctx = context(host)?;
             wrap_selection(
                 expand_full(&grezzo, &file_name(&id), &ctx, host)?,
