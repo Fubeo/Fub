@@ -7544,6 +7544,7 @@ button.cm-fub-page-icon:hover {
   margin: 0 0 var(--space-5);
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: none;
   color: var(--doc-fg);
   caret-color: var(--accent);
