@@ -212,6 +212,11 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
   const page = document.createElement("div");
   page.className = "rich-page";
   page.setAttribute("aria-busy", "true");
+  // Raggiungibile col fuoco già mentre il motore arriva, come il segnaposto
+  // delle superfici spaziali (`spatial/lazy.ts`): un clic sul foglio lo
+  // prende, e il testo lo eredita col motore. Senza, il clic lasciava il
+  // fuoco al riquadro e le battute dopo l'arrivo si perdevano (IMP-723).
+  page.tabIndex = -1;
   root.append(notice, page);
   parent.append(root);
 
@@ -342,7 +347,8 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
       ribbonHost.hidden = compact || mode === RICH_READING_MODE;
       if (pending !== null) engine.setDoc(pending);
       pending = null;
-      if (focusAsked !== null && document.activeElement === focusAsked.holder) engine.focus();
+      const held = document.activeElement === page;
+      if (held || (focusAsked !== null && document.activeElement === focusAsked.holder)) engine.focus();
       focusAsked = null;
       showNotice();
       notify();
@@ -350,6 +356,8 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
     () => {
       if (closed) return;
       page.removeAttribute("aria-busy");
+      // Senza motore non c'è dove scrivere: il foglio esce dal giro del fuoco.
+      page.removeAttribute("tabindex");
       failed = true;
       showNotice();
     },
