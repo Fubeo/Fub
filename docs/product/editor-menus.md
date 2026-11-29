@@ -183,15 +183,18 @@ Maiusc+tasto destro, che dà sempre il menu del sistema.
 ## La mini-barra
 
 La **mini-barra** è una fila compatta, scura di giorno e color foglio di
-notte, con quest'ordine: «Trasforma» (lo stesso menu «Trasforma in» dello
-stile nella [barra di formato](editor-toolbar.md)), Grassetto, Corsivo,
+notte, con quest'ordine: «Trasforma» (come nel prototipo, il menu del blocco
+della selezione, lo stesso della sua maniglia: «Trasforma in ›», «Colore ›»,
+«Commenta», «Duplica» e il resto; con i blocchi spenti il menu «Trasforma in»
+dello stile nella [barra di formato](editor-toolbar.md)), Grassetto, Corsivo,
 Sottolineato, Barrato, Codice in riga, Link, Colore e «Commenta». Ogni
 pulsante esegue l'azione della sua scorciatoia, con lo stesso passo
 d'annullamento, e la sua didascalia dice la scorciatoia vera della persona
 (Ctrl B, Ctrl K, Ctrl Alt M…). «Link» fa ciò che fa Ctrl K: il riquadro
 del link («Inserisci un link») in Scrittura, il wikilink in Sorgente. Il link
 ha un nome solo, «Link», in mini-barra, menu, riquadro e barra di formato,
-come il titolo del comando del registro. «Colore» apre
+come il titolo del comando del registro; anche il pulsante «Link» della barra
+di formato fa ciò che fa Ctrl K. «Colore» apre
 le due righe dei nove [colori](editor-note-extras.md#i-colori), Testo e Sfondo; il colore già dato
 alla selezione è segnato, e un clic lo toglie. «Commenta» apre il primo
 messaggio della discussione sulla selezione, come Ctrl Alt M: su più blocchi

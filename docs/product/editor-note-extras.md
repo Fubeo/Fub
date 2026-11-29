@@ -108,7 +108,8 @@ Ne parlo con [[Persone/Anna Bianchi|Anna Bianchi]].
 ```
 
 Se nessuna si chiama così, «Nuova persona» scrive lo stesso link e crea la
-nota nella cartella. Il link a una nota della cartella si mostra come una
+nota nella cartella. Come nel prototipo, l'elenco di `@` mette prima le
+persone, poi le [date](#le-date), e in fondo il gruppo «Nuova». Il link a una nota della cartella si mostra come una
 pastiglia con la `@` davanti in Scrittura; in Lettura e negli altri programmi resta un
 wikilink.
 
@@ -118,7 +119,10 @@ wikilink.
 (il prossimo), «prossimo venerdì» (nella settimana dopo, dal giorno di
 `locale.first-day-of-week` o del sistema), «4 novembre», «nov 4», `2026-11-04`
 e, con la regola del campo della data nelle proprietà (`saidDay`), «fra due
-settimane» e «3/4»; in italiano e in inglese, e una parola a metà basta. Il
+settimane» e «3/4»; in italiano e in inglese, e una parola a metà basta. La
+`@` da sola propone il giorno stesso, domani e il prossimo venerdì. Un giorno
+senza anno, a parole o in cifre («20 marzo», «20/3»), propone quello di
+quest'anno e il prossimo, così si collega anche una giornaliera passata. Il
 giorno diventa il link alla sua giornaliera (`daily.folder`, `daily.format`),
 col giorno per esteso come testo:
 
