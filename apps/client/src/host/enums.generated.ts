@@ -205,6 +205,7 @@ export type PropertyType =
   | "status"
   | "url"
   | "relation"
+  | "people"
 ;
 
 export type RenderTarget = "screen" | "print" | "pdf" | "static_site";
