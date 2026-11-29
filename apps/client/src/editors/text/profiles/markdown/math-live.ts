@@ -77,9 +77,6 @@ export function blockTex(source: string): string {
   return trimmed.startsWith("$$") && trimmed.endsWith("$$") && trimmed.length >= 4 ? trimmed.slice(2, -2).trim() : trimmed;
 }
 
-/// Dove sta il TeX di un blocco `$$` che comincia in `from`: fra i dollari,
-/// senza gli spazi e gli a capo che lo circondano. Un blocco vuoto
-/// (`$$\n\n$$`) ha il TeX sulla riga dopo i dollari d'apertura.
 /// Il blocco `$$` che si sta scrivendo a mano nella nota, dall'inizio della
 /// sua riga: finché il cursore ci resta dentro si scrive come testo, con la
 /// chiusura `$$` e tutto, invece di passare a metà parola alla formula da
@@ -115,6 +112,9 @@ export function typingMathBlock(state: EditorState, from: number): boolean {
   return at !== undefined && at !== null && state.doc.lineAt(from).from === at;
 }
 
+/// Dove sta il TeX di un blocco `$$` che comincia in `from`: fra i dollari,
+/// senza gli spazi e gli a capo che lo circondano. Un blocco vuoto
+/// (`$$\n\n$$`) ha il TeX sulla riga dopo i dollari d'apertura.
 export function blockTexRange(state: EditorState, from: number): { from: number; to: number } | null {
   const text = state.sliceDoc(from, Math.min(state.doc.length, from + 200_000));
   // Prima dei dollari soltanto il rientro: in una citazione o in un elenco
