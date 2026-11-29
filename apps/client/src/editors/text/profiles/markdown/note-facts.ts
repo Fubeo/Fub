@@ -1,8 +1,10 @@
 // La riga dei dati sotto il titolo, dentro l'editor Markdown: «Modificata
-// 07:30 · 3 collegamenti · #tema #banco».
+// 07:30 · 3 collegamenti · 2 commenti · #tema #banco».
 //
-// I dati arrivano da fuori (`state/note-facts.ts`, passato dalla shell): qui
-// si decide soltanto come si scrivono e dove stanno. La riga non entra mai
+// I dati dell'indice arrivano da fuori (`state/note-facts.ts`, passato dalla
+// shell); il numero dei commenti aperti lo dà il testo stesso
+// (`comments/count.ts`, con `noteCommentsCounted`): qui si decide soltanto
+// come si scrivono e dove stanno. La riga non entra mai
 // nel documento: in Live è un widget di blocco dopo la riga del primo titolo
 // (senza titolo, in cima al testo), nei Blocchi la mette la testata della
 // pagina (`blocks/page.ts`), in Lettura la superficie la mette dopo il primo
@@ -14,7 +16,7 @@ import { syntaxTree } from "@codemirror/language";
 import { type EditorState, type Extension, Facet, type Range, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { plural, t } from "../../../../i18n/strings";
-import type { NoteFacts } from "../../../../state/note-facts";
+import type { NoteFacts, NoteFactsPanel, NoteFactsSource } from "../../../../state/note-facts";
 import { iconEl } from "../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { relativeTime } from "../../../../ui/when";
@@ -22,12 +24,19 @@ import type { Tree } from "@lezer/common";
 import { frontmatterRange } from "./render";
 import { topChanges } from "./top-changes";
 
-/// I due gesti della riga.
+/// I gesti della riga, come il prototipo (`renderFacts`, `data-insp`).
 export interface NoteFactsActions {
-  /// «3 collegamenti»: la scheda Collegamenti dell'ispettore.
-  openLinks(): void;
+  /// «Modificata», «3 collegamenti», «2 commenti»: l'ispettore sulla scheda
+  /// della parte (cronologia, collegamenti, commenti).
+  openInspector(panel: NoteFactsPanel): void;
   /// Un'etichetta: la cerca, come il clic su un tag nel testo.
   searchTag(tag: string): void;
+}
+
+/// I gesti della riga per una superficie: l'ispettore dalla sorgente della
+/// shell (niente, se non c'è), le etichette dalla ricerca.
+export function noteFactsActions(source: NoteFactsSource | undefined, searchTag: (tag: string) => void): NoteFactsActions {
+  return { openInspector: (panel) => source?.openInspector(panel), searchTag };
 }
 
 /// La riga come si scrive adesso, nella lingua e all'ora di chi guarda.
@@ -35,23 +44,28 @@ export interface NoteFactsActions {
 export interface NoteFactsLabels {
   readonly modified: string | null;
   readonly links: string | null;
+  /// «2 commenti»: le discussioni aperte nel testo; `null` se nessuna, come
+  /// il prototipo, che la parte la mostra solo con commenti aperti.
+  readonly comments: string | null;
   readonly tags: readonly string[];
 }
 
-/// Le parole della riga; `null` se tutte e tre le parti sono vuote, e allora
-/// la riga non c'è.
-export function noteFactsLabels(facts: NoteFacts | null, now: number = Date.now()): NoteFactsLabels | null {
-  if (!facts) return null;
-  const modified = facts.modified === null ? null : t("note_facts.modified", { when: relativeTime(facts.modified, now) });
-  const links = facts.links > 0 ? plural(facts.links, "note_facts.links.one", "note_facts.links", { count: facts.links }) : null;
-  if (modified === null && links === null && facts.tags.length === 0) return null;
-  return { modified, links, tags: facts.tags };
+/// Le parole della riga; `null` se tutte le parti sono vuote, e allora la
+/// riga non c'è. `comments` è il numero delle discussioni aperte.
+export function noteFactsLabels(facts: NoteFacts | null, now: number = Date.now(), comments = 0): NoteFactsLabels | null {
+  if (!facts && comments <= 0) return null;
+  const modified = !facts || facts.modified === null ? null : t("note_facts.modified", { when: relativeTime(facts.modified, now) });
+  const links = facts && facts.links > 0 ? plural(facts.links, "note_facts.links.one", "note_facts.links", { count: facts.links }) : null;
+  const counted = comments > 0 ? plural(comments, "note_facts.comments.one", "note_facts.comments", { count: comments }) : null;
+  const tags = facts?.tags ?? [];
+  if (modified === null && links === null && counted === null && tags.length === 0) return null;
+  return { modified, links, comments: counted, tags };
 }
 
 export function sameLabels(a: NoteFactsLabels | null, b: NoteFactsLabels | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return a.modified === b.modified && a.links === b.links
+  return a.modified === b.modified && a.links === b.links && a.comments === b.comments
     && a.tags.length === b.tags.length && a.tags.every((tag, index) => tag === b.tags[index]);
 }
 
@@ -94,12 +108,17 @@ export function renderNoteFacts(labels: NoteFactsLabels, actions: NoteFactsActio
   row.contentEditable = "false";
   row.setAttribute("role", "group");
   row.setAttribute("aria-label", t("note_facts.label"));
-  if (labels.modified !== null) row.append(fact("clock", labels.modified));
-  if (labels.links !== null) {
-    const links = fact("backlink", labels.links);
-    links.title = t("note_facts.links.open");
-    pressable(links, "button", () => actions.openLinks(), life);
-    row.append(links);
+  const opens = (part: HTMLElement, hint: string, panel: NoteFactsPanel): HTMLElement => {
+    part.title = hint;
+    pressable(part, "button", () => actions.openInspector(panel), life);
+    return part;
+  };
+  if (labels.modified !== null) row.append(opens(fact("clock", labels.modified), t("note_facts.modified.open"), "history"));
+  if (labels.links !== null) row.append(opens(fact("backlink", labels.links), t("note_facts.links.open"), "backlinks"));
+  if (labels.comments !== null) {
+    const comments = opens(fact("comment", labels.comments), t("note_facts.comments.open"), "markdown.comments");
+    comments.classList.add("note-fact-comments");
+    row.append(comments);
   }
   if (labels.tags.length > 0) {
     const tags = document.createElement("span");
@@ -131,24 +150,30 @@ const noteFactsHost = Facet.define<NoteFactsHost, NoteFactsHost | null>({ combin
 /// I dati nuovi, o gli stessi da riscrivere (la lingua è cambiata).
 export const noteFactsChanged = StateEffect.define<NoteFacts | null>();
 
+/// Quante discussioni aperte ha il testo adesso (`comments/count.ts`).
+export const noteCommentsCounted = StateEffect.define<number>();
+
 interface FactsValue {
   readonly facts: NoteFacts | null;
+  readonly comments: number;
   readonly labels: NoteFactsLabels | null;
 }
 
-function valueOf(facts: NoteFacts | null): FactsValue {
-  return { facts, labels: noteFactsLabels(facts) };
+function valueOf(facts: NoteFacts | null, comments: number): FactsValue {
+  return { facts, comments, labels: noteFactsLabels(facts, Date.now(), comments) };
 }
 
 /// I dati della nota dentro lo stato dell'editor: la Live e la testata dei
 /// Blocchi li leggono da qui.
 export const noteFactsField = StateField.define<FactsValue>({
-  create: (state) => valueOf(state.facet(noteFactsHost)?.current() ?? null),
+  create: (state) => valueOf(state.facet(noteFactsHost)?.current() ?? null, 0),
   update(value, transaction) {
     for (const effect of transaction.effects) {
-      if (!effect.is(noteFactsChanged)) continue;
-      const next = valueOf(effect.value);
-      value = sameLabels(next.labels, value.labels) ? { facts: next.facts, labels: value.labels } : next;
+      let next: FactsValue;
+      if (effect.is(noteFactsChanged)) next = valueOf(effect.value, value.comments);
+      else if (effect.is(noteCommentsCounted)) next = valueOf(value.facts, effect.value);
+      else continue;
+      value = sameLabels(next.labels, value.labels) ? { ...next, labels: value.labels } : next;
     }
     return value;
   },
@@ -158,6 +183,12 @@ export const noteFactsField = StateField.define<FactsValue>({
 /// sono montati, come in Sorgente).
 export function noteFactsOf(state: EditorState): NoteFactsLabels | null {
   return state.field(noteFactsField, false)?.labels ?? null;
+}
+
+/// Il numero dei commenti aperti che la riga mostra, o `null` se i dati non
+/// sono montati.
+export function noteCommentCount(state: EditorState): number | null {
+  return state.field(noteFactsField, false)?.comments ?? null;
 }
 
 /// La riga da mettere in un widget di questo stato, o `null`.
@@ -288,7 +319,7 @@ const liveFacts = StateField.define<LiveFacts>({
   create: (state) => liveFactsOf(state, scanHeading(state)),
   update(value, transaction) {
     const treeChanged = syntaxTree(transaction.state) !== value.first.tree;
-    if (!transaction.docChanged && !treeChanged && !transaction.effects.some((effect) => effect.is(noteFactsChanged))) return value;
+    if (!transaction.docChanged && !treeChanged && !transaction.effects.some((effect) => effect.is(noteFactsChanged) || effect.is(noteCommentsCounted))) return value;
     const first = transaction.docChanged ? nextHeading(value.first, transaction) ?? scanHeading(transaction.state)
       : treeChanged ? scanHeading(transaction.state)
       : value.first;

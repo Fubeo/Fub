@@ -8,6 +8,8 @@ import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
 import { openLifetime } from "../../../../ui/lifetime";
 import { markdownGrammar } from "./grammar";
 import {
+  noteCommentCount,
+  noteCommentsCounted,
   noteFactsChanged,
   noteFactsExtensions,
   noteFactsLabels,
@@ -26,12 +28,13 @@ const NOW = Date.parse("2026-08-19T09:30:00+02:00");
 const BEFORE = Date.parse("2026-08-19T09:28:00+02:00");
 const FACTS: NoteFacts = { modified: BEFORE, links: 3, tags: ["tema", "banco"] };
 
-const actions = (): NoteFactsActions & { links: number; tags: string[] } => {
-  const seen = { links: 0, tags: [] as string[] };
+const actions = (): NoteFactsActions & { links: number; panels: string[]; tags: string[] } => {
+  const seen = { panels: [] as string[], tags: [] as string[] };
   return {
-    get links() { return seen.links; },
+    get links() { return seen.panels.filter((panel) => panel === "backlinks").length; },
+    get panels() { return seen.panels; },
     get tags() { return seen.tags; },
-    openLinks: () => { seen.links++; },
+    openInspector: (panel) => { seen.panels.push(panel); },
     searchTag: (tag) => { seen.tags.push(tag); },
   };
 };
@@ -44,20 +47,31 @@ afterEach(() => {
 describe("le parole della riga", () => {
   it("i tre dati: modificata, collegamenti, etichette", () => {
     setLanguage("it");
-    expect(noteFactsLabels(FACTS, NOW)).toEqual({ modified: "Modificata 2 min fa", links: "3 collegamenti", tags: ["tema", "banco"] });
+    expect(noteFactsLabels(FACTS, NOW)).toEqual({ modified: "Modificata 2 min fa", links: "3 collegamenti", comments: null, tags: ["tema", "banco"] });
+  });
+
+  it("i commenti aperti, come il prototipo: solo se ce n'è almeno uno", () => {
+    setLanguage("it");
+    expect(noteFactsLabels(FACTS, NOW, 2)?.comments).toBe("2 commenti");
+    expect(noteFactsLabels(FACTS, NOW, 1)?.comments).toBe("1 commento");
+    expect(noteFactsLabels(FACTS, NOW, 0)?.comments).toBeNull();
+    // I commenti bastano per la riga, anche prima dei dati dell'indice.
+    expect(noteFactsLabels(null, NOW, 1)).toEqual({ modified: null, links: null, comments: "1 commento", tags: [] });
+    setLanguage("en");
+    expect(noteFactsLabels(FACTS, NOW, 2)?.comments).toBe("2 comments");
   });
 
   it("al singolare, e in inglese", () => {
     setLanguage("it");
     expect(noteFactsLabels({ modified: null, links: 1, tags: [] }, NOW)?.links).toBe("1 collegamento");
     setLanguage("en");
-    expect(noteFactsLabels(FACTS, NOW)).toEqual({ modified: "Modified 2 min. ago", links: "3 links", tags: ["tema", "banco"] });
+    expect(noteFactsLabels(FACTS, NOW)).toEqual({ modified: "Modified 2 min. ago", links: "3 links", comments: null, tags: ["tema", "banco"] });
     expect(noteFactsLabels({ modified: null, links: 1, tags: [] }, NOW)?.links).toBe("1 link");
   });
 
   it("una parte vuota non si scrive; tutte vuote, niente riga", () => {
     setLanguage("it");
-    expect(noteFactsLabels({ modified: BEFORE, links: 0, tags: [] }, NOW)).toEqual({ modified: "Modificata 2 min fa", links: null, tags: [] });
+    expect(noteFactsLabels({ modified: BEFORE, links: 0, tags: [] }, NOW)).toEqual({ modified: "Modificata 2 min fa", links: null, comments: null, tags: [] });
     expect(noteFactsLabels({ modified: null, links: 0, tags: [] }, NOW)).toBeNull();
     expect(noteFactsLabels(null, NOW)).toBeNull();
   });
@@ -102,6 +116,40 @@ describe("la riga disegnata", () => {
     life.close();
     links.click();
     expect(seen.links).toBe(2);
+  });
+
+  it("«Modificata» apre la cronologia e «2 commenti» i commenti, come il prototipo (`data-insp`)", () => {
+    setLanguage("it");
+    const seen = actions();
+    const life = openLifetime();
+    const row = renderNoteFacts(noteFactsLabels(FACTS, NOW, 2)!, seen, life);
+    const parts = [...row.querySelectorAll<HTMLElement>(":scope > .note-fact")];
+    expect(parts.map((part) => part.textContent)).toEqual(["Modificata 2 min fa", "3 collegamenti", "2 commenti", "#tema#banco"]);
+    const [modified, , comments] = parts;
+    expect(modified!.getAttribute("role")).toBe("button");
+    expect(modified!.title).toBe("Mostra la cronologia della nota");
+    expect(comments!.getAttribute("role")).toBe("button");
+    expect(comments!.classList.contains("note-fact-comments")).toBe(true);
+    modified!.click();
+    comments!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    parts[1]!.click();
+    expect(seen.panels).toEqual(["history", "markdown.comments", "backlinks"]);
+    life.close();
+  });
+
+  it("il numero dei commenti arriva nello stato con il suo effetto, e la riga lo mostra", () => {
+    setLanguage("it");
+    const view = liveView("# Titolo\n\nTesto.\n", FACTS);
+    expect(view.contentDOM.querySelector(".note-fact-comments")).toBeNull();
+    view.dispatch({ effects: noteCommentsCounted.of(3) });
+    expect(noteCommentCount(view.state)).toBe(3);
+    expect(view.contentDOM.querySelector(".note-fact-comments")?.textContent).toBe("3 commenti");
+    // I dati dell'indice nuovi non portano via il numero.
+    view.dispatch({ effects: noteFactsChanged.of({ ...FACTS, links: 4 }) });
+    expect(view.contentDOM.querySelector(".note-fact-comments")?.textContent).toBe("3 commenti");
+    view.dispatch({ effects: noteCommentsCounted.of(0) });
+    expect(view.contentDOM.querySelector(".note-fact-comments")).toBeNull();
+    view.destroy();
   });
 });
 
@@ -219,7 +267,7 @@ interface Mounted {
   parent: HTMLElement;
   follow: ReturnType<typeof vi.fn>;
   draw: (facts: NoteFacts) => void;
-  openLinks: ReturnType<typeof vi.fn>;
+  openInspector: ReturnType<typeof vi.fn>;
   searchTag: ReturnType<typeof vi.fn>;
 }
 
@@ -231,9 +279,9 @@ function surface(doc = "# Benvenuto\n\nTesto.\n"): Mounted {
     draw = next;
     return () => {};
   });
-  const openLinks = vi.fn();
+  const openInspector = vi.fn();
   const searchTag = vi.fn();
-  const source: NoteFactsSource = { follow, openLinks };
+  const source: NoteFactsSource = { follow, openInspector };
   const ed = mountMarkdownSurface({ paneId: "riquadro", documentId: "Benvenuto.md", parent }, {
     onChange: () => {},
     onSelectionChange: () => {},
@@ -244,7 +292,7 @@ function surface(doc = "# Benvenuto\n\nTesto.\n"): Mounted {
     noteFacts: source,
   });
   ed.buffer.setDoc(doc);
-  return { ed, parent, follow, draw: (facts) => draw(facts), openLinks, searchTag };
+  return { ed, parent, follow, draw: (facts) => draw(facts), openInspector, searchTag };
 }
 
 describe("nella superficie", () => {
@@ -259,7 +307,7 @@ describe("nella superficie", () => {
 
   it("in Scrittura e in Lettura in fondo alla testata, in Sorgente no", () => {
     setLanguage("it");
-    const { ed, parent, draw, openLinks, searchTag } = surface();
+    const { ed, parent, draw, openInspector, searchTag } = surface();
     draw(FACTS);
     expect(parent.querySelector(".cm-content .note-facts")).not.toBeNull();
     ed.setMode("source");
@@ -272,7 +320,8 @@ describe("nella superficie", () => {
     expect(row.previousElementSibling?.classList.contains("cm-fub-page-title")).toBe(true);
     row.querySelectorAll<HTMLElement>(".note-fact")[1]!.click();
     row.querySelector<HTMLElement>(".note-tag")!.click();
-    expect(openLinks).toHaveBeenCalledTimes(1);
+    expect(openInspector).toHaveBeenCalledTimes(1);
+    expect(openInspector).toHaveBeenCalledWith("backlinks");
     expect(searchTag).toHaveBeenCalledWith("tema");
     // La copia della resa (la presentazione) non porta la riga.
     const host = document.createElement("div");

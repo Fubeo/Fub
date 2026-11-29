@@ -57,6 +57,13 @@ export const COMMENTS_IT = {
   "comments.panel.point": "Commento su un punto",
   "comments.panel.clear": "Svuota i risolti",
   "comments.panel.cleared": "Risolti svuotati: l'archivio è uscito dal file.",
+  "comments.written": "Commento scritto nel testo: {source}",
+  "comments.replied": "Risposta aggiunta in coda: {source}",
+  "comments.link": "Link",
+  "comments.link.hint": "Copia un link che porta a questo punto della nota",
+  "comments.link.copied": "Copiato il link al commento: {link} porta a questo punto della nota.",
+  "comments.link.copied_new": "Copiato il link al commento: {link} porta a questo punto della nota. Il blocco ha ricevuto l'id {id}.",
+  "comments.link.failed": "Non ho potuto copiare il link al commento: {reason}",
 } as const;
 
 export const COMMENTS_EN: Record<keyof typeof COMMENTS_IT, string> = {
@@ -110,4 +117,11 @@ export const COMMENTS_EN: Record<keyof typeof COMMENTS_IT, string> = {
   "comments.panel.point": "Comment on a point",
   "comments.panel.clear": "Clear resolved",
   "comments.panel.cleared": "Resolved cleared: the archive left the file.",
+  "comments.written": "Comment written in the text: {source}",
+  "comments.replied": "Reply added at the end: {source}",
+  "comments.link": "Link",
+  "comments.link.hint": "Copy a link that leads to this point of the note",
+  "comments.link.copied": "Copied the link to the comment: {link} leads to this point of the note.",
+  "comments.link.copied_new": "Copied the link to the comment: {link} leads to this point of the note. The block got the id {id}.",
+  "comments.link.failed": "Could not copy the link to the comment: {reason}",
 };

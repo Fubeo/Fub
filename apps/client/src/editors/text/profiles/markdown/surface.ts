@@ -16,7 +16,7 @@ import { isFolderPage, pageName, taskChecked } from "../../../../rules/mirrored"
 import { renamedPageName, renamedPagePath } from "../../../../state/page-rename";
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
-import { noteFactsChanged, noteFactsExtensions, noteFactsLabels, renderNoteFacts } from "./note-facts";
+import { noteFactsActions, noteFactsChanged, noteFactsExtensions, noteFactsLabels, noteFactsOf, renderNoteFacts } from "./note-facts";
 import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
@@ -556,10 +556,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   };
   /// I dati della riga sotto il titolo, gli ultimi arrivati.
   let facts: NoteFacts | null = null;
-  const factsActions = {
-    openLinks: () => opts.noteFacts?.openLinks(),
-    searchTag: (tag: string) => opts.onSearchTag(tag),
-  };
+  const factsActions = noteFactsActions(opts.noteFacts, (tag) => opts.onSearchTag(tag));
   /// Le trasclusioni vive della nota (E14): l'editor del tratto è la
   /// Scrittura delle note sul documento d'origine, senza trasclusione viva
   /// (si scrive un livello solo) e senza i Blocchi.
@@ -1030,6 +1027,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       return out;
     },
     reading: () => reading,
+    page: () => pageName(docId()),
     focus: () => {
       if (mode === "reading") reading.focus();
       else engine.focus();
@@ -1139,7 +1137,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     if (mode !== "reading") return;
     if (unmountReadingPage && readingFactTags() !== readingPageTags) mountReadingPage();
     if (!opts.noteFacts) return;
-    const labels = noteFactsLabels(facts);
+    const labels = engine.readState((state) => noteFactsOf(state)) ?? noteFactsLabels(facts);
     if (!labels) return;
     readingFactsLife = openLifetime();
     const row = renderNoteFacts(labels, factsActions, readingFactsLife);
@@ -1894,12 +1892,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       return {
         target: { kind: "wikilink", name: link.text },
         context: [
-          ...(opts.onPeekLink
-            ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "wiki", page, heading: link.heading, block: link.block }, docId()) }]
-            : []),
           { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void openWikilink(page, link.heading, link.block) },
           ...(opts.onOpenWikilinkBeside
             ? [{ id: "markdown.link.beside", label: t("editor_menu.link.beside"), icon: "panel-right", run: () => void opts.onOpenWikilinkBeside!(page, link.heading, link.block, docId()) }]
+            : []),
+          ...(opts.onPeekLink
+            ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "wiki", page, heading: link.heading, block: link.block }, docId()) }]
             : []),
           ...(shown && canPreviewLink() ? [{ id: "markdown.link.preview", label: t("editor_menu.link.preview"), run: () => void previewLink(shown) }] : []),
           MENU_RULE,
@@ -1923,10 +1921,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         ...(external
           ? [{ id: "markdown.link.web", label: t("editor_menu.link.browser"), chord: "Alt-Enter", run: () => openWebLink(link.url, false) }]
           : [
+            { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void Promise.resolve(opts.onOpenPath(decodeHref(link.url), docId())).catch(() => {}) },
             ...(opts.onPeekLink
               ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "path", path: decodeHref(link.url) }, docId()) }]
               : []),
-            { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void Promise.resolve(opts.onOpenPath(decodeHref(link.url), docId())).catch(() => {}) },
           ]),
         { id: "markdown.link.copy", label: t(external ? "editor_menu.link.copy_url" : "editor_menu.link.copy"), icon: "copy", run: () => copyText(link.url, t("editor_menu.copied")) },
         ...edit,
