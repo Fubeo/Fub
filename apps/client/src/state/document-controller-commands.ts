@@ -200,7 +200,8 @@ export function registerCommands(): void {
     description: "commands.doc.export.desc",
     layer: "document",
     available: () => offeredExports(panes.get(layout.focus)).length > 0,
-    run: () => void chooseExport(layout.focus),
+    // Gli stessi formati del menu ⋯ della nota, PDF compreso (UX-617).
+    run: () => void chooseExport(layout.focus, { withPdf: true }),
   });
   registerShellCommand({
     id: "shell.doc.export_pdf",

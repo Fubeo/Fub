@@ -26796,6 +26796,20 @@ h6.ui-heading {
   flex: none;
   margin-left: auto;
 }
+/* Nelle finestre di scelta (`pickFromList`) la voce porta una descrizione,
+   anche lunga («Esporta…»: che cosa esce in quel formato). Il nome resta
+   intero, fino a metà riga abbondante, e la descrizione lo segue subito, come
+   quella di un comando, riempie il resto e si tronca lei: prima il nome
+   spariva sotto una descrizione che non cedeva. */
+.modale.shell-dialog .palette-list .palette-title {
+  flex: 0 0 auto;
+  max-width: 60%;
+}
+.modale.shell-dialog .palette-scope {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: 0;
+}
 .modale .palette-favorite {
   order: 3;
   flex: none;

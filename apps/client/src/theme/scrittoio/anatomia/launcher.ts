@@ -6,7 +6,8 @@ export const LAUNCHER: PartAnatomy = {
   layer: "cornice",
   components: [
     // Il velo e la scatola: lanciatore se ha un campo in testa, dialogo se no.
-    { name: "modal-surface", states: REST, hooks: ["modale", "palette-box", "palette-heading"] },
+    // `shell-dialog`: la finestra di scelta o di domanda della shell (`ui/dialogs.ts`).
+    { name: "modal-surface", states: REST, hooks: ["modale", "shell-dialog", "palette-box", "palette-heading"] },
     { name: "launcher-field", states: [S("rest"), S("focused")], hooks: ["palette-input"] },
     // Gli esiti: la riga scelta la dice `aria-selected`, il puntatore ha la sua.
     { name: "launcher-rows", states: SELECTABLE, hooks: ["palette-list", "palette-row", "palette-title", "palette-desc", "palette-scope", "palette-favorite", "palette-empty", "hit-occurrence", "docsearch-summary"] },

@@ -322,25 +322,66 @@ export function exportWindow(r: Pane | undefined): SurfaceExportWindow | null {
   return own !== undefined && offeredExports(r).length > 0 && own.available() ? own : null;
 }
 
-/// «Esporta…»: la finestra della superficie, se ne ha una; se no l'export che
-/// la superficie offre, o quello che si sceglie fra i suoi.
-export async function chooseExport(paneId: string): Promise<void> {
+/// Una voce della scelta di «Esporta…»: lo spazio «Esporta in PDF» o un
+/// export della superficie.
+type ExportChoice = { readonly kind: "pdf" } | { readonly kind: "export"; readonly item: SurfaceExport };
+
+/// L'id con cui si ricorda una voce: il target dell'export, o quello dello
+/// spazio del PDF.
+function choiceKey(choice: ExportChoice): string {
+  return choice.kind === "pdf" ? "pdf.space" : choice.item.target;
+}
+
+/// Il formato scelto l'ultima volta da «Esporta…», in questa sessione: la
+/// scelta successiva parte da lì (UX-617). Come l'ultima cartella del PDF,
+/// non si scrive su disco.
+let lastExportChoice: string | null = null;
+
+/// Ciò che chiede «Esporta…». `withPdf`: la scelta offre anche il PDF, che
+/// apre lo spazio «Esporta in PDF». La palette lo vuole, perché «Esporta…»
+/// mostri gli stessi formati del menu ⋯; il menu no, dove il PDF ha già la
+/// sua voce accanto (UX-210).
+export interface ChooseExportOptions {
+  readonly withPdf?: boolean;
+}
+
+/// «Esporta…»: la finestra della superficie, se ne ha una; se no la scelta
+/// del formato, anche quando ce n'è uno solo, con l'ultimo scelto già
+/// selezionato. I puntini promettono una domanda: un comando che esporta
+/// subito in HTML non la fa (UX-617).
+export async function chooseExport(paneId: string, options: ChooseExportOptions = {}): Promise<void> {
   const r = panes.get(paneId);
-  const offered = offeredExports(r);
-  if (r?.shown?.k !== "doc" || offered.length === 0) return;
+  if (r?.shown?.k !== "doc") return;
   const doc = r.shown.doc;
+  const offered = offeredExports(r);
+  const pdf = options.withPdf === true && exportableNote(r.surface);
+  if (offered.length === 0 && !pdf) return;
   const own = exportWindow(r);
-  let chosen: SurfaceExport | null | undefined;
-  if (own !== null) chosen = await own.open();
-  else if (offered.length === 1) chosen = offered[0]!;
-  else {
-    chosen = await pickFromList({
-      title: t("document.export.title", { doc: pageName(doc) }),
-      placeholder: t("document.export.placeholder"),
-      items: offered.map((item) => ({ label: item.label(), detail: item.detail(), value: item })),
-    });
+  if (own !== null) {
+    const chosen = await own.open();
+    if (chosen) await runExport(doc, chosen);
+    return;
   }
-  if (chosen) await runExport(doc, chosen);
+  const items: { label: string; detail: string; value: ExportChoice }[] = [
+    ...(pdf ? [{ label: t("document.export.pdf"), detail: t("document.export.pdf.desc"), value: { kind: "pdf" } as const }] : []),
+    ...offered.map((item) => ({ label: item.label(), detail: item.detail(), value: { kind: "export", item } as const })),
+  ];
+  const chosen = await pickFromList({
+    title: t("document.export.title", { doc: pageName(doc) }),
+    placeholder: t("document.export.placeholder"),
+    items,
+    current: items.find((entry) => choiceKey(entry.value) === lastExportChoice)?.value,
+  });
+  if (!chosen) return;
+  lastExportChoice = choiceKey(chosen);
+  if (chosen.kind === "export") {
+    await runExport(doc, chosen.item);
+    return;
+  }
+  // Lo spazio si apre sul riquadro che mostra ancora la nota: chiuso o
+  // passato a un altro documento mentre si sceglieva, non si apre altrove.
+  const now = panes.get(paneId);
+  if (now === r && now.shown?.k === "doc" && now.shown.doc === doc) await presentExport(now, doc);
 }
 
 /// Esporta `doc`. L'host legge il documento dal vault, quindi prima si svuota

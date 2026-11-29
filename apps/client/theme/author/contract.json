@@ -2197,6 +2197,7 @@
     "diagram-menu-segments",
     "diagram-menu-segment",
     "diagram-menu-actions",
+    "shell-dialog",
     "palette-box",
     "palette-heading",
     "palette-input",
@@ -4780,6 +4781,7 @@
     "diagram-menu-segments": "cornice",
     "diagram-menu-segment": "cornice",
     "diagram-menu-actions": "cornice",
+    "shell-dialog": "cornice",
     "palette-box": "cornice",
     "palette-heading": "cornice",
     "palette-input": "cornice",
@@ -11046,6 +11048,7 @@
       "part": "launcher",
       "hooks": [
         "modale",
+        "shell-dialog",
         "palette-box",
         "palette-heading"
       ],
@@ -13758,7 +13761,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2581,
+    "hooks": 2582,
     "state_names": 7,
     "assigned_states": 1246,
     "components": 371,
