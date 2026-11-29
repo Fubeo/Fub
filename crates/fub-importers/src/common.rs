@@ -128,6 +128,17 @@ pub fn yaml_scalar(raw: &str) -> String {
     }
 }
 
+/// Un testo come valore YAML che torna identico: le virgolette quando un `#`
+/// o un carattere di controllo cambierebbero la lettura. È la regola delle
+/// proprietà di testo di Notion, dallo ZIP e dall'API.
+pub(crate) fn yaml_text(raw: &str) -> String {
+    if raw.contains('#') || raw.chars().any(char::is_control) {
+        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
+    } else {
+        yaml_scalar(raw)
+    }
+}
+
 /// A property name as a YAML key that reads back as the same text: bare when
 /// it is a plain name (`Stato di lettura`, `Città`), JSON-quoted when a `:`,
 /// a `#`, a leading special character or a typed look (`2021`, `true`) would

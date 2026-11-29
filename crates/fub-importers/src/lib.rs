@@ -59,6 +59,8 @@ pub mod migration;
 pub mod normalize;
 pub mod notes;
 pub mod notion;
+mod notion_api_properties;
+mod notion_dates;
 mod notion_export;
 pub mod onenote;
 pub mod pipeline;

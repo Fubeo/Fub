@@ -281,6 +281,14 @@
       "it": "Il blocco «percorso» (`breadcrumb`) non entra: Fub mostra il percorso nell'intestazione",
       "en": "block `breadcrumb` dropped: Fub shows the path in the header"
     },
+    "transfer.notion.column_date_ranges": {
+      "it": "Database Notion «{database}»: la colonna «{header}» ha intervalli di date: l'inizio resta in «{header}», la fine va in «{end}»",
+      "en": "Notion database `{database}`: column `{header}` has date ranges: the start stays in `{header}`, the end goes in `{end}`"
+    },
+    "transfer.notion.column_mixed_dates": {
+      "it": "Database Notion «{database}»: la colonna «{header}» resta testo: {others} valori su {total} non sono date di Notion (per esempio «{example}»)",
+      "en": "Notion database `{database}`: column `{header}` stays text: {others} of {total} values are not a Notion date (such as `{example}`)"
+    },
     "transfer.notion.columns_booleans": {
       "it": "Database di Notion «{name}»: colonne lette come vero/falso: {columns}",
       "en": "Notion database `{name}`: columns read as true/false: {columns}"
@@ -312,6 +320,18 @@
     "transfer.notion.mention_kept": {
       "it": "La menzione di tipo «{kind}» resta come testo",
       "en": "mention `{kind}` kept as its text"
+    },
+    "transfer.notion.property_date_ranges": {
+      "it": "Database Notion «{database}»: la proprietà «{key}» ha intervalli di date: l'inizio resta in «{key}», la fine va in «{end}»",
+      "en": "Notion database `{database}`: property `{key}` has date ranges: the start stays in `{key}`, the end goes in `{end}`"
+    },
+    "transfer.notion.property_dates_unread": {
+      "it": "Database Notion «{database}»: proprietà «{key}»: {count} date su {total} restano testo, Fub non le legge come date (per esempio «{example}»)",
+      "en": "Notion database `{database}`: property `{key}`: {count} of {total} dates stay text, they are not a date Fub reads (such as `{example}`)"
+    },
+    "transfer.notion.property_unknown_shape": {
+      "it": "Database Notion «{database}»: proprietà «{key}»: Fub non ha una forma per «{shape}», {count} valori restano come testo JSON di Notion",
+      "en": "Notion database `{database}`: property `{key}`: Fub has no form for `{shape}`, {count} value(s) stay as Notion's JSON text"
     },
     "transfer.notion.renamed": {
       "it": "Export di Notion: {count} nomi hanno perso l'id di Notion, e i collegamenti li seguono",

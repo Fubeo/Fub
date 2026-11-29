@@ -78,6 +78,20 @@ pub(crate) const NOTION_BLOCK_UNMAPPED: &str = "transfer.notion.block_unmapped";
 pub(crate) const NOTION_TABLE_WITHOUT_HEADER: &str = "transfer.notion.table_without_header";
 /// Una menzione che resta il suo testo.
 pub(crate) const NOTION_MENTION_KEPT: &str = "transfer.notion.mention_kept";
+/// Una proprietà di un database dall'API con intervalli di date: `{end}` è la
+/// proprietà che riceve la fine.
+pub(crate) const NOTION_PROPERTY_DATE_RANGES: &str = "transfer.notion.property_date_ranges";
+/// Una proprietà dall'API con date che non si leggono: `{count}` su `{total}`,
+/// `{example}` è la prima (una data, mai un valore di persona).
+pub(crate) const NOTION_PROPERTY_DATES_UNREAD: &str = "transfer.notion.property_dates_unread";
+/// Una proprietà dall'API di una forma che Fub non legge: `{shape}` è la forma,
+/// mai il valore, che può portare nomi ed email.
+pub(crate) const NOTION_PROPERTY_UNKNOWN_SHAPE: &str = "transfer.notion.property_unknown_shape";
+/// Una colonna di un database dello ZIP con intervalli di date.
+pub(crate) const NOTION_COLUMN_DATE_RANGES: &str = "transfer.notion.column_date_ranges";
+/// Una colonna dello ZIP che resta testo: `{others}` valori su `{total}` non
+/// sono date di Notion.
+pub(crate) const NOTION_COLUMN_MIXED_DATES: &str = "transfer.notion.column_mixed_dates";
 
 /// Una frase: chiave, italiano, inglese. L'inglese è anche il ripiego scritto
 /// in `message`.
@@ -189,6 +203,31 @@ const COMMON: &[Phrase] = &[
         NOTION_MENTION_KEPT,
         "La menzione di tipo «{kind}» resta come testo",
         "mention `{kind}` kept as its text",
+    ),
+    (
+        NOTION_PROPERTY_DATE_RANGES,
+        "Database Notion «{database}»: la proprietà «{key}» ha intervalli di date: l'inizio resta in «{key}», la fine va in «{end}»",
+        "Notion database `{database}`: property `{key}` has date ranges: the start stays in `{key}`, the end goes in `{end}`",
+    ),
+    (
+        NOTION_PROPERTY_DATES_UNREAD,
+        "Database Notion «{database}»: proprietà «{key}»: {count} date su {total} restano testo, Fub non le legge come date (per esempio «{example}»)",
+        "Notion database `{database}`: property `{key}`: {count} of {total} dates stay text, they are not a date Fub reads (such as `{example}`)",
+    ),
+    (
+        NOTION_PROPERTY_UNKNOWN_SHAPE,
+        "Database Notion «{database}»: proprietà «{key}»: Fub non ha una forma per «{shape}», {count} valori restano come testo JSON di Notion",
+        "Notion database `{database}`: property `{key}`: Fub has no form for `{shape}`, {count} value(s) stay as Notion's JSON text",
+    ),
+    (
+        NOTION_COLUMN_DATE_RANGES,
+        "Database Notion «{database}»: la colonna «{header}» ha intervalli di date: l'inizio resta in «{header}», la fine va in «{end}»",
+        "Notion database `{database}`: column `{header}` has date ranges: the start stays in `{header}`, the end goes in `{end}`",
+    ),
+    (
+        NOTION_COLUMN_MIXED_DATES,
+        "Database Notion «{database}»: la colonna «{header}» resta testo: {others} valori su {total} non sono date di Notion (per esempio «{example}»)",
+        "Notion database `{database}`: column `{header}` stays text: {others} of {total} values are not a Notion date (such as `{example}`)",
     ),
 ];
 
