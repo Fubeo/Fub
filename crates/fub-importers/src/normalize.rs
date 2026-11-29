@@ -20,16 +20,20 @@ use fub_abi::text::Text;
 use fub_abi::traits::{CommandProvider, HostApi};
 use fub_abi::PluginError;
 
+use crate::strings;
+
 pub const IMPORT_NORMALIZE: &str = "import.normalize";
 pub const IMPORT_CONVERT_LEGACY: &str = "import.convert_legacy";
 pub const IMPORT_DEDUPE: &str = "import.dedupe";
 
+/// Titolo e descrizione sono chiavi del catalogo del bundle
+/// ([`crate::strings`]), risolte dal kernel nella lingua di chi guarda.
 fn spec(id: &str, title: &str, desc: &str) -> CommandSpec {
-    CommandSpec::new(id, Text::from(title))
-        .describing(Text::from(desc))
+    CommandSpec::new(id, Text::key(title))
+        .describing(Text::key(desc))
         .with_param(ParamSpec::new(
             "docs",
-            Text::from("Documents"),
+            Text::key(crate::strings::PARAM_DOCS),
             ParamKind::Documents,
         ))
         .with_scope(CommandScope::writing(CommandReach::Documents))
@@ -195,19 +199,15 @@ impl CommandProvider for ImportCommands {
         vec![
             spec(
                 IMPORT_NORMALIZE,
-                "Normalize imported notes",
-                "Line endings, trailing space, legacy task/highlight forms, with preview.",
+                strings::NORMALIZE_TITLE,
+                strings::NORMALIZE_DESC,
             ),
             spec(
                 IMPORT_CONVERT_LEGACY,
-                "Convert legacy syntax",
-                "Bear/Craft/Roam remnants to vault equivalents, with preview.",
+                strings::CONVERT_LEGACY_TITLE,
+                strings::CONVERT_LEGACY_DESC,
             ),
-            spec(
-                IMPORT_DEDUPE,
-                "Dedupe repeated imports",
-                "Plan skips for notes with identical source ids/hashes.",
-            ),
+            spec(IMPORT_DEDUPE, strings::DEDUPE_TITLE, strings::DEDUPE_DESC),
         ]
         .into_iter()
         .chain(crate::transfer_commands::specs())

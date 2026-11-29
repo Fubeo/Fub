@@ -210,10 +210,10 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.extract.replace.title", "Sostituisci con")
         .with(
             "note.extract.replace.desc",
-            "link, embed o niente. Assente: link.",
+            "Link, nota incorporata o niente. Assente: link.",
         )
         .with("note.extract.replace.link", "Link")
-        .with("note.extract.replace.embed", "Embed")
+        .with("note.extract.replace.embed", "Nota incorporata")
         .with("note.extract.replace.none", "Niente")
         .with("note.merge.title", "Unisci note")
         .with(
@@ -228,9 +228,9 @@ pub(super) fn catalog_it() -> StringCatalog {
             "La nota che riceve. Assente: quella aperta.",
         )
         .with("note.merge.mode.title", "Modo")
-        .with("note.merge.mode.desc", "append o prepend. Assente: append.")
-        .with("note.merge.mode.append", "Append")
-        .with("note.merge.mode.prepend", "Prepend")
+        .with("note.merge.mode.desc", "In coda o in testa alla destinazione. Assente: in coda.")
+        .with("note.merge.mode.append", "In coda")
+        .with("note.merge.mode.prepend", "In testa")
         .with("note.merge.separator.title", "Separatore")
         .with(
             "note.merge.separator.desc",

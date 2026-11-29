@@ -14,6 +14,7 @@ use fub_abi::transfer::{ExportRequest, ImportMode, ImportRequest, ImportSource, 
 use fub_abi::PluginError;
 
 use crate::common::bad_args;
+use crate::strings as s;
 use crate::template::StagingManifest;
 
 pub const IMPORT_PREPARE: &str = "import.prepare";
@@ -29,16 +30,18 @@ pub const TRANSFER_JOB: &str = "import.transfer";
 pub const TRANSFER_QUEUED: &str = "fub.transfer.queued";
 
 fn param(name: &str, label: &str) -> ParamSpec {
-    ParamSpec::new(name, Text::from(label), ParamKind::Text).required()
+    ParamSpec::new(name, Text::key(label), ParamKind::Text).required()
 }
+/// Un comando coi suoi titolo e descrizione: due chiavi del catalogo del
+/// bundle ([`crate::strings`]), risolte dal kernel nella lingua di chi guarda.
 fn spec(
     id: &str,
-    label: &str,
+    title: &str,
     description: &str,
     writes: bool,
     params: Vec<ParamSpec>,
 ) -> CommandSpec {
-    let mut spec = CommandSpec::new(id, Text::from(label)).describing(Text::from(description));
+    let mut spec = CommandSpec::new(id, Text::key(title)).describing(Text::key(description));
     if writes {
         spec = spec.with_scope(CommandScope::writing(CommandReach::Vault));
     }
@@ -48,27 +51,79 @@ fn spec(
     spec
 }
 pub fn specs() -> Vec<CommandSpec> {
+    let job = || param("job", s::PARAM_JOB);
     vec![
-        spec(IMPORT_PREPARE, "Prepare import", "Stage a source and receive its complete preview. source_json is a serialized ImportSource with in-hand bytes; request_json is an optional serialized ImportRequest. Stream handles expire before jobs run.", true,
-            vec![param("job", "Stable import ID"), param("source_json", "ImportSource JSON"), ParamSpec::new("request_json", "ImportRequest JSON", ParamKind::Text)]),
-        spec(IMPORT_SAMPLE, "Sample import preview", "Read at most 20 planned documents and the loss report from a staged import.", false,
-            vec![param("job", "Stable import ID"), ParamSpec::new("count", "Sample size", ParamKind::Number)]),
-        spec(IMPORT_STATUS, "Import status", "Inspect a staged import and its commit/recovery state after restart.", false,
-            vec![param("job", "Stable import ID")]),
-        spec(IMPORT_COMMIT, "Commit staged import", "Recheck preview and preimages, then apply; repeat returns its prior receipt.", true,
-            vec![param("job", "Stable import ID")]),
-        spec(IMPORT_CANCEL, "Cancel staged import", "Remove uncommitted staged input. An active journal must be rolled back first.", true,
-            vec![param("job", "Stable import ID")]),
-        spec(IMPORT_ROLLBACK, "Roll back import", "Restore preimages if no later user edit conflicts.", true,
-            vec![param("job", "Stable import ID")]),
-        spec(IMPORT_ABANDON, "Abandon interrupted import", "Keep the vault as it is: discard the journal and preimages of an interrupted import without touching any target. Use it when rollback cannot prove which targets are the import's. A committed import is rolled back instead.", true,
-            vec![param("job", "Stable import ID")]),
+        spec(
+            IMPORT_PREPARE,
+            s::PREPARE_TITLE,
+            s::PREPARE_DESC,
+            true,
+            vec![
+                job(),
+                param("source_json", s::PARAM_SOURCE_JSON),
+                ParamSpec::new(
+                    "request_json",
+                    Text::key(s::PARAM_REQUEST_JSON),
+                    ParamKind::Text,
+                ),
+            ],
+        ),
+        spec(
+            IMPORT_SAMPLE,
+            s::SAMPLE_TITLE,
+            s::SAMPLE_DESC,
+            false,
+            vec![
+                job(),
+                ParamSpec::new("count", Text::key(s::PARAM_COUNT), ParamKind::Number),
+            ],
+        ),
+        spec(
+            IMPORT_STATUS,
+            s::STATUS_TITLE,
+            s::STATUS_DESC,
+            false,
+            vec![job()],
+        ),
+        spec(
+            IMPORT_COMMIT,
+            s::COMMIT_TITLE,
+            s::COMMIT_DESC,
+            true,
+            vec![job()],
+        ),
+        spec(
+            IMPORT_CANCEL,
+            s::CANCEL_TITLE,
+            s::CANCEL_DESC,
+            true,
+            vec![job()],
+        ),
+        spec(
+            IMPORT_ROLLBACK,
+            s::ROLLBACK_TITLE,
+            s::ROLLBACK_DESC,
+            true,
+            vec![job()],
+        ),
+        spec(
+            IMPORT_ABANDON,
+            s::ABANDON_TITLE,
+            s::ABANDON_DESC,
+            true,
+            vec![job()],
+        ),
         // Un export non scrive nel vault, ma accodarlo è un effetto: dichiarato
         // di sola lettura, il comando gira su un host in simulazione e il
         // guardiano gli nega il job.
-        spec(EXPORT_RUN, "Export documents", "Run a registered export target; job result contains portable artifact bytes. request_json is a serialized ExportRequest.", false,
-            vec![param("request_json", "ExportRequest JSON")])
-            .with_scope(CommandScope::writing(CommandReach::Session)),
+        spec(
+            EXPORT_RUN,
+            s::EXPORT_TITLE,
+            s::EXPORT_DESC,
+            false,
+            vec![param("request_json", s::PARAM_EXPORT_REQUEST_JSON)],
+        )
+        .with_scope(CommandScope::writing(CommandReach::Session)),
     ]
 }
 fn required<'a>(args: &'a serde_json::Value, key: &str) -> Result<&'a str, PluginError> {

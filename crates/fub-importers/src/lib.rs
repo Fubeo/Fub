@@ -62,6 +62,7 @@ mod notion_export;
 pub mod onenote;
 pub mod pipeline;
 pub mod receipts;
+pub mod strings;
 mod tar;
 pub mod template;
 pub mod textpack;
@@ -128,8 +129,8 @@ pub fn manifest() -> PluginManifest {
         provides: Vec::new(),
         requires: Vec::new(),
         settings: Vec::new(),
-        strings: Vec::new(),
-        default_locale: String::new(),
+        strings: strings::catalog(),
+        default_locale: strings::DEFAULT_LOCALE.to_string(),
         timers: Vec::new(),
         uses: Vec::new(),
         kind: Default::default(),
