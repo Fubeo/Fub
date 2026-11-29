@@ -374,6 +374,12 @@
     "riferimento": "apps/client/src/editors/grid/card-roles.ts; apps/client/src/theme/scrittoio/structure/grid.css (`.live-card .look-adattato .grid-cell.cell-*`); docs/product/live-cards.md (I colori)"
   },
   {
+    "pezzo": "foglio.intestazione",
+    "proprieta": "background-color",
+    "motivo": "Il velo d'accento del prototipo (`.scard .gr td.hd`) non va sotto il rosso che il file dà all'intestazione A1:C1 senza riempimento: quel rosso è portato sulla carta per 4,5:1, e sul velo scendeva a 3,65:1 (banco dell'accessibilità, `schede-vive-07-ruoli`). Il fondo resta la carta; un'intestazione senza colore suo ha il velo, come il prototipo.",
+    "riferimento": "apps/client/src/editors/grid/paint.ts (`--file-ground-a`); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell.cell-header`); docs/product/live-cards.md (I colori)"
+  },
+  {
     "pezzo": "foglio.numero",
     "proprieta": "text-align",
     "motivo": "La griglia allinea i numeri con `end` in linea (`horizontalOf` in paint.ts), valore logico che segue la direzione della scrittura; il prototipo scrive `right`. Da sinistra a destra, la sola direzione di Fub oggi, i due valori mettono il numero nello stesso punto. Le cifre a larghezza fissa coincidono.",

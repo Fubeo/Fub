@@ -246,13 +246,13 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
   scrive (una formula che il file ha salvato senza valore si calcola soltanto
   per mostrarla); un valore che Fub non sa ricalcolare ha il filo a puntini.
   Alta quanto la parte (oltre sedici righe scorre), senza lettere né numeri.
-- **I colori** sono quelli del file portati sulla carta della nota (l'aspetto
-  adattato, `theme/adapt.ts`): la tinta resta, la chiarezza cambia quanto
-  basta per 4,5:1 (il rosso puro sulla notte starebbe a 4,35:1), di nuovo a
-  ogni cambio di luce. Un lettore di schermo ha riga e colonna del foglio.
+- **I colori** sono quelli del file portati sulla carta (`theme/adapt.ts`): la
+  tinta resta, la chiarezza cambia quanto basta per 4,5:1 (il rosso puro di
+  notte starebbe a 4,35:1). Un lettore di schermo ha riga e colonna.
 - **I ruoli** (`grid/card-roles.ts`): una formula ha un angolo d'accento, un
-  errore il colore dell'errore; in una tabella del file l'intestazione ha
-  grassetto e fondo d'accento tenue, i totali grassetto e un filo sopra.
+  errore il suo colore; in una tabella del file l'intestazione è in grassetto
+  su un fondo d'accento tenue (mai sotto un testo colorato dal file), i totali
+  in grassetto con un filo sopra.
 - **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e
   si scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un
   carattere aprono la cella, la selezione si copia con Ctrl+C come testo a

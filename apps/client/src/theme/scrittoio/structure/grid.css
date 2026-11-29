@@ -373,9 +373,12 @@
 .live-card .canvas-card-sheet.look-adattato {
   --live-sheet-rule: var(--doc-rule, rgb(20 22 26 / 30%));
 }
+/* Il velo dell'intestazione non va sotto un testo che il file ha colorato
+   senza riempimento: quel colore è portato sulla carta (`--file-ground-a`,
+   `paint.ts`), e sul velo non reggerebbe il contrasto. */
 .live-card .look-adattato .grid-cell.cell-header {
   font-weight: var(--weight-bold, 600);
-  background-color: var(--file-fill-a, var(--accent-wash, transparent));
+  background-color: var(--file-fill-a, var(--file-ground-a, var(--accent-wash, transparent)));
 }
 .live-card .look-adattato .grid-cell.cell-total {
   font-weight: var(--weight-bold, 600);

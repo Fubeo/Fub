@@ -12,7 +12,8 @@
 // adattato) accanto c'è la loro versione portata su quella carta da
 // `theme/adapt.ts`, in coppia (`--file-fill-a`, `--file-color-a`), per la
 // regola di `look-adattato`. Il testo automatico non ha variabile: è
-// l'inchiostro della carta.
+// l'inchiostro della carta. Un testo colorato senza riempimento porta anche
+// `--file-ground-a`: il suo colore regge sulla carta, e su un altro fondo no.
 import type {
   GridBorder,
   GridBorders,
@@ -137,6 +138,10 @@ function paintColors(element: HTMLElement, style: GridCellStyle, paper: Adapter 
     element.style.setProperty("--file-color-a", pair.text);
   } else if (color) {
     element.style.setProperty("--file-color-a", paper.color(color, use));
+    // Il colore è portato sulla carta: sotto di lui il fondo resta la carta,
+    // anche dove un ruolo della cella ne darebbe uno suo (il velo
+    // dell'intestazione, `structure/grid.css`).
+    element.style.setProperty("--file-ground-a", "transparent");
   }
 }
 
