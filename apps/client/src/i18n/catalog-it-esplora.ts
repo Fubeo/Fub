@@ -1080,6 +1080,7 @@ export const IT_ESPLORA = {
 "base.type.select": "Scelta",
 "base.type.status": "Stato",
 "base.type.url": "Indirizzo web",
+"base.type.people": "Persone",
 "base.type.relation": "Relazione",
 "base.type.failed": "Il tipo non è cambiato: {reason}",
 "base.rename.title": "Rinomina «{name}»",

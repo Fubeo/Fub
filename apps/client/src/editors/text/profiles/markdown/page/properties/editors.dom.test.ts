@@ -480,6 +480,52 @@ describe("le persone", () => {
     option("Aggiungi «Dario Verdi»").click();
     expect(text(view)).toBe("---\npersone: [\"[[Bruno Neri]]\", \"[[Dario Verdi]]\"]\n---\n");
   });
+
+  describe("dichiarata Persone nel registro", () => {
+    const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { persone: "people" } }));
+    // La sorgente di «@»: i documenti della cartella delle persone.
+    const docs = async (text: string) => ["Persone/Anna Bianchi.md", "Persone/Bruno Neri.md"].filter((doc) => doc.toLowerCase().includes(text.toLowerCase()));
+
+    it("un link solo è una persona scelta: la pastiglia, la spunta, e l'aggiunta fa un elenco", async () => {
+      const { view } = mount("---\npersone: \"[[Persone/Anna Bianchi]]\"\n---\n", { propertyTypes: () => types, searchPeople: docs });
+      expect(row(view, "persone").dataset.kind).toBe("people");
+      expect(valueOf(view, "persone").querySelector(".cm-fub-prop-avatar")?.textContent).toBe("AB");
+      expect(valueOf(view, "persone").textContent).toBe("ABAnna Bianchi");
+      valueOf(view, "persone").click();
+      await Promise.resolve();
+      await Promise.resolve();
+      const options = [...popover().querySelectorAll<HTMLElement>("[role=option]")];
+      // La persona già scelta non torna due volte dalla ricerca.
+      expect(options.map((option) => [option.textContent, option.getAttribute("aria-selected")])).toEqual([
+        ["✓ABAnna Bianchi", "true"],
+        ["BNBruno Neri", "false"],
+      ]);
+      options[1]!.click();
+      expect(text(view)).toBe("---\npersone: [\"[[Persone/Anna Bianchi]]\", \"[[Persone/Bruno Neri]]\"]\n---\n");
+      // Senza la cartella delle persone il piede dice soltanto che è una nota.
+      expect(popover().querySelector(".cm-fub-prop-foot")?.textContent).toBe("Una persona è una nota del vault: il valore è un link.");
+    });
+
+    it("vuota: la ricerca propone le persone col nome, e la scelta scrive il link per percorso", async () => {
+      const { view } = mount("---\npersone:\n---\nTesto", { propertyTypes: () => types, searchPeople: docs, peopleFolder: () => "Persone" });
+      expect(row(view, "persone").dataset.kind).toBe("people");
+      valueOf(view, "persone").click();
+      const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-search input")!;
+      expect(input.placeholder).toBe("Cerca una persona…");
+      expect(popover().querySelector(".cm-fub-prop-foot")?.textContent).toBe("Una persona è una nota della cartella Persone: il valore è un link.");
+      type(input, "bru");
+      await Promise.resolve();
+      await Promise.resolve();
+      expect([...popover().querySelectorAll<HTMLElement>("[role=option]")].map((option) => option.textContent)).toEqual(["BNBruno Neri", "Aggiungi «bru»"]);
+      key(input, "Enter");
+      expect(text(view)).toBe("---\npersone: [\"[[Persone/Bruno Neri]]\"]\n---\nTesto");
+    });
+
+    it("un valore che non è una persona (un numero) resta testo, segnato", () => {
+      const { view } = mount("---\npersone: 3\n---\n", { propertyTypes: () => types });
+      expect(row(view, "persone").dataset.kind).toBe("text");
+    });
+  });
 });
 
 describe("la Relazione (T35)", () => {
