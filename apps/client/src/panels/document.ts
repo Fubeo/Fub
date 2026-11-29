@@ -10,7 +10,7 @@
 //
 // Chi importava da qui continua a farlo: ciò che è passato al controller è
 // riesportato sotto, con gli stessi nomi.
-import { pageName } from "../rules/mirrored";
+import { isFolderPage, pageName } from "../rules/mirrored";
 import { promptText } from "../ui/dialogs";
 import { openCompare } from "../ui/compare";
 import { pageIcon } from "../state/page-icons";
@@ -1228,14 +1228,17 @@ function drawCrumbs(crumbs: HTMLElement, path: string, doc: boolean): void {
     root.textContent = vault;
     pieces.push(root, separator());
   }
-  const parts = path.split("/");
+  // La pagina di una cartella (`X/_index.md`) è la cartella stessa: il
+  // percorso finisce sulla cartella, senza il nome interno del file.
+  const page = isFolderPage(path);
+  const parts = (page ? path.slice(0, path.lastIndexOf("/")) : path).split("/");
   parts.forEach((part, i) => {
     if (i === parts.length - 1) {
       const name = document.createElement("span");
       name.className = "crumb-name";
       // La nota è la casa e si chiama senza «.md», come nella sua linguetta;
       // ogni altro file tiene l'estensione, che dice il formato.
-      name.textContent = formatKindOf(path) === "note" ? docTitle(part) : part;
+      name.textContent = page || formatKindOf(path) !== "note" ? part : docTitle(part);
       pieces.push(name);
       return;
     }

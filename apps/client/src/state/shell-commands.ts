@@ -12,7 +12,7 @@ import { applyWorkspace, deleteWorkspace, getWorkspace, renameWorkspace, updateW
 import { state } from "./store";
 import { registerShellCommand } from "../ui/commands";
 import { applyShellLayout } from "./shell-layout";
-import { addBookmark, type BookmarkTarget } from "./bookmarks";
+import { addBookmark, bookmarkTitle, type BookmarkTarget } from "./bookmarks";
 import { openDocument } from "./document-controller";
 import { searchFor } from "./search-port";
 import { openViewIn } from "./layout";
@@ -236,7 +236,7 @@ export function mountShellOwnerCommands(): void {
         notify(t("docsearch.no_doc"), "guasto");
         return;
       }
-      addBookmark(doc.split("/").pop() ?? doc, { k: "doc", doc });
+      addBookmark(bookmarkTitle(doc), { k: "doc", doc });
       notify(t("bookmarks.saved"), "info");
     },
   });
