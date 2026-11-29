@@ -436,6 +436,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "launcher.row.line": "Go to line {line}",
 "launcher.row.line_column": "Go to line {line}, column {column}",
 "launcher.row.lines": "of {lines}",
+"launcher.row.root": "vault root",
 "launcher.status.waiting": "Searching…",
 "launcher.status.one": "1 result",
 "launcher.status.count": "{count} results",

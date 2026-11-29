@@ -557,6 +557,17 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
           // L'icona davanti alla riga è quella del formato di un documento che
           // non è una nota, o della specie di un file (un PDF, un'immagine).
           named(pageName(row.doc));
+          // Un nome che nell'elenco c'è due volte porta accanto la cartella
+          // che lo distingue, leggibile come il nome (UX-2800).
+          if (row.place) {
+            const where = el("span", "launcher-row-where");
+            const folder = iconEl("folder");
+            folder?.setAttribute("aria-hidden", "true");
+            const words = document.createElement("span");
+            words.textContent = row.place;
+            where.append(...(folder ? [folder] : []), words);
+            main.append(where);
+          }
           if (row.snippet) {
             // Trovata nel testo: a destra il punto trovato, con le parole
             // cercate, al posto della cartella (che dice l'anteprima).
