@@ -12,6 +12,7 @@ import { craftPlaceholder, showEmbeddedCraft } from "../../../craft/figure";
 import { hydrateVaultMedia, scenePlaceholder, showEmbeddedDrawing, showRemoteImages, vaultImageSource } from "./media";
 import { lazyPart } from "../../../../ui/lazy-part";
 import { mediaKindOfId, mimeOfId } from "../../../media/media-types";
+import { EMBED_ARRIVAL } from "./embed-anchor";
 import { embedHeightKey, rememberEmbedHeight, rememberedEmbedHeight } from "./embed-heights";
 import type { MarkdownResources, NativeMarkdownContent } from "../../../../ui/markdown-resources";
 import type { FenceEdit } from "./render-types";
@@ -564,6 +565,9 @@ async function hydrateEmbeds(
     let content: EmbedContent | null;
     try {
       content = await expected(requested.catch(() => null));
+      // Il posto sta per prendere la sua altezza: la Scrittura tiene fermo il
+      // punto di lettura (UX-019, `embed-anchor.ts`); la Lettura non ascolta.
+      slot.dispatchEvent(new Event(EMBED_ARRIVAL, { bubbles: true }));
     } finally {
       delete slot.dataset.embedPending;
       slot.style.removeProperty("--embed-reserve");
