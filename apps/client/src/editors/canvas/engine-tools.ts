@@ -353,7 +353,7 @@ export const toolsMethods = {
       });
     }
     mk("add-link", t("canvas.add_link"), () => this._addNode("link"));
-    mk("add-group", t("canvas.add_group"), () => this._addNode("group"));
+    mk("add-group", t("canvas.add_group"), () => this._addGroup());
     const hasSelection = this._selection.length > 0 || this._edgeSelection.length > 0;
     mk("duplicate", t("canvas.duplicate"), () => this._duplicateSelection(), !hasSelection);
     mk("delete", t("canvas.delete"), () => this._deleteSelection(), !hasSelection);
