@@ -107,6 +107,36 @@ describe("il dialogo dei promemoria passati", () => {
     life.close();
   });
 
+  it("dopo «Fatto» il titolo conta le righe rimaste e il fuoco passa alla riga dopo (IMP-4804)", async () => {
+    const life = openLifetime();
+    const third: ReminderEntry = { ...send, at: 80, text: "Paga la bolletta" };
+    const port = fakePort({ reminders: [call, send, third], more: false });
+    showPastReminders({ reminders: [call, send, third], more: false }, port, life, NOW);
+    const title = () => dialog()!.querySelector(".kit-dialog-title")!.textContent;
+    expect(title()).toBe("3 promemoria passati");
+    const first = button(rows()[0]!, "Fatto");
+    first.focus();
+    first.click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    expect(title()).toBe("2 promemoria passati");
+    expect(document.activeElement).toBe(button(rows()[0]!, "Fatto"));
+    button(rows()[1]!, "Fatto").click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    expect(title()).toBe("Un promemoria passato");
+    life.close();
+  });
+
+  it("oltre il limite il titolo resta «N+» anche dopo un «Fatto»", async () => {
+    const life = openLifetime();
+    const port = fakePort({ reminders: [call, send], more: true });
+    showPastReminders({ reminders: [call, send], more: true }, port, life, NOW);
+    expect(dialog()!.querySelector(".kit-dialog-title")!.textContent).toBe("2+ promemoria passati");
+    button(rows()[0]!, "Fatto").click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    expect(dialog()!.querySelector(".kit-dialog-title")!.textContent).toBe("1+ promemoria passati");
+    life.close();
+  });
+
   it("un compito già spuntato altrove non si rovescia: la riga sparisce e basta", async () => {
     const life = openLifetime();
     const port = fakePort({ reminders: [send], more: false });

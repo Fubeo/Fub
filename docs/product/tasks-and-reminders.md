@@ -197,9 +197,12 @@ Quando il vault si apre e il suo indice è pronto, un dialogo elenca i compiti
 aperti il cui promemoria è già passato, dal più vecchio, al più 50 (oltre, una
 riga dice che ce ne sono altri). Ogni riga ha il testo del compito, l'ora e la
 nota (con la sezione), e due pulsanti: **Apri** chiude il dialogo e porta al
-compito; **Fatto** lo spunta nella nota d'origine e toglie la riga. Prima di
-spuntare il dialogo rilegge l'indice: un compito già spuntato altrove sparisce
-senza essere rovesciato. Se la spunta non riesce lo dice nella riga. Senza
+compito; **Fatto** lo spunta nella nota d'origine e toglie la riga. Il titolo
+conta le righe rimaste («2 promemoria passati», «Un promemoria passato»; con la
+riga «altri» il conto resta «N+») e il fuoco passa al **Fatto** della riga
+dopo. L'ultimo **Fatto** chiude il dialogo: non resta niente da decidere. Prima
+di spuntare il dialogo rilegge l'indice: un compito già spuntato altrove
+sparisce senza essere rovesciato. Se la spunta non riesce lo dice nella riga. Senza
 promemoria passati il dialogo non c'è. Si mostra una volta per vault e per
 finestra (`apps/client/src/panels/reminders.ts`).
 
