@@ -46,6 +46,19 @@ cssclasses: [wide, sans]
   per tasto, e Ctrl+Maiusc+Z o Ctrl+Y ripetono; con un nome scritto nel campo
   annullano prima quello.
   In sola lettura non si modifica.
+- **Il titolo lungo va a capo.** Un nome lungo, o un `title:` che è una
+  frase, si legge tutto su più righe, in Scrittura mentre si scrive e in
+  Lettura, con le righe bilanciate come il titolo del prototipo (`.ptitle`,
+  `text-wrap: balance`); la testata si allunga con lui. Il campo resta una
+  riga sola di testo: Invio e Maiusc+Invio non vanno a capo (Invio rinomina
+  o scrive `title:` e porta al testo), e un a capo incollato o trascinato,
+  con gli spazi attorno, diventa uno spazio, così né il nome del file né
+  `title:` hanno mai righe. ↓ dal titolo porta subito alla voce dopo anche da
+  un titolo di più righe, come nel prototipo. In Scrittura il campo è un
+  `textarea` di una riga alto quanto le sue righe (`fitPageTitle`), non un
+  `input` che taglierebbe il nome, né un `contenteditable` come nel
+  prototipo, che dentro CodeMirror perderebbe la selezione, la sola lettura
+  e il segnaposto del campo.
 - **Il titolo da `title:`.** Se il frontmatter ha `title:` con un testo non
   vuoto, il titolo grande dice quello, in Scrittura e in Lettura; la scheda e
   l'albero tengono il nome del file. Il motivo: chi arriva da Notion, Zotero o
@@ -286,6 +299,9 @@ Le scene `testata-*` e `mobile-testata` del banco la fotografano.
 - `apps/client/src/state/fresh-title.ts`: il segno della nota appena nata,
   messo da `state/new-note.ts`; `blocks/fresh-title.ts` porta il cursore nel
   titolo (`focusTitleForNaming` in `page/header.ts`);
+- `apps/client/src/editors/text/profiles/markdown/page/header.ts`: il campo
+  del titolo che va a capo (`titleField`, `fitPageTitle`) e la riga sola
+  (`oneLineTitle`); `skin/document-page.css` ne porta il CSS dal prototipo;
 - `apps/client/src/state/page-rename.ts`: la rinomina dal titolo;
   `apps/client/src/state/page-icons.ts`: le icone fuori dalla pagina;
   `apps/client/src/ui/page-mark.ts`: che cosa vuol dire un valore d'icona

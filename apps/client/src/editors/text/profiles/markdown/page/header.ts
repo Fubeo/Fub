@@ -520,7 +520,7 @@ export function renamedNotice(name: string, links: number): string {
 /// fuoco resta lì anche Tab porta al testo, come Invio. Torna `false` se il
 /// titolo non si scrive (sola lettura, nessuna rinomina).
 export function focusTitleForNaming(root: Element): boolean {
-  const title = root.querySelector<HTMLInputElement>("input.cm-fub-page-title");
+  const title = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title");
   if (!title || title.readOnly) return false;
   title.dataset.naming = "";
   title.focus({ preventScroll: true });
@@ -534,13 +534,35 @@ function titleWrittenNotice(name: string, page: string): string {
   return liveStrings.t("page.title.written", { name, file: `${page}.md` });
 }
 
-/// Il titolo in Scrittura: un campo. Invio o l'uscita rinominano (o, per il
-/// titolo che viene da `title:`, riscrivono la voce), Esc torna al nome di
-/// prima; Invio ed Esc portano al testo.
-function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lifetime): HTMLInputElement {
-  const title = document.createElement("input");
+/// Il titolo su una riga sola: ogni a capo (incollato, trascinato, dettato),
+/// con gli spazi attorno, diventa uno spazio. Il nome di un file e `title:`
+/// non hanno righe.
+export function oneLineTitle(text: string): string {
+  return text.replace(/[^\S\r\n]*[\r\n]+[^\S\r\n]*/g, " ");
+}
+
+/// Il campo del titolo alto quanto le righe in cui va a capo, come il titolo
+/// del prototipo (`.ptitle`, un blocco che cresce col testo). Torna `true`
+/// se l'altezza è cambiata. Fuori dal documento non c'è niente da misurare.
+export function fitPageTitle(title: HTMLTextAreaElement): boolean {
+  if (!title.isConnected) return false;
+  const before = title.style.height;
+  title.style.height = "auto";
+  title.style.height = `${title.scrollHeight}px`;
+  return title.style.height !== before;
+}
+
+/// Il titolo in Scrittura: un campo che va a capo come il titolo del
+/// prototipo, su più righe se il nome è lungo, ma senza a capo veri. Invio o
+/// l'uscita rinominano (o, per il titolo che viene da `title:`, riscrivono la
+/// voce), Esc torna al nome di prima; Invio ed Esc portano al testo.
+function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lifetime): HTMLTextAreaElement {
+  // Un `textarea` e non un `input`: un `input` sta su una riga e taglia il
+  // nome lungo; un `contenteditable` dentro il testo di CodeMirror
+  // perderebbe valore, selezione, sola lettura e segnaposto del campo.
+  const title = document.createElement("textarea");
   const fromProperty = data.titleFrom === "property";
-  title.type = "text";
+  title.rows = 1;
   title.className = "cm-fub-page-title";
   title.dataset.pageNav = "";
   title.dataset.titleFrom = data.titleFrom;
@@ -553,6 +575,44 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   title.title = liveStrings.t(fromProperty ? "page.title.property" : data.folder ? "page.title.folder" : "page.title.file");
   title.readOnly = data.readOnly || (fromProperty ? data.unreadable || !host.writeTitle : !data.renamable || !host.rename);
   let busy = false;
+  // L'altezza segue le righe: quando cambia, chi ospita rimisura la testata.
+  const fit = (): void => {
+    if (fitPageTitle(title)) host.measure();
+  };
+  const restore = (): void => {
+    title.value = data.title;
+    fit();
+  };
+  // A larghezza nuova (il riquadro stretto, la finestra) il nome va a capo
+  // altrove; la prima osservazione arriva quando il campo entra nella pagina.
+  if (typeof ResizeObserver !== "undefined") {
+    let width = -1;
+    const observer = new ResizeObserver(() => {
+      const next = title.clientWidth;
+      if (next === width) return;
+      width = next;
+      fit();
+    });
+    observer.observe(title);
+    life.add(() => observer.disconnect());
+  }
+  // Il carattere del titolo può arrivare dopo il primo disegno, e le righe
+  // cambiano con lui.
+  void title.ownerDocument.fonts?.ready.then(() => {
+    if (!life.closed) fit();
+  });
+  // Un a capo non entra: incollato o trascinato diventa uno spazio, e il
+  // cursore resta dopo il testo entrato.
+  life.listen(title, "input", () => {
+    const value = title.value;
+    const flat = oneLineTitle(value);
+    if (flat !== value) {
+      const caret = oneLineTitle(value.slice(0, title.selectionEnd)).length;
+      title.value = flat;
+      title.setSelectionRange(caret, caret);
+    }
+    fit();
+  });
   // Il titolo di `title:`: una scrittura nel frontmatter, con l'H1 ripiegato,
   // e il file tiene il suo nome.
   const writeTitle = (name: string): void => {
@@ -562,14 +622,14 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
       return;
     }
     if (life.closed) return;
-    title.value = data.title;
+    restore();
     if (outcome === "conflict") host.notify?.(liveStrings.t("page.title.conflict"), "guasto");
   };
   const commit = async (): Promise<void> => {
-    const name = title.value.trim();
+    const name = oneLineTitle(title.value).trim();
     if (busy || title.readOnly || (fromProperty ? !host.writeTitle : !host.rename)) return;
     if (name === "" || name === data.title) {
-      title.value = data.title;
+      restore();
       return;
     }
     if (fromProperty) {
@@ -587,7 +647,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     if (life.closed) return;
     title.readOnly = false;
     if (typeof problem === "string") {
-      title.value = data.title;
+      restore();
       host.notify?.(problem, "guasto");
       return;
     }
@@ -622,7 +682,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      title.value = data.title;
+      restore();
       host.toBody();
     }
   });

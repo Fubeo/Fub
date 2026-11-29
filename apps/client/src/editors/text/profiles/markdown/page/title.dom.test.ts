@@ -77,7 +77,7 @@ function mount(
 }
 
 const page = (name: string, answer: string | null = null): Page => ({ name, renames: [], answer });
-const titleOf = (view: EditorView) => view.dom.querySelector<HTMLInputElement>("input.cm-fub-page-title")!;
+const titleOf = (view: EditorView) => view.dom.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
 const press = (target: HTMLElement, key: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));

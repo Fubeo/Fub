@@ -49,7 +49,7 @@ function mount(doc: string, options: BlocksOptions = {}): EditorView {
   return view;
 }
 
-const title = (view: EditorView) => view.dom.querySelector<HTMLInputElement>("input.cm-fub-page-title")!;
+const title = (view: EditorView) => view.dom.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
 const key = (target: HTMLElement, name: string, init: KeyboardEventInit = {}) => {
   const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(event);
@@ -144,7 +144,7 @@ describe("il titolo da `title:` (UX-413)", () => {
     expect(data.titleStamp).not.toBeNull();
     const root = renderPageHeader(data, { ...readingHost(), writing: true, writeTitle, notify }, openLifetime());
     document.body.append(root);
-    const field = root.querySelector<HTMLInputElement>("input.cm-fub-page-title")!;
+    const field = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
     field.value = "Mio";
     key(field, "Enter");
     expect(writeTitle).toHaveBeenCalledWith("Mio", data.titleStamp);

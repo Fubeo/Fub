@@ -42,7 +42,7 @@ function mount(doc: string, options: BlocksOptions = {}, readOnly = false): Edit
   return view;
 }
 
-const title = (view: EditorView) => view.dom.querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+const title = (view: EditorView) => view.dom.querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
 const key = (target: HTMLElement, name: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

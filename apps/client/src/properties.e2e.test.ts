@@ -161,8 +161,8 @@ describe("la rinomina dal titolo, fino al file (revisione #421)", () => {
     const host = await start({ "Mostra.md": "# Mostra\n\nIl testo della nota.\n" });
     const { openDocument } = await import("./panels/document");
     await openDocument("Mostra.md");
-    await waitFor("il titolo si disegna", () => document.querySelector("input.cm-fub-page-title") !== null);
-    const title = document.querySelector<HTMLInputElement>("input.cm-fub-page-title")!;
+    await waitFor("il titolo si disegna", () => document.querySelector("textarea.cm-fub-page-title") !== null);
+    const title = document.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
     title.focus();
     title.value = "Mostra d'estate";
     title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));

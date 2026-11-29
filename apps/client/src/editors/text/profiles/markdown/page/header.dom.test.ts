@@ -181,7 +181,7 @@ describe("la testata in Scrittura", () => {
   it("↓ dal titolo passa per le proprietà e arriva al testo; ↑ dalla prima riga torna su", () => {
     const view = mount(NOTE);
     const root = header(view);
-    const title = root.querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const title = root.querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     title.focus();
     press(title, "ArrowDown");
     expect(document.activeElement?.closest("[data-key]")?.getAttribute("data-key")).toBe("tipo");
@@ -212,7 +212,7 @@ describe("la testata in Scrittura", () => {
 
   it("il titolo svuotato dice «Senza titolo», come il prototipo", () => {
     const view = mount("Solo testo.");
-    const title = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const title = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     expect(title.placeholder).toBe("Senza titolo");
   });
 
@@ -236,7 +236,7 @@ describe("la testata in Scrittura", () => {
 
   it("nel titolo Invio, Esc e ↓ che chiudono una composizione (WebKit: codice 229) restano del metodo d'immissione", () => {
     const view = mount(NOTE);
-    const title = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const title = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     const before = view.state.doc.toString();
     title.focus();
     title.value = "Nota nuova";
@@ -260,13 +260,13 @@ describe("la testata in Scrittura", () => {
 
   it("il titolo che si sta scrivendo resta quando il frontmatter cambia da fuori", () => {
     const view = mount(NOTE);
-    const title = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const title = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     title.focus();
     title.value = "Nota nuova";
     title.setSelectionRange(2, 4);
     const at = view.state.doc.toString().indexOf("Biblioteca");
     view.dispatch({ changes: { from: at, to: at + "Biblioteca".length, insert: "Archivio" } });
-    const after = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const after = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     expect(after.value).toBe("Nota nuova");
     expect(document.activeElement).toBe(after);
     expect([after.selectionStart, after.selectionEnd]).toEqual([2, 4]);
