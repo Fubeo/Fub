@@ -20,8 +20,18 @@
 // Ripeterli a ogni apertura era rumore: la persona li aveva già visti, e il
 // dialogo diceva che la loro ora era arrivata a Fub chiuso. Chi li vuole
 // ritrovare accende `tasks.startup_rung`, e tornano in un gruppo a parte che
-// dice che sono già suonati. Un ricordo che non si legge vale vuoto: il peggio
+// dice che sono già visti. Un ricordo che non si legge vale vuoto: il peggio
 // è rivedere un promemoria, mai perderne uno.
+//
+// Anche il dialogo stesso conta come visto (UX-2804, UX-4805): i promemoria
+// che ha mostrato non tornano all'avvio dopo. Senza questo ricordo un
+// promemoria la cui notifica non era arrivata (notifiche spente, nessun
+// servizio di notifiche, Fub chiuso) tornava a ogni avvio finché il compito
+// non era fatto. Lo ricorda questo file, in una chiave sua dello stato di
+// vista dello stesso vault (`SEEN_STATE`): due chiavi con un solo scrittore
+// ciascuna, così la shell e il filo del notificatore non si coprono le
+// scritture a vicenda. Una scrittura che fallisce lascia il ricordo di prima,
+// e al più il promemoria si rivede.
 //
 // Qui si legge anche il permesso delle notifiche dei compiti, per la
 // pastiglia e la scelta nella nota (`setReminderNotifications`).
@@ -47,12 +57,22 @@ import {
 const TASKS = "fub.tasks";
 /// L'impostazione del permesso delle notifiche dei compiti.
 export const NOTIFICATIONS_SETTING = permissionKey(TASKS, "fub:notifications");
-/// L'impostazione «All'avvio, anche i promemoria già suonati» (`STARTUP_RUNG_KEY`
+/// L'impostazione «All'avvio, anche i promemoria già visti» (`STARTUP_RUNG_KEY`
 /// in `fub-features/src/tasks/reminders.rs`).
 export const STARTUP_RUNG_SETTING = "tasks.startup_rung";
 /// La chiave dello stato di vista dove il notificatore dell'app ricorda i
 /// promemoria suonati a schermo (`RUNG_KEY` in `crates/fub-app/src/promemoria.rs`).
 export const RUNG_STATE = "reminders.rung";
+/// La chiave dello stato di vista dove questo dialogo ricorda i promemoria che
+/// ha mostrato (`{ version: 1, seen: [{ doc, when, text }] }`). La scrive solo
+/// questo file; la chiave che manca vale «nessuno», per cui non serve una
+/// migrazione.
+export const SEEN_STATE = "reminders.seen";
+/// La versione della forma del valore di `SEEN_STATE`: un'altra si butta.
+const SEEN_VERSION = 1;
+/// Quanti promemoria mostrati se ne ricordano al più, i più recenti per ora
+/// (come `RUNG_MAX`): dimenticarne uno vecchio vuol dire al più rivederlo.
+export const SEEN_MAX = 500;
 /// Quanti se ne mostrano al più: oltre, una riga dice quanti altri.
 export const STARTUP_LIMIT = 50;
 /// Quanti promemoria l'indice dà al più in una risposta (`REMINDER_LIMIT`).
@@ -92,6 +112,12 @@ export interface RemindersPort {
   notificationsOn(): Promise<boolean>;
   /// I promemoria già suonati a schermo su questa macchina, per `rungKey`.
   rung(): Promise<ReadonlySet<string>>;
+  /// I promemoria che questo dialogo ha già mostrato nel vault `vault`, per
+  /// `rungKey`.
+  seen(vault: string): Promise<ReadonlySet<string>>;
+  /// Ricorda che il dialogo ha mostrato questi promemoria nel vault `vault`.
+  /// Non fallisce: un ricordo non scritto fa al più rivedere un promemoria.
+  markSeen(vault: string, entries: readonly ReminderEntry[]): Promise<void>;
   /// All'avvio si mostrano anche i già suonati (`STARTUP_RUNG_SETTING`).
   showRung(): Promise<boolean>;
 }
@@ -129,14 +155,71 @@ export function readRung(value: unknown): Set<string> {
   return out;
 }
 
-/// Il filtro di questa apertura. Ciò che non si legge vale «nessun ricordo» e
+type Remembered = Pick<ReminderEntry, "doc" | "when" | "text">;
+
+/// Il ricordo dei promemoria mostrati dal dialogo, letto dallo stato di vista
+/// (`SEEN_STATE`). Ciò che non ha la forma non conta, come in `readRung`.
+function readSeenEntries(value: unknown): Remembered[] {
+  if (typeof value !== "object" || value === null) return [];
+  const { version, seen } = value as { version?: unknown; seen?: unknown };
+  if (version !== SEEN_VERSION || !Array.isArray(seen)) return [];
+  const out: Remembered[] = [];
+  for (const item of seen) {
+    if (typeof item !== "object" || item === null) continue;
+    const { doc, when, text } = item as Record<string, unknown>;
+    if (typeof doc === "string" && typeof when === "string" && typeof text === "string") out.push({ doc, when, text });
+  }
+  return out;
+}
+
+/// Le chiavi (`rungKey`) dei promemoria mostrati dal dialogo.
+export function readSeen(value: unknown): Set<string> {
+  return new Set(readSeenEntries(value).map(rungKey));
+}
+
+/// Il nuovo valore di `SEEN_STATE`: quello di prima più `shown`, senza
+/// ripetizioni, in ordine d'ora e al più `SEEN_MAX` (i più recenti). Un valore
+/// di prima che non si legge si butta.
+export function seenWith(previous: unknown, shown: readonly Remembered[]): { version: number; seen: Remembered[] } {
+  const seen = readSeenEntries(previous);
+  const keys = new Set(seen.map(rungKey));
+  for (const entry of shown) {
+    const key = rungKey(entry);
+    if (keys.has(key)) continue;
+    keys.add(key);
+    seen.push({ doc: entry.doc, when: entry.when, text: entry.text });
+  }
+  // Stabile: a pari ora resta l'ordine d'arrivo.
+  seen.sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0));
+  return { version: SEEN_VERSION, seen: seen.slice(Math.max(0, seen.length - SEEN_MAX)) };
+}
+
+/// Dove sta il ricordo: lo stato di vista di un vault, o un finto nei test.
+export interface SeenStore {
+  read(): Promise<unknown>;
+  write(value: unknown): Promise<void>;
+}
+
+/// Aggiunge `shown` al ricordo di `store`. Una lettura che fallisce non
+/// scrive niente (non si copre un ricordo che non si è letto), una scrittura
+/// che fallisce lascia il valore di prima: in entrambi i casi l'errore va a
+/// chi chiama.
+export async function rememberSeen(store: SeenStore, shown: readonly Remembered[]): Promise<void> {
+  if (shown.length === 0) return;
+  const previous = await store.read();
+  await store.write(seenWith(previous, shown));
+}
+
+/// Il filtro di questa apertura del vault `vault`: i già suonati a schermo e i
+/// già mostrati dal dialogo. Ciò che non si legge vale «nessun ricordo» e
 /// l'impostazione di serie.
-async function pastFilter(port: RemindersPort): Promise<PastFilter> {
-  const [rung, showRung] = await Promise.all([
+async function pastFilter(port: RemindersPort, vault: string): Promise<PastFilter> {
+  const [rung, seen, showRung] = await Promise.all([
     port.rung().catch(() => new Set<string>()),
+    port.seen(vault).catch(() => new Set<string>()),
     port.showRung().catch(() => false),
   ]);
-  return { rung, showRung };
+  return { rung: new Set([...rung, ...seen]), showRung };
 }
 
 /// I promemoria passati fino a `until` da mostrare: senza i già suonati (se il
@@ -184,6 +267,9 @@ export function readReminderList(value: unknown): ReminderList | null {
 
 /// La porta vera: il canale dati, il registro dei comandi e le impostazioni.
 export function hostRemindersPort(open: (doc: string, at: number) => void): RemindersPort {
+  /// Le scritture del ricordo in fila: la seconda legge ciò che ha scritto la
+  /// prima, e non la copre.
+  let remembering: Promise<void> = Promise.resolve();
   return {
     ask: async (until, limit) => {
       const answer = await api.queryIndex(
@@ -201,6 +287,17 @@ export function hostRemindersPort(open: (doc: string, at: number) => void): Remi
     indexed: async () => (await vaultStatus()).indexing !== "running",
     notificationsOn: async () => (await settings(TASKS)).find((entry) => entry.spec.key === NOTIFICATIONS_SETTING)?.value !== false,
     rung: async () => readRung(await api.viewState<unknown>(RUNG_STATE)),
+    seen: async (vault) => readSeen(await api.viewState<unknown>(SEEN_STATE, vault)),
+    markSeen: (vault, entries) => {
+      const store: SeenStore = {
+        read: () => api.viewState<unknown>(SEEN_STATE, vault),
+        write: (value) => api.setViewState(SEEN_STATE, value, vault),
+      };
+      remembering = remembering.then(() => rememberSeen(store, entries)).catch((error: unknown) => {
+        console.warn("promemoria mostrati non ricordati", error);
+      });
+      return remembering;
+    },
     showRung: async () => (await settings(TASKS)).find((entry) => entry.spec.key === STARTUP_RUNG_SETTING)?.value === true,
   };
 }
@@ -208,14 +305,16 @@ export function hostRemindersPort(open: (doc: string, at: number) => void): Remi
 /// Il dialogo dei promemoria passati. Con più promemoria del limite, dopo
 /// l'ultimo «Fatto» mostra i successivi; si chiude da sé quando non ne resta
 /// nessuno. `lifetime` lo chiude con la finestra o col vault. Con `filter`
-/// che li vuole, i promemoria già suonati stanno in fondo, sotto una riga che
-/// lo dice.
+/// che li vuole, i promemoria già visti stanno in fondo, sotto una riga che
+/// lo dice. Con `vault`, i promemoria mostrati si ricordano come visti in quel
+/// vault, e all'avvio dopo non tornano.
 export function showPastReminders(
   list: ReminderList,
   port: RemindersPort,
   lifetime: Lifetime,
   now = new Date(),
   filter: PastFilter = NO_RUNG,
+  vault: string | null = null,
 ): void {
   const own = openLifetime();
   lifetime.add(() => own.close());
@@ -323,6 +422,7 @@ export function showPastReminders(
     if (own.closed) return;
     more = fresh.more;
     for (const entry of fresh.reminders) addRow(entry);
+    if (vault) void port.markSeen(vault, fresh.reminders);
     showMore(more ? t("reminders.startup.more") : null);
   };
 
@@ -420,6 +520,8 @@ export function showPastReminders(
     className: "reminders-dialog",
   });
   void handle.result.then(() => own.close());
+  // Ciò che il dialogo mostra è visto: all'avvio dopo non torna.
+  if (vault) void port.markSeen(vault, list.reminders);
 }
 
 /// Monta l'elenco dei promemoria passati e il permesso delle notifiche.
@@ -460,11 +562,11 @@ export function mountReminders(lifetime: Lifetime, port: RemindersPort): void {
       }
       shown.add(root);
       const now = new Date();
-      const filter = await pastFilter(port);
+      const filter = await pastFilter(port, root);
       if (own.closed || openVaultRoot() !== root) return;
       const list = await askPast(port, wallMinute(now), STARTUP_LIMIT, filter).catch(() => null);
       if (own.closed || openVaultRoot() !== root || !list || list.reminders.length === 0) return;
-      showPastReminders(list, port, own, now, filter);
+      showPastReminders(list, port, own, now, filter, root);
     };
     const later = (): void => {
       const timer = setTimeout(() => void look(), INDEX_POLL_MS);

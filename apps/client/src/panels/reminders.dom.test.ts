@@ -8,7 +8,11 @@ import {
   mountReminders,
   readReminderList,
   readRung,
+  readSeen,
+  rememberSeen,
   rungKey,
+  seenWith,
+  SEEN_MAX,
   showPastReminders,
   wallMinute,
   type ReminderEntry,
@@ -33,6 +37,8 @@ function fakePort(list: ReminderList, overrides: Partial<RemindersPort> = {}) {
     indexed: vi.fn(async () => true),
     notificationsOn: vi.fn(async () => true),
     rung: vi.fn(async (): Promise<ReadonlySet<string>> => new Set<string>()),
+    seen: vi.fn(async (_vault: string): Promise<ReadonlySet<string>> => new Set<string>()),
+    markSeen: vi.fn(async (_vault: string, _entries: readonly ReminderEntry[]) => {}),
     showRung: vi.fn(async () => false),
     ...overrides,
   } satisfies RemindersPort;
@@ -257,11 +263,11 @@ describe("i promemoria già suonati (UX-1802)", () => {
     showPastReminders({ reminders: [call, send], more: false }, port, life, NOW, filter);
     const items = [...dialog()!.querySelectorAll<HTMLElement>(".reminders-list > li")];
     expect(items.map((li) => li.className)).toEqual(["reminders-row", "reminders-group", "reminders-row"]);
-    expect(items[1]!.textContent).toBe("Già suonati, compito ancora aperto");
+    expect(items[1]!.textContent).toBe("Già visti, compito ancora aperto");
     expect(items[2]!.textContent).toContain("Chiama Anna");
     expect(items[2]!.hasAttribute("data-rung")).toBe(true);
     expect(items[0]!.hasAttribute("data-rung")).toBe(false);
-    expect(dialog()!.textContent).toContain("in fondo quelli già suonati");
+    expect(dialog()!.textContent).toContain("in fondo quelli già visti");
     expect(dialog()!.querySelector(".kit-dialog-title")!.textContent).toBe("2 promemoria passati");
     // Fatto l'ultimo suonato, la riga del gruppo se ne va con lui.
     button(items[2]!, "Fatto").click();
@@ -381,5 +387,137 @@ describe("all'apertura del vault", () => {
     } finally {
       life.close();
     }
+  });
+});
+
+describe("ciò che il dialogo ha mostrato non torna (UX-2804, UX-4805)", () => {
+  /// Lo stato di vista finto, un valore per vault: sopravvive agli avvii.
+  function machine() {
+    const saved = new Map<string, unknown>();
+    const failing = { write: false };
+    const store = (vault: string) => ({
+      read: async () => saved.get(vault) ?? null,
+      write: async (value: unknown) => {
+        if (failing.write) throw new Error("disco pieno");
+        saved.set(vault, value);
+      },
+    });
+    const port = (list: () => ReminderList) =>
+      fakePort({ reminders: [], more: false }, {
+        ask: vi.fn(async () => list()),
+        seen: vi.fn(async (vault: string) => readSeen(await store(vault).read())),
+        markSeen: vi.fn((vault: string, entries: readonly ReminderEntry[]) => rememberSeen(store(vault), entries).catch(() => {})),
+      });
+    return { saved, failing, port };
+  }
+
+  /// Un avvio dell'app sul vault `root`: rende i compiti nel dialogo (nessuno
+  /// se il dialogo non c'è), poi l'app si chiude.
+  async function start(port: RemindersPort, root = "/vault"): Promise<string[]> {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(NOW);
+    const life = openLifetime();
+    try {
+      mountReminders(life, port);
+      state.vaultRoot = root;
+      emit("vault", root);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await vi.waitFor(() => expect(port.ask).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(0);
+      return rows().map((row) => row.querySelector(".reminders-task")!.textContent ?? "");
+    } finally {
+      life.close();
+      document.body.replaceChildren();
+      state.vaultRoot = null as unknown as string;
+    }
+  }
+
+  it("dopo averli visti, il secondo avvio non li ripropone; torna solo quello scaduto ad app chiusa", async () => {
+    const { port } = machine();
+    let list: ReminderList = { reminders: [call, send], more: false };
+    const first = port(() => list);
+    expect(await start(first)).toEqual(["Chiama Anna", "Manda il preventivo"]);
+    expect(first.markSeen).toHaveBeenCalledWith("/vault", [call, send]);
+    // Secondo avvio, niente di nuovo: niente dialogo.
+    expect(await start(port(() => list))).toEqual([]);
+    // Un promemoria scade mentre l'app è chiusa: torna solo lui.
+    const late: ReminderEntry = { doc: "Casa.md", at: 90, when: "2026-11-18 07:30", text: "Innaffia", heading: null };
+    list = { reminders: [call, send, late], more: false };
+    expect(await start(port(() => list))).toEqual(["Innaffia"]);
+    expect(await start(port(() => list))).toEqual([]);
+  });
+
+  it("un promemoria rimandato a un'ora che passa ad app chiusa torna una volta", async () => {
+    const { port } = machine();
+    let list: ReminderList = { reminders: [send], more: false };
+    expect(await start(port(() => list))).toEqual(["Manda il preventivo"]);
+    // La persona sposta il ⏰ più avanti, e quell'ora passa a Fub chiuso.
+    list = { reminders: [{ ...send, when: "2026-11-18 08:00" }], more: false };
+    expect(await start(port(() => list))).toEqual(["Manda il preventivo"]);
+    expect(await start(port(() => list))).toEqual([]);
+  });
+
+  it("il ricordo è del vault: un altro vault con le stesse note li mostra", async () => {
+    const { port, saved } = machine();
+    const list: ReminderList = { reminders: [call], more: false };
+    expect(await start(port(() => list), "/vault")).toEqual(["Chiama Anna"]);
+    expect(await start(port(() => list), "/altro")).toEqual(["Chiama Anna"]);
+    expect([...saved.keys()]).toEqual(["/vault", "/altro"]);
+    expect(await start(port(() => list), "/vault")).toEqual([]);
+  });
+
+  it("se il ricordo non si scrive resta quello di prima, e il promemoria si rivede", async () => {
+    const { port, saved, failing } = machine();
+    let list: ReminderList = { reminders: [call], more: false };
+    expect(await start(port(() => list))).toEqual(["Chiama Anna"]);
+    const before = saved.get("/vault");
+    failing.write = true;
+    list = { reminders: [call, send], more: false };
+    expect(await start(port(() => list))).toEqual(["Manda il preventivo"]);
+    expect(saved.get("/vault")).toEqual(before);
+    failing.write = false;
+    expect(await start(port(() => list))).toEqual(["Manda il preventivo"]);
+    expect(await start(port(() => list))).toEqual([]);
+  });
+
+  it("anche i successivi, arrivati dopo l'ultimo «Fatto», contano come visti", async () => {
+    const lots = (from: number, n: number): ReminderEntry[] =>
+      Array.from({ length: n }, (_, i) => ({ ...call, at: 100 + from + i, text: `Compito ${from + i}` }));
+    let asked = 0;
+    const port = fakePort({ reminders: [], more: false }, {
+      ask: vi.fn(async () => (asked++ === 0 ? { reminders: lots(0, 1), more: true } : { reminders: lots(1, 2), more: false })),
+    });
+    const life = openLifetime();
+    showPastReminders({ reminders: lots(0, 1), more: true }, port, life, NOW, { rung: new Set(), showRung: false }, "/vault");
+    expect(port.markSeen).toHaveBeenLastCalledWith("/vault", lots(0, 1));
+    button(rows()[0]!, "Fatto").click();
+    await vi.waitFor(() => expect(port.markSeen).toHaveBeenCalledTimes(2));
+    expect(port.markSeen).toHaveBeenLastCalledWith("/vault", lots(1, 2));
+    life.close();
+  });
+
+  it("il ricordo si legge solo con la sua forma, senza ripetizioni e con un tetto", () => {
+    const first = seenWith(null, [call, send]);
+    expect(first).toEqual({
+      version: 1,
+      seen: [
+        { doc: call.doc, when: call.when, text: call.text },
+        { doc: send.doc, when: send.when, text: send.text },
+      ],
+    });
+    expect(seenWith(first, [call])).toEqual(first);
+    expect([...readSeen(first)]).toEqual([rungKey(call), rungKey(send)]);
+    expect(readSeen({ version: 2, seen: first.seen }).size).toBe(0);
+    expect(readSeen("rotto").size).toBe(0);
+    expect(seenWith({ version: 9, seen: first.seen }, [call]).seen).toHaveLength(1);
+    const many = Array.from({ length: SEEN_MAX + 3 }, (_, i) => ({
+      doc: `${i}.md`,
+      when: `2026-11-13 ${String(Math.floor(i / 60) % 24).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`,
+      text: "x",
+    }));
+    const capped = seenWith(null, many);
+    expect(capped.seen).toHaveLength(SEEN_MAX);
+    expect(capped.seen[0]!.doc).toBe("3.md");
   });
 });

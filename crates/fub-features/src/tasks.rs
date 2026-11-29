@@ -237,11 +237,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(reminders::S_GROUP, "Promemoria")
             .with(
                 reminders::S_STARTUP_RUNG,
-                "All'avvio, anche i promemoria già suonati",
+                "All'avvio, anche i promemoria già visti",
             )
             .with(
                 reminders::S_STARTUP_RUNG_DESC,
-                "Di serie l'elenco dei promemoria passati mostra solo quelli di cui non hai visto la notifica. Acceso, mostra anche quelli già suonati con il compito ancora aperto, in un gruppo a parte.",
+                "Di serie l'elenco dei promemoria passati mostra solo quelli che non hai ancora visto, né come notifica né in questo elenco. Acceso, mostra anche quelli già visti con il compito ancora aperto, in un gruppo a parte.",
             )
             .with(
                 reminders::REMINDER_MORE,
@@ -319,11 +319,11 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(reminders::S_GROUP, "Reminders")
             .with(
                 reminders::S_STARTUP_RUNG,
-                "At startup, also reminders that already rang",
+                "At startup, also reminders already seen",
             )
             .with(
                 reminders::S_STARTUP_RUNG_DESC,
-                "By default the list of past reminders shows only those whose notification you haven't seen. On, it also shows those that already rang with the task still open, in a separate group.",
+                "By default the list of past reminders shows only those you haven't seen yet, neither as a notification nor in this list. On, it also shows those already seen with the task still open, in a separate group.",
             )
             .with(
                 reminders::REMINDER_MORE,

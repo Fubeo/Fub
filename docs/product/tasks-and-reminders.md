@@ -97,10 +97,10 @@ Il nome della nota d'origine, accanto al compito, apre la nota.
   non ha un indice attivo, la vista lo dice invece di mostrare un elenco vuoto.
 - Il `⏰` ha la sua pastiglia soltanto in Live: in Lettura e nel recinto dei
   compiti (```` ```tasks ````) resta testo.
-- Quali promemoria sono già suonati lo sa soltanto la macchina che li ha
+- Quali promemoria sono già visti lo sa soltanto la macchina che li ha
   mostrati: su un altro computer, o dopo aver cancellato la configurazione di
   Fub, un promemoria già visto torna nell'elenco dei promemoria passati.
-  Con l'impostazione «All'avvio, anche i promemoria già suonati» accesa, un
+  Con l'impostazione «All'avvio, anche i promemoria già visti» accesa, un
   promemoria passato di un compito aperto torna a ogni apertura del vault,
   finché il compito non è fatto o il `⏰` non è cambiato.
 
@@ -199,10 +199,19 @@ Linux non c'è un servizio di notifiche) l'app lo scrive nel log e va avanti.
 Quando il vault si apre e il suo indice è pronto (di solito una o due decine di
 secondi dopo l'avvio, di più in un vault grande: il dialogo aspetta l'indice per
 non mostrare un elenco a metà), un dialogo elenca i compiti aperti il cui
-promemoria è passato **senza che la persona ne abbia visto la notifica**: la
-sua ora è arrivata a Fub chiuso, con le notifiche spente, o il sistema non ha
-mostrato la notifica. Sono in ordine dal più vecchio, al più 50 (oltre, una
-riga dice che ce ne sono altri).
+promemoria è passato **senza che la persona l'abbia visto**: la sua ora è
+arrivata a Fub chiuso, con le notifiche spente, o il sistema non ha mostrato la
+notifica, e il dialogo non l'ha ancora mostrato. Sono in ordine dal più
+vecchio, al più 50 (oltre, una riga dice che ce ne sono altri).
+
+Ciò che il dialogo mostra conta come visto: all'avvio dopo non torna, anche
+se lo chiudi senza toccare niente. Torna solo un promemoria nuovo, la cui ora
+è passata dopo: per esempio uno spostato più avanti col `⏰` (una nuova ora è
+un nuovo promemoria) e scaduto a Fub chiuso. Lo ricorda il dialogo, nello stato
+di vista di questa macchina e di questo vault (la chiave `reminders.seen` di
+`view-state.json`, accanto a `reminders.rung`): un altro vault con le stesse
+note ha il suo ricordo. Se il ricordo non si scrive resta quello di prima, e
+all'avvio dopo quei promemoria si rivedono.
 
 Un promemoria suonato a schermo con l'app aperta, di serie, non torna: la sua
 notifica l'hai già vista. Lo ricorda l'app quando il sistema accetta la
@@ -214,9 +223,10 @@ quei promemoria tornano all'avvio. Se il ricordo non si legge, il dialogo
 mostra tutto: rivedere un promemoria è meglio che perderne uno.
 
 Chi vuole ritrovarli tutti accende **Impostazioni → Componenti → Compiti →
-All'avvio, anche i promemoria già suonati**: i promemoria già suonati con il
-compito ancora aperto tornano allora a ogni avvio, in fondo all'elenco, sotto la
-riga «Già suonati, compito ancora aperto». Ogni riga ha il testo del compito, l'ora e la
+All'avvio, anche i promemoria già visti**: i promemoria già visti (suonati a
+schermo o già mostrati dal dialogo) con il compito ancora aperto tornano allora
+a ogni avvio, in fondo all'elenco, sotto la riga «Già visti, compito ancora
+aperto». Ogni riga ha il testo del compito, l'ora e la
 nota (con la sezione), e due pulsanti: **Apri** chiude il dialogo e porta al
 compito; **Fatto** lo spunta nella nota d'origine e toglie la riga. Il titolo
 conta le righe rimaste («2 promemoria passati», «Un promemoria passato»; con la
