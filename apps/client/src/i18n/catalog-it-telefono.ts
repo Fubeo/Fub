@@ -638,6 +638,7 @@ export const IT_TELEFONO = {
 "table.completion.told": "Completa coi valori già scritti nella colonna: Invio o Tab accetta, continuare a scrivere lo ignora, Canc lo toglie.",
 "table.sum.value": "Scritta la somma delle celle sopra, come valore: non si aggiorna da sola. Per i conti che si aggiornano c'è il foglio.",
 "table.sum.none": "Sopra questa cella non ci sono numeri da sommare.",
+"table.menu.sum": "Scrivi qui la somma",
 "table.formula.text": "Nelle tabelle Markdown questo resta testo: le formule che si aggiornano ci sono nel foglio.",
 "table.fill.handle": "Trascina per riempire; doppio clic riempie fino in fondo",
 "table.menu.copy": "Copia",

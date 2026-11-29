@@ -42,6 +42,7 @@ import { cellShownAsValue, cellValueRef } from "./cell-value";
 import { TABLE_SHEET_ACTION } from "./table-grid";
 import { splitSheetPart } from "./table-sheet";
 import { formatKindOf } from "../../../../ui/format-kind";
+import { diagramBarGesture, drawnDiagramAt, type DiagramBarGesture } from "./diagram-live";
 
 /// I linguaggi che «Linguaggio ▸» offre, col loro nome nel menu: gli altri si
 /// scrivono con «Altro…». Gli stessi nel menu del tasto destro e nella barra.
@@ -132,10 +133,14 @@ export function blockAt(state: EditorState, pos: number): MarkdownBlock | null {
 export function selectionBlock(state: EditorState): MarkdownBlock | null {
   if (state.selection.ranges.length > 1) return null;
   const { from, to, head } = state.selection.main;
-  const here = blockAt(state, head);
+  // Una selezione finisce dopo il suo ultimo carattere: il blocco è quello di
+  // quel carattere. Un recinto scelto coi Blocchi finisce subito dopo i ```
+  // di chiusura, dove l'albero non vede più il recinto.
+  const end = to > from ? to - 1 : to;
+  const here = blockAt(state, head === to ? end : head);
   if (!here || from === to) return here;
   const first = blockAt(state, from);
-  const last = blockAt(state, to);
+  const last = blockAt(state, end);
   return first && last && first.kind === here.kind && last.kind === here.kind && first.start === here.start && last.start === here.start ? here : null;
 }
 
@@ -506,11 +511,33 @@ const GROUPS: { readonly [K in BlockKind]: Build<K> } = {
   },
 };
 
+/// Il gruppo «Diagramma» (prototipo `data-ctx="diagram"`, riga 1565): un
+/// ```mermaid disegnato ha Stile, che apre il menu del tasto destro sotto il
+/// pulsante, Sorgente, che lo apre o lo chiude, e Ingrandisci. La lingua e la
+/// copia del codice restano nella testata del recinto aperto.
+function diagramGroup(start: number, host: BlockGroupHost, writable: boolean): SurfaceBlockGroup {
+  const gesture = (id: DiagramBarGesture, icon: string): SurfaceMenuItem => ({
+    id: `markdown.diagram.${id}`,
+    label: liveStrings.t(`blockgroup.diagram.${id}`),
+    icon,
+    run: (at) => void host.view((view) => diagramBarGesture(view, Math.min(start, view.state.doc.length), id, at)),
+  });
+  return {
+    id: "diagram",
+    label: liveStrings.t("blockgroup.diagram"),
+    items: [gesture("style", "fmt-palette"), ...(writable ? [gesture("source", "fmt-code")] : []), gesture("enlarge", "fmt-expand")],
+  };
+}
+
 /// Il gruppo del blocco in `pos`, o di quello della selezione quando `pos` è
 /// `null`. Un gruppo senza voci (un compito in sola lettura) non c'è.
 export function markdownBlockGroup(host: BlockGroupHost, pos: number | null): SurfaceBlockGroup | null {
   const block = host.read((state) => (pos === null ? selectionBlock(state) : blockAt(state, Math.min(pos, state.doc.length))));
   if (!block) return null;
+  if (block.kind === "code" && block.language.toLowerCase() === "mermaid"
+    && host.view((view) => drawnDiagramAt(view, Math.min(block.start, view.state.doc.length)))) {
+    return diagramGroup(block.start, host, host.editable());
+  }
   const build = GROUPS[block.kind] as Build<typeof block.kind>;
   const items = build(block as never, host, host.editable());
   if (items.length === 0) return null;

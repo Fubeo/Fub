@@ -100,9 +100,8 @@ luce del tema: **Armonia** (predefinito, derivato dai token del tema),
 **Acquerello** (pastelli su carta calda), **Aurora** (colori vivi e profondi),
 **Blueprint** (tavola tecnica su griglia) e **Inchiostro** (tratto sottile su
 avorio, una nota rossa). Lo stile generale è l'impostazione di macchina
-`appearance.diagram-style`. Il diagramma non ha barra né pulsanti: stile,
-orientamento, sorgente, schermo intero, copia ed esportazione stanno nel menu
-del tasto destro, descritto in [I diagrammi](editor-diagrams.md). Il commento
+`appearance.diagram-style`. Sul disegno niente pulsanti: i gesti stanno nel
+menu del tasto destro e nel gruppo «Diagramma» della barra ([I diagrammi](editor-diagrams.md)). Il commento
 Mermaid `%% stile: <stile>` in cima al recinto (dopo l'eventuale frontmatter)
 vale soltanto per quel diagramma, e GitHub lo ignora; a mano vale anche
 `style:` con `harmony`, `watercolor` o `ink`. I font dello stile sono

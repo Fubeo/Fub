@@ -9,6 +9,7 @@ import { DocumentSessionCollection, DRAFT_MS, type DocumentSessionApi } from "..
 import type { DocumentSource } from "../../../../host/contract";
 import { blockSelection } from "./blocks/selection";
 import { mountMarkdownSurface, type MarkdownSurface } from "./surface";
+import { t } from "../../../../i18n/strings";
 
 const NOTE = "Paragrafo.\n\n| A | B |\n| --- | --- |\n|  |  |\n";
 const ID = "notes/tabella.md";
@@ -341,5 +342,25 @@ describe("Esc sulla tabella, poi Invio (gesti-editor T-62)", () => {
     expect(ed.buffer.getDoc()).toBe(NOTE);
     expect(sessions.text(ID)).toBe(NOTE);
     expect(sessions.get(ID)!.dirty).toBe(false);
+  });
+});
+
+describe("«Scrivi qui la somma» nel menu della tabella (gesti-editor T-43)", () => {
+  const SUMS = "Prima.\n\n| Voce | Euro |\n| --- | ---: |\n| Pane | 2,50 |\n| Latte | 1,20 |\n| Totale |  |\n\nDopo.\n";
+
+  it("scrive nel file la somma delle celle sopra, e il resto della nota resta com'era", async () => {
+    const { sessions, ed, parent, grid } = await setup(SUMS);
+    grid.focus();
+    for (let step = 0; step < 3; step++) press(grid, "ArrowDown");
+    press(grid, "ArrowRight");
+    const cell = parent.querySelector<HTMLElement>('.tb-grid [data-row="3"][data-col="1"]')!;
+    cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 10, clientY: 10 }));
+    const item = [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")]
+      .find((button) => button.textContent?.startsWith(t("table.menu.sum")));
+    expect(item, "la voce c'è nel menu della griglia").toBeDefined();
+    item!.click();
+    const written = "Prima.\n\n| Voce | Euro |\n| --- | ---: |\n| Pane | 2,50 |\n| Latte | 1,20 |\n| Totale | 3,70 |\n\nDopo.\n";
+    expect(ed.buffer.getDoc()).toBe(written);
+    expect(sessions.text(ID)).toBe(written);
   });
 });

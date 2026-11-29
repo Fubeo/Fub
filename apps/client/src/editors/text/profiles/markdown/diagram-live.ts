@@ -459,6 +459,41 @@ function openDiagramSource(view: EditorView, from: number): void {
   view.dispatch({ selection: EditorSelection.cursor(anchor), effects: [setBlockSelection.of(null), EditorView.scrollIntoView(anchor)], userEvent: "select" });
 }
 
+/// I gesti del gruppo «Diagramma» della barra di formato (prototipo
+/// `#dg-b-style`, `#dg-b-edit`, `#dg-b-full`, riga 3914): il menu dello stile,
+/// il sorgente aperto o chiuso, il disegno a tutta finestra.
+export type DiagramBarGesture = "style" | "source" | "enlarge";
+
+/// Se il recinto che contiene `pos` è un diagramma disegnato: il gruppo della
+/// barra c'è solo allora. Un ```mermaid che resta codice (la sintassi dei
+/// diagrammi spenta) non ha disegno, e tiene il gruppo «Codice».
+export function drawnDiagramAt(view: EditorView, pos: number): boolean {
+  const fence = diagramBlockAt(view.state, pos);
+  return fence !== null && drawnIn(view, fence.from, fence.to) !== null;
+}
+
+/// Un gesto del gruppo sul diagramma che contiene `pos`. `at` è il punto
+/// sotto il pulsante, dove il menu dello stile si apre; senza, si apre
+/// nell'angolo del disegno, come col tasto Menu. «Sorgente» apre il sorgente
+/// col cursore all'inizio del corpo, o lo chiude come «Fatto».
+export function diagramBarGesture(view: EditorView, pos: number, gesture: DiagramBarGesture, at?: { x: number; y: number }): boolean {
+  const fence = diagramBlockAt(view.state, pos);
+  if (!fence) return false;
+  if (gesture === "source") {
+    const { main } = view.state.selection;
+    const open = !choosingBlocks(view.state) && main.from >= fence.from && main.to <= fence.to;
+    if (!view.hasFocus) view.focus();
+    if (open) return leaveDiagramSource(view, main.head);
+    openDiagramSource(view, fence.from);
+    return true;
+  }
+  const drawn = drawnIn(view, fence.from, fence.to);
+  if (!drawn) return false;
+  if (gesture === "enlarge") return drawn.enlarge();
+  drawn.menu(at ?? menuPoint(view, { from: fence.from, drawn }), at !== undefined);
+  return true;
+}
+
 /// Ciò che dentro il disegno ha un gesto suo (i pulsanti, un link): il clic
 /// resta a lui.
 const DIAGRAM_CONTROL = "button, a[href], input, select, textarea, [role=button], [role=menuitem], [contenteditable=true]";
