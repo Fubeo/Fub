@@ -55,6 +55,19 @@ fn the_people_folder_is_a_vault_text_starting_at_persone() {
     ));
 }
 
+/// Le annotazioni dei PDF nell'albero (UX-411): una casella del vault, nel
+/// gruppo «File», spenta di serie; il `.fubann` sta dietro il suo PDF.
+#[test]
+fn pdf_annotations_hide_in_the_tree_by_default() {
+    let spec = core_settings()
+        .into_iter()
+        .find(|spec| spec.key == FILES_TREE_SHOW_ANNOTATIONS)
+        .expect("la casella delle annotazioni è fra le impostazioni");
+    assert_eq!(spec.scope, fub_abi::settings::SettingScope::Vault);
+    assert_eq!(spec.group, Text::key(C_GROUP_FILES));
+    assert_eq!(spec.kind.default_value(), SettingValue::Toggle(false));
+}
+
 /// La cartella dei tipi di nota (E5) è del vault, viaggia con lui, e
 /// parte da `Tipi`.
 #[test]

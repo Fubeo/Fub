@@ -42,7 +42,7 @@ import {
   type FolderContent,
 } from "../rules/organizer";
 import { $ } from "../ui/dom";
-import { formatTagOf } from "../ui/format-kind";
+import { hiddenInTree, namesWithExtension, TREE_SHOWS_BY_DEFAULT, type TreeShows } from "./explorer-hiding";
 import { craftServed } from "../state/craft-previews";
 import { mountTreeThumbnails, type TreeThumbnails } from "../state/tree-thumbnails";
 import { iconEl } from "../ui/icons";
@@ -232,7 +232,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     treeLife = null;
     treeMotion = null;
     thumbnails = null;
-    showXmp = true;
+    treeShows = TREE_SHOWS_BY_DEFAULT;
     treeThumbs = false;
   });
   // Le due azioni del titolo sono figure: il nome e il suggerimento li danno
@@ -515,18 +515,17 @@ export function mountExplorer(lifetime: Lifetime): void {
       const value = entries.find((entry) => entry.spec.key === key)?.value;
       return typeof value === "boolean" ? value : fallback;
     };
-    const xmp = toggle(CRAFT_TREE_SHOW_XMP, true);
+    const shows = { xmp: toggle(CRAFT_TREE_SHOW_XMP, true), annotations: toggle(FILES_TREE_SHOW_ANNOTATIONS, false) };
     const thumbs = toggle(CRAFT_TREE_THUMBNAILS, false);
-    if (xmp === showXmp && thumbs === treeThumbs) return;
-    showXmp = xmp;
-    treeThumbs = thumbs;
+    if (shows.xmp === treeShows.xmp && shows.annotations === treeShows.annotations && thumbs === treeThumbs) return;
+    [treeShows, treeThumbs] = [shows, thumbs];
     renderFileList();
   });
   void readCraftTree();
   lifetime.add(onEvent("setting_changed", (event) => {
     if (event.key === FILES_AUTO_REVEAL) void readAutoReveal();
     if (event.key === FILES_LEGACY_FOLDER_PAGES) void readLegacyPages();
-    if (event.key === CRAFT_TREE_SHOW_XMP || event.key === CRAFT_TREE_THUMBNAILS) void readCraftTree();
+    if ([CRAFT_TREE_SHOW_XMP, CRAFT_TREE_THUMBNAILS, FILES_TREE_SHOW_ANNOTATIONS].includes(event.key)) void readCraftTree();
   }));
   lifetime.add(on("active-doc", () => { if (autoReveal) void followActive(); }));
 
@@ -776,7 +775,7 @@ function rebuildTree(): void {
     ? fileListEl.querySelector<HTMLElement>(`.tree-row[draggable="true"][data-path="${CSS.escape(drag.path)}"]`)
     : null;
   fileListEl.innerHTML = "";
-  hiddenXmp = 0;
+  hiddenEntries = 0;
   renderChildren(state.activeSpace ?? "", fileListEl);
   if (held && drag) {
     fileListEl
@@ -784,8 +783,8 @@ function rebuildTree(): void {
       ?.replaceWith(held);
   }
   // Un vault (o uno spazio) senza niente dentro lo dice, e offre il primo gesto.
-  // Gli XMP nascosti non fanno vuoto un vault che ha soltanto quelli.
-  if (fileListEl.childElementCount === 0 && hiddenXmp === 0 && state.vaultRoot !== "" && children(state.activeSpace ?? "")) {
+  // Le voci nascoste non fanno vuoto un vault che ha soltanto quelle.
+  if (fileListEl.childElementCount === 0 && hiddenEntries === 0 && state.vaultRoot !== "" && children(state.activeSpace ?? "")) {
     const li = document.createElement("li");
     li.setAttribute("role", "none");
     li.className = "tree-empty";
@@ -1052,11 +1051,13 @@ function renderChildren(path: string, ul: HTMLElement): void {
     ul.appendChild(li);
   }
   const folderNoteId = folderNoteOf(node, state.handledExtensions, legacyPages);
+  const level = new Set([...node.notes, ...node.files]);
+  const withExtension = namesWithExtension(node.notes);
   for (const id of node.notes) {
     if (id === folderNoteId) continue;
-    if (hidesXmp(id)) continue;
+    if (hides(id, level)) continue;
     const li = document.createElement("li");
-    const row = noteRow(id, { draggable: true });
+    const row = noteRow(id, { draggable: true, extension: withExtension.has(id) });
     li.appendChild(row);
     treeEntry(li, row, id);
     // Una nota non si espande: dichiarare `aria-expanded` su una foglia
@@ -1065,7 +1066,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     ul.appendChild(li);
   }
   for (const id of node.files) {
-    if (hidesXmp(id)) continue;
+    if (hides(id, level)) continue;
     const li = document.createElement("li");
     const row = fileRow(id);
     li.appendChild(row);
@@ -1158,14 +1159,15 @@ const FILES_LEGACY_FOLDER_PAGES = "files.legacy-folder-pages";
 
 const CRAFT_TREE_SHOW_XMP = "craft.tree-show-xmp";
 
+const FILES_TREE_SHOW_ANNOTATIONS = "files.tree-show-annotations";
+
 const CRAFT_TREE_THUMBNAILS = "craft.tree-thumbnails";
 
 /// Vero se la macchina vuole che l'albero segua la nota aperta.
 let autoReveal = false;
 
-/// Falso se la macchina nasconde gli XMP dall'albero (`craft.tree-show-xmp`):
-/// la ricerca, il selettore rapido, i backlink e i tag li trovano ancora.
-let showXmp = true;
+/// Gli XMP e le annotazioni dei PDF che l'albero mostra (`explorer-hiding.ts`).
+let treeShows: TreeShows = TREE_SHOWS_BY_DEFAULT;
 
 /// Vero se la macchina vuole le miniature nell'albero (`craft.tree-thumbnails`).
 let treeThumbs = false;
@@ -1173,13 +1175,13 @@ let treeThumbs = false;
 /// Le miniature dell'albero, vive finché il pannello è montato.
 let thumbnails: TreeThumbnails | null = null;
 
-/// Quanti XMP l'ultimo disegno ha lasciato fuori.
-let hiddenXmp = 0;
+/// Quante voci l'ultimo disegno ha lasciato fuori.
+let hiddenEntries = 0;
 
-/// Un XMP che l'albero non disegna; lo conta.
-function hidesXmp(id: string): boolean {
-  if (showXmp || formatTagOf(id) !== "XMP") return false;
-  hiddenXmp += 1;
+/// Una voce che l'albero non disegna; la conta.
+function hides(id: string, level: ReadonlySet<string>): boolean {
+  if (!hiddenInTree(id, level, treeShows)) return false;
+  hiddenEntries += 1;
   return true;
 }
 

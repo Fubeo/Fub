@@ -4412,6 +4412,11 @@ kbd,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* L'estensione di una voce che accanto ha una nota col suo stesso nome
+   (`Indice letture.base`), in grafite: distingue senza gridare. */
+.row-ext {
+  color: var(--muted);
+}
 
 /* **La colonna dell'icona**, larga `--drawer-icon` per tutti: l'emoji scelta,
    la cartella, o il foglietto disegnato qui sotto per chi non ne ha una. */

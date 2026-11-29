@@ -60,6 +60,23 @@ Cliente 07.md: esiste già qualcosa con lo stesso nome»).
 Dal menu contestuale un allegato si rinomina, conservando l'estensione, e si
 cestina come una nota: il kernel lo toglie dall'anagrafe con `EntryRemoved` e
 il ripristino lo rimette dov'era, byte per byte.
+
+Le annotazioni di un PDF (`X.pdf.fubann`, [Annotazioni dei
+PDF](pdf-annotations.md)) non sono una voce a sé: quando `X.pdf` sta nello
+stesso livello l'albero non le disegna, e si aprono dal PDF. L'impostazione
+di vault `files.tree-show-annotations` («Mostra le annotazioni dei PDF
+nell'albero», spenta di serie) le mostra. Un `.fubann` senza il suo PDF
+accanto (il PDF rinominato, spostato o cestinato) si vede sempre, così non si
+perde; la ricerca e il selettore rapido le trovano comunque. Lo stesso fanno
+gli XMP con `craft.tree-show-xmp` ([File Craft](craft-files.md)). La regola è
+`hiddenInTree` in `apps/client/src/panels/explorer-hiding.ts`.
+
+Un documento che non è una nota dice il suo formato con l'icona: un Word, un
+foglio, un disegno, una Base (`.base`, l'icona delle raccolte). Quando due
+voci dello stesso livello avrebbero lo stesso nome senza estensione
+(`Indice letture.md` e `Indice letture.base`), quella che non è una nota
+Markdown mostra anche l'estensione, in grigio: «Indice letture.base»
+(`namesWithExtension`, nello stesso file).
 «Mostra la cartella degli allegati», dalla palette, apre nell'albero la
 cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati nelle note (i file portati sulla lavagna vanno dove dice

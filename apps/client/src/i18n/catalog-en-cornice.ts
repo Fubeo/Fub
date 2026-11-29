@@ -928,6 +928,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "format.kind.sheet": "Spreadsheet",
 "format.kind.drawing": "Drawing",
 "format.kind.photo": "Photo",
+"format.kind.base": "Base",
 "format.kind.note": "Note",
 "rich.status.page": "Page {at} of {total}",
 "rich.status.words": "{count} words",

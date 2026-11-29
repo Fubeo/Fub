@@ -946,6 +946,7 @@ export const IT_CORNICE = {
 "format.kind.sheet": "Foglio di calcolo",
 "format.kind.drawing": "Disegno",
 "format.kind.photo": "Foto",
+"format.kind.base": "Base",
 "format.kind.note": "Nota",
 "rich.status.page": "Pagina {at} di {total}",
 "rich.status.words": "{count} parole",

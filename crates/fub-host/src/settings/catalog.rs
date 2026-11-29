@@ -839,6 +839,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              ogni salvataggio. Si sceglie e si scollega da «Temi installati».",
         );
     it = super::catalog_math::editor_math_it(it);
+    it = super::catalog_tree::tree_it(it);
     for level in fub_kernel::log::Level::ALL {
         it = it.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),
@@ -1606,6 +1607,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              the theme at every save. It is chosen and unlinked under «Installed themes».",
         );
     en = super::catalog_math::editor_math_en(en);
+    en = super::catalog_tree::tree_en(en);
     for level in fub_kernel::log::Level::ALL {
         en = en.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),

@@ -130,6 +130,15 @@ pub fn core_settings() -> Vec<SettingSpec> {
         .grouped(Text::key(C_GROUP_FILES)),
     );
     settings.push(
+        SettingSpec::toggle(
+            FILES_TREE_SHOW_ANNOTATIONS,
+            Text::key(C_FILES_TREE_SHOW_ANNOTATIONS),
+            false,
+        )
+        .describing(Text::key(C_FILES_TREE_SHOW_ANNOTATIONS_DESC))
+        .grouped(Text::key(C_GROUP_FILES)),
+    );
+    settings.push(
         SettingSpec::new(
             URI_ALLOWED,
             Text::key(C_URI_ALLOWED),
