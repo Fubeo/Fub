@@ -1,5 +1,6 @@
 // La porta del banco (`fake-ipc.ts`): viste, comandi e impostazioni.
 import { COMPONENT_SCENARIO } from "../src/host/fake";
+import { baseCreateSpec } from "../src/host/fake-base";
 import type { CommandSpec, SettingEntry, ViewSpec } from "../src/host/contract";
 import { SPECS as SLASH_SPECS } from "../src/panels/slash/fixture.test-data";
 import { treeSceneSetting } from "./craft-fixture";
@@ -115,6 +116,7 @@ export const NEW_FILE_COMMANDS: CommandSpec[] = params.get("nuovo") === "tutto"
     newFileCommand("sheet.create", "Nuovo foglio", "Crea una cartella di Excel vuota e la apre"),
     newFileCommand("drawing.create", "Nuovo disegno", "Crea un disegno, vuoto o da un modello, e lo apre"),
     newFileCommand("canvas.create", "Nuova lavagna", "Crea una lavagna vuota e la apre"),
+    baseCreateSpec(),
     command("note.from_template", "Nota da un modello", "Crea una nota da un modello del vault", null, true),
   ]
   : [];

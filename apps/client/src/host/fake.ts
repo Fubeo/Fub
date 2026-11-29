@@ -40,6 +40,7 @@
 // il posto giusto. Il mirror del contratto (`host/mirror.test.ts`) tiene ferma
 // la forma dei record; questo file non ne è un secondo, e infatti le risposte
 // che compone sono tipizzate dal contratto e non da sé.
+import { fakeBases } from "./fake-base";
 import { fakeNoteTypes } from "./fake-note-types";
 import { fakeUndoJournal } from "./fake-undo";
 import type {
@@ -992,10 +993,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   /// Un finto che accettasse `setSetting` e poi rispondesse il valore di prima
   /// farebbe passare verde ogni gesto che scrive una configurazione — e la
   /// regola di questo file è l'opposta (ciò che non sa fare lancia).
-  const settings: SettingEntry[] = (options.settings ?? []).map((e) => ({
-    ...e,
-    spec: { ...e.spec },
-  }));
+  const settings: SettingEntry[] = (options.settings ?? []).map((e) => ({ ...e, spec: { ...e.spec } }));
   const syntaxForms = (options.syntaxForms ?? []).map((form) => ({ ...form }));
   // All'avvio l'host guarda la cartella collegata se è pronta.
   watching = linkedReady() !== null && options.themeWatchFails !== true;
@@ -1231,10 +1229,11 @@ export function createFakeHost(options: Options = {}): FakeHost {
     write,
     changed: (id) => void emit({ type: "document_changed", id }),
   });
+  const bases = fakeBases({ listed: listedCommands, docs, write, emit, settings }); // `base.create`
   const journaled = fakeUndoJournal((id, args, mode) => command(id, args, mode)); // `vault.undo` come il kernel
 
   function command(id: string, args: Record<string, unknown> | null, mode: InvokeMode) {
-    const typed = noteTypes.command(id, args);
+    const typed = noteTypes.command(id, args) ?? bases(id, args, mode);
     if (typed !== undefined) return typed;
     switch (id) {
       case CRAFT_PHOTO_COMMAND: {
