@@ -439,7 +439,21 @@ pub(super) fn notes_subpage(
         let mut docs = vec![doc.clone()];
         docs.extend(moved.iter().cloned());
         docs.push(child.clone());
-        return Ok(plan(one(P_CREATE, A_DOC, child.as_str()), docs));
+        // Il piano dice che cosa diventa che cosa (UX-711): la nota che si
+        // sposta nella pagina della sua cartella, poi la nota che nasce. Senza
+        // spostamento resta «Crea …».
+        let summary = match &moved {
+            Some(page) => Text::message(
+                P_SUBPAGE,
+                vec![
+                    Arg::text(A_FROM, doc.as_str()),
+                    Arg::text(A_TO, page.as_str()),
+                    Arg::text(A_DOC, child.as_str()),
+                ],
+            ),
+            None => one(P_CREATE, A_DOC, child.as_str()),
+        };
+        return Ok(plan(summary, docs));
     }
 
     if let Some(page) = &moved {

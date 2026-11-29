@@ -373,6 +373,10 @@ export const IT_TELEFONO = {
 "pane.menu.page_unwritable": "Le proprietà in cima a questa nota sono scritte in una forma che Fub non riscrive: cambiale nella vista Sorgente.",
 "pane.menu.typewriter": "Macchina da scrivere",
 "pane.menu.typewriter.desc": "la riga del cursore resta a metà",
+"pane.menu.rename": "Rinomina",
+"pane.menu.rename.desc": "il nome nel titolo, in alto",
+"pane.menu.move": "Sposta in…",
+"pane.menu.rename_unavailable": "Il titolo di questo riquadro adesso non si può rinominare.",
 "pane.menu.copy_link": "Copia il link alla nota",
 "pane.menu.export_pdf.desc": "tema, colori, pagina: dal vivo",
 "pane.menu.export_more": "Esporta…",
@@ -786,6 +790,7 @@ export const IT_TELEFONO = {
 "palette.writes": "scrive · {dove}",
 "palette.irreversible": "{cosa} · non reversibile",
 "palette.plan_edits": "{doc} — Modifiche: {count}",
+"palette.plan_caption": "Note coinvolte",
 "palette.docs_limited": "Sono i primi {count} documenti: scrivi il nome per cercarne altri nel vault",
 // --- ciò che si dice quando un pezzo non risponde ----------------------
 "panel.render_failed": "Il pannello «{panel}» non si è ridisegnato: {reason}",

@@ -5,9 +5,11 @@
 //                  Clic su un link ▸
 //   Questa pagina  Larghezza piena ✓ · Carattere ▸ · Concentrazione ·
 //                  Macchina da scrivere ✓
-//   ─              Copia il link alla nota · Esporta in PDF… · Esporta… ·
-//                  e le voci dell'app che il prototipo non ha: Presenta come
-//                  slide, Registra audio
+//   ─              Rinomina · Sposta in… (il prototipo non le ha: chi cerca
+//                  dove si rinomina la nota guarda qui, UX-2802) · Copia il
+//                  link alla nota · Esporta in PDF… · Esporta… · e le voci
+//                  dell'app che il prototipo non ha: Presenta come slide,
+//                  Registra audio
 //   ─              Riquadro ▸ (dividere, la sorgente accanto, le chiusure)
 //
 // Le caselle lasciano il menu aperto, come nel prototipo (`keep`). Le scelte
@@ -43,6 +45,13 @@ export interface NotePaneMenu {
   readonly actions: SurfaceEditorActions | undefined;
   /// «Concentrazione», col tasto del comando della shell; `null` se non c'è.
   readonly focus: MenuItem | null;
+  /// «Rinomina»: apre il campo del nome nel titolo del foglio, lo stesso del
+  /// doppio clic e di F2 (`state/title-rename.ts`); `null` se la cornice non
+  /// ha un titolo da rinominare.
+  readonly rename: (() => void) | null;
+  /// «Sposta in…»: lo stesso selettore delle cartelle dell'albero; `null` se
+  /// la nota adesso non si sposta.
+  readonly move: (() => void) | null;
   /// Copia il link alla nota.
   readonly copyLink: () => void;
   /// Apre lo spazio «Esporta in PDF»; `null` se la nota non si stampa.
@@ -203,6 +212,9 @@ function pageItems(menu: NotePaneMenu): MenuItem[] {
 /// Le voci del menu ⋯ di una nota Markdown, nell'ordine del prototipo.
 export function notePaneItems(menu: NotePaneMenu): MenuItem[] {
   const out: MenuItem[] = [
+    // Le icone del lanciatore per le stesse due azioni (`ACTION_ICON`).
+    ...(menu.rename ? [{ label: t("pane.menu.rename"), description: t("pane.menu.rename.desc"), icon: "pen", run: menu.rename }] : []),
+    ...(menu.move ? [{ label: t("pane.menu.move"), icon: "folder", run: menu.move }] : []),
     { label: t("pane.menu.copy_link"), icon: "link", run: menu.copyLink },
     ...(menu.exportPdf ? [{ label: t("pane.export_pdf"), description: t("pane.menu.export_pdf.desc"), icon: "open-out", run: menu.exportPdf }] : []),
     ...(menu.exportOther ? [{
