@@ -255,7 +255,7 @@ pub(crate) fn refuse_read_only(path: &Utf8Path, bits: WriteBits) -> io::Result<(
 ///
 /// Un `PermissionDenied` del sistema può voler dire molte cose — una cartella
 /// che non si elenca all'apertura, una che non si scrive — e ognuna ha già la
-/// sua faccia nel contratto. Questo è il solo che il kernel porta a
+/// sua faccia nel contratto. Questo e [`ReadOnlyFolder`] sono i soli che il kernel porta a
 /// [`PluginError::PermissionDenied`](fub_abi::PluginError::PermissionDenied):
 /// il file c'è, e chi lo ha messo in sola lettura ha detto di non toccarlo.
 #[derive(Debug)]
@@ -268,6 +268,40 @@ impl std::fmt::Display for ReadOnlyFile {
 }
 
 impl std::error::Error for ReadOnlyFile {}
+
+/// Il temporaneo della scrittura che il sistema non lascia creare perché la
+/// **cartella** non permette di scrivere: `PermissionDenied` col nome della
+/// cartella, al posto della prosa del sistema (UX-039). Ogni altro guasto
+/// passa com'è.
+///
+/// È la seconda faccia di [`ReadOnlyFile`]: il file magari si scriverebbe, ma
+/// la scrittura atomica crea il suo temporaneo accanto, e una cartella chiusa
+/// in scrittura lo rifiuta. Per chi salva è lo stesso «c'è, ma non puoi»,
+/// non un disco guasto.
+pub(crate) fn folder_refuses(folder: &Utf8Path, error: io::Error) -> io::Error {
+    if error.kind() != io::ErrorKind::PermissionDenied {
+        return error;
+    }
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        ReadOnlyFolder(folder.to_owned()),
+    )
+}
+
+/// L'errore dentro l'`io::Error` di [`folder_refuses`]: la cartella che non
+/// lascia creare il temporaneo della scrittura. Il kernel lo porta a
+/// [`PluginError::PermissionDenied`](fub_abi::PluginError::PermissionDenied),
+/// come [`ReadOnlyFile`].
+#[derive(Debug)]
+pub(crate) struct ReadOnlyFolder(pub(crate) Utf8PathBuf);
+
+impl std::fmt::Display for ReadOnlyFolder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "la cartella non permette di scrivere: {}", self.0)
+    }
+}
+
+impl std::error::Error for ReadOnlyFolder {}
 
 /// Quanto vecchio dev'essere un temporaneo di scrittura perché nessuno lo stia
 /// più scrivendo: **un giorno**.
