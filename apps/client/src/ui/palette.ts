@@ -30,7 +30,7 @@ import { identifier, stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
-import { allCommands, displayBinding, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
+import { allCommands, hasCommandForm, readBinding, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
 import { enterSurface, exitSurface } from "./motion";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
@@ -981,7 +981,7 @@ function chooseSpecs(
       // cambiato, la palette è il posto in cui lo scopre.
       if (spec.binding) {
         const kb = document.createElement("kbd");
-        kb.textContent = displayBinding(spec.binding);
+        kb.textContent = readBinding(spec.binding);
         row.appendChild(kb);
       }
       // Il preferito si vede e si toglie da qui: una stella che resta

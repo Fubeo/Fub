@@ -355,7 +355,7 @@ export const IT_CORNICE = {
 "frame.status.indexing": "Indicizzazione in corso",
 "frame.status.unwatched": "Il disco non è sorvegliato",
 "frame.status.saved": "Tutto salvato",
-"frame.status.unsaved": "Da salvare: {count}",
+"frame.status.many": "{state} · {count} documenti",
 "frame.status.zoom": "Zoom {percent}%",
 "frame.status.zoom.hint": "Riporta lo zoom al 100%",
 "frame.workspace.current": "Spazio di lavoro: {name}",

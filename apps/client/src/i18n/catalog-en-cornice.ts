@@ -345,7 +345,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "frame.status.indexing": "Indexing",
 "frame.status.unwatched": "The disk is not being watched",
 "frame.status.saved": "All saved",
-"frame.status.unsaved": "To save: {count}",
+"frame.status.many": "{state} · {count} documents",
 "frame.status.zoom": "Zoom {percent}%",
 "frame.status.zoom.hint": "Reset zoom to 100%",
 "frame.workspace.current": "Workspace: {name}",

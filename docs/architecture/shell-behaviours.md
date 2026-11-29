@@ -80,6 +80,23 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   comando del ruolo per la prima modalità di quel ruolo, nessuna per le altre;
   `shell.mode.blocks` resta e porta anche lui a Scrittura. Il menu dà il fuoco al suo riquadro all'apertura e di
   nuovo alla scelta, perché chiudendosi rende il fuoco a chi l'aveva.
+  Il bottone è alto 26 px come nel prototipo e la banda 32 px (24 px allo
+  spazio più stretto, `--status-h` in `theme/scrittoio/measures.ts`): il
+  bersaglio non scende mai sotto i 24 px.
+- **Il salvataggio nella banda.** La voce `#status-saving` legge lo stesso
+  stato della testata del foglio (`#save-state`), dalla stessa fonte:
+  `DocumentSessions.saveSummary()` riassume i documenti aperti con lo stato
+  più grave (conflitto, fallito, in corso, non salvato) e quanti lo hanno.
+  Le parole sono quelle della testata («Non salvato», «Salvataggio fallito»),
+  con «· N documenti» quando sono più d'uno; a riposo dice «Tutto salvato»,
+  come il prototipo. Così un errore non si legge mai come «da salvare».
+- **Le scorciatoie si leggono allo stesso modo.** Menu, riga dei
+  suggerimenti, lanciatore, palette e il riquadro dei tasti della pillola
+  scrivono una scorciatoia con `readBinding`/`readKeys`
+  (`ui/key-reading.ts`): «Ctrl O», «Ctrl Maiusc ↑», «Canc», come il
+  prototipo. La forma col «+» di `displayBinding` resta alle Preferenze, ai
+  suggerimenti che compaiono sopra i bottoni e
+  agli `aria-keyshortcuts`.
 - **Tasto destro negli editor.** Un solo ascoltatore sul riquadro
   (`panels/document.ts`) chiede alla superficie il suo `contextMenu(at)` e lo
   compone in `panels/editor-menu.ts` con le stesse sezioni, nello stesso

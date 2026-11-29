@@ -20,6 +20,7 @@ import { placeMenuNote } from "./menu-note";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
 import { toggleKept } from "./menu-keep";
+import { readKeys } from "./key-reading";
 
 export interface MenuItem {
   label: string;
@@ -238,42 +239,11 @@ const SEARCH_LIMIT = 9;
 /// Il confronto della ricerca: minuscole e senza accenti.
 const fold = (text: string): string => text.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-/// I nomi dei tasti come li scrive un menu, nella lingua dell'interfaccia: in
-/// italiano come sono stampati sulla tastiera italiana («Maiusc», «Canc»), e
-/// Invio col suo segno, che non ha lingua.
-const menuKeyName = (part: string): string => {
-  switch (part) {
-    case "Shift":
-    case "Maiusc":
-      return t("context.key.shift");
-    case "Del":
-    case "Delete":
-      return t("context.key.delete");
-    case "Space":
-      return t("context.key.space");
-    case "Enter":
-      return "↵";
-    default:
-      return part;
-  }
-};
-
-/// La scorciatoia di una voce come la scrive il menu: i tasti di un accordo
-/// separati da uno spazio, coi nomi della lingua («Ctrl Maiusc ↑», «Canc») invece
-/// della forma col «+» di `displayBinding` («Ctrl+Shift+↑», «Del»). Vale solo
-/// nei menu, come nel prototipo dell'editor: altrove (suggerimenti, palette,
-/// impostazioni) la scorciatoia resta col «+». Ciò che non è un accordo
-/// («Alt clic», «SVG o PNG») e la forma del Mac («⌘⇧K») restano come sono.
-export function menuKeys(hint: string): string {
-  return hint
-    .split(" ")
-    .map((token) => {
-      const chord = /^((?:(?:Ctrl|Alt|Shift|Maiusc)\+)+)(.+)$/.exec(token);
-      const parts = chord ? [...chord[1]!.split("+").filter(Boolean), chord[2]!] : [token];
-      return parts.map(menuKeyName).join(" ");
-    })
-    .join(" ");
-}
+/// La scorciatoia di una voce come la scrive il menu: la stessa forma della
+/// riga dei suggerimenti e della palette (`readKeys`, «Ctrl Maiusc ↑»,
+/// «Canc»), perché un menu e una palette che scrivono diversa la stessa
+/// scorciatoia sembrano due cose (UX-023).
+export const menuKeys = readKeys;
 
 /// Una voce trovata scrivendo e il sottomenu da cui viene.
 interface Row {

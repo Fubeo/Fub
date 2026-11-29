@@ -59,16 +59,16 @@ function spec(id: string, keybinding: string | null): CommandSpec {
 }
 
 describe("le voci coi tasti della persona", () => {
-  it("un comando si scrive col suo accordo, letto con displayBinding", () => {
+  it("un comando si scrive col suo accordo, come nei menu: «Ctrl O», non «Ctrl+O» (UX-023)", () => {
     const parts = resolveHints([{ command: "shell.switcher", say: "cerca o esegue" }], [entry("shell.switcher", "Mod-o")], "other");
-    expect(parts).toEqual([{ keys: ["Ctrl+O"], say: "cerca o esegue" }]);
+    expect(parts).toEqual([{ keys: ["Ctrl O"], say: "cerca o esegue" }]);
     expect(resolveHints([{ command: "shell.switcher", say: "x" }], [entry("shell.switcher", "Mod-o")], "mac")[0]!.keys).toEqual(["⌘O"]);
   });
 
   it("segue una scorciatoia cambiata, e la preferisce all'accordo dell'editor", () => {
     const items = [{ command: "markdown.bold", chord: "Mod-b", say: "grassetto" }];
-    expect(resolveHints(items, [entry("markdown.bold", null, null)], "other")[0]!.keys).toEqual(["Ctrl+B"]);
-    expect(resolveHints(items, [entry("markdown.bold", "Mod-Shift-g", null)], "other")[0]!.keys).toEqual(["Ctrl+Shift+G"]);
+    expect(resolveHints(items, [entry("markdown.bold", null, null)], "other")[0]!.keys).toEqual(["Ctrl B"]);
+    expect(resolveHints(items, [entry("markdown.bold", "Mod-Shift-g", null)], "other")[0]!.keys).toEqual(["Ctrl Maiusc G"]);
   });
 
   it("una scorciatoia tolta dalla persona toglie la voce", () => {
@@ -85,7 +85,7 @@ describe("le voci coi tasti della persona", () => {
     // `allCommands` è nell'ordine dell'arbitrato: la superficie prima del globale.
     const entries = [entry("canvas.link", "Mod-k", "Mod-k", "surface"), entry("shell.switcher", "Mod-k", "Mod-o")];
     expect(resolveHints([{ command: "shell.switcher", say: "cerca" }], entries, "other")).toEqual([]);
-    expect(resolveHints([{ command: "canvas.link", say: "collega" }], entries, "other")).toEqual([{ keys: ["Ctrl+K"], say: "collega" }]);
+    expect(resolveHints([{ command: "canvas.link", say: "collega" }], entries, "other")).toEqual([{ keys: ["Ctrl K"], say: "collega" }]);
   });
 
   it("un tasto si dice una volta sola per riga", () => {
@@ -98,7 +98,7 @@ describe("le voci coi tasti della persona", () => {
       [],
       "other",
     );
-    expect(parts).toEqual([{ keys: ["Ctrl+K"], say: "collega" }]);
+    expect(parts).toEqual([{ keys: ["Ctrl K"], say: "collega" }]);
   });
 
   it("i tasti che non sono comandi: frecce, nomi, il modificatore tenuto", () => {
@@ -113,7 +113,7 @@ describe("le voci coi tasti della persona", () => {
       [],
       "other",
     );
-    expect(parts.map((part) => part.keys)).toEqual([["↑", "↓"], ["Esc"], ["Ctrl"], ["Shift+↑"], ["@"]]);
+    expect(parts.map((part) => part.keys)).toEqual([["↑", "↓"], ["Esc"], ["Ctrl"], ["Maiusc ↑"], ["@"]]);
   });
 });
 
@@ -328,12 +328,12 @@ describe("la riga nella banda", () => {
     context = { id: "text", items: [{ command: "demo.find", say: "cerca o esegue" }] };
     hints.changed(true);
     vi.advanceTimersByTime(HINTS_PAUSE_MS);
-    expect(text()).toBe("Ctrl+O cerca o esegue");
+    expect(text()).toBe("Ctrl O cerca o esegue");
     world.settings = [setting("keys.demo.find", "Mod-p")];
     for (const listener of world.settingListeners) listener({ key: "keys.demo.find" });
     await settle();
     vi.advanceTimersByTime(HINTS_PAUSE_MS);
-    expect(text()).toBe("Ctrl+P cerca o esegue");
+    expect(text()).toBe("Ctrl P cerca o esegue");
     // Tolta: la voce non c'è più.
     world.settings = [setting("keys.demo.find", "")];
     for (const listener of world.settingListeners) listener({ key: "keys.demo.find" });
