@@ -402,17 +402,12 @@ fn defaults_for(filter: &FilterDef) -> BTreeMap<String, Value> {
 fn create_defaults(global: &FilterDef, local: &FilterDef) -> BTreeMap<String, Value> {
     defaults_for(&FilterDef::And(vec![global.clone(), local.clone()]))
 }
-/// Un file che nessuna Base elenca come riga: un `.base`, la definizione di
-/// una Base, e un `.fubann`, le annotazioni di un PDF, che appartengono al PDF
-/// e non sono una nota (UX-411).
+/// Un file che nessuna Base elenca: un `.base` e le annotazioni di un PDF (UX-411).
 fn is_not_a_row(path: &str) -> bool {
-    path.rsplit('/')
-        .next()
-        .and_then(|name| name.rsplit_once('.'))
-        .is_some_and(|(stem, ext)| {
-            !stem.is_empty()
-                && (ext.eq_ignore_ascii_case("base") || ext.eq_ignore_ascii_case("fubann"))
-        })
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let apart = |ext: &str| ext.eq_ignore_ascii_case("base") || ext.eq_ignore_ascii_case("fubann");
+    name.rsplit_once('.')
+        .is_some_and(|(stem, ext)| !stem.is_empty() && apart(ext))
 }
 fn file_fields(path: &str) -> BTreeMap<String, BaseValue> {
     let name = path.rsplit('/').next().unwrap_or(path);
