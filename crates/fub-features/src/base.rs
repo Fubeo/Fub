@@ -402,12 +402,17 @@ fn defaults_for(filter: &FilterDef) -> BTreeMap<String, Value> {
 fn create_defaults(global: &FilterDef, local: &FilterDef) -> BTreeMap<String, Value> {
     defaults_for(&FilterDef::And(vec![global.clone(), local.clone()]))
 }
-/// Un file `.base`: la definizione di una Base, che nessuna Base elenca.
-fn is_base_definition(path: &str) -> bool {
+/// Un file che nessuna Base elenca come riga: un `.base`, la definizione di
+/// una Base, e un `.fubann`, le annotazioni di un PDF, che appartengono al PDF
+/// e non sono una nota (UX-411).
+fn is_not_a_row(path: &str) -> bool {
     path.rsplit('/')
         .next()
         .and_then(|name| name.rsplit_once('.'))
-        .is_some_and(|(stem, ext)| !stem.is_empty() && ext.eq_ignore_ascii_case("base"))
+        .is_some_and(|(stem, ext)| {
+            !stem.is_empty()
+                && (ext.eq_ignore_ascii_case("base") || ext.eq_ignore_ascii_case("fubann"))
+        })
 }
 fn file_fields(path: &str) -> BTreeMap<String, BaseValue> {
     let name = path.rsplit('/').next().unwrap_or(path);
@@ -1047,7 +1052,7 @@ fn derive(
         // Una Base elenca note, mai le definizioni delle Basi: il suo file
         // `.base` (e quello delle altre) non è una riga, qualunque filtro
         // abbia (IMP-1804).
-        if is_base_definition(&input.doc) {
+        if is_not_a_row(&input.doc) {
             continue;
         }
         let time = row_time(plan, &input.props);
