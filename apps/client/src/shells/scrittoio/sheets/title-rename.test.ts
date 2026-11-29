@@ -41,6 +41,7 @@ vi.mock("../../../ui/tooltip", () => ({
 vi.mock("../../../ui/icons", () => ({ iconEl: () => null }));
 
 import { mountTitleRename, proposedName } from "./title-rename";
+import { openTitleRename, titleRenameOffered } from "../../../state/title-rename";
 import { keepTitle } from "../../../editors/text/profiles/markdown/page/title";
 
 let driver: ManualDriver;
@@ -233,6 +234,34 @@ describe("il titolo che si può premere", () => {
     await settled();
     watch.disconnect();
     expect(seen).toEqual([]);
+  });
+});
+
+describe("«Rinomina» dal menu del riquadro (UX-2802)", () => {
+  it("apre lo stesso campo del titolo, nel riquadro chiesto; si ritira con la cornice", async () => {
+    const main = pane("main", "Guida/Nota.md");
+    const side = pane("side", "Altra.md");
+    const view = pane("graph", null, "Grafo");
+    expect(titleRenameOffered()).toBe(false);
+    mountTitleRename(lifetime);
+    expect(titleRenameOffered()).toBe(true);
+    expect(openTitleRename("side")).toBe(true);
+    expect(inputOf(main)).toBeNull();
+    const input = inputOf(side)!;
+    expect(input.value).toBe("Altra");
+    expect(document.activeElement).toBe(input);
+    // Il nome nuovo segue la strada del titolo: la stessa rinomina.
+    type(input, "Nuova");
+    press(input, "Enter");
+    await settled();
+    expect(renames).toEqual([{ from: "Altra.md", to: "Nuova.md" }]);
+    // Una vista non ha un nome da cambiare, e un riquadro che non c'è nemmeno.
+    expect(openTitleRename("graph")).toBe(false);
+    expect(inputOf(view)).toBeNull();
+    expect(openTitleRename("nessuno")).toBe(false);
+    lifetime.close();
+    expect(titleRenameOffered()).toBe(false);
+    lifetime = openLifetime();
   });
 });
 

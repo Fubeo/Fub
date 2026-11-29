@@ -64,6 +64,8 @@ function menu(over: Partial<NotePaneMenu> = {}): NotePaneMenu {
   return {
     actions: pageActions([]),
     focus: { label: t("pane.menu.focus"), run: () => {} },
+    rename: () => {},
+    move: () => {},
     copyLink: () => {},
     exportPdf: () => {},
     exportOther: { formats: ["HTML"], run: () => {} },
@@ -108,6 +110,8 @@ describe("il menu ⋯ di una nota", () => {
       t("pane.menu.font"),
       t("pane.menu.focus"),
       t("pane.menu.typewriter"),
+      t("pane.menu.rename"),
+      t("pane.menu.move"),
       t("pane.menu.copy_link"),
       t("pane.export_pdf"),
       t("pane.menu.export_more"),
@@ -118,7 +122,31 @@ describe("il menu ⋯ di una nota", () => {
     expect(labels(items[items.length - 1]!.items as MenuItem[])).toEqual([t("pane.menu.split_right"), t("pane.menu.close_pane")]);
     // Quattro gruppi: Scrittura e Questa pagina col nome, poi due righe.
     expect(items.filter((item) => item.heading).map((item) => item.group)).toEqual([t("pane.menu.writing"), t("pane.menu.this_page")]);
-    expect(items.filter((item) => item.separator).map((item) => item.label)).toEqual([t("pane.menu.copy_link"), t("pane.menu.head")]);
+    expect(items.filter((item) => item.separator).map((item) => item.label)).toEqual([t("pane.menu.rename"), t("pane.menu.head")]);
+  });
+
+  it("offre «Rinomina» e «Sposta in…», con la forma delle altre voci, e le manda alle strade che ci sono (UX-2802)", () => {
+    const rename = vi.fn();
+    const move = vi.fn();
+    open(notePaneItems(menu({ rename, move })));
+    const renameRow = button(t("pane.menu.rename"));
+    const moveRow = button(t("pane.menu.move"));
+    expect(renameRow).toBeDefined();
+    expect(moveRow).toBeDefined();
+    // La forma delle voci accanto: un'icona (le stesse del lanciatore) e
+    // l'etichetta; «Rinomina» dice dove si scrive il nome.
+    const copyRow = button(t("pane.menu.copy_link"));
+    expect(renameRow.querySelector("svg")?.dataset.icon).toBe("pen");
+    expect(moveRow.querySelector("svg")?.dataset.icon).toBe("folder");
+    expect(copyRow.querySelector("svg")).not.toBeNull();
+    expect(renameRow.textContent).toContain(t("pane.menu.rename.desc"));
+    renameRow.click();
+    expect(rename).toHaveBeenCalledOnce();
+    open(notePaneItems(menu({ rename, move })));
+    button(t("pane.menu.move")).click();
+    expect(move).toHaveBeenCalledOnce();
+    // Una cornice senza titolo da rinominare non ha la voce.
+    expect(labels(notePaneItems(menu({ rename: null, move: null })))).not.toContain(t("pane.menu.rename"));
   });
 
   it("dà un PDF solo: «Esporta in PDF…» apre lo spazio, «Esporta…» dice gli altri formati (UX-210)", () => {

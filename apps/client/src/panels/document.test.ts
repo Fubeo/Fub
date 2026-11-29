@@ -1465,8 +1465,10 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     expect(menu.getAttribute("aria-label")).toBe(t("document.pane.menu"));
     menu.click();
     await settle();
+    // «Rinomina» c'è solo se una cornice offre il campo del titolo: qui no
+    // (UX-2802); «Sposta in…» sì, è il selettore dell'albero.
     expect([...document.querySelectorAll("#context-menu .menu-label")].map((l) => l.textContent)).toEqual([
-      ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "copy_link"].map((key) => t(`pane.menu.${key}` as never)),
+      ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "move", "copy_link"].map((key) => t(`pane.menu.${key}` as never)),
       t("pane.export_pdf"), t("pane.slides"), t("pane.recorder.open"), t("pane.menu.head"),
     ]);
     // I due gruppi del prototipo si vedono col loro nome.
