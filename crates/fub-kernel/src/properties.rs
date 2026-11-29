@@ -318,4 +318,29 @@ mod tests {
             PropertyTypes::default()
         );
     }
+
+    /// Persone si legge dal registro e si riscrive com'era. Un registro di
+    /// prima, senza Persone, resta byte per byte. Un tipo che il kernel non
+    /// conosce (così un Fub più vecchio vede `people`) rende illeggibile il
+    /// registro: vale come non dichiarato, e nessun comando lo riscrive.
+    #[test]
+    fn the_registry_reads_people_and_an_unknown_type_leaves_it_alone() {
+        use fub_abi::model::PropertyType;
+        let raw = r#"{"version":1,"types":{"persone":"people","voto":"number"}}"#;
+        let declared = property_types(Some(raw));
+        assert_eq!(declared.resolve("persone"), Some(PropertyType::People));
+        assert_eq!(declared.resolve("voto"), Some(PropertyType::Number));
+        assert_eq!(serde_json::to_string(&declared).unwrap(), raw);
+        let old = r#"{"version":1,"types":{"voto":"number"}}"#;
+        assert_eq!(
+            serde_json::to_string(&property_types(Some(old))).unwrap(),
+            old
+        );
+        assert_eq!(
+            property_types(Some(
+                r#"{"version":1,"types":{"persone":"people","x":"futuro"}}"#
+            )),
+            PropertyTypes::default()
+        );
+    }
 }

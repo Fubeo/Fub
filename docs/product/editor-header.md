@@ -81,7 +81,9 @@ cssclasses: [wide, sans]
   resta testo»; non si riscrive niente per farlo tornare. Un valore di
   Selezione o di Stato che è un'opzione del registro (`options`) si legge come
   la pastiglia del suo colore, col pallino per lo Stato, e uno fuori dalle
-  opzioni resta testo; una Relazione mostra i nomi delle note legate. I loro
+  opzioni resta testo; una Relazione mostra i nomi delle note legate. Una
+  proprietà dichiarata Persone (il tipo nel menu «Tipo», subito prima della
+  Relazione) è sempre un elenco di persone, anche vuota o con un link solo. I loro
   editor sono in [I tipi delle proprietà](../reference/property-types.md#nella-testata-della-nota).
   La data si legge per esteso nella lingua
   dell'interfaccia; le persone hanno il tondo delle iniziali, le voci di un
@@ -113,7 +115,9 @@ cssclasses: [wide, sans]
   la «×» e un campo: Invio aggiunge (più voci separate da virgola), Backspace
   nel campo vuoto toglie l'ultima. Le persone aprono una ricerca fra le note
   (la cartella delle persone, se c'è): chi è scelto sta in cima, un clic o
-  Invio mette o toglie, un nome che non si trova si aggiunge come link. Con
+  Invio mette o toglie, un nome che non si trova si aggiunge come link. Una
+  persona trovata si scrive col suo percorso (`[[Persone/Anna Bianchi]]`) e
+  si legge col nome. Con
   la cartella delle persone accesa la voce dice «Nuova persona «nome»» (sotto,
   «crea Persone/nome.md»): crea la nota nella cartella, la lega e lo dice
   nell'avviso; se la nota non si crea il riquadro lo dice e il valore non
