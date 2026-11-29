@@ -18,6 +18,7 @@ const MARKS = [
   "rich-find",
   "rich-find-current",
   "rich-comment",
+  "rich-comment-on",
   "rich-proof-spelling",
   "rich-proof-grammar",
 ];

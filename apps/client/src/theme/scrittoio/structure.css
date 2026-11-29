@@ -3330,6 +3330,30 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   min-height: var(--page-h, 841.9pt);
   margin-inline: auto;
 }
+/* I commenti a margine (`editors/rich/margin.ts`): quando accanto alla carta
+   c'è posto, la pagina lo tiene a destra per i fumetti (248 px, un fumetto di
+   232 più lo spazio di 16: `MARGIN_ROOM_PX`), e la carta con i fumetti sta al
+   centro. I fumetti e, nello stretto, i segni stanno in un velo della pagina,
+   fuori dalla scrivania: lo zoom della carta non li rimpicciolisce, e
+   scorrono col testo. */
+.rich-page[data-rich-margin="side"] { padding-inline-end: 248px; }
+.look-file .rich-page[data-rich-margin="side"],
+.look-adattato .rich-page[data-rich-margin="side"] { padding-inline-end: calc(24px + 248px); }
+.rich-margin { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.rich-margin-note,
+.rich-margin-sign { position: absolute; box-sizing: border-box; }
+.rich-margin-note[hidden],
+.rich-margin-sign[hidden] { display: none; }
+.rich-margin-note { z-index: 1; }
+.rich-margin[data-mode="sign"] .rich-margin-note { z-index: 2; }
+.rich-margin-sign { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
+.rich-margin-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; margin: 0; }
+.rich-margin-head time { margin-inline-start: auto; }
+.rich-margin-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rich-margin-reply { margin-block-start: 8px; padding-block-start: 6px; }
+.rich-margin-reply[data-depth="2"] { margin-inline-start: 8px; }
+.rich-margin-reply[data-depth="3"] { margin-inline-start: 16px; }
+.rich-margin-lost { margin: 6px 0 0; }
 .look-file .rich-content,
 .look-adattato .rich-content {
   min-height: var(--desk-h, var(--page-h, 841.9pt));
