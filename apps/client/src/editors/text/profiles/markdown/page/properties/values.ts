@@ -3,6 +3,7 @@
 import type { PropertyType } from "../../../../../../host/enums.generated";
 import { resolvedLanguage } from "../../../../../../i18n/strings";
 import { iconEl } from "../../../../../../ui/icons";
+import type { NoticeMessage } from "../../../../../../ui/notify";
 import type { PropertyEntry, PropertyWrite } from "../../properties";
 import { liveStrings } from "../../strings";
 import { avatarTone, initials, linkName, type OptionColor, type OptionGroup, type PropertyKind, type PropertyTypes, type RelationTarget } from "./kind";
@@ -83,7 +84,7 @@ export interface PropertyRowHost {
   /// alla nota anche le proprietà del tipo. Senza, `tipo` si sceglie come
   /// ogni Relazione.
   chooseType?(anchor: HTMLElement): void;
-  notify?(message: string, tone: "info" | "guasto"): void;
+  notify?(message: NoticeMessage, tone: "info" | "guasto"): void;
   /// Un editor o un menu si è aperto o chiuso: chi ospita non rifà la testata
   /// sotto le mani di chi scrive, e la rifà alla chiusura.
   editing(open: boolean): void;

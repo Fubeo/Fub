@@ -33,8 +33,7 @@ import {
   type Tab,
 } from "./layout";
 import { registerShellCommand } from "../ui/commands";
-import { chooseBlocks } from "./blocks-choice";
-import { blocksPreferred } from "./editor-blocks";
+import { toggleBlocks } from "./blocks-choice";
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
@@ -92,11 +91,6 @@ function stepRecentTab(step: 1 | -1): void {
   if (index < 0) return;
   activateTab(id, index);
   void focusShownAfter(synchronize());
-}
-
-/// Accende o spegne i blocchi e lo dice, come la casella del menu «…».
-export function toggleBlocks(): Promise<boolean> {
-  return chooseBlocks(!blocksPreferred());
 }
 
 export function registerCommands(): void {

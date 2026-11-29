@@ -11,6 +11,7 @@ import { propertiesDisplay } from "../../../../properties-display";
 import { blocksMode } from "../../blocks/index";
 import type { BlocksOptions } from "../../blocks/handles";
 import { loadLazyParts } from "../../../../../../ui/lazy-part";
+import { plainText } from "../../../../../../ui/notify";
 import { parsedView } from "../../test-support";
 
 // I pezzi che arrivano con un `import()` (`ui/lazy-part.ts`) qui ci sono già,
@@ -22,7 +23,8 @@ beforeAll(loadLazyParts);
 
 // Gli avvisi con «Annulla» (`undo-offer.ts`) passano dalla porta della shell.
 const toasts = vi.hoisted(() => ({ calls: [] as { message: string; action?: { label: string; run: () => void } }[] }));
-vi.mock("../../../../../../ui/notify", () => ({
+vi.mock("../../../../../../ui/notify", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../../../ui/notify")>()),
   notify: (message: string, _tone: string, action?: { label: string; run: () => void }) => toasts.calls.push({ message, action }),
 }));
 
@@ -46,7 +48,7 @@ function mount(doc: string, options: Partial<BlocksOptions> = {}): { view: Edito
         livePreview({ openWikilink() {}, searchTag() {} }),
         Prec.highest(liveReveal.of("mai")),
         propertiesDisplay.of("visible"),
-        blocksMode({ page: () => "Nota", notify: (message) => notices.push(message), ...options }),
+        blocksMode({ page: () => "Nota", notify: (message) => notices.push(plainText(message)), ...options }),
       ],
     }),
   });
