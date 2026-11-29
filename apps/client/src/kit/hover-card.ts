@@ -23,6 +23,10 @@ interface HoverCardCommon {
   load: (target: HTMLElement, signal: AbortSignal) => Promise<Node | null>;
   /// L'attesa prima di aprire (ms). Di serie 350.
   openDelay?: number;
+  /// Se il passaggio del puntatore su `target` apre la scheda (di serie
+  /// sempre): un no lascia la scheda a `show`, come Ctrl premuto sopra un
+  /// link della Scrittura. Il fuoco da tastiera non passa di qui.
+  gate?: (target: HTMLElement, event: PointerEvent) => boolean;
   /// L'attesa prima di chiudere (ms): il tempo di arrivare sulla scheda. Di
   /// serie 150.
   closeDelay?: number;
@@ -222,7 +226,7 @@ export function attachHoverCard(options: HoverCardOptions): HoverCardHandle {
     // Un dito non passa sopra: tocca, e quello è un altro gesto.
     if (event.pointerType === "touch") return;
     const target = targetOf(event.target);
-    if (target) request(target, openDelay, true);
+    if (target && (options.gate?.(target, event) ?? true)) request(target, openDelay, true);
   });
   lifetime.listen(root, "pointerout", (event) => {
     const target = targetOf(event.target);

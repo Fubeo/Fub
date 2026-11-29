@@ -16,7 +16,7 @@ import { isFolderPage, pageName, taskChecked } from "../../../../rules/mirrored"
 import { renamedPageName, renamedPagePath } from "../../../../state/page-rename";
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
-import { noteFactsChanged, noteFactsExtensions, noteFactsLabels, renderNoteFacts } from "./note-facts";
+import { noteFactsActions, noteFactsChanged, noteFactsExtensions, noteFactsLabels, noteFactsOf, renderNoteFacts } from "./note-facts";
 import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
@@ -557,10 +557,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   };
   /// I dati della riga sotto il titolo, gli ultimi arrivati.
   let facts: NoteFacts | null = null;
-  const factsActions = {
-    openLinks: () => opts.noteFacts?.openLinks(),
-    searchTag: (tag: string) => opts.onSearchTag(tag),
-  };
+  const factsActions = noteFactsActions(opts.noteFacts, (tag) => opts.onSearchTag(tag));
   /// Le trasclusioni vive della nota (E14): l'editor del tratto è la
   /// Scrittura delle note sul documento d'origine, senza trasclusione viva
   /// (si scrive un livello solo) e senza i Blocchi.
@@ -1031,6 +1028,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       return out;
     },
     reading: () => reading,
+    page: () => pageName(docId()),
     focus: () => {
       if (mode === "reading") reading.focus();
       else engine.focus();
@@ -1140,7 +1138,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     if (mode !== "reading") return;
     if (unmountReadingPage && readingFactTags() !== readingPageTags) mountReadingPage();
     if (!opts.noteFacts) return;
-    const labels = noteFactsLabels(facts);
+    const labels = engine.readState((state) => noteFactsOf(state)) ?? noteFactsLabels(facts);
     if (!labels) return;
     readingFactsLife = openLifetime();
     const row = renderNoteFacts(labels, factsActions, readingFactsLife);

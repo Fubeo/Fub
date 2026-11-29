@@ -750,14 +750,16 @@ export function createDocumentSurfaceRegistry(
 ): DocumentSurfaceRegistry {
   const registry = new DocumentSurfaceRegistry();
   // La riga dei dati sotto il titolo delle note: la lettura (indice e
-  // anagrafe) la fa la shell, e l'editor la riceve; «3 collegamenti» apre la
-  // scheda Collegamenti dell'ispettore, come «Mostra le note che lo usano».
-  // L'ispettore (`ui/views.ts`) si carica al primo clic: al montaggio del
-  // modulo cerca il suo posto nella pagina, che qui non è detto ci sia.
-  const noteFacts = noteFactsSource(() => {
+  // anagrafe) la fa la shell, e l'editor la riceve; ogni parte apre la sua
+  // scheda dell'ispettore («3 collegamenti» come «Mostra le note che lo
+  // usano»). L'ispettore (`ui/views.ts`) si carica al primo clic: al
+  // montaggio del modulo cerca il suo posto nella pagina, che qui non è
+  // detto ci sia. Una scheda spenta fra le funzioni lo dice.
+  const noteFacts = noteFactsSource((panel) => {
     revealSidePanel("inspector");
     void import("../../ui/views").then(({ selectInspectorTab }) => {
-      if (!selectInspectorTab("backlinks")) notify(t("explorer.used_by_missing"), "info");
+      if (selectInspectorTab(panel)) return;
+      notify(t(panel === "backlinks" ? "explorer.used_by_missing" : panel === "history" ? "note_facts.history_missing" : "note_facts.comments_missing"), "info");
     }, () => {});
   });
   registry.register({
