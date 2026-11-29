@@ -1494,7 +1494,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
         return {
           notify: `«${folder}» è nel cestino · Voci: ${leaving.length}`,
           effect: { kind: "custom" as const, ns: "fub.folder.trashed", payload: { folder } },
-          undo: { label: `il cestino di «${folder}»`, steps: [] },
+          undo: leaving.length > 0 ? { label: `il cestino di «${folder}»`, steps: [] } : null,
           partial: null,
         };
       }

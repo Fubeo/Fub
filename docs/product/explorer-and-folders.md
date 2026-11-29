@@ -178,6 +178,12 @@ della cartella e poi toglie le cartelle rimaste vuote. Se una voce non entra
 nel cestino, le altre vengono ripristinate. L'annullamento ripristina ogni voce
 al suo path; le sottocartelle vuote non tornano.
 
+Il raggio dei due comandi è il vault, non le note: anche una cartella vuota si
+rinomina, si sposta e si cestina. La sua prova a vuoto non ha note da elencare,
+e nella palette «Applica» approva il sommario. Il cestino di una cartella senza
+voci non offre «Annulla»: non c'è niente da ripristinare, e Ctrl+Z dopo di lui
+disfa il gesto di prima.
+
 Nell'explorer il menu contestuale di una cartella offre «Rinomina» (F2), «Sposta
 in…» e «Sposta nel cestino» (Canc), che chiede conferma finché l'impostazione del
 vault `files.confirm-trash` non è spenta; l'esito offre «Annulla». Una cartella
