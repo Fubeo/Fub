@@ -635,7 +635,10 @@ mod tests {
 
     #[test]
     fn the_panel_draws_the_notice_above_the_properties() {
-        let host = vault(&[("Dune.md", "---\ntipo: \"[[Tipi/Quadro]]\"\nautore: x\n---\n")]);
+        let host = vault(&[(
+            "Dune.md",
+            "---\ntipo: \"[[Tipi/Quadro]]\"\nautore: x\n---\n",
+        )]);
         host.set_active(Some("Dune.md"));
         let tree = PropertiesView
             .render_view(
