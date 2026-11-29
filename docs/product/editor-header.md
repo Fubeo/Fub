@@ -24,7 +24,10 @@ cssclasses: [wide, sans]
   (`Viaggio/_index.md`, vedi [Esplora e cartelle](explorer-and-folders.md)) è
   il nome della cartella. In Scrittura si scrive in riga: Invio o l'uscita dal
   campo rinominano il file, o la cartella, coi link, e un avviso dice il nome
-  nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima; una rinomina che non riesce (un nome preso, caratteri che il file
+  nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima e porta il
+  cursore all'inizio del testo, senza scegliere un blocco (nel prototipo Esc
+  resta nel titolo: qui chi esce dal titolo con Esc trova il testo, e solo un
+  secondo Esc sceglie il primo blocco); una rinomina che non riesce (un nome preso, caratteri che il file
   system rifiuta) lo dice e il titolo torna. Un titolo con delle cartelle
   sposta il file: `Archivio/Nuova` parte dalla cartella della nota, mentre
   uno «/» in testa (`/Archivio/Nuova`) parte dalla radice del vault, e così
@@ -85,7 +88,8 @@ cssclasses: [wide, sans]
   lo YAML sotto il titolo, senza righe. In Lettura vale lo stesso, all'apertura.
 - **Scrivere.** In Scrittura il clic su un valore (o Invio col fuoco sopra)
   apre l'editor del suo tipo. Testo, numero e indirizzo si scrivono al posto
-  del valore: Invio o l'uscita dal campo scrivono, Esc torna a prima; un
+  del valore: Invio o l'uscita dal campo scrivono, Esc torna a prima e lascia il
+  fuoco sul valore, senza scegliere blocchi del testo; un
   numero si accetta anche all'italiana (`12,5`) e ciò che non è un numero non
   si scrive. La casella si spunta col clic. La data apre un riquadro con il
   campo «a parole», le scelte rapide (il giorno stesso, l'indomani, fra una
