@@ -260,8 +260,17 @@ PDF arriva al centro attività: è la cartella salvata, impaginata con le
 impostazioni di pagina di ogni foglio (carta, orientamento, margini,
 proporzioni, area di stampa, titoli, intestazione e piè di pagina).
 
-Il rapporto conta ciò che la stampa non porta: i fogli nascosti, le formule
-senza un valore salvato nel file (Fub non le calcola, e si stampano vuote) e i
+Una formula che il file ha salvato senza valore (lo fa più di un programma)
+si stampa con il valore che le dà il motore di ricalcolo di Fub, nel formato
+della cella, come quando la cartella si apre nella griglia; il file non
+cambia. Il rapporto conta queste formule, e a parte quelle che il motore non
+sa calcolare, che si stampano vuote, raggruppate per motivo: una funzione o un
+nome che Fub non conosce, un'altra cartella o un foglio che non c'è, un
+riferimento circolare, una formula matrice, una formula che ne legge una non
+calcolata, il calcolo manuale della cartella, o troppe formule da calcolare
+(lo stesso tetto della griglia).
+
+Il rapporto conta anche ciò che la stampa non porta: i fogli nascosti e i
 fogli senza niente da stampare; una nota ricorda che il PDF stampa i valori:
 formule, convalide, filtri e collegamenti fra fogli restano nella cartella, e
 i caratteri diventano quelli standard del PDF. L'anteprima di stampa della barra mostra
