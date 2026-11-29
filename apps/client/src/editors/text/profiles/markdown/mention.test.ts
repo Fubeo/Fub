@@ -130,8 +130,8 @@ describe("dateCompletions", () => {
     const sections = named.options.map((each) => each.section as { name: string; rank: number });
     expect(named.options[0]).toMatchObject({ apply: "[[Persone/Anna Bianchi|Anna Bianchi]]" });
     expect(sections.map((each) => each.rank)).toEqual([...sections.map((each) => each.rank)].sort((a, b) => a - b));
-    expect(sections[0]!.rank).toBeLessThan(sections.at(-1)!.rank);
-    expect(String(named.options.at(-1)!.displayLabel)).toContain("an");
+    expect(sections[0]!.rank).toBeLessThan(sections[sections.length - 1]!.rank);
+    expect(String(named.options[named.options.length - 1]!.displayLabel)).toContain("an");
   });
 
   it("«@20/3» propone il 20 marzo di quest'anno e quello che viene, e non tocca il testo prima della @", async () => {
