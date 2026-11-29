@@ -102,10 +102,11 @@ export function setLanguage(fence: CodeFence, language: string): TransactionSpec
 
 const toggleWrap = StateEffect.define<number>();
 
-/// Gli inizi dei blocchi che l'utente ha cambiato con «A capo», portati
-/// attraverso le modifiche. Un blocco di codice va a capo, salvo che sia qui;
-/// il sorgente di un diagramma no (E26, `.dg-src` del prototipo: le righe
-/// scorrono di lato), salvo che sia qui.
+/// Gli inizi dei blocchi che non vanno a capo, portati attraverso le modifiche.
+/// Anche il sorgente di un diagramma va a capo di serie, benché `.dg-src` del
+/// prototipo scorra di lato: CodeMirror farebbe scorrere ogni riga da sola,
+/// e ogni riga sarebbe una zona che scorre senza un fuoco suo (axe:
+/// `scrollable-region-focusable`).
 const unwrapped = StateField.define<readonly number[]>({
   create: () => [],
   update(value, tr) {
@@ -120,13 +121,7 @@ const unwrapped = StateField.define<readonly number[]>({
 
 /// Il blocco che comincia a `from` va a capo.
 export function codeWraps(state: EditorState, from: number): boolean {
-  const toggled = (state.field(unwrapped, false) ?? []).includes(from);
-  return diagramFence(state, codeFenceAt(state, from)) ? toggled : !toggled;
-}
-
-/// Il recinto è il sorgente di un diagramma.
-function diagramFence(state: EditorState, fence: CodeFence | null): boolean {
-  return fence?.info != null && diagramInfo(state.sliceDoc(fence.info.from, fence.info.to));
+  return !(state.field(unwrapped, false) ?? []).includes(from);
 }
 
 /// L'aggiornamento ha cambiato «A capo» di qualche blocco, non soltanto
@@ -140,9 +135,14 @@ export function codeWrapChanged(update: ViewUpdate): boolean {
   return before.some((pos, index) => update.changes.mapPos(pos, 1) !== after[index]);
 }
 
-const noWrapLine = Decoration.line({ class: "cm-fub-code-nowrap" });
-/// Il sorgente di un diagramma a cui si è chiesto di andare a capo.
-const wrapLine = Decoration.line({ class: "cm-fub-code-wrapping" });
+/// Una riga che scorre di lato è, per Chromium, una fermata del Tab: il Tab
+/// si fermerebbe su ogni riga lunga invece di uscire dall'editor (axe:
+/// `scrollable-region-focusable`). Il testo della riga si raggiunge col
+/// cursore, che la fa scorrere; `tabindex="-1"` la toglie dal giro del Tab
+/// senza toglierla al clic, che resta all'editor.
+const SCROLLING_LINE_ATTRIBUTES = { tabindex: "-1" };
+
+const noWrapLine = Decoration.line({ class: "cm-fub-code-nowrap", attributes: SCROLLING_LINE_ATTRIBUTES });
 
 function wrapDecorations(view: EditorView): DecorationSet {
   const off = view.state.field(unwrapped, false) ?? [];
@@ -152,8 +152,7 @@ function wrapDecorations(view: EditorView): DecorationSet {
     const fence = codeFenceAt(view.state, start);
     if (!fence?.body) continue;
     const doc = view.state.doc;
-    const line = diagramFence(view.state, fence) ? wrapLine : noWrapLine;
-    for (let n = doc.lineAt(fence.body.from).number; n <= doc.lineAt(fence.body.to).number; n++) out.push(line.range(doc.line(n).from));
+    for (let n = doc.lineAt(fence.body.from).number; n <= doc.lineAt(fence.body.to).number; n++) out.push(noWrapLine.range(doc.line(n).from));
   }
   return Decoration.set(out, true);
 }
@@ -397,9 +396,6 @@ const theme = EditorView.baseTheme({
   ".cm-fub-code-lang": { marginRight: "auto" },
   ".cm-fub-fence-close-line": { fontSize: "0", lineHeight: "0" },
   ".cm-fub-code-nowrap": { whiteSpace: "pre", overflowX: "auto" },
-  // Il sorgente di un diagramma scorre di lato (`.dg-src`), salvo «A capo».
-  ".cm-line.cm-fub-diagram-src": { whiteSpace: "pre", overflowX: "auto" },
-  ".cm-line.cm-fub-diagram-src.cm-fub-code-wrapping": { whiteSpace: "break-spaces", overflowX: "visible" },
   // Il disegno sotto il diagramma che si scrive (C5): la resa nuova si prova
   // fuori vista e prende il posto della vecchia quando è pronta.
   ".cm-fub-diagram-live": { position: "relative" },

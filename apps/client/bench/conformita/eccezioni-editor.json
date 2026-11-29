@@ -278,6 +278,12 @@
     "riferimento": "brief del lavoro sul diagramma, decisione 2 (il sorgente resta nelle righe del recinto); skin/diagrams.css, .cm-fub-diagram-src"
   },
   {
+    "pezzo": "diagramma.sorgente",
+    "proprieta": "white-space",
+    "motivo": "Nel prototipo `.dg-src` è un solo <pre> che scorre di lato tutto insieme ed è lui stesso il fuoco. In Fub il sorgente sta nelle righe del recinto: CodeMirror farebbe scorrere ogni riga da sola, e ogni riga lunga sarebbe una zona che scorre senza un fuoco suo (axe: scrollable-region-focusable, rosso nella CI completa su diagramma-sorgente-01/02). Il sorgente va quindi a capo come ogni blocco di codice; «A capo» spento lo fa scorrere, con le righe fuori dal giro del Tab.",
+    "riferimento": "apps/client/src/editors/text/profiles/markdown/code-block.ts (`unwrapped`, `SCROLLING_LINE_ATTRIBUTES`); docs/product/editor-diagrams.md"
+  },
+  {
     "pezzo": "diagramma.errore",
     "proprieta": "margin",
     "motivo": "Nel prototipo la riga dell'errore è dentro il riquadro, sotto il sorgente; in Fub è nel widget del disegno sotto le righe del recinto, e sale di 10 px per attaccarsi all'ultima riga e chiudere il riquadro.",

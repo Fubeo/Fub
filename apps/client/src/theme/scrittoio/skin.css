@@ -26136,8 +26136,9 @@ h6.ui-heading {
 }
 /* Le righe del recinto sono il riquadro del sorgente (`.dg-ed`): il vassoio
    del documento, angoli da 10 in cima e in fondo. Il corpo è `.dg-src`: mono
-   da 12 su 1,7, 14 px dai lati, che scorre di lato invece di andare a capo
-   (`white-space` sta in `code-block.ts`, con «A capo» che lo cambia). */
+   da 12 su 1,7, 14 px dai lati. `.dg-src` scorre di lato; qui il sorgente va
+   a capo come ogni blocco di codice, e «A capo» lo fa scorrere
+   (`code-block.ts` dice perché). */
 .cm-editor .cm-content .cm-line.cm-fub-codeblock.cm-fub-diagram-src {
   padding-inline: 14px;
   background: var(--doc-fill-soft);
@@ -26175,8 +26176,7 @@ h6.ui-heading {
   font-size: var(--text-sm);
   line-height: normal;
 }
-/* Il sorgente di un diagramma di suo non va a capo: «A capo» si accende
-   quando lo si chiede, al contrario del blocco di codice. */
+/* «A capo» spento sta a voce bassa, acceso sul vassoio. */
 .cm-editor .cm-content .cm-fub-diagram-src .cm-fub-code-wrap[aria-pressed="false"]:not(:hover) {
   background: none;
   color: var(--doc-gutter-fg);

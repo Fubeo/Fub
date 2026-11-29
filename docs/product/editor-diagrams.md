@@ -59,9 +59,10 @@ sinistra, e il disegno sta accanto, nella destra, 14 px fra i due; sotto i 940
 px di foglio uno sta sopra l'altro. Le righe del recinto fanno da riquadro: la
 testata è una barra alta 32 px, nel carattere dell'interfaccia a voce bassa,
 con la lingua, **A capo**, **Copia** e **Fatto**; sotto, il sorgente in
-monospazio da 12 px, che non va a capo e scorre di lato. **A capo** lo manda a
-capo senza scrivere nel file (al contrario del blocco di codice, dove a capo è
-il punto di partenza). Sul foglio largo il blocco si allarga come
+monospazio da 12 px, che va a capo come ogni blocco di codice. **A capo**
+spento lo fa scorrere di lato, senza scrivere nel file; le righe che scorrono
+non sono fermate del Tab. Il prototipo lo fa scorrere tutto insieme, ma qui
+scorrerebbe ogni riga da sola. Sul foglio largo il blocco si allarga come
 le schede. Il disegno si rifà dopo 300 ms senza battute (mai a ogni tasto) ed
 entra in 200 ms; se la sua altezza cambia, i blocchi sotto scivolano al loro
 posto. **Fatto**, nella testata del recinto, o **Esc** chiudono il sorgente:
