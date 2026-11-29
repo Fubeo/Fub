@@ -168,6 +168,16 @@ impl TemplateCommands {
             .describing(Text::key(S_UNIQUE_PREFIX_DESC))
             .grouped(Text::key(S_GROUP))
             .program_writable(),
+            SettingSpec::new(
+                MARKS_KEY,
+                Text::key(S_MARKS),
+                SettingKind::Text {
+                    default: MARKS_DEFAULT.into(),
+                },
+            )
+            .describing(Text::key(S_MARKS_DESC))
+            .grouped(Text::key(S_GROUP))
+            .program_writable(),
         ]
     }
 }

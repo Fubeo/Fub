@@ -21,10 +21,11 @@
 
 use std::collections::{HashMap, HashSet};
 
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{
     ConflictPolicy, ImportOutcome, ImportProvider, ImportReport, ImportRequest, ImportSource,
-    TransferNote,
+    NoteLevel,
 };
 use fub_abi::PluginError;
 
@@ -32,6 +33,7 @@ use crate::common::{
     bad_args, content_hash_hex, entry_stem, is_cancelled, join_doc_path, sanitize_component,
     unserved, MAX_DOCS_PER_IMPORT, MAX_ENTRIES, MAX_SOURCE_BYTES, MAX_TOTAL_UNCOMPRESSED,
 };
+use crate::notes;
 use crate::zip;
 
 fn media_base(media: Option<&str>) -> Option<&str> {
@@ -161,10 +163,10 @@ impl ArchiveImport {
             layout.read(|name| texts.get(name).copied());
             if layout.renamed() > 0 {
                 report.log.push(
-                    TransferNote::info(format!(
-                        "Notion export: {} names without their Notion id, links follow them",
-                        layout.renamed()
-                    ))
+                    notes::info(
+                        notes::NOTION_RENAMED,
+                        vec![notes::count("count", layout.renamed())],
+                    )
                     .about(archive_name.to_string()),
                 );
             }
@@ -172,9 +174,10 @@ impl ArchiveImport {
         for (index, entry) in archive.entries.iter().enumerate() {
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                 report.log.push(
-                    TransferNote::warning(format!(
-                        "stopped after {MAX_DOCS_PER_IMPORT} notes; remaining entries skipped"
-                    ))
+                    notes::warning(
+                        notes::LIMIT_ENTRIES,
+                        vec![notes::count("limit", MAX_DOCS_PER_IMPORT)],
+                    )
                     .about(archive_name.to_string()),
                 );
                 break;
@@ -199,10 +202,10 @@ impl ArchiveImport {
                     entry: Some(entry_label(archive_name, &entry.name, entry_prefix)),
                 });
                 report.log.push(
-                    TransferNote::warning(format!(
-                        "entry `{}` escapes the archive root: skipped",
-                        entry.name
-                    ))
+                    notes::warning(
+                        notes::ARCHIVE_ENTRY_ESCAPES,
+                        vec![Arg::text("entry", entry.name.as_str())],
+                    )
                     .about(entry_label(
                         archive_name,
                         &entry.name,
@@ -233,13 +236,11 @@ impl ArchiveImport {
                         outcome: ImportOutcome::Failed(msg.clone()),
                         entry: Some(entry_label(archive_name, &entry.name, entry_prefix)),
                     });
-                    report
-                        .log
-                        .push(TransferNote::warning(msg).about(entry_label(
-                            archive_name,
-                            &entry.name,
-                            entry_prefix,
-                        )));
+                    report.log.push(notes::failed(&e).about(entry_label(
+                        archive_name,
+                        &entry.name,
+                        entry_prefix,
+                    )));
                     if abort {
                         return Err(bad_args(format!(
                             "`{archive_name}` aborted: archive exceeds safety budget"
@@ -287,7 +288,7 @@ impl ArchiveImport {
                     outcome: ImportOutcome::Failed(msg.clone()),
                     entry: Some(label.clone()),
                 });
-                report.log.push(TransferNote::warning(msg).about(label));
+                report.log.push(notes::failed(&e).about(label));
             }
         }
         Ok(())
@@ -342,7 +343,7 @@ impl ArchiveImport {
                     for note in converted.notes {
                         report
                             .log
-                            .push(TransferNote::warning(note.message).about(label));
+                            .push(notes::note(NoteLevel::Warning, note.text).about(label));
                     }
                     self.write_raw(
                         doc_name,
@@ -434,9 +435,9 @@ impl ArchiveImport {
                         seen,
                     )?;
                     for warning in note.warnings {
-                        report
-                            .log
-                            .push(TransferNote::warning(warning).about(note_label.clone()));
+                        report.log.push(
+                            notes::note(NoteLevel::Warning, warning).about(note_label.clone()),
+                        );
                     }
                 }
                 Ok(())
@@ -456,7 +457,7 @@ impl ArchiveImport {
                     for w in n.warnings {
                         report
                             .log
-                            .push(TransferNote::warning(w).about(label.to_string()));
+                            .push(notes::note(NoteLevel::Warning, w).about(label.to_string()));
                     }
                     for asset in n.assets {
                         let asset_label = format!("{label}:{}", asset.name);
@@ -545,11 +546,15 @@ impl ArchiveImport {
             let Some(database) = layout.database(name) else {
                 return Ok(());
             };
-            for text in database.info {
-                report.log.push(TransferNote::info(text).about(label));
+            for said in database.info {
+                report
+                    .log
+                    .push(notes::note(NoteLevel::Info, said).about(label));
             }
-            for text in database.warnings {
-                report.log.push(TransferNote::warning(text).about(label));
+            for said in database.warnings {
+                report
+                    .log
+                    .push(notes::note(NoteLevel::Warning, said).about(label));
             }
             let rows = database.notes.len();
             for (written, note) in database.notes.into_iter().enumerate() {
@@ -557,11 +562,13 @@ impl ArchiveImport {
                     // Il CSV è già entrato intero: le righe che restano fuori
                     // si dicono, non spariscono in silenzio.
                     report.log.push(
-                        TransferNote::warning(format!(
-                            "stopped after {MAX_DOCS_PER_IMPORT} notes; {} rows of this \
-                             database stay only in its CSV",
-                            rows - written
-                        ))
+                        notes::warning(
+                            notes::ARCHIVE_DATABASE_ROWS_LEFT_OUT,
+                            vec![
+                                notes::count("limit", MAX_DOCS_PER_IMPORT),
+                                notes::count("rows", rows - written),
+                            ],
+                        )
                         .about(label),
                     );
                     break;
@@ -585,7 +592,9 @@ impl ArchiveImport {
                 .map_err(|_| bad_args(format!("entry `{name}` is not UTF-8 text")))?;
             let converted = layout.page(name, text);
             for warning in converted.warnings {
-                report.log.push(TransferNote::warning(warning).about(label));
+                report
+                    .log
+                    .push(notes::note(NoteLevel::Warning, warning).about(label));
             }
             return self.write_raw(
                 doc_name(&target)?,
@@ -671,10 +680,10 @@ impl ArchiveImport {
             &mut report.log,
         )?;
         report.log.push(
-            TransferNote::info(format!(
-                "binary asset preserved byte-for-byte (sha256:{})",
-                content_hash_hex(bytes)
-            ))
+            notes::info(
+                notes::ASSET_KEPT,
+                vec![Arg::text("sha", content_hash_hex(bytes))],
+            )
             .about(label),
         );
         crate::common::write_asset(host, request, &doc, bytes, outcome, label, report)?;
@@ -724,9 +733,13 @@ impl ArchiveImport {
             (true, ConflictPolicy::Rename) => {
                 let free = host.free_name(&candidate);
                 report.log.push(
-                    TransferNote::warning(format!(
-                        "`{candidate}` exists already: imported as `{free}`"
-                    ))
+                    notes::warning(
+                        notes::NAME_TAKEN,
+                        vec![
+                            Arg::text("wanted", candidate.as_str()),
+                            Arg::text("free", free.as_str()),
+                        ],
+                    )
                     .about(label.to_string()),
                 );
                 (free, ImportOutcome::Created)
@@ -749,9 +762,13 @@ impl ArchiveImport {
         let mut seen = HashSet::new();
         for (name, payload) in entries {
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
-                report
-                    .log
-                    .push(TransferNote::warning("archive note limit reached").about(archive_name));
+                report.log.push(
+                    notes::warning(
+                        notes::LIMIT_ENTRIES,
+                        vec![notes::count("limit", MAX_DOCS_PER_IMPORT)],
+                    )
+                    .about(archive_name),
+                );
                 break;
             }
             let label = entry_label(archive_name, &name, None);

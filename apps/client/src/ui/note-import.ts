@@ -38,12 +38,13 @@
 import { asPluginError, errorText } from "../host/errors";
 import { api } from "../host/ipc";
 import { vaultFolders } from "../host/query";
-import type { CommandOutcome } from "../host/contract";
+import type { CommandOutcome, TransferNote } from "../host/contract";
 import { t } from "../i18n/strings";
 import { onEvent } from "../state/kernel";
 import { nameJob, queuedJob } from "../panels/activity";
 import { state } from "../state/store";
 import { identifier } from "./a11y";
+import { transferNoteLine } from "./transfer-notes";
 import { actions, openFrame } from "./dialogs";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { buildPart, partName, planParts, readDirectory, type ZipEntry } from "./zip-parts";
@@ -86,11 +87,9 @@ export interface ImportedDoc {
   entry: string | null;
 }
 
-export interface ImportNote {
-  level: "info" | "warning" | "error";
-  message: string;
-  entry: string | null;
-}
+/// Una riga del rapporto d'import: la stessa forma del contratto, con la
+/// frase come chiave in `text` (`transfer-notes.ts`).
+export type ImportNote = TransferNote;
 
 export interface ImportPlan {
   documents: ImportedDoc[];
@@ -488,7 +487,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       element("p", "note-import-tally", t("import.tally", count)),
       lines,
     ];
-    const warnings = [...result.losses, ...result.log.filter((note) => note.level !== "info").map((note) => (note.entry ? `${note.entry}: ${note.message}` : note.message))];
+    const warnings = [...result.losses, ...result.log.filter((note) => note.level !== "info").map(transferNoteLine)];
     if (warnings.length > 0) {
       const losses = element("ul", "note-import-losses");
       for (const line of warnings) losses.append(element("li", "note-import-loss", line));

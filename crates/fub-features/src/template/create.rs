@@ -42,6 +42,7 @@ pub(super) fn from_template(
     let ctx = context(host)?;
     let body = expand_full(&grezzo, &file_name(&id), &ctx, host)?;
     host.create_document(&id, &body)?;
+    let failed = strip_marks(host, &id);
     Ok(created(
         Text::message(
             D_FROM,
@@ -52,7 +53,15 @@ pub(super) fn from_template(
         ),
         Text::message(U_FROM, vec![Arg::text("doc", id.as_str())]),
         id,
-    ))
+    )
+    .partially(unmark_partial(failed)))
+}
+
+/// L'esito di [`strip_marks`] dentro quello della creazione: la nota c'è, e se
+/// un segno di modello non si è tolto lo si dice, una proprietà per volta.
+pub(super) fn unmark_partial(failed: Vec<Failure>) -> Option<Partial> {
+    let attempted = failed.len() + 1;
+    Partial::of(attempted, 1, failed)
 }
 
 /// Una nota nuova da un tipo di nota: in testa `tipo` col link al tipo e le
@@ -185,18 +194,25 @@ pub(super) fn daily(
         .with_effect(CommandEffect::Navigate { doc: id }));
     }
     let ctx = context_of(host, &date)?;
-    let body = match host.read_document(&DocId::new(with_extension(host, &template)?)) {
-        Ok(grezzo) => expand_full(&grezzo, &title, &ctx, host)?,
-        Err(PluginError::NotFound(_)) => String::new(),
-        Err(and) => return Err(and),
-    };
+    let (body, from_template) =
+        match host.read_document(&DocId::new(with_extension(host, &template)?)) {
+            Ok(grezzo) => (expand_full(&grezzo, &title, &ctx, host)?, true),
+            Err(PluginError::NotFound(_)) => (String::new(), false),
+            Err(and) => return Err(and),
+        };
     host.create_document(&id, &body)?;
+    let failed = if from_template {
+        strip_marks(host, &id)
+    } else {
+        Vec::new()
+    };
     link_daily_property(host, &id, &date);
     Ok(created(
         Text::message(D_DAILY, vec![Arg::text(DATE, &date)]),
         Text::message(U_DAILY, vec![Arg::text(DATE, &date)]),
         id,
-    ))
+    )
+    .partially(unmark_partial(failed)))
 }
 
 /// Collega la proprietà `date` alla nota giornaliera corrispondente (P05.1):

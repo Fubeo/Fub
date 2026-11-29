@@ -134,3 +134,19 @@ describe("il LaTeX scritto a mano nella formula che si tocca", () => {
     expect(formula.left).toEqual(["close"]);
   });
 });
+
+describe("la barra della divisione (UX-719)", () => {
+  it("«c = a / b» con gli spazi resta una barra, nella formula in riga e nel blocco", async () => {
+    for (const display of [false, true]) {
+      const formula = await open(display);
+      await formula.type("c = a / b");
+      expect(formula.tex(), display ? "blocco" : "in riga").toBe("c=a/b");
+    }
+  });
+
+  it("«a/b» compatto resta la scrittura veloce della frazione", async () => {
+    const formula = await open(false);
+    await formula.type("a/b");
+    expect(formula.tex()).toBe("\\frac{a}{b}");
+  });
+});

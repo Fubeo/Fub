@@ -362,10 +362,21 @@ export interface ExportArtifact {
   content: ExportContent;
 }
 
+/// Un argomento della frase di una riga del rapporto: `fub_abi::text::Arg`.
+export interface TransferNoteArg {
+  name: string;
+  value: { kind: "text" | "int" | "float" | "timestamp"; value: string | number };
+}
+
 export interface TransferNote {
   level: "info" | "warning" | "error";
+  /// La frase in inglese: il ripiego per chi non conosce `text`.
   message: string;
   entry: string | null;
+  /// La frase come chiave con i suoi argomenti: la finestra la compone nella
+  /// lingua di chi guarda (`ui/transfer-notes.ts`). Manca nei rapporti di
+  /// chi non la scrive.
+  text?: { key: string; args?: TransferNoteArg[] };
 }
 
 export interface ExportReport {

@@ -12,11 +12,88 @@
 //! only through an explicit user download (clipper `images.js`) or the
 //! `download_assets` import option via `HostNetwork`, never implicitly.
 
+use fub_abi::text::{Arg, Message};
 use fub_abi::traits::HostApi;
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_abi::PluginError;
 
 use crate::common::{bad_args, content_hash_hex, is_cancelled, resolve_destination, write_doc};
+use crate::notes;
+
+/// Il tetto di immagini di un import è pieno: le altre restano come indirizzi.
+const ASSET_LIMIT: &str = "transfer.html.asset_limit";
+/// Un elemento scartato insieme al suo contenuto: `{tag}` è il nome del tag.
+const ELEMENT_DROPPED: &str = "transfer.html.element_dropped";
+/// Un attributo con un gestore di evento (come `onclick`), scartato.
+const EVENT_HANDLER_DROPPED: &str = "transfer.html.event_handler_dropped";
+/// Un link `javascript:`, scartato.
+const JAVASCRIPT_URL_DROPPED: &str = "transfer.html.javascript_url_dropped";
+/// Un link che non è http, tenuto come testo senza destinazione.
+const LINK_KEPT_AS_TEXT: &str = "transfer.html.link_kept_as_text";
+/// Un'immagine che non è http, tenuta come testo alternativo.
+const IMAGE_KEPT_AS_ALT: &str = "transfer.html.image_kept_as_alt";
+/// Un elenco annidato oltre il tetto di livelli: `{limit}` è il tetto.
+const LIST_TOO_DEEP: &str = "transfer.html.list_too_deep";
+/// La conversione è partita dalla sola selezione.
+const SELECTION_ONLY: &str = "transfer.html.selection_only";
+/// Il corpo è stato troncato per stare nel tetto di cattura.
+const BODY_TRUNCATED: &str = "transfer.html.body_truncated";
+/// Le immagini remote restano come indirizzi: `{count}` è il loro numero.
+const REMOTE_IMAGES: &str = "transfer.html.remote_images";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[notes::Phrase] = &[
+    (
+        ASSET_LIMIT,
+        "Raggiunto il tetto di immagini: le altre restano come indirizzi",
+        "asset limit reached, extra images kept as URLs",
+    ),
+    (
+        ELEMENT_DROPPED,
+        "Contenuto di <{tag}> scartato",
+        "dropped <{tag}> content",
+    ),
+    (
+        EVENT_HANDLER_DROPPED,
+        "Attributo con un gestore di evento scartato",
+        "dropped event handler attribute",
+    ),
+    (
+        JAVASCRIPT_URL_DROPPED,
+        "Indirizzo javascript: scartato",
+        "dropped javascript: URL",
+    ),
+    (
+        LINK_KEPT_AS_TEXT,
+        "Link non http tenuto come testo",
+        "kept non-http link as text",
+    ),
+    (
+        IMAGE_KEPT_AS_ALT,
+        "Immagine non http tenuta come testo alternativo (data: e blob: non vengono mai caricati)",
+        "non-http image kept as alt text (data:/blob: never fetched)",
+    ),
+    (
+        LIST_TOO_DEEP,
+        "Elenco annidato oltre {limit} livelli: resta a quel livello",
+        "list nesting deeper than {limit} levels kept at that level",
+    ),
+    (
+        SELECTION_ONLY,
+        "Convertito solo dalla selezione",
+        "converted from selection only",
+    ),
+    (
+        BODY_TRUNCATED,
+        "Corpo troncato per stare nel limite di cattura di 1 MiB",
+        "body truncated to fit the 1 MiB capture limit",
+    ),
+    (
+        REMOTE_IMAGES,
+        "Immagini remote tenute come indirizzi, non scaricate: {count}",
+        "{count} remote image(s) kept as URLs, not downloaded",
+    ),
+];
 
 /// Largest HTML input accepted (matches the clipper).
 pub const MAX_INPUT: usize = 2 * 1024 * 1024;
@@ -37,11 +114,29 @@ pub struct ClipAsset {
     pub suggested_name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Una riga del rapporto di conversione: `text` porta la frase come chiave con
+/// i suoi argomenti, `message` la stessa frase in inglese, il ripiego per chi
+/// non conosce la chiave.
+#[derive(Debug, Clone, PartialEq)]
 pub struct ClipNote {
     pub level: &'static str,
     pub message: String,
     pub entry: String,
+    pub text: Message,
+}
+
+impl ClipNote {
+    /// Una riga con la sua frase: `key` e `args` in `text`, la resa inglese in
+    /// `message`.
+    fn said(level: &'static str, entry: impl Into<String>, key: &str, args: Vec<Arg>) -> ClipNote {
+        let text = notes::message(key, args);
+        ClipNote {
+            level,
+            message: notes::english(&text),
+            entry: entry.into(),
+            text,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -412,11 +507,7 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
     };
     let push_asset = |url: &str, assets: &mut Vec<ClipAsset>, notes: &mut Vec<ClipNote>| {
         if assets.len() >= MAX_ASSETS {
-            notes.push(ClipNote {
-                level: "warn",
-                message: "asset limit reached, extra images kept as URLs".to_string(),
-                entry: "img".to_string(),
-            });
+            notes.push(ClipNote::said("warn", "img", ASSET_LIMIT, Vec::new()));
             return;
         }
         assets.push(ClipAsset {
@@ -461,11 +552,12 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
         ) {
             if !closing {
                 skip_depth += 1;
-                notes.push(ClipNote {
-                    level: "info",
-                    message: format!("dropped <{name}> content"),
-                    entry: name.clone(),
-                });
+                notes.push(ClipNote::said(
+                    "info",
+                    name.clone(),
+                    ELEMENT_DROPPED,
+                    vec![Arg::text("tag", name.as_str())],
+                ));
             } else if skip_depth > 0 {
                 skip_depth = skip_depth.saturating_sub(1);
             }
@@ -478,11 +570,12 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
             .iter()
             .any(|(k, _)| k == "onclick" || k == "onload" || k == "onerror")
         {
-            notes.push(ClipNote {
-                level: "info",
-                message: "dropped event handler attribute".to_string(),
-                entry: name.clone(),
-            });
+            notes.push(ClipNote::said(
+                "info",
+                name.clone(),
+                EVENT_HANDLER_DROPPED,
+                Vec::new(),
+            ));
         }
         let href = browser_href(
             attr(&attrs, "href")
@@ -490,11 +583,12 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 .unwrap_or(""),
         );
         if href.to_ascii_lowercase().starts_with("javascript:") {
-            notes.push(ClipNote {
-                level: "warn",
-                message: "dropped javascript: URL".to_string(),
-                entry: name.clone(),
-            });
+            notes.push(ClipNote::said(
+                "warn",
+                name.clone(),
+                JAVASCRIPT_URL_DROPPED,
+                Vec::new(),
+            ));
             if name == "a" {
                 if !closing {
                     link_stack.push(None);
@@ -578,11 +672,12 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                                     out[at].clear();
                                 }
                                 if !dest.is_empty() {
-                                    notes.push(ClipNote {
-                                        level: "info",
-                                        message: "kept non-http link as text".to_string(),
-                                        entry: "a".to_string(),
-                                    });
+                                    notes.push(ClipNote::said(
+                                        "info",
+                                        "a",
+                                        LINK_KEPT_AS_TEXT,
+                                        Vec::new(),
+                                    ));
                                 }
                             }
                         }
@@ -600,12 +695,7 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                         md_url(src)
                     ));
                 } else if !src.is_empty() {
-                    notes.push(ClipNote {
-                        level: "info",
-                        message: "non-http image kept as alt text (data:/blob: never fetched)"
-                            .to_string(),
-                        entry: "img".to_string(),
-                    });
+                    notes.push(ClipNote::said("info", "img", IMAGE_KEPT_AS_ALT, Vec::new()));
                     out.push(esc_text(alt));
                 }
             }
@@ -634,13 +724,12 @@ pub fn html_to_markdown(html: &str, opts: &ClipOptions) -> (String, Vec<ClipAsse
                 let depth = list_stack.len().saturating_sub(1);
                 if depth > MAX_LIST_INDENT && !flattened {
                     flattened = true;
-                    notes.push(ClipNote {
-                        level: "warn",
-                        message: format!(
-                            "list nesting deeper than {MAX_LIST_INDENT} levels kept at that level"
-                        ),
-                        entry: "li".to_string(),
-                    });
+                    notes.push(ClipNote::said(
+                        "warn",
+                        "li",
+                        LIST_TOO_DEEP,
+                        vec![notes::count("limit", MAX_LIST_INDENT)],
+                    ));
                 }
                 let indent = "  ".repeat(depth.min(MAX_LIST_INDENT));
                 let marker = match list_stack.last_mut() {
@@ -710,11 +799,12 @@ pub fn clip_html(html: &str, opts: &ClipOptions) -> Result<ClipResult, PluginErr
     let (body, mut assets, mut notes) = html_to_markdown(html, opts);
     let _ = &mut assets;
     if opts.selection_only {
-        notes.push(ClipNote {
-            level: "info",
-            message: "converted from selection only".to_string(),
-            entry: "selection".to_string(),
-        });
+        notes.push(ClipNote::said(
+            "info",
+            "selection",
+            SELECTION_ONLY,
+            Vec::new(),
+        ));
     }
     let title = opts
         .title
@@ -749,11 +839,7 @@ pub fn clip_html(html: &str, opts: &ClipOptions) -> Result<ClipResult, PluginErr
         }
         cut.truncate(room.saturating_sub(64));
         tail = format!("{cut}\n\n…[truncated to fit the 1 MiB capture limit]");
-        notes.push(ClipNote {
-            level: "warn",
-            message: "body truncated to fit the 1 MiB capture limit".to_string(),
-            entry: "clip".to_string(),
-        });
+        notes.push(ClipNote::said("warn", "clip", BODY_TRUNCATED, Vec::new()));
     }
     Ok(ClipResult {
         markdown: format!("{head}{tail}"),
@@ -822,18 +908,20 @@ impl ImportProvider for HtmlImport {
         let opts = ClipOptions::default();
         let clipped = clip_html(&html, &opts)?;
         for n in &clipped.notes {
-            let note = match n.level {
-                "warn" => TransferNote::warning(n.message.clone()),
-                _ => TransferNote::info(n.message.clone()),
+            let level = match n.level {
+                "warn" => NoteLevel::Warning,
+                _ => NoteLevel::Info,
             };
-            report.log.push(note.about(n.entry.clone()));
+            report
+                .log
+                .push(notes::note(level, n.text.clone()).about(n.entry.clone()));
         }
         if !clipped.assets.is_empty() {
             report.log.push(
-                TransferNote::info(format!(
-                    "{} remote image(s) kept as URLs, not downloaded",
-                    clipped.assets.len()
-                ))
+                notes::info(
+                    REMOTE_IMAGES,
+                    vec![notes::count("count", clipped.assets.len())],
+                )
                 .about(source.name.clone()),
             );
         }
@@ -865,7 +953,7 @@ impl ImportProvider for HtmlImport {
             }
             report
                 .log
-                .push(TransferNote::warning(e.to_string()).about(source.name.clone()));
+                .push(notes::failed(&e).about(source.name.clone()));
         }
         Ok(report)
     }

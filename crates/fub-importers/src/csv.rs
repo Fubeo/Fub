@@ -20,10 +20,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fub_abi::rules::path::resolution_key;
+use fub_abi::text::Arg;
 use fub_abi::traits::{HostApi, ReadApi};
 use fub_abi::transfer::{
     ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget, ImportProvider,
-    ImportReport, ImportRequest, ImportSource, TransferNote,
+    ImportReport, ImportRequest, ImportSource,
 };
 use fub_abi::PluginError;
 
@@ -31,6 +32,99 @@ use crate::common::{
     bad_args, content_hash_hex, is_cancelled, is_ident, resolve_destination, title_file_stem,
     write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
 };
+use crate::notes;
+
+/// Riassunto di un import con separatore forzato a tabulazione, convertibile in Base.
+const SUMMARY_FORCED_TAB_CONVERTIBLE: &str = "transfer.csv.summary_forced_tab_convertible";
+/// Riassunto di un import con separatore forzato a tabulazione, non convertibile in Base.
+const SUMMARY_FORCED_TAB_NOT_CONVERTIBLE: &str = "transfer.csv.summary_forced_tab_not_convertible";
+/// Riassunto di un import con separatore forzato a carattere (`{delimiter}`), convertibile in Base.
+const SUMMARY_FORCED_CHAR_CONVERTIBLE: &str = "transfer.csv.summary_forced_char_convertible";
+/// Riassunto di un import con separatore forzato a carattere (`{delimiter}`), non convertibile in Base.
+const SUMMARY_FORCED_CHAR_NOT_CONVERTIBLE: &str =
+    "transfer.csv.summary_forced_char_not_convertible";
+/// Riassunto di un import con separatore rilevato a tabulazione, convertibile in Base.
+const SUMMARY_SNIFFED_TAB_CONVERTIBLE: &str = "transfer.csv.summary_sniffed_tab_convertible";
+/// Riassunto di un import con separatore rilevato a tabulazione, non convertibile in Base.
+const SUMMARY_SNIFFED_TAB_NOT_CONVERTIBLE: &str =
+    "transfer.csv.summary_sniffed_tab_not_convertible";
+/// Riassunto di un import con separatore rilevato a carattere (`{delimiter}`), convertibile in Base.
+const SUMMARY_SNIFFED_CHAR_CONVERTIBLE: &str = "transfer.csv.summary_sniffed_char_convertible";
+/// Riassunto di un import con separatore rilevato a carattere (`{delimiter}`), non convertibile in Base.
+const SUMMARY_SNIFFED_CHAR_NOT_CONVERTIBLE: &str =
+    "transfer.csv.summary_sniffed_char_not_convertible";
+/// Una proprietà che non diventa una cella scalare e resta nella colonna `source_json`.
+const KEY_DROPPED_KEPT: &str = "transfer.csv.key_dropped_kept";
+/// Una proprietà che non diventa una cella scalare e si omette (`with_meta=false`).
+const KEY_DROPPED_OMITTED: &str = "transfer.csv.key_dropped_omitted";
+/// L'opzione `with_meta=false` toglie la colonna reversibile `source_json`.
+const WITH_META_OFF: &str = "transfer.csv.with_meta_off";
+/// Una cella che sembra una formula di foglio di calcolo: le si mette un apostrofo davanti.
+const FORMULA_CELL: &str = "transfer.csv.formula_cell";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
+    (
+        SUMMARY_FORCED_TAB_CONVERTIBLE,
+        "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: sì",
+        "{rows} rows, delimiter `tab` (forced), convertible_to_base: true",
+    ),
+    (
+        SUMMARY_FORCED_TAB_NOT_CONVERTIBLE,
+        "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: no",
+        "{rows} rows, delimiter `tab` (forced), convertible_to_base: false",
+    ),
+    (
+        SUMMARY_FORCED_CHAR_CONVERTIBLE,
+        "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: sì",
+        "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: true",
+    ),
+    (
+        SUMMARY_FORCED_CHAR_NOT_CONVERTIBLE,
+        "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: no",
+        "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: false",
+    ),
+    (
+        SUMMARY_SNIFFED_TAB_CONVERTIBLE,
+        "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: sì",
+        "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: true",
+    ),
+    (
+        SUMMARY_SNIFFED_TAB_NOT_CONVERTIBLE,
+        "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: no",
+        "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: false",
+    ),
+    (
+        SUMMARY_SNIFFED_CHAR_CONVERTIBLE,
+        "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: sì",
+        "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: true",
+    ),
+    (
+        SUMMARY_SNIFFED_CHAR_NOT_CONVERTIBLE,
+        "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: no",
+        "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: false",
+    ),
+    (
+        KEY_DROPPED_KEPT,
+        "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: resta nella colonna source_json",
+        "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); preserved in source_json column",
+    ),
+    (
+        KEY_DROPPED_OMITTED,
+        "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: è omessa",
+        "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); omitted",
+    ),
+    (
+        WITH_META_OFF,
+        "«with_meta=false» omette la colonna reversibile «source_json»: si esportano solo il corpo e le proprietà scalari",
+        "with_meta=false omits the reversible source_json column; only body and scalar properties are exported",
+    ),
+    (
+        FORMULA_CELL,
+        "Cella con una formula di foglio di calcolo, preceduta da un apostrofo: il Markdown esatto resta recuperabile da source_json, quando la colonna è attiva",
+        "spreadsheet-formula cell prefixed with apostrophe; exact Markdown remains recoverable from source_json when enabled",
+    ),
+];
 
 pub const IMPORT_CSV_NOTE: &str = "csv import";
 pub const TARGET_CSV_FILES: &str = "importers.csv";
@@ -348,9 +442,10 @@ impl ImportProvider for CsvImport {
         for (idx, row) in table.rows.iter().enumerate() {
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                 report.log.push(
-                    TransferNote::warning(format!(
-                        "stopped after {MAX_DOCS_PER_IMPORT} notes; remaining rows skipped"
-                    ))
+                    notes::warning(
+                        notes::LIMIT_ROWS,
+                        vec![notes::count("limit", MAX_DOCS_PER_IMPORT)],
+                    )
                     .about(source.name.clone()),
                 );
                 break;
@@ -383,29 +478,32 @@ impl ImportProvider for CsvImport {
                     return Err(e);
                 }
                 clean = false;
-                report
-                    .log
-                    .push(TransferNote::warning(e.to_string()).about(entry.clone()));
+                report.log.push(notes::failed(&e).about(entry.clone()));
             }
         }
         let convertible =
             clean && !table.headers.is_empty() && table.headers.iter().all(|h| is_ident(h.trim()));
-        report.log.push(
-            TransferNote::info(format!(
-                "{} rows, delimiter `{}`{}, convertible_to_base: {convertible}",
-                table.rows.len(),
-                match table.delimiter {
-                    b'\t' => "tab".to_string(),
-                    d => (d as char).to_string(),
-                },
-                if forced.is_some() {
-                    " (forced)"
-                } else {
-                    " (sniffed)"
-                }
-            ))
-            .about(source.name.clone()),
-        );
+        let tab = table.delimiter == b'\t';
+        let key = match (forced.is_some(), tab, convertible) {
+            (true, true, true) => SUMMARY_FORCED_TAB_CONVERTIBLE,
+            (true, true, false) => SUMMARY_FORCED_TAB_NOT_CONVERTIBLE,
+            (true, false, true) => SUMMARY_FORCED_CHAR_CONVERTIBLE,
+            (true, false, false) => SUMMARY_FORCED_CHAR_NOT_CONVERTIBLE,
+            (false, true, true) => SUMMARY_SNIFFED_TAB_CONVERTIBLE,
+            (false, true, false) => SUMMARY_SNIFFED_TAB_NOT_CONVERTIBLE,
+            (false, false, true) => SUMMARY_SNIFFED_CHAR_CONVERTIBLE,
+            (false, false, false) => SUMMARY_SNIFFED_CHAR_NOT_CONVERTIBLE,
+        };
+        let mut args = vec![notes::count("rows", table.rows.len())];
+        if !tab {
+            args.push(Arg::text(
+                "delimiter",
+                (table.delimiter as char).to_string(),
+            ));
+        }
+        report
+            .log
+            .push(notes::info(key, args).about(source.name.clone()));
         let _ = IMPORT_CSV_NOTE;
         Ok(report)
     }
@@ -452,9 +550,7 @@ impl ExportProvider for CsvExport {
             let source = match host.read_document(doc) {
                 Ok(s) => s,
                 Err(e) => {
-                    report
-                        .log
-                        .push(TransferNote::warning(e.to_string()).about(doc.to_string()));
+                    report.log.push(notes::failed(&e).about(doc.to_string()));
                     continue;
                 }
             };
@@ -483,20 +579,21 @@ impl ExportProvider for CsvExport {
         if with_meta {
             header.push("source_json".to_string());
         } else {
-            report.log.push(TransferNote::warning(
-                "with_meta=false omits the reversible source_json column; only body and scalar properties are exported"
-            ).about("csv.rows"));
+            report
+                .log
+                .push(notes::warning(WITH_META_OFF, Vec::new()).about("csv.rows"));
         }
+        let dropped_key = if with_meta {
+            KEY_DROPPED_KEPT
+        } else {
+            KEY_DROPPED_OMITTED
+        };
         for (k, n) in &dropped {
             report.log.push(
-                TransferNote::warning(format!(
-                    "key `{k}` cannot be represented as a scalar CSV cell in {n} note(s){}",
-                    if with_meta {
-                        "; preserved in source_json column"
-                    } else {
-                        "; omitted"
-                    }
-                ))
+                notes::warning(
+                    dropped_key,
+                    vec![Arg::text("property", k.as_str()), notes::count("count", *n)],
+                )
                 .about("csv.rows".to_string()),
             );
         }
@@ -507,9 +604,7 @@ impl ExportProvider for CsvExport {
             let source = match host.read_document(doc) {
                 Ok(s) => s,
                 Err(e) => {
-                    report
-                        .log
-                        .push(TransferNote::warning(e.to_string()).about(doc.to_string()));
+                    report.log.push(notes::failed(&e).about(doc.to_string()));
                     continue;
                 }
             };
@@ -535,9 +630,9 @@ impl ExportProvider for CsvExport {
                 .iter()
                 .any(|cell| cell.trim_start().starts_with(['=', '+', '-', '@']))
             {
-                report.log.push(TransferNote::warning(
-                    "spreadsheet-formula cell prefixed with apostrophe; exact Markdown remains recoverable from source_json when enabled"
-                ).about(doc.to_string()));
+                report
+                    .log
+                    .push(notes::warning(FORMULA_CELL, Vec::new()).about(doc.to_string()));
             }
             let line = csv_line(&rec);
             for chunk in line.as_bytes().chunks(64 * 1024) {

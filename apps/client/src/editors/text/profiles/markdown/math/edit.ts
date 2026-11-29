@@ -803,6 +803,12 @@ export interface QuickOptions {
   /// `3,14` con la virgola decimale all'italiana (`3{,}14`): solo in italiano;
   /// in inglese la virgola separa.
   readonly decimalComma: boolean;
+  /// Il tasto prima di `typed` era uno spazio. Nella formula che si tocca lo
+  /// spazio non si scrive (esce dal pezzo), e senza questo `a / b` si
+  /// leggerebbe `a/b`: chi mette gli spazi attorno alla barra scrive una
+  /// divisione, e la barra resta com'è (UX-719). Nel campo del LaTeX lo
+  /// spazio c'è già nel testo, e vale la stessa regola.
+  readonly spaced?: boolean;
 }
 
 /// Il cursore sta dentro un testo (`\text{…` ancora aperto): lì si scrive
@@ -847,7 +853,9 @@ export function quickWrite(state: MathState, typed: string, options: QuickOption
   }
   if (options.help !== "piene") return null;
   for (const [keys, to] of PAIRS) if (before.endsWith(keys)) return swap(keys.length, to);
-  if (typed === "/") {
+  // La frazione nasce solo dalla forma compatta, `a/`: `a / b`, con gli
+  // spazi, resta una barra.
+  if (typed === "/" && !options.spaced && !/\s$/.test(before.slice(0, -typed.length))) {
     const match = NUMERATOR.exec(before);
     if (match) {
       const numerator = match[1]!.replace(/^\((.*)\)$/, "$1").trimEnd();

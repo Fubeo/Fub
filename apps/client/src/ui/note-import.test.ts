@@ -155,6 +155,40 @@ describe("la finestra «Importa note»", () => {
     expect(undo.hidden).toBe(true);
   });
 
+  it("un avviso dell'importatore arriva come chiave con i suoi argomenti e si legge in italiano", async () => {
+    openNoteImport({}, host(), { file: new File(["x"], "Diario.md") });
+    const form = document.querySelector<HTMLFormElement>(".note-import-form")!;
+    fake.invokeCommand.mockResolvedValueOnce(queued("1"));
+    form.requestSubmit();
+    await settle();
+    // Il rapporto com'è oggi in Rust: la frase come chiave, l'inglese come ripiego.
+    const warning = {
+      level: "warning",
+      message: "stopped after 10000 notes; 2 rows of this database stay only in its CSV",
+      entry: "Diario.zip:Spese.csv",
+      text: {
+        key: "transfer.archive.database_rows_left_out",
+        args: [
+          { name: "limit", value: { kind: "int", value: 10000 } },
+          { name: "rows", value: { kind: "int", value: 2 } },
+        ],
+      },
+    };
+    // Una chiave che il catalogo non conosce mostra il ripiego, non la chiave.
+    const unknown = { level: "warning", message: "a third-party note", entry: null, text: { key: "terzi.nota" } };
+    done("1", { Ok: { preview: { mode: "preview", documents: [], log: [warning, unknown] }, losses: [] } });
+    await settle();
+    const losses = [...document.querySelectorAll(".note-import-loss")].map((item) => item.textContent);
+    expect(losses).toEqual([
+      "Diario.zip:Spese.csv: L'importazione si è fermata a 10000 note: 2 righe di questo database restano soltanto nel suo CSV",
+      "a third-party note",
+    ]);
+    // Chiude la finestra: la sorgente depositata non resta al test dopo.
+    fake.invokeCommand.mockResolvedValue({ notify: null, effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
+    form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!.click();
+    await settle();
+  });
+
   it("chiudere dopo l'anteprima toglie la sorgente depositata", async () => {
     openNoteImport({}, host(), { file: new File(["x"], "x.md") });
     const form = document.querySelector<HTMLFormElement>(".note-import-form")!;

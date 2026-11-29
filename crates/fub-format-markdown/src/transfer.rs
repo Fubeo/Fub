@@ -16,12 +16,14 @@ use std::collections::BTreeMap;
 
 use fub_abi::edit::WriteBase;
 use fub_abi::format::ParseContext;
+use fub_abi::locale::Locale;
 use fub_abi::model::{DocId, LinkTarget};
+use fub_abi::text::{Arg, Message, StringCatalog, Strings, Text};
 use fub_abi::traits::{EntryKind, IndexQuery, IndexResult, ReadApi};
 use fub_abi::transfer::{
     ArtifactSink, ConflictPolicy, ExportProvider, ExportReport, ExportRequest, ExportTarget,
     ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportRequest, ImportSource,
-    ImportedDocument, TransferNote,
+    ImportedDocument, NoteLevel, TransferNote,
 };
 use fub_abi::{HostApi, PluginError};
 
@@ -33,6 +35,66 @@ const MEDIA_TYPES: &[&str] = &["text/markdown", "text/x-markdown", "text/plain"]
 /// dentro il vault l'estensione canonica è una sola (la prima del
 /// [`FormatDescriptor`](fub_abi::format::FormatDescriptor)).
 const CANONICAL_EXT: &str = "md";
+
+// ---------------------------------------------------------------------------
+// Le frasi del rapporto
+// ---------------------------------------------------------------------------
+
+/// Il riassunto di ciò che entra: `{links}` link, `{tags}` tag, `{headings}`
+/// titoli.
+const NOTE_SUMMARY: &str = "markdown.import.summary";
+/// Il nome voluto c'era già: `{wanted}` entra come `{free}`.
+const NOTE_NAME_TAKEN: &str = "markdown.import.name_taken";
+
+/// Le frasi del rapporto d'import (chiave, italiano, inglese). La riga porta
+/// la chiave con i suoi argomenti (`TransferNote::text`) e l'inglese come
+/// ripiego (`message`); la finestra d'import le compone con il catalogo
+/// generato in `apps/client/src/ui/transfer-notes.generated.json`, che somma
+/// queste a quelle di `fub-importers` (`fub_importers::notes`).
+pub const IMPORT_PHRASES: &[(&str, &str, &str)] = &[
+    (
+        NOTE_SUMMARY,
+        "{links} collegamenti, {tags} tag, {headings} titoli",
+        "{links} link, {tags} tag, {headings} heading",
+    ),
+    (
+        NOTE_NAME_TAKEN,
+        "«{wanted}» c'era già: entra come «{free}»",
+        "`{wanted}` exists already: imported as `{free}`",
+    ),
+];
+
+/// La riga del rapporto per una frase: la chiave in `text`, l'inglese in
+/// `message`.
+fn keyed_note(level: NoteLevel, key: &str, args: Vec<Arg>) -> TransferNote {
+    let english: Vec<StringCatalog> = vec![IMPORT_PHRASES
+        .iter()
+        .fold(StringCatalog::new("en"), |catalog, (k, _, en)| {
+            catalog.with(*k, *en)
+        })];
+    let locale = Locale {
+        language: "en".to_string(),
+        ..Locale::default()
+    };
+    let said = Message {
+        key: key.to_string(),
+        args,
+    };
+    let fallback = Strings::new(&english, "en", &locale).render(&Text::Message(said.clone()));
+    let note = match level {
+        NoteLevel::Warning => TransferNote::warning(fallback),
+        NoteLevel::Info | NoteLevel::Error => TransferNote {
+            level,
+            ..TransferNote::info(fallback)
+        },
+    };
+    note.said(said)
+}
+
+/// Un numero come argomento.
+fn count(name: &str, value: usize) -> Arg {
+    Arg::int(name, i64::try_from(value).unwrap_or(i64::MAX))
+}
 
 // ---------------------------------------------------------------------------
 // Import
@@ -93,12 +155,15 @@ impl ImportProvider for MarkdownImport {
         let model = crate::parse::parse_markdown(&text, &ParseContext::obsidian(wanted.as_str()))
             .map_err(|and| PluginError::BadArgs(and.to_string().into()))?;
         report.log.push(
-            TransferNote::info(format!(
-                "{} link, {} tag, {} heading",
-                model.links.len(),
-                model.tags.len(),
-                model.outline.len()
-            ))
+            keyed_note(
+                NoteLevel::Info,
+                NOTE_SUMMARY,
+                vec![
+                    count("links", model.links.len()),
+                    count("tags", model.tags.len()),
+                    count("headings", model.outline.len()),
+                ],
+            )
             .about(source.name.clone()),
         );
 
@@ -113,8 +178,15 @@ impl ImportProvider for MarkdownImport {
                 // significherebbe farla diversa dal cestino e da «crea nota».
                 let free = host.free_name(&wanted);
                 report.log.push(
-                    TransferNote::warning(format!("`{wanted}` esisteva già: entra come `{free}`"))
-                        .about(source.name.clone()),
+                    keyed_note(
+                        NoteLevel::Warning,
+                        NOTE_NAME_TAKEN,
+                        vec![
+                            Arg::text("wanted", wanted.as_str()),
+                            Arg::text("free", free.as_str()),
+                        ],
+                    )
+                    .about(source.name.clone()),
                 );
                 (free, ImportOutcome::Created)
             }

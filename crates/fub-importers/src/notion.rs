@@ -19,12 +19,14 @@
 use std::collections::HashMap;
 
 use fub_abi::model::DocId;
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::TransferNote;
 use fub_abi::PluginError;
 use serde_json::Value;
 
 use crate::common::sanitize_component;
+use crate::notes;
 
 /// La chiave sotto cui il connettore appende i figli scaricati di un blocco.
 pub const CHILDREN: &str = "source_children";
@@ -325,14 +327,14 @@ enum Run {
 }
 
 impl Render<'_> {
-    fn note(&mut self, text: String) {
+    fn note(&mut self, key: &str, args: Vec<Arg>) {
         self.log
-            .push(TransferNote::info(text).about(self.entry.clone()));
+            .push(notes::info(key, args).about(self.entry.clone()));
     }
 
-    fn warn(&mut self, text: String) {
+    fn warn(&mut self, key: &str, args: Vec<Arg>) {
         self.log
-            .push(TransferNote::warning(text).about(self.entry.clone()));
+            .push(notes::warning(key, args).about(self.entry.clone()));
     }
 
     /// Una sequenza di blocchi fratelli: le voci della stessa lista stanno
@@ -440,7 +442,7 @@ impl Render<'_> {
             "divider" => "---".to_string(),
             "table_of_contents" => "```toc\n```".to_string(),
             "breadcrumb" => {
-                self.note("block `breadcrumb` dropped: Fub shows the path in the header".into());
+                self.note(notes::NOTION_BREADCRUMB_DROPPED, Vec::new());
                 return Ok(None);
             }
             "bookmark" | "embed" | "link_preview" => {
@@ -483,9 +485,10 @@ impl Render<'_> {
                     .and_then(Value::as_str)
                     .unwrap_or("Database");
                 let url = format!("https://www.notion.so/{}", plain_id(id));
-                self.warn(format!(
-                    "database `{title}` not imported with the page: import it on its own ({url})"
-                ));
+                self.warn(
+                    notes::NOTION_DATABASE_SKIPPED,
+                    vec![Arg::text("title", title), Arg::text("url", url.as_str())],
+                );
                 let line = if self.conventions.italian() {
                     format!(
                         "Il database «{}» di Notion non è stato importato: {url}",
@@ -502,7 +505,7 @@ impl Render<'_> {
             "table" => self.table(block)?,
             other => {
                 let text = guard_lines(&rich(self));
-                self.note(format!("block type `{other}` has no mapping: text kept"));
+                self.note(notes::NOTION_BLOCK_UNMAPPED, vec![Arg::text("kind", other)]);
                 let children = self.children(block)?;
                 let text = join_blocks(&[text, children]);
                 if text.is_empty() {
@@ -595,7 +598,7 @@ impl Render<'_> {
             .and_then(Value::as_bool)
             .unwrap_or(false);
         if !has_header {
-            self.note("table without a header row: the first row became the header".into());
+            self.note(notes::NOTION_TABLE_WITHOUT_HEADER, Vec::new());
         }
         let row = |cells: &[String]| {
             let mut cells = cells.to_vec();
@@ -783,7 +786,7 @@ impl Render<'_> {
             }
             other => {
                 if !other.is_empty() {
-                    self.note(format!("mention `{other}` kept as its text"));
+                    self.note(notes::NOTION_MENTION_KEPT, vec![Arg::text("kind", other)]);
                 }
                 Piece::Text(plain_text.to_string())
             }

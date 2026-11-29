@@ -22,14 +22,70 @@
 //! Attachments referenced by path/URL are kept verbatim + reported; nothing
 //! is downloaded here.
 
+use fub_abi::text::{Arg, Message};
 use fub_abi::traits::HostApi;
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_abi::PluginError;
 
 use crate::common::{
     bad_args, content_hash_hex, is_cancelled, resolve_destination, sanitize_component, write_doc,
     MAX_DOCS_PER_IMPORT,
 };
+use crate::notes;
+
+/// Un riferimento a blocco `((uid))` di Roam, tenuto come è scritto.
+const ROAM_REFS: &str = "transfer.json.roam_refs";
+/// Un collegamento Craft che non è nella forma standard, tenuto com'è.
+const CRAFT_LINKS: &str = "transfer.json.craft_links";
+/// Un riferimento a blocco di Logseq, tenuto come è scritto.
+const LOGSEQ_REFS: &str = "transfer.json.logseq_refs";
+/// Una chiave di Logseq che resta testo: `{key}` è la chiave.
+const KEY_AS_TEXT: &str = "transfer.json.key_as_text";
+/// Un JSON senza una corrispondenza: la struttura resta come testo della fonte.
+const GENERIC: &str = "transfer.json.generic";
+/// I link e gli allegati specifici di Bear, che restano nel testo della fonte.
+const BEAR_LINKS: &str = "transfer.json.bear_links";
+/// Promemoria e assegnatari di Google Keep, che non si ricostruiscono.
+const KEEP_REMINDERS: &str = "transfer.json.keep_reminders";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[notes::Phrase] = &[
+    (
+        ROAM_REFS,
+        "I riferimenti a blocchi ((uid)) restano come sono scritti: nel vault non hanno equivalente",
+        "block references ((uid)) kept verbatim (no vault equivalent)",
+    ),
+    (
+        CRAFT_LINKS,
+        "I collegamenti Craft non standard restano come sono scritti",
+        "non-standard Craft links kept verbatim",
+    ),
+    (
+        LOGSEQ_REFS,
+        "I riferimenti a blocchi restano come sono scritti",
+        "block references kept verbatim",
+    ),
+    (
+        KEY_AS_TEXT,
+        "«{key}» resta come testo (non traducibile)",
+        "`{key}` preserved as text (not translatable)",
+    ),
+    (
+        GENERIC,
+        "Nessuna corrispondenza precisa: la struttura resta come testo della fonte",
+        "no specific mapping: structure preserved as source text",
+    ),
+    (
+        BEAR_LINKS,
+        "I link e gli allegati specifici di Bear restano nel testo della fonte: gli allegati citati richiedono l'esportazione originale",
+        "Bear-specific links and attachments retained in source text; referenced assets require their original export",
+    ),
+    (
+        KEEP_REMINDERS,
+        "Promemoria e assegnatari non ricostruibili: dichiarati",
+        "reminders/assignees not reconstructible: declared",
+    ),
+];
 
 fn str_field(v: &serde_json::Value, key: &str) -> Option<String> {
     v.get(key).and_then(|x| x.as_str()).map(|s| s.to_string())
@@ -61,7 +117,7 @@ fn render_blocks(children: &serde_json::Value, depth: usize, out: &mut String, r
 pub(crate) struct Note {
     pub(crate) title: String,
     pub(crate) markdown: String,
-    pub(crate) warnings: Vec<String>,
+    pub(crate) warnings: Vec<Message>,
 }
 
 pub(crate) fn convert(
@@ -85,9 +141,7 @@ pub(crate) fn convert(
                 }
                 let mut warnings = Vec::new();
                 if refs {
-                    warnings.push(
-                        "block references ((uid)) kept verbatim (no vault equivalent)".to_string(),
-                    );
+                    warnings.push(notes::message(ROAM_REFS, Vec::new()));
                 }
                 let mut fm = format!(
                     "---\ntitle: {}\nsource_file: {}\n",
@@ -166,7 +220,7 @@ pub(crate) fn convert(
                     out.push(Note {
                         title,
                         markdown: format!("{fm}{}", content.trim_end()),
-                        warnings: vec!["non-standard Craft links kept verbatim".to_string()],
+                        warnings: vec![notes::message(CRAFT_LINKS, Vec::new())],
                     });
                 }
                 return Ok(out);
@@ -182,11 +236,11 @@ pub(crate) fn convert(
             render_blocks(blocks, 0, &mut body, &mut refs);
             let mut warnings = Vec::new();
             if refs {
-                warnings.push("block references kept verbatim".to_string());
+                warnings.push(notes::message(LOGSEQ_REFS, Vec::new()));
             }
             for key in ["query", "macro", "macros"] {
                 if obj.contains_key(key) {
-                    warnings.push(format!("`{key}` preserved as text (not translatable)"));
+                    warnings.push(notes::message(KEY_AS_TEXT, vec![Arg::text("key", key)]));
                 }
             }
             let mut fm = format!(
@@ -247,7 +301,7 @@ pub(crate) fn convert(
     Ok(vec![Note {
         title,
         markdown: format!("{fm}```json\n{pretty}\n```\n"),
-        warnings: vec!["no specific mapping: structure preserved as source text".to_string()],
+        warnings: vec![notes::message(GENERIC, Vec::new())],
     }])
 }
 
@@ -288,7 +342,7 @@ fn bear_note(n: &serde_json::Value, source_name: &str) -> Note {
     Note {
         title,
         markdown: format!("{fm}{}", text.trim_end()),
-        warnings: vec!["Bear-specific links and attachments retained in source text; referenced assets require their original export".to_string()],
+        warnings: vec![notes::message(BEAR_LINKS, Vec::new())],
     }
 }
 
@@ -322,7 +376,7 @@ fn keep_note(n: &serde_json::Value, source_name: &str) -> Note {
         })
         .unwrap_or_default();
     if n.get("reminders").is_some_and(|v| !v.is_null()) {
-        warnings.push("reminders/assignees not reconstructible: declared".to_string());
+        warnings.push(notes::message(KEEP_REMINDERS, Vec::new()));
     }
     let mut fm = format!(
         "---\ntitle: {}\nsource_file: {}\n",
@@ -406,8 +460,11 @@ impl ImportProvider for JsonImport {
         for (index, n) in notes.into_iter().enumerate() {
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                 report.log.push(
-                    TransferNote::warning(format!("stopped after {MAX_DOCS_PER_IMPORT} notes"))
-                        .about(source.name.clone()),
+                    notes::warning(
+                        notes::LIMIT_REACHED,
+                        vec![notes::count("limit", MAX_DOCS_PER_IMPORT)],
+                    )
+                    .about(source.name.clone()),
                 );
                 break;
             }
@@ -425,7 +482,7 @@ impl ImportProvider for JsonImport {
             for w in &n.warnings {
                 report
                     .log
-                    .push(TransferNote::warning(w.clone()).about(entry.clone()));
+                    .push(notes::note(NoteLevel::Warning, w.clone()).about(entry.clone()));
             }
             let markdown = if let Some(rest) = n.markdown.strip_prefix("---\n") {
                 format!(
@@ -440,9 +497,7 @@ impl ImportProvider for JsonImport {
                 if is_cancelled(&e) {
                     return Err(e);
                 }
-                report
-                    .log
-                    .push(TransferNote::warning(e.to_string()).about(entry));
+                report.log.push(notes::failed(&e).about(entry));
             }
         }
         Ok(report)

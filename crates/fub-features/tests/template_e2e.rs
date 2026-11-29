@@ -1134,3 +1134,85 @@ fn a_property_set_on_a_note_written_by_name() {
     );
     assert_eq!(ws.read_source(&DocId::new("Idea.txt")).unwrap(), "testo");
 }
+
+/// Una nota che nasce da un modello non è un modello (UX-3803): il valore che
+/// segna il modello (`categoria: modello`, la voce `template` dei tag) non si
+/// copia, la proprietà resta vuota e le altre arrivano intatte. Un valore che
+/// non è il segno (`categoria: riunione`) resta com'è.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn a_note_from_a_template_does_not_carry_the_template_mark() {
+    let vault = Vault::new();
+    vault.put(
+        "Modelli/Modello riunione.md",
+        "---\ncategoria: Modello\nstato: da fare\ntags: [template, riunione]\n---\n## Partecipanti\n",
+    );
+    vault.put(
+        "Modelli/Modello lettera.md",
+        "---\ncategoria: lettera\n---\nGentile cliente,\n",
+    );
+    let mut ws = vault.open_with_properties();
+    for (template, name) in [
+        ("Modelli/Modello riunione.md", "Riunione studio"),
+        ("Modelli/Modello lettera.md", "Lettera Barbieri"),
+    ] {
+        let outcome = ws
+            .invoke_command(
+                NOTES_FROM_TEMPLATE,
+                serde_json::json!({"template": template, "name": name}),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .expect("from_template");
+        assert!(outcome.partial.is_none(), "{:?}", outcome.partial);
+    }
+    let meeting = DocId::new("Riunione studio.md");
+    let props = ws.read_model(&meeting).unwrap().frontmatter;
+    assert_eq!(props.get("categoria"), Some(&serde_json::Value::Null));
+    assert_eq!(props.get("stato"), Some(&serde_json::json!("da fare")));
+    assert_eq!(props.get("tags"), Some(&serde_json::json!(["riunione"])));
+    let body = ws.read_source(&meeting).unwrap();
+    assert!(!body.to_lowercase().contains("modello"), "{body}");
+    assert!(body.ends_with("## Partecipanti\n"), "{body}");
+    // Il modello resta un modello.
+    let template = ws
+        .read_model(&DocId::new("Modelli/Modello riunione.md"))
+        .unwrap()
+        .frontmatter;
+    assert_eq!(
+        template.get("categoria"),
+        Some(&serde_json::json!("Modello"))
+    );
+    // Un valore che non segna un modello si copia.
+    let letter = ws
+        .read_model(&DocId::new("Lettera Barbieri.md"))
+        .unwrap()
+        .frontmatter;
+    assert_eq!(letter.get("categoria"), Some(&serde_json::json!("lettera")));
+}
+
+/// Con l'impostazione vuota il segno si copia com'è: chi vuole note che
+/// restano modelli lo decide nel vault.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn an_empty_mark_setting_copies_everything() {
+    let vault = Vault::new();
+    vault.put("Templates/Base.md", "---\ncategoria: modello\n---\nTesto\n");
+    let mut ws = vault.open_with_properties();
+    ws.set_setting(
+        fub_features::template::MARKS_KEY,
+        fub_abi::settings::SettingValue::Text(String::new()),
+    )
+    .expect("impostazione");
+    ws.invoke_command(
+        NOTES_FROM_TEMPLATE,
+        serde_json::json!({"template": "Templates/Base", "name": "Copia"}),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("from_template");
+    assert_eq!(
+        ws.read_source(&DocId::new("Copia.md")).unwrap(),
+        "---\ncategoria: modello\n---\nTesto\n"
+    );
+}

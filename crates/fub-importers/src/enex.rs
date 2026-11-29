@@ -14,20 +14,77 @@
 //! reported (no vault equivalent). Encrypted/ink content: reported, never
 //! decrypted or dropped silently.
 
+use fub_abi::text::{Arg, Message};
 use fub_abi::traits::HostApi;
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel};
 use fub_abi::PluginError;
 
 use crate::common::{
     bad_args, base64_decode, content_hash_hex, resolve_destination, sanitize_component,
     write_asset, write_doc, MAX_ENTRY_BYTES,
 };
+use crate::notes;
 use crate::xml_helper::{self, OpenTag, XmlSink};
+
+/// Una risorsa con una codifica diversa da base64: `{name}` è il suo nome,
+/// `{encoding}` la codifica.
+const RESOURCE_ENCODING: &str = "transfer.enex.resource_encoding";
+/// Una risorsa oltre il tetto di 32 MiB: `{name}` è il suo nome.
+const RESOURCE_TOO_BIG: &str = "transfer.enex.resource_too_big";
+/// Una risorsa con un digest MD5 di Evernote, che non si verifica: `{name}` è il suo nome.
+const RESOURCE_MD5: &str = "transfer.enex.resource_md5";
+/// Una risorsa che non si decodifica: `{name}` è il suo nome, `{reason}` il dettaglio.
+const RESOURCE_UNDECODABLE: &str = "transfer.enex.resource_undecodable";
+/// Un contenuto a inchiostro, che il vault non ha.
+const INK: &str = "transfer.enex.ink";
+/// Un blocco cifrato, che non si decifra.
+const ENCRYPTED: &str = "transfer.enex.encrypted";
+/// I link `evernote://`, tenuti come sono scritti.
+const EVERNOTE_LINKS: &str = "transfer.enex.evernote_links";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[notes::Phrase] = &[
+    (
+        RESOURCE_ENCODING,
+        "La risorsa «{name}» usa la codifica «{encoding}»: resta solo come riferimento",
+        "resource `{name}` uses encoding `{encoding}`: kept as reference only",
+    ),
+    (
+        RESOURCE_TOO_BIG,
+        "La risorsa «{name}» supera i 32 MiB: resta solo come riferimento",
+        "resource `{name}` exceeds 32 MiB: kept as reference only",
+    ),
+    (
+        RESOURCE_MD5,
+        "La risorsa «{name}» porta un digest MD5 di Evernote: il suo SHA-256 è registrato, ma l'MD5 non è verificato",
+        "resource `{name}` supplies an Evernote MD5 digest; its SHA-256 is recorded but MD5 is not verified",
+    ),
+    (
+        RESOURCE_UNDECODABLE,
+        "La risorsa «{name}» non è decodificabile ({reason}): resta solo come riferimento",
+        "resource `{name}` undecodable ({reason}): kept as reference only",
+    ),
+    (
+        INK,
+        "Il contenuto a inchiostro non ha equivalente nel vault: è citato, non convertito",
+        "ink content has no vault equivalent: referenced, not converted",
+    ),
+    (
+        ENCRYPTED,
+        "Un blocco cifrato resta cifrato: non viene decifrato, il contenuto resta come riferimento al testo cifrato",
+        "encrypted span kept encrypted: not decrypted, content preserved as ciphertext reference",
+    ),
+    (
+        EVERNOTE_LINKS,
+        "I link evernote:// restano come sono scritti: nel vault non hanno equivalente",
+        "evernote:// links preserved verbatim (no vault equivalent)",
+    ),
+];
 
 pub struct EnexNote {
     pub title: String,
     pub markdown: String,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Message>,
     pub assets: Vec<EnexAsset>,
     pub notebook: Option<String>,
 }
@@ -223,12 +280,12 @@ fn convert_note(raw: RawNote, source_name: &str) -> Result<EnexNote, PluginError
     };
     // ENML content is XML wrapping HTML-ish markup; extract the inner HTML.
     let html = extract_enml_html(&raw.content);
-    let (body, assets, notes) =
+    let (body, assets, clip_notes) =
         crate::html::html_to_markdown(&html, &crate::html::ClipOptions::default());
     let mut md_body = body;
-    for n in notes {
+    for n in clip_notes {
         if n.level == "warn" {
-            warnings.push(format!("{} ({})", n.message, n.entry));
+            warnings.push(n.text);
         }
     }
     let _ = assets;
@@ -237,24 +294,30 @@ fn convert_note(raw: RawNote, source_name: &str) -> Result<EnexNote, PluginError
     for r in &raw.resources {
         let enc = r.encoding.as_deref().unwrap_or("base64");
         if enc != "base64" {
-            warnings.push(format!(
-                "resource `{}` uses encoding `{enc}`: kept as reference only",
-                r.file_name.as_deref().unwrap_or("?")
+            warnings.push(notes::message(
+                RESOURCE_ENCODING,
+                vec![
+                    Arg::text("name", r.file_name.as_deref().unwrap_or("?")),
+                    Arg::text("encoding", enc),
+                ],
             ));
             continue;
         }
         match base64_decode(&r.data) {
             Ok(bytes) => {
                 if bytes.len() as u64 > MAX_ENTRY_BYTES {
-                    warnings.push(format!(
-                        "resource `{}` exceeds 32 MiB: kept as reference only",
-                        r.file_name.as_deref().unwrap_or("?")
+                    warnings.push(notes::message(
+                        RESOURCE_TOO_BIG,
+                        vec![Arg::text("name", r.file_name.as_deref().unwrap_or("?"))],
                     ));
                     continue;
                 }
                 let sha = content_hash_hex(&bytes);
                 if r.hash.is_some() {
-                    warnings.push(format!("resource `{}` supplies an Evernote MD5 digest; its SHA-256 is recorded but MD5 is not verified", r.file_name.as_deref().unwrap_or("?")));
+                    warnings.push(notes::message(
+                        RESOURCE_MD5,
+                        vec![Arg::text("name", r.file_name.as_deref().unwrap_or("?"))],
+                    ));
                 }
                 let ext = match r.mime.as_deref().unwrap_or("") {
                     "image/png" => "png",
@@ -275,17 +338,20 @@ fn convert_note(raw: RawNote, source_name: &str) -> Result<EnexNote, PluginError
                     bytes,
                 });
             }
-            Err(e) => warnings.push(format!(
-                "resource `{}` undecodable ({e}): kept as reference only",
-                r.file_name.as_deref().unwrap_or("?")
+            Err(e) => warnings.push(notes::message(
+                RESOURCE_UNDECODABLE,
+                vec![
+                    Arg::text("name", r.file_name.as_deref().unwrap_or("?")),
+                    Arg::text("reason", e),
+                ],
             )),
         }
     }
     if raw.has_ink {
-        warnings.push("ink content has no vault equivalent: referenced, not converted".to_string());
+        warnings.push(notes::message(INK, Vec::new()));
     }
     if raw.has_encrypted {
-        warnings.push("encrypted span kept encrypted: not decrypted, content preserved as ciphertext reference".to_string());
+        warnings.push(notes::message(ENCRYPTED, Vec::new()));
     }
     let mut fm = format!(
         "---\ntitle: {}\nsource_file: {}\n",
@@ -329,7 +395,7 @@ fn convert_note(raw: RawNote, source_name: &str) -> Result<EnexNote, PluginError
         }
     }
     if markdown.contains("evernote://") {
-        warnings.push("evernote:// links preserved verbatim (no vault equivalent)".to_string());
+        warnings.push(notes::message(EVERNOTE_LINKS, Vec::new()));
     }
     Ok(EnexNote {
         title,
@@ -450,7 +516,7 @@ impl ImportProvider for EnexImport {
             for w in &n.warnings {
                 report
                     .log
-                    .push(TransferNote::warning(w.clone()).about(entry.clone()));
+                    .push(notes::note(NoteLevel::Warning, w.clone()).about(entry.clone()));
             }
             write_doc(host, request, &doc, &markdown, outcome, &entry, &mut report)?;
             // The report keeps listing the note before its attachments.

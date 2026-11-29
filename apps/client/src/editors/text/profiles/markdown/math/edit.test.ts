@@ -286,6 +286,18 @@ describe("la scrittura veloce", () => {
     expect(write("->", FULL, s("\\text{a} |")).shown).toBe("\\text{a} \\to |");
   });
 
+  it("`a / b` con gli spazi resta una divisione; `a/` compatto è una frazione (UX-719)", () => {
+    // Nel campo del LaTeX lo spazio è nel testo.
+    expect(write("c = a / b").shown).toBe("c = a / b|");
+    expect(write("\\alpha / 2").shown).toBe("\\alpha / 2|");
+    // Nella formula che si tocca lo spazio non si scrive: lo dice chi chiama.
+    const spaced = quickWrite(s("c=a/|"), "/", { ...FULL, spaced: true });
+    expect(spaced).toBeNull();
+    // La forma compatta resta la scrittura veloce della frazione.
+    expect(write("c=a/").shown).toBe("c=\\frac{a}{|}");
+    expect(show(quickWrite(s("c=a/|"), "/", FULL)!.state)).toBe("c=\\frac{a}{|}");
+  });
+
   it("`3,14` in inglese resta una virgola che separa", () => {
     const english: QuickOptions = { help: "piene", decimalComma: false };
     expect(write("3,14", english).shown).toBe("3,14|");

@@ -144,6 +144,9 @@ export class MathEditor {
   private handTex = false;
   /// L'esponente o il pedice appena aperto col suo tasto: vale per il tasto dopo.
   private freshScript = false;
+  /// L'ultimo tasto era uno spazio, che nella formula toccata non si scrive:
+  /// la barra subito dopo resta una barra (`a / b`, UX-719).
+  private spaceKey = false;
   /// Si sta scrivendo in un esponente o in un pedice aperto col suo tasto,
   /// senza graffa: un segno come `+` o lo spazio ne esce (`leaveScript`).
   /// Un tasto che non scrive (una freccia, Invio) lo dimentica.
@@ -1243,6 +1246,8 @@ export class MathEditor {
     // L'esponente appena aperto vale soltanto per il tasto che segue.
     const script = this.freshScript;
     this.freshScript = false;
+    const spaced = this.spaceKey;
+    this.spaceKey = event.key === " ";
     if (event.key.length !== 1) this.keyedScript = false;
     const undo = this.quickUndo;
     this.quickUndo = null;
@@ -1414,7 +1419,7 @@ export class MathEditor {
       default:
         if (event.key.length === 1) {
           handled();
-          this.type(event.key, true, script);
+          this.type(event.key, true, script, spaced);
         }
     }
   }
@@ -1674,7 +1679,7 @@ export class MathEditor {
     for (const ch of data) this.type(ch, quick);
   }
 
-  private type(ch: string, quick = true, script = false): void {
+  private type(ch: string, quick = true, script = false, spaced = false): void {
     if (this.pending !== null) {
       if (/[a-zA-Z]/.test(ch)) {
         this.dismissed = false;
@@ -1773,7 +1778,7 @@ export class MathEditor {
     }
     const outcome = rules.typeChar(this.state, ch, { inTable: this.options.inTable });
     if (quick && outcome.kind === "edit" && !text) {
-      const written = rules.quickWrite(outcome.state, ch, { help: "piene", decimalComma: decimalComma() });
+      const written = rules.quickWrite(outcome.state, ch, { help: "piene", decimalComma: decimalComma(), spaced });
       if (written && this.commitQuick(written)) return;
       if (ch === "*") {
         // `*` è il punto del prodotto (`\cdot`): Backspace subito dopo

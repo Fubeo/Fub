@@ -61,6 +61,33 @@ file e la scheda dei collegamenti dell'ispettore. Il tasto destro su una nota
 della scelta multipla apre il menu della scelta; fuori dalla scelta vale il
 menu della nota.
 
+## Note da un modello
+
+Fub riconosce un modello dalla cartella `Templates` (sottocartelle comprese).
+Nella palette, il campo «Modello» di «Nuova nota da un modello», della
+giornaliera, della nota univoca, dell'estrazione e di «Inserisci un modello al
+cursore» propone i modelli della cartella col loro nome; scrivendo parte del
+nome si filtrano, e un modello in `Templates/Libri/` si trova scrivendo
+«scheda» senza la cartella. Il campo resta libero: un modello fuori dalla
+cartella si scrive per intero. L'elenco dei campi che nominano un modello è
+in `apps/client/src/ui/template-fields.ts`, la domanda in
+`apps/client/src/state/palette-host.ts` (`listTemplates`).
+
+Una nota che nasce da un modello non è un modello. Molti vault segnano i
+modelli anche nelle proprietà, perché una Base o una ricerca li separi
+(`categoria: modello`, `tags: [template]`): la nota nuova perde **solo quel
+valore**. Un testo che è il segno diventa vuoto e la proprietà resta (chi usa
+`categoria` per i modelli la usa anche per le note, e trova il posto dove
+scrivere la sua); un elenco perde solo le voci che lo sono; le altre
+proprietà arrivano intatte, e un valore come `categoria: riunione` si copia.
+Inserito al cursore, il modello non porta nella nota una proprietà che era
+soltanto il segno. I valori che segnano un modello sono l'impostazione del
+vault `template.marks` («Valori che segnano un modello», di serie
+`modello, template`; maiuscole, spazi e il `#` dei tag non contano; vuota,
+si copia tutto). Le proprietà si riscrivono col comando delle proprietà,
+dopo la creazione; un segno che non si toglie lo dice l'esito, e la nota
+resta. La regola è in `crates/fub-features/src/template/marks.rs`.
+
 ## Apri con un'altra app
 
 Senza app Craft installate «Apri con un'altra app» passa il file all'app

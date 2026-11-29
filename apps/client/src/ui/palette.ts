@@ -38,6 +38,7 @@ import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../sta
 import { openLifetime, type Lifetime } from "./lifetime";
 import { openSidePanelView, opensWithoutParams, primaryViews, sidePanelViews } from "./primary-views";
 import { withPathPicker } from "./path-fields";
+import { isTemplateParam, templateName } from "./template-fields";
 import { listStep } from "./list-step";
 import { composingKey } from "../kit/ime";
 import { fuzzyScore } from "./fuzzy";
@@ -60,6 +61,10 @@ export interface PaletteHost {
   // l'anagrafe intera: in un vault da migliaia di file è il ponte che si
   // riempie a ogni apertura del modulo (#237 R06).
   listDocuments(text?: string): Promise<string[]>;
+  // I modelli da suggerire nei campi che ne nominano uno (`template-fields.ts`):
+  // a mani vuote i primi della cartella dei modelli, con del testo quelli il
+  // cui nome combacia, sottocartelle comprese. Assente, il campo resta testo.
+  listTemplates?(text: string): Promise<string[]>;
   // **Flush-before-patch** (M3): salva i documenti ancora sporchi e dice
   // quali non ce l'hanno fatta. È la stessa porta che l'esploratore usa per
   // `ensureSaved` — la palette la chiede alla shell invece di importare il
@@ -1112,46 +1117,34 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   // battuta: una risposta vecchia non riscrive i suggerimenti di una nuova.
   // La domanda per nome parte `DOCUMENT_ASK_DELAY_MS` dopo l'ultima battuta,
   // come nel lanciatore: chi scrive un nome non manda una domanda per lettera.
-  const datalist = document.createElement("datalist");
-  datalist.id = "palette-docs";
+  //
+  // I campi che nominano un modello (`template-fields.ts`) hanno la stessa
+  // meccanica su un'altra fonte: i modelli del vault, filtrati per nome.
   const opened = paletteGeneration;
-  let asked = 0;
-  let askTimer: number | undefined;
   stopDocumentAsk?.();
+  const docs = suggester("palette-docs", opened, (text) => host.listDocuments(text));
+  const templates = host.listTemplates
+    ? suggester("palette-templates", opened, (text) => host.listTemplates!(text), templateName)
+    : null;
   stopDocumentAsk = () => {
-    window.clearTimeout(askTimer);
-    askTimer = undefined;
-    // Una risposta già in volo non trova più il suo giro.
-    asked += 1;
-  };
-  const suggestLater = (text: string) => {
-    window.clearTimeout(askTimer);
-    askTimer = window.setTimeout(() => {
-      askTimer = undefined;
-      if (opened !== paletteGeneration || !datalist.isConnected) return;
-      suggest(text);
-    }, DOCUMENT_ASK_DELAY_MS);
-  };
-  const suggest = (text: string, first = false) => {
-    const mine = ++asked;
-    void host.listDocuments(text).then((docs) => {
-      if (mine !== asked || opened !== paletteGeneration || !datalist.isConnected) return;
-      datalist.replaceChildren(...docs.map((doc) => {
-        const opt = document.createElement("option");
-        opt.value = doc;
-        return opt;
-      }));
-      if (first) {
-        const hint = document.createElement("p");
-        hint.className = "palette-desc";
-        hint.textContent = t("palette.docs_limited", { count: docs.length });
-        form.appendChild(hint);
-      }
-    });
+    docs.stop();
+    templates?.stop();
   };
   if (spec.params.some((p) => p.kind.kind === "document" || p.kind.kind === "documents")) {
-    form.appendChild(datalist);
-    suggest("", true);
+    form.appendChild(docs.datalist);
+    void docs.suggest("").then((count) => {
+      if (count === null) return;
+      const hint = document.createElement("p");
+      hint.className = "palette-desc";
+      hint.textContent = t("palette.docs_limited", { count });
+      form.appendChild(hint);
+    });
+  }
+  const templateParam = (param: ParamSpec) =>
+    templates !== null && param.kind.kind === "text" && isTemplateParam(spec.id, param.name);
+  if (templates !== null && spec.params.some(templateParam)) {
+    form.appendChild(templates.datalist);
+    void templates.suggest("");
   }
 
   const fields = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
@@ -1161,9 +1154,14 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     name.className = "palette-label";
     name.textContent = param.required ? t("palette.required", { title: param.title }) : param.title;
     label.appendChild(name);
-    const field = fieldFor(param, datalist.id);
+    const field = fieldFor(param, docs.datalist.id);
     // Il listener vive col campo, che se ne va con la palette.
-    if (param.kind.kind === "document") field.addEventListener("input", () => suggestLater(field.value));
+    if (param.kind.kind === "document") field.addEventListener("input", () => docs.suggestLater(field.value));
+    if (templates !== null && templateParam(param) && field instanceof HTMLInputElement) {
+      field.setAttribute("list", templates.datalist.id);
+      field.autocomplete = "off";
+      field.addEventListener("input", () => templates.suggestLater(field.value));
+    }
     // Ciò che chi ha aperto il modulo sa già: i campi di testo e le scelte lo
     // prendono se è un loro valore.
     const known = prefill[param.name];
@@ -1208,6 +1206,63 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   });
 
   (form.querySelector("input, select, textarea") as HTMLElement | null)?.focus();
+}
+
+/// I suggerimenti di un campo, da una fonte: un `<datalist>` che si riempie
+/// con le risposte di `ask`. A campo vuoto la domanda parte subito; mentre si
+/// scrive parte `DOCUMENT_ASK_DELAY_MS` dopo l'ultima battuta, e vince
+/// l'ultima: una risposta vecchia non riscrive i suggerimenti di una nuova.
+/// `label` dà a ogni proposta il nome che si legge accanto al valore.
+interface Suggester {
+  readonly datalist: HTMLDataListElement;
+  /// Chiede subito; risponde quante proposte ha messo, `null` se la risposta
+  /// è arrivata tardi (la palette è cambiata o c'è una domanda più nuova).
+  suggest(text: string): Promise<number | null>;
+  suggestLater(text: string): void;
+  /// Ferma la domanda in attesa; una già in volo non trova più il suo giro.
+  stop(): void;
+}
+
+function suggester(
+  id: string,
+  opened: number,
+  ask: (text: string) => Promise<string[]>,
+  label?: (value: string) => string,
+): Suggester {
+  const datalist = document.createElement("datalist");
+  datalist.id = id;
+  let asked = 0;
+  let timer: number | undefined;
+  const suggest = (text: string): Promise<number | null> => {
+    const mine = ++asked;
+    return ask(text).then((values) => {
+      if (mine !== asked || opened !== paletteGeneration || !datalist.isConnected) return null;
+      datalist.replaceChildren(...values.map((value) => {
+        const option = document.createElement("option");
+        option.value = value;
+        if (label) option.label = label(value);
+        return option;
+      }));
+      return values.length;
+    }, () => null);
+  };
+  return {
+    datalist,
+    suggest,
+    suggestLater(text) {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        if (opened !== paletteGeneration || !datalist.isConnected) return;
+        void suggest(text);
+      }, DOCUMENT_ASK_DELAY_MS);
+    },
+    stop() {
+      window.clearTimeout(timer);
+      timer = undefined;
+      asked += 1;
+    },
+  };
 }
 
 function fieldFor(

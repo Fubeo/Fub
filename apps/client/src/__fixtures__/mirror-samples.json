@@ -2185,8 +2185,11 @@
         },
         {
           "level": "info",
-          "message": "2 documenti esportati",
-          "entry": null
+          "message": "x",
+          "entry": null,
+          "text": {
+            "key": "transfer.limit.reached"
+          }
         }
       ]
     }

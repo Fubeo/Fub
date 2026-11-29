@@ -6,10 +6,45 @@ use crate::common::{
     bad_args, content_hash_hex, entry_stem, resolve_binary_destination, resolve_destination,
     sanitize_component, write_asset, write_doc,
 };
+use crate::notes;
 use crate::zip;
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
+
+/// Il textbundle è in versione 1: lo si importa in modo transitorio.
+const TEXTBUNDLE_V1: &str = "transfer.textpack.version_1";
+/// Una chiave di `info.json` senza corrispondente: `{key}` è la chiave.
+const INFO_KEY_UNMAPPED: &str = "transfer.textpack.info_key_unmapped";
+/// Un allegato entrato identico, byte per byte: `{name}` è il nome, `{sha}` l'impronta.
+const ASSET_PRESERVED: &str = "transfer.textpack.asset_preserved";
+/// Un allegato nell'elenco della nota: `{asset}` è il nome con la sua impronta.
+const ASSET_LISTED: &str = "transfer.textpack.asset_listed";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
+    (
+        TEXTBUNDLE_V1,
+        "Textbundle versione 1: importato in modo transitorio",
+        "textbundle version 1: imported transitionally",
+    ),
+    (
+        INFO_KEY_UNMAPPED,
+        "La chiave «{key}» di info.json non ha un corrispondente: è riportata nel rapporto delle perdite",
+        "info.json key `{key}` has no mapping: kept in the loss report",
+    ),
+    (
+        ASSET_PRESERVED,
+        "Allegato «{name}» entrato identico, byte per byte (sha256:{sha})",
+        "asset `{name}` preserved byte-for-byte (sha256:{sha})",
+    ),
+    (
+        ASSET_LISTED,
+        "Allegato conservato: {asset}",
+        "asset preserved: {asset}",
+    ),
+];
 
 fn media_base(media: Option<&str>) -> Option<&str> {
     media.map(|m| m.split(';').next().unwrap_or(m).trim())
@@ -96,10 +131,9 @@ impl ImportProvider for TextpackImport {
         }
         let mut report = ImportReport::new(request.mode);
         if version == 1 {
-            report.log.push(
-                TransferNote::warning("textbundle version 1: imported transitionally".to_string())
-                    .about(source.name.clone()),
-            );
+            report
+                .log
+                .push(notes::warning(TEXTBUNDLE_V1, Vec::new()).about(source.name.clone()));
         }
         // Unknown top-level keys are preserved into frontmatter `extra_*`?
         // No — unknown keys are *reported*, not reinterpreted: the preview
@@ -116,10 +150,8 @@ impl ImportProvider for TextpackImport {
                         | "transient"
                 ) {
                     report.log.push(
-                        TransferNote::info(format!(
-                            "info.json key `{k}` has no mapping: kept in the loss report"
-                        ))
-                        .about(source.name.clone()),
+                        notes::info(INFO_KEY_UNMAPPED, vec![Arg::text("key", k.as_str())])
+                            .about(source.name.clone()),
                     );
                 }
             }
@@ -199,10 +231,13 @@ impl ImportProvider for TextpackImport {
                 .to_string();
             asset_links.push((original_link, actual_link));
             report.log.push(
-                TransferNote::info(format!(
-                    "asset `{}` preserved byte-for-byte (sha256:{sha})",
-                    entry.name
-                ))
+                notes::info(
+                    ASSET_PRESERVED,
+                    vec![
+                        Arg::text("name", entry.name.as_str()),
+                        Arg::text("sha", sha.as_str()),
+                    ],
+                )
                 .about(source.name.clone()),
             );
             write_asset(
@@ -239,7 +274,8 @@ impl ImportProvider for TextpackImport {
             for a in &asset_notes {
                 body.push_str(&format!("- {a}\n"));
                 report.log.push(
-                    TransferNote::info(format!("asset preserved: {a}")).about(source.name.clone()),
+                    notes::info(ASSET_LISTED, vec![Arg::text("asset", a.as_str())])
+                        .about(source.name.clone()),
                 );
             }
             body.push_str("-->\n");

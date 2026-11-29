@@ -7,12 +7,14 @@
 
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{
     ConflictPolicy, ImportMode, ImportOutcome, ImportReport, ImportRequest, TransferNote,
 };
 use fub_abi::PluginError;
 
+use crate::notes;
 use crate::receipts;
 
 /// Largest single source accepted without an explicit chunked path.
@@ -123,6 +125,17 @@ pub fn yaml_scalar(raw: &str) -> String {
         serde_json::to_string(raw).unwrap_or_else(|_| format!("{raw:?}"))
     } else {
         raw.to_string()
+    }
+}
+
+/// Un testo come valore YAML che torna identico: le virgolette quando un `#`
+/// o un carattere di controllo cambierebbero la lettura. È la regola delle
+/// proprietà di testo di Notion, dallo ZIP e dall'API.
+pub(crate) fn yaml_text(raw: &str) -> String {
+    if raw.contains('#') || raw.chars().any(char::is_control) {
+        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
+    } else {
+        yaml_scalar(raw)
     }
 }
 
@@ -243,8 +256,14 @@ pub fn resolve_destination(
         (true, ConflictPolicy::Rename) => {
             let free = host.free_name(&wanted);
             log.push(
-                TransferNote::warning(format!("`{wanted}` exists already: imported as `{free}`"))
-                    .about(entry.to_string()),
+                notes::warning(
+                    notes::NAME_TAKEN,
+                    vec![
+                        Arg::text("wanted", wanted.as_str()),
+                        Arg::text("free", free.as_str()),
+                    ],
+                )
+                .about(entry.to_string()),
             );
             (free, ImportOutcome::Created)
         }
@@ -272,8 +291,14 @@ pub fn resolve_binary_destination(
         (true, ConflictPolicy::Rename) => {
             let free = host.free_name(&wanted);
             log.push(
-                TransferNote::warning(format!("`{wanted}` exists already: imported as `{free}`"))
-                    .about(entry),
+                notes::warning(
+                    notes::NAME_TAKEN,
+                    vec![
+                        Arg::text("wanted", wanted.as_str()),
+                        Arg::text("free", free.as_str()),
+                    ],
+                )
+                .about(entry),
             );
             (free, ImportOutcome::Created)
         }

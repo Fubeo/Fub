@@ -46,6 +46,17 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-features/src/template/marks.rs::normalized",
+            (
+                Family::ContextualCase,
+                "confronta il valore di una proprietà con i segni di modello che l'utente ha \
+                 scritto in `template.marks` (di serie «modello, template»): non è un nome di \
+                 documento né un tag canonico — il valore può essere testo, tag con `#` o voce \
+                 di un elenco — quindi non passa da `resolution_key` né da `canonical_tag`, ma \
+                 piega come loro perché «Modello» e «modello» sono lo stesso segno.",
+            ),
+        ),
+        (
             "crates/fub-abi/src/rules/properties.rs::contains",
             (
                 Family::ContextualCase,

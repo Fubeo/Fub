@@ -111,6 +111,8 @@ const S_TIME_FORMAT: &str = "template.time_format";
 const S_TIME_FORMAT_DESC: &str = "template.time_format.desc";
 const S_UNIQUE_PREFIX: &str = "template.unique_prefix";
 const S_UNIQUE_PREFIX_DESC: &str = "template.unique_prefix.desc";
+const S_MARKS: &str = "template.marks";
+const S_MARKS_DESC: &str = "template.marks.desc";
 /// L'inverso di «crea» è «cestina», come in `commands.rs::notes_create`: un
 /// inverso reversibile per un gesto reversibile. Id letterale e non import da
 /// `crate::commands` — i moduli di feature non si nominano fra loro.
@@ -219,6 +221,7 @@ pub fn catalog() -> Vec<StringCatalog> {
 mod create;
 mod extract;
 mod insert;
+mod marks;
 mod merge;
 mod names;
 mod provider;
@@ -235,6 +238,8 @@ use extract::{check_relative_assets, extract};
 #[cfg(test)]
 use insert::{datetime_now, frontmatter_bounds, insert_target, split_frontmatter};
 use insert::{insert_datetime, insert_template, snap_to_boundary, why};
+use marks::{strip_marks, unmarked_properties};
+pub use marks::{MARKS_DEFAULT, MARKS_KEY};
 use merge::merge;
 use names::{
     daily_folder, daily_format, daily_template, folder_arg, insert_format, random, unique,
