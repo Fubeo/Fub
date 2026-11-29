@@ -108,10 +108,21 @@ e [`export/sections/colors.ts`](../../apps/client/src/export/sections/colors.ts)
   sul corpo del tema; i titoli nel carattere dei titoli, col loro spazio
   sopra e sotto; il richiamo sul fondo dei riquadri con un filo d'accento a
   sinistra e il titolo nell'accento, senza bordo né cerchietto del tipo; il
-  compito con una casella piccola quanto il corpo; la tabella larga quanto
-  la colonna, coi fili che si toccano, nel carattere dei titoli
+  compito con una casella piccola quanto il corpo; la voce di un elenco
+  puntato col pallino nell'accento, quella di un elenco numerato col numero
+  nel testo secondario; la tabella larga quanto la colonna, coi fili che si
+  toccano, nel carattere dei titoli
   ([`skin/export-pagina.css`](../../apps/client/src/theme/scrittoio/skin/export-pagina.css)).
-  Il PDF esce così.
+  Il PDF esce così: il pallino e il numero sono elementi veri della pagina
+  ([`content/lists.ts`](../../apps/client/src/export/content/lists.ts)),
+  perché il PDF si scrive da ciò che la pagina contiene e un segno
+  disegnato dal browser non ci arriverebbe.
+- Gli a capo seguono la Lettura e la stessa impostazione, «Interruzioni di
+  riga rigorose» (`editor.strict-line-breaks`): accesa, come di serie, un a
+  capo singolo nel testo è uno spazio e le righe di un paragrafo si
+  uniscono, come in CommonMark; spenta, ogni a capo resta un a capo, in
+  Lettura e sulla pagina. Per un a capo che resti sempre, due spazi o una
+  barra rovesciata a fine riga.
 
 ## Caratteri e Pagina
 
@@ -353,7 +364,8 @@ spazio non si apre:
   nota, col suo nome. Un profilo nominato che non c'è è un errore che lo
   nomina;
 - se qualcosa va storto (la nota non si salva, l'impaginazione fallisce) un
-  avviso dice quale nota e perché.
+  avviso dice quale nota e perché. Una nota che non c'è si nomina col suo
+  percorso nel vault, mai con quello del disco.
 
 Chi chiama ancora `export.run` con i due id del vecchio PDF di solo testo,
 `importers.pdf.single` e `importers.pdf`, non si rompe: con una nota sola la

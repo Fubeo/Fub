@@ -16,6 +16,20 @@
 .export-page svg * {
   transition: none;
 }
+/* Chi dà l'inchiostro non sfuma, sfumano i figli: come `.px-pg`, che porta
+   `color` e sta fuori da `.px-pg *`. Il corpo della nota ridice il colore
+   (`.markdown-rendered`, document.css) e, sfumando anche lui, faceva partire
+   un fotogramma dopo la sfumatura dei suoi figli che lo ereditano soltanto:
+   Chromium avvia la transizione di un colore ereditato da un genitore che
+   comincia la sua nello stesso ricalcolo al ricalcolo successivo. Per la
+   stessa ragione la voce di elenco e la tabella, che ereditano da un elenco
+   e da un involucro che sfumano, seguono il colore di chi le contiene invece
+   di sfumare per conto loro (nel prototipo voci e tabelle stanno piatte
+   sotto la pagina). */
+.export-page .markdown-rendered,
+.export-page .markdown-rendered :is(li, table) {
+  transition-property: background-color, border-color, fill, stroke;
+}
 .export-slot.is-out {
   opacity: 0.32;
 }
