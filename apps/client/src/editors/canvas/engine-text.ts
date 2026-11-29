@@ -257,6 +257,11 @@ export const textMethods = {
       born, grown: null, point,
     };
     this._editor = editor;
+    // Da lontano (sotto 0,35) il corpo della scheda è nascosto e c'è il titolo
+    // grande: la scheda col campo aperto torna come da vicino prima che il
+    // campo prenda il fuoco, o il fuoco resta sulla vista e le lettere
+    // diventano tasti degli strumenti (IMP-714).
+    this._refreshDetail(this._camera.zoom);
     // Mentre si scrive nella scheda la barra della selezione non c'è (T51).
     this._syncSelectionBar();
     // Il campo semplice ha i suoi ascolti: smettono quando l'editor delle note

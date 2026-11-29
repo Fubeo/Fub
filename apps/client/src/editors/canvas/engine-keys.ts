@@ -19,6 +19,7 @@ import {
   NARROW_WIDTH,
   NARROW_PANE,
   MENU_ECHO_MS,
+  LOST_TYPING_MS,
 } from "./engine-parts";
 import type { CanvasEngine } from "./engine";
 
@@ -186,6 +187,41 @@ export const keysMethods = {
     return true;
   },
 
+  /**
+   * Il doppio clic del mouse sulla lavagna non ha aperto nessun campo (su un
+   * punto, su un filo, su un controllo, in sola lettura): per
+   * `LOST_TYPING_MS` le lettere che arrivano sono testo senza un posto, non
+   * tasti degli strumenti.
+   */
+  _armLostTyping(this: CanvasEngine, at: number): void {
+    this._lostTypingUntil = at + LOST_TYPING_MS;
+    this._lostTypingSaid = false;
+  },
+
+  /**
+   * Un tasto che scrive un segno (senza Ctrl, Alt o Cmd), fuori da un campo,
+   * entro `LOST_TYPING_MS` dal doppio clic che non ha aperto niente o dalla
+   * lettera prima: non fa niente, e la barra dice una volta come si scrive.
+   * Ogni lettera presa allunga l'attesa, così una parola intera resta ferma.
+   * `true` se il tasto è suo.
+   */
+  _lostTyping(this: CanvasEngine, event: KeyboardEvent): boolean {
+    if (this._lostTypingUntil === 0) return false;
+    if (event.timeStamp > this._lostTypingUntil) {
+      this._lostTypingUntil = 0;
+      return false;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || event.key.trim() === "") return false;
+    if (isTextTarget(event.target) || this._editor !== null) return false;
+    event.preventDefault();
+    this._lostTypingUntil = event.timeStamp + LOST_TYPING_MS;
+    if (!this._lostTypingSaid) {
+      this._lostTypingSaid = true;
+      this._showNotice(t("canvas.typed_nowhere"));
+    }
+    return true;
+  },
+
   _keydown(this: CanvasEngine, event: KeyboardEvent): void {
     if (!this._doc || event.defaultPrevented || composingKey(event) || this._shellKeys.has(event)) return;
     // Col ritaglio aperto Invio lo scrive ed Esc lo chiude, da ogni punto della lavagna (T78).
@@ -216,6 +252,9 @@ export const keysMethods = {
       this._cancelMarquee();
       return;
     }
+    // Le lettere scritte subito dopo un doppio clic che non ha aperto niente
+    // sono testo che non ha un campo: non diventano strumenti (IMP-714).
+    if (this._lostTyping(event)) return;
     // D da solo, fuori dai campi: il mouse scrive finché il tasto è giù
     // (regola 1). La ripetizione del tasto non cambia niente.
     if (isInkKey(event) && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
