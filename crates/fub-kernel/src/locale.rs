@@ -305,10 +305,21 @@ pub fn resolve(system: &Locale, mut setting: impl FnMut(&str) -> Option<String>)
     // lingua scelta, quindi tiene il suo default, il lunedì di ISO 8601, come
     // fa la shell quando il motore non lo sa: sbagliato al più in modo
     // dichiarato, e la chiave `locale.first-day-of-week` resta per decidere.
-    let system_first_day = if language_base(&language) == language_base(&system.language) {
+    // Lo stesso vale per l'orologio (UX-4803): `hour_cycle` la shell lo legge
+    // dalla lingua del sistema, e un sistema `en-US` con Fub in italiano dava
+    // «6:46 PM» a chi legge in italiano. Con un'altra lingua scelta vale il
+    // default del contratto, le 24 ore, come per il primo giorno: la chiave
+    // `locale.hour-cycle` resta per chi vuole le 12.
+    let same_language = language_base(&language) == language_base(&system.language);
+    let system_first_day = if same_language {
         system.first_day_of_week
     } else {
         Weekday::default()
+    };
+    let system_hour_cycle = if same_language {
+        system.hour_cycle
+    } else {
+        HourCycle::default()
     };
 
     Locale {
@@ -320,7 +331,7 @@ pub fn resolve(system: &Locale, mut setting: impl FnMut(&str) -> Option<String>)
             .unwrap_or(system_first_day),
         hour_cycle: selected(HOUR_CYCLE, &mut setting)
             .and_then(|v| hour_cycle_from_key(&v))
-            .unwrap_or(system.hour_cycle),
+            .unwrap_or(system_hour_cycle),
     }
 }
 
@@ -387,11 +398,29 @@ mod tests {
     /// La ragione per cui le chiavi sono cinque e non una: scegliere la lingua
     /// senza toccare il fuso.
     #[test]
-    fn the_language_moves_without_the_clock() {
+    fn the_language_moves_without_the_zone() {
         let r = resolve(&system_state(), store(&[(LANGUAGE, "it-IT")]));
         assert_eq!(r.language, "it-IT");
         assert_eq!(r.timezone, "America/New_York");
         assert_eq!(r.utc_offset_minutes, -300);
+    }
+
+    /// UX-4803: un sistema in inglese americano e Fub in italiano. Le 12 ore
+    /// sono l'orologio della lingua del sistema: chi legge in italiano vede
+    /// «18:46», non «6:46 PM».
+    #[test]
+    fn another_language_does_not_inherit_the_system_clock() {
+        let r = resolve(&system_state(), store(&[(LANGUAGE, "it")]));
+        assert_eq!(r.hour_cycle, HourCycle::H23);
+        assert_eq!(r.format_timestamp(0), "1969-12-31 19:00");
+        // La stessa lingua con un'altra regione tiene l'orologio del sistema.
+        let r = resolve(&system_state(), store(&[(LANGUAGE, "en-GB")]));
+        assert_eq!(r.hour_cycle, HourCycle::H12);
+        // Chi sceglie l'orologio lo ottiene con qualsiasi lingua.
+        let r = resolve(
+            &system_state(),
+            store(&[(LANGUAGE, "it"), (HOUR_CYCLE, "h12")]),
+        );
         assert_eq!(r.hour_cycle, HourCycle::H12);
     }
 
