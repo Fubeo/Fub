@@ -20416,7 +20416,7 @@ button.draw-isolation-crumb:hover {
   margin: var(--space-1) 0 var(--space-3);
   color: var(--muted);
 }
-@media (max-width: 40rem) {
+@container sheet (max-width: 40rem) {
   .pdf-list {
     border-left: 0;
     border-top: 1px solid var(--border);
