@@ -207,6 +207,7 @@ export const IT_LAVAGNA = {
   "canvas.status.writing": "In scrittura: {name}",
   "canvas.status.readonly": "Sola lettura",
   "canvas.status.readonly.panel": "La lavagna è in sola lettura adesso: si guarda, non si cambia.",
+  "canvas.status.folder.label": "Trascinati in «{folder}»",
   "canvas.status.folder": "I file trascinati vanno in {folder}.",
   "canvas.status.folder.open": "I file trascinati vanno in {folder}. Un clic apre l'impostazione.",
   "canvas.status.twins": "{n} copie di questo file",
