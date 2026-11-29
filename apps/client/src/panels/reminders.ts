@@ -13,9 +13,15 @@
 // vault la shell chiede già così ciò che non può aspettare (i link `fub://`,
 // il visore web).
 //
-// L'indice dei promemoria vive in memoria e non ricorda chi li ha visti: un
-// promemoria passato e aperto torna a ogni apertura del vault finché non è
-// fatto, spostato o tolto. È la stessa regola della nota, che lo tiene.
+// Di serie l'elenco mostra solo i promemoria che non si sono visti (UX-1802):
+// quelli suonati a schermo li ricorda il notificatore dell'app, nello stato di
+// vista della macchina (`RUNG_STATE`, scritto da `crates/fub-app/src/promemoria.rs`
+// solo quando il sistema ha accettato la notifica), e qui si lasciano fuori.
+// Ripeterli a ogni apertura era rumore: la persona li aveva già visti, e il
+// dialogo diceva che la loro ora era arrivata a Fub chiuso. Chi li vuole
+// ritrovare accende `tasks.startup_rung`, e tornano in un gruppo a parte che
+// dice che sono già suonati. Un ricordo che non si legge vale vuoto: il peggio
+// è rivedere un promemoria, mai perderne uno.
 //
 // Qui si legge anche il permesso delle notifiche dei compiti, per la
 // pastiglia e la scelta nella nota (`setReminderNotifications`).
@@ -41,8 +47,16 @@ import {
 const TASKS = "fub.tasks";
 /// L'impostazione del permesso delle notifiche dei compiti.
 export const NOTIFICATIONS_SETTING = permissionKey(TASKS, "fub:notifications");
+/// L'impostazione «All'avvio, anche i promemoria già suonati» (`STARTUP_RUNG_KEY`
+/// in `fub-features/src/tasks/reminders.rs`).
+export const STARTUP_RUNG_SETTING = "tasks.startup_rung";
+/// La chiave dello stato di vista dove il notificatore dell'app ricorda i
+/// promemoria suonati a schermo (`RUNG_KEY` in `crates/fub-app/src/promemoria.rs`).
+export const RUNG_STATE = "reminders.rung";
 /// Quanti se ne mostrano al più: oltre, una riga dice quanti altri.
 export const STARTUP_LIMIT = 50;
+/// Quanti promemoria l'indice dà al più in una risposta (`REMINDER_LIMIT`).
+const ASK_MAX = 1_000;
 /// Ogni quanto si guarda se l'indice dell'apertura è arrivato in fondo, e
 /// per quanto al più.
 const INDEX_POLL_MS = 1_500;
@@ -76,6 +90,74 @@ export interface RemindersPort {
   indexed(): Promise<boolean>;
   /// Le notifiche dei compiti sono accese.
   notificationsOn(): Promise<boolean>;
+  /// I promemoria già suonati a schermo su questa macchina, per `rungKey`.
+  rung(): Promise<ReadonlySet<string>>;
+  /// All'avvio si mostrano anche i già suonati (`STARTUP_RUNG_SETTING`).
+  showRung(): Promise<boolean>;
+}
+
+/// Quali promemoria passati mostrare.
+export interface PastFilter {
+  /// I già suonati a schermo, per `rungKey`.
+  readonly rung: ReadonlySet<string>;
+  /// Mostrarli lo stesso, in un gruppo a parte.
+  readonly showRung: boolean;
+}
+
+/// Nessun ricordo: si mostra tutto.
+export const NO_RUNG: PastFilter = { rung: new Set(), showRung: false };
+
+/// Come si riconosce un promemoria suonato: la nota, l'ora e il testo. Non il
+/// byte del compito, che si sposta quando si scrive sopra di lui.
+export function rungKey(entry: Pick<ReminderEntry, "doc" | "when" | "text">): string {
+  return `${entry.doc}\u0000${entry.when}\u0000${entry.text}`;
+}
+
+/// Il ricordo dei promemoria suonati, letto dallo stato di vista
+/// (`{ version: 1, rung: [{ doc, when, text }] }`). Ciò che non ha la forma
+/// non conta: un ricordo perso fa rivedere un promemoria, non lo nasconde.
+export function readRung(value: unknown): Set<string> {
+  const out = new Set<string>();
+  if (typeof value !== "object" || value === null) return out;
+  const { version, rung } = value as { version?: unknown; rung?: unknown };
+  if (version !== 1 || !Array.isArray(rung)) return out;
+  for (const item of rung) {
+    if (typeof item !== "object" || item === null) continue;
+    const { doc, when, text } = item as Record<string, unknown>;
+    if (typeof doc === "string" && typeof when === "string" && typeof text === "string") out.add(rungKey({ doc, when, text }));
+  }
+  return out;
+}
+
+/// Il filtro di questa apertura. Ciò che non si legge vale «nessun ricordo» e
+/// l'impostazione di serie.
+async function pastFilter(port: RemindersPort): Promise<PastFilter> {
+  const [rung, showRung] = await Promise.all([
+    port.rung().catch(() => new Set<string>()),
+    port.showRung().catch(() => false),
+  ]);
+  return { rung, showRung };
+}
+
+/// I promemoria passati fino a `until` da mostrare: senza i già suonati (se il
+/// filtro non li vuole) e senza quelli che `skip` scarta, al più `limit`.
+/// L'indice ne dà in ordine d'ora, e a chiederne `limit` i nascosti
+/// prenderebbero il posto di quelli da mostrare: se ne chiedono tanti in più
+/// quanti possono essere i nascosti.
+export async function askPast(
+  port: RemindersPort,
+  until: string,
+  limit: number,
+  filter: PastFilter,
+  skip: { readonly size: number; has(key: string): boolean } = new Set<string>(),
+  keyOfSkip: (entry: ReminderEntry) => string = rungKey,
+): Promise<ReminderList> {
+  const hidden = (filter.showRung ? 0 : filter.rung.size) + skip.size;
+  const answer = await port.ask(until, Math.min(ASK_MAX, limit + hidden));
+  const kept = answer.reminders.filter(
+    (entry) => !skip.has(keyOfSkip(entry)) && (filter.showRung || !filter.rung.has(rungKey(entry))),
+  );
+  return { reminders: kept.slice(0, limit), more: answer.more || kept.length > limit };
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -118,13 +200,23 @@ export function hostRemindersPort(open: (doc: string, at: number) => void): Remi
     open,
     indexed: async () => (await vaultStatus()).indexing !== "running",
     notificationsOn: async () => (await settings(TASKS)).find((entry) => entry.spec.key === NOTIFICATIONS_SETTING)?.value !== false,
+    rung: async () => readRung(await api.viewState<unknown>(RUNG_STATE)),
+    showRung: async () => (await settings(TASKS)).find((entry) => entry.spec.key === STARTUP_RUNG_SETTING)?.value === true,
   };
 }
 
 /// Il dialogo dei promemoria passati. Con più promemoria del limite, dopo
 /// l'ultimo «Fatto» mostra i successivi; si chiude da sé quando non ne resta
-/// nessuno. `lifetime` lo chiude con la finestra o col vault.
-export function showPastReminders(list: ReminderList, port: RemindersPort, lifetime: Lifetime, now = new Date()): void {
+/// nessuno. `lifetime` lo chiude con la finestra o col vault. Con `filter`
+/// che li vuole, i promemoria già suonati stanno in fondo, sotto una riga che
+/// lo dice.
+export function showPastReminders(
+  list: ReminderList,
+  port: RemindersPort,
+  lifetime: Lifetime,
+  now = new Date(),
+  filter: PastFilter = NO_RUNG,
+): void {
   const own = openLifetime();
   lifetime.add(() => own.close());
   const language = resolvedLanguage();
@@ -138,6 +230,9 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
   /// Ce ne sono altri oltre quelli in elenco.
   let more = list.more;
   let moreRow: HTMLElement | null = null;
+  /// La riga «Già suonati»: c'è finché in elenco c'è un promemoria suonato.
+  let groupRow: HTMLElement | null = null;
+  const isRung = (entry: ReminderEntry): boolean => filter.showRung && filter.rung.has(rungKey(entry));
   let handle: ReturnType<typeof openDialog<null>> | null = null;
 
   const addRow = (entry: ReminderEntry): void => {
@@ -180,8 +275,26 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
     actions.append(openButton, doneButton);
     row.append(text, actions);
     rows.set(row, entry);
-    if (moreRow) body.insertBefore(row, moreRow);
-    else body.append(row);
+    if (isRung(entry)) {
+      row.dataset.rung = "";
+      if (!groupRow) {
+        groupRow = document.createElement("li");
+        groupRow.className = "reminders-group";
+        groupRow.textContent = t("reminders.startup.rung_group");
+        body.insertBefore(groupRow, moreRow);
+      }
+      body.insertBefore(row, moreRow);
+    } else {
+      body.insertBefore(row, groupRow ?? moreRow);
+    }
+  };
+
+  /// Toglie la riga «Già suonati» quando sotto non resta niente.
+  const dropEmptyGroup = (): void => {
+    if (groupRow && ![...rows.values()].some(isRung)) {
+      groupRow.remove();
+      groupRow = null;
+    }
   };
 
   /// La riga in fondo che dice che ce ne sono altri, o perché non si sono
@@ -206,11 +319,10 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
   /// Dopo l'ultimo «Fatto», con altri oltre il limite: i successivi al posto
   /// di quelli fatti.
   const refill = async (): Promise<void> => {
-    const fresh = await port.ask(wallMinute(now), STARTUP_LIMIT + done.size);
+    const fresh = await askPast(port, wallMinute(now), STARTUP_LIMIT, filter, done, keyOf);
     if (own.closed) return;
-    const left = fresh.reminders.filter((entry) => !done.has(keyOf(entry)));
-    more = fresh.more || left.length > STARTUP_LIMIT;
-    for (const entry of left.slice(0, STARTUP_LIMIT)) addRow(entry);
+    more = fresh.more;
+    for (const entry of fresh.reminders) addRow(entry);
     showMore(more ? t("reminders.startup.more") : null);
   };
 
@@ -218,10 +330,15 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
   /// cambiato da quando l'elenco è apparso (la spunta non porta una
   /// revisione: rovescerebbe un compito già spuntato altrove).
   const markDone = async (row: HTMLElement, entry: ReminderEntry, button: HTMLButtonElement, say: HTMLElement): Promise<void> => {
+    // Il fuoco si legge prima di spegnere il pulsante: un pulsante spento lo
+    // perde, e dopo l'attesa sarebbe già sul corpo della pagina (UX-3801).
+    const hadFocus = row.contains(document.activeElement);
     button.disabled = true;
     say.hidden = true;
     try {
-      const fresh = await port.ask(wallMinute(now), STARTUP_LIMIT * 4);
+      // I nascosti stanno nella risposta come gli altri: se ne chiedono tanti
+      // in più, perché il compito sia trovato anche dietro di loro.
+      const fresh = await port.ask(wallMinute(now), Math.min(ASK_MAX, STARTUP_LIMIT * 4 + filter.rung.size + done.size));
       if (own.closed) return;
       const still = fresh.reminders.some((each) => each.doc === entry.doc && each.at === entry.at && each.when === entry.when);
       if (still) await port.done(entry.doc, entry.at);
@@ -236,14 +353,23 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
     }
     // Il fuoco era sul «Fatto» della riga che se ne va: passa al «Fatto»
     // della riga dopo (o di quella prima), così la tastiera non lo perde.
-    const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLElement | null;
-    const hadFocus = row.contains(document.activeElement);
+    const sibling = (step: (el: Element) => Element | null): HTMLButtonElement | null => {
+      for (let el = step(row); el; el = step(el)) {
+        const found = el.querySelector<HTMLButtonElement>("button[data-done]");
+        if (found) return found;
+      }
+      return null;
+    };
+    const next = sibling((el) => el.nextElementSibling) ?? sibling((el) => el.previousElementSibling);
+    const closeButton = (): HTMLButtonElement | null =>
+      handle?.element.querySelector<HTMLButtonElement>(".kit-dialog-actions button") ?? null;
     row.remove();
     rows.delete(row);
+    dropEmptyGroup();
     if (rows.size === 0 && more) {
       // Mentre arrivano i successivi il fuoco aspetta su Chiudi, non sul
       // corpo della pagina.
-      if (hadFocus) handle?.element.querySelector<HTMLButtonElement>(".kit-dialog-actions button")?.focus();
+      if (hadFocus) closeButton()?.focus();
       try {
         await refill();
       } catch (error) {
@@ -268,7 +394,9 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
       return;
     }
     retitle();
-    if (hadFocus) next?.querySelector<HTMLButtonElement>("button[data-done]")?.focus();
+    // Senza un «Fatto» vicino, il fuoco va su Chiudi: resta nel dialogo, e
+    // Esc lo chiude sempre.
+    if (hadFocus) (next ?? closeButton())?.focus();
   };
 
   /// Il titolo conta le righe ancora aperte; oltre il limite dice «N+».
@@ -284,7 +412,7 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
 
   handle = openDialog<null>({
     title: titleFor(list.reminders.length),
-    description: t("reminders.startup.description"),
+    description: t(list.reminders.some(isRung) ? "reminders.startup.description_rung" : "reminders.startup.description"),
     body,
     actions: [{ id: "close", label: t("reminders.startup.close"), kind: "primary", value: null, autofocus: true }],
     dismissValue: null,
@@ -332,9 +460,11 @@ export function mountReminders(lifetime: Lifetime, port: RemindersPort): void {
       }
       shown.add(root);
       const now = new Date();
-      const list = await port.ask(wallMinute(now), STARTUP_LIMIT).catch(() => null);
+      const filter = await pastFilter(port);
+      if (own.closed || openVaultRoot() !== root) return;
+      const list = await askPast(port, wallMinute(now), STARTUP_LIMIT, filter).catch(() => null);
       if (own.closed || openVaultRoot() !== root || !list || list.reminders.length === 0) return;
-      showPastReminders(list, port, own, now);
+      showPastReminders(list, port, own, now, filter);
     };
     const later = (): void => {
       const timer = setTimeout(() => void look(), INDEX_POLL_MS);

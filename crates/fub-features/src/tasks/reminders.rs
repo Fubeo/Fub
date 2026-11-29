@@ -79,6 +79,7 @@ use fub_abi::model::{Block, DocId, DocumentModel};
 use fub_abi::rules::tasks::{
     civil_minute, reminder_minute, reminder_text, task_reminder, task_text,
 };
+use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::text::{Arg, Strings, Text};
 use fub_abi::traits::{
     EntryKind, HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, QueryKind, QueryRoute,
@@ -124,6 +125,31 @@ pub(super) const REMINDER_OPEN: &str = "reminder_open";
 pub(super) const REMINDER_MORE: &str = "reminder_more";
 pub(super) const REMINDER_MANY: &str = "reminder_many";
 const COUNT: &str = "count";
+
+/// L'impostazione «All'avvio, anche i promemoria già suonati». Spenta (di
+/// serie) l'elenco dei promemoria passati mostra solo quelli che non si sono
+/// visti: arrivati a Fub chiuso, a notifiche spente o con una notifica che il
+/// sistema ha rifiutato. Accesa, mostra anche quelli già suonati a schermo,
+/// in un gruppo a parte. La legge la shell (`apps/client/src/panels/reminders.ts`);
+/// quali si sono visti lo ricorda il notificatore dell'app
+/// (`crates/fub-app/src/promemoria.rs`), nello stato di vista della macchina.
+/// È della macchina come quel ricordo.
+pub const STARTUP_RUNG_KEY: &str = "tasks.startup_rung";
+pub(super) const S_STARTUP_RUNG: &str = "s_startup_rung";
+pub(super) const S_STARTUP_RUNG_DESC: &str = "s_startup_rung_desc";
+pub(super) const S_GROUP: &str = "s_reminders_group";
+
+/// Le impostazioni del componente dei compiti.
+pub fn settings() -> Vec<SettingSpec> {
+    vec![SettingSpec::new(
+        STARTUP_RUNG_KEY,
+        Text::key(S_STARTUP_RUNG),
+        SettingKind::Toggle { default: false },
+    )
+    .describing(Text::key(S_STARTUP_RUNG_DESC))
+    .grouped(Text::key(S_GROUP))
+    .for_machine()]
+}
 
 /// La domanda della rotta dei promemoria.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

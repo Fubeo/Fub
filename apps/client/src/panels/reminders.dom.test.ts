@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mountReminders,
   readReminderList,
+  readRung,
+  rungKey,
   showPastReminders,
   wallMinute,
   type ReminderEntry,
@@ -30,6 +32,8 @@ function fakePort(list: ReminderList, overrides: Partial<RemindersPort> = {}) {
     open: vi.fn(),
     indexed: vi.fn(async () => true),
     notificationsOn: vi.fn(async () => true),
+    rung: vi.fn(async (): Promise<ReadonlySet<string>> => new Set<string>()),
+    showRung: vi.fn(async () => false),
     ...overrides,
   } satisfies RemindersPort;
   return port;
@@ -59,6 +63,14 @@ describe("la risposta dell'indice", () => {
     expect(readReminderList({ reminders: [{ doc: "a.md", at: "12", when: "x", text: "" }] })).toBeNull();
     expect(readReminderList({ more: false })).toBeNull();
     expect(readReminderList(null)).toBeNull();
+  });
+
+  it("il ricordo dei suonati si legge soltanto con la sua forma: il resto non nasconde niente", () => {
+    const value = { version: 1, rung: [{ doc: call.doc, when: call.when, text: call.text }, { doc: 3 }] };
+    expect([...readRung(value)]).toEqual([rungKey(call)]);
+    expect(readRung({ version: 2, rung: value.rung }).size).toBe(0);
+    expect(readRung(null).size).toBe(0);
+    expect(readRung("rotto").size).toBe(0);
   });
 
   it("l'ora del muro è nella forma che l'indice confronta", () => {
@@ -123,6 +135,33 @@ describe("il dialogo dei promemoria passati", () => {
     button(rows()[1]!, "Fatto").click();
     await vi.waitFor(() => expect(rows()).toHaveLength(1));
     expect(title()).toBe("Un promemoria passato");
+    life.close();
+  });
+
+  it("il fuoco del «Fatto» si legge prima di spegnerlo: resta nel dialogo, e Esc lo chiude (UX-3801)", async () => {
+    const life = openLifetime();
+    const port = fakePort({ reminders: [call, send], more: false });
+    showPastReminders({ reminders: [call, send], more: false }, port, life, NOW);
+    const last = button(rows()[1]!, "Fatto");
+    last.focus();
+    // Un pulsante spento perde il fuoco, come in WebKit: prima la spunta
+    // leggeva il fuoco dopo, lo trovava sul corpo della pagina e non lo
+    // rimetteva nel dialogo.
+    const disabled = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, "disabled")!;
+    Object.defineProperty(last, "disabled", {
+      configurable: true,
+      get: () => disabled.get!.call(last),
+      set: (value: boolean) => {
+        disabled.set!.call(last, value);
+        if (value) last.blur();
+      },
+    });
+    last.click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    expect(dialog()!.querySelector(".kit-dialog-title")!.textContent).toBe("Un promemoria passato");
+    expect(document.activeElement).toBe(button(rows()[0]!, "Fatto"));
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
     life.close();
   });
 
@@ -207,6 +246,69 @@ describe("il dialogo dei promemoria passati", () => {
     expect(rows()).toHaveLength(0);
     expect(dialog()).not.toBeNull();
     life.close();
+  });
+});
+
+describe("i promemoria già suonati (UX-1802)", () => {
+  it("con l'impostazione accesa stanno in fondo, sotto una riga che lo dice", async () => {
+    const life = openLifetime();
+    const port = fakePort({ reminders: [call, send], more: false });
+    const filter = { rung: new Set([rungKey(call)]), showRung: true };
+    showPastReminders({ reminders: [call, send], more: false }, port, life, NOW, filter);
+    const items = [...dialog()!.querySelectorAll<HTMLElement>(".reminders-list > li")];
+    expect(items.map((li) => li.className)).toEqual(["reminders-row", "reminders-group", "reminders-row"]);
+    expect(items[1]!.textContent).toBe("Già suonati, compito ancora aperto");
+    expect(items[2]!.textContent).toContain("Chiama Anna");
+    expect(items[2]!.hasAttribute("data-rung")).toBe(true);
+    expect(items[0]!.hasAttribute("data-rung")).toBe(false);
+    expect(dialog()!.textContent).toContain("in fondo quelli già suonati");
+    expect(dialog()!.querySelector(".kit-dialog-title")!.textContent).toBe("2 promemoria passati");
+    // Fatto l'ultimo suonato, la riga del gruppo se ne va con lui.
+    button(items[2]!, "Fatto").click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    expect(dialog()!.querySelector(".reminders-group")).toBeNull();
+    life.close();
+  });
+
+  let life = openLifetime();
+  beforeEach(() => { life = openLifetime(); });
+  afterEach(() => life.close());
+  async function opened(port: RemindersPort): Promise<void> {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(NOW);
+    mountReminders(life, port);
+    state.vaultRoot = "/vault";
+    emit("vault", "/vault");
+    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.waitFor(() => expect(port.ask).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it("di serie quelli suonati a schermo non tornano; quello la cui notifica non è stata mostrata sì", async () => {
+    // Il notificatore ha ricordato «Chiama Anna»; la notifica di «Manda il
+    // preventivo» il sistema l'ha rifiutata, e non è nel ricordo.
+    const port = fakePort({ reminders: [call, send], more: false }, { rung: vi.fn(async () => new Set([rungKey(call)])) });
+    await opened(port);
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    // Se ne chiedono tanti in più quanti i nascosti, perché non rubino il posto.
+    expect(port.ask).toHaveBeenCalledWith("2026-11-18 10:00", 51);
+    expect(rows().map((row) => row.querySelector(".reminders-task")!.textContent)).toEqual(["Manda il preventivo"]);
+    expect(dialog()!.querySelector(".kit-dialog-title")!.textContent).toBe("Un promemoria passato");
+    expect(dialog()!.querySelector(".reminders-group")).toBeNull();
+  });
+
+  it("tutti già suonati: niente dialogo", async () => {
+    const port = fakePort({ reminders: [call], more: false }, { rung: vi.fn(async () => new Set([rungKey(call)])) });
+    await opened(port);
+    expect(dialog()).toBeNull();
+  });
+
+  it("un ricordo che non si legge non nasconde niente", async () => {
+    const port = fakePort({ reminders: [call], more: false }, { rung: vi.fn(async () => { throw new Error("stato illeggibile"); }) });
+    await opened(port);
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(rows()).toHaveLength(1);
   });
 });
 

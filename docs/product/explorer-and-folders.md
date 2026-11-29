@@ -31,7 +31,11 @@ finché il puntatore resta fermo: non copre le voci appena aperte. Righe e
 appuntate rispondono soltanto al tasto sinistro: il centrale non apre né chiude
 una cartella e non apre una nota. Ctrl-clic (Cmd-clic sul Mac) aggiunge o
 toglie una nota dalla scelta, Maiusc-clic sceglie le note fra l'ultima toccata
-e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. La barra della scelta sta
+e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. Come in un gestore di file,
+la nota aperta con un clic semplice conta come scelta: il primo Ctrl-clic dopo
+di lei la mette nella scelta insieme a quella cliccata (un clic e cinque
+Ctrl-clic fanno «6 scelte»), e il primo Maiusc-clic parte da lei. Una nota
+aperta che l'albero non mostra (in una cartella chiusa) resta fuori. La barra della scelta sta
 sotto l'albero, ferma in fondo alla colonna, così comparendo non sposta le
 righe sotto il puntatore: dice quante note sono scelte e offre «Sposta in…»,
 «In una cartella nuova», «Sposta nel cestino» e «Deseleziona»; Esc la azzera.
