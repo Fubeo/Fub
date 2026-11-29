@@ -225,7 +225,7 @@ describe("lo spazio «Esporta in PDF»", () => {
     const again = root.querySelector<HTMLButtonElement>('[data-section="pagina"] .export-section-head')!;
     expect(again.querySelector(".export-section-summary")?.textContent).toBe("A4 orizzontale");
     expect(document.activeElement).toBe(again);
-    expect(root.querySelector(".export-profile-name")?.textContent).toBe("Di serie · cambiato");
+    expect(root.querySelector(".export-profile-name")?.textContent).toBe("Di serie · modificato");
     space.close();
   });
 
