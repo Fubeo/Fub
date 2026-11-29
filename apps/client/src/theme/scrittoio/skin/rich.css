@@ -910,6 +910,23 @@
   flex: none;
   gap: var(--space-3);
 }
+/* La riga che apre il gruppo dei promemoria già suonati (impostazione
+   «All'avvio, anche i promemoria già suonati»): un'intestazione sommessa,
+   non una riga da spuntare. La riga dopo di lei non ripete il filetto. */
+.reminders-group {
+  padding: var(--space-5) 0 var(--space-2);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.reminders-group:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.reminders-group + .reminders-row {
+  border-top: 0;
+}
 .reminders-more {
   padding: var(--space-4) 0 0;
   border-top: 1px solid var(--border);

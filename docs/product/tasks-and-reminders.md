@@ -97,7 +97,10 @@ Il nome della nota d'origine, accanto al compito, apre la nota.
   non ha un indice attivo, la vista lo dice invece di mostrare un elenco vuoto.
 - Il `⏰` ha la sua pastiglia soltanto in Live: in Lettura e nel recinto dei
   compiti (```` ```tasks ````) resta testo.
-- L'elenco dei promemoria passati non ricorda chi li ha già visti: un
+- Quali promemoria sono già suonati lo sa soltanto la macchina che li ha
+  mostrati: su un altro computer, o dopo aver cancellato la configurazione di
+  Fub, un promemoria già visto torna nell'elenco dei promemoria passati.
+  Con l'impostazione «All'avvio, anche i promemoria già suonati» accesa, un
   promemoria passato di un compito aperto torna a ogni apertura del vault,
   finché il compito non è fatto o il `⏰` non è cambiato.
 
@@ -193,14 +196,33 @@ Linux non c'è un servizio di notifiche) l'app lo scrive nel log e va avanti.
 
 ### I promemoria passati, all'avvio
 
-Quando il vault si apre e il suo indice è pronto, un dialogo elenca i compiti
-aperti il cui promemoria è già passato, dal più vecchio, al più 50 (oltre, una
-riga dice che ce ne sono altri). Ogni riga ha il testo del compito, l'ora e la
+Quando il vault si apre e il suo indice è pronto (di solito una o due decine di
+secondi dopo l'avvio, di più in un vault grande: il dialogo aspetta l'indice per
+non mostrare un elenco a metà), un dialogo elenca i compiti aperti il cui
+promemoria è passato **senza che la persona ne abbia visto la notifica**: la
+sua ora è arrivata a Fub chiuso, con le notifiche spente, o il sistema non ha
+mostrato la notifica. Sono in ordine dal più vecchio, al più 50 (oltre, una
+riga dice che ce ne sono altri).
+
+Un promemoria suonato a schermo con l'app aperta, di serie, non torna: la sua
+notifica l'hai già vista. Lo ricorda l'app quando il sistema accetta la
+notifica, nello stato di vista di questa macchina e di questo vault (la chiave
+`reminders.rung` del file `view-state.json` nella configurazione di Fub, mai
+nella nota), e il ricordo resta dopo un riavvio. Una notifica rifiutata, o
+quella che conta «altri N promemoria» senza nominarli, non conta come vista:
+quei promemoria tornano all'avvio. Se il ricordo non si legge, il dialogo
+mostra tutto: rivedere un promemoria è meglio che perderne uno.
+
+Chi vuole ritrovarli tutti accende **Impostazioni → Componenti → Compiti →
+All'avvio, anche i promemoria già suonati**: i promemoria già suonati con il
+compito ancora aperto tornano allora a ogni avvio, in fondo all'elenco, sotto la
+riga «Già suonati, compito ancora aperto». Ogni riga ha il testo del compito, l'ora e la
 nota (con la sezione), e due pulsanti: **Apri** chiude il dialogo e porta al
 compito; **Fatto** lo spunta nella nota d'origine e toglie la riga. Il titolo
 conta le righe rimaste («2 promemoria passati», «Un promemoria passato»; con la
 riga «altri» il conto resta «N+») e il fuoco passa al **Fatto** della riga
-dopo. Con la riga «altri», dopo l'ultimo **Fatto** il dialogo rilegge l'indice
+dopo (o su **Chiudi**, se non c'è: il fuoco resta nel dialogo ed Esc lo
+chiude sempre). Con la riga «altri», dopo l'ultimo **Fatto** il dialogo rilegge l'indice
 e mostra i successivi (al più altri 50, senza quelli appena fatti anche se
 l'indice non ha ancora riletto la nota), col fuoco sul primo **Fatto**; se
 l'indice non risponde il dialogo resta aperto e lo dice nella riga «altri».

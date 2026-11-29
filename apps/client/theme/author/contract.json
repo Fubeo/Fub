@@ -1565,6 +1565,7 @@
     "reminders-where",
     "reminders-error",
     "reminders-actions",
+    "reminders-group",
     "reminders-more",
     "block-tasks",
     "block-query-note",
@@ -4156,6 +4157,7 @@
     "reminders-where": "cornice",
     "reminders-error": "cornice",
     "reminders-actions": "cornice",
+    "reminders-group": "cornice",
     "reminders-more": "cornice",
     "block-tasks": "segno",
     "block-query-note": "segno",
@@ -9336,6 +9338,7 @@
         "reminders-where",
         "reminders-error",
         "reminders-actions",
+        "reminders-group",
         "reminders-more"
       ],
       "states": [
@@ -13775,7 +13778,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2589,
+    "hooks": 2590,
     "state_names": 7,
     "assigned_states": 1246,
     "components": 371,
