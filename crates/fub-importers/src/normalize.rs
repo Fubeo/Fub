@@ -12,24 +12,26 @@
 
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    InvokeMode, ParamKind, ParamSpec,
+    Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit, Undo,
 };
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::model::{DocId, Span};
-use fub_abi::text::Text;
+use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{CommandProvider, HostApi};
 use fub_abi::PluginError;
+
+use crate::command_strings as strings;
 
 pub const IMPORT_NORMALIZE: &str = "import.normalize";
 pub const IMPORT_CONVERT_LEGACY: &str = "import.convert_legacy";
 pub const IMPORT_DEDUPE: &str = "import.dedupe";
 
 fn spec(id: &str, title: &str, desc: &str) -> CommandSpec {
-    CommandSpec::new(id, Text::from(title))
-        .describing(Text::from(desc))
+    CommandSpec::new(id, Text::key(title))
+        .describing(Text::key(desc))
         .with_param(ParamSpec::new(
             "docs",
-            Text::from("Documents"),
+            Text::key(strings::PARAM_DOCS),
             ParamKind::Documents,
         ))
         .with_scope(CommandScope::writing(CommandReach::Documents))
@@ -56,16 +58,39 @@ fn target_docs(args: &Args<'_>, host: &dyn HostApi) -> Result<Vec<DocId>, Plugin
         .collect())
 }
 
-fn plan_edits(
-    summary: impl Into<Text>,
-    edits: Vec<(DocId, EditRequest)>,
-) -> Result<CommandOutcome, PluginError> {
-    let planned = edits
-        .into_iter()
-        .map(|(doc, edit)| fub_abi::command::PlannedEdit::new(doc, edit))
-        .collect::<Vec<_>>();
-    Ok(CommandOutcome::done()
-        .with_effect(CommandEffect::Plan(CommandPlan::of_edits(summary, planned))))
+/// Le frasi di un comando di sistemazione: il piano, l'esito pieno, l'esito a
+/// metà e l'etichetta di «Annulla». Chiavi di [`crate::command_strings`].
+struct Phrases {
+    plan: &'static str,
+    done: &'static str,
+    partial: &'static str,
+    undo: &'static str,
+}
+
+const NORMALIZE: Phrases = Phrases {
+    plan: strings::NORMALIZE_PLAN,
+    done: strings::NORMALIZE_DONE,
+    partial: strings::NORMALIZE_DONE_PARTIAL,
+    undo: strings::NORMALIZE_UNDO,
+};
+
+const CONVERT: Phrases = Phrases {
+    plan: strings::CONVERT_PLAN,
+    done: strings::CONVERT_DONE,
+    partial: strings::CONVERT_DONE_PARTIAL,
+    undo: strings::CONVERT_UNDO,
+};
+
+/// Una frase del catalogo coi suoi conti: i numeri viaggiano come numeri, e la
+/// lingua di chi guarda li compone.
+fn counted(key: &str, counts: &[(&str, usize)]) -> Text {
+    Text::message(
+        key,
+        counts
+            .iter()
+            .map(|(name, value)| Arg::int(*name, *value as i64))
+            .collect(),
+    )
 }
 
 /// Normalize line endings/trailing whitespace/legacy task + highlight forms.
@@ -88,24 +113,18 @@ fn normalize_source(source: &str) -> Option<String> {
     }
 }
 
-/// Legacy remnants: `[[bear://…]]`, `craft://…`, `((uid))`, TextBundle
-/// `assets/` absolute leftovers → vault-local equivalents or markers.
-fn convert_legacy_source(source: &str, report: &mut Vec<String>) -> Option<String> {
+/// Legacy remnants: `bear://…` and `craftdocs://…` links have no vault
+/// equivalent and get a visible marker. Roam `((uid))` references stay
+/// verbatim. Il piano mostra ogni sostituzione nota per nota: l'esito non
+/// la ripete.
+fn convert_legacy_source(source: &str) -> Option<String> {
     let mut out = source.to_string();
     let mut changed = false;
     for (pat, rep) in [("bear://", "[bear-link]"), ("craftdocs://", "[craft-link]")] {
         if out.contains(pat) {
-            report.push(format!(
-                "legacy scheme `{pat}` marked (no vault equivalent)"
-            ));
             out = out.replace(pat, rep);
             changed = true;
         }
-    }
-    // Roam `((uid))` refs: keep verbatim but space them so they never parse
-    // as something else.
-    if out.contains("((") {
-        report.push("roam ((uid)) references kept verbatim".to_string());
     }
     if changed {
         Some(out)
@@ -128,60 +147,70 @@ fn run_on_docs(
     docs: &[DocId],
     mode: InvokeMode,
     host: &mut dyn HostApi,
-    summary: Text,
-    undo_label: Text,
-    convert: impl Fn(&str, &mut Vec<String>) -> Option<String>,
+    phrases: &Phrases,
+    convert: impl Fn(&str) -> Option<String>,
 ) -> Result<CommandOutcome, PluginError> {
     let mut planned: Vec<(DocId, EditRequest)> = Vec::new();
-    let mut notes: Vec<String> = Vec::new();
+    // Una nota che non si legge non si tocca, e l'esito la nomina col suo
+    // errore tipizzato (§23.14) invece di una frase composta qui.
+    let mut failures: Vec<Failure> = Vec::new();
     for doc in docs {
         let source = match host.read_document(doc) {
             Ok(s) => s,
             Err(e) => {
-                notes.push(format!("{doc}: skipped ({e})"));
+                failures.push(Failure::of(doc.clone(), e));
                 continue;
             }
         };
-        let mut rep: Vec<String> = Vec::new();
-        if let Some(next) = convert(&source, &mut rep) {
-            for r in rep {
-                notes.push(format!("{doc}: {r}"));
-            }
+        if let Some(next) = convert(&source) {
             planned.push((doc.clone(), whole_edit(&source, &next)));
         }
     }
     if mode.is_dry_run() {
-        return plan_edits(summary, planned);
+        let summary = counted(
+            phrases.plan,
+            &[("count", planned.len()), ("total", docs.len())],
+        );
+        let attempted = planned.len() + failures.len();
+        let edits = planned
+            .into_iter()
+            .map(|(doc, edit)| PlannedEdit::new(doc, edit))
+            .collect::<Vec<_>>();
+        let plan = CommandPlan::of_edits(summary, edits);
+        let done = plan.docs.len();
+        return Ok(CommandOutcome::done()
+            .with_effect(CommandEffect::Plan(plan))
+            .partially(Partial::of(attempted, done, failures)));
     }
-    let mut failed = 0usize;
+    let attempted = planned.len() + failures.len();
     let mut applied: Vec<(DocId, EditRequest)> = Vec::new();
-    for (doc, req) in &planned {
-        match host.apply_edit(doc, req.clone()) {
+    for (doc, req) in planned {
+        match host.apply_edit(&doc, req) {
             Ok(rep) => {
                 if !rep.is_empty() {
-                    applied.push((doc.clone(), rep.inverse()));
+                    applied.push((doc, rep.inverse()));
                 }
             }
-            Err(_) => failed += 1,
+            Err(e) => failures.push(Failure::of(doc, e)),
         }
     }
-    let mut outcome = CommandOutcome::notify(Text::from(format!(
-        "{}: {} updated, {} failed{}",
-        summary,
-        applied.len(),
-        failed,
-        if notes.is_empty() {
-            String::new()
-        } else {
-            format!("; {}", notes.join("; "))
-        }
-    )));
+    let notify = if failures.is_empty() {
+        counted(phrases.done, &[("count", applied.len())])
+    } else {
+        counted(
+            phrases.partial,
+            &[("count", applied.len()), ("failed", failures.len())],
+        )
+    };
+    let partial = Partial::of(attempted, applied.len(), failures);
+    let mut outcome = CommandOutcome::notify(notify).partially(partial);
     if !applied.is_empty() {
-        outcome = outcome.undoable(fub_abi::command::Undo::of_edits(
-            undo_label,
+        let undo = counted(phrases.undo, &[("count", applied.len())]);
+        outcome = outcome.undoable(Undo::of_edits(
+            undo,
             applied
                 .into_iter()
-                .map(|(doc, inv)| fub_abi::command::PlannedEdit::new(doc, inv))
+                .map(|(doc, inv)| PlannedEdit::new(doc, inv))
                 .collect(),
         ));
     }
@@ -195,19 +224,15 @@ impl CommandProvider for ImportCommands {
         vec![
             spec(
                 IMPORT_NORMALIZE,
-                "Normalize imported notes",
-                "Line endings, trailing space, legacy task/highlight forms, with preview.",
+                strings::NORMALIZE_TITLE,
+                strings::NORMALIZE_DESC,
             ),
             spec(
                 IMPORT_CONVERT_LEGACY,
-                "Convert legacy syntax",
-                "Bear/Craft/Roam remnants to vault equivalents, with preview.",
+                strings::CONVERT_TITLE,
+                strings::CONVERT_DESC,
             ),
-            spec(
-                IMPORT_DEDUPE,
-                "Dedupe repeated imports",
-                "Plan skips for notes with identical source ids/hashes.",
-            ),
+            spec(IMPORT_DEDUPE, strings::DEDUPE_TITLE, strings::DEDUPE_DESC),
         ]
         .into_iter()
         .chain(crate::transfer_commands::specs())
@@ -241,25 +266,11 @@ impl CommandProvider for ImportCommands {
         match command {
             IMPORT_NORMALIZE => {
                 let docs = target_docs(&a, host)?;
-                run_on_docs(
-                    &docs,
-                    mode,
-                    host,
-                    Text::from(format!("normalize {} note(s)", docs.len())),
-                    Text::from("Undo normalize"),
-                    |s, _| normalize_source(s),
-                )
+                run_on_docs(&docs, mode, host, &NORMALIZE, normalize_source)
             }
             IMPORT_CONVERT_LEGACY => {
                 let docs = target_docs(&a, host)?;
-                run_on_docs(
-                    &docs,
-                    mode,
-                    host,
-                    Text::from(format!("convert legacy syntax in {} note(s)", docs.len())),
-                    Text::from("Undo legacy conversion"),
-                    convert_legacy_source,
-                )
+                run_on_docs(&docs, mode, host, &CONVERT, convert_legacy_source)
             }
             IMPORT_DEDUPE => {
                 // Repeatable re-imports: group by (source_file, source_row)
@@ -281,14 +292,10 @@ impl CommandProvider for ImportCommands {
                         seen.insert(key, doc.clone());
                     }
                 }
-                let summary = Text::from(format!(
-                    "dedupe: {} duplicate(s) of {}",
-                    dups.len(),
-                    docs.len()
-                ));
+                let counts = [("count", dups.len()), ("total", docs.len())];
                 if mode.is_dry_run() {
                     let mut plan = CommandPlan {
-                        summary,
+                        summary: counted(strings::DEDUPE_PLAN, &counts),
                         docs: dups.clone(),
                         edits: Vec::new(),
                     };
@@ -296,7 +303,10 @@ impl CommandProvider for ImportCommands {
                     plan.docs.dedup();
                     return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(plan)));
                 }
-                Ok(CommandOutcome::notify(summary))
+                Ok(CommandOutcome::notify(counted(
+                    strings::DEDUPE_DONE,
+                    &counts,
+                )))
             }
             other => Err(PluginError::UnknownCommand(other.to_string().into())),
         }

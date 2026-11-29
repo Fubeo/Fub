@@ -1192,6 +1192,17 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-importers/src/transfer_commands.rs::known_jobs",
+            (
+                Family::FolderBoundary,
+                "toglie la `/` finale a un prefisso **costante** dello spazio dati privato del \
+                 plugin (`imports/staging/`, `imports/commit/`) perché `data_list` vuole il \
+                 nome della cartella. Non tocca nomi del vault né scritti dall'utente: un nome \
+                 trovato che non è un id di job valido resta fuori, e la regola dell'id è \
+                 `StagingManifest::validate_job`, non questa riga.",
+            ),
+        ),
+        (
             "crates/fub-abi/src/rules/path_policy.rs::from_outside",
             (
                 Family::FolderBoundary,

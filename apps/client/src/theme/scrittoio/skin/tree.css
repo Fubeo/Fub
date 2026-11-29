@@ -136,6 +136,29 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Un nome diviso dove smette di somigliare ai fratelli (`panels/tree-names.ts`):
+   l'inizio in comune si stringe per primo, fino a tre caratteri e i puntini, e
+   la parte che distingue resta in vista. Se neanche quella ci sta, si taglia
+   anche lei in fondo. `pre` tiene lo spazio fra le due metà, che a fine
+   riquadro andrebbe perso. */
+.row-name.divisa {
+  display: flex;
+  min-width: 0;
+}
+.row-name-head,
+.row-name-tail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.row-name-head {
+  flex: 0 1 auto;
+  min-width: 3ch;
+}
+.row-name-tail {
+  flex: 0 0 auto;
+  max-width: calc(100% - 3ch);
+}
 
 /* **La colonna dell'icona**, larga `--drawer-icon` per tutti: l'emoji scelta,
    la cartella, o il foglietto disegnato qui sotto per chi non ne ha una. */
