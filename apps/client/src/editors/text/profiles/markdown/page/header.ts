@@ -18,6 +18,7 @@ import { createList, openPopover, textField, type PopoverHandle } from "../../..
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { iconEl } from "../../../../../ui/icons";
 import { drawPageMark, pageMarkLabel, pageMarkValue } from "../../../../../ui/page-mark";
+import type { NoticeMessage } from "../../../../../ui/notify";
 import { markPresence } from "../../../../core/presence";
 import type { PropertiesDisplay } from "../../../properties-display";
 import { lastEntry, listItems, propertyBlock, type PropertyBlock, type PropertyEntry, type PropertyWrite } from "../properties";
@@ -45,7 +46,7 @@ export interface PageOptions {
   /// Il nome della pagina: il titolo.
   readonly page?: () => string | null;
   /// Dice all'utente com'è andata un'azione che non si vede nel testo.
-  readonly notify?: (message: string, tone: "info" | "guasto") => void;
+  readonly notify?: (message: NoticeMessage, tone: "info" | "guasto") => void;
   /// La nota è la pagina di una cartella (`X/_index.md`).
   readonly folderPage?: () => boolean;
   /// Rinomina la pagina: `null` se è andata, altrimenti il perché no.
@@ -202,7 +203,7 @@ export interface PageHost {
   classes(): readonly string[];
   /// Rinomina col titolo scritto; `null` se è andata.
   rename?(name: string): Promise<string | null>;
-  notify?(message: string, tone: "info" | "guasto"): void;
+  notify?(message: NoticeMessage, tone: "info" | "guasto"): void;
   /// «Nuova sottopagina»: crea, scrive il link e dice com'è andata.
   subpage?(name: string): Promise<void>;
   /// Il valore di una proprietà premuto: lo YAML si apre su quella voce.

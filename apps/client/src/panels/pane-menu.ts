@@ -34,7 +34,7 @@ import { writeChrome } from "../state/machine-chrome";
 import { LINK_CLICK_KEY, type LinkClick } from "../state/note-peek";
 import { displayBinding } from "../ui/commands";
 import type { MenuItem } from "../ui/menu";
-import { notify } from "../ui/notify";
+import { notify, withCode } from "../ui/notify";
 import { currentToolbarForm, TOOLBAR_SETTING, type ToolbarForm } from "./format-bar";
 
 /// Ciò che il riquadro dà al menu della nota.
@@ -180,7 +180,8 @@ function pageItems(menu: NotePaneMenu): MenuItem[] {
         checked: font === current,
         run: () => {
           if (!actions.run(pageFontAction(font))) notify(t("pane.menu.page_unwritable"), "info");
-          else if (font !== current) notify(t(font ? "pane.menu.font.written" : "pane.menu.font.cleared", { font: font ?? "" }), "info");
+          // Come il prototipo, la riga scritta si mostra com'è nel file.
+          else if (font !== current) notify(font ? withCode((m) => t("pane.menu.font.written", m), { line: `cssclasses: [${font}]` }) : t("pane.menu.font.cleared"), "info");
         },
       })),
     });

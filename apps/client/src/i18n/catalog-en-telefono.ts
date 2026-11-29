@@ -370,7 +370,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "pane.menu.font.serif": "Serif",
 "pane.menu.font.sans": "Sans serif",
 "pane.menu.font.mono": "Monospaced",
-"pane.menu.font.written": "Written: cssclasses: [{font}]. It applies to this note only.",
+"pane.menu.font.written": "Written: {line}. It applies to this note only.",
 "pane.menu.font.cleared": "Typeface removed from cssclasses: the note goes back to the theme's.",
 "pane.menu.page_unwritable": "The properties at the top of this note are written in a form Fub does not rewrite: change them in the Source view.",
 "pane.menu.typewriter": "Typewriter",

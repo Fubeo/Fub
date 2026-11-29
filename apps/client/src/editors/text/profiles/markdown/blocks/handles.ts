@@ -20,6 +20,7 @@ import { errorText } from "../../../../../host/errors";
 import { type Lifetime, openLifetime } from "../../../../../ui/lifetime";
 import { iconEl } from "../../../../../ui/icons";
 import { attachTooltip } from "../../../../../ui/tooltip";
+import { withCode, type NoticeMessage } from "../../../../../ui/notify";
 import { openSlashAt, slashAvailable } from "../slash";
 import { liveStrings } from "../strings";
 import { blockGesture } from "../block-gesture";
@@ -63,7 +64,7 @@ export interface BlocksOptions {
   /// Il nome della pagina, per il link al blocco: `[[Pagina#^id]]`.
   readonly page?: () => string | null;
   /// Dice all'utente com'è andata un'azione che non si vede nel testo.
-  readonly notify?: (message: string, tone: "info" | "guasto") => void;
+  readonly notify?: (message: NoticeMessage, tone: "info" | "guasto") => void;
   /// La nota è la pagina di una cartella (`X/_index.md`): il titolo è il nome
   /// della cartella, e cambiarlo rinomina la cartella.
   readonly folderPage?: () => boolean;
@@ -1081,7 +1082,11 @@ class HandlesView {
       if (anchor.changes) view.dispatch({ changes: anchor.changes, userEvent: "input" });
       const link = blockLink(options.page?.() ?? null, anchor.fragment);
       writeClipboardText(link).then(
-        () => options.notify?.(liveStrings.t("blocks.link.copied", { link }), "info"),
+        // Come il prototipo: il link e, se è nato adesso, l'id scritto nel
+        // blocco si mostrano com'è scritto nel file.
+        () => options.notify?.(anchor.changes
+          ? withCode((m) => liveStrings.t("blocks.link.copied_new", m), { link, id: anchor.fragment })
+          : withCode((m) => liveStrings.t("blocks.link.copied", m), { link }), "info"),
         (error: unknown) => options.notify?.(liveStrings.t("blocks.link.failed", { reason: errorText(error, "specie") }), "guasto"),
       );
     });

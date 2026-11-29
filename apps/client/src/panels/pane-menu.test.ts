@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const world = vi.hoisted(() => ({
   writes: [] as [string, unknown][],
   fail: false,
-  notes: [] as [string, string][],
+  notes: [] as [unknown, string][],
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -21,8 +21,9 @@ vi.mock("../host/ipc", () => ({
   },
 }));
 vi.mock("../host/query", () => ({ settings: async () => [] }));
-vi.mock("../ui/notify", () => ({
-  notify: (message: string, tone: string) => world.notes.push([message, tone]),
+vi.mock("../ui/notify", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/notify")>()),
+  notify: (message: unknown, tone: string) => world.notes.push([message, tone]),
 }));
 
 import type { EditorActionState, SurfaceEditorActions } from "../editors/core/editor-actions";
@@ -241,7 +242,7 @@ describe("il menu ⋯ di una nota", () => {
     wide.run!();
     fonts[1]!.run!();
     expect(actions.runs).toEqual(["markdown.page.wide", "markdown.page.font.serif"]);
-    expect(world.notes).toEqual([[t("pane.menu.font.written", { font: "serif" }), "info"]]);
+    expect(world.notes).toEqual([[["Scritto: ", { code: "cssclasses: [serif]" }, ". Vale solo per questa nota."], "info"]]);
   });
 
   it("dove la nota non si riscrive, le due voci della pagina non ci sono", () => {

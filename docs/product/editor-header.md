@@ -167,9 +167,12 @@ cssclasses: [wide, sans]
   «Togli» a destra; la ricerca, per nome in italiano o in inglese, filtra la
   scheda aperta, e Invio sceglie il primo risultato. Scelta un'icona, il
   pannello si chiude, il fuoco torna sull'icona e un avviso dice che cosa è
-  stato scritto («Scritto: «icon: 🌱».…»). «Togli», spento in una nota senza
-  icona sua, toglie `icon:` dal frontmatter con l'avviso «Tolta l'icona»; una
-  nota con un tipo mostra allora l'icona del tipo; si legge, senza riscriverlo, anche il nome nudo dei [tipi
+  stato scritto, con la riga del file in forma di codice («Scritto: `icon: 🌱`.…»).
+  «Togli» è sempre acceso: toglie `icon:` dal frontmatter con l'avviso «Tolta
+  l'icona», e una nota con un tipo mostra allora l'icona del tipo. In una nota
+  senza un'icona sua non scrive niente: chiude il pannello e dice che non c'è
+  niente da togliere, o che l'icona che si vede viene dal tipo e si cambia
+  nella nota del tipo. Si legge, senza riscriverlo, anche il nome nudo dei [tipi
   di nota](../reference/note-conventions.md#i-tipi-di-nota), `icon: book`. Una
   figura prende il colore del testo. Un nome sconosciuto o un testo che non è
   un carattere solo (una parola, un path) non si mostra, e torna «Aggiungi

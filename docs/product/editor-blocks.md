@@ -80,7 +80,9 @@ link e il blocco sincronizzato sul blocco della maniglia. Ha:
 - **Copia il link al blocco**: scrive negli appunti `[[Nota#Titolo]]` per un
   titolo e `[[Nota#^id]]` per il resto. Se il blocco non ha un id, ne riceve uno
   di sei caratteri: in coda all'ultima riga per paragrafi, titoli e voci, su una
-  riga sua per gli altri. Un id che c'è già si riusa.
+  riga sua per gli altri. Un id che c'è già si riusa. L'avviso mostra il link
+  in forma di codice e, se l'id è nato adesso, anche l'id («Copiato
+  `[[Nota#^a1b2c3]]`. Il blocco ha ricevuto l'id `^a1b2c3`.»).
 
 La maniglia si trascina (dopo 4 px di movimento; al tocco tenendola premuta
 300 ms): gli occhi si socchiudono e il blocco **va in mano**. È il blocco vero,
