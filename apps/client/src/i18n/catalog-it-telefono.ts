@@ -757,7 +757,7 @@ export const IT_TELEFONO = {
 "commands.panel.search.desc": "Porta i risultati della ricerca nella barra laterale.",
 "commands.vault.open": "Apri un vault…",
 "commands.vault.open.desc": "Sceglie una cartella e la apre come vault.",
-"commands.palette": "Apri la palette dei comandi",
+"commands.palette": "Esegui un comando",
 "commands.palette.desc": "Cerca fra tutti i comandi e lanciane uno.",
 "palette.empty": "Nessun comando",
 "palette.unavailable": "I comandi del vault non rispondono ({reason}): la palette mostra quelli già noti.",
