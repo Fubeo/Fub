@@ -144,16 +144,14 @@ tela chiede alla vista `edit()` prima di `enter()`; la nota
 
 ## Scrivere in una scheda di testo
 
-- **Cresce**, nel Live e nel campo semplice: si allarga col testo fino a 480
-  px, poi va a capo e cresce in altezza (griglia di 8 px); non si restringe da
-  sola. Ridimensionata a mano da quando la lavagna è aperta, solo in altezza.
+- **Cresce**, nel Live e nel campo semplice: si allarga col testo fino a 480 px, poi va a capo e cresce in altezza (griglia di 8 px); non si restringe da sola. Ridimensionata a mano da quando la lavagna è aperta, solo in altezza.
 - **Esc** (se non chiude dei suggerimenti) registra e chiude, e la scheda resta
   scelta; un secondo Esc toglie la scelta.
-- **Ctrl+Invio** registra, chiude e apre in scrittura una scheda di testo larga
-  uguale 24 px sotto (**Ctrl+Maiusc+Invio**: a destra, con un filo); su un'altra
-  scheda, gruppi esclusi, scende sotto di lei al più 20 volte, poi resta sopra.
+- **Ctrl+Invio** registra, chiude e apre in scrittura una scheda di testo larga uguale 24 px sotto (**Ctrl+Maiusc+Invio**: a destra, con un filo); su un'altra scheda, gruppi esclusi, scende sotto di lei al più 20 volte, poi resta sopra.
 - **Una scheda nuova lasciata vuota** (dal Testo, da Ctrl+Invio, da «Aggiungi testo») se ne va uscendo, anche con Esc, coi suoi passi d'annulla; una che c'era già resta.
-- **«Aggiungi testo»** (`canvas.add.text`: la riga delle opzioni, il menu, Ctrl+/) apre la scheda già in scrittura, col fuoco nel testo: dal menu nel punto del clic, se no nel primo posto libero vicino al centro della vista (`free-spot.ts`: anelli di 40 unità, 16 di margine, i gruppi non contano). Lo stesso posto libero lo prendono «Aggiungi file» (`canvas.add.file`) e «Aggiungi collegamento» senza un punto dato (`_addOps`), così più schede aggiunte di fila non si coprono (IMP-722); un gruppo nasce al centro, sotto le schede.
+- **«Aggiungi testo»** (`canvas.add.text`: la riga delle opzioni, il menu, Ctrl+/) apre la scheda già in scrittura, col fuoco nel testo: dal menu nel punto del clic, se no nel primo posto libero vicino al centro della vista (`free-spot.ts`: anelli di 40 unità, 16 di margine, i gruppi non contano). Lo stesso posto libero lo prendono «Aggiungi file» (`canvas.add.file`) e «Aggiungi collegamento» senza un punto dato (`_addOps`), così più schede aggiunte di fila non si coprono (IMP-722).
+- **Il doppio clic nel vuoto** (e il doppio tocco del dito) fa nascere una scheda di testo di 320×160 col centro nel punto, come in Obsidian, già in scrittura; vicino al bordo rientra tutta nella vista, a 16 px dal bordo; se coprirebbe un'altra scheda va al posto libero più vicino, con la regola di «Aggiungi testo». Con l'angolo nel punto la scheda si allargava tutta in basso a destra e copriva il punto del doppio clic seguente, che allora scriveva in lei (UX-616). Lo strumento Testo e «Aggiungi testo» del menu mettono invece l'angolo in alto a sinistra nel punto.
+- **«Aggiungi gruppo»** (`canvas.add.group`: la riga delle opzioni, Ctrl+/) con delle schede scelte fa ciò che fa Raggruppa: un gruppo attorno a loro, 24 unità di margine per lato, scelto lui, in un passo d'annulla (UX-6302). Senza scelta nasce un gruppo vuoto di 480×320 al posto libero più vicino al centro della vista, così non taglia le schede accanto; dal menu, nel punto del clic.
 - **Solo il testo, e il «/».** Il Live di una scheda si monta `pageless`: niente titolo della pagina, proprietà, icona, copertina né sottopagina (IMP-044). Nel Live di una scheda (di testo o di nota) il «/» apre il menu dei blocchi dell'editor: la superficie si monta `hosted`, il menu offre solo le azioni dell'editor (niente comandi del vault, niente palette con Ctrl+/: agirebbero sulla lavagna, il documento del riquadro) e il pannello galleggia sopra la finestra, posato dal cursore, fuori dalla scheda che lo zoom trasforma e che taglia ai bordi. Esc chiude prima il menu, poi esce dalla scheda.
 - **I tasti della shell.** Un tasto con Ctrl (Cmd) che l'editor non usa sale alla shell, e la tela non ne fa un suo comando: Ctrl+W chiude la linguetta. Restano al campo Invio, Esc e Ctrl+A, C, V, X, Y, Z.
 

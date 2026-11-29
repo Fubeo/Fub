@@ -153,8 +153,11 @@ disco ([scrivere dentro una scheda](../reference/canvas-cards.md#scrivere-dentro
   delle note: solo il testo, senza il titolo, le proprietà, l'icona e la
   copertina di una pagina. Il doppio clic sul testo mette il cursore lì, come
   in ogni editor; fuori dal testo, e con Invio, il cursore va in fondo. Il
-  doppio clic nel vuoto fa nascere una scheda di testo lì, o al posto libero
-  più vicino se coprirebbe un'altra scheda. Il testo resta nel `.canvas`. La scheda cresce col testo fino a
+  doppio clic nel vuoto fa nascere una scheda di testo lì, col centro sotto
+  il puntatore come in Obsidian (vicino al bordo rientra tutta nella vista),
+  o al posto libero più vicino se coprirebbe
+  un'altra scheda: un doppio clic poco più in là fa un'altra scheda, non
+  scrive in quella appena nata. Il testo resta nel `.canvas`. La scheda cresce col testo fino a
   480 px di larghezza, poi va a capo; Ctrl+Invio apre una scheda nuova sotto,
   Ctrl+Maiusc+Invio a destra con un filo. «Aggiungi testo» (la riga delle
   opzioni, il menu, o cercato per nome con Ctrl+/) apre la scheda già in scrittura in un posto libero
@@ -247,7 +250,10 @@ oltre i limiti della domanda, o nel dubbio, si copia. Lo decide il kernel
   si scrive in una scheda, la barra di chi scrive
   ([la riga delle opzioni](../reference/canvas-input.md#la-riga-delle-opzioni)).
 - **La barra della selezione**, sopra le schede scelte: Colore, Collega…,
-  Raggruppa, «Allinea e distribuisci», Apri, Togli dalla lavagna. Sparisce
+  Raggruppa, «Allinea e distribuisci», Apri, Togli dalla lavagna. Raggruppa,
+  e «Aggiungi gruppo» della riga con delle schede scelte, fanno un gruppo
+  stretto attorno a loro, con un margine piccolo e uguale su ogni lato;
+  senza scelta «Aggiungi gruppo» mette un gruppo vuoto in un posto libero. Sparisce
   mentre si spostano o si ridimensionano le schede e torna a fine gesto;
   durante lo zoom segue le schede.
 - **Il navigatore**, in basso a destra: la mappa della lavagna col riquadro di
@@ -383,6 +389,10 @@ scrive. L'elenco completo sta in [comandi e tasti](../reference/canvas-input.md#
 | porta davanti, porta dietro | `Ctrl+]`, `Ctrl+[` |
 | mostra tutto, la selezione | `Maiusc+1` o `Ctrl+0`, `Maiusc+2` |
 | ingrandisci, riduci, 100% | `+` o `Ctrl+=`, `-` o `Ctrl+-`, `0` |
+
+«Ingrandisci» e «Riduci» sono lo zoom della lavagna; il pulsante della
+finestra che la allarga a tutto schermo si chiama «Massimizza», così un
+lettore di schermo non sente due comandi con lo stesso nome.
 | griglia, interfaccia | `Ctrl+'`, `Ctrl+.` |
 | indietro, avanti fra i salti | `Alt+←`, `Alt+→` |
 | scheda dopo, prima; la più vicina | `Tab`, `Maiusc+Tab`; `Alt`+frecce |
