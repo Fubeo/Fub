@@ -149,8 +149,8 @@ Nessuno dei due vede la webview del sistema: per quella c'è la [prova manuale
 del moto](motion-smoke-test.md).
 
 La conformità al prototipo (`npm run bench:conformita`, `-- --light=dark|light`,
-`-- --only=<inizio dell'id>`) confronta gli stili calcolati dell'app con quelli
-del prototipo di un piano, proprietà per proprietà: la base grafica del
+`-- --only=<inizio dell'id>`, `-- --viste=<vista>,…`) confronta gli stili
+calcolati dell'app con quelli del prototipo di un piano, proprietà per proprietà: la base grafica del
 prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
 [`bench/conformita/`](../../apps/client/bench/conformita/), in due tempi.
 
@@ -162,7 +162,10 @@ prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
   file generato con commit e sorgente nell'intestazione.
 - **La verifica**, in CI nel job del banco visivo dopo la guardia del lampo:
   apre la scena del banco che la mappa nomina, alla finestra dello stato,
-  legge gli stessi stili sugli elementi corrispondenti e confronta.
+  legge gli stessi stili sugli elementi corrispondenti e confronta. Una vista
+  che non si apre (una pagina oltre i 30 s a PC carico) è un `ROSSO` con il
+  suo nome e il suo stato, e le altre si leggono lo stesso: `--viste=` rilegge
+  solo quelle.
 
 La mappa `mappa-<prototipo>.mjs`, scritta a mano, dice per ogni pezzo la vista
 (come ci si arriva nel prototipo e quale scena del banco), gli stati, il

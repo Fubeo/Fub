@@ -4,6 +4,7 @@
 //     npm run bench:conformita                          # tutte le mappe, tutte e due le luci
 //     npm run bench:conformita -- --light=dark          # una luce
 //     npm run bench:conformita -- --only=lanciatore     # i pezzi il cui id comincia così
+//     npm run bench:conformita -- --viste=anteprima,tabella  # i pezzi di queste viste
 //     npm run bench:conformita -- --prototipo=editor    # una mappa
 //     npm run bench:conformita -- --attese              # anche i pezzi che attendono
 //
@@ -63,6 +64,7 @@ const opzione = (nome) =>
   process.argv.find((a) => a.startsWith(`--${nome}=`))?.slice(`--${nome}=`.length);
 const luce = opzione("light");
 const solo = opzione("only");
+const soloViste = opzione("viste")?.split(",").filter(Boolean);
 const soloPrototipo = opzione("prototipo");
 const ancheAttese = process.argv.includes("--attese");
 if (luce && luce !== "dark" && luce !== "light") {
@@ -137,7 +139,15 @@ try {
     const copertura = coperture(DA_COPRIRE, PEZZI);
     errori.push(...copertura.errori.map((e) => `DA_COPRIRE: ${e}`));
 
-    const scelti = PEZZI.filter((p) => (ancheAttese || !p.attende) && (!solo || p.id.startsWith(solo)));
+    const scelti = PEZZI.filter(
+      (p) =>
+        (ancheAttese || !p.attende) &&
+        (!solo || p.id.startsWith(solo)) &&
+        (!soloViste || soloViste.includes(p.vista)),
+    );
+    // Un nome di vista sbagliato in `--viste` non deve passare per «niente da
+    // confrontare».
+    for (const v of soloViste ?? []) if (!VISTE[v]) errori.push(`--viste: la vista «${v}» non è nella mappa ${nome}`);
     const attese = ancheAttese ? [] : PEZZI.filter((p) => p.attende);
     const statiFatti = new Set();
     const differenze = [];
@@ -192,6 +202,12 @@ try {
             confronti += proprieta.length;
             statiFatti.add(`${pezzo.id} ${idStato}`);
           }
+        } catch (errore) {
+          // Una vista che non si apre (una `page.goto` oltre i 30 s a PC
+          // carico, una scena che non si ferma) è rossa da sola: le altre si
+          // leggono lo stesso, e il referto dice quale vista manca invece di
+          // perdere i confronti già fatti (corsa del 2026-11-29, carico 100).
+          errori.push(`vista «${idVista}» in ${idStato}: ${String(errore?.message ?? errore).split("\n")[0]}`);
         } finally {
           await page.context().close();
         }
@@ -255,7 +271,7 @@ try {
         console.log(`ROSSO eccezione non più usata: ${e.pezzo} ${e.proprieta}${e.stati ? ` [${e.stati.join(", ")}]` : ""} (${e.riferimento}): toglila`);
       }
     }
-    if (statiFatti.size === 0 && !solo) {
+    if (statiFatti.size === 0 && !solo && !soloViste) {
       console.log(`ROSSO ${nome}: nessun pezzo confrontato`);
       rosso = true;
     }
