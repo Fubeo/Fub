@@ -873,6 +873,8 @@ export function createDocumentSurfaceRegistry(
               viewState: api.viewState,
               setViewState: api.setViewState,
               onOpenDocument: options.onOpenDocument,
+              // «Sbircia» su una riga: la nota col suo percorso nel vault.
+              ...(options.onPeekLink ? { onPeekDocument: (doc: string) => options.onPeekLink!({ kind: "path", path: `/${doc}` }, context.documentId) } : {}),
               // La revisione del `.base` aperto, per i gesti della barra (CAS).
               revision: () => options.documentBase?.(context.documentId) ?? context.revision ?? null,
               documentWrites: options.documentWrites,
