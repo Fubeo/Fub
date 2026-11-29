@@ -24,6 +24,8 @@
 // codice non c'erano; ora il tipo del cancello si può nominare solo nei
 // parametri (e negli import coi nomi), e ogni altro posto è una violazione:
 // l'alias non nasce in silenzio.
+// Il terzo giro di #509 ha aggiunto la chiamata opzionale (`race.last?.(…)`)
+// e l'import del cancello con l'estensione (`../ui/race.js`).
 // Ciò che resta fuori, e perché, sta sopra `violations`.
 
 import fs from "node:fs";
@@ -305,6 +307,16 @@ function bodyViolations(body, gate, at, where) {
   return found;
 }
 
+/// Se lo specificatore di un import, scritto in `relative`, è il modulo del
+/// cancello: `ui/race` senza estensione o con quella che la risoluzione
+/// `bundler` accetta (`./ui/race.js`, `./ui/race.ts`). Prima valeva solo
+/// `.ts`, e un `import type { Expected } from "../ui/race.js"` portava le
+/// funzioni che ricevono il cancello fuori dalla guardia senza dirlo (#509).
+function isGateModule(spec, relative) {
+  const target = spec.startsWith(".") ? path.posix.join(path.posix.dirname(relative), spec) : spec;
+  return /(?:^|\/)ui\/race(?:\.[cm]?[jt]sx?)?$/.test(target);
+}
+
 /// I nomi locali del tipo `Expected` importato dal modulo del cancello
 /// (`import type { Expected } from "../ui/race"`, anche `Expected as Gate`
 /// o dentro un import di valori: `{ Race, type Expected }`). Si legge dal
@@ -313,11 +325,8 @@ function bodyViolations(body, gate, at, where) {
 /// funzioni non ricevono il cancello.
 function gateTypeNames(text, relative) {
   const names = new Set();
-  const directory = path.posix.dirname(relative);
   for (const match of text.matchAll(/\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
-    const spec = match[2];
-    const target = spec.startsWith(".") ? path.posix.join(directory, spec) : spec;
-    if (!/(?:^|\/)ui\/race(?:\.ts)?$/.test(target)) continue;
+    if (!isGateModule(match[2], relative)) continue;
     for (const item of match[1].split(",")) {
       const name = /^\s*(?:type\s+)?Expected(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*$/.exec(item);
       if (name) names.add(name[1] ?? "Expected");
@@ -334,11 +343,7 @@ function gateTypeNames(text, relative) {
 /// funzione che ricevesse il cancello con quel nome uscirebbe dalla guardia
 /// senza dirlo. Si legge dal testo vero, come gli import.
 function gateAliasImports(text, relative) {
-  const directory = path.posix.dirname(relative);
-  const isGate = (spec) => {
-    const target = spec.startsWith(".") ? path.posix.join(directory, spec) : spec;
-    return /(?:^|\/)ui\/race(?:\.ts)?$/.test(target);
-  };
+  const isGate = (spec) => isGateModule(spec, relative);
   const found = [];
   const patterns = [
     [/\bexport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g, (match) => /(?:^|[\s,{])(?:type\s+)?Expected\b/.test(match[1]), "re-exports the gate type"],
@@ -481,7 +486,7 @@ function gateOfParameter(parameter, typeName) {
 
 /// Le violazioni di un file e quanti giri ci ha letto.
 ///
-/// Ogni chiamata `.last(` (anche `.last<T>(`) con un argomento solo è un giro
+/// Ogni chiamata `.last(` (anche `.last<T>(` e `.last?.(`) con un argomento solo è un giro
 /// (`Race.last` ne prende uno, il corpo; un altro `last` con più argomenti
 /// non è un giro). Il corpo deve essere scritto lì, come freccia o
 /// `function`: un nome o un'espressione che la guardia non sa leggere
@@ -549,14 +554,16 @@ export function violations(text, relative) {
   // Le teste dei giri già letti: la loro freccia ha anche lei il parametro
   // `Expected`, e non si legge due volte.
   const heads = [];
-  for (const match of code.matchAll(/\.last\s*\.\s*(?:bind|call|apply)\s*\(/g)) {
+  for (const match of code.matchAll(/\.last\s*\??\.\s*(?:bind|call|apply)\s*\(/g)) {
     races++;
     found.push(
       `${relative}:${lineOf(match.index)}: \`.last\` taken off its race (\`${match[0].replace(/\s+/g, "")}…\`); ` +
         "call `race.last(…)` with the body inline.",
     );
   }
-  for (const match of code.matchAll(/\.last\s*(?:<[\w$\s,.<>[\]]*>)?\s*\(/g)) {
+  // Anche la chiamata opzionale (`race.last?.(…)`, `race.last?.<T>(…)`),
+  // che prima non era un giro e passava senza essere letta (#509).
+  for (const match of code.matchAll(/\.last\s*(?:\?\.\s*)?(?:<[\w$\s,.<>[\]]*>)?\s*\(/g)) {
     const call = match.index + match[0].length - 1;
     const close = closingOf(code, call);
     const args = topLevelArguments(code, call + 1, close);
@@ -751,6 +758,15 @@ function selfTest() {
     ["un re-export di tutto il modulo (sfuggiva)", 'export * from "./ui/race";', 0, 1],
     ["un import del modulo intero (sfuggiva)", 'import * as race from "./ui/race";\nasync function f(e: race.Expected) { await h(); }', 0, 1],
     ["un tipo importato sul posto (sfuggiva)", 'async function f(e: import("./ui/race").Expected) { await h(); }', 0, 1],
+    // Il terzo giro di #509: la chiamata opzionale e l'import con l'estensione.
+    ["il giro con la chiamata opzionale (sfuggiva)", "r.last?.(async (e) => { await f(); });", 1, 1],
+    ["il giro opzionale con un tipo generico (sfuggiva)", "r.last?.<T>(async (e) => { await f(); });", 1, 1],
+    ["il giro opzionale, giusto", "r.last?.(async (e) => { await e(f()); });", 1, 0],
+    ["il metodo opzionale staccato dalla corsa (sfuggiva)", "const go = race.last?.bind(race);", 1, 1],
+    ["il tipo importato con .js (sfuggiva)", 'import type { Expected } from "./ui/race.js";\nasync function f(e: Expected) { await g(); }', 1, 1],
+    ["il tipo importato con .ts", 'import type { Expected } from "./ui/race.ts";\nasync function f(e: Expected) { await g(); }', 1, 1],
+    ["un alias da ui/race.js (sfuggiva)", 'export type { Expected as Gate } from "./ui/race.js";', 0, 1],
+    ["un modulo che si chiama come il cancello ma non lo è", 'import type { Expected } from "./ui/race-corpus";\nasync function f(e: Expected) { await g(); }', 0, 0],
     ["l'import coi nomi non è un alias", 'import { Race, type Expected } from "./ui/race";\nexport type { Race };', 0, 0],
     ["un re-export di un altro tipo dal modulo", 'export { Race } from "./ui/race";', 0, 0],
     ["un alias di un Expected di un altro modulo", 'import type { Expected } from "./tools/recognize-corpus";\ntype E = Expected;', 0, 0],
