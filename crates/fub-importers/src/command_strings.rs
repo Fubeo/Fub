@@ -121,6 +121,13 @@ pub(crate) const ERR_INTERRUPTED: &str = "importers.error.interrupted";
 pub(crate) const ERR_PREVIEW_STALE: &str = "importers.error.preview_stale";
 pub(crate) const ERR_DOC_CHANGED: &str = "importers.error.doc_changed";
 pub(crate) const ERR_NEEDS_RECOVERY: &str = "importers.error.needs_recovery";
+/// Lo stesso, quando il ritorno indietro si è fermato su una nota: una frase
+/// intera per motivo, perché un messaggio non si annida in un altro e il
+/// motivo deve arrivare nella lingua di chi guarda.
+pub(crate) const ERR_NEEDS_RECOVERY_VANISHED: &str = "importers.error.needs_recovery.vanished";
+pub(crate) const ERR_NEEDS_RECOVERY_CHANGED_AFTER: &str =
+    "importers.error.needs_recovery.changed_after";
+pub(crate) const ERR_NEEDS_RECOVERY_UNPROVEN: &str = "importers.error.needs_recovery.unproven";
 pub(crate) const ERR_DIVERGED: &str = "importers.error.diverged";
 pub(crate) const ERR_VANISHED: &str = "importers.error.vanished";
 pub(crate) const ERR_CHANGED_AFTER: &str = "importers.error.changed_after";
@@ -455,6 +462,21 @@ const PHRASES: &[Phrase] = &[
         ERR_NEEDS_RECOVERY,
         "L'importazione di «{name}» si è fermata a metà e non è tornata indietro da sola ({reason}): annullala, o lasciala com'è. Le copie delle note di prima restano da parte.",
         "The import of «{name}» stopped halfway and did not undo itself ({reason}): roll it back, or leave it as it is. The copies of the notes as they were are kept.",
+    ),
+    (
+        ERR_NEEDS_RECOVERY_VANISHED,
+        "L'importazione di «{name}» si è fermata a metà e non si è annullata da sola: «{doc}» non c'è più. Annullala, o lasciala com'è; le note di prima restano da parte.",
+        "The import of «{name}» stopped halfway and did not undo itself: «{doc}» is gone. Roll it back, or leave it as it is; the notes as they were are kept.",
+    ),
+    (
+        ERR_NEEDS_RECOVERY_CHANGED_AFTER,
+        "L'importazione di «{name}» si è fermata a metà e non si è annullata da sola: «{doc}» è stata modificata nel frattempo, e le tue modifiche non si cancellano. Annullala, o lasciala com'è; le note di prima restano da parte.",
+        "The import of «{name}» stopped halfway and did not undo itself: «{doc}» was edited in the meantime, and your edits are never erased. Roll it back, or leave it as it is; the notes as they were are kept.",
+    ),
+    (
+        ERR_NEEDS_RECOVERY_UNPROVEN,
+        "L'importazione di «{name}» si è fermata a metà e non si è annullata da sola: non risulta che «{doc}» l'abbia scritta l'importazione, e non si tocca. Annullala, o lasciala com'è; le note di prima restano da parte.",
+        "The import of «{name}» stopped halfway and did not undo itself: nothing shows the import wrote «{doc}», so it is left alone. Roll it back, or leave it as it is; the notes as they were are kept.",
     ),
     (
         ERR_DIVERGED,
