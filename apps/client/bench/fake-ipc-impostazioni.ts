@@ -25,13 +25,14 @@ export function view(
   icon: string | null,
   order: number,
   openByDefault = true,
+  follows: ViewSpec["follows"] = ["document"],
 ): ViewSpec {
   return {
     id,
     title,
     surface,
     refresh: { kinds: [], topics: [], subjects: [], changes: [] },
-    follows: ["document"],
+    follows,
     params: [],
     icon,
     order,
@@ -44,6 +45,9 @@ export function view(
 /// La Scrivania delle scene `scrivania-*` (T40): vedi `bench/desk-scene.ts`.
 const DESK_CASE = deskCase(params.get("scrivania"));
 export const DESK = DESK_CASE === null ? null : deskScene(DESK_CASE);
+
+/// L'ispettore con tutte le schede dell'app vera: solo nelle scene che lo chiedono.
+const FULL_INSPECTOR = params.get("ispettore") === "pieno";
 
 export const VIEWS: ViewSpec[] = [
   view("outline", "Struttura", "right_sidebar", "struttura", 0),
@@ -65,7 +69,20 @@ export const VIEWS: ViewSpec[] = [
   ...(TYPE_PAGE ? [view("note_type_page", "Le note del tipo", "main", "template", 1)] : []),
   // Il calendario delle giornaliere nell'ispettore (UX-1804): solo nelle sue
   // scene, perché il binario delle altre non cambi.
-  ...(CALENDAR_SCENE ? [view("calendar", "Calendario", "right_sidebar", "calendar", 7)] : []),
+  // Come quello vero, il calendario è del vault: non segue la nota.
+  ...(CALENDAR_SCENE || FULL_INSPECTOR ? [view("calendar", "Calendario", "right_sidebar", "calendar", 7, true, [])] : []),
+  // L'ispettore pieno dell'app vera (`?ispettore=pieno`, UX-008): le note a piè
+  // di pagina seguono la nota, le altre sono del vault. Solo nelle sue scene.
+  ...(FULL_INSPECTOR
+    ? [
+        view("footnotes", "Note a piè di pagina", "right_sidebar", "footnote", 4, false),
+        view("tasks", "Compiti", "right_sidebar", "tasks", 8, false, []),
+        view("queries", "Query", "right_sidebar", "query", 9, false, []),
+        view("collections", "Collezioni", "right_sidebar", "collection", 10, false, []),
+        view("dashboard", "Dashboard", "right_sidebar", "dashboard", 11, false, []),
+        view("backup", "Backup", "right_sidebar", "backup", 12, false, []),
+      ]
+    : []),
 ];
 
 /// Un `CommandSpec` di lettura, che è la forma della gran parte.
