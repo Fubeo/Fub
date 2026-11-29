@@ -42,6 +42,15 @@ describe("i nomi uguali nell'albero", () => {
     expect([...namesWithExtension(ids)].sort()).toEqual(["Verbale.docx", "verbale.odt"]);
   });
 
+  it("un documento col nome della sua cartella, o di una cartella accanto, mostra l'estensione (UX-1809)", () => {
+    const ids = ["Progetti/Progetti.base", "Progetti/Bando.md", "Progetti/Archivio.docx", "Progetti/progetti.md"];
+    // La Base ha il nome della cartella che la contiene; il Word quello di una
+    // cartella dello stesso livello. La nota Markdown resta col nome nudo.
+    expect([...namesWithExtension(ids, ["Progetti", "archivio"])].sort()).toEqual(["Progetti/Archivio.docx", "Progetti/Progetti.base"]);
+    // La radice non ha nome, e un nome vuoto non fa ombra a nessuno.
+    expect(namesWithExtension(["Progetti.base"], [""]).size).toBe(0);
+  });
+
   it("un nome solo resta com'è", () => {
     expect(namesWithExtension(["A.base", "B.md"]).size).toBe(0);
     expect(extensionOf("Cartella/.nascosto")).toBe("");

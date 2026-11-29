@@ -1053,7 +1053,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
   }
   const folderNoteId = folderNoteOf(node, state.handledExtensions, legacyPages);
   const level = new Set([...node.notes, ...node.files]);
-  const withExtension = namesWithExtension(node.notes);
+  const withExtension = namesWithExtension(node.notes, [childName(path), ...node.folders.map((sub) => childName(sub.path)), ...node.files.map(childName)]);
   for (const id of node.notes) {
     if (id === folderNoteId) continue;
     if (hides(id, level)) continue;

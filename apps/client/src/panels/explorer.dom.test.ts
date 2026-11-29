@@ -155,6 +155,21 @@ describe("i conti delle cartelle", () => {
   });
 });
 
+describe("un documento col nome della sua cartella (UX-1809)", () => {
+  it("la Base «Progetti» dentro la cartella «Progetti» si legge con l'estensione, la cartella no", async () => {
+    await start({ file: { ...FILES, "Progetti/Progetti.base": "views:\n  - type: table\n    name: Tabella\n" } });
+    row("Progetti")!.click();
+    await waitFor("Progetti aperta", () => row("Progetti/Progetti.base") !== null);
+    const base = row("Progetti/Progetti.base")!;
+    expect(base.querySelector(".row-name")!.textContent, "il testo della riga").toBe("Progetti.base");
+    expect(base.querySelector(".row-ext")!.textContent).toBe(".base");
+    expect(treeitemName("Progetti/Progetti.base"), "il nome accessibile").toBe("Progetti.base");
+    expect(treeitemName("Progetti"), "la cartella resta col suo nome").toBe("Progetti");
+    // Una nota accanto, senza omonimi, resta col nome nudo.
+    expect(treeitemName("Progetti/Banco.md")).toBe("Banco");
+  });
+});
+
 describe("«Tutte le note» sopra l'albero", () => {
   it("dice il totale del vault, a ogni profondità, e il titolo lo legge con il numero", async () => {
     await start();
@@ -798,6 +813,29 @@ describe("F2 mette il nome dove lo mette il titolo (IMP-2800)", () => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     await waitFor("la nota rinominata in Guida", () => "Guida/Regole.md" in host.files());
     expect(Object.keys(host.files()).filter((path) => path.includes(".md.") || path.endsWith(".MD"))).toEqual([]);
+  });
+
+  it("dopo la rinomina il suggerimento della riga dice il percorso nuovo", async () => {
+    const host = await start();
+    await open("Guida");
+    const tip = () => document.getElementById("fub-tooltip");
+    const hover = async (target: HTMLElement, at: number) => {
+      target.dispatchEvent(new MouseEvent("mouseenter", { clientX: at, clientY: at }));
+      await new Promise((r) => setTimeout(r, 600));
+    };
+    // Il puntatore sulla riga mostra il percorso di prima, e ci resta durante la rinomina.
+    await hover(row("Guida/Sintassi.md")!, 5);
+    expect(tip()?.hidden, "il suggerimento di prima si vede").toBe(false);
+    expect(tip()?.textContent).toBe("Guida/Sintassi.md");
+    await renameWithF2("Guida/Sintassi.md", "Regole");
+    await waitFor("la nota rinominata in Guida", () => "Guida/Regole.md" in host.files());
+    await waitFor("la riga nuova", () => row("Guida/Regole.md") !== null);
+    await quiet();
+    // La riga vecchia non c'è più: il suo suggerimento non resta a dire un percorso sparito.
+    expect(tip()?.hidden ?? true, "nessun suggerimento del percorso vecchio").toBe(true);
+    await hover(row("Guida/Regole.md")!, 9);
+    expect(tip()?.hidden).toBe(false);
+    expect(tip()?.textContent).toBe("Guida/Regole.md");
   });
 
   it("uno «/» in testa parte dalla radice", async () => {
