@@ -139,8 +139,22 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
     repaint();
   }
 
+  /// La nota aperta, se l'albero la mostra come nota: la sua riga è già
+  /// evidenziata, e chi la vede la conta fra le scelte.
+  const shownCurrent = (): string | null => {
+    const current = host.currentDoc();
+    return current !== null && notes().some((li) => li.dataset.path === current) ? current : null;
+  };
+
   const toggle = (li: HTMLElement): void => {
     const path = li.dataset.path!;
+    // Il primo Ctrl-clic dopo un clic semplice tiene anche la nota aperta, come
+    // in un gestore di file: la sua riga è evidenziata, e lasciarla fuori dava
+    // «5 scelte» con sei righe accese (UX-416).
+    if (picked.size === 0) {
+      const current = shownCurrent();
+      if (current !== null && current !== path) picked.add(current);
+    }
     if (picked.has(path)) picked.delete(path);
     else picked.add(path);
     anchor = path;
@@ -150,7 +164,9 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
   const range = (li: HTMLElement): void => {
     const visible = notes();
     const to = visible.indexOf(li);
-    const from = anchor === null ? -1 : visible.findIndex((each) => each.dataset.path === anchor);
+    // Senza un'ultima toccata, il Maiusc-clic parte dalla nota aperta.
+    const start = anchor ?? (picked.size === 0 ? shownCurrent() : null);
+    const from = start === null ? -1 : visible.findIndex((each) => each.dataset.path === start);
     if (from < 0) {
       toggle(li);
       return;

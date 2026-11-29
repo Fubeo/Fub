@@ -259,6 +259,29 @@ describe("scelta multipla dell'albero", () => {
     expect(list.querySelector('[data-path="a.md"]')!.getAttribute("aria-selected")).toBe("true");
   });
 
+  it("il primo Ctrl-clic dopo un clic semplice tiene anche la nota aperta, come un gestore di file (UX-416)", () => {
+    current = "a.md";
+    for (const path of ["b.md", "c.md", "d.md"]) click(path, { ctrlKey: true });
+    expect(sel.paths()).toEqual(["a.md", "b.md", "c.md", "d.md"]);
+    expect(document.querySelector(".tree-selection-count")!.textContent).toBe("4 scelte");
+    // Tolta dalla scelta, la nota aperta non ci rientra al Ctrl-clic dopo.
+    click("a.md", { ctrlKey: true });
+    click("b.md", { ctrlKey: true });
+    expect(sel.paths()).toEqual(["c.md", "d.md"]);
+  });
+
+  it("senza un'ultima toccata, il Maiusc-clic parte dalla nota aperta", () => {
+    current = "b.md";
+    click("d.md", { shiftKey: true });
+    expect(sel.paths()).toEqual(["b.md", "c.md", "d.md"]);
+  });
+
+  it("una nota aperta che l'albero non mostra non entra nella scelta", () => {
+    current = "altrove/x.md";
+    click("b.md", { ctrlKey: true });
+    expect(sel.paths()).toEqual(["b.md"]);
+  });
+
   it("allo smontaggio toglie la barra e il segno sulla lista", () => {
     life.close();
     expect(document.querySelector(".tree-selection")).toBeNull();
