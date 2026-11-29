@@ -60,7 +60,7 @@ import { t } from "../../../../i18n/strings";
 import { parseWikilinkInner } from "../../../../rules/syntax";
 import { formatKindOf } from "../../../../ui/format-kind";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
-import { EMBED_ARRIVAL } from "./embed-anchor";
+import { EMBED_ARRIVAL } from "./reading-anchor";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, spanOf } from "./blocks/selection";
 import { innermostAt } from "./blocks/model";
 import { modelOf } from "./blocks/transform";
@@ -1005,7 +1005,7 @@ export class LiveCard {
   }
 
   #freshBody(): HTMLElement {
-    // Il corpo cambia altezza: la Scrittura tiene fermo il punto di lettura (UX-019).
+    // Il corpo cambia altezza: il punto di lettura resta fermo (UX-019).
     this.root.dispatchEvent(new Event(EMBED_ARRIVAL, { bubbles: true }));
     this.#bodyLife?.close();
     this.#bodyLife = null;

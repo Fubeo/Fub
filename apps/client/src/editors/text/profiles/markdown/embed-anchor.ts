@@ -8,120 +8,91 @@
 // sta nella vista, sopra il punto in cui si legge, il testo sotto scende o
 // sale. Qui si tiene ferma la riga che si sta leggendo.
 //
-// Il punto di lettura è la riga a un terzo della vista dall'alto: dove l'occhio
-// si posa scorrendo. Se cade sull'incorporato che arriva, conta la prima riga
-// dopo di lui: chi si è fermato su un incorporato in arrivo legge ciò che
-// segue. Il posto che arriva lo dice prima di cambiare (`EMBED_ARRIVAL`, che
-// lanciano la trasclusione in `mount.ts` e la scheda in `live-cards.ts`); da
-// lì, per poco più di un secondo, ogni cambio d'altezza riporta quella riga
-// dov'era. Una mano dell'utente (rotella, tocco, tasto, clic), una modifica
-// del testo o uno scorrimento chiesto dall'editor smettono subito: non si
-// combatte mai con chi scorre.
+// La regola (quale riga, di quanto, per quanto, quali gesti la fermano) è
+// comune con la Lettura e sta in `reading-anchor.ts`; qui c'è solo come la
+// Scrittura la legge e la applica con CodeMirror: le righe per posizione nel
+// testo, la correzione nel ciclo di misura dell'editor, e lo stop anche a una
+// modifica o a uno scorrimento chiesto da una transazione.
 import { ViewPlugin, type EditorView, type PluginValue, type ViewUpdate } from "@codemirror/view";
+import {
+  ArrivalHold,
+  EMBED_ARRIVAL,
+  READING_LINE,
+  chooseReadingAnchor,
+  listenUserGestures,
+  readingCorrection,
+  rebaseReadingAnchor,
+  type ReadingAnchor,
+} from "./reading-anchor";
 
-/// L'evento che un incorporato lancia (con `bubbles`) prima di cambiare il suo
-/// contenuto: una nota riportata o una scheda che arrivano.
-export const EMBED_ARRIVAL = "fub-embed-arrival";
-
-/// Il punto di lettura, in frazione dell'altezza della vista dall'alto.
-export const READING_LINE = 1 / 3;
-
-/// Quanto dura la tutela dopo l'ultimo arrivo: una scheda di foglio prende la
-/// sua misura in due o tre passi entro qualche centinaio di millisecondi.
-export const ANCHOR_WINDOW_MS = 1500;
-
-/// Lo spostamento sotto il quale non si corregge: un pixel di arrotondamento
-/// non è un salto.
-export const ANCHOR_TOLERANCE_PX = 1;
-
-/// Un blocco di righe, in coordinate del documento (`top` dall'inizio).
-export interface AnchorSpan {
-  readonly from: number;
-  readonly to: number;
-  readonly top: number;
-}
-
-/// La riga da tenere ferma e quanto sta sotto la cima della vista.
-export interface ReadingAnchor {
-  readonly pos: number;
-  readonly offset: number;
-}
-
-/// La regola: la riga sotto il punto di lettura (`reading`), o la prima dopo
-/// l'incorporato che arriva (`after`) se il punto di lettura cade su di lui.
-/// `null` se dopo l'incorporato non c'è niente da tenere fermo.
-export function chooseReadingAnchor(
-  arriving: Pick<AnchorSpan, "from" | "to">,
-  reading: AnchorSpan,
-  after: AnchorSpan | null,
-  viewTop: number,
-): ReadingAnchor | null {
-  const onArriving = reading.from <= arriving.to && reading.to >= arriving.from;
-  const target = onArriving ? after : reading;
-  return target ? { pos: target.from, offset: target.top - viewTop } : null;
-}
-
-/// Di quanto scorrere perché la riga torni dov'era: la differenza fra dove sta
-/// ora sotto la cima della vista e dove stava. Zero sotto la tolleranza.
-export function readingCorrection(anchor: ReadingAnchor, top: number, viewTop: number): number {
-  const delta = top - viewTop - anchor.offset;
-  return Math.abs(delta) > ANCHOR_TOLERANCE_PX ? delta : 0;
-}
+// La regola si prova anche da qui (`embed-anchor.test.ts`): è quella che la
+// Scrittura applica.
+export { ANCHOR_TOLERANCE_PX, chooseReadingAnchor, readingCorrection } from "./reading-anchor";
 
 /// La cima della vista in coordinate del documento.
 function viewTop(view: EditorView): number {
   return view.scrollDOM.getBoundingClientRect().top - view.documentTop;
 }
 
-const USER_GESTURES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-
 class EmbedAnchor implements PluginValue {
-  #anchor: ReadingAnchor | null = null;
-  #until = 0;
+  readonly #hold = new ArrivalHold<ReadingAnchor>();
   readonly #arrive = (event: Event) => this.#arrived(event);
-  readonly #stop = () => this.#release();
+  readonly #unlisten: () => void;
 
   constructor(readonly view: EditorView) {
     view.contentDOM.addEventListener(EMBED_ARRIVAL, this.#arrive);
-    for (const gesture of USER_GESTURES) view.dom.addEventListener(gesture, this.#stop, { capture: true, passive: true });
+    this.#unlisten = listenUserGestures(view.dom, () => this.#hold.release());
   }
 
   #arrived(event: Event): void {
+    this.#hold.arrive(
+      () => this.#capture(event),
+      (held) => this.#rebase(event, held),
+    );
+  }
+
+  /// Il blocco del posto che arriva e la riga dopo; `null` se non è nel testo.
+  #arriving(event: Event) {
     const view = this.view;
-    this.#until = performance.now() + ANCHOR_WINDOW_MS;
-    // Due arrivi vicini tengono la riga del primo: è quella che si leggeva.
-    if (this.#anchor !== null) return;
-    if (!(event.target instanceof Node) || !view.contentDOM.contains(event.target)) return;
+    if (!(event.target instanceof Node) || !view.contentDOM.contains(event.target)) return null;
     let pos: number;
     try {
       pos = view.posAtDOM(event.target);
     } catch {
-      return;
+      return null;
     }
-    const doc = view.state.doc;
     const arriving = view.lineBlockAt(pos);
-    const top = viewTop(view);
-    const reading = view.lineBlockAtHeight(top + view.scrollDOM.clientHeight * READING_LINE);
-    const after = arriving.to < doc.length ? view.lineBlockAt(arriving.to + 1) : null;
-    this.#anchor = chooseReadingAnchor(arriving, reading, after, top);
+    const after = arriving.to < view.state.doc.length ? view.lineBlockAt(arriving.to + 1) : null;
+    return { arriving, after };
   }
 
-  #release(): void {
-    this.#anchor = null;
+  #capture(event: Event): ReadingAnchor | null {
+    const found = this.#arriving(event);
+    if (found === null) return null;
+    const view = this.view;
+    const top = viewTop(view);
+    const reading = view.lineBlockAtHeight(top + view.scrollDOM.clientHeight * READING_LINE);
+    return chooseReadingAnchor(found.arriving, reading, found.after, top);
+  }
+
+  #rebase(event: Event, held: ReadingAnchor): ReadingAnchor {
+    const found = this.#arriving(event);
+    if (found === null) return held;
+    return rebaseReadingAnchor(held, found.arriving, found.after, this.view.lineBlockAt(held.pos).top);
   }
 
   update(update: ViewUpdate): void {
-    if (this.#anchor === null) return;
-    if (update.docChanged || update.transactions.some((tr) => tr.scrollIntoView) || performance.now() > this.#until) {
-      this.#release();
+    if (this.#hold.current() === null) return;
+    if (update.docChanged || update.transactions.some((tr) => tr.scrollIntoView)) {
+      this.#hold.release();
       return;
     }
     if (!update.heightChanged && !update.geometryChanged && !update.viewportChanged) return;
     this.view.requestMeasure({
       key: this,
       read: (view) => {
-        const anchor = this.#anchor;
-        if (anchor === null || performance.now() > this.#until) return 0;
+        const anchor = this.#hold.current();
+        if (anchor === null) return 0;
         return readingCorrection(anchor, view.lineBlockAt(anchor.pos).top, viewTop(view));
       },
       write: (delta, view) => {
@@ -132,8 +103,8 @@ class EmbedAnchor implements PluginValue {
 
   destroy(): void {
     this.view.contentDOM.removeEventListener(EMBED_ARRIVAL, this.#arrive);
-    for (const gesture of USER_GESTURES) this.view.dom.removeEventListener(gesture, this.#stop, { capture: true });
-    this.#anchor = null;
+    this.#unlisten();
+    this.#hold.release();
   }
 }
 
