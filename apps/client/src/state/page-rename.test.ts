@@ -8,6 +8,7 @@ const world = vi.hoisted(() => ({
   files: [] as [string, string][],
   folders: [] as [string, string][],
   collision: false,
+  links: undefined as number | undefined,
   folderFails: null as string | null,
   subpages: [] as [string, string][],
   subpageFails: null as string | null,
@@ -18,7 +19,8 @@ vi.mock("./document-session", () => ({
   flushPendingSave: async () => world.pending,
   renameKeepingBuffer: async (from: string, to: string) => {
     world.files.push([from, to]);
-    return { kind: world.collision ? "collision" : "renamed", from, to };
+    if (world.collision) return { kind: "collision", from, to };
+    return world.links === undefined ? { kind: "renamed", from, to } : { kind: "renamed", from, to, links: world.links };
   },
 }));
 vi.mock("../ui/notify", () => ({
@@ -47,6 +49,7 @@ beforeEach(() => {
   world.files = [];
   world.folders = [];
   world.collision = false;
+  world.links = undefined;
   world.folderFails = null;
   world.subpages = [];
   world.subpageFails = null;
@@ -103,6 +106,21 @@ describe("la rinomina dal titolo", () => {
   it("rinomina il file dalla sessione, che si porta dietro il testo", async () => {
     expect(await renamePage("Roma.md", " Napoli ")).toBeNull();
     expect(world.files).toEqual([["Roma.md", "Napoli.md"]]);
+  });
+
+  it("riuscita, porta quanti link ha aggiornato il vault, anche zero", async () => {
+    world.links = 4;
+    expect(await renamePage("Roma.md", "Napoli")).toEqual({ links: 4 });
+    world.links = 0;
+    expect(await renamePage("Napoli.md", "Roma")).toEqual({ links: 0 });
+  });
+
+  it("una collisione non porta un conto: è la frase del perché no", async () => {
+    world.collision = true;
+    world.links = 4;
+    const problem = await renamePage("Roma.md", "Napoli");
+    expect(typeof problem).toBe("string");
+    expect(problem).toContain("explorer.rename_failed");
   });
 
   it("rinomina la cartella, non il file `_index`", async () => {

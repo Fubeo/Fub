@@ -136,12 +136,26 @@ export async function createFolder(path: string): Promise<string> {
 /// sotto una copia più vecchia. `currentDoc` non si aggiorna qui: lo fa
 /// l'evento `document_renamed`, perché l'identità è il path e chi la migra deve
 /// essere un punto solo.
-export async function renameNote(from: string, to: string): Promise<void> {
+///
+/// Torna quanti link che nominavano la nota sono stati aggiornati, come lo
+/// dice l'effetto `fub.note.renamed`; `null` se l'host non l'ha contato.
+export async function renameNote(from: string, to: string): Promise<number | null> {
   const outcome = await api.invokeCommand(COMMANDS.rename, { doc: from, to }, undefined, openVaultRoot());
   refreshDocuments();
   // La rinomina è fatta; se qualche collegamento in una proprietà è rimasto
   // col nome vecchio, il comando lo dice per nome e qui non si tace.
   if (outcome.partial && outcome.notify) notify(outcome.notify, "guasto");
+  return renamedLinks(outcome);
+}
+
+/// I link aggiornati da una rinomina, dall'effetto `fub.note.renamed`; `null`
+/// senza l'effetto o senza un conto (un host che non conta lascia fuori
+/// `links`).
+export function renamedLinks(outcome: CommandOutcome): number | null {
+  const effect = outcome.effect;
+  if (effect.kind !== "custom" || effect.ns !== "fub.note.renamed") return null;
+  const links = (effect.payload as { links?: unknown } | null)?.links;
+  return typeof links === "number" && Number.isSafeInteger(links) && links >= 0 ? links : null;
 }
 
 /// Rinomina o sposta una cartella intera (`folder.rename`): ogni voce passa

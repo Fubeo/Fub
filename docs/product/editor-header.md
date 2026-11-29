@@ -24,7 +24,10 @@ cssclasses: [wide, sans]
   (`Viaggio/_index.md`, vedi [Esplora e cartelle](explorer-and-folders.md)) è
   il nome della cartella. In Scrittura si scrive in riga: Invio o l'uscita dal
   campo rinominano il file, o la cartella, coi link, e un avviso dice il nome
-  nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima e porta il
+  nuovo e, per un file, quanti link che lo nominavano sono stati aggiornati
+  («Rinominata in «Villa.md», con i 4 link che la nominano.»; con un link
+  solo «con il link che la nomina»; senza link, o per una cartella, solo
+  «Rinominata in «Villa.md».»); Esc torna al nome di prima e porta il
   cursore all'inizio del testo, senza scegliere un blocco (nel prototipo Esc
   resta nel titolo: qui chi esce dal titolo con Esc trova il testo, e solo un
   secondo Esc sceglie il primo blocco); una rinomina che non riesce (un nome preso, caratteri che il file

@@ -42,6 +42,11 @@ export type { PageProperties } from "./featured";
 export { PAGE_FONTS, pageClassesWith, type PageFont } from "./classes";
 
 /// Ciò che la testata sa della pagina da chi la ospita.
+/// Com'è andata una rinomina dal titolo: `null` riuscita senza un conto,
+/// `{ links }` riuscita con quanti link che nominavano la pagina sono stati
+/// aggiornati, una frase se non è andata.
+export type PageRenameAnswer = string | { readonly links: number } | null;
+
 export interface PageOptions {
   /// Il nome della pagina: il titolo.
   readonly page?: () => string | null;
@@ -49,8 +54,9 @@ export interface PageOptions {
   readonly notify?: (message: NoticeMessage, tone: "info" | "guasto") => void;
   /// La nota è la pagina di una cartella (`X/_index.md`).
   readonly folderPage?: () => boolean;
-  /// Rinomina la pagina: `null` se è andata, altrimenti il perché no.
-  readonly rename?: (name: string) => Promise<string | null>;
+  /// Rinomina la pagina: `null` (o quanti link ha aggiornato) se è andata,
+  /// altrimenti il perché no.
+  readonly rename?: (name: string) => Promise<PageRenameAnswer>;
   /// Il nome che la pagina prende rinominata col titolo `name`
   /// (`Archivio/Nuova` → `Nuova`).
   readonly renamedPage?: (name: string) => string;
@@ -201,8 +207,9 @@ export interface PageHost {
   openType?(doc: string): void;
   /// Le classi della pagina adesso, per il menu «…».
   classes(): readonly string[];
-  /// Rinomina col titolo scritto; `null` se è andata.
-  rename?(name: string): Promise<string | null>;
+  /// Rinomina col titolo scritto; `null` (o quanti link ha aggiornato) se
+  /// è andata.
+  rename?(name: string): Promise<PageRenameAnswer>;
   notify?(message: NoticeMessage, tone: "info" | "guasto"): void;
   /// «Nuova sottopagina»: crea, scrive il link e dice com'è andata.
   subpage?(name: string): Promise<void>;
@@ -476,6 +483,15 @@ function historyKey(event: KeyboardEvent): "undo" | "redo" | null {
   return key === "y" && !event.shiftKey ? "redo" : null;
 }
 
+/// L'avviso di una rinomina riuscita, come il prototipo (riga 4441): il nome
+/// nuovo del file (o della cartella, per la pagina di una cartella) e, se ce
+/// ne sono, quanti link che la nominano sono stati aggiornati. Senza link, o
+/// senza un conto, la frase resta quella corta.
+export function renamedNotice(name: string, links: number): string {
+  if (links <= 0) return liveStrings.t("page.renamed", { name });
+  return liveStrings.plural(links, "page.renamed.links.one", "page.renamed.links", { name, count: links });
+}
+
 /// Il titolo in Scrittura: un campo. Invio o l'uscita rinominano, Esc torna
 /// al nome di prima; Invio ed Esc portano al testo.
 function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lifetime): HTMLInputElement {
@@ -506,14 +522,12 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     root.removeAttribute("aria-busy");
     if (life.closed) return;
     title.readOnly = false;
-    if (problem) {
+    if (typeof problem === "string") {
       title.value = data.title;
       host.notify?.(problem, "guasto");
       return;
     }
-    // Come il prototipo (riga 4441): l'avviso dice il nome nuovo del file, o
-    // della cartella per la pagina di una cartella.
-    host.notify?.(liveStrings.t("page.renamed", { name: data.folder ? name : `${name}.md` }), "info");
+    host.notify?.(renamedNotice(data.folder ? name : `${name}.md`, problem?.links ?? 0), "info");
     host.refresh();
   };
   life.listen(title, "keydown", (event) => {

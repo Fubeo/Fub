@@ -405,6 +405,27 @@ pub trait VaultStructure: VaultRead {
     /// invece di aprirne un altro.
     fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<(), PluginError>;
 
+    /// La stessa [`rename_document`](VaultStructure::rename_document), che in
+    /// più dice che cosa si è portata dietro ([`RenameReport`]).
+    ///
+    /// Non è un secondo significato della rinomina: è la stessa operazione,
+    /// con lo stesso consenso e gli stessi errori. Esiste accanto e non al
+    /// posto di quella perché `rename_document` è il riflesso del WIT
+    /// (`rename-document`, che non restituisce niente) e cambiarle la firma
+    /// romperebbe il contratto dei plugin. Il default compone soltanto, e
+    /// risponde [`RenameReport::uncounted`]: un host che non sa contare tace
+    /// il numero, non scrive zero. L'host che riscrive davvero i link (il
+    /// kernel, e chi lo avvolge) la implementa, e la sua `rename_document`
+    /// passa di qui.
+    fn rename_document_reporting(
+        &mut self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Result<RenameReport, PluginError> {
+        self.rename_document(from, to)?;
+        Ok(RenameReport::uncounted())
+    }
+
     /// Sposta un documento nel cestino e restituisce dov'è finito.
     ///
     /// Si chiama `trash_` e non `delete_` perché è ciò che fa: il documento

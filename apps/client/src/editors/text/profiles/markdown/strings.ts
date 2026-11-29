@@ -149,6 +149,8 @@ const IT = {
   "page.subpage.failed": "Non ho potuto creare la sottopagina «{name}»: {reason}",
   "page.rename_failed": "Non ho potuto rinominare la pagina in «{name}»: {reason}",
   "page.renamed": "Rinominata in «{name}».",
+  "page.renamed.links.one": "Rinominata in «{name}», con il link che la nomina.",
+  "page.renamed.links": "Rinominata in «{name}», con i {count} link che la nominano.",
   // La testata in Scrittura e Lettura (T6): copertina, descrizione, proprietà.
   "page.cover.reposition": "Riposiziona",
   "page.cover.reposition.label": "La posizione della copertina",
@@ -859,6 +861,8 @@ const EN: Record<keyof typeof IT, string> = {
   "page.subpage.failed": "Could not create the subpage «{name}»: {reason}",
   "page.rename_failed": "Could not rename the page to «{name}»: {reason}",
   "page.renamed": "Renamed to «{name}».",
+  "page.renamed.links.one": "Renamed to «{name}», along with the link that points to it.",
+  "page.renamed.links": "Renamed to «{name}», along with the {count} links that point to it.",
   "page.cover.reposition": "Reposition",
   "page.cover.reposition.label": "Cover position",
   "page.cover.reposition.hint": "Drag the image, or use ↑ ↓",

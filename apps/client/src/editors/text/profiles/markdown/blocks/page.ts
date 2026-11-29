@@ -317,7 +317,7 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
       // Il nome che la pagina prende davvero: `Archivio/Nuova` sposta il file
       // e la pagina si chiama `Nuova`.
       const after = options.renamedPage?.(name.trim()) ?? name.trim();
-      if (problem === null && before !== "") retitleView(view, before, after);
+      if (typeof problem !== "string" && before !== "") retitleView(view, before, after);
       return problem;
     } : undefined,
     notify: options.notify,

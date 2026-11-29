@@ -129,8 +129,8 @@ use fub_abi::traits::{
     BacklinkRef, CivilTime, CommandProvider, DocPosition, DocumentMatch, EntryKind, EventHandler,
     HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, IndexingState, JobId, JobProgress,
     JobSpec, LinkDirection, Page, Paged, PluginManifest, PropertySelect, PropertySort, QueryRoute,
-    ReadApi, ServiceProvider, TimerSpec, VaultEntry, ViewInstance, ViewInterests, ViewProvider,
-    ViewSpec,
+    ReadApi, RenameReport, ServiceProvider, TimerSpec, VaultEntry, ViewInstance, ViewInterests,
+    ViewProvider, ViewSpec,
 };
 use fub_abi::transfer::{
     ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget, ImportProvider,

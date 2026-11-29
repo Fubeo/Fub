@@ -11,6 +11,7 @@ import { propertyList, setProperty } from "../properties";
 import { blocksMode, type BlocksOptions } from "./index";
 import "../../../../../i18n/strings";
 import { pageClassesWith, pageData, subpageLink } from "./page";
+import { renamedNotice } from "../page/header";
 import { parsedView } from "../test-support";
 
 // La testata della pagina in Blocchi (H12) e il suo menu «…» (H13).
@@ -287,6 +288,46 @@ describe("la testata della pagina", () => {
     key(field, "Enter");
     await settle();
     expect(notify).toHaveBeenCalledWith("Rinominata in «Diario.md».", "info");
+  });
+
+  it("l'avviso della rinomina dice quanti link ha aggiornato, e niente con zero", async () => {
+    const cases: [number, string][] = [
+      [0, "Rinominata in «Diario.md»."],
+      [1, "Rinominata in «Diario.md», con il link che la nomina."],
+      [4, "Rinominata in «Diario.md», con i 4 link che la nominano."],
+    ];
+    for (const [links, notice] of cases) {
+      const notify = vi.fn();
+      const view = mount("Testo", { rename: vi.fn(async () => ({ links })), notify });
+      const field = title(view);
+      field.value = "Diario";
+      key(field, "Enter");
+      await settle();
+      expect(notify).toHaveBeenCalledWith(notice, "info");
+    }
+  });
+
+  it("una rinomina fallita non dice un conto: dice il perché no", async () => {
+    const notify = vi.fn();
+    const view = mount("Testo", { rename: vi.fn(async () => "Il nome c'è già."), notify });
+    const field = title(view);
+    field.value = "Diario";
+    key(field, "Enter");
+    await settle();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith("Il nome c'è già.", "guasto");
+    expect(field.value).toBe("Nota");
+  });
+
+  it("in inglese l'avviso ha i suoi plurali", () => {
+    vi.stubGlobal("navigator", { language: "en" });
+    try {
+      expect(renamedNotice("Diary.md", 0)).toBe("Renamed to «Diary.md».");
+      expect(renamedNotice("Diary.md", 1)).toBe("Renamed to «Diary.md», along with the link that points to it.");
+      expect(renamedNotice("Diary.md", 4)).toBe("Renamed to «Diary.md», along with the 4 links that point to it.");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("un `fub:` sconosciuto o un indirizzo non si mostrano, e si può scegliere un'icona", () => {

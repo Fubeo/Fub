@@ -26,6 +26,7 @@ import { liveStrings } from "../strings";
 import { blockGesture } from "../block-gesture";
 import { detailsOf, setDetailsDefault } from "../details-live";
 import type { DetailsPair } from "../details";
+import type { PageRenameAnswer } from "../page/header";
 import { colorsAt, CONTENT_COLORS, lineText, setContentColor, type ColorKind, type ContentColor } from "../color";
 import { blockAnchor, blockLink } from "./anchor";
 import { columnsRun, dropAsColumn, intoColumns } from "./columns";
@@ -68,9 +69,10 @@ export interface BlocksOptions {
   /// La nota è la pagina di una cartella (`X/_index.md`): il titolo è il nome
   /// della cartella, e cambiarlo rinomina la cartella.
   readonly folderPage?: () => boolean;
-  /// Rinomina la pagina col titolo scritto nella testata: `null` se è andata,
-  /// altrimenti la frase che dice perché no. Senza, il titolo non si modifica.
-  readonly rename?: (name: string) => Promise<string | null>;
+  /// Rinomina la pagina col titolo scritto nella testata: `null` (o quanti
+  /// link ha aggiornato) se è andata, altrimenti la frase che dice perché no.
+  /// Senza, il titolo non si modifica.
+  readonly rename?: (name: string) => Promise<PageRenameAnswer>;
   /// Il nome che la pagina prende rinominata col titolo `name`
   /// (`Archivio/Nuova` → `Nuova`): l'H1 ripiegato lo segue. Senza, il titolo
   /// scritto.

@@ -85,9 +85,17 @@ export function renamedPagePath(doc: string, name: string): string {
   return target.kind === "folder" ? `${target.to}/${FOLDER_PAGE_STEM}.md` : target.to;
 }
 
+/// Una rinomina riuscita che sa quanti link che nominavano la pagina ha
+/// aggiornato.
+export interface RenamedPage {
+  readonly links: number;
+}
+
 /// Rinomina la pagina `doc` col titolo `name`. Torna `null` se è andata (o se
-/// non c'era niente da fare), altrimenti la frase che dice perché no.
-export async function renamePage(doc: string, name: string): Promise<string | null> {
+/// non c'era niente da fare) senza un conto dei link, [`RenamedPage`] se è
+/// andata e il vault ha contato i link aggiornati, altrimenti la frase che
+/// dice perché no.
+export async function renamePage(doc: string, name: string): Promise<string | RenamedPage | null> {
   const typed = name.trim();
   if (typed === "" || typed === pageName(doc)) return null;
   const target = pageRenameTarget(doc, typed);
@@ -111,10 +119,10 @@ export async function renamePage(doc: string, name: string): Promise<string | nu
     if (outcome.kind === "collision") {
       return t("explorer.rename_failed", { doc: target.from, to: target.to, reason: t("explorer.destination_open") });
     }
+    return outcome.links === undefined ? null : { links: outcome.links };
   } catch (error) {
     return t("explorer.rename_failed", { doc: target.from, to: target.to, reason: errorText(error, "specie") });
   }
-  return null;
 }
 
 /// «Nuova sottopagina» dalla testata dei Blocchi (K7): mette in salvo il testo,
