@@ -117,7 +117,7 @@ export const IT_ESPLORA = {
 "explorer.notes": "Note",
 "explorer.notes.hint": "Note del vault",
 "explorer.new.hint": "Crea una nota nuova",
-"explorer.new_file.hint": "Crea un file nuovo",
+"explorer.new_menu.hint": "Nuovo…",
 "explorer.pinned": "Appuntate",
 "explorer.types": "Tipi",
 "newnote.types.title": "Nuova nota di tipo",
