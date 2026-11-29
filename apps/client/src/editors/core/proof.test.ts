@@ -439,3 +439,43 @@ describe("la cache condivisa", () => {
     client.dispose();
   });
 });
+
+describe("ProofClient.languageSupport", () => {
+  it("dice che alla lingua di serie manca il dizionario, con una check senza segmenti", async () => {
+    const base = host();
+    const { ports } = host({
+      queryIndex: async (query) => {
+        const response = await base.ports.queryIndex(query);
+        const value = (response as { value: { language: Record<string, unknown> } }).value;
+        Object.assign(value.language, { spelling: false, missing_dictionary: "it_IT" });
+        return response;
+      },
+      missingDictionary: () => {
+        throw new Error("lo stato non è un avviso");
+      },
+    });
+    const client = new ProofClient(ports);
+    // `auto` segue la lingua dell'interfaccia.
+    expect(await client.languageSupport()).toEqual({ code: "it", spelling: false, grammar: true, missingDictionary: "it_IT" });
+    expect(base.checks).toEqual([expect.objectContaining({ language: "it", segments: [], words: [] })]);
+    client.dispose();
+  });
+
+  it("col dizionario presente non segnala niente", async () => {
+    const { ports } = host();
+    const client = new ProofClient(ports);
+    expect((await client.languageSupport())?.missingDictionary).toBeNull();
+    client.dispose();
+  });
+
+  it("senza la feature o senza le impostazioni torna null", async () => {
+    const unserved = new ProofClient(host({ queryIndex: async () => Promise.reject({ kind: "unserved", message: "no" }) }).ports);
+    expect(await unserved.languageSupport()).toBeNull();
+    unserved.dispose();
+    const bare = host({ settings: async () => [] });
+    const client = new ProofClient(bare.ports);
+    expect(await client.languageSupport()).toBeNull();
+    expect(bare.checks).toHaveLength(0);
+    client.dispose();
+  });
+});

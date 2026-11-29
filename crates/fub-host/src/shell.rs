@@ -196,6 +196,11 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // lavora, e il comando c'è soltanto dove il kernel sa fare disegni.
     ("shell.draw.import", None),
     ("shell.settings", Some("Mod-,")),
+    // Il correttore dalla palette: il suo interruttore nella pagina
+    // «Componenti» e la lingua del testo nelle impostazioni. **Senza
+    // accordo**: si cercano per nome, e si usano di rado.
+    ("shell.proof.component", None),
+    ("shell.proof.language", None),
     // I pannelli laterali si mostrano e si nascondono; a finestra stretta
     // aprono il cassetto invece di restare irraggiungibili.
     ("shell.sidebar.toggle", Some("Mod-Alt-b")),

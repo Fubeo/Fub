@@ -55,6 +55,7 @@ import {
   type Components,
 } from "../state/components";
 import { on } from "../state/store";
+import { proofDictionaryGap, type ProofDictionaryGap } from "../editors/core/proof-host";
 import { newKindLabel, newKinds, type NewKind } from "../ui/commands";
 import { icon } from "../ui/icons";
 import type { Lifetime } from "../ui/lifetime";
@@ -179,6 +180,11 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
   /// Cresce a ogni `reset`: una `focusRow` che aspettava la mappa e si
   /// ritrova con le impostazioni chiuse non apre più niente.
   let epoch = 0;
+  /// Il dizionario che manca alla lingua del correttore, chiesto al motore a
+  /// ogni lettura della mappa col correttore acceso: un correttore «acceso»
+  /// che non segna i refusi lo dice nella sua riga.
+  let dictionaryGap: ProofDictionaryGap | null = null;
+  let gapAsked = 0;
 
   const root = document.createElement("section");
   root.className = "components-page";
@@ -251,6 +257,7 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
     take(next);
     // Nascosta non ridisegna: `show` ridisegna quando torna.
     if (hooks.visible()) draw();
+    void askDictionary();
   }));
   // Il disegno nuovo c'è se il kernel sa farli: i comandi arrivano anche dopo
   // la mappa.
@@ -273,6 +280,19 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
     }
     mapRoot = next.root;
     current = next;
+  }
+
+  /// Chiede al motore se alla lingua del correttore manca il dizionario, e
+  /// ridisegna se la risposta cambia ciò che la pagina dice. Una risposta
+  /// superata da una domanda più nuova non vale.
+  async function askDictionary(): Promise<void> {
+    const asked = ++gapAsked;
+    const proofOn = map?.righe.some((item) => item.id === PROOF && item.acceso) ?? false;
+    const next = proofOn ? await proofDictionaryGap() : null;
+    if (lifetime.closed || asked !== gapAsked) return;
+    const same = next?.dictionary === dictionaryGap?.dictionary && next?.name === dictionaryGap?.name;
+    dictionaryGap = next;
+    if (!same && hooks.visible()) draw();
   }
 
   /// Rilegge la mappa dopo un gesto e la mette a schermo, anche se la lettura
@@ -445,13 +465,17 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
       nameLine.append(tag("components-tag components-tag--why", t("components.needed_by", { names: names(required, false) })));
     }
     if (orphan) nameLine.append(tag("components-tag components-tag--orphan", t("components.not_needed")));
+    const gap = item.acceso && DICTIONARY_ROWS.has(item.id) ? dictionaryGap : null;
+    if (gap) nameLine.append(tag("components-tag components-tag--missing", t("proof.component.missing")));
     const description = document.createElement("div");
     description.className = "components-desc";
     description.id = `components-desc-${item.id}`;
     const more = item.acceso ? item.usa.filter((id) => !rowsById().get(id)?.acceso) : [];
-    description.textContent = more.length > 0
-      ? `${item.descrizione} ${t("components.uses_more", { names: names(more, false, "disjunction") })}`.trim()
-      : item.descrizione;
+    description.textContent = [
+      item.descrizione,
+      more.length > 0 ? t("components.uses_more", { names: names(more, false, "disjunction") }) : "",
+      gap ? t("proof.component.missing.desc", { name: gap.name, dictionary: gap.dictionary }) : "",
+    ].filter(Boolean).join(" ").trim();
     text.append(nameLine, description);
     li.dataset.search = normalizeSearch(`${item.nome} ${item.descrizione}`);
     li.append(figure, text);
@@ -797,6 +821,7 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
       if (lifetime.closed) return;
       take(next);
       draw();
+      void askDictionary();
     },
     reset() {
       message = null;
@@ -833,6 +858,11 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
     },
   };
 }
+
+/// Il correttore, e le righe che dicono quando alla sua lingua manca il
+/// dizionario: la sua e quella del servizio dei dizionari.
+const PROOF = "fub.proof";
+const DICTIONARY_ROWS: ReadonlySet<string> = new Set([PROOF, "fub.dizionari"]);
 
 function paragraph(className: string, text: string): HTMLElement {
   const el = document.createElement("p");

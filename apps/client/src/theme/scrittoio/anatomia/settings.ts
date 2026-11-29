@@ -224,6 +224,7 @@ export const SETTINGS: PartAnatomy = {
         "components-tag",
         "components-tag--why",
         "components-tag--orphan",
+        "components-tag--missing",
         "components-always",
         "components-switch",
         "components-switch--auto",
