@@ -552,6 +552,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.standing.name": "Document status",
 "document.standing.label": "Document status: {state}",
 "document.standing.announce": "{state}. {title}",
+"document.standing.announce.reason": "{state}. {title}. {reason}",
+"document.standing.tip": "{title}. {reason}",
 "document.standing.go": "Go",
 "document.standing.go.label": "Go to {place}",
 "document.standing.places": "What stays as it is",

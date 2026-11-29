@@ -215,7 +215,10 @@ export function createStandingChip(): StandingChip {
       if (before !== null) animate(word, { from: { y: RISE_PX, opacity: 0 }, spring: "snap", whenReduced: "fade", lifetime: life });
     }
     chip.setAttribute("aria-label", t("document.standing.label", { state: next.text }));
-    setTooltip(chip, next.title);
+    // Il perché dopo il titolo: il suggerimento è anche la descrizione che il
+    // lettore di schermo legge sul chip, e con la barra ritirata il chip è
+    // l'unico posto che lo dice.
+    setTooltip(chip, next.reason ? t("document.standing.tip", { title: next.title, reason: next.reason }) : next.title);
     const wasRecording = !recording.hidden;
     // «Registra» che si spegne se ne va come immagine: a metà del battito,
     // l'immagine prosegue da dov'era.
@@ -231,7 +234,9 @@ export function createStandingChip(): StandingChip {
     }
     if (!announced) {
       announced = true;
-      said.textContent = t("document.standing.announce", { state: next.text, title: next.title });
+      said.textContent = next.reason
+        ? t("document.standing.announce.reason", { state: next.text, title: next.title, reason: next.reason })
+        : t("document.standing.announce", { state: next.text, title: next.title });
     }
     if (opened && (before?.kind !== next.kind || before.title !== next.title || before.places?.length !== next.places?.length)) drawBody();
   }

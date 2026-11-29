@@ -548,6 +548,13 @@ export interface SurfaceStandingState {
   readonly body: string;
   /** Where the rule comes from, or where the file is saved. */
   readonly source?: string;
+  /**
+   * Why the document is not fully written, in one sentence («Perché chi l'ha
+   * scritto lo ha protetto…»). The chip says it after its title in the
+   * tooltip, which is also its accessible description, and in its arrival
+   * announcement: with the ribbon folded, the chip is the only place left.
+   */
+  readonly reason?: string;
   /** The places that stay as the file has them, each with its «Vai». */
   readonly places?: readonly SurfaceStandingPlace[];
   /**

@@ -69,6 +69,9 @@ describe("lo stato del documento", () => {
       expect(state.title).toBe(t("rich.standing.readonly.title"));
       expect(state.body).toBe(t("rich.standing.readonly.body"));
       expect(state.source).toBe(t("rich.standing.reason", { reason: t(`rich.readonly.${reason}`) }));
+      // Lo stesso perché, per il suggerimento del chip: con la barra ritirata
+      // la riga sopra i comandi non si vede.
+      expect(state.reason).toBe(state.source);
       expect(state.actions!.map((action) => action.label)).toEqual([t("rich.standing.find")]);
       state.actions![0]!.run();
       expect(find).toHaveBeenCalledTimes(1);
