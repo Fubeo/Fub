@@ -9,6 +9,7 @@
 // non sentono il livello del moto, e su alcuni WebKitGTK la cattura del
 // vecchio fotogramma fa cadere il processo.
 import { POP_ENTER } from "../kit/pop-enter";
+import { DIALOG_MOTION } from "../kit/dialog-motion";
 import { DURATION, animate, enter, exitGhost, type Pose, type SpringName } from "../moto";
 
 interface SurfaceMotion {
@@ -20,7 +21,8 @@ interface SurfaceMotion {
   /// Quanto dura l'uscita: una voce di `DURATION`, letta quando si esce.
   readonly leave: "state" | "swap";
   /// Una parte che entra a modo suo, dentro la superficie.
-  readonly part?: { readonly selector: string; readonly from: Pose };
+  /// Con `timed` corre a tempo, sennò con la molla della superficie.
+  readonly part?: { readonly selector: string; readonly from: Pose; readonly timed?: Timed };
   /// L'entrata a tempo, con la sua curva, invece che a molla.
   readonly enterTimed?: Timed;
   /// L'uscita con durata e curva sue, invece di `leave` in `ease-in`.
@@ -43,8 +45,17 @@ const FADE: SurfaceMotion = { from: { opacity: 0 }, to: { opacity: 0 }, spring: 
 
 /// Le superfici, dalla prima che corrisponde. Le altre sfumano.
 const SURFACES: readonly (readonly [string, SurfaceMotion])[] = [
-  // Il velo sfuma, la scatola scende dall'alto.
-  [".modale", { ...FADE, part: { selector: ".palette-box", from: { y: -12 } } }],
+  // Il velo sfuma, la scatola scende appena dall'alto: la corsa di ogni
+  // finestra di dialogo, la stessa del dialogo del kit (`kit/dialog-motion.ts`).
+  [
+    ".modale",
+    {
+      ...FADE,
+      enterTimed: DIALOG_MOTION.veil,
+      leaveTimed: DIALOG_MOTION.leave,
+      part: { selector: ".palette-box", from: DIALOG_MOTION.box.from, timed: DIALOG_MOTION.box },
+    },
+  ],
   [
     ".settings-panel, .icon-picker",
     { from: { y: 12, opacity: 0 }, to: { y: 6, scale: 0.99, opacity: 0 }, spring: "soft", leave: "swap" },
@@ -102,7 +113,10 @@ export function enterSurface(element: HTMLElement): void {
   const motion = motionOf(element);
   enter(element, { from: motion.from, spring: motion.spring, duration: motion.enterTimed?.ms, easing: motion.enterTimed?.easing, whenReduced: motion.reduced ?? "fade" });
   const part = motion.part ? element.querySelector<HTMLElement>(motion.part.selector) : null;
-  if (part && motion.part) animate(part, { from: motion.part.from, spring: motion.spring, whenReduced: "none" });
+  if (part && motion.part) {
+    const timed = motion.part.timed;
+    animate(part, { from: motion.part.from, spring: motion.spring, duration: timed?.ms, easing: timed?.easing, whenReduced: "none" });
+  }
 }
 
 /// Fa uscire una superficie: ne lascia un'immagine che se ne va, poi chiama

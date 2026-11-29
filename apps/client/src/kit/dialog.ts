@@ -6,13 +6,15 @@
 //
 // La trappola del fuoco è quella di `ui/a11y.ts`: tiene Tab dentro, dà Esc
 // solo al dialogo in cima e riporta il fuoco a chi l'aveva.
-import { DURATION, animate, exitGhost } from "../moto";
+import { animate, exitGhost } from "../moto";
 import { focusableElements, identifier, trapFocus } from "../ui/a11y";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { dismissChildren, openLayer } from "./layers";
 import { adopt } from "./owned";
 import { textButton, type ButtonKind } from "./button";
 import { composingKey } from "./ime";
+import { inDialogOrder } from "./dialog-order";
+import { DIALOG_MOTION } from "./dialog-motion";
 
 export type DialogActionKind = ButtonKind;
 
@@ -60,9 +62,6 @@ export interface DialogHandle<T> {
   /// Chiude con `value`. Vale una volta.
   close(value: T): void;
 }
-
-const ENTER_SCALE = 0.94;
-const ENTER_OFFSET_PX = 16;
 
 /// Apre un dialogo modale e rende la sua risposta.
 ///
@@ -122,7 +121,7 @@ export function openDialog<T>(options: DialogOptions<T>): DialogHandle<T> {
     settled = true;
     released();
     release();
-    exitGhost(scrim, { to: { opacity: 0 }, duration: DURATION.swap });
+    exitGhost(scrim, { to: { opacity: 0 }, duration: DIALOG_MOTION.leave.ms, easing: DIALOG_MOTION.leave.easing });
     scrim.remove();
     // Scioglie la trappola: il fuoco torna a chi l'aveva.
     own.close();
@@ -155,7 +154,9 @@ export function openDialog<T>(options: DialogOptions<T>): DialogHandle<T> {
 
   const actions = doc.createElement("div");
   actions.className = "kit-dialog-actions";
-  const buttons = options.actions.map((action) => {
+  // L'ordine dei pulsanti è quello di ogni finestra, non di chi chiama.
+  const ordered = inDialogOrder(options.actions, (action) => action.kind);
+  const buttons = ordered.map((action) => {
     const button = textButton({
       label: action.label,
       kind: action.kind,
@@ -215,8 +216,8 @@ export function openDialog<T>(options: DialogOptions<T>): DialogHandle<T> {
   // Il fuoco lo mette il dialogo, qui sotto, senza scorrere: con le azioni in
   // fondo a un corpo lungo il dialogo si apre comunque dall'inizio.
   own.add(trapFocus(dialog, () => finish(options.dismissValue), { moveFocus: false }));
-  const kinds = options.actions.map((action) => action.kind ?? "normal");
-  const wanted = options.actions.findIndex((action) => action.autofocus);
+  const kinds = ordered.map((action) => action.kind ?? "normal");
+  const wanted = ordered.findIndex((action) => action.autofocus);
   const field = body ? focusableElements(body)[0] : undefined;
   const safe = kinds.includes("danger") ? kinds.findIndex((kind) => kind !== "danger") : -1;
   const primary = kinds.indexOf("primary");
@@ -224,15 +225,18 @@ export function openDialog<T>(options: DialogOptions<T>): DialogHandle<T> {
     buttons[wanted] ?? field ?? buttons[safe] ?? buttons[primary] ?? buttons[0] ?? dialog;
   initial.focus({ preventScroll: true });
 
+  // La corsa di ogni finestra di dialogo (`kit/dialog-motion.ts`).
   animate(scrim, {
     from: { opacity: 0 },
-    duration: DURATION.short,
+    duration: DIALOG_MOTION.veil.ms,
+    easing: DIALOG_MOTION.veil.easing,
     whenReduced: "fade",
     lifetime: own,
   });
   animate(dialog, {
-    from: { opacity: 0, scale: ENTER_SCALE, y: ENTER_OFFSET_PX },
-    spring: "wide",
+    from: DIALOG_MOTION.box.from,
+    duration: DIALOG_MOTION.box.ms,
+    easing: DIALOG_MOTION.box.easing,
     lifetime: own,
   });
 

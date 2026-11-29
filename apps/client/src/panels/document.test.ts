@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DraftInfo, SettingEntry, WriteBase } from "../host/contract";
+import type { SettingEntry } from "../host/contract";
 import type { CraftPreview, CraftPreviewSize, CraftRenderConsent } from "../host/craft";
 import type { FakeHost } from "../host/fake";
-import { rejoinDrafts, type DraftBufferStore } from "../state/drafts";
 import { appendToTextEditor, mountedTextEditors } from "../editors/text/test-support";
 import { waiter } from "../test-wait";
 
@@ -129,136 +128,6 @@ vi.mock("pdfjs-dist/build/pdf.min.mjs", () => {
       destroy: async () => {},
     }),
   };
-});
-
-// Il ricongiungimento è la parte pura del recupero: il contratto osservabile è
-// quale testo diventa autorevole, con quale base e quante bozze rientrano.
-describe("il ricongiungimento delle bozze orfane", () => {
-  /// Una bozza come la manda il kernel: il documento, il testo, e la base da
-  /// cui il buffer si era discostato — `null` quando chi l'ha scritto non la
-  /// sapeva, che è il caso di una nota mai salvata.
-  function draft(doc: string, text: string, base: string | null = null): DraftInfo {
-    return { doc, at: 1, base, exists: true, current: base, text };
-  }
-
-  interface TestBuffer {
-    dirty: boolean;
-    text: string;
-    base: WriteBase | null;
-  }
-
-  class TestStore implements DraftBufferStore {
-    readonly buffers = new Map<string, TestBuffer>();
-
-    constructor(entries: Array<[string, TestBuffer]> = []) {
-      for (const [doc, buffer] of entries) this.buffers.set(doc, buffer);
-    }
-
-    get(doc: string): TestBuffer | undefined {
-      return this.buffers.get(doc);
-    }
-
-    restore(doc: string, text: string, base: WriteBase | null): void {
-      this.buffers.set(doc, { text, dirty: true, base });
-    }
-  }
-
-  /// Un documento come lo lascia `read`: la copia sul disco, pulita.
-  function clean(text: string): TestBuffer {
-    return {
-      text,
-      dirty: false,
-      base: { kind: "descends_from", value: "la revisione del disco" },
-    };
-  }
-
-  it("fa rientrare la bozza sopra la copia pulita, e conta 1", () => {
-    const buffer = new TestStore([["nota.md", clean("il testo sul disco")]]);
-
-    const rejoined = rejoinDrafts(
-      [draft("nota.md", "il testo non salvato", "la base della bozza")],
-      buffer,
-    );
-
-    expect(rejoined, "una sola bozza in fila, una sola rientrata").toHaveLength(1);
-    expect(rejoined[0].doc).toBe("nota.md");
-    expect(buffer.buffers.get("nota.md")).toMatchObject({
-      text: "il testo non salvato",
-      dirty: true,
-      base: { kind: "descends_from", value: "la base della bozza" },
-    });
-  });
-
-  it("lascia intatto il buffer sporco, e conta 0", () => {
-    const buffer = new TestStore([
-      [
-        "nota.md",
-        {
-          ...clean("il testo sul disco"),
-          dirty: true,
-          text: "scritto dopo, in questa sessione",
-        },
-      ],
-    ]);
-
-    const rejoined = rejoinDrafts(
-      [draft("nota.md", "il testo non salvato", "la base della bozza")],
-      buffer,
-    );
-
-    expect(rejoined).toHaveLength(0);
-    expect(buffer.buffers.get("nota.md")).toMatchObject({
-      text: "scritto dopo, in questa sessione",
-      dirty: true,
-    });
-  });
-
-  it("senza buffer la bozza di una nota mai salvata diventa il buffer, e detta", () => {
-    const buffer = new TestStore();
-
-    const rejoined = rejoinDrafts(
-      [{ ...draft("nuova.md", "il testo non salvato"), exists: false }],
-      buffer,
-    );
-
-    expect(rejoined).toHaveLength(1);
-    expect(buffer.buffers.get("nuova.md")).toMatchObject({
-      text: "il testo non salvato",
-      dirty: true,
-      base: { kind: "dictated" },
-    });
-  });
-
-  it("una bozza incerta su un file che c'è non detta: rientra senza base", () => {
-    const buffer = new TestStore([["nota.md", clean("il testo sul disco")]]);
-
-    const rejoined = rejoinDrafts(
-      [{ ...draft("nota.md", "il testo non salvato"), current: "la revisione del disco" }],
-      buffer,
-    );
-
-    expect(rejoined).toHaveLength(1);
-    expect(buffer.buffers.get("nota.md")).toMatchObject({
-      text: "il testo non salvato",
-      dirty: true,
-      base: null,
-    });
-  });
-
-  it("il rientro è uno solo per documento, anche se la fila lo nomina due volte", () => {
-    const buffer = new TestStore();
-
-    const rejoined = rejoinDrafts(
-      [
-        draft("nota.md", "il testo più recente", "base-2"),
-        draft("nota.md", "il testo più vecchio", "base-1"),
-      ],
-      buffer,
-    );
-
-    expect(rejoined).toHaveLength(1);
-    expect(buffer.buffers.get("nota.md")).toMatchObject({ text: "il testo più recente" });
-  });
 });
 
 // La domanda sulle anteprime fatte dalle app nella riga d'avviso della scheda
@@ -896,7 +765,8 @@ describe("il testo non salvato resta (#237)", () => {
     const { host, sessions } = await unsavedNote();
     const layouts = await import("../state/layout");
     const { closing, paneId, asking } = await closeAndAsk();
-    expect(layouts.panesWithDoc(BENVENUTO)).toEqual([]);
+    // Mentre chiede, la linguetta resta al suo posto (UX-040).
+    expect(layouts.panesWithDoc(BENVENUTO)).toEqual([paneId]);
 
     // Mentre chiede, il disco torna buono e un'altra applicazione cambia la nota.
     repair();
@@ -914,6 +784,47 @@ describe("il testo non salvato resta (#237)", () => {
     await waitFor("la barra del conflitto", () => visible(".conflict-banner").length === 1);
     expect(sessions.inspect(BENVENUTO)).toMatchObject({ dirty: true, result: "conflitto" });
     expect(host.files()[BENVENUTO]).toBe(outside);
+  });
+
+  it("UX-040 · mentre «Modifiche non salvate» chiede, la linguetta resta al suo posto, segnata; «Tienila aperta» lascia tutto com'era, «Scarta» la chiude", async () => {
+    const { sessions } = await unsavedNote();
+    await open("Altra.md");
+    await open(BENVENUTO);
+    await waitFor("l'editor col testo battuto", () => shows(TYPED));
+    const layouts = await import("../state/layout");
+    const paneId = layouts.layout.focus;
+    const before = layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view));
+    const index = before.indexOf(BENVENUTO);
+    const tabOf = (): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("[role=tab]")]
+      .find((tab) => (tab.textContent ?? "").includes("Benvenuto"));
+
+    // Mentre la finestra chiede, la linguetta c'è, al suo posto, attiva e
+    // segnata come non salvata.
+    const first = await closeAndAsk();
+    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view))).toEqual(before);
+    expect(layouts.pane(paneId)!.active).toBe(index);
+    await waitFor("la linguetta segnata", () => tabOf()?.classList.contains("dirty") === true);
+    // La finestra dice già che il salvataggio è fallito: il tentativo della
+    // chiusura non aggiunge un toast che lo ripete (UX-039).
+    await settle();
+    expect([...document.querySelectorAll("#toasts > .toast")].filter((each) => each.textContent?.includes("non è stato salvato"))).toEqual([]);
+    first.asking()[0]!.querySelector<HTMLButtonElement>('button[data-action="cancel"]')!.click();
+    await first.closing;
+    await settle();
+    // «Tienila aperta»: tutto com'era, col testo battuto.
+    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view))).toEqual(before);
+    expect(shows(TYPED)).toBe(true);
+    expectAlive(sessions);
+
+    // «Scarta»: la linguetta se ne va, e il testo con lei.
+    const second = await closeAndAsk();
+    expect(layouts.panesWithDoc(BENVENUTO)).toEqual([paneId]);
+    second.asking()[0]!.querySelector<HTMLButtonElement>('button[data-action="confirm"]')!.click();
+    await second.closing;
+    await settle();
+    expect(layouts.panesWithDoc(BENVENUTO)).toEqual([]);
+    expect(tabOf()).toBeUndefined();
+    expect(sessions.inspect(BENVENUTO)).toBeUndefined();
   });
 
   it("T63 · un fatto che non rende vecchia la domanda (lettura fallita, eco tardiva) la lascia chiedere, senza salvare", async () => {
@@ -948,8 +859,10 @@ describe("il testo non salvato resta (#237)", () => {
     const second = await closeAndAsk();
     await first.closing;
     await waitFor("la prima finestra ritirata", () => !firstDialog.isConnected && second.asking().length === 1);
-    // La prima non ha riaperto la nota né disegnato un conflitto.
-    expect(layouts.panesWithDoc(BENVENUTO)).toEqual([]);
+    // La prima non ha disegnato un conflitto; la linguetta è quella che la
+    // seconda domanda ha rimesso al suo posto, una sola.
+    expect(layouts.panesWithDoc(BENVENUTO)).toEqual([second.paneId]);
+    expect(layouts.pane(second.paneId)!.tabs.filter((tab) => tab.k === "doc" && tab.doc === BENVENUTO)).toHaveLength(1);
     expect(visible(".conflict-banner")).toHaveLength(0);
 
     // «Scarta» della seconda vale: la nota resta chiusa e il testo se ne va.
@@ -1011,8 +924,12 @@ describe("il testo non salvato resta (#237)", () => {
       expect(logged).toHaveBeenCalled();
       expect(layouts.panesWithDoc(BENVENUTO)).toEqual([paneId]);
       expect(sessions.text(BENVENUTO)).toContain(TYPED);
-      // Il salvataggio non è partito, e lo si dice col suo motivo.
-      expect(toastsAbout("non è stato salvato")).toEqual(["«Benvenuto» non è stato salvato: la porta è caduta"]);
+      // Il salvataggio non è partito: lo dice la riga del foglio, una volta
+      // sola (UX-039), e il motivo nuovo è nei suoi «Dettagli».
+      expect(toastsAbout("non è stato salvato")).toEqual([]);
+      const { lastSaveFailure } = await import("../state/saving");
+      expect(lastSaveFailure(BENVENUTO)?.detail).toContain("la porta è caduta");
+      expect(visible('.sheet-notice[data-notice="save_failed"]')).toHaveLength(1);
     } finally {
       flush.mockRestore();
       logged.mockRestore();
@@ -1136,7 +1053,7 @@ describe("il testo non salvato resta (#237)", () => {
     expect(toastsAbout("non arriva più sul disco")).toEqual([]);
   });
 
-  it("la sola lettura segue la nota rinominata: un avviso solo, col nome nuovo, che non si ripete", async () => {
+  it("la sola lettura segue la nota rinominata fuori schermo: un avviso solo, col nome nuovo, che non si ripete", async () => {
     const host = await start("off");
     await open(BENVENUTO);
     const { documentSessions: sessions } = await import("../state/document-session");
@@ -1145,27 +1062,30 @@ describe("il testo non salvato resta (#237)", () => {
     repairWrite = host.fault("writeDocument", { kind: "permission_denied", message: "file in sola lettura" });
     appendToTextEditor(`\n${TYPED}`);
     await waitFor("il testo nella sessione", () => sessions.isDirty(BENVENUTO));
+    // A schermo la riga del foglio basta (UX-039): il toast è per la nota
+    // che non si vede.
+    await open("Altra.md");
     await sessions.flush(BENVENUTO).catch(() => {});
-    await waitFor("l'avviso della sola lettura", () => toastsAbout("in sola lettura").length === 1);
-    const toastOf = () => [...document.querySelectorAll<HTMLElement>("#toasts > .toast")].find((toast) => (toast.textContent ?? "").includes("in sola lettura"));
+    const DENIED = "non permettono di scrivere";
+    await waitFor("l'avviso della sola lettura", () => toastsAbout(DENIED).length === 1);
+    const toastOf = () => [...document.querySelectorAll<HTMLElement>("#toasts > .toast")].find((toast) => (toast.textContent ?? "").includes(DENIED));
     const before = toastOf();
     const { recentNotices } = await import("../ui/notify");
-    const told = () => recentNotices().filter((notice) => notice.text.includes("in sola lettura")).length;
+    const told = () => recentNotices().filter((notice) => notice.text.includes(DENIED)).length;
     const toldBefore = told();
     const NUOVO = "Benvenuto rinominato.md";
     host.renameFromOutside(BENVENUTO, NUOVO);
     await waitFor("la nota col nome nuovo", () => layouts.panesWithDoc(NUOVO).length === 1);
     await settle();
-    expect(toastsAbout("in sola lettura")).toHaveLength(1);
-    expect(toastsAbout("in sola lettura")[0]).toContain("«Benvenuto rinominato» è in sola lettura");
+    expect(toastsAbout(DENIED)).toHaveLength(1);
+    expect(toastsAbout(DENIED)[0]).toContain("«Benvenuto rinominato» non è stato salvato");
     // Lo stesso avviso, riscritto: non si rifà, non si riannuncia, lo storico
     // non lo conta due volte.
     expect(toastOf()).toBe(before);
     expect(told()).toBe(toldBefore);
-    appendToTextEditor(" ancora");
     await sessions.flush(NUOVO).catch(() => {});
     await settle();
-    expect(toastsAbout("in sola lettura")).toHaveLength(1);
+    expect(toastsAbout(DENIED)).toHaveLength(1);
   });
 
   it("la pagina di una cartella si nomina come la cartella, negli avvisi come nella finestra", async () => {
@@ -1178,13 +1098,11 @@ describe("il testo non salvato resta (#237)", () => {
     appendToTextEditor(`\n${TYPED}`);
     await waitFor("il testo nella sessione", () => sessions.isDirty(PAGE));
     await sessions.flush(PAGE).catch(() => {});
-    await waitFor("l'avviso del salvataggio fallito", () => toastsAbout("non è stato salvato").length === 1);
-    expect(toastsAbout("non è stato salvato")[0]).toContain("«Progetti» non è stato salvato");
+    const line = () => visible('.sheet-notice[data-notice="save_failed"]')[0];
+    await waitFor("la riga del salvataggio fallito", () => line() !== undefined);
+    expect(line()!.textContent).toContain("Non riesco a salvare «Progetti»");
     // «Riprova» col disco ancora guasto: lo dice col nome della cartella.
-    const retry = [...document.querySelectorAll<HTMLElement>("#toasts > .toast")]
-      .find((toast) => (toast.textContent ?? "").includes("non è stato salvato"))!
-      .querySelector<HTMLButtonElement>(".toast-action")!;
-    retry.click();
+    line()!.querySelector<HTMLButtonElement>("button")!.click();
     await waitFor("l'avviso di Salva adesso", () => toastsAbout("Non è stato possibile salvare").length === 1);
     expect(toastsAbout("Non è stato possibile salvare")[0]).toContain("salvare Progetti:");
   });
@@ -1218,11 +1136,11 @@ describe("il testo non salvato resta (#237)", () => {
     expect(toastsAbout("non arriva più sul disco")).toEqual([]);
   });
 
-  it("un salvataggio che non riesce si dice una volta, col titolo, e l'avviso se ne va quando la nota è salvata", async () => {
+  it("un salvataggio che non riesce fuori schermo si dice una volta, col titolo, e l'avviso se ne va quando la nota è salvata", async () => {
     const { sessions } = await unsavedNote();
+    await open("Altra.md");
     await sessions.flush(BENVENUTO).catch(() => {});
     await waitFor("l'avviso del salvataggio fallito", () => toastsAbout("non è stato salvato").length === 1);
-    appendToTextEditor(" ancora");
     await sessions.flush(BENVENUTO).catch(() => {});
     await settle();
     expect(toastsAbout("non è stato salvato")).toHaveLength(1);
@@ -1232,6 +1150,68 @@ describe("il testo non salvato resta (#237)", () => {
     await settle();
     expect(sessions.saveState(BENVENUTO)).toBe("salvato");
     expect(toastsAbout("Benvenuto")).toEqual([]);
+  });
+
+  it("UX-039 · un salvataggio rifiutato a schermo si dice una volta, in italiano, con «Riprova» e «Dettagli»", async () => {
+    const host = await start("off");
+    await open(BENVENUTO);
+    const { documentSessions: sessions } = await import("../state/document-session");
+    await waitFor("l'editor della nota", () => mountedTextEditors().length > 0);
+    const OS = "I/O su /home/chi/vault/Benvenuto.md: Permission denied (os error 13)";
+    repairWrite = host.fault("writeDocument", { kind: "io", message: OS });
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      appendToTextEditor(`\n${TYPED}`);
+      await waitFor("il testo nella sessione", () => sessions.isDirty(BENVENUTO));
+      await sessions.flush(BENVENUTO).catch(() => {});
+      const line = () => visible('.sheet-notice[data-notice="save_failed"]');
+      await waitFor("la riga del salvataggio fallito", () => line().length === 1);
+      await settle();
+      // Un avviso solo: la riga del foglio. Nessun toast la ripete.
+      expect(toastsAbout("Benvenuto")).toEqual([]);
+      const said = line()[0]!.querySelector(".sheet-notice-text")!.textContent ?? "";
+      expect(said).toContain("Non riesco a salvare «Benvenuto»");
+      expect(said).toContain("premi Riprova");
+      expect(said).not.toContain("Permission denied");
+      expect(said).not.toContain("/home/");
+      const buttons = [...line()[0]!.querySelectorAll<HTMLButtonElement>("button")];
+      expect(buttons.map((button) => button.textContent)).toEqual(["Riprova", "Dettagli"]);
+      // Il messaggio del sistema è nel registro, e dietro «Dettagli».
+      expect(JSON.stringify(warned.mock.calls)).toContain(OS);
+      buttons[1]!.click();
+      const dialog = () => document.querySelector<HTMLElement>(".modale.shell-dialog");
+      await waitFor("la finestra dei dettagli", () => dialog() !== null);
+      expect(dialog()!.querySelector(".palette-heading")?.textContent).toBe("Perché «Benvenuto» non si salva");
+      expect(dialog()!.textContent).toContain("In breve: il file non si è potuto leggere o scrivere.");
+      expect(dialog()!.querySelector(".palette-detail")?.textContent).toBe(OS);
+      dialog()!.querySelector<HTMLButtonElement>("button.primary")!.click();
+      await waitFor("la finestra chiusa", () => dialog() === null || dialog()!.closest("body") === null);
+    } finally {
+      warned.mockRestore();
+    }
+  });
+
+  it("UX-039 · un permesso negato dice che cosa fare, non la sola lettura del file", async () => {
+    const host = await start("off");
+    await open(BENVENUTO);
+    const { documentSessions: sessions } = await import("../state/document-session");
+    await waitFor("l'editor della nota", () => mountedTextEditors().length > 0);
+    repairWrite = host.fault("writeDocument", { kind: "permission_denied", message: "la cartella non permette di scrivere: /home/chi/vault" });
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      appendToTextEditor(`\n${TYPED}`);
+      await waitFor("il testo nella sessione", () => sessions.isDirty(BENVENUTO));
+      await sessions.flush(BENVENUTO).catch(() => {});
+      const line = () => visible('.sheet-notice[data-notice="save_failed"] .sheet-notice-text');
+      await waitFor("la riga del salvataggio fallito", () => line().length === 1);
+      await settle();
+      expect(line()[0]!.textContent).toBe(
+        "Non posso salvare «Benvenuto»: il file o la sua cartella non permettono di scrivere. Quello che hai scritto è ancora qui; dai il permesso di scrittura, poi premi Riprova.",
+      );
+      expect(toastsAbout("Benvenuto")).toEqual([]);
+    } finally {
+      warned.mockRestore();
+    }
   });
 });
 

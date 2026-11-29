@@ -763,7 +763,11 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "palette.plan_edits": "{doc} — Edits: {count}",
 "palette.docs_limited": "These are the first {count} documents: type a name to search the vault for others",
 "panel.render_failed": "The panel «{panel}» did not redraw: {reason}",
-"notice.save_failed": "Can't save “{doc}”: what you wrote is still here, but it is not on disk.",
+"notice.save_failed": "Can't save “{doc}”: what you wrote is still here, but it is not on disk. Check that the disk is connected and has space, then press Retry.",
+"notice.save_denied": "Can't save “{doc}”: the file or its folder does not allow writing. What you wrote is still here; allow writing, then press Retry.",
+"notice.save_details": "Details",
+"notice.save_details_title": "Why “{doc}” won't save",
+"dialog.details_reason": "In short: {reason}. The full message is below, to copy if you ask for help.",
 "notice.read_only": "“{doc}” is read-only until you answer the delete question.",
 "notice.recovered": "Draft found. {detail}",
 "notice.changed_on_disk": "“{doc}” changed on disk while you had unsaved changes: yours stay, and when saving you will choose which text to keep.",
@@ -780,7 +784,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.recreate": "Recreate the note",
 "document.save_failed": "“{doc}” was not saved: {reason}",
 "document.save_read_only":
-  "“{doc}” is read-only: Fub won't overwrite it. What you wrote stays here; once the file can be written again, press Retry.",
+  "“{doc}” was not saved: the file or its folder does not allow writing, and Fub won't force it. What you wrote stays here; once writing is allowed again, press Retry.",
 "document.close_unhooked":
   "Fub cannot listen for the window closing: use «Save now» before you close, because the last keystroke may not be on disk yet.",
 "document.close_failed": "Close cancelled: {reason}. Documents remain open.",

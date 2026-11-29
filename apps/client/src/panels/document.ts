@@ -12,6 +12,7 @@
 // riesportato sotto, con gli stessi nomi.
 import { isFolderPage, pageName } from "../rules/mirrored";
 import { promptText } from "../ui/dialogs";
+import { saveFailedLine } from "./document-save-notice";
 import { openCompare } from "../ui/compare";
 import { pageIcon } from "../state/page-icons";
 import { readPageMark } from "../ui/page-mark";
@@ -1706,15 +1707,7 @@ function noticeLinesOf(doc: string): SheetLine[] {
   const lines: SheetLine[] = [];
   const saveState = documentSessions.saveState(doc);
   if (saveState === "fallito") {
-    lines.push({
-      id: "save_failed",
-      tone: "danger",
-      text: t("notice.save_failed", { doc: name }),
-      actions: [{
-        label: t("app.retry"),
-        run: () => void allCommands().find((entry) => entry.id === "shell.doc.save")?.run?.(),
-      }],
-    });
+    lines.push(saveFailedLine(doc, () => void allCommands().find((entry) => entry.id === "shell.doc.save")?.run?.()));
   }
   if (documentSessions.isDeletionPending(doc)) {
     lines.push({ id: "read_only", tone: "warning", text: t("notice.read_only", { doc: name }) });
@@ -1862,7 +1855,7 @@ function redrawCardNotices(doc: string): void {
 function fillNotices(box: HTMLElement, lines: readonly SheetLine[]): void {
   // Stessa firma = stesso disegno: un ridisegno dello stato non deve rifare i
   // nodi sotto un fuoco che sta sul pulsante di un avviso.
-  const signature = lines.map((line) => `${line.id}:${line.text}`).join("\n");
+  const signature = lines.map((line) => `${line.id}:${line.text}:${line.actions?.length ?? 0}`).join("\n");
   if (box.dataset.signature === signature) return;
   box.dataset.signature = signature;
   box.replaceChildren();

@@ -580,7 +580,7 @@ describe("la superficie Markdown", () => {
       search.value = "insert_template";
       search.dispatchEvent(new Event("input", { bubbles: true }));
       document.querySelector<HTMLElement>('#command-palette [data-command-id="note.insert_template"]')!.click();
-      document.querySelector<HTMLButtonElement>("#command-palette form .palette-actions button:last-child")!.click();
+      document.querySelector<HTMLButtonElement>("#command-palette form .palette-actions button:not(.primary):not(.danger)")!.click();
       expect(document.querySelector<HTMLInputElement>("#command-palette input.palette-input")?.value)
         .toBe("insert_template");
       document.querySelector<HTMLElement>('#command-palette [data-command-id="note.insert_template"]')!.click();

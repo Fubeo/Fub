@@ -95,6 +95,36 @@ describe("la coreografia delle superfici", () => {
     expect(driver.plays.map((play) => play.el)).toEqual([overlay, box]);
   });
 
+  it("la modale entra ed esce con le durate del dialogo del kit (UX-043)", () => {
+    const overlay = surface("modale");
+    const box = document.createElement("div");
+    box.className = "palette-box";
+    overlay.append(box);
+    enterSurface(overlay);
+    const [veil, panel] = driver.plays;
+    expect(veil!.timing.duration).toBe(140);
+    expect(veil!.timing.easing).toBe("cubic-bezier(0, 0, 0.58, 1)");
+    expect(panel!.timing.duration).toBe(220);
+    expect(panel!.timing.easing).toBe("cubic-bezier(0.2, 0.8, 0.2, 1)");
+    expect(String(panel!.keyframes[0]!.transform)).toContain("translate(0px, -6px)");
+    expect(String(panel!.keyframes[0]!.transform)).toContain("scale(0.975");
+    // A entrata finita esce: l'immagine sfuma in `swap`, come il velo del kit.
+    driver.advance(500);
+    const before = driver.plays.length;
+    exitSurface(overlay, () => overlay.remove());
+    expect(driver.plays[before]!.timing.duration).toBe(140);
+  });
+
+  it("col moto ridotto la modale sfuma soltanto, la scatola non si muove", () => {
+    setMotionPreference("reduced");
+    const overlay = surface("modale");
+    const box = document.createElement("div");
+    box.className = "palette-box";
+    overlay.append(box);
+    enterSurface(overlay);
+    expect(driver.plays.map((play) => play.el)).toEqual([overlay]);
+  });
+
   it("non avvia mai una View Transition, anche dove il motore le ha", () => {
     const start = vi.fn();
     Object.defineProperty(document, "startViewTransition", { configurable: true, value: start });

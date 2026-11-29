@@ -176,8 +176,13 @@ export async function render(): Promise<void> {
     view.drawToolbar(r);
     const shownDoc = activeDoc(id);
     // A schermo la fascia o la barra dicono il cambio da fuori: l'avviso a
-    // galla, detto quando la nota non si vedeva, ha finito il suo lavoro.
-    if (shownDoc) withdrawStateNotices(shownDoc, "outside");
+    // galla, detto quando la nota non si vedeva, ha finito il suo lavoro. Lo
+    // stesso per il salvataggio fallito, che a schermo dice la riga del foglio
+    // (UX-039); il permesso negato resta segnato in `deniedSaves`.
+    if (shownDoc) {
+      withdrawStateNotices(shownDoc, "outside");
+      if (documentSessions.saveState(shownDoc) === "fallito") withdrawStateNotices(shownDoc, "save");
+    }
     view.drawConflict(r, shownDoc);
   }
   view.drawSave();

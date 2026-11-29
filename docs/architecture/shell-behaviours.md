@@ -21,6 +21,16 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   alla chiusura il fuoco torna al comando che ha aperto la superficie. Le
   guardie sono `ui/a11y.test.ts`, `kit/dialog.test.ts` e la scena
   `dialog-long` del banco.
+- **Ogni finestra di dialogo ha lo stesso ordine e la stessa corsa.** La via
+  d'uscita (Annulla, Chiudi, «Tienila aperta») sta a sinistra e l'azione che
+  conferma o distrugge all'estremo destro, qualunque ordine dia chi chiama:
+  la regola è una, in `kit/dialog-order.ts`, e la spendono il dialogo del kit
+  e la riga delle azioni della `.modale` (`ui/dialogs.ts`, la palette).
+  L'entrata è una sola anche lei, quella della modale del prototipo «Fub, la
+  cornice nuova» (`kit/dialog-motion.ts`): il velo sfuma in 140 ms, la scatola
+  scende di 6 px e cresce da 0,975 in 220 ms; si esce sfumando in 140 ms. Col
+  moto ridotto il velo sfuma e la scatola non si muove. Le guardie sono
+  `kit/dialog.test.ts`, `ui/dialogs.test.ts` e `ui/motion.test.ts`.
 - **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
   stato (al più tre visibili). Ognuno è un'etichetta rovesciata, come il
   `.toast` del prototipo «Fub, la cornice nuova»: fondo dell'inchiostro del
@@ -353,7 +363,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   visibile.
 - **Avvisi dentro il foglio.** Sotto il banner del conflitto (`drawNotices` in
   `panels/document.ts`) il foglio tiene una riga per avviso: errore di
-  salvataggio con «Riprova» (`shell.doc.save`), sola lettura mentre una
+  salvataggio con «Riprova» (`shell.doc.save`) e «Dettagli», una frase che
+  dice che cosa fare secondo la specie (permesso negato o guasto del disco),
+  mentre il messaggio tecnico sta nella finestra dei dettagli e nel registro
+  (`panels/document-save-notice.ts`); con la nota a schermo nessun toast la
+  ripete, fuori schermo il toast è l'unico avviso; sola lettura mentre una
   cancellazione aspetta la risposta, bozza ritrovata, nota cambiata o
   riscritta su disco con buffer sporco, nota ricaricata, e la modalità
   limitata dei componenti, che è del vault. Quelli derivati dalla sessione
