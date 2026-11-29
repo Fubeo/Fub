@@ -300,6 +300,12 @@ vuota. Senza menu: `>`», con la scorciatoia in codice come nel prototipo); Data
 campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo
 aprono, né dentro codice, link e formule.
 
+Esc chiude il pannello e lascia il «/…» scritto, come nel prototipo; scrivendo
+dopo, quel «/» resta testo. Un altro «/» battuto subito dopo il «/» lasciato
+(senza niente in mezzo) non scrive «//», che non aprirebbe niente: riapre il
+pannello su quel «/», e la riga resta con un «/» solo. «//» si scrive col
+pannello aperto: il secondo «/» lo chiude e resta testo.
+
 Le impostazioni, in Editor: «Menu «/» nel testo» (`editor.slash`) lo spegne;
 `editor.slash.hidden` elenca gli id delle voci nascoste; `editor.slash.sections`
 ordina i gruppi (quelli non detti seguono nel loro ordine). I blocchi sono

@@ -5433,12 +5433,16 @@ kbd,
 .tab-name > .tab-page-icon {
   flex: none;
 }
+/* `pre`, non `nowrap`: la testa finisce spesso con lo spazio dove il nome
+   si divide («Senza » e «titolo 1») e la coda può cominciare con uno; in un
+   elemento a sé quello spazio in fondo o in cima sparirebbe e i due pezzi
+   si leggerebbero attaccati («Senzatitolo 1»). Anche `pre` non va a capo. */
 .tab-name-head,
 .tab-name-tail {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
 }
 .tab-name-head {
   flex: 0 1 auto;

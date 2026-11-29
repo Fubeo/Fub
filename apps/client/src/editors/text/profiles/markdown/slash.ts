@@ -1,7 +1,8 @@
 // Il menu «/» nel testo: si scrive «/tit» nella nota e il pannello dei
 // blocchi e dei comandi si filtra mentre si scrive. Scelta una voce, «/tit»
 // sparisce e la voce si esegue; con Esc il pannello si chiude e il testo resta
-// com'è.
+// com'è (come nel prototipo), e un altro «/» battuto subito dopo il «/»
+// lasciato riapre il pannello su quello, senza scrivere «//».
 //
 // Il pannello è della shell (`panels/slash/panel.ts`), disegnato coi pezzi
 // del kit; qui stanno il riconoscimento del contesto, puro sul testo, e lo
@@ -20,7 +21,7 @@ import {
   Prec,
   StateEffect,
   StateField,
-  type EditorState,
+  EditorState,
   type Extension,
   type StateCommand,
   type Transaction,
@@ -127,6 +128,28 @@ const openTransform = StateEffect.define<null>();
 /// Chiude il pannello; con `dismiss` il «/query» resta testo anche scrivendo
 /// dopo.
 const closeSlash = StateEffect.define<{ readonly dismiss: boolean }>();
+
+/// Un «/» battuto subito dopo il «/» che Esc ha lasciato (niente scritto
+/// dopo) chiede di nuovo il menu: il tasto riapre il pannello su quel «/»
+/// invece di scrivere «//», che non aprirebbe niente (un «/» comincia una
+/// parola). Chi vuole proprio «//» lo scrive col pannello aperto: il secondo
+/// «/» chiude il pannello e resta testo.
+const reopenDismissed = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || !tr.isUserEvent("input.type") || tr.isUserEvent("input.type.compose")) return tr;
+  const value = tr.startState.field(slashField, false);
+  if (!value || value.open || value.dismissed === null || !tr.startState.facet(slashMenu)?.enabled()) return tr;
+  const at = value.dismissed + 1;
+  const start = tr.startState.selection;
+  if (start.ranges.length !== 1 || !start.main.empty || start.main.head !== at) return tr;
+  let onlySlash = true;
+  let count = 0;
+  tr.changes.iterChanges((from, to, _fromB, _toB, text) => {
+    count++;
+    if (from !== at || to !== at || text.toString() !== "/") onlySlash = false;
+  });
+  if (count !== 1 || !onlySlash) return tr;
+  return { selection: EditorSelection.cursor(at), effects: openSlash.of(value.dismissed), userEvent: "input.type", scrollIntoView: true };
+});
 
 /// Il «/» aperto alla posizione `pos`, letto sullo stato: dove comincia, la
 /// query, e se il punto è testo letterale.
@@ -249,7 +272,9 @@ const slashField = StateField.define<SlashValue>({
     if (explicit !== null && !tr.state.facet(slashMenu)?.enabled()) return { open: null, dismissed };
     const main = tr.state.selection.main;
     const at = main.empty && tr.state.selection.ranges.length === 1 ? slashAt(tr.state, main.head) : null;
-    if (!at || at.from === dismissed || (explicit !== null && at.from !== explicit)) return { open: null, dismissed };
+    if (!at || (explicit === null && at.from === dismissed) || (explicit !== null && at.from !== explicit)) return { open: null, dismissed };
+    // Riaperto a mano sul «/» lasciato da Esc: non è più lasciato.
+    if (at.from === dismissed) dismissed = null;
     const mapped = was ? tr.changes.mapPos(was.from, 1) : null;
     if (was && mapped === at.from) {
       return was.query === at.query && mapped === was.from ? value : { open: { ...was, from: at.from, query: at.query }, dismissed };
@@ -545,6 +570,7 @@ export function slashMenuExtension(menu: SlashMenuSource): Extension {
     slashMenu.of(menu),
     closeBeforeRemoval,
     slashField,
+    reopenDismissed,
     ...(menu.hosted ? [floatingPanel] : []),
     Prec.highest(keymap.of([{
       any: (view, event) => {
