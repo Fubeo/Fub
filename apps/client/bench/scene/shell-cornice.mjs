@@ -614,14 +614,14 @@ export const S_CORNICE = [
       await openExportBlockMenu(page, text);
     },
   })),
-  // **Le due voci di oggi** (T80): nel menu «…» di una nota Markdown,
-  // «Esporta ▸» offre l'HTML e «PDF…», che apre lo spazio «Esporta in PDF»
-  // (il vecchio PDF di solo testo non c'è più); «Esporta in PDF…» sta al
-  // posto di «Stampa», che è nella barra dello spazio. Anche nella finestra
-  // minima.
+  // **Le due voci di oggi** (T80, poi il menu ⋯ del prototipo della
+  // cornice): nel menu «⋯» di una nota Markdown, «Esporta in PDF…» apre lo
+  // spazio «Esporta in PDF» (il vecchio PDF di solo testo non c'è più) ed
+  // «Esporta…» offre gli altri formati, con l'HTML scritto sotto il nome.
+  // Niente sottomenu «Esporta ▸». Anche nella finestra minima.
   ...[
-    ["menu-riquadro-esporta", "Il menu «…» di una nota con «Esporta» aperto: HTML e PDF, che apre lo spazio «Esporta in PDF»", undefined],
-    ["menu-riquadro-esporta-stretta", "Il menu «…» di una nota con «Esporta» aperto, alla finestra minima (800 px)", EXPORT_NARROW],
+    ["menu-riquadro-esporta", "Il menu «⋯» di una nota: «Esporta in PDF…», che apre lo spazio «Esporta in PDF», ed «Esporta…» con l'HTML", undefined],
+    ["menu-riquadro-esporta-stretta", "Il menu «⋯» di una nota con le voci dell'esportazione, alla finestra minima (800 px)", EXPORT_NARROW],
   ].map(([id, title, viewport]) => ({
     id,
     title,
@@ -629,8 +629,8 @@ export const S_CORNICE = [
     ...(viewport ? { viewport } : {}),
     prepare: async (page) => {
       await page.click(".pane.focus [data-pane-menu]");
-      await page.locator("#context-menu [role=menuitem]", { has: page.locator(".menu-label", { hasText: /^Esporta$/ }) }).click();
-      await page.waitForSelector(".context-submenu [role=menuitem]");
+      await page.locator("#context-menu [role=menuitem]", { has: page.locator(".menu-label", { hasText: /^Esporta in PDF…$/ }) }).waitFor();
+      await page.locator("#context-menu [role=menuitem]", { has: page.locator(".menu-label", { hasText: /^Esporta…$/ }) }).waitFor();
       await page.mouse.move(0, 0);
     },
   })),
