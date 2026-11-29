@@ -23255,6 +23255,12 @@ h6.ui-heading {
 .ui-empty-state button.primary {
   margin-top: var(--space-4);
 }
+/* Un bottone che segue un vuoto in colonna è la sua azione (la Cronologia
+   spenta, «Apri le Impostazioni»): sta al centro sotto il testo, come quella
+   che il vuoto porta con sé. */
+.ui-stack[data-dir="column"] > .ui-empty-state + .ui-button {
+  align-self: center;
+}
 
 /* I due stati del §2.5: «non ancora» e «non ce l'ho fatta». */
 .ui-pending {
@@ -23614,11 +23620,39 @@ h6.ui-heading {
   grid-column: 2;
 }
 
+/* Una voce che si apre (`ui/disclosure.ts`, UX-032): una riga della Cronologia
+   che, scelta, mostra la sua versione. Porta lo stesso triangolo delle sezioni
+   (che apre «In entrata» nei Collegamenti), in testa alla prima riga e girato
+   quando è aperta; il testo le si allinea accanto, come accanto a un'icona. */
+.ui-disclosure > .ui-list-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.ui-disclosure > .ui-list-item::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  clip-path: polygon(25% 8%, 85% 50%, 25% 92%);
+  transition: transform var(--duration-fast) var(--ease);
+}
+.ui-disclosure > .ui-list-item[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+.ui-disclosure > .ui-list-item > .ui-list-item-title,
+.ui-disclosure > .ui-list-item > .ui-list-item-subtitle {
+  grid-column: 2;
+}
+
 /* In colori forzati i fondi sono del sistema e le ombre non ci sono: ciò che
    era detto con un fondo — un triangolo, una pastiglia, un guasto, la voce
    scelta — torna a dirsi con un colore del sistema o con un contorno. */
 @media (forced-colors: active) {
   .ui-section > summary::before,
+  .ui-disclosure > .ui-list-item::before,
   .ui-tree-item[aria-expanded] > .ui-tree-label::before,
   .ui-tree-item[aria-expanded][aria-selected="true"] > .ui-tree-label::before {
     background: CanvasText;
@@ -23641,6 +23675,7 @@ h6.ui-heading {
 @media (prefers-reduced-motion: reduce) {
   .ui-button,
   .ui-section > summary::before,
+  .ui-disclosure > .ui-list-item::before,
   .ui-tree-item[aria-expanded] > .ui-tree-label::before {
     transition: none;
   }
@@ -26697,7 +26732,8 @@ h6.ui-heading {
    distingue (il percorso, il raggio, l'accordo di tasti) a destra, in grafite.
    Niente transizione sul fondo: sotto le frecce l'evidenziazione deve arrivare
    insieme al tasto, non un attimo dopo. */
-.modale .palette-list li {
+.modale .palette-list li,
+.modale .palette-pick li {
   flex: none;
   display: flex;
   align-items: center;
@@ -26713,19 +26749,23 @@ h6.ui-heading {
    d'accento e titolo d'accento, mai un grigio. Il puntatore ne ha una sua, più
    tenue, e le due si vedono insieme: le frecce spostano la prima, il mouse la
    seconda, e nessuna delle due fa sparire l'altra. */
-.modale .palette-list li:hover {
+.modale .palette-list li:hover,
+.modale .palette-pick li:hover {
   background: var(--overlay-hover);
 }
-.modale .palette-list li:active {
+.modale .palette-list li:active,
+.modale .palette-pick li:active {
   background: var(--overlay-active);
 }
 /* Sotto il dito la riga si legge tutta in inchiostro: sul fondo del premuto,
    nella luce scura, la grafite del percorso scenderebbe sotto 4,5:1. */
 .modale .palette-list li:active:not([aria-selected="true"]) .palette-desc,
+.modale .palette-pick li:active:not([aria-selected="true"]) .palette-desc,
 .modale .palette-list li:active:not([aria-selected="true"]) .palette-scope {
   color: var(--text);
 }
-.modale .palette-list li[aria-selected="true"] {
+.modale .palette-list li[aria-selected="true"],
+.modale .palette-pick li[aria-selected="true"] {
   background: var(--accent-wash);
   color: var(--accent);
   font-weight: var(--weight-bold);
@@ -26764,7 +26804,8 @@ h6.ui-heading {
 }
 
 .modale .palette-list li > button > .palette-title,
-.modale .palette-list .palette-title {
+.modale .palette-list .palette-title,
+.modale .palette-pick .palette-title {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -26793,6 +26834,7 @@ h6.ui-heading {
 
 .modale .palette-list li > button > .palette-desc,
 .modale .palette-list .palette-desc,
+.modale .palette-pick .palette-desc,
 .modale .palette-scope {
   color: var(--muted);
   font-size: var(--text-sm);
@@ -26862,7 +26904,9 @@ h6.ui-heading {
 
 /* Niente da mostrare: una frase in grafite, che non si sceglie. */
 .modale .palette-list .palette-empty,
-.modale .palette-list .palette-empty:hover {
+.modale .palette-list .palette-empty:hover,
+.modale .palette-pick .palette-empty,
+.modale .palette-pick .palette-empty:hover {
   background: transparent;
   color: var(--muted);
   cursor: default;
@@ -26981,6 +27025,95 @@ h6.ui-heading {
 }
 .modale .palette-path > button {
   flex: none;
+}
+/* Un campo fatto di più pezzi (`palette-shapes.ts`): il nome, il campo, ciò
+   che gli sta sotto e l'aiuto, con lo stesso passo di un'etichetta. */
+.modale .palette-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+/* Le note che il campo propone (i modelli): le righe della tavolozza, in un
+   riquadro che scorre da sé, così il modulo e «Applica» restano al loro posto
+   anche con una cartella di cento modelli. */
+.modale .palette-pick {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(36px * 5 + 2 * var(--space-2));
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  list-style: none;
+}
+.modale .palette-pick:empty {
+  display: none;
+}
+/* La sottocartella del modello: a destra, e cede lei il posto al nome. */
+.modale .palette-pick li > .palette-desc {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
+}
+/* La frase della cartella vuota va a capo: non è una riga da scegliere. */
+.modale .palette-pick .palette-empty {
+  padding-block: var(--space-3);
+  font-size: var(--text-sm);
+}
+/* Le proprietà: una riga per proprietà, il nome stretto e il valore largo, e
+   la × per toglierla della misura di un campo. */
+.modale .palette-props {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.modale .palette-props-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--control-h);
+  gap: var(--space-3);
+  align-items: center;
+}
+.modale .palette-props-remove {
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-base);
+  line-height: 1;
+  cursor: pointer;
+}
+.modale .palette-props-remove:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+/* «Aggiungi una proprietà» è un bottone secondario del dialogo: ha la velatura
+   e la misura delle azioni secondarie qui sotto (`.palette-actions button`),
+   non l'aspetto di un testo. */
+.modale .palette-props-add {
+  align-self: flex-start;
+}
+/* Il testo grezzo è una scelta avanzata: chiusa, una riga in grafite. */
+.modale .palette-props-raw {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.modale .palette-props-raw > summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.modale .palette-props-raw > summary:hover {
+  color: var(--text);
+}
+.modale .palette-props-raw[open] > summary {
+  margin-bottom: var(--space-3);
 }
 /* «Esporta…»: le opzioni sono interruttori; gli avvisi uno per riga. */
 .modale .vault-export-options,
@@ -27193,7 +27326,8 @@ h6.ui-heading {
 .modale .palette-box > .palette-actions {
   order: 1;
 }
-.modale .palette-actions button {
+.modale .palette-actions button,
+.modale .palette-props-add {
   min-height: var(--control-h);
   padding: 0 var(--space-6);
   border: none;
@@ -27205,10 +27339,12 @@ h6.ui-heading {
   cursor: pointer;
   transition: transform var(--duration-state) var(--ease);
 }
-.modale .palette-actions button:hover {
+.modale .palette-actions button:hover,
+.modale .palette-props-add:hover {
   background: var(--overlay-active);
 }
-.modale .palette-actions button:active {
+.modale .palette-actions button:active,
+.modale .palette-props-add:active {
   transform: scale(0.98);
 }
 

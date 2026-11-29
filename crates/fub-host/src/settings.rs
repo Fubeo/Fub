@@ -16,10 +16,10 @@
 //!
 //! # Due interruttori, e non è un doppione
 //!
-//! - [`VERSIONING_ENABLED`] spegne il versioning **montato**. La feature non
-//!   sa di poter essere spenta: la chiave la dichiara l'host, e la leggono a
-//!   ogni scrittura il campionatore e il gancio che l'host le monta attorno
-//!   (`crate::mount`). Spento, il versioning *si monta lo stesso e non
+//! - [`VERSIONING_ENABLED`] spegne il versioning **montato**. La chiave la
+//!   dichiara l'host, e la leggono a ogni scrittura il campionatore e il gancio
+//!   che l'host le monta attorno (`crate::mount`); la feature la legge solo per
+//!   dire, in una Cronologia vuota, che il versioning è spento (UX-033). Spento, il versioning *si monta lo stesso e non
 //!   fotografa niente* (D7). La storia resta leggibile, il ripristino rifiuta
 //!   finché non si riaccende, e riaccenderlo non chiede di riaprire il vault.
 //! - [`PLUGINS_DISABLED`] decide **che cosa si monta**, e lo legge chi monta:

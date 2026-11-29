@@ -214,6 +214,7 @@ fn native_spec() -> ViewSpec {
                     },
                 ]),
                 required: true,
+                shape: None,
             },
             ParamSpec {
                 name: "density".into(),
@@ -221,6 +222,7 @@ fn native_spec() -> ViewSpec {
                 description: literal("Numeric density hint"),
                 kind: ParamKind::Number,
                 required: false,
+                shape: None,
             },
         ])
         .with_icon("layout-dashboard")

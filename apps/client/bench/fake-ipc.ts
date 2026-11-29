@@ -118,6 +118,9 @@ import {
   PDF_PROFILES,
   TREE_SCENE,
   TRASH_FULL,
+  HISTORY_EMPTY,
+  VERSIONING_SWITCH,
+  historyRow,
   trashEmptyNode,
   trashWithThree,
   LIVE_DRAWS,
@@ -152,6 +155,8 @@ import {
   CRAFT_SETTINGS,
   WORKBOOK_CHROME,
   DAY_FOLDER,
+  TEMPLATE_FOLDER,
+  TEMPLATE_NOTES,
   PROPERTIES_DISPLAY,
   MATH_SETTINGS,
   GRID_PREFERENCES,
@@ -470,9 +475,27 @@ const TREES: Record<string, UiNode> = {
     ],
   },
   // Le forme sono quelle del provider `history` (fub-features): righe
-  // leggere, e i gesti nell'anteprima della versione scelta, che parte dal
-  // confronto con la nota attuale.
-  history: {
+  // leggere che si aprono (`fub.disclosure`), e i gesti nell'anteprima della
+  // versione scelta, che parte dal confronto con la nota attuale.
+  history: HISTORY_EMPTY === "vuota" ? {
+    node: "empty_state",
+    title: "Nessuna versione.",
+    detail: "La prima nasce quando salvi una modifica a questa nota, e poi una a ogni salvataggio.",
+    action: null,
+  } : HISTORY_EMPTY === "spenta" ? {
+    node: "stack",
+    dir: "column",
+    gap: 2,
+    children: [
+      {
+        node: "empty_state",
+        title: "Il versioning è spento.",
+        detail: "Finché è spento non nasce nessuna versione. Si riaccende in Impostazioni › Vault, alla voce «Versioning».",
+        action: null,
+      },
+      { node: "button", key: "open_settings", label: "Apri le Impostazioni", intent: "neutral", action: { action: "open_settings", payload: null } },
+    ],
+  } : {
     node: "stack",
     dir: "column",
     gap: 1,
@@ -481,14 +504,14 @@ const TREES: Record<string, UiNode> = {
       {
         node: "list",
         items: [
-          { node: "list_item", key: "0", title: "19 agosto 2026, 09:12", subtitle: "Versione attuale", action: { action: "preview", payload: 0 }, selected: false },
-          { node: "list_item", key: "1", title: "18 agosto 2026, 17:40", subtitle: "+22 byte", action: { action: "preview", payload: 1 }, selected: true },
-          { node: "list_item", key: "2", title: "18 agosto 2026, 11:02", subtitle: "+1.139 byte", action: { action: "preview", payload: 2 }, selected: false },
-          { node: "list_item", key: "3", title: "12 agosto 2026, 11:05", subtitle: "Prima versione · 2.251 byte", action: { action: "preview", payload: 3 }, selected: false },
+          historyRow("0", "19/08/2026 09:12", "Versione attuale", false),
+          historyRow("1", "18/08/2026 17:40", "+22 byte", true),
+          historyRow("2", "18/08/2026 11:02", "+1.139 byte", false),
+          historyRow("3", "12/08/2026 11:05", "Prima versione · 2.251 byte", false),
         ],
       },
       {
-        node: "section", title: "Versione del 18 agosto 2026, 17:40", collapsed: false, key: "preview:1", children: [
+        node: "section", title: "Versione del 18/08/2026 17:40", collapsed: false, key: "preview:1", children: [
           { node: "stack", dir: "row", gap: 4, children: [
             { node: "button", label: "Ripristina", intent: "primary", action: { action: "restore", payload: 1 } },
             { node: "button", label: "Mostra il testo", intent: "neutral", action: { action: "show_text", payload: 1 } },
@@ -630,6 +653,7 @@ const options: Options = {
     ...(PDF_SCENE === null ? {} : pdfSceneFiles(PDF_SCENE)),
     ...(TREE_SCENE === null ? {} : treeSceneFiles()),
     ...(BASE === null ? {} : BASE.files),
+    ...TEMPLATE_NOTES,
   },
   resources: TREE !== null || NEW_VAULT ? {} : {
     ...RESOURCES,
@@ -660,7 +684,7 @@ const options: Options = {
     // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
     ...(EXPORT_MENU ? [command("export.run", "Export documents", "Run a registered export target", null)] : []),
   ],
-  settings: [...SETTINGS, ...DAY_FOLDER, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING],
+  settings: [...SETTINGS, ...DAY_FOLDER, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING],
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
@@ -1435,6 +1459,11 @@ export const api: typeof host.module.api = {
     // distrugge le sue tre voci, che le foto conoscono.
     if (view === "trash" && TRASH_FULL && (action === "empty" || action === "cancel" || action === "empty_confirm")) {
       return { kind: "replace" as const, root: trashWithThree(action === "empty") };
+    }
+    // «Apri le Impostazioni» della Cronologia spenta: lo stesso intento del
+    // provider `history`.
+    if (view === "history" && action === "open_settings") {
+      return { kind: "custom" as const, ns: "fub.settings.open", payload: { key: "versioning.enabled" } };
     }
     const tree = treeOf(view);
     if (!tree) return behind.viewAction(view, instance, params, action, payload, fields);

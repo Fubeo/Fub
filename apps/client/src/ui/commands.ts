@@ -97,6 +97,13 @@ export interface ShellCommand {
   layer: CommandLayer;
   available?: () => boolean;
   run: () => void | Promise<void>;
+  /// Il comando del kernel che questo lancia e basta (lo Scrittoio dichiara
+  /// «Nuova nota da un modello» per il menu «Nuovo», e lancia
+  /// `note.from_template` col suo modulo). Quando il kernel lo dichiara, titolo
+  /// e frase sono i suoi, presi dalla sua spec, e negli elenchi dei comandi
+  /// c'è una riga sola ([`listedCommands`]); `title` e `description` restano
+  /// per il vault che non ce l'ha.
+  mirrors?: string;
 }
 
 /// Un comando **come lo vedono la palette e la tastiera**, da qualunque parte
@@ -124,6 +131,9 @@ export interface CommandEntry {
   group?: string;
   /// Perché adesso non si può dare: la palette lo mostra e non lo esegue.
   unavailable?: string | null;
+  /// Il comando del kernel che questo comando di shell lancia e basta
+  /// ([`ShellCommand.mirrors`]).
+  mirrors?: string;
 }
 
 /// I comandi di shell dichiarati finora. Una mappa e non un array perché
@@ -634,21 +644,37 @@ export function allCommands(): CommandEntry[] {
   }));
   const fromShell: CommandEntry[] = [...shell.values()]
     .filter((command) => command.available?.() ?? true)
-    .map((command) => ({
-      id: command.id,
-      title: t(command.title),
-      description: t(typeof command.description === "function" ? command.description() : command.description),
-      layer: command.layer,
-      // La stessa riga dei comandi del kernel, e da questa voce lo è per davvero
-      // (§16.3): l'accordo riconfigurato se c'è, il dichiarato se no.
-      binding: emptyToNull(overrides.get(keybindingKey(command.id)) ?? SHELL_KEYS[command.id]),
-      declared: SHELL_KEYS[command.id] ?? null,
-      spec: null,
-      run: command.run,
-    }));
+    .map((command) => {
+      // Chi lancia un comando del kernel ne dice il titolo e la frase: una
+      // fonte sola, e il lanciatore non descrive in un modo ciò che la palette
+      // descrive in un altro.
+      const twin = command.mirrors ? state.commandSpecs.find((spec) => spec.id === command.mirrors) : undefined;
+      return {
+        id: command.id,
+        title: twin?.title ?? t(command.title),
+        description: twin?.description ?? t(typeof command.description === "function" ? command.description() : command.description),
+        layer: command.layer,
+        // La stessa riga dei comandi del kernel, e da questa voce lo è per davvero
+        // (§16.3): l'accordo riconfigurato se c'è, il dichiarato se no.
+        binding: emptyToNull(overrides.get(keybindingKey(command.id)) ?? SHELL_KEYS[command.id]),
+        declared: SHELL_KEYS[command.id] ?? null,
+        spec: null,
+        run: command.run,
+        ...(command.mirrors ? { mirrors: command.mirrors } : {}),
+      };
+    });
   return [...fromKernel, ...fromShell].sort(
     (left, right) => LAYER_ORDER[left.layer] - LAYER_ORDER[right.layer],
   );
+}
+
+/// I comandi da mostrare in un elenco (la palette, il modo «Comandi» del
+/// lanciatore): senza il comando di shell che lancia soltanto un comando del
+/// kernel già in elenco, che sarebbe la stessa riga due volte. Senza il suo
+/// gemello resta, ed è lui a dire che cosa manca.
+export function listedCommands(entries: readonly CommandEntry[]): CommandEntry[] {
+  const ids = new Set(entries.map((entry) => entry.id));
+  return entries.filter((entry) => !entry.mirrors || !ids.has(entry.mirrors));
 }
 
 function emptyToNull(binding: string | null | undefined): string | null {

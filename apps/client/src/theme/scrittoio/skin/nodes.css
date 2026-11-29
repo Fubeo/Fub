@@ -532,6 +532,12 @@ h6.ui-heading {
 .ui-empty-state button.primary {
   margin-top: var(--space-4);
 }
+/* Un bottone che segue un vuoto in colonna è la sua azione (la Cronologia
+   spenta, «Apri le Impostazioni»): sta al centro sotto il testo, come quella
+   che il vuoto porta con sé. */
+.ui-stack[data-dir="column"] > .ui-empty-state + .ui-button {
+  align-self: center;
+}
 
 /* I due stati del §2.5: «non ancora» e «non ce l'ho fatta». */
 .ui-pending {
@@ -891,11 +897,39 @@ h6.ui-heading {
   grid-column: 2;
 }
 
+/* Una voce che si apre (`ui/disclosure.ts`, UX-032): una riga della Cronologia
+   che, scelta, mostra la sua versione. Porta lo stesso triangolo delle sezioni
+   (che apre «In entrata» nei Collegamenti), in testa alla prima riga e girato
+   quando è aperta; il testo le si allinea accanto, come accanto a un'icona. */
+.ui-disclosure > .ui-list-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.ui-disclosure > .ui-list-item::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  clip-path: polygon(25% 8%, 85% 50%, 25% 92%);
+  transition: transform var(--duration-fast) var(--ease);
+}
+.ui-disclosure > .ui-list-item[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+.ui-disclosure > .ui-list-item > .ui-list-item-title,
+.ui-disclosure > .ui-list-item > .ui-list-item-subtitle {
+  grid-column: 2;
+}
+
 /* In colori forzati i fondi sono del sistema e le ombre non ci sono: ciò che
    era detto con un fondo — un triangolo, una pastiglia, un guasto, la voce
    scelta — torna a dirsi con un colore del sistema o con un contorno. */
 @media (forced-colors: active) {
   .ui-section > summary::before,
+  .ui-disclosure > .ui-list-item::before,
   .ui-tree-item[aria-expanded] > .ui-tree-label::before,
   .ui-tree-item[aria-expanded][aria-selected="true"] > .ui-tree-label::before {
     background: CanvasText;
@@ -918,6 +952,7 @@ h6.ui-heading {
 @media (prefers-reduced-motion: reduce) {
   .ui-button,
   .ui-section > summary::before,
+  .ui-disclosure > .ui-list-item::before,
   .ui-tree-item[aria-expanded] > .ui-tree-label::before {
     transition: none;
   }

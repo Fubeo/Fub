@@ -30,7 +30,7 @@ import { stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
-import { allCommands, displayBinding, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
+import { allCommands, displayBinding, listedCommands, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
 import { enterSurface, exitSurface } from "./motion";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
@@ -38,7 +38,7 @@ import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../sta
 import { openLifetime, type Lifetime } from "./lifetime";
 import { openSidePanelView, opensWithoutParams, primaryViews, sidePanelViews } from "./primary-views";
 import { withPathPicker } from "./path-fields";
-import { isTemplateParam, templateName } from "./template-fields";
+import { shapedField, type FolderNotes, type NoteInFolder, type ShapedField } from "./palette-shapes";
 import { listStep } from "./list-step";
 import { composingKey } from "../kit/ime";
 import { fuzzyScore } from "./fuzzy";
@@ -61,10 +61,11 @@ export interface PaletteHost {
   // l'anagrafe intera: in un vault da migliaia di file è il ponte che si
   // riempie a ogni apertura del modulo (#237 R06).
   listDocuments(text?: string): Promise<string[]>;
-  // I modelli da suggerire nei campi che ne nominano uno (`template-fields.ts`):
-  // a mani vuote i primi della cartella dei modelli, con del testo quelli il
-  // cui nome combacia, sottocartelle comprese. Assente, il campo resta testo.
-  listTemplates?(text: string): Promise<string[]>;
+  // Le note da proporre in un campo che ne nomina una di una cartella (la
+  // forma `note_in_folder`, i modelli: `palette-shapes.ts`): a mani vuote le
+  // prime della cartella, con del testo quelle il cui nome combacia,
+  // sottocartelle comprese. Assente, il campo resta testo.
+  listFolderNotes?(shape: NoteInFolder, text: string): Promise<FolderNotes>;
   // **Flush-before-patch** (M3): salva i documenti ancora sporchi e dice
   // quali non ce l'hanno fatta. È la stessa porta che l'esploratore usa per
   // `ensureSaved` — la palette la chiede alla shell invece di importare il
@@ -493,7 +494,7 @@ export async function openCommandPalette(host: PaletteHost) {
   const first = await Promise.race([loaded, waited]);
   window.clearTimeout(waitTimer);
   if (generation !== paletteGeneration) return;
-  const entries = (): CommandEntry[] => [...allCommands(), ...viewEntries(host)];
+  const entries = (): CommandEntry[] => listedCommands([...allCommands(), ...viewEntries(host)]);
   const refresh = chooseSpecs(orderCommands(entries(), paletteHistory), openOverlay(), host);
   // `openOverlay` chiude la palette di prima, e chiudere fa avanzare la
   // generazione: quella che vale adesso è quella di questa palette aperta.
@@ -1118,17 +1119,20 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   // La domanda per nome parte `DOCUMENT_ASK_DELAY_MS` dopo l'ultima battuta,
   // come nel lanciatore: chi scrive un nome non manda una domanda per lettera.
   //
-  // I campi che nominano un modello (`template-fields.ts`) hanno la stessa
-  // meccanica su un'altra fonte: i modelli del vault, filtrati per nome.
+  // I parametri con una forma (`palette-shapes.ts`: un modello, delle
+  // proprietà) hanno il loro campo; gli altri quello della loro specie.
   const opened = paletteGeneration;
   stopDocumentAsk?.();
   const docs = suggester("palette-docs", opened, (text) => host.listDocuments(text));
-  const templates = host.listTemplates
-    ? suggester("palette-templates", opened, (text) => host.listTemplates!(text), templateName)
-    : null;
+  const shaped = new Map<string, ShapedField>();
   stopDocumentAsk = () => {
     docs.stop();
-    templates?.stop();
+    for (const field of shaped.values()) field.stop();
+  };
+  const shapeHost = {
+    listFolderNotes: host.listFolderNotes?.bind(host),
+    current: () => opened === paletteGeneration,
+    delayMs: DOCUMENT_ASK_DELAY_MS,
   };
   if (spec.params.some((p) => p.kind.kind === "document" || p.kind.kind === "documents")) {
     form.appendChild(docs.datalist);
@@ -1140,28 +1144,25 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
       form.appendChild(hint);
     });
   }
-  const templateParam = (param: ParamSpec) =>
-    templates !== null && param.kind.kind === "text" && isTemplateParam(spec.id, param.name);
-  if (templates !== null && spec.params.some(templateParam)) {
-    form.appendChild(templates.datalist);
-    void templates.suggest("");
-  }
-
   const fields = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
   for (const param of spec.params) {
+    const title = param.required ? t("palette.required", { title: param.title }) : param.title;
+    const special = shapedField(param, title, shapeHost);
+    if (special) {
+      shaped.set(param.name, special);
+      const known = prefill[param.name];
+      if (known !== undefined) special.fill(known);
+      form.appendChild(special.element);
+      continue;
+    }
     const label = document.createElement("label");
     const name = document.createElement("span");
     name.className = "palette-label";
-    name.textContent = param.required ? t("palette.required", { title: param.title }) : param.title;
+    name.textContent = title;
     label.appendChild(name);
     const field = fieldFor(param, docs.datalist.id);
     // Il listener vive col campo, che se ne va con la palette.
     if (param.kind.kind === "document") field.addEventListener("input", () => docs.suggestLater(field.value));
-    if (templates !== null && templateParam(param) && field instanceof HTMLInputElement) {
-      field.setAttribute("list", templates.datalist.id);
-      field.autocomplete = "off";
-      field.addEventListener("input", () => templates.suggestLater(field.value));
-    }
     // Ciò che chi ha aperto il modulo sa già: i campi di testo e le scelte lo
     // prendono se è un loro valore.
     const known = prefill[param.name];
@@ -1198,6 +1199,11 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
         field instanceof HTMLInputElement && field.type === "checkbox"
           ? field.checked
           : field.value;
+    }
+    for (const [name, field] of shaped) {
+      const read = field.read();
+      if ("error" in read) return failed(new Error(read.error), box, host);
+      raw[name] = read.value;
     }
     void execute(spec, argsFromForm(spec, raw), box, host);
   });

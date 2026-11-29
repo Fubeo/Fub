@@ -38,7 +38,9 @@ quella cartella: «Nota da un modello…» apre allora il modulo di
 nascere Ctrl+N (con `files.new-note-folder` a `./`, accanto alla nota aperta),
 la cartella e gli altri file nella radice di ciò che si vede (lo spazio
 attivo, o il vault) e la nota da un modello nella radice del vault, dal
-comando «Nuova nota da un modello» della cornice. «Cartella»
+comando «Nuova nota da un modello» della cornice, che ha il titolo e la frase
+del comando del nucleo che lancia e negli elenchi dei comandi è una riga sola
+con lui (`mirrors` in `apps/client/src/ui/commands.ts`). «Cartella»
 mostra l'albero, se il pannello era chiuso o su Cerca, e ci apre il campo del
 nome.
 
@@ -73,17 +75,30 @@ dice nominando la cartella. Chi viene da Obsidian la prende dal plugin
 ([import-and-export.md](import-and-export.md)). La giornaliera senza un
 modello scelto (`daily.template` vuoto) usa `Daily` della cartella dei
 modelli. La regola è `templates_folder` in
-`crates/fub-features/src/template/names.rs`; il client la ripete per le sue
-proposte in `apps/client/src/ui/template-fields.ts` (`templatesFolder`).
+`crates/fub-features/src/template/names.rs`; il client legge la stessa
+impostazione per le sue proposte (`settingFolder` in
+`apps/client/src/state/palette-host.ts`).
 
 Nella palette, il campo «Modello» di «Nuova nota da un modello», della
 giornaliera, della nota univoca, dell'estrazione e di «Inserisci un modello al
-cursore» propone i modelli della cartella col loro nome; scrivendo parte del
-nome si filtrano, e un modello in `<cartella dei modelli>/Libri/` si trova scrivendo
-«scheda» senza la cartella. Il campo resta libero: un modello fuori dalla
-cartella si scrive per intero. L'elenco dei campi che nominano un modello è
-in `apps/client/src/ui/template-fields.ts`, la domanda in
-`apps/client/src/state/palette-host.ts` (`listTemplates`).
+cursore» mostra sotto di sé l'elenco dei modelli della cartella, col nome e la
+sottocartella. Si sceglie col clic, o con le frecce e Invio; scrivendo parte
+del nome l'elenco si stringe, e un modello in `<cartella dei modelli>/Libri/`
+si trova scrivendo «scheda» senza la cartella. Una cartella vuota lo dice
+nominandola. Il campo resta libero: un modello fuori dalla cartella si scrive
+per intero, e lo risolve il nucleo. A dire che il campo nomina un modello è
+il comando stesso, con la forma `note_in_folder` del parametro (vedi
+[param-shapes.md](../reference/param-shapes.md)); il campo è in
+`apps/client/src/ui/palette-shapes.ts`, la domanda in
+`apps/client/src/state/palette-host.ts` (`listFolderNotes`). Se le
+impostazioni non si leggono, il campo non propone niente e resta libero.
+
+«Nuova nota» chiede le proprietà iniziali a righe, un nome e un valore per
+riga, con il bottone secondario «Aggiungi una proprietà» (la velatura e la
+misura delle azioni secondarie del dialogo). Il testo JSON resta, chiuso, sotto
+«Scrivile come testo (avanzato)», per chi vuole un numero o un elenco; righe e
+testo insieme, un valore senza nome o un nome ripetuto si dicono sotto i campi
+senza creare la nota.
 
 Un modello che non c'è si dice già all'«Anteprima…», non dopo «Applica»: la
 nota da un modello, l'inserimento al cursore, l'estrazione e la nota univoca

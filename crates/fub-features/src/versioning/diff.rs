@@ -129,9 +129,10 @@ pub(super) fn comparison(version: &[u8], current: &[u8]) -> UiNode {
             continue;
         }
         if skipped > 0 {
-            lines.push(UiNode::text(Text::message(
+            lines.push(UiNode::text(counted(
+                DIFF_SKIPPED_ONE,
                 DIFF_SKIPPED,
-                vec![Arg::int("count", skipped as i64)],
+                skipped,
             )));
             skipped = 0;
         }
@@ -155,19 +156,25 @@ pub(super) fn comparison(version: &[u8], current: &[u8]) -> UiNode {
         });
     }
     if skipped > 0 && hidden == 0 {
-        lines.push(UiNode::text(Text::message(
+        lines.push(UiNode::text(counted(
+            DIFF_SKIPPED_ONE,
             DIFF_SKIPPED,
-            vec![Arg::int("count", skipped as i64)],
+            skipped,
         )));
     }
     if hidden > 0 {
-        lines.push(UiNode::text(Text::message(
+        lines.push(UiNode::text(counted(
+            DIFF_TRUNCATED_ONE,
             DIFF_TRUNCATED,
-            vec![Arg::int("count", hidden as i64)],
+            hidden,
         )));
     }
     let mut children = vec![UiNode::text(Text::message(
-        DIFF_SUMMARY,
+        if added == 1 {
+            DIFF_SUMMARY_ONE
+        } else {
+            DIFF_SUMMARY
+        },
         vec![
             Arg::int("added", added as i64),
             Arg::int("removed", removed as i64),
@@ -175,6 +182,16 @@ pub(super) fn comparison(version: &[u8], current: &[u8]) -> UiNode {
     ))];
     children.extend(lines);
     UiNode::column(0, children)
+}
+
+/// Un conto di righe con la sua forma: `one` per una riga, `many` (col
+/// conto in `{count}`) per tutte le altre (UX-031).
+pub(super) fn counted(one: &str, many: &str, count: usize) -> Text {
+    if count == 1 {
+        Text::key(one)
+    } else {
+        Text::message(many, vec![Arg::int("count", count as i64)])
+    }
 }
 
 /// Una versione: quando e quanto è cambiata rispetto alla precedente.
@@ -216,16 +233,16 @@ pub(super) fn row(
             Some(_) => Text::key(SAME_SIZE),
         }
     };
-    let mut item = UiNode::list_item(
-        when,
-        Some(change),
-        Some(ActionRef::with(
-            A_PREVIEW,
-            serde_json::json!({ DOC: doc, TS: v.ts }),
-        )),
-    );
+    // La riga aperta si richiude col gesto che l'ha aperta: è ciò che il
+    // triangolo promette (UX-032), e lo stesso fa la Collegamenti.
+    let action = if selected {
+        ActionRef::new(A_CLOSE_PREVIEW)
+    } else {
+        ActionRef::with(A_PREVIEW, serde_json::json!({ DOC: doc, TS: v.ts }))
+    };
+    let mut item = UiNode::list_item(when, Some(change), Some(action));
     if let UiKind::ListItem { selected: at, .. } = &mut item.kind {
         *at = selected;
     }
-    item.with_key(v.ts.to_string())
+    UiNode::disclosure(selected, item.with_key(v.ts.to_string()))
 }
