@@ -127,8 +127,11 @@ pub(super) fn get_note_type(
     host: &dyn ReadApi,
 ) -> Result<CommandOutcome, PluginError> {
     let raw = args.text(TYPE).unwrap_or_default();
-    let state = match note_types::wanted_of_json(&serde_json::Value::String(raw.to_string())) {
-        Some(wanted) => note_types::state_of_wanted(host, wanted)?,
+    let value = serde_json::Value::String(raw.to_string());
+    let state = match note_types::wanted_of_json(&value) {
+        Some(wanted) => {
+            note_types::state_of_wanted(host, wanted, note_types::names_by_link_json(&value))?
+        }
         None if raw.trim().is_empty() => note_types::TypeState::Untyped,
         None => note_types::TypeState::NotAName,
     };
@@ -611,6 +614,9 @@ mod tests {
         assert_eq!(typed["type"]["revision"], revision);
         assert_eq!(get(&mut host, "libro")["state"], "typed");
         assert_eq!(get(&mut host, "")["state"], "untyped");
+        // UX-1801: un testo che non nomina nessun tipo è una proprietà
+        // qualunque, non un tipo che manca.
+        assert_eq!(get(&mut host, "fornitore")["state"], "untyped");
         let missing = get(&mut host, "[[Tipi/Quadro]]");
         assert_eq!(
             missing,
@@ -629,7 +635,7 @@ mod tests {
 
     #[test]
     fn the_panel_draws_the_notice_above_the_properties() {
-        let host = vault(&[("Dune.md", "---\ntipo: Quadro\nautore: x\n---\n")]);
+        let host = vault(&[("Dune.md", "---\ntipo: \"[[Tipi/Quadro]]\"\nautore: x\n---\n")]);
         host.set_active(Some("Dune.md"));
         let tree = PropertiesView
             .render_view(

@@ -410,6 +410,31 @@ fn wanted_of_text(text: &str) -> Option<String> {
     non_empty(text)
 }
 
+/// Vero se il valore di `tipo` è scritto come un link (`"[[Tipi/Libro]]"`, un
+/// link del frontmatter, o un elenco che ne contiene uno): chi lo scrive
+/// vuole un tipo, e un tipo che non c'è va detto. Un testo semplice
+/// (`fornitore`, come la proprietà Tipo di Notion) nomina un tipo solo se un
+/// tipo con quel nome c'è; altrimenti è una proprietà qualunque (UX-1801).
+pub(crate) fn names_by_link_json(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::String(text) => text_is_link(text),
+        serde_json::Value::Array(items) => items.iter().any(|item| match item {
+            // `tipo: [[Tipi/Libro]]` senza virgolette: per YAML è un elenco
+            // dentro un elenco, ma chi l'ha scritto voleva un link.
+            serde_json::Value::Array(inner) => {
+                matches!(inner.as_slice(), [serde_json::Value::String(_)])
+            }
+            item => names_by_link_json(item),
+        }),
+        _ => false,
+    }
+}
+
+fn text_is_link(text: &str) -> bool {
+    let text = text.trim();
+    text.starts_with("[[") && text.ends_with("]]")
+}
+
 fn non_empty(text: &str) -> Option<String> {
     let text = text.trim();
     (!text.is_empty()).then(|| text.to_string())
@@ -539,26 +564,34 @@ pub(crate) fn state_of(
     let Some(value) = model.frontmatter.get(TYPE_KEY) else {
         return Ok(TypeState::Untyped);
     };
+    let linked = names_by_link_json(value);
     let Some(wanted) = wanted_of_json(value) else {
-        return Ok(if value.is_null() {
-            TypeState::Untyped
-        } else {
+        // Un numero, una data o un elenco di testi sono una proprietà
+        // qualunque; solo un valore con dei link che non ne nomina uno solo
+        // voleva un tipo e non lo dice.
+        return Ok(if linked {
             TypeState::NotAName
+        } else {
+            TypeState::Untyped
         });
     };
-    state_of_wanted(host, wanted)
+    state_of_wanted(host, wanted, linked)
 }
 
 /// Il tipo che il nome `wanted` (già tolto dal valore di `tipo`, vedi
 /// [`wanted_of_json`]) nomina, com'è adesso: la metà di [`state_of`] che non
-/// guarda la nota.
+/// guarda la nota. `linked` dice se il valore era un link
+/// ([`names_by_link_json`]): un testo semplice che non porta a nessun tipo è
+/// una proprietà qualunque, e la nota non ha un tipo.
 pub(crate) fn state_of_wanted(
     host: &dyn ReadApi,
     wanted: String,
+    linked: bool,
 ) -> Result<TypeState, PluginError> {
     let folder = types_folder(host);
     let types = type_refs(host)?;
     Ok(match resolve(&types, folder.as_deref(), &wanted) {
+        Resolution::Missing if !linked => TypeState::Untyped,
         Resolution::Missing => TypeState::Missing { wanted },
         Resolution::Ambiguous(candidates) => TypeState::Ambiguous { wanted, candidates },
         Resolution::Found(reference) => {
@@ -1300,10 +1333,46 @@ mod tests {
     }
 
     #[test]
-    fn tipo_that_names_nothing_is_said_too() {
-        let host = vault(&[("A.md", "---\ntipo: 3\n---\n")]);
+    fn tipo_with_links_that_names_nothing_is_said_too() {
+        let host = vault(&[(
+            "A.md",
+            "---\ntipo: [\"[[Tipi/Libro]]\", \"[[Tipi/Film]]\"]\n---\n",
+        )]);
         assert_eq!(state(&host, "A.md"), TypeState::NotAName);
         assert_eq!(key_of(&TypeState::NotAName), S_NOT_A_NAME);
+    }
+
+    /// UX-1801: `tipo` scritto come testo semplice, come la proprietà Tipo di
+    /// Notion o di un CSV importato (`tipo: fornitore`), è una proprietà
+    /// qualunque se nessun tipo porta quel nome: nessun avviso. Lo stesso un
+    /// numero o un elenco di testi. Un link a un tipo che non c'è lo dice,
+    /// anche scritto senza virgolette.
+    #[test]
+    fn plain_text_tipo_without_a_type_is_an_ordinary_property() {
+        let host = vault(&[
+            ("Tipi/Libro.md", LIBRO),
+            ("Acme.md", "---\ntipo: fornitore\n---\n"),
+            ("Beta.md", "---\ntipo: \"fornitore\"\n---\n"),
+            ("Gamma.md", "---\ntipo: [cliente, fornitore]\n---\n"),
+            ("Delta.md", "---\ntipo: 3\n---\n"),
+            ("Rinominato.md", "---\ntipo: \"[[Tipi/Romanzo]]\"\n---\n"),
+            ("Nudo.md", "---\ntipo: [[Tipi/Romanzo]]\n---\n"),
+            ("Dune.md", "---\ntipo: libro\n---\n"),
+        ]);
+        for doc in ["Acme.md", "Beta.md", "Gamma.md", "Delta.md"] {
+            assert_eq!(state(&host, doc), TypeState::Untyped, "{doc}");
+            assert!(state_text(&state(&host, doc)).is_none(), "{doc}");
+        }
+        for doc in ["Rinominato.md", "Nudo.md"] {
+            assert_eq!(
+                state(&host, doc),
+                TypeState::Missing {
+                    wanted: "Tipi/Romanzo".into()
+                },
+                "{doc}"
+            );
+        }
+        assert!(matches!(state(&host, "Dune.md"), TypeState::Typed(_)));
     }
 
     #[test]
@@ -1317,10 +1386,9 @@ mod tests {
         let moved = with_types_folder(vault(&docs), "/Modelli/Tipi/");
         assert_eq!(types_folder(&moved).as_deref(), Some("Modelli/Tipi"));
         assert!(matches!(state(&moved, "Alien.md"), TypeState::Typed(_)));
-        assert!(matches!(
-            state(&moved, "Dune.md"),
-            TypeState::Missing { .. }
-        ));
+        // `tipo: Libro` è testo: fuori dalla cartella dei tipi non nomina
+        // più un tipo, ed è una proprietà qualunque.
+        assert_eq!(state(&moved, "Dune.md"), TypeState::Untyped);
         let listed: Vec<_> = counts(&moved)
             .unwrap()
             .into_iter()
