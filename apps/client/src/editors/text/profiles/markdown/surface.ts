@@ -122,6 +122,7 @@ import { editFormulaAt, placeFormulaAt } from "./math-live";
 import { mathmlHtml, equationMathml } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
 import { linkDialogOpener } from "./link-dialog";
+import { openLinkChoice } from "./commands";
 import { openImageAt, parseImage, rewriteImage, widthWritable, type ImageSource } from "./image-live";
 import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
 import { openWebLink } from "../../../../ui/web-viewer";
@@ -1635,7 +1636,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         });
       }
       if (id === LINK_EDIT_ACTION) {
-        if (!linkDialogHere()) return editorActions.run("markdown.wikilink");
+        if (!linkDialogHere()) return editorActions.run("markdown.wikilink") && engine.runViewCommand(openLinkChoice);
         return engine.runViewCommand((view) => {
           const open = view.state.facet(linkDialogOpener);
           if (!open) return false;
@@ -1765,8 +1766,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     if (mode !== "live_preview" || !engine.runViewCommand(blocksOn ? selectBlockThenAll : selectBody)) engine.selectAll();
   };
 
-  /// Gli appunti della scrittura: i gesti offerti, e «Copia come ▸» sulla
-  /// selezione.
+  /// Gli appunti della scrittura: i gesti offerti, e «Copia come ▸» sulla selezione.
   const writingClipboard = (offers: SurfaceMenuClipboard["offers"], copyAs = false): SurfaceMenuClipboard => ({
     offers,
     run(op) {
