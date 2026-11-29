@@ -139,6 +139,38 @@ describe("la scheda", () => {
   });
 });
 
+describe("in Scrittura, con Ctrl come il prototipo", () => {
+  function written(page: string): HTMLElement {
+    const content = document.createElement("div");
+    content.className = "cm-content";
+    document.getElementById("panes")!.append(content);
+    const link = wikilink(page);
+    content.append(link);
+    return link;
+  }
+
+  it("il passaggio da solo non apre la scheda; con Ctrl tenuto sì", async () => {
+    world.resolved.set("Nota", { doc: "Nota.md" } as ResolvedRef);
+    const link = written("Nota");
+    expect(await hover(link)).toBeNull();
+    link.dispatchEvent(pointer("pointerout", { relatedTarget: document.body }));
+    link.dispatchEvent(pointer("pointerover", { ctrlKey: true }));
+    await vi.advanceTimersByTimeAsync(HOVER_OPEN_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector(".kit-hover-card")).not.toBeNull();
+  });
+
+  it("Ctrl premuto quando il puntatore è già sul link apre la scheda", async () => {
+    world.resolved.set("Nota", { doc: "Nota.md" } as ResolvedRef);
+    const link = written("Nota");
+    expect(await hover(link)).toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", bubbles: true }));
+    await vi.advanceTimersByTimeAsync(HOVER_OPEN_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector(".kit-hover-card")).not.toBeNull();
+  });
+});
+
 describe("da tastiera, in Live", () => {
   /// Un wikilink dentro il contenuto di un editor, col cursore nel suo testo.
   function caretIn(page: string): { content: HTMLElement; link: HTMLElement } {
