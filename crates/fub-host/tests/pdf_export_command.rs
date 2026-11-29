@@ -317,3 +317,40 @@ fn il_vecchio_pdf_con_piu_note_o_nessuna_e_un_errore_tipato() {
         "{errore}"
     );
 }
+
+/// Il campo «Nota» scritto col nome di una nota che sta in una cartella trova
+/// la nota (`docs/reference/document-by-name.md`), e nessun errore del comando
+/// porta il percorso del disco (segnalazione del collaudo, IMP-618).
+#[test]
+fn la_nota_in_una_cartella_si_trova_per_nome_e_l_errore_non_dice_il_disco() {
+    let (_dir, root) = vault();
+    std::fs::create_dir_all(root.join("Newsletter")).unwrap();
+    std::fs::write(
+        root.join("Newsletter/Tagliatelle al ragù bianco.md"),
+        "# Tagliatelle\n\nPrimo.\nSecondo.\n",
+    )
+    .unwrap();
+    let host = aperto(&root);
+    invoca(&host, PDF_EXPORT_LISTEN, json!({})).expect("la shell c'è");
+    for scritto in ["Tagliatelle al ragù bianco", "tagliatelle al ragù bianco "] {
+        for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+            let esito = host
+                .invoke_user_command(None, PDF_EXPORT_NOTE, json!({ "note": scritto }), mode)
+                .unwrap_or_else(|errore| panic!("{scritto:?}: {errore:?} · {errore}"));
+            if let CommandEffect::Custom { payload, .. } = esito.effect {
+                assert_eq!(payload["note"], "Newsletter/Tagliatelle al ragù bianco.md");
+                assert_eq!(
+                    payload["target"],
+                    "Newsletter/Tagliatelle al ragù bianco.pdf"
+                );
+            }
+        }
+    }
+    let disco = root.as_str();
+    for scritto in ["Manca del tutto", "Newsletter/Manca", "Newsletter"] {
+        let errore = invoca(&host, PDF_EXPORT_NOTE, json!({ "note": scritto }))
+            .expect_err("la nota non c'è");
+        let detto = format!("{errore} · {errore:?}");
+        assert!(!detto.contains(disco), "{scritto:?}: {detto}");
+    }
+}
