@@ -726,6 +726,12 @@ export const IT_TELEFONO = {
   "Il tuo testo su {doc} è nella Cronologia, ma il file non si è riletto dal disco: il conflitto resta aperto. Riprova «Usa la versione su disco»: il testo non si salva una seconda volta.",
 "document.conflict.keep_failed":
   "Il tuo testo su {doc} non è entrato nella Cronologia, quindi non è stato scartato: {reason}. Riprova, oppure tieni il tuo testo.",
+// «Usa la versione su disco» toglie anche la bozza: se non si
+// toglie, il testo non si scarta, o alla prossima apertura tornerebbe.
+"document.conflict.draft_failed":
+  "La bozza di {doc} non si è tolta, quindi il tuo testo non è stato scartato: {reason}. Riprova «Usa la versione su disco», oppure tieni il tuo testo.",
+"document.conflict.stale":
+  "Hai scritto in {doc} mentre la scelta si applicava: il conflitto resta aperto con il testo nuovo. Scegli di nuovo.",
 "panes.redraw_failed": "I riquadri non si sono ridisegnati: {reason}",
 "file_only.mode": "Solo come file",
 "file_only.title": "Solo come file",
