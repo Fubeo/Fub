@@ -152,7 +152,7 @@ export const VOCI = [
   { n: 9, titolo: "Ricerca dell'icona: «casa»", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await h.scrivi("casa"); await page.waitForTimeout(400); }, leggi: ilPannelloIcona },
   { n: 10, titolo: "Clic su una figura", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await clic(page, h, ".cm-fub-page-figures .cm-fub-page-emoji-choice"); }, leggi: laTestata },
   { n: 11, titolo: "Clic su un'emoji", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await page.waitForTimeout(300); await clic(page, h, ".cm-fub-page-emoji:not(.cm-fub-page-figures) .cm-fub-page-emoji-choice"); }, leggi: laTestata },
-  { n: 12, titolo: "Togli l'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await clic(page, h, ".cm-fub-page-picker > .cm-fub-page-tool"); }, leggi: laTestata },
+  { n: 12, titolo: "Togli l'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await clic(page, h, ".cm-fub-icon-remove"); }, leggi: laTestata },
   { n: 13, titolo: "Esc chiude il pannello dell'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await h.tasti("Escape"); } },
   { n: 14, titolo: "Clic fuori dal pannello dell'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await h.clic("Cose da fare", 2); } },
   { n: 15, titolo: "Nota senza icona: «Aggiungi un'icona»", partenza: VUOTA, gesto: (page, h) => clic(page, h, ".pane.focus .cm-fub-page-tool:has-text(\"Aggiungi un'icona\")"), leggi: ilPannelloIcona },
@@ -212,7 +212,7 @@ export const VOCI = [
   { n: 64, titolo: "Selezione: clic sul valore", partenza: OPZIONI, gesto: (page, h) => clic(page, h, `${riga("sala")} .cm-fub-page-prop-value`), leggi: vociDelMenu },
   { n: 65, titolo: "Selezione: «Media»", partenza: OPZIONI, gesto: async (page, h) => { await clic(page, h, `${riga("sala")} .cm-fub-page-prop-value`); await h.scrivi("Media"); } },
   // La riga dei dati.
-  { n: 66, titolo: "«Modificata …» nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} > .note-fact >> nth=0`), attesa: 500, leggi: linguetta },
+  { n: 66, titolo: "«Modificata …» nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} :text("Modificata")`), attesa: 500, leggi: linguetta },
   { n: 67, titolo: "«N collegamenti» nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} :text("collegamenti")`), attesa: 500, leggi: linguetta },
   { n: 68, titolo: "«N commenti» nei dati", partenza: COMMENTI, gesto: async (page, h) => { await page.waitForTimeout(300); await clic(page, h, `${FATTI} .note-fact-comments`); }, attesa: 500, leggi: async (page) => ({ fatti: await iFatti(page), linguetta: await linguetta(page) }) },
   { n: 69, titolo: "Clic su un'etichetta nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} .note-tag`), attesa: 500 },
