@@ -439,6 +439,22 @@ describe("annulla di un foglio mentre si salva", () => {
       expect(grid.diskStyles()).toEqual([]);
       expect(grid.disk("s1", "r8", "c6")).toBe("=1+2");
       expect(sessions.inspect(DOC)).toMatchObject({ result: "ok", dirty: false });
+
+      // Ctrl+Y dopo l'annulla salvato rimette l'ordine sul disco, e un altro
+      // Ctrl+Z lo toglie di nuovo.
+      expect(pane.engine.redo()).toBe(true);
+      await settle();
+      expect(sessions.inspect(DOC)!.dirty).toBe(true);
+      await saved(sessions, Promise.resolve(true));
+      expect(grid.diskStyles()).toEqual([`${sort}@G9`]);
+      expect(sessions.inspect(DOC)).toMatchObject({ result: "ok", dirty: false });
+
+      expect(pane.engine.undo()).toBe(true);
+      await settle();
+      await saved(sessions, Promise.resolve(true));
+      expect(grid.diskStyles()).toEqual([]);
+      expect(grid.disk("s1", "r8", "c6")).toBe("=1+2");
+      expect(sessions.inspect(DOC)).toMatchObject({ result: "ok", dirty: false });
       pane.detach();
       pane.engine.destroy();
     });
