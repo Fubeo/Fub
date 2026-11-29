@@ -69,6 +69,15 @@
   flex: none;
 }
 
+/* ── Le schede dell'ispettore, caselle da un dito ─────────────────────────
+   Sul computer il pozzetto delle schede fa caselle di almeno 24 px e va su due
+   file quando non ci stanno (`skin/frame.css`, UX-037). Qui ogni scheda è
+   larga 44 px: la casella ha la stessa misura, o la scheda uscirebbe dalla
+   sua e coprirebbe la vicina. */
+:root[data-client-shell="mobile"] .inspector-tabs {
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+}
+
 /* ── Le righe di un elenco coi bottoni da 44 px non si toccano ─────────────
    Sul computer una riga del cestino o delle versioni è alta quanto le sue due
    righe di testo, e il bottone di 28 px ci sta dentro con aria sopra e sotto.
