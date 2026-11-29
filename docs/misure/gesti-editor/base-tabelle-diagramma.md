@@ -3,7 +3,7 @@
 Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'area Base, tabelle, fogli e diagramma. Si misura il comportamento, non i valori. Non corregge niente: le correzioni le fanno altri task, partendo da questo elenco.
 
 > **Per chi:** chi corregge l'editor e chi decide quali differenze chiudere.
-> **Risultato:** dopo le correzioni del 2026-11-28 (Base e gesti della tabella compresi), su 165 gesti 125 sono uguali, 23 diversi, 4 mancano nell'app, 5 sono tenuti come fa l'app e 8 non si possono provare sul banco. Nessuno è fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-29, su 165 gesti 136 sono uguali, 20 sono tenuti come fa l'app (con la ragione nella nota), 1 è rimandato a un altro task e 8 non si possono provare sul banco. Nessuno resta diverso o mancante.
 
 **Data:** 2026-11-21.
 **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, ultimo commit del file `fe8548e36` (ramo a `c8b643653`).
@@ -21,6 +21,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 - **Correzioni del 2026-11-28, maniglia di riempimento** (ramo `fix/editor-anim-tabelle`): la maniglia tirata riempie e il doppio clic riempie fino all'ultima riga (79, 80). Dopo: 111 uguali, 39 diversi, 7 mancano.
 - **Correzioni del 2026-11-28, Base** (ramo `fix/editor-base-gesti`): la Base del banco ha Calendario e Linea del tempo (2, 3); Ordina apre il menu delle colonne e un criterio sostituisce l'altro (10, 11); lo Stato nella tabella è la pastiglia che apre il menu delle opzioni, e la scelta si scrive nel file (22, 23); la scheda della bacheca cambia corsia anche nel banco (25). Le righe 21, 24, 27 e 30 restano come fa l'app, che fa la cosa vera dove il prototipo dà solo un avviso. Dopo: 118 uguali, 30 diversi, 5 mancano, 4 tenuti.
 - **Correzioni del 2026-11-28, gesti della tabella** (ramo `fix/editor-tabelle-gesti`): Ctrl+Maiusc+= inserisce sotto (59), la barra ha Riga, Ordina e In foglio (85–87), la prima copia avvisa (66, 76), il clic fuori torna alla cella attiva (90), Esc e Invio scelgono il blocco senza aggiungere righe (92); l'Incolla vero resta, per scelta (68, «tenuto»). Dopo, con le correzioni della Base: 125 uguali, 23 diversi, 4 mancano, 5 tenuti.
+- **Correzioni del 2026-11-29** (task AP): il menu della tabella ha «Scrivi qui la somma» (73); la barra di formato ha il gruppo «Diagramma» con Stile, Sorgente e Ingrandisci (154–156); Esc su più celle del foglio torna alla cella attiva (109). Ricontrollate dal codice, uguali: il doppio clic sulla cella del foglio (102), le pagine del PDF con ‹ › e coi tasti (118–121), Esc nel documento (129). Le altre 15 righe diverse restano come fa l'app, con la ragione nella nota; Tab nel sorgente del diagramma (151) è rimandato a `scrittura.md`. Dopo: 136 uguali, 20 tenuti, 1 rimandato.
 - **Cambiati dal 21/11:** 59 esiti.
   - Le 30 righe non provate hanno ora un esito. Il pieno schermo del diagramma (159–163) si apre da «Ingrandisci»; rotella, trascinamento, sfondo e × sono decisi dal codice.
   - Il foglio nella scheda (93–113, 116): 15 uguali e 8 diversi. Il valore scritto in una cella e Invio non restano nel banco (righe 103 e 107): da verificare nell'app vera.
@@ -118,7 +119,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 70 | Menu: Sposta, Riga giù | voci del menu | 3631 | sposta la riga giù | uguale | [T-40] nel banco dalla riga 1: «Riga in giù» non c'è sull'ultima riga. Dal codice: uguale il 21/11, non rifatto |
 | 71 | Menu: Ordina, Dalla A alla Z | voci del menu | 3632 | ordina la colonna: Burro, Latte, Pane | uguale | [T-41] |
 | 72 | Menu: Allinea, A destra | voci del menu | 3633 | allinea a destra (`----:`) | uguale | [T-42] |
-| 73 | Menu: Scrivi qui la somma | voce del menu | 3634 | nel menu non c'è | manca nell'app | [T-43] la somma si fa con Alt+= (riga 58); il menu dell'app ha «Grafico da questa tabella» |
+| 73 | Menu: Scrivi qui la somma | voce del menu | 3634 | nel menu non c'è | uguale | [T-43] la somma si fa con Alt+= (riga 58); il menu dell'app ha «Grafico da questa tabella». Corretto il 29/11: il menu della griglia ha «Scrivi qui la somma» (Alt+=), primo del gruppo del grafico, e scrive nel file la somma delle celle sopra. Test in `table-cell-session.dom.test.ts`, col testo scritto byte per byte |
 | 74 | Menu: Trasforma in foglio | voce del menu → `button.kit-row` | 3634, 3625 | prova a crearlo: «host fake: il comando non c'è» | non provabile sul banco | [T-44] il banco finge l'host |
 | 75 | Menu: Elimina la riga | voce del menu | 3635 | elimina la riga; la cella attiva resta nella stessa posizione | uguale | [T-45] Il 21/11 diverso: ora la cella attiva è quella sotto, come nel prototipo |
 | 76 | Ctrl+C (copia) | tasti | 3662–3663 | copia e avvisa la prima volta | uguale | [T-46] Corretto il 28/11: lo stesso avviso della riga 66, anche nelle celle scelte dell'editor ricco |
@@ -130,7 +131,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 82 | Clic sul numero di riga | `.gr-num span` → `.tb-rowhead` | 3654–3657 | seleziona la riga | uguale | [T-52]. Dal codice: uguale il 21/11, non rifatto |
 | 83 | Pulsante + per una riga | `.tg-add.row` → «Aggiungi una riga» | 3658 | aggiunge una riga in fondo | uguale | [T-53]. Dal codice: uguale il 21/11, non rifatto |
 | 84 | Pulsante + per una colonna | `.tg-add.col` → «Aggiungi una colonna» | 3658 | aggiunge una colonna in fondo | uguale | [T-54]. Dal codice: uguale il 21/11, non rifatto |
-| 85 | Barra di formato: Riga | `#tb-row` → pulsante «Riga» del gruppo Tabella | 3723, 1564 | aggiunge una riga sotto la riga attiva | diverso | [T-55] Corretto il 28/11: c'è il pulsante. Il prototipo aggiunge in fondo; l'app tiene «Riga sotto» (`markdown.table.row.after`), perché in fondo aggiunge già il «+» sotto la tabella e il contratto non ha un'azione «riga in fondo». Le altre operazioni restano nel menu «Operazioni sulla tabella» e in quello della griglia |
+| 85 | Barra di formato: Riga | `#tb-row` → pulsante «Riga» del gruppo Tabella | 3723, 1564 | aggiunge una riga sotto la riga attiva | tenuto | [T-55] Corretto il 28/11: c'è il pulsante. Il prototipo aggiunge in fondo; l'app tiene «Riga sotto» (`markdown.table.row.after`), perché in fondo aggiunge già il «+» sotto la tabella e il contratto non ha un'azione «riga in fondo». Le altre operazioni restano nel menu «Operazioni sulla tabella» e in quello della griglia. Tenuto il 29/11: «Riga sotto» è più utile di «in fondo», che il «+» sotto la tabella fa già, e il contratto non ha un'azione «riga in fondo» |
 | 86 | Barra di formato: Ordina | `#tb-sort` → pulsante «Ordina» del gruppo Tabella | 3723 | ordina crescente sulla colonna attiva | uguale | [T-56] Corretto il 28/11 (`block-groups.ts`): pulsante diretto, come `GT.sortBy(1)`; il decrescente resta nei menu |
 | 87 | Barra di formato: In foglio | `#tb-xlsx` → pulsante «In foglio» del gruppo Tabella | 3723, 3625 | trasforma la tabella in foglio | uguale | [T-57] Corretto il 28/11: pulsante con l'icona `i-base`; la superficie ora dichiara l'azione `markdown.table.sheet`. Nel banco l'ospite finto non ha il comando, e lo dice |
 | 88 | Scrivere una formula «=1+1» | digitare e Invio | 3601 | scrive il testo e avvisa che resta testo | uguale | [T-58] l'azione «In foglio» del messaggio non è nel confronto. Dal codice: uguale il 21/11, non rifatto |
@@ -144,41 +145,41 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 96 | Freccia giù nel foglio | tasto | 3505–3508 | cella sotto | uguale | [F-04] |
 | 97 | Freccia destra nel foglio | tasto | 3505–3508 | cella a destra | uguale | [F-05] |
 | 98 | Maiusc+freccia giù nel foglio | tasto | 3507 | estende la selezione (2 celle) | uguale | [F-06] |
-| 99 | Ctrl+freccia giù nel foglio | tasto | 3505–3508 | salta al bordo dei dati (3,0 «Totale») | diverso | [F-07] Nel prototipo nessun effetto: il ramo Ctrl non c'è; l'app fa come un foglio di calcolo |
+| 99 | Ctrl+freccia giù nel foglio | tasto | 3505–3508 | salta al bordo dei dati (3,0 «Totale») | tenuto | [F-07] Nel prototipo nessun effetto: il ramo Ctrl non c'è; l'app fa come un foglio di calcolo. Tenuto il 29/11: nel prototipo il ramo Ctrl manca, non è una scelta; l'app salta al bordo dei dati come ogni foglio di calcolo |
 | 100 | Invio nel foglio (modifica) | tasto | 3509 | apre la modifica con il valore | uguale | [F-08] |
 | 101 | F2 nel foglio (modifica) | tasto | 3509 | apre la modifica con il valore | uguale | [F-09] |
-| 102 | Doppio clic nel foglio | `dblclick` | 3501 | sceglie 5 celle, non apre la modifica | diverso | [F-10] |
+| 102 | Doppio clic nel foglio | `dblclick` | 3501 | sceglie 5 celle, non apre la modifica | uguale | [F-10] Dal codice, il 29/11: il doppio clic sulla cella della scheda apre la modifica (`editors/grid/engine.ts`; `editCellIn` in `compact.ts` apre la cella proprio così, test in `compact.test.ts`). Le 5 celle scelte erano il banco, dove le celle del DOM hanno misura zero (riga 93) |
 | 103 | Scrivere 1000 e Invio nel foglio | digitare e Invio | 3492–3496, 3726 | la battuta apre la cella e Invio scende; il valore resta 1000, anche tornando sulla cella con F2 e uscendo dalla scheda | uguale | [F-11] Era il banco: il finto rispondeva con un commit registrato e riapriva la cartella della fixture. Ora tiene le celle scritte (`bench/fake-ipc-celle.test.ts`; sonde `103-rilettura`, `103-uscita`). L'app manda la patch giusta: `canvas-edit.e2e.test.ts` (T42), stessa scheda della nota |
 | 104 | Tab nel foglio | tasto | 3510 | cella a destra | uguale | [F-12] |
-| 105 | Maiusc+Tab nel foglio | tasto | 3510 | esce dalla griglia: nessuna cella scelta | diverso | [F-13] Il prototipo va a destra e ignora Maiusc: probabile difetto del prototipo |
+| 105 | Maiusc+Tab nel foglio | tasto | 3510 | esce dalla griglia: nessuna cella scelta | tenuto | [F-13] Il prototipo va a destra e ignora Maiusc: probabile difetto del prototipo. Tenuto il 29/11: il prototipo ignora Maiusc (difetto); l'app torna indietro e oltre la prima cella lascia andare il fuoco |
 | 106 | Esc in modifica nel foglio | tasto | 3495 | chiude la modifica; resta la cella | uguale | [F-14] |
 | 107 | Canc nel foglio | tasto | 3511 | sull'intestazione nessun effetto, come il prototipo; sulla cella dei dati Canc la svuota, e F2 trova il campo vuoto | uguale | [F-15] Era il banco, come la riga 103 (`bench/fake-ipc-celle.test.ts`; sonda `107-rilettura`) |
 | 108 | Ctrl+A nel foglio | tasto | 3512 | sceglie tutto (44 celle) | uguale | [F-16] |
-| 109 | Maiusc+giù, poi Esc nel foglio | tasti | 3513 | esce dal foglio e sceglie il blocco | diverso | [F-17] Il prototipo torna a una cella |
+| 109 | Maiusc+giù, poi Esc nel foglio | tasti | 3513 | esce dal foglio e sceglie il blocco | uguale | [F-17] Il prototipo torna a una cella. Corretto il 29/11 (`editors/grid/compact.ts`): con più celle scelte Esc torna alla cella attiva e la scheda resta attiva; l'Esc dopo la lascia e sceglie il blocco (riga 110). Test in `compact.test.ts` |
 | 110 | Esc senza selezione nel foglio | tasto | 3513, 3725 | esce dal foglio e sceglie il blocco | uguale | [F-18] |
 | 111 | Clic fuori dal foglio | `onBlur` | 3724 | scheda a riposo, cursore nel testo | uguale | [F-19] |
 | 112 | Più numeri nel foglio: la banda | trascinamento | 3707 | non provabile | non provabile sul banco | [F-20] |
 | 113 | Esc, poi Invio, sul blocco del foglio | tasti | 4418 | riattiva il foglio sulla cella A1 | uguale | [F-21] |
 | 114 | Clic sulla scheda del foglio a riposo | `.scard-b` → `.live-card` del foglio | 3727 | il fuoco va nella griglia, sulla cella A1 | uguale | [F-22] nel prototipo si sceglie A2. Dal codice: uguale il 21/11, non rifatto |
-| 115 | Maniglia del foglio | nessuna maniglia nel prototipo → segno di maniglia nell'app | 3469 | il segno di maniglia c'è nel DOM | diverso | [F-23] il prototipo non ha la maniglia; non misurato nel banco |
-| 116 | Tasto destro sul foglio | `#sh-grid` → `.grid-cell` | 3469 | apre il menu del collegamento: Sbircia, Apri, Apri a lato, Copia il link | diverso | [F-24] Il prototipo apre il menu della griglia |
+| 115 | Maniglia del foglio | nessuna maniglia nel prototipo → segno di maniglia nell'app | 3469 | il segno di maniglia c'è nel DOM | tenuto | [F-23] il prototipo non ha la maniglia; non misurato nel banco. Tenuto il 29/11: c'è solo nell'app e non dà fastidio; riempie come nel foglio intero |
+| 116 | Tasto destro sul foglio | `#sh-grid` → `.grid-cell` | 3469 | apre il menu del collegamento: Sbircia, Apri, Apri a lato, Copia il link | tenuto | [F-24] Il prototipo apre il menu della griglia. Tenuto il 29/11: nella scheda il foglio scrive solo valori (righe, colonne e formati restano dell'editor intero), quindi un menu della griglia avrebbe soltanto Copia, che c'è con Ctrl+C; il menu del collegamento è quello di ogni scheda |
 | 117 | Clic sulla scheda PDF a riposo | `.scard[data-kind=pdf]` → `.live-card[data-card-kind=pdf]` | 3791 | la scheda diventa attiva (Estrai, Apri, A tutta pagina) | uguale | [S-01] Il 21/11 diverso |
-| 118 | «›» pagina successiva | `#pdf-next` → nessun comando a riposo | 3778, 3763 | a riposo non c'è il comando di pagina | diverso | [S-02] nel prototipo la pagina passa da 2 a 3 |
-| 119 | «‹» pagina precedente | `#pdf-prev` → nessun comando a riposo | 3778 | come la riga 118 | diverso | [S-03] nel prototipo la pagina passa da 2 a 1 |
-| 120 | Freccia destra sul PDF attivo | tasto | 3797 | nessun cambio di pagina | diverso | [S-04] le pagine stanno nel visualizzatore |
-| 121 | PageDown sul PDF attivo | tasto | 3797 | nessun cambio di pagina | diverso | [S-05] |
-| 122 | «Estrai» | `#pdf-ex` → `.live-card-extract` | 3779–3782 | compare solo con un testo selezionato | diverso | [S-06] il prototipo lo mostra sempre e crea l'estratto |
-| 123 | «Apri» (linguetta) | `[data-say]` → `.live-card-open` | 3759, 3415 | apre il file nel visualizzatore | diverso | [S-07] il prototipo avvisa soltanto |
-| 124 | «Fine» (chiude la scheda attiva) | `.fine` → `.live-card-done` | 3790 | col puntatore «Fine» non c'è: c'è il richiamo di Esc; «Fine» solo sugli schermi a tocco | diverso | [S-08] Dal codice (`skin/live-cards.css`, righe 137 e 233) |
+| 118 | «›» pagina successiva | `#pdf-next` → nessun comando a riposo | 3778, 3763 | a riposo non c'è il comando di pagina | uguale | [S-02] nel prototipo la pagina passa da 2 a 3. Dal codice, il 29/11: la scheda viva con più pagine ha ‹ › ai lati, e una scheda vicina al centro della vista è viva anche a riposo (`editors/core/cards/kinds/pdf.ts`, test «le frecce ci sono solo con più pagine, e sfogliano» in `pdf.test.ts`). Il banco non apre pdf.js, e senza motore le frecce restano nascoste |
+| 119 | «‹» pagina precedente | `#pdf-prev` → nessun comando a riposo | 3778 | come la riga 118 | uguale | [S-03] nel prototipo la pagina passa da 2 a 1. Dal codice, il 29/11: come la riga 118 |
+| 120 | Freccia destra sul PDF attivo | tasto | 3797 | nessun cambio di pagina | uguale | [S-04] le pagine stanno nel visualizzatore. Dal codice, il 29/11: sulla scheda attiva i tasti arrivano alla vista del PDF, che con Freccia destra e sinistra volta pagina (`pdf.ts`, `key`); il banco non apre pdf.js |
+| 121 | PageDown sul PDF attivo | tasto | 3797 | nessun cambio di pagina | uguale | [S-05] Dal codice, il 29/11: PagGiù e PagSu voltano pagina, Home e Fine vanno agli estremi (test «PgGiù e PgSu cambiano pagina» in `pdf.test.ts`), e il richiamo dei tasti lo dice. Il banco non apre pdf.js |
+| 122 | «Estrai» | `#pdf-ex` → `.live-card-extract` | 3779–3782 | compare solo con un testo selezionato | tenuto | [S-06] il prototipo lo mostra sempre e crea l'estratto. Tenuto il 29/11: l'estratto si fa da un testo scelto; senza testo il prototipo crea un estratto vuoto |
+| 123 | «Apri» (linguetta) | `[data-say]` → `.live-card-open` | 3759, 3415 | apre il file nel visualizzatore | tenuto | [S-07] il prototipo avvisa soltanto. Tenuto il 29/11: l'app apre davvero il file, il prototipo avvisa soltanto |
+| 124 | «Fine» (chiude la scheda attiva) | `.fine` → `.live-card-done` | 3790 | col puntatore «Fine» non c'è: c'è il richiamo di Esc; «Fine» solo sugli schermi a tocco | tenuto | [S-08] Dal codice (`skin/live-cards.css`, righe 137 e 233). Tenuto il 29/11: col puntatore basta Esc, e il richiamo lo dice; «Fine» serve sugli schermi a tocco, che non hanno Esc |
 | 125 | Esc con la scheda attiva | tasto | 3796 | sceglie il blocco della scheda | uguale | [S-09] Il 21/11 tornava al testo |
 | 126 | Clic fuori dalla scheda attiva | `mousedown` → idem | 3793 | scheda a riposo, fuoco sul titolo | uguale | [S-10]. Dal codice: uguale il 21/11, non rifatto |
 | 127 | Documento: clic sul testo | `#doc-p` → testo del documento | 3773, 3791 | diventa modificabile, con il fuoco nel testo | uguale | [S-11]. Dal codice: uguale il 21/11, non rifatto |
 | 128 | Documento: scrivere | `#doc-p` → editor del documento | 3784 | fuoco nel testo; nessun avviso visibile | non provabile sul banco | [S-12] Nella scena con la lavagna il documento Word non si carica (scheda mancante) |
-| 129 | Documento: Esc | tasto | 3785, 3796 | esce al testo sopra | diverso | [S-13] il prototipo seleziona il blocco |
+| 129 | Documento: Esc | tasto | 3785, 3796 | esce al testo sopra | uguale | [S-13] il prototipo seleziona il blocco. Dal codice, il 29/11: il documento lascia salire Esc (`editors/rich/engine.ts`, `escapePassesThrough`) e la scheda esce scegliendo il blocco, come le altre (test «Esc da una scheda attiva la lascia scelta» in `live-cards.test.ts`). Il 21/11 il documento non si caricava nella scena (riga 128) |
 | 130 | Lavagna: clic sulla scheda | `.scard[data-kind=canvas]` → `.live-card` della lavagna | 3791 | la scheda diventa attiva | uguale | [S-14] |
 | 131 | Lavagna: trascinare una scheda | `.cvn` → nodi della lavagna | 3787–3789 | nodo non mappato nel banco | non provabile sul banco | [S-15] La sonda non trova i nodi della lavagna nella scheda; dal codice (`cards/kinds/canvas.ts`) la lavagna attiva sposta le schede |
-| 132 | Lavagna: «A tutta pagina» | `[data-say]` → `.live-card-full` | 3761 | allarga la lavagna a tutta pagina; il pulsante diventa «Torna alla nota» | diverso | [S-16] Il prototipo avvisa soltanto |
-| 133 | Tasto destro sulla scheda PDF | `contextmenu` → `.live-card` | 4245–4255 | apre un menu con «Link alla nota» | diverso | [S-17] il prototipo non apre menu sulla scheda a riposo |
+| 132 | Lavagna: «A tutta pagina» | `[data-say]` → `.live-card-full` | 3761 | allarga la lavagna a tutta pagina; il pulsante diventa «Torna alla nota» | tenuto | [S-16] Il prototipo avvisa soltanto. Tenuto il 29/11: l'app allarga davvero la lavagna e torna alla nota, il prototipo avvisa soltanto |
+| 133 | Tasto destro sulla scheda PDF | `contextmenu` → `.live-card` | 4245–4255 | apre un menu con «Link alla nota» | tenuto | [S-17] il prototipo non apre menu sulla scheda a riposo. Tenuto il 29/11: c'è solo nell'app e non dà fastidio; dà «Link alla nota» come le altre schede |
 | 134 | Passare il mouse sul diagramma | stile → `.mermaid-diagram` | 3800 | solo il disegno, nessuna barra | uguale | [D-01]. Dal codice: uguale il 21/11, non rifatto |
 | 135 | Tasto destro sul disegno | `#dg-view` → `.mermaid-diagram img` | 3906, 3880 | apre il menu: Stile, Vale per, Orientamento, Modifica il sorgente, Ingrandisci… | uguale | [D-02] |
 | 136 | Passare su uno stile del menu | `[data-st]` → `.diagram-menu-style` | 3889 | anteprima sul disegno al passaggio | uguale | [D-03] Dal codice (`ui/diagram-menu.ts`, `pointerenter`) |
@@ -187,21 +188,21 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 139 | Stile «Tutti» | `[data-sc=all]` e `[data-st]` → idem | 3898 | preferenza e avviso | uguale | [D-06] |
 | 140 | Orientamento «Da sinistra» | `[data-dir=LR]` → `.diagram-menu-segment` | 3895 | scrive «flowchart LR» | uguale | [D-07] |
 | 141 | Ambito Tutti | `[data-sc=all]` → segmento | 3894 | cambia solo il segmento; il menu resta aperto | uguale | [D-08] |
-| 142 | Menu: Modifica il sorgente | `[data-do=edit]` → «Modifica il sorgente» | 3900, 3861 | apre il sorgente in un riquadro | diverso | [D-09] nell'app il cursore va al testo della nota |
+| 142 | Menu: Modifica il sorgente | `[data-do=edit]` → «Modifica il sorgente» | 3900, 3861 | apre il sorgente in un riquadro | tenuto | [D-09] nell'app il cursore va al testo della nota. Tenuto il 29/11: il sorgente è il testo della nota, così il Markdown resta l'unica verità (Vim, annulla e cerca valgono anche lì) |
 | 143 | Menu: Ingrandisci | `[data-do=full]` → «Ingrandisci» | 3900, 3866 | apre il riquadro grande, con lo zoom | uguale | [D-10] |
 | 144 | Menu: Copia come immagine | `[data-do=copy]` → «Copia come immagine» | 3900 | avviso «Copiato in tre forme» | non provabile sul banco | [D-11] l'app: «Impossibile copiare il diagramma» (appunti) |
-| 145 | Menu: Esporta | `[data-do=svg]` → «Esporta…» | 3900 | apre un sottomenu: Copia come SVG, Salva come SVG…, Salva come PNG… | diverso | [D-12] Il prototipo avvisa soltanto |
+| 145 | Menu: Esporta | `[data-do=svg]` → «Esporta…» | 3900 | apre un sottomenu: Copia come SVG, Salva come SVG…, Salva come PNG… | tenuto | [D-12] Il prototipo avvisa soltanto. Tenuto il 29/11: l'app esporta davvero (SVG copiato o salvato, PNG), il prototipo avvisa soltanto |
 | 146 | Esc sul menu | tasto | 3902 | chiude; lo stile torna | uguale | [D-13] |
 | 147 | Clic fuori dal menu | `mousedown` | 3902 | chiude; lo stile torna | uguale | [D-14] |
-| 148 | Doppio clic sul disegno | `#dg-view` dblclick | 3907, 3861 | apre il sorgente in un riquadro | diverso | [D-15] nell'app il cursore va al testo della nota |
-| 149 | Scrivere nel sorgente | `#dg-src` input | 3909, 3850 | il sorgente è il testo della nota: si scrive lì; il disegno torna all'uscita | diverso | [D-16] Il prototipo rifà il disegno dopo una pausa |
-| 150 | Sorgente con una riga sbagliata | `#dg-src` → testo della nota | 3857 | nessun messaggio mentre si scrive; «Riga N: …» quando il disegno si rifà (`ui/mermaid.ts`) | diverso | [D-17] Il prototipo lo dice subito e tiene il disegno di prima |
-| 151 | Tab nel sorgente | `#dg-src` keydown | 3910 | rientra di due spazi la riga del cursore (qui la chiusura del recinto) e la sceglie | diverso | [D-18] Il prototipo inserisce due spazi nel punto del cursore |
+| 148 | Doppio clic sul disegno | `#dg-view` dblclick | 3907, 3861 | apre il sorgente in un riquadro | tenuto | [D-15] nell'app il cursore va al testo della nota. Tenuto il 29/11: come la riga 142 |
+| 149 | Scrivere nel sorgente | `#dg-src` input | 3909, 3850 | il sorgente è il testo della nota: si scrive lì; il disegno torna all'uscita | tenuto | [D-16] Il prototipo rifà il disegno dopo una pausa. Tenuto il 29/11: come la riga 142; il disegno si rifà dopo 300 ms di quiete mentre il sorgente è aperto |
+| 150 | Sorgente con una riga sbagliata | `#dg-src` → testo della nota | 3857 | nessun messaggio mentre si scrive; «Riga N: …» quando il disegno si rifà (`ui/mermaid.ts`) | tenuto | [D-17] Il prototipo lo dice subito e tiene il disegno di prima. Tenuto il 29/11: nessuna resa per battuta; il disegno buono resta, attenuato, e la riga dell'errore arriva alla resa dopo la pausa |
+| 151 | Tab nel sorgente | `#dg-src` keydown | 3910 | rientra di due spazi la riga del cursore (qui la chiusura del recinto) e la sceglie | rimandato | [D-18] Il prototipo inserisce due spazi nel punto del cursore. Rimandato il 29/11: Tab in un recinto di codice è un gesto di scrittura (`scrittura.md`), che corregge un altro task |
 | 152 | Esc nel sorgente | `#dg-src` keydown | 3910 | torna al disegno e sceglie il blocco | uguale | [D-19] |
 | 153 | «Fatto» | `#dg-done` → «Fatto» nella barra | 3911 | chiude il sorgente e sceglie il blocco | uguale | [D-20] «Fatto» sta nella testata del blocco di codice (`code-block.ts`) |
-| 154 | Barra: Stile | `#dg-b-style` → nessun pulsante | 3914 | manca nella barra | manca nell'app | [D-21] la barra del diagramma ha Mermaid, A capo, Copia, Fatto |
-| 155 | Barra: Modifica | `#dg-b-edit` → nessun pulsante | 3914 | manca nella barra | manca nell'app | [D-22] |
-| 156 | Barra: Ingrandisci | `#dg-b-full` → nessun pulsante | 3914 | manca nella barra | manca nell'app | [D-23] |
+| 154 | Barra: Stile | `#dg-b-style` → nessun pulsante | 3914 | manca nella barra | uguale | [D-21] la barra del diagramma ha Mermaid, A capo, Copia, Fatto. Corretto il 29/11: con un diagramma disegnato la barra ha il gruppo «Diagramma»; Stile apre il menu dello stile sotto il pulsante (`diagram-bar.dom.test.ts`). La riga sotto la penna dell'icona è nel colore del testo, non nell'accento: le icone registrate sono solo tracciati |
+| 155 | Barra: Modifica | `#dg-b-edit` → nessun pulsante | 3914 | manca nella barra | uguale | [D-22] Corretto il 29/11: «Sorgente» apre il sorgente col cursore all'inizio del corpo e di nuovo lo chiude scegliendo il blocco; in sola lettura non c'è (`diagram-bar.dom.test.ts`) |
+| 156 | Barra: Ingrandisci | `#dg-b-full` → nessun pulsante | 3914 | manca nella barra | uguale | [D-23] Corretto il 29/11: «Ingrandisci» apre il disegno a tutta finestra (`diagram-bar.dom.test.ts`) |
 | 157 | Didascalia: scrivere | `#dg-cap` → didascalia | 3912 | cambia il testo sul posto | uguale | [D-24] nel prototipo il titolo va nel sorgente. Dal codice: uguale il 21/11, non rifatto |
 | 158 | Didascalia: Invio | `#dg-cap` keydown | 3913 | esce dalla didascalia | uguale | [D-25]. Dal codice: uguale il 21/11, non rifatto |
 | 159 | Pieno schermo: rotella | `wheel` → idem | 3872 | la rotella ingrandisce | uguale | [D-26] Dal codice (`editors/media/zoom-view.ts`) |
@@ -214,31 +215,35 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 
 ## Riepilogo
 
-| Esito | 21/11 | 28/11 | 28/11, Base corretta | 28/11, Base e tabella corrette |
-|---|---|---|---|---|
-| uguali | 67 | 109 | 118 | 125 |
-| diversi | 29 | 40 | 30 | 23 |
-| manca nell'app | 11 | 8 | 5 | 4 |
-| tenuti: l'app fa la cosa vera | 0 | 0 | 4 | 5 |
-| non provabili sul banco | 28 | 8 | 8 | 8 |
-| non provati | 30 | 0 | 0 | 0 |
-| fuori dal lavoro | 0 | 0 | 0 | 0 |
-| totale | 165 | 165 | 165 | 165 |
+| Esito | 21/11 | 28/11 | 28/11, Base corretta | 28/11, Base e tabella corrette | 29/11 |
+|---|---|---|---|---|---|
+| uguali | 67 | 109 | 118 | 125 | 136 |
+| diversi | 29 | 40 | 30 | 23 | 0 |
+| manca nell'app | 11 | 8 | 5 | 4 | 0 |
+| tenuti: l'app fa la cosa vera | 0 | 0 | 4 | 5 | 20 |
+| rimandati a un altro task | 0 | 0 | 0 | 0 | 1 |
+| non provabili sul banco | 28 | 8 | 8 | 8 | 8 |
+| non provati | 30 | 0 | 0 | 0 | 0 |
+| fuori dal lavoro | 0 | 0 | 0 | 0 | 0 |
+| totale | 165 | 165 | 165 | 165 | 165 |
 
-Per area, al 28/11 dopo le correzioni (uguali, diversi, mancanti, non provabili): Base 30 gesti (23, 0, 0, 3, più 4 tenuti); tabella 62 (56, 2, 2, 1, più 1 tenuto); foglio 24 (17, 6, 0, 1); schede 17 (5, 10, 0, 2); diagramma 32 (22, 6, 3, 1).
+Per area, al 29/11 (uguali, tenuti, non provabili): Base 30 gesti (23, 4, 3); tabella 62 (59, 2, 1); foglio 24 (19, 4, 1); schede 17 (10, 5, 2); diagramma 32 (25, 5, 1, più 1 rimandato). Nessuna area ha righe diverse o mancanti.
 
 ## I 5 più visibili per l'utente
 
-Al ripasso del 2026-11-28:
+Al ripasso del 2026-11-28; le righe 4 e 5 aggiornate il 2026-11-29:
 
 1. **Corretti il 28/11.** Il clic sul diagramma e lo Spazio su un blocco scelto (righe 164 e 165), e il valore scritto nel foglio della scheda, che era un limite del banco (righe 103 e 107).
 2. **Base, stato e bacheca.** Lo stato scritto in una riga torna quello di prima, e trascinare una scheda in un'altra corsia non la sposta (righe 23 e 25). Mancano le viste Calendario e Linea del tempo (righe 2 e 3).
 3. **Tabella, riempire.** La maniglia di riempimento sceglie il testo invece di riempire, e il doppio clic non riempie fino in fondo (righe 79 e 80). La barra di formato ha un menu al posto dei pulsanti Riga, Ordina e In foglio (righe 85–87).
-4. **Diagramma, barra e sorgente.** La barra non ha Stile, Modifica né Ingrandisci (righe 154–156). Il sorgente si scrive nel testo della nota: il messaggio «Riga N» arriva solo quando il disegno si rifà, e Tab rientra la riga invece di scrivere due spazi (righe 149–151).
+4. **Corretti il 29/11.** La barra del diagramma ha Stile, Sorgente e Ingrandisci (righe 154–156), il menu della tabella ha «Scrivi qui la somma» (riga 73) ed Esc su più celle del foglio torna alla cella attiva (riga 109).
+5. **Tenuti, con la ragione.** Il sorgente del diagramma resta il testo della nota, e il messaggio «Riga N» arriva quando il disegno si rifà (righe 142, 148–150); Tab nel sorgente aspetta il task della scrittura (riga 151).
 
 ## Cosa resta
 
 - Le 8 righe «non provabili sul banco» hanno bisogno di un banco dedicato o dell'app vera: i pulsanti «Nuova» della Base (18, 19), il calendario con eventi (26), la «Trasforma in foglio» con l'host vero (74), la banda del foglio (112), il documento Word e i nodi della lavagna nella scheda (128, 131), «Copia come immagine» con gli appunti veri (144).
 - Le righe 103 e 107 erano il banco: l'app manda la patch e salva il giornale (`canvas-edit.e2e.test.ts`, T42). Una prova nell'app vera, su una copia di un vault, resta utile.
+- Le righe 102, 118–121 e 129 sono uguali dal codice e dai test della scheda, non da una sonda: il banco non apre pdf.js, non carica il documento Word e dà alle celle del foglio misura zero. Una prova nell'app vera le conferma.
+- Tab nel sorgente del diagramma (riga 151) aspetta il task della scrittura (`scrittura.md`).
 - Maiusc+Tab nel foglio del prototipo va a destra (riga 3510): probabile difetto del prototipo.
 - Le differenze di operatore (riga 7) e di ordinamento multiplo (righe 11 e 14) sono scelte da decidere con l'utente.
