@@ -39,6 +39,7 @@ resta **non provato**.
 | 2026-11-20 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54.0 | [La doppia attesa di EGL su NVIDIA](2026-11-20-linux-egl-doppia-attesa.md) |
 | 2026-11-20 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54 | [La pagina del PDF disegnata in un worker](2026-11-20-linux-pdf-pagina-worker.md) |
 | 2026-11-27 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54 | [I Blocchi con la GPU vera](2026-11-27-s7-blocchi-gpu-vera.md) |
+| 2026-11-29 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54 | [La pagina del PDF consegnata al compositor](2026-11-29-linux-pdf-pagina-consegna.md) |
 | 2026-11-17 | Linux 7.0 (Azure), X11 sotto Xvfb | WebKitGTK, Safari 605.1.15 | [Runner della CI: il tasto di S1 e la lavagna piccola](2026-11-17-banco-webview-s1-l1-runner.md) |
 
 ## I motori
