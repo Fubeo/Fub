@@ -940,6 +940,8 @@ export const IT_ESPLORA = {
 "base.filter.only_source": "Questo filtro non si dice né a vista né come ricerca: si cambia dal file .base.",
 "base.filter.unsupported": "«{term}» la Base non lo sa filtrare: usa proprietà, cartelle e confronti.",
 "base.filter.unknown_property": "«{key}» non è fra le proprietà delle righe lette: controlla il nome prima di applicare.",
+"base.filter.not_dates_one": "una nota ha in «{name}» un valore che non è una data, e il filtro non lo confronta: scrivi la data come 2026-11-19",
+"base.filter.not_dates_other": "{count} note hanno in «{name}» un valore che non è una data, e il filtro non lo confronta: scrivi la data come 2026-11-19",
 "base.filter.number_as_text": "«{value}» si cerca come testo, perché questa proprietà non ha solo numeri. Per cercare il numero scrivi {number}.",
 "base.filter.not_number": "«{value}» non è un numero: scrivilo come {example}.",
 "base.filter.not_date": "«{value}» non è una data: scrivila come 2026-03-18.",

@@ -19,12 +19,12 @@ import { uniformRowRange } from "../core/row-window";
 import {
   BASE_FORMAT, BASE_RENDERER_NS, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
   addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, choiceLanes, deriveBaseRows, expectedProperty, groupBaseRows,
-  fetchAllDocuments, linkedNotes, listBaseViews, parseBaseEmbed, persistBaseView,
+  fetchAllDocuments, linkedNotes, listBaseTemplates, newNoteFolder, listBaseViews, parseBaseEmbed, persistBaseView,
   planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
-import { mountBaseToolbar } from "./toolbar";
+import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { listFooter, shownText, tableFooter } from "./footer";
@@ -87,12 +87,7 @@ export interface BaseMountDeps extends BaseSurfaceDeps {
   /// ne prende le corsie. Assente (una prova), le corsie sono i valori.
   readonly propertyTypes?: () => Promise<unknown>;
 }
-/// La cartella dei modelli, per «Nuova da un modello»: la convenzione di
-/// `note.from_template` (`fub-features/src/template.rs`).
-const TEMPLATES_FOLDER = "Templates";
 const TEMPLATE_COMMAND = "note.from_template";
-/// Quanti modelli offre il menu di «Nuova».
-const TEMPLATE_LIMIT = 100;
 /// Quanto aspetta la barra il file riscritto dopo un gesto, prima di
 /// riaccendersi comunque: un host che non rimanda il testo non la lascia spenta.
 const WRITE_SETTLE_MS = 4000;
@@ -266,7 +261,7 @@ export function mountBaseSurface(
     write: (key, value) => void writeView(key, value),
     search: () => { displayed = VISIBLE_STEP; forgetPick(); draw(); },
     create: () => void createNote(),
-    templates: () => listTemplates(),
+    templates: () => listBaseTemplates(deps),
     createFrom: (template) => void createFromTemplate(template),
     more: () => [
       { label: t("base.csv.copy"), run: () => void copyResults() },
@@ -332,6 +327,8 @@ export function mountBaseSurface(
   // La specie di ogni proprietà, ricavata una volta per ricarica.
   let kindCache = new Map<string, ValueKind>();
   let summaries: Record<string, BaseCellValue> = {};
+  // Per proprietà, quante note il filtro non ha letto come date (IMP-511).
+  let notDates: Record<string, number> = {};
   let displayed = VISIBLE_STEP;
   let error: string | null = null;
   let generation = 0;
@@ -648,6 +645,7 @@ export function mountBaseSurface(
       read = readProperties([...found.rows.filter((row) => shown.has(row.doc)), ...found.rows.filter((row) => !shown.has(row.doc))]);
       kindCache = new Map();
       summaries = result.summaries;
+      notDates = result.notDates;
       displayed = VISIBLE_STEP;
       error = null;
       draw();
@@ -1254,24 +1252,12 @@ export function mountBaseSurface(
     pushModel();
     void reload(true);
   }
-  async function listTemplates(): Promise<{ path: string; label: string }[]> {
-    const response = await deps.queryIndex({
-      kind: "documents",
-      matching: { any: [{ all: [{ negated: false, predicate: { kind: "folder", path: TEMPLATES_FOLDER, descendants: true } }] }] },
-      sort: null, select: { kind: "keys", keys: [] }, page: { offset: 0, limit: TEMPLATE_LIMIT }, excerpts: "omit",
-    });
-    if (response.kind !== "documents") throw new Error("base: risposta modelli fuori tema");
-    return response.value.items
-      .filter((item) => typeof item.doc === "string" && /\.md$/i.test(item.doc))
-      .map((item) => ({ path: item.doc, label: item.doc.slice(item.doc.lastIndexOf("/") + 1).replace(/\.md$/i, "") }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }
   async function createFromTemplate(template: string): Promise<void> {
     if (readOnly || creating) return;
     creating = true;
     pushModel();
     try {
-      await deps.invokeCommand(TEMPLATE_COMMAND, { template });
+      await deps.invokeCommand(TEMPLATE_COMMAND, { template, folder: newNoteFolder(plan, context.documentId) });
       if (!destroyed) await reload(true);
     } catch (failure) { unwritten(errorText(failure), () => presentError(failure)); }
     finally { creating = false; if (!destroyed) pushModel(); }
@@ -2303,7 +2289,7 @@ export function mountBaseSurface(
       if (plan && plan.viewType !== "table") {
         body.append(listFooter({ columns: plan.columns, summaries: plan.summaries, values: summaries, count: matches.length, total: rows.length, searching: search.value.trim() !== "", locale: resolvedLanguage(), labelOf }));
       }
-      status.textContent = notice ?? t("search.count_limited", { shown: matches.length, total: rows.length });
+      status.textContent = notice ?? statusText(matches.length, rows.length, notDates, labelOf);
     } catch (failure) { presentError(failure); }
   };
   async function createNote(lane?: string): Promise<void> {
@@ -2317,7 +2303,7 @@ export function mountBaseSurface(
         if (Object.prototype.hasOwnProperty.call(defaults, key) && defaults[key] !== lane) throw new Error("base: corsia incompatibile con il filtro");
         defaults[key] = lane;
       }
-      await deps.invokeCommand("note.create", Object.keys(defaults).length ? { properties: JSON.stringify(defaults) } : {});
+      await deps.invokeCommand("note.create", { ...(Object.keys(defaults).length ? { properties: JSON.stringify(defaults) } : {}), folder: newNoteFolder(plan, context.documentId) });
       if (!destroyed) await reload(true);
     }
     catch (failure) { unwritten(errorText(failure), () => presentError(failure)); }

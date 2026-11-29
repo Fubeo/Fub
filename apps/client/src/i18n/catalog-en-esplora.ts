@@ -859,6 +859,8 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.filter.only_source": "This filter can't be said visually or as a search: change it in the .base file.",
 "base.filter.unsupported": "The Base can't filter by “{term}”: use properties, folders and comparisons.",
 "base.filter.unknown_property": "“{key}” is not among the properties of the rows read: check the name before applying.",
+"base.filter.not_dates_one": "one note has a value in “{name}” that is not a date, so the filter does not compare it: write the date as 2026-11-19",
+"base.filter.not_dates_other": "{count} notes have a value in “{name}” that is not a date, so the filter does not compare it: write the date as 2026-11-19",
 "base.filter.number_as_text": "“{value}” is searched as text, because this property does not hold only numbers. To search for the number, write {number}.",
 "base.filter.not_number": "“{value}” is not a number: write it as {example}.",
 "base.filter.not_date": "“{value}” is not a date: write it as 2026-03-18.",
