@@ -11,8 +11,9 @@
 // `--duration-med` in `foundation.css`: 140 ms per il velo e 220 per la
 // scatola. Esce come ogni superficie: un'immagine che sfuma in `swap`.
 //
-// Col moto ridotto il velo sfuma soltanto e la scatola c'è e basta, come nel
-// prototipo (`.win[data-motion="ridotto"] .k { animation: none }`).
+// Col moto ridotto non si muove niente, né il velo né la scatola: come nella
+// cornice approvata, dove `tween` e `spring` non partono (`core.js`), e come
+// ogni altra superficie (UX-042).
 //
 // Lo spendono il dialogo del kit (`kit/dialog.ts`) e la `.modale` della shell
 // (`ui/motion.ts`).

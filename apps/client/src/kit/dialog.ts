@@ -230,7 +230,6 @@ export function openDialog<T>(options: DialogOptions<T>): DialogHandle<T> {
     from: { opacity: 0 },
     duration: DIALOG_MOTION.veil.ms,
     easing: DIALOG_MOTION.veil.easing,
-    whenReduced: "fade",
     lifetime: own,
   });
   animate(dialog, {

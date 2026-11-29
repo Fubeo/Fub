@@ -115,14 +115,16 @@ describe("la coreografia delle superfici", () => {
     expect(driver.plays[before]!.timing.duration).toBe(140);
   });
 
-  it("col moto ridotto la modale sfuma soltanto, la scatola non si muove", () => {
+  // Come nel prototipo (`core.js`: `tween` e `spring` non partono col moto
+  // ridotto): né il velo né la scatola si muovono (UX-042).
+  it("col moto ridotto la modale compare ferma: né il velo né la scatola si muovono", () => {
     setMotionPreference("reduced");
     const overlay = surface("modale");
     const box = document.createElement("div");
     box.className = "palette-box";
     overlay.append(box);
     enterSurface(overlay);
-    expect(driver.plays.map((play) => play.el)).toEqual([overlay]);
+    expect(driver.plays).toEqual([]);
   });
 
   it("non avvia mai una View Transition, anche dove il motore le ha", () => {

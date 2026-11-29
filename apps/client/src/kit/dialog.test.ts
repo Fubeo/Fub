@@ -449,13 +449,12 @@ describe("il movimento", () => {
     await dialog.result;
   });
 
-  it("nel livello ridotto resta la dissolvenza del velo e il dialogo non si muove", () => {
+  it("nel livello ridotto né il velo né il dialogo si muovono, come ogni superficie", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("reduced");
     const dialog = open();
-    expect(driver.plays.map((play) => play.el)).toEqual([scrim()]);
-    expect(driver.plays[0].keyframes.every((frame) => frame.transform === undefined)).toBe(true);
+    expect(driver.plays).toEqual([]);
     driver.advance(1000);
     expect(activeMotions()).toBe(0);
     dialog.close("no");

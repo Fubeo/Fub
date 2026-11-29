@@ -29,7 +29,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   L'entrata è una sola anche lei, quella della modale del prototipo «Fub, la
   cornice nuova» (`kit/dialog-motion.ts`): il velo sfuma in 140 ms, la scatola
   scende di 6 px e cresce da 0,975 in 220 ms; si esce sfumando in 140 ms. Col
-  moto ridotto il velo sfuma e la scatola non si muove. Le guardie sono
+  moto ridotto non si muove niente, né il velo né la scatola, come ogni
+  superficie e come nel prototipo. Le guardie sono
   `kit/dialog.test.ts`, `ui/dialogs.test.ts` e `ui/motion.test.ts`.
 - **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
   stato (al più tre visibili). Ognuno è un'etichetta rovesciata, come il
