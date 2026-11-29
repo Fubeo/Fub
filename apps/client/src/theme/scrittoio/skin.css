@@ -3168,11 +3168,14 @@ kbd,
 }
 
 /* Le schede sono un pozzetto, come gli spazi del cassetto: parti uguali,
-   l'accesa è un foglietto. */
+   l'accesa è un foglietto. Ogni scheda è larga almeno 24 px, il bersaglio
+   minimo (UX-037): con tante schede in un cassetto stretto (la lavagna ne
+   porta dodici) il pozzetto va su due file di caselle uguali, invece di
+   stringerle a 20 px. Quando ci stanno, restano una fila sola. */
 .inspector-tabs {
-  display: flex;
+  display: grid;
   flex-shrink: 0;
-  flex-wrap: nowrap;
+  grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
   align-items: center;
   gap: var(--space-1);
   margin: var(--space-3) var(--drawer-pad) var(--space-3);
@@ -3183,7 +3186,7 @@ kbd,
 
 .inspector-tab {
   display: inline-flex;
-  flex: 1 1 0;
+  min-width: 24px;
   align-items: center;
   justify-content: center;
   width: auto;
@@ -3251,9 +3254,11 @@ kbd,
   background: var(--warning);
 }
 
+/* Alto 24 px, il bersaglio minimo (UX-037): la banda è alta 26 (`--status-h`)
+   e lo tiene centrato. */
 .status-item--button {
   gap: var(--space-2);
-  min-height: 22px;
+  min-height: 24px;
   padding: 0 var(--space-3);
   border: none;
   border-radius: var(--radius-chip);

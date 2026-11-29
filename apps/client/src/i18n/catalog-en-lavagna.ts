@@ -200,6 +200,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "canvas.status.writing": "Writing: {name}",
  "canvas.status.readonly": "Read-only",
  "canvas.status.readonly.panel": "The canvas is read-only for now: you can look, not change.",
+ "canvas.status.folder.label": "Dropped into “{folder}”",
  "canvas.status.folder": "Dropped files go to {folder}.",
  "canvas.status.folder.open": "Dropped files go to {folder}. A click opens the setting.",
  "canvas.status.twins": "{n} copies of this file",
