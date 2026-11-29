@@ -739,7 +739,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "commands.panel.search.desc": "Bring the search results into the sidebar.",
 "commands.vault.open": "Open a vault…",
 "commands.vault.open.desc": "Pick a folder and open it as a vault.",
-"commands.palette": "Open the command palette",
+"commands.palette": "Run a command",
 "commands.palette.desc": "Search among all commands and run one.",
 "palette.empty": "No command",
 "palette.unavailable": "The vault commands do not answer ({reason}): the palette shows the ones already known.",

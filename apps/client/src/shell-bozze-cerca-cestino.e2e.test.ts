@@ -519,7 +519,7 @@ describe("riconfigura una scorciatoia", () => {
     // combinazione — e ciò che si asserisce è che la tastiera la onori.
     const host = await start(VAULT, [shortcut("shell.palette")]);
 
-    const field = await shortcutField("Apri la palette dei comandi");
+    const field = await shortcutField("Esegui un comando");
     expect(field.value).toBe(SHELL_KEYS["shell.palette"]);
     field.value = "Mod-Alt-p";
     field.dispatchEvent(new Event("change", { bubbles: true }));

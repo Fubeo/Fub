@@ -161,9 +161,10 @@ una parte della barra degli appunti premuta fa un piccolo rimbalzo.
 I menu a tendina (il «…» del riquadro, quelli della barra di formato e della
 mini-barra) si aprono sotto il pulsante, larghi quanto le loro voci, e
 scendono di 4 px mentre appaiono, come i pannelli, le anteprime dei link e il
-menu del «/». Gli avvisi salgono dal basso di 8 px. Col moto ridotto niente
-si muove e niente sfuma: menu, pannelli, avvisi, spazio comandi e sbirciata
-ci sono e basta.
+menu del «/». La striscia del marchio entra allo stesso modo, ma di lato. Gli
+avvisi salgono dal basso di 8 px. Col moto ridotto niente si muove e niente
+sfuma, né in entrata né in uscita: menu, pannelli, avvisi, spazio comandi e
+sbirciata ci sono e basta, e chiusi spariscono.
 
 Su Linux il menu compare alla pressione del tasto destro, non al rilascio come
 su Windows. Il rilascio che segue non lo chiude e non sceglie la voce che

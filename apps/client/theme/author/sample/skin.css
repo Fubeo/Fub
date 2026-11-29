@@ -28119,10 +28119,11 @@ h6.ui-heading {
 }
 
 /* --- i due centri ----------------------------------------------------------- */
-/* Scendono dalla barra del titolo, dove stanno i loro bottoni, e stanno
-   **affiancati** e non sovrapposti: sono due interruttori indipendenti, e chi
-   ne apre uno mentre l'altro è aperto non deve trovarsi un riquadro sopra
-   l'altro. La testa resta ferma e scorre l'elenco. */
+/* Scendono dalla barra del titolo, ciascuno sotto il suo bottone, col bordo
+   destro allineato al suo (`--dock-right`, lo misura `ui/notify.ts`): tutti e
+   due allo stesso modo, come un menu aperto da un pulsante. Ne sta aperto uno
+   alla volta, così non si coprono. Dove la finestra non basta si fermano al
+   margine. La testa resta ferma e scorre l'elenco. */
 .dock-panel {
   position: fixed;
   top: calc(var(--titlebar-h) + var(--space-2));
@@ -28143,15 +28144,11 @@ h6.ui-heading {
   overflow: hidden;
 }
 
-.dock-panel--notify {
-  right: var(--space-5);
-}
-
-/* Largo quanto l'altro più i due margini: gli sta accanto. Dove la finestra è
-   troppo stretta per tenerli affiancati non esce dal bordo sinistro: si ferma
-   al margine e si sovrappone all'altro. */
+/* Una regola sola per i due: prima Notifiche stava al margine e Attività
+   sospeso a sinistra, lontano dal suo bottone (UX-002). */
+.dock-panel--notify,
 .dock-panel--activity {
-  right: min(calc(360px + 2 * var(--space-5)), calc(100vw - 360px - var(--space-5)));
+  right: clamp(var(--space-5), var(--dock-right, var(--space-5)), calc(100vw - 360px - var(--space-5)));
 }
 
 .dock-panel > .panel-title {

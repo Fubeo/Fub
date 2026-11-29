@@ -135,15 +135,38 @@ describe("la coreografia delle superfici", () => {
     Object.defineProperty(document, "startViewTransition", { configurable: true, value: undefined });
   });
 
-  it("col moto ridotto resta la sola dissolvenza d'entrata, e l'uscita è immediata", () => {
+  // UX-042: col moto ridotto le superfici entravano sfumando e sparivano in un
+  // fotogramma. Adesso le due metà sono uguali, come nel prototipo: niente.
+  it("col moto ridotto entrata e uscita sono immediate tutte e due, per ogni superficie", () => {
     setMotionPreference("reduced");
-    const panel = surface("settings-panel");
-    let concealed = 0;
-    enterSurface(panel);
+    for (const className of ["settings-panel", "modale", "dock-panel", "views-modal", "app-menu", "context-menu", "qualunque"]) {
+      const panel = surface(className);
+      let concealed = 0;
+      enterSurface(panel);
+      exitSurface(panel, () => concealed++);
+      expect(concealed, className).toBe(1);
+    }
+    expect(driver.plays).toHaveLength(0);
+  });
+
+  // UX-001: la striscia del marchio compariva di colpo, unica fra i menu.
+  it("la striscia del menu dell'applicazione entra come una tendina, di lato, ed esce entro `state`", () => {
+    const strip = surface("app-menu");
+    enterSurface(strip);
     expect(driver.plays).toHaveLength(1);
-    expect(Object.keys(driver.plays[0]!.keyframes[0]!).filter((key) => key !== "offset")).toEqual(["opacity"]);
-    exitSurface(panel, () => concealed++);
-    expect(concealed).toBe(1);
-    expect(driver.plays).toHaveLength(1);
+    const from = driver.plays[0]!.keyframes[0]!;
+    expect(Number(from.opacity)).toBe(0);
+    expect(String(from.transform ?? from.translate)).toMatch(/-4px/);
+    exitSurface(strip, () => strip.classList.remove("open"));
+    expect(Math.max(...lengths(1))).toBeLessThanOrEqual(DURATION.state);
+  });
+
+  it("l'immagine che esce va dove chi chiude dice, se il suo aspetto dipende dal contenitore", () => {
+    const bar = document.createElement("header");
+    document.body.append(bar);
+    const strip = surface("app-menu");
+    bar.append(strip);
+    exitSurface(strip, () => strip.classList.remove("open"), bar);
+    expect(driver.plays[0]!.el.parentElement).toBe(bar);
   });
 });
