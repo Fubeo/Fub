@@ -539,6 +539,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "editor.gutter.fold.show": "Show fold arrows",
 "editor.gutter.fold.hide": "Hide fold arrows",
 "editor.gutter.failed": "The margin did not change: {reason}",
+"editor.tab_exit": "Press Tab to leave the text, Shift+Tab to go back.",
 "mode.reading.copy_failed": "Could not copy the note source.",
 "editor.document": "Document editor",
 "editor.cm.find": "Find",

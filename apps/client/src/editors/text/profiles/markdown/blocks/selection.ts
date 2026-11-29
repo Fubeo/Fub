@@ -27,6 +27,7 @@ import { liveStrings } from "../strings";
 import { blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { concentrating } from "../../../../../state/concentration";
+import { armTabExit } from "../../../tab-exit";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { type BlockRun, siblingsOf } from "./move";
 import { modelOf } from "./transform";
@@ -255,8 +256,17 @@ export const escapeLeaves = Facet.define<boolean, boolean>({ combine: (values) =
 
 /// In concentrazione Esc sul testo è della shell, che ne esce (T24); una
 /// selezione di blocchi già fatta Esc la chiude prima, come un menu aperto.
+/// L'Esc preso qui concede anche l'uscita col Tab (UX-205, `armTabExit`):
+/// senza, nel testo di una nota non c'era un Esc libero che la desse.
 export const blockSelectionKeys: readonly KeyBinding[] = [
-  { key: "Escape", run: (view) => leave(view) || (!view.state.facet(escapeLeaves) && !concentrating() && selectCursorBlock(view)) },
+  {
+    key: "Escape",
+    run: (view) => {
+      const taken = leave(view) || (!view.state.facet(escapeLeaves) && !concentrating() && selectCursorBlock(view));
+      if (taken) armTabExit(view);
+      return taken;
+    },
+  },
   { key: "Enter", run: leave },
   { key: "ArrowUp", run: step(-1, false) },
   { key: "ArrowDown", run: step(1, false) },

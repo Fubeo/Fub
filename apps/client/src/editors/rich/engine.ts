@@ -63,6 +63,8 @@ import { BlockWriter, lookVariables, richSchema, toDoc } from "./schema";
 import { closedBlocks, keepsOutside, selectionInClosed } from "./closed";
 import { deleteChar, reviewAuthor, trackable, trackTransaction, tracking } from "./track";
 import { composingKey } from "../../kit/ime";
+import { t } from "../../i18n/strings";
+import { TAB_EXIT_MS, watchTabFocus } from "../core/tab-exit";
 
 export { mountRichRibbon } from "./ribbon";
 export { mountRichSide } from "./side";
@@ -154,6 +156,9 @@ function writesText(event: KeyboardEvent): boolean {
   return !(event.ctrlKey || event.metaKey) || event.getModifierState("AltGraph");
 }
 
+/// I tasti che non ritirano l'uscita col Tab concessa da Esc.
+const TAB_EXIT_KEEPS: ReadonlySet<string> = new Set(["Escape", "Tab", "Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
+
 /// Le azioni del catalogo che sono un passo della storia.
 const HISTORY_STEPS: Readonly<Record<string, "undo" | "redo">> = { "text.undo": "undo", "text.redo": "redo" };
 
@@ -198,8 +203,13 @@ export class RichEngine {
   #pointerDown = false;
   #shiftDown = false;
   /// Fino a quando un Tab esce dal documento invece di scrivere: un Esc lo
-  /// concede per due secondi, come in CodeMirror.
+  /// concede per due secondi, come nell'editor di testo (`core/tab-exit.ts`).
   #tabLeaves = 0;
+  /// L'impostazione `editor.tab-focus`: Tab e Maiusc+Tab escono sempre.
+  #tabFocus = false;
+  readonly #stopTabFocus: () => void;
+  /// La regione viva che dice, dopo Esc, come uscire col Tab.
+  readonly #tabExitLive: HTMLElement;
   #stopPage: () => void;
   /// La scrivania: la carta e il testo che ci sta sopra. Porta le misure
   /// della pagina come variabili di dato, che la carta e il testo leggono.
@@ -233,6 +243,13 @@ export class RichEngine {
     sheets.setAttribute("aria-hidden", "true");
     sheets.append(sheetElement());
     this.#desk.append(sheets);
+    this.#tabExitLive = document.createElement("span");
+    this.#tabExitLive.className = "sr-only";
+    this.#tabExitLive.setAttribute("role", "status");
+    this.#desk.append(this.#tabExitLive);
+    this.#stopTabFocus = watchTabFocus((on) => {
+      this.#tabFocus = on;
+    });
     parent.append(this.#desk);
     this.#sheets = new SheetDesk(this.#desk, sheets);
     this.#view = new EditorView(this.#desk, {
@@ -267,6 +284,10 @@ export class RichEngine {
         },
         keydown: (view, event) => {
           if (event.key === "Shift") this.#shiftDown = true;
+          // Un tasto che non è Esc, Tab o un modificatore ritira l'uscita
+          // concessa da Esc, come in CodeMirror: chi ha ripreso a scrivere
+          // vuole di nuovo il Tab che rientra.
+          if (!TAB_EXIT_KEEPS.has(event.key)) this.#tabLeaves = 0;
           // Una lettera dentro un blocco chiuso non arriva a una transazione:
           // il blocco non è modificabile nel DOM, e il browser la lascia
           // cadere. Qui si vede, e si dice.
@@ -363,11 +384,14 @@ export class RichEngine {
       Backspace: chainCommands(backspace, deleteChar(-1)),
       Delete: chainCommands(deleteForward, deleteChar(1)),
       "Mod-y": (state, dispatch) => this.#historyStep("redo", state, dispatch),
-      // Dopo un Esc il Tab porta fuori dal documento, come nell'editor di testo.
-      Tab: (state, dispatch) => Date.now() > this.#tabLeaves && chainCommands(cellTab(1), shiftListLevel(1), insertTab)(state, dispatch),
-      "Shift-Tab": (state, dispatch) => Date.now() > this.#tabLeaves && chainCommands(cellTab(-1), shiftListLevel(-1))(state, dispatch),
+      // Dopo un Esc, o con `editor.tab-focus`, Tab e Maiusc+Tab portano fuori
+      // dal documento, come nell'editor di testo (UX-205). Se no restano nel
+      // testo tutti e due: Maiusc+Tab fuori da una cella o da un elenco non
+      // ha niente da togliere, ma non esce più da solo.
+      Tab: (state, dispatch) => !this.#tabExits() && chainCommands(cellTab(1), shiftListLevel(1), insertTab)(state, dispatch),
+      "Shift-Tab": (state, dispatch) => !this.#tabExits() && (chainCommands(cellTab(-1), shiftListLevel(-1))(state, dispatch) || true),
       Escape: () => {
-        this.#tabLeaves = Date.now() + 2000;
+        this.#armTabExit();
         if (!this.#painter) return false;
         this.disarmPainter();
         return true;
@@ -380,6 +404,22 @@ export class RichEngine {
     keys["Mod-z"] = (state, dispatch) => this.#historyStep("undo", state, dispatch);
     keys["Mod-Shift-z"] = (state, dispatch) => this.#historyStep("redo", state, dispatch);
     return keys;
+  }
+
+  /// Tab esce dal documento: per l'impostazione, o nei due secondi dopo Esc.
+  #tabExits(): boolean {
+    return this.#tabFocus || Date.now() <= this.#tabLeaves;
+  }
+
+  /// Esc concede l'uscita col Tab per due secondi e lo dice al lettore di
+  /// schermo; un tasto qualunque dopo la ritira (il `keydown` della vista). Con
+  /// l'impostazione accesa non c'è niente da concedere.
+  #armTabExit(): void {
+    if (this.#tabFocus) return;
+    this.#tabLeaves = Date.now() + TAB_EXIT_MS;
+    // Una frase uguale alla precedente si rilegge: cambia di uno spazio.
+    const text = t("editor.tab_exit");
+    this.#tabExitLive.textContent = this.#tabExitLive.textContent === text ? `${text} ` : text;
   }
 
   /// Un passo della storia, dopo che ciò che era in attesa è entrato.
@@ -1090,6 +1130,7 @@ export class RichEngine {
     this.#running?.close(false);
     this.#destroyed = true;
     this.#stopPage();
+    this.#stopTabFocus();
     this.#motion.destroy();
     this.#sheets.destroy();
     this.#listeners.clear();
