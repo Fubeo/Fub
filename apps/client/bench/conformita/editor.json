@@ -31101,6 +31101,490 @@
         "fub": {}
       }
     },
+    "esporta.pagina-ripiegabile": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .ptog-h",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "Newsreader, Georgia, serif",
+          "font-size": "14.6667px",
+          "font-weight": "650",
+          "line-height": "22px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)",
+          "margin-left": "0px",
+          "padding-left": "0px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .ptog-h",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "Newsreader, Georgia, serif",
+          "font-size": "14.6667px",
+          "font-weight": "650",
+          "line-height": "22px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)",
+          "margin-left": "0px",
+          "padding-left": "0px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .ptog-h",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "Newsreader, Georgia, serif",
+          "font-size": "14.6667px",
+          "font-weight": "650",
+          "line-height": "22px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)",
+          "margin-left": "0px",
+          "padding-left": "0px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .ptog-h",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "Newsreader, Georgia, serif",
+          "font-size": "14.6667px",
+          "font-weight": "650",
+          "line-height": "22px",
+          "letter-spacing": "normal",
+          "color": "rgb(24, 35, 28)",
+          "margin-left": "0px",
+          "padding-left": "0px"
+        },
+        "fub": {}
+      }
+    },
+    "esporta.pagina-ripiegabile-corpo": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .ptog-b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "1px solid rgb(213, 222, 216)",
+          "margin-top": "4.4px",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .ptog-b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "1px solid rgb(213, 222, 216)",
+          "margin-top": "4.4px",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .ptog-b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "1px solid rgb(213, 222, 216)",
+          "margin-top": "4.4px",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .ptog-b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "1px solid rgb(213, 222, 216)",
+          "margin-top": "4.4px",
+          "color": "rgb(24, 35, 28)"
+        },
+        "fub": {}
+      }
+    },
+    "esporta.pagina-didascalia": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .pimg figcaption",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "15.6053px",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "text-align": "center",
+          "padding-top": "6.13067px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .pimg figcaption",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "15.6053px",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "text-align": "center",
+          "padding-top": "6.13067px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .pimg figcaption",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "15.6053px",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "text-align": "center",
+          "padding-top": "6.13067px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .pimg figcaption",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "15.6053px",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "text-align": "center",
+          "padding-top": "6.13067px"
+        },
+        "fub": {}
+      }
+    },
+    "esporta.pagina-formula": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .pmath",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "text-align": "center",
+          "padding-top": "3.81333px",
+          "padding-bottom": "3.81333px",
+          "font-size": "15.2533px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .pmath",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "text-align": "center",
+          "padding-top": "3.81333px",
+          "padding-bottom": "3.81333px",
+          "font-size": "15.2533px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .pmath",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "text-align": "center",
+          "padding-top": "3.81333px",
+          "padding-bottom": "3.81333px",
+          "font-size": "15.2533px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .pmath",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "text-align": "center",
+          "padding-top": "3.81333px",
+          "padding-bottom": "3.81333px",
+          "font-size": "15.2533px"
+        },
+        "fub": {}
+      }
+    },
+    "esporta.pagina-trasclusione": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .ptx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(213, 222, 216)",
+          "font-size": "14.6667px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .ptx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(213, 222, 216)",
+          "font-size": "14.6667px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .ptx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(213, 222, 216)",
+          "font-size": "14.6667px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .ptx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(213, 222, 216)",
+          "font-size": "14.6667px"
+        },
+        "fub": {}
+      }
+    },
+    "esporta.pagina-trasclusione-fonte": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .ptx-s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "normal",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "margin-top": "3.90133px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .ptx-s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "normal",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "margin-top": "3.90133px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .ptx-s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "normal",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "margin-top": "3.90133px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .ptx-s",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"Hanken Grotesk\", system-ui, sans-serif",
+          "font-size": "11.1467px",
+          "font-weight": "400",
+          "line-height": "normal",
+          "letter-spacing": "normal",
+          "color": "rgb(93, 105, 98)",
+          "margin-top": "3.90133px"
+        },
+        "fub": {}
+      }
+    },
+    "esporta.pagina-citazione": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .pq",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1.46667px",
+          "padding-right": "0px",
+          "padding-bottom": "1.46667px",
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(0, 110, 70)",
+          "color": "rgb(93, 105, 98)",
+          "font-style": "italic"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .pq",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1.46667px",
+          "padding-right": "0px",
+          "padding-bottom": "1.46667px",
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(0, 110, 70)",
+          "color": "rgb(93, 105, 98)",
+          "font-style": "italic"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .pq",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1.46667px",
+          "padding-right": "0px",
+          "padding-bottom": "1.46667px",
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(0, 110, 70)",
+          "color": "rgb(93, 105, 98)",
+          "font-style": "italic"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .pq",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1.46667px",
+          "padding-right": "0px",
+          "padding-bottom": "1.46667px",
+          "padding-left": "14.6667px",
+          "border-left": "2px solid rgb(0, 110, 70)",
+          "color": "rgb(93, 105, 98)",
+          "font-style": "italic"
+        },
+        "fub": {}
+      }
+    },
+    "esporta.pagina-scheda": {
+      "chiaro-1280": {
+        "prototipo": ".px-slot .pcard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-width": "1px",
+          "border-top-style": "solid",
+          "border-top-color": "rgb(213, 222, 216)",
+          "border-right-width": "1px",
+          "border-right-style": "solid",
+          "border-right-color": "rgb(213, 222, 216)",
+          "border-bottom-width": "1px",
+          "border-bottom-style": "solid",
+          "border-bottom-color": "rgb(213, 222, 216)",
+          "border-left-width": "1px",
+          "border-left-style": "solid",
+          "border-left-color": "rgb(213, 222, 216)",
+          "border-top-left-radius": "6.6px",
+          "border-top-right-radius": "6.6px",
+          "border-bottom-right-radius": "6.6px",
+          "border-bottom-left-radius": "6.6px",
+          "padding-top": "7.92px",
+          "padding-right": "11.88px",
+          "padding-bottom": "7.92px",
+          "padding-left": "11.88px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".px-slot .pcard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-width": "1px",
+          "border-top-style": "solid",
+          "border-top-color": "rgb(213, 222, 216)",
+          "border-right-width": "1px",
+          "border-right-style": "solid",
+          "border-right-color": "rgb(213, 222, 216)",
+          "border-bottom-width": "1px",
+          "border-bottom-style": "solid",
+          "border-bottom-color": "rgb(213, 222, 216)",
+          "border-left-width": "1px",
+          "border-left-style": "solid",
+          "border-left-color": "rgb(213, 222, 216)",
+          "border-top-left-radius": "6.6px",
+          "border-top-right-radius": "6.6px",
+          "border-bottom-right-radius": "6.6px",
+          "border-bottom-left-radius": "6.6px",
+          "padding-top": "7.92px",
+          "padding-right": "11.88px",
+          "padding-bottom": "7.92px",
+          "padding-left": "11.88px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".px-slot .pcard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-width": "1px",
+          "border-top-style": "solid",
+          "border-top-color": "rgb(213, 222, 216)",
+          "border-right-width": "1px",
+          "border-right-style": "solid",
+          "border-right-color": "rgb(213, 222, 216)",
+          "border-bottom-width": "1px",
+          "border-bottom-style": "solid",
+          "border-bottom-color": "rgb(213, 222, 216)",
+          "border-left-width": "1px",
+          "border-left-style": "solid",
+          "border-left-color": "rgb(213, 222, 216)",
+          "border-top-left-radius": "6.6px",
+          "border-top-right-radius": "6.6px",
+          "border-bottom-right-radius": "6.6px",
+          "border-bottom-left-radius": "6.6px",
+          "padding-top": "7.92px",
+          "padding-right": "11.88px",
+          "padding-bottom": "7.92px",
+          "padding-left": "11.88px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".px-slot .pcard",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-width": "1px",
+          "border-top-style": "solid",
+          "border-top-color": "rgb(213, 222, 216)",
+          "border-right-width": "1px",
+          "border-right-style": "solid",
+          "border-right-color": "rgb(213, 222, 216)",
+          "border-bottom-width": "1px",
+          "border-bottom-style": "solid",
+          "border-bottom-color": "rgb(213, 222, 216)",
+          "border-left-width": "1px",
+          "border-left-style": "solid",
+          "border-left-color": "rgb(213, 222, 216)",
+          "border-top-left-radius": "6.6px",
+          "border-top-right-radius": "6.6px",
+          "border-bottom-right-radius": "6.6px",
+          "border-bottom-left-radius": "6.6px",
+          "padding-top": "7.92px",
+          "padding-right": "11.88px",
+          "padding-bottom": "7.92px",
+          "padding-left": "11.88px"
+        },
+        "fub": {}
+      }
+    },
     "esporta.dg-stili": {
       "chiaro-1280": {
         "prototipo": ".px-dgs",
@@ -56156,7 +56640,7 @@
           "background-color": "rgba(0, 0, 0, 0)",
           "background-image": "none",
           "opacity": "1",
-          "width": "53.1562px",
+          "width": "53.1406px",
           "height": "28px"
         },
         "fub": {
@@ -56205,7 +56689,7 @@
           "background-color": "rgba(0, 0, 0, 0)",
           "background-image": "none",
           "opacity": "1",
-          "width": "53.1562px",
+          "width": "53.1406px",
           "height": "28px"
         },
         "fub": {

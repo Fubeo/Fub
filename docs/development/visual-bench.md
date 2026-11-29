@@ -66,6 +66,15 @@ da `scrollLiveToEnd` in `bench/scene/gesti-scrittura.mjs`: la finestra si allung
 nota è disegnata tutta e misurata, poi torna com'era e si scorre in fondo; la
 scena fallisce se in fondo restano vuoti stimati (`.cm-gap`).
 
+Il banco gira senza kernel, e la sua resa finta (`plainHtml`) non scrive
+ripiegabili, formule né figure. La scena `esporta-pdf-pagine` stampa allora
+la resa vera del provider per la stampa: `render_print` risponde con il
+campo `print` del caso Live (`esporta-pagine` in `bench/live-fixture.ts`),
+che viene da `src/__fixtures__/export-pages-print.json`, scritta da
+`UPDATE_MIRROR=1 cargo test -p fub-format-markdown --test ts_bench_print`;
+senza la variabile lo stesso test controlla che la fixture sia ancora la
+resa del provider.
+
 Nella nota delle schede vive (`live=schede-vive&workbook=1`) la cartella del
 banco scrive davvero le celle (`bench/fake-ipc-celle.ts`): una patch entra nel
 giornale della sessione, le finestre la mostrano, e il salvataggio la innesta
@@ -150,7 +159,13 @@ prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
   `git fetch`) prende `PLAN-ui/editor.html` dal ramo che la mappa nomina, lo
   porta in ogni stato (Giorno/Notte, Piena/700, moto ridotto, i gesti della
   vista), legge `getComputedStyle` di ogni pezzo e scrive `editor.json`, un
-  file generato con commit e sorgente nell'intestazione.
+  file generato con commit e sorgente nell'intestazione. Legge quattro coppie
+  di vista e stato insieme, ognuna nel suo contesto del browser
+  (`--paralleli=<n>` lo cambia), e scrive una riga per coppia finita
+  (`[n/N] vista «…» [stato]: k pezzi in X s`). Ogni passo (apertura, luce e
+  larghezza, `prepara`, attesa delle animazioni, ogni pezzo) ha due minuti:
+  uno che non finisce ferma l'estrazione con un errore che dice vista, stato
+  e passo, invece di lasciarla appesa.
 - **La verifica**, in CI nel job del banco visivo dopo la guardia del lampo:
   apre la scena del banco che la mappa nomina, alla finestra dello stato,
   legge gli stessi stili sugli elementi corrispondenti e confronta.

@@ -11764,7 +11764,12 @@
         "callout",
         "callout-title",
         "task",
-        "base-surface"
+        "base-surface",
+        "fub-details",
+        "mermaid-diagram",
+        "math-block",
+        "embed",
+        "export-source"
       ],
       "states": [
         "rest",

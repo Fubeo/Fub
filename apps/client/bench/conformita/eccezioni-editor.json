@@ -396,5 +396,23 @@
     "proprieta": "border-top-color",
     "motivo": "Il filo del totale è il secondo filo del prototipo (--line-2, più marcato dei fili tra le celle). Il banco traduce --line-2 in --doc-rule e lo risolve sulla cella, dove la pelle della scheda ha già ammorbidito --doc-rule in --doc-rule-soft per i fili della griglia; il filo usa invece il --doc-rule vero della pagina, preso sulla scheda (--live-sheet-rule), così resta più marcato degli altri fili come nel prototipo.",
     "riferimento": "apps/client/src/theme/scrittoio/structure/grid.css (--live-sheet-rule); apps/client/src/theme/scrittoio/skin/live-cards.css (`--doc-rule: var(--doc-rule-soft)` sulla .grid-viewport)"
+  },
+  {
+    "pezzo": "esporta.pagina-scheda",
+    "proprieta": "border",
+    "motivo": "Il prototipo stampa la scheda di una nota come riquadro con icona, nome e descrizione (`.pcard`, X.cards «anteprima»); l'app la stampa col solo collegamento, come il prototipo fa con le schede chiuse (`.plink`): la resa per la stampa scrive `[[nota]]` come link, e `content/cards.ts` veste solo le schede dei file (`isCardFile`). Il riquadro vorrebbe icona e descrizione di un'altra nota al momento della stampa, un dato che la resa non ha; resta da fare fuori dal banco della conformità (controllo del 2026-11-29, task K).",
+    "riferimento": "apps/client/src/export/content/cards.ts (isCardFile); apps/client/bench/conformita/editor/pezzi-esporta-pagine.mjs (esporta.pagina-scheda)"
+  },
+  {
+    "pezzo": "esporta.pagina-scheda",
+    "proprieta": "border-radius",
+    "motivo": "Il prototipo stampa la scheda di una nota come riquadro con icona, nome e descrizione (`.pcard`, X.cards «anteprima»); l'app la stampa col solo collegamento, come il prototipo fa con le schede chiuse (`.plink`): la resa per la stampa scrive `[[nota]]` come link, e `content/cards.ts` veste solo le schede dei file (`isCardFile`). Il riquadro vorrebbe icona e descrizione di un'altra nota al momento della stampa, un dato che la resa non ha; resta da fare fuori dal banco della conformità (controllo del 2026-11-29, task K).",
+    "riferimento": "apps/client/src/export/content/cards.ts (isCardFile); apps/client/bench/conformita/editor/pezzi-esporta-pagine.mjs (esporta.pagina-scheda)"
+  },
+  {
+    "pezzo": "esporta.pagina-scheda",
+    "proprieta": "padding",
+    "motivo": "Il prototipo stampa la scheda di una nota come riquadro con icona, nome e descrizione (`.pcard`, X.cards «anteprima»); l'app la stampa col solo collegamento, come il prototipo fa con le schede chiuse (`.plink`): la resa per la stampa scrive `[[nota]]` come link, e `content/cards.ts` veste solo le schede dei file (`isCardFile`). Il riquadro vorrebbe icona e descrizione di un'altra nota al momento della stampa, un dato che la resa non ha; resta da fare fuori dal banco della conformità (controllo del 2026-11-29, task K).",
+    "riferimento": "apps/client/src/export/content/cards.ts (isCardFile); apps/client/bench/conformita/editor/pezzi-esporta-pagine.mjs (esporta.pagina-scheda)"
   }
 ]
