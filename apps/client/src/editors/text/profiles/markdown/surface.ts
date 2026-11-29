@@ -48,6 +48,7 @@ import { featureInType, listNoteTypes, noteTypeOf, type NoteType, type NoteTypeS
 import { undoLastOperation } from "../../../../state/vault";
 import { isErrorKind } from "../../../../host/errors";
 import { noteTypeSource } from "./page/note-type";
+import { relationLinkersSource } from "./page/linkers";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { notify } from "../../../../ui/notify";
 import { errorText } from "../../../../host/errors";
@@ -861,6 +862,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     changed: () => redrawPageHeader(),
     lifetime: life,
   });
+  // «Collegata da» (`page/linkers.ts`): si rilegge col registro dei tipi.
+  const linkers = relationLinkersSource({ doc: docId, types: () => propertyTypes, changed: () => redrawPageHeader(), lifetime: life });
   /// La nota del tipo di cui la pagina mostra le note (`./type-page`), o
   /// `null` se la nota non è un tipo; e quante domande sono partite.
   let typePageDoc: string | null = null;
@@ -972,6 +975,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     },
     peopleFolder: () => opts.completions.people?.folder() ?? "",
     relations: relationPort,
+    relationLinkers: () => linkers.current(),
   };
   const blocksOptions: BlocksOptions = {
     ...pageOptions,
@@ -1179,6 +1183,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       const next = parsePropertyTypes(types);
       if (!sameTypes(next, propertyTypes)) {
         propertyTypes = next;
+        linkers.refresh();
         engine.runViewCommand((view) => refreshPageHeader(view));
       }
     }
