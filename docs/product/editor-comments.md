@@ -52,7 +52,8 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
 
 - Si seleziona del testo e si preme Ctrl Alt M (⌘ ⌥ M su macOS); lo stesso
   gesto è l'azione dell'editor `markdown.comment.add`, per la barra di
-  formato e i menu. Si apre il primo
+  formato e i menu, e il comando «Commenta la selezione» del lanciatore
+  (`shell.comment.selection`, senza accordo suo). Si apre il primo
   messaggio, con la citazione e, in fondo, ciò che finirà nel file
   (`{==…==}{>>…<<}`). Senza selezione il commento va sul punto del cursore.
 - Una selezione su più blocchi diventa un commento sul primo blocco, e il

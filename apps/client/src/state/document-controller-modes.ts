@@ -272,6 +272,13 @@ export function editorActionReady(action: string): boolean {
   return !!actions?.has(action) && actions.editable();
 }
 
+/// Come `editorActionReady`, e in più l'azione si può dare adesso (il suo
+/// `state().enabled`): un comando della palette che senza di lei non farebbe
+/// niente non si offre.
+export function editorActionEnabled(action: string): boolean {
+  return editorActionReady(action) && commandTarget()?.surface.editorActions?.state(action).enabled === true;
+}
+
 export function runEditorAction(action: string, params: Readonly<Record<string, unknown>> = {}): "done" | "nothing" | "unavailable" {
   const surface = commandTarget()?.surface;
   const actions = surface?.editorActions;
