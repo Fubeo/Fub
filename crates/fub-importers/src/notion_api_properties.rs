@@ -25,9 +25,11 @@
 use std::collections::{BTreeMap, HashSet};
 
 use fub_abi::rules::path::resolution_key;
+use fub_abi::text::{Arg, Message};
 use serde_json::{Map, Value};
 
 use crate::common::{yaml_key, yaml_text};
+use crate::notes;
 use crate::notion_dates::{api_value, claim_end_key, NotionDate};
 
 /// Ciò che le proprietà di un database hanno da dire nel rapporto, raccolto
@@ -46,12 +48,17 @@ pub(crate) struct PropertyReport {
 
 impl PropertyReport {
     /// Le righe informative: dove va la fine degli intervalli.
-    pub(crate) fn info(&self, database: &str) -> Vec<String> {
+    pub(crate) fn info(&self, database: &str) -> Vec<Message> {
         self.ranges
             .iter()
             .map(|(key, end)| {
-                format!(
-                    "Notion database `{database}`: property `{key}` has date ranges: the start stays in `{key}`, the end goes in `{end}`"
+                notes::message(
+                    notes::NOTION_PROPERTY_DATE_RANGES,
+                    vec![
+                        Arg::text("database", database),
+                        Arg::text("key", key.as_str()),
+                        Arg::text("end", end.as_str()),
+                    ],
                 )
             })
             .collect()
@@ -59,16 +66,29 @@ impl PropertyReport {
 
     /// Gli avvisi: le date che sono rimaste testo, col conto e la prima, e i
     /// valori rimasti JSON, col conto e la forma (mai il valore).
-    pub(crate) fn warnings(&self, database: &str) -> Vec<String> {
+    pub(crate) fn warnings(&self, database: &str) -> Vec<Message> {
         let dates = self.unread.iter().map(|(key, (count, example))| {
             let total = self.totals.get(key).copied().unwrap_or(*count);
-            format!(
-                "Notion database `{database}`: property `{key}`: {count} of {total} dates stay text, they are not a date Fub reads (such as `{example}`)"
+            notes::message(
+                notes::NOTION_PROPERTY_DATES_UNREAD,
+                vec![
+                    Arg::text("database", database),
+                    Arg::text("key", key.as_str()),
+                    notes::count("count", *count),
+                    notes::count("total", total),
+                    Arg::text("example", example.as_str()),
+                ],
             )
         });
         let unknown = self.unknown.iter().map(|(key, (count, shape))| {
-            format!(
-                "Notion database `{database}`: property `{key}`: Fub has no form for `{shape}`, {count} value(s) stay as Notion's JSON text"
+            notes::message(
+                notes::NOTION_PROPERTY_UNKNOWN_SHAPE,
+                vec![
+                    Arg::text("database", database),
+                    Arg::text("key", key.as_str()),
+                    Arg::text("shape", shape.as_str()),
+                    notes::count("count", *count),
+                ],
             )
         });
         dates.chain(unknown).collect()

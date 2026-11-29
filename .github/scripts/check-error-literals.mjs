@@ -25,7 +25,7 @@ const THRESHOLDS = {
   "fub-app": 85,
   "fub-features": 74,
   "fub-host": 374,
-  "fub-kernel": 162,
+  "fub-kernel": 160,
   "fub-wasm-host": 39,
 };
 

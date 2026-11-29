@@ -37,9 +37,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use fub_abi::rules::path::resolution_key;
+use fub_abi::text::{Arg, Message};
+use fub_abi::PluginError;
 
 use crate::common::{sanitize_component, title_file_stem, yaml_key, yaml_text};
 use crate::csv::{parse_table, CsvTable};
+use crate::notes;
 use crate::notion::percent_decode;
 use crate::notion_dates::{claim_end_key, end_key, is_long_form, notion_value, NotionDate};
 
@@ -143,7 +146,7 @@ struct Database {
     /// Per ogni riga senza pagina, il path pulito della nota che nasce.
     note_of_row: Vec<Option<String>>,
     /// Il perché di un CSV che non si legge.
-    error: Option<String>,
+    error: Option<PluginError>,
 }
 
 /// Il piano dell'export: i nomi nuovi e i database.
@@ -163,7 +166,7 @@ pub(crate) struct Layout {
 /// Il risultato di una pagina convertita: il Markdown e ciò che va detto.
 pub(crate) struct Converted {
     pub markdown: String,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Message>,
 }
 
 /// Una nota che nasce da una riga del CSV senza pagina.
@@ -176,8 +179,8 @@ pub(crate) struct RowNote {
 /// Il CSV di un database, pronto da scrivere.
 pub(crate) struct DatabaseEntry {
     pub notes: Vec<RowNote>,
-    pub info: Vec<String>,
-    pub warnings: Vec<String>,
+    pub info: Vec<Message>,
+    pub warnings: Vec<Message>,
 }
 
 impl Layout {
@@ -376,7 +379,7 @@ impl Layout {
             let table = match parse_table(text, None) {
                 Ok(table) => table,
                 Err(error) => {
-                    database.error = Some(error.to_string());
+                    database.error = Some(error);
                     continue;
                 }
             };
@@ -468,8 +471,9 @@ impl Layout {
             return Some(DatabaseEntry {
                 notes: Vec::new(),
                 info: Vec::new(),
-                warnings: vec![format!(
-                    "Notion database `{shown}` kept as a file, its rows did not become notes: {error}"
+                warnings: vec![notes::message(
+                    notes::NOTION_DATABASE_FAILED,
+                    vec![Arg::text("name", shown), notes::reason(error)],
                 )],
             });
         }
@@ -477,8 +481,9 @@ impl Layout {
             return Some(DatabaseEntry {
                 notes: Vec::new(),
                 info: Vec::new(),
-                warnings: vec![format!(
-                    "Notion database `{shown}` kept as a file, its rows did not become notes: it is not UTF-8 text"
+                warnings: vec![notes::message(
+                    notes::NOTION_DATABASE_NOT_TEXT,
+                    vec![Arg::text("name", shown)],
                 )],
             });
         };
@@ -500,10 +505,14 @@ impl Layout {
             });
         }
         let joined = database.page_of_row.iter().filter(|p| p.is_some()).count();
-        let mut info = vec![format!(
-            "Notion database `{shown}`: {} rows, {joined} joined with their page, {} from the CSV alone; the CSV stays as a file",
-            table.rows.len(),
-            notes.len()
+        let mut info = vec![notes::message(
+            notes::NOTION_DATABASE_ROWS,
+            vec![
+                Arg::text("name", shown.as_str()),
+                notes::count("rows", table.rows.len()),
+                notes::count("joined", joined),
+                notes::count("alone", notes.len()),
+            ],
         )];
         let typed = |kind: Kind| {
             table
@@ -515,16 +524,19 @@ impl Layout {
                 .map(|(h, _)| format!("`{h}`"))
                 .collect::<Vec<_>>()
         };
-        for (kind, words) in [
-            (Kind::Number, "numbers"),
-            (Kind::Date, "dates"),
-            (Kind::Bool, "true/false"),
+        for (kind, key) in [
+            (Kind::Number, notes::NOTION_COLUMNS_NUMBERS),
+            (Kind::Date, notes::NOTION_COLUMNS_DATES),
+            (Kind::Bool, notes::NOTION_COLUMNS_BOOLEANS),
         ] {
             let columns = typed(kind);
             if !columns.is_empty() {
-                info.push(format!(
-                    "Notion database `{shown}`: columns read as {words}: {}",
-                    columns.join(", ")
+                info.push(notes::message(
+                    key,
+                    vec![
+                        Arg::text("name", shown.as_str()),
+                        Arg::text("columns", columns.join(", ")),
+                    ],
                 ));
             }
         }
@@ -537,17 +549,28 @@ impl Layout {
                     })
                 });
             if ranges {
-                info.push(format!(
-                    "Notion database `{shown}`: column `{header}` has date ranges: the start stays in `{header}`, the end goes in `{}`",
-                    end_key(&table.headers, header)
+                info.push(notes::message(
+                    notes::NOTION_COLUMN_DATE_RANGES,
+                    vec![
+                        Arg::text("database", shown.as_str()),
+                        Arg::text("header", header.as_str()),
+                        Arg::text("end", end_key(&table.headers, header)),
+                    ],
                 ));
             }
         }
         let warnings = mixed_date_columns(table, &database.kinds)
             .into_iter()
             .map(|(header, others, total, example)| {
-                format!(
-                    "Notion database `{shown}`: column `{header}` stays text: {others} of {total} values are not a Notion date (such as `{example}`)"
+                notes::message(
+                    notes::NOTION_COLUMN_MIXED_DATES,
+                    vec![
+                        Arg::text("database", shown.as_str()),
+                        Arg::text("header", header),
+                        notes::count("others", others),
+                        notes::count("total", total),
+                        Arg::text("example", example),
+                    ],
                 )
             })
             .collect();
@@ -957,7 +980,7 @@ fn without_property_lines(body: &str, headers: &[String], row: &[String]) -> Str
 
 /// `<aside>…</aside>` (il callout dell'export) diventa `> [!note]`, col testo
 /// citato. Un `<aside>` senza chiusura resta com'è, e lo si dice.
-fn asides(text: &str, warnings: &mut Vec<String>) -> String {
+fn asides(text: &str, warnings: &mut Vec<Message>) -> String {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
@@ -984,7 +1007,7 @@ fn asides(text: &str, warnings: &mut Vec<String>) -> String {
             current = lines[j].trim_end_matches(['\n', '\r']).to_string();
         };
         if !closed {
-            warnings.push("a Notion callout (`<aside>`) has no end: kept as written".into());
+            warnings.push(notes::message(notes::NOTION_ASIDE_UNCLOSED, Vec::new()));
             out.push_str(line);
             i += 1;
             continue;

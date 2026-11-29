@@ -29,8 +29,11 @@
 //! page boundary with `Err(Cancelled)`.
 
 use fub_abi::net::{HttpMethod, HttpRequest};
+use fub_abi::text::Arg;
 use fub_abi::traits::{HostApi, HostNetwork};
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::transfer::{
+    ImportProvider, ImportReport, ImportRequest, ImportSource, NoteLevel, TransferNote,
+};
 use fub_abi::PluginError;
 
 use fub_abi::model::DocId;
@@ -39,8 +42,112 @@ use fub_abi::rules::path::resolution_key;
 use crate::common::{
     bad_args, is_cancelled, resolve_destination, sanitize_component, write_asset, write_doc,
 };
+use crate::notes;
 use crate::notion;
 use crate::notion_api_properties::{front_matter_lines, PropertyReport};
+
+/// Un 429 del connettore: il giro aspetta `{wait}` secondi e riprova (`{attempt}` di `{retries}`).
+const RATE_LIMITED: &str = "transfer.connector.rate_limited";
+/// Un albero di blocchi più profondo del tetto: oltre `{limit}` livelli non si scarica nulla.
+const NESTED_TOO_DEEP: &str = "transfer.connector.nested_too_deep";
+/// Un allegato che il vault non riceve: `{name}` è il nome, `{reason}` il perché.
+const ATTACHMENT_NOT_PLACED: &str = "transfer.connector.attachment_not_placed";
+/// Un download fallito per un guasto della rete: `{reason}` è il dettaglio.
+const DOWNLOAD_ERROR: &str = "transfer.connector.download_error";
+/// Un download rifiutato con uno stato HTTP: `{status}` è il codice.
+const DOWNLOAD_STATUS: &str = "transfer.connector.download_status";
+/// Un download rifiutato con 400 o 403: il link firmato è probabilmente scaduto.
+const DOWNLOAD_EXPIRED: &str = "transfer.connector.download_expired";
+/// Una risposta interrotta: `{received}` byte arrivati su `{expected}` attesi.
+const DOWNLOAD_INTERRUPTED: &str = "transfer.connector.download_interrupted";
+/// Un allegato più grande del tetto: `{limit}` è il tetto in MiB.
+const DOWNLOAD_TOO_LARGE: &str = "transfer.connector.download_too_large";
+/// Un database Notion con il suo titolo: formule e rollup restano come valori.
+const DATABASE_FORMULAS: &str = "transfer.connector.database_formulas";
+/// Lo stesso avviso per un database senza titolo.
+const DATABASE_FORMULAS_UNTITLED: &str = "transfer.connector.database_formulas_untitled";
+/// Una formula di una riga Notion, tenuta come valore.
+const ROW_FORMULA_KEPT: &str = "transfer.connector.row_formula_kept";
+/// Un rollup di una riga Notion, tenuto come valore.
+const ROW_ROLLUP_KEPT: &str = "transfer.connector.row_rollup_kept";
+/// Le formule e i rollup di Airtable restano valori calcolati, le relazioni restano link.
+const AIRTABLE_FORMULAS_KEPT: &str = "transfer.connector.airtable_formulas_kept";
+/// Una tabella Airtable che non si legge: `{table}` è il nome, `{reason}` il perché.
+const AIRTABLE_TABLE_FAILED: &str = "transfer.connector.airtable_table_failed";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
+    (
+        RATE_LIMITED,
+        "{owner}: troppe richieste (429), nuovo tentativo {attempt}/{retries} tra {wait} s",
+        "{owner}: rate limited (429), retry {attempt}/{retries} after {wait}s",
+    ),
+    (
+        NESTED_TOO_DEEP,
+        "I blocchi annidati oltre {limit} livelli non sono stati scaricati",
+        "blocks nested deeper than {limit} levels were not fetched",
+    ),
+    (
+        ATTACHMENT_NOT_PLACED,
+        "L'allegato «{name}» non è stato messo nel vault ({reason}): la nota tiene il suo URL",
+        "attachment `{name}` not placed ({reason}): the note keeps its URL",
+    ),
+    (
+        DOWNLOAD_ERROR,
+        "Allegato «{url}» non scaricato: {reason}; la nota tiene il suo URL",
+        "attachment `{url}` not downloaded: {reason}; the note keeps its URL",
+    ),
+    (
+        DOWNLOAD_STATUS,
+        "Allegato «{url}» non scaricato: HTTP {status}; la nota tiene il suo URL",
+        "attachment `{url}` not downloaded: HTTP {status}; the note keeps its URL",
+    ),
+    (
+        DOWNLOAD_EXPIRED,
+        "Allegato «{url}» non scaricato: HTTP {status} (il link firmato è probabilmente scaduto: importa di nuovo); la nota tiene il suo URL",
+        "attachment `{url}` not downloaded: HTTP {status} (the signed link has probably expired: import again); the note keeps its URL",
+    ),
+    (
+        DOWNLOAD_INTERRUPTED,
+        "Allegato «{url}» non scaricato: la risposta si è interrotta ({received} di {expected} byte); la nota tiene il suo URL",
+        "attachment `{url}` not downloaded: the response was interrupted ({received} of {expected} bytes); the note keeps its URL",
+    ),
+    (
+        DOWNLOAD_TOO_LARGE,
+        "Allegato «{url}» non scaricato: più grande di {limit} MiB; la nota tiene il suo URL",
+        "attachment `{url}` not downloaded: larger than {limit} MiB; the note keeps its URL",
+    ),
+    (
+        DATABASE_FORMULAS,
+        "Database «{title}»: formule e rollup restano come valori, le viste non sono tradotte (segnalate riga per riga)",
+        "database `{title}`: formulas/rollups kept as values, views not translated (reported per row)",
+    ),
+    (
+        DATABASE_FORMULAS_UNTITLED,
+        "Database senza titolo: formule e rollup restano come valori, le viste non sono tradotte (segnalate riga per riga)",
+        "database `Database`: formulas/rollups kept as values, views not translated (reported per row)",
+    ),
+    (
+        ROW_FORMULA_KEPT,
+        "Riga «{title}»: la formula «{property}» resta come valore (non tradotta)",
+        "row `{title}`: formula `{property}` kept as value (not translated)",
+    ),
+    (
+        ROW_ROLLUP_KEPT,
+        "Riga «{title}»: il rollup «{property}» resta come valore (non tradotto)",
+        "row `{title}`: rollup `{property}` kept as value (not translated)",
+    ),
+    (
+        AIRTABLE_FORMULAS_KEPT,
+        "Formule e rollup restano come valori calcolati; le relazioni restano come link [[nome]]",
+        "formulas/rollups kept as computed values; relations kept as [[name]] links",
+    ),
+    (
+        AIRTABLE_TABLE_FAILED,
+        "La tabella «{table}» non è stata letta: {reason}",
+        "table `{table}`: {reason}",
+    ),
+];
 
 pub const NOTION_VERSION: &str = "2022-06-28";
 pub const NOTION_HOST: &str = "api.notion.com";
@@ -157,9 +264,15 @@ fn try_fetch_json(
                 .unwrap_or(1)
                 .min(60);
             log.push(
-                TransferNote::warning(format!(
-                    "{owner}: rate limited (429), retry {attempt}/{MAX_RATE_RETRIES} after {wait}s"
-                ))
+                notes::warning(
+                    RATE_LIMITED,
+                    vec![
+                        Arg::text("owner", owner),
+                        notes::count("attempt", attempt),
+                        notes::count("retries", MAX_RATE_RETRIES),
+                        Arg::int("wait", i64::try_from(wait).unwrap_or(i64::MAX)),
+                    ],
+                )
                 .about(entry.to_string()),
             );
             std::thread::sleep(std::time::Duration::from_secs(wait));
@@ -364,10 +477,8 @@ fn fetch_tree(
                         block[notion::CHILDREN] = serde_json::Value::Array(children);
                     }
                     Some(child) => log.push(
-                        TransferNote::warning(format!(
-                            "blocks nested deeper than {MAX_DEPTH} levels were not fetched"
-                        ))
-                        .about(child),
+                        notes::warning(NESTED_TOO_DEEP, vec![notes::count("limit", MAX_DEPTH)])
+                            .about(child),
                     ),
                     None => {}
                 }
@@ -669,9 +780,10 @@ impl notion::Attachments for Downloads<'_> {
             Err(e) if is_cancelled(&e) => return Err(e),
             Err(e) => {
                 log.push(
-                    TransferNote::warning(format!(
-                        "attachment `{name}` not placed ({e}): the note keeps its URL"
-                    ))
+                    notes::warning(
+                        ATTACHMENT_NOT_PLACED,
+                        vec![Arg::text("name", name.as_str()), notes::reason(&e)],
+                    )
                     .about(asset_entry),
                 );
                 return Ok(None);
@@ -719,13 +831,9 @@ fn download(
     log: &mut Vec<TransferNote>,
 ) -> Result<Option<Vec<u8>>, PluginError> {
     let shown = url.split('?').next().unwrap_or(url);
-    let mut fail = |why: String| {
-        log.push(
-            TransferNote::warning(format!(
-                "attachment `{shown}` not downloaded: {why}; the note keeps its URL"
-            ))
-            .about(entry.to_string()),
-        );
+    let mut fail = |key: &str, mut args: Vec<Arg>| {
+        args.push(Arg::text("url", shown));
+        log.push(notes::warning(key, args).about(entry.to_string()));
     };
     let resp = match net.fetch(HttpRequest {
         url: url.to_string(),
@@ -736,17 +844,17 @@ fn download(
         Ok(resp) => resp,
         Err(e) if is_cancelled(&e) => return Err(e),
         Err(e) => {
-            fail(e.to_string());
+            fail(DOWNLOAD_ERROR, vec![notes::reason(&e)]);
             return Ok(None);
         }
     };
     if !(200..300).contains(&resp.status) {
-        let hint = if matches!(resp.status, 400 | 403) {
-            " (the signed link has probably expired: import again)"
+        let key = if matches!(resp.status, 400 | 403) {
+            DOWNLOAD_EXPIRED
         } else {
-            ""
+            DOWNLOAD_STATUS
         };
-        fail(format!("HTTP {}{hint}", resp.status));
+        fail(key, vec![Arg::int("status", i64::from(resp.status))]);
         return Ok(None);
     }
     if let Some(expected) = resp
@@ -754,18 +862,24 @@ fn download(
         .and_then(|v| v.trim().parse::<usize>().ok())
     {
         if expected != resp.body.len() {
-            fail(format!(
-                "the response was interrupted ({} of {expected} bytes)",
-                resp.body.len()
-            ));
+            fail(
+                DOWNLOAD_INTERRUPTED,
+                vec![
+                    notes::count("received", resp.body.len()),
+                    notes::count("expected", expected),
+                ],
+            );
             return Ok(None);
         }
     }
     if resp.body.len() as u64 > crate::common::MAX_ENTRY_BYTES {
-        fail(format!(
-            "larger than {} MiB",
-            crate::common::MAX_ENTRY_BYTES / (1024 * 1024)
-        ));
+        fail(
+            DOWNLOAD_TOO_LARGE,
+            vec![Arg::int(
+                "limit",
+                i64::try_from(crate::common::MAX_ENTRY_BYTES / (1024 * 1024)).unwrap_or(i64::MAX),
+            )],
+        );
         return Ok(None);
     }
     Ok(Some(resp.body))
@@ -837,14 +951,12 @@ impl NotionApiImport {
             .and_then(|t| t.as_array())
             .and_then(|a| a.first())
             .and_then(|t| t.get("plain_text"))
-            .and_then(|t| t.as_str())
-            .unwrap_or("Database");
-        report.log.push(
-            TransferNote::info(format!(
-                "database `{db_title}`: formulas/rollups kept as values, views not translated (reported per row)"
-            ))
-            .about(source.name.clone()),
-        );
+            .and_then(|t| t.as_str());
+        let db_note = match db_title {
+            Some(title) => notes::info(DATABASE_FORMULAS, vec![Arg::text("title", title)]),
+            None => notes::info(DATABASE_FORMULAS_UNTITLED, Vec::new()),
+        };
+        report.log.push(db_note.about(source.name.clone()));
         let mut properties = PropertyReport::default();
         let mut cursor: Option<String> = None;
         loop {
@@ -898,10 +1010,19 @@ impl NotionApiImport {
                     for (k, prop) in props {
                         let typ = prop.get("type").and_then(|t| t.as_str()).unwrap_or("?");
                         if matches!(typ, "formula" | "rollup") {
+                            let key = if typ == "formula" {
+                                ROW_FORMULA_KEPT
+                            } else {
+                                ROW_ROLLUP_KEPT
+                            };
                             report.log.push(
-                                TransferNote::info(format!(
-                                    "row `{title}`: {typ} `{k}` kept as value (not translated)"
-                                ))
+                                notes::info(
+                                    key,
+                                    vec![
+                                        Arg::text("title", title.as_str()),
+                                        Arg::text("property", k.as_str()),
+                                    ],
+                                )
                                 .about(source.name.clone()),
                             );
                         }
@@ -915,7 +1036,7 @@ impl NotionApiImport {
                     }
                     report
                         .log
-                        .push(TransferNote::warning(e.to_string()).about(source.name.clone()));
+                        .push(notes::failed(&e).about(source.name.clone()));
                 }
             }
             cursor = v
@@ -926,15 +1047,14 @@ impl NotionApiImport {
                 break;
             }
         }
-        for info in properties.info(db_title) {
-            report
-                .log
-                .push(TransferNote::info(info).about(source.name.clone()));
+        let shown = db_title.unwrap_or("Database");
+        for info in properties.info(shown) {
+            let note = notes::note(NoteLevel::Info, info);
+            report.log.push(note.about(source.name.clone()));
         }
-        for warning in properties.warnings(db_title) {
-            report
-                .log
-                .push(TransferNote::warning(warning).about(source.name.clone()));
+        for warning in properties.warnings(shown) {
+            let note = notes::note(NoteLevel::Warning, warning);
+            report.log.push(note.about(source.name.clone()));
         }
         Ok(std::mem::replace(report, ImportReport::new(request.mode)))
     }
@@ -1029,13 +1149,9 @@ impl ImportProvider for AirtableApiImport {
         if wanted_tables.is_empty() {
             return Err(bad_args("airtable: no tables selected or listed"));
         }
-        report.log.push(
-            TransferNote::info(
-                "formulas/rollups kept as computed values; relations kept as [[name]] links"
-                    .to_string(),
-            )
-            .about(source.name.clone()),
-        );
+        report
+            .log
+            .push(notes::info(AIRTABLE_FORMULAS_KEPT, Vec::new()).about(source.name.clone()));
         for table in &wanted_tables {
             let mut offset: Option<String> = None;
             loop {
@@ -1057,8 +1173,11 @@ impl ImportProvider for AirtableApiImport {
                     Err(e) if is_cancelled(&e) => return Err(e),
                     Err(e) => {
                         report.log.push(
-                            TransferNote::warning(format!("table `{table}`: {e}"))
-                                .about(source.name.clone()),
+                            notes::warning(
+                                AIRTABLE_TABLE_FAILED,
+                                vec![Arg::text("table", table.as_str()), notes::reason(&e)],
+                            )
+                            .about(source.name.clone()),
                         );
                         break;
                     }
@@ -1143,7 +1262,7 @@ impl ImportProvider for AirtableApiImport {
                         }
                         report
                             .log
-                            .push(TransferNote::warning(e.to_string()).about(source.name.clone()));
+                            .push(notes::failed(&e).about(source.name.clone()));
                     }
                 }
                 offset = v.get("offset").and_then(|o| o.as_str()).map(str::to_string);
@@ -1157,283 +1276,4 @@ impl ImportProvider for AirtableApiImport {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use fub_abi::net::HttpResponse;
-    use fub_abi::traits::VaultRead;
-    use fub_sdk::testing::MemoryHost;
-
-    fn notion_request() -> ImportRequest {
-        let mut request = ImportRequest::apply();
-        request.options = serde_json::json!({ "token": "t", "page_id": "abc" });
-        request
-    }
-
-    fn answer(status: u16, body: &str) -> HttpResponse {
-        HttpResponse {
-            status,
-            headers: Vec::new(),
-            body: body.as_bytes().to_vec(),
-        }
-    }
-
-    // Only a 404 on the page tries the database; a 502 whose body happens to
-    // quote "HTTP 404" is a server failure, not a fallback (I73).
-    #[test]
-    fn only_the_404_status_falls_back_to_the_database() {
-        let source = ImportSource::from_bytes("notion://abc", Vec::new());
-        let mut host = MemoryHost::new().with_response(answer(502, "upstream said HTTP 404"));
-        let error = NotionApiImport::default()
-            .import(&source, &notion_request(), &mut host)
-            .unwrap_err();
-        assert!(error.to_string().contains("HTTP 502"), "{error}");
-        assert_eq!(host.network_requests().len(), 1, "no second call");
-
-        let mut host = MemoryHost::new()
-            .with_response(answer(404, "{}"))
-            .with_response(answer(500, "down"));
-        let error = NotionApiImport::default()
-            .import(&source, &notion_request(), &mut host)
-            .unwrap_err();
-        let requests = host.network_requests();
-        assert_eq!(requests.len(), 2, "{error}");
-        assert!(requests[1].url.ends_with("/v1/databases/abc"));
-    }
-
-    fn json_answer(body: serde_json::Value) -> HttpResponse {
-        answer(200, &body.to_string())
-    }
-
-    fn page(title: &str) -> serde_json::Value {
-        serde_json::json!({"object": "page", "id": "abc", "properties": {
-            "Name": {"type": "title", "title": [{"plain_text": title}]}
-        }})
-    }
-
-    fn children(results: serde_json::Value) -> serde_json::Value {
-        serde_json::json!({"object": "list", "results": results, "next_cursor": null, "has_more": false})
-    }
-
-    fn hosted_image(url: &str) -> serde_json::Value {
-        serde_json::json!({"type": "image", "id": url, "has_children": false,
-            "image": {"type": "file", "file": {"url": url}, "caption": []}})
-    }
-
-    fn bytes(status: u16, body: &[u8], length: Option<usize>) -> HttpResponse {
-        HttpResponse {
-            status,
-            headers: length
-                .map(|n| {
-                    vec![fub_abi::net::HttpHeader::new(
-                        "Content-Length",
-                        n.to_string(),
-                    )]
-                })
-                .unwrap_or_default(),
-            body: body.to_vec(),
-        }
-    }
-
-    const S3: &str = "https://prod-files-secure.s3.us-west-2.amazonaws.com/space/file";
-
-    // L3: il file ospitato da Notion si scarica negli allegati del vault col
-    // link relativo; un URL scaduto, una risposta interrotta e un guasto della
-    // rete lasciano l'URL e una riga nel rapporto.
-    #[test]
-    fn hosted_files_are_downloaded_and_failures_keep_the_url() {
-        let source = ImportSource::from_bytes("notion://abc", Vec::new());
-        let ok = format!("{S3}/uno.png?X-Amz-Signature=segreto");
-        let expired = format!("{S3}/due.png?X-Amz-Signature=vecchia");
-        let cut = format!("{S3}/tre.png");
-        let offline = format!("{S3}/quattro.png");
-        let mut host = MemoryHost::new()
-            .with_response(json_answer(page("Mare")))
-            .with_response(json_answer(children(serde_json::json!([
-                hosted_image(&ok),
-                hosted_image(&expired),
-                hosted_image(&cut),
-                hosted_image(&offline),
-            ]))))
-            .with_response(bytes(200, b"PNG1", Some(4)))
-            .with_response(bytes(403, b"<Error>Request has expired</Error>", None))
-            .with_response(bytes(200, b"PN", Some(4)))
-            .with_network_fault("connection reset");
-        let mut request = notion_request();
-        request.folder = "Importati".into();
-        let report = NotionApiImport::default()
-            .import(&source, &request, &mut host)
-            .unwrap();
-        let note = host
-            .read_document(&DocId::new("Importati/Mare.md"))
-            .unwrap();
-        assert!(note.contains("![](../attachments/uno.png)"), "{note}");
-        assert!(note.contains(&format!("![]({expired})")), "{note}");
-        assert!(note.contains(&format!("![]({cut})")), "{note}");
-        assert!(note.contains(&format!("![]({offline})")), "{note}");
-        assert_eq!(
-            host.read_document_bytes(&DocId::new("attachments/uno.png"))
-                .unwrap(),
-            b"PNG1"
-        );
-        for missing in ["due.png", "tre.png", "quattro.png"] {
-            assert!(host
-                .read_document_bytes(&DocId::new(format!("attachments/{missing}")))
-                .is_err());
-        }
-        let warnings: Vec<&str> = report.log.iter().map(|n| n.message.as_str()).collect();
-        assert!(
-            warnings
-                .iter()
-                .any(|w| w.contains("due.png") && w.contains("expired")),
-            "{warnings:?}"
-        );
-        assert!(
-            warnings
-                .iter()
-                .any(|w| w.contains("tre.png") && w.contains("interrupted")),
-            "{warnings:?}"
-        );
-        assert!(
-            warnings
-                .iter()
-                .any(|w| w.contains("quattro.png") && w.contains("connection reset")),
-            "{warnings:?}"
-        );
-        assert!(
-            !warnings.iter().any(|w| w.contains("Signature")),
-            "la firma dell'URL non entra nel rapporto: {warnings:?}"
-        );
-        let docs: Vec<&str> = report.documents.iter().map(|d| d.doc.as_str()).collect();
-        assert_eq!(docs, ["Importati/Mare.md", "attachments/uno.png"]);
-        let sent = host.network_requests();
-        assert_eq!(sent.len(), 6);
-        assert!(
-            sent[2..].iter().all(|r| r.headers.is_empty()),
-            "il token di Notion non va a chi ospita i file"
-        );
-    }
-
-    // L3: l'annullamento a metà di un download ferma l'import, e la nota non
-    // si scrive a metà.
-    #[test]
-    fn cancelling_during_a_download_stops_the_import() {
-        let source = ImportSource::from_bytes("notion://abc", Vec::new());
-        let mut host = MemoryHost::new()
-            .with_response(json_answer(page("Mare")))
-            .with_response(json_answer(children(serde_json::json!([
-                hosted_image(&format!("{S3}/uno.png")),
-                hosted_image(&format!("{S3}/due.png")),
-            ]))))
-            .with_response(bytes(200, b"PNG1", Some(4)))
-            .with_network_cancelled();
-        let error = NotionApiImport::default()
-            .import(&source, &notion_request(), &mut host)
-            .unwrap_err();
-        assert!(is_cancelled(&error), "{error}");
-        assert!(host.read_document(&DocId::new("Mare.md")).is_err());
-        assert_eq!(host.network_requests().len(), 4, "nessuna chiamata dopo");
-    }
-
-    // L5: un albero di tre livelli diventa la struttura delle cartelle (K7),
-    // ogni pagina col link alle sue sottopagine.
-    #[test]
-    fn a_three_level_tree_becomes_folders_with_wikilinks() {
-        let source = ImportSource::from_bytes("notion://abc", Vec::new());
-        let paragraph = |text: &str| {
-            serde_json::json!({"type": "paragraph", "id": text, "has_children": false,
-                "paragraph": {"rich_text": [{"type": "text", "text": {"content": text}, "plain_text": text}]}})
-        };
-        let child_page = |id: &str, title: &str| {
-            serde_json::json!({"type": "child_page", "id": id, "has_children": true,
-                "child_page": {"title": title}})
-        };
-        let mut host = MemoryHost::new()
-            .with_document("Roma.md", "un'altra Roma\n")
-            .with_response(json_answer(page("Viaggio")))
-            .with_response(json_answer(children(serde_json::json!([
-                paragraph("Il piano."),
-                child_page("t-1", "Tappe"),
-            ]))))
-            .with_response(json_answer(children(serde_json::json!([
-                child_page("r-1", "Roma"),
-                paragraph("Poi Napoli."),
-            ]))))
-            .with_response(json_answer(children(serde_json::json!([paragraph(
-                "Il Colosseo."
-            )]))));
-        let report = NotionApiImport::default()
-            .import(&source, &notion_request(), &mut host)
-            .unwrap();
-        let docs: Vec<&str> = report.documents.iter().map(|d| d.doc.as_str()).collect();
-        assert_eq!(
-            docs,
-            [
-                "Viaggio/_index.md",
-                "Viaggio/Tappe/_index.md",
-                "Viaggio/Tappe/Roma.md"
-            ]
-        );
-        let read = |path: &str| host.read_document(&DocId::new(path)).unwrap();
-        let root = read("Viaggio/_index.md");
-        assert!(root.ends_with("Il piano.\n\n[[Tappe]]\n"), "{root}");
-        let tappe = read("Viaggio/Tappe/_index.md");
-        assert!(
-            tappe.ends_with("[[Viaggio/Tappe/Roma|Roma]]\n\nPoi Napoli.\n"),
-            "nel vault c'è già un'altra Roma, il link dice quale: {tappe}"
-        );
-        assert!(read("Viaggio/Tappe/Roma.md").ends_with("Il Colosseo.\n"));
-        assert!(
-            !tappe.contains("Il Colosseo"),
-            "la sottopagina sta nella sua nota"
-        );
-    }
-
-    struct Saved;
-
-    impl ConnectorSecrets for Saved {
-        fn token(&self, connector: &str) -> Option<String> {
-            (connector == NOTION).then(|| "salvato".to_string())
-        }
-    }
-
-    // Il token salvato sulla macchina basta: la richiesta porta soltanto gli
-    // id, e il segreto arriva all'header senza passare per le opzioni.
-    #[test]
-    fn the_saved_token_reaches_the_header_and_its_absence_fails_closed() {
-        let source = ImportSource::from_bytes("notion://abc", Vec::new());
-        let mut request = ImportRequest::apply();
-        request.options = serde_json::json!({ "page_id": "abc" });
-        let mut host = MemoryHost::new().with_response(answer(500, "down"));
-        let mut saved = NotionApiImport {
-            secrets: std::sync::Arc::new(Saved),
-        };
-        saved.import(&source, &request, &mut host).unwrap_err();
-        let sent = host.network_requests();
-        assert_eq!(sent.len(), 1);
-        assert!(sent[0].headers.iter().any(|h| h.value == "Bearer salvato"));
-
-        let mut host = MemoryHost::new();
-        let error = NotionApiImport::default()
-            .import(&source, &request, &mut host)
-            .unwrap_err();
-        assert!(matches!(error, PluginError::BadArgs(_)), "{error}");
-        assert!(error.to_string().contains("save a token"), "{error}");
-        assert!(
-            host.network_requests().is_empty(),
-            "nessuna chiamata senza token"
-        );
-
-        let source = ImportSource::from_bytes("airtable://base", Vec::new());
-        let mut request = ImportRequest::apply();
-        request.options = serde_json::json!({ "base_id": "app1" });
-        let error = AirtableApiImport {
-            secrets: std::sync::Arc::new(Saved),
-        }
-        .import(&source, &request, &mut MemoryHost::new())
-        .unwrap_err();
-        assert!(
-            error.to_string().contains("airtable"),
-            "il token di Notion non vale per Airtable: {error}"
-        );
-    }
-}
+mod tests;

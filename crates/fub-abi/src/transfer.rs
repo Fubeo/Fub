@@ -95,6 +95,7 @@ use crate::error::PluginError;
 use crate::model::DocId;
 use crate::rules::folders;
 use crate::rules::path::{resolution_key, strip_ext};
+use crate::text::Message;
 use crate::traits::{HostApi, IndexQuery, IndexResult, ReadApi, TransferRead};
 
 /// Quanto chiede per volta chi legge una sorgente intera.
@@ -130,11 +131,29 @@ pub enum NoteLevel {
 /// **a cosa** si riferisce la riga nei termini della sorgente (il nome dentro
 /// lo zip, la riga del CSV, il documento esportato). Senza, un avviso è vero e
 /// inservibile.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// # Il testo che si legge
+///
+/// `message` è la frase già scritta, e resta: la legge chi non conosce
+/// `text`, compresi un plugin WASM e un rapporto salvato prima che `text`
+/// esistesse. `text`, quando c'è, è la stessa frase come chiave del catalogo
+/// di chi l'ha scritta con i suoi argomenti tipizzati (il nome del file, il
+/// numero di righe, il tetto), e chi mostra il rapporto la compone nella
+/// lingua di chi guarda; `message` è allora il suo ripiego, di solito la
+/// frase inglese.
+///
+/// `text` **non attraversa la WIT**: il record `transfer-note` è pubblicato
+/// in `0.2.0` e non cresce (ADR 0235). Un provider WASM consegna le sue note
+/// senza chiave, e l'host le legge con `text: None`. Il rapporto di un import
+/// o di un export viaggia verso la shell come JSON nell'esito del job, non
+/// come `Text` risolto dal kernel: per questo la chiave arriva intera.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TransferNote {
     pub level: NoteLevel,
     pub message: String,
     pub entry: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<Message>,
 }
 
 impl TransferNote {
@@ -143,6 +162,7 @@ impl TransferNote {
             level: NoteLevel::Info,
             message: message.into(),
             entry: None,
+            text: None,
         }
     }
 
@@ -151,12 +171,20 @@ impl TransferNote {
             level: NoteLevel::Warning,
             message: message.into(),
             entry: None,
+            text: None,
         }
     }
 
     /// A quale entrata della sorgente si riferisce questa riga.
     pub fn about(mut self, entry: impl Into<String>) -> Self {
         self.entry = Some(entry.into());
+        self
+    }
+
+    /// La chiave della frase, con i suoi argomenti. `message` resta il
+    /// ripiego per chi non la conosce.
+    pub fn said(mut self, text: Message) -> Self {
+        self.text = Some(text);
         self
     }
 }
@@ -531,7 +559,7 @@ pub struct ImportedDocument {
 /// Non porta un conteggio: `documents.len()` lo è già, e due verità sullo
 /// stesso numero divergono. Non porta un identificatore di lotto: il rollback è
 /// della decisione 0011, e un campo che nessuno consuma è peggio di un campo assente.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ImportReport {
     /// Con quale modalità è stato prodotto: un rapporto di preview e uno di
     /// applicazione si distinguono guardando il rapporto.
@@ -1028,7 +1056,7 @@ impl ArtifactSink for MemorySink {
 }
 
 /// L'esito di un export.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExportReport {
     pub artifacts: Vec<ExportArtifact>,
     /// Ciò che è andato storto senza far fallire l'export: un documento sparito

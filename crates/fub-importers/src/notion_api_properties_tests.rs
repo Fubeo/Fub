@@ -7,6 +7,12 @@ use fub_abi::transfer::{ImportProvider, ImportRequest, ImportSource, NoteLevel};
 use fub_sdk::testing::MemoryHost;
 use serde_json::json;
 
+/// Le frasi del rapporto nel loro ripiego inglese, quello che legge chi non
+/// conosce la chiave.
+fn english(said: Vec<Message>) -> Vec<String> {
+    said.iter().map(notes::english).collect()
+}
+
 fn lines(props: Value, dates: &mut PropertyReport) -> String {
     front_matter_lines(props.as_object().expect("properties"), dates)
 }
@@ -30,10 +36,10 @@ fn a_date_with_an_end_gives_two_properties() {
         "Periodo: 2026-11-02\nPeriodo fine: 2026-11-13\nScadenza: 2026-11-30T09:00+01:00\n"
     );
     assert_eq!(
-        dates.info("Sprint"),
+        english(dates.info("Sprint")),
         ["Notion database `Sprint`: property `Periodo` has date ranges: the start stays in `Periodo`, the end goes in `Periodo fine`"]
     );
-    assert!(dates.warnings("Sprint").is_empty());
+    assert!(english(dates.warnings("Sprint")).is_empty());
 }
 
 #[test]
@@ -54,7 +60,7 @@ fn the_zone_becomes_the_offset_and_a_taken_name_moves_the_end() {
         front,
         "Riunione: 2026-10-02T15:30+02:00\nRiunione fine 2: 2026-10-02T17:00+02:00\nRiunione fine: x\n"
     );
-    assert!(dates.info("D")[0].ends_with("the end goes in `Riunione fine 2`"));
+    assert!(english(dates.info("D"))[0].ends_with("the end goes in `Riunione fine 2`"));
 }
 
 #[test]
@@ -98,7 +104,7 @@ fn a_date_that_does_not_read_stays_text_and_is_counted() {
         "Quando: \"2026-10-02T15:30:00.000 (Marte/Base)\"\nQuando: 2026-10-03\n"
     );
     assert_eq!(
-        dates.warnings("D"),
+        english(dates.warnings("D")),
         ["Notion database `D`: property `Quando`: 1 of 2 dates stay text, they are not a date Fub reads (such as `2026-10-02T15:30:00.000 (Marte/Base)`)"]
     );
 }
@@ -132,7 +138,7 @@ fn status_numbers_and_checkboxes_are_values_the_base_reads() {
         "Fase: In corso\nTipo: Bug\nNessuna: \"\"\nOre: 3\nCosto: 2.5\nFatto: true\n\
          Totale: 12\nDoppio: 7\nCodice: TASK-42\nNota: \"prezzo #1\"\n"
     );
-    assert!(report.warnings("D").is_empty());
+    assert!(english(report.warnings("D")).is_empty());
 }
 
 #[test]
@@ -156,7 +162,7 @@ fn people_are_a_list_of_names_and_the_email_only_without_a_name() {
         "Persone:\n  - Anna Rossi\n  - bruno@example.com\n  - Robot\nNessuno: []\n\
          Autore: Carla\nUltimo: d@example.com\n"
     );
-    assert!(report.warnings("D").is_empty());
+    assert!(english(report.warnings("D")).is_empty());
 }
 
 #[test]
@@ -207,7 +213,7 @@ fn a_rollup_list_gives_its_values_with_dates_and_titles() {
          Compiti:\n  - Scrivere\n  - Leggere\nChi:\n  - Anna\n  - Bruno\n  - 4\n"
     );
     assert_eq!(
-        report.warnings("D"),
+        english(report.warnings("D")),
         ["Notion database `D`: property `Scadenze`: 1 of 3 dates stay text, they are not a date Fub reads (such as `domani`)"]
     );
 }
@@ -233,7 +239,7 @@ fn an_unknown_shape_stays_json_and_is_counted_without_its_value() {
          Muti: \"[{\\\"object\\\":\\\"user\\\",\\\"id\\\":\\\"u-9\\\"}]\"\nBottone: \"{}\"\n"
     );
     assert_eq!(
-        report.warnings("D"),
+        english(report.warnings("D")),
         [
             "Notion database `D`: property `Bottone`: Fub has no form for `button`, 2 value(s) stay as Notion's JSON text",
             "Notion database `D`: property `Muti`: Fub has no form for `people`, 1 value(s) stay as Notion's JSON text",
@@ -321,9 +327,21 @@ fn a_database_from_the_api_keeps_the_end_of_its_dates() {
         "{:?}",
         report.log
     );
-    // L'email delle persone sta nel file, mai nel rapporto.
+    // L'email delle persone sta nel file, mai nel rapporto: né nella frase
+    // inglese, né negli argomenti della chiave.
     assert!(
         report.log.iter().all(|n| !n.message.contains("anna@")),
+        "{:?}",
+        report.log
+    );
+    let said = serde_json::to_string(&report.log).expect("the report serializes");
+    assert!(!said.contains("anna@"), "{said}");
+    assert!(
+        report
+            .log
+            .iter()
+            .any(|n| n.text.as_ref().map(|t| t.key.as_str())
+                == Some("transfer.notion.property_unknown_shape")),
         "{:?}",
         report.log
     );

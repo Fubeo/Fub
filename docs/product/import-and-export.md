@@ -33,6 +33,16 @@ Ogni tappa è un lavoro del centro attività, col nome della sorgente:
 l'importer rifiuta la sorgente, il motivo esce con la frase del suo catalogo,
 nella lingua dell'interfaccia, come per un exporter.
 
+Anche gli avvisi del piano e dell'esito si leggono nella lingua
+dell'interfaccia. Ogni riga del rapporto porta la frase come chiave con i suoi
+argomenti (il nome del file, quante righe, il tetto) e la stessa frase in
+inglese come ripiego (`TransferNote::text` e `message`). Le frasi degli
+importer di serie stanno in `crates/fub-importers/src/notes.rs` (più quelle
+dei singoli importer, nei loro moduli) e in `crates/fub-format-markdown`;
+la finestra le compone con la copia generata
+`apps/client/src/ui/transfer-notes.generated.json`. Una riga senza chiave, o
+con una chiave che quella copia non conosce, mostra il ripiego.
+
 ### Archivi grandi
 
 Un import prende al più 64 MiB e 10 000 voci per volta. Un archivio ZIP più
