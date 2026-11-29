@@ -622,6 +622,78 @@
   background-color: color-mix(in oklab, var(--doc-comment, var(--doc-link)) 16%, transparent);
   border-bottom: 2px solid var(--doc-comment, var(--doc-link));
 }
+/* Il testo del commento acceso (il fumetto toccato, o il cursore nel testo):
+   lo stesso colore, più pieno. */
+.rich-comment-on {
+  background-color: color-mix(in oklab, var(--doc-comment, var(--doc-link)) 36%, transparent);
+}
+/* I commenti a margine (`editors/rich/margin.ts`): un fumetto dell'interfaccia
+   accanto alla carta, col filo del colore dei commenti a sinistra, lo stesso
+   del testo che commenta. Acceso, il filo diventa un bordo intero. */
+.rich-margin-note {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--doc-comment, var(--doc-link));
+  border-radius: var(--radius-md);
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+  font: var(--weight-regular) var(--text-sm) / 1.4 var(--font-ui);
+  cursor: default;
+}
+/* Un commento risolto resta, più tenue, come in Word. */
+.rich-margin-note[data-done] {
+  color: var(--muted);
+}
+.rich-margin-note[data-active] {
+  border-color: var(--doc-comment, var(--doc-link));
+  box-shadow: var(--shadow-2);
+}
+.rich-margin-note:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.rich-margin[data-mode="sign"] .rich-margin-note {
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.rich-margin-head strong {
+  font-weight: var(--weight-bold);
+}
+.rich-margin-head time,
+.rich-margin-done,
+.rich-margin-lost {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.rich-margin-reply {
+  border-top: 1px solid var(--border);
+}
+.rich-margin-lost {
+  font-style: italic;
+}
+/* Nello stretto, il segno sul margine destro della carta: un tondo col
+   numero dei messaggi, nel colore dei commenti. */
+.rich-margin-sign {
+  border: 1px solid var(--doc-comment, var(--doc-link));
+  border-radius: var(--radius-pill);
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+  font: var(--weight-bold) var(--text-xs) / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rich-margin-sign:hover {
+  background: var(--bg-hover);
+}
+.rich-margin-sign[data-active],
+.rich-margin-sign[aria-expanded="true"] {
+  background: color-mix(in oklab, var(--doc-comment, var(--doc-link)) 24%, var(--bg-elev));
+}
+.rich-margin-sign:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
 /* L'ondulata: rossa per l'ortografia, ambra per la grammatica, come nelle
    note. Il blu sulla carta dice già collegamento. */
 .rich-proof-spelling {

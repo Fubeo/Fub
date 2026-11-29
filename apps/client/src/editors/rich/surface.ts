@@ -239,6 +239,7 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
   const locked = () => readOnly || mode === RICH_READING_MODE;
   let closed = false;
   let stopEngine: (() => void) | null = null;
+  let stopMargin: () => void = () => {};
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
@@ -285,7 +286,7 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
 
   const load = callbacks.loadEngine ?? (() => import("./engine"));
   load().then(
-    ({ RichEngine, mountRichRibbon, mountRichSide, richStanding, richStatus }) => {
+    ({ RichEngine, followCommentMargin, mountRichRibbon, mountRichSide, richStanding, richStatus }) => {
       if (closed) return;
       page.removeAttribute("aria-busy");
       engine = new RichEngine(page, {
@@ -334,6 +335,12 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
       opener.append(document.createElement("span"));
       opener.addEventListener("click", () => opened.show("comments"));
       if (!compact) root.append(opener);
+      // I commenti a margine della pagina, se l'impostazione li vuole; in una
+      // scheda la pagina non ha posto, e restano nel pannello.
+      if (!compact) {
+        const live = engine;
+        stopMargin = followCommentMargin((on) => live.setCommentMargin(on));
+      }
       engine.followView([parent, root], ribbonHost);
       stopEngine = engine.subscribe(() => {
         showNotice();
@@ -747,6 +754,7 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
       fitting?.disconnect();
       root.removeEventListener("keydown", leaveReading);
       stopLanguage();
+      stopMargin();
       stopEngine?.();
       ribbon?.destroy();
       ribbon = null;
