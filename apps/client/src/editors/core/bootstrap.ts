@@ -1079,7 +1079,7 @@ function mountGrid(
     engine.setPaper(adaptedPaper(context.parent));
     // I comandi del catalogo nella tavolozza arrivano allo stesso modo.
     let palette: GridPalette | null = null;
-    if (compact) compactKit.guardCompactKeys(context.parent, () => engine.editMode(), compactLife);
+    if (compact) compactKit.guardCompactKeys(context.parent, engine, compactLife);
     // La cella attiva: dati per chi ospita la scheda, e il modo di portare il
     // foglio aperto su una cella (T53: il clic su un valore nel testo).
     activeCell = compactKit.activeCellSource(engine, context.parent, compactLife);
