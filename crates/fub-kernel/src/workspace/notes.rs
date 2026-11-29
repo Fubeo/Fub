@@ -6,7 +6,9 @@ impl Workspace {
     /// Crea una nota vuota e restituisce il suo [`DocId`].
     ///
     /// Senza `name` nasce `Senza titolo` nella cartella configurata da
-    /// `files.new-note-folder` — o nella radice se il valore è vuoto — e se il
+    /// `files.new-note-folder` — o nella radice se il valore è vuoto, e anche
+    /// col `./` di serie, perché qui non c'è una nota aperta da seguire (la
+    /// shell passa la cartella della nota aperta) — e se il
     /// nome è già preso usa `Senza titolo 1`, `2`, … (D3). Con `name` è il
     /// flusso "crea nota da link non risolto": un nome semplice usa la stessa
     /// cartella configurata, mentre un path esplicito resta nel path indicato.

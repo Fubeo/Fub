@@ -396,8 +396,11 @@ pub const ATTACHMENT_FOLDER: &str = fub_kernel::settings::ATTACHMENT_FOLDER;
 pub const DEFAULT_ATTACHMENT_FOLDER: &str = "attachments";
 /// Cartella predefinita delle note create senza un path esplicito.
 pub const NEW_NOTE_FOLDER: &str = fub_kernel::settings::NEW_NOTE_FOLDER;
-/// Il valore vuoto conserva il comportamento interoperabile della radice.
-pub const DEFAULT_NEW_NOTE_FOLDER: &str = "";
+/// Di serie la nota nasce accanto a quella aperta (`./`), come «Nuova nota
+/// qui» nel menu della sua cartella; senza una nota aperta `./` è la radice.
+/// Il valore vuoto (la radice sempre) o una cartella fissa restano scelte
+/// dell'impostazione, e chi le ha scritte le tiene (UX-1803).
+pub const DEFAULT_NEW_NOTE_FOLDER: &str = "./";
 /// L'estensione con cui nasce una nota a cui l'utente non ne ha data una.
 pub const NEW_NOTE_EXTENSION: &str = fub_kernel::settings::NEW_NOTE_EXTENSION;
 /// Markdown, il primo formato del core.

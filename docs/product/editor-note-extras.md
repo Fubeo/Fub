@@ -124,6 +124,19 @@ col giorno per esteso come testo:
 Consegna [[Daily/2026-11-04|4 novembre 2026]].
 ```
 
+La cartella delle giornaliere è `daily.folder` di `fub.template`, un valore
+del vault. Di serie è vuoto, e vuoto vuol dire «decide Fub»: la cartella del
+diario che il vault ha già (`Daily`, poi `Giornaliere`, se contiene almeno una
+nota a qualunque profondità), altrimenti il nome nella lingua
+dell'interfaccia, `Giornaliere` in italiano e `Daily` nelle altre lingue. Così
+un vault nuovo in italiano scrive `[[Giornaliere/2026-11-04|…]]`, mentre chi ha
+già le giornaliere in `Daily` le tiene lì, senza una seconda cartella né link
+rotti, anche cambiando lingua. Un nome scritto vince sempre. La regola è
+`fub_abi::rules::folders::daily`; la usano `note.daily` e il calendario, l'import
+da Notion per i link alle giornaliere e, con la gemella `dailyFolderOf`, le date
+di `@` nella shell. Prima il valore di serie era `Daily`, scritto: un vault che
+ha già quella cartella non cambia.
+
 In un compito c'è anche la scadenza `📅 2026-11-04`. «Persona»
 (`markdown.mention`) e «Data» (`markdown.date`) scrivono la `@` dal «/» e
 dalla barra; «Nuova sottopagina» (`note.subpage`) sta nel «/» fra i comandi
