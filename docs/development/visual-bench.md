@@ -72,6 +72,15 @@ giornale della sessione, le finestre la mostrano, e il salvataggio la innesta
 nei byte, così la cartella riaperta tiene il valore. Non ricalcola le formule.
 Le altre scene della cartella rispondono ancora coi commit registrati.
 
+Le Statistiche nella barra di stato contano la nota davanti, come il provider
+vero (`bench/fake-stats.ts`): «Parole: N · Caratteri: M» dal sorgente della
+nota pubblicata col contesto, la selezione o il tempo di lettura in Lettura,
+«non è testo» davanti a un PDF, niente senza nota. Una nota nuova dice le sue
+parole, non quelle di una nota fissa: un numero uguale su ogni nota, nelle foto,
+è un difetto, non la scenografia. Il finto conta le parole come sequenze di
+non-spazi, e una lavagna o una Base, che il vero conta sulla proiezione del
+modello, le lascia senza conteggio.
+
 Lo strato d'avvio ha quattro scene: `avvio-attesa` (il marchio e la riga del
 vault che si apre), `avvio-lento` («Ci vuole più del solito.», a 10 s),
 `avvio-guasto` (il motivo, col fuoco su Riprova) e `avvio-telefono` (l'attesa

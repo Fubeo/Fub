@@ -51,9 +51,12 @@ import type {
   QueryExpr,
   Span,
   UiNode,
+  ViewContext,
   ViewUpdate,
 } from "../src/host/contract";
+import { catalogLanguage, resolvedLanguage } from "../src/i18n/strings";
 import { inShellLanguage } from "./fake-english";
+import { statsKind, statsTree } from "./fake-stats";
 import { documentEmbedHtml, frontmatterProperties, LIVE_DOC } from "./live-fixture";
 import { PHOTO_CRAFT, photoResources } from "./photo-fixture";
 import {
@@ -327,6 +330,11 @@ function headingsOf(doc: string): Heading[] {
 /// la Struttura del finto lo legge come il provider vero legge
 /// `active_context` (`fub-features/src/outline.rs`).
 let frontDoc: string | null = null;
+/// L'ultimo contesto pubblicato, intero: le Statistiche ne seguono tutto
+/// (`follows: ContextMask::all()` del provider). Con loro il testo che hanno
+/// contato l'ultima volta, per dirsi vecchie quando è cambiato.
+let frontContext: ViewContext | null = null;
+let statsCounted: string | false | null = null;
 
 /// Chi punta a una nota, nella scenografia: le righe di «In entrata» sotto la
 /// Struttura. Il provider le legge dai backlink dell'indice; il finto non li
@@ -508,15 +516,6 @@ const TREES: Record<string, UiNode> = {
           ] },
         ],
       },
-    ],
-  },
-  stats: {
-    node: "stack",
-    dir: "row",
-    gap: 12,
-    children: [
-      { node: "text", content: "412 parole" },
-      { node: "text", content: "2 min di lettura" },
     ],
   },
   tags: {
@@ -1224,6 +1223,23 @@ function withCells<P extends CellPorts>(ports: P): P {
   };
 }
 
+/// Il sorgente della nota davanti, come lo legge il provider
+/// (`read_document`): `null` senza nota, per un file che non si conta sul
+/// sorgente; `false` per uno che non si legge.
+async function frontSource(context: ViewContext | null): Promise<string | false | null> {
+  const doc = context?.doc ?? null;
+  if (doc === null || statsKind(doc) !== "prose") return null;
+  return (await behind.readDocument(doc).catch(() => null))?.text ?? false;
+}
+
+/// Le Statistiche della nota davanti (`fake-stats.ts`).
+async function statsView(): Promise<UiNode> {
+  const context = frontContext;
+  const source = await frontSource(context);
+  statsCounted = source;
+  return statsTree(context, source, catalogLanguage(resolvedLanguage()) === "en" ? "en" : "it");
+}
+
 export const api: typeof host.module.api = {
   ...behind,
   // Il documento davanti è quello che la Struttura legge: quando cambia, la
@@ -1231,9 +1247,16 @@ export const api: typeof host.module.api = {
   setActiveContext: async (context) => {
     const stale = await behind.setActiveContext(context);
     const doc = context?.doc ?? null;
-    if (doc === frontDoc) return stale;
+    const before = frontContext;
+    frontContext = context;
+    // Come il kernel: le Statistiche sono vecchie quando cambia qualcosa che
+    // seguono, o il testo che avevano contato (dopo un salvataggio la shell
+    // pubblica di nuovo lo stesso contesto).
+    const statsStale = JSON.stringify(before) !== JSON.stringify(context) || (await frontSource(context)) !== statsCounted;
+    const marked = statsStale && !stale.includes("stats") ? [...stale, "stats"] : stale;
+    if (doc === frontDoc) return marked;
     frontDoc = doc;
-    return stale.includes("outline") ? stale : [...stale, "outline"];
+    return marked.includes("outline") ? marked : [...marked, "outline"];
   },
   ...(SHEET_PARTS === null ? {} : withCells({
     openGridBytes: async (...args: Parameters<typeof behind.openGridBytes>) => {
@@ -1420,6 +1443,7 @@ export const api: typeof host.module.api = {
   listCommands: async (vault) => inShellLanguage(await behind.listCommands(vault)),
   renderView: (view, instance, params) => {
     if (view === "desk" && DESK) return Promise.resolve(DESK.tree(instance ?? "main"));
+    if (view === "stats") return statsView();
     const tree = (view === "trash" ? liveTrash() : undefined) ?? treeOf(view);
     return tree ? Promise.resolve(tree) : behind.renderView(view, instance, params);
   },
