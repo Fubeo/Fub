@@ -1124,10 +1124,10 @@ fn derive(
         .map(str::to_lowercase);
     let mut result = Vec::new();
     for input in rows {
-        // Una Base elenca note, mai le definizioni delle Basi: il suo file
-        // `.base` (e quello delle altre) non è una riga, qualunque filtro
-        // abbia (IMP-1804).
-        if is_base_definition(&input.doc) {
+        // Una Base elenca note, mai sé stessa: né un file `.base`, il suo o
+        // di un'altra (IMP-1804), né la nota che la ospita (UX-312), che
+        // la Base aperta a tutta pagina elenca ancora come le altre.
+        if is_base_definition(&input.doc) || container == Some(input.doc.as_str()) {
             continue;
         }
         let time = row_time(plan, &input.props);
