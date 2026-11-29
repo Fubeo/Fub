@@ -209,12 +209,12 @@ supplementare, altri). Root non scavalca il controllo: per lui un file è in
 sola lettura quando nessuna classe ha il bit di scrittura. Un file nuovo e un
 file scrivibile si scrivono come prima.
 
-Il kernel porta questo rifiuto al contratto come
-`PluginError::PermissionDenied`, non come `Io`; lo riconosce dal tipo che lo
-storage mette dentro l'errore, quindi gli altri permessi negati del sistema
-(una cartella che non si elenca o non si scrive) restano `Io`. La shell lo dice una volta per
-documento («è in sola lettura: Fub non lo sovrascrive»), tiene la bozza
-sporca e lascia che il salvataggio automatico riprovi in silenzio finché il
+Una cartella che rifiuta il temporaneo dà lo stesso `PermissionDenied`, col
+messaggio che la nomina. Il kernel porta i due rifiuti al contratto come
+`PluginError::PermissionDenied`, non come `Io`, riconoscendo il tipo dentro
+l'errore (`ReadOnlyFile`, `ReadOnlyFolder`); gli altri permessi negati restano
+`Io`. La shell lo dice una volta (a schermo nel foglio, con «Dettagli»; fuori
+schermo con un toast), tiene la bozza sporca e riprova in silenzio finché il
 file non torna scrivibile o l'utente preme «Riprova».
 
 ## Snapshot globale

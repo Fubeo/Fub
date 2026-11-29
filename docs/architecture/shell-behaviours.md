@@ -357,7 +357,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   visibile.
 - **Avvisi dentro il foglio.** Sotto il banner del conflitto (`drawNotices` in
   `panels/document.ts`) il foglio tiene una riga per avviso: errore di
-  salvataggio con «Riprova» (`shell.doc.save`), sola lettura mentre una
+  salvataggio con «Riprova» (`shell.doc.save`) e «Dettagli», una frase che
+  dice che cosa fare secondo la specie (permesso negato o guasto del disco),
+  mentre il messaggio tecnico sta nella finestra dei dettagli e nel registro
+  (`panels/document-save-notice.ts`); con la nota a schermo nessun toast la
+  ripete, fuori schermo il toast è l'unico avviso; sola lettura mentre una
   cancellazione aspetta la risposta, bozza ritrovata, nota cambiata o
   riscritta su disco con buffer sporco, nota ricaricata, e la modalità
   limitata dei componenti, che è del vault. Quelli derivati dalla sessione

@@ -98,6 +98,34 @@ export function actions(okLabel: string, onCancel: () => void): HTMLElement {
   return row;
 }
 
+/// I dettagli tecnici di un guasto (UX-039): il motivo detto in parole, e
+/// sotto il messaggio intero di chi l'ha prodotto, selezionabile per chi lo
+/// deve copiare in una segnalazione. Una sola azione, Chiudi.
+export function showDetails(title: string, reason: string, detail: string): void {
+  const frame = openFrame(title, () => {});
+  const form = document.createElement("form");
+  form.className = "palette-form";
+  const said = document.createElement("p");
+  said.textContent = t("dialog.details_reason", { reason });
+  const raw = document.createElement("pre");
+  raw.className = "palette-detail";
+  raw.textContent = detail;
+  const row = document.createElement("div");
+  row.className = "palette-actions";
+  const close = document.createElement("button");
+  close.type = "submit";
+  close.className = "primary";
+  close.textContent = t("app.close");
+  placeActions(row, [close]);
+  form.append(said, raw, row);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    frame.close();
+  });
+  frame.box.append(form);
+  close.focus();
+}
+
 export interface PromptOptions {
   readonly title: string;
   readonly label: string;

@@ -19,12 +19,13 @@ import {
   type ExternalChangeResult,
 } from "./document-session";
 import { keepsDiscardedText, VERSION_KEEP } from "./conflict-keep";
-import { openIn, activeDoc, layout, pane as paneState, panesWithDoc, setTabOverride, type Tab } from "./layout";
+import { openIn, activeDoc, closeTab, layout, pane as paneState, panesWithDoc, restoreClosedDoc, setTabOverride, type Tab } from "./layout";
 import { lendHeld, lentTo } from "./lend";
 import { confirm } from "../platform/confirm";
 import { notify, type NoticeHandle } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
-import { errorText, isErrorKind } from "../host/errors";
+import { errorText } from "../host/errors";
+import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure } from "./saving";
 import { resolvedLanguage, t } from "../i18n/strings";
 import { panes, view } from "./document-controller-state";
 import { cardEditors } from "./document-controller-ports";
@@ -124,9 +125,19 @@ export async function releaseTab(paneId: string, tab: Tab | null): Promise<void>
 export async function dismissIfUnwatched(doc: string, paneId: string = layout.focus): Promise<void> {
   // Anche una scheda della lavagna che ci scrive dentro la tiene aperta.
   if (panesWithDoc(doc).length > 0 || cardEditors.holds(doc)) return;
-  const outcome = await documentSessions.release(doc);
-  if (outcome.kind === "unsaved") await keepOrDiscardUnsaved(doc, paneId);
+  closingDocs.add(doc);
+  try {
+    const outcome = await documentSessions.release(doc);
+    if (outcome.kind === "unsaved") await keepOrDiscardUnsaved(doc, paneId, { fromTab: true });
+  } finally {
+    closingDocs.delete(doc);
+  }
 }
+
+/// Le note che si stanno chiudendo: il salvataggio della chiusura che fallisce
+/// lo dice la finestra «Modifiche non salvate», non un toast (UX-039). Per un
+/// attimo la nota non ha linguetta, e `docOnScreen` la crederebbe lontana.
+const closingDocs = new Set<string>();
 
 /// Perché una domanda «Modifiche non salvate» si ritira prima della risposta.
 ///
@@ -154,18 +165,39 @@ export function withdrawUnsavedQuestion(doc: string, why: UnsavedWithdrawal): vo
   question.abort(why);
 }
 
-/// La linguetta è già chiusa, ma il buffer non si è potuto salvare: la sessione
-/// è ancora viva, ed è l'unica copia del lavoro. Si chiede, e senza una
-/// risposta esplicita la nota torna aperta dov'era.
+/// Il buffer non si è potuto salvare: la sessione è ancora viva, ed è l'unica
+/// copia del lavoro. Si chiede, e senza una risposta esplicita la nota resta
+/// aperta dov'era.
+///
+/// Con `fromTab` la domanda nasce dalla chiusura di una linguetta (o di un
+/// riquadro). La linguetta torna al suo posto prima della domanda, attiva e
+/// segnata come non salvata (UX-040): mentre la finestra chiede, la persona
+/// vede di quale nota si parla, e «Tienila aperta» lascia tutto com'era. Solo
+/// «Scarta» la chiude. Senza `fromTab` (una scheda della lavagna, una
+/// trasclusione) non c'era una linguetta, e la nota si apre solo se la si
+/// tiene.
 ///
 /// Se mentre si chiede il file cambia da fuori, la domanda è vecchia: scartare
 /// vorrebbe dire scegliere fra due testi che la persona non ha visto. La
 /// finestra si chiude come «Tienila aperta» e la scelta resta sua
 /// (`UnsavedWithdrawal`).
-export async function keepOrDiscardUnsaved(doc: string, paneId: string): Promise<void> {
+export async function keepOrDiscardUnsaved(doc: string, paneId: string, options: { fromTab?: boolean } = {}): Promise<void> {
   withdrawUnsavedQuestion(doc, { kind: "replaced" });
   const question = new AbortController();
   unsavedQuestions.set(doc, question);
+  // La linguetta torna prima della domanda: la sua, al suo posto, se la si
+  // ritrova fra le chiuse; sennò (un riquadro chiuso tutto insieme) una nuova
+  // nel riquadro di prima, o in quello col fuoco.
+  let shownIn: string | null = null;
+  if (options.fromTab && panesWithDoc(doc).length === 0 && !cardEditors.holds(doc)) {
+    shownIn = restoreClosedDoc(doc);
+    if (shownIn === null) {
+      shownIn = paneState(paneId) ? paneId : layout.focus;
+      openIn(shownIn, doc);
+    }
+    await synchronize();
+    view.drawSave();
+  }
   let discard: boolean;
   try {
     discard = await confirm(t("document.close_unsaved", { doc: pageName(doc) }), {
@@ -180,16 +212,32 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string): Promise
   const why = question.signal.aborted ? (question.signal.reason as UnsavedWithdrawal) : null;
   if (why?.kind === "replaced" || why?.kind === "removed") return;
   const target = why?.kind === "reopen" ? why.doc : doc;
-  // Nel frattempo qualcuno può averla riaperta: allora ha già un riquadro, o
-  // una scheda della lavagna ci scrive, e scartarla le toglierebbe il testo.
-  if (panesWithDoc(target).length > 0 || cardEditors.holds(target)) return;
   if (discard && why === null) {
+    // «Scarta» chiude la linguetta tornata per la domanda, poi il buffer se ne
+    // va, ma solo se nessun altro la guarda: se intanto la nota si è aperta
+    // in un altro riquadro, o una scheda della lavagna ci scrive, scartarla
+    // le toglierebbe il testo.
+    const index = shownIn === null ? -1 : (paneState(shownIn)?.tabs.findIndex((tab) => tab.k === "doc" && tab.doc === doc) ?? -1);
+    if (shownIn !== null && index >= 0) {
+      closeTab(shownIn, index);
+      await synchronize();
+      view.drawSave();
+    }
+    if (panesWithDoc(doc).length > 0 || cardEditors.holds(doc)) return;
     documentSessions.discardUnsaved(doc);
     return;
   }
-  openIn(paneState(paneId) ? paneId : layout.focus, target);
-  await synchronize();
-  view.drawSave();
+  // «Tienila aperta», o una domanda ritirata da un cambio da fuori: la nota
+  // resta, o torna se non la mostra nessuno.
+  if (panesWithDoc(target).length === 0 && !cardEditors.holds(target)) {
+    openIn(paneState(paneId) ? paneId : layout.focus, target);
+    await synchronize();
+    view.drawSave();
+  } else if (shownIn === null) {
+    // Qualcuno l'ha riaperta intanto, senza che la domanda la rimettesse:
+    // ha già il suo riquadro, e il resto è suo.
+    return;
+  }
   // Il conflitto si vede al primo salvataggio: lo si tenta subito, invece di
   // aspettare la battuta dopo. Se il disco è ancora guasto il testo resta nel
   // buffer, come prima; e un salvataggio che rifiuta non toglie la barra né
@@ -200,8 +248,15 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string): Promise
     } catch (error) {
       // Il salvataggio non è nemmeno partito: la persona lo deve sapere, con
       // l'avviso di sempre e il suo «Riprova».
+      // A schermo, con la riga del foglio già lì, lo dice lei (UX-039): il
+      // motivo nuovo va sotto i suoi «Dettagli». Sennò il toast.
       console.error(error);
-      const reason = errorText(error);
+      const reason = rememberSaveFailure(target, error).reason;
+      if (docOnScreen(target) && documentSessions.saveState(target) === "fallito") {
+        drawPaneConflict(target);
+        view.drawSave();
+        return;
+      }
       showStateNotice(target, "save", (name) => t("document.save_failed", { doc: pageName(name), reason }), (message) => notify(message, "guasto", {
         label: t("app.retry"),
         run: saveNow,
@@ -283,6 +338,7 @@ export function withdrawStateNotices(doc: string, slot?: keyof StateNotices): vo
 /// da fuori di una nota che adesso si vede lo dicono il foglio e la barra.
 export function moveStateNotices(from: string, to: string): void {
   if (deniedSaves.delete(from)) deniedSaves.add(to);
+  moveSaveFailure(from, to);
   const own = stateNotices.get(from);
   if (!own) return;
   stateNotices.delete(from);
@@ -337,8 +393,12 @@ function settleStateNotices(doc: string): void {
   const state = documentSessions.saveState(doc);
   if (state === null || state === "salvato") {
     withdrawStateNotices(doc);
+    forgetSaveFailure(doc);
     return;
   }
+  // Fallito e adesso a schermo: la riga del foglio dice il guasto, e il
+  // toast di quando la nota non si vedeva lo ripeterebbe (UX-039).
+  if (state === "fallito" && docOnScreen(doc)) withdrawStateNotices(doc, "save");
   if (state === "conflitto") {
     for (const kind of ["changed_on_disk", "overwritten"] as const) dismissSheetNotice(doc, kind);
     withdrawStateNotices(doc, "save");
@@ -397,32 +457,45 @@ export function handleSessionEvent(event: DocumentSessionEvent): void | Promise<
       if (!docOnScreen(doc) && stateNotices.get(doc)?.outside?.fact !== "conflict") {
         showStateNotice(doc, "outside", (name) => t("document.save_conflict", { doc: pageName(name) }), (message) => notify(message, "guasto"), "conflict");
       }
-    } else if (isErrorKind(event.error, "permission_denied")) {
-      // Il file è in sola lettura (PA T59), o l'host lo tiene tale per un
-      // suo motivo: la bozza resta sporca e nessun byte è perso, ma non è un
-      // guasto del disco.
+    } else {
+      // Un avviso solo (UX-039). La nota a schermo ha già la riga del foglio,
+      // che resta finché il guasto non è riparato e porta «Riprova» e
+      // «Dettagli»: un toast in più ripeteva la stessa cosa, e con la prosa
+      // del sistema. Fuori schermo il toast è l'unico che la dice. Il
+      // messaggio tecnico intero va nel registro, per chi deve capire.
       const doc = event.id;
-      if (!deniedSaves.has(doc)) {
+      const failure = rememberSaveFailure(doc, event.error);
+      console.warn(`salvataggio di ${doc} fallito:`, event.error);
+      // Una nota in chiusura, o su cui si chiede, ha già la finestra che lo dice.
+      const onScreen = docOnScreen(doc) || closingDocs.has(doc) || unsavedQuestions.has(doc);
+      if (failure.denied) {
+        // Il file o la sua cartella non si scrivono (PA T59, UX-039): la bozza
+        // resta sporca e nessun byte è perso, ma non è un guasto del disco, e
+        // non si ripete a ogni pausa del salvataggio automatico.
+        // `deniedSaves` è il fatto che l'esportazione legge: si segna sempre.
+        // L'avviso a galla, se c'è già, non si rifà.
         deniedSaves.add(doc);
-        showStateNotice(doc, "save", (name) => t("document.save_read_only", { doc: pageName(name) }), (message, ref) => notify(message, "guasto", {
+        if (!onScreen && !stateNotices.get(doc)?.save) {
+          showStateNotice(doc, "save", (name) => t("document.save_read_only", { doc: pageName(name) }), (message, ref) => notify(message, "guasto", {
+            label: t("app.retry"),
+            run: () => {
+              deniedSaves.delete(ref.doc);
+              withdrawStateNotices(ref.doc, "save");
+              return saveNow();
+            },
+          }));
+        }
+      } else if (!onScreen) {
+        // La bozza resta sporca e il salvataggio automatico ci riprova alla
+        // prossima battuta; «Riprova» serve a chi non vuole scrivere per
+        // salvare. Un avviso per nota: il tentativo dopo che fallisce ancora
+        // prende il posto del precedente, col motivo di adesso.
+        const reason = failure.reason;
+        showStateNotice(doc, "save", (name) => t("document.save_failed", { doc: pageName(name), reason }), (message) => notify(message, "guasto", {
           label: t("app.retry"),
-          run: () => {
-            deniedSaves.delete(ref.doc);
-            return saveNow();
-          },
+          run: saveNow,
         }));
       }
-    } else {
-      // La bozza resta sporca e il salvataggio automatico ci riprova alla
-      // prossima battuta; «Riprova» serve a chi non vuole scrivere per salvare.
-      // Un avviso per nota: il tentativo dopo che fallisce ancora prende il
-      // posto del precedente, col motivo di adesso.
-      const doc = event.id;
-      const reason = errorText(event.error);
-      showStateNotice(doc, "save", (name) => t("document.save_failed", { doc: pageName(name), reason }), (message) => notify(message, "guasto", {
-        label: t("app.retry"),
-        run: saveNow,
-      }));
     }
     view.drawSave();
     redrawTabs(event.id);

@@ -786,7 +786,13 @@ export const IT_TELEFONO = {
 "palette.docs_limited": "Sono i primi {count} documenti: scrivi il nome per cercarne altri nel vault",
 // --- ciò che si dice quando un pezzo non risponde ----------------------
 "panel.render_failed": "Il pannello «{panel}» non si è ridisegnato: {reason}",
-"notice.save_failed": "Non riesco a salvare «{doc}»: quello che hai scritto è ancora qui, ma non è su disco.",
+// Il guasto del salvataggio dice che cosa è successo e che cosa fare
+// (UX-039); il messaggio del sistema sta dietro «Dettagli».
+"notice.save_failed": "Non riesco a salvare «{doc}»: quello che hai scritto è ancora qui, ma non è su disco. Controlla che il disco sia collegato e abbia spazio, poi premi Riprova.",
+"notice.save_denied": "Non posso salvare «{doc}»: il file o la sua cartella non permettono di scrivere. Quello che hai scritto è ancora qui; dai il permesso di scrittura, poi premi Riprova.",
+"notice.save_details": "Dettagli",
+"notice.save_details_title": "Perché «{doc}» non si salva",
+"dialog.details_reason": "In breve: {reason}. Qui sotto c'è il messaggio intero, da copiare se chiedi aiuto.",
 "notice.read_only": "«{doc}» è in sola lettura: aspetta la tua risposta sulla cancellazione.",
 "notice.recovered": "Bozza ritrovata. {detail}",
 "notice.changed_on_disk": "«{doc}» è cambiato su disco mentre avevi modifiche non salvate: le tue restano, e al salvataggio sceglierai quale testo tenere.",
@@ -806,7 +812,7 @@ export const IT_TELEFONO = {
 // Il file non ha il permesso di scrittura (PA T59): Fub non lo sovrascrive.
 // Non è un guasto del disco, e la frase dice che cosa fare.
 "document.save_read_only":
-  "«{doc}» è in sola lettura: Fub non lo sovrascrive. Quello che hai scritto resta qui; quando il file si potrà di nuovo scrivere, premi Riprova.",
+  "«{doc}» non è stato salvato: il file o la sua cartella non permettono di scrivere, e Fub non li forza. Quello che hai scritto resta qui; quando si potrà di nuovo scrivere, premi Riprova.",
 // Dice **perché il gesto non è partito**, e nomina il documento appeso: chi
 // legge ha appena chiesto di spostare una nota e deve capire che il rifiuto
 // riguarda un salvataggio, non la rinomina.
