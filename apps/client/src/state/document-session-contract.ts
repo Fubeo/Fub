@@ -1,7 +1,7 @@
 // Il contratto di `DocumentSession`: le porte verso l'host e verso le
 // superfici, e gli esiti che la sessione e la collezione restituiscono. Solo
 // tipi; `document-session.ts` li riesporta per chi li importa da lì.
-import type { DocumentSource, WriteBase } from "../host/contract";
+import type { CommandOutcome, DocumentSource, WriteBase } from "../host/contract";
 import type { SourceKind } from "../host/enums.generated";
 import type { Outcome, SaveState } from "./saving";
 import type { TextOperation } from "../editors/core/text-operation";
@@ -163,10 +163,13 @@ export type ConflictResolutionResult =
 /// ferma lo scarto.
 export type KeepDiscarded = (text: string) => Promise<void>;
 
+/// Com'è andata una rinomina, per le sessioni. `command` è l'esito del comando
+/// del kernel quando la rinomina è passata da lì (`renameKeepingBuffer`): la
+/// frase e l'annullamento, che chi ha fatto il gesto mostra (UX-045).
 export type RenameResult =
-  | { kind: "renamed"; from: string; to: string }
-  | { kind: "already-renamed"; from: string; to: string }
-  | { kind: "missing"; from: string; to: string }
+  | { kind: "renamed"; from: string; to: string; command?: CommandOutcome }
+  | { kind: "already-renamed"; from: string; to: string; command?: CommandOutcome }
+  | { kind: "missing"; from: string; to: string; command?: CommandOutcome }
   | { kind: "collision"; from: string; to: string };
 
 export type DeletionResult =

@@ -972,3 +972,38 @@ fn a_name_nobody_has_or_many_have_is_said_in_words() {
         .read_document(&DocId::new("Inviate/Lettera.md"))
         .is_ok());
 }
+
+/// Spostare una nota in un'altra cartella si dice come spostare una cartella,
+/// e l'annullamento la riporta indietro (UX-045); una rinomina vera resta
+/// una rinomina.
+#[test]
+fn a_note_moved_to_another_folder_is_said_as_a_move() {
+    let mut host = MemoryHost::new().with_document("Note/Nota B.md", "testo");
+    let moved = invoke(
+        &mut host,
+        NOTES_RENAME,
+        json!({ "doc": "Note/Nota B.md", "to": "Note/Progetti/Nota B.md" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(
+        rendered(moved.notify.as_ref().unwrap()),
+        "«Note/Nota B.md» è diventata «Note/Progetti/Nota B.md»"
+    );
+    let undo = moved.undo.expect("lo spostamento si annulla");
+    assert_eq!(
+        rendered(&undo.label),
+        "lo spostamento di «Note/Nota B.md» in «Note/Progetti/Nota B.md»"
+    );
+    let renamed = invoke(
+        &mut host,
+        NOTES_RENAME,
+        json!({ "doc": "Note/Progetti/Nota B.md", "to": "Note/Progetti/Nota C.md" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(
+        rendered(renamed.notify.as_ref().unwrap()),
+        "«Note/Progetti/Nota B.md» rinominata in «Note/Progetti/Nota C.md»"
+    );
+}

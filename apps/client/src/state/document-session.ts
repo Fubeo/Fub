@@ -1994,8 +1994,9 @@ export class DocumentSessionCollection implements DraftBufferStore {
     this.#renaming.add(from);
     this.#renaming.add(to);
     session?.suspend();
+    let command;
     try {
-      await renameNote(from, to);
+      command = await renameNote(from, to);
     } catch (error) {
       session?.resume();
       this.#renaming.delete(from);
@@ -2005,7 +2006,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const outcome = this.rename(from, to);
     this.#renaming.delete(from);
     this.#renaming.delete(to);
-    return outcome;
+    // L'esito del kernel va a chi ha fatto il gesto: la frase e l'annullamento.
+    return outcome.kind === "collision" ? outcome : { ...outcome, command };
   }
 
   rename(from: string, to: string): RenameResult {

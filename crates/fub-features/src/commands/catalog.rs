@@ -451,6 +451,7 @@ fn catalog_it() -> StringCatalog {
         )
         .with(D_CREATE, "Creata «{doc}»")
         .with(D_RENAME, "«{doc}» rinominata in «{to}»")
+        .with(D_MOVE, "«{doc}» è diventata «{to}»")
         .with(
             D_RENAME_RELINK,
             "«{doc}» rinominata in «{to}» · Collegamenti nelle proprietà da guardare: {failed}",
@@ -539,6 +540,7 @@ fn catalog_it() -> StringCatalog {
         )
         .with(U_CREATE, "la creazione di «{doc}»")
         .with(U_RENAME, "la rinomina di «{doc}» in «{to}»")
+        .with(U_MOVE, "lo spostamento di «{doc}» in «{to}»")
         .with(U_TRASH, "«{doc}» nel cestino")
         .with(U_RESTORE, "il ripristino di «{doc}»")
         .with(U_ARCHIVE, "l'archiviazione in «{folder}» · Note: {count}")
@@ -1166,6 +1168,7 @@ fn catalog_en() -> StringCatalog {
         )
         .with(D_CREATE, "Created «{doc}»")
         .with(D_RENAME, "«{doc}» renamed to «{to}»")
+        .with(D_MOVE, "“{doc}” is now “{to}”")
         .with(
             D_RENAME_RELINK,
             "«{doc}» renamed to «{to}» · Links in properties to check: {failed}",
@@ -1245,6 +1248,7 @@ fn catalog_en() -> StringCatalog {
         )
         .with(U_CREATE, "creating “{doc}”")
         .with(U_RENAME, "renaming “{doc}” to “{to}”")
+        .with(U_MOVE, "moving “{doc}” to “{to}”")
         .with(U_TRASH, "sending “{doc}” to the trash")
         .with(U_RESTORE, "restoring “{doc}”")
         .with(U_ARCHIVE, "archiving into “{folder}” · Notes: {count}")
