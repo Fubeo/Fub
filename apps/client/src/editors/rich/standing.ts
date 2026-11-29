@@ -47,6 +47,18 @@ const FORMAT_KEYS: Readonly<Record<string, Key>> = {
   doc: "rich.prop.format.doc",
 };
 
+/// La riga sopra i comandi quando il documento non si scrive: che è in sola
+/// lettura, perché, e che i comandi che lo cambierebbero sono spenti. `null`
+/// quando si scrive, o quando il testo non c'è ancora (la barra lo dice già).
+export function readOnlyNotice(engine: Pick<RichEngine, "editable" | "intake">): string | null {
+  if (engine.editable()) return null;
+  const intake = engine.intake();
+  if (intake.kind !== "ok") return null;
+  return intake.readonly
+    ? t("rich.ribbon.readonly.notice", { reason: t(READ_ONLY_KEYS[intake.readonly]) })
+    : t("rich.ribbon.readonly.notice.plain");
+}
+
 export interface RichStandingHost {
   /// Il formato del file (`docx`), per dire dove si salva.
   readonly format?: string;

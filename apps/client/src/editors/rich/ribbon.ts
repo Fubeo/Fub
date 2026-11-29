@@ -51,6 +51,7 @@ import { goToRevision } from "./review";
 import type { RichSide } from "./side";
 import { reviewAuthor, setTracking } from "./track";
 import { insertToc } from "./toc";
+import { readOnlyNotice } from "./standing";
 import { RichInk, RICH_INK_TOOLS, type RichInkTool } from "./ink";
 import { placeObject, RichDrawing, selectedObject, selectedWrap } from "./drawing";
 import { notify } from "../../ui/notify";
@@ -1151,6 +1152,9 @@ export function mountRichRibbon(
     t: (key) => t(key),
     commands,
     commandable: () => true,
+    // Spenti tutti insieme, i comandi dicono il perché in una riga sopra di
+    // loro, non solo nel suggerimento di ciascuno.
+    notice: () => readOnlyNotice(engine),
     view: readView,
     contextShown: (context, now) => (context === "table" && now.inTable) || (context === "object" && now.object !== null),
     command,

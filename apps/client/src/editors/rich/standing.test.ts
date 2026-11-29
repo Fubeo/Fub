@@ -11,7 +11,7 @@ import { plural, t } from "../../i18n/strings";
 import { commentThreads } from "./comments";
 import { RichEngine } from "./engine";
 import type { ReadOnlyReason } from "./projection";
-import { richStanding } from "./standing";
+import { readOnlyNotice, richStanding } from "./standing";
 import * as engineModule from "./engine";
 import { mountRichSurface, RICH_PROFILE } from "./surface";
 
@@ -42,6 +42,22 @@ function standing(source: string, review = true) {
 }
 
 const REASONS: readonly ReadOnlyReason[] = ["revisions", "track_changes", "protected", "projection", "codec", "import"];
+
+describe("la riga della sola lettura sopra i comandi", () => {
+  for (const reason of REASONS) {
+    it(`per «${reason}» dice perché e che i comandi sono spenti`, () => {
+      const { engine } = standing(JSON.stringify({ ...JSON.parse(SOURCE), readonly: reason }));
+      expect(readOnlyNotice(engine)).toBe(t("rich.ribbon.readonly.notice", { reason: t(`rich.readonly.${reason}`) }));
+    });
+  }
+
+  it("tace quando il documento si scrive o non si legge", () => {
+    const { engine } = standing(SOURCE);
+    expect(readOnlyNotice(engine)).toBeNull();
+    engine.setDoc("{");
+    expect(readOnlyNotice(engine)).toBeNull();
+  });
+});
 
 describe("lo stato del documento", () => {
   for (const reason of REASONS) {

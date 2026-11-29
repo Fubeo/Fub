@@ -128,7 +128,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   sua maniglia, perché un campo col fuoco alzerebbe la tastiera.
 - **Grafo.** La tela ha i comandi di zoom e «Inquadra tutto»; la legenda è un
   insieme di interruttori di visibilità per gruppo, che si compone con la
-  maschera della linea del tempo.
+  maschera della linea del tempo. Galleggia sulla tela in basso a sinistra,
+  sopra di lei come la barra (`z-index`), col suo anello del fuoco.
 - **Una view principale per finestra.** Rail, palette, menu Vista e
   `OpenView` aprono una view principale (il grafo) una volta sola: se è già
   in un riquadro il fuoco va lì, anche dopo una nota aperta dal grafo nel

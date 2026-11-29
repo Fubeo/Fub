@@ -1471,6 +1471,31 @@ kbd,
    è un ruolo suo (`--bar-tray`), lo stesso della barra in una fila e della
    colonna, più vicino ai foglietti di `--sheet-2`, che usano anche i campi e
    la fila delle linguette; senza il ruolo resta `--sheet-2`. */
+/* La riga del perché, sopra il vassoio: quando i comandi sono spenti tutti
+   insieme (la sola lettura) lo dice in chiaro, e non soltanto nel
+   suggerimento di ogni pulsante. Inchiostro pieno sulla carta, col segno
+   dell'informazione davanti; va a capo invece di tagliarsi. */
+.kit-ribbon-notice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0 var(--space-4) var(--space-2);
+  padding: 0 var(--space-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.kit-ribbon-notice::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-pill);
+}
+.kit-ribbon-notice[hidden] {
+  display: none;
+}
 .kit-ribbon-toolbar {
   gap: var(--space-2);
   margin: 0 var(--space-4);
@@ -1717,8 +1742,9 @@ kbd,
   .kit-ribbon-tabs .kit-tab:not(.kit-ribbon-contextual) + .kit-ribbon-contextual {
     margin-inline-start: var(--space-2);
   }
-  .kit-ribbon-toolbar {
-    margin: 0 var(--space-3);
+  .kit-ribbon-toolbar,
+  .kit-ribbon-notice {
+    margin-inline: var(--space-3);
   }
 }
 /* In colori forzati i fondi spariscono: la scelta la dice il contorno del
@@ -24372,11 +24398,14 @@ h6.ui-heading {
    con il suo nome davanti in piccolo. La shell la scrive prima della tela;
    `order` la porta sotto e il margine negativo la rialza della sua altezza.
    Se i gruppi sono molti scorre di lato: una legenda che va a capo coprirebbe
-   il grafo che spiega. */
+   il grafo che spiega. Scritta prima della tela, che è posizionata, senza un
+   suo livello ci finirebbe sotto con l'anello del fuoco: `z-index` la tiene
+   sopra, come la barra degli strumenti. */
 .graph-legend {
   order: 1;
   flex: none;
   position: relative;
+  z-index: 1;
   align-self: flex-start;
   display: flex;
   align-items: center;

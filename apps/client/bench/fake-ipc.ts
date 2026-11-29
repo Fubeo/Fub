@@ -553,6 +553,9 @@ const TREES: Record<string, UiNode> = {
         { from: "Diario/2026-08-19.md", to: "Progetti/Il banco che vede.md" },
         { from: "Progetti/Archivio/Prima idea.md", to: "Progetti/Il banco che vede.md" },
       ],
+      // Per cartella, come `groups_for` di `fub_features::graph`: il banco vede la legenda.
+      groups: { "Benvenuto.md": "", "Guida/Sintassi di Fub.md": "Guida", "Guida/Frammenti di codice.md": "Guida", "Diario/2026-08-19.md": "Diario",
+        "Progetti/Il banco che vede.md": "Progetti", "Progetti/Archivio/Prima idea.md": "Progetti/Archivio" },
     },
     fallback: [{ node: "text", content: "Il grafo, per chi non sa disegnarlo." }],
   },
