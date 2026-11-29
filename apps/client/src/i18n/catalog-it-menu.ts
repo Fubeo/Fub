@@ -426,7 +426,7 @@ export const IT_MENU = {
   "editor_menu.format": "Formato",
   "editor_menu.transform": "Trasforma in",
   "editor_menu.insert": "Inserisci",
-  "editor_menu.plugins": "Dai plugin",
+  "editor_menu.plugins": "Dai componenti",
   "editor_menu.select_all": "Seleziona tutto",
   "editor_menu.mini_bar": "Formato rapido",
   "editor_menu.copied": "Copiato negli appunti.",

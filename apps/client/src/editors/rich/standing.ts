@@ -114,12 +114,16 @@ export function richStanding(engine: RichEngine, host: RichStandingHost): () => 
     const formatKey = host.format ? FORMAT_KEYS[host.format] : undefined;
     const format = formatKey ? t(formatKey) : null;
     if (intake.readonly) {
+      // Lo stesso perché della riga sopra i comandi (`readOnlyNotice`): con la
+      // barra ritirata lo dice il chip, nel suggerimento e al lettore di schermo.
+      const reason = t("rich.standing.reason", { reason: t(READ_ONLY_KEYS[intake.readonly]) });
       return {
         kind: "readonly",
         text: t("rich.standing.readonly"),
         title: t("rich.standing.readonly.title"),
         body: t("rich.standing.readonly.body"),
-        source: t("rich.standing.reason", { reason: t(READ_ONLY_KEYS[intake.readonly]) }),
+        source: reason,
+        reason,
         ...whatIsMissing(engine.missing().map(missing)),
         actions: [{ label: t("rich.standing.find"), run: host.find }, ...comments()],
         ...sign,

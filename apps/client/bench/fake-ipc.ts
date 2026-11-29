@@ -401,7 +401,7 @@ function outlineTree(): UiNode {
   const headings = headingsOf(frontDoc);
   const incoming = incomingSection(frontDoc);
   if (headings.length === 0) {
-    const empty: UiNode = { node: "empty_state", title: "Nessun heading.", detail: null, action: null };
+    const empty: UiNode = { node: "empty_state", title: "Nessun titolo.", detail: null, action: null };
     return incoming === null ? empty : { node: "stack", dir: "column", gap: 2, children: [empty, incoming] };
   }
   const [roots] = headingItems(headings, 0, 0);

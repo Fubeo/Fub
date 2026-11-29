@@ -798,7 +798,7 @@ export const IT_LAVAGNA = {
   "errors.theme.token_not_allowed": "Il token --{token} non è una preferenza ammessa",
   "errors.theme.token_unsafe": "Il valore di --{token} non è una dichiarazione CSS sicura",
   "errors.query.wrong_kind": "Il canale dati ha risposto {got}, atteso {want}",
-  "errors.query.too_large": "La query supera 32 KiB",
+  "errors.query.too_large": "La ricerca è troppo lunga: supera 32 KiB",
   "errors.query.invalid": "Espressione di ricerca non valida",
   "errors.zip.offset": "ZIP: un offset supera i 2^53 byte",
   "errors.zip.short": "ZIP: troppo corto",

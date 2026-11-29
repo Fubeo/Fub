@@ -126,7 +126,7 @@ richiederebbe un contratto dichiarativo di superficie che non esiste.
   i fogli) sopra il menu; il Markdown usa i gruppi della barra di formattazione;
 - `standing`: fin dove si scrive, perché, i posti («Vai» se hanno `run`, dietro
   `placesAsk`) e le azioni, per il chip di `panels/standing.ts` (rich, disegno). `writes`
-  («Si scrive») lo dice la banda (`standing-open`, `StandingChip.openFrom`);
+  («Si scrive») lo dice la banda (`standing-open`, `StandingChip.openFrom`), il perché (`reason`) il chip, nel suggerimento e nell'annuncio;
 - `ownBar` dice che la superficie disegna la sua barra dei comandi (i
   documenti di Word, con la barra multifunzione del kit): la barra di
   formattazione della shell allora non si mostra, mentre la bolla della

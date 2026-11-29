@@ -187,7 +187,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(
                 SELECT_UNSUPPORTED,
                 "La ricerca non ordina per proprietà e non sceglie le colonne: \
-                 quello lo fa chi ha il frontmatter.",
+                 quello lo fa l'indice delle proprietà.",
             )
             .with(
                 SCOPE_TOO_MANY,

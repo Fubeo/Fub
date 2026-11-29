@@ -566,6 +566,8 @@ export const IT_TELEFONO = {
 "document.standing.name": "Stato del documento",
 "document.standing.label": "Stato del documento: {state}",
 "document.standing.announce": "{state}. {title}",
+"document.standing.announce.reason": "{state}. {title}. {reason}",
+"document.standing.tip": "{title}. {reason}",
 "document.standing.go": "Vai",
 "document.standing.go.label": "Vai a {place}",
 "document.standing.places": "Che cosa resta com'è",
