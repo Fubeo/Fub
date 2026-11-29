@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EditorView } from "@codemirror/view";
 import "../../../../i18n/strings";
 import { mountMarkdownSurface, type MarkdownSurface } from "./surface";
+import type { SurfaceMenuItem } from "../../../core/editor-menu";
 
 // Il menu del tasto destro su un link, nell'ordine del prototipo (menu
 // «Link alla nota»): Apri, Apri a lato, Sbircia; poi Copia il link e Togli
@@ -12,8 +13,7 @@ import { mountMarkdownSurface, type MarkdownSurface } from "./surface";
 // apre.
 
 type Menu = ReturnType<NonNullable<MarkdownSurface["contextMenu"]>>;
-type Item = { id: string; label?: string; enabled?: boolean; find?: { where: string; query: string } };
-const entries = (menu: Menu) => (menu?.context ?? []).filter((entry): entry is Item => typeof entry !== "string") as Item[];
+const entries = (menu: Menu): SurfaceMenuItem[] => (menu?.context ?? []).filter((entry): entry is SurfaceMenuItem => typeof entry !== "string");
 const ids = (menu: Menu) => (menu?.context ?? []).map((entry) => (typeof entry === "string" ? entry : entry.id));
 const item = (menu: Menu, id: string) => entries(menu).find((entry) => entry.id === id);
 

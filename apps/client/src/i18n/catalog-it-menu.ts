@@ -540,7 +540,7 @@ export const IT_MENU = {
   "link_target.open.file": "Apri il file",
   "link_target.create_note": "Crea la nota",
   "link_target.not_found": "Non è nel vault",
-  "link_target.not_found.desc": "Forse è stato spostato o rinominato fuori da Fub: correggi il link, o rimetti il file nel vault.",
+  "link_target.not_found.desc": "Forse spostato o rinominato fuori da Fub.",
   "link_target.fix": "Correggi il link…",
   "editor_menu.link.browser": "Apri nel browser",
   "editor_menu.link.to_note": "Link…",

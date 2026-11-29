@@ -542,7 +542,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "link_target.open.file": "Open the file",
  "link_target.create_note": "Create the note",
  "link_target.not_found": "Not in the vault",
- "link_target.not_found.desc": "It may have been moved or renamed outside Fub: fix the link, or put the file back in the vault.",
+ "link_target.not_found.desc": "Maybe moved or renamed outside Fub.",
  "link_target.fix": "Fix the link…",
  "editor_menu.link.browser": "Open in the browser",
  "editor_menu.link.to_note": "Link…",
