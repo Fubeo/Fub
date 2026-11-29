@@ -31,17 +31,32 @@ pub(super) fn daily_format(host: &dyn ReadApi) -> String {
     }
 }
 
+/// Il modello della giornaliera: quello scelto, o `Daily` nella cartella dei
+/// modelli. Vuoto vuol dire «quello della cartella dei modelli», così chi
+/// sposta la cartella dei modelli non deve ricordarsi di spostare anche questo.
 pub(super) fn daily_template(host: &dyn HostApi) -> String {
     match host.setting(DAILY_TEMPLATE_KEY) {
+        Ok(fub_abi::settings::SettingValue::Text(s)) if !s.trim().is_empty() => {
+            s.trim().to_string()
+        }
+        _ => format!("{}/{DAILY_TEMPLATE_NAME}", templates_folder(host)),
+    }
+}
+
+/// La cartella dei modelli decisa nelle impostazioni, nella forma della regola
+/// comune delle cartelle (`rules::folders::normalized`: gli slash ai capi non
+/// contano). Vuota o illeggibile vale quella di serie: la radice come cartella
+/// dei modelli farebbe di ogni nota un modello. Una cartella che non c'è non è
+/// un errore: non ha modelli, e il campo del modello resta libero.
+pub(super) fn templates_folder(host: &dyn ReadApi) -> String {
+    match host.setting(TEMPLATES_FOLDER_KEY) {
         Ok(fub_abi::settings::SettingValue::Text(s)) => {
-            let s = s.trim();
-            if s.is_empty() {
-                DAILY_TEMPLATE.into()
-            } else {
-                s.to_string()
+            match fub_abi::rules::folders::normalized(s.trim()).trim() {
+                "" => TEMPLATES_FOLDER_DEFAULT.into(),
+                folder => folder.to_string(),
             }
         }
-        _ => DAILY_TEMPLATE.into(),
+        _ => TEMPLATES_FOLDER_DEFAULT.into(),
     }
 }
 

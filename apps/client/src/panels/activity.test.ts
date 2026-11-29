@@ -216,6 +216,48 @@ describe("il nome di un lavoro di import o export", () => {
       lifetime.close();
     }
   });
+
+  it("chi dice la fine del lavoro la dice a parole sue, coi suoi gesti, al posto dell'avviso generico", () => {
+    document.body.innerHTML = PANEL;
+    vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      clearHistory();
+      const shown = vi.fn();
+      nameJob("13", () => "PDF «Dune.pdf»", (end) => ({
+        text: end.ok ? `salvato ${String((end.value as { path: string }).path)}` : `no: ${end.reason}`,
+        tone: end.ok ? "info" : "guasto",
+        actions: [{ label: "Mostra nella cartella", run: shown }],
+      }));
+      forwardNotice(notice({ type: "job_done", id: "13", job: "pdf.write_pages", result: { Ok: { path: "Dune.pdf" } } }));
+      expect(recentNotices()[0]?.text).toBe("salvato Dune.pdf");
+      expect(recentNotices().some((item) => item.text.includes("finito"))).toBe(false);
+      const button = [...document.querySelectorAll<HTMLButtonElement>(".toast button")].find((node) => node.textContent === "Mostra nella cartella");
+      button?.click();
+      expect(shown).toHaveBeenCalledTimes(1);
+      document.getElementById("activity-button")!.click();
+      expect(labels()).toEqual(["salvato Dune.pdf"]);
+    } finally {
+      lifetime.close();
+    }
+  });
+
+  it("un lavoro finito prima che si sappia il suo id ha lo stesso la fine detta da chi l'ha chiesto", () => {
+    document.body.innerHTML = PANEL;
+    vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      document.getElementById("activity-button")!.click();
+      forwardNotice(notice({ type: "job_done", id: "14", job: "pdf.write_pages", result: { Err: { kind: "io", message: "disco pieno" } } }));
+      nameJob("14", () => "PDF «Dune.pdf»", (end) => ({ text: `non scritto: ${end.reason}`, tone: "guasto" }));
+      expect(recentNotices()[0]?.text).toBe("non scritto: disco pieno");
+      expect(labels()).toEqual(["non scritto: disco pieno"]);
+    } finally {
+      lifetime.close();
+    }
+  });
 });
 
 describe("durata degli ascolti del centro attività", () => {

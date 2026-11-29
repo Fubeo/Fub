@@ -10,6 +10,38 @@ use crate::output::OutputFormat;
 
 use super::{confirm_write, dry_run, outcome_json, vault_required};
 
+/// La cartella dei modelli del vault: l'impostazione `template.folder` di
+/// `fub.template`, con la regola di `templates_folder` in
+/// `crates/fub-features/src/template/names.rs` (barre e spazi ai capi non
+/// contano; vuota, illeggibile o col componente spento vale `Templates`).
+fn templates_folder(connection: &Connection) -> String {
+    const KEY: &str = "template.folder";
+    const DEFAULT: &str = "Templates";
+    let query = fub_abi::IndexQuery::Settings {
+        plugin: Some("fub.template".to_string()),
+    };
+    let written = match connection
+        .host
+        .query_index(connection.vault_selector(), query)
+    {
+        Ok(fub_abi::IndexResult::Settings(entries)) => entries
+            .into_iter()
+            .find(|entry| entry.spec.key == KEY)
+            .and_then(|entry| match entry.value {
+                fub_abi::SettingValue::Text(text) => Some(text),
+                _ => None,
+            }),
+        _ => None,
+    };
+    match written
+        .as_deref()
+        .map(|text| fub_abi::rules::folders::normalized(text.trim()).trim())
+    {
+        Some(folder) if !folder.is_empty() => folder.to_string(),
+        _ => DEFAULT.to_string(),
+    }
+}
+
 pub fn templates(
     connection: &Connection,
     global: &GlobalArgs,
@@ -19,11 +51,11 @@ pub fn templates(
 ) -> Result<(), Failure> {
     vault_required(connection)?;
     if args.list || (args.from.is_none() && !args.daily) {
-        // Elenco template: Entries sotto Templates/.
+        // Elenco template: Entries sotto la cartella dei modelli.
         let query = fub_abi::IndexQuery::Entries {
             of_kind: Some(fub_abi::EntryKind::Document),
             within: Some(fub_abi::FolderScope {
-                path: "Templates".to_string(),
+                path: templates_folder(connection),
                 descendants: true,
             }),
             page: global

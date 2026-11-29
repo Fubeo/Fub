@@ -317,6 +317,72 @@ fn the_view_lists_the_template() {
 }
 
 #[test]
+fn the_templates_folder_is_a_setting() {
+    use fub_abi::settings::SettingValue;
+    let vault = Vault::new();
+    vault.put("Modelli/Scheda.md", "# {{title}}\n");
+    vault.put("Modelli/Libri/Lettura.md", "libro\n");
+    vault.put("Modelli/Daily.md", "diario {{date}}\n");
+    // Una cartella che comincia allo stesso modo non è la cartella dei modelli.
+    vault.put("Modelli-vecchi/No.md", "no\n");
+    vault.put("Templates/Vecchio.md", "vecchio\n");
+    let mut ws = vault.open();
+    // Gli slash e gli spazi ai capi non contano, come per ogni cartella.
+    ws.set_setting("template.folder", SettingValue::Text(" /Modelli/ ".into()))
+        .expect("cartella dei modelli");
+
+    let tree = ws.render_view(&ViewInstance::only(TEMPLATE_VIEW)).unwrap();
+    assert_eq!(entries(&tree), vec!["Daily", "Lettura", "Scheda"]);
+
+    let outcome = ws
+        .invoke_command(
+            NOTES_FROM_TEMPLATE,
+            serde_json::json!({"template": "Modelli/Scheda", "name": "Prova"}),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect("nota dal modello");
+    let CommandEffect::Navigate { doc } = outcome.effect else {
+        panic!("{:?}", outcome.effect);
+    };
+    assert_eq!(ws.read_source(&doc).unwrap(), "# Prova\n");
+
+    // La giornaliera senza un modello scelto usa `Daily` della cartella dei
+    // modelli.
+    let outcome = ws
+        .invoke_command(
+            NOTES_DAILY,
+            serde_json::json!({ "date": "2026-10-19" }),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect("giornaliera");
+    let CommandEffect::Navigate { doc } = outcome.effect else {
+        panic!("{:?}", outcome.effect);
+    };
+    assert_eq!(ws.read_source(&doc).unwrap(), "diario 2026-10-19\n");
+
+    // Una cartella che non c'è non è un errore: nessun modello, e la vista lo
+    // dice nominando la cartella.
+    ws.set_setting("template.folder", SettingValue::Text("Inesistente".into()))
+        .expect("cartella dei modelli");
+    let tree = ws.render_view(&ViewInstance::only(TEMPLATE_VIEW)).unwrap();
+    assert!(entries(&tree).is_empty());
+    assert!(matches!(tree.kind, UiKind::EmptyState { .. }), "{tree:?}");
+    assert!(
+        serde_json::to_string(&tree)
+            .unwrap()
+            .contains("Inesistente"),
+        "{tree:?}"
+    );
+    // Vuota vale quella di serie.
+    ws.set_setting("template.folder", SettingValue::Text(String::new()))
+        .expect("cartella dei modelli");
+    let tree = ws.render_view(&ViewInstance::only(TEMPLATE_VIEW)).unwrap();
+    assert_eq!(entries(&tree), vec!["Vecchio"]);
+}
+
+#[test]
 fn dry_run_not_writes() {
     let vault = Vault::new();
     vault.put("Templates/X.md", "x\n");

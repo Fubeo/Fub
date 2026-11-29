@@ -119,10 +119,20 @@ impl TemplateCommands {
             .grouped(Text::key(S_GROUP))
             .program_writable(),
             SettingSpec::new(
+                TEMPLATES_FOLDER_KEY,
+                Text::key(S_FOLDER),
+                SettingKind::Text {
+                    default: TEMPLATES_FOLDER_DEFAULT.into(),
+                },
+            )
+            .describing(Text::key(S_FOLDER_DESC))
+            .grouped(Text::key(S_GROUP))
+            .program_writable(),
+            SettingSpec::new(
                 DAILY_TEMPLATE_KEY,
                 Text::key(S_DAILY_TEMPLATE),
                 SettingKind::Text {
-                    default: DAILY_TEMPLATE.into(),
+                    default: String::new(),
                 },
             )
             .describing(Text::key(S_DAILY_TEMPLATE_DESC))

@@ -220,8 +220,13 @@ describe("i caratteri del vault", () => {
   });
 
   it("uno scelto si carica, le pagine lo usano col carattere del tema dietro e la sonda ne riceve le facce", async () => {
-    const write = vi.fn(async () => {});
-    space = openExportSpace({ doc: "nota.md", title: "Nota", render: async () => NOTE, container: app, behind: [], scheduler: NOW, measure: fakeMeasure, waitMs: 10, vaultFonts: source(), exportPdf: write });
+    // La sonda dello scrittore riceve le regole dei caratteri da incorporare.
+    const probe = vi.fn((_sheets: readonly HTMLElement[], _options?: { fontFaces?: readonly string[] }) => ({ facce: [], pagine: [] }));
+    const savePdf = async (build: (faces: readonly string[]) => Promise<unknown>) => {
+      await build([]);
+      return true;
+    };
+    space = openExportSpace({ doc: "nota.md", title: "Nota", render: async () => NOTE, container: app, behind: [], scheduler: NOW, measure: fakeMeasure, waitMs: 10, vaultFonts: source(), savePdf, measureSheets: probe });
     await settle();
     space.openSection("caratteri");
     await settle();
@@ -234,7 +239,8 @@ describe("i caratteri del vault", () => {
     expect([...added].filter((f) => f.family === family).map((f) => f.descriptors.style).sort()).toEqual(["italic", "normal"]);
     space.element.querySelector<HTMLButtonElement>(".export-go")?.click();
     await settle();
-    const faces = (write.mock.calls[0] as unknown as [ExportProfile, { fontFaces: string[] }])[1].fontFaces;
+    expect(probe).toHaveBeenCalledOnce();
+    const faces = probe.mock.calls[0]![1]?.fontFaces ?? [];
     expect(faces.some((css) => css.includes(`font-family: "${family}"`) && css.includes('url("/Caratteri/Aperta-Corsivo.ttf")') && css.includes("font-style: italic"))).toBe(true);
     expect(faces.some((css) => css.includes('url("/Caratteri/Diritta%20Nuova.woff2")'))).toBe(true);
   });

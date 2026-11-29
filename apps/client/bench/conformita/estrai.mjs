@@ -15,6 +15,10 @@
 // Un selettore che nel prototipo non trova un elemento visibile ferma
 // l'estrazione: la mappa è sbagliata, e un valore atteso mancante sarebbe un
 // confronto che non si fa.
+//
+// Ogni passo ha un tempo massimo (`LIMITE_PASSO_MS`): un passo che non
+// finisce ferma l'estrazione con un errore che dice vista, stato e passo,
+// invece di lasciarla appesa. Una riga per vista e stato dice a che punto è.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -32,9 +36,34 @@ const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 /// `@container` (1180 px, l'ispettore).
 const FINESTRA_PROTOTIPO = { width: 1680, height: 1000 };
 
+/// Il tempo massimo di un passo dell'estrazione (aprire il prototipo,
+/// scegliere luce e larghezza, preparare la vista, leggere un pezzo). Un
+/// passo sano dura pochi secondi anche a PC carico; i passi di Playwright
+/// hanno già i loro 30 s, ma un `page.evaluate` che aspetta una promessa
+/// della pagina non ne ha nessuno, e senza questo limite l'estrazione resta
+/// appesa senza dire dove.
+const LIMITE_PASSO_MS = 120_000;
+
+/// Fa `lavoro()` entro `LIMITE_PASSO_MS`, o lancia un errore che dice dove si
+/// è fermata l'estrazione.
+async function entro(dove, lavoro) {
+  let timer;
+  const scaduto = new Promise((_, rifiuta) => {
+    timer = setTimeout(
+      () => rifiuta(new Error(`estrazione ferma da ${LIMITE_PASSO_MS / 1000} s: ${dove}`)),
+      LIMITE_PASSO_MS,
+    );
+  });
+  try {
+    return await Promise.race([lavoro(), scaduto]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const [nome, ...opzioni] = process.argv.slice(2);
 if (!nome || nome.startsWith("--")) {
-  console.error("uso: node bench/conformita/estrai.mjs <prototipo> [--rev=<revisione git>]");
+  console.error("uso: node bench/conformita/estrai.mjs <prototipo> [--rev=<revisione git>] [--paralleli=<n>]");
   process.exit(2);
 }
 const mappa = await import(pathToFileURL(here(`./mappa-${nome}.mjs`)).href);
@@ -45,6 +74,14 @@ if (erroriTraduzioni.length) {
   process.exit(2);
 }
 const rev = opzioni.find((o) => o.startsWith("--rev="))?.slice("--rev=".length) ?? `origin/${PROTOTIPO.ramo}`;
+/// Quanti giri (una vista in uno stato) si leggono insieme, ognuno nel suo
+/// contesto del browser: 314 giri da 2 s l'uno, uno alla volta, fanno più di
+/// 10 minuti senza che niente si veda muovere (controllo del 2026-11-29).
+const paralleli = Number(opzioni.find((o) => o.startsWith("--paralleli="))?.slice("--paralleli=".length) ?? 4);
+if (!Number.isInteger(paralleli) || paralleli < 1) {
+  console.error("--paralleli=<n>: un intero da 1 in su");
+  process.exit(2);
+}
 /// Dove stanno i selettori del prototipo: dentro `#win` di default, o dentro
 /// lo schermo di `PROTOTIPO.radice` (un `<iframe>` con un suo documento).
 const radiceSchermo = PROTOTIPO.radice ?? "#win";
@@ -103,62 +140,81 @@ try {
   });
   const valori = {};
   try {
-    for (const [idVista, vista] of Object.entries(VISTE)) {
-      for (const idStato of vista.stati) {
-        const stato = STATI[idStato];
+    // Le coppie vista e stato da leggere, per contarle nella riga di
+    // avanzamento.
+    const giri = Object.entries(VISTE).flatMap(([idVista, vista]) =>
+      vista.stati.flatMap((idStato) => {
         const pezzi = PEZZI.filter((p) => p.vista === idVista && (p.stati ?? vista.stati).includes(idStato));
-        if (pezzi.length === 0) continue;
-        const context = await browser.newContext({
-          viewport: FINESTRA_PROTOTIPO,
-          deviceScaleFactor: 1,
-          reducedMotion: "reduce",
-          locale: "it-IT",
-        });
+        return pezzi.length ? [{ idVista, vista, idStato, pezzi }] : [];
+      }),
+    );
+    // Ogni giro in un contesto suo, `paralleli` alla volta: i giri non si
+    // toccano, e i valori si scrivono alla fine nell'ordine dei giri, così il
+    // file non cambia con l'ordine in cui finiscono.
+    const letture = new Array(giri.length);
+    let fatti = 0;
+    const leggiGiro = async (n) => {
+      const { idVista, vista, idStato, pezzi } = giri[n];
+      const stato = STATI[idStato];
+      const qui = `vista «${idVista}» [${idStato}]`;
+      const inizio = Date.now();
+      const context = await browser.newContext({
+        viewport: FINESTRA_PROTOTIPO,
+        deviceScaleFactor: 1,
+        reducedMotion: "reduce",
+        locale: "it-IT",
+      });
+      try {
         const page = await context.newPage();
-        await page.goto(pathToFileURL(sorgente).href);
+        await entro(`${qui}, apertura del prototipo`, () => page.goto(pathToFileURL(sorgente).href));
         // I comandi di luce, larghezza e moto sono quelli dell'editor, salvo
         // che la mappa dica i suoi (`PROTOTIPO.comandi`, per un prototipo con
         // altri controlli).
-        if (PROTOTIPO.comandi) {
-          await PROTOTIPO.comandi(page, stato.prototipo);
-        } else {
-          await page.click(`[data-set="light"][data-v="${stato.prototipo.luce}"]`);
-          await page.click(`[data-set="width"][data-v="${stato.prototipo.larghezza}"]`);
-          await page.click('[data-set="motion"][data-v="ridotto"]');
-          await larghezzaFerma(page);
-        }
+        await entro(`${qui}, luce, larghezza e moto`, async () => {
+          if (PROTOTIPO.comandi) {
+            await PROTOTIPO.comandi(page, stato.prototipo);
+          } else {
+            await page.click(`[data-set="light"][data-v="${stato.prototipo.luce}"]`);
+            await page.click(`[data-set="width"][data-v="${stato.prototipo.larghezza}"]`);
+            await page.click('[data-set="motion"][data-v="ridotto"]');
+            await larghezzaFerma(page);
+          }
+        });
         // Uno stato può montare il prototipo altrove prima della vista (i
         // fogli stretti della cornice, `editor/comuni.mjs`).
-        if (stato.prototipo.monta) await stato.prototipo.monta(page);
-        await vista.prototipo.prepara(page);
-        await fermo(page);
-        const leggiPezzo = async (pezzo) => {
-          const proprieta = espandi(pezzo.proprieta);
-          if (pezzo.gesto) await gesto(page, radiceSchermo, pezzo.gesto.tipo, pezzo.gesto.prototipo);
-          await fermo(page);
-          const [letti] = await leggi(page, radiceSchermo, [{ selettore: pezzo.prototipo, proprieta }]);
-          if (pezzo.gesto) await riposo(page);
-          if (!letti) {
-            throw new Error(
-              `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo`,
-            );
-          }
-          return letti;
-        };
+        if (stato.prototipo.monta) await entro(`${qui}, montaggio dello stato`, () => stato.prototipo.monta(page));
+        await entro(`${qui}, prepara della vista`, () => vista.prototipo.prepara(page));
+        await entro(`${qui}, attesa delle animazioni`, () => fermo(page));
+        const leggiPezzo = (pezzo) =>
+          entro(`${qui}, pezzo ${pezzo.id}`, async () => {
+            const proprieta = espandi(pezzo.proprieta);
+            if (pezzo.gesto) await gesto(page, radiceSchermo, pezzo.gesto.tipo, pezzo.gesto.prototipo);
+            await fermo(page);
+            const [letti] = await leggi(page, radiceSchermo, [{ selettore: pezzo.prototipo, proprieta }]);
+            if (pezzo.gesto) await riposo(page);
+            if (!letti) {
+              throw new Error(
+                `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo`,
+              );
+            }
+            return letti;
+          });
         // Prima la tavolozza vera, poi le sentinelle al posto dei token della
         // traduzione (`confronto.mjs` spiega perché): la seconda lettura dice
         // di quali token è fatto ogni colore. Le sentinelle sono le stesse per
         // ogni contesto; ogni pezzo le legge con la traduzione del suo.
         const crudi = [];
         for (const pezzo of pezzi) crudi.push(await leggiPezzo(pezzo));
-        await page.evaluate(({ radice: r, sent }) => {
-          const contenitore = document.querySelector(r);
-          // Lo schermo in un iframe (`PROTOTIPO.radice` su un `<iframe>`): le
-          // sentinelle vanno sulla radice del suo documento.
-          const win = contenitore instanceof HTMLIFrameElement ? contenitore.contentDocument.documentElement : contenitore;
-          for (const [t, [r2, g, b]] of Object.entries(sent)) win.style.setProperty(t, `rgb(${r2}, ${g}, ${b})`);
-        }, { radice: radiceSchermo, sent: sentinelle(TRADUZIONI[CONTESTO_DI_BASE]) });
-        await fermo(page);
+        await entro(`${qui}, sentinelle dei token`, async () => {
+          await page.evaluate(({ radice: r, sent }) => {
+            const contenitore = document.querySelector(r);
+            // Lo schermo in un iframe (`PROTOTIPO.radice` su un `<iframe>`): le
+            // sentinelle vanno sulla radice del suo documento.
+            const win = contenitore instanceof HTMLIFrameElement ? contenitore.contentDocument.documentElement : contenitore;
+            for (const [t, [r2, g, b]] of Object.entries(sent)) win.style.setProperty(t, `rgb(${r2}, ${g}, ${b})`);
+          }, { radice: radiceSchermo, sent: sentinelle(TRADUZIONI[CONTESTO_DI_BASE]) });
+          await fermo(page);
+        });
         for (const [i, pezzo] of pezzi.entries()) {
           const finti = await leggiPezzo(pezzo);
           const fub = {};
@@ -166,15 +222,42 @@ try {
             const espr = espressioniFub(v, finti[p], traduzioneDi(pezzo, TRADUZIONI));
             if (espr) fub[p] = espr;
           }
-          valori[pezzo.id] ??= {};
-          valori[pezzo.id][idStato] = {
+          letture[n] ??= [];
+          letture[n].push([pezzo.id, idStato, {
             prototipo: pezzo.prototipo,
             contesto: pezzo.contesto ?? CONTESTO_DI_BASE,
             proprieta: crudi[i],
             fub,
-          };
+          }]);
         }
+      } finally {
         await context.close();
+      }
+      fatti++;
+      console.log(`[${fatti}/${giri.length}] ${qui}: ${pezzi.length} pezzi in ${((Date.now() - inizio) / 1000).toFixed(1)} s`);
+    };
+    // Il primo errore ferma i giri che non sono ancora partiti; quelli in
+    // corso finiscono (o scadono) prima che l'estrazione si fermi.
+    let prossimo = 0;
+    let fermati = false;
+    const operaio = async () => {
+      while (!fermati && prossimo < giri.length) {
+        const n = prossimo++;
+        try {
+          await leggiGiro(n);
+        } catch (errore) {
+          fermati = true;
+          throw errore;
+        }
+      }
+    };
+    const esiti = await Promise.allSettled(Array.from({ length: Math.min(paralleli, giri.length) }, operaio));
+    const caduto = esiti.find((e) => e.status === "rejected");
+    if (caduto) throw caduto.reason;
+    for (const giro of letture) {
+      for (const [id, idStato, lettura] of giro ?? []) {
+        valori[id] ??= {};
+        valori[id][idStato] = lettura;
       }
     }
   } finally {

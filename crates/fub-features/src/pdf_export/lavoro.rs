@@ -96,6 +96,7 @@ const E_PAYLOAD: &str = "e_pdf_job_payload";
 const E_STRUCTURE: &str = "e_pdf_structure_broken";
 const E_PDFA_GLYPHS: &str = "e_pdf_pdfa_glyphs";
 const E_PDFA_VECTOR: &str = "e_pdf_pdfa_vector";
+const E_WRITE: &str = "e_pdf_write_refused";
 
 /// Le stringhe in italiano, aggiunte al catalogo del bundle dei disegni.
 pub(crate) fn in_italian(catalog: StringCatalog) -> StringCatalog {
@@ -223,6 +224,11 @@ pub(crate) fn in_italian(catalog: StringCatalog) -> StringCatalog {
             "Il PDF/A non si è scritto: un disegno a pagina {page} usa una lettera che i \
              caratteri di Fub non hanno. Cambia quel disegno o esporta senza PDF/A.",
         )
+        .with(
+            E_WRITE,
+            "il disco non ha accettato «{doc}»: la cartella è in sola lettura, il disco è \
+             pieno o non è più collegato. Scegli un'altra cartella o libera spazio.",
+        )
 }
 
 /// Le stesse stringhe in inglese.
@@ -347,6 +353,11 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
             E_PDFA_VECTOR,
             "The PDF/A was not written: a drawing on page {page} uses a letter Fub's fonts \
              do not have. Change that drawing or export without PDF/A.",
+        )
+        .with(
+            E_WRITE,
+            "the disk did not accept «{doc}»: the folder is read-only, the disk is full \
+             or no longer connected. Choose another folder or free some space.",
         )
 }
 
@@ -592,7 +603,17 @@ pub fn run_job(
     } else {
         None
     };
-    host.write_document_bytes(&target, &scritto.pdf, expected)?;
+    // Il rifiuto del disco arriva con la prosa del kernel, che nomina il
+    // percorso sul disco: chi legge l'avviso vede il nome nel vault e che cosa
+    // fare. La scrittura è atomica, quindi un PDF che si sostituiva è intatto.
+    host.write_document_bytes(&target, &scritto.pdf, expected)
+        .map_err(|e| match e {
+            PluginError::Io(_) => PluginError::Io(one(E_WRITE, &target)),
+            PluginError::PermissionDenied(_) => {
+                PluginError::PermissionDenied(one(E_WRITE, &target))
+            }
+            altro => altro,
+        })?;
     Ok(serde_json::json!({
         "path": target.as_str(),
         "bytes": scritto.pdf.len(),

@@ -63,11 +63,23 @@ menu della nota.
 
 ## Note da un modello
 
-Fub riconosce un modello dalla cartella `Templates` (sottocartelle comprese).
+Fub riconosce un modello dalla cartella dei modelli, sottocartelle comprese:
+l'impostazione del vault `template.folder` («Cartella dei modelli»), di serie
+`Templates`. Spazi e barre ai capi non contano; vuota vale `Templates`, perché
+la radice farebbe di ogni nota un modello. Una cartella che non c'è non è un
+errore: non ci sono modelli, la palette non ne propone e la vista «Modelli» lo
+dice nominando la cartella. Chi viene da Obsidian la prende dal plugin
+«Template» con «Importa le impostazioni di Obsidian»
+([import-and-export.md](import-and-export.md)). La giornaliera senza un
+modello scelto (`daily.template` vuoto) usa `Daily` della cartella dei
+modelli. La regola è `templates_folder` in
+`crates/fub-features/src/template/names.rs`; il client la ripete per le sue
+proposte in `apps/client/src/ui/template-fields.ts` (`templatesFolder`).
+
 Nella palette, il campo «Modello» di «Nuova nota da un modello», della
 giornaliera, della nota univoca, dell'estrazione e di «Inserisci un modello al
 cursore» propone i modelli della cartella col loro nome; scrivendo parte del
-nome si filtrano, e un modello in `Templates/Libri/` si trova scrivendo
+nome si filtrano, e un modello in `<cartella dei modelli>/Libri/` si trova scrivendo
 «scheda» senza la cartella. Il campo resta libero: un modello fuori dalla
 cartella si scrive per intero. L'elenco dei campi che nominano un modello è
 in `apps/client/src/ui/template-fields.ts`, la domanda in

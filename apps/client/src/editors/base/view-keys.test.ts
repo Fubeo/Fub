@@ -19,12 +19,37 @@ describe("le corsie proposte", () => {
   });
 
   it("una lista con pochi valori fa corsie", () => {
-    expect(defaultLaneKey(["scadenza", "tag", "stato"], rows)).toBe("tag");
+    expect(defaultLaneKey(["scadenza", "tag", "cliente"], rows)).toBe("tag");
   });
 
   it("se nessuna ha pochi valori, quella che ne ha meno", () => {
     const unique = [row("a.md", { cliente: "Rossi", titolo: "x" }), row("b.md", { cliente: "Bianchi", titolo: "y" })];
     expect(defaultLaneKey(["cliente", "titolo"], unique)).toBe("cliente");
+  });
+
+  // UX-1808: la Base «Progetti» con «approvato» (sì/no) prima di «stato».
+  const progetti = [
+    row("a.md", { approvato: false, stato: "In corso", responsabile: "Anna", fase: "1" }),
+    row("b.md", { approvato: true, stato: "Da fare", responsabile: "Anna", fase: "1" }),
+    row("c.md", { approvato: false, stato: "In corso", responsabile: "Bruno", fase: "2" }),
+    row("d.md", { approvato: true, stato: "Fatto", responsabile: "Bruno", fase: "2" }),
+  ];
+
+  it("una proprietà che si chiama stato o status vince sulla casella e sulle altre con pochi valori", () => {
+    expect(defaultLaneKey(["approvato", "responsabile", "stato"], progetti)).toBe("stato");
+    const status = progetti.map((each) => row(each.doc, { approvato: each.properties.approvato, fase: each.properties.fase, Status: each.properties.stato }));
+    expect(defaultLaneKey(["approvato", "fase", "Status"], status)).toBe("Status");
+    expect(defaultLaneKey(["approvato", "fase", "prop.stato"], progetti.map((each) => row(each.doc, { ...each.properties, "prop.stato": each.properties.stato })))).toBe("prop.stato");
+  });
+
+  it("senza stato, una con pochi valori distinti prima della casella sì/no", () => {
+    expect(defaultLaneKey(["approvato", "responsabile"], progetti)).toBe("responsabile");
+  });
+
+  it("la casella sì/no solo se non c'è di meglio; mescolata al testo non conta", () => {
+    expect(defaultLaneKey(["approvato", "scadenza"], [...progetti, row("e.md", { scadenza: day(1) })])).toBe("approvato");
+    const mixed = [row("a.md", { approvato: true }), row("b.md", { approvato: "forse" }), row("c.md", { approvato: "forse" })];
+    expect(defaultLaneKey(["approvato"], mixed)).toBeNull();
   });
 
   it("una proprietà con anche una sola data non conta, e senza testo non c'è proposta", () => {

@@ -117,6 +117,34 @@ fn the_dry_run_names_the_changes_and_writes_nothing() {
 }
 
 #[test]
+fn the_templates_folder_of_obsidian_becomes_the_templates_folder() {
+    const TEMPLATES: &str = r#"{ "folder": "Modelli", "dateFormat": "DD/MM/YYYY" }"#;
+    let (_dir, root, host) = vault(&[
+        ("Modelli/Scheda.md", "# {{title}}\n"),
+        (".obsidian/templates.json", TEMPLATES),
+    ]);
+    assert_eq!(
+        value(&host, "template.folder"),
+        SettingValue::Text("Templates".into()),
+        "di serie"
+    );
+    let report = payload(&import(&host, InvokeMode::Apply).expect("importa"));
+    assert_eq!(
+        value(&host, "template.folder"),
+        SettingValue::Text("Modelli".into())
+    );
+    assert_eq!(report["written"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        report["lost"],
+        json!([{ "from": "templates.json:dateFormat", "why": "no_equivalent" }])
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join(".obsidian/templates.json")).unwrap(),
+        TEMPLATES
+    );
+}
+
+#[test]
 fn the_bookmarks_come_back_as_obsidian_wrote_them() {
     let items = json!([
         { "type": "file", "path": "Nota.md", "subpath": "#Titolo", "title": "Qui" },

@@ -240,6 +240,9 @@ scrive le scelte che Fub sa esprimere:
   proprietà, interruzioni di riga rigorose);
 - da `appearance.json`: la luce e la misura del testo;
 - da `daily-notes.json`: cartella, formato e modello della giornaliera;
+- da `templates.json` (il plugin «Template»): la cartella dei modelli
+  (`template.folder`); i formati di data e ora di Moment tornano per nome, e
+  una cartella vuota lascia quella di Fub;
 - da `hotkeys.json`: le scorciatoie dei comandi che hanno un gemello in Fub
   (palette, schede, riquadri, barre laterali, piegatura, zoom, formattazione),
   una per comando;

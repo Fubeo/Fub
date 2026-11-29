@@ -228,7 +228,7 @@ const RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery) => IndexResu
   // stessa resa della lettura, come la darebbe il kernel per la carta.
   render_print: (q) => {
     const doc = (q as { doc: string }).doc;
-    const html = printComments(doc, OUTPUT[doc] ?? (doc === LIVE_DOC && LIVE !== null ? plainHtml(LIVE.text, true, true) : plainHtml(CORPUS[doc] ?? "")));
+    const html = printComments(doc, OUTPUT[doc] ?? (doc === LIVE_DOC && LIVE !== null ? (LIVE.print ?? plainHtml(LIVE.text, true, true)) : plainHtml(CORPUS[doc] ?? "")));
     return { kind: "render_print", value: { html, parts: [] } };
   },
   render_embed: (q) => {

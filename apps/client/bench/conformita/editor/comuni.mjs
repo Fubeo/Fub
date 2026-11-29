@@ -98,3 +98,31 @@ export async function passo(page, titolo) {
 
 export const DIMENSIONI = ["width", "height"];
 export const ALLINEAMENTO = ["display", "align-items", "justify-content"];
+
+/// Tiene aperto l'avviso del prototipo: `toast()` lo chiude da sé dopo 4,2 s
+/// (6 s con un'azione, il suo `toastT`), e la lettura dei pezzi, due giri
+/// con le sentinelle, su un PC carico passa quel tempo: l'avviso spariva a
+/// metà e l'estrazione si fermava su «non trova un elemento visibile»
+/// (controllo del 2026-11-29). `toastT` non si raggiunge dalla pagina (sta
+/// nello scope dello script), così un osservatore rimette `hidden` a falso
+/// quando il timer lo chiude.
+export async function fermaAvviso(page) {
+  await page.evaluate(() => {
+    const avviso = document.querySelector("#win #toast");
+    new MutationObserver(() => {
+      if (avviso.hidden) avviso.hidden = false;
+    }).observe(avviso, { attributes: true, attributeFilter: ["hidden"] });
+  });
+}
+
+/// Lo stesso per l'avviso dell'app: `notify()` lo toglie dopo 5 s, ma non
+/// mentre il puntatore è sopra (`armToast` di `src/ui/notify.ts`). Un
+/// `mouseenter` sull'avviso ferma il suo tempo, come un puntatore che lo
+/// legge, senza muovere il mouse vero, che resta fuori (controllo del
+/// 2026-11-29: a 700 px scuro, su un PC carico, l'avviso spariva prima
+/// della lettura).
+export async function fermaToast(page) {
+  await page.evaluate(() => {
+    for (const toast of document.querySelectorAll("#toasts .toast")) toast.dispatchEvent(new MouseEvent("mouseenter"));
+  });
+}

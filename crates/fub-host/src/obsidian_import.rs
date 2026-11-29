@@ -2,10 +2,10 @@
 //! come impostazioni di Fub.
 //!
 //! Chi migra apre in Fub il vault che aveva in Obsidian, e `.obsidian/` è già
-//! lì: la cartella resta ignorata (non è parte del vault), ma quattro suoi
-//! file dicono scelte che Fub sa esprimere — dove vanno allegati e note nuove,
-//! che forma hanno i link, come si comporta l'editor, la giornaliera, la luce,
-//! le scorciatoie.
+//! lì: la cartella resta ignorata (non è parte del vault), ma alcuni suoi
+//! file dicono scelte che Fub sa esprimere — dove vanno allegati, note nuove e
+//! modelli, che forma hanno i link, come si comporta l'editor, la giornaliera,
+//! la luce, le scorciatoie.
 //! Questo comando le traduce una per una e scrive soltanto quelle.
 //!
 //! Niente si perde in silenzio: ogni chiave dei file di Obsidian che non
@@ -50,10 +50,11 @@ pub const OBSIDIAN_IMPORT: &str = "settings.import_obsidian";
 
 /// La cartella delle impostazioni di Obsidian, nella radice del vault.
 const DIR: &str = ".obsidian";
-/// I file letti: impostazioni generali, aspetto, giornaliera.
+/// I file letti: impostazioni generali, aspetto, giornaliera, modelli.
 const APP: &str = "app.json";
 const APPEARANCE: &str = "appearance.json";
 const DAILY: &str = "daily-notes.json";
+const TEMPLATES: &str = "templates.json";
 const BOOKMARKS: &str = "bookmarks.json";
 const HOTKEYS: &str = "hotkeys.json";
 const WORKSPACES: &str = "workspaces.json";
@@ -69,6 +70,8 @@ const MAX_BYTES: u64 = 1024 * 1024;
 const DAILY_FOLDER: &str = "daily.folder";
 const DAILY_FORMAT: &str = "daily.format";
 const DAILY_TEMPLATE: &str = "daily.template";
+/// Anche la cartella dei modelli è di `fub.template`.
+const TEMPLATES_FOLDER: &str = "template.folder";
 
 pub(crate) fn spec() -> CommandSpec {
     CommandSpec::new(OBSIDIAN_IMPORT, Text::key("host.obsidian_import.title"))
@@ -220,6 +223,26 @@ pub fn translate(
         }
     }
     out
+}
+
+/// Traduce `templates.json`, il plugin «Template» di Obsidian: la sua cartella
+/// è la cartella dei modelli di Fub. I formati di data e ora di `{{date}}` e
+/// `{{time}}` sono di Moment, e Fub non ha quella scelta: tornano per nome.
+/// Una cartella vuota, in Obsidian, è nessuna cartella: non c'è niente da
+/// scrivere, e Fub resta sulla sua.
+pub fn translate_templates(templates: &Map<String, Value>, out: &mut Translation) {
+    for (name, value) in templates {
+        match (name.as_str(), value) {
+            ("folder", Value::String(raw)) => {
+                let folder = fub_abi::rules::folders::normalized(raw.trim()).trim();
+                if !folder.is_empty() {
+                    out.write(TEMPLATES, name, TEMPLATES_FOLDER, text(folder));
+                }
+            }
+            ("folder", _) => out.lose(TEMPLATES, name, Why::Value),
+            _ => out.lose(TEMPLATES, name, Why::NoEquivalent),
+        }
+    }
 }
 
 /// I comandi di Obsidian che hanno un gemello in Fub, con la chiave della sua
@@ -677,6 +700,7 @@ pub(crate) fn invoke(
     let app = read_config(root, APP)?;
     let appearance = read_config(root, APPEARANCE)?;
     let daily = read_config(root, DAILY)?;
+    let templates = read_config(root, TEMPLATES)?;
     let hotkeys = read_config(root, HOTKEYS)?;
     let workspaces =
         match read_config(root, WORKSPACES)?.and_then(|mut file| file.remove("workspaces")) {
@@ -701,6 +725,7 @@ pub(crate) fn invoke(
     if app.is_none()
         && appearance.is_none()
         && daily.is_none()
+        && templates.is_none()
         && hotkeys.is_none()
         && bookmarks.is_none()
         && workspaces.is_none()
@@ -713,6 +738,9 @@ pub(crate) fn invoke(
     }
     let mut translation = translate(app.as_ref(), appearance.as_ref(), daily.as_ref());
     translation.lost.extend(unread_snippets);
+    if let Some(templates) = &templates {
+        translate_templates(templates, &mut translation);
+    }
     if let Some(hotkeys) = &hotkeys {
         translate_hotkeys(hotkeys, &mut translation);
     }
@@ -948,6 +976,34 @@ mod tests {
                 "daily-notes.json:autorun"
             ]
         );
+    }
+
+    #[test]
+    fn the_templates_folder_comes_from_the_template_plugin() {
+        let mut out = Translation::default();
+        let templates = object(json!({
+            "folder": "/Modelli/Note/",
+            "dateFormat": "DD-MM-YYYY",
+            "timeFormat": 12
+        }));
+        translate_templates(&templates, &mut out);
+        assert_eq!(written(&out, TEMPLATES_FOLDER), Some(text("Modelli/Note")));
+        let lost: Vec<&str> = out.lost.iter().map(|lost| lost.from.as_str()).collect();
+        assert_eq!(
+            lost,
+            ["templates.json:dateFormat", "templates.json:timeFormat"]
+        );
+
+        // Nessuna cartella, in Obsidian, è la radice: Fub resta sulla sua.
+        let mut out = Translation::default();
+        translate_templates(&object(json!({ "folder": " / " })), &mut out);
+        assert_eq!(written(&out, TEMPLATES_FOLDER), None);
+        assert!(out.lost.is_empty(), "{:?}", out.lost);
+
+        let mut out = Translation::default();
+        translate_templates(&object(json!({ "folder": 3 })), &mut out);
+        assert_eq!(written(&out, TEMPLATES_FOLDER), None);
+        assert_eq!(out.lost[0].from, "templates.json:folder");
     }
 
     #[test]

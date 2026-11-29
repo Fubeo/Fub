@@ -354,3 +354,62 @@ fn la_nota_in_una_cartella_si_trova_per_nome_e_l_errore_non_dice_il_disco() {
         assert!(!detto.contains(disco), "{scritto:?}: {detto}");
     }
 }
+
+/// **Una cartella in sola lettura** (segnalazione del collaudo UX-720): lo
+/// spazio «Esporta in PDF» chiede di sostituire un PDF che c'è in una cartella
+/// dove non si scrive. Il lavoro finisce con un errore tipato, che non porta
+/// il percorso del disco, e il PDF di prima resta com'era, byte per byte; un
+/// PDF nuovo nella stessa cartella non lascia niente, nemmeno un file a metà.
+#[cfg(unix)]
+#[test]
+fn una_cartella_in_sola_lettura_e_un_errore_e_il_pdf_di_prima_resta() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_dir, root) = vault();
+    let cartella = root.join("Uscite");
+    std::fs::create_dir_all(&cartella).unwrap();
+    let vecchio = b"%PDF-1.7 il PDF di prima".to_vec();
+    std::fs::write(cartella.join("Dune.pdf"), &vecchio).unwrap();
+    let host = aperto(&root);
+    let eventi = host.subscribe(None).unwrap();
+
+    std::fs::set_permissions(&cartella, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // Chi scrive comunque (root, certi file system) non prova niente.
+    if std::fs::write(cartella.join(".prova"), b"").is_ok() {
+        std::fs::remove_file(cartella.join(".prova")).unwrap();
+        std::fs::set_permissions(&cartella, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("la cartella si scrive anche in sola lettura: prova saltata");
+        return;
+    }
+
+    let disco = root.as_str().to_owned();
+    for (target, replace) in [("Uscite/Dune.pdf", true), ("Uscite/Nuovo.pdf", false)] {
+        invoca(
+            &host,
+            PDF_WRITE_PAGES,
+            json!({ "pages": elenco(), "target": target, "replace": replace, "note": "Dune.md" }),
+        )
+        .expect("accodato: la cartella si controlla quando si scrive");
+        let esito = loop {
+            let notizia = eventi
+                .recv_timeout(Duration::from_secs(60))
+                .expect("il lavoro finisce");
+            if let Event::JobDone { result, .. } = notizia.event {
+                break result;
+            }
+        };
+        let errore = esito.expect_err("la cartella non si scrive");
+        let detto = format!("{errore} · {errore:?}");
+        assert!(!detto.contains(&disco), "{target}: {detto}");
+        // Dice il nome nel vault, che chi legge l'avviso riconosce.
+        assert!(errore.to_string().contains(target), "{target}: {errore:?}");
+    }
+    std::fs::set_permissions(&cartella, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert_eq!(std::fs::read(cartella.join("Dune.pdf")).unwrap(), vecchio);
+    let rimasti: Vec<String> = std::fs::read_dir(&cartella)
+        .unwrap()
+        .map(|voce| voce.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(rimasti, vec!["Dune.pdf".to_owned()]);
+}

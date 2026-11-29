@@ -5,7 +5,7 @@ use super::*;
 pub(super) fn catalog_it() -> StringCatalog {
     view::day::day_strings_it(StringCatalog::new("it"))
         .with(VIEW_TITLE, "Modelli")
-        .with(EMPTY, "Nessun modello nella cartella Templates.")
+        .with(EMPTY, "Nessun modello nella cartella «{folder}».")
         .with(CALENDAR_TITLE, "Calendario")
         .with(CALENDAR_PREV, "Mese prima")
         .with(CALENDAR_NEXT, "Mese dopo")
@@ -247,10 +247,15 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_GROUP, "Modelli e giornaliere")
         .with(S_DAILY_FOLDER, "Cartella delle giornaliere")
         .with(S_DAILY_FOLDER_DESC, "Dove `note.daily` crea le note. Viaggia col vault.")
+        .with(S_FOLDER, "Cartella dei modelli")
+        .with(
+            S_FOLDER_DESC,
+            "Dove stanno i modelli delle note, sottocartelle comprese: la palette li propone e la vista «Modelli» li elenca. Vuota: Templates.",
+        )
         .with(S_DAILY_TEMPLATE, "Modello della giornaliera")
         .with(
             S_DAILY_TEMPLATE_DESC,
-            "Modello usato per la nota di oggi quando non esiste ancora.",
+            "Modello usato per la nota di oggi quando non esiste ancora. Vuoto: Daily nella cartella dei modelli.",
         )
         .with(S_DAILY_FORMAT, "Nome della giornaliera")
         .with(
@@ -286,7 +291,7 @@ pub(super) fn catalog_it() -> StringCatalog {
 pub(super) fn catalog_en() -> StringCatalog {
     view::day::day_strings_en(StringCatalog::new("en"))
         .with(VIEW_TITLE, "Templates")
-        .with(EMPTY, "No templates in Templates/.")
+        .with(EMPTY, "No templates in the {folder} folder.")
         .with(CALENDAR_TITLE, "Calendar")
         .with(CALENDAR_PREV, "Previous month")
         .with(CALENDAR_NEXT, "Next month")
@@ -525,10 +530,15 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_GROUP, "Templates and daily notes")
         .with(S_DAILY_FOLDER, "Daily notes folder")
         .with(S_DAILY_FOLDER_DESC, "Where `note.daily` creates notes. It travels with the vault.")
+        .with(S_FOLDER, "Templates folder")
+        .with(
+            S_FOLDER_DESC,
+            "Where note templates live, subfolders included: the palette suggests them and the Templates view lists them. Empty: Templates.",
+        )
         .with(S_DAILY_TEMPLATE, "Daily note template")
         .with(
             S_DAILY_TEMPLATE_DESC,
-            "Template used by `note.daily` when the note does not exist.",
+            "Template used by `note.daily` when the note does not exist. Empty: Daily in the templates folder.",
         )
         .with(S_DAILY_FORMAT, "Daily note name")
         .with(

@@ -9,7 +9,8 @@ import type { CommandOutcome, RenderedDocument } from "../host/contract";
 import { printBlocks } from "./paginate/measure";
 import type { BlockSource, Scheduler } from "./paginate/slices";
 import { LISTEN_COMMAND, loadRun, parseRequest, QUEUE_LIMIT, REQUEST_TOPIC, startHeadlessExport, WRITE_COMMAND, type HeadlessDeps } from "./headless";
-import { loadPipeline, pageListOf } from "./headless-run";
+import { loadPipeline } from "./headless-run";
+import { pageListOf } from "./page-list";
 import { defaultProfile } from "./profile";
 import type { measureSheets } from "./probe";
 

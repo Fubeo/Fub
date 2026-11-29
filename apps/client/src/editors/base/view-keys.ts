@@ -18,30 +18,54 @@ function laneText(raw: unknown): string | null {
   return values.map((each) => String(each.value)).join(", ");
 }
 
-/// Le corsie di una Bacheca che non le dice: fra le proprietà `keys` (nel
-/// loro ordine), la prima di testo o di lista con pochi valori nelle righe
-/// della vista (al più `FEW_LANES`, e almeno due note in una corsia); se
-/// nessuna ne ha pochi, quella che ne ha meno. Mai una data, un numero o una
-/// casella: una proprietà con anche un solo valore di quelle specie non conta.
-export function defaultLaneKey(keys: readonly string[], rows: readonly BaseRow[]): string | null {
-  let fewest: { key: string; count: number } | null = null;
-  for (const key of keys) {
-    const distinct = new Set<string>();
-    let valued = 0;
-    let text = true;
-    for (const row of rows) {
-      const raw = row.properties[key];
-      if (raw === undefined || raw === null || propertyValues(raw).length === 0) continue;
-      const shown = laneText(raw);
-      if (shown === null) { text = false; break; }
-      valued++;
-      distinct.add(shown);
-    }
-    if (!text || valued === 0) continue;
-    if (distinct.size <= FEW_LANES && distinct.size < valued) return key;
-    if (fewest === null || distinct.size < fewest.count) fewest = { key, count: distinct.size };
+/// I nomi di proprietà che dicono lo stato di una nota: fanno corsie prima
+/// delle altre (UX-1808).
+const STATUS_NAMES: ReadonlySet<string> = new Set(["stato", "status"]);
+
+/// Che corsie fa una proprietà nelle righe della vista: di testo (o lista),
+/// di casella (soli valori sì/no), o nessuna (`null`: una data, un numero,
+/// sì/no mescolati al testo, o nessun valore).
+function laneSpecies(key: string, rows: readonly BaseRow[]): { kind: "text"; distinct: number; valued: number } | { kind: "checkbox" } | null {
+  const distinct = new Set<string>();
+  let valued = 0, bools = 0;
+  for (const row of rows) {
+    const raw = row.properties[key];
+    if (raw === undefined || raw === null) continue;
+    const values = propertyValues(raw);
+    if (values.length === 0) continue;
+    if (values.every((each) => each.kind === "bool")) { bools++; continue; }
+    const shown = laneText(raw);
+    if (shown === null) return null;
+    valued++;
+    distinct.add(shown);
   }
-  return fewest?.key ?? null;
+  if (bools > 0) return valued === 0 ? { kind: "checkbox" } : null;
+  return valued === 0 ? null : { kind: "text", distinct: distinct.size, valued };
+}
+
+/// Le corsie di una Bacheca che non le dice, fra le proprietà `keys` (nel
+/// loro ordine), con i valori delle righe della vista:
+/// 1. una proprietà di testo che si chiama «stato» o «status»;
+/// 2. la prima di testo o di lista con pochi valori (al più `FEW_LANES`, e
+///    almeno due note in una corsia);
+/// 3. quella di testo con meno valori;
+/// 4. solo se non c'è di meglio, la prima casella sì/no.
+/// Mai una data o un numero: una proprietà con anche un solo valore di quelle
+/// specie, o che mescola sì/no e testo, non conta. (Prima di questa regola
+/// la superficie prova le proprietà dichiarate Stato e poi Selezione.)
+export function defaultLaneKey(keys: readonly string[], rows: readonly BaseRow[]): string | null {
+  let few: string | null = null;
+  let fewest: { key: string; count: number } | null = null;
+  let checkbox: string | null = null;
+  for (const key of keys) {
+    const species = laneSpecies(key, rows);
+    if (species === null) continue;
+    if (species.kind === "checkbox") { checkbox ??= key; continue; }
+    if (STATUS_NAMES.has(key.replace(/^prop\./, "").trim().toLocaleLowerCase())) return key;
+    if (few === null && species.distinct <= FEW_LANES && species.distinct < species.valued) few = key;
+    if (fewest === null || species.distinct < fewest.count) fewest = { key, count: species.distinct };
+  }
+  return few ?? fewest?.key ?? checkbox;
 }
 
 /// Quante righe della vista hanno una data nella proprietà `key`.

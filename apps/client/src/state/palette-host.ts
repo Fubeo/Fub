@@ -1,11 +1,11 @@
 // Ciò che la palette dei comandi chiede a chi la ospita, costruito una volta
 // per tutte le shell: nessuna delle quattro voci disegna.
-import { notesByName, notesInFolder, vaultEntries } from "../host/query";
+import { notesByName, notesInFolder, settings, vaultEntries } from "../host/query";
 import { applyIntent } from "../ui/intents";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
 import { focusedSurfaceCommands } from "./document-controller";
-import { TEMPLATES_FOLDER } from "../ui/template-fields";
+import { TEMPLATE_PLUGIN, templatesFolderOf } from "../ui/template-fields";
 
 /// Quanti documenti la palette suggerisce a campo vuoto.
 export const DOCUMENT_WINDOW = 200;
@@ -38,7 +38,13 @@ export const paletteHost = {
   // I modelli: le note della cartella dei modelli, sottocartelle comprese; con
   // del testo quelle il cui nome combacia, dalla più pertinente (la domanda di
   // `@` ristretta a una cartella). Un modello in `Templates/Libri/` si trova
-  // scrivendo «scheda», senza la cartella.
-  listTemplates: (text: string) =>
-    notesInFolder(TEMPLATES_FOLDER, text, TEMPLATE_WINDOW).catch(() => []),
+  // scrivendo «scheda», senza la cartella. La cartella è l'impostazione
+  // «Cartella dei modelli», letta a ogni domanda (che la palette già rimanda
+  // finché si scrive): cambiata, la proposta dopo la segue. Un'impostazione
+  // che non si legge vale `Templates`; una cartella che non c'è non propone
+  // niente, e il campo resta libero.
+  listTemplates: async (text: string) => {
+    const folder = templatesFolderOf(await settings(TEMPLATE_PLUGIN).catch(() => []));
+    return notesInFolder(folder, text, TEMPLATE_WINDOW).catch(() => []);
+  },
 };

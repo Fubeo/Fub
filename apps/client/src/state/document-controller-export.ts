@@ -14,7 +14,7 @@ import { api } from "../host/ipc";
 import { renderPrint, resolvedReference } from "../host/query";
 import { drawingFonts } from "./drawing-fonts";
 import type { VaultFontList, VaultFontSource } from "../export/sections/fonts";
-import { state } from "./store";
+import { openVaultRoot, state, vaultArg } from "./store";
 import { noteProperties, settings, syntaxForms } from "../host/query";
 import type { RenderedDocument } from "../host/contract";
 import { documentSessions, flushPendingSave } from "./document-session";
@@ -27,10 +27,59 @@ import { Pane, panes } from "./document-controller-state";
 import { mediaTransport } from "./document-controller-ports";
 import { docTitle } from "./document-controller-draw";
 import { reveal } from "./document-controller-modes";
+import { handToSystem } from "./vault";
+import { themeSeries } from "../theme/theme";
+import { vaultFolders } from "../host/query";
+import type { PdfToWrite } from "../export/save";
+import { WRITE_COMMAND } from "../export/headless";
 import { deniedSaves, heldWhy } from "./document-controller-save";
 
 const exportSpacePart = lazyPart(() => import("../export/space"));
 const exportProfilePart = lazyPart(() => import("../export/profile"));
+const savePart = lazyPart(() => Promise.all([import("../export/save"), import("../export/save-dialog"), import("../ui/form-dialog")]));
+
+/// L'ultima cartella in cui si è salvato un PDF, per vault: la volta dopo il
+/// dialogo propone quella. Vale per la sessione.
+const lastPdfFolder = new Map<string, string>();
+
+/// Quante cartelle del vault il dialogo «Salva il PDF» elenca.
+const PDF_FOLDER_LIMIT = 2000;
+
+/// «Esporta» dello spazio su una nota: chiede dove e scrive il PDF nel vault
+/// col comando del core. `false` se il core non ha lo scrittore del PDF (un
+/// core senza la funzione disegno): lo spazio passa allora dalla stampa.
+async function savePdfOf(doc: string, build: (fontFaces: readonly string[]) => Promise<PdfToWrite | null>): Promise<boolean> {
+  if (!state.commandSpecs.some((spec) => spec.id === WRITE_COMMAND)) return false;
+  const vault = openVaultRoot();
+  const [{ savePdf }, { askPdfTarget }, { promptForm }] = await savePart.load();
+  await savePdf(() => build([themeSeries().fonts]), {
+    doc,
+    title: pageName(doc),
+    folders: async () => {
+      const page = await vaultFolders({ offset: 0, limit: PDF_FOLDER_LIMIT });
+      return { items: page.items.map((folder) => folder.path), more: Math.max(0, page.total - page.offset - page.items.length) };
+    },
+    ask: askPdfTarget,
+    confirmReplace: async (path) =>
+      (await promptForm({
+        title: t("pdf_export.save.replace_title"),
+        message: t("pdf_export.save.replace_message", { path }),
+        fields: [],
+        okLabel: t("pdf_export.save.replace_ok"),
+      })) !== null,
+    // Il vault di quando si è chiesto: se intanto ne è aperto un altro, il
+    // core rifiuta invece di scrivere nel vault sbagliato.
+    invoke: (command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
+    notify: (message, tone, actions) => notify(message, tone, actions),
+    follow: (id, name, tell) => nameJob(id, name, tell),
+    reveal: (path, open) => void handToSystem(path, open),
+    lastFolder: {
+      get: () => lastPdfFolder.get(vault ?? "") ?? null,
+      set: (folder) => lastPdfFolder.set(vault ?? "", folder),
+    },
+  });
+  return true;
+}
 /// L'esportazione chiesta da fuori (T79): fuori dal pacchetto dell'avvio,
 /// come lo spazio; la presenza comincia quando arriva.
 export const headlessExportPart = lazyPart(() => import("../export/headless"));
@@ -165,6 +214,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
         await documentSessions.flush(doc);
       },
       vaultFonts: printVaultFonts,
+      savePdf: (build) => savePdfOf(doc, build),
       // Il frontmatter dall'indice: icona, autore e proprietà del frontespizio.
       properties: () => noteProperties(doc),
       // I PDF incorporati, per le loro pagine in coda (T74).
