@@ -183,7 +183,13 @@ stesso punto: «Apri a lato su B3», «Apri a lato alla pagina 3», «Apri a lat
 - **Dall'albero:** si trascinano i file del vault. Nasce una scheda per
   file, senza copie.
 - **Dal computer:** si trascinano file sulla lavagna, o «Aggiungi file…»
-  della lavagna vuota. I file passano dal deposito (sotto).
+  della lavagna vuota. I file passano dal deposito (sotto). Si leggono come
+  nell'albero (`readDropped`): un file senza percorso su disco entra coi suoi
+  byte; uno che non si legge ferma il gesto, prima di scrivere, con una frase
+  che dice che cosa fare.
+- **Dal vault, con «Aggiungi file»** della barra o del menu: la scheda nasce
+  al centro della vista o al posto libero più vicino, come «Aggiungi testo»,
+  così più file aggiunti di fila non si coprono.
 - **Dagli appunti:** Ctrl+V incolla schede copiate da una lavagna di Fub, file,
   immagini o testo. Le celle copiate da un foglio diventano una scheda di
   testo con una tabella Markdown.

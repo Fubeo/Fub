@@ -227,7 +227,12 @@ Da e verso gli altri programmi:
   creazione»: un nome preso, anche soltanto per maiuscole, diventa il primo
   libero (`foto 1.png`, `Viaggio 1/`) e niente si sovrascrive. Un file oltre
   64 MiB, un nome inservibile o una scrittura rifiutata restano fuori e
-  l'esito li elenca uno per uno col perché;
+  l'esito li elenca uno per uno col perché. Un file senza percorso su disco
+  (da un altro programma o dalla rete) entra coi byte del rilascio:
+  WebKitGTK ne rifiuta la voce del file system («Path does not exist»), e
+  `readDropped` (`ui/vault-transfer.ts`) ripiega sul `File`. Ciò che non si
+  legge per nessuna strada resta fuori con una frase che dice di trascinarlo
+  dalla cartella del computer o di usare Importa ▸ File…;
 - «Importa file…» e «Importa una cartella…», nel menu di una cartella e del
   titolo, fanno lo stesso con il selettore del sistema, senza trascinare;
 - una voce trascinata fuori offre il file vero sul disco: `text/uri-list` con
