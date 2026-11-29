@@ -54,6 +54,7 @@ import { state } from "../state/store";
 import type { Lifetime } from "./lifetime";
 import { notify } from "./notify";
 import { SHELL_KEYS, type ShellCommandId } from "./shell-keys.generated";
+import { readKeys } from "./key-reading";
 
 /// La chiave d'impostazione che tiene la scorciatoia di un comando.
 ///
@@ -951,10 +952,6 @@ function write(a: Chord): string {
   return [...mods, a.key.length === 1 ? a.key.toUpperCase() : a.key].join("-");
 }
 
-/// Una scorciatoia **come si preme**: `Mod-Shift-f` diventa `Ctrl+Shift+F`, o
-/// `⌘⇧F` su macOS. È la forma da mostrare a chi legge, mai da confrontare; con
-/// più alternative si mostra la prima, e una scorciatoia che non si sa
-/// leggere resta com'è scritta invece di sparire.
 /// Come si leggono i tasti con un nome: `pagedown` non è un tasto che si trova.
 const KEY_NAMES: Record<string, string> = {
   arrowleft: "←",
@@ -1012,6 +1009,12 @@ export function modifierName(
   }
 }
 
+/// Una scorciatoia **come si preme**: `Mod-Shift-f` diventa `Ctrl+Shift+F`, o
+/// `⌘⇧F` su macOS. È la forma da confrontare a vista con ciò che si scrive
+/// (impostazioni, `aria-keyshortcuts` dei menu), mai la chiave di un
+/// confronto; con più alternative si mostra la prima, e una scorciatoia che
+/// non si sa leggere resta com'è scritta invece di sparire. Per mostrarla a
+/// chi legge si passa da `readBinding`.
 export function displayBinding(
   binding: string | null | undefined,
   platform: KeyboardPlatform = keyboardPlatform(globalThis.navigator?.platform ?? ""),
@@ -1034,6 +1037,15 @@ export function displayBinding(
       return parts.join(mac ? "" : "+");
     })
     .join(" ");
+}
+
+/// `displayBinding` nella forma che si legge, uguale in ogni posto che mostra
+/// la scorciatoia (`ui/key-reading.ts`): «Ctrl O», «Ctrl Maiusc ↑».
+export function readBinding(
+  binding: string | null | undefined,
+  platform: KeyboardPlatform = keyboardPlatform(globalThis.navigator?.platform ?? ""),
+): string {
+  return readKeys(displayBinding(binding, platform));
 }
 
 /// I nomi di `KeyboardEvent.key` che l'accordo scrive minuscoli.

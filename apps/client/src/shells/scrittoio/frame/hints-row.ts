@@ -1,6 +1,6 @@
 // La riga dei suggerimenti (E6): al centro della banda, in grigio, i tasti
-// utili per ciò che si sta facendo. «Ctrl+B grassetto · Ctrl+I corsivo ·
-// Ctrl+K collega» con del testo scelto, «/ inserisce un blocco · @ persone e
+// utili per ciò che si sta facendo. «Ctrl B grassetto · Ctrl I corsivo ·
+// Ctrl K collega» con del testo scelto, «/ inserisce un blocco · @ persone e
 // date» su una riga qualunque.
 //
 // La porta sta in `editors/core/hints.ts`: chi ha il fuoco (un editor, il suo
@@ -9,8 +9,9 @@
 // frecce di un elenco, il «/» che si scrive). Qui c'è la riga, che si abbona
 // alla porta e scrive i comandi coi tasti **della persona**:
 // l'accordo di `allCommands()`, cambiato nelle Preferenze o dichiarato, letto
-// con `displayBinding`. Una scorciatoia tolta dalla persona toglie la voce; due
-// comandi sullo stesso tasto lasciano la voce a quello che il tasto esegue.
+// con `readBinding`, nella forma dei menu (UX-023). Una scorciatoia tolta
+// dalla persona toglie la voce; due comandi sullo stesso tasto lasciano la
+// voce a quello che il tasto esegue.
 //
 // La riga cambia dopo una pausa breve, non a ogni battuta né a ogni freccia: la
 // fonte avvisa (`changed`, che conta un cambiamento e basta), e la riga rilegge
@@ -28,6 +29,7 @@ import { currentHints, type HintItem, onHintsChanged } from "../../../editors/co
 import { settings } from "../../../host/query";
 import { onLanguage } from "../../../i18n/strings";
 import { onEvent } from "../../../state/kernel";
+import { readKeys } from "../../../ui/key-reading";
 import {
   allCommands,
   type CommandEntry,
@@ -36,6 +38,7 @@ import {
   keyboardPlatform,
   type KeyboardPlatform,
   keyName,
+  readBinding,
   modifierName,
   onKeyOverridesLoaded,
   parseChords,
@@ -59,11 +62,11 @@ export interface HintPart {
 }
 
 /// Un tasto come si legge: `Mod` è Ctrl (⌘ sul Mac), `Shift-ArrowUp` è
-/// «Shift+↑», `/` resta `/`, `Escape` è «Esc».
+/// «Maiusc ↑», `/` resta `/`, `Escape` è «Esc».
 function keyLabel(key: string, platform: KeyboardPlatform): string {
   const held = modifierName(key, platform);
-  if (held !== null) return held;
-  return parseChords(key) ? displayBinding(key, platform) : keyName(key, platform);
+  if (held !== null) return readKeys(held);
+  return readKeys(parseChords(key) ? displayBinding(key, platform) : keyName(key, platform));
 }
 
 /// La chiave con cui due tasti si riconoscono uguali nella stessa riga.
@@ -110,7 +113,7 @@ export function resolveHints(
       const key = sameKey(binding);
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ keys: [displayBinding(binding, platform)], say: item.say });
+      out.push({ keys: [readBinding(binding, platform)], say: item.say });
     } else {
       const fresh = item.keys.filter((key) => !seen.has(sameKey(key)));
       if (fresh.length === 0 || fresh.length !== item.keys.length) continue;

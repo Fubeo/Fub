@@ -11,6 +11,7 @@ import { pageName } from "../../../rules/mirrored";
 import { on, state } from "../../../state/store";
 import { icon } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
+import { readKeys } from "../../../ui/key-reading";
 import { setTooltip } from "../../../ui/tooltip";
 import { chordOf, keepLabelled, run } from "./commands";
 import { byId } from "./dom";
@@ -52,9 +53,11 @@ export function mountPill(lifetime: Lifetime): void {
     }
     if (title) title.textContent = doc ? pageName(doc) : t("frame.pill.empty");
     pill.toggleAttribute("data-empty", !doc);
+    // Il riquadro dei tasti si legge come nei menu, «Ctrl O» (UX-023); il
+    // suggerimento resta col «+» come quelli di tutti gli altri bottoni.
     const chord = chordOf(PILL_COMMAND);
     if (key) {
-      key.textContent = chord;
+      key.textContent = readKeys(chord);
       key.hidden = chord === "";
     }
     pill.setAttribute("aria-label", doc ? t("frame.pill.at", { title: pageName(doc) }) : t("frame.pill"));

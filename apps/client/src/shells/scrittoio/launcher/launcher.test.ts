@@ -759,7 +759,7 @@ describe("scegliere una riga", () => {
     world.answer = () => offer("Idea nuova");
     launcher.open("all");
     typed("Idea nuova");
-    expect([...document.querySelectorAll(".launcher-note b, .launcher-note kbd")].map((each) => each.textContent)).toEqual(['launcher.note.all.none {"query":"Idea nuova"}', "Shift+Enter", ">"]);
+    expect([...document.querySelectorAll(".launcher-note b, .launcher-note kbd")].map((each) => each.textContent)).toEqual(['launcher.note.all.none {"query":"Idea nuova"}', "context.key.shift ↵", ">"]);
     press(field(), "Enter", { shiftKey: true });
     await settle();
     expect(world.log).toEqual(["create Idea nuova in -", "open Nuova.md", "focus editor"]);
@@ -879,7 +879,7 @@ describe("scegliere una riga", () => {
     const rows = [...document.querySelectorAll<HTMLElement>(".launcher-row")];
     expect(rows[0]!.querySelector(".launcher-row-title")!.textContent).toBe("Titolo shell.note.new");
     expect(rows[0]!.querySelector(".launcher-row-main .sr-only")!.textContent).toBe(", Descrizione shell.note.new");
-    expect(rows[0]!.querySelector(".launcher-row-meta[data-mono]")!.textContent).toBe("Ctrl+N");
+    expect(rows[0]!.querySelector(".launcher-row-meta[data-mono]")!.textContent).toBe("Ctrl N");
     // Il raggio di un comando del nucleo sta nell'anteprima: la riga resta una.
     expect(rows[1]!.querySelector(".launcher-row-meta")).toBeNull();
     press(field(), "ArrowDown");
@@ -978,7 +978,7 @@ describe("scegliere una riga", () => {
   it("una riga d'aiuto mostra il suo tasto, e Invio non fa niente", async () => {
     world.answer = () => listed([{ kind: "help", key: "k:shell.switcher", entry: command("shell.switcher", "Mod-o") }]);
     launcher.open("help");
-    expect(document.querySelector(".launcher-row-meta[data-mono]")!.textContent).toBe("Ctrl+O");
+    expect(document.querySelector(".launcher-row-meta[data-mono]")!.textContent).toBe("Ctrl O");
     press(field(), "Enter");
     await settle();
     expect(surface()).not.toBeNull();
@@ -1335,7 +1335,7 @@ describe("le risposte che arrivano tardi", () => {
     world.answer = () => offer("Stampa");
     launcher.open("all");
     typed("Stampa");
-    expect(said()).toBe('launcher.note.all.none {"query":"Stampa"}launcher.note.suggest.create {"key":"Shift+Enter","name":"Stampa","commands":">"}');
+    expect(said()).toBe('launcher.note.all.none {"query":"Stampa"}launcher.note.suggest.create {"key":"context.key.shift ↵","name":"Stampa","commands":">"}');
     world.answer = () => listed([note("R1/Stampa.pdf")]);
     emit("documents");
     expect(titles()).toEqual(["Stampa"]);
@@ -2414,7 +2414,7 @@ describe("l'anteprima secondo la specie della riga", () => {
     expect(card().hidden).toBe(false);
     expect(cardTitle()).toBe("Titolo shell.note.new");
     expect(card().querySelector(".launcher-preview-text")!.textContent).toBe("Descrizione shell.note.new");
-    expect(document.querySelector(".launcher-preview-card + .launcher-preview-meta .launcher-preview-key")!.textContent).toBe("Ctrl+N");
+    expect(document.querySelector(".launcher-preview-card + .launcher-preview-meta .launcher-preview-key")!.textContent).toBe("Ctrl N");
     expect(document.querySelector(".launcher-preview-sheet")!.hasAttribute("data-empty")).toBe(true);
   });
 
