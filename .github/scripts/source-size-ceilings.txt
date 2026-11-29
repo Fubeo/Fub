@@ -8,7 +8,7 @@
 2896 apps/client/bench/grid-gestures.mjs
 2223 apps/client/bench/webview/run.mjs
 1547 apps/client/src/desktop-shell.ts
-2617 apps/client/src/editors/base/surface.ts
+2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
 1543 apps/client/src/editors/canvas/parity.test.ts
@@ -69,7 +69,7 @@
 1553 crates/fub-disegno/src/gesti/strumento.rs
 1513 crates/fub-disegno/src/profilo/unione.rs
 1928 crates/fub-features/src/backlinks.rs
-2054 crates/fub-features/src/base.rs
+1978 crates/fub-features/src/base.rs
 1680 crates/fub-features/src/draw/create.rs
 2039 crates/fub-features/src/draw/interop.rs
 1641 crates/fub-features/src/graph.rs

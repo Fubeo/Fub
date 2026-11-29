@@ -333,7 +333,8 @@ function folderOf(doc: string): string {
 /// portare a due note. Le domande si raggruppano per (cartella della riga,
 /// pagina), che dà la stessa risposta, e le note trovate si leggono in una
 /// domanda sola, con le proprietà che il piano chiede. Un link rotto non si
-/// manda. Niente da fare se la vista non ha riepiloghi di Relazione.
+/// manda. Niente da fare se la vista non ha riepiloghi di Relazione né
+/// colonne «Collegata da» (`linked_from.<chiave>`).
 export async function linkedNotes(deps: BaseSurfaceDeps, plan: Pick<BasePlan, "relations" | "linkedProps">, rows: readonly BaseRowInput[], signal?: AbortSignal): Promise<BaseLinkedNote[]> {
   if (plan.relations.length === 0) return [];
   const pages = new Map<string, { key: string; folder: string; target: LinkTarget; from: string }>();
