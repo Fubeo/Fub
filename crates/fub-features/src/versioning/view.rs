@@ -46,7 +46,7 @@ pub const VERSION_KEEP: &str = "version.keep";
 /// Mostra il contenuto di una versione; l'istante sta nel payload.
 pub(super) const A_PREVIEW: &str = "preview";
 /// Chiude l'anteprima aperta.
-const A_CLOSE_PREVIEW: &str = "close_preview";
+pub(super) const A_CLOSE_PREVIEW: &str = "close_preview";
 /// Chiede di ripristinare la versione il cui istante sta nel payload: il
 /// pannello domanda prima di riscrivere la nota.
 const A_RESTORE: &str = "restore";
@@ -433,6 +433,39 @@ fn same_notes(action: &UiAction, host: &dyn ReadApi) -> Option<DocId> {
     (activate.as_str() == drawn).then_some(activate)
 }
 
+/// La Cronologia di una nota che non ha versioni, col perché (UX-033): spento
+/// il versioning, che è spento e dove si riaccende; un file oltre il tetto, che
+/// non avrà versioni; altrimenti quando nasce la prima, con le regole che
+/// valgono adesso.
+fn no_versions(doc: &DocId, host: &dyn ReadApi) -> Result<UiNode, PluginError> {
+    let on = host
+        .setting(VERSIONING_ENABLED_KEY)
+        .ok()
+        .and_then(|value| value.as_toggle())
+        .unwrap_or(true);
+    let (title, detail) = if !on {
+        (Text::key(EMPTY_OFF), Text::key(EMPTY_OFF_DETAIL))
+    } else if over_the_cap(doc, None, host)? {
+        (
+            Text::key(EMPTY),
+            Text::message(EMPTY_TOO_LARGE, vec![cap_in_mib()]),
+        )
+    } else {
+        let minutes = Retention::read(host).interval / MS_MINUTE;
+        let detail = match minutes {
+            0 => Text::key(EMPTY_FIRST),
+            1 => Text::key(EMPTY_FIRST_INTERVAL_ONE),
+            n => Text::message(EMPTY_FIRST_INTERVAL, vec![Arg::int("minutes", n as i64)]),
+        };
+        (Text::key(EMPTY), detail)
+    };
+    Ok(UiNode::new(UiKind::EmptyState {
+        title,
+        detail: Some(detail),
+        action: None,
+    }))
+}
+
 /// Il pannello senza una domanda in corso: la forma che le prove interne
 /// disegnano.
 #[cfg(test)]
@@ -452,7 +485,7 @@ fn tree_asking(host: &dyn ReadApi, asked: Option<u64>) -> Result<UiNode, PluginE
     let entry = docs.get(doc.as_str());
     let versions = versions_of_docs(entry);
     if versions.is_empty() {
-        return Ok(UiNode::empty_state(Text::key(EMPTY)));
+        return no_versions(&doc, host);
     }
     // `versions` non vuota implica una voce: l'anteprima la riusa.
     let entry = entry.expect("versioni non vuote implicano una voce dell'indice");
