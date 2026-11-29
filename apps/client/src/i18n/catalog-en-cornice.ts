@@ -325,6 +325,9 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "inspector.follows": "Following: {doc}",
 "inspector.follows_doc": "Follows the note",
 "inspector.follows_none": "No note in front",
+"inspector.more": "More tabs",
+"inspector.group_note": "This note",
+"inspector.group_vault": "This vault",
 // --- the search trigger in the titlebar -------------------------------
 "command-search.placeholder": "Search the vault…",
 "command-search.hint": "Search the vault. Palette: Mod-Shift-P",
