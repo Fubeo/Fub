@@ -195,11 +195,7 @@ export const paintMethods = {
     } else {
       this._viewport.removeAttribute("aria-activedescendant");
     }
-    const name = this._root.querySelector<HTMLElement>(".grid-cell-name");
-    if (name) {
-      const label = this._isVisiblePosition(active) ? cellA1(active) : "";
-      if (name.textContent !== label) name.textContent = label;
-    }
+    this._nameBox.show(this._isVisiblePosition(active) ? cellA1(active) : "");
   },
 
   /// Le righe: quelle bloccate nella testa, le altre nel corpo, con un

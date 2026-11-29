@@ -10,6 +10,17 @@ virtualizzata. Supporta tastiera, schede dei fogli, formula bar e copia TSV
 le celle visibili; raggiunti i due estremi, lasciano la griglia e proseguono
 verso gli altri controlli della shell. Nessuna battuta attraversa IPC.
 
+La **casella del nome**, a sinistra della formula, mostra la cella attiva e,
+come in Excel, ci si scrive per andare altrove: una cella (`B12`), un
+intervallo (`B2:C5`, `Foglio2!A1:C3`), un nome o una tabella, poi Invio. La
+regola è quella di «Vai a» (Ctrl+G, F5): il riferimento lo risolve il comando
+`edit.goTo` del provider, e casella e finestra leggono il testo allo stesso
+modo (`apps/client/src/editors/grid/go-to.ts`). Riuscito, il fuoco torna alla
+griglia sulla selezione nuova. Un riferimento che la cartella non conosce si
+dice sotto la casella, e il fuoco resta lì per correggerlo; Esc rimette il nome
+della cella attiva e torna alla griglia senza cambiare niente
+(`apps/client/src/editors/grid/name-box.ts`).
+
 Una cartella di Excel si apre con i valori salvati nel file e si modifica a
 comandi; la forma è descritta nel [modello del
 documento](../architecture/document-model.md).
