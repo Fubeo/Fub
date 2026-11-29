@@ -85,9 +85,9 @@ pub(super) fn base_create(
 }
 
 /// Il testo della Base nuova: il filtro sulla cartella in cui nasce (niente
-/// filtro nella radice) e una vista Tabella. È la forma che il «/» scrive
-/// (`baseFileText` nel client), riletta dal modello: il comando non promette
-/// un file che la Base non saprebbe aprire.
+/// filtro nella radice) e una vista Tabella, riletta dal modello: il comando
+/// non promette un file che la Base non saprebbe aprire. Il «/» dell'editor
+/// passa da qui; l'host finto del client la ripete (`fakeBaseText`).
 pub(super) fn source(doc: &DocId, view: &str) -> Result<String, PluginError> {
     let folder = doc
         .as_str()
@@ -297,7 +297,7 @@ mod tests {
             .unwrap(),
         );
         assert_eq!(doc.as_str(), "Libri/2026/Base.base");
-        // Lo stesso testo del «/» (`baseFileText` in `slash.test.ts`).
+        // Lo stesso testo dell'host finto (`fakeBaseText` in `fake-base.ts`).
         assert_eq!(
             host.read_document(&doc).unwrap(),
             "filters:\n  condition:\n    file: path\n    op: in_folder\n    value: \"Libri/2026\"\nviews:\n  - name: \"Tabella\"\n    type: table\n"
