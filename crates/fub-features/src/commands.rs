@@ -267,6 +267,8 @@ const P_WIKILINK_MANY: &str = "plan.wikilink.many";
 const P_REPLACE: &str = "plan.replace";
 const P_CREATE: &str = "plan.create";
 const P_RENAME: &str = "plan.rename";
+/// «Nuova sottopagina» che sposta la nota: da dove a dove, e la nota che nasce.
+const P_SUBPAGE: &str = "plan.subpage";
 const P_TRASH: &str = "plan.trash";
 const P_RESTORE: &str = "plan.restore";
 const P_EMPTY_TRASH: &str = "plan.empty_trash";

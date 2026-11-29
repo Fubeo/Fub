@@ -26,7 +26,7 @@ import type {
 } from "../host/contract";
 import { pageName } from "../rules/organizer";
 import { errorText } from "../host/errors";
-import { stableIdentifier, trapFocus } from "./a11y";
+import { identifier, stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
@@ -254,17 +254,46 @@ function readParameter(
 // non lo è più.
 
 /// Il piano in righe leggibili: il riassunto, poi una riga per nota.
+///
+/// Una riga dice il nome della pagina. Quando due note del piano hanno lo
+/// stesso nome — «Progetti.md» che diventa «Progetti/_index.md», due «Idee» in
+/// due cartelle — il nome non le distingue più, e ogni riga dice il percorso
+/// nel vault (UX-711).
 export function planLines(plan: CommandPlan): string[] {
   const changes = new Map<string, number>();
   for (const p of plan.edits) {
     changes.set(p.doc, (changes.get(p.doc) ?? 0) + p.edit.edits.length);
   }
-  return plan.docs.map((doc) => {
+  const names = plan.docs.map((doc) => pageName(doc));
+  const ambiguous = new Set(names).size < names.length;
+  return plan.docs.map((doc, i) => {
     const n = changes.get(doc);
-    const name = pageName(doc);
+    const name = ambiguous ? doc : names[i]!;
     if (n === undefined) return name;
     return t("palette.plan_edits", { doc: name, count: n });
   });
+}
+
+/// L'elenco del piano con la sua didascalia, o niente per un piano senza note
+/// (una copia, una cartella nuova): il sommario basta, e un riquadro vuoto
+/// sotto non direbbe niente. La didascalia dice che cosa sono quei nomi, e
+/// dà il nome all'elenco per chi legge con lo screen reader.
+export function planList(plan: CommandPlan): HTMLElement[] {
+  const lines = planLines(plan);
+  if (lines.length === 0) return [];
+  const caption = document.createElement("div");
+  caption.className = "palette-plan-caption";
+  caption.id = identifier("palette-plan-caption");
+  caption.textContent = t("palette.plan_caption");
+  const list = document.createElement("ul");
+  list.className = "plain-list palette-plan";
+  list.setAttribute("aria-labelledby", caption.id);
+  for (const line of lines) {
+    const row = document.createElement("li");
+    row.textContent = line;
+    list.append(row);
+  }
+  return [caption, list];
 }
 // --- recenti e preferiti (P06/F16), puri e senza DOM -------------------------
 //
@@ -634,13 +663,6 @@ export async function openSlashPalette(
         const summary = document.createElement("div");
         summary.className = "palette-summary";
         summary.textContent = plan.summary;
-        const details = document.createElement("ul");
-        details.className = "plain-list palette-plan";
-        for (const line of planLines(plan)) {
-          const row = document.createElement("li");
-          row.textContent = line;
-          details.append(row);
-        }
         const actions = document.createElement("div");
         actions.className = "palette-actions";
         const apply = document.createElement("button");
@@ -652,9 +674,7 @@ export async function openSlashPalette(
         cancel.addEventListener("click", returnToList);
         apply.addEventListener("click", () => void run(entry, args, true));
         actions.append(apply, cancel);
-        // Un piano senza note (una copia, una cartella nuova) è il sommario:
-        // niente riquadro vuoto sotto.
-        box.replaceChildren(heading, summary, ...(details.childElementCount > 0 ? [details] : []), actions);
+        box.replaceChildren(heading, summary, ...planList(plan), actions);
         box.hidden = false;
         // Il piano si legge dall'inizio: «Applica» sta in fondo, e il fuoco
         // non deve portarcelo né lasciare la scatola scorsa dall'elenco.
@@ -1329,16 +1349,7 @@ function showLayer(
   summary.textContent = plan.summary;
   box.append(title, summary);
 
-  const list = document.createElement("ul");
-  list.className = "plain-list palette-plan";
-  for (const row of planLines(plan)) {
-    const li = document.createElement("li");
-    li.textContent = row;
-    list.appendChild(li);
-  }
-  // Un piano senza note (una copia, una cartella nuova) è il sommario: niente
-  // riquadro vuoto sotto.
-  if (list.childElementCount > 0) box.appendChild(list);
+  box.append(...planList(plan));
 
   const actions = document.createElement("div");
   actions.className = "palette-actions";

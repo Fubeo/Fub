@@ -551,6 +551,14 @@
   font-weight: var(--weight-medium);
 }
 
+/* La didascalia dell'elenco: dice che cosa sono quei nomi. Sta attaccata al
+   riquadro che nomina, non a metà fra lui e il sommario. */
+.modale .palette-plan-caption {
+  margin: 0 0 calc(-1 * var(--space-3));
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
 .modale .palette-plan {
   flex: 0 1 auto;
   min-height: 72px;

@@ -271,6 +271,14 @@ describe("il piano che si guarda prima di approvarlo", () => {
   });
 });
 
+describe("planLines con due note dallo stesso nome", () => {
+  it("dice i percorsi, così ogni riga si distingue; senza omonimi resta il nome (UX-711)", () => {
+    const plan: CommandPlan = { summary: "", docs: ["Idee.md", "Idee/_index.md", "Idee/Nuova.md"], edits: [] };
+    expect(planLines(plan)).toEqual(["Idee.md", "Idee/_index.md", "Idee/Nuova.md"]);
+    expect(planLines({ summary: "", docs: ["p/A.md", "B.md"], edits: [] })).toEqual(["A", "B"]);
+  });
+});
+
 function mainView(id: string, params: ParamSpec[] = []): ViewSpec {
   return {
     id,

@@ -2234,6 +2234,7 @@
     "note-import-token-state",
     "note-import-token-row",
     "palette-summary",
+    "palette-plan-caption",
     "palette-plan",
     "palette-error",
     "palette-actions",
@@ -4820,6 +4821,7 @@
     "note-import-token-state": "cornice",
     "note-import-token-row": "cornice",
     "palette-summary": "cornice",
+    "palette-plan-caption": "cornice",
     "palette-plan": "cornice",
     "palette-error": "cornice",
     "palette-actions": "cornice",
@@ -11157,6 +11159,7 @@
       "part": "launcher",
       "hooks": [
         "palette-summary",
+        "palette-plan-caption",
         "palette-plan",
         "palette-error"
       ],
@@ -13760,7 +13763,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2584,
+    "hooks": 2585,
     "state_names": 7,
     "assigned_states": 1246,
     "components": 371,
