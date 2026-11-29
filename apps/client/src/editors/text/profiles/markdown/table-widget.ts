@@ -641,7 +641,17 @@ function enterSelectedGrid(view: EditorView): boolean {
     const located = controller.locate();
     if (!located || main.from <= located.from || main.to >= located.to) continue;
     const cell = cellAtOffset(located.parsed, main.head - located.from);
-    if (cell) queueMicrotask(() => controller.grid.focus(cell));
+    // La selezione resta nella sorgente nascosta (la tabella appena messa
+    // sceglie «Colonna 1»): la bolla del testo la mostrerebbe sopra la
+    // griglia mentre si scrive nella cella. Il cursore va all'inizio della
+    // tabella, dove la griglia non la riprende. Dopo l'aggiornamento in
+    // corso: il plugin chiama qui da dentro `update`.
+    queueMicrotask(() => {
+      if (!main.empty && view.state.selection.main.eq(main) && controller.locate()?.from === located.from) {
+        view.dispatch({ selection: { anchor: located.from } });
+      }
+      if (cell) controller.grid.focus(cell);
+    });
     return true;
   }
   return false;
