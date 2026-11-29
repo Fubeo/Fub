@@ -165,6 +165,7 @@ import {
   benchTile,
   PROPERTY_TYPES_SETTING,
 } from "./fake-ipc-impostazioni";
+import { IMPORTS } from "./fake-ipc-importazioni";
 import {
   BUNDLE,
   KNOWN_VAULTS,
@@ -730,6 +731,7 @@ const options: Options = {
   // dall'host vero (vault di prova con «Studio»), le stesse dei test. Una
   // scelta che lo scenario non ha la porta la rifiuta, come nei test.
   // `?componenti=solo-note` parte da un altro stato registrato.
+  ...(IMPORTS.length === 0 ? {} : { imports: IMPORTS }),
   components: COMPONENTS_START === "motore-spento" ? COMPONENT_SCENARIO_MOTORE_SPENTO : COMPONENT_SCENARIO,
   ...(COMPONENTS_START === null ? {} : { componentsStart: COMPONENTS_START }),
   ...(NEW_VAULT ? { initialVault: null, componentsStart: "nuovo" } : {}),
