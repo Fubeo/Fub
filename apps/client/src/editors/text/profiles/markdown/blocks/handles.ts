@@ -17,7 +17,7 @@ import { closeContextMenu, menuKeyFoot, showContextMenu, type MenuItem } from ".
 import { displayBinding } from "../../../../../ui/commands";
 import { writeClipboardText } from "../../../../../platform/clipboard";
 import { errorText } from "../../../../../host/errors";
-import { type Lifetime, openLifetime } from "../../../../../ui/lifetime";
+import { type Lifetime, type Teardown, openLifetime } from "../../../../../ui/lifetime";
 import { iconEl } from "../../../../../ui/icons";
 import { attachTooltip } from "../../../../../ui/tooltip";
 import { withCode, type NoticeMessage } from "../../../../../ui/notify";
@@ -50,7 +50,6 @@ import { blockBytes, type MoveBlockPort, moveWithQuestions, registerMoveIcon } f
 import { type BoardPort, hasCard, registerBoardIcon } from "./to-board";
 import type { SyncBlockPort } from "./sync-to";
 import { edgeDepth, edgeScroll, type EdgeScroll } from "./autoscroll";
-import type { Teardown } from "../../../../../ui/lifetime";
 import type { PropertyType } from "../../../../../host/enums.generated";
 import type { PropertyTypes } from "../page/properties/kind";
 import type { NewOption, RelationPort } from "../page/properties/values";
@@ -1072,8 +1071,8 @@ class HandlesView {
     });
   }
 
-  /// Scrive l'id se manca e copia il link; lo dice, perché negli appunti non
-  /// si vede.
+  /// Scrive l'id se manca e copia il link; lo dice col link come codice (e
+  /// l'id, se è nato adesso), come il prototipo: negli appunti non si vede.
   copyLink(key: BlockKey): void {
     const view = this.view;
     const options = view.state.facet(blocksOptions);
@@ -1082,11 +1081,7 @@ class HandlesView {
       if (anchor.changes) view.dispatch({ changes: anchor.changes, userEvent: "input" });
       const link = blockLink(options.page?.() ?? null, anchor.fragment);
       writeClipboardText(link).then(
-        // Come il prototipo: il link e, se è nato adesso, l'id scritto nel
-        // blocco si mostrano com'è scritto nel file.
-        () => options.notify?.(anchor.changes
-          ? withCode((m) => liveStrings.t("blocks.link.copied_new", m), { link, id: anchor.fragment })
-          : withCode((m) => liveStrings.t("blocks.link.copied", m), { link }), "info"),
+        () => options.notify?.(withCode((m) => liveStrings.t(anchor.changes ? "blocks.link.copied_new" : "blocks.link.copied", m), { link, id: anchor.fragment }), "info"),
         (error: unknown) => options.notify?.(liveStrings.t("blocks.link.failed", { reason: errorText(error, "specie") }), "guasto"),
       );
     });
