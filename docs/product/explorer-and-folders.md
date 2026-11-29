@@ -61,8 +61,9 @@ cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati nelle note (i file portati sulla lavagna vanno dove dice
 `canvas.drop_folder`). Nella nota un allegato che si incorpora (un'immagine,
 un PDF) va al cursore in un blocco suo, con una riga vuota fra lui e il testo
-prima e dopo; in una voce, una citazione o una tabella resta dove cade, e un
-allegato scritto come link resta nel testo (`insertReferencesAtCursor`).
+prima e dopo; trascinato dall'albero va nello stesso modo dove lo si lascia,
+anche a metà di una frase. In una voce, una citazione o una tabella resta dove
+cade, e un allegato scritto come link resta nel testo (`insertReferencesAt`).
 Se la cartella non c'è ancora lo dice e non la crea: la crea il
 primo allegato. Una cartella che comincia con `./` segue la nota, come in
 Obsidian: con `./` l'allegato va accanto alla nota, con `./allegati` in una sua

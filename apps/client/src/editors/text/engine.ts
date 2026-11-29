@@ -845,19 +845,15 @@ export class TextEngine {
     return true;
   }
 
-  /// Inserisce testo nel punto dello schermo dove qualcosa è stato lasciato
-  /// cadere, come battuta dell'utente; il cursore va dopo il testo. Fuori dal
-  /// testo (oltre l'ultima riga) vale la posizione più vicina.
-  public insertAtPoint(x: number, y: number, text: string): boolean {
-    if (this.disposed || this.readOnlyEnabled || text.length === 0 || text.includes("\r")) return false;
-    const at = this.view.posAtCoords({ x, y }, false);
-    this.view.dispatch({
-      changes: { from: at, insert: Text.of(text.split("\n")) },
-      selection: { anchor: at + text.length },
-      userEvent: "input.drop",
-    });
-    this.view.focus();
-    return true;
+  /// Esegue un comando nel punto dello schermo dove qualcosa è stato lasciato
+  /// cadere: `build` riceve la posizione del testo sotto il punto (oltre
+  /// l'ultima riga vale la più vicina) e dice cosa scrivere lì, secondo le
+  /// regole del formato. Il comando scritto prende il fuoco.
+  public runCommandAtPoint(x: number, y: number, build: (pos: number) => StateCommand): boolean {
+    if (this.disposed || this.readOnlyEnabled) return false;
+    const ran = this.runCommand(build(this.view.posAtCoords({ x, y }, false)));
+    if (ran) this.view.focus();
+    return ran;
   }
 
   /// Il blocco visibile in cima, senza toccare selezione né cronologia.
