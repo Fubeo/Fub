@@ -230,14 +230,14 @@ l'IPC.
   di `comments.ts` cambia segni ed elenco in una battuta (`setDocAttribute`);
   `commentPlugin` dà lo sfondo agli intervalli aperti. Il controllo di
   rilettura accetta l'id durevole e la data UTC che il codec dà a un
-  commento nuovo. I commenti si leggono e si scrivono nella scheda Commenti
-  dell'ispettore (`editors/rich/side.ts`, la capacità `panels` della
-  superficie): i fili nell'ordine del testo (`commentThreads`), con chi,
-  quando, il testo commentato e le risposte; un clic sul testo commentato lo
-  seleziona. Nuovo, Rispondi, Risolvi ed Elimina ci sono quando il documento
-  si scrive; un filo si ridisegna soltanto quando cambia. «Nuovo commento» e
-  «Commenti» della barra aprono la scheda. Commenti nuovi soltanto per i
-  formati di `RICH_REVIEW_FORMATS` (`docx`).
+  commento nuovo. Si scrivono nella scheda Commenti dell'ispettore
+  (`side.ts`, capacità `panels`): i fili di `commentThreads` nell'ordine del
+  testo, con Nuovo, Rispondi, Risolvi ed Elimina quando il documento si
+  scrive; commenti nuovi soltanto in `RICH_REVIEW_FORMATS` (`docx`). A
+  margine li mostra `margin.ts`, della vista: un `CommentMargin` del motore,
+  che vive fra un `setDoc` e l'altro, disegna in un velo della pagina, fuori
+  dallo zoom della carta, un fumetto per filo al suo segno, e
+  `commentMarginPlugin` tiene il commento acceso (`rich-comment-on`).
 - Registrare le modifiche è il campo `track` della proiezione
   (`settings.track_changes` del documento), nello schema l'attributo `track`
   del documento. Mentre è acceso, il motore passa ogni transazione
