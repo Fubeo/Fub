@@ -120,7 +120,12 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   solo ciò che si vede (`panels/explorer-view.ts`, `explorer-motion.ts`).
 - **Binario.** Riordino e nascondimento sono `chrome.rail.order` e
   `chrome.rail.hidden`; la voce «Ripristina ordine e icone predefiniti» li
-  riporta a `[]`. Il clic su Cerca o su Note fa la strada della loro
+  riporta a `[]`. Le icone vanno a gruppi separati da un filo
+  (`.rail-sep`, `panels/rail.ts`): Note, Cerca e le view principali sono la
+  navigazione; le view della barra sinistra fanno gruppo per decina del loro
+  `ViewSpec::order` (archivio 0–9, sincronizzazione e pubblicazione 20–29). Il
+  filo nasce solo fra due icone visibili di gruppo diverso, quindi segue
+  l'ordine e le icone nascoste scelte dalla persona. Il clic su Cerca o su Note fa la strada della loro
   scorciatoia (`enterPanel` in `panels/sidebar.ts`): la barra si apre e il
   fuoco entra nel campo della ricerca, col testo già scritto selezionato, o
   nell'albero; un secondo clic sull'icona del pannello davanti chiude la

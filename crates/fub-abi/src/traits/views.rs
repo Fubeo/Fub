@@ -271,6 +271,11 @@ pub struct ViewSpec {
     /// nell'ordine di registrazione. Con tre pannelli decideva la shell per
     /// conoscenza privata di quali fossero; con le superfici del §2.2 non ha più
     /// su cosa decidere.
+    ///
+    /// Nella barra sinistra la **decina** dell'ordine fa anche il gruppo: la
+    /// rail mette un filo fra le icone di decine diverse (0–9 l'archivio,
+    /// 20–29 sincronizzazione e pubblicazione). Una view che vuole stare con
+    /// altre sceglie un ordine nella loro decina.
     #[serde(default)]
     pub order: i32,
     /// È aperta appena la superficie esiste, o aspetta che qualcuno la chieda?

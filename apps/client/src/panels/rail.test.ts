@@ -20,10 +20,10 @@ vi.mock("../host/query", () => ({ settings: async () => [] }));
 vi.mock("../host/ipc", () => ({ api: { setSetting: async () => {} } }));
 vi.mock("../state/kernel", () => ({ onEvent: () => () => {} }));
 
-import type { ParamSpec, ViewSpec } from "../host/contract";
-import { setPrimaryViews } from "../ui/primary-views";
+import type { ParamSpec, SettingEntry, ViewSpec } from "../host/contract";
+import { setPrimaryViews, setSidePanelViews } from "../ui/primary-views";
 import { setSidePanelController } from "../ui/side-panels";
-import { mountRail, syncRail } from "./rail";
+import { applyRailMachineSettings, mountRail, syncRail } from "./rail";
 import { enterVaultPanel, lastShownPanel, showPanel } from "./sidebar";
 
 function mainView(id: string, title: string, params: ParamSpec[] = []): ViewSpec {
@@ -229,4 +229,74 @@ describe("sul telefono la barra è un foglio, e il fuoco resta alla maniglia (#4
       expect(document.activeElement).toBe(document.querySelector("#sidebar > .sheet-grip"));
     });
   }
+});
+
+describe("le icone vanno a gruppi separati da un filo (UX-004)", () => {
+  let unmount: (() => void) | undefined;
+
+  beforeEach(() => {
+    document.body.innerHTML = PAGE;
+    unmount = mountRail();
+  });
+
+  afterEach(() => {
+    unmount?.();
+    setPrimaryViews([]);
+    setSidePanelViews([]);
+  });
+
+  function sideView(id: string, order: number): ViewSpec {
+    return { ...mainView(id, id), surface: "left_sidebar", order } as unknown as ViewSpec;
+  }
+
+  /// Le view della barra come le monta `views.ts`: la spec e il pannello.
+  function declare(...specs: ViewSpec[]): void {
+    setSidePanelViews(specs);
+    document.getElementById("views-left")!.replaceChildren(...specs.map((spec) => {
+      const panel = document.createElement("section");
+      panel.className = "declared-view-panel";
+      panel.dataset.viewId = spec.id;
+      const title = document.createElement("h2");
+      title.className = "panel-title";
+      title.textContent = spec.id;
+      panel.append(title);
+      return panel;
+    }));
+  }
+
+  /// La barra come si legge dall'alto: gli id delle icone visibili, e `|` per
+  /// ogni filo.
+  function column(): string[] {
+    return [...document.querySelectorAll<HTMLElement>("#views-ribbon > .rail-btn[data-panel], #views-ribbon > .rail-sep")]
+      .filter((node) => !node.hidden)
+      .map((node) => node.classList.contains("rail-sep") ? "|" : node.dataset.panel!);
+  }
+
+  it("navigazione, archivio e sincronizzazione stanno in tre gruppi", () => {
+    setPrimaryViews([mainView("graph", "Grafo"), mainView("desk", "Scrivania")]);
+    declare(sideView("trash", 3), sideView("templates", 4), sideView("sync", 20), sideView("conflicts", 22), sideView("sites", 23));
+    syncRail();
+    expect(column()).toEqual(["files", "search", "graph", "desk", "|", "trash", "templates", "|", "sync", "conflicts", "sites"]);
+    const separators = [...document.querySelectorAll("#views-ribbon > .rail-sep")];
+    expect(separators.every((separator) => separator.getAttribute("role") === "separator")).toBe(true);
+    // Un secondo giro non accumula fili.
+    syncRail();
+    expect(document.querySelectorAll("#views-ribbon > .rail-sep")).toHaveLength(2);
+  });
+
+  it("un gruppo nascosto non lascia due fili di fila, e l'ordine scelto porta il filo con sé", () => {
+    declare(sideView("trash", 3), sideView("sync", 20), sideView("sites", 23));
+    syncRail();
+    applyRailMachineSettings([
+      { spec: { key: "chrome.schema" }, value: 1 },
+      { spec: { key: "chrome.rail.hidden" }, value: ["trash"] },
+    ] as unknown as SettingEntry[]);
+    expect(column()).toEqual(["files", "search", "|", "sync", "sites"]);
+
+    applyRailMachineSettings([
+      { spec: { key: "chrome.schema" }, value: 1 },
+      { spec: { key: "chrome.rail.order" }, value: ["sites", "files", "search", "trash", "sync"] },
+    ] as unknown as SettingEntry[]);
+    expect(column()).toEqual(["sites", "|", "files", "search", "|", "trash", "|", "sync"]);
+  });
 });
