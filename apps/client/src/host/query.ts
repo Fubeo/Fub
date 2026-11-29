@@ -438,6 +438,24 @@ export async function backlinkSources(doc: string, limit: number): Promise<{ tot
   return { total: page.total, sources };
 }
 
+/// Lo spazio della foglia dei link nelle proprietà
+/// (`fub_abi::query::PROPERTY_LINK_PREDICATE_NS`).
+export const PROPERTY_LINK_PREDICATE_NS = "fub:property-link";
+
+/// Le note che legano `doc` nella proprietà `key` (foglia `fub:property-link`),
+/// ordinate per id come le dà l'indice, nella finestra `window`; `total` le
+/// conta tutte. La chiave passa così com'è, byte per byte: il payload ha solo
+/// `targets` e `key` (`PropertyLinkPredicate`, `deny_unknown_fields`). La usa
+/// «Collegata da» (`state/relation-linkers.ts`).
+export async function relationLinkers(doc: string, key: string, window: Page): Promise<Paged<DocumentMatch>> {
+  const matching: QueryExpr = {
+    any: [{
+      all: [{ negated: false, predicate: { kind: "custom", ns: PROPERTY_LINK_PREDICATE_NS, predicate: { targets: [doc], key } } }],
+    }],
+  };
+  return matchingDocuments(matching, window, "omit");
+}
+
 /// I documenti di `among` che `doc` cita adesso (i suoi link uscenti), in una
 /// domanda sola. L'indice risponde solo per i documenti che conosce: chi deve
 /// sapere degli altri li chiede a [`existingDocuments`].
