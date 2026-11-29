@@ -32,7 +32,7 @@ vi.mock("../host/ipc", () => ({
 vi.mock("../host/dialog", () => ({ confirm: fake.confirm, pickFile: vi.fn(), pickFolder: vi.fn() }));
 vi.mock("../host/query", () => ({ settings: () => fake.readSettings() }));
 vi.mock("../state/kernel", () => ({ onEvent: vi.fn() }));
-vi.mock("../ui/commands", () => ({ allCommands: () => [], commandOfKeybindingKey: () => null, keybindingKey: (id: string) => id, registerComponentRow: () => () => {} }));
+vi.mock("../ui/commands", () => ({ allCommands: () => [], commandOfKeybindingKey: () => null, keybindingKey: (id: string) => id, registerComponentRow: () => () => {}, registerSettingRow: () => () => {} }));
 vi.mock("../ui/permissions", () => ({
   TRUST_LABELS: {},
   isPermissionKey: () => false,
@@ -362,6 +362,34 @@ describe("il controllo nasce dalla forma del dato", () => {
     expect(fake.setSetting).not.toHaveBeenCalled();
     slider.dispatchEvent(new Event("change", { bubbles: true }));
     await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalledWith("appearance.body", 20));
+  });
+
+  it("nella pagina Aspetto ogni gruppo di scelte è una sola fermata del Tab, anche su «Come il sistema» (UX-207)", async () => {
+    // Come nel catalogo: l'opzione «Come il sistema» ha il valore vuoto.
+    const choice = (key: string, value: string, others: string[]) => entry(
+      key,
+      { kind: "choice", default: "", options: [{ value: "", label: "Come il sistema" }, ...others.map((v) => ({ value: v, label: v }))] },
+      value,
+      "default",
+      "Aspetto",
+    );
+    await openPanel([
+      choice("appearance.theme", "", ["light", "dark"]),
+      choice("appearance.contrast", "", ["normal", "high"]),
+      choice("appearance.motion", "calm", ["calm", "reduced"]),
+    ]);
+    const groups = [...document.querySelectorAll<HTMLElement>('#settings-body [role="radiogroup"]')];
+    expect(groups).toHaveLength(3);
+    // L'ordine del Tab: un solo radio raggiungibile per gruppo, quello scelto.
+    const stops = groups.map((group) =>
+      [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')].filter((radio) => radio.tabIndex >= 0).map((radio) => radio.dataset.choice));
+    expect(stops).toEqual([[""], [""], ["calm"]]);
+    // Dentro il gruppo ci si muove con le frecce, e la fermata segue la scelta.
+    const theme = [...groups[0]!.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    theme[0]!.focus();
+    theme[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    expect(theme.map((radio) => radio.tabIndex)).toEqual([-1, 0, -1]);
+    expect(document.activeElement).toBe(theme[1]);
   });
 });
 
