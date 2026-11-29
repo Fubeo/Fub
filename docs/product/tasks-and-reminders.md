@@ -200,7 +200,12 @@ nota (con la sezione), e due pulsanti: **Apri** chiude il dialogo e porta al
 compito; **Fatto** lo spunta nella nota d'origine e toglie la riga. Il titolo
 conta le righe rimaste («2 promemoria passati», «Un promemoria passato»; con la
 riga «altri» il conto resta «N+») e il fuoco passa al **Fatto** della riga
-dopo. L'ultimo **Fatto** chiude il dialogo: non resta niente da decidere. Prima
+dopo. Con la riga «altri», dopo l'ultimo **Fatto** il dialogo rilegge l'indice
+e mostra i successivi (al più altri 50, senza quelli appena fatti anche se
+l'indice non ha ancora riletto la nota), col fuoco sul primo **Fatto**; se
+l'indice non risponde il dialogo resta aperto e lo dice nella riga «altri».
+Quando non resta nessun promemoria, l'ultimo **Fatto** chiude il dialogo: non
+resta niente da decidere. Prima
 di spuntare il dialogo rilegge l'indice: un compito già spuntato altrove
 sparisce senza essere rovesciato. Se la spunta non riesce lo dice nella riga. Senza
 promemoria passati il dialogo non c'è. Si mostra una volta per vault e per

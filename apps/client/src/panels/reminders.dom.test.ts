@@ -165,6 +165,49 @@ describe("il dialogo dei promemoria passati", () => {
     expect(document.querySelector(".reminders-more")!.textContent).toMatch(/E altri ancora/);
     life.close();
   });
+
+  it("oltre il limite, dopo l'ultimo «Fatto» arrivano i successivi; chiude quando non ne resta nessuno", async () => {
+    const life = openLifetime();
+    const third: ReminderEntry = { ...send, at: 80, text: "Paga la bolletta" };
+    // L'indice non ha ancora riletto la nota spuntata: dà di nuovo il primo.
+    const port = fakePort({ reminders: [call, send, third], more: false });
+    showPastReminders({ reminders: [call], more: true }, port, life, NOW);
+    const title = () => dialog()!.querySelector(".kit-dialog-title")!.textContent;
+    expect(title()).toBe("1+ promemoria passati");
+    const first = button(rows()[0]!, "Fatto");
+    first.focus();
+    first.click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    expect(dialog()).not.toBeNull();
+    expect(rows().map((row) => row.querySelector(".reminders-task")!.textContent)).toEqual(["Manda il preventivo", "Paga la bolletta"]);
+    expect(document.querySelector(".reminders-more")).toBeNull();
+    expect(title()).toBe("2 promemoria passati");
+    expect(document.activeElement).toBe(button(rows()[0]!, "Fatto"));
+    button(rows()[0]!, "Fatto").click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    button(rows()[0]!, "Fatto").click();
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(port.done).toHaveBeenCalledTimes(3);
+    life.close();
+  });
+
+  it("se i successivi non arrivano il dialogo resta aperto e dice perché", async () => {
+    const life = openLifetime();
+    let calls = 0;
+    const port = fakePort({ reminders: [call], more: true }, {
+      ask: vi.fn(async () => {
+        calls += 1;
+        if (calls > 1) throw new Error("l'indice è chiuso.");
+        return { reminders: [call], more: true };
+      }),
+    });
+    showPastReminders({ reminders: [call], more: true }, port, life, NOW);
+    button(rows()[0]!, "Fatto").click();
+    await vi.waitFor(() => expect(document.querySelector(".reminders-more")!.textContent).toMatch(/^Non riesco a mostrare gli altri promemoria: /));
+    expect(rows()).toHaveLength(0);
+    expect(dialog()).not.toBeNull();
+    life.close();
+  });
 });
 
 describe("all'apertura del vault", () => {
