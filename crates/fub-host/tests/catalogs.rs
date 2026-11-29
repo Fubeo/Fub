@@ -328,3 +328,72 @@ fn every_language_of_the_core_says_the_same_things() {
         }
     }
 }
+
+/// Il testo che si legge, senza ciò che è un nome: i segnaposto (`{doc}`,
+/// `{{…}}`), i nomi fra «» e fra backtick. «la cartella «Templates»» è il
+/// nome di una cartella sul disco, non una parola dell'interfaccia.
+fn read_words(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut closing: Vec<char> = Vec::new();
+    for c in text.chars() {
+        match (closing.last(), c) {
+            (Some(&end), c) if c == end => {
+                closing.pop();
+            }
+            (_, '{') => closing.push('}'),
+            (_, '«') => closing.push('»'),
+            (None, '`') => closing.push('`'),
+            (None, c) => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Se il testo dice «template» come parola dell'interfaccia.
+fn says_template(text: &str) -> bool {
+    read_words(text)
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| word == "template" || word == "templates")
+}
+
+/// **In italiano un modello si chiama «modello», ovunque** (UX-6201). Il menu
+/// diceva «Nota da un modello…» e il dialogo che apriva «Nuova nota da
+/// template», col campo «Template»: la stessa cosa con due nomi. Si guardano
+/// i cataloghi italiani montati, del core e di ogni feature ufficiale: titoli
+/// e descrizioni dei comandi, campi, errori, impostazioni.
+#[test]
+fn italian_calls_a_template_modello() {
+    let mut found = Vec::new();
+    let mut scan = |origin: &str, catalogs: &[StringCatalog]| {
+        for catalog in catalogs.iter().filter(|c| c.locale == "it") {
+            for (key, text) in &catalog.entries {
+                if says_template(text) {
+                    found.push(format!("{origin} · {key}: «{text}»"));
+                }
+            }
+        }
+    };
+    scan("core", &catalogs_of_the_core());
+    for feature in fub_features::every_official_feature() {
+        scan(feature.id, &fub_host::settings::catalog_assembled(feature));
+    }
+    assert!(
+        found.is_empty(),
+        "queste frasi italiane dicono «template»: scrivi «modello»:\n  {}",
+        found.join("\n  ")
+    );
+}
+
+/// L'autoprova: la parola si vede, un nome fra «» o un segnaposto no.
+#[test]
+fn the_word_template_is_seen() {
+    assert!(says_template("Nuova nota da template"));
+    assert!(says_template("Template"));
+    assert!(says_template("Cartella dei templates."));
+    assert!(!says_template("Vuota: la cartella «Templates»."));
+    assert!(!says_template("Il modello «{template}» non c'è."));
+    assert!(!says_template("Cosa inserisce `note.insert_template`."));
+    assert!(!says_template("Nuova nota da un modello"));
+}
