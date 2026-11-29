@@ -15,6 +15,7 @@
 // Mentre la casella ha il fuoco, la griglia che si ridisegna non le riscrive
 // il testo sotto le dita: il nome nuovo arriva quando la si lascia.
 import { t } from "../../i18n/strings";
+import { composingKey } from "../../kit/ime";
 import type { GridRun } from "./engine-host";
 import { goToParams, goToReference, goToRefusalText } from "./go-to";
 
@@ -36,7 +37,7 @@ export class NameBox {
   /// Il biglietto dell'ultimo Invio: una risposta più vecchia non scrive.
   private _ticket = 0;
 
-  constructor(private readonly _port: NameBoxPort, signal: AbortSignal) {
+  constructor(private readonly port: NameBoxPort, signal: AbortSignal) {
     const id = `grid-cell-name-error-${++counter}`;
     this.input = document.createElement("input");
     this.input.type = "text";
@@ -61,7 +62,7 @@ export class NameBox {
       this.input.value = this._shown;
     }, { signal });
     this.input.addEventListener("keydown", (event) => {
-      if (event.isComposing) return;
+      if (composingKey(event)) return;
       if (event.key === "Enter") {
         event.preventDefault();
         event.stopPropagation();
@@ -72,7 +73,7 @@ export class NameBox {
         this._ticket += 1;
         this._clearError();
         this.input.value = this._shown;
-        this._port.back();
+        this.port.back();
       }
     }, { signal });
   }
@@ -94,15 +95,15 @@ export class NameBox {
     // Niente scritto: come Esc, si torna alla griglia dov'era.
     if (!reference) {
       this.input.value = this._shown;
-      this._port.back();
+      this.port.back();
       return;
     }
     const ticket = ++this._ticket;
-    const run = await this._port.go(JSON.stringify(goToParams(reference)));
+    const run = await this.port.go(JSON.stringify(goToParams(reference)));
     if (ticket !== this._ticket) return;
     if (run.ok) {
       this._clearError();
-      this._port.back();
+      this.port.back();
       return;
     }
     // La stessa frase della finestra di «Vai a» (`go-to.ts`).
