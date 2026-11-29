@@ -237,10 +237,44 @@ fn a_type_whose_frontmatter_does_not_read_is_named_not_guessed() {
 }
 
 #[test]
-fn tipo_that_names_nothing_is_said_too() {
-    let host = vault(&[("A.md", "---\ntipo: 3\n---\n")]);
-    assert_eq!(state(&host, "A.md"), TypeState::NotAName);
-    assert_eq!(key_of(&TypeState::NotAName), S_NOT_A_NAME);
+fn tipo_that_names_no_type_is_a_property_of_the_person() {
+    // `tipo` è una chiave comune (Obsidian, chi tiene schede di clienti): un
+    // valore che non porta a un tipo, senza la cartella dei tipi nel nome, non
+    // è un tipo perso. Nessun avviso, e la nota non cambia.
+    let host = vault(&[
+        ("Tipi/Libro.md", LIBRO),
+        ("Rossi.md", "---\ntipo: cliente\nforma: srl\n---\n"),
+        ("Verifica.md", "---\ntipo: scritta\n---\n"),
+        ("Collegata.md", "---\ntipo: \"[[Cliente]]\"\n---\n"),
+        ("Altrove.md", "---\ntipo: \"[[Archivio/Libro]]\"\n---\n"),
+        ("Numero.md", "---\ntipo: 3\n---\n"),
+        ("Elenco.md", "---\ntipo: [lavoro, casa]\n---\n"),
+        ("Dune.md", "---\ntipo: \"[[Tipi/Libro]]\"\n---\n"),
+        ("Emma.md", "---\ntipo: libro\n---\n"),
+        ("Perso.md", "---\ntipo: \"[[Tipi/Quadro]]\"\n---\n"),
+        ("Scritto.md", "---\ntipo: tipi/quadro\n---\n"),
+    ]);
+    for doc in [
+        "Rossi.md",
+        "Verifica.md",
+        "Collegata.md",
+        "Altrove.md",
+        "Numero.md",
+        "Elenco.md",
+    ] {
+        let now = state(&host, doc);
+        assert_eq!(now, TypeState::Untyped, "{doc}");
+        assert_eq!(state_text(&now), None, "{doc}");
+    }
+    // Il tipo di Fub va come prima, nelle due forme.
+    assert!(matches!(state(&host, "Dune.md"), TypeState::Typed(_)));
+    assert!(matches!(state(&host, "Emma.md"), TypeState::Typed(_)));
+    // Un tipo nominato col percorso dei tipi e sparito si dice ancora.
+    for doc in ["Perso.md", "Scritto.md"] {
+        let now = state(&host, doc);
+        assert!(matches!(now, TypeState::Missing { .. }), "{doc}: {now:?}");
+        assert_eq!(key_of(&now), S_MISSING);
+    }
 }
 
 #[test]
@@ -254,10 +288,8 @@ fn the_types_folder_follows_the_setting() {
     let moved = with_types_folder(vault(&docs), "/Modelli/Tipi/");
     assert_eq!(types_folder(&moved).as_deref(), Some("Modelli/Tipi"));
     assert!(matches!(state(&moved, "Alien.md"), TypeState::Typed(_)));
-    assert!(matches!(
-        state(&moved, "Dune.md"),
-        TypeState::Missing { .. }
-    ));
+    // `Libro` in testo semplice non porta più a un tipo: è una proprietà.
+    assert_eq!(state(&moved, "Dune.md"), TypeState::Untyped);
     let listed: Vec<_> = counts(&moved)
         .unwrap()
         .into_iter()
@@ -271,6 +303,8 @@ fn the_types_folder_follows_the_setting() {
         matches!(find_type(&off, "Libro"), Err(PluginError::BadArgs(Text::Message(m))) if m.key == E_OFF)
     );
     assert!(counts(&off).unwrap().is_empty());
+    // Con i tipi spenti nessuna nota ha un tipo, e nessuna lo perde.
+    assert_eq!(state(&off, "Alien.md"), TypeState::Untyped);
     let outside = with_types_folder(vault(&docs), "../Tipi");
     assert_eq!(types_folder(&outside), None);
 }

@@ -167,6 +167,13 @@ generi: []
   le relazioni verso un tipo (`Tipi/<Nome>`). Legge anche un link senza
   cartella o il nome in testo semplice (`tipo: Libro`), senza distinguere
   maiuscole e minuscole.
+- `tipo` è una chiave comune anche fuori da Fub (`tipo: cliente`, come in
+  Obsidian). Un valore che non porta a nessun tipo e non nomina la cartella
+  dei tipi (`cliente`, `[[Cliente]]`, un numero, un elenco) è una proprietà
+  come le altre: la nota è senza tipo, nessun avviso, il file resta com'è.
+  Solo un nome col percorso dei tipi (`[[Tipi/Quadro]]`, `Tipi/Quadro`) che
+  non c'è più è un tipo perso, e la nota lo dice. Con i tipi spenti nessuna
+  nota ha un tipo.
 - Due tipi con lo stesso nome in sottocartelle diverse vanno nominati col
   percorso: il nome solo non sceglie, e la nota lo dice.
 - «Nuova nota di un tipo» (`note.from_type`) scrive `tipo`, poi le proprietà

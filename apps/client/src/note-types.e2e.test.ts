@@ -216,6 +216,33 @@ describe("la pagina del tipo", () => {
   });
 });
 
+describe("«tipo» scritto da chi usa il vault", () => {
+  // UX-3800, UX-4800: `tipo: cliente` come in Obsidian, senza un tipo
+  // «cliente» nel vault, è una proprietà come le altre e non un tipo perso.
+  // Ogni caso ha il suo vault: gli editor aperti prima (anche all'avvio)
+  // restano a riposo nel riquadro, e il loro avviso si vedrebbe.
+  const notice = () => document.querySelector(".cm-fub-page-type-notice");
+  const visible = () => [...document.querySelectorAll<HTMLElement>(".pane.focus .cm-fub-page-prop")].map((row) => row.dataset.key);
+
+  it("un valore che non nomina un tipo è una proprietà come le altre, senza avviso", async () => {
+    const rossi = "---\ntipo: cliente\nforma: srl\n---\nDa fatturare.\n";
+    const host = await start({ "Tipi/Libro.md": LIBRO, "Rossi.md": rossi });
+    await open("Rossi.md");
+    await waitFor("le proprietà di Rossi si vedono", () => visible().includes("forma"));
+    await settle(12);
+    expect(notice()).toBeNull();
+    expect(document.querySelector(".cm-fub-page-icon[data-from-type]")).toBeNull();
+    expect(visible()).toEqual(["tipo", "forma"]);
+    expect(host.files()["Rossi.md"]).toBe(rossi);
+  });
+
+  it("un tipo nominato col percorso dei tipi, e che non c'è, si dice come prima", async () => {
+    await start({ "Tipi/Libro.md": LIBRO, "Perso.md": "---\ntipo: \"[[Tipi/Quadro]]\"\nautore: x\n---\nTela.\n" });
+    await open("Perso.md");
+    await waitFor("il tipo perso si dice", () => notice() !== null);
+  });
+});
+
 describe("«In evidenza» in una nota con un tipo", () => {
   it("scrive nel tipo, la testata lo segue, e «Annulla» lo rimette", async () => {
     const host = await start({ "Tipi/Libro.md": LIBRO, "Biblioteca/Dune.md": DUNE });
