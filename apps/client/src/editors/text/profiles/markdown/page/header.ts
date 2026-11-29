@@ -37,6 +37,7 @@ import { openIconPicker } from "./icon-picker";
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
 import { composingKey } from "../../../../../kit/ime";
+import { focusableElements } from "../../../../../ui/a11y";
 import { PAGE_FONTS, pageClassesWith } from "./classes";
 
 export type { PageProperties } from "./featured";
@@ -440,6 +441,17 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       const next = stops[index + (event.key === "ArrowDown" ? 1 : -1)];
       if (next) next.focus();
       else if (event.key === "ArrowDown") host.toBody();
+    });
+    // Per il Tab la testata viene prima del testo (`../../../tab-exit.ts`):
+    // Tab dalla sua ultima voce torna al testo, con la selezione di prima, invece di
+    // saltarlo verso le voci dopo nel contenuto.
+    life.listen(root, "keydown", (event) => {
+      if (event.key !== "Tab" || event.shiftKey || event.defaultPrevented) return;
+      if (composingKey(event) || event.altKey || event.ctrlKey || event.metaKey) return;
+      const stops = focusableElements(root);
+      if (stops.length === 0 || event.target !== stops[stops.length - 1]) return;
+      event.preventDefault();
+      host.focusText();
     });
   }
   return root;

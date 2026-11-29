@@ -613,3 +613,27 @@ describe("la riga degli strumenti della testata", () => {
     }
   });
 });
+
+// UX-206: ogni riquadro della testata chiuso con Esc rende il fuoco al
+// pulsante che l'ha aperto, anche quando la testata nel frattempo si è rifatta.
+describe("Esc nei riquadri della testata", () => {
+  const byText = (text: string) => (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLElement>(".cm-fub-page-tool")].find((button) => button.textContent?.includes(text)) ?? null;
+  const openers: [string, string, (root: HTMLElement) => HTMLElement | null][] = [
+    ["«Aggiungi un'icona»", "Testo", (root) => root.querySelector<HTMLElement>(".cm-fub-page-tool[data-tool=icon]")],
+    ["«Aggiungi una copertina»", "Testo", byText("copertina")],
+    ["l'icona della pagina", NOTE, (root) => root.querySelector<HTMLElement>(".cm-fub-page-icon")],
+    ["«…», le opzioni della pagina", "Testo", (root) => root.querySelector<HTMLElement>(".cm-fub-page-more")],
+  ];
+  it.each(openers)("chiuso il riquadro di %s, il fuoco torna al suo pulsante", (_name, doc, find) => {
+    const view = mount(doc);
+    const opener = find(header(view));
+    expect(opener).not.toBeNull();
+    opener!.focus();
+    opener!.click();
+    const inside = document.activeElement as HTMLElement;
+    expect(inside, "il fuoco è entrato nel riquadro").not.toBe(opener);
+    press(inside, "Escape");
+    expect(document.activeElement).toBe(find(header(view)));
+  });
+});

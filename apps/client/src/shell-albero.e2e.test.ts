@@ -298,6 +298,25 @@ describe("il cassetto sopra i fogli (A-02)", () => {
       }
     });
   });
+
+  // UX-206: Esc chiude il cassetto e il fuoco torna al pulsante che l'ha aperto.
+  it("Esc chiude il cassetto, albero o ispettore, e rende il fuoco a chi l'ha aperto", async () => {
+    await narrow(async () => {
+      await start(VAULT);
+      for (const side of ["sidebar", "inspector"] as const) {
+        const trigger = document.querySelector<HTMLElement>("#rail button")!;
+        trigger.focus();
+        await run(side === "sidebar" ? "shell.sidebar.toggle" : "shell.inspector.toggle");
+        expect(layout().classList.contains(`drawer-${side}-open`)).toBe(true);
+        const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+        (document.activeElement ?? document.body).dispatchEvent(escape);
+        await settle();
+        expect(escape.defaultPrevented).toBe(true);
+        expect(layout().classList.contains(`drawer-${side}-open`)).toBe(false);
+        expect(document.activeElement).toBe(trigger);
+      }
+    });
+  });
 });
 
 describe("il formato si vede", () => {

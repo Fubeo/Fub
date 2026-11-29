@@ -256,6 +256,9 @@ describe("la nota appena nata si nomina dal titolo (UX-412)", () => {
     expect(document.activeElement).not.toBe(title(view));
   });
 
+  // Nel titolo di una nota che c'era già Tab non rinomina: segue l'ordine dei
+  // controlli. Qui il titolo è l'ultima voce della testata, e dopo viene il
+  // testo (`tab-exit.ts`, `textLeadIn`).
   it("una nota che c'era già non porta mai il cursore nel titolo, e lì Tab resta il giro dei controlli", async () => {
     const rename = vi.fn(async () => null);
     const view = mount("Testo", { rename, document: () => ({ documentId: "Nota.md", vault: undefined }) });
@@ -264,6 +267,8 @@ describe("la nota appena nata si nomina dal titolo (UX-412)", () => {
     expect(document.activeElement).not.toBe(title(view));
     const field = title(view);
     field.focus();
-    expect(key(field, "Tab").defaultPrevented).toBe(false);
+    key(field, "Tab");
+    expect(view.hasFocus, "dopo l'ultima voce della testata viene il testo").toBe(true);
+    expect(rename).not.toHaveBeenCalled();
   });
 });

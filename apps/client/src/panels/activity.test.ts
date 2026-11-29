@@ -646,3 +646,43 @@ describe("fermare un lavoro (FUB-001)", () => {
     lifetime.close();
   });
 });
+
+// UX-202, UX-206: come il centro avvisi, il centro attività chiuso con Esc
+// rende il fuoco a chi l'ha aperto: il pulsante da tastiera, il testo dove si
+// scriveva se lo si è aperto col clic.
+describe("il ritorno del fuoco dal centro attività", () => {
+  function open(how: "puntatore" | "tastiera") {
+    document.body.innerHTML = `
+      <div id="testo" tabindex="0" contenteditable="true"></div>
+      <button id="activity-button"></button>
+      <section id="activity-panel" hidden><button id="activity-close"></button><ul id="activity-list"></ul></section>
+    `;
+    const query = vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] } as never);
+    const lifetime = openLifetime();
+    mountActivity(lifetime);
+    const text = document.getElementById("testo")!;
+    const button = document.getElementById("activity-button")!;
+    text.focus();
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    // Il browser dà il fuoco al pulsante premuto prima del clic.
+    button.focus();
+    if (how === "tastiera") button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    button.click();
+    const panel = document.getElementById("activity-panel")!;
+    expect(panel.contains(document.activeElement), "aperto, il fuoco è nel pannello").toBe(true);
+    (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    return { text, button, done: () => (lifetime.close(), query.mockRestore()) };
+  }
+
+  it("aperto da tastiera, Esc torna al pulsante", () => {
+    const { button, done } = open("tastiera");
+    expect(document.activeElement).toBe(button);
+    done();
+  });
+
+  it("aperto col puntatore, Esc torna dove si scriveva", () => {
+    const { text, done } = open("puntatore");
+    expect(document.activeElement).toBe(text);
+    done();
+  });
+});
