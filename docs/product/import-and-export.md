@@ -131,7 +131,13 @@ il nome ha preso un numero.
 
 In ogni CSV, anche fuori da Notion, una colonna con spazi o accenti nel nome
 («Stato di lettura», «Città») è una proprietà come le altre; solo le celle
-lunghe o su più righe vanno nel corpo. Una barra nel titolo di una riga
+lunghe o su più righe vanno nel corpo. Il nome resta intero e si rilegge
+uguale; prende le virgolette solo quando YAML le chiede (`"Note: varie"`).
+Una colonna in cui ogni valore non vuoto è un numero scritto col punto
+diventa numeri (`Anno: 2021`), così la Base la filtra con «è più di»; le
+celle vuote restano vuote. Basta un valore che non lo è (`n/d`, `1,500`) o
+uno con uno zero in testa (`007`, il CAP `00184`) e la colonna resta testo,
+intera, perché un codice non perda i suoi zeri. Una barra nel titolo di una riga
 cambia solo il nome del file (`Fattura 2026-031.md`); il titolo resta intero.
 
 ### Da Notion o da Airtable

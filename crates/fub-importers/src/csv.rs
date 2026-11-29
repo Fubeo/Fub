@@ -7,8 +7,11 @@
 //! `BadArgs` (no guessing — the loss would be silent). Oversized rows
 //! fail explicitly instead of silently dropping the overflow cells.
 //!
-//! Each row becomes one note: scalar cells become frontmatter keys, long or
-//! multiline cells move to the body with a `row_N` reference. The manifest
+//! Each row becomes one note: every column is a frontmatter key under its
+//! own name (quoted only when YAML needs it), long or multiline cells move to
+//! the body. A column whose every non-empty cell is a plain number
+//! (`common::plain_number`) is written as numbers; any other value, `007`
+//! included, keeps the whole column text. The manifest
 //! sets `convertible_to_base: true` when every header is identifier-like and
 //! every row parsed cleanly — a hint for DataViewsOwner, never a `*.base`
 //! write (this crate never writes `*.base`/`*.canvas` paths).
@@ -29,8 +32,8 @@ use fub_abi::transfer::{
 use fub_abi::PluginError;
 
 use crate::common::{
-    bad_args, content_hash_hex, is_cancelled, is_ident, resolve_destination, title_file_stem,
-    write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
+    bad_args, content_hash_hex, is_cancelled, is_ident, plain_number, resolve_destination,
+    title_file_stem, write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
 
@@ -285,8 +288,33 @@ pub(crate) struct CsvRowNote {
     pub convertible: bool,
 }
 
+/// For each column, whether it holds numbers: every non-empty cell is a plain
+/// number (`plain_number`) and at least one cell is non-empty. One cell that
+/// is not (`n/d`, `007`, `1,500`) keeps the whole column text, so no value
+/// changes type behind the person's back and a column of codes stays text.
+pub(crate) fn numeric_columns(table: &CsvTable) -> Vec<bool> {
+    (0..table.headers.len())
+        .map(|column| {
+            let mut any = false;
+            for row in &table.rows {
+                let cell = row.get(column).map(String::as_str).unwrap_or("");
+                let value = cell.trim();
+                if value.is_empty() {
+                    continue;
+                }
+                if !infer_scalar(cell).1 || plain_number(value).is_none() {
+                    return false;
+                }
+                any = true;
+            }
+            any
+        })
+        .collect()
+}
+
 pub(crate) fn row_note(
     headers: &[String],
+    numeric: &[bool],
     row: &[String],
     source_file: &str,
     index: usize,
@@ -332,7 +360,14 @@ pub(crate) fn row_note(
             convertible = false;
         }
         let cell = row.get(hi).map(String::as_str).unwrap_or("");
-        let (scalar, is_scalar) = infer_scalar(cell);
+        let (mut scalar, is_scalar) = infer_scalar(cell);
+        // A numeric column writes its numbers bare (`Anno: 2021`), so the
+        // Base compares them as numbers; empty cells keep their text form.
+        if numeric.get(hi).copied().unwrap_or(false) {
+            if let Some(number) = plain_number(cell.trim()) {
+                scalar = number.to_string();
+            }
+        }
         // Any column name is a property name (`Stato di lettura`, `Città`):
         // the key is quoted when YAML needs it. Only long or multiline cells
         // go to the body.
@@ -439,6 +474,7 @@ impl ImportProvider for CsvImport {
         // before the conflict policy meets the vault, in preview and apply
         // alike.
         let mut taken: BTreeSet<String> = BTreeSet::new();
+        let numeric = numeric_columns(&table);
         for (idx, row) in table.rows.iter().enumerate() {
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                 report.log.push(
@@ -452,7 +488,7 @@ impl ImportProvider for CsvImport {
             }
             let line = table.lines.get(idx).copied().unwrap_or(idx + 2);
             let entry = format!("{}:{}", source.name, line);
-            let note = row_note(&table.headers, row, &source.name, idx);
+            let note = row_note(&table.headers, &numeric, row, &source.name, idx);
             let file_stem =
                 title_file_stem(&note.title).unwrap_or_else(|| format!("row_{}", idx + 1));
             let mut name = format!("{stem_base}-{file_stem}.md");

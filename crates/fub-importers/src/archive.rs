@@ -378,11 +378,13 @@ impl ArchiveImport {
                 let source_file = format!("{archive_name}:{name}");
                 let mut f = folder.clone();
                 f.push(sanitize_component(&stem).unwrap_or_else(|| "csv".to_string()));
+                let numeric = crate::csv::numeric_columns(&table);
                 for (idx, row) in table.rows.iter().enumerate() {
                     if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                         break;
                     }
-                    let note = crate::csv::row_note(&table.headers, row, &source_file, idx);
+                    let note =
+                        crate::csv::row_note(&table.headers, &numeric, row, &source_file, idx);
                     let archive_title: String = note.title.chars().take(60).collect();
                     let fstem = crate::common::title_file_stem(&archive_title)
                         .unwrap_or_else(|| format!("row_{}", idx + 1));
@@ -1009,7 +1011,8 @@ mod tests {
         assert!(markdown.contains("source_file: \"bundle.zip:rows.csv\"\n"));
         assert!(markdown.contains("source_row: 1\nsource_sha: "));
         assert!(markdown.contains("name: Alice\n"));
-        assert!(markdown.contains("detail_2: \"42\"\n"));
+        // Una colonna di soli numeri li scrive come numeri (IMP-712).
+        assert!(markdown.contains("detail_2: 42\n"));
         assert!(markdown.contains("memo: \"  padded #memo  \"\n"));
         assert!(markdown.contains("## detail\n\nfirst\nsecond\n"));
         let direct = crate::csv::CsvImport
@@ -1022,7 +1025,7 @@ mod tests {
         let direct_note = host.read_document(&direct.documents[0].doc).unwrap();
         for value in [
             "name: Alice\n",
-            "detail_2: \"42\"\n",
+            "detail_2: 42\n",
             "memo: \"  padded #memo  \"\n",
             "## detail\n\nfirst\nsecond\n",
         ] {
