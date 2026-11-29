@@ -23308,6 +23308,49 @@ h6.ui-heading {
 .ui-slider input {
   width: 100%;
 }
+/* La data (UX-313): un testo nella lingua di Fub, col calendario dentro il
+   bordo a destra, come l'icona del campo `.dp-in` del prototipo. Il
+   calendario che si apre è il riquadro della data delle proprietà. */
+.ui-date-row {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.ui-date-picker .ui-date-row input {
+  padding-inline-end: var(--control-h);
+  font-variant-numeric: tabular-nums;
+}
+.ui-date-picker input[aria-invalid] {
+  color: var(--danger);
+}
+.ui-date-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ui-date-button:hover {
+  color: var(--text);
+}
+.ui-date-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+.ui-date-button > svg {
+  width: 14px;
+  height: 14px;
+}
+.ui-date-picker input:disabled + .ui-date-button {
+  display: none;
+}
 /* Casella e radio: il segno davanti al suo nome, su una riga che è un
    bersaglio intero. */
 .ui-checkbox,
@@ -27443,6 +27486,35 @@ h6.ui-heading {
   background: transparent;
   color: var(--accent-soft);
   font-weight: var(--weight-bold);
+}
+/* Due note con lo stesso nome (UX-2800): accanto al nome la cartella che le
+   distingue, su un gettone del foglio come le scelte rapide della data, in
+   inchiostro pieno: si legge senza cercarla nel grigio a destra. */
+.launcher-row-where {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 45%;
+  height: 20px;
+  margin-inline-start: var(--space-4);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-chip);
+  background: var(--sheet-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.launcher-row-where > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.launcher-row-where > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
 }
 /* A destra, in grafite: la cartella, il motivo di un comando spento, il
    punto trovato nel testo. Una scorciatoia, una sintassi o un livello sono
