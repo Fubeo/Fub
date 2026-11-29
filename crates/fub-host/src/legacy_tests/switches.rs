@@ -418,6 +418,47 @@ fn the_reminder_notifications_are_a_permission_of_the_tasks_alone() {
     assert!(!allows(TASKS_ID));
 }
 
+/// La casella nella nota chiede la riga successiva di un compito ricorrente
+/// (IMP-1802, IMP-3801) per la rotta privata dei compiti, attraverso l'host
+/// come fa l'app: acceso il componente risponde con la regola di
+/// `note.task.toggle`, spento risponde con un errore, e l'editor spunta lo
+/// stesso senza riga nuova.
+#[cfg(feature = "tasks")]
+#[test]
+fn the_checkbox_in_the_note_asks_the_next_occurrence_to_the_mounted_tasks() {
+    use fub_host::reminders::{RemindersQuery, TASKS_ID};
+
+    let v = Vault::new();
+    let host = headless();
+    host.open(&v.root).expect("opens");
+    let ask = |line: &str| {
+        host.query_index(
+            None,
+            RemindersQuery::next_occurrence(line, "2026-11-19").to_index_query(),
+        )
+    };
+    let line_of = |answer: IndexResult| match answer {
+        IndexResult::Custom(value) => value["line"].clone(),
+        other => panic!("not a custom answer: {other:?}"),
+    };
+    assert_eq!(
+        line_of(ask("- [ ] F24 mensile 🔁 every month 📅 2026-11-16").expect("answers")),
+        serde_json::json!("- [ ] F24 mensile 🔁 every month 📅 2026-12-16")
+    );
+    assert_eq!(
+        line_of(ask("- [ ] Chiamare il commercialista 📅 2026-11-16").expect("answers")),
+        serde_json::Value::Null,
+        "a task that does not recur has no next line"
+    );
+
+    host.set_plugin_enabled(None, TASKS_ID, false)
+        .expect("disables");
+    assert!(
+        ask("- [ ] F24 mensile 🔁 every month 📅 2026-11-16").is_err(),
+        "switched off, the route does not answer"
+    );
+}
+
 /// Questo componente ha ancora questa famiglia? Si chiede alla **politica**, che
 /// è ciò che il cancello legge davvero — non alla mappa del manifest, che non
 /// cambia mai.
