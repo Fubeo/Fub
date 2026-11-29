@@ -132,6 +132,49 @@ fn every_template_command_is_offered_in_the_slash_menu() {
     }
 }
 
+/// Ogni campo che nomina un modello lo dichiara (UX-311): la shell propone le
+/// note della cartella dei modelli per nome invece di farne scrivere il
+/// percorso. La forma nomina un'impostazione che questo componente dichiara
+/// davvero, se no la shell cercherebbe una cartella che nessuno tiene.
+#[test]
+fn every_template_field_offers_the_vault_templates() {
+    let folder = TemplateCommands::settings()
+        .into_iter()
+        .find(|s| s.key == TEMPLATES_FOLDER_KEY)
+        .expect("la cartella dei modelli è un'impostazione di questo componente");
+    assert_eq!(folder.key, TEMPLATES_FOLDER_KEY);
+    let mut shaped = Vec::new();
+    for spec in TemplateCommands::specs() {
+        for param in spec.params.iter().filter(|p| p.name == TEMPLATE) {
+            assert_eq!(
+                param.kind,
+                ParamKind::Text,
+                "{}: resta un testo libero",
+                spec.id
+            );
+            assert_eq!(
+                param.shape,
+                Some(ParamShape::note_in_folder(
+                    TEMPLATE_ID,
+                    TEMPLATES_FOLDER_KEY
+                )),
+                "{}",
+                spec.id
+            );
+            shaped.push(spec.id.clone());
+        }
+    }
+    for id in [
+        NOTES_FROM_TEMPLATE,
+        NOTES_INSERT_TEMPLATE,
+        NOTES_DAILY,
+        NOTES_UNIQUE,
+        NOTES_EXTRACT,
+    ] {
+        assert!(shaped.iter().any(|s| s == id), "{id} non propone i modelli");
+    }
+}
+
 fn ctx_for(date: &str) -> Ctx {
     Ctx {
         date: date.into(),

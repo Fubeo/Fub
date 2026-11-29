@@ -5,13 +5,29 @@ import { applyIntent } from "../ui/intents";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
 import { focusedSurfaceCommands } from "./document-controller";
-import { TEMPLATE_PLUGIN, templatesFolderOf } from "../ui/template-fields";
+import type { SettingEntry } from "../host/contract";
+import type { FolderNotes, NoteInFolder } from "../ui/palette-shapes";
 
 /// Quanti documenti la palette suggerisce a campo vuoto.
 export const DOCUMENT_WINDOW = 200;
-/// Quanti modelli la palette suggerisce: a campo vuoto sono la galleria dei
-/// modelli, e una cartella di modelli raramente ne ha di più.
-export const TEMPLATE_WINDOW = 100;
+/// Quante note propone un campo «una nota di una cartella» (i modelli): a campo
+/// vuoto sono la galleria della cartella, che raramente ne ha di più.
+export const FOLDER_NOTES_WINDOW = 100;
+
+/// La cartella che un'impostazione nomina, con la regola del kernel per i
+/// modelli (`template/names.rs`, `templates_folder`): spazi e slash ai capi non
+/// contano, e un valore vuoto vale quello di serie dello schema, perché la
+/// radice del vault come cartella farebbe di ogni nota una proposta. `null`
+/// quando non c'è niente da cercare: l'impostazione manca, non è un testo, o
+/// anche il valore di serie è vuoto.
+export function settingFolder(entries: readonly SettingEntry[], key: string): string | null {
+  const entry = entries.find((candidate) => candidate.spec.key === key);
+  if (!entry) return null;
+  const clean = (value: unknown) =>
+    typeof value === "string" ? value.trim().replace(/^\/+|\/+$/g, "").trim() : "";
+  const fallback = entry.spec.kind?.kind === "text" ? entry.spec.kind.default : "";
+  return clean(entry.value) || clean(fallback) || null;
+}
 
 /// Ciò che la palette chiede alla shell.
 export const paletteHost = {
@@ -35,16 +51,18 @@ export const paletteHost = {
       ? notesByName(text)
       : vaultEntries({ offset: 0, limit: DOCUMENT_WINDOW }, "document").then((page) => page.items.map((e) => e.id)))
       .catch(() => []),
-  // I modelli: le note della cartella dei modelli, sottocartelle comprese; con
-  // del testo quelle il cui nome combacia, dalla più pertinente (la domanda di
-  // `@` ristretta a una cartella). Un modello in `Templates/Libri/` si trova
-  // scrivendo «scheda», senza la cartella. La cartella è l'impostazione
-  // «Cartella dei modelli», letta a ogni domanda (che la palette già rimanda
-  // finché si scrive): cambiata, la proposta dopo la segue. Un'impostazione
-  // che non si legge vale `Templates`; una cartella che non c'è non propone
-  // niente, e il campo resta libero.
-  listTemplates: async (text: string) => {
-    const folder = templatesFolderOf(await settings(TEMPLATE_PLUGIN).catch(() => []));
-    return notesInFolder(folder, text, TEMPLATE_WINDOW).catch(() => []);
+  // Le note di un campo che ne nomina una di una cartella (i modelli,
+  // `ParamShape::NoteInFolder`): sottocartelle comprese, e con del testo quelle
+  // il cui nome combacia, dalla più pertinente (la domanda di `@` ristretta a
+  // una cartella). Un modello in `Templates/Libri/` si trova scrivendo
+  // «scheda», senza la cartella. La cartella è l'impostazione che la forma
+  // nomina, letta a ogni domanda (che la palette già rimanda finché si
+  // scrive): cambiata, la proposta dopo la segue. Un'impostazione che non si
+  // legge o una cartella che non c'è non propongono niente, e il campo resta
+  // libero: il comando risolve comunque ciò che si scrive.
+  listFolderNotes: async (shape: NoteInFolder, text: string): Promise<FolderNotes> => {
+    const folder = settingFolder(await settings(shape.component).catch(() => []), shape.setting);
+    if (folder === null) return { folder: "", notes: [] };
+    return { folder, notes: await notesInFolder(folder, text, FOLDER_NOTES_WINDOW).catch(() => []) };
   },
 };

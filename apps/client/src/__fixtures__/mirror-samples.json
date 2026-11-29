@@ -2558,6 +2558,32 @@
             "kind": "numbers"
           },
           "required": false
+        },
+        {
+          "name": "s",
+          "title": "S",
+          "description": "",
+          "kind": {
+            "kind": "text"
+          },
+          "required": false,
+          "shape": {
+            "kind": "properties"
+          }
+        },
+        {
+          "name": "s",
+          "title": "S",
+          "description": "",
+          "kind": {
+            "kind": "text"
+          },
+          "required": false,
+          "shape": {
+            "kind": "note_in_folder",
+            "component": "c",
+            "setting": "s"
+          }
         }
       ],
       "scope": {

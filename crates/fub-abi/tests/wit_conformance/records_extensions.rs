@@ -194,12 +194,16 @@ pub(super) fn records_extensions(contract: &mut Wit) {
     );
     contract.enumeration_from("command-surface", ("command.rs", "CommandSurface"));
 
+    // `shape` resta dell'host, come `TransferNote::text`: il record è
+    // pubblicato e non cresce (ADR 0235), e un componente WASM dichiara testo
+    // senza forma. Nominato apposta: un campo nuovo ferma ancora la compilazione.
     let ParamSpec {
         name,
         title,
         description,
         kind,
         required,
+        shape: _,
     } = ParamSpec::new("", "", ParamKind::Text);
     contract.record(
         "param-spec",

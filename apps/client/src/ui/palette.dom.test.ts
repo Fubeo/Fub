@@ -509,52 +509,194 @@ describe("i suggerimenti dei campi documento (#237 R06)", () => {
   });
 });
 
-describe("il campo del modello propone i modelli (UX-414)", () => {
-  function fromTemplate(): CommandEntry {
+describe("la nota nuova da un modello si sceglie da un elenco (UX-311, UX-414)", () => {
+  const SHAPE = { kind: "note_in_folder", component: "fub.template", setting: "template.folder" } as const;
+  function fromTemplate(shaped = true): CommandEntry {
     const spec: CommandSpec = {
       ...command("note.from_template", "Nuova nota da un modello"),
       params: [
-        { name: "template", title: "Modello", description: "", kind: { kind: "text" }, required: true },
+        { name: "template", title: "Modello", description: "", kind: { kind: "text" }, required: true, ...(shaped ? { shape: SHAPE } : {}) },
         { name: "name", title: "Nome", description: "", kind: { kind: "text" }, required: false },
       ],
     };
     return { id: spec.id, title: spec.title, description: spec.description, layer: "global", binding: null, declared: null, spec, run: null };
   }
+  const picker = () => document.querySelector<HTMLInputElement>('#command-palette .palette-form input[role="combobox"]');
   const proposals = () =>
-    [...document.querySelectorAll<HTMLOptionElement>("#palette-templates option")].map((option) => [option.value, option.label]);
+    [...document.querySelectorAll<HTMLElement>('#command-palette .palette-pick li[role="option"]')].map((option) => [
+      option.dataset.value,
+      option.textContent,
+    ]);
   const settle = async () => {
     for (let i = 0; i < 5; i += 1) await Promise.resolve();
   };
+  const folderNotes = () =>
+    vi.fn(async (_shape: unknown, text: string) => ({
+      folder: "Templates",
+      notes: text ? ["Templates/Libri/Scheda di lettura.md"] : ["Templates/Modello riunione.md", "Templates/Libri/Scheda di lettura.md"],
+    }));
 
-  it("il campo del modello ha i modelli del vault, col nome; scrivendo si filtra", async () => {
-    const listTemplates = vi.fn(async (text: string) =>
-      text ? ["Templates/Libri/Scheda di lettura.md"] : ["Templates/Modello riunione.md", "Templates/Libri/Scheda di lettura.md"]);
-    startCommand(fromTemplate(), { ...host, listTemplates });
+  it("si sceglie un modello dall'elenco, per nome, e la nota nasce da quello", async () => {
+    const listFolderNotes = folderNotes();
+    startCommand(fromTemplate(), { ...host, listFolderNotes });
     await settle();
-    const field = document.querySelector<HTMLInputElement>('#command-palette input[list="palette-templates"]');
-    expect(field).not.toBeNull();
-    expect(listTemplates).toHaveBeenCalledWith("");
+    expect(listFolderNotes).toHaveBeenCalledWith(SHAPE, "");
+    // Il nome, e accanto la sottocartella quando c'è.
     expect(proposals()).toEqual([
       ["Templates/Modello riunione.md", "Modello riunione"],
-      ["Templates/Libri/Scheda di lettura.md", "Scheda di lettura"],
+      ["Templates/Libri/Scheda di lettura.md", "Scheda di lettura" + "Libri"],
     ]);
-    // Il nome della nota non è un modello: niente proposte sopra di lui.
-    expect(document.querySelectorAll('#command-palette input[list="palette-templates"]')).toHaveLength(1);
+    // Il nome della nota non è un modello: un solo elenco.
+    expect(document.querySelectorAll("#command-palette .palette-pick")).toHaveLength(1);
 
-    field!.value = "scheda";
-    field!.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelectorAll<HTMLElement>('#command-palette .palette-pick li[role="option"]')[1]!.click();
+    expect(picker()!.value).toBe("Templates/Libri/Scheda di lettura.md");
+    document.querySelector<HTMLFormElement>("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+    expect(fake.invokeCommand).toHaveBeenCalledWith(
+      "note.from_template",
+      { template: "Templates/Libri/Scheda di lettura.md" },
+      "apply",
+    );
+  });
+
+  it("scrivendo si filtra; frecce e Invio scelgono senza mandare il modulo", async () => {
+    const listFolderNotes = folderNotes();
+    startCommand(fromTemplate(), { ...host, listFolderNotes });
+    await settle();
+    const field = picker()!;
+    field.value = "scheda";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
     vi.advanceTimersByTime(DOCUMENT_ASK_DELAY_MS);
     await settle();
-    expect(listTemplates).toHaveBeenLastCalledWith("scheda");
-    expect(proposals()).toEqual([["Templates/Libri/Scheda di lettura.md", "Scheda di lettura"]]);
+    expect(listFolderNotes).toHaveBeenLastCalledWith(SHAPE, "scheda");
+    expect(proposals().map(([value]) => value)).toEqual(["Templates/Libri/Scheda di lettura.md"]);
+
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const option = document.querySelector<HTMLElement>('#command-palette .palette-pick li[role="option"]')!;
+    expect(option.getAttribute("aria-selected")).toBe("true");
+    expect(field.getAttribute("aria-activedescendant")).toBe(option.id);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(field.value).toBe("Templates/Libri/Scheda di lettura.md");
+    expect(fake.invokeCommand).not.toHaveBeenCalled();
     // Nessun campo documento: la finestra dei documenti non si chiede.
     expect(host.listDocuments).not.toHaveBeenCalled();
   });
 
-  it("senza la fonte dei modelli il campo resta un testo libero", async () => {
+  it("scrivere il percorso a mano va ancora", async () => {
+    startCommand(fromTemplate(), { ...host, listFolderNotes: folderNotes() });
+    await settle();
+    picker()!.value = "Altrove/Mio modello.md";
+    document.querySelector<HTMLFormElement>("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.from_template", { template: "Altrove/Mio modello.md" }, "apply");
+  });
+
+  it("una cartella vuota lo dice, nominandola", async () => {
+    startCommand(fromTemplate(), { ...host, listFolderNotes: vi.fn(async () => ({ folder: "Modelli", notes: [] })) });
+    await settle();
+    expect(document.querySelector("#command-palette .palette-pick .palette-empty")?.textContent).toContain("«Modelli»");
+  });
+
+  it("senza la fonte, o senza la forma (un kernel di prima), il campo resta un testo libero", async () => {
     startCommand(fromTemplate(), host);
     await settle();
-    expect(document.querySelector("#palette-templates")).toBeNull();
-    expect(document.querySelector<HTMLInputElement>('#command-palette input[type="text"]')?.getAttribute("list")).toBeNull();
+    expect(document.querySelector("#command-palette .palette-pick")).toBeNull();
+    closeCommandPalette();
+    startCommand(fromTemplate(false), { ...host, listFolderNotes: folderNotes() });
+    await settle();
+    expect(document.querySelector("#command-palette .palette-pick")).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('#command-palette .palette-form input[type="text"]')).not.toBeNull();
+  });
+});
+
+describe("le proprietà della nota nuova sono righe nome e valore (UX-511)", () => {
+  function newNote(): CommandEntry {
+    const spec: CommandSpec = {
+      ...command("note.create", "Nuova nota"),
+      params: [
+        { name: "name", title: "Nome", description: "Come si chiamerà la nota.", kind: { kind: "text" }, required: false },
+        {
+          name: "properties",
+          title: "Proprietà",
+          description: "Facoltative: le informazioni con cui nasce la nota.",
+          kind: { kind: "text" },
+          required: false,
+          shape: { kind: "properties" },
+        },
+      ],
+    };
+    return { id: spec.id, title: spec.title, description: spec.description, layer: "global", binding: null, declared: null, spec, run: null };
+  }
+  const submit = async () => {
+    document.querySelector<HTMLFormElement>("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  };
+  const row = (n: number) => document.querySelectorAll<HTMLElement>("#command-palette .palette-props-row")[n]!;
+  const type = (input: HTMLInputElement | null, value: string) => {
+    input!.value = value;
+    input!.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  /// Ciò che si legge nella vista di serie: il testo e i suggerimenti dei
+  /// campi, senza il contenuto della parte avanzata chiusa (il suo titolo sì).
+  function visibleText(): string {
+    const form = document.querySelector<HTMLElement>("#command-palette")!.cloneNode(true) as HTMLElement;
+    for (const details of form.querySelectorAll("details:not([open])")) {
+      for (const child of [...details.children]) if (child.tagName !== "SUMMARY") child.remove();
+    }
+    const hints = [...form.querySelectorAll("[placeholder], [aria-label], [title]")].flatMap((node) =>
+      ["placeholder", "aria-label", "title"].map((name) => node.getAttribute(name) ?? ""));
+    return [form.textContent ?? "", ...hints].join(" ");
+  }
+
+  it("la vista di serie non dice «JSON» né «frontmatter»", async () => {
+    startCommand(newNote(), host);
+    expect(document.querySelector("#command-palette .palette-props-row")).not.toBeNull();
+    expect(visibleText()).not.toMatch(/json|frontmatter/i);
+  });
+
+  it("le righe diventano l'oggetto che il comando accetta; quelle vuote non contano", async () => {
+    startCommand(newNote(), host);
+    type(row(0).querySelector(".palette-props-name"), " stato ");
+    type(row(0).querySelector(".palette-props-value"), "da fare");
+    document.querySelector<HTMLButtonElement>("#command-palette .palette-props-add")!.click();
+    document.querySelector<HTMLButtonElement>("#command-palette .palette-props-add")!.click();
+    type(row(2).querySelector(".palette-props-name"), "voto");
+    type(row(2).querySelector(".palette-props-value"), "3");
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", { properties: '{"stato":"da fare","voto":"3"}' }, "apply");
+  });
+
+  it("nessuna proprietà: il parametro non parte", async () => {
+    startCommand(newNote(), host);
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", {}, "apply");
+  });
+
+  it("un valore senza nome o un nome ripetuto si dicono, e il comando non parte", async () => {
+    startCommand(newNote(), host);
+    type(row(0).querySelector(".palette-props-value"), "da fare");
+    await submit();
+    expect(document.querySelector("#command-palette .palette-error")?.textContent).toContain("«da fare»");
+    type(row(0).querySelector(".palette-props-name"), "stato");
+    document.querySelector<HTMLButtonElement>("#command-palette .palette-props-add")!.click();
+    type(row(1).querySelector(".palette-props-name"), "stato");
+    await submit();
+    expect(document.querySelector("#command-palette .palette-error")?.textContent).toContain("«stato»");
+    expect(fake.invokeCommand).not.toHaveBeenCalled();
+    // Togliere la riga di troppo basta.
+    row(1).querySelector<HTMLButtonElement>(".palette-props-remove")!.click();
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", { properties: '{"stato":"da fare"}' }, "apply");
+  });
+
+  it("il testo grezzo resta, come scelta avanzata", async () => {
+    startCommand(newNote(), host);
+    const raw = document.querySelector<HTMLDetailsElement>("#command-palette details.palette-props-raw")!;
+    expect(raw.open).toBe(false);
+    raw.querySelector("textarea")!.value = '{"voto": 3}';
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", { properties: '{"voto": 3}' }, "apply");
   });
 });

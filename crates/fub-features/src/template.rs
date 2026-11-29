@@ -18,8 +18,8 @@ use std::collections::BTreeMap;
 
 use fub_abi::command::{
     Args, Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope,
-    CommandSpec, CommandSurface, Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit,
-    Undo, UndoStep,
+    CommandSpec, CommandSurface, Failure, InvokeMode, ParamKind, ParamShape, ParamSpec, Partial,
+    PlannedEdit, Undo, UndoStep,
 };
 use fub_abi::edit::{EditRequest, TextEdit};
 use fub_abi::error::PluginError;
