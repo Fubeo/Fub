@@ -48,11 +48,15 @@ cartella, altrimenti nella radice visibile (il vault o lo spazio attivo), e il
 dialogo del nome lo dice prima («Nuova cartella in Progetti», «Nuova cartella
 nella radice»).
 Più note spostate insieme (dalla barra, dal trascinamento o in una cartella
-nuova) vanno una alla volta: un avviso dice a che punto sono («Sposto 60 note
-in Clienti: 12 di 60…»), e alla fine uno solo dice quante sono arrivate. Una
+nuova) sono un comando solo del kernel, `note.move`: un lotto, con i link
+riscritti, l'albero ridisegnato una volta alla fine e un annullamento che le
+riporta tutte indietro. Mentre va, un avviso lo dice («Sposto 60 note in
+Clienti…»); le note aperte restano ferme finché il comando non torna, poi
+seguono il path nuovo. Alla fine un avviso solo dice quante sono arrivate. Una
 nota che non si può spostare (la destinazione ha già una nota con quel nome,
-per esempio) resta dov'era, intera, e ha il suo avviso col nome e il motivo;
-il riepilogo dice quante restano indietro.
+per esempio) resta dov'era, intera, e non ferma le altre: lo stesso avviso la
+nomina col motivo («59 note su 60 spostate in Clienti. Restano dove sono:
+Cliente 07.md: esiste già qualcosa con lo stesso nome»).
 Dal menu contestuale un allegato si rinomina, conservando l'estensione, e si
 cestina come una nota: il kernel lo toglie dall'anagrafe con `EntryRemoved` e
 il ripristino lo rimette dov'era, byte per byte.
@@ -199,8 +203,8 @@ il menu della radice, che crea nello spazio attivo.
 ## Trascinare
 
 Dentro l'albero una nota, un file o una cartella lasciati su una cartella ci
-entrano: è la stessa rinomina del menu «Sposta in…», con i link riscritti e
-l'annullamento. Lasciati fra due fratelli dello stesso tipo cambiano l'ordine
+entrano: è lo stesso spostamento del menu «Sposta in…», con i link riscritti
+e l'annullamento. Lasciati fra due fratelli dello stesso tipo cambiano l'ordine
 manuale. Una cartella non entra in sé stessa né in una sua figlia. Le voci
 della scelta multipla (Ctrl-clic, Maiusc-clic) si trascinano insieme. Una
 cartella chiusa sotto il cursore si apre dopo una breve sosta.

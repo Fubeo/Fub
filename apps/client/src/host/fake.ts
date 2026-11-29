@@ -132,11 +132,11 @@ import {
   copyOrganization,
   moveFolder,
   moveNote,
-  renameRewrites,
   resolveAgainst,
   resumableLeave,
   wikiPageDoc,
 } from "./fake-vault";
+import { moveInFake, renameInFake, type FakeMoveHost } from "./fake-move";
 import { DRAWING_TEMPLATES, blankDrawing, strumentoFinto, titled } from "./fake-drawing";
 
 export { COMPONENT_SCENARIO } from "./fake-options";
@@ -489,6 +489,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
     docs.set(id, { text, revision: rev });
     return rev;
   }
+  const moveHost: FakeMoveHost = { docs, organization: () => organization, write, emit: (event) => emit(event) };
 
   /// Posa byte grezzi. Se sono UTF-8 valido il file torna testo — è ciò che
   /// fa `resource_write` su un `.svg` — altrimenti resta binario, col testo
@@ -1291,31 +1292,11 @@ export function createFakeHost(options: Options = {}): FakeHost {
         emit({ type: "document_changed", id: doc });
         return { notify: null, effect: { kind: "navigate" as const, doc }, undo: null, partial: null };
       }
-      case "note.rename": {
-        const from = String(args?.doc);
-        const to = String(args?.to);
-        const before = docs.get(from);
-        if (!before) throw new Error(`host fake: «${from}» non esiste`);
-        // Come il kernel, una destinazione occupata è un rifiuto e mai una
-        // sovrascrittura: la nota che c'era resta, e quella spostata pure.
-        if (to !== from && docs.has(to)) throw { kind: "already_exists", message: `«${to}» c'è già` } satisfies PluginError;
-        // Come il kernel, la rinomina si porta dietro i wikilink che la
-        // nominavano (anche quelli della nota stessa): le note toccate
-        // cambiano revisione e lo dicono con `document_changed`.
-        const rewritten = renameRewrites(new Map([...docs].map(([id, entry]) => [id, entry.text])), from, to);
-        docs.delete(from);
-        docs.set(to, before);
-        moveNote(organization, from, to);
-        const own = rewritten.get(from);
-        if (own !== undefined) write(to, own);
-        emit({ type: "document_renamed", from, to });
-        for (const [id, text] of rewritten) {
-          if (id === from) continue;
-          write(id, text);
-          emit({ type: "document_changed", id });
-        }
+      case "note.rename":
+        renameInFake(moveHost, String(args?.doc), String(args?.to));
         return { notify: null, effect: { kind: "done" as const }, undo: null, partial: null };
-      }
+      case "note.move":
+        return moveInFake(moveHost, args);
       case "trash.os": {
         // Il finto non ha un cestino di sistema: ripiega, come l'host vero su
         // una piattaforma senza, e lo dice nell'esito.

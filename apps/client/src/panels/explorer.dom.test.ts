@@ -532,9 +532,9 @@ describe("le azioni del titolo", () => {
 });
 
 describe("«Sposta in…» con molte note scelte", () => {
-  /// Più schede di quante ne arrivavano (14 su 60, IMP-3804) alla radice, e la
-  /// cartella che le aspetta.
-  const NAMES = Array.from({ length: 24 }, (_, i) => `Cliente ${String(i + 1).padStart(2, "0")}.md`);
+  /// Le sessanta schede della tester (ne arrivavano 14, IMP-3804) alla radice,
+  /// e la cartella che le aspetta.
+  const NAMES = Array.from({ length: 60 }, (_, i) => `Cliente ${String(i + 1).padStart(2, "0")}.md`);
   const many = (): Record<string, string> => {
     const files: Record<string, string> = { "Clienti/Indice.md": "# Indice\n" };
     for (const name of NAMES) files[name] = `# ${name}\n`;
@@ -552,7 +552,7 @@ describe("«Sposta in…» con molte note scelte", () => {
   async function moveAllInto(folder: string): Promise<void> {
     for (const name of NAMES) ctrlClick(name);
     await quiet();
-    expect(document.querySelector(".tree-selection-count")!.textContent).toContain("24");
+    expect(document.querySelector(".tree-selection-count")!.textContent).toContain("60");
     document.querySelector<HTMLElement>(".tree-selection-move")!.click();
     await waitFor("il selettore della cartella", () => picker() !== null);
     picker()!.value = folder;
@@ -560,15 +560,24 @@ describe("«Sposta in…» con molte note scelte", () => {
     picker()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   }
 
-  it("le sposta tutte, e alla fine lo dice una volta", async () => {
+  /// Le invocazioni di un comando, con i loro argomenti.
+  const invoked = (host: FakeHost, id: string) =>
+    host.calls.filter((call) => call.gate === "invokeCommand" && call.args[0] === id).map((call) => call.args[1]);
+
+  it("le sposta tutte con un comando solo, e alla fine lo dice una volta", async () => {
     const host = await start({ file: many(), resources: {} });
     await moveAllInto("Clienti");
-    await waitFor("il racconto finale", () => document.body.textContent!.includes("24 note spostate in Clienti"), 15_000);
+    await waitFor("il racconto finale", () => document.body.textContent!.includes("60 note spostate in Clienti"), 15_000);
     expect(NAMES.filter((name) => !(`Clienti/${name}` in host.files()))).toEqual([]);
     expect(Object.keys(host.files()).filter((path) => !path.includes("/"))).toEqual([]);
+    // Un lotto solo, non sessanta rinomine che si rincorrono.
+    expect(invoked(host, "note.rename")).toEqual([]);
+    expect(invoked(host, "note.move")).toEqual([{ docs: NAMES, folder: "Clienti" }]);
     const said = await notices();
-    expect(said.filter((text) => text.startsWith("Sposto 24 note"))).toHaveLength(1);
-    expect(said.filter((text) => text.includes("note spostate"))).toEqual(["24 note spostate in Clienti"]);
+    expect(said.filter((text) => text.startsWith("Sposto 60 note"))).toHaveLength(1);
+    expect(said.filter((text) => text.includes("note spostate"))).toEqual(["60 note spostate in Clienti"]);
+    await quiet();
+    expect(document.querySelector<HTMLElement>(".tree-selection")!.hidden, "la scelta non resta sui percorsi vecchi").toBe(true);
   });
 
   it("una nota che non si sposta resta dov'è, intera, e si dice col suo nome", async () => {
@@ -577,13 +586,14 @@ describe("«Sposta in…» con molte note scelte", () => {
     files["Clienti/Cliente 07.md"] = "# Un'altra scheda\n";
     const host = await start({ file: files, resources: {} });
     await moveAllInto("Clienti");
-    await waitFor("il racconto finale", () => document.body.textContent!.includes("23 note su 24 spostate in Clienti"), 15_000);
+    await waitFor("il racconto finale", () => document.body.textContent!.includes("59 note su 60 spostate in Clienti"), 15_000);
     expect(host.files()["Cliente 07.md"]).toBe("# Cliente 07.md\n");
     expect(host.files()["Clienti/Cliente 07.md"]).toBe("# Un'altra scheda\n");
     expect(NAMES.filter((name) => name !== "Cliente 07.md" && !(`Clienti/${name}` in host.files()))).toEqual([]);
+    // Un avviso solo, che dice quante, quale e perché.
     const said = await notices();
-    expect(said.filter((text) => text.startsWith("Non riesco a spostare"))).toEqual([
-      expect.stringContaining("Non riesco a spostare Cliente 07.md in Clienti:"),
+    expect(said.filter((text) => text.includes("spostate in Clienti"))).toEqual([
+      "59 note su 60 spostate in Clienti. Restano dove sono: Cliente 07.md: esiste già qualcosa con lo stesso nome",
     ]);
   });
 });
