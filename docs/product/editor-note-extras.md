@@ -137,6 +137,13 @@ da Notion per i link alle giornaliere e, con la gemella `dailyFolderOf`, le date
 di `@` nella shell. Prima il valore di serie era `Daily`, scritto: un vault che
 ha già quella cartella non cambia.
 
+Il nome della giornaliera (`daily.format`) sta **dentro** questa cartella e le
+si aggiunge sempre: con la cartella `Giornaliere`, il nome `YYYY/YYYY-MM-DD` dà
+`Giornaliere/2026/2026-11-04`, e un nome `Giornaliere/YYYY-MM-DD` darebbe
+`Giornaliere/Giornaliere/…`. Le due voci delle impostazioni lo dicono e si
+nominano a vicenda, e cercando «giornaliera» (o «daily note») si trovano
+tutte e due: per cambiare cartella si cambia la cartella, non il nome.
+
 In un compito c'è anche la scadenza `📅 2026-11-04`. «Persona»
 (`markdown.mention`) e «Data» (`markdown.date`) scrivono la `@` dal «/» e
 dalla barra; «Nuova sottopagina» (`note.subpage`) sta nel «/» fra i comandi
