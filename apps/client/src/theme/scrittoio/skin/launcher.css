@@ -901,6 +901,35 @@
   color: var(--accent-soft);
   font-weight: var(--weight-bold);
 }
+/* Due note con lo stesso nome (UX-2800): accanto al nome la cartella che le
+   distingue, su un gettone del foglio come le scelte rapide della data, in
+   inchiostro pieno: si legge senza cercarla nel grigio a destra. */
+.launcher-row-where {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 45%;
+  height: 20px;
+  margin-inline-start: var(--space-4);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-chip);
+  background: var(--sheet-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.launcher-row-where > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.launcher-row-where > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
 /* A destra, in grafite: la cartella, il motivo di un comando spento, il
    punto trovato nel testo. Una scorciatoia, una sintassi o un livello sono
    tasti e segni da scrivere: in monospazio, più piccoli. */

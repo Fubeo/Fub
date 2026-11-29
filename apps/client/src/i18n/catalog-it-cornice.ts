@@ -448,6 +448,7 @@ export const IT_CORNICE = {
 "launcher.row.line": "Vai alla riga {line}",
 "launcher.row.line_column": "Vai alla riga {line}, colonna {column}",
 "launcher.row.lines": "di {lines}",
+"launcher.row.root": "radice del vault",
 "launcher.status.waiting": "Ricerca in corso…",
 "launcher.status.one": "1 risultato",
 "launcher.status.count": "{count} risultati",

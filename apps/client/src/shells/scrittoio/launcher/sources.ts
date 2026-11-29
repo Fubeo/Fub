@@ -38,6 +38,7 @@ import { openVaultRoot, state, vaultArg } from "../../../state/store";
 import { allCommands, NOTE_FROM_TEMPLATE, type CommandEntry } from "../../../ui/commands";
 import { filterCommands, orderCommands, paletteHistoryForTest, viewEntries } from "../../../ui/palette";
 import { filterByText, linePlace, lineTarget, type Mode } from "./model";
+import { homonymPlaces, rankedNames } from "./names";
 
 /// Il comando del kernel che crea una nota da un modello: lo stesso id che
 /// decide se il menu «Nuovo» offre «Nota da un modello…». Il lanciatore non
@@ -71,7 +72,7 @@ export type NoteHit = "recent" | "name" | "text";
 
 export type Row =
   | { kind: "group"; key: string; title: string }
-  | { kind: "note"; key: string; doc: string; hit: NoteHit; at: number | null; snippet: { text: string; highlights: Span[] } | null }
+  | { kind: "note"; key: string; doc: string; hit: NoteHit; at: number | null; snippet: { text: string; highlights: Span[] } | null; place?: string }
   | { kind: "command"; key: string; entry: CommandEntry }
   | { kind: "heading"; key: string; doc: string; level: number; text: string; at: number }
   | { kind: "tag"; key: string; name: string; count: number }
@@ -237,35 +238,17 @@ function filesNamed(all: readonly string[] | null, written: string): string[] {
 const sameList = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length && left.every((each, index) => each === right[index]);
 
-/// Le righe del gruppo dei nomi. In testa i file che si chiamano proprio come
-/// si è scritto, estensione compresa («Esami.base», «Capitolo 3.pdf», o la
-/// coda del path), di qualunque tipo: chi scrive il nome intero di un file
-/// vuole quello. Poi i documenti nell'ordine che il kernel dà, e i file dopo.
-/// Un file che si chiama come si è scritto senza estensione («Stampa» per
-/// `Stampa.pdf`) sale subito dopo i documenti che si chiamano così.
-function namedRows(docs: readonly string[], found: readonly string[], written: string, byFile: readonly string[] = []): string[] {
-  const wanted = written.replace(/^\/+/, "").toLocaleLowerCase();
-  const named = (doc: string): boolean => {
-    const id = doc.toLocaleLowerCase();
-    return id === wanted || id.endsWith(`/${wanted}`);
-  };
-  const exact = (doc: string): boolean => pageName(doc).toLocaleLowerCase() === wanted;
-  // Un file che l'indice dà già fra i documenti non si ripete.
-  const listed = new Set(docs);
-  const extra = found.filter((doc) => !listed.has(doc));
-  const files = [...new Set([...byFile, ...docs, ...extra].filter(named))];
-  const first = new Set(files);
-  const rest = docs.filter((doc) => !first.has(doc));
-  const others = extra.filter((doc) => !first.has(doc));
-  let leading = 0;
-  while (leading < rest.length && exact(rest[leading]!)) leading += 1;
-  return [
-    ...files,
-    ...rest.slice(0, leading),
-    ...others.filter(exact),
-    ...rest.slice(leading),
-    ...others.filter((doc) => !exact(doc)),
-  ];
+/// Le note con lo stesso nome di un'altra nell'elenco portano accanto al nome
+/// la cartella che le distingue (`homonymPlaces`): «Ricerca Operativa ·
+/// Corsi» e «Ricerca Operativa · Esami» si riconoscono senza leggere il
+/// percorso in grigio a destra.
+function withPlaces(rows: Row[]): Row[] {
+  const places = homonymPlaces(rows.flatMap((row) => (row.kind === "note" ? [row.doc] : [])), t("launcher.row.root"));
+  if (places.size === 0) return rows;
+  return rows.map((row) => {
+    const place = row.kind === "note" ? places.get(row.doc) : undefined;
+    return place === undefined ? row : { ...row, place };
+  });
 }
 
 /// «Tutto», a campo vuoto: le note recenti e tre comandi per la nota aperta.
@@ -296,7 +279,7 @@ async function everything(text: string): Promise<Listing> {
       rows.push(...here.map((entry): Row => ({ kind: "command", key: `c:${entry.id}`, entry })));
     }
     if (rows.length === 0) return nothing(t("launcher.note.all"));
-    return capped(rows);
+    return capped(withPlaces(rows));
   }
 
   // I file sono un'aggiunta ai documenti: si mostrano quelli già letti, e se
@@ -334,7 +317,7 @@ async function everything(text: string): Promise<Listing> {
   const headings = doc ? await headingRows(doc, written).catch(() => []) : [];
 
   const assemble = (found: readonly string[]): Row[] => {
-    const names = namedRows(docs, found, written, byFile);
+    const names = rankedNames([...docs, ...byFile], found, written);
     const rows: Row[] = [];
     if (names.length > 0) {
       rows.push(group("files", t("launcher.group.files")));
@@ -364,7 +347,7 @@ async function everything(text: string): Promise<Listing> {
   }
   // Senza righe, la frase dice perché.
   const finish = async (rows: Row[]): Promise<Listing> => {
-    if (rows.length > 0) return capped(rows);
+    if (rows.length > 0) return capped(withPlaces(rows));
     if (syntax !== null) return nothing(syntax);
     const status = await vaultStatus();
     if (status.indexing === "running") return nothing(t("launcher.note.all.indexing"));

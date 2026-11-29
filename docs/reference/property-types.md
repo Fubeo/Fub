@@ -84,6 +84,18 @@ una lista, un oggetto) in un `select`, `status`, `url` o `text` non è un
 testo. Scritti dal pannello, `3` o `true` in uno di questi tipi si salvano
 come testo.
 
+Una `date` si mostra nella lingua di Fub, non in quella del sistema: nel
+pannello Proprietà dell'ispettore è `30/01/2027` in italiano e `01/30/2027`
+in inglese; nella testata della nota è scritta per esteso («30 gennaio
+2027») e nelle celle delle Basi in breve («30 gen 2027», senza l'anno
+corrente). Il file riceve sempre il giorno ISO
+(`2027-01-30`). Il campo del pannello capisce anche le date a parole come la
+testata («venerdì», «20 marzo», `30/1/2027`, con le cifre nell'ordine della
+lingua) e accanto ha il calendario; un testo che non è una data resta scritto
+in rosso e la data di prima non cambia. Il campo è `apps/client/src/ui/date-field.ts`,
+il `date_picker` delle viste. Una `date_time`, nel pannello, è ancora un campo
+di testo con la forma del file (`2027-01-30T10:30`).
+
 Senza dichiarazione valgono le chiavi convenzionali: `tags` è `tags`;
 `aliases`, `alias`, `cssclasses` e `cssclass` sono `list`.
 

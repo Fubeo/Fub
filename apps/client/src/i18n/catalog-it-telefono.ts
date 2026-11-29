@@ -967,6 +967,10 @@ export const IT_TELEFONO = {
 "views.list_more": "Mostra altre {count} · {total} in tutto",
 "views.action_failed":
   "L'azione «{action}» non è andata a buon fine ({reason}): quello che vedi è di prima.",
+// Il campo della data delle viste (`ui/date-field.ts`): la data in cifre
+// nell'ordine della lingua.
+"views.date.placeholder": "gg/mm/aaaa, o «venerdì»",
+"views.date.pick": "Scegli sul calendario",
 // La riga di comandi di un riquadro della Scrivania (`ui/desk.ts`).
 "desk.grip": "Sposta «{title}»",
 "desk.grip.hint": "Trascina, o Ctrl Maiusc ↑↓",
