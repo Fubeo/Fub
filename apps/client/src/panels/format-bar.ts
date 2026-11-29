@@ -230,6 +230,13 @@ const COMPACT_ACTIONS: ReadonlySet<string> = new Set([
   "markdown.list.task",
 ]);
 
+/// I pulsanti che, dove la superficie la offre, eseguono un'altra azione al
+/// posto della loro: «Link» apre la finestra del collegamento con le note,
+/// come la mini-barra e `Ctrl K` (prototipo 3419: col testo scelto apre le
+/// note), invece di scrivere «[parola]()» vuoto. Il pulsante resta quello del
+/// comando dichiarato: icona, titolo, posto nella forma compatta.
+const OPENS_INSTEAD: ReadonlyMap<string, string> = new Map([["markdown.link", "markdown.link.edit"]]);
+
 /// «Trasforma in»: i blocchi che lo stile del blocco offre, nell'ordine del
 /// prototipo; i titoli che si usano di rado stanno in «Altri titoli ▸».
 const TRANSFORMS: readonly string[] = [
@@ -572,7 +579,8 @@ export function toolbarGroups(specs: readonly CommandSpec[], actions: SurfaceEdi
     let group: GroupId;
     let menu = false;
     if (actions?.has(spec.id)) {
-      entry = { spec, action: spec.id, icon: look?.icon ?? "" };
+      const opens = OPENS_INSTEAD.get(spec.id);
+      entry = { spec, action: opens !== undefined && actions.has(opens) ? opens : spec.id, icon: look?.icon ?? "" };
       group = look?.group ?? "other";
       menu = look?.menu === true;
       if (form === "compatta" && group !== "block" && !COMPACT_ACTIONS.has(spec.id)) continue;
@@ -676,6 +684,8 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
       host.runCommand(entry.spec.id);
       return;
     }
+    // Una finestra che si apre torna al testo, come dalla mini-barra.
+    if (entry.action !== entry.spec.id) host.surface()?.focus?.();
     actions()?.run(entry.action);
     refresh();
   }

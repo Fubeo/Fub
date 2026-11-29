@@ -30,6 +30,7 @@ import { colorsAt, CONTENT_COLORS, lineText, setContentColor, type ColorKind, ty
 import { blockAnchor, blockLink } from "./anchor";
 import { columnsRun, dropAsColumn, intoColumns } from "./columns";
 import { addAbove, addBelow } from "./add";
+import type { MenuFrom } from "./menu-from";
 import { commentable, commentBlock, commentItem, showAs, showAsItem } from "./menu-extra";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, pinnedFirst, sectionAt, siblingsOf } from "./move";
@@ -805,13 +806,15 @@ class HandlesView {
   /// dov'era e niente si seleziona. Il nome è quello del blocco della
   /// maniglia anche dentro una selezione di più blocchi, su cui le azioni di
   /// gruppo (Trasforma, Colore, Duplica, Sposta, Elimina) lavorano ancora:
-  /// il conteggio resta nel nome per chi usa un lettore di schermo.
-  openMenu(pointer = false, at: MouseEvent | null = null): void {
+  /// il conteggio resta nel nome per chi usa un lettore di schermo. `from`
+  /// lo apre per un blocco dato, dove dice chi l'ha chiesto (`menu-from.ts`).
+  openMenu(pointer = false, at: MouseEvent | null = null, from: MenuFrom | null = null): void {
     if (this.menu) closeContextMenu();
     const view = this.view;
     const blocks = view.state.field(blockModel).blocks;
-    const index = indexOf(blocks, this.shown);
+    const index = from ? from.index : indexOf(blocks, this.shown);
     if (index < 0) return;
+    const owner = from ? null : this.grip;
     const run = runFor(view.state, blocks, index);
     this.pinned = keyOf(blocks[index]!);
     const key = this.pinned;
@@ -823,8 +826,8 @@ class HandlesView {
     const title = kindName(blocks[index]!);
     const count = many > 1 ? ` · ${liveStrings.t("blocks.drag.count", { count: String(many) })}` : "";
     this.menu = true;
-    this.grip.setAttribute("aria-expanded", "true");
-    showContextMenu(at ?? this.grip, this.mainItems(key, act), {
+    owner?.setAttribute("aria-expanded", "true");
+    showContextMenu(at ?? from?.at ?? this.grip, this.mainItems(key, act), {
       pointer,
       field: liveStrings.t("blocks.menu.search"),
       title,
@@ -833,14 +836,14 @@ class HandlesView {
       keys: menuKeyFoot(),
       onClose: () => {
         this.menu = false;
-        this.grip.setAttribute("aria-expanded", "false");
+        owner?.setAttribute("aria-expanded", "false");
         this.pinned = null;
         this.schedule();
+        from?.closed();
       },
     });
-    // Le voci ritrovano il blocco dalla chiave (`withRun`), non dalla
-    // selezione: il testo non si riscrive dentro il gesto
-    // (`docs/product/performance-webview.md`).
+    // Le voci ritrovano il blocco dalla chiave (`withRun`), non dalla selezione:
+    // il testo non si riscrive dentro il gesto (`docs/product/performance-webview.md`).
   }
 
   /// Ritrova il blocco e la sua tratta al momento dell'azione: il testo può

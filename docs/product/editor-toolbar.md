@@ -11,8 +11,11 @@ Sopra il foglio, in Scrittura e in Sorgente, la barra di formato dice dove
 sta il cursore. Nella forma compatta, di serie, tiene poche cose fisse:
 annulla e ripeti; lo stile del blocco, che lo dice a parole («Testo»,
 «Titolo 2», «Compito») e apre «Trasforma in» (Testo, Titolo 2 e 3,
-Citazione, Elenco puntato, Elenco di attività, e «Altri titoli ▸»);
-grassetto, corsivo, link, elenco e compito; i comandi che un plugin mette
+Citazione, Elenco puntato, Elenco di attività, e «Altri titoli ▸»; in
+Scrittura ogni voce dice la sua scorciatoia della serie Ctrl Alt, da Ctrl
+Alt 0 per il testo a Ctrl Alt 8 per il codice, come il prototipo);
+grassetto, corsivo, link (fa ciò che fa Ctrl K: la finestra «Collegamento»
+in Scrittura, il wikilink in Sorgente), elenco e compito; i comandi che un plugin mette
 nella barra. A destra «+ Inserisci» apre gli stessi blocchi del «/», coi
 nomi scritti e divisi per sezione, con un campo per cercarli: si inseriscono
 sotto il blocco del cursore.
