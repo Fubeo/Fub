@@ -11,6 +11,13 @@ impl TemplateCommands {
     ///
     /// Tutte si offrono anche nel menu `/` dell'editor: sono gesti di chi sta
     /// scrivendo, e i parametri che il contesto non riempie li chiede il menu.
+    ///
+    /// Le quattro che creano una nota (da un modello, da un tipo, la
+    /// giornaliera, l'univoca) toccano un documento solo, quello che nasce, e
+    /// il cestino le rende reversibili: lo stesso raggio di `note.create`,
+    /// quindi la palette le esegue con un passo solo, senza il piano
+    /// (IMP-4805). Il piano resta per chi cambia note che ci sono già
+    /// (`note.extract` riscrive la sorgente, `note.merge` più note).
     pub fn specs() -> Vec<CommandSpec> {
         vec![
             command(NOTES_FROM_TEMPLATE)
@@ -18,7 +25,7 @@ impl TemplateCommands {
                 .with_param(parameter(NOTES_FROM_TEMPLATE, TEMPLATE, ParamKind::Text).required())
                 .with_param(parameter(NOTES_FROM_TEMPLATE, NAME, ParamKind::Text))
                 .with_param(parameter(NOTES_FROM_TEMPLATE, FOLDER, ParamKind::Text))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_FROM_TYPE)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_FROM_TYPE, TYPE, ParamKind::Text).required())
@@ -29,19 +36,19 @@ impl TemplateCommands {
                     EXPECTED_REVISION,
                     ParamKind::Text,
                 ))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_DAILY)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_DAILY, DATE, ParamKind::Text))
                 .with_param(parameter(NOTES_DAILY, FOLDER, ParamKind::Text))
                 .with_param(parameter(NOTES_DAILY, TEMPLATE, ParamKind::Text))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_UNIQUE)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_UNIQUE, NAME, ParamKind::Text))
                 .with_param(parameter(NOTES_UNIQUE, RANDOM, ParamKind::Bool))
                 .with_param(parameter(NOTES_UNIQUE, TEMPLATE, ParamKind::Text))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_RANDOM)
                 .offered_in(CommandSurface::Slash)
                 .with_scope(CommandScope::read_only()),

@@ -463,6 +463,31 @@ fn every_command_declares_what_it_does_and_how_far_it_reaches() {
     }
 }
 
+/// IMP-4805: chi crea una nota sola ha il raggio di `note.create`, così la
+/// palette la esegue in un passo; chi cambia note che ci sono già resta oltre
+/// il documento, e la palette mostra prima il piano.
+#[test]
+fn creating_one_note_reaches_one_document_and_changing_others_reaches_further() {
+    let reach = |id: &str| {
+        let spec = TemplateCommands::specs()
+            .into_iter()
+            .find(|spec| spec.id == id)
+            .unwrap_or_else(|| panic!("`{id}` manca"));
+        assert!(spec.scope.writes && spec.scope.reversible, "`{id}`");
+        spec.scope.reach
+    };
+    for id in [
+        NOTES_FROM_TEMPLATE,
+        NOTES_FROM_TYPE,
+        NOTES_DAILY,
+        NOTES_UNIQUE,
+    ] {
+        assert_eq!(reach(id), CommandReach::Document, "`{id}`");
+    }
+    assert_eq!(reach(NOTES_EXTRACT), CommandReach::Vault);
+    assert_eq!(reach(NOTES_MERGE), CommandReach::Documents);
+}
+
 // ---------------------------------------------------------------------------
 // Una nota da un tipo di nota (E5)
 // ---------------------------------------------------------------------------
