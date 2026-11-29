@@ -358,6 +358,7 @@
     "rail-foot",
     "rail-btn",
     "rail-btn-manage",
+    "rail-sep",
     "rail-notch",
     "inspector-tabs",
     "inspector-tab",
@@ -2945,6 +2946,7 @@
     "rail-foot": "cornice",
     "rail-btn": "cornice",
     "rail-btn-manage": "cornice",
+    "rail-sep": "cornice",
     "rail-notch": "cornice",
     "inspector-tabs": "cornice",
     "inspector-tab": "cornice",
@@ -6128,6 +6130,7 @@
         "rail-foot",
         "rail-btn",
         "rail-btn-manage",
+        "rail-sep",
         "rail-notch"
       ],
       "states": [
@@ -13771,7 +13774,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2585,
+    "hooks": 2586,
     "state_names": 7,
     "assigned_states": 1247,
     "components": 371,

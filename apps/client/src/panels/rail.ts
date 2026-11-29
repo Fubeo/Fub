@@ -24,6 +24,18 @@
 // `syncRail()` in coda all'apertura, dopo che `mountDeclaredViews` ha
 // riempito `#views-left` e l'elenco delle view principali: la rail legge
 // cosa c'è e aggiunge i bottoni.
+//
+// # I gruppi
+//
+// Le icone vanno a gruppi separati da un filo (`.rail-sep`), così chi cerca il
+// cestino o i conflitti non passa il mouse su dodici icone uguali. Il gruppo
+// non è un elenco di id della shell: lo dice la view stessa. Le icone shell e
+// le view principali sono la **navigazione**; le view della barra sinistra
+// fanno gruppo per decina del loro `order` (0–9 l'archivio: cestino, modelli,
+// raccolte; 20–29 la sincronizzazione e la pubblicazione), la convenzione
+// scritta su `ViewSpec::order`. Il filo nasce fra due icone visibili vicine di
+// gruppo diverso: ordine e icone nascoste restano della persona, e un'icona
+// spostata fuori dal suo gruppo porta con sé il suo filo.
 import { $ } from "../ui/dom";
 import { iconEl } from "../ui/icons";
 import { enterPanel, lastShownPanel, showPanel } from "./sidebar";
@@ -41,7 +53,17 @@ import type { SettingEntry } from "../host/contract";
 import { onEvent } from "../state/kernel";
 import { sidePanelVisible, toggleSidePanel } from "../ui/side-panels";
 import { allCommands, ariaBinding, displayBinding } from "../ui/commands";
-import { openPrimaryView, opensWithoutParams, primaryViews } from "../ui/primary-views";
+import { openPrimaryView, opensWithoutParams, primaryViews, sidePanelView } from "../ui/primary-views";
+
+/// Il gruppo delle icone shell e delle view principali: la navigazione.
+const NAVIGATION_GROUP = "nav";
+
+/// Il gruppo di una view della barra sinistra: la decina del suo `order`.
+/// Un pannello senza spec sta con la prima decina, come una view che non
+/// dichiara l'ordine.
+export function sideRailGroup(order: number | undefined): string {
+  return `side:${Math.floor((order ?? 0) / 10)}`;
+}
 
 /// Il comando che ogni icona shell esegue, per scriverne l'accordo nel
 /// suggerimento.
@@ -122,16 +144,32 @@ function railButtons(): HTMLButtonElement[] {
 
 function arrangeRail(): void {
   const ribbon = $("#views-ribbon");
+  for (const old of ribbon.querySelectorAll(":scope > .rail-sep")) old.remove();
   const buttons = railButtons();
   order = [...order, ...buttons.map((button) => button.dataset.panel!).filter((id) => !order.includes(id))];
   buttons.sort((a, b) => order.indexOf(a.dataset.panel!) - order.indexOf(b.dataset.panel!));
+  let previous: string | null = null;
   for (const button of buttons) {
     button.hidden = hiddenPanels.includes(button.dataset.panel!);
+    if (!button.hidden) {
+      const group = button.dataset.group ?? NAVIGATION_GROUP;
+      if (previous !== null && group !== previous) ribbon.append(railSeparator());
+      previous = group;
+    }
     ribbon.append(button);
   }
   // «Configura» sta in fondo, dopo le icone che configura.
   const manage = ribbon.querySelector<HTMLButtonElement>(".rail-btn-manage");
   if (manage) ribbon.append(manage);
+}
+
+/// Il filo fra due gruppi: un separatore della barra degli strumenti, che il
+/// fuoco salta e un lettore di schermo annuncia come confine.
+function railSeparator(): HTMLElement {
+  const separator = document.createElement("div");
+  separator.className = "rail-sep";
+  separator.setAttribute("role", "separator");
+  return separator;
 }
 
 export function configureRail(geometry: ShellGeometry): void {
@@ -275,6 +313,7 @@ export function mountRail(): Teardown {
   for (const entry of SHELL) {
     const btn = createRailButton(entry.icon, entry.label, entry.hint);
     btn.dataset.panel = entry.id;
+    btn.dataset.group = NAVIGATION_GROUP;
     btn.setAttribute("aria-pressed", String(entry.id === "files"));
     btn.addEventListener("click", () => railClick(entry.id));
     wireConfiguration(btn);
@@ -363,6 +402,7 @@ export function syncRail(): void {
     const btn = createRailButton(spec.icon ?? "outline", "rail.notes", "rail.notes.hint");
     btn.classList.add("rail-btn-view", "rail-btn-main");
     btn.dataset.panel = spec.id;
+    btn.dataset.group = NAVIGATION_GROUP;
     btn.dataset.label = spec.title;
     btn.dataset.hint = spec.title;
     labelRailButton(btn, spec.title);
@@ -383,6 +423,7 @@ export function syncRail(): void {
     const btn = createRailButton(icon, "rail.notes", "rail.notes.hint");
     btn.classList.add("rail-btn-view");
     btn.dataset.panel = viewId;
+    btn.dataset.group = sideRailGroup(sidePanelView(viewId)?.order);
     btn.dataset.label = name;
     btn.dataset.hint = name;
     setTooltip(btn, name);

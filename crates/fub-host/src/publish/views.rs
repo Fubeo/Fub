@@ -322,7 +322,10 @@ impl ViewProvider for PublishViews {
             ViewSurface::LeftSidebar,
         )
         .with_icon("publish")
-        .ordered(30)]
+        // Con la sincronizzazione (20–22): la stessa decina fa lo stesso
+        // gruppo nella rail (`ViewSpec::order`), e pubblicare è portare le
+        // note fuori dal vault come sincronizzarle.
+        .ordered(23)]
     }
 
     fn interests(&self, _instance: &ViewInstance) -> ViewInterests {
