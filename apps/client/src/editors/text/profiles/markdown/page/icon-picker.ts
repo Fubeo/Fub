@@ -12,8 +12,11 @@
 // - le figure sono quelle del set di Fub (`PAGE_FIGURES`), le sole che
 //   `icon: fub:<nome>` sa disegnare: un nome che l'app non conosce non si
 //   scrive;
-// - «Togli» c'è sempre, come nel prototipo, ma è spento finché la nota non ha
-//   un'icona sua: l'icona del tipo non sta nella nota, e non si toglie da qui.
+// - «Togli» c'è sempre ed è sempre acceso, come nel prototipo; in una nota
+//   senza un'icona sua non scrive niente e l'avviso dice perché: non c'è
+//   niente da togliere, o l'icona che si vede viene dal tipo e si cambia nella
+//   nota del tipo (l'icona del tipo non sta nella nota). Il prototipo, che
+//   non ha i tipi, diceva «Tolta l'icona» anche quando non c'era.
 import { openPopover, type PopoverHandle } from "../../../../../kit";
 import { composingKey } from "../../../../../kit/ime";
 import { catalogLanguage, resolvedLanguage } from "../../../../../i18n/strings";
@@ -22,6 +25,7 @@ import { iconEl } from "../../../../../ui/icons";
 import { figureLabel, figureValue, PAGE_FIGURES, type PageFigure } from "../../../../../ui/page-mark";
 import { matchEmoji } from "../completions";
 import { liveStrings } from "../strings";
+import { withCode } from "../../../../../ui/notify";
 import type { PageData, PageHost } from "./header";
 
 /// Le emoji della scheda prima di cercare: quelle del prototipo (`EMO`,
@@ -100,8 +104,17 @@ export function openIconPicker(
   remove.className = "cm-fub-icon-remove";
   remove.textContent = liveStrings.t("page.icon.remove_short");
   remove.setAttribute("aria-label", liveStrings.t("page.icon.remove"));
-  remove.disabled = !data.icon;
-  own.listen(remove, "click", () => choose(null));
+  own.listen(remove, "click", () => {
+    if (data.icon) {
+      choose(null);
+      return;
+    }
+    // Niente da scrivere: il pannello si chiude e l'avviso dice com'è.
+    popover.close();
+    const typed = data.noteType?.state === "typed" && data.noteType.type.icon ? data.noteType.type : null;
+    host.notify?.(typed ? liveStrings.t("page.icon.from_type", { type: typed.name }) : liveStrings.t("page.icon.nothing"), "info");
+    focusAfter(host, root);
+  });
   tabs.append(tablist, gap, remove);
 
   // La ricerca (`.m-s`): la lente e il campo nudo.
@@ -130,9 +143,10 @@ export function openIconPicker(
     // testata non sa riscrivere apre lo YAML, e allora niente avviso.
     const now = host.currentProperty("icon")?.value ?? null;
     if (value === null ? now === null || now === "" : now === value) {
+      // Come il prototipo: la riga scritta si mostra com'è nel file.
       const message = value === null
         ? liveStrings.t("page.icon.removed")
-        : liveStrings.t(value.startsWith("fub:") ? "page.icon.written_figure" : "page.icon.written_emoji", { icon: value });
+        : withCode((m) => liveStrings.t(value.startsWith("fub:") ? "page.icon.written_figure" : "page.icon.written_emoji", m), { line: `icon: ${value}` });
       host.notify?.(message, "info");
     }
     focusAfter(host, root);

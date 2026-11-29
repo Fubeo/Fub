@@ -10,11 +10,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { completionStatus } from "@codemirror/autocomplete";
 import type { SlashPanelEvents } from "../../../core/editor-menu";
 import { createTextEngine } from "../../engine";
 import { dailyLink, markdownCompletions, type DateSource } from "./completions";
 import { markdownGrammar } from "./grammar";
 import { runSlashAction, type SlashMenuSource } from "./slash";
+import { MARKDOWN_ACTIONS, markdownActionState } from "./actions";
 import { slashCatalog, slashMenuEntries } from "../../../../panels/slash/entries";
 import { ALL, FORMATTING, SPECS } from "../../../../panels/slash/fixture.test-data";
 import { createSlashPanel, type SlashPanelDeps } from "../../../../panels/slash/panel";
@@ -25,17 +27,24 @@ const use = { recent: [], favorites: [], chord: () => null, today };
 const NOTE: NoteChoice = { label: "Ricette", detail: "", target: "Ricette" };
 const DATES: DateSource = { dailyPath: (iso) => `Giornaliere/${iso}`, firstDay: () => 1, today: () => today };
 
-function editor() {
+/// `real`: le voci disponibili come nell'app, secondo lo stato dell'editor
+/// (un colore che il testo ha già non si sceglie); altrimenti tutte.
+function editor(real = false) {
   const parent = document.createElement("div");
   document.body.append(parent);
   let open: HTMLElement | null = null;
+  let view!: EditorView;
+  const has = (id: string) => {
+    const action = MARKDOWN_ACTIONS.get(id);
+    return !real || !action ? ALL(id) : markdownActionState(action, view.state).enabled;
+  };
   const deps: SlashPanelDeps = {
-    entries: (query, place) => slashMenuEntries(SPECS, query, ALL, place, { ...use, hidden: [] }),
+    entries: (query, place) => slashMenuEntries(SPECS, query, has, place, { ...use, hidden: [] }),
     favorite: () => false,
     toggleFavorite: () => false,
     today: () => today,
     colors: () => {
-      const { colors } = slashCatalog(SPECS, ALL, use);
+      const { colors } = slashCatalog(SPECS, has, use);
       return { text: colors.filter((each) => each.id.startsWith("markdown.color.")), fill: colors.filter((each) => each.id.startsWith("markdown.background.")) };
     },
     notes: async () => [NOTE],
@@ -67,7 +76,7 @@ function editor() {
       markdownCompletions({ searchNotes: async () => [], listTags: async () => [], slash: menu }),
     ],
   });
-  const view = EditorView.findFromDOM(parent)!;
+  view = EditorView.findFromDOM(parent)!;
   const type = (text: string) => {
     for (const char of text) {
       const at = view.state.selection.main.head;
@@ -136,6 +145,48 @@ describe("il menu «/» con le battute vere", () => {
       } finally {
         destroy();
       }
+    }
+  });
+
+  it("«Link a una nota» scrive «[[]]» col cursore dentro e apre le note, come «[[» nel prototipo", () => {
+    const { engine, view, type, key, inStep, destroy } = editor();
+    try {
+      engine.setDoc("Vedi ");
+      view.dispatch({ selection: EditorSelection.cursor(engine.getDoc().length) });
+      type("/Link a una nota");
+      key("Enter");
+      expect(inStep()).toBe(false);
+      expect(engine.getDoc()).toBe("Vedi [[]]");
+      expect(view.state.selection.main.head).toBe("Vedi [[".length);
+      expect(completionStatus(view.state)).not.toBeNull();
+    } finally {
+      destroy();
+    }
+  });
+
+  it("un secondo «/Colore» dentro il testo colorato apre il menu e cambia il colore, senza annidarlo", () => {
+    const { engine, view, type, key, destroy } = editor(true);
+    try {
+      engine.setDoc("Riga di prova.\n");
+      view.dispatch({ selection: EditorSelection.cursor(engine.getDoc().length) });
+      type("/Colore");
+      key("Enter");
+      for (const name of ["ArrowRight", "ArrowRight", "ArrowRight", "Enter"]) key(name);
+      expect(engine.getDoc()).toBe('Riga di prova.\n<span class="fub-color-yellow"></span>');
+      // Subito, nella coppia ancora vuota: il «/» dopo il tag apre il menu,
+      // e Invio dà il primo colore, non quello che c'è già né «Predefinito».
+      type("/Colore");
+      key("Enter");
+      key("Enter");
+      expect(engine.getDoc()).toBe('Riga di prova.\n<span class="fub-color-gray"></span>');
+      type("uova ");
+      // Dopo un po' di testo: il colore del tag cambia, non se ne apre un altro dentro.
+      type("/Colore");
+      key("Enter");
+      key("Enter");
+      expect(engine.getDoc()).toBe('Riga di prova.\n<span class="fub-color-brown">uova </span>');
+    } finally {
+      destroy();
     }
   });
 });

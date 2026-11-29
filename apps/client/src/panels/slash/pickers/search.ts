@@ -165,18 +165,18 @@ function searchStep(context: StepContext, spec: SearchSpec): SlashStep {
   };
 }
 
-/// La nota da collegare (`[[…]]`) o da incorporare (`![[…]]`); per
-/// l'incorporazione, «#» passa ai titoli della nota scelta.
-export function noteStep(context: StepContext, embed: boolean): SlashStep {
+/// La nota da incorporare (`![[…]]`); «#» passa ai titoli della nota scelta.
+/// «Link a una nota» non ha un passo: apre le note dopo «[[».
+export function embedStep(context: StepContext): SlashStep {
   const { deps } = context;
   /// La nota scelta prima del «#», finché il «#» resta.
   let note: { label: string; target: string } | null = null;
   return searchStep(context, {
-    className: embed ? "is-embed" : "is-note",
+    className: "is-embed",
     label: context.entry.label,
     typed: (typed, selected) => {
       const hash = typed.indexOf("#");
-      if (!embed || hash < 0) {
+      if (hash < 0) {
         note = null;
         return;
       }
@@ -186,7 +186,7 @@ export function noteStep(context: StepContext, embed: boolean): SlashStep {
     },
     rows: (typed) => {
       const hash = typed.indexOf("#");
-      if (embed && hash >= 0 && note) {
+      if (hash >= 0 && note) {
         const chosen = note;
         const wanted = fold(typed.slice(hash + 1).trim());
         return deps.headings(chosen.target).then((headings) => headings
@@ -207,7 +207,7 @@ export function noteStep(context: StepContext, embed: boolean): SlashStep {
       })));
     },
     empty: (typed) => (typed === "" ? t("slash.step.note.search") : t("slash.step.note.none", { query: typed })),
-    hint: (typed) => (embed && !typed.includes("#") ? t("slash.step.embed.hint") : t("slash.step.note.hint")),
+    hint: (typed) => (typed.includes("#") ? t("slash.step.note.hint") : t("slash.step.embed.hint")),
   });
 }
 

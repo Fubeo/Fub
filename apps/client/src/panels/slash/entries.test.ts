@@ -34,10 +34,10 @@ describe("le voci del «/» nel testo", () => {
     expect(text(shuffled)).toEqual(expected);
   });
 
-  it("«/link»: prima il link a una nota, poi il link Markdown", () => {
+  it("«/link»: prima il link a una nota, senza passo come «[[», poi il link Markdown", () => {
     const ids = slashMenuEntries(LIST, "link", ALL).entries.map((entry) => entry.id);
     expect(ids.slice(0, 2)).toEqual(["markdown.wikilink", "markdown.link"]);
-    expect(slashMenuEntries(LIST, "link", ALL).entries[0]).toMatchObject({ picker: "note", hint: "[[" });
+    expect(slashMenuEntries(LIST, "link", ALL).entries[0]).toMatchObject({ picker: null, hint: "[[" });
   });
 
   it("«/formula»: prima il blocco «Formula», poi «Formula in riga» col suo «$»", () => {

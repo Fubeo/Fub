@@ -63,6 +63,19 @@ function gapsForMove(
   gapAfter: (k: number) => string | null,
 ): (prev: number, k: number) => string {
   const block = (k: number) => blocks[sibs[k]!]!;
+  // Un blocco che non è una voce, in mezzo a un elenco stretto, lo spezza con
+  // due righe vuote che vuole lui (IMP-614). Quando se ne va, le due voci
+  // dello stesso tipo che tornano vicine si richiudono strette, come prima:
+  // le righe vuote restano soltanto se l'elenco vicino è largo (una riga
+  // vuota fra le sue voci). L'elenco è uno solo in tutti e due i casi: cambia
+  // soltanto quanto è largo.
+  const rejoinsTight = (a: number, b: number, left: Block, right: Block): boolean => {
+    if (!isListItem(left) || left.kind !== right.kind) return false;
+    for (let m = a; m <= b; m++) if (isListItem(block(m))) return false;
+    const looseBefore = a - 2 >= 0 && isListItem(block(a - 2)) && gapAfter(a - 2)!.includes("\n\n");
+    const looseAfter = b + 2 < sibs.length && isListItem(block(b + 2)) && gapAfter(b + 1)!.includes("\n\n");
+    return !looseBefore && !looseAfter;
+  };
   const before = p > 0 ? p - 1 : -1;
   const after = p < sibs.length ? p : -1;
   const drop = before >= 0 && after >= 0 ? gapAfter(before)! : "\n\n";
@@ -81,6 +94,7 @@ function gapsForMove(
     if (prev === a - 1 && k === b + 1) {
       const one = gapAfter(a - 1)!;
       const two = gapAfter(b)!;
+      if (rejoinsTight(a, b, left, right)) return "\n";
       return gapBetween(left, right, breaks(two) > breaks(one) ? two : one);
     }
     if (k === a) return joins === "before" ? "\n" : gapBetween(left, right, drop);

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const world = vi.hoisted(() => ({
   writes: [] as [string, unknown][],
   fail: false,
-  notes: [] as [string, string][],
+  notes: [] as [unknown, string][],
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -21,8 +21,9 @@ vi.mock("../host/ipc", () => ({
   },
 }));
 vi.mock("../host/query", () => ({ settings: async () => [] }));
-vi.mock("../ui/notify", () => ({
-  notify: (message: string, tone: string) => world.notes.push([message, tone]),
+vi.mock("../ui/notify", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/notify")>()),
+  notify: (message: unknown, tone: string) => world.notes.push([message, tone]),
 }));
 
 import type { EditorActionState, SurfaceEditorActions } from "../editors/core/editor-actions";
@@ -30,6 +31,7 @@ import { t } from "../i18n/strings";
 import { HINTS_SETTING } from "../shells/scrittoio/frame/hints-row";
 import { EDITOR_TYPEWRITER_KEY } from "../editors/text/engine";
 import { HINTS_KEY, rememberBlocks, TYPEWRITER_KEY } from "../state/editor-blocks";
+import { displayBinding } from "../ui/commands";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../ui/menu";
 import { notePaneItems, type NotePaneMenu } from "./pane-menu";
 
@@ -153,6 +155,20 @@ describe("il menu ⋯ di una nota", () => {
     expect(menuEl()).toBeNull();
   });
 
+  it("«Blocchi» va per la strada del comando: parte dalla preferenza vera, anche se è cambiata col menu aperto", async () => {
+    open(notePaneItems(menu()));
+    const blocks = button(t("pane.menu.blocks"));
+    expect(blocks.getAttribute("aria-checked")).toBe("true");
+    // Il comando (o la scorciatoia) spegne i blocchi mentre il menu è aperto.
+    rememberBlocks([{ spec: { key: "editor.blocks" }, value: false } as never]);
+    blocks.click();
+    await settle();
+    // Il clic li riaccende, come farebbe il comando: non li spegne una
+    // seconda volta partendo da ciò che il menu aveva letto all'apertura.
+    expect(world.writes).toEqual([["editor.blocks", true]]);
+    expect(world.notes).toEqual([[t("pane.menu.blocks.turned_on", { chord: displayBinding("Mod-a") }), "info"]]);
+  });
+
   it("il sottomenu della barra e quello del clic scrivono le loro chiavi, e dicono la scelta in vigore", async () => {
     rememberBlocks([{ spec: { key: "editor.link-click" }, value: "sbircia" } as never]);
     const items = notePaneItems(menu());
@@ -226,7 +242,7 @@ describe("il menu ⋯ di una nota", () => {
     wide.run!();
     fonts[1]!.run!();
     expect(actions.runs).toEqual(["markdown.page.wide", "markdown.page.font.serif"]);
-    expect(world.notes).toEqual([[t("pane.menu.font.written", { font: "serif" }), "info"]]);
+    expect(world.notes).toEqual([[["Scritto: ", { code: "cssclasses: [serif]" }, ". Vale solo per questa nota."], "info"]]);
   });
 
   it("dove la nota non si riscrive, le due voci della pagina non ci sono", () => {

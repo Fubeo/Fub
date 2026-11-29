@@ -23,7 +23,9 @@ una riga ancora vuota il colore aspetta la prima lettera in una coppia
 nascosta, come il grassetto: nella Live, se il cursore esce o Esc rinuncia
 prima di scrivere, la coppia se ne va e nel file non resta un tag vuoto (in
 Sorgente i tag si vedono e restano). Un
-testo già colorato cambia classe invece di prendere un tag in più;
+testo già colorato cambia classe invece di prendere un tag in più, anche
+quando il tag avvolge tutta la riga e il cursore non ha selezione, o la
+coppia nascosta è ancora vuota;
 «predefinito» toglie la classe, e con l'ultima il tag. Le tinte sono del tema,
 in entrambe le luci, con un contrasto di almeno 4,5:1 sul foglio.
 

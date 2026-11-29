@@ -183,7 +183,11 @@ può rimettere le battute lasciate, una alla volta.
 Le celle mostrano la resa in riga (grassetto, codice, link, formule); Mod+clic
 segue un link o un tag. Con la griglia a fuoco la barra di formattazione agisce
 sulle celle selezionate: formattazione in riga e operazioni sulla tabella;
-titoli, elenchi e blocchi sono spenti. In sola lettura la griglia si seleziona
+titoli, elenchi e blocchi sono spenti. Una selezione portata dentro la tabella
+(la tabella appena inserita con la prima intestazione scelta, una ricerca)
+passa alla griglia, sulla sua cella, e nel testo resta il cursore all'inizio
+della tabella: la bolla del testo selezionato non compare sopra la griglia
+mentre si scrive in una cella. In sola lettura la griglia si seleziona
 e si copia, ma non si scrive.
 
 ## Nei documenti

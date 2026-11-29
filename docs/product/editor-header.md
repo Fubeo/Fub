@@ -24,7 +24,10 @@ cssclasses: [wide, sans]
   (`Viaggio/_index.md`, vedi [Esplora e cartelle](explorer-and-folders.md)) è
   il nome della cartella. In Scrittura si scrive in riga: Invio o l'uscita dal
   campo rinominano il file, o la cartella, coi link, e un avviso dice il nome
-  nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima; una rinomina che non riesce (un nome preso, caratteri che il file
+  nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima e porta il
+  cursore all'inizio del testo, senza scegliere un blocco (nel prototipo Esc
+  resta nel titolo: qui chi esce dal titolo con Esc trova il testo, e solo un
+  secondo Esc sceglie il primo blocco); una rinomina che non riesce (un nome preso, caratteri che il file
   system rifiuta) lo dice e il titolo torna. Un titolo con delle cartelle
   sposta il file: `Archivio/Nuova` parte dalla cartella della nota, mentre
   uno «/» in testa (`/Archivio/Nuova`) parte dalla radice del vault, e così
@@ -95,7 +98,8 @@ cssclasses: [wide, sans]
   lo YAML sotto il titolo, senza righe. In Lettura vale lo stesso, all'apertura.
 - **Scrivere.** In Scrittura il clic su un valore (o Invio col fuoco sopra)
   apre l'editor del suo tipo. Testo, numero e indirizzo si scrivono al posto
-  del valore: Invio o l'uscita dal campo scrivono, Esc torna a prima; un
+  del valore: Invio o l'uscita dal campo scrivono, Esc torna a prima e lascia il
+  fuoco sul valore, senza scegliere blocchi del testo; un
   numero si accetta anche all'italiana (`12,5`) e ciò che non è un numero non
   si scrive. La casella si spunta col clic. La data apre un riquadro con il
   campo «a parole», le scelte rapide (il giorno stesso, l'indomani, fra una
@@ -177,9 +181,12 @@ cssclasses: [wide, sans]
   «Togli» a destra; la ricerca, per nome in italiano o in inglese, filtra la
   scheda aperta, e Invio sceglie il primo risultato. Scelta un'icona, il
   pannello si chiude, il fuoco torna sull'icona e un avviso dice che cosa è
-  stato scritto («Scritto: «icon: 🌱».…»). «Togli», spento in una nota senza
-  icona sua, toglie `icon:` dal frontmatter con l'avviso «Tolta l'icona»; una
-  nota con un tipo mostra allora l'icona del tipo; si legge, senza riscriverlo, anche il nome nudo dei [tipi
+  stato scritto, con la riga del file in forma di codice («Scritto: `icon: 🌱`.…»).
+  «Togli» è sempre acceso: toglie `icon:` dal frontmatter con l'avviso «Tolta
+  l'icona», e una nota con un tipo mostra allora l'icona del tipo. In una nota
+  senza un'icona sua non scrive niente: chiude il pannello e dice che non c'è
+  niente da togliere, o che l'icona che si vede viene dal tipo e si cambia
+  nella nota del tipo. Si legge, senza riscriverlo, anche il nome nudo dei [tipi
   di nota](../reference/note-conventions.md#i-tipi-di-nota), `icon: book`. Una
   figura prende il colore del testo. Un nome sconosciuto o un testo che non è
   un carattere solo (una parola, un path) non si mostra, e torna «Aggiungi

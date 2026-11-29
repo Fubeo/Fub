@@ -144,6 +144,16 @@ describe("la corsa delle rese", () => {
     await settle();
     expect(live.view).toBe(made[0]!.view);
     expect(live.notice.textContent).toBe("Riga 2: questa riga non è un nodo né un collegamento.");
+    // Senza disegno la didascalia, col suo invito, non c'è (IMP-6102): arriva
+    // col primo disegno riuscito.
+    expect(root.contains(made[0]!.view.caption)).toBe(false);
+    vi.useFakeTimers();
+    live.schedule("flowchart TD\n  A --> B");
+    vi.advanceTimersByTime(DIAGRAM_QUIET_MS);
+    vi.useRealTimers();
+    finish(made[1]!.view, "ready");
+    await settle();
+    expect(root.contains(made[1]!.view.caption)).toBe(true);
     live.dispose();
 
     const { made: other, make: makeOther } = fakes();

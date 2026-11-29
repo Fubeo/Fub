@@ -59,6 +59,18 @@ describe("dare un colore", () => {
     expect(color(at(doc, inside, inside + 3), "text", "red").ran).toBe(false);
   });
 
+  it("senza selezione, il tag che avvolge tutta la riga cambia classe invece di annidarsi", () => {
+    const line = '- <span class="fub-color-yellow">uova</span>';
+    expect(color(at(line, line.indexOf("uova") + 2), "text", "gray").doc).toBe('- <span class="fub-color-gray">uova</span>');
+    // Anche la coppia ancora vuota di un «/Colore» di prima, col cursore dentro.
+    const empty = color(at('<span class="fub-color-yellow"></span>', '<span class="fub-color-yellow">'.length), "text", "gray");
+    expect(empty.doc).toBe('<span class="fub-color-gray"></span>');
+    expect(empty.state!.selection.main.head).toBe('<span class="fub-color-gray">'.length);
+    // Due tag nella stessa riga non sono un tag solo: la riga si avvolge.
+    const two = '<span class="fub-color-red">a</span> e <span class="fub-color-red">b</span>';
+    expect(color(at(two, 0), "text", "blue").doc).toBe(`<span class="fub-color-blue">${two}</span>`);
+  });
+
   it("«Predefinito» toglie la classe, e con l'ultima il tag", () => {
     const doc = 'a <span class="fub-color-red">due</span> b';
     const inside = doc.indexOf("due");

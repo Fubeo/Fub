@@ -121,6 +121,27 @@ describe("la cella della griglia e la sessione del documento", () => {
     expect(parent.querySelector(".tb-input")).not.toBeNull();
   });
 
+  // I passi del tester: una cella, Tab, la cella dopo scritta e lasciata
+  // aperta. Il Tab chiude la prima serie di battute e la seconda cella ne
+  // comincia un'altra: anche questa va al file senza uscire.
+  it("dopo un Tab, la cella seguente ancora aperta arriva al file (IMP-6100)", async () => {
+    const { api, sessions, parent, grid } = await setup();
+    vi.useFakeTimers();
+    grid.focus();
+    press(grid, "ArrowDown");
+    press(grid, "I");
+    typeInto(cellInput(parent), "ngrediente");
+    press(cellInput(parent), "Tab");
+    press(document.activeElement as HTMLElement, "P");
+    typeInto(cellInput(parent), "rova cella finale");
+    expect(parent.querySelector(".tb-input")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(DRAFT_MS + 50);
+    const expected = "Paragrafo.\n\n| A | B |\n| --- | --- |\n| Ingrediente | Prova cella finale |\n";
+    expect(vi.mocked(api.writeDocument).mock.lastCall![1]).toBe(expected);
+    expect(sessions.get(ID)!.dirty).toBe(false);
+    expect(parent.querySelector(".tb-input")).not.toBeNull();
+  });
+
   it("Escape rimette la tabella di prima, byte per byte", async () => {
     const { sessions, parent, grid } = await setup();
     grid.focus();

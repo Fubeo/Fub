@@ -13,6 +13,7 @@ import type { BlocksOptions } from "../../blocks/handles";
 import { parsePropertyTypes } from "./kind";
 import { parseDateInput } from "./editors";
 import { loadLazyParts } from "../../../../../../ui/lazy-part";
+import { plainText } from "../../../../../../ui/notify";
 import "../../../../../../i18n/strings";
 import { parsedView } from "../../test-support";
 
@@ -56,7 +57,7 @@ function mount(doc: string, options: Partial<BlocksOptions> & { readOnly?: boole
         Prec.highest(liveReveal.of("mai")),
         propertiesDisplay.of("visible"),
         EditorState.readOnly.of(options.readOnly ?? false),
-        blocksMode({ page: () => "Nota", notify: (message) => notices.push(message), ...options }),
+        blocksMode({ page: () => "Nota", notify: (message) => notices.push(plainText(message)), ...options }),
       ],
     }),
   });

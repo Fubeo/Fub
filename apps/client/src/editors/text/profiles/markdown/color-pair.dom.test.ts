@@ -76,6 +76,17 @@ describe("«/Colore» senza testo da colorare", () => {
     expect(emptyPairsOf(view.state)).toHaveLength(0);
   });
 
+  it("un secondo colore sulla coppia ancora vuota la cambia, e Esc la toglie lo stesso", () => {
+    const view = colored();
+    const at = view.state.selection.main.head;
+    view.dispatch({ changes: { from: at, insert: "/Colore" }, selection: EditorSelection.cursor(at + 7) });
+    expect(runSlashAction(view, "markdown.color.yellow", at, at + 7)).toBe(true);
+    expect(view.state.doc.toString()).toBe('uno\n<span class="fub-color-yellow"></span>');
+    expect(emptyPairsOf(view.state)).toHaveLength(1);
+    runScopeHandlers(view, new KeyboardEvent("keydown", { key: "Escape" }), "editor");
+    expect(view.state.doc.toString()).toBe("uno\n");
+  });
+
   it("il cursore che esce senza scrivere non lascia niente nel file", () => {
     const view = colored();
     view.dispatch({ selection: EditorSelection.cursor(1) });

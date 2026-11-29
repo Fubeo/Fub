@@ -157,6 +157,23 @@ describe("la riga vuota che chiude un elenco resta al suo posto (#86, #91)", () 
   it("un paragrafo portato dentro l'elenco lo spezza con le righe vuote, e il buco si chiude stretto", () => {
     expect(moveTo("- a\n- b\n\nTesto", "Testo", "- b")).toBe("- a\n\nTesto\n\n- b");
   });
+
+  it("il paragrafo che esce dall'elenco stretto lo richiude stretto, come prima (IMP-614)", () => {
+    expect(moveTo("Prima\n\n- a\n\nTesto\n\n- b", "Testo", "Prima")).toBe("Testo\n\nPrima\n\n- a\n- b");
+    expect(moveTo("- x\n- a\n\nTesto\n\n- b\n- y\n", "Testo", null)).toBe("- x\n- a\n- b\n- y\n\nTesto\n");
+    // Andata e ritorno: il file torna quello di prima, byte per byte.
+    const doc = "- a\n- b\n\nTesto";
+    const there = moveTo(doc, "Testo", "- b");
+    expect(moveTo(there, "Testo", null)).toBe(doc);
+  });
+
+  it("un elenco largo resta largo, e voci di tipo diverso restano staccate", () => {
+    expect(moveTo("- x\n\n- a\n\nTesto\n\n- b", "Testo", "- x")).toBe("Testo\n\n- x\n\n- a\n\n- b");
+    expect(moveTo("- a\n\nTesto\n\n- b\n\n- y", "Testo", "- a")).toBe("Testo\n\n- a\n\n- b\n\n- y");
+    expect(moveTo("- a\n\nTesto\n\n1. b", "Testo", "- a")).toBe("Testo\n\n- a\n\n1. b");
+    // Una voce che se ne va da un elenco largo non lo stringe.
+    expect(moveTo("- a\n\n- b\n\n- c\n\nFine", "- b", null)).toBe("- a\n\n- c\n\nFine\n\n- b");
+  });
 });
 
 describe("il frontmatter resta il primo", () => {

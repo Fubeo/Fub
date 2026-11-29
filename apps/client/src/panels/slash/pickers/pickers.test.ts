@@ -63,9 +63,9 @@ describe("i passi del «/»", () => {
     expect(done).toEqual([{ params: { rows: 2, cols: 4 } }]);
   });
 
-  it("il colore: la riga del testo e quella del fondo, e la voce del colore scelto", () => {
-    const { done, key } = step("color");
-    key("ArrowRight");
+  it("il colore: parte dal primo colore, non dal predefinito; la riga del testo e quella del fondo", () => {
+    const { done, key, opened } = step("color");
+    expect(opened.hint()).toBe("markdown.color.gray");
     key("ArrowDown");
     key("Enter");
     expect(done[0]!.entry?.id).toBe("markdown.background.gray");
@@ -127,8 +127,8 @@ describe("i passi del «/»", () => {
     expect(done).toEqual([{ params: { language: "zig" } }]);
   });
 
-  it("la nota da collegare: le note arrivano, ciò che si scrive le filtra", async () => {
-    const { opened, done, key, type } = step("note");
+  it("la nota da incorporare: le note arrivano, ciò che si scrive le filtra", async () => {
+    const { opened, done, key, type } = step("embed");
     await settle();
     expect(opened.dom.querySelectorAll(".slash-step-row")).toHaveLength(2);
     type("var");
@@ -157,7 +157,7 @@ describe("i passi del «/»", () => {
       notes: (query) => (query === "" ? new Promise((resolve) => { release = () => resolve([{ label: "Vecchia", detail: "", target: "Vecchia" }]); }) : deps.notes(query)),
     };
     const done: unknown[] = [];
-    const opened = openStep(entry("note"), slow, { done: (choice) => void done.push(choice), changed: () => {} })!;
+    const opened = openStep(entry("embed"), slow, { done: (choice) => void done.push(choice), changed: () => {} })!;
     opened.key(new KeyboardEvent("keydown", { key: "m" }));
     await settle();
     release!();

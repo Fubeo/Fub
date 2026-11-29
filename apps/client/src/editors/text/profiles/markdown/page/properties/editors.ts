@@ -12,6 +12,7 @@ import { createList, openPopover, type PopoverHandle } from "../../../../../../k
 import { resolvedLanguage } from "../../../../../../i18n/strings";
 import { iconEl } from "../../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../../ui/lifetime";
+import { withCode } from "../../../../../../ui/notify";
 import type { PropertyEntry, PropertyWrite } from "../../properties";
 import { parseDateInput, saidDay } from "../../dates";
 
@@ -416,7 +417,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     if (outcome === "written") {
       host.notify?.(value === ""
         ? liveStrings.t("page.properties.date.cleared", { key: entry.key })
-        : liveStrings.t("page.properties.date.written", { key: entry.key, value }), "info");
+        : withCode((m) => liveStrings.t("page.properties.date.written", m), { line: `${entry.key}: ${value}` }), "info");
     }
     if (withTime && date !== "" && declared === "date") void promote();
   };
@@ -1131,7 +1132,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
       return;
     }
     popover.close();
-    if (outcome === "written") host.notify?.(liveStrings.t("page.properties.options.written", { key: entry.key, value: name }), "info");
+    if (outcome === "written") host.notify?.(withCode((m) => liveStrings.t("page.properties.options.written", m), { line: `${entry.key}: ${name}` }), "info");
   }
 
   /// Crea l'opzione nel registro, poi la scrive. Un rifiuto del registro si
