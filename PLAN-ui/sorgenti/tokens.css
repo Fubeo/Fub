@@ -1,0 +1,102 @@
+/* La pagina: una testa corta, la finestra di Fub viva, poi le scelte e il moto.
+   I valori sono i token della serie Scrittoio (sheet-light.css, sheet-dark.css). */
+:root {
+  --page: #f3f7f4;
+  --bg: #e7efe9; --bg-hover: #dce6dd; --bg-active: #d0ddd2;
+  --sheet: #fcfefd; --sheet-2: #f3f7f4; --bg-elev: #ffffff; --chip: #ffffff;
+  --overlay-hover: rgb(23 34 27 / 5%); --overlay-active: rgb(23 34 27 / 9%);
+  --text: #17221b; --muted: #57625b; --border: #d1dad4; --border-strong: #b0bbb3;
+  --accent: #006e46; --accent-soft: #00603c; --accent-contrast: #f9fdfb; --accent-wash: #cceeda;
+  --sel: rgb(0 110 70 / 10%); --block: rgb(0 110 70 / 4.5%); --guide: rgb(0 110 70 / 16%); --slip: #dde9e2; /* i riquadri del margine: il velo delle cartelle (--block) sopra lo sfondo (--bg), pieno */
+  --amber: #d18500; --success: #49700a; --danger: #ca131b; --danger-contrast: #fffbfa; --warning: #905900;
+  --ins: #007249; --del: #c80c19; --ins-wash: rgb(0 114 73 / 10%); --del-wash: rgb(200 12 25 / 8%); --chg-wash: rgb(144 89 0 / 10%);
+  --ink-bg: #1b2620; --ink-fg: #eef3f0; --ink-accent: #8fe0b5;
+  --ink-muted: #afb6b2; --ink-warning: #f0b357; --ink-danger: #ff8f86; /* nuovi (v41): le schede volanti sull'inchiostro */
+  --graph-node: #7d8a81; --g1: #007331; --g2: #0065b1; --g3: #984b00; --g4: #7847a6; --g5: #9e366f; --g6: #84573e; --g7: #5d6b00; --g8: #1f6f73;
+  --logo-cartella: #37996c; --logo-cartella-retro: #267853; --logo-cartella-ombra: #36805d; --logo-foglio-1: #8ec3c2; --logo-foglio-2: #95a982;
+  --sheet-ring: rgb(20 44 30 / 4.5%); --raise-ring: rgb(20 44 30 / 6%);
+  --shadow-raise: 0 0 0 1px rgb(20 44 30 / 6%), 0 1px 3px rgb(20 44 30 / 10%);
+  --shadow-tongue: 0 0 0 1px rgb(20 44 30 / 4.5%), 0 1px 2px rgb(20 44 30 / 5%);
+  --shadow-pop: 0 0 0 1px rgb(20 44 30 / 8%), 0 4px 12px rgb(20 44 30 / 8%), 0 18px 44px -10px rgb(20 44 30 / 24%);
+  --shadow-sheet: 0 0 0 1px rgb(20 44 30 / 4.5%), 0 1px 2px rgb(20 44 30 / 5%), 0 8px 22px -10px rgb(20 44 30 / 14%), 0 24px 48px -26px rgb(20 44 30 / 20%);
+  --font-ui: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-reading: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --state: 90ms;
+  --svr-shadow: drop-shadow(0 0 .6px rgb(20 44 30 / 38%)) drop-shadow(0 2px 3px rgb(20 44 30 / 10%)) drop-shadow(0 8px 10px rgb(20 44 30 / 9%)); --check-a: #e6ebe7; --check-b: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+/*@DARK@*/
+  }
+}
+:root[data-theme="dark"] {
+/*@DARK@*/
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--text); font: 15px/1.55 var(--font-ui); }
+.wrap { max-width: 1480px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 80px; display: grid; gap: 16px; }
+.wrap > * { min-width: 0; }
+.testa { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; }
+.testa h1 { font: 600 28px/1.1 var(--font-reading); letter-spacing: -0.012em; margin: 0 0 4px; text-wrap: balance; }
+.testa p { margin: 0; max-width: 64ch; color: var(--muted); font-size: 14px; }
+.comandi { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+/* i bottoni della pagina: fuori dalla finestra, con la stessa mano */
+.pbtn { height: 28px; padding: 0 11px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; background: var(--bg-hover); color: var(--text); font: 500 13px/1 var(--font-ui); white-space: nowrap; transition: background var(--state) var(--ease), transform var(--state) var(--ease), color var(--state) var(--ease); }
+.pbtn:hover { background: var(--bg-active); }
+.pbtn:active { transform: scale(0.97); }
+.pbtn[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-soft); }
+.pbtn.primary { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.pbtn.primary:hover { background: var(--accent-soft); }
+.pbtn .ico { opacity: 0.85; }
+.scorri { overflow-x: auto; padding: 4px 4px 44px; margin: 0 -4px -26px; }
+.appunti { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 28px 40px; margin-top: 10px; }
+.appunti h2 { font: 600 20px/1.2 var(--font-reading); margin: 0 0 10px; text-wrap: balance; }
+.appunti ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 14px; }
+.appunti li { padding-left: 16px; position: relative; color: var(--muted); max-width: 64ch; }
+.appunti li::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 5px; height: 5px; border-radius: 50%; background: var(--border-strong); }
+.appunti li b { color: var(--text); font-weight: 600; }
+.appunti .inline { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.appunti .largo { grid-column: 1 / -1; }
+.appunti .largo p { margin: 0 0 12px; max-width: 96ch; color: var(--muted); font-size: 14px; }
+.appunti .largo p b { color: var(--text); font-weight: 600; }
+.appunti .largo h2:not(:first-child) { margin-top: 30px; }
+.appunti .largo ul, .appunti .regola ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 9px 44px; }
+.appunti .largo ul { margin-top: 16px; }
+.appunti .tav { overflow-x: auto; margin: 0 0 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--border); }
+.appunti table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13.5px; }
+.appunti th { text-align: left; padding: 8px 12px; color: var(--muted); font: 600 11px/1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; background: var(--bg); }
+.appunti td { padding: 7px 12px; border-top: 1px solid var(--border); color: var(--muted); vertical-align: top; }
+.appunti td:first-child { color: var(--text); font-weight: 500; white-space: nowrap; }
+.appunti .regola { grid-column: 1 / -1; padding: 16px 20px 18px; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-raise); }
+.regola-fig { float: right; width: min(320px, 100%); margin: 2px 0 8px 32px; display: grid; gap: 12px; }
+.regola-fig > div { display: grid; gap: 5px; }
+.regola-fig small { color: var(--muted); font-size: 12px; }
+.rf-bar { display: flex; align-items: center; gap: 4px; height: 34px; padding: 3px; border-radius: 10px; background: var(--sheet-2); }
+.rf-bar i { width: 22px; height: 22px; margin: 0 1px; border-radius: 6px; background: var(--bg-hover); }
+.rf-bar i.l { width: 54px; }
+.rf-bar b { height: 28px; padding: 0 10px; border-radius: 7px; background: var(--chip); box-shadow: var(--shadow-raise); color: var(--text); font: 600 12.5px/28px var(--font-ui); white-space: nowrap; }
+.rf-bar em { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--sel); }
+@media (max-width: 720px) { .regola-fig { float: none; margin: 0 0 12px; } }
+.appunti .regola p { margin: 0 0 8px; max-width: 86ch; color: var(--muted); font-size: 14px; }
+.appunti .regola p:last-child { margin: 0; }
+.appunti .regola b { color: var(--text); font-weight: 600; }
+.appunti code { font: 12.5px var(--font-mono); }
+.appunti kbd, .palette-box kbd, .tip kbd { font: 500 11px/1 var(--font-mono); padding: 2px 4px 1px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--muted); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:where(.app, .comandi, .giro, .piano, .appunti) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+/* le figure: un solo tratto, lo stesso spessore a ogni misura (quello delle figure dell'editor) */
+.ico { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; flex: none; overflow: visible; }
+.ico * { vector-effect: non-scaling-stroke; }
+.ico.sm { stroke-width: 1.3px; }
+.grow { flex: 1; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* il controllo a segmenti: un pozzetto e un foglietto che scorre */
+.segm { position: relative; display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg-hover); }
+.segm > button { position: relative; z-index: 1; height: 24px; min-width: 28px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: var(--muted); font: 500 13px/1 var(--font-ui); white-space: nowrap; transition: color var(--state) var(--ease), transform var(--state) var(--ease); }
+.segm > button:hover, .segm > button[aria-pressed="true"], .segm > button[aria-checked="true"], .segm > button[aria-selected="true"] { color: var(--text); }
+.segm > button:active { transform: scale(0.97); }
+.segm > button:focus-visible { outline-offset: -1px; }
+.segm > .thumb { position: absolute; top: 2px; left: 0; width: 0; height: 24px; border-radius: 6px; background: var(--chip); box-shadow: var(--shadow-raise); pointer-events: none; }
