@@ -376,6 +376,9 @@ fn italian_calls_a_template_modello() {
         }
     };
     scan("core", &catalogs_of_the_core());
+    // I nomi dei componenti (pagina «Componenti», schede dei permessi): il
+    // componente dei modelli si chiamava ancora «Template» (UX-006).
+    scan("componenti", &fub_features::componenti::catalog());
     for feature in fub_features::every_official_feature() {
         scan(feature.id, &fub_host::settings::catalog_assembled(feature));
     }
