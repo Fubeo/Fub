@@ -41,7 +41,7 @@ use fub_abi::rules::path::resolution_key;
 use crate::common::{sanitize_component, title_file_stem, yaml_key, yaml_scalar};
 use crate::csv::{parse_table, CsvTable};
 use crate::notion::percent_decode;
-use crate::notion_dates::{is_long_form, notion_value, NotionDate};
+use crate::notion_dates::{claim_end_key, end_key, is_long_form, notion_value, NotionDate};
 
 /// Il tipo di una colonna del CSV, deciso da tutti i suoi valori.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -845,12 +845,7 @@ fn properties(table: &CsvTable, kinds: &[Kind], row: &[String]) -> (String, Vec<
                 // L'intervallo diventa due date: l'inizio nella colonna, la
                 // fine nella proprietà accanto, come le legge la linea del
                 // tempo della Base (`start` ed `end`).
-                let mut end_name = end_key(&table.headers, &key);
-                let mut n = 2;
-                while !seen.insert(resolution_key(&end_name)) {
-                    end_name = format!("{} {n}", end_key(&table.headers, &key));
-                    n += 1;
-                }
+                let end_name = claim_end_key(&table.headers, &key, &mut seen);
                 front.push_str(&format!("{}: {start}\n", yaml_key(&key)));
                 front.push_str(&format!("{}: {end}\n", yaml_key(&end_name)));
                 continue;
@@ -874,19 +869,6 @@ fn properties(table: &CsvTable, kinds: &[Kind], row: &[String]) -> (String, Vec<
         format!("---\n{front}---\n\n")
     };
     (front, sections)
-}
-
-/// La proprietà che tiene la fine di un intervallo della colonna `key`:
-/// `«key» fine`, o `«key» fine 2`… se una colonna del CSV ha già quel nome.
-fn end_key(headers: &[String], key: &str) -> String {
-    let taken: HashSet<String> = headers.iter().map(|h| resolution_key(h)).collect();
-    let mut candidate = format!("{key} fine");
-    let mut n = 2;
-    while taken.contains(&resolution_key(&candidate)) {
-        candidate = format!("{key} fine {n}");
-        n += 1;
-    }
-    candidate
 }
 
 /// Una colonna che Notion scriveva come data ma con un valore che non lo è
