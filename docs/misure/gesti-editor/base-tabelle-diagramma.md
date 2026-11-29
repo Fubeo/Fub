@@ -3,7 +3,7 @@
 Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'area Base, tabelle, fogli e diagramma. Si misura il comportamento, non i valori. Non corregge niente: le correzioni le fanno altri task, partendo da questo elenco.
 
 > **Per chi:** chi corregge l'editor e chi decide quali differenze chiudere.
-> **Risultato:** dopo le correzioni del 2026-11-29, su 165 gesti 136 sono uguali, 20 sono tenuti come fa l'app (con la ragione nella nota), 1 è rimandato a un altro task e 8 non si possono provare sul banco. Nessuno resta diverso o mancante.
+> **Risultato:** dopo le correzioni del 2026-11-29, su 165 gesti 137 sono uguali, 20 sono tenuti come fa l'app (con la ragione nella nota), nessuno è rimandato e 8 non si possono provare sul banco. Nessuno resta diverso o mancante.
 
 **Data:** 2026-11-21.
 **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, ultimo commit del file `fe8548e36` (ramo a `c8b643653`).
@@ -22,6 +22,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 - **Correzioni del 2026-11-28, Base** (ramo `fix/editor-base-gesti`): la Base del banco ha Calendario e Linea del tempo (2, 3); Ordina apre il menu delle colonne e un criterio sostituisce l'altro (10, 11); lo Stato nella tabella è la pastiglia che apre il menu delle opzioni, e la scelta si scrive nel file (22, 23); la scheda della bacheca cambia corsia anche nel banco (25). Le righe 21, 24, 27 e 30 restano come fa l'app, che fa la cosa vera dove il prototipo dà solo un avviso. Dopo: 118 uguali, 30 diversi, 5 mancano, 4 tenuti.
 - **Correzioni del 2026-11-28, gesti della tabella** (ramo `fix/editor-tabelle-gesti`): Ctrl+Maiusc+= inserisce sotto (59), la barra ha Riga, Ordina e In foglio (85–87), la prima copia avvisa (66, 76), il clic fuori torna alla cella attiva (90), Esc e Invio scelgono il blocco senza aggiungere righe (92); l'Incolla vero resta, per scelta (68, «tenuto»). Dopo, con le correzioni della Base: 125 uguali, 23 diversi, 4 mancano, 5 tenuti.
 - **Correzioni del 2026-11-29** (task AP): il menu della tabella ha «Scrivi qui la somma» (73); la barra di formato ha il gruppo «Diagramma» con Stile, Sorgente e Ingrandisci (154–156); Esc su più celle del foglio torna alla cella attiva (109). Ricontrollate dal codice, uguali: il doppio clic sulla cella del foglio (102), le pagine del PDF con ‹ › e coi tasti (118–121), Esc nel documento (129). Le altre 15 righe diverse restano come fa l'app, con la ragione nella nota; Tab nel sorgente del diagramma (151) è rimandato a `scrittura.md`. Dopo: 136 uguali, 20 tenuti, 1 rimandato.
+- **Correzioni del 2026-11-29** (ramo delle righe rimaste): Tab nel sorgente del diagramma, e in ogni blocco di codice, mette al cursore il rientro scelto, di serie due spazi come nel prototipo (151). Dopo: 137 uguali, 20 tenuti, 0 rimandati.
 - **Cambiati dal 21/11:** 59 esiti.
   - Le 30 righe non provate hanno ora un esito. Il pieno schermo del diagramma (159–163) si apre da «Ingrandisci»; rotella, trascinamento, sfondo e × sono decisi dal codice.
   - Il foglio nella scheda (93–113, 116): 15 uguali e 8 diversi. Il valore scritto in una cella e Invio non restano nel banco (righe 103 e 107): da verificare nell'app vera.
@@ -197,7 +198,7 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 | 148 | Doppio clic sul disegno | `#dg-view` dblclick | 3907, 3861 | apre il sorgente in un riquadro | tenuto | [D-15] nell'app il cursore va al testo della nota. Tenuto il 29/11: come la riga 142 |
 | 149 | Scrivere nel sorgente | `#dg-src` input | 3909, 3850 | il sorgente è il testo della nota: si scrive lì; il disegno torna all'uscita | tenuto | [D-16] Il prototipo rifà il disegno dopo una pausa. Tenuto il 29/11: come la riga 142; il disegno si rifà dopo 300 ms di quiete mentre il sorgente è aperto |
 | 150 | Sorgente con una riga sbagliata | `#dg-src` → testo della nota | 3857 | nessun messaggio mentre si scrive; «Riga N: …» quando il disegno si rifà (`ui/mermaid.ts`) | tenuto | [D-17] Il prototipo lo dice subito e tiene il disegno di prima. Tenuto il 29/11: nessuna resa per battuta; il disegno buono resta, attenuato, e la riga dell'errore arriva alla resa dopo la pausa |
-| 151 | Tab nel sorgente | `#dg-src` keydown | 3910 | rientra di due spazi la riga del cursore (qui la chiusura del recinto) e la sceglie | rimandato | [D-18] Il prototipo inserisce due spazi nel punto del cursore. Rimandato il 29/11: Tab in un recinto di codice è un gesto di scrittura (`scrittura.md`), che corregge un altro task |
+| 151 | Tab nel sorgente | `#dg-src` keydown | 3910 | mette due spazi al cursore, nel sorgente del diagramma | uguale | [D-18] corretto il 29/11: Tab nel codice mette il rientro scelto nelle impostazioni (di serie due spazi, come il prototipo; con «Tab» il carattere Tab), non più un carattere Tab, e con delle righe scelte le rientra (`blocks.dom.test.ts`; sonda 151) |
 | 152 | Esc nel sorgente | `#dg-src` keydown | 3910 | torna al disegno e sceglie il blocco | uguale | [D-19] |
 | 153 | «Fatto» | `#dg-done` → «Fatto» nella barra | 3911 | chiude il sorgente e sceglie il blocco | uguale | [D-20] «Fatto» sta nella testata del blocco di codice (`code-block.ts`) |
 | 154 | Barra: Stile | `#dg-b-style` → nessun pulsante | 3914 | manca nella barra | uguale | [D-21] la barra del diagramma ha Mermaid, A capo, Copia, Fatto. Corretto il 29/11: con un diagramma disegnato la barra ha il gruppo «Diagramma»; Stile apre il menu dello stile sotto il pulsante (`diagram-bar.dom.test.ts`). La riga sotto la penna dell'icona è nel colore del testo, non nell'accento: le icone registrate sono solo tracciati |
@@ -215,19 +216,19 @@ Confronto gesto per gesto del prototipo `PLAN-ui/editor.html` con l'app, per l'a
 
 ## Riepilogo
 
-| Esito | 21/11 | 28/11 | 28/11, Base corretta | 28/11, Base e tabella corrette | 29/11 |
-|---|---|---|---|---|---|
-| uguali | 67 | 109 | 118 | 125 | 136 |
-| diversi | 29 | 40 | 30 | 23 | 0 |
-| manca nell'app | 11 | 8 | 5 | 4 | 0 |
-| tenuti: l'app fa la cosa vera | 0 | 0 | 4 | 5 | 20 |
-| rimandati a un altro task | 0 | 0 | 0 | 0 | 1 |
-| non provabili sul banco | 28 | 8 | 8 | 8 | 8 |
-| non provati | 30 | 0 | 0 | 0 | 0 |
-| fuori dal lavoro | 0 | 0 | 0 | 0 | 0 |
-| totale | 165 | 165 | 165 | 165 | 165 |
+| Esito | 21/11 | 28/11 | 28/11, Base corretta | 28/11, Base e tabella corrette | 29/11 | 29/11, Tab |
+|---|---|---|---|---|---|---|
+| uguali | 67 | 109 | 118 | 125 | 136 | 137 |
+| diversi | 29 | 40 | 30 | 23 | 0 | 0 |
+| manca nell'app | 11 | 8 | 5 | 4 | 0 | 0 |
+| tenuti: l'app fa la cosa vera | 0 | 0 | 4 | 5 | 20 | 20 |
+| rimandati a un altro task | 0 | 0 | 0 | 0 | 1 | 0 |
+| non provabili sul banco | 28 | 8 | 8 | 8 | 8 | 8 |
+| non provati | 30 | 0 | 0 | 0 | 0 | 0 |
+| fuori dal lavoro | 0 | 0 | 0 | 0 | 0 | 0 |
+| totale | 165 | 165 | 165 | 165 | 165 | 165 |
 
-Per area, al 29/11 (uguali, tenuti, non provabili): Base 30 gesti (23, 4, 3); tabella 62 (59, 2, 1); foglio 24 (19, 4, 1); schede 17 (10, 5, 2); diagramma 32 (25, 5, 1, più 1 rimandato). Nessuna area ha righe diverse o mancanti.
+Per area, al 29/11 (uguali, tenuti, non provabili): Base 30 gesti (23, 4, 3); tabella 62 (59, 2, 1); foglio 24 (19, 4, 1); schede 17 (10, 5, 2); diagramma 32 (26, 5, 1). Nessuna area ha righe diverse o mancanti.
 
 ## I 5 più visibili per l'utente
 
@@ -237,13 +238,12 @@ Al ripasso del 2026-11-28; le righe 4 e 5 aggiornate il 2026-11-29:
 2. **Base, stato e bacheca.** Lo stato scritto in una riga torna quello di prima, e trascinare una scheda in un'altra corsia non la sposta (righe 23 e 25). Mancano le viste Calendario e Linea del tempo (righe 2 e 3).
 3. **Tabella, riempire.** La maniglia di riempimento sceglie il testo invece di riempire, e il doppio clic non riempie fino in fondo (righe 79 e 80). La barra di formato ha un menu al posto dei pulsanti Riga, Ordina e In foglio (righe 85–87).
 4. **Corretti il 29/11.** La barra del diagramma ha Stile, Sorgente e Ingrandisci (righe 154–156), il menu della tabella ha «Scrivi qui la somma» (riga 73) ed Esc su più celle del foglio torna alla cella attiva (riga 109).
-5. **Tenuti, con la ragione.** Il sorgente del diagramma resta il testo della nota, e il messaggio «Riga N» arriva quando il disegno si rifà (righe 142, 148–150); Tab nel sorgente aspetta il task della scrittura (riga 151).
+5. **Tenuti, con la ragione.** Il sorgente del diagramma resta il testo della nota, e il messaggio «Riga N» arriva quando il disegno si rifà (righe 142, 148–150); Tab nel sorgente mette due spazi dal 29/11 (riga 151).
 
 ## Cosa resta
 
 - Le 8 righe «non provabili sul banco» hanno bisogno di un banco dedicato o dell'app vera: i pulsanti «Nuova» della Base (18, 19), il calendario con eventi (26), la «Trasforma in foglio» con l'host vero (74), la banda del foglio (112), il documento Word e i nodi della lavagna nella scheda (128, 131), «Copia come immagine» con gli appunti veri (144).
 - Le righe 103 e 107 erano il banco: l'app manda la patch e salva il giornale (`canvas-edit.e2e.test.ts`, T42). Una prova nell'app vera, su una copia di un vault, resta utile.
 - Le righe 102, 118–121 e 129 sono uguali dal codice e dai test della scheda, non da una sonda: il banco non apre pdf.js, non carica il documento Word e dà alle celle del foglio misura zero. Una prova nell'app vera le conferma.
-- Tab nel sorgente del diagramma (riga 151) aspetta il task della scrittura (`scrittura.md`).
 - Maiusc+Tab nel foglio del prototipo va a destra (riga 3510): probabile difetto del prototipo.
 - Le differenze di operatore (riga 7) e di ordinamento multiplo (righe 11 e 14) sono scelte da decidere con l'utente.

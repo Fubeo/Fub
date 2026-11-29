@@ -2,7 +2,7 @@
 
 Per ogni gesto della mia area: che cosa fa il prototipo approvato e che cosa fa l'app, provati con lo stesso gesto. È un inventario, non una lista di correzioni: le correzioni le faranno altri task, partendo da queste righe.
 
-> **Risultato:** dopo le correzioni del 2026-11-29, su 190 gesti 152 sono uguali, 1 diverso, 26 tenuti, 3 rimandati, 6 non si possono provare sul banco e 2 sono fuori dal lavoro; nessuno manca più nell'app.
+> **Risultato:** dopo le correzioni del 2026-11-29, su 190 gesti 154 sono uguali, nessuno diverso, 28 tenuti, nessuno rimandato, 6 non si possono provare sul banco e 2 sono fuori dal lavoro; nessuno manca più nell'app.
 
 - **Data:** 2026-11-21.
 - **Prototipo:** `PLAN-ui/editor.html` sul ramo `piano/editor-completo`, commit `c8b643653`. Il comportamento è letto dal codice dello script (il numero tra parentesi è la riga del file) e confermato con una sonda sul file.
@@ -38,6 +38,7 @@ Per ogni gesto della mia area: che cosa fa il prototipo approvato e che cosa fa 
 - Tenute 17 differenze, con la ragione nella riga: L7, L36, C14, C17, C18, C20–C23, C25, N1, N2, N6, E5, E9, E10, E20.
 - Rimandati: la Cronologia delle versioni (L33, P11), che è un lavoro a sé, e il comando «Commenta la selezione» del lanciatore (L34), che chiede un comando nuovo nel registro.
 - Conti: 152 uguali, 1 diverso, 26 tenuti, 3 rimandati.
+- Poi, sul ramo delle righe rimaste: «Commenta la selezione» nel lanciatore (L34) e «Sbircia» sulla riga della Base (C19) ci sono, uguali al prototipo; la Cronologia delle versioni (L33, P11) resta fuori, tenuta, perché l'app non ha una vista delle versioni. Conti: 154 uguali, 0 diversi, 28 tenuti, 0 rimandati.
 
 ## Come leggere la tabella
 
@@ -131,8 +132,8 @@ Limiti del banco. La scrittura negli appunti è negata: le copie non si verifica
 | L30 | comando «Blocchi: maniglie e selezione» | voce `CMDS` | accende o spegne i blocchi (4165) | la prima voce di «>blocchi» è «Blocchi: maniglie e selezione», che accende o spegne i blocchi | uguale | corretto: comando di shell `shell.blocks.toggle`, lo stesso avviso del menu «…» |
 | L31 | comandi «Passa a Lettura», «Passa a Sorgente», «Passa a Scrittura» | voci `CMDS` | cambiano modo (4164) | cambiano modo | uguale | Dal codice: uguale il 21/11, non rifatto |
 | L32 | comando «Nuova nota…» | voce `CMDS` | chiede il tipo (4163, 4302) | chiede il tipo quando il vault ha dei tipi di nota; senza tipi crea subito «Senza titolo» | uguale | provato sul banco con `live=tipo` (menu Nota, Libro, Progetto, Riunione col fuoco); `state/new-note.test.ts` e `launcher/launcher.test.ts`. Il titolo resta «Nuova nota» senza i puntini: la domanda c'è solo coi tipi |
-| L33 | comando «Cronologia delle versioni» | voce `CMDS` | apre la scheda Cronologia (4167) | non c'è (la ricerca trova Indietro e Avanti) | rimandato | rimandato: l'app non ha ancora una vista delle versioni (come P11); è un lavoro a sé, non un gesto da allineare |
-| L34 | comando «Commenta la selezione» | voce `CMDS` | commento sulla selezione (4165) | non c'è | rimandato | rimandato: serve un comando nuovo nel registro dei comandi (Rust, con i cataloghi); intanto «Commenta» c'è nel menu del tasto destro sulla selezione (C3) e con Ctrl Alt M |
+| L33 | comando «Cronologia delle versioni» | voce `CMDS` | apre la scheda Cronologia (4167) | non c'è (la ricerca trova Indietro e Avanti) | tenuto | l'app non ha una vista delle versioni (come P11): un comando che apre una scheda che non c'è non si offre. Il comando nasce con la vista, che è un lavoro a sé |
+| L34 | comando «Commenta la selezione» | voce `CMDS` | commento sulla selezione (4165) | «Commenta la selezione»: apre il riquadro del commento sulla selezione, come Ctrl Alt M | uguale | dal 29/11 il comando di shell `shell.comment.selection` dà l'azione `markdown.comment.add` della nota col fuoco (`comments.e2e.test.ts`); c'è dove la nota si può commentare. La riga non scrive «Ctrl Alt M» accanto al titolo: l'accordo è della tastiera dell'editor, non della shell |
 | L35 | comando «Copia il link alla nota» | voce `CMDS` | copia e avvisa (4167) | «Copia il link a questo punto»: la copia è negata nel banco | non provabile sul banco |  |
 | L36 | comando «Cerca nel vault» | voce `CMDS` | solo un avviso (4166) | apre la ricerca nel vault | tenuto | tenuto: il prototipo dà solo un avviso; l'app apre davvero la ricerca nel vault |
 | L37 | anteprima della riga attiva | `#k-prev` | a destra; nascosta a 700 px (4206) | a destra dei risultati, larga 1280 px; sotto i 960 px nascosta | uguale | A 700 px dal codice del banco |
@@ -155,7 +156,7 @@ Limiti del banco. La scrittura negli appunti è negata: le copie non si verifica
 | C16 | tasto destro su un blocco di codice | `.blk[data-t=code]` | Copia il codice, Linguaggio ›, Incolla, Togli il blocco, tieni il testo (4294) | Copia il codice, Linguaggio ›, Incolla, Togli il blocco, tieni il testo | uguale |  |
 | C17 | tasto destro su una cella del foglio | `#sh-grid td` | Taglia, Copia, Incolla, Inserisci ›, Formato del numero ›, Ordina ›, Filtra, Svuota la cella, Elimina riga, Elimina colonna (4248) | Taglia, Copia, Incolla, Inserisci celle…, Elimina celle…, Cancella contenuto, Cancella ›, Filtro ›, Ordina ›, Nuovo commento, Nuova nota, Formato celle…, Definisci nome, Collegamento | tenuto | tenuto: la cella è del foglio di calcolo vero, che ha il suo menu completo; le voci del prototipo ci sono tutte o hanno un equivalente (Inserisci, Elimina, Filtro, Ordina, Formato celle) |
 | C18 | tasto destro su una scheda della lavagna | `.cvn` | Modifica, Colore ›, Duplica (Ctrl D), Inquadra, Elimina la scheda (4249) | Taglia, Copia, Incolla, Modifica il testo, Estrai in una nota…, Collega…, Colore ›, Disponi ›, Duplica la selezione, Copia come codice, Incolla codice, Togli… | tenuto | tenuto: la scheda è della lavagna vera, col suo menu completo; «Inquadra la selezione» c'è nella lavagna (`canvas.fit_selection`) |
-| C19 | tasto destro su una riga della Base | `#base tbody tr` | Apri la nota, Sbircia, Copia il link, Copia la riga, Copia il valore, Cerca questo valore, Svuota la cella (4252) | Apri la nota, Copia il link, Copia la riga, Copia il valore, Cerca questo valore, Svuota la cella | diverso | ordine corretto (29/11): prima la nota (Apri la nota, Copia il link, Copia la riga), poi la cella, come nel prototipo (`editors/base/surface.ts`, prova in `surface.test.ts`). Manca ancora Sbircia: la Base non riceve il passaggio per sbirciare dalla shell, e il suo file è oltre il limite di righe |
+| C19 | tasto destro su una riga della Base | `#base tbody tr` | Apri la nota, Sbircia, Copia il link, Copia la riga, Copia il valore, Cerca questo valore, Svuota la cella (4252) | Apri la nota, Sbircia, Copia il link, Copia la riga, Copia il valore, Cerca questo valore, Svuota la cella | uguale | ordine corretto (29/11): prima la nota, poi la cella, come nel prototipo. Dal 29/11 «Sbircia» apre la nota della riga nella sbirciata, come Alt+Invio su un link (`editors/base/surface.ts`, prova in `surface.test.ts`); la Base incorporata in una nota non ha la sbirciata e non mostra la voce |
 | C20 | tasto destro sulla testata della Base | `#base th` | Raggruppa per la colonna, Copia la colonna, Nuova opera, Vista ›, Esporta in CSV, Apri Opere.base (4252) | Ordina crescente e decrescente, Raggruppa, Riepilogo ›, Rinomina la proprietà…, Tipo ›, Copia la colonna, Nascondi | tenuto | tenuto: la testata della Base vera ha le voci della colonna (ordina, raggruppa, riepilogo, tipo); Nuova nota, Vista › ed Esporta in CSV stanno in coda allo stesso menu, con le voci della vista |
 | C21 | tasto destro su una scheda PDF | `.scard[data-kind=pdf]` | Estrai il passo nella nota, Annota, Copia il link alla pagina, Apri in una linguetta, Mostra come ›, Togli dalla nota (4254) | testata «PDF» con `file · p. N`; con un passo scelto Copia e Copia con la citazione; poi le voci del prototipo | tenuto | tenuto: la testata e le copie del passo fanno la cosa vera; «Estrai il passo» resta spento finché il motore dei PDF non fa gli estratti |
 | C22 | tasto destro su una scheda Word | `.scard[data-kind=doc]` | Modifica qui, Apri in una linguetta, Mostra come ›, Copia il link, Togli dalla nota (4255) | testata «Documento»: Modifica qui, Apri in una linguetta, Mostra come ›, Copia il link (`![[nome]]`), Togli dalla nota | tenuto | tenuto: le voci sono quelle del prototipo; la testata «Documento» in più dice che cosa si tocca |
@@ -177,7 +178,7 @@ Limiti del banco. La scrittura negli appunti è negata: le copie non si verifica
 | P8 | Concentrazione | voce del menu | entra nella concentrazione (4319) | entra nella concentrazione | uguale | l'avviso è diverso. Dal codice: uguale il 21/11, non rifatto |
 | P9 | Macchina da scrivere (casella) | voce del menu | la riga del cursore resta a metà (4320) | commuta la stessa impostazione delle Impostazioni | uguale | Corretto il 28/11 |
 | P10 | Copia il link alla nota | voce del menu | copia e avvisa (4322) | copia e avvisa | uguale | Corretto il 28/11 |
-| P11 | Cronologia delle versioni | voce del menu | apre la scheda Cronologia (4323) | non c'è | rimandato | rimandato: l'app non ha ancora una vista delle versioni; è un lavoro a sé, non un gesto da allineare |
+| P11 | Cronologia delle versioni | voce del menu | apre la scheda Cronologia (4323) | non c'è | tenuto | l'app non ha una vista delle versioni: una voce che apre una scheda che non c'è non si offre. La voce nasce con la vista, che è un lavoro a sé (come L33) |
 | P12 | Esporta in PDF… | voce del menu | apre lo spazio (4324) | apre lo spazio | uguale | Dal codice: uguale il 21/11, non rifatto |
 | P13 | Esporta… (HTML, Markdown) | voce del menu | solo un avviso (4325) | apre il sottomenu dei formati offerti (HTML); il PDF sta solo in «Esporta in PDF…» | uguale | Corretto il 28/11 |
 | P14 | Esc chiude il menu | tastiera | chiude (4388) | chiude | uguale | Dal codice: uguale il 21/11, non rifatto |
@@ -242,16 +243,16 @@ Limiti del banco. La scrittura negli appunti è negata: le copie non si verifica
 
 ## I riassunti
 
-| esito | 21/11 | 28/11 | 28/11, corretti | 29/11 |
-|---|---|---|---|---|
-| uguale | 82 | 117 | 143 | 152 |
-| diverso | 41 | 45 | 25 | 1 |
-| tenuto | 0 | 0 | 9 | 26 |
-| manca nell'app | 14 | 20 | 5 | 0 |
-| rimandato | 0 | 0 | 0 | 3 |
-| non provabile sul banco | 5 | 6 | 6 | 6 |
-| non provato | 48 | 0 | 0 | 0 |
-| fuori dal lavoro | 0 | 2 | 2 | 2 |
+| esito | 21/11 | 28/11 | 28/11, corretti | 29/11 | 29/11, righe rimaste |
+|---|---|---|---|---|---|
+| uguale | 82 | 117 | 143 | 152 | 154 |
+| diverso | 41 | 45 | 25 | 1 | 0 |
+| tenuto | 0 | 0 | 9 | 26 | 28 |
+| manca nell'app | 14 | 20 | 5 | 0 | 0 |
+| rimandato | 0 | 0 | 0 | 3 | 0 |
+| non provabile sul banco | 5 | 6 | 6 | 6 | 6 |
+| non provato | 48 | 0 | 0 | 0 | 0 |
+| fuori dal lavoro | 0 | 2 | 2 | 2 | 2 |
 
 Le righe sono 190.
 
