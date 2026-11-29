@@ -60,7 +60,7 @@ use crate::motore::{Fogli, Presa};
 use crate::objects;
 use crate::package::Package;
 use crate::ricalcolo::{self, Ricalcolo};
-use crate::{guarded, sheet_xml, XlsxError, FORMAT_ID};
+use crate::{guarded, nomi_italiani, sheet_xml, XlsxError, FORMAT_ID};
 
 /// L'id della superficie.
 pub const XLSX_GRID_SURFACE: &str = "fub.grid.xlsx";
@@ -2057,11 +2057,11 @@ impl Instance {
         })
     }
 
-    /// Il valore con cui l'input `input` entra nella cella: la regola di Fub
-    /// per le costanti, e una formula com'è scritta.
+    /// Come `input` entra nella cella: costante per la regola di Fub, formula come nel file.
     fn input_value(&self, sheet: usize, cell: CellRef, input: &str) -> Result<Json, PluginError> {
         if input.starts_with('=') {
-            return Ok(Json::String(input.to_owned()));
+            let formula = nomi_italiani::formula_del_file(input, self.shown());
+            return Ok(Json::String(formula));
         }
         let value = input::parse(input).map_err(|error| match error {
             InputError::Formula => bad("formulas start with `=`"),
