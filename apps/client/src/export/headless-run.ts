@@ -42,6 +42,7 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
     const pipeline = await loadPipeline();
     const profile = pipeline.profileFromCore(request.profile) ?? pipeline.defaultProfile();
     const properties = deps.properties ? await deps.properties(request.note).catch(() => []) : [];
+    const noteType = await pipeline.typeIsNoteType(properties, deps.namesNoteType);
     laid = await paginateOffscreen({
       doc: request.note,
       title,
@@ -49,6 +50,7 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
       render: deps.render,
       mount: deps.mount ? await deps.mount(request.note) : undefined,
       properties,
+      noteType,
       vaultFonts: deps.vaultFonts,
       pdf: deps.pdf,
       parent: deps.parent,
@@ -110,6 +112,7 @@ async function importPipeline() {
     printSettingsOf: profile.printSettingsOf,
     profileFromCore: profile.profileFromCore,
     coverFactsOf: cover.coverFactsOf,
+    typeIsNoteType: cover.typeIsNoteType,
     displayPath: header.displayPath,
     longDate: header.longDate,
     pageMarksOf: page.pageMarksOf,
@@ -151,6 +154,9 @@ export interface OffscreenOptions {
   readonly render: PrintRenderer;
   readonly mount?: ExportMount;
   readonly properties?: readonly { readonly key: string; readonly value: unknown }[];
+  /// Se `tipo` nomina un tipo di Fub (`typeIsNoteType`): allora il
+  /// frontespizio non lo mostra fra le proprietà.
+  readonly noteType?: boolean;
   readonly vaultFonts?: VaultFontSource;
   readonly pdf?: PdfPagesPorts;
   /// Per quanto si aspetta al più una Base che non ha ancora disegnato.
@@ -205,7 +211,7 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
   const memory = new p.DiagramMemory();
   const look = p.diagramPrintLook(profile);
   const parent = options.parent ?? document.body;
-  const facts = p.coverFactsOf(options.properties ?? []);
+  const facts = p.coverFactsOf(options.properties ?? [], options.noteType ?? false);
   const cover: CoverFacts = { title: options.title, path: p.displayPath(options.doc), author: facts.author, date: p.longDate(), icon: facts.icon, properties: facts.properties };
 
   const stage = document.createElement("div");

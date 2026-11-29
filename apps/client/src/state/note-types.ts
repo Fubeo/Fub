@@ -82,6 +82,13 @@ export async function noteTypeOf(raw: string): Promise<NoteTypeState> {
   return parseNoteTypeState(payload);
 }
 
+/// Se il valore `raw` di `tipo` nomina un tipo di Fub: uno vero, o uno perso
+/// o guasto che la testata dice con un avviso. «Senza tipo» (`tipo: cliente`
+/// scritto come in Obsidian) è una proprietà della persona, come le altre.
+export async function namesNoteType(raw: string): Promise<boolean> {
+  return (await noteTypeOf(raw)).state !== "untyped";
+}
+
 /// Una nota nuova del tipo `type`: nella cartella del tipo, se ne dice una;
 /// se no in `folder`. Torna la nota creata (il comando sceglie un nome libero:
 /// non sovrascrive mai un file che c'è).
