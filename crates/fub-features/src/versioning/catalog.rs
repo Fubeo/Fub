@@ -63,6 +63,7 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Finché è spento non nasce nessuna versione. Si riaccende in \
                  Impostazioni › Vault, alla voce «Versioning».",
             )
+            .with(OPEN_SETTINGS, "Apri le Impostazioni")
             .with(COUNT, "Versioni: {count}")
             .with(CURRENT, "Versione attuale")
             .with(SIZE, "{size} byte")
@@ -251,6 +252,7 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "While it is off no version is made. Turn it back on in \
                  Settings › Vault, under «Versioning».",
             )
+            .with(OPEN_SETTINGS, "Open Settings")
             .with(COUNT, "Versions: {count}")
             .with(CURRENT, "Current version")
             .with(SIZE, "{size} bytes")

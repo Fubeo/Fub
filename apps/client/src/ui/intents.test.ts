@@ -34,6 +34,14 @@ vi.mock("./views", () => ({
   },
 }));
 vi.mock("./side-panels", () => ({ revealSidePanel: (side: string) => inspector.revealed.push(side) }));
+// Le Impostazioni vere sono un pannello della pagina intera: qui conta su
+// quale riga le si apre.
+const settingsOpened = vi.hoisted(() => [] as string[]);
+vi.mock("../panels/settings", () => ({
+  openSettingsAt: async (key: string) => {
+    settingsOpened.push(key);
+  },
+}));
 // Il layout ricorda se stesso a ogni cambio: qui non c'è un backend a cui dirlo.
 vi.mock("../host/ipc", () => ({ api: { setViewState: async () => {} } }));
 
@@ -45,6 +53,7 @@ import {
   CLIPBOARD_TEXT_NS,
   INSPECTOR_TAB_NS,
   OBSIDIAN_IMPORTED_NS,
+  SETTINGS_OPEN_NS,
   setReloaderForTests,
   takeNoticeAfterReload,
   VAULT_RESTORED_NS,
@@ -179,6 +188,18 @@ describe("una view aperta da un comando (OpenView)", () => {
     await applyIntent({ kind: "open_view", view: "outline", params: null });
     expect(layout.panes[layout.focus]!.tabs).toEqual([]);
     expect(notified).toEqual([[t("views.open_unavailable", { view: "outline" }), "guasto"]]);
+  });
+});
+
+describe("l'intento delle Impostazioni", () => {
+  it("apre le Impostazioni sulla riga chiesta, e senza chiave non apre niente", async () => {
+    settingsOpened.length = 0;
+    await applyIntent({ kind: "custom", ns: SETTINGS_OPEN_NS, payload: { key: "versioning.enabled" } });
+    expect(settingsOpened).toEqual(["versioning.enabled"]);
+    await applyIntent({ kind: "custom", ns: SETTINGS_OPEN_NS, payload: {} });
+    await applyIntent({ kind: "custom", ns: SETTINGS_OPEN_NS, payload: null });
+    expect(settingsOpened).toEqual(["versioning.enabled"]);
+    expect(notified).toEqual([]);
   });
 });
 

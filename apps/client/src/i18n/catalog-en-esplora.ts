@@ -640,6 +640,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "settings.permissions.hint":
   "What this component has declared it wants to do. Taking one away has effect at once and survives switching the component off and on again; the component may stop working, and that is its side of the deal: to ask only for what it needs.",
 "settings.permissions.none": "It asks for no permission.",
+"settings.permissions.identity": "Component identifier: {id}",
 "settings.permissions.off_hint": "Switch the component on to see its permissions in detail.",
 "settings.permission.grant": "Grant “{cosa}”",
 "settings.permission.denied": "Denied by you",

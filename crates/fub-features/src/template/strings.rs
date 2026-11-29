@@ -71,7 +71,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.from_template.template.title", "Modello")
         .with(
             "note.from_template.template.desc",
-            "Scrivi parte del nome per cercarlo fra i modelli del vault.",
+            "Sceglilo dall'elenco, o scrivi parte del nome per cercarlo; uno che sta altrove si scrive per intero.",
         )
         .with("note.from_template.name.title", "Nome")
         .with(
@@ -81,7 +81,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.from_template.folder.title", "Cartella")
         .with(
             "note.from_template.folder.desc",
-            "Cartella di destinazione. Assente: la stessa del `name`.",
+            "Dove nasce la nota. Vuoto: quella scritta nel nome, se c'è, se no la radice del vault.",
         )
         .with(P_FROM_TYPE, "Nuova nota di tipo «{type}»")
         .with(D_FROM_TYPE, "Creata {doc} di tipo «{type}»")
@@ -182,7 +182,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.insert_template.template.title", "Modello")
         .with(
             "note.insert_template.template.desc",
-            "Scrivi parte del nome per cercarlo fra i modelli del vault.",
+            "Sceglilo dall'elenco, o scrivi parte del nome per cercarlo; uno che sta altrove si scrive per intero.",
         )
         .with("note.insert_template.doc.title", "Nota")
         .with(
@@ -361,7 +361,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.from_template.template.title", "Template")
         .with(
             "note.from_template.template.desc",
-            "Type part of the name to find it among the vault's templates.",
+            "Pick it from the list, or type part of the name to find it; one that lives elsewhere is typed in full.",
         )
         .with("note.from_template.name.title", "Name")
         .with(
@@ -371,7 +371,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.from_template.folder.title", "Folder")
         .with(
             "note.from_template.folder.desc",
-            "Destination folder. Absent: the same as `name`.",
+            "Where the note is created. Empty: the one written in the name, if any, otherwise the vault root.",
         )
         .with(P_FROM_TYPE, "New note of type «{type}»")
         .with(D_FROM_TYPE, "Created {doc} of type «{type}»")
@@ -470,7 +470,7 @@ pub(super) fn catalog_en() -> StringCatalog {
             "Inserts a template body at the cursor and merges missing properties into the frontmatter.",
         )
         .with("note.insert_template.template.title", "Template")
-        .with("note.insert_template.template.desc", "Type part of the name to find it among the vault's templates.")
+        .with("note.insert_template.template.desc", "Pick it from the list, or type part of the name to find it; one that lives elsewhere is typed in full.")
         .with("note.insert_template.doc.title", "Note")
         .with(
             "note.insert_template.doc.desc",

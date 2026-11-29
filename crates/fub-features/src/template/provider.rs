@@ -15,7 +15,7 @@ impl TemplateCommands {
         vec![
             command(NOTES_FROM_TEMPLATE)
                 .offered_in(CommandSurface::Slash)
-                .with_param(parameter(NOTES_FROM_TEMPLATE, TEMPLATE, ParamKind::Text).required())
+                .with_param(template_param(NOTES_FROM_TEMPLATE).required())
                 .with_param(parameter(NOTES_FROM_TEMPLATE, NAME, ParamKind::Text))
                 .with_param(parameter(NOTES_FROM_TEMPLATE, FOLDER, ParamKind::Text))
                 .with_scope(CommandScope::writing(CommandReach::Vault)),
@@ -34,13 +34,13 @@ impl TemplateCommands {
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_DAILY, DATE, ParamKind::Text))
                 .with_param(parameter(NOTES_DAILY, FOLDER, ParamKind::Text))
-                .with_param(parameter(NOTES_DAILY, TEMPLATE, ParamKind::Text))
+                .with_param(template_param(NOTES_DAILY))
                 .with_scope(CommandScope::writing(CommandReach::Vault)),
             command(NOTES_UNIQUE)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_UNIQUE, NAME, ParamKind::Text))
                 .with_param(parameter(NOTES_UNIQUE, RANDOM, ParamKind::Bool))
-                .with_param(parameter(NOTES_UNIQUE, TEMPLATE, ParamKind::Text))
+                .with_param(template_param(NOTES_UNIQUE))
                 .with_scope(CommandScope::writing(CommandReach::Vault)),
             command(NOTES_RANDOM)
                 .offered_in(CommandSurface::Slash)
@@ -64,7 +64,7 @@ impl TemplateCommands {
                 .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_INSERT_TEMPLATE)
                 .offered_in(CommandSurface::Slash)
-                .with_param(parameter(NOTES_INSERT_TEMPLATE, TEMPLATE, ParamKind::Text).required())
+                .with_param(template_param(NOTES_INSERT_TEMPLATE).required())
                 .with_param(parameter(NOTES_INSERT_TEMPLATE, DOC, ParamKind::Document))
                 .with_param(parameter(NOTES_INSERT_TEMPLATE, AT, ParamKind::Numbers))
                 .with_param(parameter(NOTES_INSERT_TEMPLATE, MERGE, ParamKind::Bool))
@@ -72,7 +72,7 @@ impl TemplateCommands {
             command(NOTES_EXTRACT)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_EXTRACT, NAME, ParamKind::Text))
-                .with_param(parameter(NOTES_EXTRACT, TEMPLATE, ParamKind::Text))
+                .with_param(template_param(NOTES_EXTRACT))
                 .with_param(parameter(
                     NOTES_EXTRACT,
                     REPLACE,
@@ -223,6 +223,16 @@ impl CommandProvider for TemplateCommands {
 fn command(id: &str) -> CommandSpec {
     CommandSpec::new(id, Text::key(format!("{id}.title")))
         .describing(Text::key(format!("{id}.desc")))
+}
+
+/// Il parametro che nomina un modello: un testo che la shell propone fra le
+/// note della cartella dei modelli (`template.folder`), per nome. Resta un
+/// testo: un modello fuori dalla cartella si scrive per intero.
+fn template_param(command: &str) -> ParamSpec {
+    parameter(command, TEMPLATE, ParamKind::Text).shaped(ParamShape::note_in_folder(
+        TEMPLATE_ID,
+        TEMPLATES_FOLDER_KEY,
+    ))
 }
 
 fn parameter(command: &str, name: &str, kind: ParamKind) -> ParamSpec {

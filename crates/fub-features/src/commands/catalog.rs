@@ -78,24 +78,26 @@ fn catalog_it() -> StringCatalog {
         .with("note.create.title", "Nuova nota")
         .with(
             "note.create.desc",
-            "Crea una nota vuota e la apre. Senza nome nasce «Senza titolo», e \
-             se quel nome è preso «Senza titolo 1», «2», … Un nome senza \
-             estensione diventa una nota markdown.",
+            "Crea una nota vuota e la apre. Senza un nome si chiama «Senza \
+             titolo», e se quel nome è già preso «Senza titolo 1», «2», …",
         )
         .with(N_UNTITLED, "Senza titolo")
         .with("note.create.name.title", "Nome")
         .with(
             "note.create.name.desc",
-            "Il nome o il path della nota, estensione compresa se diversa da \
-             `.md`. Assente = «Senza titolo».",
+            "Come si chiamerà la nota. Vuoto: «Senza titolo».",
         )
-        .with("note.create.properties.title", "Proprietà iniziali")
-        .with("note.create.properties.desc", "Oggetto JSON testuale delle proprietà iniziali del frontmatter; salvate insieme alla nota.")
+        .with("note.create.properties.title", "Proprietà")
+        .with(
+            "note.create.properties.desc",
+            "Facoltative: le informazioni con cui nasce la nota, un nome e un \
+             valore per volta (per esempio «stato» e «da fare»).",
+        )
         .with("note.create.folder.title", "Cartella")
         .with(
             "note.create.folder.desc",
-            "La cartella in cui nasce la nota, al posto di quella configurata. \
-             Un nome che è già un path non viene ribasato.",
+            "Dove nasce la nota. Vuoto: la cartella delle note nuove scelta \
+             nelle impostazioni.",
         )
         .with("note.duplicate.title", "Duplica nota")
         .with(
@@ -805,24 +807,26 @@ fn catalog_en() -> StringCatalog {
         .with("note.create.title", "New note")
         .with(
             "note.create.desc",
-            "Creates an empty note and opens it. With no name it is born \
-             «Untitled», and if that name is taken «Untitled 1», «2», … A name \
-             without extension becomes a markdown note.",
+            "Creates an empty note and opens it. With no name it is called \
+             «Untitled», and if that name is taken «Untitled 1», «2», …",
         )
         .with(N_UNTITLED, "Untitled")
         .with("note.create.name.title", "Name")
         .with(
             "note.create.name.desc",
-            "The name or the path of the note, extension included if it is not \
-             `.md`. Absent = «Untitled».",
+            "What the note will be called. Empty: «Untitled».",
         )
-        .with("note.create.properties.title", "Initial properties")
-        .with("note.create.properties.desc", "A JSON object encoded as text with the initial frontmatter properties, saved atomically with the note.")
+        .with("note.create.properties.title", "Properties")
+        .with(
+            "note.create.properties.desc",
+            "Optional: the details the note starts with, one name and one \
+             value at a time (for example «status» and «to do»).",
+        )
         .with("note.create.folder.title", "Folder")
         .with(
             "note.create.folder.desc",
-            "The folder the note is born in, instead of the configured one. A \
-             name that is already a path is not rebased.",
+            "Where the note is created. Empty: the folder for new notes chosen \
+             in the settings.",
         )
         .with("note.duplicate.title", "Duplicate note")
         .with(

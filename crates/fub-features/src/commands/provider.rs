@@ -37,7 +37,12 @@ impl CoreCommands {
             // --- strutturali (decisione 0013) ---------------------------------------
             command(NOTES_CREATE)
                 .with_param(parameter(NOTES_CREATE, "name", ParamKind::Text))
-                .with_param(parameter(NOTES_CREATE, "properties", ParamKind::Text))
+                // Le proprietà viaggiano come un oggetto JSON in un testo; la
+                // forma lascia che chi compila le chieda come righe.
+                .with_param(
+                    parameter(NOTES_CREATE, "properties", ParamKind::Text)
+                        .shaped(ParamShape::Properties),
+                )
                 .with_param(parameter(NOTES_CREATE, "folder", ParamKind::Text))
                 // Una nota sola, e il cestino la rende reversibile.
                 .with_scope(CommandScope::writing(CommandReach::Document)),

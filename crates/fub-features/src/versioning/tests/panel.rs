@@ -162,12 +162,30 @@ fn every_row_says_it_opens_and_the_open_one_closes() {
     );
 }
 
-/// Il titolo e il dettaglio di una Cronologia vuota.
+/// Il titolo e il dettaglio di una Cronologia vuota: il vuoto è la radice, o
+/// il primo figlio della colonna che gli mette sotto un bottone.
 fn empty(host: &MemoryHost) -> (Text, Option<Text>) {
-    match tree(host).unwrap().kind {
+    let root = tree(host).unwrap();
+    let node = match root.kind {
+        UiKind::Stack { children, .. } => children.into_iter().next().unwrap().kind,
+        other => other,
+    };
+    match node {
         UiKind::EmptyState { title, detail, .. } => (title, detail),
         other => panic!("vuota: {other:?}"),
     }
+}
+
+/// I bottoni dell'albero: etichetta e azione.
+fn buttons(node: &UiNode) -> Vec<(Text, String)> {
+    let mut out = Vec::new();
+    if let UiKind::Button { label, action, .. } = &node.kind {
+        out.push((label.clone(), action.action.0.clone()));
+    }
+    for child in node.children() {
+        out.extend(buttons(child));
+    }
+    out
 }
 
 fn interval(minutes: f64) -> MemoryHost {
@@ -219,6 +237,37 @@ fn an_empty_history_with_versioning_off_says_so_and_where_to_turn_it_on() {
 }
 
 #[test]
+fn an_empty_history_with_versioning_off_has_a_button_to_the_settings() {
+    let switch = SettingSpec::toggle(VERSIONING_ENABLED_KEY, "Versioning", true);
+    let mut host = MemoryHost::new().with_value(switch.clone(), SettingValue::Toggle(false));
+    host.set_active(Some("a.md"));
+    assert_eq!(
+        buttons(&tree(&host).unwrap()),
+        vec![(Text::key(OPEN_SETTINGS), A_OPEN_SETTINGS.to_string())],
+        "spento, il vuoto porta un bottone alle Impostazioni"
+    );
+    // Il bottone chiede alla shell le Impostazioni sulla riga del versioning.
+    let instance = ViewInstance::only(HISTORY_VIEW);
+    let update = HistoryView::default()
+        .on_action(&instance, UiAction::new(A_OPEN_SETTINGS), &mut host)
+        .unwrap();
+    match update {
+        ViewUpdate::Custom { ns, payload } => {
+            assert_eq!(ns, fub_abi::ui::SETTINGS_OPEN_NS);
+            assert_eq!(
+                payload,
+                serde_json::json!({ "key": VERSIONING_ENABLED_KEY })
+            );
+        }
+        other => panic!("atteso l'intento delle Impostazioni: {other:?}"),
+    }
+    // Acceso, nessun bottone: non c'è niente da riaccendere.
+    let on = MemoryHost::new().with_setting(switch);
+    on.set_active(Some("a.md"));
+    assert!(buttons(&tree(&on).unwrap()).is_empty());
+}
+
+#[test]
 fn every_empty_history_reason_is_translated() {
     translated(
         &[
@@ -229,6 +278,7 @@ fn every_empty_history_reason_is_translated() {
             EMPTY_TOO_LARGE,
             EMPTY_OFF,
             EMPTY_OFF_DETAIL,
+            OPEN_SETTINGS,
             DIFF_SUMMARY_ONE,
             DIFF_SKIPPED_ONE,
             DIFF_TRUNCATED_ONE,

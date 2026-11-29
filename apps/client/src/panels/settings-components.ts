@@ -5,7 +5,9 @@ import { confirm } from "../platform/confirm";
 import { settings } from "../host/query";
 import type { BundleInfo, InstalledPluginInfo, CatalogEntry, SettingEntry } from "../host/contract";
 import { state } from "../state/store";
+import { componentsReady, type Components } from "../state/components";
 import { notify } from "../ui/notify";
+import { setTooltip } from "../ui/tooltip";
 import { TRUST_LABELS, rows, type PermissionRow } from "../ui/permissions";
 import { errorText } from "../host/errors";
 import { plural, t, type Key } from "../i18n/strings";
@@ -41,14 +43,17 @@ export async function renderComponents(): Promise<HTMLElement[]> {
   // visibili anche una scelta negata, un componente spento e un vault chiuso.
   // Le letture legate al vault sono indipendenti: se non c'è un guest, la loro
   // diagnosi non deve trasformare l'inventario macchina in una scheda vuota.
-  const [installedResult, bundleResult, entryResult, budgetResult, limitedResult] = await Promise.allSettled([
+  const [installedResult, bundleResult, entryResult, budgetResult, limitedResult, , mapResult] = await Promise.allSettled([
     api.listInstalledPlugins(state.vaultRoot || undefined),
     api.listBundles(),
     settings(),
     Promise.resolve().then(() => api.pluginBudgetSnapshot()),
     Promise.resolve().then(() => api.pluginLimitedMode()),
     componentsPage.show(),
+    // I nomi dei componenti nella lingua del vault, per le schede dei permessi.
+    componentsReady(),
   ]);
+  const map = mapResult.status === "fulfilled" ? mapResult.value : null;
   const installed = installedResult.status === "fulfilled" ? installedResult.value : [];
   const bundles = bundleResult.status === "fulfilled" ? bundleResult.value : [];
   const entries = entryResult.status === "fulfilled" ? entryResult.value : [];
@@ -101,7 +106,7 @@ export async function renderComponents(): Promise<HTMLElement[]> {
   const guarded = native.filter((bundle) => rows(bundle).length > 0);
   if (guarded.length > 0) {
     const bundled = sectionBlock(t("settings.components.bundled_permissions"), index++, { card: false });
-    for (const bundle of guarded) bundled.body.append(renderBundlePermissions(bundle, forKey));
+    for (const bundle of guarded) bundled.body.append(renderBundlePermissions(bundle, forKey, map));
     nodes.push(bundled.section);
   }
 
@@ -331,7 +336,7 @@ function permissionDetails(
 /// decidono nella pagina «Componenti» qui sopra (`components_apply`): qui
 /// restano soltanto le preferenze granulari dei permessi, che sono sicurezza e
 /// non scelta di che cosa usare.
-function renderBundlePermissions(bundle: BundleInfo, forKey: EntryMap): HTMLElement {
+function renderBundlePermissions(bundle: BundleInfo, forKey: EntryMap, map: Components | null): HTMLElement {
   const card = document.createElement("div");
   card.className = "settings-card settings-component";
   card.dataset.bundlePermissions = bundle.id;
@@ -339,10 +344,17 @@ function renderBundlePermissions(bundle: BundleInfo, forKey: EntryMap): HTMLElem
   text.className = "setting-text";
   const label = document.createElement("span");
   label.className = "setting-label";
-  label.textContent = bundle.name;
-  text.append(label, row("muted", `${bundle.id} · ${t(TRUST_LABELS[bundle.trust])}`));
+  // Il nome nella lingua del vault, lo stesso della pagina «Componenti» qui
+  // sopra; il manifest ha il nome inglese, che resta solo come ripiego per un
+  // bundle che la mappa non conosce. L'identificativo (`fub.search`) serve a
+  // chi scrive un plugin o legge un registro: sta nel suggerimento del nome e
+  // dentro i permessi, non accanto alla descrizione (UX-103).
+  label.textContent = map?.row(bundle.id)?.nome || bundle.name;
+  const identity = t("settings.permissions.identity", { id: bundle.id });
+  setTooltip(label, identity);
+  text.append(label, row("muted", t(TRUST_LABELS[bundle.trust])));
   card.append(text);
-  const hints = [t("settings.permissions.hint")];
+  const hints = [t("settings.permissions.hint"), identity];
   if (!bundle.mounted) hints.push(t("settings.permissions.off_hint"));
   card.append(permissionDetails(`bundle:${bundle.id}`, rows(bundle), hints, (permission) => renderPermission(permission, forKey.get(permission.key))));
   return card;

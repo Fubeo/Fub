@@ -38,6 +38,11 @@ export const WEB_OPEN_NS = "fub.web.open";
 /// Struttura porta ai Collegamenti.
 export const INSPECTOR_TAB_NS = "fub.inspector.tab";
 
+/// Una vista chiede di aprire le Impostazioni sulla sezione di una riga
+/// (`fub_abi::ui::SETTINGS_OPEN_NS`, payload `{ key }`): la Cronologia vuota col
+/// versioning spento porta a «Versioning».
+export const SETTINGS_OPEN_NS = "fub.settings.open";
+
 /// Il vault è stato sostituito da uno snapshot (`fub_abi::ui::VAULT_RESTORED_NS`):
 /// ogni buffer, sessione e vista in memoria è del contenuto di prima, e l'unica
 /// risposta che non ne salva un pezzo per sbaglio è ricaricare la finestra.
@@ -111,6 +116,10 @@ export async function applyIntent(intent: ShellIntent): Promise<void> {
         await showInspectorTab(intent.payload);
         break;
       }
+      if (intent.ns === SETTINGS_OPEN_NS) {
+        await openSettingsOn(intent.payload);
+        break;
+      }
       if (intent.ns === EDITOR_ACTION_NS) {
         editorAction(intent.payload);
         break;
@@ -168,6 +177,16 @@ async function showInspectorTab(payload: unknown): Promise<void> {
   if (selectInspectorTab(view)) return;
   if (view === "backlinks") notify(t("explorer.used_by_missing"), "info");
   else console.info(`Fub: l'ispettore non ha la scheda «${view}».`);
+}
+
+/// Le Impostazioni sulla sezione della riga chiesta. Il pannello si carica qui
+/// e non in testa, come l'ispettore: è grande, e chi esegue gli intenti lo
+/// precede. Una riga che non c'è apre le Impostazioni e basta.
+async function openSettingsOn(payload: unknown): Promise<void> {
+  const key = typeof payload === "object" && payload !== null ? (payload as { key?: unknown }).key : null;
+  if (typeof key !== "string" || key === "") return;
+  const { openSettingsAt } = await import("../panels/settings");
+  await openSettingsAt(key);
 }
 
 /// Solo `http(s)`: un altro schema non è una pagina, e non si apre.

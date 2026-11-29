@@ -142,7 +142,10 @@ Una nota senza versioni dice perché: quando nasce la prima (al primo
 salvataggio di una modifica, poi una a ogni salvataggio o, con
 `versioning.interval`, una per intervallo nelle ultime 24 ore più l'ultima);
 che il file supera il tetto e non avrà versioni; o che il versioning è spento,
-e che si riaccende in Impostazioni › Vault, alla voce «Versioning».
+e che si riaccende in Impostazioni › Vault, alla voce «Versioning». In
+quest'ultimo caso sotto il testo c'è il bottone «Apri le Impostazioni», che le
+apre su quella sezione: la vista risponde all'azione con l'intento
+`fub.settings.open` (vedi [ipc-contract.md](../reference/ipc-contract.md)).
 
 Il pannello mostra il testo di una versione oppure il suo confronto
 riga per riga con la nota attuale. Il testo di una versione si può anche

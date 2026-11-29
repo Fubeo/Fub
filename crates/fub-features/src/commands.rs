@@ -45,8 +45,8 @@ use std::collections::{HashMap, HashSet};
 
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    CommandSurface, Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit, Undo,
-    UndoStep,
+    CommandSurface, Failure, InvokeMode, ParamKind, ParamShape, ParamSpec, Partial, PlannedEdit,
+    Undo, UndoStep,
 };
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;

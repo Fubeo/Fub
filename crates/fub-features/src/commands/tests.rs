@@ -972,3 +972,35 @@ fn a_name_nobody_has_or_many_have_is_said_in_words() {
         .read_document(&DocId::new("Inviate/Lettera.md"))
         .is_ok());
 }
+
+/// «Nuova nota» parla come chi la usa (UX-511): le proprietà si dichiarano un
+/// oggetto di proprietà, perché la shell le chieda come righe nome e valore, e
+/// i testi italiani della finestra non dicono «JSON», «frontmatter» né «path».
+#[test]
+fn new_note_asks_properties_as_rows_in_plain_words() {
+    let spec = CoreCommands::specs()
+        .into_iter()
+        .find(|s| s.id == NOTES_CREATE)
+        .expect("note.create");
+    let properties = spec.params.iter().find(|p| p.name == "properties").unwrap();
+    assert_eq!(
+        properties.kind,
+        ParamKind::Text,
+        "resta un testo: la CLI lo scrive così"
+    );
+    assert_eq!(properties.shape, Some(ParamShape::Properties));
+    let it = catalog()
+        .into_iter()
+        .find(|c| c.locale == "it")
+        .expect("catalogo italiano");
+    for (key, text) in it
+        .entries
+        .iter()
+        .filter(|(k, _)| k.starts_with("note.create."))
+    {
+        let lower = text.to_lowercase();
+        for jargon in ["json", "frontmatter", "path", "markdown", "`"] {
+            assert!(!lower.contains(jargon), "{key}: «{text}» dice «{jargon}»");
+        }
+    }
+}

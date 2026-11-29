@@ -706,6 +706,7 @@ export const IT_ESPLORA = {
 "settings.permissions.hint":
   "Cosa questo componente ha dichiarato di voler fare. Toglierne uno ha effetto subito e resta anche se lo spegni e lo riaccendi; il componente potrebbe smettere di funzionare, ed è la sua parte del patto: chiedere solo ciò che gli serve.",
 "settings.permissions.none": "Non chiede nessun permesso.",
+"settings.permissions.identity": "Identificativo del componente: {id}",
 "settings.permissions.off_hint": "Accendi il componente per vedere i suoi permessi in dettaglio.",
 "settings.permission.grant": "Concedi «{cosa}»",
 "settings.permission.denied": "Negato da te",
