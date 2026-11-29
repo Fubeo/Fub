@@ -9,7 +9,10 @@ correzioni, dal 28 al 29 novembre 2026, sul ramo
 
 > **Per chi:** chi tocca l'aspetto, il moto o i gesti dell'editor, e chi
 > vuole sapere che cosa resta diverso dal prototipo e perché.
-> **Risultato:** __RISULTATO__
+> **Risultato:** verde. Il banco della conformità passa nelle due luci (531
+> pezzi, nessuna proprietà da coprire, ogni differenza con un motivo), il
+> banco delle animazioni passa col moto pieno e ridotto (164 misure), e
+> nell'app vera la fluidità è pari a quella di `main`.
 
 Fuori dal lavoro, perché sono cornice e non foglio: barra del titolo,
 binario, cassetto, linguette, ispettore, banda di stato. I loro pezzi
@@ -151,7 +154,23 @@ gesti).
   - la prima voce del «/», del menu dei livelli e del lanciatore si
     chiamava «Testo normale»; il prototipo la chiama «Testo» ovunque. Il
     nome viene dal comando `markdown.paragraph` del nucleo, cambiato lì.
-- __CHIUSURA__
+- **La prova A/B nell'app vera** (WebKitGTK sullo schermo vero, app sui
+  core P, `main` e il ramo alternati, 5 giri ciascuno, carico fra 1,7 e
+  2,4): nessun gesto peggiora in 4 giri su 5.
+
+  | Gesto (p95) | `main` | Ramo |
+  |---|---|---|
+  | Tasto → disegno | 13 ms | 13 ms |
+  | Cambio di nota | 64 ms | 63 ms |
+  | Fotogrammi nello scorrimento | 19 ms | 19 ms |
+  | Apertura | 131 ms | 128 ms |
+
+  Le mediane dei 5 giri. I fotogrammi a 19 ms sono il tetto noto di
+  WebKitGTK con la scheda NVIDIA, uguale per tutti e due.
+- **La costruzione** si fermava: il modulo nuovo dell'entrata dei pannelli
+  (`kit/pop-enter.ts`) dava il nome a un pezzo condiviso che la regola dei
+  pezzi della resa non conosceva. Il nome sta ora fra quelli attesi
+  (`vite.config.ts`).
 
 ## Ciò che resta diverso, e perché
 
@@ -178,3 +197,6 @@ gesti).
 - L'avviso «link copiato» dei blocchi resta testo semplice.
 - `esporta.testo.paragrafo` cambia colore un fotogramma dopo in Chromium,
   causa non isolata.
+- Il banco della conformità in chiaro è uscito rosso una volta, mentre
+  sulla stessa macchina si costruiva l'app; rilanciato da solo è verde. Il
+  suo registro era stato sovrascritto, quindi la causa non è vista.
