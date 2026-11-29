@@ -153,6 +153,27 @@ Una pagina di Notion arriva con le forme che l'editor scrive da sé (vedi
   col link, e lo si importa a parte con il suo id. Ciò che non ha una forma
   in Fub compare nel rapporto.
 
+Un database importato con il suo id dà una nota per riga, con le proprietà
+nel front matter. Le date diventano date ISO con la stessa regola dello ZIP:
+le proprietà Date, le formule e i rollup che danno una data, la data di
+creazione e quella dell'ultima modifica.
+
+| L'API dà | Diventa |
+|---|---|
+| `2026-10-02` | `2026-10-02` |
+| `2026-10-02T15:30:00.000+02:00` | `2026-10-02T15:30+02:00` |
+| `2026-10-02T15:30:00.000` col fuso `Europe/Rome` | `2026-10-02T15:30+02:00` |
+| inizio `2026-10-02`, fine `2026-10-05` | `2026-10-02` e, nella proprietà `«proprietà» fine`, `2026-10-05` |
+
+L'offset che l'API scrive si tiene com'è. Se l'ora non ha offset e l'API
+nomina il fuso, il fuso diventa l'offset di quel giorno, ora legale compresa.
+Una data senza ora resta una data. La fine di un intervallo prende
+`«proprietà» fine 2` se il database ha già una proprietà con quel nome. Una
+data che non si legge, per esempio con un fuso sconosciuto o nell'ora che il
+cambio all'ora legale salta, resta testo intera, col fuso tra parentesi. Il
+rapporto dice dove va la fine degli intervalli e quante date di ogni
+proprietà sono rimaste testo.
+
 Il connettore ha bisogno di un token. Lo si incolla una volta nel riquadro
 «Token» e si salva su questa macchina, nella cartella di configurazione,
 leggibile dal solo proprietario. La finestra dice soltanto se un token c'è e

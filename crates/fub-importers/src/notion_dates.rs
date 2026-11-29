@@ -17,8 +17,19 @@
 //!   la fine scritta solo come ora (`October 2, 2026 3:30 PM → 5:00 PM`, lo
 //!   stesso giorno): inizio e fine, ognuno con la regola di sopra;
 //! - una data già ISO (`2026-10-02`) resta com'è.
+//!
+//! L'API di Notion dà invece le date già ISO, in un oggetto
+//! `{start, end, time_zone}` ([`api_value`]): qui si controllano, si toglie il
+//! `:00.000` dei secondi che Notion aggiunge sempre e, se l'ora non ha offset
+//! ma l'API nomina un fuso, il fuso diventa l'offset di quel giorno.
+//!
+//! Un intervallo, da qualunque parte arrivi, dà due proprietà con la stessa
+//! regola del nome ([`end_key`], [`claim_end_key`]).
+
+use std::collections::HashSet;
 
 use fub_abi::model::valid_civil_date;
+use fub_abi::rules::path::resolution_key;
 
 /// Una data di Notion letta: un giorno (con l'ora, se c'era) o un intervallo.
 #[derive(Clone, Debug, PartialEq)]
@@ -204,6 +215,166 @@ fn clock(time: &str) -> Option<String> {
     (minute <= 59).then(|| format!("{hour:02}:{minute:02}"))
 }
 
+/// Una data dell'API di Notion: `start` e, per un intervallo, `end`, con il
+/// fuso `time_zone` (un nome IANA) che l'API manda quando l'ora non porta
+/// l'offset. `None` se un estremo non si legge: il valore resta testo.
+pub(crate) fn api_value(
+    start: &str,
+    end: Option<&str>,
+    time_zone: Option<&str>,
+) -> Option<NotionDate> {
+    let start = api_instant(start, time_zone)?;
+    match end {
+        None => Some(NotionDate::Single(start)),
+        Some(end) => Some(NotionDate::Range(start, api_instant(end, time_zone)?)),
+    }
+}
+
+/// `2026-10-02`, `2026-10-02T15:30:00.000+02:00`, `…Z` o `2026-10-02T15:30`
+/// (con il fuso a parte). Il giorno resta un giorno; i secondi restano solo se
+/// non sono zero; l'offset dell'API si tiene com'è.
+fn api_instant(value: &str, time_zone: Option<&str>) -> Option<String> {
+    if let Some(day) = iso_day(value) {
+        return Some(day);
+    }
+    let (day, rest) = value.split_at_checked(10)?;
+    let day = iso_day(day)?;
+    let rest = rest.strip_prefix('T')?;
+    let (time, offset) = match rest.find(['Z', '+', '-']) {
+        Some(at) => (&rest[..at], Some(api_offset(&rest[at..])?)),
+        None => (rest, None),
+    };
+    let clock = api_clock(time)?;
+    let offset = match (offset, time_zone) {
+        (Some(offset), _) => Some(offset),
+        (None, Some(zone)) => Some(named_offset(zone, &day, &clock)?),
+        (None, None) => None,
+    };
+    let mut out = format!("{day}T{:02}:{:02}", clock.hour, clock.minute);
+    if let Some(written) = clock.written_seconds {
+        out.push(':');
+        out.push_str(written);
+    }
+    out.push_str(offset.as_deref().unwrap_or(""));
+    Some(out)
+}
+
+/// Un'ora dell'API letta.
+struct ApiClock<'a> {
+    hour: u8,
+    minute: u8,
+    second: u8,
+    /// I secondi come li scrive l'API (`07.250`), solo se non sono zero.
+    written_seconds: Option<&'a str>,
+}
+
+/// `HH:MM`, `HH:MM:SS` o `HH:MM:SS.fff`.
+fn api_clock(time: &str) -> Option<ApiClock<'_>> {
+    let mut parts = time.splitn(3, ':');
+    let hour = parts.next()?;
+    let minute = parts.next()?;
+    if !digits(hour, 2, 2) || !digits(minute, 2, 2) {
+        return None;
+    }
+    let (hour, minute): (u8, u8) = (hour.parse().ok()?, minute.parse().ok()?);
+    if hour > 23 || minute > 59 {
+        return None;
+    }
+    let (second, written_seconds) = match parts.next() {
+        None => (0, None),
+        Some(written) => {
+            let (whole, fraction) = match written.split_once('.') {
+                Some((whole, fraction)) if !fraction.is_empty() => (whole, fraction),
+                Some(_) => return None,
+                None => (written, ""),
+            };
+            if !digits(whole, 2, 2) || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let second: u8 = whole.parse().ok()?;
+            if second > 59 {
+                return None;
+            }
+            let zero = second == 0 && fraction.bytes().all(|b| b == b'0');
+            (second, (!zero).then_some(written))
+        }
+    };
+    Some(ApiClock {
+        hour,
+        minute,
+        second,
+        written_seconds,
+    })
+}
+
+/// L'offset scritto dall'API: `Z` o `±HH:MM`, tenuto com'è.
+fn api_offset(zone: &str) -> Option<String> {
+    if zone == "Z" {
+        return Some(zone.into());
+    }
+    let (hour, minute) = zone.get(1..)?.split_once(':')?;
+    if !digits(hour, 2, 2) || !digits(minute, 2, 2) {
+        return None;
+    }
+    let readable = hour.parse::<u8>().ok()? <= 23 && minute.parse::<u8>().ok()? <= 59;
+    readable.then(|| zone.to_string())
+}
+
+/// L'offset che il fuso `zone` ha in quel giorno a quell'ora, ora legale
+/// compresa. Un fuso che non si conosce, o un'ora che quel giorno non esiste
+/// (il salto dell'ora legale), non danno un offset certo.
+fn named_offset(zone: &str, day: &str, clock: &ApiClock<'_>) -> Option<String> {
+    use jiff::tz::AmbiguousOffset;
+    let tz = jiff::tz::TimeZone::get(zone).ok()?;
+    let date = jiff::civil::Date::new(
+        day[..4].parse().ok()?,
+        day[5..7].parse().ok()?,
+        day[8..].parse().ok()?,
+    )
+    .ok()?;
+    let civil = date.at(clock.hour as i8, clock.minute as i8, clock.second as i8, 0);
+    let offset = match tz.to_ambiguous_timestamp(civil).offset() {
+        AmbiguousOffset::Unambiguous { offset } => offset,
+        // L'ora che si ripete quando l'ora legale finisce: la prima delle due.
+        AmbiguousOffset::Fold { before, .. } => before,
+        AmbiguousOffset::Gap { .. } => return None,
+    };
+    let seconds = offset.seconds();
+    if seconds % 60 != 0 {
+        return None;
+    }
+    let sign = if seconds < 0 { '-' } else { '+' };
+    let minutes = seconds.unsigned_abs() / 60;
+    Some(format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60))
+}
+
+/// La proprietà che tiene la fine di un intervallo della proprietà `key`:
+/// `«key» fine`, o `«key» fine 2`… se una delle proprietà `names` (le colonne
+/// del CSV, le proprietà del database) ha già quel nome.
+pub(crate) fn end_key(names: &[String], key: &str) -> String {
+    let taken: HashSet<String> = names.iter().map(|name| resolution_key(name)).collect();
+    let mut candidate = format!("{key} fine");
+    let mut n = 2;
+    while taken.contains(&resolution_key(&candidate)) {
+        candidate = format!("{key} fine {n}");
+        n += 1;
+    }
+    candidate
+}
+
+/// [`end_key`] dentro una nota: `seen` tiene le chiavi già scritte, e la fine
+/// prende un numero in più se un'altra proprietà della nota ha già quel nome.
+pub(crate) fn claim_end_key(names: &[String], key: &str, seen: &mut HashSet<String>) -> String {
+    let base = end_key(names, key);
+    let mut end_name = base.clone();
+    let mut n = 2;
+    while !seen.insert(resolution_key(&end_name)) {
+        end_name = format!("{base} {n}");
+        n += 1;
+    }
+    end_name
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,6 +491,128 @@ mod tests {
         ] {
             assert_eq!(notion_value(value), None, "{value}");
         }
+    }
+
+    fn api(start: &str, end: Option<&str>, zone: Option<&str>) -> Option<NotionDate> {
+        api_value(start, end, zone)
+    }
+
+    fn api_one(start: &str, zone: Option<&str>) -> Option<String> {
+        match api(start, None, zone)? {
+            NotionDate::Single(value) => Some(value),
+            NotionDate::Range(..) => panic!("{start} is a range"),
+        }
+    }
+
+    #[test]
+    fn the_api_dates_stay_iso_and_lose_only_the_zero_seconds() {
+        assert_eq!(api_one("2026-10-02", None).as_deref(), Some("2026-10-02"));
+        assert_eq!(
+            api_one("2026-10-02T15:30:00.000+02:00", None).as_deref(),
+            Some("2026-10-02T15:30+02:00")
+        );
+        assert_eq!(
+            api_one("2026-10-02T15:30:00.000Z", None).as_deref(),
+            Some("2026-10-02T15:30Z")
+        );
+        assert_eq!(
+            api_one("2026-10-02T15:30:07.250-05:30", None).as_deref(),
+            Some("2026-10-02T15:30:07.250-05:30")
+        );
+        assert_eq!(
+            api_one("2026-10-02T15:30", None).as_deref(),
+            Some("2026-10-02T15:30")
+        );
+    }
+
+    #[test]
+    fn the_api_zone_becomes_the_offset_of_that_day() {
+        // L'ora legale conta: lo stesso fuso dà due offset nell'anno.
+        assert_eq!(
+            api_one("2026-10-02T15:30:00.000", Some("Europe/Rome")).as_deref(),
+            Some("2026-10-02T15:30+02:00")
+        );
+        assert_eq!(
+            api_one("2026-12-08T09:00:00.000", Some("Europe/Rome")).as_deref(),
+            Some("2026-12-08T09:00+01:00")
+        );
+        assert_eq!(
+            api_one("2026-12-08T09:00", Some("Asia/Kolkata")).as_deref(),
+            Some("2026-12-08T09:00+05:30")
+        );
+        // L'offset che l'API scrive già vince sul fuso; un giorno resta giorno.
+        assert_eq!(
+            api_one("2026-10-02T15:30:00.000-04:00", Some("Europe/Rome")).as_deref(),
+            Some("2026-10-02T15:30-04:00")
+        );
+        assert_eq!(
+            api_one("2026-10-02", Some("Europe/Rome")).as_deref(),
+            Some("2026-10-02")
+        );
+        // L'ora ripetuta di fine ora legale prende la prima; quella saltata,
+        // o un fuso che non esiste, non hanno un offset certo.
+        assert_eq!(
+            api_one("2026-10-25T02:30:00.000", Some("Europe/Rome")).as_deref(),
+            Some("2026-10-25T02:30+02:00")
+        );
+        assert_eq!(
+            api("2026-03-29T02:30:00.000", None, Some("Europe/Rome")),
+            None
+        );
+        assert_eq!(
+            api("2026-10-02T15:30:00.000", None, Some("Marte/Base")),
+            None
+        );
+    }
+
+    #[test]
+    fn an_api_range_gives_start_and_end_with_the_same_zone() {
+        assert_eq!(
+            api("2026-10-02", Some("2026-10-05"), None),
+            Some(NotionDate::Range("2026-10-02".into(), "2026-10-05".into()))
+        );
+        assert_eq!(
+            api(
+                "2026-10-02T15:30:00.000",
+                Some("2026-10-02T17:00:00.000"),
+                Some("Europe/Rome")
+            ),
+            Some(NotionDate::Range(
+                "2026-10-02T15:30+02:00".into(),
+                "2026-10-02T17:00+02:00".into()
+            ))
+        );
+        // Basta un estremo che non si legge e l'intervallo resta testo.
+        assert_eq!(api("2026-10-02", Some("presto"), None), None);
+    }
+
+    #[test]
+    fn an_api_value_that_is_not_iso_stays_text() {
+        for value in [
+            "",
+            "presto",
+            "2026-02-30",
+            "2026-10-02 15:30",
+            "2026-10-02T15:30:00.",
+            "2026-10-02T25:00:00.000Z",
+            "2026-10-02T15:30:61Z",
+            "2026-10-02T15:30:00+2",
+            "2026-10-02T15:30:00+02:00:00",
+            "2026-10-02T1:30",
+            "October 2, 2026",
+        ] {
+            assert_eq!(api(value, None, None), None, "{value}");
+        }
+    }
+
+    #[test]
+    fn the_end_takes_a_number_when_its_name_is_taken() {
+        let names: Vec<String> = ["Periodo", "Periodo fine"].map(String::from).into();
+        assert_eq!(end_key(&names, "Periodo"), "Periodo fine 2");
+        assert_eq!(end_key(&names, "Altro"), "Altro fine");
+        let mut seen: HashSet<String> = HashSet::new();
+        seen.insert(resolution_key("Altro fine"));
+        assert_eq!(claim_end_key(&names, "Altro", &mut seen), "Altro fine 2");
     }
 
     #[test]

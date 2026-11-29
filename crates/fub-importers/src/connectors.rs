@@ -17,8 +17,9 @@
 //!
 //! - Notion (`api.notion.com`, `Notion-Version: 2022-06-28`):
 //!   pages/blocks/children/databases/query, recursive block fetch with
-//!   pagination cursors, database rows → one note each, formulas/rollups and
-//!   views preserved as values + reported;
+//!   pagination cursors, database rows → one note each (dates and ranges as
+//!   ISO properties, see `notion_api_properties`), formulas/rollups
+//!   and views preserved as values + reported;
 //! - Airtable (`api.airtable.com/v0`): table list + per-table records with
 //!   `offset` pagination, linked records kept as `[[…]]` by resolved name,
 //!   formulas/rollups kept as computed values + reported.
@@ -39,6 +40,7 @@ use crate::common::{
     bad_args, is_cancelled, resolve_destination, sanitize_component, write_asset, write_doc,
 };
 use crate::notion;
+use crate::notion_api_properties::{front_matter_lines, DatabaseDates};
 
 pub const NOTION_VERSION: &str = "2022-06-28";
 pub const NOTION_HOST: &str = "api.notion.com";
@@ -843,6 +845,7 @@ impl NotionApiImport {
             ))
             .about(source.name.clone()),
         );
+        let mut dates = DatabaseDates::default();
         let mut cursor: Option<String> = None;
         loop {
             let url = format!("https://{NOTION_HOST}/v1/databases/{db_id}/query");
@@ -894,7 +897,6 @@ impl NotionApiImport {
                 if let Some(props) = row.get("properties").and_then(|p| p.as_object()) {
                     for (k, prop) in props {
                         let typ = prop.get("type").and_then(|t| t.as_str()).unwrap_or("?");
-                        let val = notion_property_text(prop);
                         if matches!(typ, "formula" | "rollup") {
                             report.log.push(
                                 TransferNote::info(format!(
@@ -903,12 +905,8 @@ impl NotionApiImport {
                                 .about(source.name.clone()),
                             );
                         }
-                        fm.push_str(&format!(
-                            "{}: {}\n",
-                            crate::common::yaml_scalar(k),
-                            crate::common::yaml_scalar(&val)
-                        ));
                     }
+                    fm.push_str(&front_matter_lines(props, &mut dates));
                 }
                 fm.push_str("---\n\n");
                 if let Err(e) = write_doc(host, request, &doc, &fm, outcome, &source.name, report) {
@@ -928,68 +926,17 @@ impl NotionApiImport {
                 break;
             }
         }
-        Ok(std::mem::replace(report, ImportReport::new(request.mode)))
-    }
-}
-
-fn notion_property_text(prop: &serde_json::Value) -> String {
-    let typ = prop.get("type").and_then(|t| t.as_str()).unwrap_or("?");
-    let inner = prop.get(typ);
-    match typ {
-        "title" | "rich_text" => inner
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|t| t.get("plain_text").and_then(|p| p.as_str()))
-                    .collect::<String>()
-            })
-            .unwrap_or_default(),
-        "number" => inner
-            .and_then(|v| v.as_f64())
-            .map(|n| n.to_string())
-            .unwrap_or_default(),
-        "checkbox" => inner
-            .and_then(|v| v.as_bool())
-            .map(|b| b.to_string())
-            .unwrap_or_default(),
-        "select" => inner
-            .and_then(|v| v.get("name"))
-            .and_then(|n| n.as_str())
-            .unwrap_or("")
-            .to_string(),
-        "multi_select" => inner
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|o| o.get("name").and_then(|n| n.as_str()))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            })
-            .unwrap_or_default(),
-        "date" => inner
-            .and_then(|v| v.get("start"))
-            .and_then(|s| s.as_str())
-            .unwrap_or("")
-            .to_string(),
-        "url" | "email" | "phone_number" => {
-            inner.and_then(|v| v.as_str()).unwrap_or("").to_string()
+        for info in dates.info(db_title) {
+            report
+                .log
+                .push(TransferNote::info(info).about(source.name.clone()));
         }
-        "formula" => inner
-            .and_then(|formula| formula.get(formula.get("type")?.as_str()?))
-            .map(|value| match value.as_str() {
-                Some(text) => text.to_owned(),
-                None => value.to_string(),
-            })
-            .unwrap_or_else(|| inner.map(|value| value.to_string()).unwrap_or_default()),
-        "rollup" => inner
-            .and_then(|v| v.get("array"))
-            .map(|v| v.to_string())
-            .unwrap_or_else(|| inner.map(|v| v.to_string()).unwrap_or_default()),
-        "relation" => inner
-            .and_then(|v| v.as_array())
-            .map(|a| format!("{} relation(s)", a.len()))
-            .unwrap_or_default(),
-        _ => inner.map(|v| v.to_string()).unwrap_or_default(),
+        for warning in dates.warnings(db_title) {
+            report
+                .log
+                .push(TransferNote::warning(warning).about(source.name.clone()));
+        }
+        Ok(std::mem::replace(report, ImportReport::new(request.mode)))
     }
 }
 
