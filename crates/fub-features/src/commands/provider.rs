@@ -52,6 +52,11 @@ impl CoreCommands {
                 // ogni nota che linkava la vecchia. Dichiarare `Document`
                 // sarebbe la bugia che il piano del dry-run smaschera.
                 .with_scope(CommandScope::writing(CommandReach::Documents)),
+            command(NOTES_MOVE)
+                .with_param(parameter(NOTES_MOVE, "docs", ParamKind::Documents).required())
+                .with_param(parameter(NOTES_MOVE, "folder", ParamKind::Text))
+                // Come `note.rename`: riscrive anche le note che le linkano.
+                .with_scope(CommandScope::writing(CommandReach::Documents)),
             command(NOTES_TRASH)
                 .with_param(parameter(NOTES_TRASH, "doc", ParamKind::Document))
                 // Reversibile, e non per ottimismo: la reversibilità è
@@ -218,6 +223,7 @@ impl CommandProvider for CoreCommands {
             NOTES_CREATE => notes_create(args, mode, host),
             NOTES_DUPLICATE => notes_duplicate(args, mode, host),
             NOTES_RENAME => notes_rename(args, mode, host),
+            NOTES_MOVE => notes_move(args, mode, host),
             NOTES_TRASH => notes_trash(args, mode, host),
             TRASH_RESTORE => trash_restore(args, mode, host),
             TRASH_EMPTY => trash_empty(mode, host),
