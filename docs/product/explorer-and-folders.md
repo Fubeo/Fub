@@ -31,10 +31,20 @@ finché il puntatore resta fermo: non copre le voci appena aperte. Righe e
 appuntate rispondono soltanto al tasto sinistro: il centrale non apre né chiude
 una cartella e non apre una nota. Ctrl-clic (Cmd-clic sul Mac) aggiunge o
 toglie una nota dalla scelta, Maiusc-clic sceglie le note fra l'ultima toccata
-e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. La barra della scelta sta
+e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. La nota aperta con un clic
+semplice (o con Invio sulla sua riga) è già la scelta di una nota, finché
+resta la nota aperta: un Ctrl-clic su un'altra ne sceglie due, un Maiusc-clic
+parte da lei, e un Ctrl-clic su lei stessa la sceglie da sola. Una nota aperta
+da altrove (la nota d'avvio, la ricerca, una scheda) non entra da sola nella
+scelta, perché un gesto sul gruppo non sposti una nota mai toccata
+nell'albero. La barra della scelta sta
 sotto l'albero, ferma in fondo alla colonna, così comparendo non sposta le
 righe sotto il puntatore: dice quante note sono scelte e offre «Sposta in…»,
 «In una cartella nuova», «Sposta nel cestino» e «Deseleziona»; Esc la azzera.
+Il conto dice tutte le note col segno a sinistra, la aperta compresa. La barra
+non compare per la sola nota aperta: aprire una nota è il gesto di ogni
+momento, e i gesti su una nota sola stanno nel menu della sua riga («Sposta
+in…», «Rinomina», «Sposta nel cestino»).
 Un clic semplice su una riga azzera la scelta e apre la nota. Un gesto della
 barra, o del menu del gruppo, prende le note scelte nel momento in cui parte:
 la scelta si svuota subito e resta vuota a gesto finito, così le note spostate
@@ -117,7 +127,14 @@ si rinomina col doppio clic o con F2; col fuoco sul nome, scrivere apre il
 campo con la prima lettera già dentro. Il nome scritto, lì e con F2
 nell'explorer, segue la stessa regola del titolo (`placedTitle`): un nome
 semplice resta nella cartella, uno «/» in testa o un percorso che comincia con
-la cartella stessa partono dalla radice. Una nota rinominata o spostata, da Fub o
+la cartella stessa partono dalla radice. L'estensione del file non si scrive:
+la rinomina la tiene, e il campo dell'albero la mostra fissa accanto,
+attenuata («.docx»). Chi la scrive lo stesso, anche in maiuscole, non la
+ritrova doppia: `Bilancio.docx` su un `.docx` dà `Bilancio.docx`, con le
+lettere dell'estensione di prima. Conta l'ultima estensione (`dati.tar.gz`
+tiene `.gz`, e il campo mostra `dati.tar`); un file senza estensione resta
+senza, e un'altra estensione scritta (`Bilancio.txt` su un `.docx`) è parte
+del nome. Una nota rinominata o spostata, da Fub o
 da un'altra app, resta appuntata col percorso nuovo e tiene la sua icona: la
 scrivania e l'explorer mostrano la stessa appuntata.
 

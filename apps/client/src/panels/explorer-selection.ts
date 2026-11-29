@@ -8,6 +8,24 @@
 // azzera la scelta e apre la nota. Un gesto della barra prende le note scelte
 // quando parte, e la scelta resta vuota: le note spostate non restano scelte.
 //
+// # La nota aperta con un clic è la scelta di uno
+//
+// Senza una scelta fatta con Ctrl o Maiusc, la nota aperta da un clic semplice
+// sull'albero (o da Invio sulla sua riga) **è** la scelta: chi la clicca la
+// vede evidenziata e la conta (UX-1807). Il primo Ctrl-clic su un'altra nota
+// parte quindi da lei e la scelta è di due; un Ctrl-clic su lei stessa la
+// sceglie da sola, con la barra. La barra non compare per la sola nota
+// aperta: aprire una nota è il gesto di ogni momento, e una barra a ogni
+// apertura coprirebbe il fondo dell'albero per gesti che il menu della riga
+// offre già («Sposta in…», «Rinomina», «Sposta nel cestino»). Compare quando
+// si sceglie davvero, e il conto dice allora tutte le note segnate, la
+// cliccata compresa.
+//
+// Vale solo finché quella nota è la nota aperta. Una nota aperta da altrove
+// (la nota d'avvio, la ricerca, una scheda) non entra da sola in una scelta:
+// chi sceglie col Ctrl quattordici progetti per spostarli non deve vedersi
+// spostare anche la nota che aveva davanti senza averla toccata.
+//
 // # Solo ciò che si vede
 //
 // La scelta è sulle note che l'albero disegna adesso. Una cartella che si
@@ -51,6 +69,8 @@ export interface TreeSelection {
   /// Ridisegna lo stato dopo che l'albero è stato rifatto.
   repaint(): void;
   clear(): void;
+  /// Le note scelte. Senza una scelta fatta con Ctrl o Maiusc, la nota aperta
+  /// se l'albero la mostra (la scelta di uno), altrimenti niente.
   paths(): string[];
   /// Una voce che non c'è più (cestinata, rinominata, spostata, anche da
   /// fuori): esce dalla scelta subito, con ciò che le stava sotto, senza
@@ -139,15 +159,45 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
     repaint();
   }
 
+  /// La nota aperta dall'ultimo clic semplice (o Invio) sull'albero.
+  let clicked: string | null = null;
+
+  /// La scelta di uno: la nota cliccata, se è ancora la nota aperta e l'albero
+  /// la mostra fra le note che si scelgono.
+  const openNote = (): string | null => {
+    if (clicked === null || clicked !== host.currentDoc()) return null;
+    const path = clicked;
+    return notes().some((li) => li.dataset.path === path) ? path : null;
+  };
+
+  /// Il primo Ctrl/Maiusc di una scelta parte dalla nota aperta, che era già
+  /// la scelta di uno: si mette fra le scelte prima del gesto.
+  const seed = (): void => {
+    if (picked.size > 0) return;
+    const open = openNote();
+    if (open === null) return;
+    picked.add(open);
+    anchor ??= open;
+  };
+
   const toggle = (li: HTMLElement): void => {
     const path = li.dataset.path!;
-    if (picked.has(path)) picked.delete(path);
-    else picked.add(path);
+    if (picked.size === 0 && path === openNote()) {
+      // Ctrl-clic sulla nota aperta, che era la scelta di uno: la si sceglie
+      // davvero (con la barra), non la si toglie — a vista non cambierebbe
+      // niente, perché resta la nota aperta.
+      picked.add(path);
+    } else {
+      seed();
+      if (picked.has(path)) picked.delete(path);
+      else picked.add(path);
+    }
     anchor = path;
     repaint();
   };
 
   const range = (li: HTMLElement): void => {
+    seed();
     const visible = notes();
     const to = visible.indexOf(li);
     const from = anchor === null ? -1 : visible.findIndex((each) => each.dataset.path === anchor);
@@ -234,7 +284,10 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
         return;
       }
       // Un clic normale apre la nota e lascia la scelta: la scelta era di prima.
+      // La nota cliccata diventa la nota aperta, cioè la scelta di uno, e il
+      // punto da cui parte un Maiusc-clic.
       if (picked.size > 0) clear();
+      if (li) clicked = anchor = li.dataset.path!;
     },
     { capture: true },
   );
@@ -242,6 +295,11 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
     list,
     "keydown",
     (event) => {
+      if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        const li = rowOf(event.target);
+        if (li) clicked = anchor = li.dataset.path!;
+        return;
+      }
       if (event.key === " " && event.ctrlKey) {
         const li = rowOf(event.target);
         if (!li) return;
@@ -283,5 +341,11 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
     };
   };
 
-  return { repaint, clear, paths: () => [...picked], forget, menuFor };
+  const paths = (): string[] => {
+    if (picked.size > 0) return [...picked];
+    const open = openNote();
+    return open === null ? [] : [open];
+  };
+
+  return { repaint, clear, paths, forget, menuFor };
 }

@@ -259,6 +259,113 @@ describe("scelta multipla dell'albero", () => {
     expect(list.querySelector('[data-path="a.md"]')!.getAttribute("aria-selected")).toBe("true");
   });
 
+  describe("la nota aperta è la scelta di uno (UX-1807)", () => {
+    // L'esploratore apre la nota al clic semplice: qui lo fa un ascoltatore,
+    // come `openDoc` aggiorna `state.currentDoc`.
+    const opens = (): void => {
+      list.addEventListener("click", (event) => {
+        const li = (event.target as Element).closest<HTMLElement>("li");
+        if (li?.dataset.path && !li.dataset.path.endsWith("/")) current = li.dataset.path;
+      });
+    };
+    const bar = (): HTMLElement => document.querySelector<HTMLElement>(".tree-selection")!;
+    const count = (): string => bar().querySelector(".tree-selection-count")!.textContent!;
+
+    it("un clic semplice sceglie la nota che apre, senza la barra", () => {
+      opens();
+      click("b.md");
+      expect(sel.paths()).toEqual(["b.md"]);
+      expect(bar().hidden, "aprire una nota non mostra la barra").toBe(true);
+      expect(sel.menuFor("b.md"), "una nota sola ha il suo menu, con «Sposta in…»").toBeNull();
+    });
+
+    it("dopo un clic, Ctrl-clic su un'altra ne sceglie due e il conto è giusto", () => {
+      opens();
+      click("a.md");
+      click("c.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["a.md", "c.md"]);
+      expect(bar().hidden).toBe(false);
+      expect(count()).toBe("2 scelte");
+      expect(list.querySelector('[data-path="a.md"]')!.hasAttribute("data-picked"), "la nota aperta ha il segno").toBe(true);
+      click("d.md", { ctrlKey: true });
+      expect(count()).toBe("3 scelte");
+      document.querySelector<HTMLButtonElement>(".tree-selection-move")!.click();
+      expect(move).toHaveBeenCalledWith(["a.md", "c.md", "d.md"]);
+    });
+
+    it("Ctrl-clic sulla nota aperta la sceglie da sola, con la barra; il secondo la toglie", () => {
+      opens();
+      click("b.md");
+      click("b.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["b.md"]);
+      expect(bar().hidden).toBe(false);
+      expect(count()).toBe("1 scelte");
+      document.querySelector<HTMLButtonElement>(".tree-selection-move")!.click();
+      expect(move).toHaveBeenCalledWith(["b.md"]);
+    });
+
+    it("Maiusc-clic parte dalla nota aperta col clic semplice", () => {
+      opens();
+      click("b.md");
+      click("d.md", { shiftKey: true });
+      expect(sel.paths().sort()).toEqual(["b.md", "c.md", "d.md"]);
+      expect(count()).toBe("3 scelte");
+    });
+
+    it("una nota aperta da fuori dall'albero non entra da sola nella scelta", () => {
+      current = "d.md";
+      sel.repaint();
+      expect(sel.paths()).toEqual([]);
+      click("a.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["a.md"]);
+      expect(count()).toBe("1 scelte");
+    });
+
+    it("la nota cliccata vale finché è la nota aperta", () => {
+      opens();
+      click("a.md");
+      current = "d.md";
+      expect(sel.paths(), "aperta un'altra nota dalla ricerca").toEqual([]);
+      click("c.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["c.md"]);
+    });
+
+    it("una nota cliccata che l'albero non mostra più non entra nella scelta", () => {
+      opens();
+      click("a.md");
+      build(["b.md", "c.md"]);
+      sel.repaint();
+      expect(sel.paths()).toEqual([]);
+      click("c.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["c.md"]);
+    });
+
+    it("Invio sulla riga vale come il clic", () => {
+      const li = list.querySelector<HTMLElement>('[data-path="b.md"]')!;
+      li.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      current = "b.md";
+      row("c.md").dispatchEvent(new KeyboardEvent("keydown", { key: " ", ctrlKey: true, bubbles: true, cancelable: true }));
+      expect(sel.paths()).toEqual(["b.md", "c.md"]);
+    });
+
+    it("cliccare una cartella non toglie la nota aperta dalla scelta di uno", () => {
+      opens();
+      click("a.md");
+      click("dir/");
+      click("b.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["a.md", "b.md"]);
+    });
+
+    it("Esc azzera la scelta e resta la nota aperta, senza barra", () => {
+      opens();
+      click("a.md");
+      click("b.md", { ctrlKey: true });
+      row("b.md").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(bar().hidden).toBe(true);
+      expect(sel.paths()).toEqual(["a.md"]);
+    });
+  });
+
   it("allo smontaggio toglie la barra e il segno sulla lista", () => {
     life.close();
     expect(document.querySelector(".tree-selection")).toBeNull();

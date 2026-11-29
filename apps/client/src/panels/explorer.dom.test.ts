@@ -642,6 +642,20 @@ describe("la scelta dopo uno spostamento (IMP-1803)", () => {
     await quiet();
   }
 
+  it("il primo clic sceglie la nota che apre: Ctrl-clic su un'altra ne sceglie due (UX-1807)", async () => {
+    const host = await start({ file: vault(), resources: {} });
+    const [first, second] = PROJECTS as [string, string];
+    clickRow(first);
+    await waitFor("la nota aperta", () => row(first)!.closest("li")!.getAttribute("aria-selected") === "true");
+    expect(bar().hidden, "aprire una nota non mostra la barra").toBe(true);
+    clickRow(second, { ctrlKey: true });
+    await quiet();
+    expect(bar().hidden).toBe(false);
+    expect(count().textContent).toBe("2 scelte");
+    await moveVia("Progetti");
+    await waitFor("le due note in Progetti", () => `Progetti/${first}` in host.files() && `Progetti/${second}` in host.files());
+  });
+
   it("dopo «Sposta in…» la cartella nuova nasce accanto alla nota scelta e prende solo lei", async () => {
     const host = await start({ file: vault(), resources: {} });
     for (const name of PROJECTS) clickRow(name, { ctrlKey: true });
@@ -747,6 +761,24 @@ describe("F2 mette il nome dove lo mette il titolo (IMP-2800)", () => {
     await renameWithF2("Guida/Sintassi.md", "Guida/Regole");
     await waitFor("la nota rinominata in Guida", () => "Guida/Regole.md" in host.files());
     expect(Object.keys(host.files()).filter((path) => path.startsWith("Guida/Guida/"))).toEqual([]);
+  });
+
+  it("il campo mostra l'estensione fissa, e scriverla non la raddoppia (UX-3804)", async () => {
+    const host = await start();
+    await open("Guida");
+    const li = document.querySelector<HTMLElement>('#file-list li[data-path="Guida/Sintassi.md"]')!;
+    li.focus();
+    li.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true, cancelable: true }));
+    const input = row("Guida/Sintassi.md")!.querySelector<HTMLInputElement>("input")!;
+    expect(input.value, "il campo ha il nome senza estensione").toBe("Sintassi");
+    const suffix = input.nextElementSibling as HTMLElement;
+    expect(suffix.className).toBe("tree-rename-ext");
+    expect(suffix.textContent).toBe(".md");
+    expect(input.getAttribute("aria-describedby")).toBe(suffix.id);
+    input.value = "Regole.MD";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await waitFor("la nota rinominata in Guida", () => "Guida/Regole.md" in host.files());
+    expect(Object.keys(host.files()).filter((path) => path.includes(".md.") || path.endsWith(".MD"))).toEqual([]);
   });
 
   it("uno «/» in testa parte dalla radice", async () => {
