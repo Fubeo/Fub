@@ -1153,7 +1153,12 @@ export function codeLanguageSource(): CompletionSource {
         const chosen = view.state.update({ changes: { from, to, insert: language } });
         const end = chosen.state.doc.lineAt(from).to;
         const entered: Transaction[] = [];
-        closeFenceEnter({ state: chosen.state.update({ selection: EditorSelection.cursor(end) }).state, dispatch: (tr) => entered.push(tr) });
+        // Il cursore in fondo all'apertura è soltanto il punto da cui
+        // `closeFenceEnter` parte: senza filtri, perché quello dei recinti
+        // nascosti (`code-block.ts`) lo porterebbe nel corpo, alla riga dopo,
+        // e a metà nota il recinto restava senza chiusura e Invio si mangiava
+        // la riga vuota sotto.
+        closeFenceEnter({ state: chosen.state.update({ selection: EditorSelection.cursor(end), filter: false }).state, dispatch: (tr) => entered.push(tr) });
         const opened = entered[0] ?? null;
         const here = chosen.state.doc.lineAt(from);
         const below = here.number < chosen.state.doc.lines ? chosen.state.doc.line(here.number + 1).from : end;

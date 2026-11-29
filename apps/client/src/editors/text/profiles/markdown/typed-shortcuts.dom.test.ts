@@ -129,6 +129,20 @@ for (const blocks of [false, true]) {
       expect(view.state.doc.toString()).toBe(`${START}\`\`\`mermaid\nflowchart TD\nA -->\n\`\`\`\nDopo.`);
     });
 
+    it("a metà nota, Invio col menu dei linguaggi chiude il recinto e lascia la riga vuota sotto (IMP-6107)", async () => {
+      // Il filtro dei recinti nascosti portava nel corpo il cursore da cui
+      // parte la chiusura: il recinto restava aperto fino in fondo alla nota,
+      // e Invio scendeva sulla riga vuota che c'era invece di farne una.
+      const tail = "\n\nDopo il blocco.";
+      const view = await note(`${START}${tail}`, blocks);
+      view.dispatch({ selection: { anchor: START.length } });
+      await type(view, "```mermaid");
+      await pause(view);
+      expect(completionStatus(view.state)).toBe("active");
+      await type(view, "\nflowchart TD");
+      expect(view.state.doc.toString()).toBe(`${START}\`\`\`mermaid\nflowchart TD\n\`\`\`${tail}`);
+    });
+
     it("il recinto vuoto chiuso a mano dopo il menu dei linguaggi resta uno (IMP-6107)", async () => {
       const view = await note(START, blocks);
       await type(view, "```mermaid");
