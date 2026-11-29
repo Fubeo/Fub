@@ -115,8 +115,8 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Sotto il puntatore | Voci |
 |---|---|
 | Testo | Incolla; Trasforma il blocco ▸, Inserisci un blocco… (`/`); Copia il link a questo punto |
-| Selezione | la barra degli appunti; Link… (Ctrl K), Copia come (i tre formati nella riga); Estrai in una nota nuova |
-| Link alla nota | Apri, Apri a lato, Copia il link, Togli il link |
+| Selezione | la barra degli appunti; Commenta (Ctrl Alt M), Link… (Ctrl K), Copia come (i tre formati nella riga); Estrai in una nota nuova |
+| Link alla nota | Apri, Apri a lato, Sbircia (Alt Invio), Anteprima; Copia il link, Modifica il link…, Togli il link |
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Togli il link |
 | Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
@@ -127,7 +127,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Scheda di un PDF | con un passo scelto Copia e Copia con la citazione; Estrai il passo nella nota (spento finché non c'è il motore dei PDF), Annota, Copia il link alla pagina; Apri in una linguetta, Mostra come ▸; Togli dalla nota |
 | Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
 | Titolo | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
-| Elenco e attività | Segna come fatta, Aumenta o Riduci il rientro, Tipo di elenco ▸ |
+| Elenco e attività | sull'attività Segna come fatta e Scadenza… (il calendario); Aumenta o Riduci il rientro, solo quando si può; Tipo di elenco ▸ |
 | Blocco di codice | Copia il codice, Linguaggio ▸, «Togli il blocco, tieni il testo» in fondo |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
 | Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota |

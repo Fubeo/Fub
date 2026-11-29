@@ -2469,7 +2469,7 @@ export function mountBaseSurface(
     if (column !== undefined) {
       const value = cellText(row.values[column]);
       const writable = !readOnly && !readOnlyColumn(column) && row.values[column]?.kind !== "error";
-      items.unshift(
+      items.push(
         { id: "base.cell.copy", label: t("base_menu.cell.copy"), enabled: value !== "", run: () => copy(value) },
         { id: "base.cell.search", label: t("base_menu.cell.search"), enabled: value !== "", run: () => searchFor(value) },
         { id: "base.cell.clear", label: t("base_menu.cell.clear"), enabled: writable && value !== "", danger: true, run: () => void editCell(row, column, null) },

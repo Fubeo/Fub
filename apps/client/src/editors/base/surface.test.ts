@@ -374,7 +374,8 @@ describe("il tasto destro nella base", () => {
       expect(menu.target).toEqual({ kind: "cell", ref: "status" });
       expect(menu.note).toEqual({ kind: "note", id: "00000.md" });
       const items = menu.context as readonly SurfaceMenuItem[];
-      expect(items.map((item) => item.id)).toEqual(["base.cell.copy", "base.cell.search", "base.cell.clear", "base.row.open", "base.row.copy_link", "base.row.copy"]);
+      // Come nel prototipo (C19, riga 4252): prima la nota, poi la cella.
+      expect(items.map((item) => item.id)).toEqual(["base.row.open", "base.row.copy_link", "base.row.copy", "base.cell.copy", "base.cell.search", "base.cell.clear"]);
       items.find((item) => item.id === "base.row.open")!.run!();
       expect(opened).toEqual(["00000.md"]);
       items.find((item) => item.id === "base.cell.search")!.run!();

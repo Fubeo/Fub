@@ -1042,10 +1042,10 @@ describe("le azioni dell'editor della superficie", () => {
     expect(menu?.clipboard?.copyAs?.map((item) => item.label)).toEqual([
       t("editor_menu.copy_as.markdown"), t("editor_menu.copy_as.html"), t("editor_menu.copy_as.text"),
     ]);
-    // Come nel prototipo: «Collega a una nota…», poi «Estrai»; «Cerca nel
-    // vault» si trova scrivendo.
-    expect(contextLabels(menu)).toEqual([t("editor_menu.link.to_note"), "—", t("editor_menu.extract")]);
-    expect(menu?.context?.[0]).toMatchObject({ icon: "fmt-link" });
+    // Come nel prototipo: «Commenta» (`surface-menus.test.ts`), «Collega a
+    // una nota…», poi «Estrai»; «Cerca nel vault» si trova scrivendo.
+    expect(contextLabels(menu)).toEqual([t("editor_menu.comment.add"), t("editor_menu.link.to_note"), "—", t("editor_menu.extract")]);
+    expect(menu?.context?.[1]).toMatchObject({ icon: "fmt-link" });
     expect(menu?.searchable?.find((item) => typeof item === "object" && "label" in item && item.label === t("editor_menu.search_vault"))).toMatchObject({
       icon: "search",
       find: { where: "vault", query: "due parole" },
