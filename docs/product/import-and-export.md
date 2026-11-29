@@ -174,6 +174,35 @@ cambio all'ora legale salta, resta testo intera, col fuso tra parentesi. Il
 rapporto dice dove va la fine degli intervalli e quante date di ogni
 proprietà sono rimaste testo.
 
+Le altre proprietà prendono la forma più vicina fra quelle che la Base legge
+(vedi [I tipi delle proprietà](../reference/property-types.md)):
+
+| L'API dà | Diventa |
+|---|---|
+| un numero, anche di una formula o di un rollup | il numero, `8` |
+| una casella, o una formula vero/falso | `true` o `false` |
+| uno Stato o una Selezione | il nome dell'opzione, `In corso` |
+| un testo | il testo; con un `#` tra virgolette, così resta intero |
+| Persone | la lista dei nomi; l'email solo se il nome manca |
+| «Creato da», «Modificato da» | il nome, o l'email se il nome manca |
+| File | la lista dei link Markdown, col nome del file e il suo URL |
+| un rollup che mostra una lista | la lista dei suoi valori |
+| un id unico | `TASK-42`, o il solo numero senza prefisso |
+
+Numeri, caselle e testi seguono la stessa regola dello ZIP. I file non si
+scaricano: un file caricato su Notion ha un link che scade dopo un'ora, uno
+esterno tiene il suo URL. Nelle voci di un rollup una data è ISO come le
+altre, ma un intervallo non ha una seconda proprietà dove andare e resta su
+una riga, `2026-10-02/2026-10-05`; anche qui una data che non si legge
+resta testo e il rapporto la conta. Le persone di più righe di un rollup
+diventano una lista sola.
+
+Una forma che Fub non sa leggere resta il JSON di Notion, come testo: un
+pulsante, un rollup che Notion non ha finito di calcolare, una persona di cui
+l'API dà solo l'id (l'integrazione non ha il permesso di leggere le persone).
+Il rapporto dice per ogni proprietà quante volte è successo e la forma, mai
+il valore: nomi ed email delle persone stanno nella nota e non nel rapporto.
+
 Il connettore ha bisogno di un token. Lo si incolla una volta nel riquadro
 «Token» e si salva su questa macchina, nella cartella di configurazione,
 leggibile dal solo proprietario. La finestra dice soltanto se un token c'è e

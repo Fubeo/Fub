@@ -40,7 +40,7 @@ use crate::common::{
     bad_args, is_cancelled, resolve_destination, sanitize_component, write_asset, write_doc,
 };
 use crate::notion;
-use crate::notion_api_properties::{front_matter_lines, DatabaseDates};
+use crate::notion_api_properties::{front_matter_lines, PropertyReport};
 
 pub const NOTION_VERSION: &str = "2022-06-28";
 pub const NOTION_HOST: &str = "api.notion.com";
@@ -845,7 +845,7 @@ impl NotionApiImport {
             ))
             .about(source.name.clone()),
         );
-        let mut dates = DatabaseDates::default();
+        let mut properties = PropertyReport::default();
         let mut cursor: Option<String> = None;
         loop {
             let url = format!("https://{NOTION_HOST}/v1/databases/{db_id}/query");
@@ -906,7 +906,7 @@ impl NotionApiImport {
                             );
                         }
                     }
-                    fm.push_str(&front_matter_lines(props, &mut dates));
+                    fm.push_str(&front_matter_lines(props, &mut properties));
                 }
                 fm.push_str("---\n\n");
                 if let Err(e) = write_doc(host, request, &doc, &fm, outcome, &source.name, report) {
@@ -926,12 +926,12 @@ impl NotionApiImport {
                 break;
             }
         }
-        for info in dates.info(db_title) {
+        for info in properties.info(db_title) {
             report
                 .log
                 .push(TransferNote::info(info).about(source.name.clone()));
         }
-        for warning in dates.warnings(db_title) {
+        for warning in properties.warnings(db_title) {
             report
                 .log
                 .push(TransferNote::warning(warning).about(source.name.clone()));
