@@ -31,6 +31,7 @@ import { errorText } from "../host/errors";
 import { FOLDER_PAGE_STEM, isFolderPage, nameFault, normalizedName } from "../rules/mirrored";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
+import { setTooltip } from "../ui/tooltip";
 import { nameFaultText } from "../ui/name-fault";
 import { composingKey } from "../kit/ime";
 import {
@@ -234,8 +235,10 @@ export function showKeptExtension(input: HTMLInputElement, id: string, folder: b
   suffix.className = "tree-rename-ext";
   suffix.id = `rinomina-estensione-${++extensionCount}`;
   suffix.textContent = ext;
-  suffix.title = t("explorer.rename_extension", { ext });
-  suffix.setAttribute("aria-label", suffix.title);
+  const hint = t("explorer.rename_extension", { ext });
+  // Il suggerimento della shell, non un `title` nativo (`native-title.test.ts`).
+  setTooltip(suffix, hint);
+  suffix.setAttribute("aria-label", hint);
   input.after(suffix);
   input.setAttribute("aria-describedby", suffix.id);
   return suffix.id;
