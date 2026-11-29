@@ -171,14 +171,18 @@ export function colorStep(context: StepContext): SlashStep {
     span.textContent = name;
     return span;
   }));
+  // La prima cella che si può scegliere, e un colore prima del predefinito:
+  // un «/Colore» dentro un testo già colorato non lo toglie con un Invio, ne
+  // dà un altro (il colore che c'è già non si può scegliere).
+  const cells = Array.from({ length: PALETTE.length * 2 }, (_, index) => index);
+  const initial = cells.find((index) => entryOf(index) !== null && nameOf(index) !== "default")
+    ?? cells.find((index) => entryOf(index) !== null) ?? 0;
   return gridStep(context, {
     className: "is-color",
     label: t("slash.color"),
     cols: PALETTE.length,
     count: PALETTE.length * 2,
-    // La prima cella che si può scegliere: il predefinito manca dove non c'è
-    // un colore da togliere.
-    initial: Math.max(0, Array.from({ length: PALETTE.length * 2 }, (_, index) => entryOf(index) !== null).indexOf(true)),
+    initial,
     lead,
     fill: (cell, index) => {
       const row = index < PALETTE.length ? "color" : "fill";
