@@ -59,7 +59,14 @@ e si segue nel centro attività. Gli errori che una persona incontra
 (l'anteprima che non c'è più, la sorgente cambiata, una nota cambiata dopo
 l'anteprima o dopo l'importazione, un'importazione già completata) dicono che
 cosa è successo e che cosa fare; restano tecnici solo i guasti d'integrità
-(un registro illeggibile, un tetto superato). Lo stesso vale per
+(un registro illeggibile, un tetto superato). Se completare non riesce e il
+ritorno indietro automatico si ferma a metà, l'errore dice in una sola frase,
+nella lingua di chi guarda, quale nota l'ha fermato («Spesa.md» è stata
+modificata nel frattempo) e che cosa fare (annullare, o lasciare com'è); solo un
+guasto tecnico resta fra parentesi così come arriva. Il banco ha gli stessi
+comandi con le stesse frasi (`?importazioni=1`, host finto in
+`apps/client/src/host/fake-import.ts`, che legge la copia generata
+`apps/client/src/host/import-commands.generated.json`). Lo stesso vale per
 `import.normalize`, `import.convert_legacy` e `import.dedupe`: piano, esito,
 note non riuscite ed etichetta di «Annulla» sono frasi del catalogo.
 

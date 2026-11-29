@@ -37,6 +37,7 @@
 // due — la cache qui sotto, prima che `main.ts` giri, e il valore di
 // `appearance.theme` fra le impostazioni che serve.
 import { COMPONENT_SCENARIO, createFakeHost, type GridBytesFake, type Options } from "../src/host/fake";
+import type { FakeImportJob } from "../src/host/fake-import";
 import { MARKDOWN_SYNTAX } from "../src/rules/syntax.generated";
 import { pageName } from "../src/rules/mirrored";
 import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
@@ -186,6 +187,16 @@ const BASE_IN_NOTE = BASE_PARAM === "nota";
 /// Il menu «Esporta» del riquadro (`?esporta-menu=1`, T80): c'è solo con
 /// `export.run` nel kernel, che il banco di solito non ha.
 const EXPORT_MENU = params.get("esporta-menu") === "1";
+/// Le importazioni in corso (`?importazioni=1`): i comandi `import.*` del
+/// finto rispondono con le frasi del catalogo degli importer; «Notion.zip»,
+/// completata, finisce col ritorno indietro che non riesce.
+const IMPORTS: readonly FakeImportJob[] = params.get("importazioni") !== "1" ? [] : [
+  { job: "diario", name: "Diario.enex", state: "staged", stagedAt: Date.now() - 600_000, notes: ["Diario/Lunedì.md", "Diario/Martedì.md"], problems: 1 },
+  {
+    job: "notion", name: "Notion.zip", state: "staged", stagedAt: Date.now() - 3_600_000, notes: ["Notion/Spesa.md"], problems: 0,
+    failure: { key: "importers.error.needs_recovery.changed_after", args: { name: "Notion.zip", doc: "Notion/Spesa.md" } },
+  },
+];
 const BASE_VARIANT = BASE_IN_NOTE ? "1" : BASE_PARAM;
 const BASE = BASE_VARIANT === "1" || BASE_VARIANT === "venti" || BASE_VARIANT === "calendario" || BASE_VARIANT === "tempo" || BASE_VARIANT === "mappa"
   ? baseFixture(() => ({
@@ -706,6 +717,7 @@ const options: Options = {
   // dall'host vero (vault di prova con «Studio»), le stesse dei test. Una
   // scelta che lo scenario non ha la porta la rifiuta, come nei test.
   // `?componenti=solo-note` parte da un altro stato registrato.
+  ...(IMPORTS.length === 0 ? {} : { imports: IMPORTS }),
   components: COMPONENTS_START === "motore-spento" ? COMPONENT_SCENARIO_MOTORE_SPENTO : COMPONENT_SCENARIO,
   ...(COMPONENTS_START === null ? {} : { componentsStart: COMPONENTS_START }),
   ...(NEW_VAULT ? { initialVault: null, componentsStart: "nuovo" } : {}),

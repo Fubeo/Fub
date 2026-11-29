@@ -41,6 +41,7 @@
 // la forma dei record; questo file non ne è un secondo, e infatti le risposte
 // che compone sono tipizzate dal contratto e non da sé.
 import { fakeNoteTypes } from "./fake-note-types";
+import { type FakeLiveJob, fakeImports, importText } from "./fake-import";
 import type {
   ComponentAction,
   InstalledPluginInfo,
@@ -481,7 +482,8 @@ export function createFakeHost(options: Options = {}): FakeHost {
   let nextJob = 0;
   /// I lavori accodati e mai finiti: la risposta di `jobs`, come quella del
   /// kernel, o il centro attività che riconcilia li perderebbe.
-  const liveJobs: { id: string; job: string; plugin: string; since: number; progress: null }[] = [];
+  const liveJobs: FakeLiveJob[] = [];
+  const imports = fakeImports(options.imports, { live: liveJobs, nextId: () => String((nextJob += 1)), emit: (event) => void emit(event) });
 
   function write(id: string, text: string): string {
     revision += 1;
@@ -1191,7 +1193,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   /// `fub.craft` di sola lettura quando il componente è acceso, come il
   /// registro vero (`craft::bundle`).
   function listedCommands(): CommandSpec[] {
-    const given = options.commands ?? [];
+    const given = [...(options.commands ?? []), ...imports.specs()];
     if (!options.craft || options.craft.component === false) return given;
     const doc: ParamSpec = { name: "doc", title: "Documento", description: "", kind: { kind: "document" }, required: true };
     const craft: CommandSpec[] = [
@@ -1233,7 +1235,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   });
 
   function command(id: string, args: Record<string, unknown> | null, mode: InvokeMode) {
-    const typed = noteTypes.command(id, args);
+    const typed = noteTypes.command(id, args) ?? imports.command(id, args, mode);
     if (typed !== undefined) return typed;
     switch (id) {
       case CRAFT_PHOTO_COMMAND: {
@@ -1411,18 +1413,15 @@ export function createFakeHost(options: Options = {}): FakeHost {
       }
       case "export.run": {
         // Come il comando del kernel: un target che non è registrato si
-        // rifiuta, gli altri accodano il lavoro e lo dicono in italiano, con
+        // rifiuta, gli altri accodano il lavoro e lo dicono col catalogo, con
         // l'id del job nell'esito tipizzato. Qui il lavoro parte e non
         // finisce, e il file non arriva.
         const request = JSON.parse(String(args?.request_json)) as { target?: unknown };
         const drawTarget = typeof request.target === "string" && request.target.startsWith("draw.");
         if (!drawTarget || options.draw !== true) throw new Error(`host fake: unknown export target \`${String(request.target)}\``);
-        nextJob += 1;
-        const id = String(nextJob);
-        liveJobs.push({ id, job: "import.transfer", plugin: "fub.importers", since: Date.now(), progress: null });
-        emit({ type: "job_started", id, job: "import.transfer" });
+        const id = imports.spawn();
         return {
-          notify: `Esportazione in «${String(request.target)}» avviata: la segui nel centro attività.`,
+          notify: importText({ key: "importers.queued.export", args: { target: String(request.target) } }),
           effect: { kind: "custom" as const, ns: "fub.transfer.queued", payload: { job_id: id, op: "export" } },
           undo: null,
           partial: null,
