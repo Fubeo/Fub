@@ -54,7 +54,7 @@ use fub_abi::model::{Block, DocId, DocumentModel, Span, TaskMarker, FOLDER_PAGE_
 use fub_abi::settings::{SettingEntry, SettingKind, SettingSource, SettingValue};
 use fub_abi::text::{Arg, StringCatalog, Strings, Text};
 use fub_abi::traits::{
-    BacklinkRef, CommandProvider, FolderScope, HostApi, IndexQuery, IndexResult,
+    BacklinkRef, CommandProvider, FolderScope, HostApi, IndexQuery, IndexResult, RenameReport,
 };
 use serde::{Deserialize, Serialize};
 
