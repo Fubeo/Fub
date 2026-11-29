@@ -854,14 +854,14 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("canvas.create.name.title", "Nome", "Name"),
     (
         "canvas.create.name.desc",
-        "Il nome o il path della lavagna. Senza estensione riceve `.canvas`. Assente = «Lavagna».",
-        "The name or the path of the whiteboard. Without an extension it gets `.canvas`. Absent = «Whiteboard».",
+        "Nome della lavagna, anche dentro una cartella (Progetti/Idee). L'estensione .canvas si aggiunge da sola. Se lo lasci vuoto: «Lavagna».",
+        "Name of the whiteboard, also inside a folder (Projects/Ideas). The .canvas extension is added for you. If you leave it empty: «Whiteboard».",
     ),
     ("canvas.create.folder.title", "Cartella", "Folder"),
     (
         "canvas.create.folder.desc",
-        "La cartella in cui nasce una lavagna con un nome semplice. Assente = la radice del vault.",
-        "The folder where a whiteboard with a plain name is created. Absent = the root of the vault.",
+        "Cartella in cui nasce la lavagna, se il nome non ne indica già una. Se la lasci vuota: la cartella principale del vault.",
+        "Folder where the whiteboard is created, if the name does not already say one. If you leave it empty: the main folder of the vault.",
     ),
     (N_UNTITLED, "Lavagna", "Whiteboard"),
     (P_CREATE, "Crea la lavagna «{doc}»", "Create the whiteboard «{doc}»"),
@@ -986,8 +986,8 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ),
     (
         "canvas.read.max_chars.desc",
-        "Con outline taglia a una riga intera e dice quante ne restano; con json taglia solo i punti di ink_read e scrive points_omitted; con code non vale. Assente = 20 000.",
-        "With outline it cuts at a whole line and says how many remain; with json it cuts only the points of ink_read and writes points_omitted; it does not apply to code. Absent = 20 000.",
+        "Quanto testo dare al massimo. Nella forma outline si ferma a fine riga e dice quante righe restano; nella forma json accorcia solo i tratti a mano libera; nella forma code non conta. Se lo lasci vuoto: 20 000.",
+        "How much text to give at most. In the outline form it stops at the end of a line and says how many lines remain; in the json form it shortens only the freehand strokes; in the code form it does not count. If you leave it empty: 20 000.",
     ),
     (
         E_READ_FORM,
@@ -1145,8 +1145,8 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ),
     (
         "canvas.guide.topic.desc",
-        "Il nome di un'operazione: solo la sua voce, il suo schema e i suoi esempi. Assente = tutte.",
-        "The name of an operation: only its entry, its schema and its examples. Absent = all.",
+        "Il nome di un'operazione, per leggere solo la sua spiegazione e i suoi esempi. Se lo lasci vuoto: tutte.",
+        "The name of an operation, to read only its explanation and its examples. If you leave it empty: all of them.",
     ),
     (
         E_GUIDE_TOPIC,
@@ -1172,8 +1172,8 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("canvas.preview.ops.title", "Operazioni", "Operations"),
     (
         "canvas.preview.ops.desc",
-        "Una lista JSON di operazioni: si disegna la lavagna di dopo, senza scriverla. Assente = la lavagna com'è.",
-        "A JSON list of operations: draws the whiteboard after them, without writing it. Absent = the whiteboard as it is.",
+        "Le modifiche da provare, in JSON: si disegna la lavagna come sarebbe dopo, senza salvarla. Se le lasci vuote: la lavagna com'è.",
+        "The changes to try, as JSON: draws the whiteboard as it would be after them, without saving it. If you leave it empty: the whiteboard as it is.",
     ),
     (
         "canvas.preview.base.title",
@@ -1188,14 +1188,14 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("canvas.preview.seed.title", "Seme", "Seed"),
     (
         "canvas.preview.seed.desc",
-        "Il seme degli id nuovi, come in canvas.apply. Assente = la revisione.",
-        "The seed of the new ids, as in canvas.apply. Absent = the revision.",
+        "Il numero da cui nascono i nomi interni degli elementi nuovi, come quando le modifiche si applicano davvero. Se lo lasci vuoto: la versione della lavagna.",
+        "The number the internal names of new items grow from, as when the changes are really applied. If you leave it empty: the version of the whiteboard.",
     ),
     ("canvas.preview.size.title", "Lato lungo", "Long side"),
     (
         "canvas.preview.size.desc",
-        "I pixel del lato lungo, da 64 a 2048. Assente = 1024.",
-        "The pixels of the long side, from 64 to 2048. Absent = 1024.",
+        "Quanti pixel misura il lato lungo, da 64 a 2048. Se lo lasci vuoto: 1024.",
+        "How many pixels the long side measures, from 64 to 2048. If you leave it empty: 1024.",
     ),
     (
         E_PREVIEW_OPS,

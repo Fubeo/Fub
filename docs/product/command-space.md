@@ -218,6 +218,13 @@ salvo le parole uguali nelle due lingue (nomi di formati e servizi, «Template»
 «Link») e i nomi dei formati di «Esporta», che il contratto porta ancora come
 testo fisso (`ExportTarget::name`).
 
+La descrizione di un parametro è la riga sotto il suo campo, nel dialogo che
+la palette apre («Nuova lavagna», «Nuovo documento»): si scrive come una frase
+per chi riempie il campo, sul modello di «Nome della Base, accanto alla nota».
+Lo stesso presidio rifiuta, nelle due lingue, i modi della riga di comando:
+backtick, la parola «path» e «Assente =» (o «Absent =») per dire cosa succede
+a un campo vuoto.
+
 ## Limiti
 
 - Il modo Persone elenca le persone, non i giorni.

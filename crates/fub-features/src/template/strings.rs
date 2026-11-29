@@ -77,7 +77,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.from_template.folder.title", "Cartella")
         .with(
             "note.from_template.folder.desc",
-            "Cartella di destinazione. Assente: la stessa del `name`.",
+            "Cartella in cui nasce la nota. Se la lasci vuota: quella indicata nel nome.",
         )
         .with(P_FROM_TYPE, "Nuova nota di tipo «{type}»")
         .with(D_FROM_TYPE, "Creata {doc} di tipo «{type}»")
@@ -130,12 +130,12 @@ pub(super) fn catalog_it() -> StringCatalog {
             "Crea una nota senza sovrascrivere mai: se il nome è preso, aggiunge un numero.",
         )
         .with("note.unique.name.title", "Nome")
-        .with("note.unique.name.desc", "Il nome o il path voluto. Assente: «Senza titolo».")
+        .with("note.unique.name.desc", "Nome della nota, anche dentro una cartella (Progetti/Idea). Se lo lasci vuoto: «Senza titolo».")
         .with(N_UNTITLED, "Senza titolo")
         .with("note.unique.random.title", "Nome casuale")
         .with(
             "note.unique.random.desc",
-            "Se vero, il nome nasce dal caso invece che da `name`. Default: falso.",
+            "Se attivo, la nota riceve un nome a caso invece del nome scritto. Di solito è spento.",
         )
         .with("note.unique.template.title", "Template")
         .with(
@@ -176,7 +176,10 @@ pub(super) fn catalog_it() -> StringCatalog {
             "Inserisce il corpo di un template al cursore e fonde nel frontmatter le proprietà assenti.",
         )
         .with("note.insert_template.template.title", "Template")
-        .with("note.insert_template.template.desc", "Il path del template nel vault.")
+        .with(
+            "note.insert_template.template.desc",
+            "Il modello da inserire, scelto fra le note del vault.",
+        )
         .with("note.insert_template.doc.title", "Nota")
         .with(
             "note.insert_template.doc.desc",
@@ -350,7 +353,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.from_template.folder.title", "Folder")
         .with(
             "note.from_template.folder.desc",
-            "Destination folder. Absent: the same as `name`.",
+            "Folder where the note is created. If you leave it empty: the one the name says.",
         )
         .with(P_FROM_TYPE, "New note of type «{type}»")
         .with(D_FROM_TYPE, "Created {doc} of type «{type}»")
@@ -363,7 +366,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.from_type.type.title", "Type")
         .with(
             "note.from_type.type.desc",
-            "The type: a link like [[Tipi/Libro]], a path or a name.",
+            "The type: a link like [[Tipi/Libro]], where it sits in the vault, or a name.",
         )
         .with("note.from_type.name.title", "Name")
         .with(
@@ -403,12 +406,12 @@ pub(super) fn catalog_en() -> StringCatalog {
             "Creates a note without ever overwriting: when the name is taken, a number is added.",
         )
         .with("note.unique.name.title", "Name")
-        .with("note.unique.name.desc", "The wanted name or path. Absent: “Untitled”.")
+        .with("note.unique.name.desc", "Name of the note, also inside a folder (Projects/Idea). If you leave it empty: “Untitled”.")
         .with(N_UNTITLED, "Untitled")
         .with("note.unique.random.title", "Random name")
         .with(
             "note.unique.random.desc",
-            "When true, the name comes from randomness instead of `name`. Default: false.",
+            "When on, the note gets a random name instead of the one written. Off unless you turn it on.",
         )
         .with("note.unique.template.title", "Template")
         .with(
@@ -449,7 +452,10 @@ pub(super) fn catalog_en() -> StringCatalog {
             "Inserts a template body at the cursor and merges missing properties into the frontmatter.",
         )
         .with("note.insert_template.template.title", "Template")
-        .with("note.insert_template.template.desc", "Vault path of the template.")
+        .with(
+            "note.insert_template.template.desc",
+            "The template to insert, chosen among the notes of the vault.",
+        )
         .with("note.insert_template.doc.title", "Note")
         .with(
             "note.insert_template.doc.desc",
