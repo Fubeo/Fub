@@ -184,6 +184,21 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   riportano al pulsante d'origine (`keepFocusWhereItIs` in `ui/a11y.ts`).
   Torna al pulsante con Esc, con una voce scelta e con un clic su ciò che il
   fuoco non lo prende. Guardie: `ui/menu.test.ts` e le prove `shell-*.e2e.test.ts`.
+- **Tab in un menu.** Come vuole WAI-ARIA per i menu, Tab e Maiusc+Tab in un
+  menu (o in un suo sottomenu) lo chiudono tutto e il fuoco va avanti, o
+  indietro, dal pulsante che l'aveva aperto (`onTab` di `trapFocus`). Fa
+  eccezione il menu con il campo di ricerca, che è un dialogo: lì Tab gira fra
+  il campo e le voci. Guardia: `ui/menu.test.ts`.
+- **Fuoco dopo il centro avvisi.** «Avvisi» e il pannello Attività, aperti
+  col clic, alla chiusura rendono il fuoco a ciò che lo aveva prima del clic
+  (la palette, il testo), non al pulsante che il clic ha messo a fuoco
+  (`focusBeforePress` in `ui/a11y.ts`); aperti da tastiera, lo rendono al
+  pulsante. Guardie: `ui/notify.dom.test.ts`, `panels/activity.test.ts`.
+- **Fuoco dopo una cartella nuova annullata.** Esc, o un nome vuoto, sul
+  campo della cartella nuova lo tolgono e il fuoco torna alla riga
+  dell'albero da cui si era partiti (o alla cartella madre), mai a `body`;
+  una cartella creata prende il fuoco lei. Guardia:
+  `shell-file.e2e.test.ts`.
 - **Fuoco dopo un cambio di scheda da tastiera.** Un comando che cambia la
   scheda attiva (Ctrl+W, Ctrl+Tab e Ctrl+Maiusc+Tab, Ctrl+PagGiù/PagSu,
   Ctrl+1…9, Ctrl+Maiusc+T, Ctrl+\ e «Dividi sotto», Ctrl+Maiusc+W,

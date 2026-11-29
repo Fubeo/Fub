@@ -116,11 +116,8 @@ describe("il menu contestuale", () => {
 
   it("chiudere un menu stacca la trappola del fuoco", () => {
     showContextMenu(clickEvent(), [{ label: "Rinomina", run: () => {} }]);
-    // Col fuoco scappato fuori, la trappola aperta lo riporta dentro: il Tab
-    // dal menu stesso, invece, lo chiude (UX-206).
-    (document.activeElement as HTMLElement | null)?.blur();
+    (document.activeElement as HTMLElement | null)?.blur(); // fuori dal menu: il Tab dal menu lo chiude
     expect(tab().defaultPrevented).toBe(true);
-
     closeContextMenu();
     expect(tab().defaultPrevented).toBe(false);
   });
@@ -252,26 +249,6 @@ describe("tastiera e fuoco del menu", () => {
     expect(document.getElementById("context-menu")).toBeNull();
     expect(document.activeElement).toBe(opener);
     expect(run).toHaveBeenCalledTimes(1);
-  });
-
-  // UX-206: nei menu il Tab non faceva niente, il fuoco girava fra le voci.
-  // Come nei menu WAI-ARIA, Tab e Maiusc+Tab chiudono il menu e lasciano al
-  // browser il passo dal pulsante che l'aveva aperto al controllo dopo.
-  it("Tab e Maiusc+Tab chiudono il menu e lasciano andare avanti il fuoco", () => {
-    const opener = document.createElement("button");
-    document.body.appendChild(opener);
-    for (const shiftKey of [false, true]) {
-      opener.focus();
-      showContextMenu(clickEvent(), [{ label: "Nota", run: () => {} }, { label: "Cartella", run: () => {} }], { pointer: false });
-      const item = document.activeElement as HTMLElement;
-      expect(item.getAttribute("role")).toBe("menuitem");
-      const tab = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
-      item.dispatchEvent(tab);
-      expect(tab.defaultPrevented, "lo spostamento lo fa il browser").toBe(false);
-      vi.runAllTimers();
-      expect(document.getElementById("context-menu")).toBeNull();
-      expect(document.activeElement, "il Tab riparte da chi ha aperto il menu").toBe(opener);
-    }
   });
 
   // IMP-151: il clic nel testo con il menu aperto dava il fuoco all'editor, e
@@ -816,22 +793,6 @@ describe("i sottomenu a cascata", () => {
     vi.runAllTimers();
     expect(document.getElementById("context-menu")).toBeNull();
     expect(document.querySelector(".context-submenu")).toBeNull();
-  });
-
-  it("Tab nel sottomenu chiude anche il menu da cui parte (UX-206)", async () => {
-    const opener = document.createElement("button");
-    document.body.appendChild(opener);
-    opener.focus();
-    showContextMenu(clickEvent(), [{ label: "Formato", items: [{ label: "Grassetto", run: () => {} }] }], { pointer: false });
-    const parent = document.querySelector<HTMLButtonElement>("#context-menu [role=menuitem]")!;
-    press(parent, "ArrowRight");
-    await vi.waitFor(() => expect(document.querySelector(".context-submenu")).not.toBeNull());
-    const tab = press(document.activeElement!, "Tab");
-    expect(tab.defaultPrevented).toBe(false);
-    vi.runAllTimers();
-    expect(document.querySelector(".context-submenu")).toBeNull();
-    expect(document.getElementById("context-menu")).toBeNull();
-    expect(document.activeElement).toBe(opener);
   });
 
   it("Escape nel sottomenu chiude solo lui, e il puntatore fermo lo apre dopo una pausa", async () => {

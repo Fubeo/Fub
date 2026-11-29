@@ -506,13 +506,11 @@ export function showContextMenu(
   // e, se nel frattempo se n'era aperto un altro, chiudeva quello. Su una vita
   // già chiusa `ascolta` non fa niente, e il caso non è da ricordarsi: non c'è.
   if (strip !== null) stripTabs(menu, strip, () => root.focusActive(), lifetime);
-  // `trapFocus` conserva e ripristina il fuoco precedente; il fuoco operativo
-  // del menu, però, è una sola voce, secondo la regola del roving tabindex, e
-  // lo mette qui sotto una volta sola (ogni `focus()` ricalcola lo stile).
-  // Aperto dal puntatore, il fuoco sta nel menu finché una freccia non sceglie.
-  // Un menu vero lascia uscire il Tab: chiude tutto e il fuoco passa al
-  // controllo dopo chi l'ha aperto (WAI-ARIA). Con il campo della ricerca il
-  // menu è una finestra (`role="dialog"`) e il Tab gira fra il campo e le voci.
+  // `trapFocus` ripristina il fuoco precedente; quello del menu è una voce sola
+  // (roving tabindex), messa qui sotto una volta (ogni `focus()` costa uno
+  // stile). Aperto dal puntatore, il fuoco sta nel menu finché una freccia non
+  // sceglie. Il Tab chiude tutto e passa oltre chi l'ha aperto (WAI-ARIA); col
+  // campo della ricerca il menu è un dialogo e il Tab gira fra campo e voci.
   lifetime.add(trapFocus(menu, closeContextMenu, root.field === null ? { moveFocus: false, onTab: closeContextMenu } : { moveFocus: false }));
   // Col campo della ricerca, il fuoco sta nel campo: si scrive subito.
   if (root.field !== null) {
@@ -682,7 +680,8 @@ function renderMenu(
     const state = { button, item, lifetime: childLifetime, child, sub };
     open = state;
     // ← o Escape tornano alla voce da cui si è entrati: la trappola del
-    // sottomenu sta sopra quella del menu, ed Escape chiude solo lei.
+    // sottomenu sta sopra quella del menu, ed Escape chiude solo lei; il Tab
+    // chiude anche i menu da cui parte (WAI-ARIA), come nel menu.
     const back = (): void => {
       if (open === state) closeOpen();
       state.button.focus();
@@ -693,8 +692,6 @@ function renderMenu(
         back();
       }
     });
-    // Il Tab in un sottomenu chiude anche i menu da cui parte, come dice
-    // WAI-ARIA: il fuoco esce dal primo menu, non torna alla voce.
     childLifetime.add(trapFocus(sub, back, { moveFocus: false, onTab: closeContextMenu }));
     if (focus) child.focusActive();
     else button.focus({ preventScroll: true });
