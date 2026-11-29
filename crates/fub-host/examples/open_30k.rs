@@ -190,6 +190,11 @@ fn print_report(name: &str, sub: &OpeningSub, open_ms: Duration, index_ms: Durat
     for phase in [
         "open",
         "mount",
+        "workspace_on",
+        "bundle",
+        "ricerca_apertura",
+        "versioni_apertura",
+        "watcher",
         "recenti",
         "entries_load",
         "entries_decode",
@@ -234,8 +239,13 @@ fn print_report(name: &str, sub: &OpeningSub, open_ms: Duration, index_ms: Durat
 
 fn main() {
     let n = n_from_env();
+    // Il vault sta in una cartella sua, come quello di una persona: la
+    // recovery degli snapshot legge la cartella che contiene il vault, e la
+    // cartella temporanea della macchina (centinaia di migliaia di voci su
+    // una macchina di prova) misurerebbe lei invece dell'apertura.
     let dir = tempfile::tempdir().unwrap();
-    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+    let root = Utf8PathBuf::from_path_buf(dir.path().join("vault")).unwrap();
+    std::fs::create_dir(&root).unwrap();
     eprintln!("seeding {n} notes in {root} ...");
     seed(&root, n);
 
