@@ -873,6 +873,8 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "rich.ribbon.mini": "Quick formatting",
  "rich.ribbon.quick": "Quick access",
  "rich.ribbon.readonly": "the document is read-only",
+ "rich.ribbon.readonly.notice": "Read-only: {reason} The commands that change the text are off; you can read, search and copy.",
+ "rich.ribbon.readonly.notice.plain": "Read-only: the commands that change the text are off; you can read, search and copy.",
  "rich.ribbon.body_only": "only the paragraphs and tables of this document are written",
  "rich.ribbon.tracking": "formatting can't change while changes are tracked",
  "rich.ribbon.tab.home": "Home",

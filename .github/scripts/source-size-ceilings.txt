@@ -31,7 +31,7 @@
 2632 apps/client/src/editors/text/profiles/markdown/surface.ts
 2448 apps/client/src/host/fake.ts
 2461 apps/client/src/host/mirror.test.ts
-1898 apps/client/src/kit/ribbon/ribbon.ts
+1853 apps/client/src/kit/ribbon/ribbon.ts
 1647 apps/client/src/panels/document.test.ts
 1934 apps/client/src/panels/document.ts
 1600 apps/client/src/panels/explorer.ts

@@ -103,6 +103,10 @@ export interface RibbonOptions<V, K extends string, X extends ExtraControl<V, K>
   commands(): readonly RibbonCommandState[];
   /// Se adesso si danno comandi: altrimenti la barra non si vede.
   commandable(): boolean;
+  /// La frase che dice, sopra i comandi, perché tanti sono spenti insieme
+  /// (un documento in sola lettura), o `null`. Si legge senza passare sopra
+  /// un pulsante, e le file dei comandi la nominano come descrizione.
+  notice?(): string | null;
   /// La vista che i controlli leggono.
   view(): V;
   /// Se il contesto di una scheda contestuale c'è.
@@ -1120,6 +1124,15 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
     close();
   }
 
+  // ── La riga del perché ────────────────────────────────────────────────
+  // In cima al pannello, sopra i foglietti: con la barra ritirata i comandi
+  // spenti non si vedono, e la riga se ne va con loro.
+  const notice = document.createElement("p");
+  notice.className = cls("notice");
+  notice.id = identifier(options.prefix);
+  notice.hidden = true;
+  panels.append(notice);
+
   const tabs: Tab[] = options.tabs.map((spec) => {
     const panel = document.createElement("div");
     panel.className = cls("panel");
@@ -1761,6 +1774,7 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
       if (any && (tab.spec.contextual === undefined || options.contextShown(tab.spec.contextual, view))) shown.push(tab);
     }
     mountTabs(shown, false);
+    drawNotice();
     for (const one of quickItems) {
       one.shown = visible(one.control, view);
       one.wrap.hidden = !one.shown;
@@ -1770,6 +1784,19 @@ export function mountRibbon<V, K extends string, X extends ExtraControl<V, K> = 
     for (const tab of tabs) tab.settle(null);
     if (mini?.element.isConnected) refreshMini();
     scheduleFit();
+  }
+
+  /// La riga del perché, riscritta solo quando cambia: `refresh` corre a ogni
+  /// battuta.
+  function drawNotice(): void {
+    const said = options.notice?.() ?? null;
+    const text = said ?? "";
+    if (notice.textContent !== text) notice.textContent = text;
+    notice.hidden = said === null;
+    for (const tab of tabs) {
+      if (said === null) tab.toolbar.removeAttribute("aria-describedby");
+      else tab.toolbar.setAttribute("aria-describedby", notice.id);
+    }
   }
 
   let frame: number | null = null;

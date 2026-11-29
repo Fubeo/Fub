@@ -874,6 +874,8 @@ export const IT_MENU = {
   "rich.ribbon.mini": "Formato rapido",
   "rich.ribbon.quick": "Accesso rapido",
   "rich.ribbon.readonly": "il documento è in sola lettura",
+  "rich.ribbon.readonly.notice": "Sola lettura: {reason} I comandi che cambiano il testo sono spenti; puoi leggere, cercare e copiare.",
+  "rich.ribbon.readonly.notice.plain": "Sola lettura: i comandi che cambiano il testo sono spenti; puoi leggere, cercare e copiare.",
   "rich.ribbon.body_only": "di questo documento si scrivono soltanto i paragrafi e le tabelle",
   "rich.ribbon.tracking": "con le revisioni registrate il formato non si cambia",
   "rich.ribbon.tab.home": "Home",

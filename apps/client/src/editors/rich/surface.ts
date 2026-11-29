@@ -668,6 +668,11 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
     },
     // Commenti, Revisioni e Proprietà nell'ispettore, quando il motore c'è.
     panels: {
+      // Le schede del file prendono il posto di quelle della nota che qui
+      // non dicono niente: le proprietà le dice «Proprietà del documento»,
+      // le note a piè di pagina stanno nella pagina. Quindici icone non
+      // entrano nella colonna (UX-034); la struttura resta, coi titoli.
+      covers: ["footnotes", "properties"],
       list: () => side?.panels ?? [],
       subscribe(listener) {
         listeners.add(listener);

@@ -68,6 +68,7 @@ let view: View;
 let states: RibbonCommandState[];
 let calls: [string, string][];
 let languages: (() => void)[];
+let said: string | null;
 
 beforeEach(() => {
   const root = document.createElement("div");
@@ -83,6 +84,7 @@ beforeEach(() => {
   ];
   calls = [];
   languages = [];
+  said = null;
   ribbon = mountRibbon<View, Key, StampControl>({
     host,
     prefix: "doc-ribbon",
@@ -101,6 +103,7 @@ beforeEach(() => {
     t: (key) => WORDS[key],
     commands: () => states,
     commandable: () => true,
+    notice: () => said,
     view: () => view,
     contextShown: (context, now) => context === "table" && now.inTable,
     command: (id, params) => {
@@ -154,6 +157,24 @@ describe("la barra del kit", () => {
     states = states.filter((state) => state.id !== "doc.bold");
     ribbon.refresh();
     expect((button("Grassetto").closest(".doc-ribbon-item") as HTMLElement).hidden).toBe(true);
+  });
+
+  it("dice in una riga visibile perché i comandi sono spenti, e le file la nominano", () => {
+    const notice = host.querySelector<HTMLElement>(".doc-ribbon-notice.kit-ribbon-notice")!;
+    const rows = () => [...host.querySelectorAll<HTMLElement>("[role='toolbar']")];
+    expect(notice.hidden).toBe(true);
+    expect(rows().every((row) => !row.hasAttribute("aria-describedby"))).toBe(true);
+    said = "Sola lettura: il file è protetto.";
+    ribbon.refresh();
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toBe("Sola lettura: il file è protetto.");
+    expect(notice.hasAttribute("title")).toBe(false);
+    expect(rows().length).toBeGreaterThan(0);
+    for (const row of rows()) expect(row.getAttribute("aria-describedby")).toBe(notice.id);
+    said = null;
+    ribbon.refresh();
+    expect(notice.hidden).toBe(true);
+    expect(rows().every((row) => !row.hasAttribute("aria-describedby"))).toBe(true);
   });
 
   it("dà i comandi dei suoi controlli e di quelli di chi la monta", () => {
