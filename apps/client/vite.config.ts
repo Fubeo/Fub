@@ -57,8 +57,9 @@ const NOT_AT_STARTUP: readonly { readonly what: string; readonly chunk?: RegExp;
 /// I chunk che la resa delle note (`markdown-render`) e il renderer delle
 /// viste (`ui-views`) possono importare: i runtime e le grammatiche sotto di
 /// loro, i chunk condivisi che Rollup nomina da un loro modulo (`icons`,
-/// `strings`, `menu`; `pop-enter` è quello del moto, delle figure e dei
-/// suggerimenti, che prende il nome dall'entrata dei pannelli) e loro due.
+/// `strings`; `pop-enter` è quello del moto, delle figure e dei
+/// suggerimenti, che prende il nome dall'entrata dei pannelli), i menu (`menu`,
+/// con la sua regola) e loro due.
 const UNDER_THE_RENDER: ReadonlySet<string> = new Set([
   "editor-runtime",
   "markdown-grammar",
@@ -384,6 +385,13 @@ export default defineConfig({
           // pagina del motore: senza la regola finivano nel chunk condiviso
           // della shell, oltre la soglia.
           if (/\/src\/panels\/((settings[^/]*|components-page|about|vault-rename)\.ts|settings-motore\.generated\.json)$/.test(id)) return "settings-panel";
+          // I campi dei moduli del kit (`kit/form.ts` con il campo di testo, il
+          // campo numerico e le quantità che legge): li usano le impostazioni
+          // del motore, le finestre dei disegni e i dialoghi. Nel chunk
+          // condiviso della shell legavano le impostazioni a quel chunk, che
+          // le importa, in un ciclo. Chiusi verso il basso: importano solo
+          // l'accessibilità, le icone, la vita degli ascoltatori e l'IME.
+          if (/\/src\/kit\/(form|field|number-field|quantity)\.ts$/.test(id)) return "form-kit";
           // Scrittura, il nucleo del testo ricco, con ProseMirror: la usano
           // i documenti e il testo dei disegni, che la carica dopo il
           // montaggio. Da sola non pesa sul primo disegno e resta in cache
@@ -528,7 +536,7 @@ export default defineConfig({
           // o farebbe un ciclo fra questo chunk e il ponte: il plugin
           // `bundle-size-budgets` ferma la build in tutti e due i casi
           // (`UNDER_THE_RENDER`).
-          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
             return "markdown-render";
           }
           // Le discussioni dei commenti nella Live (il margine, il riquadro, il
@@ -551,7 +559,15 @@ export default defineConfig({
           // (`kit/json-equal`, che usa anche l'editor ricco). Lo montano la
           // shell, i pannelli e la resa delle note; cambia col protocollo delle
           // viste, non con l'editor. Chiuso verso il basso come la resa.
-          if (/\/src\/ui\/(node|format-kind|drag-types|custom|tab-keys)\.ts$|\/src\/state\/page-icons\.ts$|\/src\/kit\/json-equal\.ts$/.test(id)) return "ui-views";
+          // I menu (`ui/menu.ts` con la sua entrata, le note, le voci tenute,
+          // il segno della pagina e le righe, i riquadri e le etichette del
+          // kit che dispone): li aprono la shell, i pannelli e le viste. Senza
+          // regola Rollup li metteva in un chunk condiviso che nominava dal
+          // primo modulo, e il nome cambiava quando ci finiva altro (le modalità
+          // dell'editor di testo, la voce che si apre): la guardia delle viste
+          // e della resa, che lo ammette per nome, non lo riconosceva più.
+          if (/\/src\/ui\/(menu|menu-enter|menu-note|menu-keep|page-mark)\.ts$|\/src\/kit\/(row|tile|group-label)\.ts$/.test(id)) return "menu";
+          if (/\/src\/ui\/(node|format-kind|drag-types|custom|tab-keys|disclosure)\.ts$|\/src\/state\/page-icons\.ts$|\/src\/kit\/json-equal\.ts$/.test(id)) return "ui-views";
           // L'ospite dei diagrammi Mermaid (`ui/mermaid.ts`): carica la
           // libreria con un `import()`, disegna, apre il menu e l'anteprima.
           // Lo montano la shell e la Live; cambia coi diagrammi, non con
@@ -589,6 +605,18 @@ export default defineConfig({
           // importa soltanto le stringhe, lo stato e l'aspetto del contenuto,
           // che stanno nei loro chunk, nessuno di `search`.
           if (/\/src\/state\/layout\.ts$/.test(id)) return "shell-layout";
+          // Il moto dei blocchi della nota (`blocks/motion.ts`): le molle e le
+          // transizioni con cui i blocchi si spostano, si aprono e si chiudono.
+          // Cambia coi gesti dei blocchi, non con la shell, e da solo tiene il
+          // chunk condiviso della shell (`search`) sotto il budget.
+          if (/\/src\/editors\/text\/profiles\/markdown\/blocks\/motion\.ts$/.test(id)) return "block-motion";
+          // Le frasi dei rapporti d'importazione e d'esportazione, nelle due
+          // lingue (`ui/transfer-notes.ts` col catalogo generato): le leggono
+          // solo il pannello delle attività e i dialoghi dei trasferimenti.
+          // Cambiano coi rapporti di Rust, non con la shell, e da sole tengono
+          // il chunk condiviso sotto il budget. Chiuse verso il basso: leggono
+          // solo le parole dell'interfaccia (`strings`).
+          if (/\/src\/ui\/transfer-notes(\.ts|\.generated\.json)$/.test(id)) return "transfer-notes";
           // Ciò che la shell divide con le Impostazioni e la pagina dei
           // componenti: la cartella dei temi, Marcuzzo, i profili e i permessi
           // dei componenti, le preferenze della lavagna, la conferma col suo
