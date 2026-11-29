@@ -971,7 +971,7 @@ export const IT_ESPLORA = {
 "base.view.kind.map": "Mappa",
 "base.view.kind.calendar": "Calendario",
 "base.view.kind.timeline": "Linea del tempo",
-"base.view.needs_lanes": "Serve una proprietà di testo nelle note, per le corsie.",
+"base.view.needs_lanes": "Serve una proprietà di testo o una casella sì/no nelle note, per le corsie.",
 "base.view.needs_coordinates": "Servono le proprietà lat e lon nelle note.",
 "base.view.needs_date": "Serve una proprietà data nelle note.",
 // Il calendario della Base (T17).
@@ -998,6 +998,9 @@ export const IT_ESPLORA = {
 "base.kanban.no_lanes": "Questa bacheca non sa ancora quale proprietà fa le corsie: sceglila qui sopra.",
 "base.kanban.no_lanes_locked": "Questa bacheca non sa ancora quale proprietà fa le corsie.",
 "base.kanban.moved_written": "Scritto in «{doc}»: {key}: {value}, con la revisione letta.",
+"base.kanban.lane_yes": "Sì",
+"base.kanban.lane_no": "No",
+"base.kanban.lane_empty": "Vuoto",
 // La linea del tempo della Base (T34).
 "base.timeline.previous": "Indietro",
 "base.timeline.next": "Avanti",

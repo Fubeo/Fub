@@ -18,7 +18,7 @@ import type { SurfaceMenu, SurfaceMenuItem } from "../core/editor-menu";
 import { uniformRowRange } from "../core/row-window";
 import {
   BASE_FORMAT, BASE_RENDERER_NS, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
-  addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, choiceLanes, deriveBaseRows, expectedProperty, groupBaseRows,
+  addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
   fetchAllDocuments, linkedNotes, listBaseViews, parseBaseEmbed, persistBaseView,
   planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
@@ -33,7 +33,7 @@ import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, r
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
 import { renderTimeline, timelineState, type TimelineRow, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
-import { declaredType, freeColor, NO_TYPES, optionsOf, parsePropertyTypes, sameTypes, type PropertyOption, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
+import { declaredType, freeColor, NO_TYPES, optionsOf, parsePropertyTypes, sameTypes, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
 import { keyboardPlatform } from "../../ui/commands";
@@ -41,6 +41,7 @@ import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/f
 import { writeClipboardText } from "../../platform/clipboard";
 import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
+import { boardLanes, laneDefault, laneLabel, laneWrite } from "./kanban-lanes";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
 /// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
@@ -1036,8 +1037,8 @@ export function mountBaseSurface(
   };
   // Le corsie di una bacheca nuova: il gruppo della vista aperta, la prima
   // proprietà delle note dichiarata stato e poi scelta (come lo «Status» di
-  // Notion) o, fra le colonne e poi le proprietà delle note, la prima di
-  // testo con pochi valori: mai una data (IMP-3809).
+  // Notion) o la proposta di `defaultLaneKey` fra le colonne e poi le
+  // proprietà delle note: mai una data (IMP-3809, UX-1808).
   const declaredLane = (kind: "status" | "select"): string | undefined => rowProperties().find((key) => declaredType(propertyTypes, key) === kind);
   const laneChoices = (): string[] => {
     const keys: string[] = [];
@@ -1692,7 +1693,7 @@ export function mountBaseSurface(
       const card = document.createElement("article");
       card.className = "base-card";
       card.dataset.doc = row.doc;
-      card.append(button(row.doc, () => open(row.doc)));
+      card.append(Object.assign(button(noteTitle(row.doc), () => open(row.doc)), { title: row.doc }));
       for (const column of plan?.columns ?? []) {
         const field = document.createElement("div");
         field.className = "base-field";
@@ -1728,28 +1729,16 @@ export function mountBaseSurface(
       body.append(empty);
       return;
     }
-    const groups = new Map<string, BaseRow[]>();
-    for (const row of page) {
-      const name = cellText(row.values[key]);
-      const members = groups.get(name) ?? [];
-      members.push(row);
-      groups.set(name, members);
-    }
-    for (const name of localLanes.get(view) ?? []) if (!groups.has(name)) groups.set(name, []);
-    // Una Selezione o uno Stato (T9): le corsie sono le opzioni del registro,
-    // anche vuote, nel loro ordine e (lo Stato) nei tre gruppi; poi i valori
-    // fuori dalle opzioni. Per ogni altro tipo, i valori come compaiono.
+    // Le corsie: le opzioni di una Selezione o di uno Stato (T9), «Sì», «No»,
+    // «Vuoto» di una casella, o i valori come compaiono (`kanban-lanes.ts`).
     const property = columnProperty(key);
-    const choice = property === null ? null : choiceLanes(propertyTypes, property, [...groups.keys()]);
-    const lanes: { name: string; members: BaseRow[]; option: PropertyOption | null }[] = choice
-      ? choice.lanes.map((lane) => ({ name: lane.name, members: groups.get(lane.name) ?? [], option: lane.option }))
-      : [...groups].map(([name, members]) => ({ name, members, option: null }));
+    const { choice, checkbox, groups, lanes } = boardLanes({ types: propertyTypes, key, property, page, rows, remembered: localLanes.get(view) ?? [] });
     const board = document.createElement("div");
     board.className = "base-kanban";
     const writable = !readOnly && !readOnlyColumn(key);
     /// Sposta una scheda in una corsia: la nota prende il valore, e un avviso lo dice.
     const move = (row: BaseRow, name: string) => {
-      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, JSON.stringify(name)), row.doc, columnProperty(key) ?? key, name);
+      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, laneWrite(name, checkbox)), row.doc, property ?? key, laneLabel(name, checkbox));
     };
     const remember = (name: string) => {
       let lanes = localLanes.get(view);
@@ -1758,7 +1747,7 @@ export function mountBaseSurface(
       lanes.add(name);
       saveLanes(view);
     };
-    lanes.forEach(({ name, members, option }, index) => {
+    lanes.forEach(({ name, label, members, option, fixed }, index) => {
       const lane = document.createElement("section");
       lane.className = "base-kanban-column";
       lane.dataset.group = name;
@@ -1780,12 +1769,12 @@ export function mountBaseSurface(
       } else {
         // Fuori dalle opzioni il valore resta testo, come nella nota.
         if (choice) lane.dataset.outside = "";
-        heading.textContent = `${name || "∅"} (${members.length})`;
+        heading.textContent = `${label} (${members.length})`;
       }
       lane.append(heading);
       // Un'opzione si rinomina nel registro, non qui: rinominare la corsia
       // riscriverebbe le note con un valore fuori dalle opzioni.
-      if (writable && name && !option) {
+      if (writable && name && !option && !fixed) {
         lane.append(button(t("base.lane.rename"), () => {
           const input = document.createElement("input");
           input.value = name;
@@ -1825,13 +1814,15 @@ export function mountBaseSurface(
           input.addEventListener("blur", () => { if (input.isConnected) commit(); });
         }));
       }
-      if (writable) lane.append(button(t("base.card.add"), () => void createNote(name)));
+      if (writable) lane.append(button(t("base.card.add"), () => void createNote(laneDefault(name, checkbox))));
       for (const row of members) {
         const card = document.createElement("article");
         card.className = "base-kanban-card";
         card.dataset.doc = row.doc;
         card.draggable = writable;
-        const opener = button(row.doc, () => open(row.doc));
+        // Il titolo della nota, come nella Tabella (UX-6400): il percorso nel suggerimento.
+        const opener = button(noteTitle(row.doc), () => open(row.doc));
+        opener.title = row.doc;
         card.append(opener);
         if (writable) {
           card.addEventListener("dragstart", (event) => event.dataTransfer?.setData(BASE_DOC_MIME, row.doc));
@@ -1856,7 +1847,8 @@ export function mountBaseSurface(
       }
       board.append(lane);
     });
-    if (writable) {
+    // Una casella ha solo sì e no: nessuna corsia nuova.
+    if (writable && !checkbox) {
       const add = document.createElement("input");
       add.placeholder = t("base.lane.add_placeholder");
       add.setAttribute("aria-label", t("base.lane.add"));
@@ -2306,7 +2298,7 @@ export function mountBaseSurface(
       status.textContent = notice ?? t("search.count_limited", { shown: matches.length, total: rows.length });
     } catch (failure) { presentError(failure); }
   };
-  async function createNote(lane?: string): Promise<void> {
+  async function createNote(lane?: unknown): Promise<void> {
     if (readOnly || creating) return;
     creating = true;
     pushModel();
