@@ -735,6 +735,44 @@ fn read_image(output: &Path) -> Result<PreviewImage, Failure> {
     image.ok_or(Failure::BadImage)
 }
 
+/// Avvia, una volta sola per processo e su un thread suo, la pulizia delle
+/// cartelle private lasciate da un Fub uscito di colpo
+/// ([`sweep_left_behind`]).
+///
+/// Non sta sul percorso dell'apertura: la pulizia legge tutta la cartella
+/// temporanea, che su una macchina usata a lungo ha centinaia di migliaia di
+/// voci, e prima la leggeva a ogni montaggio del bundle, dentro l'apertura
+/// del vault. Una volta per processo basta: le cartelle che toglie le lascia
+/// soltanto un Fub già uscito, e un job vivo ne usa una più giovane di
+/// [`LEFT_AFTER`], che la pulizia non tocca comunque.
+pub(crate) fn sweep_left_behind_in_background() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let _ = schedule_sweep(&ONCE, std::env::temp_dir());
+}
+
+/// La regola di [`sweep_left_behind_in_background`] con la porta e la
+/// cartella date: la prima chiamata su `gate` avvia il thread e ne rende la
+/// maniglia, le altre non fanno niente. Se il thread non parte la pulizia
+/// salta, con un avviso: tornerà al prossimo avvio.
+fn schedule_sweep(
+    gate: &std::sync::Once,
+    temp: std::path::PathBuf,
+) -> Option<std::thread::JoinHandle<usize>> {
+    let mut handle = None;
+    gate.call_once(|| {
+        let started = std::thread::Builder::new()
+            .name("fub-craft-pulizia".into())
+            .spawn(move || sweep_left_behind(&temp, std::time::SystemTime::now()));
+        match started {
+            Ok(started) => handle = Some(started),
+            Err(error) => {
+                tracing::warn!(%error, "fub.craft: la pulizia delle cartelle lasciate non parte");
+            }
+        }
+    });
+    handle
+}
+
 /// Toglie da `temp` le cartelle private che un Fub uscito di colpo ha
 /// lasciato, e dice quante. Soltanto le cartelle vere (mai un link) col
 /// prefisso [`PRIVATE_PREFIX`], di questo utente, coi permessi 0700 e ferme da
@@ -1144,6 +1182,38 @@ mod tests {
         assert!(link.symlink_metadata().is_ok(), "il link resta");
         // Una cartella temporanea che non c'è non è un errore.
         assert_eq!(sweep_left_behind(&temp.path().join("manca"), now), 0);
+    }
+
+    /// La pulizia non sta sull'apertura: parte su un thread suo, una volta
+    /// sola per processo, e il montaggio di un altro vault non la ripete.
+    #[cfg(unix)]
+    #[test]
+    fn the_sweep_runs_once_per_process_off_the_caller() {
+        use std::os::unix::fs::PermissionsExt as _;
+        use std::time::SystemTime;
+
+        let temp = tempfile::tempdir().unwrap();
+        let left = temp.path().join("fub-craft-render-lasciata");
+        std::fs::create_dir(&left).unwrap();
+        std::fs::set_permissions(&left, std::fs::Permissions::from_mode(0o700)).unwrap();
+        std::fs::File::open(&left)
+            .unwrap()
+            .set_modified(SystemTime::now() - 2 * LEFT_AFTER)
+            .unwrap();
+
+        let gate = std::sync::Once::new();
+        let first = schedule_sweep(&gate, temp.path().to_path_buf()).expect("la prima parte");
+        assert_ne!(
+            first.thread().id(),
+            std::thread::current().id(),
+            "la pulizia gira su un thread suo"
+        );
+        assert_eq!(first.join().unwrap(), 1);
+        assert!(!left.exists());
+        assert!(
+            schedule_sweep(&gate, temp.path().to_path_buf()).is_none(),
+            "una volta sola per processo"
+        );
     }
 
     #[test]

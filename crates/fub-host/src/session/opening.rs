@@ -492,9 +492,11 @@ impl Host {
             ws.watch_flag()
         };
         let watcher_workspace = opening.workspace().clone();
+        let watcher_phase = tracing::info_span!(target: "fub.apertura", "watcher").entered();
         opening
             .watcher()
             .start(self.watcher.as_ref(), &root, watcher_workspace, watching)?;
+        drop(watcher_phase);
         let prepared_scan = {
             let ws = opening.workspace().write()?;
             ws.prepare_scan_vault().map_err(PluginError::from)?

@@ -183,7 +183,7 @@ parte (`IndexQuery::VaultStatus`). Chi non può proseguire con una risposta
 parziale aspetta la fine dell'apertura con `Host::wait_indexed`, o con
 `Host::wait_indexed_for` per un'attesa che si può interrompere. `fub-cli` lo fa
 a ogni apertura, perché un comando secco apre il vault, domanda ed esce.
-Due `fsync` stanno fuori dall'apertura: i recenti ([`vaults.json`](../reference/on-disk-layout.md#configurazione-della-macchina)) si scrivono dopo, e un `journal.jsonl` assente non si pota (non crea `.fub/`).
+Due `fsync` stanno fuori dall'apertura: i recenti ([`vaults.json`](../reference/on-disk-layout.md#configurazione-della-macchina)) si scrivono dopo, e un `journal.jsonl` assente non si pota (non crea `.fub/`). Fuori sta anche la pulizia delle cartelle lasciate dalle anteprime di `fub.craft`, che legge tutta la cartella temporanea (centinaia di migliaia di voci su una macchina usata a lungo): un thread suo, una volta per processo. Le fasi hanno span `tracing` di target `fub.apertura` (`mount`, `workspace_on`, `bundle`, `ricerca_apertura`, `watcher`, `scan_vault`, …), misurate da `cargo run -p fub-host --example open_30k` (`FUB_APERTURA_N` note).
 
 ## Custodia e lock
 
