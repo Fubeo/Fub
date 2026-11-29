@@ -1,4 +1,5 @@
 import { mountMarkdownSurface, type EditorSlashHost, type PageIcons, type SystemTarget } from "../text/profiles/markdown/surface";
+import type { PageRenameAnswer } from "../text/profiles/markdown/page/header";
 import type { TransclusionDeps } from "../text/profiles/markdown/transclusion";
 import type { LiveCardKit, LiveCardsPort } from "../text/profiles/markdown/live-cards";
 import type { CellValuePort, CellValueReader } from "../text/profiles/markdown/cell-value";
@@ -135,9 +136,10 @@ export interface SurfaceBootstrapOptions extends SurfaceCallbacks {
   /// Apre le impostazioni sul gruppo della riga `key` (la scheda di un file
   /// Craft, per il consenso e il peso massimo).
   readonly onOpenSettings?: (key: string) => void;
-  /// Rinomina una pagina dal titolo della testata dei Blocchi: `null` se è
-  /// andata, altrimenti la frase che dice perché no.
-  readonly onRenamePage?: (doc: string, name: string) => Promise<string | null>;
+  /// Rinomina una pagina dal titolo della testata dei Blocchi: `null` (o
+  /// quanti link ha aggiornato) se è andata, altrimenti la frase che dice
+  /// perché no.
+  readonly onRenamePage?: (doc: string, name: string) => Promise<PageRenameAnswer>;
   /// «Nuova sottopagina» dalla testata dei Blocchi.
   readonly onNewSubpage?: (doc: string, name: string) => Promise<string | null>;
   /// «Sposta in…» dal menu del blocco e sulle note del cassetto (T32).

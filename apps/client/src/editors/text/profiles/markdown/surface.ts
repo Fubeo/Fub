@@ -30,7 +30,7 @@ import type { TableSheetPort } from "./table-sheet";
 import type { BoardPort } from "./blocks/to-board";
 import type { SyncBlockPort } from "./blocks/sync-to";
 import { blocksPreferred, EDITOR_BLOCKS_KEY, rememberBlocks } from "../../../../state/editor-blocks";
-import { mountReadingHeader, type PageOptions } from "./page/header";
+import { mountReadingHeader, type PageOptions, type PageRenameAnswer } from "./page/header";
 import type { RelationPort } from "./page/properties/values";
 import { propertiesDisplay } from "../../properties-display";
 import { liveStrings } from "./strings";
@@ -211,10 +211,10 @@ export interface MarkdownSurfaceOptions {
   onImportRemoteImage?(url: string, from: string): Promise<string | null>;
   /// Click su un `#tag` nella resa.
   onSearchTag(tag: string): void;
-  /// Rinomina la pagina dal titolo della testata dei Blocchi: `null` se è
-  /// andata, altrimenti la frase che dice perché no. Senza, il titolo resta
-  /// fermo.
-  onRenamePage?(doc: string, name: string): Promise<string | null>;
+  /// Rinomina la pagina dal titolo della testata dei Blocchi: `null` (o
+  /// quanti link ha aggiornato) se è andata, altrimenti la frase che dice
+  /// perché no. Senza, il titolo resta fermo.
+  onRenamePage?(doc: string, name: string): Promise<PageRenameAnswer>;
   /// «Nuova sottopagina» dalla testata dei Blocchi: `null` se è andata,
   /// altrimenti la frase che dice perché no.
   onNewSubpage?(doc: string, name: string): Promise<string | null>;
@@ -940,7 +940,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         const problem = await opts.onRenamePage!(from, name);
         // La superficie che mostra la pagina adesso, in questo riquadro: se
         // la rinomina ha rifatto la superficie è un'altra, nello stesso posto.
-        if (problem === null) retitleIn(parent.closest("[data-pane]") ?? parent, { from, to }, pageName(from), pageName(to));
+        if (typeof problem !== "string") retitleIn(parent.closest("[data-pane]") ?? parent, { from, to }, pageName(from), pageName(to));
         return problem;
       }
       : undefined,

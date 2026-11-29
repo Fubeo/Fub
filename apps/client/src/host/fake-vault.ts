@@ -120,6 +120,17 @@ export function moveFolder(org: Organization, from: string, to: string): void {
 /// l'alias intatti. È la parte di `link_retarget_edits` che il banco usa; i
 /// link Markdown `[testo](path)` il finto non li riscrive.
 export function renameRewrites(texts: ReadonlyMap<string, string>, from: string, to: string): Map<string, string> {
+  return renameRewritesCounted(texts, from, to).texts;
+}
+
+/// Come [`renameRewrites`], e dice quanti wikilink ha riscritto: il conto che
+/// il kernel porta nell'effetto `fub.note.renamed`.
+export function renameRewritesCounted(
+  texts: ReadonlyMap<string, string>,
+  from: string,
+  to: string,
+): { texts: Map<string, string>; links: number } {
+  let links = 0;
   const dot = from.lastIndexOf(".");
   const ext = dot > from.lastIndexOf("/") ? from.slice(dot) : "";
   const stem = (id: string): string => (ext && id.endsWith(ext) ? id.slice(0, -ext.length) : id);
@@ -131,9 +142,10 @@ export function renameRewrites(texts: ReadonlyMap<string, string>, from: string,
       const withExt = ext !== "" && name.toLowerCase().endsWith(ext.toLowerCase());
       const byPath = name.includes("/");
       const target = byPath ? stem(to) : stem(to).slice(stem(to).lastIndexOf("/") + 1);
+      links += 1;
       return `${open}${target}${withExt ? ext : ""}${rest}]]`;
     });
     if (next !== text) rewritten.set(id, next);
   }
-  return rewritten;
+  return { texts: rewritten, links };
 }

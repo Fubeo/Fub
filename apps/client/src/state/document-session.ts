@@ -198,10 +198,11 @@ export type ConflictResolutionResult =
 /// ferma lo scarto.
 export type KeepDiscarded = (text: string) => Promise<void>;
 
+/// `links`: i link aggiornati da `renameKeepingBuffer`, se l'host li ha contati.
 export type RenameResult =
-  | { kind: "renamed"; from: string; to: string }
-  | { kind: "already-renamed"; from: string; to: string }
-  | { kind: "missing"; from: string; to: string }
+  | { kind: "renamed"; from: string; to: string; links?: number }
+  | { kind: "already-renamed"; from: string; to: string; links?: number }
+  | { kind: "missing"; from: string; to: string; links?: number }
   | { kind: "collision"; from: string; to: string };
 
 export type DeletionResult =
@@ -2034,18 +2035,16 @@ export class DocumentSessionCollection implements DraftBufferStore {
     this.#renaming.add(from);
     this.#renaming.add(to);
     session?.suspend();
-    try {
-      await renameNote(from, to);
-    } catch (error) {
+    const links = await renameNote(from, to).catch((error: unknown) => {
       session?.resume();
       this.#renaming.delete(from);
       this.#renaming.delete(to);
       throw error;
-    }
+    });
     const outcome = this.rename(from, to);
     this.#renaming.delete(from);
     this.#renaming.delete(to);
-    return outcome;
+    return outcome.kind === "collision" || links === null ? outcome : { ...outcome, links };
   }
 
   rename(from: string, to: string): RenameResult {

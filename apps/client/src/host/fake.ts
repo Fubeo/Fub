@@ -132,7 +132,7 @@ import {
   copyOrganization,
   moveFolder,
   moveNote,
-  renameRewrites,
+  renameRewritesCounted,
   resolveAgainst,
   resumableLeave,
   wikiPageDoc,
@@ -1302,7 +1302,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
         // Come il kernel, la rinomina si porta dietro i wikilink che la
         // nominavano (anche quelli della nota stessa): le note toccate
         // cambiano revisione e lo dicono con `document_changed`.
-        const rewritten = renameRewrites(new Map([...docs].map(([id, entry]) => [id, entry.text])), from, to);
+        const { texts: rewritten, links } = renameRewritesCounted(new Map([...docs].map(([id, entry]) => [id, entry.text])), from, to);
         docs.delete(from);
         docs.set(to, before);
         moveNote(organization, from, to);
@@ -1314,7 +1314,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           write(id, text);
           emit({ type: "document_changed", id });
         }
-        return { notify: null, effect: { kind: "done" as const }, undo: null, partial: null };
+        return { notify: null, effect: { kind: "custom" as const, ns: "fub.note.renamed", payload: { from, to, links } }, undo: null, partial: null };
       }
       case "trash.os": {
         // Il finto non ha un cestino di sistema: ripiega, come l'host vero su
