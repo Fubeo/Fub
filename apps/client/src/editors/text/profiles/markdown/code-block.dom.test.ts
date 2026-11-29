@@ -150,6 +150,7 @@ describe("in Live con `mai`", () => {
     wrap().click();
     expect(wrap().getAttribute("aria-pressed")).toBe("false");
     expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(2);
+    for (const line of document.querySelectorAll(".cm-fub-code-nowrap")) expect(line.getAttribute("tabindex")).toBe("-1");
     expect(view.state.doc.toString()).toBe(SOURCE);
     wrap().click();
     expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
@@ -169,22 +170,24 @@ describe("il diagramma che si scrive (C5)", () => {
     expect(document.querySelector(".cm-fub-diagram-live")).toBeNull();
   });
 
-  it("il sorgente scorre di lato; «A capo» lo manda a capo senza scrivere nel file", () => {
+  it("il sorgente va a capo come il codice; «A capo» lo fa scorrere, fuori dal giro del Tab", () => {
+    // `.dg-src` del prototipo scorre di lato, ma in CodeMirror scorrerebbe
+    // ogni riga da sola, una zona senza fuoco per ciascuna (axe).
     const doc = "Prima\n\n```mermaid\ngraph TD\nA-->B\n```\n\nDopo";
     const view = mount(doc, doc.indexOf("A-->"));
     const wrap = () => document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!;
-    const wrapping = () => document.querySelectorAll(".cm-line.cm-fub-diagram-src.cm-fub-code-wrapping").length;
+    const scrolling = () => [...document.querySelectorAll(".cm-line.cm-fub-diagram-src.cm-fub-code-nowrap")];
     expect(document.querySelectorAll(".cm-line.cm-fub-diagram-src").length).toBeGreaterThan(0);
-    expect(wrap().getAttribute("aria-pressed")).toBe("false");
-    expect(wrapping()).toBe(0);
-    wrap().click();
     expect(wrap().getAttribute("aria-pressed")).toBe("true");
-    expect(wrapping()).toBe(2);
-    expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
+    expect(scrolling()).toHaveLength(0);
+    wrap().click();
+    expect(wrap().getAttribute("aria-pressed")).toBe("false");
+    expect(scrolling()).toHaveLength(2);
+    for (const line of scrolling()) expect(line.getAttribute("tabindex")).toBe("-1");
     expect(view.state.doc.toString()).toBe(doc);
     wrap().click();
-    expect(wrap().getAttribute("aria-pressed")).toBe("false");
-    expect(wrapping()).toBe(0);
+    expect(wrap().getAttribute("aria-pressed")).toBe("true");
+    expect(scrolling()).toHaveLength(0);
   });
 
   it("scrivere nel sorgente e premere «Fatto» non perde testo, e il disegno si rifà", async () => {

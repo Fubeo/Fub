@@ -595,7 +595,20 @@ export const S_SCRITTURA = [
       // Il grafico ha il suo disegno e la scheda persa il suo avviso. Se uno
       // dei due non arriva, l'errore dice quale e com'erano le schede (#505).
       await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-sheet-chart img', "il disegno del grafico «Vendite»");
+      // La scheda persa sta sotto il grafico, che coi margini del prototipo è
+      // alto quanto mezza finestra: CodeMirror non la disegna finché resta
+      // fuori dalla prima schermata. Si scende fin sotto il grafico, la si
+      // aspetta, e si torna in cima.
+      await page.evaluate(() => {
+        const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+        const chart = document.querySelector('.pane.focus .pane-editor .live-card[data-card-kind="sheet"]');
+        if (scroller && chart) scroller.scrollTop += chart.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+      });
       await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-lost', "l'avviso della scheda persa");
+      await page.evaluate(() => {
+        const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+        if (scroller) scroller.scrollTop = 0;
+      });
       if (scroll === "table") {
         // La torta si disegna quando entra in vista.
         await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .tb-frame")?.scrollIntoView({ block: "start" }));
