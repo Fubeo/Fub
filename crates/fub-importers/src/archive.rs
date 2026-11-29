@@ -551,8 +551,19 @@ impl ArchiveImport {
             for text in database.warnings {
                 report.log.push(TransferNote::warning(text).about(label));
             }
-            for note in database.notes {
+            let rows = database.notes.len();
+            for (written, note) in database.notes.into_iter().enumerate() {
                 if report.documents.len() >= MAX_DOCS_PER_IMPORT {
+                    // Il CSV è già entrato intero: le righe che restano fuori
+                    // si dicono, non spariscono in silenzio.
+                    report.log.push(
+                        TransferNote::warning(format!(
+                            "stopped after {MAX_DOCS_PER_IMPORT} notes; {} rows of this \
+                             database stay only in its CSV",
+                            rows - written
+                        ))
+                        .about(label),
+                    );
                     break;
                 }
                 self.write_raw(
