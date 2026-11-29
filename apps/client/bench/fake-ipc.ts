@@ -70,6 +70,7 @@ import {
 } from "./craft-fixture";
 import { rawSceneCraft, rawScenePreview, rawSceneResources } from "./raw-fixture";
 import { BASE_DOC, baseFixture } from "./base-fixture";
+import { CALENDAR_SCENE, calendarTree } from "./calendar-fixture";
 import { CRAFT_BUNDLE_NS, CRAFT_PREVIEW_COMMAND, type CraftPreview } from "../src/host/craft";
 import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
@@ -1041,6 +1042,7 @@ function treeOf(view: string): UiNode | undefined {
     if (tree.node !== "stack") return inShellLanguage(tree);
     return { ...tree, children: tree.children.map((child) => (child.node === "tree" ? child : inShellLanguage(child))) };
   }
+  if (view === "calendar" && CALENDAR_SCENE) return calendarTree();
   const tree = TREES[view];
   return tree && inShellLanguage(tree);
 }
