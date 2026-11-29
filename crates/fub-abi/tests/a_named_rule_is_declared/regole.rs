@@ -852,6 +852,42 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::canonico",
+            (
+                Family::ContextualCase,
+                "trova il nome canonico di una funzione scritta in italiano (`media` → `AVERAGE`): \
+                 la tabella ha nomi accentati come `SOMMA.PIÙ.SE`, quindi serve il maiuscolo \
+                 Unicode intero; non è il nome di un documento e non passa da `resolution_key`.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::formula_canonica",
+            (
+                Family::ContextualCase,
+                "decide se una parola della formula è un nome proprio (`LET`, `LAMBDA`) prima di \
+                 tradurla: confronta i nomi come `canonico`, col maiuscolo Unicode, perché un nome \
+                 di `LET` può avere lettere accentate e Excel lo legge senza maiuscole.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::formula_del_file",
+            (
+                Family::ContextualCase,
+                "riconosce un nome definito della cartella per non tradurlo come funzione: Excel \
+                 confronta i nomi definiti senza maiuscole e li ammette accentati, come i nomi \
+                 propri di `formula_canonica`.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::ha_legami",
+            (
+                Family::AsciiCase,
+                "riconosce le funzioni `LET` e `LAMBDA` (anche col prefisso `_xlfn.`) fra i token \
+                 della formula: sono nomi ASCII di Excel che il lexer passa come scritti, quindi \
+                 il confronto ASCII dà la stessa risposta del contestuale.",
+            ),
+        ),
+        (
             "crates/fub-format-xlsx/src/objects.rs::media",
             (
                 Family::AsciiCase,
