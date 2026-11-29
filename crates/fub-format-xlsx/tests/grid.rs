@@ -1164,3 +1164,59 @@ fn una_formula_si_rifiuta_ancora_quando_la_riscrittura_perde_qualcosa() {
         bytes
     );
 }
+
+const ESPERIMENTI: &str = r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Prova</t></is></c></row><row r="2"><c r="D2"><v>0.223</v></c></row><row r="3"><c r="D3"><v>0.366</v></c></row></sheetData>"#;
+
+/// IMP-423: una formula scritta con i nomi italiani delle funzioni (e con il
+/// punto e virgola fra gli argomenti) si calcola, e il file la salva con i
+/// nomi canonici, che Excel e LibreOffice leggono, insieme al suo valore. Un
+/// nome che non esiste resta `#NAME?`, e il file tiene la formula scritta.
+#[test]
+fn le_formule_coi_nomi_italiani_si_calcolano_e_si_salvano_canoniche() {
+    let bytes = one_sheet(ESPERIMENTI);
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let commit = apply(
+        &mut provider,
+        &session,
+        &session.revision,
+        vec![
+            patch("E2", "=MEDIA(D2:D3)"),
+            patch("E3", "=AVERAGE(D2:D3)"),
+            patch("E4", "=se(somma(D2:D3)>0.5;\"sopra\";\"sotto\")"),
+            patch("E5", "=MEDIAA(D2:D3)"),
+        ],
+    )
+    .unwrap();
+    let cells = sheet_window(&mut provider, &session, &commit.revision, "s1");
+    let average = (0.223 + 0.366) / 2.0;
+    for a1 in ["E2", "E3"] {
+        let cell = find_in(&cells, "s1", a1);
+        assert!((number_of(&cell.value) - average).abs() < 1e-12, "{a1}");
+        assert_eq!(cell.input, "=AVERAGE(D2:D3)", "{a1}");
+    }
+    assert_eq!(
+        find_in(&cells, "s1", "E4").value,
+        GridValue::Text("sopra".into())
+    );
+    assert_eq!(
+        find_in(&cells, "s1", "E5").value,
+        GridValue::Error("#NAME?".into())
+    );
+
+    let saved = provider
+        .bytes_to_write(&session.instance, commit.revision.clone())
+        .unwrap();
+    assert_eq!(
+        stored(&saved, 0, "E2"),
+        (Value::Number(average), Some("AVERAGE(D2:D3)".into()))
+    );
+    assert_eq!(
+        stored(&saved, 0, "E4"),
+        (
+            Value::text("sopra"),
+            Some("IF(SUM(D2:D3)>0.5,\"sopra\",\"sotto\")".into())
+        )
+    );
+    assert_eq!(stored(&saved, 0, "E5").1.as_deref(), Some("MEDIAA(D2:D3)"));
+    assert_eq!(stored(&saved, 0, "D2").0, Value::Number(0.223));
+}

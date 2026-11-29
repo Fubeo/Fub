@@ -55,6 +55,7 @@ mod inventory;
 pub mod locks;
 mod model;
 pub mod motore;
+pub mod nomi_italiani;
 mod objects;
 mod package;
 pub mod parts;
