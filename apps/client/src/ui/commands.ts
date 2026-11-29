@@ -268,11 +268,12 @@ export function canCreateDrawing(): boolean {
 // c'è soltanto se si può fare, come «Nuovo disegno…»: la nota e la cartella
 // sempre (il testo e l'albero sono del nucleo); un documento, un foglio, un
 // disegno e una lavagna se il kernel dichiara il loro comando e il loro editor
-// è acceso (K2); «da un modello» se c'è il lanciatore dei modelli e il kernel
+// è acceso (K2); una Base se il kernel dichiara `base.create` (UX-046: è la
+// stessa Base che nasce dal «/» in una nota); «da un modello» se c'è il lanciatore dei modelli e il kernel
 // sa fare una nota da un modello. Chi apre un menu rilegge l'elenco.
 
 /// Che cosa si crea dai menu «Nuovo».
-export type NewKind = "note" | "document" | "sheet" | "drawing" | "canvas" | "template" | "folder";
+export type NewKind = "note" | "document" | "sheet" | "drawing" | "canvas" | "base" | "template" | "folder";
 
 /// Il comando del kernel che fa una nota da un modello: senza, il lanciatore
 /// dei modelli non ha niente da fare.
@@ -302,6 +303,8 @@ const NEW_KINDS: readonly NewKindSpec[] = [
   { kind: "sheet", label: "new.kind.sheet", command: "sheet.create", ui: UI_GRID },
   { kind: "drawing", label: "new.kind.drawing", command: NEW_DRAWING, ui: UI_SPATIAL },
   { kind: "canvas", label: "new.kind.canvas", command: "canvas.create", ui: UI_CANVAS },
+  // La Base si apre col visore delle Base, che è del nucleo: basta il comando.
+  { kind: "base", label: "new.kind.base", command: "base.create" },
   { kind: "template", label: "new.kind.template", separator: true },
   { kind: "folder", label: "new.kind.folder" },
 ];

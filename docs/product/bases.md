@@ -183,11 +183,12 @@ Il modello ha dei limiti fissi. Oltre, il file non si legge come Base.
 
 ## Come si scrive il file
 
-I comandi cambiano una chiave di una vista, aggiungono una vista o ne tolgono
-una. Sono comandi del registro dei comandi di Fub, come gli altri.
+I comandi creano una Base, cambiano una chiave di una vista, aggiungono una
+vista o ne tolgono una. Sono comandi del registro, come gli altri.
 
 | Comando | Che cosa fa | Parametri |
 |---|---|---|
+| `base.create` | «Nuova Base»: fa nascere un `.base` con una vista Tabella sulle note della sua cartella (nella radice, su tutto il vault) e lo apre; senza `folder` nasce nella cartella delle note nuove, senza `name` col primo nome libero fra «Base», «Base 1», …; un nome preso è un conflitto, mai una sovrascrittura; si annulla col cestino. Sta nella palette e nei menu «Nuovo» (l'albero, il menu File, una cartella, dove nasce lì), e scrive lo stesso testo del «/» in una nota | `name`, `folder`, `view` |
 | `base.view.set` | scrive una chiave di una vista; senza `value`, o con `null`, la toglie | `doc`, `view`, `key`, `value` (JSON), `base` |
 | `base.view.add` | aggiunge in fondo la vista con nome e tipo; `type` è `table` se manca; `calendar` e `timeline` nascono nella forma di ripiego | `doc`, `name`, `type`, `base` |
 | `base.view.remove` | toglie una vista con tutte le sue chiavi | `doc`, `view`, `base` |
