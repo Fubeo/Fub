@@ -499,6 +499,14 @@
   font-weight: inherit;
 }
 
+/* **La cartella scelta**: l'ultima cliccata, dove nasce il prossimo file
+   nuovo (`explorer-chosen.ts`). Lo stesso segno a sinistra della scelta
+   multipla, senza il foglietto sollevato della nota aperta: si sceglie un
+   posto, non si apre un foglio. */
+[role="treeitem"][data-chosen] > .tree-row {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 /* Il nome rifiutato, accanto al campo di rinomina: la frase sotto la riga,
    col segno della matita rossa, finché non si corregge. */
 .tree-rename-problem {

@@ -51,6 +51,7 @@ import { components } from "../state/components";
 import { UI_CANVAS, UI_GRID, UI_RICH, UI_SPATIAL } from "../editors/core/component-surfaces";
 import { errorText } from "../host/errors";
 import { state } from "../state/store";
+import { chosenFolder, newEntryPlace } from "../state/new-place";
 import type { Lifetime } from "./lifetime";
 import { notify } from "./notify";
 import { SHELL_KEYS, type ShellCommandId } from "./shell-keys.generated";
@@ -336,10 +337,9 @@ export function newKinds(): NewKind[] {
 
 /// Chi fa nascere una nota e una cartella: l'esploratore, che ha il campo del
 /// nome della cartella e apre la cartella dove la nota nasce. `folder` è la
-/// cartella scelta ("" è la radice del vault); `undefined` vuol dire «dove la
-/// fa nascere Ctrl+N» per la nota (di serie accanto alla nota aperta:
-/// `files.new-note-folder` vale `./`) e la radice di ciò che si vede per la
-/// cartella.
+/// cartella scelta ("" è la radice del vault); `undefined` vuol dire «dove
+/// nasce un file nuovo» (`state/new-place.ts`: la cartella scelta
+/// nell'albero, poi per la nota quella della nota aperta, poi lo spazio).
 export interface NewKindHost {
   note(folder: string | undefined): void;
   folder(folder: string | undefined): void;
@@ -407,11 +407,12 @@ function startNew(each: NewKindSpec, folder: string | undefined): NewOutcome {
     return "started";
   }
   if (each.kind === "template") {
-    // Da una cartella, la nota nasce lì: il modulo di `note.from_template`
-    // con la cartella già scritta. Altrimenti il comando «Nuova nota da un
-    // modello» della cornice, come dalla palette.
-    if (folder !== undefined && folder !== "") {
-      return launchCommand(NOTE_FROM_TEMPLATE, { folder }) ? "started" : "unreachable";
+    // Da una cartella (detta, o scelta nell'albero), la nota nasce lì: il
+    // modulo di `note.from_template` con la cartella già scritta. Altrimenti
+    // il comando «Nuova nota da un modello» della cornice, come dalla palette.
+    const there = folder ?? chosenFolder() ?? "";
+    if (there !== "") {
+      return launchCommand(NOTE_FROM_TEMPLATE, { folder: there }) ? "started" : "unreachable";
     }
     const launch = templatesLauncher();
     if (launch === null) return "unreachable";
@@ -420,7 +421,7 @@ function startNew(each: NewKindSpec, folder: string | undefined): NewOutcome {
       .catch((error: unknown) => notify(t("new.kind.failed", { kind: t(each.label), reason: errorText(error) }), "guasto"));
     return "started";
   }
-  const place = folder ?? state.activeSpace ?? "";
+  const place = folder ?? newEntryPlace();
   return launchCommand(each.command!, place === "" ? {} : { folder: place }) ? "started" : "unreachable";
 }
 

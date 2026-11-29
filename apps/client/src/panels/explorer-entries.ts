@@ -20,7 +20,8 @@ import { writeClipboardText } from "../platform/clipboard";
 import { searchFor } from "../state/search-port";
 import { openDocument } from "../state/document-controller";
 import { newNoteInActiveSpace } from "../state/new-note";
-import { addBookmark, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
+import { newEntryPlace } from "../state/new-place";
+import { addBookmark, bookmarkTitle, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
 import {
   flushPendingSave,
   renameKeepingBuffer,
@@ -55,6 +56,15 @@ export let copied: { vault: string | undefined; id: string }[] = [];
 export function pickedOr(id: string): string[] {
   const picked = selection?.paths() ?? [];
   return picked.includes(id) ? picked : [id];
+}
+
+/// Il modulo di «Nuova cartella» della palette (`folder.create`): il campo
+/// dell'albero, nella cartella dove nasce un file nuovo
+/// (`state/new-place.ts`). Un `path` già scritto dice cartella e nome.
+export function folderForm(prefill: Readonly<Record<string, string>>): void {
+  const path = (prefill.path ?? "").split("/").filter((part) => part.trim() !== "").join("/");
+  if (path === "") startNewFolder(newEntryPlace());
+  else startNewFolder(parentPath(path), path.slice(path.lastIndexOf("/") + 1));
 }
 
 export function parentPath(path: string): string {
@@ -100,7 +110,7 @@ export async function duplicateEntry(id: string): Promise<void> {
 /// l'aggiunta non parte da una memoria vuota.
 export async function bookmarkEntry(target: BookmarkTarget, path: string): Promise<void> {
   await loadBookmarks();
-  const title = path.split("/").filter(Boolean).pop() ?? path;
+  const title = bookmarkTitle(path);
   if (addBookmark(title, target)) notify(t("bookmarks.saved"), "info");
   else notify(t("bookmarks.save_failed"), "guasto");
 }
@@ -142,7 +152,12 @@ export async function newNote(folder: string | null = state.activeSpace): Promis
 /// recinto, nomi riservati e collisioni hanno un giudice solo, e il rifiuto
 /// arriva come errore tipizzato da mostrare. Il campo resta finché il comando
 /// non risponde, così un secondo Invio non parte due volte.
-export function startNewFolder(parent: string): void {
+///
+/// È anche il modulo di `folder.create` per la palette (`folderForm`): un
+/// nome in un campo è un passo solo, senza l'anteprima di un comando che
+/// tocca il vault, perché una cartella vuota nuova non cambia niente che ci
+/// sia già.
+export function startNewFolder(parent: string, name = ""): void {
   // Il campo vive nell'albero: con il pannello chiuso, o su Cerca, finirebbe
   // in una lista nascosta e resterebbe appeso (il menu File lo apre da ovunque).
   revealSidePanel("sidebar");
@@ -151,6 +166,7 @@ export function startNewFolder(parent: string): void {
   field.className = "new-folder";
   field.setAttribute("aria-label", t("explorer.new_folder"));
   field.placeholder = t("explorer.new_folder");
+  field.value = name;
   const holder = parent ? entry(parent)?.querySelector(":scope > .tree-row") : null;
   if (holder) {
     holder.after(field);

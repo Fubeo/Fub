@@ -1269,7 +1269,11 @@ export function createFakeHost(options: Options = {}): FakeHost {
       }
       case "note.create": {
         const name = typeof args?.name === "string" && args.name ? args.name : "Senza titolo";
-        const doc = `${name}.md`;
+        // Come il kernel: nella cartella chiesta, con un numero se il nome c'è già.
+        const folder = typeof args?.folder === "string" ? args.folder.replace(/^\/+|\/+$/g, "") : "";
+        const base = folder === "" ? name : `${folder}/${name}`;
+        let doc = `${base}.md`;
+        for (let n = 1; docs.has(doc); n += 1) doc = `${base} ${n}.md`;
         write(doc, "");
         emit({ type: "document_changed", id: doc });
         return { notify: null, effect: { kind: "navigate" as const, doc }, undo: null, partial: null };
