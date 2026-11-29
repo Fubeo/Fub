@@ -56,13 +56,15 @@ const NOT_AT_STARTUP: readonly { readonly what: string; readonly chunk?: RegExp;
 
 /// I chunk che la resa delle note (`markdown-render`) e il renderer delle
 /// viste (`ui-views`) possono importare: i runtime e le grammatiche sotto di
-/// loro, i chunk condivisi che Rollup nomina dal primo modulo (`icons`,
-/// `strings`, `menu`) e loro due.
+/// loro, i chunk condivisi che Rollup nomina da un loro modulo (`icons`,
+/// `strings`, `menu`; `pop-enter` è quello del moto, delle figure e dei
+/// suggerimenti, che prende il nome dall'entrata dei pannelli) e loro due.
 const UNDER_THE_RENDER: ReadonlySet<string> = new Set([
   "editor-runtime",
   "markdown-grammar",
   "text-engine",
   "icons",
+  "pop-enter",
   "strings",
   "menu",
   "markdown-render",

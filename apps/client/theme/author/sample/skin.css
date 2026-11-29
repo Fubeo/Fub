@@ -2054,7 +2054,8 @@ kbd,
   text-overflow: ellipsis;
 }
 /* Mai una seconda riga: la nota sta a destra in grigio, e si taglia prima
-   del nome. Su una riga spenta è il perché, e si vede sempre. */
+   del nome. Su una riga spenta è il perché, e si vede sempre. Il menu del
+   tasto destro la mette sotto il nome, come il prototipo (`menus.css`). */
 .kit-row-note {
   flex: 0 1 auto;
   order: 1;
@@ -24678,8 +24679,20 @@ h6.ui-heading {
   border-radius: var(--radius-xs);
   box-shadow: 0 0 0 1px var(--border);
 }
-/* La spiegazione sta nella nota della riga, a destra in grigio. Con una
-   scorciatoia la sente soltanto chi ascolta. */
+/* La spiegazione sta sotto il nome, piccola e in grigio, come `.m-i .lb`
+   del prototipo: nome e spiegazione in una griglia (`menu-text`, la mette
+   `ui/menu-note.ts`), la voce resta una riga con la figura e la freccia
+   centrate. Accanto al nome allargava il menu della maniglia di 120 px. Con
+   una scorciatoia la nota la sente soltanto chi ascolta (`menu-quiet`). */
+.context-menu .menu-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.context-menu .menu-text > .menu-description {
+  max-width: none;
+  margin-left: 0;
+}
 .context-menu .menu-description.menu-quiet {
   position: absolute;
   width: 1px;

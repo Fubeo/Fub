@@ -199,9 +199,11 @@ Le due voci che valgono solo di notte (`schede.pdf.pagina`,
 `esporta.dg-miniatura-scelta`) ora dicono `"stati": ["scuro-1280",
 "scuro-700"]`.
 
-I 12 pezzi con `attende "#421"` sono verdi con `--attese`: il lavoro che
-aspettavano è entrato, e chi tocca la mappa può togliere il loro
-`attende`.
+I 12 pezzi con `attende "#421"` erano verdi con `--attese`: il lavoro che
+aspettavano è entrato, e il 2026-11-29 il loro `attende` è stato tolto
+(con un tredicesimo nato dopo): si leggono a ogni corsa. Il seguito del
+lavoro, giro per giro, sta in [L'editor come la cornice
+nuova](2026-11-29-editor-come-cornice.md).
 
 ## Controllo del 2026-11-28, parte 2
 

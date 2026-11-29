@@ -28,8 +28,12 @@ quando la voce è accesa), il nome e a destra, in grigio e in monospazio, la
 scorciatoia o la freccia del sottomenu. La scorciatoia si scrive coi tasti
 separati da uno spazio e coi nomi della tastiera italiana: «Ctrl K», «Ctrl
 Maiusc V», «Canc»; a chi ascolta arriva com'è (`aria-keyshortcuts`). Fuori dai
-menu (suggerimenti, spazio comandi) resta la forma «Ctrl+K». Una spiegazione non va
-mai a capo: sta a destra in grigio, tagliata se non ci sta. Una voce che offre
+menu (suggerimenti, spazio comandi) resta la forma «Ctrl+K». Una spiegazione
+piccola, come «lo stesso blocco in più note», sta sotto il nome, in grigio e in
+una riga sola, tagliata se non ci sta: la voce resta una riga, con la figura e
+la freccia centrate, come nel prototipo della cornice. Accanto al nome
+allargherebbe il menu. Su una voce con la scorciatoia la spiegazione la sente
+soltanto chi ascolta. Una voce che offre
 due o tre gesti col loro segno, come **Copia come**, li tiene nella riga
 invece che in un sottomenu: tre tastini coi segni di Markdown, HTML e testo
 senza formattazione. Accesa la riga, il nome del formato scelto compare

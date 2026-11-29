@@ -173,6 +173,7 @@ pezzi copre la mappa, quante differenze restano e quanto si vedono.
 | Data | Prototipo | Commit | Pagina |
 |---|---|---|---|
 | 2026-11-21 | `PLAN-ui/editor.html` (`piano/editor-completo`) | `25299965f` | [La conformità dell'editor al prototipo](2026-11-21-conformita-editor.md), con [le differenze area per area](2026-11-21-conformita-editor-aree.md) |
+| 2026-11-29 | `PLAN-ui/editor.html` (`piano/editor-completo`, `9a4cf1e94`) | ramo `integra/editor-cornice-1` | [L'editor come la cornice nuova: il referto per giri](2026-11-29-editor-come-cornice.md) |
 
 ## I gesti dell'editor
 

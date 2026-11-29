@@ -7143,6 +7143,74 @@
         }
       }
     },
+    "menu.voce-con-descrizione": {
+      "chiaro-1280": {
+        "prototipo": ".m-i:has(.lb small)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "43.6875px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".m-i:has(.lb small)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "43.6875px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".m-i:has(.lb small)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "43.6875px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".m-i:has(.lb small)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "43.6875px"
+        },
+        "fub": {}
+      }
+    },
+    "menu.larghezza-blocco": {
+      "chiaro-1280": {
+        "prototipo": ".pop",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "223.531px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pop",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "223.531px"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pop",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "223.531px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pop",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "223.531px"
+        },
+        "fub": {}
+      }
+    },
     "menu.campo": {
       "chiaro-1280": {
         "prototipo": ".m-s",

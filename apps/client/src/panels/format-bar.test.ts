@@ -85,7 +85,7 @@ function surfaceWith(actions: SurfaceEditorActions | undefined): EditorSurface {
 
 const SPECS = [
   spec("text.undo", "Annulla"),
-  spec("markdown.paragraph", "Testo normale"),
+  spec("markdown.paragraph", "Testo"),
   spec("markdown.heading.1", "Titolo 1"),
   spec("markdown.heading.2", "Titolo 2"),
   spec("markdown.bold", "Grassetto"),
@@ -318,7 +318,7 @@ describe("la barra di un riquadro", () => {
     expect(style.getAttribute("aria-haspopup")).toBe("menu");
     style.click();
     const items = [...document.querySelectorAll<HTMLButtonElement>("#context-menu [role=menuitem]")];
-    expect(items.map((item) => item.textContent)).toEqual(["Testo normale", "Titolo 1", "Titolo 2"]);
+    expect(items.map((item) => item.textContent)).toEqual(["Testo", "Titolo 1", "Titolo 2"]);
     expect(style.getAttribute("aria-expanded")).toBe("true");
     items[1]!.click();
     expect(fake.runs).toEqual(["markdown.heading.1"]);
