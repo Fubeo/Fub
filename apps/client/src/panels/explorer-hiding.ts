@@ -44,17 +44,22 @@ export function hiddenInTree(id: string, level: ReadonlySet<string>, shows: Tree
 
 /// Le note di un livello che vanno disegnate con l'estensione: quelle che non
 /// sono note Markdown e il cui nome senza estensione è anche quello di
-/// un'altra voce (`Indice letture.md` e `Indice letture.base`). Una nota
-/// Markdown resta col suo nome solo, come sempre.
-export function namesWithExtension(ids: readonly string[]): ReadonlySet<string> {
+/// un'altra voce (`Indice letture.md` e `Indice letture.base`), o un nome che
+/// l'albero mostra lì accanto (`shown`): una cartella dello stesso livello, un
+/// file, o la cartella che le contiene (`Progetti/Progetti.base` sotto
+/// «Progetti», UX-1809). Due righe con lo stesso nome che aprono cose diverse
+/// sono una trappola; l'estensione, smorzata, dice quale è il documento. Una
+/// nota Markdown resta col suo nome solo, come sempre.
+export function namesWithExtension(ids: readonly string[], shown: readonly string[] = []): ReadonlySet<string> {
   const byName = new Map<string, string[]>();
   for (const id of ids) {
     const name = pageName(id).toLocaleLowerCase();
     byName.set(name, [...(byName.get(name) ?? []), id]);
   }
+  const taken = new Set(shown.filter((name) => name !== "").map((name) => name.toLocaleLowerCase()));
   const out = new Set<string>();
-  for (const group of byName.values()) {
-    if (group.length < 2) continue;
+  for (const [name, group] of byName) {
+    if (group.length < 2 && !taken.has(name)) continue;
     for (const id of group) if (!isMarkdownNote(id)) out.add(id);
   }
   return out;

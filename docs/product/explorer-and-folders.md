@@ -84,11 +84,14 @@ gli XMP con `craft.tree-show-xmp` ([File Craft](craft-files.md)). La regola è
 `hiddenInTree` in `apps/client/src/panels/explorer-hiding.ts`.
 
 Un documento che non è una nota dice il suo formato con l'icona: un Word, un
-foglio, un disegno, una Base (`.base`, l'icona delle raccolte). Quando due
-voci dello stesso livello avrebbero lo stesso nome senza estensione
-(`Indice letture.md` e `Indice letture.base`), quella che non è una nota
-Markdown mostra anche l'estensione, in grigio: «Indice letture.base»
-(`namesWithExtension`, nello stesso file).
+foglio, un disegno, una Base (`.base`, l'icona delle raccolte). Quando il
+nome senza estensione di un documento è anche quello di un'altra voce dello
+stesso livello (`Indice letture.md` e `Indice letture.base`, una cartella o un
+file accanto) o della cartella che lo contiene (`Progetti/Progetti.base` sotto
+«Progetti»), il documento che non è una nota Markdown mostra anche
+l'estensione, in grigio: «Indice letture.base», «Progetti.base». L'estensione
+entra anche nel nome che legge il lettore di schermo. Una nota Markdown resta
+col nome solo (`namesWithExtension`, nello stesso file).
 «Mostra la cartella degli allegati», dalla palette, apre nell'albero la
 cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati nelle note (i file portati sulla lavagna vanno dove dice
@@ -153,7 +156,9 @@ ritrova doppia: `Bilancio.docx` su un `.docx` dà `Bilancio.docx`, con le
 lettere dell'estensione di prima. Conta l'ultima estensione (`dati.tar.gz`
 tiene `.gz`, e il campo mostra `dati.tar`); un file senza estensione resta
 senza, e un'altra estensione scritta (`Bilancio.txt` su un `.docx`) è parte
-del nome. Una nota rinominata o spostata, da Fub o
+del nome. Dopo la rinomina il suggerimento della riga dice il percorso nuovo:
+un suggerimento si chiude quando un ridisegno toglie la riga che lo mostrava
+(`apps/client/src/ui/tooltip.ts`). Una nota rinominata o spostata, da Fub o
 da un'altra app, resta appuntata col percorso nuovo e tiene la sua icona: la
 scrivania e l'explorer mostrano la stessa appuntata.
 
