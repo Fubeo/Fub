@@ -10,7 +10,7 @@
 // il nome scritto. Le estensioni sono quelle delle schede
 // (`editors/core/cards/contract.ts`), dei formati (`ui/format-kind.ts`) e dei
 // media (`editors/media/media-types.ts`).
-import { noteCardKindOf, type CardKind } from "../../../core/cards/contract";
+import { noteCardKindOf, type CardKind } from "../../../core/card-kind";
 import { formatKindOf } from "../../../../ui/format-kind";
 import { mediaKindOfId } from "../../../media/media-types";
 import { t, type Key } from "../../../../i18n/strings";

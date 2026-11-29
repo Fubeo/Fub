@@ -3,7 +3,9 @@
 > **Ambito:** il contratto fra la lavagna e chi mostra il contenuto di una
 > scheda di file: le specie, le misure con cui nascono, i due modi di una
 > scheda, le regole che scelgono le schede vive e le immagini ferme.
-> **Fonti autorevoli:** `apps/client/src/editors/core/cards/contract.ts` e le
+> **Fonti autorevoli:** `apps/client/src/editors/core/cards/contract.ts` (la
+> specie di una scheda sta in `editors/core/card-kind.ts`, che il contratto
+> riesporta: la nota la legge già all'avvio) e le
 > prove in `apps/client/src/editors/core/cards/contract.test.ts`; per le
 > misure di nascita e la griglia, `crates/fub-canvas-core/src/layout.rs`; per
 > l'ordine dei file lasciati cadere, `editors/canvas/drop-layout.ts`; per le estensioni,
