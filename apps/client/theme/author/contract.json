@@ -358,6 +358,7 @@
     "rail-foot",
     "rail-btn",
     "rail-btn-manage",
+    "rail-sep",
     "rail-notch",
     "drop-before",
     "drop-after",
@@ -2954,6 +2955,7 @@
     "rail-foot": "cornice",
     "rail-btn": "cornice",
     "rail-btn-manage": "cornice",
+    "rail-sep": "cornice",
     "rail-notch": "cornice",
     "drop-before": "cornice",
     "drop-after": "cornice",
@@ -6146,6 +6148,7 @@
         "rail-foot",
         "rail-btn",
         "rail-btn-manage",
+        "rail-sep",
         "rail-notch",
         "drop-before",
         "drop-after"
@@ -13802,7 +13805,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2594,
+    "hooks": 2595,
     "state_names": 7,
     "assigned_states": 1247,
     "components": 371,

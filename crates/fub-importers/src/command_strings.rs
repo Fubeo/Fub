@@ -212,7 +212,7 @@ const PHRASES: &[Phrase] = &[
     ),
     (
         EXPORT_DESC,
-        "Esporta con un formato registrato: le copie arrivano nel centro attività. request_json è una ExportRequest serializzata.",
+        "Esporta con un formato registrato: le copie arrivano nel centro attività.",
         "Run a registered export target; job result contains portable artifact bytes. request_json is a serialized ExportRequest.",
     ),
     (
@@ -539,5 +539,49 @@ mod tests {
         keys.sort_unstable();
         keys.dedup();
         assert_eq!(keys.len(), all, "una chiave ripetuta nel catalogo");
+    }
+
+    /// Il catalogo arriva al kernel col manifest, nella lingua di ripiego del
+    /// core: una chiave che il manifest non porta scenderebbe nuda.
+    #[test]
+    fn il_manifest_porta_il_catalogo() {
+        let manifest = crate::manifest();
+        assert_eq!(manifest.default_locale, crate::notes::DEFAULT_LOCALE);
+        assert_eq!(manifest.strings, catalog());
+    }
+
+    /// La scheda «Scorciatoie» e la palette leggono i titoli in italiano;
+    /// l'inglese resta quello di prima, parola per parola, perché è anche ciò
+    /// che legge un chiamante programmatico (UX-104).
+    #[test]
+    fn la_scheda_scorciatoie_legge_l_italiano_e_l_inglese_resta_quello_di_prima() {
+        use crate::normalize::{ImportCommands, IMPORT_DEDUPE};
+        use crate::transfer_commands::{EXPORT_RUN, IMPORT_CANCEL};
+        use fub_abi::locale::Locale;
+        use fub_abi::text::Strings;
+        use fub_abi::traits::CommandProvider;
+
+        let catalogs = catalog();
+        let title = |language: &str, id: &str| {
+            let locale = Locale {
+                language: language.to_string(),
+                ..Locale::default()
+            };
+            let strings = Strings::new(&catalogs, crate::notes::DEFAULT_LOCALE, &locale);
+            let spec = ImportCommands
+                .commands()
+                .into_iter()
+                .find(|spec| spec.id == id)
+                .unwrap_or_else(|| panic!("{id} non è fra i comandi"));
+            strings.render(&spec.title)
+        };
+        assert_eq!(
+            title("it", IMPORT_CANCEL),
+            "Scarta un'importazione in anteprima"
+        );
+        assert_eq!(title("it", IMPORT_DEDUPE), "Salta le importazioni ripetute");
+        assert_eq!(title("it", EXPORT_RUN), "Esporta documenti");
+        assert_eq!(title("en", IMPORT_CANCEL), "Cancel staged import");
+        assert_eq!(title("en", EXPORT_RUN), "Export documents");
     }
 }

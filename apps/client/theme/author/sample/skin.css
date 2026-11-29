@@ -3085,6 +3085,17 @@ kbd,
   cursor: default;
 }
 
+/* Il filo fra due gruppi di icone (`panels/rail.ts`): lo stesso filetto dei
+   separatori dei menu (`.m-sep` del prototipo), corto quanto un'icona e con
+   un po' d'aria sopra e sotto, così i gruppi si leggono senza pesare. */
+.rail-sep {
+  flex: none;
+  width: var(--rail-icon);
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+
 .rail-btn-manage {
   font-family: var(--font-ui);
   font-size: var(--text-lg);

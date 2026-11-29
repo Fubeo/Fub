@@ -124,12 +124,22 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   d'accento dell'albero segna dove), con Alt+↑ e Alt+↓ o dal menu: tutte e
   tre le strade scrivono lo stesso ordine, e se la scrittura fallisce torna
   quello di prima con un avviso (`panels/rail.ts`); la voce «Ripristina ordine e icone predefiniti» li
-  riporta a `[]`. Il clic su Cerca o su Note fa la strada della loro
+  riporta a `[]`. Le icone vanno a gruppi separati da un filo
+  (`.rail-sep`, `panels/rail.ts`): Note, Cerca e le view principali sono la
+  navigazione; le view della barra sinistra fanno gruppo per decina del loro
+  `ViewSpec::order` (archivio 0–9, sincronizzazione e pubblicazione 20–29). Il
+  filo nasce solo fra due icone visibili di gruppo diverso, quindi segue
+  l'ordine e le icone nascoste scelte dalla persona. Il clic su Cerca o su Note fa la strada della loro
   scorciatoia (`enterPanel` in `panels/sidebar.ts`): la barra si apre e il
   fuoco entra nel campo della ricerca, col testo già scritto selezionato, o
   nell'albero; un secondo clic sull'icona del pannello davanti chiude la
   barra. Sul telefono la barra è un foglio dal basso e il fuoco resta alla
   sua maniglia, perché un campo col fuoco alzerebbe la tastiera.
+- **Descrizioni dei comandi.** Una descrizione può segnare un termine con
+  `**grassetto**` o una sintassi fra apici inversi: l'anteprima della palette
+  e il menu «/» la mostrano come grassetto e codice, e il lettore di schermo
+  sente le parole senza i segni (`ui/inline-prose.ts`). Sono nodi di testo,
+  mai HTML, anche per la descrizione di un plugin di terzi.
 - **Grafo.** La tela ha i comandi di zoom e «Inquadra tutto»; la legenda è un
   insieme di interruttori di visibilità per gruppo, che si compone con la
   maschera della linea del tempo.

@@ -195,7 +195,7 @@ pub(crate) fn catalog_rows(
         .with("cmd.note", "Pubblicazione: pubblica questa nota")
         .with(
             "cmd.note.desc",
-            "Segna la nota con publish: true e prepara la prova del sito scelto; si pubblica dal pannello.",
+            "Segna la nota come pubblica e prepara la prova del sito scelto; la pubblicazione vera parte dal pannello «Pubblicazione».",
         )
         .with("cmd.note.copy_url", "Pubblicazione: copia l'indirizzo pubblico")
         .with(
@@ -214,7 +214,7 @@ pub(crate) fn catalog_rows(
         )
         .with(
             "e.not_public",
-            "La nota non è pubblica: «Pubblica questa nota» la segna con publish: true.",
+            "La nota non è pubblica: «Pubblica questa nota» la segna come pubblica.",
         )
         .with(
             "e.held",
@@ -262,7 +262,7 @@ pub(crate) fn catalog_rows(
         .with("cmd.note", "Publish: publish this note")
         .with(
             "cmd.note.desc",
-            "Mark the note with publish: true and prepare the chosen site's dry run; publish from the panel.",
+            "Mark the note as public and prepare the chosen site's dry run; the real publishing starts from the \u{201c}Publishing\u{201d} panel.",
         )
         .with("cmd.note.copy_url", "Publish: copy public address")
         .with(
@@ -278,7 +278,7 @@ pub(crate) fn catalog_rows(
         .with("e.no_site", "No site chosen: choose one in the Publish panel.")
         .with(
             "e.not_public",
-            "The note is not public: \u{201c}Publish this note\u{201d} marks it with publish: true.",
+            "The note is not public: \u{201c}Publish this note\u{201d} marks it as public.",
         )
         .with(
             "e.held",
