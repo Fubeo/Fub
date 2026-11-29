@@ -6,6 +6,7 @@
 //   intervallo («B2:C5», «Foglio2!A1:C3»), un nome o una tabella. Riuscito, il
 //   fuoco torna alla griglia, sulla selezione nuova.
 // - Un riferimento che il provider non conosce si dice sotto la casella,
+//   col suo perché (il foglio o il nome che non c'è, fuori dal foglio…),
 //   legato a lei (`aria-describedby`, `aria-invalid`), e il fuoco resta lì
 //   col testo scelto: si corregge e si riprova.
 // - Esc rimette il nome della cella attiva e torna alla griglia senza
@@ -15,7 +16,7 @@
 // il testo sotto le dita: il nome nuovo arriva quando la si lascia.
 import { t } from "../../i18n/strings";
 import type { GridRun } from "./engine-host";
-import { goToParams, goToReference } from "./go-to";
+import { goToParams, goToReference, goToRefusalText } from "./go-to";
 
 export interface NameBoxPort {
   /// Dà `edit.goTo` con questi parametri (JSON) e dice com'è andata.
@@ -104,11 +105,8 @@ export class NameBox {
       this._port.back();
       return;
     }
-    // `error: null` vuol dire che il comando non è arrivato (nessuna cartella
-    // aperta, o il provider non lo dà): non è colpa di ciò che si è scritto.
-    this._showError(run.error === null
-      ? t("grid.name_box.unavailable")
-      : t("grid.name_box.invalid", { reference }));
+    // La stessa frase della finestra di «Vai a» (`go-to.ts`).
+    this._showError(goToRefusalText(run, reference));
     this.input.select();
   }
 

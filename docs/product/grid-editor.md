@@ -19,7 +19,25 @@ modo (`apps/client/src/editors/grid/go-to.ts`). Riuscito, il fuoco torna alla
 griglia sulla selezione nuova. Un riferimento che la cartella non conosce si
 dice sotto la casella, e il fuoco resta lì per correggerlo; Esc rimette il nome
 della cella attiva e torna alla griglia senza cambiare niente
-(`apps/client/src/editors/grid/name-box.ts`).
+(`apps/client/src/editors/grid/name-box.ts`). La larghezza della casella resta
+quella del nome della cella (4.25rem): il testo lungo scorre dentro mentre si
+scrive, e la formula accanto non perde spazio nelle finestre strette.
+
+Casella e finestra dicono anche **perché** un riferimento non porta a una
+cella, con la stessa frase: il testo non si legge come un riferimento, il
+foglio davanti al «!» non c'è, il nome definito o la tabella non c'è, la cella
+è fuori dal foglio (oltre `XFD1048576`), il nome c'è ma non indica celle, o il
+foglio protetto non lascia sceglierle. GridCraft dice tutti questi rifiuti con
+una frase inglese sola («Reference isn't valid.») e il vendor non si cambia:
+il provider rilegge il riferimento sulla cartella con le regole della facciata
+e porta il perché come codice chiuso in un `bad_args`
+(`grid.reference.*`, `crates/fub-format-xlsx/src/rifiuti.rs`). Allo stesso
+modo Trova senza risultati (`grid.find.nothing_found`) e «Vai a formato
+speciale» senza celle (`grid.special.no_cells`). La shell confronta il codice
+intero con il suo elenco e lo dice nella lingua di chi guarda
+(`apps/client/src/editors/grid/refusals.ts`, chiavi `grid.refusal.*`); un
+messaggio che non è nell'elenco resta quello che era, e la finestra di «Vai a»
+non mostra mai la frase inglese del motore.
 
 Una cartella di Excel si apre con i valori salvati nel file e si modifica a
 comandi; la forma è descritta nel [modello del

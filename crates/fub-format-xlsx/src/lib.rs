@@ -60,6 +60,7 @@ mod objects;
 mod package;
 pub mod parts;
 mod ricalcolo;
+mod rifiuti;
 mod sheet_xml;
 pub mod values;
 
