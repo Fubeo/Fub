@@ -1,6 +1,6 @@
 // La riga dei suggerimenti (E6): al centro della banda, in grigio, i tasti
-// utili per ciò che si sta facendo. «Ctrl+B grassetto · Ctrl+I corsivo ·
-// Ctrl+K collega» con del testo scelto, «/ inserisce un blocco · @ persone e
+// utili per ciò che si sta facendo. «Ctrl B grassetto · Ctrl I corsivo ·
+// Ctrl K collega» con del testo scelto, «/ inserisce un blocco · @ persone e
 // date» su una riga qualunque.
 //
 // La porta sta in `editors/core/hints.ts`: chi ha il fuoco (un editor, il suo
@@ -9,7 +9,9 @@
 // frecce di un elenco, il «/» che si scrive). Qui c'è la riga, che si abbona
 // alla porta e scrive i comandi coi tasti **della persona**:
 // l'accordo di `allCommands()`, cambiato nelle Preferenze o dichiarato, letto
-// con `displayBinding`. Una scorciatoia tolta dalla persona toglie la voce; due
+// con `displayBinding` e scritto come lo scrive il prototipo, coi tasti separati
+// da uno spazio e i nomi della lingua («Ctrl Invio», «Maiusc», `ui/spoken-keys.ts`,
+// UX-005). Una scorciatoia tolta dalla persona toglie la voce; due
 // comandi sullo stesso tasto lasciano la voce a quello che il tasto esegue.
 //
 // La riga cambia dopo una pausa breve, non a ogni battuta né a ogni freccia: la
@@ -42,6 +44,7 @@ import {
 } from "../../../ui/commands";
 import type { Lifetime } from "../../../ui/lifetime";
 import { Race } from "../../../ui/race";
+import { spokenKeys } from "../../../ui/spoken-keys";
 
 /// L'impostazione che accende e spegne la riga (accesa di serie).
 export const HINTS_SETTING = "editor.hints";
@@ -110,12 +113,12 @@ export function resolveHints(
       const key = sameKey(binding);
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ keys: [displayBinding(binding, platform)], say: item.say });
+      out.push({ keys: [spokenKeys(displayBinding(binding, platform), "word")], say: item.say });
     } else {
       const fresh = item.keys.filter((key) => !seen.has(sameKey(key)));
       if (fresh.length === 0 || fresh.length !== item.keys.length) continue;
       for (const key of fresh) seen.add(sameKey(key));
-      out.push({ keys: fresh.map((key) => keyLabel(key, platform)), say: item.say });
+      out.push({ keys: fresh.map((key) => spokenKeys(keyLabel(key, platform), "word")), say: item.say });
     }
   }
   return out;
