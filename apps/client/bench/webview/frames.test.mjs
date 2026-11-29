@@ -2,7 +2,7 @@
 // (`cpuPercent` in `memory.mjs`).
 import { describe, expect, it } from "vitest";
 
-import { blockedPerRepetition, frameStats, medianMs, parseWebkitGpu, renderPath, switchBlocked } from "./frames.mjs";
+import { FINE_RECORDER_SCRIPT, blockedPerRepetition, frameStats, medianMs, parseWebkitGpu, renderPath, switchBlocked } from "./frames.mjs";
 import { cpuPercent } from "./memory.mjs";
 
 describe("i fotogrammi rispetto al periodo", () => {
@@ -57,6 +57,49 @@ describe("il thread principale bloccato per ripetizione", () => {
 
   it("una ripetizione senza buchi vale zero", () => {
     expect(blockedPerRepetition({ marks: [0, 500], gaps: [], stopped: 1000 })).toMatchObject({ perRep: [0, 0], median: 0, max: 0 });
+  });
+});
+
+describe("il registratore fine del thread principale", () => {
+  // Lo script della pagina gira qui con il `MessageChannel` di Node.
+  const mount = () => {
+    const window = {};
+    new Function("window", FINE_RECORDER_SCRIPT)(window);
+    return window.__fubFine;
+  };
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const busy = (ms) => { const until = performance.now() + ms; while (performance.now() < until); };
+
+  it("vede un blocco del thread e lo attribuisce alla sua ripetizione", async () => {
+    const fine = mount();
+    fine.start();
+    fine.mark();
+    await turn();
+    fine.mark();
+    await turn();
+    busy(30);
+    await turn();
+    const recorded = fine.stop();
+    const blocked = blockedPerRepetition(recorded);
+    expect(blocked.perRep[1]).toBeGreaterThanOrEqual(30);
+    expect(blocked.perRep[0]).toBeLessThan(30);
+  });
+
+  it("ripartito subito dopo lo stop registra, e fermato non registra più", async () => {
+    const fine = mount();
+    fine.start();
+    await turn();
+    fine.stop();
+    fine.start();
+    await turn();
+    busy(10);
+    await turn();
+    const recorded = fine.stop();
+    await turn();
+    expect(recorded.gaps.some(([, gap]) => gap >= 10)).toBe(true);
+    busy(10);
+    await turn();
+    expect(fine.stop().gaps).toEqual(recorded.gaps);
   });
 });
 
