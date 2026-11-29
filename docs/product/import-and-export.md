@@ -312,6 +312,16 @@ destinazione **nuova**, fuori dal vault, col dialogo di sistema.
   fallisce a metà, la cartella creata per lui si toglie.
 - Prima di partire si salvano i documenti in coda: l'host esporta ciò che è sul
   disco.
+- **CSV, una riga per nota** (`importers.csv`): le colonne sono `doc`, `body`,
+  una per proprietà e `source_json` col sorgente intero. Le proprietà sono
+  quelle che legge il formato della nota, con lo stesso parser YAML: una
+  chiave con spazi o accenti («Stato di lettura», «Città») o tra virgolette è
+  una colonna come le altre, e un valore tra virgolette esce senza. Il corpo
+  comincia dal primo blocco dopo il frontmatter. Una lista, una mappa o un
+  testo su più righe non sta in una cella: l'avviso lo nomina e resta in
+  `source_json`. Un frontmatter che il formato non sa leggere resta nel corpo,
+  intero. Una cella che comincia con `=`, `+`, `-` o `@` prende un apostrofo
+  davanti, così un foglio di calcolo non la esegue.
 
 L'esito resta nella finestra: quanti file, dove, e gli avvisi dell'exporter uno
 per riga. L'export di una nota sola dal suo riquadro arriva invece al centro
