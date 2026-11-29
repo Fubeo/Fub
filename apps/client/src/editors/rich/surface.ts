@@ -317,7 +317,14 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
       );
       root.insertBefore(ribbon.findBar, page);
       const found = ribbon;
-      standingOf = richStanding(engine, { ...(context.formatId ? { format: context.formatId } : {}), review: media.review, find: () => found.find(false) });
+      const threads = side;
+      standingOf = richStanding(engine, {
+        ...(context.formatId ? { format: context.formatId } : {}),
+        review: media.review,
+        find: () => found.find(false),
+        // Dentro una scheda il pannello non c'è: il chip non offre i commenti.
+        ...(compact ? {} : { comments: { count: () => threads.comments(), show: () => void threads.show("comments") } }),
+      });
       // Nello stretto il pannello è un foglio che sale dal basso: lo apre
       // questo pulsante, col numero dei commenti. Altrove non si vede.
       const opened = side;

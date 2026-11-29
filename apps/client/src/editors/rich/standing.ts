@@ -54,6 +54,12 @@ export interface RichStandingHost {
   readonly review?: boolean;
   /// Apre la ricerca del documento.
   find(): void;
+  /// I commenti del documento: quanti fili ha e come aprirne la scheda. Senza
+  /// (una scheda della lavagna, che non ha il pannello) il chip non li offre.
+  readonly comments?: {
+    count(): number;
+    show(): void;
+  };
 }
 
 /// Che cosa dice il chip del documento di `engine`; `null` finché il
@@ -79,6 +85,15 @@ export function richStanding(engine: RichEngine, host: RichStandingHost): () => 
   /// sono, col loro ripiego, e si dice dove.
   const ink = (): SurfaceStandingPlace[] =>
     engine.read((state) => opaqueInk(state.doc)).map((pos) => ({ label: t("rich.standing.missing.ink.at", { place: named(pos) }), run: () => void engine.browse(goToBlock(pos)) }));
+  /// «Leggi i commenti», in ogni stato, quando il documento ne ha: il testo
+  /// commentato ha soltanto uno sfondo, e chi cerca il commento non sa che
+  /// sta nella scheda Commenti (IMP-422).
+  const comments = (): SurfaceStandingAction[] => {
+    const count = host.comments?.count() ?? 0;
+    if (!host.comments || count === 0) return [];
+    const open = host.comments;
+    return [{ label: plural(count, "rich.standing.comments.one", "rich.standing.comments", { count }), run: () => open.show() }];
+  };
   return () => {
     const intake = engine.intake();
     if (intake.kind !== "ok") return null;
@@ -94,7 +109,7 @@ export function richStanding(engine: RichEngine, host: RichStandingHost): () => 
         body: t("rich.standing.readonly.body"),
         source: t("rich.standing.reason", { reason: t(READ_ONLY_KEYS[intake.readonly]) }),
         ...whatIsMissing(engine.missing().map(missing)),
-        actions: [{ label: t("rich.standing.find"), run: host.find }],
+        actions: [{ label: t("rich.standing.find"), run: host.find }, ...comments()],
         ...sign,
       };
     }
@@ -108,7 +123,7 @@ export function richStanding(engine: RichEngine, host: RichStandingHost): () => 
         body: t("rich.standing.closed.body"),
         source: t("rich.standing.closed.source"),
         places: closed.map(place),
-        actions: [{ label: t("rich.standing.closed.first"), run: () => void engine.browse(goToBlock(closed[0]!.pos)) }],
+        actions: [{ label: t("rich.standing.closed.first"), run: () => void engine.browse(goToBlock(closed[0]!.pos)) }, ...comments()],
         ...sign,
       };
     }
@@ -120,14 +135,17 @@ export function richStanding(engine: RichEngine, host: RichStandingHost): () => 
         body: t("rich.standing.body.body"),
         ...(format ? { source: t("rich.standing.body.source", { format }) } : {}),
         ...whatIsMissing(ink()),
+        actions: comments(),
         ...sign,
       };
     }
     const flip = setTracking(!recording);
-    const actions: SurfaceStandingAction[] =
-      host.review && engine.allows(flip)
+    const actions: SurfaceStandingAction[] = [
+      ...(host.review && engine.allows(flip)
         ? [{ label: t(recording ? "rich.standing.track.stop" : "rich.standing.track"), run: () => void engine.apply(setTracking(!engine.tracking())) }]
-        : [];
+        : []),
+      ...comments(),
+    ];
     return {
       kind: "writes",
       text: t("rich.standing.writes"),

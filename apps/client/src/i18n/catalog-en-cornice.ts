@@ -800,6 +800,8 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "rich.standing.readonly.body": "Fub cannot yet write this whole document back without losing something: it opens it for reading so as not to spoil it. You can read it, search, read the comments and copy.",
 "rich.standing.reason": "Because {reason}",
 "rich.standing.find": "Find",
+"rich.standing.comments.one": "Read the comment",
+"rich.standing.comments": "Read the {count} comments",
 "rich.standing.track": "Track changes",
 "rich.standing.track.stop": "Stop tracking",
 "rich.standing.place.para": "“{excerpt}”",

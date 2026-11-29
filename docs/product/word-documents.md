@@ -211,10 +211,10 @@ Ciò che si perderebbe non chiude per forza tutto il documento:
   il modello non si rilegge uguale, o il corpo del file non si legge blocco
   per blocco come lo legge il codec.
 
-Il chip dice anche «Sola lettura», con il perché nella lingua di chi scrive;
-il suo riquadro offre di cercare. Quando il file si riscrive tutto lo stato è
-normale, e lo dice la banda di stato, accanto alla modalità: «Si scrive», che
-apre la stessa spiegazione del chip (sul telefono è la prima voce di «…»).
+Il chip dice anche «Sola lettura», col perché, e il riquadro offre di cercare.
+In ogni stato, con dei commenti, offre «Leggi i commenti» (la loro scheda).
+Quando il file si riscrive tutto lo stato è normale, e lo dice la banda di
+stato: «Si scrive», con la spiegazione del chip (sul telefono in «…»).
 Accanto al chip, «Registra» dice che le modifiche si registrano; quando si
 scrive tutto, e il chip non c'è, lo dice la voce «Registra» della banda.
 
