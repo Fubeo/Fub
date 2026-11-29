@@ -47,6 +47,13 @@ WebView che non sa disegnare nel worker lo scopre una volta: fino al riavvio
 gli altri PDF non aprono il worker. Chiuso il PDF, il worker si chiude subito,
 anche a metà apertura, e una pagina arrivata tardi si butta.
 
+Del cambio di pagina, nel thread principale resta la consegna dell'immagine
+pronta al compositor di WebKit, qualche millisecondo per una pagina grande.
+Le altre strade provate in WebKitGTK 2.54 non costano meno: il canvas dato
+al worker con `transferControlToOffscreen` (che c'è), `drawImage` su un
+canvas 2d, la pagina a strisce una per fotogramma o un'immagine più piccola
+([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md)).
+
 Il worker costa memoria: tiene una sua copia dei byte e un secondo pdf.js che
 li analizza, da due a due volte e mezza il file in più (126 MB diventano 451
 MB invece di 180). Per questo un PDF oltre 64 MiB non apre il worker e si

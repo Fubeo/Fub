@@ -36,7 +36,7 @@ import { cpus, hostname, loadavg, release, tmpdir, totalmem, type as osType } fr
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openSession, waitForDriver } from "./driver.mjs";
-import { BIG_PDF, BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
+import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
 import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pendenza, quiet, settled } from "./memory.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
 import { IDLE_RAF_SCRIPT, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
@@ -46,6 +46,7 @@ import { TILES_SCRIPT } from "./tiles.mjs";
 import { S1_ROUNDS, S1_ROUND_GAP_MS, S1_TYPED, s1Note, s1Values } from "./typing.mjs";
 import { commandLines, gtkWatcher, openWithGtkRetry, waylandProblem, xvfbResetProblem } from "./display.mjs";
 import { panGesture, panNote, requestedWindow, windowNote } from "./gesture.mjs";
+import { s11 } from "./pdf.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
@@ -372,26 +373,6 @@ const S10_SCROLL_PX = 60;
 const S10_KEY_REPS = 20;
 const S10_SIDEBAR_REPS = 6;
 const S10_VIEW = ".pane.focus .grid-viewport";
-
-/// S11: il PDF di più pagine adattato alla larghezza. Lo scorrimento percorre
-/// la pagina che si vede, giù e su in `S11_SCROLL_STEPS` fotogrammi per verso
-/// (il passo lo dà l'altezza che scorre: il visore mostra una pagina alla
-/// volta); poi `S11_PAGE_REPS` pagine sfogliate col pulsante «Pagina
-/// successiva» e altrettante indietro, ognuna una resa nuova del motore.
-const S11_SCROLL_STEPS = 60;
-const S11_PAGE_REPS = 12;
-/// Sotto quest'altezza da scorrere, in px, la pagina adattata quasi non
-/// scorre (una finestra molto alta) e il referto lo dice.
-const S11_MIN_RANGE_PX = 200;
-const S11_VIEW = ".pane.focus .media-pdf-page";
-const S11_CANVAS = `${S11_VIEW} canvas`;
-/// I pulsanti della barra del visore (`pdf-view.ts`): il primo gruppo è
-/// «Pagina precedente» e «Pagina successiva»; quello con tre interruttori è
-/// «Adatta alla larghezza», «Due pagine» e «Colori scuri», in quest'ordine.
-/// Per posto e non per nome: il nome è nella lingua dell'interfaccia.
-const S11_NEXT = ".pane.focus .media-pdf-toolbar > .media-pdf-group:first-child > button:nth-child(2)";
-const S11_PREVIOUS = ".pane.focus .media-pdf-toolbar > .media-pdf-group:first-child > button:nth-child(1)";
-const S11_FIT = ".pane.focus .media-pdf-toolbar > .media-pdf-group:has(> button[aria-pressed]:nth-child(3)) > button:first-child";
 
 /// Lo scorrimento dalla pagina, come lo fa la rotella: `scrollTop` cambia in
 /// un fotogramma, l'evento `scroll` arriva al fotogramma dopo e la vista
@@ -798,18 +779,22 @@ const treeRow = (path) => `li[role="treeitem"][data-path="${path}"] > .tree-row`
 /// F3: un gesto ripetuto `reps` volte col registratore acceso: il thread
 /// principale bloccato per ripetizione, i fotogrammi e la CPU dei processi.
 async function gesture(session, reps, act) {
-  await session.execute("window.__fubRec.start(); return true;");
+  await session.execute("window.__fubRec.start(); window.__fubFine?.start(); return true;");
   const before = cpuTicks(driverPid);
   const since = performance.now();
   for (let i = 0; i < reps; i++) {
-    await session.execute("window.__fubRec.mark(); return true;");
+    await session.execute("window.__fubRec.mark(); window.__fubFine?.mark(); return true;");
     await act();
     await pause(GESTURE_WAIT_MS);
   }
   const cpu = cpuPercent(before, cpuTicks(driverPid), performance.now() - since);
   const recorded = await session.execute("return window.__fubRec.stop();");
+  // Il registratore fine (`FINE_RECORDER_SCRIPT`) c'è solo dove lo scenario
+  // l'ha montato: allora dà anche il thread bloccato senza il fondo del timer.
+  const fine = await session.execute("return window.__fubFine?.stop() ?? null;");
   return {
     mainBlocked: blockedPerRepetition(recorded),
+    ...(fine ? { fineBlocked: blockedPerRepetition(fine) } : {}),
     frames: frameStats(recorded.frames, cap?.effectiveMs ?? display.periodMs),
     cpu,
     longtasks: recorded.longtasks ? recorded.tasks.map(([, duration]) => Math.round(duration)) : "non supportati",
@@ -1188,53 +1173,9 @@ const SCENARIOS = {
       ],
     };
   },
-  /// Il PDF di quaranta pagine adattato alla larghezza: lo scorrimento della
-  /// pagina e le pagine sfogliate. Ogni pagina nuova è una resa del motore
-  /// (pdf.js) sulla tela, che non deve fermare il thread principale.
+  /// Il PDF di quaranta pagine adattato alla larghezza (`pdf.mjs`).
   async S11(session) {
-    // Il PDF non ha un testo da aspettare: si aspetta la tela della pagina.
-    await openByName(session, BIG_PDF.name, "");
-    await session.waitFor("const canvas = document.querySelector(arguments[0]); return !!canvas && canvas.width > 0;", [S11_CANVAS], 60_000);
-    await session.click(S11_FIT);
-    await session.waitFor("return document.querySelector(arguments[0])?.getAttribute('aria-pressed') === 'true';", [S11_FIT], 15_000);
-    await pause(2_000);
-    const range = await session.execute("const view = document.querySelector(arguments[0]); return view ? view.scrollHeight - view.clientHeight : 0;", [S11_VIEW]);
-    // Il passo che porta in fondo alla pagina in `S11_SCROLL_STEPS` fotogrammi.
-    const px = Math.max(1, Math.ceil(range / S11_SCROLL_STEPS));
-    await session.execute(RECORDER_SCRIPT);
-    const scroll = await measuredScroll(session, S11_SCROLL_STEPS, px, S11_VIEW);
-    if (!scroll) throw new Error("il PDF non ha la pagina");
-    // Le pagine: una avanti e una indietro fuori dalla misura (il motore
-    // carica i caratteri alla prima resa), poi avanti e indietro misurate.
-    await session.click(S11_NEXT);
-    await pause(GESTURE_WAIT_MS);
-    await session.click(S11_PREVIOUS);
-    await pause(GESTURE_WAIT_MS);
-    let turned = 0;
-    const pages = await gesture(session, S11_PAGE_REPS * 2, async () => {
-      await session.click(turned < S11_PAGE_REPS ? S11_NEXT : S11_PREVIOUS);
-      turned += 1;
-    });
-    // La riga di stato dice «Pagina n di N» nella lingua dell'interfaccia:
-    // se ne legge solo il primo numero, che dopo il ritorno è di nuovo 1.
-    const back = await session.execute("const status = document.querySelector('.pane.focus .media-pdf [role=status]'); return Number(/\\d+/.exec(status?.textContent ?? '')?.[0] ?? NaN);");
-    const notes = [
-      `scorrimento: ${range} px di pagina in ${S11_SCROLL_STEPS} passi da ${px} px per verso; fotogrammi ${scroll.frames?.median ?? "—"}/${scroll.frames?.p95 ?? "—"}/${scroll.frames?.max ?? "—"} ms (mediana/p95/max), persi ${scroll.frames?.lost ?? "—"}; thread occupato p95 ${scroll.busy.p95} ms, max ${scroll.busy.max} ms, in tutto ${scroll.busy.totalMs} ms; CPU web ${scroll.cpu?.webview ?? "—"} %`,
-      `pagine: bloccato ${pages.mainBlocked.perRep.join("/")} ms, fotogrammi ${pages.frames?.median ?? "—"}/${pages.frames?.p90 ?? "—"} ms; dopo il ritorno la pagina ${Number.isFinite(back) ? back : "—"}`,
-    ];
-    if (range < S11_MIN_RANGE_PX) notes.push(`la pagina adattata scorre solo ${range} px: la finestra è più alta della pagina, lo scorrimento misura poco`);
-    if (back !== 1) notes.push("le pagine sfogliate non sono tornate alla prima: i clic su «Pagina successiva» e «Pagina precedente» non hanno girato tutte le pagine");
-    return {
-      report: { scroll, pages, range, steps: S11_SCROLL_STEPS * 2, px, back },
-      values: {
-        "S11.scroll.frameGap.p95": scroll.frames?.p95 ?? null,
-        "S11.scroll.frameGap.max": scroll.frames?.max ?? null,
-        "S11.scroll.busy.p95": scroll.busy.p95,
-        "S11.pagina.mainBlocked": pages.mainBlocked.median,
-      },
-      samples: (scroll.frames?.count ?? 0) + S11_PAGE_REPS * 2,
-      notes,
-    };
+    return s11(session, { openByName, pause, waitMs: GESTURE_WAIT_MS, gesture, measuredScroll });
   },
   async S4(session) {
     await session.click('#views-ribbon .rail-btn-main[data-panel="graph"]');
