@@ -46,6 +46,7 @@
 pub mod apple;
 pub mod archive;
 pub mod clipper;
+pub mod command_strings;
 pub mod common;
 pub mod connectors;
 pub mod csv;
@@ -131,8 +132,10 @@ pub fn manifest() -> PluginManifest {
         provides: Vec::new(),
         requires: Vec::new(),
         settings: Vec::new(),
-        strings: Vec::new(),
-        default_locale: String::new(),
+        // I titoli e le descrizioni dei comandi sono chiavi: il catalogo le
+        // porta in italiano e in inglese (UX-104).
+        strings: command_strings::catalog(),
+        default_locale: command_strings::DEFAULT_LOCALE.to_string(),
         timers: Vec::new(),
         uses: Vec::new(),
         kind: Default::default(),

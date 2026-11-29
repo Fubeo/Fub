@@ -24,12 +24,14 @@ pub const IMPORT_NORMALIZE: &str = "import.normalize";
 pub const IMPORT_CONVERT_LEGACY: &str = "import.convert_legacy";
 pub const IMPORT_DEDUPE: &str = "import.dedupe";
 
+/// Un comando di conversione: `title` e `desc` sono chiavi del catalogo
+/// ([`crate::command_strings`]).
 fn spec(id: &str, title: &str, desc: &str) -> CommandSpec {
-    CommandSpec::new(id, Text::from(title))
-        .describing(Text::from(desc))
+    CommandSpec::new(id, Text::key(title))
+        .describing(Text::key(desc))
         .with_param(ParamSpec::new(
             "docs",
-            Text::from("Documents"),
+            Text::key("importers.param.docs"),
             ParamKind::Documents,
         ))
         .with_scope(CommandScope::writing(CommandReach::Documents))
@@ -195,18 +197,18 @@ impl CommandProvider for ImportCommands {
         vec![
             spec(
                 IMPORT_NORMALIZE,
-                "Normalize imported notes",
-                "Line endings, trailing space, legacy task/highlight forms, with preview.",
+                "importers.cmd.normalize.title",
+                "importers.cmd.normalize.desc",
             ),
             spec(
                 IMPORT_CONVERT_LEGACY,
-                "Convert legacy syntax",
-                "Bear/Craft/Roam remnants to vault equivalents, with preview.",
+                "importers.cmd.convert_legacy.title",
+                "importers.cmd.convert_legacy.desc",
             ),
             spec(
                 IMPORT_DEDUPE,
-                "Dedupe repeated imports",
-                "Plan skips for notes with identical source ids/hashes.",
+                "importers.cmd.dedupe.title",
+                "importers.cmd.dedupe.desc",
             ),
         ]
         .into_iter()
