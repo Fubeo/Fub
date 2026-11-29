@@ -40,6 +40,7 @@ import { decodeHref } from "./link-syntax";
 import { pageIconsChanged } from "./livepreview";
 import { linkCardsChanged, type LinkCardSource } from "./link-card";
 import { mountMarkdown, sourceElementAt, type MarkdownMountOptions } from "./mount";
+import { holdReadingPoint } from "./reading-embed-anchor";
 import { followPath, followWikilink, type PeekLink, type WikilinkFollow, type WikilinkGesture } from "./link-gesture";
 import { acquireMarkdownResources } from "../../../../ui/markdown-resources";
 import { resolvedReference, settings } from "../../../../host/query";
@@ -1086,13 +1087,15 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   reading.setAttribute("role", "document");
   parent.append(reading);
   parent.dataset.markdownMode = mode;
+  // Un incorporato che arriva non sposta la riga che si legge (UX-019).
+  const readingHold = holdReadingPoint(reading);
+  life.add(() => readingHold.dispose());
 
   /// La riga dei dati in Lettura: dopo il primo `h1` della resa (fuori dagli
   /// embed), e senza titolo in cima. Si rimette a ogni resa e a ogni dato.
   let readingFactsLife: Lifetime | null = null;
-  /// La testata della Lettura: resta in cima quando la resa si rifà da sé, e
-  /// si rimonta quando la riga dei dati comincia (o smette) di mostrare le
-  /// etichette, che allora escono (o tornano) fra le proprietà.
+  /// La testata della Lettura: resta in cima quando la resa si rifà da sé, e si rimonta quando la riga dei dati
+  /// comincia (o smette) di mostrare le etichette, che allora escono (o tornano) fra le proprietà.
   let unmountReadingPage: (() => void) | null = null;
   let readingPageTags = false;
   function readingFactTags(): boolean {
@@ -1118,8 +1121,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       // domanda riprova.
     });
   }
-  /// Rifà la testata in Scrittura e in Lettura: è cambiato qualcosa che il
-  /// testo non dice (il tipo della nota).
+  /// Rifà la testata in Scrittura e in Lettura: è cambiato qualcosa che il testo non dice (il tipo della nota).
   function redrawPageHeader(): void {
     if (life.closed) return;
     engine.runViewCommand((view) => refreshPageHeader(view));
@@ -1277,8 +1279,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     }
   });
 
-  /// Il primo blocco visibile della lettura e la sua distanza dalla cima:
-  /// l'ancoraggio che conserva la posizione al ridisegno.
+  /// Il primo blocco visibile della lettura e la sua distanza dalla cima: l'ancoraggio del ridisegno.
   function captureReadingAnchor(): { from: number; top: number } | null {
     const rect = reading.getBoundingClientRect();
     for (const element of reading.querySelectorAll<HTMLElement>("[data-md-from]")) {
@@ -1294,6 +1295,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   }
 
   function scrollReadingTo(from: number, top: number): void {
+    readingHold.release();
     const element = sourceElementAt(reading, from);
     if (!element) return;
     element.scrollIntoView({ block: "start" });
@@ -1307,9 +1309,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     }
   }
 
-  /// Scrive il simbolo dentro `[ ]`/`[x]`: solo quel carattere, solo se il
-  /// buffer ha ancora una casella lì. Resta una battuta come le altre —
-  /// annullabile e diffusa alla sessione.
+  /// Scrive il simbolo dentro `[ ]`/`[x]`: solo quel carattere, solo se il buffer ha ancora una casella lì. Resta una
+  /// battuta come le altre — annullabile e diffusa alla sessione.
   function toggleTaskAt(symbolOffset: number): void {
     if (readOnly) return;
     const text = normalizeLineBreaks(engine.getDoc());
@@ -1326,9 +1327,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     reading.focus({ preventScroll: true });
   }
 
-  /// Scarica un'immagine remota nel vault e riscrive la nota verso il file:
-  /// il consenso e il deposito sono della shell, la riscrittura è una battuta
-  /// di questa superficie.
+  /// Scarica un'immagine remota nel vault e riscrive la nota verso il file: il consenso e il deposito sono della
+  /// shell, la riscrittura è una battuta di questa superficie.
   async function importRemoteImage(url: string): Promise<void> {
     const download = opts.onImportRemoteImage;
     if (readOnly || !download) return;
@@ -2520,11 +2520,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       else engine.focus();
     },
     reveal: ({ span }) => {
-      // In lettura la selezione di scrittura non si tocca: scorre il DOM reso,
-      // convertendo i byte UTF-8 del testo originale nell'offset UTF-16 del
-      // normalizzato LF. Le selezioni native della lettura non diventano mai
-      // contesto di scrittura.
+      // In lettura la selezione di scrittura non si tocca: scorre il DOM reso, convertendo i byte UTF-8 del testo
+      // originale nell'offset UTF-16 del normalizzato LF, e il punto di lettura non si tiene più. Le selezioni
+      // native della lettura non diventano mai contesto di scrittura.
       if (mode === "reading") {
+        readingHold.release();
         const normalized = byteToNormalizedCharIndices(engine.getDoc(), [span.start])[0];
         const element = sourceElementAt(reading, normalized);
         element?.scrollIntoView({ block: "start" });
