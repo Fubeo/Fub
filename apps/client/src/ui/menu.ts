@@ -510,7 +510,10 @@ export function showContextMenu(
   // del menu, però, è una sola voce, secondo la regola del roving tabindex, e
   // lo mette qui sotto una volta sola (ogni `focus()` ricalcola lo stile).
   // Aperto dal puntatore, il fuoco sta nel menu finché una freccia non sceglie.
-  lifetime.add(trapFocus(menu, closeContextMenu, { moveFocus: false }));
+  // Un menu vero lascia uscire il Tab: chiude tutto e il fuoco passa al
+  // controllo dopo chi l'ha aperto (WAI-ARIA). Con il campo della ricerca il
+  // menu è una finestra (`role="dialog"`) e il Tab gira fra il campo e le voci.
+  lifetime.add(trapFocus(menu, closeContextMenu, root.field === null ? { moveFocus: false, onTab: closeContextMenu } : { moveFocus: false }));
   // Col campo della ricerca, il fuoco sta nel campo: si scrive subito.
   if (root.field !== null) {
     if (pointer) root.field.classList.add("menu-field-pointer");
@@ -690,7 +693,9 @@ function renderMenu(
         back();
       }
     });
-    childLifetime.add(trapFocus(sub, back, { moveFocus: false }));
+    // Il Tab in un sottomenu chiude anche i menu da cui parte, come dice
+    // WAI-ARIA: il fuoco esce dal primo menu, non torna alla voce.
+    childLifetime.add(trapFocus(sub, back, { moveFocus: false, onTab: closeContextMenu }));
     if (focus) child.focusActive();
     else button.focus({ preventScroll: true });
   };

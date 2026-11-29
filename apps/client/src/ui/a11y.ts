@@ -256,6 +256,13 @@ export function trapFocus(root: HTMLElement, close: () => void, options: TrapOpt
       return;
     }
     if (e.key !== "Tab") return;
+    // Un menu non tiene il Tab: lo chiude, il fuoco torna a chi l'ha aperto e
+    // il browser lo porta da lì al controllo dopo, o prima con Maiusc (WAI-ARIA,
+    // «Menu»). Per questo niente `preventDefault`: lo spostamento è il suo.
+    if (options.onTab && root.contains(document.activeElement)) {
+      options.onTab();
+      return;
+    }
     const inside = focusableElements(root);
     if (inside.length === 0) {
       // Una modale senza niente da mettere a fuoco esiste (un messaggio, un
@@ -298,4 +305,9 @@ export function trapFocus(root: HTMLElement, close: () => void, options: TrapOpt
 export interface TrapOptions {
   /// `false`: il fuoco lo mette dentro `root` il chiamante, subito dopo.
   readonly moveFocus?: boolean;
+  /// Il Tab esce dalla superficie invece di girarci dentro: la trappola chiama
+  /// `onTab`, che la chiude rimettendo il fuoco a chi l'ha aperta, e lascia al
+  /// browser il passo al controllo dopo. È il Tab di un menu; una finestra
+  /// modale non lo passa, e il giro resta.
+  readonly onTab?: () => void;
 }
