@@ -77,6 +77,13 @@ const UNDER_THE_RENDER: ReadonlySet<string> = new Set([
 /// che Rollup nomina dal primo modulo).
 const UNDER_THE_FORMAT: ReadonlySet<string> = new Set([...UNDER_THE_RENDER, "threads"]);
 
+/// I chunk che il renderer delle viste (`ui-views`) può importare: quelli
+/// sotto la resa e i due che il campo data delle viste (`ui/date-field.ts`)
+/// usa per il calendario, la vita dei suoi ascoltatori (`lifetime`) e il
+/// riquadro che si apre (`popover`). Sono foglie: non importano niente di
+/// questo elenco che li riporti qui.
+const UNDER_THE_VIEWS: ReadonlySet<string> = new Set([...UNDER_THE_RENDER, "lifetime", "popover"]);
+
 /// Un id di modulo detto a partire dal client: `src/...` o `node_modules/...`.
 function shortId(id: string): string {
   const clean = id.replace(/\?.*$/, "");
@@ -274,8 +281,9 @@ export default defineConfig({
           // estratto a parte (all'avvio, un file in più) o lo ha lasciato nel
           // ponte (un ciclo). Va aggiunto alla regola. Se invece un chunk
           // condiviso ha soltanto cambiato nome, va cambiato qui.
-          const expected = chunk.name === "markdown-render" || chunk.name === "ui-views"
+          const expected = chunk.name === "markdown-render"
             ? UNDER_THE_RENDER
+            : chunk.name === "ui-views" ? UNDER_THE_VIEWS
             : chunk.name === "markdown-format" ? UNDER_THE_FORMAT : undefined;
           if (expected) {
             const strays = chunk.imports
@@ -528,7 +536,7 @@ export default defineConfig({
           // o farebbe un ciclo fra questo chunk e il ponte: il plugin
           // `bundle-size-budgets` ferma la build in tutti e due i casi
           // (`UNDER_THE_RENDER`).
-          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
             return "markdown-render";
           }
           // Le discussioni dei commenti nella Live (il margine, il riquadro, il
@@ -541,7 +549,7 @@ export default defineConfig({
           // verso il basso: nessuna importa un modulo che starebbe nel chunk
           // condiviso, e il plugin `bundle-size-budgets` ferma la build se il
           // chunk entra in un ciclo.
-          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model)\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/comments\/(discussions|margin|inspector|thread|resolve|author|model|notice|link|count)\.ts$|\/src\/editors\/text\/profiles\/markdown\/note-facts\.ts$/.test(id)) {
             return "markdown-comments";
           }
           // Il renderer delle viste dichiarative (`UiNode`) con il suo
@@ -551,7 +559,7 @@ export default defineConfig({
           // (`kit/json-equal`, che usa anche l'editor ricco). Lo montano la
           // shell, i pannelli e la resa delle note; cambia col protocollo delle
           // viste, non con l'editor. Chiuso verso il basso come la resa.
-          if (/\/src\/ui\/(node|format-kind|drag-types|custom|tab-keys)\.ts$|\/src\/state\/page-icons\.ts$|\/src\/kit\/json-equal\.ts$/.test(id)) return "ui-views";
+          if (/\/src\/ui\/(node|format-kind|drag-types|custom|tab-keys|date-field)\.ts$|\/src\/state\/(page-icons|dates|locale)\.ts$|\/src\/kit\/json-equal\.ts$|\/src\/editors\/text\/profiles\/markdown\/(dates|day-calendar)\.ts$/.test(id)) return "ui-views";
           // L'ospite dei diagrammi Mermaid (`ui/mermaid.ts`): carica la
           // libreria con un `import()`, disegna, apre il menu e l'anteprima.
           // Lo montano la shell e la Live; cambia coi diagrammi, non con
@@ -589,6 +597,12 @@ export default defineConfig({
           // importa soltanto le stringhe, lo stato e l'aspetto del contenuto,
           // che stanno nei loro chunk, nessuno di `search`.
           if (/\/src\/state\/layout\.ts$/.test(id)) return "shell-layout";
+          // Il moto dei blocchi della nota (`blocks/motion.ts`): le molle e le
+          // transizioni con cui i blocchi si spostano, si aprono e si chiudono.
+          // Cambia coi gesti dei blocchi, non con la shell, e da solo tiene il
+          // chunk condiviso della shell (`search`) sotto il budget. Chiuso
+          // verso il basso: nessuno dei moduli che importa sta in `search`.
+          if (/\/src\/editors\/text\/profiles\/markdown\/blocks\/motion\.ts$/.test(id)) return "block-motion";
           // Ciò che la shell divide con le Impostazioni e la pagina dei
           // componenti: la cartella dei temi, Marcuzzo, i profili e i permessi
           // dei componenti, le preferenze della lavagna, la conferma col suo
@@ -603,6 +617,13 @@ export default defineConfig({
           // in `search`, che importa le Impostazioni, il ciclo fra i due chunk
           // le faceva leggere prima che esistessero e l'app non partiva.
           if (/\/src\/(panels\/(theme-folder|component-profiles)|ui\/(marcuzzo|permissions|fuzzy|dom|shell-ids\.generated)|rules\/canvas-settings|platform\/confirm|host\/dialog|dev\/catalogo\/carica)\.ts$/.test(id)) return "shell-shared";
+          // Il correttore ortografico visto dalla finestra (`proof-host`, con le
+          // sue porte): lo monta l'avvio degli editor e la pagina dei
+          // componenti, che dice se manca il dizionario. Lasciato in `search`,
+          // che importa le Impostazioni, legava i due chunk in un ciclo. Chiuso
+          // verso il basso: importa il ponte con l'ospite, le stringhe, lo
+          // stato e gli avvisi, nessuno di `search`.
+          if (/\/src\/editors\/core\/proof-(host|ports)\.ts$/.test(id)) return "proof-host";
           if (/\/node_modules\/postcss\//.test(id)) return "theme-parser";
           if (/\/node_modules\/@tauri-apps\//.test(id)) return "host-bridge";
           if (/\/node_modules\/(d3-(selection|transition|shape|color|dispatch|ease|interpolate|timer|array|path)|dagre-d3-es|roughjs|dompurify|lodash-es|es-toolkit|marked|khroma)\//.test(id)) {
