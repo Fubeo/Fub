@@ -42,6 +42,7 @@ import { onEvent } from "../state/kernel";
 import { sidePanelVisible, toggleSidePanel } from "../ui/side-panels";
 import { allCommands, ariaBinding, displayBinding } from "../ui/commands";
 import { openPrimaryView, opensWithoutParams, primaryViews } from "../ui/primary-views";
+import { RAIL_DRAG_TYPE } from "../ui/drag-types";
 
 /// Il comando che ogni icona shell esegue, per scriverne l'accordo nel
 /// suggerimento.
@@ -205,8 +206,32 @@ function shiftRail(id: string, delta: number): void {
   const at = order.indexOf(id);
   const to = at + delta;
   if (at < 0 || to < 0 || to >= order.length) return;
+  const next = [...order];
+  [next[at], next[to]] = [next[to]!, next[at]!];
+  commitOrder(next);
+  railButtons().find((button) => button.dataset.panel === id)?.focus();
+}
+
+/// Mette l'icona `id` prima o dopo l'icona `target`: il rilascio di un
+/// trascinamento sulla rail (UX-047). Stessa scrittura di «Sposta … prima/dopo».
+function moveRail(id: string, target: string, side: "before" | "after"): void {
+  const next = movedOrder(id, target, side);
+  if (next) commitOrder(next);
+}
+
+/// L'ordine dopo quel rilascio, o `null` se non cambierebbe niente.
+function movedOrder(id: string, target: string, side: "before" | "after"): string[] | null {
+  if (id === target || !order.includes(id) || !order.includes(target)) return null;
+  const next = order.filter((each) => each !== id);
+  next.splice(next.indexOf(target) + (side === "after" ? 1 : 0), 0, id);
+  return next.every((each, index) => each === order[index]) ? null : next;
+}
+
+/// Il nuovo ordine si vede subito e si ricorda sulla macchina; se la
+/// scrittura fallisce torna quello di prima, e lo si dice.
+function commitOrder(next: string[]): void {
   const previous = [...order];
-  [order[at], order[to]] = [order[to]!, order[at]!];
+  order = next;
   geometryOrder = [...order];
   arrangeRail();
   void writeChrome(RAIL_ORDER, [...order]).catch((error: unknown) => {
@@ -215,10 +240,61 @@ function shiftRail(id: string, delta: number): void {
     arrangeRail();
     notify(t("rail.order_failed", { reason: errorText(error) }), "guasto");
   });
-  railButtons().find((button) => button.dataset.panel === id)?.focus();
+}
+
+/// L'icona della rail in volo, ricordata alla partenza: durante `dragover` il
+/// browser non lascia leggere i dati, e un trascinamento che non parte dalla
+/// rail (una nota, un file) non la riordina.
+let railDragged: string | null = null;
+
+function railSide(button: HTMLElement, clientY: number): "before" | "after" {
+  const box = button.getBoundingClientRect();
+  return box.height > 0 && clientY >= box.top + box.height / 2 ? "after" : "before";
+}
+
+function clearRailMarks(): void {
+  for (const each of document.querySelectorAll(".rail-btn.drop-before, .rail-btn.drop-after")) {
+    each.classList.remove("drop-before", "drop-after");
+  }
+}
+
+/// Riordinare trascinando (UX-047): la metà alta dell'icona sotto il
+/// puntatore la mette prima, la bassa dopo, e un tratto d'accento segna dove,
+/// come nell'albero. Tastiera (Alt+Su/Giù) e menu restano le altre strade.
+function wireRailDrag(button: HTMLButtonElement): void {
+  const id = button.dataset.panel!;
+  button.draggable = true;
+  button.addEventListener("dragstart", (event) => {
+    railDragged = id;
+    event.dataTransfer!.effectAllowed = "move";
+    event.dataTransfer!.setData(RAIL_DRAG_TYPE, id);
+  });
+  button.addEventListener("dragend", () => {
+    railDragged = null;
+    clearRailMarks();
+  });
+  button.addEventListener("dragover", (event) => {
+    if (!railDragged) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = "move";
+    const side = railSide(button, event.clientY);
+    clearRailMarks();
+    // Su sé stessa, o accanto dal lato dove già sta, nessun tratto: non cambierebbe niente.
+    if (movedOrder(railDragged, id, side)) button.classList.add(side === "before" ? "drop-before" : "drop-after");
+  });
+  button.addEventListener("dragleave", () => button.classList.remove("drop-before", "drop-after"));
+  button.addEventListener("drop", (event) => {
+    const dragged = railDragged ?? event.dataTransfer?.getData(RAIL_DRAG_TYPE);
+    railDragged = null;
+    clearRailMarks();
+    if (!dragged) return;
+    event.preventDefault();
+    moveRail(dragged, id, railSide(button, event.clientY));
+  });
 }
 
 function wireConfiguration(button: HTMLButtonElement): void {
+  wireRailDrag(button);
   button.addEventListener("keydown", (event) => {
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
