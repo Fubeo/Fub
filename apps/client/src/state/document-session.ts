@@ -128,6 +128,18 @@ interface DraftOutcome {
 const OWNER_TOKEN = Symbol("DocumentSession owner");
 type OwnerToken = typeof OWNER_TOKEN;
 
+/// La scrittura del file in volo, vista dalle bozze: la revisione che
+/// produrrà se va a segno, calcolata alla prima richiesta e poi ricordata.
+/// Sincrona: la bozza parte nel turno in cui la sua coda la chiede.
+interface InFlightWrite {
+  revision(): string;
+}
+
+function inFlightWrite(text: string): InFlightWrite {
+  let revision: string | undefined;
+  return { revision: () => (revision ??= textRevision(text)) };
+}
+
 function copyBase(base: WriteBase): WriteBase {
   return base.kind === "dictated"
     ? { kind: "dictated" }
@@ -184,7 +196,11 @@ export class DocumentSession implements DraftBuffer {
   /// La revisione che la scrittura del file in volo produrrà, se va a segno:
   /// le bozze scritte intanto la portano (`saving`), così al recupero il
   /// kernel sa se discendono dal file di prima o da quello nuovo (IMP-1801).
-  #inFlight: string | null = null;
+  ///
+  /// L'impronta si calcola solo quando una bozza la chiede, e una volta sola:
+  /// quasi ogni salvataggio parte e arriva senza una bozza in mezzo, e un
+  /// disegno grande non paga l'impronta del suo testo a ogni tratto.
+  #inFlight: InFlightWrite | null = null;
   readonly #api: SessionPort;
   readonly #hooks: SessionHooks;
   /// Le superfici sottoscritte, per identità di registrazione. È ownership di
@@ -975,7 +991,7 @@ export class DocumentSession implements DraftBuffer {
     let done = (): void => {};
     this.#writing = new Promise<void>((resolve) => { done = resolve; });
     // Un giornale non è il testo del file: la sua impronta non direbbe niente.
-    const saving = this.#hooks.journal() ? null : textRevision(text);
+    const saving = this.#hooks.journal() ? null : inFlightWrite(text);
     this.#inFlight = saving;
     try {
       const before = saving === null ? null : this.#draftBeforeWrite(id, text, base, saving);
@@ -1001,7 +1017,7 @@ export class DocumentSession implements DraftBuffer {
    * della bozza di adesso (una superficie può tenere testo oltre il buffer),
    * mai uno più corto. Una bozza che non si scrive non ferma il salvataggio.
    */
-  #draftBeforeWrite(id: string, text: string, base: WriteBase, saving: string): Promise<void> | null {
+  #draftBeforeWrite(id: string, text: string, base: WriteBase, saving: InFlightWrite): Promise<void> | null {
     // Nessuna bozza scritta né in partenza: la scrittura parte subito, senza
     // passare dalla coda delle bozze (né da un giro di microtask).
     if (this.#storedDraft === null && this.#draftWork === undefined) return null;
@@ -1010,7 +1026,7 @@ export class DocumentSession implements DraftBuffer {
       const draft = this.#draftText() ?? text;
       if (draft === this.#storedDraft) return;
       try {
-        await this.#api.saveDraft(id, draft, base.kind === "descends_from" ? base.value : null, saving);
+        await this.#api.saveDraft(id, draft, base.kind === "descends_from" ? base.value : null, saving.revision());
         if (this.#id === id) this.#storedDraft = draft;
       } catch {
         // Resta la bozza di prima: protegge ancora il testo, nel peggiore dei
@@ -1142,8 +1158,9 @@ export class DocumentSession implements DraftBuffer {
         return;
       }
       const base = this.#state.base.kind === "descends_from" ? this.#state.base.value : null;
-      const saving = this.#inFlight;
+      const inFlight = this.#inFlight;
       try {
+        const saving = inFlight === null ? null : inFlight.revision();
         await (saving === null
           ? this.#api.saveDraft(id, text, base)
           : this.#api.saveDraft(id, text, base, saving));
