@@ -368,7 +368,7 @@ export const IT_TELEFONO = {
 "pane.menu.font.serif": "Con grazie",
 "pane.menu.font.sans": "Senza grazie",
 "pane.menu.font.mono": "Monospaziato",
-"pane.menu.font.written": "Scritto: cssclasses: [{font}]. Vale solo per questa nota.",
+"pane.menu.font.written": "Scritto: {line}. Vale solo per questa nota.",
 "pane.menu.font.cleared": "Tolto il carattere da cssclasses: la nota torna a quello del tema.",
 "pane.menu.page_unwritable": "Le proprietà in cima a questa nota sono scritte in una forma che Fub non riscrive: cambiale nella vista Sorgente.",
 "pane.menu.typewriter": "Macchina da scrivere",

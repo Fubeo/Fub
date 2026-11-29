@@ -249,7 +249,7 @@ describe("la testata della pagina", () => {
     panel.querySelector<HTMLButtonElement>('.cm-fub-icon-grid [data-icon="🌱"]')!.click();
     expect(view.state.doc.toString()).toBe("---\nicon: 🌱\n---\nTesto");
     expect(document.querySelector(".cm-fub-icon-popover")).toBeNull();
-    expect(notify).toHaveBeenCalledWith("Scritto: «icon: 🌱». Si vede anche nel cassetto, nella linguetta e davanti ai link.", "info");
+    expect(notify).toHaveBeenCalledWith(["Scritto: ", { code: "icon: 🌱" }, ". Si vede anche nel cassetto, nella linguetta e davanti ai link."], "info");
     expect(document.activeElement).toBe(view.dom.querySelector(".cm-fub-page-icon"));
   });
 
@@ -259,7 +259,7 @@ describe("la testata della pagina", () => {
     view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon")!.click();
     document.querySelector<HTMLButtonElement>('.cm-fub-icon-popover [data-icon="fub:heart"]')!.click();
     expect(view.state.doc.toString()).toBe("---\nicon: fub:heart\ntags: a\n---\nTesto");
-    expect(notify).toHaveBeenLastCalledWith("Scritto: «icon: fub:heart». Le figure seguono il colore del tema.", "info");
+    expect(notify).toHaveBeenLastCalledWith(["Scritto: ", { code: "icon: fub:heart" }, ". Le figure seguono il colore del tema."], "info");
     view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon")!.click();
     document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!.click();
     expect(view.state.doc.toString()).toBe("---\ntags: a\n---\nTesto");
@@ -267,9 +267,16 @@ describe("la testata della pagina", () => {
     expect(view.dom.querySelector(".cm-fub-page-icon")).toBeNull();
     // Senza icona il fuoco va su «Aggiungi un'icona».
     expect(document.activeElement).toBe(view.dom.querySelector('.cm-fub-page-tool[data-tool="icon"]'));
-    // E in una nota senza icona «Togli» c'è, ma spento.
+    // In una nota senza icona «Togli» c'è e risponde, come nel prototipo, ma
+    // non scrive niente e dice perché.
     view.dom.querySelector<HTMLButtonElement>('.cm-fub-page-tool[data-tool="icon"]')!.click();
-    expect(document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")?.disabled).toBe(true);
+    const remove = document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!;
+    expect(remove.disabled).toBe(false);
+    remove.click();
+    expect(view.state.doc.toString()).toBe("---\ntags: a\n---\nTesto");
+    expect(document.querySelector(".cm-fub-icon-popover")).toBeNull();
+    expect(notify).toHaveBeenLastCalledWith("La nota non ha un'icona sua: non c'è niente da togliere.", "info");
+    expect(document.activeElement).toBe(view.dom.querySelector('.cm-fub-page-tool[data-tool="icon"]'));
   });
 
   it("Invio nel titolo rinomina e l'avviso dice il nome nuovo", async () => {
