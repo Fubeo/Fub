@@ -13,6 +13,7 @@ import {
   consumeUnderChange,
   failureOutcome,
   stateOf,
+  summarizeSaveStates,
   writeCountingEcho,
   type Outcome,
   type SaveState,
@@ -1396,9 +1397,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
   /** Conservative fallback if a lifecycle flush rejects before reporting failures. */
   dirtyIds(): string[] {
-    const ids: string[] = [];
-    for (const [id, session] of this.#sessions) if (session.dirty) ids.push(id);
-    return ids;
+    return [...this.#sessions].filter(([, session]) => session.dirty).map(([id]) => id);
   }
   isDeletionPending(id: string): boolean {
     const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id);
@@ -1408,6 +1407,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
   saveState(id: string): SaveState | null {
     return this.#sessions.get(id)?.saveState() ?? null;
   }
+  /// Il salvataggio di tutto ciò che è aperto: la banda lo legge qui, la testata da `saveState`, una fonte sola (UX-022).
+  saveSummary() { return summarizeSaveStates([...this.#sessions.values()].map((each) => each.saveState())); }
   /**
    * Reserve an opening before the panel waits for the shared save queue.
    *
