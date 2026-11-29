@@ -32,6 +32,7 @@ import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
 import { allCommands, displayBinding, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
 import { enterSurface, exitSurface } from "./motion";
+import { placeActions } from "../kit/dialog-order";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
@@ -651,7 +652,7 @@ export async function openSlashPalette(
         cancel.textContent = t("app.cancel");
         cancel.addEventListener("click", returnToList);
         apply.addEventListener("click", () => void run(entry, args, true));
-        actions.append(apply, cancel);
+        placeActions(actions, [apply, cancel]);
         // Un piano senza note (una copia, una cartella nuova) è il sommario:
         // niente riquadro vuoto sotto.
         box.replaceChildren(heading, summary, ...(details.childElementCount > 0 ? [details] : []), actions);
@@ -709,7 +710,7 @@ export async function openSlashPalette(
     cancel.type = "button";
     cancel.textContent = t("app.cancel");
     cancel.addEventListener("click", returnToList);
-    actions.append(submit, cancel);
+    placeActions(actions, [submit, cancel]);
     form.append(actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -1189,7 +1190,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   cancel.type = "button";
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", closeCommandPalette);
-  actions.append(confirm, cancel);
+  placeActions(actions, [confirm, cancel]);
   form.appendChild(actions);
 
   form.addEventListener("submit", (e) => {
@@ -1359,7 +1360,7 @@ function showLayer(
   const cancel = document.createElement("button");
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", closeCommandPalette);
-  actions.append(apply, cancel);
+  placeActions(actions, [apply, cancel]);
   box.appendChild(actions);
   // Dall'inizio, come il dialogo del kit: il fuoco va su «Applica», in fondo,
   // senza far scorrere il piano; e la scatola non resta scorsa dall'elenco.

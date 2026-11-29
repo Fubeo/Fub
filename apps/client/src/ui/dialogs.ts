@@ -15,6 +15,7 @@ import { trapFocus } from "./a11y";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { enterSurface, exitSurface } from "./motion";
 import { composingKey } from "../kit/ime";
+import { placeActions } from "../kit/dialog-order";
 
 /// Una finestra aperta: la `.modale` col suo titolo, il fuoco intrappolato
 /// ed Esc. Il contenuto va in `box`.
@@ -80,7 +81,8 @@ export function openFrame(title: string, onDismiss: () => void): Frame {
   return { overlay, box, close };
 }
 
-/// La riga dei pulsanti: conferma, che invia il modulo, e Annulla.
+/// La riga dei pulsanti: Annulla e la conferma, che invia il modulo, nell'ordine
+/// di ogni finestra (`kit/dialog-order.ts`).
 export function actions(okLabel: string, onCancel: () => void): HTMLElement {
   const row = document.createElement("div");
   row.className = "palette-actions";
@@ -92,7 +94,7 @@ export function actions(okLabel: string, onCancel: () => void): HTMLElement {
   cancel.type = "button";
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", onCancel);
-  row.append(ok, cancel);
+  placeActions(row, [ok, cancel]);
   return row;
 }
 
