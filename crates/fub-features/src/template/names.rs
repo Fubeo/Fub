@@ -77,20 +77,26 @@ pub(super) fn unique(
         ));
     }
     let id = unique_name(args, host)?;
-    let body = match template {
+    let body = match &template {
         Some(tpl) => {
-            let grezzo = host.read_document(&DocId::new(with_extension(host, &tpl)?))?;
+            let grezzo = host.read_document(&DocId::new(with_extension(host, tpl)?))?;
             let ctx = context(host)?;
             expand_full(&grezzo, &file_name(&id), &ctx, host)?
         }
         None => String::new(),
     };
     host.create_document(&id, &body)?;
+    let failed = if template.is_some() {
+        strip_marks(host, &id)
+    } else {
+        Vec::new()
+    };
     Ok(created(
         Text::message(D_UNIQUE, vec![Arg::text(A_DOC, id.as_str())]),
         Text::message(U_UNIQUE, vec![Arg::text(A_DOC, id.as_str())]),
         id,
-    ))
+    )
+    .partially(super::create::unmark_partial(failed)))
 }
 
 /// La chiave del nome di una nota unica senza nome né prefisso, nella lingua

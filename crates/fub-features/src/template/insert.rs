@@ -184,6 +184,9 @@ pub(super) fn insert_template(
     } else {
         (Vec::new(), expanded)
     };
+    // Il segno di modello resta nel modello: nella nota che lo riceve non
+    // arriva (vedi `marks`).
+    let props = unmarked_properties(host, props);
     let missing = if merge_props && !props.is_empty() {
         missing_properties(host, &doc, &props)?
     } else {
