@@ -30,6 +30,7 @@ import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { refreshOn, registerPanel, unregisterPanel, type Panel } from "../ui/panel-host";
 import { primaryView } from "../ui/views";
 import { captureShellGeometry } from "./shell-geometry";
+import { showInSidePanel, toggleInSidePanel } from "../ui/side-panels";
 
 let currentId: string | null = null;
 let lastLoadedId: string | null = null;
@@ -169,8 +170,7 @@ export async function saveWorkspaceFlow(): Promise<WorkspaceEntry | null> {
 }
 
 export function loadWorkspaceFlow(): void {
-  const el = ensurePanel();
-  el.hidden = false;
+  showInSidePanel("sidebar", ensurePanel());
   void refreshWorkspacesPanel();
 }
 
@@ -200,11 +200,12 @@ export async function previewWorkspaceReport(id: string): Promise<string> {
 }
 
 /// Mostra o nasconde il pannello (`shell.workspace.toggle`). Si vede quando il
-/// suo elemento non è nascosto: nessun flag accanto al DOM che possa divergere.
+/// suo elemento non è nascosto e la barra laterale che lo contiene si vede:
+/// nessun flag accanto al DOM che possa divergere. Sta nella barra, quindi
+/// mostrarlo apre anche lei, che a finestra stretta e sul telefono è un
+/// cassetto chiuso.
 export function toggleWorkspacesPanel(): void {
-  const el = ensurePanel();
-  el.hidden = !el.hidden;
-  if (!el.hidden) void refreshWorkspacesPanel();
+  if (toggleInSidePanel("sidebar", ensurePanel())) void refreshWorkspacesPanel();
 }
 
 /// Monta il pannello dei workspace **nel registro dei pannelli**. I workspace

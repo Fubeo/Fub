@@ -298,6 +298,60 @@ describe("il contestuale di una voce dell'albero", () => {
     expect(labels()).not.toContain("Comprimi tutto");
   });
 
+  /// Le etichette del sottomenu «Organizza» del menu già aperto.
+  const organize = async (): Promise<string[]> => {
+    choose("Organizza");
+    await quiet();
+    return [...document.querySelectorAll<HTMLElement>(".context-submenu [role=\"menuitem\"]")]
+      .map((entry) => entry.querySelector(".menu-label")?.textContent ?? "");
+  };
+
+  // Una voce che sul telefono non può fare niente non si offre: la finestra
+  // in più e il file manager ci sono solo sul desktop.
+  it("sul desktop la nota offre la finestra nuova e la cartella del sistema", async () => {
+    await start();
+    contextOn(item("Benvenuto.md"));
+    await quiet();
+    expect(labels()).toContain("Apri in una nuova finestra");
+    expect(await organize()).toContain("Mostra nella cartella del sistema");
+  });
+
+  it("sul telefono la nota non offre né la finestra nuova né la cartella del sistema", async () => {
+    await start();
+    const { activeShell, declareShell } = await import("../platform/capabilities");
+    const { MOBILE_SHELL } = await import("../shells/mobile");
+    const desktop = activeShell();
+    declareShell(MOBILE_SHELL);
+    try {
+      contextOn(item("Benvenuto.md"));
+      await quiet();
+      expect(labels()).toContain("Apri a lato");
+      expect(labels()).not.toContain("Apri in una nuova finestra");
+      const inside = await organize();
+      expect(inside).toContain("Apri con un'altra app");
+      expect(inside).not.toContain("Mostra nella cartella del sistema");
+    } finally {
+      declareShell(desktop);
+    }
+  });
+
+  it("sul telefono la cartella non offre la cartella del sistema", async () => {
+    await start();
+    const { activeShell, declareShell } = await import("../platform/capabilities");
+    const { MOBILE_SHELL } = await import("../shells/mobile");
+    const desktop = activeShell();
+    declareShell(MOBILE_SHELL);
+    try {
+      contextOn(item("Guida"));
+      await quiet();
+      const inside = await organize();
+      expect(inside).toContain("Copia il percorso");
+      expect(inside).not.toContain("Mostra nella cartella del sistema");
+    } finally {
+      declareShell(desktop);
+    }
+  });
+
   it("sotto l'ultima voce resta il menu della radice", async () => {
     await start();
     document.getElementById("file-list")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
