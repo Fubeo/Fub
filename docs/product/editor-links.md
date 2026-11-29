@@ -71,6 +71,18 @@ celle delle tabelle e sulle schede (`link-gesture.ts`):
   entra nel blocco e Ctrl/Cmd col clic segue il link, come sul testo;
 - Alt col clic sbircia sempre; «Apri» del menu del link apre sempre.
 
+### La scheda al passaggio
+
+In Lettura il puntatore che sosta su un link apre la scheda della nota
+(`shells/scrittoio/sheets/link-card.ts`). In Scrittura, come nel prototipo,
+la scheda si apre solo con Ctrl (Cmd sul Mac) tenuto sopra il link, o premuto
+quando il puntatore ci sta già sopra: sul testo che si scrive una scheda a
+ogni passaggio starebbe in mezzo. Esc la chiude.
+
+Il menu del tasto destro su un link a una nota ha l'ordine del prototipo:
+Apri, Apri a lato, Sbircia, poi Copia il link e Togli il link; Anteprima e
+«Modifica il link…» sono in più.
+
 In Scrittura un wikilink a una nota che non c'è ancora ha il filo a tratti,
 nello stesso inchiostro; al passaggio la scheda del collegamento dice «Questa
 nota non esiste ancora.» con **Crea la nota**, e Ctrl col clic (Cmd sul Mac)

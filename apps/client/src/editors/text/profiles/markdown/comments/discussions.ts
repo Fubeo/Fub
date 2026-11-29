@@ -14,7 +14,8 @@ import type { SyntaxForm } from "../../../../../host/contract";
 import { errorText } from "../../../../../host/errors";
 import { openPopover, type PopoverHandle, type VirtualAnchor } from "../../../../../kit/popover";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { notify } from "../../../../../ui/notify";
+import { notify, withCode } from "../../../../../ui/notify";
+import { writeClipboardText } from "../../../../../platform/clipboard";
 import type { SurfacePanels } from "../../../../core/registry";
 import { commentsDeclared } from "../render-inline";
 import { liveStrings } from "../strings";
@@ -38,6 +39,9 @@ import {
 import { clearArchiveChanges, deleteChanges, readArchive, resolveChanges, type ArchivedDiscussion } from "./resolve";
 import { commentIcons, composerView, discussionView, type DiscussionView } from "./thread";
 import { commentsPanel } from "./inspector";
+import { commentWrittenNotice, replyWrittenNotice } from "./notice";
+import { canLinkComments, commentLink } from "./link";
+import { commentCount } from "./count";
 
 /// La scorciatoia di «Commenta» (la stessa del documento ricco).
 export const COMMENT_CHORD = "Mod-Alt-m";
@@ -55,6 +59,9 @@ export interface CommentsHost {
   reading(): HTMLElement;
   /// Porta la superficie in vista: Lettura o Scrittura, com'è.
   focus(): void;
+  /// Il nome della nota per «Link» nella discussione. Senza, il pulsante
+  /// non c'è.
+  page?(): string | null;
 }
 
 /// Che cosa vede il pannello: le discussioni aperte e quelle archiviate.
@@ -220,7 +227,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       return false;
     },
   });
-  const writing: Extension = [margin.extension, lit, follow, keys, markClick];
+  const writing: Extension = [margin.extension, lit, follow, keys, markClick, commentCount(forms)];
   const live: Extension = [writing, hiddenArchive];
 
   /// Scrive un gesto: una transazione sola, un passo d'annullamento.
@@ -304,6 +311,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
         reply: (text, name) => reply(text, name),
         resolve: () => finish("resolve"),
         remove: () => finish("delete"),
+        ...(host.page && canLinkComments(view.state) ? { link: copyLink } : {}),
       }, own);
       const passage = found.thread.passage;
       const handle = openPopover({
@@ -360,9 +368,30 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     host.withView((view) => {
       const found = currentDiscussion(view);
       if (!found || text.trim() === "") return;
-      const who = author(name);
-      const message = messageSource(signature(who, lastSigner().mode), stamp(new Date()), text, found.inCell);
-      write(view, { from: found.thread.to, insert: message }, "comment.reply");
+      const signed = signature(author(name), lastSigner().mode);
+      const date = stamp(new Date());
+      const message = messageSource(signed, date, text, found.inCell);
+      if (write(view, { from: found.thread.to, insert: message }, "comment.reply")) {
+        notify(replyWrittenNotice(signed, date, text, found.inCell), "info");
+      }
+    });
+  }
+
+  /// «Link»: copia il link al blocco del commento aperto; l'id del blocco,
+  /// se manca, si scrive in un passo d'annullamento suo, come «Copia il
+  /// link al blocco».
+  function copyLink(): void {
+    host.withView((view) => {
+      const found = currentDiscussion(view);
+      if (!found) return;
+      const target = commentLink(view.state, discussionAnchor(found.thread), host.page?.() ?? null);
+      if (!target) return;
+      if (target.changes && !write(view, target.changes, "comment.link")) return;
+      const { link, fragment: id } = target;
+      writeClipboardText(link).then(
+        () => notify(withCode((m) => t(target.changes ? "comments.link.copied_new" : "comments.link.copied", m), { link, id }), "info"),
+        (error: unknown) => notify(t("comments.link.failed", { reason: errorText(error, "specie") }), "guasto"),
+      );
     });
   }
 
@@ -480,7 +509,9 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       return;
     }
     const inCell = mapped.kind === "passage" && mapped.inCell;
-    const message = messageSource(signature(who, signer.mode), stamp(new Date()), text, inCell);
+    const signed = signature(who, signer.mode);
+    const date = stamp(new Date());
+    const message = messageSource(signed, date, text, inCell);
     const { changes, anchor } = newCommentChanges(view.state.doc, mapped, message);
     // La rete di sicurezza: un commento che il parser non leggerebbe come
     // commento non si scrive (il testo resterebbe con segni a vista).
@@ -488,7 +519,8 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       notify(t("comments.not_here"), "info");
       return;
     }
-    write(view, changes, "comment.add");
+    const quote = mapped.kind === "passage" ? view.state.sliceDoc(mapped.from, mapped.to) : null;
+    if (write(view, changes, "comment.add")) notify(commentWrittenNotice(quote, signed, date, text, inCell), "info");
   }
 
   function comment(): boolean {
