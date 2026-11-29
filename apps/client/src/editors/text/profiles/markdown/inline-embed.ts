@@ -11,9 +11,10 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import { WidgetType } from "@codemirror/view";
-import { noteCardKindOf } from "../../../core/cards/contract";
 import { icon as iconMarkup } from "../../../../ui/icons";
-import { isLiveCardFile, KIND_ICON } from "./live-cards";
+import { attachTooltip } from "../../../../ui/tooltip";
+import { isLiveCardFile } from "./live-cards";
+import { LINK_TARGET_ICON, linkTargetKind, linkTargetWords } from "./link-target";
 import type { LiveDeco } from "./livepreview-model";
 
 /// L'inizio di un link resa: per un embed l'icona della specie al posto di
@@ -24,17 +25,31 @@ export function linkOpening(embed: boolean, page: string, from: number, to: numb
   return { opening: { from, to, kind: "embed-icon", data: page }, markFrom: from };
 }
 
+/// Gli smontaggi delle didascalie delle icone, per `destroy`.
+const tooltips = new WeakMap<HTMLElement, () => void>();
+
 /// L'icona della specie del file incorporato `page`, la stessa della testata
-/// della sua scheda. Decorativa: il nome accanto dice già che cosa è.
+/// della sua scheda. Per il lettore di schermo è decorativa, il nome accanto
+/// dice già il file; al passaggio la didascalia dice la specie con le parole
+/// del menu del link («PDF incorporato», «PDF che manca»). `target` è il
+/// documento a cui l'indice ha risolto il nome (`null` manca, `undefined` non
+/// si sa ancora).
 export class EmbedIconWidget extends WidgetType {
-  constructor(readonly page: string) { super(); }
-  eq(other: EmbedIconWidget): boolean { return other.page === this.page; }
+  constructor(readonly page: string, readonly target: string | null | undefined = undefined) { super(); }
+  eq(other: EmbedIconWidget): boolean { return other.page === this.page && other.target === this.target; }
   toDOM(): HTMLElement {
+    const kind = linkTargetKind(this.page, this.target);
     const el = document.createElement("span");
     el.className = "cm-fub-embed-icon";
+    el.dataset.linkKind = kind;
     el.setAttribute("aria-hidden", "true");
-    el.innerHTML = iconMarkup(KIND_ICON[noteCardKindOf(this.page)]);
+    el.innerHTML = iconMarkup(LINK_TARGET_ICON[kind]);
+    tooltips.set(el, attachTooltip(el, linkTargetWords(kind, { embed: true, missing: this.target === null }).head));
     return el;
+  }
+  destroy(dom: HTMLElement): void {
+    tooltips.get(dom)?.();
+    tooltips.delete(dom);
   }
   ignoreEvent(): boolean { return false; }
 }

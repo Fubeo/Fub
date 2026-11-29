@@ -94,6 +94,15 @@ vista, non chiede niente. Una nota creata fa ricontrollare al cambio
 dell'indice i link che mancavano; una nota spostata o tolta, tutti quelli
 mostrati di recente.
 
+La stessa risposta dice anche che cosa c'è dall'altra parte del link: il
+menu del tasto destro e la pastiglia di un embed in una frase lo dicono con le
+stesse parole («Link al PDF», «Apri il PDF», «PDF incorporato», «PDF che
+manca»; `editors/text/profiles/markdown/link-target.ts`). Finché l'indice non
+ha risposto conta il nome scritto: un nome che finisce con l'estensione di un
+file noto nomina quel file, ogni altro nome è una nota. Il menu di un link
+che manca non offre di aprirlo: per una nota offre di crearla, per un file di
+cercarne il nome nel vault o di correggere il link.
+
 ## La scheda della nota
 
 Un paragrafo fatto soltanto di un wikilink (`[[Biblioteca civica]]`, anche con
