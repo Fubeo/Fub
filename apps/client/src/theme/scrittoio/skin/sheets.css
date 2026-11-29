@@ -1153,8 +1153,10 @@
 /* Un paragrafo fatto soltanto di un wikilink, fuori dal cursore
    (`editors/text/profiles/markdown/link-card.ts`, il prototipo `.card`). Sta
    nella pagina, e ne prende la tavolozza. */
+/* L'aria intorno è padding: CodeMirror misura il widget sul suo bordo, e un
+   margine faceva scendere ogni riga sotto la scheda (IMP-155). */
 .cm-fub-note-card {
-  margin: 4px 0;
+  padding: 4px 0;
 }
 .cm-fub-note-card-main {
   display: flex;

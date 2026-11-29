@@ -504,6 +504,21 @@ export class TableWidget extends WidgetType {
       && other.readOnly === this.readOnly && other.offset === this.offset;
   }
 
+  /// I bordi delle righe della tabella, come nel prototipo (il velo di un
+  /// blocco è la sua tabella, e «Aggiungi una riga» le sta fuori): non la
+  /// riga delle lettere, che sale nello spazio sopra, né l'aria sotto, che è
+  /// padding della cornice. Chi li chiede è il velo della selezione di
+  /// blocchi. Un filo all'inizio (`pos` 0) o alla fine, come CodeMirror fa
+  /// per un widget di blocco.
+  coordsAt(dom: HTMLElement, pos: number): { left: number; right: number; top: number; bottom: number } | null {
+    const rows = dom.querySelector(".tb-grid table > tbody");
+    if (!rows) return null;
+    const box = rows.getBoundingClientRect();
+    if (box.bottom <= box.top) return null;
+    const x = pos === 0 ? box.left : box.right;
+    return { left: x, right: x, top: box.top, bottom: box.bottom };
+  }
+
   toDOM(view: EditorView): HTMLElement {
     const parsed = parseTable(this.block.source)!;
     const controller = new TableController(view, this, parsed);

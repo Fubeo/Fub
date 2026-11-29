@@ -313,8 +313,13 @@
   margin-bottom: 0;
 }
 /* Un widget della Live è un blocco isolato seguito da una riga a zero: il suo
-   stacco è padding dell'involucro, che CodeMirror misura (un margine no). */
+   stacco è padding dell'involucro, che CodeMirror misura (un margine no).
+   `flow-root` tiene dentro anche i margini dei figli (la figura di
+   un'immagine o di una Base incorporata): usciti, spostavano il widget e ogni
+   riga sotto rispetto a dove CodeMirror le misura, e il velo della selezione
+   di blocchi con loro (IMP-155). */
 .cm-editor .cm-content .cm-markdown-block {
+  display: flow-root;
   margin: 0;
   padding: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
 }
@@ -504,7 +509,12 @@
 }
 /* Il segnalibro web (K8): un indirizzo da solo è una scheda con il titolo,
    due righe di descrizione e il sito con la sua icona. Senza scheda, l'indirizzo
-   e il pulsante che la chiede, nei toni del margine. */
+   e il pulsante che la chiede, nei toni del margine. Il suo posto tiene
+   dentro i margini (`flow-root`): CodeMirror misura il widget sul bordo del
+   posto, e le righe sotto restano dove le misura (IMP-155). */
+.cm-editor .cm-content .cm-fub-link-card-slot {
+  display: flow-root;
+}
 .cm-editor .cm-content .cm-fub-link-card {
   display: flex;
   align-items: center;
