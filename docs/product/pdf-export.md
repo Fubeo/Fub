@@ -169,7 +169,10 @@ le guide dei margini in [`export/guides.ts`](../../apps/client/src/export/guides
 - **Il frontespizio** ha l'icona della nota, il titolo, fino a quattro
   proprietà, l'autore e la data, con il filo d'accento sul bordo; non ha
   testata né piè e non si numera. Con il frontespizio il titolo in cima
-  alla nota esce dalle pagine.
+  alla nota esce dalle pagine. Il tipo della nota (`tipo: "[[Tipi/Libro]]"`)
+  non è fra le proprietà; un `tipo` che non nomina un tipo di Fub
+  (`tipo: cliente`, scritto come in Obsidian) è una proprietà come le altre,
+  e si vede ([le convenzioni delle note](../reference/note-conventions.md)).
 - **L'indice** arriva fino ai Titoli 2 o anche ai 3 e porta i numeri che le
   pagine stampano davvero: si impagina in due passi (prima con il numero più
   largo, poi con quelli veri, finché le sue pagine non cambiano più). Un

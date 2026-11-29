@@ -20,7 +20,9 @@ punto di lettura resta fermo ([come le note](editor-transclusion.md)).
 
 Non sono schede le note ([trasclusione viva](editor-transclusion.md)), le
 immagini, i suoni, i video e le Basi, che la nota mostra a modo suo; una lavagna
-è una [zona lavagna](#la-zona-lavagna). Un embed in una frase resta un embed.
+è una [zona lavagna](#la-zona-lavagna). Un embed in una frase, o a capo senza
+riga vuota, è una pastiglia con icona e nome; il tasto destro offre **Mostra
+come scheda**, che lo porta in un paragrafo suo (non in liste, citazioni, tabelle).
 
 ## Tre stati
 
@@ -139,8 +141,7 @@ salvataggio va al disegno, mai alla nota.
 - Un SVG fatto altrove resta un'immagine ferma: si rende modificabile
   aprendolo, perché adottarlo riscrive la sua radice.
 - Un disegno oltre 64 MiB resta un'immagine ferma che dice di essere troppo
-  grande; uno oltre 20 MiB si apre ma si guarda soltanto, come in un
-  riquadro.
+  grande; uno oltre 20 MiB si apre ma si guarda soltanto, come in un riquadro.
 - Col componente dei disegni spento la scheda resta il disegno fermo.
 - Sulla lavagna un `.svg` resta una scheda d'immagine.
 - Da attiva, Esc annulla prima il gesto in corso o toglie la scelta, poi esce
@@ -182,8 +183,7 @@ colonna che si legge dall'alto in basso; posizioni, fili e tratti stanno nel
 La specie è `editors/core/cards/kinds/canvas.ts`, che monta la superficie
 della lavagna (`editors/canvas/surface.ts`) in forma compatta: due editor
 dalla porta degli editor, quello di sola lettura a riposo e quello che scrive
-da attiva. La pelle sta nella sezione T47 di
-`theme/scrittoio/skin/live-cards.css`.
+da attiva. La pelle sta nella sezione T47 di `theme/scrittoio/skin/live-cards.css`.
 
 ## Dalla nota alla lavagna, e ritorno
 
@@ -438,7 +438,7 @@ foglio (`SurfaceActiveCell`, `editors/grid/compact.ts`).
 L'ospite è `apps/client/src/editors/text/profiles/markdown/live-cards.ts`, che
 monta le specie di `editors/core/cards/` come widget di blocco; arriva con un
 `import()` alla prima scheda, mai all'apertura dell'app. Il file Markdown non
-cambia: l'embed si legge e si scrive com'è.
+cambia: l'embed si legge e si scrive com'è; la pastiglia: `inline-embed.ts`.
 
 La scheda PDF è quella della lavagna (`editors/core/cards/kinds/pdf.ts`). Il
 testo della pagina in vista lo stende pdf.js (`renderText` del motore in

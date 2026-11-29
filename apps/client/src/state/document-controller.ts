@@ -62,6 +62,7 @@ import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
 import { clearSheetNotices, moveSheetNotices, setRemovedNotice } from "./sheet-notices";
 import { noteProperties } from "../host/query";
+import { namesNoteType } from "./note-types";
 import type { Origin } from "../host/contract";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { keepsDiscardedText } from "./conflict-keep";
@@ -359,6 +360,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         await documentSessions.flush(doc);
       },
       properties: (doc) => noteProperties(doc),
+      namesNoteType,
       title: pageName,
       invoke: (command, args, mode) => api.invokeCommand(command, args, mode),
       listen: (handler) => onEvent("custom", (event) => handler(event.topic, event.payload)),

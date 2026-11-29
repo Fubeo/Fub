@@ -626,6 +626,8 @@
     "cm-fub-wikilink",
     "cm-fub-link-pill",
     "cm-fub-person",
+    "cm-fub-embed",
+    "cm-fub-embed-icon",
     "callout",
     "cm-fub-code-line",
     "math-block",
@@ -3213,6 +3215,8 @@
     "cm-fub-wikilink": "contenuto",
     "cm-fub-link-pill": "contenuto",
     "cm-fub-person": "contenuto",
+    "cm-fub-embed": "contenuto",
+    "cm-fub-embed-icon": "contenuto",
     "callout": "contenuto",
     "cm-fub-code-line": "contenuto",
     "math-block": "contenuto",
@@ -6946,7 +6950,9 @@
         "cm-fub-link",
         "cm-fub-wikilink",
         "cm-fub-link-pill",
-        "cm-fub-person"
+        "cm-fub-person",
+        "cm-fub-embed",
+        "cm-fub-embed-icon"
       ],
       "states": [
         "rest",
@@ -13763,7 +13769,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2585,
+    "hooks": 2587,
     "state_names": 7,
     "assigned_states": 1246,
     "components": 371,

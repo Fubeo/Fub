@@ -7018,6 +7018,42 @@ kbd,
   color: var(--accent);
   font-weight: 700;
 }
+/* Un embed in mezzo al testo (UX-2805): resta un embed e si vede come tale,
+   la testata di una scheda in piccolo. L'icona della specie (al posto di
+   `![[`) e il nome nel vassoio col filo della carta, come la pastiglia della
+   persona, senza il filo del collegamento; un nome lungo va a capo col suo
+   vassoio. Il file mancante ha il filo a tratti. Da solo nel suo paragrafo
+   diventa la scheda (`live-cards.ts`). Il prototipo non ha questo stato. */
+.cm-editor .cm-content .cm-fub-wikilink.cm-fub-embed {
+  padding: 0 6px 0 4px;
+  border-radius: var(--radius-chip);
+  background: var(--doc-fill-soft);
+  box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
+  font: var(--weight-medium) 0.82em / 1.6 var(--font-ui);
+  text-decoration: none;
+  vertical-align: 1px;
+}
+.cm-editor .cm-content .cm-fub-wikilink.cm-fub-embed:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.cm-editor .cm-content .cm-fub-wikilink.cm-fub-embed[data-wikilink-missing] {
+  box-shadow: none;
+  outline: 1px dashed var(--doc-rule-soft);
+  outline-offset: -1px;
+}
+.cm-editor .cm-content .cm-fub-embed-icon {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  color: var(--doc-gutter-fg);
+  vertical-align: -0.2em;
+}
+.cm-editor .cm-content .cm-fub-embed-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 /* Il segnalibro web (K8): un indirizzo da solo è una scheda con il titolo,
    due righe di descrizione e il sito con la sua icona. Senza scheda, l'indirizzo
    e il pulsante che la chiede, nei toni del margine. Il suo posto tiene

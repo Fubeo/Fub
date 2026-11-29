@@ -12,7 +12,7 @@ export const DOCUMENT: PartAnatomy = {
     { name: "document-inline", states: REST, hooks: ["cm-fub-near", "cm-fub-pending-mark", "cm-fub-ghost", "cm-fub-wavy", "cm-fub-placeholder", "cm-fub-heading-pill-button", "cm-fub-strong", "cm-fub-em", "cm-fub-strike", "cm-fub-code"] },
     { name: "document-link-card", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["cm-fub-link-card-slot", "cm-fub-link-card", "cm-fub-link-card-main", "cm-fub-link-card-text", "cm-fub-link-card-title", "cm-fub-link-card-desc", "cm-fub-link-card-site", "cm-fub-link-card-icon", "cm-fub-link-card-url", "cm-fub-link-card-note", "cm-fub-link-card-fetch"] },
     { name: "document-address-choice", states: [S("rest"), S("hover"), S("pressed"), S("focused")], hooks: ["cm-fub-address-choice", "cm-fub-address-choice-link", "cm-fub-address-choice-card", "cm-fub-address-choice-embed"] },
-    { name: "document-link", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["cm-fub-link", "cm-fub-wikilink", "cm-fub-link-pill", "cm-fub-person"] },
+    { name: "document-link", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["cm-fub-link", "cm-fub-wikilink", "cm-fub-link-pill", "cm-fub-person", "cm-fub-embed", "cm-fub-embed-icon"] },
     { name: "document-callout", states: [S("rest"), S("focused")], hooks: ["callout"] },
     { name: "document-code", states: [S("rest"), S("hover"), S("pressed"), S("focused")], hooks: ["cm-fub-code-line"] },
     { name: "document-figure", states: REST, hooks: ["math-block", "cm-fub-image", "mermaid-diagram"] },
