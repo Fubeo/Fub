@@ -116,11 +116,11 @@ fn l_importazione_si_sceglie_per_nome_e_ogni_comando_vede_le_sue() {
 
     let staged = (
         "shell-2222".to_string(),
-        "keep.json — in anteprima, 2023-11-14 22:14".to_string(),
+        "keep.json — in anteprima, 14/11/2023 22:14".to_string(),
     );
     let committed = (
         "shell-1111".to_string(),
-        "bear.json — importata, 2023-11-14 22:13".to_string(),
+        "bear.json — importata, 14/11/2023 22:13".to_string(),
     );
     assert_eq!(offered("import.commit", &host), vec![staged.clone()]);
     assert_eq!(offered("import.cancel", &host), vec![staged.clone()]);
@@ -252,7 +252,7 @@ fn stato_e_campione_rispondono_con_una_frase_e_i_dati_restano_nell_effetto() {
         .unwrap();
     let said = in_italiano(status.notify.as_ref().unwrap(), "import.status");
     assert!(
-        said.starts_with("L'importazione di «bear.json» è in anteprima dal 2023-11-14"),
+        said.starts_with("L'importazione di «bear.json» è in anteprima dal 14/11/2023"),
         "{said}"
     );
     assert!(said.contains("Note da importare: 2"), "{said}");
