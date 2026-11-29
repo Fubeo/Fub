@@ -126,14 +126,14 @@ pub(super) const REMINDER_MORE: &str = "reminder_more";
 pub(super) const REMINDER_MANY: &str = "reminder_many";
 const COUNT: &str = "count";
 
-/// L'impostazione «All'avvio, anche i promemoria già suonati». Spenta (di
+/// L'impostazione «All'avvio, anche i promemoria già visti». Spenta (di
 /// serie) l'elenco dei promemoria passati mostra solo quelli che non si sono
 /// visti: arrivati a Fub chiuso, a notifiche spente o con una notifica che il
-/// sistema ha rifiutato. Accesa, mostra anche quelli già suonati a schermo,
-/// in un gruppo a parte. La legge la shell (`apps/client/src/panels/reminders.ts`);
-/// quali si sono visti lo ricorda il notificatore dell'app
-/// (`crates/fub-app/src/promemoria.rs`), nello stato di vista della macchina.
-/// È della macchina come quel ricordo.
+/// sistema ha rifiutato, e non ancora mostrati dall'elenco stesso. Accesa,
+/// mostra anche quelli già visti, in un gruppo a parte. La legge la shell
+/// (`apps/client/src/panels/reminders.ts`); quali si sono visti lo ricordano
+/// il notificatore dell'app (`crates/fub-app/src/promemoria.rs`) e l'elenco,
+/// nello stato di vista della macchina. È della macchina come quel ricordo.
 pub const STARTUP_RUNG_KEY: &str = "tasks.startup_rung";
 pub(super) const S_STARTUP_RUNG: &str = "s_startup_rung";
 pub(super) const S_STARTUP_RUNG_DESC: &str = "s_startup_rung_desc";
