@@ -283,7 +283,16 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   raggiunto da una voce dello schema o da un collegamento dell'ispettore, il
   Tab che esce dal cassetto) chiude il cassetto prima che arrivi una battuta,
   e resta dove è andato. Il fuoco sulla rail, sulla barra, in un menu o in un
-  dialogo, che stanno sopra il velo, lo lascia aperto.
+  dialogo, che stanno sopra il velo, lo lascia aperto. I pannelli che vivono
+  dentro la barra laterale (segnalibri, workspace) si mostrano con
+  `showInSidePanel` e `toggleInSidePanel` di `ui/side-panels.ts`: mostrarli
+  apre anche la barra, e «Mostra o nascondi» li nasconde solo quando si
+  vedono davvero, non quando la barra è un cassetto chiuso.
+- **Voci che la shell non regge.** Una voce che la shell attiva non può
+  eseguire non si offre (`platformSupports`): sul telefono il menu
+  dell'albero non ha «Apri in una nuova finestra» (`multipleWindows`) né
+  «Mostra nella cartella del sistema» (`fileManager`), e l'avviso del PDF
+  salvato offre solo «Apri».
 - **Aperture decise dalla shell.** Le aperture vanno in fila e vince l'ultima
   chiesta. La prima nota di un vault senza schede e la nota d'avvio
   (`files.startup`) la shell le decide da sola, prima di un'attesa
