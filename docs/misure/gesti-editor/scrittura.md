@@ -47,7 +47,7 @@ Così la prima misura, del 2026-11-21; il ripasso sopra la rifà con le sonde.
 | 5 | Esc chiude il «/» e lascia il testo | tasto Esc | 4391-4400, 3151 | chiude, il «/» resta | chiude, il «/» resta | uguale | - |
 | 6 | Frecce ↓ due volte | tasti freccia | 3145-3146 | evidenzia «Titolo 1» | evidenzia «Titolo 1» | uguale | si parte dal gruppo «Testo», come nel prototipo |
 | 7 | Frecce ← → fra le tessere | tessere rapide | 3147 | due volte → porta su «Riquadro» | due volte → porta su «Riquadro» | uguale | - |
-| 8 | Tab va al gruppo dopo | tasto Tab | 3148 | va alla prima voce di «Testo» | va alla prima voce di «Testo» («Testo normale») | uguale | - |
+| 8 | Tab va al gruppo dopo | tasto Tab | 3148 | va alla prima voce di «Testo» | va alla prima voce di «Testo» | uguale | - |
 | 9 | Passaggio del mouse su una voce | voci del menu | 3138 | cambia la voce attiva | cambia la voce attiva | uguale | - |
 | 10 | Clic su una voce («Citazione») | voce del menu | 3137, 3123-3135 | citazione e avviso | citazione e avviso «Citazione» al posto della riga vuota. Senza menu: >» | uguale | - |
 | 11 | Invio su «Titolo 2» | voce del menu | 3123-3135 | titolo 2 e avviso «al posto della riga vuota» | «## » e avviso «Titolo 2» al posto della riga vuota. Senza menu: ##» | uguale | - |

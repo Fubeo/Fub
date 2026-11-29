@@ -627,10 +627,10 @@ describe("i blocchi", () => {
 
   it("mette «Testo» in testa, prima dei titoli della sua sezione, col nome breve del «/» (prototipo, `SL`)", async () => {
     declareBlocks();
-    world.specs.push(spec("markdown.heading.1", "Titolo 1"), spec("markdown.paragraph", "Testo normale"));
+    world.specs.push(spec("markdown.heading.1", "Titolo 1"), spec("markdown.paragraph", "Testo"));
     world.slash.push(
       { id: "markdown.heading.1", label: "Titolo 1", section: "text", action: true },
-      { id: "markdown.paragraph", label: "Testo normale", section: "text", action: true },
+      { id: "markdown.paragraph", label: "Testo", section: "text", action: true },
     );
     const answer = listing("blocks", "") as Awaited<ReturnType<typeof listing>>;
     expect(keys(answer.rows)).toEqual(["b:markdown.paragraph", "b:markdown.heading.1", "b:markdown.list.bullet", "b:markdown.table"]);

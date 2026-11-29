@@ -350,7 +350,7 @@ const IT = {
   "live.footnote.back": "Torna al rimando",
   "live.guide.open": "{sign} non chiuso",
   "live.heading.pill": "Titolo di livello {level}, cambia livello",
-  "live.heading.paragraph": "Testo normale",
+  "live.heading.paragraph": "Testo",
   "live.heading.level": "Titolo {level}",
   "live.hint.empty": "Scrivi qui",
   "live.hint.empty.slash": "Scrivi, oppure / per i blocchi e @ per persone e date",

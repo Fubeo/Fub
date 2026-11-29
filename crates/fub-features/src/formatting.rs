@@ -69,7 +69,7 @@ const BUTTONS: &[Button] = &[
     // Il tipo di paragrafo.
     [
         "markdown.paragraph",
-        "Testo normale",
+        "Testo",
         "Toglie il titolo dalle righe selezionate.",
         "Normal text",
         "Turns the selected headings back into plain lines.",

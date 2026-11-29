@@ -131,7 +131,7 @@ describe("il pannello del «/»", () => {
     made.update("", EMPTY);
     key("ArrowDown");
     expect(lit()?.classList.contains("slash-row")).toBe(true);
-    expect(lit()?.textContent).toContain("Testo normale");
+    expect(lit()?.textContent).toContain("Testo");
     expect(key("ArrowRight")).toBe(false);
     key("ArrowUp");
     expect(lit()?.classList.contains("slash-tile")).toBe(true);

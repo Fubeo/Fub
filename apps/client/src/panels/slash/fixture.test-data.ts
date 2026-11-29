@@ -3,7 +3,7 @@
 import type { CommandSpec } from "../../host/contract";
 
 export const FORMATTING: readonly (readonly [string, string])[] = [
-  ["markdown.paragraph", "Testo normale"],
+  ["markdown.paragraph", "Testo"],
   ["markdown.heading.1", "Titolo 1"],
   ["markdown.heading.2", "Titolo 2"],
   ["markdown.heading.3", "Titolo 3"],
