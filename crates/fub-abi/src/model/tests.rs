@@ -1362,3 +1362,65 @@ fn the_body_starts_after_any_frontmatter() {
         Err(Span::new(99, 100))
     );
 }
+
+/// Persone: nel registro con la parola `people`, si legge come una Relazione
+/// (una lista di link, un link solo è una lista di uno, una voce che non è un
+/// link resta testo), lega note come lei e non ha un bersaglio nel registro.
+/// Un registro di prima, senza `people`, si riscrive byte per byte.
+#[test]
+fn people_is_a_list_of_links_like_a_relation() {
+    let raw = concat!(
+        r#"{"version":1,"types":{"autori":"relation","persone":"people"},"#,
+        r#""targets":{"persone":"Persone"}}"#
+    );
+    let mut registry: PropertyTypes = serde_json::from_str(raw).unwrap();
+    assert_eq!(registry.resolve("persone"), Some(PropertyType::People));
+    assert!(PropertyType::People.links_notes());
+    assert!(!PropertyType::People.has_options());
+    // Il bersaglio di Persone è la cartella delle persone, non il registro:
+    // una parola scritta lì resta nel file e non vale.
+    assert_eq!(registry.target("persone"), None);
+    assert_eq!(
+        registry.relations().collect::<Vec<_>>(),
+        ["autori", "persone"]
+    );
+    assert_eq!(serde_json::to_string(&registry).unwrap(), raw);
+    let old = r#"{"version":1,"types":{"libri":"relation","voto":"number"}}"#;
+    let read: PropertyTypes = serde_json::from_str(old).unwrap();
+    assert_eq!(serde_json::to_string(&read).unwrap(), old);
+
+    let fm = Frontmatter(
+        serde_json::json!({
+            "persone": ["[[Persone/Anna Bianchi]]", "[[Luca Ferri|Luca]]", "Sara"],
+            "una": "[[Persone/Anna Bianchi]]",
+            "vuota": [],
+            "numero": 3
+        })
+        .as_object()
+        .unwrap()
+        .clone(),
+    );
+    for key in ["una", "vuota", "numero"] {
+        registry.types.insert(key.into(), PropertyType::People);
+    }
+    let get = |key| {
+        fm.property_with_types(key, &DateFormats::ISO, &registry)
+            .unwrap()
+    };
+    assert_eq!(
+        get("persone"),
+        PropertyValue::List(vec![
+            PropertyScalar::Link(LinkTarget::wiki("Persone/Anna Bianchi")),
+            PropertyScalar::Link(LinkTarget::wiki("Luca Ferri")),
+            PropertyScalar::Text("Sara".into()),
+        ])
+    );
+    assert_eq!(
+        get("una"),
+        PropertyValue::List(vec![PropertyScalar::Link(LinkTarget::wiki(
+            "Persone/Anna Bianchi"
+        ))])
+    );
+    assert_eq!(get("vuota"), PropertyValue::List(Vec::new()));
+    assert_eq!(get("numero"), PropertyValue::Unknown(serde_json::json!(3)));
+}

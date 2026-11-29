@@ -215,7 +215,7 @@ export function summariesWithRollup(summaries: readonly BaseSummaryDef[], column
 }
 
 /// I tipi di proprietà che il menu propone, nell'ordine dell'editor del tipo.
-export const PROPERTY_TYPES: readonly PropertyType[] = ["text", "number", "checkbox", "date", "date_time", "list", "tags", "select", "status", "relation", "url"];
+export const PROPERTY_TYPES: readonly PropertyType[] = ["text", "number", "checkbox", "date", "date_time", "list", "tags", "select", "status", "people", "relation", "url"];
 
 /// La colonna della nota (il nome del file), che non è una proprietà.
 export const NOTE_COLUMN = "\u0000file";
