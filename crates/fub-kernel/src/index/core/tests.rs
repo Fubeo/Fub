@@ -241,6 +241,115 @@ fn a_dot_folder_looks_next_to_the_note_that_names_the_attachment() {
     );
 }
 
+fn unknown(path: &str) -> VaultEntry {
+    VaultEntry {
+        kind: EntryKind::Unknown,
+        ..asset(path)
+    }
+}
+
+fn resolve_bare(
+    entries: &BTreeMap<DocId, VaultEntry>,
+    page: &str,
+    folder: Option<&str>,
+) -> Option<DocId> {
+    let names = EntryNames::of(entries);
+    resolve_entry_in_folder(
+        entries,
+        &names,
+        &DocId::new("Note/nota.md"),
+        &LinkTarget::wiki(page),
+        folder,
+    )
+}
+
+/// UX-2801: `[[Capitolo 3]]` trova `Capitolo 3.pdf`, per nome o per path
+/// senza estensione, come in Obsidian.
+#[test]
+fn a_name_without_extension_reaches_the_attachment_with_that_name() {
+    let pdf = "Tesi/Capitolo 3 - Analisi della letteratura.pdf";
+    let entries = BTreeMap::from([(DocId::new(pdf), asset(pdf))]);
+    for page in [
+        "Capitolo 3 - Analisi della letteratura",
+        "capitolo 3 - analisi della letteratura",
+        "Tesi/Capitolo 3 - Analisi della letteratura",
+        "Capitolo 3 - Analisi della letteratura.pdf",
+    ] {
+        assert_eq!(
+            resolve_bare(&entries, page, None),
+            Some(DocId::new(pdf)),
+            "{page}"
+        );
+    }
+    // Un'estensione d'allegato scritta è presa sul serio, e una parte del
+    // nome non basta.
+    for page in [
+        "Capitolo 3 - Analisi della letteratura.png",
+        "Capitolo 3",
+        "Analisi della letteratura",
+    ] {
+        assert_eq!(resolve_bare(&entries, page, None), None, "{page}");
+    }
+}
+
+/// Fra allegati omonimi senza estensione vale la regola dei nomi: la
+/// cartella degli allegati, poi il più vicino alla radice, poi l'ordine dei
+/// path. Un file che si chiama proprio così vince su chi ci arriva togliendo
+/// l'estensione, e un file ignoto non è un allegato.
+#[test]
+fn homonymous_attachments_without_extension_follow_the_naming_rule() {
+    let entries = BTreeMap::from([
+        (
+            DocId::new("Archivio/Relazione.pdf"),
+            asset("Archivio/Relazione.pdf"),
+        ),
+        (DocId::new("Relazione.png"), asset("Relazione.png")),
+        (DocId::new("Relazione.pdf"), asset("Relazione.pdf")),
+        (
+            DocId::new("Allegati/Relazione.jpg"),
+            asset("Allegati/Relazione.jpg"),
+        ),
+        (DocId::new("Note/LEGGIMI"), unknown("Note/LEGGIMI")),
+        (DocId::new("LEGGIMI.pdf"), asset("LEGGIMI.pdf")),
+        (DocId::new("dati.xyz"), unknown("dati.xyz")),
+    ]);
+    assert_eq!(
+        resolve_bare(&entries, "Relazione", None),
+        Some(DocId::new("Relazione.pdf"))
+    );
+    assert_eq!(
+        resolve_bare(&entries, "Relazione", Some("Allegati")),
+        Some(DocId::new("Allegati/Relazione.jpg"))
+    );
+    assert_eq!(
+        resolve_bare(&entries, "Archivio/Relazione", Some("Allegati")),
+        Some(DocId::new("Archivio/Relazione.pdf"))
+    );
+    assert_eq!(
+        resolve_bare(&entries, "LEGGIMI", None),
+        Some(DocId::new("Note/LEGGIMI"))
+    );
+    assert_eq!(resolve_bare(&entries, "dati", None), None);
+}
+
+/// Un allegato tolto o rinominato non lascia la sua chiave senza estensione.
+#[test]
+fn a_removed_attachment_leaves_no_name_without_extension() {
+    let mut names = EntryNames::default();
+    let id = DocId::new("Tesi/Capitolo 3.pdf");
+    names.insert_entry(&id, EntryKind::Asset);
+    assert_eq!(
+        names.named_without_extension("Capitolo 3", None),
+        Some(id.clone())
+    );
+    names.insert_entry(&id, EntryKind::Unknown);
+    assert_eq!(names.named_without_extension("Capitolo 3", None), None);
+    names.insert_entry(&id, EntryKind::Asset);
+    names.remove_entry(&id);
+    assert_eq!(names.named_without_extension("Capitolo 3", None), None);
+    assert_eq!(names.named_without_extension("Tesi/Capitolo 3", None), None);
+}
+
 #[test]
 fn a_path_link_with_a_fragment_names_the_same_point_as_a_wikilink() {
     // Un `[t](Note/Doppia.md#...)` nomina lo stesso punto di `[[Doppia#...]]`:

@@ -627,6 +627,11 @@ describe("il collegamento a una pagina di un PDF (T32)", () => {
     expect(await pdfTabs()).toHaveLength(1);
   });
 
+  it("UX-2801: [[guida]] senza estensione apre il PDF, senza «Crea la nota»", async () => {
+    const { openWikilink } = await start("off", "PdfCraft").then(() => import("./document"));
+    await openWikilink("guida", undefined, undefined, NOTE, { gesture: true }).then(() => waitFor("il PDF, non una nota nuova", () => shownPage() === "Pagina 1 di 5"));
+  });
+
   it("un PDF rotto resta l'errore di sempre", async () => {
     box.broken = true;
     try {
