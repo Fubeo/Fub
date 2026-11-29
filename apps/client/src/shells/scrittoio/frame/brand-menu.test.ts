@@ -2,7 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import { BRAND_HIDDEN_QUERY, mountBrandMenu } from "./brand-menu";
+import { createManualDriver, setMotionDriver, setMotionPreference, type ManualDriver } from "../../../moto";
+import { BRAND_HIDDEN_QUERY, COVERS_PILL, mountBrandMenu } from "./brand-menu";
 
 /// Gli osservatori consegnano a fine giro.
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -13,7 +14,7 @@ function markup(): void {
   document.body.innerHTML = `
     <header id="topbar">
       <button id="brand-menu" type="button" aria-haspopup="true" aria-expanded="false"><span id="brand-mark"></span></button>
-      <nav id="app-menu" role="menubar"><button id="menu-file" type="button">File</button><button id="menu-edit" type="button">Modifica</button></nav>
+      <nav id="app-menu" class="app-menu" role="menubar"><button id="menu-file" type="button">File</button><button id="menu-edit" type="button">Modifica</button></nav>
     </header>
     <main id="workspace"><button id="elsewhere" type="button"></button></main>`;
   place(8, 30);
@@ -438,5 +439,150 @@ describe("senza `matchMedia`", () => {
     } finally {
       Object.defineProperty(window, "matchMedia", { value: original, configurable: true, writable: true });
     }
+  });
+});
+
+// UX-201: la striscia si chiudeva con Esc solo col fuoco dentro di lei, e un
+// clic sulla pillola (che ferma il suo clic) la lasciava aperta.
+describe("la striscia come ogni altro menu", () => {
+  it("Esc la chiude anche col fuoco altrove, e il fuoco resta dov'è", async () => {
+    mountBrandMenu(lifetime);
+    brand().click();
+    el("elsewhere").focus();
+    const event = press(el("elsewhere"), "Escape");
+    expect(isOpen()).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(el("elsewhere"));
+    await settled();
+    expect(expanded()).toBe("false");
+  });
+
+  it("con una tendina aperta, Esc chiude prima la tendina: la striscia resta", () => {
+    mountBrandMenu(lifetime);
+    brand().click();
+    const dropdown = document.createElement("div");
+    dropdown.id = "context-menu";
+    document.body.append(dropdown);
+    const event = press(el("menu-file"), "Escape");
+    expect(isOpen()).toBe(true);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("con una finestra modale aperta, Esc è suo", () => {
+    mountBrandMenu(lifetime);
+    brand().click();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    press(dialog, "Escape");
+    expect(isOpen()).toBe(true);
+  });
+
+  it("un clic su chi ferma il suo clic (la pillola) la chiude, e il clic gli arriva", () => {
+    const pill = document.createElement("button");
+    pill.id = "pill";
+    el("topbar").append(pill);
+    const opened = vi.fn();
+    witness.listen(pill, "click", (event) => {
+      event.stopPropagation();
+      opened();
+    });
+    mountBrandMenu(lifetime);
+    brand().click();
+    pill.click();
+    expect(isOpen()).toBe(false);
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it("una voce di una sua tendina la chiude dopo aver agito", () => {
+    mountBrandMenu(lifetime);
+    brand().click();
+    const dropdown = document.createElement("div");
+    dropdown.className = "context-menu";
+    const item = document.createElement("button");
+    dropdown.append(item);
+    document.body.append(dropdown);
+    let openWhenChosen: boolean | null = null;
+    witness.listen(item, "click", () => {
+      openWhenChosen = isOpen();
+    });
+    item.click();
+    expect(openWhenChosen).toBe(true);
+    expect(isOpen()).toBe(false);
+  });
+});
+
+// UX-001: la striscia compariva e spariva di colpo, unica fra i menu.
+describe("il moto della striscia", () => {
+  let driver: ManualDriver;
+  beforeEach(() => {
+    setMotionPreference("system");
+    driver = createManualDriver();
+    setMotionDriver(driver);
+    menu().getBoundingClientRect = () => new DOMRect(42, 0, 300, 36);
+  });
+  afterEach(() => {
+    setMotionDriver(null);
+    setMotionPreference("system");
+  });
+
+  it("entra con la corsa delle tendine ed esce lasciando un'immagine nella barra", () => {
+    mountBrandMenu(lifetime);
+    brand().click();
+    expect(driver.plays.map((play) => play.el)).toEqual([menu()]);
+    brand().click();
+    expect(isOpen()).toBe(false);
+    const ghost = driver.plays[driver.plays.length - 1]!.el;
+    expect(ghost).not.toBe(menu());
+    expect(ghost.closest("#topbar")).not.toBeNull();
+    expect(ghost.classList.contains("open")).toBe(true);
+    driver.advance(1000);
+    expect(ghost.isConnected).toBe(false);
+  });
+
+  it("col moto ridotto c'è e basta, in entrata e in uscita", () => {
+    setMotionPreference("reduced");
+    mountBrandMenu(lifetime);
+    brand().click();
+    brand().click();
+    expect(driver.plays).toHaveLength(0);
+  });
+
+  it("riaperta mentre esce, resta aperta: la vecchia uscita non la chiude", () => {
+    mountBrandMenu(lifetime);
+    brand().click();
+    brand().click();
+    driver.advance(30);
+    brand().click();
+    driver.advance(1000);
+    expect(isOpen()).toBe(true);
+    expect(el("topbar").querySelectorAll(".app-menu")).toHaveLength(1);
+  });
+});
+
+// UX-100: la striscia aperta copriva l'inizio del campo centrale.
+describe("la striscia e il campo centrale", () => {
+  function pillAt(left: number): void {
+    const pill = document.createElement("button");
+    pill.id = "pill";
+    pill.getBoundingClientRect = () => new DOMRect(left, 4, 400, 28);
+    el("topbar").append(pill);
+    menu().getBoundingClientRect = () => new DOMRect(42, 0, 314, 36);
+  }
+
+  it("dove la striscia arriverebbe sopra il campo, il campo si toglie finché è aperta", () => {
+    pillAt(325);
+    mountBrandMenu(lifetime);
+    brand().click();
+    expect(el("topbar").hasAttribute(COVERS_PILL)).toBe(true);
+    brand().click();
+    expect(el("topbar").hasAttribute(COVERS_PILL)).toBe(false);
+  });
+
+  it("dove c'è posto il campo resta", () => {
+    pillAt(430);
+    mountBrandMenu(lifetime);
+    brand().click();
+    expect(el("topbar").hasAttribute(COVERS_PILL)).toBe(false);
   });
 });

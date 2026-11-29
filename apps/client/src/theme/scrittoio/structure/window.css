@@ -178,12 +178,14 @@ body {
 /* Il menu dell'applicazione si apre dal marchio: a riposo non occupa la
    barra; aperto è una striscia che copre l'ala sinistra, subito dopo il
    marchio (`--brand-end` lo misura `frame/brand-menu.ts`). Le tendine restano
-   appese sotto le sue voci. */
+   appese sotto le sue voci. Le regole della striscia aperta valgono anche per
+   la sua immagine che esce (`ui/motion.ts`), che resta nella barra ma senza
+   `id`: per questo passano dalla classe. */
 #app-menu {
   display: none;
 }
 
-#app-menu.open {
+#topbar .app-menu.open {
   display: flex;
   align-items: center;
   position: absolute;
@@ -196,9 +198,16 @@ body {
   z-index: var(--z-menu);
 }
 
-#app-menu.open > button {
+#topbar .app-menu.open > button {
   height: var(--chrome-btn);
   flex: none;
+}
+
+/* Dove la striscia aperta arriverebbe sopra il campo centrale, il campo si
+   toglie finché lei è aperta (`frame/brand-menu.ts`): coperto a metà si
+   leggeva «erca o esegui…». */
+#topbar[data-menu-covers-pill] #pill {
+  visibility: hidden;
 }
 
 /* Il manico del menu compatto: `ui/titlebar.ts` lo accende sotto i 1100 px,

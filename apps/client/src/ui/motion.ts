@@ -8,6 +8,11 @@
 // View Transitions: animano una fotografia della pagina invece dell'elemento,
 // non sentono il livello del moto, e su alcuni WebKitGTK la cattura del
 // vecchio fotogramma fa cadere il processo.
+//
+// Col moto ridotto una superficie c'è e basta, in entrata come in uscita: è la
+// regola del prototipo (`.win *` senza animazioni), e tiene le due metà
+// uguali. Entrare sfumando e sparire in un fotogramma sembrava un'uscita
+// dimenticata (UX-042).
 import { POP_ENTER } from "../kit/pop-enter";
 import { DURATION, animate, enter, exitGhost, type Pose, type SpringName } from "../moto";
 
@@ -25,7 +30,8 @@ interface SurfaceMotion {
   readonly enterTimed?: Timed;
   /// L'uscita con durata e curva sue, invece di `leave` in `ease-in`.
   readonly leaveTimed?: Timed;
-  /// Che cosa resta nel livello «ridotto»; di serie la dissolvenza.
+  /// Che cosa resta nel livello «ridotto»; di serie niente, come l'uscita, che
+  /// col moto ridotto non lascia immagini (`prepareExit`).
   readonly reduced?: "none" | "fade";
 }
 
@@ -88,6 +94,13 @@ const SURFACES: readonly (readonly [string, SurfaceMotion])[] = [
     ".context-menu",
     { from: { y: -POP_ENTER.offset, scale: POP_ENTER.scale, opacity: 0 }, to: { opacity: 0 }, spring: "snap", leave: "state", enterTimed: POP_TIMED, reduced: "none" },
   ],
+  // La striscia del menu che il marchio apre: entra come un menu aperto da un
+  // pulsante (`popin`), ma di lato, dal marchio verso destra, perché si apre
+  // accanto a lui e non sotto. Esce sfumando in 90 ms, come le tendine.
+  [
+    ".app-menu",
+    { from: { x: -POP_ENTER.offset, scale: POP_ENTER.scale, opacity: 0 }, to: { opacity: 0 }, spring: "snap", leave: "state", enterTimed: POP_TIMED },
+  ],
   // Il disco del menu radiale cresce dal centro mentre lo strato appare.
   [".draw-radial", { ...FADE, part: { selector: ".draw-radial-ring", from: { scale: 0.8 } } }],
 ];
@@ -100,22 +113,24 @@ function motionOf(element: HTMLElement): SurfaceMotion {
 /// stava uscendo, riparte da dove quella era.
 export function enterSurface(element: HTMLElement): void {
   const motion = motionOf(element);
-  enter(element, { from: motion.from, spring: motion.spring, duration: motion.enterTimed?.ms, easing: motion.enterTimed?.easing, whenReduced: motion.reduced ?? "fade" });
+  enter(element, { from: motion.from, spring: motion.spring, duration: motion.enterTimed?.ms, easing: motion.enterTimed?.easing, whenReduced: motion.reduced ?? "none" });
   const part = motion.part ? element.querySelector<HTMLElement>(motion.part.selector) : null;
   if (part && motion.part) animate(part, { from: motion.part.from, spring: motion.spring, whenReduced: "none" });
 }
 
 /// Fa uscire una superficie: ne lascia un'immagine che se ne va, poi chiama
 /// subito `conceal`, che la nasconde o la toglie. Lo stato è già quello finale:
-/// chi apre un'altra superficie non trova questa sotto.
-export function exitSurface(element: HTMLElement, conceal: () => void): void {
+/// chi apre un'altra superficie non trova questa sotto. `layer` è dove posare
+/// l'immagine, se il suo aspetto dipende da chi la contiene (di serie il `body`).
+export function exitSurface(element: HTMLElement, conceal: () => void, layer?: HTMLElement): void {
   if (element.isConnected && !element.hidden) {
     const motion = motionOf(element);
     exitGhost(element, {
       to: motion.to,
       duration: motion.leaveTimed?.ms ?? DURATION[motion.leave],
       easing: motion.leaveTimed?.easing ?? "ease-in",
-      whenReduced: motion.reduced ?? "fade",
+      whenReduced: motion.reduced ?? "none",
+      layer,
     });
   }
   conceal();
