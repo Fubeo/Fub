@@ -1,0 +1,45 @@
+/* ——— Le penne comuni (ink-core.js): le stesse nel documento di testo e nel PDF (v31) ———
+   Il tratto vivo è un canvas che dipinge pieno; la trasparenza del pennarello e della matita, la grana e il
+   «moltiplica» dell'evidenziatore li dà questo foglio all'intero canvas, così i pezzi non si scuriscono dove
+   si sovrappongono. Poi il riquadro della penna (i tipi, le penne salvate) e il lazo con la sua barretta. */
+.ink-live[data-pen="pennarello"] { opacity: 0.9; }
+.ink-live[data-pen="matita"] { opacity: 0.92; -webkit-mask-image: var(--ink-grain); mask-image: var(--ink-grain); -webkit-mask-size: 12px; mask-size: 12px; }
+.ink-live[data-pen="hi"] { mix-blend-mode: multiply; }
+.pdv[data-paper="notte"] .ink-live[data-pen="hi"], .dx[data-ink="dark"] .ink-live[data-pen="hi"] { mix-blend-mode: normal; opacity: 0.34; }
+.ink-live[data-shape] { -webkit-mask-image: none; mask-image: none; }
+
+/* il riquadro della penna: in alto i sei tipi, in fondo le penne salvate */
+.pdk-kinds { padding-bottom: 5px; margin-bottom: 1px; border-bottom: 1px solid var(--border); }
+.pdk-saved { flex-wrap: wrap; justify-content: flex-start; max-width: 208px; padding-top: 5px; margin-top: 1px; border-top: 1px solid var(--border); }
+.pdk-k { position: relative; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.pdk-k:hover { background: var(--overlay-hover); color: var(--text); }
+.pdk-k:active { transform: scale(0.94); }
+.pdk-k[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+.pdk-k:disabled { opacity: 0.38; pointer-events: none; }
+.pdk-kd { position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px var(--sheet); }
+.pdk-add { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ink-sw { display: block; overflow: visible; }
+.ink-sw[data-pen="hi"] path { stroke-opacity: 0.8; }
+.ink-sw[data-pen="pennarello"] path { opacity: 0.9; }
+
+/* il lazo: il giro tratteggiato che scorre; il riquadro dei segni presi; i segni che si riscrivono */
+.ink-loop { fill: color-mix(in srgb, var(--accent) 7%, transparent); stroke: var(--accent); stroke-width: 1.25; stroke-dasharray: 5 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; animation: ink-ants 0.7s linear infinite; }
+@keyframes ink-ants { to { stroke-dashoffset: -9; } }
+.pdk-lsel { stroke-dasharray: 2 3; fill: color-mix(in srgb, var(--accent) 5%, transparent); }
+.pdk-play { opacity: 0; }
+
+/* la barretta del lazo: sopra il riquadro preso */
+.ink-sel { position: absolute; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-pop); color: var(--muted); }
+.ink-sel[hidden] { display: none; }
+.ink-sel-n { padding: 0 6px 0 8px; font-size: 12px; font-weight: 550; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ink-sel-sep { flex: none; width: 1px; height: 18px; margin: 0 2px; background: var(--border); }
+.ink-sel-b { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.ink-sel-b:hover { background: var(--overlay-hover); color: var(--text); }
+.ink-sel-b:active { transform: scale(0.94); }
+.ink-sel-b[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+.ink-sel-b:disabled { opacity: 0.38; pointer-events: none; }
+.ink-sel-b[data-ink="del"]:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.ink-dot { display: block; flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--border-strong); }
+.context-menu .ink-dot { flex: none; width: 14px; height: 14px; margin: 0 2px; }   /* flex: none batte `.context-menu button > span`, che lo allargava in un ovale */
+
+@media (prefers-reduced-motion: reduce) { .ink-loop { animation: none; } }

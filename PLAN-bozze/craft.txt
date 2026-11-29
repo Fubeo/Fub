@@ -1,0 +1,418 @@
+
+######## base
+titolo: La base comune dei motori Craft
+obiettivo: Una base sola per i tre motori nuovi: una revisione di craft-libs, un solo hayro, le regole delle patch, i confini e i tetti nuovi, prima che entri una riga di PdfCraft, LightCraft o PhotoCraft.
+fuori: Il codice di PdfCraft, LightCraft e PhotoCraft: entra nei loro piani. | Qualunque cambiamento visibile a chi usa Fub. | Contattare gli upstream per chiedere cambi: è una decisione dell'utente.
+dopo: I piani del PDF, della libreria e del ritocco partono da qui. Il piano dei documenti, se non ha ancora fatto il suo T2 (la copia di craft-libs), usa questa cartella invece di farne una sua a `93dac78`.
+ondate: 1 | 2 | 9 | 3 | 7 | 8 | 4 | 5 | 6
+chiede: Creare `Fubeo/pdfcraft`, `Fubeo/lightcraft`, `Fubeo/photocraft` e aggiornare `Fubeo/craft-libs` almeno a `b2d2a1e9` ([[base-t2]]): l'aggiornamento è deciso (29/11), ma le copie su GitHub le fai tu, perché il coder non ha i permessi. | Le righe gialle e rosse della tabella delle licenze ([[base-t9]]): arriva presto, ogni riga con una raccomandazione, così i piani dopo non si fermano a metà.
+scelte: I motori si aggiornano (deciso dall'utente il 29/11) | craft-libs alla revisione comune; GridCraft da v0.10.0 a v0.20.0 e VectorCraft da v0.11.1 a v0.24.1, con un piano piccolo a parte quando la base è ferma, sulla stessa revisione. | Una cartella `vendor/craft-libs` a una revisione sola, per tutti i motori | Oggi ogni pezzo di craft-libs ha la sua cartella e la sua revisione (`craft-docpath`, `craft-vectorcraft-format`). Con tre motori nuovi diventerebbero decine. Una revisione sola vuol dire un aggiornamento, un controllo, nessun doppione. | La revisione comune è almeno `b2d2a1e9` | È la più nuova che un motore chiede. Un motore che ne chiede una più vecchia si adatta con una patch; andare indietro romperebbe LightCraft. | Si copia solo ciò che serve, e la lista cresce con i piani | La base copia ciò che serve a [[base-t6]] (la famiglia di hayro). Ogni piano dopo allunga `gestiti` e rilancia l'aggiornamento alla stessa revisione: niente codice morto nel repository. | Un solo hayro: quello di PdfCraft | Il fork 0.7 ha le correzioni che servono al visore. L'esportazione dei PDF annotati passa a lui, con le stesse prove di oggi. | I tetti nuovi stanno in `check-motori.mjs` | È già il posto che guarda l'albero di ciò che si installa. Una lista di librerie vietate con le eccezioni scritte in `budgets.json`, ognuna col suo perché. | Le patch che spengono hanno un'intestazione fissa | Chi aggiorna un motore deve capire subito perché una patch c'è e quando si può togliere.
+extra: [object Object]
+assunzioni: Lo strumento `tools/vendor-craft/vendor.mjs` sa copiare una cartella di craft-libs con più crate dentro (oggi lo fa per un crate per cartella). Se non sa, [[base-t3]] lo estende con la sua autoprova. | Le API di craft-libs fra `9eb02be8` e `b2d2a1e9` non rompono ciò che PdfCraft usa. Se rompono, la patch di adattamento sta nel piano del PDF. | `verify-upstream` controlla la revisione anche sulla copia di Fub: senza l'aggiornamento di [[base-t2]] la CI è rossa. | Oggi hayro 0.6 lo usano solo `fub-features` (l'esportazione dei PDF annotati, le prove dell'esportazione delle note, l'esempio `pdf_prova`): verificato con `git grep` su `main` il 29/11.
+
+== T1 La decisione scritta: una base per i motori Craft
+breve: Un'ADR e la pagina dei motori aggiornata, prima di toccare il codice.
+perche: Le scelte di questo piano valgono per anni e per tre motori: il perché deve restare scritto.
+tocca: `docs/decisions/0253-una-base-per-i-motori-craft.md` (nuovo; il primo numero libero dopo quello del piano dei documenti) | `docs/decisions/README.md` | `docs/architecture/motori.md` (sezione nuova «Le librerie comuni dei motori»)
+non: Il codice; le ADR vecchie (si citano, non si cambiano).
+dipende: Niente.
+fare: Scrivere l'ADR dal modello `docs/decisions/template.md`: contesto (le quindici revisioni, i due hayro), decisione, alternative scartate (una cartella per crate; una copia di craft-libs per motore), conseguenze. | Regole che l'ADR fissa: una revisione sola; si aggiorna tutti insieme; ogni motore che chiede una revisione più vecchia si adatta con una patch; una patch che spegne una parte ha l'intestazione di [[base-t3]]; un solo motore che disegna PDF. | In `motori.md`: dove sta `vendor/craft-libs`, chi lo aggiorna, come si aggiunge un crate alla lista.
+casi: Se il numero 0253 è già preso quando il compito parte, si usa il primo libero e si corregge ogni rimando.
+fatto: L'ADR è nell'indice delle decisioni; `motori.md` descrive la cartella comune; i link delle due pagine si aprono.
+prova: node .github/scripts/check-doc-links.mjs && node .github/scripts/check-doc-orphans.mjs
+
+== T2 Le copie di Fub degli upstream
+breve: L'utente aggiorna la copia di craft-libs e crea le tre copie nuove.
+perche: Fub tiene una copia di ogni upstream che vendorizza, e la CI prova la revisione anche lì. La copia di craft-libs è ferma a `205042e406` (23/11 02:52), prima di `b2d2a1e9`; le tre copie dei motori non esistono.
+tocca: Nessun file del repository. Il rapporto del compito.
+non: Le copie su GitHub: le crea e le aggiorna l'utente. Il coder non ha i permessi e non li chiede.
+dipende: Niente.
+fare: Preparare per l'utente i comandi esatti, uno per copia, con la revisione o il tag da portare: `craft-libs` almeno a `b2d2a1e9`; `pdfcraft` al tag `v0.22.0`; `lightcraft` al tag `v0.22.0`; `photocraft` al tag `v0.23.1`. | Dire se le copie devono essere pubbliche o private come gli upstream (gli upstream sono pubblici). | Quando l'utente risponde, controllare con `git ls-remote` che ogni copia abbia la revisione, e scriverlo nel rapporto.
+casi: Se l'upstream ha pubblicato una versione più nuova nel frattempo, lo si dice all'utente con le differenze di licenza, se ce ne sono; la scelta resta la sua. | Se l'utente non vuole una copia, il motore entra con `mirror: null` in `motori.mjs` e il rapporto dice che `verify-upstream` lo prova solo sull'upstream.
+fatto: Le quattro revisioni si vedono con `git ls-remote` sulle copie di Fub, o l'utente ha scelto di farne a meno.
+prova: git ls-remote https://github.com/Fubeo/craft-libs | grep b2d2a1e9
+
+== T3 La cartella comune `vendor/craft-libs`
+breve: Una voce in `motori.mjs`, una revisione, la famiglia di hayro dentro.
+perche: È il posto unico da cui tutti i motori prendono craft-libs.
+tocca: `tools/vendor-craft/motori.mjs` (voce `craft-libs`) | `tools/vendor-craft/vendor.mjs` e la sua autoprova, solo se serve per più crate in una cartella | `vendor/craft-libs/` (nuovo: `UPSTREAM.md`, `upstream.lock`, `patches/`, `Cargo.toml`, `Cargo.lock`) | `Cargo.toml` della radice (le dipendenze per percorso) | `docs/map/repo.md`, `docs/map/dove-sta-x.md`
+non: Le cartelle `vendor/craft-docpath` e `vendor/craft-vectorcraft-format` (sono di [[base-t4]]); i crate di Fub.
+dipende: [[base-t1]] | [[base-t2]]
+fare: Aggiungere la voce `craft-libs` con `repository` `https://github.com/storytold/craft-libs`, `mirror` `https://github.com/Fubeo/craft-libs` e in `gestiti` solo i crate della famiglia di hayro che [[base-t6]] usa, più `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `rustfmt.toml`. | Lanciare `node tools/vendor-craft/vendor.mjs craft-libs update --rev b2d2a1e9` (o la revisione più nuova scelta con l'utente in [[base-t2]]). | Le prove `gate` della voce: la copia è l'upstream più le patch; `cargo deny check`; `check-motori.mjs`. | Regola delle patch, scritta in `UPSTREAM.md` e controllata da `vendor.mjs check`: ogni file in `patches/` comincia con tre righe, `Perché:`, `Cosa spegne o cambia:`, `Si toglie quando:`. Una patch senza le tre righe fa fallire il controllo. | Spiegare in `UPSTREAM.md` come un piano aggiunge un crate: allunga `gestiti`, rilancia `update` alla stessa revisione, mai a un'altra.
+casi: Un crate della famiglia di hayro che porta codice C o una licenza fuori lista: ci si ferma e lo si scrive (decide l'utente). | La copia di Fub più vecchia della revisione: `verify-upstream` rosso; lo si dice nel rapporto, non si cambia il controllo. | Un aggiornamento che tocca una revisione diversa da quella del lock: `vendor.mjs` lo rifiuta.
+fatto: `node tools/vendor-craft/vendor.mjs craft-libs check` verde; l'autoprova di `vendor.mjs` prova una patch senza intestazione (rossa) e una con (verde); `cargo deny check` verde.
+prova: node tools/vendor-craft/vendor.mjs self-test && node tools/vendor-craft/vendor.mjs craft-libs gate
+
+== T4 VectorCraft sulla revisione comune
+breve: Le due cartelle di craft-libs di VectorCraft entrano nella cartella comune, se i test lo permettono.
+perche: Oggi VectorCraft prende `docpath` e `vectorcraft-format` a revisioni loro: sono i primi doppioni della regola nuova.
+tocca: `tools/vendor-craft/motori.mjs` (le due voci e `gestiti` di `craft-libs`) | `vendor/vectorcraft/Cargo.toml` (i percorsi) | `vendor/craft-docpath/`, `vendor/craft-vectorcraft-format/` (tolte se il compito riesce) | `docs/map/dove-sta-x.md`
+non: Il codice di VectorCraft; le sue patch, salvo l'adattamento se serve.
+dipende: [[base-t3]]
+fare: Aggiungere `crates/docpath` e `crates/vectorcraft-format` a `gestiti` di `craft-libs` e rilanciare `update` alla stessa revisione. | Puntare `vendor/vectorcraft/Cargo.toml` alla cartella comune. | Lanciare le prove `gate` di VectorCraft. Se sono verdi, togliere le due voci e le due cartelle. | Se sono rosse, guardare quanto è grande l'adattamento: fino a circa 200 righe di patch, si fa; oltre, le due cartelle restano e il registro di `DECISIONS.md` dice perché.
+casi: Il formato su disco di `vectorcraft-format` cambiato fra le due revisioni: un disegno salvato prima deve aprirsi uguale. Le scene `draw-*` e le foto `disegno-*` del banco devono restare uguali. | Un test di VectorCraft che dipende dall'ora o dal carico: si rilancia una volta, poi si scrive.
+fatto: Le prove `gate` di VectorCraft verdi sulla cartella comune e le due cartelle tolte, oppure il perché scritto nel registro.
+prova: node tools/vendor-craft/vendor.mjs vectorcraft gate
+
+== T5 WordCraft sulla revisione comune
+breve: Il piano dei documenti prende craft-libs da qui.
+perche: Il piano dei documenti copia craft-libs a `93dac78`. Due copie di craft-libs sarebbero il doppione che questo piano vuole evitare.
+tocca: `tools/vendor-craft/motori.mjs` (`gestiti` di `craft-libs`) | `vendor/wordcraft/Cargo.toml` (i percorsi), se il piano dei documenti ha già fatto il suo T2 | il registro di `DECISIONS.md` del piano dei documenti, sul suo ramo
+non: Il codice di WordCraft; i compiti del piano dei documenti oltre il suo T2.
+dipende: [[base-t3]]
+fare: Leggere lo `Stato:` di T2 nel `PLAN.md` del piano dei documenti. | Se T2 non è fatto: scrivere nel registro di quel piano che T2 aggiunge i suoi crate a `vendor/craft-libs` invece di creare una cartella sua, e chiuso qui. | Se T2 è fatto: spostare i crate di WordCraft nella cartella comune, puntare `vendor/wordcraft/Cargo.toml` lì e lanciare le prove `gate` di WordCraft (test di WordCraft, `fub-format-rich`, `fub-features`). | Se WordCraft 0.19.1 non compila sulla revisione nuova, la patch di adattamento sta in `vendor/wordcraft/patches/` con l'intestazione di [[base-t3]].
+casi: Il piano dei documenti è a metà di T2 in un'altra sessione: non si tocca il suo ramo; si scrive al suo orchestratore e si aspetta. | Il correttore (`wordcraft-proof`) cambia risultato con la revisione nuova: i test del correttore lo dicono; un cambio di parole suggerite è un difetto da capire, non da accettare.
+fatto: Una sola copia di craft-libs nel repository, con WordCraft verde sopra; oppure il registro del piano dei documenti dice che T2 la usa.
+prova: node tools/vendor-craft/vendor.mjs wordcraft gate
+
+== T6 Un solo hayro
+breve: L'esportazione dei PDF annotati passa da hayro 0.6 al fork 0.7 di craft-libs.
+perche: PdfCraft disegna con il suo fork di hayro 0.7. Tenere anche il 0.6 vorrebbe dire due motori di disegno dei PDF, con difetti diversi.
+tocca: `crates/fub-features/Cargo.toml` (feature `draw`) | `crates/fub-features/src/draw/annotated/raster.rs`, `draw/annotated/layers.rs` | `crates/fub-features/examples/pdf_prova.rs` (il banco `bench/pdf-prova.mjs`) | le prove che ridisegnano i PDF: `src/pdf_export/tests.rs`, `src/pdf_export/writer_tests.rs`, `tests/draw_export/print_page.rs`, `tests/pdf_export_e2e.rs`, `tests/annotated_export.rs` | `docs/reference/budgets.json` (`librerie_doppie`, solo se cala) | `docs/product/pdf-export.md` se cambia qualcosa di visibile
+non: `lopdf` 0.45, `pdf-writer`, `svg2pdf`, `resvg`: restano come sono. Il formato `.fubann`.
+dipende: [[base-t3]]
+fare: Trovare ogni uso di `hayro` 0.6 con `cargo tree -i hayro -p fub-app --all-features`. | Sostituirlo con il crate del fork in `vendor/craft-libs`, con le stesse feature (i caratteri incorporati). | Prima del cambio, salvare le immagini che `annotated_export.rs` produce su tre PDF di prova (testo, scansione, pagine ruotate) in una cartella temporanea; dopo il cambio confrontarle. | Guardare il conto di `librerie_doppie` con `node .github/scripts/check-motori.mjs`: deve restare uguale o calare (per esempio `vello_cpu` 0.0.7 sostituito dallo 0.0.8 del fork).
+casi: Differenze di pochi pixel fra 0.6 e 0.7 sui bordi del testo: vanno bene se l'occhio non le vede; le immagini prima e dopo vanno nel rapporto. | Un PDF che lo 0.6 apriva e lo 0.7 no: è un difetto; si ferma e si scrive con il file. | Il conto di `librerie_doppie` che sale: ci si ferma e si scrive quale libreria e perché.
+fatto: `cargo tree -p fub-app --all-features` non contiene `hayro` 0.6; le prove dell'esportazione verdi; `bench/pdf-prova.mjs` dà gli stessi numeri di prima (dalla coda dei controlli pesanti); il conto delle librerie doppie non sale.
+prova: cargo nextest run -p fub-features --features draw
+
+== T7 I tetti nuovi sull'albero del prodotto
+breve: GPU, rete, crittografia nativa, motori JavaScript e modelli non entrano senza un perché scritto.
+perche: PdfCraft porta `boa` (JavaScript), `ocrs`, `aws-lc-sys` e `ring`; LightCraft porta `wgpu` e la sua rete (`lightcraft-fetch`, `rustls`); PhotoCraft porta la stampa (`winprint`, `reqwest` su Windows). Un aggiornamento distratto li farebbe entrare nel prodotto.
+tocca: `.github/scripts/check-motori.mjs` e la sua autoprova | `docs/reference/budgets.json` (lista `vietate` e lista `permessi`) | `docs/architecture/motori.md`
+non: Il tetto delle interfacce delle app Craft (resta com'è); `deny.toml`.
+dipende: [[base-t1]]
+fare: Aggiungere a `budgets.json` una lista `vietate`: `wgpu`, `wgpu-core`, `lightcraft-fetch`, `rustls`, `aws-lc-sys`, `aws-lc-rs`, `ring`, `boa_engine`, `ocrs`, `rten`, `candle-core`, `reqwest`, `ureq`, `winprint`. | Aggiungere una lista `permessi`: righe `[libreria, chi la porta, perché]`. Una libreria vietata è ammessa solo se la riga c'è. | Prima di scrivere la lista, guardare l'albero di oggi: se una libreria vietata c'è già (per esempio `rustls` per un altro motivo), va in `permessi` con il suo perché, non si toglie. | `check-motori.mjs` legge l'albero che già legge e dà errore con il nome della libreria e la catena che la tira dentro. | L'autoprova: un albero finto con `wgpu` senza permesso (rosso), con permesso (verde), con `ring` tirato da un crate di Fub (rosso con la catena giusta).
+casi: Una libreria vietata che entra solo come dipendenza di build: non conta (lo script guarda solo gli archi `normal`). | Una libreria vietata solo su Windows: conta, perché l'albero è `--target all`. | Un nome con trattino o trattino basso: si confrontano tutti e due.
+fatto: Autoprova verde con i tre casi; `node .github/scripts/check-motori.mjs` verde sull'albero di oggi.
+prova: node .github/scripts/check-motori.mjs --self-test && node .github/scripts/check-motori.mjs
+
+== T8 Il conto dei byte dei motori con buffer grandi
+breve: Un file tenuto intero in memoria, diviso fra host e motore, si conta una volta.
+perche: PdfCraft tiene ogni documento in un buffer unico (`Arc>`): una copia per guardarlo, due per modificarlo. LightCraft tiene anteprime grandi. Il tetto di `fub-motori` deve vederli, e senza contarli due volte.
+tocca: `crates/fub-motori/src/memoria.rs` | `crates/fub-motori/tests/memoria.rs` | `docs/architecture/motori.md` (sezione «Il tetto della memoria»)
+non: Il budget delle cache (`Budget`, `Cache`): un buffer di documento non è una cache e non si libera da solo.
+dipende: [[base-t1]]
+fare: Leggere come `Tetto` e `Resoconto` contano oggi i byte di un motore (`StatoVoce.byte`). | Se manca, aggiungere il modo di dichiarare un buffer condiviso per indirizzo: due voci che dichiarano lo stesso `Arc` lo contano una volta. | Test `un_buffer_condiviso_conta_una_volta`, `un_buffer_liberato_esce_dal_conto`, `due_documenti_due_buffer`. | Scrivere in `motori.md` che i buffer dei documenti contano nel tetto ma non si liberano per far posto: superato il tetto, si liberano prima le cache.
+casi: Un documento che si chiude mentre un lavoro tiene ancora l'`Arc`: il conto scende quando l'ultimo `Arc` cade, non prima. | Un buffer di più di 4 GiB su un sistema a 64 bit: il conto non trabocca.
+fatto: I tre test verdi; `motori.md` dice come si contano i buffer.
+prova: cargo nextest run -p fub-motori
+
+== T9 Le licenze dei tre motori, in anticipo
+breve: Una tabella delle licenze e dei dati che i tre motori porterebbero, per decidere una volta sola.
+perche: Fermarsi a metà di un piano per una licenza costa giorni. I pezzi dubbi si conoscono già: IJG in `jpeg-encoder`, CC-BY-SA dei modelli OCR e dei dati di lensfun, i caratteri Foxit (BSD-3), le CMap di Adobe, i caratteri OFL, i pesi GPL di rawnind, il modello YuNet.
+tocca: `docs/misure/licenze-motori-craft-2026-11.md` (nuovo: la tabella) | il rapporto del compito
+non: `deny.toml`, `THIRD_PARTY_NOTICES.md`: si cambiano solo dopo la risposta dell'utente, nei piani che ne hanno bisogno.
+dipende: Niente.
+fare: Per ogni motore, alla sua versione, elencare dal suo `Cargo.lock`, dal `NOTICE` e dalle cartelle `assets/` ogni licenza e ogni dato incorporato dei crate che il suo piano tiene. | Leggere i file dai sorgenti scaricati, senza compilare né eseguire niente dentro. | Per ogni riga: licenza, chi la porta, se è nella lista di `deny.toml`, se serve un avviso, se c'è un modo per farne a meno. | Consegnare all'utente la tabella con una raccomandazione per riga.
+casi: Una licenza scritta in modo diverso da SPDX (per esempio «MIT AND IJG»): si scrive com'è e come la legge `cargo deny`. | Un dato senza licenza dichiarata: si segna rosso; non entra finché non si sa.
+fatto: La tabella è scritta; l'utente ha risposto per ogni riga rossa o gialla; le risposte sono nel registro di `DECISIONS.md`.
+prova: nessuna prova automatica: il documento e la risposta dell'utente
+
+######## pdf
+titolo: Il PDF con PdfCraft
+obiettivo: PdfCraft prende il posto di pdf.js: prima sotto il visore di oggi, con la stessa resa misurata su un corpus; poi il visore nuovo del prototipo, le annotazioni dentro il PDF, i moduli, le pagine e l'oscuramento, con salvataggi che non rompono mai un file.
+fuori: Il JavaScript dentro i PDF, l'OCR, creare firme digitali, la stampa, la conversione da Office (LibreOffice), il confronto fra PDF, le misure, il 3D (PRC), il preflight e l'ottimizzazione: le patch di [[pdf-t2]] li spengono. | I moduli XFA dinamici: si mostra la loro versione statica, con un avviso. | Cambiare o togliere la password di un PDF. | L'interfaccia di PdfCraft e il suo server di automazione.
+dopo: Con [[pdf-t27]] pdf.js esce dal prodotto, il profilo `pdf` della lavagna lascia il posto alla vista nuova, e `pdfjs-dist` resta solo per il banco di confronto.
+ondate: 1 | 2 | 3 | 6 | 8 | 4 | 9 | 5 | 15 | 16 | 7 | 17 | 10 | 11 | 12 | 13 | 14 | 18 | 19 | 23 | 20 | 22 | 24 | 21 | 25 | 26 | 27
+chiede: La copia `Fubeo/pdfcraft` (è nella base, [[base-t2]]). | Lo sguardo sulle scene nuove del prototipo, ognuna prima del suo compito: i campi dei moduli ([[pdf-t22]]), l'organizzatore delle pagine ([[pdf-t23]]), l'oscuramento ([[pdf-t24]]).
+scelte: Il corpus privato resta su questo PC, senza chiave nella CI (deciso il 29/11) | Una chiave segreta è una scelta dell'utente, e il corpus resta privato. La CI usa il corpus pubblico; il privato gira qui a ogni unione del piano e i numeri vanno nel rapporto. Se un giorno l'utente crea la chiave, basta una riga in `ci.yml`. | Il motore gira in un worker WASM per la vista, e nativo nell'host per salvare e indicizzare | La vista non può aspettare l'host a ogni pagina; l'host deve verificare ogni salvataggio da solo, senza fidarsi dell'interfaccia (che per Fub non è fidata). | Prima PdfCraft sotto il visore di oggi, poi il visore nuovo | Così si misura il motore da solo, con le stesse viste e gli stessi test. Se la resa non regge, si torna indietro con un'impostazione, senza buttare la vista nuova. | Un'impostazione `pdf.motore` (`pdfjs` o `pdfcraft`) fino alla fine | Durante il passaggio chi trova un PDF che si vede male può tornare a pdf.js da solo. L'impostazione esce con pdf.js in [[pdf-t27]]. | Il cambio di motore si accende solo con il confronto verde | Il confronto con pdf.js sul corpus dà numeri: aperture, testo, pixel, tempi. Sotto le soglie di [[pdf-t10]] il valore di partenza resta pdf.js. | I link ai passi restano quelli di Obsidian | `#page=2&selection=4,0,4,163` conta gli elementi di testo di pdf.js. Il motore nuovo ricostruisce gli stessi elementi, provati contro le fixture di pdf.js: i link già scritti nelle note non si rompono. | Le annotazioni nuove vanno dentro il PDF, con eccezioni | Le vedono anche le altre app. Restano in `.fubann` per i file di sola lettura e per quelli certificati contro le modifiche; i `.fubann` di prima restano dove sono finché non li si sposta. | Un PDF firmato si salva solo in modo incrementale | Così la firma resta valida. Un'operazione che riscriverebbe tutto (oscurare) propone una copia e non tocca l'originale. | L'oscuramento salva una copia, di partenza | Toglie il testo per sempre: chi lo usa vuole un file nuovo da mandare, e l'originale intero resta. Un'impostazione permette di sovrascrivere, con la versione di prima tenuta. | Un solo `astuccio` per documenti e PDF | L'utente ha scelto un astuccio uguale ovunque. Il piano dei documenti lo monta nel profilo `pdf` della lavagna (Documenti T15); qui si sposta nella vista nuova senza rifarlo.
+extra: [object Object] | [object Object]
+assunzioni: Il motore di PdfCraft (`crates/engine`) compila per `wasm32-unknown-unknown` dopo le patch di [[pdf-t2]], come dice il suo rapporto (sul web disegna nel filo del worker, `threads = 0`). | La CSP dell'app resta `script-src 'self' 'wasm-unsafe-eval'` senza worker da blob: il worker è un file del pacchetto, come nel piano dei documenti (Documenti T17). | Il comando binario di salvataggio nasce nel piano dei documenti; se questo piano arriva prima, nasce qui con la stessa forma ([[pdf-t16]]). | Documenti T15 ha già messo l'astuccio nel profilo `pdf` della lavagna. Se non l'ha fatto, [[pdf-t18]] lo monta direttamente nella vista nuova e il registro lo dice. | Il testo dei PDF oggi non entra nell'indice di ricerca (si cerca per nome): [[pdf-t9]] lo aggiunge. | Le annotazioni in `.fubann` seguono `docs/reference/annotation-format.md`, che non cambia.
+
+== T1 La decisione scritta: PdfCraft al posto di pdf.js
+breve: Un'ADR con le scelte di questo piano, e la pagina dell'architettura.
+perche: Il cambio di motore tocca la vista, l'host, i link nelle note e i file degli utenti: il perché deve restare.
+tocca: `docs/decisions/0254-pdfcraft-al-posto-di-pdfjs.md` (nuovo; il primo numero libero) | `docs/decisions/README.md` | `docs/architecture/motori.md` (sezione «Il motore dei PDF») | `docs/architecture/components-and-boundaries.md` (righe di `fub-format-pdf` e `fub-pdf-wasm`)
+non: Le ADR 0247 e precedenti: si citano.
+dipende: [[base-t1]]
+fare: L'ADR fissa: worker per la vista e host per i file; il passaggio sotto `PdfEngine` con l'impostazione; le soglie del confronto; dove vanno le annotazioni; i firmati solo incrementali; le parti spente e perché. | Alternative scartate: tenere pdf.js e scrivere con `lopdf` (due motori, testo diverso fra vista e file); PdfCraft solo nell'host con le pagine mandate come immagini (troppo traffico per lo scorrimento a 60 Hz). | In `components-and-boundaries.md`: cosa possiede ogni pezzo e da cosa non dipende.
+casi: Il numero 0254 preso: il primo libero, e i rimandi corretti.
+fatto: L'ADR nell'indice; le due pagine dell'architettura descrivono i pezzi nuovi; i controlli dei link verdi.
+prova: node .github/scripts/check-doc-links.mjs && node .github/scripts/check-doc-orphans.mjs
+
+== T2 La copia di PdfCraft, con le parti spente
+breve: `vendor/pdfcraft` con solo i crate che servono, e le patch che spengono il resto.
+perche: Il motore di PdfCraft non ha feature: tira sempre dentro JavaScript (boa), OCR (con 12 MB di modelli CC-BY-SA), firma (`aws-lc-sys`, `ring`), stampa, esportazione e LibreOffice.
+tocca: `tools/vendor-craft/motori.mjs` (voce `pdfcraft`) | `vendor/pdfcraft/` (nuovo) | `tools/vendor-craft/motori.mjs` (`gestiti` di `craft-libs`: i crate che PdfCraft chiede) | `Cargo.toml` della radice | `docs/map/repo.md`, `docs/map/dove-sta-x.md` | `THIRD_PARTY_NOTICES.md` (caratteri Foxit BSD-3, Inter, JetBrains Mono e Dancing Script OFL, CMap di Adobe), con le risposte di [[base-t9]]
+non: I crate di Fub; `deny.toml` oltre ciò che l'utente ha deciso in [[base-t9]].
+dipende: [[base-t3]] | [[base-t7]] | [[base-t9]]
+fare: In `gestiti`: `crates/geom`, `filters`, `crypt`, `cos`, `content`, `model`, `fonts`, `render`, `annot`, `forms`, `edit`, `organize`, `redact`, `audit`, `engine`; `assets/fonts`; `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`. | Fuori: `js`, `ocr`, `sign`, `print`, `create`, `export`, `optimize`, `preflight`, `a11y`, `compare`, `measure`, `prc-render`, `xfa`, `xfdf`, `platform`, `ui-egui`, `automation`, `oracle`, `testkit` e gli asset `app-icon`, `demo`, `icons`. | Patch `0001-engine-parti-spente`: in `crates/engine/Cargo.toml` ogni crate fuori diventa una feature spenta; il codice che li chiama sta sotto `cfg(feature)`; i comandi che li vogliono rispondono `Unsupported` con il nome della parte, mai un pannello vuoto. | Patch `0002-caratteri-senza-ambiente`: `CRAFT_FONTS_DIR` diventa un parametro della configurazione (i caratteri arrivano come byte), perché una variabile d'ambiente vale per tutto il processo e nel worker non esiste. | Patch `0003-craft-libs-comune`: i percorsi di craft-libs puntano a `vendor/craft-libs`; gli adattamenti di API fra le revisioni di PdfCraft e quella comune. | `gate` della voce: copia uguale all'upstream più le patch; i test dei crate tenuti; `cargo build --target wasm32-unknown-unknown -p pdfcraft-engine`; `check-motori.mjs`; `check-engine-boundary.mjs`; `cargo deny check`.
+casi: Una patch che supera circa 1500 righe: ci si ferma e si scrive cosa resta legato (decide l'utente se scrivere all'upstream). | Un crate tenuto che tira dentro `aws-lc-sys` o `ring` (per esempio `crypt` per AES): si cerca la strada in puro Rust; se non c'è, ci si ferma. | Un test dell'upstream che usa un crate spento: si spegne con la stessa feature, non si cancella. | La copia di Fub che non ha il tag: `verify-upstream` rosso, detto nel rapporto.
+fatto: `node tools/vendor-craft/vendor.mjs pdfcraft gate` verde; `cargo tree -p fub-app --all-features` non contiene `boa_engine`, `ocrs`, `aws-lc-sys`, `ring`, `reqwest`; il motore compila per WASM.
+prova: node tools/vendor-craft/vendor.mjs pdfcraft gate
+
+== T3 Il modulo del worker: `fub-pdf-wasm`
+breve: Il motore come modulo WebAssembly senza import, con una superficie piccola e tipata.
+perche: La vista ha bisogno del motore vicino, senza passare dall'host per ogni riquadro di pagina.
+tocca: `crates/fub-pdf-wasm/` (nuovo: `Cargo.toml` con `crate-type = ["cdylib"]`, `src/lib.rs`, `src/protocollo.rs`, `tests/`) | `apps/client/build/pdf-wasm.mjs` (nuovo, fatto come `build/canvas-wasm.mjs`) e il suo test | `apps/client/vite.config.ts` (il plugin) | `docs/reference/pdf-worker.md` (nuovo: il protocollo)
+non: `build/canvas-wasm.mjs` (si copia la forma, non si cambia); `fub-abi`, WIT, IPC: il protocollo è interno fra il worker e il suo client, non un contratto di Fub.
+dipende: [[pdf-t2]]
+fare: Funzioni esportate, una per messaggio del prototipo (`src/pdf-doc.js`): `open(bytes, password?) → opened{n, first} | failed{reason} | needs_password | wrong_password`; `sizes() → [w,h]×n`; `outline()`; `render(page, scale, tile, tag) → rendered{rgba}` (RGBA premoltiplicato, nella memoria del modulo); `text(page)`; `find(query, opzioni)`; `apply(edit)`; `undo()`, `redo()`; `save() → byte`. | Le modifiche arrivano tipate (`enum` in `protocollo.rs` con le forme del prototipo: `add`, `set`, `del`, `swap`), e diventano `Edit` di PdfCraft. Niente JSON libero. | Tetti con nome: `MAX_SIDE` 8192 e `MAX_PIXELS` 64 000 000 dal motore; `MAX_BYTES_APERTI` (1 GiB, da [[pdf-t25]]); ogni pagina sotto `catch_unwind`: un panico dà `skipped{page, reason}`, mai un worker morto. | Il modulo non importa niente: `wasm-objdump -x` (o il test del plugin) controlla che la sezione import sia vuota. | Il plugin compila con `CARGO_TARGET_DIR=target/pdf-wasm`, emette `assets/fub-pdf-.wasm` e stampa la dimensione; in Vitest il modulo vero si compila solo per i test che lo chiedono.
+casi: Un PDF che manda il motore in un ciclo senza fine: il modulo non lo vede; lo ferma il client con il tempo massimo ([[pdf-t4]]). | Una pagina più grande dei tetti: si disegna a una scala più bassa e si dice nel messaggio. | Byte che non sono un PDF: `failed{reason: invalid}`. | Due `open` di seguito: il secondo chiude il primo e libera la memoria.
+fatto: Test Rust del protocollo su cinque PDF di prova (testo, scansione, ruotate, con password, rotto); sezione import vuota; il plugin costruisce il modulo in `npm run build`.
+prova: cargo nextest run -p fub-pdf-wasm && npx vitest run build/pdf-wasm.test.mjs
+
+== T4 Il client del worker: coda, ritiro, riavvio
+breve: Il documento del prototipo diventa codice dell'app: una sessione per PDF, una coda di richieste con priorità.
+perche: Il filo principale non disegna mai una pagina: chiede un riquadro e riceve un `ImageBitmap`. Una pagina uscita dallo schermo non deve costare niente.
+tocca: `apps/client/src/editors/pdf/engine/worker.ts` (nuovo: il punto d'ingresso del worker) | `apps/client/src/editors/pdf/engine/client.ts` (nuovo) | `apps/client/src/editors/pdf/engine/fake-worker.ts` (nuovo, per i test) | i loro test
+non: `editors/media/pdf-view.ts` (è di [[pdf-t5]]); `host/ipc.ts` (i byte arrivano dal protocollo `fub-asset`).
+dipende: [[pdf-t3]]
+fare: Seguire `PLAN-ui/src/pdf-doc.js` riga per riga: `pdfDoc` (una sessione per documento con `subs`), `pdfOpen` (i byte passano di mano con il trasferimento, nel filo principale non ne resta copia), `pdfHear`, la coda con priorità (prima ciò che si vede, poi i vicini, poi le miniature), una richiesta in volo, `cancel` per ritirare. | Il worker parte da un file del pacchetto (`new Worker(new URL(...), {type: 'module'})`), mai da un blob: la CSP lo vieta. | Tempo massimo per richiesta (`PDF_TEMPO_MAX_MS`, 20 s come il controllo dell'upstream): scaduto, il worker si ferma e riparte, il documento si riapre, la pagina dà «Questa pagina non si disegna» e le altre continuano. | Registro delle modifiche non ancora salvate: al riavvio si riapplicano nell'ordine; se una fallisce, il documento passa in sola lettura con il motivo, e niente si salva sopra il file. | Il worker finto risponde agli stessi messaggi con pagine colorate e testo fisso: i test della vista lo usano, senza compilare il motore.
+casi: Lo stesso PDF aperto in due fogli: una sessione, due viste. | Il file chiuso mentre una richiesta è in volo: la risposta arriva e si butta. | Una risposta vecchia dopo una nuova (zoom cambiato): vince la nuova; si confronta il `tag`. | Il worker che non parte (modulo mancante): stato `failed` con il motivo, e il pulsante «Apri con…» del sistema. | Ogni `addEventListener` ha il suo smontaggio (`check-listeners.mjs`).
+fatto: Test con il worker finto: priorità, ritiro, risposta vecchia scartata, riavvio dopo il tempo massimo con le modifiche riapplicate, sola lettura se una non si riapplica.
+prova: npx vitest run src/editors/pdf/engine
+
+== T5 `PdfEngine` su PdfCraft, dietro un'impostazione
+breve: Il visore di oggi e tutti i suoi consumatori usano PdfCraft se l'impostazione lo dice.
+perche: È il passo P1: il motore nuovo sotto le viste di oggi, misurabile senza cambiare la vista.
+tocca: `apps/client/src/editors/pdf/engine/pdf-engine-craft.ts` (nuovo: `PdfEngineLoader`) | `apps/client/src/editors/core/bootstrap.ts` (riga 398: sceglie il caricatore secondo l'impostazione) | `apps/client/src/editors/media/pdf-view.ts` (solo `isPdfPasswordError` che riconosce anche gli errori nuovi) | le impostazioni (`pdf.motore`: `pdfjs` di partenza, `pdfcraft`) e le loro chiavi di testo | i test
+non: I consumatori di `PdfEngine` (`cards/kinds/pdf.ts`, `grid/dialogs`, `grid/engine*.ts`, `media/*`, `spatial/pdf/*`, `export/content/pdf-pages.ts`): devono funzionare senza cambiare. Se uno ha bisogno di un cambio, va nel rapporto.
+dipende: [[pdf-t4]]
+fare: Ogni metodo dell'interfaccia: `pageCount`, `outline`, `search(needle, limit)` con `PdfSearchHit{page, snippet}`, `renderPage`, `renderBitmap`, `renderThumbnail`, `pageSize`, `renderArea` con `PdfArea` in punti dall'angolo in alto a sinistra, `renderText` ([[pdf-t7]]), `destroy`. | `renderPage` su un canvas: `ImageBitmap` dal worker e `drawImage`; niente copie dei pixel nel filo principale oltre quella. | L'impostazione si legge all'apertura del documento: cambiarla vale per i PDF aperti dopo, e lo dice la sua descrizione. | Con `pdfcraft` e il worker che fallisce all'avvio, il documento si apre con pdf.js e un avviso piccolo: durante il passaggio non si resta senza vista.
+casi: I limiti `PDF_THUMB_LIMIT` (2000) e `PDF_OUTLINE_LIMIT` (500) restano gli stessi. | Un PDF con password: lo stesso dialogo di oggi. | Un PDF di 0 pagine: lo stesso messaggio di pdf.js. | Le pagine ruotate e con CropBox diversa da MediaBox: `pageSize` dà ciò che si vede, come pdf.js.
+fatto: La suite di Vitest di `editors/media`, `editors/spatial/pdf`, `cards/kinds/pdf` e `export/content` verde con tutte e due le impostazioni (il worker finto per i test, il modulo vero in un test d'integrazione).
+prova: npx vitest run src/editors/media src/editors/spatial/pdf src/editors/core/cards src/export
+
+== T6 Il corpus e il banco di confronto
+breve: Il passo P0: PdfCraft e pdf.js sugli stessi PDF, con numeri.
+perche: «Si vede uguale» si dice con i numeri: aperture, pagine, testo, pixel, tempi.
+tocca: `apps/client/bench/pdf-confronto.mjs` (nuovo) e il suo test | `apps/client/bench/pdf-confronto/` (soglie e corpus pubblico: solo l'elenco con l'hash e la licenza di ogni file) | `apps/client/package.json` (`bench:pdf-confronto`) | `docs/development/testing-and-quality.md` (il banco) | `.github/workflows/ci.yml` solo se un giorno l'utente crea la chiave del corpus privato
+non: `bench/pdf-prova.mjs` (prova l'esportazione delle note, è un'altra cosa); il corpus privato dentro il repository: mai.
+dipende: [[pdf-t2]]
+fare: Corpus pubblico: un sottoinsieme del corpus di pdf.js con licenza chiara (scaricato in una cartella temporanea, verificato con l'hash, mai salvato nel repository), più i PDF di prova di Fub. | Corpus privato: `Fubeo/fub-corpus-pdf`, letto da una copia locale su questo PC. | Per ogni PDF: si apre? quante pagine? misure delle pagine; testo per pagina (F1 per parola rispetto a pdf.js); sommario; resa di ogni pagina a 1× e 2× confrontata con pixelmatch; tempo alla prima pagina; memoria del worker. | Il banco scrive un rapporto (`bench/.output/pdf-confronto/rapporto.json` e una pagina HTML con le pagine peggiori affiancate). | Una differenza messa apposta (un PDF con una pagina spostata di un pixel) deve uscire dal confronto: prova che il banco vede. | Il corpus privato gira solo qui (deciso il 29/11): il rapporto del compito dà i suoi numeri accanto a quelli del pubblico.
+casi: pdf.js che fallisce dove PdfCraft apre: conta a favore, e si scrive. | Un PDF che fa girare un motore per minuti: tempo massimo per file, e il file segnato. | PDF con caratteri non incorporati: le differenze di carattere si contano a parte (non sono errori di disegno).
+fatto: `npm run bench:pdf-confronto` dà il rapporto sul corpus pubblico e su quello privato; la differenza messa apposta esce; il test del banco è verde.
+prova: nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh npm run bench:pdf-confronto
+
+== T7 Il testo sopra la pagina e i link ai passi
+breve: Lo strato del testo uguale a quello di pdf.js, così i passi già citati nelle note restano giusti.
+perche: Un passo `#page=2&selection=4,0,4,163` conta gli elementi di testo di pdf.js (elemento, carattere, elemento, carattere). PdfCraft divide il testo in glifi e righe a modo suo: senza la stessa divisione, ogni link già scritto punterebbe al posto sbagliato.
+tocca: `crates/fub-pdf-wasm/src/elementi.rs` (nuovo: ricostruisce gli elementi di pdf.js dai glifi) | `apps/client/src/editors/pdf/engine/pdf-engine-craft.ts` (`renderText`) | `apps/client/src/editors/pdf/__fixtures__/elementi/` (nuovo: le fixture) | `apps/client/scripts/pdf-elementi.mjs` (nuovo: genera le fixture con `pdfjs-dist`) | `apps/client/src/editors/text/profiles/markdown/live-cards.ts` e `media.ts` (solo il testo del passo e «Estrai»)
+non: Il formato del link (`media.ts:111`, `pdfPassage`): resta quello di Obsidian.
+dipende: [[pdf-t5]]
+fare: Lo script genera, per ogni PDF di prova, gli elementi di `getTextContent()` di pdf.js 6.3.289 (stringa, trasformazione, larghezza, fine riga) in JSON; si rigenera con `UPDATE_MIRROR=1` e ha l'intestazione col comando. | `elementi.rs` raggruppa i `TextGlyph` di `PageText` come pdf.js: un elemento per ogni pezzo di testo con lo stesso carattere e la stessa riga; gli spazi come li mette pdf.js. | `renderText` scrive lo strato come pdf.js (posizioni in % della pagina): la selezione e la copia di oggi funzionano uguali. | Il testo di un passo: dati pagina e `selection`, il motore dà il testo. Le schede vive mostrano la citazione vera invece di «il motore dei PDF lo leggerà», e «Estrai» funziona. | Quando gli elementi di PdfCraft non coincidono con quelli di pdf.js su una pagina, il passo si cerca col testo salvato nella nota se c'è; se no, «Il passo non si trova più: vai alla pagina».
+casi: Testo da destra a sinistra e verticale (`direction` del glifo). | Legature (fi, fl) che pdf.js tiene come un carattere. | Pagine ruotate. | Testo dentro i moduli e le annotazioni: pdf.js non lo mette fra gli elementi; nemmeno qui. | Un PDF senza testo (scansione): nessun elemento, nessun errore.
+fatto: Sulle fixture, gli elementi coincidono (stesse stringhe, stesso numero) su almeno il 98 % delle pagine del corpus pubblico; i passi delle fixture `__fixtures__/annotations` danno lo stesso testo con i due motori; le pagine che non coincidono sono elencate nel rapporto.
+prova: npx vitest run src/editors/pdf src/editors/text/profiles/markdown
+
+== T8 L'adattatore nell'host: `fub-format-pdf`
+breve: Il motore nativo nell'host per verificare, dare le proprietà e il testo, iscritto in `fub-motori`.
+perche: L'host tiene i file e non si fida dell'interfaccia: ogni salvataggio si verifica da lui. E l'indice ha bisogno del testo senza aprire una vista.
+tocca: `crates/fub-format-pdf/` (nuovo) | `Cargo.toml` della radice | `crates/fub-abi/tests/dependency_invariant.rs` (`PDFCRAFT_OWNERS`) | `.github/scripts/check-engine-boundary.mjs` | `crates/fub-app` (solo l'iscrizione) | `docs/map/repo.md`
+non: `fub-motori` (non nomina nessun motore); `fub-features` (l'esportazione resta lì).
+dipende: [[pdf-t2]] | [[base-t8]]
+fare: Iscrivere PdfCraft in `Motori` come motore pigro: niente all'avvio, nasce al primo PDF; chiudere l'ultimo PDF libera. | `verifica(bytes, password?) → Result`: apre con `Session::open`, conta le pagine, chiama `check_save`; la usa [[pdf-t16]] prima di scrivere. | `proprieta(bytes)`: titolo, autore, soggetto, parole chiave, numero di pagine, se è firmato, se è certificato (e con quale livello), se ha moduli. | `testo(bytes) → pagine di testo` per [[pdf-t9]], con un tetto di byte per PDF. | Errori tipati (`ErrorePdf::NonValido`, `ChiedePassword`, `PasswordSbagliata`, `NonSupportato`, `Firmato`), mai `to_string()`. | Lavori lunghi come lavori (`Lavori`), senza lucchetti tenuti durante una chiamata al motore.
+casi: Un PDF di 2 GB: il testo si legge a pezzi se il motore lo permette; se no, il file entra nell'indice solo col nome e il motivo. | Un PDF che manda il motore in panico: `catch_unwind`, errore tipato, il file segnato. | Una password che l'host non conosce: niente testo, il file segnato «protetto».
+fatto: Test su cinque PDF di prova per ogni funzione e ogni errore; `dependency_invariant` e `check-engine-boundary` verdi con il proprietario nuovo.
+prova: cargo nextest run -p fub-format-pdf && cargo test -p fub-abi --test dependency_invariant
+
+== T9 Il testo dei PDF nell'indice di ricerca
+breve: Cercare nel vault trova anche le parole dentro i PDF, con la pagina.
+perche: Oggi un PDF si trova solo per nome. Con il motore nell'host, il suo testo può entrare nell'indice come quello delle note.
+tocca: l'indicizzazione in `crates/fub-services` (dove i documenti entrano nell'indice) | `crates/fub-format-pdf` (il modello per l'indice) | `docs/product/search.md` o la pagina della ricerca
+non: Lo schema dell'indice su disco: se serve un campo nuovo, ci si ferma e si scrive (è un formato su disco).
+dipende: [[pdf-t8]]
+fare: Il testo di ogni pagina entra come corpo del documento, con il numero di pagina per i risultati («pagina 12»). | L'indicizzazione è un lavoro in coda, dopo le note, con il tetto di byte per PDF. | Un risultato in un PDF apre la vista alla pagina, con la parola segnata. | Un PDF cambiato fuori si reindicizza quando l'anagrafe lo dice.
+casi: Un vault con mille PDF: l'indicizzazione non blocca l'apertura del vault e si può fermare. | Un PDF protetto: entra solo col nome. | Un PDF scansionato senza testo: entra solo col nome, e lo dice (l'OCR è fuori).
+fatto: Test: un vault di prova con tre PDF, una ricerca trova la parola con la pagina; un PDF cambiato si reindicizza; uno protetto entra col nome.
+prova: cargo nextest run -p fub-services
+
+== T10 Il cancello: PdfCraft diventa il motore di partenza
+breve: Con il confronto verde, `pdf.motore` passa a `pdfcraft`.
+perche: Il cambio si accende solo quando i numeri dicono che chi usa Fub non perde niente.
+tocca: il valore di partenza di `pdf.motore` | `apps/client/bench/pdf-confronto/soglie.json` | `docs/product/pdf-annotations.md` e la pagina delle impostazioni
+non: pdf.js: resta come scelta fino a [[pdf-t27]].
+dipende: [[pdf-t5]] | [[pdf-t6]] | [[pdf-t7]] | [[pdf-t9]]
+fare: Soglie, sul corpus pubblico e su quello privato: PdfCraft apre almeno tutti i PDF che pdf.js apre; 0 panici non presi; testo con F1 almeno 0,98; almeno il 95 % delle pagine sotto la soglia di pixel (scelta guardando le pagine peggiori, scritta col perché); tempo alla prima pagina non più del 20 % sopra pdf.js; memoria per documento dentro il tetto di [[pdf-t25]]. | Le pagine sotto soglia vanno in un elenco con la foto affiancata: ognuna è un difetto di PdfCraft da riportare (all'utente la scelta se mandarlo all'upstream) o una differenza accettata con il perché. | Se tutto è verde, il valore di partenza cambia; se no, resta `pdfjs` e il rapporto dice cosa manca.
+casi: Il corpus privato non disponibile in CI: il cancello si prova qui e il rapporto dice dove. | Un PDF dove PdfCraft è migliore di pdf.js: si conta, non si nasconde.
+fatto: Il rapporto del banco sopra le soglie, allegato alla PR; il valore di partenza è `pdfcraft`.
+prova: nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh npm run bench:pdf-confronto -- --cancello
+
+== T11 La vista nuova: pagine, zoom, riquadri
+breve: `editors/pdf/` dal prototipo: la vista con le pagine, lo zoom e i riquadri.
+perche: È il passo P2: il visore del prototipo approvato, al posto di `media/pdf-view.ts`.
+tocca: `apps/client/src/editors/pdf/view.ts` (nuovo, da `PLAN-ui/src/pdf-view.js`) | `apps/client/src/editors/pdf/pdf.css` (nuovo, da `PLAN-ui/src/pdf.css`) | `apps/client/src/editors/pdf/index.ts` (il montaggio) | `apps/client/src/editors/media/index.ts` (solo l'instradamento dei PDF alla vista nuova) | le chiavi di testo | `apps/client/bench/conformita/` (i pezzi del PDF)
+non: `media/pdf-view.ts` (resta finché [[pdf-t27]] non lo toglie); il tema (`foundation.css`); niente `` né script in linea nelle pagine (la CSP con il nonce).
+dipende: [[pdf-t10]]
+fare: Leggere `pdf-view.js` e `pdf.css` per intero e spostarli: `pdvMake`, `pdvLay`, `pdvSized`, i passi di zoom `PDV_STEPS` (da 0,25 a 6), `pdvZoomMode` (adatta alla larghezza, alla pagina), `pdvZoomPop` con le tacche, i riquadri (`pdvWant`, `pdvPut`, `pdvTrim`, `pdvPark`, `pdvFree`), la barra orizzontale `pdvHbar`, `pdvGesture` (pizzico e rotella), `pdvKey`. | Cambiare solo ciò che l'app impone (un token di `foundation.css`, il DOM vero, una chiave di testo) e scrivere ogni differenza col suo perché nel registro. | Le classi `pdv-*` restano quelle del prototipo. | Il gesto dello zoom resta a 60 Hz: durante il pizzico si scala l'immagine che c'è, i riquadri nuovi arrivano dopo.
+casi: Una pagina larghissima (un poster): la barra orizzontale. | Mille pagine: solo le pagine vicine hanno riquadri; lo scorrimento resta fluido. | Zoom 600 % su una pagina A0: i riquadri non superano `MAX_PIXELS`. | La finestra stretta: la vista si adatta come nel prototipo. | Il PDF che non si apre: lo stato d'errore del prototipo, con «Apri con…».
+fatto: La mappa `pdf` della conformità (nuova) contiene ogni pezzo della vista; `npm run bench:conformita -- --prototipo=pdf` verde in chiaro e in scuro, con gli stili calcolati del prototipo e dell'app uguali; lo scenario S11 del banco della WebView non peggiora sul PC con la GPU.
+prova: nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh npm run bench:conformita -- --prototipo=pdf
+
+== T12 I pannelli: miniature, sommario, ricerca
+breve: Le miniature, il sommario e la barra di ricerca del prototipo, con il motore vero.
+perche: Sono i modi di muoversi in un PDF lungo.
+tocca: `apps/client/src/editors/pdf/thumbs.ts`, `outline.ts`, `find.ts` (nuovi) | `apps/client/src/editors/pdf/pdf.css` | i test
+non: Il pannello laterale della cornice (si usa com'è).
+dipende: [[pdf-t11]]
+fare: Miniature da `pdvThumbs`, `pdvThLay`, `pdvThSync`, `pdvThCur`: in coda con la priorità più bassa; la miniatura della pagina corrente segnata. | Sommario da `pdfOutlineBox` e `pdfGoOutline`, con il tetto `PDF_OUTLINE_LIMIT`. | Ricerca da `pdvFind`, `pdvFindUi`, `pdvMarks`, `pdvMarksAll`, `pdvFindGo`: i rettangoli delle parole trovate vengono da `PageText.find_opts`, in punti, convertiti come nel prototipo; maiuscole e parole intere come opzioni.
+casi: Un PDF senza sommario: il pannello lo dice. | Una ricerca con diecimila risultati: si segnano quelli delle pagine visibili, il conto è giusto. | Una ricerca mentre il testo delle pagine non è ancora pronto: i risultati arrivano a ondate, senza saltare. | Sommario che punta a una pagina che non c'è: la voce è spenta.
+fatto: Test con il worker finto per i tre pannelli; conformità verde in chiaro e in scuro.
+prova: npx vitest run src/editors/pdf
+
+== T13 Selezione, copia ed «Estrai»
+breve: Selezionare il testo, copiarlo, e citarlo in una nota come passo.
+perche: Leggere un PDF per studiare vuol dire citarlo nelle note.
+tocca: `apps/client/src/editors/pdf/select.ts` (nuovo) | `apps/client/src/editors/pdf/view.ts` | il comando «Estrai» del passo
+non: Il formato del passo (resta quello di Obsidian, [[pdf-t7]]).
+dipende: [[pdf-t11]]
+fare: Selezione da `pdvSelWatch` e `pdvSpanRects` del prototipo sullo strato del testo di [[pdf-t7]]. | Copia: il testo come lo dà `column_text` (le colonne non si mescolano). | «Estrai»: scrive nella nota attiva `![[file.pdf#page=N&selection=a,b,c,d]]`, e la scheda viva mostra il testo del passo. | Doppio clic seleziona la parola (`word_at`), triplo la riga (`line_rects`).
+casi: Selezione su due pagine. | Selezione in un PDF a due colonne. | Una scansione senza testo: la selezione non parte, e un suggerimento lo dice una volta. | Copia di testo con caratteri senza Unicode (glifi senza mappa): si copiano i caratteri che si conoscono.
+fatto: Test di selezione e copia sui PDF di prova; «Estrai» scrive il link e la scheda mostra il testo; conformità verde.
+prova: npx vitest run src/editors/pdf src/editors/text/profiles/markdown
+
+== T14 La carta: chiara, scura, di notte
+breve: Le pagine si ritingono come nel prototipo: sempre chiare, sempre scure, scure di notte.
+perche: Leggere un PDF bianco di notte acceca; il prototipo ha la carta che segue l'ora o la scelta.
+tocca: `apps/client/src/editors/pdf/paper.ts` (nuovo) | `apps/client/src/editors/pdf/pdf.css` | l'impostazione `pdf.carta` (`chiara`, `scura`, `orario`)
+non: La «Carta adattata» dei documenti (è del piano dei documenti); il tema dell'app.
+dipende: [[pdf-t11]]
+fare: Da `PDV_PAPERS`, `PDV_NIGHT` (carta 27,36,30, inchiostro 228,233,230, dalle 20 alle 7), `pdvPaperNight`, `pdvRetone`, `pdvTone`, `pdvPaperMark`. | La ritintura si fa sul riquadro già disegnato (nel worker o con un filtro), mai rifacendo la pagina. | `.pdv[data-paper="notte"]` è l'attributo del prototipo e resta quello (lo usa anche l'astuccio, Documenti T15). | Le immagini delle pagine (foto) non si invertono: la ritintura tocca carta e inchiostro, come nel prototipo.
+casi: Il cambio d'ora mentre il PDF è aperto: la carta cambia senza ricaricare. | Un PDF già scuro: la ritintura non lo rende illeggibile (il prototipo guarda la luminosità). | La stampa e l'esportazione: sempre i colori veri del file.
+fatto: Conformità verde nelle tre carte in chiaro e in scuro; test dell'orario con un orologio finto.
+prova: npx vitest run src/editors/pdf
+
+== T15 La password
+breve: Chiederla, riprovarla, non salvarla mai.
+perche: Un PDF protetto deve aprirsi senza che la password resti in giro.
+tocca: `apps/client/src/editors/pdf/password.ts` (nuovo, o il dialogo di oggi spostato) | `crates/fub-format-pdf` (riceve la password solo in memoria) | i test
+non: Le impostazioni e i registri: la password non ci entra mai.
+dipende: [[pdf-t4]] | [[pdf-t8]]
+fare: `needs_password`: il dialogo; `wrong_password`: lo stesso dialogo con «Password sbagliata»; annulla: la scheda «Protetto da password» con «Riprova». | La password vive nel worker e, per salvare e indicizzare, nell'host, solo finché il documento è aperto; si azzera alla chiusura. | Il testo di un PDF protetto non entra mai nell'indice, nemmeno dopo averlo aperto: l'indice sta su disco e lo renderebbe leggibile senza password. Lo dice la pagina della ricerca.
+casi: Un PDF con password solo per le modifiche (owner password): si apre in lettura; le modifiche chiedono la password o restano spente, con il motivo. | Un messaggio d'errore che contiene la password: mai; un test lo controlla. | Dieci tentativi sbagliati: nessun blocco, ma nessun suggerimento.
+fatto: Test del dialogo con il worker finto; test che la password non compare in impostazioni, registri ed errori.
+prova: npx vitest run src/editors/pdf && cargo nextest run -p fub-format-pdf
+
+== T16 Salvare: verifica, scrittura atomica, versione
+breve: Ogni modifica si salva passando dall'host, che verifica i byte prima di scriverli.
+perche: È la regola che protegge i file: un salvataggio fallito lascia il file di prima.
+tocca: `crates/fub-app/src/ipc/` (il comando binario `pdf_salva`, o quello dei documenti se c'è già) | `apps/client/src/host/ipc.ts` | `apps/client/src/editors/pdf/session.ts` (nuovo: la `DocumentSession` del PDF) | `crates/fub-format-pdf` | `docs/reference/ipc-contract.md`
+non: Il formato del file: PdfCraft scrive un PDF valido; Fub non aggiunge niente suo.
+dipende: [[pdf-t4]] | [[pdf-t8]]
+fare: Una `DocumentSession` per PDF con la coda di salvataggio (come le note): dopo una modifica, il worker dà `save()` (incrementale), i byte vanno all'host con il comando binario (corpo grezzo, come `resource_read_chunk_cmd` ma in salita), con la revisione di partenza come stringa. | L'host: confronta la revisione con quella sul disco; verifica con [[pdf-t8]]; scrive in un file temporaneo nella stessa cartella e lo rinomina; tiene la versione di prima nelle versioni di Fub. | Revisione diversa (il file è cambiato fuori): niente sovrascrittura; la vista offre «Ricarica» o «Salva come copia». | Verifica fallita: niente scrittura; la modifica resta nel registro di [[pdf-t4]] e la vista lo dice. | Dopo il salvataggio, `mark_saved` nel worker.
+casi: Disco pieno a metà della scrittura: il temporaneo si butta, il file di prima resta. | Il file sul disco di rete o in sola lettura: «Salva come copia». | Due fogli dello stesso PDF: una sessione, un salvataggio. | Un PDF di 500 MB: un solo invio, nessuna copia in più nel filo principale.
+fatto: Test Rust del comando (revisione giusta, sbagliata, verifica fallita, disco pieno simulato); test della sessione con il worker finto; il file di prima resta in ogni errore.
+prova: cargo nextest run -p fub-app -p fub-format-pdf && npx vitest run src/editors/pdf
+
+== T17 I PDF firmati e certificati
+breve: La firma resta valida: solo salvataggi incrementali, e mai una modifica che il certificato vieta.
+perche: Rompere una firma senza dirlo è una perdita di dati per chi l'ha ricevuta.
+tocca: `crates/fub-format-pdf` (lo stato della firma) | `apps/client/src/editors/pdf/session.ts` | `apps/client/src/editors/pdf/view.ts` (la striscia «Firmato») | le chiavi di testo
+non: Creare o verificare crittograficamente una firma (la firma è fuori); si legge solo se c'è e cosa permette.
+dipende: [[pdf-t16]]
+fare: All'apertura: `firmato`, `certificato` e il livello DocMDP (1 nessuna modifica, 2 moduli e firme, 3 anche annotazioni). | Livello 1: sola lettura, con il motivo. Livello 2: solo moduli. Livello 3: moduli e annotazioni. | Firmato senza certificato: si salva solo con `save_bytes` (incrementale); `EditError::Signed` da `save_full_bytes` non arriva mai all'utente come errore: diventa «Salva come copia». | Un'operazione che riscrive (oscurare, togliere pagine) su un firmato: «La firma non sarà più valida: si salva una copia», e l'originale non si tocca.
+casi: Un PDF con più firme. | Una firma su un campo vuoto (da firmare): si mostra, non si firma. | Il livello letto male: nel dubbio, il più severo.
+fatto: Test sui PDF firmati di prova (uno per livello): le modifiche permesse si salvano e la struttura della firma resta (byte firmati uguali); le vietate propongono la copia.
+prova: cargo nextest run -p fub-format-pdf
+
+== T18 L'astuccio nella vista nuova
+breve: L'astuccio dei PDF passa dal profilo `pdf` della lavagna alla vista nuova.
+perche: Documenti T15 monta l'astuccio nel profilo `pdf`; la vista nuova lo deve avere uguale.
+tocca: `apps/client/src/editors/pdf/tools.ts` (nuovo, da `PLAN-ui/src/pdf-tools.js`) | `apps/client/src/editors/pdf/pdf.css` | `apps/client/src/kit/pen-case/` solo per uso
+non: `kit/pen-case/` (si usa com'è; un bisogno va nel rapporto); il profilo vettoriale della lavagna.
+dipende: [[pdf-t11]] | Documenti T15
+fare: Gli strumenti di `PDK_TOOLS`: selezione (V), mano (H), zoom (Z), penna (P), evidenziatore (Maiusc P), gomma (E), lazo (Maiusc V), rettangolo (R), ellisse (O), linea (L), freccia (Maiusc L), nota (N), copertura (C); le caselle di `PDK_SLOTS` e le famiglie di `PDK_FAMILY`. | I modi di `pdfMode`: «visualizzazione» e annotazione, come nel prototipo. | La penna con la pressione di `fub-motori` (`pressione.rs`), i tratti raccolti per fotogramma. | Le preferenze della penna salvate con la stessa chiave del piano dei documenti.
+casi: Un PDF di sola lettura o certificato: l'astuccio spento con il motivo. | Tocco e penna insieme: la penna disegna, il dito scorre. | Pagine ruotate: i tratti seguono la pagina.
+fatto: Conformità dell'astuccio verde in chiaro e in scuro; test del montaggio e delle scorciatoie.
+prova: npx vitest run src/editors/pdf
+
+== T19 Le annotazioni dentro il PDF
+breve: Penna, evidenziatore, note, forme e copertura diventano annotazioni vere del PDF.
+perche: Le annotazioni dentro il file le vedono anche le altre app, e viaggiano con il file.
+tocca: `crates/fub-pdf-wasm/src/annotazioni.rs` (nuovo) | `apps/client/src/editors/pdf/annotations.ts` (nuovo, da `pdf-doc.js`: `pdfApply`, `pdfDo`, `pdfUndo`, `pdfRedo`, `pdfSwap`, `pdfBox`, `pdfHit`) | i test
+non: `.fubann` (è di [[pdf-t20]]); `fub-scene`.
+dipende: [[pdf-t16]] | [[pdf-t18]]
+fare: Ogni annotazione è un `Edit::AddAnnotation(NewAnnotation{page, shape, style, contents, author})`: penna `Shape::Ink{strokes}`, evidenziatore e sottolineatura con i quadrilateri `[f64;8]` nell'ordine alto-sinistra, alto-destra, basso-sinistra, basso-destra, nota `Text` con il lato `PDF_NOTE` (20 punti), rettangolo, ellisse, linea, freccia, copertura (un rettangolo pieno del colore della carta, che non è un oscuramento e lo dice). | Le coordinate: dalla vista (punti, y in giù) allo spazio della pagina del PDF, con la rotazione e la CropBox. | Ogni annotazione creata ha un nome `/NM` unico: modifica e cancellazione cercano il nome e lo traducono nell'indice (pagina, indice) al momento di applicarle, perché gli indici cambiano quando se ne toglie una. | Un gesto (un tratto, uno spostamento di più annotazioni) è un `Edit::Batch`: un passo di annulla. L'annulla è quello del motore (100 passi), il prototipo dice come si mostra. | L'autore è il nome scelto nelle impostazioni, vuoto di partenza: mai il nome del sistema senza chiederlo.
+casi: Annotazioni scritte da un'altra app senza `/NM`: si leggono, si spostano e si cancellano per indice nella stessa sessione, con la stessa cura. | Un'annotazione con un aspetto (`/AP`) che PdfCraft non sa rifare: si sposta senza ridisegnarla. | Una pagina tolta mentre ci sono annotazioni non salvate: vanno con la pagina, e l'annulla le riporta. | Undo oltre i 100 passi: il più vecchio esce, e il pulsante lo dice.
+fatto: Test Rust: ogni forma si scrive, si rilegge uguale, si riapre in un PDF salvato; test del nome `/NM` con cancellazioni in mezzo; test dell'annulla di un gesto multiplo.
+prova: cargo nextest run -p fub-pdf-wasm && npx vitest run src/editors/pdf
+
+== T20 Dove vanno le annotazioni
+breve: Dentro il PDF di partenza; in `.fubann` quando il file non si può o non si deve cambiare.
+perche: Gli utenti di oggi hanno annotazioni in `.fubann`: non si perdono e non si spostano senza chiedere.
+tocca: l'impostazione `pdf.annotazioni` (`dentro` di partenza, `accanto`) | `apps/client/src/editors/pdf/annotations.ts` | `apps/client/src/editors/media/pdf-annotations.ts` (i `.fubann` letti dalla vista nuova) | il comando «Porta dentro il PDF» | `docs/product/pdf-annotations.md`
+non: Il formato `.fubann` (`docs/reference/annotation-format.md`).
+dipende: [[pdf-t19]]
+fare: `dentro`: le annotazioni nuove vanno nel PDF. Eccezioni automatiche, con un avviso una volta: file di sola lettura, cartella di sola lettura, certificato di livello 1 o 2 → `.fubann`. | `accanto`: tutto in `.fubann`, come oggi. | Un PDF con un `.fubann` accanto mostra le due cose insieme; le annotazioni del `.fubann` si possono modificare dove stanno. | «Porta dentro il PDF»: copia le annotazioni del `.fubann` nel PDF come un passo solo, salva (con la versione di prima), e solo dopo il salvataggio verificato sposta il `.fubann` nel cestino di Fub.
+casi: Un `.fubann` con forme che il PDF non ha uguali: la forma più vicina, e il rapporto dell'operazione elenca le differenze prima di confermare. | Il salvataggio fallisce a metà del trasporto: il `.fubann` resta intero. | Un `.fubann` senza il suo PDF: si mostra come oggi.
+fatto: Test del trasporto (riuscito, fallito, con forme diverse); test delle eccezioni; la pagina del prodotto aggiornata.
+prova: npx vitest run src/editors/pdf src/editors/media
+
+== T21 Esportare con le annotazioni
+breve: Il PDF con le annotazioni vere, oppure appiattito; i `.fubann` come oggi.
+perche: Mandare un PDF annotato a chi non ha Fub.
+tocca: `crates/fub-features/src/draw/annotated/` (solo dove legge le annotazioni) | il menu di esportazione del PDF | `docs/product/pdf-export.md`
+non: L'esportazione delle note in PDF (`pdf_export/`).
+dipende: [[pdf-t20]] | [[base-t6]]
+fare: «Esporta» di un PDF con annotazioni dentro: una copia del file, con le annotazioni vive. | «Esporta appiattito»: se `Edit` di PdfCraft ha l'appiattimento (da verificare nel codice di `crates/edit`), lo usa su una copia; se non c'è, si disegna con l'esportazione di oggi. | Un PDF con `.fubann` accanto: l'esportazione di oggi, che già le mette nel file.
+casi: Un PDF firmato: l'esportazione appiattita è una copia e lo dice (la firma non vale nella copia). | Annotazioni miste (dentro e accanto): tutte e due nella copia.
+fatto: Test dell'esportazione per i tre casi; `annotated_export.rs` verde.
+prova: cargo nextest run -p fub-features --features draw
+
+== T22 I moduli
+breve: Compilare i campi dei moduli AcroForm, salvarli, appiattirli in una copia.
+perche: Compilare un modulo è il primo motivo per cui la gente scrive in un PDF.
+tocca: `apps/client/src/editors/pdf/forms.ts` (nuovo) | `crates/fub-pdf-wasm/src/moduli.rs` (nuovo) | `apps/client/src/editors/pdf/pdf.css` | `PLAN-ui/` (la scena nuova, la fa il pianificatore) | i test
+non: Il JavaScript dei moduli (spento); XFA dinamico.
+dipende: [[pdf-t19]]
+fare: Prima del codice: il pianificatore aggiunge al prototipo la scena dei campi (tutti i tipi, il fuoco, il campo sbagliato, la striscia dei calcoli e quella di XFA) e l'utente la guarda. | I campi come controlli HTML sopra la pagina: testo (anche più righe), casella, scelta multipla (radio), elenco, combinato; il campo firma si mostra e non si firma. | Ogni cambio è `Edit::SetFieldValue`, un passo di annulla; si salva con la coda di [[pdf-t16]]. | Ordine del tabulatore come nel PDF; Invio non salta campo nei testi a più righe. | Un modulo con calcoli in JavaScript: una striscia «Questo modulo fa calcoli che Fub non esegue»; i campi calcolati restano come sono. | XFA: la versione statica e la striscia «Modulo XFA: si vede la versione statica». | «Salva una copia appiattita»: i valori diventano testo della pagina.
+casi: Un campo con formato (data, numero) senza JavaScript: si scrive libero, e lo si dice. | Campi con lo stesso nome su pagine diverse: cambiano insieme. | Un campo di sola lettura: spento. | Un modulo su un PDF certificato di livello 2: si compila (è permesso).
+fatto: La scena guardata dall'utente; test sui moduli di prova (tutti i tipi), salvataggio e riapertura con i valori; conformità con la scena.
+prova: cargo nextest run -p fub-pdf-wasm && npx vitest run src/editors/pdf
+
+== T23 Le pagine: riordinare, ruotare, togliere, unire
+breve: L'organizzatore delle pagine nelle miniature. Prima la scena nel prototipo, guardata dall'utente.
+perche: Togliere una pagina o unire due PDF senza un'altra app.
+tocca: `apps/client/src/editors/pdf/pages.ts` (nuovo) | `apps/client/src/editors/pdf/thumbs.ts` | `crates/fub-pdf-wasm/src/pagine.rs` (nuovo) | `PLAN-ui/` (la scena nuova, la fa il pianificatore)
+non: I file degli altri PDF: si leggono, mai si cambiano.
+dipende: [[pdf-t12]] | [[pdf-t16]]
+fare: Prima del codice: il pianificatore aggiunge al prototipo la scena dell'organizzatore (selezione multipla nelle miniature, trascinamento, menu) e l'utente la guarda. | Operazioni: sposta (`Move`), ruota, togli (`Delete`), pagina bianca (`InsertBlank`), duplica, inserisci da un altro PDF (`InsertPagesFrom`), estrai in un PDF nuovo, dividi. | Ogni operazione è un `Edit::Batch`, un passo di annulla. | «Estrai» e «Dividi» scrivono file nuovi nella stessa cartella con nomi che non sovrascrivono mai (`nome (pagine 3-5).pdf`).
+casi: Togliere tutte le pagine: non si può; l'ultima resta. | Un PDF firmato: le operazioni che riscrivono propongono la copia ([[pdf-t17]]). | Inserire da un PDF protetto: chiede la sua password. | Pagine con annotazioni e link interni: vanno con la pagina; i link a pagine tolte si spengono.
+fatto: La scena guardata dall'utente; test di ogni operazione con salvataggio e riapertura; conformità con la scena.
+prova: cargo nextest run -p fub-pdf-wasm && npx vitest run src/editors/pdf
+
+== T24 Oscurare, con la prova che il testo non c'è più
+breve: Segnare, rivedere, applicare; poi la verifica che sotto non resti niente.
+perche: Un oscuramento finto (un rettangolo nero sopra il testo) è una fuga di dati.
+tocca: `apps/client/src/editors/pdf/redact.ts` (nuovo) | `crates/fub-pdf-wasm/src/oscura.rs` (nuovo) | l'impostazione `pdf.oscura.salva` (`copia` di partenza, `sovrascrivi`) | `PLAN-ui/` (la scena nuova, la fa il pianificatore)
+non: Lo strumento copertura (è un'annotazione e lo dice).
+dipende: [[pdf-t19]]
+fare: Prima del codice: il pianificatore aggiunge al prototipo la scena dell'oscuramento (segnare, il pannello di revisione, l'avviso prima di applicare, l'esito della verifica) e l'utente la guarda. | Segnare aree o testo (`Shape::Redact`), rivedere in un pannello, applicare (`ApplyRedactions`). | Dopo l'applicazione, `audit_redactions`: se trova testo, immagini o metadati sotto un'area, l'operazione si ferma e non si salva niente. | Si salva una copia `nome (oscurato).pdf` di partenza; con `sovrascrivi` si salva sopra con la versione di prima tenuta, e un avviso dice che la versione contiene il testo. | Metadati: l'opzione «Togli anche i metadati» accesa di partenza.
+casi: Un PDF firmato: sempre una copia. | Testo in un'immagine (scansione): l'area copre l'immagine, che si taglia davvero; la verifica lo controlla. | Un'area su un'annotazione: anche l'annotazione va. | Annullare dopo l'applicazione: si può nella sessione, non dopo il salvataggio.
+fatto: La scena guardata dall'utente; test con PDF di prova: testo, immagine, metadati sotto l'area spariscono (estrazione del testo vuota); la verifica fallisce su un caso costruito apposta.
+prova: cargo nextest run -p fub-pdf-wasm
+
+== T25 Tempi, memoria e file grandi
+breve: Il banco dei gesti del PDF, i tetti in `budgets.json`, il limite di grandezza.
+perche: PdfCraft non ha un budget di memoria suo: lo mette Fub.
+tocca: `apps/client/bench/webview/` (scenari del PDF) | `docs/reference/budgets.json` | `docs/product/performance-budget.md` | `crates/fub-pdf-wasm` (`MAX_BYTES_APERTI`)
+non: Le soglie di altri editor.
+dipende: [[pdf-t11]] | [[pdf-t19]]
+fare: Scenari: lo scorrimento di oggi (S11) sulla vista nuova; nuovi: apertura (prima pagina visibile), scorrimento di 300 pagine, zoom col pizzico, ricerca in un PDF di 1000 pagine, un tratto di penna, un salvataggio di 100 MB. | Misure sul PC con la GPU (la prova A/B sui core P, CPU calda) e sul server; il carico scritto in ogni giro. | Il limite `MAX_BYTES_APERTI` si sceglie misurando la memoria del worker con PDF da 100 MB a 2 GB: sopra il limite, il PDF si apre con «Troppo grande per Fub, per ora» e «Apri con…». | I tetti in `budgets.json` con il perché.
+casi: Un PDF con immagini enormi (scansioni a 600 dpi): la memoria per riquadro sotto `MAX_PIXELS`. | Tre PDF grandi aperti insieme: il tetto comune di `fub-motori` ([[base-t8]]) dice quando chiudere le miniature. | Lo schermo a 60 Hz: lo scorrimento non scende sotto i fotogrammi del tetto di WebKitGTK di oggi.
+fatto: Il banco gira e scrive i numeri; i tetti sono in `budgets.json`; il limite di grandezza ha la sua prova.
+prova: nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh npm run bench:webview -- --only=S11 (più gli scenari nuovi) --native-driver=/usr/bin/WebKitWebDriver
+
+== T26 File ostili e fuzz
+breve: PDF rotti o costruiti per far male non fermano mai Fub.
+perche: Un PDF arriva da chiunque.
+tocca: `crates/fub-pdf-wasm/fuzz/` o `crates/fub-format-pdf/fuzz/` (nuovo) | `crates/fub-format-pdf/tests/ostili.rs` (nuovo) | `docs/development/testing-and-quality.md`
+non: Il fuzz notturno dell'upstream: si usa come fonte di semi, non si copia.
+dipende: [[pdf-t8]] | [[pdf-t19]]
+fare: Obiettivi del fuzz: aprire, disegnare la prima pagina, leggere il testo, applicare un'annotazione e salvare, riaprire il salvato. | Semi: i PDF di prova e quelli del corpus pubblico. | Test fissi per le classi note: riferimenti circolari, flussi che si espandono troppo (bombe zip), xref rotte, profondità infinite, caratteri rotti. | Ogni panico preso diventa un errore tipato; un panico non preso è un difetto.
+casi: Un PDF che cresce in memoria senza fine: il tetto del worker lo ferma. | Un PDF che riapre se stesso (azioni): le azioni non si eseguono.
+fatto: Il fuzz gira 10 minuti senza panici non presi; i test fissi sono verdi.
+prova: cargo nextest run -p fub-format-pdf --test ostili
+
+== T27 pdf.js esce
+breve: Il passo P5: una sola strada per i PDF.
+perche: Due motori per lo stesso file sono due modi di sbagliare.
+tocca: `apps/client/src/editors/core/bootstrap.ts` (il caricatore di pdf.js) | `apps/client/src/editors/media/pdf-view.ts`, `pdf-render-*.ts`, `pdfjs-dist.d.ts` (tolti, o ridotti a ciò che resta usato) | `apps/client/src/editors/spatial/pdf/` e i riferimenti al profilo in `tools/editor.ts`, `tools/editor/chrome/rail.ts`, `tools/registry.ts`, `scene/annotations.ts` | `apps/client/package.json` (`pdfjs-dist` fra le dipendenze di sviluppo) | l'impostazione `pdf.motore` (tolta) | `docs/product/pdf-lettore.md` e `pdf-completo.md` (nuove), `pdf-annotations.md`, `pdf-export.md`
+non: Il banco di confronto e lo script delle fixture: tengono `pdfjs-dist` come dipendenza di sviluppo.
+dipende: [[pdf-t10]] | [[pdf-t20]] | [[pdf-t22]] | [[pdf-t23]] | [[pdf-t24]]
+fare: Ogni consumatore di `PdfEngine` usa solo il caricatore di PdfCraft; l'interfaccia resta (è una buona cucitura). | Il profilo `pdf` della lavagna: un PDF si apre nella vista nuova; l'inchiostro fatto con il profilo resta leggibile (è nel `.fubann`). | `pdfjs-dist` passa in `devDependencies`: il pacchetto dell'app non lo contiene più; si misura quanto cala. | Le pagine del prodotto descrivono il lettore e le funzioni complete com'è adesso.
+casi: Un utente con `pdf.motore = pdfjs` salvato: l'impostazione si ignora e si toglie alla prima scrittura delle impostazioni. | Un file `.fubann` fatto con il profilo `pdf`: si apre e si modifica nella vista nuova.
+fatto: Il pacchetto non contiene pdf.js (controllo sul `dist`); tutti i test verdi; `scripts/check.sh` verde; le pagine nuove esistono e i link si aprono.
+prova: nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh scripts/check.sh

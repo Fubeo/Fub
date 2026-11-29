@@ -1,0 +1,240 @@
+/* ——— il PDF: una vista sola, per leggere e per annotare ———
+   `.pdv*` è la vista (vassoio, miniature, palco, pagine); `.pdk*` è l'astuccio con ciò che apre.
+   Il vassoio è quello del grafo (`.gbar`, `.gb`, `.gfilter`): stessa altezza, stesso posto, stesso
+   spazio a destra per il selettore di modalità del foglio. */
+.pdv { position: absolute; inset: 0; display: flex; flex-direction: column; container: pdvw / inline-size; }
+.pdv-body { flex: 1; min-height: 0; display: flex; margin-top: 6px; }
+.pdv-stage { position: relative; flex: 1; min-width: 0; container: pdvs / size; }   /* `size`: l'astuccio in verticale si regola sull'altezza */
+.pdv-scroll { position: absolute; inset: 0; overflow: auto; overflow-anchor: none; scrollbar-width: none; outline: none; }
+.pdv-space { position: relative; min-height: 100%; }
+
+/* il vassoio */
+.pdv-pg { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 7px 0 3px; flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pdv-pg input { width: 3.2ch; height: 22px; padding: 0 4px; border: 0; outline: 0; border-radius: 5px; background: none; color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: right; transition: background var(--state) var(--ease), box-shadow var(--state) var(--ease); }
+.pdv-pg input:hover { background: var(--overlay-hover); }
+.pdv-pg input:focus { background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pdv-pg input:disabled { opacity: 0.4; }
+.gfilter.pdv-find { flex: 0 3 250px; }
+.pdv-hits { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pdv-hits[data-none] { color: var(--danger); }
+.pdv-fb { min-width: 24px; padding: 0 4px; }
+.gb.pdv-zoom { min-width: 56px; padding: 0 6px; color: var(--text); font-variant-numeric: tabular-nums; }
+/* il riquadro dello zoom: tre figure e un cursore (vedi pdvZoomPop) */
+.pdv-zp { position: absolute; z-index: 7; width: 196px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 14px; background: var(--sheet); box-shadow: var(--shadow-pop); color: var(--muted); user-select: none; }
+.pdv-zr { display: flex; align-items: center; gap: 2px; }
+.pdv-zf { flex: 1; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.pdv-zf:hover { background: var(--overlay-hover); color: var(--text); }
+.pdv-zf:active { transform: scale(0.95); }
+.pdv-zf[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+/* la carta: un interruttore, e — solo quando è spento — tre figure */
+.pdv-zh { flex: none; height: 1px; margin: 2px 5px; background: var(--border); }
+.tog.pdv-zsys { min-height: 30px; padding: 0 7px 0 8px; border-radius: 9px; font-size: 12.5px; color: var(--text); transition: background var(--state) var(--ease); }
+.tog.pdv-zsys:hover { background: var(--overlay-hover); }
+.pdv-zk { position: relative; height: 40px; margin: 0 5px; }
+.pdv-zt { position: absolute; inset: 4px 0 auto; height: 20px; display: block; }
+.pdv-zt::before { content: ""; position: absolute; left: 0; right: 0; top: 8.5px; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--accent) calc(7px + (100% - 14px) * var(--p, 0)), var(--border) 0); }
+.pdv-zt i { position: absolute; top: 15px; left: calc(7px + (100% - 14px) * var(--d)); width: 1.5px; height: 4px; margin-left: -0.75px; border-radius: 1px; background: var(--border-strong); }
+.pdv-zt i.def { height: 5px; background: var(--muted); }
+.pdv-zt input { appearance: none; -webkit-appearance: none; position: absolute; inset: 0; width: 100%; height: 20px; margin: 0; background: none; outline: none; cursor: pointer; }
+.pdv-zt input::-webkit-slider-runnable-track { height: 20px; background: none; }
+.pdv-zt input::-moz-range-track { height: 20px; background: none; }
+.pdv-zt input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; background: var(--chip); box-shadow: 0 0 0 1px var(--border-strong), 0 1px 3px rgb(0 0 0 / 22%); transition: box-shadow var(--state) var(--ease), transform var(--state) var(--ease); }
+.pdv-zt input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--chip); box-shadow: 0 0 0 1px var(--border-strong), 0 1px 3px rgb(0 0 0 / 22%); }
+.pdv-zt input:hover::-webkit-slider-thumb { transform: scale(1.1); }
+.pdv-zt input:focus-visible::-webkit-slider-thumb, .pdv-zp[data-drag] input::-webkit-slider-thumb { box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 5px var(--sel); }
+.pdv-zt input:focus-visible::-moz-range-thumb, .pdv-zp[data-drag] input::-moz-range-thumb { box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 5px var(--sel); }
+.pdv-zl { position: absolute; top: 24px; left: calc(7px + (100% - 14px) * var(--d)); translate: -50% 0; min-width: 22px; height: 15px; padding: 0 2px; border-radius: 5px; font-size: 10px; line-height: 15px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; opacity: 0.8; transition: color var(--state) var(--ease), background var(--state) var(--ease), opacity var(--state) var(--ease); }
+.pdv-zl:hover { background: var(--overlay-hover); color: var(--text); opacity: 1; }
+.pdv-zl[data-on] { color: var(--accent); font-weight: 600; opacity: 1; }
+@container pdvw (max-width: 600px) { .pdv-hits { display: none; } }
+@container pdvw (max-width: 470px) { .pdv-bar [data-pdv="in"], .pdv-bar [data-pdv="out"], .pdv-bar .gsep { display: none; } .pdv-thumbs { display: none; } }
+@container pdvw (max-width: 360px) { .pdv-bar [data-pdv="thumbs"], .pdv-pg span { display: none; } }
+
+/* le pagine */
+.pdv-page { position: absolute; background: #fff; isolation: isolate; contain: strict; border-radius: 2px; box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px -12px rgb(0 0 0 / 0.16); }
+/* la carta di notte: di solito è quella del tema; se l'app è in chiaro e la carta è scura per scelta, `--pdv-paper` e `--pdv-edge` li mette la vista */
+.pdv[data-paper="notte"] .pdv-page { background: var(--pdv-paper, var(--sheet-2)); box-shadow: 0 0 0 1px var(--pdv-edge, var(--border)); }
+.pdv-page:not([data-ok])::before { content: attr(data-n); position: absolute; inset: 0; display: grid; place-items: center; font: 600 40px/1 var(--font-ui); letter-spacing: -0.03em; color: rgb(0 0 0 / 0.1); font-variant-numeric: tabular-nums; }
+.pdv[data-paper="notte"] .pdv-page:not([data-ok])::before { color: rgb(255 255 255 / 0.14); }
+.pdv-base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pdv-tiles { position: absolute; inset: 0; }
+.pdv-tiles canvas { position: absolute; display: block; }
+.pdv-marks { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+.pdv-marks i { position: absolute; border-radius: 2px; background: #ffe08a; }
+.pdv-marks i.on { background: #ffab3d; box-shadow: 0 0 0 1px #e58a00; }
+.pdv[data-paper="notte"] .pdv-marks { mix-blend-mode: normal; }
+.pdv[data-paper="notte"] .pdv-marks i { background: rgb(238 177 84 / 0.3); }
+.pdv[data-paper="notte"] .pdv-marks i.on { background: rgb(238 177 84 / 0.55); box-shadow: 0 0 0 1px var(--amber); }
+.pdv-pt { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pdv-text { position: absolute; inset: 0; line-height: 1; color: transparent; cursor: text; user-select: text; -webkit-user-select: text; }
+.pdv-text span, .pdv-text br { position: absolute; white-space: pre; transform-origin: 0 0; z-index: 1; }
+.pdv-text br::selection { background: transparent; }
+/* il fondo che tiene ferma la selezione nel vuoto fra le righe (vedi pdvSelWatch) */
+.pdv-eoc { position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; -webkit-user-select: none; }
+.pdv-text[data-sel] .pdv-eoc { top: 0; }
+.pdv-text ::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); color: transparent; }
+.pdv-hi, .pdv-ann { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; pointer-events: none; }
+.pdv-hi, .pdv-live[data-k="hi"] { mix-blend-mode: multiply; }
+.pdv[data-paper="notte"] .pdv-hi, .pdv[data-paper="notte"] .pdv-live[data-k="hi"] { mix-blend-mode: normal; opacity: 0.34; }
+.pdv-live { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+
+/* ciò che si è disegnato */
+.pdk-n { pointer-events: auto; cursor: pointer; }
+.pdk-n0 { fill: #1d1a10; opacity: 0.1; }
+.pdk-n1 { fill: var(--pf); stroke: var(--pf2); stroke-width: 0.6; }
+.pdk-n2 { fill: var(--pf2); }
+.pdk-n3 { fill: none; stroke: var(--pni); stroke-width: 1.1; stroke-linecap: round; opacity: 0.5; }
+.pdk-sel { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.pdk-out { opacity: 0.18; }
+.pdk-draft { opacity: 0.86; }
+.pdv[data-mode="modifica"] .pdk-cv { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+
+/* in Modifica il puntatore è dello strumento: il testo non si seleziona, le note non rubano il clic */
+.pdv[data-mode="modifica"] .pdv-scroll { touch-action: none; cursor: crosshair; }
+.pdv[data-mode="modifica"] .pdv-text, .pdv[data-mode="modifica"] .pdk-n { pointer-events: none; user-select: none; -webkit-user-select: none; }
+.pdv[data-mode="modifica"][data-tool="select"] .pdv-scroll { cursor: default; }
+.pdv[data-mode="modifica"][data-tool="hand"] .pdv-scroll { cursor: grab; }
+.pdv[data-mode="modifica"][data-tool="zoom"] .pdv-scroll { cursor: zoom-in; }
+.pdv[data-mode="modifica"][data-tool="note"] .pdv-scroll { cursor: cell; }
+.pdv[data-mode="modifica"][data-tool="eraser"] .pdv-scroll { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Ccircle cx='9' cy='9' r='7' fill='%23fff' fill-opacity='.55' stroke='%23222' stroke-width='1.2'/%3E%3C/svg%3E") 9 9, crosshair; }
+.pdv[data-drag] .pdv-scroll { cursor: grabbing !important; }
+
+/* l'indicatore orizzontale: c'è solo quando la pagina è più larga del foglio */
+.pdv-hbar { position: absolute; left: 14px; right: 14px; bottom: 2px; height: 10px; z-index: 2; cursor: default; }
+.pdv-hbar i { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: var(--border-strong); opacity: 0.7; transition: opacity var(--state) var(--ease), height var(--state) var(--ease), margin var(--state) var(--ease); }
+.pdv-hbar:hover i, .pdv-hbar[data-drag] i { opacity: 1; height: 6px; margin-top: 2px; }
+
+/* attesa ed errore */
+.pdv-state { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: var(--sheet); color: var(--muted); font-size: 13px; }
+.pdv-wait { display: flex; align-items: center; gap: 10px; }
+.pdv-wait i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: pdv-spin 0.8s linear infinite; }
+@keyframes pdv-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .pdv-wait i { animation: none; } }
+.pdv-fail { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 360px; padding: 0 20px; text-align: center; }
+.pdv-fail b { color: var(--text); font-weight: 600; font-size: 14px; }
+.pdv-fail span { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.pdv-fail .pbtn { margin-top: 6px; }
+
+/* le miniature */
+.pdv-thumbs { position: relative; flex: none; width: 136px; border-right: 1px solid var(--border); }
+.pdv-tsc { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; outline: none; }
+.pdv-tsp { position: relative; }
+.pdv-th { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 4px; color: var(--muted); font-size: 11px; line-height: 13px; font-variant-numeric: tabular-nums; }
+.pdv-th canvas { display: block; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--border); transition: box-shadow var(--state) var(--ease); }
+.pdv[data-paper="notte"] .pdv-th canvas { background: var(--pdv-paper, var(--sheet-2)); }
+.pdv-th:hover canvas { box-shadow: 0 0 0 1px var(--border-strong), 0 0 0 4px var(--overlay-hover); }
+.pdv-th[aria-current="true"] canvas { box-shadow: 0 0 0 2px var(--accent); }
+.pdv-th[aria-current="true"] span { color: var(--accent); font-weight: 600; }
+
+/* ——— l'astuccio ——— */
+.pdk { position: absolute; z-index: 4; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px; background: var(--sheet); box-shadow: var(--shadow-pop); color: var(--muted); user-select: none; touch-action: none; }
+.pdk-g { display: flex; gap: 2px; }
+/* la maniglia: da qui si prende l'astuccio per spostarlo; un clic mostra dove può stare */
+.pdk-grip { flex: none; width: 10px; height: 36px; border-radius: 5px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.pdk-grip::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--border-strong); transition: background var(--state) var(--ease), width var(--state) var(--ease), height var(--state) var(--ease); }
+.pdk-grip:hover::before, .pdk-grip[aria-expanded="true"]::before, .pdk[data-drag] .pdk-grip::before { background: var(--muted); height: 18px; }
+.pdk[data-drag], .pdk[data-drag] .pdk-grip { cursor: grabbing; }
+.pdk[data-drag] .pdk-b { pointer-events: none; }
+/* sui lati: la stessa barra, in piedi */
+.pdk:not([data-side="basso"]) { left: 12px; top: 50%; bottom: auto; translate: 0 -50%; flex-direction: column; }
+.pdk[data-side="destra"] { left: auto; right: 12px; }
+.pdk:not([data-side="basso"]) .pdk-g { flex-direction: column; }
+.pdk:not([data-side="basso"]) .pdk-sep { width: 20px; height: 1px; margin: 4px 0; }
+.pdk:not([data-side="basso"]) .pdk-grip { width: 36px; height: 10px; }
+.pdk:not([data-side="basso"]) .pdk-grip::before { width: 14px; height: 3px; }
+.pdk:not([data-side="basso"]) .pdk-grip:hover::before, .pdk:not([data-side="basso"]) .pdk-grip[aria-expanded="true"]::before, .pdk:not([data-side="basso"])[data-drag] .pdk-grip::before { width: 18px; height: 3px; }
+.pdk-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
+.pdk-b { position: relative; width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.pdk-b:hover { background: var(--overlay-hover); color: var(--text); }
+.pdk-b:active { transform: scale(0.95); }
+.pdk-b[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+.pdk-b[aria-expanded="true"] { background: var(--overlay-active); color: var(--text); }
+.pdk-b:disabled { opacity: 0.32; pointer-events: none; }
+/* la traccia d'inchiostro sotto la punta: il colore che la penna ha adesso */
+.pdk-b:has(.pdk-tr) .ico { translate: 0 -1.5px; }
+.pdk-tr { position: absolute; inset: 0; margin: auto; translate: 0 -1.5px; fill: none; stroke: var(--c); stroke-width: 1.75px; stroke-linecap: round; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 0.5px var(--border-strong)); }
+.pdk-tr[data-k="hi"] { stroke-width: 3.25px; }
+.pdk-more { position: absolute; right: 4px; bottom: 4px; width: 0; height: 0; border: 2.5px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.5; }
+.pdk-dot { display: block; width: var(--s, 14px); height: var(--s, 14px); border-radius: 50%; background: var(--c, var(--border-strong)); box-shadow: 0 0 0 1px var(--border-strong); }
+/* quando non ci sta per lungo: prima Nota e Copertura rientrano fra le forme (`PDK_FOLD`), poi spariscono Annulla e Ripeti (restano i tasti),
+   infine le caselle si stringono. In basso conta la larghezza del foglio, sui lati la sua altezza: le soglie sono le stesse. */
+@container pdvs (max-width: 531px) { .pdk[data-side="basso"] [data-pdk="note"], .pdk[data-side="basso"] [data-pdk="cover"] { display: none; } }
+@container pdvs (max-width: 442px) { .pdk[data-side="basso"] .pdk-hist { display: none; } }
+@container pdvs (max-width: 384px) {
+  .pdk[data-side="basso"] { gap: 1px; bottom: 10px; }
+  .pdk[data-side="basso"] .pdk-g { gap: 1px; }
+  .pdk[data-side="basso"] .pdk-b { width: 31px; }
+  .pdk[data-side="basso"] .pdk-sep { margin: 0 2px; }
+}
+@container pdvs (max-height: 531px) { .pdk:not([data-side="basso"]) [data-pdk="note"], .pdk:not([data-side="basso"]) [data-pdk="cover"] { display: none; } }
+@container pdvs (max-height: 442px) { .pdk:not([data-side="basso"]) .pdk-hist { display: none; } }
+@container pdvs (max-height: 384px) {
+  .pdk:not([data-side="basso"]) { gap: 1px; }
+  .pdk:not([data-side="basso"]) .pdk-g { gap: 1px; }
+  .pdk:not([data-side="basso"]) .pdk-b { height: 31px; }
+  .pdk:not([data-side="basso"]) .pdk-sep { margin: 2px 0; }
+}
+
+/* colore e spessore */
+.pdk-pop { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 13px; background: var(--sheet); box-shadow: var(--shadow-pop); color: var(--muted); }
+.pdk-row { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.pdk-c { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; transition: box-shadow var(--state) var(--ease), transform var(--state) var(--ease); }
+.pdk-c::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--border-strong); }
+.pdk-c:hover { box-shadow: inset 0 0 0 2px var(--overlay-active); }
+.pdk-c:active { transform: scale(0.94); }
+.pdk-c[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.pdk-s { width: 38px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.pdk-s i { display: block; width: 20px; border-radius: 99px; background: currentColor; }
+.pdk-s:hover { background: var(--overlay-hover); color: var(--text); }
+.pdk-s[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+/* dove sta l'astuccio: tre figure */
+.pdk-sd { width: 38px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.pdk-sd:hover { background: var(--overlay-hover); color: var(--text); }
+.pdk-sd:active { transform: scale(0.95); }
+.pdk-sd[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+
+/* ——— i foglietti ———
+   Sei carte. Di ognuna: la carta (`--pn`), la piega e la colla (`--pn2`), l'inchiostro che ci sta sopra (`--pni`).
+   `--pf` e `--pf2` sono le stesse due, come si vedono qui: piene di giorno, appena abbassate di notte. */
+[data-pn="giallo"] { --pn: #ffe066; --pn2: #f0c53e; --pni: #4f3f00; }
+[data-pn="menta"] { --pn: #b9ecc9; --pn2: #8fd9a8; --pni: #0f4a2c; }
+[data-pn="rosa"] { --pn: #ffc2d1; --pn2: #f49ab0; --pni: #6b1f33; }
+[data-pn="azzurro"] { --pn: #bfe3ff; --pn2: #93c9f2; --pni: #123e63; }
+[data-pn="lilla"] { --pn: #dccbff; --pn2: #bfa6f5; --pni: #3a2470; }
+[data-pn="pesca"] { --pn: #ffd0a6; --pn2: #f5b07a; --pni: #6b3410; }
+[data-pn] { --pf: var(--pn); --pf2: var(--pn2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) [data-pn] { --pf: color-mix(in srgb, var(--pn) 86%, #14110a); --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a); } }
+:root[data-theme="dark"] [data-pn] { --pf: color-mix(in srgb, var(--pn) 86%, #14110a); --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a); }
+/* il segno sulla pagina segue la carta, non il tema: sulla carta chiara resta pieno anche di notte, sulla carta scura si abbassa anche di giorno */
+.pdv:not([data-paper="notte"]) .pdk-n[data-pn] { --pf: var(--pn); --pf2: var(--pn2); }
+.pdv[data-paper="notte"] .pdk-n[data-pn] { --pf: color-mix(in srgb, var(--pn) 86%, #14110a); --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a); }
+
+/* nell'astuccio e fra i colori la carta è un quadratino con l'angolo piegato; l'inchiostro resta un tondo */
+.pdk-dot.pdk-leaf { width: 17px; height: 17px; border-radius: 3.5px; background: linear-gradient(315deg, var(--pf2) 4.5px, var(--pf) 0); box-shadow: 0 0 0 1px color-mix(in srgb, var(--pni) 22%, transparent); rotate: -4deg; }
+.pdk-c[data-pn]::before { border-radius: 4px; background: linear-gradient(315deg, var(--pf2) 4.5px, var(--pf) 0); box-shadow: 0 0 0 1px color-mix(in srgb, var(--pni) 22%, transparent); }
+.pdk-c[data-pn] { border-radius: 9px; }
+
+/* il foglietto aperto: lo stesso post-it, grande. Il fondo è un pezzo a sé (`::before`) perché l'ombra segua il taglio
+   dell'angolo senza toccare il testo; il lembo (`::after`) è l'angolo che si alza */
+.pdk-note { position: absolute; z-index: 5; width: 232px; min-height: 204px; display: flex; flex-direction: column; color: var(--pni); font: 13.5px/1.5 var(--font-ui); isolation: isolate; }
+.pdk-note:not(:has(textarea)) { min-height: 172px; }   /* da leggere basta un foglietto più basso */
+.pdk-note::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 5px; background: linear-gradient(315deg, transparent 19px, var(--pf) 0); filter: drop-shadow(0 1px 1px rgb(20 16 0 / 0.14)) drop-shadow(0 12px 20px rgb(20 16 0 / 0.2)); transition: background var(--state) var(--ease); }
+.pdk-note::after { content: ""; position: absolute; right: 0; bottom: 0; width: 27px; height: 27px; border-top-left-radius: 5px; background: linear-gradient(135deg, var(--pf2) 50%, transparent 0); filter: drop-shadow(-1px -1px 1.5px rgb(20 16 0 / 0.16)); pointer-events: none; }
+.pdk-nh { flex: none; display: flex; align-items: center; gap: 1px; height: 30px; padding: 0 3px 0 12px; border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--pf2) 46%, var(--pf)); font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.pdk-nh span { flex: 1; min-width: 0; opacity: 0.62; }
+.pdk-nb { width: 24px; height: 24px; flex: none; border-radius: 7px; display: grid; place-items: center; color: inherit; opacity: 0.66; transition: background var(--state) var(--ease), opacity var(--state) var(--ease); }
+.pdk-nb:hover { background: color-mix(in srgb, var(--pni) 13%, transparent); opacity: 1; }
+.pdk-nb:active { background: color-mix(in srgb, var(--pni) 20%, transparent); }
+.pdk-note textarea { flex: 1 0 auto; display: block; width: 100%; min-height: 118px; resize: none; padding: 11px 13px 4px; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--pni); font: inherit; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--pni) 30%, transparent) transparent; }
+.pdk-note textarea::placeholder { color: color-mix(in srgb, var(--pni) 46%, transparent); }
+.pdk-note textarea::selection, .pdk-nt::selection { background: color-mix(in srgb, var(--pni) 22%, transparent); }
+.pdk-nt { flex: 1 0 auto; max-height: 260px; overflow: auto; padding: 11px 13px 26px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--pni) 30%, transparent) transparent; }
+/* i sei colori, in basso a sinistra: a destra c'è l'angolo */
+.pdk-nf { flex: none; display: flex; align-items: center; gap: 1px; height: 34px; padding: 0 34px 4px 8px; }
+.pdk-nc { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; transition: transform var(--state) var(--ease); }
+.pdk-nc::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--pf); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent); transition: box-shadow var(--state) var(--ease); }
+.pdk-nc:hover { transform: scale(1.15); }
+.pdk-nc[aria-pressed="true"]::before { box-shadow: 0 0 0 1px var(--pf), 0 0 0 2.5px currentColor; }
+.pdk-note :focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.pdk-note textarea:focus-visible { outline: 0; }
+.pdk-nt.none { color: color-mix(in srgb, var(--pni) 52%, transparent); }
