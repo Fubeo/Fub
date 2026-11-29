@@ -389,13 +389,13 @@ export const TABLE_CONFORMANCE: readonly ConformanceCase[] = [
     cells: [["Nome", "Voto"], ["Ada", "Ada"], ["Bea", "9"]],
   },
   {
-    name: "Ctrl+«+» su una riga intera inserisce una riga prima",
+    name: "Ctrl+«+» su una riga intera inserisce una riga sotto",
     needs: ["insertRows"],
     delegated: "home.insertRows",
     rows: ROWS,
     steps: [{ key: "ArrowDown" }, { key: "ArrowRight", shift: true }, { key: " ", shift: true, code: "Space" }, { key: "+", mod: true, shift: true, code: "Equal" }],
-    cells: [["Nome", "Voto"], ["", ""], ["Ada", "10"], ["Bea", "9"]],
-    active: { row: 1, column: 0 },
+    cells: [["Nome", "Voto"], ["Ada", "10"], ["", ""], ["Bea", "9"]],
+    active: { row: 2, column: 0 },
   },
   {
     name: "Ctrl+«−» su una riga intera la toglie",
@@ -411,7 +411,7 @@ export const TABLE_CONFORMANCE: readonly ConformanceCase[] = [
     delegated: "home.insertColumns",
     rows: ROWS,
     steps: [{ key: "ArrowRight" }, { key: " ", mod: true, code: "Space" }, { key: "+", mod: true, shift: true, code: "Equal" }],
-    cells: [["Nome", "", "Voto"], ["Ada", "", "10"], ["Bea", "", "9"]],
+    cells: [["Nome", "Voto", ""], ["Ada", "10", ""], ["Bea", "9", ""]],
   },
   {
     name: "Maiusc+F8 aggiunge un intervallo, e Canc li svuota tutti",
@@ -529,22 +529,23 @@ export const TABLE_CONFORMANCE: readonly ConformanceCase[] = [
     edits: 1,
   },
   {
-    // Come Excel: la serie non scrive sopra una cella già piena.
-    name: "il doppio clic sulla maniglia si ferma prima di una cella piena",
+    // Come il prototipo (`fillTo({ ...s, r1: rows() - 1 })`): fino
+    // all'ultima riga, anche sopra una cella piena; si annulla in un passo.
+    name: "il doppio clic sulla maniglia scende fino all'ultima riga, anche sopra le celle piene",
     absent: { document: NO_HANDLE },
     delegated: "edit.autoFill",
     rows: [["Giorno", "Ore"], ["lun", "8"], ["", "7"], ["gio", "6"], ["", "5"]],
     steps: [{ key: "ArrowDown" }, { pointer: { kind: "fill-double" } }],
-    cells: [["Giorno", "Ore"], ["lun", "8"], ["mar", "7"], ["gio", "6"], ["", "5"]],
+    cells: [["Giorno", "Ore"], ["lun", "8"], ["mar", "7"], ["mer", "6"], ["gio", "5"]],
     edits: 1,
   },
   {
-    name: "il doppio clic sulla maniglia scende quanto la colonna accanto",
+    name: "il doppio clic sulla maniglia scende fino all'ultima riga anche senza una colonna accanto",
     absent: { document: NO_HANDLE },
     delegated: "edit.autoFill",
     rows: [["Giorno", "Ore"], ["lun", "8"], ["", "7"], ["", ""], ["", ""]],
     steps: [{ key: "ArrowDown" }, { pointer: { kind: "fill-double" } }],
-    cells: [["Giorno", "Ore"], ["lun", "8"], ["mar", "7"], ["", ""], ["", ""]],
+    cells: [["Giorno", "Ore"], ["lun", "8"], ["mar", "7"], ["mer", ""], ["gio", ""]],
     edits: 1,
   },
   {

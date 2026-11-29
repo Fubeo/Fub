@@ -62,12 +62,26 @@ const BENCH_TABLE = {
   filter_button: true,
   style: "TableStyleMedium2",
 };
+/// I conti come tabella del file (`?grid=conti-tabella`, insieme a
+/// `?workbook=1`): A1:C4 del foglio «Conti» con la riga d'intestazione e
+/// quella dei totali, così il foglio nella nota mostra i ruoli delle celle
+/// (`editors/grid/card-roles.ts`) che il prototipo dà alla sua scheda.
+const CONTI_TABLE = {
+  ...BENCH_TABLE,
+  name: "Spese",
+  rows: 4,
+  columns: 3,
+  totals_row: true,
+  banded_rows: false,
+  filter_button: false,
+};
 /// In sola lettura restano accesi soltanto i comandi che guardano.
 const LOOKING = /^(file|selection|view)\.|^edit\.(selectAll|goTo|goToSpecial|find)$/;
 export function benchWindow<W extends { readonly sheet: string; readonly tables: readonly unknown[] }>(window: W): W {
-  return GRID_CASE === "table" && window.sheet === XLSX_GRID.session.active
-    ? { ...window, tables: [...window.tables, BENCH_TABLE] }
-    : window;
+  if (window.sheet !== XLSX_GRID.session.active) return window;
+  if (GRID_CASE === "table") return { ...window, tables: [...window.tables, BENCH_TABLE] };
+  if (GRID_CASE === "conti-tabella") return { ...window, tables: [...window.tables, CONTI_TABLE] };
+  return window;
 }
 export const BENCH_SESSION = GRID_CASE === "readonly"
   ? {

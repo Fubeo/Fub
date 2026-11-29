@@ -135,7 +135,7 @@ describe("i cenni (B5, B6)", () => {
     expect(pill.getAttribute("aria-label")).toBe("Titolo di livello 2, cambia livello");
     pill.click();
     const items = [...document.querySelectorAll<HTMLElement>('.cm-fub-heading-menu [role="menuitemradio"]')];
-    expect(items.map((item) => item.textContent)).toEqual(["Testo normale", "Titolo 1", "Titolo 2", "Titolo 3", "Titolo 4", "Titolo 5", "Titolo 6"]);
+    expect(items.map((item) => item.textContent)).toEqual(["Testo", "Titolo 1", "Titolo 2", "Titolo 3", "Titolo 4", "Titolo 5", "Titolo 6"]);
     expect(items[2]!.getAttribute("aria-checked")).toBe("true");
     items[3]!.click();
     expect(view.state.doc.toString()).toBe("### Cose da fare\n\naltro");

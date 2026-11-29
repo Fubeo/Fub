@@ -635,18 +635,25 @@
 /* La scadenza di un compito (`📅 AAAA-MM-GG`): una pastiglia sulla carta,
    nella Live come segno sul testo, in Lettura e nel recinto ```tasks``` come
    elemento. Rossa quando è passata, arancio quando è vicina: oggi o entro
-   una settimana. */
+   una settimana. La forma è quella del prototipo `.due`: alta 21 px, nel
+   carattere dell'interfaccia a 12 px; il corpo segue quello di lettura (due
+   terzi), così la pastiglia cresce col testo che la porta. */
 .cm-editor .cm-content .cm-fub-due,
 .markdown-rendered .task-due {
-  padding: 0.12em 0.5em;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: 1.75em;
+  margin-left: var(--space-2);
+  padding: 0 7px;
   border-radius: var(--radius-chip);
   background: var(--doc-fill-soft);
-  box-shadow: inset 0 0 0 1px var(--doc-rule);
+  box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
   color: var(--doc-gutter-fg);
-  font-family: var(--font-ui);
-  font-size: 0.8em;
-  font-weight: var(--weight-medium);
+  font: var(--weight-medium) calc(var(--text-reading) * 2 / 3) / 1 var(--font-ui);
   white-space: nowrap;
+  vertical-align: 2px;
 }
 .cm-editor .cm-content .cm-fub-due-near,
 .markdown-rendered .task-due-near {
@@ -674,14 +681,10 @@
 .cm-editor .cm-content .cm-fub-code .cm-fub-due-bad {
   background: transparent;
 }
-/* La misura della pastiglia è la stessa dovunque stia: dentro un codice, che
-   è già a 0.88em, i suoi 0.8em si contano dal testo intorno al codice. E un
-   codice che la pastiglia prende intero (`📅 \`2026-11-16\``) ne veste il
-   corpo: niente seconda toppa, niente seconda riduzione, la stessa voce. */
-.cm-editor .cm-content .cm-fub-code .cm-fub-due,
-.markdown-rendered code .task-due {
-  font-size: calc(0.8em / 0.88);
-}
+/* La misura della pastiglia è la stessa dovunque stia: il suo corpo si conta
+   da quello di lettura, non dal codice che la porta. E un codice che la
+   pastiglia prende intero (`📅 \`2026-11-16\``) ne veste il corpo: niente
+   seconda toppa, niente seconda riduzione, la stessa voce. */
 .cm-editor .cm-content .cm-fub-due .cm-fub-code,
 .markdown-rendered .task-due code {
   padding: 0;
@@ -1027,14 +1030,15 @@
   font-size: var(--text-xs);
 }
 /* I commenti nel testo (T21): in Scrittura e in Lettura il passo commentato
-   ha un fondo giallo leggero, più pieno col cursore dentro; i segni e i
+   ha il fondo dell'evidenziatore della pagina (`mark.cmt` del prototipo,
+   `--mark` → `--doc-highlight`), più pieno col cursore dentro; i segni e i
    messaggi non si vedono. In Sorgente il commento intero, segni compresi, ha
    il colore arancione. */
 .cm-editor .cm-content .cm-fub-comment-range,
 .markdown-rendered mark.comment-range {
   padding: 0 1px;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--doc-highlight) 70%, transparent);
+  background: var(--doc-highlight);
   box-shadow: 0 2px 0 -1px var(--highlight);
   color: inherit;
 }
@@ -1047,6 +1051,12 @@
   background:
     linear-gradient(color-mix(in oklab, var(--doc-highlight) 40%, transparent), color-mix(in oklab, var(--doc-highlight) 40%, transparent)),
     var(--doc-highlight);
+}
+/* Con la discussione aperta il segno scelto avvolge il passo
+   (`comments/discussions.ts`): il fondo lo dà lui solo, e il passo dentro
+   tiene il filo. Due fondi uno sull'altro scurirebbero il testo al buio. */
+.cm-editor .cm-content .cm-fub-comment-range-on .cm-fub-comment-range {
+  background: transparent;
 }
 .cm-editor .cm-content .cm-fub-comment-source {
   border-radius: 3px;

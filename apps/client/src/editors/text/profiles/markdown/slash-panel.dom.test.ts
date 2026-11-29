@@ -112,7 +112,7 @@ describe("il menu «/» con le battute vere", () => {
           }
           const doc = engine.getDoc();
           expect(doc).not.toContain(`/${label}`);
-          // «Testo normale» su una riga vuota non ha niente da cambiare.
+          // «Testo» su una riga vuota non ha niente da cambiare.
           if (id !== "markdown.paragraph") expect(doc).not.toBe("Riga di prova.\n");
         } finally {
           destroy();

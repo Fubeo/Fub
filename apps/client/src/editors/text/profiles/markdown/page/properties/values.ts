@@ -52,6 +52,9 @@ export interface PropertyRowHost {
   /// suo, se vale ancora `expected` (`entryStamp`): se no non scrive e dice
   /// `conflict`.
   write(key: string, value: PropertyWrite | null, expected: string | null): WriteOutcome;
+  /// «Togli dalla nota»: come `write(key, null, expected)`, con l'avviso
+  /// «Tolta» e il suo «Annulla». Senza, il menu toglie con `write`.
+  remove?(key: string, expected: string | null): WriteOutcome;
   /// La voce di `key` adesso, nel testo.
   current(key: string): PropertyEntry | undefined;
   /// Rinomina la chiave nella nota: `null` se è andata, se no il perché no.
@@ -69,6 +72,10 @@ export interface PropertyRowHost {
   /// combacia con `text`. Senza, l'editor delle persone cerca fra quelle che
   /// la proprietà ha già.
   searchPeople?(text: string): Promise<string[]>;
+  /// La cartella delle persone (`files.people-folder`), `""` se spenta. Con
+  /// lei e `relations.create`, un nome nuovo nell'editor delle persone nasce
+  /// come nota lì; senza, diventa solo un link.
+  peopleFolder?(): string;
   /// Le note delle Relazioni. Senza, l'editor della Relazione cerca fra i
   /// link che la proprietà ha già, e un nome non si apre.
   readonly relations?: RelationPort;

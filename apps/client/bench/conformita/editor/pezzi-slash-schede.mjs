@@ -168,6 +168,20 @@ export const PEZZI_SLASH_SCHEDE = [
     proprieta: [...BASE, "height", ...ALLINEAMENTO],
   },
   {
+    id: "base.icona",
+    vista: "base-nota",
+    prototipo: '.blk[data-t="base"] .bb > svg',
+    app: '.pane.focus .base-surface[data-embedded="true"] .base-tool > svg',
+    proprieta: DIMENSIONI,
+  },
+  {
+    id: "base.icona-vista",
+    vista: "base-nota",
+    prototipo: '.blk[data-t="base"] .bview > svg',
+    app: '.pane.focus .base-surface[data-embedded="true"] .base-tab[data-view] > svg',
+    proprieta: DIMENSIONI,
+  },
+  {
     id: "base.tabella",
     vista: "base-nota",
     prototipo: '.blk[data-t="base"] .btab',
@@ -187,6 +201,15 @@ export const PEZZI_SLASH_SCHEDE = [
     prototipo: '.blk[data-t="base"] .btab .addrow td',
     app: '.pane.focus .base-surface[data-embedded="true"] .base-add-row-button',
     proprieta: ["font", "color"],
+  },
+  // Lo Stato nella cella della tabella (giro 4, gesti 22–23): la pastiglia
+  // dell'opzione, verde per «Arrivata» in tutte e due.
+  {
+    id: "base.stato",
+    vista: "base-stato",
+    prototipo: "#base .opt.st.k-green[data-cyc]",
+    app: '.pane.focus .base-cell[data-column="stato"] .base-cell-opt[data-color="green"]',
+    proprieta: [...BASE, "height", ...ALLINEAMENTO],
   },
   // ── le schede affiancate (T42) ──────────────────────────────────────────
   // Alla pari, 14 px fra l'una e l'altra, 64 px oltre il testo dai due lati

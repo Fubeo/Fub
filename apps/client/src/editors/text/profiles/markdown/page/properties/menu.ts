@@ -17,8 +17,11 @@ interface MenuItem {
   readonly id: string;
   readonly label: string;
   readonly icon?: string;
-  /// Ciò che sta a destra, più piano: il tipo attuale accanto a «Tipo».
+  /// Ciò che sta sotto il nome, più piano: il tipo attuale sotto «Tipo»
+  /// (`.lb small` del prototipo).
   readonly hint?: string;
+  /// La voce apre un sottomenu: la freccia a destra lo dice.
+  readonly submenu?: boolean;
   readonly role: "menuitem" | "menuitemradio" | "heading";
   readonly checked?: boolean;
   readonly danger?: boolean;
@@ -37,9 +40,8 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
       close();
       openRenameDialog(entry, anchor, host, life);
     } },
-    ...(host.setType ? [{ id: "type", label: liveStrings.t("page.properties.type"), icon: rowIcon(kind), hint: typeName(type), role: "menuitem" as const, run: () => {
-      handle.setItems(types());
-      handle.setActive(`type-${type}`);
+    ...(host.setType ? [{ id: "type", label: liveStrings.t("page.properties.type"), icon: rowIcon(kind), hint: typeName(type), submenu: true, role: "menuitem" as const, run: () => {
+      show("types", `type-${type}`);
     } }] : []),
     // Con quattro voci o meno sono tutte in evidenza: niente da spostare.
     ...(featured === null ? [] : [{ id: "feature", label: liveStrings.t(featured ? "page.properties.unfeature" : "page.properties.feature"), icon: "fmt-star", role: "menuitem" as const, run: () => {
@@ -48,13 +50,14 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     } }]),
     { id: "remove", label: liveStrings.t("page.properties.remove"), icon: "trash", role: "menuitem", danger: true, run: () => {
       close();
-      host.write(entry.key, null, entryStamp(host.current(entry.key)));
+      const expected = entryStamp(host.current(entry.key));
+      if (host.remove) host.remove(entry.key, expected);
+      else host.write(entry.key, null, expected);
     } },
   ];
   const types = (): MenuItem[] => [
     { id: "back", label: `‹ ${liveStrings.t("page.properties.type.title", { key: entry.key })}`, role: "menuitem", run: () => {
-      handle.setItems(main());
-      handle.setActive("type");
+      show("main", "type");
     } },
     ...MENU_TYPES.map((name): MenuItem => ({
       id: `type-${name}`,
@@ -90,13 +93,20 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
       figure?.setAttribute("aria-hidden", "true");
       const text = document.createElement("span");
       text.className = "cm-fub-prop-menu-label";
-      text.textContent = item.label;
       const parts: Node[] = [...(figure ? [figure] : []), text];
       if (item.hint) {
-        const hint = document.createElement("span");
+        const name = document.createElement("span");
+        name.textContent = item.label;
+        const hint = document.createElement("small");
         hint.className = "cm-fub-prop-menu-hint";
         hint.textContent = item.hint;
-        parts.push(hint);
+        text.append(name, hint);
+      } else text.textContent = item.label;
+      if (item.submenu) {
+        const more = iconEl("chevron");
+        more?.classList.add("cm-fub-prop-menu-more");
+        more?.setAttribute("aria-hidden", "true");
+        if (more) parts.push(more);
       }
       if (item.role === "menuitemradio") {
         const check = document.createElement("span");
@@ -115,6 +125,31 @@ export function openPropertyMenu(entry: PropertyEntry, kind: RowKind, anchor: HT
     onActivate: (item) => item.run?.(),
     focus: "roving",
     lifetime: own,
+  });
+  /// Passa dal menu al sottomenu «Tipo» e ritorno, come `openMenu` nel
+  /// prototipo. La riga che aveva il fuoco se ne va con le voci di prima:
+  /// il fuoco va sulla riga nuova, se no cadrebbe sul corpo della nota.
+  let level: "main" | "types" = "main";
+  const show = (next: "main" | "types", wanted: string): void => {
+    level = next;
+    handle.setItems(next === "main" ? main() : types());
+    // Un tipo letto dal valore (Persone) non sta fra le voci: si parte da
+    // «‹ Tipo di…».
+    const active = handle.element(wanted) ? wanted : next === "main" ? "rename" : "back";
+    handle.setActive(active);
+    handle.element(active)?.focus();
+  };
+  // Freccia destra su «Tipo» apre il sottomenu; freccia sinistra (o
+  // Backspace) nel sottomenu torna al menu, sulla voce «Tipo».
+  own.listen(list, "keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (level === "types" && (event.key === "ArrowLeft" || event.key === "Backspace")) {
+      event.preventDefault();
+      show("main", "type");
+    } else if (level === "main" && event.key === "ArrowRight" && handle.active()?.id === "type") {
+      event.preventDefault();
+      show("types", `type-${type}`);
+    }
   });
   handle.setActive("rename");
   host.editing(true);

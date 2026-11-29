@@ -7,6 +7,7 @@ import type { GridMerge } from "../../host/contract";
 import { columnLabel, type GridPosition } from "./model";
 import { cellA1, mergeAt, mergesIn, type GridRange } from "./merges";
 import { commentDescription } from "./comment-card";
+import { cellRoles } from "./card-roles";
 import { rectPieces, type Bands, type MarkPart, type Rect } from "./marks";
 import { horizontalOf, iconOf, paintBorders, paintCell, spills } from "./paint";
 import { morphChildren, placeInOrder, setAttributeIfChanged, syncAttributes } from "./dom-sync";
@@ -21,10 +22,7 @@ import {
   type AxisLayout,
 } from "./engine-geometry";
 import {
-  DEFAULT_ROW_HEIGHT,
   DEFAULT_COLUMN_WIDTH,
-  ROW_HEADER_WIDTH,
-  COLUMN_HEADER_HEIGHT,
   GRID_FRAME_REFILLS,
   GRID_FRAME_NEW_ROWS,
   GRID_FRAME_BAND,
@@ -43,15 +41,15 @@ export const paintMethods = {
     const zoom = view.zoom / 100;
     // Una misura tirata vale subito, finché il provider non risponde.
     const previews = this._sizePreviews.filter((preview) => preview.sheet === sheet.id);
-    this._rows = axisLayout(previewSizes(sheet.rows, "height", previews.filter((preview) => preview.axis === "row")), DEFAULT_ROW_HEIGHT, "height", zoom);
+    this._rows = axisLayout(previewSizes(sheet.rows, "height", previews.filter((preview) => preview.axis === "row")), this._measures.rowHeight, "height", zoom);
     this._columns = axisLayout(previewSizes(sheet.columns, "width", previews.filter((preview) => preview.axis === "column")), DEFAULT_COLUMN_WIDTH, "width", zoom);
     const frozenRows = Math.min(view.frozen_rows, this._rows.sizes.length);
     const frozenColumns = Math.min(view.frozen_columns, this._columns.sizes.length);
     this._frame = {
       view,
       zoom,
-      rowHeader: view.headings ? Math.round(ROW_HEADER_WIDTH * zoom) : 0,
-      columnHeader: view.headings ? Math.round(COLUMN_HEADER_HEIGHT * zoom) : 0,
+      rowHeader: view.headings ? Math.round(this._measures.rowHeader * zoom) : 0,
+      columnHeader: view.headings ? Math.round(this._measures.columnHeader * zoom) : 0,
       frozenRows,
       frozenColumns,
       frozenHeight: this._rows.offsets[frozenRows] ?? 0,
@@ -66,7 +64,7 @@ export const paintMethods = {
     plane.setProperty("--grid-left-w", `${bands.left}px`);
     // La carta: l'altezza di serie delle righe su cui ripete i fili, e la
     // misura delle intestazioni, per la sua copia nelle fasce ferme.
-    this._paperPeriod = commonSize(this._rows, Math.round(DEFAULT_ROW_HEIGHT * zoom));
+    this._paperPeriod = commonSize(this._rows, Math.round(this._measures.rowHeight * zoom));
     this._viewport.style.setProperty("--grid-row", `${this._paperPeriod}px`);
     this._paperPlaced = "";
     plane.setProperty("--grid-head-h", `${this._frame.columnHeader}px`);
@@ -814,6 +812,10 @@ export const paintMethods = {
     } else if (bytes?.link) {
       element.title = bytes.link.tooltip ?? bytes.link.target;
     }
+    // I ruoli (intestazione e totale di una tabella, numero, formula, errore)
+    // come sulla resa della scheda: si vedono solo nel foglio dentro la nota
+    // (`structure/grid.css`, sotto `.live-card`).
+    for (const role of cellRoles(bytes, this.tables(), position)) element.classList.add(`cell-${role}`);
     if (bytes?.stale) element.classList.add("stale");
     if (bytes && this._pendingCells.has(bytes)) element.classList.add("pending");
     if (bytes?.conflict) {

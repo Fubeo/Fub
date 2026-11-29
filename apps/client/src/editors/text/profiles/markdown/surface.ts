@@ -17,7 +17,7 @@ import { renamedPageName, renamedPagePath } from "../../../../state/page-rename"
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
 import { noteFactsChanged, noteFactsExtensions, noteFactsLabels, renderNoteFacts } from "./note-facts";
-import { blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
+import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
 import { TYPES_FOLDER_SETTING } from "../../../../state/note-type-commands";
@@ -72,7 +72,7 @@ import type { EditorChange } from "../../../core/text-operation";
 import { createTextEngine } from "../../engine";
 import { withLineBreaks } from "../../line-breaks";
 import type { CompletionSources } from "./completions";
-import { BASE_ACTION, CANVAS_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type NewBasePort, type SlashMenuSource } from "./slash";
+import { BASE_ACTION, CANVAS_ACTION, DUE_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type NewBasePort, type SlashMenuSource } from "./slash";
 import { promptText } from "../../../../ui/dialogs";
 import { dailyLink } from "./completions";
 import type { SlashMenuHost, SlashTransform } from "../../../core/editor-menu";
@@ -84,7 +84,7 @@ import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
 import { detachedTable } from "./table-sheet";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
-import type { TableGridActions } from "./table-grid";
+import { TABLE_SHEET_ACTION, type TableGridActions } from "./table-grid";
 import { deleteFootnoteAt, footnoteAt, MARKDOWN_ACTIONS, markdownActionState, relinkImage } from "./actions";
 import { foldable, foldAll, unfoldAll } from "@codemirror/language";
 import { foldLess, foldMore, toggleFold } from "../../fold-levels";
@@ -97,9 +97,8 @@ import {
   type SurfaceEditorActions,
 } from "../../../core/editor-actions";
 import { MARKDOWN_EXPORTS } from "./exports";
-import { markdownReference } from "./references";
+import { insertReferencesAtCursor, markdownReference } from "./references";
 import { declaredLanguage, frontmatterRange, renderMarkdown } from "./render";
-import { addProperty, clearProperties } from "./properties";
 import { clipboardHtml } from "./copy-html";
 import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, type CarriedCut } from "./comments/copy";
 import { COMMENT_ACTION, COMMENT_CHORD, markdownComments } from "./comments/discussions";
@@ -131,6 +130,7 @@ import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
 import { openWebLink } from "../../../../ui/web-viewer";
 import { pngOf } from "../../../core/png";
 import { IMAGE_WIDTHS, MENU_CODE_LANGUAGES as CODE_LANGUAGES, markdownBlockGroup, sheetCardGroup, type DetachCard } from "./block-groups";
+import { elementMenu, pointMenu, propertiesMenu, type PlaceMenuHost } from "./place-menus";
 import { dispatchTaskToggles } from "./task-toggle";
 import { composingKey } from "../../../../kit/ime";
 
@@ -174,7 +174,9 @@ export interface PageIcons {
   icon(page: string): string | null;
   /// Il wikilink nomina una persona (K5): la Live lo mostra come pastiglia.
   isPerson?(page: string): boolean;
-  /// Avvisa quando le icone o le persone cambiano; torna lo smontaggio.
+  /// La pagina scritta nella nota `from` non c'è ancora (UX-016).
+  missing?(page: string, from: string | undefined): boolean;
+  /// Avvisa quando le icone, le persone o i link che mancano cambiano; torna lo smontaggio.
   watch(changed: () => void): () => void;
 }
 
@@ -458,7 +460,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         const command = action && (Object.keys(params).length > 0 ? action.withParams?.(params) : action.run);
         if (command) engine.runCommand(command);
       } else if (entry.action) {
-        runSlashAction(view, entry.id, from, to, params, choice.below);
+        runSlashAction(view, entry.id, from, to, params, choice.below, entry);
       } else if (from < to) {
         view.dispatch({ changes: { from, to }, userEvent: "input.complete" });
       }
@@ -534,14 +536,14 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   /// compito se non lo è; col giorno detto («/promemoria venerdì 9») il
   /// promemoria si scrive subito; senza, si apre la scelta, caricata al primo
   /// uso.
-  const startReminder = (view: EditorView, from: number, to: number, when: ReminderTime | null): boolean => {
-    const at = reminderHere(view, from, to, when);
+  const startReminder = (view: EditorView, from: number, to: number, when: ReminderTime | null, due = false): boolean => {
+    const at = due ? from : reminderHere(view, from, to, when);
     if (at === null) return false;
     if (when) return true;
-    void import("./reminder-picker").then((picker) => {
+    void Promise.all([import("./reminder-picker"), due ? import("./due-picker") : null]).then(([picker, duePicker]) => {
       if (life.closed || !view.dom.isConnected) return;
       const end = view.state.doc.lineAt(Math.min(at, view.state.doc.length)).to;
-      picker.openReminderPicker(view, at, picker.caretAnchor(view, end));
+      (duePicker?.openDuePicker ?? picker.openReminderPicker)(view, at, picker.caretAnchor(view, end));
     }, (error: unknown) => {
       if (!life.closed) notify(errorText(error), "guasto");
     });
@@ -577,8 +579,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         openWikilink: (page, heading, block) => void opts.onOpenWikilink(page, heading, block, doc),
         searchTag: opts.onSearchTag,
         openPath: (path) => void Promise.resolve(opts.onOpenPath(path, doc)).catch(() => {}),
-        pageIcon: opts.pageIcons?.icon,
-        isPerson: opts.pageIcons?.isPerson,
+        pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, doc) === true,
         mountRendered: (container, html, actions) => mountMarkdown(container, html, {
           ...actions,
           documentId: doc,
@@ -662,8 +663,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
           });
       },
       slashEnabled: () => Boolean(slashMenu && slashHost?.enabled()),
-      pageIcon: opts.pageIcons?.icon,
-      isPerson: opts.pageIcons?.isPerson,
+      pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, docId()) === true,
       linkCard: linkCards,
       ...(liveCards ? { liveCards } : {}),
       ...(cellValues ? { cellValues } : {}),
@@ -964,7 +964,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     setPropertyType: async (key, type) => {
       try {
         await api.invokeCommand("property.type.set", { key, type }, "apply");
-        void readSurfaceSettings();
+        await readSurfaceSettings(); // il registro nuovo prima di rispondere: «Aggiungi» apre l'editor del tipo
         return null;
       } catch (error) {
         return errorText(error);
@@ -988,6 +988,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       const people = opts.completions.people;
       return people && people.folder() !== "" ? people.search(text) : opts.completions.searchNotes(text);
     },
+    peopleFolder: () => opts.completions.people?.folder() ?? "",
     relations: relationPort,
   };
   const blocksOptions: BlocksOptions = {
@@ -1000,6 +1001,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     ...(opts.syncBlock ? { sync: opts.syncBlock } : {}),
     // In una scheda della lavagna Esc esce dalla scrittura: non seleziona il blocco.
     escapeLeaves: context.escapeLeaves === true,
+    // «Commenta» nel menu del blocco: lo stesso comando di Ctrl Alt M.
+    comment: () => (comments.canComment() ? () => void comments.comment() : null),
   };
   // Un testo che non è una pagina (la scheda di testo della lavagna) non ha
   // testata: niente titolo dal nome del file, proprietà, icona né copertina.
@@ -1567,7 +1570,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const editorActions: SurfaceEditorActions = {
     has: (id) =>
       MARKDOWN_ACTIONS.has(id) || id === "text.undo" || id === "text.redo" || FOLDS.has(id) || id === COMMENT_ACTION || id === BASE_ACTION || id === LINK_EDIT_ACTION ||
-      id === REMINDER_ACTION ||
+      id === REMINDER_ACTION || id === DUE_ACTION || id === TABLE_SHEET_ACTION ||
       (id === SYNC_BLOCK_ACTION && opts.syncBlock !== undefined) ||
       // La lavagna dal «/» (T47) dove la nota ha le schede vive, che la
       // mostrano.
@@ -1579,7 +1582,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (id === BASE_ACTION) return { enabled: !tableGrid && !creatingBase, active: null };
       if (id === CANVAS_ACTION) return { enabled: !tableGrid && !creatingBase && liveCards !== null, active: null };
       if (id === SYNC_BLOCK_ACTION) return { enabled: !tableGrid && !syncing && opts.syncBlock !== undefined, active: null };
-      if (id === REMINDER_ACTION) return { enabled: !tableGrid, active: null };
+      if (id === REMINDER_ACTION || id === DUE_ACTION) return { enabled: !tableGrid, active: null };
       if (id === "text.undo" || id === "text.redo") {
         const depth = engine.historyDepth();
         return { enabled: (id === "text.undo" ? depth.undo : depth.redo) > 0, active: null };
@@ -1625,13 +1628,13 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
           return true;
         });
       }
-      if (id === REMINDER_ACTION) {
-        // Da un menu, al cursore: senza «/» da togliere.
+      if (id === REMINDER_ACTION || id === DUE_ACTION) {
+        // Da un menu, al cursore, senza «/»; la scadenza solo su un compito.
         if (tableGrid) return false;
         const when = reminderParams(params);
         return engine.runViewCommand((view) => {
           const at = view.state.selection.main.head;
-          return startReminder(view, at, at, when);
+          return startReminder(view, at, at, id === DUE_ACTION ? null : when, id === DUE_ACTION);
         });
       }
       if (id === LINK_EDIT_ACTION) {
@@ -1667,9 +1670,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     // La bolla di selezione compare solo dove si scrive con la resa accanto:
     // nella lettura la selezione non ha niente da formattare. Una scheda viva
     // scelta è un oggetto, non testo: la sua riga di contesto basta (T41).
+    // Così una selezione di blocchi (Esc, prototipo 2876: niente testo scelto).
     selectionBox: () => {
       if (!editable()) return null;
-      if (liveCards && engine.runViewCommand((view) => liveCards.objectsChosen(view))) return null;
+      if (engine.runViewCommand((view) => Boolean(view.state.field(blockSelection, false)) || (liveCards?.objectsChosen(view) ?? false))) return null;
       return engine.selectionBox();
     },
   };
@@ -2065,8 +2069,9 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     };
   };
 
-  /// Le voci di una formula (T65): Modifica, «Copia come ▸», il posto. Al
-  /// passaggio del puntatore non compare niente: soltanto il tasto destro.
+  /// Le voci di una formula (T65, F44), nell'ordine del prototipo: Modifica la
+  /// formula, Copia il LaTeX, il posto; «Copia come ▸» (immagine, equazione)
+  /// chiude il gruppo. Al passaggio del puntatore non compare niente.
   const mathMenu = (formula: FormulaAt, pos: number, element: Element | null): SurfaceMenu => {
     const writable = editable();
     const s = liveStrings.t.bind(liveStrings);
@@ -2106,27 +2111,55 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       target: { kind: "block", label: s("blocks.kind.math"), name: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex },
       context: [
         ...(writable ? [{ id: "markdown.math.edit", label: s("live.math.menu.edit"), icon: "pen", run: () => void engine.runViewCommand((view) => editFormulaAt(view, pos)) }] : []),
-        MENU_RULE,
+        { id: "markdown.math.copy_latex", label: s("live.math.menu.copy_latex"), icon: "copy", run: () => copyText(formula.tex, s("live.math.menu.copied_latex", { tex: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex })) },
         ...(writable && toPlace !== null ? [{
           id: formula.block ? "markdown.math.to_inline" : "markdown.math.to_block",
           label: s(formula.block ? "live.math.menu.to_inline" : "live.math.menu.to_block"),
           run: () => void engine.runViewCommand((view) => placeFormulaAt(view, pos, !formula.block)),
         }] : []),
       ],
-      // «Copia come ▸» come nel testo: prima il sorgente, poi l'immagine
-      // (dove gli appunti prendono un PNG) e l'equazione. Nessun gesto
-      // «Copia»: Ctrl C copia la selezione, non la formula toccata.
+      // «Copia come ▸» come nel testo, per i formati in più dell'app:
+      // l'immagine (dove gli appunti prendono un PNG) e l'equazione. Nessun
+      // gesto «Copia»: Ctrl C copia la selezione, non la formula toccata.
       clipboard: {
         offers: {},
         run: () => undefined,
         copyAs: [
-          { id: "markdown.math.copy_latex", label: s("live.math.copy_as.latex"), icon: "copy-latex", run: () => copyText(formula.tex, s("live.math.menu.copied_latex")) },
           ...(clipboardSupports("image/png") ? [{ id: "markdown.math.copy_image", label: s("live.math.copy_as.image"), icon: "copy-image", run: copyImage }] : []),
           { id: "markdown.math.copy_equation", label: s("live.math.copy_as.equation"), icon: "copy-equation", run: copyEquation },
         ],
       },
       note: { kind: "note", id: docId() },
     };
+  };
+
+  /// I gesti che i gruppi della barra e i menu delle cose nel testo chiedono
+  /// alla superficie (`block-groups.ts`, `place-menus.ts`).
+  const placeHost: PlaceMenuHost = {
+    read: (read) => engine.readState(read),
+    write: (change) => editable() && engine.runViewCommand((view) => {
+      const spec = change(view.state);
+      if (!spec) return false;
+      view.dispatch(spec);
+      return true;
+    }),
+    view: (gesture) => engine.runViewCommand(gesture),
+    editable,
+    copy: (text) => copyText(text, t("editor_menu.copied")),
+    openLink: (page, heading, block) => void openWikilink(page, heading, block),
+    editHere: (start) => engine.runViewCommand((view) => transclusions.editAt(view, start)),
+    ...(liveCards ? {
+      activateCard: (start: number) => engine.runViewCommand((view) => liveCards.activateAt(view, start)),
+      annotateCard: (start: number) => engine.runViewCommand((view) => liveCards.annotateAt(view, start)),
+    } : {}),
+    ...(opts.cellValues ? { detachCard: (card: DetachCard) => void detachCard(card) } : {}),
+    docId,
+    isPerson: (page) => opts.pageIcons?.isPerson?.(page) === true,
+    ...(opts.onPeekLink ? { peek: (page: string) => void opts.onPeekLink!({ kind: "wiki", page, heading: null, block: null }, docId()) } : {}),
+    comments,
+    runAction: (id) => editorActions.run(id),
+    cellValues,
+    liveCards,
   };
 
   /// Il menu dove si scrive: Sorgente e Live.
@@ -2137,12 +2170,15 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       element = document.elementFromPoint(at.x, at.y);
       if (!element || !parent.contains(element) || !element.closest(".cm-editor")) return null;
       // Le proprietà rese hanno i loro gesti, e soltanto quelli.
-      if (element.closest(".cm-fub-properties, .cm-fub-page-props")) return propertiesMenu();
+      if (element.closest(".cm-fub-properties, .cm-fub-page-props")) return propertiesMenu(placeHost);
       const picture = element.closest<HTMLElement>(".cm-fub-image[data-fub-image]");
       if (picture) {
         const menu = imageMenu(picture);
         if (menu) return menu;
       }
+      // Il valore di una cella e una scheda: il cursore li cambierebbe.
+      const place = mode === "live_preview" ? elementMenu(placeHost, element) : null;
+      if (place) return place;
       // Una formula resa (T65) non ha testo sotto il puntatore, e il punto
       // dello schermo può cadere fuori da lei: vale la sua posizione nel DOM.
       const formulaHost = mode === "live_preview" ? element.closest(".cm-fub-math, .math-block, .cm-fub-mx-block") : null;
@@ -2171,26 +2207,6 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const box = engine.anchorBox();
     return { ...menu, at: box ? menuBelow(box) : undefined };
   }
-
-  /// Le proprietà rese: aggiungere, copiare, svuotare.
-  const propertiesMenu = (): SurfaceMenu => {
-    const writable = editable();
-    return {
-      target: { kind: "properties" },
-      context: [
-        ...(writable ? [{ id: "markdown.property.add", label: t("editor.properties.add"), chord: "Mod-;", run: () => void engine.runCommand(addProperty) }] : []),
-        {
-          id: "markdown.property.copy",
-          label: t("editor_menu.properties.copy"),
-          run: () => {
-            const range = engine.readState((state) => frontmatterRange(state.doc));
-            if (range) copyText(engine.getDoc().slice(range.from, range.to), t("editor_menu.copied"));
-          },
-        },
-        ...(writable ? [{ id: "markdown.property.clear", label: t("editor.properties.clear"), danger: true, run: () => void engine.runCommand(clearProperties) }] : []),
-      ],
-    };
-  };
 
   /// Le voci per ciò che sta in `pos`, dalla cosa più piccola alla più grande.
   function writingMenuAt(pos: number, element: Element | null): SurfaceMenu {
@@ -2226,6 +2242,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       };
     }
     const link = engine.readState((state) => linkAt(state, pos));
+    const place = hasSelection ? null : pointMenu(placeHost, pos, link);
+    if (place) return place;
     if (link && !hasSelection) return linkMenu(link, element);
     const tag = engine.readState((state) => tagAt(state, pos));
     if (tag && !hasSelection) {
@@ -2523,7 +2541,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     insertReferences: (references, at) => {
       if (!references.length) return false;
       const text = references.map(markdownReference).join("\n");
-      return at ? engine.insertAtPoint(at.x, at.y, text) : engine.insertAtCursor(text);
+      return at ? engine.insertAtPoint(at.x, at.y, text) : engine.runCommand(insertReferencesAtCursor(text));
     },
     // In lettura il testo a schermo non è quello dell'editor: niente cursore.
     caretAt: (at) => mode !== "reading" && engine.caretAtPoint(at.x, at.y),
@@ -2578,25 +2596,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (sheet) return sheetCardGroup(sheet);
       const pos = at ? engine.posAtPoint(at.x, at.y) : null;
       if (at && pos === null) return null;
-      return markdownBlockGroup({
-        read: (read) => engine.readState(read),
-        write: (change) => editable() && engine.runViewCommand((view) => {
-          const spec = change(view.state);
-          if (!spec) return false;
-          view.dispatch(spec);
-          return true;
-        }),
-        view: (gesture) => engine.runViewCommand(gesture),
-        editable,
-        copy: (text) => copyText(text, t("editor_menu.copied")),
-        openLink: (page, heading, block) => void openWikilink(page, heading, block),
-        editHere: (start) => engine.runViewCommand((view) => transclusions.editAt(view, start)),
-        ...(liveCards ? {
-          activateCard: (start: number) => engine.runViewCommand((view) => liveCards.activateAt(view, start)),
-          annotateCard: (start: number) => engine.runViewCommand((view) => liveCards.annotateAt(view, start)),
-        } : {}),
-        ...(opts.cellValues ? { detachCard: (card: DetachCard) => void detachCard(card) } : {}),
-      }, pos);
+      return markdownBlockGroup(placeHost, pos);
     },
     find: () => !life.closed && mode !== "reading" && engine.openFind(),
     anchorHere: () => {

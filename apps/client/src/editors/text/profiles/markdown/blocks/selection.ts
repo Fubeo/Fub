@@ -19,13 +19,15 @@ import {
   type Transaction,
   type TransactionSpec,
 } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, keymap, type KeyBinding } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, keymap, type KeyBinding, ViewPlugin } from "@codemirror/view";
 import { getCM } from "@replit/codemirror-vim";
+import { isolateHistory } from "@codemirror/commands";
+import { offerUndo, undoOffers } from "../undo-offer";
 import { liveStrings } from "../strings";
 import { blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { concentrating } from "../../../../../state/concentration";
-import { blockModel, blockStartingAt, innermostAt, type Block } from "./model";
+import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { type BlockRun, siblingsOf } from "./move";
 import { modelOf } from "./transform";
 
@@ -71,8 +73,8 @@ export const blockSelection = StateField.define<BlockSelection | null>({
       head: tr.changes.mapPos(value.head, 1),
       depth: value.depth,
     };
-    // Resta finché la selezione sotto copre ancora quei blocchi: una battuta,
-    // un clic o un incolla la fanno tornare testo.
+    // Resta finché la selezione sotto copre ancora quei blocchi: un clic o un
+    // incolla la fanno tornare testo (le battute non scrivono: `noTyping`).
     return stillCovers(tr.state, mapped) ? mapped : null;
   },
 });
@@ -116,17 +118,44 @@ function removalRange(state: EditorState, blocks: readonly Block[], run: BlockRu
   return span;
 }
 
-/// Toglie la tratta con le sue righe vuote, in una transazione.
+/// La frase di una tratta tolta: «Eliminato: Testo.», «Eliminati 3 blocchi.».
+function deletedPhrase(blocks: readonly Block[], run: BlockRun): string {
+  const count = siblingsOf(blocks, run.first).filter((i) => i >= run.first && i <= run.last).length;
+  return count === 1
+    ? liveStrings.t("blocks.deleted.one", { kind: kindName(blocks[run.first]!) })
+    : liveStrings.t("blocks.deleted.many", { count: String(count) });
+}
+
+/// Toglie la tratta con le sue righe vuote, in una transazione e in un passo
+/// d'annullamento suo. L'avviso «Eliminato» ha «Annulla», come nel prototipo
+/// (`undo-offer.ts`): l'avviso dice anche la frase alla regione viva, che il
+/// moto dei blocchi allora non ripete.
 export function deleteRun(state: EditorState, blocks: readonly Block[], run: BlockRun): TransactionSpec {
   const range = removalRange(state, blocks, run);
-  const count = siblingsOf(blocks, run.first).filter((i) => i >= run.first && i <= run.last).length;
-  const text = count === 1 ? liveStrings.t("blocks.deleted.one") : liveStrings.t("blocks.deleted.many", { count: String(count) });
+  const message = deletedPhrase(blocks, run);
+  return {
+    changes: range,
+    selection: EditorSelection.cursor(range.from),
+    effects: [
+      setBlockSelection.of(null),
+      offerUndo.of({ message, hint: liveStrings.t("blocks.deleted.undo"), at: range.from, text: state.sliceDoc(range.from, range.to) }),
+    ],
+    annotations: [blockGesture.of({ kind: "gone", say: "" }), isolateHistory.of("full")],
+    userEvent: "delete.block",
+    scrollIntoView: true,
+  };
+}
+
+/// Il taglio di una tratta: la toglie come `deleteRun`, senza l'avviso (ciò
+/// che è andato via sta negli appunti); il moto dice la frase.
+export function cutRun(state: EditorState, blocks: readonly Block[], run: BlockRun): TransactionSpec {
+  const range = removalRange(state, blocks, run);
   return {
     changes: range,
     selection: EditorSelection.cursor(range.from),
     effects: setBlockSelection.of(null),
-    annotations: blockGesture.of({ kind: "gone", say: text }),
-    userEvent: "delete.block",
+    annotations: [blockGesture.of({ kind: "gone", say: deletedPhrase(blocks, run) }), isolateHistory.of("full")],
+    userEvent: "delete.cut",
     scrollIntoView: true,
   };
 }
@@ -187,6 +216,13 @@ export const selectCursorBlock: Command = (view) => {
 /// basta: Vim la toglie nel modo inserimento.)
 export function vimOn(view: EditorView): boolean {
   return getCM(view) != null;
+}
+
+/// Vim acceso e fuori dal modo inserimento: i tasti sono suoi.
+export function vimNormal(view: EditorView): boolean {
+  if (!vimOn(view)) return false;
+  const vim = (getCM(view)?.state as { vim?: { insertMode?: boolean } } | undefined)?.vim;
+  return !vim?.insertMode;
 }
 
 /// Torna al testo, col cursore in fondo al blocco della testa.
@@ -258,18 +294,64 @@ const clipboard = EditorView.domEventHandlers({
     const span = spanOf(blocks, selected);
     event.preventDefault();
     event.clipboardData.setData("text/plain", view.state.sliceDoc(span.from, span.to));
-    view.dispatch({ ...deleteRun(view.state, blocks, selected), userEvent: "delete.cut" });
+    view.dispatch(cutRun(view.state, blocks, selected));
     return true;
   },
 });
 
+/// Con dei blocchi scelti le lettere e lo Spazio non scrivono al loro posto:
+/// la selezione è di blocchi, non di testo (gesti-editor D-32, prototipo
+/// 4411: lì un tasto qualsiasi non tocca i blocchi). Invio o Esc tornano al
+/// testo; incollare resta un gesto voluto e sostituisce.
+const noTyping = EditorView.inputHandler.of((view) => !view.state.readOnly && Boolean(view.state.field(blockSelection, false)));
+
 const attributes = EditorView.editorAttributes.compute([blockSelection], (state): Record<string, string> =>
   state.field(blockSelection) ? { class: "cm-fub-blocks-selecting" } : {});
 
+/// Dove un clic non toglie la selezione di blocchi: i menu e i pannelli che
+/// agiscono su di lei (il menu del blocco, i suggerimenti, una finestra).
+const KEEPS_SELECTION = ".context-menu, #context-menu, .cm-tooltip, [role=menu], [role=dialog]";
+
+/// Un clic fuori dai blocchi toglie la selezione, anche sulla barra in alto
+/// del foglio, come nel prototipo (riga 4340: `win click` fuori da `.blocks`
+/// e dai menu). È il `click`, che arriva dopo il gesto del pulsante: un
+/// pulsante agisce ancora sui blocchi scelti, poi la selezione si chiude. Un
+/// trascinamento cominciato nel testo e finito fuori non conta (`pointerdown`).
+const clickOutside = ViewPlugin.define((view) => {
+  const win = view.dom.ownerDocument.defaultView ?? window;
+  let downOutside = false;
+  const outside = (target: EventTarget | null) =>
+    target instanceof Node && !view.dom.contains(target) && !(target instanceof Element && target.closest(KEEPS_SELECTION));
+  const down = (event: PointerEvent) => {
+    downOutside = outside(event.target);
+  };
+  const click = (event: MouseEvent) => {
+    if (!downOutside || !outside(event.target)) return;
+    downOutside = false;
+    const value = view.state.field(blockSelection, false);
+    if (!value) return;
+    // Come Invio (`leave`): il cursore in fondo al blocco della testa.
+    const blocks = modelOf(view.state);
+    const run = runOfSelection(blocks, value);
+    view.dispatch({ ...(run ? { selection: EditorSelection.cursor(blocks[run.head]!.to) } : {}), effects: setBlockSelection.of(null) });
+  };
+  win.addEventListener("pointerdown", down, true);
+  win.addEventListener("click", click);
+  return {
+    destroy() {
+      win.removeEventListener("pointerdown", down, true);
+      win.removeEventListener("click", click);
+    },
+  };
+});
+
 export const blockSelectionExtension: Extension = [
+  clickOutside,
   blockSelection,
+  undoOffers,
   selectionDecorations,
   attributes,
   clipboard,
+  Prec.high(noTyping),
   Prec.high(keymap.of(blockSelectionKeys)),
 ];

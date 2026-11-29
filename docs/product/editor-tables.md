@@ -69,11 +69,13 @@ celle il puntatore resta la freccia.
   dicembre di nuovo gennaio e con le maiuscole del primo valore. Dove una
   parola è di due lingue («mar») o un numero si legge in due modi («1.000»)
   vale la lingua della nota (`lang:` nel frontmatter), altrimenti quella di
-  Fub; i numeri si leggono come nella somma. Il doppio clic sul quadratino
-  riempie in giù quanto la colonna accanto (quella a sinistra, altrimenti
-  quella a destra), come Excel: si ferma prima di una cella già piena, non
-  fa niente senza una colonna accanto piena e non porta l'intestazione nel
-  corpo.
+  Fub; i numeri si leggono come nella somma. Il quadratino sporge
+  dall'angolo della tabella: si prende anche accanto alla barra «Aggiungi una
+  colonna», e tirato lungo il bordo, appena fuori dalle celle, segue la
+  riga o la colonna più vicina. Il doppio clic sul quadratino riempie in giù
+  fino all'ultima riga della tabella, come il prototipo, anche sopra le
+  celle già piene; un solo annulla rimette tutto. Non porta l'intestazione
+  nel corpo.
 - Scrivendo in una cella la Tabella propone un valore già scritto nella
   stessa colonna, col resto scelto e lavato d'accento: Invio o Tab lo
   accetta, e la cella prende il valore com'è scritto nella colonna («r»
@@ -102,10 +104,10 @@ celle il puntatore resta la freccia.
 - Chi scrive una cella che comincia con un `=` solo (non `==`) vede, la prima volta, che nelle
   tabelle Markdown resta testo e che le formule che si aggiornano sono quelle
   del foglio.
-- Mod+«+» inserisce prima della selezione tante righe quante ne sono scelte
-  (sotto, se la selezione è sull'intestazione), o tante colonne se sono scelte
-  colonne intere; Mod+«−» toglie le righe scelte, l'intestazione esclusa, o
-  le colonne intere scelte.
+- Mod+«+» inserisce sotto la selezione tante righe quante ne sono scelte, o
+  a destra tante colonne se sono scelte colonne intere, e la selezione va su
+  quelle nuove (come «Riga sotto» del menu); Mod+«−» toglie le righe scelte,
+  l'intestazione esclusa, o le colonne intere scelte.
 - Mod+B, Mod+I e Mod+Maiusc+X mettono grassetto, corsivo e barrato.
 - Il menu contestuale (tasto destro, tasto menu, Maiusc+F10 o, al tocco, il
   tocco lungo) inserisce, sposta ed elimina righe e colonne, ordina secondo la
@@ -113,28 +115,47 @@ celle il puntatore resta la freccia.
   vuote in fondo), allinea a sinistra, al centro o a destra, copia, taglia e
   svuota. Col puntatore sopra la tabella o il fuoco dentro compaiono due
   barre col «+», una sotto la tabella («Aggiungi una riga») e una alla sua
-  destra («Aggiungi una colonna»), che aggiungono in fondo; non sono fermate
+  destra («Aggiungi una colonna»), che aggiungono in fondo. Si vedono di 15
+  px, ma prendono il clic su 24 sul lato corto, fino al bordo della tabella
+  e senza coprirla. Non sono fermate
   del Tab (la tastiera ha Tab dall'ultima cella e Mod+«+»), e al telefono resta
   soltanto quella della riga. Al tocco due maniglie agli angoli della
   selezione la allargano.
 - Dove si scrive col dito, col cursore in una tabella la barra di
   formattazione apre in testa Tab, Invio e «+ riga»: i primi due arrivano
   alla tabella come i tasti veri, il terzo aggiunge una riga sotto.
-- Freccia su dalla prima riga, freccia giù dall'ultima ed Escape tornano al
-  testo; freccia giù dalla riga sopra la tabella, e su da quella sotto, vi
-  entrano. Mod+Z e Mod+Y annullano e ripetono come nel resto della nota.
+- Freccia su dalla prima riga e freccia giù dall'ultima tornano al testo;
+  freccia giù dalla riga sopra la tabella, e su da quella sotto, vi entrano.
+  Escape sceglie la tabella come blocco, se i Blocchi sono accesi, e Invio
+  sul blocco scelto rientra nella griglia, senza cambiare il testo; con i
+  Blocchi spenti Escape torna al testo dopo la tabella.
+- Il fuoco che esce verso il testo o la pagina toglie il segno del taglio e
+  gli intervalli aggiunti, e la selezione torna alla cella attiva; verso il
+  menu, la barra di formato o un dialogo resta com'era.
+- La prima copia della sessione (menu, Mod+C) avvisa una volta quante celle
+  ha copiato e che si incollano in un foglio di calcolo, in Word o in
+  un'altra tabella. Mod+Z e Mod+Y annullano e ripetono come nel resto della nota.
 - Alt+Invio in una cella aperta conferma e scende come Invio: la cella delle
   tabelle Markdown è su una riga sola.
 
 ### Il moto
 
-La selezione e la cella attiva scivolano al posto nuovo in 120 ms. Quando la
-tabella cambia, le righe e le colonne si fanno spazio in 260 ms, quelle tolte
-svaniscono in 170 ms e i valori cambiati compaiono a cascata, 16 ms l'uno
-dall'altro. Annulla e ripeti fanno lo stesso moto al contrario, perché il moto
-si legge dalla tabella di prima e da quella di dopo. Si muovono soltanto
-`transform` e `opacity`, con `apps/client/src/moto/`; oltre 600 celle e col
-moto ridotto la tabella sta ferma.
+La selezione e la cella attiva scivolano al posto nuovo in 120 ms, anche
+nelle tabelle grandi. Quando la tabella cambia, le righe e le colonne si fanno
+spazio in 260 ms, con le loro lettere e i loro numeri; le celle nuove entrano
+in 240 ms (scendendo una riga, da sinistra una colonna) e le lettere e i
+numeri nuovi compaiono insieme a loro; quelle tolte svaniscono in 170 ms dal
+90% e i valori cambiati compaiono a cascata, 16 ms l'uno dall'altro. Se la
+tabella cresce o cala, le righe della nota sotto scivolano al loro posto in
+260 ms invece di saltare. Annulla e ripeti fanno lo stesso moto al contrario,
+perché il moto si legge dalla tabella di prima e da quella di dopo. Si muovono
+soltanto `transform` e `opacity`, con `apps/client/src/moto/`; oltre 600 celle
+la tabella non anima i cambi, e col moto ridotto sta ferma.
+
+Le barre «Aggiungi una riga» e «Aggiungi una colonna» compaiono sfumando in
+120 ms quando il puntatore arriva sulla tabella o la griglia prende il fuoco, e
+alla pressione si stringono un poco; le lettere e i numeri compaiono sfumando
+in 120 ms, e al passaggio e alla scelta prendono fondo e colore in 100 ms.
 
 ### Sul disco
 
@@ -154,7 +175,10 @@ battuta, come nel resto della nota: la bozza e il salvataggio lo portano sul
 disco anche se la cella resta aperta, e «Salvato» vuol dire che il file ha
 anche quel testo. Le battute di una cella fanno un solo passo d'annullamento,
 registrato quando la cella si conferma; Escape rimette la tabella com'era,
-byte per byte.
+byte per byte. I passi di prima della cella restano interi: dopo una cella
+confermata o lasciata con Escape, l'annullamento che toglie la tabella appena
+inserita la toglie tutta e rimette il testo di prima. Dopo un Escape, Ripeti
+può rimettere le battute lasciate, una alla volta.
 
 Le celle mostrano la resa in riga (grassetto, codice, link, formule); Mod+clic
 segue un link o un tag. Con la griglia a fuoco la barra di formattazione agisce
@@ -207,7 +231,8 @@ Sulle celle scelte Canc svuota tutti gli intervalli, copia passa TSV e una
 tabella HTML (con più intervalli rifiuta, e lo dice, come i fogli), e
 «Unisci celle» unisce una riga. Taglia segna le celle come nel
 modo foglio, dentro la loro tabella, e l'incolla le sposta in un passo solo;
-Escape toglie prima il segno, poi gli intervalli aggiunti, poi le celle. Ogni
+Escape toglie prima il segno, poi gli intervalli aggiunti, poi le celle. La
+prima copia della sessione lo dice con lo stesso avviso della griglia. Ogni
 gesto è un passo d'annullamento, e le celle restano scelte.
 
 Nessuna modifica toglie una cella da una riga. Una selezione di testo che va

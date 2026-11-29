@@ -7,20 +7,23 @@
 
 /* --- il toast -------------------------------------------------------------- */
 /* Il messaggio che non chiede niente: l'esito di un comando, un lavoro finito,
-   un errore che non blocca. In basso a destra, sopra la banda di stato che
-   altrimenti coprirebbe; è la superficie più alta di tutte, e lo dice l'ombra.
-   La specie la dice il punto a sinistra — blu per una notizia, rosso per un
-   guasto — e il testo resta inchiostro: un guasto deve farsi notare senza
-   diventare più difficile da leggere. */
+   un errore che non blocca. È il `.toast` del prototipo «Fub, la cornice
+   nuova»: un'etichetta rovesciata in basso al centro, 14 px sopra la banda di
+   stato, la superficie più alta di tutte. Rovesciata vuol dire che il fondo è
+   l'inchiostro del tema e il testo è il foglio: di giorno scura, di notte
+   chiara, in ogni tema senza un colore suo. Un guasto lo dice il punto rosso
+   a sinistra; il testo resta della stessa tinta, perché un guasto deve farsi
+   notare senza diventare più difficile da leggere. */
 .toast-stack {
   position: fixed;
-  right: var(--space-6);
-  bottom: calc(var(--status-h) + var(--space-5));
+  left: 50%;
+  bottom: calc(var(--status-h) + 14px);
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-4);
+  transform: translateX(-50%);
   /* La pila è geometria: lascia passare il puntatore fra un toast e l'altro. */
   pointer-events: none;
 }
@@ -29,30 +32,29 @@
 }
 .toast {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  max-width: min(380px, calc(100vw - 2 * var(--space-6)));
-  padding: var(--space-5) var(--space-4) var(--space-5) var(--space-6);
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 9px 10px 9px 14px;
   border: none;
   border-radius: var(--radius-menu);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-6);
-  color: var(--text);
-  font-size: var(--text-base);
+  background: var(--text);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--sheet);
+  font-size: 12.5px;
   line-height: var(--leading-normal);
 }
-/* Il punto sta a metà della prima riga, qualunque sia il corpo del testo. */
-.toast::before {
+/* Il punto del guasto. Sul fondo rovesciato il rosso del tema si leggerebbe
+   poco (sotto 3:1 di giorno e di notte): mescolato col foglio diventa più
+   chiaro sull'etichetta scura e più scuro su quella chiara. Una notizia non
+   ha punto, come nel prototipo. */
+.toast[data-tone="guasto"]::before {
   content: "";
   flex: none;
   width: 8px;
   height: 8px;
-  margin: calc((1em * var(--leading-normal) - 8px) / 2) var(--space-1) 0 0;
   border-radius: var(--radius-pill);
-  background: var(--accent);
-}
-.toast[data-tone="guasto"]::before {
-  background: var(--danger);
+  background: color-mix(in oklab, var(--danger) 60%, var(--sheet));
 }
 
 /* Il testo va a capo dove l'avviso lo dice: un elenco di motivi resta un
@@ -64,8 +66,27 @@
   overflow-wrap: anywhere;
 }
 
-/* Le azioni sono parole, non bottoni: alte 24 per il dito e per il puntatore,
-   ma rientrate nella riga del testo con cui stanno. */
+/* Un tasto, un nome o una riga del file detti dall'avviso (`NoticePart` di
+   `ui/notify.ts`): il `code` del prototipo, che somma la sua regola generale
+   (`code`: carattere a spaziatura fissa all'84%) e quella del toast (velo
+   chiaro al 14%, padding 1px 5px, raggio 4px). Il velo è il foglio al 14%
+   invece del bianco: sull'etichetta rovesciata di Notte, chiara, il bianco
+   non si vedrebbe. Lo storico lo mostra con lo stesso carattere. */
+.toast-text code,
+.notify-testo code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+.toast-text code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sheet) 14%, transparent);
+  color: inherit;
+}
+
+/* Le azioni sono parole, non bottoni: alte 24 per il dito e per il puntatore
+   (`.toast button` del prototipo). */
 .toast-action,
 .toast-more,
 .toast-close {
@@ -91,36 +112,56 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Nel toast l'azione è verde come nel prototipo, ma sul fondo rovesciato:
+   l'accento mescolato a metà col foglio, chiaro sull'etichetta scura e scuro
+   su quella chiara. */
+.toast .toast-action {
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  color: color-mix(in oklab, var(--accent) 50%, var(--sheet));
+  line-height: var(--leading-normal);
+}
+.toast .toast-action:hover {
+  color: color-mix(in oklab, var(--accent) 50%, var(--sheet));
+}
 .toast-more {
   margin: 0;
   min-height: 24px;
   padding: 0 var(--space-4);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-6);
-  color: var(--muted);
+  background: var(--text);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: color-mix(in oklab, var(--sheet) 72%, var(--text));
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .toast-more:hover {
-  background: var(--bg-elev);
-  color: var(--text);
+  background: var(--text);
+  color: var(--sheet);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* La crocetta: il foglio attenuato, e al passaggio un velo del foglio, che
+   sul fondo rovesciato si vede (il velo dell'interfaccia è d'inchiostro). */
 .toast-close {
   width: 24px;
   padding: 0;
-  color: var(--muted);
+  color: color-mix(in oklab, var(--sheet) 72%, var(--text));
   font-size: var(--text-xl);
 }
 .toast-close:hover {
-  background: var(--overlay-hover);
-  color: var(--text);
+  background: color-mix(in oklab, var(--sheet) 14%, transparent);
+  color: var(--sheet);
 }
 .toast-close:active {
-  background: var(--overlay-active);
-  color: var(--text);
+  background: color-mix(in oklab, var(--sheet) 22%, transparent);
+  color: var(--sheet);
   transform: scale(0.96);
+}
+/* L'anello del fuoco d'accento sul fondo rovesciato si perderebbe: prende
+   il colore del testo del toast. */
+.toast :focus-visible {
+  outline-color: var(--sheet);
 }
 
 /* --- lo stato del documento ------------------------------------------------- */

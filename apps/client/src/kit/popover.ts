@@ -11,12 +11,13 @@
 // - Esc è del piano in cima, e riporta il fuoco a chi l'aveva;
 // - un gesto fuori la chiude senza consumarlo: il clic arriva a chi doveva;
 // - un popover aperto da dentro un altro non è «fuori» per il primo.
-import { DURATION, animate, exitGhost } from "../moto";
+import { DURATION, animate, exitGhost, type Pose } from "../moto";
 import { focusableElements, identifier } from "../ui/a11y";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { dismissTooltip } from "../ui/tooltip";
 import { dismissChildren, isTopLayer, layerHolds, openLayer } from "./layers";
 import { adopt } from "./owned";
+import { POP_ENTER } from "./pop-enter";
 import { composingKey } from "./ime";
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
@@ -83,8 +84,27 @@ export interface PopoverOptions {
   /// All'apertura il fuoco entra nella superficie. Di serie sì.
   autoFocus?: boolean;
   onClose?: (reason: PopoverCloseReason) => void;
+  /// La curva dell'entrata; di serie quella di `POP_ENTER`. L'anteprima di un
+  /// link entra in `ease-out`, come `.hovercard` del prototipo (riga 555).
+  enterEasing?: string;
+  /// Un moto a tempo al posto della molla di serie, per una superficie che il
+  /// prototipo anima così (il riquadro della formula).
+  motion?: PopoverMotion;
   /// Chiuderla chiude il popover.
   lifetime: Lifetime;
+}
+
+export interface PopoverMotion {
+  /// La posa da cui entra, in `duration` ms lungo `easing`; col moto ridotto
+  /// non si muove.
+  readonly from: Pose;
+  readonly duration: number;
+  readonly easing: string;
+  /// Chiusa, sparisce di colpo invece di sfumare.
+  readonly instantExit?: boolean;
+  /// Da che punto cresce la scala: di serie dal lato dell'ancora; `corner`
+  /// dall'angolo in alto a sinistra della superficie, qualunque lato tocchi.
+  readonly origin?: "anchor" | "corner";
 }
 
 export interface PopoverHandle {
@@ -119,9 +139,6 @@ export interface Placed {
 /// Lo spazio che resta sempre fra la superficie e il bordo della finestra.
 export const POPOVER_MARGIN_PX = 8;
 const DEFAULT_GAP_PX = 6;
-/// Di quanto la superficie parte spostata verso l'ancora (px).
-const ENTER_OFFSET_PX = 6;
-const ENTER_SCALE = 0.96;
 const EXIT_SCALE = 0.98;
 
 const OPPOSITE: Record<PopoverPlacement, PopoverPlacement> = {
@@ -275,7 +292,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
     );
     surface.style.left = `${placed.left}px`;
     surface.style.top = `${placed.top}px`;
-    surface.style.transformOrigin = `${placed.originX}px ${placed.originY}px`;
+    surface.style.transformOrigin = options.motion?.origin === "corner" ? "0px 0px" : `${placed.originX}px ${placed.originY}px`;
     surface.dataset.placement = placed.placement;
   };
 
@@ -289,7 +306,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
     released();
     release();
     // L'uscita è di un'immagine: la superficie vera va via subito.
-    exitGhost(surface, { to: { opacity: 0, scale: EXIT_SCALE }, duration: DURATION.swap });
+    if (!options.motion?.instantExit) exitGhost(surface, { to: { opacity: 0, scale: EXIT_SCALE }, duration: DURATION.swap });
     surface.remove();
     own.close();
     if (button) {
@@ -411,15 +428,18 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
   reposition();
   if (!closed) {
     const side = surface.dataset.placement as PopoverPlacement | undefined;
-    animate(surface, {
+    const timed = options.motion;
+    if (timed) animate(surface, { from: timed.from, duration: timed.duration, easing: timed.easing, whenReduced: "none", lifetime: own });
+    else animate(surface, {
       from: {
         opacity: 0,
-        scale: ENTER_SCALE,
-        x: side === "left" ? ENTER_OFFSET_PX : side === "right" ? -ENTER_OFFSET_PX : 0,
-        y: side === "top" ? ENTER_OFFSET_PX : side === "bottom" ? -ENTER_OFFSET_PX : 0,
+        scale: POP_ENTER.scale,
+        x: side === "left" ? POP_ENTER.offset : side === "right" ? -POP_ENTER.offset : 0,
+        y: side === "top" ? POP_ENTER.offset : side === "bottom" ? -POP_ENTER.offset : 0,
       },
-      spring: "soft",
-      whenReduced: "fade",
+      duration: POP_ENTER.ms,
+      easing: options.enterEasing ?? POP_ENTER.easing,
+      whenReduced: "none",
       lifetime: own,
     });
     if (options.autoFocus !== false) {

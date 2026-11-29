@@ -270,6 +270,8 @@ export function themeCssFor(style: DiagramStyleId, p: DiagramPalette): string {
     `.node-labels text{fill:${p.ink};}`,
     // Nodi tinti: forma, bordo ed etichetta dallo stesso colore.
     ...nodeHueRules(p),
+    // Decisioni e capi col loro colore, quando lo stile li distingue.
+    ...shapeRules(p),
     // Gantt: d3 scrive le linee della griglia con `currentColor`, che vince
     // sul colore che Mermaid dà al gruppo.
     `.grid .tick line{stroke:${mix(p.line, p.ground, 0.3)};}`,
@@ -323,6 +325,23 @@ const OWN_SHAPES: Readonly<Record<"nodes" | "decisions" | "ends", readonly strin
   decisions: ["polygon.label-container"],
   ends: ["circle.label-container", ".outer-path", "circle.state-start"],
 };
+
+/// Le decisioni e i capi dello stile (`decision`, `terminal`): forma, bordo e
+/// scritta. Il peso resta quello misurato da Mermaid: una scritta più piena
+/// uscirebbe dalla sua etichetta.
+export function shapeRules(p: DiagramPalette): string[] {
+  const rules: string[] = [];
+  const node = ".nodes>.node:nth-child(n)";
+  for (const [group, look] of [["decisions", p.decision], ["ends", p.terminal]] as const) {
+    if (!look) continue;
+    const shapes = OWN_SHAPES[group];
+    rules.push(
+      `${shapes.map((shape) => `${node}>${shape},${node}>${shape} path`).join(",")}{fill:${look.fill};stroke:${look.border};}`,
+      `${shapes.map((shape) => `${node}>${shape}~.label text,${node}>${shape}~.label .nodeLabel`).join(",")}{fill:${look.text};color:${look.text};}`,
+    );
+  }
+  return rules;
+}
 
 /// Le regole dei colori dati a mano: forma, bordo un po' più scuro, scritta
 /// chiara o scura secondo il fondo.

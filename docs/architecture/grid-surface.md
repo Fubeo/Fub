@@ -428,4 +428,4 @@ byte salvati, non la sessione, e il rapporto conta ciò che il PDF non porta.
   colonna tirata, anche a 700 px; il riempimento in attesa, la copia nelle tre
   scelte del segno e il taglio; `mobile-grid-tocco-lungo` al telefono), i
   controlli dei gesti G1–G7 in `bench/grid-gestures.mjs` (`npm run
-  bench:grid`) e le coreografie `griglia-*` in `bench/motion-rules.mjs`
+  bench:grid`) e le coreografie `griglia-*` in `bench/motion-choreographies.mjs`

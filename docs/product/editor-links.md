@@ -1,9 +1,29 @@
 # Link, sbirciata e pagine incorporate
 
 > **Per chi:** chi scrive nelle note Markdown e chi lavora sui loro link.
-> **Risultato:** sapere che cosa fa il clic su un link, come si apre la
-> sbirciata, quando un link diventa una scheda, che cosa succede quando si
+> **Risultato:** sapere come si scrive un link a una nota, che cosa fa il
+> clic su un link, come si apre la sbirciata, quando un link diventa una scheda, che cosa succede quando si
 > incolla un indirizzo e come si incorpora una pagina web.
+
+## Scrivere un link a una nota
+
+`[[` propone le note, nell'ordine della ricerca. Se nessuna nota si chiama
+come ciò che si è scritto, in fondo c'è «Crea «Nome»»: scrive `[[Nome]]` e crea
+la nota nella cartella delle note nuove; una barra nel nome è una cartella,
+come nel lanciatore. Se la nota non si crea, il link resta e non si risolve.
+
+Invio dentro un `[[…` aperto non va mai a capo, perché spezzerebbe il link.
+Col menu a vista sceglie la voce evidenziata. Se le proposte non sono ancora
+arrivate, o il menu è appena comparso, chiude il link sul nome scritto e il
+cursore va dopo `]]`. Dopo `[[` soltanto chiede le proposte. Dentro il codice
+e nel modo normale di Vim, Invio resta com'è.
+
+Le parentesi quadre che non rimandano a niente restano testo anche nei
+colori: `[parole]` o `![parole]` senza indirizzo, senza etichetta e senza la
+definizione `[parole]: indirizzo` nella nota non hanno il colore né la
+sottolineatura del collegamento, come nella Lettura e nell'export. Scritta la
+definizione, maiuscole e spazi a parte, il collegamento si accende
+(`bare-brackets.ts`).
 
 ## La sbirciata
 
@@ -51,6 +71,17 @@ celle delle tabelle e sulle schede (`link-gesture.ts`):
   entra nel blocco e Ctrl/Cmd col clic segue il link, come sul testo;
 - Alt col clic sbircia sempre; «Apri» del menu del link apre sempre.
 
+In Scrittura un wikilink a una nota che non c'è ancora ha il filo a tratti,
+nello stesso inchiostro; al passaggio la scheda del collegamento dice «Questa
+nota non esiste ancora.» con **Crea la nota**, e Ctrl col clic (Cmd sul Mac)
+lo segue: la nota nasce e si apre. Lo dice
+l'indice, con una risoluzione per link nuovo raccolta in un giro solo
+(`state/link-targets.ts`): finché non ha risposto, o se non risponde, il link
+si mostra come gli altri. Il link che si sta scrivendo, con la sorgente in
+vista, non chiede niente. Una nota creata fa ricontrollare al cambio
+dell'indice i link che mancavano; una nota spostata o tolta, tutti quelli
+mostrati di recente.
+
 ## La scheda della nota
 
 Un paragrafo fatto soltanto di un wikilink (`[[Biblioteca civica]]`, anche con
@@ -60,7 +91,8 @@ prese dall'indice e dalle proprietà
 della nota (`icon:`, `description:`, la prima fra `date:`, `updated:`,
 `modified:` e `created:`, `cover:`). Il titolo è l'alias, se c'è, altrimenti il
 nome della nota. La copertina mostra il colore scritto in `cover:` (`#cfe7d6`,
-`rgb(…)`, `oklch(…)`), e per ogni altro valore la striscia del tema.
+`rgb(…)`, `oklch(…)`), e per ogni altro valore la striscia del tema: dal giallo
+al verde della pagina, con la sagoma di un foglio.
 
 - Il file resta il wikilink; col cursore dentro il paragrafo torna il link.
 - Il clic segue `editor.link-click`, Alt col clic sbircia; Ctrl/Cmd col clic
@@ -202,6 +234,10 @@ contenuto:
 
 ## Dove sta nel codice
 
+- `apps/client/src/editors/text/profiles/markdown/completions.ts`: le
+  proposte di `[[`, «Crea» (`newNoteCompletion`) e Invio nel link aperto
+  (`enterInOpenLink`);
+
 - `apps/client/src/state/note-peek.ts`: la sbirciata (`createNotePeek`), con
   l'editor montato dalla porta delle schede (`editors/core/cards/editor-port.ts`);
   `state/document-controller-ports.ts` la cabla al riquadro col fuoco e legge
@@ -209,6 +245,9 @@ contenuto:
 - `apps/client/src/editors/text/profiles/markdown/link-gesture.ts`: il
   criterio del clic su un link (`textLinkGesture`, `renderedLinkGesture`,
   `followWikilink`, `followPath`);
+- `apps/client/src/editors/text/profiles/markdown/bare-brackets.ts`: le
+  parentesi quadre senza collegamento, tolte al colore del link
+  (`syntaxRefiners` in `editors/text/theme.ts`);
 - `apps/client/src/editors/text/profiles/markdown/open-link.ts`: Alt-Invio e
   il link sotto il cursore;
 - `apps/client/src/editors/text/profiles/markdown/link-card.ts`: la scheda

@@ -8,6 +8,7 @@
 // View Transitions: animano una fotografia della pagina invece dell'elemento,
 // non sentono il livello del moto, e su alcuni WebKitGTK la cattura del
 // vecchio fotogramma fa cadere il processo.
+import { POP_ENTER } from "../kit/pop-enter";
 import { DURATION, animate, enter, exitGhost, type Pose, type SpringName } from "../moto";
 
 interface SurfaceMotion {
@@ -20,11 +21,23 @@ interface SurfaceMotion {
   readonly leave: "state" | "swap";
   /// Una parte che entra a modo suo, dentro la superficie.
   readonly part?: { readonly selector: string; readonly from: Pose };
-  /// L'entrata a tempo, una voce di `DURATION`, invece che a molla.
-  readonly enterIn?: "state" | "swap";
+  /// L'entrata a tempo, con la sua curva, invece che a molla.
+  readonly enterTimed?: Timed;
+  /// L'uscita con durata e curva sue, invece di `leave` in `ease-in`.
+  readonly leaveTimed?: Timed;
   /// Che cosa resta nel livello «ridotto»; di serie la dissolvenza.
   readonly reduced?: "none" | "fade";
 }
+
+/// Una corsa a tempo: durata (ms) e curva.
+interface Timed {
+  readonly ms: number;
+  readonly easing: string;
+}
+
+/// L'entrata dei pannelli del prototipo (`popin`), per il menu aperto da un
+/// pulsante.
+const POP_TIMED: Timed = { ms: POP_ENTER.ms, easing: POP_ENTER.easing };
 
 const FADE: SurfaceMotion = { from: { opacity: 0 }, to: { opacity: 0 }, spring: "soft", leave: "swap" };
 
@@ -38,8 +51,13 @@ const SURFACES: readonly (readonly [string, SurfaceMotion])[] = [
   ],
   // La modale di una vista: come quella della shell, il pannello sale.
   [".views-modal", { ...FADE, part: { selector: ".declared-view-panel", from: { y: 12 } } }],
-  // Un avviso sale dal bordo.
-  [".toast", { from: { y: 12, opacity: 0 }, to: { opacity: 0 }, spring: "soft", leave: "swap" }],
+  // Un avviso sale dal bordo come `toastin` del prototipo (PLAN-ui/editor.html
+  // righe 631 e 635): 8 px e trasparente, 200 ms. Col moto ridotto c'è e
+  // basta (righe 667-668).
+  [
+    ".toast",
+    { from: { y: 8, opacity: 0 }, to: { opacity: 0 }, spring: "soft", leave: "swap", enterTimed: { ms: 200, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }, reduced: "none" },
+  ],
   // I centri e i popover scendono appena dal bottone che li apre. Entrando
   // niente scala: dopo una corsa composita con una scala Chromium dipinge un
   // elemento posato su una frazione di pixel un pixel più in là, e lo stato
@@ -48,9 +66,28 @@ const SURFACES: readonly (readonly [string, SurfaceMotion])[] = [
     ".dock-panel, .graph-panel-popover",
     { from: { y: -4, opacity: 0 }, to: { y: -2, scale: 0.98, opacity: 0 }, spring: "snap", leave: "swap" },
   ],
-  // Il menu appare in 90 ms dal punto chiesto (l'origine la mette
-  // `ui/menu.ts`), senza spostarsi; col moto ridotto c'è e basta.
-  [".context-menu", { from: { opacity: 0 }, to: { opacity: 0 }, spring: "snap", leave: "state", enterIn: "state", reduced: "none" }],
+  // Il menu del tasto destro entra con `enterAtPoint` (`ui/menu-enter.ts`) ed
+  // esce lasciando una copia che si stringe e sfuma, come `cxout` del
+  // prototipo (riga 1278): scala 0,965, `cubic-bezier(.4, 0, .8, .4)`, ma in
+  // 140 ms invece di 170, il tetto delle uscite del banco del moto (regola 5:
+  // chi chiude ha già deciso). Col moto ridotto nessuna copia (riga 2578).
+  [
+    ".context-menu.menu-at-point",
+    { from: { opacity: 0 }, to: { scale: 0.965, opacity: 0 }, spring: "snap", leave: "state", leaveTimed: { ms: 140, easing: "cubic-bezier(0.4, 0, 0.8, 0.4)" }, reduced: "none" },
+  ],
+  // Il menu aperto da un pulsante entra come ogni pannello del prototipo
+  // (`popin`, righe 469-471): 4 px più su e a scala 0,98, in 140 ms, dal bordo
+  // vicino al pulsante (l'origine la mette `ui/menu.ts`); aperto sopra il
+  // pulsante sale invece di scendere. Esce sfumando in 90 ms. Col moto ridotto
+  // c'è e basta.
+  [
+    '.context-menu[data-opens="above"]',
+    { from: { y: POP_ENTER.offset, scale: POP_ENTER.scale, opacity: 0 }, to: { opacity: 0 }, spring: "snap", leave: "state", enterTimed: POP_TIMED, reduced: "none" },
+  ],
+  [
+    ".context-menu",
+    { from: { y: -POP_ENTER.offset, scale: POP_ENTER.scale, opacity: 0 }, to: { opacity: 0 }, spring: "snap", leave: "state", enterTimed: POP_TIMED, reduced: "none" },
+  ],
   // Il disco del menu radiale cresce dal centro mentre lo strato appare.
   [".draw-radial", { ...FADE, part: { selector: ".draw-radial-ring", from: { scale: 0.8 } } }],
 ];
@@ -63,7 +100,7 @@ function motionOf(element: HTMLElement): SurfaceMotion {
 /// stava uscendo, riparte da dove quella era.
 export function enterSurface(element: HTMLElement): void {
   const motion = motionOf(element);
-  enter(element, { from: motion.from, spring: motion.spring, duration: motion.enterIn ? DURATION[motion.enterIn] : undefined, whenReduced: motion.reduced ?? "fade" });
+  enter(element, { from: motion.from, spring: motion.spring, duration: motion.enterTimed?.ms, easing: motion.enterTimed?.easing, whenReduced: motion.reduced ?? "fade" });
   const part = motion.part ? element.querySelector<HTMLElement>(motion.part.selector) : null;
   if (part && motion.part) animate(part, { from: motion.part.from, spring: motion.spring, whenReduced: "none" });
 }
@@ -74,7 +111,12 @@ export function enterSurface(element: HTMLElement): void {
 export function exitSurface(element: HTMLElement, conceal: () => void): void {
   if (element.isConnected && !element.hidden) {
     const motion = motionOf(element);
-    exitGhost(element, { to: motion.to, duration: DURATION[motion.leave], easing: "ease-in", whenReduced: motion.reduced ?? "fade" });
+    exitGhost(element, {
+      to: motion.to,
+      duration: motion.leaveTimed?.ms ?? DURATION[motion.leave],
+      easing: motion.leaveTimed?.easing ?? "ease-in",
+      whenReduced: motion.reduced ?? "fade",
+    });
   }
   conceal();
 }

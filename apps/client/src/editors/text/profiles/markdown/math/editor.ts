@@ -35,7 +35,8 @@ import type { MathState, Outcome, QuickUndo, QuickWrite } from "./edit";
 import { alignEnter } from "./align";
 import { diagnose, explain, type MathFix } from "./errors";
 import { unwrapFormula } from "./paste";
-import { holesOf, mapFormula, placeAt, snap, type Place, type Span } from "./points";
+import { holesOf, mapFormula, placeAt, snap, type Span } from "./points";
+import { describePlace } from "./describe";
 import { commandName, propose, proposalsAddNothing, SYMBOLS, symbolName, type MathSymbol } from "./symbols";
 import { composingKey } from "../../../../../kit/ime";
 
@@ -764,7 +765,7 @@ export class MathEditor {
     const map = mapFormula(this.state.tex);
     const caret = this.state.caret;
     const points = map.points;
-    let text = describe(placeAt(map, caret));
+    let text = describePlace(placeAt(map, caret));
     if (placeAt(map, caret).role === "formula") {
       if (caret === points[0]?.at) text = liveStrings.t("live.math.place.start");
       else if (caret === points[points.length - 1]?.at) text = liveStrings.t("live.math.place.end");
@@ -1036,16 +1037,18 @@ export class MathEditor {
     on(this.input, "beforeinput", (event: InputEvent) => {
       // In vista nessun tasto scrive da sé: lo fanno le regole. Resta l'IME,
       // che si raccoglie alla fine della composizione.
-      if (this.mode === "visual" && !event.isComposing && event.inputType !== "insertCompositionText") event.preventDefault();
+      if (this.mode !== "visual" || event.isComposing || event.inputType === "insertCompositionText") return;
+      event.preventDefault();
+      // Un segno che arriva come testo e non come tasto (AltGr, un tasto
+      // morto, la tastiera a schermo, `α` da un'altra disposizione) entra come
+      // battuto, con la scrittura veloce: `α` è `\alpha ` (F14).
+      if (event.inputType === "insertText" && event.data) this.typeText(event.data, true);
     });
     on(this.input, "compositionend", (event) => {
       if (this.mode !== "visual") return;
       this.input.value = "";
-      // Il testo dell'IME prende il posto del pezzo scelto (T66).
-      const piece = this.piece;
-      if (piece && event.data && !this.applyToPiece(rules.removePiece(this.state.tex, piece))) return;
       // L'IME scrive il suo testo com'è: niente scrittura veloce.
-      for (const ch of event.data ?? "") this.type(ch, false);
+      if (event.data) this.typeText(event.data, false);
     });
     on(this.input, "input", (event) => {
       if (this.mode !== "visual") this.fieldInput(event);
@@ -1663,6 +1666,14 @@ export class MathEditor {
 
   /// Un segno scritto: dentro un comando per nome le lettere lo allungano.
   /// `quick` falso per il testo dell'IME, che entra com'è.
+  /// Un testo che arriva senza tasti (l'IME, AltGr): prende il posto del pezzo
+  /// scelto (T66), poi entra un segno alla volta.
+  private typeText(data: string, quick: boolean): void {
+    const piece = this.piece;
+    if (piece && !this.applyToPiece(rules.removePiece(this.state.tex, piece))) return;
+    for (const ch of data) this.type(ch, quick);
+  }
+
   private type(ch: string, quick = true, script = false): void {
     if (this.pending !== null) {
       if (/[a-zA-Z]/.test(ch)) {
@@ -1830,23 +1841,5 @@ export class MathEditor {
     this.pending = null;
     const { tex, caret } = this.state;
     this.commit({ tex: tex.slice(0, from) + tex.slice(caret), caret: from }, false);
-  }
-}
-
-/// Il posto di un punto, a parole.
-function describe(place: Place): string {
-  const t = liveStrings.t.bind(liveStrings);
-  const base = place.base?.replace(/^\\/, "");
-  switch (place.role) {
-    case "exponent":
-      return base ? t("live.math.place.exponent_of", { base }) : t("live.math.place.exponent");
-    case "subscript":
-      return base ? t("live.math.place.subscript_of", { base }) : t("live.math.place.subscript");
-    case "argument":
-      return t("live.math.place.argument", { command: (place.command ?? "").replace(/\*$/, "") });
-    case "cell":
-      return t("live.math.place.cell", { row: String(place.row ?? 1), column: String(place.column ?? 1) });
-    default:
-      return t(`live.math.place.${place.role}`);
   }
 }

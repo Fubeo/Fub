@@ -14,12 +14,13 @@ stesse specie, la stessa resa, lo stesso modo di scrivere dentro. In testata
 l'icona della specie, il nome del file e la parte mostrata («p. 3»); al
 passaggio, da attiva e al tocco **Apri** (il file nella sua linguetta, alla
 parte) e **A tutta pagina** (la scheda alta quanto la vista; «Torna alla nota»
-la riporta com'era).
+la riporta com'era). Mentre il file arriva dice «Apro …», già alta quanto la
+vista che avrà (scritta nell'embed o della specie; una riga resta riga): il
+testo sotto non si sposta.
 
-Non sono schede le note (la [trasclusione viva](editor-transclusion.md)), le
-immagini, i suoni, i video e le Basi, che la nota mostra già a modo suo; una
-lavagna è una [zona lavagna](#la-zona-lavagna). Un embed in mezzo a una frase
-resta un embed.
+Non sono schede le note ([trasclusione viva](editor-transclusion.md)), le
+immagini, i suoni, i video e le Basi, che la nota mostra a modo suo; una lavagna
+è una [zona lavagna](#la-zona-lavagna). Un embed in una frase resta un embed.
 
 ## Tre stati
 
@@ -31,8 +32,7 @@ resta un embed.
   del testo sopra di lei (`objectsChosen` in `markdown/live-cards.ts`, letto
   da `selectionBox` della superficie). Le colonne con dentro delle schede,
   scelte, restano rese. Un secondo **Esc** torna al testo col cursore nella
-  riga dopo la scheda (o in quella prima, se è l'ultima), e la scheda resta
-  scheda.
+  riga dopo la scheda (o in quella prima, se è l'ultima), e resta scheda.
 - **Attiva**: un clic dentro, Invio, o un tocco. Il bordo è d'accento e la
   testata dice «Esc per uscire» (al tocco c'è **Fine**). Tasti, rotella e
   selezione sono della scheda; la riga dei suggerimenti dice i suoi tasti.
@@ -244,15 +244,15 @@ tabella seguono un intervallo che cresce: un intervallo scritto resta quello.
 
 - **A riposo** si vedono i valori salvati nel file: aprire la nota non
   scrive (una formula che il file ha salvato senza valore si calcola soltanto
-  per mostrarla). Un valore che Fub non sa ricalcolare ha il filo a puntini
-  del foglio. La scheda è alta quanto le righe della parte (oltre
-  sedici righe si scorre dentro), senza lettere né numeri.
-- **I colori** sono quelli del file portati sulla carta della nota (l'aspetto
-  adattato, `theme/adapt.ts`): la tinta resta, la chiarezza cambia quanto
-  basta per 4,5:1. Il rosso puro di un'intestazione sulla carta scura della
-  notte starebbe a 4,35:1; cambiata la luce, la scheda ridipinge le celle.
-  Per un lettore di schermo le celle sono una griglia, riga per riga, con il
-  numero della riga e della colonna del foglio.
+  per mostrarla); un valore che Fub non sa ricalcolare ha il filo a puntini.
+  Alta quanto la parte (oltre sedici righe scorre), senza lettere né numeri.
+- **I colori** sono quelli del file portati sulla carta (`theme/adapt.ts`): la
+  tinta resta, la chiarezza cambia quanto basta per 4,5:1 (il rosso puro di
+  notte starebbe a 4,35:1). Un lettore di schermo ha riga e colonna.
+- **I ruoli** (`grid/card-roles.ts`): una formula ha un angolo d'accento, un
+  errore il suo colore; in una tabella del file l'intestazione è in grassetto
+  su un fondo d'accento tenue (mai sotto un testo colorato dal file), i totali
+  in grassetto con un filo sopra.
 - **Da attiva** compaiono le lettere delle colonne e i numeri delle righe, e
   si scrive nelle celle come nel foglio: Invio, F2, il doppio clic o un
   carattere aprono la cella, la selezione si copia con Ctrl+C come testo a

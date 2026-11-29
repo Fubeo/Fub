@@ -21,7 +21,16 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   alla chiusura il fuoco torna al comando che ha aperto la superficie. Le
   guardie sono `ui/a11y.test.ts`, `kit/dialog.test.ts` e la scena
   `dialog-long` del banco.
-- **Avvisi.** I toast si impilano (al più tre visibili), portano azioni e un
+- **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
+  stato (al più tre visibili). Ognuno è un'etichetta rovesciata, come il
+  `.toast` del prototipo «Fub, la cornice nuova»: fondo dell'inchiostro del
+  tema e testo del foglio, di giorno scura e di notte chiara; le azioni sono
+  parole verdi alte 24 px, un guasto ha il punto rosso a sinistra
+  (`skin/centres.css`). Un tasto, un nome o una riga da scrivere dentro la
+  frase è un pezzo di codice tipizzato (`noticeCode`, o `withCode` per
+  metterlo al posto di un segnaposto della frase tradotta, in `ui/notify.ts`):
+  esce come `code` col velo del prototipo, anche nello storico, e il testo
+  dell'avviso non è mai HTML. Portano azioni e un
   «Annulla» generico quando l'esito del comando dichiara `outcome.undo`; il
   centro attività tiene lo storico dei lavori. Ogni lavoro ha un nome nella
   lingua dell'interfaccia: lo dà chi l'ha chiesto, appena l'esito del comando
@@ -85,7 +94,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   sistema o quello proprio; il tasto Menu e Maiusc+F10 lo aprono sotto il
   cursore. Sui collegamenti una scheda al passaggio mostra
   la destinazione (`render_embed`) con apri, di fianco e nuova linguetta; un
-  collegamento irrisolto offre «Crea». In Live, col cursore in un
+  collegamento irrisolto offre «Crea». La scheda è l'anteprima del
+  prototipo «Fub, la cornice nuova» (`.hovercard`): un foglio largo 340 px
+  col carattere della lettura, il titolo della nota in grassetto e una
+  sfumatura in fondo quando la nota continua; la cartella e i tre gesti
+  restano nel carattere dell'interfaccia. In Live, col cursore in un
   collegamento, Maiusc+Alt+Invio apre la scheda col fuoco sulla prima azione;
   Esc riporta il fuoco nel testo.
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,

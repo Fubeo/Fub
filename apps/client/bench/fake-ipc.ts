@@ -54,7 +54,7 @@ import type {
   ViewUpdate,
 } from "../src/host/contract";
 import { inShellLanguage } from "./fake-english";
-import { documentEmbedHtml, LIVE_DOC } from "./live-fixture";
+import { documentEmbedHtml, frontmatterProperties, LIVE_DOC } from "./live-fixture";
 import { PHOTO_CRAFT, photoResources } from "./photo-fixture";
 import {
   craftSceneCraft,
@@ -74,6 +74,7 @@ import { CRAFT_BUNDLE_NS, CRAFT_PREVIEW_COMMAND, type CraftPreview } from "../sr
 import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
 import { GiroWorkbook, giroResources } from "./giro-fixture";
+import { CellWorkbook, type CellPorts } from "./fake-ipc-celle";
 import {
   GraphBenchMetadata,
   ConnectorsBenchMetadata,
@@ -236,13 +237,16 @@ const RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery) => IndexResu
     // kernel darebbe, col testo del file e la vista della sezione. Le domande
     // `fub.base` del finto rispondono per `Opere.base` qualunque sia il file.
     if (BASE !== null && q.page.endsWith(".base") && !q.block) {
+      // Come il kernel, accanto al testo il path del file (`base`): la Base
+      // incorporata da un file scrive le sue viste lì.
       const source = BASE.files[BASE_DOC] ?? "";
+      const doc = q.page.includes("/") ? q.page : BASE_DOC;
       return {
         kind: "render_embed",
         value: {
-          doc_id: q.page.includes("/") ? q.page : BASE_DOC,
+          doc_id: doc,
           html: '<div class="ui-slot" data-ui-slot="0" data-custom-kind="base"></div>',
-          parts: [{ slot: 0, kind: "base", node: { node: "custom", ns: "fub:base", payload: { source, view: q.heading ?? null, container: q.page.includes("/") ? q.page : BASE_DOC }, fallback: [] } }],
+          parts: [{ slot: 0, kind: "base", node: { node: "custom", ns: "fub:base", payload: { source, base: doc, view: q.heading ?? null, container: doc }, fallback: [] } }],
         },
       };
     }
@@ -764,6 +768,11 @@ declare global {
 /// chi risponde alle misure tirate (`?misure=si`) al posto del finto.
 const sizeGates: { held: Promise<void> | null; fault: boolean } = { held: null, fault: false };
 
+/// Le domande all'indice frenate dal banco per specie (`query:render_embed`):
+/// quelle che il banco risponde da sé (`RESPONSES`) non passano dalla porta
+/// `queryIndex` del finto, e senza questo un incorporato lento non si prova.
+const queryHolds = new Map<string, Promise<void>>();
+
 globalThis.window.bench = {
   emit: host.emit,
   fault: (gate, reason) => {
@@ -776,6 +785,16 @@ globalThis.window.bench = {
     };
   },
   throttle: (gate) => {
+    if (gate.startsWith("query:")) {
+      const kind = gate.slice("query:".length);
+      let open = () => {};
+      const held = new Promise<void>((resolve) => { open = resolve; });
+      queryHolds.set(kind, held);
+      return () => {
+        if (queryHolds.get(kind) === held) queryHolds.delete(kind);
+        open();
+      };
+    }
     const release = host.throttle(gate);
     if (gate !== "gridBytesCommand") return release;
     let open = () => {};
@@ -1187,6 +1206,22 @@ function sheetPartOutcome(text: string | null, selection = { sheet: BENCH_SESSIO
   };
 }
 
+/// La cartella delle schede vive (`live=schede-vive`) tiene le celle scritte
+/// (`fake-ipc-celle.ts`): sopra le istanze delle schede, una per apertura.
+let CELL_BOOK: CellWorkbook | null = null;
+function withCells<P extends CellPorts>(ports: P): P {
+  if (SHEET_PARTS_LIVE !== "schede-vive" || WORKBOOK_DOC === null) return ports;
+  const book = new CellWorkbook(WORKBOOK_DOC, ports, (call) => host.calls.push(call));
+  CELL_BOOK = book;
+  return {
+    ...ports,
+    openGridBytes: (surface: string, doc: string, journal: string, base: string) => book.openGridBytes(surface, doc, journal, base),
+    gridBytesWindow: (surface: string, instance: string, request: Parameters<CellPorts["gridBytesWindow"]>[2]) => book.gridBytesWindow(surface, instance, request),
+    applyGridBytes: (surface: string, instance: string, request: Parameters<CellPorts["applyGridBytes"]>[2]) => book.applyGridBytes(surface, instance, request),
+    closeGridBytes: (surface: string, instance: string) => book.closeGridBytes(surface, instance),
+  };
+}
+
 export const api: typeof host.module.api = {
   ...behind,
   // Il documento davanti è quello che la Struttura legge: quando cambia, la
@@ -1198,7 +1233,7 @@ export const api: typeof host.module.api = {
     frontDoc = doc;
     return stale.includes("outline") ? stale : [...stale, "outline"];
   },
-  ...(SHEET_PARTS === null ? {} : {
+  ...(SHEET_PARTS === null ? {} : withCells({
     openGridBytes: async (...args: Parameters<typeof behind.openGridBytes>) => {
       const session = await behind.openGridBytes(...args);
       const instance = `${session.instance}.${++sheetOpens}`;
@@ -1233,6 +1268,14 @@ export const api: typeof host.module.api = {
       if (request.command.id !== "fub.part") return behind.gridBytesCommand(...args);
       const asked = (JSON.parse(request.command.params || "{}") as { part?: string }).part ?? "";
       return Promise.resolve(sheetPartOutcome(asked) as Awaited<ReturnType<typeof behind.gridBytesCommand>>);
+    },
+  })),
+  // La cartella delle schede vive scrive le celle: salvare innesta il giornale.
+  ...(CELL_BOOK === null ? {} : {
+    writeDocument: async (...args: Parameters<typeof behind.writeDocument>) => {
+      const revision = await behind.writeDocument(...args);
+      CELL_BOOK?.saved(args[0], args[1]);
+      return revision;
     },
   }),
   ...(SIZES_ANSWER || CELLS_ANSWER ? {
@@ -1308,6 +1351,8 @@ export const api: typeof host.module.api = {
     return outcome;
   },
   queryIndex: (q) => timedQuery(q, async () => {
+    const held = queryHolds.get(q.kind);
+    if (held) await held;
     // Le note con un'icona (`icon:` nel frontmatter), come le legge l'indice:
     // il finto non sa leggere le proprietà, e del banco ce l'ha solo la nota
     // della Live delle scene della pagina.
@@ -1341,6 +1386,14 @@ export const api: typeof host.module.api = {
           value: { ...result.value, items: result.value.items.map((hit) => hit.doc === LIVE_DOC ? { ...hit, properties: [{ key: "cssclasses", value }] } : hit) },
         };
       }
+    }
+    if (q.kind === "documents" && result.kind === "documents" && LIVE?.files && q.select?.kind === "keys") {
+      // Le proprietà delle note che la Live porta con sé (`files` del caso),
+      // come le leggerebbe l'indice dal frontmatter: la scheda della nota
+      // della scena `live-31-pezzi` mostra icona, descrizione e copertina.
+      const files = LIVE.files;
+      const items = result.value.items.map((hit) => ({ ...hit, ...frontmatterProperties(files[hit.doc]) }));
+      return { ...result, value: { ...result.value, items } };
     }
     if (q.kind === "entries" && result.kind === "entries") {
       // L'ultima modifica delle note della riga dei dati: il finto le dà

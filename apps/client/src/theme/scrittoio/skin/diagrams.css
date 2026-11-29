@@ -115,13 +115,15 @@
 /* ── La didascalia ───────────────────────────────────────────────────────── */
 
 /* Il `title` del frontmatter, sotto il disegno, piccolo, quieto, centrato,
-   coi caratteri della nota (`.dg-cap`). Vuota non occupa spazio; col
-   sorgente aperto, o col fuoco, mostra il suo invito. */
+   nel carattere dell'interfaccia e nel grigio del margine (`.dg-cap`: 13 px
+   su 1,5, `--muted`). Vuota non occupa spazio; col sorgente aperto, o col
+   fuoco, mostra il suo invito. */
 .mermaid-diagram-caption {
   min-height: 1px;
   margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
+  color: var(--doc-gutter-fg);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
   line-height: 1.5;
   text-align: center;
   overflow-wrap: anywhere;
@@ -141,7 +143,7 @@
 }
 .mermaid-diagram-caption-text:empty::before {
   content: attr(data-placeholder);
-  color: var(--muted);
+  color: var(--doc-gutter-fg);
 }
 .mermaid-diagram-caption-text[contenteditable]:not([contenteditable="false"]) {
   cursor: text;
@@ -165,19 +167,72 @@
   gap: 10px;
   padding-bottom: var(--space-4);
 }
+/* Le righe del recinto sono il riquadro del sorgente (`.dg-ed`): il vassoio
+   del documento, angoli da 10 in cima e in fondo. Il corpo è `.dg-src`: mono
+   da 12 su 1,7, 14 px dai lati. `.dg-src` scorre di lato; qui il sorgente va
+   a capo come ogni blocco di codice, e «A capo» lo fa scorrere
+   (`code-block.ts` dice perché). */
+.cm-editor .cm-content .cm-line.cm-fub-codeblock.cm-fub-diagram-src {
+  padding-inline: 14px;
+  background: var(--doc-fill-soft);
+  color: var(--doc-fg);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  tab-size: 2;
+}
+/* La riga della testata (`.dg-ed-h`) non ha margini: li ha la barra; i 2 px
+   sotto sono la cima di `.dg-src`. */
+.cm-editor .cm-content .cm-line.cm-fub-codeblock.cm-fub-diagram-src.cm-fub-code-header-line {
+  padding: 0 0 2px;
+  border-top-left-radius: var(--radius-menu);
+  border-top-right-radius: var(--radius-menu);
+}
+/* La chiusura, nascosta, porta il fondo di `.dg-src` (12 px). */
+.cm-editor .cm-content .cm-line.cm-fub-codeblock.cm-fub-diagram-src.cm-fub-fence-close-line {
+  padding-bottom: 12px;
+  border-bottom-right-radius: var(--radius-menu);
+  border-bottom-left-radius: var(--radius-menu);
+}
+/* Con l'errore sotto, gli angoli di fondo sono suoi. */
+.cm-editor .cm-content .cm-line.cm-fub-diagram-src.cm-fub-fence-close-line:has(+ .cm-fub-diagram-live > .cm-fub-diagram-notice) {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+/* La barra (`.dg-ed-h`): alta 32, Hanken Grotesk da 12 a voce bassa. */
+.cm-editor .cm-content .cm-fub-diagram-src .cm-fub-code-header {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  gap: 6px;
+  color: var(--doc-gutter-fg);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: normal;
+}
+/* «A capo» spento sta a voce bassa, acceso sul vassoio. */
+.cm-editor .cm-content .cm-fub-diagram-src .cm-fub-code-wrap[aria-pressed="false"]:not(:hover) {
+  background: none;
+  color: var(--doc-gutter-fg);
+}
+.cm-editor .cm-content .cm-fub-diagram-src .cm-fub-code-wrap[aria-pressed="true"] {
+  background: var(--doc-fill-soft);
+  color: var(--doc-fg);
+}
 /* Un diagramma che non si disegna ancora: la riga sotto il sorgente lo dice. */
 .cm-fub-diagram-live > .mermaid-diagram[data-state="error"] {
   display: none;
 }
 /* La riga dell'errore (`.dg-err`): attaccata sotto il sorgente, una riga di
-   carattere dell'interfaccia; «Riga 12» in grassetto. */
+   carattere dell'interfaccia; «Riga 12» in grassetto. Nel prototipo sta
+   dentro il riquadro; qui sta nel widget sotto le righe: ne prende il fondo
+   e sale dei 10 px fra i pezzi del widget, per attaccarsi. */
 .cm-editor .cm-content .cm-fub-diagram-notice {
   margin: 0 0 0;
   padding: 8px 14px 10px;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  border-top: 1px solid var(--doc-rule-soft);
+  border-radius: 0 0 var(--radius-menu) var(--radius-menu);
   background: var(--doc-fill-soft);
-  color: var(--muted);
+  color: var(--doc-gutter-fg);
   font-family: var(--font-ui);
   font-size: 12.5px;
   line-height: 1.45;
@@ -186,20 +241,22 @@
   margin-top: -10px;
 }
 .cm-editor .cm-content .cm-fub-diagram-notice b {
-  color: var(--text);
+  color: var(--doc-fg);
   font-weight: 600;
 }
 .cm-fub-diagram-live > .cm-fub-diagram-rest {
   display: none;
 }
-/* «Fatto» nella testata del sorgente (`.dg-ed-h button`): nell'accento. */
+/* «Fatto» nella testata del sorgente (`.dg-ed-h button`): 9 px dai lati,
+   nell'inchiostro dell'accento. */
 .cm-editor .cm-content .cm-fub-code-header .cm-fub-code-done {
-  color: var(--accent);
+  padding: 0 9px;
+  color: var(--accent-soft);
   font-weight: 600;
 }
 .cm-editor .cm-content .cm-fub-code-header .cm-fub-code-done:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent-veil);
+  color: var(--accent-soft);
 }
 @container sheet (min-width: 941px) {
   .cm-editor .cm-content .cm-fub-diagram-live {
@@ -244,20 +301,54 @@
 
 /* ── A tutta finestra ────────────────────────────────────────────────────── */
 
-/* «Ingrandisci» (`.dg-full`): la lightbox sul fondo dello stile, la carta o
-   la pagina, quasi opaco; il disegno senza ombra; in fondo come si usa. */
+/* «Ingrandisci» (`.dg-full`): la lightbox sul fondo dello stile, quasi
+   opaco: la pagina al 97% per Armonia, la carta dello stile al 96% per gli
+   altri (`--diagram-veil`, che `ui/mermaid.ts` scrive); il disegno senza
+   ombra. La finestra non ha margini: la crocetta sta a 12 px dall'angolo,
+   l'aiuto a 14 dal fondo; la didascalia e lo zoom, che il prototipo non ha,
+   tengono i loro 12 px dal bordo e lasciano il posto all'aiuto. */
 .modale.lightbox.lightbox-diagram {
-  background: color-mix(in srgb, var(--diagram-paper, var(--sheet)) 96%, transparent);
+  padding: 0;
+  background: var(--diagram-veil, color-mix(in srgb, var(--sheet) 97%, transparent));
+}
+.lightbox-diagram .lightbox-header {
+  padding: 12px 56px 0 12px;
+}
+.lightbox-diagram .lightbox-body {
+  padding: 0 12px 40px;
 }
 .lightbox-diagram .zoom-content {
   box-shadow: none;
 }
+/* La crocetta (`.dg-full-x`): 32 px, angoli da 9, senza fondo né ombra. */
+.lightbox.lightbox-diagram .lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+.lightbox.lightbox-diagram .lightbox-close:hover,
+.lightbox.lightbox-diagram .lightbox-close:focus-visible {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.lightbox.lightbox-diagram .lightbox-close:active {
+  background: var(--overlay-active);
+}
+/* L'aiuto (`.dg-full-hint`): a 14 px dal fondo, da un lato all'altro. */
 .lightbox-diagram .lightbox-diagram-hint {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  left: 0;
   margin: 0;
   color: var(--muted);
   font-family: var(--font-ui);
   font-size: 12px;
-  line-height: var(--leading-normal);
+  line-height: normal;
   text-align: center;
   pointer-events: none;
 }
@@ -307,7 +398,7 @@
   cursor: pointer;
   font: inherit;
   font-size: 10.5px;
-  line-height: 1.2;
+  line-height: 1.4;
 }
 .diagram-menu .diagram-menu-style-name {
   max-width: 100%;

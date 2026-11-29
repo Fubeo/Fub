@@ -171,8 +171,20 @@
   border-radius: var(--radius-xs);
   box-shadow: 0 0 0 1px var(--border);
 }
-/* La spiegazione sta nella nota della riga, a destra in grigio. Con una
-   scorciatoia la sente soltanto chi ascolta. */
+/* La spiegazione sta sotto il nome, piccola e in grigio, come `.m-i .lb`
+   del prototipo: nome e spiegazione in una griglia (`menu-text`, la mette
+   `ui/menu-note.ts`), la voce resta una riga con la figura e la freccia
+   centrate. Accanto al nome allargava il menu della maniglia di 120 px. Con
+   una scorciatoia la nota la sente soltanto chi ascolta (`menu-quiet`). */
+.context-menu .menu-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.context-menu .menu-text > .menu-description {
+  max-width: none;
+  margin-left: 0;
+}
 .context-menu .menu-description.menu-quiet {
   position: absolute;
   width: 1px;
@@ -585,10 +597,12 @@
 .context-strip .mini-bar {
   animation: none;
 }
+/* `popin` del prototipo (righe 471, 547): scende di 4 px dall'alto e cresce
+   da 0,98, in 120 ms. */
 @keyframes mini-bar-in {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(-4px) scale(0.98);
   }
 }
 .mini-bar .mini-bar-button {
@@ -780,8 +794,16 @@
    blocco a parole, il gruppo del blocco sul velo d'accento col suo nome in
    maiuscoletto, e «+ Inserisci» in fondo a destra, rialzato sul vassoio.
    È la barra del prototipo dell'editor (`.fbar`), coi gettoni di Fub; il
-   menu che apre è un menu come gli altri. */
+   menu che apre è un menu come gli altri. Il vassoio scrive come il
+   prototipo (13/1,45, inchiostro pieno) e non come la fila del kit, e la sua
+   altezza è quella dei pulsanti più il bordo del vassoio (28 + 3 + 3), come
+   `.fbar`, non la misura ferma della barra di un riquadro. */
 .format-bar-follow.kit-bar {
+  flex: none;
+  height: auto;
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
   gap: var(--space-1);
   margin: 0 var(--space-5) var(--space-1);
   padding: 3px;
@@ -810,6 +832,7 @@
 }
 .format-bar-follow .kit-bar-button {
   height: 28px;
+  line-height: inherit;
   min-width: 28px;
   padding: 0 var(--space-3);
   border-radius: 7px;
@@ -829,9 +852,17 @@
 .format-bar-follow .format-bar-labelled {
   padding: 0 var(--space-4);
 }
+/* Nella finestra stretta (sotto i 940 px, il `@container win` del
+   prototipo) i gesti del blocco restano la figura sola, col nome nel
+   suggerimento e in `aria-label`; lo stile e «Inserisci» tengono il nome. */
+@media (max-width: 940px) {
+  .format-bar-follow .format-bar-labelled:not(.format-bar-insert, .format-bar-style):has(svg:not(.format-bar-caret)) > .format-bar-text {
+    display: none;
+  }
+}
 .format-bar-follow .format-bar-caret {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   margin-left: -1px;
   color: var(--muted);
 }
@@ -897,6 +928,7 @@
   color: var(--text);
   font-weight: var(--weight-bold);
 }
+.format-bar-follow .format-bar-insert > svg { width: 14px; height: 14px; } /* il «+» piccolo del prototipo (.i.s) */
 .format-bar-follow .format-bar-insert:hover:not(:disabled) {
   background: var(--sheet);
 }
@@ -1039,7 +1071,9 @@
 .slash-panel .slash-tile .kit-tile-icon {
   color: var(--text);
   font: var(--weight-regular) 11px/1.2 var(--font-ui);
-  transition: background-color var(--duration-state), box-shadow var(--duration-state), color var(--duration-state);
+  /* La tessera scelta passa all'accento in 0,1 s (`.sl-q .ti`, prototipo
+     riga 799). */
+  transition: background-color 0.1s ease, box-shadow 0.1s ease, color 0.1s ease;
 }
 .slash-panel .slash-tile[data-lit] .kit-tile-icon {
   color: var(--accent-soft);
@@ -1352,59 +1386,6 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-regular);
 }
-.slash-panel .slash-step-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.slash-panel .slash-step-chips button {
-  height: 30px;
-  padding: 0 var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--bg-elev);
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-.slash-panel .slash-step-chips button.is-on {
-  border-color: transparent;
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-.slash-panel .slash-step-label {
-  font-weight: var(--weight-bold);
-}
-.slash-panel .slash-step-calendar {
-  display: grid;
-  grid-template-columns: repeat(7, 34px);
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  text-align: center;
-}
-.slash-panel .slash-step-calendar b {
-  padding: var(--space-2) 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-.slash-panel .slash-step-calendar span {
-  display: grid;
-  place-items: center;
-  height: 30px;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-.slash-panel .slash-step-calendar span.is-out {
-  color: var(--muted);
-}
-.slash-panel .slash-step-calendar span.is-today {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-.slash-panel .slash-step-calendar span.is-selected {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
 .slash-panel .slash-step-field {
   min-height: 28px;
   padding: var(--space-2) var(--space-4);
@@ -1474,8 +1455,3 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .slash-panel .slash-tile .kit-tile-icon {
-    transition: none;
-  }
-}

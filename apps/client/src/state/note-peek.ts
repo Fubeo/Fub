@@ -219,8 +219,8 @@ export function createNotePeek(deps: NotePeekDeps): NotePeek {
     root.append(head, body);
     host.append(root);
     // Entra da destra, come nel prototipo: il moto è di `moto`, che sente il
-    // livello scelto (ridotto: la sola dissolvenza).
-    animate(root, { from: { x: 24, opacity: 0 }, duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)", whenReduced: "fade" });
+    // livello scelto (ridotto: c'è e basta, PLAN-ui/editor.html righe 667-668).
+    animate(root, { from: { x: 24, opacity: 0 }, duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)", whenReduced: "none" });
     const active = document.activeElement;
     const open: Open = {
       root,

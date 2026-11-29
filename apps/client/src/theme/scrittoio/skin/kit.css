@@ -36,85 +36,6 @@
   padding: var(--space-5) var(--space-6);
 }
 
-/* **La scheda sui collegamenti.** Titolo e cartella, il ritaglio della nota con
-   la stessa resa della Lettura, e sotto i gesti. Sta sul rialzo del popover. */
-.link-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 260px;
-}
-.link-card-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.link-card-title {
-  color: var(--text);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-}
-.link-card-where {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.link-card-body {
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.link-card .link-card-body {
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-}
-.link-card .link-card-body > * {
-  margin-bottom: var(--space-4);
-}
-.link-card .link-card-body h1,
-.link-card .link-card-body h2,
-.link-card .link-card-body h3,
-.link-card .link-card-body h4 {
-  padding-top: 0;
-  font-size: 1.12em;
-}
-.link-card .link-card-body > :first-child {
-  margin-top: 0;
-}
-.link-card-note {
-  margin: 0;
-  color: var(--muted);
-}
-.link-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.link-card-action {
-  display: inline-flex;
-  align-items: center;
-  height: var(--space-9);
-  padding: 0 var(--space-4);
-  border: none;
-  border-radius: var(--radius-control);
-  background: var(--bg-hover);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-.link-card-action:hover,
-.link-card-action:active {
-  background: var(--bg-active);
-}
-.link-card-primary {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-.link-card-primary:hover,
-.link-card-primary:active {
-  background: color-mix(in oklch, var(--accent) 88%, var(--text));
-}
-
 /* ── Dialogo ─────────────────────────────────────────────────────────────── */
 
 .kit-dialog-scrim {
@@ -1536,7 +1457,8 @@
   text-overflow: ellipsis;
 }
 /* Mai una seconda riga: la nota sta a destra in grigio, e si taglia prima
-   del nome. Su una riga spenta è il perché, e si vede sempre. */
+   del nome. Su una riga spenta è il perché, e si vede sempre. Il menu del
+   tasto destro la mette sotto il nome, come il prototipo (`menus.css`). */
 .kit-row-note {
   flex: 0 1 auto;
   order: 1;

@@ -114,9 +114,23 @@ gruppi, Da fare, In corso, Fatto. Dopo vengono i valori fuori dalle opzioni,
 come corsie di testo: solo queste si rinominano dalla Bacheca. Trascinare
 una scheda in un'altra corsia, o Alt ← e Alt → sulla scheda, scrive il
 valore nella nota con `note.property.set` e il valore letto come confronto:
-se la nota è cambiata nel frattempo non si scrive niente. Una corsia
-aggiunta dalla Bacheca è un'opzione nuova del registro. Il registro si
-rilegge quando cambia (`setting_changed` di `properties.types`).
+se la nota è cambiata nel frattempo non si scrive niente. Dopo la scrittura
+un avviso dice la nota, la proprietà e il valore, «con la revisione letta».
+Una corsia aggiunta dalla Bacheca è un'opzione nuova del registro. Il
+registro si rilegge quando cambia (`setting_changed` di `properties.types`).
+
+### Nella tabella di una Base
+
+Nella Tabella la cella di una Selezione o di uno Stato è la pastiglia del
+colore della sua opzione, come nella testata della nota; una cella vuota
+dice «Vuoto». Il clic apre il menu delle opzioni nell'ordine della Bacheca,
+ognuna col pallino del suo colore e la spunta su quella di adesso. La scelta
+scrive il valore nella nota con `note.property.set` e il valore letto come
+confronto, e un avviso dice «Scritto in «nota»: proprietà: valore.». Se la
+nota è cambiata nel frattempo non si scrive niente e la pastiglia resta. In
+sola lettura la pastiglia si vede e non apre il menu. Una colonna che il
+registro non dichiara, o un valore che non è un testo, resta un campo. Il
+codice è `apps/client/src/editors/base/choice-cell.ts`.
 
 ## Le Relazioni
 

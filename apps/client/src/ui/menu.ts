@@ -12,11 +12,14 @@ import { icon, iconEl } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { figureLabel, figureValue, PAGE_FIGURES } from "./page-mark";
 import { enterSurface, exitSurface } from "./motion";
-import { DURATION, enter, flip, motionLevel, stagger } from "../moto";
+import { enter, flip, motionLevel } from "../moto";
+import { GLIDE_EASING, SUB_ENTER_MS, SUB_SHIFT, enterAtPoint, hideGlide, pressPop, showGlide } from "./menu-enter";
 import { createGroupLabel } from "../kit/group-label";
 import { createRow, markGlideHost, markLit, markPressed } from "../kit/row";
+import { placeMenuNote } from "./menu-note";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
+import { toggleKept } from "./menu-keep";
 
 export interface MenuItem {
   label: string;
@@ -26,10 +29,11 @@ export interface MenuItem {
   selected?: boolean;
   /// Una riga di separazione prima della voce: raggruppa i gesti affini.
   separator?: boolean;
-  /// Il nome del gruppo di voci che comincia qui, per chi ascolta: le voci
-  /// consecutive con lo stesso nome stanno in un `role="group"` con quel nome,
-  /// e un gruppo nuovo porta con sé la sua riga di separazione.
+  /// Il nome del gruppo di voci che comincia qui, per chi ascolta: le voci consecutive con lo stesso
+  /// nome stanno in un `role="group"` con quel nome, e un gruppo nuovo porta la sua riga di separazione.
   group?: string;
+  /// Il nome del gruppo si vede anche, in testa alle sue voci («Scrittura» nel menu della pagina).
+  heading?: boolean;
   /// La voce c'è ma adesso non si può usare: si vede, non si attiva.
   disabled?: boolean;
   /// La scorciatoia del gesto, scritta come si preme.
@@ -38,10 +42,9 @@ export interface MenuItem {
   description?: string;
   /// Una striscia di colori prima del nome: la voce è un aspetto da scegliere.
   swatches?: readonly string[];
-  /// Il nome di un'icona (`icons.ts`), disegnata prima del nome: decorativa,
-  /// perché il nome dice già tutto. Un nome che l'icona non conosce non
-  /// disegna niente. Se anche una sola voce del menu ha la sua figura, le
-  /// altre ne tengono il posto vuoto, perché i nomi stiano allineati.
+  /// Il nome di un'icona (`icons.ts`), disegnata prima del nome: decorativa, perché il nome dice già
+  /// tutto. Un nome che l'icona non conosce non disegna niente. Se anche una sola voce del menu ha la
+  /// sua figura, le altre ne tengono il posto vuoto, perché i nomi stiano allineati.
   icon?: string;
   /// Un'anteprima al posto dell'icona: la voce è un aspetto con un nome,
   /// come uno stile del disegno. Decorativa come l'icona.
@@ -50,15 +53,17 @@ export interface MenuItem {
   /// (`checkbox`), con il suo stato in `checked`.
   choice?: "radio" | "checkbox";
   checked?: boolean;
-  /// La voce apre un altro menu al posto di questo: la freccia lo dice a chi
-  /// guarda, `aria-haspopup` a chi ascolta.
+  /// Un interruttore (`checkbox`) che lascia il menu aperto: la spunta cambia e il gesto si fa. Se
+  /// `run` dice che il gesto non è riuscito (`false`, o una promessa che dà `false` o fallisce), la
+  /// spunta torna com'era: il menu non mostra una scelta che non è stata scritta.
+  keep?: boolean;
+  /// La voce apre un altro menu al posto di questo: la freccia lo dice a chi guarda, `aria-haspopup`.
   submenu?: boolean;
-  /// Le voci di un sottomenu a cascata, o chi le prepara quando serve. Col
-  /// mouse si apre di lato (→ e il passaggio del puntatore lo aprono, ← lo
-  /// chiude); con un puntatore grossolano, il dito, si apre al posto del menu,
-  /// con una prima voce per tornare indietro. La voce non ha bisogno di `run`.
+  /// Le voci di un sottomenu a cascata, o chi le prepara quando serve. Col mouse si apre di lato (→ e
+  /// il passaggio del puntatore lo aprono, ← lo chiude); con un puntatore grossolano, il dito, si
+  /// apre al posto del menu, con una prima voce per tornare indietro. La voce non ha bisogno di `run`.
   items?: readonly MenuItem[] | (() => Promise<readonly MenuItem[]>);
-  run?: () => void;
+  run?: () => void | boolean | Promise<unknown>;
 }
 
 /// L'anteprima di una voce: un testo breve, come «Aa», o niente per un
@@ -282,25 +287,11 @@ interface Row {
 /// si chiuda e il gesto si faccia.
 const PRESS_MS = 200;
 
-/// L'entrata del menu aperto in un punto: nasce dal punto del clic, e come
-/// ogni moto del menu sta sotto un quinto di secondo.
-const POINT_ENTER_MS = 180;
-const ENTER_EASING = "cubic-bezier(0.2, 0.85, 0.25, 1)";
-
-/// Testata, appunti e voci arrivano una dopo l'altra, a questa distanza; oltre
-/// le prime `PART_STAGGER_MAX` le altre arrivano insieme, perché l'entrata
-/// intera resti sotto un quinto di secondo.
-const PART_STAGGER_MS = 15;
-const PART_STAGGER_MAX = 5;
-
 /// Quanto ci mettono a scivolare la pastiglia della scelta da una voce
 /// all'altra, e la linguetta da una parte all'altra della barra: a tempo, non
 /// a molla, perché la coda di una molla supererebbe il quinto di secondo.
 const GLIDE_MS = 150;
 const TAB_GLIDE_MS = 200;
-
-/// Di quanto scivola un sottomenu che entra, da destra, o torna, da sinistra.
-const SUB_SHIFT = 12;
 
 /// I segni dei formati che una scelta in riga sa disegnare (`icons.ts`).
 const SIGNS: ReadonlySet<string> = new Set(["copy-markdown", "copy-html", "copy-text", "copy-latex", "copy-image", "copy-equation"]);
@@ -454,8 +445,7 @@ export function showContextMenu(
   // Dove il menu comincia, perché si misuri largo quanto sarà.
   const anchor = at instanceof HTMLElement ? at.getBoundingClientRect() : null;
   const [x, y] = at instanceof MouseEvent ? [at.clientX, at.clientY] : anchor ? [anchor.left, anchor.bottom + ANCHOR_GAP] : [(at as MenuPoint).x, (at as MenuPoint).y];
-  // Col dito un sottomenu prende il posto del menu, e il menu di prima è la
-  // prima voce: si riapre nello stesso punto.
+  // Col dito un sottomenu prende il posto del menu, e il menu di prima è la prima voce: si riapre lì.
   const replaceWith = async (item: MenuItem): Promise<void> => {
     const children = await itemsOf(item);
     if (menuLifetime !== lifetime) return;
@@ -499,10 +489,10 @@ export function showContextMenu(
   menuHost(at).appendChild(menu);
   if (anchor === null) placeInViewport(menu, x, y, at instanceof MouseEvent ? undefined : (at as MenuPoint).avoid);
   else placeBeside(menu, anchor, chrome.full);
-  // WebKitGTK può terminare il processo web mentre fotografa in una View
-  // Transition un menu fisso appena inserito. Conserviamo l'animazione CSS
-  // canonica, senza portare questa superficie effimera nel percorso nativo.
-  lifetime.add(() => exitSurface(menu, () => menu.remove()));
+  // Esce con l'immagine di `exitSurface`, non con una View Transition (WebKitGTK
+  // può terminare il processo web fotografando un menu fisso appena inserito).
+  // Col dito, al posto del menu ne entra un altro: questo se ne va di colpo.
+  lifetime.add(() => (nextEntry !== null ? menu.remove() : exitSurface(menu, () => menu.remove())));
   // La barra si misura sul menu fermo: a entrata cominciata il suo riquadro è
   // già scalato, e la barra resterebbe dove il menu era al primo fotogramma.
   const strip = options.strip ? mountStrip(menu, options, lifetime) : null;
@@ -552,26 +542,6 @@ export function showContextMenu(
       root.update(withClipboard(next));
     },
   };
-}
-
-/// L'entrata del menu aperto in un punto: cresce dal punto del clic (l'origine
-/// la mette `growFrom`) mentre testata, appunti e voci arrivano una dopo
-/// l'altra. Il sottomenu che col dito prende il posto del menu entra invece da
-/// destra, e il menu di prima torna da sinistra. Col moto ridotto c'è e basta.
-///
-/// Le corse delle parti non sono legate alla vita del menu: chiuderlo a metà
-/// entrata le fermerebbe prima che l'uscita ne fotografi la posa, e le parti
-/// salterebbero al riposo nell'immagine che sfuma. Finiscono da sole.
-function enterAtPoint(menu: HTMLElement, parts: readonly HTMLElement[], entry: "forward" | "back" | null): void {
-  if (entry !== null) {
-    enter(menu, { from: { x: entry === "forward" ? SUB_SHIFT : -SUB_SHIFT, opacity: 0 }, duration: DURATION.swap, easing: ENTER_EASING, whenReduced: "none" });
-    return;
-  }
-  enter(menu, { from: { scale: 0.94, opacity: 0 }, duration: POINT_ENTER_MS, easing: ENTER_EASING, whenReduced: "none" });
-  stagger(parts, (part) => enter(part, { from: { y: 5, opacity: 0 }, duration: DURATION.swap, easing: ENTER_EASING, whenReduced: "none" }), {
-    each: PART_STAGGER_MS,
-    max: PART_STAGGER_MAX,
-  });
 }
 
 /// Le voci di un sottomenu, preparate se serve.
@@ -700,7 +670,7 @@ function renderMenu(
     placeCascade(sub, button.getBoundingClientRect(), parentBox);
     // Entra dal suo lato: da destra quando sta a destra del menu.
     const right = sub.getBoundingClientRect().left >= parentBox.left;
-    enter(sub, { from: { x: right ? SUB_SHIFT : -SUB_SHIFT, opacity: 0 }, duration: DURATION.swap, easing: ENTER_EASING, whenReduced: "none", lifetime: childLifetime });
+    enter(sub, { from: { x: right ? SUB_SHIFT : -SUB_SHIFT, opacity: 0 }, duration: SUB_ENTER_MS, easing: GLIDE_EASING, whenReduced: "none", lifetime: childLifetime });
     childLifetime.add(() => sub.remove());
     // Un sottomenu lasciato dal puntatore non si chiude finché il puntatore
     // ci sta sopra: la tolleranza diagonale è questa.
@@ -969,9 +939,8 @@ function renderMenu(
     const pictured = rows.some(({ item }) => item.sample !== undefined || (item.icon !== undefined && icon(item.icon) !== ""));
     let group = null as { name: string; node: HTMLElement } | null;
     for (const { item, path, heading } of rows) {
-      // Un gruppo con un nome è un `role="group"` per chi ascolta e una riga per
-      // chi guarda; una riga semplice chiude il gruppo aperto. Un gruppo con la
-      // sua etichetta («Altri comandi») non ha bisogno anche della riga.
+      // Un gruppo con un nome è un `role="group"` per chi ascolta e una riga per chi guarda; una riga
+      // semplice chiude il gruppo aperto. Un gruppo con la sua etichetta («Altri comandi») non ha la riga.
       const named = item.group ?? null;
       if (named !== (group?.name ?? null) || item.separator) {
         if (list.childElementCount > 1 && !heading && (item.separator || named !== null || group !== null)) {
@@ -986,7 +955,7 @@ function renderMenu(
           node.className = "menu-group";
           node.setAttribute("role", "group");
           node.setAttribute("aria-label", named);
-          if (heading) node.append(createGroupLabel({ text: named, className: "menu-group-label" }));
+          if (heading || item.heading) node.append(createGroupLabel({ text: named, className: "menu-group-label" }));
           list.appendChild(node);
           group = { name: named, node };
         }
@@ -1046,16 +1015,13 @@ function renderMenu(
         trail.textContent = `${path} ›`;
         drawn.label.before(trail);
       }
-      // Una riga sola: la spiegazione sta a destra, in grigio, dove non c'è una
-      // scorciatoia; con la scorciatoia la sente soltanto chi ascolta. Il
-      // perché di una voce spenta si vede sempre.
-      if (drawn.note !== null && item.hint && !item.disabled) drawn.note.classList.add("menu-quiet");
+      const textEnd = placeMenuNote(drawn, { hint: Boolean(item.hint), disabled: item.disabled === true, inline: Boolean(item.swatches?.length || path) });
       if (item.choice) {
         const check = document.createElement("span");
         check.className = "menu-check";
         check.setAttribute("aria-hidden", "true");
         check.textContent = item.checked ? "✓" : "";
-        (drawn.note ?? drawn.label).after(check);
+        textEnd.after(check);
       }
       if (nested) b.setAttribute("aria-expanded", "false");
       b.addEventListener("pointerenter", (e) => hoverCascade(e, b, item));
@@ -1206,12 +1172,10 @@ function renderMenu(
         tab.style.left = `${left}px`;
         tab.style.width = `${width}px`;
       });
-      tabOn = true;
-    } else {
-      tabOn = false;
     }
+    tabOn = inBar;
     if (!inList) {
-      glide.hidden = true;
+      hideGlide(glide, glideOn);
       glideOn = false;
       return;
     }
@@ -1223,7 +1187,7 @@ function renderMenu(
       choices.name.textContent = choices.items[choices.current]!.label;
     }
     glide.classList.toggle("danger", row.classList.contains("danger"));
-    glide.hidden = false;
+    showGlide(glide);
     slide(glide, row, glideOn, (_left, _width, top, height) => {
       glide.style.top = `${top}px`;
       glide.style.height = `${height}px`;
@@ -1234,7 +1198,7 @@ function renderMenu(
   /// parti all'entrata, la corsa non muore col menu: l'uscita la porta con sé.
   const slide = (mark: HTMLElement, under: HTMLElement, on: boolean, place: (left: number, width: number, top: number, height: number) => void): void => {
     const move = (): void => place(under.offsetLeft, under.offsetWidth, under.offsetTop, under.offsetHeight);
-    if (on) flip([mark], move, { duration: mark === tab ? TAB_GLIDE_MS : GLIDE_MS, easing: ENTER_EASING, scale: false });
+    if (on) flip([mark], move, { duration: mark === tab ? TAB_GLIDE_MS : GLIDE_MS, easing: GLIDE_EASING, scale: false });
     else move();
   };
   // Col fuoco nel campo resta accesa la voce che Invio sceglie, come nel
@@ -1459,8 +1423,7 @@ function renderMenu(
     else menu.focus({ preventScroll: true });
   }
   function activate(button: HTMLButtonElement, item: MenuItem): void {
-    // Una voce già chiusa non deve rispondere a click tardivi.
-    if (lifetime.closed || item.disabled || pressing) return;
+    if (lifetime.closed || item.disabled || pressing) return; // una voce già chiusa non risponde
     if (item.items !== undefined) {
       cancelHover();
       if (coarse()) void replaceWith(item);
@@ -1468,12 +1431,12 @@ function renderMenu(
       return;
     }
     if (document.activeElement !== button) button.focus();
+    if (item.keep && item.choice === "checkbox") return toggleKept(button, item.run);
     closeContextMenu();
     item.run?.();
   }
-  /// Una parte degli appunti o una scelta nella riga: risponde con la spunta
-  /// d'accento, poi il menu si chiude e il gesto si fa. Col moto ridotto si fa
-  /// subito.
+  /// Una parte degli appunti o una scelta nella riga: risponde con la spunta d'accento, poi il menu si
+  /// chiude e il gesto si fa. Col moto ridotto si fa subito.
   function press(button: HTMLButtonElement, item: MenuItem): void {
     if (lifetime.closed || item.disabled || pressing) return;
     if (document.activeElement !== button) button.focus({ preventScroll: true });
@@ -1488,6 +1451,7 @@ function renderMenu(
     pressing = true;
     button.classList.add("menu-pressed");
     markPressed(button, true);
+    pressPop(button);
     if (bar !== null && quick.includes(button)) bar.classList.add("menu-pressed");
     // Esc durante la spunta chiude il menu e annulla il gesto: il tempo muore
     // con il menu.
@@ -1715,10 +1679,11 @@ function placeBeside(menu: HTMLElement, anchor: DOMRectReadOnly, grows = false):
   if (box.height > room || (grows && top > anchor.top)) menu.style.maxHeight = `${Math.max(0, room)}px`;
   let left = anchor.left;
   if (left + box.width > window.innerWidth - margin) left = anchor.right - box.width;
-  menu.style.left = `${Math.max(margin, left)}px`;
-  menu.style.top = `${top}px`;
-  // Dal lato del pulsante: sotto cresce dal bordo alto, sopra dal basso.
-  growFrom(menu, Math.max(margin, left), top, anchor.left, top > anchor.top ? anchor.bottom : anchor.top);
+  const at = { left: Math.round(Math.max(margin, left)), top: Math.round(top) };
+  Object.assign(menu.style, { left: `${at.left}px`, top: `${at.top}px` });
+  // Dal lato del pulsante: sotto cresce dal bordo alto e scende, sopra dal basso e sale.
+  if (at.top < anchor.top) menu.dataset.opens = "above";
+  growFrom(menu, at.left, at.top, anchor.left, at.top > anchor.top ? anchor.bottom : anchor.top);
 }
 
 /// Chiude il menu contestuale se l'ha aperto qualcosa dentro `container` (il

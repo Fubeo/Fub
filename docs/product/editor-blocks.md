@@ -18,8 +18,10 @@ duplicare, trasformare, il link al blocco, le colonne, «+») sono quelli della
 nota: una nota tutta CRLF resta tutta CRLF (`editors/text/line-breaks.ts`).
 
 I blocchi sono una preferenza della macchina, `editor.blocks` (accesa di
-fabbrica): si cambia dalle Impostazioni o dal menu «…» del riquadro
-(«Blocchi: maniglie e selezione», gruppo Scrittura), e la nota aperta cambia
+fabbrica): si cambia dalle Impostazioni, dal menu «…» del riquadro
+(«Blocchi: maniglie e selezione», gruppo Scrittura) o dal comando con lo
+stesso nome nel lanciatore e nella palette (`shell.blocks.toggle`, senza
+tasto), e la nota aperta cambia
 subito, senza riaprirsi; vedi [I blocchi spenti](#i-blocchi-spenti).
 
 Blocchi non è più una modalità a sé. Un riquadro salvato in `blocks`, e
@@ -45,24 +47,34 @@ in [Link, sbirciata e pagine incorporate](editor-links.md#i-segnalibri-web).
 
 Al passaggio del puntatore a sinistra del blocco compaiono, in grigio, il
 **«+»**, che aggiunge sotto un paragrafo vuoto (o una voce sorella sotto una
-voce), e la **maniglia**: i due occhi del marchio. A riposo non si vedono;
+voce; con Alt+clic sopra), e la **maniglia**: i due occhi del marchio. A riposo non si vedono;
 sugli schermi senza passaggio restano sul blocco del cursore. Stanno sempre a
 sinistra di ciò che si vede: una scheda o una tabella più larga della colonna
-li sposta, e su una citazione, un riquadro o un blocco di codice stanno a
-sinistra del filo o del fondo, non del testo rientrato (figure da 16 px). In
+li sposta, ma mai a meno di 6 px dal bordo del foglio (in un foglio stretto,
+accanto ai numeri di una tabella, il «+» resta intero), e su una citazione, un
+riquadro o un blocco di codice stanno a sinistra del filo o del fondo, non del
+testo rientrato (figure da 16 px). In
 altezza stanno sulla prima riga di testo; su un blocco alto che non comincia
 con una riga (una tabella, una scheda, un'immagine) stanno in testa, non a
 metà altezza. La maniglia sotto il puntatore prende l'accento
 e gli occhi crescono appena; il suggerimento dice «Trascina per spostare,
 clic per il menu». La maniglia ha il nome del blocco («Blocco: Titolo 2») e
 apre col clic o col tasto destro un menu col campo «Cerca un'azione…», il
-nome del blocco e il piede dei tasti ([Tasto destro](editor-menus.md)). Ha:
+nome del blocco e il piede dei tasti ([Tasto destro](editor-menus.md)).
+Aprirlo non tocca il testo: il cursore resta dov'era e niente si seleziona.
+Con più blocchi selezionati il nome è quello del blocco della maniglia;
+Trasforma, Colore, Duplica, Sposta ed Elimina lavorano sui blocchi scelti, il
+link e il blocco sincronizzato sul blocco della maniglia. Ha:
 
 - **Trasforma in…**: paragrafo, titoli, elenchi, elenco di attività, citazione,
   riquadro, blocco di codice, ripiegabile. Il testo resta, cambiano soltanto i segni; un titolo che
   prende più righe le unisce con uno spazio, e le sottovoci restano blocchi
   sotto. Una tabella non si trasforma;
 - **Colore ▸**, il testo e il fondo coi nove [colori](editor-note-extras.md#i-colori);
+- **Commenta** (Ctrl Alt M), sui blocchi di testo: apre il campo del commento
+  sul blocco intero, come la scorciatoia;
+- **Mostra come ▸** su una scheda viva: scheda, link, riga (e valore per una
+  cella sola), come nella barra della scheda;
 - **Duplica**, **Sposta in…** ([in un'altra nota](editor-move-to.md)) e, per
   ultimo, **Elimina**; **Sposta su**, **Sposta giù** e **Affianca in colonne** si trovano scrivendo;
 - **Copia il link al blocco**: scrive negli appunti `[[Nota#Titolo]]` per un
@@ -85,7 +97,7 @@ e torna indietro solo ripassandola: niente tremolii. In un'altra sezione
 un'etichetta in basso a destra dice «in «Sezione»»; per chi non vede, a ogni
 cambio di posto la regione viva dice «Posizione 4 di 14, in «I conti»».
 
-Di lato il blocco segue il puntatore per un terzo, al più 28 px. Una voce
+Di lato il blocco segue il puntatore per 0,3, al più 28 px. Una voce
 d'elenco spostata di 24 px a destra entra nella voce sopra; di 24 px a
 sinistra, in fondo alla sua lista, ne esce. Col puntatore sull'ultimo ottavo
 a destra di un vicino, o fuori dalla colonna a sinistra, 48 px oltre la
@@ -100,8 +112,8 @@ del cursore si raggiungono con Tab, e con Vim acceso restano cliccabili.
 
 **Lo scorrimento al bordo.** Col blocco in mano, a meno di 72 px dal bordo
 alto o basso della nota (al più un terzo della sua altezza) la nota scorre:
-più piano lontano dal bordo, fino a circa 800 px al secondo sul bordo (col
-quadrato della vicinanza), con una partenza morbida di mezzo secondo. Si
+più piano lontano dal bordo, fino a 780 px al secondo sul bordo (col
+quadrato della vicinanza), con una partenza morbida di poco più di 0,4 s. Si
 ferma fuori dalla fascia, a fine nota, al rilascio e quando il blocco esce
 dalla colonna; col moto ridotto resta.
 
@@ -134,14 +146,20 @@ ogni movimento del puntatore.
 Esc seleziona il blocco del cursore, e soltanto lui: su una riga vuota o nel
 frontmatter non seleziona niente, e il velo copre le righe del blocco, non la
 testata della pagina che sta sopra la prima riga. Righe scritte con un solo a
-capo sono un paragrafo solo, come in Markdown, e Esc le sceglie insieme.
+capo (Maiusc+Invio) sono un paragrafo solo, come in Markdown, e Esc le sceglie
+insieme.
 Shift+↑/↓ allarga ai fratelli, ↑/↓
 passano al blocco vicino, Canc e Backspace eliminano i blocchi con le loro righe
-vuote, Mod+D duplica, Invio ed Esc tornano al testo. Copiare e tagliare
+vuote e l'avviso «Eliminato: Testo.» (o «Eliminati N blocchi.») offre
+«Annulla», che rimette il testo anche dopo altre modifiche (`undo-offer.ts`);
+tagliare non ha l'avviso, il testo è negli appunti. Mod+D duplica, Invio ed Esc tornano al testo;
+le lettere e lo Spazio non scrivono al posto dei blocchi scelti, incollare sì. Copiare e tagliare
 lavorano sul Markdown dei blocchi interi. La selezione è del riquadro: un altro
 riquadro sulla stessa nota non la vede, e le modifiche che arrivano da lì non
 diventano battute nella sua cronologia. Lo screen reader sente quanti blocchi
-sono selezionati.
+sono selezionati. Coi blocchi scelti la bolla del testo scelto non c'è: sono
+blocchi, non testo. Un clic fuori dai blocchi, anche sulla barra in alto, toglie
+la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
 
 ## Tasti
 
@@ -160,7 +178,14 @@ sono selezionati.
   `---`.
 - Alt+↑/↓ sulle righe del testo (fuori dalle proprietà) non portano una riga
   del corpo dentro il frontmatter, né le sue righe `---` fuori.
-- Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra.
+- Invio dentro un paragrafo ne apre uno nuovo, come in Notion: mette una riga
+  vuota e porta lì il testo dopo il cursore, così ogni paragrafo è un blocco
+  suo, ed Esc e Backspace toccano soltanto quello. Maiusc+Invio va a capo
+  dentro il paragrafo. Sulla riga di una tabella scritta a mano e dopo un a
+  capo forzato (`\` o due spazi in fondo) Invio resta un a capo solo; titoli,
+  elenchi, citazioni e codice hanno il loro Invio.
+- Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra; sulla
+  riga vuota che Invio ha appena aperto torna in fondo al paragrafo in un colpo.
 - Dentro un blocco di codice Tab e Shift+Tab rientrano il codice.
 - Mod+Alt+0 fa un paragrafo, Mod+Alt+1…3 un titolo, 4 un'attività, 5 un
   elenco puntato, 6 uno numerato, 7 un ripiegabile, 8 un blocco di codice;
@@ -181,6 +206,7 @@ pagina e la resa dei segni restano, il «/» resta, e i gesti cambiano così.
 | --- | --- | --- |
 | Maniglia e «+» | al passaggio e sul blocco del cursore | non ci sono |
 | Mod+A | il testo del blocco, poi tutti i blocchi | il corpo della nota, dal primo all'ultimo blocco; titolo e proprietà fuori; la seconda volta niente |
+| Invio in un paragrafo | apre un paragrafo nuovo; Maiusc+Invio va a capo dentro | va a capo |
 | Esc | seleziona il blocco del cursore | chiude ciò che è aperto; con Vim resta di Vim |
 | Mod+Shift+↑/↓ | sposta il blocco o la selezione di blocchi | sposta la riga, o le righe scelte, senza entrare nella testata |
 | Mod+D | duplica il blocco | sceglie la prossima occorrenza, con un cursore in più |
@@ -204,12 +230,12 @@ delle righe prima che CodeMirror le riscriva e le anima dal posto vecchio con
 
 - **Prendere e posare.** Preso, il blocco cresce dell'1,5% e l'ombra si forma
   in 240 ms con una molla appena accennata; in mano raggiunge il puntatore in
-  due o tre fotogrammi, si inclina al più di 1° quando corre di lato, e vicino
+  due o tre fotogrammi, si inclina al più di 1,1° quando corre di lato, e vicino
   al posto ne è attratto. Sale soltanto il blocco: la testata della pagina e i
   widget degli altri blocchi restano fermi. I vicini scivolano in 300 ms
   superando l'arrivo di un soffio. Al rilascio il blocco si posa in 340 ms, e
   poi niente: nessun alone. Esc (o il rilascio al suo posto) lo riporta a casa
-  in 300 ms da dove si vede e con la grandezza che ha, anche a metà presa:
+  in 340 ms, con la curva della posa, da dove si vede e con la grandezza che ha, anche a metà presa:
   l'ombra, il posto e le etichette svaniscono e i vicini tornano scivolando;
   una presa nuova o il testo cambiato lo posano subito. Al tocco
   presa e posa danno un colpetto aptico. Le misure si prendono alla presa e
@@ -218,20 +244,25 @@ delle righe prima che CodeMirror le riscriva e le anima dal posto vecchio con
   blocco non ha raggiunto il puntatore (e solo allora ha uno strato suo), e il
   documento cambia al rilascio. Trascinato
   sopra il frontmatter, il blocco si posa subito sotto di lui, che non si
-  trascina.
-- **Scambiare.** Mod+Shift+↑/↓ fa scivolare le righe dal posto vecchio, con
-  lo stesso moto della posa, e dice il posto come il trascinamento
+  trascina. Lasciato su un bersaglio lontano («In fondo a …»), la nota lo
+  porta al centro e il blocco compare lì scendendo di 8 px in 220 ms, senza
+  posa.
+- **Scambiare.** Mod+Shift+↑/↓ fa scivolare le righe dal posto vecchio in
+  260 ms, e dice il posto come il trascinamento
   («Posizione 3 di 5, in «I conti»»). Il
   frontmatter resta sempre il primo blocco: niente gli passa davanti, lui non
   scende, e «Sposta su» non compare sul primo testo che lo segue.
-- **Trasformare.** Il testo cresce o cala sul posto con la scala dei
-  caratteri, il segno nuovo entra con un rimbalzo e i blocchi sotto scivolano.
-  Un gesto che ne interrompe uno ancora in corsa riparte da dov'era.
-- **Nascere e sparire.** Una riga nuova scende di 8 px e appare; una tolta si
-  alza di 4 px e svanisce entro 120 ms mentre le altre salgono.
-- **Ripiegare.** Il contenuto entra uno dopo l'altro, la freccia ruota.
+- **Trasformare.** Il blocco nella specie nuova riappare da un'opacità di 0,4
+  e da una scala di 0,985 in 200 ms, segni compresi, e i blocchi sotto
+  scivolano. Un gesto che ne interrompe uno ancora in corsa riparte da dov'era.
+- **Nascere e sparire.** Una riga nuova sale di 6 px e appare in 200 ms; una
+  tolta si alza di 4 px e svanisce in 120 ms, a passo costante, mentre le altre
+  salgono.
+- **Ripiegare.** Il contenuto entra uno dopo l'altro, la freccia ruota in
+  180 ms.
 - **Colore, colonne, casella.** Il fondo vecchio si ritira, l'etichetta della
-  colonna cresce, la casella fa un rimbalzo.
+  colonna cresce, la casella cliccata pulsa (0,8, poi 1,08, in 260 ms) e la
+  spunta cresce da 0,6 in 180 ms.
 - **La selezione.** Il velo dei blocchi scelti (`--doc-block-selected`) appare
   di blocco in blocco.
 
@@ -240,7 +271,7 @@ e una battuta che non è un gesto (la lettera scritta subito dopo Invio) porta
 subito al loro posto le righe ancora in movimento.
 
 Oltre 60 righe in movimento, le righe si limitano a una dissolvenza. Col moto
-ridotto non si muove niente: chi nasce appare soltanto in dissolvenza, il
+ridotto non si muove niente: chi nasce appare di colpo, il
 posto appare senza scivolare e il blocco in mano si posa senza volo.
 Ogni gesto si dice anche nella regione viva dei blocchi («Posizione 3 di 5, in
 «I conti»» dopo uno spostamento, «Ora è Titolo 2», «Aperto»).
@@ -266,6 +297,7 @@ sempre.
 - `apps/client/src/editors/text/profiles/markdown/block-id.ts`: gli id nascosti;
 - `apps/client/src/state/editor-blocks.ts`: la preferenza `editor.blocks`,
   letta all'avvio della finestra e dalla superficie, scritta dal menu «…»
-  del riquadro;
+  del riquadro e dal comando `shell.blocks.toggle`
+  (`state/document-controller-commands.ts`);
 - `crates/fub-host/src/settings/editor_specs.rs`: la modalità dei riquadri nuovi, il
   cursore morbido e `editor.blocks`.

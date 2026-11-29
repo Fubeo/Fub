@@ -348,11 +348,10 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
     proprieta: ["font", "color"],
   },
 
-  // ── la testata (T7) e le proprietà (T8): #421 ────────────────────────────
+  // ── la testata (T7) e le proprietà (T8) ──────────────────────────────────
   {
     id: "testata.copertina",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".cover",
     app: ".cm-fub-page-cover",
@@ -361,7 +360,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.strumenti",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".ptools",
     app: ".cm-fub-page-tools",
@@ -370,7 +368,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.strumento",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".ptools button",
     app: ".cm-fub-page-tool",
@@ -379,7 +376,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.titolo",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".ptitle",
     app: ".cm-fub-page-title",
@@ -388,7 +384,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.dati",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".facts",
     app: ".note-facts",
@@ -397,7 +392,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.dato",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".facts button:not(.tag)",
     app: ".note-fact:not(.note-fact-tags)",
@@ -406,7 +400,6 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
   {
     id: "testata.etichetta",
     vista: "testata",
-    attende: "#421",
     contesto: "documento",
     prototipo: ".facts .tag",
     app: ".note-tag",
@@ -421,6 +414,91 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
     prototipo: ".picon",
     app: ".cm-fub-page-icon",
     proprieta: ["margin-top", ...DIMENSIONI, "border-radius", "font-size", "line-height", "background", ...ALLINEAMENTO],
+  },
+  // Aggiunta col giro 4 (2026-11-28): il pannello dell'icona, `.pop.ip`.
+  {
+    id: "icona.pannello",
+    vista: "icona",
+    prototipo: ".pop:has(> .ip)",
+    app: ".kit-popover.cm-fub-icon-popover",
+    proprieta: [...BASE, "width", "line-height"],
+  },
+  {
+    id: "icona.schede",
+    vista: "icona",
+    prototipo: ".ip .slash-tabs",
+    app: ".cm-fub-icon-tabs",
+    proprieta: [...BASE, "height", ...ALLINEAMENTO],
+  },
+  {
+    id: "icona.scheda-scelta",
+    vista: "icona",
+    prototipo: '.ip .slash-tabs button[aria-selected="true"]',
+    app: '.cm-fub-icon-tabs button[aria-selected="true"]',
+    proprieta: [...BASE, ...DIMENSIONI],
+  },
+  {
+    id: "icona.scheda-scelta-riga",
+    vista: "icona",
+    prototipo: '.ip .slash-tabs button[aria-selected="true"]::after',
+    app: '.cm-fub-icon-tabs button[aria-selected="true"]::after',
+    proprieta: ["height", "border-radius", "background"],
+  },
+  {
+    id: "icona.scheda",
+    vista: "icona",
+    prototipo: '.ip .slash-tabs button[aria-selected="false"]',
+    app: '.cm-fub-icon-tabs button[aria-selected="false"]',
+    proprieta: [...BASE, ...DIMENSIONI],
+  },
+  {
+    id: "icona.togli",
+    vista: "icona",
+    prototipo: '.ip .slash-tabs button[data-tb="x"]',
+    app: ".cm-fub-icon-remove",
+    proprieta: [...BASE, ...DIMENSIONI],
+  },
+  {
+    id: "icona.ricerca",
+    vista: "icona",
+    prototipo: ".ip .m-s",
+    app: ".cm-fub-icon-search",
+    proprieta: [...BASE, "height", ...ALLINEAMENTO],
+  },
+  {
+    id: "icona.ricerca-lente",
+    vista: "icona",
+    prototipo: ".ip .m-s svg",
+    app: ".cm-fub-icon-search > svg",
+    proprieta: [...DIMENSIONI, "color", "stroke-width"],
+  },
+  {
+    id: "icona.ricerca-campo",
+    vista: "icona",
+    prototipo: ".ip .m-s input",
+    app: ".cm-fub-icon-search input",
+    proprieta: [...BASE, "height"],
+  },
+  {
+    id: "icona.griglia",
+    vista: "icona",
+    prototipo: ".ip .ip-g",
+    app: ".cm-fub-icon-grid",
+    proprieta: [...BASE, "grid-template-columns", "display"],
+  },
+  {
+    id: "icona.figura",
+    vista: "icona",
+    prototipo: ".ip .ip-g button",
+    app: ".cm-fub-icon-grid > button",
+    proprieta: [...BASE, ...DIMENSIONI, ...ALLINEAMENTO],
+  },
+  {
+    id: "icona.figura-disegno",
+    vista: "icona",
+    prototipo: ".ip .ip-g button svg",
+    app: ".cm-fub-icon-grid > button > svg",
+    proprieta: [...DIMENSIONI, "color", "stroke-width"],
   },
 
 ];

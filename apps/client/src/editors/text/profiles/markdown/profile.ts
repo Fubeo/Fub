@@ -20,6 +20,7 @@ import { markdownPaste } from "./paste";
 import { formulaPaste } from "./math/paste";
 import { openLinkKeymap } from "./open-link";
 import { markdownGrammar } from "./grammar";
+import { bareBrackets } from "./bare-brackets";
 import { frontmatterRange } from "./render";
 import { blockIdMarks } from "./block-id";
 import { transformKeymap } from "./blocks/transform";
@@ -196,6 +197,8 @@ export function createMarkdownProfile(options: MarkdownProfileOptions): Markdown
         quotes,
         openLinkKeymap(options.callbacks),
         markdown({ base: markdownGrammar, codeLanguages: languages }),
+        // `[parole]` senza collegamento resta testo anche nei colori (UX-612).
+        bareBrackets,
         cursorElements,
         // «Trasforma in» da tastiera (Mod-Alt-0…8) vale in Scrittura.
         previewOn ? [livePreview(options.callbacks, syntaxForms), linkDialog(options.completions.searchNotes), blockIdMarks, Prec.high(keymap.of(transformKeymap))] : commentSource(syntaxForms),

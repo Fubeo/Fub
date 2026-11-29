@@ -22,11 +22,11 @@ nome sul velo d'accento:
 
 | Blocco | Gesti |
 | --- | --- |
-| Compito | Scadenza (la `@` della data in fondo alla riga) |
+| Compito | Scadenza (il calendario, che scrive `📅 AAAA-MM-GG`), Promemoria |
 | Riquadro | il tipo, Ripiegabile (scrive o toglie il `+` dopo il tipo) |
 | Base | A tutta pagina |
 | Trasclusione | Apri l'origine (la nota, al titolo o al blocco) |
-| Tabella | Riga, Colonna, Ordina |
+| Tabella | Riga (sotto la riga attiva), Ordina (crescente, sulla colonna attiva), In foglio |
 | Codice | il linguaggio, Copia |
 | Immagine | Larghezza, Testo alternativo |
 
@@ -46,6 +46,16 @@ cursore è il secondo livello di presenza: sta nella barra sopra la tastiera
 su un velo d'accento, e quando la riga non basta scendono in «…» prima i
 fissi, annulla e ripeti compresi; la scena `mobile-tocco-02-cursore` del
 banco lo fotografa.
+
+Conta anche la larghezza del foglio, non solo quella della finestra: due
+fogli affiancati sono stretti anche in una finestra larga. Sotto i 620 px il
+testo tiene 60 px a sinistra, per la maniglia dei blocchi, e 24 a destra, e
+la copertina segue; da 540 «Inserisci» resta il suo «+», col nome nel
+suggerimento; da 400 la barra toglie annulla e ripeti (restano dalla tastiera),
+da 340 anche gli elenchi (restano nel «/» e in «Inserisci»):
+questi due gruppi non scendono in «…». La sbirciata, sotto i 620 px, lascia
+a vista solo una striscia di 40 px della nota. Al telefono valgono le regole
+sue.
 
 ## Le forme della barra
 

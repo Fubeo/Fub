@@ -9,6 +9,9 @@
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--text-base);
+  /* Il passo della scatola del prototipo (`div.base`, 13/1,4): la barra, le
+     linguette e le righe lo ereditano, invece del passo della pagina. */
+  line-height: 1.4;
 }
 /* La Base è una scatola: bordo sottile, angoli tondi, la barra dentro in
    alto e la tabella fino ai bordi (prototipo `div.base`). Alta quanto il suo
@@ -129,6 +132,15 @@
   color: var(--muted);
   opacity: 0.5;
 }
+/* Le figure della barra sono quelle piccole del prototipo (`ic(…, "i s")`,
+   `.i.s` di 14 px): con quelle di 16 ogni linguetta e strumento cresceva di
+   2 px, e a 700 px le viste non scelte finivano in «Altre N viste». */
+.base-tab > svg,
+.base-tool > svg,
+.base-new > button > svg {
+  width: 14px;
+  height: 14px;
+}
 .base-tool-count:empty {
   display: none;
 }
@@ -138,10 +150,6 @@
 .base-bar-space {
   flex: 1;
   min-width: var(--space-2);
-}
-/* «+»: una vista nuova, subito dopo le linguette, con la figura sola. */
-.base-tool-new-view {
-  padding: 0 var(--space-3);
 }
 .base-new {
   display: inline-flex;
@@ -316,9 +324,6 @@
   display: none;
 }
 @container sheet (max-width: 420px) {
-  .base-tool {
-    padding: 0 var(--space-3);
-  }
   .base-tab .base-tab-label {
     display: none;
   }
@@ -391,8 +396,7 @@
   outline: none;
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-.base-filter-rows,
-.base-sort-rows {
+.base-filter-rows {
   display: grid;
   gap: var(--space-3);
 }
@@ -439,8 +443,7 @@
 .base-filter-search:disabled {
   opacity: 0.6;
 }
-.base-filter-remove,
-.base-sort-remove {
+.base-filter-remove {
   display: grid;
   place-items: center;
   width: 26px;
@@ -448,8 +451,7 @@
   border-radius: var(--radius-chip);
   color: var(--muted);
 }
-.base-filter-remove:hover,
-.base-sort-remove:hover {
+.base-filter-remove:hover {
   background: var(--overlay-hover);
   color: var(--text);
 }
@@ -462,21 +464,6 @@
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
-}
-.base-sort-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-3);
-}
-.base-sort-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.base-sort-add {
-  width: 100%;
-  margin-top: var(--space-4);
 }
 .base-grouping {
   display: grid;

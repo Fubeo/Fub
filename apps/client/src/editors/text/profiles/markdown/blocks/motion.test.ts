@@ -198,15 +198,60 @@ describe("che cosa si muove", () => {
     expect(moto.runs).toEqual([]);
   });
 
-  it("lo scambio fa scorrere le righe dal posto vecchio, col moto della posa", async () => {
+  it("lo scambio fa scorrere le righe dal posto vecchio, col `flip` del prototipo", async () => {
     const view = await mounted("Uno\n\nDue\n\nTre", 1);
     press(view, "ArrowDown", { ctrlKey: true, shiftKey: true });
     await frame();
     const lines = moto.runs.filter((run) => run.el.classList.contains("cm-line"));
     expect(lines.length).toBeGreaterThan(0);
     for (const run of lines) expect(run.spec.from).toHaveProperty("y");
-    // Lo stesso moto del rilascio di un trascinamento: 340 ms, poi niente.
-    expect(lines.every((run) => run.spec.duration === 340)).toBe(true);
+    // 260 ms e la curva del prototipo (riga 2916), poi niente.
+    expect(lines.every((run) => run.spec.duration === 260 && run.spec.easing === "cubic-bezier(0.2, 0.8, 0.2, 1)")).toBe(true);
+  });
+
+  it("il blocco che cambia specie riappare da 0,4 e da 0,985 in 200 ms, senza rimbalzi dei segni", async () => {
+    const view = await mounted("Uno\n\nDue", 0);
+    view.dispatch({ changes: { from: 0, insert: "## " }, selection: { anchor: 3 }, userEvent: "input" });
+    await frame();
+    const typed = moto.runs.find((run) => run.el.textContent === "Uno");
+    expect(typed?.spec.from).toMatchObject({ opacity: 0.4, scale: 0.985 });
+    expect(typed?.spec.duration).toBe(200);
+    expect(moto.runs.some((run) => run.spec.spring === "jelly")).toBe(false);
+  });
+
+  it("la casella spuntata pulsa in tre tappe da 260 ms e la spunta cresce da 0,6", async () => {
+    // happy-dom non ha la Web Animations API: la casella la riceve qui, e il
+    // motore di `moto`, scelto al caricamento, resta quello istantaneo.
+    const played: { keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
+    const proto = HTMLInputElement.prototype as { animate?: unknown };
+    const real = proto.animate;
+    proto.animate = (keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+      played.push({ keyframes, options });
+      return { cancel() {}, finished: Promise.resolve() };
+    };
+    try {
+      const view = await mounted("- [ ] Uno", 0);
+      view.dispatch({ changes: { from: 3, to: 4, insert: "x" }, annotations: blockGesture.of({ kind: "check", lead: { from: 0, to: 9 } }) });
+      await frame();
+      expect(played.find((run) => run.keyframes.length === 3)).toEqual({
+        keyframes: [{ transform: "scale(0.8)" }, { transform: "scale(1.08)" }, { transform: "none" }],
+        options: { duration: 260 },
+      });
+      const tick = moto.runs.find((run) => run.spec.pseudo === "::before");
+      expect(tick?.spec).toMatchObject({ from: { opacity: 0, scale: 0.6 }, duration: 180 });
+    } finally {
+      proto.animate = real;
+    }
+  });
+
+  it("il blocco lasciato lontano compare scendendo di 8 px, e i vicini stanno fermi", async () => {
+    const view = await mounted("Uno\n\nDue\n\nTre", 0);
+    const spec = moveSiblings(view.state, view.state.field(blockModel).blocks, 0, 0, -1)!;
+    const { origin, moved, follow: _follow, ...move } = spec;
+    view.dispatch({ ...move, annotations: blockGesture.of({ kind: "drop", origin, lead: moved, far: true }) });
+    await frame();
+    expect(view.state.doc.toString()).toBe("Due\n\nTre\n\nUno");
+    expect(moto.runs.map((run) => [run.el.textContent, run.spec])).toEqual([["Uno", { from: { y: -8, opacity: 0 }, duration: 220, easing: "ease-out" }]]);
   });
 
   it("col moto ridotto uno scambio non muove niente", async () => {
@@ -217,13 +262,12 @@ describe("che cosa si muove", () => {
     expect(moto.runs).toEqual([]);
   });
 
-  it("col moto ridotto chi nasce appare soltanto in dissolvenza", async () => {
+  it("col moto ridotto chi nasce appare di colpo, come nel prototipo", async () => {
     moto.level = "reduced";
     const view = await mounted("Uno", 3);
     view.dispatch({ changes: { from: 3, insert: "\nDue" }, selection: { anchor: 7 }, userEvent: "input" });
     await frame();
-    expect(moto.runs.length).toBeGreaterThan(0);
-    for (const run of moto.runs) expect(run.spec.whenReduced).toBe("fade");
+    expect(moto.runs).toEqual([]);
   });
 
   it("una battuta normale non muove niente", async () => {
@@ -233,12 +277,12 @@ describe("che cosa si muove", () => {
     expect(moto.runs).toEqual([]);
   });
 
-  it("chi nasce scende di poco e appare", async () => {
+  it("chi nasce sale di 6 px e appare in 200 ms", async () => {
     const view = await mounted("Uno", 3);
     view.dispatch({ changes: { from: 3, insert: "\n\nDue" }, selection: { anchor: 8 }, userEvent: "input" });
     await frame();
     const born = moto.runs.find((run) => run.el.textContent === "Due");
-    expect(born?.spec.from).toEqual({ y: -8, opacity: 0 });
+    expect(born?.spec).toMatchObject({ from: { y: 6, opacity: 0 }, duration: 200, easing: "ease-out" });
   });
 
   it("le righe partono dopo le letture di CodeMirror: il cursore si misura sulla riga ferma", async () => {
@@ -252,7 +296,7 @@ describe("che cosa si muove", () => {
     await frame();
     expect(movingWhenRead).toBe(false);
     // Prima del fotogramma, la riga nata scende e appare.
-    expect(moto.runs.find((run) => run.el.textContent === "Due")?.spec.from).toEqual({ y: -8, opacity: 0 });
+    expect(moto.runs.find((run) => run.el.textContent === "Due")?.spec.from).toEqual({ y: 6, opacity: 0 });
   });
 
   it("un gesto annotato senza testo cambiato (il ripiegabile) passa dal plugin", async () => {

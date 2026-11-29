@@ -12,6 +12,7 @@ import { headingPillOff } from "../hints";
 
 export type { BlocksOptions } from "./handles";
 export { pageArrives } from "./motion";
+export { blockSelection } from "./selection";
 
 /// `page` dice se il testo è una pagina: senza (`false`, la scheda di testo
 /// della lavagna) niente testata — titolo, proprietà, icona, copertina,

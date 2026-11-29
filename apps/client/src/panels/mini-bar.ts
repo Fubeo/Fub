@@ -234,9 +234,11 @@ export function createMiniBar(host: MiniBarHost): MiniBar {
   }
 
   function openMenu(trigger: HTMLButtonElement, items: readonly MenuItem[], options: Omit<ContextMenuOptions, "onClose">): void {
-    const box = trigger.getBoundingClientRect();
     trigger.setAttribute("aria-expanded", "true");
-    showContextMenu(new MouseEvent("click", { clientX: box.left, clientY: box.bottom }), [...items], {
+    // Un menu a tendina sotto il pulsante (`popin` del prototipo); la ricerca
+    // scrivendo resta.
+    showContextMenu(trigger, [...items], {
+      search: true,
       ...options,
       onClose: () => trigger.setAttribute("aria-expanded", "false"),
     });

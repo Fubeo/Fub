@@ -10,10 +10,14 @@ import { codeBodyText, codeFenceAt, languageName, removeEmptyBlock, setLanguage 
 import { parsed, parsedView } from "./test-support";
 
 const clipboard = vi.hoisted(() => ({ text: [] as string[] }));
+const drawn = vi.hoisted(() => [] as string[]);
 vi.mock("mermaid", () => ({
   default: {
     initialize() {},
-    render: async () => ({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>' }),
+    render: async (_id: string, source: string) => {
+      drawn.push(source);
+      return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>' };
+    },
   },
 }));
 vi.mock("../../../../platform/clipboard", async (original) => ({
@@ -73,6 +77,17 @@ describe("in Live con `mai`", () => {
     expect(document.querySelector(".cm-fub-code-lang")?.textContent).toBe("Rust ▾");
     expect(text()).not.toContain("```");
     expect(document.querySelector(".cm-fub-fence-close-line")).not.toBeNull();
+  });
+
+  it("i pulsanti della testata sono alti 24 px, come `.codeb-h button` del prototipo", () => {
+    // UX-017: a 18 px «Copia» era sotto il bersaglio minimo.
+    mount(SOURCE, SOURCE.indexOf("Dopo"));
+    const buttons = [...document.querySelectorAll<HTMLElement>(".cm-fub-code-header button")];
+    expect(buttons.length).toBeGreaterThanOrEqual(3);
+    for (const button of buttons) {
+      const style = getComputedStyle(button);
+      expect([style.height, style.paddingLeft, style.paddingRight, style.borderRadius, style.fontSize]).toEqual(["24px", "8px", "8px", "6px", "12px"]);
+    }
   });
 
   it("il cursore non si posa sui recinti: dalla testata va nel corpo", () => {
@@ -135,6 +150,7 @@ describe("in Live con `mai`", () => {
     wrap().click();
     expect(wrap().getAttribute("aria-pressed")).toBe("false");
     expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(2);
+    for (const line of document.querySelectorAll(".cm-fub-code-nowrap")) expect(line.getAttribute("tabindex")).toBe("-1");
     expect(view.state.doc.toString()).toBe(SOURCE);
     wrap().click();
     expect(document.querySelectorAll(".cm-fub-code-nowrap")).toHaveLength(0);
@@ -152,6 +168,41 @@ describe("il diagramma che si scrive (C5)", () => {
     expect(text()).toContain("A-->B");
     view.dispatch({ selection: { anchor: doc.length } });
     expect(document.querySelector(".cm-fub-diagram-live")).toBeNull();
+  });
+
+  it("il sorgente va a capo come il codice; «A capo» lo fa scorrere, fuori dal giro del Tab", () => {
+    // `.dg-src` del prototipo scorre di lato, ma in CodeMirror scorrerebbe
+    // ogni riga da sola, una zona senza fuoco per ciascuna (axe).
+    const doc = "Prima\n\n```mermaid\ngraph TD\nA-->B\n```\n\nDopo";
+    const view = mount(doc, doc.indexOf("A-->"));
+    const wrap = () => document.querySelector<HTMLButtonElement>(".cm-fub-code-wrap")!;
+    const scrolling = () => [...document.querySelectorAll(".cm-line.cm-fub-diagram-src.cm-fub-code-nowrap")];
+    expect(document.querySelectorAll(".cm-line.cm-fub-diagram-src").length).toBeGreaterThan(0);
+    expect(wrap().getAttribute("aria-pressed")).toBe("true");
+    expect(scrolling()).toHaveLength(0);
+    wrap().click();
+    expect(wrap().getAttribute("aria-pressed")).toBe("false");
+    expect(scrolling()).toHaveLength(2);
+    for (const line of scrolling()) expect(line.getAttribute("tabindex")).toBe("-1");
+    expect(view.state.doc.toString()).toBe(doc);
+    wrap().click();
+    expect(wrap().getAttribute("aria-pressed")).toBe("true");
+    expect(scrolling()).toHaveLength(0);
+  });
+
+  it("scrivere nel sorgente e premere «Fatto» non perde testo, e il disegno si rifà", async () => {
+    const doc = "Prima\n\n```mermaid\ngraph TD\nA-->B\n```\n\nDopo";
+    const view = mount(doc, doc.indexOf("A-->B") + 5);
+    drawn.length = 0;
+    view.dispatch({ changes: { from: doc.indexOf("A-->B") + 5, insert: "\nB-->C" }, userEvent: "input.type" });
+    const typed = "Prima\n\n```mermaid\ngraph TD\nA-->B\nB-->C\n```\n\nDopo";
+    expect(view.state.doc.toString()).toBe(typed);
+    await vi.waitFor(() => expect(drawn.some((source) => source.includes("B-->C"))).toBe(true), { timeout: 3000 });
+    document.querySelector<HTMLButtonElement>(".cm-fub-code-done")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(view.state.doc.toString()).toBe(typed);
+    expect(document.querySelector(".cm-fub-diagram-live")).toBeNull();
+    expect(view.state.selection.main.head).toBeGreaterThan(typed.indexOf("```\n\nDopo"));
   });
 });
 

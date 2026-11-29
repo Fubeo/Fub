@@ -24,10 +24,11 @@ export const SLASH_RESULTS = 12;
 /// Quante tessere dei più usati, in cima a menu appena aperto.
 export const SLASH_TOP = 6;
 /// Le tessere di un vault nuovo, prima di ogni uso: Attività, Titolo,
-/// Riquadro, Tabella, Base, poi gli altri blocchi che si usano spesso.
-/// Scheda viene subito dopo Base: la aggiunge il task che porta la sua voce.
+/// Riquadro, Tabella, Base, Scheda come il prototipo (`SQ`), poi gli altri
+/// blocchi che si usano spesso. La Scheda è l'incorporamento di un file del
+/// vault (`![[`), la «File del vault» del prototipo.
 export const SLASH_TOP_DEFAULTS: readonly string[] = [
-  "markdown.list.task", "markdown.heading.2", "markdown.callout", "markdown.table", "markdown.base",
+  "markdown.list.task", "markdown.heading.2", "markdown.callout", "markdown.table", "markdown.base", "markdown.embed",
   "markdown.list.bullet", "markdown.codeblock", "markdown.quote", "markdown.image", "markdown.rule",
 ];
 
@@ -82,6 +83,7 @@ const MARKDOWN_HINTS: Readonly<Record<string, string>> = {
   "markdown.rule": "---",
   "markdown.codeblock": "```",
   "markdown.mathblock": "$$",
+  "markdown.math": "$",
   "markdown.diagram": "```mermaid",
   "markdown.wikilink": "[[",
   "markdown.embed": "![[",
@@ -120,7 +122,10 @@ const ALIASES: Readonly<Record<string, string>> = {
   "markdown.table": "tabella table griglia grid",
   "markdown.rule": "separatore linea divider rule hr",
   "markdown.codeblock": "codice code blocco block",
-  "markdown.mathblock": "formula math latex equazione equation",
+  // «blocco di»: il «/» la chiama «Formula», ma il suo titolo nella barra,
+  // «Blocco di formula», la trova lo stesso.
+  "markdown.mathblock": "formula math latex equazione equation blocco di block",
+  "markdown.math": "formula riga inline math latex equazione equation dollaro dollar",
   "markdown.diagram": "diagramma diagram mermaid grafico schema",
   "markdown.image": "immagine image img foto picture",
   "markdown.link": "link collegamento url",
@@ -174,7 +179,6 @@ export function markdownHint(id: string): string | null {
 /// Le voci che aprono un passo.
 const PICKERS: Readonly<Record<string, SlashPicker>> = {
   "markdown.table": "table",
-  "markdown.date": "date",
   "markdown.callout": "callout",
   "markdown.wikilink": "note",
   "markdown.embed": "embed",
@@ -193,7 +197,7 @@ function sectionOf(id: string): SlashSection {
   if (id === "markdown.paragraph" || id.startsWith("markdown.heading.") || id === "markdown.quote") return "text";
   if (id.startsWith("markdown.list.")) return "lists";
   if (["markdown.callout", "markdown.details", "markdown.columns", "markdown.table", BASE_ENTRY, "markdown.rule"].includes(id)) return "blocks";
-  if (["markdown.codeblock", "markdown.mathblock", "markdown.diagram"].includes(id)) return "code";
+  if (["markdown.codeblock", "markdown.mathblock", "markdown.math", "markdown.diagram"].includes(id)) return "code";
   if (["markdown.mention", "markdown.date", REMINDER_ENTRY].includes(id)) return "people";
   if (id === "markdown.underline" || id === COLOR_ENTRY || isColorAction(id)) return "style";
   if (["markdown.toc", "markdown.property.add", "markdown.comment", "markdown.footnote"].includes(id)) return "page";
@@ -257,7 +261,45 @@ function entry(base: Omit<SlashMenuEntry, "params" | "quick" | "span" | "why" | 
   return { picker: PICKERS[base.id] ?? null, params: {}, quick: false, span: null, why: null, ...base };
 }
 
-/// Tutte le voci che la superficie sa fare, nell'ordine del registro, coi
+/// L'ordine di alcune voci fra loro, qualunque sia quello del registro: il
+/// gruppo «Testo» comincia come il prototipo (`SL`: Testo, Titolo 1, 2, 3,
+/// Citazione) e le voci in più dell'app (Titolo 4-6) vanno in fondo; fra i
+/// collegamenti viene prima il link a una nota, poi il link Markdown. Ogni
+/// riga è una catena: le sue voci si scambiano soltanto i posti che già
+/// occupano, le altre non si muovono.
+const PINNED_ORDER: readonly (readonly string[])[] = [
+  [
+    "markdown.paragraph", "markdown.heading.1", "markdown.heading.2", "markdown.heading.3", "markdown.quote",
+    "markdown.heading.4", "markdown.heading.5", "markdown.heading.6",
+  ],
+  ["markdown.wikilink", "markdown.link"],
+  // «Codice e formule» come nel prototipo: il codice, la formula a blocco,
+  // la formula in riga. Così «/formula» dà prima il blocco (riga 22 dei
+  // gesti) e «/formula in riga» la formula in riga.
+  ["markdown.codeblock", "markdown.mathblock", "markdown.math"],
+];
+
+/// I nomi che il «/» dà a una voce invece del titolo del registro, come nel
+/// prototipo: il blocco di formula vi si chiama «Formula», accanto a
+/// «Formula in riga».
+const SLASH_LABELS: Readonly<Record<string, Parameters<typeof t>[0]>> = {
+  "markdown.mathblock": "slash.mathblock",
+};
+
+/// Rimette in ordine le voci di ogni catena di `PINNED_ORDER` nei posti che
+/// occupano.
+function pinOrder(listed: SlashMenuEntry[]): void {
+  for (const chain of PINNED_ORDER) {
+    const slots = listed.flatMap((each, index) => (chain.includes(each.id) ? [index] : []));
+    const ordered = slots.map((index) => listed[index]!).sort((a, b) => chain.indexOf(a.id) - chain.indexOf(b.id));
+    slots.forEach((slot, at) => {
+      listed[slot] = ordered[at]!;
+    });
+  }
+}
+
+/// Tutte le voci che la superficie sa fare, nell'ordine del registro (salvo
+/// le catene di `PINNED_ORDER`), coi
 /// colori fuori dall'elenco e «Colore ›» al posto loro.
 export function slashCatalog(specs: readonly CommandSpec[], has: (id: string) => boolean, use: SlashUse = NO_USE): { listed: SlashMenuEntry[]; colors: SlashMenuEntry[] } {
   const listed: SlashMenuEntry[] = [];
@@ -280,7 +322,7 @@ export function slashCatalog(specs: readonly CommandSpec[], has: (id: string) =>
     const binding = action ? use.chord(spec.id) : spec.keybinding;
     listed.push(entry({
       id: spec.id,
-      label: spec.title,
+      label: SLASH_LABELS[spec.id] ? t(SLASH_LABELS[spec.id]!) : spec.title,
       description: spec.description,
       icon: SLASH_ICONS[spec.id] ?? ACTION_LOOKS[spec.id]?.icon ?? "",
       hint: MARKDOWN_HINTS[spec.id] ?? (binding ? displayBinding(binding) : null),
@@ -352,6 +394,7 @@ export function slashCatalog(specs: readonly CommandSpec[], has: (id: string) =>
     const date = listed.findIndex((each) => each.id === "markdown.date");
     listed.splice(date < 0 ? listed.length : date + 1, 0, reminder);
   }
+  pinOrder(listed);
   if (colors.length > 0) {
     listed.push(entry({ id: COLOR_ENTRY, label: t("slash.color"), description: t("slash.color.desc"), icon: "fmt-color", hint: null, section: "style", action: true }));
   }

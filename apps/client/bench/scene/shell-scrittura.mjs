@@ -3,6 +3,7 @@
 import {
   LINE_WORDS,
   chooseMode,
+  drawWholeLive,
   expectVeilOnCard,
   expectWordPainted,
   openLive,
@@ -260,6 +261,7 @@ export const S_SCRITTURA = [
     ["live-28-promemoria", "promemoria", "La Live coi promemoria: le pastiglie blu con l'ora, il giorno se non è oggi, grigia col compito fatto"],
     ["live-29-promemoria-stretta", "promemoria", "I promemoria nella finestra minima, 800 px", [], { width: 800, height: 800 }],
     ["live-26-colonne-stretta", "colonne", "La Live con le colonne nella finestra minima, 800 px", [], { width: 800, height: 800 }],
+    ["live-31-pezzi", "pezzi-live", "La Live con una persona, una scadenza lontana, un ripiegabile aperto e la scheda di una nota"],
   ].map(([id, live, title, keys = [], viewport]) => ({
     id,
     title,
@@ -354,7 +356,7 @@ export const S_SCRITTURA = [
     ["formula-18-latex-piu-correzioni", "formula-toccata&mathsource=1&mathhelp=spente", "Un nome con più simboli vicini: la frase li elenca, senza pulsante", "source-guesses"],
     // Il tasto destro e Invio a blocco (T65): il menu della formula, con le
     // copie e il posto; Invio nel blocco va a capo e allinea gli uguali.
-    ["formula-19-menu", "formula-toccata", "Il tasto destro su una formula: Modifica, «Copia come» in riga e «Da riga a blocco»", "menu"],
+    ["formula-19-menu", "formula-toccata", "Il tasto destro su una formula: Modifica la formula, Copia il LaTeX, Porta su una riga sua e «Copia come» in riga", "menu"],
     ["formula-20-allinea", "formula-toccata", "Invio in un blocco $$: un aligned con gli uguali allineati e la riga nuova", "align"],
     // Scegliere un pezzo e le matrici (T66): Maiusc ← sceglie pezzi interi,
     // colorati; in una matrice Tab va alla cella dopo, Invio alla riga dopo.
@@ -440,6 +442,7 @@ export const S_SCRITTURA = [
     ["schede-vive-04-stretta", "Le schede vive nella finestra minima, 800 px", "top", null, NOTE_NARROW],
     ["schede-vive-05-parte-persa", "Il foglio di cui l'intervallo non c'è più: «Intervallo non trovato: Budget!A1:E7» e «Scegli di nuovo» (T43)", "lost", null],
     ["schede-vive-06-scelta", "Il foglio scelto coi Blocchi (un clic sulla testata): il filo della selezione lo circonda (T56)", "top", null, null, null, "sheet"],
+    ["schede-vive-07-ruoli", "Il foglio attivo coi conti come tabella del file: l'intestazione, i numeri, il totale col suo filo, il segno delle formule e l'errore in rosso", "top", "sheet", null, "&formatbar=1&grid=conti-tabella"],
   ].map(([id, title, scroll, activate, viewport, extra, choose]) => ({
     id,
     title,
@@ -447,6 +450,7 @@ export const S_SCRITTURA = [
     ...(viewport ? { viewport } : {}),
     prepare: async (page) => {
       await openLive(page, [], scroll === "bottom" ? "bottom" : "top");
+      await drawWholeLive(page);
       await page.waitForFunction(() => {
         const cards = [...document.querySelectorAll(".pane.focus .pane-editor .live-card")];
         return cards.length > 0 && cards.every((card) => card.dataset.cardState !== "loading");
@@ -591,7 +595,20 @@ export const S_SCRITTURA = [
       // Il grafico ha il suo disegno e la scheda persa il suo avviso. Se uno
       // dei due non arriva, l'errore dice quale e com'erano le schede (#505).
       await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-sheet-chart img', "il disegno del grafico «Vendite»");
+      // La scheda persa sta sotto il grafico, che coi margini del prototipo è
+      // alto quanto mezza finestra: CodeMirror non la disegna finché resta
+      // fuori dalla prima schermata. Si scende fin sotto il grafico, la si
+      // aspetta, e si torna in cima.
+      await page.evaluate(() => {
+        const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+        const chart = document.querySelector('.pane.focus .pane-editor .live-card[data-card-kind="sheet"]');
+        if (scroller && chart) scroller.scrollTop += chart.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+      });
       await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-lost', "l'avviso della scheda persa");
+      await page.evaluate(() => {
+        const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+        if (scroller) scroller.scrollTop = 0;
+      });
       if (scroll === "table") {
         // La torta si disegna quando entra in vista.
         await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .tb-frame")?.scrollIntoView({ block: "start" }));
@@ -628,6 +645,7 @@ export const S_SCRITTURA = [
     ...(viewport ? { viewport } : {}),
     prepare: async (page) => {
       await openLive(page, [], "top");
+      await drawWholeLive(page);
       const cards = '.pane.focus .pane-editor .live-card[data-card-kind="document"]';
       await page.waitForFunction((selector) => {
         const all = [...document.querySelectorAll(selector)];

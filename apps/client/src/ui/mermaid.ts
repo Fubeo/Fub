@@ -39,7 +39,7 @@ import type {
   DiagramOwnColors,
   TokenReader,
 } from "./mermaid-styles";
-import { notify } from "./notify";
+import { notify, withCode } from "./notify";
 import { cssomStyleDescendants, withPageNonce } from "./stylesheets";
 import { attributeValue, external, isAllowedLink } from "./sanitize";
 import { composingKey } from "../kit/ime";
@@ -137,7 +137,7 @@ function loadStyles(): Promise<MermaidStyles> {
 const THEME_TOKENS = [
   "--doc-bg", "--doc-fg", "--muted", "--accent", "--warning",
   "--syn-function", "--syn-keyword", "--syn-string", "--syn-literal",
-  "--syn-operator", "--syn-name", "--syn-type",
+  "--syn-operator", "--syn-name", "--syn-type", "--doc-fill-soft", "--border", "--accent-wash", "--accent-soft",
 ] as const;
 
 /// I token già risolti, finché il tema dichiara gli stessi valori.
@@ -1022,10 +1022,10 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
         : null,
       background: rendered.background,
       vector: true,
+      diagram: true,
     });
     const overlay = box.element;
-    overlay.classList.add("lightbox-diagram");
-    overlay.style.setProperty("--diagram-paper", rendered.background);
+    if (rendered.board) overlay.style.setProperty("--diagram-veil", `color-mix(in srgb, ${rendered.background} 96%, transparent)`);
     const hint = document.createElement("p");
     hint.className = "lightbox-diagram-hint";
     hint.setAttribute("aria-hidden", "true");
@@ -1042,7 +1042,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
     }, { capture: true });
   };
   life.listen(image, "click", (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.defaultPrevented) return; // preso da chi ospita (i Blocchi)
     event.preventDefault();
     enlarge();
   });
@@ -1098,7 +1098,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
     // Un altro stile sullo stesso diagramma: i colori sfumano dai vecchi ai
     // nuovi (220 ms), invece di scattare. Col moto ridotto, niente.
     if (shown !== null && shown !== rendered && !image.hidden && image.isConnected) {
-      prepareExit(image).play({ to: { opacity: 0 }, duration: DURATION.short, easing: "ease-out" });
+      prepareExit(image).play({ to: { opacity: 0 }, duration: DURATION.short, easing: "ease" });
     }
     // Ogni vista ha il suo URL, anche quando la resa viene dalla cache: così
     // lo revoca da sola, senza contare chi altro lo mostra.
@@ -1341,7 +1341,7 @@ export function createMermaidView(source: string, options: MermaidViewOptions = 
         options.editSource(edit);
         if (!toldWritten) {
           toldWritten = true;
-          notify(t("mermaid.style.written", { name: style }), "info");
+          notify(withCode((m) => t("mermaid.style.written", m), { line: `%% stile: ${style}` }), "info");
         }
       } else {
         refresh();

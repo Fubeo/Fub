@@ -123,6 +123,16 @@ describe("la superficie", () => {
     expect(popover.closed).toBe(false);
   });
 
+  it("col moto a tempo `corner` cresce dall'angolo in alto a sinistra, ovunque stia", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    const motion = { from: { opacity: 0, y: -4, scale: 0.98 }, duration: 140, easing: "ease", origin: "corner" } as const;
+    const popover = openPopover({ anchor, content: content("uno"), motion, lifetime: life });
+    expect(popover.element.style.transformOrigin).toBe("0px 0px");
+    popover.reposition();
+    expect(popover.element.style.transformOrigin).toBe("0px 0px");
+  });
+
   it("senza nome è un gruppo: un dialogo senza nome non si annuncia", () => {
     const popover = openPopover({ anchor, content: content("uno"), lifetime: life });
     expect(popover.element.getAttribute("role")).toBe("group");
@@ -637,7 +647,7 @@ describe("lo smontaggio", () => {
 });
 
 describe("il movimento", () => {
-  it("entra con la molla morbida da scala e opacità, e non lascia niente", () => {
+  it("entra come `popin` del prototipo, da scala e opacità, e non lascia niente", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     const popover = openPopover({ anchor, content: content("uno"), lifetime: life });
@@ -645,9 +655,9 @@ describe("il movimento", () => {
     const play = driver.plays[0];
     expect(play.el).toBe(popover.element);
     expect(play.keyframes[0].opacity).toBe(0);
-    expect(String(play.keyframes[0].transform)).toContain("scale(0.96");
+    expect(String(play.keyframes[0].transform)).toContain("scale(0.98");
     // Sotto l'ancora: parte spostata verso di lei.
-    expect(String(play.keyframes[0].transform)).toContain("translate(0px, -6px)");
+    expect(String(play.keyframes[0].transform)).toContain("translate(0px, -4px)");
     expect(activeMotions()).toBe(1);
     driver.advance(2000);
     expect(activeMotions()).toBe(0);
@@ -665,15 +675,30 @@ describe("il movimento", () => {
     expect(activeMotions()).toBe(0);
   });
 
-  it("nel livello ridotto resta la sola opacità", () => {
+  it("nel livello ridotto c'è e basta, come nel prototipo", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("reduced");
-    openPopover({ anchor, content: content("uno"), lifetime: life });
-    expect(driver.plays.length).toBe(1);
-    expect(driver.plays[0].keyframes.every((frame) => frame.transform === undefined)).toBe(true);
-    expect(driver.plays[0].keyframes[0].opacity).toBe(0);
-    driver.advance(1000);
+    const popover = openPopover({ anchor, content: content("uno"), lifetime: life });
+    expect(driver.plays.length).toBe(0);
     expect(activeMotions()).toBe(0);
+    expect(popover.element.style.opacity).toBe("");
+  });
+
+  it("un moto a tempo sostituisce la molla, esce di colpo e col moto ridotto non si muove", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const motion = { from: { opacity: 0, y: -4, scale: 0.98 }, duration: 140, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", instantExit: true };
+    const popover = openPopover({ anchor, content: content("uno"), motion, lifetime: life });
+    expect(driver.plays.length).toBe(1);
+    expect(driver.plays[0].timing.duration).toBe(140);
+    expect(String(driver.plays[0].keyframes[0].transform)).toContain("scale(0.98");
+    driver.advance(200);
+    popover.close();
+    expect(driver.plays.length).toBe(1);
+    expect(document.querySelector(".kit-popover")).toBeNull();
+    setMotionPreference("reduced");
+    openPopover({ anchor, content: content("due"), motion, lifetime: life });
+    expect(driver.plays.length).toBe(1);
   });
 });

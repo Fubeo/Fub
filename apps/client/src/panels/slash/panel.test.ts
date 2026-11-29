@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SlashChoice, SlashPanelEvents, SlashPlace, SlashTransform } from "../../editors/core/editor-menu";
 import { slashCatalog, slashMenuEntries } from "./entries";
 import { ALL, SPECS } from "./fixture.test-data";
-import { createSlashPanel, type SlashPanelDeps } from "./panel";
+import { createSlashPanel, tileLabel, type SlashPanelDeps } from "./panel";
 
 const EMPTY: SlashPlace = { line: "empty", above: null, inList: false };
 const today = new Date(2026, 9, 29);
@@ -63,7 +63,7 @@ describe("il pannello del «/» in inglese", () => {
     vi.stubGlobal("navigator", { ...navigator, language: "en-US", platform: "Linux" });
     const { made, key } = panel();
     made.update("", EMPTY);
-    expect([...made.dom.querySelectorAll(".slash-tile")].map((tile) => tile.textContent)).toEqual(["Tasks", "Heading", "Callout", "Table", "Bullets", "Code"]);
+    expect([...made.dom.querySelectorAll(".slash-tile")].map((tile) => tile.textContent)).toEqual(["Task", "Heading", "Callout", "Table", "Card", "Bulleted"]);
     expect(made.dom.querySelector(".slash-group-label")?.textContent).toBe("Text");
     key("ArrowRight");
     expect(made.dom.querySelector(".slash-syntax")?.textContent).toBe("Typing ## · also /h2");
@@ -82,7 +82,7 @@ describe("il pannello del «/»", () => {
     expect(choices.getAttribute("role")).toBe("listbox");
     expect(choices.id).toBe(made.listId);
     const tiles = [...made.dom.querySelectorAll<HTMLElement>(".slash-top .slash-tile")];
-    expect(tiles.map((tile) => tile.textContent)).toEqual(["Attività", "Titolo", "Riquadro", "Tabella", "Punti", "Codice"]);
+    expect(tiles.map((tile) => tile.textContent)).toEqual(["Attività", "Titolo", "Riquadro", "Tabella", "Scheda", "Puntato"]);
     expect(tiles[0]!.getAttribute("aria-label")).toBe("Elenco di attività");
     expect(tiles.every((tile) => tile.getAttribute("role") === "option" && tile.tabIndex === -1)).toBe(true);
     expect([...made.dom.querySelectorAll(".slash-group-label")].map((label) => label.textContent)).toContain("Testo");
@@ -123,7 +123,7 @@ describe("il pannello del «/»", () => {
     expect(selected()).toBe("Titolo");
     expect(key("ArrowLeft")).toBe(true);
     expect(key("ArrowLeft")).toBe(true);
-    expect(selected()).toBe("Codice");
+    expect(selected()).toBe("Puntato");
   });
 
   it("↓ dalle tessere scende nelle righe, ↑ dalla prima riga risale; fra le righe le frecce di lato muovono il cursore", () => {
@@ -131,7 +131,7 @@ describe("il pannello del «/»", () => {
     made.update("", EMPTY);
     key("ArrowDown");
     expect(lit()?.classList.contains("slash-row")).toBe(true);
-    expect(lit()?.textContent).toContain("Testo normale");
+    expect(lit()?.textContent).toContain("Testo");
     expect(key("ArrowRight")).toBe(false);
     key("ArrowUp");
     expect(lit()?.classList.contains("slash-tile")).toBe(true);
@@ -267,38 +267,38 @@ describe("il pannello del «/»", () => {
     expect(made.dom.querySelector(".slash-syntax")?.textContent).toBe("Dopo: - Uno ⏎ - Due");
   });
 
-  it("il passo non scorre da sé: le frecce lo fanno scorrere e il giorno scelto resta in vista", () => {
+  it("il passo non scorre da sé: le frecce lo fanno scorrere e la cella scelta resta in vista", () => {
     const { made, key } = panel();
-    made.update("data", EMPTY);
+    made.update("tabella", EMPTY);
     key("Enter");
-    const step = made.dom.querySelector<HTMLElement>(".slash-step.is-date")!;
+    const step = made.dom.querySelector<HTMLElement>(".slash-step.is-table")!;
     expect(step).not.toBeNull();
-    // Un passo accorciato: si vede da 0 a 150; le settimane del calendario
-    // partono da 80, una ogni 34 px, e scorrono col passo.
+    // Un passo accorciato: si vede da 0 a 150; le righe della griglia partono
+    // da 80, una ogni 34 px, otto celle per riga, e scorrono col passo.
     const rect = (top: number, height: number) => new DOMRect(0, top, 300, height);
-    const days = () => [...step.querySelectorAll<HTMLElement>("[role=option]")];
+    const cells = () => [...step.querySelectorAll<HTMLElement>("[role=option]")];
     const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       if (this === step) return rect(0, 150);
-      const index = days().indexOf(this);
-      return index < 0 ? rect(0, 0) : rect(80 + Math.floor(index / 7) * 34 - step.scrollTop, 30);
+      const index = cells().indexOf(this);
+      return index < 0 ? rect(0, 0) : rect(80 + Math.floor(index / 8) * 34 - step.scrollTop, 30);
     });
     try {
+      const row = () => Math.floor(cells().findIndex((cell) => cell.classList.contains("is-selected")) / 8);
       const inView = () => {
-        const day = step.querySelector<HTMLElement>(".is-selected")!.getBoundingClientRect();
-        return day.top >= 0 && day.bottom <= 150;
+        const cell = step.querySelector<HTMLElement>(".is-selected")!.getBoundingClientRect();
+        return cell.top >= 0 && cell.bottom <= 150;
       };
-      // Domani, venerdì 30 ottobre, è nell'ultima settimana del mese.
-      key("ArrowLeft");
-      key("ArrowRight");
-      expect(step.querySelector(".is-selected")?.textContent).toBe("30");
-      expect(inView()).toBe(true);
-      key("ArrowRight");
-      expect(step.querySelector(".is-selected")?.textContent).toBe("31");
+      // Di serie 3 × 3: la terza riga; la quarta esce di sotto.
+      key("ArrowDown");
+      expect(row()).toBe(3);
       expect(inView()).toBe(true);
       expect(step.scrollTop).toBeGreaterThan(0);
-      // Tornando alla prima settimana il passo risale.
+      key("ArrowDown");
+      expect(row()).toBe(4);
+      expect(inView()).toBe(true);
+      // Tornando alla prima riga il passo risale.
       for (let i = 0; i < 4; i++) key("ArrowUp");
-      expect(step.querySelector(".is-selected")?.textContent).toBe("3");
+      expect(row()).toBe(0);
       expect(inView()).toBe(true);
     } finally {
       box.mockRestore();
@@ -310,5 +310,24 @@ describe("il pannello del «/»", () => {
     made.update("", EMPTY);
     made.close();
     expect(key("ArrowDown")).toBe(false);
+  });
+});
+
+// UX-015: la tessera e la riga dello stesso blocco non hanno due nomi. Il nome
+// breve sotto il quadrato è una parola del nome intero («Puntato» di «Elenco
+// puntato», «Attività» di «Elenco di attività»), come il sottomenu «Tipo di
+// elenco» del prototipo. «Piega» resta: «Ripiegabile» non sta sotto i 40 px;
+// «Scheda» resta: è la tessera «File del vault» del prototipo (`SQ`), la
+// parola delle schede vive.
+describe("i nomi brevi delle tessere", () => {
+  it("ogni nome breve è una parola del nome intero del comando", () => {
+    const words = (text: string) => new Set(text.toLocaleLowerCase("it").split(/[\s']+/u));
+    const { listed } = slashCatalog(SPECS, ALL, use);
+    const checked = listed.filter((entry) => entry.id !== "markdown.details" && entry.id !== "markdown.embed" && entry.id.startsWith("markdown.") && !entry.id.startsWith("markdown.color") && !entry.id.startsWith("markdown.background"));
+    expect(checked.length).toBeGreaterThan(15);
+    for (const entry of checked) {
+      const short = tileLabel(entry).toLocaleLowerCase("it").replace(/ \d$/u, "");
+      expect([entry.id, short === entry.label.toLocaleLowerCase("it") || words(entry.label).has(short)]).toEqual([entry.id, true]);
+    }
   });
 });

@@ -85,7 +85,7 @@ function surfaceWith(actions: SurfaceEditorActions | undefined): EditorSurface {
 
 const SPECS = [
   spec("text.undo", "Annulla"),
-  spec("markdown.paragraph", "Testo normale"),
+  spec("markdown.paragraph", "Testo"),
   spec("markdown.heading.1", "Titolo 1"),
   spec("markdown.heading.2", "Titolo 2"),
   spec("markdown.bold", "Grassetto"),
@@ -318,7 +318,7 @@ describe("la barra di un riquadro", () => {
     expect(style.getAttribute("aria-haspopup")).toBe("menu");
     style.click();
     const items = [...document.querySelectorAll<HTMLButtonElement>("#context-menu [role=menuitem]")];
-    expect(items.map((item) => item.textContent)).toEqual(["Testo normale", "Titolo 1", "Titolo 2"]);
+    expect(items.map((item) => item.textContent)).toEqual(["Testo", "Titolo 1", "Titolo 2"]);
     expect(style.getAttribute("aria-expanded")).toBe("true");
     items[1]!.click();
     expect(fake.runs).toEqual(["markdown.heading.1"]);
@@ -922,5 +922,82 @@ describe("il gruppo del blocco", () => {
     bars = bars.filter((candidate) => candidate !== bar);
     vi.advanceTimersByTime(BLOCK_GROUP_PAUSE_MS * 2);
     expect(asked).toBe(before);
+  });
+});
+
+describe("la barra nel foglio stretto della cornice", () => {
+  const specs = [...FOLLOW_SPECS, spec("markdown.list.indent", "Aumenta rientro"), spec("text.redo", "Ripeti")];
+  const known = specs.map((each) => each.id);
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+
+  function mountSheet(width: { value: number }, blocks = true) {
+    const fake = fakeActions(known);
+    const bar = createFormatBar({
+      surface: () => surfaceWith(fake.actions),
+      writing: () => true,
+      focusPane: () => {},
+      runCommand: () => {},
+      blocks,
+      form: () => "compatta",
+      sheetWidth: () => width.value,
+    });
+    document.body.append(bar.element);
+    bars.push(bar);
+    return bar;
+  }
+  const group = (bar: FormatBar, id: string) => bar.element.querySelector<HTMLElement>(`[data-group="${id}"]`)!;
+  const labels = (bar: FormatBar) =>
+    [...bar.element.querySelectorAll<HTMLButtonElement>("button")]
+      .filter((each) => !each.closest("[hidden]"))
+      .map((each) => each.getAttribute("aria-label") ?? each.textContent ?? "");
+
+  it("da 400 px toglie annulla e ripeti, da 340 anche gli elenchi; largo li rimette", async () => {
+    const width = { value: 700 };
+    const bar = mountSheet(width);
+    bar.update(specs);
+    await frame();
+    expect(group(bar, "history").hidden).toBe(false);
+    expect(group(bar, "lists").hidden).toBe(false);
+    width.value = 400;
+    bar.update(specs);
+    await frame();
+    expect(group(bar, "history").hidden).toBe(true);
+    expect(group(bar, "lists").hidden).toBe(false);
+    width.value = 340;
+    bar.update(specs);
+    await frame();
+    expect(group(bar, "history").hidden).toBe(true);
+    expect(group(bar, "lists").hidden).toBe(true);
+    // Un gruppo tolto non si raggiunge con le frecce: sta dentro `[hidden]`.
+    expect(labels(bar).some((each) => each.includes("Annulla") || each.includes("Aumenta rientro"))).toBe(false);
+    width.value = 900;
+    bar.update(specs);
+    await frame();
+    expect(group(bar, "history").hidden).toBe(false);
+    expect(group(bar, "lists").hidden).toBe(false);
+  });
+
+  it("i gruppi tolti non scendono in «…»", async () => {
+    const width = { value: 320 };
+    const bar = mountSheet(width);
+    // Una riga che non basta mai: tutti i gruppi dopo il primo scendono.
+    Object.defineProperty(bar.element, "clientWidth", { configurable: true, get: () => 100 });
+    Object.defineProperty(bar.element, "scrollWidth", { configurable: true, get: () => 101 });
+    bar.update(specs);
+    await frame();
+    const more = bar.element.querySelector<HTMLButtonElement>(".format-bar-overflow")!;
+    expect(more.hidden).toBe(false);
+    more.click();
+    const shown = menuItemsShown().map((each) => each.textContent ?? "");
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.some((each) => each.includes("Annulla") || each.includes("Ripeti") || each.includes("Aumenta rientro"))).toBe(false);
+    closeContextMenu();
+  });
+
+  it("la barra che non segue il blocco resta intera", async () => {
+    const bar = mountSheet({ value: 320 }, false);
+    bar.update(specs);
+    await frame();
+    expect(group(bar, "history").hidden).toBe(false);
   });
 });

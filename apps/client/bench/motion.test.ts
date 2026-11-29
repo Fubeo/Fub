@@ -31,6 +31,7 @@ import {
   midpoint,
   perFrame,
   residue,
+  prototypePaint,
 } from "./motion-rules.mjs";
 
 /// Le scene da cui una coreografia può partire: quelle con le foto e quelle
@@ -41,7 +42,7 @@ const scenes = [...SCENE, ...GESTURE_SCENE];
 /// radice del client e il testo.
 const sources = new Map(
   Object.entries(
-    import.meta.glob(["../src/shells/scrittoio/**/*.ts", "../src/panels/**/*.ts", "../src/kit/**/*.ts", "../src/editors/rich/**/*.ts", "../src/editors/text/profiles/markdown/blocks/**/*.ts", "../src/editors/grid/**/*.ts", "../src/ui/motion.ts", "../src/ui/menu.ts"], {
+    import.meta.glob(["../src/shells/scrittoio/**/*.ts", "../src/panels/**/*.ts", "../src/kit/**/*.ts", "../src/editors/rich/**/*.ts", "../src/editors/text/profiles/markdown/blocks/**/*.ts", "../src/editors/grid/**/*.ts", "../src/ui/motion.ts", "../src/ui/menu.ts", "../src/ui/menu-enter.ts"], {
       eager: true,
       query: "?raw",
       import: "default",
@@ -115,7 +116,7 @@ describe("la copertura", () => {
     const missing = moving.filter((path) => !covered.has(path));
     expect(
       missing,
-      "un movimento che il banco non guarda: aggiungi una coreografia a `motion-rules.mjs`, o una riga a `UNCOVERED` con la ragione",
+      "un movimento che il banco non guarda: aggiungi una coreografia a `motion-choreographies.mjs`, o una riga a `UNCOVERED` con la ragione",
     ).toEqual([]);
   });
 
@@ -179,6 +180,39 @@ describe("la regola 3: solo le proprietà ammesse", () => {
       { target: slot, property: "translate", frames: 30 },
       { target: slot, property: "opacity", frames: 12 },
     ])).toEqual([{ target: slot, property: "height", frames: 2 }]);
+  });
+});
+
+describe("la regola 3: la pittura che viene dal prototipo", () => {
+  const grip = "div.cm-fub-block-handles:nth-child(3) > button.cm-fub-block-grip:nth-child(2)";
+  it("lascia passare il colore della maniglia, solo come transizione CSS", () => {
+    expect(prototypePaint("transizione CSS", grip, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", grip, "color")).toBe(true);
+  });
+  it("lascia passare la tessera rapida accesa del «/», e non il resto della voce", () => {
+    const tile = "#slash-option-47 > span.kit-tile-icon:nth-child(1)";
+    expect(prototypePaint("transizione CSS", tile, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "box-shadow")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "color")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "width")).toBe(false);
+    expect(prototypePaint("transizione CSS", "#slash-option-47 > span.kit-tile-label", "color")).toBe(false);
+  });
+  it("non lascia passare altro: geometria, scritture in linea, altri bersagli", () => {
+    expect(prototypePaint("transizione CSS", grip, "width")).toBe(false);
+    expect(prototypePaint("scrittura in linea a ogni fotogramma", grip, "color")).toBe(false);
+    expect(prototypePaint("transizione CSS", "div > button.cm-fub-block-menu", "color")).toBe(false);
+    expect(prototypePaint("transizione CSS", `${grip} > svg`, "color")).toBe(false);
+  });
+  it("lascia passare il simbolo della tavolozza e i colori del foglio d'esportazione, non la loro geometria", () => {
+    const tile = "div.cm-fub-mx-quick:nth-child(1) > button.cm-fub-mx-tile:nth-child(3)";
+    const slot = "div.export-doc:nth-child(1) > div.export-slot.is-out:nth-child(2)";
+    const text = "div.export-slot:nth-child(2) > div.export-page:nth-child(1) > div.export-page-body:nth-child(2) > p:nth-child(4)";
+    expect(prototypePaint("transizione CSS", tile, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", tile, "transform")).toBe(false);
+    expect(prototypePaint("transizione CSS", slot, "background-color")).toBe(true);
+    expect(prototypePaint("transizione CSS", text, "color")).toBe(true);
+    expect(prototypePaint("transizione CSS", text, "width")).toBe(false);
+    expect(prototypePaint("transizione CSS", "div.export-page:nth-child(1)", "color")).toBe(false);
   });
 });
 

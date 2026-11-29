@@ -37,6 +37,11 @@ export function languageName(info: string): string {
   return LANGUAGE_NAMES[word.toLowerCase()] ?? word;
 }
 
+/// Un'info string di diagramma: la prima parola è `mermaid`.
+function diagramInfo(info: string): boolean {
+  return /^mermaid$/i.test(info.trim().split(/\s+/)[0] ?? "");
+}
+
 /// Un recinto di codice: la riga d'apertura, quella di chiusura se c'è, e il
 /// corpo fra le due.
 export interface CodeFence {
@@ -98,6 +103,10 @@ export function setLanguage(fence: CodeFence, language: string): TransactionSpec
 const toggleWrap = StateEffect.define<number>();
 
 /// Gli inizi dei blocchi che non vanno a capo, portati attraverso le modifiche.
+/// Anche il sorgente di un diagramma va a capo di serie, benché `.dg-src` del
+/// prototipo scorra di lato: CodeMirror farebbe scorrere ogni riga da sola,
+/// e ogni riga sarebbe una zona che scorre senza un fuoco suo (axe:
+/// `scrollable-region-focusable`).
 const unwrapped = StateField.define<readonly number[]>({
   create: () => [],
   update(value, tr) {
@@ -126,7 +135,14 @@ export function codeWrapChanged(update: ViewUpdate): boolean {
   return before.some((pos, index) => update.changes.mapPos(pos, 1) !== after[index]);
 }
 
-const noWrapLine = Decoration.line({ class: "cm-fub-code-nowrap" });
+/// Una riga che scorre di lato è, per Chromium, una fermata del Tab: il Tab
+/// si fermerebbe su ogni riga lunga invece di uscire dall'editor (axe:
+/// `scrollable-region-focusable`). Il testo della riga si raggiunge col
+/// cursore, che la fa scorrere; `tabindex="-1"` la toglie dal giro del Tab
+/// senza toglierla al clic, che resta all'editor.
+const SCROLLING_LINE_ATTRIBUTES = { tabindex: "-1" };
+
+const noWrapLine = Decoration.line({ class: "cm-fub-code-nowrap", attributes: SCROLLING_LINE_ATTRIBUTES });
 
 function wrapDecorations(view: EditorView): DecorationSet {
   const off = view.state.field(unwrapped, false) ?? [];
@@ -166,7 +182,7 @@ export class CodeHeaderWidget extends WidgetType {
     copy.textContent = liveStrings.t("live.code.copy");
     header.append(language, wrap, copy);
     // Il sorgente di un diagramma si chiude da qui (E26): «Fatto», come Esc.
-    if (/^mermaid$/i.test(this.info.trim().split(/\s+/)[0] ?? "")) {
+    if (diagramInfo(this.info)) {
       const done = document.createElement("button");
       done.type = "button";
       done.className = "cm-fub-code-done";
@@ -370,9 +386,12 @@ const plugin = ViewPlugin.fromClass(
 const theme = EditorView.baseTheme({
   // I colori sono della pelle (`document.css`).
   ".cm-fub-code-header": { display: "inline-flex", width: "100%", gap: "0.4em", alignItems: "center", userSelect: "none" },
+  // Le misure di `.codeb-h button` del prototipo (e di `.dg-ed-h button`):
+  // alte 24 px, il bersaglio minimo, coi 12 px della testata.
   ".cm-fub-code-header button": {
-    border: "0", background: "none", padding: "0.1em 0.45em", borderRadius: "4px", cursor: "pointer",
-    fontSize: "0.75rem", lineHeight: "1.6",
+    display: "inline-flex", alignItems: "center", boxSizing: "border-box", height: "24px",
+    border: "0", background: "none", padding: "0 8px", borderRadius: "6px", cursor: "pointer",
+    fontSize: "12px", lineHeight: "normal",
   },
   ".cm-fub-code-lang": { marginRight: "auto" },
   ".cm-fub-fence-close-line": { fontSize: "0", lineHeight: "0" },

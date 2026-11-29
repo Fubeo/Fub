@@ -60,6 +60,17 @@
   margin-top: -15px;
   margin-left: calc(-1 * var(--space-7));
   padding: 0;
+  /* La maniglia di riempimento esce dall'angolo della tabella (il prototipo,
+     `.tg-fill` con `right: -5px`, ingrandita di un quarto al passaggio): il
+     prototipo non taglia niente (`.tg .gr-box { overflow: visible }`), qui
+     la griglia scorre di lato e taglierebbe la metà fuori. Otto pixel d'aria
+     a destra e sotto, ripresi dal margine negativo, la lasciano intera senza
+     spostare la tabella; sopra quell'aria la maniglia (z-index 3) sta sopra
+     la barra «Aggiungi una colonna» e prende il trascinamento. */
+  padding-right: 8px;
+  padding-bottom: 8px;
+  margin-right: -8px;
+  margin-bottom: -8px;
 }
 .cm-editor .cm-content .tb-grid table {
   display: table;
@@ -145,19 +156,41 @@
   z-index: -1;
   border-radius: var(--radius-xs);
 }
+/* Il moto del prototipo: le lettere compaiono col fuoco in 0,12 s
+   (`.gr-let`, riga 714); il fondo e l'inchiostro del passaggio e della scelta
+   arrivano in 0,1 s (`.tg .gr-let span`, riga 871). I numeri restano opachi
+   per coprire le celle che scorrono: compaiono col colore in 0,12 s, e il
+   loro fondo con l'opacità. */
+.cm-editor .cm-content .tb-grid .tb-letter {
+  transition: opacity 0.12s, color 0.1s;
+}
+.cm-editor .cm-content .tb-grid .tb-rowhead {
+  transition: color 0.12s;
+}
+.cm-editor .cm-content .tb-grid .tb-rowhead:hover,
+.cm-editor .cm-content .tb-grid .tb-rowhead.is-selected {
+  transition-duration: 0.1s;
+}
+.cm-editor .cm-content .tb-grid .tb-letter::before,
+.cm-editor .cm-content .tb-grid .tb-rowhead::before {
+  transition: opacity 0.12s, background 0.1s;
+}
 .cm-editor .cm-content .tb-grid .tb-letter::before {
   inset: 0 0 2px;
 }
 .cm-editor .cm-content .tb-grid .tb-rowhead::before {
   inset: 0 var(--space-2) 0 0;
 }
+/* Il passaggio è quello del prototipo (`.tg .gr-let span:hover`): il velo
+   del passaggio della pagina (`--hover` → `--doc-block-hover`) e l'inchiostro
+   del testo (`--ink-2` → `--doc-fg`). */
 .cm-editor .cm-content .tb-grid .tb-letter:hover,
 .cm-editor .cm-content .tb-grid .tb-rowhead:hover {
-  color: var(--text);
+  color: var(--doc-fg);
 }
 .cm-editor .cm-content .tb-grid .tb-letter:hover::before,
 .cm-editor .cm-content .tb-grid .tb-rowhead:hover::before {
-  background: var(--bg-hover);
+  background: var(--doc-block-hover);
 }
 .cm-editor .cm-content .tb-grid .tb-letter.is-selected,
 .cm-editor .cm-content .tb-grid .tb-rowhead.is-selected {
@@ -201,7 +234,7 @@
   color: transparent;
 }
 .cm-editor .cm-content .tb-grid:not(:focus-within) .tb-rowhead::before {
-  visibility: hidden;
+  opacity: 0;
 }
 /* Mentre si trascinano le intestazioni scelte il puntatore dice che si
    sposta qualcosa, e una linea d'accento segna dove arriverà. */
@@ -230,16 +263,30 @@
 .cm-editor .cm-content .tb-grid .tb-drop[hidden] {
   display: none;
 }
-/* Il campo della cella aperta non è un controllo dei moduli: niente anello
-   né angoli suoi, il segno è l'anello della cella attiva. */
+/* Il campo della cella aperta (il prototipo, `.gr-edit`): steso sopra la
+   cella intera (la cella è `position: relative`), coi 12 px di margine ai
+   lati delle celle, sul fondo del foglio e nell'inchiostro pieno. Il
+   prototipo lo mette a fuoco, e il suo anello di fuoco
+   (`.win :focus-visible`, più preciso di `.gr-edit`) gli dà l'anello
+   d'accento di 2 px a 1 px fuori e gli angoli da 6. L'altezza è quella
+   della cella: un campo con `inset: 0` e l'altezza da sé resterebbe alto
+   quanto la sua riga. */
 .cm-editor .cm-content .tb-grid .tb-input,
 .cm-editor .cm-content .tb-grid .tb-input:focus-visible {
-  height: auto;
-  padding: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
   border: 0;
-  border-radius: 0;
-  outline: none;
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
   box-shadow: none;
+  background: var(--doc-bg);
+  color: var(--doc-fg);
+  font: inherit;
 }
 /* Il completamento dalla colonna: il resto proposto è scelto, col fondo
    lavato d'accento invece della selezione piena, finché la proposta è lì
@@ -294,11 +341,11 @@
    incolla, anche quando la tabella perde il fuoco. Il tratteggio è quello
    del prototipo (`.tg-cut`): quattro bordi di 1,5 px, 4 px pieni e 4 vuoti,
    che girano attorno alle celle come formiche in fila (`tg-ants`).
-   È l'unica eccezione al foglio fermo (`skin/motion.css` spegne ogni moto
-   dentro l'editor): il giro dice che il taglio aspetta ancora di essere
-   incollato, e finisce con lui — col taglio chiuso il riquadro è `hidden`.
-   Per questo la regola scrive `!important` con più peso di quella di
-   `motion.css`, e `theme/motion.test.ts` la nomina come sola eccezione.
+   È l'unico moto senza fine del foglio (`theme/motion.test.ts` la nomina
+   come sola eccezione ai giri infiniti): il giro dice che il taglio aspetta
+   ancora di essere incollato, e finisce con lui — col taglio chiuso il
+   riquadro è `hidden`. Scrive `!important` perché nessun tema la spenga per
+   sbaglio insieme alla scrittura ferma di `skin/motion.css`.
    Col moto ridotto, del sistema o di Fub, il tratteggio sta fermo. */
 .cm-editor .cm-content .tb-grid .tb-cut {
   border: 0;
@@ -390,14 +437,41 @@
   right: -19px;
   width: 15px;
 }
+/* Il bersaglio è di 24 px sul lato corto, la barra che si vede resta di 15
+   (UX-018): una zona invisibile la allarga di 4 px verso la tabella, fino al
+   suo bordo, e di 5 px verso l'esterno. Le due zone non si toccano: la riga
+   cresce solo in altezza, la colonna solo in larghezza. */
+.cm-editor .cm-content .tb-add::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.cm-editor .cm-content .tb-add[data-add="row"]::before {
+  top: -4px;
+  bottom: -5px;
+}
+.cm-editor .cm-content .tb-add[data-add="column"]::before {
+  left: -4px;
+  right: -5px;
+}
 .cm-editor .cm-content .tb-add svg {
   width: 14px;
   height: 14px;
 }
+/* Il passaggio del prototipo (`.tg-add:hover`): il velo della pagina e
+   l'inchiostro pieno (`--ink` → `--doc-fg`). */
 .cm-editor .cm-content .tb-add:hover,
 .cm-editor .cm-content .tb-add:active {
-  background: var(--bg-hover);
-  color: var(--text);
+  background: var(--doc-block-hover);
+  color: var(--doc-fg);
+}
+/* Il moto del prototipo (righe 875 e 896): la barra compare sfumando, il velo
+   del passaggio arriva in 0,12 s, e sotto la pressione si stringe appena. */
+.cm-editor .cm-content .tb-add {
+  transition: opacity 0.12s, background 0.12s, transform 0.12s;
+}
+.cm-editor .cm-content .tb-add:active {
+  transform: scale(0.94);
 }
 /* Al telefono la barra della colonna uscirebbe dal margine: resta la riga,
    e la colonna si aggiunge dal menu. */
@@ -420,9 +494,42 @@
   border-radius: 2px;
   background: var(--accent);
   box-shadow: 0 0 0 1.5px var(--doc-bg);
+  transition: transform 0.12s;
 }
+/* Al passaggio la maniglia cresce di un quarto (`.tg-sel .tg-fill:hover`).
+   Il posto lo scrive la cornice nella proprietà `translate`, così
+   `transform` resta libera per l'ingrandimento, come nel prototipo. */
+.cm-editor .cm-content .tb-grid .tb-fill:hover {
+  transform: scale(1.25);
+}
+/* Le celle che la maniglia riempirà (`.tg .gr td.fillp`, riga 865 del
+   prototipo): il velo d'accento (`--acc-soft` del prototipo, `--accent-veil`
+   qui) e il filo d'accento al 35 %. */
 .cm-editor .cm-content .tb-grid:focus-within .tb-cell.is-fill {
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-veil);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+/* La cella tolta che svanisce (`.tg-ghost`, riga 894 del prototipo): la
+   copia che `tabella/frame/motion.ts` posa sulla cornice, sopra le celle, in
+   inchiostro tenue e col testo a metà altezza. Il contenuto prende tutta la
+   larghezza, così l'allineamento della colonna resta. Fuori dalla `<table>`
+   la copia non ne eredita i caratteri: li riprende da lei
+   (`document-blocks.css`, la tabella del documento). */
+.cm-editor .cm-content .tb-frame > .tb-cell[inert] {
+  z-index: 1;
+  font-family: var(--font-ui);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--doc-gutter-fg, var(--muted));
+}
+.cm-editor .cm-content .tb-frame > .tb-cell[inert] > .tb-content {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 /* Le celle scelte di una tabella del documento (`editors/rich/cell-selection.ts`):
    il velo d'accento sopra il fondo della cella, che resta quello del file, e

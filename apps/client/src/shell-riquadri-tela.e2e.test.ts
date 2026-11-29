@@ -625,7 +625,12 @@ describe("portare a schermo un punto", () => {
       const clipboard = menu!.querySelector(".menu-clipboard") ? 1 : 0;
       const groups = menu!.querySelectorAll(".menu-items .menu-separator").length + 1 + clipboard;
       const labels = entries.map((entry) => entry.querySelector(".menu-label")?.textContent ?? "");
-      expect(entries.length + clipboard, `${place}: ${labels.join(", ")}`).toBeLessThanOrEqual(9);
+      // L'unica eccezione al tetto di nove: il menu ⋯ di una nota porta le
+      // voci del prototipo approvato (Scrittura e Questa pagina, coi nomi in
+      // testa) più export e riquadro, in quattro gruppi
+      // (`docs/product/editor-menus.md`).
+      const ceiling = place === "il riquadro" ? 14 : 9;
+      expect(entries.length + clipboard, `${place}: ${labels.join(", ")}`).toBeLessThanOrEqual(ceiling);
       expect(groups, place).toBeLessThanOrEqual(4);
       const danger = entries.findIndex((entry) => entry.classList.contains("danger"));
       if (danger >= 0) expect(entries.slice(danger).every((entry) => entry.classList.contains("danger")), place).toBe(true);

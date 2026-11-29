@@ -160,8 +160,11 @@
   background: var(--accent-veil);
 }
 /* Il nome della nota apre la nota: inchiostro pieno, e la matita blu al
-   passaggio. Vale per la tabella, le schede e la bacheca. */
-.base-table td > button,
+   passaggio. Vale per la tabella, le schede e la bacheca; non per «Nuova
+   nota» in fondo alla tabella, che resta grigia e leggera (prototipo
+   `.btab .addrow td`); `:where` non alza il peso della regola, e il titolo
+   in grassetto qui sopra resta più forte. */
+.base-table td > button:where(:not(.base-add-row-button)),
 .base-card > button,
 .base-kanban-card > button {
   max-width: 100%;
@@ -175,8 +178,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.base-table td > button:hover,
-.base-table td > button:focus-visible,
+.base-table td > button:where(:not(.base-add-row-button)):hover,
+.base-table td > button:where(:not(.base-add-row-button)):focus-visible,
 .base-card > button:hover,
 .base-card > button:focus-visible,
 .base-kanban-card > button:hover,
@@ -184,7 +187,7 @@
   background: var(--accent-wash);
   color: var(--accent);
 }
-.base-table td > button:active,
+.base-table td > button:where(:not(.base-add-row-button)):active,
 .base-card > button:active,
 .base-kanban-card > button:active {
   background: var(--accent-wash);
@@ -215,6 +218,26 @@
 }
 .base-cell-error {
   color: var(--danger);
+}
+/* Una Selezione o uno Stato: la pastiglia del valore (`.opt.st` del
+   prototipo, `cm-fub-prop-opt`) è il pulsante che apre il menu delle opzioni.
+   Il prototipo la fa `role=button` su uno `span` e non le dà altro; qui è un
+   `button`, che perde il bordo e il fondo del pulsante e prende l'anello del
+   fuoco. Una cella vuota è la pastiglia grigia con «Vuoto», più tenue. */
+.base-cell-opt {
+  border: none;
+  cursor: pointer;
+}
+.base-cell-opt:disabled {
+  cursor: default;
+}
+.base-cell-opt:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.base-cell-opt-empty {
+  color: var(--muted);
+  font-weight: var(--weight-regular);
 }
 .base-cards {
   gap: var(--space-5);
@@ -261,6 +284,12 @@
   padding: var(--space-4);
   border-radius: var(--radius-control);
   background: var(--sheet-2);
+  transition: box-shadow 0.12s;
+}
+/* La corsia sotto la scheda trascinata (`.lane.over` del prototipo, righe
+   422-423): un bordo d'accento dentro, che arriva in 0,12 s. */
+.base-kanban-column[data-over="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .base-kanban-column > h3 {
   margin: 0 0 var(--space-2);
@@ -380,7 +409,8 @@
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   font-size: 11.5px;
-  transition: background-color var(--duration-fast);
+  /* 0,12 s come `.cal > div` del prototipo (riga 431). */
+  transition: background-color 0.12s;
 }
 .base-cal-week > :last-child {
   border-right: 0;

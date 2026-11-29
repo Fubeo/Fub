@@ -1,8 +1,10 @@
 // Le viste della mappa dell'editor: come si porta l'app e il prototipo allo stesso punto.
 // Un pezzo di `bench/conformita/mappa-editor.mjs`, che lo monta.
 import { LARGHI, TUTTI, chiudiPannello, passo } from "./comuni.mjs";
+import { VISTE_BLOCCHI_FOGLI } from "./viste-blocchi-fogli.mjs";
 
 export const VISTE = {
+  ...VISTE_BLOCCHI_FOGLI,
   /// Il lanciatore Ctrl O sul modo Tutto, con le note nell'elenco e
   /// l'anteprima della prima. Il prototipo lo apre dalla pillola (`cmdk()`,
   /// riga 4342) a campo vuoto: le «Recenti» sono note, e la prima è attiva
@@ -17,6 +19,26 @@ export const VISTE = {
       },
     },
     app: { scena: "launcher-files" },
+  },
+  /// Il lanciatore senza risultati in Tutto (L27 dei gesti): «Niente con «x».»
+  /// e i tasti per creare la nota o cercare fra i comandi. Lo stesso testo
+  /// nei due, che non trova niente né nel prototipo né nel vault del banco.
+  "lanciatore-vuoto": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await page.click("#win #pill");
+        await page.fill("#win #k-q", "zzqqx");
+        await page.waitForSelector("#win .k-none");
+      },
+    },
+    app: {
+      scena: "launcher-files",
+      prepara: async (page) => {
+        await page.fill(".launcher-input", "zzqqx");
+        await page.waitForSelector(".launcher-note[data-suggest]:not([hidden])");
+      },
+    },
   },
 
   /// Il menu della maniglia: il prototipo lo apre al passo «Al passaggio»
@@ -328,6 +350,26 @@ export const VISTE = {
     },
     app: { scena: "schede-vive-02-attiva" },
   },
+  /// I ruoli delle celle del foglio nella nota: il prototipo allo stesso
+  /// passo, con il Previsto di Stampa (B5) a zero perché la sua quota (E5,
+  /// `=C5/B5`) diventi un errore, che a riposo il prototipo non ha; l'app
+  /// dalla scena coi conti come tabella del file (intestazione e totali).
+  "foglio-ruoli": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Il foglio nella nota");
+        await page.waitForSelector("#win .scard.active");
+        // Il foglio del prototipo vive dentro il suo script: B5 si scrive
+        // come farebbe la persona, un clic sulla cella, «0» e Invio.
+        await page.locator('#win #sh-grid td[data-r="4"][data-c="1"]').click();
+        await page.keyboard.type("0");
+        await page.keyboard.press("Enter");
+        await page.waitForSelector("#win .scard.active .gr td.err");
+      },
+    },
+    app: { scena: "schede-vive-07-ruoli" },
+  },
   /// La scheda di documento a riposo (T44): il prototipo al passo «Ogni
   /// formato è una scheda» (la lettera in `.docx` accanto al PDF, che il passo
   /// attiva), l'app dalla scena del verbale a riposo.
@@ -394,6 +436,35 @@ export const VISTE = {
       },
     },
     app: { scena: "esporta-pdf-diagrammi" },
+  },
+  /// La sezione Diagrammi con uno stile dato a un diagramma solo: «Togli lo
+  /// stile dato a 1» nella nota della sezione. Dai due lati lo stile lo dà il
+  /// clic sul diagramma nella pagina (T76), «Acquerello» nel suo menu; poi si
+  /// apre la sezione.
+  "esporta-pdf-diagramma-proprio": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot");
+        const diagramma = page.locator('#win .px-slot .px-it[data-t="diagram"]').first();
+        await diagramma.scrollIntoViewIfNeeded();
+        await diagramma.click();
+        await page.locator('#win .m-i[role="menuitemcheckbox"]', { hasText: "Acquerello" }).click();
+        await page.click('#win .px-sec[data-sec="diagrammi"] .px-sh');
+        await page.waitForSelector('#win .px-sec[data-sec="diagrammi"] .px-link.in');
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "esporta-pdf-blocco-diagramma",
+      prepara: async (page) => {
+        await page.locator("#context-menu [role^=menuitem]", { hasText: "Acquerello" }).click();
+        await page.click('.export-section[data-section="diagrammi"] .export-section-head');
+        await page.waitForSelector("#export-dg-clear-own");
+        await page.mouse.move(0, 0);
+      },
+    },
   },
   // I valori di cella nel testo (T53): nel prototipo il paragrafo `p-conti`
   // del documento d'apertura («Finora abbiamo speso … su … previsti»), nel

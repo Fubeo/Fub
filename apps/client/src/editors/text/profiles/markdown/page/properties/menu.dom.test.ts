@@ -20,6 +20,12 @@ beforeAll(loadLazyParts);
 // Il menu di una proprietà (T8), dal suo nome: Rinomina, Tipo, In evidenza,
 // Togli dalla nota. Da tastiera e col puntatore.
 
+// Gli avvisi con «Annulla» (`undo-offer.ts`) passano dalla porta della shell.
+const toasts = vi.hoisted(() => ({ calls: [] as { message: string; action?: { label: string; run: () => void } }[] }));
+vi.mock("../../../../../../ui/notify", () => ({
+  notify: (message: string, _tone: string, action?: { label: string; run: () => void }) => toasts.calls.push({ message, action }),
+}));
+
 const views: EditorView[] = [];
 beforeEach(() => vi.stubGlobal("navigator", { language: "it" }));
 afterEach(() => {
@@ -106,6 +112,29 @@ describe("il menu della proprietà", () => {
     expect(text(view)).toBe(NOTE);
   });
 
+  it("da tastiera il fuoco resta nel menu: Invio e → aprono «Tipo», ← e Backspace tornano su «Tipo»", () => {
+    const { view } = mount(NOTE, { setPropertyType: async () => null });
+    keyButton(view, "luogo").click();
+    const type = item("Tipo");
+    type.focus();
+    press(type, "Enter");
+    const back = item("Tipo di «luogo»");
+    expect(back).toBeDefined();
+    expect(menu().contains(document.activeElement)).toBe(true);
+    press(document.activeElement!, "ArrowLeft");
+    expect(item("Tipo di «luogo»")).toBeUndefined();
+    expect(document.activeElement).toBe(item("Tipo"));
+    press(document.activeElement!, "ArrowRight");
+    expect(item("Tipo di «luogo»")).toBeDefined();
+    expect(menu().contains(document.activeElement)).toBe(true);
+    press(document.activeElement!, "Backspace");
+    expect(document.activeElement).toBe(item("Tipo"));
+    // → su un'altra voce non apre niente.
+    item("Rinomina").focus();
+    press(document.activeElement!, "ArrowRight");
+    expect(item("Tipo di «luogo»")).toBeUndefined();
+  });
+
   it("un registro che rifiuta con un errore tipizzato lo dice con la specie, mai «[object Object]»", async () => {
     const { view, notices } = mount(NOTE, {
       setPropertyType: async () => {
@@ -169,5 +198,49 @@ describe("il menu della proprietà", () => {
     expect(text(view)).toBe("---\nanno: 2026\n---\nTesto");
     undo(view);
     expect(text(view)).toBe("---\nluoghi:\n  - Torino\n  - Roma\nanno: 2026\n---\nTesto");
+  });
+
+  describe("l'avviso «Tolta» con «Annulla» (testata #21, prototipo 2814)", () => {
+    beforeEach(() => { toasts.calls.length = 0; });
+    const lastToast = () => toasts.calls[toasts.calls.length - 1]!;
+
+    it("dice quale proprietà è uscita, e «Annulla» la rimette al suo posto", () => {
+      const { view } = mount(NOTE);
+      keyButton(view, "luogo").click();
+      item("Togli dalla nota").click();
+      expect(text(view)).toBe("---\nstato: aperto\nfatto: true\nanno: 2026\nfonte: archivio\n---\nTesto");
+      expect(lastToast().message).toBe("Tolta «luogo».");
+      expect(lastToast().action?.label).toBe("Annulla");
+      lastToast().action!.run();
+      expect(text(view)).toBe(NOTE);
+      expect(shown(view)).toContain("luogo");
+    });
+
+    it("l'ultima proprietà: il frontmatter resta, e «Annulla» la rimette", () => {
+      const { view } = mount("---\nstato: aperto\n---\nTesto");
+      keyButton(view, "stato").click();
+      item("Togli dalla nota").click();
+      lastToast().action!.run();
+      expect(text(view)).toBe("---\nstato: aperto\n---\nTesto");
+    });
+
+    it("«Annulla» dopo aver scritto nel testo rimette la voce dov'era e tiene ciò che si è scritto", () => {
+      const { view } = mount(NOTE);
+      keyButton(view, "luogo").click();
+      item("Togli dalla nota").click();
+      view.dispatch({ changes: { from: view.state.doc.length, insert: " nuovo" }, userEvent: "input.type" });
+      lastToast().action!.run();
+      expect(text(view)).toBe(`${NOTE} nuovo`);
+    });
+
+    it("«Annulla» quando la chiave è stata riscritta non la raddoppia", () => {
+      const { view } = mount(NOTE);
+      keyButton(view, "luogo").click();
+      item("Togli dalla nota").click();
+      const after = text(view).replace("---\nTesto", "luogo: Milano\n---\nTesto");
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: after } });
+      lastToast().action!.run();
+      expect(text(view)).toBe(after);
+    });
   });
 });

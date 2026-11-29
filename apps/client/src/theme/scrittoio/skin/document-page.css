@@ -82,6 +82,8 @@
   align-items: center;
   gap: var(--space-2);
   opacity: 0;
+  /* Compaiono in 0,15 s (`.cover-act`, prototipo riga 280). */
+  transition: opacity 0.15s ease;
 }
 /* Al passaggio, col fuoco dentro, e la barra del riposizionamento finché si
    riposiziona. */
@@ -133,6 +135,8 @@
   color: inherit;
   font-size: 54px;
   line-height: 1;
+  /* Il velo del passaggio in 0,12 s (`.picon`, prototipo riga 284). */
+  transition: background 0.12s ease;
 }
 button.cm-fub-page-icon {
   cursor: pointer;
@@ -158,6 +162,8 @@ button.cm-fub-page-icon {
   height: 28px;
   margin: var(--space-2) 0 2px calc(-1 * var(--space-4));
   opacity: 0;
+  /* Compaiono in 0,15 s (`.ptools`, prototipo riga 286). */
+  transition: opacity 0.15s ease;
 }
 .cm-fub-page:hover .cm-fub-page-tools,
 .cm-fub-page:focus-within .cm-fub-page-tools {
@@ -189,9 +195,15 @@ button.cm-fub-page-icon {
   height: 14px;
   flex: none;
 }
-.cm-fub-page-tool:hover,
-button.cm-fub-page-icon:hover {
+.cm-fub-page-tool:hover {
   background: var(--doc-block-hover);
+  color: var(--doc-fg);
+}
+/* L'icona sotto il puntatore schiarisce col foglio stesso, non col velo dei
+   blocchi: `.picon:hover` del prototipo (riga 285), il --sheet tradotto nel
+   fondo del documento. */
+button.cm-fub-page-icon:hover {
+  background: color-mix(in srgb, var(--doc-bg) 70%, transparent);
   color: var(--doc-fg);
 }
 /* Il titolo: in Scrittura è un campo, e un campo taglia ciò che esce dalla
@@ -609,6 +621,10 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--doc-fg);
   font: inherit;
 }
+.cm-fub-prop-date-field input {
+  padding: 1px 2px;
+  color: var(--text);
+}
 .cm-fub-prop-input:focus-visible,
 .cm-fub-prop-date-field input:focus-visible,
 .cm-fub-prop-search input:focus-visible {
@@ -619,6 +635,34 @@ button.cm-fub-page-icon:focus-visible {
   flex: none;
   width: 120px;
 }
+/* Il riquadro degli editor delle proprietà è il `.pop` del prototipo:
+   il foglio, l'ombra dei rialzi e 14 px di raggio. Sta sopra la pagina, e
+   i suoi colori sono quelli dell'interfaccia. La data e l'elenco hanno il
+   margine loro (`.dp`), e il riquadro non ne aggiunge un altro. */
+.kit-popover.cm-fub-prop-popover {
+  border-radius: var(--radius-dialog);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.kit-popover.cm-fub-prop-popover:has(> .cm-fub-prop-date, > .cm-fub-prop-list) {
+  padding: 0;
+}
+/* Il menu della proprietà, le persone, Selezione e Stato: il `.pop` che
+   porta una `.m`, largo quanto chiede il contenuto fra 220 e 380 px, senza
+   margine (ce l'ha la lista). Il menu nasce dal riquadro dei blocchi, e qui
+   prende il foglio e il raggio degli altri editor. */
+.kit-popover.cm-fub-prop-popover:has(> .cm-fub-prop-people, > .cm-fub-prop-choices),
+.kit-popover:has(> .cm-fub-prop-menu) {
+  min-width: 220px;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 0;
+  border-radius: var(--radius-dialog);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+}
 /* I riquadri degli editor (`.dp` del prototipo): la data, l'elenco, le
    persone. */
 .cm-fub-prop-date,
@@ -626,8 +670,7 @@ button.cm-fub-page-icon:focus-visible {
   box-sizing: border-box;
   width: 300px;
   padding: 10px;
-  font-family: var(--font-ui);
-  font-size: 13px;
+  font: var(--text-base) / 1.4 var(--font-ui);
 }
 .cm-fub-prop-date-field,
 .cm-fub-prop-list-input,
@@ -661,10 +704,10 @@ button.cm-fub-page-icon:focus-visible {
   flex: none;
   width: 14px;
   height: 14px;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
 }
 .cm-fub-prop-date-field input[aria-invalid] {
-  color: var(--doc-danger);
+  color: var(--danger);
 }
 .cm-fub-prop-date-quick {
   display: flex;
@@ -677,14 +720,14 @@ button.cm-fub-page-icon:focus-visible {
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-chip);
-  background: var(--doc-fill);
-  color: var(--doc-fg);
+  background: var(--sheet-2);
+  color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
 }
 .cm-fub-prop-date-choice:hover {
-  background: var(--accent-wash);
+  background: var(--accent-veil);
 }
 .cm-fub-prop-date-head {
   display: flex;
@@ -697,12 +740,12 @@ button.cm-fub-page-icon:focus-visible {
   text-transform: uppercase;
 }
 .cm-fub-prop-date-nav {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
-  border-radius: var(--radius-chip);
+  border-radius: 7px;
   background: none;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
   font: inherit;
   font-size: var(--text-lg);
   cursor: pointer;
@@ -716,7 +759,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-prop-date-grid > span {
   padding: var(--space-2) 0;
-  color: var(--doc-ghost);
+  color: var(--muted);
   font-size: 10.5px;
   text-transform: uppercase;
 }
@@ -726,7 +769,7 @@ button.cm-fub-page-icon:focus-visible {
   border: 0;
   border-radius: 7px;
   background: none;
-  color: var(--doc-fg);
+  color: var(--text);
   font: inherit;
   cursor: pointer;
 }
@@ -748,7 +791,7 @@ button.cm-fub-page-icon:focus-visible {
   align-items: center;
   gap: var(--space-4);
   margin-top: var(--space-4);
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
 }
 .cm-fub-prop-date-time[hidden] {
   display: none;
@@ -761,7 +804,7 @@ button.cm-fub-page-icon:focus-visible {
   justify-content: space-between;
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--doc-rule-soft);
+  border-top: 1px solid var(--border);
 }
 .cm-fub-prop-date-action {
   height: 26px;
@@ -769,7 +812,7 @@ button.cm-fub-page-icon:focus-visible {
   border: 0;
   border-radius: var(--radius-chip);
   background: none;
-  color: var(--doc-gutter-fg);
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
@@ -780,9 +823,14 @@ button.cm-fub-page-icon:focus-visible {
   height: 14px;
   margin-right: var(--space-2);
 }
+/* Il calendario sta sopra la pagina: il passaggio è il velo
+   dell'interfaccia (`--hover` del prototipo). */
 .cm-fub-prop-date-nav:hover,
 .cm-fub-prop-date-day:not([data-selected]):hover,
-.cm-fub-prop-date-action:hover,
+.cm-fub-prop-date-action:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
 .cm-fub-prop-chip-remove:hover {
   background: var(--doc-block-hover);
   color: var(--doc-fg);
@@ -824,7 +872,9 @@ button.cm-fub-page-icon:focus-visible {
 /* Le persone: la ricerca in cima (`.m-s` del prototipo), le proposte sotto. */
 .cm-fub-prop-people,
 .cm-fub-prop-choices {
-  width: 300px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(440px, 70vh);
   font-family: var(--font-ui);
   font-size: 13px;
 }
@@ -833,17 +883,38 @@ button.cm-fub-page-icon:focus-visible {
   align-items: center;
   gap: var(--space-4);
   padding: 9px var(--space-5);
-  border-bottom: 1px solid var(--doc-rule-soft);
-  color: var(--doc-ghost);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
 }
 .cm-fub-prop-search > svg {
   flex: none;
   width: 14px;
   height: 14px;
 }
+.cm-fub-prop-search > input {
+  flex: 1;
+  min-width: 0;
+  padding: 1px 2px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+}
 .cm-fub-prop-options {
   max-height: 280px;
   overflow: auto;
+}
+/* Le liste del menu e degli editor sono la `.m-l` del prototipo: un margine
+   suo attorno alle voci, nessuna distanza fra una voce e l'altra. */
+.cm-fub-prop-choices .cm-fub-prop-options,
+.cm-fub-prop-people .cm-fub-prop-options,
+.cm-fub-prop-menu {
+  display: block;
+  gap: normal;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  scrollbar-width: thin;
 }
 .cm-fub-prop-note {
   margin: var(--space-4) 0 0;
@@ -859,11 +930,15 @@ button.cm-fub-page-icon:focus-visible {
    come intestazioni (`.m-h`), «Crea» col nome e, sotto, dove va (`.lb
    small`), in fondo la riga sul registro (`.m-foot`). */
 .cm-fub-prop-group[aria-disabled="true"] {
+  display: block;
+  gap: normal;
   min-height: 0;
   padding: 9px var(--space-4) var(--space-2);
-  color: var(--doc-ghost);
+  border-radius: 0;
+  color: var(--muted);
   font-size: 11.5px;
   font-weight: var(--weight-bold);
+  line-height: 1.4;
   opacity: 1;
   cursor: default;
 }
@@ -893,16 +968,16 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-foot {
   margin: 0;
   padding: 7px var(--space-5);
-  border-top: 1px solid var(--doc-rule-soft);
+  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 11.5px;
   line-height: 1.6;
 }
 .cm-fub-prop-foot > svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   margin-right: var(--space-2);
-  vertical-align: -2px;
+  vertical-align: -3px;
 }
 .cm-fub-prop-note[hidden] {
   display: none;
@@ -926,26 +1001,96 @@ button.cm-fub-page-icon:focus-visible {
 /* Il menu della proprietà: in cima il nome e il tipo (`.m-h`), il tipo di
    adesso accanto a «Tipo». */
 .cm-fub-prop-menu .cm-fub-prop-menu-head {
+  display: block;
+  gap: normal;
+  min-height: 0;
   padding: 9px var(--space-4) var(--space-2);
-  color: var(--doc-ghost);
+  border-radius: 0;
+  color: var(--muted);
   font-size: 11.5px;
   font-weight: var(--weight-bold);
+  line-height: 1.4;
+  opacity: 1;
 }
-.cm-fub-prop-menu [role^="menuitem"] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
+/* La figura, 16 px, sta al centro di una casella di 24 (`.m-i .ic`): qui la
+   casella è il suo margine. Un po' più piana del nome; la freccia del sottomenu in fondo, ancora più piana. */
+.cm-fub-prop-menu [role^="menuitem"] > svg:first-child {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 4px;
+  color: var(--muted);
 }
-.cm-fub-prop-menu [role^="menuitem"] > svg {
+.cm-fub-prop-menu .cm-fub-prop-menu-more {
   flex: none;
   width: 14px;
   height: 14px;
+  color: var(--muted);
+}
+/* La voce attiva tinge la sua figura (`.m-i.act .ic:not(.tile)`); quella
+   pericolosa resta del suo rosso. */
+.cm-fub-prop-menu .kit-list-item[data-active] > svg:first-child {
+  color: var(--accent-soft);
+}
+.cm-fub-prop-menu [data-danger="true"] > svg:first-child,
+.cm-fub-prop-menu .kit-list-item[data-danger="true"][data-active] > svg:first-child {
+  color: var(--danger);
 }
 .cm-fub-prop-menu-label {
+  display: grid;
   flex: 1;
+  min-width: 0;
 }
 .cm-fub-prop-menu-hint {
-  color: var(--doc-gutter-fg);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Le voci del menu e degli editor (`.m-i`): 34 px, il nome a 13,5 px. La
+   riga attiva non cambia colore: la dice l'evidenziatore (`.m-hl`), il
+   velo del passaggio con il raggio della voce. La scelta in vigore ha la
+   spunta a destra, il tratto `M3 8.5l3 3 7-7` del prototipo a 14 px,
+   ritagliato (la pelle non porta `url()`). */
+.cm-fub-prop-menu .kit-list-item:not(.cm-fub-prop-menu-head),
+.cm-fub-prop-choices .kit-list-item:not(.cm-fub-prop-group),
+.cm-fub-prop-people .kit-list-item {
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: var(--weight-regular);
+  line-height: 1.4;
+}
+.cm-fub-prop-menu .kit-list-item[data-danger="true"] {
+  color: var(--danger);
+}
+.cm-fub-prop-menu .kit-list-highlight,
+.cm-fub-prop-choices .kit-list-highlight,
+.cm-fub-prop-people .kit-list-highlight {
+  border-radius: var(--radius-control);
+  background: var(--overlay-hover);
+}
+.cm-fub-prop-menu .kit-list-item .cm-fub-page-check,
+.cm-fub-prop-choices .kit-list-item .cm-fub-page-check,
+.cm-fub-prop-people .kit-list-item .cm-fub-page-check {
+  flex: none;
+  order: 1;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  overflow: hidden;
+  color: inherit;
+  font-size: 0;
+}
+.cm-fub-prop-menu .kit-list-item .cm-fub-page-check:not(:empty),
+.cm-fub-prop-choices .kit-list-item .cm-fub-page-check:not(:empty),
+.cm-fub-prop-people .kit-list-item .cm-fub-page-check:not(:empty) {
+  background: var(--accent);
+  clip-path: polygon(3.24px 6.82px, 5.25px 8.83px, 10.76px 3.32px, 11.99px 3.32px, 11.99px 4.56px, 5.87px 10.68px, 5.25px 10.94px, 4.63px 10.68px, 2.01px 8.06px, 2.01px 6.82px);
 }
 /* Il frontmatter che YAML non legge: la testata lo dice, sopra lo YAML. */
 .cm-fub-page-unreadable {
@@ -1316,4 +1461,3 @@ button.cm-fub-page-icon:focus-visible {
 .markdown-rendered .footnote-inline {
   color: var(--muted);
 }
-

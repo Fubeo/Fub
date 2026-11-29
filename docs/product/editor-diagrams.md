@@ -11,12 +11,28 @@ La resa (sicurezza, limiti, stili, modelli) è in
 ## Come si vede
 
 A riposo e al passaggio del puntatore c'è soltanto il disegno: niente barra,
-pulsanti o bordo. Con **Armonia** il diagramma sta sulla pagina, senza fondo.
+pulsanti o bordo. Con **Armonia** il diagramma sta sulla pagina, senza fondo,
+nei colori del tema: i nodi sul vassoio della pagina col suo bordo, le scelte
+(i rombi) nel velo dell'accento con la scritta d'accento, l'inizio e la fine
+(le capsule) pieni d'accento, i collegamenti nel colore attenuato; il testo è
+in Hanken Grotesk da 13 px. Un tema che non dichiara i token del vassoio, del
+bordo e del velo li ricava dal testo, dalla pagina e dall'accento.
 Gli stili con una carta loro (Acquerello, Aurora, Blueprint, Inchiostro) stanno
 su una tavola dagli angoli morbidi, larga quanto la colonna, con la vignetta,
-l'alone o la griglia dello stile. Il sorgente si vede sotto il disegno soltanto
+l'alone o la griglia dello stile. Anche loro, come Armonia, danno un colore ai
+nodi, uno alle scelte e uno all'inizio e alla fine, mai tinte che si alternano:
+Acquerello pesca, salvia e lavanda; Aurora viola, verde acqua e rosa pieni con
+la scritta bianca (le tinte che col bianco non arrivano a 4,5:1 si scuriscono
+quanto basta); Blueprint nodi velati di bianco sulla carta blu, anche con la
+luce chiara, e capi pieni; Inchiostro nodi a filo nero, scelte a filo rosso e
+capi pieni d'inchiostro. Il sorgente si vede sotto il disegno soltanto
 quando il disegno manca: un errore di sintassi, un diagramma troppo grande.
-Un clic sul disegno lo apre a schermo intero.
+Un clic sul disegno lo apre a schermo intero, fuori dai Blocchi (sotto): il
+diagramma sul velo della pagina (o sulla carta dello stile), la crocetta
+trasparente a 12 px dall'angolo, l'aiuto in basso, a 14 px dal fondo. Il velo
+compare in 200 ms e il disegno cresce dal 96% della sua misura in 240 ms; alla
+chiusura tutto sfuma in 140 ms. Col movimento ridotto si apre e si chiude
+subito. Cambiando stile dal menu il disegno vecchio sfuma nel nuovo in 220 ms.
 
 Il disegno non supera mai la sua misura naturale e, nella colonna stretta, non
 scende sotto il 72%: oltre, la tavola scorre di lato. Finché scorre la tavola
@@ -25,8 +41,8 @@ scorrere; quando il disegno ci sta ne esce.
 
 ## La didascalia
 
-Sotto il disegno, piccola e centrata, nei caratteri della nota, c'è la
-didascalia: è il `title` del frontmatter Mermaid, che Mermaid non disegna più
+Sotto il disegno, centrata, nel carattere dell'interfaccia (13 px) e nel
+colore attenuato, c'è la didascalia: è il `title` del frontmatter Mermaid, che Mermaid non disegna più
 dentro l'immagine. Si scrive lì: un clic, il testo, poi Invio o un clic fuori la
 scrivono nel sorgente (una modifica, un passo d'annulla); Esc la rimette com'era.
 Il titolo si aggiunge, si riscrive o si toglie nel frontmatter del recinto; un
@@ -40,7 +56,13 @@ nell'editor è della nota.
 
 Col cursore nel recinto il sorgente resta nelle righe della nota, nella metà
 sinistra, e il disegno sta accanto, nella destra, 14 px fra i due; sotto i 940
-px di foglio uno sta sopra l'altro. Sul foglio largo il blocco si allarga come
+px di foglio uno sta sopra l'altro. Le righe del recinto fanno da riquadro: la
+testata è una barra alta 32 px, nel carattere dell'interfaccia a voce bassa,
+con la lingua, **A capo**, **Copia** e **Fatto**; sotto, il sorgente in
+monospazio da 12 px, che va a capo come ogni blocco di codice. **A capo**
+spento lo fa scorrere di lato, senza scrivere nel file; le righe che scorrono
+non sono fermate del Tab. Il prototipo lo fa scorrere tutto insieme, ma qui
+scorrerebbe ogni riga da sola. Sul foglio largo il blocco si allarga come
 le schede. Il disegno si rifà dopo 300 ms senza battute (mai a ogni tasto) ed
 entra in 200 ms; se la sua altezza cambia, i blocchi sotto scivolano al loro
 posto. **Fatto**, nella testata del recinto, o **Esc** chiudono il sorgente:
@@ -48,7 +70,7 @@ con i Blocchi accesi resta scelto il blocco del diagramma, senza il cursore va
 sotto il recinto.
 
 Quando il sorgente non si disegna, il disegno buono di prima resta, attenuato,
-e una riga sotto il sorgente dice dove, in parole semplici: «Riga 12: questa
+e una riga sotto il sorgente, divisa da un filo, dice dove, in parole semplici: «Riga 12: questa
 riga non è un nodo né un collegamento». La riga conta il recinto come è
 scritto, frontmatter e commenti compresi; un errore senza riga dice soltanto
 che cosa fare. Mai il messaggio grezzo di Mermaid.
@@ -87,7 +109,11 @@ Invio o Spazio scelgono, Esc chiude.
 
 ## Il diagramma scelto come blocco
 
-Con i Blocchi accesi, quando la selezione è il solo blocco del diagramma:
+Con i Blocchi accesi e in Scrittura un clic sul disegno sceglie il blocco del
+diagramma (come le frecce da un blocco vicino, o Esc dal sorgente), e il doppio
+clic apre il sorgente: lì il clic non apre lo schermo intero, che resta di
+Spazio e del menu. Senza Blocchi il clic porta il cursore nel sorgente.
+Quando la selezione è il solo blocco del diagramma:
 
 - **Invio** apre il sorgente, col cursore all'inizio del corpo (finché si
   scelgono blocchi il diagramma si vede disegnato, non nel suo sorgente);

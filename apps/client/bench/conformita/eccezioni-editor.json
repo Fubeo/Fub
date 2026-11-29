@@ -8,7 +8,10 @@
   {
     "pezzo": "schede.pdf.pagina",
     "proprieta": "filter",
-    "stati": ["scuro-1280", "scuro-700"],
+    "stati": [
+      "scuro-1280",
+      "scuro-700"
+    ],
     "motivo": "Di Notte il prototipo abbassa la pagina con filter: brightness(0.9); il vocabolario dei temi (THEME_2_VOCABULARY) non ammette brightness(), e la pelle stende sulla pagina un velo nero al 10% (.canvas-card-pdf::after), che dà lo stesso colore pixel per pixel (0,9 × il colore della pagina). Di Giorno i due valori coincidono (none).",
     "riferimento": "PLAN.md, T45 «Dal prototipo» (passo 17, .win[data-light=\"notte\"] .pdfp)"
   },
@@ -39,7 +42,10 @@
   {
     "pezzo": "esporta.dg-miniatura-scelta",
     "proprieta": "box-shadow",
-    "stati": ["scuro-1280", "scuro-700"],
+    "stati": [
+      "scuro-1280",
+      "scuro-700"
+    ],
     "motivo": "Lo stile scelto nel prototipo ha l'anello dell'accento della carta di stampa (--p-acc, #006e46) anche di notte, dove sul pannello scuro si distingue appena; Fub usa l'accento del tema (--acc → --accent), che di notte è il verde chiaro e dice quale stile è scelto con contrasto. Di giorno i due valori coincidono; lo spessore (2 px) è lo stesso.",
     "riferimento": "PLAN.md, «Dal prototipo» (--acc → --accent); T75"
   },
@@ -52,7 +58,343 @@
   {
     "pezzo": "schede.lavagna.zona",
     "proprieta": "height",
-    "motivo": "Nel prototipo .cvz è alta 300 px sotto la testata (e si stringe a 295 o 279 px nella colonna flessibile); in Fub l'altezza dell'embed (|640x300) è quella di tutta la scheda, testata compresa, per ogni specie (live-cards.css, height: calc(var(--live-card-height) - 35px)): la zona è 265 px, e la nota occupa i 300 px che l'embed scrive.",
+    "motivo": "Nel prototipo .cvz è alta 300 px sotto la testata (e si stringe a 295 px nella colonna flessibile, a 224 a 700 px); in Fub l'altezza dell'embed (|640x300) è quella di tutta la scheda, testata compresa, per ogni specie (live-cards.css, height: calc(var(--live-card-height) - 35px)): la zona è 265 px, e la nota occupa i 300 px che l'embed scrive.",
     "riferimento": "PLAN.md, T47 «Dal prototipo» (passo 18, .cvz) e T43 (misura dell'embed, docs/product/live-cards.md «Misura, «Mostra come», affiancare»)"
+  },
+  {
+    "pezzo": "barra.pulsante",
+    "proprieta": "opacity",
+    "motivo": "Il primo pulsante della barra è Annulla, e nella scena non c'è niente da annullare: la superficie lo dice spento e la fila del kit lo attenua (opacity 0,4, .kit-bar-button:disabled). Il prototipo non ha una cronologia e disegna Annulla sempre acceso; acceso a vuoto prometterebbe un gesto che non fa niente. Acceso, Annulla ha l'opacità del prototipo (1).",
+    "riferimento": "apps/client/src/panels/format-bar.ts, «Chi decide cosa» (la superficie dice lo stato di un'azione: premuta o spenta)"
+  },
+  {
+    "pezzo": "sorgente.testo",
+    "proprieta": "white-space",
+    "motivo": "La Sorgente va a capo con EditorView.lineWrapping di CodeMirror, che scrive white-space: break-spaces sul contenuto: gli spazi in fondo a una riga che va a capo restano spazi veri, e il cursore ci si ferma; con pre-wrap del prototipo sparirebbero a fine riga e il cursore salterebbe. A vista le righe vanno a capo negli stessi punti.",
+    "riferimento": "apps/client/src/editors/text/engine.ts (layout.lineWrap → EditorView.lineWrapping); @codemirror/view, tema di .cm-lineWrapping"
+  },
+  {
+    "pezzo": "live.richiamo",
+    "proprieta": "display",
+    "motivo": "Il prototipo mette l'icona e un <div> col titolo e il testo in una riga flessibile; il richiamo di Fub lo scrive il renderer Markdown (Rust e render.ts, lo stesso HTML della pubblicazione), dove titolo e paragrafi sono fratelli e l'icona è il ::before. Una griglia a due colonne (auto e il resto) tiene l'icona a sinistra per tutta l'altezza e il resto accanto, come la riga flessibile del prototipo: stessi margini, stesso stacco di 12 px fra le colonne.",
+    "riferimento": "crates/fub-format-markdown/src/render.rs (il richiamo reso); skin/document-blocks.css, .markdown-rendered .callout"
+  },
+  {
+    "pezzo": "live.richiamo",
+    "proprieta": "row-gap",
+    "motivo": "Lo stacco di 12 px del prototipo è fra l'icona e il testo, cioè fra le colonne (column-gap, che coincide); nella griglia di Fub titolo e paragrafi stanno su righe diverse della seconda colonna, e uno stacco di righe di 12 px li allontanerebbe: il prototipo li tiene a 2 px (il margine del titolo).",
+    "riferimento": "come l'eccezione di display di live.richiamo"
+  },
+  {
+    "pezzo": "commenti.segno",
+    "proprieta": "box-shadow",
+    "motivo": "Il filo sotto il testo commentato è il filo dell'evidenziatore del tema (--highlight: rgb(250, 222, 78) di giorno, rgba(216, 189, 81, 0.3) di notte), sotto il fondo --doc-highlight che il piano dà per --mark; il prototipo scrive un giallo suo (--mark: rgb(246, 219, 107), di notte rgb(108, 89, 21)) che la tavolozza di Fub non ha. Un colore solo per «segnato» in tutta la nota, e un tema che cambia l'evidenziato cambia anche i commenti.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/rich.css (.cm-fub-comment-range)"
+  },
+  {
+    "pezzo": "commenti.segno-scelto",
+    "proprieta": "background",
+    "motivo": "Il segno della discussione aperta somma al velo del segno (rgba(250, 222, 78, 0.55), di notte 0,3) un secondo velo dello stesso giallo al 40%, invece del fondo pieno --mark del prototipo (rgb(246, 219, 107), di notte rgb(108, 89, 21)): più giallo del riposo senza un colore nuovo, e al buio il testo resta sopra 4,9:1 (due strati pieni davano 3,85:1). Il giallo è --doc-highlight, che il piano dà per --mark.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/rich.css (.cm-fub-comment-range-on)"
+  },
+  {
+    "pezzo": "commenti.segno-scelto",
+    "proprieta": "box-shadow",
+    "motivo": "Il segno scelto non ha il filo sotto: il secondo velo lo distingue già dagli altri segni, e il filo del prototipo (il suo giallo pieno) sul fondo più scuro non si vedrebbe.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/rich.css (.cm-fub-comment-range-on)"
+  },
+  {
+    "pezzo": "commenti.citazione",
+    "proprieta": "border-left-color",
+    "motivo": "Il filo della citazione nella discussione è il filo dell'evidenziatore del tema (--highlight: rgb(250, 222, 78), di notte rgba(216, 189, 81, 0.3)), lo stesso sotto il testo commentato a cui rimanda; il prototipo usa il suo --mark (rgb(246, 219, 107), di notte rgb(108, 89, 21)), che Fub non ha.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/document-meta.css (.cm-fub-comment-quote)"
+  },
+  {
+    "pezzo": "commenti.risposta",
+    "proprieta": "box-shadow",
+    "motivo": "L'app apre la discussione col fuoco nella casella della risposta, per scrivere subito: la casella mostra l'anello del fuoco della shell (2 px d'accento, :focus-within) invece del filo da 1 px --border-strong. Il prototipo non mette il fuoco nella casella; senza fuoco il filo è quello del prototipo.",
+    "riferimento": "CLAUDE.md, «Looking at the UI» (il fuoco si vede); apps/client/src/theme/scrittoio/skin/document-meta.css (.cm-fub-comment-write:focus-within)"
+  },
+  {
+    "pezzo": "commenti.invia",
+    "proprieta": "opacity",
+    "motivo": "Con la casella vuota «Invia» è spento (disabled, opacità 0,45): un commento vuoto non si manda. Il prototipo lo disegna sempre acceso, e acceso a vuoto prometterebbe un gesto che non fa niente (come Annulla della barra, barra.pulsante). Con del testo l'opacità è 1, come nel prototipo.",
+    "riferimento": "apps/client/src/editors/text/profiles/markdown/comments (il pulsante si accende col testo); eccezione barra.pulsante"
+  },
+  {
+    "pezzo": "commenti.invia",
+    "proprieta": "color",
+    "motivo": "La freccia su accento è l'inchiostro d'accento del tema, --accent-contrast (rgb(249, 253, 251), di notte rgb(2, 17, 9)), generato col contrasto garantito; il prototipo scrive a mano #fff (di notte #06140c). Come calendario.oggi.",
+    "riferimento": "PLAN.md, «Dal prototipo» (--acc → --accent); eccezione calendario.oggi"
+  },
+  {
+    "pezzo": "data.giorno-scelto",
+    "proprieta": "color",
+    "motivo": "Il giorno scelto è scritto con --accent-contrast (rgb(249, 253, 251), di notte rgb(2, 17, 9)), l'inchiostro che la ricetta del tema genera sull'accento: di notte l'accento è un verde chiaro e il bianco del prototipo non si leggerebbe. Come calendario.oggi.",
+    "riferimento": "PLAN.md, «Dal prototipo» (--acc → --accent); eccezione calendario.oggi"
+  },
+  {
+    "pezzo": "sbirciata.superficie",
+    "proprieta": "width",
+    "motivo": "La sbirciata dell'app sta dentro il foglio del riquadro e ne prende una parte (382 px a 1280, 346 a 700); quella del prototipo sta sopra la finestra intera (455 e 353 px). La larghezza la decide il riquadro, che a 1280 è più stretto della finestra del prototipo per la colonna dell'ispettore.",
+    "riferimento": "apps/client/src/state/note-peek.ts; apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek)"
+  },
+  {
+    "pezzo": "sbirciata.superficie",
+    "proprieta": "border-radius",
+    "motivo": "La sbirciata del prototipo tocca il bordo destro della finestra e lì ha gli angoli dritti; quella dell'app sta dentro il foglio, che ha gli angoli da 12 px (--radius-sheet), e li segue anche a destra: angoli dritti sporgerebbero dall'arrotondamento del foglio.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek)"
+  },
+  {
+    "pezzo": "sbirciata.corpo",
+    "proprieta": "padding",
+    "motivo": "Il corpo della sbirciata dell'app contiene l'editor della nota, che ha già i suoi margini (quelli della pagina in un riquadro stretto); i margini del prototipo (26/30/40/30 px) sul corpo si sommerebbero a quelli e stringerebbero il testo. A vista il testo parte a 18 px dal bordo.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/sheets.css (.note-peek-body); docs/product/editor-links.md (la sbirciata mostra la nota com'è)"
+  },
+  {
+    "pezzo": "avviso.superficie",
+    "proprieta": "background-color",
+    "motivo": "L'etichetta rovesciata è il modello delle superfici rovesciate di Fub: fondo --text (rgb(23, 34, 27), di notte rgb(228, 233, 230)); il prototipo scrive a mano #1b2620 (di notte #e9efeb), due colori fuori dalla sua tavolozza. Così l'avviso segue il tema e il contrasto alto.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
+  },
+  {
+    "pezzo": "avviso.superficie",
+    "proprieta": "color",
+    "motivo": "Sul fondo --text l'inchiostro è --sheet (rgb(252, 254, 253), di notte rgb(19, 28, 22)), come in ogni superficie rovesciata di Fub; il prototipo scrive a mano #eef3f0 (di notte #142019).",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
+  },
+  {
+    "pezzo": "avviso.testo",
+    "proprieta": "color",
+    "motivo": "Il testo dell'avviso eredita l'inchiostro --sheet dell'etichetta rovesciata (rgb(252, 254, 253), di notte rgb(19, 28, 22)) invece dei colori scritti a mano dal prototipo (#eef3f0, di notte #142019): vedi avviso.superficie.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
+  },
+  {
+    "pezzo": "avviso.azione",
+    "proprieta": "color",
+    "motivo": "L'azione dell'avviso è l'accento del tema mescolato a metà col foglio (color-mix in oklab): chiara sull'etichetta scura (rgb(140, 180, 157)) e scura su quella chiara di notte (rgb(52, 106, 78)). Il prototipo scrive a mano #8fe0b5 (di notte #006e46), fuori dalla tavolozza; così l'azione segue l'accento scelto da chi usa Fub, e resta leggibile in tutte e due le luci.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/centres.css (.toast .toast-action)"
+  },
+  {
+    "pezzo": "avviso.codice",
+    "proprieta": "color",
+    "motivo": "Il codice nell'avviso eredita l'inchiostro --sheet dell'etichetta rovesciata (rgb(252, 254, 253), di notte rgb(19, 28, 22)), come il prototipo eredita il suo (color: inherit) ma dai colori scritti a mano (#eef3f0, di notte #142019): vedi avviso.testo.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/centres.css (.toast-text code)"
+  },
+  {
+    "pezzo": "avviso.codice",
+    "proprieta": "background-color",
+    "motivo": "Il velo del codice è l'inchiostro dell'etichetta al 14% (color-mix di --sheet), come il bianco al 14% del prototipo sul suo fondo scuro; un bianco fisso sparirebbe di notte, quando l'etichetta rovesciata è chiara, mentre --sheet resta il colore che fa contrasto in tutte e due le luci.",
+    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema); apps/client/src/theme/scrittoio/skin/centres.css (.toast-text code)"
+  },
+  {
+    "pezzo": "anteprima.scheda",
+    "proprieta": "max-height",
+    "motivo": "La scheda sui collegamenti della cornice ha sotto il testo i gesti «Apri», «Di fianco», «Nuova linguetta» (e «Crea» per un collegamento che non trova la nota), che il prototipo non ha: la sua altezza è quella del popover del kit (fino al bordo della finestra), e a scorrere è il corpo della nota (min(280px, 50vh)), con la sfumatura in fondo del prototipo. Con 260 px in tutto i gesti coprirebbero il testo o uscirebbero dalla scheda.",
+    "riferimento": "apps/client/src/shells/scrittoio/sheets/link-card.ts (CARD_HEIGHT, i gesti); docs/architecture/shell-behaviours.md (scheda al passaggio)"
+  },
+  {
+    "pezzo": "anteprima.titolo",
+    "proprieta": "margin",
+    "motivo": "I 6 px sotto il titolo sono lo spazio fra le parti della scheda (gap della colonna .link-card), non il margine del titolo: lo stesso spazio separa il corpo dai gesti, che il prototipo non ha.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/kit.css (.link-card)"
+  },
+  {
+    "pezzo": "tabella.cornice",
+    "proprieta": "padding",
+    "motivo": "Sotto la tabella l'app tiene 33,85 px d'aria per la barra «Aggiungi una riga», che il prototipo appoggia sotto la scatola senza riservarle posto (padding 0). La tabella dell'app è un widget a blocco di CodeMirror, che misura l'altezza del blocco dal suo bordo esterno: lo spazio della barra dev'essere padding dentro il blocco, perché un margine o una barra fuori dal blocco finirebbe sopra la riga del testo che segue.",
+    "riferimento": "apps/client/src/editors/text/profiles/markdown/table-widget.ts (il widget a blocco della tabella); @codemirror/view, BlockWrapper e la misura dei widget"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "border-radius",
+    "motivo": "Il prototipo chiude le celle in una scatola a parte (.gr-box, angoli da 8), con lettere e numeri fuori. Nell'app lettere, numeri e celle sono una sola tabella ARIA (role=grid) dentro .tb-grid, che scorre di lato: una scatola su .tb-grid prenderebbe anche lettere e numeri. Gli angoli li arrotondano le quattro celle d'angolo, col raggio del documento, come la tabella Markdown resa (skin/document-blocks.css).",
+    "riferimento": "apps/client/src/tabella/frame/frame.ts (una griglia sola per lettere, numeri e celle); apps/client/src/theme/scrittoio/skin/document-blocks.css (la tabella resa)"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "box-shadow",
+    "motivo": "Il filo attorno alla scatola del prototipo (inset 1 px --line-2) nell'app è il bordo esterno delle celle, dello stesso token tradotto (--doc-rule), per la stessa ragione degli angoli: .tb-grid contiene anche lettere e numeri, e un filo su di lei li chiuderebbe dentro.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/document-blocks.css (fili delle celle: fuori --doc-rule, dentro --doc-rule-soft)"
+  },
+  {
+    "pezzo": "tabella.scatola",
+    "proprieta": "background",
+    "motivo": "Il fondo del foglio sotto la scatola del prototipo nell'app è il fondo delle celle (il foglio, e il vassoio per la riga d'intestazione); .tb-grid resta trasparente perché sotto lettere e numeri, che stanno fuori dalla scatola anche nel prototipo, deve vedersi la pagina.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/document-blocks.css (fondo delle celle della tabella)"
+  },
+  {
+    "pezzo": "tabella.scelta-multipla",
+    "proprieta": "background",
+    "motivo": "Il velo di più celle scelte nel prototipo è --sel, un colore scritto a mano (0,13 di giorno, rgba(85, 198, 144, 0.17) di notte) che la tabella del piano non traduce. Fub usa il velo d'accento del tema, --accent-veil (0,12 di giorno, rgb(83 196 142 / 20%) di notte), lo stesso delle celle scelte di ogni altra tabella e del foglio, che la ricetta genera dall'accento.",
+    "riferimento": "PLAN.md, «Dal prototipo» (un token senza equivalente si confronta crudo; i colori si prendono dal tema); apps/client/src/theme/scrittoio/sheet-light.css (--accent-veil)"
+  },
+  {
+    "pezzo": "foglio.cella",
+    "proprieta": "height",
+    "motivo": "Le righe della scena sono alte 28 px perché Conti.xlsx dà a ogni riga la sua altezza, e Fub mostra il file com'è: il prototipo inventa i suoi dati e non ha altezze del file. Le righe senza altezza nel file sono alte 34 px come `.scard .gr td`, a riposo e con la scheda attiva (le misure di serie della nota, `--grid-row-height` letta dal motore).",
+    "riferimento": "apps/client/src/editors/grid/card.ts (SHEET_NOTE_ROW_HEIGHT e sheetStyle); apps/client/src/editors/grid/engine-parts.ts (readMeasures)"
+  },
+  {
+    "pezzo": "foglio.cella",
+    "proprieta": "background",
+    "motivo": "Le celle del motore del foglio hanno il fondo pieno del foglio (`--doc-bg`, lo stesso colore di `--sheet` dietro le celle trasparenti del prototipo): coprono le celle che scorrono sotto le righe e le colonne bloccate. Il colore che si vede è quello del prototipo; cambia solo che è sulla cella e non dietro.",
+    "riferimento": "apps/client/src/theme/scrittoio/structure/grid.css (il fondo opaco delle celle, col suo commento)"
+  },
+  {
+    "pezzo": "foglio.numero-riga",
+    "proprieta": "width",
+    "motivo": "Il prototipo mette il numero in uno `span` largo 16 px dentro il margine sinistro di 30 px del corpo. Nel motore del foglio la colonna dei numeri è una sola cella che copre tutto il margine (30 px, misura di serie della nota): il numero sta negli stessi 16 px, a 4 px dalle celle, con i margini interni 0/4/0/10, e si sceglie la riga cliccando in tutto il margine.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/live-cards.css (`.canvas-card-sheet .grid-row-header`); apps/client/src/editors/grid/card.ts (SHEET_NOTE_ROW_HEADER)"
+  },
+  {
+    "pezzo": "foglio.cella-testo",
+    "proprieta": "padding-left",
+    "motivo": "Il testo di una cella è contenuto con l'aspetto del file: i margini interni (0,3/0,45 rem) e l'interlinea (1,3) della griglia valgono uguali nel foglio aperto e nella nota, così la stessa cartella si legge allo stesso modo. La pelle non può darle i 12 px di lato e l'interlinea 1,4 di `.scard .gr td`: il cancello delle pelli accetta `.grid-cell` solo sotto `.look-tema`, e una cella di Fub porta la formattazione del file (allineamento, colori, altezza della riga), non un ruolo del prototipo. Carattere, corpo e colore coincidono.",
+    "riferimento": "apps/client/src/ui/sanitize-css.ts (contenuto con l'aspetto del file); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell`)"
+  },
+  {
+    "pezzo": "foglio.cella-testo",
+    "proprieta": "padding-right",
+    "motivo": "Il testo di una cella è contenuto con l'aspetto del file: i margini interni (0,3/0,45 rem) e l'interlinea (1,3) della griglia valgono uguali nel foglio aperto e nella nota, così la stessa cartella si legge allo stesso modo. La pelle non può darle i 12 px di lato e l'interlinea 1,4 di `.scard .gr td`: il cancello delle pelli accetta `.grid-cell` solo sotto `.look-tema`, e una cella di Fub porta la formattazione del file (allineamento, colori, altezza della riga), non un ruolo del prototipo. Carattere, corpo e colore coincidono.",
+    "riferimento": "apps/client/src/ui/sanitize-css.ts (contenuto con l'aspetto del file); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell`)"
+  },
+  {
+    "pezzo": "foglio.cella-testo",
+    "proprieta": "line-height",
+    "motivo": "Il testo di una cella è contenuto con l'aspetto del file: i margini interni (0,3/0,45 rem) e l'interlinea (1,3) della griglia valgono uguali nel foglio aperto e nella nota, così la stessa cartella si legge allo stesso modo. La pelle non può darle i 12 px di lato e l'interlinea 1,4 di `.scard .gr td`: il cancello delle pelli accetta `.grid-cell` solo sotto `.look-tema`, e una cella di Fub porta la formattazione del file (allineamento, colori, altezza della riga), non un ruolo del prototipo. Carattere, corpo e colore coincidono.",
+    "riferimento": "apps/client/src/ui/sanitize-css.ts (contenuto con l'aspetto del file); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell`)"
+  },
+  {
+    "pezzo": "diagramma.segmenti",
+    "proprieta": "background",
+    "motivo": "La guida dei due segmenti (Questo / Tutti) nel prototipo è --tray-2 (#eaf0ec di giorno, #1f2922 di notte), un token che la tavolozza di Fub non ha; come il vassoio delle viste (esporta.viste), Fub usa --sheet-2, il vassoio che il piano dà per --tray, invece di un colore scritto a mano.",
+    "riferimento": "PLAN.md, «Dal prototipo» (--tray → --sheet-2); come esporta.viste"
+  },
+  {
+    "pezzo": "diagramma.sorgente",
+    "proprieta": "background",
+    "motivo": "Nel prototipo il fondo del vassoio sta sul riquadro `.dg-ed` e le righe `.dg-src` sono trasparenti; in Fub il sorgente resta nelle righe del recinto (scelta del lavoro: si scrive come la nota) e il riquadro non c'è, quindi il fondo del vassoio (--doc-fill-soft) sta su ogni riga, che insieme fanno il riquadro con gli angoli in cima e in fondo.",
+    "riferimento": "brief del lavoro sul diagramma, decisione 2 (il sorgente resta nelle righe del recinto); skin/diagrams.css, .cm-fub-diagram-src"
+  },
+  {
+    "pezzo": "diagramma.sorgente",
+    "proprieta": "white-space",
+    "motivo": "Nel prototipo `.dg-src` è un solo <pre> che scorre di lato tutto insieme ed è lui stesso il fuoco. In Fub il sorgente sta nelle righe del recinto: CodeMirror farebbe scorrere ogni riga da sola, e ogni riga lunga sarebbe una zona che scorre senza un fuoco suo (axe: scrollable-region-focusable, rosso nella CI completa su diagramma-sorgente-01/02). Il sorgente va quindi a capo come ogni blocco di codice; «A capo» spento lo fa scorrere, con le righe fuori dal giro del Tab.",
+    "riferimento": "apps/client/src/editors/text/profiles/markdown/code-block.ts (`unwrapped`, `SCROLLING_LINE_ATTRIBUTES`); docs/product/editor-diagrams.md"
+  },
+  {
+    "pezzo": "diagramma.errore",
+    "proprieta": "margin",
+    "motivo": "Nel prototipo la riga dell'errore è dentro il riquadro, sotto il sorgente; in Fub è nel widget del disegno sotto le righe del recinto, e sale di 10 px per attaccarsi all'ultima riga e chiudere il riquadro.",
+    "riferimento": "brief del lavoro sul diagramma, decisione 2; skin/diagrams.css, .cm-fub-diagram-notice"
+  },
+  {
+    "pezzo": "diagramma.errore",
+    "proprieta": "background",
+    "motivo": "Nel prototipo la riga dell'errore eredita il fondo del riquadro `.dg-ed`; in Fub il riquadro non c'è (le righe del recinto lo fanno), e la riga dell'errore porta lo stesso fondo del vassoio (--doc-fill-soft) per continuarlo.",
+    "riferimento": "brief del lavoro sul diagramma, decisione 2; skin/diagrams.css, .cm-fub-diagram-notice"
+  },
+  {
+    "pezzo": "proprieta.editor-spunta",
+    "proprieta": "font-size",
+    "motivo": "Il prototipo disegna la spunta su un ::after vuoto, che eredita il corpo della voce; in Fub la spunta è un elemento che tiene il «✓» come testo per chi legge con lo screen reader, e il segno si disegna col fondo d'accento ritagliato (clip-path: lo skin non porta url(), quindi niente mask-image). Il testo va a corpo 0 perché non si veda sotto il disegno: misura e colore sono gli stessi.",
+    "riferimento": "giro 4 del lavoro «editor uguale alla cornice nuova», sezione O; skin/document-page.css, .cm-fub-page-check"
+  },
+  {
+    "pezzo": "proprieta.editor-spunta",
+    "proprieta": "line-height",
+    "motivo": "Come il corpo: il «✓» testuale della spunta di Fub è nascosto sotto il disegno, e la sua riga va a 0 perché non allarghi la casella di 14 px.",
+    "riferimento": "giro 4 del lavoro «editor uguale alla cornice nuova», sezione O; skin/document-page.css, .cm-fub-page-check"
+  },
+  {
+    "pezzo": "proprieta.opzione",
+    "proprieta": "justify-self",
+    "motivo": "Nel prototipo la pastiglia sta in una griglia (`.lb`) e justify-self: start le impedisce di allargarsi; in Fub la voce è una riga flessibile senza `.lb` e la pastiglia è già larga quanto il suo testo (auto in una riga flex vale lo stesso).",
+    "riferimento": "giro 4 del lavoro «editor uguale alla cornice nuova», sezione O; editors.ts, le voci delle scelte"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "margin",
+    "motivo": "Nel prototipo la riga del compito è una riga flessibile, e la casella scende di calc(.81em − 8.5px) per stare al centro della prima riga di testo. Nell'app la casella è un widget dentro la riga di CodeMirror, in fila col testo: la allinea vertical-align: -0.14em, e i 0,46em a destra sono lo spazio fra casella e testo che nel prototipo dà il gap della riga. A vista la casella sta nello stesso punto.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox; prototipo riga 336 (.chk)"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "display",
+    "motivo": "La casella dell'app è un <input type=checkbox> nella riga di testo di CodeMirror, in fila col testo: inline-grid (il segno al centro, come la grid del prototipo) e non grid, che la staccherebbe dalla riga e romperebbe la misura del cursore.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox; prototipo riga 336 (.chk)"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "font",
+    "motivo": "La casella dell'app è un <input> senza testo, col carattere predefinito dei controlli; nel prototipo è un elemento che eredita il carattere della riga. Il carattere non si vede (la casella non ha testo), e cambiarlo sposterebbe l'allineamento, che è in em.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox"
+  },
+  {
+    "pezzo": "compiti.nota",
+    "proprieta": "color",
+    "motivo": "La casella dell'app è un <input> senza testo, col colore predefinito dei controlli: la spunta è un fondo (::before), non testo, e quel colore non si vede.",
+    "riferimento": "skin/document-blocks.css, .cm-fub-checkbox::before"
+  },
+  {
+    "pezzo": "live.persona",
+    "proprieta": "display",
+    "motivo": "La persona dell'app è un segno di CodeMirror sul testo del collegamento, in fila con la riga: inline-flex la farebbe una scatola, e il cursore non entrerebbe più nel nome per correggerlo. A vista la pastiglia è la stessa.",
+    "riferimento": "skin/document.css, .cm-fub-person; prototipo riga 356 (.pill-in)"
+  },
+  {
+    "pezzo": "live.persona",
+    "proprieta": "gap",
+    "motivo": "Lo spazio fra la @ e il nome è quello di una scatola flessibile; la persona dell'app sta in fila col testo (vedi display), e la @ sta a ridosso del nome come nel prototipo.",
+    "riferimento": "come l'eccezione di display di live.persona"
+  },
+  {
+    "pezzo": "live.persona",
+    "proprieta": "white-space",
+    "motivo": "CodeMirror scrive white-space: pre sulle righe del testo, e la persona lo eredita: gli spazi del nome restano quelli del file. nowrap del prototipo li fonderebbe, e il cursore non corrisponderebbe più ai caratteri.",
+    "riferimento": "skin/document.css, .cm-fub-person; prototipo riga 356 (.pill-in)"
+  },
+  {
+    "pezzo": "live.scheda-nota-copertina",
+    "proprieta": "background",
+    "motivo": "La striscia del prototipo va da --cover-c a --cover-a, colori della sua copertina che la tavolozza di Fub non ha. L'app usa le tinte gialla e verde della pagina (--doc-tint-yellow, --doc-tint-green), le stesse della copertina della testata, che il tema genera anche ad alto contrasto: lo stesso giallo che va al verde, un poco più carico.",
+    "riferimento": "skin/sheets.css, .cm-fub-note-card-cover; skin/document-page.css, .cm-fub-page-cover"
+  },
+  {
+    "pezzo": "live.ripiegabile-corpo",
+    "proprieta": "padding",
+    "motivo": "Nel prototipo il corpo rientra di 28 px di padding. Nell'app il corpo è fatto di righe di CodeMirror, e il rientro è un margine di 1,4em per livello (25 px al primo): il padding delle righe è della pelle e del rientro sospeso degli elenchi, che vi si sommano, e un ripiegabile dentro un altro rientra ancora.",
+    "riferimento": "details-live.ts, il tema dei ripiegabili (.cm-line[data-details-depth])"
+  },
+  {
+    "pezzo": "foglio.intestazione",
+    "proprieta": "font-weight",
+    "motivo": "Nel banco l'intestazione A1:C1 di «Conti.xlsx» è scritta in grassetto dal file (700, con corsivo e rosso). Il ruolo dà il grassetto del prototipo (600) solo a un'intestazione che il file non formatta: ciò che il file scrive è il contenuto della cella e vince sempre, come in tutte le celle con l'aspetto del file.",
+    "riferimento": "apps/client/src/editors/grid/card-roles.ts; apps/client/src/theme/scrittoio/structure/grid.css (`.live-card .look-adattato .grid-cell.cell-*`); apps/client/src/editors/grid/paint.ts (stili in linea del file)"
+  },
+  {
+    "pezzo": "foglio.intestazione",
+    "proprieta": "color",
+    "motivo": "Il rosso è quello che il file dà all'intestazione A1:C1 (adattato alla carta per 4,5:1, `theme/adapt.ts`). Il ruolo non sovrascrive un colore del file: senza colore suo l'intestazione ha il colore del testo della pagina (--doc-fg), come il prototipo.",
+    "riferimento": "apps/client/src/editors/grid/card-roles.ts; apps/client/src/theme/scrittoio/structure/grid.css (`.live-card .look-adattato .grid-cell.cell-*`); docs/product/live-cards.md (I colori)"
+  },
+  {
+    "pezzo": "foglio.intestazione",
+    "proprieta": "background-color",
+    "motivo": "Il velo d'accento del prototipo (`.scard .gr td.hd`) non va sotto il rosso che il file dà all'intestazione A1:C1 senza riempimento: quel rosso è portato sulla carta per 4,5:1, e sul velo scendeva a 3,65:1 (banco dell'accessibilità, `schede-vive-07-ruoli`). Il fondo resta la carta; un'intestazione senza colore suo ha il velo, come il prototipo.",
+    "riferimento": "apps/client/src/editors/grid/paint.ts (`--file-ground-a`); apps/client/src/theme/scrittoio/structure/grid.css (`.grid-cell.cell-header`); docs/product/live-cards.md (I colori)"
+  },
+  {
+    "pezzo": "foglio.numero",
+    "proprieta": "text-align",
+    "motivo": "La griglia allinea i numeri con `end` in linea (`horizontalOf` in paint.ts), valore logico che segue la direzione della scrittura; il prototipo scrive `right`. Da sinistra a destra, la sola direzione di Fub oggi, i due valori mettono il numero nello stesso punto. Le cifre a larghezza fissa coincidono.",
+    "riferimento": "apps/client/src/editors/grid/paint.ts (horizontalOf)"
+  },
+  {
+    "pezzo": "foglio.totale",
+    "proprieta": "border-top-color",
+    "motivo": "Il filo del totale è il secondo filo del prototipo (--line-2, più marcato dei fili tra le celle). Il banco traduce --line-2 in --doc-rule e lo risolve sulla cella, dove la pelle della scheda ha già ammorbidito --doc-rule in --doc-rule-soft per i fili della griglia; il filo usa invece il --doc-rule vero della pagina, preso sulla scheda (--live-sheet-rule), così resta più marcato degli altri fili come nel prototipo.",
+    "riferimento": "apps/client/src/theme/scrittoio/structure/grid.css (--live-sheet-rule); apps/client/src/theme/scrittoio/skin/live-cards.css (`--doc-rule: var(--doc-rule-soft)` sulla .grid-viewport)"
   }
 ]

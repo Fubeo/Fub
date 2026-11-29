@@ -146,6 +146,20 @@ const SVG: Record<string, string> = {
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  // --- il menu ⋯ del riquadro di una nota --------------------------------
+  // Le figure del prototipo dell'editor (`PLAN-ui/editor.html`, simboli
+  // `i-link`, `i-sliders`, `i-width`, `i-text`, `i-target`, `i-alarm`,
+  // `i-open`), portate dalla griglia 16 a questa (×1,5). I tre pallini di
+  // `i-sliders` lì coprono la riga col colore del foglio: qui la riga si
+  // interrompe, perché il set non riempie. `width`, `text` e `open` hanno un
+  // nome che dice la figura, perché non si confondano con altri.
+  link: '<path d="M10.5 13.5a4.5 4.5 0 0 0 6.3 0l3-3a4.5 4.5 0 0 0-6.3-6.3l-.9.9M13.5 10.5a4.5 4.5 0 0 0-6.3 0l-3 3a4.5 4.5 0 0 0 6.3 6.3l.9-.9"/>',
+  sliders: '<path d="M3 6.75h9.9M17.1 6.75H21M3 12h2.4M9.6 12H21M3 17.25h8.4M15.6 17.25H21"/><circle cx="15" cy="6.75" r="2.1"/><circle cx="7.5" cy="12" r="2.1"/><circle cx="13.5" cy="17.25" r="2.1"/>',
+  "page-width": '<path d="M3 4.5v15M21 4.5v15M6.75 12h10.5M9.75 9l-3 3 3 3M14.25 9l3 3-3 3"/>',
+  typeface: '<path d="M5.25 6.75V4.5h13.5v2.25M12 4.5v15M9 19.5h6"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.75"/>',
+  alarm: '<circle cx="12" cy="13.5" r="7.2"/><path d="M12 9.9v3.6l2.4 1.5M4.2 5.4l3-2.4M19.8 5.4l-3-2.4"/>',
+  "open-out": '<path d="M13.5 4.5h6v6M19.5 4.5L12 12M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h4.5"/>',
   // --- il tipo di una proprietà della testata ----------------------------
   // Le figure di `.pk` nel prototipo dell'editor (`PLAN-ui/editor.html`,
   // simboli `i-text`, `i-hash`, …), dalla griglia 16 a questa ×1,5. Stanno
@@ -166,6 +180,10 @@ const SVG: Record<string, string> = {
   // Elenco e data e ora non sono nel prototipo: l'elenco puntato della barra
   // del formato e l'orologio del set.
   "prop-list": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  // Il piede degli editor della testata («Le opzioni stanno nel registro»):
+  // `i-sliders` del prototipo ×1,5. Lì i pomelli coprono le righe con un
+  // riempimento; qui le righe si fermano prima di ogni pomello.
+  "prop-sliders": '<path d="M3 6.75h9.9M17.1 6.75H21M3 12h2.4M9.6 12H21M3 17.25h8.4M15.6 17.25H21"/><circle cx="15" cy="6.75" r="2.1"/><circle cx="7.5" cy="12" r="2.1"/><circle cx="13.5" cy="17.25" r="2.1"/>',
 };
 
 /// L'SVG di un'icona, come stringa HTML pronta per `innerHTML`.

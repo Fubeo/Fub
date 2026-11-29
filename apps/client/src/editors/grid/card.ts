@@ -65,7 +65,7 @@
 // si riapre e il disegno si rilegge. Un grafico non ha celle in cui entrare
 // né da scrivere: si cambia nel foglio aperto, con «Apri».
 
-import type { GridBytesCell, GridBytesSession, GridBytesWindow, GridCellStyle, GridMerge, GridObject, GridWindowRequest } from "../../host/contract";
+import type { GridBytesCell, GridBytesSession, GridBytesWindow, GridCellStyle, GridMerge, GridObject, GridTable, GridWindowRequest } from "../../host/contract";
 import { GRID_BYTES_PROTOCOL_VERSION, GRID_FAMILY } from "../../host/contract";
 import { isErrorKind } from "../../host/errors";
 import { t } from "../../i18n/strings";
@@ -81,6 +81,7 @@ import type { CanvasNode } from "../canvas/model";
 import { tsvRows } from "../core/tsv";
 import { editCellIn } from "./compact";
 import type { GridHost } from "./engine";
+import { markCell } from "./card-roles";
 import { cellA1, expandToMerges, mergeAnchor, mergeAt, parseCellA1, parseRangeA1, type GridRange } from "./merges";
 import { columnLabel, type GridPosition } from "./model";
 import { drawObject, GridMediaCache, objectLabel } from "./objects";
@@ -108,17 +109,20 @@ export interface SheetCardPort {
 /// Che cosa mostra la scheda adesso; sta in `data-card-state` della radice.
 export type SheetCardState = "placeholder" | "loading" | "content" | "unavailable" | "missing" | "lost";
 
-/// La riga e la colonna di serie e le intestazioni, in unità della lavagna:
-/// quelle del foglio aperto (`engine.ts`).
+/// La riga, la colonna e le intestazioni di serie, in unità della lavagna:
+/// quelle del foglio aperto (`engine-parts.ts`).
 export const SHEET_CARD_ROW_HEIGHT = 28;
 export const SHEET_CARD_COLUMN_WIDTH = 120;
 export const SHEET_CARD_ROW_HEADER = 52;
 export const SHEET_CARD_COLUMN_HEADER = 28;
-/// Nella nota (T43, prototipo `.scard-b`) lo spazio delle lettere e dei
-/// numeri è più stretto e resta anche a riposo, vuoto: attivarla non sposta le
-/// celle.
+/// Nella nota (T43, `.scard-b`, `.gr td`) lettere e numeri stanno nel margine
+/// del corpo, vuoto a riposo; la griglia che vi si apre ha le stesse misure
+/// (`readMeasures`), e attivarla non sposta le celle (`sheetStyle`).
 export const SHEET_NOTE_ROW_HEADER = 30;
 export const SHEET_NOTE_COLUMN_HEADER = 22;
+export const SHEET_NOTE_ROW_HEIGHT = 34;
+const CARD_METRICS = { rowHeader: SHEET_CARD_ROW_HEADER, columnHeader: SHEET_CARD_COLUMN_HEADER, rowHeight: SHEET_CARD_ROW_HEIGHT };
+const NOTE_METRICS = { rowHeader: SHEET_NOTE_ROW_HEADER, columnHeader: SHEET_NOTE_COLUMN_HEADER, rowHeight: SHEET_NOTE_ROW_HEIGHT };
 /// Nella nota la scheda è alta quanto la parte, fino a queste righe di
 /// serie; oltre si scorre dentro.
 const MAX_FIT_ROWS = 16;
@@ -331,10 +335,7 @@ class SheetCard implements CardView {
     this.#root = document.createElement("div");
     this.#root.className = "canvas-card-sheet";
     this.#root.dataset.cardKind = "sheet";
-    this.#root.style.position = "relative";
-    this.#root.style.overflow = "hidden";
-    this.#root.style.width = "100%";
-    this.#root.style.height = "100%";
+    this.#root.style.cssText = `overflow: hidden; ${sheetStyle(this.#inNote)}`;
     host.append(this.#root);
     this.#unwatch = port.watch(context.path, () => this.#changed());
     const life = context.lifetime;
@@ -447,9 +448,7 @@ class SheetCard implements CardView {
     writer.className = "canvas-card-sheet";
     writer.dataset.cardKind = "sheet";
     writer.dataset.cardState = "editing";
-    writer.style.position = "relative";
-    writer.style.width = "100%";
-    writer.style.height = "100%";
+    writer.style.cssText = sheetStyle(this.#inNote);
     // La griglia porta i colori del file come la resa: sulla carta del tema
     // (adattato) o sulla sua.
     markLook(writer, this.#paper ? "adattato" : "file");
@@ -606,7 +605,7 @@ class SheetCard implements CardView {
     const x = point.x - origin.x;
     const y = point.y - origin.y;
     // Le intestazioni non sono celle.
-    if (!(x >= this.#rowHeader()) || !(y >= this.#columnHeader())) return null;
+    if (!(x >= this.#metrics().rowHeader) || !(y >= this.#metrics().columnHeader)) return null;
     const row = shown.rows.find((slot) => y >= slot.offset && y < slot.offset + slot.size);
     const column = shown.columns.find((slot) => x >= slot.offset && x < slot.offset + slot.size);
     if (!row || !column) return null;
@@ -641,7 +640,7 @@ class SheetCard implements CardView {
   ): CardCellBox | null {
     const merge = mergeAt(shown.merges, position);
     const own = merge !== undefined && merge.row === position.row && merge.column === position.column ? merge : undefined;
-    const rows = axisSpan(shown.rows, position.row, own?.rows ?? 1, shown.heights, SHEET_CARD_ROW_HEIGHT);
+    const rows = axisSpan(shown.rows, position.row, own?.rows ?? 1, shown.heights, this.#metrics().rowHeight);
     const columns = axisSpan(shown.columns, position.column, own?.columns ?? 1, shown.widths, SHEET_CARD_COLUMN_WIDTH);
     if (!rows || !columns) return null;
     return {
@@ -804,13 +803,10 @@ class SheetCard implements CardView {
     };
   }
 
-  /// Lo spazio delle lettere (in alto) e dei numeri (a sinistra).
-  #columnHeader(): number {
-    return this.#inNote ? SHEET_NOTE_COLUMN_HEADER : SHEET_CARD_COLUMN_HEADER;
-  }
-
-  #rowHeader(): number {
-    return this.#inNote ? SHEET_NOTE_ROW_HEADER : SHEET_CARD_ROW_HEADER;
+  /// Lo spazio delle lettere (in alto) e dei numeri (a sinistra), e
+  /// l'altezza di serie delle righe.
+  #metrics(): typeof CARD_METRICS {
+    return this.#inNote ? NOTE_METRICS : CARD_METRICS;
   }
 
   /// Se le lettere e i numeri si disegnano: sulla lavagna sempre, nella nota
@@ -1142,10 +1138,9 @@ class SheetCard implements CardView {
     this.#heights = heights;
     this.#widths = widths;
     const bounds = this.#bounds(size.rows, size.columns);
-    const columnHeader = this.#columnHeader();
-    const rowHeader = this.#rowHeader();
+    const { columnHeader, rowHeader, rowHeight } = this.#metrics();
     this.#fit(bounds, heights);
-    this.#rows = axisSlots(this.#top, bounds.rowEnd + 1, card.height - columnHeader, columnHeader, heights, SHEET_CARD_ROW_HEIGHT, MAX_WINDOW_ROWS);
+    this.#rows = axisSlots(this.#top, bounds.rowEnd + 1, card.height - columnHeader, columnHeader, heights, rowHeight, MAX_WINDOW_ROWS);
     this.#columns = axisSlots(this.#left, bounds.columnEnd + 1, card.width - rowHeader, rowHeader, widths, SHEET_CARD_COLUMN_WIDTH, MAX_WINDOW_COLUMNS);
   }
 
@@ -1153,12 +1148,13 @@ class SheetCard implements CardView {
   /// (fino a `MAX_FIT_ROWS` righe di serie), con lo spazio delle lettere.
   #fit(bounds: GridRange, heights: ReadonlyMap<number, AxisMetric>): void {
     if (!this.#inNote || !this.#context.fitHeight) return;
-    const most = MAX_FIT_ROWS * SHEET_CARD_ROW_HEIGHT;
+    const { columnHeader, rowHeight } = this.#metrics();
+    const most = MAX_FIT_ROWS * rowHeight;
     let height = 0;
     for (let row = bounds.rowStart; row <= bounds.rowEnd && height < most; row++) {
-      height += axisSize(heights.get(row), SHEET_CARD_ROW_HEIGHT);
+      height += axisSize(heights.get(row), rowHeight);
     }
-    const wanted = Math.ceil(this.#columnHeader() + Math.min(height, most));
+    const wanted = Math.ceil(columnHeader + Math.min(height, most));
     if (wanted === this.#fitted) return;
     this.#fitted = wanted;
     this.#context.fitHeight(wanted);
@@ -1182,14 +1178,16 @@ class SheetCard implements CardView {
 
   // ── Il disegno ─────────────────────────────────────────────────────────
 
-  #cells(): { readonly cells: Map<number, { readonly cell: GridBytesCell; readonly style: GridCellStyle | undefined }>; readonly merges: GridMerge[] } {
+  #cells(): { readonly cells: Map<number, { readonly cell: GridBytesCell; readonly style: GridCellStyle | undefined }>; readonly merges: GridMerge[]; readonly tables: GridTable[] } {
     const cells = new Map<number, { readonly cell: GridBytesCell; readonly style: GridCellStyle | undefined }>();
     const merges = new Map<string, GridMerge>();
+    const tables = new Map<string, GridTable>();
     for (const window of this.#windows) {
       if (window.sheet !== this.#sheet) continue;
       const rows = new Map(window.rows.map((row) => [row.id, row.index] as const));
       const columns = new Map(window.columns.map((column) => [column.id, column.index] as const));
       for (const merge of window.merges) merges.set(`${merge.row}:${merge.column}`, merge);
+      for (const table of window.tables) tables.set(table.name, table);
       for (const cell of window.cells) {
         const row = rows.get(cell.key.row);
         const column = columns.get(cell.key.column);
@@ -1197,7 +1195,7 @@ class SheetCard implements CardView {
         cells.set(cellKey({ row, column }), { cell, style: window.styles[cell.style] });
       }
     }
-    return { cells, merges: [...merges.values()] };
+    return { cells, merges: [...merges.values()], tables: [...tables.values()] };
   }
 
   #gridlines(): boolean {
@@ -1215,13 +1213,12 @@ class SheetCard implements CardView {
     // scheda può non essere ancora nella pagina.
     if (this.#inNote) this.#paper = this.#readPaper();
     const font = getComputedStyle(this.#root).fontFamily ?? "";
-    const { cells, merges } = this.#cells();
+    const { cells, merges, tables } = this.#cells();
     const rows = this.#rows;
     const columns = this.#columns;
     const range = this.#selectionRange(merges);
 
-    const columnHeader = this.#columnHeader();
-    const rowHeader = this.#rowHeader();
+    const { columnHeader, rowHeader } = this.#metrics();
     if (this.#showsHeaders()) {
       const corner = document.createElement("div");
       corner.className = "grid-corner";
@@ -1292,12 +1289,9 @@ class SheetCard implements CardView {
         text.className = "grid-cell-text";
         text.textContent = known?.cell.display ?? "";
         paintCell(element, text, known?.style, known?.cell, font, this.#paper);
-        // Un valore che Fub non ha ricalcolato porta il segno del foglio
-        // (`.stale`): è quello salvato nel file.
-        if (known?.cell.stale) {
-          element.classList.add("stale");
-          element.title = t("grid.workbook.stale");
-        }
+        // I ruoli della cella (intestazione, totale, numero, formula,
+        // errore) e il segno del valore che Fub non ha ricalcolato.
+        markCell(element, known?.cell, tables, source);
         element.append(text);
         place(element, column.offset, row.offset, width, height);
         line.append(element);
@@ -1381,7 +1375,7 @@ class SheetCard implements CardView {
     if (!size) return;
     const steps = (delta: number, unit: number) =>
       delta === 0 ? 0 : Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / unit));
-    const unit = event.deltaMode === 0 /* DOM_DELTA_PIXEL */ ? SHEET_CARD_ROW_HEIGHT : 1;
+    const unit = event.deltaMode === 0 /* DOM_DELTA_PIXEL */ ? this.#metrics().rowHeight : 1;
     const vertical = event.shiftKey ? 0 : event.deltaY;
     const horizontal = event.shiftKey ? event.deltaY || event.deltaX : event.deltaX;
     const bounds = this.#bounds(size.rows, size.columns);
@@ -1650,6 +1644,12 @@ function lastSlot(slots: readonly AxisSlot[], at: ReadonlyMap<number, number>, i
   let found: AxisSlot | undefined;
   for (const slot of slots) if (slot.index <= index) found = slot;
   return found;
+}
+
+/// La radice e la griglia aperta: nella nota misura dalla pelle e misure di serie della nota.
+function sheetStyle(inNote: boolean): string {
+  const { rowHeader: row, columnHeader: column, rowHeight: height } = NOTE_METRICS;
+  return `position: relative; ${inNote ? `--grid-row-header: ${row}; --grid-column-header: ${column}; --grid-row-height: ${height}` : "width: 100%; height: 100%"}`;
 }
 
 function place(element: HTMLElement, left: number, top: number, width: number, height: number): void {

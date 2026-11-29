@@ -32,9 +32,11 @@ function partText(part: string): string {
 
 function classesOf(css: string): string[] {
   // Le classi stanno nei selettori: ciò che precede una graffa aperta. Così un
-  // `1.5px` o un `0.4` dentro una dichiarazione non diventa una classe.
+  // `1.5px` o un `0.4` dentro una dichiarazione non diventa una classe. La
+  // graffa si guarda senza consumarla: il primo selettore dentro un `@media`
+  // o un `@container` comincia proprio dopo la graffa del blocco.
   const classes = new Set<string>();
-  for (const selector of css.matchAll(/(^|[{}])([^{}]*)\{/g)) {
+  for (const selector of css.matchAll(/(^|[{}])([^{}]*)(?=\{)/g)) {
     for (const match of selector[2]!.matchAll(/\.([A-Za-z_][A-Za-z0-9_-]*)/g)) classes.add(match[1]!);
   }
   return [...classes].sort();

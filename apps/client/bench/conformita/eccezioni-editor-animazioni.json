@@ -1,0 +1,102 @@
+[
+  {
+    "pezzo": "menu.entrata-selezione.piede",
+    "proprieta": "da.geometria.y",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il piede sale di 5 px con gli stessi tempi del prototipo (ritardo 155 ms, 240 ms, stessa curva: quei canali sono verdi), ma mentre il menu cresce da scala 0,94 dal suo angolo in alto, il piede viene tirato su in proporzione a quanto sta sotto quell'angolo. Nel menu della selezione dell'app il piede sta circa 173 px sotto la cima, nel prototipo circa 247 px, perché le voci del menu dell'app non sono quelle del prototipo: lo scarto di partenza è -5,4 px invece di -10,1. È la lunghezza del menu, non il moto.",
+    "riferimento": "brief animazioni giro 1; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 4 e 6"
+  },
+  {
+    "pezzo": "menu.entrata-selezione.piede",
+    "proprieta": "campioni.geometria.y",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Lo stesso scarto di partenza diverso (vedi l'eccezione sopra): il campione a 155 ms, normalizzato su un punto di partenza più vicino, cade fuori dalla fascia del prototipo. Tempi e curva del piede coincidono.",
+    "riferimento": "brief animazioni giro 1; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 4 e 6"
+  },
+  {
+    "pezzo": "blocchi.scambio-tastiera.blocco",
+    "proprieta": "da.geometria.y",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Nello scambio ognuno dei due blocchi parte dal posto dell'altro: la corsa è il passo fra due attività di fila. Nel prototipo è 34,7 px (ogni `.blk` ha la sua imbottitura), nell'app 29,2 px (le righe dell'elenco di CodeMirror, alte quanto il testo). Durata (260 ms), curva e campioni coincidono: la differenza è nella distanza fra le righe, non nel moto.",
+    "riferimento": "brief giro 3, sezione B; docs/misure/animazioni-editor/blocchi.md, riga 23"
+  },
+  {
+    "pezzo": "blocchi.scambio-tastiera.vicino",
+    "proprieta": "da.geometria.y",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Lo stesso passo fra le righe dell'eccezione sopra, visto dal vicino che sale: 34,7 px nel prototipo, 29,2 nell'app. Tempi e curva coincidono.",
+    "riferimento": "brief giro 3, sezione B; docs/misure/animazioni-editor/blocchi.md, riga 23"
+  },
+  {
+    "pezzo": "anteprima.entrata.anteprima",
+    "proprieta": "da.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Durata (140 ms), curva (ease-out), scala 0,98 e 4 px sono quelli del prototipo (quei canali sono verdi). Cambia l'origine: il prototipo fa entrare ogni pannello dall'angolo in alto a sinistra e sempre dall'alto (`.pop`, `transform-origin: top left`), anche quando il pannello sta sopra il link; i popover del kit crescono dal lato del link a cui sono attaccati, al centro del bordo, e scendono o salgono verso il link. Nell'app l'anteprima si apre sopra il link (c'è più spazio), nel prototipo sotto: il punto di partenza è un altro, il moto no.",
+    "riferimento": "brief animazioni giro 3, sezione A; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 3 e 24"
+  },
+  {
+    "pezzo": "anteprima.entrata.anteprima",
+    "proprieta": "da.geometria.y",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Lo stesso lato diverso (vedi l'eccezione sopra): sopra il link l'anteprima dell'app parte 4 px più in basso e cresce dal bordo di sotto, invece di partire 4 px più su dall'angolo in alto a sinistra.",
+    "riferimento": "brief animazioni giro 3, sezione A; docs/misure/animazioni-editor/menu-finestre-sbirciata.md, righe 3 e 24"
+  },
+  {
+    "pezzo": "diagramma.ingrandisci.disegno",
+    "proprieta": "da.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il disegno a schermo intero cresce dal centro da 0,96 della sua misura finale a 1, con la stessa durata (240 ms), la stessa curva e la stessa opacità del prototipo: quei canali sono verdi. Lo scarto di partenza è il 2% del riquadro che si ingrandisce: nel prototipo è l'SVG, circa 736 × 750 px, nell'app è il palco dello zoom, che occupa la finestra (circa 1256 × 665 px) perché il disegno resta un'immagine che si può avvicinare e spostare. Cambia la misura del riquadro, non il moto.",
+    "riferimento": "brief giro 3, sezione C; docs/misure/animazioni-editor/tabelle-base-diagramma.md, riga 20"
+  },
+  {
+    "pezzo": "diagramma.ingrandisci.disegno",
+    "proprieta": "da.geometria.y",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il disegno a schermo intero cresce dal centro da 0,96 della sua misura finale a 1, con la stessa durata (240 ms), la stessa curva e la stessa opacità del prototipo: quei canali sono verdi. Lo scarto di partenza è il 2% del riquadro che si ingrandisce: nel prototipo è l'SVG, circa 736 × 750 px, nell'app è il palco dello zoom, che occupa la finestra (circa 1256 × 665 px) perché il disegno resta un'immagine che si può avvicinare e spostare. Cambia la misura del riquadro, non il moto.",
+    "riferimento": "brief giro 3, sezione C; docs/misure/animazioni-editor/tabelle-base-diagramma.md, riga 20"
+  },
+  {
+    "pezzo": "pagina.icona-pannello.pannello",
+    "proprieta": "da.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Durata (140 ms), curva, discesa di 4 px, scala 0,98 e opacità sono quelle del prototipo (quei canali sono verdi). Cambia l'origine orizzontale: il prototipo fa crescere ogni pannello dal suo angolo in alto a sinistra (`.pop`, `transform-origin: top left`); il pannello dell'icona usa il popover del kit, che cresce dal centro del bordo attaccato all'icona, così sembra uscire dall'icona. La scala .98 lo fa partire 0,7 px più in là: il punto di partenza è un altro, il moto no.",
+    "riferimento": "brief giro 4, sezione N; docs/misure/gesti-editor/testata-commenti-ispettore.md, riga 6; stessa scelta di anteprima.entrata e menu.tendina"
+  },
+  {
+    "pezzo": "esporta.testo.paragrafo",
+    "proprieta": "campioni.color",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il paragrafo cambia inchiostro con la transizione del prototipo (color 0.2s, ease, sul posto, senza rifare le pagine: partenza e arrivo sono verdi), ma in Chromium la transizione dei blocchi copiati nella pagina che portano il testo da soli (p, li, pre, table) parte un fotogramma dopo quella dei loro contenitori: a 40 ms dal clic il corpo è a 33 ms di transizione, il paragrafo a 17. Col tempo fermo del banco il campione al 25 % cade a 0,07. Provato e scartato: togliere la transizione del colore ai contenitori che il prototipo non ha, e scrivere solo le variabili cambiate. La causa sta nel motore, non nei tempi; nell'app vera (WebKitGTK) non è misurata.",
+    "riferimento": "brief giro 3, sezione D; docs/misure/animazioni-editor/formule-esporta-pdf.md, riga 14"
+  }
+]

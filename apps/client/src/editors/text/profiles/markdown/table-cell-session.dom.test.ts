@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorView } from "@codemirror/view";
 import { DocumentSessionCollection, DRAFT_MS, type DocumentSessionApi } from "../../../../state/document-session";
 import type { DocumentSource } from "../../../../host/contract";
+import { blockSelection } from "./blocks/selection";
 import { mountMarkdownSurface, type MarkdownSurface } from "./surface";
 
 const NOTE = "Paragrafo.\n\n| A | B |\n| --- | --- |\n|  |  |\n";
@@ -35,8 +36,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function setup() {
-  const api = fakeApi(NOTE);
+async function setup(note = NOTE) {
+  const api = fakeApi(note);
   const sessions = new DocumentSessionCollection(api);
   await sessions.read(ID);
   const parent = document.createElement("div");
@@ -170,5 +171,154 @@ describe("la cella della griglia e la sessione del documento", () => {
     expect(ed.undo()).toBe(true);
     expect(rows(sessions.text(ID)!)).toBe(3);
     expect(sessions.text(ID)).toBe(NOTE);
+  });
+
+  // Le battute della cella stavano fuori dalla cronologia e la conferma le
+  // toglieva rimettendo la tabella intera: l'annulla di un passo di prima che
+  // copre la tabella non la toglieva più, e la lasciava incollata al testo
+  // («/tabella 9x3| Colonna 1 |…», IMP-6105).
+  describe("l'annulla dei passi di prima della cella (IMP-6105)", () => {
+    const BEFORE = "Paragrafo.\n/tabella\n";
+    const TABLE = "| A | B |\n| --- | --- |\n|  |  |\n";
+    const ONE = "Paragrafo.\n| A | B |\n| --- | --- |\n| Uno |  |\n";
+
+    /// «/tabella» diventa la tabella con un passo d'annulla dell'editor.
+    async function inserted() {
+      const made = await setup(BEFORE);
+      made.view.dispatch({ changes: { from: 11, to: 20, insert: TABLE }, userEvent: "input" });
+      expect(made.sessions.text(ID)).toBe(`Paragrafo.\n${TABLE}`);
+      const grid = made.parent.querySelector<HTMLElement>(".tb-grid")!;
+      grid.focus();
+      press(grid, "ArrowDown");
+      return { ...made, grid };
+    }
+
+    it("dopo la conferma della cella, il secondo annulla toglie la tabella intera", async () => {
+      const { sessions, ed, parent, grid } = await inserted();
+      press(grid, "U");
+      typeInto(cellInput(parent), "no");
+      press(cellInput(parent), "Tab");
+      expect(sessions.text(ID)).toBe(ONE);
+      expect(ed.undo()).toBe(true);
+      expect(sessions.text(ID)).toBe(`Paragrafo.\n${TABLE}`);
+      expect(ed.undo()).toBe(true);
+      expect(sessions.text(ID)).toBe(BEFORE);
+      expect(ed.buffer.getDoc()).toBe(BEFORE);
+      // Il ripeti rimette i due passi, nello stesso ordine.
+      expect(ed.redo()).toBe(true);
+      expect(sessions.text(ID)).toBe(`Paragrafo.\n${TABLE}`);
+      expect(ed.redo()).toBe(true);
+      expect(sessions.text(ID)).toBe(ONE);
+    });
+
+    it("una cella lasciata con Escape non resta da nessuna parte: l'annulla toglie la tabella", async () => {
+      const { sessions, ed, parent, grid } = await inserted();
+      press(grid, "Q");
+      typeInto(cellInput(parent), "ui");
+      press(cellInput(parent), "Escape");
+      expect(sessions.text(ID)).toBe(`Paragrafo.\n${TABLE}`);
+      expect(ed.undo()).toBe(true);
+      expect(sessions.text(ID)).toBe(BEFORE);
+      expect(ed.undo()).toBe(false);
+    });
+
+    it("dopo Escape, Ripeti rimette le battute lasciate, una alla volta", async () => {
+      const { sessions, ed, parent, grid } = await inserted();
+      press(grid, "Q");
+      typeInto(cellInput(parent), "u");
+      press(cellInput(parent), "Escape");
+      expect(ed.redo()).toBe(true);
+      expect(sessions.text(ID)).toBe("Paragrafo.\n| A | B |\n| --- | --- |\n| Q |  |\n");
+      expect(ed.redo()).toBe(true);
+      expect(sessions.text(ID)).toBe("Paragrafo.\n| A | B |\n| --- | --- |\n| Qu |  |\n");
+      expect(ed.redo()).toBe(false);
+    });
+
+    it("due celle confermate sono due passi, poi viene la tabella", async () => {
+      const { sessions, ed, parent, grid } = await inserted();
+      press(grid, "U");
+      typeInto(cellInput(parent), "no");
+      press(cellInput(parent), "Tab");
+      press(document.activeElement as HTMLElement, "D");
+      typeInto(cellInput(parent), "ue");
+      press(cellInput(parent), "Enter");
+      expect(sessions.text(ID)).toBe("Paragrafo.\n| A | B |\n| --- | --- |\n| Uno | Due |\n");
+      expect(ed.undo()).toBe(true);
+      expect(sessions.text(ID)).toBe(ONE);
+      expect(ed.undo()).toBe(true);
+      expect(sessions.text(ID)).toBe(`Paragrafo.\n${TABLE}`);
+      expect(ed.undo()).toBe(true);
+      expect(sessions.text(ID)).toBe(BEFORE);
+    });
+  });
+
+  // Il campo della cella si stende sopra la cella (`skin/tabella.css`, come il
+  // `.gr-edit` del prototipo): il valore che arriva al file dipende soltanto
+  // dal tasto che chiude la cella, nella prima come nell'ultima.
+  describe("il valore che il tasto d'uscita porta al file", () => {
+    const FULL = "| A | B |\n| --- | --- |\n| x | y |\n";
+    const FIRST = { name: "la prima cella", down: 0, right: 0, expected: "| Nuovo | B |\n| --- | --- |\n| x | y |\n" };
+    const LAST = { name: "l'ultima cella", down: 1, right: 1, expected: "| A | B |\n| --- | --- |\n| x | Nuovo |\n" };
+
+    async function written(cell: typeof FIRST, key: "Enter" | "Tab" | "Escape") {
+      const made = await setup(FULL);
+      vi.useFakeTimers();
+      made.grid.focus();
+      for (let n = 0; n < cell.down; n++) press(document.activeElement as HTMLElement, "ArrowDown");
+      for (let n = 0; n < cell.right; n++) press(document.activeElement as HTMLElement, "ArrowRight");
+      press(document.activeElement as HTMLElement, "N");
+      const input = cellInput(made.parent);
+      typeInto(input, "uovo");
+      press(input, key);
+      expect(made.parent.querySelector(".tb-input")).toBeNull();
+      await vi.advanceTimersByTimeAsync(DRAFT_MS + 50);
+      const calls = vi.mocked(made.api.writeDocument).mock.calls;
+      return { ...made, file: calls.length ? calls[calls.length - 1]![1] : FULL };
+    }
+
+    for (const cell of [FIRST, LAST]) {
+      it(`${cell.name}: Invio scrive il valore nel file`, async () => {
+        const { file, sessions } = await written(cell, "Enter");
+        expect(file).toBe(cell.expected);
+        expect(sessions.get(ID)!.dirty).toBe(false);
+      });
+      it(`${cell.name}: Tab scrive il valore nel file`, async () => {
+        const { file } = await written(cell, "Tab");
+        if (cell === FIRST) {
+          expect(file).toBe(cell.expected);
+          return;
+        }
+        // Il Tab dall'ultima cella conferma e aggiunge una riga vuota, e la
+        // tabella riscritta allinea le colonne: conta il contenuto delle celle.
+        const cells = (text: string) =>
+          text.trimEnd().split("\n").filter((line) => !/^\|[\s|:-]*-[\s|:-]*\|$/u.test(line))
+            .map((line) => line.slice(1, -1).split("|").map((value) => value.trim()));
+        expect(cells(file)).toEqual([["A", "B"], ["x", "Nuovo"], ["", ""]]);
+      });
+      it(`${cell.name}: Esc non scrive niente di nuovo`, async () => {
+        const { file, sessions } = await written(cell, "Escape");
+        expect(file).toBe(FULL);
+        expect(sessions.text(ID)).toBe(FULL);
+      });
+    }
+  });
+});
+
+describe("Esc sulla tabella, poi Invio (gesti-editor T-62)", () => {
+  it("Esc sceglie la tabella come blocco e Invio vi rientra, senza cambiare il testo", async () => {
+    const { sessions, ed, view, grid } = await setup();
+    grid.focus();
+    press(grid, "ArrowDown");
+    press(grid, "Escape");
+    // La tabella è il blocco scelto: la selezione sotto la copre tutta.
+    expect(view.state.field(blockSelection)).not.toBeNull();
+    const { main } = view.state.selection;
+    expect(view.state.sliceDoc(main.from, main.to)).toBe("| A | B |\n| --- | --- |\n|  |  |");
+    press(view.contentDOM, "Enter");
+    expect(view.state.field(blockSelection)).toBeNull();
+    expect(grid.contains(document.activeElement)).toBe(true);
+    expect(ed.buffer.getDoc()).toBe(NOTE);
+    expect(sessions.text(ID)).toBe(NOTE);
+    expect(sessions.get(ID)!.dirty).toBe(false);
   });
 });

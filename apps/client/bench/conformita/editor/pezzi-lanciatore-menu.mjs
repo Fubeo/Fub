@@ -184,6 +184,28 @@ export const PEZZI_LANCIATORE_MENU = [
     app: ".launcher-preview-meta",
     proprieta: ["display", "gap", "padding", "font", "color"],
   },
+  // Niente con «x» (L27 dei gesti): la frase in grassetto e i tasti sotto.
+  {
+    id: "lanciatore.vuoto",
+    vista: "lanciatore-vuoto",
+    prototipo: ".k-none",
+    app: ".launcher-note[data-suggest]",
+    proprieta: [...BASE, "display", "text-align"],
+  },
+  {
+    id: "lanciatore.vuoto-frase",
+    vista: "lanciatore-vuoto",
+    prototipo: ".k-none b",
+    app: ".launcher-note[data-suggest] b",
+    proprieta: ["font", "color"],
+  },
+  {
+    id: "lanciatore.vuoto-tasto",
+    vista: "lanciatore-vuoto",
+    prototipo: ".k-none kbd",
+    app: ".launcher-note[data-suggest] kbd",
+    proprieta: [...BASE, "white-space"],
+  },
 
   // ── i menu dell'editor (T81) e le maniglie dei blocchi (T2a): #431 ───────
   // Il tasto destro su una selezione.
@@ -323,6 +345,24 @@ export const PEZZI_LANCIATORE_MENU = [
     prototipo: ".m-i small",
     app: ".context-menu .menu-description",
     proprieta: ["font", "color", "margin", "white-space"],
+  },
+  {
+    // La riga con la spiegazione è alta due linee: la nota sta sotto il nome
+    // (`.m-i .lb` è una griglia), non accanto. Accanto allargava il menu.
+    id: "menu.voce-con-descrizione",
+    vista: "menu-blocco",
+    prototipo: ".m-i:has(.lb small)",
+    app: ".context-menu button:has(> .menu-text)",
+    proprieta: ["height"],
+  },
+  {
+    // La larghezza del menu della maniglia nasce dalle sue voci: con la nota
+    // accanto al nome era di 120 px più largo.
+    id: "menu.larghezza-blocco",
+    vista: "menu-blocco",
+    prototipo: ".pop",
+    app: ".context-menu",
+    proprieta: ["width"],
   },
   {
     id: "menu.campo",

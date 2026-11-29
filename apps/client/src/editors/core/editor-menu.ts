@@ -55,7 +55,13 @@ export type SurfaceMenuTargetKind =
   | "tag"
   | "task"
   | "spelling"
-  | "block";
+  | "block"
+  | "comment"
+  | "person"
+  | "due"
+  | "value"
+  | "pdf"
+  | "document";
 
 /// Fra due voci di `context`: chiude un gruppo e ne apre un altro.
 export const MENU_RULE = "—";
@@ -172,7 +178,7 @@ export type SlashSection =
   | "text" | "lists" | "blocks" | "code" | "media" | "people" | "style" | "page" | "vault";
 
 /// Il passo che una voce con «›» apre nello stesso riquadro.
-export type SlashPicker = "table" | "color" | "date" | "callout" | "note" | "embed" | "code" | "diagram";
+export type SlashPicker = "table" | "color" | "callout" | "note" | "embed" | "code" | "diagram";
 
 /// Una voce del menu «/» nel testo, già filtrata e ordinata dalla shell
 /// (`panels/slash/entries.ts`): la superficie la disegna e, scelta, la esegue.
@@ -259,8 +265,9 @@ export interface SlashPanel {
   /// Un tasto mentre il pannello è aperto: `true` se l'ha preso.
   key(event: KeyboardEvent): boolean;
   /// Posato sotto o sopra il cursore, dentro il contenitore dei tooltip;
-  /// `caretX` è dove sta il cursore, in coordinate del pannello: l'entrata
-  /// nasce da lì. Torna a ogni nuova posa; l'entrata parte la prima volta.
+  /// `caretX` è dove sta il cursore, in coordinate del pannello (il pannello
+  /// del «/» non li usa: entra dal suo angolo, come nel prototipo). Torna a
+  /// ogni nuova posa; l'entrata parte la prima volta.
   placed(above: boolean, caretX: number): void;
   /// Chiude, con la sua uscita.
   close(): void;

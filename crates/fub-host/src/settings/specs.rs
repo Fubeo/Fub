@@ -487,7 +487,7 @@ pub(super) fn appearance_settings_on(webview: Option<Webview>) -> Vec<SettingSpe
             APPEARANCE_LINE_HEIGHT,
             C_LINE_HEIGHT,
             C_LINE_HEIGHT_DESC,
-            1.65,
+            1.62,
             1.2,
             2.4,
         ),

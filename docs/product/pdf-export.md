@@ -104,6 +104,14 @@ e [`export/sections/colors.ts`](../../apps/client/src/export/sections/colors.ts)
   si stampano coi colori del tema anche quando l'app è scura: il tema
   dell'app cambia solo la cornice dello spazio. Notte stampa davvero su
   carta scura, col codice e il testo colorato schiariti.
+- Sulla pagina i blocchi vestono la carta, non la Lettura: tutto si misura
+  sul corpo del tema; i titoli nel carattere dei titoli, col loro spazio
+  sopra e sotto; il richiamo sul fondo dei riquadri con un filo d'accento a
+  sinistra e il titolo nell'accento, senza bordo né cerchietto del tipo; il
+  compito con una casella piccola quanto il corpo; la tabella larga quanto
+  la colonna, coi fili che si toccano, nel carattere dei titoli
+  ([`skin/export-pagina.css`](../../apps/client/src/theme/scrittoio/skin/export-pagina.css)).
+  Il PDF esce così.
 
 ## Caratteri e Pagina
 

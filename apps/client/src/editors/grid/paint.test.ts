@@ -143,6 +143,9 @@ describe("aspetto delle celle", () => {
     const { element } = painted({ ...PLAIN, text_color: "#00b050" }, undefined, paper);
     expect(element.style.getPropertyValue("--file-fill-a")).toBe("");
     expect(contrast(element.style.getPropertyValue("--file-color-a"), PAPERS.dark.bg)).toBeGreaterThanOrEqual(4.5);
+    // Sotto un colore portato sulla carta resta la carta, anche in una riga
+    // d'intestazione, che altrimenti ha il suo velo.
+    expect(element.style.getPropertyValue("--file-ground-a")).toBe("transparent");
     const large = painted({ ...PLAIN, text_color: "#ff0000", font_size: 18 }, undefined, paper).element;
     expect(large.style.getPropertyValue("--file-color-a")).toBe(paper.color("#ff0000", "large"));
     // Una cella senza colori non porta niente.

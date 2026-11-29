@@ -6,6 +6,7 @@ import { caseApplies, expectedOf, playCase, seenOf, TABLE_CONFORMANCE, type Conf
 import { sortOrder } from "../sort";
 import { fillRange } from "../selection";
 import { todayText } from "../series";
+import { resetClipboardNotices } from "../clipboard";
 import { columnName, forgetToldNotices, TableFrame, type TableFrameHost } from "./frame";
 import { framePointer } from "./test-support";
 
@@ -207,6 +208,47 @@ describe("la cornice della Tabella", () => {
     expect(fillRange(source, { row: 2, column: 1 })).toBeNull();
   });
 
+  it("la maniglia tirata lungo il bordo destro, fuori dalle celle, riempie lo stesso", () => {
+    // La maniglia sporge dall'angolo: tirata in giù, il puntatore passa sopra
+    // la barra «Aggiungi una colonna», non su una cella (gesto 79).
+    const { frame, grid, rows } = mount([["Voce", "Costo"], ["Pane", "3"], ["Latte", "2"], ["Burro", "5"]]);
+    for (const cell of grid.querySelectorAll<HTMLElement>(".tb-cell")) {
+      const r = Number(cell.dataset.row);
+      const c = Number(cell.dataset.col);
+      cell.getBoundingClientRect = () => new DOMRect(100 + c * 50, 100 + r * 20, 50, 20);
+    }
+    frame.focus({ row: 1, column: 1 });
+    const beside = document.createElement("button");
+    document.body.append(beside);
+    const own = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => beside });
+    try {
+      grid.querySelector(".tb-fill")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      // Bordo destro (x 200), all'altezza dell'ultima riga.
+      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 203, clientY: 170 }));
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      // Troppo lontano dalla tabella: nessuna cella, nessun riempimento.
+      grid.querySelector(".tb-fill")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 400, clientY: 400 }));
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    } finally {
+      if (own) Object.defineProperty(document, "elementFromPoint", own);
+      else delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      beside.remove();
+    }
+    expect(rows.map((row) => row[1])).toEqual(["Costo", "3", "4", "5"]);
+    expect(frame.range).toEqual({ r0: 1, c0: 1, r1: 3, c1: 1 });
+  });
+
+  it("il doppio clic sulla maniglia riempie fino all'ultima riga, in un passo solo", () => {
+    // Gesto 80: come il prototipo, anche sopra le celle piene.
+    const { frame, grid, rows, edits } = mount([["Voce", "Costo"], ["Pane", "3"], ["Latte", "2"], ["Burro", "9"]]);
+    frame.focus({ row: 1, column: 1 });
+    framePointer(grid, { kind: "fill-double" });
+    expect(rows.map((row) => row[1])).toEqual(["Costo", "3", "4", "5"]);
+    expect(edits).toHaveLength(1);
+  });
+
   it("incolla un valore su tutta la selezione, e un blocco dall'angolo in alto a sinistra", () => {
     const { frame, grid, rows } = mount([["a", "b"], ["c", "d"], ["e", "f"]]);
     frame.focus({ row: 1, column: 0 });
@@ -233,6 +275,56 @@ describe("la cornice della Tabella", () => {
     await Promise.resolve();
     expect(copied[0]?.text).toBe("Ada\t10\n");
     expect(copied[0]?.html).toContain("<table");
+  });
+
+  it("la prima copia della sessione dice dove si incollano le celle, una volta sola", async () => {
+    resetClipboardNotices();
+    const { frame, notices } = mount(ROWS);
+    frame.focus({ row: 1, column: 0 });
+    key("ArrowRight", { shiftKey: true });
+    frame.menu().find((entry) => entry.id === "table.copy")!.run();
+    await Promise.resolve();
+    expect(notices).toEqual([t("table.copy.told.other", { count: 2 })]);
+    expect(notices[0]).toContain("Copiate 2 celle");
+    // Con l'evento degli appunti, la seconda volta, niente.
+    clipboardEvent("copy", { text: "", html: "" });
+    expect(notices).toHaveLength(1);
+  });
+
+  it("il taglio tiene il suo avviso, e non consuma quello della copia", () => {
+    resetClipboardNotices();
+    const { frame, notices } = mount(ROWS);
+    frame.focus({ row: 1, column: 0 });
+    clipboardEvent("cut", { text: "", html: "" });
+    clipboardEvent("copy", { text: "", html: "" });
+    expect(notices).toEqual([t("table.cut.marked"), t("table.copy.told.one", { count: 1 })]);
+  });
+
+  it("il fuoco che va al testo chiude il taglio e gli altri intervalli; verso un menu no", async () => {
+    const { frame, grid } = mount(ROWS);
+    const text = document.createElement("textarea");
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    const item = document.createElement("button");
+    menu.append(item);
+    document.body.append(text, menu);
+    try {
+      frame.focus({ row: 1, column: 0 });
+      key("ArrowDown", { shiftKey: true });
+      clipboardEvent("cut", { text: "", html: "" });
+      item.focus();
+      await Promise.resolve();
+      expect(frame.cutRange).not.toBeNull();
+      expect(frame.range).toEqual({ r0: 1, c0: 0, r1: 2, c1: 0 });
+      grid.focus();
+      text.focus();
+      await Promise.resolve();
+      expect(frame.cutRange).toBeNull();
+      expect(frame.range).toEqual({ r0: 1, c0: 0, r1: 1, c1: 0 });
+    } finally {
+      text.remove();
+      menu.remove();
+    }
   });
 
   it("i «+» aggiungono una riga e una colonna in fondo", () => {

@@ -15,33 +15,30 @@
 // `mountReadingHeader`) sa scrivere, rinominare e portare il cursore.
 import type { EditorState } from "@codemirror/state";
 import { createList, openPopover, textField, type PopoverHandle } from "../../../../../kit";
-import { catalogLanguage, resolvedLanguage, t } from "../../../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { iconEl } from "../../../../../ui/icons";
-import { drawPageMark, figureLabel, figureValue, PAGE_FIGURES, pageMarkLabel, pageMarkValue } from "../../../../../ui/page-mark";
+import { drawPageMark, pageMarkLabel, pageMarkValue } from "../../../../../ui/page-mark";
 import { markPresence } from "../../../../core/presence";
 import type { PropertiesDisplay } from "../../../properties-display";
-import { matchEmoji } from "../completions";
 import { lastEntry, listItems, propertyBlock, type PropertyBlock, type PropertyEntry, type PropertyWrite } from "../properties";
 import type { PropertyType } from "../../../../../host/enums.generated";
-import { NO_TYPES, type PropertyTypes } from "./properties/kind";
-import type { WriteOutcome } from "./properties/row";
+import { addedType, declaredType, emptyWriteFor, NO_TYPES, type PropertyTypes } from "./properties/kind";
+import { propertyActions, type WriteOutcome } from "./properties/row";
 import type { NewOption, RelationPort } from "./properties/values";
 import { liveStrings } from "../strings";
 import { coverElement, coverYOf } from "./cover";
 import { foldedHeading } from "./title";
 import { featuredProperties, propertiesElement, samePageProperties, type PageProperties } from "./featured";
 import type { NoteType, NoteTypeList, NoteTypeState } from "../../../../../state/note-types";
+import { openIconPicker } from "./icon-picker";
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
 import { composingKey } from "../../../../../kit/ime";
+import { PAGE_FONTS, pageClassesWith } from "./classes";
 
 export type { PageProperties } from "./featured";
 
-/// Le classi della pagina che il menu «…» scrive in `cssclasses`; il tema le
-/// applica al riquadro (`fub-note--*`). Le altre classi della nota restano.
-export const PAGE_FONTS = ["serif", "sans", "mono"] as const;
-export type PageFont = (typeof PAGE_FONTS)[number];
+export { PAGE_FONTS, pageClassesWith, type PageFont } from "./classes";
 
 /// Ciò che la testata sa della pagina da chi la ospita.
 export interface PageOptions {
@@ -71,6 +68,8 @@ export interface PageOptions {
   /// Le persone il cui nome combacia con il testo, per l'editor delle
   /// persone.
   readonly searchPeople?: (text: string) => Promise<string[]>;
+  /// La cartella delle persone, `""` se spenta: dove nasce una persona nuova.
+  readonly peopleFolder?: () => string;
   /// Le note delle Relazioni (T35): cercarle nel bersaglio, crearle, aprirle.
   readonly relations?: RelationPort;
   /// Il tipo (E5) che il valore `raw` di `tipo` nomina, se si sa già; `null`
@@ -163,19 +162,6 @@ export function samePage(a: PageData, b: PageData): boolean {
     && samePageProperties(a.properties, b.properties);
 }
 
-/// Le classi dopo un gesto del menu: `wide` e `small` si accendono e si
-/// spengono, il carattere è uno solo (o quello del tema, `null`).
-export function pageClassesWith(
-  classes: readonly string[],
-  change: { readonly toggle: "wide" | "small" } | { readonly font: PageFont | null },
-): string[] {
-  if ("toggle" in change) {
-    return classes.includes(change.toggle) ? classes.filter((name) => name !== change.toggle) : [...classes, change.toggle];
-  }
-  const rest = classes.filter((name) => !(PAGE_FONTS as readonly string[]).includes(name));
-  return change.font ? [...rest, change.font] : rest;
-}
-
 /// Chi ospita la testata: Scrittura (l'editor) o Lettura.
 export interface PageHost {
   /// Scrittura: il titolo è un campo, gli strumenti compaiono al passaggio.
@@ -188,6 +174,9 @@ export interface PageHost {
   /// Lo stesso, da un editor delle proprietà: scrive solo se la voce vale
   /// ancora `expected` (`entryStamp`), se no dice `conflict` (T8).
   writePropertyChecked(key: string, value: PropertyWrite | null, expected: string | null): WriteOutcome;
+  /// «Togli dalla nota»: come `writePropertyChecked` con `null`, con
+  /// l'avviso «Tolta» e il suo «Annulla». Senza, si toglie senza avviso.
+  removeProperty?(key: string, expected: string | null): WriteOutcome;
   /// La voce di `key` adesso.
   currentProperty(key: string): PropertyEntry | undefined;
   /// Rinomina la chiave nella nota: `null` se è andata, se no il perché no.
@@ -200,6 +189,8 @@ export interface PageHost {
   addPropertyOption?(key: string, option: NewOption): Promise<string | null>;
   /// Le persone per l'editor delle persone.
   searchPeople?(text: string): Promise<string[]>;
+  /// La cartella delle persone, dove nasce una persona nuova.
+  peopleFolder?(): string;
   /// Le note delle Relazioni: cercarle, crearle, aprirle.
   readonly relations?: RelationPort;
   /// «Scegli il tipo»: i tipi del vault, e la scelta scritta nella nota.
@@ -216,8 +207,6 @@ export interface PageHost {
   subpage?(name: string): Promise<void>;
   /// Il valore di una proprietà premuto: lo YAML si apre su quella voce.
   openProperty(at: number): void;
-  /// «Aggiungi una proprietà».
-  addProperty(): void;
   /// «Aggiungi una descrizione»: la voce `description:` da scrivere.
   addDescription(): void;
   /// ↓ dall'ultima voce della testata, Invio ed Esc dal titolo: al testo.
@@ -259,7 +248,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
     popover = null;
   };
   life.add(closePopover);
-  const opener = (open: typeof openIconPicker) => (anchor: HTMLElement) => {
+  const opener = (open: typeof openCoverDialog) => (anchor: HTMLElement) => {
     closePopover();
     host.popover?.(true);
     popover = open(host, anchor, data, life, () => {
@@ -267,7 +256,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       host.popover?.(false);
     });
   };
-  const iconButton = opener(openIconPicker);
+  const iconButton = opener((host, anchor, data, life, closed) => openIconPicker(host, anchor, data, life, closed, root));
   const coverButton = opener(openCoverDialog);
   const subpageButton = opener(openSubpageDialog);
   // Gli strumenti che la riga ha nascosto perché non ci stavano: il menu «⋯»
@@ -330,7 +319,7 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       tools.append(button);
       return button;
     };
-    if (label === null && !typeIcon) tool("fmt-icon", liveStrings.t("page.icon.add"), iconButton);
+    if (label === null && !typeIcon) tool("fmt-icon", liveStrings.t("page.icon.add"), iconButton).dataset.tool = "icon";
     if (!data.cover) tool("fmt-cover", liveStrings.t("page.cover.add"), coverButton);
     if (!data.description) tool("fmt-text", liveStrings.t("page.description.add"), () => host.addDescription());
     if (data.subpages) tool("notes", liveStrings.t("page.subpage.add"), subpageButton);
@@ -381,16 +370,24 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
       editable: writable,
       types: data.properties.types,
       open: (at) => host.openProperty(at),
-      add: () => host.addProperty(),
+      add: (anchor) => propertyActions.run((actions) => actions.openAddPropertyMenu(anchor, {
+        types: data.properties!.types,
+        current: (key) => host.currentProperty(key),
+        declares: host.setPropertyType !== undefined,
+        choose: (key, type) => void addNamedProperty(host, root, data.properties!.types, key, type),
+        editing: (open) => host.popover?.(open),
+      }, life), () => !life.closed),
       more: host.more,
       measure: () => host.measure(),
       write: (key, value, expected) => host.writePropertyChecked(key, value, expected),
+      remove: host.removeProperty ? (key, expected) => host.removeProperty!(key, expected) : undefined,
       current: (key) => host.currentProperty(key),
       renameKey: (key, name) => host.renameProperty(key, name),
       feature: (key, on) => host.featureProperty(key, on),
       setType: host.setPropertyType ? (key, type) => host.setPropertyType!(key, type) : undefined,
       addOption: host.addPropertyOption ? (key, option) => host.addPropertyOption!(key, option) : undefined,
       searchPeople: host.searchPeople ? (text) => host.searchPeople!(text) : undefined,
+      peopleFolder: host.peopleFolder ? () => host.peopleFolder!() : undefined,
       relations: host.relations,
       chooseType: openChooser,
       notify: host.notify ? (message, tone) => host.notify!(message, tone) : undefined,
@@ -419,6 +416,43 @@ export function renderPageHeader(data: PageData, host: PageHost, life: Lifetime,
 
 /// I posti della testata dove si ferma ↑ ↓: il titolo, i valori delle
 /// proprietà, «Altre N» e «Aggiungi una proprietà».
+/// La scelta del menu «Aggiungi una proprietà»: la voce vuota del tipo entra
+/// nella nota (un passo d'annullamento), il tipo nuovo va nel registro del
+/// vault, poi l'editor del valore si apre, come `addP` nel prototipo (2819).
+/// Una voce che la nota ha già non si riscrive: si apre la sua.
+async function addNamedProperty(host: PageHost, root: HTMLElement, types: PropertyTypes, key: string, chosen: PropertyType | null): Promise<void> {
+  if (!host.currentProperty(key)) {
+    const type = addedType(types, key, chosen);
+    if (host.writePropertyChecked(key, emptyWriteFor(type), null) !== "written") return;
+    // Il testo è ciò che una voce vuota dice da sé; gli altri tipi nuovi si
+    // dichiarano, e valgono per tutto il vault (il piede del menu lo dice).
+    if (type !== "text" && declaredType(types, key) !== type && host.setPropertyType) {
+      const problem = await host.setPropertyType(key, type).catch((error: unknown) => errorText(error, "specie"));
+      if (problem !== null) host.notify?.(liveStrings.t("page.properties.type.failed", { key, reason: problem }), "guasto");
+    }
+  }
+  // La testata si è rifatta con la scrittura (e col registro nuovo): l'editor
+  // si apre sulla riga nuova.
+  revealProperty(root, key);
+}
+
+/// Porta in vista la riga di `key` («Altre N» si apre, se ci sta dietro) e
+/// ne apre l'editor; un sì/no prende soltanto il fuoco, il clic lo
+/// cambierebbe.
+function revealProperty(root: HTMLElement, key: string): void {
+  if (!root.isConnected) return;
+  const find = () => [...root.querySelectorAll<HTMLElement>(".cm-fub-page-prop")].find((row) => row.dataset.key === key);
+  let row = find();
+  if (!row) {
+    root.querySelector<HTMLElement>(".cm-fub-page-props-more[aria-expanded=false]")?.click();
+    row = find();
+  }
+  const value = row?.querySelector<HTMLElement>(".cm-fub-page-prop-value");
+  if (!value) return;
+  if (row!.dataset.kind === "checkbox") value.focus();
+  else value.click();
+}
+
 export function pageStops(root: Element): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("[data-page-nav]")];
 }
@@ -476,6 +510,9 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
       host.notify?.(problem, "guasto");
       return;
     }
+    // Come il prototipo (riga 4441): l'avviso dice il nome nuovo del file, o
+    // della cartella per la pagina di una cartella.
+    host.notify?.(liveStrings.t("page.renamed", { name: data.folder ? name : `${name}.md` }), "info");
     host.refresh();
   };
   life.listen(title, "keydown", (event) => {
@@ -508,113 +545,6 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   });
   life.listen(title, "blur", () => void commit());
   return title;
-}
-
-/// La scelta dell'icona: un campo che cerca fra le emoji (italiano e inglese)
-/// e la griglia dei risultati; «Togli l'icona» se ce n'è una.
-function openIconPicker(host: PageHost, anchor: HTMLElement, data: PageData, life: Lifetime, closed: () => void): PopoverHandle {
-  const own = openLifetime();
-  const body = document.createElement("div");
-  body.className = "cm-fub-page-picker";
-  const grid = document.createElement("div");
-  grid.className = "cm-fub-page-emoji";
-  grid.setAttribute("role", "group");
-  grid.setAttribute("aria-label", liveStrings.t("page.icon.picker"));
-  // Le figure del set, prima delle emoji come nel selettore dell'esplora:
-  // scritte nel frontmatter come `icon: fub:<nome>`. La ricerca le filtra per
-  // nome, come le emoji.
-  const figures = document.createElement("div");
-  figures.className = "cm-fub-page-emoji cm-fub-page-figures";
-  figures.setAttribute("role", "group");
-  figures.setAttribute("aria-label", t("icons.figures"));
-  // Una figura che nessuno disegna adesso (la stella senza la cornice) non
-  // si offre.
-  const figureButtons = PAGE_FIGURES.flatMap((name) => {
-    const drawn = iconEl(name);
-    if (!drawn) return [];
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "cm-fub-page-emoji-choice";
-    button.dataset.icon = figureValue(name);
-    button.append(drawn);
-    button.setAttribute("aria-label", figureLabel(name));
-    button.title = figureLabel(name);
-    own.listen(button, "click", () => choose(figureValue(name)));
-    figures.append(button);
-    return [{ name, button }];
-  });
-  const language = catalogLanguage(resolvedLanguage()) === "it" ? "it" : "en";
-  let first: string | null = null;
-  const choose = (char: string | null) => {
-    popover.close();
-    host.writeProperty("icon", char);
-    host.focusText();
-  };
-  let asked = 0;
-  const show = (query: string) => {
-    const question = ++asked;
-    const wanted = query.trim().toLocaleLowerCase();
-    let shown = 0;
-    for (const { name, button } of figureButtons) {
-      button.hidden = wanted !== "" && !figureLabel(name).toLocaleLowerCase().includes(wanted) && !name.includes(wanted);
-      if (!button.hidden) shown++;
-    }
-    figures.hidden = shown === 0;
-    void import("../emoji-data").then(({ EMOJI }) => {
-      if (question !== asked || own.closed) return;
-      const found = query.trim() ? matchEmoji(EMOJI, query.trim(), language) : EMOJI.slice(0, 40).map((entry) => ({ char: entry.char, name: (language === "it" ? entry.it : entry.en)[0] ?? "" }));
-      first = found[0]?.char ?? null;
-      grid.replaceChildren(...found.map(({ char, name }) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "cm-fub-page-emoji-choice";
-        button.textContent = char;
-        button.setAttribute("aria-label", name.replace(/_/g, " "));
-        button.title = name.replace(/_/g, " ");
-        own.listen(button, "click", () => choose(char));
-        return button;
-      }));
-      if (found.length === 0) {
-        const none = document.createElement("p");
-        none.className = "cm-fub-page-empty";
-        none.textContent = liveStrings.t("page.icon.none");
-        grid.append(none);
-      }
-    }, () => {});
-  };
-  const search = textField({
-    label: liveStrings.t("page.icon.search"),
-    labelHidden: true,
-    placeholder: liveStrings.t("page.icon.search"),
-    lifetime: own,
-    onInput: (value) => show(value),
-    onSubmit: () => { if (first) choose(first); },
-  });
-  body.append(search.element, figures, grid);
-  if (data.icon) {
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "cm-fub-page-tool";
-    remove.textContent = liveStrings.t("page.icon.remove");
-    own.listen(remove, "click", () => choose(null));
-    body.append(remove);
-  }
-  show("");
-  const popover = openPopover({
-    anchor,
-    content: body,
-    label: liveStrings.t("page.icon.picker"),
-    placement: "bottom",
-    align: "start",
-    className: "cm-fub-page-popover",
-    lifetime: life,
-    onClose: () => {
-      own.close();
-      closed();
-    },
-  });
-  search.focus();
-  return popover;
 }
 
 /// La copertina: un'immagine del vault (il path, come in `![](…)`), un colore
@@ -878,7 +808,6 @@ export function mountReadingHeader(
     openType: options.openType,
     classes: () => data.classes,
     openProperty: noop,
-    addProperty: noop,
     addDescription: noop,
     toBody: noop,
     focusText: noop,

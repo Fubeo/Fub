@@ -113,6 +113,20 @@ describe("la testata in Scrittura", () => {
     expect(toggle(header(view))?.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("dopo «Altre N» il fuoco resta sul pulsante, anche quando la testata si rifà", () => {
+    const view = mount(NOTE);
+    toggle(header(view))!.focus();
+    toggle(header(view))!.click();
+    expect(document.activeElement).toBe(toggle(header(view)));
+    expect(toggle(header(view))?.textContent).toBe("Meno proprietà");
+    const at = view.state.doc.toString().indexOf("Biblioteca");
+    view.dispatch({ changes: { from: at, to: at + "Biblioteca".length, insert: "Archivio" } });
+    expect(document.activeElement).toBe(toggle(header(view)));
+    toggle(header(view))!.click();
+    expect(document.activeElement).toBe(toggle(header(view)));
+    expect(toggle(header(view))?.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("in `hidden` le proprietà stanno tutte dietro «Altre N»", () => {
     const view = mount(NOTE, "hidden");
     expect(rows(header(view))).toEqual([]);
@@ -138,13 +152,13 @@ describe("la testata in Scrittura", () => {
     expect(view.contentDOM.textContent).toContain("stato: In corso");
   });
 
-  it("«Aggiungi una proprietà» e «Aggiungi una descrizione» scrivono la voce e ci portano dentro", () => {
+  it("«Aggiungi una proprietà» apre il suo menu (`add-menu.dom.test.ts`); «Aggiungi una descrizione» scrive la voce e ci porta dentro", async () => {
     const view = mount("---\nstato: aperto\n---\nTesto");
     header(view).querySelector<HTMLElement>(".cm-fub-page-props-add")!.click();
-    expect(view.state.doc.toString()).toBe("---\nstato: aperto\n\n---\nTesto");
-    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
-    // Lo YAML è aperto: si torna al testo, si toglie la riga vuota.
-    view.dispatch({ changes: { from: 18, to: 19 }, selection: { anchor: view.state.doc.length - 1 } });
+    // Il menu, non il cursore nel frontmatter: la nota non cambia.
+    expect(view.state.doc.toString()).toBe("---\nstato: aperto\n---\nTesto");
+    await vi.waitFor(() => expect(document.querySelector(".cm-fub-prop-add")).not.toBeNull());
+    (document.querySelector(".cm-fub-prop-add input") as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     const add = [...header(view).querySelectorAll<HTMLElement>(".cm-fub-page-tool")]
       .find((button) => button.textContent === "Aggiungi una descrizione");
     add!.click();

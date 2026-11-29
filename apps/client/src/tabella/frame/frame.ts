@@ -39,17 +39,21 @@
 import { resolvedLanguage, t, type Key } from "../../i18n/strings";
 import { iconButton, labelButton } from "../../kit";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import type { TableAlign, TableBlock, TableCaps, TableClipboard, TableEdit, TableMenuEntry, TableSize } from "../adapter";
-import { clipboardData, clipboardRows, cutMoves, cutTarget, pasteTargets, tellCutOnce, type CutMark } from "../clipboard";
+import type { TableAlign, TableCaps, TableClipboard, TableEdit, TableMenuEntry, TableSize } from "../adapter";
+import { clipboardData, clipboardRows, cutMoves, cutTarget, pasteTargets, tellCopyOnce, tellCutOnce, type CutMark } from "../clipboard";
 import { structureEdit, TABLE_ALIGNS, TABLE_COMMANDS, tableCommand, type TableCommandContext, type TableTarget } from "../commands";
 import { columnCompletion, type ColumnCompletion } from "../completion";
 import { editingIntent, sheetIntent, type TableFormat } from "../keys";
 import { boundedShape, dataEdge, isMultiCell, nextInRange, type Cell, type Move, type Range, type Shape } from "../navigation";
+import { cellNear } from "./near";
+import { blank, columnName, inside, one, overlay } from "./pieces";
+
+export { columnName };
 import { fillCopy, fillRange, fillToEndRange, rangeBetween, wholeRange, withRange } from "../selection";
 import { fillSeries, todayText } from "../series";
 import { sumAbove } from "../sum";
 import { animate } from "../../moto";
-import { motionAllowed, offsetWithin, playChange, SELECT_EASE, SELECT_MS, snapshotChange, type ChangeSnapshot } from "./motion";
+import { motionAllowed, offsetWithin, playChange, SELECT_EASE, SELECT_MS, selectionMoves, snapshotChange, type ChangeSnapshot } from "./motion";
 import { composingKey } from "../../kit/ime";
 
 /// Ciò che la cornice chiede a chi ospita la tabella.
@@ -75,8 +79,9 @@ export interface TableFrameHost {
   draft?(edit: TableEdit): boolean;
   undo(): void;
   redo(): void;
-  /// Esce dalla tabella, prima o dopo.
-  leave(where: "before" | "after"): void;
+  /// Esce dalla tabella, prima o dopo; `block` (Esc) la lascia scelta come
+  /// blocco dove l'ospite lo sa fare, altrimenti dopo.
+  leave(where: "before" | "after" | "block"): void;
   /// Un clic con Ctrl su un link o un tag in una cella: `true` se l'ha seguito.
   activate?(event: MouseEvent): boolean;
   /// Un'enfasi sulle celle scelte; `false` se il formato non l'ha.
@@ -136,6 +141,9 @@ const PROPOSAL = "is-proposal";
 /// I tasti che da soli non scrivono e non spostano il cursore: tenerli non
 /// toglie il colore della proposta.
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
+
+/// Dove il fuoco va senza lasciare la tabella: il suo menu, la barra, un dialogo.
+const KEEPS_SELECTION = '[role="menu"], [role="dialog"], [role="toolbar"], [role="listbox"]';
 
 /// Gli avvisi che la Tabella dà una volta sola in una sessione: il primo
 /// completamento, la prima somma scritta come valore, il primo «=».
@@ -253,7 +261,7 @@ export class TableFrame {
       this.#host.focused?.();
       this.#placeOverlays();
     });
-    this.#life.listen(this.#grid, "focusout", () => queueMicrotask(() => this.#placeOverlays()));
+    this.#life.listen(this.#grid, "focusout", () => queueMicrotask(() => this.#blurred()));
     // La griglia scorsa di lato lo dice con `data-scrolled`: la pelle della
     // Live dà il fondo del foglio ai numeri delle righe fermi a sinistra solo
     // allora, quando le celle ci passano sotto. A inizio corsa sotto non c'è
@@ -315,7 +323,7 @@ export class TableFrame {
     if (this.#active) this.#active = this.#clamp(this.#active);
     this.#others = this.#others.map((range) => this.#clampRange(range));
     this.#render();
-    if (snapshot) playChange(snapshot, this.#grid, this.#cells, this.#texts, this.element);
+    if (snapshot) playChange(snapshot, this.#grid, this.#cells, this.#texts, this.element, { letters: this.#letters, rows: this.#rowHeads });
   }
 
   /// Porta il fuoco nella tabella: sulla prima o sull'ultima riga (entrando
@@ -587,9 +595,9 @@ export class TableFrame {
   /// Posa un riquadro sul posto `box` già misurato (o lo nasconde): la prima
   /// volta senza scivolare, poi scivola da `was`, il posto di prima, in
   /// `SELECT_MS`. Il posto è dell'impaginazione (`left`, `top`, `width`,
-  /// `height`); il moto è soltanto `transform`, con `moto`, perché nella
-  /// pagina le transizioni del CSS sono spente (`skin/motion.css`). Qui si
-  /// scrive soltanto: niente letture del layout.
+  /// `height`); il moto è soltanto `transform`, con `moto`, che sa
+  /// interrompersi e ripartire da dov'era. Qui si scrive soltanto: niente
+  /// letture del layout.
   #place(
     element: HTMLElement,
     box: { left: number; top: number; width: number; height: number } | null,
@@ -641,13 +649,13 @@ export class TableFrame {
     const writable = this.hasFocus() && this.#editing === null && !this.#host.readOnly();
     const corner = this.#box({ r0: range.r1, c0: range.c1, r1: range.r1, c1: range.c1 });
     const whole = placed[0]!.box;
-    const moves = this.#moves();
+    const moves = selectionMoves();
     // Si scrive.
     for (const { element, box, was } of placed) this.#place(element, box, was, moves);
     this.#selectionBox.classList.toggle("is-multi", isMultiCell(range) || this.#others.length > 0);
     this.#fillHandle.hidden = !writable || corner === null;
     if (corner && writable) {
-      this.#fillHandle.style.transform = `translate(${corner.left + corner.width}px, ${corner.top + corner.height}px)`;
+      this.#fillHandle.style.translate = `${corner.left + corner.width}px ${corner.top + corner.height}px`;
     }
     const [start, end] = this.#handles;
     start.hidden = end.hidden = !writable || whole === null;
@@ -891,7 +899,24 @@ export class TableFrame {
       this.#select(this.active, false);
       return;
     }
-    this.#host.leave("after");
+    this.#host.leave("block");
+  }
+
+  /// Il fuoco uscito verso il testo o la pagina chiude il taglio e gli altri
+  /// intervalli, e la selezione torna alla cella attiva (`onBlur` del
+  /// prototipo, 3702). Verso un menu, una barra, un dialogo o un'altra
+  /// finestra resta tutto: il gesto torna qui.
+  #blurred(): void {
+    const doc = this.#grid.ownerDocument;
+    const there = doc.activeElement;
+    if (!this.hasFocus() && this.#grid.isConnected && doc.hasFocus() && !there?.closest(KEEPS_SELECTION)) {
+      this.#cut = null;
+      this.#adding = false;
+      this.#others = [];
+      this.#anchor = this.#focus = this.active;
+      this.#active = null;
+      this.#paintSelection();
+    } else this.#placeOverlays();
   }
 
   /// Canc: svuota ogni intervallo scelto, in un passo solo.
@@ -1373,8 +1398,8 @@ export class TableFrame {
     mark.hidden = false;
   }
 
-  /// Segue il puntatore fino al rilascio, cella per cella.
-  #follow(over: (cell: Cell) => void, done: () => void): void {
+  /// Segue il puntatore fino al rilascio, cella per cella (`near`: anche appena fuori).
+  #follow(over: (cell: Cell) => void, done: () => void, near = false): void {
     this.#drag?.close();
     const drag = openLifetime();
     this.#drag = drag;
@@ -1382,7 +1407,8 @@ export class TableFrame {
     drag.listen(doc, "mousemove", (move) => {
       const under = doc.elementFromPoint?.(move.clientX, move.clientY) ?? null;
       const hit = this.#positionOf(under);
-      if (hit?.kind === "cell") over(hit);
+      const cell = hit?.kind === "cell" ? hit : near ? cellNear(this.#cells, move.clientX, move.clientY) : null;
+      if (cell) over(cell);
     });
     drag.listen(doc, "mouseup", () => {
       drag.close();
@@ -1410,7 +1436,7 @@ export class TableFrame {
         return;
       }
       this.fill(source, target);
-    });
+    }, true);
   }
 
   /// Riempie `target` a partire da `source`, che vi sta dentro a un capo:
@@ -1453,16 +1479,14 @@ export class TableFrame {
     return this.apply({ kind: "set", blocks }, { anchor: { row: target.r0, column: target.c0 }, focus: { row: target.r1, column: target.c1 } });
   }
 
-  /// Il doppio clic sulla maniglia: la serie scende quanto la colonna
-  /// accanto, senza scrivere sopra una cella piena (`fillToEndRange`).
+  /// Il doppio clic sulla maniglia: la serie scende fino all'ultima riga
+  /// (`fillToEndRange`); si annulla con un passo solo.
   #fillToEnd(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
     if (this.#host.readOnly() || this.#refuseMany()) return;
     const source = this.range;
-    const { rows, columns } = this.#host.size();
-    const filled = (row: number, column: number) => this.#host.cellText(row, column).trim() !== "";
-    const target = fillToEndRange(source, rows, columns, filled, this.#host.caps().headerRows);
+    const target = fillToEndRange(source, this.#host.size().rows, this.#host.caps().headerRows);
     if (target) this.fill(source, target);
   }
 
@@ -1644,11 +1668,7 @@ export class TableFrame {
     const data = this.#clipboard(this.range);
     event.clipboardData.setData("text/plain", data.text);
     event.clipboardData.setData("text/html", data.html);
-    if (cut && !this.#host.readOnly()) this.#markCut(this.range, data.text);
-    else if (this.#cut) {
-      this.#cut = null;
-      this.#paintSelection();
-    }
+    this.#copied(this.range, data.text, cut);
   }
 
   /// Copia e taglio dal menu: gli appunti rispondono dopo, e intanto la
@@ -1664,15 +1684,20 @@ export class TableFrame {
       return;
     }
     if (this.#life.closed) return;
-    if (!cut || this.#host.readOnly()) {
-      if (this.#cut) {
-        this.#cut = null;
-        this.#paintSelection();
-      }
-      return;
+    if (cut && !this.#host.readOnly() && this.#clipboard(range).text !== data.text) return;
+    this.#copied(range, data.text, cut);
+  }
+
+  /// Gli appunti hanno le celle: il taglio le segna; la copia toglie un segno
+  /// vecchio e, la prima volta della sessione, dice dove si incollano.
+  #copied(range: Range, text: string, cut: boolean): void {
+    if (cut && !this.#host.readOnly()) return this.#markCut(range, text);
+    if (this.#cut) {
+      this.#cut = null;
+      this.#paintSelection();
     }
-    if (this.#clipboard(range).text !== data.text) return;
-    this.#markCut(range, data.text);
+    const told = this.#host.notice ? tellCopyOnce(range) : null;
+    if (told) this.#host.notice!(told);
   }
 
   #paste(event: ClipboardEvent): void {
@@ -1719,40 +1744,4 @@ export class TableFrame {
       { anchor: { row: destination.r0, column: destination.c0 }, focus: { row: destination.r1, column: destination.c1 } },
     );
   }
-}
-
-const one = (row: number, column: number): TableTarget => ({ anchor: { row, column }, focus: { row, column } });
-
-/// Un blocco di celle vuote grande come `range`.
-function blank(range: Range): TableBlock {
-  return {
-    row: range.r0,
-    column: range.c0,
-    rows: Array.from({ length: range.r1 - range.r0 + 1 }, () => Array.from({ length: range.c1 - range.c0 + 1 }, () => "")),
-  };
-}
-
-/// Un riquadro sopra le celle, nascosto finché non lo si posa.
-function overlay(className: string): HTMLElement {
-  const element = document.createElement("div");
-  element.className = className;
-  element.setAttribute("aria-hidden", "true");
-  element.hidden = true;
-  return element;
-}
-
-function inside(range: Range, row: number, column: number): boolean {
-  return row >= range.r0 && row <= range.r1 && column >= range.c0 && column <= range.c1;
-}
-
-/// Il nome di una colonna come nei fogli di calcolo: A … Z, AA, AB, …
-export function columnName(index: number): string {
-  let name = "";
-  let n = index + 1;
-  while (n > 0) {
-    const rest = (n - 1) % 26;
-    name = String.fromCharCode(65 + rest) + name;
-    n = Math.floor((n - 1) / 26);
-  }
-  return name;
 }

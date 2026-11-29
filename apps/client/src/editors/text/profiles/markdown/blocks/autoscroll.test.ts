@@ -48,22 +48,24 @@ describe("la curva e il tetto", () => {
 
   it("non supera il tetto, nemmeno oltre la fascia", () => {
     expect(edgeSpeed(EDGE_PX * 3)).toBe(TOP_SPEED);
-    expect(TOP_SPEED).toBe(800);
+    // Il prototipo: al più 13 px a fotogramma, a 60 Hz.
+    expect(TOP_SPEED).toBe(780);
   });
 });
 
 describe("la rampa", () => {
-  it("la velocità piena arriva in mezzo secondo", () => {
-    expect(RAMP_MS).toBe(500);
+  it("la velocità piena arriva dopo i 25 fotogrammi del prototipo", () => {
+    expect(RAMP_MS).toBeCloseTo(416.67, 1);
     const scroll = edgeScroll();
-    // Dopo mezzo secondo un fotogramma di 100 ms scorre 80 px (800 px/s).
+    // Finita la rampa un fotogramma di 100 ms scorre 78 px (780 px/s).
     for (let t = 0; t < RAMP_MS; t += 10) scroll.step(EDGE_PX, 10);
-    expect(scroll.step(EDGE_PX, 100)).toBe(80);
+    expect(scroll.step(EDGE_PX, 100)).toBe(78);
   });
 
-  it("nel primo mezzo secondo scorre la metà di quanto farebbe a velocità piena", () => {
-    expect(run(EDGE_PX, 496)).toBeGreaterThan(190);
-    expect(run(EDGE_PX, 496)).toBeLessThan(210);
+  it("durante la rampa scorre la metà di quanto farebbe a velocità piena", () => {
+    // 780 px/s per 0,4167 s, a metà: circa 162 px.
+    expect(run(EDGE_PX, 416)).toBeGreaterThan(152);
+    expect(run(EDGE_PX, 416)).toBeLessThan(172);
   });
 
   it("sfiorare il bordo non fa partire la pagina", () => {

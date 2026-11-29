@@ -25,10 +25,11 @@ import {
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
 import { mountBaseToolbar } from "./toolbar";
+import { announceMove, choiceCell } from "./choice-cell";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { listFooter, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
-import { calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
+import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
 import { renderTimeline, timelineState, type TimelineRow, type TimelineState } from "./timeline";
 import { readOnlyColumn, sameKey, sortedBy } from "./sort";
@@ -39,6 +40,7 @@ import { keyboardPlatform } from "../../ui/commands";
 import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/field-history";
 import { writeClipboardText } from "../../platform/clipboard";
 import { composingKey } from "../../kit/ime";
+import { laneDropTarget } from "./lane-drop";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
 /// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
@@ -679,8 +681,8 @@ export function mountBaseSurface(
     if (!destroyed) onScreen();
     else if (!quiet) notify(message, "guasto");
   };
-  const editCell = async (row: BaseRow, column: string, value: string | null): Promise<void> => {
-    if (!plan || readOnlyColumn(column)) return;
+  const editCell = async (row: BaseRow, column: string, value: string | null): Promise<boolean> => {
+    if (!plan || readOnlyColumn(column)) return false;
     const expected = expectedProperty(row, column);
     const view = plan.view;
     const definition = source;
@@ -689,7 +691,7 @@ export function mountBaseSurface(
     try {
       const mutations = await prepareBaseMutations(deps, definition, view, [{ doc: row.doc, key: column, expected, value }]);
       for (const mutation of mutations) await writeProperty(mutation);
-      if (!destroyed) await reload(true);
+      if (!destroyed) await reload(true); return true;
     } catch (failure) {
       const message = t("base.cell.unsaved", { name: noteTitle(row.doc), reason: errorText(failure) });
       // No optimistic overwrite. The original observation stays on screen and
@@ -701,7 +703,7 @@ export function mountBaseSurface(
         notice = errorText(failure);
         draw();
         status.textContent = notice;
-      } else presentError(failure);
+      } else presentError(failure); return false;
     }
   };
   // La conferma di una cella in modifica (`cellDrafts`). Si scrive contro la
@@ -1280,6 +1282,7 @@ export function mountBaseSurface(
     field.dataset.column = column;
     const value = row.values[column];
     const writable = !readOnly && !readOnlyColumn(column) && value?.kind !== "error";
+    const pill = choiceCell({ types: propertyTypes, property: columnProperty(column), value, doc: row.doc, writable, label: `${row.doc} ${column}`, write: (name) => editCell(row, column, JSON.stringify(name)) });
     if (value?.kind === "bool") {
       const control = document.createElement("input");
       control.type = "checkbox";
@@ -1288,7 +1291,7 @@ export function mountBaseSurface(
       control.setAttribute("aria-label", `${row.doc} ${column}`);
       control.addEventListener("change", () => void editCell(row, column, control.checked ? "true" : "false"));
       field.append(control);
-    } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number")) {
+    } else if (pill) { field.append(pill); } else if (writable && (!value || value.kind === "empty" || value.kind === "text" || value.kind === "number")) {
       const control = document.createElement("input");
       control.type = "text";
       control.value = cellText(value);
@@ -1744,10 +1747,9 @@ export function mountBaseSurface(
     const board = document.createElement("div");
     board.className = "base-kanban";
     const writable = !readOnly && !readOnlyColumn(key);
-    /// Sposta una scheda in una corsia: scrive il valore nella nota, con la
-    /// revisione letta (`editCell`).
+    /// Sposta una scheda in una corsia: la nota prende il valore, e un avviso lo dice.
     const move = (row: BaseRow, name: string) => {
-      if (cellText(row.values[key]) !== name) void editCell(row, key, JSON.stringify(name));
+      if (cellText(row.values[key]) !== name) void announceMove(editCell(row, key, JSON.stringify(name)), row.doc, columnProperty(key) ?? key, name);
     };
     const remember = (name: string) => {
       let lanes = localLanes.get(view);
@@ -1832,7 +1834,7 @@ export function mountBaseSurface(
         const opener = button(row.doc, () => open(row.doc));
         card.append(opener);
         if (writable) {
-          card.addEventListener("dragstart", (event) => event.dataTransfer?.setData("application/x-fub-base-doc", row.doc));
+          card.addEventListener("dragstart", (event) => event.dataTransfer?.setData(BASE_DOC_MIME, row.doc));
           // Da tastiera: Alt ← e Alt → spostano la scheda nella corsia
           // accanto, come il trascinamento.
           opener.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
@@ -1847,10 +1849,8 @@ export function mountBaseSurface(
         lane.append(card);
       }
       if (writable) {
-        lane.addEventListener("dragover", (event) => event.preventDefault());
-        lane.addEventListener("drop", (event) => {
-          event.preventDefault();
-          const target = page.find((row) => row.doc === event.dataTransfer?.getData("application/x-fub-base-doc"));
+        laneDropTarget(lane, (doc) => {
+          const target = page.find((row) => row.doc === doc);
           if (target) move(target, name);
         });
       }
@@ -2556,11 +2556,11 @@ export function mountBaseSurface(
   };
 }
 
-/// Una Base incorporata in una nota, da un blocco ```` ```base ```` o da un
-/// `![[Nome.base]]`: la stessa superficie e le stesse porte di un `.base`
-/// aperto. La monta la resa registrata da `renderer.ts` quando questo modulo
-/// è arrivato; `vault` è quello in cui la resa è partita (FUB-001). Torna come
-/// smontarla, o niente se il payload non è una Base.
+/// Una Base incorporata in una nota: un `![[Nome.base]]` (payload con `base`)
+/// ha la superficie, le porte e i gesti di un `.base` aperto e scrive nel file;
+/// un blocco ```` ```base ```` resta da leggere. La monta `renderer.ts` col
+/// modulo arrivato; `vault` è quello in cui la resa è partita (FUB-001). Torna
+/// come smontarla, o niente se il payload non è una Base.
 export function mountBaseEmbed(host: HTMLElement, payload: unknown, context: CustomRenderContext, vault: string | undefined, onOpenDocument: (doc: string) => void | Promise<void>, documentWrites?: BaseDocumentWrites): (() => void) | undefined {
   const parsed = parseBaseEmbed({ node: "custom", ns: BASE_RENDERER_NS, payload, fallback: [] });
   if (!parsed) return;

@@ -389,7 +389,9 @@ export const S_TESTATA = [
   })),
   // Il menu «/» (N12, T84) su una riga vuota della Live, coi comandi veri di
   // `fub.formatting`: aperto, filtrato, un comando rapido, niente trovato, i
-  // passi di tabella, colore e data, poi la finestra minima e il foglio.
+  // passi di tabella e colore, «/data» che scrive «@» e apre le proposte di
+  // persone e date come nel prototipo della cornice, poi la finestra minima e
+  // il foglio.
   ...[
     ["slash-01-aperto", "Il menu «/» appena aperto: una colonna, le sei tessere dei più usati con la prima accesa, i gruppi e il disegno in fondo", ["/"]],
     ["slash-02-filtro", "Il menu «/» filtrato da «tit»: un elenco solo, la parte trovata in evidenza, «Cerca fra tutti i comandi» in fondo", ["/tit"]],
@@ -397,10 +399,10 @@ export const S_TESTATA = [
     ["slash-04-nessuno", "Il menu «/» senza risultati: lo dice, e Invio cerca fra tutti i comandi", ["/qwerty"]],
     ["slash-05-tabella", "Il passo della tabella, allargato a 3 × 4", ["/tabella", "@Enter", "@ArrowRight"]],
     ["slash-06-colore", "Il passo del colore: il testo e il fondo, coi nomi", ["/colore", "@Enter"]],
-    ["slash-07-data", "Il passo della data: i giorni a portata e il calendario", ["/data", "@Enter"]],
+    ["slash-07-data", "«/data» scrive «@»: le proposte di persone e date", ["/data", "@Enter"], undefined, false, ".cm-tooltip-autocomplete"],
     ["slash-08-stretta", "Il menu «/» nella finestra minima, scesi nelle righe: il titolo del gruppo resta in cima", ["/", "@ArrowDown", "@Tab", "@Tab"], { width: 800, height: 800 }],
     ["slash-09-dito", "Il menu «/» toccato col dito: un foglio in fondo, righe da 44 px", ["/"], { width: 800, height: 800 }, true],
-  ].map(([id, title, keys, viewport, touch]) => ({
+  ].map(([id, title, keys, viewport, touch, arrival = ".slash-panel"]) => ({
     id,
     title,
     query: "live=riga-vuota&slash=1",
@@ -420,7 +422,7 @@ export const S_TESTATA = [
         if (key.startsWith("@")) await page.keyboard.press(key.slice(1));
         else await page.keyboard.type(key);
       }
-      await page.waitForSelector(".slash-panel");
+      await page.waitForSelector(arrival);
       // Poi due fotogrammi, perché il pannello si posi.
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     },

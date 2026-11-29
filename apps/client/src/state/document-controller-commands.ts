@@ -33,6 +33,8 @@ import {
   type Tab,
 } from "./layout";
 import { registerShellCommand } from "../ui/commands";
+import { chooseBlocks } from "./blocks-choice";
+import { blocksPreferred } from "./editor-blocks";
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
@@ -92,6 +94,11 @@ function stepRecentTab(step: 1 | -1): void {
   void focusShownAfter(synchronize());
 }
 
+/// Accende o spegne i blocchi e lo dice, come la casella del menu «…».
+export function toggleBlocks(): Promise<boolean> {
+  return chooseBlocks(!blocksPreferred());
+}
+
 export function registerCommands(): void {
   // Le modalità come comandi (§18.2): erano bottoni nel commutatore, cioè
   // raggiungibili col mouse e con nient'altro. Passano dalla stessa porta del
@@ -142,6 +149,17 @@ export function registerCommands(): void {
     layer: "profile",
     available: () => offersMode(focusedModes(), "blocks"),
     run: () => void setMode("blocks"),
+  });
+  // Maniglie e selezione dei blocchi (`editor.blocks`), dal lanciatore e dalla
+  // palette come dal menu «…» della pagina (prototipo, `CMDS`: «Blocchi:
+  // maniglie e selezione»). È la stessa preferenza delle Impostazioni: vale
+  // per tutte le note, e le superfici montate la sentono da `setting_changed`.
+  registerShellCommand({
+    id: "shell.blocks.toggle",
+    title: "commands.blocks.toggle",
+    description: "commands.blocks.toggle.desc",
+    layer: "global",
+    run: () => void toggleBlocks(),
   });
   // La vista sorgente di una scheda (ADR 0203): lo stesso documento, sulla
   // stessa sessione, nella superficie che la sua dichiara come sorgente — un

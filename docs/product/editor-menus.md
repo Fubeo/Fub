@@ -28,8 +28,12 @@ quando la voce è accesa), il nome e a destra, in grigio e in monospazio, la
 scorciatoia o la freccia del sottomenu. La scorciatoia si scrive coi tasti
 separati da uno spazio e coi nomi della tastiera italiana: «Ctrl K», «Ctrl
 Maiusc V», «Canc»; a chi ascolta arriva com'è (`aria-keyshortcuts`). Fuori dai
-menu (suggerimenti, spazio comandi) resta la forma «Ctrl+K». Una spiegazione non va
-mai a capo: sta a destra in grigio, tagliata se non ci sta. Una voce che offre
+menu (suggerimenti, spazio comandi) resta la forma «Ctrl+K». Una spiegazione
+piccola, come «lo stesso blocco in più note», sta sotto il nome, in grigio e in
+una riga sola, tagliata se non ci sta: la voce resta una riga, con la figura e
+la freccia centrate, come nel prototipo della cornice. Accanto al nome
+allargherebbe il menu. Su una voce con la scorciatoia la spiegazione la sente
+soltanto chi ascolta. Una voce che offre
 due o tre gesti col loro segno, come **Copia come**, li tiene nella riga
 invece che in un sottomenu: tre tastini coi segni di Markdown, HTML e testo
 senza formattazione. Accesa la riga, il nome del formato scelto compare
@@ -84,8 +88,13 @@ testo scelto), Seleziona tutto e le voci in più dell'editor. «Cerca
 nel documento» c'è dove l'editor ha la sua barra di ricerca: note, documenti
 di Word, codice; non su PDF, immagini, fogli e lavagne.
 
-Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello. Una
-voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
+Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
+L'eccezione è il menu ⋯ di una nota, che ne tiene fino a quattordici in due
+gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato: le
+caselle e le scelte della scrittura stanno insieme e si cambiano senza
+chiudere il menu. La spunta di una casella cambia subito; se la scelta non si
+scrive (il disco non risponde, la nota non si riscrive più), torna com'era e un
+avviso dice perché, così il menu non mostra mai una scelta che non c'è. Una voce che adesso non si può fare non c'è; resta grigia soltanto quando dice
 perché. Le parole sono quelle del lessico dei menu (`i18n/lexicon.ts`): «Togli
 il link», «Apri con un'altra app», «Mostra nell'esploratore», «Incolla senza
 formattazione».
@@ -106,16 +115,26 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Sotto il puntatore | Voci |
 |---|---|
 | Testo | Incolla; Trasforma il blocco ▸, Inserisci un blocco… (`/`); Copia il link a questo punto |
-| Selezione | la barra degli appunti; Collega a una nota… (Ctrl K), Copia come (i tre formati nella riga); Estrai in una nota nuova |
+| Selezione | la barra degli appunti; Link… (Ctrl K), Copia come (i tre formati nella riga); Estrai in una nota nuova |
 | Link alla nota | Apri, Apri a lato, Copia il link, Togli il link |
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Togli il link |
 | Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
+| Persona (link a una persona) | Apri la nota di «Anna», Sbircia; Togli la menzione, che lascia il nome come testo |
+| Commento | Apri la discussione, Risolvi (con l'avviso e «Annulla»), Copia il testo commentato |
+| Scadenza di un compito (`📅`) | Cambia la data… (il calendario), Aggiungi un promemoria…; Togli la scadenza |
+| Valore dal foglio | Apri il foglio su questa cella, Copia il valore, Ferma il valore com'è adesso (diventa testo e non segue più il foglio) |
+| Scheda di un PDF | con un passo scelto Copia e Copia con la citazione; Estrai il passo nella nota (spento finché non c'è il motore dei PDF), Annota, Copia il link alla pagina; Apri in una linguetta, Mostra come ▸; Togli dalla nota |
+| Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
 | Titolo | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
 | Elenco e attività | Segna come fatta, Aumenta o Riduci il rientro, Tipo di elenco ▸ |
 | Blocco di codice | Copia il codice, Linguaggio ▸, «Togli il blocco, tieni il testo» in fondo |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
 | Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota |
+
+La testata nomina la cosa: la persona, il testo commentato, la data per esteso,
+il file con la cella o la pagina. Le schede hanno le voci del gruppo «Scheda»
+della barra; in sola lettura non c'è niente che cambi il file.
 
 Il tasto destro fuori dalla selezione porta lì il cursore; dentro, la lascia.
 In Lettura il menu offre «Modifica qui», che porta il cursore nel punto
@@ -130,10 +149,21 @@ coprirli: dove sotto non c'è posto va sopra, poi a destra o a sinistra, e
 solo se la finestra non ha posto da nessuna parte resta dentro di lei anche
 sopra la cosa scelta.
 
-Il menu nasce dal punto del clic, in meno di un quinto di secondo: testata,
-barra e voci arrivano una dopo l'altra, il sottomenu entra da destra, e
-chiuso il menu sfuma senza muoversi. I menu a tendina entrano con una
-dissolvenza breve. Col moto ridotto niente si muove.
+Il menu nasce dal punto del clic in meno di un quinto di secondo. Testata,
+barra e voci salgono dal basso una dopo l'altra, 15 ms l'una dall'altra, e la
+riga della ricerca in fondo arriva con la decima: l'entrata intera dura meno
+di mezzo secondo. L'icona della testata fa un piccolo salto. Il sottomenu
+entra da destra in un quinto di secondo; chiuso con Esc o con un clic fuori,
+il menu si stringe appena e sfuma. La pastiglia della voce accesa scivola da
+una voce all'altra e sfuma quando nessuna voce è accesa; una scelta in riga o
+una parte della barra degli appunti premuta fa un piccolo rimbalzo.
+
+I menu a tendina (il «…» del riquadro, quelli della barra di formato e della
+mini-barra) si aprono sotto il pulsante, larghi quanto le loro voci, e
+scendono di 4 px mentre appaiono, come i pannelli, le anteprime dei link e il
+menu del «/». Gli avvisi salgono dal basso di 8 px. Col moto ridotto niente
+si muove e niente sfuma: menu, pannelli, avvisi, spazio comandi e sbirciata
+ci sono e basta.
 
 Su Linux il menu compare alla pressione del tasto destro, non al rilascio come
 su Windows. Il rilascio che segue non lo chiude e non sceglie la voce che
@@ -155,11 +185,13 @@ Maiusc+tasto destro, che dà sempre il menu del sistema.
 La **mini-barra** è una fila compatta, scura di giorno e color foglio di
 notte, con quest'ordine: «Trasforma» (lo stesso menu «Trasforma in» dello
 stile nella [barra di formato](editor-toolbar.md)), Grassetto, Corsivo,
-Sottolineato, Barrato, Codice in riga, Collega, Colore e «Commenta». Ogni
+Sottolineato, Barrato, Codice in riga, Link, Colore e «Commenta». Ogni
 pulsante esegue l'azione della sua scorciatoia, con lo stesso passo
 d'annullamento, e la sua didascalia dice la scorciatoia vera della persona
-(Ctrl B, Ctrl K, Ctrl Alt M…). «Collega» fa ciò che fa Ctrl K: il riquadro
-«Collegamento» in Scrittura, il wikilink in Sorgente. «Colore» apre
+(Ctrl B, Ctrl K, Ctrl Alt M…). «Link» fa ciò che fa Ctrl K: il riquadro
+del link («Inserisci un link») in Scrittura, il wikilink in Sorgente. Il link
+ha un nome solo, «Link», in mini-barra, menu, riquadro e barra di formato,
+come il titolo del comando del registro. «Colore» apre
 le due righe dei nove [colori](editor-note-extras.md#i-colori), Testo e Sfondo; il colore già dato
 alla selezione è segnato, e un clic lo toglie. «Commenta» apre il primo
 messaggio della discussione sulla selezione, come Ctrl Alt M: su più blocchi
@@ -194,9 +226,12 @@ telefono, sotto i 600 px o col dito, è un foglio a tutta larghezza in fondo
 alla finestra, sopra la tastiera, con righe da 44 px. Vale in ogni modalità di
 scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
 
-- **In alto, i sei più usati**, come tessere con l'icona e una parola. In un
+- **In alto, i sei più usati**, come tessere con l'icona e una parola: una
+  parola del nome intero della riga, così tessera e riga non sembrano due
+  comandi («Puntato» per «Elenco puntato», «Attività» per «Elenco di
+  attività»; solo «Piega» resta più corta di «Ripiegabile»). In un
   vault nuovo: Attività, Titolo, Riquadro, Tabella, Base (con le Basi accese)
-  e Punti; senza Base, Codice prende il sesto posto. L'uso li riordina: prima i Preferiti,
+  e Scheda (`![[`), come il prototipo; senza Base, Puntato. L'uso li riordina: prima i Preferiti,
   poi i blocchi scelti di recente, poi l'ordine scritto; una voce nascosta
   lascia il posto alla seguente, e stili e comandi del vault non diventano
   tessere (`byUse` in `panels/slash/rank.ts`). A menu appena aperto Invio mette
@@ -205,15 +240,14 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   destra, in grigio, ciò che si scrive per farne a meno (`- [ ]`, `##`), o «›»
   per le voci che aprono un passo. I gruppi sono Testo, Elenchi, Blocchi,
   Codice e formule, Collegamenti e media, Persone e date, Stile, Pagina e Dal
-  vault; i loro titoli restano in cima mentre si scorre. Tab salta al gruppo
-  dopo (le tessere sono una tappa), Maiusc+Tab torna.
+  vault; i loro titoli restano in cima mentre si scorre. Testo apre con Titolo 1-3 e Citazione, Codice e
+  formule con Formula e Formula in riga, i collegamenti col link a una nota
+  (`PINNED_ORDER`). Tab salta al gruppo dopo (le tessere sono una tappa), Maiusc+Tab torna.
 - **In fondo, il disegno** della voce scelta: una miniatura della forma del
   blocco, che cosa fa in una frase, come scriverlo senza menu e gli argomenti
   rapidi («Scrivendo `##` · anche `/h2`»). La stella mette la voce fra i
   Preferiti; «Nascondi dal menu» la toglie dal «/», e resta un comando.
-- **I tasti** non stanno nel pannello: li dice la riga dei suggerimenti della
-  banda di stato (frecce, Invio, Tab per il gruppo dopo, Esc che lascia il
-  testo, Ctrl+/ per tutti i comandi).
+- **I tasti** non stanno nel pannello: li dice la banda di stato.
 - **Trovare.** Scrivendo, l'elenco diventa uno solo, ordinato per
   pertinenza, con la parte trovata in evidenza, e in fondo «Cerca fra tutti i
   comandi». Con due lettere valgono gli inizi di parola, dei nomi in italiano
@@ -225,16 +259,18 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   risultati. I comandi rapidi vanno in cima: «/tab 3x4», «/col 3», «/code
   py», «/h2», «/domani», «/venerdì», «/fra una settimana».
 - **I passi.** Tabella (una griglia fino a 6 × 8), Colore (dieci testi e
-  dieci fondi, col nome), Data (i giorni vicini e il mese), Riquadro (la
-  galleria dei tipi), Link a una nota e Incorpora (le note, poi una sezione),
-  Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
+  dieci fondi, col nome), Riquadro (la galleria dei tipi), Link a una nota e
+  Incorpora (le note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
   nello stesso riquadro, sotto una testata col nome del passo; ⌫ o Esc tornano
   all'elenco. Finché il passo è aperto il «/nome» resta nel testo; Invio
   sceglie la voce accesa del passo e la mette al suo posto. Nella galleria dei diagrammi chi scrive subito il sorgente
   (`flowchart TD`) lo scrive in un recinto `mermaid` vuoto. Una tabella
   appena messa prende il fuoco sulla prima intestazione: si scrive nella
   cella. I venti colori non sono voci del «/»: stanno sotto «Colore ›» e
-  si trovano scrivendo («/blu»).
+  si trovano scrivendo («/blu»). Su una riga che resta vuota il colore
+  scelto aspetta la prima lettera, come Ctrl+B: si scrive già colorato, e
+  se il cursore esce o si preme Esc senza scrivere non resta niente nel
+  file ([i colori](editor-note-extras.md#i-colori)).
 - **Niente trovato.** Il pannello resta aperto e lo dice («Nessun blocco per
   «qwerty».»); la sola riga, accesa, cerca fra tutti i comandi, con Invio o
   Ctrl+/. Esc lascia il testo com'è.
@@ -242,7 +278,9 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   cambia le righe scelte, e il disegno in fondo dice il dopo.
 
 Scegliere una voce toglie il «/…» e applica il blocco come una sola modifica:
-un Annulla fa tornare il testo scritto. «e/o», «24/09» e gli indirizzi non lo
+un Annulla fa tornare il testo scritto. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
+vuota. Senza menu: >»); Data scrive «@»; Formula e Formula in riga aprono il
+campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo
 aprono, né dentro codice, link e formule.
 
 Le impostazioni, in Editor: «Menu «/» nel testo» (`editor.slash`) lo spegne;
@@ -310,79 +348,9 @@ degli appunti, Inserisci ▸, Sposta ▸, Ordina la colonna ▸, Allinea la colo
 
 ## L'albero, le schede e il riquadro
 
-I menu dell'esploratore, della barra delle schede e del riquadro hanno la
-stessa anatomia: una testata, le voci nei loro gruppi, i sottomenu dove le
-voci sono parenti, «Sposta nel cestino» in rosso per ultimo.
-
-| Dove | Voci |
-|---|---|
-| Nota | Apri a lato, Apri in una nuova finestra, Rinomina, Sposta in…, Duplica, Copia ▸ (il link, il percorso, il file), Appuntata, Organizza ▸ (icona, segnalibri, converti in cartella, ordine, mostra nella cartella del sistema, apri con un'altra app), Sposta nel cestino |
-| Altro file | Apri, Apri a lato, Apri con un'altra app, Rinomina, Sposta in…, Copia ▸, Mostra le note che lo usano, Sposta nel cestino |
-| Cartella | Nuova nota qui, Nuovo ▸ (l'elenco del «+», sotto), Importa ▸, Rinomina, Sposta in…, Cerca nella cartella, Esporta in PDF…, Organizza ▸ (icona, usa come spazio, segnalibri, ordine, copia il percorso, esporta la cartella, mostra nella cartella del sistema), Sposta nel cestino |
-| Titolo e spazio vuoto | Nuova nota, Nuovo ▸ (l'elenco del «+»), Ordina ▸, Comprimi tutto, Importa ▸ |
-| Scelta multipla | Sposta in…, In una cartella nuova…, Copia i link, Esporta in PDF…, Sposta nel cestino |
-| Scheda | Chiudi, Chiudi le altre, Chiudi anche ▸ (a destra, non appuntate, tutte), Appuntata, Dividi a destra, Apri in una nuova finestra, Pila ▸, Copia il percorso, Mostra nell'esploratore |
-| Riquadro (⋯) | Dividi a destra, Dividi in basso, Sorgente accanto, Esporta ▸ (i formati, poi «Altro formato…»), Stampa, Presenta come slide, Registra audio, Chiudi la scheda, Chiudi il riquadro |
-
-### Il menu «Nuovo»
-
-Il «+» del titolo dell'albero, anche al telefono, apre sotto di sé il menu
-«Nuovo»: Nota (con la scorciatoia di «Nuova nota»), Documento (.docx), Foglio
-(.xlsx), Disegno (.svg), Lavagna (.canvas), una riga, Nota da un modello… e
-Cartella. Il «+» è un interruttore: il secondo clic chiude il menu (come
-«Ordina» accanto). Lo stesso elenco è «Nuovo ▸» nel menu di una cartella, nel
-menu del titolo dell'albero e nel menu File dell'app; la ricerca del menu
-dell'app trova le sue voci come «Nuovo › Cartella», ma non «Nuovo › Nota», che
-è «Nuova nota».
-
-Dal menu di una cartella ogni file, la nota da un modello compresa, nasce in
-quella cartella: «Nota da un modello…» apre allora il modulo di
-`note.from_template` con la cartella già scritta. Dal «+», dal titolo e dal menu File la nota nasce dove la fa
-nascere Ctrl+N (con `files.new-note-folder` a `./`, accanto alla nota aperta),
-la cartella e gli altri file nella radice di ciò che si vede (lo spazio
-attivo, o il vault) e la nota da un modello nella radice del vault, dal
-comando «Nuova nota da un modello» della cornice. «Cartella»
-mostra l'albero, se il pannello era chiuso o su Cerca, e ci apre il campo del
-nome.
-
-Ogni voce c'è soltanto se si può fare: la nota e la cartella sempre; il
-documento, il foglio, il disegno e la lavagna se il kernel dichiara
-`document.create`, `sheet.create`, `drawing.create` o `canvas.create` e il loro
-editor è acceso; «Nota da un modello…» se la cornice ha il comando «Nuova
-nota da un modello» e il kernel dichiara `note.from_template`. L'elenco si rilegge a ogni
-apertura. Una voce che a menu aperto non si può più fare resta fino alla
-chiusura e, scelta, lo dice con un avviso: «il componente che lo fa non è più
-acceso» se se ne sono andati il suo comando o il suo editor, «non si può creare
-da questa finestra» se c'è tutto ma manca chi lo fa partire. Ctrl+N fa ancora
-una nota diretta, senza menu, ed Esc chiude il menu e torna al «+». L'elenco
-sta in `apps/client/src/ui/commands.ts` (`newEntries`).
-
-Si trovano scrivendo: Espandi tutto nel titolo dell'albero; Copia i file e
-Deseleziona nella scelta; gli spostamenti fra riquadri e pile di una scheda;
-apri e chiudi la sorgente nel riquadro. «Mostra le note che lo usano» apre il
-file e la scheda dei collegamenti dell'ispettore. Il tasto destro su una nota
-della scelta multipla apre il menu della scelta; fuori dalla scelta vale il
-menu della nota.
-
-### Apri con un'altra app
-
-Senza app Craft installate «Apri con un'altra app» passa il file all'app
-predefinita del sistema. Con almeno una installata (Fub lo chiede all'host
-all'apertura del vault, e di nuovo quando cambia `craft.editor-paths` o si
-accende o spegne il componente «File delle app Craft») la voce diventa un
-sottomenu ▸: per prima «L'app predefinita del sistema», poi le app Craft che
-aprono quel file, nell'ordine della
-[tabella delle app](../reference/external-editors.md), chieste all'host
-quando il sottomenu si apre. Un'app che apre il file ma non è installata si
-vede spenta con la riga «Non installata»; una che Fub ha avviato e che non è
-uscita porta la riga «Già aperta», e la scelta le passa il file. Un file che
-nessuna app Craft apre (una nota, un file senza estensione) ha il sottomenu
-con la sola app di sistema. Un'apertura che non riesce dice la frase
-dell'host. Vale nel menu della nota (dentro Organizza ▸), in quello di un
-altro file e in quello di un'immagine, di un PDF, di un audio o di un video
-aperti; col dito il sottomenu si apre al posto del menu, con la voce per
-tornare. Scegliere un'app Craft per un documento che ha una scheda aperta lo
-presta all'app ([Il prestito](craft-files.md#il-prestito)).
+I menu dell'esploratore, della barra delle schede e del riquadro (con il menu
+«Nuovo» e «Apri con un'altra app») hanno la loro pagina:
+[Menu dell'albero, delle schede e del riquadro](tree-and-tab-menus.md).
 
 Il disegno ha i suoi menu ([Disegni, selezione](drawing-selection.md)); la
 griglia delle tabelle in Scrittura ha il suo
@@ -395,7 +363,7 @@ griglia delle tabelle in Scrittura ha il suo
 - `apps/client/src/panels/editor-menu.ts`: il compositore e l'apertura;
 - `apps/client/src/panels/explorer.ts`, `explorer-selection.ts` e
   `document.ts`: i menu dell'albero, della scelta, delle schede e del
-  riquadro;
+  riquadro; `panels/pane-menu.ts` le voci del menu ⋯ di una nota;
 - `apps/client/src/ui/menu.ts`: il menu, il fuoco, la tastiera e il moto;
   `apps/client/src/theme/scrittoio/skin/menus.css` il suo aspetto;
 - `apps/client/src/editors/text/profiles/markdown/surface.ts` e `menu.ts`: le

@@ -15,7 +15,7 @@ import { createList, openPopover, type PopoverHandle } from "../../../../kit";
 import { openLifetime } from "../../../../ui/lifetime";
 import { openHintSource, type HintContext, type HintItem, type HintSource } from "../../../core/hints";
 import { lineHeading, MARKDOWN_ACTIONS, markdownActionState } from "./actions";
-import { blockModel } from "./blocks/model";
+import { blockModel, innermostAt } from "./blocks/model";
 import { blockSelection, escapeLeaves, vimOn } from "./blocks/selection";
 import { mainElements } from "./cursor-elements";
 import { isTaskLine } from "./dates";
@@ -126,6 +126,9 @@ export interface HintFocus {
   readonly title: boolean;
   /// Vim è acceso: Esc è suo, anche in concentrazione (T24).
   readonly vim?: boolean;
+  /// Dove porta ↓ dal titolo: alle voci della testata (le proprietà,
+  /// «Aggiungi una proprietà»), se ce ne sono, se no al testo.
+  readonly titleDown?: "properties" | "text";
 }
 
 type LiveKey = Parameters<typeof liveStrings.t>[0];
@@ -143,7 +146,7 @@ export function markdownHints(state: EditorState, focus: HintFocus, slash: boole
   if (focus.title) {
     return { id: "title", items: [
       keys(["Enter"], "live.keys.title.rename"),
-      keys(["ArrowDown"], "live.keys.title.down"),
+      keys(["ArrowDown"], focus.titleDown === "properties" ? "live.keys.title.properties" : "live.keys.title.down"),
       keys(["Escape"], "live.keys.title.cancel"),
     ] };
   }
@@ -189,10 +192,16 @@ export function markdownHints(state: EditorState, focus: HintFocus, slash: boole
       action("markdown.list.indent", "live.keys.indent"),
     ] };
   }
-  const blocks = state.field(blockModel, false) !== undefined;
+  const model = state.field(blockModel, false);
+  const blocks = model !== undefined;
+  // Coi blocchi Invio in un paragrafo ne apre uno nuovo (`blocks/keys.ts`):
+  // l'a capo dentro il paragrafo è Maiusc+Invio, e la riga lo dice lì.
+  const at = model ? innermostAt(model.blocks, main.head) : -1;
+  const paragraph = at >= 0 && model!.blocks[at]!.kind === "paragraph";
   return { id: "text", items: [
     ...(slash ? [keys(["/"], "live.keys.insert")] : []),
     keys(["@"], "live.keys.mention"),
+    ...(paragraph ? [keys(["Shift-Enter"], "live.keys.soft_break")] : []),
     { command: "shell.switcher", say: say("live.keys.launcher") },
     // In concentrazione Esc è della shell, che ne esce (T24).
     ...(state.facet(escapeLeaves) ? []
@@ -211,10 +220,12 @@ export function liveHints(slash: () => boolean = () => false): Extension {
       /// Il titolo della pagina ha il fuoco: è un campo dentro l'editor, e
       /// `view.hasFocus` non lo vede.
       title = false;
+      /// Dove porta ↓ dal titolo che ha il fuoco (`HintFocus.titleDown`).
+      titleDown: "properties" | "text" = "text";
       readonly hints: HintSource;
       constructor(readonly view: EditorView) {
         this.decorations = decorate(view, slash);
-        this.hints = openHintSource(() => markdownHints(this.view.state, { editor: this.view.hasFocus, title: this.title, vim: vimOn(this.view) }, slash()));
+        this.hints = openHintSource(() => markdownHints(this.view.state, { editor: this.view.hasFocus, title: this.title, titleDown: this.titleDown, vim: vimOn(this.view) }, slash()));
         if (view.hasFocus) this.hints.changed(true);
         // Il fuoco del titolo si ascolta su `view.dom` direttamente, non con
         // gli `eventHandlers` del plugin: CodeMirror scarta gli eventi nati in
@@ -225,6 +236,10 @@ export function liveHints(slash: () => boolean = () => false): Extension {
         this.life.listen(view.dom, "focusin", (event: FocusEvent) => {
           if (!isTitle(event.target)) return;
           this.title = true;
+          // Il titolo è il primo dei posti di ↑ ↓ della testata
+          // (`data-page-nav`): con un altro dopo, ↓ porta lì.
+          const header = (event.target as Element).closest(".cm-fub-page");
+          this.titleDown = (header?.querySelectorAll("[data-page-nav]").length ?? 0) > 1 ? "properties" : "text";
           this.hints.changed(true);
         });
         this.life.listen(view.dom, "focusout", (event: FocusEvent) => {

@@ -23,15 +23,18 @@ cssclasses: [wide, sans]
 - **Il titolo** è il nome del file; per la pagina di una cartella
   (`Viaggio/_index.md`, vedi [Esplora e cartelle](explorer-and-folders.md)) è
   il nome della cartella. In Scrittura si scrive in riga: Invio o l'uscita dal
-  campo rinominano il file, o la cartella, coi link; Esc torna al nome di
-  prima; una rinomina che non riesce (un nome preso, caratteri che il file
+  campo rinominano il file, o la cartella, coi link, e un avviso dice il nome
+  nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima; una rinomina che non riesce (un nome preso, caratteri che il file
   system rifiuta) lo dice e il titolo torna. Un titolo con delle cartelle
   sposta il file: `Archivio/Nuova` parte dalla cartella della nota, mentre
   uno «/» in testa (`/Archivio/Nuova`) parte dalla radice del vault, e così
   il percorso che comincia con la cartella della nota, come lo mostra la
   barra: in `Progetti/Tesi` il titolo `Progetti/Tesi/Villa` resta in
   `Progetti/Tesi`, senza annidare la cartella una seconda volta. Lo stesso
-  vale per la pagina di una cartella. Invio dal titolo porta al testo.
+  vale per la pagina di una cartella. Invio dal titolo porta al testo; ↓
+  porta alla prima voce sotto il titolo (una proprietà, «Altre N proprietà» o
+  «Aggiungi una proprietà»), o al testo se non ce n'è, e la riga dei
+  suggerimenti dice dove («alle proprietà» o «scende nel testo»).
   Nel titolo senza una modifica sua Ctrl+Z (Cmd+Z) annulla la nota, un passo
   per tasto, e Ctrl+Maiusc+Z o Ctrl+Y ripetono; con un nome scritto nel campo
   annullano prima quello.
@@ -55,7 +58,7 @@ cssclasses: [wide, sans]
 - **Le proprietà.** Senza un tipo, sono in evidenza le prime quattro voci del
   frontmatter, nell'ordine del file; le altre stanno dietro «Altre N
   proprietà», che si apre e si richiude e resta com'era finché l'editor è
-  aperto. Le voci che la testata mostra a modo suo (`icon`, `cover`,
+  aperto; il fuoco resta sul pulsante, che diventa «Meno proprietà». Le voci che la testata mostra a modo suo (`icon`, `cover`,
   `cover-y`, `cssclasses`) non sono righe, e nemmeno le etichette quando la
   riga dei dati le mostra; finché l'indice non risponde, `tags` è una riga
   come le altre. Una chiave scritta due volte è una riga sola, col valore
@@ -103,7 +106,13 @@ cssclasses: [wide, sans]
   la «×» e un campo: Invio aggiunge (più voci separate da virgola), Backspace
   nel campo vuoto toglie l'ultima. Le persone aprono una ricerca fra le note
   (la cartella delle persone, se c'è): chi è scelto sta in cima, un clic o
-  Invio mette o toglie, un nome che non si trova si aggiunge come link. Ogni
+  Invio mette o toglie, un nome che non si trova si aggiunge come link. Con
+  la cartella delle persone accesa la voce dice «Nuova persona «nome»» (sotto,
+  «crea Persone/nome.md»): crea la nota nella cartella, la lega e lo dice
+  nell'avviso; se la nota non si crea il riquadro lo dice e il valore non
+  cambia. Lo Stato, la data (scritta o tolta) e le opzioni avvisano dopo la
+  scrittura con la riga finita nel file («Scritto nel frontmatter: stato:
+  Arrivata»). Ogni
   modifica è una scrittura sola nel frontmatter della nota, con un passo
   d'annullamento suo; la voce tiene la sua chiave, la sua forma (in riga o una
   voce per riga) e le virgolette dove YAML le vuole (un testo come `1e3`,
@@ -124,8 +133,20 @@ cssclasses: [wide, sans]
   «Metti in evidenza» porta la voce fra le prime quattro, «Togli
   dall'evidenza» in fondo al frontmatter (con quattro voci o meno sono tutte
   in evidenza e il menu non lo offre); «Togli dalla nota» toglie la voce con
-  le sue righe. «Aggiungi una proprietà» apre una riga vuota prima
-  della chiusura (o crea il frontmatter); «Aggiungi una descrizione», fra gli
+  le sue righe, e l'avviso «Tolta «nome».» offre «Annulla», che la rimette
+  al suo posto (in fondo al frontmatter se quel posto non c'è più; una
+  chiave riscritta nel frattempo non si raddoppia). «Aggiungi una proprietà» apre un menu col campo
+  «Nome della proprietà…»: senza nome propone, sotto «Usate nel vault», le
+  proprietà del registro dei tipi che la nota non ha (col loro tipo); con un
+  nome nuovo propone ««nome» come…» e i tipi. La scelta scrive la voce vuota
+  prima della chiusura (o crea il frontmatter), dichiara nel registro un tipo
+  che non sia Testo (vale per tutto il vault, come dice il piede del menu) e
+  apre l'editor del valore; una casella prende soltanto il fuoco. Un nome che
+  la nota ha già apre la sua voce; uno che il registro conosce tiene il suo
+  tipo. Senza registro (`property.type.set`) i tipi offerti sono Testo,
+  Casella ed Elenco. Il cursore non entra nel frontmatter. Il comando
+  `markdown.property.add` (Mod+;, e la voce del menu contestuale) apre
+  invece una riga vuota nello YAML, come in Sorgente; «Aggiungi una descrizione», fra gli
   strumenti al passaggio, scrive `description: ` e ci porta il cursore. Gli
   strumenti stanno in una riga sola, alta 28 px: quelli che non ci stanno si
   nascondono dalla fine e il menu «⋯», sempre l'ultimo, li offre in cima. In
@@ -140,9 +161,15 @@ cssclasses: [wide, sans]
   «Annulla» tornano dov'era, e il fuoco torna a «Riposiziona». Un'immagine che
   non si trova lascia il segnaposto col suo path. Un'immagine usa lo stesso
   path di un'immagine nel testo.
-- **L'icona** è un'emoji, cercata per nome in italiano o in inglese, o una
-  delle figure monocrome dell'esplora, prima delle emoji, scritte
-  `icon: fub:book`; si legge, senza riscriverlo, anche il nome nudo dei [tipi
+- **L'icona** è un'emoji o una delle figure monocrome dell'esplora, scritte
+  `icon: fub:book`. Il clic sull'icona, o su «Aggiungi un'icona», apre sotto
+  di lei un pannello piccolo con due schede, Figure (la prima) ed Emoji, e
+  «Togli» a destra; la ricerca, per nome in italiano o in inglese, filtra la
+  scheda aperta, e Invio sceglie il primo risultato. Scelta un'icona, il
+  pannello si chiude, il fuoco torna sull'icona e un avviso dice che cosa è
+  stato scritto («Scritto: «icon: 🌱».…»). «Togli», spento in una nota senza
+  icona sua, toglie `icon:` dal frontmatter con l'avviso «Tolta l'icona»; una
+  nota con un tipo mostra allora l'icona del tipo; si legge, senza riscriverlo, anche il nome nudo dei [tipi
   di nota](../reference/note-conventions.md#i-tipi-di-nota), `icon: book`. Una
   figura prende il colore del testo. Un nome sconosciuto o un testo che non è
   un carattere solo (una parola, un path) non si mostra, e torna «Aggiungi

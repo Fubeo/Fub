@@ -14,7 +14,9 @@ export const DOCUMENT_BLOCKS: PartAnatomy = {
     { name: "document-toc", states: [S("rest"), S("hover")], hooks: ["fub-toc", "fub-toc-item", "fub-toc-empty"] },
     { name: "document-link", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["unresolved"] },
     { name: "document-quote", states: REST, hooks: ["cm-fub-quote", "cm-fub-quote-mark"] },
-    { name: "document-callout", states: [S("rest"), S("focused")], hooks: ["callout", "callout-title", "cm-fub-callout-line", "cm-fub-callout-type", "cm-fub-callout-title", "cm-fub-callout-fold"] },
+    // `print-page`: il richiamo e la casella della pagina stampata restano
+    // quelli di prima, finché la stampa non ha la sua forma dal prototipo.
+    { name: "document-callout", states: [S("rest"), S("focused")], hooks: ["callout", "callout-title", "print-page", "cm-fub-callout-line", "cm-fub-callout-type", "cm-fub-callout-title", "cm-fub-callout-fold"] },
     { name: "document-list", states: REST, hooks: ["cm-fub-bullet", "cm-fub-bullet-task"] },
     { name: "document-task", states: [S("rest"), S("hover"), S("selected"), S("focused"), S("disabled")], hooks: ["task", "cm-fub-checkbox", "cm-fub-done"] },
     { name: "document-code", layers: { "markdown-code-copy": "cornice" }, states: [S("rest"), S("hover"), S("pressed"), S("focused")], hooks: ["cm-fub-code-line", "cm-fub-codeblock", "markdown-code-copy", "cm-fub-code-header", "cm-fub-code-lang", "cm-fub-code-wrap", "cm-fub-math-field", "cm-fub-math-popover-preview"] },

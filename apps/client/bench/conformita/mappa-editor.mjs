@@ -11,7 +11,9 @@
 //
 // - `STATI`: le coordinate di uno stato, luce e larghezza. Dal lato del
 //   prototipo sono i pulsanti Giorno/Notte e Piena/700/Telefono; dal lato
-//   dell'app la luce della scena e la finestra del banco.
+//   dell'app la luce della scena e la finestra del banco. `prototipo.monta`
+//   e `app.monta` (facoltativi) mettono l'editor altrove prima della vista:
+//   gli stati `*-foglio-*` lo mettono in un foglio stretto della cornice.
 // - `VISTE`: come si arriva al pezzo dai due lati. `prototipo.prepara(page)`
 //   gira dopo che luce e larghezza sono scelte (può premere «Avanti» fino a un
 //   passo, chiamare una funzione del prototipo, scrivere); `app.scena` è l'id
@@ -22,7 +24,8 @@
 //   `confronto.mjs` (`padding`, `border`, `font`, …) e le proprietà lunghe.
 //   `gesto` (facoltativo) porta puntatore o fuoco su un elemento dai due lati
 //   prima di leggere: `{ tipo: "hover" | "focus" | "click", prototipo, app }`,
-//   coi selettori dei due lati. `stati` (facoltativo) restringe gli stati della vista.
+//   coi selettori dei due lati (un elenco passa da ognuno, in ordine:
+//   `leggi.mjs`, `gesto`). `stati` (facoltativo) restringe gli stati della vista.
 //   `attende` (facoltativo) nomina la PR o il ramo che porta il pezzo
 //   nell'app: i suoi valori attesi si estraggono, ma la verifica non lo legge
 //   finché c'è (con `--attese` sì, per misurare quel lavoro su un ramo locale
@@ -34,25 +37,50 @@
 //   in due forme. Un pezzo intero (`{ id, prototipo, app, perche }`, con un
 //   id che non è in `PEZZI`) non si confronta affatto: sta qui perché si veda
 //   che cosa manca. Le proprietà di un pezzo coperto (`{ id, proprieta,
-//   perche }`, con l'id di un pezzo di `PEZZI`) si leggono e si confrontano,
+//   perche }`, con l'id di un pezzo di `PEZZI`, e `stati` facoltativo per una
+//   differenza che c'è solo in alcuni stati) si leggono e si confrontano,
 //   ma la loro differenza non fa rosso; se però non differiscono più, è rosso
 //   lo stesso, come un'eccezione non più usata, così chi le corregge le toglie
-//   da qui. Non è un'eccezione: un'eccezione è una differenza voluta, con il
+//   da qui. `stati` (facoltativo) le restringe ad alcuni stati, come in
+//   un'eccezione. Non è un'eccezione: un'eccezione è una differenza voluta, con il
 //   suo motivo in DECISIONS o nel piano (`eccezioni-<prototipo>.json`); qui
-//   c'è una differenza da correggere.
+//   c'è una differenza da correggere. Una voce con `escluso` (la ragione,
+//   per esempio «fuori dal foglio della cornice») vale come le altre, ma è
+//   fuori dal lavoro che corregge queste: il riassunto la conta a parte.
 //
 // Un task grafico aggiunge i suoi pezzi nel file di `editor/pezzi-*.mjs` della
 // sua area (le viste in `editor/viste.mjs`, gli stati e gli aiuti comuni in
 // `editor/comuni.mjs`), rigenera i valori attesi con `estrai.mjs` e passa
 // `npm run bench:conformita`. Nessun file di `editor/` comincia per `mappa-`:
 // `verifica.mjs` lo prenderebbe per una mappa in più.
+import { PEZZI_COMMENTI_SBIRCIATA } from "./editor/pezzi-commenti-sbirciata.mjs";
 import { PEZZI_CORNICE_PANNELLI } from "./editor/pezzi-cornice-pannelli.mjs";
+import { PEZZI_DIAGRAMMA } from "./editor/pezzi-diagramma.mjs";
 import { PEZZI_ESPORTA_PDF } from "./editor/pezzi-esporta-pdf.mjs";
+import { PEZZI_ESPORTA_PAGINE } from "./editor/pezzi-esporta-pagine.mjs";
+import { PEZZI_BLOCCHI_LIVE } from "./editor/pezzi-blocchi-live.mjs";
+import { PEZZI_FOGLI_STRETTI } from "./editor/pezzi-fogli-stretti.mjs";
+import { DA_COPRIRE_PARTE_2 } from "./editor/da-coprire-parte-2.mjs";
 import { PEZZI_FORMULA_TABELLA_TESTATA } from "./editor/pezzi-formula-tabella-testata.mjs";
 import { PEZZI_LANCIATORE_MENU } from "./editor/pezzi-lanciatore-menu.mjs";
+import { PEZZI_MENU_FINESTRE } from "./editor/pezzi-menu-finestre.mjs";
 import { PEZZI_SLASH_SCHEDE } from "./editor/pezzi-slash-schede.mjs";
+import { PEZZI_TABELLE_FOGLI } from "./editor/pezzi-tabelle-fogli.mjs";
+import { PEZZI_PROPRIETA } from "./editor/pezzi-proprieta.mjs";
+import { VISTE_AREE } from "./editor/viste-aree.mjs";
+import { VISTE as VISTE_PRIME } from "./editor/viste.mjs";
 export { STATI } from "./editor/comuni.mjs";
-export { VISTE } from "./editor/viste.mjs";
+
+/// Le viste: quelle di `editor/viste.mjs` e quelle aggiunte dal controllo
+/// del 2026-11-28 (`editor/viste-aree.mjs`). Un id solo per vista.
+export const VISTE = { ...VISTE_PRIME, ...VISTE_AREE };
+// Un id ripetuto coprirebbe in silenzio la vista del primo file.
+for (const id of Object.keys(VISTE_AREE)) {
+  if (id in VISTE_PRIME) throw new Error(`la vista «${id}» è sia in editor/viste.mjs sia in editor/viste-aree.mjs`);
+}
+/// Le voci del banco delle animazioni (`animazioni.mjs`) e le loro differenze
+/// ancora da correggere: la forma la spiega `editor/animazioni.mjs`.
+export { ANIMAZIONI, DA_COPRIRE_ANIMAZIONI } from "./editor/animazioni.mjs";
 
 /// Il prototipo: dove sta, e come si chiamano i file che ne nascono.
 export const PROTOTIPO = {
@@ -148,165 +176,171 @@ export const PEZZI = [
   ...PEZZI_CORNICE_PANNELLI,
   ...PEZZI_SLASH_SCHEDE,
   ...PEZZI_ESPORTA_PDF,
+  ...PEZZI_ESPORTA_PAGINE,
+  ...PEZZI_BLOCCHI_LIVE,
+  ...PEZZI_FOGLI_STRETTI,
+  ...PEZZI_TABELLE_FOGLI,
+  ...PEZZI_DIAGRAMMA,
+  ...PEZZI_COMMENTI_SBIRCIATA,
+  ...PEZZI_MENU_FINESTRE,
+  ...PEZZI_PROPRIETA,
 ];
+
+/// La ragione delle voci escluse: la cornice della finestra, la banda di
+/// stato e l'ispettore non sono nel foglio della cornice nuova, e li corregge
+/// un altro lavoro.
+const FUORI_DAL_FOGLIO = "fuori dal foglio della cornice";
+/// Il disegno del diagramma è un `<img>` per sicurezza (`mermaid.ts`, il
+/// diagramma non entra nella pagina come SVG vivo): il suo aspetto segue il
+/// prototipo dentro l'immagine (`mermaid-styles.ts`, Armonia), provato a foto.
+/// Il sorgente del diagramma resta nelle righe del recinto ```mermaid (si
+/// scrive come il resto della nota, con l'annulla e la ricerca della nota),
+/// con l'aspetto del riquadro del prototipo: il riquadro come elemento a sé
+/// non c'è.
+const SORGENTE_NEL_RECINTO = "il sorgente sta nelle righe del recinto, con l'aspetto del riquadro: il riquadro a sé non c'è";
+const DISEGNO_IMMAGINE = "il disegno è un'immagine per sicurezza: i pezzi interni non sono elementi da leggere";
 
 /// I pezzi che hanno ancora differenze, e chi li corregge. Non si
 /// confrontano finché non passano in `PEZZI`.
 export const DA_COPRIRE = [
-  {
-    id: "esporta.dg-togli-stili",
-    prototipo: '.px-sec[data-sec="diagrammi"] .px-link.in',
-    app: "#export-dg-clear-own",
-    perche: "«Togli lo stile dato a N» c'è solo con uno stile dato a un diagramma solo, e quello lo dà il clic sulla pagina (T76): nessuna vista lo apre ancora dai due lati",
-  },
   // ── pezzi che la mappa nomina ma non può ancora leggere ──────────────────
   {
     id: "compiti.ispettore",
+    escluso: FUORI_DAL_FOGLIO,
     prototipo: ".trow",
     app: '.declared-view[data-view-id="tasks"] .ui-list-item',
     perche:
       "i Compiti nell'ispettore (#432, `.ith`/`.trow`): il banco non ha una scena con la vista dei compiti, e l'ispettore del banco non ne ha la scheda",
   },
-  {
-    id: "compiti.nota",
-    prototipo: ".chk",
-    app: null,
-    perche: "la casella dei compiti nel testo della nota: nessun lavoro l'ha ancora portata dal prototipo",
-  },
-  {
-    id: "tabella.taglio",
-    prototipo: ".tg-cut",
-    app: ".tb-grid .tb-cut",
-    perche: "il tratteggio del taglio (#432) si vede solo dopo Ctrl X: nessuna vista lo apre ancora dai due lati",
-  },
-  {
-    id: "proprieta.opzione",
-    prototipo: ".opt",
-    app: null,
-    perche: "la pastiglia di una scelta (lo Stato): fino a T9 Selezione e Stato si scrivono come testo (#421)",
-  },
-  {
-    id: "proprieta.editor",
-    prototipo: ".pop .dp, .pop .m",
-    app: null,
-    perche: "gli editor dei tipi aperti (#421, scene proprieta-02…09): la mappa non ha ancora le loro viste",
-  },
   // ── differenze trovate dal controllo del 2026-11-21 ─────────────────────
   // docs/misure/2026-11-21-conformita-editor.md: nessun lavoro le ha ancora
   // corrette; quando una torna uguale al prototipo la voce diventa rossa.
   {
-    id: "base.vista-scelta",
-    proprieta: ["line-height"],
-    perche: "controllo del 2026-11-21: l'interlinea delle schede delle viste segue quella del testo dell'app",
-  },
-  {
-    id: "base.vista",
-    proprieta: ["line-height"],
-    perche: "controllo del 2026-11-21: l'interlinea delle schede delle viste segue quella del testo dell'app",
-  },
-  {
-    id: "base.attrezzo",
-    proprieta: ["padding", "line-height", "opacity"],
-    perche: "controllo del 2026-11-21: attrezzi più stretti; il primo («Nuova vista») nell'app è spento dentro la nota, nel prototipo no",
-  },
-  {
-    id: "base.nuova-riga",
-    proprieta: ["font-weight", "color"],
-    perche: "controllo del 2026-11-21: «Nuova riga» nell'app è in colore testo e semigrassetto, nel prototipo attenuata",
-  },
-  {
     id: "cornice.barra",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["height", "padding", "gap", "color"],
     perche: "controllo del 2026-11-21: barra del titolo alta 40 invece di 44, senza margini e spazi propri",
   },
   {
     id: "cornice.pillola",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["padding", "margin", "border-radius", "box-shadow", "font-size", "line-height", "background-color", "height"],
     perche: "controllo del 2026-11-21: pillola alta 28, a 14 px, senza filo, su un altro fondo",
   },
   {
     id: "cornice.pillola-testo",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["font-size", "line-height"],
     perche: "controllo del 2026-11-21: il titolo nella pillola a 14 px invece di 13",
   },
   {
     id: "cornice.vault",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["padding", "border-radius"],
     perche: "controllo del 2026-11-21: angoli e margine sinistro del nome del vault",
   },
   {
     id: "cornice.pulsante",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["gap", "border-radius", "font-size", "line-height"],
     perche: "controllo del 2026-11-21: i pulsanti della barra del titolo a 12 px e con angoli da 8",
   },
   {
     id: "banda.fascia",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["height", "padding", "gap"],
     perche: "controllo del 2026-11-21: la banda di stato alta 26 invece di 32",
   },
   {
     id: "banda.salvato",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["width", "height", "border-radius", "background-color", "margin-right"],
     perche: "controllo del 2026-11-21: il pallino «salvato» da 6 px, nel verde di --success invece dell'accento, attaccato al testo",
   },
   {
     id: "banda.modo",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["padding", "gap", "border-radius", "font-weight", "color", "height"],
     perche: "controllo del 2026-11-21: il pulsante del modo più basso, attenuato e non semigrassetto",
   },
   {
     id: "banda.modo-freccia",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["width", "height"],
     perche: "controllo del 2026-11-21: la freccia del modo da 12 px invece di 14",
   },
   {
-    id: "barra.superficie",
-    proprieta: ["font-size", "line-height", "color", "height"],
-    perche: "controllo del 2026-11-21: barra di formato alta 36 a 12 px, in colore attenuato",
-  },
-  {
-    id: "barra.pulsante",
-    proprieta: ["font-size", "line-height", "opacity"],
-    perche: "controllo del 2026-11-21: pulsanti della barra a 12 px; nella scena il primo (Annulla) è spento, nel prototipo acceso",
-  },
-  {
-    id: "barra.stile",
-    proprieta: ["font-size", "line-height"],
-    perche: "controllo del 2026-11-21: il menu dello stile a 12 px",
-  },
-  {
-    id: "barra.freccia",
-    proprieta: ["width", "height"],
-    perche: "controllo del 2026-11-21: la freccia dello stile da 12 px invece di 14",
-  },
-  {
-    id: "barra.inserisci",
-    proprieta: ["font-size", "line-height"],
-    perche: "controllo del 2026-11-21: «Inserisci» a 12 px",
-  },
-  {
     id: "ispettore.superficie",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["width", "padding", "background-color"],
     perche: "controllo del 2026-11-21: l'ispettore largo 264 su fondo pieno, senza margini interni",
   },
   {
     id: "ispettore.schede",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["margin", "border-radius", "background-color", "height"],
     perche: "controllo del 2026-11-21: le schede dell'ispettore alte 30, angoli da 8, su un altro fondo",
   },
   {
     id: "ispettore.scheda-scelta",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["border-radius", "box-shadow", "background-color", "height"],
     perche: "controllo del 2026-11-21: la scheda scelta alta 26, angoli da 6, ombra e fondo diversi",
   },
   {
     id: "ispettore.scheda",
+    escluso: FUORI_DAL_FOGLIO,
     proprieta: ["border-radius", "height"],
     perche: "controllo del 2026-11-21: le schede alte 26 con angoli da 6",
   },
+  // ── controllo del 2026-11-28, parte 2 (`editor/da-coprire-parte-2.mjs`) ──
+  ...DA_COPRIRE_PARTE_2,
+  // ── controllo del 2026-11-28: tabelle e fogli, diagramma, commenti, menu
+  // e finestre, sbirciata ───────────────────────────────────────────────────
+  // docs/misure/2026-11-21-conformita-editor.md, sezione del 2026-11-28. Le
+  // differenze non si correggono qui: quando una torna uguale al prototipo la
+  // voce diventa rossa. I numeri sono «prototipo → app», giorno e notte.
+  // I pezzi interi che nessuna vista apre dai due lati, o che l'app non ha.
   {
-    id: "sorgente.testo",
-    proprieta: ["font-size", "white-space"],
-    perche: "controllo del 2026-11-21: la Sorgente a 14 px invece di 13",
+    id: "diagramma.pannello",
+    prototipo: ".dg-ed",
+    app: null,
+    escluso: SORGENTE_NEL_RECINTO,
+    perche: "controllo del 2026-11-28: il prototipo apre il sorgente in un riquadro accanto al disegno (fondo del vassoio, angoli da 10); l'app lo scrive nelle righe del blocco di codice sopra il disegno, e il riquadro non c'è",
+  },
+  {
+    id: "diagramma.nodo",
+    escluso: DISEGNO_IMMAGINE,
+    prototipo: ".dg-svg .box",
+    app: ".mermaid-diagram-view img",
+    perche: "controllo del 2026-11-28: l'app mostra il diagramma come immagine (`<img>` dal disegno di Mermaid): nodi, rombi, pillole, frecce ed etichette non sono elementi da leggere",
+  },
+  {
+    id: "diagramma.rombo",
+    escluso: DISEGNO_IMMAGINE,
+    prototipo: ".dg-svg .dec",
+    app: ".mermaid-diagram-view img",
+    perche: "controllo del 2026-11-28: il rombo della scelta sta dentro l'immagine del diagramma",
+  },
+  {
+    id: "diagramma.pillola",
+    escluso: DISEGNO_IMMAGINE,
+    prototipo: ".dg-svg .pill",
+    app: ".mermaid-diagram-view img",
+    perche: "controllo del 2026-11-28: la pillola d'inizio e di fine sta dentro l'immagine del diagramma",
+  },
+  {
+    id: "diagramma.arco",
+    escluso: DISEGNO_IMMAGINE,
+    prototipo: ".dg-svg .dg-e",
+    app: ".mermaid-diagram-view img",
+    perche: "controllo del 2026-11-28: le frecce stanno dentro l'immagine del diagramma",
+  },
+  {
+    id: "diagramma.etichetta",
+    escluso: DISEGNO_IMMAGINE,
+    prototipo: ".dg-svg .lt",
+    app: ".mermaid-diagram-view img",
+    perche: "controllo del 2026-11-28: le etichette delle frecce stanno dentro l'immagine del diagramma",
   },
 ];

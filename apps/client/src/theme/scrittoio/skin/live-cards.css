@@ -90,17 +90,18 @@
   flex: none;
   align-items: center;
   gap: 5px;
-  color: var(--accent);
+  color: var(--accent-soft);
 }
 .live-card-escape kbd {
-  padding: 2px 4px 1px;
+  padding: 3px 5px 2px;
+  border: 0;
   border-radius: 5px;
   background: var(--doc-bg);
   box-shadow:
     inset 0 0 0 1px var(--doc-rule),
     0 1px 0 var(--doc-rule);
   color: var(--doc-gutter-fg);
-  font: var(--weight-medium) 10px/1 var(--font-mono);
+  font: var(--weight-medium) 10.5px/1 var(--font-mono);
 }
 .live-card[data-card-active="true"] .live-card-escape {
   display: inline-flex;
@@ -181,11 +182,20 @@
   height: calc(var(--live-card-full, 80vh) - 36px);
 }
 .live-card[data-card-state="missing"] .live-card-body,
-.live-card[data-card-state="unsupported"] .live-card-body,
-.live-card[data-card-state="loading"] .live-card-body {
+.live-card[data-card-state="unsupported"] .live-card-body {
   height: auto;
   min-height: 0;
   cursor: default;
+}
+/* L'attesa tiene già l'altezza che avrà la vista (UX-019): quella scritta
+   nell'embed o quella della specie, così il testo sotto non salta quando il
+   file arriva. Una scheda mostrata come riga resta una riga. */
+.live-card[data-card-state="loading"] .live-card-body {
+  cursor: default;
+}
+.live-card[data-card-state="loading"][data-card-display="row"] .live-card-body {
+  height: auto;
+  min-height: 0;
 }
 
 /* Il file mancante, il formato senza vista, l'attesa: una riga che dice
@@ -262,6 +272,28 @@
 .live-card[data-card-fit="true"][data-card-full="true"] .live-card-body {
   height: calc(var(--live-card-full, 80vh) - 36px);
 }
+/* Il corpo con le celle ha il margine del prototipo (`.scard-b`, 22/14/14/30):
+   la scheda e la griglia aperta (`.canvas-card-sheet`, le misure in
+   `editors/grid/card.ts`) coprono anche quello in alto e a sinistra, dove
+   stanno lettere e numeri, così le celle cominciano dove comincia il
+   contenuto del corpo; a destra e sotto resta l'aria. Un grafico, l'attesa e
+   la parte perduta tengono il corpo intero. */
+.live-card .live-card-body > .canvas-card-sheet {
+  width: 100%;
+  height: 100%;
+}
+.live-card[data-card-kind="sheet"] .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
+  box-sizing: border-box;
+  padding: 22px 14px 14px 30px;
+}
+.live-card[data-card-kind="sheet"][data-card-fit="true"]:not([data-card-full="true"]) .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
+  height: calc(var(--live-card-fit) + 14px);
+}
+.live-card .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) > .canvas-card-sheet {
+  width: calc(100% + 30px);
+  height: calc(100% + 22px);
+  margin: -22px 0 0 -30px;
+}
 .live-card .canvas-card-sheet .grid-header,
 .live-card .canvas-card-sheet .grid-corner {
   border: 0;
@@ -269,6 +301,27 @@
   color: var(--doc-gutter-fg);
   font-size: 10.5px;
   font-weight: var(--weight-bold);
+}
+/* Il numero sta in 16 px a 4 px dalle celle, la lettera in 12 px a 3 px
+   (`.gr-num`, `.gr-let`): il resto del margine resta vuoto. */
+.live-card .canvas-card-sheet .grid-row-header {
+  padding: 0 4px 0 10px;
+}
+.live-card .canvas-card-sheet .grid-column-header {
+  padding: 7px 0 3px;
+}
+/* Lettere e numeri stanno sulla scheda, senza la striscia del vassoio che
+   hanno nel foglio aperto; e sulla carta del tema i fili delle celle sono
+   quelli tenui del prototipo (`.gr td`, `--line`). Sulla carta del file
+   restano i fili della sua carta. */
+.live-card .canvas-card-sheet .grid-paper-top,
+.live-card .canvas-card-sheet .grid-paper-corner,
+.live-card .canvas-card-sheet .grid-paper-left-head {
+  border: 0;
+  background: none;
+}
+.live-card .canvas-card-sheet.look-adattato .grid-viewport {
+  --doc-rule: var(--doc-rule-soft);
 }
 /* Come nel prototipo, la lettera della colonna scelta non si accende: il
    segno della selezione è nelle celle. */
@@ -491,7 +544,8 @@
   width: min(var(--live-card-width), 100%);
   margin-left: 0;
 }
-.live-card[data-card-state="view"][data-card-height="set"]:not([data-card-full="true"]) .live-card-body {
+.live-card[data-card-state="view"][data-card-height="set"]:not([data-card-full="true"]) .live-card-body,
+.live-card[data-card-state="loading"][data-card-height="set"] .live-card-body {
   height: min(calc(var(--live-card-height) - 35px), 80vh);
   min-height: 60px;
 }

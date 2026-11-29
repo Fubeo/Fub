@@ -15,12 +15,14 @@ import { assemblePieces } from "../assemble";
 ///
 /// Le fondamenta e le primitive (`kit`) per prime; poi la cornice della
 /// finestra, i fogli, ciò che sta dentro i fogli, le superfici che si aprono
-/// sopra; il moto per ultimo, perché tocca componenti che gli altri pezzi
-/// hanno già vestito.
+/// sopra; il foglio stretto della cornice quasi in fondo, perché stringe ciò
+/// che i pezzi prima hanno misurato per il foglio largo; il moto per ultimo,
+/// perché tocca componenti che gli altri pezzi hanno già vestito.
 export const ORDER = [
   "foundation",
   "controls",
   "kit",
+  "link-card",
   "frame",
   "drawers",
   "tree",
@@ -28,6 +30,7 @@ export const ORDER = [
   "sheets",
   "document",
   "document-page",
+  "document-icon",
   "document-blocks",
   "document-meta",
   "tabella",
@@ -50,9 +53,12 @@ export const ORDER = [
   "launcher",
   "centres",
   "export",
+  "export-pagina",
+  "export-moto",
   "draw-dialogs",
   "settings",
   "welcome",
+  "fogli-stretti",
   "motion",
 ] as const;
 
