@@ -132,6 +132,9 @@ sola lettura la pastiglia si vede e non apre il menu. Una colonna che il
 registro non dichiara, o un valore che non è un testo, resta un campo. Il
 codice è `apps/client/src/editors/base/choice-cell.ts`.
 
+Le note che legano la riga con una Relazione sono la colonna di sola lettura
+`linked_from.<chiave>` ([La colonna «Collegata da»](../product/bases-linked-from.md)).
+
 ## Le Relazioni
 
 Una Relazione lega una nota ad altre: il valore è una lista di link,
@@ -264,7 +267,10 @@ caso nuovo di `query-predicate` perché da `0.2.0` la WIT non prende casi
 nuovi (ADR 0238), e così la foglia arriva anche ai plugin già compilati.
 «Collegata da» è questa foglia, una domanda per ogni Relazione dichiarata,
 sia in `fub_features::properties::linked_from` sia nella riga della testata
-(`state/relation-linkers.ts`).
+(`state/relation-linkers.ts`). La colonna `linked_from.<chiave>` di una Base
+dà la stessa risposta senza la foglia: `derive` rovescia le note legate che
+riceve per i riepiloghi (`fub_features::base::linked`), fra le righe della
+Base; un test confronta le due strade.
 Il pannello Collegamenti la mostra nella sezione «Dalle proprietà»
 (`fub_features::backlinks::property_links`): ogni nota che nomina quella
 aperta in una proprietà, di qualunque chiave, con le chiavi accanto.
@@ -295,7 +301,7 @@ loro formule o i loro riepiloghi: un giro di relazioni si ferma al primo
 livello.
 
 Il calcolo è nel core (`fub.base`). Il `plan` dice in `relations` le
-Relazioni da risolvere e in `linked_props` le proprietà delle note legate da
+Relazioni da risolvere (anche le chiavi delle colonne `linked_from.<chiave>`) e in `linked_props` le proprietà delle note legate da
 chiedere; il `derive` riceve le note legate in `linked`, una per pagina di
 link risolta, `{target, folder, doc, props}`. Un link si risolve dal punto di
 vista della riga che lo scrive: lo stesso `[[Indice]]` o `./nota.md` in due

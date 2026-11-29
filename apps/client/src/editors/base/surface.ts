@@ -41,6 +41,8 @@ import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/f
 import { writeClipboardText } from "../../platform/clipboard";
 import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
+import { listTemplates } from "./templates";
+import { relationKeys } from "../../state/relation-linkers";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
 /// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
@@ -87,12 +89,7 @@ export interface BaseMountDeps extends BaseSurfaceDeps {
   /// ne prende le corsie. Assente (una prova), le corsie sono i valori.
   readonly propertyTypes?: () => Promise<unknown>;
 }
-/// La cartella dei modelli, per «Nuova da un modello»: la convenzione di
-/// `note.from_template` (`fub-features/src/template.rs`).
-const TEMPLATES_FOLDER = "Templates";
 const TEMPLATE_COMMAND = "note.from_template";
-/// Quanti modelli offre il menu di «Nuova».
-const TEMPLATE_LIMIT = 100;
 /// Quanto aspetta la barra il file riscritto dopo un gesto, prima di
 /// riaccendersi comunque: un host che non rimanda il testo non la lascia spenta.
 const WRITE_SETTLE_MS = 4000;
@@ -266,7 +263,7 @@ export function mountBaseSurface(
     write: (key, value) => void writeView(key, value),
     search: () => { displayed = VISIBLE_STEP; forgetPick(); draw(); },
     create: () => void createNote(),
-    templates: () => listTemplates(),
+    templates: () => listTemplates(deps),
     createFrom: (template) => void createFromTemplate(template),
     more: () => [
       { label: t("base.csv.copy"), run: () => void copyResults() },
@@ -561,7 +558,7 @@ export function mountBaseSurface(
       busy: busy || sequencing > 0,
       properties: rowProperties(),
       suggestions,
-      kinds,
+      kinds, relationKeys: () => relationKeys(propertyTypes),
       decimal: decimalOf(resolvedLanguage()),
       containerFile: options.sourceInNote ? container : null,
     });
@@ -1254,18 +1251,6 @@ export function mountBaseSurface(
     pushModel();
     void reload(true);
   }
-  async function listTemplates(): Promise<{ path: string; label: string }[]> {
-    const response = await deps.queryIndex({
-      kind: "documents",
-      matching: { any: [{ all: [{ negated: false, predicate: { kind: "folder", path: TEMPLATES_FOLDER, descendants: true } }] }] },
-      sort: null, select: { kind: "keys", keys: [] }, page: { offset: 0, limit: TEMPLATE_LIMIT }, excerpts: "omit",
-    });
-    if (response.kind !== "documents") throw new Error("base: risposta modelli fuori tema");
-    return response.value.items
-      .filter((item) => typeof item.doc === "string" && /\.md$/i.test(item.doc))
-      .map((item) => ({ path: item.doc, label: item.doc.slice(item.doc.lastIndexOf("/") + 1).replace(/\.md$/i, "") }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }
   async function createFromTemplate(template: string): Promise<void> {
     if (readOnly || creating) return;
     creating = true;
@@ -1899,6 +1884,7 @@ export function mountBaseSurface(
     const next = parsePropertyTypes(raw);
     if (sameTypes(next, propertyTypes)) return;
     propertyTypes = next;
+    pushModel();
     if (plan?.viewType === "kanban") draw();
   };
   // Gli host delle tessere ammessi su questa macchina, riletti quando la

@@ -252,6 +252,9 @@ pub struct RowContext {
     /// Le note legate dalle Relazioni delle righe, condivise da tutte le righe
     /// di una derivazione: le legge solo `rollup`.
     pub linked: Arc<LinkedNotes>,
+    /// Le note che legano la riga, per chiave (`linked_from.<chiave>`): le
+    /// calcola `derive`; le formule non le leggono.
+    pub linked_from: BTreeMap<String, BaseValue>,
 }
 
 /// AST della formula (non seriale: resta nel formato, al confine solo testo).
@@ -481,18 +484,15 @@ fn collect_rollups(
     }
 }
 
-/// Il riepilogo di una Relazione sulle note legate.
+/// Le note legate a cui i link di `value` risolvono (pagina senza `#…`),
+/// una volta ciascuna, nell'ordine del valore.
 ///
-/// Conta le note legate **trovate**: un link rotto (una pagina che il
-/// chiamante non ha risolto) e una voce che non è un link non contano e non
-/// danno valori; due link alla stessa nota sono una nota. Una nota che lega sé
-/// stessa conta come le altre. Somma e media vogliono numeri, minimo e
-/// massimo numeri o date della stessa specie: un valore pieno di un'altra
-/// specie è `#VALUE!`, come nei riepiloghi della vista. Senza valori pieni il
-/// risultato è vuoto; il conteggio è zero.
-fn rollup(args: &[BaseValue], ctx: &RowContext) -> Result<BaseValue, EvalError> {
-    let aggregate = string_arg(&args[1], "rollup")?;
-    let items: &[BaseValue] = match &args[0] {
+/// Una voce che non è un link e un link rotto (una pagina che non è in
+/// `linked`) non danno note; due link alla stessa nota sono una nota. È la
+/// regola dei riepiloghi (`rollup`) e della colonna `linked_from.<chiave>`
+/// di una Base, che la legge al contrario.
+pub fn linked_notes_of<'a>(value: &BaseValue, linked: &'a LinkedNotes) -> Vec<&'a LinkedNote> {
+    let items: &[BaseValue] = match value {
         BaseValue::List(items) => items,
         BaseValue::Empty => &[],
         single => std::slice::from_ref(single),
@@ -505,12 +505,27 @@ fn rollup(args: &[BaseValue], ctx: &RowContext) -> Result<BaseValue, EvalError> 
         };
         // `Dune#Trama` è la nota `Dune`: il riepilogo è della nota.
         let page = target.split('#').next().unwrap_or(target);
-        if let Some(note) = ctx.linked.get(page) {
+        if let Some(note) = linked.get(page) {
             if seen.insert(note.doc.as_str()) {
                 notes.push(note);
             }
         }
     }
+    notes
+}
+
+/// Il riepilogo di una Relazione sulle note legate.
+///
+/// Conta le note legate **trovate**: un link rotto (una pagina che il
+/// chiamante non ha risolto) e una voce che non è un link non contano e non
+/// danno valori; due link alla stessa nota sono una nota. Una nota che lega sé
+/// stessa conta come le altre. Somma e media vogliono numeri, minimo e
+/// massimo numeri o date della stessa specie: un valore pieno di un'altra
+/// specie è `#VALUE!`, come nei riepiloghi della vista. Senza valori pieni il
+/// risultato è vuoto; il conteggio è zero.
+fn rollup(args: &[BaseValue], ctx: &RowContext) -> Result<BaseValue, EvalError> {
+    let aggregate = string_arg(&args[1], "rollup")?;
+    let notes = linked_notes_of(&args[0], &ctx.linked);
     if aggregate == "count" {
         return Ok(BaseValue::Number(notes.len() as f64));
     }
@@ -955,6 +970,7 @@ mod tests {
             formulas: BTreeMap::new(),
             now_ms: 0,
             linked: Arc::default(),
+            linked_from: BTreeMap::new(),
         }
     }
 
