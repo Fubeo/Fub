@@ -628,6 +628,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "table.completion.told": "Completes with the values already in the column: Enter or Tab accepts, typing on ignores it, Delete removes it.",
 "table.sum.value": "Wrote the sum of the cells above, as a value: it doesn't update by itself. For figures that update there's the spreadsheet.",
 "table.sum.none": "There are no numbers above this cell to add up.",
+"table.menu.sum": "Write the sum here",
 "table.formula.text": "In Markdown tables this stays text: formulas that update live in the spreadsheet.",
 "table.fill.handle": "Drag to fill; double-click fills to the bottom",
 "table.menu.copy": "Copy",
