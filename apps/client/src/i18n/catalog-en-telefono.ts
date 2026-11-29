@@ -777,6 +777,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.changed_on_disk": "“{doc}” changed on disk while you had unsaved changes: yours stay, and when saving you will choose which text to keep.",
 "document.deleted_dirty":
   "“{doc}” was deleted from outside while you had unsaved changes: the text is kept as a draft. You can recreate it now or recover it at the next start.",
+"document.removed_dirty_here":
+  "“{doc}” was removed while it still had unsaved changes: the latest text is kept as a draft. You can recreate the note now or recover it at the next start.",
 "document.recreate": "Recreate the note",
 "document.save_failed": "“{doc}” was not saved: {reason}",
 "document.save_read_only":

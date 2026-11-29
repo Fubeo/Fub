@@ -280,7 +280,7 @@ describe("apri un vault", () => {
     host.renameFromOutside("note/logo.svg", "note/marchio.svg");
     await waitFor("la linguetta segue la rinomina", () =>
       [...document.querySelectorAll(".pane.focus .tab")].some((tab) => tab.textContent?.includes("marchio")));
-    expect(host.emit({ type: "entry_removed", id: "note/marchio.svg", kind: "asset" })).toBe(true);
+    host.removeFromOutside("note/marchio.svg");
     await waitFor("la linguetta si chiude", () =>
       ![...document.querySelectorAll(".pane .tab")].some((tab) => tab.textContent?.includes("marchio")));
     // Il riquadro che la mostrava lo dice, e l'avviso si chiude.

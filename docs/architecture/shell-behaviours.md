@@ -346,6 +346,13 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   salvataggio riuscito toglie «cambiato su disco»; la bozza ritrovata se ne
   va col primo salvataggio riuscito che lascia il buffer pulito, cioè quando
   il disco ha il testo ritrovato (anche dopo «Riprova»). Una nota
-  rimossa da fuori chiude la sua linguetta: l'avviso resta sul riquadro che la
-  mostrava, con «Ricrea» se c'era testo non salvato, finché non si chiude;
-  ricreata la nota con quel testo, la bozza se ne va.
+  rimossa chiude la sua linguetta in ogni riquadro. Chi l'ha tolta lo dice
+  l'origine dell'evento del kernel (`Origin.actor`): solo `watcher` (un `rm`,
+  un altro programma, il sync) è «da fuori», e allora l'avviso resta sul
+  riquadro che la mostrava, con «Ricrea» se c'era testo non salvato, finché
+  non si chiude; ricreata la nota con quel testo, la bozza se ne va. Un
+  cestino, uno spostamento o un comando chiesti in Fub hanno l'avviso del
+  gesto («… è nel cestino», con «Annulla» quando l'esito lo offre) e nessun
+  avviso nel riquadro; con testo non salvato resta il toast con «Ricrea», che
+  non dice «da fuori». Una rinomina o uno spostamento, da Fub o da fuori,
+  porta la linguetta sul nome nuovo senza avviso.
