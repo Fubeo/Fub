@@ -1,0 +1,209 @@
+/* ——— le immagini: la vista nel pannello, lo zoom, la lightbox ———
+   Destinazione: theme/scrittoio/skin/media.css (la pelle) e, per la geometria del palco, zoom-view.ts.
+   I gettoni --imv-* sono copie dei valori di foundation.css e dei fogli scrittoio (sheet-*.css), nelle due luci: nell'app
+   si scrivono coi nomi veri (--radius-control, --shadow-1/3/5, --scrim, --doc-bg, --doc-rule-soft). */
+:root {
+  --imv-radius: 8px; /* da foundation.css: --radius-control */
+  --imv-shadow-1: 0 1px 1px rgb(24 28 44 / 5%), 0 6px 20px rgb(24 28 44 / 7%); /* da foundation.css */
+  --imv-shadow-3: 0 2px 4px rgb(24 28 44 / 8%), 0 14px 36px rgb(24 28 44 / 14%); /* da foundation.css */
+  --imv-shadow-5: 0 4px 10px rgb(24 28 44 / 10%), 0 28px 70px rgb(24 28 44 / 22%); /* da foundation.css */
+  --imv-scrim: rgb(9 26 16 / 32%); /* da foundation.css */
+  --imv-rule-soft: rgb(23 34 27 / 16%); /* da sheet-light.css: --doc-rule-soft */
+  --imv-back-light: var(--bg-elev); /* da media.css: «chiaro» */
+  --imv-back-dark: var(--text); /* da media.css: «scuro» */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --imv-shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%); /* da foundation.css */
+    --imv-shadow-3: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%); /* da foundation.css */
+    --imv-shadow-5: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%); /* da foundation.css */
+    --imv-scrim: rgb(0 0 0 / 52%); /* da foundation.css */
+    --imv-rule-soft: rgb(228 233 230 / 20%); /* da sheet-dark.css */
+    --imv-back-light: var(--text); /* al buio la coppia si scambia: il chiaro è l'inchiostro, lo scuro è il tavolo */
+    --imv-back-dark: var(--bg);
+  }
+}
+:root[data-theme="dark"] {
+  --imv-shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%); /* da foundation.css */
+  --imv-shadow-3: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%); /* da foundation.css */
+  --imv-shadow-5: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%); /* da foundation.css */
+  --imv-scrim: rgb(0 0 0 / 52%); /* da foundation.css */
+  --imv-rule-soft: rgb(228 233 230 / 20%); /* da sheet-dark.css */
+  --imv-back-light: var(--text);
+  --imv-back-dark: var(--bg);
+}
+
+/* ——— il pannello ——— */
+.imv { position: relative; display: flex; flex-direction: column; flex: 1; height: 100%; min-width: 0; min-height: 0; container: imvw / inline-size; }
+.imv-meta { min-width: 0; padding: 0 8px; overflow: hidden; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+.imv-bar .pdv-zoom { min-width: 52px; font-variant-numeric: tabular-nums; }
+.imv-body { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.imv-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; cursor: zoom-in; outline-offset: -2px; }
+.imv-stage[data-zoomed="true"] { cursor: grab; }
+.imv-stage[data-dragging] { cursor: grabbing; }
+.imv-body:not([data-status="ready"]) .imv-stage { cursor: default; }
+
+/* l'immagine è un cartoncino posato sulla carta: un filo che dice dove finisce anche bianca su bianco, e un'ombra bassa */
+.imv-pic { position: absolute; left: 50%; top: 50%; max-width: none; max-height: none; transform-origin: 50% 50%; border-radius: var(--imv-radius); box-shadow: 0 0 0 1px var(--border), var(--imv-shadow-1); user-select: none; -webkit-user-drag: none; }
+.imv-body:not([data-status="ready"]) .imv-pic { visibility: hidden; }
+/* ingrandita si guarda il file, non il cartoncino: gli angoli tornano vivi */
+.imv-stage[data-zoomed="true"] .imv-pic { border-radius: 0; }
+.imv-stage[data-px] .imv-pic { image-rendering: pixelated; }
+/* il fondo sta sotto l'immagine, non sotto il palco: la scacchiera dice dove finisce il file. Le caselle restano di 8 px
+   a ogni zoom, perché l'immagine si misura in width e height e non in scale(). */
+.imv-stage[data-back="checker"] .imv-pic[data-alpha], .imv-sw[data-back="checker"], .sw-img img[data-alpha], .imv-lb-th img[data-alpha] {
+  --chk-bg: var(--sheet); /* --doc-bg */
+  --chk-sq: var(--imv-rule-soft);
+  background-color: var(--chk-bg);
+  background-image: linear-gradient(45deg, var(--chk-sq) 25%, transparent 25%, transparent 75%, var(--chk-sq) 75%), linear-gradient(45deg, var(--chk-sq) 25%, transparent 25%, transparent 75%, var(--chk-sq) 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px;
+}
+/* il tono che l'immagine chiede (media.js, imvTone) vince sul tema: sono i valori dei due fogli, presi così come sono */
+.imv-stage[data-back="checker"] .imv-pic[data-tone="light"], .imv-sw[data-tone="light"], .sw-img img[data-tone="light"], .imv-lb-th img[data-tone="light"] {
+  --chk-bg: #fcfefd; /* da tokens.css: --sheet (chiaro) */
+  --chk-sq: rgb(23 34 27 / 16%); /* da sheet-light.css: --doc-rule-soft */
+}
+.imv-stage[data-back="checker"] .imv-pic[data-tone="dark"], .imv-sw[data-tone="dark"], .sw-img img[data-tone="dark"], .imv-lb-th img[data-tone="dark"] {
+  --chk-bg: #131c16; /* da dark.css: --sheet (scuro) */
+  --chk-sq: rgb(228 233 230 / 20%); /* da sheet-dark.css: --doc-rule-soft */
+}
+.imv-stage[data-back="light"] .imv-pic[data-alpha], .imv-sw[data-back="light"] { background-color: var(--imv-back-light); }
+.imv-stage[data-back="dark"] .imv-pic[data-alpha], .imv-sw[data-back="dark"] { background-color: var(--imv-back-dark); }
+
+/* il navigatore: dove sei, e si trascina */
+.imv-nav { position: absolute; right: 12px; bottom: 12px; z-index: 3; padding: 5px; border-radius: 12px; background: color-mix(in srgb, var(--sheet) 88%, transparent); box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(4px); pointer-events: none; cursor: pointer; transition: opacity 160ms var(--ease), transform 160ms var(--ease); }
+.imv-nav[data-show] { opacity: 1; transform: none; pointer-events: auto; }
+.imv-nav[data-drag] { cursor: grabbing; }
+.imv-nav-in { position: relative; overflow: hidden; border-radius: 7px; }
+.imv-nav-in img { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: 50% 50%; }
+.imv-nav-in i { position: absolute; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 3px; box-shadow: 0 0 0 999px rgb(0 0 0 / 35%); pointer-events: none; }
+
+/* attesa: la sagoma dell'immagine, della sua misura e al suo posto */
+.imv-state { z-index: 4; }
+.imv-wait { position: relative; display: grid; place-items: center; max-width: 100%; }
+.imv-skel { grid-area: 1 / 1; display: block; border-radius: var(--imv-radius); background: linear-gradient(100deg, transparent 30%, var(--overlay-hover) 50%, transparent 70%) 0 0 / 300% 100%, var(--sheet-2); box-shadow: 0 0 0 1px var(--border); animation: imv-shine 1.4s linear infinite; }
+@keyframes imv-shine { from { background-position: 100% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
+.imv-wait-t { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 9px; height: 32px; max-width: calc(100% - 24px); padding: 0 14px 0 11px; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--imv-shadow-3); color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; min-width: 0; }
+/* nei pannelli stretti la pillola non allarga la sagoma (min-width: 0) e il nome finisce coi puntini: i puntini vogliono
+   il testo in un suo blocco, non sciolto dentro il flex */
+.imv-wait-t > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.imv-wait-t i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: pdv-spin 0.8s linear infinite; }
+/* errore e formato che Fub non sa mostrare: il perché e i rimedi */
+/* 460 px: le tre azioni del file rotto (Riprova, Apri con un'altra app, Mostra nell'albero) stanno su una riga; il testo resta sotto i 70 caratteri */
+.imv-fail { max-width: 460px; }
+.imv-fail > .ico { color: var(--muted); }
+.imv-fail[data-kind="failed"] > .ico { color: var(--danger); }
+.imv-why { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+.imv-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
+.imv-acts .pbtn { margin-top: 0; display: inline-flex; align-items: center; gap: 7px; }
+
+/* il riquadro dello zoom: le misure e il fondo sotto le trasparenze */
+.imv-backs { display: grid; grid-template-columns: repeat(3, 1fr); }
+.pdv-zf.imv-back { height: auto; padding: 7px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--text); font-size: 12px; }
+.imv-sw { width: 30px; height: 20px; border-radius: 6px; box-shadow: 0 0 0 1px var(--border-strong); }
+/* il campione è piccolo: caselle da 4 px, perché la scacchiera si legga anche lì */
+.imv-sw[data-back="checker"] { background-size: 8px 8px; background-position: 0 0, 4px 4px; }
+.imv-back[aria-pressed="true"] .imv-sw { box-shadow: 0 0 0 1.5px var(--accent); }
+
+/* ——— la figura nella nota ——— */
+.imv-fig { margin: 0; }
+.imv-fig-b { position: relative; display: block; max-width: 100%; padding: 0; border: 0; border-radius: var(--imv-radius); background: none; cursor: zoom-in; }
+.imv-fig-b img { display: block; max-width: 100%; height: auto; border-radius: var(--imv-radius); box-shadow: 0 0 0 1px var(--border), var(--imv-shadow-1); }
+.imv-fig-x { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--imv-shadow-3); color: var(--text); opacity: 0; transform: scale(0.92); transition: opacity var(--state) var(--ease), transform var(--state) var(--ease); }
+.imv-fig-b:hover .imv-fig-x, .imv-fig-b:focus-visible .imv-fig-x { opacity: 1; transform: none; }
+.imv-fig-miss { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-radius: var(--imv-radius); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); font-size: 13px; }
+.imv-away { visibility: hidden; }
+
+/* ——— lo scambiatore: la foto nella sua forma, alta quanto la prima pagina di un PDF ——— */
+.sw-prev > .sw-img { flex: 0 1 auto; min-height: 0; display: grid; place-items: center; }
+.sw-img img { display: block; width: auto; height: auto; max-width: 100%; max-height: 232px; border-radius: var(--imv-radius); box-shadow: 0 0 0 1px var(--border), var(--shadow-raise); }
+.sw-img[data-none] { width: 56px; height: 56px; margin: 26px auto 6px; border-radius: 16px; background: var(--overlay-hover); color: var(--muted); }
+
+/* ——— la barra destra ——— */
+.imv-stars { color: var(--amber); letter-spacing: 1px; }
+.imv-stars i { font-style: normal; color: var(--border-strong); }
+.imv-tag { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 6px; color: var(--text); font-size: 12px; font-weight: 500; }
+.imv-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.imv-tag[data-c="green"] { background: color-mix(in srgb, var(--success) 18%, transparent); }
+.imv-tag[data-c="green"]::before { background: var(--success); }
+.tree-row.imv-kv-wrap { height: auto; min-height: 30px; align-items: baseline; padding-block: 6px; }
+.imv-kv-wrap > .row-count { white-space: normal; overflow: visible; }
+.imv-words { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.imv-words span { height: 20px; padding: 0 7px; border-radius: 6px; background: var(--bg-hover); color: var(--text); font-size: 12px; line-height: 20px; }
+/* i gruppi della scheda (File, Scatto, Nella libreria): le righe non hanno icona, quindi il titoletto starebbe allo stesso
+   rientro delle chiavi; un filo e un po' d'aria sopra separano i gruppi senza un secondo livello di maiuscole */
+.sub[data-k^="img-info-h-"]:not([data-k$="-file"]) { margin-top: 6px; border-top: 1px solid var(--imv-rule-soft); }
+.imv-side-note { margin: 6px 10px 2px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* ——— la lightbox ———
+   Come la lightbox dell'app: il velo tre volte più fitto delle modali, niente testo sul velo, ogni comando su un rialzo
+   che porta la sua carta nelle due luci. Niente sfocatura del velo: costa un fotogramma a ogni passo dello zoom. */
+.imv-lb { position: absolute; inset: 0; z-index: 80; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; padding: 16px; border-radius: inherit; overflow: hidden; color: var(--text); container: imvlb / inline-size; isolation: isolate; }
+.imv-lb-veil { position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--imv-scrim), var(--imv-scrim)), linear-gradient(var(--imv-scrim), var(--imv-scrim)), var(--imv-scrim); }
+.imv-lb[data-closing] { pointer-events: none; }
+.imv-lb-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.imv-lb-cap { display: flex; gap: 10px; min-width: 0; height: 34px; align-items: center; padding: 0 16px; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--imv-shadow-3); font-size: 13px; }
+.imv-lb-cap b { min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.imv-lb-meta, .imv-lb-n { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.imv-lb-n::before { content: "·"; margin-right: 10px; }
+.imv-lb-tools { flex: none; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--imv-shadow-3); }
+.imv-lb-tools .gb { border-radius: 999px; }
+.imv-lb-tools .pdv-zoom { min-width: 52px; font-variant-numeric: tabular-nums; }
+.imv-lb-body { position: relative; min-height: 0; }
+.imv-lb-body > .imv-body { position: absolute; inset: 0; }
+.imv-lb-body[data-hold] { opacity: 0; }
+.imv-lb .imv-stage { cursor: default; }
+.imv-lb .imv-stage[data-zoomed="true"] { cursor: grab; }
+.imv-lb .imv-stage[data-dragging] { cursor: grabbing; }
+.imv-lb .imv-pic { box-shadow: var(--imv-shadow-5); }
+.imv-lb .imv-state { background: none; }
+.imv-lb .imv-fail { padding: 20px 24px; border-radius: var(--imv-radius); background: var(--bg-elev); box-shadow: var(--imv-shadow-3); }
+.imv-lb .imv-skel { background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 8%) 50%, transparent 70%) 0 0 / 300% 100%, rgb(255 255 255 / 6%); box-shadow: 0 0 0 1px rgb(255 255 255 / 10%); }
+.imv-lb .imv-nav { background: var(--bg-elev); box-shadow: var(--imv-shadow-3); }
+.imv-flying { transform-origin: 0 0; will-change: transform; }
+.imv-out { pointer-events: none; }
+.imv-lb-go { position: absolute; top: 50%; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; translate: 0 -50%; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--imv-shadow-3); color: var(--text); transition: opacity var(--state) var(--ease), background var(--state) var(--ease); }
+.imv-lb-go[data-go="-1"] { left: 16px; }
+.imv-lb-go[data-go="1"] { right: 16px; }
+.imv-lb-go:hover, .imv-lb-go:focus-visible, .imv-lb-tools .gb:hover { background: linear-gradient(var(--overlay-hover), var(--overlay-hover)), var(--bg-elev); color: var(--text); }
+.imv-lb-go:active { background: linear-gradient(var(--overlay-active), var(--overlay-active)), var(--bg-elev); }
+.imv-lb-go:disabled { opacity: 0.38; cursor: default; }
+.imv-lb-strip { position: relative; z-index: 2; justify-self: center; display: flex; gap: 6px; max-width: 100%; padding: 6px; border-radius: 14px; background: var(--bg-elev); box-shadow: var(--imv-shadow-3); overflow-x: auto; scrollbar-width: none; }
+.imv-lb-th { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 40px; padding: 0; border-radius: 8px; overflow: hidden; background: var(--sheet-2); color: var(--muted); opacity: 0.72; transition: opacity var(--state) var(--ease); }
+.imv-lb-th img { width: 100%; height: 100%; object-fit: cover; }
+.imv-lb-th:hover { opacity: 1; }
+.imv-lb-th[aria-selected="true"] { opacity: 1; }
+.imv-lb-th[aria-selected="true"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px var(--bg-elev); }
+.imv-lb-th:focus-visible { outline-offset: -2px; }
+/* nella lightbox la scena è tutto lo schermo: il fuoco si mostra attorno alla foto, che è ciò che i tasti muovono */
+/* nel pannello il fuoco della scena è il velo interno delle altre scene di Fub (.svv-stage, .lv-stage), sopra la foto:
+   un anello pieno attorno a tutto il pannello pesava quanto una selezione */
+.imv-stage:focus-visible { outline: none; }
+.imv-stage:focus-visible::after { content: ""; position: absolute; inset: 0; z-index: 3; box-shadow: inset 0 0 0 2px var(--accent-wash); pointer-events: none; }
+.imv-lb .imv-stage:focus-visible::after { content: none; }
+.imv-lb .imv-stage:focus-visible { outline: none; }
+.imv-lb .imv-stage:focus-visible .imv-pic { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* i livelli finché la lightbox è aperta: il menu, i suggerimenti e gli avvisi le stanno sopra */
+#app[data-imv-lb] > .context-menu { z-index: 90; }
+#app[data-imv-lb] > .toasts { z-index: 92; }
+#app[data-imv-lb] > .tip { z-index: 95; }
+
+/* stretto: nel pannello cedono la riga dei dati e il navigatore; nella lightbox le frecce scendono ai lati della striscia */
+@container imvw (max-width: 420px) {
+  .imv-meta, .imv-nav { display: none; }
+}
+@container imvlb (max-width: 520px) {
+  .imv-lb-meta { display: none; }
+  .imv-lb-go { top: auto; bottom: 20px; translate: none; width: 40px; height: 40px; }
+  .imv-lb-go[data-go="-1"] { left: 16px; }
+  .imv-lb-go[data-go="1"] { right: 16px; }
+  .imv-lb-strip { max-width: calc(100% - 104px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imv-skel, .imv-wait-t i { animation: none; }
+  .imv-nav, .imv-fig-x { transition: none; }
+}
+.moto-ridotto .imv-skel, .moto-ridotto .imv-wait-t i { animation: none; }
+.moto-ridotto .imv-nav, .moto-ridotto .imv-fig-x { transition: none; }

@@ -1,0 +1,100 @@
+/* ——— v25: gli script (obs-script*.js) ——— */
+/* nella nota: le schede e i risultati di DataviewJS (coi colori dell'editor, come .ob-dvjs) */
+.sc-dv, .sc-card { margin: 16px -2px 16px; padding: 8px 14px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+.sc-card p { margin: 2px 0 8px; max-width: 62ch; color: var(--muted); font: 13.5px/1.5 var(--f-ui); }
+.sc-card.sc-first { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 40%, transparent); background: color-mix(in srgb, var(--acc-wash) 60%, transparent); }
+.sc-card.sc-first p { color: var(--ink-2); }
+.sc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.sc-acts .ob-pri-btn { height: 28px; }
+.sc-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); font: 500 12.5px/1 var(--f-ui); white-space: nowrap; }
+.sc-btn:hover { background: var(--hover); color: var(--ink); }
+.sc-src { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--tray); overflow-x: auto; font: 12.5px/1.5 var(--f-mono); white-space: pre; tab-size: 2; }
+.sc-bar { display: flex; align-items: center; gap: 7px; height: 26px; margin-bottom: 4px; user-select: none; }
+.sc-lbl { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font: 600 11.5px/1 var(--f-ui); letter-spacing: 0.055em; text-transform: uppercase; }
+.sc-meta { color: var(--faint); font: 500 12px/1 var(--f-ui); font-variant-numeric: tabular-nums; }
+.sc-sp { flex: 1; }
+.sc-ib { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; color: var(--faint); opacity: 0.7; transition: opacity 0.12s, background 0.12s, color 0.12s; }
+.sc-dv:hover .sc-ib, .sc-ib:focus-visible, .sc-ib[aria-expanded="true"] { opacity: 1; }
+.sc-ib:hover { background: var(--hover); color: var(--ink); }
+.sc-out { min-height: 22px; }
+.sc-out > .base.sc-tab { margin: 4px 0; }
+.sc-p { margin: 4px 0; }
+.sc-h { margin: 10px 0 4px; color: var(--ink); font: 600 15px/1.35 var(--f-ui); }
+.sc-h.sc-h1 { font-size: 17px; }
+.sc-hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+.sc-none { margin: 4px 0; color: var(--faint); font: 13.5px/1.4 var(--f-ui); }
+.sc-con { margin-top: 8px; }
+.sc-con summary { color: var(--muted); font: 500 12.5px/1.6 var(--f-ui); cursor: pointer; }
+.sc-con summary small { color: var(--faint); margin-left: 4px; }
+.sc-con pre { margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--tray); overflow-x: auto; font: 12px/1.5 var(--f-mono); white-space: pre-wrap; }
+.sc-err .sc-msg { margin: 2px 0 6px; color: var(--ink); }
+.sc-err .sc-msg small { color: var(--muted); }
+.sc-bad { display: inline-block; min-width: 100%; margin: 0 -10px; padding: 0 10px; background: color-mix(in srgb, var(--c-orange) 22%, transparent); color: inherit; }
+/* i tre puntini mentre lo script gira: fermi se il sistema chiede meno movimento */
+.sc-dots { --d: var(--faint); display: inline-flex; gap: 4px; height: 18px; align-items: center; }
+.sc-dots::before, .sc-dots::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--d); animation: sc-blink 1s ease-in-out infinite; }
+.sc-dots::after { animation-delay: 0.3s; }
+@keyframes sc-blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .sc-dots::before, .sc-dots::after { animation: none; } }
+/* `$= …` in riga */
+.sc-in.sc-wait { display: inline-flex; vertical-align: middle; }
+.sc-in-off { opacity: 0.75; }
+/* i colori del codice nelle schede e nella pagina di un .js (classi proprie: niente nomi dell'editor) */
+.sc-k { color: var(--c-purple); }
+.sc-s { color: var(--c-orange); }
+.sc-c { color: var(--faint); font-style: italic; }
+
+/* la pagina di un file .js */
+.sc-lead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; margin: 4px 0 14px; }
+.sc-lead p { flex: 1 1 320px; min-width: 0; margin: 0; color: var(--ink-2); font: 14.5px/1.55 var(--f-ui); }
+.sc-lead-r { display: flex; align-items: center; gap: 8px; }
+.sc-lv { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 7px; background: var(--tray); color: var(--muted); font: 500 12px/1 var(--f-ui); white-space: nowrap; }
+.sc-lv:hover { color: var(--ink); background: var(--tray-2); }
+.sc-run[disabled] { opacity: 0.6; cursor: default; }
+.sc-users { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 12px; color: var(--muted); font: 13px/1.5 var(--f-ui); }
+.sc-users > span { margin-right: 2px; }
+.sc-users.sc-none { color: var(--faint); }
+.sc-file { margin: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.sc-file-h { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--tray); color: var(--muted); font: 500 12px/1.4 var(--f-mono); }
+.sc-file-h > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-js { margin: 0; padding: 10px 12px; overflow-x: auto; font: 13px/1.55 var(--f-mono); white-space: pre; tab-size: 2; }
+.sc-last { margin: 0 0 12px; padding: 8px 12px 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); font: 13.5px/1.5 var(--f-ui); }
+.sc-last.is-bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-orange) 35%, transparent); background: color-mix(in srgb, var(--c-orange-b) 45%, transparent); }
+.sc-last-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--ink); }
+.sc-last-h > svg { color: var(--c-green, var(--acc)); }
+.sc-last.is-bad .sc-last-h > svg { color: var(--c-orange); }
+.sc-last-h .sc-meta { font-weight: 400; }
+
+/* la sigla nella barra del pannello (accanto a MD, BASE, EX) */
+.ph-chip[data-f="js"] { --c: var(--g7); }
+.pane:not([data-focus]) .ph-chip[data-f="js"] { --c: var(--muted); }
+
+/* le finestrelle (colori della cornice, come .ob-dlg) */
+.sc-ask .sc-ask-p { margin: 0; }
+.sc-ask .sc-ask-p code, .sc-prog { padding: 1px 5px; border-radius: 5px; background: var(--bg-hover); font: 12.5px/1.4 var(--font-mono); }
+.sc-ask-cmd { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--bg-hover); overflow-x: auto; font: 12.5px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; }
+.sc-ask-note { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+/* Impostazioni › Script: il gradino di adesso e il registro */
+.sc-lvbox { display: flex; gap: 10px; max-width: 64ch; margin: 14px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--bg-hover); color: var(--text); font-size: 13px; line-height: 1.45; }
+.sc-lvbox > svg { flex: none; margin-top: 1px; color: var(--muted); }
+.sc-lvbox b { font-weight: 600; }
+.sc-lvbox p { margin: 2px 0 0; color: var(--muted); }
+.sc-lvbox.is-all { background: color-mix(in srgb, var(--warning) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 40%, transparent); }
+.sc-lvbox.is-all > svg { color: var(--warning); }
+.sc-lvbox.is-all p { color: var(--text); }
+.sc-log { display: flex; flex-direction: column; margin: 6px 0 0; padding: 0; list-style: none; max-width: 72ch; }
+.sc-lg { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.45; }
+.sc-lg:first-child { border-top: 0; }
+.sc-lg-at { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sc-lg-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sc-lg-h b { font-weight: 600; }
+.sc-lg-h span { color: var(--muted); font-size: 12px; }
+.sc-lg-l { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; color: var(--text); }
+.sc-lg-v { min-width: 0; overflow-wrap: anywhere; }
+.sc-lg-l code { font: 12px/1.4 var(--font-mono); }
+.sc-lg-k { padding-top: 1px; color: var(--muted); font-size: 12px; }
+.sc-lg-k.is-bad { color: var(--danger); }
+.sc-lg-no { color: var(--muted); font-size: 12px; }
+.sc-lg.is-undone .sc-lg-v { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.sc-log-none { margin: 4px 0 0; color: var(--muted); font-size: 13px; }

@@ -1,0 +1,27 @@
+/* ——— Salta a ciò che vedi (jmp-), da salta.js ———
+   Uno strato sopra la finestra che non prende i clic: sopra i menu e i suggerimenti, sotto l'anteprima del piano.
+   Niente qui tocca l'editor. */
+.jmp-layer { position: absolute; inset: 0; z-index: 85; pointer-events: none; }
+/* la lettera: una tessera color inchiostro, come i suggerimenti, con un filo del colore di fondo che la stacca da ciò che copre */
+.jmp-mark { position: absolute; height: 16px; border-radius: 5px; display: flex; align-items: center; justify-content: center; background: var(--ink-bg); color: var(--ink-fg); font: 650 10.5px/1 var(--font-ui); letter-spacing: 0.03em; box-shadow: 0 0 0 1.5px var(--bg), 0 3px 8px -3px rgb(0 0 0 / 40%); opacity: 0; transform: translateY(2px) scale(0.92); transition: opacity 110ms var(--ease), transform 140ms var(--ease); }
+.jmp-layer.on .jmp-mark { opacity: 1; transform: none; }
+.jmp-mark i { font-style: normal; }
+/* battuta la prima lettera di un'etichetta lunga: quella fatta si spegne nel colore d'accento, le altre etichette spariscono */
+.jmp-mark i.done { color: var(--ink-accent); }
+.jmp-layer.on .jmp-mark.off { opacity: 0; transform: scale(0.85); }
+/* una lettera che non porta da nessuna parte: un piccolo scossone */
+.jmp-layer.no { animation: jmp-no 180ms var(--ease); }
+@keyframes jmp-no { 30% { transform: translateX(-2px); } 70% { transform: translateX(2px); } }
+@keyframes jmp-dim { 50% { opacity: 0.55; } }
+
+/* moto ridotto: dal sistema o dall'impostazione del simulatore (la classe la mette salta.js) */
+.jmp-layer.rm .jmp-mark, .jmp-layer.rm.on .jmp-mark.off { transition: none; transform: none; }
+.jmp-layer.rm.no { animation: jmp-dim 180ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  .jmp-mark, .jmp-layer.on .jmp-mark.off { transition: none; transform: none; }
+  .jmp-layer.no { animation: jmp-dim 180ms linear; }
+}
+@media (forced-colors: active) {
+  .jmp-mark { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: 0 0 0 1px Canvas; }
+  .jmp-mark i.done { color: HighlightText; text-decoration: underline; }
+}

@@ -1,0 +1,27 @@
+/* ——— «Cita nella nota»: il blocco citazione dell'editor, col filo giallo degli estratti, e il segno del punto nei file ——— */
+.fcite.blk[data-t="quote"] .bc { border-left-color: #e8c84a; }
+.fcite.blk .fcite-fig { margin: 0; padding: 6px 0 4px 14px; border-left: 3px solid #e8c84a; }
+.fcite.blk[data-t="quote"] .fcite-fig + .bc { padding-top: 0; }
+.fcite.blk .fcite-src { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 6px; margin-top: 4px; padding: 1px 6px 1px 4px; margin-left: -4px; border-radius: 6px; font: 12.5px/1.45 var(--f-ui); font-style: normal; color: var(--muted); text-decoration: none; cursor: pointer; transition: background 0.12s, color 0.12s; }
+.fcite.blk .fcite-src .li { display: inline-flex; flex: none; color: inherit; }
+.fcite.blk .fcite-src:hover { color: var(--acc-ink); background: var(--acc-soft); }
+/* una cella sola: il valore e il collegamento sulla stessa riga */
+.fcite.blk[data-one] .fcite-src { display: inline-flex; margin-top: 0; margin-left: 6px; vertical-align: 1px; }
+/* l'intervallo di celle: la tabella viva, coi colori della tabella del foglio */
+.fcite-tab { max-width: 100%; overflow-x: auto; }
+.fcite-tab table { border-collapse: collapse; font: 13px/1.4 var(--f-ui); font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink); }
+.fcite-tab td { padding: 3px 10px; border: 1px solid var(--line); white-space: nowrap; }
+.fcite-more { margin: 4px 0 0; font: 12px var(--f-ui); font-style: normal; color: var(--muted); }
+/* il disegno: la zona citata sulla sua carta (di notte la carta si spegne come nell'editor) */
+.fcite-svg { position: relative; display: flex; justify-content: center; max-width: 100%; padding: 8px; border-radius: 6px; background: var(--svv-paper, #fff); color: #1d1d1b; box-shadow: inset 0 0 0 1px var(--line); }
+.fcite-svg > svg { display: block; width: 100%; height: auto; max-height: 220px; }
+.fcite-svg[data-paper="notte"] > svg { filter: invert(1) hue-rotate(180deg); }
+/* il contorno dell'elemento citato: un secondo strato con la stessa inquadratura, che la carta di notte non inverte */
+.fcite-svg > svg.fcite-hl { position: absolute; top: 8px; left: 8px; width: calc(100% - 16px); height: calc(100% - 16px); max-height: none; filter: none; overflow: visible; pointer-events: none; }
+.fcite-hl rect { fill: rgb(255 171 61 / 0.12); stroke: #e58a00; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+
+/* nel PDF: il passo citato, sottolineato oltre che evidenziato, finché non si tocca la pagina */
+.pdv-marks i.cite { background: #ffe08a; box-shadow: inset 0 -2px 0 #d9a400; }
+.pdv[data-paper="notte"] .pdv-marks i.cite { background: rgb(238 177 84 / 0.32); box-shadow: inset 0 -2px 0 rgb(238 177 84 / 0.9); }
+/* nel disegno: il contorno di ciò che si cita */
+.svv-ov .svv-cite { fill: rgb(255 171 61 / 0.12); stroke: #e58a00; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }

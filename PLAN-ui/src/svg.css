@@ -1,0 +1,197 @@
+/* ——— il disegno (SVG) ———
+   La vista riprende quella del PDF: il vassoio in alto (.gbar), la tavola sotto, l'astuccio (.pdk) che galleggia ed è
+   lo stesso del PDF. Il foglio segue la luce dell'app: bianco col tema chiaro, la carta del tema col tema scuro; ciò che
+   il file disegna in `currentColor` prende l'inchiostro di quel foglio. La sovrapposizione (scelta, maniglie, riquadro)
+   è disegnata in pixel dello schermo, sopra la tavola, e non cambia spessore con lo zoom.
+   Nomi: .svv (la vista), .svk (l'astuccio), .svz (lo zoom), .svs (il sorgente), .svl/.svd/.svh (la barra destra). */
+.svv, .sw-svg { --svv-paper: #fff; --svv-ink: #1d1d1b; --svv-edge: var(--border); }
+.svv { position: absolute; inset: 0; display: flex; flex-direction: column; container: pdvw / inline-size; }
+/* la carta scura (`data-paper="notte"`, la stessa dei PDF): il disegno si ritinge al contrario e le tinte restano le loro;
+   la carta la mette la vista (`--svv-paper`), perché di giorno con la carta scura per scelta non è quella del tema */
+:is(.svv[data-paper="notte"] .svv-svg, .sw-svg[data-paper="notte"] > svg) { filter: invert(1) hue-rotate(180deg); }
+.svv-body { flex: 1; min-height: 0; display: flex; gap: 8px; margin-top: 6px; }
+.svv-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; container: pdvs / size; outline: none; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+.svv-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-wash); }
+
+/* il vassoio: a sinistra il sorgente accanto e ciò che è scelto, a destra lo zoom */
+.svv-what { flex: 0 1 auto; min-width: 0; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.svv-cam { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.svv[data-mode="sorgente"] .svv-cam, .svv[data-mode="sorgente"] .svv-split, .svv[data-dead] .svv-cam { display: none; }
+@container pdvw (max-width: 470px) { .svv-cam [data-svv="in"], .svv-cam [data-svv="out"], .svv-cam .gsep { display: none; } }
+
+/* la tavola: un foglio grande quanto il disegno a questo zoom, spostato dalla vista con un transform */
+.svv-board { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity 160ms var(--ease), filter 160ms var(--ease); }
+.svv-page { position: absolute; inset: 0; border-radius: 2px; background: var(--svv-paper); box-shadow: 0 0 0 1px var(--svv-edge), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px -12px rgb(0 0 0 / 0.16); }
+.svv-svg { position: absolute; left: 0; top: 0; display: block; overflow: hidden; color: var(--svv-ink); }
+/* il sorgente ha un errore: il disegno resta all'ultima versione buona, spento, finché il testo non torna leggibile */
+.svv[data-err] .svv-board { opacity: 0.55; filter: saturate(0.4); }
+.svv[data-dead] .svv-board { display: none; }
+
+/* la sovrapposizione: scelta, passaggio, gruppo in cui si è entrati, riquadro di più oggetti, maniglie, banda */
+.svv-ov { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.svv-ov :is(polygon, rect) { fill: none; stroke: var(--accent); stroke-linejoin: round; }
+.svv-ov .svv-sel { stroke-width: 1.5px; }
+.svv-ov .svv-hov { stroke-width: 1px; opacity: 0.7; }
+.svv-ov .svv-scope { stroke-width: 1px; stroke-dasharray: 4 3; opacity: 0.6; }
+.svv-ov .svv-box { stroke-width: 1px; stroke-dasharray: 3 3; }
+.svv-ov .svv-h { fill: var(--sheet); stroke-width: 1.5px; pointer-events: all; }
+.svv-ov .svv-h:hover { fill: var(--accent); }
+.svv-h[data-h="nw"], .svv-h[data-h="se"] { cursor: nwse-resize; }
+.svv-h[data-h="ne"], .svv-h[data-h="sw"] { cursor: nesw-resize; }
+.svv-h[data-h="n"], .svv-h[data-h="s"] { cursor: ns-resize; }
+.svv-h[data-h="e"], .svv-h[data-h="w"] { cursor: ew-resize; }
+.svv-ov .svv-band { fill: var(--sel); stroke-width: 1px; }
+
+/* il puntatore dice che cosa farà un clic */
+.svv[data-mode="modifica"] .svv-stage { cursor: default; }
+.svv[data-mode="modifica"]:not([data-tool="select"], [data-tool="hand"]) .svv-stage { cursor: crosshair; }
+.svv[data-mode="modifica"][data-tool="text"] .svv-stage { cursor: text; }
+.svv[data-mode="modifica"]:is([data-tool="hand"], [data-space], [data-err]) .svv-stage { cursor: grab; }
+.svv[data-drag="pan"] .svv-stage, .svv[data-drag="pan"] .svv-h { cursor: grabbing; }
+.svv[data-drag="move"] .svv-stage { cursor: move; }
+.svv[data-dead] .svv-stage { cursor: default; }
+
+/* l'avviso in cima alla tavola: un errore nel sorgente, o una cosa del file che l'editor non sa disegnare */
+.svv-msg { position: absolute; z-index: 5; top: 10px; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 4px 4px 11px; border-radius: 11px; background: var(--sheet); box-shadow: var(--shadow-pop); color: var(--text); font-size: 13px; line-height: 1.35; }
+.svv-msg > .ico { flex: none; color: var(--muted); }
+.svv[data-err] .svv-msg > .ico { color: var(--danger); }
+/* con il sorgente accanto l'errore lo dice già la sua riga in fondo: sopra il disegno non si ripete */
+.svv[data-err][data-split] .svv-msg { display: none; }
+.svv-msg > span { min-width: 0; padding: 4px 0; }
+.svv-msg .of-btn { flex: none; }
+.svv[data-dead] .svv-msg { top: 50%; translate: -50% -50%; }
+.svv-mx { width: 26px; height: 26px; flex: none; border-radius: 7px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.svv-mx:hover { background: var(--overlay-hover); color: var(--text); }
+
+/* il testo che si scrive sul disegno: un campo piccolo sotto il testo, che cresce con quel che scrivi */
+.svv-type { position: absolute; z-index: 6; field-sizing: content; min-width: 150px; max-width: min(360px, calc(100% - 16px)); height: 30px; padding: 0 10px; border: 0; outline: 0; border-radius: 8px; background: var(--sheet); box-shadow: var(--shadow-pop), inset 0 0 0 1.5px var(--accent); color: var(--text); font: 13px var(--font-ui); }
+.svv-type::selection { background: var(--accent-wash); }
+
+/* il riquadro dello zoom: adatta, inquadra la scelta, e le misure fisse */
+.pdv-zp.svz { width: 228px; }
+.pdv-zf.svz-r { flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 9px; padding: 0 8px 0 9px; color: var(--text); font-size: 13px; }
+.svz-r > .ico { color: var(--muted); }
+.svz-r > span { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svz-r > kbd { flex: none; color: var(--muted); font: 500 11px/1 var(--font-mono); }
+.svz-r[aria-pressed="true"] > .ico { color: var(--accent); }
+.svz-r:disabled { opacity: 0.4; pointer-events: none; }
+.pdv-zf.svz-p { height: 30px; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* l'astuccio del disegno: fuori da Modifica non c'è; con un errore nel sorgente resta la mano */
+.svk-dot[data-fill="vuoto"] { background: none; box-shadow: inset 0 0 0 2px var(--c); }
+.svk-dot[data-fill="tinta"] { background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 0 0 2px var(--c); }
+.svk-f i { display: block; width: 18px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.75px var(--c); }
+.svk-f[data-f="tinta"] i { background: color-mix(in srgb, var(--c) 24%, transparent); }
+.svk-f[data-f="pieno"] i { background: var(--c); }
+.svk-pop .pdk-row + .pdk-row:last-child { padding-top: 4px; box-shadow: 0 -1px 0 var(--border); }
+
+/* ——— il sorgente: accanto al disegno (Ctrl U) o da solo (modo Sorgente) ——— */
+.svs { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; margin: 0 12px 12px; border-radius: 10px; background: var(--sheet-2); overflow: hidden; transition: box-shadow var(--state) var(--ease); }
+.svs:focus-within { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.svv:not([data-split], [data-mode="sorgente"]) .svs { display: none; }
+.svv[data-mode="sorgente"] .svv-stage { display: none; }
+.svv[data-split]:not([data-mode="sorgente"]) .svs { flex: 0 0 min(46%, 600px); margin-left: 0; }
+@container pdvw (max-width: 620px) {
+  .svv[data-split] .svv-body { flex-direction: column; }
+  .svv[data-split]:not([data-mode="sorgente"]) .svs { flex: 0 0 44%; margin-left: 12px; }
+}
+.svs-scroll { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.svs-gut { position: sticky; left: 0; z-index: 2; align-self: stretch; width: calc(var(--svs-digits, 2) * 1ch + 22px); background: var(--sheet-2); font: 12.5px/20px var(--font-mono); }
+.svs-nums { padding: 8px 10px 8px 0; white-space: pre; text-align: right; color: var(--muted); opacity: 0.7; font-variant-numeric: tabular-nums; }
+.svs-gm { position: absolute; inset: 0; pointer-events: none; }
+.svs-gb { position: absolute; right: 0; width: 2px; border-radius: 1px; background: var(--accent); }
+.svs-ge { position: absolute; left: 0; right: 0; height: 20px; padding-right: 10px; text-align: right; color: var(--danger); font-weight: 600; font-style: normal; background: linear-gradient(var(--del-wash), var(--del-wash)), var(--sheet-2); }
+.svs-code { position: relative; display: grid; min-width: 0; }
+.svs-bands { position: absolute; inset: 0; pointer-events: none; }
+.svs-b { position: absolute; left: 0; right: 0; background: var(--accent-wash); opacity: 0.55; }
+.svs-b.svs-be { background: var(--del-wash); opacity: 1; }
+.svs-hl, .svs-ta { position: relative; grid-area: 1 / 1; margin: 0; padding: 8px 12px; border: 0; font: 12.5px/20px var(--font-mono); letter-spacing: 0; tab-size: 2; white-space: pre; overflow-wrap: normal; }
+.svs-hl { color: var(--text); pointer-events: none; overflow: visible; }
+.svs-ta { display: block; min-width: 100%; resize: none; overflow: hidden; outline: 0; background: transparent; color: transparent; caret-color: var(--text); }
+.svs-ta::selection { background: var(--sel); color: transparent; }
+.svs-ta[readonly] { caret-color: transparent; }
+.svs .sx-t { color: var(--g2); } .svs .sx-a { color: var(--g4); } .svs .sx-v { color: var(--g1); } .svs .sx-e { color: var(--g3); }
+.svs .sx-x { color: var(--danger); text-decoration: underline wavy; text-underline-offset: 3px; }
+.svs .sx-c, .svs .sx-p, .svs .sx-d { color: var(--muted); }
+.svs .sx-c { font-style: italic; }
+.svs-err { flex: none; display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 5px 6px 5px 12px; box-shadow: 0 -1px 0 var(--border); color: var(--text); font-size: 12.5px; line-height: 1.35; }
+.svs-err > .ico { flex: none; color: var(--danger); }
+.svs-err > span { flex: 1; min-width: 0; }
+.svs-err .of-btn { flex: none; height: 26px; padding: 0 9px; font-size: 12.5px; }
+
+/* ——— la barra destra del disegno ——— */
+/* Livelli: il livello di lavoro ha la figura d'accento; occhio e lucchetto compaiono al passaggio, e restano
+   quando sono accesi (nascosto, col lucchetto) */
+.insp-stack .tree-row.svl[role="button"] { cursor: pointer; }
+.insp-stack .tree-row.svl[data-layer] { color: var(--text); }
+.insp-stack .tree-row.svl[aria-current="true"] { font-weight: 500; }
+.svl[aria-current="true"] > .ico, .svo[data-in] > .ico { color: var(--accent); }
+.insp-stack .tree-row.svo[data-sel] { background: var(--sel); color: var(--text); }
+.svo[data-sel] > .ico { color: var(--accent); }
+.svl[data-hid] > .ico, .svl[data-hid] > .row-name { opacity: 0.45; }
+.svl-acts { display: inline-flex; align-items: center; gap: 1px; margin-right: -4px; }
+.svl-b { width: 22px; height: 22px; flex: none; border-radius: 6px; display: none; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.svl-b[data-on], .svl:is(:hover, :focus-visible, :focus-within, [data-menu-open]) .svl-b { display: grid; }
+.svl:is(:hover, :focus-visible, :focus-within, [data-menu-open]) > .row-count { display: none; }
+button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
+.svl-b[data-on] { color: var(--text); }
+.svl > .row-edit { font-size: 13px; }
+.svl-say { padding: 3px 8px 6px calc(var(--row-pad, 8px) + 22px + var(--d, 0) * var(--row-step, 12px)); color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.svl-say[data-k="svg-livelli-flat"] { padding-left: 8px; }
+.svl-new { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; margin-top: 2px; padding: 0 8px; border-radius: 8px; color: var(--muted); font-size: 13px; transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.svl-new:hover { background: var(--overlay-hover); color: var(--text); }
+.svl-new:active { background: var(--overlay-active); }
+
+/* Design: chi è scelto, i colori (quelli del disegno prima), le misure con campi a passi */
+.svd-head { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; font-size: 13.5px; }
+.svd-head > .ico { flex: none; color: var(--accent); }
+.svd-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.svd-head small { flex: none; color: var(--muted); font-size: 12px; }
+.svd-sw { display: flex; flex-wrap: wrap; padding: 0 4px 2px; }
+.svd-c[data-none]::before { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--danger) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 1px)), var(--sheet); }
+.svd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 2px 8px 8px; }
+.svd-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.svd-f:not(.svd-grid > .svd-f) { padding: 2px 8px 8px; }
+.svd-f > label { padding-left: 2px; color: var(--muted); font-size: 12px; }
+.svd-wide { grid-column: 1 / -1; }
+.set-step.svd-step { width: 100%; }
+.svd-step .st-v::placeholder { color: var(--muted); font-weight: 400; }
+.svd-step[data-off] { opacity: 0.45; pointer-events: none; }
+.svd-f small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.svd-font { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 8px 0 10px; border-radius: 8px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font-size: 13px; transition: box-shadow var(--state) var(--ease); }
+.svd-font > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.svd-font > .ico { flex: none; color: var(--muted); }
+.svd-font:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.svd-font[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.svd-in { display: block; width: 100%; min-height: 30px; padding: 5px 10px; border: 0; outline: 0; border-radius: 8px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: 13px/20px var(--font-ui); transition: background var(--state) var(--ease), box-shadow var(--state) var(--ease); }
+textarea.svd-in { field-sizing: content; min-height: 72px; max-height: 220px; resize: none; scrollbar-width: thin; }
+.svd-in:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.svd-in:focus { background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.svd-in::placeholder { color: var(--muted); }
+.svd-in[readonly] { background: none; box-shadow: none; padding-left: 2px; padding-right: 2px; }
+.svd-in[readonly]:placeholder-shown { font-style: italic; }
+.svd-hint { margin: 0; padding: 0 10px 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.svd-hint code { padding: 1px 4px; border-radius: 4px; background: var(--overlay-hover); color: var(--text); font: 11.5px var(--font-mono); }
+.svd-note { display: flex; align-items: center; gap: 8px; margin: 2px 4px 6px; padding: 6px 6px 6px 10px; border-radius: 9px; background: var(--overlay-hover); color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.svd-note > .ico { flex: none; }
+.svd-note > span { flex: 1; min-width: 0; padding: 2px 0; }
+.svd-note kbd { white-space: nowrap; padding: 1px 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--border-strong); font: 500 11px/1 var(--font-mono); }
+.svd-note.svd-bad { background: var(--del-wash); color: var(--text); }
+.svd-note.svd-bad > .ico { color: var(--danger); }
+.svd-note .of-btn { flex: none; height: 26px; padding: 0 9px; font-size: 12.5px; }
+
+/* Cronologia: un filo di punti dal più recente; quello pieno è dove sei, i passi disfatti restano chiari sopra */
+.svh { padding-left: 8px; }
+.svh::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.svh:first-child::before, :not(.svh) + .svh::before { top: 50%; }
+.svh:last-child::before { bottom: 50%; }
+.svh-dot { position: relative; width: 9px; height: 9px; flex: none; margin: 0 3px 0 3px; border-radius: 50%; background: var(--slip); box-shadow: inset 0 0 0 1.5px var(--border-strong); transition: background var(--state) var(--ease), box-shadow var(--state) var(--ease); }
+.svh[aria-current="step"] .svh-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
+.insp-stack .tree-row.svh[aria-current="step"] { color: var(--text); font-weight: 500; }
+.svh-fut > .row-name, .svh-fut > .row-count { opacity: 0.55; }
+.svh-fut .svh-dot { box-shadow: inset 0 0 0 1.5px var(--border); }
+.insp-stack .tree-row.svh[role="button"] { cursor: pointer; }
+.svh > time.row-count { flex: none; }
+/* la miniatura nello scambiatore: il disegno fermo sulla sua carta */
+.sw-prev > .sw-svg { flex: 0 1 auto; min-height: 0; display: grid; place-items: center; padding: 8px; border-radius: 8px; background: var(--svv-paper); color: var(--svv-ink); box-shadow: 0 0 0 1px var(--svv-edge), var(--shadow-raise); overflow: hidden; }
+.sw-svg > svg { display: block; width: 100%; height: auto; max-height: 100%; }
