@@ -714,11 +714,12 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-features/src/base.rs::is_base_definition",
+            "crates/fub-features/src/base.rs::is_not_a_row",
             (
                 Family::AsciiCase,
-                "riconosce un file di definizione di una Base (`.base`, anche `.BASE`) per toglierlo \
-                 dalle righe di ogni Base (IMP-1804). L'estensione è un letterale ASCII fisso \
+                "riconosce i file che nessuna Base elenca come riga: la definizione di una Base \
+                 (`.base`, anche `.BASE`, IMP-1804) e le annotazioni di un PDF (`.fubann`, \
+                 UX-411), che appartengono al PDF. L'estensione è un letterale ASCII fisso \
                  scritto qui, non testo di un provider né un nome di nota: non chiede «chi lo sa \
                  parsare» come `documents.rs::extension_of`, chiede solo se il file è una Base, e \
                  piega come `media.rs::kind_of` per la specie di un file.",

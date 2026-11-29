@@ -16,6 +16,7 @@ import {
   sortContent,
 } from "../rules/organizer";
 import { FORMAT_ICON, formatKindOf } from "../ui/format-kind";
+import { extensionOf } from "./explorer-hiding";
 import { iconEl } from "../ui/icons";
 import {
   closeContextMenu,
@@ -129,7 +130,9 @@ export function noteOffers(document: SurfaceDropDocument): SurfaceDropOffer[] {
 
 /// La riga di una nota, usata sia nell'albero sia tra le appuntate (dove il
 /// drag non ha senso: l'ordine delle appuntate è l'ordine in cui si appunta).
-export function noteRow(id: string, opts: { draggable: boolean }): HTMLElement {
+/// `extension` aggiunge al nome l'estensione, smorzata, quando accanto c'è una
+/// voce col suo stesso nome (`namesWithExtension`).
+export function noteRow(id: string, opts: { draggable: boolean; extension?: boolean }): HTMLElement {
   const row = document.createElement("div");
   row.className = "tree-row note";
   row.dataset.path = id;
@@ -153,6 +156,12 @@ export function noteRow(id: string, opts: { draggable: boolean }): HTMLElement {
   const name = document.createElement("span");
   name.className = "row-name";
   name.textContent = pageName(id);
+  if (opts.extension) {
+    const extension = document.createElement("span");
+    extension.className = "row-ext";
+    extension.textContent = extensionOf(id);
+    name.appendChild(extension);
+  }
   row.appendChild(name);
 
   row.addEventListener("click", () => openChosen(id));

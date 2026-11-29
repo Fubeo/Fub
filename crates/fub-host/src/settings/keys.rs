@@ -417,6 +417,10 @@ pub const FILES_CONFIRM_TRASH: &str = "files.confirm-trash";
 /// e `X/index.<ext>`, dopo `X/_index.<ext>` (decisione 0229). Spenta di
 /// default: sono note normali, e Fub non le rinomina da solo.
 pub const FILES_LEGACY_FOLDER_PAGES: &str = "files.legacy-folder-pages";
+/// Mostrare nell'albero le annotazioni di un PDF (`X.pdf.fubann` accanto a
+/// `X.pdf`) come voce a sé. Spenta di default: appartengono al PDF, che le
+/// apre e le porta con sé; la ricerca le trova comunque (UX-411).
+pub const FILES_TREE_SHOW_ANNOTATIONS: &str = "files.tree-show-annotations";
 /// I collegamenti `fub://` che scrivono senza chiedere: `new`, `daily`,
 /// `unique`, `capture`. Di macchina, e vuota di default: un vault arrivato da
 /// fuori non può decidere che un link del browser scriva in silenzio.

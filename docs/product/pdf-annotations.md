@@ -102,7 +102,11 @@ Con la feature `draw` dell'host il visore dei PDF ha il pulsante «Annota»,
 in fondo alla sua barra; la palette offre lo stesso comando, «Annota il PDF»
 (`pdf.annotate`). La prima volta il comando crea `X.pdf.fubann` accanto a
 `X.pdf` e lo apre; dopo lo apre soltanto. Il PDF non si scrive mai: le
-annotazioni stanno nel loro file, che segue il PDF quando cambia nome. Senza
+annotazioni stanno nel loro file. Rinominare o spostare il PDF dall'app
+riscrive il `fub:annotates` del file, che continua a nominarlo; il file non
+cambia nome, e il visore del PDF col nome nuovo cerca `Nuovo.pdf.fubann`.
+Cestinare il PDF lascia il file com'è. Nell'albero il file sta dietro il suo
+PDF ([Explorer e cartelle](explorer-and-folders.md#albero-dei-file)). Senza
 la feature il pulsante non c'è. Il pulsante segue l'elenco dei comandi anche
 dopo che il visore si è aperto: una scheda ripristinata all'avvio, montata
 prima che l'elenco arrivi, lo prende appena arriva, con l'interruttore delle
