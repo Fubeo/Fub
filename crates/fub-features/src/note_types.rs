@@ -811,9 +811,9 @@ const A_KEY: &str = "key";
 /// quelle due lingue (le altre ripiegano, come il resto del catalogo).
 pub(crate) fn speaking(mut catalogs: Vec<StringCatalog>) -> Vec<StringCatalog> {
     for catalog in &mut catalogs {
-        let (rows, kinds, conflict) = match catalog.locale.as_str() {
-            "it" => (&IT, &KINDS_IT, CONFLICT_IT),
-            "en" => (&EN, &KINDS_EN, CONFLICT_EN),
+        let rows = match catalog.locale.as_str() {
+            "it" => &IT,
+            "en" => &EN,
             _ => continue,
         };
         for (key, template) in rows.iter() {
@@ -821,13 +821,10 @@ pub(crate) fn speaking(mut catalogs: Vec<StringCatalog>) -> Vec<StringCatalog> {
                 .entries
                 .insert(key.to_string(), template.to_string());
         }
-        for (kind, label) in kinds.iter() {
-            catalog.entries.insert(
-                format!("{S_CONFLICT}.{kind}"),
-                conflict.replace("{kind}", label),
-            );
-        }
     }
+    // Il conflitto dice il nome del tipo: una voce per tipo, coi nomi della
+    // tavola dei tipi (`property_kinds`).
+    crate::property_kinds::speak_kinds(&mut catalogs, &[(S_CONFLICT, CONFLICT_IT, CONFLICT_EN)]);
     catalogs
 }
 
@@ -868,43 +865,8 @@ const CONFLICT_IT: &str =
 const CONFLICT_EN: &str =
     "«{key}» is {kind} in the whole vault: that wins over the type written here.";
 
-/// I nomi dei tipi di proprietà, per id del registro.
-const KINDS_IT: [(&str, &str); 12] = [
-    ("text", "Testo"),
-    ("list", "Elenco"),
-    ("number", "Numero"),
-    ("checkbox", "Casella"),
-    ("date", "Data"),
-    ("date_time", "Data e ora"),
-    ("tags", "Etichette"),
-    ("select", "Selezione"),
-    ("status", "Stato"),
-    ("url", "Indirizzo"),
-    ("relation", "Relazione"),
-    ("people", "Persone"),
-];
-const KINDS_EN: [(&str, &str); 12] = [
-    ("text", "Text"),
-    ("list", "List"),
-    ("number", "Number"),
-    ("checkbox", "Checkbox"),
-    ("date", "Date"),
-    ("date_time", "Date and time"),
-    ("tags", "Tags"),
-    ("select", "Select"),
-    ("status", "Status"),
-    ("url", "Address"),
-    ("relation", "Relation"),
-    ("people", "People"),
-];
-
 /// L'id del registro di un tipo di proprietà (`number`, `date_time`).
-pub(crate) fn kind_id(kind: PropertyType) -> String {
-    serde_json::to_value(kind)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
+pub(crate) use crate::property_kinds::kind_id;
 
 /// Che cosa non va in un tipo che non si legge, detto a chi lo usa.
 pub(crate) fn unreadable_text(name: &str, why: &Unreadable) -> Text {
