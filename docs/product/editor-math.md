@@ -174,7 +174,7 @@ avviso lo spiega.
 
 | Si scrive | Diventa |
 | --- | --- |
-| `a/`, `(a+b)/` | una frazione col numeratore (`\frac{a}{}`), il cursore al denominatore |
+| `a/`, `(a+b)/` | una frazione col numeratore (`\frac{a}{}`), il cursore al denominatore; con uno spazio prima della barra (`a / b`) la barra resta una barra |
 | `^`, `_` | l'esponente e il pedice (nella formula che si tocca); `x^10` diventa `x^{10}` |
 | `*` | il punto del prodotto `\cdot` (nella formula che si tocca) |
 | `(`, `[` | la coppia di parentesi, col cursore in mezzo; `)` scavalca quella chiusa, Backspace fra due vuote le toglie |
@@ -185,7 +185,10 @@ avviso lo spiega.
 | `α`, `×`, `≤`, `²`… già disegnati (anche con AltGr, un tasto morto o la tastiera a schermo) | il loro comando |
 
 Nel testo (`\text{…}`) niente si trasforma, `->` compreso; una parola dentro
-un'altra (`pin`) resta com'è. Il testo di un IME (cinese, giapponese, coreano)
+un'altra (`pin`) resta com'è. Chi mette gli spazi attorno alla barra scrive una
+divisione: `c = a / b` resta `c=a/b` anche nella formula che si tocca, dove lo
+spazio non si scrive ma la barra dopo uno spazio non diventa una frazione. Il
+testo di un IME (cinese, giapponese, coreano)
 entra com'è, senza scrittura veloce. Le regole stanno in `math/edit.ts`, senza
 DOM: ogni tasto lavora sul TeX della formula aperta, in memoria.
 

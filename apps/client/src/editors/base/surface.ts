@@ -41,6 +41,7 @@ import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField } from "../../ui/f
 import { writeClipboardText } from "../../platform/clipboard";
 import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
+import { TEMPLATE_PLUGIN, templatesFolderOf } from "../../ui/template-fields";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
 /// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
@@ -87,9 +88,7 @@ export interface BaseMountDeps extends BaseSurfaceDeps {
   /// ne prende le corsie. Assente (una prova), le corsie sono i valori.
   readonly propertyTypes?: () => Promise<unknown>;
 }
-/// La cartella dei modelli, per «Nuova da un modello»: la convenzione di
-/// `note.from_template` (`fub-features/src/template.rs`).
-const TEMPLATES_FOLDER = "Templates";
+/// «Nuova da un modello»: i modelli dalla cartella dell'impostazione `template.folder`.
 const TEMPLATE_COMMAND = "note.from_template";
 /// Quanti modelli offre il menu di «Nuova».
 const TEMPLATE_LIMIT = 100;
@@ -1255,9 +1254,10 @@ export function mountBaseSurface(
     void reload(true);
   }
   async function listTemplates(): Promise<{ path: string; label: string }[]> {
+    const folder = templatesFolderOf(await deps.queryIndex({ kind: "settings", plugin: TEMPLATE_PLUGIN }).then((set) => set.kind === "settings" ? set.value : [], () => []));
     const response = await deps.queryIndex({
       kind: "documents",
-      matching: { any: [{ all: [{ negated: false, predicate: { kind: "folder", path: TEMPLATES_FOLDER, descendants: true } }] }] },
+      matching: { any: [{ all: [{ negated: false, predicate: { kind: "folder", path: folder, descendants: true } }] }] },
       sort: null, select: { kind: "keys", keys: [] }, page: { offset: 0, limit: TEMPLATE_LIMIT }, excerpts: "omit",
     });
     if (response.kind !== "documents") throw new Error("base: risposta modelli fuori tema");

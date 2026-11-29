@@ -88,7 +88,14 @@ const TEMPLATE_VAULT = [
   "Templates/Daily.md",
   "Riunioni/Riunione studio.md",
   "Archivio/Scheda di lettura vecchia.md",
+  "Modelli/Verbale.md",
+  "Modelli/Progetti/Scheda progetto.md",
 ];
+
+/// L'impostazione «Cartella dei modelli» del vault della prova: `undefined`,
+/// nessun valore scritto (vale `Templates`).
+let folderSetting: string | undefined;
+afterEach(() => { folderSetting = undefined; });
 
 type Leaf = { negated: boolean; predicate: Record<string, unknown> };
 
@@ -111,6 +118,11 @@ function matches(doc: string, leaf: Leaf): boolean {
 }
 
 function answerTemplates(query: IndexQuery): IndexResult {
+  if (query.kind === "settings") {
+    expect(query.plugin).toBe("fub.template");
+    const value = folderSetting === undefined ? [] : [{ spec: { key: "template.folder" }, value: folderSetting }];
+    return { kind: "settings", value } as never;
+  }
   if (query.kind !== "documents") throw new Error(`domanda inattesa: ${query.kind}`);
   const clauses = query.matching.any as unknown as { all: Leaf[] }[];
   const found = TEMPLATE_VAULT.filter((doc) => clauses.some((clause) => clause.all.every((leaf) => matches(doc, leaf))));
@@ -133,7 +145,8 @@ describe("i modelli che la palette suggerisce (UX-414)", () => {
       "Templates/Libri/Scheda di lettura.md",
       "Templates/Daily.md",
     ]);
-    expect((asked[0] as { page?: { limit: number } }).page?.limit).toBe(TEMPLATE_WINDOW);
+    expect(asked.map((query) => query.kind)).toEqual(["settings", "documents"]);
+    expect((asked[1] as { page?: { limit: number } }).page?.limit).toBe(TEMPLATE_WINDOW);
   });
 
   it("scrivendo parte del nome filtra; un modello in una sottocartella si trova per nome", async () => {
@@ -144,6 +157,27 @@ describe("i modelli che la palette suggerisce (UX-414)", () => {
     expect(await paletteHost.listTemplates("Scheda")).toEqual(["Templates/Libri/Scheda di lettura.md"]);
     expect(await paletteHost.listTemplates("scheda di let")).toEqual(["Templates/Libri/Scheda di lettura.md"]);
     expect(await paletteHost.listTemplates("bilancio")).toEqual([]);
+  });
+
+  it("la cartella dei modelli è l'impostazione: con `Modelli/` propone i modelli di lì", async () => {
+    vi.spyOn(api, "queryIndex").mockImplementation(async (query: IndexQuery) => answerTemplates(query));
+    folderSetting = " /Modelli/ ";
+    expect(await paletteHost.listTemplates("")).toEqual(["Modelli/Verbale.md", "Modelli/Progetti/Scheda progetto.md"]);
+    expect(await paletteHost.listTemplates("scheda")).toEqual(["Modelli/Progetti/Scheda progetto.md"]);
+    // Una cartella che non c'è non propone niente; vuota vale `Templates`.
+    folderSetting = "Inesistente";
+    expect(await paletteHost.listTemplates("")).toEqual([]);
+    folderSetting = "";
+    expect(await paletteHost.listTemplates("verbale")).toEqual([]);
+    expect(await paletteHost.listTemplates("riun")).toEqual(["Templates/Modello riunione.md"]);
+  });
+
+  it("un'impostazione che non si legge vale `Templates`", async () => {
+    vi.spyOn(api, "queryIndex").mockImplementation(async (query: IndexQuery) => {
+      if (query.kind === "settings") throw new Error("illeggibile");
+      return answerTemplates(query);
+    });
+    expect(await paletteHost.listTemplates("riun")).toEqual(["Templates/Modello riunione.md"]);
   });
 
   it("un vault che non risponde non propone modelli, e non rompe il campo", async () => {
