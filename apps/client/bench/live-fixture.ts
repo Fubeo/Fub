@@ -906,6 +906,13 @@ export const LIVE_CASES: Readonly<Record<string, LiveCase>> = {
     cursor: null,
     files: TYPE_FILES,
   },
+  // `tipo` scritto come in Obsidian (UX-3800): non porta a nessun tipo e non
+  // nomina la cartella dei tipi, quindi è una proprietà come le altre.
+  "tipo-proprieta": {
+    text: "---\ntipo: cliente\nforma: srl\npartita iva: \"01234567890\"\n---\n" + NOTE,
+    cursor: null,
+    files: TYPE_FILES,
+  },
   // La Relazione (T35, passo 4 del prototipo), col registro di `?tipi=1`
   // (`libri` è una Relazione verso la cartella `Biblioteca`): il tipo come
   // nome della nota, due libri legati, uno rotto; altri libri da legare.

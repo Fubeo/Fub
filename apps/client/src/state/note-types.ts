@@ -63,8 +63,7 @@ export type NoteTypeState =
   | { readonly state: "typed"; readonly type: NoteType }
   | { readonly state: "missing"; readonly wanted: string }
   | { readonly state: "ambiguous"; readonly wanted: string; readonly candidates: readonly string[] }
-  | { readonly state: "unreadable"; readonly doc: string; readonly name: string }
-  | { readonly state: "not_a_name" };
+  | { readonly state: "unreadable"; readonly doc: string; readonly name: string };
 
 export const NO_TYPES: NoteTypeList = { folder: null, types: [] };
 
@@ -195,8 +194,6 @@ export function parseNoteTypeState(raw: unknown): NoteTypeState {
       return { state: "ambiguous", wanted: text(payload.wanted) ?? "", candidates: texts(payload.candidates) };
     case "unreadable":
       return { state: "unreadable", doc: text(payload.doc) ?? "", name: text(payload.name) ?? "" };
-    case "not_a_name":
-      return { state: "not_a_name" };
     default:
       return { state: "untyped" };
   }

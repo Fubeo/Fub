@@ -19,7 +19,9 @@
 //! ```
 //!
 //! Una nota dice il suo tipo con `tipo: "[[Tipi/Libro]]"`, un link vero; un
-//! testo semplice (`tipo: Libro`) si legge lo stesso. Il tipo non possiede il
+//! testo semplice (`tipo: Libro`) si legge lo stesso. Un valore che non porta
+//! a nessun tipo e non nomina la cartella dei tipi (`tipo: cliente`) è una
+//! proprietà della persona, non un tipo perso. Il tipo non possiede il
 //! registro dei tipi di proprietà (`properties.types`), che resta uno per
 //! vault: dove i due dicono cose diverse vale il registro, e
 //! [`TypeProperty::conflict`] lo dice.
@@ -515,7 +517,8 @@ pub(crate) enum TypeState {
     /// La nota non dice un tipo.
     Untyped,
     Typed(NoteType),
-    /// La nota nomina un tipo che non c'è.
+    /// La nota nomina col percorso, dentro la cartella dei tipi, un tipo che
+    /// non c'è (vedi [`names_the_types_folder`]).
     Missing {
         wanted: String,
     },
@@ -529,32 +532,43 @@ pub(crate) enum TypeState {
         doc: DocId,
         why: Unreadable,
     },
-    /// `tipo` c'è ma non nomina niente (un numero, un elenco di più valori).
-    NotAName,
 }
 
 /// Il tipo di una nota dal suo modello. In tutti i casi la nota resta com'è:
 /// è chi mostra lo stato a dire che cosa non va.
+///
+/// `tipo` è una chiave comune anche fuori da Fub (`tipo: cliente`, come in
+/// Obsidian): un valore che non nomina niente (un numero, un elenco di più
+/// valori) è una proprietà come le altre, senza tipo e senza avviso.
 pub(crate) fn state_of(
     host: &dyn ReadApi,
     model: &DocumentModel,
 ) -> Result<TypeState, PluginError> {
-    let Some(value) = model.frontmatter.get(TYPE_KEY) else {
+    let Some(wanted) = model.frontmatter.get(TYPE_KEY).and_then(wanted_of_json) else {
         return Ok(TypeState::Untyped);
-    };
-    let Some(wanted) = wanted_of_json(value) else {
-        return Ok(if value.is_null() {
-            TypeState::Untyped
-        } else {
-            TypeState::NotAName
-        });
     };
     state_of_wanted(host, wanted)
 }
 
+/// Se `wanted` nomina col percorso qualcosa dentro la cartella dei tipi
+/// (`Tipi/Libro`, la forma che Fub scrive): solo allora un tipo che non c'è è
+/// un tipo perso, da dire. Un nome senza la cartella che non porta a nessun
+/// tipo (`cliente`) è il valore di una proprietà della persona, e resta tale.
+/// Il confronto è quello dei nomi di documento, come in [`Resolver`].
+fn names_the_types_folder(folder: Option<&str>, wanted: &str) -> bool {
+    let Some(folder) = folder else {
+        return false;
+    };
+    let key = fub_abi::rules::path::resolution_key;
+    key(wanted).starts_with(&format!("{}/", key(folder)))
+}
+
 /// Il tipo che il nome `wanted` (già tolto dal valore di `tipo`, vedi
 /// [`wanted_of_json`]) nomina, com'è adesso: la metà di [`state_of`] che non
-/// guarda la nota.
+/// guarda la nota. Un nome che non porta a nessun tipo è `Missing` solo se
+/// nomina la cartella dei tipi ([`names_the_types_folder`]); se no la nota è
+/// senza tipo, e `tipo` è una proprietà come le altre. Con i tipi spenti
+/// nessuna nota ha un tipo.
 pub(crate) fn state_of_wanted(
     host: &dyn ReadApi,
     wanted: String,
@@ -562,7 +576,10 @@ pub(crate) fn state_of_wanted(
     let folder = types_folder(host);
     let types = type_refs(host)?;
     Ok(match resolve(&types, folder.as_deref(), &wanted) {
-        Resolution::Missing => TypeState::Missing { wanted },
+        Resolution::Missing if names_the_types_folder(folder.as_deref(), &wanted) => {
+            TypeState::Missing { wanted }
+        }
+        Resolution::Missing => TypeState::Untyped,
         Resolution::Ambiguous(candidates) => TypeState::Ambiguous { wanted, candidates },
         Resolution::Found(reference) => {
             let doc = reference.doc.clone();
@@ -796,7 +813,6 @@ const E_FOLDER: &str = "note_type.e_folder";
 const E_FILE: &str = "note_type.e_file";
 const E_CHANGED: &str = "note_type.e_changed";
 const S_MISSING: &str = "note_type.s_missing";
-const S_NOT_A_NAME: &str = "note_type.s_not_a_name";
 const S_CONFLICT: &str = "note_type.s_conflict";
 
 const A_TYPE: &str = "type";
@@ -828,7 +844,7 @@ pub(crate) fn speaking(mut catalogs: Vec<StringCatalog>) -> Vec<StringCatalog> {
     catalogs
 }
 
-const IT: [(&str, &str); 13] = [
+const IT: [(&str, &str); 12] = [
     (E_NONE, "Nessun tipo indicato."),
     (E_OFF, "I tipi di nota sono spenti: la loro cartella è vuota nelle impostazioni (File)."),
     (E_MISSING, "Il tipo «{type}» non c'è in {folder}/."),
@@ -841,10 +857,9 @@ const IT: [(&str, &str); 13] = [
     (E_FILE, "Il tipo «{type}» non si apre."),
     (E_CHANGED, "Il tipo «{type}» è cambiato mentre lo sceglievi: riprova."),
     (S_MISSING, "Il tipo «{type}» non c'è: la nota resta com'è."),
-    (S_NOT_A_NAME, "«tipo» non nomina un tipo: scrivi un link, come \"[[Tipi/Libro]]\"."),
 ];
 
-const EN: [(&str, &str); 13] = [
+const EN: [(&str, &str); 12] = [
     (E_NONE, "No type given."),
     (E_OFF, "Note types are off: their folder is empty in the settings (Files)."),
     (E_MISSING, "There is no type «{type}» in {folder}/."),
@@ -857,7 +872,6 @@ const EN: [(&str, &str); 13] = [
     (E_FILE, "Type «{type}» can't be opened."),
     (E_CHANGED, "Type «{type}» changed while you were choosing it: try again."),
     (S_MISSING, "Type «{type}» doesn't exist: the note stays as it is."),
-    (S_NOT_A_NAME, "«tipo» doesn't name a type: write a link, like \"[[Tipi/Libro]]\"."),
 ];
 
 const CONFLICT_IT: &str =
@@ -902,7 +916,6 @@ pub(crate) fn state_text(state: &TypeState) -> Option<Text> {
         )),
         TypeState::Ambiguous { wanted, candidates } => Some(ambiguous(wanted, candidates)),
         TypeState::Unreadable { doc, why } => Some(unreadable_text(doc.page_name(), why)),
-        TypeState::NotAName => Some(Text::key(S_NOT_A_NAME)),
     }
 }
 

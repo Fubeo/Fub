@@ -46,7 +46,11 @@ linguetta.
 Quando il tipo non va, la testata lo dice sotto il titolo, senza toccare la
 nota:
 
-- **non c'è** (rinominato, spostato o mai scritto): «Scegli il tipo»;
+- **non c'è** (rinominato o spostato): «Scegli il tipo». Vale per un nome col
+  percorso dei tipi (`[[Tipi/Quadro]]`, la forma che Fub scrive); un `tipo`
+  che non porta a nessun tipo e non nomina la cartella dei tipi
+  (`tipo: cliente`, come in Obsidian) è una proprietà come le altre, senza
+  avviso;
 - **più tipi con quel nome**: «Scegli il tipo»;
 - **non si legge** (frontmatter rotto): «Apri il tipo» e «Scegli il tipo».
 
