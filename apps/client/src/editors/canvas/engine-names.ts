@@ -257,6 +257,19 @@ export function nodeTitle(node: CanvasNode): string {
   return title || cardTitle(node, "");
 }
 
+/**
+ * Il titolo che la testata della scheda mostra (UX-715). Il nome di un testo è
+ * la sua prima riga, che il corpo mostra già: ripeterlo sopra fa leggere il
+ * testo due volte, quindi una scheda di testo con qualcosa da dire non ha
+ * titolo in testata. Un testo vuoto dice ancora la sua specie; le altre schede
+ * tengono `nodeTitle`. Il nome da lontano, quello del lettore di schermo e
+ * l'elenco del filo non cambiano.
+ */
+export function headTitle(node: CanvasNode): string {
+  if (node.type === "text" && textCardName(typeof node.text === "string" ? node.text : "")) return "";
+  return nodeTitle(node);
+}
+
 export function nodeText(node: CanvasNode): string {
   switch (node.type) {
     case "text": return node.text ?? "";
