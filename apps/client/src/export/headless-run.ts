@@ -10,7 +10,6 @@ import { t } from "../i18n/strings";
 import type { PrintRenderer } from "../editors/media/print-view";
 import type { PdfPagesPorts } from "./content/pdf-pages";
 import type { BlockSource, PrintLayout, PrintSettings, Scheduler, SlicedResult } from "./paginate/slices";
-import type { measureSheets } from "./probe";
 import type { ExportProfile } from "./profile";
 import type { CoverFacts } from "./sections/cover-toc";
 import type { VaultFontSource } from "./sections/fonts";

@@ -69,6 +69,7 @@ import { displayPath, longDate } from "./sections/header-footer";
 import { SECTIONS, type ExportSection, type SectionContext } from "./sections/index";
 import { pageMarksOf } from "./sections/page";
 import { bookmarksOf as bookmarkList, pageListOf } from "./page-list";
+import type { measureSheets } from "./probe";
 import type { PdfToWrite } from "./save";
 import { numberHeadings } from "./themes";
 import { createToolbar, profileMenuItems, type ExportView, type Toolbar } from "./toolbar";
@@ -123,6 +124,9 @@ export interface ExportSpaceOptions {
   /// non c'è: allora «Esporta» passa dalla stampa del sistema, e lo dice prima
   /// di aprirla.
   readonly savePdf?: (build: (fontFaces: readonly string[]) => Promise<PdfToWrite | null>) => Promise<boolean>;
+  /// La sonda che misura i fogli per lo scrittore; le prove la sostituiscono,
+  /// perché jsdom non disegna.
+  readonly measureSheets?: typeof measureSheets;
   /// I caratteri del vault per la sezione «Caratteri» (T72). Senza, ci sono
   /// solo quelli di Fub.
   readonly vaultFonts?: VaultFontSource;
@@ -750,7 +754,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       const list = pageListOf(sheets, settings.layout.page, { title: options.title, bookmarks }, {
         vectorOf: (image) => vectorOf(image, diagramMemory),
         fontFaces: [...themeFaces, ...fonts.fontFaces()],
-      });
+      }, options.measureSheets);
       const { uscita } = profile;
       return { pages: list, images: uscita.immagini === "alleggerite" ? "light" : "full", accessible: uscita.accessibile, pdfa: uscita.pdfa };
     } finally {
