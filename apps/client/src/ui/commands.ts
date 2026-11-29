@@ -43,7 +43,7 @@
 // (`shell-keys.generated.ts`) e questo modulo non distingue più i due registri
 // se non per chi esegue.
 import { IMPORT_ACCEPT, sourceOf } from "../editors/core/drawing-sources";
-import type { CommandSpec, SettingEntry } from "../host/contract";
+import { COMMANDS, type CommandSpec, type SettingEntry } from "../host/contract";
 import { settings } from "../host/query";
 import { type Key, t } from "../i18n/strings";
 import { onEvent } from "../state/kernel";
@@ -310,6 +310,20 @@ const NEW_KINDS: readonly NewKindSpec[] = [
 /// Il nome di un tipo come lo dice il menu.
 export function newKindLabel(kind: NewKind): string {
   return t(NEW_KINDS.find((each) => each.kind === kind)!.label);
+}
+
+/// Il comando `id` fa nascere un file o una cartella? Sono quelli del menu
+/// «Nuovo», la nota da un modello e i comandi di creazione dell'esploratore: il
+/// loro modulo conferma con «Crea», come le altre finestre di creazione, e
+/// non con «Esegui». La spec di un comando non porta il verbo del suo pulsante
+/// (il record `command-spec` del contratto 0.2.0 non cresce), e chi sa che un
+/// comando crea è questa tabella della shell.
+export function createsSomething(id: string): boolean {
+  return id === COMMANDS.create
+    || id === COMMANDS.createFolder
+    || id === COMMANDS.subpage
+    || id === NOTE_FROM_TEMPLATE
+    || NEW_KINDS.some((each) => each.command === id);
 }
 
 /// Il lanciatore dei modelli, se la cornice ne ha uno che adesso si apre.
