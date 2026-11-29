@@ -55,6 +55,12 @@ export function dismissSidePanel(side: SidePanel): void {
 export function showInSidePanel(side: SidePanel, element: HTMLElement): void {
   element.hidden = false;
   revealSidePanel(side);
+  // Sta in fondo alla barra, sotto l'albero: la barra scorre fino a lui, o
+  // sul telefono se ne vedrebbe solo il titolo. Al fotogramma dopo, quando il
+  // cassetto appena aperto ha una misura su cui scorrere.
+  requestAnimationFrame(() => {
+    if (!element.hidden && element.isConnected) element.scrollIntoView?.({ block: "nearest" });
+  });
 }
 
 /// «Mostra o nascondi» un pannello dentro un pannello laterale: si nasconde
