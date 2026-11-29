@@ -8,7 +8,9 @@
 use std::collections::BTreeSet;
 
 use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+use fub_abi::locale::Locale;
 use fub_abi::model::{DateFormats, DocId, PropertyValue};
+use fub_abi::text::{ArgValue, Strings, Text};
 use fub_abi::traits::{HostQuery, IndexQuery, IndexResult, VaultRead};
 use fub_abi::transfer::{ImportOutcome, ImportProvider, ImportRequest, ImportSource};
 use fub_format_markdown::MarkdownProvider;
@@ -437,4 +439,28 @@ fn rows_past_the_note_limit_are_said_not_dropped() {
         .expect("the rows left out are reported");
     // Il CSV e 9 999 righe entrano: ne restano fuori 2.
     assert!(warning.message.contains("; 2 rows"), "{}", warning.message);
+    // La stessa frase arriva come chiave con i suoi argomenti, e si legge in
+    // italiano col catalogo degli importatori.
+    let said = warning.text.as_ref().expect("the warning carries its key");
+    assert_eq!(said.key, "transfer.archive.database_rows_left_out");
+    let arg = |name: &str| {
+        said.args
+            .iter()
+            .find(|arg| arg.name == name)
+            .map(|arg| arg.value.clone())
+    };
+    assert_eq!(arg("rows"), Some(ArgValue::Int(2)));
+    assert_eq!(arg("limit"), Some(ArgValue::Int(limit as i64)));
+    let catalogs = fub_importers::notes::catalog();
+    let locale = Locale {
+        language: "it".to_string(),
+        ..Locale::default()
+    };
+    let italian = Strings::new(&catalogs, "en", &locale).render(&Text::Message(said.clone()));
+    assert_eq!(
+        italian,
+        format!(
+            "L'importazione si è fermata a {limit} note: 2 righe di questo database restano soltanto nel suo CSV"
+        )
+    );
 }

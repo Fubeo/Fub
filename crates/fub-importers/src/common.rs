@@ -7,12 +7,14 @@
 
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{
     ConflictPolicy, ImportMode, ImportOutcome, ImportReport, ImportRequest, TransferNote,
 };
 use fub_abi::PluginError;
 
+use crate::notes;
 use crate::receipts;
 
 /// Largest single source accepted without an explicit chunked path.
@@ -243,8 +245,14 @@ pub fn resolve_destination(
         (true, ConflictPolicy::Rename) => {
             let free = host.free_name(&wanted);
             log.push(
-                TransferNote::warning(format!("`{wanted}` exists already: imported as `{free}`"))
-                    .about(entry.to_string()),
+                notes::warning(
+                    notes::NAME_TAKEN,
+                    vec![
+                        Arg::text("wanted", wanted.as_str()),
+                        Arg::text("free", free.as_str()),
+                    ],
+                )
+                .about(entry.to_string()),
             );
             (free, ImportOutcome::Created)
         }
@@ -272,8 +280,14 @@ pub fn resolve_binary_destination(
         (true, ConflictPolicy::Rename) => {
             let free = host.free_name(&wanted);
             log.push(
-                TransferNote::warning(format!("`{wanted}` exists already: imported as `{free}`"))
-                    .about(entry),
+                notes::warning(
+                    notes::NAME_TAKEN,
+                    vec![
+                        Arg::text("wanted", wanted.as_str()),
+                        Arg::text("free", free.as_str()),
+                    ],
+                )
+                .about(entry),
             );
             (free, ImportOutcome::Created)
         }

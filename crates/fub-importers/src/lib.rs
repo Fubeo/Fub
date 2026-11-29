@@ -57,6 +57,7 @@ pub mod html;
 pub mod json_import;
 pub mod migration;
 pub mod normalize;
+pub mod notes;
 pub mod notion;
 mod notion_export;
 pub mod onenote;
