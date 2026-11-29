@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use fub_abi::rules::path::resolution_key;
 
-use crate::common::{sanitize_component, title_file_stem, yaml_key, yaml_scalar};
+use crate::common::{sanitize_component, title_file_stem, yaml_key, yaml_text};
 use crate::csv::{parse_table, CsvTable};
 use crate::notion::percent_decode;
 use crate::notion_dates::{claim_end_key, end_key, is_long_form, notion_value, NotionDate};
@@ -860,7 +860,7 @@ fn properties(table: &CsvTable, kinds: &[Kind], row: &[String]) -> (String, Vec<
             Kind::Bool => Some(if value == "Yes" { "true" } else { "false" }.to_string()),
             Kind::Text => None,
         }
-        .unwrap_or_else(|| text_scalar(cell));
+        .unwrap_or_else(|| yaml_text(cell));
         front.push_str(&format!("{}: {written}\n", yaml_key(&key)));
     }
     let front = if front.is_empty() {
@@ -905,16 +905,6 @@ fn mixed_date_columns(table: &CsvTable, kinds: &[Kind]) -> Vec<(String, usize, u
         }
     }
     found
-}
-
-/// Un testo come valore YAML che torna identico: le virgolette quando un `#`
-/// o un carattere di controllo cambierebbero la lettura.
-fn text_scalar(raw: &str) -> String {
-    if raw.contains('#') || raw.chars().any(char::is_control) {
-        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
-    } else {
-        yaml_scalar(raw)
-    }
 }
 
 /// Le righe `Chiave: valore` che Notion scrive sotto il titolo di una pagina

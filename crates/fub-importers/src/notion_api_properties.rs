@@ -1,34 +1,50 @@
 //! Le proprietà di una riga di database che arriva dall'API di Notion.
 //!
-//! Ogni proprietà diventa una riga `chiave: valore` del front matter. Le date
-//! seguono la regola dell'export ZIP ([`crate::notion_dates`]): diventano date
-//! ISO che la Base legge, e un intervallo dà due proprietà, l'inizio nella
-//! proprietà e la fine in `«proprietà» fine`. Sono date le proprietà Date, le
-//! formule e i rollup che danno una data, `created_time` e
-//! `last_edited_time`. Una data che non si legge resta testo, intera, e il
-//! rapporto lo dice col conto.
+//! Ogni proprietà diventa una riga `chiave: valore` del front matter, nella
+//! forma più vicina fra i tipi che la Base legge già:
+//!
+//! - le date seguono la regola dell'export ZIP ([`crate::notion_dates`]):
+//!   diventano date ISO, e un intervallo dà due proprietà, l'inizio nella
+//!   proprietà e la fine in `«proprietà» fine`. Sono date le proprietà Date,
+//!   le formule e i rollup che danno una data, `created_time` e
+//!   `last_edited_time`. Una data che non si legge resta testo, intera, e il
+//!   rapporto lo dice col conto;
+//! - numeri e caselle si scrivono nudi, come lo ZIP (`3`, `true`); i testi
+//!   con la regola dello ZIP ([`crate::common::yaml_text`]);
+//! - Stato e Selezione sono il nome dell'opzione;
+//! - Persone è la lista dei nomi (l'email solo se il nome manca), «Creato da»
+//!   e «Modificato da» il nome solo;
+//! - File è la lista dei link `[nome](url)`: niente si scarica;
+//! - un rollup numero è un numero, un rollup lista è la lista dei suoi valori,
+//!   ognuno reso come la proprietà singola.
+//!
+//! Una forma che Fub non sa leggere resta il JSON di Notion, come testo, e il
+//! rapporto la conta per proprietà, senza riportarne il valore: può portare
+//! nomi ed email delle persone.
 
 use std::collections::{BTreeMap, HashSet};
 
 use fub_abi::rules::path::resolution_key;
 use serde_json::{Map, Value};
 
-use crate::common::yaml_scalar;
+use crate::common::{yaml_key, yaml_text};
 use crate::notion_dates::{api_value, claim_end_key, NotionDate};
 
-/// Ciò che le date di un database hanno da dire nel rapporto, raccolto riga
-/// per riga e detto una volta sola alla fine.
+/// Ciò che le proprietà di un database hanno da dire nel rapporto, raccolto
+/// riga per riga e detto una volta sola alla fine.
 #[derive(Default)]
-pub(crate) struct DatabaseDates {
+pub(crate) struct PropertyReport {
     /// La proprietà con almeno un intervallo → la proprietà della fine.
     ranges: BTreeMap<String, String>,
     /// La proprietà con date che non si leggono → quante, su quante date, e
     /// la prima.
     unread: BTreeMap<String, (usize, String)>,
     totals: BTreeMap<String, usize>,
+    /// La proprietà con valori di una forma sconosciuta → quanti, e la forma.
+    unknown: BTreeMap<String, (usize, String)>,
 }
 
-impl DatabaseDates {
+impl PropertyReport {
     /// Le righe informative: dove va la fine degli intervalli.
     pub(crate) fn info(&self, database: &str) -> Vec<String> {
         self.ranges
@@ -41,62 +57,138 @@ impl DatabaseDates {
             .collect()
     }
 
-    /// Gli avvisi: le date che sono rimaste testo, col conto e la prima.
+    /// Gli avvisi: le date che sono rimaste testo, col conto e la prima, e i
+    /// valori rimasti JSON, col conto e la forma (mai il valore).
     pub(crate) fn warnings(&self, database: &str) -> Vec<String> {
-        self.unread
-            .iter()
-            .map(|(key, (count, example))| {
-                let total = self.totals.get(key).copied().unwrap_or(*count);
-                format!(
-                    "Notion database `{database}`: property `{key}`: {count} of {total} dates stay text, they are not a date Fub reads (such as `{example}`)"
-                )
-            })
-            .collect()
+        let dates = self.unread.iter().map(|(key, (count, example))| {
+            let total = self.totals.get(key).copied().unwrap_or(*count);
+            format!(
+                "Notion database `{database}`: property `{key}`: {count} of {total} dates stay text, they are not a date Fub reads (such as `{example}`)"
+            )
+        });
+        let unknown = self.unknown.iter().map(|(key, (count, shape))| {
+            format!(
+                "Notion database `{database}`: property `{key}`: Fub has no form for `{shape}`, {count} value(s) stay as Notion's JSON text"
+            )
+        });
+        dates.chain(unknown).collect()
+    }
+
+    fn count_date(&mut self, key: &str) {
+        *self.totals.entry(key.to_owned()).or_default() += 1;
+    }
+
+    fn count_unread(&mut self, key: &str, text: &str) {
+        let unread = self
+            .unread
+            .entry(key.to_owned())
+            .or_insert_with(|| (0, text.chars().take(60).collect()));
+        unread.0 += 1;
     }
 }
 
 /// Le righe `chiave: valore` del front matter per le proprietà di una riga.
-pub(crate) fn front_matter_lines(props: &Map<String, Value>, dates: &mut DatabaseDates) -> String {
+pub(crate) fn front_matter_lines(
+    props: &Map<String, Value>,
+    report: &mut PropertyReport,
+) -> String {
     let names: Vec<String> = props.keys().cloned().collect();
     let mut seen: HashSet<String> = names.iter().map(|name| resolution_key(name)).collect();
     let mut out = String::new();
     for (key, prop) in props {
-        let Some(date) = api_date(prop) else {
-            push_line(&mut out, key, &yaml_scalar(&property_text(prop)));
-            continue;
-        };
-        let Some(date) = date else {
-            // Una data vuota resta vuota, come le altre proprietà.
-            push_line(&mut out, key, &yaml_scalar(""));
-            continue;
-        };
-        *dates.totals.entry(key.clone()).or_default() += 1;
-        match api_value(date.start, date.end, date.time_zone) {
-            Some(NotionDate::Single(value)) => push_line(&mut out, key, &value),
-            Some(NotionDate::Range(start, end)) => {
-                // Come lo ZIP: l'inizio nella proprietà, la fine accanto, come
-                // le legge la linea del tempo della Base.
-                let end_name = claim_end_key(&names, key, &mut seen);
-                push_line(&mut out, key, &start);
-                push_line(&mut out, &end_name, &end);
-                dates.ranges.entry(key.clone()).or_insert(end_name);
+        match shape(prop) {
+            Shaped::Date(date) => {
+                report.count_date(key);
+                match api_value(date.start, date.end, date.time_zone) {
+                    Some(NotionDate::Single(value)) => push_line(&mut out, key, &value),
+                    Some(NotionDate::Range(start, end)) => {
+                        // Come lo ZIP: l'inizio nella proprietà, la fine
+                        // accanto, come le legge la linea del tempo della Base.
+                        let end_name = claim_end_key(&names, key, &mut seen);
+                        push_line(&mut out, key, &start);
+                        push_line(&mut out, &end_name, &end);
+                        report.ranges.entry(key.clone()).or_insert(end_name);
+                    }
+                    None => {
+                        let text = date.text();
+                        report.count_unread(key, &text);
+                        push_line(&mut out, key, &yaml_text(&text));
+                    }
+                }
             }
-            None => {
-                let text = date.text();
-                let unread = dates
-                    .unread
+            Shaped::List(items) => {
+                if items.is_empty() {
+                    push_line(&mut out, key, "[]");
+                    continue;
+                }
+                out.push_str(&format!("{}:\n", yaml_key(key)));
+                for item in items {
+                    let value = item_value(item, key, report);
+                    out.push_str(&format!("  - {value}\n"));
+                }
+            }
+            Shaped::Unknown(label) => {
+                let unknown = report
+                    .unknown
                     .entry(key.clone())
-                    .or_insert_with(|| (0, text.chars().take(60).collect()));
-                unread.0 += 1;
-                push_line(&mut out, key, &yaml_scalar(&text));
+                    .or_insert_with(|| (0, label));
+                unknown.0 += 1;
+                let raw = prop_value(prop).map(Value::to_string).unwrap_or_default();
+                push_line(&mut out, key, &yaml_text(&raw));
+            }
+            scalar => {
+                let value = item_value(scalar, key, report);
+                push_line(&mut out, key, &value);
             }
         }
     }
     out
 }
 
+/// Il valore YAML di una forma che sta su una riga: una proprietà sola o una
+/// voce di una lista. Una data di una lista non ha dove mettere la fine: un
+/// intervallo resta su una riga nella forma ISO `inizio/fine`.
+fn item_value(shaped: Shaped<'_>, key: &str, report: &mut PropertyReport) -> String {
+    match shaped {
+        Shaped::Empty => yaml_text(""),
+        Shaped::Text(text) => yaml_text(&text),
+        Shaped::Number(number) => number,
+        Shaped::Bool(flag) => flag.to_string(),
+        Shaped::Date(date) => {
+            report.count_date(key);
+            match api_value(date.start, date.end, date.time_zone) {
+                Some(NotionDate::Single(value)) => value,
+                Some(NotionDate::Range(start, end)) => format!("{start}/{end}"),
+                None => {
+                    let text = date.text();
+                    report.count_unread(key, &text);
+                    yaml_text(&text)
+                }
+            }
+        }
+        // Le liste si appiattiscono in `shape`, e una forma sconosciuta rende
+        // sconosciuta tutta la proprietà: qui non arrivano.
+        Shaped::List(_) | Shaped::Unknown(_) => yaml_text(""),
+    }
+}
+
 fn push_line(out: &mut String, key: &str, value: &str) {
-    out.push_str(&format!("{}: {value}\n", yaml_scalar(key)));
+    out.push_str(&format!("{}: {value}\n", yaml_key(key)));
+}
+
+/// Il valore di una proprietà nella forma che Fub legge.
+enum Shaped<'a> {
+    /// Un valore che Notion ha vuoto (`null`).
+    Empty,
+    Text(String),
+    /// Il numero come lo scrive il JSON: `3`, `2.5`.
+    Number(String),
+    Bool(bool),
+    Date(ApiDate<'a>),
+    /// Voci su una riga ciascuna, mai liste o forme sconosciute.
+    List(Vec<Shaped<'a>>),
+    /// Una forma che Fub non sa leggere, col nome che il rapporto le dà.
+    Unknown(String),
 }
 
 /// Una data come la dà l'API: l'oggetto `{start, end, time_zone}`, o il solo
@@ -121,89 +213,184 @@ impl ApiDate<'_> {
     }
 }
 
-/// La data di una proprietà: `None` se la proprietà non dà una data,
-/// `Some(None)` se ne dà una vuota.
-fn api_date(prop: &Value) -> Option<Option<ApiDate<'_>>> {
-    let typ = prop.get("type")?.as_str()?;
-    let inner = prop.get(typ)?;
-    let object = match typ {
-        "date" => inner,
-        "formula" | "rollup" if inner.get("type")?.as_str()? == "date" => inner.get("date")?,
-        "created_time" | "last_edited_time" => {
-            return Some(inner.as_str().map(|start| ApiDate {
+/// Il valore di una proprietà: il campo che porta il nome del suo tipo.
+fn prop_value(prop: &Value) -> Option<&Value> {
+    prop.get(prop.get("type")?.as_str()?)
+}
+
+/// La forma di una proprietà, o di una voce di un rollup lista: un oggetto
+/// `{type, <type>: valore}`.
+fn shape(prop: &Value) -> Shaped<'_> {
+    let Some(typ) = prop.get("type").and_then(Value::as_str) else {
+        return Shaped::Unknown("?".into());
+    };
+    let Some(inner) = prop.get(typ) else {
+        return Shaped::Unknown(typ.into());
+    };
+    if inner.is_null() {
+        return Shaped::Empty;
+    }
+    let unknown = || Shaped::Unknown(typ.into());
+    match typ {
+        "title" | "rich_text" => inner
+            .as_array()
+            .map_or_else(unknown, |items| Shaped::Text(plain_text(items))),
+        "number" => number(inner).unwrap_or_else(unknown),
+        "checkbox" => inner.as_bool().map_or_else(unknown, Shaped::Bool),
+        "select" | "status" => inner
+            .get("name")
+            .and_then(Value::as_str)
+            .map_or_else(unknown, |name| Shaped::Text(name.to_owned())),
+        "multi_select" => inner.as_array().map_or_else(unknown, |options| {
+            let names: Vec<&str> = options
+                .iter()
+                .filter_map(|o| o.get("name").and_then(Value::as_str))
+                .collect();
+            Shaped::Text(names.join(", "))
+        }),
+        "url" | "email" | "phone_number" => inner
+            .as_str()
+            .map_or_else(unknown, |text| Shaped::Text(text.to_owned())),
+        "date" => date(inner).unwrap_or_else(unknown),
+        "created_time" | "last_edited_time" => inner.as_str().map_or_else(unknown, |start| {
+            Shaped::Date(ApiDate {
                 start,
                 end: None,
                 time_zone: None,
-            }));
-        }
-        _ => return None,
-    };
-    if object.is_null() {
-        return Some(None);
+            })
+        }),
+        "people" => inner
+            .as_array()
+            .and_then(|users| users.iter().map(person).collect::<Option<Vec<_>>>())
+            .map_or_else(unknown, Shaped::List),
+        "created_by" | "last_edited_by" => person(inner).unwrap_or_else(unknown),
+        "files" => inner
+            .as_array()
+            .and_then(|files| files.iter().map(file_link).collect::<Option<Vec<_>>>())
+            .map_or_else(unknown, Shaped::List),
+        "unique_id" => unique_id(inner).unwrap_or_else(unknown),
+        "formula" | "rollup" => computed(typ, inner),
+        "relation" => inner.as_array().map_or_else(unknown, |pages| {
+            Shaped::Text(format!("{} relation(s)", pages.len()))
+        }),
+        _ => unknown(),
     }
+}
+
+/// Il valore di una formula o di un rollup: `{type, <type>: valore}`.
+fn computed<'a>(typ: &str, inner: &'a Value) -> Shaped<'a> {
+    let Some(kind) = inner.get("type").and_then(Value::as_str) else {
+        return Shaped::Unknown(typ.into());
+    };
+    let unknown = || Shaped::Unknown(format!("{typ} {kind}"));
+    let Some(value) = inner.get(kind) else {
+        return unknown();
+    };
+    if value.is_null() {
+        return Shaped::Empty;
+    }
+    match (typ, kind) {
+        ("formula", "string") => value
+            .as_str()
+            .map_or_else(unknown, |text| Shaped::Text(text.to_owned())),
+        ("formula", "boolean") => value.as_bool().map_or_else(unknown, Shaped::Bool),
+        (_, "number") => number(value).unwrap_or_else(unknown),
+        (_, "date") => date(value).unwrap_or_else(unknown),
+        ("rollup", "array") => value
+            .as_array()
+            .map(Vec::as_slice)
+            .map_or_else(unknown, rollup_list),
+        _ => unknown(),
+    }
+}
+
+/// Le voci di un rollup lista, appiattite: una voce che è a sua volta una
+/// lista (le persone di una riga) dà le sue voci, una vuota non dà niente.
+/// Basta una voce sconosciuta e tutto il rollup resta JSON.
+fn rollup_list(items: &[Value]) -> Shaped<'_> {
+    let mut out = Vec::new();
+    for item in items {
+        match shape(item) {
+            Shaped::Empty => {}
+            Shaped::List(inner) => out.extend(inner),
+            Shaped::Unknown(label) => return Shaped::Unknown(format!("rollup array of {label}")),
+            other => out.push(other),
+        }
+    }
+    Shaped::List(out)
+}
+
+fn number(value: &Value) -> Option<Shaped<'_>> {
+    value.as_number().map(|n| Shaped::Number(n.to_string()))
+}
+
+/// La data di un oggetto `{start, end, time_zone}`.
+fn date(object: &Value) -> Option<Shaped<'_>> {
     let text = |field: &str| object.get(field).and_then(Value::as_str);
-    Some(text("start").map(|start| ApiDate {
-        start,
+    Some(Shaped::Date(ApiDate {
+        start: text("start")?,
         end: text("end"),
         time_zone: text("time_zone"),
     }))
 }
 
-/// Il valore di una proprietà che non è una data, come testo.
-fn property_text(prop: &Value) -> String {
-    let typ = prop.get("type").and_then(|t| t.as_str()).unwrap_or("?");
-    let inner = prop.get(typ);
-    match typ {
-        "title" | "rich_text" => inner
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|t| t.get("plain_text").and_then(|p| p.as_str()))
-                    .collect::<String>()
-            })
-            .unwrap_or_default(),
-        "number" => inner
-            .and_then(|v| v.as_f64())
-            .map(|n| n.to_string())
-            .unwrap_or_default(),
-        "checkbox" => inner
-            .and_then(|v| v.as_bool())
-            .map(|b| b.to_string())
-            .unwrap_or_default(),
-        "select" => inner
-            .and_then(|v| v.get("name"))
-            .and_then(|n| n.as_str())
-            .unwrap_or("")
-            .to_string(),
-        "multi_select" => inner
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|o| o.get("name").and_then(|n| n.as_str()))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            })
-            .unwrap_or_default(),
-        "url" | "email" | "phone_number" => {
-            inner.and_then(|v| v.as_str()).unwrap_or("").to_string()
-        }
-        "formula" => inner
-            .and_then(|formula| formula.get(formula.get("type")?.as_str()?))
-            .map(|value| match value.as_str() {
-                Some(text) => text.to_owned(),
-                None => value.to_string(),
-            })
-            .unwrap_or_else(|| inner.map(|value| value.to_string()).unwrap_or_default()),
-        "rollup" => inner
-            .and_then(|v| v.get("array"))
-            .map(|v| v.to_string())
-            .unwrap_or_else(|| inner.map(|v| v.to_string()).unwrap_or_default()),
-        "relation" => inner
-            .and_then(|v| v.as_array())
-            .map(|a| format!("{} relation(s)", a.len()))
-            .unwrap_or_default(),
-        _ => inner.map(|v| v.to_string()).unwrap_or_default(),
+/// Il nome di una persona, o la sua email se il nome manca. Un utente di cui
+/// l'API dà solo l'id (l'integrazione non legge le persone) non ha un nome:
+/// la proprietà resta JSON.
+fn person(user: &Value) -> Option<Shaped<'_>> {
+    let filled = |pointer: &str| {
+        user.pointer(pointer)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+    };
+    filled("/name")
+        .or_else(|| filled("/person/email"))
+        .map(|name| Shaped::Text(name.to_owned()))
+}
+
+/// Un file come link `[nome](url)`: caricato su Notion (`file`, il link
+/// scade dopo un'ora) o esterno (`external`). Senza nome resta l'URL.
+fn file_link(file: &Value) -> Option<Shaped<'_>> {
+    let typ = file.get("type")?.as_str()?;
+    let url = file.get(typ)?.get("url")?.as_str()?;
+    let name = file
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if name.is_empty() {
+        return Some(Shaped::Text(url.to_owned()));
     }
+    let mut label = String::new();
+    for c in name.chars() {
+        if matches!(c, '[' | ']' | '\\') {
+            label.push('\\');
+        }
+        label.push(c);
+    }
+    let target = if url.contains([' ', '(', ')', '<', '>']) {
+        format!("<{}>", url.replace('<', "%3C").replace('>', "%3E"))
+    } else {
+        url.to_owned()
+    };
+    Some(Shaped::Text(format!("[{label}]({target})")))
+}
+
+/// L'id unico di una riga: `TASK-12` col prefisso, il numero senza.
+fn unique_id(inner: &Value) -> Option<Shaped<'_>> {
+    let number = inner.get("number")?.as_number()?;
+    Some(match inner.get("prefix").and_then(Value::as_str) {
+        Some(prefix) if !prefix.is_empty() => Shaped::Text(format!("{prefix}-{number}")),
+        _ => Shaped::Number(number.to_string()),
+    })
+}
+
+fn plain_text(items: &[Value]) -> String {
+    items
+        .iter()
+        .filter_map(|t| t.get("plain_text").and_then(Value::as_str))
+        .collect()
 }
 
 #[cfg(test)]
