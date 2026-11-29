@@ -13387,6 +13387,27 @@ button.canvas-toolbar-item[aria-pressed="true"]:hover {
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* L'etichetta del filo scelto (IMP-715): un campo come quelli
+   dell'ispettore, alto come i pulsanti della riga. */
+.canvas-edge-label-field {
+  width: 12rem;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.canvas-edge-label-field::placeholder {
+  color: var(--muted);
+}
+.canvas-edge-label-field:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
 /* Il pozzo del colore delle schede scelte: il colore come lo dipinge la
    lavagna (T47, più sotto, «I colori»); spento in sola lettura. */
 .canvas-color-well[aria-disabled="true"] {

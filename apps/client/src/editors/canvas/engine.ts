@@ -918,6 +918,12 @@ export class CanvasEngine {
       lifetime: this._life,
       tool: () => this._tool,
       chosen: () => this._selectedNodes().length,
+      edges: () => this._edgeSelection.length,
+      edge: () => this._chosenEdge(),
+      labelEdge: (id, label) => {
+        this._recordPending();
+        this._labelEdge(id, label);
+      },
       color: () => this._chosenColor(),
       tips: () => this._tips,
       text: () => this._chosenText(),

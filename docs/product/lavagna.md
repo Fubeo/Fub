@@ -235,7 +235,9 @@ oltre i limiti della domanda, o nel dubbio, si copia. Lo decide il kernel
   «Il dito scrive». Con la finestra fino a 700 px va sotto la lavagna
   ([la colonna](../reference/canvas-input.md#la-colonna-degli-strumenti)).
 - **La riga delle opzioni**, in alto: il menu della penna, il colore e la
-  misura del testo delle schede scelte, le punte del filo, la Vista; mentre
+  misura del testo delle schede scelte, le punte del filo, la Vista; con un
+  filo scelto lo dice, e ha la sua etichetta da scrivere e «Inverti la
+  direzione», anche a finestra stretta; mentre
   si scrive in una scheda, la barra di chi scrive
   ([la riga delle opzioni](../reference/canvas-input.md#la-riga-delle-opzioni)).
 - **La barra della selezione**, sopra le schede scelte: Colore, Collega…,
