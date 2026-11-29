@@ -29619,12 +29619,12 @@ h6.ui-heading {
   right: 0;
 }
 
-/* La provenienza di una nota riportata, sotto il suo testo. */
+/* La provenienza di una nota riportata, sotto il suo testo (`.ptx-s`). */
 :is(.export-measure, .export-page) .export-source {
   display: block;
   margin-top: 0.35em;
   color: var(--muted);
-  font: 0.76em/1.4 var(--print-font-headings, var(--font-ui));
+  font: 0.76em var(--print-font-headings, var(--font-ui));
 }
 :is(.export-measure, .export-page) .embed[data-print-told]::after {
   content: none;
@@ -30193,6 +30193,83 @@ h6.ui-heading {
 :is(.export-measure, .export-page) .print-page .markdown-rendered td:not(:where(.base-surface *)) {
   height: auto;
   padding: 0.4em 0.7em;
+}
+
+/* Il ripiegabile (il prototipo `.ptog`): il titolo a 650 dove comincia il
+   testo, senza la freccia nel margine; aperto, il corpo rientrato col filo
+   a sinistra, chiuso la freccia davanti al titolo («▸ »), come il
+   prototipo. Il corpo è fatto dei blocchi dopo il titolo, non di un
+   involucro: il filo va su ognuno, e lo spazio fra loro sta dentro il filo. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > summary {
+  margin-left: 0;
+  font-weight: 650;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details[open] > summary::before {
+  content: none;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details:not([open]) > summary::before {
+  width: auto;
+  color: inherit;
+  content: "▸ ";
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :not(summary) {
+  margin: 0;
+  padding-left: 1em;
+  border-left: 0.1em solid var(--doc-rule);
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > summary + * {
+  margin-top: 0.3em;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :not(summary) + :not(summary) {
+  padding-top: 0.66em;
+}
+
+/* La figura (il prototipo `.pfig`): senza margini suoi, solo lo stacco
+   sotto di ogni blocco. L'immagine della nota (il prototipo `.pimg`) è
+   larga quanto nella nota e sta al centro della colonna, con la didascalia
+   sotto di lei; la scheda di un file (`.embed > figure`) tiene la misura
+   che le dà `content/cards.ts`. La didascalia, di tutte le figure come nel
+   prototipo, è piccola nel carattere dei titoli, grigia e centrata. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram) {
+  margin: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram):not(.embed > figure) {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram) > figcaption {
+  padding-top: 0.55em;
+  color: var(--muted);
+  font: 0.76em/1.4 var(--print-font-headings, var(--font-ui));
+  text-align: center;
+}
+
+/* La formula in blocco (il prototipo `.pmath`): centrata, appena più grande
+   del corpo. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered .math-block {
+  padding: 0.25em 0;
+  font-size: 1.04em;
+  text-align: center;
+}
+
+/* La nota riportata (il prototipo `.ptx`): il filo delle linee a sinistra,
+   il corpo del testo; la provenienza sotto la scrive `.export-source`, che
+   c'è solo nelle note riportate (non nelle schede dei file). */
+:is(.export-measure, .export-page) .print-page .markdown-rendered .embed[data-embed-page]:has(> .export-source) {
+  padding: 0 0 0 1em;
+  border-left: 0.14em solid var(--doc-rule);
+  font-size: inherit;
+}
+
+/* La citazione (il prototipo `.pq`): il filo d'accento, il testo secondario
+   in corsivo; sotto, lo stacco di ogni blocco. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered blockquote {
+  margin: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 0.18em solid var(--print-accent);
+  color: var(--muted);
+  font-style: italic;
 }
 
 /* ── skin/export-moto.css ───────────────────────────────────────────────── */
