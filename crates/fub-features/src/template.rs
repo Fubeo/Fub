@@ -3,7 +3,9 @@
 //! I template vivono nella cartella `Templates/` del vault (convenzione, non
 //! recinto). `note.from_template` legge la sorgente, sostituisce le variabili
 //! `{{…}}` e crea una nota nuova. `note.daily` apre o crea
-//! `Daily/YYYY-MM-DD`, usando `Templates/Daily` se c'è. Un nome senza
+//! `<cartella>/YYYY-MM-DD` (`daily.folder`: di serie il diario che il vault
+//! ha già, se no `Giornaliere` in italiano e `Daily` nelle altre lingue),
+//! usando `Templates/Daily` se c'è. Un nome senza
 //! estensione riceve quella delle note nuove (`files.new-note-extension`): il
 //! diario non presume un formato.
 //!
@@ -67,7 +69,10 @@ pub const NOTES_EXTRACT: &str = "note.extract";
 pub const NOTES_MERGE: &str = "note.merge";
 
 const FOLDER_TEMPLATES: &str = "Templates";
-const FOLDER_DAILY: &str = "Daily";
+/// Vuota: la cartella di serie la sceglie [`fub_abi::rules::folders::daily`]
+/// (il diario che c'è, se no il nome nella lingua), perché un default fisso
+/// non può seguire né la lingua né il vault.
+const FOLDER_DAILY: &str = "";
 /// Senza estensione: la sceglie `files.new-note-extension`, come per le note.
 const DAILY_TEMPLATE: &str = "Templates/Daily";
 /// Cartella delle giornaliere decisa nelle impostazioni (vault: viaggia con le

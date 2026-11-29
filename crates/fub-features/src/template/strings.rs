@@ -243,7 +243,10 @@ pub(super) fn catalog_it() -> StringCatalog {
         )
         .with(S_GROUP, "Template e giornaliere")
         .with(S_DAILY_FOLDER, "Cartella delle giornaliere")
-        .with(S_DAILY_FOLDER_DESC, "Dove `note.daily` crea le note. Viaggia col vault.")
+        .with(
+            S_DAILY_FOLDER_DESC,
+            "Dove `note.daily` crea le note. Viaggia col vault. Vuota: la cartella del diario che il vault ha già (`Daily` o `Giornaliere`), altrimenti il nome nella lingua dell'interfaccia (`Giornaliere` in italiano, `Daily` nelle altre).",
+        )
         .with(S_DAILY_TEMPLATE, "Template della giornaliera")
         .with(
             S_DAILY_TEMPLATE_DESC,
@@ -516,7 +519,10 @@ pub(super) fn catalog_en() -> StringCatalog {
         )
         .with(S_GROUP, "Templates and daily notes")
         .with(S_DAILY_FOLDER, "Daily notes folder")
-        .with(S_DAILY_FOLDER_DESC, "Where `note.daily` creates notes. It travels with the vault.")
+        .with(
+            S_DAILY_FOLDER_DESC,
+            "Where `note.daily` creates notes. It travels with the vault. Empty: the diary folder the vault already has (`Daily` or `Giornaliere`), otherwise the name in the interface language (`Giornaliere` in Italian, `Daily` in the others).",
+        )
         .with(S_DAILY_TEMPLATE, "Daily note template")
         .with(
             S_DAILY_TEMPLATE_DESC,
