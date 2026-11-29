@@ -4412,6 +4412,29 @@ kbd,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Un nome diviso dove smette di somigliare ai fratelli (`panels/tree-names.ts`):
+   l'inizio in comune si stringe per primo, fino a tre caratteri e i puntini, e
+   la parte che distingue resta in vista. Se neanche quella ci sta, si taglia
+   anche lei in fondo. `pre` tiene lo spazio fra le due metà, che a fine
+   riquadro andrebbe perso. */
+.row-name.divisa {
+  display: flex;
+  min-width: 0;
+}
+.row-name-head,
+.row-name-tail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.row-name-head {
+  flex: 0 1 auto;
+  min-width: 3ch;
+}
+.row-name-tail {
+  flex: 0 0 auto;
+  max-width: calc(100% - 3ch);
+}
 
 /* **La colonna dell'icona**, larga `--drawer-icon` per tutti: l'emoji scelta,
    la cartella, o il foglietto disegnato qui sotto per chi non ne ha una. */
@@ -26984,6 +27007,18 @@ h6.ui-heading {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* Un file o una cartella sopra la finestra: il filo d'accento dei riquadri
+   che ricevono un rilascio (`.pane[data-drop-hot]`, `sheets.css`), sul bordo
+   della finestra. */
+.modale .note-import[data-drop-hot] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .modale .note-import[data-drop-hot] {
+    outline-color: Highlight;
+  }
+}
 .modale .note-import-status,
 .modale .note-import-token-state,
 .modale .note-import-tally {
@@ -27049,6 +27084,13 @@ h6.ui-heading {
 .modale .palette-form textarea {
   padding: var(--space-3) var(--space-4);
   resize: vertical;
+}
+/* Un menu a tendina ha l'altezza fissa dei controlli (`controls.css`): il
+   padding verticale del campo gli ruba lo spazio del testo, e WebKitGTK lo
+   appoggia sul bordo di sotto. Senza, il menu centra il testo da sé, come
+   fuori dalla finestra. */
+.modale .palette-form select {
+  padding-block: 0;
 }
 .modale .palette-form input:not([type="checkbox"]):not([type="radio"]):hover,
 .modale .palette-form select:hover,

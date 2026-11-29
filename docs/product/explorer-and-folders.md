@@ -21,6 +21,12 @@ chiaro e uno scuro; la barra dice formato, misure in pixel e peso del file. Un
 SVG, anche con prologo XML, commenti o `<!DOCTYPE>` prima di `<svg>`, si mostra
 come immagine inerte. HEIC e TIFF, che la webview non decodifica, mostrano un
 messaggio al posto dell'immagine e lasciano il file intatto.
+Un nome che non ci sta finisce coi puntini, e il suggerimento della riga dice
+il percorso intero. Fratelli lunghi che cominciano allo stesso modo (almeno
+dodici caratteri, come le pagine di un export di Notion) si tagliano invece
+**nell'inizio in comune**, a un confine di parola: resta in vista la parte che
+li distingue, «Riunione del consiglio… 3 marzo» accanto a «Riunione del
+consiglio… 17 aprile» (`panels/tree-names.ts`).
 La finestra di duecento voci per livello vale per note e file insieme.
 Aprire una cartella rifà soltanto le sue righe, e si muove solo ciò che si
 vede: le voci visibili entrano una dopo l'altra e le righe sotto scivolano.

@@ -443,6 +443,9 @@
     "tree-children",
     "tree-row",
     "row-name",
+    "divisa",
+    "row-name-head",
+    "row-name-tail",
     "row-icon",
     "row-pin",
     "row-count",
@@ -2215,6 +2218,7 @@
     "vault-export-summary",
     "vault-export-notes",
     "vault-export-note",
+    "note-import",
     "note-import-fields",
     "note-import-file",
     "note-import-file-name",
@@ -3026,6 +3030,9 @@
     "tree-children": "cornice",
     "tree-row": "cornice",
     "row-name": "cornice",
+    "divisa": "cornice",
+    "row-name-head": "cornice",
+    "row-name-tail": "cornice",
     "row-icon": "cornice",
     "row-pin": "cornice",
     "row-count": "cornice",
@@ -4798,6 +4805,7 @@
     "vault-export-summary": "cornice",
     "vault-export-notes": "cornice",
     "vault-export-note": "cornice",
+    "note-import": "cornice",
     "note-import-fields": "cornice",
     "note-import-file": "cornice",
     "note-import-file-name": "cornice",
@@ -6377,6 +6385,9 @@
         "files-panel",
         "tree-row",
         "row-name",
+        "divisa",
+        "row-name-head",
+        "row-name-tail",
         "row-icon",
         "row-pin",
         "row-count",
@@ -11123,6 +11134,7 @@
       "name": "import-form",
       "part": "launcher",
       "hooks": [
+        "note-import",
         "note-import-fields",
         "note-import-file",
         "note-import-file-name",
@@ -11142,7 +11154,8 @@
       ],
       "states": [
         "rest",
-        "focused"
+        "focused",
+        "dragging"
       ]
     },
     {
@@ -13758,9 +13771,9 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2581,
+    "hooks": 2585,
     "state_names": 7,
-    "assigned_states": 1246,
+    "assigned_states": 1247,
     "components": 371,
     "preference_tokens": 196
   }
