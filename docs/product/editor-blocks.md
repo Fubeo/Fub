@@ -110,6 +110,17 @@ da fuori (che vince) lo riportano dov'era. Le maniglie
 stanno fuori dal testo ma sono pulsanti veri: il «+» e la maniglia del blocco
 del cursore si raggiungono con Tab, e con Vim acceso restano cliccabili.
 
+**Che cosa cambia nel file.** Il blocco spostato resta byte per byte com'era,
+e così gli altri; cambiano soltanto le righe vuote fra loro, quanto serve
+perché il Markdown si legga come prima. Righe scritte una sotto l'altra senza
+riga vuota sono un paragrafo solo (a capo morbidi, Maiusc+Invio): la maniglia
+le prende tutte insieme, e portarle appena sotto la propria ultima riga non
+le sposta. Un paragrafo lasciato fra due voci di un elenco stretto lo spezza
+con due righe vuote, o si attaccherebbe alla voce sopra; quando ne esce, le
+due voci dello stesso tipo tornano vicine strette come prima, e restano larghe
+soltanto in un elenco che era già largo. Il prototipo sposta elementi della
+pagina e non ha righe vuote da scegliere: questa regola è soltanto dell'app.
+
 **Lo scorrimento al bordo.** Col blocco in mano, a meno di 72 px dal bordo
 alto o basso della nota (al più un terzo della sua altezza) la nota scorre:
 più piano lontano dal bordo, fino a 780 px al secondo sul bordo (col
