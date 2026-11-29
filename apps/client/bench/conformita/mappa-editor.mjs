@@ -246,30 +246,6 @@ export const DA_COPRIRE = [
     perche: "controllo del 2026-11-21: i pulsanti della barra del titolo a 12 px e con angoli da 8",
   },
   {
-    id: "banda.fascia",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["height", "padding", "gap"],
-    perche: "controllo del 2026-11-21: la banda di stato alta 26 invece di 32",
-  },
-  {
-    id: "banda.salvato",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["width", "height", "border-radius", "background-color", "margin-right"],
-    perche: "controllo del 2026-11-21: il pallino «salvato» da 6 px, nel verde di --success invece dell'accento, attaccato al testo",
-  },
-  {
-    id: "banda.modo",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["padding", "gap", "border-radius", "font-weight", "color", "height"],
-    perche: "controllo del 2026-11-21: il pulsante del modo più basso, attenuato e non semigrassetto",
-  },
-  {
-    id: "banda.modo-freccia",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["width", "height"],
-    perche: "controllo del 2026-11-21: la freccia del modo da 12 px invece di 14",
-  },
-  {
     id: "ispettore.superficie",
     escluso: FUORI_DAL_FOGLIO,
     proprieta: ["width", "padding", "background-color"],
