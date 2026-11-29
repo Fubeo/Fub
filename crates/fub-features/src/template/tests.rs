@@ -666,3 +666,62 @@ mod from_a_type {
         );
     }
 }
+
+/// Il segno di modello: un testo che è il segno diventa vuoto, un elenco
+/// perde solo le voci che lo sono, il resto non si tocca. Maiuscole, spazi e
+/// il `#` dei tag non contano; un valore che contiene la parola senza esserla
+/// non è un segno.
+#[test]
+fn the_template_mark_is_only_the_value_that_says_template() {
+    let host = MemoryHost::new();
+    let marks = marks::marks(&host);
+    assert_eq!(marks, vec!["modello".to_string(), "template".to_string()]);
+    let json = |raw: &str| serde_json::from_str::<serde_json::Value>(raw).unwrap();
+    assert_eq!(
+        marks::unmarked(&json(r#""modello""#), &marks),
+        Some(json(r#""""#))
+    );
+    assert_eq!(
+        marks::unmarked(&json(r#"" Modello ""#), &marks),
+        Some(json(r#""""#))
+    );
+    assert_eq!(
+        marks::unmarked(&json(r##"["#template", "riunione"]"##), &marks),
+        Some(json(r#"["riunione"]"#))
+    );
+    for untouched in [
+        r#""riunione""#,
+        r#""modello di lettera""#,
+        r#"["riunione"]"#,
+        "3",
+        "true",
+        "null",
+        r#"{"tipo": "modello"}"#,
+    ] {
+        assert_eq!(
+            marks::unmarked(&json(untouched), &marks),
+            None,
+            "{untouched}"
+        );
+    }
+}
+
+/// Nell'inserimento al cursore una proprietà che era soltanto il segno non
+/// arriva; un elenco porta le voci che restano.
+#[test]
+fn inserted_properties_leave_the_template_mark_behind() {
+    let host = MemoryHost::new();
+    let props = vec![
+        ("categoria".to_string(), r#""modello""#.to_string()),
+        ("tags".to_string(), r#"["template","riunione"]"#.to_string()),
+        ("solo".to_string(), r#"["template"]"#.to_string()),
+        ("stato".to_string(), r#""da fare""#.to_string()),
+    ];
+    assert_eq!(
+        marks::unmarked_properties(&host, props),
+        vec![
+            ("tags".to_string(), r#"["riunione"]"#.to_string()),
+            ("stato".to_string(), r#""da fare""#.to_string()),
+        ]
+    );
+}

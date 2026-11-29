@@ -87,7 +87,8 @@ pub(super) fn extract(
         )));
     }
     // 1. La destinazione: corpo = selezione, avvolta dal template se detto.
-    let body = match args.text(TEMPLATE).map(str::trim).filter(|s| !s.is_empty()) {
+    let template = args.text(TEMPLATE).map(str::trim).filter(|s| !s.is_empty());
+    let body = match template {
         Some(tpl) => {
             let grezzo = host.read_document(&DocId::new(with_extension(host, tpl)?))?;
             let ctx = context(host)?;
@@ -104,6 +105,13 @@ pub(super) fn extract(
     let report = match host.apply_edit(&from, request) {
         Ok(report) => report,
         Err(and) => return Err(compensate_extract(host, &id, and)),
+    };
+    // 3. Il segno di modello si toglie a sorgente sistemata: se questa
+    // rifiutava, la nota nuova se ne andava e non c'era niente da pulire.
+    let failed = if template.is_some() {
+        strip_marks(host, &id)
+    } else {
+        Vec::new()
     };
     let undo = Undo {
         label: Text::message(
@@ -134,6 +142,7 @@ pub(super) fn extract(
         vec![Arg::text(A_DOC, id.as_str()), from_label],
     ))
     .undoable(undo)
+    .partially(super::create::unmark_partial(failed))
     .with_effect(effect))
 }
 
