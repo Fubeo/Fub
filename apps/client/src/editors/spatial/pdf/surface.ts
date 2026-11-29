@@ -547,10 +547,16 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     confirmButton.textContent = t("pdf.confirm");
     confirmButton.hidden = !canConfirm;
     drawHost.hidden = editor === null;
+    const listWasHidden = list.hidden;
     list.hidden = mode !== "read" || current === null;
     editor?.setReadOnly(readOnly || mode === "read" || !known);
     if (!list.hidden) showList();
     showBar();
+    // L'elenco che compare o se ne va cambia lo spazio del foglio, e in
+    // Lettura anche la colonna degli strumenti se ne va: la pagina si
+    // reinquadra nello spazio di adesso. Con la vista di prima restava dov'era
+    // e la sua metà destra finiva fuori dal foglio, dietro l'elenco (UX-6300).
+    if (list.hidden !== listWasHidden && editor !== null && !drawHost.hidden) editor.fit();
     if (hadFocus && !root.contains(document.activeElement)) focusShown();
   };
 
