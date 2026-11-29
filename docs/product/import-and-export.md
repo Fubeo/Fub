@@ -27,6 +27,24 @@ stessa finestra. L'import ha tre tappe, e solo la seconda scrive nel vault.
 Chiudere la finestra dopo l'anteprima toglie la sorgente depositata
 (`import.cancel`).
 
+Il file si può anche **trascinare nella finestra**, finché si sceglie la
+sorgente: la finestra si accende col filo d'accento degli altri punti di
+rilascio. Una cartella, o più cose trascinate insieme, diventano un archivio
+ZIP senza compressione col nome della cartella (`ui/folder-zip.ts`), senza i
+file nascosti e senza `__MACOSX`; poi l'import procede come per uno ZIP, in
+parti se serve. Una cartella senza file da importare lo dice nella finestra.
+
+Dalla palette, i comandi d'import (`import.commit`, `import.cancel`,
+`import.rollback`, `import.status`, `import.sample`, `import.abandon`) hanno
+titolo, descrizione e campi nella lingua dell'interfaccia (catalogo
+`crates/fub-importers/src/command_strings.rs`). L'importazione su cui agire si
+**sceglie da un elenco**, non si scrive l'id: l'host riempie il campo `job` con
+le importazioni che quel comando accetta, ognuna col nome della sorgente, lo
+stato e la data («Diario.enex — in anteprima, 2026-11-29 10:14»). Completare o
+scartare offre solo quelle in anteprima, annullare solo quelle importate o
+interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
+elenco mostra il campo di testo di prima.
+
 Ogni tappa è un lavoro del centro attività, col nome della sorgente:
 «Lettura di «Diario.enex» per l'importazione», «Importazione di
 «Diario.enex»», «Annullamento dell'importazione di «Diario.enex»». Se
