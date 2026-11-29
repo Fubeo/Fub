@@ -210,6 +210,12 @@ describe("la testata in Scrittura", () => {
     expect(root.querySelector(".cm-fub-page-cover")).toBeNull();
   });
 
+  it("il titolo svuotato dice «Senza titolo», come il prototipo", () => {
+    const view = mount("Solo testo.");
+    const title = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    expect(title.placeholder).toBe("Senza titolo");
+  });
+
   it("un frontmatter illeggibile resta YAML sotto il titolo, e la testata lo dice", () => {
     const view = mount("---\ntitolo senza due punti\nstato: aperto\n---\nTesto");
     const root = header(view);

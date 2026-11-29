@@ -487,6 +487,8 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   title.spellcheck = false;
   title.autocomplete = "off";
   title.setAttribute("aria-label", liveStrings.t("page.title"));
+  // Svuotato, il campo dice cosa manca, come il prototipo (`.ptitle:empty`).
+  title.placeholder = liveStrings.t("page.title.placeholder");
   title.title = liveStrings.t(data.folder ? "page.title.folder" : "page.title.file");
   title.readOnly = data.readOnly || !data.renamable || !host.rename;
   let busy = false;
