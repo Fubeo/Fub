@@ -332,7 +332,7 @@ fn una_bozza_di_uno_schema_futuro_non_si_salva_e_resta() {
     let draft = draft.to_string();
     vault
         .host
-        .save_draft(None, &lettera(), &draft, Some(revision.clone()))
+        .save_draft(None, &lettera(), &draft, Some(revision.clone()), None)
         .unwrap();
 
     let result =

@@ -176,18 +176,26 @@ pub(crate) async fn write_document(
 /// (#485): la bozza parte anche mentre un salvataggio lento è in volo, e
 /// aspettarlo qui fermerebbe la finestra per tutta la sua durata. L'ordine
 /// delle bozze di un documento lo tiene la coda delle bozze della sessione,
-/// che non ne manda mai due insieme.
+/// che non ne manda mai due insieme. `saving`: la revisione che il salvataggio
+/// in volo produrrà, se la bozza parte durante un salvataggio (IMP-1801).
 #[tauri::command]
 pub(crate) async fn save_draft(
     app: AppHandle,
     id: String,
     text: String,
     base: Option<String>,
+    saving: Option<String>,
     vault: Option<String>,
 ) -> Result<(), PluginError> {
     let id = doc_id(&id)?;
     off_main(app, move |host| {
-        host.save_draft(vault.as_deref(), &id, &text, base.map(Revision::new))
+        host.save_draft(
+            vault.as_deref(),
+            &id,
+            &text,
+            base.map(Revision::new),
+            saving.map(Revision::new),
+        )
     })
     .await
 }

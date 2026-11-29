@@ -52,6 +52,8 @@ export const pointerMethods = {
   _pointerDown(this: CanvasEngine, event: PointerEvent): void {
     // Sotto il velo della croce (T20d) vale ciò che c'è sotto.
     const target = this._targetOf(event);
+    // Un clic nuovo dice dove si è: le lettere dopo tornano tasti (IMP-714).
+    this._lostTypingUntil = 0;
     // Un clic fuori dal ritaglio lo applica, come «Fatto» (il ritaglio del
     // disegno fa lo stesso, A-27). I gesti dentro il ritaglio non arrivano qui.
     const crop = this._crop;

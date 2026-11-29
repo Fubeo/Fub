@@ -2339,6 +2339,7 @@ dependencies = [
  "fub-abi",
  "fub-format-markdown",
  "fub-sdk",
+ "jiff",
  "quick-xml",
  "serde",
  "serde_json",

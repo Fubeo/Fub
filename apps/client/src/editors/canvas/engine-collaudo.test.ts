@@ -11,6 +11,7 @@ import { CanvasEngine, type CanvasChange } from "./engine";
 import { DEFAULT_PREFERENCES, type CanvasPreferences } from "./preferences";
 import { canvasCoreReady } from "./wasm/core";
 import { setReducedMotionPreference } from "../../theme/reduced-motion";
+import { t } from "../../i18n/strings";
 import structure from "../../theme/scrittoio/structure.css?raw";
 
 const watched = vi.hoisted(() => ({ appliers: [] as Array<(preferences: CanvasPreferences) => void> }));
@@ -268,6 +269,62 @@ describe("il doppio clic su una porta non crea niente (IMP-053)", () => {
     host.querySelector<SVGElement>(".canvas-edge-hit")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: on.clientX, clientY: on.clientY }));
     expect(JSON.parse(engine.getDoc()).nodes).toHaveLength(2);
     expect(host.querySelector(".canvas-text-editor")).toBeNull();
+    engine.destroy();
+  });
+});
+
+describe("il doppio clic a ogni zoom, e le lettere che non trovano un campo (IMP-714)", () => {
+  const zoomOut = (engine: CanvasEngine, below: number, host: HTMLElement): void => {
+    const command = engine.commands().find((one) => one.id === "canvas.zoom_out")!;
+    for (let step = 0; step < 40 && cameraOf(host).zoom >= below; step++) command.run();
+    expect(cameraOf(host).zoom).toBeLessThan(below);
+  };
+
+  for (const [level, below] of [["da lontano", 0.3], ["a blocchi", 0.14]] as const) {
+    it(`${level} il doppio clic nel vuoto apre la scheda nuova com'è da vicino, col fuoco nel campo`, () => {
+      const { engine, host } = mounted(BOARD);
+      zoomOut(engine, below, host);
+      // Le schede di adesso sono da lontano: il corpo è nascosto.
+      expect(cardOf(host, "a").dataset.cardDetail).toBeDefined();
+      const empty = screenOf(host, 0, 600);
+      viewportOf(host).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: empty.clientX, clientY: empty.clientY }));
+      const [born] = bornAfter(engine, ["a", "b"]);
+      expect(born).toBeDefined();
+      const article = cardOf(host, born!.id);
+      // La scheda che si scrive non ha il livello di lontano, e il suo corpo
+      // non è nascosto dalla struttura: il fuoco è nel campo, non sulla vista.
+      expect(article.dataset.cardDetail).toBeUndefined();
+      expect(hiddenByStructure(bodyOf(host, born!.id))).toBe(false);
+      expect(article.contains(document.activeElement)).toBe(true);
+      // Le lettere vanno nel campo: lo strumento resta la Selezione.
+      key(document.activeElement, { key: "c" });
+      expect(viewportOf(host).dataset.tool).toBe("select");
+      // Chiuso il campo, la scheda torna come le altre.
+      key(document.activeElement, { key: "Escape" });
+      engine.destroy();
+    });
+  }
+
+  it("dopo un doppio clic su un filo le lettere non cambiano strumento e la barra lo dice; un clic nuovo le rende tasti", () => {
+    const { engine, host } = mounted(LINKED);
+    const on = screenOf(host, 300, 50);
+    for (const pointerId of [1, 2]) {
+      pointer(host.querySelector<SVGElement>(".canvas-edge-hit")!, "pointerdown", { pointerId, button: 0, buttons: 1, ...on });
+      pointer(viewportOf(host), "pointerup", { pointerId, button: 0, buttons: 0, ...on });
+    }
+    host.querySelector<SVGElement>(".canvas-edge-hit")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: on.clientX, clientY: on.clientY }));
+    for (const letter of ["c", "i", "a", "o", "e"]) key(viewportOf(host), { key: letter });
+    expect(viewportOf(host).dataset.tool).toBe("select");
+    expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.typed_nowhere"));
+    // Canc non è una lettera: toglie il filo scelto, come sempre.
+    key(viewportOf(host), { key: "Delete" });
+    expect(JSON.parse(engine.getDoc()).edges).toEqual([]);
+    // Un clic nuovo nel vuoto: «c» torna a scegliere Collega.
+    const empty = screenOf(host, 600, 400);
+    pointer(viewportOf(host), "pointerdown", { pointerId: 3, button: 0, buttons: 1, ...empty });
+    pointer(viewportOf(host), "pointerup", { pointerId: 3, button: 0, buttons: 0, ...empty });
+    key(viewportOf(host), { key: "c" });
+    expect(viewportOf(host).dataset.tool).toBe("connect");
     engine.destroy();
   });
 });

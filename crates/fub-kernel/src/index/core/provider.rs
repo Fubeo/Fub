@@ -278,10 +278,15 @@ impl IndexProvider for CoreIndex {
                     .into_iter()
                     .map(|d| {
                         let entry = self.entries.get(&d.doc);
+                        // La base guarda il file soltanto per una bozza scritta
+                        // durante un salvataggio (`saving`): se quel
+                        // salvataggio è sul disco, la bozza discende da lì e
+                        // non è un conflitto (IMP-1801).
+                        let base = self.drafts.base_on_disk(&d);
                         DraftInfo {
                             doc: d.doc,
                             at: d.at,
-                            base: d.base,
+                            base,
                             // L'anagrafe è la fonte di entrambi: `exists` è
                             // «c'è una voce», `current` è l'impronta che
                             // qualcuno ha già pagato. Nessuna delle due apre un

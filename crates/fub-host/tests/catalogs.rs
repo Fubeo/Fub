@@ -26,8 +26,8 @@ use fub_abi::text::{StringCatalog, Text};
 /// una famiglia non montata non le nomina nessuno, e le sue frasi non le
 /// pretende nessuno.
 ///
-/// **I cataloghi del kernel sono cinque** [conta: cataloghi-del-kernel], e le
-/// famiglie che il montaggio conosce sono **cinque** [conta: famiglie-del-kernel]
+/// **I cataloghi del kernel sono sei** [conta: cataloghi-del-kernel], e le
+/// famiglie che il montaggio conosce sono **sei** [conta: famiglie-del-kernel]
 /// anche loro. I due conti stanno in questa frase apposta: il
 /// primo legge i `pub fn catalog()` dei sorgenti, il secondo le varianti di
 /// `Family`, e una famiglia che nasce nel kernel senza entrare nell'elenco

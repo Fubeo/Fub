@@ -378,10 +378,12 @@ export const toolsMethods = {
         this._selection = [];
         this._options.onSelectionChange();
         this._displaySelection();
-        // Il campo del nome, se si vede; se è finito in «…», il fuoco va lì.
-        const label = this._toolbar.querySelector<HTMLInputElement>('[data-canvas-field="edge-label"]');
+        // Il campo del nome, nella riga delle opzioni (IMP-715), se si vede;
+        // se è finito in «…», il fuoco va lì.
+        const options = this._canvasOptions.element;
+        const label = options.querySelector<HTMLInputElement>('[data-canvas-field="edge-label"]');
         if (label && !label.closest("[hidden]")) label.focus();
-        else this._toolbar.querySelector<HTMLElement>(".kit-options-more:not([hidden])")?.focus();
+        else options.querySelector<HTMLElement>(".kit-options-more:not([hidden])")?.focus();
       });
       bar.append(picker);
     }

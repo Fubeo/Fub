@@ -81,11 +81,25 @@ export async function resolveDiscardingMine(doc: string | null): Promise<void> {
     notify(t("document.conflict.keep_failed", { doc: pageName(doc), reason: errorText(outcome.error) }), "guasto");
     return;
   }
+  // La bozza non si è tolta: niente è stato scartato, perché un
+  // buffer scartato con la bozza ancora lì tornerebbe alla prossima apertura.
+  if (outcome.kind === "draft-failed") {
+    notify(t("document.conflict.draft_failed", { doc: pageName(doc), reason: errorText(outcome.error) }), "guasto");
+    return;
+  }
   // La lettura mancata lascia il conflitto aperto: la scelta si può ripetere.
   // Se il testo dell'utente è già nella Cronologia lo si dice, e ripetere la
   // scelta non lo conserva una seconda volta (lo sa la sessione).
   if (outcome.kind === "discarded" && outcome.reload.kind === "unavailable") {
     notify(t(outcome.kept ? "document.conflict.kept_reload_failed" : "document.reload_failed", { doc: pageName(doc) }), "guasto");
+  } else if (
+    outcome.kind === "discarded" &&
+    outcome.reload.kind === "stale" &&
+    documentSessions.inspect(doc)?.result === "conflitto"
+  ) {
+    // Un tasto mentre la scelta si applicava: il testo nuovo non si scarta, e
+    // senza un avviso la scelta sembrerebbe ignorata.
+    notify(t("document.conflict.stale", { doc: pageName(doc) }), "info");
   } else if (keep && outcome.kind === "discarded" && outcome.reload.kind === "reloaded") {
     notify(t("document.conflict.kept", { doc: pageName(doc) }), "info");
   }

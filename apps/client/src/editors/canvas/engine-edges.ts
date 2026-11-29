@@ -3,6 +3,7 @@
 // (`editors/core/mix-methods.ts`).
 
 import { t } from "../../i18n/strings";
+import type { CanvasChosenEdge } from "./chrome/options";
 import { edgeEnd, type CanvasEdge, type CanvasNode } from "./model";
 import {
   EDGE_SIDES,
@@ -22,31 +23,47 @@ import { setOp, nodeTitle } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
 export const edgesMethods = {
+  /**
+   * Un campo del filo `id` scrive la sua `set` (T23); un valore che il nucleo
+   * rifiuta non scrive, e la barra torna al valore del modello. Un valore
+   * `undefined` toglie la chiave.
+   */
+  _changeEdge(this: CanvasEngine, id: string, values: Partial<CanvasEdge>): void {
+    const current = this._doc?.edges.find((entry) => entry.id === id);
+    if (!current || !this._doc || this._readOnly) return;
+    const next = { ...current, ...values };
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) delete next[key];
+    }
+    const op = setOp(current, next);
+    if (op) this._writeOps([op]);
+  },
+
+  /** L'etichetta del filo `id`, dal campo della riga delle opzioni (IMP-715). */
+  _labelEdge(this: CanvasEngine, id: string, label: string): void {
+    this._changeEdge(id, { label });
+  },
+
+  /**
+   * Il filo scelto da solo, senza schede, per la riga delle opzioni
+   * (IMP-715): l'etichetta da scrivere. `null` con più fili, con delle
+   * schede scelte o con una scena oltre il limite.
+   */
+  _chosenEdge(this: CanvasEngine): CanvasChosenEdge | null {
+    if (this._edgeSelection.length !== 1 || this._selection.length > 0 || this._isSceneOversized()) return null;
+    const id = this._edgeSelection[0];
+    const edge = this._doc?.edges.find((entry) => entry.id === id);
+    if (!edge) return null;
+    return { id: edge.id, label: edge.label ?? "", editable: !this._readOnly };
+  },
+
   _drawEdgeInspector(this: CanvasEngine, bar: HTMLElement): void {
     const id = this._edgeSelection[0];
     const edge = this._doc?.edges.find((entry) => entry.id === id);
-    if (!edge) return;
-    // Un campo del filo scrive la sua `set` (T23); un valore che il nucleo
-    // rifiuta non scrive, e la barra torna al valore del modello.
-    const change = (values: Partial<CanvasEdge>): void => {
-      const current = this._doc?.edges.find((entry) => entry.id === id);
-      if (!current || !this._doc) return;
-      const next = { ...current, ...values };
-      for (const [key, value] of Object.entries(values)) {
-        if (value === undefined) delete next[key];
-      }
-      const op = setOp(current, next);
-      if (op) this._writeOps([op]);
-    };
-    const label = document.createElement("input");
-    label.type = "text";
-    label.value = edge.label ?? "";
-    label.maxLength = 65_536;
-    label.disabled = this._readOnly;
-    label.dataset.canvasField = "edge-label";
-    label.setAttribute("aria-label", t("canvas.edge_label"));
-    label.addEventListener("change", () => change({ label: label.value }));
-    bar.append(label);
+    if (!edge || id === undefined) return;
+    // L'etichetta sta nella riga delle opzioni (IMP-715): là si vede anche a
+    // barra stretta. Qui le estremità, i lati e le punte.
+    const change = (values: Partial<CanvasEdge>): void => this._changeEdge(id, values);
     for (const field of ["fromNode", "toNode"] as const) {
       const select = document.createElement("select");
       select.dataset.canvasField = `edge-${field}`;

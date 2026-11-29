@@ -381,7 +381,7 @@
       "id": "main.edge.reverse",
       "name": "Inverti l'arco",
       "source": "main",
-      "gui": [{ "menu": "canvas.edge.reverse" }],
+      "gui": [{ "menu": "canvas.edge.reverse" }, { "toolbar": "edge-reverse" }],
       "writes": "file",
       "state": "code",
       "ops": [{ "op": "reverse", "ids": ["e1"] }]

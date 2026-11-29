@@ -99,6 +99,23 @@ describe("che cosa mostra la riga", () => {
     expect(canvasOptionsMode("select", 1, true)).toBe("writing");
   });
 
+  it("la regola del filo scelto (IMP-715): fili senza schede danno la riga del filo", () => {
+    // Senza fili, com'era: la Selezione spiega il gesto.
+    expect(canvasOptionsMode("select", 0, false, 0)).toBe("select");
+    // Un filo scelto, o più, senza schede: la riga del filo, non «Scegli una scheda».
+    expect(canvasOptionsMode("select", 0, false, 1)).toBe("edge");
+    expect(canvasOptionsMode("lasso", 0, false, 3)).toBe("edge");
+    // Il clic sul filo lo sceglie anche con gli strumenti che non scrivono a mano.
+    for (const tool of ["hand", "text", "connect"] as const) expect(canvasOptionsMode(tool, 0, false, 1), tool).toBe("edge");
+    // Schede e fili insieme: vincono le schede.
+    expect(canvasOptionsMode("select", 2, false, 1)).toBe("cards");
+    expect(canvasOptionsMode("connect", 1, false, 1)).toBe("connect");
+    // La penna resta la penna, e la scheda in scrittura vince su tutto.
+    expect(canvasOptionsMode("pen", 0, false, 1)).toBe("ink");
+    expect(canvasOptionsMode("eraser", 0, false, 2)).toBe("ink");
+    expect(canvasOptionsMode("select", 0, true, 1)).toBe("writing");
+  });
+
   it("la riga di ogni strumento, sopra la barra di N4 e la lavagna", () => {
     const { engine, host } = mounted();
     const header = host.querySelector(".canvas-header")!;
@@ -287,6 +304,71 @@ describe("Collega e le punte", () => {
   });
 });
 
+describe("il filo scelto (IMP-715)", () => {
+  const WIRED = JSON.stringify({
+    nodes: [
+      { id: "a", type: "text", x: 0, y: 0, width: 200, height: 100, text: "uno" },
+      { id: "b", type: "text", x: 400, y: 0, width: 200, height: 100, text: "due" },
+      { id: "c", type: "text", x: 800, y: 0, width: 200, height: 100, text: "tre" },
+    ],
+    edges: [
+      { id: "e1", fromNode: "a", toNode: "b", label: "poi" },
+      { id: "e2", fromNode: "b", toNode: "c" },
+    ],
+  });
+  const pickEdge = (host: HTMLElement, id: string): void => {
+    const picker = host.querySelector<HTMLSelectElement>('select[data-canvas-field="select-edge"]')!;
+    picker.value = id;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const field = (host: HTMLElement) => row(host).querySelector<HTMLInputElement>('[data-canvas-field="edge-label"]')!;
+  const hint = (host: HTMLElement) => row(host).querySelector<HTMLElement>('[data-option="edge-hint"] .canvas-options-hint')!.textContent;
+
+  it("la riga dice il filo scelto, con l'etichetta e «Inverti la direzione»; un clic nel vuoto torna alla Selezione", () => {
+    const { engine, host, changes } = mounted(WIRED);
+    expect(shown(host)).toEqual(["hint", "view"]);
+    pickEdge(host, "e1");
+    expect(shown(host)).toEqual(["edge-hint", "edge-label", "edge", "view"]);
+    expect(hint(host)).toBe(t("canvas.options.edge_hint"));
+    expect(row(host).textContent).not.toContain(t("canvas.options.select_hint"));
+    // Il campo dice l'etichetta del filo e ha il suo nome; nella barra di sotto non c'è un doppione.
+    expect(field(host).value).toBe("poi");
+    expect(field(host).getAttribute("aria-label")).toBe(t("canvas.edge_label"));
+    expect(host.querySelectorAll('[data-canvas-field="edge-label"]')).toHaveLength(1);
+    // Scrivere l'etichetta è un commit sul filo.
+    field(host).value = "blocca";
+    field(host).dispatchEvent(new Event("change", { bubbles: true }));
+    expect(readCanvas(engine.getDoc()).edges.find((edge) => edge.id === "e1")!.label).toBe("blocca");
+    expect(changes).toHaveLength(1);
+    // Un altro filo: il campo dice il suo.
+    pickEdge(host, "e2");
+    expect(field(host).value).toBe("");
+    // «Inverti la direzione» è il comando del catalogo.
+    control(host, "edge-reverse")!.click();
+    expect(readCanvas(engine.getDoc()).edges.find((edge) => edge.id === "e2")).toMatchObject({ fromNode: "c", toNode: "b" });
+    // Nessun filo: di nuovo la riga della Selezione.
+    pickEdge(host, "");
+    expect(shown(host)).toEqual(["hint", "view"]);
+    engine.destroy();
+  });
+
+  it("con lo strumento Collega il filo scelto ha la sua riga; in sola lettura il campo si legge e non scrive", () => {
+    const { engine, host } = mounted(WIRED);
+    run(engine, "canvas.tool.connect");
+    pickEdge(host, "e1");
+    expect(shown(host)).toEqual(["edge-hint", "edge-label", "edge", "view"]);
+    engine.setReadOnly(true);
+    expect(field(host).readOnly).toBe(true);
+    expect(control(host, "edge-reverse")!.getAttribute("aria-disabled")).toBe("true");
+    const before = engine.getDoc();
+    field(host).value = "no";
+    field(host).dispatchEvent(new Event("change", { bubbles: true }));
+    expect(engine.getDoc()).toBe(before);
+    expect(field(host).value).toBe("poi");
+    engine.destroy();
+  });
+});
+
 describe("la misura e l'allineamento del testo (T92)", () => {
   const checked = (host: HTMLElement, option: "text-size" | "text-align") =>
     [...row(host).querySelectorAll<HTMLElement>(`[data-option="${option}"] [role="radio"]`)]
@@ -416,7 +498,7 @@ describe("la barra di una scheda in scrittura (T41, T42)", () => {
 });
 
 describe("la riga da sola", () => {
-  function standalone(tool: CanvasToolId = "select", chosen = 2, drag: "select" | "pan" = "select") {
+  function standalone(tool: CanvasToolId = "select", chosen = 2, drag: "select" | "pan" = "select", edges = 0) {
     const lifetime = openLifetime();
     const ran: string[] = [];
     const command = (id: string): CanvasCommand => ({
@@ -431,6 +513,8 @@ describe("la riga da sola", () => {
       lifetime,
       tool: () => tool,
       chosen: () => chosen,
+      edges: () => edges,
+      edge: () => (edges === 1 ? { id: "e1", label: "poi", editable: true } : null),
       color: () => color,
       tips: () => "end",
       commands: () => commands,
@@ -467,6 +551,32 @@ describe("la riga da sola", () => {
     Object.defineProperty(options.element, "clientWidth", { configurable: true, value: 160 });
     options.bar.fit();
     expect(options.bar.overflow()).toEqual(["text-size", "text-align", "arrange", "view"]);
+    lifetime.close();
+  });
+
+  it("col filo scelto, a barra stretta l'etichetta e la riga che lo dice sono le ultime ad andare in «…» (IMP-715)", () => {
+    const { options, lifetime } = standalone("select", 0, "select", 1);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const width = this.classList.contains("canvas-options-item") ? 100 : this.classList.contains("kit-options-more") ? 32 : 0;
+      return { width, height: 32, x: 0, y: 0, left: 0, top: 0, right: width, bottom: 32, toJSON: () => ({}) } as DOMRect;
+    });
+    Object.defineProperty(options.element, "clientWidth", { configurable: true, value: 350 });
+    options.bar.fit();
+    expect(options.bar.overflow()).toEqual(["view"]);
+    Object.defineProperty(options.element, "clientWidth", { configurable: true, value: 250 });
+    options.bar.fit();
+    expect(options.bar.overflow()).toEqual(["edge", "view"]);
+    Object.defineProperty(options.element, "clientWidth", { configurable: true, value: 140 });
+    options.bar.fit();
+    expect(options.bar.overflow()).toEqual(["edge-hint", "edge", "view"]);
+    lifetime.close();
+  });
+
+  it("più fili scelti: la riga dice quanti, senza il campo dell'etichetta", () => {
+    const { options, lifetime } = standalone("select", 0, "select", 3);
+    const items = [...options.element.querySelectorAll<HTMLElement>(".kit-options-row > .canvas-options-item")].map((item) => item.dataset.option);
+    expect(items).toEqual(["edge-hint", "view"]);
+    expect(options.element.querySelector('[data-option="edge-hint"]')!.textContent).toBe(t("canvas.options.edges_hint", { count: "3" }));
     lifetime.close();
   });
 

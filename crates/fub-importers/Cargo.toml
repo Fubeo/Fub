@@ -12,6 +12,11 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 flate2 = { workspace = true }
 quick-xml = { workspace = true }
+# Il fuso IANA che l'API di Notion manda accanto a un'ora senza offset
+# (`time_zone: "Europe/Rome"`) diventa l'offset di quel giorno, ora legale
+# compresa: serve il database dei fusi. È lo stesso `jiff` di `fub-host`, con
+# le stesse feature del workspace: nessun pacchetto nuovo nel lockfile.
+jiff = { workspace = true }
 
 [dev-dependencies]
 fub-format-markdown = { workspace = true }

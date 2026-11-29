@@ -44,6 +44,7 @@ use fub_abi::query::{
 };
 use fub_abi::rules::properties;
 use fub_abi::settings::SettingValue;
+use fub_abi::text::Text;
 use fub_abi::traits::{
     BacklinkRef, DocPosition, DocumentMatch, DraftInfo, EntryKind, FolderScope, HostApi, IndexLoss,
     IndexProvider, IndexQuery, IndexResult, IndexingState, JobId, JobProgress, JobStatus,
@@ -52,6 +53,7 @@ use fub_abi::traits::{
 };
 use fub_abi::PluginError;
 
+use super::catalog::{EXTENSION_INVALID, PATH_GLOB_TOO_LONG};
 use crate::entries::StoredMeta;
 use crate::graph::{GraphSource, LinkGraph};
 use crate::health;
@@ -254,7 +256,7 @@ pub(crate) struct CoreIndex {
 /// `**` sì; nessun pattern può imporre una scansione senza limite di lavoro.
 fn path_glob(glob: &str) -> Result<regex::Regex, PluginError> {
     if glob.len() > 256 {
-        return Err(PluginError::BadArgs("path glob exceeds 256 bytes".into()));
+        return Err(PluginError::BadArgs(Text::key(PATH_GLOB_TOO_LONG)));
     }
     let mut pattern = String::from("^");
     let mut chars = glob.chars().peekable();
@@ -322,7 +324,7 @@ impl QueryEvaluator for CoreIndex {
                     || extension.len() > 32
                     || extension.chars().any(|ch| matches!(ch, '/' | '\\' | '.'))
                 {
-                    return Err(PluginError::BadArgs("invalid file extension".into()));
+                    return Err(PluginError::BadArgs(Text::key(EXTENSION_INVALID)));
                 }
                 Ok(Matches::of_docs(
                     self.metas

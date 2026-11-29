@@ -356,9 +356,12 @@ export const api = {
   // plugin montato. Leggerle invece è del canale di tutti (`IndexQuery::Drafts`).
   //
   // `base` è la revisione da cui il buffer si è discostato, quando chi lo tiene
-  // la sa; `null` è «non lo so», e chi legge lo tratta come tale.
-  saveDraft: (id: string, text: string, base: string | null = null, vault?: string | null) =>
-    invoke<void>("save_draft", toVault({ id, text, base }, vault)),
+  // la sa; `null` è «non lo so», e chi legge lo tratta come tale. `saving` è
+  // la revisione che il salvataggio in volo produrrà, quando la bozza parte
+  // durante un salvataggio: al recupero il kernel riconosce il file già
+  // scritto, e la bozza non diventa un conflitto (IMP-1801).
+  saveDraft: (id: string, text: string, base: string | null = null, vault?: string | null, saving?: string | null) =>
+    invoke<void>("save_draft", toVault(saving ? { id, text, base, saving } : { id, text, base }, vault)),
   discardDraft: (id: string, vault?: string | null) =>
     invoke<void>("discard_draft", toVault({ id }, vault)),
   // Crea, rinomina, cestina, ripristina e svuota NON hanno più un comando

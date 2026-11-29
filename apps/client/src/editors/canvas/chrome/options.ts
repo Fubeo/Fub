@@ -11,7 +11,11 @@
 //   se fra le schede scelte non ce n'è una di testo; con la Selezione o il
 //   Lazo senza schede e con Collega una riga che spiega il gesto, e per
 //   Collega le punte del filo che tira; col Testo la misura e l'allineamento
-//   (delle schede di testo scelte e delle prossime). La Vista (riduci, ingrandisci,
+//   (delle schede di testo scelte e delle prossime). Con dei fili scelti e
+//   nessuna scheda, con ogni strumento che non scrive a mano, la riga del filo
+//   (IMP-715): dice che il filo è scelto e, con uno solo, ne mostra
+//   l'etichetta da scrivere e «Inverti la direzione»; l'etichetta è l'ultima
+//   ad andare in «…». La Vista (riduci, ingrandisci,
 //   mostra tutto) chiude ogni riga ed è la prima ad andare in «…» quando non
 //   c'è posto.
 // - **Mentre si scrive in una scheda** la riga mostra la barra che chi scrive
@@ -64,11 +68,14 @@ import { TEXT_ALIGNS, TEXT_SIZES, type TextAlign, type TextSize } from "../text-
 import type { DragEmptyAction } from "../../../rules/canvas-settings";
 
 /// Che cosa mostra la riga.
-export type CanvasOptionsMode = "ink" | "select" | "lasso" | "cards" | "hand" | "text" | "connect" | "writing";
+export type CanvasOptionsMode = "ink" | "select" | "lasso" | "cards" | "hand" | "text" | "connect" | "edge" | "writing";
 
-/// La riga per lo strumento `tool` con `chosen` schede scelte; `writing`
-/// quando una scheda in scrittura ha dato la sua barra.
-export function canvasOptionsMode(tool: CanvasToolId, chosen: number, writing: boolean): CanvasOptionsMode {
+/// La riga per lo strumento `tool` con `chosen` schede e `edges` fili
+/// scelti; `writing` quando una scheda in scrittura ha dato la sua barra. Un
+/// filo scelto senza schede ha la sua riga con ogni strumento che non scrive
+/// a mano (IMP-715): il clic sul filo lo sceglie anche col Testo o con
+/// Collega, e chi l'ha scelto vuole scriverne l'etichetta.
+export function canvasOptionsMode(tool: CanvasToolId, chosen: number, writing: boolean, edges = 0): CanvasOptionsMode {
   if (writing) return "writing";
   switch (tool) {
     case "pen":
@@ -77,10 +84,19 @@ export function canvasOptionsMode(tool: CanvasToolId, chosen: number, writing: b
       return "ink";
     case "select":
     case "lasso":
-      return chosen > 0 ? "cards" : tool;
+      if (chosen > 0) return "cards";
+      return edges > 0 ? "edge" : tool;
     default:
-      return tool;
+      return chosen === 0 && edges > 0 ? "edge" : tool;
   }
+}
+
+/// Il filo scelto da solo: la riga ne scrive l'etichetta.
+export interface CanvasChosenEdge {
+  readonly id: string;
+  readonly label: string;
+  /// La lavagna si scrive: senza, il campo si legge e basta.
+  readonly editable: boolean;
 }
 
 /// Il colore delle schede scelte: `undefined` quello di serie, `null` colori
@@ -100,6 +116,14 @@ export interface CanvasOptionsContext {
   readonly tool: () => CanvasToolId;
   /// Quante schede sono scelte.
   readonly chosen: () => number;
+  /// Quanti fili sono scelti (IMP-715). Senza, nessuno.
+  readonly edges?: () => number;
+  /// Il filo scelto, quando è uno solo e senza schede: la riga ne mostra
+  /// l'etichetta. Senza, o `null`, il campo non c'è.
+  readonly edge?: () => CanvasChosenEdge | null;
+  /// Scrive l'etichetta `label` sul filo `id`; un valore che la lavagna
+  /// rifiuta non scrive, e il campo torna a quello del filo.
+  readonly labelEdge?: (id: string, label: string) => void;
   /// Il colore delle schede scelte.
   readonly color: () => CanvasChosenColor;
   /// Le punte dei fili che Collega tira.
@@ -291,6 +315,44 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
     ...CANVAS_TIPS.map((tip) => button(`canvas.tips.${tip}`, TIP_ICON[tip], `tips-${tip}`, { checked: () => ctx.tips() === tip })),
   ));
 
+  // Il filo scelto (IMP-715): l'etichetta, un campo come quello
+  // dell'ispettore, e «Inverti la direzione». L'etichetta è l'ultima ad
+  // andare in «…»: è ciò per cui si sceglie un filo.
+  const edgeLabel = document.createElement("input");
+  edgeLabel.type = "text";
+  edgeLabel.className = "canvas-edge-label-field";
+  edgeLabel.maxLength = 65_536;
+  edgeLabel.dataset.canvasField = "edge-label";
+  edgeLabel.autocomplete = "off";
+  edgeLabel.spellcheck = false;
+  /// Il filo del campo: cambiando filo il campo si riscrive anche col fuoco.
+  let labelOf: string | null = null;
+  const readEdgeLabel = (): void => {
+    const edge = ctx.edge?.() ?? null;
+    if (edge === null) {
+      labelOf = null;
+      return;
+    }
+    // Mentre ci si scrive il campo resta di chi scrive, finché il filo è lo stesso.
+    if (edge.id !== labelOf || document.activeElement !== edgeLabel) {
+      if (edgeLabel.value !== edge.label) edgeLabel.value = edge.label;
+    }
+    labelOf = edge.id;
+    edgeLabel.readOnly = !edge.editable;
+  };
+  lifetime.listen(edgeLabel, "change", () => {
+    const edge = ctx.edge?.() ?? null;
+    if (!edge || edge.id !== labelOf) return;
+    if (edge.editable && edgeLabel.value !== edge.label) ctx.labelEdge?.(edge.id, edgeLabel.value);
+    // Scritto, rifiutato o in sola lettura, il campo dice l'etichetta del filo adesso.
+    const now = ctx.edge?.() ?? null;
+    if (now && now.id === edge.id && edgeLabel.value !== now.label) edgeLabel.value = now.label;
+  });
+  const edgeLabelItem = item("edge-label", 3, edgeLabel);
+  const edgeItem = item("edge", 1, group("group", "canvas.options.edge",
+    button("canvas.edge.reverse", "draw-tips-swap", "edge-reverse"),
+  ));
+
   // La misura e l'allineamento del testo (T92), come nel prototipo T26: una
   // «A» grande come la misura, e le righe allineate. Vanno in «…» dopo la
   // Vista e «Apri a lato», prima di Disponi.
@@ -326,6 +388,10 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
   const hint = document.createElement("span");
   hint.className = "canvas-options-hint";
   const hintItem = item("hint", 1, hint);
+  // Col filo scelto la riga lo dice, e resta più dei suoi controlli.
+  const edgeHint = document.createElement("span");
+  edgeHint.className = "canvas-options-hint";
+  const edgeHintItem = item("edge-hint", 2, edgeHint);
   const HINT: Partial<Record<CanvasOptionsMode, Key>> = {
     select: "canvas.options.select_hint",
     lasso: "canvas.options.lasso_hint",
@@ -338,6 +404,8 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
   let shownBeside = false;
   /// La riga è quella ridotta dello spazio Semplice.
   let shownSimple = false;
+  /// La riga del filo ha l'etichetta (un filo solo).
+  let shownEdge = false;
 
   const itemsOf = (mode: CanvasOptionsMode): readonly OptionItem[] => {
     switch (mode) {
@@ -354,6 +422,9 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
         return [sizeItem, alignItem, view];
       case "connect":
         return [hintItem, tipsItem, view];
+      case "edge":
+        // L'etichetta e «Inverti» solo con un filo solo.
+        return shownEdge ? [edgeHintItem, edgeLabelItem, edgeItem, view] : [edgeHintItem, view];
       case "hand":
         return [view];
     }
@@ -514,6 +585,16 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
     const key = shown === "select" && ctx.dragEmpty?.() === "pan" ? "canvas.options.select_hint_pan" : shown ? HINT[shown] : undefined;
     const text = key ? t(key) : "";
     if (hint.textContent !== text) hint.textContent = text;
+    // Il filo scelto, o quanti (IMP-715), e la sua etichetta.
+    const edges = ctx.edges?.() ?? 0;
+    const edgeText = shown !== "edge" ? "" : edges > 1 ? t("canvas.options.edges_hint", { count: String(edges) }) : t("canvas.options.edge_hint");
+    if (edgeHint.textContent !== edgeText) edgeHint.textContent = edgeText;
+    const labelName = t("canvas.edge_label");
+    if (edgeLabel.getAttribute("aria-label") !== labelName) edgeLabel.setAttribute("aria-label", labelName);
+    const placeholder = t("canvas.options.edge_label_placeholder");
+    if (edgeLabel.placeholder !== placeholder) edgeLabel.placeholder = placeholder;
+    setTooltip(edgeLabel, labelName);
+    readEdgeLabel();
     element.setAttribute("aria-label", t("canvas.options"));
     if (more) {
       more.setAttribute("aria-label", t("canvas.options.more"));
@@ -523,9 +604,10 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
 
   const sync = (): void => {
     if (lifetime.closed) return;
-    const mode = canvasOptionsMode(ctx.tool(), ctx.chosen(), writing !== null);
+    const mode = canvasOptionsMode(ctx.tool(), ctx.chosen(), writing !== null, ctx.edges?.() ?? 0);
     const withBeside = ctx.activeCard?.() === true;
     const simple = ctx.simple?.() === true;
+    const oneEdge = mode === "edge" && (ctx.edge?.() ?? null) !== null;
     if (mode !== shown) {
       // Un'altra riga: il rialzo della penna e i menu della riga di prima si
       // chiudono (passando fra Penna, Evidenziatore e Gomma la riga resta).
@@ -533,16 +615,18 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
       shown = mode;
       shownBeside = withBeside;
       shownSimple = simple;
+      shownEdge = oneEdge;
       paint();
       bar.setItems(itemsFor(mode, withBeside));
       rove();
       return;
     }
-    if (withBeside !== shownBeside || simple !== shownSimple) {
+    if (withBeside !== shownBeside || simple !== shownSimple || oneEdge !== shownEdge) {
       // La stessa riga, con o senza «Apri a lato per questo», intera o
-      // ridotta: i menu restano.
+      // ridotta, con un filo o più: i menu restano.
       shownBeside = withBeside;
       shownSimple = simple;
+      shownEdge = oneEdge;
       paint();
       bar.setItems(itemsFor(mode, withBeside));
       rove();
@@ -556,7 +640,7 @@ export function createCanvasOptions(ctx: CanvasOptionsContext): CanvasOptions {
     element,
     bar,
     get mode() {
-      return shown ?? canvasOptionsMode(ctx.tool(), ctx.chosen(), writing !== null);
+      return shown ?? canvasOptionsMode(ctx.tool(), ctx.chosen(), writing !== null, ctx.edges?.() ?? 0);
     },
     sync,
     setWriting(items) {

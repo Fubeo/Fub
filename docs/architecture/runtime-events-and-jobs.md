@@ -262,13 +262,13 @@ il testo, quindi non aspetta la scrittura del file che deve coprire (#485).
   è quello appena scritto, e lo scarto si accoda dietro le bozze già partite.
   Se nel frattempo è arrivato testo nuovo la bozza resta, e la cadenza la
   riscrive sulla revisione nuova.
-- **Bozza già sul disco.** Un'app chiusa con un salvataggio in volo può
-  lasciare il file col testo nuovo e la bozza con la revisione di prima. Al
-  recupero la shell legge il file di ogni bozza rimasta su una nota che c'è
-  (`DocumentSessionCollection.withoutSuperseded`): se il testo è uguale byte
-  per byte, la bozza si scarta e non diventa un conflitto. Una lettura
-  fallita, un testo diverso anche di un a capo o una sessione già aperta
-  tengono la bozza.
+- **Bozza già sul disco.** Un'app chiusa con un salvataggio in volo lascia
+  il file nuovo e una bozza di prima, che non deve sembrare un conflitto. La
+  bozza scritta durante il salvataggio porta la revisione che produrrà
+  (`saving`, SHA-256 come `Revision::of`), base se il file ce l'ha
+  (`Drafts::base_on_disk`); una bozza con un altro testo si riscrive prima del
+  file. Al recupero `withoutSuperseded` scarta la bozza uguale al file byte
+  per byte (non con una lettura fallita o una sessione aperta).
 - **Bozza di un documento non aperto.** La sessione che nasce da una bozza
   sa che file salva prima del primo salvataggio: `rejoin` la descrive con la
   sorgente che `withoutSuperseded` ha già letto, e se manca la legge il
