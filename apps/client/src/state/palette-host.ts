@@ -1,13 +1,17 @@
 // Ciò che la palette dei comandi chiede a chi la ospita, costruito una volta
 // per tutte le shell: nessuna delle quattro voci disegna.
-import { notesByName, vaultEntries } from "../host/query";
+import { notesByName, notesInFolder, vaultEntries } from "../host/query";
 import { applyIntent } from "../ui/intents";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
 import { focusedSurfaceCommands } from "./document-controller";
+import { TEMPLATES_FOLDER } from "../ui/template-fields";
 
 /// Quanti documenti la palette suggerisce a campo vuoto.
 export const DOCUMENT_WINDOW = 200;
+/// Quanti modelli la palette suggerisce: a campo vuoto sono la galleria dei
+/// modelli, e una cartella di modelli raramente ne ha di più.
+export const TEMPLATE_WINDOW = 100;
 
 /// Ciò che la palette chiede alla shell.
 export const paletteHost = {
@@ -31,4 +35,10 @@ export const paletteHost = {
       ? notesByName(text)
       : vaultEntries({ offset: 0, limit: DOCUMENT_WINDOW }, "document").then((page) => page.items.map((e) => e.id)))
       .catch(() => []),
+  // I modelli: le note della cartella dei modelli, sottocartelle comprese; con
+  // del testo quelle il cui nome combacia, dalla più pertinente (la domanda di
+  // `@` ristretta a una cartella). Un modello in `Templates/Libri/` si trova
+  // scrivendo «scheda», senza la cartella.
+  listTemplates: (text: string) =>
+    notesInFolder(TEMPLATES_FOLDER, text, TEMPLATE_WINDOW).catch(() => []),
 };
