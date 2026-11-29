@@ -95,6 +95,41 @@ describe("la spunta di un compito ricorrente nella nota", () => {
     ed.destroy();
   });
 
+  it("in Scrittura, dentro un blocco reso (un callout), fa lo stesso", async () => {
+    const quoted = `> ${F24}`;
+    const asked = answering((line) => (line === quoted ? `> ${F24_NEXT}` : null));
+    const { ed, parent } = mount();
+    ed.buffer.setDoc(`# Scadenze\n\n> [!todo] Mese\n${quoted}\n`);
+    const box = parent.querySelector<HTMLInputElement>(".cm-markdown-block input[type=\"checkbox\"][data-md-task]");
+    expect(box, "il callout è un blocco reso con la sua casella").not.toBeNull();
+    box!.click();
+    await settle();
+    expect(asked.map((a) => a.line)).toEqual([quoted]);
+    expect(ed.buffer.getDoc()).toBe(`# Scadenze\n\n> [!todo] Mese\n> ${F24_NEXT}\n> - [x] F24 mensile 🔁 every month 📅 2026-11-16\n`);
+    expect(ed.undo()).toBe(true);
+    expect(ed.buffer.getDoc()).toBe(`# Scadenze\n\n> [!todo] Mese\n${quoted}\n`);
+    ed.destroy();
+  });
+
+  it("spunto, poi tolgo la spunta: la riga nata resta una sola e non ne nasce un'altra", async () => {
+    const asked = answering((line) => (line === F24 ? F24_NEXT : null));
+    const { ed, parent } = mount();
+    ed.buffer.setDoc(`# Scadenze\n\n${F24}\n`);
+    liveBox(parent).click();
+    await settle();
+    expect(ed.buffer.getDoc()).toBe(`# Scadenze\n\n${F24_NEXT}\n- [x] F24 mensile 🔁 every month 📅 2026-11-16\n`);
+
+    // La casella della riga fatta è la seconda: la prima è quella nata.
+    const done = liveBox(parent, 1);
+    expect(done.checked).toBe(true);
+    done.click();
+    await settle();
+    expect(asked, "togliere la spunta non chiede la regola").toHaveLength(1);
+    expect(ed.buffer.getDoc(), "la riga nata resta, e non ne nasce un'altra").toBe(`# Scadenze\n\n${F24_NEXT}\n${F24}\n`);
+    expect(ed.buffer.getDoc().split("📅 2026-12-16")).toHaveLength(2);
+    ed.destroy();
+  });
+
   it("in Lettura fa lo stesso", async () => {
     answering((line) => (line === F24 ? F24_NEXT : null));
     const { ed, parent } = mount();
