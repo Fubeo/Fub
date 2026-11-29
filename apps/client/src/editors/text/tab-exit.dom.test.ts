@@ -173,7 +173,7 @@ describe("l'ordine del Tab intorno al testo", () => {
     key(view, "Escape");
     const selected = view.state.selection;
     key(view, "Tab", true);
-    const stops = [...header.querySelectorAll<HTMLElement>("button, input, [tabindex]:not([tabindex='-1'])")];
+    const stops = [...header.querySelectorAll<HTMLElement>("button, input, textarea, [tabindex]:not([tabindex='-1'])")];
     const last = stops[stops.length - 1]!;
     expect(document.activeElement).toBe(last);
     const back = new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true });

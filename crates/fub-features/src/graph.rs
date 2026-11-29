@@ -214,10 +214,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(OPEN_DESC, "Apre il grafo dei collegamenti del vault."),
         StringCatalog::new("en")
             .with(VIEW_TITLE, "Graph")
-            .with(
-                FALLBACK,
-                "This window cannot draw the graph yet.",
-            )
+            .with(FALLBACK, "This window cannot draw the graph yet.")
             .with(OPEN_TITLE, "Show the graph")
             .with(OPEN_DESC, "Opens the graph of the vault links."),
     ]

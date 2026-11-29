@@ -199,6 +199,11 @@ fn every_exception_names_a_sentence_that_still_says_the_word() {
             !why.is_empty(),
             "{component} · {key}: un'eccezione dice perché"
         );
+        // Un componente spento dalle feature di questa build non ha catalogo:
+        // la sua eccezione si controlla nelle build che lo accendono.
+        if !catalogs.iter().any(|(c, _)| c == component) {
+            continue;
+        }
         let text = catalogs
             .iter()
             .filter(|(c, _)| c == component)

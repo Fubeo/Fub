@@ -89,8 +89,9 @@ nel documento» c'è dove l'editor ha la sua barra di ricerca: note, documenti
 di Word, codice; non su PDF, immagini, fogli e lavagne.
 
 Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
-L'eccezione è il menu ⋯ di una nota, che ne tiene fino a quattordici in due
-gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato: le
+L'eccezione è il menu ⋯ di una nota, che ne tiene fino a sedici in due
+gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato
+(più Rinomina e Sposta in…, che le prove con chi usa Fub cercavano lì): le
 caselle e le scelte della scrittura stanno insieme e si cambiano senza
 chiudere il menu. La spunta di una casella cambia subito; se la scelta non si
 scrive (il disco non risponde, la nota non si riscrive più), torna com'era e un
