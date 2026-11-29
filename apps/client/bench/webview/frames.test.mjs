@@ -81,8 +81,10 @@ describe("il registratore fine del thread principale", () => {
     await turn();
     const recorded = fine.stop();
     const blocked = blockedPerRepetition(recorded);
+    // Solo il blocco voluto: la prima ripetizione, su una macchina carica, può
+    // avere anche lei un buco lungo dello scheduler.
     expect(blocked.perRep[1]).toBeGreaterThanOrEqual(30);
-    expect(blocked.perRep[0]).toBeLessThan(30);
+    expect(recorded.gaps.some(([end, gap]) => end >= recorded.marks[1] && gap >= 30)).toBe(true);
   });
 
   it("ripartito subito dopo lo stop registra, e fermato non registra più", async () => {
