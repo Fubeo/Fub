@@ -100,6 +100,7 @@ import {
   togglePin,
 } from "./explorer-spaces";
 import { moveNotesInto, pickImport } from "./explorer-drag";
+import { chooseFolder, clearChosenFolder } from "./explorer-chosen";
 
 /// Le note Markdown che il cassetto mostra adesso, come bersagli per un
 /// blocco della nota `document`: soltanto se è del vault aperto (FUB-001),
@@ -178,6 +179,7 @@ export function noteRow(id: string, opts: { draggable: boolean; extension?: bool
 /// fogli, la scelta lo chiude subito: il documento si apre dove si vede, e il
 /// fuoco va a lui e non al foglio coperto dal velo (`desktop-shell.ts`).
 function openChosen(id: string): void {
+  clearChosenFolder();
   dismissSidePanel("sidebar");
   void openDocument(id, { gesture: true });
 }
@@ -587,6 +589,9 @@ export function folderRow(folder: VaultFolder): HTMLElement {
   }
   if (folderNoteId) row.classList.add("has-note");
   row.addEventListener("click", () => {
+    // La cartella cliccata è dove nasce il prossimo file nuovo
+    // (`explorer-chosen.ts`), che abbia una pagina o no.
+    chooseFolder(folder.path, folderNoteId);
     if (folderNoteId) {
       void openDocument(folderNoteId);
       if (!state.expanded.has(folder.path) && !empty(folder)) toggleFolder(folder.path);

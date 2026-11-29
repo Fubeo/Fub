@@ -9,10 +9,10 @@
 // Qui restano lo stato del pannello, il montaggio, l'albero e i gesti che
 // cambiano lo stato. Le parti stanno accanto: `explorer-rows.ts` (righe e
 // menu), `explorer-spaces.ts` (appuntate, spazi, ordine), `explorer-entries.ts`
-// (copiare, creare, rinominare, spostare, cestinare) ed `explorer-drag.ts`
-// (rilasci e importazioni). Le esportazioni in più di questo modulo servono a
-// quelle parti; nessuna parte assegna lo stato di qui, e nessuna lo legge al
-// caricamento.
+// (copiare, creare, rinominare, spostare, cestinare), `explorer-drag.ts`
+// (rilasci e importazioni) ed `explorer-keys.ts` (i tasti dentro l'albero).
+// Le esportazioni in più di questo modulo servono a quelle parti; nessuna
+// parte assegna lo stato di qui, e nessuna lo legge al caricamento.
 import { ENTRIES_DRAG_TYPE, NOTE_DRAG_TYPE, type DraggedEntry } from "../ui/drag-types";
 import { revealSidePanel } from "../ui/side-panels";
 import {
@@ -55,6 +55,7 @@ import {
   importDrawing,
   newDrawing,
   registerShellCommand,
+  registerCommandForm,
 } from "../ui/commands";
 import { DEFAULT_ATTACHMENT_FOLDER } from "../editors/media/attachment-target";
 import { showPanel } from "./sidebar";
@@ -74,6 +75,7 @@ import { mountTreeSelection, type TreeSelection } from "./explorer-selection";
 import { beginTreeMotion, type TreeMotion } from "./explorer-motion";
 import { changedOnlyInside, signatureOf, type View } from "./explorer-view";
 import { errorText } from "../host/errors";
+import { COMMANDS } from "../host/contract";
 import { folderForNote, nameFault } from "../rules/mirrored";
 import { onLanguage, plural, t } from "../i18n/strings";
 import { notify } from "../ui/notify";
@@ -85,7 +87,6 @@ import { primaryClicksOnly } from "../ui/primary-clicks";
 import { composingKey } from "../kit/ime";
 import {
   empty,
-  entryRow,
   explorerTarget,
   fileRow,
   folderRow,
@@ -94,10 +95,8 @@ import {
   noteOffers,
   noteRow,
   openNewMenu,
-  openRowMenu,
   pickMoveFolders,
   renameEntry,
-  reorderAdjacent,
   rootMenu,
   rowMenuAt,
   sortItems,
@@ -108,16 +107,12 @@ import {
   copyEntries,
   ensureSaved,
   newNote,
-  parentPath,
-  pasteEntries,
-  pickedOr,
-  renameFolderRow,
   renameFolderTo,
   renamedPath,
   showKeptExtension,
   reportRenameCollision,
   startNewFolder,
-  trashFolderWithConfirm,
+  folderForm,
 } from "./explorer-entries";
 import {
   collapseAll,
@@ -130,6 +125,9 @@ import {
   setSort,
 } from "./explorer-spaces";
 import { clearDropMarks, dropGesture, moveGroupInto, wireOutsideDrops } from "./explorer-drag";
+import { treeArrows } from "./explorer-keys";
+import { newEntryPlace } from "../state/new-place";
+import { markChosen, mountChosenFolder } from "./explorer-chosen";
 
 export const fileListEl = $("#file-list");
 
@@ -243,11 +241,15 @@ export function mountExplorer(lifetime: Lifetime): void {
   // Il «+» chiede il tipo (S34): apre sotto di sé il menu «Nuovo» dello
   // spazio attivo. Ctrl+N resta la nota diretta, senza menu. La nota e la
   // cartella le fa l'albero, per ogni porta del menu (anche il menu File):
-  // senza una cartella scelta la nota nasce dove la fa nascere Ctrl+N.
+  // senza una cartella detta, nascono dove dice `state/new-place.ts`.
   lifetime.add(registerNewKindHost({
     note: (folder) => void (folder === undefined ? newNoteInActiveSpace() : newNote(folder === "" ? null : folder)),
-    folder: (folder) => startNewFolder(folder ?? state.activeSpace ?? ""),
+    folder: (folder) => startNewFolder(folder ?? newEntryPlace()),
   }));
+  mountChosenFolder(lifetime);
+  // «Nuova cartella» della palette è il campo dell'albero: un passo, senza
+  // l'anteprima di un comando che tocca il vault.
+  lifetime.add(registerCommandForm(COMMANDS.createFolder, folderForm));
   // Il «+» e «Ordina» sono interruttori: il secondo clic chiude il menu che
   // il primo ha aperto.
   lifetime.listen(newNoteEl, "click", (e) => toggleButtonMenu(newNoteEl, () => openNewMenu(e.detail > 0)));
@@ -703,6 +705,7 @@ function renderFileList(only: string | null = null): void {
   const nearby = focusedEntry ? neighbours(focusedEntry) : [];
 
   if (only === null || !patchFolder(only)) rebuildTree();
+  markChosen();
 
   // Una voce appena rinominata col fuoco addosso: il fuoco la segue al path
   // nuovo appena l'albero lo disegna. Un ridisegno che arriva prima disegna
@@ -850,7 +853,7 @@ function patchFolder(path: string): boolean {
 /// schermo. Se un giorno l'albero disegnasse tutto e nascondesse col CSS,
 /// questa funzione diventerebbe il posto da cui filtrare — ed è il motivo per
 /// cui è una funzione e non una `querySelectorAll` ripetuta tre volte.
-function treeEntries(): HTMLElement[] {
+export function treeEntries(): HTMLElement[] {
   return Array.from(fileListEl.querySelectorAll<HTMLElement>('li[role="treeitem"]'));
 }
 
@@ -888,133 +891,6 @@ function roving(preferred?: string): void {
       if (li !== targetLi) li.tabIndex = -1;
     });
   targetLi.tabIndex = 0;
-}
-
-/// Le frecce dentro l'albero (§12.4).
-///
-/// Sono i tasti di un elenco di file, e sono quelli che chiunque prova per
-/// primo: su e giù per scorrere, destra per aprire, sinistra per chiudere o per
-/// risalire, Invio per aprire la nota. L'ascoltatore è **uno**, sul contenitore
-/// — le voci si ridisegnano a ogni giro, e un ascoltatore per riga sarebbe un
-/// ascoltatore in più a ogni ridisegno su elementi già buttati via.
-///
-/// **Un ascoltatore solo sul contenitore vede anche i tasti che non sono suoi**,
-/// ed è il prezzo di quella scelta: la rinomina in posto mette un campo di testo
-/// *dentro* una voce dell'albero (`startRename`), quindi ogni battuta là dentro
-/// risaliva fin qui. Invio confermava la rinomina **e** faceva il `click` sulla
-/// riga, cioè riapriva il path vecchio — che dopo la rinomina non esiste più:
-/// una tab fantasma, e il salvataggio successivo che **ricrea il file appena
-/// rinominato**. Le frecce erano lo stesso difetto in tono minore: il `preventDefault`
-/// impediva di muovere il cursore nel nome che si stava scrivendo. La regola sta
-/// qui e non nel campo — chi mette un input dentro l'albero non deve saperlo —
-/// ed è la stessa che vale per ogni contenitore che ascolta la tastiera dei
-/// propri figli: **i tasti di un campo sono del campo**.
-function treeArrows(lifetime: Lifetime): void {
-  lifetime.listen(fileListEl, "keydown", (e) => {
-    const target = e.target;
-    if (!(target instanceof HTMLElement)) return;
-    if (target.closest("input, textarea, select, [contenteditable]")) return;
-    if ((e.key === "Enter" || e.key === " ") && target.closest("button, a[href]")) return;
-    const current = target.closest<HTMLElement>('li[role="treeitem"]');
-    if (!current) return;
-    // I binding rimappabili prevalgono: un accordo con modificatori (anche su
-    // Invio, Spazio o frecce) è della tastiera globale, non dell'albero.
-    // Ctrl-C e Ctrl-V copiano file da una cartella all'altra, come nel file
-    // manager del sistema. Nessuno dei due è un accordo della tastiera globale.
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "c" || e.key === "v")) {
-      const path = current.dataset.path;
-      if (path === undefined) return;
-      const folder = current.hasAttribute("aria-expanded");
-      e.preventDefault();
-      if (e.key === "c") copyEntries(folder ? [] : pickedOr(path));
-      else void pasteEntries(folder ? path : parentPath(path));
-      return;
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // Tasto Menu / Shift+F10: il contestuale della voce a fuoco, per la stessa
-    // strada del click destro — stesse voci, stessa disponibilità.
-    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
-      e.preventDefault();
-      openRowMenu(current);
-      return;
-    }
-    // Shift+arrows reorder the same siblings as drag-before/after.
-    if (e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-      e.preventDefault();
-      reorderAdjacent(current, e.key === "ArrowUp" ? -1 : 1);
-      return;
-    }
-
-    const entries = treeEntries();
-    const i = entries.indexOf(current);
-    const expanded = current.getAttribute("aria-expanded");
-    const path = current.dataset.path;
-
-    const move = (n: HTMLElement | undefined) => {
-      if (!n) return;
-      for (const v of entries) v.tabIndex = v === n ? 0 : -1;
-      n.focus();
-    };
-
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault();
-        move(entries[i + 1]);
-        return;
-      case "ArrowUp":
-        e.preventDefault();
-        move(entries[i - 1]);
-        return;
-      case "Home":
-        e.preventDefault();
-        move(entries[0]);
-        return;
-      case "End":
-        e.preventDefault();
-        move(entries[entries.length - 1]);
-        return;
-      case "ArrowRight":
-        e.preventDefault();
-        // Chiusa: si apre. Aperta: si scende dentro. È la stessa freccia con
-        // due significati, e sono l'uno la continuazione dell'altro.
-        if (expanded === "false" && path !== undefined) toggleFolder(path);
-        else if (expanded === "true") move(entries[i + 1]);
-        return;
-      case "ArrowLeft": {
-        e.preventDefault();
-        if (expanded === "true" && path !== undefined) {
-          toggleFolder(path);
-          return;
-        }
-        // Altrimenti si risale al genitore, che è il `treeitem` che contiene
-        // questo — non il precedente nell'elenco, che sarebbe un fratello.
-        move(current.parentElement?.closest<HTMLElement>('li[role="treeitem"]') ?? undefined);
-        return;
-      }
-      case "Enter":
-      case " ":
-        e.preventDefault();
-        current.querySelector<HTMLElement>(":scope > .tree-row")?.click();
-        return;
-      // I tasti nudi della keymap dell'albero: un accordo globale non può
-      // esserlo. L'azione è quella di `shell.explorer.rename/trash`.
-      case "F2": {
-        if (path && (renameEntry(path) || renameFolderRow(path))) e.preventDefault();
-        return;
-      }
-      case "Delete": {
-        if (path && entryRow(path)) {
-          e.preventDefault();
-          void trashWithConfirm(path);
-        } else if (path && folderRowOf(path)) {
-          e.preventDefault();
-          void trashFolderWithConfirm(path);
-        }
-        return;
-      }
-      default:
-    }
-  });
 }
 
 /// I figli di una cartella, ricorsivamente: prima le sottocartelle (col loro

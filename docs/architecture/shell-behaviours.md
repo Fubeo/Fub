@@ -110,7 +110,10 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`scope.reach = document`: `note.create`, `note.daily`, le note da un
   modello o da un tipo). Chi scrive oltre un documento, o non si annulla,
   passa prima da «Anteprima…» (`dry_run`) e poi «Applica»
-  (`needsPlan` in `apps/client/src/ui/palette.ts`).
+  (`needsPlan` in `apps/client/src/ui/palette.ts`). Un comando con un modulo
+  proprio salta il modulo generico: «Nuova cartella» (`folder.create`) apre il
+  campo del nome nell'albero, dove la cartella nascerà, e Invio la crea in un
+  passo (una cartella vuota nuova non cambia niente che c'era).
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
   regex, tolleranza, parola intera) e «Sostituisci nel vault»: prima il piano
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e
