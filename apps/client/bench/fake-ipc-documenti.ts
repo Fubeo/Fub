@@ -4,7 +4,7 @@
 import RICH_PROJECTION from "../src/__fixtures__/rich-projection.json";
 import RICH_BENCH from "../src/__fixtures__/rich-bench.json";
 import RICH_CLOSED from "../src/__fixtures__/rich-closed.json";
-import type { UiNode } from "../src/host/contract";
+import type { SettingEntry, UiNode } from "../src/host/contract";
 import { photoCase } from "./photo-fixture";
 import { craftSceneCase, pdfSceneCase, treeSceneCase } from "./craft-fixture";
 import { rawSceneCase } from "./raw-fixture";
@@ -87,6 +87,22 @@ export const TRASH_FULL = params.get("cestino") === "3";
 /// La Cronologia senza versioni (`?cronologia=vuota`) o col versioning spento
 /// (`?cronologia=spenta`), con i testi del provider `history` (UX-033).
 export const HISTORY_EMPTY = params.get("cronologia");
+/// Col versioning spento anche la sua riga nelle Impostazioni, spenta, con le
+/// parole di `fub-host` (`versioning_settings`): «Apri le Impostazioni» della
+/// Cronologia vuota ci salta sopra.
+export const VERSIONING_SWITCH: readonly SettingEntry[] = HISTORY_EMPTY === "spenta" ? [{
+  spec: {
+    key: "versioning.enabled",
+    label: "Versioning",
+    description: "Tiene uno storico delle modifiche di ogni nota, con ripristino. Spento, la storia già registrata resta leggibile e non ne nasce di nuova; per ripristinare una versione va riacceso.",
+    group: "Vault",
+    scope: "vault",
+    kind: { kind: "toggle", default: true },
+    program_writable: true,
+  },
+  value: false,
+  source: "vault",
+}] : [];
 /// La pagina del giorno (T39): `?giorno=1` dichiara la view `day_page` e la
 /// cartella delle giornaliere del componente dei template (`daily.folder`).
 export const DAY_PAGE = params.get("giorno") === "1";

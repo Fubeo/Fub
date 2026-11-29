@@ -156,6 +156,8 @@ const EMPTY_FIRST_INTERVAL_ONE: &str = "empty.first.interval.one";
 const EMPTY_TOO_LARGE: &str = "empty.too_large";
 const EMPTY_OFF: &str = "empty.off";
 const EMPTY_OFF_DETAIL: &str = "empty.off.detail";
+/// L'etichetta del bottone che, col versioning spento, apre le Impostazioni.
+const OPEN_SETTINGS: &str = "empty.off.open_settings";
 /// L'interruttore del versioning. Lo **dichiara l'host** (`fub-host`, gruppo
 /// «Vault») e lo fa rispettare attorno alla feature, che fotografa senza
 /// saperne niente; la Cronologia lo legge soltanto, per dire a chi la trova
@@ -287,6 +289,8 @@ pub use store::{
 };
 #[cfg(test)]
 use view::tree;
+#[cfg(test)]
+use view::A_OPEN_SETTINGS;
 use view::{read_snapshot, version_source_doc, A_CLOSE_PREVIEW, A_PREVIEW, TS};
 pub use view::{HistoryView, HISTORY_VIEW, VERSION_CLEAR, VERSION_KEEP, VERSION_RESTORE};
 

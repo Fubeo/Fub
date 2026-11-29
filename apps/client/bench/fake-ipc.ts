@@ -119,6 +119,7 @@ import {
   TREE_SCENE,
   TRASH_FULL,
   HISTORY_EMPTY,
+  VERSIONING_SWITCH,
   historyRow,
   trashEmptyNode,
   trashWithThree,
@@ -482,10 +483,18 @@ const TREES: Record<string, UiNode> = {
     detail: "La prima nasce quando salvi una modifica a questa nota, e poi una a ogni salvataggio.",
     action: null,
   } : HISTORY_EMPTY === "spenta" ? {
-    node: "empty_state",
-    title: "Il versioning è spento.",
-    detail: "Finché è spento non nasce nessuna versione. Si riaccende in Impostazioni › Vault, alla voce «Versioning».",
-    action: null,
+    node: "stack",
+    dir: "column",
+    gap: 2,
+    children: [
+      {
+        node: "empty_state",
+        title: "Il versioning è spento.",
+        detail: "Finché è spento non nasce nessuna versione. Si riaccende in Impostazioni › Vault, alla voce «Versioning».",
+        action: null,
+      },
+      { node: "button", key: "open_settings", label: "Apri le Impostazioni", intent: "neutral", action: { action: "open_settings", payload: null } },
+    ],
   } : {
     node: "stack",
     dir: "column",
@@ -675,7 +684,7 @@ const options: Options = {
     // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
     ...(EXPORT_MENU ? [command("export.run", "Export documents", "Run a registered export target", null)] : []),
   ],
-  settings: [...SETTINGS, ...DAY_FOLDER, ...TEMPLATE_FOLDER, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING],
+  settings: [...SETTINGS, ...DAY_FOLDER, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING],
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
@@ -1450,6 +1459,11 @@ export const api: typeof host.module.api = {
     // distrugge le sue tre voci, che le foto conoscono.
     if (view === "trash" && TRASH_FULL && (action === "empty" || action === "cancel" || action === "empty_confirm")) {
       return { kind: "replace" as const, root: trashWithThree(action === "empty") };
+    }
+    // «Apri le Impostazioni» della Cronologia spenta: lo stesso intento del
+    // provider `history`.
+    if (view === "history" && action === "open_settings") {
+      return { kind: "custom" as const, ns: "fub.settings.open", payload: { key: "versioning.enabled" } };
     }
     const tree = treeOf(view);
     if (!tree) return behind.viewAction(view, instance, params, action, payload, fields);

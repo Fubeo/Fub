@@ -952,6 +952,14 @@ pub const WEB_OPEN_NS: &str = "fub.web.open";
 /// cambia soltanto quale scheda si guarda, e una shell senza quella scheda lo
 /// dice e non fa altro.
 pub const INSPECTOR_TAB_NS: &str = "fub.inspector.tab";
+/// Il `ns` con cui una vista chiede alla shell di aprire le Impostazioni sulla
+/// sezione che contiene una riga: il payload è `{ "key": "<chiave>" }`, la
+/// chiave di una [`SettingSpec`](crate::settings::SettingSpec). La usa la
+/// Cronologia vuota col versioning spento, per portare a «Versioning». Non è
+/// privilegiato: apre una finestra che chi guarda può aprire da sé, e non
+/// cambia nessun valore; una shell senza Impostazioni, o senza quella riga,
+/// le apre e basta o non fa niente.
+pub const SETTINGS_OPEN_NS: &str = "fub.settings.open";
 
 /// Il `ns` di un **nodo** [`UiKind::Custom`] (non di un intento) che racchiude
 /// una domanda prima di un gesto distruttivo: «Riportare la nota a questa

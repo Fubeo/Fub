@@ -77,6 +77,9 @@ const LEGACY_CONFIRM_STATE: &str = "restore_confirm";
 const RESTORE_KEY: &str = "restore";
 /// Disfa l'ultimo ripristino fatto da questo pannello.
 const A_UNDO_RESTORE: &str = "undo_restore";
+/// Apre le Impostazioni sulla riga del versioning: il bottone della
+/// Cronologia vuota quando il versioning è spento (UX-033).
+pub(super) const A_OPEN_SETTINGS: &str = "open_settings";
 /// L'annullamento dell'ultimo ripristino, finché vale ([`RestoreUndo`]).
 const UNDO_STATE: &str = "restore_undo";
 
@@ -311,6 +314,12 @@ impl ViewProvider for HistoryView {
                     payload: serde_json::json!({ "text": text }),
                 })
             }
+            // L'interruttore lo possiede l'host, e le Impostazioni la shell: il
+            // pannello chiede soltanto di portarci, sulla riga giusta.
+            A_OPEN_SETTINGS => Ok(ViewUpdate::Custom {
+                ns: fub_abi::ui::SETTINGS_OPEN_NS.to_string(),
+                payload: serde_json::json!({ "key": VERSIONING_ENABLED_KEY }),
+            }),
             A_CLOSE_PREVIEW => {
                 host.set_view_state(PREVIEW_STATE, None)?;
                 host.set_view_state(COMPARE_STATE, None)?;
@@ -434,7 +443,8 @@ fn same_notes(action: &UiAction, host: &dyn ReadApi) -> Option<DocId> {
 }
 
 /// La Cronologia di una nota che non ha versioni, col perché (UX-033): spento
-/// il versioning, che è spento e dove si riaccende; un file oltre il tetto, che
+/// il versioning, che è spento, dove si riaccende e un bottone che ci porta;
+/// un file oltre il tetto, che
 /// non avrà versioni; altrimenti quando nasce la prima, con le regole che
 /// valgono adesso.
 fn no_versions(doc: &DocId, host: &dyn ReadApi) -> Result<UiNode, PluginError> {
@@ -443,9 +453,28 @@ fn no_versions(doc: &DocId, host: &dyn ReadApi) -> Result<UiNode, PluginError> {
         .ok()
         .and_then(|value| value.as_toggle())
         .unwrap_or(true);
-    let (title, detail) = if !on {
-        (Text::key(EMPTY_OFF), Text::key(EMPTY_OFF_DETAIL))
-    } else if over_the_cap(doc, None, host)? {
+    if !on {
+        // Spento, c'è una cosa da fare, e il bottone la fa: porta alla riga
+        // che lo riaccende. Il bottone sta sotto il vuoto e non nel suo
+        // `action`, che la shell disegna col titolo come etichetta.
+        return Ok(UiNode::column(
+            2,
+            vec![
+                UiNode::new(UiKind::EmptyState {
+                    title: Text::key(EMPTY_OFF),
+                    detail: Some(Text::key(EMPTY_OFF_DETAIL)),
+                    action: None,
+                }),
+                UiNode::button(
+                    Text::key(OPEN_SETTINGS),
+                    Intent::Neutral,
+                    ActionRef::new(A_OPEN_SETTINGS),
+                )
+                .with_key(A_OPEN_SETTINGS),
+            ],
+        ));
+    }
+    let (title, detail) = if over_the_cap(doc, None, host)? {
         (
             Text::key(EMPTY),
             Text::message(EMPTY_TOO_LARGE, vec![cap_in_mib()]),
