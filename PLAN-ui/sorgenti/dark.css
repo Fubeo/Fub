@@ -1,0 +1,24 @@
+    --page: #050b07;
+    --bg: #08110b; --bg-hover: #0f1a13; --bg-active: #17221b;
+    --sheet: #131c16; --sheet-2: #1b241e; --bg-elev: #1e2923; --chip: #17221b;
+    --overlay-hover: rgb(228 233 230 / 7%); --overlay-active: rgb(228 233 230 / 12%);
+    --text: #e4e9e6; --muted: #9ea7a1; --border: #29332d; --border-strong: #3f4b43;
+    --accent: #53c48e; --accent-soft: #75d9a6; --accent-contrast: #021109; --accent-wash: #033d26;
+    --sel: rgb(83 196 142 / 15%); --block: rgb(83 196 142 / 6%); --guide: rgb(83 196 142 / 20%); --slip: #0d1c13; /* --block sopra --bg, pieno */
+    --amber: #eeb154; --success: #8fbb5f; --danger: #f66d67; --danger-contrast: #180807; --warning: #eeb154;
+    --ins: #53c48e; --del: #ff7b74; --ins-wash: rgb(83 196 142 / 14%); --del-wash: rgb(255 123 116 / 12%); --chg-wash: rgb(238 177 84 / 14%);
+    --ink-bg: #e9efeb; --ink-fg: #142019; --ink-accent: #006e46;
+    --ink-muted: #545e58; --ink-warning: #7d4d00; --ink-danger: #b0111a;
+    --graph-node: #717e76; --g1: #7fc48e; --g2: #78b6f6; --g3: #ec9c63; --g4: #c29feb; --g5: #e793bb; --g6: #cda894; --g7: #c2cb72; --g8: #7fcdd1;
+    --logo-cartella: #89cca8; --logo-cartella-retro: #67ad88; --logo-cartella-ombra: #77b493; --logo-foglio-1: #006e46; --logo-foglio-2: #238b8b;
+    --sheet-ring: rgb(255 255 255 / 4%); --raise-ring: rgb(255 255 255 / 6%);
+    --shadow-raise: 0 0 0 1px rgb(255 255 255 / 6%), 0 1px 3px rgb(0 0 0 / 50%);
+    --shadow-tongue: 0 0 0 1px rgb(255 255 255 / 4%);
+    --shadow-pop: 0 0 0 1px rgb(255 255 255 / 7%), 0 18px 48px -8px rgb(0 0 0 / 70%);
+    --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 4%), 0 10px 30px -12px rgb(0 0 0 / 60%);
+    color-scheme: dark;
+    --night: 1; --fg-wood: #33261b; --fg-wood-g: rgb(0 0 0 / 22%);   /* le figure delle impostazioni */
+    --aq-bg: #2a2621; --aq-1: #59412f; --aq-1b: #8f6747; --aq-2: #334b37; --aq-2b: #5f8a63; --aq-3: #463b5c; --aq-3b: #7e6aa6; --aq-l: #8d7b68;
+    --au-bg: #141229; --au-1: #6c5cee; --au-2: #17b3ad; --au-3: #e0558d; --au-l: #8079c2;
+    --bp-bg: #0f2a4d; --ik-bg: #1c1a16; --ik-s: #e9e3d3; --ik-r: #e8695f;
+    --svr-shadow: drop-shadow(0 0 .6px rgb(255 255 255 / 30%)) drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 9px 12px rgb(0 0 0 / 30%)); --check-a: #2a332d; --check-b: #1b221e;
