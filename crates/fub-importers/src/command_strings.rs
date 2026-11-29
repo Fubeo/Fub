@@ -205,7 +205,7 @@ const PHRASES: &[Phrase] = &[
     ),
     (
         EXPORT_DESC,
-        "Esporta con un formato registrato: le copie arrivano nel centro attività. request_json è una ExportRequest serializzata.",
+        "Esporta con un formato registrato: le copie arrivano nel centro attività.",
         "Run a registered export target; job result contains portable artifact bytes. request_json is a serialized ExportRequest.",
     ),
     (

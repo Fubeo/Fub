@@ -41,6 +41,7 @@ import { MARKDOWN_SYNTAX } from "../src/rules/syntax.generated";
 import { pageName } from "../src/rules/mirrored";
 import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
 import type {
+  CommandSpec,
   DocumentMatch,
   GridBytesSession,
   GridBytesWindow,
@@ -138,6 +139,9 @@ import {
   command,
   BENCH_COMMANDS,
   NEW_FILE_COMMANDS,
+  IMPORT_COMMANDS,
+  EXPORT_COMMAND_SPEC,
+  keybindingSettings,
   ON_MOBILE,
   FORMAT_COMMANDS,
   SLASH_COMMANDS,
@@ -615,6 +619,27 @@ const TREES: Record<string, UiNode> = {
 // La porta.
 // ---------------------------------------------------------------------------
 
+/// I comandi che il kernel finto dichiara.
+const BENCH_DECLARED: CommandSpec[] = [
+  // Con `?formatbar=1&slash=1` ci sono tutti e due, come nell'host vero
+  // (il giro sul banco, `bench/giro/scrivere.mjs`, e «+ Inserisci» della
+  // barra): le voci della barra restano nel loro ordine, ma una che c'è
+  // anche nel «/» è quella del «/», che porta anche la superficie `slash`;
+  // le altre voci del «/» vengono dopo, senza ripetere gli id. Da soli,
+  // ognuno dà ciò che dava.
+  ...BENCH_COMMANDS,
+  ...NEW_FILE_COMMANDS,
+  ...IMPORT_COMMANDS,
+  ...(ON_MOBILE ? FORMAT_COMMANDS.map((format) => SLASH_COMMANDS.find((slash) => slash.id === format.id) ?? format) : []),
+  ...(ON_MOBILE ? SLASH_COMMANDS.filter((slash) => !FORMAT_COMMANDS.some((format) => format.id === slash.id)) : SLASH_COMMANDS),
+  // Il PDF annotato ha «Annota», il comando della feature `draw`.
+  ...(PDF_SCENE === "annotato" ? [command("pdf.annotate", "Annota il PDF", "Crea o apre le annotazioni del PDF", null, true)] : []),
+  // Con le Basi accese c'è `base.view.add`, e il «/» offre «Base».
+  ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
+  // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
+  ...(EXPORT_MENU ? [EXPORT_COMMAND_SPEC] : []),
+];
+
 const options: Options = {
   file: TREE !== null ? TREE.files : NEW_VAULT ? {} : {
     ...CORPUS,
@@ -642,25 +667,8 @@ const options: Options = {
   },
   root: ROOT,
   view: VIEWS,
-  commands: [
-    // Con `?formatbar=1&slash=1` ci sono tutti e due, come nell'host vero
-    // (il giro sul banco, `bench/giro/scrivere.mjs`, e «+ Inserisci» della
-    // barra): le voci della barra restano nel loro ordine, ma una che c'è
-    // anche nel «/» è quella del «/», che porta anche la superficie `slash`;
-    // le altre voci del «/» vengono dopo, senza ripetere gli id. Da soli,
-    // ognuno dà ciò che dava.
-    ...BENCH_COMMANDS,
-    ...NEW_FILE_COMMANDS,
-    ...(ON_MOBILE ? FORMAT_COMMANDS.map((format) => SLASH_COMMANDS.find((slash) => slash.id === format.id) ?? format) : []),
-    ...(ON_MOBILE ? SLASH_COMMANDS.filter((slash) => !FORMAT_COMMANDS.some((format) => format.id === slash.id)) : SLASH_COMMANDS),
-    // Il PDF annotato ha «Annota», il comando della feature `draw`.
-    ...(PDF_SCENE === "annotato" ? [command("pdf.annotate", "Annota il PDF", "Crea o apre le annotazioni del PDF", null, true)] : []),
-    // Con le Basi accese c'è `base.view.add`, e il «/» offre «Base».
-    ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
-    // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
-    ...(EXPORT_MENU ? [command("export.run", "Export documents", "Run a registered export target", null)] : []),
-  ],
-  settings: [...SETTINGS, ...DAY_FOLDER, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING],
+  commands: BENCH_DECLARED,
+  settings: [...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING],
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
