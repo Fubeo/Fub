@@ -23,6 +23,7 @@ import { withLineBreaks } from "../../line-breaks";
 import { smartLists } from "../../smart-lists";
 import { addProperty, moveProperty } from "./properties";
 import { frontmatterRange } from "./render";
+import { moveToColumn } from "./callout";
 import { toggleFormat } from "./format-toggle";
 import { renumberChanges, renumberLists } from "./renumber";
 
@@ -1047,6 +1048,10 @@ const markdownKeymapPrefix: KeyBinding[] = [
   { key: "Enter", run: closeFenceEnter },
   { key: "Enter", run: smartListEnter },
   { key: "Mod-Enter", run: prose(toggleCheckbox) },
+  // Nelle colonne Tab passa alla colonna dopo e Maiusc+Tab a quella prima;
+  // su una voce d'elenco, e oltre l'ultima colonna, il tasto va avanti.
+  { key: "Tab", run: prose(moveToColumn(1)) },
+  { key: "Shift-Tab", run: prose(moveToColumn(-1)) },
   { key: "Tab", run: prose(indentListItem) },
   { key: "Shift-Tab", run: prose(dedentListItem) },
   // Prima di `Alt-↑/↓` delle righe: sulla chiave di una proprietà si sposta

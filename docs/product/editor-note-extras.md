@@ -71,7 +71,10 @@ per colonna, da due a quattro, separati da una riga `>`:
 Scrittura e Lettura le mettono in griglia, alla pari, e un foglio
 largo meno di 700 px le mette una sotto l'altra. Col cursore dentro, Scrittura
 le mostra una sotto l'altra con l'etichetta «Colonna 1», «Colonna 2»…, e il
-testo si scrive lì. Le crea «Colonne» (`markdown.columns`) dalla barra o dal
+testo si scrive lì. Tab porta il cursore in fondo al testo della colonna dopo
+e Maiusc+Tab a quella prima; su una voce d'elenco Tab resta il rientro della
+voce, e nell'ultima colonna (o nella prima, con Maiusc+Tab) il tasto fa quello
+che fa fuori dalle colonne. Una colonna senza righe ne riceve una. Le crea «Colonne» (`markdown.columns`) dalla barra o dal
 «/», con un blocco per colonna delle righe selezionate; coi blocchi accesi anche
 «Colonne» nel menu del blocco, che mette il blocco accanto al fratello che lo
 segue (o la selezione di blocchi, una colonna per blocco), e il blocco
