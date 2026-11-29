@@ -441,7 +441,7 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
       return ref && callbacks.cellValues ? Decoration.replace({ widget: new CellValueWidget(ref, callbacks.cellValues) }) : hidden;
     }
     case "embed-icon":
-      return Decoration.replace({ widget: new EmbedIconWidget(d.data ?? "") });
+      return Decoration.replace({ widget: new EmbedIconWidget(d.data ?? "", d.data ? callbacks.linkTarget?.(d.data) : undefined) });
     case "link-pill":
       return Decoration.replace({ widget: new LinkPillWidget(d.data ?? "") });
     case "footnote-back":

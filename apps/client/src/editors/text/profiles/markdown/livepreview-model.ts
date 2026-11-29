@@ -56,6 +56,10 @@ export interface LivePreviewCallbacks {
   /// La pagina che un wikilink nomina non c'è ancora (UX-016): `true` soltanto
   /// quando l'indice l'ha detto. Quando cambia arriva [`pageIconsChanged`].
   missing?(page: string): boolean;
+  /// Il documento a cui porta la pagina che un link nomina, come l'indice l'ha
+  /// risolta (`null` manca, `undefined` non si sa): la pastiglia di un embed
+  /// ne dice la specie (`link-target.ts`). Quando cambia arriva [`pageIconsChanged`].
+  linkTarget?(page: string): string | null | undefined;
   /// Le schede dei collegamenti (K8, `state/link-cards.ts`): senza, un URL da
   /// solo resta un link. Quando cambiano arriva [`linkCardsChanged`]. Con
   /// `note`, anche un wikilink da solo in un paragrafo è una scheda (E11).

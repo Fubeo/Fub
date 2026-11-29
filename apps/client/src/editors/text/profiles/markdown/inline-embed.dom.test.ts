@@ -13,6 +13,9 @@ import { liveReveal } from "../../live-reveal";
 import { parsedView } from "./test-support";
 import { aloneEmbedEdit } from "./inline-embed";
 import { liveCardEmbed } from "./live-cards";
+import { TOOLTIP_DELAY_MS } from "../../../../ui/tooltip";
+import type { LivePreviewCallbacks } from "./livepreview-model";
+import "../../../../i18n/strings";
 
 vi.mock("mermaid", () => ({
   default: { initialize() {}, render: async () => ({ svg: "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>" }) },
@@ -20,14 +23,15 @@ vi.mock("mermaid", () => ({
 
 const views: EditorView[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const view of views.splice(0)) view.destroy();
   document.body.innerHTML = "";
 });
 
-function liveView(doc: string, anchor = 0): EditorView {
+function liveView(doc: string, anchor = 0, more: Partial<LivePreviewCallbacks> = {}): EditorView {
   const parent = document.createElement("div");
   document.body.append(parent);
-  const extensions = [markdown({ base: markdownGrammar }), Prec.highest(liveReveal.of("riga")), livePreview({ openWikilink() {}, searchTag() {} })];
+  const extensions = [markdown({ base: markdownGrammar }), Prec.highest(liveReveal.of("riga")), livePreview({ openWikilink() {}, searchTag() {}, ...more })];
   const view = new EditorView({ parent, state: EditorState.create({ doc, selection: EditorSelection.single(anchor), extensions }) });
   views.push(view);
   parsedView(view);
@@ -58,6 +62,24 @@ describe("un embed in mezzo al testo", () => {
     expect(chip!.querySelector(".cm-fub-embed-icon svg")).not.toBeNull();
     expect(chip!.textContent).toBe("Spese e voti.xlsx#Voti!A1:C12");
     expect(view.contentDOM.textContent).not.toContain("![[");
+  });
+
+  it("al passaggio sull'icona dice la specie con le parole del menu del link", () => {
+    vi.useFakeTimers();
+    const targets: Record<string, string | null> = { "Bando.pdf": "allegati/Bando.pdf", "Scena.pdf": null };
+    const view = liveView("frase\nvedi ![[Bando.pdf]] e ![[Scena.pdf]] e ![[Conti.xlsx]]\n\nfine", 0, { linkTarget: (page) => targets[page] });
+    const icons = [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-fub-embed-icon")];
+    expect(icons.map((icon) => icon.dataset.linkKind)).toEqual(["pdf", "pdf", "sheet"]);
+    expect(icons.map((icon) => icon.querySelector("svg")?.dataset.icon)).toEqual(["book", "book", "format-sheet"]);
+    const said = icons.map((icon) => {
+      expect(icon.hasAttribute("title")).toBe(false);
+      icon.dispatchEvent(new MouseEvent("mouseenter", { clientX: 1, clientY: 1 }));
+      vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+      const text = document.querySelector<HTMLElement>('[role="tooltip"]:not([hidden])')?.textContent;
+      icon.dispatchEvent(new MouseEvent("mouseleave"));
+      return text;
+    });
+    expect(said).toEqual(["PDF incorporato", "PDF che manca", "Foglio incorporato"]);
   });
 
   it("«Mostra come scheda» lo porta in un paragrafo suo, che diventa la scheda", () => {

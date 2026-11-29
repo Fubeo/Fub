@@ -83,6 +83,7 @@ import { createMarkdownProfile } from "./profile";
 import { Transclusions, type TransclusionDeps } from "./transclusion";
 import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
 import { aloneEmbedEdit } from "./inline-embed";
+import { linkMenu } from "./link-menu";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
 import { TABLE_SHEET_ACTION, type TableGridActions } from "./table-grid";
@@ -176,6 +177,10 @@ export interface PageIcons {
   isPerson?(page: string): boolean;
   /// La pagina scritta nella nota `from` non c'è ancora (UX-016).
   missing?(page: string, from: string | undefined): boolean;
+  /// Il documento a cui porta la pagina scritta nella nota `from`, come
+  /// l'indice l'ha risolta: `null` se manca, `undefined` finché non si sa. Il
+  /// menu del link e la pastiglia di un embed ne dicono la specie.
+  target?(page: string, from: string | undefined): string | null | undefined;
   /// Avvisa quando le icone, le persone o i link che mancano cambiano; torna lo smontaggio.
   watch(changed: () => void): () => void;
 }
@@ -576,7 +581,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         openWikilink: (page, heading, block) => void opts.onOpenWikilink(page, heading, block, doc),
         searchTag: opts.onSearchTag,
         openPath: (path) => void Promise.resolve(opts.onOpenPath(path, doc)).catch(() => {}),
-        pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, doc) === true,
+        pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, doc) === true, linkTarget: (page) => opts.pageIcons?.target?.(page, doc),
         mountRendered: (container, html, actions) => mountMarkdown(container, html, {
           ...actions,
           documentId: doc,
@@ -660,7 +665,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
           });
       },
       slashEnabled: () => Boolean(slashMenu && slashHost?.enabled()),
-      pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, docId()) === true,
+      pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, docId()) === true, linkTarget: (page) => opts.pageIcons?.target?.(page, docId()),
       linkCard: linkCards,
       ...(liveCards ? { liveCards } : {}),
       ...(cellValues ? { cellValues } : {}),
@@ -1876,66 +1881,27 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     }];
   };
 
-  /// Le voci di un link, a una nota o al web.
-  const linkMenu = (link: MarkdownLinkAt, element: Element | null): SurfaceMenu => {
+  /// Le voci di un link, a una nota, a un file o al web (`link-menu.ts`).
+  const linkMenuAt = (link: MarkdownLinkAt, element: Element | null): SurfaceMenu => {
     const writable = editable();
-    const remove: SurfaceMenuEntry[] = link.embed || !writable ? [] : [MENU_RULE, {
-      id: "markdown.link.remove",
-      label: t("editor_menu.link.remove"),
-      icon: "fmt-clear",
-      run: () => void engine.applyUserEdit(link.from, link.to, link.text),
-    }];
-    const edit = writable && !link.embed ? linkDialogItem(t("editor_menu.link.edit"), link.from, link.to) : [];
-    if (link.kind === "wikilink") {
-      const page = link.page || docId().replace(/\.md$/i, "");
-      const target = `${link.page}${link.heading ? `#${link.heading}` : ""}${link.block ? `#^${link.block}` : ""}`;
-      const shown = element?.closest<HTMLElement>("[data-wikilink-page]") ?? null;
-      const alone = () => engine.readState((state) => aloneEmbedEdit(state, link.from, link.to, link.page)); // UX-2805, riletto al clic
-      const card = writable && link.embed && alone() ? [{ id: "markdown.link.card", label: t("editor_menu.link.card"), run: () => { const edit = alone(); if (edit) engine.applyUserEdit(edit.from, edit.to, edit.insert); } }] : [];
-      return {
-        target: { kind: "wikilink", name: link.text },
-        context: [
-          { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void openWikilink(page, link.heading, link.block) },
-          ...(opts.onOpenWikilinkBeside
-            ? [{ id: "markdown.link.beside", label: t("editor_menu.link.beside"), icon: "panel-right", run: () => void opts.onOpenWikilinkBeside!(page, link.heading, link.block, docId()) }]
-            : []),
-          ...(opts.onPeekLink
-            ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "wiki", page, heading: link.heading, block: link.block }, docId()) }]
-            : []),
-          ...(shown && canPreviewLink() ? [{ id: "markdown.link.preview", label: t("editor_menu.link.preview"), run: () => void previewLink(shown) }] : []),
-          ...card,
-          MENU_RULE,
-          { id: "markdown.link.copy", label: t("editor_menu.link.copy"), icon: "copy", run: () => copyText(`[[${target}]]`, t("editor_menu.copied")) },
-          ...edit,
-          ...remove,
-        ],
-        note: { kind: "note", id: docId() },
-      };
-    }
-    const external = /^[a-z][a-z0-9+.-]*:/i.test(link.url);
-    let site = link.text || link.url;
-    try {
-      if (external) site = new URL(link.url).hostname || site;
-    } catch {
-      // Un indirizzo che non si legge resta com'è scritto.
-    }
-    return {
-      target: { kind: "link", name: site },
-      context: [
-        ...(external
-          ? [{ id: "markdown.link.web", label: t("editor_menu.link.browser"), chord: "Alt-Enter", run: () => openWebLink(link.url, false) }]
-          : [
-            { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void Promise.resolve(opts.onOpenPath(decodeHref(link.url), docId())).catch(() => {}) },
-            ...(opts.onPeekLink
-              ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "path", path: decodeHref(link.url) }, docId()) }]
-              : []),
-          ]),
-        { id: "markdown.link.copy", label: t(external ? "editor_menu.link.copy_url" : "editor_menu.link.copy"), icon: "copy", run: () => copyText(link.url, t("editor_menu.copied")) },
-        ...edit,
-        ...remove,
-      ],
-      note: { kind: "note", id: docId() },
-    };
+    const shown = element?.closest<HTMLElement>("[data-wikilink-page]") ?? null;
+    const alone = () => link.kind === "wikilink" ? engine.readState((state) => aloneEmbedEdit(state, link.from, link.to, link.page)) : null; // UX-2805, riletto al clic
+    const card = writable && link.embed && alone() ? [{ id: "markdown.link.card", label: t("editor_menu.link.card"), run: () => { const edit = alone(); if (edit) engine.applyUserEdit(edit.from, edit.to, edit.insert); } }] : [];
+    return linkMenu(link, {
+      docId: docId(),
+      writable,
+      target: (page) => opts.pageIcons?.target?.(page, docId()),
+      openWikilink: (page, heading, block) => void openWikilink(page, heading, block),
+      ...(opts.onOpenWikilinkBeside ? { openBeside: (page: string, heading: string | null, block: string | null) => void opts.onOpenWikilinkBeside!(page, heading, block, docId()) } : {}),
+      ...(opts.onPeekLink ? { peek: (peek: PeekLink) => void opts.onPeekLink!(peek, docId()) } : {}),
+      ...(shown && canPreviewLink() ? { preview: () => void previewLink(shown) } : {}),
+      openPath: (path) => void Promise.resolve(opts.onOpenPath(path, docId())).catch(() => {}),
+      openWeb: (url) => openWebLink(url, false),
+      copy: (text) => copyText(text, t("editor_menu.copied")),
+      removeLink: () => void engine.applyUserEdit(link.from, link.to, link.text),
+      card,
+      linkDialog: (label) => linkDialogItem(label, link.from, link.to),
+    });
   };
 
   /// Le voci dell'immagine resa in Live, sotto il puntatore.
@@ -2246,7 +2212,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const link = engine.readState((state) => linkAt(state, pos));
     const place = hasSelection ? null : pointMenu(placeHost, pos, link);
     if (place) return place;
-    if (link && !hasSelection) return linkMenu(link, element);
+    if (link && !hasSelection) return linkMenuAt(link, element);
     const tag = engine.readState((state) => tagAt(state, pos));
     if (tag && !hasSelection) {
       return {
