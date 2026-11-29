@@ -26,7 +26,7 @@ import {
 import { blocksOptions, type BlocksOptions } from "./handles";
 import { withLineBreaks } from "../../../line-breaks";
 import { noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
-import { pageData as pageDataOf, pageStops, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
+import { fitPageTitle, pageData as pageDataOf, pageStops, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
 import { firstHeading, retitled, sameTitle, type FirstHeading } from "../page/title";
 import { TITLE_KEY } from "../page/title-source";
 import { freshTitle } from "./fresh-title";
@@ -413,7 +413,7 @@ function draw(root: HTMLElement, view: EditorView, data: PageData): void {
   const before = drawn.get(root);
   const active = root.ownerDocument.activeElement;
   const focused = active instanceof HTMLElement && root.contains(active) ? active : null;
-  const title = root.querySelector<HTMLInputElement>("input.cm-fub-page-title");
+  const title = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title");
   const typed = title && before && title.value !== before.data.title
     ? { value: title.value, start: title.selectionStart, end: title.selectionEnd, direction: title.selectionDirection }
     : null;
@@ -429,13 +429,16 @@ function draw(root: HTMLElement, view: EditorView, data: PageData): void {
   drawn.set(root, { data, life, facts, popover: false, pending: false, closing: false });
   renderPageHeader(data, hostFor(view, root), life, root);
   placeFacts(root, view, facts);
-  const field = root.querySelector<HTMLInputElement>("input.cm-fub-page-title");
+  const field = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title");
   // Il titolo della nota appena nata resta da nominare (`focusTitleForNaming`).
   if (field && focused === title && title?.dataset.naming !== undefined) field.dataset.naming = "";
   if (field && typed && !field.readOnly) {
     field.value = typed.value;
     if (focused === title) field.setSelectionRange(typed.start, typed.end, typed.direction ?? undefined);
   }
+  // Il campo rifatto prende subito l'altezza delle sue righe: la testata non
+  // si accorcia di un fotogramma prima che l'osservatore la rimisuri.
+  if (field) fitPageTitle(field);
   if (focused === title && field) {
     field.focus({ preventScroll: true });
   } else if (key) {
@@ -713,7 +716,7 @@ const toHeader = Prec.high(keymap.of([{
     const last = stops[stops.length - 1];
     if (!last) return false;
     last.focus();
-    if (last instanceof HTMLInputElement) last.select();
+    if (last instanceof HTMLInputElement || last instanceof HTMLTextAreaElement) last.select();
     return true;
   },
 }]));

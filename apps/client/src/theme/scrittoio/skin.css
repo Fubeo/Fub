@@ -7527,19 +7527,26 @@ button.cm-fub-page-icon:hover {
   background: color-mix(in srgb, var(--doc-bg) 70%, transparent);
   color: var(--doc-fg);
 }
-/* Il titolo: in Scrittura è un campo, e un campo taglia ciò che esce dalla
-   sua scatola; l'altezza la dà la riga del titolo, non quella dei campi
-   della pelle, sennò la cima delle lettere resta fuori. */
+/* Il titolo: in Scrittura è un campo di più righe, e va a capo come il
+   titolo del prototipo (`.ptitle`, `text-wrap: balance`) invece di tagliare
+   il nome lungo. L'altezza la danno le sue righe (`fitPageTitle`), non i
+   campi della pelle: niente minimo di due righe, niente maniglia, niente
+   barra di scorrimento. */
 .cm-fub-page-title {
   display: block;
   box-sizing: border-box;
   width: 100%;
   height: auto;
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
+  text-wrap: balance;
   margin: 0 0 var(--space-5);
   padding: 0;
   border: 0;
   background: none;
   color: var(--doc-fg);
+  caret-color: var(--accent);
   font-family: var(--font-reading);
   /* 40 px su 46 in «Comoda», 34 su 40 in «Compatta», 46 su 52 in «Ariosa»:
      la misura segue l'altezza dei controlli della densità (32, 28, 36). */
@@ -7552,8 +7559,17 @@ button.cm-fub-page-icon:hover {
 .cm-fub-page-title::placeholder {
   color: var(--doc-gutter-fg);
 }
+/* Il fuoco si vede dal cursore, come nel prototipo: niente anello e niente
+   alone dei campi della pelle (`textarea:focus-visible`). */
 .cm-fub-page-title:focus-visible {
   outline: none;
+  box-shadow: none;
+}
+/* CodeMirror rimette il cursore nero a ogni campo col fuoco dentro il testo
+   (`.cm-content :focus { caret-color: initial !important }`, il suo
+   `drawSelection`): il titolo tiene quello d'accento del prototipo. */
+.cm-editor .cm-content .cm-fub-page-title:focus {
+  caret-color: var(--accent) !important;
 }
 /* Le proprietà (E5, T8): la figura del tipo e il nome a sinistra, il valore
    a destra; una riga per voce, alta quanto un controllo della densità. Le

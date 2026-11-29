@@ -82,7 +82,7 @@ const type = (input: HTMLInputElement, value: string) => {
 /// Il fuoco sul valore con ↓ dal titolo, come chi usa la tastiera, poi
 /// Invio (il clic che il browser fa su un pulsante).
 function byKeyboard(view: EditorView, name: string): HTMLElement {
-  const title = view.dom.querySelector<HTMLInputElement>("input.cm-fub-page-title")!;
+  const title = view.dom.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
   title.focus();
   let at: HTMLElement = title;
   for (let i = 0; i < 20 && at !== valueOf(view, name); i++) {
