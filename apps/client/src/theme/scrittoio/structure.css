@@ -315,6 +315,28 @@
   border: 0;
 }
 
+/* La spunta di una voce (`ui/node-tick.ts`): il nome resta alla casella per
+   chi legge lo schermo, alla vista lo dice il suggerimento. Il bersaglio non
+   scende sotto 24 × 24 (WCAG 2.5.8). */
+.ui-checkbox[data-tick] {
+  position: relative;
+  flex: none;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+.ui-checkbox[data-tick] > .ui-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── structure/window.css ───────────────────────────────────────────────── */
 
 /* La finestra e la barra del titolo. */
@@ -678,6 +700,13 @@ body {
   order: -1;
 }
 
+/* Il `tablist` sta dentro il pozzetto accanto al bottone «altre», che non è
+   una scheda: non disegna una sua scatola, le schede sono figlie del pozzetto
+   per la disposizione. */
+.inspector-tablist {
+  display: contents;
+}
+
 #views-right {
   flex: 1;
   display: flex;
@@ -947,7 +976,7 @@ body {
   scrollbar-width: none;
   /* Portata a vista, una linguetta non finisce sotto l'elenco né nella
      sfumatura: da una parte e dall'altra resta lo spazio del suo raccordo. */
-  scroll-padding: 0 calc(54px + var(--space-2, 4px) + 2 * var(--tab-fillet) + var(--space-6, 16px)) 0 calc(var(--space-8, 24px) + var(--tab-fillet));
+  scroll-padding: 0 calc(54px + var(--space-2, 4px) + 2 * var(--tab-fillet) + var(--space-8, 24px)) 0 calc(var(--space-10, 48px) + var(--tab-fillet));
   position: relative;
   z-index: 1;
 }
@@ -956,8 +985,8 @@ body {
    che le sta sopra. */
 .pane-tabs[data-scrolled="start"],
 .pane-tabs[data-scrolled="both"] {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-8, 24px));
-  mask-image: linear-gradient(to right, transparent, #000 var(--space-8, 24px));
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-10, 48px));
+  mask-image: linear-gradient(to right, transparent, #000 var(--space-10, 48px));
 }
 
 .pane-tabs > [role="tablist"] {

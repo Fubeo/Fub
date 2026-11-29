@@ -46,10 +46,14 @@ const SVG: Record<string, string> = {
   search: '<path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"/><path d="M21 21l-5-5"/>',
   graph: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.8 10 16M15.8 8.8 13.5 16M8 18.5l8-9"/>',
   tag: '<path d="M3 11.5 11.5 3h7.5v7.5L10.5 19z"/><circle cx="15" cy="8" r="1.2"/>',
-  outline: '<path d="M4 6h16M4 12h12M4 18h16"/>',
+  // Le righe a gradini del prototipo approvato (`i-outline`, ×1,5): i livelli
+  // dei titoli, che le note a piè di pagina non hanno (UX-012).
+  outline: '<path d="M4.5 6h15M8.25 12h11.25M12 18h7.5"/>',
   backlinks: '<path d="M9 15l-3 3a4 4 0 0 1 0-5.7l2-2a4 4 0 0 1 5.7 0"/><path d="M15 9l3-3a4 4 0 0 1 0 5.7l-2 2a4 4 0 0 1-5.7 0"/>',
   properties: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-  query: '<path d="M5 5h14v10H9l-4 4z"/><path d="M8 9h8M8 12h6"/>',
+  // L'imbuto del prototipo approvato (`i-filter`, ×1,5): una query filtra. Il
+  // fumetto di prima era la figura dei Commenti (UX-012).
+  query: '<path d="M3.75 5.25h16.5l-6.45 7.5v6.3l-3.6 1.95v-8.25z"/>',
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   template: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',
   tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
@@ -74,7 +78,10 @@ const SVG: Record<string, string> = {
   warning: '<path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17h.01"/>',
   backup: '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M7 12l2.5-2.5L12 12M9.5 9.5v6"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 5"/><path d="M3 3v2.5h2.5"/><path d="M12 8v4l3 2"/>',
-  footnote: '<path d="M4 7h9M4 12h9M4 17h6"/><path d="M17 5l2-1v6"/>',
+  // La pagina con la nota in fondo: il testo col richiamo «1» in alto, il
+  // filetto corto e la riga della nota sotto, lontana dalle righe a gradini
+  // della Struttura (UX-012).
+  footnote: '<path d="M4 5.5h10M4 9.5h7"/><path d="M16.5 5l2.5-1.5v6.5"/><path d="M4 15h5"/><path d="M4 19h16"/>',
   collection: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M6 6h12M8 3h8"/>',
   stats: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
   // --- il formato di un documento (`ui/format-kind.ts`) ------------------

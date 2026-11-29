@@ -378,7 +378,9 @@ describe("le azioni del titolo", () => {
     const button = document.getElementById("new-note")!;
     expect(button.classList.contains("icon-button")).toBe(true);
     expect(button.querySelector("svg")).not.toBeNull();
-    expect(button.getAttribute("aria-label")).toBe("Crea un file nuovo");
+    // Il menu si chiama «Nuovo», e dentro la nota è «Nota»: il «+» non dice
+    // «file», che nessun'altra porta dice (UX-007).
+    expect(button.getAttribute("aria-label")).toBe("Nuovo…");
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
     expect(button.textContent?.trim()).toBe("");
   });

@@ -70,7 +70,7 @@ import {
 } from "./craft-fixture";
 import { rawSceneCraft, rawScenePreview, rawSceneResources } from "./raw-fixture";
 import { BASE_DOC, baseFixture } from "./base-fixture";
-import { CALENDAR_SCENE, calendarTree } from "./calendar-fixture";
+import { calendarTree } from "./calendar-fixture";
 import { CRAFT_BUNDLE_NS, CRAFT_PREVIEW_COMMAND, type CraftPreview } from "../src/host/craft";
 import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
@@ -520,14 +520,30 @@ const TREES: Record<string, UiNode> = {
       { node: "text", content: "2 min di lettura" },
     ],
   },
+  // La forma di `fub_features::tags` (`list_body`): ogni riga è la voce e la
+  // sua spunta per la scelta multipla, col nome «Seleziona #tag».
   tags: {
     node: "list",
     items: TAG.map((t) => ({
-      node: "list_item" as const,
-      title: `#${t.name}`,
-      subtitle: `${t.count} note`,
-      action: { action: "filter", payload: t.name },
-      selected: t.name === "tema",
+      node: "stack" as const,
+      dir: "row" as const,
+      gap: 1,
+      children: [
+        {
+          node: "list_item" as const,
+          title: `#${t.name}`,
+          subtitle: `${t.count} note`,
+          action: { action: "filter", payload: t.name },
+          selected: t.name === "tema",
+        },
+        {
+          node: "checkbox" as const,
+          field: `select:${t.name}`,
+          label: `Seleziona #${t.name}`,
+          value: t.name === "tema",
+          action: { action: "select", payload: { tag: t.name } },
+        },
+      ],
     })),
   },
   trash: TRASH_FULL ? trashWithThree() : {
@@ -1044,7 +1060,8 @@ function treeOf(view: string): UiNode | undefined {
     if (tree.node !== "stack") return inShellLanguage(tree);
     return { ...tree, children: tree.children.map((child) => (child.node === "tree" ? child : inShellLanguage(child))) };
   }
-  if (view === "calendar" && CALENDAR_SCENE) return calendarTree();
+  // La view del calendario esiste solo nelle scene che la chiedono (`calendario=1`, `ispettore=pieno`).
+  if (view === "calendar") return calendarTree();
   const tree = TREES[view];
   return tree && inShellLanguage(tree);
 }

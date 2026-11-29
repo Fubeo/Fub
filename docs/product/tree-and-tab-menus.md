@@ -1,7 +1,7 @@
 # Menu dell'albero, delle schede e del riquadro
 
-I menu fuori dal testo: l'esploratore, la barra delle schede e il «⋯» del
-riquadro. Hanno l'anatomia dei menu degli editor
+I menu fuori dal testo: l'esploratore, la barra delle schede, il «⋯» del
+riquadro e le schede dell'ispettore. Hanno l'anatomia dei menu degli editor
 ([Tasto destro, mini-barra e «/»](editor-menus.md#lanatomia-del-menu)).
 
 ## Le voci
@@ -30,7 +30,13 @@ Cartella. Il «+» è un interruttore: il secondo clic chiude il menu (come
 «Ordina» accanto). Lo stesso elenco è «Nuovo ▸» nel menu di una cartella, nel
 menu del titolo dell'albero e nel menu File dell'app; la ricerca del menu
 dell'app trova le sue voci come «Nuovo › Cartella», ma non «Nuovo › Nota», che
-è «Nuova nota».
+è «Nuova nota». Il «+» si chiama come il suo menu, «Nuovo…» (nome e
+suggerimento): una sola parola per creare, la stessa del menu.
+
+Nella palette dei comandi «Nuova nota» è una voce sola, quella della shell, con
+Ctrl+N e la cartella scelta nell'albero: il comando del kernel con lo stesso
+nome resta per la tastiera e le impostazioni, ma la voce della shell lo copre
+(`covers` in `ui/commands.ts`, letto da `paletteCommands()`).
 
 Dal menu di una cartella ogni file, la nota da un modello compresa, nasce in
 quella cartella: «Nota da un modello…» apre allora il modulo di
@@ -70,6 +76,26 @@ file e la scheda dei collegamenti dell'ispettore. Il tasto destro su una nota
 della scelta multipla apre il menu della scelta; fuori dalla scelta vale il
 menu della nota.
 
+## La barra dell'ispettore e «Altre schede»
+
+In cima all'ispettore le schede della nota vengono prima (le view che seguono
+il documento, `follows` `document`, e le schede del documento a fuoco, come i
+commenti), poi una riga sottile e le schede del vault (compiti, query,
+calendario, tag…). Senza una nota aperta le schede della nota non si vedono,
+se ce n'è almeno una del vault: la scheda accesa che esce dal contesto lascia
+il posto alla prima che resta, senza che il cambio si ricordi, e la scelta
+della persona torna con la nota. Se tutte le schede seguono la nota, restano e
+dicono che non c'è.
+
+Una scheda non scende sotto 24 px: quelle che non ci stanno vanno nel menu
+«Altre schede» (il «⋯» in fondo alla barra), coi gruppi nominati «Di questa
+nota» e «Del vault» quando ci sono entrambi, e la scheda accesa resta sempre in
+vista. Le frecce passano per tutte le schede che il contesto ammette, anche
+quelle del menu. Il `tablist` porta solo le schede (`display: contents` dentro
+il pozzetto): la riga è decorativa e «Altre schede» è un bottone fratello. La
+barra sta in `apps/client/src/ui/inspector-tabs.ts`; quale scheda è accesa lo
+decide `ui/views.ts`.
+
 ## Apri con un'altra app
 
 Senza app Craft installate «Apri con un'altra app» passa il file all'app
@@ -96,4 +122,6 @@ presta all'app ([Il prestito](craft-files.md#il-prestito)).
   `document.ts`: i menu dell'albero, della scelta, delle schede e del
   riquadro;
 - `apps/client/src/ui/commands.ts` (`newEntries`): l'elenco del menu «Nuovo»;
+- `apps/client/src/ui/inspector-tabs.ts`: i gruppi, il contesto e «Altre
+  schede» dell'ispettore;
 - `apps/client/src/ui/menu.ts`: il menu, il fuoco, la tastiera e il moto.

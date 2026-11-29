@@ -637,7 +637,8 @@
   background: var(--bg-hover);
 }
 
-.inspector-tab {
+.inspector-tab,
+.inspector-more {
   display: inline-flex;
   flex: 1 1 0;
   align-items: center;
@@ -652,7 +653,29 @@
   cursor: pointer;
 }
 
-.inspector-tab:hover {
+/* Una scheda non scende sotto il bersaglio minimo (WCAG 2.5.8): quelle che
+   non ci stanno vanno nel menu «altre» (`ui/inspector-tabs.ts`), che è largo
+   quanto una scheda stretta. */
+.inspector-tab {
+  min-width: 24px;
+}
+.inspector-more {
+  flex: none;
+  width: 24px;
+}
+
+/* La riga fra le schede della nota e quelle del vault: un filo nel pozzetto. */
+.inspector-tabs-sep {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-1) 1px;
+  background: var(--border);
+}
+
+.inspector-tab:hover,
+.inspector-more:hover,
+.inspector-more[aria-expanded="true"] {
   background: var(--overlay-hover);
   color: var(--text);
 }

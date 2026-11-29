@@ -98,6 +98,12 @@ export interface ShellCommand {
   layer: CommandLayer;
   available?: () => boolean;
   run: () => void | Promise<void>;
+  /// Il comando del kernel che questo **presenta** nella palette: lo stesso
+  /// gesto detto dalla shell, con la sua scorciatoia e il suo contesto (la
+  /// cartella scelta, lo spazio attivo). Finché questo si può dare, la palette
+  /// e il lanciatore mostrano una voce sola, questa; il comando del kernel
+  /// resta per la tastiera, le impostazioni delle scorciatoie e i pannelli.
+  covers?: string;
 }
 
 /// Un comando **come lo vedono la palette e la tastiera**, da qualunque parte
@@ -677,6 +683,18 @@ function commandEntries(withUnavailable: boolean): CommandEntry[] {
   return [...fromKernel, ...fromShell].sort(
     (left, right) => LAYER_ORDER[left.layer] - LAYER_ORDER[right.layer],
   );
+}
+
+/// I comandi come li elenca la palette: quelli di `allCommands`, meno i
+/// comandi del kernel che un comando di shell disponibile presenta (`covers`).
+/// Due «Nuova nota» nello stesso elenco sono due nomi per un gesto solo.
+export function paletteCommands(): CommandEntry[] {
+  const covered = new Set(
+    [...shell.values()]
+      .filter((command) => command.covers !== undefined && (command.available?.() ?? true))
+      .map((command) => command.covers!),
+  );
+  return allCommands().filter((entry) => entry.spec === null || !covered.has(entry.id));
 }
 
 function emptyToNull(binding: string | null | undefined): string | null {

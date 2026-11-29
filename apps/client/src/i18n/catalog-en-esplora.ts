@@ -92,7 +92,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.notes": "Notes",
 "explorer.notes.hint": "Notes of the vault",
 "explorer.new.hint": "Create a new note",
-"explorer.new_file.hint": "Create a new file",
+"explorer.new_menu.hint": "New…",
 "explorer.pinned": "Pinned",
 "explorer.types": "Types",
 "newnote.types.title": "New note of type",

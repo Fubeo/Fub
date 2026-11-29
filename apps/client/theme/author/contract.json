@@ -361,6 +361,8 @@
     "rail-notch",
     "inspector-tabs",
     "inspector-tab",
+    "inspector-tabs-sep",
+    "inspector-more",
     "inspector-title",
     "inspector-follows",
     "status-band",
@@ -2958,6 +2960,8 @@
     "rail-notch": "cornice",
     "inspector-tabs": "cornice",
     "inspector-tab": "cornice",
+    "inspector-tabs-sep": "cornice",
+    "inspector-more": "cornice",
     "inspector-title": "cornice",
     "inspector-follows": "cornice",
     "status-band": "cornice",
@@ -6165,6 +6169,8 @@
       "hooks": [
         "inspector-tabs",
         "inspector-tab",
+        "inspector-tabs-sep",
+        "inspector-more",
         "inspector-title",
         "inspector-follows"
       ],
@@ -13802,7 +13808,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2595,
+    "hooks": 2597,
     "state_names": 7,
     "assigned_states": 1247,
     "components": 372,

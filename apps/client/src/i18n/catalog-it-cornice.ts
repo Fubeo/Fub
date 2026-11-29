@@ -336,6 +336,9 @@ export const IT_CORNICE = {
 "inspector.follows": "Segue: {doc}",
 "inspector.follows_doc": "Segue la nota",
 "inspector.follows_none": "Nessuna nota in primo piano",
+"inspector.more": "Altre schede",
+"inspector.group_note": "Di questa nota",
+"inspector.group_vault": "Del vault",
 
 "command-search.placeholder": "Cerca nel vault…",
 "command-search.hint": "Cerca nel vault. Palette: Mod-Shift-P",

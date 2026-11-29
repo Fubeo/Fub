@@ -362,7 +362,7 @@
 .pane-tabs[data-scrolled="end"] > .tab-new,
 .pane-tabs[data-scrolled="both"] > .tab-new {
   background: var(--bg);
-  box-shadow: calc(-1 * var(--space-4)) 0 var(--space-4) var(--bg), var(--space-2) 0 0 var(--bg);
+  box-shadow: calc(-1 * var(--space-8)) 0 var(--space-8) var(--bg), var(--space-2) 0 0 var(--bg);
 }
 .pane-tabs[data-scrolled="end"] > .tab-new:hover,
 .pane-tabs[data-scrolled="both"] > .tab-new:hover {
