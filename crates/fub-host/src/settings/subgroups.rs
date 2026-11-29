@@ -279,6 +279,13 @@ mod tests {
         group_said(&spec)
     }
 
+    /// Le righe che il sistema in prova dichiara: la resa (`appearance.rendering`)
+    /// c'è solo dove c'è WebKitGTK, e altrove la tabella la nomina senza che
+    /// esista.
+    fn on_this_system(key: &str) -> bool {
+        cfg!(target_os = "linux") || key != APPEARANCE_RENDERING
+    }
+
     /// Ogni riga di Aspetto, Editor e File sta sotto un titolo, e ogni chiave
     /// della tabella è una riga vera del suo gruppo: una riga nuova che nessuno
     /// mette sotto un titolo fa rosso qui, non finisce in testa al gruppo.
@@ -295,7 +302,7 @@ mod tests {
                 );
             }
             for (_, keys) in *subgroups {
-                for key in *keys {
+                for key in keys.iter().filter(|key| on_this_system(key)) {
                     assert!(
                         settings
                             .iter()

@@ -54,9 +54,12 @@ fn opening_a_vault_does_not_wait_for_the_recent_list_on_disk() {
     );
 
     assert!(host.close().is_empty(), "il vault si chiude");
-    let written = std::fs::read_to_string(config.join("vaults.json")).expect("vaults.json");
+    // Il disco si rilegge col registro e non cercando il testo nel file: in
+    // JSON le barre di un percorso di Windows si scrivono doppie.
+    let (on_disk, warning) = crate::vaults::VaultRegistry::open(&config.join("vaults.json"));
+    assert_eq!(warning, None, "vaults.json si rilegge");
     assert!(
-        written.contains(root.as_str()),
+        on_disk.handle().knows(&root),
         "chiudere ha scritto i recenti"
     );
 }
