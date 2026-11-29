@@ -7,18 +7,24 @@
 //! `BadArgs` (no guessing — the loss would be silent). Oversized rows
 //! fail explicitly instead of silently dropping the overflow cells.
 //!
-//! Each row becomes one note: scalar cells become frontmatter keys, long or
-//! multiline cells move to the body with a `row_N` reference. The manifest
+//! Each row becomes one note: every column is a frontmatter key under its
+//! own name (quoted only when YAML needs it), long or multiline cells move to
+//! the body. A column whose every non-empty cell is a plain number
+//! (`common::plain_number`) is written as numbers; any other value, `007`
+//! included, keeps the whole column text. The manifest
 //! sets `convertible_to_base: true` when every header is identifier-like and
 //! every row parsed cleanly — a hint for DataViewsOwner, never a `*.base`
 //! write (this crate never writes `*.base`/`*.canvas` paths).
 //!
 //! Export (`csv.rows`, target `importers.csv`) renders one row per document
-//! from scalar frontmatter keys + `title`/`source`: lossy by construction,
-//! so the report logs every dropped key and every non-scalar value.
+//! from the scalar frontmatter of the document model (the format provider's
+//! YAML parse, never a second reading of `---`) plus the body after it:
+//! lossy by construction, so the report logs every dropped key and every
+//! non-scalar value, and `source_json` keeps the whole source.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use fub_abi::model::DocId;
 use fub_abi::rules::path::resolution_key;
 use fub_abi::text::Arg;
 use fub_abi::traits::{HostApi, ReadApi};
@@ -29,8 +35,8 @@ use fub_abi::transfer::{
 use fub_abi::PluginError;
 
 use crate::common::{
-    bad_args, content_hash_hex, is_cancelled, is_ident, resolve_destination, title_file_stem,
-    write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
+    bad_args, content_hash_hex, is_cancelled, is_ident, plain_number, resolve_destination,
+    title_file_stem, write_doc, yaml_key, MAX_CSV_ROWS, MAX_DOCS_PER_IMPORT,
 };
 use crate::notes;
 
@@ -285,8 +291,33 @@ pub(crate) struct CsvRowNote {
     pub convertible: bool,
 }
 
+/// For each column, whether it holds numbers: every non-empty cell is a plain
+/// number (`plain_number`) and at least one cell is non-empty. One cell that
+/// is not (`n/d`, `007`, `1,500`) keeps the whole column text, so no value
+/// changes type behind the person's back and a column of codes stays text.
+pub(crate) fn numeric_columns(table: &CsvTable) -> Vec<bool> {
+    (0..table.headers.len())
+        .map(|column| {
+            let mut any = false;
+            for row in &table.rows {
+                let cell = row.get(column).map(String::as_str).unwrap_or("");
+                let value = cell.trim();
+                if value.is_empty() {
+                    continue;
+                }
+                if !infer_scalar(cell).1 || plain_number(value).is_none() {
+                    return false;
+                }
+                any = true;
+            }
+            any
+        })
+        .collect()
+}
+
 pub(crate) fn row_note(
     headers: &[String],
+    numeric: &[bool],
     row: &[String],
     source_file: &str,
     index: usize,
@@ -332,7 +363,14 @@ pub(crate) fn row_note(
             convertible = false;
         }
         let cell = row.get(hi).map(String::as_str).unwrap_or("");
-        let (scalar, is_scalar) = infer_scalar(cell);
+        let (mut scalar, is_scalar) = infer_scalar(cell);
+        // A numeric column writes its numbers bare (`Anno: 2021`), so the
+        // Base compares them as numbers; empty cells keep their text form.
+        if numeric.get(hi).copied().unwrap_or(false) {
+            if let Some(number) = plain_number(cell.trim()) {
+                scalar = number.to_string();
+            }
+        }
         // Any column name is a property name (`Stato di lettura`, `Città`):
         // the key is quoted when YAML needs it. Only long or multiline cells
         // go to the body.
@@ -439,6 +477,7 @@ impl ImportProvider for CsvImport {
         // before the conflict policy meets the vault, in preview and apply
         // alike.
         let mut taken: BTreeSet<String> = BTreeSet::new();
+        let numeric = numeric_columns(&table);
         for (idx, row) in table.rows.iter().enumerate() {
             if report.documents.len() >= MAX_DOCS_PER_IMPORT {
                 report.log.push(
@@ -452,7 +491,7 @@ impl ImportProvider for CsvImport {
             }
             let line = table.lines.get(idx).copied().unwrap_or(idx + 2);
             let entry = format!("{}:{}", source.name, line);
-            let note = row_note(&table.headers, row, &source.name, idx);
+            let note = row_note(&table.headers, &numeric, row, &source.name, idx);
             let file_stem =
                 title_file_stem(&note.title).unwrap_or_else(|| format!("row_{}", idx + 1));
             let mut name = format!("{stem_base}-{file_stem}.md");
@@ -560,9 +599,17 @@ impl ExportProvider for CsvExport {
                 )));
             }
             readable += 1;
-            let (fm, _) = split_frontmatter(&source);
+            let (fm, _) = match note_parts(host, doc, &source) {
+                Ok(parts) => parts,
+                Err(e) => {
+                    // La riga esce lo stesso, col sorgente intero nel corpo:
+                    // l'avviso dice perché le sue proprietà non hanno colonne.
+                    report.log.push(notes::failed(&e).about(doc.to_string()));
+                    (serde_json::Map::new(), source.as_str())
+                }
+            };
             for (k, v) in fm {
-                if is_scalar_value(&v) {
+                if scalar_cell(&v).is_some() {
                     keys.insert(k);
                 } else {
                     *dropped.entry(k).or_insert(0) += 1;
@@ -613,9 +660,13 @@ impl ExportProvider for CsvExport {
                     "`{doc}` exceeds the 32 MiB CSV row limit"
                 )));
             }
-            let (fm, body) = split_frontmatter(&source);
-            let map: BTreeMap<String, String> =
-                fm.into_iter().filter(|(_, v)| is_scalar_value(v)).collect();
+            // Un errore qui è già nel resoconto, dal primo giro.
+            let (fm, body) = note_parts(host, doc, &source)
+                .unwrap_or_else(|_| (serde_json::Map::new(), source.as_str()));
+            let map: BTreeMap<String, String> = fm
+                .into_iter()
+                .filter_map(|(k, v)| scalar_cell(&v).map(|cell| (k, cell)))
+                .collect();
             let mut rec = vec![doc.to_string(), body.to_string()];
             for k in &keys {
                 rec.push(map.get(k).cloned().unwrap_or_default());
@@ -671,45 +722,52 @@ fn csv_line(cells: &[impl AsRef<str>]) -> String {
     line
 }
 
-/// Frontmatter is optional. Preserve the body byte-for-byte; a malformed or
-/// unterminated header is body, never data we quietly discard.
-fn split_frontmatter(source: &str) -> (Vec<(String, String)>, &str) {
-    let Some(after_open) = source
-        .strip_prefix("---\n")
-        .or_else(|| source.strip_prefix("---\r\n"))
-    else {
-        return (Vec::new(), source);
-    };
-    let mut offset = 0;
-    let mut closing = None;
-    for line in after_open.split_inclusive('\n') {
-        let trimmed = line.trim_end_matches(['\n', '\r']);
-        if trimmed == "---" || trimmed == "..." {
-            closing = Some(offset + line.len());
-            break;
-        }
-        offset += line.len();
+/// Le proprietà e il corpo di una nota **come li legge il suo formato**: il
+/// frontmatter è quello del modello
+/// ([`read_model`](fub_abi::traits::VaultRead::read_model), il parse YAML del
+/// provider), il corpo comincia dove il modello dice
+/// ([`DocumentModel::body_start`](fub_abi::model::DocumentModel::body_start)),
+/// la stessa regola con cui l'export Markdown toglie la testa. Nessuna
+/// seconda lettura dei delimitatori `---` qui: una chiave con spazi o accenti
+/// («Stato di lettura»), una chiave o un valore tra virgolette arrivano come
+/// li vede il resto di Fub. Una testa che il formato non sa leggere non è un
+/// frontmatter: resta nel corpo, mai buttata.
+fn note_parts<'a>(
+    host: &dyn ReadApi,
+    doc: &DocId,
+    source: &'a str,
+) -> Result<(serde_json::Map<String, serde_json::Value>, &'a str), PluginError> {
+    let model = host.read_model(doc)?;
+    if !model.frontmatter_present {
+        return Ok((serde_json::Map::new(), source));
     }
-    let Some(body_offset) = closing else {
-        return (Vec::new(), source);
-    };
-    let mut pairs = Vec::new();
-    for line in after_open[..offset].lines() {
-        if line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        if let Some((k, v)) = line.split_once(':') {
-            let key = k.trim();
-            if is_ident(key) {
-                pairs.push((key.to_string(), v.trim().to_string()));
-            }
-        }
+    match model.body_start(source) {
+        Ok(Some(start)) => Ok((model.frontmatter.0, &source[start..])),
+        Ok(None) => Ok((model.frontmatter.0, source)),
+        // Il modello non viene da questo testo: il file è cambiato fra le due
+        // letture, e tagliare a quello span taglierebbe a caso.
+        Err(_) => Err(PluginError::Internal(
+            format!("`{doc}` changed while it was being exported").into(),
+        )),
     }
-    (pairs, &after_open[body_offset..])
 }
 
-fn is_scalar_value(v: &str) -> bool {
-    !v.is_empty() && v.len() <= 500 && !v.contains('\n')
+/// Il testo della cella di un valore del frontmatter, o `None` se il valore
+/// non sta in una cella (lista, mappa, testo su più righe o oltre 500 byte):
+/// resta nella colonna `source_json` e il resoconto lo nomina. Una chiave
+/// senza valore è una cella vuota, non una colonna persa.
+fn scalar_cell(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::Null => Some(String::new()),
+        serde_json::Value::Bool(b) => Some(b.to_string()),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        serde_json::Value::String(s) if s.len() <= 500 && !s.contains(['\n', '\r']) => {
+            Some(s.clone())
+        }
+        serde_json::Value::String(_)
+        | serde_json::Value::Array(_)
+        | serde_json::Value::Object(_) => None,
+    }
 }
 
 #[cfg(test)]
@@ -738,6 +796,110 @@ mod tests {
         assert!(front.contains("\"Note: varie\": a\n"), "{note}");
         assert!(front.contains("\"2021\": b\n"), "{note}");
         assert!(!note.contains("## "), "{note}");
+    }
+
+    /// Le righe di un CSV esportato, cella per cella (virgolette CSV tolte).
+    fn csv_rows(text: &str) -> Vec<Vec<String>> {
+        let table = parse_table(text, Some(b',')).unwrap();
+        let mut rows = vec![table.headers];
+        rows.extend(table.rows);
+        rows
+    }
+
+    /// Una nota col suo modello, letto dal provider Markdown come fa il kernel.
+    fn host_with_note(id: &str, text: &str) -> MemoryHost {
+        use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+        let model = fub_format_markdown::MarkdownProvider
+            .parse(
+                &DocumentSource::Text(text.to_string()),
+                &ParseContext::obsidian(id),
+            )
+            .unwrap();
+        MemoryHost::new()
+            .with_document(id, text)
+            .with_model(id, model)
+    }
+
+    fn export_csv(host: &MemoryHost, id: &str) -> (String, ExportReport) {
+        let mut request = ExportRequest::new(
+            TARGET_CSV_FILES,
+            fub_abi::transfer::ExportSelection::Documents(vec![DocId::new(id)]),
+        );
+        request.options = serde_json::json!({ "with_meta": false });
+        let mut sink = Sink(Vec::new());
+        let report = CsvExport.export(&request, host, &mut sink).unwrap();
+        (String::from_utf8(sink.0).unwrap(), report)
+    }
+
+    struct Sink(Vec<u8>);
+    impl ArtifactSink for Sink {
+        fn open_artifact(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> Result<fub_abi::transfer::ArtifactHandle, PluginError> {
+            Ok(fub_abi::transfer::ArtifactHandle(1))
+        }
+        fn write_artifact(
+            &mut self,
+            _: fub_abi::transfer::ArtifactHandle,
+            bytes: &[u8],
+        ) -> Result<(), PluginError> {
+            self.0.extend_from_slice(bytes);
+            Ok(())
+        }
+        fn close_artifact(
+            &mut self,
+            _: fub_abi::transfer::ArtifactHandle,
+        ) -> Result<fub_abi::transfer::ExportArtifact, PluginError> {
+            Ok(fub_abi::transfer::ExportArtifact::bytes(
+                "export.csv",
+                "text/csv",
+                self.0.clone(),
+            ))
+        }
+    }
+
+    // Seguito di IMP-712 sull'export «una riga per nota»: le chiavi con
+    // spazi, accenti o virgolette sono colonne come le altre, i valori escono
+    // senza la sintassi YAML e il corpo non si porta dietro la testa.
+    #[test]
+    fn export_keeps_every_property_name_and_value() {
+        let note = "---\nCittà: Milano\nStato di lettura: In corso\n\"Note: varie\": a\n\
+                    titolo: \"Alfa: uno\"\nanno: 2021\nvuota:\ntags:\n  - lavoro\n---\n\nCorpo della nota.\n";
+        let host = host_with_note("Alfa.md", note);
+        let (csv, report) = export_csv(&host, "Alfa.md");
+        let rows = csv_rows(&csv);
+        assert_eq!(rows.len(), 2, "{csv}");
+        let cell = |key: &str| {
+            let at = rows[0].iter().position(|h| h == key);
+            at.map(|at| rows[1][at].as_str())
+        };
+        assert_eq!(cell("Città"), Some("Milano"), "{csv}");
+        assert_eq!(cell("Stato di lettura"), Some("In corso"), "{csv}");
+        assert_eq!(cell("Note: varie"), Some("a"), "{csv}");
+        assert_eq!(cell("titolo"), Some("Alfa: uno"), "{csv}");
+        assert_eq!(cell("anno"), Some("2021"), "{csv}");
+        assert_eq!(cell("vuota"), Some(""), "{csv}");
+        assert_eq!(cell("body"), Some("Corpo della nota.\n"), "{csv}");
+        assert_eq!(cell("tags"), None, "una lista non sta in una cella");
+        assert!(
+            report.log.iter().any(|n| n.message.contains("tags")),
+            "la lista saltata è nel resoconto"
+        );
+    }
+
+    // Una testa che il formato non sa leggere non è un frontmatter: resta
+    // nel corpo intera, senza colonne inventate.
+    #[test]
+    fn export_keeps_an_unreadable_header_in_the_body() {
+        let note = "---\nCittà: [Milano\n---\nCorpo.\n";
+        let host = host_with_note("Rotta.md", note);
+        let (csv, _) = export_csv(&host, "Rotta.md");
+        let rows = csv_rows(&csv);
+        assert_eq!(rows[0], ["doc", "body"], "{csv}");
+        // L'apostrofo è la difesa dalle formule di `csv_line`, non una perdita.
+        assert_eq!(rows[1][1], format!("'{note}"), "{csv}");
     }
 
     // IMP-510: una barra nel titolo cambia solo il carattere vietato del nome.

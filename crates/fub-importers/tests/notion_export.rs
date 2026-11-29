@@ -503,3 +503,164 @@ fn rows_past_the_note_limit_are_said_not_dropped() {
         )
     );
 }
+
+// IMP-712: i due CSV dei tester, con colonne accentate («Città») e con spazi
+// («Stato di lettura», «Data di lettura»).
+const PLACES: &str =
+    "Nome,Città,Priorita,Stato\nAlfa,Milano,Alta,Da fare\nBeta,Torino,Bassa,Fatto\n";
+const READINGS: &str = "Titolo,Autori,Anno,Stato di lettura,Data di lettura,Argomento\n\
+     \"Ferrante 2021, helmet in Daphnia magna\",Ferrante,2021,Letto,2026-10-02,Plasticità\n\
+     Rinaldi 2023,Rinaldi,2023,Da leggere,,Norme di reazione\n";
+
+/// Le note scritte da un import, col loro testo.
+fn written_notes(
+    host: &MemoryHost,
+    report: &fub_abi::transfer::ImportReport,
+) -> Vec<(String, String)> {
+    report
+        .documents
+        .iter()
+        .filter(|entry| entry.doc.as_str().ends_with(".md"))
+        .map(|entry| {
+            let text = host.read_document(&entry.doc).unwrap();
+            (entry.doc.as_str().to_string(), text)
+        })
+        .collect()
+}
+
+/// Ogni colonna è una proprietà riletta col suo nome intero, e il corpo non
+/// ha sezioni `## colonna`.
+fn assert_columns_are_properties(
+    notes: &[(String, String)],
+    row_title: &str,
+    expected: &[(&str, serde_json::Value)],
+) {
+    let (id, text) = notes
+        .iter()
+        .find(|(id, _)| id.contains(row_title))
+        .unwrap_or_else(|| panic!("no note for `{row_title}` in {notes:?}"));
+    let props = properties(text, id);
+    for (key, value) in expected {
+        assert_eq!(props.get(*key), Some(value), "`{key}` in {id}:\n{text}");
+    }
+    let body = text.splitn(3, "---\n").nth(2).unwrap_or(text);
+    for (key, _) in expected {
+        assert!(
+            !body.contains(&format!("## {key}")),
+            "`{key}` in the body of {id}:\n{text}"
+        );
+    }
+}
+
+/// Lo stesso CSV da solo, in un archivio comune (come il file di prova del
+/// tester 5) e come database di un export di Notion.
+fn import_every_way(name: &str, csv: &str) -> Vec<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    let mut host = MemoryHost::new();
+    let report = fub_importers::csv::CsvImport
+        .import(
+            &ImportSource::text_source(format!("{name}.csv"), csv),
+            &ImportRequest::apply(),
+            &mut host,
+        )
+        .unwrap();
+    out.push(written_notes(&host, &report));
+    for (zip_name, path) in [
+        ("Prova.zip", format!("Prova/{name}.csv")),
+        (
+            "Esportazione Notion.zip",
+            format!("{ROOT}/{name} {INVOICES}.csv"),
+        ),
+    ] {
+        let mut host = MemoryHost::new();
+        let entries = vec![(path, csv.as_bytes().to_vec())];
+        let report = ArchiveImport
+            .import(
+                &ImportSource::from_bytes(zip_name, stored_zip(&entries)),
+                &ImportRequest::apply(),
+                &mut host,
+            )
+            .unwrap();
+        out.push(written_notes(&host, &report));
+    }
+    out
+}
+
+#[test]
+fn accented_and_spaced_columns_are_properties_in_every_csv_import() {
+    use serde_json::json;
+    for notes in import_every_way("Luoghi", PLACES) {
+        assert_columns_are_properties(
+            &notes,
+            "Alfa",
+            &[
+                ("Città", json!("Milano")),
+                ("Priorita", json!("Alta")),
+                ("Stato", json!("Da fare")),
+            ],
+        );
+        assert_columns_are_properties(&notes, "Beta", &[("Città", json!("Torino"))]);
+    }
+    for notes in import_every_way("Letture", READINGS) {
+        assert_columns_are_properties(
+            &notes,
+            "Ferrante 2021",
+            &[
+                ("Autori", json!("Ferrante")),
+                ("Anno", json!(2021)),
+                ("Stato di lettura", json!("Letto")),
+                ("Data di lettura", json!("2026-10-02")),
+                ("Argomento", json!("Plasticità")),
+            ],
+        );
+        assert_columns_are_properties(
+            &notes,
+            "Rinaldi 2023",
+            &[
+                ("Anno", json!(2023)),
+                ("Stato di lettura", json!("Da leggere")),
+            ],
+        );
+    }
+}
+
+// Un numero entra come numero solo se tutta la colonna lo è: gli zeri in
+// testa, un CAP di Roma, una cella che non è un numero tengono la colonna
+// testo, intera; una cella vuota non cambia il tipo della colonna.
+#[test]
+fn a_column_becomes_numbers_only_when_every_value_is_one() {
+    use serde_json::json;
+    let csv = "Nome,Voto,Codice,CAP,Misto,Prezzo,Negativo,Lungo\n\
+               Alfa,4,007,00184,12,1500.5,-3,1234567890123456\n\
+               Beta,,12,20121,n/d,2,0,1\n\
+               Gamma,5,3,10121,7,0.25,-0.5,2\n";
+    for notes in import_every_way("Numeri", csv) {
+        assert_columns_are_properties(
+            &notes,
+            "Alfa",
+            &[
+                ("Voto", json!(4)),
+                ("Codice", json!("007")),
+                ("CAP", json!("00184")),
+                ("Misto", json!("12")),
+                ("Prezzo", json!(1500.5)),
+                ("Negativo", json!(-3)),
+                ("Lungo", json!("1234567890123456")),
+            ],
+        );
+        assert_columns_are_properties(
+            &notes,
+            "Beta",
+            &[
+                ("Codice", json!("12")),
+                ("CAP", json!("20121")),
+                ("Misto", json!("n/d")),
+            ],
+        );
+        assert_columns_are_properties(
+            &notes,
+            "Gamma",
+            &[("Voto", json!(5)), ("Negativo", json!(-0.5))],
+        );
+    }
+}

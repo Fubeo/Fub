@@ -40,7 +40,9 @@ use fub_abi::rules::path::resolution_key;
 use fub_abi::text::{Arg, Message};
 use fub_abi::PluginError;
 
-use crate::common::{sanitize_component, title_file_stem, yaml_key, yaml_text};
+use crate::common::{
+    plain_number as number, sanitize_component, title_file_stem, yaml_key, yaml_text,
+};
 use crate::csv::{parse_table, CsvTable};
 use crate::notes;
 use crate::notion::percent_decode;
@@ -817,22 +819,6 @@ fn column_kind<'a>(values: impl Iterator<Item = &'a str>) -> Kind {
         (true, [_, _, true]) => Kind::Bool,
         _ => Kind::Text,
     }
-}
-
-/// Un numero scritto col punto, senza zeri in testa né separatori delle
-/// migliaia, che un `f64` tiene senza perdite. `007` e `1,500` restano testo.
-fn number(value: &str) -> Option<&str> {
-    let digits = value.strip_prefix('-').unwrap_or(value);
-    let (whole, fraction) = match digits.split_once('.') {
-        Some((whole, fraction)) => (whole, Some(fraction)),
-        None => (digits, None),
-    };
-    let plain = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let ok = plain(whole)
-        && (whole == "0" || !whole.starts_with('0'))
-        && fraction.is_none_or(plain)
-        && whole.len() + fraction.map_or(0, str::len) <= 15;
-    ok.then_some(value)
 }
 
 /// Il frontmatter di una riga e le celle che vanno nel corpo (lunghe o su più

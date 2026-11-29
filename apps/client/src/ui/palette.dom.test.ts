@@ -179,6 +179,35 @@ describe("combobox della palette", () => {
     expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply"]);
   });
 
+  it("un «Applica» rifiutato dice perché e si ripreme, rimesso a posto il vault (UX-6204)", async () => {
+    const vaultCommand: CommandSpec = {
+      ...command("vault.cmd", "Sul vault"),
+      scope: { writes: true, reach: "vault", reversible: true },
+    };
+    const missing = { kind: "not_found", message: "Il modello «Modelli/Riunione.md» non c'è nel vault" };
+    let applies = 0;
+    fake.invokeCommand.mockImplementation(async (_id: string, _args: unknown, mode: string) => {
+      if (mode === "dry_run") {
+        return { notify: null, effect: { kind: "plan", summary: "Crea «Nota.md»", docs: [], edits: [] }, undo: null, partial: null };
+      }
+      applies += 1;
+      if (applies === 1) throw missing;
+      return { notify: null, effect: { kind: "done" }, undo: null, partial: null };
+    });
+    const { overlay, input } = await openPalette([vaultCommand]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(overlay.querySelector(".palette-summary")).not.toBeNull());
+    const apply = overlay.querySelector<HTMLButtonElement>(".palette-actions button.primary")!;
+    apply.click();
+    await vi.waitFor(() => expect(overlay.querySelector(".palette-error")).not.toBeNull());
+
+    expect(overlay.querySelector(".palette-error")?.textContent).toContain("Modelli/Riunione.md");
+    expect(apply.disabled).toBe(false);
+    apply.click();
+    await vi.waitFor(() => expect(applies).toBe(2));
+    expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply", "apply"]);
+  });
+
   it("un comando da simulare che non dà un piano si chiude prima di consegnare l'esito: la nota aperta tiene il fuoco", async () => {
     const vaultCommand: CommandSpec = {
       ...command("vault.cmd", "Sul vault"),

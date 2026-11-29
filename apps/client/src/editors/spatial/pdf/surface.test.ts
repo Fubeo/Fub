@@ -536,6 +536,35 @@ describe("la Lettura", () => {
     expect(changes).toEqual([]);
     expect(surface.selections!()).toBeUndefined();
   });
+  it("reinquadra la pagina nello spazio che l'elenco le lascia, e al ritorno in Annota (UX-6300)", async () => {
+    const { surface } = mount(bando, "bandi/Bando di gara.pdf.fubann", {
+      transport: transportOf({ "bandi/Bando di gara.pdf": "test" }),
+      loader: loaderOf(12),
+    });
+    await loaded("di 12");
+    // happy-dom non impagina: la misura del foglio la dà il test. In Annota il
+    // foglio è largo; in Lettura l'elenco accanto se ne prende una parte.
+    let width = 1400;
+    Object.defineProperty(sheet(), "clientWidth", { configurable: true, get: () => width });
+    Object.defineProperty(sheet(), "clientHeight", { configurable: true, get: () => 900 });
+    const page = parent.querySelector<HTMLElement>(".draw-page")!;
+    /// Il bordo destro della pagina sullo schermo, in px del foglio.
+    const right = (): number => {
+      const [, left] = /translate\(([-\d.]+)px/.exec(page.style.transform) ?? [];
+      return Number(left) + Number.parseFloat(page.style.width);
+    };
+    surface.setMode!("read");
+    surface.setMode!("draw");
+    // L'inquadratura di Annota, sul foglio largo.
+    expect(right()).toBeGreaterThan(400);
+    width = 400;
+    surface.setMode!("read");
+    expect(right()).toBeLessThanOrEqual(400);
+    expect(Number(/translate\(([-\d.]+)px/.exec(page.style.transform)![1])).toBeGreaterThanOrEqual(0);
+    width = 1400;
+    surface.setMode!("draw");
+    expect(right()).toBeGreaterThan(400);
+  });
   it("nasconde gli strumenti: la colonna non resta sotto la pagina (IMP-122)", async () => {
     const style = document.createElement("style");
     style.textContent = structure;

@@ -833,7 +833,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.search.placeholder": "Search the rows without changing the file",
 "base.new": "New",
 "base.new.template": "New from a template",
-"base.new.no_templates": "No templates in the Templates folder",
+"base.new.no_templates": "No templates: the templates folder is empty",
 "base.new.templates_failed": "Could not read the templates: {reason}",
 "base.filter.title": "Filter for the {name} view",
 "base.filter.subject": "Property",

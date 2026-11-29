@@ -170,6 +170,7 @@ const CALENDAR_OPEN: &str = "calendar.open";
 const SHOWN: &str = "shown";
 const E_NO_TEMPLATE: &str = "e_no_template";
 const E_EMPTY_TEMPLATE: &str = "e_empty_template";
+const E_MISSING_TEMPLATE: &str = "e_missing_template";
 const E_NO_NOTES: &str = "e_no_notes";
 const E_NO_DOC: &str = "e_no_doc";
 const E_DIRTY: &str = "e_dirty_selection";
@@ -240,7 +241,7 @@ mod view;
 
 use create::{
     civil_parts, context, created, daily, expand_full, file_name, format_time, from_template,
-    from_type, plan, today, valid_time, with_extension, Ctx,
+    from_type, plan, read_template, today, valid_time, with_extension, Ctx,
 };
 #[cfg(test)]
 use create::{context_at, valid_date};

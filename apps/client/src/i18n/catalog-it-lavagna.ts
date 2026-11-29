@@ -781,7 +781,7 @@ export const IT_LAVAGNA = {
   "errors.uri.other_vault": "Selezione di un altro vault non disponibile: aprilo esplicitamente",
   "errors.uri.no_layout": "Ancora, split e finestra esterni non disponibili",
   "errors.uri.no_note": "Nota non indicata",
-  "errors.uri.no_create_options": "Cartella, titolo e template esterni non disponibili in questa azione",
+  "errors.uri.no_create_options": "Cartella, titolo e modello indicati dal collegamento non valgono per questa azione",
   "errors.uri.no_daily_date": "Data giornaliera esterna non disponibile in questa azione",
   "errors.uri.no_search_filters": "Filtri di ricerca esterni non disponibili",
   "errors.uri.no_callbacks": "Callback esterne negate per impostazione predefinita",

@@ -13,6 +13,10 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(CALENDAR_WEEK, "Sett.")
         .with(E_NO_TEMPLATE, "Nessun modello indicato: scegline uno.")
         .with(E_EMPTY_TEMPLATE, "Il modello «{doc}» non ha un nome da dare alla nota.")
+        .with(
+            E_MISSING_TEMPLATE,
+            "Il modello «{template}» non c'è nel vault: controlla il nome o scegline uno fra quelli proposti.",
+        )
         .with(E_NO_NOTES, "Nessuna nota nel vault.")
         .with(E_NO_DOC, "Nessuna nota: né in `doc`, né in quella aperta.")
         .with(E_DIRTY, "Il buffer ha modifiche non salvate: salva prima di inserire.")
@@ -250,7 +254,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_FOLDER, "Cartella dei modelli")
         .with(
             S_FOLDER_DESC,
-            "Dove stanno i modelli delle note, sottocartelle comprese: la palette li propone e la vista «Modelli» li elenca. Vuota: Templates.",
+            "Dove stanno i modelli delle note, sottocartelle comprese: la palette li propone e la vista «Modelli» li elenca. Vuota: la cartella «Templates».",
         )
         .with(S_DAILY_TEMPLATE, "Modello della giornaliera")
         .with(
@@ -299,6 +303,10 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(CALENDAR_WEEK, "Wk")
         .with(E_NO_TEMPLATE, "No template given.")
         .with(E_EMPTY_TEMPLATE, "Template «{doc}» has no usable name.")
+        .with(
+            E_MISSING_TEMPLATE,
+            "The template «{template}» is not in the vault: check its name or pick one of those suggested.",
+        )
         .with(E_NO_NOTES, "No notes in the vault.")
         .with(E_NO_DOC, "No note: neither in `doc`, nor in the open one.")
         .with(E_DIRTY, "The buffer has unsaved changes: save before inserting.")

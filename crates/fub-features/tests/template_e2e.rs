@@ -1282,3 +1282,35 @@ fn an_empty_mark_setting_copies_everything() {
         "---\ncategoria: modello\n---\nTesto\n"
     );
 }
+
+/// Il modello che non c'è (UX-6204): l'anteprima lo dice già, prima di
+/// «Applica», e la frase nomina il modello col suo nome nel vault, non col
+/// percorso sul disco e non col `NotFound` generico della lettura.
+#[test]
+fn a_missing_template_is_named_by_the_preview_too() {
+    let vault = Vault::new();
+    vault.put("Templates/Meeting.md", "x");
+    let mut ws = vault.open();
+    // Il kernel consegna la frase già composta nella lingua del vault.
+    let expected = fub_abi::text::Text::Literal(
+        "Il modello «Modelli/non esiste.md» non c'è nel vault: controlla il nome o scegline \
+         uno fra quelli proposti."
+            .into(),
+    );
+    for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+        let refused = ws.invoke_command(
+            NOTES_FROM_TEMPLATE,
+            serde_json::json!({"template": "Modelli/non esiste", "name": "Nota"}),
+            mode,
+            Actor::User,
+        );
+        match refused {
+            Err(fub_abi::PluginError::NotFound(text)) => assert_eq!(text, expected, "{mode:?}"),
+            other => panic!("{mode:?}: un modello che non c'è è un NotFound, non {other:?}"),
+        }
+    }
+    assert!(
+        !vault.root.join("Nota.md").exists(),
+        "il rifiuto non scrive niente"
+    );
+}

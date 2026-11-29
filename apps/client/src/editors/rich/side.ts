@@ -10,6 +10,12 @@
 // l'elenco delle modifiche con chi e quando, ognuna con Accetta e Rifiuta, e
 // tutte insieme.
 //
+// Chi firma è uno, per commenti e revisioni: il campo Autore parte dal nome
+// di Impostazioni › Profilo (`signer.ts`). Senza un nome il commento e la
+// registrazione non partono, e il pannello dice accanto al campo che cosa
+// manca (UX-6401): un nome di ripiego scritto nel file di un altro sarebbe
+// una firma che nessuno ha scelto.
+//
 // Proprietà: la pagina, il file e il conteggio (`properties.ts`).
 //
 // Ogni gesto è una battuta del documento, coi comandi del motore. Una scheda
@@ -30,6 +36,8 @@ import type { RichMedia } from "./panels";
 import { mountProperties } from "./properties";
 import { changeText, goToChange, resolveAll, resolveChange, revisions, type Change } from "./review";
 import { reviewAuthor, setReviewAuthor, setTracking } from "./track";
+import { loadReviewAuthor, rememberReviewAuthor } from "./signer";
+import { identifier } from "../../ui/a11y";
 
 /// Le schede, per il loro nome breve.
 export type RichSideId = "comments" | "revisions" | "properties";
@@ -93,7 +101,35 @@ function paint(root: HTMLElement, slots: ReadonlyMap<string, number>): void {
 interface Mounted {
   readonly host: HTMLElement;
   focus(target: RichSideTarget | undefined): void;
+  /// Il nome della sessione è cambiato fuori dalla scheda (il profilo letto):
+  /// il campo lo mostra, se chi scrive non ci sta scrivendo.
+  syncAuthor(): void;
   close(): void;
+}
+
+/// Un campo che manca (il testo, l'autore): l'avviso accanto, che il campo
+/// nomina come sua descrizione, e il campo segnato come da compilare, col
+/// fuoco. Scrivere nel campo lo toglie (`answered`).
+///
+/// I moduli della scheda non si fanno controllare dal browser
+/// (`noValidate`): con un campo obbligatorio vuoto WebKitGTK fermava l'invio
+/// senza mostrare niente, e «Commenta» sembrava non fare nulla (UX-6401).
+function missingField(field: HTMLInputElement | HTMLTextAreaElement, said: HTMLElement, text: string): void {
+  said.id ||= identifier("rich-side-need");
+  said.textContent = text;
+  said.hidden = false;
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", said.id);
+  field.focus();
+}
+
+/// Il campo che mancava ha di nuovo qualcosa: l'avviso che lo descriveva se
+/// ne va.
+function answered(field: HTMLInputElement | HTMLTextAreaElement): void {
+  const said = field.getAttribute("aria-describedby");
+  if (said) document.getElementById(said)?.toggleAttribute("hidden", true);
+  field.removeAttribute("aria-invalid");
+  field.removeAttribute("aria-describedby");
 }
 
 /// `reveal` chiede alla shell di mostrare la scheda con quell'id.
@@ -143,7 +179,10 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
     author.type = "text";
     author.required = true;
     author.maxLength = 200;
-    life.listen(author, "input", () => setReviewAuthor(author.value));
+    life.listen(author, "input", () => {
+      setReviewAuthor(author.value);
+      answered(author);
+    });
     const authorField = (into: HTMLElement) => {
       const field = textField({ label: t("rich.comment.author"), lifetime: life });
       field.element.querySelector(".kit-field-box")!.replaceChildren(author);
@@ -168,6 +207,7 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
       said.rows = rows;
       said.required = true;
       said.maxLength = 4000;
+      life.listen(said, "input", () => answered(said));
       return labelled(into, said, label);
     };
 
@@ -175,17 +215,25 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
     // e il formato scrive commenti.
     const compose = document.createElement("form");
     compose.className = "rich-side-compose";
+    compose.noValidate = true;
     const said = area(compose, t("rich.comment.text"), 3);
     const hint = remark(compose);
+    // Che cosa manca, il testo o chi firma: accanto al pulsante, fra il
+    // campo Autore e lui.
+    const missing = remark(compose, "alert");
+    missing.hidden = true;
     const send = document.createElement("div");
     send.className = "rich-strip-panel-actions";
     const apply = textButton({ label: t("rich.comment.apply"), kind: "primary", onPress: () => {}, lifetime: life });
     apply.type = "submit";
     life.listen(compose, "submit", (event) => {
       event.preventDefault();
-      if (!by()) return author.focus();
+      if (said.value.trim() === "") return missingField(said, missing, t("rich.comment.need_text"));
+      if (!by()) return missingField(author, missing, t("rich.comment.need_author"));
       act(() => {
-        if (engine.apply(addComment(said.value, by()), false)) said.value = "";
+        if (!engine.apply(addComment(said.value, by()), false)) return;
+        said.value = "";
+        void rememberReviewAuthor(by());
       });
     });
 
@@ -258,6 +306,7 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
         // La risposta è un `form` suo, dentro il filo.
         const form = document.createElement("form");
         form.className = "rich-side-answer";
+        form.noValidate = true;
         const text = area(form, t("rich.comment.reply.text"), 2);
         if (!by()) authorField(form);
         const row = document.createElement("div");
@@ -265,11 +314,17 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
         const go = textButton({ label: t("rich.comment.reply"), kind: "primary", onPress: () => {}, lifetime: own });
         go.type = "submit";
         row.append(go);
+        // Che cosa manca alla risposta, sopra il suo pulsante.
+        const need = remark(form, "alert");
+        need.hidden = true;
         form.append(row);
         own.listen(form, "submit", (event) => {
           event.preventDefault();
-          if (!by()) return author.focus();
-          act(() => engine.apply(replyComment(comment.id, text.value, by()), false));
+          if (text.value.trim() === "") return missingField(text, need, t("rich.comment.need_text"));
+          if (!by()) return missingField(author, need, t("rich.comment.need_author"));
+          act(() => {
+            if (engine.apply(replyComment(comment.id, text.value, by()), false)) void rememberReviewAuthor(by());
+          });
         });
         el.append(form);
         text.focus();
@@ -298,7 +353,7 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
           compose.replaceChildren(said.closest(".kit-field")!, hint);
           authorField(compose);
           send.replaceChildren(apply);
-          compose.append(send);
+          compose.append(missing, send);
         }
         // Le azioni cambiano con la scrittura: i fili si rifanno tutti.
         for (const each of drawn.values()) each.life.close();
@@ -360,6 +415,11 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
         if (target === "compose" && composing && !by()) return author.focus();
         (list.querySelector<HTMLElement>("button:not(:disabled)") ?? said).focus();
       },
+      syncAuthor() {
+        if (document.activeElement === author || author.value.trim() !== "") return;
+        author.value = reviewAuthor();
+        if (author.value !== "") answered(author);
+      },
       close() {
         for (const each of drawn.values()) each.life.close();
         drawn.clear();
@@ -397,7 +457,9 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
     name.maxLength = 200;
     name.required = true;
     head.append(author);
-    const need = remark(head, "status");
+    // Un avviso, non una nota grigia: com'era, sotto il campo e del colore dei
+    // suggerimenti, chi accendeva l'interruttore non lo vedeva (UX-6401).
+    const need = remark(head, "alert");
     const all = document.createElement("div");
     all.className = "rich-side-actions";
     const acceptAll = button(all, life, t("rich.rev.accept_all.short"), () => act(() => engine.apply(resolveAll(true), false)));
@@ -411,20 +473,20 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
     list.tabIndex = -1;
     root.append(head, list);
 
+    need.hidden = true;
     life.listen(name, "input", () => {
       setReviewAuthor(name.value);
-      need.hidden = true;
+      answered(name);
     });
     const flip = () => {
       const on = engine.tracking();
       if (!on && name.value.trim() === "") {
         toggle.checked = false;
-        need.textContent = t("rich.track.need_author");
-        need.hidden = false;
-        name.focus();
+        toggle.setAttribute("aria-checked", "false");
+        missingField(name, need, t("rich.track.need_author"));
         return;
       }
-      engine.apply(setTracking(!on), false);
+      if (engine.apply(setTracking(!on), false) && !on) void rememberReviewAuthor(name.value);
     };
     life.listen(toggle, "change", flip);
     life.listen(toggle, "keydown", (event) => {
@@ -569,8 +631,16 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
     return {
       host,
       focus(target) {
+        // «Registra modifiche» della barra senza un nome: la scheda dice
+        // perché non è partita, accanto al campo.
+        if (target === "author" && !author.hidden && name.value.trim() === "") return missingField(name, need, t("rich.track.need_author"));
         if (target === "author" && !author.hidden) return name.focus();
         (toggle.disabled ? list.querySelector<HTMLElement>("button") : toggle)?.focus();
+      },
+      syncAuthor() {
+        if (document.activeElement === name || name.value.trim() !== "") return;
+        name.value = reviewAuthor();
+        if (name.value !== "") answered(name);
       },
       close() {
         for (const each of drawn.values()) each.life.close();
@@ -586,7 +656,7 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
     revisions: mountRevisions,
     properties: (host) => {
       const shown = mountProperties(engine, media.format, host);
-      return { host, focus: (target) => shown.focus(target === "count" ? "count" : undefined), close: () => shown.close() };
+      return { host, focus: (target) => shown.focus(target === "count" ? "count" : undefined), syncAuthor: () => {}, close: () => shown.close() };
     },
   };
 
@@ -606,6 +676,13 @@ export function mountRichSide(engine: RichEngine, media: RichMedia, reveal: (vie
         if (mounted.get(id) === made) mounted.delete(id);
       };
     },
+  });
+
+  // Il nome del profilo arriva dopo che le schede si sono montate: lo
+  // prendono i campi ancora vuoti.
+  void loadReviewAuthor().then(() => {
+    if (destroyed) return;
+    for (const each of mounted.values()) each.syncAuthor();
   });
 
   const all: readonly SurfacePanel[] = [

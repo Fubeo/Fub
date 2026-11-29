@@ -34,11 +34,13 @@ pub(super) fn from_template(
         _ => title,
     };
     let id = host.free_name(&DocId::new(with_extension(host, &wanted)?));
+    // Il modello si legge anche per l'anteprima: un modello che manca si dice
+    // lì, accanto al campo, non dopo «Applica».
+    let grezzo = read_template(host, &tpl)?;
     let summary = Text::message(P_FROM, vec![Arg::text(TEMPLATE, tpl.as_str())]);
     if mode.is_dry_run() {
         return Ok(plan(summary, id));
     }
-    let grezzo = host.read_document(&tpl)?;
     let ctx = context(host)?;
     let body = expand_full(&grezzo, &file_name(&id), &ctx, host)?;
     host.create_document(&id, &body)?;
@@ -424,6 +426,23 @@ pub(super) fn today(host: &dyn ReadApi) -> Result<String, PluginError> {
 /// Il titolo di una nota: il nome del file senza l'estensione, qualunque sia.
 pub(super) fn file_name(id: &DocId) -> String {
     id.page_name().to_string()
+}
+
+/// Il testo di un modello. Uno che il vault non ha è un `NotFound` che dice
+/// **quale modello** manca, col nome relativo al vault (UX-6204): l'errore
+/// nudo del documento è il solo percorso, e sotto il campo «Modello» si
+/// leggeva come una riga senza spiegazione. Gli altri errori passano com'erano.
+pub(super) fn read_template(
+    host: &(impl fub_abi::traits::VaultRead + ?Sized),
+    tpl: &DocId,
+) -> Result<String, PluginError> {
+    host.read_document(tpl).map_err(|error| match error {
+        PluginError::NotFound(_) => PluginError::NotFound(Text::message(
+            E_MISSING_TEMPLATE,
+            vec![Arg::text(TEMPLATE, tpl.as_str())],
+        )),
+        other => other,
+    })
 }
 
 /// Un nome che non porta già un formato del vault riceve l'estensione delle

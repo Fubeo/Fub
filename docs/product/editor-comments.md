@@ -61,9 +61,13 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
 - La firma viene da Impostazioni › Profilo (`profile.name`, di questa
   macchina). Se manca, il primo messaggio la chiede, con l'avviso che il nome
   finisce nel file; lo stesso fa la discussione prima della prima risposta.
-  Il nome scritto lì resta nelle Impostazioni. Ogni vault sceglie come firmare
-  (`comments.author`): il nome, le iniziali o nessuna firma; senza firma il
-  messaggio ha solo la data.
+  Il nome scritto lì resta nelle Impostazioni. Lo stesso nome firma i commenti
+  e le revisioni dei `.docx` ([Documenti di Word](word-documents.md)): senza,
+  il pannello dice accanto al campo Autore che manca, invece di firmare con un
+  nome di ripiego che nessuno ha scelto, e il primo nome scritto lì va nel
+  profilo vuoto, come quello del primo messaggio. Ogni
+  vault sceglie come firmare (`comments.author`): il nome, le iniziali o
+  nessuna firma; senza firma il messaggio ha solo la data.
 - In una nota in sola lettura i commenti si leggono: la discussione non ha il
   campo né i pulsanti, e Ctrl Alt M lo dice con un avviso.
 
