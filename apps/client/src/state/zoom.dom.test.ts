@@ -10,7 +10,7 @@ vi.mock("../ui/notify", () => ({ notify: fake.notify }));
 vi.mock("../i18n/strings", () => ({ t: (key: string) => key }));
 
 import { openLifetime } from "../ui/lifetime";
-import { mountWheelTextSize, textSizeBy } from "./zoom";
+import { mountWheelTextSize, TEXT_SIZE_SLOT, textSizeBy, ZOOM_SLOT, zoomBy } from "./zoom";
 
 const body = (value: unknown) => [{ spec: { key: "appearance.body" }, value }];
 
@@ -39,7 +39,7 @@ describe("la dimensione del testo", () => {
     fake.settings.mockResolvedValueOnce(body(28));
     await textSizeBy(1);
     expect(fake.setSetting.mock.calls).toEqual([["appearance.body", 19]]);
-    expect(fake.notify).toHaveBeenCalledWith("shell.text_size_now", "info");
+    expect(fake.notify).toHaveBeenCalledWith("shell.text_size_now", "info", undefined, { slot: TEXT_SIZE_SLOT });
   });
 
   it("senza un valore parte dal predefinito di serie, 18", async () => {
@@ -53,6 +53,38 @@ describe("la dimensione del testo", () => {
     fake.setSetting.mockRejectedValueOnce(new Error("no"));
     await textSizeBy(-1);
     expect(fake.notify).toHaveBeenCalledWith("shell.text_size_failed", "guasto");
+  });
+});
+
+describe("lo zoom dell'interfaccia", () => {
+  beforeEach(() => {
+    fake.settings.mockReset();
+    fake.setSetting.mockReset().mockResolvedValue(undefined);
+    fake.notify.mockReset();
+  });
+  const zoom = (value: unknown) => [{ spec: { key: "appearance.zoom" }, value }];
+
+  it("ogni passo dice il valore nel posto dello zoom, che si riscrive invece di accumularsi (UX-6202)", async () => {
+    fake.settings.mockResolvedValueOnce(zoom(1.5));
+    await zoomBy(1);
+    fake.settings.mockResolvedValueOnce(zoom(1.75));
+    await zoomBy(-1);
+    expect(fake.setSetting.mock.calls).toEqual([["appearance.zoom", 1.75], ["appearance.zoom", 1.5]]);
+    expect(fake.notify.mock.calls).toEqual([
+      ["shell.zoom_now", "info", undefined, { slot: ZOOM_SLOT }],
+      ["shell.zoom_now", "info", undefined, { slot: ZOOM_SLOT }],
+    ]);
+  });
+
+  it("ai limiti non scrive e non dice niente; un errore resta un guasto da leggere", async () => {
+    fake.settings.mockResolvedValueOnce(zoom(2));
+    await zoomBy(1);
+    expect(fake.setSetting).not.toHaveBeenCalled();
+    expect(fake.notify).not.toHaveBeenCalled();
+    fake.settings.mockResolvedValueOnce(zoom(1));
+    fake.setSetting.mockRejectedValueOnce(new Error("no"));
+    await zoomBy(1);
+    expect(fake.notify).toHaveBeenCalledWith("shell.zoom_failed", "guasto");
   });
 });
 
