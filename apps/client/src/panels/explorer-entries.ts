@@ -26,7 +26,7 @@ import {
   renameKeepingBuffer,
   type RenameResult,
 } from "../state/document-session";
-import { placedTitle, renamedPath as renamedPagePath } from "../state/page-rename";
+import { keptExtension, placedTitle, renamedPath as renamedPagePath } from "../state/page-rename";
 import { errorText } from "../host/errors";
 import { FOLDER_PAGE_STEM, isFolderPage, nameFault, normalizedName } from "../rules/mirrored";
 import { t } from "../i18n/strings";
@@ -218,6 +218,27 @@ export function reportRenameCollision(outcome: RenameResult, typed: string): boo
 export function renamedPath(from: string, newName: string, folder = false): string {
   if (folder) return normalizedName(placedTitle(parentOf(from), newName));
   return renamedPagePath(from, newName);
+}
+
+let extensionCount = 0;
+
+/// L'estensione non si scrive nel campo della rinomina: la rinomina la tiene
+/// (`renamedPath`), e il campo lo dice con un suffisso fisso accanto, fuori dal
+/// testo (UX-3804). Una cartella e la pagina di una cartella, che rinomina la
+/// cartella, non ne hanno. Torna l'id del suffisso, che descrive il campo, o
+/// `null` se non c'è.
+export function showKeptExtension(input: HTMLInputElement, id: string, folder: boolean): string | null {
+  const ext = folder || isFolderPage(id) ? "" : keptExtension(id);
+  if (ext === "") return null;
+  const suffix = document.createElement("span");
+  suffix.className = "tree-rename-ext";
+  suffix.id = `rinomina-estensione-${++extensionCount}`;
+  suffix.textContent = ext;
+  suffix.title = t("explorer.rename_extension", { ext });
+  suffix.setAttribute("aria-label", suffix.title);
+  input.after(suffix);
+  input.setAttribute("aria-describedby", suffix.id);
+  return suffix.id;
 }
 
 /// Il campo del nome sulla riga di una cartella (F2, contestuale): `false` se la

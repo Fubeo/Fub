@@ -244,6 +244,7 @@ export const IT_ESPLORA = {
 "explorer.altre_cartelle.one": "…e un'altra cartella",
 "explorer.to_folder_failed": "Non riesco a convertire {doc} in cartella: {reason}",
 "explorer.rename_failed": "Rinomina di {doc} in {to} rifiutata: {reason}",
+"explorer.rename_extension": "L'estensione {ext} resta e si aggiunge da sola",
 "explorer.subpage_failed": "Non ho potuto creare la sottopagina «{name}»: {reason}",
 "explorer.new_folder": "Nuova cartella",
 "explorer.no_viewer": "Fub non ha un visualizzatore per {name}: il file resta sul disco com'è.",

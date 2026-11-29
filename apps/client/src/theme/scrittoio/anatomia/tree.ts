@@ -27,7 +27,7 @@ export const TREE: PartAnatomy = {
       ],
     },
     // Il nome che si scrive dentro l'albero: rinomina e cartella nuova.
-    { name: "tree-rename", states: [S("rest"), S("focused"), S("disabled")], hooks: ["tree-row", "new-folder", "tree-rename-problem"] },
+    { name: "tree-rename", states: [S("rest"), S("focused"), S("disabled")], hooks: ["tree-row", "new-folder", "tree-rename-problem", "tree-rename-ext"] },
     { name: "tree-drop-target", states: [S("dragging")], hooks: ["drop-before", "drop-after", "drop-into"] },
     // La scelta di più note: la barra e i suoi gesti.
     {

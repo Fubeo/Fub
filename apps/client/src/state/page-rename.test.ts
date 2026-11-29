@@ -40,7 +40,7 @@ vi.mock("../i18n/strings", () => ({
   t: (key: string, args?: Record<string, string>) => (args ? `${key} ${Object.values(args).join(" | ")}` : key),
 }));
 
-import { newSubpage, pageRenameTarget, renamePage, renamedPageName, renamedPath } from "./page-rename";
+import { keptExtension, newSubpage, pageRenameTarget, renamePage, renamedPageName, renamedPath } from "./page-rename";
 
 beforeEach(() => {
   world.pending = [];
@@ -51,6 +51,52 @@ beforeEach(() => {
   world.subpages = [];
   world.subpageFails = null;
   world.notices = [];
+});
+
+describe("l'estensione la mette la rinomina, una volta sola (UX-3804)", () => {
+  it("scritta già, in minuscole o maiuscole, non si raddoppia e resta quella del file", () => {
+    expect(renamedPath("Lavoro/Relazione.docx", "Bilancio.docx")).toBe("Lavoro/Bilancio.docx");
+    expect(renamedPath("Lavoro/Relazione.docx", "Bilancio.DOCX")).toBe("Lavoro/Bilancio.docx");
+    expect(renamedPath("Lavoro/Foto.JPG", "Mare.jpg")).toBe("Lavoro/Mare.JPG");
+    expect(renamedPath("Roma.md", "Napoli.md")).toBe("Napoli.md");
+    expect(renamedPath("Roma.md", " Napoli.md ")).toBe("Napoli.md");
+  });
+
+  it("non scritta, si aggiunge", () => {
+    expect(renamedPath("Lavoro/Relazione.docx", "Bilancio")).toBe("Lavoro/Bilancio.docx");
+  });
+
+  it("un'altra estensione scritta è parte del nome", () => {
+    expect(renamedPath("Relazione.docx", "Bilancio.txt")).toBe("Bilancio.txt.docx");
+    expect(renamedPath("Relazione.docx", "Bilancio.docx.bak")).toBe("Bilancio.docx.bak.docx");
+  });
+
+  it("un file senza estensione resta senza, qualunque punto si scriva", () => {
+    expect(renamedPath("Note/LEGGIMI", "LEGGIMI ora")).toBe("Note/LEGGIMI ora");
+    expect(renamedPath("Note/LEGGIMI", "versione.2")).toBe("Note/versione.2");
+    expect(keptExtension("Note/LEGGIMI")).toBe("");
+    expect(keptExtension("Cartella.v2/LEGGIMI"), "il punto di una cartella non è un'estensione").toBe("");
+    expect(keptExtension(".gitignore"), "un nome che comincia col punto non ha estensione").toBe("");
+  });
+
+  it("doppia estensione: si tiene l'ultima, e la si toglie se scritta", () => {
+    expect(keptExtension("Archivio/dati.tar.gz")).toBe(".gz");
+    expect(renamedPath("Archivio/dati.tar.gz", "copia.tar.gz")).toBe("Archivio/copia.tar.gz");
+    expect(renamedPath("Archivio/dati.tar.gz", "copia.tar")).toBe("Archivio/copia.tar.gz");
+    expect(renamedPath("Archivio/dati.tar.gz", "copia")).toBe("Archivio/copia.gz");
+  });
+
+  it("l'estensione da sola non è un nome, e una cartella col suo nome non perde niente", () => {
+    expect(renamedPath("Relazione.docx", ".docx")).toBe(".docx.docx");
+    expect(renamedPath("Relazione.docx", "Archivio/.docx")).toBe("Archivio/.docx.docx");
+    expect(renamedPath("Relazione.docx", "Archivio/Bilancio.docx")).toBe("Archivio/Bilancio.docx");
+  });
+
+  it("riscrivere il proprio nome con l'estensione non cambia niente", async () => {
+    expect(pageRenameTarget("Roma.md", "Roma.md")).toEqual({ kind: "file", from: "Roma.md", to: "Roma.md" });
+    expect(await renamePage("Roma.md", "Roma.MD")).toBeNull();
+    expect(world.files).toEqual([]);
+  });
 });
 
 describe("che cosa cambia nome", () => {

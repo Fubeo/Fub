@@ -219,6 +219,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.altre_cartelle.one": "…and one more folder",
 "explorer.to_folder_failed": "Cannot turn {doc} into a folder: {reason}",
 "explorer.rename_failed": "Renaming {doc} to {to} was refused: {reason}",
+"explorer.rename_extension": "The {ext} extension stays and is added for you",
 "explorer.subpage_failed": "Could not create the subpage «{name}»: {reason}",
 "explorer.new_folder": "New folder",
 "explorer.no_viewer": "Fub has no viewer for {name}: the file stays on disk as it is.",

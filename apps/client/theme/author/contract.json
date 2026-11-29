@@ -453,6 +453,7 @@
     "troncata",
     "new-folder",
     "tree-rename-problem",
+    "tree-rename-ext",
     "drop-before",
     "drop-after",
     "tree-selection",
@@ -3044,6 +3045,7 @@
     "troncata": "cornice",
     "new-folder": "cornice",
     "tree-rename-problem": "cornice",
+    "tree-rename-ext": "cornice",
     "drop-before": "cornice",
     "drop-after": "cornice",
     "tree-selection": "cornice",
@@ -6417,7 +6419,8 @@
       "hooks": [
         "tree-row",
         "new-folder",
-        "tree-rename-problem"
+        "tree-rename-problem",
+        "tree-rename-ext"
       ],
       "states": [
         "rest",
@@ -13775,7 +13778,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2589,
+    "hooks": 2590,
     "state_names": 7,
     "assigned_states": 1246,
     "components": 371,

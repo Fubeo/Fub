@@ -328,6 +328,17 @@
   display: block;
   margin: var(--space-1) 0;
 }
+/* L'estensione che la rinomina tiene, accanto al campo e fuori dal testo
+   (UX-3804): attenuata come un suffisso, mai tagliata, così chi scrive sa che
+   c'è già e non la ripete. */
+.tree-rename-ext {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
 /* La cartella nuova nasce dentro quella da cui la si è chiesta: rientra di
    un livello, come le righe che le staranno accanto. */
 [role="treeitem"] > .new-folder {

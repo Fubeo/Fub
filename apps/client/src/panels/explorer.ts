@@ -114,6 +114,7 @@ import {
   renameFolderRow,
   renameFolderTo,
   renamedPath,
+  showKeptExtension,
   reportRenameCollision,
   startNewFolder,
   trashFolderWithConfirm,
@@ -1356,6 +1357,7 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   } else {
     row.appendChild(input);
   }
+  const described = showKeptExtension(input, id, folder);
   // Perché il nome non è andato bene, **accanto al campo** e non in un avviso
   // che sparisce: chi corregge ha la frase davanti mentre scrive. Si toglie alla
   // prima battuta, che è già la correzione.
@@ -1367,11 +1369,11 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
     note.textContent = problem;
     (row.querySelector<HTMLElement>(":scope > .tree-row") ?? row).after(note);
     input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", note.id);
+    input.setAttribute("aria-describedby", described ? `${note.id} ${described}` : note.id);
     input.addEventListener("input", () => {
       note.remove();
       input.removeAttribute("aria-invalid");
-      input.removeAttribute("aria-describedby");
+      input.setAttribute("aria-describedby", described ?? "");
     }, { once: true });
   }
   input.focus();
@@ -1393,7 +1395,7 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   const confirm = async (next?: EventTarget | null) => {
     if (closed || busy) return;
     const newItem = input.value.trim();
-    if (!newItem || newItem === current) {
+    if (!newItem || newItem === current || renamedPath(id, newItem, folder) === id) {
       closed = true;
       renderFileList();
       if (!(next instanceof HTMLElement)) entry(id)?.focus();
