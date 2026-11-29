@@ -68,15 +68,18 @@ impl CoreCommands {
                 .with_param(parameter(VAULT_ARCHIVE, "folder", ParamKind::Text))
                 .with_scope(CommandScope::writing(CommandReach::Documents)),
             // Una cartella è le sue voci: si spostano e si cestinano una alla
-            // volta coi verbi di una nota sola, e il raggio è quello di una
-            // rinomina — le voci e chi le linka.
+            // volta coi verbi di una nota sola. Il raggio però è il vault, non
+            // le note: spostare o cestinare una cartella riorganizza il vault
+            // anche quando non contiene voci, e una cartella vuota ha un piano
+            // senza note che si approva dal sommario. Col raggio delle note chi
+            // invoca leggerebbe quel piano come «niente da fare» (IMP-610).
             command(FOLDER_RENAME)
                 .with_param(parameter(FOLDER_RENAME, "folder", ParamKind::Text).required())
                 .with_param(parameter(FOLDER_RENAME, "to", ParamKind::Text).required())
-                .with_scope(CommandScope::writing(CommandReach::Documents)),
+                .with_scope(CommandScope::writing(CommandReach::Vault)),
             command(FOLDER_TRASH)
                 .with_param(parameter(FOLDER_TRASH, "folder", ParamKind::Text).required())
-                .with_scope(CommandScope::writing(CommandReach::Documents)),
+                .with_scope(CommandScope::writing(CommandReach::Vault)),
             // Una rinomina: riscrive anche chi linkava la nota.
             command(NOTES_FOLDER_PAGE)
                 .with_param(parameter(NOTES_FOLDER_PAGE, "doc", ParamKind::Document))
