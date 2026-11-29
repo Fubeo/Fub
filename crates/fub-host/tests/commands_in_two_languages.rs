@@ -16,8 +16,9 @@
 //! comando, né se un domani ne arriva uno nuovo.
 //!
 //! Le sole eccezioni sono le parole che in italiano si dicono come in inglese
-//! ([`SAME_IN_BOTH`]), e l'elenco si pretende esatto: una parola che nessun
-//! comando usa più va tolta, invece di restare a perdonare un caso che non c'è.
+//! ([`SAME_IN_BOTH`], più quelle dei disegni quando ci sono), e l'elenco si
+//! pretende esatto: una parola che nessun comando usa più va tolta, invece di
+//! restare a perdonare un caso che non c'è.
 
 use std::collections::BTreeSet;
 
@@ -40,13 +41,24 @@ const SAME_IN_BOTH: &[&str] = &[
     "Namespace",
     "Notion",
     "OpenDocument",
-    "PDF",
-    "PDF/A",
     "RTF",
-    "Storyboard",
     "Template",
     "XML",
 ];
+
+/// Le parole uguali nelle due lingue che arrivano solo con i disegni
+/// (`draw`): l'esportazione in PDF e il modello «Storyboard» del disegno
+/// nuovo. Senza quella feature nessun comando le usa, e l'elenco esatto le
+/// chiederebbe di togliere.
+#[cfg(feature = "draw")]
+const SAME_IN_BOTH_WITH_DRAWINGS: &[&str] = &["PDF", "PDF/A", "Storyboard"];
+#[cfg(not(feature = "draw"))]
+const SAME_IN_BOTH_WITH_DRAWINGS: &[&str] = &[];
+
+/// Le parole uguali nelle due lingue per scelta, con la build che si prova.
+fn same_in_both() -> impl Iterator<Item = &'static &'static str> {
+    SAME_IN_BOTH.iter().chain(SAME_IN_BOTH_WITH_DRAWINGS)
+}
 
 /// Il **buco noto**, scritto qui perché resti visibile: i nomi dei formati di
 /// «Esporta» vengono da `ExportTarget::name`, che nel contratto è una
@@ -105,7 +117,7 @@ fn untranslated(it: &[CommandSpec], en: &[CommandSpec]) -> (Vec<String>, BTreeSe
             if x.is_empty() || x != y {
                 continue;
             }
-            if SAME_IN_BOTH.contains(&x) {
+            if same_in_both().any(|word| *word == x) {
                 used.insert(x.to_string());
             } else if at.starts_with(EXPORT_FORMAT_NAMES) {
                 used.insert(EXPORT_FORMAT_NAMES.to_string());
@@ -134,8 +146,7 @@ fn every_command_changes_language_with_who_reads() {
          dichiara il comando, con una chiave (`Text::key`):\n  {}",
         found.join("\n  ")
     );
-    let stale: Vec<&&str> = SAME_IN_BOTH
-        .iter()
+    let stale: Vec<&&str> = same_in_both()
         .chain([&EXPORT_FORMAT_NAMES])
         .filter(|word| !used.contains(**word))
         .collect();
