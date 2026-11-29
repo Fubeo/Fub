@@ -165,6 +165,9 @@ pub const EDITOR_TYPEWRITER: &str = "editor.typewriter";
 pub const EDITOR_RTL: &str = "editor.rtl";
 /// L'anteprima di un link al passaggio vuole sempre Ctrl/Cmd, anche in Lettura.
 pub const EDITOR_PREVIEW_MODIFIER: &str = "editor.preview-modifier";
+/// Nei documenti di videoscrittura (Word) i commenti del file si vedono a
+/// margine della pagina, accanto al testo commentato. Di serie accesi.
+pub const EDITOR_RICH_COMMENT_MARGIN: &str = "editor.rich-comment-margin";
 pub const EDITOR_STRICT_LINE_BREAKS: &str = "editor.strict-line-breaks";
 /// Cosa inserisce Tab e con cosa si rientrano gli elenchi: `tab`, `2` o `4`
 /// spazi. Il default è quello che CodeMirror usava prima che fosse una scelta.
