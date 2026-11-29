@@ -824,6 +824,8 @@ export const IT_CORNICE = {
 "rich.standing.readonly.body": "Fub non sa ancora riscrivere tutto questo documento senza perdere qualcosa: lo apre in lettura per non rovinarlo. Puoi leggerlo, cercare, leggere i commenti e copiare.",
 "rich.standing.reason": "Perché {reason}",
 "rich.standing.find": "Cerca",
+"rich.standing.comments.one": "Leggi il commento",
+"rich.standing.comments": "Leggi i {count} commenti",
 "rich.standing.track": "Registra le modifiche",
 "rich.standing.track.stop": "Smetti di registrare",
 "rich.standing.place.para": "«{excerpt}»",
