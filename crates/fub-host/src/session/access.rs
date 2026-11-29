@@ -253,7 +253,11 @@ impl Host {
         // Costruire prima tutti i claim è parte della garanzia di unwind: se
         // una chiusura panica, gli elementi non ancora visitati vengono
         // comunque lasciati cadere e ritirano ciascuno il proprio marker.
-        claimed.into_iter().flat_map(CloseClaim::close).collect()
+        let troubles = claimed.into_iter().flat_map(CloseClaim::close).collect();
+        // Chi spegne l'app non perde l'ultima apertura dai recenti: la sua riga
+        // si scrive dopo l'apertura (UX-1800), e qui la si aspetta.
+        self.vaults.flush();
+        troubles
     }
 
     /// Restituisce la diagnostica tipizzata conservata dall'apertura del vault.

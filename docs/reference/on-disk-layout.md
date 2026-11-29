@@ -43,6 +43,11 @@ La cartella viene scelta in ordine:
 Se la cartella di configurazione non è disponibile, l'host può lavorare in
 memoria. Un file illeggibile non viene riscritto da uno stato vuoto.
 
+Aprire un vault cambia i recenti di `vaults.json` subito in memoria; un thread
+solo (`fub-registro-vault`) li scrive dopo sul disco, in ordine, perché il lock
+del file compagno e i due `fsync` non tengano ferma l'apertura (UX-1800). Un
+errore va nel log; `Host::close` aspetta le aperture ancora in coda.
+
 Lo stato di sync è di un vault, non della macchina. La chiave viene dallo
 SHA-256 della radice canonica del vault. La cartella tiene replica,
 abbinamento, coda, cursore, conflitti e l'endpoint a cui la coppia è legata. Un

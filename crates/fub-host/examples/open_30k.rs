@@ -120,8 +120,9 @@ impl Subscriber for OpeningSub {
 /// Il corpo di una nota: titolo, due tag, un paragrafo con due wikilink.
 fn body(the: usize, n: usize) -> String {
     format!(
-        "# Nota {the}\n\n#tag-{} #tag-{}\n\nA paragraph with recurring words like \
+        "---\ntitle: Nota {the}\ntags: [tag-{}]\nstato: aperta\n---\n\n# Nota {the}\n\n#tag-{} #tag-{}\n\nA paragraph with recurring words like \
          language, system, memory, and concurrency. See [[Nota {}]] and [[Nota {}]].\n",
+        the % 3,
         the % 5,
         (the * 7) % 5,
         (the + 1) % n,
@@ -188,6 +189,8 @@ fn print_report(name: &str, sub: &OpeningSub, open_ms: Duration, index_ms: Durat
     println!("{:<18} {:>9} {:>5}", "phase", "ms", "n");
     for phase in [
         "open",
+        "mount",
+        "recenti",
         "entries_load",
         "entries_decode",
         "scan_vault",
@@ -252,7 +255,12 @@ fn main() {
         }
     );
 
-    let host = Host::without_watcher();
+    // Una cartella di configurazione vera, come l'app: il registro dei vault
+    // e le impostazioni della macchina si scrivono sul disco, e la loro
+    // scrittura fa parte dell'apertura (UX-1800).
+    let config_dir = tempfile::tempdir().unwrap();
+    let config = Utf8PathBuf::from_path_buf(config_dir.path().to_path_buf()).unwrap();
+    let host = Host::without_watcher().with_config_dir(&config);
 
     // 1. Freddo: la prima apertura, tutto da leggere.
     scenario(&host, &root, "freddo", &sub);
@@ -267,4 +275,12 @@ fn main() {
     host.close_vault(&root).unwrap();
     touches(&root, n, touched_from_env());
     scenario(&host, &root, "tiepido", &sub);
+
+    // **Note nuove scritte ad app chiusa** (UX-1800): il caso di chi genera
+    // le note con uno script e poi apre l'app.
+    host.close_vault(&root).unwrap();
+    for the in 0..touched_from_env() {
+        std::fs::write(root.join(format!("Nuova {the}.md")), body(the, n)).unwrap();
+    }
+    scenario(&host, &root, "nuove", &sub);
 }

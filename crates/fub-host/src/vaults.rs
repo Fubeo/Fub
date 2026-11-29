@@ -37,9 +37,10 @@
 //! stato del registro e non porta mai con sé un workspace.
 
 use crate::custody::Custody;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
 
 use camino::{Utf8Path, Utf8PathBuf};
 use fub_abi::schema::SchemaVersion;
@@ -148,7 +149,35 @@ struct RegistryInner {
     /// Il file si è letto? Se no non lo si riscrive.
     readable: bool,
     entries: Custody<Vec<VaultEntry>>,
+    /// Il turno del **disco**: serializza le mutazioni di questo processo dal
+    /// lock del file compagno fino all'elenco fuso che entra in memoria.
+    ///
+    /// È suo e non il turno di scrittura della [`Custody`] (UX-1800): quel
+    /// turno lo prende anche chi aggiorna soltanto la memoria, cioè
+    /// un'apertura annotata (vedi [`Deferred`]), e tenerlo per la durata di un
+    /// `fsync` faceva aspettare il disco proprio a chi apre.
+    disk: Mutex<()>,
+    /// Le aperture già in memoria e non ancora sul disco, e chi le scrive.
+    deferred: Mutex<Deferred>,
     closed: AtomicBool,
+}
+
+/// Le aperture annotate in memoria che il disco non ha ancora (UX-1800).
+///
+/// Aprire un vault aggiorna l'ordine dei recenti, e quell'aggiornamento è una
+/// scrittura durevole: lock del file compagno (fino a due secondi se un'altra
+/// installazione lo tiene), rilettura, `fsync` del file e della cartella. Su un
+/// disco occupato quell'`fsync` dura secondi, e l'apertura lo aspettava tutto
+/// con la schermata «Apro…» davanti, per una riga di comodità. Adesso
+/// l'apertura annota in memoria e torna; un thread solo scrive le annotazioni
+/// sul disco **in ordine**, una dopo l'altra, e chi chiude il registro aspetta
+/// che abbia finito ([`VaultRegistry::flush`]).
+#[derive(Default)]
+struct Deferred {
+    /// Radice e istante di ogni apertura annotata, dalla più vecchia.
+    opened: VecDeque<(String, u64)>,
+    /// Il thread che le scrive, se ce n'è uno al lavoro.
+    writer: Option<JoinHandle<()>>,
 }
 
 impl VaultRegistry {
@@ -166,6 +195,8 @@ impl VaultRegistry {
                     path: Some(path.to_owned()),
                     readable: warning.is_none(),
                     entries: Custody::new("il registro dei vault", entries),
+                    disk: Mutex::new(()),
+                    deferred: Mutex::new(Deferred::default()),
                     closed: AtomicBool::new(false),
                 }),
             },
@@ -180,6 +211,8 @@ impl VaultRegistry {
                 path: None,
                 readable: true,
                 entries: Custody::empty("il registro dei vault"),
+                disk: Mutex::new(()),
+                deferred: Mutex::new(Deferred::default()),
                 closed: AtomicBool::new(false),
             }),
         }
@@ -194,8 +227,19 @@ impl VaultRegistry {
 
     /// Chiude esplicitamente il servizio. Gli handle già clonati restano sicuri
     /// da distruggere, ma dopo questo punto non accettano nuove mutazioni.
+    ///
+    /// Le aperture annotate e non ancora scritte si scrivono **prima** di
+    /// chiudere: chiudere l'app subito dopo aver aperto un vault non deve
+    /// togliere il vault dai recenti.
     pub fn shutdown(&self) {
+        self.inner.flush();
         self.inner.closed.store(true, Ordering::Release);
+    }
+
+    /// Aspetta che le aperture annotate siano passate dal disco (riuscite o
+    /// fallite: un fallimento finisce nel log, come prima).
+    pub fn flush(&self) {
+        self.inner.flush();
     }
 
     /// Indica se l'owner ha già chiuso il servizio.
@@ -382,7 +426,15 @@ impl RegistryInner {
     /// Chi passa una forma sola non paga niente: `retain` guarda una stringa in
     /// più per voce.
     fn forget(&self, forms: &[Utf8PathBuf]) -> Result<(), PluginError> {
-        self.mutate(|next| next.retain(|and| !forms.iter().any(|f| f.as_str() == and.root)))
+        let forgotten = |root: &str| forms.iter().any(|f| f.as_str() == root);
+        self.mutate(|next| {
+            // Anche un'apertura annotata e non ancora scritta si dimentica: se
+            // restasse in coda, il thread la riscriverebbe dopo il `forget`.
+            lock(&self.deferred)
+                .opened
+                .retain(|(root, _)| !forgotten(root));
+            next.retain(|and| !forgotten(&and.root));
+        })
     }
 
     /// Come per lo store di configurazione: **su disco prima, in memoria dopo**.
@@ -391,53 +443,120 @@ impl RegistryInner {
     /// avrebbe modo di saperlo.
     fn update(&self, root: &Utf8Path, f: impl FnOnce(&mut VaultEntry)) -> Result<(), PluginError> {
         let root = root.as_str();
-        self.mutate(|next| {
-            match next.iter_mut().find(|and| and.root == root) {
-                Some(entry) => f(entry),
-                None => {
-                    let mut entry = VaultEntry {
-                        root: root.to_string(),
-                        name: String::new(),
-                        icon: None,
-                        favorite: false,
-                        // Una voce nasce **adesso**, anche quando il gesto che
-                        // la crea non è un'apertura. Zero è l'epoca, cioè per
-                        // il tetto qui sotto «la più vecchia di tutte»: il
-                        // vault a cui l'utente ha appena dato un nome sarebbe
-                        // stato il primo a essere sfrattato, e fino ad allora
-                        // l'ultimo dell'elenco. La data sta qui e non nei
-                        // singoli mutatori perché è del **nascere** e non del
-                        // gesto: chi aggiungerà un `set_…` la eredita senza
-                        // doverla sapere, e chi apre davvero la sovrascrive
-                        // subito sotto con la sua (`note_opened`).
-                        last_opened: fub_kernel::time::now_unix_millis(),
-                        keys_seen: BTreeMap::new(),
-                    };
-                    f(&mut entry);
-                    next.push(entry);
+        self.mutate(|next| update_entry(next, root, f))
+    }
+
+    /// Annota un'apertura **subito in memoria** e la lascia scrivere sul disco
+    /// al thread delle annotazioni (vedi [`Deferred`]).
+    ///
+    /// L'esito del disco non torna a chi apre: `notes_opened` lo dava solo per
+    /// metterlo nel log, e il log lo scrive adesso il thread. Un registro senza
+    /// file risponde subito come [`notes_opened`](Self::notes_opened), e un
+    /// file che all'apertura non si è letto rifiuta subito come lei: in tutti e
+    /// due i casi il disco non si tocca.
+    fn notes_opened_deferred(
+        self: &Arc<Self>,
+        root: &Utf8Path,
+        now: u64,
+    ) -> Result<(), PluginError> {
+        self.ensure_open()?;
+        let Some(path) = &self.path else {
+            return self.notes_opened(root, now);
+        };
+        self.refusal(path)?;
+        let mut deferred = lock(&self.deferred);
+        update_entry(&mut *self.entries.write()?, root.as_str(), |entry| {
+            entry.last_opened = now;
+        });
+        deferred.opened.push_back((root.as_str().to_owned(), now));
+        let running = deferred
+            .writer
+            .as_ref()
+            .is_some_and(|writer| !writer.is_finished());
+        if running {
+            return Ok(());
+        }
+        if let Some(finished) = deferred.writer.take() {
+            // Un thread uscito con la coda ancora piena è caduto: la coda
+            // resta, e la riprende quello nuovo.
+            let _ = finished.join();
+        }
+        let inner = Arc::clone(self);
+        match std::thread::Builder::new()
+            .name("fub-registro-vault".into())
+            .spawn(move || inner.write_deferred())
+        {
+            Ok(writer) => {
+                deferred.writer = Some(writer);
+                Ok(())
+            }
+            Err(and) => {
+                // Niente thread: si scrive qui, come prima. Lento, non sbagliato.
+                tracing::warn!(
+                    target: "fub.host",
+                    "registro dei vault: niente thread di scrittura ({and})"
+                );
+                drop(deferred);
+                self.write_deferred();
+                Ok(())
+            }
+        }
+    }
+
+    /// Il lavoro del thread delle annotazioni: scrive la più vecchia e la toglie
+    /// dalla coda, e ricomincia finché la coda non è vuota.
+    ///
+    /// La toglie **dentro** la mutazione, sotto il turno del disco: un `forget`
+    /// che arriva intanto o la trova ancora in coda e la toglie lui, o la trova
+    /// già nel file e la toglie da lì. Mai tutte e due le cose a metà.
+    fn write_deferred(&self) {
+        loop {
+            {
+                let mut deferred = lock(&self.deferred);
+                if deferred.opened.is_empty() {
+                    deferred.writer = None;
+                    return;
                 }
             }
-            // Il tetto si applica **dopo** l'aggiornamento e ai soli non
-            // preferiti, così l'ultimo aperto non può mai essere quello che
-            // esce.
-            let mut recent: Vec<usize> = next
-                .iter()
-                .enumerate()
-                .filter(|(_, and)| !and.favorite)
-                .map(|(the, _)| the)
-                .collect();
-            if recent.len() > RECENT {
-                recent.sort_by_key(|&the| std::cmp::Reverse(next[the].last_opened));
-                let to_remove: std::collections::BTreeSet<usize> =
-                    recent.into_iter().skip(RECENT).collect();
-                let mut the = 0;
-                next.retain(|_| {
-                    let keep = !to_remove.contains(&the);
-                    the += 1;
-                    keep
-                });
+            let mut taken = false;
+            let written = self.mutate(|disk| {
+                if let Some((root, now)) = lock(&self.deferred).opened.pop_front() {
+                    update_entry(disk, &root, |entry| entry.last_opened = now);
+                }
+                taken = true;
+            });
+            if let Err(and) = written {
+                if !taken {
+                    // Rifiutata prima di toccare il file (registro chiuso,
+                    // file illeggibile): l'annotazione non passerà, e lasciarla
+                    // in testa vorrebbe dire riprovarla per sempre.
+                    lock(&self.deferred).opened.pop_front();
+                }
+                // Solo log, come quando la scrittura stava dentro l'apertura:
+                // il registro dei recenti è una comodità, e non scriversi
+                // perde al più un path dall'elenco (0062).
+                tracing::warn!(target: "fub.host", "registro dei vault: {and}");
             }
-        })
+        }
+    }
+
+    /// Aspetta il thread delle annotazioni, finché la coda non è vuota.
+    fn flush(&self) {
+        loop {
+            let writer = lock(&self.deferred).writer.take();
+            match writer {
+                Some(writer) => {
+                    let _ = writer.join();
+                }
+                None => break,
+            }
+        }
+        // Un thread caduto lascia la coda piena e nessuno che la scriva: chi
+        // chiude la scrive qui.
+        let pending = !lock(&self.deferred).opened.is_empty();
+        if pending {
+            self.write_deferred();
+        }
     }
 
     fn ensure_open(&self) -> Result<(), PluginError> {
@@ -466,10 +585,16 @@ impl RegistryInner {
     /// la scrittura atomica fa un `fsync` che su un disco occupato dura secondi:
     /// dentro il prestito, ogni lettura del registro — l'elenco dei vault che la
     /// finestra di avvio disegna — restava ferma per tutto quel tempo. Il turno
-    /// di scrittura serializza le mutazioni di questo processo, quindi l'ordine
-    /// in cui gli elenchi fusi entrano in memoria è quello in cui sono arrivati
-    /// sul disco: un elenco vecchio non copre uno nuovo. La memoria si aggiorna
-    /// solo a scrittura riuscita, come prima.
+    /// del disco ([`disk`](Self::disk)) serializza le mutazioni di questo
+    /// processo, quindi l'ordine in cui gli elenchi fusi entrano in memoria è
+    /// quello in cui sono arrivati sul disco: un elenco vecchio non copre uno
+    /// nuovo. La memoria si aggiorna solo a scrittura riuscita, come prima.
+    ///
+    /// **Le aperture annotate e non ancora scritte restano in memoria** anche
+    /// quando entra l'elenco fuso di un altro gesto, perché il disco non le ha
+    /// ancora: si riapplicano sopra di lui, nell'ordine in cui sono avvenute.
+    /// Chi la scrive la toglie dalla coda dentro `f`, cioè sotto il turno del
+    /// disco: da lì la porta l'elenco fuso.
     fn mutate(&self, f: impl FnOnce(&mut Vec<VaultEntry>)) -> Result<(), PluginError> {
         self.ensure_open()?;
         let Some(path) = &self.path else {
@@ -477,7 +602,7 @@ impl RegistryInner {
             return Ok(());
         };
         self.refusal(path)?;
-        let _turn = self.entries.write_turn();
+        let _turn = lock(&self.disk);
         // L'aggiornamento parla una lingua sola (`String`) e qui gli esiti sono
         // due: il mondo — un disco pieno, un file che non si rilegge — e un
         // difetto nostro, cioè una struttura che non si serializza. La seconda
@@ -495,7 +620,12 @@ impl RegistryInner {
             Some(d) => PluginError::Internal(d.into()),
             None => PluginError::Io(and.into()),
         })?;
-        *self.entries.write()? = merged;
+        let deferred = lock(&self.deferred);
+        let mut next = merged;
+        for (root, now) in &deferred.opened {
+            update_entry(&mut next, root, |entry| entry.last_opened = *now);
+        }
+        *self.entries.write()? = next;
         Ok(())
     }
 
@@ -544,6 +674,26 @@ impl VaultRegistryHandle {
         self.inner.notes_opened(root, now)
     }
 
+    /// Registra un'apertura in memoria subito e sul disco più tardi, in
+    /// ordine: è la via di chi apre un vault, che non aspetta il disco per una
+    /// riga di comodità (UX-1800). L'errore che torna è solo quello che si sa
+    /// senza toccare il disco; quelli del disco finiscono nel log.
+    pub fn notes_opened_deferred(&self, root: &Utf8Path, now: u64) -> Result<(), PluginError> {
+        self.inner.notes_opened_deferred(root, now)
+    }
+
+    /// Aspetta che le aperture registrate siano passate dal disco.
+    pub fn flush(&self) {
+        self.inner.flush();
+    }
+
+    /// Tiene il turno del disco: ogni scrittura del registro aspetta finché la
+    /// guardia vive. Solo per i test, che così fermano il disco senza tempi.
+    #[cfg(test)]
+    pub(crate) fn hold_disk_turn(&self) -> MutexGuard<'_, ()> {
+        lock(&self.inner.disk)
+    }
+
     /// Appunta o rimuove un vault dai preferiti.
     pub fn set_favorite(&self, root: &Utf8Path, favorite: bool) -> Result<(), PluginError> {
         self.inner.set_favorite(root, favorite)
@@ -582,6 +732,63 @@ impl VaultRegistryHandle {
     pub fn is_shutdown(&self) -> bool {
         self.inner.closed.load(Ordering::Acquire)
     }
+}
+
+/// Applica `f` alla voce di `root`, creandola se manca, e poi il tetto dei
+/// recenti: la mutazione di ogni gesto che tocca una voce sola.
+fn update_entry(next: &mut Vec<VaultEntry>, root: &str, f: impl FnOnce(&mut VaultEntry)) {
+    match next.iter_mut().find(|and| and.root == root) {
+        Some(entry) => f(entry),
+        None => {
+            let mut entry = VaultEntry {
+                root: root.to_string(),
+                name: String::new(),
+                icon: None,
+                favorite: false,
+                // Una voce nasce **adesso**, anche quando il gesto che
+                // la crea non è un'apertura. Zero è l'epoca, cioè per
+                // il tetto qui sotto «la più vecchia di tutte»: il
+                // vault a cui l'utente ha appena dato un nome sarebbe
+                // stato il primo a essere sfrattato, e fino ad allora
+                // l'ultimo dell'elenco. La data sta qui e non nei
+                // singoli mutatori perché è del **nascere** e non del
+                // gesto: chi aggiungerà un `set_…` la eredita senza
+                // doverla sapere, e chi apre davvero la sovrascrive
+                // subito sotto con la sua (`note_opened`).
+                last_opened: fub_kernel::time::now_unix_millis(),
+                keys_seen: BTreeMap::new(),
+            };
+            f(&mut entry);
+            next.push(entry);
+        }
+    }
+    // Il tetto si applica **dopo** l'aggiornamento e ai soli non
+    // preferiti, così l'ultimo aperto non può mai essere quello che
+    // esce.
+    let mut recent: Vec<usize> = next
+        .iter()
+        .enumerate()
+        .filter(|(_, and)| !and.favorite)
+        .map(|(the, _)| the)
+        .collect();
+    if recent.len() > RECENT {
+        recent.sort_by_key(|&the| std::cmp::Reverse(next[the].last_opened));
+        let to_remove: std::collections::BTreeSet<usize> =
+            recent.into_iter().skip(RECENT).collect();
+        let mut the = 0;
+        next.retain(|_| {
+            let keep = !to_remove.contains(&the);
+            the += 1;
+            keep
+        });
+    }
+}
+
+/// Il lucchetto di una delle code del registro. Un thread caduto con il
+/// lucchetto in mano non rende la coda illeggibile: dentro c'è un elenco di
+/// aperture o un turno, che restano validi.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// L'elenco com'è sul disco. **Assente = nessun vault conosciuto**, che è ciò
@@ -979,5 +1186,128 @@ mod tests {
         assert_eq!(reg.list().len(), 2, "la mutazione è arrivata in memoria");
         let (reopened, _) = VaultRegistry::open(&path);
         assert_eq!(reopened.handle().list().len(), 2, "e sul disco");
+    }
+
+    fn roots(entries: Vec<VaultEntry>) -> Vec<String> {
+        entries.into_iter().map(|e| e.root).collect()
+    }
+
+    /// UX-1800: chi apre un vault non aspetta il disco del registro. Con il
+    /// turno del disco tenuto (un `fsync` lungo, il lock di un'altra
+    /// installazione) la via differita torna, la memoria ha già il vault e il
+    /// disco lo riceve appena il turno si libera.
+    #[test]
+    fn a_deferred_open_returns_before_the_disk_and_reaches_it_after() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = Utf8PathBuf::from_path_buf(dir.path().join("vaults.json")).unwrap();
+        let (owner, _warning) = VaultRegistry::open(&path);
+        let reg = owner.handle();
+        reg.notes_opened(Utf8Path::new("/a"), 1).unwrap();
+
+        let turn = reg.hold_disk_turn();
+        reg.notes_opened_deferred(Utf8Path::new("/b"), 2).unwrap();
+        assert_eq!(
+            roots(reg.list()),
+            ["/b", "/a"],
+            "la memoria ha già l'apertura"
+        );
+        let (on_disk, _) = VaultRegistry::open(&path);
+        assert_eq!(
+            roots(on_disk.handle().list()),
+            ["/a"],
+            "il disco non ancora"
+        );
+
+        drop(turn);
+        reg.flush();
+        let (on_disk, _) = VaultRegistry::open(&path);
+        assert_eq!(
+            roots(on_disk.handle().list()),
+            ["/b", "/a"],
+            "dopo il flush il disco ha l'apertura"
+        );
+    }
+
+    /// Un altro gesto che scrive mentre due aperture aspettano il thread non le
+    /// copre con il suo elenco fuso, e le aperture arrivano sul disco.
+    #[test]
+    fn another_gesture_does_not_hide_a_pending_open() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = Utf8PathBuf::from_path_buf(dir.path().join("vaults.json")).unwrap();
+        let (owner, _warning) = VaultRegistry::open(&path);
+        let reg = owner.handle();
+        reg.notes_opened(Utf8Path::new("/a"), 1).unwrap();
+
+        // Il turno tenuto ferma il thread delle annotazioni prima del file, e
+        // il gesto concorrente si mette in fila dietro.
+        let turn = reg.hold_disk_turn();
+        reg.notes_opened_deferred(Utf8Path::new("/b"), 2).unwrap();
+        reg.notes_opened_deferred(Utf8Path::new("/c"), 3).unwrap();
+        let favorite = {
+            let reg = reg.clone();
+            std::thread::spawn(move || reg.set_favorite(Utf8Path::new("/a"), true))
+        };
+        drop(turn);
+        favorite.join().unwrap().unwrap();
+        let listed = roots(reg.list());
+        assert!(
+            listed.contains(&"/b".to_string()) && listed.contains(&"/c".to_string()),
+            "le aperture restano in memoria: {listed:?}"
+        );
+
+        reg.flush();
+        let (on_disk, _) = VaultRegistry::open(&path);
+        let entries = on_disk.handle().list();
+        let opened = |root: &str| {
+            entries
+                .iter()
+                .find(|e| e.root == root)
+                .map(|e| e.last_opened)
+        };
+        assert_eq!(opened("/b"), Some(2));
+        assert_eq!(opened("/c"), Some(3));
+        assert!(entries.iter().any(|e| e.root == "/a" && e.favorite));
+    }
+
+    /// Dimenticare un vault la cui apertura aspetta ancora il thread toglie
+    /// anche l'apertura: il thread non lo riscrive dopo il `forget`.
+    #[test]
+    fn forgetting_drops_a_pending_open() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = Utf8PathBuf::from_path_buf(dir.path().join("vaults.json")).unwrap();
+        let (owner, _warning) = VaultRegistry::open(&path);
+        let reg = owner.handle();
+
+        let turn = reg.hold_disk_turn();
+        reg.notes_opened_deferred(Utf8Path::new("/b"), 2).unwrap();
+        let forgetting = {
+            let reg = reg.clone();
+            std::thread::spawn(move || reg.forget(&[Utf8PathBuf::from("/b")]))
+        };
+        drop(turn);
+        forgetting.join().unwrap().unwrap();
+        reg.flush();
+
+        assert!(reg.list().is_empty(), "in memoria non c'è più");
+        let (on_disk, _) = VaultRegistry::open(&path);
+        assert!(
+            on_disk.handle().list().is_empty(),
+            "e il disco non lo riscrive"
+        );
+    }
+
+    /// Chiudere il registro subito dopo un'apertura non la perde.
+    #[test]
+    fn shutdown_writes_the_pending_opens_first() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = Utf8PathBuf::from_path_buf(dir.path().join("vaults.json")).unwrap();
+        let (owner, _warning) = VaultRegistry::open(&path);
+        let reg = owner.handle();
+        let turn = reg.hold_disk_turn();
+        reg.notes_opened_deferred(Utf8Path::new("/b"), 2).unwrap();
+        drop(turn);
+        owner.shutdown();
+        let (on_disk, _) = VaultRegistry::open(&path);
+        assert_eq!(roots(on_disk.handle().list()), ["/b"]);
     }
 }
