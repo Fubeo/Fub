@@ -60,6 +60,7 @@ import { t } from "../../../../i18n/strings";
 import { parseWikilinkInner } from "../../../../rules/syntax";
 import { formatKindOf } from "../../../../ui/format-kind";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
+import { EMBED_ARRIVAL } from "./embed-anchor";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, spanOf } from "./blocks/selection";
 import { innermostAt } from "./blocks/model";
 import { modelOf } from "./blocks/transform";
@@ -462,8 +463,7 @@ export interface LiveCardBoards {
   create(id: string, text: string): Promise<void>;
 }
 
-/// Ciò che la shell dà alle schede di una nota. Senza, un embed di file resta
-/// la resa di sempre.
+/// Ciò che la shell dà alle schede di una nota. Senza, un embed di file resta la resa di sempre.
 export interface LiveCardsPort {
   /// L'ospite, con un `import()` la prima volta; `null` se non c'è (un'altra
   /// finestra): le schede dicono solo il file, con «Apri».
@@ -491,8 +491,7 @@ export interface LiveCardsHost {
   /// Il testo della nota fra `from` e `to`, adesso: le schede dentro le
   /// colonne (T42) leggono da qui il loro embed. Senza, lì non ci sono schede.
   text?(from: number, to: number): string | null;
-  /// Le porte per creare la lavagna di «Annota» (T49). Senza, «Annota» non
-  /// c'è.
+  /// Le porte per creare la lavagna di «Annota» (T49). Senza, «Annota» non c'è.
   readonly boards?: LiveCardBoards;
   /// Dice alla persona perché un gesto non va (un «Estrai» spento, una
   /// lavagna che non si crea). Senza, il perché resta nel titolo del pulsante.
@@ -513,8 +512,7 @@ const KIND_ICON: Readonly<Record<CardKind, string>> = {
   canvas: "dashboard",
 };
 
-/// Le figure che il set non ha: «Apri» (come quella della trasclusione) e «A
-/// tutta pagina».
+/// Le figure che il set non ha: «Apri» (come quella della trasclusione) e «A tutta pagina».
 const ICONS: Readonly<Record<string, readonly string[]>> = {
   "live-card-open": ["M13.5 4.5h6v6", "M19.5 4.5 12 12", "M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5v-10.5a1.5 1.5 0 0 1 1.5-1.5h4.5"],
   "live-card-full": ["M14.25 4.5h5.25v5.25", "M19.5 4.5 13.5 10.5", "M9.75 19.5H4.5v-5.25", "M4.5 19.5l6-6"],
@@ -1007,6 +1005,8 @@ export class LiveCard {
   }
 
   #freshBody(): HTMLElement {
+    // Il corpo cambia altezza: la Scrittura tiene fermo il punto di lettura (UX-019).
+    this.root.dispatchEvent(new Event(EMBED_ARRIVAL, { bubbles: true }));
     this.#bodyLife?.close();
     this.#bodyLife = null;
     this.#cardView = null;

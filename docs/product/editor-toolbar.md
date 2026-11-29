@@ -15,7 +15,7 @@ Citazione, Elenco puntato, Elenco di attività, e «Altri titoli ▸»; in
 Scrittura ogni voce dice la sua scorciatoia della serie Ctrl Alt, da Ctrl
 Alt 0 per il testo a Ctrl Alt 8 per il codice, come il prototipo);
 grassetto, corsivo, link (fa ciò che fa Ctrl K: la finestra «Collegamento»
-in Scrittura, il wikilink in Sorgente), elenco e compito; i comandi che un plugin mette
+in Scrittura, il wikilink in Sorgente, con la scelta della nota se è vuoto), elenco e compito; i comandi che un plugin mette
 nella barra. A destra «+ Inserisci» apre gli stessi blocchi del «/», coi
 nomi scritti e divisi per sezione, con un campo per cercarli: si inseriscono
 sotto il blocco del cursore.

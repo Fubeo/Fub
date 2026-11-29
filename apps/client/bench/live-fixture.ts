@@ -52,6 +52,31 @@ const TRANSCLUSION_MEETING = [
   "",
 ].join("\n");
 
+/// Il salto degli incorporati (UX-019): una nota lunga con la trasclusione e
+/// una scheda di foglio lontane dall'inizio (`workbook=1`), che la nota
+/// disegna solo quando lo scorrimento ci arriva. La sonda scorre fino a
+/// ognuna, si ferma e guarda se il testo sotto resta dove sta.
+const embedJumpProse = (from: number, n: number): string[] =>
+  Array.from({ length: n }, (_, i) => [
+    `Paragrafo ${from + i}: una riga di prosa abbastanza lunga da andare a capo nel foglio, come il testo vero di una nota.`,
+    "",
+  ]).flat();
+const EMBED_JUMP_NOTE = [
+  "# Nota lunga con incorporati",
+  "",
+  ...embedJumpProse(1, 24),
+  "![[Riunioni/2026-11-04#Decisioni]]",
+  "",
+  "Sotto la nota riportata: questa riga non deve spostarsi.",
+  "",
+  ...embedJumpProse(25, 24),
+  "![[Conti.xlsx#Conti!A1:C4]]",
+  "",
+  "Sotto la scheda del foglio: questa riga non deve spostarsi.",
+  "",
+  ...embedJumpProse(49, 24),
+].join("\n");
+
 /// La scheda di documento (T44): il verbale in ODT del banco, con la
 /// proiezione vera di `fub-format-rich` (`tests/ts_bench.rs`), incorporato da
 /// solo nel paragrafo; e un documento lungo, di cento pagine, che la scheda
@@ -1019,6 +1044,7 @@ export const LIVE_CASES: Readonly<Record<string, LiveCase>> = {
   "esporta-blocchi": { text: EXPORT_BLOCKS_NOTE, cursor: null },
   // Il sorgente aperto (T58): il cursore nel recinto, dopo «Posti liberi?».
   "diagramma-sorgente": { text: DIAGRAM_NOTE, cursor: DIAGRAM_NOTE.indexOf("Posti liberi?") + "Posti liberi?".length },
+  "salto-incorporati": { text: EMBED_JUMP_NOTE, cursor: null, files: { [TRANSCLUSION_ORIGIN]: TRANSCLUSION_MEETING } },
   trasclusione: { text: TRANSCLUSION_NOTE, cursor: null, files: { [TRANSCLUSION_ORIGIN]: TRANSCLUSION_MEETING } },
   sincronizzato: { text: SYNCED_NOTE, cursor: null, files: { [TRANSCLUSION_ORIGIN]: SYNCED_MEETING } },
   "schede-vive": { text: LIVE_CARDS_NOTE, cursor: null, files: { "Casa/foto-appartamento.zip": "" } },

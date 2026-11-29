@@ -191,7 +191,11 @@ Sottolineato, Barrato, Codice in riga, Link, Colore e «Commenta». Ogni
 pulsante esegue l'azione della sua scorciatoia, con lo stesso passo
 d'annullamento, e la sua didascalia dice la scorciatoia vera della persona
 (Ctrl B, Ctrl K, Ctrl Alt M…). «Link» fa ciò che fa Ctrl K: il riquadro
-del link («Inserisci un link») in Scrittura, il wikilink in Sorgente. Il link
+del link («Inserisci un link») in Scrittura, il wikilink in Sorgente. In
+Sorgente il wikilink va attorno alla selezione o alla parola, o vuoto al
+cursore, mai altrove; un `[[]]` vuoto apre subito la scelta della nota (come
+«Collega a una nota…» del prototipo), Esc la chiude e un altro Ctrl K toglie
+il link. Il link
 ha un nome solo, «Link», in mini-barra, menu, riquadro e barra di formato,
 come il titolo del comando del registro; anche il pulsante «Link» della barra
 di formato fa ciò che fa Ctrl K. «Colore» apre

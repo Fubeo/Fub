@@ -15,8 +15,8 @@ l'icona della specie, il nome del file e la parte mostrata («p. 3»); al
 passaggio, da attiva e al tocco **Apri** (il file nella sua linguetta, alla
 parte) e **A tutta pagina** (la scheda alta quanto la vista; «Torna alla nota»
 la riporta com'era). Mentre il file arriva dice «Apro …», già alta quanto la
-vista che avrà (scritta nell'embed o della specie; una riga resta riga): il
-testo sotto non si sposta.
+vista che avrà (scritta nell'embed o della specie; una riga resta riga); poi il
+punto di lettura resta fermo ([come le note](editor-transclusion.md)).
 
 Non sono schede le note ([trasclusione viva](editor-transclusion.md)), le
 immagini, i suoni, i video e le Basi, che la nota mostra a modo suo; una lavagna
