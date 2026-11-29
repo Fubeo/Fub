@@ -561,6 +561,24 @@ describe("la superficie scelta per una linguetta", () => {
     expect(activeTab(right, l)).toEqual({ k: "doc", doc: "a.svg", override: SVG });
   });
 
+  it("portata su una linguetta di un altro riquadro cade al posto detto e lì diventa l'attiva (UX-044)", () => {
+    const l = newItem();
+    openIn("main", "a.md", l);
+    openIn("main", "b.md", l);
+    const right = split("main", "row", l)!;
+    openIn(right, "c.md", l);
+    openIn(right, "d.md", l);
+    const docs = (pane: string) => l.panes[pane]!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k));
+    const before = docs(right);
+    expect(moveTabToPane("main", 0, right, l, 0)).toBe(true);
+    expect(docs(right)).toEqual(["a.md", ...before]);
+    expect(activeTab(right, l)).toMatchObject({ k: "doc", doc: "a.md" });
+    // Un posto che non regge vale «in fondo», come senza posto.
+    expect(moveTabToPane("main", 0, right, l, 99)).toBe(true);
+    expect(docs(right)).toEqual(["a.md", ...before, "b.md"]);
+    expect(l.panes[right]!.active).toBe(docs(right).length - 1);
+  });
+
   it("la cronologia ricorda la linguetta com'era, anche dopo averla chiusa", () => {
     const l = newItem();
     openIn("main", "a.svg", l);
