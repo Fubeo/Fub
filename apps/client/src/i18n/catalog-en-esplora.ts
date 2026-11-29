@@ -871,6 +871,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.sort.asc": "Ascending",
 "base.sort.desc": "Descending",
 "base.columns.title": "Properties of the {name} view",
+"base.linked_from.label": "Linked from · {key}",
 "base.columns.hint": "Drag to change the order; from the keyboard, Alt+↑ and Alt+↓.",
 "base.columns.move": "Drag {name} to move it",
 "base.columns.note_fixed": "always first",

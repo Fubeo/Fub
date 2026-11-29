@@ -3,6 +3,7 @@
 // piano ha letto dal file e tornano quella da scrivere con `base.view.set`.
 // Nessuna cambia ciò che il gesto non tocca: un ordinamento secondario
 // scritto a mano resta dov'era, e così le colonne che non si nascondono.
+import { LINKED_FROM } from "./linked-from";
 
 /// Una chiave dell'ordinamento, come la scrive il modello (`SortDef`).
 export interface SortEntry {
@@ -42,10 +43,11 @@ export function propertyName(key: string): string {
 }
 
 /// Una colonna che non è una proprietà della nota: `file.*` (il file), `formula.*`
-/// (una formula della Base) e `container.*` (il file che ospita la Base). Si
-/// legge e non si scrive: la sua cella è testo, e una scrittura è rifiutata.
+/// (una formula della Base), `container.*` (il file che ospita la Base) e
+/// `linked_from.*` (le note che legano la riga). Si legge e non si scrive: la
+/// sua cella è testo, e una scrittura è rifiutata.
 export function readOnlyColumn(key: string): boolean {
-  return key.startsWith("file.") || key.startsWith("formula.") || key.startsWith("container.");
+  return key.startsWith("file.") || key.startsWith("formula.") || key.startsWith("container.") || key.startsWith(LINKED_FROM);
 }
 
 /// Due chiavi nominano la stessa proprietà? `prop.stato` e `stato` sì.

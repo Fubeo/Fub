@@ -952,6 +952,7 @@ export const IT_ESPLORA = {
 "base.sort.asc": "Crescente",
 "base.sort.desc": "Decrescente",
 "base.columns.title": "Proprietà della vista {name}",
+"base.linked_from.label": "Collegata da · {key}",
 "base.columns.hint": "Trascina per cambiare l'ordine; dalla tastiera, Alt+↑ e Alt+↓.",
 "base.columns.move": "Trascina {name} per spostarla",
 "base.columns.note_fixed": "sempre la prima",

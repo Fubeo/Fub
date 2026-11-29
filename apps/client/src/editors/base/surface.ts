@@ -42,6 +42,7 @@ import { writeClipboardText } from "../../platform/clipboard";
 import { composingKey } from "../../kit/ime";
 import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
+import { relationKeys } from "../../state/relation-linkers";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
 /// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
@@ -557,7 +558,7 @@ export function mountBaseSurface(
       busy: busy || sequencing > 0,
       properties: rowProperties(),
       suggestions,
-      kinds,
+      kinds, relationKeys: () => relationKeys(propertyTypes),
       decimal: decimalOf(resolvedLanguage()),
       containerFile: options.sourceInNote ? container : null,
     });
@@ -1883,6 +1884,7 @@ export function mountBaseSurface(
     const next = parsePropertyTypes(raw);
     if (sameTypes(next, propertyTypes)) return;
     propertyTypes = next;
+    pushModel();
     if (plan?.viewType === "kanban") draw();
   };
   // Gli host delle tessere ammessi su questa macchina, riletti quando la
