@@ -160,13 +160,16 @@ export class DiagramLive {
           element.remove();
           this.trying = null;
         } else {
+          // Nessun disegno buono ancora: niente didascalia, perché il suo
+          // invito («Un titolo per il diagramma») starebbe sotto il vuoto,
+          // come un titolo che nessuno ha scritto (IMP-6102). Arriva col
+          // primo disegno riuscito.
           this.shown?.destroy();
           this.shown?.element.remove();
           this.shown?.caption.remove();
           this.shown = view;
           this.trying = null;
           element.classList.remove("cm-fub-diagram-trying");
-          this.root.append(view.caption);
         }
         this.tell(this.problem, this.shown.element.dataset.state === "ready");
         this.measure();
