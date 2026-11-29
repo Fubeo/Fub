@@ -140,6 +140,8 @@ impl Family {
 
 #[path = "a_named_rule_is_declared/regole.rs"]
 mod regole;
+#[path = "a_named_rule_is_declared/regole_seguito.rs"]
+mod regole_seguito;
 use regole::rules;
 
 // ---------------------------------------------------------------------------
