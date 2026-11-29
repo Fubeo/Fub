@@ -219,6 +219,9 @@ fn required(plan: &Planned<'_>) -> Result<Vec<String>, PluginError> {
             keys.insert(key.to_string());
         }
     }
+    // Una colonna `linked_from.K` legge la Relazione K di ogni riga, per
+    // trovare le note che legano: le righe arrivano a `derive` con K.
+    keys.extend(linked_from_keys(plan));
     if let Some(map) = &plan.view.map {
         for key in [&map.lat_key, &map.lon_key]
             .into_iter()
@@ -355,7 +358,11 @@ fn defaults_for(filter: &FilterDef) -> BTreeMap<String, Value> {
             op: FilterOp::Is,
             value,
             ..
-        } if !value.is_null() && !key.starts_with("file.") && !key.starts_with("formula.") => {
+        } if !value.is_null()
+            && !key.starts_with("file.")
+            && !key.starts_with("formula.")
+            && !key.starts_with(LINKED_FROM) =>
+        {
             BTreeMap::from([(
                 key.strip_prefix("prop.").unwrap_or(key).to_string(),
                 value.clone(),
@@ -575,6 +582,8 @@ fn field(key: &str, ctx: &RowContext) -> BaseValue {
         ctx.formulas.get(key)
     } else if let Some(key) = key.strip_prefix("container.") {
         ctx.container.get(key)
+    } else if let Some(key) = key.strip_prefix(LINKED_FROM) {
+        ctx.linked_from.get(key)
     } else {
         ctx.props
             .get(key)
@@ -1024,6 +1033,7 @@ fn derive(
     }
     required(plan)?;
     let linked = linked_notes(linked)?;
+    let inverse = invert(&rows, &linked_from_keys(plan), &linked);
     let columns = columns(plan);
     let container_fields = container.map(file_fields).unwrap_or_default();
     let search = plan
@@ -1053,6 +1063,7 @@ fn derive(
             formulas: BTreeMap::new(),
             now_ms,
             linked: linked.of_row(&input.doc),
+            linked_from: inverse.get(&input.doc).cloned().unwrap_or_default(),
         };
         for value in ctx.props.values() {
             check_intermediate(value)?;
@@ -1251,6 +1262,7 @@ fn respond(query: Value) -> Result<Value, PluginError> {
                     || edit.key.is_empty()
                     || edit.key.starts_with("file.")
                     || edit.key.starts_with("formula.")
+                    || edit.key.starts_with(LINKED_FROM)
                     || (!writable_columns.contains(&edit.key)
                         && plan.view.group.as_ref().is_none_or(|g| g.key != edit.key)
                         && !time_keys.contains(&Some(edit.key.as_str())))
@@ -1961,6 +1973,6 @@ pub fn catalog() -> Vec<StringCatalog> {
 }
 
 mod linked;
-use linked::{linked_notes, rollup_deps};
+use linked::{invert, linked_from_keys, linked_notes, rollup_deps, LINKED_FROM};
 #[cfg(test)]
 mod tests;
