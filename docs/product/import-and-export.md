@@ -33,6 +33,16 @@ Ogni tappa è un lavoro del centro attività, col nome della sorgente:
 l'importer rifiuta la sorgente, il motivo esce con la frase del suo catalogo,
 nella lingua dell'interfaccia, come per un exporter.
 
+Anche gli avvisi del piano e dell'esito si leggono nella lingua
+dell'interfaccia. Ogni riga del rapporto porta la frase come chiave con i suoi
+argomenti (il nome del file, quante righe, il tetto) e la stessa frase in
+inglese come ripiego (`TransferNote::text` e `message`). Le frasi degli
+importer di serie stanno in `crates/fub-importers/src/notes.rs` (più quelle
+dei singoli importer, nei loro moduli) e in `crates/fub-format-markdown`;
+la finestra le compone con la copia generata
+`apps/client/src/ui/transfer-notes.generated.json`. Una riga senza chiave, o
+con una chiave che quella copia non conosce, mostra il ripiego.
+
 ### Archivi grandi
 
 Un import prende al più 64 MiB e 10 000 voci per volta. Un archivio ZIP più
@@ -63,7 +73,10 @@ Notion (32 cifre esadecimali) in fondo. Diventa un vault ordinato, in
 Markdown nativo:
 
 - l'id si toglie dai nomi di file e cartelle, e la cartella `Export-…` che
-  Notion mette sopra a tutto sparisce. Due pagine nella stessa cartella con lo
+  Notion mette sopra a tutto sparisce. Sparisce anche una cartella con un
+  altro nome che contiene tutto, come quella che nasce quando l'export si
+  estrae e si ricomprime; la cartella di una pagina, col suo id, resta col
+  titolo della pagina. Due pagine nella stessa cartella con lo
   stesso titolo diventano `Titolo` e `Titolo 2`. I link fra le pagine, alle
   immagini e al database seguono il nome nuovo;
 - un database arriva da Notion due volte, il `.csv` e la cartella con una
@@ -73,19 +86,43 @@ Markdown nativo:
   del CSV come proprietà. Le righe `Chiave: valore` che la pagina ripeteva
   lasciano il corpo; una riga che dice altro resta. Una riga senza pagina
   diventa una nota con le sole proprietà e il titolo nell'H1;
-- una colonna in cui ogni valore è un numero diventa numeri; una in cui ogni
-  valore è una data come la scrive Notion («December 8, 2026», anche con
-  l'ora) diventa date ISO; una di soli `Yes` e `No` diventa vero o falso.
+- una colonna in cui ogni valore è un numero diventa numeri; una di soli
+  `Yes` e `No` diventa vero o falso; una in cui ogni valore è una data come
+  la scrive Notion diventa date ISO, che la Base, il calendario e la linea
+  del tempo leggono:
+
+  | Notion scrive | Diventa |
+  |---|---|
+  | `October 2, 2026` | `2026-10-02` |
+  | `October 2, 2026 3:30 PM` | `2026-10-02T15:30` |
+  | `October 2, 2026 3:30 PM (GMT+2)` | `2026-10-02T15:30+02:00` |
+  | `October 2, 2026 → October 5, 2026` | `2026-10-02` e, nella proprietà `«colonna» fine`, `2026-10-05` |
+  | `October 2, 2026 3:30 PM → 5:00 PM` | `2026-10-02T15:30` e `2026-10-02T17:00` |
+
+  L'ora resta quella scritta e il fuso, se Notion lo scrive come `GMT±ore`,
+  diventa l'offset: nessun fuso si inventa. Un fuso col nome (`CET`) non ha
+  un offset certo, e il valore non si legge. Un intervallo dà due proprietà
+  perché la linea del tempo legge l'inizio e la fine da due proprietà; se il
+  CSV ha già una colonna `«colonna» fine`, la fine prende `«colonna» fine 2`.
+  Si leggono solo le forme della tabella, coi mesi in inglese come li
+  scrive l'export; una data in un'altra lingua o in un formato con le barre
+  (`10/02/2026`, che può voler dire due giorni diversi) resta testo. Il
+  testo di una pagina («14 novembre 2026» scritto a mano) non è una
+  proprietà e resta com'è.
+
   Basta un valore che non si legge e la colonna resta testo, intera: nessun
-  valore cambia di nascosto. La prima colonna è il titolo, che sta nel nome
-  del file e nell'H1;
+  valore cambia di nascosto. Se la colonna aveva date di Notion, il rapporto
+  lo avvisa col conto e col primo valore che non si legge. La prima colonna
+  è il titolo, che sta nel nome del file e nell'H1;
 - un callout (`<aside>`) diventa il richiamo `> [!note]`, con l'icona in
   testa al testo.
 
 Il rapporto dice quanti nomi hanno perso l'id, quante righe di ogni database
 si sono unite a una pagina e quante vengono dal solo CSV, e quali colonne
-sono diventate numeri, date o vero/falso. Un CSV che non si legge resta un
-file, e il rapporto dice perché le sue righe non sono diventate note.
+sono diventate numeri, date o vero/falso, e dove va la fine degli intervalli. Un CSV che non si legge resta un
+file, e il rapporto dice perché le sue righe non sono diventate note. Se un
+database supera il tetto di 10 000 note di un import, il CSV entra lo stesso
+intero e l'avviso dice quante righe restano solo nel CSV.
 
 Un archivio diviso in parti si importa una parte alla volta: un database il
 cui `.csv` e le cui pagine cadono in parti diverse non si unisce, e i link a
@@ -126,6 +163,56 @@ Una pagina di Notion arriva con le forme che l'editor scrive da sé (vedi
   col link, e lo si importa a parte con il suo id. Ciò che non ha una forma
   in Fub compare nel rapporto.
 
+Un database importato con il suo id dà una nota per riga, con le proprietà
+nel front matter. Le date diventano date ISO con la stessa regola dello ZIP:
+le proprietà Date, le formule e i rollup che danno una data, la data di
+creazione e quella dell'ultima modifica.
+
+| L'API dà | Diventa |
+|---|---|
+| `2026-10-02` | `2026-10-02` |
+| `2026-10-02T15:30:00.000+02:00` | `2026-10-02T15:30+02:00` |
+| `2026-10-02T15:30:00.000` col fuso `Europe/Rome` | `2026-10-02T15:30+02:00` |
+| inizio `2026-10-02`, fine `2026-10-05` | `2026-10-02` e, nella proprietà `«proprietà» fine`, `2026-10-05` |
+
+L'offset che l'API scrive si tiene com'è. Se l'ora non ha offset e l'API
+nomina il fuso, il fuso diventa l'offset di quel giorno, ora legale compresa.
+Una data senza ora resta una data. La fine di un intervallo prende
+`«proprietà» fine 2` se il database ha già una proprietà con quel nome. Una
+data che non si legge, per esempio con un fuso sconosciuto o nell'ora che il
+cambio all'ora legale salta, resta testo intera, col fuso tra parentesi. Il
+rapporto dice dove va la fine degli intervalli e quante date di ogni
+proprietà sono rimaste testo.
+
+Le altre proprietà prendono la forma più vicina fra quelle che la Base legge
+(vedi [I tipi delle proprietà](../reference/property-types.md)):
+
+| L'API dà | Diventa |
+|---|---|
+| un numero, anche di una formula o di un rollup | il numero, `8` |
+| una casella, o una formula vero/falso | `true` o `false` |
+| uno Stato o una Selezione | il nome dell'opzione, `In corso` |
+| un testo | il testo; con un `#` tra virgolette, così resta intero |
+| Persone | la lista dei nomi; l'email solo se il nome manca |
+| «Creato da», «Modificato da» | il nome, o l'email se il nome manca |
+| File | la lista dei link Markdown, col nome del file e il suo URL |
+| un rollup che mostra una lista | la lista dei suoi valori |
+| un id unico | `TASK-42`, o il solo numero senza prefisso |
+
+Numeri, caselle e testi seguono la stessa regola dello ZIP. I file non si
+scaricano: un file caricato su Notion ha un link che scade dopo un'ora, uno
+esterno tiene il suo URL. Nelle voci di un rollup una data è ISO come le
+altre, ma un intervallo non ha una seconda proprietà dove andare e resta su
+una riga, `2026-10-02/2026-10-05`; anche qui una data che non si legge
+resta testo e il rapporto la conta. Le persone di più righe di un rollup
+diventano una lista sola.
+
+Una forma che Fub non sa leggere resta il JSON di Notion, come testo: un
+pulsante, un rollup che Notion non ha finito di calcolare, una persona di cui
+l'API dà solo l'id (l'integrazione non ha il permesso di leggere le persone).
+Il rapporto dice per ogni proprietà quante volte è successo e la forma, mai
+il valore: nomi ed email delle persone stanno nella nota e non nel rapporto.
+
 Il connettore ha bisogno di un token. Lo si incolla una volta nel riquadro
 «Token» e si salva su questa macchina, nella cartella di configurazione,
 leggibile dal solo proprietario. La finestra dice soltanto se un token c'è e
@@ -153,6 +240,9 @@ scrive le scelte che Fub sa esprimere:
   proprietà, interruzioni di riga rigorose);
 - da `appearance.json`: la luce e la misura del testo;
 - da `daily-notes.json`: cartella, formato e modello della giornaliera;
+- da `templates.json` (il plugin «Template»): la cartella dei modelli
+  (`template.folder`); i formati di data e ora di Moment tornano per nome, e
+  una cartella vuota lascia quella di Fub;
 - da `hotkeys.json`: le scorciatoie dei comandi che hanno un gemello in Fub
   (palette, schede, riquadri, barre laterali, piegatura, zoom, formattazione),
   una per comando;

@@ -41,6 +41,7 @@ import { setTooltip } from "../ui/tooltip";
 import { exactTime, relativeTime } from "../ui/when";
 import { drawCountButton } from "../ui/icons";
 import { focusableElements } from "../ui/a11y";
+import { transferNoteText } from "../ui/transfer-notes";
 
 /// Una riga del centro attività. È `JobStatus` senza i campi che una riga non
 /// disegna: chi arriva da un evento non conosce né il plugin né l'istante, e
@@ -666,7 +667,8 @@ function redraw(): void {
     for (const note of report.notes) {
       const item = document.createElement("li");
       item.className = note.level === "info" ? "muted" : "activity-row";
-      item.textContent = note.level === "info" ? note.message : t(`activity.note.${note.level}`, { message: note.message });
+      const message = transferNoteText(note);
+      item.textContent = note.level === "info" ? message : t(`activity.note.${note.level}`, { message });
       list.append(item);
     }
   }

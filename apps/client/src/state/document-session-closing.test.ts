@@ -8,6 +8,7 @@ import type { DocumentSource } from "../host/contract";
 import { gridJournalText } from "./grid-journal";
 import { createFakeHost, type FakeHost } from "../host/fake";
 import { acceptText, fakeApi } from "./document-session-test-support";
+import { textRevision } from "./text-revision";
 
 describe("il giornale di una cartella di Excel", () => {
   let api: DocumentSessionApi;
@@ -468,7 +469,8 @@ describe("la bozza non aspetta una scrittura lenta (#485)", () => {
 
     acceptText(sessions, "nota.md", "salvato e battuta nuova");
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(api.saveDraft).toHaveBeenLastCalledWith("nota.md", "salvato e battuta nuova", "rev-1");
+    // Porta anche la revisione che la scrittura in volo produrrà (IMP-1801).
+    expect(api.saveDraft).toHaveBeenLastCalledWith("nota.md", "salvato e battuta nuova", "rev-1", null, textRevision("salvato"));
     expect(api.discardDraft).not.toHaveBeenCalled();
 
     // Dopo la scrittura lenta parte quella della battuta: solo quando il suo
@@ -501,7 +503,7 @@ describe("la bozza non aspetta una scrittura lenta (#485)", () => {
     // nessuno la toglie finché il suo testo non è sul disco.
     await vi.advanceTimersByTimeAsync(1_000);
     expect(api.saveDraft).toHaveBeenCalledTimes(2);
-    expect(api.saveDraft).toHaveBeenLastCalledWith("nota.md", "nuovo", "rev-2");
+    expect(api.saveDraft).toHaveBeenLastCalledWith("nota.md", "nuovo", "rev-2", null, textRevision("nuovo"));
     expect(api.discardDraft).not.toHaveBeenCalled();
   });
 
@@ -553,7 +555,7 @@ describe("la bozza non aspetta una scrittura lenta (#485)", () => {
     expect(api.writeDocument).toHaveBeenCalledTimes(1);
     // La bozza dello stesso testo parte mentre il file si scrive.
     await vi.advanceTimersByTimeAsync(600);
-    expect(api.saveDraft).toHaveBeenCalledWith("nota.md", "lo stesso testo", "rev-1");
+    expect(api.saveDraft).toHaveBeenCalledWith("nota.md", "lo stesso testo", "rev-1", null, textRevision("lo stesso testo"));
     expect(api.discardDraft).not.toHaveBeenCalled();
 
     release("rev-2");

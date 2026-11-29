@@ -8,7 +8,9 @@
 use std::collections::BTreeSet;
 
 use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+use fub_abi::locale::Locale;
 use fub_abi::model::{DateFormats, DocId, PropertyValue};
+use fub_abi::text::{ArgValue, Strings, Text};
 use fub_abi::traits::{HostQuery, IndexQuery, IndexResult, VaultRead};
 use fub_abi::transfer::{ImportOutcome, ImportProvider, ImportRequest, ImportSource};
 use fub_format_markdown::MarkdownProvider;
@@ -61,16 +63,17 @@ fn export() -> Vec<(String, Vec<u8>)> {
         ),
         text(
             format!("Fatture {INVOICES}.csv"),
-            "Numero,Cliente,Importo,Stato pagamento,Emessa il,Scadenza,Pagata,Acconto\n\
-             Fattura 2026/031,Panificio Del Ponte,2000,Pagata,\"September 2, 2026\",\"October 2, 2026\",Yes,450\n\
-             Fattura 2026/032,Cantina Rocca Alta,1500.5,Da pagare,\"October 5, 2026\",\"November 4, 2026\",No,da definire\n\
-             Fattura 2026/033,Ristorante Il Fico,1800,Da pagare,\"October 8, 2026\",\"December 8, 2026\",No,\n"
+            "Numero,Cliente,Importo,Stato pagamento,Emessa il,Scadenza,Pagata,Acconto,Lavori,Sollecito\n\
+             Fattura 2026/031,Panificio Del Ponte,2000,Pagata,\"September 2, 2026\",\"October 2, 2026\",Yes,450,\"September 1, 2026 → September 30, 2026\",\"October 20, 2026\"\n\
+             Fattura 2026/032,Cantina Rocca Alta,1500.5,Da pagare,\"October 5, 2026\",\"November 4, 2026\",No,da definire,\"October 6, 2026 9:00 AM → 1:00 PM (GMT+2)\",dopo le feste\n\
+             Fattura 2026/033,Ristorante Il Fico,1800,Da pagare,\"October 8, 2026\",\"December 8, 2026\",No,,\"October 9, 2026\",\n"
                 .into(),
         ),
         text(
             format!("Fatture {INVOICES}/Fattura 2026-031 {INVOICE_31}.md"),
             "# Fattura 2026/031\n\nCliente: Panificio Del Ponte\nImporto: 2000\nStato pagamento: Pagata\n\
-             Emessa il: September 2, 2026\nScadenza: October 2, 2026\n\n\
+             Emessa il: September 2, 2026\nScadenza: October 2, 2026\n\
+             Lavori: September 1, 2026 → September 30, 2026\n\n\
              Imponibile, IVA esclusa. Pagamento a 30 giorni.\n"
                 .into(),
         ),
@@ -343,8 +346,21 @@ fn a_notion_export_becomes_a_clean_linked_vault() {
         }
         other => panic!("Scadenza is {other:?}"),
     }
+    // Un intervallo di Notion dà l'inizio nella colonna e la fine accanto,
+    // due date che la linea del tempo della Base legge.
+    let day = |key: &str| match typed(&props, key) {
+        PropertyValue::Date(date) => (date.year, date.month, date.day),
+        other => panic!("{key} is {other:?}"),
+    };
+    assert_eq!(day("Lavori"), (2026, 9, 1));
+    assert_eq!(day("Lavori fine"), (2026, 9, 30));
+    assert!(!body.contains("Lavori: "), "{first}");
     // Una colonna con un valore che non si legge resta testo, intera.
     assert_eq!(typed(&props, "Acconto"), PropertyValue::Text("450".into()));
+    assert_eq!(
+        typed(&props, "Sollecito"),
+        PropertyValue::Text("October 20, 2026".into())
+    );
     assert!(
         !props.contains_key("Numero"),
         "the title is the name: {props:?}"
@@ -360,6 +376,19 @@ fn a_notion_export_becomes_a_clean_linked_vault() {
         typed(&props, "Acconto"),
         PropertyValue::Text("da definire".into())
     );
+    // L'ora e il fuso che Notion scrive restano: l'ora com'è, il fuso come
+    // offset.
+    assert!(
+        second.contains("Lavori: 2026-10-06T09:00+02:00\nLavori fine: 2026-10-06T13:00+02:00\n"),
+        "{second}"
+    );
+    match typed(&props, "Lavori fine") {
+        PropertyValue::Date(date) => {
+            let time = date.time.expect("the end keeps its hour");
+            assert_eq!((time.hour, time.offset_minutes), (13, Some(120)));
+        }
+        other => panic!("Lavori fine is {other:?}"),
+    }
 
     // La riga senza pagina nasce dal CSV, col titolo intero nell'H1.
     let third = host
@@ -391,7 +420,19 @@ fn a_notion_export_becomes_a_clean_linked_vault() {
     );
     assert!(
         log.iter()
-            .any(|m| m.contains("dates: `Emessa il`, `Scadenza`")),
+            .any(|m| m.contains("dates: `Emessa il`, `Scadenza`, `Lavori`")),
+        "{log:#?}"
+    );
+    assert!(
+        log.iter().any(|m| m.contains(
+            "column `Lavori` has date ranges: the start stays in `Lavori`, the end goes in `Lavori fine`"
+        )),
+        "{log:#?}"
+    );
+    assert!(
+        log.iter().any(|m| m.contains(
+            "column `Sollecito` stays text: 1 of 2 values are not a Notion date (such as `dopo le feste`)"
+        )),
         "{log:#?}"
     );
 }
@@ -411,4 +452,54 @@ fn a_plain_archive_keeps_its_names_and_its_markdown() {
         .unwrap();
     let text = host.read_document(&DocId::new("cartella/nota.md")).unwrap();
     assert_eq!(text, "<aside>\nresta\n</aside>\n[x](altra%20nota.md)\n");
+}
+
+#[test]
+fn rows_past_the_note_limit_are_said_not_dropped() {
+    // Un database più grande del tetto delle note di un import: il CSV entra
+    // intero, le righe che non diventano note si dicono nel rapporto.
+    let limit = fub_importers::common::MAX_DOCS_PER_IMPORT;
+    let mut csv = String::from("Nome,Valore\n");
+    for n in 0..=limit {
+        csv.push_str(&format!("Riga {n},{n}\n"));
+    }
+    let entries = vec![(format!("{ROOT}/Grande {INVOICES}.csv"), csv.into_bytes())];
+    let source = ImportSource::from_bytes("Grande.zip", stored_zip(&entries));
+    let mut host = MemoryHost::new();
+    let report = ArchiveImport
+        .import(&source, &ImportRequest::preview(), &mut host)
+        .unwrap();
+    assert_eq!(report.documents.len(), limit);
+    assert!(report.documents[0].doc.as_str().ends_with("Grande.csv"));
+    let warning = report
+        .log
+        .iter()
+        .find(|note| note.message.contains("stay only in its CSV"))
+        .expect("the rows left out are reported");
+    // Il CSV e 9 999 righe entrano: ne restano fuori 2.
+    assert!(warning.message.contains("; 2 rows"), "{}", warning.message);
+    // La stessa frase arriva come chiave con i suoi argomenti, e si legge in
+    // italiano col catalogo degli importatori.
+    let said = warning.text.as_ref().expect("the warning carries its key");
+    assert_eq!(said.key, "transfer.archive.database_rows_left_out");
+    let arg = |name: &str| {
+        said.args
+            .iter()
+            .find(|arg| arg.name == name)
+            .map(|arg| arg.value.clone())
+    };
+    assert_eq!(arg("rows"), Some(ArgValue::Int(2)));
+    assert_eq!(arg("limit"), Some(ArgValue::Int(limit as i64)));
+    let catalogs = fub_importers::notes::catalog();
+    let locale = Locale {
+        language: "it".to_string(),
+        ..Locale::default()
+    };
+    let italian = Strings::new(&catalogs, "en", &locale).render(&Text::Message(said.clone()));
+    assert_eq!(
+        italian,
+        format!(
+            "L'importazione si è fermata a {limit} note: 2 righe di questo database restano soltanto nel suo CSV"
+        )
+    );
 }

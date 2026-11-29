@@ -154,6 +154,25 @@ pub struct Draft {
     /// può dire *il file è cambiato sotto*, senza si possono solo mostrare i due
     /// testi e lasciar scegliere.
     pub base: Option<Revision>,
+    /// La revisione che il salvataggio **in volo** quando la bozza è stata
+    /// scritta produrrà, se va a segno: la bozza discende da quel testo, non
+    /// soltanto da `base` (IMP-1801).
+    ///
+    /// La shell scrive le bozze senza aspettare il salvataggio (#485), quindi
+    /// una bozza scritta mentre il file si sta scrivendo porta la base di
+    /// prima. Se l'app si chiude dopo che il file è sul disco ma prima che la
+    /// bozza dopo arrivi, al recupero la base non è più quella del file, e il
+    /// testo sembrerebbe in conflitto con un cambio che è dell'utente stesso.
+    /// Con questo campo [`Drafts::base_on_disk`] riconosce il file già scritto
+    /// e la bozza si riapplica sulla revisione giusta.
+    ///
+    /// Campo aggiunto senza cambiare [`SCHEMA_VERSION`]: assente vuol dire
+    /// «nessun salvataggio in volo», cioè ciò che ogni bozza scritta prima
+    /// diceva già; e una versione che non lo conosce lo ignora e usa `base`,
+    /// come prima. Non si scrive quando è vuoto, così i record senza
+    /// salvataggio in volo restano byte per byte quelli di sempre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saving: Option<Revision>,
     /// Il testo del buffer.
     pub text: String,
 }
@@ -176,6 +195,8 @@ pub struct DraftRead {
 
 /// Le bozze di un vault.
 pub(crate) struct Drafts {
+    /// La radice del vault: i file dei documenti, per [`Drafts::base_on_disk`].
+    root: Utf8PathBuf,
     dir: Utf8PathBuf,
     storage: Arc<dyn VaultStorage>,
     /// Le mutazioni delle bozze una alla volta. La shell scrive le bozze
@@ -213,9 +234,18 @@ impl DraftPort {
 
     /// Scrive (o riscrive) la bozza di un documento: vedi
     /// [`crate::workspace::Workspace::save_draft`].
-    pub fn save(&self, doc: &DocId, text: &str, base: Option<Revision>) -> std::io::Result<()> {
+    ///
+    /// `saving` è la revisione che un salvataggio in volo produrrà (vedi
+    /// [`Draft::saving`]); `None` quando non ce n'è uno.
+    pub fn save(
+        &self,
+        doc: &DocId,
+        text: &str,
+        base: Option<Revision>,
+        saving: Option<Revision>,
+    ) -> std::io::Result<()> {
         self.drafts
-            .save(doc, text, base, self.clock.now_unix_millis())
+            .save_with(doc, text, base, saving, self.clock.now_unix_millis())
     }
 
     /// Butta la bozza di un documento: vedi
@@ -228,6 +258,7 @@ impl DraftPort {
 impl Drafts {
     pub(crate) fn open(root: &Utf8Path, storage: Arc<dyn VaultStorage>) -> Self {
         Drafts {
+            root: root.to_owned(),
             dir: drafts_dir(root),
             storage,
             mutating: Shelter::new(()),
@@ -271,11 +302,25 @@ impl Drafts {
         base: Option<Revision>,
         at: u64,
     ) -> std::io::Result<()> {
+        self.save_with(doc, text, base, None, at)
+    }
+
+    /// [`Drafts::save`] con la revisione del salvataggio in volo
+    /// ([`Draft::saving`]).
+    pub(crate) fn save_with(
+        &self,
+        doc: &DocId,
+        text: &str,
+        base: Option<Revision>,
+        saving: Option<Revision>,
+        at: u64,
+    ) -> std::io::Result<()> {
         let draft = Draft {
             v: SCHEMA_VERSION,
             doc: doc.clone(),
             at,
             base,
+            saving,
             text: text.to_string(),
         };
         let bytes = serde_json::to_vec(&draft).map_err(std::io::Error::other)?;
@@ -296,6 +341,32 @@ impl Drafts {
                 return Ok(());
             }
             self.recovery_name(doc, &path)?;
+        }
+    }
+
+    /// La base da cui la bozza discende **adesso**, guardando il file.
+    ///
+    /// Di solito è [`Draft::base`]. Se la bozza è stata scritta durante un
+    /// salvataggio ([`Draft::saving`]) e il file sul disco ha proprio la
+    /// revisione che quel salvataggio doveva produrre, il salvataggio è andato a
+    /// segno prima che l'app si chiudesse: la bozza discende dal file di adesso,
+    /// e la base è quella. Ogni altro caso — il file non c'è, non si legge, ha
+    /// un'altra impronta — tiene la base scritta: nel dubbio vale ciò che la
+    /// bozza diceva già, e un cambio vero resta un conflitto.
+    ///
+    /// Legge il file soltanto per le bozze col campo, cioè quelle che un crash
+    /// ha lasciato a metà di un salvataggio: poche, e mai a ogni battuta.
+    pub(crate) fn base_on_disk(&self, draft: &Draft) -> Option<Revision> {
+        let Some(saving) = draft.saving.as_ref() else {
+            return draft.base.clone();
+        };
+        if fub_abi::rules::path_policy::fenced(draft.doc.as_str()).is_err() {
+            return draft.base.clone();
+        }
+        let path = self.root.join(draft.doc.as_str());
+        match crate::vault::fingerprint_of(self.storage.as_ref(), &path) {
+            Ok(on_disk) if on_disk == *saving => Some(on_disk),
+            _ => draft.base.clone(),
         }
     }
 
@@ -997,5 +1068,78 @@ mod tests {
         let drafts = d.read().unwrap();
         assert_eq!(drafts.drafts.len(), 1);
         assert_eq!(drafts.pruned, 1);
+    }
+
+    /// IMP-1801: la bozza scritta durante un salvataggio dice quale revisione
+    /// quel salvataggio produrrà. Col file già sul disco la bozza discende da
+    /// lì; con un file diverso (mai scritto, o cambiato da fuori) vale la base
+    /// scritta, e un cambio vero resta un conflitto.
+    #[test]
+    fn a_draft_written_during_a_save_descends_from_the_file_that_landed() {
+        let storage = Arc::new(MemStorage::new()) as Arc<dyn VaultStorage>;
+        let d = Drafts::open(Utf8Path::new("/vault"), storage.clone());
+        let before = Revision::of("uno\n");
+        let saving = Revision::of("uno due\n");
+        d.save_with(
+            &doc("Home.md"),
+            "uno due tre\n",
+            Some(before.clone()),
+            Some(saving.clone()),
+            1,
+        )
+        .unwrap();
+        let draft = d.get(&doc("Home.md")).unwrap().unwrap();
+        assert_eq!(draft.saving, Some(saving.clone()), "the field is kept");
+
+        assert_eq!(d.base_on_disk(&draft), Some(before.clone()), "no file yet");
+        storage
+            .write(Utf8Path::new("/vault/Home.md"), b"uno\n")
+            .unwrap();
+        assert_eq!(
+            d.base_on_disk(&draft),
+            Some(before.clone()),
+            "the save did not land"
+        );
+        storage
+            .write(Utf8Path::new("/vault/Home.md"), b"uno due\n")
+            .unwrap();
+        assert_eq!(d.base_on_disk(&draft), Some(saving), "the save landed");
+        storage
+            .write(Utf8Path::new("/vault/Home.md"), b"da fuori\n")
+            .unwrap();
+        assert_eq!(d.base_on_disk(&draft), Some(before), "changed from outside");
+    }
+
+    /// Il campo è un'aggiunta allo schema 1: un record di prima, che non lo
+    /// ha, si legge com'era; un record senza salvataggio in volo non lo scrive,
+    /// e resta byte per byte quello che una versione di prima scriveva e legge.
+    #[test]
+    fn the_saving_field_is_compatible_both_ways() {
+        let storage = Arc::new(MemStorage::new()) as Arc<dyn VaultStorage>;
+        let d = Drafts::open(Utf8Path::new("/vault"), storage.clone());
+        let path = d.path(&doc("a.md"));
+        let old = br#"{"v":1,"doc":"a.md","at":5,"base":"sha256:00","text":"vecchio"}"#;
+        storage.write(&path, old).unwrap();
+        let read = d.get(&doc("a.md")).unwrap().unwrap();
+        assert_eq!(read.saving, None);
+        assert_eq!(read.base, Some(Revision::new("sha256:00")));
+        assert_eq!(d.base_on_disk(&read), read.base);
+
+        d.save(&doc("a.md"), "vecchio", Some(Revision::new("sha256:00")), 5)
+            .unwrap();
+        assert_eq!(storage.read(&path).unwrap(), old.to_vec());
+
+        d.save_with(
+            &doc("a.md"),
+            "nuovo",
+            None,
+            Some(Revision::new("sha256:11")),
+            6,
+        )
+        .unwrap();
+        let written: serde_json::Value =
+            serde_json::from_slice(&storage.read(&path).unwrap()).unwrap();
+        assert_eq!(written["saving"], "sha256:11");
+        assert_eq!(written["v"], 1, "the schema version does not move");
     }
 }

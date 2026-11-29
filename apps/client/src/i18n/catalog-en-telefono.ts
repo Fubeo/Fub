@@ -708,6 +708,10 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
   "Your text on {doc} is in History, but the file could not be reread from disk: the conflict stays open. Try “Use the version on disk” again: the text will not be saved a second time.",
 "document.conflict.keep_failed":
   "Your text on {doc} did not get into History, so it was not discarded: {reason}. Try again, or keep your text.",
+"document.conflict.draft_failed":
+  "The draft of {doc} could not be removed, so your text was not discarded: {reason}. Try “Use the version on disk” again, or keep your text.",
+"document.conflict.stale":
+  "You typed in {doc} while the choice was being applied: the conflict stays open with the new text. Choose again.",
 "panes.redraw_failed": "The panes did not redraw: {reason}",
 "file_only.mode": "File only",
 "file_only.title": "File only",

@@ -1,9 +1,10 @@
 //! Template nota, note giornaliere, nota univoca/casuale, data/ora e compositore.
 //!
-//! I template vivono nella cartella `Templates/` del vault (convenzione, non
-//! recinto). `note.from_template` legge la sorgente, sostituisce le variabili
-//! `{{…}}` e crea una nota nuova. `note.daily` apre o crea
-//! `Daily/YYYY-MM-DD`, usando `Templates/Daily` se c'è. Un nome senza
+//! I template vivono nella cartella dei modelli del vault (l'impostazione
+//! `template.folder`, di serie `Templates/`: convenzione, non recinto).
+//! `note.from_template` legge la sorgente, sostituisce le variabili `{{…}}` e
+//! crea una nota nuova. `note.daily` apre o crea `Daily/YYYY-MM-DD`, usando
+//! `Daily` della cartella dei modelli se c'è. Un nome senza
 //! estensione riceve quella delle note nuove (`files.new-note-extension`): il
 //! diario non presume un formato.
 //!
@@ -66,10 +67,17 @@ pub const NOTES_EXTRACT: &str = "note.extract";
 /// cestino solo a destinazione sicura; mai merge distruttivo diretto.
 pub const NOTES_MERGE: &str = "note.merge";
 
-const FOLDER_TEMPLATES: &str = "Templates";
+/// La cartella dei modelli decisa nelle impostazioni (vault: i modelli sono
+/// note del vault, e viaggiano con lui, come la cartella delle giornaliere).
+pub const TEMPLATES_FOLDER_KEY: &str = "template.folder";
+/// La cartella dei modelli quando nessuno ha scelto: `Templates`, nella radice,
+/// come il disegno (`draw.templates`) e Obsidian.
+pub const TEMPLATES_FOLDER_DEFAULT: &str = "Templates";
 const FOLDER_DAILY: &str = "Daily";
-/// Senza estensione: la sceglie `files.new-note-extension`, come per le note.
-const DAILY_TEMPLATE: &str = "Templates/Daily";
+/// Il modello della giornaliera quando `daily.template` è vuoto: questo nome
+/// nella cartella dei modelli. Senza estensione: la sceglie
+/// `files.new-note-extension`, come per le note.
+const DAILY_TEMPLATE_NAME: &str = "Daily";
 /// Cartella delle giornaliere decisa nelle impostazioni (vault: viaggia con le
 /// note, come il formato delle date delle proprietà).
 pub const DAILY_FOLDER_KEY: &str = "daily.folder";
@@ -111,6 +119,10 @@ const S_TIME_FORMAT: &str = "template.time_format";
 const S_TIME_FORMAT_DESC: &str = "template.time_format.desc";
 const S_UNIQUE_PREFIX: &str = "template.unique_prefix";
 const S_UNIQUE_PREFIX_DESC: &str = "template.unique_prefix.desc";
+const S_FOLDER: &str = "template.folder";
+const S_FOLDER_DESC: &str = "template.folder.desc";
+const S_MARKS: &str = "template.marks";
+const S_MARKS_DESC: &str = "template.marks.desc";
 /// L'inverso di «crea» è «cestina», come in `commands.rs::notes_create`: un
 /// inverso reversibile per un gesto reversibile. Id letterale e non import da
 /// `crate::commands` — i moduli di feature non si nominano fra loro.
@@ -219,6 +231,7 @@ pub fn catalog() -> Vec<StringCatalog> {
 mod create;
 mod extract;
 mod insert;
+mod marks;
 mod merge;
 mod names;
 mod provider;
@@ -235,10 +248,12 @@ use extract::{check_relative_assets, extract};
 #[cfg(test)]
 use insert::{datetime_now, frontmatter_bounds, insert_target, split_frontmatter};
 use insert::{insert_datetime, insert_template, snap_to_boundary, why};
+use marks::{strip_marks, unmarked_properties};
+pub use marks::{MARKS_DEFAULT, MARKS_KEY};
 use merge::merge;
 use names::{
-    daily_folder, daily_format, daily_template, folder_arg, insert_format, random, unique,
-    N_UNTITLED,
+    daily_folder, daily_format, daily_template, folder_arg, insert_format, random,
+    templates_folder, unique, N_UNTITLED,
 };
 #[cfg(test)]
 use names::{format_moment, random_name, unique_name};

@@ -91,7 +91,7 @@ fn a_note_becomes_one_inert_file_with_its_images_and_embeds_inside() {
     assert!(
         notes
             .iter()
-            .any(|note| note.contains("`Assente`") && note.contains("non si trova")),
+            .any(|note| note.contains("`Assente`") && note.contains("is not in the vault")),
         "{notes:?}"
     );
     assert!(
@@ -99,9 +99,9 @@ fn a_note_becomes_one_inert_file_with_its_images_and_embeds_inside() {
         "{notes:?}"
     );
     assert!(
-        notes
-            .iter()
-            .any(|note| note.contains("note/Viaggio.md") && note.contains("giro")),
+        notes.iter().any(
+            |note| note.contains("note/Viaggio.md") && note.contains("embeds itself in a loop")
+        ),
         "Viaggio dentro Diario dentro Viaggio è un giro: {notes:?}"
     );
 }
@@ -129,7 +129,7 @@ fn a_diagram_is_named_in_the_file_and_in_the_report() {
         assert!(
             notes
                 .iter()
-                .any(|note| note.contains("parti interattive (diagram ×1)")),
+                .any(|note| note.contains("interactive parts (diagram ×1)")),
             "{notes:?}"
         );
     } else {

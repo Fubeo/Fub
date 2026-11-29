@@ -1154,6 +1154,7 @@
     "canvas-header",
     "canvas-options",
     "canvas-options-hint",
+    "canvas-edge-label-field",
     "canvas-group",
     "canvas-button",
     "canvas-color-well",
@@ -3736,6 +3737,7 @@
     "canvas-header": "cornice",
     "canvas-options": "cornice",
     "canvas-options-hint": "cornice",
+    "canvas-edge-label-field": "cornice",
     "canvas-group": "cornice",
     "canvas-button": "cornice",
     "canvas-color-well": "cornice",
@@ -8359,6 +8361,7 @@
         "canvas-header",
         "canvas-options",
         "canvas-options-hint",
+        "canvas-edge-label-field",
         "canvas-group",
         "canvas-button",
         "canvas-color-well",
@@ -11768,7 +11771,12 @@
         "callout-title",
         "task",
         "print-mark",
-        "base-surface"
+        "base-surface",
+        "fub-details",
+        "mermaid-diagram",
+        "math-block",
+        "embed",
+        "export-source"
       ],
       "states": [
         "rest",
@@ -13750,7 +13758,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2580,
+    "hooks": 2581,
     "state_names": 7,
     "assigned_states": 1246,
     "components": 371,

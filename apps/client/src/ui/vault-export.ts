@@ -24,6 +24,7 @@ import { identifier } from "./a11y";
 import { actions, openFrame } from "./dialogs";
 import type { PaletteHost } from "./palette";
 import { withPathPicker } from "./path-fields";
+import { transferNoteLine } from "./transfer-notes";
 
 /// L'id del comando dell'host.
 export const VAULT_EXPORT = "vault.export";
@@ -178,7 +179,7 @@ export function openVaultExport(prefill: Readonly<Record<string, string>>, host:
       const list = element("ul", "vault-export-notes");
       for (const note of [...notes, ...infos]) {
         const item = element("li", `vault-export-note is-${note.level}`);
-        item.textContent = note.entry ? `${note.entry}: ${note.message}` : note.message;
+        item.textContent = transferNoteLine(note);
         list.append(item);
       }
       result.append(heading, list);

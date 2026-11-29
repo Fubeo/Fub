@@ -64,6 +64,7 @@ fn a_draft_is_written_and_discarded_while_a_save_holds_the_write_turn() {
             &id,
             "# Nota\n\nbattuta nuova\n",
             Some(Revision::new("rev-1")),
+            None,
         );
         done_tx.send(("save", saved)).expect("the test listens");
         if next_rx.recv().is_err() {

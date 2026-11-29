@@ -754,3 +754,49 @@ fn the_metadata_comparison_sees_every_field_the_registry_writes() {
         );
     }
 }
+
+/// I rifiuti di `path:` e `file:` sono chiavi del catalogo dell'indice, che il
+/// `Workspace` risolve nella lingua di chi guarda: mai una frase inglese fissa.
+#[test]
+fn path_and_extension_refusals_are_keys_spoken_in_italian() {
+    use fub_abi::locale::Locale;
+    use fub_abi::text::Strings;
+
+    let key_of = |result: Result<_, PluginError>| match result {
+        Err(PluginError::BadArgs(text)) => text
+            .as_message()
+            .map(|m| m.key.clone())
+            .unwrap_or_else(|| panic!("attesa una chiave, trovato il letterale {text:?}")),
+        Err(other) => panic!("atteso BadArgs, trovato {other:?}"),
+        Ok(_) => panic!("atteso un rifiuto"),
+    };
+    assert!(
+        path_glob(&"a".repeat(256)).is_ok(),
+        "256 byte passano ancora"
+    );
+    let refused = key_of(path_glob(&"a".repeat(257)).map(|_| ()));
+    assert_eq!(refused, super::super::catalog::PATH_GLOB_TOO_LONG);
+
+    let catalogs = super::super::catalog::catalog();
+    let italian = Locale {
+        language: "it-IT".into(),
+        ..Locale::default()
+    };
+    let said = Strings::new(&catalogs, "it", &italian).render(&Text::key(refused));
+    assert!(
+        said.starts_with("Il percorso cercato è troppo lungo"),
+        "{said}"
+    );
+    for catalog in &catalogs {
+        for key in [
+            super::super::catalog::PATH_GLOB_TOO_LONG,
+            super::super::catalog::EXTENSION_INVALID,
+        ] {
+            assert!(
+                catalog.entries.contains_key(key),
+                "{key} in {}",
+                catalog.locale
+            );
+        }
+    }
+}

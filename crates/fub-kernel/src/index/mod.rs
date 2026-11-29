@@ -26,6 +26,7 @@
 //!
 //! [`IndexQuery`]: fub_abi::traits::IndexQuery
 
+pub mod catalog;
 pub(crate) mod core;
 pub mod plan;
 pub(crate) mod routing;

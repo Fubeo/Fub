@@ -7,7 +7,9 @@
 //! - un database esce due volte: il `.csv` con una riga per voce e la cartella
 //!   con una pagina `.md` per riga, che ripete in testa le proprietà come
 //!   `Chiave: valore`;
-//! - nel CSV le date sono in inglese (`December 8, 2026`) e i numeri testo;
+//! - nel CSV le date sono in inglese (`December 8, 2026`, anche con l'ora, il
+//!   fuso o come intervallo `… → …`, vedi [`crate::notion_dates`]) e i
+//!   numeri testo;
 //! - un callout è un blocco `<aside>`.
 //!
 //! Qui l'archivio diventa note di Markdown nativo, senza formati nuovi:
@@ -20,9 +22,11 @@
 //!   database: la pagina della riga con le colonne del CSV come proprietà, o,
 //!   se la pagina manca, una nota con le sole proprietà;
 //! - una colonna in cui ogni valore è un numero diventa numeri, una in cui
-//!   ogni valore è una data di Notion diventa date ISO, una di soli `Yes`/`No`
-//!   diventa vero/falso; basta un valore che non si legge e la colonna resta
-//!   testo, così nessun valore cambia o si perde;
+//!   ogni valore è una data di Notion diventa date ISO (un intervallo dà due
+//!   proprietà, l'inizio nella colonna e la fine in `«colonna» fine`), una di
+//!   soli `Yes`/`No` diventa vero/falso; basta un valore che non si legge e la
+//!   colonna resta testo, così nessun valore cambia o si perde, e una colonna
+//!   di date di Notion con un valore che non lo è si segnala col conto;
 //! - `<aside>` diventa il richiamo `> [!note]`.
 //!
 //! L'archivio grande che la finestra divide in parti arriva qui una parte
@@ -32,12 +36,15 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use fub_abi::model::valid_civil_date;
 use fub_abi::rules::path::resolution_key;
+use fub_abi::text::{Arg, Message};
+use fub_abi::PluginError;
 
-use crate::common::{sanitize_component, title_file_stem, yaml_key, yaml_scalar};
+use crate::common::{sanitize_component, title_file_stem, yaml_key, yaml_text};
 use crate::csv::{parse_table, CsvTable};
+use crate::notes;
 use crate::notion::percent_decode;
+use crate::notion_dates::{claim_end_key, end_key, is_long_form, notion_value, NotionDate};
 
 /// Il tipo di una colonna del CSV, deciso da tutti i suoi valori.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,7 +146,7 @@ struct Database {
     /// Per ogni riga senza pagina, il path pulito della nota che nasce.
     note_of_row: Vec<Option<String>>,
     /// Il perché di un CSV che non si legge.
-    error: Option<String>,
+    error: Option<PluginError>,
 }
 
 /// Il piano dell'export: i nomi nuovi e i database.
@@ -159,7 +166,7 @@ pub(crate) struct Layout {
 /// Il risultato di una pagina convertita: il Markdown e ciò che va detto.
 pub(crate) struct Converted {
     pub markdown: String,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Message>,
 }
 
 /// Una nota che nasce da una riga del CSV senza pagina.
@@ -172,8 +179,8 @@ pub(crate) struct RowNote {
 /// Il CSV di un database, pronto da scrivere.
 pub(crate) struct DatabaseEntry {
     pub notes: Vec<RowNote>,
-    pub info: Vec<String>,
-    pub warnings: Vec<String>,
+    pub info: Vec<Message>,
+    pub warnings: Vec<Message>,
 }
 
 impl Layout {
@@ -190,12 +197,16 @@ impl Layout {
 
     fn plan(names: &[&str]) -> Layout {
         // Notion chiude tutto in `Export-<uuid>/`: una cartella che non dice
-        // niente a chi legge, e che si toglie solo se contiene ogni voce.
+        // niente a chi legge, e che si toglie solo se contiene ogni voce. Lo
+        // stesso vale per la cartella con un altro nome che nasce quando
+        // l'export si estrae e si ricomprime («Esportazione Notion…»): una
+        // cartella sola sopra a tutto, senza l'id di una pagina, è un
+        // involucro. La cartella di una pagina (col suo id) resta.
         let root = names
             .first()
             .and_then(|name| name.split_once('/'))
             .map(|(top, _)| top.to_string())
-            .filter(|top| is_export_root(top))
+            .filter(|top| is_export_root(top) || split_name(top, false).id.is_empty())
             .filter(|top| {
                 names.iter().all(|name| {
                     name.strip_prefix(top.as_str())
@@ -368,7 +379,7 @@ impl Layout {
             let table = match parse_table(text, None) {
                 Ok(table) => table,
                 Err(error) => {
-                    database.error = Some(error.to_string());
+                    database.error = Some(error);
                     continue;
                 }
             };
@@ -460,8 +471,9 @@ impl Layout {
             return Some(DatabaseEntry {
                 notes: Vec::new(),
                 info: Vec::new(),
-                warnings: vec![format!(
-                    "Notion database `{shown}` kept as a file, its rows did not become notes: {error}"
+                warnings: vec![notes::message(
+                    notes::NOTION_DATABASE_FAILED,
+                    vec![Arg::text("name", shown), notes::reason(error)],
                 )],
             });
         }
@@ -469,8 +481,9 @@ impl Layout {
             return Some(DatabaseEntry {
                 notes: Vec::new(),
                 info: Vec::new(),
-                warnings: vec![format!(
-                    "Notion database `{shown}` kept as a file, its rows did not become notes: it is not UTF-8 text"
+                warnings: vec![notes::message(
+                    notes::NOTION_DATABASE_NOT_TEXT,
+                    vec![Arg::text("name", shown)],
                 )],
             });
         };
@@ -492,10 +505,14 @@ impl Layout {
             });
         }
         let joined = database.page_of_row.iter().filter(|p| p.is_some()).count();
-        let mut info = vec![format!(
-            "Notion database `{shown}`: {} rows, {joined} joined with their page, {} from the CSV alone; the CSV stays as a file",
-            table.rows.len(),
-            notes.len()
+        let mut info = vec![notes::message(
+            notes::NOTION_DATABASE_ROWS,
+            vec![
+                Arg::text("name", shown.as_str()),
+                notes::count("rows", table.rows.len()),
+                notes::count("joined", joined),
+                notes::count("alone", notes.len()),
+            ],
         )];
         let typed = |kind: Kind| {
             table
@@ -507,23 +524,60 @@ impl Layout {
                 .map(|(h, _)| format!("`{h}`"))
                 .collect::<Vec<_>>()
         };
-        for (kind, words) in [
-            (Kind::Number, "numbers"),
-            (Kind::Date, "dates"),
-            (Kind::Bool, "true/false"),
+        for (kind, key) in [
+            (Kind::Number, notes::NOTION_COLUMNS_NUMBERS),
+            (Kind::Date, notes::NOTION_COLUMNS_DATES),
+            (Kind::Bool, notes::NOTION_COLUMNS_BOOLEANS),
         ] {
             let columns = typed(kind);
             if !columns.is_empty() {
-                info.push(format!(
-                    "Notion database `{shown}`: columns read as {words}: {}",
-                    columns.join(", ")
+                info.push(notes::message(
+                    key,
+                    vec![
+                        Arg::text("name", shown.as_str()),
+                        Arg::text("columns", columns.join(", ")),
+                    ],
                 ));
             }
         }
+        // Le colonne di date con un intervallo: dove va la fine.
+        for (column, header) in table.headers.iter().enumerate().skip(1) {
+            let ranges = database.kinds.get(column) == Some(&Kind::Date)
+                && table.rows.iter().any(|row| {
+                    row.get(column).is_some_and(|cell| {
+                        matches!(notion_value(cell.trim()), Some(NotionDate::Range(..)))
+                    })
+                });
+            if ranges {
+                info.push(notes::message(
+                    notes::NOTION_COLUMN_DATE_RANGES,
+                    vec![
+                        Arg::text("database", shown.as_str()),
+                        Arg::text("header", header.as_str()),
+                        Arg::text("end", end_key(&table.headers, header)),
+                    ],
+                ));
+            }
+        }
+        let warnings = mixed_date_columns(table, &database.kinds)
+            .into_iter()
+            .map(|(header, others, total, example)| {
+                notes::message(
+                    notes::NOTION_COLUMN_MIXED_DATES,
+                    vec![
+                        Arg::text("database", shown.as_str()),
+                        Arg::text("header", header),
+                        notes::count("others", others),
+                        notes::count("total", total),
+                        Arg::text("example", example),
+                    ],
+                )
+            })
+            .collect();
         Some(DatabaseEntry {
             notes,
             info,
-            warnings: Vec::new(),
+            warnings,
         })
     }
 
@@ -753,7 +807,7 @@ fn column_kind<'a>(values: impl Iterator<Item = &'a str>) -> Kind {
         }
         any = true;
         kinds[0] &= number(value).is_some();
-        kinds[1] &= notion_date(value).is_some();
+        kinds[1] &= notion_value(value).is_some();
         kinds[2] &= matches!(value, "Yes" | "No");
     }
     match (any, kinds) {
@@ -779,86 +833,6 @@ fn number(value: &str) -> Option<&str> {
         && fraction.is_none_or(plain)
         && whole.len() + fraction.map_or(0, str::len) <= 15;
     ok.then_some(value)
-}
-
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
-/// Una data come la scrive Notion nel CSV, in ISO: `December 8, 2026` →
-/// `2026-12-08`, `December 8, 2026 3:05 PM` → `2026-12-08T15:05`. Una data
-/// già ISO resta com'è. Un intervallo (`… → …`) non è una data.
-fn notion_date(value: &str) -> Option<String> {
-    if value.len() == 10 && value.as_bytes()[4] == b'-' && value.as_bytes()[7] == b'-' {
-        let year = value[..4].parse().ok()?;
-        let month = value[5..7].parse().ok()?;
-        let day = value[8..10].parse().ok()?;
-        return valid_civil_date(year, month, day).then(|| value.to_string());
-    }
-    let (month_name, rest) = value.split_once(' ')?;
-    let month = MONTHS.iter().position(|m| *m == month_name)? as u8 + 1;
-    let (day, rest) = rest.split_once(", ")?;
-    if day.is_empty() || day.len() > 2 || !day.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let day: u8 = day.parse().ok()?;
-    let (year, time) = match rest.split_once(' ') {
-        Some((year, time)) => (year, Some(time)),
-        None => (rest, None),
-    };
-    if year.len() != 4 || !year.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let year: i32 = year.parse().ok()?;
-    if !valid_civil_date(year, month, day) {
-        return None;
-    }
-    let date = format!("{year:04}-{month:02}-{day:02}");
-    let Some(time) = time else {
-        return Some(date);
-    };
-    let (clock, half) = match time.rsplit_once(' ') {
-        Some((clock, half @ ("AM" | "PM"))) => (clock, Some(half)),
-        Some(_) => return None,
-        None => (time, None),
-    };
-    let (hour, minute) = clock.split_once(':')?;
-    let digits = |s: &str, max: usize| {
-        !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_digit())
-    };
-    if !digits(hour, 2) || minute.len() != 2 || !digits(minute, 2) {
-        return None;
-    }
-    let mut hour: u8 = hour.parse().ok()?;
-    let minute: u8 = minute.parse().ok()?;
-    match half {
-        Some(half) => {
-            if !(1..=12).contains(&hour) {
-                return None;
-            }
-            hour %= 12;
-            if half == "PM" {
-                hour += 12;
-            }
-        }
-        None if hour > 23 => return None,
-        None => {}
-    }
-    if minute > 59 {
-        return None;
-    }
-    Some(format!("{date}T{hour:02}:{minute:02}"))
 }
 
 /// Il frontmatter di una riga e le celle che vanno nel corpo (lunghe o su più
@@ -888,13 +862,28 @@ fn properties(table: &CsvTable, kinds: &[Kind], row: &[String]) -> (String, Vec<
             sections.push(format!("## {key}\n\n{cell}\n"));
             continue;
         }
-        let written = match kinds.get(column).copied().unwrap_or(Kind::Text) {
+        let kind = kinds.get(column).copied().unwrap_or(Kind::Text);
+        if kind == Kind::Date {
+            if let Some(NotionDate::Range(start, end)) = notion_value(value) {
+                // L'intervallo diventa due date: l'inizio nella colonna, la
+                // fine nella proprietà accanto, come le legge la linea del
+                // tempo della Base (`start` ed `end`).
+                let end_name = claim_end_key(&table.headers, &key, &mut seen);
+                front.push_str(&format!("{}: {start}\n", yaml_key(&key)));
+                front.push_str(&format!("{}: {end}\n", yaml_key(&end_name)));
+                continue;
+            }
+        }
+        let written = match kind {
             Kind::Number => number(value).map(str::to_string),
-            Kind::Date => notion_date(value),
+            Kind::Date => match notion_value(value) {
+                Some(NotionDate::Single(day)) => Some(day),
+                _ => None,
+            },
             Kind::Bool => Some(if value == "Yes" { "true" } else { "false" }.to_string()),
             Kind::Text => None,
         }
-        .unwrap_or_else(|| text_scalar(cell));
+        .unwrap_or_else(|| yaml_text(cell));
         front.push_str(&format!("{}: {written}\n", yaml_key(&key)));
     }
     let front = if front.is_empty() {
@@ -905,14 +894,40 @@ fn properties(table: &CsvTable, kinds: &[Kind], row: &[String]) -> (String, Vec<
     (front, sections)
 }
 
-/// Un testo come valore YAML che torna identico: le virgolette quando un `#`
-/// o un carattere di controllo cambierebbero la lettura.
-fn text_scalar(raw: &str) -> String {
-    if raw.contains('#') || raw.chars().any(char::is_control) {
-        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
-    } else {
-        yaml_scalar(raw)
+/// Una colonna che Notion scriveva come data ma con un valore che non lo è
+/// resta testo, intera: lo si dice col conto e col primo valore che non si
+/// legge, così la persona sa dove guardare. Una colonna di testo con
+/// qualche data ISO scritta a mano non è una data di Notion e non si segnala.
+fn mixed_date_columns(table: &CsvTable, kinds: &[Kind]) -> Vec<(String, usize, usize, String)> {
+    let mut found = Vec::new();
+    for (column, header) in table.headers.iter().enumerate().skip(1) {
+        if kinds.get(column).copied() != Some(Kind::Text) {
+            continue;
+        }
+        let values: Vec<&str> = table
+            .rows
+            .iter()
+            .filter_map(|row| row.get(column))
+            .map(|cell| cell.trim())
+            .filter(|cell| !cell.is_empty())
+            .collect();
+        if !values.iter().any(|value| is_long_form(value)) {
+            continue;
+        }
+        let others: Vec<&str> = values
+            .iter()
+            .copied()
+            .filter(|value| notion_value(value).is_none())
+            .collect();
+        if let Some(first) = others.first() {
+            let mut example: String = first.chars().take(40).collect();
+            if first.chars().count() > 40 {
+                example.push('…');
+            }
+            found.push((header.clone(), others.len(), values.len(), example));
+        }
     }
+    found
 }
 
 /// Le righe `Chiave: valore` che Notion scrive sotto il titolo di una pagina
@@ -965,7 +980,7 @@ fn without_property_lines(body: &str, headers: &[String], row: &[String]) -> Str
 
 /// `<aside>…</aside>` (il callout dell'export) diventa `> [!note]`, col testo
 /// citato. Un `<aside>` senza chiusura resta com'è, e lo si dice.
-fn asides(text: &str, warnings: &mut Vec<String>) -> String {
+fn asides(text: &str, warnings: &mut Vec<Message>) -> String {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
@@ -992,7 +1007,7 @@ fn asides(text: &str, warnings: &mut Vec<String>) -> String {
             current = lines[j].trim_end_matches(['\n', '\r']).to_string();
         };
         if !closed {
-            warnings.push("a Notion callout (`<aside>`) has no end: kept as written".into());
+            warnings.push(notes::message(notes::NOTION_ASIDE_UNCLOSED, Vec::new()));
             out.push_str(line);
             i += 1;
             continue;
@@ -1060,23 +1075,34 @@ mod tests {
     }
 
     #[test]
-    fn notion_dates_become_iso_and_anything_else_stays_out() {
-        assert_eq!(
-            notion_date("December 8, 2026").as_deref(),
-            Some("2026-12-08")
-        );
-        assert_eq!(
-            notion_date("October 2, 2026 3:05 PM").as_deref(),
-            Some("2026-10-02T15:05")
-        );
-        assert_eq!(
-            notion_date("October 2, 2026 12:00 AM").as_deref(),
-            Some("2026-10-02T00:00")
-        );
-        assert_eq!(notion_date("2026-11-28").as_deref(), Some("2026-11-28"));
-        assert_eq!(notion_date("February 30, 2026"), None);
-        assert_eq!(notion_date("December 8, 2026 → December 9, 2026"), None);
-        assert_eq!(notion_date("8 dicembre 2026"), None);
+    fn a_wrapping_folder_with_another_name_goes_away_but_a_page_folder_stays() {
+        // L'export estratto e ricompresso: la cartella sopra a tutto ha il
+        // nome che le ha dato chi l'ha ricompresso (IMP-710).
+        let names = [
+            format!("Esportazione Notion del team/Pagina {ID_A}.md"),
+            format!("Esportazione Notion del team/Pagina {ID_A}/Figlia {ID_B}.md"),
+            "Esportazione Notion del team/foto.png".to_string(),
+        ];
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let layout = Layout::detect(&refs).unwrap();
+        assert_eq!(layout.target(&names[0]), "Pagina.md");
+        assert_eq!(layout.target(&names[1]), "Pagina/Figlia.md");
+        assert_eq!(layout.target(&names[2]), "foto.png");
+
+        // Una cartella con l'id è una pagina: tiene il suo titolo.
+        let names = [format!("Diario {ID_A}/Oggi {ID_B}.md")];
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let layout = Layout::detect(&refs).unwrap();
+        assert_eq!(layout.target(&names[0]), "Diario/Oggi.md");
+
+        // Una voce fuori dalla cartella: la cartella resta.
+        let names = [
+            format!("Cartella/Pagina {ID_A}.md"),
+            "altro.png".to_string(),
+        ];
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let layout = Layout::detect(&refs).unwrap();
+        assert_eq!(layout.target(&names[0]), "Cartella/Pagina.md");
     }
 
     #[test]
@@ -1091,6 +1117,59 @@ mod tests {
         );
         assert_eq!(column_kind(["Yes", "No"].into_iter()), Kind::Bool);
         assert_eq!(column_kind(["", ""].into_iter()), Kind::Text);
+    }
+
+    /// Valori presi dall'export di prova «Fatture» (i nomi dei clienti sono
+    /// di fantasia), con un intervallo e un valore che non è una data.
+    const SPRINTS: &str = "Nome,Periodo,Periodo fine,Scadenza,Creato\n\
+         Sprint 3,\"November 2, 2026 → November 13, 2026\",x,\"October 2, 2026\",\"October 1, 2026 3:30 PM (GMT+2)\"\n\
+         Sprint 4,\"November 16, 2026\",,presto,\"October 1, 2026 9:05 AM (GMT+2)\"\n\
+         Sprint 5,\"November 30, 2026 9:00 AM → 5:00 PM\",,\"December 4, 2026\",\"2026-10-01\"\n";
+
+    fn sprint_rows() -> (CsvTable, Vec<Kind>) {
+        let table = parse_table(SPRINTS, None).expect("the CSV reads");
+        let kinds = (0..table.headers.len())
+            .map(|column| column_kind(table.rows.iter().map(|row| row[column].as_str())))
+            .collect();
+        (table, kinds)
+    }
+
+    #[test]
+    fn a_range_becomes_start_and_end_and_a_zone_becomes_an_offset() {
+        let (table, kinds) = sprint_rows();
+        assert_eq!(kinds[1], Kind::Date);
+        assert_eq!(kinds[3], Kind::Text);
+        assert_eq!(kinds[4], Kind::Date);
+        let (front, _) = properties(&table, &kinds, &table.rows[0]);
+        // «Periodo fine» è già una colonna: la fine prende «Periodo fine 2».
+        assert_eq!(
+            front,
+            "---\nPeriodo: 2026-11-02\nPeriodo fine 2: 2026-11-13\nPeriodo fine: x\n\
+             Scadenza: October 2, 2026\nCreato: 2026-10-01T15:30+02:00\n---\n\n"
+        );
+        let (front, _) = properties(&table, &kinds, &table.rows[1]);
+        assert!(front.contains("Periodo: 2026-11-16\n"), "{front}");
+        assert!(!front.contains("Periodo fine 2"), "{front}");
+        let (front, _) = properties(&table, &kinds, &table.rows[2]);
+        assert!(
+            front.contains("Periodo: 2026-11-30T09:00\nPeriodo fine 2: 2026-11-30T17:00\n"),
+            "{front}"
+        );
+        assert!(front.contains("Creato: 2026-10-01\n"), "{front}");
+    }
+
+    #[test]
+    fn a_notion_date_column_with_one_other_value_stays_text_and_says_so() {
+        let (table, kinds) = sprint_rows();
+        assert_eq!(
+            mixed_date_columns(&table, &kinds),
+            vec![("Scadenza".to_string(), 1, 3, "presto".to_string())]
+        );
+        // Una colonna di testo con una sola data ISO scritta a mano non si
+        // segnala: non era una data di Notion.
+        let table = parse_table("Nome,Nota\na,2026-10-02\nb,ciao\n", None).expect("reads");
+        let kinds = vec![Kind::Text, Kind::Text];
+        assert!(mixed_date_columns(&table, &kinds).is_empty());
     }
 
     #[test]

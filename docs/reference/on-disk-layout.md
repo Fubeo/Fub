@@ -426,6 +426,11 @@ offre al recupero e non si perde: lo scarto dopo un salvataggio la lascia al
 suo posto, e il salvataggio di una nuova bozza dello stesso documento la sposta
 prima sotto un nome di recupero (`<stelo>~recovery.<estensione>`) con i byte
 intatti.
+Il record di una bozza (schema 1: `v`, `doc`, `at`, `base`, `text`) può avere
+anche `saving`, la revisione che il salvataggio in volo quando la bozza è
+stata scritta produrrà: è un'aggiunta allo schema 1, non una versione nuova.
+Si scrive solo quando c'è; un record senza si legge come prima, e un Fub che
+non lo conosce lo ignora e usa `base`.
 Una bozza di videoscrittura con dati opachi di uno schema che questo Fub non
 legge ([`opaque_schema`](ipc-contract.md#documenti-di-videoscrittura)) non si
 salva (`host.rich.opaque_schema`) e resta dov'è.

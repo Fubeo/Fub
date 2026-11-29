@@ -479,3 +479,53 @@ describe("i suggerimenti dei campi documento (#237 R06)", () => {
     expect(suggestions()).toEqual(["lontana.md"]);
   });
 });
+
+describe("il campo del modello propone i modelli (UX-414)", () => {
+  function fromTemplate(): CommandEntry {
+    const spec: CommandSpec = {
+      ...command("note.from_template", "Nuova nota da un modello"),
+      params: [
+        { name: "template", title: "Modello", description: "", kind: { kind: "text" }, required: true },
+        { name: "name", title: "Nome", description: "", kind: { kind: "text" }, required: false },
+      ],
+    };
+    return { id: spec.id, title: spec.title, description: spec.description, layer: "global", binding: null, declared: null, spec, run: null };
+  }
+  const proposals = () =>
+    [...document.querySelectorAll<HTMLOptionElement>("#palette-templates option")].map((option) => [option.value, option.label]);
+  const settle = async () => {
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  };
+
+  it("il campo del modello ha i modelli del vault, col nome; scrivendo si filtra", async () => {
+    const listTemplates = vi.fn(async (text: string) =>
+      text ? ["Templates/Libri/Scheda di lettura.md"] : ["Templates/Modello riunione.md", "Templates/Libri/Scheda di lettura.md"]);
+    startCommand(fromTemplate(), { ...host, listTemplates });
+    await settle();
+    const field = document.querySelector<HTMLInputElement>('#command-palette input[list="palette-templates"]');
+    expect(field).not.toBeNull();
+    expect(listTemplates).toHaveBeenCalledWith("");
+    expect(proposals()).toEqual([
+      ["Templates/Modello riunione.md", "Modello riunione"],
+      ["Templates/Libri/Scheda di lettura.md", "Scheda di lettura"],
+    ]);
+    // Il nome della nota non è un modello: niente proposte sopra di lui.
+    expect(document.querySelectorAll('#command-palette input[list="palette-templates"]')).toHaveLength(1);
+
+    field!.value = "scheda";
+    field!.dispatchEvent(new Event("input", { bubbles: true }));
+    vi.advanceTimersByTime(DOCUMENT_ASK_DELAY_MS);
+    await settle();
+    expect(listTemplates).toHaveBeenLastCalledWith("scheda");
+    expect(proposals()).toEqual([["Templates/Libri/Scheda di lettura.md", "Scheda di lettura"]]);
+    // Nessun campo documento: la finestra dei documenti non si chiede.
+    expect(host.listDocuments).not.toHaveBeenCalled();
+  });
+
+  it("senza la fonte dei modelli il campo resta un testo libero", async () => {
+    startCommand(fromTemplate(), host);
+    await settle();
+    expect(document.querySelector("#palette-templates")).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('#command-palette input[type="text"]')?.getAttribute("list")).toBeNull();
+  });
+});

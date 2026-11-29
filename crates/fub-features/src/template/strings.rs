@@ -4,15 +4,15 @@ use super::*;
 
 pub(super) fn catalog_it() -> StringCatalog {
     view::day::day_strings_it(StringCatalog::new("it"))
-        .with(VIEW_TITLE, "Template")
-        .with(EMPTY, "Nessun template in Templates/.")
+        .with(VIEW_TITLE, "Modelli")
+        .with(EMPTY, "Nessun modello nella cartella «{folder}».")
         .with(CALENDAR_TITLE, "Calendario")
         .with(CALENDAR_PREV, "Mese prima")
         .with(CALENDAR_NEXT, "Mese dopo")
         .with(CALENDAR_TODAY, "Oggi")
         .with(CALENDAR_WEEK, "Sett.")
-        .with(E_NO_TEMPLATE, "Nessun template indicato.")
-        .with(E_EMPTY_TEMPLATE, "Il template «{doc}» è vuoto di nome.")
+        .with(E_NO_TEMPLATE, "Nessun modello indicato: scegline uno.")
+        .with(E_EMPTY_TEMPLATE, "Il modello «{doc}» non ha un nome da dare alla nota.")
         .with(E_NO_NOTES, "Nessuna nota nel vault.")
         .with(E_NO_DOC, "Nessuna nota: né in `doc`, né in quella aperta.")
         .with(E_DIRTY, "Il buffer ha modifiche non salvate: salva prima di inserire.")
@@ -30,13 +30,13 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(E_EXTRACT_CLEANUP, "Estrazione non riuscita ({reason}): «{doc}» è rimasta perché la compensazione non è riuscita ({cleanup}). Risolvila prima di riprovare.")
         .with(E_SOURCE_CHANGED, "«{doc}» è cambiata durante l'unione: riprova dalla versione corrente.")
         .with(E_SOURCE_COPIED, "«{doc}» è cambiata dopo la copia: la sorgente è stata conservata.")
-        .with(E_BAD_FRONTMATTER, "Frontmatter del template non valido: {reason}")
-        .with(E_BAD_FRONTMATTER_MAP, "Il frontmatter del template deve essere una mappa.")
+        .with(E_BAD_FRONTMATTER, "Le proprietà del modello non si leggono: {reason}")
+        .with(E_BAD_FRONTMATTER_MAP, "Le proprietà del modello devono essere coppie chiave: valore.")
         .with(E_BAD_ZONE, "Fuso orario «{zone}» non riconosciuto: scegli un nome IANA valido.")
         .with(E_BAD_INSTANT, "L'istante dell'orologio non è rappresentabile nel fuso orario.")
         .with(P_FROM, "Nuova nota da «{template}»")
         .with(D_FROM, "Creata {doc} da «{template}»")
-        .with(U_FROM, "Annulla: crea {doc} da template")
+        .with(U_FROM, "Annulla: crea {doc} da un modello")
         .with(P_DAILY, "Nota del {date}")
         .with(D_DAILY, "Creata la nota del {date}")
         .with(U_DAILY, "Annulla: nota del {date}")
@@ -59,20 +59,20 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(D_MERGE, "Unite {count} note in «{doc}»")
         .with(D_MERGE_PARTIAL, "Unite {count} note in «{doc}» · Non unite: {failed}")
         .with(U_MERGE, "Annulla: unite {count} note in «{doc}»")
-        .with("note.from_template.title", "Nuova nota da template")
+        .with("note.from_template.title", "Nuova nota da un modello")
         .with(
             "note.from_template.desc",
-            "Crea una nota copiando un template, con variabili {{…}} sostituite.",
+            "Crea una nota copiando un modello, con le variabili {{…}} sostituite.",
         )
-        .with("note.from_template.template.title", "Template")
+        .with("note.from_template.template.title", "Modello")
         .with(
             "note.from_template.template.desc",
-            "Il path del template nel vault.",
+            "Scrivi parte del nome per cercarlo fra i modelli del vault.",
         )
         .with("note.from_template.name.title", "Nome")
         .with(
             "note.from_template.name.desc",
-            "Nome della nota nuova. Assente: quello del template.",
+            "Nome della nota nuova. Vuoto: quello del modello.",
         )
         .with("note.from_template.folder.title", "Cartella")
         .with(
@@ -119,10 +119,10 @@ pub(super) fn catalog_it() -> StringCatalog {
             "note.daily.folder.desc",
             "Cartella delle giornaliere. Assente: quella decisa nelle impostazioni.",
         )
-        .with("note.daily.template.title", "Template")
+        .with("note.daily.template.title", "Modello")
         .with(
             "note.daily.template.desc",
-            "Template della giornaliera. Assente: quello deciso nelle impostazioni.",
+            "Modello della giornaliera. Vuoto: quello deciso nelle impostazioni.",
         )
         .with("note.unique.title", "Nuova nota univoca")
         .with(
@@ -137,10 +137,10 @@ pub(super) fn catalog_it() -> StringCatalog {
             "note.unique.random.desc",
             "Se vero, il nome nasce dal caso invece che da `name`. Default: falso.",
         )
-        .with("note.unique.template.title", "Template")
+        .with("note.unique.template.title", "Modello")
         .with(
             "note.unique.template.desc",
-            "Template da cui partire. Assente: nota vuota.",
+            "Modello da cui partire. Vuoto: nota vuota.",
         )
         .with("note.random.title", "Nota casuale")
         .with(
@@ -170,13 +170,16 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.insert_datetime.format.date", "Data")
         .with("note.insert_datetime.format.time", "Ora")
         .with("note.insert_datetime.format.datetime", "Data e ora")
-        .with("note.insert_template.title", "Inserisci template al cursore")
+        .with("note.insert_template.title", "Inserisci un modello al cursore")
         .with(
             "note.insert_template.desc",
-            "Inserisce il corpo di un template al cursore e fonde nel frontmatter le proprietà assenti.",
+            "Inserisce il testo di un modello al cursore e aggiunge alla nota le proprietà che non ha.",
         )
-        .with("note.insert_template.template.title", "Template")
-        .with("note.insert_template.template.desc", "Il path del template nel vault.")
+        .with("note.insert_template.template.title", "Modello")
+        .with(
+            "note.insert_template.template.desc",
+            "Scrivi parte del nome per cercarlo fra i modelli del vault.",
+        )
         .with("note.insert_template.doc.title", "Nota")
         .with(
             "note.insert_template.doc.desc",
@@ -190,7 +193,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.insert_template.merge.title", "Fondi proprietà")
         .with(
             "note.insert_template.merge.desc",
-            "Se vero, le proprietà del template assenti nel target vengono aggiunte. Default: vero.",
+            "Se vero, le proprietà del modello che la nota non ha vengono aggiunte. Default: vero.",
         )
         .with("note.extract.title", "Estrai selezione in nota")
         .with(
@@ -202,10 +205,10 @@ pub(super) fn catalog_it() -> StringCatalog {
             "note.extract.name.desc",
             "Nome della nota nuova. Assente: titolo o prima riga della selezione.",
         )
-        .with("note.extract.template.title", "Template")
+        .with("note.extract.template.title", "Modello")
         .with(
             "note.extract.template.desc",
-            "Template che avvolge la selezione nella nota nuova; se non ne ha il segnaposto, la selezione va in coda. Assente: la sola selezione.",
+            "Modello che avvolge la selezione nella nota nuova; se non ne ha il segnaposto, la selezione va in coda. Vuoto: la sola selezione.",
         )
         .with("note.extract.replace.title", "Sostituisci con")
         .with(
@@ -241,13 +244,18 @@ pub(super) fn catalog_it() -> StringCatalog {
             "note.merge.trash.desc",
             "Se vero, le sorgenti unite vanno nel cestino. Default: vero.",
         )
-        .with(S_GROUP, "Template e giornaliere")
+        .with(S_GROUP, "Modelli e giornaliere")
         .with(S_DAILY_FOLDER, "Cartella delle giornaliere")
         .with(S_DAILY_FOLDER_DESC, "Dove `note.daily` crea le note. Viaggia col vault.")
-        .with(S_DAILY_TEMPLATE, "Template della giornaliera")
+        .with(S_FOLDER, "Cartella dei modelli")
+        .with(
+            S_FOLDER_DESC,
+            "Dove stanno i modelli delle note, sottocartelle comprese: la palette li propone e la vista «Modelli» li elenca. Vuota: Templates.",
+        )
+        .with(S_DAILY_TEMPLATE, "Modello della giornaliera")
         .with(
             S_DAILY_TEMPLATE_DESC,
-            "Template usato da `note.daily` quando la nota non esiste.",
+            "Modello usato per la nota di oggi quando non esiste ancora. Vuoto: Daily nella cartella dei modelli.",
         )
         .with(S_DAILY_FORMAT, "Nome della giornaliera")
         .with(
@@ -273,12 +281,17 @@ pub(super) fn catalog_it() -> StringCatalog {
             S_UNIQUE_PREFIX_DESC,
             "Formato con `YYYY`, `MM`, `DD`, `HH`, `mm` messo davanti al nome di `note.unique`. Vuoto: nessun prefisso.",
         )
+        .with(S_MARKS, "Valori che segnano un modello")
+        .with(
+            S_MARKS_DESC,
+            "Separati da virgole. Una nota creata da un modello non copia questi valori delle proprietà (per esempio «categoria: modello»): la proprietà resta, vuota, e le altre arrivano intatte. Vuoto: si copia tutto.",
+        )
 }
 
 pub(super) fn catalog_en() -> StringCatalog {
     view::day::day_strings_en(StringCatalog::new("en"))
         .with(VIEW_TITLE, "Templates")
-        .with(EMPTY, "No templates in Templates/.")
+        .with(EMPTY, "No templates in the {folder} folder.")
         .with(CALENDAR_TITLE, "Calendar")
         .with(CALENDAR_PREV, "Previous month")
         .with(CALENDAR_NEXT, "Next month")
@@ -340,7 +353,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.from_template.template.title", "Template")
         .with(
             "note.from_template.template.desc",
-            "Vault path of the template.",
+            "Type part of the name to find it among the vault's templates.",
         )
         .with("note.from_template.name.title", "Name")
         .with(
@@ -449,7 +462,7 @@ pub(super) fn catalog_en() -> StringCatalog {
             "Inserts a template body at the cursor and merges missing properties into the frontmatter.",
         )
         .with("note.insert_template.template.title", "Template")
-        .with("note.insert_template.template.desc", "Vault path of the template.")
+        .with("note.insert_template.template.desc", "Type part of the name to find it among the vault's templates.")
         .with("note.insert_template.doc.title", "Note")
         .with(
             "note.insert_template.doc.desc",
@@ -517,10 +530,15 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_GROUP, "Templates and daily notes")
         .with(S_DAILY_FOLDER, "Daily notes folder")
         .with(S_DAILY_FOLDER_DESC, "Where `note.daily` creates notes. It travels with the vault.")
+        .with(S_FOLDER, "Templates folder")
+        .with(
+            S_FOLDER_DESC,
+            "Where note templates live, subfolders included: the palette suggests them and the Templates view lists them. Empty: Templates.",
+        )
         .with(S_DAILY_TEMPLATE, "Daily note template")
         .with(
             S_DAILY_TEMPLATE_DESC,
-            "Template used by `note.daily` when the note does not exist.",
+            "Template used by `note.daily` when the note does not exist. Empty: Daily in the templates folder.",
         )
         .with(S_DAILY_FORMAT, "Daily note name")
         .with(
@@ -545,5 +563,10 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(
             S_UNIQUE_PREFIX_DESC,
             "Format with `YYYY`, `MM`, `DD`, `HH`, `mm` put before the `note.unique` name. Empty: no prefix.",
+        )
+        .with(S_MARKS, "Values that mark a template")
+        .with(
+            S_MARKS_DESC,
+            "Comma-separated. A note created from a template does not copy these property values (for example «category: template»): the property stays, empty, and the others arrive intact. Empty: copy everything.",
         )
 }

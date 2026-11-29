@@ -1599,7 +1599,7 @@ describe("mirror TS↔Rust", () => {
       }
       expect(new Set(report.artifacts.map((a) => a.content.kind))).toEqual(new Set(["bytes", "delivered"]));
       for (const note of report.log) {
-        expect(Object.keys(note).sort()).toEqual(["entry", "level", "message"]);
+        expect(Object.keys(note).filter((key) => key !== "text").sort()).toEqual(["entry", "level", "message"]);
         expect(["info", "warning", "error"]).toContain(note.level);
       }
     }
