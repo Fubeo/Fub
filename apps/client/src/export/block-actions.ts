@@ -469,7 +469,15 @@ const SELECTED = "is-selected";
 export function attachBlockActions(options: BlockClickOptions): () => void {
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented || options.allPages()) return;
-    const band = (event.target as Element | null)?.closest?.<HTMLElement>(".export-fascia[data-block]");
+    // Come nel prototipo (E39, `.px-hd`): un clic sulla testata o sul piè
+    // della pagina apre la sezione che li regola.
+    const running = (event.target as Element | null)?.closest?.(".export-header, .export-footer");
+    if (running && options.pages.contains(running)) {
+      event.preventDefault();
+      options.openSection("testata");
+      return;
+    }
+    const band =(event.target as Element | null)?.closest?.<HTMLElement>(".export-fascia[data-block]");
     const page = options.page();
     if (!band || !page || !options.pages.contains(band)) return;
     const id = band.dataset["block"] ?? "";

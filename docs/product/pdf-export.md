@@ -225,8 +225,8 @@ identità degli altri.
 
 Un clic su un blocco delle pagine (non nella vista Tutte) apre le sue
 regolazioni, con in testa la specie del blocco («Paragrafo», «Titolo 2»,
-«Diagramma»…); il blocco resta contornato finché il menu è aperto. Il
-codice sta in
+«Diagramma»…); il blocco resta contornato finché il menu è aperto. Un clic
+sulla testata o sul piè apre la sezione Testata. Il codice sta in
 [`export/block-actions.ts`](../../apps/client/src/export/block-actions.ts).
 
 - **Comincia qui una pagina nuova** scrive nella nota, sulla riga prima del
@@ -317,7 +317,7 @@ Il pulsante del profilo nella barra apre il menu «Profili di esportazione»:
 - «Di serie» e poi i profili del vault in ordine di nome, ognuno con una
   riga che lo riassume («il tema Relazione, A4 verticale, frontespizio e
   indice»). Il segno sta sul profilo da cui si parte finché le regolazioni
-  non ne escono; il pulsante dice allora «· cambiato». Un profilo il cui file
+  non ne escono; il pulsante dice allora «· modificato». Un profilo il cui file
   non si legge è spento e lo dice; uno di una versione più nuova di Fub si
   usa ma non si salva né si rinomina.
 - «Salva come profilo nuovo…» chiede un nome e mette sotto quel nome tutte

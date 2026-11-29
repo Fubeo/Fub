@@ -1894,12 +1894,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       return {
         target: { kind: "wikilink", name: link.text },
         context: [
-          ...(opts.onPeekLink
-            ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "wiki", page, heading: link.heading, block: link.block }, docId()) }]
-            : []),
           { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void openWikilink(page, link.heading, link.block) },
           ...(opts.onOpenWikilinkBeside
             ? [{ id: "markdown.link.beside", label: t("editor_menu.link.beside"), icon: "panel-right", run: () => void opts.onOpenWikilinkBeside!(page, link.heading, link.block, docId()) }]
+            : []),
+          ...(opts.onPeekLink
+            ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "wiki", page, heading: link.heading, block: link.block }, docId()) }]
             : []),
           ...(shown && canPreviewLink() ? [{ id: "markdown.link.preview", label: t("editor_menu.link.preview"), run: () => void previewLink(shown) }] : []),
           MENU_RULE,
@@ -1923,10 +1923,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         ...(external
           ? [{ id: "markdown.link.web", label: t("editor_menu.link.browser"), chord: "Alt-Enter", run: () => openWebLink(link.url, false) }]
           : [
+            { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void Promise.resolve(opts.onOpenPath(decodeHref(link.url), docId())).catch(() => {}) },
             ...(opts.onPeekLink
               ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "path", path: decodeHref(link.url) }, docId()) }]
               : []),
-            { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void Promise.resolve(opts.onOpenPath(decodeHref(link.url), docId())).catch(() => {}) },
           ]),
         { id: "markdown.link.copy", label: t(external ? "editor_menu.link.copy_url" : "editor_menu.link.copy"), icon: "copy", run: () => copyText(link.url, t("editor_menu.copied")) },
         ...edit,
@@ -2268,10 +2268,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         ...common,
         target: { kind: "selection", name: t(words === 1 ? "editor_menu.words.one" : "editor_menu.words.many", { count: words }) },
         clipboard: writingClipboard({ cut: writable, copy: true, paste: writable, "paste-plain": writable, "select-all": true }, true),
-        // Come nel prototipo: «Collega a una nota…» e «Copia come ▸» (che la
-        // composizione mette in coda a questo gruppo), poi «Estrai». «Cerca
-        // nel vault» non ruba un posto: si trova scrivendo.
+        // Come nel prototipo: «Commenta», «Collega a una nota…» e «Copia
+        // come ▸» (che la composizione mette in coda a questo gruppo), poi
+        // «Estrai». «Cerca nel vault» non ruba un posto: si trova scrivendo.
         context: [
+          ...(writable ? [actionItem(COMMENT_ACTION, t("editor_menu.comment.add"), { icon: "fmt-comment", chord: COMMENT_CHORD })] : []),
           ...(writable
             ? live
               ? linkDialogItem(t("editor_menu.link.to_note"), range.from, range.to, "Mod-k").map((item) => ({ ...item, icon: "fmt-link" }))
@@ -2293,6 +2294,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       ...(item.dedent ? [actionItem("markdown.list.dedent", t("editor_menu.list.dedent"), { chord: "Shift-Tab", icon: "fmt-outdent" })] : []),
     ];
     const paste: SurfaceMenuEntry[] = writable ? [pasteItem()] : [];
+    // «Tipo di elenco ▸», sulla voce di un elenco come su un compito.
+    const listKind: SurfaceMenuEntry[] = writable ? [{ id: "markdown.list.kind", label: t("editor_menu.list.kind"), icon: "sync", items: [
+      radio("markdown.list.bullet", t("editor_menu.list.bullet")), radio("markdown.list.ordered", t("editor_menu.list.ordered")),
+      radio("markdown.list.task", t("editor_menu.list.task")), MENU_RULE,
+      actionItem("markdown.paragraph", t("editor_menu.list.none"), { radio: true, checked: false }),
+    ] }] : [];
     if (task) {
       return {
         ...common,
@@ -2308,8 +2315,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
               return true;
             }),
           }] : []),
-          MENU_RULE,
+          // Come nel prototipo (C13): Scadenza… (il calendario), rientri, tipo.
+          ...(writable ? [actionItem(DUE_ACTION, t("editor_menu.task.due"), { icon: "fmt-date" })] : []),
           ...indents,
+          ...listKind,
           MENU_RULE,
           ...paste,
           ...footnoteItem,
@@ -2323,18 +2332,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         context: [
           ...indents,
           MENU_RULE,
-          ...(writable ? [{
-            id: "markdown.list.kind",
-            label: t("editor_menu.list.kind"),
-            icon: "sync",
-            items: [
-              radio("markdown.list.bullet", t("editor_menu.list.bullet")),
-              radio("markdown.list.ordered", t("editor_menu.list.ordered")),
-              radio("markdown.list.task", t("editor_menu.list.task")),
-              MENU_RULE,
-              actionItem("markdown.paragraph", t("editor_menu.list.none"), { radio: true, checked: false }),
-            ],
-          }] : []),
+          ...listKind,
           MENU_RULE,
           ...paste,
           ...(writable ? insertBlockItem(pos) : []),

@@ -626,8 +626,9 @@ class HandlesView {
       // La pressione lunga del tocco è la presa, non il menu.
       if (this.drag) return;
       if (event.target instanceof Node && this.grip.contains(event.target)) {
+        // Sotto la maniglia, come il clic e come nel prototipo.
         const pointer = event.button === 2 && (event.clientX !== 0 || event.clientY !== 0);
-        this.openMenu(pointer, pointer ? event : null);
+        this.openMenu(pointer);
       }
     });
     life.listen(this.grip, "pointerdown", (event) => this.startDrag(event));
@@ -808,7 +809,7 @@ class HandlesView {
   /// gruppo (Trasforma, Colore, Duplica, Sposta, Elimina) lavorano ancora:
   /// il conteggio resta nel nome per chi usa un lettore di schermo. `from`
   /// lo apre per un blocco dato, dove dice chi l'ha chiesto (`menu-from.ts`).
-  openMenu(pointer = false, at: MouseEvent | null = null, from: MenuFrom | null = null): void {
+  openMenu(pointer = false, from: MenuFrom | null = null): void {
     if (this.menu) closeContextMenu();
     const view = this.view;
     const blocks = view.state.field(blockModel).blocks;
@@ -827,7 +828,7 @@ class HandlesView {
     const count = many > 1 ? ` · ${liveStrings.t("blocks.drag.count", { count: String(many) })}` : "";
     this.menu = true;
     owner?.setAttribute("aria-expanded", "true");
-    showContextMenu(at ?? from?.at ?? this.grip, this.mainItems(key, act), {
+    showContextMenu(from?.at ?? this.grip, this.mainItems(key, act), {
       pointer,
       field: liveStrings.t("blocks.menu.search"),
       title,
@@ -1964,7 +1965,9 @@ class HandlesView {
     if (hold.beside) {
       const spec = dropAsColumn(state, blocks, run, hold.beside.target, hold.beside.side);
       if (!spec) return settle();
-      view.dispatch({ ...spec, effects: [setBlockSelection.of(null), setDragPose.of(null)], annotations: blockGesture.of({ kind: "columns" }) });
+      // Il blocco è sotto il puntatore: la vista non torna al cursore.
+      const { scrollIntoView: _scroll, ...columns } = spec;
+      view.dispatch({ ...columns, effects: [setBlockSelection.of(null), setDragPose.of(null)], annotations: blockGesture.of({ kind: "columns" }) });
       view.focus();
       return false;
     }
@@ -1974,7 +1977,8 @@ class HandlesView {
     else if (hold.lean === "outdent") spec = outdentRun(state, blocks, run);
     else if (hold.place !== hold.geo.origin) spec = moveSiblings(state, blocks, run.first, run.last, hold.place < n ? hold.others[hold.place]! : -1);
     if (!spec) return settle();
-    const { follow, moved, origin, ...move } = spec;
+    // Come per le colonne: il rilascio non fa scorrere la vista al cursore.
+    const { follow, moved, origin, scrollIntoView: _scroll, ...move } = spec;
     const value = state.field(blockSelection, false);
     const effects = [
       setDragPose.of(null),

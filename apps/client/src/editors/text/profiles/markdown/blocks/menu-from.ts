@@ -27,6 +27,6 @@ export function openBlockMenu(view: EditorView, below: SelectionBox, closed: () 
   const from = innermostAt(model.blocks, view.state.selection.main.from);
   const index = from >= 0 ? from : cursorBlock(view.state, model.blocks);
   if (index < 0) return false;
-  handles.openMenu(false, null, { index, at: menuPointFor(below), closed });
+  handles.openMenu(false, { index, at: menuPointFor(below), closed });
   return true;
 }

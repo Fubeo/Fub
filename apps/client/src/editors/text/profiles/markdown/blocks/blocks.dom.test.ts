@@ -324,6 +324,9 @@ describe("il menu della maniglia", () => {
     document.body.removeEventListener("contextmenu", count);
     expect(textMenus, "il menu del testo non si apre").toBe(0);
     const menu = document.querySelector<HTMLElement>("#context-menu")!;
+    // Sotto la maniglia come il clic, non nel punto del puntatore (riga 8 di
+    // `docs/misure/gesti-editor/blocchi.md`, prototipo 2930).
+    expect(menu.classList.contains("menu-at-point"), "il menu si apre sotto la maniglia").toBe(false);
     // Come nel prototipo: il campo «Cerca un'azione…» col fuoco, il nome del
     // blocco, le voci con le loro figure e il piede dei tasti.
     expect(menu.querySelector(".menu-head"), "niente testata").toBeNull();

@@ -59,7 +59,7 @@ con una riga (una tabella, una scheda, un'immagine) stanno in testa, non a
 metà altezza. La maniglia sotto il puntatore prende l'accento
 e gli occhi crescono appena; il suggerimento dice «Trascina per spostare,
 clic per il menu». La maniglia ha il nome del blocco («Blocco: Titolo 2») e
-apre col clic o col tasto destro un menu col campo «Cerca un'azione…», il
+apre col clic o col tasto destro, sempre sotto la maniglia, un menu col campo «Cerca un'azione…», il
 nome del blocco e il piede dei tasti ([Tasto destro](editor-menus.md)).
 Aprirlo non tocca il testo: il cursore resta dov'era e niente si seleziona.
 Con più blocchi selezionati il nome è quello del blocco della maniglia;
@@ -128,7 +128,8 @@ alto o basso della nota (al più un terzo della sua altezza) la nota scorre:
 più piano lontano dal bordo, fino a 780 px al secondo sul bordo (col
 quadrato della vicinanza), con una partenza morbida di poco più di 0,4 s. Si
 ferma fuori dalla fascia, a fine nota, al rilascio e quando il blocco esce
-dalla colonna; col moto ridotto resta.
+dalla colonna; col moto ridotto resta. Al rilascio la nota resta dov'è, anche
+se il cursore è rimasto lontano: il blocco è sotto il puntatore.
 
 **Fuori dalla colonna.** Portato più di 90 px a sinistra o a destra della
 colonna del testo, il blocco diventa un **cartellino**: rimpicciolito (largo
