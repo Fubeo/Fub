@@ -28,6 +28,7 @@ nome sul velo d'accento:
 | Trasclusione | Apri l'origine (la nota, al titolo o al blocco) |
 | Tabella | Riga (sotto la riga attiva), Ordina (crescente, sulla colonna attiva), In foglio |
 | Codice | il linguaggio, Copia |
+| Diagramma (un recinto `mermaid` disegnato) | Stile (il menu dello stile, sotto il pulsante), Sorgente (lo apre o lo chiude), Ingrandisci |
 | Immagine | Larghezza, Testo alternativo |
 
 Il gruppo lo dichiara la superficie, con i comandi e i gesti che già ha: chi
