@@ -171,6 +171,22 @@ gesti).
   (`kit/pop-enter.ts`) dava il nome a un pezzo condiviso che la regola dei
   pezzi della resa non conosceva. Il nome sta ora fra quelli attesi
   (`vite.config.ts`).
+- **La CI completa** ha trovato difetti che i controlli locali non
+  avevano visto, perché non lanciavano accessibilità e foto:
+  - il sorgente di un diagramma scorreva di lato riga per riga, per
+    imitare `.dg-src`. Per Chromium ogni riga lunga era una fermata del Tab,
+    e il Tab non usciva più dall'editor; per axe una zona che scorre senza
+    un fuoco suo. Ora il sorgente va a capo come ogni blocco di codice
+    (un'eccezione della mappa dice perché), e «A capo» spento lo fa
+    scorrere con le righe fuori dal giro del Tab (`tabindex="-1"`);
+  - nella tabella colorata dal file, il velo d'accento dell'intestazione
+    andava sotto un testo rosso portato sulla carta (3,65:1). Sotto un
+    colore del file il fondo resta la carta (`grid/paint.ts`,
+    `--file-ground-a`); l'eccezione della mappa dice perché;
+  - tre scene del banco seguivano l'app di prima: il grafico con margini
+    più alti spinge la scheda persa fuori dalla prima schermata, il menu
+    «⋯» ha le voci dell'esportazione del prototipo, «/data» apre le
+    proposte di «@» e non il pannello.
 
 ## Ciò che resta diverso, e perché
 
