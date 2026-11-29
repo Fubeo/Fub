@@ -32,7 +32,7 @@ import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNoti
 import { ARTIFACT_JOB } from "../ui/shell-ids.generated";
 import { onAnyEvent } from "../state/kernel";
 import { $ } from "../ui/dom";
-import { notify, showPanel } from "../ui/notify";
+import { notify, registerDock, showPanel } from "../ui/notify";
 import type { Tone } from "../ui/notify";
 import { asPluginError, errorText } from "../host/errors";
 import { onLanguage, t } from "../i18n/strings";
@@ -378,6 +378,19 @@ export function mountActivity(lifetime: Lifetime): void {
   }
   const panel = document.getElementById("activity-panel");
   if (panel) {
+    // Chi apre le notifiche chiude questo (UX-002): il fuoco torna al bottone
+    // solo se stava qui dentro.
+    lifetime.add(
+      registerDock(panel, () => {
+        if (!open) return;
+        const held = panel.contains(document.activeElement);
+        const back = opener;
+        open = false;
+        opener = null;
+        redraw();
+        if (held && back?.isConnected) back.focus();
+      }),
+    );
     lifetime.listen(panel, "keydown", (e: KeyboardEvent) => {
       // C03: Escape chiude il pannello; nessun trap parallelo — il pannello è un
       // drawer non modale, quindi non intrappola il tab (trapFocus resta alle

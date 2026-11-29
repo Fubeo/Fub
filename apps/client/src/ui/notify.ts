@@ -417,6 +417,18 @@ export function openHistory(isOpen = !open): void {
   }
 }
 
+/// Chiuso perché si apre l'altro centro: il fuoco torna al bottone solo se
+/// stava dentro questo pannello, altrimenti resta dove l'ha messo chi apre.
+function closeQuietly(panel: HTMLElement): void {
+  if (!open) return;
+  const held = panel.contains(document.activeElement);
+  const back = opener;
+  open = false;
+  opener = null;
+  redraw();
+  if (held && back?.isConnected) back.focus();
+}
+
 /// Segnala che il vault non ha il rilevamento delle modifiche esterne (U66).
 ///
 /// Indicazione **persistente** nel centro finché il segnale resta: nessun
@@ -776,6 +788,8 @@ export function mountNotifications(lifetime: Lifetime): void {
   const close = document.getElementById("notify-close");
   if (close) lifetime.listen(close, "click", () => openHistory(false));
   const panel = document.getElementById("notify-panel");
+  if (panel) lifetime.add(registerDock(panel, () => closeQuietly(panel)));
+  lifetime.listen(window, "resize", anchorOpenDocks);
   if (panel)
     lifetime.listen(panel, "keydown", (e: KeyboardEvent) => {
       // C03/C04 come il centro attività: Escape chiude e riporta al trigger,
@@ -793,11 +807,43 @@ export function mountNotifications(lifetime: Lifetime): void {
   redraw();
 }
 
+/// Come si chiude ciascun centro, passando dallo stato di chi lo possiede: chi
+/// ne apre uno chiude l'altro (UX-002), che altrimenti, ancorato al suo bottone
+/// accanto, gli starebbe sotto.
+const docks = new Map<HTMLElement, () => void>();
+
+/// Registra come chiudere un centro senza spostare il fuoco altrove; il
+/// disposer lo toglie.
+export function registerDock(panel: HTMLElement, close: () => void): () => void {
+  docks.set(panel, close);
+  return () => {
+    if (docks.get(panel) === close) docks.delete(panel);
+  };
+}
+
+/// Allinea il bordo destro del centro a quello del bottone che lo apre
+/// (`aria-controls`), come un menu sotto il suo pulsante; il CSS lo tiene
+/// dentro la finestra (`skin/centres.css`).
+function anchorDock(panel: HTMLElement): void {
+  if (!panel.id) return;
+  const button = document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(panel.id)}"]`);
+  if (!button) return;
+  const right = Math.max(0, Math.round(window.innerWidth - button.getBoundingClientRect().right));
+  panel.style.setProperty("--dock-right", `${right}px`);
+}
+
+/// Riancora i centri aperti: la finestra che cambia larghezza sposta i bottoni.
+function anchorOpenDocks(): void {
+  for (const panel of docks.keys()) if (!panel.hidden) anchorDock(panel);
+}
+
 /// Apre o chiude un centro, con il suo moto se cambia: `redraw` passa di qui
 /// a ogni avviso, e un centro già aperto non rientra.
 export function showPanel(panel: HTMLElement, open: boolean): void {
   if (open === !panel.hidden) return;
   if (open) {
+    for (const [other, close] of docks) if (other !== panel && !other.hidden) close();
+    anchorDock(panel);
     panel.hidden = false;
     enterSurface(panel);
   } else {
