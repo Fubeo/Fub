@@ -1,0 +1,259 @@
+/* ——— la finestra ———
+   Misure: la riga in alto e quella in basso sono alte uguali (--line); i comandi delle due righe sono
+   da 24 px, quelli della seconda linea (teste, binario, vassoi) da 28, come la barra di formato
+   dell'editor. Tutto sta su una griglia di 2 px. La finestra si ridimensiona: --win-w e --win-h. */
+.app { --rail-w: 40px; --side-w: 248px; --insp-w: 284px; --line: 30px;
+  position: relative; display: flex; width: var(--win-w, 100%); height: var(--win-h, clamp(640px, calc(100vh - 150px), 940px)); min-width: 720px; border-radius: 12px; overflow: hidden; isolation: isolate;
+  background: var(--bg); color: var(--text); font: 13px/1.45 var(--font-ui); user-select: none; cursor: default;
+  box-shadow: 0 0 0 1px var(--border), 0 30px 70px -44px rgb(0 0 0 / 45%); }
+
+/* il bottone della cornice: 24 px nelle due righe, 28 (.m) nella seconda linea */
+.titlebar-btn { --b: 24px; width: var(--b); height: var(--b); flex: none; border-radius: 6px; display: inline-grid; place-items: center; color: var(--muted); position: relative; transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease), opacity var(--state) var(--ease); }
+.titlebar-btn.m { --b: 28px; border-radius: 8px; }
+.titlebar-btn:hover { background: var(--overlay-hover); color: var(--text); }
+.titlebar-btn:active { transform: scale(0.97); background: var(--overlay-active); }
+.titlebar-btn[aria-pressed="true"], .titlebar-btn[aria-expanded="true"] { background: var(--overlay-active); color: var(--text); }
+.titlebar-btn:disabled { opacity: 0.36; pointer-events: none; }
+
+/* la riga in alto: il nome del vault e le frecce a sinistra, avvisi e finestra a destra; le intestazioni dei pannelli stanno nella riga sotto (tabs.css) */
+#topbar { position: absolute; inset: 0 0 auto var(--rail-w); height: var(--line); display: flex; justify-content: space-between; pointer-events: none; z-index: 5; }
+.titlebar-side { display: flex; align-items: center; gap: 2px; height: var(--line); padding: 4px 8px 2px 4px; pointer-events: auto; }
+.vault-chip { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 5px 0 7px; border-radius: 6px; color: var(--text); font-weight: 600; white-space: nowrap; transition: background var(--state) var(--ease), transform var(--state) var(--ease); }
+.vault-chip:hover, .vault-chip[aria-expanded="true"] { background: var(--overlay-hover); }
+.vault-chip:active { transform: scale(0.97); }
+.vault-chip .ico:last-child { color: var(--muted); }
+.app[data-sidebar="closed"] .vault-chip:not(.is-ghost) { display: none; }
+#window-controls { display: inline-flex; gap: 2px; margin-left: 6px; }
+#window-controls [data-act="win-max"][aria-pressed="true"] { background: none; color: var(--muted); }
+#window-controls [data-act="win-max"][aria-pressed="true"]:hover { background: var(--overlay-hover); color: var(--text); }
+.win-ctrl--close:hover { background: var(--danger); color: var(--danger-contrast); }
+/* le prese della finestra: il bordo destro, quello in basso, l'angolo */
+.win-grip { position: absolute; z-index: 40; }
+.win-grip[data-grip="r"] { top: 34px; bottom: 16px; right: 0; width: 6px; cursor: ew-resize; }
+.win-grip[data-grip="b"] { left: 16px; right: 16px; bottom: 0; height: 5px; cursor: ns-resize; }
+.win-grip[data-grip="rb"] { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: radial-gradient(circle at 11px 11px, var(--border-strong) 1px, transparent 1.4px), radial-gradient(circle at 11px 6px, var(--border-strong) 1px, transparent 1.4px), radial-gradient(circle at 6px 11px, var(--border-strong) 1px, transparent 1.4px); }
+.app[data-resizing="r"], .app[data-resizing="r"] * { cursor: ew-resize !important; }
+.app[data-resizing="b"], .app[data-resizing="b"] * { cursor: ns-resize !important; }
+.app[data-resizing="rb"], .app[data-resizing="rb"] * { cursor: nwse-resize !important; }
+.app[data-resizing=""], .app[data-resizing=""] * { cursor: col-resize !important; }
+.app[data-resizing="row"], .app[data-resizing="row"] * { cursor: row-resize !important; }
+.app[data-resizing] .fub-fade { transition: none; }
+
+/* il binario: le viste del vault e quelle delle estensioni, una sotto l'altra */
+.rail { background: var(--bg); width: var(--rail-w); flex: none; display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 4px 0; position: relative; z-index: 6; }
+.brand-mark { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; flex: none; transition: transform var(--state) var(--ease), background var(--state) var(--ease); }
+.brand-mark .marcuzzo { width: 22px; height: 22px; display: block; }
+.marcuzzo .logo-cartella { fill: var(--logo-cartella); } .marcuzzo .logo-cartella-retro { fill: var(--logo-cartella-retro); } .marcuzzo .logo-cartella-ombra { fill: var(--logo-cartella-ombra); }
+.marcuzzo .logo-foglio-1 { fill: var(--logo-foglio-1); } .marcuzzo .logo-foglio-2 { fill: var(--logo-foglio-2); }
+.brand-mark:hover, .brand-mark[aria-expanded="true"] { background: var(--overlay-hover); }
+.brand-mark:active { transform: scale(0.97); }
+.rail-main { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 13px; overflow: hidden; }
+.rail-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
+.rail-btn { position: relative; z-index: 1; width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.rail-foot .rail-btn { width: 24px; height: 24px; border-radius: 6px; }
+.rail-btn:hover { background: var(--overlay-hover); color: var(--text); }
+.rail-btn:active { transform: scale(0.97); background: var(--overlay-active); }
+.rail-btn[aria-pressed="true"], .rail-btn[aria-pressed="true"]:hover { background: none; color: var(--accent); }
+.rail-btn[aria-expanded="true"] { background: var(--overlay-active); color: var(--text); }
+.rail-btn:focus-visible { outline-offset: -1px; }
+.rail-sep { width: 14px; height: 1px; flex: none; margin: 3px 0; background: var(--border-strong); opacity: 0.7; }
+
+/* «sei qui»: un velo dell'accento e una tacca che scorre, nel binario come nell'albero */
+.sel-glide { position: absolute; left: 0; right: 0; top: 0; height: 28px; border-radius: 8px; background: var(--sel); pointer-events: none; opacity: 0; transition: opacity var(--state) var(--ease); }
+.sel-glide::before { content: ""; position: absolute; left: 3px; top: 50%; width: 2.5px; height: 14px; margin-top: -7px; border-radius: 2px; background: var(--accent); }
+.rail-glide { left: 6px; right: auto; width: 28px; }
+.rail-glide::before { left: -6px; border-radius: 0 2px 2px 0; }
+.sel-glide.small { height: 26px; }
+.sel-glide.small::before { height: 12px; margin-top: -6px; }
+
+/* i due cassetti */
+.left-col { width: var(--side-w); flex: none; display: flex; flex-direction: column; min-height: 0; padding-top: var(--line); position: relative; z-index: 2; }
+.app[data-sidebar="closed"] .left-col:not(.is-ghost) { display: none; }
+.app .is-ghost { position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 0; }
+.app .left-col.is-ghost { left: var(--rail-w); } .app .right-col.is-ghost { right: 0; }
+.app .vault-chip.is-ghost { top: 4px; bottom: auto; z-index: 5; }
+.sidebar { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 0 4px; }
+.side-head { height: 44px; flex: none; display: flex; align-items: flex-start; gap: 2px; padding-top: 11px; }
+.side-title { font-size: 14px; font-weight: 600; padding-left: 8px; line-height: 28px; }
+.side-list { position: relative; flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.status-item--button { height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.status-item--button:hover, .status-item--button[aria-expanded="true"] { background: var(--overlay-hover); color: var(--text); }
+.status-item--button:active { transform: scale(0.97); }
+.status-focus-exit, .status-focus-exit:hover { background: var(--accent-wash); color: var(--accent-soft); font-weight: 600; }
+
+/* le prese che allargano e stringono i cassetti e i fogli: larghe da prendere, sottili da vedere */
+.layout-divider { flex: 0 0 0; position: relative; z-index: 4; outline: 0; }
+.layout-divider::before { content: ""; position: absolute; top: var(--line); bottom: var(--line); left: -7px; width: 9px; cursor: col-resize; }
+.layout-divider::after { content: ""; position: absolute; top: calc(var(--line) + 10px); bottom: calc(var(--line) + 10px); left: -4px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 140ms var(--ease) 0ms, transform 140ms var(--ease); pointer-events: none; }
+.layout-divider:hover::after { opacity: 0.55; transition-delay: 220ms; }
+.layout-divider[data-drag]::after, .layout-divider:focus-visible::after { opacity: 1; transition-delay: 0ms; }
+#div-right::before { left: -2px; } #div-right::after { left: 2px; }
+.app[data-sidebar="closed"] #div-left, .app[data-inspector="closed"] #div-right, .app[data-focus-mode] .layout-divider { display: none; }
+
+/* ——— i pannelli: da uno a quattro, ognuno con una sola intestazione sopra la carta; sotto tutti, una riga di stato ———
+   Niente barra delle schede. La disposizione è un albero di contenitori flessibili (.pane-split, riga o colonna): le parti
+   sono il flex-grow dei figli, e nessuna transizione tocca misure o posizioni. Affiancati, due pannelli hanno 8 px di
+   sfondo fra le carte; impilati, li separa l'intestazione di quello sotto. */
+#panes { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; z-index: 1; }
+.app[data-sidebar="closed"] #panes { padding-left: 4px; }
+.app[data-inspector="closed"] #panes { padding-right: 8px; }
+#lay { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
+#win-home { position: absolute; inset: var(--line) 0 0; }
+.pane-split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
+.pane-split[data-dir="col"] { flex-direction: column; }
+.pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; isolation: isolate; container: pane / inline-size; }
+.pane::before { content: ""; position: absolute; inset: var(--line) 0 0 0; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.pane > * { position: relative; z-index: 1; }
+#lay:not([data-n="1"]) .pane:not([data-focus]) { --sheet-ring: var(--raise-ring); }
+#lay:not([data-n="1"]) .pane:not([data-focus])::before { box-shadow: var(--shadow-raise); }
+.pane-ghost { position: absolute; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-sheet); pointer-events: none; z-index: 0; }
+/* i divisori dei pannelli: verticale fra due affiancati (dentro gli 8 px), orizzontale fra due impilati (sul bordo della carta di sopra) */
+.pane-split[data-dir="row"] > .pane-divider { flex: 0 0 8px; }
+.pane-split[data-dir="row"] > .pane-divider::before { top: var(--line); bottom: 0; left: -2px; width: 12px; }
+.pane-split[data-dir="row"] > .pane-divider::after { top: calc(var(--line) + 10px); bottom: 10px; left: 3px; }
+.pane-split[data-dir="col"] > .pane-divider::before { inset: -4px 0 auto 0; width: auto; height: 7px; cursor: row-resize; }
+.pane-split[data-dir="col"] > .pane-divider::after { inset: -1px 10px auto 10px; width: auto; height: 2px; }
+.pane-divider[data-snap]::after { transform: scaleX(2); }
+.pane-split[data-dir="col"] > .pane-divider[data-snap]::after { transform: scaleY(2); }
+
+/* l'intestazione del pannello: che file mostra (formato, cartella, nome), quanti sono aperti, e i comandi del pannello.
+   È alta quanto la riga in alto della finestra, e si prende per spostare il pannello. */
+.pane-head { height: var(--line); flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 4px 2px 2px; color: var(--muted); font-size: 12.5px; white-space: nowrap; cursor: grab; touch-action: none; }
+.ph-l { display: flex; align-items: center; gap: 3px; min-width: 0; flex: 0 1 auto; }
+.ph-doc { display: inline-flex; align-items: center; gap: 6px; height: 24px; min-width: 0; flex: 0 1 auto; padding: 0 7px 0 5px; border-radius: 6px; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.ph-doc:hover, .ph-doc[aria-expanded="true"] { background: var(--overlay-hover); color: var(--text); }
+.ph-doc:active { transform: scale(0.985); }
+.ph-fmt { display: inline-grid; place-items: center; flex: none; min-width: 16px; }
+.ph-chip { --c: var(--muted); display: inline-grid; place-items: center; height: 15px; padding: 0 4px; border-radius: 4px; font: 600 9.5px/1 var(--font-mono); font-style: normal; letter-spacing: 0.02em; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.ph-chip[data-f="md"] { --c: var(--accent-soft); }
+.ph-chip[data-f="pdf"] { --c: var(--del); }
+.ph-chip:is([data-f="jpg"], [data-f="png"], [data-f="heic"]) { --c: var(--g4); }
+.ph-chip[data-f="svg"] { --c: var(--g3); }
+.ph-chip[data-f="docx"] { --c: var(--g2); }
+.ph-chip[data-f="xlsx"] { --c: var(--g1); }
+.ph-chip[data-f="ex"] { --c: var(--g4); }
+.ph-chip[data-f="base"] { --c: var(--g8); }
+.pane:not([data-focus]) .ph-chip { --c: var(--muted); }
+.ph-dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ph-dir:empty { display: none; }
+.ph-dir:not(:empty) + .ph-name::before { content: "/"; margin-right: 6px; color: var(--border-strong); font-weight: 400; }
+.ph-name { flex: 0 1 auto; min-width: 28px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.pane[data-focus] .ph-name { color: var(--text); }
+.ph-dirty { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--muted); }
+.pane-head:not([data-dirty]) .ph-dirty { display: none; }
+.ph-count { height: 18px; min-width: 20px; flex: none; padding: 0 6px; border-radius: 9px; background: var(--overlay-hover); color: var(--muted); font: 600 11px/18px var(--font-ui); font-variant-numeric: tabular-nums; transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.ph-count:hover, .ph-count[aria-expanded="true"] { background: var(--overlay-active); color: var(--text); }
+.ph-count:active { transform: scale(0.94); }
+.ph-grab { align-self: stretch; min-width: 10px; }
+.ph-r { display: flex; align-items: center; gap: 2px; flex: none; }
+.pane-head button { cursor: default; }
+/* la mappa minuscola dei pannelli: dove si vede un file (nello scambiatore, nell'albero) */
+.ph-map { flex: none; display: block; overflow: visible; }
+.ph-map rect { fill: var(--border-strong); opacity: 0.55; }
+.ph-map rect.on { fill: var(--accent); opacity: 1; }
+.pane-sheet { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 12px; }
+/* la barra di scorrimento del foglio: sul bordo destro della carta, sottile; si ispessisce quando la si prende */
+.pane > .pane-bar { position: absolute; right: 2px; width: 10px; z-index: 3; opacity: 0.55; cursor: default; transition: opacity 200ms var(--ease); }
+.pane:hover > .pane-bar, .pane > .pane-bar[data-live], .pane > .pane-bar[data-drag] { opacity: 1; }
+.pane-bar > i { position: absolute; right: 2px; top: 0; width: 4px; border-radius: 4px; background: var(--border-strong); transition: width 120ms var(--ease), background var(--state) var(--ease); }
+.pane-bar:hover > i, .pane-bar[data-drag] > i { width: 6px; background: var(--muted); }
+.app[data-focus-mode] .pane > .pane-bar, .app[data-export] .pane > .pane-bar { right: 4px; }
+.sheet-view { position: absolute; inset: 0; }
+/* il cambio di file a levitazione (sheet.js, levIn): per un momento le carte sono due, ognuna con la sua ombra */
+.pane[data-lev]::before { visibility: hidden; }
+.pane[data-lev] > .pane-sheet { overflow: visible; }
+.sheet-view.lev-in, .sheet-view.lev-out, .sheet-view.lev-ghost { overflow: hidden; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-sheet); transform-origin: 50% 0; }
+.sheet-view.lev-in { z-index: 2; }
+.sheet-view.lev-out, .sheet-view.lev-ghost { z-index: 1; pointer-events: none; }
+/* un blocco dell'editor può cadere su un altro pannello: il bersaglio è grande quanto la carta, e si vede solo quando il blocco ci è sopra */
+.pane-drop { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.pane-drop > .row { position: absolute; inset: 0; border-radius: 12px; display: grid; place-items: end center; padding-bottom: 28px; opacity: 0; background: var(--sel); box-shadow: inset 0 0 0 2px var(--accent); transition: opacity 120ms var(--ease); }
+.pane-drop > .row::after { content: attr(data-say); padding: 7px 12px; border-radius: 8px; background: var(--accent); color: var(--accent-contrast); font: 600 12.5px/1 var(--font-ui); box-shadow: var(--shadow-pop); }
+.pane-drop > .row.drop { opacity: 1; }
+/* la riga di stato: una sola, sotto i pannelli, e parla di quello a fuoco */
+.pane-status { height: var(--line); flex: none; display: flex; align-items: center; gap: 12px; padding: 2px 6px 4px 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; container: stato / inline-size; }
+.cap-l, .cap-r { display: inline-flex; align-items: center; min-width: 0; }
+/* v13: percorso, salvataggio e conteggio non stanno più sotto al foglio (statusFit, sheet.js) */
+.pane-status > .cap-l { display: none; }
+.pane-status[data-fit="none"] { display: none; }
+#panes:has(> .pane-status:is([data-fit="none"], [data-fit="float"])) { padding-bottom: 8px; }   /* senza la riga, il foglio finisce come i suoi fianchi */
+.pane-status[data-fit="float"] { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 3; height: 26px; max-width: calc(100% - 40px); padding: 0 12px; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--shadow-raise); color: var(--text); pointer-events: none; }
+.pane-status[data-fit="float"] > .cap-r { display: none; }
+.cap-l { gap: 4px; } .cap-r { gap: 4px; flex: none; }
+.crumbs { display: inline-flex; align-items: center; min-width: 0; }
+.crumbs button { height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; border-radius: 6px; color: var(--muted); min-width: 0; transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.crumbs button:hover { background: var(--overlay-hover); color: var(--text); }
+.crumbs button span { overflow: hidden; text-overflow: ellipsis; }
+.crumbs i { font-style: normal; color: var(--border-strong); margin: 0 -1px; }
+.crumbs button.cur { color: var(--text); font-weight: 500; }
+.status-save { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; min-width: 70px; flex: none; }
+.save-mark { position: relative; width: 12px; height: 12px; flex: none; }
+.save-mark::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--success); transition: opacity 140ms var(--ease), transform 140ms var(--ease); }
+.save-mark svg { position: absolute; inset: 0; width: 12px; height: 12px; stroke: var(--success); stroke-width: 1.8px; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12; }
+.status-save[data-state="saving"] .save-mark::before { background: var(--muted); animation: battito 900ms var(--ease) infinite; }
+.status-save[data-state="done"] .save-mark::before { opacity: 0; transform: scale(0.4); }
+.status-save[data-state="done"] .save-mark svg { stroke-dashoffset: 0; transition: stroke-dashoffset 220ms var(--ease); }
+@keyframes battito { 50% { opacity: 0.35; transform: scale(0.7); } }
+.status-words { position: relative; overflow: hidden; flex: none; }
+.status-hints { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.status-hints kbd { font: 500 10px/1 var(--font-mono); padding: 2px 4px 1px; border-radius: 5px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong); color: var(--muted); white-space: nowrap; }
+/* un pannello stretto tiene l'essenziale: prima se ne va la cartella, poi il conto, poi «dividi» (resta nel menu) */
+@container pane (max-width: 430px) { .ph-dir { display: none; } .ph-dir:not(:empty) + .ph-name::before { content: none; } }
+@container pane (max-width: 350px) { .pane-head [data-act="split"] { display: none; } }
+@container stato (max-width: 520px) { .crumbs button:not(.cur), .crumbs i, .status-words { display: none; } .status-save { min-width: 0; } .status-save span { display: none; } }
+
+/* il margine: schede di riquadri (margin.css); in fondo dice di quale nota parla */
+.right-col { width: var(--insp-w); flex: none; display: flex; flex-direction: column; min-height: 0; padding-top: var(--line); }
+.app[data-inspector="closed"] .right-col:not(.is-ghost) { display: none; }
+.inspector { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
+.insp-head { height: 44px; flex: none; display: flex; align-items: flex-start; gap: 4px; padding: 11px 0 0; }
+.insp-stack { position: relative; flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; border-radius: 10px; }
+
+/* la concentrazione: la cornice si ritira, resta il pannello che si scrive */
+.app[data-focus-mode] .rail, .app[data-focus-mode] #topbar { opacity: 0.35; transition: opacity 360ms var(--ease); }
+.app[data-focus-mode] .rail:hover, .app[data-focus-mode] #topbar:hover, .app[data-focus-mode] .rail:focus-within, .app[data-focus-mode] #topbar:focus-within { opacity: 1; }
+.app[data-focus-mode] .pane:not([data-kind="live"]), .app[data-focus-mode] .pane-split:not(:has(.pane[data-kind="live"])) { display: none; }
+.app[data-focus-mode] .pane { margin-inline: 9% !important; flex-grow: 1 !important; }
+.app[data-focus-mode] .pane-split { flex-grow: 1 !important; }
+.app[data-focus-mode] .pane-head { cursor: default; }
+.app[data-focus-mode] .ph-l, .app[data-focus-mode] .ph-r > :not(.mode-btn) { visibility: hidden; }
+.app[data-focus-mode] .pane-head .mode-btn { opacity: 0.4; transition: opacity 220ms var(--ease); }
+.app[data-focus-mode] .pane-head .mode-btn:hover, .app[data-focus-mode] .pane-head .mode-btn:focus-visible, .app[data-focus-mode] .pane-head .mode-btn[aria-expanded="true"] { opacity: 1; }
+.app[data-focus-mode] .pane-status > :not(.cap-r) { visibility: hidden; }
+/* «Esporta in PDF»: il foglio dell'editor prende tutta la finestra */
+.app[data-export] #panes, .app[data-export] #lay { position: static; z-index: auto; }
+.app[data-export] .pane[data-export] { position: absolute; inset: 0; z-index: 30; margin: 0 !important; }
+.app[data-export] .pane[data-export]::before { inset: 0; }
+.app[data-export] .pane[data-export] > .pane-head, .app[data-export] #pane-status, .app[data-export] #topbar, .app[data-export] .win-grip { display: none; }
+/* mentre un blocco è in mano il resto della cornice non reagisce al puntatore (niente righe accese, niente cartellini):
+   si accendono solo i posti dove può cadere. E il blocco passa sopra a tutto: intestazioni, riga in alto, gli altri pannelli. */
+.app:has(.win.is-dragging) :is(.pane:not(:has(.win.is-dragging)), #left, #right-pane, #rail, .titlebar-side, .pane-head, .pane-status) { pointer-events: none; }
+/* un blocco dell'editor preso in mano può uscire dal foglio, verso l'albero o la Struttura */
+.app:has(.win.is-dragging) #panes { z-index: 7; }
+.app:has(.win.is-dragging) .pane:has(.win.is-dragging) { z-index: 3; }
+.app:has(.win.is-dragging) .pane:has(.win.is-dragging) .pane-sheet { overflow: visible; }
+
+/* ——— prendere e posare un pannello o un file (drop.js) ———
+   L'anteprima dice dove andrà: metà del pannello sul bordo, tutto al centro, una fascia sul bordo dell'area. Non ha
+   transizioni: sta sotto il puntatore, e basta. Mentre si trascina niente altro reagisce. */
+.app[data-dragging], .app[data-dragging] * { cursor: grabbing !important; }
+.app[data-dragging] :is(#left, #right-pane, #rail, .titlebar-side, .pane, .pane-status) { pointer-events: none; }
+.dz-prev { position: absolute; z-index: 8; border-radius: 12px; background: var(--sel); box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
+.dz-prev[hidden] { display: none; }
+.dz-prev[data-no] { background: var(--overlay-hover); box-shadow: inset 0 0 0 2px var(--border-strong); }
+.dz-tag { position: absolute; left: 0; top: 0; z-index: 66; display: inline-flex; align-items: center; gap: 7px; height: 30px; max-width: 520px; padding: 0 11px 0 8px; border-radius: 9px; background: var(--bg-elev); color: var(--text); font: 600 12.5px/1 var(--font-ui); box-shadow: var(--shadow-pop); pointer-events: none; white-space: nowrap; will-change: transform; }
+.dz-tag > span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.dz-tag > em { font-style: normal; color: var(--accent); margin-left: 2px; padding-left: 9px; box-shadow: -1px 0 0 var(--border-strong); }
+.dz-tag > em:empty { display: none; }
+.dz-tag > em[data-no] { color: var(--muted); font-weight: 500; }
+.pane[data-held] > .pane-sheet, .pane[data-held]::before { opacity: 0.55; }
+#lay[data-n="1"] .pane-head { cursor: default; }   /* un pannello solo non ha dove andare */
+
+@media (hover: none) { .row-act, .sec .sec-act { opacity: 1 !important; } }
+@media (prefers-reduced-motion: reduce) { .app *, .comandi *, .giro *, .piano * { transition: none !important; animation: none !important; } }
+@media (forced-colors: active) {
+  .sel-glide, .segm > .thumb { outline: 2px solid Highlight; outline-offset: -2px; }
+  .titlebar-btn[aria-pressed="true"], .rail-btn[aria-pressed="true"], .mode-btn { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .pane[data-focus]::before, .dz-prev { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ph-map rect.on { fill: Highlight; }
+}

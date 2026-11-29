@@ -1,0 +1,91 @@
+/* ——— le righe: l'albero del vault, gli elenchi dei pannelli, le sezioni del margine ———
+   Rientri: la riga comincia a 8 px dal bordo (--row-pad), ogni livello aggiunge 14 px (--row-step).
+   Nell'app oggi sono --space-4 più 16 px per livello, più la colonna della freccia. Qui la freccia di una
+   cartella sta nella colonna delle figure, così cartelle e note cominciano allo stesso punto. */
+.rows { --row-pad: 8px; --row-step: 14px; position: relative; padding-bottom: 12px; }
+.sec { height: 30px; display: flex; align-items: flex-end; gap: 6px; padding: 0 2px 7px 8px; color: var(--muted); font: 600 11px/1 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.rows > .sec:not(:first-child) { margin-top: 10px; }
+.sec .n { font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.sec.fold { cursor: pointer; border-radius: 6px; outline-offset: -2px; transition: color var(--state) var(--ease); }
+.sec.fold:hover { color: var(--text); }
+.sec.fold .twist { margin-bottom: -3px; opacity: 0; transition: opacity var(--state) var(--ease); }
+.sec.fold:hover .twist, .sec.fold[aria-expanded="false"] .twist, .sec.fold:focus-visible .twist { opacity: 1; }
+.tree-row { position: relative; z-index: 1; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 calc(var(--row-pad) + var(--d, 0) * var(--row-step)); border-radius: 8px; color: var(--text); font-size: 14px; white-space: nowrap; cursor: pointer; outline-offset: -2px; transition: background var(--state) var(--ease), opacity 140ms var(--ease); }
+.tree-row:hover, .tree-row[data-menu-open] { background: var(--overlay-hover); }
+.tree-row:active { background: var(--overlay-active); }
+.tree-row[aria-selected="true"], .tree-row[aria-selected="true"]:hover { background: none; }
+.tree-row > .ico { color: var(--muted); transition: color var(--state) var(--ease); }
+.tree-row > .emo { width: 16px; flex: none; text-align: center; font-size: 13px; line-height: 16px; }
+.tree-row[aria-selected="true"] > .ico { color: var(--accent); }
+.tree-row.quiet { cursor: default; } .tree-row.quiet:hover, .tree-row.quiet:active { background: none; }
+.tree-row.is-dir > .row-name { font-weight: 500; }
+/* una cartella che ha la sua pagina: un foglietto tenue accanto al conto, e la riga si sceglie come una nota */
+.row-page { display: grid; place-items: center; color: var(--muted); opacity: 0.55; transition: opacity var(--state) var(--ease), color var(--state) var(--ease); }
+.tree-row:hover > .row-page { opacity: 1; }
+.tree-row[aria-selected="true"] > .row-page { color: var(--accent); opacity: 1; }
+.row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.row-count.late { color: var(--danger); }
+.row-act { --b: 22px; margin-right: -4px; opacity: 0; }
+.tree-row:hover .row-act, .tree-row:focus-within .row-act, .row-act[aria-expanded="true"] { opacity: 1; }
+.tree-row:hover .row-act ~ .row-count, .tree-row:focus-within .row-act ~ .row-count { display: none; }
+.row-edit { flex: 1; min-width: 0; height: 22px; margin: 0 -5px; padding: 0 4px; border: 0; border-radius: 5px; background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--text); font: inherit; outline: 0; }
+.row-box { width: 15px; height: 15px; flex: none; border-radius: 4.5px; box-shadow: inset 0 0 0 1.5px var(--border-strong); display: grid; place-items: center; color: var(--accent-contrast); transition: background var(--state) var(--ease), box-shadow var(--state) var(--ease); }
+.row-box .ico { opacity: 0; stroke-width: 2px; }
+.row-box[data-on] { background: var(--accent); box-shadow: none; }
+.row-box[data-on] .ico { opacity: 1; }
+.tree-row[data-done] .row-name, .tree-row[data-done] .row-two b { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+/* la freccia: sta nella colonna delle figure, gira quando la cartella si apre */
+.twist { width: 16px; height: 16px; flex: none; position: relative; }
+.twist::before { content: ""; position: absolute; left: 4.5px; top: 4.5px; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); border-bottom-right-radius: 1.5px; transform: translateX(-1.5px) rotate(-45deg); transition: transform 140ms var(--ease), border-color var(--state) var(--ease); }
+[aria-expanded="true"] > .twist::before { transform: translateY(-1.5px) rotate(45deg); }
+.tree-row:hover > .twist::before, .sec:hover > .twist::before { border-color: var(--text); }
+/* il velo della cartella: un solo riquadro, appena tinto d'accento, sotto la cartella su cui passa il puntatore e
+   ciò che contiene. Lo muove tree.js: da una cartella a quella che la contiene cresce, al ritorno si stringe. */
+.tree-veil { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 8px; background: var(--block); opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease); }
+.tree-veil[data-on] { opacity: 1; transition-duration: 140ms; }
+.tree-dir, .tree-kids { position: relative; }
+/* dove può cadere un blocco preso dal foglio */
+.tree-row.drop, .insp-stack .tree-row.drop { background: var(--sel); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--text); }
+.app:has(.win.is-dragging) #rows .tree-row:not(.drop-ok) { opacity: 0.42; }
+.ping { position: absolute; left: 0; right: 0; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--accent); pointer-events: none; z-index: 2; }
+.explorer-filter { height: 30px; display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0 10px; border-radius: 8px; background: var(--bg-hover); color: var(--muted); font-size: 14px; position: relative; z-index: 1; transition: background var(--state) var(--ease), box-shadow var(--state) var(--ease); }
+.explorer-filter input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+.explorer-filter input::placeholder { color: var(--muted); }
+.explorer-filter:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--sheet); }
+.vuoto { position: relative; z-index: 1; padding: 6px 10px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; white-space: normal; }
+.vuoto b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+
+/* nel margine */
+.insp-stack .tree-row { height: 26px; font-size: 13px; color: var(--muted); }
+.insp-stack .tree-row[data-go-h], .insp-stack .tree-row[data-nid], .insp-stack .tree-row[data-gnode] { cursor: pointer; }
+.insp-stack .tree-row.lead, .insp-stack .tree-row[aria-current="true"] { color: var(--text); }
+.insp-stack .tree-row.lead { font-weight: 500; }
+.insp-stack .tree-row.two { height: 44px; align-items: flex-start; padding-top: 5px; }
+.insp-stack .tree-row.two > .ico, .insp-stack .tree-row.two > .emo, .insp-stack .tree-row.two > .row-box { margin-top: 2px; }
+.row-two { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.row-two b { font-weight: 400; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.row-two small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.sub { position: relative; z-index: 1; height: 26px; display: flex; align-items: flex-end; gap: 5px; padding: 0 2px 5px 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.sub span { font-variant-numeric: tabular-nums; opacity: 0.8; }
+.note-card { position: relative; z-index: 1; border-radius: 10px; background: var(--chip); box-shadow: var(--shadow-raise); padding: 9px 12px 10px; margin: 2px 1px 8px; font-size: 13px; white-space: normal; }
+.note-card.click { cursor: pointer; outline-offset: 1px; transition: box-shadow var(--state) var(--ease), transform var(--state) var(--ease); }
+.note-card.click:hover { box-shadow: var(--shadow-raise), 0 6px 16px -10px rgb(0 0 0 / 30%); }
+.note-card.click:active { transform: scale(0.99); }
+.note-card q { display: block; quotes: none; margin: 0 0 6px; padding-left: 8px; border-left: 2px solid var(--amber); color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.note-card b { font-weight: 600; } .note-card time { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.note-card p { margin: 2px 0 0; color: var(--muted); }
+.note-card p mark { background: color-mix(in srgb, var(--amber) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+.note-card small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.card-row { display: flex; gap: 6px; margin-top: 8px; }
+.card-act { height: 24px; padding: 0 9px; border-radius: 6px; background: var(--bg-hover); color: var(--text); font-size: 12px; font-weight: 500; transition: background var(--state) var(--ease), transform var(--state) var(--ease); }
+.note-card > .card-act { float: right; margin: 6px 0 0 8px; }
+.card-act:hover { background: var(--bg-active); }
+.card-act:active { transform: scale(0.97); }
+.moto-ridotto .app *, .moto-ridotto .app *::before, .moto-ridotto .app *::after { transition: none !important; animation: none !important; }
+
+/* i file aperti, nell'albero: nessuna colonna in più. Un puntino tenue accanto al nome per quelli aperti ma non in
+   vista; per quelli che si vedono, il puntino è d'accento, oppure (con più pannelli) la mappa che dice in quale. */
+.row-open { flex: none; display: inline-grid; place-items: center; min-width: 14px; height: 14px; }
+.row-open > i { width: 5px; height: 5px; border-radius: 50%; background: var(--border-strong); }
+.row-open[data-vis] > i { background: var(--accent); }
