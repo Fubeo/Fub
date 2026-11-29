@@ -89,6 +89,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
  "incoming.allow.unique": "Unique note (fub://unique)",
 "incoming.refused": "{count} fub:// links arrived while the queue was full and were not taken.",
 "incoming.failed": "A fub:// link did not work: {reason}",
+"app.create": "Create",
 "app.run": "Run",
 "app.dialog": "Dialog",
 "app.start_failed": "Startup failed: {reason}",

@@ -91,6 +91,7 @@ export const IT_CORNICE = {
   "incoming.allow.unique": "Nota unica (fub://unique)",
 "incoming.refused": "{count} collegamenti fub:// sono arrivati mentre la coda era piena e non sono stati presi.",
 "incoming.failed": "Un collegamento fub:// non è riuscito: {reason}",
+"app.create": "Crea",
 "app.run": "Esegui",
 "app.dialog": "Finestra di dialogo",
 "app.start_failed": "Avvio fallito: {reason}",

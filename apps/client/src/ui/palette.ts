@@ -30,7 +30,7 @@ import { stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
-import { allCommands, displayBinding, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
+import { allCommands, createsSomething, displayBinding, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
 import { enterSurface, exitSurface } from "./motion";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
@@ -128,6 +128,14 @@ export function needsPlan(spec: CommandSpec): boolean {
   // sola.
   if (!spec.scope.reversible) return true;
   return spec.scope.reach !== "document";
+}
+
+/// Il pulsante che conferma il modulo di un comando: «Anteprima…» quando il
+/// piano va mostrato prima, «Crea» per un comando che fa nascere un file o una
+/// cartella (come le altre finestre di creazione), e «Esegui» solo come ripiego.
+export function confirmLabel(spec: CommandSpec): string {
+  if (needsPlan(spec)) return t("palette.preview");
+  return t(createsSomething(spec.id) ? "app.create" : "app.run");
 }
 
 /// Il piano si può applicare?
@@ -704,7 +712,7 @@ export async function openSlashPalette(
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.className = "primary";
-    submit.textContent = t(needsPlan(spec) ? "palette.preview" : "app.run");
+    submit.textContent = confirmLabel(spec);
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = t("app.cancel");
@@ -1184,7 +1192,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   const confirm = document.createElement("button");
   confirm.type = "submit";
   confirm.className = "primary";
-  confirm.textContent = t(needsPlan(spec) ? "palette.preview" : "app.run");
+  confirm.textContent = confirmLabel(spec);
   const cancel = document.createElement("button");
   cancel.type = "button";
   cancel.textContent = t("app.cancel");
