@@ -107,8 +107,12 @@ export const menuApi = {
         const inside = node === this._activeId && (element === null || this._insideActive(element, true));
         return { target: this._cardMenuTarget(nodes, node), at, context: this._cardMenu(nodes, entry, colors, inside), clipboard };
       }
-      // Un gruppo solo ha il suo menu di sempre.
+      // Un gruppo solo ha il suo menu di sempre, col nome in testa (UX-716):
+      // lo stesso comando di F2, che su un gruppo si chiama così; il campo
+      // prende il fuoco.
       const context: SurfaceMenuEntry[] = [
+        entry("canvas.edit", undefined, false),
+        MENU_RULE,
         colors(one.color),
         entry("canvas.duplicate"),
         {

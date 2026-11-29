@@ -242,10 +242,11 @@ Un comando che scrive ha `op`, le sue [operazioni d'intento](canvas-code.md#le-o
 | `canvas.enter` (col fuoco sulla tela o su una scheda), `canvas.delete` («Togli dalla lavagna») | `Invio`; `Canc`, `Backspace` |
 | `canvas.nudge.<lato>`, `.far`, `.fine` (questo solo col fuoco sulla tela o su una scheda) | frecce; `Maiusc`+frecce; `Alt+Maiusc`+frecce |
 | `canvas.group` (Raggruppa), `canvas.bring_front`, `canvas.send_back` | `Ctrl+G`; `Ctrl+]`, `Ctrl+[` |
+| `canvas.edit` (scrivi il testo; su un gruppo «Rinomina il gruppo», UX-716), `canvas.open` (apre il file della scheda, UX-718); col fuoco sulla tela o su una scheda | `F2`; `Ctrl+Invio` |
 | `canvas.fit`, `canvas.fit_selection` | `Maiusc+1`, `Ctrl+0`; `Maiusc+2` |
 | `canvas.zoom_in`, `canvas.zoom_out`, `canvas.zoom_reset` | `+`, `Ctrl+=`; `-`, `Ctrl+-`; `0` |
 | `canvas.grid_toggle` (la griglia di questa lavagna), `canvas.bare` (l'interfaccia, [lo spazio di lavoro](canvas-view.md#lo-spazio-di-lavoro)): le mostrano e le nascondono | `Ctrl+'`; `Ctrl+.` |
-| `canvas.add.*`, `canvas.edit`, `canvas.open`, `canvas.open_url`, `canvas.edge.reverse`, `canvas.color.*`, `canvas.align.*`, `canvas.distribute_*`, `canvas.layout.*`, `canvas.copy_code`, `canvas.paste_code` ([la lavagna come codice](canvas-check.md#nella-lavagna)) | nessuno |
+| `canvas.add.*`, `canvas.open_url`, `canvas.edge.reverse`, `canvas.color.*`, `canvas.align.*`, `canvas.distribute_*`, `canvas.layout.*`, `canvas.copy_code`, `canvas.paste_code` ([la lavagna come codice](canvas-check.md#nella-lavagna)) | nessuno |
 | `canvas.open_beside`, `canvas.open_viewer`, `canvas.crop`, `canvas.web_preview`, `canvas.spread_pages` (solo su un PDF), `canvas.connect`, `canvas.trash_file`, `canvas.extract_note`, `canvas.copy_note_text`, `canvas.replace_file` ([convertire](canvas-convert.md)) (il menu della scheda); `canvas.open_beside_here` ([la vista](canvas-view.md#apri-a-lato-per-questo)); `canvas.finger_writes` («Il dito scrive» della colonna, anche in sola lettura) | nessuno (`canvas.connect` anche con `C`, vedi sotto) |
 | `canvas.pen_menu`, `canvas.color_menu`, `canvas.align_menu`, `canvas.tips.none`, `.start`, `.end`, `canvas.text_size.s`, `.m`, `.l`, `.xl`, `canvas.text_align.start`, `.center`, `.end` (la riga delle opzioni) | nessuno |
 
@@ -257,13 +258,12 @@ dello Scrittoio, fuori da una scheda a fuoco); prima vince il segno scritto, poi
 `Ctrl+0`, `CANVAS_DECLARED_SHELL_KEYS`), com'era già. Restano com'erano e
 diversi dalla tabella: `Ctrl+0` mostra tutto, le frecce spostano di 8
 (`Maiusc` 32, `Alt+Maiusc` 1); Tab e `Alt`+frecce muovono il fuoco ([la vista](canvas-view.md#da-tastiera-e-col-lettore-di-schermo)). Come nel disegno, i tasti della lavagna non si cambiano ancora.
-Sulla tastiera italiana le quadre non hanno un tasto loro: `Ctrl+[` si preme
-con `Ctrl+è`, dal posto del tasto; `Ctrl+]` non c'è, perché al suo posto sta
+Sulla tastiera italiana le quadre non hanno un tasto loro: `Ctrl+[` si preme con `Ctrl+è`, dal posto del tasto; `Ctrl+]` non c'è, perché al suo posto sta
 `+` e `Ctrl++` resta lo zoom. Porta davanti si fa dal menu o da `Ctrl+/`. I tasti dello zoom (`+`, `-`, `0`, «Mostra tutto») valgono anche col fuoco su un pulsante della riga, della colonna o del navigatore; in un campo che scrive o in una casella a discesa valgono solo con Ctrl (IMP-040).
 
 ### Il menu della scheda
 
-Il tasto destro su una scheda (non un gruppo, che tiene il suo menu) apre
+Il tasto destro su una scheda (non un gruppo, che tiene il suo menu con «Rinomina il gruppo» in testa) apre
 «Scheda della lavagna»: la testata dice «Scheda di {specie}» col nome (il file,
 l'host della pagina, la prima riga del testo), o «{n} schede». Le voci, tutte
 comandi del catalogo col loro nome e il loro tasto:

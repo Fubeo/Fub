@@ -57,7 +57,7 @@ La specie della scheda viene dall'estensione del file
 | file Craft (`.vectorcraft`, `.figcraft`, `.pcraft`) | l'anteprima, con «Apri» e «Apri con…» ([la scheda dei file Craft](../reference/canvas-craft.md)) |
 | pagina web | l'indirizzo e il dominio; titolo, descrizione e icona solo dopo «Mostra l'anteprima» |
 | altro file (CSV, audio, video, ZIP…) | il percorso, che si apre con un clic |
-| gruppo | il nome, una volta sola, dentro la cornice in alto a sinistra, e lo sfondo, sotto le schede che contiene; da lontano il nome grande |
+| gruppo | il nome, una volta sola, dentro la cornice in alto a sinistra, e lo sfondo, sotto le schede che contiene; da lontano il nome grande. Il doppio clic sul nome o sul bordo, F2 o «Rinomina il gruppo» del menu aprono il campo del nome al suo posto, sopra le schede |
 
 La scheda di una pagina web non va mai in rete da sé: ogni richiesta è un
 clic su «Mostra l'anteprima». Un renderer legge e basta: sfogliare un PDF o
@@ -72,6 +72,13 @@ Obsidian. Accanto al titolo due numeri
   pulsante: al passaggio, o col fuoco, tutte le copie si illuminano, anche
   fuori dalla vista, e la banda di stato le conta; un clic sulla voce della
   banda le inquadra.
+
+Una nota o un altro file che si apre in un riquadro ha anche **«Apri»** nella
+testata, prima di →, che si vede col puntatore sopra o con la scheda scelta: il
+clic apre il file intero nel riquadro, Ctrl+clic (Cmd+clic) a lato, come
+Ctrl+Invio e «Apri il file» del menu. Un estratto ha ↗ al suo posto,
+un'immagine il doppio clic. Una scheda di testo non ripete la prima riga nella
+testata: il testo si legge una volta, nel corpo.
 
 Quando un file non c'è più, la scheda dice «File mancante» con **Ritrova…**
 (sceglie un altro file del vault, gli omonimi per primi) e **Togli dalla
@@ -369,6 +376,8 @@ scrive. L'elenco completo sta in [comandi e tasti](../reference/canvas-input.md#
 | annulla, ripeti | `Ctrl+Z`; `Ctrl+Maiusc+Z`, `Ctrl+Y` |
 | scegli tutto, duplica, raggruppa | `Ctrl+A`, `Ctrl+D`, `Ctrl+G` |
 | entra o scrivi, esci | `Invio`, `Esc` |
+| scrivi il testo, rinomina il gruppo | `F2` |
+| apri il file della scheda | `Ctrl+Invio` |
 | togli dalla lavagna | `Canc`, `Backspace` |
 | sposta di 8, 32, 1 | frecce, `Maiusc`+frecce, `Alt+Maiusc`+frecce |
 | porta davanti, porta dietro | `Ctrl+]`, `Ctrl+[` |

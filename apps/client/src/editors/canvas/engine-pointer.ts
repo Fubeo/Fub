@@ -88,8 +88,8 @@ export const pointerMethods = {
     // Ctrl+clic (Cmd+clic) su un link di una scheda lo segue (D-18 (c)): il
     // `click` deve arrivare al link, non a uno spostamento della lavagna.
     if (event.button === 0 && modifier && this._cardLinkAt(target) !== null) return;
-    // ↗ di un estratto (T75) prende il suo clic, anche con Ctrl (Cmd).
-    if (event.button === 0 && target instanceof Element && target.closest("[data-excerpt-open]")) return;
+    // ↗ di un estratto (T75) e «Apri» (UX-718) prendono il loro clic, anche con Ctrl (Cmd).
+    if (event.button === 0 && target instanceof Element && target.closest("[data-excerpt-open], [data-card-open]")) return;
     // Anche «Torna a N px» dell'avviso dei tratti sul testo.
     if (event.button === 0 && target instanceof Element && target.closest("[data-ink-reflow]")) return;
     // Spazio tenuto: il tasto principale sposta la vista, con qualsiasi

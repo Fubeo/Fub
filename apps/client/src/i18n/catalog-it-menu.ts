@@ -727,6 +727,7 @@ export const IT_MENU = {
   "canvas.color.command.pink": "Rosa delle note",
   "canvas.color.command.red": "Rosso delle note",
   "canvas_menu.edit": "Modifica il testo",
+  "canvas_menu.rename_group": "Rinomina il gruppo",
   "canvas_menu.open": "Apri il file",
   "canvas_menu.order": "Ordine",
   "canvas_menu.align": "Allinea e distribuisci",

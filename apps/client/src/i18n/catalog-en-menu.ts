@@ -729,6 +729,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "canvas.color.command.pink": "Note pink",
  "canvas.color.command.red": "Note red",
  "canvas_menu.edit": "Edit text",
+ "canvas_menu.rename_group": "Rename group",
  "canvas_menu.open": "Open file",
  "canvas_menu.order": "Order",
  "canvas_menu.align": "Align and distribute",
