@@ -184,7 +184,7 @@ export const IT_CORNICE = {
 
 // --- la titlebar custom: controlli finestra e menubar ------------------
 "window.min": "Minimizza",
-"window.max": "Ingrandisci",
+"window.max": "Massimizza",
 "window.restore": "Ripristina",
 "window.close": "Chiudi",
 "menu.file": "File",
