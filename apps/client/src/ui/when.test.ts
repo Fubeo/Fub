@@ -20,6 +20,21 @@ describe("l'ora relativa", () => {
     expect(relativeTime(NOW - 3 * 86_400_000, NOW)).not.toBe(hourAgo);
   });
 
+  it("con un anno diverso da quello in corso, l'anno si legge", () => {
+    setLanguage("it");
+    const lastYear = new Date("2025-08-18T23:19:00+02:00").getTime();
+    const twoYearsAgo = new Date("2024-08-18T23:28:00+02:00").getTime();
+    const thisYear = new Date("2026-08-18T23:19:00+02:00").getTime();
+    expect(relativeTime(lastYear, NOW)).toContain("2025");
+    expect(relativeTime(twoYearsAgo, NOW)).toContain("2024");
+    expect(relativeTime(thisYear, NOW)).not.toContain("2026");
+    // Il 2 gennaio, il 31 dicembre di due giorni prima è dell'anno scorso.
+    const newYear = new Date("2027-01-02T10:00:00+01:00").getTime();
+    expect(relativeTime(new Date("2026-12-31T10:00:00+01:00").getTime(), newYear)).toContain("2026");
+    setLanguage("en");
+    expect(relativeTime(twoYearsAgo, NOW)).toContain("2024");
+  });
+
   it("parla la lingua della shell, e i secondi restano nel suggerimento", () => {
     setLanguage("en");
     expect(relativeTime(NOW - 1_000, NOW)).toBe("just now");
