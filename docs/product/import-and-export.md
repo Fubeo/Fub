@@ -373,7 +373,7 @@ attività (vedi sotto).
 ## Esportare una nota
 
 Il menu ⋯ del riquadro di una nota ha «Esporta in PDF…» e «Esporta…», che
-chiede il formato fra gli altri (oggi l'HTML). «Esporta…» della palette
+chiede il formato fra gli altri (l'HTML). «Esporta…» della palette
 chiede il formato fra gli stessi del menu, PDF compreso: anche con un formato
 solo si sceglie, e la scelta parte dall'ultimo formato usato in questa
 sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»

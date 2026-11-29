@@ -34,8 +34,7 @@ Le chiavi che Fub non conosce restano nel file e non vengono interpretate.
 Ogni voce di `views` ha una chiave `name` (obbligatoria, unica nel file) e una
 chiave `type`, che è una fra `table`, `cards`, `list`, `kanban`, `map`,
 `calendar` e `timeline`. Un `type` che Fub non conosce rende il file illeggibile
-come Base. La Base le disegna tutte e sette. Le altre chiavi sono
-facoltative:
+come Base. La Base le disegna tutte e sette. Le altre chiavi sono facoltative:
 
 | Chiave | A che serve |
 |---|---|

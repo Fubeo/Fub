@@ -142,7 +142,7 @@
       "en": "«{doc}» is gone: the rollback touches nothing, and the copies of the notes as they were are kept."
     },
     "importers.export.desc": {
-      "it": "Esporta con un formato registrato: le copie arrivano nel centro attività. request_json è una ExportRequest serializzata.",
+      "it": "Esporta con un formato registrato: le copie arrivano nel centro attività.",
       "en": "Run a registered export target; job result contains portable artifact bytes. request_json is a serialized ExportRequest."
     },
     "importers.export.title": {

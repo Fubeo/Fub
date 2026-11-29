@@ -15,6 +15,7 @@
 import type { ParamShape, ParamSpec } from "../host/contract";
 import { t } from "../i18n/strings";
 import { listStep } from "./list-step";
+import { setTooltip } from "./tooltip";
 import { composingKey } from "../kit/ime";
 
 /// Le note che un campo `note_in_folder` propone: la cartella risolta
@@ -268,7 +269,7 @@ function propertyRows(param: ParamSpec, label: string): ShapedField {
     remove.className = "palette-props-remove";
     remove.textContent = "×";
     remove.setAttribute("aria-label", t("palette.props.remove"));
-    remove.title = t("palette.props.remove");
+    setTooltip(remove, t("palette.props.remove"));
     remove.addEventListener("click", () => {
       const next = (line.nextElementSibling ?? line.previousElementSibling)?.querySelector("input");
       line.remove();
