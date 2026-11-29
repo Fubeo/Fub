@@ -82,8 +82,9 @@ describe("uscire dal testo con la tastiera", () => {
   it("Esc poi Maiusc+Tab esce all'indietro", () => {
     const view = mount("- voce\n  - altra", 11);
     key(view, "Escape");
-    const back = key(view, "Tab", true);
-    expect(back.defaultPrevented).toBe(false);
+    key(view, "Tab", true);
+    // Indietro c'è la testata della pagina: il fuoco va alla sua ultima voce.
+    expect(document.activeElement?.closest(".cm-fub-page")).not.toBeNull();
     expect(view.state.doc.toString()).toBe("- voce\n  - altra");
   });
 
@@ -126,9 +127,81 @@ describe("uscire dal testo con la tastiera", () => {
     const view = mount("- voce\n- altra", 9, tabMovesFocus.of(true));
     view.setTabFocusMode(true);
     expect(key(view, "Tab").defaultPrevented).toBe(false);
-    expect(key(view, "Tab", true).defaultPrevented).toBe(false);
+    key(view, "Tab", true);
+    expect(document.activeElement?.closest(".cm-fub-page"), "Maiusc+Tab va alla testata").not.toBeNull();
     expect(view.state.doc.toString()).toBe("- voce\n- altra");
+    view.focus();
     key(view, "Escape");
     expect(hint(view)).toBeNull();
+  });
+});
+
+// La testata della pagina (icona, strumenti, titolo, proprietà) è un widget
+// dentro il contenuto di CodeMirror: lasciato al browser, il Tab che esce dal
+// testo andava al suo primo controllo, «Aggiungi un'icona» sopra il titolo, e
+// Maiusc+Tab la saltava. L'ordine del Tab è quello che si vede: la testata,
+// il testo, la regione dopo.
+describe("l'ordine del Tab intorno al testo", () => {
+  /// La nota fra un controllo prima e uno dopo, come nella finestra.
+  function framed(doc: string, anchor: number, extra: Extension = []) {
+    const before = document.createElement("button");
+    before.textContent = "Prima";
+    document.body.append(before);
+    const view = mount(doc, anchor, extra);
+    const after = document.createElement("button");
+    after.textContent = "Dopo";
+    document.body.append(after);
+    const header = view.contentDOM.querySelector<HTMLElement>(":scope > .cm-fub-page")!;
+    return { view, before, after, header };
+  }
+  const label = (element: Element | null) => element?.getAttribute("aria-label") || element?.textContent?.trim() || element?.className;
+
+  it("Esc poi Tab va alla regione dopo l'editor, non alla testata sopra il testo", () => {
+    const { view, after, header } = framed("Testo della nota", 3);
+    expect(header.querySelector('[data-tool="icon"]'), "la testata ha «Aggiungi un'icona»").not.toBeNull();
+    key(view, "Escape");
+    const tab = key(view, "Tab");
+    expect(tab.defaultPrevented, "lo spostamento è nostro").toBe(true);
+    expect(label(document.activeElement)).toBe(label(after));
+    expect(view.state.doc.toString()).toBe("Testo della nota");
+  });
+
+  // Esc ha selezionato il blocco del cursore: il giro nella testata non
+  // tocca la selezione, e tornando si ritrova quella.
+  it("Esc poi Maiusc+Tab torna all'ultima voce della testata, e da lì Tab rientra nel testo con la sua selezione", () => {
+    const { view, header } = framed("Testo della nota", 3);
+    key(view, "Escape");
+    const selected = view.state.selection;
+    key(view, "Tab", true);
+    const stops = [...header.querySelectorAll<HTMLElement>("button, input, [tabindex]:not([tabindex='-1'])")];
+    const last = stops[stops.length - 1]!;
+    expect(document.activeElement).toBe(last);
+    const back = new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true });
+    last.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
+    expect(view.hasFocus).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+  });
+
+  it("con l'impostazione accesa vale lo stesso ordine", () => {
+    const { view, after } = framed("Testo della nota", 3, tabMovesFocus.of(true));
+    view.setTabFocusMode(true);
+    key(view, "Tab");
+    expect(label(document.activeElement)).toBe(label(after));
+  });
+
+  it("dopo l'ultimo controllo della finestra si riparte dal primo, mai dentro l'editor", () => {
+    const { view, before, after } = framed("Testo della nota", 3);
+    after.remove();
+    key(view, "Escape");
+    key(view, "Tab");
+    expect(document.activeElement).toBe(before);
+  });
+
+  it("un Tab che il testo prende (il rientro) resta del testo", () => {
+    const { view } = framed("- voce\n- altra", 9);
+    expect(key(view, "Tab").defaultPrevented).toBe(true);
+    expect(view.hasFocus).toBe(true);
+    expect(view.state.doc.toString()).toBe("- voce\n  - altra");
   });
 });

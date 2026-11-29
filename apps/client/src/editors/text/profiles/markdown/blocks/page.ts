@@ -37,6 +37,7 @@ import { typedChanges } from "../page/note-type";
 import type { NoteType } from "../../../../../state/note-types";
 import { errorText } from "../../../../../host/errors";
 import { offerUndo, undoOffers } from "../undo-offer";
+import { textLeadIn } from "../../../tab-exit";
 
 export { PAGE_FONTS, pageClassesWith, type PageData, type PageFont } from "../page/header";
 
@@ -726,4 +727,8 @@ const theme = EditorView.baseTheme({
   ".cm-fub-page-actions": { display: "flex", gap: "0.5em", justifyContent: "flex-end" },
 });
 
-export const pageHeaderExtension: Extension = [undoOffers, pageMore, pageHeader, titleFold, Prec.high(foldGuard), headerShowsProperties.of(true), toHeader, foldKeys, freshTitle, theme];
+/// Per il Tab la testata viene prima del testo: Maiusc+Tab che esce dal testo
+/// arriva qui (`tab-exit.ts`), e Tab dall'ultima sua voce torna al testo.
+const headerBeforeText = textLeadIn.of((view) => view.contentDOM.querySelector<HTMLElement>(":scope > .cm-fub-page"));
+
+export const pageHeaderExtension: Extension = [undoOffers, pageMore, pageHeader, titleFold, Prec.high(foldGuard), headerShowsProperties.of(true), toHeader, foldKeys, freshTitle, headerBeforeText, theme];

@@ -247,11 +247,19 @@ in tre modi, uguali nell'editor dei documenti Word:
   non rientrano più.
 - **F6** porta alla zona seguente della finestra, da ovunque.
 
+L'ordine del Tab è quello che si vede: la testata della pagina (icona,
+strumenti, titolo, proprietà), poi il testo, poi la regione dopo l'editor.
+Tab che esce dal testo va al primo controllo dopo l'editor; Maiusc+Tab
+all'ultima voce della testata, e da lì all'indietro il titolo e gli
+strumenti. Tab dall'ultima voce della testata torna nel testo, con la
+selezione di prima. Dopo l'ultimo controllo della finestra si riparte dal primo.
+
 ## Dove sta nel codice
 
 - `apps/client/src/editors/core/tab-exit.ts`: la regola dell'uscita col Tab e
   la lettura di `editor.tab-focus`; `editors/text/tab-exit.ts`: la parte di
-  CodeMirror (`armTabExit`, l'Esc dei blocchi in `blocks/selection.ts`);
+  CodeMirror (`armTabExit`, l'Esc dei blocchi in `blocks/selection.ts`, dove
+  va il fuoco che esce e `textLeadIn`, la testata che viene prima del testo);
   `editors/rich/engine.ts`: la stessa regola nel documento;
 - `apps/client/src/editors/text/profiles/markdown/surface.ts`: le tre modalità
   (`MARKDOWN_MODES`), `markdownModeOf`, il montaggio dei blocchi in Scrittura
