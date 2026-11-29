@@ -466,16 +466,13 @@ schede scelte:
   nome, «Colori diversi» se non sono uguali, che apre i colori
   `canvas.color.*`), [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni) e Disponi: davanti, dietro, «Allinea e distribuisci» (`canvas.align_menu`, spento con meno di due schede).
 - **Testo:** [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni).
-- **Selezione o Lazo senza schede, Collega:** una riga sul gesto; Collega ha le
+- **Fili scelti senza schede**, con ogni strumento che non scrive a mano: «Collegamento scelto.» (o quanti) e, con un filo solo, il campo «Etichetta collegamento» (scrive al cambio; in sola lettura si legge) e «Inverti la direzione» (`canvas.edge.reverse`); l'etichetta è l'ultima ad andare in «…».
+- **Selezione o Lazo senza schede né fili, Collega:** una riga sul gesto; Collega ha le
   punte del filo (`canvas.tips.*`: nessuna, all'inizio, alla fine, quella di
   serie, `toEnd: "arrow"`), che valgono finché la lavagna resta aperta.
 - **In ogni riga** la Vista (riduci, ingrandisci, mostra tutto); prima, con una scheda attiva, [«Apri a lato» sul punto](canvas-view.md#apri-a-lato-per-questo).
 
-Ogni controllo è un comando del catalogo: il nome e il tasto vengono da lì,
-uno spento si vede col perché (`aria-disabled`) e il clic non fa niente.
-Cambiando riga si chiudono il menu della penna e i menu che la riga ha
-aperto. Quando non c'è posto i controlli vanno in «…», prima la Vista. La
-riga è una `toolbar` con un solo punto di tabulazione e le frecce.
+Ogni controllo, salvo l'etichetta del filo, è un comando del catalogo: il nome e il tasto vengono da lì, uno spento si vede col perché (`aria-disabled`) e il clic non fa niente. Cambiando riga si chiudono il menu della penna e i menu che la riga ha aperto. Quando non c'è posto i controlli vanno in «…», prima la Vista. La riga è una `toolbar` con un solo punto di tabulazione e le frecce.
 
 Mentre si scrive dentro una scheda, chi scrive dà la sua barra con
 `CanvasEngine.setCardOptions(items)` e la riga la mostra al posto delle
@@ -483,8 +480,8 @@ opzioni dello strumento; con `null` torna allo strumento. È il posto della
 barra di formato della nota (T41) e della formula della cella (T42).
 
 La barra di sotto, quella di N4, tiene ciò che non è ancora passato altrove:
-«Scrivi col mouse», aggiungi, duplica, togli, inquadra la selezione, i fili e
-il colore (`#rrggbb`). È la fila del kit: ciò che non ci sta va in «…»
+«Scrivi col mouse», aggiungi, duplica, togli, inquadra la selezione, la scelta
+del filo, le sue estremità, i lati e le punte. È la fila del kit: ciò che non ci sta va in «…»
 («Altri comandi»), gli avvisi per ultimi; un Tab, le frecce, Esc torna su «…».
 
 ## La barra della selezione
