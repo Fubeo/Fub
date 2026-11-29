@@ -801,6 +801,8 @@ export const IT_TELEFONO = {
   "«{doc}» è cambiato su disco mentre avevi modifiche non salvate: le tue restano, e al salvataggio sceglierai quale testo tenere.",
 "document.deleted_dirty":
   "«{doc}» è stato cancellato da fuori mentre avevi modifiche non salvate: il testo è conservato in bozza. Puoi ricrearlo adesso o recuperarlo al prossimo avvio.",
+"document.removed_dirty_here":
+  "«{doc}» è stato tolto mentre aveva ancora modifiche non salvate: l'ultimo testo è conservato in bozza. Puoi ricreare la nota adesso o recuperarla al prossimo avvio.",
 "document.recreate": "Ricrea la nota",
 "document.save_failed": "«{doc}» non è stato salvato: {reason}",
 // Il file non ha il permesso di scrittura (PA T59): Fub non lo sovrascrive.

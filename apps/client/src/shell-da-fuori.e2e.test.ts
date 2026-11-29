@@ -10,7 +10,7 @@ import { appendToTextEditor as typeInEditor, mountedTextEditors as editorViews }
 import type { FakeHost } from "./host/fake";
 import type { KernelNotice, SettingEntry, CommandSpec, KnownVault } from "./host/contract";
 import { SHELL_KEYS } from "./ui/shell-keys.generated";
-import { start, settle, waitFor, shortcut, VAULT, useShellHarness } from "./shell-e2e-support";
+import { start, settle, waitFor, shortcut, row, contextMenu, splitRight, VAULT, useShellHarness } from "./shell-e2e-support";
 
 // Ogni gesto monta la shell vera: qui un giro sta fra 0,5 e 3 s, sul runner CI
 // è circa tre volte più lento e i 5 s del default li superava ora un gesto ora
@@ -401,7 +401,7 @@ describe("una nota cancellata da fuori con testo non salvato", () => {
     const host = await start(VAULT);
     const unlock = host.throttle("saveDraft");
     typeInEditor(" e il testo non salvato");
-    expect(host.emit({ type: "document_removed", id: "Benvenuto.md" })).toBe(true);
+    host.removeFromOutside("Benvenuto.md");
     await waitFor("la bozza parte", () => host.atGate("saveDraft").some((call) => call.args[0] === "Benvenuto.md"));
 
     await waitFor("il riquadro offre di ricrearla", () =>
@@ -563,5 +563,78 @@ describe("la palette flussa prima di un comando che scrive", () => {
       host.calls.slice(0, invoked).filter((c) => c.gate === "writeDocument"),
       "un comando di sola lettura non deve salvare i buffer",
     ).toHaveLength(0);
+  });
+});
+
+describe("una nota tolta o spostata da Fub non è un fatto «da fuori» (IMP-154)", () => {
+  const removedNotices = () => [...document.querySelectorAll<HTMLElement>('.sheet-notice[data-notice="removed"]')];
+  const tabsOf = (name: string) =>
+    [...document.querySelectorAll(".pane .tab")].filter((tab) => tab.textContent?.includes(name));
+  const saidFromOutside = async (): Promise<boolean> => {
+    const { recentNotices } = await import("./ui/notify");
+    return recentNotices().some((n) => n.text.includes("da fuori"));
+  };
+  const twoPanesOnBenvenuto = async (): Promise<void> => {
+    await splitRight();
+    await waitFor("il secondo riquadro si apre", () => editorViews().length === 2);
+    await settle();
+    expect(tabsOf("Benvenuto")).toHaveLength(2);
+  };
+
+  it("cestinata dall'albero mentre è aperta in due riquadri, le linguette si chiudono con «è nel cestino»", async () => {
+    const host = await start(VAULT);
+    await twoPanesOnBenvenuto();
+
+    await contextMenu(row("Benvenuto"), "Sposta nel cestino");
+    await waitFor("la nota è nel cestino", () => host.trash().length === 1);
+    await waitFor("le linguette si chiudono", () => tabsOf("Benvenuto").length === 0);
+    await settle();
+
+    // Il kernel dice che l'ha chiesto la persona (`user`): nessun riquadro
+    // racconta che il file è sparito da sé.
+    expect(removedNotices()).toHaveLength(0);
+    expect(await saidFromOutside()).toBe(false);
+    const { recentNotices } = await import("./ui/notify");
+    // Resta l'avviso del gesto (il suo «Annulla» viene dall'esito del kernel,
+    // che l'host finto non dà: lo prova `panels/trash.test.ts`).
+    expect(recentNotices().some((n) => n.text === "«Benvenuto» è nel cestino.")).toBe(true);
+  });
+
+  it("cestinata da un comando del registro (la strada della palette), la linguetta si chiude senza «da fuori»", async () => {
+    const host = await start(VAULT);
+    await twoPanesOnBenvenuto();
+    const { api } = await import("./host/ipc");
+
+    // L'avviso del gesto, con «Annulla», lo mostra la palette dall'esito.
+    await api.invokeCommand("note.trash", { doc: "Benvenuto.md" });
+    await waitFor("le linguette si chiudono", () => tabsOf("Benvenuto").length === 0);
+    await settle();
+    expect(host.trash()).toHaveLength(1);
+    expect(removedNotices()).toHaveLength(0);
+    expect(await saidFromOutside()).toBe(false);
+  });
+
+  it("spostata e rinominata da Fub, le linguette la seguono col nome nuovo e non avvisano", async () => {
+    const host = await start(VAULT);
+    await twoPanesOnBenvenuto();
+    const { api } = await import("./host/ipc");
+
+    await api.invokeCommand("note.rename", { doc: "Benvenuto.md", to: "note/Accoglienza.md" });
+    await waitFor("le linguette seguono il nome nuovo", () => tabsOf("Accoglienza").length === 2);
+    await settle();
+    expect(tabsOf("Benvenuto")).toHaveLength(0);
+    expect(Object.keys(host.files())).toContain("note/Accoglienza.md");
+    expect(removedNotices()).toHaveLength(0);
+    expect(await saidFromOutside()).toBe(false);
+  });
+
+  it("tolta davvero da fuori, ognuno dei due riquadri lo dice come prima", async () => {
+    const host = await start(VAULT);
+    await twoPanesOnBenvenuto();
+
+    host.removeFromOutside("Benvenuto.md");
+    await waitFor("le linguette si chiudono", () => tabsOf("Benvenuto").length === 0);
+    await waitFor("i riquadri lo dicono", () => removedNotices().length === 2);
+    expect(removedNotices()[0]?.textContent).toContain("«Benvenuto» è stato rimosso da fuori");
   });
 });
