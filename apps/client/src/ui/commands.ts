@@ -637,6 +637,19 @@ export function chordMap(entries: SettingEntry[]): Map<string, string> {
 /// superficie, profilo, documento, riquadro, globale. L'ordine entro uno
 /// strato resta quello dichiarato.
 export function allCommands(): CommandEntry[] {
+  return commandEntries(false);
+}
+
+/// Tutti i comandi che hanno una scorciatoia da configurare, anche quelli della
+/// shell che adesso non vanno (la lettura senza un documento aperto, UX-026):
+/// la scheda «Scorciatoie» li elenca col loro titolo, e la configurazione non
+/// li mostra più come chiavi nude. La tastiera e la palette restano su
+/// `allCommands`, che premere un comando spento non deve far niente.
+export function shortcutCommands(): CommandEntry[] {
+  return commandEntries(true);
+}
+
+function commandEntries(withUnavailable: boolean): CommandEntry[] {
   const fromKernel: CommandEntry[] = state.commandSpecs.map((spec) => ({
     id: spec.id,
     title: spec.title,
@@ -648,7 +661,7 @@ export function allCommands(): CommandEntry[] {
     run: null,
   }));
   const fromShell: CommandEntry[] = [...shell.values()]
-    .filter((command) => command.available?.() ?? true)
+    .filter((command) => withUnavailable || (command.available?.() ?? true))
     .map((command) => ({
       id: command.id,
       title: t(command.title),

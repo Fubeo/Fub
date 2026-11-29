@@ -1178,11 +1178,11 @@ fn setting_spec_samples() -> Vec<Value> {
                 .grouped("Prova");
             // Una scrivibile da un programma e le altre no: è la riga della
             // decisione 0010 chiusa per chiave, e il mirror deve vedere
-            // entrambe le forme.
-            to_value(if the == 0 {
-                spec.program_writable()
-            } else {
-                spec
+            // entrambe le forme; così il sottogruppo, che serde omette vuoto.
+            to_value(match the {
+                0 => spec.program_writable(),
+                1 => spec.subgrouped("Sotto"),
+                _ => spec,
             })
         })
         .collect()

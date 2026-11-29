@@ -65,6 +65,7 @@
 | `PluginManifest` (`provides`, `requires`) | `crates/fub-abi/src/traits/plugin.rs` |
 | `plugins.disabled` (spegnere per vault) | `crates/fub-host/src/settings/specs.rs` |
 | `SettingSpec` e i livelli delle impostazioni | `crates/fub-abi/src/settings.rs` |
+| i titoli dentro i gruppi lunghi delle Impostazioni (`SettingSpec.subgroup`) | per Aspetto, Editor e File la tabella `crates/fub-host/src/settings/subgroups.rs`; li disegna `apps/client/src/panels/settings-subgroups.ts` |
 | `perf.probe` (la sonda N0) | `crates/fub-host/src/settings/specs.rs`, montata da `apps/client/src/perf/` |
 | `developer.mode` (la modalità sviluppatore) | `crates/fub-host/src/settings/specs.rs`; la applicano `Host::check_theme_folder` e `Host::install_theme_from_folder`, i bottoni stanno in `apps/client/src/panels/theme-folder.ts` («Installa da cartella…», «Collega una cartella…») e in `apps/client/src/panels/settings.ts` («Tutti i componenti») |
 | Il tema collegato (`developer.theme-folder`) | `crates/fub-host/src/theme/linked.rs` (lettura con le porte), `crates/fub-host/src/theme_watch.rs` (l'osservatore), `Host::link_theme_folder`; il rimontaggio in `apps/client/src/theme/theme.ts`, il blocco «Cartella collegata» in `apps/client/src/panels/theme-folder.ts` |

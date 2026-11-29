@@ -33547,6 +33547,35 @@ h6.ui-heading {
   }
 }
 
+/* ── skin/settings-gruppi.css ───────────────────────────────────────────── */
+
+/* I titoli dentro un gruppo lungo delle Impostazioni. */
+
+/* Un gruppo di quaranta righe si legge a pezzi: «Scrittura», «Cursore e
+ * righe», «Barre e menu». Il titolo sta fra le righe della scheda, fratello
+ * loro, e ha la voce del titolo di un gruppo di componenti: piccolo, attenuato,
+ * un gradino sotto il titolo della sezione. Il filo fra due sottogruppi lo
+ * porta il titolo (la regola della scheda glielo dà come a ogni figlio dopo il
+ * primo); la prima riga sotto il titolo non ne porta un secondo. Le classi
+ * della scheda e della riga sono del pezzo `settings`: qui `:nth-child(n)`
+ * dà ai selettori lo stesso peso di quelli della scheda, e il pezzo viene
+ * dopo, quindi vince. */
+.settings-subgroup-title:nth-child(n) {
+  margin: 0;
+  padding: var(--space-8) 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.settings-subgroup-title:nth-child(n):first-child {
+  padding-top: var(--space-4);
+}
+
+.settings-subgroup-title + :nth-child(n) {
+  border-top: 0;
+}
+
 /* ── skin/welcome.css ───────────────────────────────────────────────────── */
 
 /* Il benvenuto. */

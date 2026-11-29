@@ -57,6 +57,7 @@ export const ORDER = [
   "export-moto",
   "draw-dialogs",
   "settings",
+  "settings-gruppi",
   "welcome",
   "fogli-stretti",
   "motion",

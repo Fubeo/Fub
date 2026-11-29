@@ -210,13 +210,13 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(THE_LANGUAGE, "Lingua")
             .with(
                 THE_LANGUAGE_DESC,
-                "Il tag BCP-47 della lingua dell'interfaccia (`it`, `it-IT`, `en-US`). \
+                "La lingua dell'interfaccia, col suo codice: `it`, `it-IT`, `en-US`. \
                  Se resta vuoto vale quella del sistema.",
             )
             .with(THE_TIMEZONE, "Fuso orario")
             .with(
                 THE_TIMEZONE_DESC,
-                "Il nome IANA del fuso (`Europe/Rome`). Se resta vuoto vale quello del sistema. \
+                "Il nome del fuso, come `Europe/Rome`. Se resta vuoto vale quello del sistema. \
                  Cambiarlo qui non cambia l'orologio del sistema: cambia come Fub \
                  mostra le date, e a che ora suonano le sveglie dei componenti \
                  che ne dichiarano una a un orario di parete.",
@@ -242,13 +242,13 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(THE_LANGUAGE, "Language")
             .with(
                 THE_LANGUAGE_DESC,
-                "The BCP-47 tag of the interface language (`it`, `it-IT`, `en-US`). \
+                "The interface language, by its code: `it`, `it-IT`, `en-US`. \
                  If empty, the system one applies.",
             )
             .with(THE_TIMEZONE, "Time zone")
             .with(
                 THE_TIMEZONE_DESC,
-                "The IANA name of the time zone (`Europe/Rome`). If empty, the system \
+                "The name of the time zone, such as `Europe/Rome`. If empty, the system \
                  one applies. Changing it here does not change the system clock: it changes \
                  how Fub shows dates, and what time wall-clock alarms declared by \
                  components go off.",

@@ -2737,6 +2737,7 @@
     "settings-empty",
     "settings-empty-text",
     "settings-banner",
+    "settings-subgroup-title",
     "onboarding",
     "onboarding-status",
     "onboarding-error",
@@ -5333,6 +5334,7 @@
     "settings-empty": "cornice",
     "settings-empty-text": "cornice",
     "settings-banner": "cornice",
+    "settings-subgroup-title": "cornice",
     "onboarding": "cornice",
     "onboarding-status": "cornice",
     "onboarding-error": "cornice",
@@ -12392,6 +12394,16 @@
       ]
     },
     {
+      "name": "settings-subgroup",
+      "part": "settings-gruppi",
+      "hooks": [
+        "settings-subgroup-title"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "welcome-surface",
       "part": "welcome",
       "hooks": [
@@ -13790,10 +13802,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2594,
+    "hooks": 2595,
     "state_names": 7,
-    "assigned_states": 1246,
-    "components": 371,
+    "assigned_states": 1247,
+    "components": 372,
     "preference_tokens": 196
   }
 }

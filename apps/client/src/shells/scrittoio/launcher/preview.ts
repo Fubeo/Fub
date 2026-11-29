@@ -21,6 +21,7 @@ import { t } from "../../../i18n/strings";
 import { modifiedFromEntries } from "../../../state/note-facts";
 import { formatKindOf } from "../../../ui/format-kind";
 import { iconEl } from "../../../ui/icons";
+import { proseNodes } from "../../../ui/prose";
 import type { Lifetime } from "../../../ui/lifetime";
 import { Race } from "../../../ui/race";
 import { setSanitizedHtml } from "../../../ui/sanitize";
@@ -245,7 +246,8 @@ export function createPreview(lifetime: Lifetime): Preview {
     if (shown.text) {
       const text = document.createElement("p");
       text.className = "launcher-preview-text";
-      text.textContent = shown.text;
+      // I due segni delle frasi dichiarate, non i loro apici (UX-024).
+      text.replaceChildren(...proseNodes(shown.text));
       card.append(text);
     }
     cardMeta.replaceChildren(...shown.facts.map((each) => {

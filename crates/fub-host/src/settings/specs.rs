@@ -236,7 +236,8 @@ pub fn core_settings() -> Vec<SettingSpec> {
     // comandi del kernel le fabbrica il `Workspace` registrando il provider che
     // le possiede, e queste un provider non ce l'hanno.
     settings.extend(crate::shell::shell_keybinding_specs());
-    settings
+    // I titoli dentro i gruppi lunghi (UX-029), e l'ordine che ne segue.
+    super::subgroups::subgrouped(settings)
 }
 
 /// Le chiavi di [`core_settings`] che vivono nel **livello macchina**.

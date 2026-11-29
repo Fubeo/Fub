@@ -248,6 +248,39 @@ const E_PREVIEW_BASE: &str = "canvas.preview.e_base";
 const E_PREVIEW_PNG: &str = "canvas.preview.e_png";
 
 const S_GROUP: &str = "s_group";
+const S_SUB_HANDS: &str = "s_sub_hands";
+const S_SUB_WORKSPACE: &str = "s_sub_workspace";
+const S_SUB_GRID: &str = "s_sub_grid";
+const S_SUB_DROPPED: &str = "s_sub_dropped";
+
+/// I titoli dentro la sezione «Lavagna» (UX-029), ognuno con le sue righe:
+/// sono già in fila nell'ordine di [`settings`], qui si dice solo il titolo.
+const SUBGROUPS: [(&str, &[&str]); 4] = [
+    (
+        S_SUB_HANDS,
+        &[
+            CANVAS_INK_MOUSE_REMEMBER_KEY,
+            CANVAS_FINGER_MOVES_CARD_KEY,
+            CANVAS_FINGER_WRITES_KEY,
+            CANVAS_PEN_BUTTON_KEY,
+            CANVAS_WHEEL_KEY,
+            CANVAS_DRAG_EMPTY_KEY,
+        ],
+    ),
+    (S_SUB_WORKSPACE, &[CANVAS_WORKSPACE_KEY, CANVAS_TOOLBAR_KEY]),
+    (
+        S_SUB_GRID,
+        &[CANVAS_GRID_KEY, CANVAS_SNAP_KEY, CANVAS_SNAP_STEP_KEY],
+    ),
+    (
+        S_SUB_DROPPED,
+        &[
+            CANVAS_PARTS_PICKER_KEY,
+            CANVAS_DROP_FOLDER_KEY,
+            CANVAS_DROP_FOLDER_PATH_KEY,
+        ],
+    ),
+];
 const S_INK_MOUSE_REMEMBER: &str = "s_ink_mouse_remember";
 const S_INK_MOUSE_REMEMBER_DESC: &str = "s_ink_mouse_remember_desc";
 const S_FINGER_MOVES_CARD: &str = "s_finger_moves_card";
@@ -308,7 +341,7 @@ const S_DROP_FOLDER_PATH_DESC: &str = "s_drop_folder_path_desc";
 /// Il valore di una scelta è il suo id stabile, il primo della lista è quello di
 /// serie; la frase che lo mostra sta nel catalogo, in italiano e in inglese.
 pub fn settings() -> Vec<SettingSpec> {
-    vec![
+    let rows = vec![
         row(
             CANVAS_INK_MOUSE_REMEMBER_KEY,
             S_INK_MOUSE_REMEMBER,
@@ -432,7 +465,19 @@ pub fn settings() -> Vec<SettingSpec> {
                 default: CANVAS_DROP_FOLDER_PATH_DEFAULT.to_string(),
             },
         ),
-    ]
+    ];
+    rows.into_iter()
+        .map(|spec| {
+            let title = SUBGROUPS
+                .iter()
+                .find(|(_, keys)| keys.contains(&spec.key.as_str()))
+                .map(|(title, _)| *title);
+            match title {
+                Some(title) => spec.subgrouped(Text::key(title)),
+                None => spec,
+            }
+        })
+        .collect()
 }
 
 /// Una riga della sezione «Lavagna»: la chiave, il nome, la descrizione e la
@@ -1218,6 +1263,10 @@ const STRINGS: &[(&str, &str, &str)] = &[
         "The drawing could not be rasterized: {reason}.",
     ),
     (S_GROUP, "Lavagna", "Whiteboard"),
+    (S_SUB_HANDS, "Mouse, penna e dita", "Mouse, pen and fingers"),
+    (S_SUB_WORKSPACE, "Spazio di lavoro", "Workspace"),
+    (S_SUB_GRID, "Griglia", "Grid"),
+    (S_SUB_DROPPED, "Note e file trascinati", "Dropped notes and files"),
     (
         S_INK_MOUSE_REMEMBER,
         "Ricorda se scrivi col mouse",

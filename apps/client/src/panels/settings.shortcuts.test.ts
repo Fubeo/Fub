@@ -8,7 +8,7 @@ import type { CommandEntry } from "../ui/commands";
 // `:has(.setting-diagnostic:not(:empty))`, che in WebKit costava ogni testo
 // cambiato nella finestra (`docs/product/performance-webview.md`).
 
-const fake = vi.hoisted(() => ({ entries: [] as unknown[], commands: [] as unknown[] }));
+const fake = vi.hoisted(() => ({ entries: [] as unknown[], commands: [] as unknown[], off: new Set<string>() }));
 
 vi.mock("../host/ipc", () => ({
   api: {
@@ -21,7 +21,9 @@ vi.mock("../host/query", () => ({ settings: async () => fake.entries }));
 vi.mock("../state/kernel", () => ({ onEvent: vi.fn() }));
 vi.mock("../ui/commands", async (original) => ({
   ...(await original<typeof import("../ui/commands")>()),
-  allCommands: () => fake.commands,
+  // Un comando spento (`fake.off`) manca alla tastiera, non alle scorciatoie.
+  allCommands: () => (fake.commands as CommandEntry[]).filter((command) => !fake.off.has(command.id)),
+  shortcutCommands: () => fake.commands,
   registerComponentRow: () => () => {},
 }));
 vi.mock("../ui/permissions", () => ({ TRUST_LABELS: {}, isPermissionKey: () => false, rows: () => [] }));
@@ -37,7 +39,7 @@ vi.mock("../ui/tooltip", () => ({ setTooltip: () => {}, attachTooltip: () => () 
 vi.mock("../ui/notify", () => ({ notify: vi.fn() }));
 
 import { api } from "../host/ipc";
-import { mountSettings } from "./settings";
+import { formRows, mountSettings } from "./settings";
 
 function command(id: string, binding: string): CommandEntry {
   return { id, title: id, description: "", layer: "global", binding, declared: binding, spec: null, run: () => {} } as CommandEntry;
@@ -149,5 +151,23 @@ describe("una scorciatoia fra le righe sciolte (IMP-026)", () => {
     expect(document.querySelector(`${selector} .setting-error-message`)?.textContent).toContain("combinazione non riconosciuta");
     expect(document.querySelector(`${selector} .setting-attempted`)?.textContent).toBe("xx");
     expect(document.querySelector<HTMLInputElement>(`${selector} input[type=text]`)!.value).toBe("Mod-Alt-ArrowLeft");
+  });
+});
+
+describe("la scorciatoia di un comando spento (UX-026)", () => {
+  it("non sta fra le righe sciolte col suo id: sta nelle scorciatoie col titolo", async () => {
+    fake.off = new Set(["shell.mode.reading"]);
+    fake.commands = [
+      command("uno", "Mod-Shift-y"),
+      { ...command("shell.mode.reading", "Mod-Shift-b"), title: "Lettura" },
+    ];
+    const reading = keyEntry("shell.mode.reading", "Mod-Shift-b");
+    fake.entries = [keyEntry("uno", "Mod-Shift-y"), reading];
+    expect(formRows(fake.entries as SettingEntry[])).toEqual([]);
+
+    await openShortcuts();
+    const row = document.querySelector<HTMLElement>('.setting-row[data-setting-key="keys.shell.mode.reading"]');
+    expect(row?.querySelector(".setting-text > label")?.textContent).toBe("Lettura");
+    fake.off = new Set();
   });
 });
