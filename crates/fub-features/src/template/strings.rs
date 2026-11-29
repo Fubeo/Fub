@@ -248,7 +248,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_DAILY_FOLDER, "Cartella delle giornaliere")
         .with(
             S_DAILY_FOLDER_DESC,
-            "Dove `note.daily` crea le note. Viaggia col vault. Vuota: la cartella del diario che il vault ha già (`Daily` o `Giornaliere`), altrimenti il nome nella lingua dell'interfaccia (`Giornaliere` in italiano, `Daily` nelle altre).",
+            "La cartella in cui nasce ogni giornaliera: il «Nome della giornaliera» si aggiunge dentro di lei. Viaggia col vault. Vuota: la cartella del diario che il vault ha già («Daily» o «Giornaliere»), altrimenti il nome nella lingua dell'interfaccia («Giornaliere» in italiano, «Daily» nelle altre).",
         )
         .with(S_DAILY_TEMPLATE, "Template della giornaliera")
         .with(
@@ -258,7 +258,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_DAILY_FORMAT, "Nome della giornaliera")
         .with(
             S_DAILY_FORMAT_DESC,
-            "YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; il testo fra [ ] resta com'è e una / fa una sottocartella. Esempio: YYYY/MMMM/YYYY-MM-DD.",
+            "Il nome dentro la «Cartella delle giornaliere», che gli sta sempre davanti: per cambiare cartella si cambia la cartella, non il nome. Una / fa una sottocartella di quella: con la cartella «Giornaliere», YYYY/YYYY-MM-DD dà «Giornaliere/2026/2026-11-19». Si scrive con YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; il testo fra [ ] resta com'è.",
         )
         .with(
             E_BAD_DAILY_FORMAT,
@@ -527,7 +527,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_DAILY_FOLDER, "Daily notes folder")
         .with(
             S_DAILY_FOLDER_DESC,
-            "Where `note.daily` creates notes. It travels with the vault. Empty: the diary folder the vault already has (`Daily` or `Giornaliere`), otherwise the name in the interface language (`Giornaliere` in Italian, `Daily` in the others).",
+            "The folder where every daily note is created: the «Daily note name» is added inside it. It travels with the vault. Empty: the diary folder the vault already has («Daily» or «Giornaliere»), otherwise the name in the interface language («Giornaliere» in Italian, «Daily» in the others).",
         )
         .with(S_DAILY_TEMPLATE, "Daily note template")
         .with(
@@ -537,7 +537,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_DAILY_FORMAT, "Daily note name")
         .with(
             S_DAILY_FORMAT_DESC,
-            "YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; text between [ ] stays as written and a / makes a subfolder. Example: YYYY/MMMM/YYYY-MM-DD.",
+            "The name inside the «Daily notes folder», which always comes before it: to change folder, change the folder, not the name. A / makes a subfolder of it: with the folder «Daily», YYYY/YYYY-MM-DD gives «Daily/2026/2026-11-19». Written with YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; text between [ ] stays as written.",
         )
         .with(
             E_BAD_DAILY_FORMAT,

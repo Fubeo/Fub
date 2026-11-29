@@ -691,3 +691,36 @@ mod from_a_type {
         );
     }
 }
+
+/// UX-4801: la cartella e il nome della giornaliera si sommano, e le due
+/// voci lo dicono, in italiano come in inglese: ognuna nomina l'altra, e la
+/// cartella si trova cercando la parola del nome («giornaliera», «daily note»).
+#[test]
+fn the_daily_folder_and_name_say_that_they_add_up() {
+    let catalogs = vec![catalog_it(), catalog_en()];
+    for (language, word) in [("it", "giornaliera"), ("en", "daily note")] {
+        let locale = Locale {
+            language: language.into(),
+            ..Locale::default()
+        };
+        let strings = Strings::new(&catalogs, "en", &locale);
+        let say = |key: &str| strings.render(&Text::key(key));
+        let (folder, name) = (say(S_DAILY_FOLDER), say(S_DAILY_FORMAT));
+        let folder_desc = say(S_DAILY_FOLDER_DESC);
+        let name_desc = say(S_DAILY_FORMAT_DESC);
+        assert!(
+            folder_desc.contains(&format!("«{name}»")),
+            "{language}: {folder_desc}"
+        );
+        assert!(
+            name_desc.contains(&format!("«{folder}»")),
+            "{language}: {name_desc}"
+        );
+        assert!(
+            format!("{folder} {folder_desc}")
+                .to_lowercase()
+                .contains(word),
+            "{language}: cercando «{word}» la cartella non si trova"
+        );
+    }
+}

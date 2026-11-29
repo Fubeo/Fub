@@ -139,14 +139,16 @@ fn a_view_sees_what_the_kernel_composed() {
     ws.render_view(&ViewInstance::only("spia")).expect("render");
     assert_eq!(spy.seen.lock().unwrap().clone().unwrap(), system());
 
-    // L'utente sceglie: la lingua si muove, l'orologio del sistema resta.
+    // L'utente sceglie: la lingua si muove, il fuso del sistema resta.
+    // L'orologio a 12 ore era della lingua del sistema, e non passa a chi
+    // legge in italiano (UX-4803).
     ws.set_setting(LANGUAGE, SettingValue::Text("it-IT".into()))
         .expect("written");
     ws.render_view(&ViewInstance::only("spia")).expect("render");
     let seen = spy.seen.lock().unwrap().clone().unwrap();
     assert_eq!(seen.language, "it-IT");
     assert_eq!(seen.utc_offset_minutes, -300, "the zone was not touched");
-    assert_eq!(seen.hour_cycle, HourCycle::H12);
+    assert_eq!(seen.hour_cycle, HourCycle::H23);
 }
 
 /// Il locale **non è del vault**: due workspace aperti insieme sullo stesso

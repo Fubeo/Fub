@@ -910,6 +910,39 @@ export const DAY_FOLDER: readonly SettingEntry[] = DAY_PAGE ? [{
   source: "vault",
 }] : [];
 
+/// Le voci delle giornaliere come le dichiara `fub.template`, con le frasi del
+/// suo catalogo italiano (`crates/fub-features/src/template/strings.rs`): la
+/// cartella e il nome si nominano a vicenda e dicono che si sommano (UX-4801).
+/// Solo con `?giornaliere=1`: le altre scene restano com'erano.
+export const DAILY_SETTINGS: readonly SettingEntry[] = params.get("giornaliere") !== "1" ? [] : [
+  {
+    spec: {
+      key: "daily.folder",
+      label: "Cartella delle giornaliere",
+      description: "La cartella in cui nasce ogni giornaliera: il «Nome della giornaliera» si aggiunge dentro di lei. Viaggia col vault. Vuota: la cartella del diario che il vault ha già («Daily» o «Giornaliere»), altrimenti il nome nella lingua dell'interfaccia («Giornaliere» in italiano, «Daily» nelle altre).",
+      group: "Template e giornaliere",
+      scope: "vault",
+      kind: { kind: "text", default: "" },
+      program_writable: true,
+    },
+    value: "",
+    source: "default",
+  },
+  {
+    spec: {
+      key: "daily.format",
+      label: "Nome della giornaliera",
+      description: "Il nome dentro la «Cartella delle giornaliere», che gli sta sempre davanti: per cambiare cartella si cambia la cartella, non il nome. Una / fa una sottocartella di quella: con la cartella «Giornaliere», YYYY/YYYY-MM-DD dà «Giornaliere/2026/2026-11-19». Si scrive con YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; il testo fra [ ] resta com'è.",
+      group: "Template e giornaliere",
+      scope: "vault",
+      kind: { kind: "text", default: "YYYY-MM-DD" },
+      program_writable: true,
+    },
+    value: "Giornaliere/YYYY-MM-DD",
+    source: "vault",
+  },
+];
+
 /// Come la nota mostra le proprietà (`editor.properties`), come la voce
 /// dell'host: di macchina, di serie `visible`. Le scene della testata (T6)
 /// la cambiano con `?properties=visible|hidden|source`.

@@ -35,6 +35,7 @@ use fub_abi::command::{
     InvokeMode, ParamKind, ParamSpec, Undo,
 };
 use fub_abi::error::PluginError;
+use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
 use fub_abi::rules::folders;
 use fub_abi::rules::path::resolution_key;
@@ -85,9 +86,8 @@ pub(crate) struct Words {
 pub(crate) type Say<'a> = &'a dyn Fn(&str) -> String;
 
 /// I byte di un file vuoto, o il perché no detto dal codec. `language` è la
-/// lingua di chi crea (il tag BCP 47 di [`HostApi::user_locale`], o quella di
-/// ripiego se non l'ha detta): un formato che dichiara la lingua del testo la
-/// prende da lì.
+/// lingua del testo che vi si scriverà ([`text_language`]): un formato che
+/// dichiara la lingua del testo la prende da lì.
 pub(crate) type Blank = fn(doc: &DocId, say: Say<'_>, language: &str) -> Result<Vec<u8>, String>;
 
 /// Un formato che nasce vuoto da un comando.
@@ -274,13 +274,7 @@ impl NewFile {
             let locale = host.user_locale();
             let strings = Strings::new(&catalogs, FALLBACK_LANGUAGE, &locale);
             let say = |suffix: &str| strings.render(&Text::key(self.key(suffix)));
-            // Chi non ha detto la sua lingua crea nella lingua di ripiego,
-            // la stessa delle frasi del comando.
-            let language = if locale.has_language() {
-                locale.language.as_str()
-            } else {
-                FALLBACK_LANGUAGE
-            };
+            let language = text_language(&*host, &locale);
             (self.blank)(&doc, &say, language).map_err(|error| self.unwritable(&doc, error))?
         };
         // Nessuna revisione attesa: il file nasce soltanto se il path è
@@ -453,6 +447,26 @@ impl CommandProvider for NewFileCommands {
         }
         self.0.create(Args::new(&args), mode, host)
     }
+}
+
+/// La lingua del testo di un file che nasce (UX-4804): quella scelta per il
+/// correttore, se l'utente ne ha scelta una ([`fub_features::proof::chosen_language`]);
+/// altrimenti la lingua di Fub ([`HostApi::user_locale`]); e chi non ha detto
+/// la sua lingua crea nella lingua di ripiego, la stessa delle frasi del
+/// comando.
+fn text_language<'a>(host: &dyn HostApi, locale: &'a Locale) -> &'a str {
+    #[cfg(feature = "proof")]
+    let chosen = fub_features::proof::chosen_language(host);
+    #[cfg(not(feature = "proof"))]
+    let chosen: Option<&'static str> = {
+        let _ = host;
+        None
+    };
+    chosen.unwrap_or(if locale.has_language() {
+        locale.language.as_str()
+    } else {
+        FALLBACK_LANGUAGE
+    })
 }
 
 #[cfg(test)]
