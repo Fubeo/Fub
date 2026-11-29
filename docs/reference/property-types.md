@@ -178,8 +178,9 @@ scritto da solo come testo (`tipo: "[[Tipi/Libro]]"`) si mostra come una
 Relazione anche senza tipo nel registro. In sola lettura il nome apre la
 nota e niente si scrive.
 
-Rinominare o spostare una nota legata (`note.rename`, `folder.rename` per
-le voci di una cartella, e `vault.archive` che la sposta nell'archivio)
+Rinominare o spostare una nota legata (`note.rename`, `note.move` per più
+note in una cartella, `folder.rename` per le voci di una cartella, e
+`vault.archive` che la sposta nell'archivio)
 riscrive anche i link delle proprietà che la
 nominano: un link solo, una lista di link, o un testo che è soltanto un
 `[[…]]`, in qualunque chiave. I link del frontmatter non sono link del

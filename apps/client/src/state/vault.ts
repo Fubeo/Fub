@@ -144,6 +144,16 @@ export async function renameNote(from: string, to: string): Promise<void> {
   if (outcome.partial && outcome.notify) notify(outcome.notify, "guasto");
 }
 
+/// Sposta più note nella stessa cartella (`note.move`, vuota: la radice) con
+/// un comando solo: un lotto, un ridisegno. Una nota che non si sposta non
+/// ferma le altre e torna nell'esito parziale col suo errore. Come per una
+/// nota, chi chiama ha già messo in salvo i buffer.
+export async function moveNotes(docs: readonly string[], folder: string): Promise<CommandOutcome> {
+  const outcome = await api.invokeCommand(COMMANDS.moveNotes, { docs: [...docs], folder }, undefined, openVaultRoot());
+  refreshDocuments();
+  return outcome;
+}
+
 /// Rinomina o sposta una cartella intera (`folder.rename`): ogni voce passa
 /// dalla rinomina del kernel, e le sessioni aperte la seguono con il loro
 /// `document_renamed`. Come per una nota, chi chiama ha già messo in salvo i

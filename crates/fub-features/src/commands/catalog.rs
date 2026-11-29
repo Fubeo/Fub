@@ -12,7 +12,10 @@ use super::*;
 /// era italiana per chiunque — compreso chi aveva scelto `en` nelle
 /// impostazioni e vedeva già il resto in inglese.
 pub fn catalog() -> Vec<StringCatalog> {
-    let (it, en) = (catalog_it(), catalog_en());
+    let (it, en) = (
+        super::move_notes::catalog_it(catalog_it()),
+        super::move_notes::catalog_en(catalog_en()),
+    );
     #[cfg(feature = "xlsx")]
     let (it, en) = (
         super::table_sheet::catalog_it(it),

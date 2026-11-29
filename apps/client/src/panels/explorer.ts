@@ -24,7 +24,7 @@ import {
   WITHOUT_PAGE,
 } from "../host/query";
 import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./explorer-filter";
-import { Race } from "../ui/race";
+import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
 import { loadOrganization, setOrder } from "../state/organization";
 import { on, saveActiveSpace, saveExpanded, state } from "../state/store";
@@ -532,21 +532,19 @@ export function mountExplorer(lifetime: Lifetime): void {
 
   // Una rinomina non è solo una lista invecchiata: l'organizzazione (icona,
   // pin, ordine) è indicizzata per path, e va riletta prima del ridisegno.
-  //
   // **Traslocarla non è più affare di questa shell** (§11.3): la fa il kernel
   // dentro l'operazione che sposta l'identità, quindi vale anche per le
   // rinomine che questa finestra non ha innescato. Qui resta la rilettura —
   // e resta un'iscrizione diretta, non una riga nel `refresh` del pannello,
   // perché il router consegna gli ascoltatori generici prima dei tipizzati e un
   // ridisegno innescato dal registro partirebbe con l'organizzazione vecchia.
-  lifetime.add(
-    onEvent("document_renamed", () => {
-      void (async () => {
-        await loadOrganization();
-        await refreshFromKernel();
-      })();
-    }),
-  );
+  // Sessanta note spostate insieme sono sessanta eventi e una rilettura in
+  // corso più una in attesa, non sessanta (IMP-3804).
+  const afterRenames = new CoalescingQueue();
+  lifetime.add(onEvent("document_renamed", () => void afterRenames.enqueueByKey("rinomina", async () => {
+    await loadOrganization();
+    await refreshFromKernel();
+  })));
 
   // Dentro un lotto (decisione 0011) `index_updated` NON arriva: arriva
   // `batch_ended`, una volta sola. È tutta la differenza fra una rinomina con

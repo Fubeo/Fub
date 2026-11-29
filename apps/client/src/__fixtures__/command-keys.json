@@ -5,6 +5,7 @@
   "note.create": null,
   "note.duplicate": null,
   "note.rename": null,
+  "note.move": null,
   "note.trash": null,
   "trash.restore": null,
   "trash.empty": null,

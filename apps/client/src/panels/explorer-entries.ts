@@ -303,8 +303,9 @@ function followFolder(from: string, to: string): void {
   }
 }
 
-/// Il gesto «Annulla» accanto all'esito di un'operazione sulle cartelle.
-function undoGesture(undoable: boolean): { label: string; run: () => void } | undefined {
+/// Il gesto «Annulla» accanto all'esito di un'operazione sulle cartelle o
+/// su molte note.
+export function undoGesture(undoable: boolean): { label: string; run: () => void } | undefined {
   if (!undoable) return undefined;
   return {
     label: t("app.undo"),

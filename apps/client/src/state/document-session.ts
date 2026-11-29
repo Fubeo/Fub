@@ -353,25 +353,11 @@ export class DocumentSession implements DraftBuffer {
     this.#hooks = hooks;
   }
 
-  get dirty(): boolean {
-    return this.#state.dirty;
-  }
-
-  get id(): string {
-    return this.#id;
-  }
-
-  text(): string {
-    return this.#state.text;
-  }
-
-  result(): Outcome {
-    return this.#state.result;
-  }
-
-  saveState(): SaveState | null {
-    return stateOf(this.#state);
-  }
+  get dirty(): boolean { return this.#state.dirty; }
+  get id(): string { return this.#id; }
+  text(): string { return this.#state.text; }
+  result(): Outcome { return this.#state.result; }
+  saveState(): SaveState | null { return stateOf(this.#state); }
 
   snapshot(): DocumentSessionSnapshot {
     return {
@@ -2023,39 +2009,45 @@ export class DocumentSessionCollection implements DraftBufferStore {
     return session !== undefined && !this.#journals.has(session);
   }
   async renameKeepingBuffer(from: string, to: string): Promise<RenameResult> {
-    const pendingAlias = this.#pendingDeletionOwners.get(from);
-    const session =
-      this.#sessions.get(from) ??
-      (pendingAlias?.snapshot().lifecycle === "open" ? pendingAlias : undefined);
     const target = this.#sessions.get(to);
-    if (target && target !== session) return { kind: "collision", from, to };
-    this.#invalidate(from);
-    this.#invalidate(to);
-    this.#renaming.add(from);
-    this.#renaming.add(to);
-    session?.suspend();
+    if (target && target !== this.#renameSource(from)) return { kind: "collision", from, to };
+    const [outcome] = await this.renameManyKeepingBuffers([[from, to]], () => renameNote(from, to).then(() => []));
+    return outcome!;
+  }
+  /// Più rinomine fatte da un comando solo (`run`, che torna le sorgenti
+  /// rimaste dov'erano): le sessioni aperte restano sospese per tutto il
+  /// comando, poi seguono il path nuovo o riprendono dov'erano. `null` per
+  /// chi è rimasto.
+  async renameManyKeepingBuffers(pairs: ReadonlyArray<readonly [string, string]>, run: () => Promise<Iterable<string>>): Promise<Array<RenameResult | null>> {
+    const sessions = pairs.map(([from]) => this.#renameSource(from));
+    const ids = pairs.flat();
+    for (const id of ids) this.#invalidate(id);
+    for (const id of ids) this.#renaming.add(id);
+    for (const session of sessions) session?.suspend();
     try {
-      await renameNote(from, to);
-    } catch (error) {
-      session?.resume();
-      this.#renaming.delete(from);
-      this.#renaming.delete(to);
-      throw error;
+      const stayed = new Set(await run().catch((error: unknown) => {
+        for (const session of sessions) session?.resume();
+        throw error;
+      }));
+      return pairs.map(([from, to], i) => {
+        if (!stayed.has(from)) return this.rename(from, to);
+        sessions[i]?.resume();
+        return null;
+      });
+    } finally {
+      for (const id of ids) this.#renaming.delete(id);
     }
-    const outcome = this.rename(from, to);
-    this.#renaming.delete(from);
-    this.#renaming.delete(to);
-    return outcome;
+  }
+  #renameSource(from: string): DocumentSession | undefined {
+    const pendingAlias = this.#pendingDeletionOwners.get(from);
+    return this.#sessions.get(from) ?? (pendingAlias?.snapshot().lifecycle === "open" ? pendingAlias : undefined);
   }
 
   rename(from: string, to: string): RenameResult {
     this.#invalidate(from);
     this.#invalidate(to);
     if (from === to) return { kind: "already-renamed", from, to };
-    const pendingAlias = this.#pendingDeletionOwners.get(from);
-    const session =
-      this.#sessions.get(from) ??
-      (pendingAlias?.snapshot().lifecycle === "open" ? pendingAlias : undefined);
+    const session = this.#renameSource(from);
     const target = this.#sessions.get(to);
     if (!session) {
       return target ? { kind: "already-renamed", from, to } : { kind: "missing", from, to };
@@ -2291,3 +2283,5 @@ export function flushBeforeClose(): Promise<string[]> {
 export function renameKeepingBuffer(from: string, to: string): Promise<RenameResult> {
   return documentSessions.renameKeepingBuffer(from, to);
 }
+export const renameManyKeepingBuffers: DocumentSessionCollection["renameManyKeepingBuffers"] = (pairs, run) =>
+  documentSessions.renameManyKeepingBuffers(pairs, run);

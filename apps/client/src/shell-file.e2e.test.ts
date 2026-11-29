@@ -247,11 +247,10 @@ describe("trascinare nell'albero e da e verso gli altri programmi", () => {
     const folder = sized(row("note")!);
     folder.dispatchEvent(dragEvent("dragover"));
     folder.dispatchEvent(dragEvent("drop"));
-    await waitFor("entrambe sono nella cartella", () => !!host.module && commands(host, "note.rename").length === 2);
-    expect(commands(host, "note.rename")).toEqual([
-      expect.objectContaining({ doc: "Benvenuto.md", to: "note/Benvenuto.md" }),
-      expect.objectContaining({ doc: "Altro.md", to: "note/Altro.md" }),
-    ]);
+    await waitFor("entrambe sono nella cartella", () => "note/Benvenuto.md" in host.files() && "note/Altro.md" in host.files());
+    // Un comando solo per tutte (IMP-3804), non una rinomina per nota.
+    expect(commands(host, "note.rename")).toEqual([]);
+    expect(commands(host, "note.move")).toEqual([{ docs: ["Benvenuto.md", "Altro.md"], folder: "note" }]);
   });
 
   it("una nota trascinata fuori porta il file vero: uri-list, path e DownloadURL", async () => {

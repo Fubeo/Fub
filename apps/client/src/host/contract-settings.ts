@@ -421,6 +421,7 @@ export const COMMANDS = {
   create: "note.create",
   duplicate: "note.duplicate",
   rename: "note.rename",
+  moveNotes: "note.move",
   trash: "note.trash",
   restore: "trash.restore",
   clear: "trash.empty",

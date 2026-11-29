@@ -1,9 +1,10 @@
 // L'esploratore: dove si rilascia, spostare in una cartella, importare da fuori.
 import { saveExpanded, state } from "../state/store";
-import { importIntoVault, refreshDocuments } from "../state/vault";
+import { importIntoVault, moveNotes, refreshDocuments } from "../state/vault";
 import { carriesFiles, pickedFiles, readDropped, type Dropped } from "../ui/vault-transfer";
 import { childName, parentOf } from "../rules/organizer";
-import { renameKeepingBuffer } from "../state/document-session";
+import { renameKeepingBuffer, renameManyKeepingBuffers } from "../state/document-session";
+import type { CommandOutcome } from "../host/contract";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
@@ -18,7 +19,7 @@ import {
   scheduleHoverOpen,
   selection,
 } from "./explorer";
-import { ensureSaved, moveFolderInto } from "./explorer-entries";
+import { ensureSaved, moveFolderInto, undoGesture } from "./explorer-entries";
 import { folderRowOf } from "./explorer-rows";
 
 /// Che gesto sarebbe lasciar cadere qui? `before`/`after` = riordino tra
@@ -91,12 +92,12 @@ async function moveNote(id: string, folderPath: string): Promise<string | null> 
 }
 
 /// Più note nella stessa cartella (la scelta dell'albero, il trascinamento di
-/// una scelta, «In una cartella nuova»): una alla volta, perché ogni rinomina
-/// riscrive i link delle altre, ma **un racconto solo** (IMP-3804). Mentre
-/// vanno, un avviso dice a che punto sono; alla fine dice quante sono
-/// arrivate, e ogni nota rimasta indietro ha il suo avviso col suo motivo.
-/// Nessuna resta indietro in silenzio, e nessuna si perde: una nota che non
-/// si sposta è ancora dov'era, col suo nome.
+/// una scelta, «In una cartella nuova»): **un comando solo** (`note.move`),
+/// cioè un lotto e un ridisegno, non una rinomina per nota (IMP-3804). Le
+/// sessioni aperte restano sospese finché il comando non torna, poi seguono il
+/// path nuovo. Alla fine un avviso dice quante sono arrivate e, per nome e col
+/// loro perché, quali sono rimaste: nessuna resta indietro in silenzio, e
+/// nessuna si perde, perché una nota che non si sposta è ancora dov'era.
 export async function moveNotesInto(ids: readonly string[], folderPath: string): Promise<void> {
   if (ids.length === 0) return;
   if (ids.length === 1) {
@@ -105,29 +106,59 @@ export async function moveNotesInto(ids: readonly string[], folderPath: string):
   }
   if (await ensureSaved()) return;
   const folder = folderPath || t("explorer.root");
-  const total = String(ids.length);
-  const progress = notify(t("explorer.moving_many", { n: total, folder, done: "0" }));
-  const refused: Array<{ id: string; reason: string }> = [];
-  let done = 0;
+  const notes = [...new Set(ids)];
+  const target = (id: string) => (folderPath ? `${folderPath}/${childName(id)}` : childName(id));
+  const busy = notes.filter((id) => moving.has(id));
+  const pairs = notes.filter((id) => !moving.has(id) && target(id) !== id).map((id) => [id, target(id)] as const);
+  const progress = notify(t("explorer.moving_many", { n: String(notes.length), folder }));
+  for (const [id] of pairs) {
+    moving.add(id);
+    markMoving(id, true);
+  }
+  let outcome: CommandOutcome | null = null;
   try {
-    for (const id of ids) {
-      const reason = await moveNote(id, folderPath);
-      if (reason === null) done += 1;
-      else refused.push({ id, reason });
-      progress.rewrite(t("explorer.moving_many", { n: total, folder, done: String(done + refused.length) }));
+    if (pairs.length) {
+      await renameManyKeepingBuffers(pairs, async () => {
+        const moved = await moveNotes(pairs.map(([id]) => id), folderPath);
+        outcome = moved;
+        return (moved.partial?.failures ?? []).flatMap((each) => (each.subject === null ? [] : [each.subject]));
+      });
     }
+  } catch (e) {
+    notify(t("explorer.move_many_failed", { folder, reason: errorText(e) }), "guasto");
+    return;
   } finally {
+    for (const [id] of pairs) {
+      moving.delete(id);
+      markMoving(id, false);
+    }
     progress.withdraw();
     if (folderPath) state.expanded.add(folderPath);
     saveExpanded();
-    await refreshDocuments();
   }
+  tell(outcome, notes.length, busy, folder);
+}
+
+/// L'avviso di uno spostamento di molte note: quante sono arrivate e, se
+/// qualcuna è rimasta, quali e perché, raggruppate per motivo. L'annullamento
+/// riporta indietro quelle arrivate.
+function tell(outcome: CommandOutcome | null, total: number, busy: readonly string[], folder: string): void {
+  const refused = [
+    ...busy.map((id) => ({ id, reason: t("explorer.move_in_flight") })),
+    ...(outcome?.partial?.failures ?? []).map((each) => ({
+      id: each.subject ?? "",
+      reason: errorText(each.error, "specie"),
+    })),
+  ];
+  const undo = undoGesture((outcome?.undo ?? null) !== null);
   if (refused.length === 0) {
-    notify(t("explorer.moved_many", { n: String(done), folder }));
+    notify(outcome?.notify ?? t("explorer.moved_many", { n: String(total), folder }), "info", undo);
     return;
   }
-  notify(t("explorer.moved_some", { done: String(done), n: total, folder, left: String(refused.length) }), "guasto");
-  for (const { id, reason } of refused) notify(t("explorer.move_failed", { doc: id, folder, reason }), "guasto");
+  const byReason = new Map<string, string[]>();
+  for (const { id, reason } of refused) byReason.set(reason, [...(byReason.get(reason) ?? []), id]);
+  const list = [...byReason].map(([reason, names]) => `${names.join(", ")}: ${reason}`).join("; ");
+  notify(t("explorer.moved_some", { done: String(total - refused.length), n: String(total), folder, list }), "guasto", undo);
 }
 
 /// Progresso dello spostamento sulla riga (U11): `aria-busy` finché il rename
@@ -145,8 +176,7 @@ export function markMoving(id: string, busy: boolean): void {
 }
 
 /// Sposta ciò che si trascina dentro una cartella: la voce presa o, se era
-/// nella scelta, tutte le scelte, una alla volta e con lo stesso comando del
-/// menu. Una cartella non entra in sé stessa né in una figlia: la si salta.
+/// nella scelta, tutte le scelte, con lo stesso comando del menu. Una cartella non entra in sé stessa né in una figlia: la si salta.
 export async function moveGroupInto(dragged: NonNullable<typeof drag>, folder: string): Promise<void> {
   // Come i gesti della barra: le note trascinate escono dalla scelta quando
   // partono, non quando arrivano, o la fine di uno spostamento lungo
