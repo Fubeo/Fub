@@ -121,8 +121,9 @@ export function hostRemindersPort(open: (doc: string, at: number) => void): Remi
   };
 }
 
-/// Il dialogo dei promemoria passati. Si chiude da sé quando l'ultimo è
-/// fatto; `lifetime` lo chiude con la finestra o col vault.
+/// Il dialogo dei promemoria passati. Con più promemoria del limite, dopo
+/// l'ultimo «Fatto» mostra i successivi; si chiude da sé quando non ne resta
+/// nessuno. `lifetime` lo chiude con la finestra o col vault.
 export function showPastReminders(list: ReminderList, port: RemindersPort, lifetime: Lifetime, now = new Date()): void {
   const own = openLifetime();
   lifetime.add(() => own.close());
@@ -130,9 +131,16 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
   const body = document.createElement("ul");
   body.className = "reminders-list";
   const rows = new Map<HTMLElement, ReminderEntry>();
+  /// I promemoria già fatti qui: l'indice potrebbe non averli ancora riletti
+  /// quando si chiedono i successivi.
+  const done = new Set<string>();
+  const keyOf = (entry: ReminderEntry): string => `${entry.doc}\u0000${entry.at}\u0000${entry.when}`;
+  /// Ce ne sono altri oltre quelli in elenco.
+  let more = list.more;
+  let moreRow: HTMLElement | null = null;
   let handle: ReturnType<typeof openDialog<null>> | null = null;
 
-  for (const entry of list.reminders) {
+  const addRow = (entry: ReminderEntry): void => {
     const row = document.createElement("li");
     row.className = "reminders-row";
     const text = document.createElement("div");
@@ -172,14 +180,39 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
     actions.append(openButton, doneButton);
     row.append(text, actions);
     rows.set(row, entry);
-    body.append(row);
-  }
-  if (list.more) {
-    const more = document.createElement("li");
-    more.className = "reminders-more";
-    more.textContent = t("reminders.startup.more");
-    body.append(more);
-  }
+    if (moreRow) body.insertBefore(row, moreRow);
+    else body.append(row);
+  };
+
+  /// La riga in fondo che dice che ce ne sono altri, o perché non si sono
+  /// potuti mostrare; `null` la toglie.
+  const showMore = (text: string | null): void => {
+    if (text === null) {
+      moreRow?.remove();
+      moreRow = null;
+      return;
+    }
+    if (!moreRow) {
+      moreRow = document.createElement("li");
+      moreRow.className = "reminders-more";
+      body.append(moreRow);
+    }
+    moreRow.textContent = text;
+  };
+
+  for (const entry of list.reminders) addRow(entry);
+  if (more) showMore(t("reminders.startup.more"));
+
+  /// Dopo l'ultimo «Fatto», con altri oltre il limite: i successivi al posto
+  /// di quelli fatti.
+  const refill = async (): Promise<void> => {
+    const fresh = await port.ask(wallMinute(now), STARTUP_LIMIT + done.size);
+    if (own.closed) return;
+    const left = fresh.reminders.filter((entry) => !done.has(keyOf(entry)));
+    more = fresh.more || left.length > STARTUP_LIMIT;
+    for (const entry of left.slice(0, STARTUP_LIMIT)) addRow(entry);
+    showMore(more ? t("reminders.startup.more") : null);
+  };
 
   /// «Fatto»: prima si rilegge l'indice, perché il compito potrebbe essere
   /// cambiato da quando l'elenco è apparso (la spunta non porta una
@@ -193,33 +226,56 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
       const still = fresh.reminders.some((each) => each.doc === entry.doc && each.at === entry.at && each.when === entry.when);
       if (still) await port.done(entry.doc, entry.at);
       if (own.closed) return;
-      // Il fuoco era sul «Fatto» della riga che se ne va: passa al «Fatto»
-      // della riga dopo (o di quella prima), così la tastiera non lo perde.
-      const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLElement | null;
-      const hadFocus = row.contains(document.activeElement);
-      row.remove();
-      rows.delete(row);
-      // L'ultimo fatto chiude il dialogo: non resta niente da decidere, e un
-      // dialogo vuoto chiederebbe un clic in più per dire «niente».
-      if (rows.size === 0) {
-        handle?.close(null);
-        return;
-      }
-      retitle();
-      if (hadFocus) next?.querySelector<HTMLButtonElement>("button[data-done]")?.focus();
+      done.add(keyOf(entry));
     } catch (error) {
       if (own.closed) return;
       button.disabled = false;
       say.hidden = false;
       say.textContent = t("reminders.startup.failed", { reason: errorText(error) });
+      return;
     }
+    // Il fuoco era sul «Fatto» della riga che se ne va: passa al «Fatto»
+    // della riga dopo (o di quella prima), così la tastiera non lo perde.
+    const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLElement | null;
+    const hadFocus = row.contains(document.activeElement);
+    row.remove();
+    rows.delete(row);
+    if (rows.size === 0 && more) {
+      // Mentre arrivano i successivi il fuoco aspetta su Chiudi, non sul
+      // corpo della pagina.
+      if (hadFocus) handle?.element.querySelector<HTMLButtonElement>(".kit-dialog-actions button")?.focus();
+      try {
+        await refill();
+      } catch (error) {
+        if (own.closed) return;
+        // Il dialogo resta aperto e dice perché: chiuderlo farebbe credere
+        // che non ce ne siano altri.
+        showMore(t("reminders.startup.more_failed", { reason: errorText(error) }));
+        retitle();
+        return;
+      }
+      if (own.closed) return;
+      if (rows.size > 0) {
+        retitle();
+        if (hadFocus) body.querySelector<HTMLButtonElement>("button[data-done]")?.focus();
+        return;
+      }
+    }
+    // L'ultimo fatto chiude il dialogo: non resta niente da decidere, e un
+    // dialogo vuoto chiederebbe un clic in più per dire «niente».
+    if (rows.size === 0) {
+      handle?.close(null);
+      return;
+    }
+    retitle();
+    if (hadFocus) next?.querySelector<HTMLButtonElement>("button[data-done]")?.focus();
   };
 
   /// Il titolo conta le righe ancora aperte; oltre il limite dice «N+».
   const titleFor = (count: number): string =>
-    count === 1 && !list.more
+    count === 1 && !more
       ? t("reminders.startup.title.one")
-      : t("reminders.startup.title", { count: list.more ? `${count}+` : String(count) });
+      : t("reminders.startup.title", { count: more ? `${count}+` : String(count) });
   /// Riscrive il titolo dopo un «Fatto» (IMP-4804).
   const retitle = (): void => {
     const heading = handle?.element.querySelector(".kit-dialog-title");

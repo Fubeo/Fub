@@ -6,7 +6,7 @@
 import { createList, createTabs, textButton } from "../../../kit";
 import type { DialogBuilder } from "./host";
 import { formDialog } from "./form";
-import { GO_TO_COMMAND, goToParams, goToReference } from "../go-to";
+import { GO_TO_COMMAND, goToParams, goToReference, goToRefusalText } from "../go-to";
 import { renderFields, required, type FieldSpec, type Values } from "./fields";
 import { t, type DialogKey } from "./strings";
 
@@ -161,7 +161,14 @@ const find: DialogBuilder = (context) => {
       const params = base();
       if (!params) return;
       const result = await context.ask("edit.find", { ...params, all: true });
-      if (result === undefined) return;
+      if (result === undefined) {
+        // Il perché è già scritto nella finestra: l'elenco di prima non
+        // resta lì a dire il contrario.
+        list.setItems([]);
+        results.hidden = true;
+        say("");
+        return;
+      }
       const found = foundList(result);
       list.setItems(found);
       results.hidden = found.length === 0;
@@ -252,6 +259,8 @@ const goTo: DialogBuilder = (context) => {
       const reference = goToReference(String(current.reference ?? ""));
       return reference ? goToParams(reference) : required(t("grid.dialog.go_to.reference"));
     },
+    // La frase della casella del nome, mai la prosa inglese del motore.
+    refused: (run) => goToRefusalText(run, goToReference(String(values.reference ?? "")) ?? ""),
     extra: [
       {
         id: "special",
