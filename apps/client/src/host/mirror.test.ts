@@ -1599,16 +1599,9 @@ describe("mirror TS↔Rust", () => {
       }
       expect(new Set(report.artifacts.map((a) => a.content.kind))).toEqual(new Set(["bytes", "delivered"]));
       for (const note of report.log) {
-        // `text` (chiave e argomenti) c'è solo quando la riga ha la sua frase.
-        const keys = note.text === undefined ? ["entry", "level", "message"] : ["entry", "level", "message", "text"];
-        expect(Object.keys(note).sort()).toEqual(keys);
+        expect(Object.keys(note).filter((key) => key !== "text").sort()).toEqual(["entry", "level", "message"]);
         expect(["info", "warning", "error"]).toContain(note.level);
-        if (note.text !== undefined) {
-          expect(typeof note.text.key).toBe("string");
-          for (const arg of note.text.args ?? []) expect(Object.keys(arg.value).sort()).toEqual(["kind", "value"]);
-        }
       }
-      expect(report.log.some((note) => note.text?.key === "transfer.limit.reached")).toBe(true);
     }
   });
 

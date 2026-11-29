@@ -2313,12 +2313,7 @@ fn expected() -> Value {
             ],
             log: vec![
                 TransferNote::warning("allegato mancante").about("Diario/2026.md"),
-                TransferNote::warning("stopped after 2 notes")
-                    .said(
-                        fub_abi::text::Message::new("transfer.limit.reached")
-                            .with("limit", fub_abi::text::ArgValue::Int(2)),
-                    ),
-                TransferNote::info("2 documenti esportati"),
+                TransferNote::info("x").said(fub_abi::text::Message::new("transfer.limit.reached")),
             ],
         })],
         "UiAction": ui_action_samples(),

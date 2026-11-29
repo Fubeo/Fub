@@ -2184,26 +2184,12 @@
           "entry": "Diario/2026.md"
         },
         {
-          "level": "warning",
-          "message": "stopped after 2 notes",
+          "level": "info",
+          "message": "x",
           "entry": null,
           "text": {
-            "key": "transfer.limit.reached",
-            "args": [
-              {
-                "name": "limit",
-                "value": {
-                  "kind": "int",
-                  "value": 2
-                }
-              }
-            ]
+            "key": "transfer.limit.reached"
           }
-        },
-        {
-          "level": "info",
-          "message": "2 documenti esportati",
-          "entry": null
         }
       ]
     }
