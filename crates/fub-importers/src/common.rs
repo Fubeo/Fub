@@ -128,6 +128,24 @@ pub fn yaml_scalar(raw: &str) -> String {
     }
 }
 
+/// Un numero scritto col punto, senza zeri in testa né separatori delle
+/// migliaia, che un `f64` tiene senza perdite. `007`, un CAP come `00184`,
+/// `1,500`, `1e5` e `+3` restano testo. È la regola unica dei numeri di un
+/// CSV, dall'export di Notion e da ogni altro CSV.
+pub(crate) fn plain_number(value: &str) -> Option<&str> {
+    let digits = value.strip_prefix('-').unwrap_or(value);
+    let (whole, fraction) = match digits.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (digits, None),
+    };
+    let plain = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let ok = plain(whole)
+        && (whole == "0" || !whole.starts_with('0'))
+        && fraction.is_none_or(plain)
+        && whole.len() + fraction.map_or(0, str::len) <= 15;
+    ok.then_some(value)
+}
+
 /// Un testo come valore YAML che torna identico: le virgolette quando un `#`
 /// o un carattere di controllo cambierebbero la lettura. È la regola delle
 /// proprietà di testo di Notion, dallo ZIP e dall'API.
