@@ -24,6 +24,7 @@
 //    riscrive un pannello, la chiave resta, e la si traduce per anni.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import html from "../../index.html?raw";
+import { TOOLS_EN, TOOLS_IT } from "../editors/spatial/strings/tools";
 import { applyStrings, catalog, catalogFor, catalogLanguage, expand, effectiveLanguage, plural, t } from "./strings";
 
 /// Gli attributi con cui `index.html` nomina una chiave. Lo stesso elenco sta
@@ -164,6 +165,18 @@ describe("i due cataloghi", () => {
     expect(EN["viewer.bytes_unavailable"]).toBe("Binary preview unavailable");
     expect(IT["surface.unavailable"]).toBe("Nessuna superficie disponibile");
     expect(EN["surface.unavailable"]).toBe("No surface available");
+  });
+
+  it("il pulsante «Massimizza» della finestra non ha il nome di un altro comando (UX-6301)", () => {
+    // La finestra sta sempre in vista: un pulsante della vista con lo stesso
+    // nome (lo zoom della lavagna, del PDF, del disegno) diventa due comandi
+    // uguali per un lettore di schermo, e il clic per nome prende il primo.
+    const languages: ReadonlyArray<readonly [string, Record<string, string>]> = [["it", { ...IT, ...TOOLS_IT }], ["en", { ...EN, ...TOOLS_EN }]];
+    for (const [language, names] of languages) {
+      const max = names["window.max"];
+      const same = Object.entries(names).filter(([key, name]) => key !== "window.max" && name === max).map(([key]) => key);
+      expect(same, `«${max}» in ${language}`).toEqual([]);
+    }
   });
 
   it("una chiave sta in una sola parte del catalogo italiano", () => {

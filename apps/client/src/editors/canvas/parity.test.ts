@@ -806,8 +806,8 @@ const SETUP: Readonly<Record<string, R8Setup>> = {
         typeInField(host, "Idea");
         engine.commitPending();
       },
-      ops: () => [{ op: "add_card", text: "Idea", x: 1400, y: 1000, width: 320, height: 160 }],
-      why: "la scheda nasce con l'angolo nel punto del doppio clic, agganciato a 8, con la misura di sempre della GUI, e ci si scrive",
+      ops: () => [{ op: "add_card", text: "Idea", x: 1240, y: 920, width: 320, height: 160 }],
+      why: "la scheda nasce col centro nel punto del doppio clic, come in Obsidian (UX-616), agganciata a 8, con la misura di sempre della GUI, e ci si scrive",
       // La scheda nasce vuota (un passo), poi ci si scrive (un altro).
       undos: 2,
     },
@@ -830,8 +830,8 @@ const SETUP: Readonly<Record<string, R8Setup>> = {
   "main.card.add_group": {
     via: "add-group",
     act: ({ host }) => buttonOf(host, "add-group").click(),
-    ops: ({ host }) => [{ op: "add_card", label: "", ...bornAtCenter(host, 480, 320) }],
-    why: "il gruppo nasce senza nome al centro della vista",
+    ops: ({ engine, host }) => [{ op: "add_card", label: "", ...bornAtCenter(host, 480, 320, engine) }],
+    why: "senza scelta il gruppo nasce senza nome al centro della vista, o al posto libero più vicino, così non taglia le schede accanto (UX-6302)",
   },
   "main.card.edit": [
     {

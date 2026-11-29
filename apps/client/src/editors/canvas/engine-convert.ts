@@ -317,9 +317,10 @@ export const convertMethods = {
     // Senza un punto (la barra, il menu, la palette) la scheda nasce al centro
     // della vista o al posto libero più vicino, come «Aggiungi testo»
     // (`nearFreeSpot`, IMP-042): più file aggiunti di fila non finiscono uno
-    // sopra l'altro (IMP-722). Un punto dato resta quello; un gruppo sta
-    // sotto le schede e non ne cerca uno.
-    const place = at || type === "group" ? asked : nearFreeSpot(this._doc.nodes, asked);
+    // sopra l'altro (IMP-722). Un punto dato resta quello. Anche un gruppo
+    // vuoto cerca un posto libero: nato sopra le schede accanto, le
+    // taglierebbe a metà e sembrerebbe contenerle (UX-6302).
+    const place = at ? asked : nearFreeSpot(this._doc.nodes, asked);
     if (type === "text" && this._tool === "text") {
       const styled = withTextStyle({ id: "", type, ...place, text: "" }, this._textNext);
       if (styled) {

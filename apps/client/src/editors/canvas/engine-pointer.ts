@@ -22,7 +22,7 @@ import {
   MENU_ECHO_MS,
   ZOOM_LIMITS,
 } from "./engine-parts";
-import { snap, TEXT_CARD_HEIGHT } from "./engine-geometry";
+import { snap, TEXT_CARD_HEIGHT, TEXT_CARD_WIDTH } from "./engine-geometry";
 import type { CanvasEngine } from "./engine";
 
 export const pointerMethods = {
@@ -414,12 +414,15 @@ export const pointerMethods = {
    * finestra; senza punto, al centro della vista («Scrivi una scheda», T62). Si
    * apre in scrittura. Con `link` (un filo lasciato nel vuoto, T67) nasce
    * collegata alla scheda `link.from`, nello stesso commit. La colonna torna
-   * alla Selezione, salvo con `keepTool` (il doppio tocco, T63).
+   * alla Selezione, salvo con `keepTool` (il doppio tocco, T63). Con
+   * `around` la scheda nasce col centro nel punto, come in Obsidian (il doppio
+   * clic e il doppio tocco nel vuoto, UX-616); se no col suo angolo in alto a
+   * sinistra lì (lo strumento Testo, il menu).
    */
-  _placeText(this: CanvasEngine, clientX?: number, clientY?: number, link?: CardLink, keepTool = false): void {
+  _placeText(this: CanvasEngine, clientX?: number, clientY?: number, link?: CardLink, keepTool = false, around = false): void {
     const at = clientX === undefined || clientY === undefined
       ? this._freeTextSpot()
-      : link ? this._screenToWorld(clientX, clientY) : this._freeTextSpotAt(this._screenToWorld(clientX, clientY));
+      : link ? this._screenToWorld(clientX, clientY) : this._freeTextSpotAt(this._screenToWorld(clientX, clientY), around);
     const placed = this._addNode("text", undefined, at, link);
     if (!placed) return;
     // Il passo che l'ha messa: lasciata vuota, se ne va con lui (T44).
@@ -450,13 +453,36 @@ export const pointerMethods = {
    * lì, se la scheda ci sta senza coprirne un'altra; se no al posto libero più
    * vicino, con la regola di «Aggiungi testo» (IMP-042). Una scheda che nasce
    * sopra quelle accanto le nasconde, e il clic dopo cade su di loro
-   * (IMP-3808).
+   * (IMP-3808). Con `around` il punto è il centro della scheda voluta, non
+   * il suo angolo: chi fa doppio clic guarda lì, e la scheda non si allarga
+   * tutta in basso a destra, sopra il punto del clic dopo (UX-616).
    */
-  _freeTextSpotAt(this: CanvasEngine, at: { x: number; y: number }): { x: number; y: number } {
+  _freeTextSpotAt(this: CanvasEngine, at: { x: number; y: number }, around = false): { x: number; y: number } {
     const doc = this._doc;
     if (!doc) return at;
-    const spot = nearFreeSpot(doc.nodes, { x: snap(at.x), y: snap(at.y), width: 320, height: TEXT_CARD_HEIGHT });
+    const corner = around ? this._insideView({ x: at.x - TEXT_CARD_WIDTH / 2, y: at.y - TEXT_CARD_HEIGHT / 2 }) : at;
+    const spot = nearFreeSpot(doc.nodes, { x: snap(corner.x), y: snap(corner.y), width: TEXT_CARD_WIDTH, height: TEXT_CARD_HEIGHT });
     return { x: spot.x, y: spot.y };
+  },
+
+  /**
+   * L'angolo `corner` di una scheda di testo nuova spostato quanto basta
+   * perché la scheda stia tutta nella vista, a 16 unità dai bordi: col centro
+   * nel punto di un doppio clic vicino al bordo, metà scheda finirebbe fuori,
+   * tagliata dal bordo della lavagna. Una vista più piccola della scheda la
+   * lascia dov'è.
+   */
+  _insideView(this: CanvasEngine, corner: { x: number; y: number }): { x: number; y: number } {
+    const rect = this._viewport.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return corner;
+    const from = this._screenToWorld(rect.left, rect.top);
+    const to = this._screenToWorld(rect.right, rect.bottom);
+    const margin = 16;
+    const fit = (value: number, low: number, high: number) => (high < low ? value : Math.min(Math.max(value, low), high));
+    return {
+      x: fit(corner.x, from.x + margin, to.x - margin - TEXT_CARD_WIDTH),
+      y: fit(corner.y, from.y + margin, to.y - margin - TEXT_CARD_HEIGHT),
+    };
   },
 
   /** La lavagna vuota (T62): le righe e i pulsanti, se la lavagna è vuota e si può scrivere. */
@@ -939,7 +965,7 @@ export const pointerMethods = {
     const last = this._lastTap;
     if (last && taps.start - last.at <= DOUBLE_TAP_MS && Math.hypot(taps.first.x - last.x, taps.first.y - last.y) <= DOUBLE_TAP_PX) {
       this._lastTap = null;
-      this._placeText(taps.first.x, taps.first.y, undefined, true);
+      this._placeText(taps.first.x, taps.first.y, undefined, true, true);
       return;
     }
     this._lastTap = { x: taps.first.x, y: taps.first.y, at: event.timeStamp };

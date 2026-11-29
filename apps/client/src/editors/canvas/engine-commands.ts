@@ -427,7 +427,13 @@ export const commandsMethods = {
       case "canvas.add.link":
         return add("link");
       case "canvas.add.group":
-        return add("group");
+        // Con delle schede scelte e senza un punto dato, il gruppo le abbraccia
+        // come Raggruppa (UX-6302); se no nasce vuoto.
+        return {
+          disabled: writable,
+          op: (input) => (input?.at ? null : this._groupOps()) ?? this._addOps("group", undefined, world(input)),
+          run: (args) => this._addGroup(world(args)),
+        };
       case "canvas.add.file":
         return {
           disabled: () => writable() ?? (this._options.onPickFile ? null : t("canvas.commands.why.no_file_picker")),
@@ -887,6 +893,21 @@ export const commandsMethods = {
     this._edgeSelection = [];
     this._options.onSelectionChange();
     this._render();
+  },
+
+  /**
+   * «Aggiungi gruppo» (la riga delle opzioni, il menu, Ctrl+/): con delle
+   * schede scelte e senza un punto `at` il gruppo le abbraccia, col margine di
+   * Raggruppa, invece di nascere grande al centro sopra le schede accanto
+   * (UX-6302); se no un gruppo vuoto in `at`, o al posto libero più vicino al
+   * centro della vista.
+   */
+  _addGroup(this: CanvasEngine, at?: { x: number; y: number }): void {
+    if (!at && this._selectedNodes().length > 0) {
+      this._groupSelection();
+      return;
+    }
+    this._addNode("group", undefined, at);
   },
 
   /** `group` delle schede scelte: il rettangolo, il margine e il posto nella pila li dà il nucleo. */

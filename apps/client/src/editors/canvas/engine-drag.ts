@@ -752,8 +752,9 @@ export const dragMethods = {
     const under = this._elementAt(event.clientX, event.clientY);
     const at = under !== null && this._viewport.contains(under) ? under : target;
     if (!(at instanceof Element) || !this._emptyTarget(at)) return;
-    // Nel punto del clic, già in scrittura, come il doppio tocco (T63, T100).
-    this._placeText(event.clientX, event.clientY);
+    // Attorno al punto del clic, già in scrittura, come il doppio tocco (T63,
+    // T100) e come Obsidian (UX-616).
+    this._placeText(event.clientX, event.clientY, undefined, false, true);
   },
 };
 export type DragMethods = typeof dragMethods;
