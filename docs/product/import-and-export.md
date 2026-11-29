@@ -329,10 +329,16 @@ attività (vedi sotto).
 
 ## Esportare una nota
 
-Il menu del riquadro di una nota ha «Esporta ▸ HTML…» e «PDF…»; «Esporta…»
-offre l'HTML nel launcher. Prima si salva la coda
-della nota; poi il core esegue l'export sul documento salvato e il file arriva
-al centro attività, da cui lo si salva dove si vuole.
+Il menu ⋯ del riquadro di una nota ha «Esporta in PDF…» e «Esporta…», che
+chiede il formato fra gli altri (oggi l'HTML). «Esporta…» della palette
+chiede il formato fra gli stessi del menu, PDF compreso: anche con un formato
+solo si sceglie, e la scelta parte dall'ultimo formato usato in questa
+sessione (la prima volta dal PDF). Il PDF apre lo spazio «Esporta in PDF»
+(vedi [Esportare in PDF](pdf-export.md)); una superficie con la sua finestra
+«Esporta» (un disegno) apre quella, senza un'altra scelta prima. «Esporta in
+PDF…» della palette resta diretto. Per gli altri formati prima si salva la
+coda della nota; poi il core esegue l'export sul documento salvato e il file
+arriva al centro attività, da cui lo si salva dove si vuole.
 
 - **HTML** (`importers.html`): un file per nota, che si apre da solo in un
   browser. Il corpo è la resa di stampa della nota. Le immagini del vault
