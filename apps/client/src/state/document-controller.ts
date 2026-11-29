@@ -282,6 +282,7 @@ export {
   offeredSourceView,
   openSourceViewBeside,
   setMode,
+  showNewNoteMode,
   reveal,
   focusEditor,
   setEditorTheme,

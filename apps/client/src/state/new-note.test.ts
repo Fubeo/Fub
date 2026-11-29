@@ -35,7 +35,9 @@ vi.mock("./vault", () => ({
 vi.mock("./document-controller", () => ({
   openDocument: (doc: string) => { calls.opened.push(doc); return Promise.resolve(); },
   focusEditor: () => { calls.focused += 1; },
+  showNewNoteMode: () => Promise.resolve(),
 }));
+vi.mock("./pane-mode", () => ({ preferredPaneMode: () => Promise.resolve(undefined) }));
 vi.mock("../ui/notify", () => ({
   notify: (message: string, tone: string) => { calls.notices.push([message, tone]); },
 }));

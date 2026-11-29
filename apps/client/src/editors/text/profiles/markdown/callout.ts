@@ -4,13 +4,14 @@
 // tipo, `[!tip]` è la pastiglia del tipo, che apre i tipi, e `+`/`-` sono la
 // freccia della ripiegatura. Con `elemento` la sorgente torna col cursore nel
 // prefisso.
-import type { EditorState, Extension, TransactionSpec } from "@codemirror/state";
+import type { EditorState, Extension, StateCommand, TransactionSpec } from "@codemirror/state";
 import { EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { createList, openPopover, type PopoverHandle } from "../../../../kit";
 import { openLifetime } from "../../../../ui/lifetime";
 import { t } from "../../../../i18n/strings";
 import { liveStrings } from "./strings";
 import { calloutHead } from "./callout-head";
+import { listItem } from "../../../../rules/syntax";
 
 /// Il nome di un tipo come si legge, nella lingua dell'interfaccia (#136): il
 /// file tiene la parola di Obsidian (`[!tip]`), la pastiglia dice «Consiglio».
@@ -153,6 +154,42 @@ export function removeColumnAt(state: EditorState, pos: number): TransactionSpec
     ? ["> [!columns]", rest.map(quoted).join(`${nl}>${nl}`)].join(nl)
     : rest.length === 1 ? rest[0]!.split("\n").join(nl) : "";
   return { changes: { from: found.from, to: found.to, insert }, selection: { anchor: found.from }, userEvent: "delete.block", scrollIntoView: true };
+}
+
+/// Tab e Maiusc+Tab in una colonna (UX-611): il cursore va in fondo al testo
+/// della colonna dopo (`dir` 1) o di quella prima (`dir` -1), per continuare
+/// a scrivere lì. Su una voce d'elenco il Tab resta dell'elenco, che la
+/// rientra; oltre l'ultima colonna (o prima della prima), con una selezione
+/// su più righe o con più cursori, `false`: il tasto fa quello che fa fuori
+/// dalle colonne. Una colonna senza righe di testo ne riceve una, `> > `.
+export function moveToColumn(dir: 1 | -1): StateCommand {
+  return ({ state, dispatch }) => {
+    if (state.selection.ranges.length !== 1) return false;
+    const { from, to, head } = state.selection.main;
+    if (state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return false;
+    const item = listItem(state.doc.lineAt(head).text);
+    if (item && item.kind !== "quote") return false;
+    const found = columnsAround(state, head);
+    if (!found || found.columns.length === 0) return false;
+    let current = -1;
+    found.columns.forEach((column, index) => {
+      if (column.from <= head) current = index;
+    });
+    // Sulla riga `>` che stacca una colonna dalla dopo si è ancora «dopo» la
+    // colonna sopra: Maiusc+Tab torna a quella, non alla precedente.
+    const inside = current >= 0 && head <= found.columns[current]!.to;
+    const goal = dir === 1 ? current + 1 : inside ? current - 1 : current;
+    const column = found.columns[goal];
+    if (!column) return false;
+    const empty = state.doc.lineAt(column.to).from === column.from;
+    if (empty && !state.readOnly) {
+      const insert = `${state.lineBreak}> > `;
+      dispatch(state.update({ changes: { from: column.to, insert }, selection: { anchor: column.to + insert.length }, scrollIntoView: true, userEvent: "input" }));
+    } else {
+      dispatch(state.update({ selection: { anchor: column.to }, scrollIntoView: true, userEvent: "select" }));
+    }
+    return true;
+  };
 }
 
 /// I gesti della testata: il menu dei tipi e la freccia.
