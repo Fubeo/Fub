@@ -32,7 +32,7 @@ import { errorText } from "../../../../host/errors";
 import { openLifetime } from "../../../../ui/lifetime";
 import { pageName } from "../../../../rules/mirrored";
 import { liveStrings } from "./strings";
-import { notify } from "../../../../ui/notify";
+import { notify, withCode } from "../../../../ui/notify";
 import { openInlineFormula, openNewMathBlock } from "./math-live";
 
 /// Ciò che il pannello dice all'editor; il resto glielo aggiunge la superficie.
@@ -60,18 +60,20 @@ export function cursorIsLiteral(cursor: { readonly nodes: readonly string[]; rea
   return cursor.lineBefore.lastIndexOf("[[") > cursor.lineBefore.lastIndexOf("]]");
 }
 
-/// Il «/» comincia una parola: a inizio riga o dopo uno spazio. Poi al più
-/// `SLASH_QUERY_MAX` caratteri, senza un altro «/», senza cominciare con uno
-/// spazio e senza due spazi di fila: «/titolo 2» cerca ancora, «e/o», «24/09»
-/// e gli URL non aprono niente.
-const SLASH = new RegExp(`(?:^|\\s)\\/((?! )(?:[^\\s/]| (?! )){0,${SLASH_QUERY_MAX}})$`, "u");
+/// Il «/» comincia una parola: a inizio riga, dopo uno spazio o subito dopo il
+/// tag di un colore (la coppia di «/Colore», che la Live non mostra). Poi al
+/// più `SLASH_QUERY_MAX` caratteri, senza un altro «/», senza cominciare con
+/// uno spazio e senza due spazi di fila: «/titolo 2» cerca ancora, «e/o»,
+/// «24/09» e gli URL non aprono niente.
+const COLOR_TAG = `<(?:span|mark)\\s+class\\s*=\\s*(?:"[^"<>]*"|'[^'<>]*')\\s*>`;
+const SLASH = new RegExp(`(?:^|\\s|(${COLOR_TAG}))\\/((?! )(?:[^\\s/]| (?! )){0,${SLASH_QUERY_MAX}})$`, "iu");
 
-/// C'è un «/» aperto prima del cursore? `from` è dove sta il «/» nel testo
-/// passato, `query` ciò che si è scritto dopo.
-export function slashContext(before: string): ContextMatch | null {
+/// Il «/» aperto prima del cursore: `from` nel testo passato, `query` dopo;
+/// `tag` se viene dopo un tag di colore, che è HTML: il nodo è quello dopo.
+export function slashContext(before: string): (ContextMatch & { tag?: true }) | null {
   const match = SLASH.exec(before);
   if (!match) return null;
-  return { from: before.length - match[1]!.length - 1, query: match[1]! };
+  return { from: before.length - match[2]!.length - 1, query: match[2]!, ...(match[1] ? { tag: true } : {}) };
 }
 
 /// Il pannello e il modo di eseguire una scelta: la superficie li dà al
@@ -135,7 +137,7 @@ function slashAt(state: EditorState, pos: number): { from: number; query: string
   if (!match) return null;
   const from = line.from + match.from;
   const nodes: string[] = [];
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, match.tag ? 1 : -1); node; node = node.parent) {
     nodes.push(node.name);
   }
   if (cursorIsLiteral({ nodes, lineBefore: before.slice(0, match.from) })) return null;
@@ -631,14 +633,12 @@ export interface SlashTold {
   readonly hint: string | null;
 }
 
-/// L'avviso dopo una voce: dove è andato il blocco e come si scrive senza
-/// menu. `below`: sotto il testo della riga; altrimenti al posto della riga
-/// vuota.
+/// L'avviso dopo una voce: dove è andato il blocco e, in codice, come si
+/// scrive senza menu. `below`: sotto il testo della riga, o al posto di quella vuota.
 function tellSlashDone(told: SlashTold, below: boolean): void {
-  const t = liveStrings.t;
+  const { t } = liveStrings, hint = told.hint?.trim();
   const done = t(below ? "live.slash.done.below" : "live.slash.done.empty", { label: told.label });
-  const hint = told.hint?.trim();
-  notify(hint ? t("live.slash.done.keys", { done, hint }) : done);
+  notify(hint ? withCode((marks) => t("live.slash.done.keys", { done, hint: marks.hint }), { hint }) : done);
 }
 
 /// Esegue dal «/» l'azione dell'editor `id`: toglie «/query», applica

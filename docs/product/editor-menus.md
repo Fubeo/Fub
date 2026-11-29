@@ -259,8 +259,8 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   risultati. I comandi rapidi vanno in cima: «/tab 3x4», «/col 3», «/code
   py», «/h2», «/domani», «/venerdì», «/fra una settimana».
 - **I passi.** Tabella (una griglia fino a 6 × 8), Colore (dieci testi e
-  dieci fondi, col nome), Riquadro (la galleria dei tipi), Link a una nota e
-  Incorpora (le note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
+  dieci fondi, col nome), Riquadro (la galleria dei tipi), Incorpora (le
+  note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
   nello stesso riquadro, sotto una testata col nome del passo; ⌫ o Esc tornano
   all'elenco. Finché il passo è aperto il «/nome» resta nel testo; Invio
   sceglie la voce accesa del passo e la mette al suo posto. Nella galleria dei diagrammi chi scrive subito il sorgente
@@ -270,7 +270,17 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   si trovano scrivendo («/blu»). Su una riga che resta vuota il colore
   scelto aspetta la prima lettera, come Ctrl+B: si scrive già colorato, e
   se il cursore esce o si preme Esc senza scrivere non resta niente nel
-  file ([i colori](editor-note-extras.md#i-colori)).
+  file ([i colori](editor-note-extras.md#i-colori)). Il passo parte dal primo
+  colore che si può dare, mai da «Predefinito»; il colore che il testo ha già
+  è spento. Un secondo «/Colore» subito dopo, o dentro una riga già
+  colorata, apre il menu anche se il «/» segue il tag nascosto del colore, e
+  cambia quel colore invece di metterne un altro dentro. Il prototipo non ha
+  «/Colore» (lì il «/» non trova niente e Invio cerca fra i comandi): l'app
+  tiene il passo, perché dà il colore davvero e senza mouse.
+- **Link a una nota** non ha un passo: scrive `[[]]` col cursore dentro e apre
+  l'elenco delle note, come «[[» scritto a mano, che è ciò che fa il
+  prototipo. Il prototipo lascia «[[» aperto; l'app chiude la coppia come
+  chiude ogni parentesi scritta, finché la chiusura automatica è accesa.
 - **Niente trovato.** Il pannello resta aperto e lo dice («Nessun blocco per
   «qwerty».»); la sola riga, accesa, cerca fra tutti i comandi, con Invio o
   Ctrl+/. Esc lascia il testo com'è.
@@ -279,7 +289,7 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
 
 Scegliere una voce toglie il «/…» e applica il blocco come una sola modifica:
 un Annulla fa tornare il testo scritto. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
-vuota. Senza menu: >»); Data scrive «@»; Formula e Formula in riga aprono il
+vuota. Senza menu: `>`», con la scorciatoia in codice come nel prototipo); Data scrive «@»; Formula e Formula in riga aprono il
 campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo
 aprono, né dentro codice, link e formule.
 

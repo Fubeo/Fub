@@ -8,7 +8,7 @@
 import type { SlashMenuEntry, SlashPicker } from "../../../editors/core/editor-menu";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { calloutStep, colorStep, diagramStep, tableStep } from "./grids";
-import { codeStep, noteStep } from "./search";
+import { codeStep, embedStep } from "./search";
 
 /// Una nota che si può collegare, com'è scritta nel link.
 export interface NoteChoice {
@@ -67,8 +67,7 @@ const STEPS: Readonly<Record<SlashPicker, (context: StepContext) => SlashStep>> 
   table: tableStep,
   color: colorStep,
   callout: calloutStep,
-  note: (context) => noteStep(context, false),
-  embed: (context) => noteStep(context, true),
+  embed: embedStep,
   code: codeStep,
   diagram: diagramStep,
 };

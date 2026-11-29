@@ -16,10 +16,12 @@ import { livePreview } from "./livepreview";
 import { runSlashAction } from "./slash";
 import { MATH_READY_MS, mathReady } from "./math/test-drawn";
 import { parsedView } from "./test-support";
+import type { NoticeMessage } from "../../../../ui/notify";
 
-const notified = vi.hoisted(() => [] as string[]);
-vi.mock("../../../../ui/notify", () => ({
-  notify: (message: string) => {
+const notified = vi.hoisted(() => [] as NoticeMessage[]);
+vi.mock("../../../../ui/notify", async (actual) => ({
+  ...(await actual<typeof import("../../../../ui/notify")>()),
+  notify: (message: NoticeMessage) => {
     notified.push(message);
     return { close() {} };
   },
@@ -80,14 +82,15 @@ describe("l'avviso dopo una voce del «/» (righe 10-11)", () => {
     const view = mount("/cit");
     runSlashAction(view, "markdown.quote", 0, 4, {}, false, { label: "Citazione", hint: ">" });
     expect(view.state.doc.toString()).toBe("> ");
-    expect(notified).toEqual(["«Citazione» al posto della riga vuota. Senza menu: >"]);
+    // La scorciatoia è un pezzo di codice, come `<code>` nel prototipo.
+    expect(notified).toEqual([["«Citazione» al posto della riga vuota. Senza menu: ", { code: ">" }]]);
   });
 
   it("dopo del testo: «sotto il testo»; una voce che non è un blocco di testo tace", () => {
     const view = mount("Pane /tit");
     runSlashAction(view, "markdown.heading.2", 5, 9, {}, false, { label: "Titolo 2", hint: "##" });
     expect(view.state.doc.toString()).toBe("Pane\n## ");
-    expect(notified).toEqual(["«Titolo 2» sotto il testo. Senza menu: ##"]);
+    expect(notified).toEqual([["«Titolo 2» sotto il testo. Senza menu: ", { code: "##" }]]);
     const other = mount("/lin");
     runSlashAction(other, "markdown.rule", 0, 4, {}, false, { label: "Linea", hint: "---" });
     expect(notified).toHaveLength(1);
