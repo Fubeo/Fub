@@ -651,7 +651,7 @@ h6.ui-heading {
   width: 14px;
   height: 14px;
 }
-.ui-date-picker input:disabled + .ui-date-button {
+.ui-date-row:has(> input:disabled) > .ui-date-button {
   display: none;
 }
 /* Casella e radio: il segno davanti al suo nome, su una riga che è un

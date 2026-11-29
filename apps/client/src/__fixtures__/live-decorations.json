@@ -493,6 +493,17 @@
   "fine/elemento/1-38": "3267e1eaf9839e21",
   "fine/mai/1-38": "3267e1eaf9839e21"
  },
+ "live/tipo-proprieta": {
+  "zero/riga/1-38": "868971ba1b7a93bd",
+  "zero/elemento/1-38": "e150b1a28ec7f54d",
+  "zero/mai/1-38": "e150b1a28ec7f54d",
+  "terzo/riga/1-38": "4f5412d0823b0153",
+  "terzo/elemento/1-38": "eea2da94f95fbc75",
+  "terzo/mai/1-38": "b6279e38b0144251",
+  "fine/riga/1-38": "04bc759264c82c97",
+  "fine/elemento/1-38": "10b18b14ef55673d",
+  "fine/mai/1-38": "10b18b14ef55673d"
+ },
  "live/relazioni": {
   "zero/riga/1-39": "d44cf41f57939dec",
   "zero/elemento/1-39": "e8f259f8ec6b6a51",

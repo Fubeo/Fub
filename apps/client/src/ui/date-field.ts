@@ -29,6 +29,7 @@ import { isoDay, parseDateInput, saidDay } from "../editors/text/profiles/markdo
 import { addDays, dateOf, dayButton, dayCalendar } from "../editors/text/profiles/markdown/day-calendar";
 import { liveStrings } from "../editors/text/profiles/markdown/strings";
 import { iconEl } from "./icons";
+import { setTooltip } from "./tooltip";
 import { openLifetime } from "./lifetime";
 
 /// Il `ns` del nodo data e ora, gemello di `fub_abi::ui::DATE_TIME_NS`.
@@ -205,7 +206,7 @@ export function writeDate(input: HTMLInputElement, value: string): void {
   input.placeholder = t(kind === "date_time" ? "views.date_time.placeholder" : "views.date.placeholder");
   const button = input.parentElement?.querySelector<HTMLButtonElement>(".ui-date-button");
   button?.setAttribute("aria-label", t("views.date.pick"));
-  if (button) button.title = t("views.date.pick");
+  if (button) setTooltip(button, t("views.date.pick"));
   if (document.activeElement === input) return;
   input.value = shown(value, kind, language);
   input.removeAttribute("aria-invalid");
