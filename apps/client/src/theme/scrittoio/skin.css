@@ -2054,7 +2054,8 @@ kbd,
   text-overflow: ellipsis;
 }
 /* Mai una seconda riga: la nota sta a destra in grigio, e si taglia prima
-   del nome. Su una riga spenta è il perché, e si vede sempre. */
+   del nome. Su una riga spenta è il perché, e si vede sempre. Il menu del
+   tasto destro la mette sotto il nome, come il prototipo (`menus.css`). */
 .kit-row-note {
   flex: 0 1 auto;
   order: 1;
@@ -24678,8 +24679,37 @@ h6.ui-heading {
   border-radius: var(--radius-xs);
   box-shadow: 0 0 0 1px var(--border);
 }
-/* La spiegazione sta nella nota della riga, a destra in grigio. Con una
-   scorciatoia la sente soltanto chi ascolta. */
+/* La spiegazione sta sotto il nome, piccola e in grigio, come `.m-i .lb`
+   del prototipo (una griglia: il nome sopra, `small` sotto): accanto al nome
+   allargava il menu della maniglia di 120 px. La figura e la freccia restano
+   centrate sulle due righe. Con una scorciatoia la nota la sente soltanto
+   chi ascolta (`menu-quiet`); `menu-stacked` lo mette `ui/menu.ts`. */
+.context-menu button.menu-stacked {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "fig nome fine"
+    "fig nota fine";
+  gap: 0;
+  white-space: nowrap;
+}
+.context-menu button.menu-stacked > .menu-icon {
+  grid-area: fig;
+  margin-right: 10px;
+}
+.context-menu button.menu-stacked > .menu-label {
+  grid-area: nome;
+}
+.context-menu button.menu-stacked > .menu-description {
+  grid-area: nota;
+  max-width: none;
+  margin-left: 0;
+}
+.context-menu button.menu-stacked > :is(.menu-more, .menu-check) {
+  grid-area: fine;
+  align-self: center;
+  margin-left: 10px;
+}
 .context-menu .menu-description.menu-quiet {
   position: absolute;
   width: 1px;

@@ -341,6 +341,20 @@ describe("le voci a scelta", () => {
     first.click();
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("la spiegazione va sotto il nome solo dove non c'è una scorciatoia, una striscia o un percorso", () => {
+    showContextMenu(clickEvent(), [
+      { label: "Blocco sincronizzato", description: "lo stesso blocco in più note", run: () => {} },
+      { label: "Commenta", description: "apre la discussione", hint: "Ctrl+Alt+M", run: () => {} },
+      { label: "Aurora", description: "Colori vivi", swatches: ["#15122c"], run: () => {} },
+      { label: "Spenta", description: "Prima seleziona una cella", hint: "Ctrl+B", disabled: true },
+    ]);
+    const items = [...document.querySelectorAll<HTMLButtonElement>("#context-menu button")];
+    expect(items.map((item) => item.classList.contains("menu-stacked"))).toEqual([true, false, false, false]);
+    // Con la scorciatoia la spiegazione la sente soltanto chi ascolta; spenta, si vede sempre.
+    expect(items.map((item) => item.querySelector(".menu-description")!.classList.contains("menu-quiet")))
+      .toEqual([false, true, false, false]);
+  });
 });
 
 describe("le voci con un'icona", () => {

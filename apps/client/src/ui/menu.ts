@@ -1014,9 +1014,11 @@ function renderMenu(
         trail.textContent = `${path} ›`;
         drawn.label.before(trail);
       }
-      // Una riga sola: la spiegazione sta a destra, in grigio, dove non c'è una scorciatoia; con la
-      // scorciatoia la sente soltanto chi ascolta. Il perché di una voce spenta si vede sempre.
+      // La spiegazione sta sotto il nome, in grigio, dove non c'è una scorciatoia (come il prototipo);
+      // con la scorciatoia la sente soltanto chi ascolta. Il perché di una voce spenta si vede sempre.
+      // Una riga con la scorciatoia, le strisce dei colori o il percorso resta su una linea sola.
       if (drawn.note !== null && item.hint && !item.disabled) drawn.note.classList.add("menu-quiet");
+      else if (drawn.note !== null && !item.hint && !item.swatches?.length && !path) b.classList.add("menu-stacked");
       if (item.choice) {
         const check = document.createElement("span");
         check.className = "menu-check";
