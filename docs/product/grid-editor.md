@@ -52,10 +52,22 @@ copia di recupero, e si scrive quando la si conferma (o quando si chiude il
 foglio). Una formula entra anche in una cartella che l'innesto ha segnato da
 ricalcolare all'apertura (`fullCalcOnLoad`): la riscrittura tiene il segno.
 
-Le formule si scrivono con i nomi inglesi delle funzioni (`SUM`, `AVERAGE`),
-come stanno nel file e come li elenca «Inserisci funzione»; i numeri si
-scrivono col separatore decimale della lingua. I nomi italiani (`SOMMA`,
-`MEDIA`) non sono ancora riconosciuti: la cella mostra `#NAME?`.
+Le funzioni di una formula si scrivono col nome inglese (`SUM`, `AVERAGE`),
+come stanno nel file e come le elenca «Inserisci funzione», o col nome
+italiano di Excel (`SOMMA`, `MEDIA`, `SE`, `CONTA.SE`, `VERO`); fra gli
+argomenti va bene anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la
+formula entra, i nomi italiani diventano quelli inglesi e il punto e virgola
+diventa la virgola: il file resta quello che Excel e LibreOffice leggono, e la
+barra della formula mostra la forma del file. Un nome definito nella cartella,
+o un nome di `LET`, vince sul nome italiano; il punto e virgola resta tale se
+la formula usa già la virgola fra gli argomenti. La tabella dei nomi italiani
+è `crates/fub-format-xlsx/src/nomi_italiani.rs`. I numeri si scrivono col
+separatore decimale della lingua.
+
+Un nome che non è una funzione (`=MEDIAA(B2:B9)`) entra com'è scritto, e la
+cella mostra `#NAME?`; la riga degli avvisi sopra il foglio dice quale nome
+non esiste e, se ce n'è uno vicino, quello giusto («forse volevi scrivere
+MEDIA?»).
 
 Due preferenze dell'editor dicono come si muovono i
 segni della griglia, e una scelta vale dal gesto dopo, in tutte le griglie

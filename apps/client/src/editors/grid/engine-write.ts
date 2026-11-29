@@ -20,6 +20,7 @@ import { fadeInValue } from "./grid-motion";
 import { keyPosition, localInput, writtenValue } from "./workbook";
 import { samePosition } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
+import { unknownFunction, type UnknownFunction } from "./funzioni";
 import {
   GRID_WINDOW_ROWS,
   GRID_WINDOW_COLUMNS,
@@ -36,6 +37,9 @@ import {
   joinNotices,
 } from "./engine-parts";
 import type { GridEngine } from "./engine";
+
+/// Il valore di una formula che chiama un nome che il motore non conosce.
+const NAME_ERROR = "#NAME?";
 
 export const writeMethods = {
   /// Ogni cella dell'intervallo è in una finestra letta: le finestre si
@@ -240,9 +244,31 @@ export const writeMethods = {
     ) {
       lines.push(t("grid.workbook.circular"));
     }
+    // Una formula con una funzione che non c'è (`=MEDIAA(…)`) mostra
+    // `#NAME?`: la riga dice quale nome, e quello giusto se è vicino.
+    const unknown = this._unknownFunction();
+    if (unknown) {
+      lines.push(unknown.suggestion
+        ? t("grid.workbook.function_suggestion", { name: unknown.name, suggestion: unknown.suggestion })
+        : t("grid.workbook.function_unknown", { name: unknown.name }));
+    }
     if (this._bytesMessage) lines.push(this._bytesMessage);
     this._notice.textContent = lines.join(" ");
     this._notice.hidden = lines.length === 0;
+  },
+
+  /// La prima funzione sconosciuta fra le formule lette che mostrano
+  /// `#NAME?`.
+  _unknownFunction(this: GridEngine): UnknownFunction | null {
+    for (const sheet of this._view?.sheets ?? []) {
+      for (const cell of sheet.cells.values()) {
+        const { value, input } = cell.bytes;
+        if (value.kind !== "error" || value.value !== NAME_ERROR) continue;
+        const unknown = unknownFunction(input);
+        if (unknown) return unknown;
+      }
+    }
+    return null;
   },
 
   /// Dopo una riapertura: una bozza la cui cella è cambiata sotto resta, e

@@ -112,6 +112,7 @@
 | la pelle e la struttura del tema di serie (`skin.css` dai pezzi di `skin/`, `structure.css` da quelli di `structure/`) | `npm run theme:generate` da `apps/client/` |
 | `apps/client/src/editors/text/profiles/markdown/html-entities.generated.ts` | `npm run entities:generate` da `apps/client/` (verifica: `npm run entities:verify`, e `npm test`) |
 | il catalogo dei comandi serviti dei fogli | `UPDATE_MIRROR=1 cargo test -p fub-format-xlsx --lib catalogo_servito` |
+| `apps/client/src/editors/grid/funzioni.generated.json` (le funzioni del motore dei fogli e i loro nomi italiani, per il suggerimento accanto a `#NAME?`) | `UPDATE_MIRROR=1 cargo test -p fub-format-xlsx --test ts_funzioni` |
 | il corpus dei documenti ricchi | `cargo run -p fub-format-rich --example genera_corpus` |
 | le baseline visuali | solo dal runner Linux: `npm run bench:update` |
 | `apps/client/bench/conformita/<prototipo>.json` (gli stili attesi del prototipo) | `git fetch`, poi `node bench/conformita/estrai.mjs <prototipo>` da `apps/client/`; la chiave `_intestazione` nomina ramo, commit e file del prototipo |
