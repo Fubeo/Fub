@@ -26,8 +26,9 @@ import { api } from "../../../../host/ipc";
 import { keepTitle, retitleIn, retitleWaiting } from "./page/title";
 import { selectBlockThenAll, selectBody } from "./blocks/keys";
 import { TRANSFORM_CHORDS } from "./blocks/transform";
+import { openBlockMenu } from "./blocks/menu-from";
 import type { MoveBlockPort } from "./blocks/move-to";
-import type { TableSheetPort } from "./table-sheet";
+import { detachedTable, type TableSheetPort } from "./table-sheet";
 import type { BoardPort } from "./blocks/to-board";
 import type { SyncBlockPort } from "./blocks/sync-to";
 import { blocksPreferred, EDITOR_BLOCKS_KEY, rememberBlocks } from "../../../../state/editor-blocks";
@@ -47,11 +48,10 @@ import { onEvent } from "../../../../state/kernel";
 import { openVaultRoot } from "../../../../state/store";
 import { featureInType, listNoteTypes, noteTypeOf, type NoteType, type NoteTypeState } from "../../../../state/note-types";
 import { undoLastOperation } from "../../../../state/vault";
-import { isErrorKind } from "../../../../host/errors";
+import { errorText, isErrorKind } from "../../../../host/errors";
 import { noteTypeSource } from "./page/note-type";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { notify } from "../../../../ui/notify";
-import { errorText } from "../../../../host/errors";
 import { clipboardSupports, readClipboard, writeClipboardData, writeClipboardText } from "../../../../platform/clipboard";
 import { closeSlashPalette, openSlashPalette, slashPaletteHolds } from "../../../../ui/palette";
 import { closeContextMenuFrom } from "../../../../ui/menu";
@@ -72,17 +72,15 @@ import { modeById } from "../../../core/surface-modes";
 import type { EditorChange } from "../../../core/text-operation";
 import { createTextEngine } from "../../engine";
 import { withLineBreaks } from "../../line-breaks";
-import type { CompletionSources } from "./completions";
+import { dailyLink, type CompletionSources } from "./completions";
 import { BASE_ACTION, CANVAS_ACTION, DUE_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type NewBasePort, type SlashMenuSource } from "./slash";
 import { promptText } from "../../../../ui/dialogs";
-import { dailyLink } from "./completions";
-import type { SlashMenuHost, SlashTransform } from "../../../core/editor-menu";
+import { MENU_RULE, menuBelow, type SlashMenuHost, type SlashTransform, type SurfaceMenu, type SurfaceMenuClipboard, type SurfaceMenuEntry, type SurfaceMenuItem } from "../../../core/editor-menu";
 
 export { cursorIsLiteral };
 import { createMarkdownProfile } from "./profile";
 import { Transclusions, type TransclusionDeps } from "./transclusion";
 import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
-import { detachedTable } from "./table-sheet";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
 import { TABLE_SHEET_ACTION, type TableGridActions } from "./table-grid";
@@ -104,7 +102,6 @@ import { clipboardHtml } from "./copy-html";
 import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, type CarriedCut } from "./comments/copy";
 import { COMMENT_ACTION, COMMENT_CHORD, markdownComments } from "./comments/discussions";
 import type { ProofPorts } from "../../../core/proof-ports";
-import type { SurfaceMenu, SurfaceMenuEntry, SurfaceMenuItem } from "../../../core/editor-menu";
 import { forEachDiagnostic, type Diagnostic } from "@codemirror/lint";
 import {
   codeBlockAt,
@@ -124,7 +121,6 @@ import { loadKatex, readOptions } from "./math";
 import { editFormulaAt, placeFormulaAt } from "./math-live";
 import { mathmlHtml, equationMathml } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
-import { MENU_RULE, menuBelow, type SurfaceMenuClipboard } from "../../../core/editor-menu";
 import { linkDialogOpener } from "./link-dialog";
 import { openImageAt, parseImage, rewriteImage, widthWritable, type ImageSource } from "./image-live";
 import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
@@ -1660,13 +1656,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (id === "text.redo") return "Mod-y";
       if (id === COMMENT_ACTION) return COMMENT_CHORD;
       if (id === LINK_EDIT_ACTION) return "Mod-k";
-      // In Scrittura i blocchi di testo hanno la serie `Mod-Alt-0…8`
-      // (`transformKeymap`): lo stile del blocco e «Trasforma in» la
-      // mostrano come il prototipo; in Sorgente resta l'accordo del testo.
-      if (mode === "live_preview") {
-        const transform = TRANSFORM_CHORDS.get(id);
-        if (transform) return transform;
-      }
+      // In Scrittura i blocchi di testo hanno `Mod-Alt-0…8`, come il prototipo.
+      if (mode === "live_preview" && TRANSFORM_CHORDS.has(id)) return TRANSFORM_CHORDS.get(id)!;
       return MARKDOWN_ACTIONS.get(id)?.chord ?? null;
     },
     subscribe(listener) {
@@ -1684,6 +1675,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (engine.runViewCommand((view) => Boolean(view.state.field(blockSelection, false)) || (liveCards?.objectsChosen(view) ?? false))) return null;
       return engine.selectionBox();
     },
+    blockMenu: (below, closed) => editable() && engine.runViewCommand((view) => openBlockMenu(view, below, closed)),
   };
 
 

@@ -63,6 +63,12 @@ export interface SurfaceEditorActions {
   /// non è visibile. Facoltativo: una superficie senza selezione di testo non
   /// ha una bolla.
   selectionBox?(): SelectionBox | null;
+  /// Apre sotto `below` (il riquadro del pulsante, in coordinate della
+  /// finestra) il menu del blocco dove comincia la selezione, lo stesso della
+  /// sua maniglia; `closed` arriva quando si chiude. `false` se adesso non ha
+  /// un menu del blocco (blocchi spenti, nessun blocco): chi chiama apre il
+  /// suo. Facoltativo: una superficie senza blocchi non ce l'ha.
+  blockMenu?(below: SelectionBox, closed: () => void): boolean;
 }
 
 /// Il payload di un intento `fub.editor.action`, o `null` se non lo è.
