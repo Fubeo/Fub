@@ -156,7 +156,11 @@ ogni movimento del puntatore.
 
 Esc seleziona il blocco del cursore, e soltanto lui: su una riga vuota o nel
 frontmatter non seleziona niente, e il velo copre le righe del blocco, non la
-testata della pagina che sta sopra la prima riga. Righe scritte con un solo a
+testata della pagina che sta sopra la prima riga. Su un blocco reso copre ciò
+che il blocco mostra: la scheda, il corpo della tabella (non la riga «+» sotto),
+la formula, la figura. Lo stacco tra i blocchi resi è padding o resta dentro
+l'involucro (`flow-root`), perché CodeMirror misura un widget senza i margini:
+un margine che esce sposta le righe dopo e il velo. Righe scritte con un solo a
 capo (Maiusc+Invio) sono un paragrafo solo, come in Markdown, e Esc le sceglie
 insieme.
 Shift+↑/↓ allarga ai fratelli, ↑/↓
