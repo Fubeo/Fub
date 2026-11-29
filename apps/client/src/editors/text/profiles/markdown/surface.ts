@@ -25,6 +25,7 @@ import { NO_TYPES, parsePropertyTypes, sameTypes, type PropertyTypes } from "./p
 import { api } from "../../../../host/ipc";
 import { keepTitle, retitleIn, retitleWaiting } from "./page/title";
 import { selectBlockThenAll, selectBody } from "./blocks/keys";
+import { TRANSFORM_CHORDS } from "./blocks/transform";
 import type { MoveBlockPort } from "./blocks/move-to";
 import type { TableSheetPort } from "./table-sheet";
 import type { BoardPort } from "./blocks/to-board";
@@ -1659,6 +1660,13 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (id === "text.redo") return "Mod-y";
       if (id === COMMENT_ACTION) return COMMENT_CHORD;
       if (id === LINK_EDIT_ACTION) return "Mod-k";
+      // In Scrittura i blocchi di testo hanno la serie `Mod-Alt-0…8`
+      // (`transformKeymap`): lo stile del blocco e «Trasforma in» la
+      // mostrano come il prototipo; in Sorgente resta l'accordo del testo.
+      if (mode === "live_preview") {
+        const transform = TRANSFORM_CHORDS.get(id);
+        if (transform) return transform;
+      }
       return MARKDOWN_ACTIONS.get(id)?.chord ?? null;
     },
     subscribe(listener) {

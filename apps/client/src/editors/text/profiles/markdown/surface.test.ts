@@ -1192,6 +1192,25 @@ describe("le azioni dell'editor della superficie", () => {
     expect(ed.editorActions.chord("markdown.footnote")).toBeNull();
     ed.destroy();
   });
+
+  it("in Scrittura dice per i blocchi di testo la serie Ctrl Alt del prototipo, in Sorgente l'accordo del testo", () => {
+    const { ed } = editor();
+    ed.setMode("live_preview");
+    expect(ed.editorActions.chord("markdown.paragraph")).toBe("Mod-Alt-0");
+    expect(ed.editorActions.chord("markdown.heading.1")).toBe("Mod-Alt-1");
+    expect(ed.editorActions.chord("markdown.heading.2")).toBe("Mod-Alt-2");
+    expect(ed.editorActions.chord("markdown.heading.3")).toBe("Mod-Alt-3");
+    expect(ed.editorActions.chord("markdown.list.task")).toBe("Mod-Alt-4");
+    expect(ed.editorActions.chord("markdown.list.bullet")).toBe("Mod-Alt-5");
+    expect(ed.editorActions.chord("markdown.list.ordered")).toBe("Mod-Alt-6");
+    expect(ed.editorActions.chord("markdown.details")).toBe("Mod-Alt-7");
+    expect(ed.editorActions.chord("markdown.codeblock")).toBe("Mod-Alt-8");
+    expect(ed.editorActions.chord("markdown.quote")).toBeNull();
+    ed.setMode("source");
+    expect(ed.editorActions.chord("markdown.list.bullet")).toBe("Mod-Shift-8");
+    expect(ed.editorActions.chord("markdown.heading.2")).toBeNull();
+    ed.destroy();
+  });
 });
 
 describe("le tabelle della superficie Markdown", () => {
