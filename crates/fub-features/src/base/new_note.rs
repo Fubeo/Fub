@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use fub_abi::rules::folders;
 use fub_format_base::model::FilterOp;
 use fub_format_base::FilterDef;
 use serde_json::Value;
@@ -62,22 +63,19 @@ pub(super) fn create_defaults(global: &FilterDef, local: &FilterDef) -> BTreeMap
 /// più interna, se le altre la contengono; in un `or` la stessa in ogni ramo.
 /// Altrimenti nessuna, e la nota nasce nella cartella della Base.
 fn folder_for(filter: &FilterDef) -> Option<String> {
-    let inside = |inner: &str, outer: &str| {
-        outer.is_empty() || inner == outer || inner.starts_with(&format!("{outer}/"))
-    };
     match filter {
         FilterDef::Condition {
             file: Some(field),
             op: FilterOp::InFolder,
             value: Value::String(folder),
             ..
-        } if field == "path" => Some(folder.trim().trim_matches('/').to_string()),
+        } if field == "path" => Some(folders::normalized(folder).to_string()),
         FilterDef::And(parts) => {
             let folders: Vec<String> = parts.iter().filter_map(folder_for).collect();
             let deepest = folders.iter().max_by_key(|folder| folder.len())?;
             folders
                 .iter()
-                .all(|folder| inside(deepest, folder))
+                .all(|folder| folders::within(folder, deepest, true))
                 .then(|| deepest.clone())
         }
         FilterDef::Or(parts) => {
