@@ -1409,6 +1409,10 @@ function showLayer(
       await deliverOutcome(outcome, host, spec.id);
     } catch (e) {
       failed(e, box, host);
+      // Il rifiuto lascia la palette aperta con la frase che dice cosa fare
+      // (il modello che non c'è più, UX-6204): rimesso a posto il vault,
+      // «Applica» si ripreme da qui, senza rifare il modulo.
+      apply.disabled = !planApplies(spec, plan);
     }
   });
   const cancel = document.createElement("button");

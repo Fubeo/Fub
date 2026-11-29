@@ -37,6 +37,9 @@ export const GERGO: readonly Gergo[] = [
   { parola: /\bproiezion[ei]\b/i, invece: "«come Fub legge il documento»" },
   // Una revisione si dice per quello che è, non col suo numero interno.
   { parola: /\br\d+\b/, invece: "«versione», con la data" },
+  // Il menu dice «Nota da un modello…»: il dialogo e i suoi campi non lo
+  // chiamano in un altro modo (UX-6201).
+  { parola: /\btemplates?\b/i, invece: "«modello»" },
   // Un campo vuoto si spiega a parole, non con un'uguaglianza.
   { parola: /\bvuoto\s*=/i, invece: "«Come il sistema», «tutto il vault»: il valore che vale" },
 ];
