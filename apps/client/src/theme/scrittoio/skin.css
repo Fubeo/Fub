@@ -23232,6 +23232,12 @@ h6.ui-heading {
 .ui-empty-state button.primary {
   margin-top: var(--space-4);
 }
+/* Un bottone che segue un vuoto in colonna è la sua azione (la Cronologia
+   spenta, «Apri le Impostazioni»): sta al centro sotto il testo, come quella
+   che il vuoto porta con sé. */
+.ui-stack[data-dir="column"] > .ui-empty-state + .ui-button {
+  align-self: center;
+}
 
 /* I due stati del §2.5: «non ancora» e «non ce l'ho fatta». */
 .ui-pending {
