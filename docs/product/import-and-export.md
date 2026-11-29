@@ -76,18 +76,40 @@ Markdown nativo:
   del CSV come proprietà. Le righe `Chiave: valore` che la pagina ripeteva
   lasciano il corpo; una riga che dice altro resta. Una riga senza pagina
   diventa una nota con le sole proprietà e il titolo nell'H1;
-- una colonna in cui ogni valore è un numero diventa numeri; una in cui ogni
-  valore è una data come la scrive Notion («December 8, 2026», anche con
-  l'ora) diventa date ISO; una di soli `Yes` e `No` diventa vero o falso.
+- una colonna in cui ogni valore è un numero diventa numeri; una di soli
+  `Yes` e `No` diventa vero o falso; una in cui ogni valore è una data come
+  la scrive Notion diventa date ISO, che la Base, il calendario e la linea
+  del tempo leggono:
+
+  | Notion scrive | Diventa |
+  |---|---|
+  | `October 2, 2026` | `2026-10-02` |
+  | `October 2, 2026 3:30 PM` | `2026-10-02T15:30` |
+  | `October 2, 2026 3:30 PM (GMT+2)` | `2026-10-02T15:30+02:00` |
+  | `October 2, 2026 → October 5, 2026` | `2026-10-02` e, nella proprietà `«colonna» fine`, `2026-10-05` |
+  | `October 2, 2026 3:30 PM → 5:00 PM` | `2026-10-02T15:30` e `2026-10-02T17:00` |
+
+  L'ora resta quella scritta e il fuso, se Notion lo scrive come `GMT±ore`,
+  diventa l'offset: nessun fuso si inventa. Un fuso col nome (`CET`) non ha
+  un offset certo, e il valore non si legge. Un intervallo dà due proprietà
+  perché la linea del tempo legge l'inizio e la fine da due proprietà; se il
+  CSV ha già una colonna `«colonna» fine`, la fine prende `«colonna» fine 2`.
+  Si leggono solo le forme della tabella, coi mesi in inglese come li
+  scrive l'export; una data in un'altra lingua o in un formato con le barre
+  (`10/02/2026`, che può voler dire due giorni diversi) resta testo. Il
+  testo di una pagina («14 novembre 2026» scritto a mano) non è una
+  proprietà e resta com'è.
+
   Basta un valore che non si legge e la colonna resta testo, intera: nessun
-  valore cambia di nascosto. La prima colonna è il titolo, che sta nel nome
-  del file e nell'H1;
+  valore cambia di nascosto. Se la colonna aveva date di Notion, il rapporto
+  lo avvisa col conto e col primo valore che non si legge. La prima colonna
+  è il titolo, che sta nel nome del file e nell'H1;
 - un callout (`<aside>`) diventa il richiamo `> [!note]`, con l'icona in
   testa al testo.
 
 Il rapporto dice quanti nomi hanno perso l'id, quante righe di ogni database
 si sono unite a una pagina e quante vengono dal solo CSV, e quali colonne
-sono diventate numeri, date o vero/falso. Un CSV che non si legge resta un
+sono diventate numeri, date o vero/falso, e dove va la fine degli intervalli. Un CSV che non si legge resta un
 file, e il rapporto dice perché le sue righe non sono diventate note. Se un
 database supera il tetto di 10 000 note di un import, il CSV entra lo stesso
 intero e l'avviso dice quante righe restano solo nel CSV.
