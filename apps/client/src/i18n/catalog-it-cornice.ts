@@ -557,6 +557,7 @@ export const IT_CORNICE = {
 "editor.gutter.fold.show": "Mostra le frecce per piegare",
 "editor.gutter.fold.hide": "Nascondi le frecce per piegare",
 "editor.gutter.failed": "Il margine non è cambiato: {reason}",
+"editor.tab_exit": "Premi Tab per uscire dal testo, Maiusc+Tab per tornare indietro.",
 "mode.reading.copy_failed": "Non riesco a copiare il sorgente della nota.",
 "editor.document": "Editor del documento",
 "editor.cm.find": "Trova",

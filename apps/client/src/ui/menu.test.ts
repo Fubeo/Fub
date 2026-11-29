@@ -116,8 +116,8 @@ describe("il menu contestuale", () => {
 
   it("chiudere un menu stacca la trappola del fuoco", () => {
     showContextMenu(clickEvent(), [{ label: "Rinomina", run: () => {} }]);
+    (document.activeElement as HTMLElement | null)?.blur(); // fuori dal menu: il Tab dal menu lo chiude
     expect(tab().defaultPrevented).toBe(true);
-
     closeContextMenu();
     expect(tab().defaultPrevented).toBe(false);
   });

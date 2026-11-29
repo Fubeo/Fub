@@ -40,7 +40,7 @@ import type { Lifetime } from "../ui/lifetime";
 import { setTooltip } from "../ui/tooltip";
 import { exactTime, relativeTime } from "../ui/when";
 import { drawCountButton } from "../ui/icons";
-import { focusableElements } from "../ui/a11y";
+import { focusableElements, focusBeforePress } from "../ui/a11y";
 
 /// Una riga del centro attività. È `JobStatus` senza i campi che una riga non
 /// disegna: chi arriva da un evento non conosce né il plugin né l'istante, e
@@ -360,10 +360,15 @@ export function mountActivity(lifetime: Lifetime): void {
     named.clear();
     open = false;
   });
-  lifetime.listen($("#activity-button"), "click", () => {
+  const activityButton = $("#activity-button");
+  // Aperto col puntatore, il fuoco torna dove si stava lavorando, non sul
+  // pulsante che il clic ha toccato (UX-202).
+  const returnTo = focusBeforePress(activityButton, lifetime);
+  lifetime.listen(activityButton, "click", () => {
+    const from = returnTo();
     if (open) closeActivity();
     else {
-      if (document.activeElement instanceof HTMLElement) opener = document.activeElement;
+      opener = from;
       open = true;
       // Aprire è il secondo momento in cui conviene riconciliare: costa una query
       // e toglie di mezzo ogni deriva accumulata mentre nessuno guardava.
