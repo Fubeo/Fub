@@ -986,6 +986,8 @@ fn from_setting_spec(
         label: tr::from_text(s.label),
         description: tr::from_text(s.description),
         group: tr::from_text(s.group),
+        // Il WIT non porta sottogruppi: un componente dichiara righe sciolte nel gruppo.
+        subgroup: fub_abi::text::Text::default(),
         scope: from_setting_scope(s.scope),
         kind: from_setting_kind(s.kind)?,
         program_writable: s.program_writable,

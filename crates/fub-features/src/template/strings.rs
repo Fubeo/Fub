@@ -248,12 +248,12 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_DAILY_FOLDER, "Cartella delle giornaliere")
         .with(
             S_DAILY_FOLDER_DESC,
-            "Dove `note.daily` crea le note. Viaggia col vault. Vuota: la cartella del diario che il vault ha già (`Daily` o `Giornaliere`), altrimenti il nome nella lingua dell'interfaccia (`Giornaliere` in italiano, `Daily` nelle altre).",
+            "Dove «Nota di oggi» crea le note. Viaggia col vault. Vuota: la cartella del diario che il vault ha già (`Daily` o `Giornaliere`), altrimenti il nome nella lingua dell'interfaccia (`Giornaliere` in italiano, `Daily` nelle altre).",
         )
         .with(S_DAILY_TEMPLATE, "Template della giornaliera")
         .with(
             S_DAILY_TEMPLATE_DESC,
-            "Template usato da `note.daily` quando la nota non esiste.",
+            "Template usato da «Nota di oggi» quando la nota non esiste.",
         )
         .with(S_DAILY_FORMAT, "Nome della giornaliera")
         .with(
@@ -262,12 +262,12 @@ pub(super) fn catalog_it() -> StringCatalog {
         )
         .with(
             E_BAD_DAILY_FORMAT,
-            "Il nome della giornaliera «{value}» non è un percorso valido: controlla daily.format.",
+            "Il nome della giornaliera «{value}» non è un percorso valido: controlla «Nome della giornaliera» nelle impostazioni.",
         )
         .with(S_DATE_FORMAT, "Formato di data/ora")
         .with(
             S_DATE_FORMAT_DESC,
-            "`date`, `time` o `datetime`: cosa inserisce `note.insert_datetime` senza formato.",
+            "`date`, `time` o `datetime`: cosa inserisce «Inserisci data/ora» senza formato.",
         )
         .with(S_TIME_FORMAT, "Orologio a 12 o 24 ore")
         .with(
@@ -277,7 +277,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_UNIQUE_PREFIX, "Prefisso delle note univoche")
         .with(
             S_UNIQUE_PREFIX_DESC,
-            "Formato con `YYYY`, `MM`, `DD`, `HH`, `mm` messo davanti al nome di `note.unique`. Vuoto: nessun prefisso.",
+            "Formato con `YYYY`, `MM`, `DD`, `HH`, `mm` messo davanti al nome di «Nuova nota univoca». Vuoto: nessun prefisso.",
         )
 }
 
@@ -527,12 +527,12 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_DAILY_FOLDER, "Daily notes folder")
         .with(
             S_DAILY_FOLDER_DESC,
-            "Where `note.daily` creates notes. It travels with the vault. Empty: the diary folder the vault already has (`Daily` or `Giornaliere`), otherwise the name in the interface language (`Giornaliere` in Italian, `Daily` in the others).",
+            "Where “Today's note” creates notes. It travels with the vault. Empty: the diary folder the vault already has (`Daily` or `Giornaliere`), otherwise the name in the interface language (`Giornaliere` in Italian, `Daily` in the others).",
         )
         .with(S_DAILY_TEMPLATE, "Daily note template")
         .with(
             S_DAILY_TEMPLATE_DESC,
-            "Template used by `note.daily` when the note does not exist.",
+            "Template used by “Today's note” when the note does not exist.",
         )
         .with(S_DAILY_FORMAT, "Daily note name")
         .with(
@@ -541,12 +541,12 @@ pub(super) fn catalog_en() -> StringCatalog {
         )
         .with(
             E_BAD_DAILY_FORMAT,
-            "The daily note name {value} is not a valid path: check daily.format.",
+            "The daily note name {value} is not a valid path: check “Daily note name” in the settings.",
         )
         .with(S_DATE_FORMAT, "Date/time format")
         .with(
             S_DATE_FORMAT_DESC,
-            "`date`, `time` or `datetime`: what `note.insert_datetime` inserts without a format.",
+            "`date`, `time` or `datetime`: what “Insert date/time” inserts without a format.",
         )
         .with(S_TIME_FORMAT, "12 or 24 hour clock")
         .with(
@@ -556,6 +556,6 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_UNIQUE_PREFIX, "Unique note prefix")
         .with(
             S_UNIQUE_PREFIX_DESC,
-            "Format with `YYYY`, `MM`, `DD`, `HH`, `mm` put before the `note.unique` name. Empty: no prefix.",
+            "Format with `YYYY`, `MM`, `DD`, `HH`, `mm` put before the name of “New unique note”. Empty: no prefix.",
         )
 }

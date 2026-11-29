@@ -741,8 +741,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_CONTENT_LOOK_AUTO, "Automatico")
         .with(C_CONTENT_LOOK_FILE, "Pagina")
         .with(C_CONTENT_LOOK_ADAPTED, "Pagina adattata")
-        .with(C_CSS_SNIPPETS, "Frammenti CSS locali")
-        .with(C_CSS_SNIPPETS_DESC, "Frammenti attivabili, locali e limitati agli hook visivi; nessuna rete o importazione CSS.")
+        .with(C_CSS_SNIPPETS, "Frammenti di stile")
+        .with(C_CSS_SNIPPETS_DESC, "Piccoli fogli CSS scritti da te, da accendere uno per uno. Restano su questo computer, cambiano solo le parti dell'aspetto che il tema lascia aperte e non scaricano niente dalla rete.")
         .with(C_GROUP_SYNC, "Sincronizzazione")
         .with(C_SYNC_SERVER_URL, "Server di sincronizzazione")
         .with(
@@ -767,7 +767,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         )
         .with(
             C_REJECTED_TIMEZONE,
-            "«{name}» non è un fuso orario conosciuto. Scrivi un nome IANA come Europe/Rome, \
+            "«{name}» non è un fuso orario conosciuto. Scrivi il nome di un fuso come Europe/Rome, \
              oppure lascia vuoto per usare quello del sistema.",
         )
         .with(
@@ -840,6 +840,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         );
     it = super::catalog_math::editor_math_it(it);
     it = super::catalog_tree::tree_it(it);
+    it = super::subgroups::subgroups_it(it);
     for level in fub_kernel::log::Level::ALL {
         it = it.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),
@@ -1509,8 +1510,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_CONTENT_LOOK_AUTO, "Automatic")
         .with(C_CONTENT_LOOK_FILE, "Page")
         .with(C_CONTENT_LOOK_ADAPTED, "Adapted page")
-        .with(C_CSS_SNIPPETS, "Local CSS snippets")
-        .with(C_CSS_SNIPPETS_DESC, "Toggleable, local, paint-only snippets scoped to visual hooks; no network or CSS imports.")
+        .with(C_CSS_SNIPPETS, "Style snippets")
+        .with(C_CSS_SNIPPETS_DESC, "Small CSS sheets you write, turned on one by one. They stay on this computer, change only the parts of the look the theme leaves open, and fetch nothing from the network.")
         .with(C_GROUP_SYNC, "Synchronization")
         .with(C_SYNC_SERVER_URL, "Synchronization server")
         .with(
@@ -1535,7 +1536,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         )
         .with(
             C_REJECTED_TIMEZONE,
-            "“{name}” is not a known time zone. Write an IANA name such as Europe/Rome, \
+            "“{name}” is not a known time zone. Write a time zone name such as Europe/Rome, \
              or leave it empty to use the system one.",
         )
         .with(
@@ -1608,6 +1609,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         );
     en = super::catalog_math::editor_math_en(en);
     en = super::catalog_tree::tree_en(en);
+    en = super::subgroups::subgroups_en(en);
     for level in fub_kernel::log::Level::ALL {
         en = en.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),
