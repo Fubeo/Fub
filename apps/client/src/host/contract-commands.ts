@@ -40,12 +40,24 @@ export type ParamKind =
   // discriminante dell'ABI.
   | { kind: "numbers" };
 
+// Cosa c'è dentro un parametro di testo (rispecchia fub_abi::ParamShape):
+// un'aggiunta per chi compila, che non cambia ciò che il comando accetta.
+// Una forma che questa shell non conosce si disegna come il testo di sempre.
+export type ParamShape =
+  // Il nome di una nota, di regola della cartella che l'impostazione
+  // `setting` del componente `component` nomina (sottocartelle comprese).
+  | { kind: "note_in_folder"; component: string; setting: string }
+  // Un oggetto JSON di proprietà, nome → valore, scritto come testo.
+  | { kind: "properties" };
+
 export interface ParamSpec {
   name: string;
   title: string;
   description: string;
   kind: ParamKind;
   required: boolean;
+  // Assente quando il parametro non ne ha una (il JSON non porta il campo).
+  shape?: ParamShape;
 }
 
 // Fin dove arriva un comando, in ordine di raggio crescente.

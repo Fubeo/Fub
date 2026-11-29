@@ -116,6 +116,9 @@ const EMPTY_LABEL: &str = "empty";
 const CANCEL_LABEL: &str = "cancel";
 const DELETED_AT: &str = "deleted_at";
 const CONFIRM_EMPTY: &str = "confirm_empty";
+/// La stessa domanda con una voce sola: il plurale si sceglie con una chiave
+/// per forma, come nel resto dei cataloghi del kernel (UX-031).
+const CONFIRM_EMPTY_ONE: &str = "confirm_empty.one";
 const EXISTS_AGAIN: &str = "exists_again";
 const RESTORE_FAILED: &str = "restore_failed";
 const EMPTY_FAILED: &str = "empty_failed";
@@ -136,6 +139,10 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Distruggo definitivamente {count} voci del cestino? Non si torna indietro.",
             )
             .with(
+                CONFIRM_EMPTY_ONE,
+                "Distruggo definitivamente l'unica voce del cestino? Non si torna indietro.",
+            )
+            .with(
                 EXISTS_AGAIN,
                 "«{doc}» esiste di nuovo. Con che nome la ripristino?",
             )
@@ -151,6 +158,10 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(
                 CONFIRM_EMPTY,
                 "Permanently destroy {count} trash entries? There is no way back.",
+            )
+            .with(
+                CONFIRM_EMPTY_ONE,
+                "Permanently destroy the only trash entry? There is no way back.",
             )
             .with(
                 EXISTS_AGAIN,
@@ -419,7 +430,11 @@ fn tree(
             ActionRef::new(CANCEL),
             vec![
                 UiNode::text(Text::message(
-                    CONFIRM_EMPTY,
+                    if entries.len() == 1 {
+                        CONFIRM_EMPTY_ONE
+                    } else {
+                        CONFIRM_EMPTY
+                    },
                     vec![Arg::int("count", entries.len() as i64)],
                 )),
                 UiNode::button(

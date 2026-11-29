@@ -84,6 +84,9 @@ if (TREE_SCENE !== null && (PHOTO !== null || CRAFT_SCENE !== null || RAW_SCENE 
 /// Il cestino con tre file (`?cestino=3`): la scena del telefono che guarda
 /// i bottoni «Ripristina» di righe vicine. Le altre scene lo hanno vuoto.
 export const TRASH_FULL = params.get("cestino") === "3";
+/// La Cronologia senza versioni (`?cronologia=vuota`) o col versioning spento
+/// (`?cronologia=spenta`), con i testi del provider `history` (UX-033).
+export const HISTORY_EMPTY = params.get("cronologia");
 /// La pagina del giorno (T39): `?giorno=1` dichiara la view `day_page` e la
 /// cartella delle giornaliere del componente dei template (`daily.folder`).
 export const DAY_PAGE = params.get("giorno") === "1";
@@ -114,6 +117,24 @@ export function trashEmptyNode(count: number, asking: boolean): UiNode {
   };
 }
 
+/// Una riga della Cronologia come la disegna il provider `history`: la voce
+/// dentro un nodo `fub.disclosure`, che chiude l'anteprima quando è aperta.
+export function historyRow(key: string, title: string, subtitle: string, open: boolean): UiNode {
+  return {
+    node: "custom",
+    key,
+    ns: "fub.disclosure",
+    payload: { expanded: open },
+    fallback: [{
+      node: "list_item",
+      title,
+      subtitle,
+      action: open ? { action: "close_preview", payload: null } : { action: "preview", payload: Number(key) },
+      selected: open,
+    }],
+  };
+}
+
 /// Il cestino pieno nella forma del provider `trash` (fub-features,
 /// `trash.rs`): una colonna con l'elenco, ogni voce una riga col nome, quando
 /// è stata cestinata e «Ripristina», e sotto «Svuota il cestino» o, con
@@ -137,9 +158,9 @@ export function trashWithThree(asking = false): UiNode {
       {
         node: "list",
         items: [
-          row("1-Bozza.md", "Bozza", "19 agosto 2026, 09:02"),
-          row("2-Lista della spesa.md", "Lista della spesa", "18 agosto 2026, 17:40"),
-          row("3-Prima idea.md", "Prima idea", "12 agosto 2026, 11:05"),
+          row("1-Bozza.md", "Bozza", "19/08/2026 09:02"),
+          row("2-Lista della spesa.md", "Lista della spesa", "18/08/2026 17:40"),
+          row("3-Prima idea.md", "Prima idea", "12/08/2026 11:05"),
         ],
       },
       trashEmptyNode(3, asking),

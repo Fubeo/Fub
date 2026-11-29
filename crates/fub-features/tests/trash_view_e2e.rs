@@ -337,6 +337,28 @@ fn empty_asks_first_and_the_question_is_can_withdraw() {
     assert!(ws.list_trash().unwrap().is_empty());
 }
 
+/// UX-031: con una voce sola la domanda non dice «1 voci».
+#[test]
+fn emptying_a_single_entry_asks_in_the_singular() {
+    let vault = Vault::new();
+    vault.put("Uno.md", "primo\n");
+    let mut ws = vault.open();
+    ws.delete_document(&fub_abi::model::DocId::new("Uno.md"))
+        .expect("cestinata");
+
+    let tree = ws.render_view(&instance()).unwrap();
+    let empties = button(&tree, "Svuota il cestino").expect("il bottone c'è");
+    let ViewUpdate::Replace { root } = ws
+        .view_action(&instance(), UiAction::new(empties.action.0))
+        .expect("la domanda")
+    else {
+        panic!("svuotare chiede")
+    };
+    let text = said(&root);
+    assert!(text.contains("l'unica voce del cestino"), "{text}");
+    assert!(!text.contains("1 voci"), "{text}");
+}
+
 /// Il nodo [`CONFIRM_NS`] della domanda, se l'albero ne ha uno.
 fn confirmation(tree: &UiNode) -> Option<&UiNode> {
     if matches!(&tree.kind, UiKind::Custom { ns, .. } if ns == CONFIRM_NS) {

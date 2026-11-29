@@ -49,6 +49,7 @@ impl Host {
     pub fn commands(&self, vault: Option<&str>) -> Result<Vec<CommandSpec>, PluginError> {
         self.read_workspace(vault, |workspace| {
             let mut specs = workspace.commands();
+            offer_import_jobs(workspace, &mut specs);
             let mounts = mount_specs();
             specs.retain(|spec| {
                 spec.id != OS_TRASH_COMMAND
@@ -395,5 +396,31 @@ impl Host {
                 error
             })?;
         Ok(os_trash_outcome(receipt))
+    }
+}
+
+/// I comandi `import.*` che lavorano su un'importazione già preparata la
+/// chiedono con una scelta da elenco, non con l'id: il plugin dichiara il
+/// campo come testo perché non sa quali importazioni ci sono, e l'elenco lo
+/// legge qui, dallo spazio dati di `fub.importers`, ogni volta che la shell
+/// chiede i comandi. La regola (quali importazioni prende ogni comando, e
+/// come si chiamano) resta del plugin: [`fub_importers::transfer_commands::job_choices`].
+///
+/// Una shell vecchia che non conosce la scelta mostra un campo di testo, e il
+/// valore resta l'id: l'invocazione lo valida come prima. Se lo spazio dati
+/// non si legge il campo resta testo.
+fn offer_import_jobs(workspace: &Workspace, specs: &mut [CommandSpec]) {
+    for spec in specs.iter_mut() {
+        let Some(param) = spec.params.iter_mut().find(|param| param.name == "job") else {
+            continue;
+        };
+        let choices = workspace.with_read_host(fub_importers::PLUGIN_ID, |host| {
+            fub_importers::transfer_commands::job_choices(&spec.id, host)
+        });
+        let Ok(Some(choices)) = choices else {
+            continue;
+        };
+        param.kind = ParamKind::Choice(choices);
+        workspace.localize_as(fub_importers::PLUGIN_ID, &mut param.kind);
     }
 }

@@ -14,8 +14,8 @@ flowchart LR
 ```
 
 Le proprietà delle note restano nelle note. Il file `.base` dice soltanto quali
-note vedere e come mostrarle. Una Base non elenca mai i file `.base`, il suo
-compreso, qualunque sia il filtro (`derive`, in `crates/fub-features/src/base.rs`).
+note vedere e come mostrarle. Una Base non elenca mai i file `.base`, né la nota che la
+incorpora (a tutta pagina è una riga), qualunque sia il filtro (`derive`, `fub-features`).
 
 ## Che cosa contiene un file
 

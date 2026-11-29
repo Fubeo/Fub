@@ -753,7 +753,7 @@ mod tests {
         };
         assert_eq!(
             Strings::new(&catalogs, "it", &utc).render(&t),
-            "visto il 2026-07-28 12:30"
+            "visto il 28/07/2026 12:30"
         );
         let roma = Locale {
             utc_offset_minutes: 120,
@@ -761,7 +761,7 @@ mod tests {
         };
         assert_eq!(
             Strings::new(&catalogs, "it", &roma).render(&t),
-            "visto il 2026-07-28 14:30"
+            "visto il 28/07/2026 14:30"
         );
     }
 

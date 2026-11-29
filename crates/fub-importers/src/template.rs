@@ -16,7 +16,7 @@
 //! Re-imports are repeatable: the manifest carries `source_sha`, and commit
 //! refuses a changed staging blob (`Conflict`).
 
-use fub_abi::traits::HostApi;
+use fub_abi::traits::{DataRead, HostApi};
 use fub_abi::transfer::{
     ImportMode, ImportProvider, ImportReport, ImportRequest, ImportSource, SourceContent,
 };
@@ -170,7 +170,7 @@ impl StagingManifest {
     }
 
     /// Load a staged manifest (commit/cancel decision point).
-    pub fn load(job: &str, host: &dyn HostApi) -> Result<StagingManifest, PluginError> {
+    pub fn load(job: &str, host: &dyn DataRead) -> Result<StagingManifest, PluginError> {
         Self::validate_job(job)?;
         let raw = host
             .data_read(&Self::manifest_path(job))?

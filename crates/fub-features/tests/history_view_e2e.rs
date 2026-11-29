@@ -271,7 +271,10 @@ fn said(tree: &UiNode) -> String {
     fn walk(node: &UiNode, out: &mut Vec<String>) {
         match &node.kind {
             UiKind::Text { content } => out.push(content.to_string()),
-            UiKind::EmptyState { title, .. } => out.push(title.to_string()),
+            UiKind::EmptyState { title, detail, .. } => {
+                out.push(title.to_string());
+                out.extend(detail.iter().map(|d| d.to_string()));
+            }
             UiKind::Section { title, .. } => out.push(title.to_string()),
             _ => {}
         }
@@ -1000,7 +1003,7 @@ fn the_comparison_shows_what_changed_since_that_version_and_survives_a_redraw() 
     };
     // Di una versione passata il confronto è la vista di partenza.
     let text = said(&root);
-    assert!(text.contains("1 righe in più e 1 in meno"), "{text}");
+    assert!(text.contains("1 riga in più e 1 in meno"), "{text}");
     assert!(text.contains("com'era") && text.contains("com'è"), "{text}");
     let show = button(&root, "Mostra il testo").expect("il testo intero è a un clic");
     let ViewUpdate::Replace { root: shown } = ws
@@ -1321,5 +1324,10 @@ fn clearing_the_history_invites_the_redraw() {
     .expect("svuotata");
 
     assert_eq!(history_notices(&events), vec![true]);
-    assert!(said(&ws.render_view(&instance()).unwrap()).contains("Nessuna versione"));
+    let said = said(&ws.render_view(&instance()).unwrap());
+    assert!(said.contains("Nessuna versione"), "{said}");
+    assert!(
+        said.contains("La prima nasce quando salvi una modifica a questa nota"),
+        "una Cronologia vuota dice quando arriva la prima versione: {said}"
+    );
 }

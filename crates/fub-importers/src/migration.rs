@@ -41,7 +41,7 @@ use std::collections::HashSet;
 
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
-use fub_abi::traits::HostApi;
+use fub_abi::traits::{DataRead, HostApi};
 use fub_abi::transfer::{
     ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportSource, SourceContent,
 };
@@ -77,8 +77,11 @@ struct Journal {
     committed: Option<ImportReport>,
 }
 
+/// Dove stanno i registri dei commit, uno per importazione.
+pub(crate) const JOURNAL_PREFIX: &str = "imports/commit/";
+
 pub(crate) fn journal_path(job: &str) -> String {
-    format!("imports/commit/{job}.json")
+    format!("{JOURNAL_PREFIX}{job}.json")
 }
 fn receipt_path(job: &str) -> String {
     format!("imports/commit-receipts/{job}.json")
@@ -97,7 +100,7 @@ fn save(job: &str, journal: &Journal, host: &mut dyn HostApi) -> Result<(), Plug
     host.data_write(&journal_path(job), &raw)
 }
 
-fn load(job: &str, host: &dyn HostApi) -> Result<Option<Journal>, PluginError> {
+fn load(job: &str, host: &dyn DataRead) -> Result<Option<Journal>, PluginError> {
     let Some(raw) = host.data_read(&journal_path(job))? else {
         if host.data_read(&receipt_path(job))?.is_some() {
             return Err(PluginError::Conflict(
@@ -176,7 +179,7 @@ fn stable_read(
     ))
 }
 
-pub fn status(job: &str, host: &dyn HostApi) -> Result<&'static str, PluginError> {
+pub fn status(job: &str, host: &dyn DataRead) -> Result<&'static str, PluginError> {
     Ok(match load(job, host)? {
         Some(Journal {
             committed: Some(_), ..

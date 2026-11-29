@@ -119,6 +119,13 @@ breve) e ne propone al più 50, col testo e la nota. La scelta scrive `[[Nota#^i
 blocco che non l'ha (`note.block.sync`); se l'id non entra il link nemmeno, e lo si dice; da una
 nota in sola lettura si offre il link alla sezione. Nella nota stessa id e `[[#^id]]` sono un passo.
 
+Una Base incorporata, `![[Clienti.base#Tabella]]` da sola in un paragrafo, si vede viva
+([Basi](bases.md)). Un clic dentro la Base è della Base; un clic sulla cornice (la testata
+«Clienti.base › Tabella», il bordo) coi Blocchi sceglie il blocco, e scelta la Base resta Base;
+senza Blocchi non fa niente. Il riferimento si scrive con un gesto esplicito: il doppio clic sulla
+cornice, Invio sul blocco scelto, o il cursore che entra nella riga da tastiera
+(`base-embed-live.ts`).
+
 ## Incollare un indirizzo
 
 Un indirizzo `http`, `https` o `mailto:` incollato da solo, senza spazi e su

@@ -344,7 +344,46 @@ fn prepare_and_commit_name_their_jobs_and_import_for_real() {
         "{manifest}"
     );
     assert!(!root.join("Hegel.md").exists(), "l'anteprima non scrive");
+    // Nella palette l'importazione si sceglie per nome, nella lingua di Fub:
+    // il valore resta l'id, che l'invocazione valida come prima (UX-510).
+    let offered = |command: &str| -> (String, Vec<(String, String)>) {
+        let specs = host.commands(None).unwrap();
+        let spec = specs.iter().find(|spec| spec.id == command).unwrap();
+        let job = spec
+            .params
+            .iter()
+            .find(|param| param.name == "job")
+            .unwrap();
+        let fub_abi::command::ParamKind::Choice(choices) = &job.kind else {
+            panic!("{command}: l'importazione non si sceglie da un elenco");
+        };
+        let title = spec.title.as_literal().unwrap().to_owned();
+        let choices = choices
+            .iter()
+            .map(|choice| {
+                let title = choice.title.as_literal().expect("già tradotto");
+                (choice.value.clone(), title.to_owned())
+            })
+            .collect();
+        (title, choices)
+    };
+    let (title, choices) = offered("import.commit");
+    assert_eq!(title, "Completa un'importazione in anteprima");
+    assert_eq!(choices.len(), 1, "{choices:?}");
+    assert_eq!(choices[0].0, "shell-1");
+    assert!(
+        choices[0].1.starts_with("Hegel.zz — in anteprima, "),
+        "{choices:?}"
+    );
+    assert!(offered("import.rollback").1.is_empty());
     run("import.commit", serde_json::json!({ "job": "shell-1" }));
+    let (_, choices) = offered("import.rollback");
+    assert_eq!(choices.len(), 1, "{choices:?}");
+    assert!(
+        choices[0].1.starts_with("Hegel.zz — importata, "),
+        "{choices:?}"
+    );
+    assert!(offered("import.commit").1.is_empty());
     assert_eq!(
         std::fs::read_to_string(root.join("Hegel.md")).unwrap(),
         "zz: fenomenologia"

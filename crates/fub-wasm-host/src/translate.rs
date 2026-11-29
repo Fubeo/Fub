@@ -682,6 +682,7 @@ fn from_param_spec(p: w_command::ParamSpec) -> fub_abi::command::ParamSpec {
         description: from_text(p.description),
         kind: from_param_kind(p.kind),
         required: p.required,
+        shape: None, // la WIT non porta la forma: un componente dichiara testo
     }
 }
 

@@ -799,10 +799,56 @@ describe("«Esporta…» su un disegno", () => {
     const pdf = [...document.querySelectorAll("#context-menu .menu-label")].filter((label) => /PDF/.test(label.textContent ?? ""));
     expect(pdf.map((label) => label.textContent)).toEqual([t("pane.export_pdf")]);
     other.click();
+    // I puntini promettono una domanda: anche con un formato solo si sceglie,
+    // e il PDF, che nel menu ha la sua voce, qui non si ripete (UX-617).
+    await waitFor("la scelta del formato si apre", () => choices().length > 0);
+    expect(requests(host)).toEqual([]);
+    expect(choices().map((li) => li.querySelector(".palette-title")?.textContent)).toEqual([t("markdown.export.html")]);
+    choices()[0]!.click();
     await waitFor("l'export è chiesto", () => requests(host).length === 1);
     expect(requests(host)).toEqual([
       { target: "importers.html", selection: { kind: "documents", value: ["Benvenuto.md"] }, options: {} },
     ]);
+  });
+
+  it("«Esporta…» dalla palette chiede il formato fra PDF e HTML, e la volta dopo parte dall'ultimo scelto (UX-617)", async () => {
+    const host = await start(withExport());
+    const { t } = await import("./i18n/strings");
+    await open("Benvenuto.md");
+    await run("shell.doc.export");
+    await waitFor("la scelta del formato si apre", () => choices().length > 0);
+    expect(requests(host), "niente export prima della scelta").toEqual([]);
+    expect(document.querySelector(".shell-dialog")?.textContent).toContain(t("document.export.title", { doc: "Benvenuto" }));
+    const titles = () => choices().map((li) => li.querySelector(".palette-title")?.textContent);
+    const selected = () => choices().find((li) => li.getAttribute("aria-selected") === "true")?.querySelector(".palette-title")?.textContent;
+    expect(titles()).toEqual([t("document.export.pdf"), t("markdown.export.html")]);
+    expect(selected(), "la prima volta il PDF, come nel menu").toBe(t("document.export.pdf"));
+    choices()[1]!.click();
+    await waitFor("l'export è chiesto", () => requests(host).length === 1);
+    expect(requests(host)).toEqual([
+      { target: "importers.html", selection: { kind: "documents", value: ["Benvenuto.md"] }, options: {} },
+    ]);
+    await run("shell.doc.export");
+    await waitFor("la scelta si riapre", () => choices().length > 0);
+    expect(selected(), "l'ultimo formato usato").toBe(t("markdown.export.html"));
+    // Esc: nessun export in più.
+    document.querySelector<HTMLElement>(".shell-dialog .palette-input")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    expect(choices()).toEqual([]);
+    expect(requests(host)).toHaveLength(1);
+  });
+
+  it("«Esporta…» dalla palette, scelto il PDF, apre lo spazio «Esporta in PDF» senza un secondo dialogo (UX-617)", async () => {
+    const host = await start(withExport());
+    await open("Benvenuto.md");
+    await run("shell.doc.export");
+    await waitFor("la scelta del formato si apre", () => choices().length > 0);
+    choices()[0]!.click();
+    await waitFor("lo spazio si apre", () => document.querySelector(".export-space") !== null);
+    expect(document.querySelector(".shell-dialog")).toBeNull();
+    expect(requests(host)).toEqual([]);
+    document.querySelector<HTMLButtonElement>(".export-back")!.click();
   });
 
   it("«Esporta in PDF…» di una nota apre lo spazio «Esporta in PDF», non il vecchio PDF di solo testo", async () => {

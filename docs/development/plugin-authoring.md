@@ -185,6 +185,19 @@ Un componente WASM non fidato (`Trust::Community`) non può inviare:
 
 Un componente `Trust::Core` può produrre `Html` e `WebView` secondo la policy.
 
+### Voci che si aprono
+
+Una voce che si apre e si chiude (le righe della Cronologia) è un nodo
+`UiKind::Custom` di `ns` `fub.disclosure` (`fub_abi::ui::DISCLOSURE_NS`),
+costruito da `UiNode::disclosure(aperta, voce)`. Il `fallback` è la voce, di
+solito un `list_item` con l'azione che apre o, se è aperta, chiude; il payload
+è `{ "expanded": bool }`. La shell (`ui/disclosure.ts`) disegna il `fallback`,
+gli dà il triangolo delle sezioni, girato quando è aperta, mette
+`aria-expanded` sulla voce che riceve il fuoco e, a un ridisegno, le rende il
+fuoco se l'aveva. Aprire e chiudere restano l'azione della voce: la shell non
+ne aggiunge. Una shell che non conosce il `ns` disegna il solo `fallback`. Non
+è privilegiato.
+
 ### ViewProvider WASM
 
 Scegli il `ViewProvider` WASM quando la view è un'estensione di terzi isolata

@@ -212,7 +212,8 @@ impl Locale {
 
     /// L'istante come lo legge un orologio da parete dell'utente:
     /// `2026-07-28 14:30`, o `2026-07-28 2:30 PM` con
-    /// [`HourCycle::H12`](crate::locale::HourCycle::H12).
+    /// [`HourCycle::H12`](crate::locale::HourCycle::H12); `28/07/2026 14:30`
+    /// per chi legge in italiano.
     ///
     /// È la sola formattazione **davvero dipendente dal locale** che il
     /// contratto sa fare a M2, ed esiste per rendere concreto l'argomento con
@@ -221,10 +222,14 @@ impl Locale {
     /// scritto UTC a un utente che vive altrove, e nessuno a valle avrebbe più
     /// potuto correggerlo. Qui l'offset e l'orologio arrivano da chi li conosce.
     ///
-    /// **Cosa non promette:** l'ordine dei campi è ISO 8601 per tutti, e `AM`/`PM`
-    /// non sono tradotti. Sono i due pezzi che vogliono una tabella CLDR, e la
-    /// tabella non c'è; quando arriverà, arriverà *qui* — che è il punto: la
-    /// forma del tipo è congelata, il formattatore no.
+    /// **Cosa non promette:** `AM`/`PM` non sono tradotti, e l'ordine dei campi
+    /// è ISO 8601 per ogni lingua che `day_first` non nomina. Sono i due
+    /// pezzi che vogliono una tabella CLDR, e la tabella intera non c'è: c'è
+    /// la sua prima riga, l'italiano (UX-030: «Cestinata il 2026-11-18» in
+    /// un'interfaccia italiana), che scrive il giorno prima in ogni regione.
+    /// Una lingua il cui ordine cambia con la regione (l'inglese: `11/18` negli
+    /// Stati Uniti, `18/11` nel Regno Unito) resta ISO, che è sbagliato al più
+    /// in modo dichiarato. La forma del tipo è congelata, il formattatore no.
     pub fn format_timestamp(&self, utc_millis: u64) -> String {
         let civil = self.to_civil_millis(utc_millis);
         // Divisione euclidea: un istante prima del 1970 (o un offset negativo
@@ -234,18 +239,36 @@ impl Locale {
         let in_day = civil.rem_euclid(86_400_000);
         let (y, m, d) = civil_from_days(days);
         let (hh, mm) = ((in_day / 3_600_000) as u64, (in_day % 3_600_000) / 60_000);
+        let date = if day_first(self.language_base()) {
+            format!("{d:02}/{m:02}/{y:04}")
+        } else {
+            format!("{y:04}-{m:02}-{d:02}")
+        };
         match self.hour_cycle {
-            HourCycle::H23 => format!("{y:04}-{m:02}-{d:02} {hh:02}:{mm:02}"),
+            HourCycle::H23 => format!("{date} {hh:02}:{mm:02}"),
             HourCycle::H12 => {
                 let suffix = if hh < 12 { "AM" } else { "PM" };
                 let h12 = match hh % 12 {
                     0 => 12,
                     h => h,
                 };
-                format!("{y:04}-{m:02}-{d:02} {h12}:{mm:02} {suffix}")
+                format!("{date} {h12}:{mm:02} {suffix}")
             }
         }
     }
+}
+
+/// Le lingue che scrivono la data `giorno/mese/anno` **in ogni regione**: la
+/// riga della tabella CLDR che [`Locale::format_timestamp`] conosce. Prende la
+/// lingua senza regione, in minuscolo come la scrive la forma canonica di BCP 47
+/// (RFC 5646 §2.1.1), che è quella che la shell e il kernel passano: un `IT`
+/// maiuscolo resta su ISO 8601, che non si legge mai al contrario.
+///
+/// Ci sta solo una lingua il cui ordine non dipende dal paese: è ciò che
+/// tiene vera la promessa «sbagliato al più in modo dichiarato» del
+/// formattatore. Una riga nuova si aggiunge qui, col suo test.
+fn day_first(language_base: &str) -> bool {
+    language_base == "it"
 }
 
 /// Data civile (anno, mese, giorno) dai giorni trascorsi dall'epoca UNIX.
@@ -379,6 +402,39 @@ mod tests {
             ..Locale::default()
         };
         assert_eq!(new_york.format_timestamp(instant), "2026-07-28 8:30 AM");
+    }
+
+    /// UX-030: chi legge in italiano legge il giorno prima del mese, in ogni
+    /// regione e con tutti e due gli orologi; chi legge in una lingua che la
+    /// tabella non nomina resta su ISO 8601.
+    #[test]
+    fn italian_reads_the_day_first() {
+        // 2026-11-18T13:27:00Z, a Roma 14:27.
+        let instant = 1_795_008_420_000;
+        let roma = Locale {
+            language: "it".into(),
+            utc_offset_minutes: 60,
+            ..Locale::default()
+        };
+        assert_eq!(roma.format_timestamp(instant), "18/11/2026 14:27");
+        let lugano = Locale {
+            language: "it-CH".into(),
+            ..roma.clone()
+        };
+        assert_eq!(lugano.format_timestamp(instant), "18/11/2026 14:27");
+        let twelve = Locale {
+            hour_cycle: HourCycle::H12,
+            ..roma.clone()
+        };
+        assert_eq!(twelve.format_timestamp(instant), "18/11/2026 2:27 PM");
+        let english = Locale {
+            language: "en-US".into(),
+            ..roma
+        };
+        assert_eq!(english.format_timestamp(instant), "2026-11-18 14:27");
+        assert!(day_first("it"));
+        assert!(!day_first("en"));
+        assert!(!day_first("und"));
     }
 
     /// Mezzogiorno e mezzanotte sono i due casi in cui un orologio a 12 ore

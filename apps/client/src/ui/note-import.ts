@@ -48,6 +48,8 @@ import { transferNoteLine } from "./transfer-notes";
 import { actions, openFrame } from "./dialogs";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { buildPart, partName, planParts, readDirectory, type ZipEntry } from "./zip-parts";
+import { FolderLimitError, zipFolder } from "./folder-zip";
+import { carriesFiles, readDropped, type Dropped } from "./vault-transfer";
 import type { PaletteHost } from "./palette";
 import { composingKey } from "../kit/ime";
 
@@ -276,6 +278,33 @@ function browserPick(life: Lifetime): Promise<File | null> {
 }
 
 /// Apre la finestra. `prefill.folder` è la cartella da cui la si è chiesta.
+/// Un rilascio che non dà una sorgente, con la frase già pronta per chi guarda.
+class DropError extends Error {}
+
+/// Un pezzo di path che non entra in un import trascinato: i file nascosti e
+/// le copie delle risorse che macOS mette negli archivi.
+const hiddenPart = (part: string): boolean => part.startsWith(".") || part === "__MACOSX";
+
+/// Ciò che è caduto sulla finestra, come sorgente da importare. Un file solo
+/// resta com'è; una cartella, o più cose insieme, diventano un archivio ZIP
+/// senza compressione, che poi prende la strada degli archivi (in parti, se
+/// serve): un export di Notion scompattato entra come lo ZIP da cui viene.
+export async function droppedSource(dropped: Dropped): Promise<File> {
+  if (dropped.folders.length === 0 && dropped.files.length === 1) return dropped.files[0]!.file;
+  // In ordine di path: la stessa cartella dà sempre lo stesso archivio.
+  const files = dropped.files.filter(({ path }) => !path.split("/").some(hiddenPart)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  if (files.length === 0) throw new DropError(t("import.error.drop_empty"));
+  const tops = new Set([...dropped.files.map(({ path }) => path), ...dropped.folders].map((path) => path.split("/")[0]!));
+  const name = tops.size === 1 ? [...tops][0]! : t("import.drop.many", { count: tops.size });
+  try {
+    const archive = await zipFolder(files.map(({ path, file }) => ({ path, file, lastModified: file.lastModified })));
+    return new File([archive], `${name}.zip`, { type: "application/zip" });
+  } catch (error) {
+    if (error instanceof FolderLimitError) throw new DropError(t("import.error.drop_limit"));
+    throw error;
+  }
+}
+
 export function openNoteImport(prefill: Readonly<Record<string, string>>, host: PaletteHost, options: NoteImportOptions = {}): void {
   current?.();
   const life = openLifetime();
@@ -696,6 +725,49 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       alert.replaceChildren();
       showFile();
     });
+  });
+  // --- Il trascinamento: un file o una cartella lasciati sulla finestra ----
+  // Come sugli altri punti di rilascio di Fub, la finestra accesa dice dove
+  // cadrà (`data-drop-hot`). Si prende finché si sceglie la sorgente: dopo
+  // l'anteprima c'è un piano da importare, e una sorgente nuova lo
+  // smentirebbe.
+  const accepts = (event: DragEvent): boolean => !closed && !busy && !fields.hidden && carriesFiles(event.dataTransfer);
+  const hot = (on: boolean): void => {
+    if (on) frame.box.dataset.dropHot = "true";
+    else delete frame.box.dataset.dropHot;
+  };
+  const takeDropped = async (data: DataTransfer): Promise<void> => {
+    alert.replaceChildren();
+    let source: File;
+    try {
+      source = await droppedSource(await readDropped(data));
+    } catch (error) {
+      if (!closed) showError(error instanceof DropError ? error.message : t("import.error.drop", { reason: errorText(error) }));
+      return;
+    }
+    if (closed) return;
+    file = source;
+    kind.value = "file";
+    showSource();
+    showFile();
+    submit.focus();
+  };
+  life.listen(frame.box, "dragover", (event) => {
+    if (!accepts(event)) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = "copy";
+    hot(true);
+  });
+  life.listen(frame.box, "dragleave", (event) => {
+    const into = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (into && frame.box.contains(into)) return;
+    hot(false);
+  });
+  life.listen(frame.box, "drop", (event) => {
+    hot(false);
+    if (!accepts(event)) return;
+    event.preventDefault();
+    void takeDropped(event.dataTransfer!);
   });
   life.listen(undo, "click", () => void rollback());
   life.listen(kind, "change", () => {

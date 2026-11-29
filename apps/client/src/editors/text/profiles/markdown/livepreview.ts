@@ -128,6 +128,7 @@ import {
   NoteCardWidget,
 } from "./link-card";
 import { holdsLiveCard, liveCardEmbed, LiveCardWidget, type LiveCardEmbed } from "./live-cards";
+import { baseEmbedPointer, isBaseEmbedSource } from "./base-embed-live";
 import { cellShownAsValue, cellValueRef, onlyCellValues } from "./cell-value";
 import {
   ATTR_FOOTNOTE,
@@ -1399,7 +1400,7 @@ export function livePreview(
     // Così le colonne (o una citazione) con dentro una scheda viva (T41): il
     // testo si guarda solo se il blocco è toccato da una scelta di blocchi.
     const chosenObject = (): boolean => choosingBlocks(state)
-      && (mermaid || (callbacks.liveCards !== undefined && holdsLiveCard(block.source)));
+      && (mermaid || isBaseEmbedSource(block.source) || (callbacks.liveCards !== undefined && holdsLiveCard(block.source)));
     if (!grid && touched(state, from, to) && !chosenObject()) {
       // Un diagramma toccato si scrive come codice, e il disegno gli sta
       // accanto (C5, E26).
@@ -1909,6 +1910,7 @@ export function livePreview(
     callbacks.liveCards ? callbacks.liveCards.extension() : [],
     noteHolds,
     diagramBlockKeys,
+    baseEmbedPointer,
     callbacks.dayPage ? dayPage(callbacks.dayPage) : [],
     callbacks.typePage ? typePage(callbacks.typePage) : [],
   ];

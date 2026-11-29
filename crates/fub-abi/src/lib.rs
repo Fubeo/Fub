@@ -84,8 +84,8 @@ pub mod ui;
 pub use command::{
     document_named, resolve_document_name, AppliedPlan, AppliedStep, Args, Choice, CommandEffect,
     CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec, CommandSurface,
-    DocumentNameKeys, DocumentNamed, Failure, InvokeMode, ParamKind, ParamSpec, Partial,
-    PlannedEdit, Reversal, Undo, UndoStep, Undone, WritePlan, WriteStep,
+    DocumentNameKeys, DocumentNamed, Failure, InvokeMode, ParamKind, ParamShape, ParamSpec,
+    Partial, PlannedEdit, Reversal, Undo, UndoStep, Undone, WritePlan, WriteStep,
 };
 pub use custom::{
     CustomBlock, CustomRenderer, CustomRendererSpec, CustomRendering, SyntaxForm, SyntaxMatch,

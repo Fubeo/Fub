@@ -79,6 +79,7 @@ export type {
   Locale,
   PaneMode,
   ParamKind,
+  ParamShape,
   ParamSpec,
   Partial,
   PlannedEdit,

@@ -1,0 +1,238 @@
+//! Ciò che il pannello dice a chi lo guarda: il plurale dei conti di righe
+//! (UX-031), la riga che si apre (UX-032) e il perché di una Cronologia vuota
+//! (UX-033).
+
+use super::*;
+use fub_abi::settings::SettingValue;
+use fub_abi::text::{Localize, Message};
+use fub_abi::traits::ViewStateWrite;
+use fub_abi::ui::DISCLOSURE_NS;
+
+/// Ogni messaggio dell'albero: chiave e argomenti, nell'ordine.
+fn messages(mut node: UiNode) -> Vec<Message> {
+    let mut out = Vec::new();
+    node.visit_texts(&mut |t| {
+        if let Text::Message(m) = t {
+            out.push(m.clone());
+        }
+    });
+    out
+}
+
+fn keys(node: UiNode) -> Vec<String> {
+    messages(node).into_iter().map(|m| m.key).collect()
+}
+
+/// Ogni chiave scritta c'è in tutte e due le lingue: una forma nuova senza
+/// la sua traduzione sarebbe la chiave nuda a schermo.
+fn translated(keys: &[String]) {
+    for catalog in catalog() {
+        for key in keys {
+            assert!(
+                catalog.entries.contains_key(key),
+                "il catalogo {} non ha la chiave {key}",
+                catalog.locale
+            );
+        }
+    }
+}
+
+#[test]
+fn one_line_reads_in_the_singular() {
+    // Una riga in più e nessuna in meno.
+    let summary = keys(comparison(b"a\nb\n", b"a\nx\nb\n"));
+    assert!(
+        summary.contains(&DIFF_SUMMARY_ONE.to_string()),
+        "{summary:?}"
+    );
+    assert!(!summary.contains(&DIFF_SUMMARY.to_string()), "{summary:?}");
+    translated(&summary);
+
+    let two = keys(comparison(b"a\n", b"a\nb\nc\n"));
+    assert!(two.contains(&DIFF_SUMMARY.to_string()), "{two:?}");
+
+    // «… 1 riga uguale» fra due blocchi cambiati lontani.
+    let mut old = String::from("primo\n");
+    let mut new = String::from("PRIMO\n");
+    for n in 0..5 {
+        old.push_str(&format!("uguale {n}\n"));
+        new.push_str(&format!("uguale {n}\n"));
+    }
+    old.push_str("ultimo\n");
+    new.push_str("ULTIMO\n");
+    let skipped = keys(comparison(old.as_bytes(), new.as_bytes()));
+    assert!(
+        skipped.contains(&DIFF_SKIPPED_ONE.to_string()),
+        "{skipped:?}"
+    );
+    translated(&skipped);
+
+    // Una sola riga oltre il tetto: «un'altra riga non mostrata».
+    let rows = (0..DIFF_MAX_LINES + 1)
+        .map(|n| format!("n{n}\n"))
+        .collect::<String>();
+    let truncated = keys(comparison(b"", rows.as_bytes()));
+    assert!(
+        truncated.contains(&DIFF_TRUNCATED_ONE.to_string()),
+        "{truncated:?}"
+    );
+    translated(&truncated);
+}
+
+/// La regola del plurale, sulla funzione che la sceglie: uno, e tutto il resto.
+#[test]
+fn the_count_picks_its_form() {
+    assert_eq!(counted("uno", "molti", 1), Text::key("uno"));
+    for n in [0, 2, 7] {
+        assert_eq!(
+            counted("uno", "molti", n),
+            Text::message("molti", vec![Arg::int("count", n as i64)])
+        );
+    }
+}
+
+fn two_versions() -> (MemoryHost, u64) {
+    let mut host = MemoryHost::new()
+        .with_instance("cronologia")
+        .with_document("a.md", "seconda");
+    let store = VersionStore::open(&mut host).unwrap();
+    store
+        .snapshot(&id("a.md"), "prima".as_bytes(), &mut host)
+        .unwrap();
+    host.advance(1_000);
+    store
+        .snapshot(&id("a.md"), "seconda".as_bytes(), &mut host)
+        .unwrap();
+    host.set_active(Some("a.md"));
+    let oldest = store.list(&id("a.md")).last().unwrap().ts;
+    (host, oldest)
+}
+
+/// Le righe disegnate: `(aperta, azione)` di ogni voce della lista.
+fn rows(tree: &UiNode) -> Vec<(bool, String)> {
+    fn walk(node: &UiNode, out: &mut Vec<(bool, String)>) {
+        if let UiKind::Custom {
+            ns,
+            payload,
+            fallback,
+        } = &node.kind
+        {
+            if ns == DISCLOSURE_NS {
+                let open = payload["expanded"].as_bool().expect("expanded");
+                let [item] = fallback.as_slice() else {
+                    panic!("una voce sola: {fallback:?}")
+                };
+                let UiKind::ListItem {
+                    action, selected, ..
+                } = &item.kind
+                else {
+                    panic!("la voce è una riga: {item:?}")
+                };
+                assert_eq!(*selected, open, "aperta è scelta");
+                assert!(node.key.is_some() && item.key.is_none(), "la chiave sale");
+                out.push((open, action.as_ref().expect("cliccabile").action.0.clone()));
+                return;
+            }
+        }
+        for child in node.children() {
+            walk(child, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(tree, &mut out);
+    out
+}
+
+#[test]
+fn every_row_says_it_opens_and_the_open_one_closes() {
+    let (mut host, oldest) = two_versions();
+    let closed = rows(&tree(&host).unwrap());
+    assert_eq!(
+        closed,
+        vec![(false, A_PREVIEW.into()), (false, A_PREVIEW.into())]
+    );
+
+    host.set_view_state("preview", Some(serde_json::Value::from(oldest)))
+        .unwrap();
+    let open = rows(&tree(&host).unwrap());
+    assert_eq!(
+        open,
+        vec![(false, A_PREVIEW.into()), (true, A_CLOSE_PREVIEW.into())],
+        "la riga aperta si richiude col clic che l'ha aperta"
+    );
+}
+
+/// Il titolo e il dettaglio di una Cronologia vuota.
+fn empty(host: &MemoryHost) -> (Text, Option<Text>) {
+    match tree(host).unwrap().kind {
+        UiKind::EmptyState { title, detail, .. } => (title, detail),
+        other => panic!("vuota: {other:?}"),
+    }
+}
+
+fn interval(minutes: f64) -> MemoryHost {
+    let spec = settings()
+        .into_iter()
+        .find(|s| s.key == VERSIONING_INTERVAL_KEY)
+        .unwrap();
+    let host = MemoryHost::new().with_value(spec, SettingValue::Number(minutes));
+    host.set_active(Some("a.md"));
+    host
+}
+
+#[test]
+fn an_empty_history_says_when_the_first_version_arrives() {
+    let host = MemoryHost::new();
+    host.set_active(Some("a.md"));
+    assert_eq!(
+        empty(&host),
+        (Text::key(EMPTY), Some(Text::key(EMPTY_FIRST)))
+    );
+
+    assert_eq!(
+        empty(&interval(1.0)).1,
+        Some(Text::key(EMPTY_FIRST_INTERVAL_ONE))
+    );
+    assert_eq!(
+        empty(&interval(30.0)).1,
+        Some(Text::message(
+            EMPTY_FIRST_INTERVAL,
+            vec![Arg::int("minutes", 30)]
+        ))
+    );
+    assert_eq!(empty(&interval(0.0)).1, Some(Text::key(EMPTY_FIRST)));
+}
+
+#[test]
+fn an_empty_history_with_versioning_off_says_so_and_where_to_turn_it_on() {
+    let switch = SettingSpec::toggle(VERSIONING_ENABLED_KEY, "Versioning", true);
+    let host = MemoryHost::new().with_value(switch.clone(), SettingValue::Toggle(false));
+    host.set_active(Some("a.md"));
+    assert_eq!(
+        empty(&host),
+        (Text::key(EMPTY_OFF), Some(Text::key(EMPTY_OFF_DETAIL)))
+    );
+    // Acceso, è il caso di sempre.
+    let on = MemoryHost::new().with_setting(switch);
+    on.set_active(Some("a.md"));
+    assert_eq!(empty(&on).0, Text::key(EMPTY));
+}
+
+#[test]
+fn every_empty_history_reason_is_translated() {
+    translated(
+        &[
+            EMPTY,
+            EMPTY_FIRST,
+            EMPTY_FIRST_INTERVAL,
+            EMPTY_FIRST_INTERVAL_ONE,
+            EMPTY_TOO_LARGE,
+            EMPTY_OFF,
+            EMPTY_OFF_DETAIL,
+            DIFF_SUMMARY_ONE,
+            DIFF_SKIPPED_ONE,
+            DIFF_TRUNCATED_ONE,
+        ]
+        .map(String::from),
+    );
+}
