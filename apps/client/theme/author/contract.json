@@ -9594,6 +9594,18 @@
       ]
     },
     {
+      "name": "live-card-craft",
+      "part": "live-cards",
+      "hooks": [
+        "canvas-card-craft"
+      ],
+      "states": [
+        "rest",
+        "selected",
+        "focused"
+      ]
+    },
+    {
       "name": "cell-value",
       "part": "live-cards",
       "hooks": [
@@ -13762,8 +13774,8 @@
     "optional_roles": 73,
     "hooks": 2584,
     "state_names": 7,
-    "assigned_states": 1246,
-    "components": 371,
+    "assigned_states": 1249,
+    "components": 372,
     "preference_tokens": 196
   }
 }

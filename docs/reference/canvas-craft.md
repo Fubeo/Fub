@@ -23,6 +23,12 @@ sono i dati di una foto, senza un'immagine sua, e resta una scheda di file.
 | `missing` | `craft.preview` risponde `not_found` | la scheda «File mancante» della tela |
 | `loading`, `placeholder` | si chiede; ferma senza immagine in cache | «Apro…»; la sigla del formato e il percorso |
 
+Nella nota (la scheda viva di un embed) la scheda senza immagine (`card`,
+`off`, `unreadable`) è alta quanto il suo testo e i pulsanti, come il file
+mancante; l'immagine, l'attesa e il segnaposto tengono l'altezza della vista,
+perché l'anteprima può ancora arrivare. Un'altezza scritta nell'embed e
+«Tutta la pagina» valgono comunque (`skin/live-cards.css`).
+
 L'anteprima la chiede `previewOf(path, "large")` di
 `state/craft-previews.ts`, che non avvia mai l'app. L'immagine diventa
 un'immagine ferma larga al più il doppio della scheda, nella cache delle
