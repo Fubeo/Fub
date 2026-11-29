@@ -187,7 +187,11 @@ export async function depositCanvasFiles(
   try {
     for (const file of files) {
       if (file.size > MAX_DROPPED_BYTES) throw new Error(t("errors.attachment.too_large", { name: file.name }));
-      const saved = await depositOrReuse(deposit, file.name, new Uint8Array(await file.arrayBuffer()));
+      // Un file che non si legge più rifiuta con un `DOMException` inglese.
+      const bytes = await file.arrayBuffer().catch(() => {
+        throw new Error(`«${file.name}»: ${t("errors.transfer.read_failed")}`);
+      });
+      const saved = await depositOrReuse(deposit, file.name, new Uint8Array(bytes));
       paths.push(saved.receipt.id);
       if (saved.reused) reused.push({ path: saved.receipt.id, file });
       else copied.push(saved.receipt.id);
