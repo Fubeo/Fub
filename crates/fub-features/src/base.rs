@@ -28,6 +28,11 @@ use fub_format_base::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+mod filter_dates;
+mod new_note;
+use filter_dates::{bare_date, compares_dates, text_date};
+use new_note::{create_defaults, create_folder};
+
 pub const BASE_ID: &str = "fub.base";
 pub const MAX_BASE_QUERY_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_BASE_ROWS_PER_CALL: usize = 20_000;
@@ -436,61 +441,17 @@ fn validate_filter(filter: &FilterDef) -> Result<(), PluginError> {
     }
     Ok(())
 }
-/// Only equalities implied by every branch are safe for a newly created note.
-/// Contradictory equalities are dropped instead of manufacturing a match.
-fn defaults_for(filter: &FilterDef) -> BTreeMap<String, Value> {
-    match filter {
-        FilterDef::Condition {
-            property: Some(key),
-            op: FilterOp::Is,
-            value,
-            ..
-        } if !value.is_null() && !key.starts_with("file.") && !key.starts_with("formula.") => {
-            BTreeMap::from([(
-                key.strip_prefix("prop.").unwrap_or(key).to_string(),
-                value.clone(),
-            )])
-        }
-        FilterDef::And(parts) => {
-            let mut out = BTreeMap::new();
-            let mut conflicts = BTreeSet::new();
-            for part in parts {
-                for (key, value) in defaults_for(part) {
-                    if out.get(&key).is_some_and(|prior| prior != &value) {
-                        conflicts.insert(key.clone());
-                    } else if !conflicts.contains(&key) {
-                        out.insert(key, value);
-                    }
-                }
-            }
-            for key in conflicts {
-                out.remove(&key);
-            }
-            out
-        }
-        FilterDef::Or(parts) => {
-            let Some(first) = parts.first() else {
-                return BTreeMap::new();
-            };
-            let mut out = defaults_for(first);
-            for part in &parts[1..] {
-                let branch = defaults_for(part);
-                out.retain(|key, value| branch.get(key) == Some(value));
-            }
-            out
-        }
-        _ => BTreeMap::new(),
-    }
-}
-fn create_defaults(global: &FilterDef, local: &FilterDef) -> BTreeMap<String, Value> {
-    defaults_for(&FilterDef::And(vec![global.clone(), local.clone()]))
-}
-/// Un file `.base`: la definizione di una Base, che nessuna Base elenca.
-fn is_base_definition(path: &str) -> bool {
+/// Un file che nessuna Base elenca come riga: un `.base`, la definizione di
+/// una Base, e un `.fubann`, le annotazioni di un PDF, che appartengono al PDF
+/// e non sono una nota (UX-411).
+fn is_not_a_row(path: &str) -> bool {
     path.rsplit('/')
         .next()
         .and_then(|name| name.rsplit_once('.'))
-        .is_some_and(|(stem, ext)| !stem.is_empty() && ext.eq_ignore_ascii_case("base"))
+        .is_some_and(|(stem, ext)| {
+            !stem.is_empty()
+                && (ext.eq_ignore_ascii_case("base") || ext.eq_ignore_ascii_case("fubann"))
+        })
 }
 fn file_fields(path: &str) -> BTreeMap<String, BaseValue> {
     let name = path.rsplit('/').next().unwrap_or(path);
@@ -797,26 +758,33 @@ fn civil_days(props: &BTreeMap<String, PropertyValue>) -> BTreeMap<String, i64> 
         })
         .collect()
 }
-/// Il valore di una condizione è una data senza orario (`2026-03-18`)?
-fn bare_date(value: &BaseValue) -> bool {
-    let BaseValue::Text(text) = value else {
-        return false;
-    };
-    matches!(
-        PropertyValue::normalize(&Value::String(text.trim().into()), &DateFormats::ISO),
-        PropertyValue::Date(PropertyDate { time: None, .. })
-    )
-}
 /// Una riga passa il filtro? Una data senza orario nel filtro dice un giorno:
 /// «è 2026-03-18» trova anche `2026-03-18T09:30+01:00`, «dopo» parte dal 19,
 /// «prima» si ferma al 17. È la regola della barra, che a vista mostra e
 /// scrive le date senza orario.
-fn matches_filter(filter: &FilterDef, ctx: &RowContext, days: &BTreeMap<String, i64>) -> bool {
+///
+/// Un confronto con una data (`is`, `is_not`, `greater_than`, `less_than` e le
+/// versioni con `_or_equal`, col valore del filtro che si legge come data ISO)
+/// è un confronto fra date: un testo che si legge come data ISO conta come
+/// quella data, e un valore che non è una data non passa (né per ordine
+/// alfabetico, né per caso), tranne `is_not`, che resta vero. Il suo nome va
+/// in `not_dates`, perché la Base dica quanti valori non sono date invece di
+/// mostrare zero righe senza un perché (IMP-511).
+fn matches_filter(
+    filter: &FilterDef,
+    ctx: &RowContext,
+    days: &BTreeMap<String, i64>,
+    not_dates: &mut BTreeSet<String>,
+) -> bool {
     match filter {
         FilterDef::All => true,
-        FilterDef::And(parts) => parts.iter().all(|part| matches_filter(part, ctx, days)),
-        FilterDef::Or(parts) => parts.iter().any(|part| matches_filter(part, ctx, days)),
-        FilterDef::Not(part) => !matches_filter(part, ctx, days),
+        FilterDef::And(parts) => parts
+            .iter()
+            .all(|part| matches_filter(part, ctx, days, not_dates)),
+        FilterDef::Or(parts) => parts
+            .iter()
+            .any(|part| matches_filter(part, ctx, days, not_dates)),
+        FilterDef::Not(part) => !matches_filter(part, ctx, days, not_dates),
         FilterDef::Condition {
             property,
             file,
@@ -851,6 +819,28 @@ fn matches_filter(filter: &FilterDef, ctx: &RowContext, days: &BTreeMap<String, 
                     .map(|day| BaseValue::Date(*day))
                     .unwrap_or(left),
                 _ => left,
+            };
+            let left = if tag.is_none() && compares_dates(op, &right) {
+                let left = match left {
+                    BaseValue::Text(text) => {
+                        text_date(&text, bare_date(&right)).unwrap_or(BaseValue::Text(text))
+                    }
+                    other => other,
+                };
+                if !matches!(left, BaseValue::Date(_) | BaseValue::Empty) {
+                    let subject = property
+                        .as_deref()
+                        .map(|name| name.strip_prefix("prop.").unwrap_or(name).to_string())
+                        .or_else(|| file.as_deref().map(|name| format!("file.{name}")))
+                        .or_else(|| formula.as_deref().map(|name| format!("formula.{name}")));
+                    if let Some(subject) = subject {
+                        not_dates.insert(subject);
+                    }
+                    return *op == FilterOp::IsNot && !matches!(left, BaseValue::Error(_));
+                }
+                left
+            } else {
+                left
             };
             if matches!(left, BaseValue::Error(_)) {
                 return false;
@@ -1123,11 +1113,14 @@ fn derive(
         .filter(|s| !s.is_empty())
         .map(str::to_lowercase);
     let mut result = Vec::new();
+    // Per ogni proprietà confrontata con una data, quante note hanno un valore
+    // che non è una data (IMP-511).
+    let mut not_dates: BTreeMap<String, u64> = BTreeMap::new();
     for input in rows {
         // Una Base elenca note, mai le definizioni delle Basi: il suo file
         // `.base` (e quello delle altre) non è una riga, qualunque filtro
-        // abbia (IMP-1804).
-        if is_base_definition(&input.doc) {
+        // abbia (IMP-1804); né le annotazioni di un PDF (UX-411).
+        if is_not_a_row(&input.doc) {
             continue;
         }
         let time = row_time(plan, &input.props);
@@ -1155,9 +1148,13 @@ fn derive(
         for value in ctx.formulas.values() {
             check_intermediate(value)?;
         }
-        if !matches_filter(&plan.definition.filters, &ctx, &days)
-            || !matches_filter(&plan.view.filters, &ctx, &days)
-        {
+        let mut unread = BTreeSet::new();
+        let kept = matches_filter(&plan.definition.filters, &ctx, &days, &mut unread)
+            && matches_filter(&plan.view.filters, &ctx, &days, &mut unread);
+        for subject in unread {
+            *not_dates.entry(subject).or_insert(0_u64) += 1;
+        }
+        if !kept {
             continue;
         }
         if let Some(search) = &search {
@@ -1267,7 +1264,7 @@ fn derive(
             out
         })
         .collect::<Vec<_>>();
-    Ok(json!({"rows":rows,"summaries":summaries}))
+    Ok(json!({"rows":rows,"summaries":summaries,"not_dates":not_dates}))
 }
 fn respond(query: Value) -> Result<Value, PluginError> {
     check_json_size(&query, MAX_BASE_QUERY_BYTES, "query")?;
@@ -1314,7 +1311,7 @@ fn respond(query: Value) -> Result<Value, PluginError> {
             // YAML da sé. `order` è vuoto quando le colonne le deduce
             // `columns`.
             Ok(
-                json!({"view":plan.view.name,"view_type":view_type,"columns":columns(&plan),"filters":plan.view.filters,"sort":plan.view.sort,"order":plan.view.order,"summaries":summary_plan(plan.view),"column_labels":labels,"required_props":required_props,"all_properties":plan.view.search.as_deref().is_some_and(|s| !s.is_empty()),"group":plan.view.group.as_ref().map(|g| &g.key),"limit":plan.view.limit,"map":plan.view.map,"date_key":date_key,"start_key":start_key,"end_key":end_key,"create_defaults":create_defaults(&plan.definition.filters, &plan.view.filters),"relations":relations,"linked_props":linked_props}),
+                json!({"view":plan.view.name,"view_type":view_type,"columns":columns(&plan),"filters":plan.view.filters,"sort":plan.view.sort,"order":plan.view.order,"summaries":summary_plan(plan.view),"column_labels":labels,"required_props":required_props,"all_properties":plan.view.search.as_deref().is_some_and(|s| !s.is_empty()),"group":plan.view.group.as_ref().map(|g| &g.key),"limit":plan.view.limit,"map":plan.view.map,"date_key":date_key,"start_key":start_key,"end_key":end_key,"create_defaults":create_defaults(&plan.definition.filters, &plan.view.filters),"create_folder":create_folder(&plan.definition.filters, &plan.view.filters),"relations":relations,"linked_props":linked_props}),
             )
         }
         "derive" => derive(

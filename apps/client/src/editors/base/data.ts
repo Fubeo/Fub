@@ -116,6 +116,10 @@ export interface BasePlan {
   readonly limit: number | null;
   readonly map: BaseMapConfig | null;
   readonly createDefaults: Record<string, unknown>;
+  /// La cartella in cui nasce una nota nuova, quando il filtro la chiede a
+  /// ogni riga (`in_folder` su `file.path`, IMP-717); `null` se non la chiede:
+  /// allora la nota nasce nella cartella della Base.
+  readonly createFolder: string | null;
   /// Il filtro della vista, come lo legge il modello (`"all"` se non c'è).
   readonly filters: FilterDef;
   /// L'ordinamento scritto nella vista, nell'ordine del file.
@@ -182,7 +186,14 @@ export function summariesValue(summaries: readonly BaseSummaryDef[]): Record<str
     return out;
   });
 }
-export interface BaseDerived { readonly rows: BaseRow[]; readonly summaries: Record<string, BaseCellValue> }
+export interface BaseDerived {
+  readonly rows: BaseRow[];
+  readonly summaries: Record<string, BaseCellValue>;
+  /// Per ogni proprietà che il filtro confronta con una data, quante note
+  /// hanno un valore che non è una data (IMP-511): la Base lo dice invece di
+  /// mostrare meno righe senza un perché. Vuoto se tutte lo sono.
+  readonly notDates: Record<string, number>;
+}
 export interface BaseMutation {
   readonly doc: string;
   readonly key: string;
@@ -254,6 +265,8 @@ export async function planBaseView(deps: BaseSurfaceDeps, source: string, view: 
   return {
     view: raw.view, viewType: raw.view_type as BaseViewKind, columns, columnLabels: columnLabels as Record<string, string>, requiredProps,
     allProperties: raw.all_properties, group: optionalKey("group"), limit: limit as number | null, map, createDefaults,
+    // Un host che non la dice (prima di IMP-717) vale come un filtro senza cartella.
+    createFolder: raw.create_folder === undefined ? null : optionalKey("create_folder"),
     filters: parseFilter(raw.filters), sort: parseSort(raw.sort), order: parseOrder(raw.order), summaries: parseSummaries(raw.summaries),
     // Un host che non le dice (prima di T16) vale come una vista senza.
     dateKey: raw.date_key === undefined ? null : optionalKey("date_key"),
@@ -313,6 +326,14 @@ function linkedKey(target: LinkTarget): string | null {
 function folderOf(doc: string): string {
   const slash = doc.lastIndexOf("/");
   return slash < 0 ? "" : doc.slice(0, slash);
+}
+
+/// La cartella di una nota nuova della Base `documentId`: quella che il filtro
+/// chiede a ogni riga, o la cartella della Base (del `.base`, o della nota che
+/// ha il blocco), mai la cartella delle note nuove del vault, da cui la nota
+/// non si vedrebbe nella Base (IMP-717). `""` è la radice scelta.
+export function newNoteFolder(plan: BasePlan | null, documentId: string): string {
+  return plan?.createFolder ?? folderOf(documentId);
 }
 
 /// Le note legate dalle Relazioni del piano nelle righe `rows`. Un link si
@@ -449,6 +470,27 @@ export interface BaseFetchWindow { readonly offset: number; readonly limit: numb
 // continuation cursor. Refuse a vault larger than the safe in-memory budget
 // rather than silently returning its first N rows as the complete answer.
 const MAX_DERIVE_ROWS = 20_000;
+
+/// La cartella dei modelli, per «Nuova da un modello»: la convenzione di
+/// `note.from_template` (`fub-features/src/template.rs`).
+const TEMPLATES_FOLDER = "Templates";
+/// Quanti modelli offre il menu di «Nuova».
+const TEMPLATE_LIMIT = 100;
+
+/// I modelli della cartella `Templates`, in ordine di nome, per il menu di «Nuova».
+export async function listBaseTemplates(deps: BaseSurfaceDeps): Promise<{ path: string; label: string }[]> {
+  const response = await deps.queryIndex({
+    kind: "documents",
+    matching: { any: [{ all: [{ negated: false, predicate: { kind: "folder", path: TEMPLATES_FOLDER, descendants: true } }] }] },
+    sort: null, select: { kind: "keys", keys: [] }, page: { offset: 0, limit: TEMPLATE_LIMIT }, excerpts: "omit",
+  });
+  if (response.kind !== "documents") throw new Error("base: risposta modelli fuori tema");
+  return response.value.items
+    .filter((item) => typeof item.doc === "string" && /\.md$/i.test(item.doc))
+    .map((item) => ({ path: item.doc, label: item.doc.slice(item.doc.lastIndexOf("/") + 1).replace(/\.md$/i, "") }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 /// Tutte le note che `matching` trova, a partire da `window.offset`. La prima
 /// domanda chiede `window.limit` righe e dice quante sono in tutto; se ce ne
 /// sono altre, la seconda le chiede tutte insieme. Ogni domanda costa
@@ -530,7 +572,10 @@ export async function deriveBaseRows(deps: BaseSurfaceDeps, source: string, view
   });
   const summaries = object(raw.summaries, "riepiloghi");
   for (const [key, value] of Object.entries(summaries)) if (!isCell(value)) throw new Error(`base: riepilogo malformato ${key}`);
-  return { rows: derived, summaries: summaries as Record<string, BaseCellValue> };
+  // Un host che non li dice (prima di IMP-511) vale come nessun valore da dire.
+  const notDates = raw.not_dates === undefined ? {} : object(raw.not_dates, "valori che non sono date");
+  for (const [key, count] of Object.entries(notDates)) if (!Number.isSafeInteger(count) || (count as number) < 1) throw new Error(`base: conteggio malformato ${key}`);
+  return { rows: derived, summaries: summaries as Record<string, BaseCellValue>, notDates: notDates as Record<string, number> };
 }
 function sameJson(left: unknown, right: unknown): boolean {
   const canonical = (value: unknown) => JSON.stringify(value, (_key, current: unknown) =>

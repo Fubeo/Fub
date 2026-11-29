@@ -164,7 +164,8 @@ fn a_new_folder_base_plans_no_property_and_derives_the_ones_it_names() {
 }
 
 /// IMP-1804: una Base dentro la cartella che filtra non elenca il suo
-/// file `.base`, né quello di un'altra Base, nemmeno senza filtro.
+/// file `.base`, né quello di un'altra Base, nemmeno senza filtro; UX-411: né
+/// le annotazioni di un PDF (`.pdf.fubann`).
 #[test]
 fn a_base_never_lists_base_files() {
     let folder = "filters:\n  condition:\n    file: path\n    op: in_folder\n    value: \"Progetti\"\nviews:\n  - name: \"Tabella\"\n    type: table\n";
@@ -172,6 +173,7 @@ fn a_base_never_lists_base_files() {
     let rows = json!([
         {"doc":"Progetti/Progetti.base","props":{}},
         {"doc":"Progetti/Altra.BASE","props":{}},
+        {"doc":"Progetti/Bando.pdf.fubann","props":{}},
         {"doc":"Progetti/Sito.md","props":{}},
         {"doc":"Progetti/.base","props":{}},
         {"doc":"Progetti/base.md","props":{}}
@@ -677,4 +679,89 @@ fn una_tabella_non_porta_il_tempo() {
     )
     .unwrap();
     assert!(derived["rows"][0].get("time").is_none());
+}
+
+/// IMP-511: le scadenze importate come testo inglese («October 2, 2026») non
+/// sono date. Il confronto con una data ISO non le mette in ordine alfabetico
+/// e non tace: `not_dates` dice quante note hanno un valore che non è una
+/// data. Un testo ISO conta come la data che dice.
+#[test]
+fn a_date_comparison_reads_dates_and_counts_what_is_not_one() {
+    let source = "filters:\n  condition:\n    property: Scadenza\n    op: less_than\n    value: \"2026-11-19\"\nviews:\n  - name: Tabella\n    type: table\n";
+    let day = |y: i32, m: u8, d: u8| json!({"kind":"date","value":{"year":y,"month":m,"day":d,"time":null}});
+    let text = |s: &str| json!({"kind":"text","value":s});
+    let rows = json!([
+        {"doc":"F/A.md","props":{"Scadenza":text("October 2, 2026")}},
+        {"doc":"F/B.md","props":{"Scadenza":text("1 ottobre 2026")}},
+        {"doc":"F/C.md","props":{"Scadenza":day(2026, 10, 2)}},
+        {"doc":"F/D.md","props":{"Scadenza":text("2026-11-01")}},
+        {"doc":"F/E.md","props":{"Scadenza":day(2026, 12, 2)}},
+        {"doc":"F/F.md","props":{}}
+    ]);
+    let derived = respond(
+        json!({"version":1,"op":"derive","source":source,"view":"Tabella","now_ms":0,"rows":rows}),
+    )
+    .unwrap();
+    let docs: Vec<_> = derived["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["doc"].as_str().unwrap().to_owned())
+        .collect();
+    // «1 ottobre 2026» < «2026-11-19» in ordine alfabetico: non conta più.
+    assert_eq!(docs, ["F/C.md", "F/D.md"]);
+    assert_eq!(derived["not_dates"], json!({"Scadenza": 2}));
+    // «is_not» resta vero per un valore che non è una data, e lo conta.
+    let not = source.replace("less_than", "is_not");
+    let derived = respond(
+        json!({"version":1,"op":"derive","source":not,"view":"Tabella","now_ms":0,"rows":rows}),
+    )
+    .unwrap();
+    assert_eq!(derived["rows"].as_array().unwrap().len(), 6);
+    assert_eq!(derived["not_dates"], json!({"Scadenza": 2}));
+    // Un confronto fra testi resta alfabetico, senza avviso.
+    let words = source.replace("\"2026-11-19\"", "\"B\"");
+    let derived = respond(
+        json!({"version":1,"op":"derive","source":words,"view":"Tabella","now_ms":0,"rows":rows}),
+    )
+    .unwrap();
+    assert_eq!(derived["rows"][0]["doc"], json!("F/B.md"));
+    assert_eq!(derived["not_dates"], json!({}));
+}
+
+/// IMP-717: la cartella della nota nuova è quella che il filtro chiede a ogni
+/// riga; senza, nessuna, e la superficie usa la cartella della Base.
+#[test]
+fn a_new_note_goes_to_the_folder_the_filter_asks() {
+    let plan = |filters: &str| {
+        let source = format!("filters:\n{filters}views:\n  - name: T\n    type: table\n");
+        respond(json!({"version":1,"op":"plan","source":source,"view":"T"})).unwrap()
+            ["create_folder"]
+            .clone()
+    };
+    let cond = |name: &str, pad: &str| {
+        format!("condition:\n{pad}file: path\n{pad}op: in_folder\n{pad}value: \"{name}\"\n")
+    };
+    let two = |join: &str, a: &str, b: &str| {
+        format!(
+            "  {join}:\n    - {}    - {}",
+            cond(a, "        "),
+            cond(b, "        ")
+        )
+    };
+    assert_eq!(
+        plan(&format!("  {}", cond("Letture/", "    "))),
+        json!("Letture")
+    );
+    assert_eq!(
+        plan(&two("and", "Letture", "Letture/2026")),
+        json!("Letture/2026")
+    );
+    assert_eq!(plan(&two("and", "Letture", "Fatture")), json!(null));
+    assert_eq!(plan(&two("or", "Letture", "Letture")), json!("Letture"));
+    assert_eq!(plan(&two("or", "Letture", "Fatture")), json!(null));
+    assert_eq!(
+        plan("  condition:\n    property: stato\n    op: is\n    value: x\n"),
+        json!(null)
+    );
 }

@@ -13,7 +13,7 @@
 // una scelta della superficie (sta in Ordina perché cambia l'ordine che si
 // vede), ricordata per vista.
 import { SearchSyntaxError } from "../../host/query";
-import { t } from "../../i18n/strings";
+import { plural, t } from "../../i18n/strings";
 import { openPopover, rovingToolbar, textButton, type PopoverHandle, type RovingToolbar } from "../../kit";
 import { identifier } from "../../ui/a11y";
 import { iconEl } from "../../ui/icons";
@@ -138,6 +138,14 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
 }
 
 /// Il testo di una condizione di primo livello, per la sua etichetta.
+/// La riga di stato: il conteggio, e accanto quante note hanno un valore che
+/// il filtro non ha letto come data, perché una lista più corta del previsto
+/// dica perché (IMP-511).
+export function statusText(shown: number, total: number, notDates: Record<string, number>, labelOf: (key: string) => string): string {
+  const unread = Object.entries(notDates).map(([key, count]) => plural(count, "base.filter.not_dates_one", "base.filter.not_dates_other", { count, name: labelOf(key) }));
+  return [t("search.count_limited", { shown, total }), ...unread].join(" · ");
+}
+
 export function conjunctText(plan: BasePlan, part: FilterDef, typing: ValueTyping = CANONICAL): string {
   const visual = visualOf(part, typing);
   if (visual && visual.length === 1) {

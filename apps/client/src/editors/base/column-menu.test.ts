@@ -16,7 +16,7 @@ const summary = (key: string, aggregate: BaseSummaryDef["aggregate"], extra: Par
 
 const plan = (extra: Partial<BasePlan> = {}): BasePlan => ({
   view: "Tabella", viewType: "table", columns: ["stato", "valore", "consegna"], columnLabels: {},
-  requiredProps: [], allProperties: false, group: null, limit: null, map: null, createDefaults: {},
+  requiredProps: [], allProperties: false, group: null, limit: null, map: null, createDefaults: {}, createFolder: null,
   filters: "all", sort: [], order: ["stato", "valore", "consegna"], summaries: [], dateKey: null, startKey: null, endKey: null,
   relations: [], linkedProps: [],
   ...extra,
