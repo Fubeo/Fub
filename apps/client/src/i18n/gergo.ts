@@ -39,7 +39,30 @@ export const GERGO: readonly Gergo[] = [
   { parola: /\br\d+\b/, invece: "«versione», con la data" },
   // Un campo vuoto si spiega a parole, non con un'uguaglianza.
   { parola: /\bvuoto\s*=/i, invece: "«Come il sistema», «tutto il vault»: il valore che vale" },
+  // Le parole di Markdown e di Obsidian rimaste in inglese: l'app ha già le
+  // sue (la barra dice «Titolo 1», il pannello «Collegamenti entranti», il
+  // menu «Trasclusione», la testata «Proprietà»).
+  { parola: /\bheadings?\b/i, invece: "«titolo»" },
+  { parola: /\bbacklinks?\b/i, invece: "«collegamenti entranti»" },
+  { parola: /\bembed(s|ded)?\b/i, invece: "«trasclusione»" },
+  { parola: /\bfront\s?matter\b/i, invece: "«proprietà»" },
+  { parola: /\binline\b/i, invece: "«nel testo»" },
+  { parola: /\bquery\b/i, invece: "«ricerca»" },
+  // I nomi del lessico dei menu (`lexicon.ts`) valgono per ogni frase.
+  { parola: /\bplugins?\b/i, invece: "«componente»" },
+  { parola: /\bfile manager\b/i, invece: "«la cartella del sistema»" },
+  // Un valore che manca si dice a parole: «null» e «undefined» sono il codice
+  // che ha perso il testo.
+  { parola: /\b(null|undefined)\b/i, invece: "una frase che dice che cosa manca" },
 ];
+
+/// Le frasi che dicono una parola del glossario apposta, con il perché. La
+/// chiave è quella del catalogo: un'eccezione non vale per le frasi nuove.
+export const GERGO_AMMESSO: Readonly<Record<string, string>> = {
+  // L'ispettore grezzo della lavagna si scrive in JSON: `null` è il valore che
+  // si digita lì, non una parola dell'interfaccia.
+  "canvas.inspector.raw.problem.text": "il valore JSON che si scrive nell'ispettore grezzo",
+};
 
 /// Le parole di gergo in un testo, nell'ordine del glossario.
 export function gergoIn(text: string): Gergo[] {

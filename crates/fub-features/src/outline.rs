@@ -602,7 +602,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(REFERENCES, "Riferimenti")
             .with(DEFINITIONS, "Definizioni")
             .with(ORPHANS, "Orfani")
-            .with(INLINE, "Note inline")
+            .with(INLINE, "Note nel testo")
             .with(UP, "Su")
             .with(DOWN, "Giù")
             .with("reorder", "Riordina sezioni")
@@ -613,7 +613,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(INCOMING_COUNT, "In entrata · {count}")
             .with(INCOMING_MORE, "e altri {count}")
             .with(NO_ACTIVE_DOC, "Nessuna nota aperta.")
-            .with(EMPTY, "Nessun heading.")
+            .with(EMPTY, "Nessun titolo.")
             .with("heading.rename.title", "Rinomina titolo")
             .with(
                 "heading.rename.desc",

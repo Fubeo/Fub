@@ -257,7 +257,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "export.folder": "Vault folder",
 "export.folder.placeholder": "Empty: the whole vault",
 "export.options": "Options",
-"export.option.frontmatter": "With properties (frontmatter)",
+"export.option.frontmatter": "With properties",
 "export.option.attachments": "With attachments",
 "export.target": "Destination folder (new, outside the vault)",
 "export.run": "Export",

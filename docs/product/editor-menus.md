@@ -20,7 +20,7 @@ le stesse parti, nello stesso ordine; una parte vuota non c'è.
    come le altre.
 3. **Le voci del posto**, nei loro gruppi.
 4. «Formato ▸», soltanto dove non c'è la mini-barra.
-5. «Dai plugin ▸», dopo le voci di Fub.
+5. «Dai componenti ▸», dopo le voci di Fub.
 6. In fondo, in rosso, ciò che cancella.
 
 Ogni voce sta in una riga sola: l'icona da 16 nel suo posto da 24 (d'accento

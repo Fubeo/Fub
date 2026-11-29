@@ -849,7 +849,7 @@ const IT: [(&str, &str); 12] = [
     (E_OFF, "I tipi di nota sono spenti: la loro cartella è vuota nelle impostazioni (File)."),
     (E_MISSING, "Il tipo «{type}» non c'è in {folder}/."),
     (E_AMBIGUOUS, "Ci sono più tipi «{type}» ({candidates}): scegli quello col percorso."),
-    (E_YAML, "Il tipo «{type}» non si legge: il frontmatter ha un errore ({reason}). Aprilo e correggilo."),
+    (E_YAML, "Il tipo «{type}» non si legge: le sue proprietà hanno un errore ({reason}). Aprilo e correggilo."),
     (E_TEXT, "Il tipo «{type}» non si legge: «{field}» deve essere un testo. Aprilo e correggilo."),
     (E_PROPERTIES, "Il tipo «{type}» non si legge: «{field}» deve dire le proprietà, una per riga col loro tipo. Aprilo e correggilo."),
     (E_KEYS, "Il tipo «{type}» non si legge: «{field}» deve essere un elenco di nomi di proprietà. Aprilo e correggilo."),

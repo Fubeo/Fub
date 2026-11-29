@@ -428,7 +428,7 @@ export const EN_MENU: Record<keyof typeof IT_MENU, string> = {
  "editor_menu.format": "Format",
  "editor_menu.transform": "Turn into",
  "editor_menu.insert": "Insert",
- "editor_menu.plugins": "From plugins",
+ "editor_menu.plugins": "From components",
  "editor_menu.select_all": "Select all",
  "editor_menu.mini_bar": "Quick format",
  "editor_menu.copied": "Copied to the clipboard.",

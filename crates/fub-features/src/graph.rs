@@ -208,7 +208,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(VIEW_TITLE, "Grafo")
             .with(
                 FALLBACK,
-                "Questa shell non sa disegnare un grafo: le manca il renderer di «fub:graph».",
+                "Questa finestra non sa ancora disegnare il grafo.",
             )
             .with(OPEN_TITLE, "Mostra il grafo")
             .with(OPEN_DESC, "Apre il grafo dei collegamenti del vault."),
@@ -216,7 +216,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(VIEW_TITLE, "Graph")
             .with(
                 FALLBACK,
-                "This shell cannot draw a graph: it has no renderer for `fub:graph`.",
+                "This window cannot draw the graph yet.",
             )
             .with(OPEN_TITLE, "Show the graph")
             .with(OPEN_DESC, "Opens the graph of the vault links."),

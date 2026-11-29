@@ -166,7 +166,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("tag.rename.title", "Rinomina tag nel vault")
             .with(
                 "tag.rename.desc",
-                "Rinomina un tag, e i tag che stanno sotto di lui, nel testo e nel frontmatter di ogni nota.",
+                "Rinomina un tag, e i tag che stanno sotto di lui, nel testo e nelle proprietà di ogni nota.",
             )
             .with("tag.rename.old_tag.title", "Tag attuale")
             .with("tag.rename.old_tag.desc", "Il tag da rinominare, con o senza #.")
@@ -181,7 +181,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 E_FRONTMATTER,
-                "{doc}: i tag del frontmatter non si lasciano riscrivere senza cambiarne la forma; la nota resta com'era.",
+                "{doc}: i tag delle proprietà non si lasciano riscrivere senza cambiarne la forma; la nota resta com'era.",
             ),
         StringCatalog::new("en")
             .with(VIEW_TITLE, "Tags")

@@ -20,7 +20,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(REMOVE_LABEL, "Rimuovi")
             .with(E_EMPTY_KEY, "Manca il nome della proprietà.")
             .with(AND_NO_NOTES, "Nessuna nota su cui scrivere la proprietà.")
-            .with(E_YAML, "Non ho potuto scrivere il frontmatter: {reason}")
+            .with(E_YAML, "Non ho potuto scrivere le proprietà: {reason}")
             .with(P_SET, "Proprietà «{key}» in {doc}")
             .with(P_REMOVE, "Tolta «{key}» da {doc}")
             .with(P_REMOVE_MISSING, "«{key}» non c'era in {doc}")
@@ -41,7 +41,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.property.set.title", "Imposta proprietà")
             .with(
                 "note.property.set.desc",
-                "Scrive una chiave del frontmatter della nota.",
+                "Scrive una proprietà della nota.",
             )
             .with("note.property.set.doc.title", "Nota")
             .with(
@@ -53,12 +53,12 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.property.set.value.title", "Valore")
             .with(
                 "note.property.set.value.desc",
-                "Frammento YAML (testo, numero, true/false, lista, [[wikilink]]).",
+                "Il valore, scritto in YAML: testo, numero, true/false, lista, [[link]].",
             )
             .with("note.property.remove.title", "Togli proprietà")
             .with(
                 "note.property.remove.desc",
-                "Toglie una chiave dal frontmatter della nota.",
+                "Toglie una proprietà dalla nota.",
             )
             .with("note.property.remove.doc.title", "Nota")
             .with(
@@ -184,7 +184,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 "note.properties.clear.desc",
-                "Toglie tutto il frontmatter della nota, con anteprima e annullo.",
+                "Toglie tutte le proprietà della nota, con anteprima e annullo.",
             )
             .with(E_NOTE_CHANGED, "{doc} è cambiata mentre sceglievi: riprova.")
             .with(

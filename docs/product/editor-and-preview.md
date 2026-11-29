@@ -217,7 +217,7 @@ l'anteprima sopra la riga, o sotto per `$$`. L'ID di blocco finale è nascosto.
 
 La vista Struttura può spostare una sezione fra fratelli adiacenti con una
 singola modifica protetta dalla revisione osservata. La vista Note a piè di
-pagina raggruppa riferimenti, definizioni, note inline e orfani; ogni voce
+pagina raggruppa riferimenti, definizioni, note nel testo e orfani; ogni voce
 mantiene lo span UTF-8 usato per rivelare la sorgente.
 
 ## Flusso
