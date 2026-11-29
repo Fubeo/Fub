@@ -680,6 +680,10 @@ export function computeDecorations(
           const singleRow = doc.lineAt(node.from).number === doc.lineAt(node.to).number;
           // Con `mai` l'indirizzo non si vede mai: col cursore dentro, dopo il
           // testo, una pastiglia col dominio apre il riquadro «Collegamento».
+          // Col cursore dentro `](…)` l'indirizzo si scrive a mano e resta
+          // sorgente: sotto la pastiglia il cursore finirebbe dopo la `)`
+          // della chiusura automatica (`[t](h)ttps…`).
+          if (singleRow && reveal.policy === "mai" && reveal.inside(textEnd, node.to)) return;
           if (singleRow && reveal.policy === "mai") {
             out.push({ from: node.from, to: textFrom, kind: "hide" });
             if (textEnd < node.to) {
