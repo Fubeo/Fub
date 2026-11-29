@@ -359,7 +359,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_NEW_NOTE_FOLDER, "Cartella delle nuove note")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "La cartella del vault per le note create senza un path esplicito; vuota indica la radice. Con `./` davanti segue la nota aperta: `./` è la sua cartella, `./Bozze` una sua sottocartella.",
+            "La cartella del vault per le note create senza un path esplicito. Di serie `./`: la cartella della nota aperta, o la radice se nessuna nota è aperta. `./Bozze` è una sua sottocartella; vuota indica sempre la radice; un altro nome è una cartella fissa del vault.",
         )
         .with(C_NEW_NOTE_EXTENSION, "Estensione delle nuove note")
         .with(
@@ -1158,7 +1158,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_NEW_NOTE_FOLDER, "New note folder")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "The vault folder for notes created without an explicit path; empty means the vault root. A leading `./` follows the open note: `./` is its folder, `./Drafts` a subfolder of it.",
+            "The vault folder for notes created without an explicit path. Default `./`: the folder of the open note, or the vault root when no note is open. `./Drafts` is a subfolder of it; empty always means the vault root; any other name is a fixed vault folder.",
         )
         .with(C_NEW_NOTE_EXTENSION, "New note extension")
         .with(

@@ -201,7 +201,7 @@ fn attachment_folder_is_a_vault_text_setting_with_a_real_default() {
 }
 
 #[test]
-fn new_note_folder_is_a_vault_text_setting_defaulting_to_root() {
+fn new_note_folder_is_a_vault_text_setting_defaulting_to_the_open_note() {
     let spec = core_settings()
         .into_iter()
         .find(|spec| spec.key == NEW_NOTE_FOLDER)
@@ -211,6 +211,13 @@ fn new_note_folder_is_a_vault_text_setting_defaulting_to_root() {
         panic!("la cartella delle nuove note è testo");
     };
     assert_eq!(default, DEFAULT_NEW_NOTE_FOLDER);
+    // UX-1803: Ctrl+N nasce accanto alla nota aperta, e senza nota alla radice.
+    assert_eq!(default, "./");
+    assert_eq!(fub_abi::rules::folders::for_note(&default, ""), "");
+    assert_eq!(
+        fub_abi::rules::folders::for_note(&default, "Fornitori/Acciai Gattinara.md"),
+        "Fornitori"
+    );
 }
 
 #[test]

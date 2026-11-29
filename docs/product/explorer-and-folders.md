@@ -72,8 +72,8 @@ primo allegato. Una cartella che comincia con `./` segue la nota, come in
 Obsidian: con `./` l'allegato va accanto alla nota, con `./allegati` in una sua
 sottocartella, e un `![[foto.png]]` nudo si cerca prima lì. Il comando apre
 allora quella della nota aperta. Lo stesso vale per `files.new-note-folder`:
-con `./` una nota nuova nasce accanto a quella aperta, e vince sullo spazio
-attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
+con `./`, il valore di serie, una nota nuova nasce accanto a quella aperta, e
+vince sullo spazio attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
 tutto, e senza una nota aperta si parte dalla radice. La regola è
 `fub_abi::rules::folders::for_note`, con la gemella `folderForNote` nella shell.
 Il titolo del cassetto dice «Note», o il nome dello spazio attivo, e porta due
@@ -197,7 +197,8 @@ espanse e lo spazio attivo seguono il path nuovo, e l'esito offre «Annulla».
 
 Il menu di una voce dell'albero, cartella, nota o allegato, è lo stesso dalla
 sua riga e dalla voce intera: tasto destro, tasto Menu o Maiusc+F10 sulla voce
-a fuoco. Solo il titolo del pannello e lo spazio sotto l'ultima voce aprono
+a fuoco. Da tastiera il fuoco va sulla prima voce del menu: per una cartella è
+«Nuova nota qui», e Invio crea lì la nota. Solo il titolo del pannello e lo spazio sotto l'ultima voce aprono
 il menu della radice, che crea nello spazio attivo.
 
 ## Trascinare
