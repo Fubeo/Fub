@@ -9,7 +9,7 @@
 Sotto il titolo di una nota una riga dice quando è stata modificata, quante
 note la citano, quanti commenti aperti ha e quali etichette porta:
 «Modificata 07:30 · 3 collegamenti · 2 commenti · #tema #banco». Il tempo è quello dell'ora relativa della shell («adesso», «2
-min fa», l'ora, la data). In Scrittura e in Lettura sta in fondo alla
+min fa», l'ora, la data, con l'anno quando non è quello in corso). In Scrittura e in Lettura sta in fondo alla
 [testata della pagina](editor-header.md), dopo le proprietà; in Sorgente, e
 nel testo di una scheda della lavagna, che non ha testata, non c'è. Non è testo della nota: non si scrive, non si seleziona col testo, le
 frecce la saltano e copiare non la copia. Ogni parte è un pulsante, come nel

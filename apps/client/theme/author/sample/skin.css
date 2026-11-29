@@ -18803,6 +18803,16 @@ input.canvas-toolbar-item {
   height: min(calc(var(--live-card-height) - 35px), 80vh);
   min-height: 60px;
 }
+/* La scheda Craft senza anteprima (UX-208) è una scheda di file: il nome, i
+   dati, il perché e i pulsanti, alta quanto loro, come il file mancante.
+   Senza questa regola teneva i 360 px pensati per l'immagine, col testo in
+   un angolo e il resto vuoto. L'attesa e il segnaposto della scheda ferma
+   tengono l'altezza della vista (l'anteprima può ancora arrivare, UX-019);
+   un'altezza scritta nell'embed e «Tutta la pagina» valgono comunque. */
+.live-card[data-card-kind="craft"]:not([data-card-height="set"]):not([data-card-full="true"]) .live-card-body:has(> .canvas-card-craft:not([data-card-state="picture"]):not([data-card-state="loading"]):not([data-card-state="placeholder"])) {
+  height: auto;
+  min-height: 0;
+}
 
 /* Il bordo in basso: si trascina per cambiare l'altezza. Una lineetta al
    centro lo dice al passaggio; mentre si trascina è d'accento. */
