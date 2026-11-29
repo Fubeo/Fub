@@ -337,8 +337,8 @@ export function newKinds(): NewKind[] {
 /// Chi fa nascere una nota e una cartella: l'esploratore, che ha il campo del
 /// nome della cartella e apre la cartella dove la nota nasce. `folder` è la
 /// cartella scelta ("" è la radice del vault); `undefined` vuol dire «dove la
-/// fa nascere Ctrl+N» per la nota (anche accanto alla nota aperta, con
-/// `files.new-note-folder` a `./`) e la radice di ciò che si vede per la
+/// fa nascere Ctrl+N» per la nota (di serie accanto alla nota aperta:
+/// `files.new-note-folder` vale `./`) e la radice di ciò che si vede per la
 /// cartella.
 export interface NewKindHost {
   note(folder: string | undefined): void;

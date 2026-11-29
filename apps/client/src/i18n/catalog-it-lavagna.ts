@@ -197,6 +197,7 @@ export const IT_LAVAGNA = {
   "canvas.empty_text": "Scheda vuota",
   "canvas.open_url": "Apri la pagina web",
   "canvas.ungrouped": "Gruppo senza nome",
+  "canvas.group_name": "Nome del gruppo",
   "canvas.edit_text": "Modifica il testo: {card}",
   "canvas.fit_selection": "Inquadra la selezione",
   "canvas.status.zoom": "Zoom: {n}%. Un clic apre le misure dello zoom",
@@ -388,6 +389,7 @@ export const IT_LAVAGNA = {
   "canvas.commands.why.two": "Scegli almeno due schede.",
   "canvas.commands.why.three": "Scegli almeno tre schede.",
   "canvas.commands.why.one_text": "Scegli una sola scheda di testo.",
+  "canvas.commands.why.one_text_or_group": "Scegli una sola scheda di testo o un gruppo.",
   "canvas.commands.why.one_file": "Scegli una sola scheda di un file.",
   "canvas.commands.why.one_link": "Scegli una sola scheda di una pagina web.",
   "canvas.commands.why.no_url": "Questo indirizzo non si apre da qui.",
@@ -472,6 +474,9 @@ export const IT_LAVAGNA = {
   // La scheda-estratto (T75).
   "canvas.excerpt.parts": "Parti: {parts}",
   "canvas.excerpt.open": "Apri {name} a lato",
+  // «Apri» nella testata di una scheda di file (UX-718).
+  "canvas.card.open_name": "Apri {name}",
+  "canvas.card.open_beside_hint": "Apri {name} ({mod}+clic: a lato)",
   "canvas.excerpt.section_missing": "Sezione non trovata: {name}",
   "canvas.excerpt.sections_missing": "Sezioni non trovate: {names}",
   "canvas.excerpt.choose_again": "Scegli di nuovo…",

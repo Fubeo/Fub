@@ -218,10 +218,17 @@ describe("la tela legge il catalogo", () => {
   it("ogni voce dei menu è un comando, con gli stessi nomi e lo stesso ordine", () => {
     const { engine, host, viewport } = mounted();
     const catalog = new Map(engine.commands().map((command) => [command.id, command]));
+    // Il nome di una voce si legge quando il menu si apre: «Modifica il testo»
+    // è «Rinomina il gruppo» su un gruppo (UX-716), nel menu e in Ctrl+/.
+    const named = new WeakMap<readonly SurfaceMenuEntry[], Map<string, string>>();
+    const remember = (menu: readonly SurfaceMenuEntry[]) => {
+      named.set(menu, new Map(engine.commands().map((command) => [command.id, command.label])));
+      return menu;
+    };
     const pointing = vi.spyOn(document, "elementFromPoint");
     const menuOn = (element: Element | null, at: { x: number; y: number } | null = { x: 10, y: 10 }) => {
       pointing.mockReturnValue(element);
-      return engine.contextMenu(at)!.context ?? [];
+      return remember(engine.contextMenu(at)!.context ?? []);
     };
     const card = (id: string) => host.querySelector(`.canvas-node[data-node="${id}"]`);
     const order = { "canvas.order": ["canvas.bring_front", "canvas.send_back"] };
@@ -241,8 +248,8 @@ describe("la tela legge il catalogo", () => {
       // Una scheda d'immagine si apre nel visore.
       [menuOn(card("f")), ["canvas.open_viewer", "canvas.connect", ...tail]],
       [menuOn(card("w")), ["canvas.open_url", "canvas.connect", ...tail]],
-      // Un gruppo ha il menu di prima.
-      [menuOn(card("g")), [colors, "canvas.duplicate", order, "canvas.fit_selection", "canvas.delete"]],
+      // Un gruppo ha il menu di prima, con «Rinomina il gruppo» in testa (UX-716).
+      [menuOn(card("g")), ["canvas.edit", "—", colors, "canvas.duplicate", order, "canvas.fit_selection", "canvas.delete"]],
       [menuOn(host.querySelector('.canvas-edge-hit[data-edge="e1"]')), [colors, "canvas.edge.reverse", "canvas.delete"]],
       [menuOn(viewport, { x: 300, y: 300 }), [{ "canvas.add": ["canvas.add.text", "canvas.add.link", "canvas.add.group"] },
         { "canvas.arrange": ["canvas.layout.grid", "canvas.layout.row", "canvas.layout.column", "canvas.layout.tree"] },
@@ -251,7 +258,7 @@ describe("la tela legge il catalogo", () => {
     // Tutte le schede scelte: niente Apri né Collega….
     pointing.mockRestore();
     key(viewport, { key: "a", ctrlKey: true });
-    menus.push([engine.contextMenu(null)!.context ?? [], tail.slice(1)]);
+    menus.push([remember(engine.contextMenu(null)!.context ?? []), tail.slice(1)]);
     for (const [menu, expected] of menus) {
       expect(shape(menu)).toEqual(expected);
       for (const item of leaves(menu)) {
@@ -261,7 +268,7 @@ describe("la tela legge il catalogo", () => {
         // «Nessuno»), nella ricerca quello che dice di che cosa («Blu delle
         // note», «Nessun colore»): è lo stesso comando (T47).
         const color = item.id.startsWith("canvas.color.") ? (item.id.slice("canvas.color.".length) as CanvasColorChoice) : null;
-        expect(item.label).toBe(color ? colorMenuLabel(color) : command!.label);
+        expect(item.label).toBe(color ? colorMenuLabel(color) : named.get(menu)!.get(item.id));
         if (color) expect(command!.label).toBe(t(colorCommandLabel(color)));
       }
     }

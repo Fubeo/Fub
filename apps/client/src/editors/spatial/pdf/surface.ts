@@ -479,9 +479,17 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     return p;
   };
 
-  /// Il fuoco nella parte che si vede: il foglio, un pulsante dell'avviso, o
-  /// l'elenco.
+  /// Il fuoco nel contenuto che si vede: il foglio, o la superficie intera
+  /// (l'elenco). Mai un pulsante dell'avviso: chi arriva alla scheda con
+  /// Ctrl+1 o Ctrl+PagGiù e preme Invio non cambia il file (UX-6200).
   const focusShown = (): void => {
+    if (!drawHost.hidden && editor !== null) editor.focus();
+    else root.focus({ preventScroll: true });
+  };
+
+  /// Il fuoco era su un nodo che si è nascosto: il foglio, se c'è; se no il
+  /// gesto dell'avviso (l'adozione annullata riporta a «Modifica»).
+  const focusAfterHide = (): void => {
     if (!drawHost.hidden && editor !== null) editor.focus();
     else if (!adoptButton.hidden) adoptButton.focus();
     else root.focus({ preventScroll: true });
@@ -551,7 +559,7 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     editor?.setReadOnly(readOnly || mode === "read" || !known);
     if (!list.hidden) showList();
     showBar();
-    if (hadFocus && !root.contains(document.activeElement)) focusShown();
+    if (hadFocus && !root.contains(document.activeElement)) focusAfterHide();
   };
 
   life.listen(adoptButton, "click", () => {

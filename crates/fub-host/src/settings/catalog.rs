@@ -359,7 +359,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_NEW_NOTE_FOLDER, "Cartella delle nuove note")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "La cartella del vault per le note create senza un path esplicito; vuota indica la radice. Con `./` davanti segue la nota aperta: `./` è la sua cartella, `./Bozze` una sua sottocartella.",
+            "La cartella del vault per le note create senza un path esplicito. Di serie `./`: la cartella della nota aperta, o la radice se nessuna nota è aperta. `./Bozze` è una sua sottocartella; vuota indica sempre la radice; un altro nome è una cartella fissa del vault.",
         )
         .with(C_NEW_NOTE_EXTENSION, "Estensione delle nuove note")
         .with(
@@ -839,6 +839,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              ogni salvataggio. Si sceglie e si scollega da «Temi installati».",
         );
     it = super::catalog_math::editor_math_it(it);
+    it = super::catalog_tree::tree_it(it);
     for level in fub_kernel::log::Level::ALL {
         it = it.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),
@@ -1158,7 +1159,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_NEW_NOTE_FOLDER, "New note folder")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "The vault folder for notes created without an explicit path; empty means the vault root. A leading `./` follows the open note: `./` is its folder, `./Drafts` a subfolder of it.",
+            "The vault folder for notes created without an explicit path. Default `./`: the folder of the open note, or the vault root when no note is open. `./Drafts` is a subfolder of it; empty always means the vault root; any other name is a fixed vault folder.",
         )
         .with(C_NEW_NOTE_EXTENSION, "New note extension")
         .with(
@@ -1606,6 +1607,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              the theme at every save. It is chosen and unlinked under «Installed themes».",
         );
     en = super::catalog_math::editor_math_en(en);
+    en = super::catalog_tree::tree_en(en);
     for level in fub_kernel::log::Level::ALL {
         en = en.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),

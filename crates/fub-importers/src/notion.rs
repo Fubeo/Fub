@@ -24,7 +24,7 @@ use fub_abi::transfer::TransferNote;
 use fub_abi::PluginError;
 use serde_json::Value;
 
-use crate::common::sanitize_component;
+use crate::common::{folder_has_notes, sanitize_component};
 
 /// La chiave sotto cui il connettore appende i figli scaricati di un blocco.
 pub const CHILDREN: &str = "source_children";
@@ -104,7 +104,8 @@ const WEEKDAYS_EN: [&str; 7] = [
 pub struct Conventions {
     /// `files.people-folder` (K5), di norma `Persone`.
     pub people: String,
-    /// `daily.folder` di `fub.template` (K6), di norma `Daily`.
+    /// `daily.folder` di `fub.template` (K6), con la sua regola di serie
+    /// (`fub_abi::rules::folders::daily`).
     pub daily_folder: String,
     /// `daily.format`, di norma `YYYY-MM-DD`.
     pub daily_format: String,
@@ -142,12 +143,20 @@ impl Conventions {
                 .filter(|s| !s.is_empty())
         };
         let base = Conventions::default();
+        // La cartella di `note.daily`, regola compresa: i link scritti qui
+        // arrivano dove il calendario apre.
+        let language = host.user_locale().language_base().to_string();
+        let daily_folder = fub_abi::rules::folders::daily(
+            folder("daily.folder").as_deref().unwrap_or(""),
+            &language,
+            |name| folder_has_notes(host, name),
+        );
         Conventions {
             people: folder("files.people-folder").unwrap_or(base.people),
-            daily_folder: folder("daily.folder").unwrap_or(base.daily_folder),
+            daily_folder,
             daily_format: text("daily.format").unwrap_or(base.daily_format),
             attachments: text("files.attachment-folder").unwrap_or(base.attachments),
-            language: if host.user_locale().language_base() == "it" {
+            language: if language == "it" {
                 "it".into()
             } else {
                 "en".into()

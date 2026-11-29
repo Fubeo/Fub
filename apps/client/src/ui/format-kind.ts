@@ -1,5 +1,5 @@
 // Che specie di documento è un file, dall'estensione: Word, OpenDocument,
-// foglio di calcolo, disegno, nota. Lo dicono l'albero, le schede, il
+// foglio di calcolo, disegno, Base, nota. Lo dicono l'albero, le schede, il
 // lanciatore e la testata del riquadro, perché il formato cambia che cosa si
 // può fare.
 //
@@ -14,7 +14,7 @@
 // Un'estensione che qui non c'è non ha una specie, e resta com'era.
 import { t, type Key } from "../i18n/strings";
 
-export type FormatKind = "word" | "odt" | "sheet" | "drawing" | "photo" | "note";
+export type FormatKind = "word" | "odt" | "sheet" | "drawing" | "photo" | "base" | "note";
 
 interface Known {
   readonly kind: FormatKind;
@@ -38,6 +38,9 @@ const BY_EXTENSION: Readonly<Record<string, Known>> = {
   figcraft: { kind: "drawing", tag: "FIGCRAFT" },
   pcraft: { kind: "photo", tag: "PHOTOCRAFT" },
   xmp: { kind: "photo", tag: "XMP" },
+  // La definizione di una Base (`fub-features`): non è una nota, e accanto a
+  // una nota col suo stesso nome si riconosce dall'icona (UX-415).
+  base: { kind: "base" },
   md: { kind: "note" },
   markdown: { kind: "note" },
 };
@@ -49,6 +52,7 @@ export const FORMAT_ICON: Readonly<Record<FormatKind, string>> = {
   sheet: "format-sheet",
   drawing: "format-drawing",
   photo: "format-photo",
+  base: "collection",
   note: "notes",
 };
 
@@ -58,6 +62,7 @@ const FORMAT_NAME: Readonly<Record<FormatKind, Key>> = {
   sheet: "format.kind.sheet",
   drawing: "format.kind.drawing",
   photo: "format.kind.photo",
+  base: "format.kind.base",
   note: "format.kind.note",
 };
 

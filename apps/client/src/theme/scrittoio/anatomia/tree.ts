@@ -16,6 +16,7 @@ export const TREE: PartAnatomy = {
         "files-panel",
         "tree-row",
         "row-name",
+        "row-ext",
         "row-icon",
         "row-pin",
         "row-count",

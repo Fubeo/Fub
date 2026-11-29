@@ -6,9 +6,14 @@
 
 ## Destinazione delle nuove note
 
-`files.new-note-folder` è un'impostazione del vault. Il valore vuoto crea le
-note nella radice; un nome semplice viene creato nella cartella configurata,
-mentre un path esplicito conserva la propria cartella. La scelta del nome libero
+`files.new-note-folder` è un'impostazione del vault. Di serie vale `./`: Ctrl+N
+crea la nota nella cartella della nota aperta, come «Nuova nota qui» nel menu
+della cartella, e nella radice se nessuna nota del vault è aperta. Il valore
+vuoto crea le note sempre nella radice (è il valore che scrive l'import da
+Obsidian quando Obsidian le metteva lì); un altro nome è una cartella fissa.
+Un nome semplice viene creato nella cartella configurata, mentre un path
+esplicito conserva la propria cartella. Chi aveva scritto un valore lo tiene;
+prima il valore di serie era la radice. La scelta del nome libero
 e il controllo delle collisioni avvengono nel kernel insieme alla scrittura,
 senza una verifica separata nella shell.
 

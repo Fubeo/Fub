@@ -31,13 +31,15 @@ finché il puntatore resta fermo: non copre le voci appena aperte. Righe e
 appuntate rispondono soltanto al tasto sinistro: il centrale non apre né chiude
 una cartella e non apre una nota. Ctrl-clic (Cmd-clic sul Mac) aggiunge o
 toglie una nota dalla scelta, Maiusc-clic sceglie le note fra l'ultima toccata
-e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. La nota aperta con un clic
-semplice (o con Invio sulla sua riga) è già la scelta di una nota, finché
-resta la nota aperta: un Ctrl-clic su un'altra ne sceglie due, un Maiusc-clic
-parte da lei, e un Ctrl-clic su lei stessa la sceglie da sola. Una nota aperta
-da altrove (la nota d'avvio, la ricerca, una scheda) non entra da sola nella
-scelta, perché un gesto sul gruppo non sposti una nota mai toccata
-nell'albero. La barra della scelta sta
+e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. Come in un gestore di file,
+la nota aperta con un clic semplice (o con Invio sulla sua riga) è già la
+scelta di una nota, finché resta la nota aperta: un Ctrl-clic su un'altra ne
+sceglie due (un clic e cinque Ctrl-clic fanno «6 scelte»), un Maiusc-clic parte
+da lei, e un Ctrl-clic su lei stessa la sceglie da sola. Tolta dalla scelta col
+Ctrl-clic, non ci rientra. Una nota aperta da altrove (la nota d'avvio, la
+ricerca, una scheda) o che l'albero non mostra (in una cartella chiusa) non
+entra da sola nella scelta, perché un gesto sul gruppo non sposti una nota mai
+toccata nell'albero. La barra della scelta sta
 sotto l'albero, ferma in fondo alla colonna, così comparendo non sposta le
 righe sotto il puntatore: dice quante note sono scelte e offre «Sposta in…»,
 «In una cartella nuova», «Sposta nel cestino» e «Deseleziona»; Esc la azzera.
@@ -70,6 +72,23 @@ Cliente 07.md: esiste già qualcosa con lo stesso nome»).
 Dal menu contestuale un allegato si rinomina, conservando l'estensione, e si
 cestina come una nota: il kernel lo toglie dall'anagrafe con `EntryRemoved` e
 il ripristino lo rimette dov'era, byte per byte.
+
+Le annotazioni di un PDF (`X.pdf.fubann`, [Annotazioni dei
+PDF](pdf-annotations.md)) non sono una voce a sé: quando `X.pdf` sta nello
+stesso livello l'albero non le disegna, e si aprono dal PDF. L'impostazione
+di vault `files.tree-show-annotations` («Mostra le annotazioni dei PDF
+nell'albero», spenta di serie) le mostra. Un `.fubann` senza il suo PDF
+accanto (il PDF rinominato, spostato o cestinato) si vede sempre, così non si
+perde; la ricerca e il selettore rapido le trovano comunque. Lo stesso fanno
+gli XMP con `craft.tree-show-xmp` ([File Craft](craft-files.md)). La regola è
+`hiddenInTree` in `apps/client/src/panels/explorer-hiding.ts`.
+
+Un documento che non è una nota dice il suo formato con l'icona: un Word, un
+foglio, un disegno, una Base (`.base`, l'icona delle raccolte). Quando due
+voci dello stesso livello avrebbero lo stesso nome senza estensione
+(`Indice letture.md` e `Indice letture.base`), quella che non è una nota
+Markdown mostra anche l'estensione, in grigio: «Indice letture.base»
+(`namesWithExtension`, nello stesso file).
 «Mostra la cartella degli allegati», dalla palette, apre nell'albero la
 cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati nelle note (i file portati sulla lavagna vanno dove dice
@@ -82,8 +101,8 @@ primo allegato. Una cartella che comincia con `./` segue la nota, come in
 Obsidian: con `./` l'allegato va accanto alla nota, con `./allegati` in una sua
 sottocartella, e un `![[foto.png]]` nudo si cerca prima lì. Il comando apre
 allora quella della nota aperta. Lo stesso vale per `files.new-note-folder`:
-con `./` una nota nuova nasce accanto a quella aperta, e vince sullo spazio
-attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
+con `./`, il valore di serie, una nota nuova nasce accanto a quella aperta, e
+vince sullo spazio attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
 tutto, e senza una nota aperta si parte dalla radice. La regola è
 `fub_abi::rules::folders::for_note`, con la gemella `folderForNote` nella shell.
 Il titolo del cassetto dice «Note», o il nome dello spazio attivo, e porta due
@@ -214,7 +233,8 @@ espanse e lo spazio attivo seguono il path nuovo, e l'esito offre «Annulla».
 
 Il menu di una voce dell'albero, cartella, nota o allegato, è lo stesso dalla
 sua riga e dalla voce intera: tasto destro, tasto Menu o Maiusc+F10 sulla voce
-a fuoco. Solo il titolo del pannello e lo spazio sotto l'ultima voce aprono
+a fuoco. Da tastiera il fuoco va sulla prima voce del menu: per una cartella è
+«Nuova nota qui», e Invio crea lì la nota. Solo il titolo del pannello e lo spazio sotto l'ultima voce aprono
 il menu della radice, che crea nello spazio attivo.
 
 ## Trascinare

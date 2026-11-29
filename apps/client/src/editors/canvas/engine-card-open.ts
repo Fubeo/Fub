@@ -302,11 +302,18 @@ export const cardOpenMethods = {
     return this._options.onOpenPathBeside ?? null;
   },
 
-  /** «Apri» del menu di una scheda di file (T17): il file si apre nel riquadro. */
-  _openFileNode(this: CanvasEngine, node: CanvasNode): void {
+  /**
+   * «Apri» del menu di una scheda di file (T17) e della sua testata (UX-718):
+   * il file si apre nel riquadro; con `beside` (Ctrl+clic su «Apri») accanto,
+   * o nello stesso riquadro nella finestra stretta, come «Apri a lato per
+   * questo».
+   */
+  _openFileNode(this: CanvasEngine, node: CanvasNode, beside = false): void {
     if (node.type !== "file" || !node.file) return;
     const path = `/${node.file.replace(/^\/+/, "")}${node.subpath ?? ""}`;
-    void this._options.onOpenPath?.(path, this._options.documentId);
+    const open = beside ? this._besideOpener() ?? this._options.onOpenPath : this._options.onOpenPath;
+    if (!open) return;
+    void Promise.resolve(open(path, this._options.documentId)).catch((error: unknown) => this._showIntakeError(error));
   },
 
   /**

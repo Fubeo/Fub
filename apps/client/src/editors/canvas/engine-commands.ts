@@ -454,7 +454,10 @@ export const commandsMethods = {
         };
       case "canvas.edit":
         return {
-          disabled: () => writable() ?? (only()?.type === "text" ? null : t("canvas.commands.why.one_text")),
+          // Il testo di una scheda, o il nome di un gruppo (UX-716: F2 e
+          // «Rinomina il gruppo» del suo menu e di Ctrl+/: un nome solo).
+          label: () => (only()?.type === "group" ? t("canvas_menu.rename_group") : null),
+          disabled: () => writable() ?? (only()?.type === "text" || only()?.type === "group" ? null : t("canvas.commands.why.one_text_or_group")),
           // Apre il campo della scheda: `value` è il testo che vi si registra.
           op: (input) => {
             const one = only();
@@ -462,7 +465,7 @@ export const commandsMethods = {
           },
           run: () => {
             const one = only();
-            if (one?.type === "text") this._beginCardEdit(one);
+            if (one?.type === "text" || one?.type === "group") this._beginCardEdit(one);
           },
         };
       case "canvas.open":

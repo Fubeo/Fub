@@ -164,7 +164,8 @@ fn a_new_folder_base_plans_no_property_and_derives_the_ones_it_names() {
 }
 
 /// IMP-1804: una Base dentro la cartella che filtra non elenca il suo
-/// file `.base`, né quello di un'altra Base, nemmeno senza filtro.
+/// file `.base`, né quello di un'altra Base, nemmeno senza filtro; UX-411: né
+/// le annotazioni di un PDF (`.pdf.fubann`).
 #[test]
 fn a_base_never_lists_base_files() {
     let folder = "filters:\n  condition:\n    file: path\n    op: in_folder\n    value: \"Progetti\"\nviews:\n  - name: \"Tabella\"\n    type: table\n";
@@ -172,6 +173,7 @@ fn a_base_never_lists_base_files() {
     let rows = json!([
         {"doc":"Progetti/Progetti.base","props":{}},
         {"doc":"Progetti/Altra.BASE","props":{}},
+        {"doc":"Progetti/Bando.pdf.fubann","props":{}},
         {"doc":"Progetti/Sito.md","props":{}},
         {"doc":"Progetti/.base","props":{}},
         {"doc":"Progetti/base.md","props":{}}

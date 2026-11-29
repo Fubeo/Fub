@@ -12,6 +12,12 @@ import type { Lifetime } from "../ui/lifetime";
 /// `appearance.zoom` ammette.
 export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
+/// Il posto dell'avviso dello zoom e di quello della dimensione del testo: ogni
+/// passo riscrive l'avviso a galla invece di aprirne un altro, e il valore non
+/// va fra gli avvisi da leggere (UX-6202). La barra di stato lo mostra già.
+export const ZOOM_SLOT = "zoom";
+export const TEXT_SIZE_SLOT = "text-size";
+
 export async function zoomBy(step: -1 | 0 | 1): Promise<void> {
   try {
     const entries = await settings();
@@ -22,7 +28,7 @@ export async function zoomBy(step: -1 | 0 | 1): Promise<void> {
     if (step < 0) next = [...ZOOM_STEPS].reverse().find((value) => value < now - 0.001) ?? ZOOM_STEPS[0]!;
     if (Math.abs(next - now) < 0.001) return;
     await api.setSetting("appearance.zoom", next);
-    notify(t("shell.zoom_now", { percent: Math.round(next * 100) }), "info");
+    notify(t("shell.zoom_now", { percent: Math.round(next * 100) }), "info", undefined, { slot: ZOOM_SLOT });
   } catch (error) {
     notify(t("shell.zoom_failed", { reason: errorText(error) }), "guasto");
   }
@@ -40,7 +46,7 @@ export async function textSizeBy(step: -1 | 1): Promise<void> {
     const next = Math.min(TEXT_SIZE.max, Math.max(TEXT_SIZE.min, Math.round(now) + step));
     if (next === now) return;
     await api.setSetting("appearance.body", next);
-    notify(t("shell.text_size_now", { size: next }), "info");
+    notify(t("shell.text_size_now", { size: next }), "info", undefined, { slot: TEXT_SIZE_SLOT });
   } catch (error) {
     notify(t("shell.text_size_failed", { reason: errorText(error) }), "guasto");
   }

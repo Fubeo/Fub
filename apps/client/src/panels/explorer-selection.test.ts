@@ -364,6 +364,24 @@ describe("scelta multipla dell'albero", () => {
       expect(bar().hidden).toBe(true);
       expect(sel.paths()).toEqual(["a.md"]);
     });
+
+    it("un clic e tre Ctrl-clic fanno «4 scelte»; tolta, la nota aperta non rientra (UX-416)", () => {
+      opens();
+      click("a.md");
+      for (const path of ["b.md", "c.md", "d.md"]) click(path, { ctrlKey: true });
+      expect(sel.paths()).toEqual(["a.md", "b.md", "c.md", "d.md"]);
+      expect(count()).toBe("4 scelte");
+      click("a.md", { ctrlKey: true });
+      click("b.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["c.md", "d.md"]);
+      expect(count()).toBe("2 scelte");
+    });
+
+    it("una nota aperta che l'albero non mostra non entra nella scelta (UX-416)", () => {
+      current = "altrove/x.md";
+      click("b.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["b.md"]);
+    });
   });
 
   it("allo smontaggio toglie la barra e il segno sulla lista", () => {

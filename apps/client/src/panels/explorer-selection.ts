@@ -13,7 +13,9 @@
 // Senza una scelta fatta con Ctrl o Maiusc, la nota aperta da un clic semplice
 // sull'albero (o da Invio sulla sua riga) **è** la scelta: chi la clicca la
 // vede evidenziata e la conta (UX-1807). Il primo Ctrl-clic su un'altra nota
-// parte quindi da lei e la scelta è di due; un Ctrl-clic su lei stessa la
+// parte quindi da lei e la scelta è di due, come in un gestore di file: un
+// clic e cinque Ctrl-clic fanno «6 scelte», non «5» con sei righe accese
+// (UX-416). Tolta col Ctrl-clic, non ci rientra. Un Ctrl-clic su lei stessa la
 // sceglie da sola, con la barra. La barra non compare per la sola nota
 // aperta: aprire una nota è il gesto di ogni momento, e una barra a ogni
 // apertura coprirebbe il fondo dell'albero per gesti che il menu della riga

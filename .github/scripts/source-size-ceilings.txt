@@ -50,7 +50,7 @@
 2168 apps/client/src/ui/node.ts
 1886 crates/fub-abi/src/command.rs
 1928 crates/fub-abi/src/grid_bytes.rs
-2451 crates/fub-abi/tests/a_named_rule_is_declared/regole.rs # una tabella sola (l'allowlist delle regole di un nome): divisa si leggerebbe peggio
+2488 crates/fub-abi/tests/a_named_rule_is_declared/regole.rs # una tabella sola (l'allowlist delle regole di un nome): divisa si leggerebbe peggio
 1603 crates/fub-abi/tests/dependency_invariant.rs
 1677 crates/fub-abi/tests/wit_additivity.rs
 1598 crates/fub-app/src/resources.rs
@@ -74,7 +74,6 @@
 2039 crates/fub-features/src/draw/interop.rs
 1641 crates/fub-features/src/graph.rs
 1580 crates/fub-features/src/lavagna/note.rs
-1593 crates/fub-features/src/note_types.rs
 1849 crates/fub-features/tests/commands_e2e.rs
 2330 crates/fub-features/tests/lavagna.rs
 1614 crates/fub-features/tests/properties_view_e2e.rs

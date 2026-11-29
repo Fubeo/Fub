@@ -48,7 +48,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   della modalità che si apre dalla banda dove scende la pila. Un avviso che
   parla di uno **stato** di una nota (non si salva, la bozza non si scrive, è
   cambiata da fuori, è in conflitto) è uno per nota, la nomina col titolo e si ritira quando lo stato
-  finisce; lo storico lo tiene. Il cambio da fuori e il conflitto lo dicono
+  finisce; lo storico lo tiene. Un avviso che dice una **lettura** (lo zoom
+  dell'interfaccia, la dimensione del testo) ha un posto (`slot` di
+  `notify`): ogni passo riscrive il toast che tiene quel posto, dov'è, col
+  tempo che riparte, invece di aprirne un altro; non entra nello storico e non
+  conta fra i non letti, ma il lettore di schermo lo annuncia a ogni passo. Il cambio da fuori e il conflitto lo dicono
   la riga del foglio e la barra del conflitto: l'avviso a galla c'è solo se la
   nota non si vede, e se ne va quando la si apre. Un vault senza rilevamento delle modifiche esterne lo dice in testa al
   centro con «Riapri il vault», che scrive ciò che è in sospeso, chiude il

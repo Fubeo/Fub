@@ -44,6 +44,7 @@ mod catalog;
 pub use catalog::*;
 mod catalog_keys;
 mod catalog_math;
+mod catalog_tree;
 use catalog_keys::*;
 mod editor_specs;
 use editor_specs::*;

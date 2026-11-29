@@ -280,6 +280,25 @@ describe("il contestuale di una voce dell'albero", () => {
     expect(createdIn(host)).toEqual(["Guida"]);
   });
 
+  // UX-1803: tutto da tastiera. Shift+F10 sulla cartella a fuoco apre il suo
+  // menu col fuoco sulla prima voce, «Nuova nota qui», e Invio (il pulsante
+  // a fuoco) la sceglie.
+  it("da tastiera: Shift+F10 sulla cartella mette a fuoco «Nuova nota qui»", async () => {
+    const host = await start();
+    const folder = item("Guida");
+    folder.focus();
+    folder.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
+    await quiet();
+    const focused = document.activeElement as HTMLElement | null;
+    expect(focused?.closest("#context-menu")).not.toBeNull();
+    expect(focused?.querySelector(".menu-label")?.textContent).toBe("Nuova nota qui");
+    // È un <button> vero: Invio lo attiva nel browser, che happy-dom non imita.
+    expect(focused?.tagName).toBe("BUTTON");
+    focused!.click();
+    await waitFor("la nota nuova si chiede", () => createdIn(host).length === 1);
+    expect(createdIn(host)).toEqual(["Guida"]);
+  });
+
   it("sulla riga di una cartella, come col puntatore, la nota nasce nella cartella", async () => {
     const host = await start();
     contextOn(row("Progetti")!.querySelector(".row-name")!);

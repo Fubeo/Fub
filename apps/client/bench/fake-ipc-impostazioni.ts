@@ -903,7 +903,7 @@ export const DAY_FOLDER: readonly SettingEntry[] = DAY_PAGE ? [{
     description: "Dove nascono le note del giorno.",
     group: "Note del giorno",
     scope: "vault",
-    kind: { kind: "text", default: "Daily" },
+    kind: { kind: "text", default: "" },
     program_writable: true,
   },
   value: "Diario",

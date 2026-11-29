@@ -4412,6 +4412,11 @@ kbd,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* L'estensione di una voce che accanto ha una nota col suo stesso nome
+   (`Indice letture.base`), in grafite: distingue senza gridare. */
+.row-ext {
+  color: var(--muted);
+}
 
 /* **La colonna dell'icona**, larga `--drawer-icon` per tutti: l'emoji scelta,
    la cartella, o il foglietto disegnato qui sotto per chi non ne ha una. */
@@ -14576,6 +14581,31 @@ input.canvas-toolbar-item {
 .canvas-node-link.selected > .canvas-node-handle > .canvas-connect {
   opacity: 1;
 }
+/* «Apri» (UX-718): un'azione testuale della testata, d'accento come
+   «Estrai in una nota…»; compare come →. */
+.canvas-node-open {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-chip);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  opacity: 0;
+}
+.canvas-node-open:hover,
+.canvas-node-open:focus-visible {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.canvas-node-open:active {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+}
+.canvas-node-file:hover > .canvas-node-handle > .canvas-node-open,
+.canvas-node-file[data-hover-held] > .canvas-node-handle > .canvas-node-open,
+.canvas-node-file:focus-within > .canvas-node-handle > .canvas-node-open,
+.canvas-node-file.selected > .canvas-node-handle > .canvas-node-open {
+  opacity: 1;
+}
 /* La scheda attiva (T14, D-10 a, prototipo T25): l'accento pieno e un alone,
    «Esc per uscire» nella riga del titolo; il → non serve mentre si lavora
    dentro. La scheda in scrittura (T41) è attiva anche lei: stesso anello. */
@@ -15093,6 +15123,26 @@ input.canvas-toolbar-item {
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
+/* Il nome del gruppo in scrittura (UX-716): la voce dell'etichetta, nel suo
+   posto (il riempimento del campo esce dal margine del corpo), sulla carta
+   del campo; il gruppo che sale sopra le schede resta trasparente, così le
+   schede si vedono. */
+.canvas-node-group:has(> .canvas-card-body > .canvas-field-editor) {
+  background: transparent;
+}
+.canvas-node-group > .canvas-card-body > .canvas-field-editor {
+  width: calc(100% + 2 * var(--space-3));
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.canvas-node-group > .canvas-card-body > .canvas-field-editor::placeholder {
+  color: var(--muted);
+}
 .canvas-group-bg {
   display: block;
   margin-top: var(--space-2);
@@ -15130,9 +15180,19 @@ input.canvas-toolbar-item {
   text-align: left;
   white-space: normal;
 }
+/* «Estrai in una nota…» (UX-715) non sta su ogni scheda: compare come →, al
+   passaggio, col fuoco o con la scheda scelta. Resta nel flusso (solo
+   l'opacità cambia), così il taglio sulle righe intere non si muove. */
 .canvas-convert-note {
   display: block;
   margin-top: var(--space-3);
+  opacity: 0;
+}
+.canvas-node:hover .canvas-convert-note,
+.canvas-node[data-hover-held] .canvas-convert-note,
+.canvas-node:focus-within .canvas-convert-note,
+.canvas-node.selected .canvas-convert-note {
+  opacity: 1;
 }
 .canvas-convert-note:hover,
 .canvas-convert-note:focus-visible,
@@ -17855,6 +17915,23 @@ input.canvas-toolbar-item {
   display: flex;
   flex: none;
   gap: var(--space-3);
+}
+/* La riga che apre il gruppo dei promemoria già suonati (impostazione
+   «All'avvio, anche i promemoria già suonati»): un'intestazione sommessa,
+   non una riga da spuntare. La riga dopo di lei non ripete il filetto. */
+.reminders-group {
+  padding: var(--space-5) 0 var(--space-2);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.reminders-group:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.reminders-group + .reminders-row {
+  border-top: 0;
 }
 .reminders-more {
   padding: var(--space-4) 0 0;
