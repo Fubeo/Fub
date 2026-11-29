@@ -101,6 +101,12 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   restano nel carattere dell'interfaccia. In Live, col cursore in un
   collegamento, Maiusc+Alt+Invio apre la scheda col fuoco sulla prima azione;
   Esc riporta il fuoco nel testo.
+- **Piano prima di applicare.** La palette esegue in un passo un comando che
+  non scrive, o che scrive un documento solo ed è reversibile
+  (`scope.reach = document`: `note.create`, `note.daily`, le note da un
+  modello o da un tipo). Chi scrive oltre un documento, o non si annulla,
+  passa prima da «Anteprima…» (`dry_run`) e poi «Applica»
+  (`needsPlan` in `apps/client/src/ui/palette.ts`).
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
   regex, tolleranza, parola intera) e «Sostituisci nel vault»: prima il piano
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e

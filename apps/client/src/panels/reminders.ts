@@ -168,6 +168,7 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
       onPress: () => void markDone(row, entry, doneButton, say),
     });
     doneButton.setAttribute("aria-label", t("reminders.startup.done_named", { task: title.textContent }));
+    doneButton.dataset.done = "";
     actions.append(openButton, doneButton);
     row.append(text, actions);
     rows.set(row, entry);
@@ -192,9 +193,20 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
       const still = fresh.reminders.some((each) => each.doc === entry.doc && each.at === entry.at && each.when === entry.when);
       if (still) await port.done(entry.doc, entry.at);
       if (own.closed) return;
+      // Il fuoco era sul «Fatto» della riga che se ne va: passa al «Fatto»
+      // della riga dopo (o di quella prima), così la tastiera non lo perde.
+      const next = (row.nextElementSibling ?? row.previousElementSibling) as HTMLElement | null;
+      const hadFocus = row.contains(document.activeElement);
       row.remove();
       rows.delete(row);
-      if (rows.size === 0) handle?.close(null);
+      // L'ultimo fatto chiude il dialogo: non resta niente da decidere, e un
+      // dialogo vuoto chiederebbe un clic in più per dire «niente».
+      if (rows.size === 0) {
+        handle?.close(null);
+        return;
+      }
+      retitle();
+      if (hadFocus) next?.querySelector<HTMLButtonElement>("button[data-done]")?.focus();
     } catch (error) {
       if (own.closed) return;
       button.disabled = false;
@@ -203,9 +215,19 @@ export function showPastReminders(list: ReminderList, port: RemindersPort, lifet
     }
   };
 
-  const count = list.reminders.length;
+  /// Il titolo conta le righe ancora aperte; oltre il limite dice «N+».
+  const titleFor = (count: number): string =>
+    count === 1 && !list.more
+      ? t("reminders.startup.title.one")
+      : t("reminders.startup.title", { count: list.more ? `${count}+` : String(count) });
+  /// Riscrive il titolo dopo un «Fatto» (IMP-4804).
+  const retitle = (): void => {
+    const heading = handle?.element.querySelector(".kit-dialog-title");
+    if (heading) heading.textContent = titleFor(rows.size);
+  };
+
   handle = openDialog<null>({
-    title: count === 1 ? t("reminders.startup.title.one") : t("reminders.startup.title", { count: list.more ? `${count}+` : String(count) }),
+    title: titleFor(list.reminders.length),
     description: t("reminders.startup.description"),
     body,
     actions: [{ id: "close", label: t("reminders.startup.close"), kind: "primary", value: null, autofocus: true }],

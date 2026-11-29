@@ -520,7 +520,7 @@ describe("la superficie Markdown", () => {
       vi.restoreAllMocks();
     }
   });
-  it("shows all P05 commands, collects template arguments and confirms a daily plan", async () => {
+  it("shows all P05 commands, collects template arguments and opens the daily note in one step", async () => {
     const previousDoc = state.currentDoc;
     state.currentDoc = "notes/current.md";
     const ids = [
@@ -543,8 +543,10 @@ describe("la superficie Markdown", () => {
       id, title: id, description: id, keybinding: null, params: params(id),
       scope: {
         writes: id !== "note.random",
-        reach: id === "note.insert_template" || id === "note.insert_datetime"
-          ? "document" as const : "vault" as const,
+        // Come `TemplateCommands::specs`: chi crea una nota sola o scrive nella
+        // nota aperta tocca un documento; `note.extract` e `note.merge` il vault.
+        reach: id === "note.extract" || id === "note.merge" || id === "note.random"
+          ? "vault" as const : "document" as const,
         reversible: true,
       },
       surfaces: ["slash" as const],
@@ -596,14 +598,11 @@ describe("la superficie Markdown", () => {
       document.querySelector<HTMLInputElement>("#command-palette form input")!.value = "2024-02-29";
       document.querySelector<HTMLFormElement>("#command-palette form")!
         .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith(
-        "note.daily", { date: "2024-02-29" }, "dry_run",
-      ));
-      expect(invoke).not.toHaveBeenCalledWith("note.daily", expect.anything(), "apply");
-      document.querySelector<HTMLButtonElement>("#command-palette .palette-actions .primary")!.click();
+      // Una nota nuova non chiede il piano: un invio la crea e la apre (IMP-4805).
       await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith(
         "note.daily", { date: "2024-02-29" }, "apply",
       ));
+      expect(invoke).not.toHaveBeenCalledWith("note.daily", expect.anything(), "dry_run");
       await open();
       document.querySelector<HTMLElement>('#command-palette [data-command-id="note.merge"]')!.click();
       document.querySelector<HTMLTextAreaElement>("#command-palette form textarea")!.value =
