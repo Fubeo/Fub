@@ -12,17 +12,14 @@ import { NOTE_FROM_TYPE, noteTypeOf, TYPE_KEY, type NoteTypeState } from "./note
 import { api } from "../host/ipc";
 import { openVaultRoot } from "./store";
 import { createNote } from "./vault";
+import { relationLink } from "../rules/relation-link";
 
 /// Quante note l'editor mostra, come la finestra dei nomi (`MAX_NAMES`).
 const SHOWN = 20;
 /// Quante note con un tipo si guardano per trovarne venti di un tipo solo.
 const TYPED_WINDOW = 200;
 
-/// Il link che una Relazione scrive per un documento: la pagina intera, senza
-/// `.md` (`[[Libri/Dune]]`), che si risolve da ogni nota.
-export function relationLink(doc: string): string {
-  return `[[${doc.replace(/\.md$/i, "")}]]`;
-}
+export { relationLink };
 
 export function relationNote(doc: string): RelationNote {
   return { doc, link: relationLink(doc) };

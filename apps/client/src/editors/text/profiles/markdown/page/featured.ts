@@ -13,7 +13,8 @@ import type { NoteType } from "../../../../../state/note-types";
 import type { PropertyEntry } from "../properties";
 import { liveStrings } from "../strings";
 import type { PropertyTypes } from "./properties/kind";
-import { propertyRow, type PropertyRowHost } from "./properties/row";
+import { linkerRow, propertyRow, type PropertyRowHost } from "./properties/row";
+import { sameLinkers, type RelationLinkers } from "../../../../../state/relation-linkers";
 import { TYPE_KEY } from "./note-type";
 
 /// Quante proprietà stanno in evidenza in una nota senza tipo.
@@ -73,13 +74,17 @@ export interface PageProperties {
   readonly types: PropertyTypes;
   /// Il tipo della nota, se ne ha uno che si legge: «In evidenza» scrive lì.
   readonly type: NoteType | null;
+  /// «Collegata da»: le note che legano questa con una Relazione, per
+  /// chiave. Righe di sola lettura in fondo, calcolate e non del file:
+  /// non contano in «Altre N».
+  readonly linkers: RelationLinkers;
 }
 
 export function samePageProperties(a: PageProperties | null, b: PageProperties | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return a.display === b.display && a.unreadable === b.unreadable && a.open === b.open && a.types === b.types
-    && JSON.stringify(a.type) === JSON.stringify(b.type)
+    && JSON.stringify(a.type) === JSON.stringify(b.type) && sameLinkers(a.linkers, b.linkers)
     && sameEntries(a.featured, b.featured) && sameEntries(a.rest, b.rest);
 }
 
@@ -115,7 +120,7 @@ export function propertiesElement(model: PageProperties, host: PropertiesHost, l
   }
   if (model.open) return null;
   const total = model.featured.length + model.rest.length;
-  if (total === 0 && !host.editable) return null;
+  if (total === 0 && model.linkers.length === 0 && !host.editable) return null;
   const section = document.createElement("div");
   // Il tasto destro qui dà il menu delle proprietà, come sul frontmatter
   // (`surface.ts`, `writingMenu`).
@@ -135,6 +140,8 @@ export function propertiesElement(model: PageProperties, host: PropertiesHost, l
       ? entry.key === TYPE_KEY ? null : model.featured.includes(entry)
       : model.rest.length > 0 ? model.featured.includes(entry) : null;
     const children: HTMLElement[] = rows.map((entry) => propertyRow(entry, host, life, featuredFlag(entry)));
+    // «Collegata da» in fondo alle voci del file, quando si vedono.
+    if (model.display === "visible" || more) children.push(...model.linkers.map((group) => linkerRow(group, host, life)));
     if (hidden > 0) {
       const toggle = document.createElement("button");
       toggle.type = "button";

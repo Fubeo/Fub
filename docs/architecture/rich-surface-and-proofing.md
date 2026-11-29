@@ -25,10 +25,10 @@ l'IPC.
   accordi, dice lo stato del documento (`standing`, da
   `editors/rich/standing.ts`: in sola lettura «Che cosa manca?» elenca le
   voci di `missing` della proiezione, con un «Vai» per quelle che stanno in
-  un blocco) e mostra in una riga soltanto un testo
-  illeggibile o un motore che non si è caricato.
-  Il motore (`editors/rich/engine.ts`, ProseMirror) è un chunk caricato con un
-  import dinamico; una superficie smontata prima che arrivi non monta niente.
+  un blocco) e mostra in una riga soltanto un testo illeggibile o un motore
+  che non si è caricato. Il motore (`editors/rich/engine.ts`, ProseMirror) è
+  un chunk caricato con un import dinamico; smontata prima, la superficie non
+  monta niente. Intanto un clic dà il fuoco al foglio, che lo passa al testo.
 - `editors/rich/closed.ts` tiene fuori dal buffer ciò che il formato
   rifiuterebbe al salvataggio (`host.rich.locked.*`). Un blocco chiuso
   (`locked`) si disegna segnato, senza cursore (`contenteditable="false"`), e

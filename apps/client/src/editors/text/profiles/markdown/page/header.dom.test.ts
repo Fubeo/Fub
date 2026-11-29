@@ -441,6 +441,90 @@ describe("la testata in Lettura", () => {
   });
 });
 
+describe("«Collegata da» (#479)", () => {
+  const GROUP = [{ key: "libri", docs: ["Libri/Dune.md", "Libri/Fondazione.md"], more: 3 }];
+  const port = () => ({ search: async () => [], open: vi.fn() });
+
+  function mountLinked(doc: string, linkers = GROUP, display: PropertiesDisplay = "visible") {
+    const relations = port();
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        extensions: [
+          markdown({ base: markdownGrammar }),
+          livePreview({ openWikilink() {}, searchTag() {} }),
+          Prec.highest(liveReveal.of("mai")),
+          propertiesDisplay.of(display),
+          blocksMode({ page: () => "Nota", rename: async () => null, relations, relationLinkers: () => linkers }),
+        ],
+      }),
+    });
+    parsedView(view);
+    views.push(view);
+    return { view, relations };
+  }
+
+  const linked = (root: ParentNode) => root.querySelector<HTMLElement>(".cm-fub-page-prop[data-linkers]");
+
+  it("in Scrittura: una riga di sola lettura in fondo, coi nomi che aprono la nota", () => {
+    const { view, relations } = mountLinked(NOTE);
+    const root = header(view);
+    expect(rows(root)).toEqual(["tipo", "stato", "scadenza", "persone", "libri"]);
+    const row = linked(root)!;
+    expect(row.dataset.kind).toBe("relation");
+    expect(row.dataset.key).toBe("libri");
+    // La chiave è un testo anche in Scrittura: niente menu, niente editor.
+    const key = row.querySelector(".cm-fub-page-prop-key")!;
+    expect(key.tagName).toBe("SPAN");
+    expect(key.textContent).toBe("Collegata da · libri");
+    expect(key.getAttribute("title"), "la colonna stretta taglia l'etichetta").toBe("Collegata da · libri");
+    expect(row.querySelector("button")).toBeNull();
+    expect(row.querySelector(".cm-fub-page-prop-value")!.textContent).toBe("Dune, Fondazione e altre 3");
+    const names = [...row.querySelectorAll<HTMLAnchorElement>("a.cm-fub-prop-rel")];
+    expect(names.map((name) => name.dataset.link)).toEqual(["[[Libri/Dune]]", "[[Libri/Fondazione]]"]);
+    names[0]!.click();
+    expect(relations.open).toHaveBeenCalledWith("[[Libri/Dune]]");
+    // «Altre N» conta solo le voci del file; la riga resta in fondo.
+    expect(toggle(root)?.textContent).toBe("Altre 2 proprietà");
+    toggle(root)!.click();
+    expect(rows(header(view))).toEqual(["tipo", "stato", "scadenza", "persone", "luogo", "budget", "libri"]);
+  });
+
+  it("una nota senza proprietà ma legata mostra la sezione, anche in Lettura", () => {
+    const { view } = mountLinked("Solo testo.", [{ key: "libri", docs: ["Io.md"], more: 0 }]);
+    expect(linked(header(view))?.textContent).toContain("Io");
+    const element = document.createElement("div");
+    document.body.append(element);
+    const relations = port();
+    const unmount = mountReadingHeader(element, EditorState.create({ doc: "Solo testo." }), {
+      page: () => "Nota",
+      relations,
+      relationLinkers: () => [{ key: "libri", docs: ["Io.md"], more: 1 }],
+    }, "visible", { open: false, set: () => {} });
+    const row = linked(element)!;
+    expect(row.querySelector(".cm-fub-page-prop-value")!.textContent).toBe("Io e un'altra");
+    row.querySelector<HTMLElement>("a.cm-fub-prop-rel")!.click();
+    expect(relations.open).toHaveBeenCalledWith("[[Io]]");
+    unmount();
+  });
+
+  it("in `hidden` sta dietro «Altre N», che non cambia numero; in `source` non c'è", () => {
+    const hidden = header(mountLinked(NOTE, GROUP, "hidden").view);
+    expect(linked(hidden)).toBeNull();
+    expect(toggle(hidden)?.textContent).toBe("Altre 6 proprietà");
+    toggle(hidden)!.click();
+    expect(linked(hidden)).not.toBeNull();
+    expect(header(mountLinked(NOTE, GROUP, "source").view).querySelector(".cm-fub-page-props")).toBeNull();
+  });
+
+  it("senza gruppi non c'è nessuna riga in più", () => {
+    const root = header(mountLinked(NOTE, []).view);
+    expect(linked(root)).toBeNull();
+    expect(rows(root)).toEqual(["tipo", "stato", "scadenza", "persone"]);
+  });
+});
+
 describe("sul corpus", () => {
   const cases = (corpus as { name: string; source: string }[]);
 

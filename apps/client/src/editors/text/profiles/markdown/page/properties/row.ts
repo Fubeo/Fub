@@ -7,6 +7,8 @@ import type { PropertyEntry } from "../../properties";
 import { liveStrings } from "../../strings";
 import { openWebLink } from "../../../../../../ui/web-viewer";
 import { TYPE_KEY } from "../note-type";
+import { relationLink } from "../../../../../../rules/relation-link";
+import type { LinkerGroup } from "../../../../../../state/relation-linkers";
 import { emptyValue, KIND_ICONS, linkName, optionOf, outsideOptions, rowIcon, rowKind, type PropertyTypes, type RowKind } from "./kind";
 import { chipElement, figure, longDate, optionElement, personElement, relationElement, relationItems, typeName, type PropertyRowHost } from "./values";
 
@@ -223,14 +225,59 @@ export function propertyRow(entry: PropertyEntry, host: PropertyRowHost, life: L
   } else if (kind.kind === "relation" && host.relations) {
     // In Lettura e in sola lettura i nomi sono link veri: il clic (o Invio)
     // apre la nota.
-    const relations = host.relations;
-    life.listen(value, "click", (event) => {
-      const named = (event.target as Element | null)?.closest<HTMLElement>(".cm-fub-prop-rel");
-      if (!named?.dataset.link) return;
-      event.preventDefault();
-      relations.open(named.dataset.link);
-    });
+    openNamedNotes(value, host.relations, life);
   }
+  row.append(key, value);
+  return row;
+}
+
+/// I nomi delle note dentro `value` (`.cm-fub-prop-rel`, link veri) aprono la
+/// nota al clic (e a Invio, che sul link è un clic).
+function openNamedNotes(value: HTMLElement, relations: NonNullable<PropertyRowHost["relations"]>, life: Lifetime): void {
+  life.listen(value, "click", (event) => {
+    const named = (event.target as Element | null)?.closest<HTMLElement>(".cm-fub-prop-rel");
+    if (!named?.dataset.link) return;
+    event.preventDefault();
+    relations.open(named.dataset.link);
+  });
+}
+
+/// Una riga «Collegata da · chiave» (`state/relation-linkers.ts`): le note
+/// che legano questa con la Relazione `group.key`, calcolate dall'indice e
+/// non scritte nel file. Sempre di sola lettura, anche in Scrittura: niente
+/// menu né editor; i nomi sono link veri che aprono la nota, e «e altre N»
+/// è testo.
+export function linkerRow(group: LinkerGroup, host: PropertyRowHost, life: Lifetime): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "cm-fub-page-prop";
+  row.dataset.kind = "relation";
+  row.dataset.linkers = "";
+  row.dataset.key = group.key;
+  const key = document.createElement("span");
+  key.className = "cm-fub-page-prop-key";
+  const name = document.createElement("span");
+  name.className = "cm-fub-page-prop-name";
+  name.textContent = liveStrings.t("page.properties.linked_from", { key: group.key });
+  // Tutta l'etichetta: nella colonna stretta (700 px) si taglia, e la chiave
+  // è la parte che conta.
+  key.title = name.textContent;
+  key.replaceChildren(...[figure(KIND_ICONS.relation)].filter((node): node is SVGElement => node !== null), name);
+  const value = document.createElement("span");
+  value.className = "cm-fub-page-prop-value";
+  const line = document.createElement("span");
+  line.className = "cm-fub-prop-rels";
+  group.docs.forEach((doc, index) => {
+    if (index > 0) line.append(", ");
+    line.append(relationElement(relationLink(doc), "page"));
+  });
+  if (group.more > 0) {
+    const more = document.createElement("span");
+    more.className = "cm-fub-prop-rel-text";
+    more.textContent = liveStrings.plural(group.more, "page.properties.linked_from.more.one", "page.properties.linked_from.more", { count: String(group.more) });
+    line.append(group.docs.length > 0 ? " " : "", more);
+  }
+  value.replaceChildren(line);
+  if (host.relations) openNamedNotes(value, host.relations, life);
   row.append(key, value);
   return row;
 }

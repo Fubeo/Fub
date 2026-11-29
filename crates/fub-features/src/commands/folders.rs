@@ -430,13 +430,18 @@ pub(super) fn folder_trash(
             args: serde_json::json!({ "entry": entry.as_str(), "to": original.as_str() }),
         })
         .collect();
-    Ok(CommandOutcome::notify(notify)
-        .undoable(Undo {
-            label: folder_text(U_FOLDER_TRASH, &folder, None, count, None),
-            steps,
-        })
-        .with_effect(CommandEffect::Custom {
-            ns: "fub.folder.trashed".into(),
-            payload: serde_json::json!({ "folder": folder }),
-        }))
+    let outcome = CommandOutcome::notify(notify).with_effect(CommandEffect::Custom {
+        ns: "fub.folder.trashed".into(),
+        payload: serde_json::json!({ "folder": folder }),
+    });
+    // Una cartella senza voci non ha niente da ripristinare: un annullamento
+    // vuoto la pila non lo ricorda, e un «Annulla» offerto lo stesso
+    // disferebbe il gesto di prima.
+    if count == 0 {
+        return Ok(outcome);
+    }
+    Ok(outcome.undoable(Undo {
+        label: folder_text(U_FOLDER_TRASH, &folder, None, count, None),
+        steps,
+    }))
 }

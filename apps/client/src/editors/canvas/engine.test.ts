@@ -622,6 +622,29 @@ describe("CanvasEngine", () => {
     engine.destroy();
   });
 
+  // IMP-722: «Aggiungi file» tre volte di fila metteva le schede tutte in
+  // `x=160, y=208`, una sopra l'altra.
+  it("i file aggiunti uno dopo l'altro dalla barra non si coprono", async () => {
+    const answers = ["Scena.pdf", "Conti con formule.xlsx", "Mappa del quartiere.svg"];
+    const pick = vi.fn(async () => answers.shift() ?? null);
+    const { engine, host } = mounted(canvasSource(), { onPickFile: pick });
+    const added = () => readCanvas(engine.getDoc()).nodes.filter((node) => node.type === "file" && !node.file?.startsWith("allegati/"));
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      host.querySelector<HTMLButtonElement>('[data-canvas-action="add-file"]')!.click();
+      await vi.waitFor(() => expect(added()).toHaveLength(attempt));
+    }
+    const cards = readCanvas(engine.getDoc()).nodes.filter((node) => node.type !== "group");
+    for (const card of added()) {
+      for (const other of cards) {
+        if (other.id === card.id) continue;
+        const covers = card.x < other.x + other.width && other.x < card.x + card.width
+          && card.y < other.y + other.height && other.y < card.y + card.height;
+        expect(covers, `${card.file} copre ${other.file ?? other.id}`).toBe(false);
+      }
+    }
+    engine.destroy();
+  });
+
   it("una ricevuta di deposito tardiva non inserisce allegati nel canvas cambiato", async () => {
     let release!: (paths: readonly string[]) => void;
     const deposit = vi.fn(() => new Promise<readonly string[]>((resolve) => { release = resolve; }));

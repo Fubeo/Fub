@@ -573,28 +573,6 @@ export async function importRemoteImage(url: string, doc: string): Promise<strin
   return relativeUrl(doc, receipt.id);
 }
 
-/** File/folder entries are expanded before the first asynchronous deposit. */
-export async function droppedFiles(data: DataTransfer): Promise<readonly File[]> {
-  const entries = Array.from(data.items, (item) => item.kind === "file" ? item.webkitGetAsEntry?.() : null)
-    .filter((entry): entry is FileSystemEntry => entry !== null && entry !== undefined);
-  if (!entries.length) return Array.from(data.files);
-  const files: File[] = [];
-  async function visit(entry: FileSystemEntry): Promise<void> {
-    if (entry.isFile) {
-      files.push(await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)));
-      return;
-    }
-    const reader = (entry as FileSystemDirectoryEntry).createReader();
-    for (;;) {
-      const children = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
-      if (!children.length) break;
-      for (const child of children) await visit(child);
-    }
-  }
-  for (const entry of entries) await visit(entry);
-  return files;
-}
-
 /// I titoli della nota che un link nomina, risolta dalla nota corrente come la
 /// risolverebbe il link; `page` vuota è la nota stessa.
 export async function noteHeadings(page: string): Promise<{ text: string; level: number }[]> {

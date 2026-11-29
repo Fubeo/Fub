@@ -491,10 +491,12 @@ function worldCenter(host: HTMLElement): { x: number; y: number } {
 }
 
 /** Il posto di una scheda nata dal menu: centrata sul centro della vista, agganciata a 8. */
-function bornAtCenter(host: HTMLElement, width: number, height: number) {
+function bornAtCenter(host: HTMLElement, width: number, height: number, engine?: CanvasEngine) {
   const center = worldCenter(host);
   const snap = (value: number) => Math.round(value / 8) * 8;
-  return { x: snap(center.x - 160), y: snap(center.y - 80), width, height };
+  const box = { x: snap(center.x - 160), y: snap(center.y - 80), width, height };
+  // Con `engine`, al posto libero più vicino come la GUI (IMP-042, IMP-722).
+  return engine ? nearFreeSpot((JSON.parse(engine.getDoc()) as { nodes: SpotObstacle[] }).nodes, box) : box;
 }
 
 function buttonOf(root: ParentNode, action: string): HTMLElement {
@@ -793,11 +795,7 @@ const SETUP: Readonly<Record<string, R8Setup>> = {
     {
       ...runCommand("canvas.add.text"),
       // Al centro della vista, o al posto libero più vicino (IMP-042).
-      ops: ({ engine, host }) => [{
-        op: "add_card",
-        text: "",
-        ...nearFreeSpot((JSON.parse(engine.getDoc()) as { nodes: SpotObstacle[] }).nodes, bornAtCenter(host, 320, 160)),
-      }],
+      ops: ({ engine, host }) => [{ op: "add_card", text: "", ...bornAtCenter(host, 320, 160, engine) }],
       why: "la scheda nasce vuota al centro della vista, o al posto libero più vicino, con la misura di sempre della GUI; il testo si scrive dopo",
     },
     {
@@ -821,13 +819,13 @@ const SETUP: Readonly<Record<string, R8Setup>> = {
       run(engine, "canvas.add.file");
       await settle();
     },
-    ops: ({ host }) => [{ op: "add_card", file: "Corsi/appunti.md", ...bornAtCenter(host, 320, 160) }],
-    why: "al centro della vista e 320×160 per ogni specie, come prima di T23",
+    ops: ({ engine, host }) => [{ op: "add_card", file: "Corsi/appunti.md", ...bornAtCenter(host, 320, 160, engine) }],
+    why: "al centro della vista, o al posto libero più vicino, e 320×160 per ogni specie, come prima di T23",
   },
   "main.card.add_link": {
     ...runCommand("canvas.add.link"),
-    ops: ({ host }) => [{ op: "add_card", url: "https://", ...bornAtCenter(host, 320, 120) }],
-    why: "il collegamento nasce con «https://» da completare, al centro della vista",
+    ops: ({ engine, host }) => [{ op: "add_card", url: "https://", ...bornAtCenter(host, 320, 120, engine) }],
+    why: "il collegamento nasce con «https://» da completare, al centro della vista o al posto libero più vicino",
   },
   "main.card.add_group": {
     via: "add-group",

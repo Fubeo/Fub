@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { fileUrl, importDropped, offerOutside, pickedFiles, readDropped, systemPath, type ImportPorts } from "./vault-transfer";
+import { droppedFiles, fileUrl, importDropped, offerOutside, pickedFiles, readDropped, systemPath, type ImportPorts } from "./vault-transfer";
 
 function ports(existing: Record<string, string[]> = {}) {
   const written: string[] = [];
@@ -65,6 +65,89 @@ describe("importare da fuori", () => {
     const one = file("a.md");
     const data = { items: [], files: [one] } as unknown as DataTransfer;
     expect(await readDropped(data)).toEqual({ files: [{ path: "a.md", file: one }], folders: [] });
+  });
+
+  // IMP-411, IMP-721: un file senza percorso su disco (un rilascio sintetico,
+  // un file da un altro programma) ha la voce del file system ma WebKitGTK ne
+  // rifiuta la lettura con «NotFoundError: Path does not exist» (provato con
+  // WebKitGTK 2.54); il `File` del rilascio ha i byte.
+  const pathless = (name: string) => ({
+    isFile: true,
+    isDirectory: false,
+    name,
+    file: (_ok: (f: File) => void, fail: (e: unknown) => void) => fail(new DOMException("Path does not exist", "NotFoundError")),
+  });
+
+  it("una voce senza percorso su disco entra coi byte del File del rilascio", async () => {
+    const pdf = file("Lettura.pdf", 4);
+    const data = { items: [{ kind: "file", webkitGetAsEntry: () => pathless("Lettura.pdf"), getAsFile: () => pdf }], files: [pdf] } as unknown as DataTransfer;
+    expect(await readDropped(data)).toEqual({ files: [{ path: "Lettura.pdf", file: pdf }], folders: [] });
+  });
+
+  it("una voce che non si legge per nessuna strada torna fra le illeggibili, senza rifiutare il resto", async () => {
+    const ok = file("ok.md");
+    const child = pathless("dentro.md");
+    const folder = {
+      isFile: false,
+      isDirectory: true,
+      name: "Cartella",
+      createReader: () => {
+        let done = false;
+        return { readEntries: (ok: (e: unknown[]) => void) => { ok(done ? [] : [child]); done = true; } };
+      },
+    };
+    const data = {
+      items: [
+        { kind: "file", webkitGetAsEntry: () => folder, getAsFile: () => null },
+        { kind: "file", webkitGetAsEntry: () => null, getAsFile: () => ok },
+      ],
+      files: [ok],
+    } as unknown as DataTransfer;
+    expect(await readDropped(data)).toEqual({
+      files: [{ path: "ok.md", file: ok }],
+      folders: ["Cartella"],
+      unreadable: ["Cartella/dentro.md"],
+    });
+  });
+
+  it("le illeggibili, un file che non si legge più e uno troppo grande si dicono in italiano, e il resto entra", async () => {
+    const { api, written } = ports();
+    const gone = file("sparito.pdf");
+    Object.defineProperty(gone, "arrayBuffer", { value: () => Promise.reject(new DOMException("The I/O read operation failed.", "NotReadableError")) });
+    const big = file("grande.pdf");
+    Object.defineProperty(big, "size", { value: 65 * 1024 * 1024 });
+    const outcome = await importDropped(
+      { files: [{ path: "sparito.pdf", file: gone }, { path: "grande.pdf", file: big }, { path: "ok.md", file: file("ok.md") }], folders: [], unreadable: ["Cartella/dentro.md"] },
+      "Letture",
+      api,
+      describeError,
+    );
+    expect(written).toEqual(["Letture/ok.md"]);
+    expect(outcome.skipped).toEqual([
+      { name: "sparito.pdf", reason: expect.stringContaining("non si è potuto leggere") },
+      { name: "grande.pdf", reason: expect.stringContaining("64 MiB") },
+      { name: "Cartella/dentro.md", reason: expect.stringContaining("Importa") },
+    ]);
+    for (const { reason } of outcome.skipped) expect(reason).not.toMatch(/Path does not exist|I\/O|byte/);
+  });
+
+  it("sulla lavagna un file senza percorso su disco arriva coi suoi byte; uno illeggibile ferma il gesto in italiano", async () => {
+    const png = file("schizzo.png", 8);
+    const ok = { items: [{ kind: "file", webkitGetAsEntry: () => pathless("schizzo.png"), getAsFile: () => png }], files: [png] } as unknown as DataTransfer;
+    expect(await droppedFiles(ok)).toEqual([png]);
+    const lost = { items: [{ kind: "file", webkitGetAsEntry: () => pathless("conti.xlsx"), getAsFile: () => null }], files: [] } as unknown as DataTransfer;
+    const error = await droppedFiles(lost).then(() => null, (e: unknown) => e as Error);
+    expect(error?.message).toContain("«conti.xlsx»");
+    expect(error?.message).not.toContain("Path does not exist");
+  });
+
+  it("un nome con «..» o un percorso assoluto non esce dalla cartella che riceve", async () => {
+    const { api, written } = ports();
+    await importDropped({ files: [{ path: "../fuori.md", file: file("fuori.md") }, { path: "/etc/passwd", file: file("passwd") }], folders: [] }, "Letture", api, describeError);
+    for (const id of written) {
+      expect(id.startsWith("Letture/")).toBe(true);
+      expect(id.split("/")).not.toContain("..");
+    }
   });
 });
 

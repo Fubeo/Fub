@@ -55,7 +55,7 @@ import type { PropertyTypes } from "../page/properties/kind";
 import type { NewOption, RelationPort } from "../page/properties/values";
 import type { NoteType, NoteTypeList, NoteTypeState } from "../../../../../state/note-types";
 
-export interface BlocksOptions {
+export interface BlocksOptions extends Pick<import("../page/header").PageOptions, "relationLinkers"> {
   /// La nota e il suo vault: i posti fuori dalla colonna (i titoli della sua
   /// Struttura) si chiedono per lei. Senza, il blocco staccato dal testo non
   /// ha bersagli e torna al suo posto.

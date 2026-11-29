@@ -37,6 +37,7 @@ import { vaultImageSource } from "../editors/text/profiles/markdown/media";
 import { renderMarkdown } from "../editors/text/profiles/markdown/render";
 import { mountMarkdown } from "../editors/text/profiles/markdown/mount";
 import { openWebPage } from "../ui/web-viewer";
+import { droppedFiles } from "../ui/vault-transfer";
 import { invalidateDocumentCaches, renameInDocumentCaches } from "./document-caches";
 import { newSubpage, renamePage } from "./page-rename";
 import { moveBlock, moveHeadings, moveNotes } from "./move-block";
@@ -141,7 +142,6 @@ import {
   attachmentDeposit,
   excludedFolders,
   importRemoteImage,
-  droppedFiles,
   noteHeadings,
   noteBlocks,
   vaultHeadings,

@@ -30,4 +30,13 @@ describe("le cartelle nell'host finto", () => {
     await expect(api.readDocument("Libro/Parte/b.md")).rejects.toBeTruthy();
     expect((await api.readDocument("altro.md")).text).toBe("tre");
   });
+
+  it("una cartella vuota si rinomina e si cestina, e il cestino non offre un annullamento", async () => {
+    const api = host();
+    await api.invokeCommand("folder.create", { path: "Ricette" });
+    await api.invokeCommand("folder.rename", { folder: "Ricette", to: "Ricette2" });
+    const outcome = await api.invokeCommand("folder.trash", { folder: "Ricette2" });
+    expect(outcome.effect).toMatchObject({ kind: "custom", ns: "fub.folder.trashed", payload: { folder: "Ricette2" } });
+    expect(outcome.undo).toBeNull();
+  });
 });
