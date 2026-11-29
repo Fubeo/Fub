@@ -26,7 +26,10 @@ Le formule si ricalcolano come in Excel, con il motore di GridCraft
 - **all'apertura** una formula che un altro programma ha salvato senza valore
   si calcola e si mostra; il file non cambia finché non lo si modifica, e la
   prima modifica salva anche quei valori. Una data corrente o un numero casuale
-  (`NOW`, `RAND`) resta quello del file fino alla prima cella cambiata;
+  (`NOW`, `RAND`) resta quello del file fino alla prima cella cambiata. Lo
+  stesso calcolo dà i valori alla [stampa in
+  PDF](import-and-export.md#stampare-una-cartella-di-excel) della cartella
+  salvata;
 - **una formula che il motore non sa calcolare** (una funzione che non
   conosce o di una macro, un riferimento a un'altra cartella, una formula
   matrice o che versa in altre celle, un riferimento circolare) tiene il

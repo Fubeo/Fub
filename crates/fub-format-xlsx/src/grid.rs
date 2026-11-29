@@ -42,7 +42,7 @@ use fub_abi::{
     MAX_GRID_SELECTION_BYTES, MAX_GRID_SESSION_COLUMNS, MAX_GRID_SESSION_ROWS,
     MAX_GRID_WINDOW_TABLES,
 };
-use gridcraft_calc::recalc::{Calc, Key};
+use gridcraft_calc::recalc::Key;
 use gridcraft_core::{CellRef, RangeRef, Value as GcValue};
 use gridcraft_engine::cf::CfCache;
 use gridcraft_model::style::StyleId;
@@ -59,7 +59,7 @@ use crate::locks::SheetLocks;
 use crate::motore::{Fogli, Presa};
 use crate::objects;
 use crate::package::Package;
-use crate::ricalcolo::{self, Ricalcolo};
+use crate::ricalcolo::{self, deps, stale, Deps, Ricalcolo, Stale};
 use crate::{guarded, nomi_italiani, sheet_xml, XlsxError, FORMAT_ID};
 
 /// L'id della superficie.
@@ -71,9 +71,6 @@ const ROW_MARGIN: u32 = 100;
 const COLUMN_MARGIN: u32 = 10;
 const MIN_ROWS: u32 = 100;
 const MIN_COLUMNS: u32 = 26;
-/// Le formule non aggiornate che una sessione conta una per una: oltre, lo
-/// sono tutte.
-const MAX_STALE: usize = 1_000_000;
 
 /// Il codice di blocco di un foglio che l'innesto non tratta.
 pub const SHEET_SHAPE_LOCK: &str = "sheet-shape";
@@ -163,42 +160,6 @@ struct Entry {
     place: Option<(usize, CellRef)>,
     state: GridJournalMatch,
     value: NewValue,
-}
-
-/// Le dipendenze delle formule, lette alla prima modifica.
-struct Deps {
-    calc: Calc,
-    /// Le formule che leggono celle scelte mentre calcolano (`INDIRECT`,
-    /// `OFFSET`): possono dipendere da qualunque cella.
-    dynamic: Vec<Key>,
-}
-
-/// Le formule non aggiornate.
-#[derive(Clone, Default, PartialEq)]
-enum Stale {
-    #[default]
-    None,
-    Cells {
-        keys: HashSet<Key>,
-        /// Le aree versate dalle formule non aggiornate.
-        areas: Vec<(usize, RangeRef)>,
-    },
-    All,
-}
-
-impl Stale {
-    fn has(&self, sheet: usize, cell: CellRef) -> bool {
-        match self {
-            Stale::None => false,
-            Stale::All => true,
-            Stale::Cells { keys, areas } => {
-                keys.contains(&(sheet, cell))
-                    || areas
-                        .iter()
-                        .any(|(at, range)| *at == sheet && range.contains(cell))
-            }
-        }
-    }
 }
 
 struct Instance {
@@ -629,7 +590,9 @@ impl Instance {
             }
         }
         let deps = self.deps.as_ref().expect("read above");
-        let Ricalcolo { valori, vecchie } = ricalcolo::ricalcola(
+        let Ricalcolo {
+            valori, vecchie, ..
+        } = ricalcolo::ricalcola(
             &self.workbook,
             &deps.calc,
             &deps.dynamic,
@@ -2329,77 +2292,6 @@ fn circular_value(
         .is_some_and(|formula| &formula.text == text)
         && matches!(cell.value, GcValue::Number(n) if n == 0.0);
     same.then_some(GcValue::Error(gridcraft_core::CellError::Circ))
-}
-
-/// Le dipendenze delle formule della cartella.
-fn deps(workbook: &Workbook) -> Result<Deps, XlsxError> {
-    guarded(|| {
-        let mut calc = Calc::new();
-        calc.rebuild(workbook);
-        let mut dynamic = Vec::new();
-        for (index, sheet) in workbook.sheets.iter().enumerate() {
-            for (at, cell) in sheet.cells.iter() {
-                if let Some(expr) = cell.formula.as_ref().and_then(|formula| formula.expr()) {
-                    if gridcraft_calc::eval::precedents(workbook, index, &expr).1 {
-                        dynamic.push((index, at));
-                    }
-                }
-            }
-        }
-        Ok(Deps { calc, dynamic })
-    })
-}
-
-/// Le formule che leggono, direttamente o attraverso altre formule, una cella
-/// `edited`; e le formule `uncached`, con quelle che le leggono.
-fn stale(workbook: &Workbook, deps: &Deps, edited: &HashSet<Key>, uncached: &[Key]) -> Stale {
-    let mut keys: HashSet<Key> = HashSet::new();
-    let mut queue: Vec<Key> = edited.iter().copied().collect();
-    for &key in uncached {
-        if !edited.contains(&key) && keys.insert(key) {
-            queue.push(key);
-        }
-    }
-    // Una formula che legge celle scelte mentre calcola può leggere una cella
-    // cambiata. All'apertura niente è cambiato: un valore di oggi o casuale
-    // resta quello del file.
-    if !edited.is_empty() {
-        for &key in &deps.dynamic {
-            if !edited.contains(&key) && keys.insert(key) {
-                queue.push(key);
-            }
-        }
-    }
-    let mut areas = Vec::new();
-    let mut out = Vec::new();
-    while let Some((sheet, cell)) = queue.pop() {
-        out.clear();
-        deps.calc.graph.dependents(sheet, cell, &mut out);
-        let model = &workbook.sheets[sheet];
-        let spilled = model.spill_ranges.get(&cell).copied().or_else(|| {
-            model
-                .cell(cell)
-                .and_then(|stored| stored.formula.as_ref())
-                .and_then(|formula| formula.array)
-        });
-        if let Some(range) = spilled.filter(|_| !edited.contains(&(sheet, cell))) {
-            areas.push((sheet, range));
-            deps.calc.graph.dependents_of_range(sheet, range, &mut out);
-        }
-        for &key in &out {
-            if !edited.contains(&key) && keys.insert(key) {
-                if keys.len() > MAX_STALE {
-                    return Stale::All;
-                }
-                queue.push(key);
-            }
-        }
-    }
-    if keys.is_empty() && areas.is_empty() {
-        Stale::None
-    } else {
-        Stale::Cells { keys, areas }
-    }
 }
 
 fn new_value(value: &NewValue) -> GcValue {
