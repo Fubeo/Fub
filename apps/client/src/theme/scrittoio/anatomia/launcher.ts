@@ -10,7 +10,7 @@ export const LAUNCHER: PartAnatomy = {
     { name: "launcher-field", states: [S("rest"), S("focused")], hooks: ["palette-input"] },
     // Gli esiti: la riga scelta la dice `aria-selected`, il puntatore ha la sua.
     { name: "launcher-rows", states: SELECTABLE, hooks: ["palette-list", "palette-row", "palette-title", "palette-desc", "palette-scope", "palette-favorite", "palette-empty", "hit-occurrence", "docsearch-summary"] },
-    { name: "command-form", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["palette-form", "palette-label", "palette-help", "palette-path"] },
+    { name: "command-form", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["palette-form", "palette-label", "palette-help", "palette-path", "palette-field", "palette-pick", "palette-props", "palette-props-row", "palette-props-remove", "palette-props-add", "palette-props-raw"] },
     // «Esporta…»: gli interruttori del formato e, a cose fatte, ciò che non è passato.
     { name: "export-form", states: [S("rest"), S("focused")], hooks: ["vault-export-options", "vault-export-option", "vault-export-result", "vault-export-summary", "vault-export-notes", "vault-export-note"] },
     // «Importa note…»: la sorgente, poi il piano e l'esito con ciò che non passa.
