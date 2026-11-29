@@ -607,6 +607,7 @@
     "cm-fub-em",
     "cm-fub-strike",
     "cm-fub-code",
+    "cm-fub-link-card-slot",
     "cm-fub-link-card",
     "cm-fub-link-card-main",
     "cm-fub-link-card-text",
@@ -3188,6 +3189,7 @@
     "cm-fub-em": "contenuto",
     "cm-fub-strike": "contenuto",
     "cm-fub-code": "contenuto",
+    "cm-fub-link-card-slot": "contenuto",
     "cm-fub-link-card": "contenuto",
     "cm-fub-link-card-main": "contenuto",
     "cm-fub-link-card-text": "contenuto",
@@ -6892,6 +6894,7 @@
       "name": "document-link-card",
       "part": "document",
       "hooks": [
+        "cm-fub-link-card-slot",
         "cm-fub-link-card",
         "cm-fub-link-card-main",
         "cm-fub-link-card-text",
@@ -13745,7 +13748,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2579,
+    "hooks": 2580,
     "state_names": 7,
     "assigned_states": 1246,
     "components": 371,

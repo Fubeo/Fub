@@ -6405,8 +6405,10 @@ kbd,
 /* Un paragrafo fatto soltanto di un wikilink, fuori dal cursore
    (`editors/text/profiles/markdown/link-card.ts`, il prototipo `.card`). Sta
    nella pagina, e ne prende la tavolozza. */
+/* L'aria intorno è padding: CodeMirror misura il widget sul suo bordo, e un
+   margine faceva scendere ogni riga sotto la scheda (IMP-155). */
 .cm-fub-note-card {
-  margin: 4px 0;
+  padding: 4px 0;
 }
 .cm-fub-note-card-main {
   display: flex;
@@ -6818,8 +6820,13 @@ kbd,
   margin-bottom: 0;
 }
 /* Un widget della Live è un blocco isolato seguito da una riga a zero: il suo
-   stacco è padding dell'involucro, che CodeMirror misura (un margine no). */
+   stacco è padding dell'involucro, che CodeMirror misura (un margine no).
+   `flow-root` tiene dentro anche i margini dei figli (la figura di
+   un'immagine o di una Base incorporata): usciti, spostavano il widget e ogni
+   riga sotto rispetto a dove CodeMirror le misura, e il velo della selezione
+   di blocchi con loro (IMP-155). */
 .cm-editor .cm-content .cm-markdown-block {
+  display: flow-root;
   margin: 0;
   padding: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
 }
@@ -7009,7 +7016,12 @@ kbd,
 }
 /* Il segnalibro web (K8): un indirizzo da solo è una scheda con il titolo,
    due righe di descrizione e il sito con la sua icona. Senza scheda, l'indirizzo
-   e il pulsante che la chiede, nei toni del margine. */
+   e il pulsante che la chiede, nei toni del margine. Il suo posto tiene
+   dentro i margini (`flow-root`): CodeMirror misura il widget sul bordo del
+   posto, e le righe sotto restano dove le misura (IMP-155). */
+.cm-editor .cm-content .cm-fub-link-card-slot {
+  display: flow-root;
+}
 .cm-editor .cm-content .cm-fub-link-card {
   display: flex;
   align-items: center;
@@ -10647,7 +10659,11 @@ button.cm-fub-page-icon:focus-visible {
    griglia scorre quando il contenuto non ci sta. I «+» del prototipo
    (`.tg-add`) stanno sul bordo destro della cornice e sotto, e sotto la
    barra della riga resta mezza riga d'aria prima del testo che segue. */
+/* `flow-root`: il margine negativo della griglia (la riga delle lettere che
+   sale) resta della cornice. Uscito, la cornice saliva di 15 px rispetto a
+   dove CodeMirror la misura, e ogni riga sotto con lei (IMP-155). */
 .cm-editor .cm-content .tb-frame {
+  display: flow-root;
   padding: 0 0 calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
 }
 /* Col cursore sulla riga vuota dopo la tabella la riga si vede: prende la
@@ -11822,8 +11838,11 @@ button.cm-fub-page-icon:focus-visible {
 }
 
 /* Il blocco `$$` toccato, sul posto: la formula col bordo d'accento. */
+/* L'aria intorno è padding, che CodeMirror misura (un margine no: le righe
+   sotto scendevano di 28 px, IMP-155); il velo della selezione di blocchi
+   prende i bordi della formula (`MathBlockEditWidget.coordsAt`). */
 .cm-editor .cm-content .cm-fub-mx-block {
-  margin: 14px 0;
+  padding: 14px 0;
 }
 .cm-fub-mx-block .cm-fub-mx {
   font-size: inherit;

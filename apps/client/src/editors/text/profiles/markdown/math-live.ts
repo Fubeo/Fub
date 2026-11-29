@@ -421,6 +421,17 @@ export class MathBlockEditWidget extends WidgetType {
   get estimatedHeight(): number { return 96; }
   eq(other: MathBlockEditWidget): boolean { return other.from === this.from; }
   updateDOM(): boolean { return true; }
+  /// I bordi della formula, non del riquadro: l'aria intorno è padding del
+  /// riquadro (CodeMirror la misura), e il velo della selezione di blocchi
+  /// copre ciò che si vede. Un filo all'inizio (`pos` 0) o alla fine, come
+  /// CodeMirror fa per un widget di blocco.
+  coordsAt(dom: HTMLElement, pos: number): { left: number; right: number; top: number; bottom: number } | null {
+    const shown = dom.firstElementChild;
+    if (!shown) return null;
+    const box = shown.getBoundingClientRect();
+    const x = pos === 0 ? box.left : box.right;
+    return { left: x, right: x, top: box.top, bottom: box.bottom };
+  }
   toDOM(view: EditorView): HTMLElement {
     const root = document.createElement("div");
     root.className = "cm-fub-mx-block";
