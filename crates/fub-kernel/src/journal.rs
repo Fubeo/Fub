@@ -564,6 +564,16 @@ impl Journal {
     /// il suo registro non si è potuto potare, e la riga successiva ci si
     /// appende sopra lo stesso.
     pub(crate) fn prune(&self, days: u64) {
+        // Un registro che non c'è non ha niente da potare, e `update` non è
+        // gratis anche quando non scrive: crea i genitori **durevoli**, cioè
+        // `.fub/` con un `fsync` della radice del vault. Alla prima apertura
+        // quel `fsync` stava dentro il montaggio, e su un disco occupato dura
+        // secondi (UX-1800: 11 s di «Apro…» al primo avvio di un vault nuovo).
+        // Una riga appesa subito dopo questo controllo è nuova: non avrebbe
+        // avuto niente da potare lo stesso.
+        if !self.storage.exists(&self.path) {
+            return;
+        }
         let now = self.clock.now_unix_millis();
         // Un **aggiornamento** e non una lettura seguita da una scrittura, e la
         // differenza è vera ma più stretta di come si legge: `update` rilegge
@@ -812,5 +822,26 @@ mod tests {
         let read = reopened.read().expect("journal readable");
         assert_eq!(read.records.len(), CEILING);
         assert_eq!(read.records[0].op, rename(5), "the oldest drops out");
+    }
+
+    /// UX-1800: aprire il registro di un vault che non ne ha uno non crea
+    /// `.fub/` (né la sincronizza): la potatura di un file che non c'è non
+    /// tocca il disco, e la prima apertura non paga un `fsync` della radice.
+    #[test]
+    fn opening_without_a_journal_does_not_touch_the_disk() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+        let storage = crate::storage::RootedFsStorage::open(&root).expect("storage");
+        let journal = Journal::open(&root, Arc::new(storage));
+        assert!(
+            !root.join(FUB_DIR).exists(),
+            "l'apertura non ha creato la cartella del registro"
+        );
+
+        // La prima riga crea il registro come sempre.
+        journal
+            .append(Origin::by(Actor::User), rename(0))
+            .expect("appends");
+        assert_eq!(journal.read().expect("journal readable").records.len(), 1);
     }
 }

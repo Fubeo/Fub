@@ -183,6 +183,7 @@ parte (`IndexQuery::VaultStatus`). Chi non può proseguire con una risposta
 parziale aspetta la fine dell'apertura con `Host::wait_indexed`, o con
 `Host::wait_indexed_for` per un'attesa che si può interrompere. `fub-cli` lo fa
 a ogni apertura, perché un comando secco apre il vault, domanda ed esce.
+Due `fsync` stanno fuori dall'apertura: i recenti ([`vaults.json`](../reference/on-disk-layout.md#configurazione-della-macchina)) si scrivono dopo, e un `journal.jsonl` assente non si pota (non crea `.fub/`).
 
 ## Custodia e lock
 
@@ -241,9 +242,8 @@ durare 300 ms ogni scrittura.
   prestito, prima della raccolta degli spazi orfani, e i `DocumentRenamed`
   escono dopo, con `Workspace::finish_rejoin`.
 - **Il registro dei vault** (`vaults.rs`, `mutate`): lock del file compagno,
-  rilettura e scrittura atomica girano sotto il turno della custodia, e
-  l'elenco fuso entra in memoria in un prestito breve solo se la scrittura è
-  riuscita.
+  rilettura e scrittura atomica sotto il turno del disco; l'elenco fuso, più le
+  aperture in coda, entra in un prestito breve solo a scrittura riuscita.
 
 ### Bozze e salvataggio
 

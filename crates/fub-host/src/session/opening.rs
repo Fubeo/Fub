@@ -353,6 +353,7 @@ impl Host {
             }
         };
         prepared_formats.extend(independent_formats);
+        let mounting = tracing::info_span!(target: "fub.apertura", "mount").entered();
         let crate::mount::Mounted {
             workspace: mut ws,
             mut registry,
@@ -380,6 +381,7 @@ impl Host {
         // provider esterno in conflitto non fa cadere il vault: è rifiutato da
         // solo e finisce nella diagnostica di apertura.
         .map_err(|and| PluginError::Internal(and.into()))?;
+        drop(mounting);
         for diagnostic in &format_diagnostics {
             tracing::warn!(
                 target: "fub.host",
@@ -688,13 +690,17 @@ impl Host {
                 format!("Nessun vault aperto su {root}.").into(),
             ));
         }
-        // Il registro sta **fuori** dal lock delle sessioni: scrive sul disco,
-        // e tenerlo dentro fermerebbe ogni comando dell'host per il tempo di
-        // una scrittura di comodità.
+        // Il registro sta **fuori** dal lock delle sessioni, e l'apertura **non
+        // aspetta il suo disco** (UX-1800): l'ordine dei recenti cambia subito
+        // in memoria e si scrive dopo, in ordine, dal thread del registro. La
+        // scrittura è durevole — lock del file compagno, che un'altra
+        // installazione può tenere due secondi, e `fsync` — e su un disco
+        // occupato teneva la schermata «Apro…» davanti per secondi interi.
+        let _phase = tracing::info_span!(target: "fub.apertura", "recenti").entered();
         if let Err(and) = self
             .vaults
             .handle()
-            .notes_opened(root, fub_kernel::time::now_unix_millis())
+            .notes_opened_deferred(root, fub_kernel::time::now_unix_millis())
         {
             // Solo log: il registro dei recenti è una comodità, non il vault,
             // e non scriversi non perde un dato dell'utente — perde al più un
