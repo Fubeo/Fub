@@ -15,7 +15,7 @@ import { renderPrint, resolvedReference } from "../host/query";
 import { drawingFonts } from "./drawing-fonts";
 import type { VaultFontList, VaultFontSource } from "../export/sections/fonts";
 import { state } from "./store";
-import { noteProperties, syntaxForms } from "../host/query";
+import { noteProperties, settings, syntaxForms } from "../host/query";
 import type { RenderedDocument } from "../host/contract";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { EXPORT_COMMAND } from "../ui/shell-ids.generated";
@@ -34,6 +34,14 @@ const exportProfilePart = lazyPart(() => import("../export/profile"));
 /// L'esportazione chiesta da fuori (T79): fuori dal pacchetto dell'avvio,
 /// come lo spazio; la presenza comincia quando arriva.
 export const headlessExportPart = lazyPart(() => import("../export/headless"));
+
+/// «Interruzioni di riga rigorose» (`editor.strict-line-breaks`) spente: il
+/// PDF tiene gli a capo singoli come la Lettura, che la stessa impostazione
+/// governa (`surface.ts`). Senza le impostazioni, il valore di serie: acceso.
+export async function printKeepsLineBreaks(): Promise<boolean> {
+  const entries = await settings().catch(() => null);
+  return entries?.find((entry) => entry.spec.key === "editor.strict-line-breaks")?.value === false;
+}
 
 /// Chi monta la resa per la stampa di una nota, per lo spazio e per
 /// l'esportazione fuori dallo schermo: le forme che la nota dichiara si
@@ -108,6 +116,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
       },
       () => ({}),
     );
+    const keepLineBreaks = await printKeepsLineBreaks();
     if (r.shown?.k !== "doc" || r.shown.doc !== doc) return;
     openBook?.();
     openExport?.close();
@@ -120,6 +129,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
     const space = openExportSpace({
       doc,
       title: pageName(doc),
+      keepLineBreaks,
       render: async (target) => {
         const text = documentSessions.isDirty(doc) ? null : (documentSessions.text(doc) ?? null);
         const rendered = await renderPrint(target);
@@ -194,6 +204,7 @@ export async function presentBookExport(paths: readonly string[], name: string):
       await Promise.all(notes.map((doc) => documentSessions.flush(doc)));
     };
     await saveAll();
+    const keepLineBreaks = await printKeepsLineBreaks();
     // Le note del libro sono tutte Markdown: le forme dichiarate sono quelle.
     const declared = await syntaxForms(notes[0]!).then(
       (forms) => new Set(declaredFences(forms).map((info) => info.toLowerCase())),
@@ -216,6 +227,7 @@ export async function presentBookExport(paths: readonly string[], name: string):
       render: book.render,
       mount: book.mount,
       measure: book.measure,
+      keepLineBreaks,
       // Caratteri e pagina sono del profilo, comuni a tutti i capitoli.
       vaultFonts: printVaultFonts,
       follow: (changed) => {

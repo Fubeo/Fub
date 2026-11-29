@@ -578,6 +578,7 @@
     "cm-fub-note-card-desc",
     "cm-fub-note-card-meta",
     "cm-fub-note-card-cover",
+    "print-page",
     "cm-fub-markdown",
     "cm-line",
     "cm-markdown-block",
@@ -787,7 +788,6 @@
     "cm-fub-quote",
     "cm-fub-quote-mark",
     "callout-title",
-    "print-page",
     "cm-fub-callout-line",
     "cm-fub-callout-type",
     "cm-fub-callout-title",
@@ -2444,6 +2444,7 @@
     "export-band-pages",
     "export-band-ms",
     "export-band-hint",
+    "print-mark",
     "is-out",
     "is-flash",
     "draw-new-overlay",
@@ -3160,6 +3161,7 @@
     "cm-fub-note-card-desc": "cornice",
     "cm-fub-note-card-meta": "cornice",
     "cm-fub-note-card-cover": "cornice",
+    "print-page": "contenuto",
     "cm-fub-markdown": "contenuto",
     "cm-line": "contenuto",
     "cm-markdown-block": "contenuto",
@@ -3369,7 +3371,6 @@
     "cm-fub-quote": "contenuto",
     "cm-fub-quote-mark": "contenuto",
     "callout-title": "contenuto",
-    "print-page": "contenuto",
     "cm-fub-callout-line": "contenuto",
     "cm-fub-callout-type": "contenuto",
     "cm-fub-callout-title": "contenuto",
@@ -5026,6 +5027,7 @@
     "export-band-pages": "cornice",
     "export-band-ms": "cornice",
     "export-band-hint": "cornice",
+    "print-mark": "contenuto",
     "is-out": "cornice",
     "is-flash": "cornice",
     "draw-new-overlay": "cornice",
@@ -6833,6 +6835,7 @@
       "hooks": [
         "pane-editor",
         "pane-preview",
+        "print-page",
         "markdown-preview",
         "markdown-rendered",
         "cm-editor",
@@ -11767,6 +11770,7 @@
         "callout",
         "callout-title",
         "task",
+        "print-mark",
         "base-surface"
       ],
       "states": [
@@ -11784,7 +11788,8 @@
         "export-section-body",
         "export-palette",
         "export-section",
-        "is-flash"
+        "is-flash",
+        "markdown-rendered"
       ],
       "states": [
         "rest",

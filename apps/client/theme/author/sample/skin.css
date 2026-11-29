@@ -6755,8 +6755,9 @@ kbd,
 .markdown-rendered ::selection {
   background: var(--doc-selection);
 }
-/* «Interruzioni di riga rigorose» spente: un a capo singolo resta un a capo. */
-.pane-editor[data-line-breaks="keep"] .markdown-rendered p {
+/* «Interruzioni di riga rigorose» spente: un a capo singolo resta un a capo,
+   in Lettura e nelle pagine del PDF (la pagina di stampa porta l'attributo). */
+:is(.pane-editor, .print-page)[data-line-breaks="keep"] .markdown-rendered p {
   white-space: pre-line;
 }
 .markdown-rendered strong,
@@ -30141,6 +30142,34 @@ h6.ui-heading {
   text-decoration-thickness: 0.05em;
 }
 
+/* Il segno delle voci (il prototipo `.pli > i`): un elemento vero, che la
+   sonda del PDF legge, al posto di quello del browser (`content/lists.ts`).
+   Il pallino nell'accento, 0,3em dal bordo, 0,2em + 0,62em prima del testo;
+   il numero nel testo secondario, come `::marker` in Lettura. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered ul:has(> li[data-print-mark]) {
+  padding-left: 1.46em;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark] {
+  position: relative;
+  list-style: none;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="punto"] > svg.print-mark {
+  position: absolute;
+  top: calc((var(--leading-relaxed) * 1em - 0.34em) / 2);
+  left: -1.16em;
+  width: 0.34em;
+  height: 0.34em;
+  fill: var(--print-accent);
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="numero"] > .print-mark {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.4em);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* La tabella: larga quanto la colonna, coi fili che si toccano, nel
    carattere dei titoli. I fili restano quelli della tabella a linee, a righe
    alterne o a griglia (`export.css`, T74). */
@@ -30185,6 +30214,20 @@ h6.ui-heading {
 }
 .export-page svg * {
   transition: none;
+}
+/* Chi dà l'inchiostro non sfuma, sfumano i figli: come `.px-pg`, che porta
+   `color` e sta fuori da `.px-pg *`. Il corpo della nota ridice il colore
+   (`.markdown-rendered`, document.css) e, sfumando anche lui, faceva partire
+   un fotogramma dopo la sfumatura dei suoi figli che lo ereditano soltanto:
+   Chromium avvia la transizione di un colore ereditato da un genitore che
+   comincia la sua nello stesso ricalcolo al ricalcolo successivo. Per la
+   stessa ragione la voce di elenco e la tabella, che ereditano da un elenco
+   e da un involucro che sfumano, seguono il colore di chi le contiene invece
+   di sfumare per conto loro (nel prototipo voci e tabelle stanno piatte
+   sotto la pagina). */
+.export-page .markdown-rendered,
+.export-page .markdown-rendered :is(li, table) {
+  transition-property: background-color, border-color, fill, stroke;
 }
 .export-slot.is-out {
   opacity: 0.32;

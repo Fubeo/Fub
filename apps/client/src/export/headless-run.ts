@@ -42,6 +42,7 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
     const pipeline = await loadPipeline();
     const profile = pipeline.profileFromCore(request.profile) ?? pipeline.defaultProfile();
     const properties = deps.properties ? await deps.properties(request.note).catch(() => []) : [];
+    const keepLineBreaks = deps.keepLineBreaks ? await deps.keepLineBreaks().catch(() => false) : false;
     laid = await paginateOffscreen({
       doc: request.note,
       title,
@@ -49,6 +50,7 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
       render: deps.render,
       mount: deps.mount ? await deps.mount(request.note) : undefined,
       properties,
+      keepLineBreaks,
       vaultFonts: deps.vaultFonts,
       pdf: deps.pdf,
       parent: deps.parent,
@@ -151,6 +153,8 @@ export interface OffscreenOptions {
   readonly render: PrintRenderer;
   readonly mount?: ExportMount;
   readonly properties?: readonly { readonly key: string; readonly value: unknown }[];
+  /// Un a capo singolo resta un'interruzione, come in Lettura.
+  readonly keepLineBreaks?: boolean;
   readonly vaultFonts?: VaultFontSource;
   readonly pdf?: PdfPagesPorts;
   /// Per quanto si aspetta al più una Base che non ha ancora disegnato.
@@ -318,6 +322,7 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
       },
       mount: exportMount && ((container, rendered) => exportMount(container, rendered, { diagramLook: (index) => p.overrideFor(look, index) })),
       prepare: (page) => p.preparePrintVectors(page, memory),
+      keepLineBreaks: options.keepLineBreaks,
       settings,
       scheduler: options.scheduler,
       waitMs: options.waitMs,
