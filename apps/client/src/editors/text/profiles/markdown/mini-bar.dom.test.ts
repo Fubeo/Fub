@@ -122,7 +122,7 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function outcome(mode: "live_preview" | "source", gesture: (surface: MarkdownSurface, view: EditorView) => void | Promise<void>): Promise<Outcome> {
+async function outcome(mode: "live_preview" | "source", gesture: (surface: MarkdownSurface, view: EditorView) => unknown): Promise<Outcome> {
   const { surface, view } = mountNote(mode);
   await gesture(surface, view);
   await settle();
