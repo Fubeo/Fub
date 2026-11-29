@@ -108,6 +108,9 @@ export type LiveDecoKind =
   // widget: il valore di una cella di un foglio in mezzo al testo (T53),
   // `data` è il bersaglio dell'embed come sta scritto (`Conti.xlsx#Budget!C7`)
   | "cell-value"
+  // widget: l'icona della specie al posto di `![[` di un embed in mezzo al
+  // testo (UX-2805, `inline-embed.ts`); `data` è il file
+  | "embed-icon"
   // widget: la pastiglia di un collegamento col cursore dentro, con `mai`, al
   // posto di `](url)` o di `]]`; `data` è la destinazione
   | "link-pill"
@@ -191,6 +194,8 @@ export interface LiveDeco {
   /// Un wikilink con la sorgente in vista, cioè che si sta scrivendo: non
   /// chiede all'indice se la sua nota c'è (UX-016).
   writing?: true;
+  /// Il wikilink è un embed in mezzo al testo: la pastiglia dell'embed.
+  embed?: true;
 }
 
 /// Le righe "attive" (numeri 1-based): ogni riga toccata da una selezione.

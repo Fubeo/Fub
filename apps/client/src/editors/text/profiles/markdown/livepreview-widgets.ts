@@ -29,6 +29,7 @@ import { CodeHeaderWidget } from "./code-block";
 import { liveStrings } from "./strings";
 import { markPresence } from "../../../core/presence";
 import { cellValueRef, CellValueWidget } from "./cell-value";
+import { EmbedIconWidget } from "./inline-embed";
 import {
   ATTR_FOOTNOTE,
   ATTR_HREF,
@@ -439,6 +440,8 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
       // che non si rilegge resta nascosto come il resto dell'embed.
       return ref && callbacks.cellValues ? Decoration.replace({ widget: new CellValueWidget(ref, callbacks.cellValues) }) : hidden;
     }
+    case "embed-icon":
+      return Decoration.replace({ widget: new EmbedIconWidget(d.data ?? "") });
     case "link-pill":
       return Decoration.replace({ widget: new LinkPillWidget(d.data ?? "") });
     case "footnote-back":
@@ -489,7 +492,8 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
       const target = parseWikilinkInner(d.data ?? "");
       // Un'emoji si scrive col `::before`; una figura del set ha la sua
       // maschera (`data-page-figure`); un `fub:` sconosciuto non si mostra.
-      const mark = readPageMark(target.page ? callbacks.pageIcon?.(target.page) ?? null : null);
+      // Un embed ha già l'icona della sua specie (UX-2805).
+      const mark = readPageMark(target.page && !d.embed ? callbacks.pageIcon?.(target.page) ?? null : null);
       const person = target.page !== "" && callbacks.isPerson?.(target.page) === true;
       // La nota che non c'è ancora (UX-016): a tratti. Al passaggio lo dice la
       // scheda del collegamento (`sheets/link-card.ts`), con «Crea la nota»: un
@@ -497,7 +501,10 @@ export function inDecoration(d: LiveDeco, callbacks: LivePreviewCallbacks): Deco
       // non lo chiede.
       const missing = target.page !== "" && d.writing !== true && callbacks.missing?.(target.page) === true;
       return Decoration.mark({
-        class: person ? "cm-fub-wikilink cm-fub-person" : "cm-fub-wikilink",
+        class: d.embed ? "cm-fub-wikilink cm-fub-embed" : person ? "cm-fub-wikilink cm-fub-person" : "cm-fub-wikilink",
+        // L'embed comincia con la sua icona: un segno che include il suo
+        // inizio si apre prima del widget, e la pastiglia lo tiene dentro.
+        ...(d.embed ? { inclusiveStart: true } : {}),
         attributes: {
           ...(missing ? { "data-wikilink-missing": "" } : {}),
           [ATTR_WIKILINK]: d.data ?? "",

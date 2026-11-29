@@ -82,6 +82,7 @@ export { cursorIsLiteral };
 import { createMarkdownProfile } from "./profile";
 import { Transclusions, type TransclusionDeps } from "./transclusion";
 import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
+import { aloneEmbedEdit } from "./inline-embed";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
 import { TABLE_SHEET_ACTION, type TableGridActions } from "./table-grid";
@@ -1889,6 +1890,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       const page = link.page || docId().replace(/\.md$/i, "");
       const target = `${link.page}${link.heading ? `#${link.heading}` : ""}${link.block ? `#^${link.block}` : ""}`;
       const shown = element?.closest<HTMLElement>("[data-wikilink-page]") ?? null;
+      const alone = () => engine.readState((state) => aloneEmbedEdit(state, link.from, link.to, link.page)); // UX-2805, riletto al clic
+      const card = writable && link.embed && alone() ? [{ id: "markdown.link.card", label: t("editor_menu.link.card"), run: () => { const edit = alone(); if (edit) engine.applyUserEdit(edit.from, edit.to, edit.insert); } }] : [];
       return {
         target: { kind: "wikilink", name: link.text },
         context: [
@@ -1900,6 +1903,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
             ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "wiki", page, heading: link.heading, block: link.block }, docId()) }]
             : []),
           ...(shown && canPreviewLink() ? [{ id: "markdown.link.preview", label: t("editor_menu.link.preview"), run: () => void previewLink(shown) }] : []),
+          ...card,
           MENU_RULE,
           { id: "markdown.link.copy", label: t("editor_menu.link.copy"), icon: "copy", run: () => copyText(`[[${target}]]`, t("editor_menu.copied")) },
           ...edit,

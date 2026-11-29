@@ -499,7 +499,7 @@ export interface LiveCardsHost {
 }
 
 /// L'icona della testata per ogni specie: le figure del set.
-const KIND_ICON: Readonly<Record<CardKind, string>> = {
+export const KIND_ICON: Readonly<Record<CardKind, string>> = {
   note: "notes",
   document: "format-word",
   sheet: "format-sheet",

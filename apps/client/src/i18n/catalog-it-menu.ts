@@ -491,6 +491,7 @@ export const IT_MENU = {
   "editor_menu.link.peek": "Sbircia",
   "editor_menu.link.preview": "Anteprima",
   "editor_menu.link.copy": "Copia il link",
+  "editor_menu.link.card": "Mostra come scheda",
   "editor_menu.link.browser": "Apri nel browser",
   "editor_menu.link.to_note": "Link…",
   "editor_menu.image.open": "Apri nel visore",

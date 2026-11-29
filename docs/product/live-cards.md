@@ -20,7 +20,17 @@ punto di lettura resta fermo ([come le note](editor-transclusion.md)).
 
 Non sono schede le note ([trasclusione viva](editor-transclusion.md)), le
 immagini, i suoni, i video e le Basi, che la nota mostra a modo suo; una lavagna
-è una [zona lavagna](#la-zona-lavagna). Un embed in una frase resta un embed.
+è una [zona lavagna](#la-zona-lavagna).
+
+Un embed in una frase, o scritto a capo sotto una frase senza la riga vuota in
+mezzo, resta un embed: in Scrittura è una pastiglia con l'icona della specie e
+il nome, come la testata di una scheda in piccolo, che si apre col clic e
+Ctrl come un link. Le immagini si vedono lì in riga, e il valore di una cella
+è [un valore nel testo](#un-valore-nel-testo). Per farne una
+scheda il file va in un paragrafo suo: il clic col tasto destro sulla
+pastiglia offre **Mostra come scheda**, che aggiunge le righe vuote prima e
+dopo (un solo passo da annullare). Dentro una lista, una citazione o una
+tabella la voce non c'è: spezzarle ne cambierebbe la forma.
 
 ## Tre stati
 
@@ -438,7 +448,8 @@ foglio (`SurfaceActiveCell`, `editors/grid/compact.ts`).
 L'ospite è `apps/client/src/editors/text/profiles/markdown/live-cards.ts`, che
 monta le specie di `editors/core/cards/` come widget di blocco; arriva con un
 `import()` alla prima scheda, mai all'apertura dell'app. Il file Markdown non
-cambia: l'embed si legge e si scrive com'è.
+cambia: l'embed si legge e si scrive com'è. La pastiglia dell'embed in una frase e
+«Mostra come scheda» stanno in `inline-embed.ts`.
 
 La scheda PDF è quella della lavagna (`editors/core/cards/kinds/pdf.ts`). Il
 testo della pagina in vista lo stende pdf.js (`renderText` del motore in
