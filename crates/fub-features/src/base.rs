@@ -1763,8 +1763,8 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("base.view.add.type.title", "Tipo", "Type"),
     (
         "base.view.add.type.desc",
-        "Il tipo: table, cards, list, kanban, map, calendar o timeline. Assente = table.",
-        "The type: table, cards, list, kanban, map, calendar or timeline. Absent = table.",
+        "Il tipo di vista: table (tabella), cards (schede), list (elenco), kanban, map (mappa), calendar (calendario) o timeline (linea del tempo). Se lo lasci vuoto: tabella.",
+        "The kind of view: table, cards, list, kanban, map, calendar or timeline. If you leave it empty: table.",
     ),
     ("base.view.add.base.title", "Revisione di partenza", "Base revision"),
     (

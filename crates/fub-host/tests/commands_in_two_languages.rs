@@ -167,3 +167,98 @@ fn the_comparison_sees_a_hardcoded_command() {
     assert!(found.is_empty(), "{found:?}");
     assert!(used.contains("Template"));
 }
+
+/// Ciò che la riga sotto un campo del dialogo di un comando non dice a chi lo
+/// riempie: i modi della riga di comando, che si leggono come codice
+/// (UX-721). Il tono giusto è quello di «Nuova Base»: «Nome della Base,
+/// accanto alla nota».
+fn command_line_talk(text: &str) -> Option<&'static str> {
+    let lower = text.to_lowercase();
+    if text.contains('`') {
+        return Some("un backtick");
+    }
+    if lower.contains("assente =") || lower.contains("absent =") {
+        return Some("«Assente =»");
+    }
+    if lower
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| word == "path" || word == "paths")
+    {
+        return Some("«path»");
+    }
+    None
+}
+
+/// Le descrizioni dei parametri che parlano da riga di comando, col posto.
+/// I campi che un altro lavoro sta rifacendo, e che riscrive lui: il campo del
+/// modello di «Nota da un modello…» cambia insieme al suo dialogo. Una voce
+/// sola, da togliere quando quel lavoro arriva.
+const REWRITTEN_ELSEWHERE: &[(&str, &str)] = &[("note.from_template", "template")];
+
+fn command_line_descriptions(specs: &[CommandSpec], language: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for spec in specs {
+        for param in &spec.params {
+            if REWRITTEN_ELSEWHERE.contains(&(spec.id.as_str(), param.name.as_str())) {
+                continue;
+            }
+            let text = literal(&param.description);
+            if let Some(what) = command_line_talk(text) {
+                found.push(format!(
+                    "«{}» / {} ({language}) ha {what}: «{text}»",
+                    spec.id, param.name
+                ));
+            }
+        }
+    }
+    found
+}
+
+/// **Il dialogo di un comando parla come una persona.** La descrizione di un
+/// parametro è la riga sotto il suo campo, nel dialogo che la palette apre
+/// («Nuova lavagna», «Nuovo documento»): lì «Assente = la radice del vault»,
+/// un nome fra backtick o «il path» si leggono come istruzioni per un
+/// programma. Vale in tutte e due le lingue.
+#[test]
+fn parameter_descriptions_do_not_talk_like_a_command_line() {
+    let mut found = command_line_descriptions(&commands_in("it"), "it");
+    found.extend(command_line_descriptions(&commands_in("en"), "en"));
+    assert!(
+        found.is_empty(),
+        "queste descrizioni di parametro parlano da riga di comando; scrivile \
+         come «Nome della Base, accanto alla nota», senza backtick, «path» o \
+         «Assente =»:\n  {}",
+        found.join("\n  ")
+    );
+}
+
+/// L'autoprova della regola: i tre modi della riga di comando si vedono, una
+/// frase piana no (e «percorso» o «sentiero» non sono «path»).
+#[test]
+fn the_command_line_talk_is_seen() {
+    assert_eq!(command_line_talk("Riceve `.canvas`."), Some("un backtick"));
+    assert_eq!(
+        command_line_talk("Assente = la radice del vault."),
+        Some("«Assente =»")
+    );
+    assert_eq!(
+        command_line_talk("Absent = the vault root."),
+        Some("«Assente =»")
+    );
+    assert_eq!(
+        command_line_talk("Il nome o il path della lavagna."),
+        Some("«path»")
+    );
+    assert_eq!(
+        command_line_talk("The file paths to import."),
+        Some("«path»")
+    );
+    assert_eq!(
+        command_line_talk("Nome della Base, accanto alla nota"),
+        None
+    );
+    assert_eq!(
+        command_line_talk("Un sentiero nel bosco, il percorso intero"),
+        None
+    );
+}

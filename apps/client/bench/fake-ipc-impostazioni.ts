@@ -4,6 +4,7 @@ import type { CommandSpec, SettingEntry, ViewSpec } from "../src/host/contract";
 import { SPECS as SLASH_SPECS } from "../src/panels/slash/fixture.test-data";
 import { treeSceneSetting } from "./craft-fixture";
 import { MAP_TILE_SITE } from "./base-fixture";
+import { CALENDAR_SCENE } from "./calendar-fixture";
 import { deskCase, deskScene } from "./desk-scene";
 import { params } from "./fake-ipc-casi";
 import { WORKBOOK_DOC } from "./fake-ipc-griglia";
@@ -62,6 +63,9 @@ export const VIEWS: ViewSpec[] = [
   ...(DAY_PAGE ? [view("day_page", "La pagina del giorno", "main", "calendar", 1)] : []),
   // La pagina del tipo (T33): solo nella sua scena.
   ...(TYPE_PAGE ? [view("note_type_page", "Le note del tipo", "main", "template", 1)] : []),
+  // Il calendario delle giornaliere nell'ispettore (UX-1804): solo nelle sue
+  // scene, perché il binario delle altre non cambi.
+  ...(CALENDAR_SCENE ? [view("calendar", "Calendario", "right_sidebar", "calendar", 7)] : []),
 ];
 
 /// Un `CommandSpec` di lettura, che è la forma della gran parte.

@@ -113,14 +113,14 @@ const TEMPLATES: &[(&str, &str, &str)] = &[
     ("name.title", "Nome", "Name"),
     (
         "name.desc",
-        "Il nome o il path %of_the%. Senza estensione riceve `.%ext%`. Assente = «%untitled%».",
-        "The name or the path of %the%. Without an extension it gets `.%ext%`. Absent = «%untitled%».",
+        "Nome %of_the%, anche dentro una cartella (Progetti/Bozza). L'estensione .%ext% si aggiunge da sola. Se lo lasci vuoto: «%untitled%».",
+        "Name of %the%, also inside a folder (Projects/Draft). The .%ext% extension is added for you. If you leave it empty: «%untitled%».",
     ),
     ("folder.title", "Cartella", "Folder"),
     (
         "folder.desc",
-        "La cartella in cui nasce %a% con un nome semplice. Assente = la radice del vault.",
-        "The folder where %a% with a plain name is created. Absent = the root of the vault.",
+        "Cartella in cui nasce %a%, se il nome non ne indica già una. Se la lasci vuota: la cartella principale del vault.",
+        "Folder where %a% is created, if the name does not already say one. If you leave it empty: the main folder of the vault.",
     ),
     ("p_create", "Crea %the% «{doc}»", "Create %the% «{doc}»"),
     ("n_created", "Creato %the% «{doc}»", "Created %the% «{doc}»"),

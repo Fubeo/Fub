@@ -424,6 +424,41 @@ export const S_CORNICE = [
       );
     },
   },
+  // **Il calendario delle giornaliere nell'ispettore** (UX-1804), su
+  // `?calendario=1`: novembre 2026 dalla domenica, oggi il 19, il fuoco da
+  // tastiera sull'11. Le sette colonne dei giorni stanno nella colonna destra
+  // alla sua larghezza minima e alla massima, senza scorrere di lato.
+  ...[
+    ["ispettore-calendario", "L'ispettore: il calendario delle giornaliere nella colonna più stretta", "248px"],
+    ["ispettore-calendario-largo", "L'ispettore: il calendario delle giornaliere nella colonna più larga", "440px"],
+  ].map(([id, title, width]) => ({
+    id,
+    title,
+    query: "calendario=1",
+    prepare: async (page) => {
+      await page.evaluate((w) => document.documentElement.style.setProperty("--inspector-w", w), width);
+      await page.click('#right-pane .inspector-tab[data-view-id="calendar"]');
+      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden]) .ui-table button");
+      await page.focus('#right-pane .ui-table button[data-key="2026-11-11"]');
+      await page.keyboard.press("Shift");
+      // La garanzia, non solo la foto: nessun contenitore della colonna
+      // scorre di lato e il sabato finisce dentro la colonna.
+      const overflow = await page.evaluate(() => {
+        const pane = document.querySelector("#right-pane");
+        const table = pane.querySelector(".declared-view-panel:not([hidden]) .ui-table");
+        const right = pane.getBoundingClientRect().right;
+        const found = [];
+        for (let el = table.parentElement; el && el !== pane.parentElement; el = el.parentElement) {
+          const scrolls = getComputedStyle(el).overflowX !== "visible" && el.scrollWidth > el.clientWidth;
+          if (scrolls) found.push(`${el.tagName.toLowerCase()}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
+        }
+        const last = table.querySelector("thead th:last-child").getBoundingClientRect().right;
+        if (last > right + 0.5) found.push(`sabato a ${last}, colonna fino a ${right}`);
+        return found;
+      });
+      if (overflow.length > 0) throw new Error(`il calendario esce dalla colonna: ${overflow.join("; ")}`);
+    },
+  })),
   {
     id: "graph",
     title: "Il grafo dei collegamenti",

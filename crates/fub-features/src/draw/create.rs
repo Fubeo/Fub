@@ -161,22 +161,22 @@ pub(super) fn in_italian(catalog: StringCatalog) -> StringCatalog {
         .with(T_NAME, "Nome")
         .with(
             T_NAME_DESC,
-            "Il nome o il path del disegno. Senza estensione riceve `.svg`. \
-             Assente = «Disegno».",
+            "Nome del disegno, anche dentro una cartella (Progetti/Schema). \
+             L'estensione .svg si aggiunge da sola. Se lo lasci vuoto: «Disegno».",
         )
         .with(T_FOLDER, "Cartella")
         .with(
             T_FOLDER_DESC,
-            "La cartella in cui nasce un disegno con un nome semplice. Assente = \
-             la radice del vault.",
+            "Cartella in cui nasce il disegno, se il nome non ne indica già una. \
+             Se la lasci vuota: la cartella principale del vault.",
         )
         .with(T_TEMPLATE, "Modello")
         .with(
             T_TEMPLATE_DESC,
             "Il modello da cui nasce il disegno: Vuoto, A4 verticale, A4 \
              orizzontale, Diapositiva 16:9, Diagramma di flusso, Lavagna per la \
-             lezione, Storyboard o Mappa concettuale. Assente = Vuoto. Non si \
-             usa insieme a «Disegno da copiare».",
+             lezione, Storyboard o Mappa concettuale. Se lo lasci vuoto: Vuoto. \
+             Non si usa insieme a «Disegno da copiare».",
         )
         .with(T_FROM, "Disegno da copiare")
         .with(
@@ -286,21 +286,21 @@ pub(super) fn in_english(catalog: StringCatalog) -> StringCatalog {
         .with(T_NAME, "Name")
         .with(
             T_NAME_DESC,
-            "The name or the path of the drawing. Without an extension it gets \
-             `.svg`. Absent = «Drawing».",
+            "Name of the drawing, also inside a folder (Projects/Diagram). The \
+             .svg extension is added for you. If you leave it empty: «Drawing».",
         )
         .with(T_FOLDER, "Folder")
         .with(
             T_FOLDER_DESC,
-            "The folder where a drawing with a plain name is created. Absent = the \
-             root of the vault.",
+            "Folder where the drawing is created, if the name does not already \
+             say one. If you leave it empty: the main folder of the vault.",
         )
         .with(T_TEMPLATE, "Template")
         .with(
             T_TEMPLATE_DESC,
             "The template the drawing starts from: Blank, A4 portrait, A4 \
              landscape, 16:9 slide, Flowchart, Lesson board, Storyboard or \
-             Concept map. Absent = Blank. Not used together with «Drawing to \
+             Concept map. If you leave it empty: Blank. Not used together with «Drawing to \
              copy».",
         )
         .with(T_FROM, "Drawing to copy")

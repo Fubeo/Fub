@@ -35,8 +35,8 @@ fn catalog_it() -> StringCatalog {
         .with("search.open.query.title", "Cerca")
         .with(
             "search.open.query.desc",
-            "La query è testo libero oppure JSON di QueryExpr con `any` \
-             esplicito; RunSearch porta la stessa stringa alla barra.",
+            "Cosa cercare: le parole come le scriveresti nella barra di ricerca, \
+             oppure una ricerca salvata. Le stesse parole compaiono nella barra.",
         )
         .with(
             "selection.wikilink.title",
@@ -75,8 +75,8 @@ fn catalog_it() -> StringCatalog {
         .with("vault.replace.docs.title", "Solo in queste note")
         .with(
             "vault.replace.docs.desc",
-            "Gli id delle note su cui operare. Assente = tutto il vault; \
-             elenco vuoto = nessuna nota.",
+            "Le note in cui sostituire. Se lo lasci vuoto: tutto il vault; un \
+             elenco vuoto non tocca nessuna nota.",
         )
         .with("note.create.title", "Nuova nota")
         .with(
@@ -89,16 +89,16 @@ fn catalog_it() -> StringCatalog {
         .with("note.create.name.title", "Nome")
         .with(
             "note.create.name.desc",
-            "Il nome o il path della nota, estensione compresa se diversa da \
-             `.md`. Assente = «Senza titolo».",
+            "Nome della nota, anche dentro una cartella (Progetti/Idea). Senza \
+             estensione diventa una nota markdown. Se lo lasci vuoto: «Senza titolo».",
         )
         .with("note.create.properties.title", "Proprietà iniziali")
         .with("note.create.properties.desc", "Oggetto JSON testuale delle proprietà iniziali del frontmatter; salvate insieme alla nota.")
         .with("note.create.folder.title", "Cartella")
         .with(
             "note.create.folder.desc",
-            "La cartella in cui nasce la nota, al posto di quella configurata. \
-             Un nome che è già un path non viene ribasato.",
+            "Cartella in cui nasce la nota, al posto di quella scelta nelle \
+             impostazioni. Se il nome indica già una cartella, vale quella del nome.",
         )
         .with("note.duplicate.title", "Duplica nota")
         .with(
@@ -123,11 +123,11 @@ fn catalog_it() -> StringCatalog {
         )
         .with("note.rename.doc.title", "Nota")
         .with("note.rename.doc.desc", "La nota da rinominare.")
-        .with("note.rename.to.title", "Nuovo path")
+        .with("note.rename.to.title", "Nuovo nome")
         .with(
             "note.rename.to.desc",
-            "Il path nuovo, estensione compresa. Cambiare la cartella sposta \
-             la nota.",
+            "Il nome nuovo, con l'estensione e, se vuoi, la cartella \
+             (Archivio/Idea.md). Cambiare la cartella sposta la nota.",
         )
         .with("note.trash.title", "Sposta nel cestino")
         .with(
@@ -138,7 +138,7 @@ fn catalog_it() -> StringCatalog {
         .with("note.trash.doc.title", "Nota")
         .with(
             "note.trash.doc.desc",
-            "La nota da cestinare. Assente = quella aperta.",
+            "La nota da spostare nel cestino. Se la lasci vuota: quella aperta.",
         )
         .with("trash.restore.title", "Ripristina dal cestino")
         .with(
@@ -150,12 +150,12 @@ fn catalog_it() -> StringCatalog {
         .with("trash.restore.entry.title", "Voce del cestino")
         .with(
             "trash.restore.entry.desc",
-            "L'id della voce nel cestino (`.trash/…`).",
+            "La voce del cestino da riportare nel vault.",
         )
         .with("trash.restore.to.title", "Ripristina come")
         .with(
             "trash.restore.to.desc",
-            "Path alternativo. Assente = il path d'origine.",
+            "Un altro nome o un'altra cartella. Se lo lasci vuoto: torna dov'era.",
         )
         .with("trash.empty.title", "Svuota il cestino")
         .with(
@@ -175,7 +175,7 @@ fn catalog_it() -> StringCatalog {
         .with("vault.archive.folder.title", "Cartella")
         .with(
             "vault.archive.folder.desc",
-            "Dove spostarle. Assente = «Archivio».",
+            "La cartella in cui spostarle. Se la lasci vuota: «Archivio».",
         )
         .with("folder.rename.title", "Rinomina o sposta la cartella")
         .with(
@@ -185,11 +185,11 @@ fn catalog_it() -> StringCatalog {
              nominano vengono riscritti.",
         )
         .with("folder.rename.folder.title", "Cartella")
-        .with("folder.rename.folder.desc", "Il path della cartella da spostare.")
-        .with("folder.rename.to.title", "Nuovo path")
+        .with("folder.rename.folder.desc", "La cartella da rinominare o spostare.")
+        .with("folder.rename.to.title", "Nuova posizione")
         .with(
             "folder.rename.to.desc",
-            "Il path intero della cartella nuova, per esempio «Archivio/Progetti».",
+            "Dove va la cartella, con tutte le cartelle che la contengono, per esempio «Archivio/Progetti».",
         )
         .with("folder.trash.title", "Sposta la cartella nel cestino")
         .with(
@@ -198,7 +198,7 @@ fn catalog_it() -> StringCatalog {
              le cartelle rimaste vuote. Si annulla come un cestino qualunque.",
         )
         .with("folder.trash.folder.title", "Cartella")
-        .with("folder.trash.folder.desc", "Il path della cartella da cestinare.")
+        .with("folder.trash.folder.desc", "La cartella da spostare nel cestino.")
         .with("note.folder_page.title", "Usa come pagina della cartella")
         .with(
             "note.folder_page.desc",
@@ -236,21 +236,21 @@ fn catalog_it() -> StringCatalog {
         .with("note.task.toggle.doc.title", "Nota")
         .with(
             "note.task.toggle.doc.desc",
-            "La nota su cui agire. Assente = quella del pannello attivo.",
+            "La nota su cui agire. Se la lasci vuota: quella del pannello attivo.",
         )
         .with("note.task.toggle.at.title", "Posizione")
         .with(
             "note.task.toggle.at.desc",
-            "Posizione in byte dentro il documento: si spunta il task che la \
-             contiene, il più interno se sono annidati. Assente = il cursore \
-             del pannello attivo.",
+            "Il punto del documento: si spunta il compito che lo contiene, il più \
+             interno se sono uno dentro l'altro. Se lo lasci vuoto: dove sta il \
+             cursore nel pannello attivo.",
         )
         .with("note.task.toggle.revision.title", "Revisione")
         .with(
             "note.task.toggle.revision.desc",
-            "La revisione della nota che chi chiede la spunta ha letto: se la \
-             nota è cambiata da allora non si scrive niente, e la risposta è \
-             un conflitto. Assente = la nota com'è adesso.",
+            "La versione della nota che hai letto: se nel frattempo la nota è \
+             cambiata non si scrive niente e Fub lo dice. Se la lasci vuota: la \
+             nota com'è adesso.",
         )
         .with("settings.set.title", "Cambia un'impostazione")
         .with(
@@ -263,14 +263,14 @@ fn catalog_it() -> StringCatalog {
         .with("settings.set.key.title", "Chiave")
         .with(
             "settings.set.key.desc",
-            "La chiave, es. `versioning.enabled`.",
+            "Il nome dell'impostazione, per esempio versioning.enabled.",
         )
         .with("settings.set.value.title", "Valore")
         .with(
             "settings.set.value.desc",
-            "Il valore, letto secondo la specie dichiarata dalla chiave: \
-             `true`/`false` per un interruttore, un numero, il testo, o valori \
-             separati da virgola per un elenco.",
+            "Il valore nuovo, nella forma che l'impostazione chiede: true o false \
+             per un interruttore, un numero, un testo, o più valori separati da \
+             virgole per un elenco.",
         )
         .with("settings.reset.title", "Azzera un'impostazione")
         .with(
@@ -299,7 +299,7 @@ fn catalog_it() -> StringCatalog {
         .with("settings.import.json.title", "Configurazione")
         .with(
             "settings.import.json.desc",
-            "L'oggetto JSON `{{\"chiave\": valore}}`.",
+            "Le impostazioni esportate da Fub, in JSON: ogni nome con il suo valore.",
         )
         .with(E_NO_ACTIVE_PANE, "Nessun pannello attivo.")
         .with(
@@ -763,8 +763,8 @@ fn catalog_en() -> StringCatalog {
         .with("search.open.query.title", "Search")
         .with(
             "search.open.query.desc",
-            "The query is free text or QueryExpr JSON with explicit `any`; \
-             RunSearch carries the same string to the search bar.",
+            "What to look for: the words as you would type them in the search \
+             bar, or a saved search. The same words show up in the bar.",
         )
         .with(
             "selection.wikilink.title",
@@ -802,8 +802,8 @@ fn catalog_en() -> StringCatalog {
         .with("vault.replace.docs.title", "Only in these notes")
         .with(
             "vault.replace.docs.desc",
-            "The ids of the notes to work on. Absent = the whole vault; empty \
-             list = no note.",
+            "The notes to replace in. If you leave it empty: the whole vault; an \
+             empty list touches no note.",
         )
         .with("note.create.title", "New note")
         .with(
@@ -816,16 +816,16 @@ fn catalog_en() -> StringCatalog {
         .with("note.create.name.title", "Name")
         .with(
             "note.create.name.desc",
-            "The name or the path of the note, extension included if it is not \
-             `.md`. Absent = «Untitled».",
+            "Name of the note, also inside a folder (Projects/Idea). Without an \
+             extension it becomes a markdown note. If you leave it empty: «Untitled».",
         )
         .with("note.create.properties.title", "Initial properties")
         .with("note.create.properties.desc", "A JSON object encoded as text with the initial frontmatter properties, saved atomically with the note.")
         .with("note.create.folder.title", "Folder")
         .with(
             "note.create.folder.desc",
-            "The folder the note is born in, instead of the configured one. A \
-             name that is already a path is not rebased.",
+            "Folder where the note is created, instead of the one chosen in the \
+             settings. If the name already says a folder, that one wins.",
         )
         .with("note.duplicate.title", "Duplicate note")
         .with(
@@ -853,7 +853,8 @@ fn catalog_en() -> StringCatalog {
         .with("note.rename.to.title", "New path")
         .with(
             "note.rename.to.desc",
-            "The new path, extension included. Changing the folder moves the note.",
+            "The new name, with the extension and, if you like, the folder \
+             (Archive/Idea.md). Changing the folder moves the note.",
         )
         .with("note.trash.title", "Move to trash")
         .with(
@@ -864,7 +865,7 @@ fn catalog_en() -> StringCatalog {
         .with("note.trash.doc.title", "Note")
         .with(
             "note.trash.doc.desc",
-            "The note to trash. Absent = the open one.",
+            "The note to move to the trash. If you leave it empty: the open one.",
         )
         .with("trash.restore.title", "Restore from trash")
         .with(
@@ -876,12 +877,12 @@ fn catalog_en() -> StringCatalog {
         .with("trash.restore.entry.title", "Trash entry")
         .with(
             "trash.restore.entry.desc",
-            "The id of the entry in the trash (`.trash/…`).",
+            "The trash entry to bring back into the vault.",
         )
         .with("trash.restore.to.title", "Restore as")
         .with(
             "trash.restore.to.desc",
-            "Alternative path. Absent = the original path.",
+            "Another name or folder. If you leave it empty: back where it was.",
         )
         .with("trash.empty.title", "Empty the trash")
         .with(
@@ -900,7 +901,7 @@ fn catalog_en() -> StringCatalog {
         .with("vault.archive.folder.title", "Folder")
         .with(
             "vault.archive.folder.desc",
-            "Where to move them. Absent = «Archive».",
+            "The folder to move them to. If you leave it empty: «Archive».",
         )
         .with("folder.rename.title", "Rename or move folder")
         .with(
@@ -910,11 +911,11 @@ fn catalog_en() -> StringCatalog {
              rewritten.",
         )
         .with("folder.rename.folder.title", "Folder")
-        .with("folder.rename.folder.desc", "The path of the folder to move.")
+        .with("folder.rename.folder.desc", "The folder to rename or move.")
         .with("folder.rename.to.title", "New path")
         .with(
             "folder.rename.to.desc",
-            "The full path of the new folder, for example “Archive/Projects”.",
+            "Where the folder goes, with every folder around it, for example “Archive/Projects”.",
         )
         .with("folder.trash.title", "Move folder to trash")
         .with(
@@ -923,7 +924,7 @@ fn catalog_en() -> StringCatalog {
              removes the folders left empty. Undone like any other trash.",
         )
         .with("folder.trash.folder.title", "Folder")
-        .with("folder.trash.folder.desc", "The path of the folder to trash.")
+        .with("folder.trash.folder.desc", "The folder to move to the trash.")
         .with("note.folder_page.title", "Use as folder page")
         .with(
             "note.folder_page.desc",
@@ -961,21 +962,21 @@ fn catalog_en() -> StringCatalog {
         .with("note.task.toggle.doc.title", "Note")
         .with(
             "note.task.toggle.doc.desc",
-            "The note to work on. Absent = the one of the active pane.",
+            "The note to work on. If you leave it empty: the one in the active pane.",
         )
         .with("note.task.toggle.at.title", "Position")
         .with(
             "note.task.toggle.at.desc",
-            "Position in bytes inside the document: the task containing it is \
-             ticked, the innermost one if they are nested. Absent = the cursor \
-             of the active pane.",
+            "The spot in the document: the task containing it is ticked, the \
+             innermost one if they sit inside each other. If you leave it empty: \
+             where the cursor is in the active pane.",
         )
         .with("note.task.toggle.revision.title", "Revision")
         .with(
             "note.task.toggle.revision.desc",
-            "The revision of the note that whoever asks for the tick has read: \
-             if the note changed since then nothing is written, and the answer \
-             is a conflict. Absent = the note as it is now.",
+            "The version of the note you read: if the note changed in the \
+             meantime nothing is written and Fub tells you. If you leave it \
+             empty: the note as it is now.",
         )
         .with("settings.set.title", "Change a setting")
         .with(
@@ -988,14 +989,14 @@ fn catalog_en() -> StringCatalog {
         .with("settings.set.key.title", "Key")
         .with(
             "settings.set.key.desc",
-            "The key, e.g. `versioning.enabled`.",
+            "The name of the setting, for example versioning.enabled.",
         )
         .with("settings.set.value.title", "Value")
         .with(
             "settings.set.value.desc",
-            "The value, read according to the kind the key declares: \
-             `true`/`false` for a toggle, a number, the text, or comma-separated \
-             values for a list.",
+            "The new value, in the form the setting asks for: true or false for \
+             a toggle, a number, a text, or several values separated by commas \
+             for a list.",
         )
         .with("settings.reset.title", "Reset a setting")
         .with(
@@ -1024,7 +1025,7 @@ fn catalog_en() -> StringCatalog {
         .with("settings.import.json.title", "Configuration")
         .with(
             "settings.import.json.desc",
-            "The JSON object `{{\"key\": value}}`.",
+            "The settings exported by Fub, as JSON: each name with its value.",
         )
         .with(E_NO_ACTIVE_PANE, "No active pane.")
         .with(AND_NO_OPEN_NOTES, "No note open in the active pane.")

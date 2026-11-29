@@ -23187,6 +23187,11 @@ h6.ui-heading {
 .ui-table td:has(> .ui-button) {
   text-align: center;
 }
+/* Nella griglia dei giorni il numero della settimana sta a metà della riga,
+   all'altezza dei bottoni accanto, invece che in cima alla cella. */
+.ui-table:has(td > .ui-button) td {
+  vertical-align: middle;
+}
 .ui-table td > .ui-button {
   /* Tondo quando la colonna ha posto, più stretto quando non ne ha. */
   min-width: min(2.5em, 100%);
