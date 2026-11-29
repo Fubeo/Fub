@@ -60,7 +60,8 @@
 import type { ActionRef, FieldValue, UiKind, UiNode, UiOption, UiValue } from "../host/contract";
 import { customRenderer, NO_RENDER_CONTEXT, type CustomRenderContext } from "./custom";
 import { setSanitizedHtml } from "./sanitize";
-import { activatable, identifier, notActivatable } from "./a11y";
+import { activatable, focusLost, identifier, notActivatable } from "./a11y";
+import { DISCLOSURE_NS, markDisclosure } from "./disclosure";
 import { resolvedLanguage, t } from "../i18n/strings";
 import { errorText } from "../host/errors";
 import { notify } from "./notify";
@@ -436,12 +437,6 @@ function cancelButton(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/// Il fuoco non sta da nessuna parte: l'elemento che lo aveva è stato tolto.
-function focusLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || active === document.documentElement;
-}
-
 function wireConfirm(el: HTMLElement, payload: unknown, onAction: Port): void {
   el.classList.add("ui-confirm");
   confirmCancels.set(el, confirmCancel(payload));
@@ -699,8 +694,10 @@ function update(
         return jsonEqual(prev.payload, next.payload)
           && drawnIn.get(el)?.container === contextOf(onAction).container;
       }
+      const hadFocus = el.contains(document.activeElement);
       children(el, next.fallback, onAction);
       if (next.ns === CONFIRM_NS) confirmCancels.set(el, confirmCancel(next.payload));
+      if (next.ns === DISCLOSURE_NS) markDisclosure(el, next.payload, hadFocus);
       return true;
     }
     // **I campi non hanno un elenco da riallineare qui.** Ce l'avevano — il
@@ -1436,6 +1433,7 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
       } else {
         for (const child of node.fallback) el.appendChild(renderUiNode(child, onAction));
         if (node.ns === CONFIRM_NS) wireConfirm(el, node.payload, onAction);
+        if (node.ns === DISCLOSURE_NS) markDisclosure(el, node.payload);
       }
       return el;
     }

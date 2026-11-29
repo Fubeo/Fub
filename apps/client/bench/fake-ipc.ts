@@ -118,6 +118,8 @@ import {
   PDF_PROFILES,
   TREE_SCENE,
   TRASH_FULL,
+  HISTORY_EMPTY,
+  historyRow,
   trashEmptyNode,
   trashWithThree,
   LIVE_DRAWS,
@@ -472,9 +474,19 @@ const TREES: Record<string, UiNode> = {
     ],
   },
   // Le forme sono quelle del provider `history` (fub-features): righe
-  // leggere, e i gesti nell'anteprima della versione scelta, che parte dal
-  // confronto con la nota attuale.
-  history: {
+  // leggere che si aprono (`fub.disclosure`), e i gesti nell'anteprima della
+  // versione scelta, che parte dal confronto con la nota attuale.
+  history: HISTORY_EMPTY === "vuota" ? {
+    node: "empty_state",
+    title: "Nessuna versione.",
+    detail: "La prima nasce quando salvi una modifica a questa nota, e poi una a ogni salvataggio.",
+    action: null,
+  } : HISTORY_EMPTY === "spenta" ? {
+    node: "empty_state",
+    title: "Il versioning è spento.",
+    detail: "Finché è spento non nasce nessuna versione. Si riaccende in Impostazioni › Vault, alla voce «Versioning».",
+    action: null,
+  } : {
     node: "stack",
     dir: "column",
     gap: 1,
@@ -483,14 +495,14 @@ const TREES: Record<string, UiNode> = {
       {
         node: "list",
         items: [
-          { node: "list_item", key: "0", title: "19 agosto 2026, 09:12", subtitle: "Versione attuale", action: { action: "preview", payload: 0 }, selected: false },
-          { node: "list_item", key: "1", title: "18 agosto 2026, 17:40", subtitle: "+22 byte", action: { action: "preview", payload: 1 }, selected: true },
-          { node: "list_item", key: "2", title: "18 agosto 2026, 11:02", subtitle: "+1.139 byte", action: { action: "preview", payload: 2 }, selected: false },
-          { node: "list_item", key: "3", title: "12 agosto 2026, 11:05", subtitle: "Prima versione · 2.251 byte", action: { action: "preview", payload: 3 }, selected: false },
+          historyRow("0", "19/08/2026 09:12", "Versione attuale", false),
+          historyRow("1", "18/08/2026 17:40", "+22 byte", true),
+          historyRow("2", "18/08/2026 11:02", "+1.139 byte", false),
+          historyRow("3", "12/08/2026 11:05", "Prima versione · 2.251 byte", false),
         ],
       },
       {
-        node: "section", title: "Versione del 18 agosto 2026, 17:40", collapsed: false, key: "preview:1", children: [
+        node: "section", title: "Versione del 18/08/2026 17:40", collapsed: false, key: "preview:1", children: [
           { node: "stack", dir: "row", gap: 4, children: [
             { node: "button", label: "Ripristina", intent: "primary", action: { action: "restore", payload: 1 } },
             { node: "button", label: "Mostra il testo", intent: "neutral", action: { action: "show_text", payload: 1 } },
