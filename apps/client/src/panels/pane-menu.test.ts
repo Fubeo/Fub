@@ -30,6 +30,7 @@ import { t } from "../i18n/strings";
 import { HINTS_SETTING } from "../shells/scrittoio/frame/hints-row";
 import { EDITOR_TYPEWRITER_KEY } from "../editors/text/engine";
 import { HINTS_KEY, rememberBlocks, TYPEWRITER_KEY } from "../state/editor-blocks";
+import { displayBinding } from "../ui/commands";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../ui/menu";
 import { notePaneItems, type NotePaneMenu } from "./pane-menu";
 
@@ -151,6 +152,20 @@ describe("il menu ⋯ di una nota", () => {
     // Una voce senza casella chiude il menu, come sempre.
     button(t("pane.menu.copy_link")).click();
     expect(menuEl()).toBeNull();
+  });
+
+  it("«Blocchi» va per la strada del comando: parte dalla preferenza vera, anche se è cambiata col menu aperto", async () => {
+    open(notePaneItems(menu()));
+    const blocks = button(t("pane.menu.blocks"));
+    expect(blocks.getAttribute("aria-checked")).toBe("true");
+    // Il comando (o la scorciatoia) spegne i blocchi mentre il menu è aperto.
+    rememberBlocks([{ spec: { key: "editor.blocks" }, value: false } as never]);
+    blocks.click();
+    await settle();
+    // Il clic li riaccende, come farebbe il comando: non li spegne una
+    // seconda volta partendo da ciò che il menu aveva letto all'apertura.
+    expect(world.writes).toEqual([["editor.blocks", true]]);
+    expect(world.notes).toEqual([[t("pane.menu.blocks.turned_on", { chord: displayBinding("Mod-a") }), "info"]]);
   });
 
   it("il sottomenu della barra e quello del clic scrivono le loro chiavi, e dicono la scelta in vigore", async () => {

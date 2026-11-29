@@ -29,7 +29,7 @@ import {
   writingChoices,
   type WritingChoice,
 } from "../state/editor-blocks";
-import { chooseBlocks } from "../state/blocks-choice";
+import { toggleBlocks } from "../state/blocks-choice";
 import { writeChrome } from "../state/machine-chrome";
 import { LINK_CLICK_KEY, type LinkClick } from "../state/note-peek";
 import { displayBinding } from "../ui/commands";
@@ -87,7 +87,7 @@ function writingItems(): MenuItem[] {
   const now = writingChoices();
   // Le caselle restano aperte: ogni clic commuta lo stato che il menu mostra,
   // non quello letto all'apertura.
-  let blocks = blocksPreferred();
+  const blocks = blocksPreferred();
   let hints = now.hints;
   const chord = displayBinding("Mod-a");
   const toolbar = currentToolbarForm();
@@ -100,7 +100,10 @@ function writingItems(): MenuItem[] {
     choice: "checkbox",
     checked: blocks,
     keep: true,
-    run: toggle(() => blocks, (on) => { blocks = on; }, chooseBlocks),
+    // La stessa strada del comando e della scorciatoia: parte dalla
+    // preferenza vera, non da quella letta all'apertura, che un'altra strada
+    // può aver cambiato col menu aperto.
+    run: () => toggleBlocks(),
   }, {
     label: t("pane.menu.toolbar"),
     description: t(`pane.menu.toolbar.${toolbar}`),
