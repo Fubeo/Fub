@@ -93,8 +93,22 @@ corrente). Il file riceve sempre il giorno ISO
 testata («venerdì», «20 marzo», `30/1/2027`, con le cifre nell'ordine della
 lingua) e accanto ha il calendario; un testo che non è una data resta scritto
 in rosso e la data di prima non cambia. Il campo è `apps/client/src/ui/date-field.ts`,
-il `date_picker` delle viste. Una `date_time`, nel pannello, è ancora un campo
-di testo con la forma del file (`2027-01-30T10:30`).
+il `date_picker` delle viste.
+
+Una `date_time`, nel pannello, si mostra allo stesso modo con l'ora della
+testata: `30/01/2027 14:30` in italiano, `01/30/2027 02:30 PM` in inglese. Il
+campo capisce il giorno e l'ora scritti nell'ordine della lingua (anche a
+dodici ore) o a parole («venerdì alle 9»), un giorno solo (l'ora resta quella
+di prima) o un'ora sola (il giorno resta quello di prima), e ha lo stesso
+calendario, che cambia il giorno
+e tiene l'ora. Il file riceve sempre la sua forma: lo stesso separatore (`T` o
+spazio), i secondi finché l'ora e i minuti non cambiano, il fuso sempre
+(`2027-01-30T14:30:15+02:00` diventa `2027-01-12T14:30:15+02:00` scegliendo il
+12 sul calendario, `2027-01-30T16:00+02:00` scrivendo `16:00`). Il pannello la
+manda come nodo `UiKind::Custom` di `ns` `fub.date_time`
+(`fub_abi::ui::DATE_TIME_NS`, payload `{}`): il `fallback` è il campo di testo
+con la forma del file, la sua etichetta e l'azione `set`, ed è ciò che vede
+una shell che non conosce il `ns`.
 
 Senza dichiarazione valgono le chiavi convenzionali: `tags` è `tags`;
 `aliases`, `alias`, `cssclasses` e `cssclass` sono `list`.

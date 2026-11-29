@@ -926,6 +926,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
   "The «{action}» action did not go through ({reason}): what you see is from before.",
 "views.date.placeholder": "mm/dd/yyyy, or “Friday”",
 "views.date.pick": "Pick on the calendar",
+"views.date_time.placeholder": "mm/dd/yyyy hh:mm",
 "desk.grip": "Move “{title}”",
 "desk.grip.hint": "Drag, or Ctrl Shift ↑↓",
 "desk.up": "Move “{title}” up",

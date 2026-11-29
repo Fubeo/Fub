@@ -74,7 +74,7 @@ import { pageIcon, pageIconsRevision } from "../state/page-icons";
 import type { Lifetime, Teardown } from "./lifetime";
 import { composingKey } from "../kit/ime";
 import { jsonEqual } from "../kit/json-equal";
-import { dateSkeleton, readDate, writeDate } from "./date-field";
+import { asDateTime, dateSkeleton, drawingDateTime, isDateField, readDate, writeDate } from "./date-field";
 
 /// Cosa fa la shell quando un'azione scatta: la manda al provider con le due
 /// metà — il payload che il provider aveva attaccato al nodo, e i campi che
@@ -700,7 +700,7 @@ function update(
         return jsonEqual(prev.payload, next.payload)
           && drawnIn.get(el)?.container === contextOf(onAction).container;
       }
-      children(el, next.fallback, onAction);
+      asDateTime(next.ns, () => children(el, next.fallback, onAction));
       if (next.ns === CONFIRM_NS) confirmCancels.set(el, confirmCancel(next.payload));
       return true;
     }
@@ -1435,7 +1435,7 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
         const unmount = draw(el, node.payload, onAction, context);
         if (unmount) disposers.set(el, unmount);
       } else {
-        for (const child of node.fallback) el.appendChild(renderUiNode(child, onAction));
+        asDateTime(node.ns, () => node.fallback.forEach((child) => el.appendChild(renderUiNode(child, onAction))));
         if (node.ns === CONFIRM_NS) wireConfirm(el, node.payload, onAction);
       }
       return el;
@@ -1508,8 +1508,8 @@ function fieldSkeleton(node: Field): HTMLElement {
   switch (node.node) {
     case "text_input":
     case "date_picker": {
-      const el = node.node === "date_picker" ? dateSkeleton() : div("ui-text-input");
-      if (node.node === "text_input") el.appendChild(document.createElement("input"));
+      const el = node.node === "date_picker" ? dateSkeleton() : drawingDateTime() ? dateSkeleton("date_time") : div("ui-text-input");
+      if (!el.querySelector("input")) el.appendChild(document.createElement("input"));
       return el;
     }
     case "text_area": {
@@ -1556,8 +1556,8 @@ function applyField(el: HTMLElement, node: Field, onAction: Port): boolean {
       const input = el.querySelector("input");
       if (!input) return false;
       if (node.node === "text_input") attribute(input, "placeholder", node.placeholder);
-      if (node.node === "date_picker") writeDate(input, node.value ?? ""); else writeValue(input, node.value ?? "");
-      value(el, () => ({ type: "text", value: node.node === "date_picker" ? readDate(input) : input.value }));
+      if (isDateField(el)) writeDate(input, node.value ?? ""); else writeValue(input, node.value ?? "");
+      value(el, () => ({ type: "text", value: isDateField(el) ? readDate(input) : input.value }));
       staticControl(input, node.action);
       actionsOfField(input, node.action, onAction);
       break;

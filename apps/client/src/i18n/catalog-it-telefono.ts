@@ -971,6 +971,7 @@ export const IT_TELEFONO = {
 // nell'ordine della lingua.
 "views.date.placeholder": "gg/mm/aaaa, o «venerdì»",
 "views.date.pick": "Scegli sul calendario",
+"views.date_time.placeholder": "gg/mm/aaaa hh:mm",
 // La riga di comandi di un riquadro della Scrivania (`ui/desk.ts`).
 "desk.grip": "Sposta «{title}»",
 "desk.grip.hint": "Trascina, o Ctrl Maiusc ↑↓",
