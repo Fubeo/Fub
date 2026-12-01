@@ -3159,3 +3159,67 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+- 2026-12-01 · Margine e Scrivania (`piano/cornice-margine`) · L'utente approva
+  tutte le 13 scelte consigliate del piano (nessuna `DOMANDE.md` aperta):
+  - **D1 (`files.resume`, T9):** predefinito `spot` («Dove l'avevi lasciato»:
+    una nota torna al blocco in cima, un PDF alla sua pagina), con scelta `top`
+    («Dall'inizio») in Impostazioni › Riquadri e lettura · Perché: evita di
+    perdere il segno nei file lunghi lasciando libera la scelta contraria.
+  - **D2 (`files.resume-note`, T9 e T14):** pillola «Ripreso… · Dall'inizio»
+    accesa di serie (`true`), solo quando il punto è lontano dall'inizio
+    (`offset > 0 || top < -120`), il file non è già aperto in un altro riquadro
+    e sul solo riquadro a fuoco, con interruttore per spegnerla · Perché:
+    spiega perché la pagina non parte dalla cima e offre il ritorno immediato
+    in cima senza ingombrare.
+  - **D3 (`files.read-progress`, T18):** barra di lettura nei PDF lunghi
+    accesa di serie (`true`) dai 12 pagine in su (`RP_LONG = 12`), sotto il
+    nome del file (`.rp-bar`) e nel commutatore (`.sw-read`), in attesa di
+    `piano/cornice-pdf` e del gancio di `piano/cornice-finestra` T16 · Perché:
+    dà un riferimento discreto sui documenti lunghi senza disturbare i brevi.
+  - **D4 (`panes.link`, T14):** predefinito `chain` («Con la catena»: la catena
+    nella testata lega i riquadri dello stesso file al clic), con scelta `auto`
+    («Da sé»: scorrono insieme subito e la catena li separa per la sessione in
+    `LK_OFF`) · Perché: aprire lo stesso file due volte per confrontare due
+    punti non deve far saltare la vista a sorpresa, e chi vuole il legame
+    automatico ha la sua impostazione.
+  - **D5 (schede `pdf`, `ex`, `xlsx`, `img`, T4 e T7):** nessuna scheda
+    predefinita in questo piano; i gruppi esistono in `MarginGroup` e ogni
+    piano di formato aggiunge le sue righe a `DEFAULT_TABS` insieme alle sue
+    view (`withSeededGroups` le porta anche su `margin.layout` già salvati) ·
+    Perché: evita schede predefinite vuote finché quelle view non esistono.
+  - **D6 (viste che seguono la nota negli altri gruppi, T4 e T11):** `allowedIn`
+    ammette le view `kind: "document"` in tutti i gruppi di file (escluso
+    `vault`), tenendole di serie nelle schede `nota` · Perché: collegamenti,
+    proprietà e cronologia possono servire anche accanto a un disegno o a un
+    documento, dando più libertà a chi personalizza il margine.
+  - **D7 (schede del Vault nel margine, T7 e T10):** mostrano solo la figura
+    (anche quando scelte, tranne durante la rinomina sul posto), ancorate a
+    destra · Perché: non cambiano mai larghezza né posto e lasciano spazio al
+    nome della scheda del file a sinistra.
+  - **D8 («Compatto» nella Scrivania, T12):** altezza fissa `168` px con
+    descrizione «il resto si scorre dentro» nel menu di ogni riquadro, oltre a
+    «Quanto il contenuto» (`fit`) · Perché: valore esatto del prototipo,
+    mostra 3–4 righe utili tenendo più riquadri visibili insieme.
+  - **D9 (testata e azioni della Scrivania, T5, T8 e T12):** come nel
+    prototipo (data estesa + settimana ISO, titolo «Scrivania», riga di
+    riepilogo con compiti per oggi / in ritardo / nota di oggi, e i quattro
+    bottoni Nuova nota, Nota di oggi, Da un modello, Apri una nota) · Perché:
+    offre subito il quadro della giornata e gli stessi gesti del foglio vuoto.
+  - **D10 (gruppi del foglio vuoto, T13):** tiene il gruppo Bozze da recuperare
+    (non nel prototipo, sopra gli altri), insieme a Riprendi (fino a 5 note con
+    cartella), Appuntate (fino a 4), Da sistemare (link rotti) e «Apri la
+    Scrivania» · Perché: nessuna bozza non salvata deve sparire dalla vista
+    (priorità 1: zero perdita dati).
+  - **D11 (schede del margine e «Salta» Alt J, T7):** questo piano espone solo
+    il gancio `focusMargin()` da `ui/views.ts`; l'integrazione in «Salta» resta
+    a `piano/cornice-impostazioni` · Perché: mantiene netti i confini fra piani.
+  - **D12 (viste aggiuntive di plugin o secondarie, T4 e T11):** raggiungibili
+    dal menu `+` (`addMenu`) del gruppo appropriato, senza inserirle in
+    automatico nelle schede di serie · Perché: le schede di serie restano
+    pulite e prevedibili, e l'utente sceglie dove mettere le viste in più.
+  - **D13 (margine sul telefono, T7, T10 e T11):** resta il cassetto a schede
+    di oggi quando `platformSupports("finePointer")` è falso; la pila di
+    riquadri vale solo sul computer (`data-margin="pila"` su `#right-pane`) ·
+    Perché: trascinare maniglie e bordi di altezza chiede un puntatore fine, e
+    il prototipo non disegna la pila sul telefono (coerente con D8 di
+    `piano/cornice-finestra`).
