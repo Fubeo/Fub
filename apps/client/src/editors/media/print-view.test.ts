@@ -54,6 +54,52 @@ describe("l'attesa prima della stampa", () => {
     await settlePrint(container, Promise.resolve(), 30);
     expect(Date.now() - started).toBeGreaterThanOrEqual(25);
   });
+
+  it("forza il layout prima di document.fonts.ready e ri-attende finché i font caricano", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = "<p>Formula</p>";
+    document.body.append(container);
+    const events: string[] = [];
+    const rect = vi.spyOn(container, "getBoundingClientRect").mockImplementation(() => {
+      events.push("layout");
+      return new DOMRect();
+    });
+    const previousFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+    let status: FontFaceSetLoadStatus = "loading";
+    let readyReads = 0;
+    let releaseSecond!: () => void;
+    const secondReady = new Promise<void>((resolve) => { releaseSecond = resolve; });
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        get status() {
+          return status;
+        },
+        get ready() {
+          readyReads++;
+          events.push(`fonts.ready:${readyReads}`);
+          return readyReads === 1 ? Promise.resolve() : secondReady;
+        },
+      },
+    });
+    try {
+      let settled = false;
+      const done = settlePrint(container, Promise.resolve(), 5_000).then(() => { settled = true; });
+      await tick();
+      expect(settled).toBe(false);
+      expect(rect).toHaveBeenCalledOnce();
+      expect(events).toEqual(["layout", "fonts.ready:1", "fonts.ready:2"]);
+
+      status = "loaded";
+      releaseSecond();
+      await done;
+      expect(settled).toBe(true);
+    } finally {
+      if (previousFonts) Object.defineProperty(document, "fonts", previousFonts);
+      else Reflect.deleteProperty(document, "fonts");
+      container.remove();
+    }
+  });
 });
 
 describe("la stampa di una resa montata", () => {

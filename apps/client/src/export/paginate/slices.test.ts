@@ -404,4 +404,51 @@ describe("le regolazioni", () => {
     p.dispose();
     expect(document.querySelector(".export-measure")).toBeNull();
   });
+
+  it("open() applica larghezza colonna e variabili di carattere su host già prima di settled e prepare()", async () => {
+    const clock = new ManualScheduler();
+    const events: string[] = [];
+    let releaseMount!: () => void;
+    const ready = new Promise<void>((resolve) => { releaseMount = resolve; });
+    const measured = vi.fn(() => fakeNote(10, clock).source);
+    let hostDuringMount: { width: string; fontSize: string } | null = null;
+    const p = new PrintPaginator({
+      doc: "nota.md",
+      title: "Nota",
+      render: async () => ({ html: "<p>uno</p>", parts: [] }),
+      mount: (body) => {
+        const host = body.closest<HTMLElement>(".export-measure")!;
+        hostDuringMount = {
+          width: host.style.width,
+          fontSize: host.style.getPropertyValue("--doc-font-size"),
+        };
+        events.push("mount");
+        return { ready, dispose: () => {} };
+      },
+      prepare: () => { events.push("prepare"); },
+      settings: settings({
+        page: { ...A4, margin: { top: 72, bottom: 72, left: 100, right: 100 } },
+        type: { "--doc-font-size": "18px" },
+      }),
+      onUpdate: () => {},
+      scheduler: clock,
+      measure: measured,
+      waitMs: 5_000,
+    });
+
+    const opening = p.open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(["mount"]);
+    expect(hostDuringMount).toEqual({ width: "594px", fontSize: "18px" });
+    expect(p.layouts).toBe(0);
+
+    releaseMount();
+    await opening;
+    clock.drain();
+    expect(events).toEqual(["mount", "prepare"]);
+    expect(p.layouts).toBe(1);
+    expect(p.host.style.width).toBe("594px");
+    expect(p.host.style.getPropertyValue("--doc-font-size")).toBe("18px");
+    p.dispose();
+  });
 });
