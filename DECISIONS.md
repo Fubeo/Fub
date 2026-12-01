@@ -3159,3 +3159,20 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+## Decisioni confermate per «Cornice: finestra e fogli» (2026-12-01)
+
+L'utente ha approvato esplicitamente tutte le scelte consigliate (e la massima qualità/personalizzazione con impostazioni dove utile):
+
+- D1 · Schede del riquadro: `chrome.tabs` di serie `"head"` (pillole al clic sul numero; `"tabs"` resta selezionabile nelle impostazioni).
+- D2 · Aiuti dei tasti: `chrome.keys` di serie `"min"` (minimale, visibile nei suggerimenti; `"show"` selezionabile).
+- D3 · Moto al cambio di file: `"levita"` con supporto automatico al moto ridotto.
+- D4 · Campanella e avvisi: in questo piano solo la parte della cornice (anello lavori, max 3 avvisi volanti scuri, schede d'attesa, cartella non osservata); salvataggi/conflitti delle note in un piano dedicato.
+- D5 · Workspace salvati: solo nel lanciatore (prefisso `|`) con «Annulla» dopo il caricamento; vecchio pannello rimosso.
+- D6 · Impostazioni nel lanciatore: sì completo (in «Tutto» + prefisso `,` + `Ctrl+Invio` sugli interruttori).
+- D7 · Massimo riquadri affiancati: `chrome.panes.max` di serie `4`, configurabile in impostazioni (`2–8`), disposiz. salvate aperte intere.
+- D8 · Telefono: la shell del telefono resta invariata con i token `--mobile-top-ref` / `--mobile-rail-ref` fermi (`desktop` e telefono restano coerenti).
+- D9 · Parti fuori da questo piano (benvenuto, immagini, audio, pagina cartella, dialoghi v42): rimandate a un piano dedicato successivo.
+- D10 · Menu di Fub col logo: voci del prototipo + i cinque menu attuali come sottomenu (nessun comando perso).
+- Allineamento con `piano/cornice-office` T45 (2026-12-01): `T16` di questo piano aggiunge `.sw-prev` e il registro `swPreview` per specie di file (`switcher.js` 71–88, `switcher.css` 31–48).
+- Allineamento barra degli editor (2026-12-01): la barra strumenti fluttuante stondata e la Libreria bianca negli editor (`v71` del simulatore) vivono nel piano dedicato `piano/cornice-barra-fluttuante`, costruito sopra la base comune di questo piano.

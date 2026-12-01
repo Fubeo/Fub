@@ -20,23 +20,23 @@ Fuori scope:
 - cronologia, grafo, PDF, disegno, docx e xlsx, impostazioni e scorciatoie: sono degli altri piani;
 - pagina di benvenuto, immagini, audio, pagina di una cartella e i dialoghi della versione 42 (D9);
 - l'editor Markdown.
-Assunzioni: Le risposte consigliate di `DOMANDE.md`. Se l'utente risponde in un altro modo, si cambia quello che dice la riga.
-- D1: le pillole compaiono al clic sul numero (`chrome.tabs` = `head`). Altrimenti T3 mette `tabs` come valore di serie.
-- D2: la riga dei tasti è minimale (`chrome.keys` = `min`). Altrimenti T3 mette `show`.
-- D3: il cambio di file levita. Con «Sfuma», T14 porta solo la sfumatura. Con «Tutti e due», T3 aggiunge la chiave `chrome.paper.motion` (`levita` | `sfuma`), poi il piano delle impostazioni la disegna.
-- D4: della campanella si porta solo la parte della cornice. Con «Tutto», dopo T13 vengono tre compiti in più in un'ondata nuova. Con «Niente», T13 porta solo lo stile del pulsante.
-- D5: i workspace stanno solo nel lanciatore, il pannello si toglie, e c'è «Annulla». Altrimenti cambia T17.
-- D6: le impostazioni si cercano nel lanciatore, anche con Ctrl↵. Con «senza Ctrl↵», T5 toglie quel gesto. Con «No», T5 toglie il modo `,`.
-- D7: quattro riquadri di serie, più un'impostazione (`chrome.panes.max`). Con «Quattro e basta», T3 non aggiunge la chiave e T6 usa la costante. Con «Nessun limite», T6 non mette la guardia.
+Assunzioni: Tutte le scelte consigliate D1–D10 (registrate in `DECISIONS.md`) sono state approvate dall'utente il 2026-12-01, inclusa l'estensione di T16 con l'anteprima del file richiesta da `piano/cornice-office` T45.
+- D1: le pillole compaiono al clic sul numero (`chrome.tabs` = `head`, impostazione cambiabile a `tabs`).
+- D2: la riga dei tasti è minimale (`chrome.keys` = `min`, impostazione cambiabile a `show`).
+- D3: il cambio di file levita.
+- D4: della campanella si porta solo la parte della cornice; salvataggio/conflitti note in un piano dedicato.
+- D5: i workspace stanno solo nel lanciatore (`|`), il pannello si toglie, e c'è «Annulla».
+- D6: le impostazioni si cercano nel lanciatore, anche con Ctrl↵.
+- D7: quattro riquadri di serie, più un'impostazione (`chrome.panes.max`, `2–8`).
 - D8: il telefono resta com'è. Il piano tiene ferme le sue misure.
-- D9: le parti senza piano avranno un piano a sé. Qui non c'è nessun compito.
-- D10: il menu di Fub ha le voci del prototipo, poi i cinque menu di oggi come sottomenu. Con «Solo le voci», T7 non aggiunge i sottomenu.
+- D9: le parti senza piano avranno un piano a sé dopo questi.
+- D10: il menu di Fub ha le voci del prototipo, poi i cinque menu di oggi come sottomenu.
 Ondate: T1 T2 T3 | T4 T5 T6 | T7 T8 T9 | T10 T13 T14 | T11 T15 T19 | T12 T16 T17 | T18
-Prototipo: `PLAN-ui/fub-simulatore.html`. È «Fub, la cornice nuova», la direzione grafica che l'utente ha scelto: istantanea del 29/11/2026 21:12, sha256 `c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed`. I pezzi che il prototipo chiama «proposta» sono in `DOMANDE.md`.
+Prototipo: `PLAN-ui/fub-simulatore.html`. È «Fub, la cornice nuova», la direzione grafica che l'utente ha scelto: istantanea del 29/11/2026 21:12, sha256 `c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed`. Tutte le scelte di `DOMANDE.md` sono chiuse e registrate in `DECISIONS.md`.
 
 ## Modifiche
 
-nessuna
+- 2026-12-01 · aggiunta l'anteprima del file nel commutatore (`swPreview` + registro estensibile per specie) e chiuse le decisioni D1–D10 in `DECISIONS.md` · allineamento chiesto da `piano/cornice-office` T45 e scelte approvate dall'utente · T16.
 
 ## Dal prototipo
 
@@ -59,7 +59,7 @@ nessuna
 | campanella e avvisi (avvisi.css, attivita.css 1–59, tabs.css 46–51, overlays.css 24–30, attivita.js) | `skin/notices.css` (nuovo), `apps/client/src/ui/notify.ts`, `apps/client/src/panels/activity.ts` | T13 |
 | levitazione (frame.css 162–167, sheet.js 100–128) | `skin/motion.css`, `apps/client/src/shells/scrittoio/stage-motion.ts` | T14 |
 | posa dei riquadri (frame.css 236–254 e 258–259, drop.js, panes.js 69 e 167, palette.js 92 e 133) | `apps/client/src/shells/scrittoio/sheets/pane-drag.ts` (nuovo), `skin/sheets.css` | T15 |
-| commutatore (switcher.css, frame.css 150–154, switcher.js) | `apps/client/src/shells/scrittoio/tab-switcher/` (nuovo), `skin/tab-switcher.css` (nuovo) | T16 |
+| commutatore (switcher.css, frame.css 150–154, switcher.js) e anteprima per specie (`switcher.css` 31–48, `switcher.js` 71–88) | `apps/client/src/shells/scrittoio/tab-switcher/` (nuovo, con `preview.ts`), `skin/tab-switcher.css` (nuovo) | T16 |
 | workspace nel lanciatore (ws.css, workspaces.js, palette.js `|`) | `apps/client/src/shells/scrittoio/launcher/workspaces-mode.ts` (nuovo), `skin/launcher.css` | T17 |
 | testi | `apps/client/src/i18n/catalog-it-finestra.ts`, `catalog-en-finestra.ts` (nuovi, una sezione per compito) | T1 e tutti |
 | banco della conformità e delle animazioni | `apps/client/bench/conformita/mappa-cornice-<x>.mjs` (nuovi) | T4–T17 |
@@ -893,9 +893,9 @@ Stato: [ ] da fare
 
 ## T16 · Il commutatore dei file aperti
 
-Perché: Ctrl Tab oggi gira fra le linguette di un riquadro senza mostrarle. Il prototipo mostra una tavola con i file aperti di tutta la finestra e dice in quale riquadro si vedono.
+Perché: Ctrl Tab oggi gira fra le linguette di un riquadro senza mostrarle. Il prototipo mostra una tavola con i file aperti di tutta la finestra, dove si vedono e l'anteprima a destra del file scelto.
 Tocca:
-- `apps/client/src/shells/scrittoio/tab-switcher/tab-switcher.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/tab-switcher.test.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/pane-map.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/pane-map.test.ts` (nuovo)
+- `apps/client/src/shells/scrittoio/tab-switcher/tab-switcher.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/tab-switcher.test.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/pane-map.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/pane-map.test.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/preview.ts` (nuovo), `apps/client/src/shells/scrittoio/tab-switcher/preview.test.ts` (nuovo)
 - `apps/client/src/state/open-order.ts` (nuovo), `apps/client/src/state/open-order.test.ts` (nuovo)
 - `apps/client/src/state/document-controller-commands.ts` (`stepRecentTab`)
 - `apps/client/src/theme/scrittoio/skin/tab-switcher.css` (nuovo), `apps/client/src/theme/scrittoio/anatomia/tab-switcher.ts` (nuovo), `apps/client/src/theme/scrittoio/skin/order.ts`, `apps/client/src/theme/scrittoio/anatomia.ts`
@@ -915,22 +915,28 @@ Cosa fare:
   - tenendo giù il modificatore si apre la tavola: le pressioni scendono nell'ordine di `open-order.ts`;
   - lasciato il modificatore, si apre il file scelto nel suo riquadro (`endRecentRound`).
   Il giro per riquadro (`recentRound`) resta la regola; la tavola lo disegna.
-- La tavola (switcher.css 1–22): ogni riga ha il nome, la cartella e la mappa minuscola `.ph-map` che dice in quale riquadro si vede. `pane-map.ts` esporta `paneMap(on: string, layout, size?)` → SVG (panes.js 226).
+- La tavola (`switcher.css` 1–55): colonne `.sw-cols` con l'elenco a sinistra (nome, cartella, mappa `.ph-map` di `paneMap`) e l'anteprima `.sw-prev` a destra (`switcher.css` 31–48). Sotto 640 px (`@container sw`), `.sw-prev` si nasconde.
+- **L'anteprima per specie** (`tab-switcher/preview.ts`, `switcher.js` 71–88 `swPreview`):
+  - esporta `registerSwitcherPreview(kind: string, render: SwitcherPreviewRenderer): () => void` (per estensioni o `viewKind`, usato da `piano/cornice-office` T45 per `.xl-th` e da `piano/cornice-pdf`/`disegno`/lavagna);
+  - resa predefinita per le note Markdown (`.sw-page`: titolo, primi due paragrafi, cartella, conto parole, in quale riquadro si vede) e per le viste della shell (`.sw-view`);
+  - le anteprime asincrone ricevono un `AbortSignal`: se l'utente passa a un'altra riga o chiude la tavola, la lettura in corso si annulla subito e nessun dato vecchio entra in `.sw-prev`.
 - Nella tavola, Ctrl↵ usa `openDocumentAside`.
 - La riga dei tasti `.sw-foot` c'è solo con `data-keys="show"`. Il container della tavola va in `structure/window.css`, senza `backdrop-filter`.
 - La mappa `.ph-map` va anche nell'albero (`explorer-rows.ts`) al posto del puntino d'accento, quando i riquadri sono più d'uno (tree.css 87–91).
 - Il clic su `.ph-doc` nella testata apre la tavola sui file di quel riquadro.
-- `editor-and-preview.md`: Ctrl Tab.
-Dal prototipo: switcher.css; frame.css 150–154; switcher.js (`swTrig`, `SW_TAP`); panes.js 226 (`paneMap`).
+- `editor-and-preview.md`: Ctrl Tab, la tavola e l'anteprima per specie (`registerSwitcherPreview`).
+Dal prototipo: switcher.css; frame.css 150–154; switcher.js (`swTrig`, `SW_TAP`, `swPreview`); panes.js 226 (`paneMap`).
 Casi limite:
 - un file solo aperto: Ctrl Tab non fa niente;
 - 60 file: la tavola scorre;
 - un file chiuso mentre la tavola è aperta;
+- cambio rapido di riga durante il caricamento asincrono dell'anteprima (`AbortSignal`, zero risposte tardive);
 - il modificatore lasciato fuori dalla finestra (perdita del fuoco: si chiude senza cambiare);
 - il lettore di schermo (`listbox`);
 - il moto ridotto.
 Fatto quando:
 - `tab-switcher.test.ts` copre il tocco breve, il tenere giù, il rilascio e la perdita del fuoco;
+- `preview.test.ts` copre la registrazione esterna per specie (`registerSwitcherPreview`), la nota/vista predefinita e l'annullamento col cambio riga;
 - `open-order.test.ts` e `pane-map.test.ts` passano;
 - `npm run bench:conformita -- --prototipo=cornice-commutatore` e `npm run bench:animazioni -- --prototipo=cornice-commutatore` sono verdi.
 Prova: scripts/check.sh --rapido
