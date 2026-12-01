@@ -319,7 +319,10 @@ export class RichEngine {
       layer: sheets,
       content: () => this.#view.dom,
       scale: () => Number.parseFloat(this.#desk.style.zoom) || 1,
-      measure: () => void this.#sheets.measure(),
+      measure: () => {
+        this.#sheets.measure();
+        this.#margin.draw();
+      },
     });
     this.#sheets.onRedraw((previous) => this.#motion.redraw(previous));
     this.#stopPage = () => {

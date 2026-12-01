@@ -280,6 +280,10 @@ export class CommentMargin {
 
   /// Disegna subito.
   draw(): void {
+    if (this.#frame !== 0 && typeof cancelAnimationFrame !== "undefined") {
+      cancelAnimationFrame(this.#frame);
+      this.#frame = 0;
+    }
     const view = this.#view;
     const notes = view && this.#on ? marginNotes(view.state.doc) : [];
     const page = this.#host.desk.parentElement;
