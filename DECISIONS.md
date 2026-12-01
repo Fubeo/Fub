@@ -3159,3 +3159,12 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+## Decisioni confermate per «Cronologia ad albero» (2026-12-01)
+
+L'utente ha approvato esplicitamente tutte le scelte consigliate delle 4 domande aperte:
+
+- D1 · Punte dei rami e pulizia: le ultime versioni di ogni ramo non si diradano nelle fasce orarie/giornaliere, ma rispettano il limite massimo di giorni configurato (es. 90 giorni) (`T3`).
+- D2 · Stati non disegnati dal prototipo (nessuna versione, file di testo non nota, file binario, versione > 4 MB): mostrati riusando i componenti e la banda esistenti (`T5`, `T7`).
+- D3 · Bottone «Copia il testo»: mantenuto come icona nella banda dell'anteprima subito prima della chiusura (`T5`, `T6`, `T7`).
+- D4 · Conto parole sulle versioni vecchie (schema 1): calcolato al volo alla prima apertura della Cronologia in memoria senza riscrivere i file su disco (`T11`).

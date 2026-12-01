@@ -12,7 +12,7 @@ Fuori scope:
 - la shell del telefono (`mobile.html`): lì resta la forma di riserva del pannello, che funziona già;
 - l'editor Markdown.
 Assunzioni:
-- Il piano è scritto con le risposte consigliate di `DOMANDE.md`. Ogni domanda dice quale task cambia con un'altra risposta (sezione «Domande e task»).
+- Tutte le 4 scelte consigliate sono state approvate dall'utente il 2026-12-01 e registrate in `DECISIONS.md` (nessuna domanda aperta).
 - `piano/cornice-finestra` porta i sei token che il modulo usa e l'app non ha ancora: `--ins`, `--ins-wash`, `--del`, `--del-wash`, `--chg-wash`, `--sel` (controllato il 29/11 su origin/main e3ef6cdfd). Porta anche `.titlebar-btn` con la variabile `--b` del prototipo. Se T6 parte prima, il coder si ferma e lo scrive.
 - Finché il riquadro del margine non c'è, la Cronologia si disegna dove sta oggi: la view `history` nella barra di destra (`ViewSurface::RightSidebar`).
 Ondate: T1 T2 | T3 T4 | T5 T6 | T7 T8 T11 | T9 | T10
@@ -20,7 +20,7 @@ Prototipo: `PLAN-ui/fub-simulatore.html`, il simulatore «Fub, la cornice nuova�
 
 ## Modifiche
 
-nessuna
+- 2026-12-01 · chiuse tutte le 4 scelte consigliate in `DECISIONS.md` (punte rami tenute fino al limite giorni, stati non disegnati con i componenti esistenti, bottone Copia tenuto, delta retroattivo calcolato al volo in memoria).
 
 ## Come si legge questo piano
 
