@@ -3159,3 +3159,15 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+## Decisioni confermate per «Disegno SVG nella cornice» (2026-12-01)
+
+L'utente ha approvato esplicitamente tutte le scelte consigliate delle 6 domande aperte e il raccordo con la nuova barra fluttuante:
+
+- D1 · Modalità del disegno: nomi «Disegno» e «Lettura», si apre in «Disegno» pronto per disegnare (`T6`).
+- D2 · Sorgente accanto al disegno: rimane un riquadro a destra con l'editor di testo dell'app, senza terza modalità (`T6`).
+- D3 · Telefono: stesso editor con le regole strette del prototipo a 390 px nei due spazi.
+- D4 · Spazio Semplice/Completo condiviso col PDF: una sola preferenza condivisa tra Disegno e PDF (`T8`).
+- D5 · Cambio spazio di lavoro: resta nella banda in fondo e nel menu ≡ (`T8`, `T12`).
+- D6 · Maniglie di mezzo su oggetti piccoli nel Semplice: nascoste sotto i 32 px come oggi (`T7`).
+- Raccordo barra strumenti fluttuante e Libreria bianca (`piano/cornice-barra-fluttuante`): la barra in alto stondata fluttuante e il pannello laterale destro `Libreria` bianca (`v71` del simulatore, 2026-12-01) sostituiscono il vecchio vassoio superiore di questo piano; i task di quest'area (`T6`, `T11`) si coordinano con `piano/cornice-barra-fluttuante` evitando di duplicare il vecchio vassoio piatto.
