@@ -1,0 +1,220 @@
+/* ——— v25: la Lavagna (obs-canvas.js): un file .canvas di Obsidian ——— */
+/* due colori che la cornice non ha: il giallo e l'azzurro delle schede (nell'app sono --doc-color-yellow e --info) */
+:root { --lv-yellow: #7a6000; --lv-info: #006ba0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --lv-yellow: #cbae5e; --lv-info: #73baea; } }
+:root[data-theme="dark"] { --lv-yellow: #cbae5e; --lv-info: #73baea; }
+/* i sei colori di JSON Canvas: valgono anche fuori dalla lavagna (menu, barra di destra, miniature) */
+[data-lv-c="1"] { --lv-col: var(--danger); }
+[data-lv-c="2"] { --lv-col: var(--warning); }
+[data-lv-c="3"] { --lv-col: var(--lv-yellow); }
+[data-lv-c="4"] { --lv-col: var(--success); }
+[data-lv-c="5"] { --lv-col: var(--lv-info); }
+[data-lv-c="6"] { --lv-col: var(--accent); }
+[data-lv-c="x"] { --lv-col: var(--lv-c); }
+
+.lv { --lv-bg: var(--sheet-2); --lv-hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive; position: absolute; inset: 0; display: flex; flex-direction: column; container: lvw / inline-size; }
+.lv [hidden] { display: none !important; }
+.lv-bar .lv-what { flex: 0 1 auto; min-width: 0; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.lv-body { position: relative; flex: 1; min-height: 0; margin-top: 6px; }
+.lv-stage { position: absolute; inset: 0; container: pdvs / size; overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; touch-action: none; cursor: default;
+  background-color: var(--lv-bg); background-image: radial-gradient(circle, color-mix(in srgb, var(--border-strong) 75%, transparent) 1px, transparent 1.5px); background-repeat: repeat; }
+.lv-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-wash); }
+.lv[data-tool="hand"] .lv-stage, .lv[data-space] .lv-stage { cursor: grab; }
+.lv[data-panning] .lv-stage, .lv[data-dragging] .lv-stage { cursor: grabbing; }
+.lv[data-tool="text"] .lv-stage { cursor: text; }
+.lv[data-tool="link"] .lv-stage { cursor: crosshair; }
+.lv[data-bad] .lv-world { opacity: 0.5; filter: saturate(0.4); }
+
+/* il mondo: tutto in coordinate del file; --lz è lo zoom, per i fili e le scritte che restano della stessa misura */
+.lv-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; --lk: clamp(0.5, var(--lz, 1), 1.6); }
+.lv-groups, .lv-cards { position: absolute; left: 0; top: 0; }
+.lv-edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+
+/* una scheda */
+.lv-n { position: absolute; box-sizing: border-box; border-radius: 10px; background: var(--bg-elev); color: var(--text); font: 14px/1.5 var(--font-ui);
+  box-shadow: 0 0 0 calc(1px / var(--lz, 1)) var(--border-strong), var(--shadow-raise); }
+.lv-n[data-lv-c] { box-shadow: 0 0 0 calc(2px / var(--lz, 1)) var(--lv-col), var(--shadow-raise); background: color-mix(in srgb, var(--lv-col) 16%, var(--bg-elev)); }
+.lv-n[data-lv-c="5"] { background: color-mix(in srgb, var(--lv-col) 20%, var(--bg-elev)); }
+.lv-n.is-sel { outline: calc(2px / var(--lz, 1)) solid var(--accent); outline-offset: calc(3px / var(--lz, 1)); }
+.lv-n.is-target { outline: calc(2px / var(--lz, 1)) dashed var(--accent); outline-offset: calc(4px / var(--lz, 1)); }
+.lv-n.is-edit { outline: calc(2px / var(--lz, 1)) solid var(--accent); outline-offset: 0; }
+.lv-n.is-live { visibility: hidden; }
+.lv-in { position: absolute; inset: 0; box-sizing: border-box; padding: 12px 16px; overflow: hidden; border-radius: inherit;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+.lv-text .lv-in, .lv-link .lv-in { -webkit-mask-image: none; mask-image: none; }
+
+/* il nome del file e della pagina, sopra la scheda e in grigio (resta leggibile a ogni zoom) */
+.lv-ttl { position: absolute; left: 0; bottom: 100%; max-width: calc(100% * var(--lk)); margin: 0 0 calc(5px / var(--lk)); padding: 0; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font: 500 13px/1.3 var(--font-ui); text-align: left; transform: scale(calc(1 / var(--lk))); transform-origin: 0 100%; }
+button.lv-ttl { cursor: pointer; }
+button.lv-ttl:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* il gruppo: un recinto tratteggiato, il nome sopra */
+.lv-group { background: color-mix(in srgb, var(--text) 2.5%, transparent); border: calc(1px / var(--lz, 1)) dashed var(--border-strong); border-radius: 14px; box-shadow: none; }
+.lv-group[data-lv-c] { background: color-mix(in srgb, var(--lv-col) 7%, transparent); border-color: var(--lv-col); box-shadow: none; }
+.lv-glab { position: absolute; left: 2px; bottom: 100%; max-width: calc(100% * var(--lk)); margin-bottom: calc(5px / var(--lk)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font: 700 12px/1.3 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; transform: scale(calc(1 / var(--lk))); transform-origin: 0 100%; }
+.lv-group[data-lv-c] .lv-glab { color: var(--lv-col); }
+
+/* i punti per collegare (sui quattro lati) e l'angolo per ridimensionare: si vedono passandoci sopra */
+.lv-port { position: absolute; z-index: 2; width: calc(10px / var(--lz, 1)); height: calc(10px / var(--lz, 1)); border-radius: 50%; background: var(--bg-elev); box-shadow: 0 0 0 calc(1.5px / var(--lz, 1)) var(--accent);
+  transform: translate(-50%, -50%); opacity: 0; cursor: crosshair; transition: opacity 120ms var(--ease); }
+.lv-port::before { content: ""; position: absolute; inset: calc(-6px / var(--lz, 1)); border-radius: 50%; }
+.lv-port[data-lv-side="top"] { left: 50%; top: 0; }
+.lv-port[data-lv-side="right"] { left: 100%; top: 50%; }
+.lv-port[data-lv-side="bottom"] { left: 50%; top: 100%; }
+.lv-port[data-lv-side="left"] { left: 0; top: 50%; }
+.lv-port:hover { background: var(--accent); }
+.lv-rs { position: absolute; z-index: 2; right: 0; bottom: 0; width: calc(16px / var(--lz, 1)); height: calc(16px / var(--lz, 1)); cursor: nwse-resize; opacity: 0; transition: opacity 120ms var(--ease);
+  background: linear-gradient(135deg, transparent 55%, var(--border-strong) 55% 62%, transparent 62% 74%, var(--border-strong) 74% 81%, transparent 81%); border-bottom-right-radius: 10px; }
+.lv[data-mode="modifica"]:not([data-bad]) .lv-n:hover > :is(.lv-port, .lv-rs), .lv[data-mode="modifica"]:not([data-bad]) .lv-n.is-sel > :is(.lv-port, .lv-rs),
+.lv[data-tool="link"] .lv-n > .lv-port, .lv-n.is-target > .lv-port { opacity: 1; }
+.lv[data-dragging] .lv-n:not(.is-target) > :is(.lv-port, .lv-rs), .lv-n.is-edit > :is(.lv-port, .lv-rs) { opacity: 0; }
+
+/* dentro una scheda di testo, o l'inizio di una nota */
+.lv-hd { margin: 2px 0 6px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
+.lv-hd1 { font-size: 20px; }
+.lv-hd2 { font-size: 17px; }
+.lv-hd3 { font-size: 15px; }
+.lv-p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.lv-ul { margin: 0 0 6px; padding-left: 20px; }
+.lv-ul li { margin: 1px 0; }
+.lv-tk { display: flex; gap: 7px; margin-left: -20px !important; list-style: none; }
+.lv-tk.is-done > span { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.lv-cb { flex: none; display: grid; place-items: center; width: 14px; height: 14px; margin-top: 4px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--border-strong); color: var(--accent-contrast); }
+.lv-tk.is-done .lv-cb { background: var(--accent); box-shadow: none; }
+.lv-q { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--border-strong); color: var(--muted); }
+.lv-code { margin: 0 0 6px; padding: 6px 8px; border-radius: 6px; background: var(--bg-hover); overflow: hidden; font: 12.5px/1.45 var(--font-mono); white-space: pre; }
+.lv-hr { margin: 8px 0; border: 0; border-top: 1px solid var(--border); }
+.lv-gap { display: block; height: 6px; }
+.lv-none { margin: 0; color: var(--muted); font-style: italic; }
+.lv-n .lnk { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 2px; cursor: pointer; }
+.lv-n .lnk:hover { text-decoration-color: currentColor; }
+
+/* la bacheca in piccolo: le colonne e le prime schede */
+.lv-kb { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(110px, 1fr); gap: 8px; }
+.lv-kb-l { min-width: 0; padding: 6px; border-radius: 8px; background: var(--bg-hover); }
+.lv-kb-h { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 2px; font-size: 12.5px; }
+.lv-kb-h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.lv-kb-h span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.lv-kb-c { margin-top: 4px; padding: 4px 7px; border-radius: 6px; background: var(--bg-elev); box-shadow: 0 0 0 1px var(--border); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.lv-kb-more { margin-top: 4px; color: var(--muted); font-size: 11.5px; }
+
+/* il disegno di Excalidraw: la sua carta bianca (nel tema scuro si rovescia, come nelle note) */
+.lv-file:has(.lv-paper) > .lv-in { padding: 0; -webkit-mask-image: none; mask-image: none; }
+.lv-paper { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; box-sizing: border-box; border-radius: inherit; background: #fff; overflow: hidden; }
+.lv-paper > svg { display: block; width: 100%; height: 100%; max-width: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lv-paper { filter: invert(0.93) hue-rotate(180deg); } }
+:root[data-theme="dark"] .lv-paper { filter: invert(0.93) hue-rotate(180deg); }
+.lv-draw { position: absolute; z-index: 2; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 8px;
+  background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow-pop); font: 500 12.5px/1 var(--font-ui); cursor: pointer; opacity: 0; transform: scale(calc(1 / var(--lk))); transform-origin: 100% 100%; transition: opacity 120ms var(--ease); }
+.lv-n:hover > .lv-draw, .lv-n.is-sel > .lv-draw, .lv-draw:focus-visible { opacity: 1; }
+.lv-draw:hover { background: var(--bg-hover); }
+
+/* la pagina web: niente anteprima (Fub non va in rete da sola) */
+.lv-web { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; height: 100%; }
+.lv-web > svg { color: var(--muted); }
+.lv-web b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lv-web-n { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.lv-go { margin-top: auto; color: var(--accent); font-size: 13px; font-weight: 500; text-decoration: none; }
+.lv-go:hover { text-decoration: underline; }
+.lv-gone, .lv-other { display: flex; align-items: center; gap: 8px; height: 100%; color: var(--muted); font-size: 13px; }
+.lv-gone > svg { flex: none; color: var(--warning); }
+.lv-gone code { font: 12px/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.lv-other { flex-direction: column; justify-content: center; }
+
+/* da lontano: le schede diventano blocchi pieni del loro colore, il testo non si legge più e non si disegna */
+.lv[data-far] .lv-n:not(.lv-group) { background: var(--bg-hover); }
+.lv[data-far] .lv-n[data-lv-c]:not(.lv-group) { background: color-mix(in srgb, var(--lv-col) 34%, var(--bg-elev)); }
+.lv[data-far] .lv-n:not(.lv-group) > .lv-in, .lv[data-far] :is(.lv-draw, .lv-port, .lv-rs) { visibility: hidden; }
+
+/* i collegamenti */
+.lv-edges path { fill: none; }
+.lv-e .lv-ln { stroke: var(--lv-ec, var(--border-strong)); stroke-width: 1.5px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lv-e .lv-ah { fill: var(--lv-ec, var(--border-strong)); }
+.lv-e[data-lv-c] { --lv-ec: var(--lv-col); }
+.lv-e .lv-hit { stroke: transparent; pointer-events: stroke; cursor: pointer; }
+.lv-e:hover .lv-ln { stroke-width: 2px; }
+.lv-e.is-sel { --lv-ec: var(--accent); }
+.lv-e.is-sel .lv-ln { stroke-width: 2.5px; }
+.lv-el { fill: var(--text); stroke: var(--lv-bg); stroke-linejoin: round; paint-order: stroke; text-anchor: middle; dominant-baseline: central; font-family: var(--font-ui); font-weight: 500; pointer-events: none; }
+.lv-draft .lv-ln { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.lv-draft .lv-ah { fill: var(--accent); }
+.lv[data-mode="sorgente"] .lv-e .lv-hit, .lv[data-bad] .lv-e .lv-hit { pointer-events: none; }
+
+/* lo stile «a mano»: il bordo trema, il testo è scritto a mano */
+.lv-hand { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.lv-hand path { fill: none; stroke: var(--lv-hc, var(--text)); stroke-width: 1.6px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.lv[data-style="mano"] .lv-n { box-shadow: none; }
+.lv[data-style="mano"] .lv-n[data-lv-c] { --lv-hc: var(--lv-col); }
+.lv[data-style="mano"] .lv-group { border-color: transparent; }
+.lv[data-style="mano"] .lv-group .lv-hand path { stroke-dasharray: 7 6; opacity: 0.8; }
+.lv[data-style="mano"] .lv-group:not([data-lv-c]) .lv-hand path { stroke: var(--border-strong); }
+.lv[data-style="mano"] :is(.lv-text .lv-in, .lv-glab, .lv-el, .lv-ta) { font-family: var(--lv-hand); }
+.lv[data-style="mano"] .lv-glab { letter-spacing: 0.02em; text-transform: none; font-size: 15px; font-weight: 700; }
+.lv[data-style="mano"] .lv-e .lv-ln { stroke: var(--lv-ec, var(--text)); stroke-width: 1.4px; }
+.lv[data-style="mano"] .lv-e .lv-ah { fill: var(--lv-ec, var(--text)); }
+
+/* scrivere in una scheda */
+.lv-ta { position: absolute; inset: 0; z-index: 1; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 12px 16px; border: 0; border-radius: inherit; outline: none; resize: none;
+  background: transparent; color: var(--text); font: 14px/1.5 var(--font-ui); tab-size: 4; user-select: text; -webkit-user-select: text; cursor: text; }
+
+/* la banda della selezione */
+.lv-ov { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.lv-band { fill: color-mix(in srgb, var(--accent) 8%, transparent); stroke: var(--accent); stroke-width: 1px; }
+
+/* la barretta sopra ciò che è scelto */
+.lv-sb { position: absolute; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-elev); box-shadow: var(--shadow-pop); color: var(--muted); }
+.lv-sw-dot { flex: none; display: inline-block; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  background: linear-gradient(135deg, transparent 44%, var(--border-strong) 44% 56%, transparent 56%); }
+:is([data-lv-c] > .lv-sw-dot, .lv-sw-dot[data-lv-c]) { background: var(--lv-col); box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 12%, transparent); }
+.context-menu .lv-sw-dot { margin: 0 1px; }
+.lv-row-dot { width: 9px; height: 9px; margin-left: auto; }
+
+/* il messaggio in mezzo (lavagna vuota) o in alto (il file non si legge) */
+.lv-msg { position: absolute; left: 50%; top: 42%; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(420px, calc(100% - 32px)); transform: translate(-50%, -50%);
+  color: var(--muted); font-size: 13.5px; line-height: 1.45; text-align: center; pointer-events: none; }
+.lv-msg b { color: var(--text); font-size: 15px; font-weight: 600; }
+.lv[data-bad] .lv-msg { top: 12px; flex-direction: row; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 10px; transform: translateX(-50%); text-align: left; color: var(--text); pointer-events: auto;
+  background: color-mix(in srgb, var(--warning) 14%, var(--bg-elev)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 40%, transparent); }
+.lv[data-bad] .lv-msg > svg { flex: none; margin-top: 2px; color: var(--warning); }
+.lv-msg kbd { font: 500 11.5px/1 var(--font-ui); padding: 2px 5px; border-radius: 5px; background: var(--bg-hover); }
+
+/* il disegno aperto sulla lavagna: sta sopra la sua scheda, il resto si vela */
+.lv-live { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.lv-live > .exv.exv-card { position: absolute; margin: 0; pointer-events: auto; box-shadow: 0 0 0 2px var(--accent), var(--shadow-pop); }
+.lv[data-live] .lv-stage::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--lv-bg) 50%, transparent); pointer-events: none; }
+
+/* il Sorgente */
+.lv-src { position: absolute; inset: 0; overflow: auto; background: var(--sheet); }
+.lv-pre { box-sizing: border-box; min-height: 100%; margin: 0; padding: 14px 18px 48px; outline: none; color: var(--text); font: 13px/1.55 var(--font-mono); white-space: pre; tab-size: 4; }
+
+/* la miniatura nel selettore dei file */
+.lv-thumb { display: block; width: 100%; height: 100%; }
+.lv-thumb rect { fill: var(--bg-elev); stroke: var(--border-strong); stroke-width: 1px; }
+.lv-thumb .lv-t-g { fill: none; stroke-dasharray: 3 2; }
+.lv-thumb rect[data-lv-c] { fill: color-mix(in srgb, var(--lv-col) 30%, var(--bg-elev)); stroke: var(--lv-col); }
+.lv-thumb .lv-t-g[data-lv-c] { fill: none; }
+.lv-thumb-bad { display: grid; place-items: center; color: var(--warning); }
+
+/* la sigla nella barra del pannello */
+.ph-chip[data-f="canvas"] { --c: var(--g5); }
+.pane:not([data-focus]) .ph-chip[data-f="canvas"] { --c: var(--muted); }
+
+/* stretta: le aggiunte in un menu, lo zoom nel suo pulsante */
+@container lvw (max-width: 620px) {
+  .lv-bar .lv-what { display: none; }
+  .lv-bar [data-lv-cam="in"], .lv-bar [data-lv-cam="out"] { display: none; }
+}
+/* l'astuccio (.pdk, quello del PDF): le aggiunte si stringono in «+» quando non ci stanno; poi valgono le soglie del PDF */
+.lvk .lvk-all { display: none; }
+@container pdvs (max-width: 560px) { .lvk[data-side="basso"] .lvk-add { display: none; } .lvk[data-side="basso"] .lvk-all { display: grid; } }
+@container pdvs (max-height: 560px) { .lvk:not([data-side="basso"]) .lvk-add { display: none; } .lvk:not([data-side="basso"]) .lvk-all { display: grid; } }
+/* mentre si disegna dentro una scheda, l'astuccio è quello del disegno */
+.lv[data-live] .lv-stage > .lvk { display: none; }
+@media (prefers-reduced-motion: reduce) { .lv-port, .lv-rs, .lv-draw { transition: none; } }
+
+/* la miniatura nell'anteprima del selettore dei file (Ctrl Tab) */
+.sw-prev > .sw-lv { flex: 0 1 auto; height: 180px; min-height: 0; padding: 12px; box-sizing: border-box; border-radius: 8px; overflow: hidden; background-color: var(--sheet-2);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--border-strong) 60%, transparent) 1px, transparent 1.5px); background-size: 12px 12px; box-shadow: 0 0 0 1px var(--border), var(--shadow-raise); }
+.lv-el.lv-el-side { text-anchor: start; }

@@ -1,0 +1,148 @@
+/* ——— v28 · il selettore del colore (.svc-*) e il menu radiale (.svr-*) ——— */
+
+/* il selettore: una scheda sola, alta quanto serve, sopra il bottone che l'ha aperta */
+.context-menu.svz-float.svc { width: 312px; min-width: 0; max-width: calc(100% - 16px); padding: 12px; border-radius: 14px; background: var(--bg-elev); display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; scrollbar-width: thin; }
+.svc button { height: auto; width: auto; padding: 0; white-space: normal; }
+.svc button:hover, .svc button:focus-visible { background: none; }
+.svc :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.svc-head { display: flex; }
+.svc-tabs { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 3px; padding: 3px; border-radius: 11px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.svc .svc-tab { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 6px 8px; border-radius: 8px; color: var(--muted); font-size: 12.5px; }
+.svc .svc-tab:hover { color: var(--text); }
+.svc .svc-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc .svc-tab[aria-pressed="true"] { background: var(--chip); color: var(--text); font-weight: 600; box-shadow: var(--shadow-raise); }
+.svc .svc-tab[aria-disabled="true"] { opacity: .45; cursor: default; }
+.svc-tab i { flex: none; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
+.svc-tab i.svc-ring { background: transparent; border: 4px solid; }
+.svc-none { background: linear-gradient(135deg, transparent 44%, var(--danger) 44% 56%, transparent 56%), var(--bg-elev) !important; border-color: transparent !important; }
+.svc .svc-ib { display: inline-grid; place-items: center; flex: none; width: 30px; border-radius: 8px; color: var(--muted); }
+.svc .svc-ib:hover { background: var(--overlay-hover); color: var(--text); }
+.svc .svc-ib[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+.svc-title { display: flex; align-items: baseline; gap: 7px; }
+.svc-title b { font-size: 13px; }
+.svc-title span { color: var(--muted); font-size: 12px; }
+.svc-row { display: flex; align-items: center; gap: 8px; }
+.svc-lbl { color: var(--muted); font-size: 12.5px; }
+.svc-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.svc .svc-seg > button { padding: 4px 11px; border-radius: 8px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.svc .svc-seg > button:hover { color: var(--text); }
+.svc .svc-seg > button[aria-pressed="true"] { background: var(--chip); color: var(--text); font-weight: 600; box-shadow: var(--shadow-raise); }
+.svc-type { display: grid; grid-template-columns: repeat(3, 1fr); }
+.svc .svc-type > button { text-align: center; }
+.svc-grad { display: flex; flex-direction: column; gap: 6px; }
+.svc-gbar { position: relative; height: 22px; border-radius: 8px; background: repeating-conic-gradient(var(--check-a) 0 25%, var(--check-b) 0 50%) 0 0 / 10px 10px; box-shadow: inset 0 0 0 1px var(--border); }
+.svc-gbar i { position: absolute; inset: 0; border-radius: 8px; }
+.svc-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.svc-sec { display: flex; flex-direction: column; gap: 6px; }
+.svc-st { display: flex; align-items: baseline; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.svc .svc-link { color: var(--accent); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.svc .svc-link:hover { text-decoration: underline; background: none; }
+.svc-sws { display: flex; flex-wrap: wrap; gap: 3px; }
+.svc .svc-sw { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
+.svc-chip { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); transition: scale 90ms var(--ease); }
+.svc-sw:hover .svc-chip { scale: 1.08; }
+.svc-sw[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--accent); }
+.svc-tick { position: absolute; width: 12px; height: 12px; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.svc-sw[aria-pressed="true"] .svc-tick { opacity: 1; }
+.svc-nm { position: absolute; left: 50%; bottom: -2px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg-elev); }
+.svc-add .svc-chip { display: grid; place-items: center; background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.svc .svc-free-t { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; color: var(--text); font-weight: 600; text-align: left; }
+.svc .svc-rb { flex: none; overflow: visible; }
+.svc-rb { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(from 90deg, #d55e00, #e69f00, #f0e442, #009e73, #56b4e9, #0072b2, #cc79a7, #d55e00); box-shadow: 0 0 0 1px var(--border-strong); }
+.svc-free-t > .ico { margin-left: auto; color: var(--muted); rotate: 90deg; transition: rotate 120ms var(--ease); }
+.svc-free-t[aria-expanded="true"] > .ico { rotate: -90deg; }
+.svc-free { display: flex; flex-direction: column; gap: 10px; }
+.svc-area { position: relative; height: 120px; border-radius: 10px; cursor: crosshair; touch-action: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%); }
+.svc-area::before, .svc-area::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.svc-area::before { background: linear-gradient(90deg, #fff, rgb(255 255 255 / 0)); }
+.svc-area::after { background: linear-gradient(0deg, #000, rgb(0 0 0 / 0)); }
+.svc-thumb { position: absolute; z-index: 1; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 60%), 0 1px 3px rgb(0 0 0 / 40%); pointer-events: none; }
+.svc-hue { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00); cursor: pointer; touch-action: none; }
+.svc-hue .svc-thumb { top: 50%; }
+.svc-area:focus-visible, .svc-hue:focus-visible { outline-offset: 3px; }
+.svc-code { display: flex; align-items: center; gap: 6px; }
+.svc .svc-code .svc-ib, .svc-code select { height: 32px; border: 1px solid var(--border); border-radius: 9px; background: var(--sheet-2); }
+.svc .svc-code .svc-ib { width: 32px; }
+.svc-code select { padding: 0 6px; color: var(--muted); font: 12px var(--font-ui); cursor: pointer; }
+.svc-in { position: relative; flex: 1; min-width: 0; }
+.svc-in input { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--sheet-2); color: var(--text); font: 12.5px var(--font-mono); outline: 0; }
+.svc-in input:focus { border-color: var(--accent); }
+.svc-in input[aria-invalid="true"] { border-color: var(--danger); }
+.svc-tag { position: absolute; right: 8px; top: 50%; max-width: 42%; overflow: hidden; translate: 0 -50%; color: var(--muted); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.svc-warn { display: flex; align-items: center; gap: 6px; color: var(--amber); font-size: 12px; }
+.svc-num { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--sheet-2); cursor: ew-resize; touch-action: none; }
+.svc-num input { width: 3.2ch; padding: 0; border: 0; background: transparent; color: var(--text); text-align: right; font: 600 13px var(--font-ui); font-variant-numeric: tabular-nums; cursor: inherit; outline: 0; }
+.svc-num input:focus { cursor: text; }
+.svc-num:focus-within { border-color: var(--accent); }
+.svc-u { color: var(--muted); font-size: 12px; }
+.svc-prev { position: relative; width: 30px; height: 30px; overflow: hidden; border-radius: 9px; background: repeating-conic-gradient(var(--check-a) 0 25%, var(--check-b) 0 50%) 0 0 / 10px 10px; box-shadow: inset 0 0 0 1px var(--border); }
+.svc-prev i { position: absolute; inset: 0; }
+.svc-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+/* il contagocce: un velo sul foglio e una lente col colore che c'è sotto */
+.svc-pick { position: absolute; inset: 0; z-index: 40; cursor: crosshair; }
+.svc-loupe { position: absolute; z-index: 41; width: 34px; height: 34px; margin: -44px 0 0 10px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 60%), 0 3px 10px rgb(0 0 0 / 35%); pointer-events: none; }
+
+/* il bottone riempimento/contorno in fondo all'astuccio: davanti c'è quello che stai colorando */
+.svz-fs[data-t="stroke"] .svz-fs-s { z-index: 2; }
+.svz-fs-s[data-none] { box-shadow: inset 0 0 0 3.5px var(--sheet), 0 0 0 1px var(--border-strong); background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%); }
+
+/* ——— il menu radiale (v30c) ———
+   Piccolo e solo icone: l'anello di otto spicchi con gli angoli tondi veri, il centro, l'arco dei colori a sinistra
+   e quello degli spessori a destra, tutti delle tessere di Fub. Lo spicchio indicato si schiarisce e sale di poco;
+   la tacca verde sul bordo del centro gira verso di lui. Una pillola sola, sopra, dice tutto. */
+.svr { position: absolute; inset: 0; z-index: 45; touch-action: none; outline: 0; pointer-events: none; }
+.svr-at { position: absolute; width: 0; height: 0; pointer-events: none; --tile: var(--bg-elev); --tile-hov: color-mix(in srgb, var(--text) 10%, var(--bg-elev)); --well: color-mix(in srgb, var(--bg) 55%, var(--bg-elev)); }
+.svr-at.svr-ghost { z-index: 45; }   /* l'immagine ferma che esce: le animazioni sono tutte in JS */
+.svr-ring { position: absolute; width: 0; height: 0; }
+.svr-svg { position: absolute; left: -160px; top: -160px; width: 320px; height: 320px; overflow: visible; pointer-events: none; }
+.svr-rs { filter: var(--svr-shadow); }
+.svr-donut, .svr-band, .svr-hub-b { fill: var(--tile); }
+.svr-well { fill: var(--well); }
+.svr-hw { fill: var(--tile-hov); opacity: 0; transition: opacity var(--state) var(--ease); }
+.svr-it[data-hot]:not([data-off]) .svr-hw { opacity: 1; }
+.svr-it { color: var(--muted); }
+.svr-it[data-hot] { color: var(--text); }
+.svr-it[data-on] { color: var(--accent); }
+.svr-it[data-off] .svr-rp { opacity: .4; }
+.svr-rp { transform-box: fill-box; transform-origin: center; transition: transform var(--state) var(--ease); }
+.svr-rp.svr-down { transform: scale(.82); }
+.svr-sw { stroke: color-mix(in srgb, var(--text) 14%, transparent); }
+.svr-ring-on { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.svr-ring-hot { fill: none; stroke: var(--text); stroke-width: 1.4; opacity: 0; }
+.svr-it[data-hot]:not([data-on]) .svr-ring-hot { opacity: 1; }
+.svr-x { stroke: var(--danger); stroke-width: 1.6; stroke-linecap: round; }
+.svr-plus { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+.svr-ondot { fill: var(--accent); }
+.svr-wd { fill: currentColor; }
+.svr-pin { color: var(--accent); }
+[data-pin] { transform-box: fill-box; transform-origin: center; }
+/* il centro: lo strumento in uso cerchiato del suo colore; mentre si indica, l'anteprima */
+.svr-hub-glow { fill: none; stroke: color-mix(in srgb, var(--accent) 26%, transparent); stroke-width: 3; opacity: 0; }
+.svr-hub-line { fill: none; stroke: var(--accent); stroke-width: 1.4; opacity: 0; }
+.svr-hub[data-hot] .svr-hub-glow, .svr-hub[data-hot] .svr-hub-line { opacity: 1; }
+.svr-hub-ring { fill: none; stroke-width: 2.5; }
+.svr-hub { color: var(--text); }
+.svr-hub[data-quiet] { color: var(--muted); }
+.svr-hub-g { transform-box: fill-box; transform-origin: center; }
+.svr-notch { fill: var(--accent); stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; opacity: 0; }
+.svr-notch.svr-on { opacity: 1; }
+/* la pillola che dice tutto */
+.svr-read { position: absolute; left: 0; top: -128px; display: flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 99px; background: var(--sheet); box-shadow: var(--shadow-pop); translate: -50% -100%; color: var(--text); font: 600 12.5px/1.3 var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+.svr-read span { color: var(--muted); font-weight: 500; }
+.svr-read .svr-warn { color: var(--amber); }
+/* la scelta: la bolla a gelatina, l'alone sfumato dietro; il nome al centro dopo */
+.svr-keep .svr-it { color: var(--accent); }
+.svr-keep .svr-hw { opacity: 1; fill: var(--pick, var(--accent-wash)); transition: none; }
+.svr-bub { fill: var(--pick, var(--accent-wash)); transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 8px 12px rgb(0 0 0 / 28%)); }
+.svr-bloom { filter: blur(3px); transform-box: fill-box; transform-origin: center; }
+.svr-flash { position: absolute; z-index: 46; display: flex; gap: 6px; padding: 5px 12px; border-radius: 99px; background: var(--sheet); box-shadow: var(--shadow-pop); translate: -50% -50%; color: var(--text); font: 600 12.5px/1.3 var(--font-ui); white-space: nowrap; pointer-events: none; opacity: 0; }
+.svr-flash span { color: var(--muted); font-weight: 500; }
+/* la pressione lunga: un anello che si riempie, così il menu non arriva di sorpresa */
+.svr-press { position: absolute; z-index: 46; width: 44px; height: 44px; border-radius: 50%; translate: -50% -50%; pointer-events: none; background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--accent) 16%, transparent) 0); -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px); mask: radial-gradient(circle, transparent 17px, #000 18px); }
+
+/* v29 · la pastiglia che scorre fra Riempimento e Contorno e nelle file a scelta (come .segm > .thumb) */
+.svc-tabs, .svc-seg { position: relative; }
+.svc-tabs > button, .svc-seg > button { position: relative; z-index: 1; transition-property: color; }   /* lo sfondo lo porta la pastiglia: niente dissolvenze sotto di lei */
+.svc-glide { position: absolute; z-index: 0; border-radius: 8px; background: var(--chip); box-shadow: var(--shadow-raise); pointer-events: none; transform-origin: 0 50%; }
+.svc-gliding > [aria-pressed="true"] { background: transparent !important; box-shadow: none !important; }
+.svz-leaving { pointer-events: none; }

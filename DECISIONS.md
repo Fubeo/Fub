@@ -3159,3 +3159,17 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+## Decisioni confermate per «Barra fluttuante unificata e libreria bianca» (2026-12-01)
+
+L'utente ha approvato esplicitamente estetica `v71`, `Libreria` bianca e regole anti-sovrapposizioni su tutti e 6 gli editor (nessuna `DOMANDE.md` aperta):
+
+- Estetica unificata `v71`: barra superiore a schede con linguette 0 px e cursore elastico `.svb-thumb`, ripiano fluttuante arrotondato `.svb-rib.svb-v64` (`border-radius: 14px`) e riquadri `.fbx` modulari a 4 viste + mazzo `6+1` + guida magnetica di ridimensionamento.
+- `Libreria` bianca in tema chiaro: `.fb7-library` usa `--sheet` (`#fcfefd`) e le categorie aperte / ricerca / recenti usano `--bg-elev` (`#ffffff`, cursore segmenti `--chip`), mai grigia (`--bg` / `--bg-hover` / `--slip`); tema scuro coerente su `--sheet` / `--bg-elev` della serie Scrittoio.
+- Pastiglia compatta stile e dock 3 lati: `.fb7-fav-style` in coda al dock `.pdk` (con ripiego `.svb-util-swatch` nella barra alta quando il dock è nascosto) permette cambio stile e posizione `sinistra` / `destra` / `basso` senza tagli ai bordi.
+- Zero compenetrazioni garantito: `collision.ts` e regole di struttura riservano margini contro testata, bande `.dx-bands`, formula bar `.xl-fx` (sopra in pinned, sotto in unpinned), schede `.xl-tabs` (`38 px`), banda SVG (`36 px`), miniature PDF, navigatore e barra selezione Lavagna, split `.exv-src`/`.svs`, popup zoom, `footer.pane-status` e viste strette (`<= 800 px`, `<= 780 px` overlay Libreria, `418 px` split).
+- Compatibilità CSP WebKitGTK e `sanitizeThemeCss`: vietati `<style>` / `style=""` HTML (variabili CSSOM via `style.setProperty`) e vietato `backdrop-filter` in `skin/floating-bar*.css` (riempimenti pieni coerenti); proprietà strutturali isolate in `theme/scrittoio/structure/floating-bar.css` e ruoli del tema mai scritti in TS dentro `editors/`.
+- Molle su `moto/`: `FLOATING_BAR_SPRINGS` (`bloom [460, 27]`, `tile [560, 31]`), FLIP orizzontali su `moto/flip.ts`, uscite interrompibili (`115–140 ms`) compatibili con `motionLevel() === "reduced"`.
+- Spezzamento modulare entro 1500 righe: motore diviso in `types.ts`, `store.ts`, `springs.ts`, `collision.ts`, `boxes.ts`, `favorites.ts`, `dock-swatch.ts`, `layout.ts`, `library.ts`, `customize.ts`, `mount.ts`, `index.ts` sotto `apps/client/src/kit/floating-bar/`, più 6 adattatori nei proprietari (`svg` Completo/Semplice con `favKey: "svg"`, `docx`/`odt`, `xlsx`/`ods`, `pdf`, `exv` con `exv-host.ts` + `exv-surface.ts`, `canvas`), 3 pezzi CSS `skin/` + 3 `anatomia/` + 1 `structure/` senza crescere `skin/kit.css`, `skin/draw.css`, `kit/ribbon/ribbon.ts`, `panels/document.ts` o `host/fake.ts`.
+- Tutela `exv`: nell'app base `.excalidraw` possiede solo l'importer (`editors/spatial/import/excalidraw.ts`); questo piano consegna fin d'ora contratto host (`exv-host.ts`), adattatore completo `floating-bar-exv.ts`, `exv-surface.ts` e harness di banco per `bench:conformita`, `bench:animazioni` e `bench:barra-overlap` così la vista `.excalidraw.md` nativa potrà agganciarsi senza attriti.
+- Documentazione sotto tetti `check-doc-size.mjs`: nuova pagina `docs/architecture/floating-bar.md`, aggiornamento pagine con margine e rinvii a saldo righe `<= 0` sulle pagine già a 449 righe e su `docs/README.md` (149/150).

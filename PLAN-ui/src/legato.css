@@ -1,0 +1,26 @@
+/* ——— lo scorrimento legato e la ripresa (legato.js) ———
+   Classi con i prefissi lk- (legati) e rp- (riprendi). Niente qui tocca l'editor. */
+
+/* la catena nell'intestazione: c'è solo quando serve; accesa, ha il colore dei riquadri che scorrono insieme */
+.lk-btn[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+.lk-btn[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* «Ripreso a pagina 37 · Dall'inizio»: piccolo, in basso al centro del foglio (in alto ci sono gli strumenti), se ne va da sé */
+.rp-pill { position: absolute; bottom: 14px; left: 50%; z-index: 6; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; max-width: calc(100% - 24px); height: 28px; padding: 0 3px 0 11px; border-radius: 14px; background: var(--ink-bg); color: var(--ink-fg); font: 500 12px/1 var(--font-ui); white-space: nowrap; box-shadow: var(--shadow-pop); }
+.rp-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rp-pill button { height: 22px; flex: none; padding: 0 8px; border-radius: 11px; color: var(--ink-accent); font-weight: 600; transition: background var(--state) var(--ease); }
+.rp-pill button:hover { background: rgb(128 128 128 / 22%); }
+.rp-pill button:focus-visible { outline: 2px solid var(--ink-accent); outline-offset: -2px; }
+
+/* quanto hai letto di un PDF lungo: una riga sottile sotto il nome del file */
+.ph-doc:has(> .rp-bar) { position: relative; }
+.rp-bar { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, var(--accent) var(--rp, 0%), var(--border) 0); opacity: 0.85; pointer-events: none; }
+.pane:not([data-focus]) .rp-bar { opacity: 0.5; }
+
+/* nel cambio file (Ctrl Tab), accanto alle pagine */
+.sw-read { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+@media (forced-colors: active) {
+  .rp-bar { forced-color-adjust: none; background: linear-gradient(90deg, Highlight var(--rp, 0%), GrayText 0); }
+  .rp-pill { border: 1px solid CanvasText; }
+}

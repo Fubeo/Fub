@@ -1,0 +1,41 @@
+/* ——— ciò che si apre a richiesta: lo stesso foglietto dei menu dell'editor ——— */
+.context-menu { position: absolute; z-index: 50; min-width: 212px; max-width: 320px; max-height: calc(100% - 16px); overflow: auto; padding: 5px; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-pop); font-size: 13px; scrollbar-width: none; outline: 0; }
+.context-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 9px; border-radius: 7px; text-align: left; white-space: nowrap; outline: 0; transition: background var(--state) var(--ease); }
+.context-menu button:hover, .context-menu button:focus-visible { background: var(--overlay-hover); }
+.context-menu button:active { background: var(--overlay-active); }
+.context-menu button > .ico { color: var(--muted); }
+.context-menu button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.context-menu button > .emo { flex: none; width: 16px; text-align: center; font-size: 13px; line-height: 16px; }   /* un'emoji al posto dell'icona: la sua colonna, non quella del testo (batte la regola sopra) */
+.context-menu button kbd { padding-left: 14px; color: var(--muted); font: 12px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.context-menu button.two { height: 44px; align-items: flex-start; padding-top: 6px; }
+.context-menu button.two > .ico { margin-top: 2px; }
+.context-menu button.two > kbd { margin-top: 3px; }
+.context-menu button small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.context-menu button[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.context-menu button[aria-disabled="true"]:hover { background: none; }
+.context-menu button > .emo { width: 16px; text-align: center; }
+.context-menu button.danger, .context-menu button.danger > .ico { color: var(--danger); }
+.context-menu button[aria-checked]::after { content: ""; width: 14px; height: 14px; flex: none; margin-left: 6px; }
+.context-menu button[aria-checked="true"]::after { background: var(--accent); -webkit-mask: no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); mask: no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.context-menu hr { border: 0; height: 1px; background: var(--border); margin: 5px 4px; }
+.context-menu .sec { height: 26px; padding-left: 9px; }
+.context-menu .menu-note { padding: 6px 9px 8px; color: var(--muted); font-size: 12px; line-height: 1.4; white-space: normal; }
+.tip { position: absolute; z-index: 70; padding: 5px 8px; border-radius: 7px; background: var(--ink-bg); color: var(--ink-fg); font: 500 12px/1.2 var(--font-ui); white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px -8px rgb(0 0 0 / 45%); }
+.tip small { opacity: 0.7; margin-left: 8px; font: 11px var(--font-mono); }
+.toasts { position: absolute; left: 0; right: 0; bottom: 42px; z-index: 65; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+.toast-f { display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100% - 32px)); padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--ink-bg); color: var(--ink-fg); font-size: 12.5px; box-shadow: var(--shadow-pop); pointer-events: auto; }
+.toast-f span { min-width: 0; }
+.toast-f button { height: 24px; padding: 0 8px; border-radius: 6px; color: var(--ink-accent); font-weight: 600; flex: none; transition: background var(--state) var(--ease); }
+.toast-f button:hover { background: rgb(128 128 128 / 22%); }
+.toast-f button:focus-visible { outline-color: var(--ink-accent); }
+.light-scene { position: fixed; border-radius: 50%; pointer-events: none; z-index: 95; }
+/* lo spazio comandi: la sua forma viene dagli stili dell'editor; qui solo il posto nella finestra e il piede coi tasti */
+.app > .win-k { position: absolute; inset: 0; z-index: 60; width: auto; height: auto; max-width: none; min-height: 0; margin: 0; display: block; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.win-k .veil { padding-top: 34px; }
+.win-k .k-sc { gap: 0; }
+.win-k .k-sc button { padding-right: 8px; }
+.win-k .k-sc .fk-bare { padding-right: 4px; }
+.win-k .k-foot { flex: none; min-height: 30px; display: flex; align-items: center; padding: 0 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+:root[data-keys="min"] .win-k .k-foot { display: none; }
+.win-k .k-foot kbd { font: 500 10.5px/1 var(--f-mono); padding: 2px 4px 1px; margin: 0 1px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); }
+

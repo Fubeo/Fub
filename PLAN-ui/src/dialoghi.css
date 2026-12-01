@@ -1,0 +1,270 @@
+/* ——— v42: i dialoghi (importare, esportare, copia completa, ripristino, rinomina, consenso) ———
+   Destinazione: theme/scrittoio/skin/launcher.css. Il primo blocco «la scatola» è la copia di ciò che l'app ha già
+   (righe 20–48 e 336–655 di launcher.css): non si porta, serve al simulatore. Si portano i blocchi segnati «nuovo».
+   I gettoni hanno i nomi veri. Il simulatore non li ha, quindi qui sono copie dei fogli scrittoio (sheet-light.css,
+   sheet-dark.css) dentro .modale: nell'app esistono già. */
+.modale {
+  --space-2: 4px; --space-3: 6px; --space-4: 8px; --space-5: 12px; --space-6: 16px; --space-7: 20px; --space-8: 24px; /* da sheet-light.css */
+  --control-h: 32px; --radius-control: 8px; --radius-dialog: 14px; --radius-pill: 999px; --radius-chip: 6px; /* da sheet-light.css */
+  --text-xs: 11px; --text-sm: 12px; --text-base: 13px; --text-xl: 16px; /* da sheet-light.css */
+  --weight-regular: 400; --weight-medium: 500; --weight-bold: 600; --leading-tight: 1.3; --leading-normal: 1.45; /* da sheet-light.css */
+  --duration-state: 90ms; --ease: cubic-bezier(0.25, 0.1, 0.25, 1); /* da sheet-light.css */
+  --scrim: rgb(9 26 16 / 32%); /* da sheet-light.css */
+  --outline: #7e8a82; /* da sheet-light.css */
+  --danger-wash: rgb(202 19 27 / 12%); /* da sheet-light.css */
+  --warning-wash: rgb(144 89 0 / 14%); /* da sheet-light.css */
+  --success-wash: rgb(73 112 10 / 14%); /* da sheet-light.css */
+  --shadow-5: 0 4px 10px rgb(24 28 44 / 10%), 0 28px 70px rgb(24 28 44 / 22%); /* da sheet-light.css */
+  --accent-veil: rgb(0 110 70 / 12%); /* da sheet-light.css */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .modale {
+    --scrim: rgb(0 0 0 / 52%); /* da sheet-dark.css */
+    --outline: #717e76; /* da sheet-dark.css */
+    --danger-wash: rgb(246 109 103 / 18%); /* da sheet-dark.css */
+    --warning-wash: rgb(238 177 84 / 20%); /* da sheet-dark.css */
+    --success-wash: rgb(143 187 95 / 20%); /* da sheet-dark.css */
+    --shadow-5: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%); /* da sheet-dark.css */
+    --accent-veil: rgb(83 196 142 / 20%); /* da sheet-dark.css */
+  }
+}
+:root[data-theme="dark"] .modale {
+  --scrim: rgb(0 0 0 / 52%); /* da sheet-dark.css */
+  --outline: #717e76; /* da sheet-dark.css */
+  --danger-wash: rgb(246 109 103 / 18%); /* da sheet-dark.css */
+  --warning-wash: rgb(238 177 84 / 20%); /* da sheet-dark.css */
+  --success-wash: rgb(143 187 95 / 20%); /* da sheet-dark.css */
+  --shadow-5: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%); /* da sheet-dark.css */
+  --accent-veil: rgb(83 196 142 / 20%); /* da sheet-dark.css */
+}
+/* la selezione di foundation.css (::selection globale): il simulatore non l'ha, e nei campi restava il blu del browser */
+.modale ::selection { background: var(--accent-veil); }
+
+/* —— la scatola: copia di launcher.css (non si porta) ——
+   Una differenza sola: qui `position: absolute` dentro #app, nell'app `fixed` sul body. Perché: il simulatore è una
+   finestra dentro la pagina e il velo deve coprire la finestra, non la pagina. */
+.modale {
+  position: absolute; inset: 0; z-index: 90; /* --z-modal */
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: calc(40px + var(--space-5)) var(--space-6) var(--space-8); /* --titlebar-h + space-5 */
+  background: var(--scrim);
+  cursor: default;
+}
+.modale .palette-box {
+  width: min(640px, 100%); max-height: 100%;
+  display: flex; flex-direction: column; gap: var(--space-5);
+  --dlg-pad: var(--space-7); padding: var(--dlg-pad); /* nuovo: la variabile serve alla copertura sotto i bottoni fermi */
+  border: none; border-radius: var(--radius-dialog);
+  background: var(--bg-elev); box-shadow: var(--shadow-5);
+  color: var(--text); font-size: var(--text-base); line-height: var(--leading-normal);
+  overflow: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+  user-select: text; cursor: auto;
+}
+.modale .palette-heading { margin: 0; color: var(--text); font-size: var(--text-xl); font-weight: var(--weight-bold); line-height: var(--leading-tight); }
+.modale .palette-box > .palette-desc { margin: calc(-1 * var(--space-3)) 0 0; color: var(--muted); font-size: var(--text-base); }
+.modale .palette-help { margin: 0; color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.modale .palette-form { display: flex; flex-direction: column; gap: var(--space-6); margin: 0; }
+.modale .palette-form label { display: flex; flex-direction: column; gap: var(--space-3); }
+.modale .palette-form [hidden], .modale .palette-actions > [hidden] { display: none; }
+.modale .palette-form > .palette-desc { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.modale .palette-path { display: flex; gap: var(--space-3); align-items: center; }
+.modale .palette-path > input { flex: 1 1 auto; min-width: 0; }
+.modale .palette-path > button { flex: none; }
+.modale .vault-export-options, .modale .vault-export-result, .modale .note-import-token { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.modale .palette-form label.vault-export-option { flex-direction: row; align-items: center; }
+.modale .vault-export-summary { margin: 0; color: var(--text); }
+.modale .note-import-fields, .modale .note-import-remote, .modale .note-import-plan { display: flex; flex-direction: column; gap: var(--space-4); }
+.modale .note-import-file, .modale .note-import-token-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.modale .note-import-status, .modale .note-import-token-state, .modale .note-import-tally { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.modale .note-import-plan-title { margin: 0; font-size: var(--text-sm); }
+.modale .vault-export-notes, .modale .note-import-losses { margin: 0; padding-inline-start: var(--space-6); max-height: 12rem; overflow-y: auto; font-size: var(--text-sm); }
+.modale .vault-export-note, .modale .note-import-doc, .modale .note-import-loss, .modale .note-import-more { overflow-wrap: anywhere; }
+.modale .vault-export-notes, .modale .note-import-loss, .modale .note-import-more { color: var(--muted); }
+.modale .vault-export-options > legend, .modale .note-import-token > legend { padding: 0; }
+.modale .note-import-token-row > input { flex: 1 1 12rem; min-width: 0; }
+.modale .palette-label { color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-bold); }
+/* nuovo: etichetta, campo e riga d'aiuto stanno insieme, con lo stesso passo di `.palette-form label` (space-3).
+   Perché: qui l'etichetta non avvolge il campo (accanto c'è «Scegli…»), e un <p> come etichetta aveva i margini del browser */
+.modale .dlg-field { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.modale .dlg-field > p { margin: 0; }
+.modale .palette-form input:not([type="checkbox"]):not([type="radio"]), .modale .palette-form select, .modale .palette-form textarea {
+  width: 100%; min-height: var(--control-h); padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--outline); border-radius: var(--radius-control); background-color: var(--sheet-2);
+  color: var(--text); font: inherit; font-weight: var(--weight-regular); line-height: var(--leading-normal);
+}
+.modale .palette-form input:not([type="checkbox"]):not([type="radio"]):hover { border-color: var(--text); }
+.modale .palette-form input:not([type="checkbox"]):not([type="radio"]):focus-visible { border-color: var(--accent); }
+.modale .palette-form input:disabled { opacity: 0.4; cursor: default; }
+.modale .palette-form input::placeholder { color: var(--muted); }
+.modale .palette-form label:has(> input[type="checkbox"]) { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--space-4); }
+.modale .palette-form input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.modale .palette-summary { margin: calc(-1 * var(--space-3)) 0 0; color: var(--muted); font-variant-numeric: tabular-nums; white-space: pre-line; }
+.modale .palette-box:has(.palette-actions > .danger) > .palette-summary { color: var(--danger); font-weight: var(--weight-medium); }
+.modale .palette-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-4); margin-top: var(--space-2); }
+.modale .palette-box > .palette-actions { order: 1; }
+/* nuovo: quando il dialogo scorre (il piano di un import lungo, una finestra bassa) i bottoni restano in vista e il
+   contenuto sfuma sotto di loro. Perché: la scatola copiata scorre tutta, e «Importa 84 note» finiva sotto il bordo. */
+.modale .palette-box .palette-actions { position: sticky; bottom: 0; z-index: 1; background: var(--bg-elev); }
+/* sopra: una sfumatura più bassa dello spazio fra le righe (non copre niente quando non scorre);
+   sotto: il riempimento della scatola, coperto, perché il testo che scorre non si veda sotto i bottoni */
+.modale .palette-box .palette-actions::before { content: ""; position: absolute; inset: auto 0 100%; height: var(--space-5); background: linear-gradient(to bottom, transparent, var(--bg-elev)); pointer-events: none; }
+.modale .palette-box .palette-actions::after { content: ""; position: absolute; inset: 100% 0 auto; height: var(--dlg-pad); background: var(--bg-elev); }
+.modale .palette-actions button { min-height: var(--control-h); padding: 0 var(--space-6); border: none; border-radius: var(--radius-control); background: var(--overlay-hover); color: var(--text); font: inherit; font-weight: var(--weight-medium); cursor: pointer; transition: transform var(--duration-state) var(--ease); }
+.modale .palette-actions button:hover { background: var(--overlay-active); }
+.modale .palette-actions button:active { transform: scale(0.98); }
+.modale .palette-actions button.primary { background: var(--accent); color: var(--accent-contrast); font-weight: var(--weight-bold); }
+.modale .palette-actions button.primary:hover { background: var(--accent-soft); color: var(--bg); }
+.modale .palette-actions button.danger { background: var(--danger); color: var(--danger-contrast); font-weight: var(--weight-bold); }
+.modale .palette-actions button.danger:hover { background: var(--danger); box-shadow: inset 0 0 0 var(--control-h) var(--overlay-active); }
+.modale .palette-actions button:disabled, .modale .palette-actions button:disabled:hover { opacity: 0.4; cursor: default; transform: none; }
+.modale .palette-error { display: flex; align-items: baseline; gap: var(--space-4); margin: 0; padding: var(--space-4) var(--space-5); border-radius: var(--radius-control); background: var(--danger-wash); color: var(--text); font-size: var(--text-sm); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.modale .palette-error::before { content: ""; flex: none; align-self: flex-start; width: 6px; height: 6px; margin-top: calc((1em * var(--leading-normal) - 6px) / 2); border-radius: var(--radius-pill); background: var(--danger); }
+/* i bottoni secondari dentro il modulo: nell'app li veste la pelle comune dei bottoni (skin.css) */
+.modale .palette-form :is(.note-import-file, .note-import-token-row, .palette-path, .dlg-file, .dlg-err-row) > button {
+  flex: none; min-height: var(--control-h); padding: 0 var(--space-5); border-radius: var(--radius-control);
+  background: var(--overlay-hover); color: var(--text); font-weight: var(--weight-medium);
+  display: inline-flex; align-items: center; gap: var(--space-3);
+}
+.modale .palette-form :is(.note-import-file, .note-import-token-row, .palette-path, .dlg-file, .dlg-err-row) > button:hover { background: var(--overlay-active); }
+.modale .palette-form :is(.note-import-file, .note-import-token-row, .palette-path, .dlg-file, .dlg-err-row) > button:active { transform: scale(0.98); }
+.modale .palette-form button:disabled { opacity: 0.4; cursor: default; }
+.modale .palette-form button > svg { color: var(--muted); }
+
+/* —— nuovo: i menu e i nomi dei comandi sopra il velo ——
+   Nell'app i menu stanno a 50 e il velo a 90: un menu aperto da un dialogo (la cartella, il file, la copia) finirebbe
+   sotto il velo. Mentre un dialogo è aperto il menu sale sopra. Perché: chi apre un menu dal dialogo lo deve vedere. */
+#app[data-dlg] > .context-menu { z-index: 96; }
+#app[data-dlg] > .tip { z-index: 97; }
+
+/* —— nuovo: le domande brevi (rinomina, consenso) sono strette —— */
+.modale .palette-box.is-ask { width: min(440px, 100%); }
+.modale .palette-box { container-type: inline-size; }
+
+/* —— nuovo: la sorgente a segmenti, larga quanto il modulo —— */
+.modale .segm.dlg-src { display: flex; width: 100%; }
+.modale .segm.dlg-src > button { flex: 1 1 0; height: 28px; }
+.modale .segm.dlg-src > .thumb { height: 28px; }
+
+/* —— nuovo: dove si lascia cadere un file, e il file scelto —— */
+.modale .dlg-drop {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-3);
+  padding: var(--space-7) var(--space-6);
+  border: 1.5px dashed var(--border-strong); border-radius: 10px;
+  color: var(--muted); text-align: center;
+  transition: border-color var(--duration-state) var(--ease), background-color var(--duration-state) var(--ease);
+}
+.modale .dlg-drop > svg { color: var(--muted); }
+.modale .dlg-drop > b { color: var(--text); font-weight: var(--weight-medium); }
+.modale .dlg-drop > small { font-size: var(--text-sm); }
+.modale .dlg-drop > button { margin-top: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-5); border-radius: var(--radius-control); background: var(--overlay-hover); color: var(--text); font-weight: var(--weight-medium); }
+.modale .dlg-drop > button:hover { background: var(--overlay-active); }
+.modale .dlg-drop[data-over] { border-color: var(--accent); background: color-mix(in srgb, var(--accent-wash) 55%, transparent); }
+.modale .dlg-drop[data-over] > svg { color: var(--accent); }
+.modale .dlg-file {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-4);
+  border: 1px solid var(--border); border-radius: 10px; background: var(--sheet-2);
+}
+.modale .dlg-file > i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-control); background: var(--bg-elev); box-shadow: var(--shadow-raise); color: var(--accent); }
+.modale .dlg-file > span { display: flex; flex-direction: column; min-width: 0; }
+.modale .dlg-file > span > b { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modale .dlg-file > span > small { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+/* —— nuovo: una scelta tra poche, con la sua spiegazione (conflitti, formato) ——
+   Il radio è quello del sistema; la riga intera lo sceglie. La riga scelta prende il bordo dell'accento. */
+.modale fieldset.dlg-choices { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.modale fieldset.dlg-choices > legend { padding: 0; margin-bottom: var(--space-3); }
+.modale .palette-form label.dlg-choice {
+  flex-direction: row; align-items: flex-start; gap: var(--space-4);
+  padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-control);
+  cursor: pointer; transition: border-color var(--duration-state) var(--ease), background-color var(--duration-state) var(--ease);
+}
+.modale .palette-form label.dlg-choice:hover { border-color: var(--border-strong); }
+.modale .palette-form label.dlg-choice:has(> input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent-wash) 45%, transparent); }
+.modale .palette-form label.dlg-choice:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.modale .dlg-choice > input[type="radio"] { flex: none; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--accent); }
+.modale .dlg-choice > input:focus-visible { outline: none; }
+.modale .dlg-choice > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.modale .dlg-choice b { font-weight: var(--weight-medium); color: var(--text); }
+.modale .dlg-choice small { color: var(--muted); font-size: var(--text-sm); }
+.modale .dlg-choice small:empty { display: none; }
+.modale .dlg-choices.is-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.modale .dlg-choices.is-grid > legend { grid-column: 1 / -1; }
+@container (max-width: 480px) { .modale .dlg-choices.is-grid { grid-template-columns: 1fr; } }
+
+/* —— nuovo: il lavoro dentro il dialogo (lettura, anteprima) —— */
+.modale .dlg-busy { display: flex; flex-direction: column; gap: var(--space-3); }
+.modale .dlg-busy > i { display: block; height: 4px; border-radius: var(--radius-pill); background: var(--bg-hover); overflow: hidden; }
+.modale .dlg-busy > i > b { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width 260ms var(--ease); }
+.modale .dlg-busy > span { color: var(--muted); font-size: var(--text-sm); }
+.modale .dlg-busy:focus-visible { outline: none; } /* il fuoco riposa qui mentre il dialogo lavora: non è un comando */
+.modale form[aria-busy="true"] :is(input, button, select):not(.palette-actions *) { pointer-events: none; }
+
+/* —— nuovo: il conto del piano in gettoni (al posto della frase «N nuove, N sostituite…») —— */
+.modale .note-import-tally { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.modale .dlg-chip { display: inline-flex; align-items: center; gap: var(--space-3); height: 22px; padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--sheet-2); color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.modale .dlg-chip > b { font-weight: var(--weight-bold); }
+.modale .dlg-chip.is-created { background: var(--accent-wash); }
+.modale .dlg-chip.is-replaced { background: var(--warning-wash); }
+.modale .dlg-chip.is-failed { background: var(--danger-wash); }
+.modale .dlg-chip[data-n="0"] { display: none; }
+
+/* —— nuovo: le righe del piano, una per nota, con l'esito a destra —— */
+.modale .note-import-docs { margin: 0; padding: var(--space-2) 0; list-style: none; max-height: 13rem; overflow-y: auto; border-radius: var(--radius-control); background: var(--sheet-2); font-size: var(--text-sm); scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.modale .note-import-docs > li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); }
+.modale .note-import-docs > li:where(:nth-child(n + 2)) { border-top: 1px solid var(--border); }
+.modale .note-import-docs > li > svg { color: var(--muted); }
+.modale .note-import-docs > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.modale .note-import-docs > li > small { color: var(--muted); white-space: nowrap; }
+.modale .note-import-docs > li.is-created > svg { color: var(--accent); }
+.modale .note-import-docs > li.is-replaced > small { color: var(--warning); }
+.modale .note-import-docs > li.is-failed > svg, .modale .note-import-docs > li.is-failed > small { color: var(--danger); }
+.modale .note-import-docs > li.is-failed { grid-template-columns: 16px minmax(0, 1fr); }
+.modale .note-import-docs > li.is-failed > small { grid-column: 2; white-space: normal; }
+.modale .note-import-docs > li.note-import-more { display: block; color: var(--muted); padding-left: calc(var(--space-5) + 16px + var(--space-4)); }
+.modale .note-import-losses { padding-inline-start: var(--space-7); }
+.modale .note-import-losses > li + li { margin-top: var(--space-2); }
+
+/* —— nuovo: una riga che avverte senza fermare (ambra, come la riga del guardiano) —— */
+.modale .dlg-warn { display: flex; align-items: flex-start; gap: var(--space-4); margin: 0; padding: var(--space-4) var(--space-5); border-radius: var(--radius-control); background: var(--warning-wash); color: var(--text); font-size: var(--text-sm); }
+.modale .dlg-warn > svg { flex: none; margin-top: 1px; color: var(--warning); }
+.modale .dlg-err-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.modale .dlg-err-row > .palette-error { flex: 1 1 14rem; }
+
+/* —— nuovo: il consenso: chi chiede e che cosa potrà fare —— */
+.modale .dlg-who { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: var(--space-5); }
+.modale .dlg-who > i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--sheet-2); box-shadow: var(--shadow-raise); color: var(--accent); }
+.modale .dlg-who > span { display: flex; flex-direction: column; min-width: 0; }
+.modale .dlg-who b { font-weight: var(--weight-bold); }
+.modale .dlg-who small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); color: var(--muted); font-size: var(--text-sm); }
+.modale .dlg-trust { display: inline-flex; align-items: center; height: 18px; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--sheet-2); color: var(--text); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+.modale .dlg-trust.is-community { background: var(--warning-wash); }
+.modale .dlg-trust.is-core, .modale .dlg-trust.is-verified { background: var(--accent-wash); }
+.modale .dlg-perms { margin: 0; padding: var(--space-2) 0; list-style: none; border-radius: var(--radius-control); background: var(--sheet-2); }
+.modale .dlg-perm { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.modale .dlg-perm:where(:nth-child(n + 2)) { border-top: 1px solid var(--border); }
+.modale .dlg-perm > svg { margin-top: 1px; color: var(--muted); }
+.modale .dlg-perm > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.modale .dlg-perm small { color: var(--muted); font-size: var(--text-sm); }
+.modale .dlg-perm > em { font-style: normal; display: inline-flex; align-items: center; height: 18px; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--warning-wash); color: var(--text); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+.modale .dlg-perm.is-delicate > svg { color: var(--warning); }
+
+/* —— nuovo: gli avvisi dell'esportazione, col tono a sinistra —— */
+.modale .vault-export-notes { list-style: none; padding: var(--space-2) 0; border-radius: var(--radius-control); background: var(--sheet-2); }
+.modale .vault-export-note { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-3) var(--space-5); color: var(--text); }
+.modale .vault-export-note:where(:nth-child(n + 2)) { border-top: 1px solid var(--border); }
+.modale .vault-export-note > svg { margin-top: 1px; color: var(--muted); }
+.modale .vault-export-note.is-warn > svg { color: var(--warning); }
+.modale .vault-export-note small { display: block; color: var(--muted); }
+
+/* —— nuovo: lo spazio libero nel sommario della copia —— */
+.modale .dlg-space { display: flex; flex-direction: column; gap: var(--space-3); }
+.modale .dlg-space > i { display: flex; height: 6px; border-radius: var(--radius-pill); background: var(--bg-hover); overflow: hidden; }
+.modale .dlg-space > i > b { display: block; height: 100%; background: var(--muted); }
+.modale .dlg-space > i > b + b { background: var(--accent); }
+.modale .dlg-space > small { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .modale { padding-inline: var(--space-4); }
+  .modale .palette-box { --dlg-pad: var(--space-6); }
+}

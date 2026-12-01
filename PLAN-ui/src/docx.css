@@ -1,0 +1,251 @@
+/* ——— l'editor dei documenti di testo, v31: la pagina è dipinta (docx-view.js, docx-paint.js) ———
+   Il motore (WordCraft nel prodotto, il suo gemello in JS qui) impagina e dipinge ogni pagina su un canvas; il DOM tiene
+   soltanto ciò che si muove o si legge: il cursore, la scelta, i riquadri, l'inchiostro vivo, la casella dell'IME e il testo
+   per i lettori di schermo. Ogni misura della pagina è in punti tipografici e un punto vale --u pixel: lo zoom cambia --u,
+   la vista mette --t e --h su ogni carta e --x --y --w --h su ogni riquadro (`dxBox`, in punti della carta continua).
+   La carta è quella del PDF: bianca con un filo di bordo di giorno, del tema di notte (se «Carta adattata»). */
+.dx { position: absolute; inset: 0; display: flex; flex-direction: column; container: dxw / inline-size; --paper: #fff; --ink: #1d1d1b; --rule: rgb(29 29 27 / 26%); }
+.dx[data-ink="dark"] { --paper: var(--sheet-2); --ink: var(--text); --rule: rgb(228 233 230 / 24%); }
+.dx-body { position: relative; flex: 1; min-height: 0; margin-top: 6px; container: pdvs / size; }   /* `pdvs`: l'astuccio (v25c) si stringe come nel PDF */
+.dx-scroll { position: absolute; inset: 0; overflow: auto; overflow-anchor: none; scrollbar-width: none; outline: 0; padding: 14px 20px 56px; }   /* 20 + 20: dxFit toglie 40 */
+.dx-scroll::-webkit-scrollbar { display: none; }
+.dx-stage { position: relative; margin: 0 auto; width: calc(var(--pw) * var(--u)); height: calc(var(--sh) * var(--u)); touch-action: pan-x pan-y pinch-zoom; }
+/* la carta bianca in un'app scura tiene i suoi colori di giorno: chi sta sulla pagina (scelta, cursore, fumetti) li legge da qui */
+.dx[data-paper="white"][data-ink="light"] .dx-stage { --text: #17221b; --muted: #57625b; --border: #d1dad4; --border-strong: #b0bbb3; --accent: #006e46; --accent-wash: #cceeda; --sel: rgb(0 110 70 / 10%); --amber: #d18500; --ins: #007249; --del: #c80c19; --ins-wash: rgb(0 114 73 / 10%); --del-wash: rgb(200 12 25 / 8%); --g3: #984b00; --sheet: #fff; --chip: #fff; }
+.dx-papers, .dx-over, .dx-marks { position: absolute; inset: 0; pointer-events: none; }
+.dx-paper { position: absolute; left: 0; right: 0; top: calc(var(--t) * var(--u)); height: calc(var(--h) * var(--u)); border-radius: 2px; background: var(--paper); box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px -12px rgb(0 0 0 / 0.16); transition: background 180ms var(--ease); }
+.dx[data-ink="dark"] .dx-paper { box-shadow: 0 0 0 1px var(--border); }
+/* il canvas prende la misura della carta: uno zoom lo stira finché la pagina non si ridipinge */
+.dx-paper > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: inherit; }
+/* i margini si fanno vedere un momento quando cambi la pagina */
+.dx-guide { position: absolute; inset: calc(var(--mt) * var(--u)) calc(var(--mr) * var(--u)) calc(var(--mb) * var(--u)) calc(var(--ml) * var(--u)); border-radius: 1px; box-shadow: 0 0 0 1px var(--accent); opacity: 0; transition: opacity 500ms var(--ease); }
+.dx[data-guides] .dx-guide { opacity: 0.5; transition-duration: 120ms; }
+
+/* ——— la forma del puntatore: la dà la vista passando sopra (testo, collegamento o sommario, oggetto, margine) ——— */
+.dx-stage[data-cur="text"] { cursor: text; }
+.dx-stage[data-cur="pointer"] { cursor: pointer; }
+.dx-stage[data-cur="move"] { cursor: move; }
+.dx-stage[data-cur="default"] { cursor: default; }
+
+/* ——— i riquadri sopra la carta: in punti, come la pagina ——— */
+.dx-r { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
+/* la scelta: sopra il testo dipinto; di giorno «moltiplica», così le lettere restano nere e nitide */
+.dx-sels > .dx-r { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 1px; }
+.dx[data-ink="light"] .dx-sels > .dx-r { background: color-mix(in srgb, var(--accent) 26%, #fff); mix-blend-mode: multiply; }
+/* il fuoco altrove (un riquadro aperto, il pannello): la scelta resta, grigia */
+.dx:not(:focus-within) .dx-sels > .dx-r { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.dx[data-ink="light"]:not(:focus-within) .dx-sels > .dx-r { background: #e3e6e4; }
+/* il cursore: un filo del colore d'accento; ogni spostamento lo riaccende (la vista alterna dx-blink e dx-blink2) */
+.dx-caret { width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); animation: dx-blink 1.1s ease-in-out infinite; }
+.dx-caret[hidden], .dx:not(:focus-within) .dx-caret { display: none; }
+@keyframes dx-blink { 0%, 52% { opacity: 1; } 62%, 92% { opacity: 0; } }
+@keyframes dx-blink2 { 0%, 52% { opacity: 1; } 62%, 92% { opacity: 0; } }
+/* la casella dell'IME e della dettatura: invisibile, sul cursore, così la finestra delle proposte si apre lì */
+.dx-ime { position: absolute; left: calc(var(--x, 0) * var(--u)); top: calc(var(--y, 0) * var(--u)); width: 1px; height: calc(var(--h, 14) * var(--u)); margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; opacity: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; line-height: 1; white-space: pre; pointer-events: none; }
+/* la parola che l'IME sta componendo: sottolineata, sopra il testo, finché non la confermi */
+.dx-pre { width: auto; padding: 0 1px; border-radius: 2px; background: var(--paper); color: var(--ink); font: calc(var(--h) * var(--u) * 0.72) / calc(var(--h) * var(--u)) var(--font-reading); white-space: pre; text-decoration: underline 1.5px var(--accent); text-underline-offset: 0.2em; box-shadow: 0 0 0 2px var(--paper); }
+.dx-pre[hidden] { display: none; }
+/* i risultati della ricerca; quello corrente più carico */
+.dx-hits > .dx-r { border-radius: 2px; background: rgb(255 196 46 / 0.3); }
+.dx-hits > .dx-r[data-cur] { background: rgb(255 158 0 / 0.5); box-shadow: 0 0 0 1.5px rgb(255 158 0 / 0.9); }
+.dx[data-ink="light"] .dx-hits > .dx-r { background: #ffe7a6; mix-blend-mode: multiply; }
+.dx[data-ink="light"] .dx-hits > .dx-r[data-cur] { background: #ffb340; box-shadow: 0 0 0 1.5px #ff9e00; }
+/* la revisione che si mostra (dal pannello): il testo tolto lampeggia in rosso e sfuma (docx-side.js, 900 ms) */
+.dx-flash { border-radius: 2px; background: color-mix(in srgb, var(--del) 26%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--del) 26%, transparent); }
+/* accetta o rifiuta: ciò che sparisce si copre di carta prima di andare via (170 ms) */
+.dx-veil { background: var(--paper); opacity: 0; }
+
+/* intestazione e piè di pagina: l'etichetta passandoci sopra; mentre li modifichi, una cornice su ogni pagina */
+.dx-hfz { position: absolute; inset: 0; pointer-events: none; }
+.dx-hf { border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); animation: dx-in 140ms var(--ease); }
+.dx-hf > span { position: absolute; left: 6px; padding: 0 7px; border-radius: 5px; background: var(--sheet); color: var(--muted); box-shadow: 0 0 0 1px var(--border); font: 500 11px/18px var(--font-ui); white-space: nowrap; }
+.dx-hf[data-k="hdr"] > span { top: calc(100% + 3px); }
+.dx-hf[data-k="ftr"] > span { bottom: calc(100% + 3px); }
+.dx-hf[data-on] { box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 4%, transparent); animation: none; }
+.dx-hf[data-on] > span { background: var(--accent); color: var(--accent-contrast); box-shadow: none; font-weight: 600; }
+@keyframes dx-in { from { opacity: 0; } }
+/* l'oggetto scelto: la cornice con le otto maniglie; si trascina dalla cornice, si stira dalle maniglie */
+.dx-frame { border-radius: 1px; box-shadow: 0 0 0 1.5px var(--accent); pointer-events: auto; cursor: move; touch-action: none; }
+.dx-frame[data-k="tb"] { pointer-events: none; }   /* una casella di testo: dentro si scrive; la si prende dal bordo o dalle maniglie */
+.dx-frame[data-k="eq"] { box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); cursor: pointer; }
+.dx-frame > i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 2px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--accent); pointer-events: auto; transition: transform var(--state) var(--ease); }
+.dx-frame > i::before { content: ""; position: absolute; inset: -7px; }   /* il bersaglio per il dito: 23 px */
+.dx-frame > i:hover { transform: scale(1.25); }
+.dx-frame > [data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+.dx-frame > [data-h="n"] { left: 50%; top: 0; cursor: ns-resize; }
+.dx-frame > [data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+.dx-frame > [data-h="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+.dx-frame > [data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+.dx-frame > [data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+.dx-frame > [data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+.dx-frame > [data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
+/* i segni presi col lazo: il riquadro tratteggiato si trascina (il gesto lo prende il palco, docx-ink.js) */
+.dx-lsel { border-radius: 4px; outline: 1.25px dashed var(--accent); outline-offset: 3px; background: color-mix(in srgb, var(--accent) 5%, transparent); pointer-events: auto; cursor: move; touch-action: none; animation: dx-in 120ms var(--ease); }
+/* il giro del lazo mentre lo tracci: in punti della pagina (viewBox), il tratto non si allarga con lo zoom (ink.css) */
+.dx-lasso { overflow: visible; pointer-events: none; }
+/* l'inchiostro vivo: un canvas grande quanto la vista, sopra la carta e sotto la barretta del lazo (4) e l'astuccio (5) */
+.dx-inkl { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+/* con un attrezzo in mano la pagina non scorre sotto il dito (il dito sposta, docx-ink.js), e il puntatore dice l'attrezzo */
+.dx[data-tool] .dx-stage, .dx[data-tool] .dx-stage[data-cur] { touch-action: none; cursor: crosshair; }
+.dx[data-tool="eraser"] .dx-stage[data-cur] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Ccircle cx='9' cy='9' r='7' fill='%23fff' fill-opacity='.55' stroke='%23222' stroke-width='1.2'/%3E%3C/svg%3E") 9 9, crosshair; }
+.dx[data-tool] .dx-lsel { cursor: move; }
+.dx[data-drag] .dx-stage, .dx[data-drag] .dx-stage[data-cur], .dx[data-drag] .dx-lsel { cursor: grabbing !important; }
+/* il testo per i lettori di schermo: c'è, si legge, non si vede */
+.dx-flow.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.of-dot { display: block; width: var(--s); height: var(--s); margin: 0 auto; border-radius: 50%; background: currentColor; }
+
+/* ——— le fasce sopra la pagina: il file che si legge soltanto, le parti conservate ——— */
+.dx-bands { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 6px 12px 0; }
+.dx-bands[hidden] { display: none; }
+.dx-band { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 3px 3px 3px 12px; border-radius: 10px; background: var(--accent-wash); color: var(--text); font-size: 13px; animation: dx-band-in 220ms var(--ease); }
+.dx-band > .ico { flex: none; color: var(--accent); }
+.dx-band > span { flex: 1; min-width: 0; padding: 5px 4px; line-height: 1.35; }
+.dx-band b { font-weight: 600; }
+.dx-band[data-k="kept"] { background: color-mix(in srgb, var(--amber) 15%, var(--sheet)); }
+.dx-band[data-k="kept"] > .ico { color: var(--amber); }
+.dx-band .bb:not(.icon) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); }
+@keyframes dx-band-in { from { opacity: 0; transform: translateY(-4px); } }
+/* «Quali?»: le parti che Fub non sa ancora mostrare e che salva identiche */
+.dx-kept { width: 300px; padding: 6px 8px 4px; }
+.dx-kept h4 { margin: 0 0 8px; font: 600 13px/1.3 var(--font-ui); }
+.dx-kept ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.dx-kept li { display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; border-radius: 8px; background: var(--sheet-2); }
+.dx-kept li b { font-weight: 550; }
+.dx-kept li small { color: var(--muted); font-size: 12px; }
+.dx-kept p { margin: 8px 0 2px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+/* ——— l'apertura: una pagina che si scrive, finché la prima pagina non è dipinta ——— */
+.dx-load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--muted); font-size: 13px; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 160ms var(--ease), visibility 0s linear 160ms; }
+.dx[data-loading] .dx-load { opacity: 1; visibility: visible; transition: opacity 200ms var(--ease) 120ms, visibility 0s; }   /* sotto 120 ms non si vede */
+.dx[data-loading] .dx-stage { opacity: 0; }
+.dx-load b { color: var(--text); font-weight: 550; }
+.dx-load-pg { width: 76px; height: 100px; padding: 14px 12px; display: flex; flex-direction: column; gap: 7px; border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 1px var(--border), 0 8px 22px -12px rgb(0 0 0 / 0.2); }
+.dx-load-pg i { height: 4px; border-radius: 2px; background: var(--border-strong); opacity: 0.35; animation: dx-load 1.2s var(--ease) infinite; }
+.dx-load-pg i:nth-child(1) { width: 62%; height: 6px; margin-bottom: 2px; }
+.dx-load-pg i:nth-child(2) { animation-delay: 90ms; } .dx-load-pg i:nth-child(3) { animation-delay: 180ms; } .dx-load-pg i:nth-child(4) { width: 84%; animation-delay: 270ms; }
+.dx-load-pg i:nth-child(5) { animation-delay: 360ms; } .dx-load-pg i:nth-child(6) { width: 46%; animation-delay: 450ms; }
+@keyframes dx-load { 40% { opacity: 0.9; } }
+/* il file che non si apre: al posto della pagina, cosa è successo e cosa si può fare */
+.dx[data-broken] .dx-body, .dx[data-broken] .dx-load { display: none; }
+.dx-err { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 20px 48px; text-align: center; color: var(--muted); overflow: auto; }
+.dx-err > .ico { color: var(--amber); margin-bottom: 4px; }
+.dx-err h3 { margin: 0; color: var(--text); font: 600 17px/1.3 var(--font-ui); }
+.dx-err p { max-width: 430px; margin: 0; line-height: 1.5; }
+.dx-err p b { color: var(--text); font-weight: 550; }
+.dx-err code { padding: 1px 5px; border-radius: 5px; background: var(--sheet-2); font: 12px var(--font-mono); }
+.dx-err-do { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.dx-err small { max-width: 360px; font-size: 12px; line-height: 1.45; }
+
+/* ——— i fumetti dei commenti, nel margine ——— */
+.dx-bub { position: absolute; right: max(2px, calc(var(--mr) * var(--u) / 2 - 11px)); width: 22px; height: 22px; border-radius: 11px 11px 11px 3px; display: grid; place-items: center; background: color-mix(in srgb, var(--amber) 22%, var(--paper)); color: color-mix(in srgb, var(--amber) 70%, var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 55%, transparent); font: 600 11px/1 var(--font-ui); pointer-events: auto; transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--state) var(--ease); }
+.dx-bub:hover { transform: scale(1.12); }
+.dx-bub[data-on] { background: var(--amber); color: #1d1d1b; }
+.dx-bub[data-done] { background: var(--paper); color: var(--muted); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.dx-bub > i { position: absolute; right: -5px; top: -5px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: var(--ink); color: var(--paper); font: 600 9px/13px var(--font-ui); font-style: normal; text-align: center; }
+.dx-marks[data-paged="false"] .dx-bub { right: 4px; }
+
+/* ——— le tre viste ——— */
+/* Scrittura: il documento veste il tema, senza carta; la colonna segue la finestra */
+.dx[data-mode="scrittura"] { --paper: var(--sheet); --ink: var(--text); }
+.dx[data-mode="scrittura"] .dx-paper { background: transparent; box-shadow: none; border-radius: 0; }
+.dx[data-mode="scrittura"] .dx-guide { display: none; }
+/* Lettura: il documento com'è, senza i segni di chi ci lavora (la pittura toglie revisioni e commenti); si sceglie e si copia */
+.dx[data-mode="lettura"] .dx-hfz, .dx[data-mode="lettura"] .dx-marks { display: none; }
+
+/* ——— il filo di un commento ——— */
+.dx-thread { width: 276px; }
+.dx-thread > q { display: block; quotes: none; padding-left: 8px; border-left: 2px solid var(--amber); color: var(--muted); font-size: 12.5px; line-height: 1.35; max-height: 3.9em; overflow: hidden; }
+.dx-says { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow: auto; scrollbar-width: none; user-select: text; }
+.dx-say b, .dx-re b { font-weight: 600; } .dx-say time, .dx-re time { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.dx-say p { margin: 1px 0 0; line-height: 1.4; white-space: pre-wrap; }
+.dx-say + .dx-say { padding-top: 8px; box-shadow: 0 -1px 0 var(--border); }
+/* nella barra destra */
+.dx-card { transition: box-shadow var(--state) var(--ease), transform var(--state) var(--ease), opacity 160ms var(--ease); }
+.dx-card[aria-current="true"] { box-shadow: var(--shadow-raise), inset 2px 0 0 var(--amber); }
+.dx-card[data-done] { opacity: 0.62; }
+.dx-card > div:first-of-type, .dx-card > q + div { display: flex; align-items: baseline; }
+.dx-cas { display: inline-flex; gap: 1px; margin: -3px -5px -3px auto; align-self: center; opacity: 0; transition: opacity var(--state) var(--ease); }
+.dx-card:hover .dx-cas, .dx-card:focus-within .dx-cas { opacity: 1; }
+.dx-ca { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.dx-ca:hover { background: var(--overlay-hover); color: var(--text); }
+.dx-ca[data-dx-acc]:hover { color: var(--ins); } .dx-ca[data-dx-rej]:hover, .dx-ca[data-dx-drop]:hover { color: var(--del); }
+.dx-re { margin-top: 7px; padding: 6px 0 0 9px; box-shadow: inset 2px 0 0 var(--border); }
+.dx-re p { margin: 1px 0 0; color: var(--muted); }
+.dx-res { display: inline-block; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.dx-side-top { padding: 0 9px 4px 10px; }
+.dx-side-all { display: flex; gap: 6px; padding: 6px 1px 2px; }
+.dx-side-all .of-btn { flex: 1; height: 26px; padding: 0 6px; font-size: 12.5px; }
+
+/* ——— gli stili: l'elenco li mostra come sono (lo stile in linea viene da dxStyleCss) ——— */
+.dx-stl .of-opt:not(.dx-stl-x) { min-height: 36px; }
+.dx-stl .of-opt:not(.dx-stl-x) .of-ot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.dx-stl-x .of-ot { color: var(--muted); font-size: 12.5px; }
+.dx-stl-x:hover .of-ot { color: var(--text); }
+/* il modulo di uno stile: l'anteprima in alto, poi carattere, aspetto, colore e spazi */
+.dx-stf { width: 304px; }
+.dx-stf-pv { height: 62px; display: grid; place-items: center; padding: 0 12px; border-radius: 10px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); overflow: hidden; }
+.dx-stf-pv > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: font-size 120ms var(--ease), color 120ms var(--ease); }
+.dx-stf-row { display: flex; align-items: flex-end; gap: 8px; }
+.dx-stf-row > .grow { flex: 1; min-width: 0; }
+.dx-stf-n { flex: none; width: 78px; }
+.dx-stf-n .of-in { width: 100%; font-variant-numeric: tabular-nums; }
+.dx-sel { width: 100%; min-width: 0; height: 30px; padding: 0 26px 0 9px; border: 0; border-radius: 8px; outline: 0; appearance: none; -webkit-appearance: none; background-color: var(--sheet-2); background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 14px) 52%, calc(100% - 10px) 52%; background-size: 4px 4px; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: 13px var(--font-ui); cursor: pointer; }
+.dx-sel:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.dx-sel:focus-visible, .dx-stf .of-in:focus-visible, .dx-eqi:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.dx-sel option { background: var(--sheet); color: var(--text); }
+.dx-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); }
+.dx-segb { width: 32px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); font: 600 14px/1 var(--font-reading); transition: background var(--state) var(--ease), color var(--state) var(--ease), box-shadow var(--state) var(--ease); }
+.dx-segb:hover { background: var(--overlay-hover); color: var(--text); }
+.dx-segb[aria-pressed="true"] { background: var(--sheet); color: var(--text); box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.12); }
+.dx-segb b { font-weight: 700; } .dx-segb i { font-style: italic; font-weight: 500; }
+.dx-caps { font: 600 11px/1 var(--font-ui); letter-spacing: 0.05em; text-transform: uppercase; }
+.dx-stf-c { display: flex; flex-wrap: wrap; gap: 3px; }
+.dx-stf-c > button { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; transition: box-shadow var(--state) var(--ease), transform var(--state) var(--ease); }
+.dx-stf-c > button:hover { transform: scale(1.08); }
+.dx-stf-c > button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.dx-stf-c > button > i { width: 18px; height: 18px; border-radius: 50%; background: var(--c, var(--text)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16); }
+.dx-stf-c > button > i[data-auto] { background: linear-gradient(135deg, var(--c, var(--text)) 50%, var(--sheet) 50%); box-shadow: inset 0 0 0 1px var(--border-strong); }   /* automatico: il colore dell'inchiostro, che di notte si schiarisce */
+/* il modulo della formula: si scrive come in LaTeX, i tasti mettono i simboli */
+.dx-eqf { width: 320px; }
+.dx-eqi { height: auto; min-height: 54px; padding: 7px 9px; font: 13px/1.45 var(--font-mono); resize: none;   /* cresce da solo col testo (dxEqEdit) */ white-space: pre-wrap; }
+.dx-eqk { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.dx-eqb { height: 30px; border-radius: 7px; display: grid; place-items: center; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: 15px/1 var(--font-reading); transition: background var(--state) var(--ease), transform var(--state) var(--ease); }
+.dx-eqb:hover { background: var(--overlay-hover); }
+.dx-eqfr { display: inline-flex; flex-direction: column; align-items: center; font: italic 11px/1.05 var(--font-reading); }   /* il tasto Frazione: a sopra b */
+.dx-eqfr i { padding: 0 3px; }
+.dx-eqfr i + i { border-top: 1px solid currentColor; }
+.dx-eqb:active { transform: scale(0.95); }
+.dx-eqf .of-note code { padding: 0 3px; border-radius: 4px; background: var(--sheet-2); font: 11.5px var(--font-mono); }
+
+/* ——— la miniatura per lo scambiatore: la prima pagina dipinta, sulla carta bianca del giorno ——— */
+.dx-th { position: relative; height: 216px; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: var(--shadow-raise); }
+.dx-th img { display: block; width: 100%; height: auto; }
+.dx-th::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(rgb(255 255 255 / 0), #fff); }
+.dx-th[data-broken] { display: grid; place-items: center; background: var(--sheet-2); color: var(--amber); }
+.dx-th[data-broken]::after { content: none; }
+
+@container dxw (max-width: 520px) {
+  .dx-scroll { padding: 10px 10px 48px; }
+  .dx-bands { padding: 6px 8px 0; }
+  .dx-band { flex-wrap: wrap; padding-bottom: 6px; }
+  .dx-band > span { flex-basis: calc(100% - 40px); }
+  .dx-band > .bb:not(.icon) { margin-left: 26px; }
+}
+
+/* ——— l'astuccio del documento (v25c): è quello del PDF (`.pdk`, pdf.css); qui solo ciò che è del documento ———
+   in basso, l'ultima riga si può portare sopra l'astuccio; in piedi su un lato si tiene una striscia sua (68 = 12 + 44 + 12),
+   così non copre i fumetti dei commenti sul margine destro: dxFit ne tiene conto (48 = 68 - 20) */
+.dx[data-dxk="basso"] .dx-scroll { padding-bottom: 92px; }
+.dx[data-dxk="sinistra"] .dx-scroll { padding-left: 68px; }
+.dx[data-dxk="destra"] .dx-scroll { padding-right: 68px; }
+.dx-body > .dxk { z-index: 5; }
+
+/* il moto ridotto (del sistema o di Fub): il cursore resta acceso, niente pagine che pulsano */
+@media (prefers-reduced-motion: reduce) {
+  .dx-caret { animation-play-state: paused !important; }
+  .dx-load-pg i, .dx-band, .dx-hf, .dx-lsel { animation: none; }
+  .dx-paper, .dx-guide, .dx-load { transition: none; }
+}
+.moto-ridotto .dx-caret { animation-play-state: paused !important; }
+.moto-ridotto .dx-load-pg i, .moto-ridotto .dx-band, .moto-ridotto .dx-hf, .moto-ridotto .dx-lsel { animation: none; }
+.moto-ridotto .dx-paper, .moto-ridotto .dx-guide, .moto-ridotto .dx-load { transition: none; }

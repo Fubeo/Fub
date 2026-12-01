@@ -1,0 +1,117 @@
+/* ——— il margine: schede di riquadri ———
+   Un riquadro è un foglietto: una carta appena più chiara della scrivania, col suo filo; nessuna ombra finché è posato.
+   La testata si prende per spostarlo (al passaggio la figura diventa la maniglia dell'editor: due occhi, che si chiudono
+   quando la tieni); il bordo in basso si trascina per l'altezza. */
+.inspector { position: relative; }
+/* due gruppi di schede: a sinistra quelle del file a fuoco (cambiano col suo tipo), a destra quelle del Vault (ferme) */
+.insp-head .mtabs { flex: 1; min-width: 0; padding: 0; gap: 6px; background: none; align-items: center; }
+.insp-head .mtabs + .grow { display: none; }
+.mgroup { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg-hover); min-width: 0; }
+.mgroup[data-g="ctx"] { flex: 0 1 auto; overflow: hidden; }
+.mgroup[data-g="vault"] { flex: none; }
+/* se lo spazio non basta, a stringersi è il nome della scheda scelta: le figure restano tutte in vista */
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing) { flex: 0 1 auto; min-width: 68px; }   /* 68: TAB_NAME_MIN in margin.js */
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span { min-width: 0; }
+.mnone { height: 24px; display: inline-flex; align-items: center; padding: 0 9px 0 7px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.mtabs .mtab:active { transform: scale(0.97); }
+/* le schede del Vault mostrano solo la figura: non cambiano larghezza, e quindi nemmeno posto */
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) { padding: 0 7px; }
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) > span { display: none; }
+.note-card ins { text-decoration: none; color: var(--ins); background: var(--ins-wash); border-radius: 3px; padding: 0 2px; }
+.note-card del { color: var(--del); background: var(--del-wash); border-radius: 3px; padding: 0 2px; }
+.mtabs .mtab { position: relative; z-index: 1; height: 24px; min-width: 28px; flex: none; padding: 0 7px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font: 500 13px/1 var(--font-ui); white-space: nowrap; overflow: hidden; outline-offset: -1px; transition: color var(--state) var(--ease), background var(--state) var(--ease), transform var(--state) var(--ease); }
+.mtabs .mtab > span { display: none; }
+.mtabs .mtab:hover { color: var(--text); }
+.mtabs .mtab[aria-selected="true"] { color: var(--text); padding: 0 9px 0 7px; }
+.mtabs .mtab[aria-selected="true"] > span { display: block; min-width: 0; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* min-width 0: senza, la scheda taglia il nome di netto invece dei puntini */
+.mtabs .mtab[aria-selected="true"] > .ico { color: var(--accent); }
+.mtabs .mtab.drop { color: var(--accent); background: var(--sel); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mtabs .mtab-add { min-width: 24px; width: 24px; padding: 0; }
+/* la scheda che si modifica: la figura è un bottone, il nome un campo */
+.mtabs .mtab.editing { padding: 0 5px 0 2px; gap: 2px; overflow: visible; }
+.mtab-ico { width: 20px; height: 20px; flex: none; border-radius: 5px; display: grid; place-items: center; color: var(--accent); transition: background var(--state) var(--ease); }
+.mtab-ico:hover, .mtab-ico:focus-visible { background: var(--overlay-active); }
+.mtab-in { field-sizing: content; min-width: 34px; max-width: 124px; height: 20px; padding: 0 3px; border: 0; border-radius: 4px; outline: 0; background: none; color: var(--text); font: 500 13px/20px var(--font-ui); }
+.mtab-in::selection { background: var(--accent-wash); }
+.context-menu.icon-pick { display: grid; grid-template-columns: repeat(6, 32px); gap: 2px; min-width: 0; padding: 6px; }
+.context-menu.icon-pick button { width: 32px; height: 32px; padding: 0; justify-content: center; }
+.context-menu.icon-pick button[aria-selected="true"] { background: var(--sel); }
+.context-menu.icon-pick button[aria-selected="true"] > .ico { color: var(--accent); }
+
+.mstack { --row-pad: 8px; --row-step: 12px; position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 100%; padding: 0 0 8px; }
+/* un riquadro non cambia aspetto quando il puntatore ci passa: lo fanno solo la testata (che si prende) e il bordo in basso (che si trascina) */
+.box { position: relative; flex: 0 0 auto; height: var(--h, auto); min-height: 76px; display: flex; flex-direction: column; border-radius: 10px; background: var(--slip); }
+.box[data-h="fit"] { height: auto; }
+.box[data-h="fill"] { flex: 1 1 0; height: auto; }
+.box-h { flex: none; height: 28px; margin: 2px 2px 0; display: flex; align-items: center; gap: 5px; padding: 0 2px 0 4px; border-radius: 8px; cursor: grab; touch-action: none; transition: background var(--state) var(--ease); }
+.box-h:hover, .box-h:has(.box-grip:focus-visible) { background: var(--overlay-hover); }
+.box-grip { width: 20px; height: 20px; flex: none; border-radius: 6px; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; transition: background 120ms var(--ease), color 120ms var(--ease); }
+.box-grip > * { grid-area: 1 / 1; transition: opacity var(--state) var(--ease), transform 160ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+.box-grip > .grip-eyes { opacity: 0; }
+.box-h:hover .box-grip > .ico, .box-grip:focus-visible > .ico, .fub-held .box-grip > .ico { opacity: 0; }
+.box-h:hover .box-grip > .grip-eyes, .box-grip:focus-visible > .grip-eyes, .fub-held .box-grip > .grip-eyes { opacity: 1; }
+.box-grip:hover, .box-grip:active, .fub-held .box-grip { background: var(--sel); color: var(--accent); }
+.box-grip:hover > .grip-eyes { transform: scale(1.12); }
+.grip-eyes { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.grip-eyes .open { stroke-width: 3.4px; } .grip-eyes .held { stroke-width: 1.8px; display: none; }
+.box-grip:active .grip-eyes .open, .fub-held .grip-eyes .open { display: none; }
+.box-grip:active .grip-eyes .held, .fub-held .grip-eyes .held { display: inline; }
+.box-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font: 600 11px/1 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.box-n { flex: none; color: var(--muted); font: 500 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.box-more { --b: 22px; opacity: 0; }
+.box-h:hover .box-more, .box:focus-within .box-more, .box-more[aria-expanded="true"] { opacity: 1; }
+/* dentro si scorre con la rotella; se c'è altro sopra o sotto, il contenuto sfuma verso quel bordo */
+.box-b { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: 0 4px 6px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--mu, 0px), #000 calc(100% - var(--md, 0px)), transparent); mask-image: linear-gradient(to bottom, transparent, #000 var(--mu, 0px), #000 calc(100% - var(--md, 0px)), transparent); }
+.box[data-up] .box-b { --mu: 14px; } .box[data-down] .box-b { --md: 24px; }
+.box-rows { position: relative; }
+.box-b > .sel-glide { left: 4px; right: 4px; }
+.box .sec { height: 28px; padding: 0 2px 6px 8px; }
+.box .box-rows > .sec:not(:first-child) { margin-top: 4px; }
+.box .sub { padding-left: 8px; }
+.box .note-card { margin: 2px 2px 8px; }
+.box .hrow { margin-left: 2px; }
+.box .cal { padding: 0 2px 6px; }
+.box .vuoto { padding: 2px 8px 6px; }
+.box .tree-row.two small .late { color: var(--danger); }
+/* il bordo in basso: si trascina per l'altezza; un riquadro «a filo» lo dice con un trattino dell'accento */
+.box-size { position: absolute; left: 10px; right: 10px; bottom: -5px; height: 10px; z-index: 2; cursor: ns-resize; outline: 0; touch-action: none; }
+/* solo quando il puntatore è proprio sul bordo, il bordo si fa vedere: un filo, e la presa al centro */
+.box-size::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 2px; border-radius: 2px; background: var(--border-strong); opacity: 0; transition: opacity 140ms var(--ease), background var(--state) var(--ease); }
+.box-size:hover::before { opacity: 1; transition-delay: 100ms; }
+.box[data-sizing] .box-size::before, .box-size:focus-visible::before { opacity: 1; background: var(--accent); }
+.box-size::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 28px; height: 3px; margin-left: -14px; border-radius: 3px; background: var(--border-strong); opacity: 0; transition: opacity 140ms var(--ease), background var(--state) var(--ease), width 140ms var(--ease), margin-left 140ms var(--ease); }
+.box[data-h="fill"] .box-size::after { opacity: 0.7; width: 14px; margin-left: -7px; background: var(--accent); }
+.box-size:hover::after { opacity: 1; width: 28px; margin-left: -14px; background: var(--muted); transition-delay: 100ms; }
+.box[data-sizing] .box-size::after, .box-size:focus-visible::after { opacity: 1; width: 40px; margin-left: -20px; background: var(--accent); }
+/* la guida: dove il bordo si incastra, e a che cosa */
+.mguide { position: absolute; left: 4px; right: 4px; height: 0; z-index: 8; pointer-events: none; }
+.mguide > i { position: absolute; left: 0; right: 0; top: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.mguide > span { position: absolute; right: 8px; top: 7px; padding: 4px 7px; border-radius: 6px; background: var(--accent); color: var(--accent-contrast); font: 600 11px/1 var(--font-ui); white-space: nowrap; box-shadow: var(--shadow-raise); }
+
+/* ——— ciò che si ha in mano e il posto dove andrà (lift.js): le misure sono quelle dei blocchi dell'editor ——— */
+.fub-lift { position: absolute; left: 0; top: 0; z-index: 62; pointer-events: none; transition: height 260ms cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
+.fub-lift-c { position: relative; height: 100%; overflow: hidden; border-radius: 10px; background: var(--lift-bg, var(--slip)); box-shadow: 0 0 0 1px transparent, 0 0 0 0 rgb(0 0 0 / 0%), 0 0 0 0 rgb(0 0 0 / 0%); transform-origin: 0 50%; transition: transform 240ms cubic-bezier(0.3, 1.45, 0.5, 1), opacity 160ms, box-shadow 220ms ease-out; }
+.fub-lift.up .fub-lift-c { transform: scale(1.015); box-shadow: 0 0 0 1px var(--border-strong), 0 18px 40px -18px rgb(0 0 0 / 42%), 0 4px 10px -5px rgb(0 0 0 / 16%); }
+.fub-lift-c > * { box-shadow: none !important; }
+.fub-lift.clip .fub-lift-c::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: linear-gradient(transparent, var(--lift-bg, var(--slip)) 85%); }
+.fub-lift-tags { position: absolute; right: 8px; bottom: 6px; z-index: 1; display: flex; gap: 5px; font: 600 11.5px/1 var(--font-ui); white-space: nowrap; }
+.fub-lift-tags .more { color: var(--muted); background: var(--bg-hover); padding: 5px 7px; border-radius: 6px; }
+.fub-lift-tags .to { color: var(--accent-contrast); background: var(--accent); padding: 5px 8px; border-radius: 6px; animation: fub-tag-in 180ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+@keyframes fub-tag-in { from { opacity: 0; transform: translateY(3px) scale(0.94); } }
+.fub-lift.free .fub-lift-c, .fub-lift.up.free .fub-lift-c { transform: scale(var(--fs, 0.86)); transform-origin: 0 0; opacity: 0.97; }
+.fub-lift.free .fub-lift-tags { right: auto; left: 8px; bottom: auto; top: calc(var(--fs, 0.86) * 100% + 6px); }
+.fub-slot { flex: none; border-radius: 10px; background: var(--sel); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 38%, transparent); transition: background 200ms, box-shadow 200ms; animation: fub-slot-in 200ms ease-out; }
+@keyframes fub-slot-in { from { opacity: 0; } }
+.fub-slot.home { background: var(--overlay-hover); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+.fub-lifted { display: none !important; }
+.app[data-lifting], .app[data-lifting] * { cursor: grabbing !important; }
+.app[data-lifting] .box, .app[data-lifting] .pane, .app[data-lifting] #left { pointer-events: none; }
+.moto-ridotto .fub-lift, .moto-ridotto .fub-lift-c, .moto-ridotto .fub-slot { transition: none; animation: none; }
+/* le schede che non ci stanno: nel «⋯N» in fondo al loro gruppo (fitTabs in margin.js). Durante la misura (.fit) niente
+   si stringe; se nemmeno col «⋯N» c'è posto (.tight), la scheda scelta mostra solo la figura. */
+.mtabs .mtab.over, .mtabs .mmore[hidden] { display: none; }
+.mtabs .mmore { gap: 2px; padding: 0 7px 0 4px; }
+.mtabs .mmore > b { font: 600 11.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.mtabs .mmore:hover, .mtabs .mmore[aria-expanded="true"] { color: var(--text); background: var(--overlay-hover); }
+.mtabs.fit .mgroup, .mtabs.fit .mtab { flex: none !important; }
+.mtabs.tight .mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span { display: none; }

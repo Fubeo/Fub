@@ -1,0 +1,461 @@
+/* ——— v52/v53: astuccio minimale a categorie che esplodono (PDF, Excalidraw, Documento Disegna, Lavagna) ———
+   Stesso linguaggio visivo silenzioso e monocromatico di Fub (v53): nessun riquadro annidato, nessun
+   contatore rumoroso e niente bordi colorati su ogni bottone; sfondo neutro, pulsanti fantasma piatti,
+   capsula neutra (--sheet-2 / --chip) solo sul gruppo aperto, e accento esclusivamente sull'icona dello
+   strumento attivo.
+   Gettoni: tokens.css + shadow-pop e focus-ring da sheet-light.css / sheet-dark.css. */
+:root {
+  --pod-shadow: 0 0 0 1px rgb(20 44 30 / 8%), 0 4px 12px rgb(20 44 30 / 8%), 0 18px 44px -10px rgb(20 44 30 / 24%); /* da sheet-light.css (--shadow-pop) */
+  --pod-focus: #006e46; /* da sheet-light.css:98 (--focus-ring) */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pod-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 4px 12px rgb(0 0 0 / 36%), 0 18px 44px -10px rgb(0 0 0 / 56%); /* da sheet-dark.css (--shadow-pop) */
+    --pod-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+  }
+}
+:root[data-theme="dark"] {
+  --pod-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 4px 12px rgb(0 0 0 / 36%), 0 18px 44px -10px rgb(0 0 0 / 56%); /* da sheet-dark.css (--shadow-pop) */
+  --pod-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+}
+
+/* quando l'astuccio è in modalità Riquadri, i vecchi slot restano nascosti (pronti per il cambio istantaneo) */
+.pdk[data-pods="on"] > :not(.pdk-grip):not(.pdk-hist):not(.pod-rail):not(.pod-tail) {
+  display: none !important;
+}
+.pdk[data-pods="on"] {
+  width: max-content;
+  max-width: calc(100% - 16px);
+  gap: 2px;
+  padding: 3px 4px;
+  border-radius: 11px;
+}
+.pdk[data-pods="on"]:not([data-side="basso"]) {
+  width: auto;
+  max-width: none;
+  max-height: calc(100% - 16px);
+  padding: 4px 3px;
+}
+.pdk[data-pods="on"] .pdk-hist {
+  display: inline-flex;
+}
+.pdk[data-pods="on"] .pdk-b.pdk-grip {
+  width: 10px;
+}
+
+/* la fila delle categorie */
+.pod-rail {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod-rail {
+  flex-direction: column;
+}
+.pod-tail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod-tail {
+  flex-direction: column;
+}
+
+/* ogni categoria: completamente piatta a riposo (nessun riquadro annidato), capsula neutra quando aperta */
+.pod {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  border-radius: 8px;
+  background: transparent;
+  transition: background var(--state) var(--ease);
+}
+.pod[data-open="true"] {
+  background: var(--sheet-2);
+  padding: 2px;
+}
+
+/* testa della categoria */
+.pod-head {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--muted);
+  font: 500 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+  position: relative;
+  transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease);
+}
+.pod-head:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.pod-head:active {
+  transform: scale(0.97);
+}
+.pod-head:focus-visible {
+  outline: 2px solid var(--pod-focus);
+  outline-offset: -1px;
+}
+.pod-head > .ico,
+.pod-head > .pod-ic {
+  flex: none;
+  color: inherit;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+.pod-head > .pod-ic svg {
+  width: 16px;
+  height: 16px;
+}
+.pod[data-has-active="true"]:not([data-open="true"]) .pod-head {
+  color: var(--text);
+  font-weight: 500;
+}
+.pod[data-has-active="true"]:not([data-open="true"]) .pod-head > .ico,
+.pod[data-has-active="true"]:not([data-open="true"]) .pod-head > .pod-ic {
+  color: var(--accent);
+}
+.pod-cnt {
+  display: none;
+}
+.pod-x {
+  display: none;
+  color: var(--muted);
+}
+
+/* adattamento su pannelli stretti */
+.pdk[data-pods="on"][data-pod-slim="true"] .pdk-hist .pdk-b {
+  width: 28px;
+  height: 30px;
+}
+.pdk[data-pods="on"][data-pod-slim="true"] .pdk-sep {
+  margin: 0 2px;
+}
+.pdk[data-pods="on"][data-pod-slim="true"] .pod-head {
+  height: 30px;
+  padding: 0 6px;
+  gap: 4px;
+  font-size: 12px;
+}
+.pdk[data-pods="on"][data-pod-slim="true"] .pod-it {
+  height: 26px;
+  padding: 0 6px;
+  gap: 4px;
+  font-size: 11.5px;
+}
+.pdk[data-pods="on"][data-pod-slim="true"] .pod-it > .pod-ic,
+.pdk[data-pods="on"][data-pod-slim="true"] .pod-it > .pod-ic svg {
+  width: 15px;
+  height: 15px;
+}
+.pdk[data-pods="on"][data-pod-slim="true"] .pod-tail-btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+}
+.pdk[data-pods="on"][data-pod-slim="true"] .pod-rail[data-has-open="true"] .pod:not([data-open="true"]) .pod-head,
+.pdk[data-pods="on"][data-pod-compact="true"] .pod:not([data-open="true"]) .pod-head {
+  width: 30px;
+  padding: 0;
+}
+.pdk[data-pods="on"][data-pod-stack="true"] .pdk-hist {
+  display: none;
+}
+.pdk[data-pods="on"][data-pod-stack="true"] .pod-rail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pdk[data-pods="on"][data-pod-stack="true"] .pod[data-open="true"] .pod-head {
+  padding: 0 6px;
+}
+
+/* quando una categoria è esplosa, le sorelle si fanno silenziose (sola icona) */
+.pod-rail[data-has-open="true"] .pod:not([data-open="true"]) .pod-lbl,
+.pdk[data-pods="on"][data-pod-compact="true"] .pod:not([data-open="true"]) .pod-lbl,
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod .pod-lbl {
+  display: none;
+}
+.pod-rail[data-has-open="true"] .pod:not([data-open="true"]) .pod-head,
+.pdk[data-pods="on"][data-pod-compact="true"] .pod:not([data-open="true"]) .pod-head,
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod .pod-head {
+  width: 32px;
+  padding: 0;
+}
+
+/* stato esploso */
+.pod[data-open="true"] .pod-head {
+  height: 28px;
+  padding: 0 6px 0 7px;
+  border-radius: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+.pod[data-open="true"] .pod-head > .pod-ic {
+  display: none;
+}
+.pod[data-open="true"] .pod-x {
+  display: inline-grid;
+  place-items: center;
+}
+
+.pod-body {
+  display: none;
+  align-items: center;
+  gap: 1px;
+}
+.pod[data-open="true"] > .pod-body {
+  display: flex;
+}
+.pod-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
+/* pulsanti dentro una categoria esplosa: piatti, monocromatici, accento solo sull'icona attiva */
+.pod-it {
+  position: relative;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font: 500 12px/1 var(--font-ui);
+  white-space: nowrap;
+  transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease);
+}
+.pod-it:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.pod-it:active {
+  transform: scale(0.96);
+}
+.pod-it:focus-visible {
+  outline: 2px solid var(--pod-focus);
+  outline-offset: -1px;
+}
+.pod-it[aria-pressed="true"] {
+  background: var(--chip);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-raise);
+}
+.pod-it[aria-pressed="true"] > .pod-ic {
+  color: var(--accent);
+}
+.pod-it:disabled,
+.pod-it[aria-disabled="true"] {
+  opacity: 0.36;
+  pointer-events: none;
+}
+.pod-it > .pod-ic {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.pod-it > .pod-ic svg {
+  width: 16px;
+  height: 16px;
+}
+.pod-it > .pod-ic .pdk-tr {
+  width: 17px;
+  height: 17px;
+}
+.pod-it.pod-more {
+  color: var(--muted);
+  padding: 0 7px;
+}
+.pod-it.pod-more:hover,
+.pod-it.pod-more[aria-expanded="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+/* su pannelli stretti o lati verticali, la categoria apre la plancia pulita attaccata */
+.pdk[data-pods="on"][data-pod-stack="true"] .pod[data-open="true"] > .pod-body,
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod[data-open="true"] > .pod-body {
+  display: none;
+}
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod[data-open="true"] .pod-head > .pod-ic {
+  display: inline-grid;
+}
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod[data-open="true"] .pod-x {
+  display: none;
+}
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod[data-open="true"] {
+  padding: 0;
+  background: var(--overlay-active);
+}
+
+/* plancia espansa (pannello stretto o astuccio verticale): pulita e senza riquadri attorno ai bottoni */
+.pod-pop {
+  position: absolute;
+  z-index: 9;
+  min-width: 210px;
+  max-width: min(460px, calc(100% - 16px));
+  max-height: calc(100% - 110px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: var(--pod-shadow);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: none;
+}
+.pod-pop-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 5px;
+}
+.pod-pop-h b {
+  font: 600 12.5px/1 var(--font-ui);
+  color: var(--text);
+}
+.pod-pop-h span {
+  font: 400 11.5px/1 var(--font-ui);
+  color: var(--muted);
+}
+.pod-pop-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pod-pop-sec > em {
+  font: 600 10.5px/1 var(--font-ui);
+  font-style: normal;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 2px 5px 1px;
+}
+.pod-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 2px;
+}
+.pod-grid .pod-it {
+  height: 30px;
+  padding: 0 8px;
+  justify-content: flex-start;
+  color: var(--text);
+}
+.pod-grid .pod-it > .pod-ic {
+  color: var(--muted);
+}
+.pod-grid .pod-it[aria-pressed="true"] {
+  background: var(--overlay-active);
+  box-shadow: none;
+}
+.pod-grid .pod-it[aria-pressed="true"] > .pod-ic {
+  color: var(--accent);
+}
+.pod-grid .pod-it kbd {
+  margin-left: auto;
+  font: 500 10.5px/1 var(--font-mono);
+  color: var(--muted);
+}
+
+/* coda dell'astuccio (colore/stile) */
+.pod-tail-btn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--muted);
+  font: 500 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+  position: relative;
+  transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease);
+}
+.pod-tail-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.pod-tail-btn:active {
+  transform: scale(0.96);
+}
+.pod-tail-btn[aria-pressed="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.pod-tail-btn:disabled {
+  opacity: 0.34;
+  pointer-events: none;
+}
+.pdk[data-pods="on"]:not([data-side="basso"]) .pod-tail-btn {
+  width: 32px;
+  padding: 0;
+}
+
+/* sezione nel menu della maniglia (.pdk-pop[data-kind="side"]) */
+.pdk-pop-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+}
+.pdk-pop-lbl {
+  font: 600 10.5px/1 var(--font-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.pdk-pop-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--sheet-2);
+}
+.pdk-pop-seg > button {
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font: 500 12px/1 var(--font-ui);
+  white-space: nowrap;
+  transition: background var(--state) var(--ease), color var(--state) var(--ease);
+}
+.pdk-pop-seg > button:hover {
+  color: var(--text);
+}
+.pdk-pop-seg > button[aria-pressed="true"] {
+  background: var(--chip);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-raise);
+}
