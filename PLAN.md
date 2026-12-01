@@ -16,14 +16,15 @@ Assunzioni:
 - A2. Nessun formato su disco cambia. `.fub/settings.json` del vault e `settings.json` della macchina restano allo schema 1. L'unica chiave nuova è `keys.shell.jump` (macchina, valore di partenza `Alt-j`). È additiva: un file vecchio si legge uguale, e una versione vecchia di Fub ignora la chiave.
 - A3. Nessun cambio a `fub-abi`, WIT o IPC. Tutto passa dalle porte che ci sono: `query_index` con `Settings`, la scrittura delle impostazioni, `list_commands`/`invoke_command`, `readTheme`.
 - A4. Token e misure della cornice sono di piano/cornice-finestra. Finché non arrivano, un token che manca si sostituisce con uno che c'è (R5), e la differenza resta in `DA_COPRIRE`. T13 la toglie.
-- A5. I piani vicini non hanno ancora un `PLAN.md`: qui li si cita per descrizione. T13 e T14 partono solo quando ciò che aspettano è in `main`.
+- A5. T13 e T14 partono solo quando ciò che aspettano di `piano/cornice-finestra` è in `main`.
 - A6. Nel simulatore le impostazioni sono una scheda della finestra. Nell'app restano una finestra sopra le altre fino a T14.
+- A7. Tutte le 6 scelte consigliate delle domande sono state approvate dall'utente il 2026-12-01 e registrate in `DECISIONS.md` (nessuna domanda aperta).
 Ondate: T1 T2 T3 | T4 T5 | T6 | T7 T8 | T9 T10 | T11 T12 | T13 | T14
-Prototipo: `PLAN-ui/fub-simulatore.html` è la pagina montata del simulatore «Fub, la cornice nuova» (sha256 `d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1`). I sorgenti dei moduli di questo piano sono in `PLAN-ui/sorgenti/` (`settings.css`, `settings.js`, `settings-data.js`, `settings-preview.js`, `settings-themes.js`, `keys.js`, `salta.js`, `salta.css`, `tokens.css`, `dark.css`, `core.js`, `tree.css`, `graph.css`, `LEGGIMI.md`). La cornice è la direzione grafica scelta dall'utente (brief del 29/11/2026). «Salta» è una proposta (v23 del `LEGGIMI.md`): la decide DOMANDE 2.
+Prototipo: `PLAN-ui/fub-simulatore.html` è la pagina montata del simulatore «Fub, la cornice nuova» (sha256 `d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1`). I sorgenti dei moduli di questo piano sono in `PLAN-ui/sorgenti/` (`settings.css`, `settings.js`, `settings-data.js`, `settings-preview.js`, `settings-themes.js`, `keys.js`, `salta.js`, `salta.css`, `tokens.css`, `dark.css`, `core.js`, `tree.css`, `graph.css`, `LEGGIMI.md`). La cornice è la direzione grafica scelta dall'utente (brief del 29/11/2026). «Salta» (`Alt-j`) e le 6 scelte sono approvate in `DECISIONS.md`.
 
 ## Modifiche
 
-nessuna
+- 2026-12-01 · chiuse tutte le 6 decisioni consigliate in `DECISIONS.md` (Vault in App, Salta `Alt-j`, solo temi veri, voci mancanti fuori con segnalazioni, telefono scorrevole a 640 px, dettagli extra dentro la card aperta).
 
 ## Regole comuni
 

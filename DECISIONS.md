@@ -3159,3 +3159,14 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+## Decisioni confermate per «Impostazioni e scorciatoie nella cornice» (2026-12-01)
+
+L'utente ha approvato esplicitamente tutte le scelte consigliate delle 6 domande aperte:
+
+- D1 · Vault conosciuti: una pagina dedicata «Vault» nel gruppo App dopo «Generali» (`T1`, `T6`).
+- D2 · «Salta»: sì, attivo di serie con `Alt+J` (personalizzabile dalla pagina Scorciatoie; resta disattivato solo su Mac dentro campi testo per il tasto morto `∆`) (`T3`, `T5`).
+- D3 · Temi nella galleria: mostrati solo i temi realmente installati (nessuna finta card Seppia/Notte) (`T11`).
+- D4 · Voci del prototipo assenti nell'app: escluse da questo piano e segnalate come lavori separati (`Script`, `ob.*`, `canvas.style`, `files.folder-page-hint`, Profili, «Mentre scrivi»).
+- D5 · Impostazioni sul telefono (< 640 px): fila orizzontale scorrevole sopra la pagina aperta come nel prototipo (`T6`).
+- D6 · Pagina dei componenti: dettagli extra dell'app (versione, provenienza, «Togli», profilo, attese) dentro la card aperta sotto le voci del componente (`T8`).
