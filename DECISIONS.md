@@ -3159,3 +3159,64 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+- 2026-12-01 · Il PDF nella cornice nuova (`piano/cornice-pdf`) · L'utente approva
+  tutte le 9 scelte consigliate del piano (D1–D9) e i 44 pacchetti `MIT` e
+  `Apache-2.0` di `craft-libs` (nessuna `DOMANDE.md` aperta):
+  - **D1 (dove vanno le annotazioni nuove, T17 e T46):** `.fubann` accanto al PDF
+    di serie (`pdf.annotations = "beside"`), con impostazione di vault
+    `pdf.annotations` (`"beside"` / `"inside"`) e comando «Porta dentro il PDF»
+    che salva prima in modo verificato e sposta il `.fubann` nel cestino solo a
+    salvataggio riuscito · Perché: non modifica i file originali senza chiederlo
+    e mantiene compatibili i flussi esistenti, offrendo il salvataggio standard
+    nel PDF a chi lo sceglie.
+  - **D2 (voce «Annota» nel menu del tasto destro, T12 e T24):** ritirare
+    «Annota» verso la lavagna: in T24 «Annota» porta il foglio in modalità
+    Modifica (`requestMode(paneId, "edit")`) e apre l'astuccio sulla vista
+    nuova; sotto resta «Apri nella lavagna» quando esiste già un `.fubann`, e il
+    comando del kernel `pdf.annotate` resta invariato · Perché: annotare avviene
+    sul PDF stesso senza togliere l'accesso ai `.fubann` nella lavagna.
+  - **D3 (riquadri del PDF nel margine, T12 e T15):** i tre riquadri
+    (`pdf-indice`, `pdf-note`, `pdf-info`) entrano dopo `piano/cornice-margine`
+    usando il suo registro e aggiungendo il gruppo `pdf` a `DEFAULT_TABS`; fino
+    a T15 il sommario resta come sottomenu del tasto destro (T12) · Perché: non
+    duplica il margine e non fa sparire il sommario nell'attesa.
+  - **D4 (carta «orario», T8):** carta scura dalle 20:00 alle 7:00 (`PDV_NIGHT`),
+    come nel prototipo · Perché: coincide col prototipo approvato senza
+    aggiungere campi d'orario superflui.
+  - **D5 («Cita nella nota» ed «Estrai», T11/T12 e T38):** entrambi rimandati
+    fuori da questo piano; restano «Copia», «Cita» nel menu e la lettura del
+    testo del passo nelle schede vive Markdown (T38) · Perché: sono proposte
+    della cornice senza contratto completo, mentre i link esistenti
+    `#page=N&selection=...` funzionano subito.
+  - **D6 (moduli AcroForm, organizzatore pagine, oscuramento — ex pdf T22–T24):**
+    rimandati a un piano successivo con scene approvate nel prototipo · Perché:
+    nessuna scena grafica è ancora approvata per queste tre aree.
+  - **D7 («Mostra le annotazioni» e vista a doppia pagina, T12):** «Mostra le
+    annotazioni» sta nel menu del tasto destro (spunta di sessione su `.pdv-hi`
+    e `.pdv-ann`); nessuna vista a doppia pagina · Perché: la vista nuova segue
+    la colonna singola del prototipo senza aggiungere pulsanti fuori disegno.
+  - **D8 (copie su GitHub degli upstream, T27 e T33):** copie pubbliche su
+    `https://github.com/Fubeo/craft-libs` (almeno `b2d2a1e9`) e
+    `https://github.com/Fubeo/pdfcraft` (tag `v0.22.0`), create e aggiornate
+    dall'utente · Perché: gli upstream sono pubblici e `verify-upstream` in CI
+    controlla anche la copia di Fub senza segreti aggiuntivi.
+  - **D9 (stati non disegnati dal prototipo, T5, T42 e T44):** stato guasto
+    `.pdv-fail` con «Riprova» e «Apri con un'altra app»; PDF protetto senza
+    campo in T5 poi col campo password in memoria in T42 con PdfCraft; PDF
+    firmato con «Firmato» / «Firmato · non si può annotare» nella riga di stato
+    e astuccio spento sui certificati che vietano annotazioni (T44) · Perché:
+    copre tutti gli stati reali dell'app riusando la grafica approvata della
+    cornice senza inventare pannelli o strisce fuori prototipo.
+  - **Approvazione `craft-libs` (T27, T31, T33):** approvati i 44 pacchetti di
+    `craft-libs` con licenza `MIT` e `Apache-2.0` per WordCraft e la base
+    comune. **Fermo rigido**: se nei sorgenti di `craft-libs` o `pdfcraft`
+    emerge una licenza diversa da `MIT`/`Apache-2.0` (o dati senza licenza) o
+    codice C inatteso, ci si ferma e si chiede all'utente prima di continuare.
+  - **Allineamenti fra piani della cornice (2026-12-01):** l'astuccio del PDF
+    (T18–T23) adotta l'aspetto arrotondato unificato, la `Libreria` bianca in
+    luce chiara (non grigia), la pastiglia del lato (`sinistra`/`destra`/`basso`)
+    e le regole zero-compenetrazioni definiti in `piano/cornice-barra-fluttuante`,
+    senza rompere `AnnotationStore` né i contratti di motore/worker; `surface.ts`
+    (T5) espone `scrollLink` (`SurfaceScrollLink`) e il contratto delle pagine
+    lette (`SurfacePages`) per ripresa, catena e barra di lettura di
+    `piano/cornice-margine` (T9, T14, T18).

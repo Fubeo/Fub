@@ -1,3 +1,6 @@
+# Piani dei motori Craft (base e PDF)
+# Sorgente: simulatore «Fub, la cornice nuova», src/piani-craft-dati.js (copia del 2026-11-29)
+# Riferimento per i compiti T26–T50 di PLAN.md: ogni task cita sezione (base/pdf) e titolo == T<n>.
 
 ######## base
 titolo: La base comune dei motori Craft
