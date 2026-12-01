@@ -3159,3 +3159,17 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+## Decisioni confermate per «Word e foglio nella cornice» (2026-12-01)
+
+L'utente ha approvato esplicitamente tutte le scelte consigliate delle 8 domande aperte e l'autorizzazione alle licenze delle librerie di WordCraft:
+
+- D1 · Aspetto dei documenti Word e raccordo barra: segue la cornice (modello v31 per sezioni/funzioni, integrato però visivamente dalla nuova barra fluttuante stondata, cartelle 6+1 e Libreria bianca di `piano/cornice-barra-fluttuante`, `v71` del 2026-12-01).
+- D2 · Licenze delle 44 librerie di supporto `craft-libs` per WordCraft v0.19.1 (`MIT` e `Apache-2.0`, già ammesse in `deny.toml`): **APPROVATE ESPLICITAMENTE dall'utente il 2026-12-01**. Regola ferrea: se in `T2` o `cargo deny` spunta qualsiasi pacchetto con licenza diversa da `MIT` o `Apache-2.0`, il coder SI FERMA subito e l'orchestratore chiede conferma all'utente.
+- D3 · Ordine del lavoro: le due parti (foglio e Word) procedono insieme nelle 17 ondate previste.
+- D4 · Riquadri accanto al foglio (schede «Foglio» e «File» nel margine): sì (`T46` quando `piano/cornice-margine` T4/T7 sono pronti).
+- D5 · Comandi fuori dalla barra principale del foglio: pulsante «Comandi» + palette (`T37`, `T43`).
+- D6 · Mini-barra e dialoghi del foglio: la mini-barra prende lo stile cornice dei documenti (`T38`); i 24 dialoghi e menu restano invariati.
+- D7 · «Cita nella nota»: rinviato a un piano dedicato successivo (stessa sintassi anche per PDF e lavagna).
+- D8 · Barra di scorrimento orizzontale del foglio: restano le barre sottili del sistema (accessibili), non la barra finta del simulatore (`T40`).
+- Allineamento barra degli editor (`piano/cornice-barra-fluttuante`): il contenitore della barra superiore di `.docx` e `.xlsx` (`T5`, `T9`, `T27`, `T37`) adotta la barra fluttuante stondata senza sfondo, le cartelle 6+1 + `+N` e il pannello bianco `Libreria` di `v71` secondo il contratto comune definito da `piano/cornice-barra-fluttuante`.
