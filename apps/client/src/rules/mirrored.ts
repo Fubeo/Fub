@@ -536,6 +536,25 @@ export function folderForNote(declared: string, source: string): string {
   return inner ? `${own}/${inner}` : own;
 }
 
+/// Le cartelle delle giornaliere di serie, una per lingua: la prima è quella
+/// di sempre e vale per ogni lingua senza un nome suo.
+///
+/// Gemella di `fub_abi::rules::folders::DAILY_FOLDERS`.
+export const DAILY_FOLDERS: readonly (readonly [string, string])[] = [["en", "Daily"], ["it", "Giornaliere"]];
+
+/// La cartella delle giornaliere (`daily.folder`): lo scritto vince; vuoto,
+/// la prima cartella di serie che ha già delle note (il diario non si sposta
+/// mai), se no il nome nella lingua `language`.
+///
+/// Gemella di `fub_abi::rules::folders::daily`.
+export function dailyFolderOf(written: string, language: string, hasNotes: (folder: string) => boolean): string {
+  const chosen = written.trim().replace(/^\/+|\/+$/g, "");
+  if (chosen) return chosen;
+  const existing = DAILY_FOLDERS.find(([, name]) => hasNotes(name));
+  if (existing) return existing[1];
+  return (DAILY_FOLDERS.find(([lang]) => lang === language) ?? DAILY_FOLDERS[0]!)[1];
+}
+
 /// Questo documento sta dentro questa cartella, a qualunque profondità?
 ///
 /// Gemella di `fub_abi::rules::cartelle::contiene`, che di là è la stessa riga

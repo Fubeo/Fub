@@ -15,6 +15,7 @@ import { trapFocus } from "./a11y";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { enterSurface, exitSurface } from "./motion";
 import { composingKey } from "../kit/ime";
+import { placeActions } from "../kit/dialog-order";
 
 /// Una finestra aperta: la `.modale` col suo titolo, il fuoco intrappolato
 /// ed Esc. Il contenuto va in `box`.
@@ -80,7 +81,8 @@ export function openFrame(title: string, onDismiss: () => void): Frame {
   return { overlay, box, close };
 }
 
-/// La riga dei pulsanti: conferma, che invia il modulo, e Annulla.
+/// La riga dei pulsanti: Annulla e la conferma, che invia il modulo, nell'ordine
+/// di ogni finestra (`kit/dialog-order.ts`).
 export function actions(okLabel: string, onCancel: () => void): HTMLElement {
   const row = document.createElement("div");
   row.className = "palette-actions";
@@ -92,8 +94,36 @@ export function actions(okLabel: string, onCancel: () => void): HTMLElement {
   cancel.type = "button";
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", onCancel);
-  row.append(ok, cancel);
+  placeActions(row, [ok, cancel]);
   return row;
+}
+
+/// I dettagli tecnici di un guasto (UX-039): il motivo detto in parole, e
+/// sotto il messaggio intero di chi l'ha prodotto, selezionabile per chi lo
+/// deve copiare in una segnalazione. Una sola azione, Chiudi.
+export function showDetails(title: string, reason: string, detail: string): void {
+  const frame = openFrame(title, () => {});
+  const form = document.createElement("form");
+  form.className = "palette-form";
+  const said = document.createElement("p");
+  said.textContent = t("dialog.details_reason", { reason });
+  const raw = document.createElement("pre");
+  raw.className = "palette-detail";
+  raw.textContent = detail;
+  const row = document.createElement("div");
+  row.className = "palette-actions";
+  const close = document.createElement("button");
+  close.type = "submit";
+  close.className = "primary";
+  close.textContent = t("app.close");
+  placeActions(row, [close]);
+  form.append(said, raw, row);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    frame.close();
+  });
+  frame.box.append(form);
+  close.focus();
 }
 
 export interface PromptOptions {

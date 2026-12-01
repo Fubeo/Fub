@@ -26,6 +26,7 @@ import { fontStack } from "../../scrittura/fonts";
 import { lineOpacity, lineOutline } from "./ink-shape";
 import { colorValue, writingMarks } from "../../scrittura/marks";
 import { styledElement } from "../../ui/stylesheets";
+import { exactTime } from "../../ui/when";
 import { Fragment, Schema, type Mark as PmMark, type Node as PmNode, type NodeSpec, type MarkSpec } from "prosemirror-model";
 import {
   BODY,
@@ -549,7 +550,7 @@ const nodes: Record<string, NodeSpec> = {
 export function revTitle(kind: "ins" | "del", rev: Rev): string {
   const by = rev.by || t("rich.rev.anonymous");
   const at = rev.at ? new Date(rev.at) : null;
-  const when = at && !Number.isNaN(at.getTime()) ? at.toLocaleString() : (rev.at ?? "");
+  const when = at && !Number.isNaN(at.getTime()) ? exactTime(at.getTime()) : (rev.at ?? "");
   return t(kind === "ins" ? "rich.rev.inserted" : "rich.rev.deleted", { by, at: when }).trim();
 }
 

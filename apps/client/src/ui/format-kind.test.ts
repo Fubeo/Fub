@@ -22,6 +22,8 @@ describe("la specie di un documento", () => {
       ["Foto/IMG_0001.CR3.xmp", "photo", "XMP"],
       ["Foto/IMG_0001.xmp", "photo", "XMP"],
       ["Note/Diario.md", "note", null],
+      ["Letture/Indice letture.base", "base", null],
+      ["Letture/Vecchia.BASE", "base", null],
       ["Foto/IMG.CR3", "photo", "CR3"],
       ["Foto/img.nef", "photo", "NEF"],
       ["scatto.Dng", "photo", "DNG"],

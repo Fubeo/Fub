@@ -478,17 +478,39 @@ export async function waitUntilSettled(page, timeout = PENDING_TIMEOUT) {
 /// Se dopo `tentativi` giri la scena ancora si muove, si alza: c'è
 /// un'animazione che nessuno ha dichiarato, e va trovata, non tollerata.
 export async function stillShot(page, attempts = 4) {
-  let before = await page.screenshot();
+  const hasPending = () => page.evaluate((selector) => document.querySelector(selector) !== null, PENDING);
+  const settleAndSnap = async () => {
+    await waitUntilSettled(page);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    return page.screenshot();
+  };
+  // Se qualcosa sta ancora per riscriversi da sé, nemmeno il primo scatto parte
+  // finché la pagina non ha finito e dipinto il risultato: evita che uno scatto
+  // preso durante la pausa coincida con uno successivo se l'attesa scade mentre
+  // Chromium codifica l'immagine.
+  let before = (await hasPending()) ? await settleAndSnap() : await page.screenshot();
   for (let i = 0; i < attempts; i += 1) {
-    await page.evaluate(
-      () => new Promise((r) => setTimeout(() => requestAnimationFrame(r), 250)),
+    // La pausa e la verifica di `PENDING` stanno nello stesso turno del
+    // fotogramma: nessun intervallo IPC fra il rAF e la lettura dell'attributo.
+    const pendingBefore = await page.evaluate(
+      (selector) =>
+        new Promise((resolve) =>
+          setTimeout(() => requestAnimationFrame(() => resolve(document.querySelector(selector) !== null)), 250),
+        ),
+      PENDING,
     );
+    if (pendingBefore) {
+      before = await settleAndSnap();
+      continue;
+    }
     const after = await page.screenshot();
-    // Due scatti uguali con una pausa ancora armata non sono una scena ferma:
-    // sono una scena che non è ancora cambiata.
-    const pending = await page.evaluate((selector) => document.querySelector(selector) !== null, PENDING);
-    if (before.equals(after) && !pending) return after;
-    if (pending) await waitUntilSettled(page);
+    // Se qualcosa è entrato in attesa mentre Chromium codificava `after`,
+    // quello scatto precede la fine dell'attesa e non può chiudere la corsa.
+    if (await hasPending()) {
+      before = await settleAndSnap();
+      continue;
+    }
+    if (before.equals(after)) return after;
     before = after;
   }
   throw new Error("la scena non sta ferma: due scatti di fila non coincidono mai");

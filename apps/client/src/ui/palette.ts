@@ -30,8 +30,9 @@ import { stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
-import { allCommands, displayBinding, listedCommands, hasCommandForm, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
+import { allCommands, createsSomething, displayBinding, hasCommandForm, listedCommands, loadKeyOverrides, openCommandForm, paletteCommands, type CommandEntry } from "./commands";
 import { enterSurface, exitSurface } from "./motion";
+import { placeActions } from "../kit/dialog-order";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
@@ -42,6 +43,7 @@ import { shapedField, type FolderNotes, type NoteInFolder, type ShapedField } fr
 import { listStep } from "./list-step";
 import { composingKey } from "../kit/ime";
 import { fuzzyScore } from "./fuzzy";
+import { proseNodes } from "./prose";
 
 /// Ciò che la palette chiede alla shell: executere gli intenti, dire qualcosa
 /// all'utente, e mettere in salvo i buffer prima di un comando che scrive. Il
@@ -134,6 +136,14 @@ export function needsPlan(spec: CommandSpec): boolean {
   // sola.
   if (!spec.scope.reversible) return true;
   return spec.scope.reach !== "document";
+}
+
+/// Il pulsante che conferma il modulo di un comando: «Anteprima…» quando il
+/// piano va mostrato prima, «Crea» per un comando che fa nascere un file o una
+/// cartella (come le altre finestre di creazione), e «Esegui» solo come ripiego.
+export function confirmLabel(spec: CommandSpec): string {
+  if (needsPlan(spec)) return t("palette.preview");
+  return t(createsSomething(spec.id) ? "app.create" : "app.run");
 }
 
 /// Il piano si può applicare?
@@ -494,7 +504,7 @@ export async function openCommandPalette(host: PaletteHost) {
   const first = await Promise.race([loaded, waited]);
   window.clearTimeout(waitTimer);
   if (generation !== paletteGeneration) return;
-  const entries = (): CommandEntry[] => listedCommands([...allCommands(), ...viewEntries(host)]);
+  const entries = (): CommandEntry[] => listedCommands([...paletteCommands(), ...viewEntries(host)]);
   const refresh = chooseSpecs(orderCommands(entries(), paletteHistory), openOverlay(), host);
   // `openOverlay` chiude la palette di prima, e chiudere fa avanzare la
   // generazione: quella che vale adesso è quella di questa palette aperta.
@@ -657,7 +667,7 @@ export async function openSlashPalette(
         cancel.textContent = t("app.cancel");
         cancel.addEventListener("click", returnToList);
         apply.addEventListener("click", () => void run(entry, args, true));
-        actions.append(apply, cancel);
+        placeActions(actions, [apply, cancel]);
         // Un piano senza note (una copia, una cartella nuova) è il sommario:
         // niente riquadro vuoto sotto.
         box.replaceChildren(heading, summary, ...(details.childElementCount > 0 ? [details] : []), actions);
@@ -710,12 +720,12 @@ export async function openSlashPalette(
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.className = "primary";
-    submit.textContent = t(needsPlan(spec) ? "palette.preview" : "app.run");
+    submit.textContent = confirmLabel(spec);
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = t("app.cancel");
     cancel.addEventListener("click", returnToList);
-    actions.append(submit, cancel);
+    placeActions(actions, [submit, cancel]);
     form.append(actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -982,7 +992,7 @@ function chooseSpecs(
 
       const desc = document.createElement("div");
       desc.className = "palette-desc";
-      desc.textContent = spec.description;
+      desc.replaceChildren(...proseNodes(spec.description));
       // Un comando spento resta nell'elenco col suo motivo al posto della
       // descrizione: si trova, e si sa perché adesso non va.
       if (spec.unavailable) {
@@ -1103,7 +1113,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   title.textContent = spec.title;
   const desc = document.createElement("div");
   desc.className = "palette-desc";
-  desc.textContent = spec.description;
+  desc.replaceChildren(...proseNodes(spec.description));
   const form = document.createElement("form");
   form.className = "palette-form";
   box.append(title, desc, form);
@@ -1172,7 +1182,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     if (param.description) {
       const help = document.createElement("span");
       help.className = "palette-help";
-      help.textContent = param.description;
+      help.replaceChildren(...proseNodes(param.description));
       label.appendChild(help);
     }
     form.appendChild(label);
@@ -1183,12 +1193,12 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   const confirm = document.createElement("button");
   confirm.type = "submit";
   confirm.className = "primary";
-  confirm.textContent = t(needsPlan(spec) ? "palette.preview" : "app.run");
+  confirm.textContent = confirmLabel(spec);
   const cancel = document.createElement("button");
   cancel.type = "button";
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", closeCommandPalette);
-  actions.append(confirm, cancel);
+  placeActions(actions, [confirm, cancel]);
   form.appendChild(actions);
 
   form.addEventListener("submit", (e) => {
@@ -1424,7 +1434,7 @@ function showLayer(
   const cancel = document.createElement("button");
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", closeCommandPalette);
-  actions.append(apply, cancel);
+  placeActions(actions, [apply, cancel]);
   box.appendChild(actions);
   // Dall'inizio, come il dialogo del kit: il fuoco va su «Applica», in fondo,
   // senza far scorrere il piano; e la scatola non resta scorsa dall'elenco.

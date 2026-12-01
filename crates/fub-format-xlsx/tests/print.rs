@@ -54,12 +54,20 @@ fn il_pdf_si_stampa_dai_byte_e_dice_ciò_che_non_porta() {
         warnings.contains(&"1 foglio nascosto non si stampa".to_string()),
         "{warnings:?}"
     );
+    // La formula senza valore salvato prende quello del motore: non è una
+    // perdita, e il rapporto la conta fra le note.
     assert!(
-        warnings
-            .contains(&"1 formula senza un valore salvato nel file si stampa vuota".to_string()),
+        !warnings.iter().any(|warning| warning.contains("formula")),
         "{warnings:?}"
     );
     let infos = messages(NoteLevel::Info, &printed.losses);
+    assert!(
+        infos.contains(
+            &"1 formula senza un valore salvato nel file si stampa con il valore calcolato da Fub"
+                .to_string()
+        ),
+        "{infos:?}"
+    );
     assert!(
         infos.contains(&"1 foglio senza niente da stampare non ha pagine".to_string()),
         "{infos:?}"
@@ -68,6 +76,91 @@ fn il_pdf_si_stampa_dai_byte_e_dice_ciò_che_non_porta() {
     assert!(infos
         .iter()
         .any(|info| info.starts_with("il PDF è una stampa")));
+}
+
+/// Se nel PDF, che GridCraft scrive senza comprimere, c'è il testo `text`
+/// come stringa letterale di un `Tj`.
+fn pdf_shows(pdf: &[u8], text: &str) -> bool {
+    let needle = format!("({text}) Tj");
+    pdf.windows(needle.len()).any(|w| w == needle.as_bytes())
+}
+
+/// Formule salvate senza valore: una che il motore calcola, con il formato
+/// della cella (`0.00%`, lo stile 1), una su una funzione che il motore non
+/// conosce, una che legge quella, due su un giro di riferimenti e una su un
+/// foglio che non c'è.
+const SENZA_VALORE: &str = r#"<sheetData><row r="1"><c r="A1"><v>800</v></c><c r="B1"><f>A1*12</f></c><c r="C1" s="1"><f>A1/1000</f></c></row><row r="2"><c r="A2"><f>FUNZIONEINVENTATA(1)</f></c><c r="B2"><f>A2+1</f></c></row><row r="3"><c r="A3"><f>B3</f></c><c r="B3"><f>A3</f></c><c r="C3"><f>Mancante!A1</f></c></row></sheetData>"#;
+
+#[test]
+fn le_formule_senza_valore_si_stampano_calcolate_e_le_altre_col_motivo() {
+    let bytes = common::one_sheet(SENZA_VALORE);
+    let copy = bytes.clone();
+    let printed = print(&bytes, Sheets::All, "Calcoli.xlsx".into()).unwrap();
+    // La stampa legge: i byte della cartella restano quelli.
+    assert_eq!(bytes, copy);
+    assert!(
+        pdf_shows(&printed.bytes, "9600"),
+        "il valore calcolato manca"
+    );
+    assert!(
+        pdf_shows(&printed.bytes, "80.00%"),
+        "il formato della cella manca"
+    );
+
+    let infos = messages(NoteLevel::Info, &printed.losses);
+    assert!(
+        infos.contains(
+            &"2 formule senza un valore salvato nel file si stampano con il valore calcolato da Fub"
+                .to_string()
+        ),
+        "{infos:?}"
+    );
+    let warnings = messages(NoteLevel::Warning, &printed.losses);
+    let expected = [
+        "1 formula senza un valore salvato nel file si stampa vuota: usa una funzione o un \
+         nome che Fub non conosce",
+        "1 formula senza un valore salvato nel file si stampa vuota: legge un'altra cartella o \
+         un foglio che non c'è",
+        // Il motore segna sul giro la formula dove lo trova; l'altra legge
+        // quella.
+        "1 formula senza un valore salvato nel file si stampa vuota: è su un riferimento \
+         circolare",
+        // `A2+1` e l'altra formula del giro.
+        "2 formule senza un valore salvato nel file si stampano vuote: leggono una formula che \
+         Fub non sa calcolare",
+    ];
+    for message in expected {
+        assert!(
+            warnings.contains(&message.to_string()),
+            "manca «{message}» in {warnings:?}"
+        );
+    }
+    let blank = warnings
+        .iter()
+        .filter(|warning| warning.contains("vuot"))
+        .count();
+    assert_eq!(blank, expected.len(), "{warnings:?}");
+}
+
+#[test]
+fn con_il_calcolo_manuale_le_formule_senza_valore_restano_vuote() {
+    let bytes = Package {
+        sheets: vec![sheet("Conti", CONTI)],
+        workbook_tail: r#"<calcPr calcMode="manual"/>"#,
+        ..Package::default()
+    }
+    .bytes();
+    let printed = print(&bytes, Sheets::All, "Conti.xlsx".into()).unwrap();
+    assert!(!pdf_shows(&printed.bytes, "9600"));
+    let warnings = messages(NoteLevel::Warning, &printed.losses);
+    assert!(
+        warnings.contains(
+            &"1 formula senza un valore salvato nel file si stampa vuota: la cartella ha il \
+              calcolo manuale"
+                .to_string()
+        ),
+        "{warnings:?}"
+    );
 }
 
 #[test]

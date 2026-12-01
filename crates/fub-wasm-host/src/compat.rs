@@ -13,7 +13,7 @@
 //! dell'host a parità di major): `0.1.2` passa su host `0.2.0`, `0.3.0` e
 //! `99.0.0` restano rifiutati a livello di manifest.
 
-use fub_abi::PluginError;
+use fub_abi::{PluginError, settings::SettingSpec as AbiSettingSpec};
 use wasmtime::component::HasSelf;
 
 use crate::borrow::State;
@@ -962,14 +962,14 @@ pub(crate) fn from_legacy_manifest(
     })
 }
 
-fn abi_setting_from_legacy(
-    spec: legacy_settings::SettingSpec,
-) -> fub_abi::settings::SettingSpec {
-    fub_abi::settings::SettingSpec {
+fn abi_setting_from_legacy(spec: legacy_settings::SettingSpec) -> AbiSettingSpec {
+    AbiSettingSpec {
         key: spec.key,
         label: abi_text_from_legacy(spec.label),
         description: abi_text_from_legacy(spec.description),
         group: abi_text_from_legacy(spec.group),
+        // Il WIT non porta sottogruppi: un componente dichiara righe sciolte nel gruppo.
+        subgroup: fub_abi::text::Text::default(),
         scope: abi_scope_from_legacy(spec.scope),
         kind: abi_setting_kind_from_legacy(spec.kind),
         program_writable: spec.program_writable,

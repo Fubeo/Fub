@@ -889,11 +889,21 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
 
   // --- Lo stato a vista -----------------------------------------------------
 
-  /// Il fuoco nella parte che si vede: il foglio, «Modifica», o l'immagine.
+  /// Il fuoco nel contenuto che si vede: il foglio, o l'immagine. Chi arriva
+  /// alla scheda (Ctrl+1, Ctrl+PagGiù, un clic sulla linguetta) entra nel
+  /// disegno, mai su «Modifica»: lì Invio cambierebbe il file, e le lettere
+  /// battute andrebbero perse (UX-6200). «Modifica» resta a un Maiusc+Tab.
   const focusShown = (): void => {
     if (!drawHost.hidden && editor !== null) editor.focus();
-    else if (!notice.hidden && !adoptButton.hidden) adoptButton.focus();
     else if (!readHost.hidden && view !== null) view.stage.focus({ preventScroll: true });
+    else if (!notice.hidden && !adoptButton.hidden) adoptButton.focus();
+  };
+
+  /// Chi annulla l'adozione dal foglio aveva il fuoco su un nodo che si
+  /// nasconde: torna su «Modifica», il gesto che ha appena disfatto.
+  const focusAfterUndo = (): void => {
+    if (!notice.hidden && !adoptButton.hidden) adoptButton.focus();
+    else focusShown();
   };
 
   /// Porta la superficie a modalità, documento e scrittura di adesso.
@@ -924,7 +934,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     const image = state !== null && state.kind !== "unreadable" && (mode === "read" || state.kind === "inert" || foreign);
     readHost.hidden = !image;
     if (image) showImage();
-    if (hadFocus && drawHost.hidden) focusShown();
+    if (hadFocus && drawHost.hidden) focusAfterUndo();
     const tabs = chrome !== null && !drawHost.hidden;
     if (tabs !== tabsOffered) {
       tabsOffered = tabs;

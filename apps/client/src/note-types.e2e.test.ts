@@ -6,6 +6,7 @@
 // «Annulla»; un errore di scrittura lascia il disco com'era. Il cablaggio è
 // quello di `properties.e2e.test.ts`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CommandSpec } from "./host/contract";
 import type { FakeHost } from "./host/fake";
 import { waiter } from "./test-wait";
 
@@ -54,9 +55,9 @@ const rawHtml = (await import("../index.html?raw")).default;
 const LIBRO = "---\nicon: book\nproperties:\n  autore: testo\n  letto: casella\n  generi: elenco\nfeatured: [autore]\nfolder: Biblioteca\n---\n# {{title}}\n\nNote di lettura.\n";
 const DUNE = "---\ntipo: \"[[Tipi/Libro]]\"\nautore: Herbert\nletto: true\ngeneri: [fantascienza]\n---\nIl deserto.\n";
 
-async function start(files: Record<string, string>): Promise<FakeHost> {
+async function start(files: Record<string, string>, commands: CommandSpec[] = []): Promise<FakeHost> {
   vi.resetModules();
-  const host = createFakeHost({ file: files });
+  const host = createFakeHost({ file: files, commands });
   box.host = host;
   const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(rawHtml);
   if (!body) throw new Error("index.html non ha un body");
@@ -177,6 +178,29 @@ describe("«Nuova nota» coi tipi", () => {
     await waitFor("l'avviso dice perché", () => document.querySelector(".toast-text")?.textContent?.includes("sola lettura") === true);
     release();
     expect(host.files()).toEqual(before);
+  });
+});
+
+describe("«Nuova nota» nella palette", () => {
+  // Il comando del kernel `note.create` e quello della shell sono lo stesso
+  // gesto: la palette ne mostra uno, quello con Ctrl+N e la cartella scelta.
+  const noteCreate: CommandSpec = {
+    id: "note.create",
+    title: "Nuova nota",
+    description: "Crea una nota.",
+    keybinding: null,
+    params: [{ name: "name", title: "Nome", description: "", kind: { kind: "text" }, required: false }],
+    scope: { writes: true, reach: "document", reversible: true },
+    surfaces: [],
+  };
+
+  it("ha una voce sola, con la sua scorciatoia, e il comando del kernel resta alla tastiera", async () => {
+    await start({ "Leggere.md": "Da leggere.\n" }, [noteCreate]);
+    const { allCommands, paletteCommands } = await import("./ui/commands");
+    const listed = paletteCommands().filter((entry) => entry.title === "Nuova nota");
+    expect(listed.map((entry) => entry.id)).toEqual(["shell.note.new"]);
+    expect(listed[0]!.binding).toBe("Mod-n");
+    expect(allCommands().map((entry) => entry.id)).toContain("note.create");
   });
 });
 

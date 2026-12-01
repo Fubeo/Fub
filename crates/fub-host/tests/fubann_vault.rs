@@ -358,6 +358,50 @@ fn renaming_the_pdf_rewrites_the_annotations_byte_for_byte() {
     );
 }
 
+/// UX-411: spostare il PDF in un'altra cartella lascia le annotazioni dove
+/// sono, e il loro `fub:annotates` lo segue col percorso relativo.
+#[test]
+fn moving_the_pdf_keeps_the_annotations_pointing_at_it() {
+    let (_dir, root) = vault();
+    let mut mounted = mount(&root);
+    let ws = &mut mounted.workspace;
+
+    ws.rename_document(&id(ANNOTATED), &id("archivio/Bando di gara.pdf"))
+        .unwrap();
+    let after = ws.read_source(&id(ANNOTATIONS)).unwrap();
+    assert!(
+        after.contains(r#"fub:annotates="../archivio/Bando%20di%20gara.pdf""#),
+        "{after}"
+    );
+    assert_eq!(
+        std::fs::read(root.join(ANNOTATIONS)).unwrap(),
+        after.as_bytes()
+    );
+    let sources: Vec<_> = backlinks(ws, "archivio/Bando di gara.pdf")
+        .into_iter()
+        .map(|(s, _)| s)
+        .collect();
+    assert!(sources.contains(&ANNOTATIONS.to_owned()), "{sources:?}");
+}
+
+/// UX-411: cestinare il PDF non porta via le annotazioni: restano intatte e
+/// ancora un documento, che l'albero mostra perché il PDF non è più accanto.
+#[test]
+fn trashing_the_pdf_leaves_the_annotations_intact() {
+    let (_dir, root) = vault();
+    let mut mounted = mount(&root);
+    let ws = &mut mounted.workspace;
+
+    ws.delete_document(&id(ANNOTATED)).unwrap();
+    assert!(!root.join(ANNOTATED).exists());
+    assert_eq!(
+        std::fs::read_to_string(root.join(ANNOTATIONS)).unwrap(),
+        BANDO
+    );
+    assert_eq!(kind_of(ws, ANNOTATIONS), EntryKind::Document);
+    assert_eq!(ws.read_source(&id(ANNOTATIONS)).unwrap(), BANDO);
+}
+
 /// Il Markdown non si accorge delle annotazioni: lo stesso vault senza il
 /// `.fubann` dà alla nota lo stesso modello e al PDF gli stessi backlink
 /// dalla nota.

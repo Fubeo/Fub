@@ -431,7 +431,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     section.classList.add("is-flash");
     const run = flashRun(section);
     if (!run) return;
-    run.currentTime = performance.now() - mine.since;
+    run.currentTime = Math.max(0, Date.now() - mine.since);
     run.finished.then(
       () => {
         if (flash === mine) flash = null;
@@ -442,7 +442,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
 
   function flashRun(section: HTMLElement): Animation | undefined {
-    return section.getAnimations?.().find((run) => run instanceof CSSAnimation && run.animationName.startsWith("export-flash"));
+    return section.getAnimations?.().find((run) => typeof CSSAnimation === "function" && run instanceof CSSAnimation && run.animationName.startsWith("export-flash"));
   }
 
   function toggleSection(id: string): void {
@@ -921,7 +921,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       // Come il prototipo (`pxOpenSec`): la sezione sale in cima scorrendo e
       // lampeggia per 900 ms, il tempo del suo `export-flash`.
       window.clearTimeout(flashTimer);
-      const mine = { id, since: performance.now() };
+      const mine = { id, since: Date.now() };
       flash = mine;
       renderSide();
       const section = sectionNode(id);

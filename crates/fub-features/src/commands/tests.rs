@@ -225,6 +225,21 @@ fn every_command_declares_what_it_does_and_how_far_it_reaches() {
     }
 }
 
+/// «Nuova nota» della palette parte in un passo, senza «Anteprima…»: la
+/// palette chiede il piano solo a chi scrive oltre un documento o non si
+/// annulla (`needsPlan` della shell), e una nota nuova è un documento solo
+/// che il cestino riprende.
+#[test]
+fn a_new_note_is_one_reversible_document_so_the_palette_runs_it_in_one_step() {
+    let spec = CoreCommands::specs()
+        .into_iter()
+        .find(|spec| spec.id == NOTES_CREATE)
+        .expect("note.create");
+    assert!(spec.scope.writes);
+    assert_eq!(spec.scope.reach, CommandReach::Document);
+    assert!(spec.scope.reversible);
+}
+
 #[test]
 fn opening_the_search_is_an_intent_for_the_shell_not_a_write() {
     let mut host = MemoryHost::new();

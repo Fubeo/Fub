@@ -506,6 +506,31 @@ fn every_command_declares_what_it_does_and_how_far_it_reaches() {
     }
 }
 
+/// IMP-4805: chi crea una nota sola ha il raggio di `note.create`, così la
+/// palette la esegue in un passo; chi cambia note che ci sono già resta oltre
+/// il documento, e la palette mostra prima il piano.
+#[test]
+fn creating_one_note_reaches_one_document_and_changing_others_reaches_further() {
+    let reach = |id: &str| {
+        let spec = TemplateCommands::specs()
+            .into_iter()
+            .find(|spec| spec.id == id)
+            .unwrap_or_else(|| panic!("`{id}` manca"));
+        assert!(spec.scope.writes && spec.scope.reversible, "`{id}`");
+        spec.scope.reach
+    };
+    for id in [
+        NOTES_FROM_TEMPLATE,
+        NOTES_FROM_TYPE,
+        NOTES_DAILY,
+        NOTES_UNIQUE,
+    ] {
+        assert_eq!(reach(id), CommandReach::Document, "`{id}`");
+    }
+    assert_eq!(reach(NOTES_EXTRACT), CommandReach::Vault);
+    assert_eq!(reach(NOTES_MERGE), CommandReach::Documents);
+}
+
 // ---------------------------------------------------------------------------
 // Una nota da un tipo di nota (E5)
 // ---------------------------------------------------------------------------
@@ -706,6 +731,39 @@ mod from_a_type {
         assert_eq!(
             host.read_document(&DocId::new("Alien.md")).unwrap(),
             "---\ntipo: \"[[Modelli/Film]]\"\nregista:\n---\n"
+        );
+    }
+}
+
+/// UX-4801: la cartella e il nome della giornaliera si sommano, e le due
+/// voci lo dicono, in italiano come in inglese: ognuna nomina l'altra, e la
+/// cartella si trova cercando la parola del nome («giornaliera», «daily note»).
+#[test]
+fn the_daily_folder_and_name_say_that_they_add_up() {
+    let catalogs = vec![catalog_it(), catalog_en()];
+    for (language, word) in [("it", "giornaliera"), ("en", "daily note")] {
+        let locale = Locale {
+            language: language.into(),
+            ..Locale::default()
+        };
+        let strings = Strings::new(&catalogs, "en", &locale);
+        let say = |key: &str| strings.render(&Text::key(key));
+        let (folder, name) = (say(S_DAILY_FOLDER), say(S_DAILY_FORMAT));
+        let folder_desc = say(S_DAILY_FOLDER_DESC);
+        let name_desc = say(S_DAILY_FORMAT_DESC);
+        assert!(
+            folder_desc.contains(&format!("«{name}»")),
+            "{language}: {folder_desc}"
+        );
+        assert!(
+            name_desc.contains(&format!("«{folder}»")),
+            "{language}: {name_desc}"
+        );
+        assert!(
+            format!("{folder} {folder_desc}")
+                .to_lowercase()
+                .contains(word),
+            "{language}: cercando «{word}» la cartella non si trova"
         );
     }
 }

@@ -34,13 +34,19 @@ impl MemoryHost {
                 }
             })
         });
+        // Il grafo conosce solo i documenti: path, nome e alias si cercano
+        // fra loro; allegati e file ignoti arrivano dopo, dall'anagrafe.
+        let is_doc = |id: &DocId| self.format_of(id).is_some();
         // Fra i candidati di una chiave vince chi combacia esattamente con
         // ciò che si è scritto, altrimenti il primo per priorità.
         let pick = |key: &str,
                     exact: &str,
                     keyed: &dyn Fn(&DocId) -> String,
                     form: &dyn Fn(&DocId) -> String| {
-            let mut candidates = ids.iter().filter(|id| keyed(id) == key).peekable();
+            let mut candidates = ids
+                .iter()
+                .filter(|id| is_doc(id) && keyed(id) == key)
+                .peekable();
             let first = (*candidates.peek()?).clone();
             Some(
                 candidates
@@ -62,10 +68,9 @@ impl MemoryHost {
                 let by_path = |id: &DocId| resolution_key(&strip_ext(id.as_str()));
                 if key.contains('/') {
                     let stem = strip_ext(&key);
-                    if let Some(id) = ids
-                        .iter()
-                        .find(|id| by_path(id) == stem && exact_key(id.as_str()) == exact)
-                    {
+                    if let Some(id) = ids.iter().find(|id| {
+                        is_doc(id) && by_path(id) == stem && exact_key(id.as_str()) == exact
+                    }) {
                         return Some(id.clone());
                     }
                     if let Some(id) = pick(&stem, &strip_ext(&exact), &by_path, &|id| {
@@ -81,7 +86,7 @@ impl MemoryHost {
                         .iter()
                         .filter(|id| {
                             let path = by_path(id);
-                            path.ends_with(&key_tail) || path.ends_with(&stem_tail)
+                            is_doc(id) && (path.ends_with(&key_tail) || path.ends_with(&stem_tail))
                         })
                         .collect();
                     let exact_tail = format!("/{exact}");
@@ -128,10 +133,31 @@ impl MemoryHost {
                 }
                 // Il file per nome, estensione compresa (`[[foto.png]]`), o
                 // per path intero: il più vicino alla radice.
+                let named = ids.iter().find(|id| {
+                    let name = id.as_str().rsplit('/').next().unwrap_or(id.as_str());
+                    resolution_key(name) == key || resolution_key(id.as_str()) == key
+                });
+                if let Some(id) = named {
+                    return Some(id.clone());
+                }
+                // L'allegato per nome senza estensione (`[[Capitolo 3]]` per
+                // `Capitolo 3.pdf`), se quella scritta non è l'estensione di
+                // un allegato: come `EntryNames::named_without_extension`.
+                if fub_abi::rules::media::mime_of(&DocId::new(page.as_str())).is_some() {
+                    return None;
+                }
                 ids.iter()
+                    .filter(|id| {
+                        fub_abi::rules::media::kind_of_ext(id, |_| self.format_of(id).is_some())
+                            == fub_abi::traits::EntryKind::Asset
+                    })
                     .find(|id| {
-                        let name = id.as_str().rsplit('/').next().unwrap_or(id.as_str());
-                        resolution_key(name) == key || resolution_key(id.as_str()) == key
+                        let stem = strip_ext(id.as_str());
+                        if stem == id.as_str() {
+                            return false;
+                        }
+                        let name = stem.rsplit('/').next().unwrap_or(&stem);
+                        resolution_key(name) == key || resolution_key(&stem) == key
                     })
                     .cloned()
             }

@@ -9,10 +9,16 @@ const world = vi.hoisted(() => ({
   events: new Map<string, ((event: { key: string }) => void)[]>(),
   system: "en-US",
   language: "en-US",
+  /// Le cartelle che contengono già una nota.
+  filled: [] as string[],
 }));
 
 vi.mock("../host/query", () => ({
   settings: async (plugin?: string) => (plugin === "fub.template" ? world.template : world.host),
+  vaultEntries: async (_window: unknown, _kind: unknown, within: { path: string }) => {
+    const items = world.filled.includes(within.path) ? [{ id: `${within.path}/x.md` }] : [];
+    return { items, offset: 0, total: items.length };
+  },
 }));
 vi.mock("./kernel", () => ({
   onEvent: (type: string, handler: (event: { key: string }) => void) => {
@@ -31,9 +37,10 @@ vi.mock("./locale", async (original) => ({
 vi.mock("../i18n/strings", async (original) => ({
   ...(await original<typeof import("../i18n/strings")>()),
   languageCurrent: () => world.language,
+  resolvedLanguage: () => world.language,
 }));
 
-import { dailyDateIn, dailyFolder, dailyFormat, dailyName, dailyPath, firstWeekday, mountDates } from "./dates";
+import { currentDailyFolder, dailyDateIn, dailyFormat, dailyName, dailyPath, firstWeekday, mountDates, writtenDailyFolder } from "./dates";
 import { Lifetime } from "../ui/lifetime";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -44,6 +51,7 @@ beforeEach(() => {
   world.events.clear();
   world.system = "en-US";
   world.language = "en-US";
+  world.filled = [];
 });
 
 describe("dailyName", () => {
@@ -79,11 +87,50 @@ describe("dailyDateIn", () => {
   });
 });
 
-describe("dailyFolder e dailyFormat", () => {
-  it("tornano a quelli di sempre se vuoti", () => {
-    expect(dailyFolder(" /Diario/ ")).toBe("Diario");
-    expect(dailyFolder("")).toBe("Daily");
+describe("writtenDailyFolder e dailyFormat", () => {
+  it("puliscono lo scritto; vuoto è «di serie»", () => {
+    expect(writtenDailyFolder(" /Diario/ ")).toBe("Diario");
+    expect(writtenDailyFolder("")).toBe("");
+    expect(writtenDailyFolder(undefined)).toBe("");
     expect(dailyFormat("  ")).toBe("YYYY-MM-DD");
+  });
+});
+
+describe("la cartella di serie delle giornaliere (UX-1806)", () => {
+  async function mounted(): Promise<Lifetime> {
+    world.template = [{ spec: { key: "daily.folder" }, value: "" }];
+    const lifetime = new Lifetime();
+    mountDates(lifetime);
+    await settle();
+    return lifetime;
+  }
+
+  it("in un vault nuovo segue la lingua dell'interfaccia", async () => {
+    world.language = "it";
+    const lifetime = await mounted();
+    expect(dailyPath("2026-11-04")).toBe("Giornaliere/2026-11-04");
+    world.language = "en-US";
+    expect(currentDailyFolder()).toBe("Daily");
+    lifetime.close();
+  });
+
+  it("in un vault che ha già «Daily» resta «Daily», anche in italiano", async () => {
+    world.language = "it";
+    world.filled = ["Daily"];
+    const lifetime = await mounted();
+    expect(dailyPath("2026-11-04")).toBe("Daily/2026-11-04");
+    lifetime.close();
+  });
+
+  it("la prima giornaliera fissa il diario anche se poi cambia la lingua", async () => {
+    world.language = "it";
+    const lifetime = await mounted();
+    world.filled = ["Giornaliere"];
+    for (const handler of world.events.get("index_updated") ?? []) handler({ key: "" });
+    await settle();
+    world.language = "en-US";
+    expect(currentDailyFolder()).toBe("Giornaliere");
+    lifetime.close();
   });
 });
 

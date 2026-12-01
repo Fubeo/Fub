@@ -258,19 +258,22 @@ export const selectionMethods = {
 
   /// Scorre fino a `position`. Una riga o una colonna bloccata si vede
   /// sempre; le altre devono uscire da sotto quelle bloccate.
-  _ensureVisible(this: GridEngine, position: GridPosition): void {
+  /// Scorre quanto basta perché `position` si veda. `axes` dice in quali
+  /// versi: una selezione di righe intere non sposta la vista di lato, una
+  /// di colonne intere non la sposta in alto o in basso.
+  _ensureVisible(this: GridEngine, position: GridPosition, axes: { readonly rows: boolean; readonly columns: boolean } = { rows: true, columns: true }): void {
     const frame = this._frame;
     const merge = mergeAt(this._merges(), position);
     const lastRow = merge ? merge.row + merge.rows - 1 : position.row;
     const lastColumn = merge ? merge.column + merge.columns - 1 : position.column;
-    if (position.column >= frame.frozenColumns) {
+    if (axes.columns && position.column >= frame.frozenColumns) {
       const before = frame.rowHeader + frame.frozenWidth;
       const left = frame.rowHeader + this._columns.offsets[position.column];
       const right = frame.rowHeader + this._columns.offsets[lastColumn + 1];
       if (left < this._viewport.scrollLeft + before) this._viewport.scrollLeft = Math.max(0, left - before);
       else if (right > this._viewport.scrollLeft + this._viewport.clientWidth) this._viewport.scrollLeft = Math.min(left - before, right - this._viewport.clientWidth);
     }
-    if (position.row >= frame.frozenRows) {
+    if (axes.rows && position.row >= frame.frozenRows) {
       const before = frame.columnHeader + frame.frozenHeight;
       const top = frame.columnHeader + this._rows.offsets[position.row];
       const bottom = frame.columnHeader + this._rows.offsets[lastRow + 1];

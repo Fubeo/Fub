@@ -8,7 +8,7 @@
 import type { SlashMenuEntry, SlashTransform } from "../../editors/core/editor-menu";
 import { t, type Key } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
-import { inlineProse } from "../../ui/inline-prose";
+import { proseNodes } from "../../ui/prose";
 import { COLOR_ENTRY, REMINDER_ENTRY, markdownHint } from "./entries";
 
 /// I colori della tavolozza, nell'ordine dei campioni del passo del colore.
@@ -146,9 +146,9 @@ function withKey(sentence: string, keys: string): Node[] {
 
 /// Che cosa fa la voce, con la sintassi fra apici inversi (le descrizioni di
 /// `fub.formatting`: «in un riquadro `> [!note]`») scritta in monospazio, non
-/// coi suoi apici.
+/// coi suoi apici: i due segni delle frasi dichiarate (`ui/prose.ts`).
 export function descriptionOf(text: string): Node[] {
-  return inlineProse(text);
+  return proseNodes(text);
 }
 
 /// Come la si scrive senza menu: la sintassi Markdown (o la scorciatoia) e

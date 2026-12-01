@@ -53,21 +53,26 @@ export function distinctStarts(names: readonly string[]): number[] {
 
 /// Divide i nomi delle righe dirette di un livello dell'albero (`ul`) dove
 /// smettono di somigliarsi. Il testo di `.row-name` resta il nome intero, per
-/// chi lo legge (il nome accessibile della voce) e per chi lo cerca.
+/// chi lo legge (il nome accessibile della voce) e per chi lo cerca; una
+/// eventuale estensione (`.row-ext`) resta in coda.
 export function distinguishSiblings(ul: HTMLElement): void {
   const spans = Array.from(ul.querySelectorAll<HTMLElement>(":scope > li > .tree-row > .row-name"));
-  const names = spans.map((span) => span.textContent ?? "");
-  distinctStarts(names).forEach((start, index) => {
+  const parts = spans.map((span) => {
+    const ext = span.querySelector<HTMLElement>(":scope > .row-ext");
+    const full = span.textContent ?? "";
+    const base = ext ? full.slice(0, full.length - (ext.textContent?.length ?? 0)) : full;
+    return { span, ext, base };
+  });
+  distinctStarts(parts.map((each) => each.base)).forEach((start, index) => {
     if (start === 0) return;
-    const name = names[index]!;
+    const { span, ext, base } = parts[index]!;
     const head = document.createElement("span");
     head.className = "row-name-head";
-    head.textContent = name.slice(0, start);
+    head.textContent = base.slice(0, start);
     const tail = document.createElement("span");
     tail.className = "row-name-tail";
-    tail.textContent = name.slice(start);
-    const span = spans[index]!;
+    tail.textContent = base.slice(start);
     span.classList.add("divisa");
-    span.replaceChildren(head, tail);
+    span.replaceChildren(head, tail, ...(ext ? [ext] : []));
   });
 }

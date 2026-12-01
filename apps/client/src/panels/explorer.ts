@@ -9,10 +9,10 @@
 // Qui restano lo stato del pannello, il montaggio, l'albero e i gesti che
 // cambiano lo stato. Le parti stanno accanto: `explorer-rows.ts` (righe e
 // menu), `explorer-spaces.ts` (appuntate, spazi, ordine), `explorer-entries.ts`
-// (copiare, creare, rinominare, spostare, cestinare) ed `explorer-drag.ts`
-// (rilasci e importazioni). Le esportazioni in più di questo modulo servono a
-// quelle parti; nessuna parte assegna lo stato di qui, e nessuna lo legge al
-// caricamento.
+// (copiare, creare, rinominare, spostare, cestinare), `explorer-drag.ts`
+// (rilasci e importazioni) ed `explorer-keys.ts` (i tasti dentro l'albero).
+// Le esportazioni in più di questo modulo servono a quelle parti; nessuna
+// parte assegna lo stato di qui, e nessuna lo legge al caricamento.
 import { ENTRIES_DRAG_TYPE, NOTE_DRAG_TYPE, type DraggedEntry } from "../ui/drag-types";
 import { revealSidePanel } from "../ui/side-panels";
 import {
@@ -24,7 +24,7 @@ import {
   WITHOUT_PAGE,
 } from "../host/query";
 import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./explorer-filter";
-import { Race } from "../ui/race";
+import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
 import { loadOrganization, setOrder } from "../state/organization";
 import { on, saveActiveSpace, saveExpanded, state } from "../state/store";
@@ -42,7 +42,7 @@ import {
   type FolderContent,
 } from "../rules/organizer";
 import { $ } from "../ui/dom";
-import { formatTagOf } from "../ui/format-kind";
+import { hiddenInTree, namesWithExtension, TREE_SHOWS_BY_DEFAULT, type TreeShows } from "./explorer-hiding";
 import { craftServed } from "../state/craft-previews";
 import { mountTreeThumbnails, type TreeThumbnails } from "../state/tree-thumbnails";
 import { iconEl } from "../ui/icons";
@@ -55,6 +55,7 @@ import {
   importDrawing,
   newDrawing,
   registerShellCommand,
+  registerCommandForm,
 } from "../ui/commands";
 import { DEFAULT_ATTACHMENT_FOLDER } from "../editors/media/attachment-target";
 import { showPanel } from "./sidebar";
@@ -74,6 +75,7 @@ import { mountTreeSelection, type TreeSelection } from "./explorer-selection";
 import { beginTreeMotion, type TreeMotion } from "./explorer-motion";
 import { changedOnlyInside, signatureOf, type View } from "./explorer-view";
 import { errorText } from "../host/errors";
+import { COMMANDS } from "../host/contract";
 import { folderForNote, nameFault } from "../rules/mirrored";
 import { onLanguage, plural, t } from "../i18n/strings";
 import { notify } from "../ui/notify";
@@ -85,7 +87,6 @@ import { primaryClicksOnly } from "../ui/primary-clicks";
 import { composingKey } from "../kit/ime";
 import {
   empty,
-  entryRow,
   explorerTarget,
   fileRow,
   folderRow,
@@ -94,10 +95,8 @@ import {
   noteOffers,
   noteRow,
   openNewMenu,
-  openRowMenu,
   pickMoveFolders,
   renameEntry,
-  reorderAdjacent,
   rootMenu,
   rowMenuAt,
   sortItems,
@@ -108,15 +107,12 @@ import {
   copyEntries,
   ensureSaved,
   newNote,
-  parentPath,
-  pasteEntries,
-  pickedOr,
-  renameFolderRow,
   renameFolderTo,
   renamedPath,
+  showKeptExtension,
   reportRenameCollision,
   startNewFolder,
-  trashFolderWithConfirm,
+  folderForm,
 } from "./explorer-entries";
 import {
   collapseAll,
@@ -129,6 +125,9 @@ import {
   setSort,
 } from "./explorer-spaces";
 import { clearDropMarks, dropGesture, moveGroupInto, wireOutsideDrops } from "./explorer-drag";
+import { treeArrows } from "./explorer-keys";
+import { newEntryPlace } from "../state/new-place";
+import { markChosen, mountChosenFolder } from "./explorer-chosen";
 import { distinguishSiblings } from "./tree-names";
 
 export const fileListEl = $("#file-list");
@@ -233,7 +232,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     treeLife = null;
     treeMotion = null;
     thumbnails = null;
-    showXmp = true;
+    treeShows = TREE_SHOWS_BY_DEFAULT;
     treeThumbs = false;
   });
   // Le due azioni del titolo sono figure: il nome e il suggerimento li danno
@@ -243,11 +242,15 @@ export function mountExplorer(lifetime: Lifetime): void {
   // Il «+» chiede il tipo (S34): apre sotto di sé il menu «Nuovo» dello
   // spazio attivo. Ctrl+N resta la nota diretta, senza menu. La nota e la
   // cartella le fa l'albero, per ogni porta del menu (anche il menu File):
-  // senza una cartella scelta la nota nasce dove la fa nascere Ctrl+N.
+  // senza una cartella detta, nascono dove dice `state/new-place.ts`.
   lifetime.add(registerNewKindHost({
     note: (folder) => void (folder === undefined ? newNoteInActiveSpace() : newNote(folder === "" ? null : folder)),
-    folder: (folder) => startNewFolder(folder ?? state.activeSpace ?? ""),
+    folder: (folder) => startNewFolder(folder ?? newEntryPlace()),
   }));
+  mountChosenFolder(lifetime);
+  // «Nuova cartella» della palette è il campo dell'albero: un passo, senza
+  // l'anteprima di un comando che tocca il vault.
+  lifetime.add(registerCommandForm(COMMANDS.createFolder, folderForm));
   // Il «+» e «Ordina» sono interruttori: il secondo clic chiude il menu che
   // il primo ha aperto.
   lifetime.listen(newNoteEl, "click", (e) => toggleButtonMenu(newNoteEl, () => openNewMenu(e.detail > 0)));
@@ -516,38 +519,35 @@ export function mountExplorer(lifetime: Lifetime): void {
       const value = entries.find((entry) => entry.spec.key === key)?.value;
       return typeof value === "boolean" ? value : fallback;
     };
-    const xmp = toggle(CRAFT_TREE_SHOW_XMP, true);
+    const shows = { xmp: toggle(CRAFT_TREE_SHOW_XMP, true), annotations: toggle(FILES_TREE_SHOW_ANNOTATIONS, false) };
     const thumbs = toggle(CRAFT_TREE_THUMBNAILS, false);
-    if (xmp === showXmp && thumbs === treeThumbs) return;
-    showXmp = xmp;
-    treeThumbs = thumbs;
+    if (shows.xmp === treeShows.xmp && shows.annotations === treeShows.annotations && thumbs === treeThumbs) return;
+    [treeShows, treeThumbs] = [shows, thumbs];
     renderFileList();
   });
   void readCraftTree();
   lifetime.add(onEvent("setting_changed", (event) => {
     if (event.key === FILES_AUTO_REVEAL) void readAutoReveal();
     if (event.key === FILES_LEGACY_FOLDER_PAGES) void readLegacyPages();
-    if (event.key === CRAFT_TREE_SHOW_XMP || event.key === CRAFT_TREE_THUMBNAILS) void readCraftTree();
+    if ([CRAFT_TREE_SHOW_XMP, CRAFT_TREE_THUMBNAILS, FILES_TREE_SHOW_ANNOTATIONS].includes(event.key)) void readCraftTree();
   }));
   lifetime.add(on("active-doc", () => { if (autoReveal) void followActive(); }));
 
   // Una rinomina non è solo una lista invecchiata: l'organizzazione (icona,
   // pin, ordine) è indicizzata per path, e va riletta prima del ridisegno.
-  //
   // **Traslocarla non è più affare di questa shell** (§11.3): la fa il kernel
   // dentro l'operazione che sposta l'identità, quindi vale anche per le
   // rinomine che questa finestra non ha innescato. Qui resta la rilettura —
   // e resta un'iscrizione diretta, non una riga nel `refresh` del pannello,
   // perché il router consegna gli ascoltatori generici prima dei tipizzati e un
   // ridisegno innescato dal registro partirebbe con l'organizzazione vecchia.
-  lifetime.add(
-    onEvent("document_renamed", () => {
-      void (async () => {
-        await loadOrganization();
-        await refreshFromKernel();
-      })();
-    }),
-  );
+  // Sessanta note spostate insieme sono sessanta eventi e una rilettura in
+  // corso più una in attesa, non sessanta (IMP-3804).
+  const afterRenames = new CoalescingQueue();
+  lifetime.add(onEvent("document_renamed", () => void afterRenames.enqueueByKey("rinomina", async () => {
+    await loadOrganization();
+    await refreshFromKernel();
+  })));
 
   // Dentro un lotto (decisione 0011) `index_updated` NON arriva: arriva
   // `batch_ended`, una volta sola. È tutta la differenza fra una rinomina con
@@ -706,6 +706,7 @@ function renderFileList(only: string | null = null): void {
   const nearby = focusedEntry ? neighbours(focusedEntry) : [];
 
   if (only === null || !patchFolder(only)) rebuildTree();
+  markChosen();
 
   // Una voce appena rinominata col fuoco addosso: il fuoco la segue al path
   // nuovo appena l'albero lo disegna. Un ridisegno che arriva prima disegna
@@ -779,7 +780,7 @@ function rebuildTree(): void {
     ? fileListEl.querySelector<HTMLElement>(`.tree-row[draggable="true"][data-path="${CSS.escape(drag.path)}"]`)
     : null;
   fileListEl.innerHTML = "";
-  hiddenXmp = 0;
+  hiddenEntries = 0;
   renderChildren(state.activeSpace ?? "", fileListEl);
   if (held && drag) {
     fileListEl
@@ -787,8 +788,8 @@ function rebuildTree(): void {
       ?.replaceWith(held);
   }
   // Un vault (o uno spazio) senza niente dentro lo dice, e offre il primo gesto.
-  // Gli XMP nascosti non fanno vuoto un vault che ha soltanto quelli.
-  if (fileListEl.childElementCount === 0 && hiddenXmp === 0 && state.vaultRoot !== "" && children(state.activeSpace ?? "")) {
+  // Le voci nascoste non fanno vuoto un vault che ha soltanto quelle.
+  if (fileListEl.childElementCount === 0 && hiddenEntries === 0 && state.vaultRoot !== "" && children(state.activeSpace ?? "")) {
     const li = document.createElement("li");
     li.setAttribute("role", "none");
     li.className = "tree-empty";
@@ -853,7 +854,7 @@ function patchFolder(path: string): boolean {
 /// schermo. Se un giorno l'albero disegnasse tutto e nascondesse col CSS,
 /// questa funzione diventerebbe il posto da cui filtrare — ed è il motivo per
 /// cui è una funzione e non una `querySelectorAll` ripetuta tre volte.
-function treeEntries(): HTMLElement[] {
+export function treeEntries(): HTMLElement[] {
   return Array.from(fileListEl.querySelectorAll<HTMLElement>('li[role="treeitem"]'));
 }
 
@@ -893,133 +894,6 @@ function roving(preferred?: string): void {
   targetLi.tabIndex = 0;
 }
 
-/// Le frecce dentro l'albero (§12.4).
-///
-/// Sono i tasti di un elenco di file, e sono quelli che chiunque prova per
-/// primo: su e giù per scorrere, destra per aprire, sinistra per chiudere o per
-/// risalire, Invio per aprire la nota. L'ascoltatore è **uno**, sul contenitore
-/// — le voci si ridisegnano a ogni giro, e un ascoltatore per riga sarebbe un
-/// ascoltatore in più a ogni ridisegno su elementi già buttati via.
-///
-/// **Un ascoltatore solo sul contenitore vede anche i tasti che non sono suoi**,
-/// ed è il prezzo di quella scelta: la rinomina in posto mette un campo di testo
-/// *dentro* una voce dell'albero (`startRename`), quindi ogni battuta là dentro
-/// risaliva fin qui. Invio confermava la rinomina **e** faceva il `click` sulla
-/// riga, cioè riapriva il path vecchio — che dopo la rinomina non esiste più:
-/// una tab fantasma, e il salvataggio successivo che **ricrea il file appena
-/// rinominato**. Le frecce erano lo stesso difetto in tono minore: il `preventDefault`
-/// impediva di muovere il cursore nel nome che si stava scrivendo. La regola sta
-/// qui e non nel campo — chi mette un input dentro l'albero non deve saperlo —
-/// ed è la stessa che vale per ogni contenitore che ascolta la tastiera dei
-/// propri figli: **i tasti di un campo sono del campo**.
-function treeArrows(lifetime: Lifetime): void {
-  lifetime.listen(fileListEl, "keydown", (e) => {
-    const target = e.target;
-    if (!(target instanceof HTMLElement)) return;
-    if (target.closest("input, textarea, select, [contenteditable]")) return;
-    if ((e.key === "Enter" || e.key === " ") && target.closest("button, a[href]")) return;
-    const current = target.closest<HTMLElement>('li[role="treeitem"]');
-    if (!current) return;
-    // I binding rimappabili prevalgono: un accordo con modificatori (anche su
-    // Invio, Spazio o frecce) è della tastiera globale, non dell'albero.
-    // Ctrl-C e Ctrl-V copiano file da una cartella all'altra, come nel file
-    // manager del sistema. Nessuno dei due è un accordo della tastiera globale.
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "c" || e.key === "v")) {
-      const path = current.dataset.path;
-      if (path === undefined) return;
-      const folder = current.hasAttribute("aria-expanded");
-      e.preventDefault();
-      if (e.key === "c") copyEntries(folder ? [] : pickedOr(path));
-      else void pasteEntries(folder ? path : parentPath(path));
-      return;
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // Tasto Menu / Shift+F10: il contestuale della voce a fuoco, per la stessa
-    // strada del click destro — stesse voci, stessa disponibilità.
-    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
-      e.preventDefault();
-      openRowMenu(current);
-      return;
-    }
-    // Shift+arrows reorder the same siblings as drag-before/after.
-    if (e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-      e.preventDefault();
-      reorderAdjacent(current, e.key === "ArrowUp" ? -1 : 1);
-      return;
-    }
-
-    const entries = treeEntries();
-    const i = entries.indexOf(current);
-    const expanded = current.getAttribute("aria-expanded");
-    const path = current.dataset.path;
-
-    const move = (n: HTMLElement | undefined) => {
-      if (!n) return;
-      for (const v of entries) v.tabIndex = v === n ? 0 : -1;
-      n.focus();
-    };
-
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault();
-        move(entries[i + 1]);
-        return;
-      case "ArrowUp":
-        e.preventDefault();
-        move(entries[i - 1]);
-        return;
-      case "Home":
-        e.preventDefault();
-        move(entries[0]);
-        return;
-      case "End":
-        e.preventDefault();
-        move(entries[entries.length - 1]);
-        return;
-      case "ArrowRight":
-        e.preventDefault();
-        // Chiusa: si apre. Aperta: si scende dentro. È la stessa freccia con
-        // due significati, e sono l'uno la continuazione dell'altro.
-        if (expanded === "false" && path !== undefined) toggleFolder(path);
-        else if (expanded === "true") move(entries[i + 1]);
-        return;
-      case "ArrowLeft": {
-        e.preventDefault();
-        if (expanded === "true" && path !== undefined) {
-          toggleFolder(path);
-          return;
-        }
-        // Altrimenti si risale al genitore, che è il `treeitem` che contiene
-        // questo — non il precedente nell'elenco, che sarebbe un fratello.
-        move(current.parentElement?.closest<HTMLElement>('li[role="treeitem"]') ?? undefined);
-        return;
-      }
-      case "Enter":
-      case " ":
-        e.preventDefault();
-        current.querySelector<HTMLElement>(":scope > .tree-row")?.click();
-        return;
-      // I tasti nudi della keymap dell'albero: un accordo globale non può
-      // esserlo. L'azione è quella di `shell.explorer.rename/trash`.
-      case "F2": {
-        if (path && (renameEntry(path) || renameFolderRow(path))) e.preventDefault();
-        return;
-      }
-      case "Delete": {
-        if (path && entryRow(path)) {
-          e.preventDefault();
-          void trashWithConfirm(path);
-        } else if (path && folderRowOf(path)) {
-          e.preventDefault();
-          void trashFolderWithConfirm(path);
-        }
-        return;
-      }
-      default:
-    }
-  });
-}
-
 /// I figli di una cartella, ricorsivamente: prima le sottocartelle (col loro
 /// sottoalbero, se aperte), poi le note. La folder note non compare tra i
 /// figli: è la cartella stessa, e la apre il click sulla sua riga.
@@ -1055,11 +929,13 @@ function renderChildren(path: string, ul: HTMLElement): void {
     ul.appendChild(li);
   }
   const folderNoteId = folderNoteOf(node, state.handledExtensions, legacyPages);
+  const level = new Set([...node.notes, ...node.files]);
+  const withExtension = namesWithExtension(node.notes, [childName(path), ...node.folders.map((sub) => childName(sub.path)), ...node.files.map(childName)]);
   for (const id of node.notes) {
     if (id === folderNoteId) continue;
-    if (hidesXmp(id)) continue;
+    if (hides(id, level)) continue;
     const li = document.createElement("li");
-    const row = noteRow(id, { draggable: true });
+    const row = noteRow(id, { draggable: true, extension: withExtension.has(id) });
     li.appendChild(row);
     treeEntry(li, row, id);
     // Una nota non si espande: `aria-expanded` su una foglia annuncia «compressa» a chi non ha niente da aprire.
@@ -1067,7 +943,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     ul.appendChild(li);
   }
   for (const id of node.files) {
-    if (hidesXmp(id)) continue;
+    if (hides(id, level)) continue;
     const li = document.createElement("li");
     const row = fileRow(id);
     li.appendChild(row);
@@ -1160,14 +1036,15 @@ const FILES_LEGACY_FOLDER_PAGES = "files.legacy-folder-pages";
 
 const CRAFT_TREE_SHOW_XMP = "craft.tree-show-xmp";
 
+const FILES_TREE_SHOW_ANNOTATIONS = "files.tree-show-annotations";
+
 const CRAFT_TREE_THUMBNAILS = "craft.tree-thumbnails";
 
 /// Vero se la macchina vuole che l'albero segua la nota aperta.
 let autoReveal = false;
 
-/// Falso se la macchina nasconde gli XMP dall'albero (`craft.tree-show-xmp`):
-/// la ricerca, il selettore rapido, i backlink e i tag li trovano ancora.
-let showXmp = true;
+/// Gli XMP e le annotazioni dei PDF che l'albero mostra (`explorer-hiding.ts`).
+let treeShows: TreeShows = TREE_SHOWS_BY_DEFAULT;
 
 /// Vero se la macchina vuole le miniature nell'albero (`craft.tree-thumbnails`).
 let treeThumbs = false;
@@ -1175,13 +1052,13 @@ let treeThumbs = false;
 /// Le miniature dell'albero, vive finché il pannello è montato.
 let thumbnails: TreeThumbnails | null = null;
 
-/// Quanti XMP l'ultimo disegno ha lasciato fuori.
-let hiddenXmp = 0;
+/// Quante voci l'ultimo disegno ha lasciato fuori.
+let hiddenEntries = 0;
 
-/// Un XMP che l'albero non disegna; lo conta.
-function hidesXmp(id: string): boolean {
-  if (showXmp || formatTagOf(id) !== "XMP") return false;
-  hiddenXmp += 1;
+/// Una voce che l'albero non disegna; la conta.
+function hides(id: string, level: ReadonlySet<string>): boolean {
+  if (!hiddenInTree(id, level, treeShows)) return false;
+  hiddenEntries += 1;
   return true;
 }
 
@@ -1353,11 +1230,9 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   const input = document.createElement("input");
   input.value = preset ?? current;
   input.setAttribute("aria-label", current);
-  if (name) {
-    name.replaceWith(input);
-  } else {
-    row.appendChild(input);
-  }
+  if (name) name.replaceWith(input);
+  else row.appendChild(input);
+  const described = showKeptExtension(input, id, folder);
   // Perché il nome non è andato bene, **accanto al campo** e non in un avviso
   // che sparisce: chi corregge ha la frase davanti mentre scrive. Si toglie alla
   // prima battuta, che è già la correzione.
@@ -1369,11 +1244,11 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
     note.textContent = problem;
     (row.querySelector<HTMLElement>(":scope > .tree-row") ?? row).after(note);
     input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", note.id);
+    input.setAttribute("aria-describedby", described ? `${note.id} ${described}` : note.id);
     input.addEventListener("input", () => {
       note.remove();
       input.removeAttribute("aria-invalid");
-      input.removeAttribute("aria-describedby");
+      input.setAttribute("aria-describedby", described ?? "");
     }, { once: true });
   }
   input.focus();
@@ -1395,7 +1270,7 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   const confirm = async (next?: EventTarget | null) => {
     if (closed || busy) return;
     const newItem = input.value.trim();
-    if (!newItem || newItem === current) {
+    if (!newItem || newItem === current || renamedPath(id, newItem, folder) === id) {
       closed = true;
       renderFileList();
       if (!(next instanceof HTMLElement)) entry(id)?.focus();

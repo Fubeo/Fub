@@ -83,7 +83,7 @@ const cell = (value: Value): unknown => {
   return value;
 };
 
-const mount = (views: View[]) => {
+const mount = (views: View[], registry = REGISTRY) => {
   let revision = 1;
   const host = document.createElement("div");
   document.body.append(host);
@@ -155,7 +155,7 @@ const mount = (views: View[]) => {
     queryIndex, invokeCommand,
     viewState: async () => null as never, setViewState: async () => {},
     onOpenDocument: () => {}, revision: () => `r${revision}`,
-    propertyTypes: async () => REGISTRY,
+    propertyTypes: async () => registry,
   });
   surface.buffer.setDoc(source());
   return { host, invokeCommand, views, derivedProps, done: () => { surface.destroy(); host.remove(); } };
@@ -241,6 +241,33 @@ describe("una Base nuova vede le proprietà delle note della sua cartella", () =
       const lane = (name: string) => [...host.querySelectorAll<HTMLElement>(`.base-kanban-column[data-group="${name}"] .base-kanban-card`)].map((card) => card.dataset.doc).sort();
       expect(lane("Bozza")).toEqual(["Redazione/Il pane della nonna.md", "Redazione/Le zucchine di Giulia.md"]);
       expect(lane("Pubblicato")).toEqual(["Redazione/Il brodo lungo.md"]);
+    } finally { done(); }
+  });
+});
+
+describe("la colonna «Collegata da» di una Relazione dichiarata", () => {
+  it("Proprietà la offre fra le nascoste, spuntarla la scrive in order, e il filtro non la propone", async () => {
+    const registry = JSON.stringify({ version: 1, types: { stato: "status", autori: "relation" } });
+    const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: {} }], registry);
+    try {
+      await vi.waitFor(() => expect(rowsShown(host)).toHaveLength(3));
+      await settled(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-columns")!.click();
+      const item = () => popover("base-columns-popover").querySelector<HTMLLIElement>('.base-column[data-column="linked_from.autori"]');
+      await vi.waitFor(() => expect(item()).not.toBeNull());
+      expect(item()!.classList.contains("base-column-hidden")).toBe(true);
+      expect(item()!.querySelector("label")!.textContent).toBe("Collegata da · autori");
+      // Una chiave non dichiarata Relazione non diventa una colonna «Collegata da».
+      expect(popover("base-columns-popover").querySelector('.base-column[data-column="linked_from.stato"]')).toBeNull();
+      item()!.querySelector<HTMLInputElement>("input")!.click();
+      await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("base.view.set", expect.objectContaining({ key: "order", value: JSON.stringify(["linked_from.autori"]) })));
+      await vi.waitFor(() => expect(host.querySelector('.base-table th[data-column="linked_from.autori"]')?.textContent).toContain("Collegata da · autori"));
+      document.querySelectorAll(".base-columns-popover").forEach((each) => each.remove());
+      await settled(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-filter")!.click();
+      press(popover("base-filter-popover"), "Aggiungi una condizione");
+      const subject = popover("base-filter-popover").querySelector<HTMLSelectElement>(".base-filter-subject")!;
+      expect([...subject.options].map((option) => option.value)).not.toContain("linked_from.autori");
     } finally { done(); }
   });
 });

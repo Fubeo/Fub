@@ -388,7 +388,11 @@ perché non si modifica, in un avviso in cima.
   logo esportato da un altro programma, si mostra come immagine del documento
   intero. «Modifica» lo adotta: aggiunge `xmlns:fub` e `fub:version` alla
   radice e lascia il resto com'è. L'adozione è un passo di annulla; annullarla
-  riporta all'immagine.
+  riporta all'immagine, col fuoco su «Modifica». Chi arriva alla scheda con
+  Ctrl+1…9, Ctrl+PagGiù o Ctrl+PagSu entra nell'immagine, non su «Modifica»:
+  Invio lì cambierebbe il file. «Modifica» resta a un Maiusc+Tab. Lo stesso
+  vale per il disegno sopra un PDF: il fuoco va al foglio o all'elenco, mai a
+  un pulsante dell'avviso.
 - **Sola lettura.** Una dichiarazione DOCTYPE, una codifica diversa da UTF-8,
   una versione non valida o più recente, due elementi con lo stesso id, un file
   oltre i limiti dell'editor (`MAX_EDIT_BYTES` e `MAX_ELEMENTS` in

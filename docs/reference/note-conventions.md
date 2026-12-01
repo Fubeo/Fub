@@ -167,6 +167,13 @@ generi: []
   le relazioni verso un tipo (`Tipi/<Nome>`). Legge anche un link senza
   cartella o il nome in testo semplice (`tipo: Libro`), senza distinguere
   maiuscole e minuscole.
+- Il testo semplice nomina un tipo solo se quel tipo c'è: `tipo: fornitore`
+  senza un tipo «fornitore» (come lo scrive l'import da Notion o da un CSV) è
+  una proprietà qualunque, e la nota non dice niente. Un numero o un elenco
+  di testi, lo stesso. Solo un link (`"[[Tipi/Romanzo]]"`, anche senza
+  virgolette) dice che il tipo non c'è, e un valore con più link dice che non
+  nomina un tipo (`note_types::state_of`, in
+  `crates/fub-features/src/note_types.rs`).
 - Due tipi con lo stesso nome in sottocartelle diverse vanno nominati col
   percorso: il nome solo non sceglie, e la nota lo dice.
 - «Nuova nota di un tipo» (`note.from_type`) scrive `tipo`, poi le proprietà
@@ -181,8 +188,9 @@ generi: []
   campo della forma sbagliata) lascia la nota com'è: il pannello delle
   proprietà dice che cosa non va, e i due comandi non scrivono niente.
 - Rinominare o spostare un tipo non aggiorna i `tipo` delle note: i link
-  del frontmatter non sono nel grafo dei link, e la nota dice che il tipo non
-  c'è finché `tipo` non lo nomina di nuovo.
+  del frontmatter non sono nel grafo dei link, e la nota scritta col link
+  dice che il tipo non c'è finché `tipo` non lo nomina di nuovo; quella
+  scritta in testo semplice torna una nota senza tipo.
 
 ## Il promemoria di un compito
 

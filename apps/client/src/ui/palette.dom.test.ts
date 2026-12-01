@@ -179,6 +179,37 @@ describe("combobox della palette", () => {
     expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply"]);
   });
 
+  /// IMP-4805: «Nota di oggi» crea un documento solo, come «Nuova nota»; il
+  /// suo raggio è `document`, quindi Invio la esegue senza il passo
+  /// «Anteprima» → «Applica», che resta a chi tocca più note.
+  it("un comando che crea una nota sola parte con Invio, in un passo, senza piano", async () => {
+    const text = (name: string) => ({ name, title: name, description: "", kind: { kind: "text" as const }, required: false });
+    const daily = (reach: "document" | "vault"): CommandSpec => ({
+      ...command("note.daily", "Nota di oggi"),
+      params: [text("date"), text("folder"), text("template")],
+      scope: { writes: true, reach, reversible: true },
+    });
+    fake.invokeCommand.mockResolvedValue({ notify: null, effect: { kind: "navigate", doc: "Diario/2026-11-29.md" }, undo: null, partial: null });
+    const { input } = await openPalette([daily("document")]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    const form = document.querySelector<HTMLFormElement>("#command-palette form")!;
+    expect(form.querySelector<HTMLButtonElement>("button[type=submit], button.primary")?.textContent).not.toMatch(/Anteprima/);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(host.onEffect).toHaveBeenCalledWith({ kind: "navigate", doc: "Diario/2026-11-29.md" }));
+    expect(fake.invokeCommand.mock.calls.map((call) => [call[0], call[2]])).toEqual([["note.daily", "apply"]]);
+    expect(document.getElementById("command-palette")).toBeNull();
+
+    // La stessa forma con raggio sul vault passerebbe dal piano: è il raggio
+    // a decidere, non il nome del comando.
+    closeCommandPalette();
+    fake.invokeCommand.mockClear();
+    const again = await openPalette([daily("vault")]);
+    again.input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    document.querySelector<HTMLFormElement>("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(fake.invokeCommand).toHaveBeenCalled());
+    expect(fake.invokeCommand.mock.calls[0]![2]).toBe("dry_run");
+  });
+
   it("un «Applica» rifiutato dice perché e si ripreme, rimesso a posto il vault (UX-6204)", async () => {
     const vaultCommand: CommandSpec = {
       ...command("vault.cmd", "Sul vault"),

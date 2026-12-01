@@ -28,13 +28,40 @@ export const NAME_FAULT: Record<NameFault, Key> = {
   "too-long": "name_fault.too_long",
 };
 
+/// L'estensione che la rinomina tiene, col punto (`.docx`): l'ultimo pezzo
+/// dopo un punto del nome del file, `""` per un file senza. È la stessa
+/// divisione di `pageName`, così il campo (il nome senza estensione) e il
+/// suffisso fisso accanto ricompongono il nome intero: `archivio.tar.gz` è
+/// `archivio.tar` più `.gz`, `.gitignore` e `LEGGIMI` non hanno estensione.
+export function keptExtension(path: string): string {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot > 0 ? base.slice(dot) : "";
+}
+
 /// `p/Nome.md` con un altro nome di pagina: stessa cartella, stessa estensione.
 /// Un titolo con delle cartelle sposta il file: vedi [`placedTitle`].
+///
+/// L'estensione la mette la rinomina: chi la scrive lo stesso (`Nome.docx` su
+/// un `.docx`, anche `Nome.DOCX`) non la ritrova doppia (UX-3804). Scritta, si
+/// toglie senza badare alle maiuscole e resta quella del file, con le sue
+/// lettere: il tipo del file non cambia rinominandolo. Un'altra estensione
+/// scritta (`Nome.txt` su un `.docx`) è parte del nome, come prima.
 export function renamedPath(from: string, name: string): string {
   const slash = from.lastIndexOf("/");
-  const dot = from.lastIndexOf(".");
-  const ext = dot > slash ? from.slice(dot) : "";
-  return normalizedName(`${placedTitle(slash === -1 ? "" : from.slice(0, slash), name)}${ext}`);
+  const ext = keptExtension(from);
+  return normalizedName(`${placedTitle(slash === -1 ? "" : from.slice(0, slash), withoutExtension(name, ext))}${ext}`);
+}
+
+/// `name` senza `ext` in fondo, se c'è e se resta un nome: `.docx` da solo non
+/// è un nome con l'estensione, e decide la regola dei nomi che cosa farne.
+function withoutExtension(name: string, ext: string): string {
+  const typed = name.trim();
+  if (ext === "" || typed.length <= ext.length) return typed;
+  const tail = typed.slice(typed.length - ext.length);
+  if (tail.toLowerCase() !== ext.toLowerCase()) return typed;
+  const rest = typed.slice(0, typed.length - ext.length);
+  return rest.endsWith("/") ? typed : rest;
 }
 
 /// Il percorso, dalla radice del vault, che un titolo scritto in una pagina

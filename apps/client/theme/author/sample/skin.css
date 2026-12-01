@@ -3228,7 +3228,8 @@ kbd,
   background: var(--bg-hover);
 }
 
-.inspector-tab {
+.inspector-tab,
+.inspector-more {
   display: inline-flex;
   flex: 1 1 0;
   align-items: center;
@@ -3243,7 +3244,29 @@ kbd,
   cursor: pointer;
 }
 
-.inspector-tab:hover {
+/* Una scheda non scende sotto il bersaglio minimo (WCAG 2.5.8): quelle che
+   non ci stanno vanno nel menu «altre» (`ui/inspector-tabs.ts`), che è largo
+   quanto una scheda stretta. */
+.inspector-tab {
+  min-width: 24px;
+}
+.inspector-more {
+  flex: none;
+  width: 24px;
+}
+
+/* La riga fra le schede della nota e quelle del vault: un filo nel pozzetto. */
+.inspector-tabs-sep {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-1) 1px;
+  background: var(--border);
+}
+
+.inspector-tab:hover,
+.inspector-more:hover,
+.inspector-more[aria-expanded="true"] {
   background: var(--overlay-hover);
   color: var(--text);
 }
@@ -4459,6 +4482,12 @@ kbd,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* L'estensione di una voce che accanto ha una nota col suo stesso nome
+   (`Indice letture.base`), in grafite: distingue senza gridare. */
+.row-ext {
+  color: var(--muted);
+  flex: 0 0 auto;
+}
 /* Un nome diviso dove smette di somigliare ai fratelli (`panels/tree-names.ts`):
    l'inizio in comune si stringe per primo, fino a tre caratteri e i puntini, e
    la parte che distingue resta in vista. Se neanche quella ci sta, si taglia
@@ -4674,6 +4703,17 @@ kbd,
   display: block;
   margin: var(--space-1) 0;
 }
+/* L'estensione che la rinomina tiene, accanto al campo e fuori dal testo
+   (UX-3804): attenuata come un suffisso, mai tagliata, così chi scrive sa che
+   c'è già e non la ripete. */
+.tree-rename-ext {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
 /* La cartella nuova nasce dentro quella da cui la si è chiesta: rientra di
    un livello, come le righe che le staranno accanto. */
 [role="treeitem"] > .new-folder {
@@ -4827,6 +4867,14 @@ kbd,
 [role="treeitem"][data-picked] > .tree-row {
   box-shadow: inset 2px 0 0 var(--accent);
   font-weight: inherit;
+}
+
+/* **La cartella scelta**: l'ultima cliccata, dove nasce il prossimo file
+   nuovo (`explorer-chosen.ts`). Lo stesso segno a sinistra della scelta
+   multipla, senza il foglietto sollevato della nota aperta: si sceglie un
+   posto, non si apre un foglio. */
+[role="treeitem"][data-chosen] > .tree-row {
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 /* Il nome rifiutato, accanto al campo di rinomina: la frase sotto la riga,
@@ -5710,7 +5758,7 @@ kbd,
 .pane-tabs[data-scrolled="end"] > .tab-new,
 .pane-tabs[data-scrolled="both"] > .tab-new {
   background: var(--bg);
-  box-shadow: calc(-1 * var(--space-4)) 0 var(--space-4) var(--bg), var(--space-2) 0 0 var(--bg);
+  box-shadow: calc(-1 * var(--space-8)) 0 var(--space-8) var(--bg), var(--space-2) 0 0 var(--bg);
 }
 .pane-tabs[data-scrolled="end"] > .tab-new:hover,
 .pane-tabs[data-scrolled="both"] > .tab-new:hover {
@@ -12590,6 +12638,38 @@ button.cm-fub-page-icon:focus-visible {
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-bold);
 }
+/* Il campo della casella del nome ha l'aspetto del nome che era: niente
+   cornice né fondo. Scrivendoci diventa carta col testo pieno e l'anello
+   dentro il suo bordo, come il riquadro della griglia: fuori lo taglierebbe
+   la barra. */
+.grid-name-box {
+  padding: 0 var(--space-3);
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+}
+.grid-name-box:focus {
+  background: var(--sheet);
+  color: var(--text);
+}
+.grid-name-box:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring);
+}
+.grid-name-box[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--danger);
+}
+.grid-cell-name-error {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
 /* La formula sta al centro della sua barra, con un margine dal nome. È una
    riga sola: evidenziarla come «riga attiva» la tingerebbe sempre tutta. */
 .grid-formula-editor .cm-editor .cm-content {
@@ -14651,6 +14731,31 @@ input.canvas-toolbar-item {
 .canvas-node-link.selected > .canvas-node-handle > .canvas-connect {
   opacity: 1;
 }
+/* «Apri» (UX-718): un'azione testuale della testata, d'accento come
+   «Estrai in una nota…»; compare come →. */
+.canvas-node-open {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-chip);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  opacity: 0;
+}
+.canvas-node-open:hover,
+.canvas-node-open:focus-visible {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.canvas-node-open:active {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+}
+.canvas-node-file:hover > .canvas-node-handle > .canvas-node-open,
+.canvas-node-file[data-hover-held] > .canvas-node-handle > .canvas-node-open,
+.canvas-node-file:focus-within > .canvas-node-handle > .canvas-node-open,
+.canvas-node-file.selected > .canvas-node-handle > .canvas-node-open {
+  opacity: 1;
+}
 /* La scheda attiva (T14, D-10 a, prototipo T25): l'accento pieno e un alone,
    «Esc per uscire» nella riga del titolo; il → non serve mentre si lavora
    dentro. La scheda in scrittura (T41) è attiva anche lei: stesso anello. */
@@ -15168,6 +15273,26 @@ input.canvas-toolbar-item {
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
+/* Il nome del gruppo in scrittura (UX-716): la voce dell'etichetta, nel suo
+   posto (il riempimento del campo esce dal margine del corpo), sulla carta
+   del campo; il gruppo che sale sopra le schede resta trasparente, così le
+   schede si vedono. */
+.canvas-node-group:has(> .canvas-card-body > .canvas-field-editor) {
+  background: transparent;
+}
+.canvas-node-group > .canvas-card-body > .canvas-field-editor {
+  width: calc(100% + 2 * var(--space-3));
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.canvas-node-group > .canvas-card-body > .canvas-field-editor::placeholder {
+  color: var(--muted);
+}
 .canvas-group-bg {
   display: block;
   margin-top: var(--space-2);
@@ -15205,9 +15330,19 @@ input.canvas-toolbar-item {
   text-align: left;
   white-space: normal;
 }
+/* «Estrai in una nota…» (UX-715) non sta su ogni scheda: compare come →, al
+   passaggio, col fuoco o con la scheda scelta. Resta nel flusso (solo
+   l'opacità cambia), così il taglio sulle righe intere non si muove. */
 .canvas-convert-note {
   display: block;
   margin-top: var(--space-3);
+  opacity: 0;
+}
+.canvas-node:hover .canvas-convert-note,
+.canvas-node[data-hover-held] .canvas-convert-note,
+.canvas-node:focus-within .canvas-convert-note,
+.canvas-node.selected .canvas-convert-note {
+  opacity: 1;
 }
 .canvas-convert-note:hover,
 .canvas-convert-note:focus-visible,
@@ -17643,6 +17778,78 @@ input.canvas-toolbar-item {
   background-color: color-mix(in oklab, var(--doc-comment, var(--doc-link)) 16%, transparent);
   border-bottom: 2px solid var(--doc-comment, var(--doc-link));
 }
+/* Il testo del commento acceso (il fumetto toccato, o il cursore nel testo):
+   lo stesso colore, più pieno. */
+.rich-comment-on {
+  background-color: color-mix(in oklab, var(--doc-comment, var(--doc-link)) 36%, transparent);
+}
+/* I commenti a margine (`editors/rich/margin.ts`): un fumetto dell'interfaccia
+   accanto alla carta, col filo del colore dei commenti a sinistra, lo stesso
+   del testo che commenta. Acceso, il filo diventa un bordo intero. */
+.rich-margin-note {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--doc-comment, var(--doc-link));
+  border-radius: var(--radius-md);
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+  font: var(--weight-regular) var(--text-sm) / 1.4 var(--font-ui);
+  cursor: default;
+}
+/* Un commento risolto resta, più tenue, come in Word. */
+.rich-margin-note[data-done] {
+  color: var(--muted);
+}
+.rich-margin-note[data-active] {
+  border-color: var(--doc-comment, var(--doc-link));
+  box-shadow: var(--shadow-2);
+}
+.rich-margin-note:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.rich-margin[data-mode="sign"] .rich-margin-note {
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.rich-margin-head strong {
+  font-weight: var(--weight-bold);
+}
+.rich-margin-head time,
+.rich-margin-done,
+.rich-margin-lost {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.rich-margin-reply {
+  border-top: 1px solid var(--border);
+}
+.rich-margin-lost {
+  font-style: italic;
+}
+/* Nello stretto, il segno sul margine destro della carta: un tondo col
+   numero dei messaggi, nel colore dei commenti. */
+.rich-margin-sign {
+  border: 1px solid var(--doc-comment, var(--doc-link));
+  border-radius: var(--radius-pill);
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+  font: var(--weight-bold) var(--text-xs) / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rich-margin-sign:hover {
+  background: var(--bg-hover);
+}
+.rich-margin-sign[data-active],
+.rich-margin-sign[aria-expanded="true"] {
+  background: color-mix(in oklab, var(--doc-comment, var(--doc-link)) 24%, var(--bg-elev));
+}
+.rich-margin-sign:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
 /* L'ondulata: rossa per l'ortografia, ambra per la grammatica, come nelle
    note. Il blu sulla carta dice già collegamento. */
 .rich-proof-spelling {
@@ -17858,6 +18065,23 @@ input.canvas-toolbar-item {
   display: flex;
   flex: none;
   gap: var(--space-3);
+}
+/* La riga che apre il gruppo dei promemoria già suonati (impostazione
+   «All'avvio, anche i promemoria già suonati»): un'intestazione sommessa,
+   non una riga da spuntare. La riga dopo di lei non ripete il filetto. */
+.reminders-group {
+  padding: var(--space-5) 0 var(--space-2);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.reminders-group:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.reminders-group + .reminders-row {
+  border-top: 0;
 }
 .reminders-more {
   padding: var(--space-4) 0 0;
@@ -23201,6 +23425,11 @@ h6.ui-heading {
 .ui-table td:has(> .ui-button) {
   text-align: center;
 }
+/* Nella griglia dei giorni il numero della settimana sta a metà della riga,
+   all'altezza dei bottoni accanto, invece che in cima alla cella. */
+.ui-table:has(td > .ui-button) td {
+  vertical-align: middle;
+}
 .ui-table td > .ui-button {
   /* Tondo quando la colonna ha posto, più stretto quando non ne ha. */
   min-width: min(2.5em, 100%);
@@ -28178,10 +28407,11 @@ h6.ui-heading {
 }
 
 /* --- i due centri ----------------------------------------------------------- */
-/* Scendono dalla barra del titolo, dove stanno i loro bottoni, e stanno
-   **affiancati** e non sovrapposti: sono due interruttori indipendenti, e chi
-   ne apre uno mentre l'altro è aperto non deve trovarsi un riquadro sopra
-   l'altro. La testa resta ferma e scorre l'elenco. */
+/* Scendono dalla barra del titolo, ciascuno sotto il suo bottone, col bordo
+   destro allineato al suo (`--dock-right`, lo misura `ui/notify.ts`): tutti e
+   due allo stesso modo, come un menu aperto da un pulsante. Ne sta aperto uno
+   alla volta, così non si coprono. Dove la finestra non basta si fermano al
+   margine. La testa resta ferma e scorre l'elenco. */
 .dock-panel {
   position: fixed;
   top: calc(var(--titlebar-h) + var(--space-2));
@@ -28202,15 +28432,11 @@ h6.ui-heading {
   overflow: hidden;
 }
 
-.dock-panel--notify {
-  right: var(--space-5);
-}
-
-/* Largo quanto l'altro più i due margini: gli sta accanto. Dove la finestra è
-   troppo stretta per tenerli affiancati non esce dal bordo sinistro: si ferma
-   al margine e si sovrappone all'altro. */
+/* Una regola sola per i due: prima Notifiche stava al margine e Attività
+   sospeso a sinistra, lontano dal suo bottone (UX-002). */
+.dock-panel--notify,
 .dock-panel--activity {
-  right: min(calc(360px + 2 * var(--space-5)), calc(100vw - 360px - var(--space-5)));
+  right: clamp(var(--space-5), var(--dock-right, var(--space-5)), calc(100vw - 360px - var(--space-5)));
 }
 
 .dock-panel > .panel-title {
@@ -30648,6 +30874,21 @@ h6.ui-heading {
    si chiede. */
 .modale .palette-form > p {
   margin: 0;
+}
+/* Il messaggio tecnico di un guasto (UX-039): intero, selezionabile, che va a
+   capo invece di allargare la finestra, e scorre se è lungo. */
+.modale .palette-detail {
+  margin: 0;
+  max-height: 12em;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--bg-input);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 /* Un colore: il codice e, accanto, il selettore del sistema, un quadrato
@@ -33731,6 +33972,35 @@ h6.ui-heading {
   .tema-diagnosi-perche {
     grid-column: 1 / -1;
   }
+}
+
+/* ── skin/settings-gruppi.css ───────────────────────────────────────────── */
+
+/* I titoli dentro un gruppo lungo delle Impostazioni. */
+
+/* Un gruppo di quaranta righe si legge a pezzi: «Scrittura», «Cursore e
+ * righe», «Barre e menu». Il titolo sta fra le righe della scheda, fratello
+ * loro, e ha la voce del titolo di un gruppo di componenti: piccolo, attenuato,
+ * un gradino sotto il titolo della sezione. Il filo fra due sottogruppi lo
+ * porta il titolo (la regola della scheda glielo dà come a ogni figlio dopo il
+ * primo); la prima riga sotto il titolo non ne porta un secondo. Le classi
+ * della scheda e della riga sono del pezzo `settings`: qui `:nth-child(n)`
+ * dà ai selettori lo stesso peso di quelli della scheda, e il pezzo viene
+ * dopo, quindi vince. */
+.settings-subgroup-title:nth-child(n) {
+  margin: 0;
+  padding: var(--space-8) 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.settings-subgroup-title:nth-child(n):first-child {
+  padding-top: var(--space-4);
+}
+
+.settings-subgroup-title + :nth-child(n) {
+  border-top: 0;
 }
 
 /* ── skin/welcome.css ───────────────────────────────────────────────────── */

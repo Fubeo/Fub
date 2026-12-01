@@ -512,9 +512,111 @@ describe("la scheda del doppio clic non copre quelle accanto (IMP-3808)", () => 
     }
     const born = bornAfter(engine, ["c"]);
     expect(born).toHaveLength(2);
-    // La prima dove dice il clic, nel vuoto; la seconda accanto.
-    expect(born[0]).toMatchObject({ x: 1000, y: 1000 });
+    // La prima attorno al punto del clic, nel vuoto (UX-616); la seconda accanto.
+    expect(born[0]).toMatchObject({ x: 840, y: 920 });
     expect(overlaps(born[0]!, born[1]!)).toBe(false);
+    engine.destroy();
+  });
+});
+
+describe("il doppio clic nel vuoto mette la scheda attorno al punto, come Obsidian (UX-616)", () => {
+  /** Il doppio clic del mouse nel vuoto, nel punto `x`, `y` della lavagna. */
+  function doubleClickAt(host: HTMLElement, x: number, y: number): void {
+    const at = screenOf(host, x, y);
+    viewportOf(host).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: at.clientX, clientY: at.clientY }));
+  }
+
+  it("la scheda nuova ha il centro nel punto del clic, già in scrittura", () => {
+    const { engine, host } = mounted(ONE);
+    doubleClickAt(host, 1000, 1000);
+    const born = bornAfter(engine, ["c"]);
+    expect(born).toHaveLength(1);
+    expect(born[0]).toMatchObject({ width: 320, height: 160 });
+    expect(born[0]!.x + born[0]!.width / 2).toBe(1000);
+    expect(born[0]!.y + born[0]!.height / 2).toBe(1000);
+    expect(document.activeElement).toBe(host.querySelector(".canvas-text-editor"));
+    engine.destroy();
+  });
+
+  it("i passi del collaudo: il punto del doppio clic dopo, più in basso a destra, resta vuoto e fa un'altra scheda", () => {
+    const { engine, host } = mounted(ONE);
+    // Le distanze della sonda del collaudo, fra il primo e il secondo doppio clic.
+    const first = { x: 1000, y: 1000 };
+    const next = { x: first.x + 220, y: first.y + 140 };
+    doubleClickAt(host, first.x, first.y);
+    const field = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")!;
+    field.value = "Newsletter 47";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    key(field, { key: "Escape" });
+    const card = bornAfter(engine, ["c"])[0]!;
+    const covers = (point: { x: number; y: number }) =>
+      point.x >= card.x && point.x <= card.x + card.width && point.y >= card.y && point.y <= card.y + card.height;
+    // Con l'angolo nel punto del clic la scheda copriva il punto dopo, e il
+    // secondo testo finiva nella prima scheda.
+    expect(covers(first)).toBe(true);
+    expect(covers(next)).toBe(false);
+    doubleClickAt(host, next.x, next.y);
+    const second = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")!;
+    second.value = "Newsletter 48";
+    second.dispatchEvent(new Event("input", { bubbles: true }));
+    key(second, { key: "Escape" });
+    const born = bornAfter(engine, ["c"]);
+    expect(born.map((node) => node.text)).toEqual(["Newsletter 47", "Newsletter 48"]);
+    expect(overlaps(born[0]!, born[1]!)).toBe(false);
+    engine.destroy();
+  });
+
+  it("vicino al bordo della vista la scheda rientra tutta, invece di uscire a metà", () => {
+    const { engine, host } = mounted(ONE);
+    viewportOf(host).getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 }) as DOMRect;
+    // L'angolo in alto a sinistra della vista, in unità della lavagna.
+    const camera = cameraOf(host);
+    const corner = { x: -camera.x / camera.zoom, y: -camera.y / camera.zoom };
+    // Col centro nel punto, metà scheda finirebbe a sinistra e sopra la vista.
+    doubleClickAt(host, corner.x + 20, corner.y + 20);
+    const born = bornAfter(engine, ["c"]);
+    expect(born).toHaveLength(1);
+    expect(born[0]!.x).toBeGreaterThanOrEqual(corner.x + 16);
+    expect(born[0]!.y).toBeGreaterThanOrEqual(corner.y + 16);
+    expect(born[0]!.x + born[0]!.width).toBeLessThanOrEqual(corner.x + 800 / camera.zoom);
+    engine.destroy();
+  });
+});
+
+describe("«Aggiungi gruppo» abbraccia le schede scelte (UX-6302)", () => {
+  /** I gruppi della lavagna, come stanno nel documento. */
+  function groupsOf(engine: CanvasEngine) {
+    return (JSON.parse(engine.getDoc()).nodes as Array<{ id: string; type: string; x: number; y: number; width: number; height: number }>)
+      .filter((node) => node.type === "group");
+  }
+
+  it("con una scheda scelta il gruppo le sta attorno con 24 di margine, non copre la vicina, ed è scelto lui", () => {
+    const { engine, host } = mounted(BOARD);
+    pointer(handleOf(host, "a"), "pointerdown", { pointerId: 1, button: 0, buttons: 1, ...screenOf(host, 20, 10) });
+    pointer(viewportOf(host), "pointerup", { pointerId: 1, button: 0, buttons: 0, ...screenOf(host, 20, 10) });
+    expect(engine.selection().nodes).toEqual(["a"]);
+    host.querySelector<HTMLButtonElement>('[data-canvas-action="add-group"]')!.click();
+    const groups = groupsOf(engine);
+    expect(groups).toHaveLength(1);
+    // 24 per lato attorno a 200×100, con l'altezza agganciata alla griglia di 8.
+    expect(groups[0]).toMatchObject({ x: -24, y: -24, width: 248, height: 152 });
+    expect(overlaps(groups[0]!, nodeOf(engine, "b")!)).toBe(false);
+    expect(engine.selection().nodes).toEqual([groups[0]!.id]);
+    // Un passo solo: un annulla toglie il gruppo.
+    engine.undo();
+    expect(groupsOf(engine)).toEqual([]);
+    engine.destroy();
+  });
+
+  it("senza scelta il gruppo vuoto nasce in un posto libero, non sopra la scheda al centro della vista", () => {
+    const { engine, host } = mounted(ONE);
+    expect(engine.selection().nodes).toEqual([]);
+    host.querySelector<HTMLButtonElement>('[data-canvas-action="add-group"]')!.click();
+    const groups = groupsOf(engine);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ width: 480, height: 320 });
+    expect(overlaps(groups[0]!, nodeOf(engine, "c")!)).toBe(false);
     engine.destroy();
   });
 });

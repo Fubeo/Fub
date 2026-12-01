@@ -9,6 +9,7 @@ import type {
   GridSelection as GridCommandSelection,
 } from "../../host/contract";
 import { errorText, isErrorKind } from "../../host/errors";
+import { gridRefusalOf, gridRefusalText } from "./refusals";
 import { t } from "../../i18n/strings";
 import { type GridSelection } from "./model";
 import { cellA1, parseCellA1, parseRangeA1, rangeA1, type GridRange } from "./merges";
@@ -275,11 +276,15 @@ export const commandsMethods = {
       if (!current()) return false;
       // Niente da annullare o da ripetere non è un errore da dire.
       if (history && isErrorKind(error, "bad_args")) return true;
+      // Un rifiuto col codice del provider si dice nella lingua di chi
+      // guarda, non con la prosa inglese del motore.
+      const refusal = gridRefusalOf(error);
+      const reason = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
       if (done) {
-        done({ ok: false, error: errorText(error) });
+        done(refusal ? { ok: false, error: reason, refusal } : { ok: false, error: reason });
         return true;
       }
-      this._refuse(t("grid.workbook.command_failed", { error: errorText(error) }));
+      this._refuse(t("grid.workbook.command_failed", { error: reason }));
       // La transazione del provider non ha cambiato niente: le celle
       // mostrate in anticipo dalle modifiche in coda restano le sue.
       return true;
@@ -356,7 +361,15 @@ export const commandsMethods = {
       void this._loadViewport();
     }
     this._selection = this._clampedSelection(next);
-    this._ensureVisible(this._selection.focus);
+    // Righe o colonne intere (Inserisci o Elimina righe, e il loro annulla:
+    // UX-6402): la vista porta in vista la riga o la colonna, non l'altro
+    // capo della selezione, che sta all'ultima colonna o all'ultima riga.
+    const sheet = this._sheet();
+    const whole = area ?? { rowStart: active.row, rowEnd: active.row, columnStart: active.column, columnEnd: active.column };
+    this._ensureVisible(this._selection.focus, {
+      columns: !(whole.columnStart === 0 && whole.columnEnd >= sheet.columns.length - 1),
+      rows: !(whole.rowStart === 0 && whole.rowEnd >= sheet.rows.length - 1),
+    });
     if (!this._editing) this._syncFormulaBar();
     this._render();
     this._options.onSelectionChange();

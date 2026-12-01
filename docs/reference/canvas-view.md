@@ -408,11 +408,11 @@ scrive i nomi sulle schede.
   testo cambia; la scheda che prende il fuoco ha subito il suo.
 - **Mai l'id interno.** Il pulsante → («Collega: Scheda di testo Idee») e il
   campo che scrive («Modifica il testo: …») dicono la specie e il nome della
-  scheda come la testata del menu. Il titolo della testata è il nome di un
-  testo (`textCardName`), il file, l'indirizzo o l'etichetta; una scheda che
+  scheda come la testata del menu. Il titolo della testata è il file, l'indirizzo o l'etichetta; una scheda che
   non ha ancora niente da dire, come un testo appena nato mentre si scrive,
-  mostra la sua specie («Scheda di testo», «Gruppo»). Il titolo grande da
-  lontano resta vuoto.
+  mostra la sua specie («Scheda di testo», «Gruppo»). Un testo col nome
+  (`textCardName`) non lo ripete nella testata, dove il corpo lo mostra già
+  (`headTitle`, UX-715): il nome resta nel → e nel titolo grande da lontano.
 - **La regione viva** della tela (quella di «Niente da annullare.») dice ciò
   che un commit ha cambiato: «Hai tolto dalla lavagna: …», «Hai collegato … a
   …», «Hai spostato: …» (una frase, in quest'ordine), o quante schede. Testo,

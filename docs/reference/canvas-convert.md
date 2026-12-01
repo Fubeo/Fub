@@ -19,7 +19,8 @@ misura, colore, fili e inchiostro (`fub:ink` della scheda).
 
 ## Estrai in una nota…
 
-Su una scheda di testo sola (anche dal pulsante nel corpo della scheda).
+Su una scheda di testo sola (anche dal pulsante nel corpo della scheda, che si
+vede solo col puntatore sopra, col fuoco dentro o con la scheda scelta: UX-715).
 Chiede solo il nome della nota:
 
 - il nome proposto viene dalla prima riga del testo, senza i `#` di un

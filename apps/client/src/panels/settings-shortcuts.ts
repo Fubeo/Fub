@@ -2,18 +2,19 @@
 import { api } from "../host/ipc";
 import { settings } from "../host/query";
 import {
-  allCommands,
   displayBinding,
   keybindingIssues,
   keybindingKey,
   keyboardPlatform,
   reservedChord,
+  shortcutCommands,
   validateKeybinding,
   type CommandEntry,
   type KeybindingValidation,
 } from "../ui/commands";
 import { t, type Key } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
+import { proseNodes } from "../ui/prose";
 import { normalizeSearch } from "./settings-model";
 import { DRAW_KEYS_SETTING, riempiTastiDisegno } from "./settings-disegno";
 import { row } from "./settings-vault";
@@ -50,7 +51,7 @@ async function drawSuggestedKeys(): Promise<HTMLElement[]> {
   const keys = Object.keys(suggested);
   if (keys.length === 0) return [];
 
-  const forKey = new Map(allCommands().map((c) => [keybindingKey(c.id), c.title]));
+  const forKey = new Map(shortcutCommands().map((c) => [keybindingKey(c.id), c.title]));
   const box = document.createElement("div");
   box.className = "settings-banner";
   box.append(row("setting-label", t("settings.vault_keys.title", { count: keys.length })));
@@ -133,8 +134,12 @@ function shortcutDiagnostic(command: CommandEntry, binding: string, commands: Co
 export async function renderShortcuts(): Promise<HTMLElement[]> {
   const [entries, suggested] = await Promise.all([settings(), drawSuggestedKeys()]);
   const byKey = new Map(entries.map((entry) => [entry.spec.key, entry]));
-  const commands = allCommands();
-  const nodes: HTMLElement[] = [...suggested, row("muted settings-note", t("settings.shortcuts_hint"))];
+  const commands = shortcutCommands();
+  // La spiegazione nomina i tasti come si scrivono: in monospazio, non fra
+  // apici inversi (`ui/prose.ts`).
+  const hint = row("muted settings-note", "");
+  hint.replaceChildren(...proseNodes(t("settings.shortcuts_hint")));
+  const nodes: HTMLElement[] = [...suggested, hint];
   let count = 0;
   const addCommand = (parts: SectionParts, command: CommandEntry, label?: string, description?: string) => {
     const entry = byKey.get(keybindingKey(command.id));

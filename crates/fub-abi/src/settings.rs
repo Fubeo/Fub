@@ -272,6 +272,20 @@ pub struct SettingSpec {
     /// dal suo titolo) è la forma giusta il giorno che i gruppi diventeranno
     /// ordinabili o annidati; oggi sarebbero due campi per dire una cosa.
     pub group: Text,
+    /// Sotto quale titolo, **dentro** il gruppo. Vuoto = in testa al gruppo,
+    /// senza titolo.
+    ///
+    /// Un gruppo di quaranta righe senza un titolo in mezzo non si legge
+    /// (UX-029): il form lo divide in sottogruppi, nell'ordine in cui il
+    /// sottogruppo compare la prima volta, come fa coi gruppi. È un [`Text`]
+    /// per la stessa ragione di `group`, e il raggruppamento è per titolo
+    /// risolto allo stesso modo. Si aggiunge al contratto **senza toccarlo**:
+    /// assente nel JSON vale vuoto, e vuoto non si scrive, quindi chi non lo
+    /// conosce legge e riceve gli stessi byte di prima. Il record WIT non lo
+    /// porta: un componente WASM dichiara impostazioni senza sottogruppo, ed
+    /// esce col campo vuoto da ogni conversione.
+    #[serde(default, skip_serializing_if = "Text::is_empty")]
+    pub subgroup: Text,
     pub scope: SettingScope,
     pub kind: SettingKind,
     /// **Un programma la può scrivere?**
@@ -314,6 +328,7 @@ impl SettingSpec {
             label: label.into(),
             description: Text::default(),
             group: Text::default(),
+            subgroup: Text::default(),
             scope: SettingScope::Vault,
             kind,
             program_writable: false,
@@ -327,6 +342,12 @@ impl SettingSpec {
 
     pub fn grouped(mut self, group: impl Into<Text>) -> Self {
         self.group = group.into();
+        self
+    }
+
+    /// Il titolo del sottogruppo, dentro il gruppo (vedi [`Self::subgroup`]).
+    pub fn subgrouped(mut self, subgroup: impl Into<Text>) -> Self {
+        self.subgroup = subgroup.into();
         self
     }
 
@@ -513,6 +534,7 @@ impl Localize for SettingSpec {
         visit(&mut self.label);
         visit(&mut self.description);
         visit(&mut self.group);
+        visit(&mut self.subgroup);
         self.kind.visit_texts(visit);
     }
 }

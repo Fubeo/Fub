@@ -279,16 +279,16 @@ pub(super) fn strings(language: &str) -> Vec<(&'static str, &'static str)> {
         (
             S_TILES_SETTING_DESC,
             pick(
-                "I riquadri mostrati, nell'ordine: pinned, recent, tasks, base, month.",
-                "The tiles shown, in order: pinned, recent, tasks, base, month.",
+                "I riquadri mostrati, nell'ordine, ognuno col suo nome: `pinned` (Appuntate), `recent` (Recenti), `tasks` (Compiti di oggi), `base` (Base), `month` (Il mese).",
+                "The tiles shown, in order, each by its name: `pinned` (Pinned), `recent` (Recent), `tasks` (Today's tasks), `base` (Base), `month` (This month).",
             ),
         ),
         (S_BASE_SETTING, pick("Base della Scrivania", "Desk Base")),
         (
             S_BASE_SETTING_DESC,
             pick(
-                "Il percorso del file .base mostrato nel riquadro «Base».",
-                "The path of the .base file shown in the “Base” tile.",
+                "La Base mostrata nel riquadro «Base»: il percorso del suo file (`.base`) nel vault.",
+                "The Base shown in the “Base” tile: the path of its file (`.base`) in the vault.",
             ),
         ),
     ];

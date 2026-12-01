@@ -726,11 +726,12 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-features/src/base.rs::is_base_definition",
+            "crates/fub-features/src/base.rs::is_not_a_row",
             (
                 Family::AsciiCase,
-                "riconosce un file di definizione di una Base (`.base`, anche `.BASE`) per toglierlo \
-                 dalle righe di ogni Base (IMP-1804). L'estensione è un letterale ASCII fisso \
+                "riconosce i file che nessuna Base elenca come riga: la definizione di una Base \
+                 (`.base`, anche `.BASE`, IMP-1804) e le annotazioni di un PDF (`.fubann`, \
+                 UX-411), che appartengono al PDF. L'estensione è un letterale ASCII fisso \
                  scritto qui, non testo di un provider né un nome di nota: non chiede «chi lo sa \
                  parsare» come `documents.rs::extension_of`, chiede solo se il file è una Base, e \
                  piega come `media.rs::kind_of` per la specie di un file.",
@@ -861,6 +862,42 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
                 Family::AsciiCase,
                 "conta le unioni e le convalide di un foglio per i loro riferimenti A1, che Excel \
                  legge senza maiuscole: le lettere di colonna sono ASCII, come in `cell_ref`.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::canonico",
+            (
+                Family::ContextualCase,
+                "trova il nome canonico di una funzione scritta in italiano (`media` → `AVERAGE`): \
+                 la tabella ha nomi accentati come `SOMMA.PIÙ.SE`, quindi serve il maiuscolo \
+                 Unicode intero; non è il nome di un documento e non passa da `resolution_key`.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::formula_canonica",
+            (
+                Family::ContextualCase,
+                "decide se una parola della formula è un nome proprio (`LET`, `LAMBDA`) prima di \
+                 tradurla: confronta i nomi come `canonico`, col maiuscolo Unicode, perché un nome \
+                 di `LET` può avere lettere accentate e Excel lo legge senza maiuscole.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::formula_del_file",
+            (
+                Family::ContextualCase,
+                "riconosce un nome definito della cartella per non tradurlo come funzione: Excel \
+                 confronta i nomi definiti senza maiuscole e li ammette accentati, come i nomi \
+                 propri di `formula_canonica`.",
+            ),
+        ),
+        (
+            "crates/fub-format-xlsx/src/nomi_italiani.rs::ha_legami",
+            (
+                Family::AsciiCase,
+                "riconosce le funzioni `LET` e `LAMBDA` (anche col prefisso `_xlfn.`) fra i token \
+                 della formula: sono nomi ASCII di Excel che il lexer passa come scritti, quindi \
+                 il confronto ASCII dà la stessa risposta del contestuale.",
             ),
         ),
         (

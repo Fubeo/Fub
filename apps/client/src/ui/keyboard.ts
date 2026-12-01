@@ -21,6 +21,7 @@ import { t } from "../i18n/strings";
 import { TEXT_INPUT_TYPES, fieldHistoryStep, isPlainTextField, isWritingField, runFieldHistory } from "./field-history";
 import type { Lifetime } from "./lifetime";
 import { modalOpen } from "./a11y";
+import { closeContextMenu } from "./menu";
 import { offSheetKey, type OffSheetDocument } from "./off-sheet-keys";
 import {
   WAIT_MS,
@@ -68,8 +69,9 @@ export function mountKeyboard(
       const step = waiting === null && isPlainTextField(e.target, TEXT_INPUTS) ? fieldHistoryStep(e, platform) : null;
       if (step !== null && runFieldHistory(step)) e.preventDefault();
       // Fuori dal foglio la lettera non entra nella nota, e l'annulla è del
-      // documento attivo (`ui/off-sheet-keys.ts`).
-      else if (waiting === null) offSheet(e, platform, sheet);
+      // documento attivo (`ui/off-sheet-keys.ts`): un annulla che cambia la
+      // nota chiude il menu aperto sopra, come un comando.
+      else if (waiting === null && offSheet(e, platform, sheet)) closeContextMenu();
       return;
     }
     // Popup e editor locali sono già passati: da qui decide l'ordine dei layer
@@ -89,7 +91,13 @@ export function mountKeyboard(
       return;
     }
     stopWaiting();
-    if (result.type === "esegue") execute(result.entry);
+    if (result.type !== "esegue") return;
+    // Una scorciatoia che agisce cambia la vista sotto il menu contestuale
+    // (Ctrl+N crea una nota, Ctrl+W chiude la scheda): il menu non resta
+    // appeso con voci che parlano di ciò che non si vede più (UX-200). I tasti
+    // che il menu usa li ha già presi lui, prima di arrivare qui.
+    closeContextMenu();
+    execute(result.entry);
   });
 }
 
@@ -98,17 +106,20 @@ const TEXT_INPUTS = TEXT_INPUT_TYPES;
 
 /// Applica la regola del tasto fuori dal foglio a un tasto che nessuno ha
 /// preso: la lettera si ferma, l'annulla va alla superficie del riquadro col
-/// fuoco se il controllo sta in un contenitore del documento.
-function offSheet(e: KeyboardEvent, platform: KeyboardPlatform, sheet: OffSheetDocument | undefined): void {
+/// fuoco se il controllo sta in un contenitore del documento. Vero se il
+/// documento ha annullato o ripetuto davvero.
+function offSheet(e: KeyboardEvent, platform: KeyboardPlatform, sheet: OffSheetDocument | undefined): boolean {
   const verdict = offSheetKey(e, platform, document.activeElement);
-  if (verdict === null) return;
+  if (verdict === null) return false;
   if (verdict.kind === "quiet") {
     e.preventDefault();
-    return;
+    return false;
   }
   const target = e.target;
-  if (!sheet || !(target instanceof Element) || !sheet.owns(target)) return;
-  if (sheet.history(verdict.step) !== null) e.preventDefault();
+  if (!sheet || !(target instanceof Element) || !sheet.owns(target)) return false;
+  if (sheet.history(verdict.step) === null) return false;
+  e.preventDefault();
+  return true;
 }
 
 /// Un tasto dell'app non ruba un tasto di testo. Dentro un campo, un accordo

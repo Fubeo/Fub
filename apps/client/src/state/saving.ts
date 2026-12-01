@@ -8,7 +8,7 @@
 // mezzo secondo e senza un DOM, ed è la stessa disciplina di `raccogli` in
 // `ui/notify.ts`.
 
-import { isErrorKind } from "../host/errors";
+import { asPluginError, errorText, isErrorKind } from "../host/errors";
 import type { Origin } from "../host/contract";
 import type { Key } from "../i18n/strings";
 
@@ -238,4 +238,65 @@ export async function writeCountingEcho<T>(
     buf.echoes -= 1;
     throw e;
   }
+}
+
+/// **Come si dice un salvataggio fallito** a chi scrive (UX-039).
+///
+/// Prima la riga del guasto riportava il messaggio dell'errore così com'era:
+/// per un `io` è la prosa del sistema operativo, in inglese e col percorso
+/// intero («I/O su /home/…: Permission denied (os error 13)»), e chi legge non
+/// sa che cosa fare. Adesso le parti sono tre, e ognuna ha il suo posto:
+///
+/// - `denied` sceglie la frase: un permesso negato (il file o la sua cartella
+///   non si scrivono) si ripara dando il permesso, un guasto qualunque
+///   controllando il disco;
+/// - `reason` è il motivo nella lingua di chi guarda: per un errore del
+///   contratto la frase della specie (`errorText(e, "specie")`), per un
+///   `Error` della webview il suo messaggio, che è già una frase nostra;
+/// - `detail` è il messaggio tecnico intero, per «Dettagli» e per il registro:
+///   chi deve capire il guasto lo trova, chi scrive non lo legge per forza.
+export interface SaveFailure {
+  readonly denied: boolean;
+  readonly reason: string;
+  readonly detail: string;
+}
+
+export function saveFailureOf(e: unknown): SaveFailure {
+  const plugin = asPluginError(e);
+  if (plugin) {
+    return {
+      denied: plugin.kind === "permission_denied",
+      reason: errorText(plugin, "specie"),
+      detail: plugin.message,
+    };
+  }
+  const reason = errorText(e);
+  return { denied: false, reason, detail: reason };
+}
+
+/// L'ultimo salvataggio fallito di ogni documento, finché un salvataggio non
+/// riesce o la sessione non si chiude: lo legge la riga del foglio, che si
+/// ridisegna senza l'evento in mano. Lo scrive solo il controllore dei
+/// salvataggi (`document-controller-save.ts`).
+const lastFailures = new Map<string, SaveFailure>();
+
+export function rememberSaveFailure(doc: string, e: unknown): SaveFailure {
+  const failure = saveFailureOf(e);
+  lastFailures.set(doc, failure);
+  return failure;
+}
+
+export function lastSaveFailure(doc: string): SaveFailure | null {
+  return lastFailures.get(doc) ?? null;
+}
+
+export function forgetSaveFailure(doc: string): void {
+  lastFailures.delete(doc);
+}
+
+/// La nota cambia nome: il suo guasto la segue.
+export function moveSaveFailure(from: string, to: string): void {
+  const failure = lastFailures.get(from);
+  lastFailures.delete(from);
+  if (failure) lastFailures.set(to, failure);
 }

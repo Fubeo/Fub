@@ -7,7 +7,7 @@
 // soltanto se il provider lo prende, e se no resta aperta con la sua ragione.
 import { createTabs } from "../../../kit";
 import { checkNumbers, controlOf, namedFields, renderFields, type FieldSpec, type Values } from "./fields";
-import type { DialogContext, DialogSpec, Params, SpecAction } from "./host";
+import type { DialogContext, DialogSpec, Explain, Params, SpecAction } from "./host";
 import { t } from "./strings";
 
 export interface FormPage {
@@ -32,6 +32,8 @@ export interface FormOptions {
   /// I parametri del comando, o la ragione per cui non si può ancora darlo.
   /// Senza, i valori dei campi che si vedono.
   readonly params?: (values: Values) => Params | string;
+  /// La frase di un rifiuto del comando; senza, quella che il motore dà.
+  readonly refused?: Explain;
   /// Il risultato del comando: falso tiene aperta la finestra.
   readonly done?: (result: unknown) => boolean | void;
   readonly ok?: string;
@@ -110,7 +112,7 @@ export function formHandle(context: DialogContext, options: FormOptions): FormHa
         return false;
       }
       const command = typeof options.command === "string" ? options.command : options.command(values);
-      const result = await context.ask(command, params);
+      const result = await context.ask(command, params, options.refused);
       if (result === undefined) return false;
       return options.done?.(result) !== false;
     },

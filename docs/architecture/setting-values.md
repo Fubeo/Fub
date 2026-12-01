@@ -1,14 +1,18 @@
 # I valori delle impostazioni
 
 > **Domanda:** chi controlla il valore che una persona scrive in una riga delle
-> Impostazioni, e che cosa vede quando non va?
+> Impostazioni, che cosa vede quando non va, e come si leggono titoli e
+> descrizioni delle righe?
 > **Fonti autorevoli:** `apps/client/src/panels/settings.ts`,
 > `apps/client/src/panels/settings-model.ts`, `apps/client/src/kit/quantity.ts`,
-> `apps/client/src/ui/commands.ts`, `crates/fub-host/src/settings.rs`,
+> `apps/client/src/ui/commands.ts`, `apps/client/src/ui/prose.ts`,
+> `apps/client/src/panels/settings-subgroups.ts`,
+> `crates/fub-host/src/settings/subgroups.rs`, `crates/fub-host/src/settings.rs`,
 > `crates/fub-abi` (`SettingKind::rejects`).
 > **Contesto:** [Frontend e IPC](frontend-and-ipc.md) descrive il pannello, le
-> righe in volo e il loro aggiornamento; questa pagina descrive solo il
-> controllo del valore. Nessun contratto IPC o schema su disco nuovo.
+> righe in volo e il loro aggiornamento; questa pagina descrive il controllo
+> del valore e come la riga si presenta. Nessun contratto IPC o schema su disco
+> nuovo.
 
 ## Il rifiuto in una riga
 
@@ -41,3 +45,26 @@ il motivo di prima.
 - **Frammenti CSS.** Il motivo per cui un frammento non entra viene dal
   catalogo dell'interfaccia (`describeCssViolations` in `ui/sanitize-css.ts`),
   una volta per violazione, mai in due lingue.
+
+## Titoli, descrizioni e scorciatoie
+
+Il form raggruppa le righe per `SettingSpec.group`, e dentro un gruppo per
+`SettingSpec.subgroup`: un titolo `<h4>` («Scrittura», «Cursore e righe»)
+prima della prima riga di ogni sottogruppo, fratello delle righe dentro la
+scheda (`panels/settings-subgroups.ts`). Le righe senza sottogruppo vengono
+prima, senza titolo; la ricerca legge anche il titolo del sottogruppo, e un
+titolo senza righe visibili si nasconde. Quale riga sta sotto quale titolo lo
+dice l'host: per Aspetto, Editor e File la tabella
+`crates/fub-host/src/settings/subgroups.rs`, che fissa anche l'ordine; una
+feature lo scrive nella sua dichiarazione (`.subgrouped(…)`, come la lavagna).
+Il campo è solo Rust e JSON: il record WIT `setting-spec` non lo porta, e una
+riga di un componente WASM resta senza titolo.
+
+Le descrizioni (delle righe, dei comandi nella tavolozza e nel launcher, delle
+voci del «/») si scrivono con due segni soli: `` `codice` `` e `**evidenza**`.
+La shell li mostra come `<code>` e `<strong>`, ogni pezzo con `textContent`, e
+li toglie dove serve testo semplice (`ui/prose.ts`): non è Markdown, e una
+frase non porta mai HTML. La scorciatoia di un comando sta nella scheda
+«Scorciatoie» anche quando il comando è spento (`shortcutCommands` in
+`ui/commands.ts`), col titolo del comando e i tasti detti come lì; solo una
+chiave `keys.*` senza nessun comando resta nella configurazione.

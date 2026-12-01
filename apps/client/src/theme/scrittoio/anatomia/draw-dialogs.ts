@@ -16,7 +16,7 @@ export const DRAW_DIALOGS: PartAnatomy = {
       name: "dialog-extras",
       states: SELECTABLE,
       hooks: [
-        "palette-color-row", "palette-color", "palette-thumb", "keys-list", "keys-table", "keys-more", "keys-note",
+        "palette-color-row", "palette-color", "palette-thumb", "palette-detail", "keys-list", "keys-table", "keys-more", "keys-note",
         "keys-show-all", "keys-search", "keys-empty", "keys-changed",
       ],
     },

@@ -105,10 +105,13 @@ export const JOBS: JobStatus[] = [
     since: 0,
     progress: { done: 340, total: 512, label: "Guida/Nota lunga.md" },
   },
+  // Un lavoro vero dell'app, col suo id: le versioni non girano come lavoro,
+  // l'importazione sì (`fub_importers::transfer_commands::TRANSFER_JOB`), e la
+  // riga mostra il nome che le dà la shell («Importazione o esportazione»).
   {
     id: "2",
-    job: "Snapshot delle versioni",
-    plugin: "fub.versioning",
+    job: "import.transfer",
+    plugin: "fub.importers",
     since: 0,
     progress: null,
   },

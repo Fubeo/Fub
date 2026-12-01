@@ -50,6 +50,7 @@ vi.mock("../host/dialog", () => ({
 vi.mock("../state/kernel", () => ({ onEvent: vi.fn() }));
 vi.mock("../ui/commands", () => ({
   allCommands: () => [],
+  shortcutCommands: () => [],
   keybindingKey: (id: string) => id,
   newKinds: () => ["note"],
   newKindLabel: () => "Nota",

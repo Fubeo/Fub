@@ -113,6 +113,9 @@ export const RESIZE_FINGER_GRIP_PX = 22;
  */
 export const CANVAS_TEXT_FIT_MAX_WIDTH = 480;
 
+/** La larghezza di nascita di una scheda di testo, come la mette lo strumento Testo (`_addOps`). */
+export const TEXT_CARD_WIDTH = 320;
+
 /** L'altezza di nascita di una scheda di testo, come la mette lo strumento Testo. */
 export const TEXT_CARD_HEIGHT = 160;
 

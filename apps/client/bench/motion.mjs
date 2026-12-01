@@ -85,10 +85,11 @@ import { join } from "node:path";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
 import { GESTURE_SCENE, SCENE, sceneUrl } from "./scene.mjs";
-import { openStage, prepareScene, stillShot, watchCsp, MOMENT, OUTPUT, WINDOW, portFromArgs } from "./stage.mjs";
+import { openStage, prepareScene, stillShot, watchCsp, MOMENT, OUTPUT, PENDING, WINDOW, portFromArgs } from "./stage.mjs";
 import {
   CHOREOGRAPHIES,
   UNCOVERED,
+  atRest,
   family,
   foreignProperties,
   prototypePaint,
@@ -561,25 +562,26 @@ async function until(page, check, limit = 5000) {
   return false;
 }
 
-/// Aspetta il riposo: nessuna corsa, nessuna animazione partita col gesto, e
-/// lo stato che `done` riconosce. Col tempo in mano lo fa avanzare; le
-/// transizioni della pelle e le attese del prodotto passano da sole.
+/// Aspetta il riposo: nessuna corsa, nessuna animazione partita col gesto,
+/// nessun elemento in attesa (`PENDING`), e lo stato che `done` riconosce. Col
+/// tempo in mano lo fa avanzare; le transizioni della pelle e le attese del
+/// prodotto passano da sole.
 async function settle(page, done, manual) {
   const start = Date.now();
   let quiet = 0;
-  let last = { active: 0, live: [] };
+  let last = { active: 0, live: [], pending: false };
   let arrived = true;
   while (Date.now() - start < REST_LIMIT_MS) {
     last = await page.evaluate(
-      async ([advance, step]) => {
+      async ([advance, step, pendingSelector]) => {
         if (advance) window.__banco.advance(step);
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return window.__banco.state();
+        return { ...window.__banco.state(), pending: document.querySelector(pendingSelector) !== null };
       },
-      [manual, REST_STEP_MS],
+      [manual, REST_STEP_MS, PENDING],
     );
     arrived = done ? await done(page) : true;
-    quiet = last.active === 0 && last.live.length === 0 && arrived ? quiet + 1 : 0;
+    quiet = atRest(last, arrived) ? quiet + 1 : 0;
     if (quiet >= 3) return { rest: true, arrived, ...last };
     await page.waitForTimeout(30);
   }
@@ -864,7 +866,13 @@ async function measure(stage, choreography, scene) {
 
   // 2. Nessun residuo.
   const why2 = [];
-  if (!moving.rest.rest) why2.push(`non torna a riposo entro ${REST_LIMIT_MS / 1000} s`);
+  if (!moving.rest.rest) {
+    why2.push(
+      moving.rest.pending
+        ? `non torna a riposo entro ${REST_LIMIT_MS / 1000} s (resta ${PENDING})`
+        : `non torna a riposo entro ${REST_LIMIT_MS / 1000} s`,
+    );
+  }
   if (moving.rest.active > 0) why2.push(`${moving.rest.active} corse di moto ancora vive a riposo`);
   for (const live of moving.rest.live) {
     why2.push(`${live.kind} ${live.name || live.keys.join(",")} ancora viva su ${live.target}${live.pseudo}`);

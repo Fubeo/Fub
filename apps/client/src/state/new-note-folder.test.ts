@@ -50,6 +50,25 @@ describe("la cartella delle nuove note con ./", () => {
     expect(world.invoked[world.invoked.length - 1]).toEqual({ name: "Idea" });
   });
 
+  it("di serie (./) Ctrl+N nasce nella cartella della nota aperta (UX-1803)", async () => {
+    world.folder = "./";
+    state.currentDoc = "Fornitori/Acciai Gattinara.md";
+    await createNote();
+    expect(world.invoked[world.invoked.length - 1]).toEqual({ folder: "Fornitori" });
+    // Una nota alla radice: nessuna cartella, il kernel la mette alla radice.
+    state.currentDoc = "Indice.md";
+    await createNote();
+    expect(world.invoked[world.invoked.length - 1]).toBeUndefined();
+  });
+
+  it("una scheda che non è un file del vault non dà una cartella", async () => {
+    world.folder = "./";
+    for (const doc of ["/home/x/Nota.md", "file:///tmp/Nota.md", "C:\\Note\\Nota.md"]) {
+      state.currentDoc = doc;
+      expect(await folderOfOpenNote()).toBeUndefined();
+    }
+  });
+
   it("una cartella scelta da chi crea vince", async () => {
     world.folder = "./";
     await createNote("Idea", "Altrove");

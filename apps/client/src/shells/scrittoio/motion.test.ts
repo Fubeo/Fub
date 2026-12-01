@@ -7,7 +7,10 @@ const moto = vi.hoisted(() => ({
   levelListeners: new Set<() => void>(),
 }));
 
-vi.mock("../../moto", () => ({
+// I token delle durate restano quelli veri: la corsa dei dialoghi
+// (`kit/dialog-motion.ts`) li legge quando il modulo si carica.
+vi.mock("../../moto", async (importOriginal) => ({
+  DURATION: (await importOriginal<typeof import("../../moto")>()).DURATION,
   invalidateSpringTokens: () => {
     moto.invalidated += 1;
   },

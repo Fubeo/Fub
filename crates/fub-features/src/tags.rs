@@ -143,6 +143,9 @@ const SELECTED_LABEL: &str = "selected";
 const SEARCH_SELECTED_LABEL: &str = "search_selected_label";
 /// Pulsante che dimentica la selezione intera.
 const CLEAR_SELECTION_LABEL: &str = "clear_selection_label";
+/// Il nome della spunta di un tag (`{tag}`), che la shell mostra come
+/// suggerimento.
+const SELECT_TAG_LABEL: &str = "select_tag";
 
 /// Le stringhe del pannello tag. Vedi
 /// [`backlinks::catalog`](crate::backlinks::catalog) per il perché stia nel
@@ -163,6 +166,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(SELECTED_LABEL, "Selezionati: {n}")
             .with(SEARCH_SELECTED_LABEL, "Cerca i selezionati")
             .with(CLEAR_SELECTION_LABEL, "Azzera")
+            .with(SELECT_TAG_LABEL, "Seleziona #{tag}")
             .with("tag.rename.title", "Rinomina tag nel vault")
             .with(
                 "tag.rename.desc",
@@ -197,6 +201,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(SELECTED_LABEL, "Selected: {n}")
             .with(SEARCH_SELECTED_LABEL, "Search selected")
             .with(CLEAR_SELECTION_LABEL, "Clear")
+            .with(SELECT_TAG_LABEL, "Select #{tag}")
             .with("tag.rename.title", "Rename tag in vault")
             .with(
                 "tag.rename.desc",
@@ -695,12 +700,7 @@ fn flat_body(visible: &[&TagCount], selection: &[String]) -> UiNode {
                             Some(ActionRef::with(SEARCH, serde_json::json!({ TAG: t.name }))),
                         )
                         .with_key(t.name.clone()),
-                        UiNode::button(
-                            Text::from(if selected { "[x]" } else { "[ ]" }),
-                            Intent::Neutral,
-                            ActionRef::with(SELECT, serde_json::json!({ TAG: t.name })),
-                        )
-                        .with_key(format!("select:{}", t.name)),
+                        select_tick(&t.name, selected),
                     ],
                 )
                 .with_key(t.name.clone())
@@ -766,14 +766,22 @@ fn tag_leaf(tag: &TagCount, selection: &[String]) -> UiNode {
             serde_json::json!({ TAG: tag.name }),
         )),
         selected,
-        children: vec![UiNode::button(
-            Text::from(if selected { "[x]" } else { "[ ]" }),
-            Intent::Neutral,
-            ActionRef::with(SELECT, serde_json::json!({ TAG: tag.name })),
-        )
-        .with_key(format!("select:{}", tag.name))],
+        children: vec![select_tick(&tag.name, selected)],
     })
     .with_key(tag.name.clone())
+}
+
+/// La spunta che mette un tag nella selezione: una casella vera, col suo stato
+/// e col nome «Seleziona #tag» per chi legge lo schermo. La shell la disegna
+/// come spunta della voce accanto: il nome diventa il suggerimento.
+fn select_tick(name: &str, selected: bool) -> UiNode {
+    UiNode::new(UiKind::Checkbox {
+        field: format!("select:{name}"),
+        label: Text::message(SELECT_TAG_LABEL, vec![Arg::text(TAG, name)]),
+        value: selected,
+        action: Some(ActionRef::with(SELECT, serde_json::json!({ TAG: name }))),
+    })
+    .with_key(format!("select:{name}"))
 }
 
 #[cfg(test)]
@@ -824,6 +832,66 @@ mod tests {
         assert!(json.contains("#a/b"));
         assert!(json.contains(r#""tag":"rust""#));
         assert!(!json.contains("tag:rust"), "l'id non porta più il nome");
+    }
+
+    /// Le spunte di selezione: (campo, nome, stato, payload dell'azione).
+    fn ticks(node: &UiNode) -> Vec<(String, Text, bool, serde_json::Value)> {
+        fn walk(node: &UiNode, out: &mut Vec<(String, Text, bool, serde_json::Value)>) {
+            match &node.kind {
+                UiKind::Checkbox {
+                    field,
+                    label,
+                    value,
+                    action,
+                } => {
+                    let action = action.as_ref().expect("la spunta ha un'azione");
+                    assert_eq!(action.action.0, SELECT);
+                    out.push((field.clone(), label.clone(), *value, action.payload.clone()));
+                }
+                UiKind::Button { label, .. } => {
+                    panic!("un pulsante «{label}» dove serve una casella")
+                }
+                UiKind::Stack { children, .. } => children.iter().for_each(|c| walk(c, out)),
+                UiKind::List { items } => items.iter().for_each(|c| walk(c, out)),
+                UiKind::Tree { roots } => roots.iter().for_each(|c| walk(c, out)),
+                UiKind::TreeItem { children, .. } => children.iter().for_each(|c| walk(c, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        walk(node, &mut out);
+        out
+    }
+
+    // UX-011: la selezione era un pulsante «[ ]» senza nome; è una casella
+    // vera, col suo stato e il nome «Seleziona #tag», in tutte e due le viste.
+    #[test]
+    fn selecting_a_tag_is_a_named_checkbox_in_both_views() {
+        let tags = [tag("rust", 3), tag("a/b", 1)];
+        let visible: Vec<&TagCount> = tags.iter().collect();
+        let selection = vec!["a/b".to_string()];
+        let name = |tag: &str| Text::message(SELECT_TAG_LABEL, vec![Arg::text(TAG, tag)]);
+        let expected = vec![
+            (
+                "select:rust".to_string(),
+                name("rust"),
+                false,
+                serde_json::json!({ TAG: "rust" }),
+            ),
+            (
+                "select:a/b".to_string(),
+                name("a/b"),
+                true,
+                serde_json::json!({ TAG: "a/b" }),
+            ),
+        ];
+        assert_eq!(ticks(&flat_body(&visible, &selection)), expected);
+        assert_eq!(ticks(&tree_body(&visible, &selection)), expected);
+        let it = catalog().into_iter().find(|c| c.locale == "it").unwrap();
+        assert_eq!(
+            it.entries.get(SELECT_TAG_LABEL).map(String::as_str),
+            Some("Seleziona #{tag}")
+        );
     }
 
     #[test]

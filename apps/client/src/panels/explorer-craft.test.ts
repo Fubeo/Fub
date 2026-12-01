@@ -2,7 +2,8 @@
 //
 // **L'albero e i file Craft** (N7, T26), sulla shell vera contro l'host finto:
 // le miniature delle righe in vista (`craft.tree-thumbnails`, spenta di
-// serie) e gli XMP nascosti (`craft.tree-show-xmp`, acceso di serie).
+// serie), gli XMP nascosti (`craft.tree-show-xmp`, acceso di serie) e le
+// annotazioni dei PDF (`files.tree-show-annotations`, spenta di serie).
 //
 // Le miniature chiedono soltanto `craft.preview`, al più due domande in
 // volo, e mai `craft_render`. L'host finto non sa leggere un RAW, un PDF o un
@@ -107,6 +108,11 @@ const RAW = "Foto/IMG_0412.CR3";
 const RAW_PLAIN = "Foto/IMG_0413.CR3";
 const XMP = "Foto/IMG_0412.xmp";
 const ONLY_XMP = "Solo XMP/IMG_0001.xmp";
+/// In una cartella loro: un PDF con le sue annotazioni accanto, e le
+/// annotazioni di un PDF che non c'è più.
+const ANNOTATED = "Atti/bando.pdf";
+const ANNOTATIONS = `${ANNOTATED}.fubann`;
+const ORPHAN = "Atti/vecchio-bando.pdf.fubann";
 const MANY = "Molti";
 
 /// Un PNG di 1×1 che dice soltanto la sua misura.
@@ -142,6 +148,7 @@ const BYTES = { bytes: new Uint8Array([0x7b, 0x7d]), mime: "application/octet-st
 interface Start {
   thumbs?: boolean;
   showXmp?: boolean;
+  showAnnotations?: boolean;
   /// Le domande restano sospese finché il test non le libera.
   hold?: boolean;
   many?: number;
@@ -181,13 +188,14 @@ async function start(options: Start = {}): Promise<FakeHost> {
     file: { "Affitto di via Roma.md": "# Affitto\n" },
     resources: {
       [VECTOR]: BYTES, [PCRAFT]: BYTES, [FIG]: BYTES, [DOCX]: BYTES, [PDF]: BYTES, [XLSX]: BYTES,
-      [RAW]: BYTES, [RAW_PLAIN]: BYTES, [XMP]: BYTES, [ONLY_XMP]: BYTES,
+      [RAW]: BYTES, [RAW_PLAIN]: BYTES, [XMP]: BYTES, [ONLY_XMP]: BYTES, [ANNOTATED]: BYTES, [ANNOTATIONS]: BYTES, [ORPHAN]: BYTES,
       ...many,
     },
     craft: { docs: {}, ...(options.component === false ? { component: false } : {}) },
     settings: [
       toggle("craft.tree-thumbnails", options.thumbs ?? false, false),
       toggle("craft.tree-show-xmp", options.showXmp ?? true, true),
+      toggle("files.tree-show-annotations", options.showAnnotations ?? false, false),
     ],
   });
   box.host = host;
@@ -518,5 +526,28 @@ describe("gli XMP nell'albero", () => {
     await openFolder("Foto");
     expect(row(XMP)).toBeNull();
     expect(row(RAW)).not.toBeNull();
+  });
+});
+
+// UX-411: il file delle annotazioni di un PDF non è una voce a sé.
+describe("le annotazioni dei PDF nell'albero", () => {
+  it("di serie stanno dietro il loro PDF; senza il PDF accanto si vedono", async () => {
+    await start();
+    await openFolder("Atti");
+    expect(row(ANNOTATED)).not.toBeNull();
+    expect(row(ANNOTATIONS)).toBeNull();
+    expect(row(ORPHAN)).not.toBeNull();
+    const { vaultEntries } = await import("../host/query");
+    const entries = await vaultEntries({ offset: 0, limit: 100 });
+    expect(entries.items.map((entry) => entry.id)).toContain(ANNOTATIONS);
+  });
+
+  it("l'impostazione accesa le mostra, anche cambiata con l'albero aperto", async () => {
+    const host = await start({ showAnnotations: true });
+    await openFolder("Atti");
+    expect(row(ANNOTATIONS)).not.toBeNull();
+    await host.module.api.setSetting("files.tree-show-annotations", false);
+    await waitFor("le annotazioni dietro il PDF", () => row(ANNOTATIONS) === null);
+    expect(row(ANNOTATED)).not.toBeNull();
   });
 });

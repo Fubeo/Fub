@@ -93,6 +93,24 @@ describe("il suggerimento della shell", () => {
     expect(row.hasAttribute("aria-describedby")).toBe(false);
   });
 
+  it("si chiude quando un ridisegno toglie la riga che lo mostra", async () => {
+    const list = document.createElement("ul");
+    const row = document.createElement("div");
+    list.append(row);
+    document.body.append(list);
+    attachTooltip(row, "Documenti/Prova.docx");
+    row.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    expect(tip.hidden).toBe(false);
+
+    // Il ridisegno rifà la lista: niente `mouseleave` per la riga vecchia.
+    list.replaceChildren(document.createElement("div"));
+    await Promise.resolve();
+
+    expect(tip.hidden, "il percorso vecchio non resta a vista").toBe(true);
+  });
+
   it("un clic lo chiude, e la riga che il clic ridisegna sotto il puntatore fermo non lo riapre", () => {
     const tooltip = () => document.querySelector<HTMLElement>('[role="tooltip"]');
     const folder = document.createElement("div");

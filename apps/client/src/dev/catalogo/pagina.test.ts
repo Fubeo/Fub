@@ -64,6 +64,7 @@ vi.mock("../../state/kernel", () => ({
 }));
 vi.mock("../../ui/commands", () => ({
   allCommands: () => [],
+  shortcutCommands: () => [],
   keybindingKey: (id: string) => id,
   newKinds: () => ["note"],
   registerComponentRow: () => () => {},

@@ -69,7 +69,7 @@ async function clickCell(page, a1, over = null) {
   if (!covered) return null;
   await page.mouse.click(x, y);
   await pause(page, STEP_MS);
-  return page.evaluate(() => document.querySelector(".pane.focus .grid-cell-name")?.textContent ?? null);
+  return page.evaluate(() => document.querySelector(".pane.focus .grid-cell-name")?.value ?? null);
 }
 
 /// Scrive i pezzi in ordine: «TAB» e «INVIO» sono tasti, un numero è una

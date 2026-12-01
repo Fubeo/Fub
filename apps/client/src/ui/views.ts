@@ -53,6 +53,7 @@ import { iconEl } from "./icons";
 import { enterSurface } from "./motion";
 import { setTooltip } from "./tooltip";
 import { tabIndexForKey } from "./tab-keys";
+import { createInspectorBar, inspectorGroup, orderByGroup } from "./inspector-tabs";
 import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
 import { primaryView, setPrimaryViews, setSidePanelViews } from "./primary-views";
 import { setContextMenuViews } from "./context-views";
@@ -1023,7 +1024,8 @@ function buildInspector(): void {
   stopFollowing();
   stopFollowing = () => {};
   const all = [...viewsRightEl.querySelectorAll<HTMLElement>(".declared-view-panel")];
-  const panels = all.filter((p) => surfacePanels.includes(p) || !coveredViews.has(p.dataset.viewId ?? ""));
+  // Prima le schede della nota, poi quelle del vault (`inspector-tabs.ts`).
+  const panels = orderByGroup(all.filter((p) => surfacePanels.includes(p) || !coveredViews.has(p.dataset.viewId ?? "")));
   // Una view lasciata fuori dal documento a fuoco non ha scheda: nascosta, e
   // non più pannello di una scheda che non c'è.
   for (const p of all) {
@@ -1063,16 +1065,24 @@ function buildInspector(): void {
   // che un tablist ARIA richiede.
   // U38: il nome della vista in corso, come titolo testuale preso dal registro
   // (mai un elenco scritto qui).
+  // Il pozzetto porta il `tablist` e, accanto, il bottone «altre», che non è
+  // una scheda: il `tablist` non si vede (`display: contents`) e le schede
+  // stanno nel pozzetto come prima.
+  const tray = document.createElement("div");
+  tray.className = "inspector-tabs";
   const tablist = document.createElement("div");
-  tablist.className = "inspector-tabs";
+  tablist.className = "inspector-tablist";
   tablist.setAttribute("role", "tablist");
   tablist.setAttribute("aria-label", t("inspector.region"));
+  tray.append(tablist);
 
   // Quale tab è attivo? La scelta persistita, o la prima open_by_default,
   // o la prima in assoluto. La si scopre dopo aver costruito i tab, perché
   // la persistenza è async e il default è sincrono.
   let active = 0;
   const tabs: HTMLButtonElement[] = [];
+  const names: string[] = [];
+  const icons: string[] = [];
   // Ciò che sceglie chi guarda si ricorda; una scheda presa perché quella
   // scelta non c'è non si salva al suo posto.
   const pick = (index: number, focus: boolean) => {
@@ -1123,16 +1133,50 @@ function buildInspector(): void {
     tab.setAttribute("aria-label", name);
 
     tab.addEventListener("click", () => pick(i, false));
+    // Le frecce passano per tutte le schede che il contesto ammette, anche
+    // quelle nel menu «altre»: la scheda accesa torna sempre in vista.
     tab.addEventListener("keydown", (e) => {
-      const next = tabIndexForKey(i, e.key, tabs.length);
+      const allowed = bar.available();
+      const next = tabIndexForKey(Math.max(allowed.indexOf(i), 0), e.key, allowed.length);
       if (next === null) return;
       e.preventDefault();
-      pick(next, true);
+      pick(allowed[next]!, true);
     });
 
+    names.push(name);
+    icons.push(icon);
     tabs.push(tab);
     tablist.append(tab);
   }
+  const bar = createInspectorBar({
+    tray,
+    list: tablist,
+    tabs,
+    groups: panels.map(inspectorGroup),
+    names,
+    icons,
+    active: () => active,
+    hasNote: () => activeDoc() !== null,
+    onPick: (index) => pick(index, true),
+  });
+  // La scheda da accendere fra quelle che il contesto ammette: la scelta di
+  // chi guarda, quella che nasce aperta, la prima.
+  const preferred = (): number => {
+    const allowed = bar.available();
+    const chosen = panels.findIndex((p) => p.dataset.viewId === chosenTab);
+    if (allowed.includes(chosen)) return chosen;
+    const open = panels.findIndex((p, i) => allowed.includes(i) && !p.querySelector<HTMLElement>(":scope > .declared-view")?.hidden);
+    return open >= 0 ? open : (allowed[0] ?? 0);
+  };
+  // Una nota aperta o chiusa cambia le schede ammesse: la scheda accesa che
+  // esce dal contesto lascia il posto senza che il cambio si ricordi, e la
+  // scelta di chi guarda torna quando torna la sua nota.
+  const syncContext = (): void => {
+    const next = preferred();
+    if (next !== active) activateTab(next, false);
+    else bar.refresh();
+    drawFollows();
+  };
 
   // Mostra solo il pannello attivo, nasconde gli altri. `aria-selected`,
   // `tabIndex` e `hidden` seguono la stessa scelta, ed è ciò che li tiene
@@ -1146,6 +1190,7 @@ function buildInspector(): void {
       ? (document.activeElement as HTMLElement).dataset.viewId
       : null;
     active = safe;
+    bar.refresh();
     for (let i = 0; i < panels.length; i++) {
       const panel = panels[i]!;
       const tab = tabs[i]!;
@@ -1170,8 +1215,8 @@ function buildInspector(): void {
     headerText.textContent = titleEl?.textContent ?? current?.dataset.viewId ?? "";
     drawFollows();
     if (focus) tabs[safe]?.focus();
-    if (focusedView !== null && !panels.some((p) => p.dataset.viewId === focusedView)) {
-      (tablist.children[safe] as HTMLElement)?.focus();
+    if (focusedView !== null && tabs.every((tab) => tab.hidden || tab.dataset.viewId !== focusedView)) {
+      tabs[safe]?.focus();
     }
   }
 
@@ -1187,26 +1232,23 @@ function buildInspector(): void {
     setTooltip(follows, doc ? t("inspector.follows", { doc: pageName(doc) }) : "");
     follows.dataset.state = doc ? "doc" : "none";
   }
-  const offLayout = on("layout", drawFollows);
-  const offDoc = on("active-doc", drawFollows);
+  const offLayout = on("layout", syncContext);
+  const offDoc = on("active-doc", syncContext);
   const offShown = watchInspectorShown(() => panels[active]);
   stopFollowing = () => {
     offLayout();
     offDoc();
     offShown();
+    bar.dispose();
   };
 
   // Il tablist va in cima, prima dei pannelli — e il titolo sopra di lui.
-  header.after(tablist);
+  header.after(tray);
 
   // «Quella che nasce aperta» si legge dal contenuto che non è nascosto: era
   // una classe `collapsed` sul pannello, ed era la stessa cosa scritta due
   // volte (§31.4).
-  const defaultIndex = panels.findIndex(
-    (p) => !p.querySelector<HTMLElement>(":scope > .declared-view")?.hidden,
-  );
-  const chosenIndex = panels.findIndex((p) => p.dataset.viewId === chosenTab);
-  activateTab(chosenIndex >= 0 ? chosenIndex : defaultIndex >= 0 ? defaultIndex : 0, false);
+  activateTab(preferred(), false);
   if (chosenTab !== null) return;
 
   // Ripristina la scelta persistita senza rubare il fuoco a chi ha già
@@ -1214,8 +1256,8 @@ function buildInspector(): void {
   void api.viewState<string>("inspector.tab").then((saved) => {
     if (!saved || chosenTab !== null || round !== inspectorRound) return;
     chosenTab = saved;
-    const idx = panels.findIndex((p) => p.dataset.viewId === saved);
-    if (idx >= 0 && idx !== active) activateTab(idx, false);
+    const idx = preferred();
+    if (idx !== active) activateTab(idx, false);
   });
 }
 

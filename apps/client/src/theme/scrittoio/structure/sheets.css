@@ -204,7 +204,7 @@
   scrollbar-width: none;
   /* Portata a vista, una linguetta non finisce sotto l'elenco né nella
      sfumatura: da una parte e dall'altra resta lo spazio del suo raccordo. */
-  scroll-padding: 0 calc(54px + var(--space-2, 4px) + 2 * var(--tab-fillet) + var(--space-6, 16px)) 0 calc(var(--space-8, 24px) + var(--tab-fillet));
+  scroll-padding: 0 calc(54px + var(--space-2, 4px) + 2 * var(--tab-fillet) + var(--space-8, 24px)) 0 calc(var(--space-10, 48px) + var(--tab-fillet));
   position: relative;
   z-index: 1;
 }
@@ -213,8 +213,8 @@
    che le sta sopra. */
 .pane-tabs[data-scrolled="start"],
 .pane-tabs[data-scrolled="both"] {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-8, 24px));
-  mask-image: linear-gradient(to right, transparent, #000 var(--space-8, 24px));
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-10, 48px));
+  mask-image: linear-gradient(to right, transparent, #000 var(--space-10, 48px));
 }
 
 .pane-tabs > [role="tablist"] {

@@ -237,7 +237,7 @@ describe("GridEngine", () => {
     const start = viewport.scrollTop;
     expect(start).toBeGreaterThan(2 * 272);
     const headerRow = host.querySelector(".grid-column-header-row");
-    expect(host.querySelector(".grid-cell-name")!.textContent).toBe("B30");
+    expect(host.querySelector<HTMLInputElement>(".grid-cell-name")!.value).toBe("B30");
     const drawn = () => [...host.querySelectorAll<HTMLElement>(".grid-rows > .grid-row")].map((row) => Number(row.dataset.row));
     const first = drawn();
 
@@ -263,7 +263,7 @@ describe("GridEngine", () => {
     expect(cellAt(host, 29, 1)!.textContent).toBe("trenta");
     expect(cellAt(host, 29, 1)!.classList.contains("active")).toBe(true);
     expect(viewport.getAttribute("aria-activedescendant")).toBe(cellAt(host, 29, 1)!.id);
-    expect(host.querySelector(".grid-cell-name")!.textContent).toBe("B30");
+    expect(host.querySelector<HTMLInputElement>(".grid-cell-name")!.value).toBe("B30");
     expect(host.querySelector(".grid-column-header-row")).toBe(headerRow);
     expect(host.querySelector(".grid-rows")!.getAttribute("role")).toBe("rowgroup");
     engine.destroy();

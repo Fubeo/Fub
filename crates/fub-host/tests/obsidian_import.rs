@@ -86,7 +86,9 @@ fn the_choices_of_obsidian_become_settings_and_its_files_stay() {
         SettingValue::Toggle(false)
     );
     let report = payload(&outcome);
-    assert_eq!(report["written"].as_array().unwrap().len(), 5);
+    // `newFileLocation: current` è già il `./` di serie (UX-1803): nessuna
+    // scrittura, e il valore resta quello giusto.
+    assert_eq!(report["written"].as_array().unwrap().len(), 4);
     assert_eq!(
         report["lost"],
         json!([{ "from": "app.json:readableLineLength", "why": "no_equivalent" }])

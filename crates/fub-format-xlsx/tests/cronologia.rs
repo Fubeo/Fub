@@ -345,6 +345,87 @@ fn ordina_e_annulla(salva_prima: bool) {
     assert_eq!(column(&doc), before);
 }
 
+/// IMP-6400 per Ordina dalla A alla Z e dalla Z alla A, su righe che nessuno
+/// dei due ordini lascia com'erano: ordina, salva, annulla, salva, ripeti,
+/// salva, annulla, salva. A ogni salvataggio il disco dice quello che dice
+/// lo schermo, con le formule che seguono le loro righe.
+#[test]
+fn ordinare_annullare_e_ripetere_arriva_sempre_al_disco() {
+    for sort in ["data.sortAscending", "data.sortDescending"] {
+        ordina_annulla_ripeti(sort, true);
+        ordina_annulla_ripeti(sort, false);
+    }
+}
+
+fn ordina_annulla_ripeti(sort: &str, salva_prima: bool) {
+    let rows = [("beta", 5.0), ("gamma", 7.0), ("alfa", 3.0)];
+    let mut doc = Documento::new(one_sheet(r#"<dimension ref="A1"/><sheetData/>"#));
+    for (a1, input) in [("A1", "Nome"), ("B1", "Q"), ("C1", "Totale")] {
+        doc.write(a1, input);
+    }
+    for (index, (name, quantity)) in rows.iter().enumerate() {
+        let row = index + 2;
+        doc.write(&format!("A{row}"), name);
+        doc.write(&format!("B{row}"), &quantity.to_string());
+        doc.write(&format!("C{row}"), &format!("=B{row}*2"));
+    }
+    if salva_prima {
+        doc.save();
+    }
+    let mut sorted = rows;
+    sorted.sort_by(|a, b| a.0.cmp(b.0));
+    if sort == "data.sortDescending" {
+        sorted.reverse();
+    }
+    // Il disco, riga per riga: nome, quantità e valore della formula.
+    let disk = |doc: &Documento| -> Vec<Value> {
+        (2..=4)
+            .flat_map(|row| ["A", "B", "C"].map(|column| doc.disk_value(&format!("{column}{row}"))))
+            .collect()
+    };
+    let expected = |rows: &[(&str, f64); 3]| -> Vec<Value> {
+        rows.iter()
+            .flat_map(|(name, quantity)| {
+                [
+                    Value::Text((*name).into()),
+                    Value::Number(*quantity),
+                    Value::Number(quantity * 2.0),
+                ]
+            })
+            .collect()
+    };
+    // Lo schermo: il nome della prima riga, e le formule restano sulla loro
+    // riga.
+    let shown = |doc: &mut Documento, rows: &[(&str, f64); 3]| {
+        assert_eq!(doc.shown("A2"), rows[0].0, "{sort}");
+        assert_eq!(doc.shown("C2"), "=B2*2", "{sort}");
+        assert_eq!(doc.shown("C4"), "=B4*2", "{sort}");
+    };
+    if salva_prima {
+        assert_eq!(disk(&doc), expected(&rows), "{sort}: scritto");
+    }
+
+    doc.give(sort, "{}", "A2:C4");
+    shown(&mut doc, &sorted);
+    doc.save();
+    assert_eq!(disk(&doc), expected(&sorted), "{sort}: ordinato");
+
+    doc.undo();
+    shown(&mut doc, &rows);
+    doc.save();
+    assert_eq!(disk(&doc), expected(&rows), "{sort}: annullato");
+
+    doc.redo();
+    shown(&mut doc, &sorted);
+    doc.save();
+    assert_eq!(disk(&doc), expected(&sorted), "{sort}: ripetuto");
+
+    doc.undo();
+    shown(&mut doc, &rows);
+    doc.save();
+    assert_eq!(disk(&doc), expected(&rows), "{sort}: annullato di nuovo");
+}
+
 #[test]
 fn grassetto_e_formato_si_annullano_dopo_il_salvataggio() {
     let mut doc = Documento::new(one_sheet(BODY));

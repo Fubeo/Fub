@@ -457,22 +457,27 @@ describe("la palette flussa prima di un comando che scrive", () => {
   // un comando parte: la spec dichiara `writes`, e chi invoca deve salvare
   // prima di calcolare le patch.
   //
-  // La spec è quella vera di `note.create` (commands.rs): un parametro `name`
-  // facoltativo, raggio `document` — quindi niente piano, apply diretto.
-  const specNoteCreate: CommandSpec = {
-    id: "note.create",
-    title: "Nuova nota",
+  // La spec è quella vera di `vault.replace` (commands/provider.rs): due
+  // testi obbligatori e raggio `documents`, cioè il comando che riscrive le
+  // note sul disco. `note.create` non serve più qui: nella palette lo presenta
+  // la «Nuova nota» della shell (`covers`), che non passa dal modulo.
+  const specReplace: CommandSpec = {
+    id: "vault.replace",
+    title: "Sostituisci in tutte le note",
     description: "",
     keybinding: null,
-    params: [{ name: "name", title: "Nome", description: "", kind: { kind: "text" }, required: false }],
-    scope: { writes: true, reach: "document", reversible: true },
+    params: [
+      { name: "find", title: "Cerca", description: "", kind: { kind: "text" }, required: true },
+      { name: "replace", title: "Sostituisci con", description: "", kind: { kind: "text" }, required: true },
+    ],
+    scope: { writes: true, reach: "documents", reversible: true },
     surfaces: [],
   };
 
   /// Apre il lanciatore sui comandi con l'accordo di serie, cerca il comando
-  /// del kernel e lo sceglie: prosegue nel modulo della palette. Il titolo da
-  /// solo non basta, perché anche la shell ha una «Nuova nota»; la portata
-  /// scritta accanto la ha solo il comando del kernel.
+  /// del kernel e lo sceglie: prosegue nel modulo della palette. La riga si
+  /// riconosce dal titolo e dalla portata scritta accanto, che ha soltanto un
+  /// comando del kernel.
   async function chooseCommand(spec: CommandSpec): Promise<void> {
     const { scopeLabel } = await import("./ui/palette");
     document.dispatchEvent(
@@ -493,17 +498,18 @@ describe("la palette flussa prima di un comando che scrive", () => {
     await waitFor("la palette mostra il modulo", () => document.querySelector(".palette-form") !== null);
   }
 
-  it("un buffer sporco si salva prima che note.create parta", async () => {
-    const host = await start(VAULT, [], undefined, null, [specNoteCreate]);
+  it("un buffer sporco si salva prima che vault.replace parta", async () => {
+    const host = await start(VAULT, [], undefined, null, [specReplace]);
     typeInEditor("testo non ancora salvato");
 
     // Il lanciatore si apre sui comandi con la scorciatoia di default, come da
     // un browser, e il comando si sceglie da lì.
-    await chooseCommand(specNoteCreate);
+    await chooseCommand(specReplace);
 
-    // Il comando ha un parametro facoltativo: la palette mostra il form.
-    const field = document.querySelector<HTMLInputElement>(".palette-form input")!;
-    field.value = "Appunti.md";
+    // Il comando ha due parametri: la palette mostra il form.
+    const [find, replace] = [...document.querySelectorAll<HTMLInputElement>(".palette-form input")];
+    find!.value = "gatto";
+    replace!.value = "cane";
     // Il buffer si sporca subito prima dell'invio, a palette aperta:
     // l'autosave parte 400 ms dopo l'ultima battuta, e su una macchina carica
     // aprire la palette ne prende di più. Così non può arrivare prima del
@@ -515,9 +521,9 @@ describe("la palette flussa prima di un comando che scrive", () => {
 
     const flush = host.calls.findIndex((c) => c.gate === "writeDocument");
     const invoked = host.calls.findIndex(
-      (c) => c.gate === "invokeCommand" && c.args[0] === "note.create",
+      (c) => c.gate === "invokeCommand" && c.args[0] === "vault.replace",
     );
-    expect(invoked, "note.create non è arrivato al kernel").toBeGreaterThan(-1);
+    expect(invoked, "vault.replace non è arrivato al kernel").toBeGreaterThan(-1);
     expect(flush, "il buffer sporco non è stato salvato affatto").toBeGreaterThan(-1);
     // **Il momento che conta.** Senza il flush, `writeDocument` non c'è (il
     // debounce di 400 ms non è scaduto) e il comando parte col testo solo in

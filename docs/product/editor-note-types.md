@@ -46,7 +46,10 @@ linguetta.
 Quando il tipo non va, la testata lo dice sotto il titolo, senza toccare la
 nota:
 
-- **non c'è** (rinominato, spostato o mai scritto): «Scegli il tipo»;
+- **non c'è** (rinominato, spostato o mai scritto), solo quando `tipo` è un
+  link come `"[[Tipi/Libro]]"`: «Scegli il tipo». Un testo semplice che non
+  nomina nessun tipo (`tipo: fornitore`, anche dall'import da Notion) è una
+  proprietà qualunque e non dice niente;
 - **più tipi con quel nome**: «Scegli il tipo»;
 - **non si legge** (frontmatter rotto): «Apri il tipo» e «Scegli il tipo».
 

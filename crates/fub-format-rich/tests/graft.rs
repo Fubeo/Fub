@@ -796,6 +796,61 @@ fn un_commento_a_cavallo_tiene_il_suo_numero() {
     );
 }
 
+/// Il paragrafo commentato, cambiato dentro e fuori dal testo commentato, si
+/// salva con i suoi segni e con `comments.xml` uguale al byte, come lo scrive
+/// python-docx (IMP-422: i commenti a margine si leggono, il file non cambia).
+#[test]
+fn un_paragrafo_commentato_cambiato_tiene_commenti_e_segni() {
+    let comments = format!(
+        r#"<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<w:comments xmlns:w="{W}"><w:comment w:id="0" w:author="Relatore" w:initials="R" w:date="2026-11-20T09:00:00Z"><w:p><w:pPr><w:pStyle w:val="CommentText"/></w:pPr><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:annotationRef/></w:r><w:r><w:t>Quale lago?</w:t></w:r></w:p></w:comment></w:comments>"#
+    );
+    let file = package(
+        "",
+        r#"<w:p><w:r><w:t xml:space="preserve">Il campo base sta </w:t></w:r><w:commentRangeStart w:id="0"/><w:r><w:t>nei pressi del lago</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="0"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>Un altro paragrafo.</w:t></w:r></w:p>"#,
+        &[Part {
+            name: "comments.xml",
+            content_type:
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+            rel: "comments",
+            xml: comments,
+        }],
+    );
+    let mut p = projection(&file);
+    assert_eq!(p.comments.len(), 1, "{:#?}", p.comments);
+    // Dentro il testo commentato e prima di lui.
+    for inline in &mut para_mut(&mut p, 0).c {
+        if let Inline::Text { x, .. } = inline {
+            if x == "nei pressi del lago" {
+                x.push_str(" di Garda");
+            } else if x == "Il campo base sta " {
+                x.insert_str(0, "Oggi ");
+            }
+        }
+    }
+    let out = saved(&file, &p);
+    assert_eq!(
+        entries(&out)["word/comments.xml"],
+        entries(&file)["word/comments.xml"]
+    );
+    let xml = main_part(&out);
+    assert!(xml.contains("nei pressi del lago di Garda"), "{xml}");
+    assert_eq!(values(&xml, "w:commentRangeStart", "w:id"), ["0"], "{xml}");
+    assert_eq!(values(&xml, "w:commentRangeEnd", "w:id"), ["0"], "{xml}");
+    assert_eq!(values(&xml, "w:commentReference", "w:id"), ["0"], "{xml}");
+    let start = xml.find("<w:commentRangeStart").unwrap();
+    let end = xml.find("<w:commentRangeEnd").unwrap();
+    let edited = xml.find("di Garda").unwrap();
+    assert!(start < edited && edited < end, "{xml}");
+    // Riaperto, è lo stesso commento sugli stessi due segni.
+    let again = projection(&out);
+    assert_eq!(again.comments, p.comments);
+    assert_eq!(
+        texts(&again)[0],
+        "Oggi Il campo base sta nei pressi del lago di Garda."
+    );
+}
+
 /// Un permesso che comincia nel paragrafo toccato e finisce in uno che resta
 /// tiene il numero del file.
 #[test]

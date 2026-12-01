@@ -425,7 +425,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.type.set.type.title", "Type")
             .with(
                 "note.type.set.type.desc",
-                "The type: a link like [[Tipi/Libro]], a path or a name.",
+                "The type: a link like [[Tipi/Libro]], where it sits in the vault, or a name.",
             )
             .with("note.type.set.expected_revision.title", "Note revision")
             .with(
@@ -445,7 +445,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.type.get.type.title", "Type")
             .with(
                 "note.type.get.type.desc",
-                "The type: a link like [[Tipi/Libro]], a path or a name.",
+                "The type: a link like [[Tipi/Libro]], where it sits in the vault, or a name.",
             ),
     ]))
 }

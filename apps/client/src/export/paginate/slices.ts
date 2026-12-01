@@ -40,6 +40,8 @@ export interface BlockSource {
 /// che si vedono); `idle` aspetta i tempi morti (il resto).
 export interface Scheduler {
   now(): number;
+  /// Orologio per il tempo di lavoro mostrato a schermo (`workMs`); se manca usa `now`.
+  workNow?(): number;
   soon(task: () => void): () => void;
   idle(task: () => void): () => void;
 }
@@ -48,6 +50,7 @@ export interface Scheduler {
 /// `setTimeout` (WebKit non sempre lo ha).
 export const browserScheduler: Scheduler = {
   now: () => performance.now(),
+  workNow: () => Date.now(),
   soon(task) {
     const timer = window.setTimeout(task, 0);
     return () => window.clearTimeout(timer);
@@ -221,7 +224,9 @@ export class SlicedPagination {
   /// righe dei loro blocchi. Escono appena sono pronte.
   private sliceVisible(): void {
     const { scheduler } = this;
+    const workNow = scheduler.workNow ?? scheduler.now;
     const started = scheduler.now();
+    const workStarted = workNow();
     const deadline = started + VISIBLE_SLICE_MS;
     let covered = this.coversVisible();
     while (!covered && scheduler.now() < deadline) {
@@ -238,7 +243,7 @@ export class SlicedPagination {
       }
       this.visibleDone = this.pendingVisible().length === 0;
     }
-    this.workMs += scheduler.now() - started;
+    this.workMs += Math.max(0, workNow() - workStarted);
     if (!this.visibleDone) {
       this.schedule("soon");
       return;
@@ -256,7 +261,9 @@ export class SlicedPagination {
   /// dall'inizio.
   private sliceRest(): void {
     const { scheduler } = this;
+    const workNow = scheduler.workNow ?? scheduler.now;
     const started = scheduler.now();
+    const workStarted = workNow();
     const deadline = started + IDLE_SLICE_MS;
     const n = this.source.count;
     let touched = false;
@@ -274,7 +281,7 @@ export class SlicedPagination {
       if (this.fineCursor <= this.visibleReach) touched = true;
       this.fine(this.fineCursor);
     } while (scheduler.now() < deadline);
-    this.workMs += scheduler.now() - started;
+    this.workMs += Math.max(0, workNow() - workStarted);
     if (this.done) {
       this.publish(true);
       return;
@@ -520,6 +527,7 @@ export class PrintPaginator {
   private visible: VisiblePages = { first: 0, last: 0 };
   private generation = 0;
   private surface: PrintSurface | null = null;
+  private settled = false;
   private rendered: RenderedDocument | null = null;
   private source: (BlockSource & { dispose?(): void }) | null = null;
   private slices: SlicedPagination | null = null;
@@ -572,14 +580,14 @@ export class PrintPaginator {
     const relayout = layoutChanged(this.settings.layout, settings.layout);
     this.settings = settings;
     this.applyLook(settings.look);
-    if (relayout && this.surface) this.relayout();
+    if (relayout && this.surface && this.settled) this.relayout();
   }
 
   /// Misura e impagina da capo la resa montata, con le stesse regolazioni:
   /// qualcosa che la misura legge è arrivato dopo (le proprietà della nota,
   /// le pagine di un PDF, le righe di una Base).
   remeasure(): void {
-    if (this.surface && !this.disposed) this.relayout();
+    if (this.surface && this.settled && !this.disposed) this.relayout();
   }
 
   setVisible(visible: VisiblePages): void {
@@ -596,6 +604,7 @@ export class PrintPaginator {
     this.disposed = true;
     this.generation++;
     this.stopSlices();
+    this.settled = false;
     this.surface?.dispose();
     this.surface = null;
     this.host.remove();
@@ -618,6 +627,7 @@ export class PrintPaginator {
     if (generation !== this.generation || this.disposed) return;
     this.rendered = rendered;
     this.stopSlices();
+    this.settled = false;
     this.surface?.dispose();
     this.surface = null;
     this.hidden = [];
@@ -641,6 +651,7 @@ export class PrintPaginator {
     if (this.options.keepLineBreaks) surface.page.dataset["lineBreaks"] = "keep";
     await surface.settled;
     if (generation !== this.generation || this.disposed) return;
+    this.settled = true;
     this.relayout();
   }
 

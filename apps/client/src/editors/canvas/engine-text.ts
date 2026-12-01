@@ -251,6 +251,9 @@ export const textMethods = {
     input.className = node.type === "text" ? "canvas-text-editor" : "canvas-field-editor";
     input.value = node[field] ?? "";
     input.setAttribute("aria-label", t("canvas.edit_text", { card: cardTitle(node) }));
+    // Il nome di un gruppo si scrive dove sta l'etichetta, su una riga sopra le
+    // schede (UX-716): vuoto, dice che cosa ci va.
+    if (node.type === "group") input.placeholder = t("canvas.group_name");
     const lifetime = new AbortController();
     const editor: CardEditor = {
       id: node.id, field, input, place: input, live: null, article, lifetime, composing: false, recordOnInput: false,

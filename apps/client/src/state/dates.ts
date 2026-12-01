@@ -1,12 +1,14 @@
 // Le date di `@` (K6): dove sta la giornaliera di un giorno e quando comincia
 // la settimana. La cartella e il formato sono le impostazioni di
-// `fub.template` (`daily.folder`, `daily.format`), il primo giorno è
+// `fub.template` (`daily.folder`, `daily.format`; la cartella vuota segue la
+// regola gemella di `fub_abi::rules::folders::daily`), il primo giorno è
 // `locale.first-day-of-week` o, vuoto, quello del sistema. Si rileggono
 // quando cambiano; il nome della giornaliera è il gemello di `daily_name` in
 // `crates/fub-features/src/template.rs`.
 
 import { resolvedLanguage, catalogLanguage, languageCurrent } from "../i18n/strings";
-import { settings } from "../host/query";
+import { settings, vaultEntries } from "../host/query";
+import { DAILY_FOLDERS, dailyFolderOf } from "../rules/mirrored";
 import type { Weekday } from "../host/contract";
 import { Race } from "../ui/race";
 import type { Lifetime } from "../ui/lifetime";
@@ -18,13 +20,16 @@ const TEMPLATE_PLUGIN = "fub.template";
 export const DAILY_FOLDER_KEY = "daily.folder";
 export const DAILY_FORMAT_KEY = "daily.format";
 export const FIRST_DAY_KEY = "locale.first-day-of-week";
-const DEFAULT_FOLDER = "Daily";
 const DEFAULT_FORMAT = "YYYY-MM-DD";
 const WATCHED = new Set([DAILY_FOLDER_KEY, DAILY_FORMAT_KEY, FIRST_DAY_KEY]);
 
 const WEEKDAYS: readonly Weekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-let folder = DEFAULT_FOLDER;
+/// La cartella scritta nell'impostazione, già pulita; vuota = di serie.
+let written = "";
+/// La cartella di serie che ha già delle note (il diario da non spostare), se
+/// c'è: la cerca `refresh`.
+let diary: string | null = null;
 let format = DEFAULT_FORMAT;
 let firstDay: Weekday | null = null;
 const race = new Race();
@@ -89,9 +94,16 @@ function namesLanguage(): string {
   return catalogLanguage(resolvedLanguage()) === "it" ? "it" : "en";
 }
 
+/// La cartella delle giornaliere adesso: quella scritta, il diario che il
+/// vault ha già, o il nome nella lingua dell'interfaccia (si legge a ogni
+/// domanda, così segue un cambio di lingua senza rileggere niente).
+export function currentDailyFolder(): string {
+  return dailyFolderOf(written, namesLanguage(), (name) => name === diary);
+}
+
 /// Il path della giornaliera di `iso`, senza estensione.
 export function dailyPath(iso: string): string {
-  return `${folder}/${dailyName(format, iso, namesLanguage())}`;
+  return `${currentDailyFolder()}/${dailyName(format, iso, namesLanguage())}`;
 }
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
@@ -173,7 +185,7 @@ export function dailyDateIn(folderName: string, pattern: string, path: string, l
 /// `null` se non lo è. Il componente dei template lo ricontrolla
 /// (`daily_of` in `crates/fub-features/src/template/view/day.rs`).
 export function dailyDate(path: string): string | null {
-  return dailyDateIn(folder, format, path, namesLanguage());
+  return dailyDateIn(currentDailyFolder(), format, path, namesLanguage());
 }
 
 /// Il primo giorno della settimana: 1 = lunedì … 7 = domenica.
@@ -182,11 +194,22 @@ export function firstWeekday(): number {
   return WEEKDAYS.indexOf(chosen) + 1 || 1;
 }
 
-/// La cartella come `valid_folder` la legge: senza spazi e barre ai bordi;
-/// vuota o assente, quella di sempre.
-export function dailyFolder(value: unknown): string {
-  const written = typeof value === "string" ? value.trim().replace(/^\/+|\/+$/g, "") : "";
-  return written || DEFAULT_FOLDER;
+/// La cartella scritta come `valid_folder` la legge: senza spazi e barre ai
+/// bordi; vuota o assente è `""`, cioè «di serie».
+export function writtenDailyFolder(value: unknown): string {
+  return typeof value === "string" ? value.trim().replace(/^\/+|\/+$/g, "") : "";
+}
+
+/// La prima cartella di serie che contiene già una nota, a qualunque
+/// profondità, nell'ordine della regola; `null` se nessuna. Una domanda che
+/// fallisce vale «no», come in Rust.
+async function findDiary(): Promise<string | null> {
+  for (const [, name] of DAILY_FOLDERS) {
+    const found = await vaultEntries({ offset: 0, limit: 1 }, "document", { path: name, descendants: true })
+      .then((page) => page.items.length > 0, () => false);
+    if (found) return name;
+  }
+  return null;
 }
 
 /// Il formato scritto, o quello di sempre se è vuoto.
@@ -199,7 +222,10 @@ async function refresh(): Promise<void> {
   await race.last(async (expected) => {
     const [template, host] = await expected(Promise.all([settings(TEMPLATE_PLUGIN), settings()]));
     const value = (key: string) => [...template, ...host].find((entry) => entry.spec.key === key)?.value;
-    folder = dailyFolder(value(DAILY_FOLDER_KEY));
+    const nextWritten = writtenDailyFolder(value(DAILY_FOLDER_KEY));
+    const nextDiary = nextWritten === "" ? await expected(findDiary()) : null;
+    written = nextWritten;
+    diary = nextDiary;
     format = dailyFormat(value(DAILY_FORMAT_KEY));
     const day = value(FIRST_DAY_KEY);
     firstDay = WEEKDAYS.includes(day as Weekday) ? (day as Weekday) : null;
@@ -214,10 +240,17 @@ export function mountDates(lifetime: Lifetime): void {
     if (WATCHED.has(event.key)) again();
   }));
   lifetime.add(onEvent("vault_opened", again));
+  // Senza cartella scritta e senza diario, la prima giornaliera (o un diario
+  // portato da fuori) decide dove vanno le altre: si guarda di nuovo finché
+  // non lo si trova, poi più.
+  lifetime.add(onEvent("index_updated", () => {
+    if (written === "" && diary === null) again();
+  }));
   lifetime.add(on("vault", again));
   lifetime.add(() => {
     race.cancel();
-    folder = DEFAULT_FOLDER;
+    written = "";
+    diary = null;
     format = DEFAULT_FORMAT;
     firstDay = null;
   });

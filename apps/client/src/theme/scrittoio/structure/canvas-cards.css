@@ -31,6 +31,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Il nome del gruppo si scrive dove sta l'etichetta, su una riga (UX-716).
+   Il gruppo sta sotto le sue schede: mentre si scrive sale sopra di loro,
+   così il campo non resta coperto, e lascia il puntatore alle schede tranne
+   che sul campo. */
+.canvas-node-group:has(> .canvas-card-body > .canvas-field-editor) {
+  z-index: 1;
+  pointer-events: none;
+}
+.canvas-node-group > .canvas-card-body > .canvas-field-editor {
+  height: auto;
+  pointer-events: auto;
+}
 
 .canvas-node-handle {
   display: flex;
@@ -53,6 +65,14 @@
   flex: none;
   min-width: 24px;
   min-height: 24px;
+}
+
+/* «Apri» di una scheda di file (UX-718), prima di →: misura di un pulsante
+   della testata, il testo su una riga. */
+.canvas-node-open {
+  flex: none;
+  min-height: 24px;
+  white-space: nowrap;
 }
 
 .canvas-card-body {

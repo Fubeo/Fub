@@ -25,6 +25,15 @@
 //! nel log, una riga per sguardo e non una per promemoria, e l'app non si
 //! ferma. Il promemoria resta nella nota.
 //!
+//! # Ciò che si è visto
+//!
+//! Un promemoria la cui notifica il sistema ha accettato si ricorda nello
+//! stato di vista della shell, per questa macchina e questo vault
+//! ([`RUNG_KEY`]): l'elenco dei promemoria passati, al prossimo avvio, di
+//! serie non lo ripete. Una notifica rifiutata, o quella che conta gli altri
+//! senza nominarli, non conta come vista, e quei promemoria tornano
+//! nell'elenco ([`ring`]).
+//!
 //! # Quanti fili
 //!
 //! Il clic si aspetta su un filo per notifica, perché l'attesa di
@@ -159,15 +168,112 @@ fn look(
         return;
     }
     let words = notification_words(&locale, fub_host::settings::CORE_DEFAULT_LOCALE);
-    let mut refused = None;
-    for planned in plan(&due, SHOWN_MAX) {
-        let notice = planned.notice(root, &locale);
-        if let Err(error) = show(app, &words, notice, waiting) {
-            refused = Some(error);
-        }
-    }
+    let planned = plan(&due, SHOWN_MAX);
+    let (shown, refused) = ring(&planned, |planned| {
+        show(app, &words, planned.notice(root, &locale), waiting)
+    });
     if let Some(error) = refused {
         tracing::warn!(target: "fub.app", %error, "il sistema ha rifiutato una notifica");
+    }
+    if !shown.is_empty() {
+        remember_rung(host, vault, &shown);
+    }
+}
+
+/// Mostra le notifiche pianificate e dice quali promemoria **si sono visti**:
+/// solo quelli con una notifica loro che il sistema ha accettato. Una notifica
+/// rifiutata non conta, e nemmeno quella che conta gli altri senza nominarli:
+/// quei promemoria tornano nell'elenco del prossimo avvio. Rende anche
+/// l'ultimo rifiuto, per il registro.
+fn ring<'a, E>(
+    planned: &[NoticeOf<'a>],
+    mut show: impl FnMut(&NoticeOf<'a>) -> Result<(), E>,
+) -> (Vec<&'a ReminderEntry>, Option<E>) {
+    let mut shown = Vec::new();
+    let mut refused = None;
+    for each in planned {
+        match show(each) {
+            Ok(()) => {
+                if let NoticeOf::One(entry) = each {
+                    shown.push(*entry);
+                }
+            }
+            Err(error) => refused = Some(error),
+        }
+    }
+    (shown, refused)
+}
+
+/// La chiave dello stato di vista della shell dove si ricordano i promemoria
+/// già suonati a schermo: la legge l'elenco all'avvio
+/// (`apps/client/src/panels/reminders.ts`), che di serie non li ripete.
+///
+/// Sta nello stato di vista perché è un fatto di **questa macchina** e di
+/// questo vault, non della nota: la notifica l'ha vista chi stava qui, e un
+/// altro computer con lo stesso vault non l'ha vista. Il file è quello della
+/// macchina (`view-state.json`), con lo schema che ha già; chi scrive la
+/// chiave è solo questo filo, la shell la legge e basta.
+const RUNG_KEY: &str = "reminders.rung";
+/// La versione della forma del valore: un'altra si butta e si riparte.
+const RUNG_VERSION: u32 = 1;
+/// Quanti se ne ricordano al più, i più recenti per ora. Dimenticarne uno
+/// vecchio vuol dire al più rivederlo nell'elenco, che è il verso sicuro.
+const RUNG_MAX: usize = 500;
+
+/// Un promemoria suonato. Senza il byte del compito, che si sposta quando si
+/// scrive sopra di lui: la nota, l'ora e il testo lo riconoscono anche dopo.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Rung {
+    doc: String,
+    when: String,
+    text: String,
+}
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+struct RungState {
+    version: u32,
+    rung: Vec<Rung>,
+}
+
+/// Aggiunge i promemoria appena suonati a quelli che lo stato di vista
+/// ricordava. Un valore che non si legge, o di un'altra versione, si butta:
+/// il peggio è che un promemoria già suonato torni nell'elenco.
+fn rung_with(previous: Option<serde_json::Value>, shown: &[&ReminderEntry]) -> serde_json::Value {
+    let mut state = previous
+        .and_then(|value| serde_json::from_value::<RungState>(value).ok())
+        .filter(|state| state.version == RUNG_VERSION)
+        .unwrap_or_default();
+    state.version = RUNG_VERSION;
+    for entry in shown {
+        let each = Rung {
+            doc: entry.doc.as_str().to_string(),
+            when: entry.when.clone(),
+            text: entry.text.clone(),
+        };
+        if !state.rung.contains(&each) {
+            state.rung.push(each);
+        }
+    }
+    // Stabile: a pari ora resta l'ordine d'arrivo.
+    state.rung.sort_by(|a, b| a.when.cmp(&b.when));
+    let extra = state.rung.len().saturating_sub(RUNG_MAX);
+    state.rung.drain(..extra);
+    serde_json::to_value(state).unwrap_or(serde_json::Value::Null)
+}
+
+/// Scrive nello stato di vista che questi promemoria si sono visti. Se non si
+/// scrive lo dice il registro, e al prossimo avvio tornano nell'elenco.
+fn remember_rung(host: &Host, vault: Option<&str>, shown: &[&ReminderEntry]) {
+    let owner = crate::ipc::SHELL_OWNER;
+    let instance = crate::ipc::SHELL_INSTANCE;
+    let written = host
+        .view_state(vault, owner, instance, RUNG_KEY)
+        .and_then(|previous| {
+            let value = rung_with(previous, shown);
+            host.set_view_state(vault, owner, instance, RUNG_KEY, Some(value))
+        });
+    if let Err(error) = written {
+        tracing::warn!(target: "fub.app", %error, "promemoria suonati non ricordati");
     }
 }
 
@@ -395,6 +501,73 @@ mod tests {
         );
         assert_eq!(summary.link, None, "the list is in the tasks view");
         assert_eq!(planned[0].notice(&root, &it).body, "x\n0");
+    }
+
+    #[test]
+    fn only_a_notification_the_system_accepted_counts_as_seen() {
+        let reminders: Vec<ReminderEntry> = (0..7)
+            .map(|i| entry(&format!("{i}.md"), "x", None))
+            .collect();
+        let due = ReminderList {
+            reminders,
+            more: false,
+        };
+        let planned = plan(&due, 5);
+        // La seconda notifica la rifiuta il sistema.
+        let mut calls = 0;
+        let (shown, refused) = ring(&planned, |_| {
+            calls += 1;
+            if calls == 2 {
+                Err("no D-Bus")
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(refused, Some("no D-Bus"));
+        let docs: Vec<&str> = shown.iter().map(|e| e.doc.as_str()).collect();
+        // «1.md» è stata rifiutata; dal «4.md» in poi li conta una notifica
+        // sola, che non li nomina: tornano all'avvio.
+        assert_eq!(docs, ["0.md", "2.md", "3.md"]);
+        let (none, _) = ring(&planned, |_| Err::<(), _>("refused"));
+        assert!(none.is_empty(), "a refused notification is not seen");
+    }
+
+    #[test]
+    fn the_rung_reminders_are_remembered_without_repeats_and_with_a_ceiling() {
+        let a = entry("a.md", "Chiama", None);
+        let mut b = entry("b.md", "Paga", None);
+        b.when = "2026-11-12 08:00".into();
+        let first = rung_with(None, &[&a, &b]);
+        assert_eq!(
+            first,
+            serde_json::json!({
+                "version": 1,
+                "rung": [
+                    { "doc": "b.md", "when": "2026-11-12 08:00", "text": "Paga" },
+                    { "doc": "a.md", "when": "2026-11-13 09:00", "text": "Chiama" },
+                ],
+            })
+        );
+        // Lo stesso promemoria suonato di nuovo non si ripete.
+        assert_eq!(rung_with(Some(first.clone()), &[&a]), first);
+        // Un valore che non si legge, o di un'altra versione, si butta.
+        let fresh = rung_with(Some(serde_json::json!({ "version": 9, "rung": [] })), &[&a]);
+        assert_eq!(fresh["rung"].as_array().map(Vec::len), Some(1));
+        let fresh = rung_with(Some(serde_json::json!("rotto")), &[&a]);
+        assert_eq!(fresh["rung"].as_array().map(Vec::len), Some(1));
+        // Oltre il tetto restano i più recenti.
+        let many: Vec<ReminderEntry> = (0..RUNG_MAX + 3)
+            .map(|i| {
+                let mut each = entry(&format!("{i}.md"), "x", None);
+                each.when = format!("2026-11-13 {:02}:{:02}", i / 60 % 24, i % 60);
+                each
+            })
+            .collect();
+        let refs: Vec<&ReminderEntry> = many.iter().collect();
+        let capped = rung_with(None, &refs);
+        let kept = capped["rung"].as_array().expect("a list");
+        assert_eq!(kept.len(), RUNG_MAX);
+        assert_eq!(kept[0]["doc"], "3.md");
     }
 
     #[test]

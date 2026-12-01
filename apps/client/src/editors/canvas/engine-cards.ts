@@ -38,7 +38,8 @@ import {
   isVaultPath,
   externalUrl,
 } from "./engine-geometry";
-import { setOp, cardBodyKey, fileName, relinkedFile, nodeTitle } from "./engine-names";
+import { setOp, cardBodyKey, fileName, relinkedFile, headTitle, writingName } from "./engine-names";
+import { syncCardOpen } from "./card-open";
 import type { CanvasEngine } from "./engine";
 
 export const cardsMethods = {
@@ -411,8 +412,16 @@ export const cardsMethods = {
     header.append(title, connect);
     // ↗ di un estratto (T75): la fonte accanto, alla prima sezione; con
     // Ctrl (Cmd) nel riquadro. Il pulsante lo mette `syncExcerptHead`.
+    // «Apri» di una scheda di file (UX-718): il file nel riquadro, come
+    // «Apri il file» del menu; con Ctrl (Cmd) a lato. Lo mette `syncCardOpen`.
     header.addEventListener("click", (e) => {
-      if (!(e.target instanceof Element) || !e.target.closest("[data-excerpt-open]")) return;
+      if (!(e.target instanceof Element)) return;
+      if (e.target.closest("[data-card-open]")) {
+        e.stopPropagation();
+        this._openFileNode(entry.node, e.ctrlKey || e.metaKey);
+        return;
+      }
+      if (!e.target.closest("[data-excerpt-open]")) return;
       e.stopPropagation();
       this._openExcerptSource(entry.node, e.ctrlKey || e.metaKey ? "pane" : "beside");
     });
@@ -454,6 +463,8 @@ export const cardsMethods = {
         if (!e.target.closest("[data-excerpt-open]")) this._openExcerptSource(entry.node, "beside");
         return;
       }
+      // Il doppio clic su «Apri» (UX-718) è già due clic suoi: la scheda non entra.
+      if (e.target instanceof Element && e.target.closest("[data-card-open]")) return;
       // Dentro la scheda attiva il doppio clic è del contenuto (una parola);
       // in una nota che si legge comincia a scriverci (T41).
       // L'elemento sotto il gesto, per una scheda che scrive da lì (la cella
@@ -503,7 +514,7 @@ export const cardsMethods = {
     // I nomi della testata dipendono solo dalla scheda e dalla lingua.
     if (entry.titled?.node !== node || entry.titled.round !== this._languageRound) {
       entry.titled = { node, round: this._languageRound };
-      const title = nodeTitle(node);
+      const title = headTitle(node);
       if (entry.title.textContent !== title) entry.title.textContent = title;
       const far = farTitle(node);
       if (entry.far.textContent !== far) entry.far.textContent = far;
@@ -516,6 +527,11 @@ export const cardsMethods = {
     // La testata dell'estratto (T75): le parti e ↗, prima di →.
     const handle = entry.connect.parentElement;
     if (handle) syncExcerptHead(el, handle, entry.connect, node.type === "file" ? node.file ?? null : null, noteExcerptOf(node));
+    // «Apri» (UX-718): le schede di file che «Apri il file» del menu apre; non
+    // un estratto (ha ↗) né un'immagine (il suo menu ha il visore).
+    const opens = node.type === "file" && !!node.file && this._options.onOpenPath !== undefined
+      && noteExcerptOf(node) === null && cardKindOf(node) !== "image";
+    if (handle) syncCardOpen(handle, entry.connect, opens ? writingName(node) : null, this._options.onOpenPathBeside !== undefined);
     this._syncPorts(el);
     // Le quattro maniglie (T66): in sola lettura nessuna.
     if (this._readOnly) {

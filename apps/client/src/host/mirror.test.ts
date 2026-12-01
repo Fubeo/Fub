@@ -915,17 +915,6 @@ const RECORD_KEYS: Record<string, string[]> = {
   // ne aggiungesse una terza senza che di qua se ne sappia niente, sarebbe
   // un'informazione che arriva a chi disegna e che chi disegna non guarda.
   PluginError: keysOf<PluginError>({ kind: true, message: true }),
-  // Le impostazioni (§11.1): il pannello disegna ciò che la spec dichiara,
-  // quindi un campo nuovo in Rust non deve poter restare invisibile di qua.
-  SettingSpec: keysOf<SettingEntry["spec"]>({
-    key: true,
-    label: true,
-    description: true,
-    group: true,
-    scope: true,
-    kind: true,
-    program_writable: true,
-  }),
   SettingEntry: keysOf<SettingEntry>({ spec: true, value: true, source: true }),
   // L'organizzazione del vault (§11.3): stava fra i record dell'app e si
   // chiamava `WorkspaceMeta` — col §11.3 è salita nel contratto, perché la si
@@ -981,6 +970,14 @@ const PARTIAL_RECORD_KEYS: Record<string, { all: string[]; required: string[] }>
       at: true,
     }),
     required: ["doc"],
+  },
+  // Le impostazioni (§11.1): un campo nuovo in Rust non resta invisibile di qua.
+  // Il sottogruppo c'è solo sulle righe che ne hanno uno (UX-029).
+  SettingSpec: {
+    all: keysOf<Required<SettingEntry["spec"]>>({
+      key: true, label: true, description: true, group: true, subgroup: true, scope: true, kind: true, program_writable: true,
+    }),
+    required: ["key", "label", "description", "group", "scope", "kind", "program_writable"],
   },
 };
 

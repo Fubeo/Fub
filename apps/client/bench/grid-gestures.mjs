@@ -125,7 +125,7 @@ function readState(page) {
     // lei quale cella è (griglia T4).
     const editorCell = host && !host.hidden && host.dataset.row !== undefined ? host : null;
     return {
-      name: grid?.querySelector(".grid-cell-name")?.textContent ?? null,
+      name: grid?.querySelector(".grid-cell-name")?.value ?? null,
       activeCell: activeCell ? { row: Number(activeCell.dataset.row), column: Number(activeCell.dataset.column) } : null,
       editorOpen: host ? !host.hidden : false,
       editorCell: editorCell ? { row: Number(editorCell.dataset.row), column: Number(editorCell.dataset.column) } : null,
@@ -215,7 +215,7 @@ async function gridSteady(page) {
 async function pick(page, a1) {
   const { x, y } = await centerOf(page, cellSelector(a1));
   await page.mouse.click(x, y);
-  await page.waitForFunction((name) => document.querySelector(".pane.focus .grid-cell-name")?.textContent === name, a1, { timeout: 5_000 })
+  await page.waitForFunction((name) => document.querySelector(".pane.focus .grid-cell-name")?.value === name, a1, { timeout: 5_000 })
     .catch(() => {
       throw new Error(`il clic su ${a1} non l'ha scelta`);
     });
@@ -1905,7 +1905,7 @@ function selectionLook(page) {
     const columns = chosen.map((cell) => Number(cell.dataset.column));
     const a1 = (row, column) => `${String.fromCharCode(65 + column)}${row + 1}`;
     return {
-      name: document.querySelector(".pane.focus .grid-cell-name")?.textContent ?? null,
+      name: document.querySelector(".pane.focus .grid-cell-name")?.value ?? null,
       cells: new Set(chosen).size,
       range: chosen.length ? `${a1(Math.min(...rows), Math.min(...columns))}:${a1(Math.max(...rows), Math.max(...columns))}` : "niente",
       scrollTop: viewport.scrollTop,

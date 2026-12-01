@@ -161,9 +161,10 @@ una parte della barra degli appunti premuta fa un piccolo rimbalzo.
 I menu a tendina (il «…» del riquadro, quelli della barra di formato e della
 mini-barra) si aprono sotto il pulsante, larghi quanto le loro voci, e
 scendono di 4 px mentre appaiono, come i pannelli, le anteprime dei link e il
-menu del «/». Gli avvisi salgono dal basso di 8 px. Col moto ridotto niente
-si muove e niente sfuma: menu, pannelli, avvisi, spazio comandi e sbirciata
-ci sono e basta.
+menu del «/». La striscia del marchio entra allo stesso modo, ma di lato. Gli
+avvisi salgono dal basso di 8 px. Col moto ridotto niente si muove e niente
+sfuma, né in entrata né in uscita: menu, pannelli, avvisi, spazio comandi e
+sbirciata ci sono e basta, e chiusi spariscono.
 
 Su Linux il menu compare alla pressione del tasto destro, non al rilascio come
 su Windows. Il rilascio che segue non lo chiude e non sceglie la voce che
@@ -328,7 +329,7 @@ nel cestino) come quella della palette.
 | Editor | Sotto il puntatore |
 |---|---|
 | Documenti di Word | link, revisione tracciata, tabella; la mini-barra di Word ([Documenti di Word](word-documents.md)) |
-| Fogli di Excel | cella, intestazione di riga o di colonna, angolo, scheda del foglio, oggetto; la mini-barra di Excel |
+| Fogli di Excel | cella, intestazione di riga o di colonna, angolo, scheda del foglio, oggetto; la mini-barra di Excel sopra il menu delle celle (su un'intestazione resta aperto solo il menu) |
 | Tela (`.canvas`) | sulla carta: modifica, apri, colore, duplica, ordine, allinea e distribuisci, inquadra, elimina; sull'arco: colore, inverti, elimina; sul vuoto: aggiungi qui (testo, file, link, gruppo) nel punto cliccato, inquadra, zoom |
 | Base (`.base`) | sulla riga o la scheda: apri la nota, copia il link `[[ ]]`, copia la riga; sulla cella: copia il valore, cerca questo valore, svuota la cella; sull'intestazione: raggruppa per la colonna, copia la colonna; in fondo la vista, la nota nuova e il CSV |
 | Immagini | copia l'immagine, zoom, il link `![[ ]]`, apri con un'altra app, mostra nell'esploratore |

@@ -930,6 +930,10 @@ fn a_second_format_is_seen_alike() {
             ("Piano.md", LinkTarget::wiki("Vecchi/Idea")),
             ("Piano.md", LinkTarget::wiki("spesa")),
             ("Piano.md", LinkTarget::wiki("foto.png")),
+            ("Piano.md", LinkTarget::wiki("foto")),
+            ("Piano.md", LinkTarget::wiki("Progetti/foto")),
+            ("Piano.md", LinkTarget::wiki("foto.jpg")),
+            ("Piano.md", LinkTarget::wiki("dati")),
             ("Piano.md", LinkTarget::wiki("Mai")),
             (
                 "Progetti/Idea.md",

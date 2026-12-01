@@ -15,6 +15,7 @@
 import type { SettingEntry, SettingKind, SettingValue, UiOption } from "../host/contract";
 import { t } from "../i18n/strings";
 import { evaluate } from "../kit/quantity";
+import { proseText } from "../ui/prose";
 
 /// Il controllo di una riga.
 export type Control =
@@ -277,13 +278,15 @@ export function searchTerms(query: string): string[] {
   return normalizeSearch(query).split(/\s+/).filter((term) => term !== "");
 }
 
-/// Tutto ciò che di una riga si può cercare: etichetta, prosa, chiave, gruppo
-/// ed etichette delle opzioni. La chiave c'è per chi la conosce da un file o da
-/// una documentazione; le opzioni perché «scuro» deve trovare il tema.
+/// Tutto ciò che di una riga si può cercare: etichetta, prosa (senza i suoi
+/// segni), chiave, gruppo, sottogruppo ed etichette delle opzioni. La chiave
+/// c'è per chi la conosce da un file o da una documentazione; le opzioni perché
+/// «scuro» deve trovare il tema; il sottogruppo perché «cursore» trovi le righe
+/// sotto il titolo «Cursore».
 export function searchText(entry: SettingEntry, label = entry.spec.label, description = entry.spec.description): string {
   const kind = entry.spec.kind;
   const options = kind.kind === "choice" ? kind.options.map(optionLabel) : [];
-  return normalizeSearch([label, description, entry.spec.key, entry.spec.group, ...options].join(" "));
+  return normalizeSearch([label, proseText(description), entry.spec.key, entry.spec.group, entry.spec.subgroup ?? "", ...options].join(" "));
 }
 
 /// Una ricerca trova un testo se **ogni** parola vi compare.

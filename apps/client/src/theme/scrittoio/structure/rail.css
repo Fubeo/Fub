@@ -135,6 +135,13 @@
   order: -1;
 }
 
+/* Il `tablist` sta dentro il pozzetto accanto al bottone «altre», che non è
+   una scheda: non disegna una sua scatola, le schede sono figlie del pozzetto
+   per la disposizione. */
+.inspector-tablist {
+  display: contents;
+}
+
 #views-right {
   flex: 1;
   display: flex;

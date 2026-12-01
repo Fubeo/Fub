@@ -168,8 +168,12 @@ export const CANVAS_COMMANDS: readonly CanvasCommandSpec[] = [
   { id: "canvas.duplicate", label: "canvas.duplicate", group: "create", keys: ["Mod-d"], context: "selection" },
   { id: "canvas.select_all", label: "canvas.commands.select_all", group: "selection", keys: ["Mod-a"], context: "always" },
   { id: "canvas.enter", label: "canvas.commands.enter", group: "selection", keys: ["Enter"], context: "selection", boardKeys: true },
-  { id: "canvas.edit", label: "canvas_menu.edit", group: "selection", keys: [], context: "selection" },
-  { id: "canvas.open", label: "canvas_menu.open", group: "selection", keys: [], context: "selection" },
+  // F2 scrive nella scheda scelta: il testo, o il nome di un gruppo (UX-716),
+  // come F2 rinomina nell'albero delle note.
+  { id: "canvas.edit", label: "canvas_menu.edit", group: "selection", keys: ["F2"], context: "selection", boardKeys: true },
+  // Ctrl+Invio apre il file della scheda scelta nel suo editor (UX-718), come
+  // Ctrl+clic su «Apri» lo apre a lato.
+  { id: "canvas.open", label: "canvas_menu.open", group: "selection", keys: ["Mod-Enter"], context: "selection", boardKeys: true },
   { id: "canvas.open_url", label: "canvas.open_url", group: "selection", keys: [], context: "selection" },
   // Il menu della scheda (T17): Apri a lato, il visore delle immagini,
   // l'anteprima di una pagina web, Collega… da una scheda. Collega… non ha un

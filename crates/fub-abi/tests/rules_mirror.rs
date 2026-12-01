@@ -40,7 +40,7 @@ use fub_abi::event::{BatchId, DocChange, DocChanges, Event, EventKind, EventMask
 use fub_abi::locale::Locale;
 use fub_abi::model::{DocId, TaskMarker};
 use fub_abi::rules::events::{folder_contains, topic_matches};
-use fub_abi::rules::folders::for_note;
+use fub_abi::rules::folders::{daily as daily_folder, for_note};
 use fub_abi::rules::keys;
 use fub_abi::rules::path::{relative_ref, resolution_key, resolve_against};
 use fub_abi::rules::path_policy::{check, normalized, Naming};
@@ -543,6 +543,28 @@ fn folder_for_note_cases() -> Vec<Value> {
     ]
     .into_iter()
     .map(|(declared, source)| json!({"declared": declared, "source": source, "out": for_note(declared, source)}))
+    .collect()
+}
+
+/// La cartella delle giornaliere: lo scritto vince, poi il diario che c'è
+/// (la cartella di sempre per prima), poi il nome nella lingua. `existing` sono
+/// le cartelle che contengono già delle note.
+fn daily_folder_cases() -> Vec<Value> {
+    [
+        ("", "it", &[][..]),
+        ("", "en", &[]),
+        ("", "de", &[]),
+        ("", "it", &["Daily"]),
+        ("", "en", &["Giornaliere"]),
+        ("", "it", &["Giornaliere", "Daily"]),
+        (" /Diario/ ", "it", &["Daily"]),
+        ("Daily", "it", &[]),
+    ]
+    .into_iter()
+    .map(|(written, language, existing)| {
+        let out = daily_folder(written, language, |f| existing.contains(&f));
+        json!({"written": written, "language": language, "existing": existing, "out": out})
+    })
     .collect()
 }
 
@@ -1244,6 +1266,7 @@ fn expected() -> Value {
         "topic_matches": topic_matches_cases(),
         "folder_contains": folder_contains_cases(),
         "folder_for_note": folder_for_note_cases(),
+        "daily_folder": daily_folder_cases(),
         "mask_wants": mask_wants_cases(),
         "scan_tags": scan_tags_cases(),
         "canonical_chord": canonical_chord_cases(),

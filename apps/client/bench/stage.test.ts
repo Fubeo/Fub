@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 // stage.mjs is intentionally outside the browser TypeScript boundary.
 // @ts-expect-error JavaScript benchmark module has no declaration file.
-const { openStage, waitUntilSettled, PENDING } = await import("./stage.mjs");
+const { openStage, waitUntilSettled, stillShot, PENDING } = await import("./stage.mjs");
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -228,5 +228,121 @@ describe("waitUntilSettled", () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toBe("la pagina non si ferma: dopo 50 ms #status-hints porta ancora data-pending");
     expect((error as { cause?: unknown }).cause).toBe(timeout);
+  });
+});
+
+describe("stillShot", () => {
+  interface Shot {
+    readonly label: string;
+    equals(other: Shot): boolean;
+  }
+  const shot = (label: string): Shot => ({ label, equals: (other) => other.label === label });
+  type Step = { pending: boolean; image: Shot; onBeforeShot?: () => void };
+
+  function fakePage(steps: Step[]) {
+    let index = 0;
+    let settled = 0;
+    const log: string[] = [];
+    const current = () => steps[Math.min(index, steps.length - 1)]!;
+    const page = {
+      waitForFunction: async (_fn: unknown, arg: unknown) => {
+        expect(arg).toBe(PENDING);
+        settled += 1;
+        log.push("waitUntilSettled");
+        if (index < steps.length - 1) index += 1;
+      },
+      evaluate: async (fn: unknown, arg?: unknown) => {
+        if (arg === PENDING) {
+          const text = String(fn);
+          if (text.includes("setTimeout")) {
+            const p = current().pending;
+            log.push(`waitAndCheck:${p}`);
+            return p;
+          }
+          const p = current().pending;
+          log.push(`hasPending:${p}`);
+          return p;
+        }
+        log.push("paint");
+        return undefined;
+      },
+      screenshot: async () => {
+        current().onBeforeShot?.();
+        const img = current().image;
+        log.push(`shot:${img.label}`);
+        return img;
+      },
+    };
+    return { page, log, settled: () => settled };
+  }
+
+  it("aspetta data-pending prima ancora del primo scatto", async () => {
+    const pre = shot("con-suggerimenti");
+    const post = shot("vuota");
+    const { page, log, settled } = fakePage([
+      { pending: true, image: pre },
+      { pending: false, image: post },
+    ]);
+    const result = await stillShot(page, 2);
+    expect(result).toBe(post);
+    expect(settled()).toBe(1);
+    expect(log).toEqual([
+      "hasPending:true",
+      "waitUntilSettled",
+      "paint",
+      "shot:vuota",
+      "waitAndCheck:false",
+      "shot:vuota",
+      "hasPending:false",
+    ]);
+  });
+
+  it("non accetta due scatti uguali se data-pending è scattato prima di after o durante la codifica", async () => {
+    const stale = shot("prima-della-pausa");
+    const final = shot("dopo-la-pausa");
+    // 1) `before` preso subito prima che scatti la pausa, poi `waitAndCheck` vede `pending: true`.
+    let firstShots = 0;
+    const stepsBeforeWait: Step[] = [
+      {
+        pending: false,
+        image: stale,
+        onBeforeShot: () => {
+          firstShots += 1;
+          if (firstShots === 1) stepsBeforeWait[0]!.pending = true;
+        },
+      },
+      { pending: false, image: final },
+    ];
+    const beforeWait = fakePage(stepsBeforeWait);
+    expect(await stillShot(beforeWait.page, 3)).toBe(final);
+    expect(beforeWait.settled()).toBe(1);
+
+    // 2) `pendingBefore` era false, ma durante `after` qualcosa è tornato in attesa e si risolve dopo.
+    let shots = 0;
+    const steps: Step[] = [
+      {
+        pending: false,
+        image: stale,
+        onBeforeShot: () => {
+          shots += 1;
+          // Al secondo scatto (`after`), la pagina entra in attesa proprio mentre `after` scatta.
+          if (shots === 2) steps[0]!.pending = true;
+        },
+      },
+      { pending: false, image: final },
+    ];
+    const duringAfter = fakePage(steps);
+    expect(await stillShot(duringAfter.page, 3)).toBe(final);
+    expect(duringAfter.settled()).toBe(1);
+  });
+
+  it("fallisce se due scatti di fila non coincidono entro i tentativi", async () => {
+    let n = 0;
+    const page = {
+      waitForFunction: async () => {},
+      evaluate: async (_fn: unknown, arg?: unknown) => (arg === PENDING ? false : undefined),
+      screenshot: async () => shot(`frame-${++n}`),
+    };
+    await expect(stillShot(page, 2)).rejects.toThrow("la scena non sta ferma: due scatti di fila non coincidono mai");
   });
 });

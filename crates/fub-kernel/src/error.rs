@@ -266,10 +266,13 @@ impl From<KernelError> for PluginError {
             // che lo storage ci mette dentro, non dalla specie I/O: gli altri
             // permessi negati del sistema (una cartella che non si elenca
             // all'apertura) restano `Io`, come prima.
+            // Lo stesso per la cartella che non lascia creare il temporaneo
+            // della scrittura (UX-039): per chi salva è lo stesso «non puoi».
             KernelError::Io { ref source, .. }
-                if source
-                    .get_ref()
-                    .is_some_and(|inner| inner.is::<crate::storage::ReadOnlyFile>()) =>
+                if source.get_ref().is_some_and(|inner| {
+                    inner.is::<crate::storage::ReadOnlyFile>()
+                        || inner.is::<crate::storage::ReadOnlyFolder>()
+                }) =>
             {
                 PluginError::PermissionDenied(source.to_string().into())
             }

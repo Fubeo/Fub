@@ -20,6 +20,7 @@ const UI_FIELDS = new Set([
   "label",
   "description",
   "group",
+  "subgroup",
   "name",
   "content",
   "subtitle",
@@ -73,6 +74,16 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   Citazione: "Quote",
   // Impostazioni (`fub-host/src/settings.rs`).
   Aspetto: "Appearance",
+  // I titoli dentro i gruppi (`fub-host/src/settings/subgroups.rs`).
+  "Tema e colori": "Theme and colours",
+  "Spazio e movimento": "Space and motion",
+  Testo: "Text",
+  "Documenti e diagrammi": "Documents and diagrams",
+  Scrittura: "Writing",
+  "Cursore e righe": "Cursor and lines",
+  "Barre e menu": "Bars and menus",
+  Formule: "Formulas",
+  "Fogli di calcolo": "Spreadsheets",
   Diagnostica: "Diagnostics",
   Disegni: "Drawings",
   "Spazio dell'interfaccia": "Interface spacing",
@@ -143,9 +154,9 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   "Famiglia di barre, cassetti, menu e finestre.": "Font family of bars, drawers, menus and dialogs.",
   "Carattere del codice": "Code font",
   "Famiglia a spaziatura fissa del codice e del sorgente.": "Monospaced font family for code and source.",
-  "Frammenti CSS locali": "Local CSS snippets",
-  "Frammenti attivabili, locali e limitati agli hook visivi; nessuna rete o importazione CSS.":
-    "Toggleable, local, paint-only snippets scoped to visual hooks; no network or CSS imports.",
+  "Frammenti di stile": "Style snippets",
+  "Piccoli fogli CSS scritti da te, da accendere uno per uno. Restano su questo computer, cambiano solo le parti dell'aspetto che il tema lascia aperte e non scaricano niente dalla rete.":
+    "Small CSS sheets you write, turned on one by one. They stay on this computer, change only the parts of the look the theme leaves open, and fetch nothing from the network.",
   "Blocchi: maniglie e selezione": "Blocks: handles and selection",
   "Accesi, ogni blocco ha la maniglia e il «+», Esc seleziona il blocco e Ctrl A prende il blocco, poi tutti. Spenti, Scrittura è un editor di testo: Ctrl A seleziona tutto il testo e Ctrl D la prossima occorrenza.":
     "On, every block has its handle and «+», Esc selects the block and Ctrl A takes the block, then all of them. Off, Writing is a text editor: Ctrl A selects all the text and Ctrl D the next occurrence.",

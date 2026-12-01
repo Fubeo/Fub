@@ -81,12 +81,21 @@ export async function folderOfOpenNote(): Promise<string | undefined> {
 /// Come [`folderOfOpenNote`] per la nota `doc`: la nota che contiene il link
 /// da cui nasce la nuova (una sbirciata, che non è la nota aperta).
 export async function folderOfNote(doc: string): Promise<string | undefined> {
+  // Una scheda che non è un file del vault (un path assoluto, un indirizzo con
+  // schema) non ha una cartella da seguire: decide il kernel, cioè la radice.
+  if (!isVaultPath(doc)) return undefined;
   const declared = (await settings().catch(() => []))
     .find((item) => item.spec.key === "files.new-note-folder")?.value;
   if (typeof declared !== "string") return undefined;
   const trimmed = declared.trim();
   if (trimmed !== "." && !trimmed.startsWith("./")) return undefined;
   return folderForNote(trimmed, doc);
+}
+
+/// Un id relativo alla radice del vault: niente barra iniziale, niente
+/// barre rovesce, niente schema (`file:`, `C:`).
+function isVaultPath(doc: string): boolean {
+  return doc !== "" && !doc.startsWith("/") && !doc.includes("\\") && !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(doc);
 }
 
 /// Duplica un file accanto all'originale (`note.duplicate`): il kernel sceglie
@@ -145,6 +154,16 @@ export async function renameNote(from: string, to: string): Promise<CommandOutco
   // La rinomina è fatta; se qualche collegamento in una proprietà è rimasto
   // col nome vecchio, il comando lo dice per nome e qui non si tace.
   if (outcome.partial && outcome.notify) notify(outcome.notify, "guasto");
+  return outcome;
+}
+
+/// Sposta più note nella stessa cartella (`note.move`, vuota: la radice) con
+/// un comando solo: un lotto, un ridisegno. Una nota che non si sposta non
+/// ferma le altre e torna nell'esito parziale col suo errore. Come per una
+/// nota, chi chiama ha già messo in salvo i buffer.
+export async function moveNotes(docs: readonly string[], folder: string): Promise<CommandOutcome> {
+  const outcome = await api.invokeCommand(COMMANDS.moveNotes, { docs: [...docs], folder }, undefined, openVaultRoot());
+  refreshDocuments();
   return outcome;
 }
 

@@ -13,9 +13,9 @@ flowchart LR
     COMANDO["comando base.view.*"] --> FILE
 ```
 
-Le proprietà delle note restano nelle note. Il file `.base` dice soltanto quali
-note vedere e come mostrarle. Una Base non elenca mai i file `.base`, né la nota che la
-incorpora (a tutta pagina è una riga), qualunque sia il filtro (`derive`, `fub-features`).
+Le proprietà restano nelle note; il file `.base` dice quali note vedere e come
+mostrarle, escludendo sempre i `.base`, i `.fubann` dei PDF e la nota che la
+incorpora (`derive`, `crates/fub-features/src/base.rs`).
 
 ## Che cosa contiene un file
 
@@ -386,7 +386,7 @@ scelto dal menu è uno per colonna, senza nome e senza formula; quello di una
 Relazione è un `rollup` ([Le Relazioni](../reference/property-types.md#il-riepilogo-in-una-base))
 nell'`expression`, col nome («Somma di pagine»): spento se la chiave ha spazi.
 Gli altri scritti a mano restano. La colonna della nota ha solo Ordina e
-Copia; le colonne `file.*`, `container.*` e le formule non si rinominano e non hanno un tipo.
+Copia; le colonne `file.*`, `container.*`, `linked_from.*` e le formule non si rinominano e non hanno un tipo.
 In sola lettura e in una Base dentro una nota le voci che scrivono il `.base`
 sono spente col perché; in una Base dentro una nota anche Rinomina e Tipo (il
 blocco resterebbe sulla chiave vecchia): la voce dice di farlo dal `.base`.
@@ -411,8 +411,8 @@ filo divide le colonne. Le date si leggono come giorno e mese («2 mar», con
 l'anno se non è questo) e i numeri col separatore delle migliaia («2.600»):
 è solo da guardare, perché il campo di una cella col fuoco torna al valore
 com'è, e la ricerca, il CSV e le copie usano il valore. Le colonne `file.*`,
-`container.*` e le formule sono di sola lettura: la loro cella è testo. La cella di una Selezione o di uno Stato è la pastiglia dell'opzione, e il clic apre il menu delle opzioni ([Nella tabella di una Base](../reference/property-types.md#nella-tabella-di-una-base)). In fondo alle righe
-«Nuova nota» fa quello che fa «Nuova» nella barra; in sola lettura non c'è.
+`container.*`, `linked_from.*` e le formule sono di sola lettura: la loro cella è testo. La cella di una Selezione o di uno Stato è la pastiglia dell'opzione, e il clic apre il menu delle opzioni ([Nella tabella di una Base](../reference/property-types.md#nella-tabella-di-una-base)). In fondo alle righe
+«Nuova nota» fa quello che fa «Nuova» nella barra; in sola lettura non c'è. La colonna `linked_from.<chiave>` mostra le note che legano la riga: [la colonna «Collegata da»](bases-linked-from.md).
 Una modifica chiesta (cella, colonna della bacheca, nota spostata nel calendario o nella linea del tempo, gesto della barra) passa anche se il vault cambia o la Base si chiude; se la nota o il file è cambiato o la Base è in sola lettura no, e lo dice la riga di stato o, a Base chiusa, un avviso, che per un gesto rimasto a metà dice che cosa manca. Il testo di una cella non ancora confermato e la nota cambiata da fuori: [la cella in modifica](bases-cell-edit.md).
 
 Ogni valore sta su una riga sola e le colonne prendono la misura del loro

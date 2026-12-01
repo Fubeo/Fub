@@ -32,7 +32,7 @@ vi.mock("../host/ipc", () => ({
 vi.mock("../host/dialog", () => ({ confirm: fake.confirm, pickFile: vi.fn(), pickFolder: vi.fn() }));
 vi.mock("../host/query", () => ({ settings: () => fake.readSettings() }));
 vi.mock("../state/kernel", () => ({ onEvent: vi.fn() }));
-vi.mock("../ui/commands", () => ({ allCommands: () => [], commandOfKeybindingKey: () => null, keybindingKey: (id: string) => id, registerComponentRow: () => () => {} }));
+vi.mock("../ui/commands", () => ({ allCommands: () => [], shortcutCommands: () => [], commandOfKeybindingKey: () => null, keybindingKey: (id: string) => id, registerComponentRow: () => () => {} }));
 vi.mock("../ui/permissions", () => ({
   TRUST_LABELS: {},
   isPermissionKey: () => false,
@@ -489,6 +489,55 @@ describe("ricerca, filtro e indice", () => {
     await openFullPanel(rows());
     document.querySelector<HTMLButtonElement>('button[data-tab="vault"]')!.click();
     await vi.waitFor(() => expect(document.getElementById("settings-toolbar")!.hidden).toBe(true));
+  });
+});
+
+describe("un gruppo lungo si legge a pezzi, coi suoi titoli (UX-029)", () => {
+  const under = (row: SettingEntry, subgroup: string): SettingEntry => ({ ...row, spec: { ...row.spec, subgroup } });
+  const rows = () => [
+    under(toggle("editor.spellcheck", true), "Scrittura"),
+    under(toggle("editor.vim", false), "Scrittura"),
+    under(toggle("editor.cursor-blink", true), "Cursore e righe"),
+    toggle("history.enabled", true, "default", "Privacy"),
+  ];
+  const titles = () =>
+    [...document.querySelectorAll<HTMLElement>("#settings-body .settings-subgroup-title")]
+      .filter((heading) => !heading.hidden)
+      .map((heading) => heading.textContent);
+
+  it("ogni sottogruppo ha un titolo vero prima della sua prima riga, e un gruppo senza non ne ha", async () => {
+    await openFullPanel(rows());
+    const headings = [...document.querySelectorAll<HTMLElement>("#settings-body .settings-subgroup-title")];
+    expect(headings.map((heading) => [heading.tagName, heading.textContent])).toEqual([
+      ["H4", "Scrittura"],
+      ["H4", "Cursore e righe"],
+    ]);
+    expect(new Set(headings.map((heading) => heading.id)).size).toBe(2);
+    expect((headings[0]!.nextElementSibling as HTMLElement).dataset.settingKey).toBe("editor.spellcheck");
+    expect((headings[1]!.nextElementSibling as HTMLElement).dataset.settingKey).toBe("editor.cursor-blink");
+    const privacy = document.querySelectorAll<HTMLElement>(".settings-section")[1]!;
+    expect(privacy.querySelector(".settings-subgroup-title")).toBeNull();
+  });
+
+  it("la ricerca trova le righe dal titolo del sottogruppo, e nasconde i titoli rimasti vuoti", async () => {
+    await openFullPanel(rows());
+    search("cursore e righe");
+    expect(visibleKeys()).toEqual(["editor.cursor-blink"]);
+    expect(titles()).toEqual(["Cursore e righe"]);
+    search("prosa editor.vim");
+    expect(titles()).toEqual(["Scrittura"]);
+    search("");
+    expect(titles()).toEqual(["Scrittura", "Cursore e righe"]);
+  });
+
+  it("la descrizione mostra il codice e l'evidenza senza i loro segni (UX-027)", async () => {
+    const row = toggle("editor.vim", false);
+    row.spec.description = "Con `./` davanti, **sempre**.";
+    await openFullPanel([row]);
+    const desc = document.querySelector<HTMLElement>('[data-setting-key="editor.vim"] .setting-description')!;
+    expect(desc.textContent).toBe("Con ./ davanti, sempre.");
+    expect(desc.querySelector("code")?.textContent).toBe("./");
+    expect(desc.querySelector("strong")?.textContent).toBe("sempre");
   });
 });
 

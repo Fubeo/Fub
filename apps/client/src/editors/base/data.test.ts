@@ -5,6 +5,8 @@ import {
   parseBaseEmbed, parseBaseViews, planBaseView, prepareBaseMutations,
   persistBaseView, restoreBaseView, setBaseViewKey, writtenLines, type BaseSurfaceDeps,
 } from "./data";
+import { linkedFromKey, linkedFromLabel } from "./linked-from";
+import { readOnlyColumn } from "./sort";
 
 function deps(queryIndex: (query: IndexQuery) => Promise<IndexResult>): BaseSurfaceDeps {
   const state = new Map<string, unknown>();
@@ -308,5 +310,38 @@ describe("le note legate dei riepiloghi di Relazione (T35)", () => {
     const raw = { view: "T", view_type: "table", columns: [], column_labels: {}, required_props: [], all_properties: false, group: null, limit: null, map: null, create_defaults: {} };
     await expect(planBaseView(deps(async () => custom(raw)), source, "T")).resolves.toMatchObject({ relations: [], linkedProps: [] });
     await expect(planBaseView(deps(async () => custom({ ...raw, relations: ["libri"], linked_props: ["pagine"] })), source, "T")).resolves.toMatchObject({ relations: ["libri"], linkedProps: ["pagine"] });
+  });
+});
+
+describe("le colonne «Collegata da» (linked_from.<chiave>)", () => {
+  const raw = { view: "T", view_type: "table", columns: ["file.name", "linked_from.libri", "linked_from.Libri letti.è \"x\""], order: ["file.name", "linked_from.libri", "linked_from.Libri letti.è \"x\""], column_labels: {}, required_props: ["libri"], all_properties: false, group: null, limit: null, map: null, create_defaults: {}, relations: ["libri"], linked_props: [] };
+
+  it("si leggono e non si scrivono", () => {
+    expect(readOnlyColumn("linked_from.libri")).toBe(true);
+    expect(readOnlyColumn("libri")).toBe(false);
+    expect(linkedFromKey("linked_from.Libri letti.è \"x\"")).toBe("Libri letti.è \"x\"");
+    expect(linkedFromKey("linked_from.")).toBeNull();
+    expect(linkedFromKey("prop.linked_from.libri")).toBeNull();
+  });
+
+  it("hanno un nome predefinito, e quello scritto nel file vince", async () => {
+    const plan = await planBaseView(deps(async () => custom(raw)), source, "T");
+    expect(plan.columnLabels["linked_from.libri"]).toBe(linkedFromLabel("libri"));
+    expect(plan.columnLabels["linked_from.libri"]).not.toContain("linked_from");
+    expect(plan.columnLabels["linked_from.Libri letti.è \"x\""]).toBe(linkedFromLabel("Libri letti.è \"x\""));
+    expect(Object.keys(plan.columnLabels)).toContain("linked_from.libri");
+    const named = await planBaseView(deps(async () => custom({ ...raw, column_labels: { "linked_from.libri": "Letto da" } })), source, "T");
+    expect(named.columnLabels["linked_from.libri"]).toBe("Letto da");
+  });
+
+  it("una scrittura è rifiutata prima del core, anche se il core la ripete", async () => {
+    const key = "linked_from.libri";
+    const core = deps(async () => custom({ mutations: [{
+      doc: "a.md", key, command: "note.property.set",
+      args: { doc: "a.md", key, expected: '{"kind":"absent"}', value: '"x"' },
+    }] }));
+    await expect(prepareBaseMutations(core, source, "T", [
+      { doc: "a.md", key, expected: { kind: "absent" }, value: '"x"' },
+    ])).rejects.toThrow("sola lettura");
   });
 });

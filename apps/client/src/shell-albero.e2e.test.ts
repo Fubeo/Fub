@@ -623,7 +623,8 @@ describe("rinomina e cestino dal registro dei comandi", () => {
     expect(again.value).toBe("CON");
     expect(again.getAttribute("aria-invalid")).toBe("true");
     const problem = noteItem("note/Spesa.md")!.querySelector<HTMLElement>(".tree-rename-problem")!;
-    expect(again.getAttribute("aria-describedby")).toBe(problem.id);
+    // La frase descrive il campo per prima; l'estensione tenuta, se c'è, la segue.
+    expect(again.getAttribute("aria-describedby")?.split(" ")[0]).toBe(problem.id);
     expect(problem.textContent).toContain("CON");
     // Niente è partito verso il kernel, e alla prima battuta la frase se ne va.
     expect(withoutTypeReads(host.atGate("invokeCommand")).filter((c) => c.args[0] === "note.rename")).toHaveLength(0);

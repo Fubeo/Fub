@@ -97,8 +97,12 @@ describe("le bozze di crash che smettono di arrivare sul disco", () => {
   it("lo dicono la prima volta, e non a ogni tentativo", async () => {
     const host = await start(VAULT);
     const { recentNotices } = await import("./ui/notify");
-    const blind = () =>
-      recentNotices().filter((a) => a.text.includes("non arriva più sul disco"));
+    // Le volte che l'avviso è stato detto: lo storico unisce in una riga
+    // («2 volte») due avvisi uguali di fila, e conta le ripetizioni.
+    const blindTimes = () =>
+      recentNotices()
+        .filter((a) => a.text.includes("non arriva più sul disco"))
+        .reduce((sum, a) => sum + a.times, 0);
     // Il vault diventa di sola lettura sotto i piedi: la nota non si salva e la
     // bozza nemmeno. Il primo guasto è ciò che porta la bozza al disco senza
     // aspettare il secondo — `scriviBuffer`, fallendo, la scrive subito.
@@ -108,7 +112,7 @@ describe("le bozze di crash che smettono di arrivare sul disco", () => {
     typeInEditor("la prima riga");
     await waitFor("la prima bozza tentata", () => host.atGate("saveDraft").length >= 1);
     expect(
-      blind().length,
+      blindTimes(),
       "le bozze non arrivano più sul disco e nessuno l'ha detto: la rete di " +
         "sicurezza è spenta mentre chi scrive crede di averla",
     ).toBe(1);
@@ -116,7 +120,7 @@ describe("le bozze di crash che smettono di arrivare sul disco", () => {
     typeInEditor(" e la seconda");
     await waitFor("la seconda bozza tentata", () => host.atGate("saveDraft").length >= 2);
     expect(
-      blind().length,
+      blindTimes(),
       "una riga di avviso per ogni bozza tentata: è il rumore che insegna a " +
         "ignorare gli avvisi",
     ).toBe(1);
@@ -133,7 +137,7 @@ describe("le bozze di crash che smettono di arrivare sul disco", () => {
     typeInEditor(" e la rete di nuovo caduta");
     await waitFor("la bozza tentata da capo", () => host.atGate("saveDraft").length >= 4);
     expect(
-      blind().length,
+      blindTimes(),
       "la rete è caduta due volte e l'ha detto una: dopo il primo guasto il " +
         "canale resta muto per sempre",
     ).toBe(2);
@@ -519,7 +523,7 @@ describe("riconfigura una scorciatoia", () => {
     // combinazione — e ciò che si asserisce è che la tastiera la onori.
     const host = await start(VAULT, [shortcut("shell.palette")]);
 
-    const field = await shortcutField("Apri la palette dei comandi");
+    const field = await shortcutField("Esegui un comando");
     expect(field.value).toBe(SHELL_KEYS["shell.palette"]);
     field.value = "Mod-Alt-p";
     field.dispatchEvent(new Event("change", { bubbles: true }));

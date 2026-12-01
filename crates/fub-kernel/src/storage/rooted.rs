@@ -8,8 +8,8 @@ use cap_std::fs::{Dir, Metadata, OpenOptions};
 use cap_std::{ambient_authority, AmbientAuthority};
 
 use super::{
-    refuse_read_only, same_parent_resolution_name, temp_name, ConditionalWrite, DirEntry,
-    EntryKind, FileIdentity, FileWitness, Merge, Stat, VaultStorage, WriteBits,
+    folder_refuses, refuse_read_only, same_parent_resolution_name, temp_name, ConditionalWrite,
+    DirEntry, EntryKind, FileIdentity, FileWitness, Merge, Stat, VaultStorage, WriteBits,
 };
 
 /// Filesystem di produzione ancorato alla directory aperta al mount.
@@ -506,7 +506,7 @@ impl RootedFsStorage {
                         break;
                     }
                     Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                    Err(error) => return Err(error),
+                    Err(error) => return Err(folder_refuses(parent, error)),
                 }
             }
             opened.ok_or_else(|| {

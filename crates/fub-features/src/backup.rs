@@ -209,11 +209,11 @@ pub fn catalog() -> Vec<StringCatalog> {
                  controlla che il file non sia bloccato, poi riprova.",
             )
             .with(S_GROUP, "Backup")
-            .with(S_KEEP, "Snapshot da tenere")
+            .with(S_KEEP, "Copie da tenere")
             .with(
                 S_KEEP_DESC,
-                "Dopo ogni backup riuscito si cancellano gli snapshot più vecchi \
-                 oltre questo numero. 0 li tiene tutti.",
+                "Dopo ogni backup riuscito si cancellano le copie più vecchie \
+                 oltre questo numero. 0 le tiene tutte.",
             )
             .with("vault.backup.title", "Backup del vault")
             .with(

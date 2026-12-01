@@ -193,6 +193,6 @@ export const VOCI = [
     n: "M7", titolo: "«Modifica qui» in Lettura", partenza: NOTA,
     gesto: async (p, h) => { await inLettura(p, h); await p.locator(".pane.focus :text('Un paragrafo') >> visible=true").first().click({ button: "right" }); await h.voce("Modifica qui"); },
   },
-  { n: "N1", titolo: "Pulsante Nuova nota", partenza: NOTA, gesto: (p, h) => h.clicSu("#new-note, [aria-label^='Crea un file nuovo'] >> visible=true"), leggi: vociDelMenu },
+  { n: "N1", titolo: "Pulsante Nuova nota", partenza: NOTA, gesto: (p, h) => h.clicSu("#new-note, [aria-label^='Nuovo'] >> visible=true"), leggi: vociDelMenu },
   { n: "E40", titolo: "Esc con un menu aperto", partenza: NOTA, gesto: async (p, h) => { await h.clicSu(".pane.focus [data-pane-menu]"); await h.tasti("Escape"); }, leggi: vociDelMenu },
 ];

@@ -640,11 +640,13 @@ export const api = {
   // Il vault non è un parametro: lo mette la porta, come per tutto il resto qui
   // dentro. Nemmeno il proprietario e l'esemplare lo sono — li timbra il lato
   // Rust, o una pagina qualunque potrebbe rileggere lo stato di un provider.
-  viewState: <T>(key: string) => invoke<T | null>("view_state", { key }),
+  // Senza `vault` vale quello attivo; chi deve restare sul suo vault anche se
+  // nel frattempo la finestra ne apre un altro lo nomina.
+  viewState: <T>(key: string, vault?: string | null) => invoke<T | null>("view_state", toVault({ key }, vault)),
   // `null` **dimentica** la chiave: è ciò che «non c'è» significa, e tiene il
   // file dalla parte di chi lo pota.
-  setViewState: (key: string, value: unknown) =>
-    invoke<void>("set_view_state", { key, value: value ?? null }),
+  setViewState: (key: string, value: unknown, vault?: string | null) =>
+    invoke<void>("set_view_state", toVault({ key, value: value ?? null }, vault)),
   openDocumentWindow: (request: DocumentWindowRequest) =>
     invoke<{ label: string }>("open_document_window", { request }),
   closeDocumentWindow: (request: { label: string }) =>

@@ -1327,6 +1327,7 @@
       "label": "Prova",
       "description": "Cosa fa, in prosa.",
       "group": "Prova",
+      "subgroup": "Sotto",
       "scope": "vault",
       "kind": {
         "kind": "number",

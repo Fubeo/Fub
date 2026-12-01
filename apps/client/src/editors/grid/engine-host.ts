@@ -20,6 +20,7 @@ import type { EditorChangeOrigin, TextOperation } from "../core/text-operation";
 import type { Theme } from "../../theme/theme";
 import type { PdfEngineLoader } from "../media/pdf-view";
 import type { GridPosition } from "./model";
+import type { GridRefusal } from "./refusals";
 
 /// Le finestre lette che la griglia tiene, per non rileggerle a ogni
 /// scorrimento: poco più di quelle di uno schermo.
@@ -96,10 +97,12 @@ export interface GridChange {
 }
 
 /// Come è andato un comando dato con `GridEngine.run`: il risultato come
-/// testo JSON, o la ragione del rifiuto (`null`: non è arrivato).
+/// testo JSON, o la ragione del rifiuto (`null`: non è arrivato). Un rifiuto
+/// che il provider dice con un codice chiuso (`refusals.ts`) porta anche il
+/// codice, e la ragione è già la sua frase nella lingua di chi guarda.
 export type GridRun =
   | { readonly ok: true; readonly result: string | null }
-  | { readonly ok: false; readonly error: string | null };
+  | { readonly ok: false; readonly error: string | null; readonly refusal?: GridRefusal };
 
 /// Che cosa fa un comando del catalogo (`effetto` di `catalogo.generated.json`):
 /// cambia la cartella, la legge, o cambia soltanto ciò che si vede.

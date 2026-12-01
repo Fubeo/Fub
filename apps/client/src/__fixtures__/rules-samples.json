@@ -3565,6 +3565,65 @@
       "out": ".hidden"
     }
   ],
+  "daily_folder": [
+    {
+      "written": "",
+      "language": "it",
+      "existing": [],
+      "out": "Giornaliere"
+    },
+    {
+      "written": "",
+      "language": "en",
+      "existing": [],
+      "out": "Daily"
+    },
+    {
+      "written": "",
+      "language": "de",
+      "existing": [],
+      "out": "Daily"
+    },
+    {
+      "written": "",
+      "language": "it",
+      "existing": [
+        "Daily"
+      ],
+      "out": "Daily"
+    },
+    {
+      "written": "",
+      "language": "en",
+      "existing": [
+        "Giornaliere"
+      ],
+      "out": "Giornaliere"
+    },
+    {
+      "written": "",
+      "language": "it",
+      "existing": [
+        "Giornaliere",
+        "Daily"
+      ],
+      "out": "Daily"
+    },
+    {
+      "written": " /Diario/ ",
+      "language": "it",
+      "existing": [
+        "Daily"
+      ],
+      "out": "Diario"
+    },
+    {
+      "written": "Daily",
+      "language": "it",
+      "existing": [],
+      "out": "Daily"
+    }
+  ],
   "mask_wants": [
     {
       "mask_name": "narrow",

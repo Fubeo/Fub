@@ -6,10 +6,11 @@
 //
 // happy-dom non impagina: i rettangoli vengono da una scrivania finta.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createManualDriver, setMotionDriver, setMotionPreference, type ManualDriver } from "../../moto";
+import { createManualDriver, liveState, setMotionDriver, setMotionPreference, type ManualDriver } from "../../moto";
 import { RichEngine } from "./engine";
+import { MARGIN_ROOM_PX } from "./margin";
 import { keepReadingPoint, lineBoxes, readingPoint, RichMotion } from "./rich-motion";
-import type { Block, Page } from "./projection";
+import type { Block, CommentView, Page } from "./projection";
 import { PX_PER_PT } from "./sheets";
 
 let engines: RichEngine[] = [];
@@ -273,5 +274,115 @@ describe("andare a un punto", () => {
     expect(desk.querySelector(".rich-goto-ring")).toBeNull();
     expect(driver.plays).toHaveLength(0);
     motion.destroy();
+  });
+});
+
+describe("lo zoom attorno al centro", () => {
+  it("invertito a metà corsa con i commenti a margine non salta né prima né dopo il fotogramma", async () => {
+    driver = createManualDriver();
+    setMotionDriver(driver);
+
+    const page = document.createElement("div");
+    page.className = "rich-page";
+    document.body.append(page);
+    Object.defineProperty(page, "clientWidth", { configurable: true, value: 700 });
+    Object.defineProperty(page, "clientHeight", { configurable: true, value: 520 });
+
+    const comment: CommentView = { id: 1, k: "c1", by: "Bea", at: "2026-10-18T12:00:00Z", text: "Nota" };
+    const blocks: Block[] = [
+      { t: "para", role: { kind: "body" }, c: [{ t: "text", x: "uno " }, { t: "atom", k: "s1", kind: "marker", comment: { id: 1 } }, { t: "text", x: "due" }, { t: "atom", k: "e1", kind: "marker", comment: { id: 1, end: true } }] } as Block,
+      para("tre"),
+    ];
+    const e = new RichEngine(page, { label: () => "documento", onChange: () => {}, onSelectionChange: () => {} });
+    e.setDoc(JSON.stringify({ format: "fub-rich", version: 1, page: LETTER, comments: [comment], blocks }));
+    engines.push(e);
+
+    const desk = page.querySelector<HTMLElement>(".rich-desk")!;
+    const viewDom = page.querySelector<HTMLElement>(".rich-content")!;
+    const paper = page.querySelector<HTMLElement>(".rich-sheet-paper")!;
+    const sheetW = LETTER.w * PX_PER_PT;
+    const sheetH = LETTER.h * PX_PER_PT;
+    const scaleOf = () => Number.parseFloat(desk.style.zoom) || 1;
+    const paddingEnd = () => 24 + (page.dataset.richMargin === "side" ? MARGIN_ROOM_PX : 0);
+
+    let scrollX = 0;
+    const maxScrollX = () => {
+      const s = scaleOf();
+      const live = liveState(paper);
+      const half = (sheetW * s * (live?.pose.scaleX ?? 1)) / 2;
+      const right = Math.max(sheetW * s, sheetW * s / 2 + (live?.pose.x ?? 0) * s + half);
+      return Math.max(0, 24 + right + paddingEnd() - 700);
+    };
+    Object.defineProperty(page, "scrollLeft", {
+      configurable: true,
+      get: () => scrollX,
+      set: (value: number) => {
+        scrollX = Math.max(0, Math.min(maxScrollX(), value));
+      },
+    });
+
+    const deskRect = () => {
+      const s = scaleOf();
+      const room = 700 - 24 - paddingEnd();
+      const w = sheetW * s;
+      const left = w <= room ? 308 + 24 + (room - w) / 2 : 308 + 24 - scrollX;
+      return rect(268, sheetH * s, w, left);
+    };
+    function rect(top: number, height: number, width = 0, left = 0): DOMRect {
+      return { top, bottom: top + height, left, right: left + width, width, height, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+    }
+
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el: Element) => {
+      if (el === page) return { paddingLeft: "24px" } as CSSStyleDeclaration;
+      return { display: "block", opacity: "1" } as CSSStyleDeclaration;
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this === page) return rect(244, 520, 700, 308);
+      if (this === desk || this === viewDom) return deskRect();
+      return rect(268, 20, sheetW * scaleOf(), deskRect().left);
+    });
+
+    e.setCommentMargin(true);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(page.dataset.richMargin).toBe("sign");
+
+    // Primo giro completo: la vista resta scorsa al centro.
+    const view = { width: 700, height: 520 };
+    e.fitPaper("page", view, true);
+    driver.advance(2000);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    e.fitPaper(null, view, true);
+    driver.advance(2000);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    // Secondo giro: si inverte a metà corsa mentre il margine passa da "side" a "sign".
+    e.fitPaper("page", view, true);
+    expect(page.dataset.richMargin).toBe("side");
+    const running = driver.plays.filter((play) => play.state === "running");
+    const half = Math.min(...running.map((play) => play.timing.delay + play.timing.duration)) / 2;
+    driver.advance(half);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    const screenRect = () => {
+      const d = deskRect();
+      const live = liveState(paper);
+      const w = d.width * (live?.pose.scaleX ?? 1);
+      const h = d.height * (live?.pose.scaleY ?? 1);
+      const cx = d.left + d.width / 2 + (live?.pose.x ?? 0) * scaleOf();
+      const cy = d.top + d.height / 2 + (live?.pose.y ?? 0) * scaleOf();
+      return { left: cx - w / 2, top: cy - h / 2, width: w, height: h };
+    };
+    const before = screenRect();
+
+    e.fitPaper(null, view, true);
+    expect(page.dataset.richMargin).toBe("sign");
+    const afterSync = screenRect();
+    expect(Math.abs(afterSync.left - before.left)).toBeLessThan(1.5);
+    expect(Math.abs(afterSync.width - before.width)).toBeLessThan(1.5);
+
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    scrollX = Math.min(scrollX, maxScrollX());
+    const afterRaf = screenRect();
+    expect(Math.abs(afterRaf.left - before.left)).toBeLessThan(1.5);
   });
 });

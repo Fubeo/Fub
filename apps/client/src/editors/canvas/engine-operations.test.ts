@@ -381,15 +381,16 @@ describe("le correzioni di T23: la GUI scrive come prima", () => {
   it("il doppio clic nel vuoto fa nascere la scheda con `add_card` come prima, e il testo è un passo suo", () => {
     const { engine, host, changes } = mounted(SOURCE, { seed: () => 1n });
     viewport(host).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: 700, clientY: 500 }));
-    expect(engine.getDoc()).toBe(bornText(640, 448, ""));
+    // Il centro della scheda (320 × 160) nel punto, sulla griglia (UX-616).
+    expect(engine.getDoc()).toBe(bornText(480, 368, ""));
     const input = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")!;
     input.value = "Nuova";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     engine.commitPending();
-    expect(engine.getDoc()).toBe(bornText(640, 448, "Nuova"));
+    expect(engine.getDoc()).toBe(bornText(480, 368, "Nuova"));
     expect(changes).toHaveLength(2);
     expect(engine.undo()).toBe(true);
-    expect(engine.getDoc()).toBe(bornText(640, 448, ""));
+    expect(engine.getDoc()).toBe(bornText(480, 368, ""));
     expect(engine.undo()).toBe(true);
     expect(engine.getDoc()).toBe(SOURCE);
     expect(engine.undo()).toBe(false);

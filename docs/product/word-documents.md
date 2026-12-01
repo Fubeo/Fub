@@ -116,27 +116,22 @@ Da **Trova** e **Sostituisci** di **Home** e dalla scheda **Revisione**:
   Accettare un segno di paragrafo eliminato, o rifiutarne uno inserito,
   unisce il paragrafo al seguente, che gli dà le sue proprietà. Ciò che si
   scrive dentro o accanto a una revisione non ne fa parte;
-- i **commenti** di un `.docx` si leggono nel pannello **Commenti**, con autore,
-  data e risposte sotto, e il testo che commentano ha uno sfondo, con il
-  commento al passaggio del puntatore. Un commento nuovo (`Ctrl+Alt+M`) segna la
-  selezione, con testo semplice (una riga per paragrafo) e l'autore del profilo:
-  senza testo o nome **Commenta** lo dice accanto al pulsante. Ogni commento si
-  mostra nel testo, riceve una risposta, si **risolve** o si riapre con le sue
-  risposte, e si elimina con loro e con i loro segni; ogni gesto è una battuta,
-  che l'annulla disfa. Il testo di un commento che c'era resta com'è. Il segno
-  di un commento nuovo si sposta trascinandolo, ma non si copia;
-- **Registra modifiche** in un `.docx` usa lo stesso autore, o dice che manca, e
-  accende l'impostazione del documento, che il file conserva: da lì ciò che si
-  scrive, si cancella, si incolla o si sostituisce diventa una revisione
-  tracciata di quell'autore, con la data. Il testo eliminato resta barrato e
-  Backspace e Canc lo scavalcano; Invio fa un segno di paragrafo inserito, unire
-  due paragrafi ne elimina uno. Ciò che l'autore aveva inserito si toglie
-  davvero, e un tratto battuto di seguito resta una modifica sola. Mentre si
-  registra il formato non si cambia (aspetto, stile, spaziatura, tabelle),
-  perché non ha una revisione da scrivere; commenti, accettare e rifiutare
-  restano liberi. Senza un autore la revisione nuova si scrive come fa Word, con
-  l'autore «Unknown». Un `.docx` che registra già si apre così, non più in sola
-  lettura;
+- i **commenti** di un `.docx` si leggono a margine della pagina, come in
+  Word, e nel pannello **Commenti**, dove si aggiungono (`Ctrl+Alt+M`), si
+  risolvono e si eliminano; il file li conserva com'erano. I dettagli:
+  [I commenti nei documenti di Word](word-comments.md);
+- **Registra modifiche** in un `.docx` usa lo stesso autore del profilo, o
+  dice che manca, e accende l'impostazione del documento, che il file conserva:
+  da lì ciò che si scrive, si cancella, si incolla o si sostituisce diventa
+  una revisione tracciata di quell'autore, con la data. Il testo eliminato
+  resta barrato e Backspace e Canc lo scavalcano; Invio fa un segno di
+  paragrafo inserito, unire due paragrafi ne elimina uno. Ciò che l'autore
+  aveva inserito si toglie davvero, e un tratto battuto di seguito resta una
+  modifica sola. Mentre si registra il formato non si cambia (aspetto, stile,
+  spaziatura, tabelle), perché non ha una revisione da scrivere; commenti,
+  accettare e rifiutare restano liberi. Senza un autore la revisione nuova si
+  scrive come fa Word, con l'autore «Unknown». Un `.docx` che registra già si
+  apre così, non più in sola lettura;
 - **Pagina** in un `.docx` cambia la pagina della sezione dove sta il
   cursore: la dimensione della carta (quelle di Word), l'orientamento, i
   margini (già pronti o in centimetri) e le colonne. Una pagina girata tiene

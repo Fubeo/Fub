@@ -214,11 +214,17 @@ pub(super) fn records_platform(contract: &mut Wit) {
         ],
     );
 
+    // `subgroup` è il solo campo che il record WIT non ha, e apposta: un campo
+    // nuovo in un record WIT rompe ogni componente già compilato, mentre il
+    // sottogruppo serve al form della shell e oggi lo dichiarano solo il core e
+    // le feature ufficiali. Un componente WASM ne esce vuoto (le conversioni di
+    // `fub-wasm-host`), che è «in testa al gruppo, senza titolo».
     let SettingSpec {
         key,
         label,
         description,
         group,
+        subgroup: _,
         scope,
         kind,
         program_writable,

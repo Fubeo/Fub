@@ -456,7 +456,10 @@ pub(crate) fn mount_with_formats(
         }
     }
 
-    let mut ws = match Workspace::on(root, formats, storage, machine) {
+    let workspace_on = tracing::info_span!(target: "fub.apertura", "workspace_on").entered();
+    let ws = Workspace::on(root, formats, storage, machine);
+    drop(workspace_on);
+    let mut ws = match ws {
         Ok(ws) => ws
             .with_view_states(view_states)
             .with_system_locale(system_locale)
@@ -612,6 +615,7 @@ pub(crate) fn mount_with_formats(
         registry.remember(Arc::clone(bundle));
     }
 
+    let bundles_phase = tracing::info_span!(target: "fub.apertura", "bundle").entered();
     let versions = match assemble_after_registry(&mut ws, &mut registry, |ws, registry| {
         // Il core deve esistere prima di leggere `plugins.disabled` e i livelli.
         registry
@@ -675,6 +679,7 @@ pub(crate) fn mount_with_formats(
             ))
         }
     };
+    drop(bundles_phase);
     #[cfg(not(feature = "versioning"))]
     let () = versions;
 
@@ -795,6 +800,7 @@ fn register_feature(
 #[cfg(feature = "search")]
 fn register_search(registrar: &mut Registrar<'_>) -> Vec<String> {
     let index = match registrar.search_data_dir().and_then(|dir| {
+        let _phase = tracing::info_span!(target: "fub.apertura", "ricerca_apertura").entered();
         SearchIndex::open(&dir)
             .map_err(|error| fub_abi::PluginError::Internal(error.to_string().into()))
     }) {
@@ -829,6 +835,7 @@ fn register_search(registrar: &mut Registrar<'_>) -> Vec<String> {
 /// chiede di riaprire il vault.
 #[cfg(feature = "versioning")]
 fn open_versioning(registrar: &mut Registrar<'_>) -> Result<VersionStore, String> {
+    let _phase = tracing::info_span!(target: "fub.apertura", "versioni_apertura").entered();
     let opened = registrar
         .with_host(VersionStore::open)
         .map_err(|error| format!("versioning unavailable: {error}"))?;

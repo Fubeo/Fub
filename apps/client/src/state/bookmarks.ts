@@ -14,6 +14,7 @@ import { emptyFilter, matchesPath, parsePathFilter } from "./path-filter";
 import type { Tab } from "./layout";
 import { readState, writeState, state } from "./store";
 import { asRecord } from "./guard";
+import { isFolderPage } from "../rules/mirrored";
 
 /// Versione dello schema scritto da questa shell.
 export const BOOKMARKS_VERSION = 1;
@@ -318,6 +319,15 @@ export function listGroups(): BookmarkGroup[] {
   return snapshot().groups;
 }
 
+/// Il nome di serie del segnalibro di un percorso: il nome del file, e per la
+/// pagina di una cartella (`X/_index.md`) il nome della cartella, come
+/// nell'albero.
+export function bookmarkTitle(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length > 1 && isFolderPage(parts.join("/"))) return parts[parts.length - 2]!;
+  return parts.pop() ?? path;
+}
+
 export function addBookmark(title: string, target: BookmarkTarget): Bookmark | null {
   if (status === "future" || status === "corrupt") return null;
   const clean = title.trim();
@@ -498,7 +508,7 @@ export function bookmarkMatches(title: string, where: string, query: string): bo
 export function bookmarkDropped(ids: readonly string[]): number {
   let added = 0;
   for (const id of ids) {
-    const title = id.split("/").filter(Boolean).pop() ?? id;
+    const title = bookmarkTitle(id);
     if (addBookmark(title, { k: "doc", doc: id })) added += 1;
   }
   return added;

@@ -509,8 +509,16 @@ impl Facade {
                 "edit.copy",
                 json!({ "range": params.get("range"), "html": true }),
             ),
-            _ => self.session.execute(&command.id, params),
+            _ => self.session.execute(&command.id, params.clone()),
         };
+        // Il perché di un rifiuto che la shell sa dire, sulla cartella su cui
+        // il comando è stato dato ([`crate::rifiuti`]).
+        let outcome = outcome.map_err(|error| {
+            match crate::rifiuti::refusal(&command.id, &params, self.workbook(), &error) {
+                Some(refusal) => refusal.error(),
+                None => engine_error(error),
+            }
+        });
         // Gli appunti della facciata non si rifanno dal giornale: nessuno
         // resta dopo un comando.
         self.session.clipboard = None;
@@ -520,7 +528,7 @@ impl Facade {
         let doc = self.doc_mut();
         doc.undo.clear();
         doc.redo.clear();
-        outcome.map_err(engine_error)
+        outcome
     }
 
     /// [`PASTE_FROM`] sulla selezione del comando: `edit.copy` (o

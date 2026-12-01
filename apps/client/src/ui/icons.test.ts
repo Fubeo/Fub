@@ -143,3 +143,26 @@ describe("le icone registrate", () => {
     expect(() => registerIcon("Maiuscola", ["M0 0h1"])).toThrow(/lowercase id/);
   });
 });
+
+describe("le figure delle schede dell'ispettore", () => {
+  const paths = (name: string): string[] => [...icon(name).matchAll(/ d="([^"]+)"/g)].map((match) => match[1]!);
+
+  // UX-012: la Query era un fumetto come i Commenti, e la Struttura tre righe
+  // come le Note a piè di pagina. Le due figure nuove sono quelle del
+  // prototipo approvato (`i-filter`, `i-outline`), sulla griglia di 24.
+  it("la Query è l'imbuto, non un fumetto", () => {
+    expect(paths("query")).toEqual(["M3.75 5.25h16.5l-6.45 7.5v6.3l-3.6 1.95v-8.25z"]);
+  });
+
+  it("la Struttura sono righe a gradini, che rientrano verso destra", () => {
+    expect(paths("outline")).toEqual(["M4.5 6h15M8.25 12h11.25M12 18h7.5"]);
+  });
+
+  it("le Note a piè di pagina non riusano le righe della Struttura", () => {
+    const outline = new Set(paths("outline"));
+    expect(paths("footnote").some((d) => outline.has(d))).toBe(false);
+    // Il richiamo «1» in alto e la riga della nota, in fondo e piena.
+    expect(paths("footnote")).toContain("M16.5 5l2.5-1.5v6.5");
+    expect(paths("footnote")).toContain("M4 19h16");
+  });
+});

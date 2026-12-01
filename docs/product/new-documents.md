@@ -22,10 +22,11 @@ disegno», descritte in [Vault e file](vault-and-files.md):
   il nome passa la regola dei nomi nuovi.
 
 Il `.docx` lo scrive il codec dei documenti da un documento senza paragrafi,
-che dichiara come lingua del testo quella di chi lo crea (`it`, o la lingua di
-ripiego dell'host se l'utente non ne ha detta una): il
-[correttore](proofing.md) e Word controllano ciò che vi si scrive in quella
-lingua, non in inglese.
+che dichiara come lingua del testo quella scelta per il
+[correttore](proofing.md) («Lingua del testo», `proof.language`), se l'utente
+ne ha scelta una; altrimenti la lingua di Fub (`it`, o la lingua di ripiego
+dell'host se l'utente non ne ha detta una). Il correttore e Word controllano
+ciò che vi si scrive in quella lingua, non in inglese.
 Il `.xlsx` lo scrive GridCraft, con un foglio solo che si chiama come lo
 chiama Excel nella lingua di chi lo crea: «Foglio1», «Sheet1». Tutti e due i
 file si rileggono col loro codec prima di entrare nel vault, e si scrivono

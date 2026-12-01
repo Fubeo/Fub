@@ -172,8 +172,9 @@ impl crate::registry::Bundle for CraftBundle {
                 // biglietto che `Host::craft_render` gli dà.
                 render::remember_reader(root, ranged.clone());
                 // Le cartelle private che un Fub uscito di colpo ha lasciato
-                // nella cartella temporanea: soltanto le sue, e ferme.
-                render::sweep_left_behind(&std::env::temp_dir(), std::time::SystemTime::now());
+                // nella cartella temporanea: soltanto le sue, e ferme. Su un
+                // thread suo e una volta per processo, fuori dall'apertura.
+                render::sweep_left_behind_in_background();
                 Some(ranged)
             }
             Err(error) => {

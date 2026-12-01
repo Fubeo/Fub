@@ -138,15 +138,16 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(P_DATE_FORMAT, "Formato delle date")
             .with(
                 P_DATE_FORMAT_DESC,
-                "Come sono scritte in questo vault le date che non sono in \
-                 ISO-8601 (`2026-07-05`). L'ISO si legge sempre; questa scelta \
+                "Come sono scritte in questo vault le date che non sono nella \
+                 forma anno-mese-giorno (`2026-07-05`, lo standard ISO 8601). \
+                 Quella si legge sempre; questa scelta \
                  aggiunge una seconda lettura per le altre. Senza dichiararne \
                  una, `5/7/2026` resta un testo: si può cercare come testo, ma \
                  non si filtra né si ordina come una data. Il controllo di \
                  salute «Proprietà che sembrano date» elenca quelle che questa \
                  scelta non copre.",
             )
-            .with(P_ONLY_ISO, "Solo ISO-8601")
+            .with(P_ONLY_ISO, "Solo anno-mese-giorno (2026-07-05)")
             .with(P_DMY, "Giorno/mese/anno (5/7/2026)")
             .with(P_MDY, "Mese/giorno/anno (7/5/2026)")
             .with(P_YMD, "Anno/mese/giorno (2026/7/5)"),
@@ -164,14 +165,15 @@ pub fn catalog() -> Vec<StringCatalog> {
             )
             .with(
                 P_DATE_FORMAT_DESC,
-                "How this vault writes the dates that are not ISO-8601 \
-                 (`2026-07-05`). ISO is always read; this choice adds a second \
+                "How this vault writes the dates that are not in the \
+                 year-month-day form (`2026-07-05`, the ISO 8601 standard). \
+                 That form is always read; this choice adds a second \
                  reading for the others. With none declared, `5/7/2026` stays \
                  text: you can search it as text, but you cannot filter or sort \
                  it as a date. The «Properties that look like dates» health \
                  check lists the ones this choice does not cover.",
             )
-            .with(P_ONLY_ISO, "ISO-8601 only")
+            .with(P_ONLY_ISO, "Year-month-day only (2026-07-05)")
             .with(P_DMY, "Day/month/year (5/7/2026)")
             .with(P_MDY, "Month/day/year (7/5/2026)")
             .with(P_YMD, "Year/month/day (2026/7/5)"),

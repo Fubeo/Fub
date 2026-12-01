@@ -71,6 +71,7 @@ import {
 } from "./craft-fixture";
 import { rawSceneCraft, rawScenePreview, rawSceneResources } from "./raw-fixture";
 import { BASE_DOC, baseFixture } from "./base-fixture";
+import { calendarTree } from "./calendar-fixture";
 import { CRAFT_BUNDLE_NS, CRAFT_PREVIEW_COMMAND, type CraftPreview } from "../src/host/craft";
 import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
@@ -108,6 +109,11 @@ import {
   LARGE_WINDOWS,
   RESULT_CASE,
   BENCH_OUTCOMES,
+  SHEET_PARTS,
+  SHEET_PARTS_LIVE,
+  sheetPartOutcome,
+  sheetSelection,
+  withChart,
 } from "./fake-ipc-griglia";
 import {
   RICH_DOC,
@@ -159,6 +165,7 @@ import {
   CRAFT_SETTINGS,
   WORKBOOK_CHROME,
   DAY_FOLDER,
+  DAILY_SETTINGS,
   TEMPLATE_FOLDER,
   TEMPLATE_NOTES,
   PROPERTIES_DISPLAY,
@@ -166,6 +173,7 @@ import {
   GRID_PREFERENCES,
   TILES_PARAM,
   MAP_TILE_SETTING,
+  withSubgroups,
   benchTile,
   PROPERTY_TYPES_SETTING,
 } from "./fake-ipc-impostazioni";
@@ -537,14 +545,30 @@ const TREES: Record<string, UiNode> = {
       { node: "text", content: "2 min di lettura" },
     ],
   },
+  // La forma di `fub_features::tags` (`list_body`): ogni riga è la voce e la
+  // sua spunta per la scelta multipla, col nome «Seleziona #tag».
   tags: {
     node: "list",
     items: TAG.map((t) => ({
-      node: "list_item" as const,
-      title: `#${t.name}`,
-      subtitle: `${t.count} note`,
-      action: { action: "filter", payload: t.name },
-      selected: t.name === "tema",
+      node: "stack" as const,
+      dir: "row" as const,
+      gap: 1,
+      children: [
+        {
+          node: "list_item" as const,
+          title: `#${t.name}`,
+          subtitle: `${t.count} note`,
+          action: { action: "filter", payload: t.name },
+          selected: t.name === "tema",
+        },
+        {
+          node: "checkbox" as const,
+          field: `select:${t.name}`,
+          label: `Seleziona #${t.name}`,
+          value: t.name === "tema",
+          action: { action: "select", payload: { tag: t.name } },
+        },
+      ],
     })),
   },
   trash: TRASH_FULL ? trashWithThree() : {
@@ -685,7 +709,7 @@ const options: Options = {
   root: ROOT,
   view: VIEWS,
   commands: BENCH_DECLARED,
-  settings: [...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING],
+  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING]),
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
@@ -1067,6 +1091,8 @@ function treeOf(view: string): UiNode | undefined {
     if (tree.node !== "stack") return inShellLanguage(tree);
     return { ...tree, children: tree.children.map((child) => (child.node === "tree" ? child : inShellLanguage(child))) };
   }
+  // La view del calendario esiste solo nelle scene che la chiedono (`calendario=1`, `ispettore=pieno`).
+  if (view === "calendar") return calendarTree();
   const tree = TREES[view];
   return tree && inShellLanguage(tree);
 }
@@ -1142,69 +1168,6 @@ async function timedQuery(q: IndexQuery, answer: () => Promise<IndexResult>): Pr
   return result;
 }
 
-/// Il grafico della cartella del banco nelle scene dei grafici (T54,
-/// `live=grafici`): la cartella generata non ne ha, e il finto lo aggiunge
-/// alle finestre che toccano le sue celle. Il disegno è quello che
-/// `fub-format-xlsx` dà per l'istogramma «Vendite» di
-/// `tests/objects.rs` (GridCraft, `chart_svg`), copiato com'è.
-const CHART_ID = 1;
-const CHART_RANGE = "A1:E14";
-const CHART_SCENE = params.get("live") === "grafici";
-const CHART_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="280" viewBox="0 0 320 280" font-family="Helvetica,Arial,sans-serif" style=""><rect x="0" y="0" width="320" height="280" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/><text x="160" y="20.92" font-size="14" text-anchor="middle" fill="#595959">Vendite</text><text x="17" y="256.55" font-size="9" text-anchor="end" fill="#595959">0</text><text x="17" y="220.73" font-size="9" text-anchor="end" fill="#595959">1</text><text x="17" y="184.92" font-size="9" text-anchor="end" fill="#595959">2</text><text x="17" y="149.1" font-size="9" text-anchor="end" fill="#595959">3</text><text x="17" y="113.28" font-size="9" text-anchor="end" fill="#595959">4</text><text x="17" y="77.47" font-size="9" text-anchor="end" fill="#595959">5</text><text x="17" y="41.65" font-size="9" text-anchor="end" fill="#595959">6</text><polyline points="21,253.4 306,253.4" fill="none" stroke="#bfbfbf" stroke-width="0.75"/><text x="68.5" y="263.42" font-size="9" text-anchor="middle" fill="#595959">1</text><text x="163.5" y="263.42" font-size="9" text-anchor="middle" fill="#595959">2</text><text x="258.5" y="263.42" font-size="9" text-anchor="middle" fill="#595959">3</text><rect x="49.5" y="145.95" width="38" height="107.45" fill="#156082"/><rect x="144.5" y="74.32" width="38" height="179.08" fill="#156082"/><rect x="239.5" y="181.77" width="38" height="71.63" fill="#156082"/></svg>';
-/// La finestra col grafico, se tocca le sue celle (A1:E14: il finto dà solo
-/// le finestre che partono da A1, e il grafico sta lì).
-function withChart<W extends { sheet: string; row_start: number; column_start: number; rows: unknown[]; columns: unknown[]; objects: unknown[] }>(window: W): W {
-  if (!CHART_SCENE || window.sheet !== "s1") return window;
-  const touches = window.row_start <= 13 && window.rows.length > 0
-    && window.column_start <= 4 && window.columns.length > 0;
-  if (!touches) return window;
-  const chart = {
-    kind: "chart", id: CHART_ID, row: 0, column: 0, dx: 0, dy: 0, width: 320, height: 280,
-    alt: "Vendite", svg: CHART_SVG, media: null, shape: null, missing: null,
-  };
-  return { ...window, objects: [...window.objects, chart] };
-}
-
-/// Le parti che le schede di foglio della nota chiedono (`fub.part`, T43),
-/// solo nella Live delle schede vive (`live=schede-vive`) e nella battuta con
-/// le schede (`live=battuta-schede-<n>`), e le celle dei valori nel testo (T53,
-/// `live=valori-cella` e `live=battuta-valori-100`) e negli estratti (T49,
-/// `live=estratti`): la risposta che
-/// `fub-format-xlsx/src/parts.rs` darebbe per la cartella del banco, che non
-/// ricalcola e non scrive. Una parte sconosciuta è persa, con le parti che la
-/// cartella ha.
-const SHEET_PARTS_CASES = new Set(["schede-vive", "valori-cella", "battuta-valori-100", "grafici", "estratti"]);
-const SHEET_PARTS_LIVE = params.get("live") ?? "";
-const SHEET_PARTS: Readonly<Record<string, unknown>> | null = SHEET_PARTS_CASES.has(SHEET_PARTS_LIVE) || SHEET_PARTS_LIVE.startsWith("battuta-schede-")
-  ? {
-      "": { found: true, kind: "active", sheet: "s1", range: "A1:F6" },
-      "Conti!A1:C4": { found: true, kind: "range", sheet: "s1", range: "A1:C4" },
-      // L'estratto che «Estrai» scrive dalle celle scelte (T49, `live=estratti`).
-      // (Il finto dà solo le finestre che partono da A1: l'estratto ci parte.)
-      "Conti!A1:B2": { found: true, kind: "range", sheet: "s1", range: "A1:B2" },
-      // Le celle dei valori nel testo: 800, -120, 680, 50.00%, la cella
-      // vuota D2 e l'errore #DIV/0! di C4.
-      ...Object.fromEntries(["B2", "B3", "B4", "C2", "D2", "C4"]
-        .map((cell) => [`Conti!${cell}`, { found: true, kind: "range", sheet: "s1", range: cell }])),
-      // Il grafico «Vendite» (T54, `live=grafici`): le celle che copre e il
-      // suo id nel file.
-      Vendite: { found: true, kind: "chart", sheet: "s1", range: CHART_RANGE, chart: CHART_ID },
-    }
-  : null;
-const SHEET_PARTS_LOST = {
-  found: false,
-  parts: XLSX_GRID.session.sheets.map((sheet) => ({ kind: "sheet", name: sheet.name })),
-};
-/// `selection.set` della griglia che si apre scrivendo (la scheda porta la
-/// selezione alla prima cella della parte): il provider la sposta e basta.
-function sheetSelection(params: string): { sheet: string; selection: string; active: string } {
-  const { range = "A1" } = JSON.parse(params || "{}") as { range?: string };
-  const bang = range.lastIndexOf("!");
-  const name = bang < 0 ? null : range.slice(0, bang).replace(/^'|'$/g, "").replaceAll("''", "'");
-  const sheet = BENCH_SESSION.sheets.find((each) => each.name === name)?.id ?? BENCH_SESSION.active;
-  const at = range.slice(bang + 1);
-  return { sheet, selection: at, active: at.split(":")[0]! };
-}
 /// Il finto dà a ogni apertura la stessa sessione (`i1`): con più schede
 /// della stessa cartella, quella che chiude (la parte persa) chiuderebbe
 /// anche le altre. Come l'host, qui ogni apertura ha la sua istanza; sotto,
@@ -1214,22 +1177,6 @@ const sheetOpenCount = new Map<string, number>();
 let sheetOpens = 0;
 function sheetInstance(instance: string): string {
   return sheetInstances.get(instance) ?? instance;
-}
-function sheetPartOutcome(text: string | null, selection = { sheet: BENCH_SESSION.active, selection: "A1", active: "A1" }) {
-  return {
-    commit: {
-      revision: BENCH_SESSION.revision,
-      edit: { from: 0, to: 0, deleted: "", inserted: "" },
-      invalidation: { kind: "cells", cells: [] },
-    },
-    sheets: BENCH_SESSION.sheets,
-    hidden: BENCH_SESSION.hidden,
-    selection,
-    result: text === null ? null : JSON.stringify(SHEET_PARTS?.[text] ?? SHEET_PARTS_LOST),
-    dialog: null,
-    commands: BENCH_SESSION.commands,
-    book: BENCH_SESSION.book,
-  };
 }
 
 /// La cartella delle schede vive (`live=schede-vive`) tiene le celle scritte

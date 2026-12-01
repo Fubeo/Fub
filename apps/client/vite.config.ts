@@ -367,11 +367,19 @@ export default defineConfig({
           // Il sanificatore del CSS dei temi, con PostCSS: lo usano il caricatore
           // dei temi e gli snippet, non l'editor dei documenti. Cambia col
           // vocabolario della pelle, e da solo non pesa sul chunk dei documenti.
+          // Le frasi con le parti in codice (`ui/prose.ts`), senza import:
+          // le usano le Impostazioni, la palette, il lanciatore e la
+          // ricerca. In un chunk suo, chiuso verso il basso, non lega le
+          // Impostazioni alla ricerca in un ciclo (`build/chunk-cycles.mjs`).
+          if (/\/src\/ui\/prose\.ts$/.test(id)) return "prose";
           if (/\/src\/ui\/sanitize-css\.ts$|\/node_modules\/(postcss|nanoid|picocolors|source-map-js)\//.test(id)) return "css-sanitizer";
           // Il foglio di calcolo: il motore della griglia, la cartella, la
           // pittura delle celle e i suoi oggetti. Cambia col foglio, non con
           // la shell; la barra multifunzione e le finestre restano differite.
-          if (/\/src\/editors\/grid\/[^/]+\.ts$/.test(id)) return "grid-editor";
+          // L'elenco delle funzioni conosciute lo legge solo `funzioni.ts`:
+          // sta con lui, altrimenti dà il nome al chunk della barra e il
+          // ciclo noto «formula ↔ grid-editor» torna con un nome nuovo.
+          if (/\/src\/editors\/grid\/([^/]+\.ts|funzioni\.generated\.json)$/.test(id)) return "grid-editor";
           // La Tabella: tasti, selezione, comandi, appunti, cornice e moto
           // delle tabelle, comuni alle note, ai documenti e ai fogli. Cambia
           // coi gesti delle tabelle, non con l'editor che la monta, e da sola
@@ -554,7 +562,8 @@ export default defineConfig({
           }
           // Il renderer delle viste dichiarative (`UiNode`) con il suo
           // riconciliatore, i `ns` che sa disegnare e i piccoli aiuti che
-          // importa: la specie di un file, i tipi dei trascinamenti, i tasti
+          // importa: la specie di un file, le caselle delle scelte
+          // (`node-tick`), i tipi dei trascinamenti, i tasti
           // delle linguette, le icone delle pagine, il confronto dei payload
           // (`kit/json-equal`, che usa anche l'editor ricco). Lo montano la
           // shell, i pannelli e la resa delle note; cambia col protocollo delle
@@ -567,7 +576,7 @@ export default defineConfig({
           // dell'editor di testo, la voce che si apre): la guardia delle viste
           // e della resa, che lo ammette per nome, non lo riconosceva più.
           if (/\/src\/ui\/(menu|menu-enter|menu-note|menu-keep|page-mark)\.ts$|\/src\/kit\/(row|tile|group-label)\.ts$/.test(id)) return "menu";
-          if (/\/src\/ui\/(node|format-kind|drag-types|custom|tab-keys|disclosure)\.ts$|\/src\/state\/page-icons\.ts$|\/src\/kit\/json-equal\.ts$/.test(id)) return "ui-views";
+          if (/\/src\/ui\/(node|node-tick|format-kind|drag-types|custom|tab-keys|disclosure)\.ts$|\/src\/state\/page-icons\.ts$|\/src\/kit\/json-equal\.ts$/.test(id)) return "ui-views";
           // L'ospite dei diagrammi Mermaid (`ui/mermaid.ts`): carica la
           // libreria con un `import()`, disegna, apre il menu e l'anteprima.
           // Lo montano la shell e la Live; cambia coi diagrammi, non con
@@ -608,7 +617,8 @@ export default defineConfig({
           // Il moto dei blocchi della nota (`blocks/motion.ts`): le molle e le
           // transizioni con cui i blocchi si spostano, si aprono e si chiudono.
           // Cambia coi gesti dei blocchi, non con la shell, e da solo tiene il
-          // chunk condiviso della shell (`search`) sotto il budget.
+          // chunk condiviso della shell (`search`) sotto il budget. Chiuso
+          // verso il basso: nessuno dei moduli che importa sta in `search`.
           if (/\/src\/editors\/text\/profiles\/markdown\/blocks\/motion\.ts$/.test(id)) return "block-motion";
           // Le frasi dei rapporti d'importazione e d'esportazione, nelle due
           // lingue (`ui/transfer-notes.ts` col catalogo generato): le leggono

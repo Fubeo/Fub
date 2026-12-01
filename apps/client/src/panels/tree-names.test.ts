@@ -47,4 +47,33 @@ describe("i fratelli lunghi con lo stesso inizio (UX-410)", () => {
     expect(spans.map((span) => span.textContent)).toEqual(["Verbale assemblea condominiale 2024", "Verbale assemblea condominiale 2025", "Kant"]);
     expect(spans[2]!.children).toHaveLength(0);
   });
+
+  it("preserva l'estensione (.row-ext) quando un nome diviso la porta accanto a sé", () => {
+    const ul = document.createElement("ul");
+    const add = (name: string, ext?: string) => {
+      const li = document.createElement("li");
+      const row = document.createElement("div");
+      row.className = "tree-row";
+      const span = document.createElement("span");
+      span.className = "row-name";
+      span.textContent = name;
+      if (ext) {
+        const suffix = document.createElement("span");
+        suffix.className = "row-ext";
+        suffix.textContent = ext;
+        span.append(suffix);
+      }
+      row.append(span);
+      li.append(row);
+      ul.append(li);
+    };
+    add("Verbale assemblea condominiale 2024");
+    add("Verbale assemblea condominiale 2025", ".base");
+    add("Verbale assemblea condominiale 2026");
+    distinguishSiblings(ul);
+    const spans = [...ul.querySelectorAll<HTMLElement>(".row-name")];
+    expect(spans[1]!.querySelector(".row-name-head")!.textContent).toBe("Verbale assemblea condominiale ");
+    expect(spans[1]!.querySelector(".row-name-tail")!.textContent).toBe("2025");
+    expect(spans[1]!.querySelector(".row-ext")!.textContent).toBe(".base");
+  });
 });

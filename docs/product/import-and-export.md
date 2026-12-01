@@ -45,46 +45,26 @@ scartare offre solo quelle in anteprima, annullare solo quelle importate o
 interrotte. Il valore resta l'id del job; una shell che non conosce la scelta da
 elenco mostra il campo di testo di prima.
 
-Anche le risposte di questi comandi sono frasi del catalogo, mai JSON.
-`import.status` dice sorgente, stato, note e problemi («L'importazione di
-«Diario.enex» è in anteprima dal 2026-11-29 10:14 · Note da importare: 12 ·
-Problemi: 1»; i problemi si contano come nella finestra: perdite più avvisi del
-giornale). `import.sample` dice quante note e i nomi delle prime. I dati interi
-viaggiano in un effetto `custom` (`fub.import.status`, con `manifest` e
-`status`; `fub.import.sample`, col rapporto del campione), che una shell che
-non lo conosce ignora. Completare, scartare, annullare, lasciare com'è ed
-esportare mostrano prima un **piano** («Importa «Diario.enex» nel vault ·
-Note: 12») e partono con «Applica»; poi l'avviso dice che il lavoro è avviato
-e si segue nel centro attività. Gli errori che una persona incontra
-(l'anteprima che non c'è più, la sorgente cambiata, una nota cambiata dopo
-l'anteprima o dopo l'importazione, un'importazione già completata) dicono che
-cosa è successo e che cosa fare; restano tecnici solo i guasti d'integrità
-(un registro illeggibile, un tetto superato). Se completare non riesce e il
-ritorno indietro automatico si ferma a metà, l'errore dice in una sola frase,
-nella lingua di chi guarda, quale nota l'ha fermato («Spesa.md» è stata
-modificata nel frattempo) e che cosa fare (annullare, o lasciare com'è); solo un
-guasto tecnico resta fra parentesi così come arriva. Il banco ha gli stessi
-comandi con le stesse frasi (`?importazioni=1`, host finto in
-`apps/client/src/host/fake-import.ts`, che legge la copia generata
-`apps/client/src/host/import-commands.generated.json`). Lo stesso vale per
-`import.normalize`, `import.convert_legacy` e `import.dedupe`: piano, esito,
-note non riuscite ed etichetta di «Annulla» sono frasi del catalogo.
+Anche risposte ed errori dei comandi sono frasi del catalogo, mai JSON:
+`import.status` riporta sorgente, stato, note e problemi (perdite più avvisi);
+`import.sample` indica conteggio e prime note. I dati interi viaggiano negli
+effetti `custom` (`fub.import.status` e `fub.import.sample`). I comandi che
+scrivono o scartano mostrano prima un **piano** e partono con «Applica», con
+avviso di avvio nel centro attività. Gli errori utente (anteprima assente,
+sorgente o nota modificata, import già completato) dicono causa e rimedio,
+compreso il blocco del rollback automatico su una nota modificata; restano
+tecnici solo i guasti d'integrità (registro illeggibile o tetto superato). Il
+banco usa le stesse frasi (`?importazioni=1`, `apps/client/src/host/fake-import.ts`
+con `import-commands.generated.json`); lo stesso vale per `import.normalize`,
+`import.convert_legacy` e `import.dedupe` (piano, esito, falliti e «Annulla»).
 
-Ogni tappa è un lavoro del centro attività, col nome della sorgente:
-«Lettura di «Diario.enex» per l'importazione», «Importazione di
-«Diario.enex»», «Annullamento dell'importazione di «Diario.enex»». Se
-l'importer rifiuta la sorgente, il motivo esce con la frase del suo catalogo,
-nella lingua dell'interfaccia, come per un exporter.
-
-Anche gli avvisi del piano e dell'esito si leggono nella lingua
-dell'interfaccia. Ogni riga del rapporto porta la frase come chiave con i suoi
-argomenti (il nome del file, quante righe, il tetto) e la stessa frase in
-inglese come ripiego (`TransferNote::text` e `message`). Le frasi degli
-importer di serie stanno in `crates/fub-importers/src/notes.rs` (più quelle
-dei singoli importer, nei loro moduli) e in `crates/fub-format-markdown`;
-la finestra le compone con la copia generata
-`apps/client/src/ui/transfer-notes.generated.json`. Una riga senza chiave, o
-con una chiave che quella copia non conosce, mostra il ripiego.
+Ogni tappa è un lavoro del centro attività col nome della sorgente; gli errori
+degli importer e gli avvisi del rapporto arrivano nella lingua dell'interfaccia
+come chiavi con argomenti e ripiego inglese (`TransferNote::text` e `message`).
+Le frasi stanno in `crates/fub-importers/src/notes.rs`, nei singoli importer e
+in `crates/fub-format-markdown`, e la finestra le compone con
+`apps/client/src/ui/transfer-notes.generated.json` (ripiego inglese se una
+chiave manca).
 
 ### Archivi grandi
 
@@ -415,8 +395,17 @@ PDF arriva al centro attività: è la cartella salvata, impaginata con le
 impostazioni di pagina di ogni foglio (carta, orientamento, margini,
 proporzioni, area di stampa, titoli, intestazione e piè di pagina).
 
-Il rapporto conta ciò che la stampa non porta: i fogli nascosti, le formule
-senza un valore salvato nel file (Fub non le calcola, e si stampano vuote) e i
+Una formula che il file ha salvato senza valore (lo fa più di un programma)
+si stampa con il valore che le dà il motore di ricalcolo di Fub, nel formato
+della cella, come quando la cartella si apre nella griglia; il file non
+cambia. Il rapporto conta queste formule, e a parte quelle che il motore non
+sa calcolare, che si stampano vuote, raggruppate per motivo: una funzione o un
+nome che Fub non conosce, un'altra cartella o un foglio che non c'è, un
+riferimento circolare, una formula matrice, una formula che ne legge una non
+calcolata, il calcolo manuale della cartella, o troppe formule da calcolare
+(lo stesso tetto della griglia).
+
+Il rapporto conta anche ciò che la stampa non porta: i fogli nascosti e i
 fogli senza niente da stampare; una nota ricorda che il PDF stampa i valori:
 formule, convalide, filtri e collegamenti fra fogli restano nella cartella, e
 i caratteri diventano quelli standard del PDF. L'anteprima di stampa della barra mostra

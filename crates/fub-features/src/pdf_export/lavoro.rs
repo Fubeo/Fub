@@ -112,7 +112,7 @@ pub(crate) fn in_italian(catalog: StringCatalog) -> StringCatalog {
         .with(T_TARGET, "PDF")
         .with(
             T_TARGET_DESC,
-            "Dove scrivere il PDF nel vault, con l'estensione `.pdf`.",
+            "Dove salvare il PDF nel vault: il nome finisce con .pdf.",
         )
         .with(T_IMAGES, "Immagini")
         .with(
@@ -245,7 +245,7 @@ pub(crate) fn in_english(catalog: StringCatalog) -> StringCatalog {
         .with(T_TARGET, "PDF")
         .with(
             T_TARGET_DESC,
-            "Where to write the PDF in the vault, ending in `.pdf`.",
+            "Where to save the PDF in the vault: the name ends in .pdf.",
         )
         .with(T_IMAGES, "Images")
         .with(

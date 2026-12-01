@@ -425,6 +425,33 @@ fn le_quattordici_impostazioni_hanno_chiave_specie_e_valore_di_serie() {
     }
 }
 
+/// Le quattordici righe stanno sotto quattro titoli, in fila, e ogni titolo si
+/// dice nelle due lingue (UX-029).
+#[test]
+fn le_righe_stanno_sotto_quattro_titoli_detti_nelle_due_lingue() {
+    let titles: Vec<String> = settings()
+        .iter()
+        .map(|spec| said(&spec.subgroup, "it"))
+        .collect();
+    let mut runs = titles.clone();
+    runs.dedup();
+    assert_eq!(
+        runs,
+        [
+            "Mouse, penna e dita",
+            "Spazio di lavoro",
+            "Griglia",
+            "Note e file trascinati"
+        ]
+    );
+    let english: Vec<String> = settings()
+        .iter()
+        .map(|spec| said(&spec.subgroup, "en"))
+        .collect();
+    assert_eq!(english[0], "Mouse, pen and fingers");
+    assert_eq!(english[13], "Dropped notes and files");
+}
+
 /// Le scelte hanno i valori del piano, nell'ordine dei pulsanti, e un valore
 /// fuori lista è un rifiuto per chi scrive.
 #[test]
