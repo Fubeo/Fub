@@ -22,6 +22,7 @@ import {
   EXIT_LIMIT_MS,
   FRAME_STREAK,
   UNCOVERED as uncovered,
+  atRest,
   cssName,
   family,
   foreignInKeyframes,
@@ -335,5 +336,15 @@ describe("la regola 5: le uscite sono brevi", () => {
     for (const c of choreographies.filter((c) => c.exit)) {
       expect(typeof c.undo, `${c.id} esce senza un gesto che disfa`).toBe("function");
     }
+  });
+});
+
+describe("il riposo fra le corse", () => {
+  it("non è a riposo finché un elemento porta data-pending, anche senza animazioni vive", () => {
+    expect(atRest({ active: 0, live: [], pending: true }, true)).toBe(false);
+    expect(atRest({ active: 1, live: [], pending: false }, true)).toBe(false);
+    expect(atRest({ active: 0, live: [{ kind: "waapi" }], pending: false }, true)).toBe(false);
+    expect(atRest({ active: 0, live: [], pending: false }, false)).toBe(false);
+    expect(atRest({ active: 0, live: [], pending: false }, true)).toBe(true);
   });
 });

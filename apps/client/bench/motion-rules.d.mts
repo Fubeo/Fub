@@ -109,3 +109,7 @@ export declare function jumps(
   tolerance?: { px: number; opacity: number },
 ): Jump[];
 export declare function midpoint(lengths: readonly number[], fallback?: number): number;
+export declare function atRest(
+  state: { active: number; live: readonly unknown[]; pending?: boolean },
+  arrived?: boolean,
+): boolean;

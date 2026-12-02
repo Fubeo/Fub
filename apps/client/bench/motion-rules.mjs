@@ -294,5 +294,12 @@ export function midpoint(lengths, fallback = 50) {
   return Math.max(1, Math.round(half / frame)) * frame;
 }
 
+/// La pagina è a riposo quando non ha corse vive di `moto`, né animazioni o
+/// transizioni CSS partite col gesto, né elementi in attesa (`data-pending`),
+/// e ha raggiunto lo stato della coreografia.
+export function atRest(state, arrived = true) {
+  return state.active === 0 && state.live.length === 0 && !state.pending && arrived;
+}
+
 // I gesti e le coreografie stanno in `motion-choreographies.mjs`.
 export { CHOREOGRAPHIES, UNCOVERED } from "./motion-choreographies.mjs";
