@@ -625,6 +625,20 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     }
     fit();
   });
+  // Il fuoco che arriva dal mouse (un clic sul titolo, «Nuova nota» cliccata)
+  // si vede dal cursore d'accento, come nel prototipo; quello che arriva
+  // dalla tastiera (Tab, Ctrl+N, la freccia dal testo) anche dall'alone dei
+  // campi, perché chi non usa il mouse veda dov'è. Decide l'ultimo gesto
+  // prima del fuoco, come fa il browser per `:focus-visible` sui pulsanti.
+  let byPointer = false;
+  const doc = title.ownerDocument;
+  life.listen(doc, "pointerdown", () => { byPointer = true; }, { capture: true });
+  life.listen(doc, "keydown", () => { byPointer = false; }, { capture: true });
+  life.listen(title, "focus", () => {
+    if (byPointer) title.dataset.pointer = "";
+    else delete title.dataset.pointer;
+  });
+  life.listen(title, "blur", () => { delete title.dataset.pointer; });
   // Il titolo di `title:`: una scrittura nel frontmatter, con l'H1 ripiegato,
   // e il file tiene il suo nome.
   const writeTitle = (name: string): void => {

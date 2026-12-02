@@ -778,6 +778,59 @@ async function inspectKeyboard(page) {
       let expected = candidates[index];
       await page.keyboard.press("Tab");
       let actual = await readActual();
+      // La testata della pagina viene prima del testo
+      // (`editors/text/tab-exit.ts`): Tab dalla sua ultima voce torna nel
+      // testo, che non è una fermata a sé (il fuoco sta sul contenuto,
+      // l'anello sullo scroller). Dal testo si esce come chi scrive: Esc, poi
+      // Tab, verso il primo controllo che nel documento segue l'editor; se
+      // davanti c'è un pannello aperto («/», colori, guida o blocco in mano),
+      // i primi Esc chiudono quelli prima di armare l'uscita.
+      if (actual?.probe === null && previousProbe !== null) {
+        const backToText = await page.evaluate((probe) => {
+          const content = document.activeElement?.closest(".cm-content");
+          const editor = content?.closest(".cm-editor");
+          const before = document.querySelector(`[data-a11y-probe="${probe}"]`);
+          const header = content?.querySelector(":scope > .cm-fub-page");
+          if (!editor || !header?.contains(before)) return false;
+          editor.setAttribute("data-a11y-uscita", "");
+          return true;
+        }, previousProbe);
+        if (backToText) {
+          let hadOverlay = false;
+          let wasFocused = false;
+          for (let esc = 0; esc < 4; esc += 1) {
+            const state = await page.evaluate(() => {
+              const editor = document.querySelector("[data-a11y-uscita]");
+              const inside = Boolean(editor && document.activeElement?.closest(".cm-editor") === editor);
+              const armed = Boolean(editor?.querySelector(":scope > .cm-announced > .cm-fub-tab-exit"));
+              const overlay = Boolean(document.querySelector(".slash-panel, .kit-popover, .cm-fub-block-lift, .cm-fub-ghost, .cm-tooltip-autocomplete"));
+              const focused = Boolean(document.getElementById("app")?.hasAttribute("data-focus-mode"));
+              return { inside, armed, overlay, focused };
+            });
+            if (!state.inside || state.armed) break;
+            if (esc === 0) wasFocused = state.focused;
+            else if (wasFocused || !hadOverlay) break;
+            hadOverlay = state.overlay;
+            await page.keyboard.press("Escape");
+          }
+          await page.keyboard.press("Tab");
+          candidates = await refreshProbes();
+          const after = await page.evaluate(() => {
+            const editor = document.querySelector("[data-a11y-uscita]");
+            if (!editor) return null;
+            editor.removeAttribute("data-a11y-uscita");
+            for (const one of document.querySelectorAll("[data-a11y-probe]")) {
+              if (!editor.contains(one) && (editor.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) return one.dataset.a11yProbe;
+            }
+            return "";
+          });
+          actual = await readActual();
+          // L'editor era l'ultima fermata: il percorso è finito.
+          if (after === "") break;
+          const next = candidates.find((one) => one.probe === after);
+          if (next) expected = next;
+        }
+      }
       if (actual?.probe === null) {
         await refreshProbes();
         actual = await readActual();

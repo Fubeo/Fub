@@ -252,6 +252,19 @@ describe("il titolo e la rinomina", () => {
     expect(titleOf(view).value).toBe("Mostra");
   });
 
+  it("il fuoco dal mouse si segna e quello dalla tastiera no, così la pelle dà l'alone solo al secondo", () => {
+    const view = mount("Testo", page("Mostra"));
+    const title = titleOf(view);
+    document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    title.focus();
+    expect(title.dataset.pointer).toBe("");
+    title.blur();
+    expect(title.dataset.pointer).toBeUndefined();
+    press(document.body, "Tab");
+    title.focus();
+    expect(title.dataset.pointer).toBeUndefined();
+  });
+
   it("in sola lettura il titolo non si modifica", () => {
     const view = mount("# Mostra\nTesto", page("Mostra"), { readOnly: true });
     expect(titleOf(view).readOnly).toBe(true);

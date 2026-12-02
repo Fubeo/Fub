@@ -239,10 +239,15 @@ button.cm-fub-page-icon:hover {
 .cm-fub-page-title::placeholder {
   color: var(--doc-gutter-fg);
 }
-/* Il fuoco si vede dal cursore, come nel prototipo: niente anello e niente
-   alone dei campi della pelle (`textarea:focus-visible`). */
+/* Il fuoco dal mouse si vede dal cursore, come nel prototipo: niente anello
+   e niente alone dei campi della pelle (`textarea:focus-visible`). Quello
+   dalla tastiera tiene l'alone, perché chi non usa il mouse veda dov'è: il
+   campo segna il fuoco dal mouse con `data-pointer` (`page/header.ts`). */
 .cm-fub-page-title:focus-visible {
   outline: none;
+  box-shadow: 0 0 0 4px var(--accent-veil);
+}
+.cm-fub-page-title[data-pointer]:focus-visible {
   box-shadow: none;
 }
 /* CodeMirror rimette il cursore nero a ogni campo col fuoco dentro il testo
