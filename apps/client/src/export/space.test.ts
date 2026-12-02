@@ -251,6 +251,69 @@ describe("lo spazio «Esporta in PDF»", () => {
     }
   });
 
+  it("currentTime del lampo e la durata in banda usano Date.now() invece di performance.now()", async () => {
+    const previousCssAnimation = (globalThis as { CSSAnimation?: unknown }).CSSAnimation;
+    class FakeCssAnimation {
+      animationName = "export-flash";
+      currentTime: number | null = 0;
+      finished = new Promise<void>(() => {});
+    }
+    Object.defineProperty(globalThis, "CSSAnimation", { configurable: true, writable: true, value: FakeCssAnimation });
+    let dateNowValue = 50_000;
+    let perfNowValue = 1_000;
+    const dateNow = vi.spyOn(Date, "now").mockImplementation(() => dateNowValue);
+    const perfNow = vi.spyOn(performance, "now").mockImplementation(() => {
+      perfNowValue += 7;
+      return perfNowValue;
+    });
+    // Lo scheduler di serie (`browserScheduler`) con l'ora fissa su Date.now():
+    // `performance.now()` avanza ad ogni chiamata ma la banda resta `0 ms`.
+    const { space } = open({ scheduler: undefined });
+    for (let i = 0; i < 40 && !space.paginator.result?.final; i++) await tick();
+    try {
+      expect(space.element.querySelector(".export-band-ms")?.textContent).toBe("impaginata in 0 ms");
+
+      const originalGetAnimations = HTMLElement.prototype.getAnimations;
+      const animations = new WeakMap<HTMLElement, FakeCssAnimation>();
+      const runs: FakeCssAnimation[] = [];
+      Object.defineProperty(HTMLElement.prototype, "getAnimations", {
+        configurable: true,
+        value(this: HTMLElement) {
+          if (this.dataset["section"] === "pagina" && this.classList.contains("is-flash")) {
+            let anim = animations.get(this);
+            if (!anim) {
+              anim = new FakeCssAnimation();
+              animations.set(this, anim);
+              runs.push(anim);
+            }
+            return [anim];
+          }
+          return [];
+        },
+      });
+      try {
+        space.openSection("pagina");
+        expect(runs).toHaveLength(1);
+        expect(runs[0]!.currentTime).toBe(0);
+
+        dateNowValue += 250;
+        perfNowValue += 999;
+        space.setProfile({ ...defaultProfile() });
+        expect(runs).toHaveLength(2);
+        expect(runs[1]!.currentTime).toBe(250);
+      } finally {
+        if (originalGetAnimations) Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: originalGetAnimations });
+        else Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+      }
+    } finally {
+      dateNow.mockRestore();
+      perfNow.mockRestore();
+      if (previousCssAnimation === undefined) Reflect.deleteProperty(globalThis, "CSSAnimation");
+      else Object.defineProperty(globalThis, "CSSAnimation", { configurable: true, writable: true, value: previousCssAnimation });
+      space.close();
+    }
+  });
+
   it("segue la nota cambiata in un altro riquadro: salva, poi rifà la resa", async () => {
     let tell: ((event: "changed" | "saved") => void) | null = null;
     const save = vi.fn(async () => {});

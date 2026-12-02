@@ -87,17 +87,33 @@ export async function openExportDiagrams(page) {
   await page.click('.export-section[data-section="diagrammi"] .export-section-head');
   await page.waitForSelector(".export-dg-styles");
   await page.click("#export-dg-color-diagramma-nodi");
-  await page.click("#export-dg-ink-diagramma-nodi-1f4f8f");
-  await page.waitForSelector("#export-dg-reset-diagramma-nodi");
-  await page.waitForFunction(() => {
-    const pages = document.querySelector(".export-space .export-band-pages")?.textContent ?? "";
-    const host = document.querySelector(".export-measure");
-    const drawn = [...(host?.querySelectorAll(".mermaid-diagram") ?? [])];
-    return /^\d/.test(pages) && drawn.length > 0 && drawn.every((figure) => figure.dataset.state !== "loading")
-      && host?.querySelector('.math-block[data-state="loading"]') === null
-      && document.querySelector(".export-space .export-fascia .mermaid-diagram img") !== null
-      && document.querySelector(".export-space .export-slot .export-fascia") !== null;
-  }, null, { timeout: 15_000 });
+  const beforeMeasurePage = await page.evaluateHandle(() => document.querySelector(".export-measure .print-page"));
+  const beforeSlotImg = await page.evaluateHandle(() => document.querySelector(".export-space .export-fascia .mermaid-diagram img"));
+  try {
+    await page.click("#export-dg-ink-diagramma-nodi-1f4f8f");
+    await page.waitForSelector("#export-dg-reset-diagramma-nodi");
+    await page.waitForFunction(
+      ([oldPage, oldImg]) => {
+        const pages = document.querySelector(".export-space .export-band-pages")?.textContent ?? "";
+        const host = document.querySelector(".export-measure");
+        const pageNode = host?.querySelector(".print-page") ?? null;
+        const drawn = [...(host?.querySelectorAll(".mermaid-diagram") ?? [])];
+        const slotImg = document.querySelector(".export-space .export-fascia .mermaid-diagram img");
+        return pageNode !== null && pageNode !== oldPage
+          && /^\d/.test(pages)
+          && drawn.length > 0
+          && drawn.every((figure) => figure.dataset.state !== "loading" && figure.dataset.exportDiagram !== undefined)
+          && host?.querySelector('.math-block[data-state="loading"]') === null
+          && slotImg !== null && slotImg !== oldImg && slotImg.complete && slotImg.naturalWidth > 0
+          && document.querySelector(".export-space .export-slot .export-fascia") !== null;
+      },
+      [beforeMeasurePage, beforeSlotImg],
+      { timeout: 15_000 },
+    );
+  } finally {
+    await beforeMeasurePage.dispose();
+    await beforeSlotImg.dispose();
+  }
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
