@@ -87,7 +87,9 @@ export interface SurfaceMenuItem {
   /// all'host in quel momento («Apri con un'altra app»): il menu mostra
   /// l'attesa. Vale quando `items` non c'è.
   readonly load?: () => Promise<readonly SurfaceMenuEntry[]>;
-  readonly run?: () => void;
+  /// Il gesto. Dalla barra di formato riceve il punto sotto il pulsante, dove
+  /// un menu suo si apre (lo stile del diagramma); dagli altri menu niente.
+  readonly run?: (at?: { readonly x: number; readonly y: number }) => void;
   /// Un comando della palette da eseguire dopo `run`, o al suo posto: «Modifica
   /// qui» porta il cursore e poi chiede alla shell di cambiare modalità.
   readonly command?: string;

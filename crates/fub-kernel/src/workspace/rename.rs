@@ -17,12 +17,21 @@ impl Workspace {
     /// 200 `index-updated` — cioè 200 ridisegni completi della shell, con 200
     /// `list_documents`, per un'operazione che l'utente ha chiesto una volta.
     /// Adesso è un `batch-ended` solo, con dentro l'elenco.
-    pub fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<()> {
+    ///
+    /// Riuscita, dice quanti riferimenti al documento ha riscritto
+    /// ([`RenameReport`]): zero per una rinomina che non cambia niente. Una
+    /// rinomina a metà ([`KernelError::LinkRewrite`]) è un errore e non porta
+    /// un conto.
+    pub fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<RenameReport> {
         self.indexes.ensure_mutation_available()?;
         self.batch(|ws| ws.rename_document_in_batch(from, to))
     }
 
-    pub(super) fn rename_document_in_batch(&mut self, from: &DocId, to: &DocId) -> Result<()> {
+    pub(super) fn rename_document_in_batch(
+        &mut self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Result<RenameReport> {
         // `to` arriva dall'IPC: senza validazione `../fuori.md` sposterebbe il
         // file fuori dal vault. E la destinazione di un rename è un nome che
         // **nasce**, quindi vale la tolleranza stretta del §15.5: rinominare
@@ -31,7 +40,7 @@ impl Workspace {
         // è per questo che qui si valida `to` e non `from`.
         let to = &new_doc_id(to.as_str())?;
         if from == to {
-            return Ok(());
+            return Ok(RenameReport::counted(0));
         }
         if !self.indexes.core.metas.contains_key(from) {
             // Non è un documento, ma il vault potrebbe conoscerlo lo stesso
@@ -192,6 +201,7 @@ impl Workspace {
             identity: _,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
         } = parsed;
@@ -202,6 +212,7 @@ impl Workspace {
             identity,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
             journal: Arc::clone(&self.journal),
@@ -218,7 +229,8 @@ impl Workspace {
     pub fn finish_explicit_rename(
         &mut self,
         completed: CompletedExplicitRename,
-    ) -> std::result::Result<Result<()>, Box<(PluginError, CompletedExplicitRename)>> {
+    ) -> std::result::Result<Result<RenameReport>, Box<(PluginError, CompletedExplicitRename)>>
+    {
         if completed.identity.workspace_id != self.workspace_id {
             return Err(Box::new((
                 PluginError::Conflict(
@@ -235,6 +247,7 @@ impl Workspace {
             owns_batch,
             rewrite_failures,
             stale_byte_links,
+            links_rewritten,
             journal_fault,
         } = completed;
         if self.finish_identity_migration(identity).is_err() {
@@ -269,7 +282,7 @@ impl Workspace {
         // adesso c'è (0067) e di questo lotto tiene i confini — non un campo in
         // più qui.
         if failed.is_empty() {
-            Ok(Ok(()))
+            Ok(Ok(RenameReport::counted(links_rewritten)))
         } else {
             Ok(Err(KernelError::LinkRewrite(failed.join("; "))))
         }
@@ -399,6 +412,7 @@ impl Workspace {
             identity: _,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
         } = moved;
@@ -418,6 +432,7 @@ impl Workspace {
             installed,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
             journal: Arc::clone(&self.journal),
@@ -433,7 +448,8 @@ impl Workspace {
     pub fn finish_explicit_asset_rename(
         &mut self,
         completed: CompletedExplicitAssetRename,
-    ) -> std::result::Result<Result<()>, Box<(PluginError, CompletedExplicitAssetRename)>> {
+    ) -> std::result::Result<Result<RenameReport>, Box<(PluginError, CompletedExplicitAssetRename)>>
+    {
         if completed.workspace_id != self.workspace_id {
             return Err(Box::new((
                 PluginError::Conflict(
@@ -451,6 +467,7 @@ impl Workspace {
             owns_batch,
             mut rewrite_failures,
             stale_byte_links,
+            links_rewritten,
             journal_fault,
         } = completed;
         rewrite_failures.extend(stale_byte_links);
@@ -478,7 +495,7 @@ impl Workspace {
             self.dispatch.close_batch();
         }
         if rewrite_failures.is_empty() {
-            Ok(Ok(()))
+            Ok(Ok(RenameReport::counted(links_rewritten)))
         } else {
             Ok(Err(KernelError::LinkRewrite(rewrite_failures.join("; "))))
         }
@@ -499,7 +516,11 @@ impl Workspace {
     /// riferimenti vengono riscritti nella stessa operazione. Senza, spostare un
     /// allegato in una cartella «allegati» — cioè la prima cosa che si fa
     /// mettendo ordine — romperebbe ogni nota che lo incorpora.
-    pub(super) fn rename_entry_in_batch(&mut self, from: &DocId, to: &DocId) -> Result<()> {
+    pub(super) fn rename_entry_in_batch(
+        &mut self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Result<RenameReport> {
         let prepared = self
             .prepare_explicit_asset_rename(from, to)?
             .expect("la voce senza modello è già stata classificata");
@@ -596,6 +617,7 @@ impl Workspace {
                     provider_id: format_plan.provider_id,
                     ctx: format_plan.ctx,
                     source_kind: format_plan.source_kind,
+                    naming: rewrites.len(),
                     rewrites,
                 }),
                 None => plan.push(PreparedExplicitLinkRewrite {
@@ -605,6 +627,7 @@ impl Workspace {
                     provider_id: String::new(),
                     ctx: ParseContext::obsidian(src.as_str()),
                     source_kind: SourceKind::Text,
+                    naming: rewrites.len(),
                     rewrites,
                 }),
             };
@@ -1171,6 +1194,10 @@ impl Workspace {
                 continue;
             };
             let mut rewrites = Vec::new();
+            // Quanti dei riferimenti riscritti nominano `from`: ogni wikilink
+            // qui sotto, e i link Markdown che lo puntavano (non quelli che
+            // `from` ha verso altri e che una mossa ri-basa).
+            let mut naming = 0;
             for link in &metadata.links {
                 let replacement = match &link.target {
                     LinkTarget::Wiki { page, .. } => {
@@ -1192,6 +1219,7 @@ impl Workspace {
                         {
                             continue;
                         }
+                        naming += 1;
                         if with_extension {
                             new_file_ref.clone()
                         } else {
@@ -1199,7 +1227,8 @@ impl Workspace {
                         }
                     }
                     LinkTarget::Path(written) => {
-                        let Some(new_target) = self.rebased_path_link(from, to, &source, written)
+                        let Some((new_target, names_from)) =
+                            self.rebased_path_link(from, to, &source, written)
                         else {
                             continue;
                         };
@@ -1207,6 +1236,9 @@ impl Workspace {
                         let rewritten = format!("{new_target}{fragment}");
                         if rewritten == *written {
                             continue;
+                        }
+                        if names_from {
+                            naming += 1;
                         }
                         rewritten
                     }
@@ -1243,6 +1275,7 @@ impl Workspace {
                     ctx: rewrite.ctx,
                     source_kind: rewrite.source_kind,
                     rewrites,
+                    naming,
                 }),
                 None => prepared.push(PreparedExplicitLinkRewrite {
                     source_path,
@@ -1252,6 +1285,7 @@ impl Workspace {
                     ctx: ParseContext::obsidian(destination.as_str()),
                     source_kind: SourceKind::Text,
                     rewrites,
+                    naming,
                 }),
             };
         }
@@ -1259,7 +1293,9 @@ impl Workspace {
     }
 
     /// La destinazione che il link markdown `written`, scritto dentro `src`,
-    /// deve avere dopo il rename `from` → `to`; `None` se non va toccato.
+    /// deve avere dopo il rename `from` → `to`, e se il link puntava a `from`
+    /// (e non a un altro file, ri-basato perché a spostarsi è `src`); `None`
+    /// se non va toccato.
     ///
     /// Ci sono tre modi di non toccarlo, e sono tre cose diverse: il link non
     /// risolve (è già rotto — riscriverlo sarebbe indovinare); né la sorgente
@@ -1275,7 +1311,7 @@ impl Workspace {
         to: &DocId,
         src: &DocId,
         written: &str,
-    ) -> Option<String> {
+    ) -> Option<(String, bool)> {
         let resolved = self.indexes.core.graph.resolve_path(src, written)?;
         let source_moves = src == from;
         let target_moves = resolved == *from;
@@ -1290,10 +1326,16 @@ impl Workspace {
             }
             // Un link dalla radice resta dalla radice: è una scelta di stile
             // di chi scrive, e il rename non è il momento di discuterla.
-            return Some(format!("/{}", rules_path::percent_encode_path(to.as_str())));
+            return Some((
+                format!("/{}", rules_path::percent_encode_path(to.as_str())),
+                true,
+            ));
         }
         let src_after = if source_moves { to } else { src };
         let target_after = if target_moves { to } else { &resolved };
-        Some(rules_path::relative_ref(src_after, target_after))
+        Some((
+            rules_path::relative_ref(src_after, target_after),
+            target_moves,
+        ))
     }
 }

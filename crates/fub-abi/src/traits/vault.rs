@@ -1,5 +1,6 @@
 //! Le voci del vault: ciò che sta nel cestino e l'anagrafe di documenti e
-//! cartelle (`TrashEntry`, `VaultEntry`, `VaultFolder`, `FolderScope`).
+//! cartelle (`TrashEntry`, `VaultEntry`, `VaultFolder`, `FolderScope`), e
+//! l'esito di una rinomina (`RenameReport`).
 
 use super::*;
 
@@ -26,6 +27,53 @@ pub struct TrashEntry {
     /// Istante della cancellazione (secondi UNIX).
     pub deleted_at: u64,
     pub size: u64,
+}
+
+// ---------------------------------------------------------------------------
+// L'esito di una rinomina: che cosa si è portata dietro.
+// ---------------------------------------------------------------------------
+
+/// Che cosa una rinomina riuscita ha riscritto nelle altre note, restituito da
+/// [`rename_document_reporting`](VaultStructure::rename_document_reporting).
+///
+/// Non attraversa il WIT: la capacità del WIT, `rename-document`, resta quella
+/// di sempre e non restituisce niente, e un plugin che rinomina non ha bisogno
+/// del conto. Serve a chi lo dice a una persona («con i 4 link che la
+/// nominano»), cioè al comando della rinomina, che lo porta alla shell nel
+/// proprio esito.
+///
+/// `non_exhaustive`: un conto in più (le note toccate, i link nelle proprietà)
+/// è un campo in più, e nessuno fuori dal crate costruisce il record a mano.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RenameReport {
+    /// Quanti riferimenti **al documento rinominato** sono stati riscritti:
+    /// wikilink per nome o per path, incorporamenti (`![[…]]`), link Markdown,
+    /// in tutte le note che lo nominano e in lui stesso. I link che il
+    /// documento ha verso altri e che una mossa di cartella ri-basa non
+    /// contano: non lo nominano. I link per alias non si riscrivono, quindi
+    /// non contano.
+    ///
+    /// `None` vuol dire *«questo host non lo sa contare»*, non zero: chi lo
+    /// mostra tace il numero invece di scrivere «0».
+    pub links_rewritten: Option<u32>,
+}
+
+impl RenameReport {
+    /// Il conto di una rinomina riuscita: `links` riferimenti riscritti
+    /// (fermato a `u32::MAX`, che nessun vault raggiunge).
+    pub fn counted(links: usize) -> Self {
+        RenameReport {
+            links_rewritten: Some(u32::try_from(links).unwrap_or(u32::MAX)),
+        }
+    }
+
+    /// Una rinomina riuscita di cui l'host non sa dire il conto.
+    pub fn uncounted() -> Self {
+        RenameReport {
+            links_rewritten: None,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

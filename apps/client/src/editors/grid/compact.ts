@@ -9,9 +9,10 @@
 //   quelli che scrivono valori o leggono soltanto: senza `home.columnWidth`
 //   il bordo delle intestazioni non si tira, senza `home.bold` Ctrl+G non fa
 //   niente, e così via; un comando fuori dall'elenco l'host non lo dà;
-// - `guardCompactKeys` prende Invio sulla cella scelta (la apre, come F2) e
-//   spegne Ctrl+PagSu e Ctrl+PagGiù, che cambierebbero foglio: la scheda
-//   scrive solo il foglio attivo;
+// - `guardCompactKeys` prende Invio sulla cella scelta (la apre, come F2),
+//   spegne Ctrl+PagSu e Ctrl+PagGiù, che cambierebbero foglio (la scheda
+//   scrive solo il foglio attivo), e fa tornare Esc su più celle alla cella
+//   attiva prima di lasciare la scheda;
 // - `activeCellSource` dà la cella attiva e la sua formula come dati
 //   (`SurfaceActiveCellSource`): nella scheda la barra della formula della
 //   griglia non si vede, e la tela li mostra nella riga delle opzioni;
@@ -79,9 +80,28 @@ export function compactGridHost(host: GridHost): GridHost {
 }
 
 /// I tasti della griglia in una scheda, presi prima della griglia (in
-/// cattura su `root`, il contenitore della superficie). `editMode` dice se una
-/// cella è aperta.
-export function guardCompactKeys(root: HTMLElement, editMode: () => GridEditMode, life: Lifetime): void {
+/// cattura su `root`, il contenitore della superficie), ed Esc dopo di lei.
+export function guardCompactKeys(
+  root: HTMLElement,
+  engine: Pick<GridEngine, "editMode" | "selectionRefs" | "rangeCount" | "command">,
+  life: Lifetime,
+): void {
+  const editMode = (): GridEditMode => engine.editMode();
+  // Esc con più celle scelte torna alla cella attiva, come nel prototipo
+  // (`editor.html` riga 3513): la scheda resta attiva, e solo l'Esc dopo la
+  // lascia scegliendo il blocco. Dopo la griglia, che con Esc toglie prima il
+  // segno di una copia o di un taglio (e allora il tasto è già suo), e prima
+  // della scheda, che lascia andare un Esc non preso.
+  life.listen(root, "keydown", (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.key !== "Escape" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const viewport = target?.closest<HTMLElement>(".grid-viewport") ?? null;
+    if (!viewport || !root.contains(viewport) || editMode() !== "ready") return;
+    const refs = engine.selectionRefs();
+    if (refs.range === refs.active && engine.rangeCount() === 1) return;
+    // Sul foglio di adesso, l'unico che la scheda mostra.
+    if (engine.command("selection.set", JSON.stringify({ range: refs.active, active: refs.active }))) event.preventDefault();
+  });
   life.listen(root, "keydown", (event: KeyboardEvent) => {
     if (event.defaultPrevented) return;
     const target = event.target instanceof Element ? event.target : null;

@@ -126,7 +126,7 @@ richiederebbe un contratto dichiarativo di superficie che non esiste.
   i fogli) sopra il menu; il Markdown usa i gruppi della barra di formattazione;
 - `standing`: fin dove si scrive, perché, i posti («Vai» se hanno `run`, dietro
   `placesAsk`) e le azioni, per il chip di `panels/standing.ts` (rich, disegno). `writes`
-  («Si scrive») lo dice la banda (`standing-open`, `StandingChip.openFrom`);
+  («Si scrive») lo dice la banda (`standing-open`, `StandingChip.openFrom`), il perché (`reason`) il chip, nel suggerimento e nell'annuncio;
 - `ownBar` dice che la superficie disegna la sua barra dei comandi (i
   documenti di Word, con la barra multifunzione del kit): la barra di
   formattazione della shell allora non si mostra, mentre la bolla della
@@ -136,8 +136,8 @@ richiederebbe un contratto dichiarativo di superficie che non esiste.
   disposer. Le segue `shells/scrittoio/frame/document-panels.ts` sul riquadro
   a fuoco; si rifanno soltanto quando cambia quali sono, e la scelta si
   ricorda anche mentre manca. `onShow` ne chiede una (la barra apre
-  Commenti); `covers` toglie le view che sostituiscono. Il disegno ne dà
-  cinque (`editors/spatial/tools/editor/chrome/hosts.ts`), e nello `status` la vista e le misure;
+  Commenti); `covers` toglie le view che sostituiscono (il ricco Proprietà e Note
+  a piè di pagina). Il disegno ne dà cinque (`editors/spatial/tools/editor/chrome/hosts.ts`), e nello `status` la vista e le misure;
 - `exports` dichiara gli export registrati che valgono per il documento: il
   disegno offre PNG e PDF, il profilo `pdf` il PDF annotato e quello redatto.
   Il core ne fa `shell.doc.export` e una voce del menu del riquadro ciascuno,

@@ -426,6 +426,10 @@ fn catalog_it() -> StringCatalog {
         .with(P_REPLACE, "Sostituzioni: {occurrences} · Note: {notes}")
         .with(P_CREATE, "Crea «{doc}»")
         .with(P_RENAME, "«{doc}» diventa «{to}»")
+        .with(
+            P_SUBPAGE,
+            "«{from}» → «{to}»: la nota diventa la pagina della sua cartella\nNuova nota: «{doc}»",
+        )
         .with(P_TRASH, "«{doc}» va nel cestino")
         .with(P_RESTORE, "«{entry}» torna come «{doc}»")
         .with(P_EMPTY_TRASH, "Voci da cancellare per sempre: {count}")
@@ -1146,6 +1150,10 @@ fn catalog_en() -> StringCatalog {
         .with(P_REPLACE, "Replacements: {occurrences} · Notes: {notes}")
         .with(P_CREATE, "Create «{doc}»")
         .with(P_RENAME, "«{doc}» becomes «{to}»")
+        .with(
+            P_SUBPAGE,
+            "«{from}» → «{to}»: the note becomes its folder's page\nNew note: «{doc}»",
+        )
         .with(P_TRASH, "«{doc}» goes to the trash")
         .with(P_RESTORE, "«{entry}» comes back as «{doc}»")
         .with(P_EMPTY_TRASH, "Entries to delete for good: {count}")

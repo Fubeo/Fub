@@ -62,7 +62,7 @@ export interface HintPart {
 }
 
 /// Un tasto come si legge: `Mod` è Ctrl (⌘ sul Mac), `Shift-ArrowUp` è
-/// «Shift+↑», `/` resta `/`, `Escape` è «Esc».
+/// «Maiusc ↑», `/` resta `/`, `Escape` è «Esc».
 function keyLabel(key: string, platform: KeyboardPlatform): string {
   const held = modifierName(key, platform);
   if (held !== null) return held;

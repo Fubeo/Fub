@@ -84,7 +84,8 @@ function fillValue(value: HTMLElement, entry: PropertyEntry, kind: RowKind, type
       return items.join(", ");
     }
     case "people": {
-      const items = entry.items ?? [];
+      // Dichiarata Persone, anche un link solo (`"[[Anna]]"`) è una persona.
+      const items = relationItems(entry);
       value.replaceChildren(...items.map(personElement));
       return items.map(linkName).join(", ");
     }

@@ -122,6 +122,12 @@ Quando la selezione è il solo blocco del diagramma:
 - **Ctrl C** lo copia come immagine;
 - il tasto **Menu** o **Maiusc F10** apre il suo menu.
 
+Col diagramma scelto, o col cursore nel suo sorgente, la barra di formato ha
+il gruppo **Diagramma**: Stile apre il menu dello stile sotto il pulsante,
+Sorgente apre il sorgente o lo chiude come «Fatto» (in sola lettura non c'è),
+Ingrandisci lo porta a schermo intero. Un recinto `mermaid` che non si
+disegna (la sintassi dei diagrammi spenta) resta nel gruppo Codice.
+
 ## Copia come immagine
 
 Negli appunti vanno insieme tre forme: l'immagine PNG, l'SVG (dove il sistema

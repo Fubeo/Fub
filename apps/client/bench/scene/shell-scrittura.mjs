@@ -4,6 +4,7 @@ import {
   LINE_WORDS,
   chooseMode,
   drawWholeLive,
+  expectLinesWhereMeasured,
   expectVeilOnCard,
   expectWordPainted,
   openLive,
@@ -267,7 +268,13 @@ export const S_SCRITTURA = [
     title,
     query: `live=${live}`,
     ...(viewport ? { viewport } : {}),
-    prepare: (page) => openLive(page, keys, live === "panoramica-fondo" ? "bottom" : "top"),
+    // Ogni scena della Live controlla che le righe stiano dove CodeMirror le
+    // misura: un widget di blocco con un margine che esce sposta il velo
+    // della selezione di blocchi (IMP-155).
+    prepare: async (page) => {
+      await openLive(page, keys, live === "panoramica-fondo" ? "bottom" : "top");
+      await expectLinesWhereMeasured(page);
+    },
   })),
   // **Il doppio clic con la barra di formato** (#411 A-05, #399): una parola
   // scelta col doppio clic si dipinge come la parola, non fino a fine riga.

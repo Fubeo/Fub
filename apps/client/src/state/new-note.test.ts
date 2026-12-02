@@ -35,7 +35,9 @@ vi.mock("./vault", () => ({
 vi.mock("./document-controller", () => ({
   openDocument: (doc: string) => { calls.opened.push(doc); return Promise.resolve(); },
   focusEditor: () => { calls.focused += 1; },
+  showNewNoteMode: () => Promise.resolve(),
 }));
+vi.mock("./pane-mode", () => ({ preferredPaneMode: () => Promise.resolve(undefined) }));
 vi.mock("../ui/notify", () => ({
   notify: (message: string, tone: string) => { calls.notices.push([message, tone]); },
 }));
@@ -45,6 +47,7 @@ vi.mock("../ui/note-type-menu", () => ({
 
 const { newNoteInActiveSpace } = await import("./new-note");
 const { state } = await import("./store");
+const { onFreshTitle, takeFreshTitle } = await import("./fresh-title");
 
 const LIBRO: NoteType = {
   doc: "Tipi/Libro.md", link: "Tipi/Libro", name: "Libro", icon: "book", featured: ["autore"],
@@ -68,11 +71,19 @@ describe("newNoteInActiveSpace", () => {
     calls.list = () => Promise.resolve({ folder: "Tipi", types: [] });
     state.activeSpace = "Progetti";
     const choose = vi.fn();
+    // Il segno arriva dopo l'ultimo fuoco dato al testo: uno dato dopo
+    // riporterebbe il cursore dal titolo al testo.
+    const focusedAtMark: number[] = [];
+    const stop = onFreshTitle(() => focusedAtMark.push(calls.focused));
     await newNoteInActiveSpace({ choose, anchor });
+    stop();
+    expect(focusedAtMark).toEqual([1]);
     expect(choose).not.toHaveBeenCalled();
     expect(calls.created).toEqual([["plain", "Progetti"]]);
     expect(calls.opened).toEqual(["Senza titolo.md"]);
     expect(calls.focused).toBe(1);
+    // Nata col nome di serie: la testata porterà il cursore nel titolo (UX-412).
+    expect(takeFreshTitle("Senza titolo.md")).toBe(true);
   });
 
   it("se i tipi non si leggono crea lo stesso la nota semplice", async () => {
@@ -123,8 +134,10 @@ describe("newNoteInActiveSpace", () => {
 
   it("una nota che non nasce non apre niente e lo dice", async () => {
     calls.fail = new Error("la cartella è di sola lettura");
+    takeFreshTitle("Biblioteca/Senza titolo.md");
     await newNoteInActiveSpace({ choose: () => Promise.resolve(LIBRO), anchor });
     expect(calls.opened).toEqual([]);
+    expect(takeFreshTitle("Biblioteca/Senza titolo.md")).toBe(false);
     expect(calls.notices).toHaveLength(1);
     expect(calls.notices[0]![0]).toContain("la cartella è di sola lettura");
     expect(calls.notices[0]![1]).toBe("guasto");

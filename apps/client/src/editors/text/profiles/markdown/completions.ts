@@ -27,6 +27,7 @@ import {
   selectedCompletion,
   startCompletion,
   type Completion,
+  type CompletionSection,
   type CompletionContext,
   type CompletionResult,
   type CompletionSource,
@@ -839,10 +840,11 @@ export function emojiSource(): CompletionSource {
 
 /// `@nome` all'inizio di una parola: chi si sta nominando (K5). `from` è la
 /// `@`, che il completamento sostituisce; `query` sono fino a quattro parole
-/// separate da uno spazio. Uno spazio in fondo, o una `@` attaccata a una
-/// parola (`mario@posta.it`), non è una menzione.
+/// separate da uno spazio, con la `/` delle date di cifre («@20/3», come il
+/// prototipo). Uno spazio in fondo, o una `@` attaccata a una parola
+/// (`mario@posta.it`), non è una menzione.
 export function mentionContext(before: string): ContextMatch | null {
-  const match = /(?:^|[\s([{"'«])(@((?:[\p{L}\p{N}_.'-]+(?: [\p{L}\p{N}_.'-]+){0,3})?))$/u.exec(before);
+  const match = /(?:^|[\s([{"'«])(@((?:[\p{L}\p{N}_.'\/-]+(?: [\p{L}\p{N}_.'\/-]+){0,3})?))$/u.exec(before);
   if (!match) return null;
   return { from: before.length - match[1]!.length, query: match[2]! };
 }
@@ -859,10 +861,23 @@ export function personLink(path: string, name: string): string {
   return `[[${path}|${name}]]`;
 }
 
+/// I gruppi di `@`, nell'ordine del prototipo (`openAt`): le persone, le
+/// date, e in fondo «Nuova». Senza `rank` CodeMirror li ordinerebbe per nome,
+/// e «Date» verrebbe prima di «Persone» soltanto per l'alfabeto.
+function mentionSection(key: "mention.people" | "mention.dates" | "mention.new", rank: number): CompletionSection {
+  return { name: liveStrings.t(key), rank };
+}
+
+function sectionRank(option: Completion): number {
+  const section = option.section;
+  return typeof section === "object" && typeof section.rank === "number" ? section.rank : 0;
+}
+
 /// Le opzioni di `@` per le persone: quelle trovate, nell'ordine dell'indice,
-/// e in fondo «Nuova persona» se nessuna si chiama come ciò che si è scritto.
+/// e nel gruppo «Nuova» «Nuova persona» se nessuna si chiama come ciò che si
+/// è scritto.
 export function personCompletions(docs: readonly string[], query: string, people: PeopleSource): Completion[] {
-  const section = liveStrings.t("mention.people");
+  const section = mentionSection("mention.people", 0);
   const options: Completion[] = docs.map((doc) => {
     const name = pageName(doc);
     return { label: `@${name}`, displayLabel: name, detail: doc, type: "text", section, apply: personLink(pathWithoutExtension(doc), name) };
@@ -874,7 +889,7 @@ export function personCompletions(docs: readonly string[], query: string, people
       label: `@${name}`,
       displayLabel: liveStrings.t("mention.new_person", { name }),
       type: "text",
-      section,
+      section: mentionSection("mention.new", 2),
       apply: (view, _completion, from, to) => {
         const insert = personLink(`${folder}/${name}`, name);
         view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.complete" });
@@ -901,7 +916,7 @@ export function dateCompletions(query: string, dates: DateSource, task: boolean)
   const language = catalogLanguage(resolvedLanguage()) === "it" ? "it" : "en";
   const found = mentionDates(query, dates.today?.() ?? new Date(), dates.firstDay(), language);
   const long = new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const section = liveStrings.t("mention.dates");
+  const section = mentionSection("mention.dates", 1);
   const due = liveStrings.t("mention.due");
   return found.flatMap(({ iso, said }): Completion[] => {
     const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
@@ -924,10 +939,12 @@ export function mentionSource(sources: { people?: PeopleSource; dates?: DateSour
     const match = mentionContext(before);
     if (!match) return null;
     const docs = people?.folder() ? await people.search(match.query).catch(() => []) : [];
+    // Come il prototipo: le persone, poi le date, poi «Nuova persona»; anche
+    // nell'elenco, non soltanto nel menu che CodeMirror ordina per gruppo.
     const options = [
-      ...(dates ? dateCompletions(match.query, dates, isTaskLine(line.text)) : []),
       ...(people?.folder() ? personCompletions(docs, match.query, people) : []),
-    ];
+      ...(dates ? dateCompletions(match.query, dates, isTaskLine(line.text)) : []),
+    ].sort((a, b) => sectionRank(a) - sectionRank(b));
     if (options.length === 0) return null;
     return { from: line.from + match.from, options, filter: false };
   };

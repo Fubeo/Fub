@@ -2,7 +2,7 @@
 // La banda di stato della lavagna (T52): le voci che la shell disegna, la
 // cartella dei file trascinati come la scrive il deposito, e il menu dello zoom.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../../i18n/strings";
+import { catalogFor, expand, t } from "../../../i18n/strings";
 import { closeContextMenu } from "../../../ui/menu";
 import {
   BAND_FOLDER_KEY,
@@ -91,19 +91,26 @@ describe("le voci della banda", () => {
   it("la cartella: il clic apre le Impostazioni su canvas.drop_folder, senza modo resta testo", () => {
     const opened: string[] = [];
     const clickable = byId(fake({ folder: () => "Corsi/Attachments", openSettings: (key) => opened.push(key) })).get("folder");
-    expect(clickable?.text).toBe("Corsi/Attachments");
+    expect(clickable?.text).toBe(t("canvas.status.folder.label", { folder: "Corsi/Attachments" }));
     expect(clickable?.hint).toBe(t("canvas.status.folder.open", { folder: "Corsi/Attachments" }));
     clickable?.open?.();
     expect(opened).toEqual([BAND_FOLDER_KEY]);
     expect(BAND_FOLDER_KEY).toBe("canvas.drop_folder");
     const text = byId(fake({ folder: () => "attachments" })).get("folder");
-    expect(text).toMatchObject({ text: "attachments", hint: t("canvas.status.folder", { folder: "attachments" }) });
+    expect(text).toMatchObject({ text: t("canvas.status.folder.label", { folder: "attachments" }), hint: t("canvas.status.folder", { folder: "attachments" }) });
     expect(text?.open).toBeUndefined();
   });
 
   it("un nome di cartella lunghissimo resta intero nel dato: la forma la fa il CSS", () => {
     const long = "Università/Secondo anno/Statistica e probabilità/Materiale del corso/Allegati della lavagna";
-    expect(byId(fake({ folder: () => long })).get("folder")?.text).toBe(long);
+    expect(byId(fake({ folder: () => long })).get("folder")?.text).toBe(t("canvas.status.folder.label", { folder: long }));
+  });
+
+  it("la cartella non è mai il nome nudo (UX-036): la frase del catalogo dice che cos'è, in ogni lingua", () => {
+    const text = byId(fake({ folder: () => "attachments" })).get("folder")?.text;
+    expect(text).not.toBe("attachments");
+    expect(text).toBe("Trascinati in «attachments»");
+    expect(expand(catalogFor("en")["canvas.status.folder.label"]!, { folder: "attachments" })).toBe("Dropped into “attachments”");
   });
 });
 

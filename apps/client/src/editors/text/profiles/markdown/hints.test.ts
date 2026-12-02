@@ -192,7 +192,7 @@ describe("il plugin della Live", () => {
     // non li passa agli `eventHandlers` dei plugin: il titolo si vede solo se
     // il plugin ascolta `view.dom` da sé.
     const view = mount("prima|", [livePreview({ openWikilink() {}, searchTag() {} }), blocksMode({ page: () => "Nota" })]);
-    const title = view.dom.querySelector<HTMLInputElement>(".cm-fub-page-title");
+    const title = view.dom.querySelector<HTMLTextAreaElement>(".cm-fub-page-title");
     expect(title, "la testata della pagina col suo titolo").not.toBeNull();
     title!.focus();
     expect(document.activeElement).toBe(title);

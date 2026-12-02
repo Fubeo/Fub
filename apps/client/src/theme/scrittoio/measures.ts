@@ -33,7 +33,7 @@ export const CHROME_MEASURES: readonly (readonly [token: string, loose: number, 
   ["sidebar-min", 208, 176],
   ["inspector-w", 264, 216],
   ["inspector-min", 248, 216],
-  ["status-h", 26, 20],
+  ["status-h", 32, 24],
 ];
 
 export const CHROME_MEASURE_TOKENS: readonly string[] = CHROME_MEASURES.map(([token]) => token);

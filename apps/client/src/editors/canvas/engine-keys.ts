@@ -267,17 +267,21 @@ export const keysMethods = {
     }
     // Dentro la scheda attiva i tasti sono del contenuto; Esc, se il
     // contenuto non lo usa (un rettangolo di celle che si sta scegliendo),
-    // esce e rimette il fuoco sulla scheda.
+    // esce e rimette il fuoco sulla scheda. Sul bordo della scheda stessa
+    // (`article`) Tab e Alt+frecce restano della lavagna (T61).
     if (this._activeId !== null && this._insideActive(event.target, false)) {
       if (event.key === "Escape") {
         event.preventDefault();
         this._leaveCard(true);
-      } else if (isCommandSearchKey(event)) {
+        return;
+      }
+      if (isCommandSearchKey(event)) {
         // Ctrl+/ si apre anche da dentro la scheda, ed Esc ci torna.
         event.preventDefault();
         this._openCommandSearch();
+        return;
       }
-      return;
+      if (this._insideActive(event.target, true) || !this._onCardOrBoard(event.target)) return;
     }
     // Il tasto Menu o Maiusc+F10 su una scheda o sulla lavagna: il menu del
     // tasto destro, sulla scelta e accanto a lei (IMP-6301). In un campo resta

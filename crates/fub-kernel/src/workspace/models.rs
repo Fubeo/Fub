@@ -23,6 +23,7 @@ impl PreparedLinkRetarget {
         let PreparedLinkRewriteOutcome {
             edits,
             unwritable_bytes,
+            naming_links: _,
         } = invoke_prepared_link_rewrites(self.storage.as_ref(), self.rewrites)?;
         if let Some(destination) = unwritable_bytes.first() {
             return Err(no_link_rewrite(destination));

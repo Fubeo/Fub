@@ -81,10 +81,15 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 ///   una nota, quante note ha ogni tipo. Lo usano i modelli (creare una nota
 ///   da un tipo) e le proprietà (cambiare tipo, dire che il tipo manca): una
 ///   regola sola, che nessuna delle due possiede da sola.
+/// - `property_kinds` è la tavola dei nomi dei tipi di proprietà (Testo,
+///   Selezione, Data e ora…): la leggono le proprietà, i tipi di nota e la
+///   Base, perché un tipo ha lo stesso nome in ogni posto che lo mostra.
+///   Dipende solo da `fub_abi` e non nomina nessuna feature: è vocabolario, non
+///   un accoppiamento fra due feature.
 ///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.
-const SHARED: &[&str] = &["formats", "note_types"];
+const SHARED: &[&str] = &["formats", "note_types", "property_kinds"];
 
 /// La riga senza i nomi dei moduli condivisi, che sono vocabolario dichiarato.
 fn without_shared(row: &str) -> String {

@@ -525,8 +525,8 @@ disegna da `EditorSurface.status`; le voci vengono da `engine.statusItems()`
 - **Sola lettura**: compare quando la lavagna non si cambia, per il pannello in
   sola lettura o perché il file ha una chiave doppia. Il suggerimento dice
   perché.
-- **Cartella dei file trascinati**: dove finiscono i file trascinati sulla
-  lavagna, con la regola del deposito (`dropFolderFor`, T34): con
+- **Cartella dei file trascinati**: `Trascinati in «attachments»`, frase del
+  catalogo; la cartella segue la regola del deposito (`dropFolderFor`, T34): con
   `canvas.drop_folder` su «notes» la cartella degli allegati delle note
   (`files.attachment-folder`, di serie `attachments` alla radice; un nome che
   comincia con `./` sta accanto alla lavagna), su «board» il percorso accanto

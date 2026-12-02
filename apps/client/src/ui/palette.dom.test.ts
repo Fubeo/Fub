@@ -179,6 +179,38 @@ describe("combobox della palette", () => {
     expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply"]);
   });
 
+  it("il piano di «Nuova sottopagina» dice che cosa diventa che cosa: freccia, didascalia, percorsi (UX-711)", async () => {
+    const subpage: CommandSpec = {
+      ...command("note.subpage", "Nuova sottopagina"),
+      scope: { writes: true, reach: "vault", reversible: true },
+    };
+    // Il sommario come lo scrive il kernel (`plan.subpage`), in due righe.
+    const summary = "«Pagina iniziale.md» → «Pagina iniziale/_index.md»: la nota diventa la pagina della sua cartella\nNuova nota: «Pagina iniziale/Checkout.md»";
+    fake.invokeCommand.mockResolvedValue({
+      notify: null,
+      effect: { kind: "plan", summary, docs: ["Pagina iniziale.md", "Pagina iniziale/_index.md", "Pagina iniziale/Checkout.md"], edits: [] },
+      undo: null,
+      partial: null,
+    });
+    const { overlay, input } = await openPalette([subpage]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(overlay.querySelector(".palette-plan")).not.toBeNull());
+
+    expect(overlay.querySelector(".palette-summary")?.textContent).toContain("→");
+    // La didascalia sta sopra l'elenco e gli dà il nome.
+    const caption = overlay.querySelector<HTMLElement>(".palette-plan-caption")!;
+    const list = overlay.querySelector<HTMLElement>(".palette-plan")!;
+    expect(caption.textContent).toBe("Note coinvolte");
+    expect(caption.nextElementSibling).toBe(list);
+    expect(list.getAttribute("aria-labelledby")).toBe(caption.id);
+    // Due righe col nome «Pagina iniziale» non si distinguerebbero: i percorsi sì.
+    expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "Pagina iniziale.md",
+      "Pagina iniziale/_index.md",
+      "Pagina iniziale/Checkout.md",
+    ]);
+  });
+
   /// IMP-4805: «Nota di oggi» crea un documento solo, come «Nuova nota»; il
   /// suo raggio è `document`, quindi Invio la esegue senza il passo
   /// «Anteprima» → «Applica», che resta a chi tocca più note.

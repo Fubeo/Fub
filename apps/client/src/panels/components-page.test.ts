@@ -14,6 +14,8 @@ const box = vi.hoisted(() => ({
   notify: vi.fn(),
   tooltips: new Map<HTMLElement, string>(),
   maps: 0,
+  gap: null as { language: string; name: string; dictionary: string } | null,
+  gapAsked: 0,
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -39,6 +41,12 @@ vi.mock("../platform/confirm", () => ({
   },
 }));
 vi.mock("../ui/notify", () => ({ notify: box.notify }));
+vi.mock("../editors/core/proof-host", () => ({
+  proofDictionaryGap: async () => {
+    box.gapAsked++;
+    return box.gap;
+  },
+}));
 vi.mock("../ui/tooltip", () => ({
   setTooltip: (target: HTMLElement, text: string) => {
     box.tooltips.set(target, text);
@@ -91,6 +99,8 @@ beforeEach(() => {
   box.confirm = true;
   box.asked = [];
   box.maps = 0;
+  box.gap = null;
+  box.gapAsked = 0;
   box.tooltips.clear();
   box.notify.mockClear();
   reloadProvider.mockClear();
@@ -380,6 +390,30 @@ describe("la pagina «Componenti»", () => {
     expect($<HTMLElement>(".components-preview")!.hidden).toBe(true);
     box.host.module.api.componentsMap = original;
     error.mockRestore();
+  });
+});
+
+describe("il correttore senza il dizionario della sua lingua", () => {
+  it("lo dice nella riga del correttore e in quella dei dizionari, acceso ma senza refusi", async () => {
+    box.gap = { language: "it", name: "Italiano", dictionary: "it_IT" };
+    await mount();
+    for (const id of ["fub.proof", "fub.dizionari"]) {
+      await vi.waitFor(() => expect(row(id).querySelector(".components-tag--missing")?.textContent).toBe("senza dizionario"));
+      const description = row(id).querySelector(".components-desc")!.textContent!;
+      expect(description).toContain("Italiano (it_IT)");
+      expect(description).toContain("non i refusi");
+    }
+    expect(toggle("fub.proof").checked).toBe(true);
+    // Lo stato non è un avviso: la campanella resta com'era.
+    expect(box.notify).not.toHaveBeenCalled();
+  });
+
+  it("col dizionario presente le righe restano quelle di sempre", async () => {
+    await mount();
+    await vi.waitFor(() => expect(box.gapAsked).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect($(".components-tag--missing")).toBeNull();
+    expect(row("fub.proof").querySelector(".components-desc")!.textContent).not.toContain("Hunspell");
   });
 });
 

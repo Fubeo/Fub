@@ -8,7 +8,22 @@
 // il guasto — cioè esattamente il difetto che questa voce esiste per togliere,
 // rimesso al suo posto da un'altra parte.
 import { describe, expect, it } from "vitest";
-import { consumeUnderChange, failureOutcome, writeCountingEcho, stateOf } from "./saving";
+import { consumeUnderChange, failureOutcome, writeCountingEcho, stateOf, summarizeSaveStates } from "./saving";
+
+describe("lo stato di più documenti insieme, detto con una parola sola", () => {
+  it("niente aperto, o tutto salvato: «salvato»", () => {
+    expect(summarizeSaveStates([])).toEqual({ state: "salvato", count: 0 });
+    expect(summarizeSaveStates(["salvato", null, "salvato"])).toEqual({ state: "salvato", count: 2 });
+  });
+
+  it("vince lo stato che conta di più, nell'ordine di `stateOf`, e si contano i suoi", () => {
+    expect(summarizeSaveStates(["salvato", "non_salvato", "non_salvato"])).toEqual({ state: "non_salvato", count: 2 });
+    expect(summarizeSaveStates(["non_salvato", "in_corso", "non_salvato"])).toEqual({ state: "in_corso", count: 1 });
+    // Un fallimento non si nasconde dietro i documenti che aspettano (UX-041).
+    expect(summarizeSaveStates(["non_salvato", "fallito", "in_corso"])).toEqual({ state: "fallito", count: 1 });
+    expect(summarizeSaveStates(["fallito", "conflitto", "fallito"])).toEqual({ state: "conflitto", count: 1 });
+  });
+});
 
 // Le identità che un evento può portare (`Origin` di host/contract). Solo
 // quella di una scrittura diretta della shell — attore `user` fuori da un

@@ -46,10 +46,11 @@ linguetta.
 Quando il tipo non va, la testata lo dice sotto il titolo, senza toccare la
 nota:
 
-- **non c'è** (rinominato, spostato o mai scritto), solo quando `tipo` è un
-  link come `"[[Tipi/Libro]]"`: «Scegli il tipo». Un testo semplice che non
-  nomina nessun tipo (`tipo: fornitore`, anche dall'import da Notion) è una
-  proprietà qualunque e non dice niente;
+- **non c'è** (rinominato, spostato o mai scritto): «Scegli il tipo». Vale per
+  un nome col percorso dei tipi (`[[Tipi/Quadro]]`, anche senza virgolette, la
+  forma che Fub scrive); un `tipo` che non porta a nessun tipo e non nomina la
+  cartella dei tipi (`tipo: cliente` o `tipo: fornitore`, come in Obsidian o
+  nell'import da Notion) è una proprietà come le altre, senza avviso;
 - **più tipi con quel nome**: «Scegli il tipo»;
 - **non si legge** (frontmatter rotto): «Apri il tipo» e «Scegli il tipo».
 

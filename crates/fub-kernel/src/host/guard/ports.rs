@@ -160,6 +160,16 @@ impl<H: VaultStructure, P: Policy> VaultStructure for Guard<H, P> {
     }
 
     fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<(), PluginError> {
+        self.rename_document_reporting(from, to).map(drop)
+    }
+
+    /// Lo stesso consenso della rinomina, una volta sola: la `rename_document`
+    /// qui sopra passa di qui, così le due porte non possono divergere.
+    fn rename_document_reporting(
+        &mut self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Result<RenameReport, PluginError> {
         self.check_path(Capability::VaultStructure, from.as_str(), || {
             format!("renaming `{from}`")
         })?;
@@ -169,7 +179,7 @@ impl<H: VaultStructure, P: Policy> VaultStructure for Guard<H, P> {
         self.check_path(Capability::VaultWrite, "", || {
             format!("rewriting backlinks after renaming `{from}`")
         })?;
-        self.inner.rename_document(from, to)
+        self.inner.rename_document_reporting(from, to)
     }
 
     fn trash_document(&mut self, id: &DocId) -> Result<DocId, PluginError> {

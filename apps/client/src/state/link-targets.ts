@@ -2,7 +2,10 @@
 // Scrittura le sottolinea a tratti, e al passaggio dice che un clic le crea.
 // Chi lo sa è l'indice: qui si tiene l'ultima risposta per ogni coppia «nota
 // che contiene il link, pagina scritta», come nelle schede (`note-cards.ts`),
-// perché lo stesso nome porta a note diverse da cartelle diverse.
+// perché lo stesso nome porta a note diverse da cartelle diverse. La risposta
+// è il documento a cui il link porta: con lui il menu del link e la pastiglia
+// di un embed dicono che cosa c'è dall'altra parte (una nota, un PDF, un
+// foglio: `editors/text/profiles/markdown/link-target.ts`).
 //
 // Le domande si raccolgono e partono insieme, una risoluzione per link nuovo:
 // una resa intera della Scrittura chiede tutti i suoi link nello stesso giro,
@@ -40,8 +43,8 @@ export interface LinkTargetQueries {
 interface Entry {
   readonly page: string;
   readonly from: string | undefined;
-  /// `true` manca, `false` c'è, `undefined` non si sa ancora.
-  missing: boolean | undefined;
+  /// Il documento a cui porta, `null` se manca, `undefined` se non si sa ancora.
+  doc: string | null | undefined;
   asked: number;
   /// L'ultima tornata che l'ha chiesta: una risposta più vecchia non entra.
   ticket: number;
@@ -51,6 +54,9 @@ export interface LinkTargetHub {
   /// La pagina `page` scritta in `from` non c'è: `true` soltanto quando
   /// l'indice l'ha detto. La prima volta la chiede.
   missing(page: string, from?: string): boolean;
+  /// Il documento a cui porta `page` scritto in `from`: `null` se l'indice ha
+  /// detto che manca, `undefined` finché non l'ha detto. La prima volta lo chiede.
+  target(page: string, from?: string): string | null | undefined;
   watch(listener: () => void): () => void;
   /// L'indice è cambiato: si richiedono i link che mancavano.
   refresh(): void;
@@ -114,9 +120,9 @@ export function createLinkTargetHub(queries: LinkTargetQueries): LinkTargetHub {
     for (const entry of batch) entry.ticket = mine;
     let different = false;
     await Promise.all(batch.map(async (entry) => {
-      let missing: boolean | undefined;
+      let doc: string | null;
       try {
-        missing = (await queries.resolve(entry.page, entry.from)) === null;
+        doc = await queries.resolve(entry.page, entry.from);
       } catch (error) {
         // Un indice che non risponde lascia il link come si mostrava.
         console.error(error);
@@ -124,8 +130,8 @@ export function createLinkTargetHub(queries: LinkTargetQueries): LinkTargetHub {
       }
       if (asked !== generation || queries.vault() !== vault) return;
       if (entry.ticket !== mine || entries.get(keyOf(entry.page, entry.from)) !== entry) return;
-      if (entry.missing !== missing) different = true;
-      entry.missing = missing;
+      if (entry.doc !== doc) different = true;
+      entry.doc = doc;
     }));
     trim();
     if (different) changed();
@@ -137,18 +143,26 @@ export function createLinkTargetHub(queries: LinkTargetQueries): LinkTargetHub {
     if (wanted.size > 0) schedule();
   }
 
+  /// La risposta tenuta per `page` scritto in `from`; la prima volta la chiede.
+  function entryOf(page: string, from: string | undefined): Entry {
+    const key = keyOf(page, from);
+    let entry = entries.get(key);
+    if (!entry) {
+      entry = { page, from, doc: undefined, asked: 0, ticket: 0 };
+      entries.set(key, entry);
+      wanted.add(key);
+      schedule();
+    }
+    entry.asked = queries.now();
+    return entry;
+  }
+
   return {
     missing(page, from) {
-      const key = keyOf(page, from);
-      let entry = entries.get(key);
-      if (!entry) {
-        entry = { page, from, missing: undefined, asked: 0, ticket: 0 };
-        entries.set(key, entry);
-        wanted.add(key);
-        schedule();
-      }
-      entry.asked = queries.now();
-      return entry.missing === true;
+      return entryOf(page, from).doc === null;
+    },
+    target(page, from) {
+      return entryOf(page, from).doc;
     },
     watch(listener) {
       listeners.add(listener);
@@ -157,7 +171,7 @@ export function createLinkTargetHub(queries: LinkTargetQueries): LinkTargetHub {
       };
     },
     refresh() {
-      again((entry) => entry.missing !== false);
+      again((entry) => entry.doc === null || entry.doc === undefined);
     },
     moved() {
       again(() => true);
@@ -165,7 +179,7 @@ export function createLinkTargetHub(queries: LinkTargetQueries): LinkTargetHub {
     forget() {
       generation++;
       wanted = new Set();
-      const any = [...entries.values()].some((entry) => entry.missing === true);
+      const any = [...entries.values()].some((entry) => entry.doc !== undefined);
       entries = new Map();
       if (any) changed();
     },
@@ -189,7 +203,13 @@ export function linkTargetMissing(page: string, from?: string): boolean {
   return hub.missing(page, from);
 }
 
-/// Avvisa quando un link comincia o smette di mancare; torna lo smontaggio.
+/// Il documento a cui porta la pagina `page` scritta nella nota `from`:
+/// `null` se manca, `undefined` finché l'indice non l'ha detto.
+export function linkTargetDoc(page: string, from?: string): string | null | undefined {
+  return hub.target(page, from);
+}
+
+/// Avvisa quando un link comincia o smette di mancare, o porta altrove; torna lo smontaggio.
 export function watchLinkTargets(listener: () => void): () => void {
   return hub.watch(listener);
 }

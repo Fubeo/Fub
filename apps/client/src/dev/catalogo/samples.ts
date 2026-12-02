@@ -264,7 +264,7 @@ export const SAMPLES: Sample[] = [
     states: [
       {
         label: "vuoto con azione",
-        node: { node: "empty_state", title: "Nessun backlink", detail: "Collega questa nota da un'altra.", action: ACTION },
+        node: { node: "empty_state", title: "Nessun collegamento entrante", detail: "Collega questa nota da un'altra.", action: ACTION },
       },
       {
         label: "vuoto con dettaglio, senza azione",

@@ -70,8 +70,8 @@ use fub_abi::text::{Arg, Text};
 use fub_abi::traits::{
     DataRead, DataWrite, HostApi, HostCommands, HostEnv, HostEvents, HostNetwork, HostQuery,
     HostServices, IndexQuery, IndexResult, JobId, JobProgress, JobSpec, Page, Paged, ReadApi,
-    SettingsRead, SettingsWrite, TransferRead, TrashEntry, VaultRead, VaultStructure, VaultWrite,
-    ViewStateRead, ViewStateWrite,
+    RenameReport, SettingsRead, SettingsWrite, TransferRead, TrashEntry, VaultRead, VaultStructure,
+    VaultWrite, ViewStateRead, ViewStateWrite,
 };
 use fub_abi::transfer::{
     ExportReport, ExportRequest, ExportTarget, ImportReport, ImportRequest, ImportSource,

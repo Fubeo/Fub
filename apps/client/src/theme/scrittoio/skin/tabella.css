@@ -47,7 +47,11 @@
    griglia scorre quando il contenuto non ci sta. I «+» del prototipo
    (`.tg-add`) stanno sul bordo destro della cornice e sotto, e sotto la
    barra della riga resta mezza riga d'aria prima del testo che segue. */
+/* `flow-root`: il margine negativo della griglia (la riga delle lettere che
+   sale) resta della cornice. Uscito, la cornice saliva di 15 px rispetto a
+   dove CodeMirror la misura, e ogni riga sotto con lei (IMP-155). */
 .cm-editor .cm-content .tb-frame {
+  display: flow-root;
   padding: 0 0 calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
 }
 /* Col cursore sulla riga vuota dopo la tabella la riga si vede: prende la

@@ -79,6 +79,7 @@ export const KIT: PartAnatomy = {
         "kit-ribbon-tabs",
         "kit-ribbon-contextual",
         "kit-ribbon-toggle",
+        "kit-ribbon-notice",
         "kit-ribbon-toolbar",
         "kit-ribbon-group",
         "kit-ribbon-group-label",

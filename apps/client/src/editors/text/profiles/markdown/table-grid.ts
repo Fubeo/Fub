@@ -265,11 +265,15 @@ export function tableMenu(
   // «Trasforma in foglio» (T52): accanto al grafico, l'altra strada verso i
   // fogli.
   const sheet = options.sheet ?? null;
+  // «Scrivi qui la somma» (prototipo `sumHere`, Alt+=) apre il gruppo, come
+  // nel prototipo prima di «Trasforma in foglio».
+  const sum = byId.get("table.sum");
   const charted: MenuItem[] = [
+    ...(sum ? [{ label: sum.label, hint: displayBinding("Alt-="), separator: true, run: sum.run }] : []),
     ...(chart
-      ? [{ label: liveStrings.t(chart.regenerate ? "table_chart.menu.again" : "table_chart.menu"), separator: true, run: () => chart.run() }]
+      ? [{ label: liveStrings.t(chart.regenerate ? "table_chart.menu.again" : "table_chart.menu"), separator: !sum, run: () => chart.run() }]
       : []),
-    ...(sheet ? [{ label: liveStrings.t("table_sheet.menu"), separator: chart === null, run: () => sheet() }] : []),
+    ...(sheet ? [{ label: liveStrings.t("table_sheet.menu"), separator: !sum && chart === null, run: () => sheet() }] : []),
   ];
   const items: MenuItem[] = [
     ...nest("table.menu.insert", under("insert")),
@@ -280,7 +284,7 @@ export function tableMenu(
     ...danger,
   ];
   // Le voci in più dei plugin, dopo quelle della tabella.
-  const known = new Set(["table.cut", "table.copy", "table.clear", "markdown.table.row.delete", "markdown.table.column.delete", ...Object.keys(MENU_PLACES), ...Object.keys(ALIGN_LABELS)]);
+  const known = new Set(["table.cut", "table.copy", "table.clear", "table.sum", "markdown.table.row.delete", "markdown.table.column.delete", ...Object.keys(MENU_PLACES), ...Object.keys(ALIGN_LABELS)]);
   const extra = live.filter((entry) => !known.has(entry.id)).map((entry, index) => ({
     label: entry.label,
     separator: index === 0,

@@ -241,9 +241,10 @@ pub(super) fn notes_rename(
     // I link delle proprietà si cercano col nome vecchio, che dopo la rinomina
     // non porta più qui; si riscrivono dopo, col nome nuovo (IMP-2805).
     let found = super::relink::property_links_to(&*host, std::slice::from_ref(&doc))?;
-    host.rename_document(&doc, &to)?;
-    let failures =
-        super::relink::rewrite_property_links(host, &found, &[(doc.clone(), to.clone())]);
+    let report = host.rename_document_reporting(&doc, &to)?;
+    let (property_links, failures) =
+        super::relink::rewrite_property_links_counted(host, &found, &[(doc.clone(), to.clone())]);
+    let renamed = renamed_effect(&doc, &to, report, property_links);
     // L'inverso di una rinomina è **la rinomina all'incontrario**, e con essa
     // torna indietro gratis anche tutto ciò che la rinomina si era portata
     // dietro: i wikilink riscritti nelle sorgenti, l'organizzazione, lo stato
@@ -275,7 +276,9 @@ pub(super) fn notes_rename(
     // Nessun `Navigate`: chi guardava quella nota la segue attraverso
     // `document-renamed`, e chi ne guardava un'altra non deve essere spostato.
     if failures.is_empty() {
-        return Ok(CommandOutcome::notify(two(done, doc.as_str(), to.as_str())).undoable(undo));
+        return Ok(CommandOutcome::notify(two(done, doc.as_str(), to.as_str()))
+            .undoable(undo)
+            .with_effect(renamed));
     }
     // La rinomina è fatta, e l'annullamento la disfa; le note i cui
     // collegamenti nelle proprietà sono rimasti vecchi si dicono per nome.
@@ -291,7 +294,33 @@ pub(super) fn notes_rename(
     let done = attempted.saturating_sub(failures.len());
     Ok(CommandOutcome::notify(notify)
         .undoable(undo)
+        .with_effect(renamed)
         .partially(Partial::of(attempted, done, failures)))
+}
+
+/// Lo spazio dei nomi dell'effetto che dice com'è andata una rinomina.
+pub(crate) const RENAMED_EFFECT: &str = "fub.note.renamed";
+
+/// L'effetto `fub.note.renamed`: da dove a dove, e quanti link che nominavano
+/// il documento sono stati riscritti (nel testo delle note e nelle proprietà).
+/// Il conto c'è solo se l'host l'ha saputo dire: un host che non conta (un
+/// plugin WASM, un host di prova) lascia fuori `links`, e la shell dice la
+/// rinomina senza numero. Una shell che non conosce l'effetto lo ignora.
+fn renamed_effect(
+    doc: &DocId,
+    to: &DocId,
+    report: RenameReport,
+    property_links: usize,
+) -> CommandEffect {
+    let mut payload = serde_json::json!({ "from": doc.as_str(), "to": to.as_str() });
+    if let Some(links) = report.links_rewritten {
+        let property_links = u32::try_from(property_links).unwrap_or(u32::MAX);
+        payload["links"] = serde_json::Value::from(links.saturating_add(property_links));
+    }
+    CommandEffect::Custom {
+        ns: RENAMED_EFFECT.into(),
+        payload,
+    }
 }
 
 /// `to` ha lo stesso nome di `doc` in un'altra cartella: la rinomina è uno
@@ -427,7 +456,21 @@ pub(super) fn notes_subpage(
         let mut docs = vec![doc.clone()];
         docs.extend(moved.iter().cloned());
         docs.push(child.clone());
-        return Ok(plan(one(P_CREATE, A_DOC, child.as_str()), docs));
+        // Il piano dice che cosa diventa che cosa (UX-711): la nota che si
+        // sposta nella pagina della sua cartella, poi la nota che nasce. Senza
+        // spostamento resta «Crea …».
+        let summary = match &moved {
+            Some(page) => Text::message(
+                P_SUBPAGE,
+                vec![
+                    Arg::text(A_FROM, doc.as_str()),
+                    Arg::text(A_TO, page.as_str()),
+                    Arg::text(A_DOC, child.as_str()),
+                ],
+            ),
+            None => one(P_CREATE, A_DOC, child.as_str()),
+        };
+        return Ok(plan(summary, docs));
     }
 
     if let Some(page) = &moved {

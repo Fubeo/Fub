@@ -45,6 +45,8 @@ export const NODES: PartAnatomy = {
         "ui-field-label",
         "ui-text-input",
         "ui-date-picker",
+        "ui-date-row",
+        "ui-date-button",
         "ui-number",
         "ui-text-area",
         "ui-select",

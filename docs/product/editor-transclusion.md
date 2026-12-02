@@ -19,7 +19,20 @@ l'ultima volta che si è vista a quella larghezza, anche in Lettura: il testo
 sotto non salta. La memoria è della finestra, non del file
 (`editors/text/profiles/markdown/embed-heights.ts`). La prima volta, nella
 Scrittura che si scrive, il posto tiene almeno il vassoio con una riga, e
-cresce quando il contenuto arriva.
+cresce quando il contenuto arriva: allora Scrittura e Lettura tengono ferma la
+riga che si sta leggendo, quella a un terzo della vista dall'alto (o la prima
+dopo l'incorporato, se il punto di lettura cade su di lui). Per un secondo e
+mezzo dall'arrivo ogni cambio d'altezza riporta quella riga dov'era, entro un
+pixel; la rotella, un tocco, un tasto, un clic o una modifica smettono subito,
+e così uno scorrimento che fa l'editor (un salto a un titolo, il riquadro
+gemello che segue). Un incorporato sotto il punto di lettura sposta solo il
+testo che gli sta sotto. Se più incorporati arrivano insieme, vale la riga
+letta al primo arrivo; ma se quella riga è il posto di un incorporato che
+arriva dopo, la tutela passa alla riga che lo segue. La regola è una sola
+(`editors/text/profiles/markdown/reading-anchor.ts`); la Scrittura la applica
+con CodeMirror (`embed-anchor.ts`), la Lettura sulla resa
+(`reading-embed-anchor.ts`), anche quando l'incorporato che cresce sta sopra
+la vista.
 
 - **Modifica qui**, o Invio sul blocco scelto, o «Modifica qui» nel gruppo
   «Trasclusione» della barra, apre dentro l'embed un editor sul solo tratto,

@@ -218,7 +218,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("vault.backup.title", "Backup del vault")
             .with(
                 "vault.backup.desc",
-                "Copia le note nello spazio dati del plugin, per data.",
+                "Copia le note nello spazio dati del componente, per data.",
             )
             .with("vault.backup.restore.title", "Ripristina backup")
             .with(
@@ -310,7 +310,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("vault.backup.title", "Back up vault")
             .with(
                 "vault.backup.desc",
-                "Copies notes into the plugin data space, keyed by date.",
+                "Copies notes into the component data space, keyed by date.",
             )
             .with("vault.backup.restore.title", "Restore backup")
             .with(

@@ -15,6 +15,13 @@
 // lanciatore (`openNote`). Un collegamento che non trova la nota offre invece
 // «Crea», e la nota nasce nello spazio attivo.
 //
+// # In Scrittura, con Ctrl
+//
+// Sul testo che si scrive la scheda al passaggio starebbe in mezzo: si apre
+// solo con Ctrl (Cmd sul Mac) tenuto, o premuto, sopra il link, come il
+// prototipo; il passaggio da solo mostra la banda delle scorciatoie. In
+// Lettura basta il passaggio.
+//
 // # Tastiera
 //
 // La scheda si apre anche col fuoco, ma solo se è arrivato dalla tastiera
@@ -73,6 +80,7 @@ export function mountLinkCards(lifetime: Lifetime): void {
   const card = attachHoverCard({
     delegate: { root: panes, selector: LINK_SELECTOR },
     lifetime,
+    gate: (target, event) => !writing(target) || event.ctrlKey || event.metaKey,
     placement: "bottom",
     align: "start",
     label: (target) => t("link_card.label", { page: nameOf(target) }),
@@ -87,6 +95,17 @@ export function mountLinkCards(lifetime: Lifetime): void {
       return found(resolved.doc, content.html);
     },
   });
+  // Il link sotto il puntatore, per Ctrl premuto quando ci si è già sopra.
+  let under: HTMLElement | null = null;
+  lifetime.listen(panes, "pointerover", (event) => {
+    const over = event.target instanceof Element ? event.target.closest<HTMLElement>(LINK_SELECTOR) : null;
+    under = event.pointerType === "touch" ? null : over;
+  });
+  lifetime.listen(panes, "pointerleave", () => { under = null; });
+  lifetime.listen(panes.ownerDocument, "keydown", (event) => {
+    if ((event.key !== "Control" && event.key !== "Meta") || event.repeat) return;
+    if (under?.isConnected && writing(under) && linkOf(under)) card.show(under);
+  });
   lifetime.listen(panes, "keydown", (event) => {
     if (event.key !== "Enter" || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
     if (composingKey(event) || event.defaultPrevented) return;
@@ -95,6 +114,11 @@ export function mountLinkCards(lifetime: Lifetime): void {
     event.preventDefault();
     card.show(target, { focus: true });
   });
+}
+
+/// Un link del testo che si scrive (la Scrittura), non della Lettura.
+function writing(link: HTMLElement): boolean {
+  return link.closest(".cm-content") !== null;
 }
 
 /// Il collegamento della Live in cui sta il cursore, se c'è: la selezione del

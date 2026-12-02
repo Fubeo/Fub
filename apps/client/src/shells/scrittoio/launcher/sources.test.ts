@@ -235,13 +235,60 @@ describe("Tutto con un testo", () => {
     ]);
   });
 
-  it("le note per nome stanno nell'ordine che il kernel dà, senza che la shell lo rifaccia", async () => {
-    // Il kernel ordina per pertinenza del nome (la corrispondenza esatta o
-    // all'inizio del titolo prima di quella nel mezzo). La shell non rifà la
-    // graduatoria: la mostra com'è, e il gruppo dei nomi viene prima.
+  it("dentro lo stesso gradino del nome resta l'ordine che il kernel dà", async () => {
+    // «Benvenuto» e «Appunti nota» sono tutti e due «altri nomi»: fra loro
+    // decide la pertinenza del kernel.
     world.names = ["Guida/Nota lunga.md", "Benvenuto.md", "Idee/Appunti nota.md"];
     const answer = await ask("all", "nota");
     expect(keys(answer.rows)).toEqual(["g:files", "n:Guida/Nota lunga.md", "n:Benvenuto.md", "n:Idee/Appunti nota.md"]);
+  });
+
+  // UX-2800: il nome esatto primo, poi chi comincia così, poi gli altri nomi,
+  // poi il testo; qualunque ordine dia il kernel.
+  it("il nome esatto viene primo anche se il kernel lo mette dopo, poi i prefissi, gli altri nomi e il testo", async () => {
+    world.names = [
+      "Area/Appunti/2026-10-15 Statistica - Intervalli.md",
+      "Area/Esami/Statistica esame avanzato.md",
+      "Area/Esami/Statistica esame.md",
+    ];
+    world.matches = { items: [{ doc: "Giornaliere/2026-11-19.md", snippet: "Esercizio di Statistica" }], total: 1 };
+    expect(keys((await ask("all", "Statistica esame")).rows)).toEqual([
+      "g:files",
+      "n:Area/Esami/Statistica esame.md",
+      "n:Area/Esami/Statistica esame avanzato.md",
+      "n:Area/Appunti/2026-10-15 Statistica - Intervalli.md",
+      "g:text",
+      "n:Giornaliere/2026-11-19.md",
+    ]);
+  });
+
+  it("il nome esatto non bada a maiuscole né alla codifica degli accenti", async () => {
+    // Un vault sincronizzato da macOS scrive «à» come «a» + accento combinante.
+    world.names = ["Corsi/Università e lavoro.md", "Corsi/Università.md"];
+    expect(keys((await ask("all", "UNIVERSITÀ")).rows)).toEqual(["g:files", "n:Corsi/Università.md", "n:Corsi/Università e lavoro.md"]);
+  });
+
+  it("due note con lo stesso nome portano accanto la cartella che le distingue", async () => {
+    world.names = ["Area/Università/Corsi/Ricerca Operativa.md", "Area/Università/Esami/Ricerca Operativa.md", "Ricerca Operativa esame.md"];
+    const rows = (await ask("all", "Ricerca Operativa")).rows;
+    expect(rows.map((row) => (row.kind === "note" ? [row.doc, row.place ?? null] : row.key))).toEqual([
+      "g:files",
+      ["Area/Università/Corsi/Ricerca Operativa.md", "Corsi"],
+      ["Area/Università/Esami/Ricerca Operativa.md", "Esami"],
+      ["Ricerca Operativa esame.md", null],
+    ]);
+  });
+
+  it("un PDF trovato per nome entra dopo le note dello stesso gradino", async () => {
+    world.names = ["Tesi/Capitolo 3.md", "Tesi/Capitolo 3 bozza.md"];
+    world.files = ["Tesi/PDF/Capitolo 3.pdf", "Tesi/PDF/Capitolo 3 - Analisi.pdf"];
+    expect(keys((await ask("all", "capitolo 3")).rows)).toEqual([
+      "g:files",
+      "n:Tesi/Capitolo 3.md",
+      "n:Tesi/PDF/Capitolo 3.pdf",
+      "n:Tesi/Capitolo 3 bozza.md",
+      "n:Tesi/PDF/Capitolo 3 - Analisi.pdf",
+    ]);
   });
 
   it("un PDF e un'immagine si trovano per nome, come le note, dopo i documenti", async () => {

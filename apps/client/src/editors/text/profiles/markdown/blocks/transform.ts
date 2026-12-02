@@ -306,4 +306,28 @@ export const TRANSFORM_KEYS: readonly (readonly [string, TransformTarget])[] = [
   ["Mod-Alt-8", "code"],
 ];
 
+/// L'azione dell'editor che fa da menu lo stesso blocco di ogni tasto: lo
+/// stile del blocco, «Trasforma in» e i pulsanti della barra ne mostrano il
+/// tasto in Scrittura (`chord` della superficie), come il prototipo
+/// («Testo · Ctrl Alt 0», «Elenco puntato · Ctrl Alt 5»).
+const TRANSFORM_ACTIONS: Readonly<Partial<Record<TransformTarget, string>>> = {
+  paragraph: "markdown.paragraph",
+  heading1: "markdown.heading.1",
+  heading2: "markdown.heading.2",
+  heading3: "markdown.heading.3",
+  task: "markdown.list.task",
+  bullet: "markdown.list.bullet",
+  ordered: "markdown.list.ordered",
+  details: "markdown.details",
+  code: "markdown.codeblock",
+};
+
+/// Il tasto `Mod-Alt-…` dell'azione `id`, se ne ha uno.
+export const TRANSFORM_CHORDS: ReadonlyMap<string, string> = new Map(
+  TRANSFORM_KEYS.flatMap(([key, target]) => {
+    const action = TRANSFORM_ACTIONS[target];
+    return action ? [[action, key] as const] : [];
+  }),
+);
+
 export const transformKeymap: readonly KeyBinding[] = TRANSFORM_KEYS.map(([key, target]) => ({ key, run: transformTo(target) }));

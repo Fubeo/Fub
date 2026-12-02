@@ -90,6 +90,29 @@ describe("il motore ricco", () => {
     expect(page.hasAttribute("tabindex")).toBe(false);
   });
 
+  it("Maiusc+Tab resta nel testo come Tab; Esc concede l'uscita a tutti e due e lo dice (UX-205)", () => {
+    const e = engine(source([para("uno")]));
+    const editable = document.querySelector<HTMLElement>(".rich-content")!;
+    editable.focus();
+    e.select(at(e.state.doc, "uno"));
+    const key = (name: string, shiftKey = false) =>
+      editable.dispatchEvent(new KeyboardEvent("keydown", { key: name, keyCode: name === "Tab" ? 9 : name === "Escape" ? 27 : 65, shiftKey, bubbles: true, cancelable: true }));
+    const live = () => document.querySelector<HTMLElement>(".rich-desk [role='status']")!.textContent!.trim();
+    // Prima del fix Maiusc+Tab fuori da una cella o da un elenco usciva da solo.
+    expect(key("Tab", true)).toBe(false);
+    expect(live()).toBe("");
+    key("Escape");
+    expect(live()).toBe(t("editor.tab_exit"));
+    expect(key("Tab", true)).toBe(true);
+    expect(key("Tab")).toBe(true);
+    expect(e.state.doc.textContent).toBe("uno");
+    // Un tasto qualunque ritira l'uscita: Tab torna a scrivere.
+    key("Escape");
+    key("a");
+    expect(key("Tab")).toBe(false);
+    expect(e.state.doc.textContent).toBe("\tuno");
+  });
+
   it("una lettera col fuoco sul foglio entra nel testo, e la regola dei tasti fuori dal foglio la lascia passare (IMP-723)", () => {
     const e = engine(source([para("")]));
     const page = document.querySelector<HTMLElement>(".rich-desk")!.parentElement!;

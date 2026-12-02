@@ -62,7 +62,7 @@ describe("la Struttura del finto", () => {
       await ipc.api.setActiveContext(front("Benvenuto.md"));
       expect(labels(await outline())).toEqual(["Benvenuto in Fub"]);
       expect(await ipc.api.setActiveContext(front(doc)), doc).toContain("outline");
-      expect(await outline(), doc).toEqual({ node: "empty_state", title: "Nessun heading.", detail: null, action: null });
+      expect(await outline(), doc).toEqual({ node: "empty_state", title: "Nessun titolo.", detail: null, action: null });
     }
   });
 

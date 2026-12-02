@@ -193,6 +193,15 @@ describe("la bolla di selezione", () => {
     }
   });
 
+  it("sparisce subito quando la selezione svanisce, senza restare un fotogramma per il Tab", async () => {
+    const f = fixture();
+    make(f);
+    await frames();
+    expect(bubble.element.hidden).toBe(false);
+    f.select(null);
+    expect(bubble.element.hidden).toBe(true);
+  });
+
   it("smontata, non lascia la bolla né ascolti", async () => {
     const f = fixture();
     make(f);

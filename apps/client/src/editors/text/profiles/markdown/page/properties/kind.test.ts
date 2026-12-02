@@ -1,7 +1,7 @@
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import { propertyBlock, type PropertyEntry } from "../../properties";
-import { freeColor, initials, linkName, optionOf, parseNumber, parsePropertyTypes, rowKind, sameTypes, targetOf, validDate, type OptionColor, type PropertyTypes } from "./kind";
+import { emptyWriteFor, freeColor, initials, linkName, MENU_TYPES, optionOf, parseNumber, parsePropertyTypes, rowKind, sameTypes, targetOf, typeIcon, validDate, type OptionColor, type PropertyTypes } from "./kind";
 
 // Il tipo di una riga della testata (T8): il registro vince, se no il valore.
 
@@ -139,5 +139,25 @@ describe("la Relazione (T35)", () => {
     expect(targetOf(types, "x")).toBeNull();
     const other = parsePropertyTypes(JSON.stringify({ version: 1, types: { libri: "relation", autore: "relation", x: "relation" }, targets: { libri: "[[Tipi/Libro]]", autore: "Altro" } }));
     expect(sameTypes(types, other)).toBe(false);
+  });
+});
+
+describe("Persone", () => {
+  it("dichiarata, è un link solo, un elenco o vuota; un numero o un sì/no non lo sono", () => {
+    const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { persone: "people" } }));
+    expect(kind('persone: "[[Persone/Anna]]"', types)).toEqual({ kind: "people", declared: "people", mismatch: null });
+    expect(kind('persone: ["[[Persone/Anna]]", "[[Bruno]]"]', types).kind).toBe("people");
+    expect(kind("persone:", types).kind).toBe("people");
+    expect(kind("persone: Anna", types).kind).toBe("people");
+    expect(kind('persone: "3"', types).kind).toBe("people");
+    expect(kind("persone: 3", types)).toEqual({ kind: "text", declared: "people", mismatch: "people" });
+    expect(kind("persone: true", types).mismatch).toBe("people");
+  });
+
+  it("il menu la offre subito prima della Relazione, e una voce nuova è un elenco vuoto", () => {
+    const at = MENU_TYPES.indexOf("people");
+    expect(MENU_TYPES.slice(at, at + 2)).toEqual(["people", "relation"]);
+    expect(emptyWriteFor("people")).toEqual([]);
+    expect(typeIcon("people")).toBe("prop-people");
   });
 });

@@ -71,7 +71,10 @@ per colonna, da due a quattro, separati da una riga `>`:
 Scrittura e Lettura le mettono in griglia, alla pari, e un foglio
 largo meno di 700 px le mette una sotto l'altra. Col cursore dentro, Scrittura
 le mostra una sotto l'altra con l'etichetta «Colonna 1», «Colonna 2»…, e il
-testo si scrive lì. Le crea «Colonne» (`markdown.columns`) dalla barra o dal
+testo si scrive lì. Tab porta il cursore in fondo al testo della colonna dopo
+e Maiusc+Tab a quella prima; su una voce d'elenco Tab resta il rientro della
+voce, e nell'ultima colonna (o nella prima, con Maiusc+Tab) il tasto fa quello
+che fa fuori dalle colonne. Una colonna senza righe ne riceve una. Le crea «Colonne» (`markdown.columns`) dalla barra o dal
 «/», con un blocco per colonna delle righe selezionate; coi blocchi accesi anche
 «Colonne» nel menu del blocco, che mette il blocco accanto al fratello che lo
 segue (o la selezione di blocchi, una colonna per blocco), e il blocco
@@ -108,7 +111,8 @@ Ne parlo con [[Persone/Anna Bianchi|Anna Bianchi]].
 ```
 
 Se nessuna si chiama così, «Nuova persona» scrive lo stesso link e crea la
-nota nella cartella. Il link a una nota della cartella si mostra come una
+nota nella cartella. Come nel prototipo, l'elenco di `@` mette prima le
+persone, poi le [date](#le-date), e in fondo il gruppo «Nuova». Il link a una nota della cartella si mostra come una
 pastiglia con la `@` davanti in Scrittura; in Lettura e negli altri programmi resta un
 wikilink.
 
@@ -118,7 +122,10 @@ wikilink.
 (il prossimo), «prossimo venerdì» (nella settimana dopo, dal giorno di
 `locale.first-day-of-week` o del sistema), «4 novembre», «nov 4», `2026-11-04`
 e, con la regola del campo della data nelle proprietà (`saidDay`), «fra due
-settimane» e «3/4»; in italiano e in inglese, e una parola a metà basta. Il
+settimane» e «3/4»; in italiano e in inglese, e una parola a metà basta. La
+`@` da sola propone il giorno stesso, domani e il prossimo venerdì. Un giorno
+senza anno, a parole o in cifre («20 marzo», «20/3»), propone quello di
+quest'anno e il prossimo, così si collega anche una giornaliera passata. Il
 giorno diventa il link alla sua giornaliera (`daily.folder`, `daily.format`),
 col giorno per esteso come testo:
 

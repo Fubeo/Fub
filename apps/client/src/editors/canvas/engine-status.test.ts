@@ -166,7 +166,7 @@ describe("la banda di stato della lavagna (T52)", () => {
     const opened: string[] = [];
     const { engine } = mounted({ onOpenSettings: (key) => opened.push(key) });
     const folder = item(engine, "folder");
-    expect(folder?.text).toBe("attachments");
+    expect(folder?.text).toBe(t("canvas.status.folder.label", { folder: "attachments" }));
     folder!.open!();
     expect(opened).toEqual(["canvas.drop_folder"]);
   });

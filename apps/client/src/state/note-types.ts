@@ -63,8 +63,7 @@ export type NoteTypeState =
   | { readonly state: "typed"; readonly type: NoteType }
   | { readonly state: "missing"; readonly wanted: string }
   | { readonly state: "ambiguous"; readonly wanted: string; readonly candidates: readonly string[] }
-  | { readonly state: "unreadable"; readonly doc: string; readonly name: string }
-  | { readonly state: "not_a_name" };
+  | { readonly state: "unreadable"; readonly doc: string; readonly name: string };
 
 export const NO_TYPES: NoteTypeList = { folder: null, types: [] };
 
@@ -81,6 +80,13 @@ export async function noteTypeOf(raw: string): Promise<NoteTypeState> {
   const payload = await readOnly(NOTE_TYPE_GET, { type: raw });
   if (payload === null) return { state: "untyped" };
   return parseNoteTypeState(payload);
+}
+
+/// Se il valore `raw` di `tipo` nomina un tipo di Fub: uno vero, o uno perso
+/// o guasto che la testata dice con un avviso. «Senza tipo» (`tipo: cliente`
+/// scritto come in Obsidian) è una proprietà della persona, come le altre.
+export async function namesNoteType(raw: string): Promise<boolean> {
+  return (await noteTypeOf(raw)).state !== "untyped";
 }
 
 /// Una nota nuova del tipo `type`: nella cartella del tipo, se ne dice una;
@@ -195,8 +201,6 @@ export function parseNoteTypeState(raw: unknown): NoteTypeState {
       return { state: "ambiguous", wanted: text(payload.wanted) ?? "", candidates: texts(payload.candidates) };
     case "unreadable":
       return { state: "unreadable", doc: text(payload.doc) ?? "", name: text(payload.name) ?? "" };
-    case "not_a_name":
-      return { state: "not_a_name" };
     default:
       return { state: "untyped" };
   }

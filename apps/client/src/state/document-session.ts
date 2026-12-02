@@ -12,13 +12,14 @@ import {
   consumeUnderChange,
   failureOutcome,
   stateOf,
+  summarizeSaveStates,
   writeCountingEcho,
   type Outcome,
   type SaveState,
 } from "./saving";
 import { rejoinDrafts, type DraftBuffer, type DraftBufferStore } from "./drafts";
 import { state as shellState } from "./store";
-import { renameNote, vaultArg } from "./vault";
+import { renameNote, renamedLinks, vaultArg } from "./vault";
 import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
 import { rebaseGridJournalText } from "./grid-journal";
 import { textRevision } from "./text-revision";
@@ -1355,9 +1356,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
   /** Conservative fallback if a lifecycle flush rejects before reporting failures. */
   dirtyIds(): string[] {
-    const ids: string[] = [];
-    for (const [id, session] of this.#sessions) if (session.dirty) ids.push(id);
-    return ids;
+    return [...this.#sessions].filter(([, session]) => session.dirty).map(([id]) => id);
   }
   isDeletionPending(id: string): boolean {
     const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id);
@@ -1367,6 +1366,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
   saveState(id: string): SaveState | null {
     return this.#sessions.get(id)?.saveState() ?? null;
   }
+  /// Il salvataggio di tutto ciò che è aperto: la banda lo legge qui, la testata da `saveState`, una fonte sola (UX-022).
+  saveSummary() { return summarizeSaveStates([...this.#sessions.values()].map((each) => each.saveState())); }
   /**
    * Reserve an opening before the panel waits for the shared save queue.
    *
@@ -1993,8 +1994,11 @@ export class DocumentSessionCollection implements DraftBufferStore {
       command = await renameNote(from, to);
       return [];
     });
-    // L'esito del kernel va a chi ha fatto il gesto: la frase e l'annullamento.
-    return outcome!.kind === "collision" ? outcome! : { ...outcome!, command };
+    const links = command ? renamedLinks(command) : null;
+    // L'esito del kernel va a chi ha fatto il gesto: la frase, l'annullamento e i link aggiornati.
+    return outcome!.kind === "collision"
+      ? outcome!
+      : { ...outcome!, command, ...(links === null ? {} : { links }) };
   }
   /// Più rinomine fatte da un comando solo (`run`, che torna le sorgenti
   /// rimaste dov'erano): le sessioni aperte restano sospese per tutto il

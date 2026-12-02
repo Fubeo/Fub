@@ -3,6 +3,8 @@ import { smartLists } from "./smart-lists";
 import { pasteHtml } from "./paste-html";
 import { propertiesDisplay } from "./properties-display";
 import { liveReveal } from "./live-reveal";
+import { tabMovesFocus } from "./tab-exit";
+import { EDITOR_TAB_FOCUS_KEY } from "../core/tab-exit";
 import { softCursor } from "./soft-cursor";
 import { describe, expect, it, vi } from "vitest";
 import { getCM } from "@replit/codemirror-vim";
@@ -170,6 +172,45 @@ describe("text input settings", () => {
       origin: { actor: { kind: "user" }, batch: null },
     });
     await vi.waitFor(() => expect(view.state.facet(pasteHtml)).toBe(false));
+    engine.destroy();
+    host.remove();
+  });
+
+  it("editor.tab-focus: di serie Tab rientra; accesa, Tab esce dal testo sulla stessa vista (UX-205)", async () => {
+    const read = vi.mocked(settings);
+    read.mockReset();
+    read.mockResolvedValue([]);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const engine = createTextEngine(host, { onChange: () => {}, onSelectionChange: () => {} });
+    const view = EditorView.findFromDOM(host)!;
+    engine.setDoc("- voce\n- altra");
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    view.focus();
+    view.dispatch({ selection: { anchor: 9 } });
+    const tab = () => {
+      const event = new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true });
+      view.contentDOM.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(view.state.facet(tabMovesFocus)).toBe(false);
+    expect(tab()).toBe(true);
+    read.mockResolvedValue([entry(EDITOR_TAB_FOCUS_KEY, true)]);
+    forwardNotice({
+      event: { type: "setting_changed", key: EDITOR_TAB_FOCUS_KEY, scope: "machine" },
+      origin: { actor: { kind: "user" }, batch: null },
+    });
+    await vi.waitFor(() => expect(view.state.facet(tabMovesFocus)).toBe(true));
+    const before = view.state.doc.toString();
+    expect(tab()).toBe(false);
+    expect(view.state.doc.toString()).toBe(before);
+    read.mockResolvedValue([entry(EDITOR_TAB_FOCUS_KEY, false)]);
+    forwardNotice({
+      event: { type: "setting_changed", key: EDITOR_TAB_FOCUS_KEY, scope: "machine" },
+      origin: { actor: { kind: "user" }, batch: null },
+    });
+    await vi.waitFor(() => expect(view.state.facet(tabMovesFocus)).toBe(false));
+    expect(tab()).toBe(true);
     engine.destroy();
     host.remove();
   });

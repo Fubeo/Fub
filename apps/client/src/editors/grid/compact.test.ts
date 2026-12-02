@@ -52,7 +52,7 @@ describe("il foglio in una scheda", () => {
 
   it("Invio sulla cella scelta la apre, come F2; dentro la cella Invio è suo", async () => {
     const { host, viewport, engine, go, life } = await compactMounted();
-    guardCompactKeys(host, () => engine.editMode(), life);
+    guardCompactKeys(host, engine, life);
     go(1, 1);
     const enter = key(viewport, { key: "Enter" });
     expect(enter.defaultPrevented).toBe(true);
@@ -65,9 +65,24 @@ describe("il foglio in una scheda", () => {
     expect(inCell.defaultPrevented).toBe(true);
   });
 
+  it("Esc su più celle torna alla cella attiva e la scheda resta; su una cella sola Esc passa alla scheda", async () => {
+    const { host, viewport, engine, go, life } = await compactMounted();
+    guardCompactKeys(host, engine, life);
+    go(1, 1);
+    key(viewport, { key: "ArrowDown", shiftKey: true });
+    expect(engine.selectionRefs().range).toBe("B2:B3");
+    const first = key(viewport, { key: "Escape" });
+    expect(first.defaultPrevented, "la scheda non la lascia").toBe(true);
+    await settle();
+    expect(engine.selectionRefs().range).toBe("B2");
+    expect(engine.selectionRefs().active).toBe("B2");
+    const second = key(viewport, { key: "Escape" });
+    expect(second.defaultPrevented, "ora Esc è della scheda").toBe(false);
+  });
+
   it("Ctrl+PagGiù e Ctrl+PagSu non cambiano foglio: si scrive solo quello attivo", async () => {
     const { host, viewport, engine, life } = await compactMounted();
-    guardCompactKeys(host, () => engine.editMode(), life);
+    guardCompactKeys(host, engine, life);
     const sheet = engine.selectionRefs().sheet;
     expect(key(viewport, { key: "PageDown", ctrlKey: true }).defaultPrevented).toBe(true);
     expect(key(viewport, { key: "PageUp", ctrlKey: true }).defaultPrevented).toBe(true);

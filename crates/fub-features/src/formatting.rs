@@ -504,7 +504,7 @@ const BUTTONS: &[Button] = &[
     [
         "markdown.property.add",
         "Aggiungi proprietà",
-        "Apre una riga per una proprietà nuova nel frontmatter, o lo crea in cima alla nota.",
+        "Apre una riga per una proprietà nuova in cima alla nota.",
         "Add property",
         "Opens a line for a new property in the frontmatter, or creates it at the top of the note.",
     ],

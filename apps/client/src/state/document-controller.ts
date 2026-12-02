@@ -50,7 +50,7 @@ import { createPerson, isPersonTarget, peopleFolder, searchPeople } from "./peop
 import { dailyDate, dailyPath, firstWeekday } from "./dates";
 import { linkCardView, requestLinkCard } from "./link-cards";
 import { holdNoteCard, mountNoteCards, noteCardView, watchNoteCards } from "./note-cards";
-import { linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
+import { linkTargetDoc, linkTargetMissing, mountLinkTargets, watchLinkTargets } from "./link-targets";
 import { themeSeries } from "../theme/theme";
 import { api } from "../host/ipc";
 import { WITHOUT_PAGE, existingDocuments, notesByName, renderPrint, resolvedReference, settings, vaultEntries, vaultTags } from "../host/query";
@@ -63,6 +63,7 @@ import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
 import { clearSheetNotices, moveSheetNotices, setRemovedNotice } from "./sheet-notices";
 import { noteProperties } from "../host/query";
+import { namesNoteType } from "./note-types";
 import type { Origin } from "../host/contract";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { keepsDiscardedText } from "./conflict-keep";
@@ -282,6 +283,7 @@ export {
   offeredSourceView,
   openSourceViewBeside,
   setMode,
+  showNewNoteMode,
   reveal,
   focusEditor,
   setEditorTheme,
@@ -358,6 +360,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         await documentSessions.flush(doc);
       },
       properties: (doc) => noteProperties(doc),
+      namesNoteType,
       keepLineBreaks: printKeepsLineBreaks,
       title: pageName,
       invoke: (command, args, mode) => api.invokeCommand(command, args, mode),
@@ -519,6 +522,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       icon: linkedPageIcon,
       isPerson: (page) => isPersonTarget(page),
       missing: linkTargetMissing,
+      target: linkTargetDoc,
       watch: (changed) => {
         const icons = on("page-icons", changed);
         const people = on("people", changed);
@@ -739,7 +743,14 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // `recreate` riceve il vault **in cui la rimozione è stata vista**: l'utente
   // può cliccare «ricrea» dopo aver aperto un altro vault, e la nota deve
   // tornare dove è sparita, non in un omonimo del vault nuovo (FUB-001).
-  const removed = (id: string, write: (text: string, vault: string | undefined) => Promise<unknown>): void => {
+  // Chi ha tolto il file lo dice il kernel nell'origine dell'evento: solo il
+  // watcher (un `rm`, un'altra applicazione, il sync) è un fatto «da fuori».
+  // Un cestino, uno spostamento o un comando chiesti in Fub hanno già il loro
+  // avviso (quello del gesto, con «Annulla»): qui la linguetta si chiude e
+  // basta, senza dire che il file è sparito da sé (IMP-154). La regola è la
+  // stessa dell'eco dei salvataggi (`consumeUnderChange`).
+  const removed = (id: string, origin: Origin, write: (text: string, vault: string | undefined) => Promise<unknown>): void => {
+    const outside = origin.actor.kind === "watcher";
     const vault = openVaultRoot();
     // Riscritto il file, la bozza che teneva lo stesso testo se ne va: alla
     // riapertura non resta un conflitto con un disco che le è uguale (IMP-047).
@@ -761,7 +772,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     invalidateLoads(id);
     if (outcome.dirty && outcome.text !== undefined) {
       const text = outcome.text;
-      notify(t("document.deleted_dirty", { doc: pageName(id) }), "guasto", {
+      notify(t(outside ? "document.deleted_dirty" : "document.removed_dirty_here", { doc: pageName(id) }), "guasto", {
         label: t("document.recreate"),
         run: async () => {
           await recreate(text, vault);
@@ -772,10 +783,13 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       });
     }
     removeEverywhere(id);
-    // La linguetta se n'è andata: l'avviso resta sul riquadro che la mostrava.
+    // La linguetta se n'è andata: se il file è sparito da fuori, l'avviso resta
+    // sul riquadro che la mostrava.
     const text = outcome.dirty ? outcome.text : undefined;
     for (const paneId of shownIn) {
-      setRemovedNotice(paneId, text === undefined ? { doc: id } : { doc: id, recreate: async () => void (await recreate(text, vault)) });
+      if (outside) {
+        setRemovedNotice(paneId, text === undefined ? { doc: id } : { doc: id, recreate: async () => void (await recreate(text, vault)) });
+      }
       const r = panes.get(paneId);
       if (r) view.drawConflict(r, activeDoc(paneId));
     }
@@ -813,14 +827,14 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   lifetime.add(onEvent("document_changed", (e, origin) => changed(e.id, origin)));
   lifetime.add(onEvent("entry_changed", (e, origin) => changed(e.id, origin)));
   lifetime.add(
-    onEvent("document_removed", (e) =>
-      removed(e.id, (text, vault) => api.writeDocument(e.id, text, { kind: "dictated" }, vault))),
+    onEvent("document_removed", (e, origin) =>
+      removed(e.id, origin, (text, vault) => api.writeDocument(e.id, text, { kind: "dictated" }, vault))),
   );
   // Ricreare un file senza formato è una creazione esclusiva a byte: se nel
   // frattempo qualcuno l'ha rifatto, la scrittura lo dice invece di coprirlo.
   lifetime.add(
-    onEvent("entry_removed", (e) =>
-      removed(e.id, (text, vault) => api.resourceWrite(e.id, new TextEncoder().encode(text), null, vault))),
+    onEvent("entry_removed", (e, origin) =>
+      removed(e.id, origin, (text, vault) => api.resourceWrite(e.id, new TextEncoder().encode(text), null, vault))),
   );
   lifetime.add(onEvent("document_renamed", (e) => renamed(e.from, e.to)));
   lifetime.add(onEvent("entry_renamed", (e) => renamed(e.from, e.to)));

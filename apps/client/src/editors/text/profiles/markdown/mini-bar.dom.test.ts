@@ -122,9 +122,9 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function outcome(mode: "live_preview" | "source", gesture: (surface: MarkdownSurface, view: EditorView) => void): Promise<Outcome> {
+async function outcome(mode: "live_preview" | "source", gesture: (surface: MarkdownSurface, view: EditorView) => unknown): Promise<Outcome> {
   const { surface, view } = mountNote(mode);
-  gesture(surface, view);
+  await gesture(surface, view);
   await settle();
   const doc = surface.buffer.getDoc();
   const opened = openedText();
@@ -200,13 +200,19 @@ describe("ogni pulsante fa ciò che fa la sua scorciatoia, su una nota vera", ()
     expect(byButton).toEqual(byKeys);
   });
 
-  it("Trasforma: «Titolo 2» fa ciò che fa il comando", async () => {
+  it("Trasforma apre il menu del blocco, e «Trasforma in › Titolo 2» fa ciò che fa il comando", async () => {
     const byCommand = await outcome("live_preview", (surface) => surface.editorActions.run("markdown.heading.2"));
-    const byButton = await outcome("live_preview", (surface) => clickOn(surface, "[data-command='mini-bar.transform']", () => {
-      const item = [...document.querySelectorAll<HTMLElement>("#context-menu [role='menuitemradio']")]
-        .find((each) => each.querySelector(".menu-label")?.textContent === "Titolo 2")!;
-      item.click();
-    }));
+    const byButton = await outcome("live_preview", async (surface) => {
+      clickOn(surface, "[data-command='mini-bar.transform']");
+      // Come il prototipo (`turn` → `blockMenu`): il menu della maniglia.
+      const labels = [...document.querySelectorAll<HTMLElement>("#context-menu [role^='menuitem'] .menu-label")].map((label) => label.textContent);
+      expect(labels.slice(0, 2)).toEqual(["Trasforma in", "Colore"]);
+      [...document.querySelectorAll<HTMLElement>("#context-menu [role^='menuitem']")]
+        .find((each) => each.querySelector(".menu-label")?.textContent === "Trasforma in")!.click();
+      await settle();
+      [...document.querySelectorAll<HTMLElement>(".context-submenu [role^='menuitem']")]
+        .find((each) => each.querySelector(".menu-label")?.textContent === "Titolo 2")!.click();
+    });
     expect(byCommand.doc.startsWith("## ")).toBe(true);
     expect(byButton).toEqual(byCommand);
   });

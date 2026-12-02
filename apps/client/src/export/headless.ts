@@ -26,6 +26,7 @@ import type { PrintRenderer } from "../editors/media/print-view";
 import type { PdfPagesPorts } from "./content/pdf-pages";
 import type { BlockSource, Scheduler } from "./paginate/slices";
 import type { measureSheets } from "./probe";
+import type { NamesNoteType } from "./sections/cover-toc";
 import type { VaultFontSource } from "./sections/fonts";
 import type { ExportMount } from "./space";
 
@@ -74,6 +75,8 @@ export interface HeadlessDeps {
   /// Salva la nota, se ha modifiche: il core la rende dal disco.
   readonly save: (doc: string) => Promise<void>;
   readonly properties?: (doc: string) => Promise<readonly { readonly key: string; readonly value: unknown }[]>;
+  /// Se il valore di `tipo` nomina un tipo di Fub, come allo spazio.
+  readonly namesNoteType?: NamesNoteType;
   /// Se un a capo singolo resta un'interruzione («Interruzioni di riga
   /// rigorose» spente), letto a ogni richiesta come allo spazio.
   readonly keepLineBreaks?: () => Promise<boolean>;

@@ -95,28 +95,8 @@ e passare a quella è cambiare le due righe di `disk_form`, in
 una tabella, come prima. Una vecchia versione di Fub legge la forma di ripiego
 come tabella, senza errori; la forma nativa la rifiuta come tipo sconosciuto.
 
-**Che cosa fa Obsidian.** La prova del 2026-11-14, con Obsidian 1.13.7:
-
-- la forma nativa (`calendario.prova-obsidian.base`) apre il file e
-  l'elenco delle viste, ma al posto di ogni vista c'è «Unknown view type:
-  calendar» (e `timeline`): Obsidian non disegna le due viste, quindi Fub
-  resta sul ripiego;
-- la forma di ripiego (`calendario.ripiego.base`) mostra Calendario e Linea
-  come tabelle, con le note del vault;
-- quando l'utente cambia vista, Obsidian riscrive il `.base`: il blocco `fub:`
-  e i suoi valori restano, ma **i commenti YAML spariscono** e le chiavi
-  cambiano ordine (`type` prima di `name`). Un commento scritto in un `.base`
-  dura finché Obsidian non lo riscrive.
-
-**Come si rifà la prova** (con una versione nuova di Obsidian). Il file
-`crates/fub-format-base/tests/fixtures/calendario.prova-obsidian.base` ha le
-due viste nella forma nativa. Serve una cartella di prova in Obsidian (una
-cartella vuota, non il vault vero) con il file rinominato in `Prova.base` e
-le tre note `Riunione.md`, `Consegna.md` e `Idea.md` della cartella
-`crates/fub-format-base/tests/fixtures/prova-obsidian/`. Si apre `Prova.base`
-e si guarda: se si vedono le viste Calendario e Linea, con le note nei giorni
-giusti, Obsidian regge la forma nativa e si cambia `disk_form`; se mostra un
-errore al posto delle viste, resta il ripiego.
+Che cosa fa Obsidian con le due forme, e come si rifà la prova:
+[il calendario della Base](bases-calendar.md#la-prova-con-obsidian).
 
 **Che cosa legge la vista.** Per ogni nota la valutazione dà il suo giorno. Il
 giorno è la data come è scritta: l'ora e il fuso non lo spostano. Un valore che
@@ -160,6 +140,17 @@ scritto nella nota, non l'istante (`2026-03-18T09:30+01:00` «è» `2026-03-18`,
 «dopo» parte dal 19), anche per un orario senza fuso; una data con l'orario nel
 filtro confronta l'istante. «contiene» non distingue le maiuscole, come la
 ricerca; su un numero è l'uguaglianza.
+
+Contro una data (`is`, `is_not`, `greater_than`, `less_than` e le versioni con
+`_or_equal`) conta come data anche un testo ISO scritto nella nota
+(`"2026-11-01"`). Un valore che non è una data (un testo come
+«October 2, 2026», un numero) non si confronta in ordine alfabetico: il filtro
+lo lascia fuori, tranne `is_not`, che lo tiene. Una nota senza la proprietà
+segue la regola di prima. `derive` dice in `not_dates`, per ogni proprietà,
+quante note hanno un valore che non è una data, e la riga di stato lo scrive
+accanto al conteggio, con l'invito a scrivere la data come `2026-11-19`. La
+Base non indovina le date scritte in altri modi: legge solo l'ISO e il formato
+che il vault dichiara (ADR 0003).
 
 Un filtro scritto come testo libero, che il modello non legge, rende il file
 illeggibile come Base: la Base lo mostra come sorgente e non lo tocca.
@@ -271,7 +262,7 @@ della scelta, e «+»; sotto gli attrezzi e «Nuova». Subito dopo le linguette,
 | Proprietà | quali colonne mostrare e in che ordine: si trascinano, o Alt+↑ e Alt+↓ dalla tastiera. In cima c'è sempre la colonna della nota, spuntata e fissa («sempre la prima»): non si sposta e non si nasconde, e un `file.name` scritto in `order` resta al suo posto. Sotto, le colonne della vista e poi le proprietà delle note non mostrate; se le note non hanno proprietà, il pannello lo dice | `order` |
 | Cerca | filtra le righe mentre scrivi | niente |
 | «…» | copia ed esporta le righe come CSV | niente |
-| Nuova | crea una nota con le proprietà iniziali della vista; la freccia accanto la crea da un modello della cartella dei modelli (`template.folder`, di serie `Templates`) | la nota nuova |
+| Nuova | crea una nota con le proprietà iniziali della vista, nella cartella che il filtro chiede a ogni riga (`in_folder` su `file.path`) o, senza, nella cartella della Base (del `.base`, o della nota che ha il blocco); la freccia accanto la crea da un modello della cartella dei modelli (`template.folder`, di serie `Templates`), nella stessa cartella | la nota nuova |
 
 Sotto la barra il filtro e l'ordinamento della vista si vedono come etichette;
 la × di un'etichetta toglie quella condizione o quella chiave. Ogni gesto
@@ -339,7 +330,10 @@ Il piano della vista (`op: "plan"` della query `fub.base`) porta per questo,
 oltre alle colonne, il filtro (`filters`), l'ordinamento (`sort`), le colonne
 scritte (`order`) e i riepiloghi (`summaries`, ognuno con `key`, `aggregate`,
 `expression`, `name` e la `label` con cui `derive` ne dà il valore) come il
-modello li legge; l'elenco delle viste (`op: "parse"`) porta il tipo di ognuna (`types`).
+modello li legge, e `create_folder`, la cartella che il filtro chiede a ogni
+riga (in un `and` la più interna, se le altre la contengono; in un `or` la
+stessa in ogni ramo; altrimenti `null`); l'elenco delle viste (`op: "parse"`)
+porta il tipo di ognuna (`types`).
 
 ### Una vista nuova
 

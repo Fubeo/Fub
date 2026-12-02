@@ -63,7 +63,7 @@
 // barra che segue il blocco porta in più `format-bar-follow`: i gruppi divisi
 // da un filo, il gruppo del blocco sul velo d'accento (`skin/menus.css`).
 import type { CommandSpec, SettingEntry } from "../host/contract";
-import type { EditorSurface, SurfaceBlockGroup } from "../editors/core/registry";
+import type { EditorSurface, SurfaceBlockGroup, SurfacePoint } from "../editors/core/registry";
 import { MENU_RULE, type SurfaceMenuEntry, type SurfaceMenuItem } from "../editors/core/editor-menu";
 import { cardFormulaBar, type CardFormulaBar } from "../editors/core/formula-bar";
 import {
@@ -229,6 +229,13 @@ const COMPACT_ACTIONS: ReadonlySet<string> = new Set([
   "markdown.list.bullet",
   "markdown.list.task",
 ]);
+
+/// I pulsanti che, dove la superficie la offre, eseguono un'altra azione al
+/// posto della loro: «Link» apre la finestra del collegamento con le note,
+/// come la mini-barra e `Ctrl K` (prototipo 3419: col testo scelto apre le
+/// note), invece di scrivere «[parola]()» vuoto. Il pulsante resta quello del
+/// comando dichiarato: icona, titolo, posto nella forma compatta.
+const OPENS_INSTEAD: ReadonlyMap<string, string> = new Map([["markdown.link", "markdown.link.edit"]]);
 
 /// «Trasforma in»: i blocchi che lo stile del blocco offre, nell'ordine del
 /// prototipo; i titoli che si usano di rado stanno in «Altri titoli ▸».
@@ -447,6 +454,10 @@ const FORMAT_ICONS: Readonly<Record<string, readonly string[]>> = {
   "fmt-hide": ["M2.5 12C4 9.2 7.6 6 12 6s8 3.2 9.5 6c-1.5 2.8-5.1 6-9.5 6s-8-3.2-9.5-6z", "M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0", "M4 4l16 16"],
   // I gesti dei gruppi del blocco e «+ Inserisci».
   "fmt-plus": ["M12 4.8v14.4M4.8 12h14.4"],
+  // `i-palette` del prototipo (Stile del diagramma), in scala 24: la riga
+  // sotto la penna è nel colore del testo, perché le figure registrate sono
+  // soltanto tracciati.
+  "fmt-palette": ["M4.5 19.5l3.6-.9 10.95-10.95-2.7-2.7L5.4 15.9z", "M3.75 21.75h16.5"],
   "fmt-expand": ["M14.25 3.75h6v6M20.25 3.75 13.5 10.5", "M9.75 20.25h-6v-6M3.75 20.25l6.75-6.75"],
   "fmt-open": ["M13.5 4.5h6v6M19.5 4.5 12 12", "M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h4.5"],
   "fmt-sort": ["M7.5 4.5v15M3.75 15.75 7.5 19.5l3.75-3.75", "M16.5 19.5v-15M12.75 8.25 16.5 4.5l3.75 3.75"],
@@ -568,7 +579,8 @@ export function toolbarGroups(specs: readonly CommandSpec[], actions: SurfaceEdi
     let group: GroupId;
     let menu = false;
     if (actions?.has(spec.id)) {
-      entry = { spec, action: spec.id, icon: look?.icon ?? "" };
+      const opens = OPENS_INSTEAD.get(spec.id);
+      entry = { spec, action: opens !== undefined && actions.has(opens) ? opens : spec.id, icon: look?.icon ?? "" };
       group = look?.group ?? "other";
       menu = look?.menu === true;
       if (form === "compatta" && group !== "block" && !COMPACT_ACTIONS.has(spec.id)) continue;
@@ -672,6 +684,8 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
       host.runCommand(entry.spec.id);
       return;
     }
+    // Una finestra che si apre torna al testo, come dalla mini-barra.
+    if (entry.action !== entry.spec.id) host.surface()?.focus?.();
     actions()?.run(entry.action);
     refresh();
   }
@@ -932,7 +946,7 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
 
   /// Una voce del gruppo come voce di menu, o niente se adesso non c'è: un
   /// gesto spento senza un perché da leggere non resta grigio.
-  function surfaceItem(entry: SurfaceMenuEntry): MenuItem | null {
+  function surfaceItem(entry: SurfaceMenuEntry, anchor?: SurfacePoint): MenuItem | null {
     if (entry === MENU_RULE) return null;
     const surface = actions();
     if (typeof entry === "string") {
@@ -973,7 +987,7 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
       const load = entry.load;
       return { ...base, submenu: true, items: async () => resolveAll(await load()) };
     }
-    return { ...base, run: () => runItem(entry, action) };
+    return { ...base, run: () => runItem(entry, action, anchor) };
   }
 
   function resolveAll(entries: readonly SurfaceMenuEntry[]): MenuItem[] {
@@ -992,10 +1006,10 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
     return items;
   }
 
-  function runItem(entry: SurfaceMenuItem, action: string | null): void {
+  function runItem(entry: SurfaceMenuItem, action: string | null, anchor?: SurfacePoint): void {
     host.focusPane();
     host.surface()?.focus?.();
-    entry.run?.();
+    entry.run?.(anchor);
     if (action !== null) actions()?.run(action);
     if (entry.command !== undefined) host.runCommand(entry.command);
     refresh();
@@ -1012,7 +1026,10 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
 
   function useEntry(id: string, trigger: HTMLButtonElement): void {
     const entry = freshEntry(id);
-    const item = entry === null ? null : surfaceItem(entry);
+    // Il punto sotto il pulsante: un gesto che apre un menu suo (lo stile del
+    // diagramma) lo apre lì, come il prototipo (`#dg-b-style`).
+    const box = trigger.getBoundingClientRect();
+    const item = entry === null ? null : surfaceItem(entry, { x: box.left, y: box.bottom + 6 });
     if (!item || item.disabled) {
       // Il blocco è cambiato sotto la barra: il gruppo si rifà.
       scheduleBlockCheck(0);

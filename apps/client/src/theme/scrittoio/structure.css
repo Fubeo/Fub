@@ -55,7 +55,7 @@
   --sidebar-min: 208px;
   --inspector-w: 264px;
   --inspector-min: 248px;
-  --status-h: 26px;
+  --status-h: 32px;
 
   /* I fogli: fermi a ogni passo. */
   --sheet-gap: 8px;
@@ -1458,11 +1458,12 @@ body {
 
 /* La cartella dei file trascinati (T52): un nome lunghissimo si accorcia con
    i puntini; lo zoom e le schede restano. Un testo ha bisogno di un blocco, non
-   della riga flessibile della voce. */
+   della riga flessibile della voce. La voce porta anche la frase che dice che
+   cos'è («Trascinati in», UX-036): 36ch lasciano posto al nome. */
 #status-band [data-surface-item="folder"] {
   display: inline-block;
   min-width: 0;
-  max-width: 28ch;
+  max-width: 36ch;
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;

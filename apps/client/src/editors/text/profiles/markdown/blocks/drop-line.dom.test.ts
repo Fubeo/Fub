@@ -161,4 +161,25 @@ describe("trascinare un blocco: cade dove si apre il posto (IMP-614)", () => {
       "Riga due da spostare\nRiga tre finale\n\nRiga uno del blocco\n",
     ));
   });
+
+  // Riga 92 di `docs/misure/gesti-editor/blocchi.md`: dopo lo scorrimento al
+  // bordo, il rilascio riportava la pagina al cursore, in cima alla nota. Nel
+  // prototipo (`endDrag`) la pagina resta dov'è: il blocco è sotto il puntatore.
+  it("il rilascio non fa scorrere la vista verso il cursore rimasto in cima", () => {
+    const view = mount(DOC);
+    view.dispatch({ selection: { anchor: 0 } });
+    const scrolled: boolean[] = [];
+    const dispatch = view.dispatch.bind(view);
+    vi.spyOn(view, "dispatch").mockImplementation((...specs: Parameters<EditorView["dispatch"]>) => {
+      const tr = specs.length === 1 && "startState" in (specs[0] as object) ? specs[0] as { scrollIntoView: boolean } : view.state.update(...(specs as never[]));
+      scrolled.push(tr.scrollIntoView);
+      dispatch(tr as never);
+    });
+    const hand = grab(view, "Riga uno", 90);
+    hand.move(170);
+    hand.up(170);
+    expect(view.state.doc.toString(), "il blocco si è spostato").not.toBe(DOC);
+    expect(view.state.selection.main.head, "il cursore resta dov'era").toBe(0);
+    expect(scrolled.some(Boolean), "nessuna transazione chiede di scorrere").toBe(false);
+  });
 });

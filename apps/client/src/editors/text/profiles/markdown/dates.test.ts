@@ -15,6 +15,17 @@ describe("mentionDates", () => {
     expect(mentionDates("", THURSDAY, 1, "en").map((each) => each.said)).toEqual(["today", "tomorrow"]);
   });
 
+  it("senza niente scritto, come il prototipo, propone anche il prossimo venerdì quando non è domani", () => {
+    const monday = new Date(2026, 10, 9);
+    expect(mentionDates("", monday, 1, "it")).toEqual([
+      { iso: "2026-11-09", said: "oggi" },
+      { iso: "2026-11-10", said: "domani" },
+      { iso: "2026-11-13", said: "venerdì" },
+    ]);
+    // Di venerdì è quello della settimana dopo, mai oggi.
+    expect(mentionDates("", new Date(2026, 10, 13), 1, "en").map((each) => each.iso)).toEqual(["2026-11-13", "2026-11-14", "2026-11-20"]);
+  });
+
   it("capisce le parole relative, anche a metà, nelle due lingue", () => {
     expect(isos("oggi")).toEqual(["2026-10-29"]);
     expect(isos("tomorrow")).toEqual(["2026-10-30"]);
@@ -152,6 +163,8 @@ describe("saidDay", () => {
   it("`@` propone anche la frase intera, dopo le parole a metà", () => {
     expect(mentionDates("fra due settimane", FRIDAY, 1).map((each) => each.iso)).toEqual(["2026-04-03"]);
     expect(mentionDates("3/4", FRIDAY, 1).map((each) => each.iso)).toEqual(["2026-04-03"]);
+    // «20/3» come «20 marzo»: quello di quest'anno e quello che viene.
+    expect(mentionDates("20/3", new Date(2026, 10, 9), 1).map((each) => each.iso)).toEqual(["2026-03-20", "2027-03-20"]);
     // «10 gennaio»: quello di quest'anno, già passato, e quello che viene.
     expect(mentionDates("10 gennaio", FRIDAY, 1).map((each) => each.iso)).toEqual(["2026-01-10", "2027-01-10"]);
   });

@@ -77,7 +77,7 @@ function mount(
 }
 
 const page = (name: string, answer: string | null = null): Page => ({ name, renames: [], answer });
-const titleOf = (view: EditorView) => view.dom.querySelector<HTMLInputElement>("input.cm-fub-page-title")!;
+const titleOf = (view: EditorView) => view.dom.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
 const press = (target: HTMLElement, key: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -250,6 +250,19 @@ describe("il titolo e la rinomina", () => {
     expect(note.renames).toEqual(["Altro"]);
     expect(view.state.doc.toString()).toBe(doc);
     expect(titleOf(view).value).toBe("Mostra");
+  });
+
+  it("il fuoco dal mouse si segna e quello dalla tastiera no, così la pelle dà l'alone solo al secondo", () => {
+    const view = mount("Testo", page("Mostra"));
+    const title = titleOf(view);
+    document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    title.focus();
+    expect(title.dataset.pointer).toBe("");
+    title.blur();
+    expect(title.dataset.pointer).toBeUndefined();
+    press(document.body, "Tab");
+    title.focus();
+    expect(title.dataset.pointer).toBeUndefined();
   });
 
   it("in sola lettura il titolo non si modifica", () => {

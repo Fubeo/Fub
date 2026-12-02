@@ -484,11 +484,14 @@
    con il suo nome davanti in piccolo. La shell la scrive prima della tela;
    `order` la porta sotto e il margine negativo la rialza della sua altezza.
    Se i gruppi sono molti scorre di lato: una legenda che va a capo coprirebbe
-   il grafo che spiega. */
+   il grafo che spiega. Scritta prima della tela, che è posizionata, senza un
+   suo livello ci finirebbe sotto con l'anello del fuoco: `z-index` la tiene
+   sopra, come la barra degli strumenti. */
 .graph-legend {
   order: 1;
   flex: none;
   position: relative;
+  z-index: 1;
   align-self: flex-start;
   display: flex;
   align-items: center;

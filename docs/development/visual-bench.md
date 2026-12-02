@@ -88,6 +88,15 @@ giornale della sessione, le finestre la mostrano, e il salvataggio la innesta
 nei byte, così la cartella riaperta tiene il valore. Non ricalcola le formule.
 Le altre scene della cartella rispondono ancora coi commit registrati.
 
+Le Statistiche nella barra di stato contano la nota davanti, come il provider
+vero (`bench/fake-stats.ts`): «Parole: N · Caratteri: M» dal sorgente della
+nota pubblicata col contesto, la selezione o il tempo di lettura in Lettura,
+«non è testo» davanti a un PDF, niente senza nota. Una nota nuova dice le sue
+parole, non quelle di una nota fissa: un numero uguale su ogni nota, nelle foto,
+è un difetto, non la scenografia. Il finto conta le parole come sequenze di
+non-spazi, e una lavagna o una Base, che il vero conta sulla proiezione del
+modello, le lascia senza conteggio.
+
 Lo strato d'avvio ha quattro scene: `avvio-attesa` (il marchio e la riga del
 vault che si apre), `avvio-lento` («Ci vuole più del solito.», a 10 s),
 `avvio-guasto` (il motivo, col fuoco su Riprova) e `avvio-telefono` (l'attesa
@@ -156,8 +165,8 @@ Nessuno dei due vede la webview del sistema: per quella c'è la [prova manuale
 del moto](motion-smoke-test.md).
 
 La conformità al prototipo (`npm run bench:conformita`, `-- --light=dark|light`,
-`-- --only=<inizio dell'id>`) confronta gli stili calcolati dell'app con quelli
-del prototipo di un piano, proprietà per proprietà: la base grafica del
+`-- --only=<inizio dell'id>`, `-- --viste=<vista>,…`) confronta gli stili
+calcolati dell'app con quelli del prototipo di un piano, proprietà per proprietà: la base grafica del
 prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
 [`bench/conformita/`](../../apps/client/bench/conformita/), in due tempi.
 
@@ -175,7 +184,10 @@ prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
   e passo, invece di lasciarla appesa.
 - **La verifica**, in CI nel job del banco visivo dopo la guardia del lampo:
   apre la scena del banco che la mappa nomina, alla finestra dello stato,
-  legge gli stessi stili sugli elementi corrispondenti e confronta.
+  legge gli stessi stili sugli elementi corrispondenti e confronta. Una vista
+  che non si apre (una pagina oltre i 30 s a PC carico) è un `ROSSO` con il
+  suo nome e il suo stato, e le altre si leggono lo stesso: `--viste=` rilegge
+  solo quelle.
 
 La mappa `mappa-<prototipo>.mjs`, scritta a mano, dice per ogni pezzo la vista
 (come ci si arriva nel prototipo e quale scena del banco), gli stati, il

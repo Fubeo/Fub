@@ -82,7 +82,7 @@ const FAILED: &str = "failed";
 pub fn catalog() -> Vec<StringCatalog> {
     vec![
         StringCatalog::new("it")
-            .with(VIEW_TITLE, "Query")
+            .with(VIEW_TITLE, "Ricerche salvate")
             .with(COLLECTIONS_TITLE, "Collezioni")
             .with(COLLECTIONS_EMPTY, "Nessuna collezione. Salva una query.")
             .with(EMPTY, "Nessuna query salvata.")
@@ -132,7 +132,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("queries.delete.id.title", "Id")
             .with("queries.delete.id.desc", "Quale query togliere."),
         StringCatalog::new("en")
-            .with(VIEW_TITLE, "Queries")
+            .with(VIEW_TITLE, "Saved searches")
             .with(COLLECTIONS_TITLE, "Collections")
             .with(COLLECTIONS_EMPTY, "No collections. Save a query.")
             .with(EMPTY, "No saved queries.")

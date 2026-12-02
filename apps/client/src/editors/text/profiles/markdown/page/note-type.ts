@@ -1,8 +1,9 @@
 // Il tipo della nota nella testata (E5): l'icona del tipo quando la nota non
 // ne ha una sua, le proprietà in evidenza del tipo, e l'avviso quando il tipo
-// che la nota nomina non c'è, non si legge o non è un nome, con «Scegli il
-// tipo». Chi è il tipo lo dice il core (`note.type.get`); qui si tiene la
-// risposta e si disegna.
+// che la nota nomina non c'è, è di più o non si legge, con «Scegli il tipo».
+// Chi è il tipo lo dice il core (`note.type.get`); qui si tiene la risposta e
+// si disegna. Un `tipo` che non porta a un tipo di Fub (`tipo: cliente`) il
+// core lo dice «senza tipo»: è una proprietà come le altre, senza avviso.
 //
 // La risposta si chiede solo quando il valore di `tipo` cambia, e non a ogni
 // battuta: chi scrive il nome del tipo a mano lo vede risolto dopo una pausa.
@@ -112,8 +113,6 @@ export function typeNotice(state: NoteTypeState | null): string | null {
       return liveStrings.t("page.type.ambiguous", { type: wantedName(state) });
     case "unreadable":
       return liveStrings.t("page.type.unreadable", { type: wantedName(state) });
-    case "not_a_name":
-      return liveStrings.t("page.type.not_a_name");
     default:
       return null;
   }

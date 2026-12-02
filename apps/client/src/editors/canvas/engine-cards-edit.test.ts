@@ -124,6 +124,27 @@ describe("entrare e uscire da una scheda", () => {
     engine.destroy();
   });
 
+  it("con una scheda attiva Tab sul bordo della scheda passa alla seguente e dentro il corpo resta del contenuto", () => {
+    const { renderer, log } = probeRenderer();
+    const { engine, host } = mounted(boardSource(BOARD), { cards: cardsOf(renderer) });
+    enterWithKeys(host, "n");
+    expect(activeOf(host)).toEqual(["n"]);
+    // Dentro il corpo Tab resta al contenuto.
+    expect(press(focused(), "Tab").defaultPrevented).toBe(false);
+    expect(focused()).toBe(bodyOf(host, "n"));
+    // Dal bordo della scheda attiva Tab passa alla scheda seguente nell'ordine di lettura.
+    const article = card(host, "n");
+    article.focus();
+    expect(press(article, "Tab").defaultPrevented).toBe(true);
+    expect(focused()).toBe(card(host, "i"));
+    // Tornati sul bordo, Esc esce comunque dalla scheda attiva.
+    article.focus();
+    expect(press(article, "Escape").defaultPrevented).toBe(true);
+    expect(activeOf(host)).toEqual([]);
+    expect(log).toContain("n:leave");
+    engine.destroy();
+  });
+
   it("Esc che il contenuto usa (un rettangolo di celle) non esce", () => {
     const { renderer, log } = probeRenderer();
     const { engine, host } = mounted(boardSource(BOARD), { cards: cardsOf(renderer) });

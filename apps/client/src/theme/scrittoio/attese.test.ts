@@ -41,6 +41,16 @@ describe("la scheda che carica", () => {
   });
 });
 
+describe("la scheda Craft senza anteprima (UX-208)", () => {
+  const compact = '.live-card[data-card-kind="craft"]:not([data-card-height="set"]):not([data-card-full="true"]) .live-card-body:has(> .canvas-card-craft:not([data-card-state="picture"]):not([data-card-state="loading"]):not([data-card-state="placeholder"]))';
+
+  it("è alta quanto il suo testo, non i 360 px dell'immagine", () => {
+    const body = declarations(cards, compact);
+    expect(body.height).toBe("auto");
+    expect(body["min-height"]).toBe("0");
+  });
+});
+
 describe("il posto di una nota riportata che arriva", () => {
   it("tiene l'altezza ricordata, misurata sul bordo", () => {
     const pending = declarations(blocks, ".embed[data-embed-pending]");

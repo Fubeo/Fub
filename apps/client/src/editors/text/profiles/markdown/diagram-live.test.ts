@@ -2,8 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { titleEdit, type DiagramProblem, type MermaidView } from "../../../../ui/mermaid";
 import { markdown } from "@codemirror/lang-markdown";
-import { EditorState } from "@codemirror/state";
-import { EditorView, runScopeHandlers } from "@codemirror/view";
+import { EditorState, type Extension } from "@codemirror/state";
+import { EditorView, keymap, runScopeHandlers } from "@codemirror/view";
+import { indentWithTab } from "@codemirror/commands";
+import { tabExitOnEscape } from "../../tab-exit";
 import { styleDirectiveEdit } from "../../../../theme/diagram-style";
 import { DIAGRAM_QUIET_MS, DiagramLive, editFenceBody, fenceBody, fenceBodyStart } from "./diagram-live";
 import { markdownGrammar } from "./grammar";
@@ -272,13 +274,13 @@ describe("i tasti del diagramma scelto", () => {
 });
 
 describe("il sorgente aperto", () => {
-  const mount = (doc: string, anchor: number, blocks = true) => {
+  const mount = (doc: string, anchor: number, blocks = true, extra: Extension = []) => {
     const view = new EditorView({
       parent: document.body,
       state: EditorState.create({
         doc,
         selection: { anchor },
-        extensions: [markdown({ base: markdownGrammar }), livePreview({ openWikilink() {}, searchTag() {} }), ...(blocks ? [blocksMode({ page: () => "Nota" })] : [])],
+        extensions: [markdown({ base: markdownGrammar }), livePreview({ openWikilink() {}, searchTag() {} }), ...(blocks ? [blocksMode({ page: () => "Nota" })] : []), extra],
       }),
     });
     parsedView(view);
@@ -338,6 +340,18 @@ describe("il sorgente aperto", () => {
     const view = mount(js, js.indexOf("let"));
     expect(view.contentDOM.querySelector(".cm-fub-code-done")).toBeNull();
     expect(sourceLines(view)).toBe(0);
+    view.destroy();
+  });
+
+  it("Esc nel sorgente concede anche l'uscita col Tab dal testo (UX-205)", () => {
+    const view = mount(doc, doc.indexOf("A-->B"), true, [keymap.of([indentWithTab]), tabExitOnEscape]);
+    const after = document.createElement("button");
+    document.body.append(after);
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+    expect(opened(view)).toBe(false);
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(after);
+    after.remove();
     view.destroy();
   });
 });

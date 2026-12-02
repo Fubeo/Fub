@@ -200,23 +200,40 @@ export async function openNote(page, path) {
 /// margini della scheda gli sfuggivano, e il velo saliva di 18 px.
 export async function expectVeilOnCard(page, card) {
   await page.waitForSelector(".pane.focus .pane-editor .cm-fub-block-mark");
-  const wrong = await page.evaluate(async (selector) => {
-    const { findTextEditorOrThrow } = await import("/src/editors/text/test-support.ts");
+  const wrong = await page.evaluate((selector) => {
     const chosen = document.querySelector(selector).getBoundingClientRect();
     const mark = document.querySelector(".pane.focus .pane-editor .cm-fub-block-mark").getBoundingClientRect();
     const out = [];
     if (Math.abs(mark.top - chosen.top) > 0.5 || Math.abs(mark.bottom - chosen.bottom) > 0.5) {
       out.push(`velo ${mark.top}–${mark.bottom}, scheda ${chosen.top}–${chosen.bottom}`);
     }
-    const view = findTextEditorOrThrow(document.querySelector(".pane.focus .pane-editor .cm-editor").parentElement);
-    for (const line of document.querySelectorAll(".pane.focus .pane-editor .cm-fub-live-card-slot + .cm-line")) {
-      const measured = view.lineBlockAt(view.posAtDOM(line)).top + view.documentTop;
-      const seen = line.getBoundingClientRect().top;
-      if (Math.abs(measured - seen) > 0.5) out.push(`riga sotto una scheda misurata a ${measured}, vista a ${seen}`);
-    }
     return out.join("; ");
   }, `${card}[data-card-chosen="true"]`);
   if (wrong) throw new Error(`il velo non sta sulla scheda: ${wrong}`);
+  await expectLinesWhereMeasured(page);
+}
+
+/// Ogni riga di testo della nota sta dove CodeMirror la misura (IMP-155).
+/// CodeMirror misura un widget di blocco col suo `getBoundingClientRect`, che
+/// non conta i margini: un margine che esce dal widget (suo o di un figlio che
+/// lo attraversa) sposta tutto ciò che viene dopo, e il velo della selezione
+/// di blocchi, che si disegna sulle misure, scivola di quei pixel. Lancia con
+/// le prime righe fuori posto e lo scarto di ognuna.
+export async function expectLinesWhereMeasured(page) {
+  const wrong = await page.evaluate(async () => {
+    const { findTextEditorOrThrow } = await import("/src/editors/text/test-support.ts");
+    const view = findTextEditorOrThrow(document.querySelector(".pane.focus .pane-editor .cm-editor").parentElement);
+    const out = [];
+    for (const line of view.contentDOM.querySelectorAll(":scope > .cm-line")) {
+      const block = view.lineBlockAt(view.posAtDOM(line));
+      // Una riga con un widget di blocco accanto: conta la parte di testo.
+      const text = Array.isArray(block.type) ? (block.type.find((part) => part.type === 0) ?? block) : block;
+      const drift = line.getBoundingClientRect().top - (text.top + view.documentTop);
+      if (Math.abs(drift) > 0.5) out.push(`«${(line.textContent ?? "").slice(0, 24)}» ${drift > 0 ? "+" : ""}${drift.toFixed(1)} px`);
+    }
+    return out.slice(0, 4).join(" · ");
+  });
+  if (wrong) throw new Error(`righe fuori dalle misure di CodeMirror: ${wrong}`);
 }
 
 /// Aspetta un pezzo di una scheda della Live. Se non arriva, l'errore nomina

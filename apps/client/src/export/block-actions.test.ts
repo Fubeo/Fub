@@ -357,4 +357,29 @@ describe("il clic sulla pagina", () => {
     root.querySelector<HTMLElement>(".export-fascia")!.click();
     expect(showContextMenu).not.toHaveBeenCalled();
   });
+
+  // Riga E39 di `docs/misure/gesti-editor/formule-lanciatore-menu-pagina.md`:
+  // nel prototipo il clic sulla testata o sul piè apre la sezione Testata.
+  it("il clic sulla testata o sul piè della pagina apre la sezione Testata, non il menu", () => {
+    const page = render();
+    const root = pages(page);
+    let all = false;
+    const target = host(page, fakeNote().note);
+    attachBlockActions({ ...target, pages: root, allPages: () => all });
+    for (const kind of ["header", "footer"]) {
+      const band = document.createElement("div");
+      band.className = `export-${kind}`;
+      const cell = document.createElement("span");
+      cell.className = "export-header-cell";
+      band.append(cell);
+      root.append(band);
+      cell.click();
+    }
+    expect(target.opened).toEqual(["testata", "testata"]);
+    expect(showContextMenu).not.toHaveBeenCalled();
+    // Fra le miniature il clic sceglie la pagina.
+    all = true;
+    root.querySelector<HTMLElement>(".export-header-cell")!.click();
+    expect(target.opened).toHaveLength(2);
+  });
 });

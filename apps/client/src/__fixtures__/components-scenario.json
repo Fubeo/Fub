@@ -239,7 +239,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -1167,7 +1167,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -2096,7 +2096,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -3029,7 +3029,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -3952,7 +3952,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -4885,7 +4885,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -5817,7 +5817,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -6717,7 +6717,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -7624,7 +7624,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -8534,7 +8534,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -9441,7 +9441,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -10343,7 +10343,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -11243,7 +11243,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,
@@ -12146,7 +12146,7 @@
         },
         {
           "id": "fub.queries",
-          "nome": "Query",
+          "nome": "Ricerche salvate",
           "gruppo": "scrivere",
           "bundle": true,
           "acceso": true,

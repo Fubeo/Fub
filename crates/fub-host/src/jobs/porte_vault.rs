@@ -299,6 +299,16 @@ impl VaultStructure for JobHost {
     }
 
     fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<(), PluginError> {
+        self.rename_document_reporting(from, to).map(drop)
+    }
+
+    /// La rinomina vera: `rename_document` passa di qui, e il conto dei
+    /// riferimenti riscritti lo dice il kernel che li ha riscritti.
+    fn rename_document_reporting(
+        &mut self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Result<RenameReport, PluginError> {
         self.stopped()?;
         let workspace = self.workspace.clone();
         let _turn = self.turn(&workspace)?;
@@ -396,7 +406,7 @@ impl VaultStructure for JobHost {
                 .map_err(|failure| failure.0)?
                 .map_err(PluginError::from)
         } else {
-            Ok(())
+            Ok(RenameReport::counted(0))
         }
     }
 

@@ -61,6 +61,16 @@ describe("il blocco sotto il cursore", () => {
     const multi = EditorState.create({ doc, selection: EditorSelection.create([EditorSelection.cursor(2), EditorSelection.cursor(12)]), extensions: [markdown(), EditorState.allowMultipleSelections.of(true)] });
     expect(selectionBlock(multi)).toBeNull();
   });
+
+  it("un recinto scelto coi Blocchi, che finisce subito dopo i ``` di chiusura, ha il suo gruppo", () => {
+    const doc = "Testo\n\n```js\nx\n```\n\nDopo.\n";
+    const from = doc.indexOf("```js");
+    const to = doc.indexOf("```\n\nDopo") + 3;
+    expect(selectionBlock(stateOf(doc, from, to))?.kind).toBe("code");
+    expect(selectionBlock(stateOf(doc, to, from))?.kind).toBe("code");
+    // Fino all'inizio del paragrafo dopo, la selezione prende anche lui.
+    expect(selectionBlock(stateOf(doc, from, doc.indexOf("Dopo") + 1))).toBeNull();
+  });
 });
 
 describe("i gruppi", () => {

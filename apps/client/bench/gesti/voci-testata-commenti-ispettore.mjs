@@ -28,6 +28,8 @@ const ICONA = ".pane.focus .cm-fub-page-icon";
 const AGGIUNGI = ".pane.focus .cm-fub-page-props-add";
 const ALTRE = ".pane.focus .cm-fub-page-props-more";
 const FATTI = ".pane.focus .note-facts";
+/// La linguetta scelta dell'ispettore.
+const linguetta = (page) => page.evaluate(() => document.querySelector("[role=tab][aria-selected=true]")?.textContent?.trim() ?? null);
 
 /// Il titolo e la sua scritta di segnaposto, l'icona, le proprietà in vista.
 function laTestata(page) {
@@ -150,7 +152,7 @@ export const VOCI = [
   { n: 9, titolo: "Ricerca dell'icona: «casa»", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await h.scrivi("casa"); await page.waitForTimeout(400); }, leggi: ilPannelloIcona },
   { n: 10, titolo: "Clic su una figura", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await clic(page, h, ".cm-fub-page-figures .cm-fub-page-emoji-choice"); }, leggi: laTestata },
   { n: 11, titolo: "Clic su un'emoji", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await page.waitForTimeout(300); await clic(page, h, ".cm-fub-page-emoji:not(.cm-fub-page-figures) .cm-fub-page-emoji-choice"); }, leggi: laTestata },
-  { n: 12, titolo: "Togli l'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await clic(page, h, ".cm-fub-page-picker > .cm-fub-page-tool"); }, leggi: laTestata },
+  { n: 12, titolo: "Togli l'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await clic(page, h, ".cm-fub-icon-remove"); }, leggi: laTestata },
   { n: 13, titolo: "Esc chiude il pannello dell'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await h.tasti("Escape"); } },
   { n: 14, titolo: "Clic fuori dal pannello dell'icona", partenza: TESTATA, gesto: async (page, h) => { await clic(page, h, ICONA); await h.clic("Cose da fare", 2); } },
   { n: 15, titolo: "Nota senza icona: «Aggiungi un'icona»", partenza: VUOTA, gesto: (page, h) => clic(page, h, ".pane.focus .cm-fub-page-tool:has-text(\"Aggiungi un'icona\")"), leggi: ilPannelloIcona },
@@ -210,9 +212,9 @@ export const VOCI = [
   { n: 64, titolo: "Selezione: clic sul valore", partenza: OPZIONI, gesto: (page, h) => clic(page, h, `${riga("sala")} .cm-fub-page-prop-value`), leggi: vociDelMenu },
   { n: 65, titolo: "Selezione: «Media»", partenza: OPZIONI, gesto: async (page, h) => { await clic(page, h, `${riga("sala")} .cm-fub-page-prop-value`); await h.scrivi("Media"); } },
   // La riga dei dati.
-  { n: 66, titolo: "«Modificata …» nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} > .note-fact:not([role])`), attesa: 500, leggi: iFatti },
-  { n: 67, titolo: "«N collegamenti» nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} :text("collegamenti")`), attesa: 500, leggi: (page) => page.evaluate(() => document.querySelector("[role=tab][aria-selected=true]")?.textContent?.trim() ?? null) },
-  { n: 68, titolo: "«N commenti» nei dati", partenza: COMMENTI, gesto: (page) => page.waitForTimeout(100), leggi: iFatti },
+  { n: 66, titolo: "«Modificata …» nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} :text("Modificata")`), attesa: 500, leggi: linguetta },
+  { n: 67, titolo: "«N collegamenti» nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} :text("collegamenti")`), attesa: 500, leggi: linguetta },
+  { n: 68, titolo: "«N commenti» nei dati", partenza: COMMENTI, gesto: async (page, h) => { await page.waitForTimeout(300); await clic(page, h, `${FATTI} .note-fact-comments`); }, attesa: 500, leggi: async (page) => ({ fatti: await iFatti(page), linguetta: await linguetta(page) }) },
   { n: 69, titolo: "Clic su un'etichetta nei dati", partenza: TESTATA, gesto: (page, h) => clic(page, h, `${FATTI} .note-tag`), attesa: 500 },
   { n: 70, titolo: "Tab e Invio su «N collegamenti»", partenza: TESTATA, gesto: (page, h) => fuoco(page, h, `${FATTI} .note-fact[role=button]`, "Enter"), attesa: 500, leggi: iFatti },
   { n: 71, titolo: "Tab e Invio su un'etichetta", partenza: TESTATA, gesto: (page, h) => fuoco(page, h, `${FATTI} .note-tag`, "Enter"), attesa: 500 },
@@ -224,7 +226,7 @@ export const VOCI = [
   { n: 76, titolo: "Commento: «Commenta»", partenza: COMMENTI, gesto: async (page, h) => { await componi("Da confermare")(page, h); await clic(page, h, ".cm-fub-comment-send"); }, attesa: 500, leggi: ilCommento },
   { n: 77, titolo: "Commento vuoto: «Commenta»", partenza: COMMENTI, gesto: componi(""), leggi: ilCommento },
   { n: 78, titolo: "Commento: Esc", partenza: COMMENTI, gesto: async (page, h) => { await componi("Da confermare")(page, h); await h.tasti("Escape"); }, leggi: ilCommento },
-  { n: 79, titolo: "Commento: clic fuori", partenza: COMMENTI, gesto: async (page, h) => { await componi("Da confermare")(page, h); await h.clic("allestimento", 2); }, leggi: ilCommento },
+  { n: 79, titolo: "Commento: clic fuori", partenza: COMMENTI, gesto: async (page, h) => { await componi("Da confermare")(page, h); await h.clic("trasporto", 2); }, leggi: ilCommento },
   { n: 80, titolo: "Clic sul segno nel testo", partenza: COMMENTI, gesto: (page, h) => clic(page, h, ".pane.focus :is(.cm-fub-comment-range, .cm-fub-comment-sign)"), leggi: ilCommento },
   { n: 81, titolo: "Clic sulla bolla nel margine", partenza: COMMENTI, gesto: discussione, leggi: ilCommento },
   { n: 82, titolo: "Discussione: risposta con Ctrl Invio", partenza: COMMENTI, gesto: async (page, h) => { await discussione(page, h); await page.locator(".cm-fub-comment-popover .cm-fub-comment-input").click(); await h.scrivi("Va bene"); await h.tasti("Control+Enter"); }, attesa: 500, leggi: ilCommento },
@@ -232,7 +234,7 @@ export const VOCI = [
   { n: 84, titolo: "Discussione: Risolvi", partenza: COMMENTI, gesto: async (page, h) => { await discussione(page, h); await azione(page, h, "Risolvi"); }, attesa: 500, leggi: ilCommento },
   { n: 85, titolo: "Risolta: Annulla", partenza: COMMENTI, gesto: async (page, h) => { await discussione(page, h); await azione(page, h, "Risolvi"); await clic(page, h, ".toast button:has-text(\"Annulla\")"); }, attesa: 500, leggi: ilCommento },
   { n: 86, titolo: "Discussione: Elimina", partenza: COMMENTI, gesto: async (page, h) => { await discussione(page, h); await azione(page, h, "Elimina"); }, attesa: 500, leggi: ilCommento },
-  { n: 87, titolo: "Discussione: «Link»", partenza: COMMENTI, gesto: discussione, leggi: ilCommento },
+  { n: 87, titolo: "Discussione: «Link»", partenza: COMMENTI, gesto: async (page, h) => { await discussione(page, h); await azione(page, h, "Link"); }, attesa: 500, leggi: ilCommento },
   { n: 90, titolo: "Tasto destro su un commento", partenza: COMMENTI, gesto: (page, h) => h.clic("Museo Rossi", 2, { button: "right" }), leggi: vociDelMenu },
   // I link e la sbirciata.
   { n: 93, titolo: "Clic semplice su un link", partenza: LINK, gesto: async (page, h) => { await h.tasti("Escape"); await h.clic("Benvenuto", 3); }, attesa: 600, leggi: riquadri },
@@ -249,6 +251,6 @@ export const VOCI = [
     leggi: async (page) => { const p = await pulsantiDellaScheda(page); await page.keyboard.up("Control"); return p; },
   },
   { n: 102, titolo: "Lettura: passaggio su un link", partenza: { ...LINK, modo: "reading" }, gesto: async (page) => { await page.locator('.pane.focus[data-mode="reading"] .markdown-rendered :text("Benvenuto")').first().hover(); await page.waitForTimeout(900); }, leggi: pulsantiDellaScheda },
-  { n: 103, titolo: "Esc chiude la scheda del link", partenza: LINK, gesto: async (page, h) => { await h.tasti("Escape"); await h.passa("Benvenuto", 3); await page.waitForTimeout(900); await h.tasti("Escape"); await page.waitForTimeout(300); }, leggi: pulsantiDellaScheda },
+  { n: 103, titolo: "Esc chiude la scheda del link", partenza: LINK, gesto: async (page, h) => { await h.tasti("Escape"); await page.keyboard.down("Control"); await h.passa("Benvenuto", 3); await page.waitForTimeout(700); await page.keyboard.up("Control"); await h.tasti("Escape"); await page.waitForTimeout(300); }, leggi: pulsantiDellaScheda },
   { n: 104, titolo: "Tasto destro su un link", partenza: LINK, gesto: async (page, h) => { await h.tasti("Escape"); await h.clic("Benvenuto", 3, { button: "right" }); }, leggi: vociDelMenu },
 ];

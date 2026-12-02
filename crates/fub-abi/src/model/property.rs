@@ -6,12 +6,14 @@ use super::*;
 /// The vault's declared interpretation of a frontmatter key. The JSON source
 /// remains authoritative even when its value cannot be interpreted as this type.
 ///
-/// `Select`, `Status`, `Url` e `Relation` stanno in coda (additivi). Il valore
-/// di Selezione, Stato e Url resta un testo del frontmatter: Selezione e Stato
-/// lo confrontano con le opzioni del registro ([`PropertyTypes::option_match`]),
-/// Url lo tiene così com'è. Il valore di una Relazione è una lista di link a
-/// note (`["[[Libro]]", "[[Altro]]"]`); il registro può dirne il bersaglio
-/// ([`PropertyTypes::target`]).
+/// `Select`, `Status`, `Url`, `Relation` e `People` stanno in coda (additivi).
+/// Il valore di Selezione, Stato e Url resta un testo del frontmatter:
+/// Selezione e Stato lo confrontano con le opzioni del registro
+/// ([`PropertyTypes::option_match`]), Url lo tiene così com'è. Il valore di una
+/// Relazione è una lista di link a note (`["[[Libro]]", "[[Altro]]"]`); il
+/// registro può dirne il bersaglio ([`PropertyTypes::target`]). Persone è una
+/// Relazione con le persone del vault: il valore è lo stesso, la scelta la fa
+/// la cartella delle persone (`files.people-folder`), non il registro.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PropertyType {
@@ -31,12 +33,22 @@ pub enum PropertyType {
     /// Una lista di link ad altre note, ristretta, se il registro lo dice, a
     /// un tipo o a una cartella ([`RelationTarget`]).
     Relation,
+    /// Una lista di link alle note delle persone (`["[[Persone/Anna]]"]`):
+    /// si legge come una Relazione; chi sceglie propone le note della
+    /// cartella delle persone. Un Fub più vecchio non lo conosce e non legge
+    /// il registro che lo porta, senza riscriverlo.
+    People,
 }
 
 impl PropertyType {
     /// Il tipo ha opzioni nel registro (Selezione e Stato).
     pub fn has_options(self) -> bool {
         matches!(self, PropertyType::Select | PropertyType::Status)
+    }
+
+    /// Il valore è una lista di link a note (Relazione e Persone).
+    pub fn links_notes(self) -> bool {
+        matches!(self, PropertyType::Relation | PropertyType::People)
     }
 }
 
@@ -336,11 +348,11 @@ impl PropertyTypes {
             .and_then(|raw| RelationTarget::parse(raw))
     }
 
-    /// Le chiavi dichiarate Relazione, in ordine.
+    /// Le chiavi che legano note: dichiarate Relazione o Persone, in ordine.
     pub fn relations(&self) -> impl Iterator<Item = &str> {
         self.types
             .iter()
-            .filter(|(_, kind)| **kind == PropertyType::Relation)
+            .filter(|(_, kind)| kind.links_notes())
             .map(|(key, _)| key.as_str())
     }
 
@@ -671,8 +683,8 @@ impl PropertyValue {
             // Una Relazione è una lista di link: un link solo è una lista di
             // uno. Una voce che non è un `[[link]]` resta testo (un link rotto
             // a parole, che chi lo mostra segna) e non diventa mai una data;
-            // una voce che non è un testo resta JSON.
-            Some(T::Relation) => match v {
+            // una voce che non è un testo resta JSON. Persone si legge uguale.
+            Some(T::Relation | T::People) => match v {
                 J::Array(items) => PropertyValue::List(
                     items
                         .iter()

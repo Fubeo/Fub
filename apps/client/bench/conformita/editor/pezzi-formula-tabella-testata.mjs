@@ -379,7 +379,9 @@ export const PEZZI_FORMULA_TABELLA_TESTATA = [
     contesto: "documento",
     prototipo: ".ptitle",
     app: ".cm-fub-page-title",
-    proprieta: ["font", "color", "margin", "padding"],
+    // Il titolo va a capo come quello del prototipo (`text-wrap: balance`),
+    // senza cornice né fondo del campo, col cursore d'accento.
+    proprieta: [...BASE, "text-wrap-mode", "text-wrap-style", "caret-color"],
   },
   {
     id: "testata.dati",

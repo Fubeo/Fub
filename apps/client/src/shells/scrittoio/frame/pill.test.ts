@@ -134,7 +134,7 @@ describe("sul computer la pillola è il campo dei comandi", () => {
   it("senza documento", () => {
     mountPill(lifetime);
     saysCommandField();
-    expect(part("pill-key").textContent).toBe("Ctrl+O");
+    expect(part("pill-key").textContent).toBe("Ctrl O");
     expect(pill().dataset.tip).toBe("frame.pill.hint (Ctrl+O)");
   });
 
@@ -159,7 +159,7 @@ describe("sul computer la pillola è il campo dei comandi", () => {
     mountPill(lifetime);
     world.commands = [command(PILL_COMMAND, "Mod-K")];
     emit("commands");
-    expect(part("pill-key").textContent).toBe("Ctrl+K");
+    expect(part("pill-key").textContent).toBe("Ctrl K");
     expect(pill().dataset.tip).toBe("frame.pill.hint (Ctrl+K)");
     changeLanguage("en");
     expect(part("pill-title").textContent).toBe("frame.pill.empty (en)");
@@ -184,7 +184,7 @@ describe("sul telefono la pillola a riposo", () => {
     expect(part("pill-path").textContent).toBe("");
     expect(pill().hasAttribute("data-empty")).toBe(true);
     expect(pill().getAttribute("aria-label")).toBe("frame.pill");
-    expect(part("pill-key").textContent).toBe("Ctrl+O");
+    expect(part("pill-key").textContent).toBe("Ctrl O");
     expect(part("pill-key").hidden).toBe(false);
     expect(pill().dataset.tip).toBe("frame.pill.hint (Ctrl+O)");
   });
@@ -248,7 +248,7 @@ describe("la pillola segue la shell", () => {
     mountPill(lifetime);
     world.commands = [command(PILL_COMMAND, "Mod-P")];
     emit("commands");
-    expect(part("pill-key").textContent).toBe("Ctrl+P");
+    expect(part("pill-key").textContent).toBe("Ctrl P");
     expect(pill().dataset.tip).toBe("frame.pill.hint (Ctrl+P)");
   });
 

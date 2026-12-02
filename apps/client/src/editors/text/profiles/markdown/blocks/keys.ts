@@ -10,8 +10,8 @@
 // Mod-Shift-↑/↓ le righe scelte; Esc non è di Scrittura.
 // Nessuno vale durante una composizione, né con Vim fuori dal modo
 // inserimento (H15).
-import { syntaxTree } from "@codemirror/language";
-import { indentLess, indentMore, insertTab, moveLineDown, moveLineUp } from "@codemirror/commands";
+import { indentUnit, syntaxTree } from "@codemirror/language";
+import { indentLess, indentMore, moveLineDown, moveLineUp } from "@codemirror/commands";
 import { selectNextOccurrence } from "@codemirror/search";
 import { EditorSelection, type EditorState, type Extension, Prec } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
@@ -149,10 +149,15 @@ function inCode(view: EditorView): boolean {
   return ranges.every((range) => codeTextAt(view.state, range.from) !== null && codeTextAt(view.state, range.to) !== null);
 }
 
-/// Tab nel codice: un rientro al cursore, o alle righe di una selezione.
+/// Tab nel codice (anche nel sorgente di un diagramma): un rientro al
+/// cursore, o alle righe di una selezione. Il rientro è quello scelto nelle
+/// impostazioni (`indentUnit`, di serie due spazi come nel prototipo), non
+/// il carattere Tab di `insertTab`.
 const codeTab: Command = (view) => {
   if (!inCode(view)) return false;
-  return view.state.selection.ranges.some((range) => !range.empty) ? indentMore(view) : insertTab(view);
+  if (view.state.selection.ranges.some((range) => !range.empty)) return indentMore(view);
+  view.dispatch(view.state.update(view.state.replaceSelection(view.state.facet(indentUnit)), { scrollIntoView: true, userEvent: "input" }));
+  return true;
 };
 const codeUntab: Command = (view) => (inCode(view) ? indentLess(view) : false);
 

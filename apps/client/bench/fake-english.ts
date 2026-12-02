@@ -182,7 +182,7 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   // Alberi delle view (`fub-features`: backlinks, properties, versioning,
   // stats, tags, trash, graph, outline).
   "Nessuna nota aperta.": "No note open.",
-  "Nessun heading.": "No headings.",
+  "Nessun titolo.": "No headings.",
   "In entrata · 2": "Incoming · 2",
   "In entrata · 3": "Incoming · 3",
   "Dalle proprietà · 1": "From properties · 1",
@@ -213,8 +213,6 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   "Rispetto a questa versione, la nota attuale ha 2 righe in più e 1 in meno.":
     "Compared with this version, the current note has 2 more lines and 1 fewer.",
   "… 4 righe uguali": "… 4 unchanged lines",
-  "412 parole": "412 words",
-  "2 min di lettura": "2 min read",
   "12 note": "12 notes",
   "7 note": "7 notes",
   "3 note": "3 notes",

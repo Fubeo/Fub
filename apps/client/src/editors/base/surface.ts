@@ -19,12 +19,12 @@ import { uniformRowRange } from "../core/row-window";
 import {
   BASE_FORMAT, BASE_RENDERER_NS, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
   addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
-  fetchAllDocuments, linkedNotes, listBaseViews, parseBaseEmbed, persistBaseView,
+  fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, parseBaseEmbed, persistBaseView,
   planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
-import { mountBaseToolbar } from "./toolbar";
+import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { listFooter, shownText, tableFooter } from "./footer";
@@ -73,6 +73,9 @@ function tileMime(kind: "raster" | "vector", bytes: ArrayBuffer): string {
 
 export interface BaseMountDeps extends BaseSurfaceDeps {
   readonly onOpenDocument: (doc: string) => void | Promise<void>;
+  /// «Sbircia» sul menu di una riga: la nota a lato, nella sbirciata della
+  /// finestra. Assente (un incorporamento, una prova), la voce non c'è.
+  readonly onPeekDocument?: (doc: string) => void | Promise<void>;
   /// Le tessere della vista Mappa, dall'host. Assente (una prova), la mappa
   /// resta offline.
   readonly mapTiles?: BaseMapTiles;
@@ -331,6 +334,8 @@ export function mountBaseSurface(
   // La specie di ogni proprietà, ricavata una volta per ricarica.
   let kindCache = new Map<string, ValueKind>();
   let summaries: Record<string, BaseCellValue> = {};
+  // Per proprietà, quante note il filtro non ha letto come date (IMP-511).
+  let notDates: Record<string, number> = {};
   let displayed = VISIBLE_STEP;
   let error: string | null = null;
   let generation = 0;
@@ -647,6 +652,7 @@ export function mountBaseSurface(
       read = readProperties([...found.rows.filter((row) => shown.has(row.doc)), ...found.rows.filter((row) => !shown.has(row.doc))]);
       kindCache = new Map();
       summaries = result.summaries;
+      notDates = result.notDates;
       displayed = VISIBLE_STEP;
       error = null;
       draw();
@@ -1258,7 +1264,7 @@ export function mountBaseSurface(
     creating = true;
     pushModel();
     try {
-      await deps.invokeCommand(TEMPLATE_COMMAND, { template });
+      await deps.invokeCommand(TEMPLATE_COMMAND, { template, folder: newNoteFolder(plan, context.documentId) });
       if (!destroyed) await reload(true);
     } catch (failure) { unwritten(errorText(failure), () => presentError(failure)); }
     finally { creating = false; if (!destroyed) pushModel(); }
@@ -2282,7 +2288,7 @@ export function mountBaseSurface(
       if (plan && plan.viewType !== "table") {
         body.append(listFooter({ columns: plan.columns, summaries: plan.summaries, values: summaries, count: matches.length, total: rows.length, searching: search.value.trim() !== "", locale: resolvedLanguage(), labelOf }));
       }
-      status.textContent = notice ?? t("search.count_limited", { shown: matches.length, total: rows.length });
+      status.textContent = notice ?? statusText(matches.length, rows.length, notDates, labelOf);
     } catch (failure) { presentError(failure); }
   };
   async function createNote(lane?: unknown): Promise<void> {
@@ -2296,7 +2302,7 @@ export function mountBaseSurface(
         if (Object.prototype.hasOwnProperty.call(defaults, key) && defaults[key] !== lane) throw new Error("base: corsia incompatibile con il filtro");
         defaults[key] = lane;
       }
-      await deps.invokeCommand("note.create", Object.keys(defaults).length ? { properties: JSON.stringify(defaults) } : {});
+      await deps.invokeCommand("note.create", { ...(Object.keys(defaults).length ? { properties: JSON.stringify(defaults) } : {}), folder: newNoteFolder(plan, context.documentId) });
       if (!destroyed) await reload(true);
     }
     catch (failure) { unwritten(errorText(failure), () => presentError(failure)); }
@@ -2451,6 +2457,7 @@ export function mountBaseSurface(
     if (!row) return { target: { kind: "empty" }, context: viewItems() };
     const items: SurfaceMenuItem[] = [
       { id: "base.row.open", label: t("base_menu.open"), run: () => open(row.doc) },
+      ...(deps.onPeekDocument ? [{ id: "base.row.peek", label: t("base_menu.peek"), run: () => void Promise.resolve(deps.onPeekDocument!(row.doc)).catch(presentError) }] : []),
       { id: "base.row.copy_link", label: t("base_menu.copy_link"), run: () => copy(`[[${row.doc.replace(/\.md$/i, "")}]]`) },
       {
         id: "base.row.copy",
@@ -2462,7 +2469,7 @@ export function mountBaseSurface(
     if (column !== undefined) {
       const value = cellText(row.values[column]);
       const writable = !readOnly && !readOnlyColumn(column) && row.values[column]?.kind !== "error";
-      items.unshift(
+      items.push(
         { id: "base.cell.copy", label: t("base_menu.cell.copy"), enabled: value !== "", run: () => copy(value) },
         { id: "base.cell.search", label: t("base_menu.cell.search"), enabled: value !== "", run: () => searchFor(value) },
         { id: "base.cell.clear", label: t("base_menu.cell.clear"), enabled: writable && value !== "", danger: true, run: () => void editCell(row, column, null) },

@@ -54,7 +54,7 @@ import { on } from "../state/store";
 import { $ } from "../ui/dom";
 import { trapFocus } from "../ui/a11y";
 import { notify } from "../ui/notify";
-import { keybindingKey, registerComponentRow, shortcutCommands } from "../ui/commands";
+import { keybindingKey, registerComponentRow, registerSettingRow, shortcutCommands } from "../ui/commands";
 import { isPermissionKey } from "../ui/permissions";
 import { errorText } from "../host/errors";
 import { onLanguage, plural, t, type Key } from "../i18n/strings";
@@ -590,7 +590,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
     visible: () => !lifetime.closed && !panelEl.hidden && tab === "components",
     reloadProvider: () => settingsHooks.reloadProvider(),
   });
-  lifetime.add(registerComponentRow((id) => void openComponentRow(id)));
+  for (const stop of [registerComponentRow((id) => void openComponentRow(id)), registerSettingRow((key) => void openSettingsAt(key))]) lifetime.add(stop);
   lifetime.add(() => {
     cancelCssSnippetsPreview();
     race.cancel();

@@ -26,6 +26,7 @@ import { settings, vaultStatus } from "../../../host/query";
 import { onLanguage, t } from "../../../i18n/strings";
 import { paneOf, selectedMode } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
+import { saveStateKey, type SaveState } from "../../../state/saving";
 import { onEvent } from "../../../state/kernel";
 import { activeTab, layout } from "../../../state/layout";
 import { modeIcon, openModeMenu } from "../../../state/mode-menu";
@@ -42,6 +43,16 @@ import { byId, follow } from "./dom";
 import { mountHintsRow } from "./hints-row";
 import { BandSum, summarizeSelection } from "./selection-sum";
 import { drawWorkspaceButton, workspaceMenuItems } from "./workspace-button";
+
+/// Il colore del pallino del salvataggio: verde a riposo, accento mentre
+/// aspetta o scrive, avviso quando c'è da fare qualcosa.
+const SAVING_TONE = {
+  salvato: "ok",
+  non_salvato: "busy",
+  in_corso: "busy",
+  fallito: "warn",
+  conflitto: "warn",
+} as const satisfies Record<SaveState, string>;
 
 /// Da quanto piccolo entra un segno che si accende: la molla elastica lo porta
 /// oltre la misura, una volta, e lo posa.
@@ -150,14 +161,23 @@ export function mountStatusBand(lifetime: Lifetime): void {
   lifetime.add(on("vault", drawIndex));
   lifetime.add(on("documents", drawIndex));
 
-  // Il salvataggio di tutto ciò che è aperto, non solo del foglio a fuoco.
+  // Il salvataggio di tutto ciò che è aperto, non solo del foglio a fuoco. Le
+  // parole sono quelle della testata (`saveStateKey`), che dice lo stesso
+  // fatto del documento a fuoco: «Non salvato» in alto e in basso, mai due
+  // nomi per una cosa (UX-022, UX-041). A riposo «Tutto salvato», come il
+  // prototipo: parla di tutti i documenti, non di uno.
   const drawSaving = (): void => {
     if (!state.vaultRoot) {
       show(saving, "");
       return;
     }
-    const pending = documentSessions.dirtyIds().length;
-    show(saving, pending === 0 ? t("frame.status.saved") : t("frame.status.unsaved", { count: pending }), pending === 0 ? "ok" : "busy");
+    const summary = documentSessions.saveSummary();
+    if (summary.state === "salvato") {
+      show(saving, t("frame.status.saved"), "ok");
+      return;
+    }
+    const word = t(saveStateKey(summary.state));
+    show(saving, summary.count > 1 ? t("frame.status.many", { state: word, count: summary.count }) : word, SAVING_TONE[summary.state]);
   };
 
   // Il documento a fuoco: la modalità, che è quella effettiva del controllore —

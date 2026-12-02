@@ -487,6 +487,10 @@ export interface FakeHost {
   ///
   /// `vault` è il vault di cui è il fatto, come lo mette il ponte vero
   /// (`KernelNotice.vault`); senza, il notice non ne nomina nessuno.
+  ///
+  /// L'origine è `user`, come un fatto chiesto dalla shell: un cambio che il
+  /// disco vede da sé passa da `renameFromOutside`, `removeFromOutside` e
+  /// `writeFromOutside`, che arrivano con attore `watcher`.
   emit(event: KernelEvent, vault?: string): boolean;
   /// La cartella del tema collegato è cambiata (`fub://theme-changed`): manda
   /// a chi ascolta lo stato di adesso, coi file salvati. Chi prova modifica

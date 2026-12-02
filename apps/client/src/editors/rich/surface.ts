@@ -323,7 +323,14 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
       );
       root.insertBefore(ribbon.findBar, page);
       const found = ribbon;
-      standingOf = richStanding(engine, { ...(context.formatId ? { format: context.formatId } : {}), review: media.review, find: () => found.find(false) });
+      const threads = side;
+      standingOf = richStanding(engine, {
+        ...(context.formatId ? { format: context.formatId } : {}),
+        review: media.review,
+        find: () => found.find(false),
+        // Dentro una scheda il pannello non c'è: il chip non offre i commenti.
+        ...(compact ? {} : { comments: { count: () => threads.comments(), show: () => void threads.show("comments") } }),
+      });
       // Nello stretto il pannello è un foglio che sale dal basso: lo apre
       // questo pulsante, col numero dei commenti. Altrove non si vede.
       const opened = side;
@@ -676,6 +683,11 @@ export function mountRichSurface(profile: string, context: SurfaceMountContext, 
     },
     // Commenti, Revisioni e Proprietà nell'ispettore, quando il motore c'è.
     panels: {
+      // Le schede del file prendono il posto di quelle della nota che qui
+      // non dicono niente: le proprietà le dice «Proprietà del documento»,
+      // le note a piè di pagina stanno nella pagina. Quindici icone non
+      // entrano nella colonna (UX-034); la struttura resta, coi titoli.
+      covers: ["footnotes", "properties"],
       list: () => side?.panels ?? [],
       subscribe(listener) {
         listeners.add(listener);

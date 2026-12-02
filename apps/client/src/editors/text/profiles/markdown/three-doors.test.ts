@@ -62,7 +62,6 @@ const groupOf = (rightClick: ReadonlySet<string>): string[] => [...rightClick].f
 /// T11 (Compito: scadenza; Codice: lingua, copia). Quando il tasto destro
 /// comincia a offrirne, il test chiede di toglierle da qui.
 const NO_GROUP_YET: ReadonlyMap<TransformTarget, string> = new Map([
-  ["task", "il tasto destro su un compito offre i gesti del compito, non ancora azioni di blocco"],
   ["code", "il tasto destro su un blocco di codice non offre ancora azioni di blocco"],
 ]);
 

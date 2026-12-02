@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { insertReferencesAtCursor, markdownReference } from "./references";
+import { insertReferencesAt, insertReferencesAtCursor, markdownReference } from "./references";
 
 const attachment = (link: string) => markdownReference({ kind: "attachment", link });
 
@@ -56,6 +56,25 @@ describe("i rimandi scritti al cursore", () => {
     expect(drop("- voce |", image)).toBe(`- voce ${image}|`);
     expect(drop("> citata |", image)).toBe(`> citata ${image}|`);
     expect(drop("|Vedi qui", "[dati.zip](a/dati.zip)")).toBe("[dati.zip](a/dati.zip)|Vedi qui");
+  });
+
+  it("lasciata dall'albero in un punto del testo, va in un blocco suo lì, non al cursore (IMP-720)", () => {
+    // `^` è dove la voce cade, `|` il cursore prima e dopo.
+    const at = (marked: string, text: string): string => {
+      const point = marked.replace("|", "").indexOf("^");
+      const plain = marked.replace("^", "");
+      let state = EditorState.create({ doc: plain.replace("|", ""), selection: EditorSelection.cursor(plain.indexOf("|")) });
+      const ran = insertReferencesAt(text, point)({ state, dispatch: (tr) => {
+        expect(tr.isUserEvent("input.drop")).toBe(true);
+        state = tr.state;
+      } });
+      expect(ran).toBe(true);
+      const head = state.selection.main.head;
+      return `${state.sliceDoc(0, head)}|${state.sliceDoc(head)}`;
+    };
+    expect(at("|Il flusso ^lo disegno qui sotto.", image)).toBe(`Il flusso\n\n${image}\n\n|lo disegno qui sotto.`);
+    expect(at("Prima riga.|\n\n^Il flusso.", image)).toBe(`Prima riga.\n\n${image}\n\n|Il flusso.`);
+    expect(at("Vedi ^qui|", "[[Alpha]]")).toBe("Vedi [[Alpha]]|qui");
   });
 
   it("una nota di sola lettura non cambia", () => {

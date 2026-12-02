@@ -105,16 +105,20 @@ export const INDEX_WATCH: NoteFactsWatch = (doc, again) => {
   return () => stops.forEach((stop) => stop());
 };
 
+/// Le schede dell'ispettore che la riga apre: «Modificata» la cronologia,
+/// «3 collegamenti» i collegamenti, «2 commenti» i commenti della nota.
+export type NoteFactsPanel = "history" | "backlinks" | "markdown.comments";
+
 /// Ciò che una superficie riceve per mostrare la riga: chi segue i dati di
-/// una nota, e i due gesti della riga.
+/// una nota, e il gesto che apre l'ispettore.
 export interface NoteFactsSource {
   /// Segue i dati della nota `doc()` (l'id si rilegge a ogni giro: una
   /// rinomina lo cambia) e chiama `draw` con ogni risposta nuova. Un giro
   /// nuovo supera il vecchio: una risposta vecchia non arriva mai dopo una
   /// nuova. Torna lo smontaggio.
   follow(doc: () => string, draw: (facts: NoteFacts) => void): () => void;
-  /// Il clic su «3 collegamenti»: la scheda Collegamenti dell'ispettore.
-  openLinks(): void;
+  /// Il clic su una parte della riga: l'ispettore sulla scheda `panel`.
+  openInspector(panel: NoteFactsPanel): void;
 }
 
 /// Segue i dati di `doc()` finché non si chiama lo smontaggio: un primo giro
@@ -144,10 +148,10 @@ export function followNoteFacts(
   };
 }
 
-/// La sorgente vera, con il gesto dei collegamenti dato da chi monta.
-export function noteFactsSource(openLinks: () => void): NoteFactsSource {
+/// La sorgente vera, con il gesto dell'ispettore dato da chi monta.
+export function noteFactsSource(openInspector: (panel: NoteFactsPanel) => void): NoteFactsSource {
   return {
     follow: (doc, draw) => followNoteFacts(doc, draw),
-    openLinks,
+    openInspector,
   };
 }

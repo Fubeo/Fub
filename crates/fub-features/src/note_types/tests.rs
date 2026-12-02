@@ -1,5 +1,4 @@
-//! I test dei tipi di nota: fuori da `note_types.rs`, che era oltre il suo
-//! tetto di righe.
+//! Test dei tipi di nota: le parole dei tipi, le proprietà, i modelli.
 
 use super::*;
 use fub_abi::traits::VaultRead;
@@ -83,7 +82,9 @@ fn property_words_in_italian_and_registry_ids() {
     assert_eq!(property_kind("Numero"), Some(PropertyType::Number));
     assert_eq!(property_kind("checkbox"), Some(PropertyType::Checkbox));
     assert_eq!(property_kind("data e ora"), Some(PropertyType::DateTime));
-    assert_eq!(property_kind("persone"), None);
+    assert_eq!(property_kind("Persone"), Some(PropertyType::People));
+    assert_eq!(property_kind("people"), Some(PropertyType::People));
+    assert_eq!(property_kind("relazione"), None);
 }
 
 #[test]
@@ -236,20 +237,51 @@ fn a_type_whose_frontmatter_does_not_read_is_named_not_guessed() {
 }
 
 #[test]
-fn tipo_with_links_that_names_nothing_is_said_too() {
-    let host = vault(&[(
-        "A.md",
-        "---\ntipo: [\"[[Tipi/Libro]]\", \"[[Tipi/Film]]\"]\n---\n",
-    )]);
-    assert_eq!(state(&host, "A.md"), TypeState::NotAName);
-    assert_eq!(key_of(&TypeState::NotAName), S_NOT_A_NAME);
+fn tipo_that_names_no_type_is_a_property_of_the_person() {
+    // `tipo` è una chiave comune (Obsidian, chi tiene schede di clienti): un
+    // valore che non porta a un tipo, senza la cartella dei tipi nel nome, non
+    // è un tipo perso. Nessun avviso, e la nota non cambia.
+    let host = vault(&[
+        ("Tipi/Libro.md", LIBRO),
+        ("Rossi.md", "---\ntipo: cliente\nforma: srl\n---\n"),
+        ("Verifica.md", "---\ntipo: scritta\n---\n"),
+        ("Collegata.md", "---\ntipo: \"[[Cliente]]\"\n---\n"),
+        ("Altrove.md", "---\ntipo: \"[[Archivio/Libro]]\"\n---\n"),
+        ("Numero.md", "---\ntipo: 3\n---\n"),
+        ("Elenco.md", "---\ntipo: [lavoro, casa]\n---\n"),
+        ("Dune.md", "---\ntipo: \"[[Tipi/Libro]]\"\n---\n"),
+        ("Emma.md", "---\ntipo: libro\n---\n"),
+        ("Perso.md", "---\ntipo: \"[[Tipi/Quadro]]\"\n---\n"),
+        ("Scritto.md", "---\ntipo: tipi/quadro\n---\n"),
+    ]);
+    for doc in [
+        "Rossi.md",
+        "Verifica.md",
+        "Collegata.md",
+        "Altrove.md",
+        "Numero.md",
+        "Elenco.md",
+    ] {
+        let now = state(&host, doc);
+        assert_eq!(now, TypeState::Untyped, "{doc}");
+        assert_eq!(state_text(&now), None, "{doc}");
+    }
+    // Il tipo di Fub va come prima, nelle due forme.
+    assert!(matches!(state(&host, "Dune.md"), TypeState::Typed(_)));
+    assert!(matches!(state(&host, "Emma.md"), TypeState::Typed(_)));
+    // Un tipo nominato col percorso dei tipi e sparito si dice ancora.
+    for doc in ["Perso.md", "Scritto.md"] {
+        let now = state(&host, doc);
+        assert!(matches!(now, TypeState::Missing { .. }), "{doc}: {now:?}");
+        assert_eq!(key_of(&now), S_MISSING);
+    }
 }
 
 /// UX-1801: `tipo` scritto come testo semplice, come la proprietà Tipo di
 /// Notion o di un CSV importato (`tipo: fornitore`), è una proprietà
 /// qualunque se nessun tipo porta quel nome: nessun avviso. Lo stesso un
-/// numero o un elenco di testi. Un link a un tipo che non c'è lo dice,
-/// anche scritto senza virgolette.
+/// numero o un elenco di testi. Un link nella cartella dei tipi che non c'è
+/// lo dice, anche scritto senza virgolette.
 #[test]
 fn plain_text_tipo_without_a_type_is_an_ordinary_property() {
     let host = vault(&[
@@ -289,8 +321,7 @@ fn the_types_folder_follows_the_setting() {
     let moved = with_types_folder(vault(&docs), "/Modelli/Tipi/");
     assert_eq!(types_folder(&moved).as_deref(), Some("Modelli/Tipi"));
     assert!(matches!(state(&moved, "Alien.md"), TypeState::Typed(_)));
-    // `tipo: Libro` è testo: fuori dalla cartella dei tipi non nomina
-    // più un tipo, ed è una proprietà qualunque.
+    // `Libro` in testo semplice non porta più a un tipo: è una proprietà.
     assert_eq!(state(&moved, "Dune.md"), TypeState::Untyped);
     let listed: Vec<_> = counts(&moved)
         .unwrap()
@@ -305,6 +336,8 @@ fn the_types_folder_follows_the_setting() {
         matches!(find_type(&off, "Libro"), Err(PluginError::BadArgs(Text::Message(m))) if m.key == E_OFF)
     );
     assert!(counts(&off).unwrap().is_empty());
+    // Con i tipi spenti nessuna nota ha un tipo, e nessuna lo perde.
+    assert_eq!(state(&off, "Alien.md"), TypeState::Untyped);
     let outside = with_types_folder(vault(&docs), "../Tipi");
     assert_eq!(types_folder(&outside), None);
 }
@@ -363,6 +396,12 @@ fn the_registry_wins_over_the_type_and_the_page_says_so() {
     assert_eq!(
         found.properties[1].empty_value(&registry),
         serde_json::json!(false)
+    );
+    // Persone nasce come un elenco vuoto, come nel pannello.
+    registry.types.insert("autore".into(), PropertyType::People);
+    assert_eq!(
+        found.properties[0].empty_value(&registry),
+        serde_json::json!([])
     );
 }
 
@@ -554,6 +593,8 @@ fn every_word_has_both_languages() {
         PropertyType::Select,
         PropertyType::Status,
         PropertyType::Url,
+        PropertyType::Relation,
+        PropertyType::People,
     ] {
         let key = format!("{S_CONFLICT}.{}", kind_id(kind));
         assert!(catalogs[0].entries.contains_key(&key), "{key}");

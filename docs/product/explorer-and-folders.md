@@ -106,8 +106,9 @@ cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati nelle note (i file portati sulla lavagna vanno dove dice
 `canvas.drop_folder`). Nella nota un allegato che si incorpora (un'immagine,
 un PDF) va al cursore in un blocco suo, con una riga vuota fra lui e il testo
-prima e dopo; in una voce, una citazione o una tabella resta dove cade, e un
-allegato scritto come link resta nel testo (`insertReferencesAtCursor`).
+prima e dopo; trascinato dall'albero va nello stesso modo dove lo si lascia,
+anche a metà di una frase. In una voce, una citazione o una tabella resta dove
+cade, e un allegato scritto come link resta nel testo (`insertReferencesAt`).
 Se la cartella non c'è ancora lo dice e non la crea: la crea il
 primo allegato. Una cartella che comincia con `./` segue la nota, come in
 Obsidian: con `./` l'allegato va accanto alla nota, con `./allegati` in una sua
@@ -224,7 +225,10 @@ ci entra. Una cartella con la sua pagina o una nota col nome chiesto fermano
 tutto prima del primo passo; se la creazione fallisce dopo lo spostamento, la
 pagina torna dov'era. Si annulla in un gesto solo: la sottopagina va nel
 cestino e la pagina torna al suo posto. Il link `[[Nome]]` lo scrive la
-testata nel testo aperto.
+testata nel testo aperto. Dalla palette il piano dice che cosa diventa che
+cosa: «Viaggio.md → Viaggio/_index.md», poi la nota che nasce, e sotto la
+didascalia «Note coinvolte» i percorsi (due righe con lo stesso nome di pagina
+si distinguono solo così).
 
 ## Rinominare, spostare e cestinare una cartella
 

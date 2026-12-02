@@ -64,19 +64,34 @@ lo dice.
 
 Con un testo Tutto mostra tre gruppi, nell'ordine:
 
-- **File**: i file il cui nome contiene il testo. Prima i documenti (le note,
-  i documenti di Word, i fogli, le lavagne), nell'ordine di pertinenza che dà
-  l'indice; poi gli altri file che Fub sa mostrare (PDF, immagini, audio,
-  video), che l'indice dei nomi non conosce e che vengono dall'elenco dei file
-  del vault. L'elenco si legge quando il lanciatore si apre, e di nuovo quando
-  i documenti cambiano; se la lettura non è finita, i documenti si vedono subito
-  e i file si aggiungono quando arrivano, senza spostare la riga scelta con le
-  frecce. Per questi conta il nome con l'estensione (`pdf` trova i PDF), e un
-  file che si chiama proprio come si è scritto sale subito dopo i documenti che
-  si chiamano così. Il nome intero di un file con la sua estensione
-  (`Esami.base`, `Capitolo 3.pdf`, `Spese.xlsx`, o la coda del suo path come
-  `Esami/Esami.base`) porta quel file in cima al gruppo, di qualunque tipo, prima
-  delle note che lo citano nel testo; maiuscole e minuscole non contano. Un documento che non è una nota porta l'icona del suo
+- **File**: i file il cui nome contiene il testo: i documenti (le note, i
+  documenti di Word, i fogli, le lavagne) e gli altri file che Fub sa mostrare
+  (PDF, immagini, audio, video), che l'indice dei nomi non conosce e che
+  vengono dall'elenco dei file del vault. L'elenco si legge quando il
+  lanciatore si apre, e di nuovo quando i documenti cambiano; se la lettura non
+  è finita, i documenti si vedono subito e i file si aggiungono quando
+  arrivano, senza spostare la riga scelta con le frecce. Per i file conta il
+  nome con l'estensione (`pdf` trova i PDF). Il gruppo ha un ordine fisso, a
+  gradini, qualunque sia la pertinenza che dà l'indice:
+  1. il file che si chiama proprio come si è scritto, con la sua estensione
+     (`Esami.base`, `Capitolo 3.pdf`, `Spese.xlsx`) o con la coda del suo path
+     (`Esami/Esami.base`, anche senza estensione: `Esami/Statistica esame`), di
+     qualunque tipo;
+  2. i nomi uguali a ciò che si è scritto (`Statistica esame`);
+  3. i nomi che cominciano così (`Statistica esame avanzato`);
+  4. gli altri nomi che lo contengono.
+
+  Maiuscole e minuscole non contano, e nemmeno la codifica degli accenti
+  (una `à` scritta come `a` più l'accento, come la scrive macOS, è la stessa
+  `à`); un accento mancante invece conta. Dentro un gradino i documenti
+  vengono prima degli altri file (la nota `Capitolo 3` prima di
+  `Capitolo 3.pdf`), e fra pari resta l'ordine di pertinenza dell'indice.
+  Tutto il gruppo dei nomi viene prima delle note che citano il testo nel
+  contenuto. Due note con lo stesso nome in cartelle diverse portano accanto
+  al nome, su un gettone, la cartella che le distingue: le ultime cartelle
+  del path, quante ne servono (`Corsi` e `Esami`; `Università › Corsi` e
+  `Lavoro › Corsi`), «radice del vault» per una nota in cima al vault, e
+  l'estensione se anche le cartelle sono le stesse. Un documento che non è una nota porta l'icona del suo
   formato, un file quella della sua specie (un libro per un PDF, un'immagine,
   una nota musicale, uno schermo per un video); una nota porta l'icona delle
   note. Ogni riga, non solo quelle dei file, ha davanti l'icona della sua specie

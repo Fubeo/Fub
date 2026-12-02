@@ -13,6 +13,7 @@ import {
 import type { SyntaxForm } from "../../../../host/contract";
 import { markdownEditingExtensions } from "./commands";
 import { markdownCompletions, type CompletionSources } from "./completions";
+import { embedAnchor } from "./embed-anchor";
 import { linkDialog } from "./link-dialog";
 import { livePreview, type LivePreviewCallbacks } from "./livepreview";
 import { cursorElements } from "./cursor-elements";
@@ -201,7 +202,7 @@ export function createMarkdownProfile(options: MarkdownProfileOptions): Markdown
         bareBrackets,
         cursorElements,
         // «Trasforma in» da tastiera (Mod-Alt-0…8) vale in Scrittura.
-        previewOn ? [livePreview(options.callbacks, syntaxForms), linkDialog(options.completions.searchNotes), blockIdMarks, Prec.high(keymap.of(transformKeymap))] : commentSource(syntaxForms),
+        previewOn ? [livePreview(options.callbacks, syntaxForms), embedAnchor, linkDialog(options.completions.searchNotes), blockIdMarks, Prec.high(keymap.of(transformKeymap))] : commentSource(syntaxForms),
         // I Blocchi stanno dentro Scrittura, sopra la resa viva; la
         // rivelazione dei segni resta quella di `editor.live-reveal`.
         previewOn && blocks !== null ? blocks : [],

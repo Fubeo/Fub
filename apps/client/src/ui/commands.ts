@@ -55,6 +55,7 @@ import { chosenFolder, newEntryPlace } from "../state/new-place";
 import type { Lifetime } from "./lifetime";
 import { notify } from "./notify";
 import { SHELL_KEYS, type ShellCommandId } from "./shell-keys.generated";
+import { readKeys } from "./key-reading";
 
 /// La chiave d'impostazione che tiene la scorciatoia di un comando.
 ///
@@ -561,6 +562,36 @@ export function showComponent(id: string): boolean {
   return true;
 }
 
+/// Se qualcuno sa aprire le righe dei componenti e delle impostazioni: senza
+/// il pannello (una finestra che non lo monta) i comandi che ci portano non
+/// stanno nella palette.
+export function settingRowsReachable(): boolean {
+  return componentRowOpener !== null && settingRowOpener !== null;
+}
+
+/// Chi apre le impostazioni sulla sezione di una riga.
+export type SettingRowOpener = (key: string) => void;
+
+let settingRowOpener: SettingRowOpener | null = null;
+
+/// Registra chi apre le impostazioni sulla riga di una chiave; restituisce chi
+/// la toglie. Vince l'ultima registrazione, come per i componenti.
+export function registerSettingRow(open: SettingRowOpener): () => void {
+  settingRowOpener = open;
+  return () => {
+    if (settingRowOpener === open) settingRowOpener = null;
+  };
+}
+
+/// Apre le impostazioni sulla sezione della chiave `key`; falso se nessuno sa
+/// aprirle. Una chiave che non c'è (il suo componente spento) apre le
+/// impostazioni e basta.
+export function showSetting(key: string): boolean {
+  if (settingRowOpener === null) return false;
+  settingRowOpener(key);
+  return true;
+}
+
 /// Gli accordi riconfigurati, letti dalle impostazioni.
 ///
 /// La mappa è chiave d'impostazione → valore, e non id di comando → accordo:
@@ -996,10 +1027,6 @@ function write(a: Chord): string {
   return [...mods, a.key.length === 1 ? a.key.toUpperCase() : a.key].join("-");
 }
 
-/// Una scorciatoia **come si preme**: `Mod-Shift-f` diventa `Ctrl+Shift+F`, o
-/// `⌘⇧F` su macOS. È la forma da mostrare a chi legge, mai da confrontare; con
-/// più alternative si mostra la prima, e una scorciatoia che non si sa
-/// leggere resta com'è scritta invece di sparire.
 /// Come si leggono i tasti con un nome: `pagedown` non è un tasto che si trova.
 const KEY_NAMES: Record<string, string> = {
   arrowleft: "←",
@@ -1057,6 +1084,12 @@ export function modifierName(
   }
 }
 
+/// Una scorciatoia **come si preme**: `Mod-Shift-f` diventa `Ctrl+Shift+F`, o
+/// `⌘⇧F` su macOS. È la forma da confrontare a vista con ciò che si scrive
+/// (impostazioni, `aria-keyshortcuts` dei menu), mai la chiave di un
+/// confronto; con più alternative si mostra la prima, e una scorciatoia che
+/// non si sa leggere resta com'è scritta invece di sparire. Per mostrarla a
+/// chi legge si passa da `readBinding`.
 export function displayBinding(
   binding: string | null | undefined,
   platform: KeyboardPlatform = keyboardPlatform(globalThis.navigator?.platform ?? ""),
@@ -1079,6 +1112,15 @@ export function displayBinding(
       return parts.join(mac ? "" : "+");
     })
     .join(" ");
+}
+
+/// `displayBinding` nella forma che si legge, uguale in ogni posto che mostra
+/// la scorciatoia (`ui/key-reading.ts`): «Ctrl O», «Ctrl Maiusc ↑».
+export function readBinding(
+  binding: string | null | undefined,
+  platform: KeyboardPlatform = keyboardPlatform(globalThis.navigator?.platform ?? ""),
+): string {
+  return readKeys(displayBinding(binding, platform));
 }
 
 /// I nomi di `KeyboardEvent.key` che l'accordo scrive minuscoli.

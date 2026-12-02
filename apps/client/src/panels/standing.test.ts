@@ -87,6 +87,46 @@ describe("il chip dello stato", () => {
     chip.destroy();
   });
 
+  it("in sola lettura il perché sta nel suggerimento del chip, e il lettore di schermo lo dice", () => {
+    // Con la barra ritirata la riga «Sola lettura» sopra i comandi non si
+    // vede: resta il chip, e deve dire lo stesso perché.
+    const reason = "Perché chi l'ha scritto lo ha protetto contro le modifiche.";
+    const readonly: SurfaceStandingState = {
+      kind: "readonly",
+      text: "Sola lettura",
+      title: "Sola lettura, per non rovinare il file",
+      body: "Fub lo apre in lettura.",
+      source: reason,
+      reason,
+      recording: false,
+    };
+    const chip = createStandingChip();
+    document.body.append(chip.element);
+    chip.follow(source(readonly).standing);
+    const button = chip.element.querySelector<HTMLButtonElement>(".pane-standing-chip")!;
+    const said = chip.element.querySelector<HTMLElement>('[role="status"]')!;
+    const tip = t("document.standing.tip", { title: readonly.title, reason });
+    expect(tip).toContain(reason);
+    expect(said.textContent).toBe(t("document.standing.announce.reason", { state: readonly.text, title: readonly.title, reason }));
+    expect(said.textContent).toContain(reason);
+    // Il suggerimento è la descrizione del chip appena ha il fuoco, senza `title`.
+    button.focus();
+    const described = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toBe(tip);
+    expect(button.hasAttribute("title")).toBe(false);
+    chip.destroy();
+  });
+
+  it("senza un perché il suggerimento è il titolo, come prima", () => {
+    const chip = createStandingChip();
+    document.body.append(chip.element);
+    chip.follow(source(CLOSED).standing);
+    const button = chip.element.querySelector<HTMLButtonElement>(".pane-standing-chip")!;
+    button.focus();
+    expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe(CLOSED.title);
+    chip.destroy();
+  });
+
   it("dice lo stato, si annuncia una volta, e apre il riquadro con le voci", () => {
     const chip = createStandingChip();
     document.body.append(chip.element);

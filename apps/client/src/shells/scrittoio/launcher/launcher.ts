@@ -23,7 +23,7 @@ import { DURATION, animate, motionLevel, prepareExit } from "../../../moto";
 import { pageName } from "../../../rules/mirrored";
 import { focusEditor } from "../../../state/document-controller";
 import { identifier, trapFocus } from "../../../ui/a11y";
-import { allCommands, ariaBinding, displayBinding, matchesBinding } from "../../../ui/commands";
+import { allCommands, ariaBinding, displayBinding, matchesBinding, readBinding } from "../../../ui/commands";
 import { scopeLabel } from "../../../ui/palette";
 import { highlighted, markedTerms } from "../../../ui/highlight";
 import { FORMAT_ICON, formatKindOf } from "../../../ui/format-kind";
@@ -218,7 +218,7 @@ function withKey(sentence: string, key: string): PreviewFact["parts"] {
 function fillSuggestion(note: HTMLElement, said: string, create: string | undefined): void {
   const head = document.createElement("b");
   head.textContent = said;
-  const keys = create === undefined ? [">"] : [displayBinding(CREATE_CHORD), ">"];
+  const keys = create === undefined ? [">"] : [readBinding(CREATE_CHORD), ">"];
   const sentence = create === undefined
     ? t("launcher.note.suggest.commands", { commands: KEY_MARK })
     : t("launcher.note.suggest.create", { key: KEY_MARK, name: create, commands: KEY_MARK });
@@ -249,7 +249,7 @@ function cardOf(row: Row): PreviewCard | null {
     case "command": {
       const entry = row.entry;
       const facts: PreviewFact[] = [];
-      const chord = displayBinding(entry.binding);
+      const chord = readBinding(entry.binding);
       if (chord) facts.push({ icon: "keyboard", parts: [{ key: chord }] });
       // Il raggio di un comando del nucleo: che cosa tocca, e se si torna
       // indietro. Uno che non si annulla lo dice col segno d'avviso.
@@ -267,14 +267,14 @@ function cardOf(row: Row): PreviewCard | null {
     case "block": {
       const facts: PreviewFact[] = [];
       const syntax = markdownHint(row.entry.id);
-      const chord = displayBinding(row.entry.binding);
+      const chord = readBinding(row.entry.binding);
       if (syntax) facts.push({ icon: "keyboard", parts: withKey(t("launcher.preview.block.syntax", { syntax: KEY_MARK }), syntax) });
       else if (chord) facts.push({ icon: "keyboard", parts: [{ key: chord }] });
       facts.push({ icon: "pen", parts: [t("launcher.preview.block.where")] });
       return { key: row.key, icon: blockIcon(row.entry.id), title: row.entry.title, text: row.entry.description, facts };
     }
     case "help": {
-      const chord = displayBinding(row.entry.binding);
+      const chord = readBinding(row.entry.binding);
       return {
         key: row.key,
         icon: ROW_ICON.help,
@@ -558,6 +558,17 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
           // L'icona davanti alla riga è quella del formato di un documento che
           // non è una nota, o della specie di un file (un PDF, un'immagine).
           named(pageName(row.doc));
+          // Un nome che nell'elenco c'è due volte porta accanto la cartella
+          // che lo distingue, leggibile come il nome (UX-2800).
+          if (row.place) {
+            const where = el("span", "launcher-row-where");
+            const folder = iconEl("folder");
+            folder?.setAttribute("aria-hidden", "true");
+            const words = document.createElement("span");
+            words.textContent = row.place;
+            where.append(...(folder ? [folder] : []), words);
+            main.append(where);
+          }
           if (row.snippet) {
             // Trovata nel testo: a destra il punto trovato, con le parole
             // cercate, al posto della cartella (che dice l'anteprima).
@@ -585,7 +596,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
             meta.textContent = row.entry.unavailable;
           } else {
             explained(row.entry.description);
-            typed(displayBinding(row.entry.binding));
+            typed(readBinding(row.entry.binding));
           }
           // Il raggio di un comando del nucleo lo mostra l'anteprima; chi
           // ascolta lo sente con la riga, come la descrizione.
@@ -594,11 +605,11 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
         case "block":
           named(row.entry.title);
           explained(row.entry.description);
-          typed(markdownHint(row.entry.id) ?? displayBinding(row.entry.binding));
+          typed(markdownHint(row.entry.id) ?? readBinding(row.entry.binding));
           break;
         case "help":
           named(row.entry.title);
-          typed(displayBinding(row.entry.binding));
+          typed(readBinding(row.entry.binding));
           break;
         case "action":
           title.textContent = row.title;

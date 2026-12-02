@@ -10,6 +10,7 @@ import { EN_ESPLORA } from "./catalog-en-esplora";
 import { EN_TELEFONO } from "./catalog-en-telefono";
 import { EN_LAVAGNA } from "./catalog-en-lavagna";
 import { EN_MENU } from "./catalog-en-menu";
+import { EN_TIPI } from "./catalog-en-tipi";
 
 /// L'inglese. Il tipo è ciò che lo tiene completo: togliere una riga qui è un
 /// errore di compilazione, non una chiave nuda scoperta da qualcuno.
@@ -19,4 +20,5 @@ export const EN: Record<Key, string> = {
   ...EN_TELEFONO,
   ...EN_LAVAGNA,
   ...EN_MENU,
+  ...EN_TIPI,
 };

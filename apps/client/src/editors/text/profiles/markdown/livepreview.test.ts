@@ -260,13 +260,23 @@ describe("wikilink", () => {
     ]);
   });
 
-  it("l'embed `![[..]]` nasconde anche il `!`", () => {
+  it("l'embed `![[..]]` mette l'icona al posto di `![[` e nasconde `]]`", () => {
     const ds = decorate("![[Foto]]");
-    expect(ofKind(ds, "hide").map((d) => [d.from, d.to])).toEqual([
-      [0, 3],
-      [7, 9],
-    ]);
-    expect(ofKind(ds, "wikilink")).toEqual([{ from: 3, to: 7, kind: "wikilink", data: "Foto" }]);
+    expect(ofKind(ds, "embed-icon")).toEqual([{ from: 0, to: 3, kind: "embed-icon", data: "Foto" }]);
+    expect(ofKind(ds, "hide").map((d) => [d.from, d.to])).toEqual([[7, 9]]);
+    expect(ofKind(ds, "wikilink")).toEqual([{ from: 0, to: 7, kind: "wikilink", data: "Foto", embed: true }]);
+  });
+
+  // UX-2805: l'embed di un foglio scritto sotto una frase, nello stesso
+  // paragrafo, non diventa scheda ma resta un embed: l'icona della specie e
+  // la pastiglia, non un collegamento qualunque.
+  it("un embed in una frase si vede come embed, con l'icona della specie", () => {
+    const doc = "frase\n![[Spese e voti.xlsx#Voti!A1:C12]]";
+    const ds = decorate(doc);
+    expect(ofKind(ds, "embed-icon")).toEqual([{ from: 6, to: 9, kind: "embed-icon", data: "Spese e voti.xlsx" }]);
+    expect(ofKind(ds, "wikilink")).toEqual([{ from: 6, to: doc.length - 2, kind: "wikilink", data: "Spese e voti.xlsx#Voti!A1:C12", embed: true }]);
+    // Un wikilink resta un collegamento.
+    expect(ofKind(decorate("frase [[Spese e voti.xlsx]]"), "wikilink")).toEqual([{ from: 8, to: 25, kind: "wikilink", data: "Spese e voti.xlsx" }]);
   });
 
   it("sulla riga attiva la sorgente resta ma il link è ancora cliccabile", () => {
@@ -589,7 +599,8 @@ describe("commenti, formule in riga, ID di blocco ed embed dimensionati", () => 
 
   it("un embed con dimensione mostra il bersaglio e nasconde la misura", () => {
     const ds = decorate("![[video.mp4|320]]");
-    expect(ofKind(ds, "wikilink").map((d) => [d.from, d.to])).toEqual([[3, 12]]);
+    expect(ofKind(ds, "embed-icon").map((d) => [d.from, d.to])).toEqual([[0, 3]]);
+    expect(ofKind(ds, "wikilink").map((d) => [d.from, d.to])).toEqual([[0, 12]]);
     expect(ofKind(ds, "hide")).toContainEqual({ from: 12, to: 18, kind: "hide" });
   });
 });

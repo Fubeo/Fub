@@ -112,6 +112,12 @@ pub(super) fn editor_settings() -> Vec<SettingSpec> {
                 true,
             ),
             (
+                EDITOR_TAB_FOCUS,
+                C_EDITOR_TAB_FOCUS,
+                C_EDITOR_TAB_FOCUS_DESC,
+                false,
+            ),
+            (
                 EDITOR_STRICT_LINE_BREAKS,
                 C_EDITOR_STRICT_LINE_BREAKS,
                 C_EDITOR_STRICT_LINE_BREAKS_DESC,

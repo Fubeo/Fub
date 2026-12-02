@@ -40,9 +40,38 @@ const AUTHOR_KEYS = ["author", "autore", "authors", "autori"];
 
 /// Le chiavi che il frontespizio non mostra fra le proprietà: quelle che la
 /// testata della nota disegna a modo suo (`PAGE_KEYS` e `FACT_KEYS` in
-/// `markdown/page/featured.ts`), il tipo, il titolo e l'autore, che il
-/// frontespizio dice già.
-const NOT_SHOWN = new Set(["icon", "cover", "cover-y", "cssclasses", "tags", "tag", "tipo", "title", "titolo", "aliases", "alias", ...AUTHOR_KEYS]);
+/// `markdown/page/featured.ts`), il titolo e l'autore, che il frontespizio
+/// dice già. `tipo` sta fuori solo quando nomina un tipo di Fub
+/// (`typeIsNoteType`).
+const NOT_SHOWN = new Set(["icon", "cover", "cover-y", "cssclasses", "tags", "tag", "title", "titolo", "aliases", "alias", ...AUTHOR_KEYS]);
+
+/// La chiave con cui una nota dice il suo tipo (`TYPE_KEY` di
+/// `state/note-types.ts`, che l'esportazione non importa).
+const TYPE_KEY = "tipo";
+
+/// Se il valore di `tipo` nomina un tipo di Fub: lo dice il core
+/// (`note.type.get`, letto da `noteTypeOf` in `state/note-types.ts`); qui la
+/// regola non si rifà.
+export type NamesNoteType = (raw: string) => Promise<boolean>;
+
+/// Se il `tipo` della nota è un tipo di Fub, e quindi non una proprietà del
+/// frontespizio: un tipo vero (`[[Tipi/Libro]]`, o il nome di un tipo che
+/// c'è) o uno perso col percorso dei tipi. `tipo: cliente`, scritto come in
+/// Obsidian, è una proprietà della persona (UX-3800) e si mostra. Senza chi
+/// risponde, o se la domanda non riesce, `tipo` si mostra: è testo della
+/// persona, e mostrarlo non perde niente. Un valore che non è testo (un
+/// numero, un elenco) per il core non nomina un tipo.
+export async function typeIsNoteType(properties: readonly { readonly key: string; readonly value: unknown }[], namesNoteType: NamesNoteType | undefined): Promise<boolean> {
+  if (!namesNoteType) return false;
+  let raw: unknown;
+  for (const { key, value } of properties) if (key === TYPE_KEY) raw = value;
+  if (typeof raw !== "string" || raw.trim() === "") return false;
+  try {
+    return await namesNoteType(raw);
+  } catch {
+    return false;
+  }
+}
 
 /// Quante proprietà stanno in evidenza (`FEATURED_LIMIT` della testata).
 const FEATURED = 4;
@@ -70,14 +99,16 @@ export function propertyText(value: unknown): string {
 
 /// Dal frontmatter della nota: l'icona, l'autore e le proprietà in evidenza
 /// (le prime quattro che il frontespizio può mostrare, nell'ordine del file).
-export function coverFactsOf(properties: readonly { readonly key: string; readonly value: unknown }[]): { icon: string | null; author: string; properties: CoverProperty[] } {
+/// `noteType` dice se `tipo` nomina un tipo di Fub (`typeIsNoteType`): allora
+/// non è una proprietà; se no si mostra come le altre.
+export function coverFactsOf(properties: readonly { readonly key: string; readonly value: unknown }[], noteType = false): { icon: string | null; author: string; properties: CoverProperty[] } {
   const last = new Map<string, unknown>();
   for (const { key, value } of properties) last.set(key, value);
   const author = AUTHOR_KEYS.map((key) => propertyText(last.get(key))).find((text) => text !== "") ?? "";
   const shown: CoverProperty[] = [];
   for (const [key, value] of last) {
     if (shown.length >= FEATURED) break;
-    if (NOT_SHOWN.has(key.toLowerCase())) continue;
+    if (NOT_SHOWN.has(key.toLowerCase()) || (noteType && key === TYPE_KEY)) continue;
     const text = propertyText(value);
     if (text) shown.push({ label: key, value: text });
   }

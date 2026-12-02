@@ -633,13 +633,17 @@ describe("il pigro alla prova (T89)", () => {
     await waitFor("la banda dice «Tutto salvato» all'apertura", () => savingBand() === t("frame.status.saved"));
 
     /// Un gesto, senza salvare niente a mano: la lavagna va sul disco da sé,
-    /// e la banda passa da «Da salvare: 1» a «Tutto salvato».
+    /// e la banda passa da «Non salvato» (la parola della testata), forse per
+    /// «Salvataggio…», a «Tutto salvato».
     const gesture = async (what: string, act: () => void): Promise<void> => {
       const writes = boardWrites(host);
       const band = bandLog();
       act();
       await saved(host, writes, what);
-      expect(band(), `${what}: la banda`).toEqual([t("frame.status.unsaved", { count: 1 }), t("frame.status.saved")]);
+      const seen = band();
+      expect(seen[0], `${what}: la banda`).toBe(t("save.unsaved"));
+      expect(seen[seen.length - 1], `${what}: la banda`).toBe(t("frame.status.saved"));
+      expect(seen.filter((said) => said !== t("save.saving")), `${what}: la banda`).toEqual([t("save.unsaved"), t("frame.status.saved")]);
     };
 
     await gesture("la scheda spostata dalla testata", () =>

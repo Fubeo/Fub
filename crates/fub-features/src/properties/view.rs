@@ -605,15 +605,22 @@ fn widget(
             value: Some(format!("{:04}-{:02}-{:02}", d.year, d.month, d.day)),
             action,
         }),
-        PropertyValue::Date(_) => UiNode::new(UiKind::TextInput {
-            field: key.to_string(),
-            label,
-            value: raw
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            placeholder: None,
-            action,
+        // Data e ora: la shell che conosce `DATE_TIME_NS` la mostra nella
+        // lingua di chi la usa, col calendario; quella che non lo conosce
+        // disegna il campo di testo con la forma del file, com'era prima.
+        PropertyValue::Date(_) => UiNode::new(UiKind::Custom {
+            ns: DATE_TIME_NS.to_string(),
+            payload: serde_json::json!({}),
+            fallback: vec![UiNode::new(UiKind::TextInput {
+                field: key.to_string(),
+                label,
+                value: raw
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+                placeholder: None,
+                action,
+            })],
         }),
         PropertyValue::Link(t) => UiNode::new(UiKind::TextInput {
             field: key.to_string(),

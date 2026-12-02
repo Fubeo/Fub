@@ -212,6 +212,37 @@ describe("il menu «/» nel testo", () => {
     }
   });
 
+  it("dopo Esc un altro «/» riapre il pannello sul «/» lasciato, senza scrivere «//»", () => {
+    const { engine, view, type, panel, panels, destroy } = editor();
+    try {
+      engine.setDoc("Riga prima.\n");
+      view.dispatch({ selection: EditorSelection.cursor(engine.getDoc().length) });
+      type("/");
+      panel().events.dismiss();
+      expect(openSlashMenu(view.state)).toBeNull();
+      expect(engine.getDoc()).toBe("Riga prima.\n/");
+      type("/");
+      expect(engine.getDoc()).toBe("Riga prima.\n/");
+      expect(openSlashMenu(view.state)).toMatchObject({ from: 12, query: "" });
+      expect(panels).toHaveLength(2);
+      // Riaperto, il pannello riceve ciò che si scrive come la prima volta.
+      type("ti");
+      expect(openSlashMenu(view.state)).toMatchObject({ from: 12, query: "ti" });
+      // Di nuovo Esc e «/»: si riapre ancora, il testo non cresce.
+      panel().events.dismiss();
+      view.dispatch({ changes: { from: 13, to: 15 }, selection: EditorSelection.cursor(13), userEvent: "delete.backward" });
+      type("/");
+      expect(engine.getDoc()).toBe("Riga prima.\n/");
+      expect(openSlashMenu(view.state)).toMatchObject({ from: 12, query: "" });
+      // Col pannello aperto il secondo «/» resta testo: «//» si scrive così.
+      type("/");
+      expect(engine.getDoc()).toBe("Riga prima.\n//");
+      expect(openSlashMenu(view.state)).toBeNull();
+    } finally {
+      destroy();
+    }
+  });
+
   it("dentro una parola e nel codice resta testo", () => {
     const { engine, view, type, destroy } = editor();
     try {

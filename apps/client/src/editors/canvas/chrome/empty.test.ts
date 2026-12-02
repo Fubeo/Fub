@@ -172,6 +172,44 @@ describe("«Scrivi una scheda»", () => {
   });
 });
 
+// UX-2806: la lavagna vuota propone «Scrivi una scheda» e il doppio clic nel
+// vuoto; ogni gesto che dice deve funzionare davvero, scrittura compresa, e
+// «Aggiungi testo» non promette una scorciatoia che non ha (Ctrl+/ è la
+// ricerca dei comandi, IMP-2807).
+describe("ciò che la lavagna vuota propone funziona davvero", () => {
+  it("«Scrivi una scheda»: il testo battuto entra nella scheda", () => {
+    const { engine, host } = mounted();
+    press(buttonNamed(host, t("canvas.blank.write")));
+    const field = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")!;
+    expect(document.activeElement).toBe(field);
+    field.value = "Idea per la tesi";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(cardsOf(engine)).toMatchObject([{ type: "text", text: "Idea per la tesi" }]);
+    engine.destroy();
+  });
+
+  it("il doppio clic nel vuoto, che la terza riga propone, mette una scheda già in scrittura", () => {
+    const { engine, host } = mounted();
+    expect(linesOf(host)).toContain(t("canvas.blank.3"));
+    host.querySelector<HTMLElement>(".canvas-viewport")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: 300, clientY: 200 }));
+    expect(cardsOf(engine)).toMatchObject([{ type: "text" }]);
+    expect(host.querySelector(".canvas-text-editor, .canvas-text-live")).not.toBeNull();
+    expect(blankOf(host).hidden).toBe(true);
+    engine.destroy();
+  });
+
+  it("«Aggiungi testo» apre una scheda in scrittura, senza promettere un tasto che non ha", () => {
+    const { engine, host } = mounted();
+    const add = engine.commands().find((command) => command.id === "canvas.add.text")!;
+    expect(add.keys).toEqual([]);
+    add.run();
+    expect(cardsOf(engine)).toMatchObject([{ type: "text" }]);
+    expect(host.querySelector(".canvas-text-editor, .canvas-text-live")).not.toBeNull();
+    engine.destroy();
+  });
+});
+
 describe("«Aggiungi file…»", () => {
   it("il selettore del sistema manda i file al deposito, come un rilascio", async () => {
     const deposit = vi.fn(async () => ["attachments/foto.png"]);

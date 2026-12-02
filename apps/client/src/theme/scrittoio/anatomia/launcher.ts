@@ -16,7 +16,7 @@ export const LAUNCHER: PartAnatomy = {
     { name: "export-form", states: [S("rest"), S("focused")], hooks: ["vault-export-options", "vault-export-option", "vault-export-result", "vault-export-summary", "vault-export-notes", "vault-export-note"] },
     // «Importa note…»: la sorgente, poi il piano e l'esito con ciò che non passa.
     { name: "import-form", states: [S("rest"), S("focused"), S("dragging")], hooks: ["note-import", "note-import-fields", "note-import-file", "note-import-file-name", "note-import-status", "note-import-plan", "note-import-plan-title", "note-import-tally", "note-import-docs", "note-import-doc", "note-import-more", "note-import-losses", "note-import-loss", "note-import-remote", "note-import-token", "note-import-token-state", "note-import-token-row"] },
-    { name: "command-plan", states: REST, hooks: ["palette-summary", "palette-plan", "palette-error"] },
+    { name: "command-plan", states: REST, hooks: ["palette-summary", "palette-plan-caption", "palette-plan", "palette-error"] },
     { name: "dialog-actions", states: INTERACTIVE, hooks: ["palette-actions", "primary", "danger"] },
     { name: "compare", states: REST, hooks: ["compare-box", "compare-lines", "compare-line"] },
     // Il lanciatore unificato (`shells/scrittoio/launcher/`): velo e superficie,
@@ -28,7 +28,7 @@ export const LAUNCHER: PartAnatomy = {
     // «Esc» in fondo al campo: chiude anche col puntatore.
     { name: "unified-close", states: [S("rest"), S("hover")], hooks: ["launcher-close"] },
     { name: "unified-modes", states: SELECTABLE, hooks: ["launcher-modes", "launcher-mode", "launcher-mode-tile"] },
-    { name: "unified-rows", states: SELECTABLE, hooks: ["launcher-list", "launcher-highlight", "launcher-group", "launcher-row", "launcher-row-icon", "launcher-row-title", "launcher-row-meta", "launcher-note", "launcher-note-key"] },
+    { name: "unified-rows", states: SELECTABLE, hooks: ["launcher-list", "launcher-highlight", "launcher-group", "launcher-row", "launcher-row-icon", "launcher-row-title", "launcher-row-where", "launcher-row-meta", "launcher-note", "launcher-note-key"] },
     { name: "unified-preview", states: REST, hooks: ["launcher-preview", "launcher-preview-sheet", "launcher-preview-page", "launcher-preview-meta", "launcher-preview-fact", "launcher-preview-note", "launcher-preview-card", "launcher-preview-tile", "launcher-preview-title", "launcher-preview-text", "launcher-preview-key"] },
     { name: "unified-foot", states: REST, hooks: ["launcher-foot"] },
     { name: "unified-panel", states: INTERACTIVE, hooks: ["launcher-panel"] },

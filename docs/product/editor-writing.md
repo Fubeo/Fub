@@ -156,8 +156,10 @@ Le regole:
 - i tasti si scrivono come nel prototipo, separati da uno spazio e coi nomi
   della lingua dell'interfaccia («Ctrl Invio», «Maiusc», «Canc», «Spazio»,
   «PgGiù»; in inglese «Enter», «Shift», «Del»), dal catalogo
-  (`ui/spoken-keys.ts`, come i menu, che però scrivono Invio col suo segno ↵);
-  le Preferenze, dove si scrive una scorciatoia, la tengono col «+»;
+  (`ui/spoken-keys.ts`, usato anche da `ui/key-reading.ts` per menu, palette e
+  pillola, che scrivono Invio col suo segno ↵); la forma col «+» resta nelle
+  Preferenze, dove si scrive la scorciatoia, e nei suggerimenti sopra i
+  bottoni;
 - la riga cambia dopo una pausa breve (almeno 300 ms senza battute), non a
   ogni battuta né a ogni freccia, e non chiede niente al backend;
 - quando lo spazio non basta (una finestra stretta, la somma delle celle scelte
@@ -235,8 +237,37 @@ foglio, in ogni editor di testo che non sia un campo:
   cambiato o il cursore si è mosso. Scrivere dentro una riga che sta già a metà
   non fa scorrere.
 
+## Uscire dal testo con la tastiera
+
+Nel testo di una nota, in Scrittura e in Sorgente, Tab rientra: una voce
+d'elenco, una colonna, un blocco di codice. Chi usa solo la tastiera ne esce
+in tre modi, uguali nell'editor dei documenti Word:
+
+- **Esc, poi Tab** (o Maiusc+Tab) entro due secondi porta il fuoco al
+  controllo dopo (o prima). Esc fa anche il suo lavoro di sempre (sceglie il
+  blocco del cursore) e il lettore di schermo dice «Premi Tab per uscire dal
+  testo, Maiusc+Tab per tornare indietro.». Un tasto qualunque dopo Esc ritira
+  l'uscita. Un Esc che chiude qualcosa (il menu «/», un suggerimento, la
+  ricerca) non la concede: chiude e basta. Con Vim acceso Esc è di Vim.
+- **L'impostazione** Editor › «Tab sposta il fuoco» (`editor.tab-focus`, di
+  serie spenta): accesa, Tab e Maiusc+Tab spostano sempre il fuoco e nel testo
+  non rientrano più.
+- **F6** porta alla zona seguente della finestra, da ovunque.
+
+L'ordine del Tab è quello che si vede: la testata della pagina (icona,
+strumenti, titolo, proprietà), poi il testo, poi la regione dopo l'editor.
+Tab che esce dal testo va al primo controllo dopo l'editor; Maiusc+Tab
+all'ultima voce della testata, e da lì all'indietro il titolo e gli
+strumenti. Tab dall'ultima voce della testata torna nel testo, con la
+selezione di prima. Dopo l'ultimo controllo della finestra si riparte dal primo.
+
 ## Dove sta nel codice
 
+- `apps/client/src/editors/core/tab-exit.ts`: la regola dell'uscita col Tab e
+  la lettura di `editor.tab-focus`; `editors/text/tab-exit.ts`: la parte di
+  CodeMirror (`armTabExit`, l'Esc dei blocchi in `blocks/selection.ts`, dove
+  va il fuoco che esce e `textLeadIn`, la testata che viene prima del testo);
+  `editors/rich/engine.ts`: la stessa regola nel documento;
 - `apps/client/src/editors/text/profiles/markdown/surface.ts`: le tre modalità
   (`MARKDOWN_MODES`), `markdownModeOf`, il montaggio dei blocchi in Scrittura
   e il cambio di `editor.blocks` sulla vista aperta; `blocks/keys.ts`: i tasti

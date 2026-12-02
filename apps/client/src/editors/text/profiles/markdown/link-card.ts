@@ -227,10 +227,29 @@ export class LinkCardWidget extends WidgetType {
     return other.url === this.url && JSON.stringify(other.state) === JSON.stringify(this.state);
   }
   get estimatedHeight(): number { return this.state.kind === "card" ? 84 : 44; }
+  /// La scheda dentro un posto (`cm-fub-link-card-slot`, `flow-root`) che ne
+  /// contiene i margini: CodeMirror misura un widget di blocco sul bordo del
+  /// suo elemento, margini esclusi, e coi margini sulla scheda ogni riga sotto
+  /// finiva più in basso della sua altezza misurata (IMP-155).
   toDOM(): HTMLElement {
+    const slot = document.createElement("div");
+    slot.className = "cm-fub-link-card-slot";
+    slot.contentEditable = "false";
+    slot.append(this.card());
+    return slot;
+  }
+  /// Le coordinate della scheda, non del posto: chi le chiede vuole i bordi
+  /// che si vedono. Un filo all'inizio (`pos` 0) o alla fine.
+  coordsAt(dom: HTMLElement, pos: number): { left: number; right: number; top: number; bottom: number } | null {
+    const card = dom.firstElementChild;
+    if (!card) return null;
+    const box = card.getBoundingClientRect();
+    const x = pos === 0 ? box.left : box.right;
+    return { left: x, right: x, top: box.top, bottom: box.bottom };
+  }
+  private card(): HTMLElement {
     const root = document.createElement("div");
     root.className = "cm-fub-link-card";
-    root.contentEditable = "false";
     root.dataset.state = this.state.kind;
     root.dataset.url = this.url;
     root.setAttribute("role", "group");

@@ -5,15 +5,18 @@
 // si scrive tutto. Le parole, il riquadro e le azioni.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import closedFixture from "../../__fixtures__/rich-closed.json";
+import projectionFixture from "../../__fixtures__/rich-projection.json";
 import type { SurfaceStandingState } from "../core/registry";
-import { t } from "../../i18n/strings";
+import { plural, t } from "../../i18n/strings";
+import { commentThreads } from "./comments";
 import { RichEngine } from "./engine";
 import type { ReadOnlyReason } from "./projection";
-import { richStanding } from "./standing";
+import { readOnlyNotice, richStanding } from "./standing";
 import * as engineModule from "./engine";
 import { mountRichSurface, RICH_PROFILE } from "./surface";
 
 const CLOSED = closedFixture.source;
+const PROJECTION = projectionFixture.source;
 const SOURCE = JSON.stringify({
   format: "fub-rich",
   version: 1,
@@ -40,6 +43,22 @@ function standing(source: string, review = true) {
 
 const REASONS: readonly ReadOnlyReason[] = ["revisions", "track_changes", "protected", "projection", "codec", "import"];
 
+describe("la riga della sola lettura sopra i comandi", () => {
+  for (const reason of REASONS) {
+    it(`per «${reason}» dice perché e che i comandi sono spenti`, () => {
+      const { engine } = standing(JSON.stringify({ ...JSON.parse(SOURCE), readonly: reason }));
+      expect(readOnlyNotice(engine)).toBe(t("rich.ribbon.readonly.notice", { reason: t(`rich.readonly.${reason}`) }));
+    });
+  }
+
+  it("tace quando il documento si scrive o non si legge", () => {
+    const { engine } = standing(SOURCE);
+    expect(readOnlyNotice(engine)).toBeNull();
+    engine.setDoc("{");
+    expect(readOnlyNotice(engine)).toBeNull();
+  });
+});
+
 describe("lo stato del documento", () => {
   for (const reason of REASONS) {
     it(`in sola lettura per «${reason}» dice perché e offre di cercare`, () => {
@@ -50,6 +69,9 @@ describe("lo stato del documento", () => {
       expect(state.title).toBe(t("rich.standing.readonly.title"));
       expect(state.body).toBe(t("rich.standing.readonly.body"));
       expect(state.source).toBe(t("rich.standing.reason", { reason: t(`rich.readonly.${reason}`) }));
+      // Lo stesso perché, per il suggerimento del chip: con la barra ritirata
+      // la riga sopra i comandi non si vede.
+      expect(state.reason).toBe(state.source);
       expect(state.actions!.map((action) => action.label)).toEqual([t("rich.standing.find")]);
       state.actions![0]!.run();
       expect(find).toHaveBeenCalledTimes(1);
@@ -130,6 +152,33 @@ describe("lo stato del documento", () => {
     expect(state.body).toBe(t("rich.standing.body.body"));
     expect(state.source).toBe(t("rich.standing.body.source", { format: t("rich.prop.format.docx") }));
     expect(state.actions ?? []).toEqual([]);
+  });
+
+  // IMP-422: in «Solo il testo» il commento del relatore c'era, ma soltanto
+  // nella scheda Commenti, e chi lo cercava non la trovava. Il chip la apre.
+  it("con dei commenti offre di leggerli, in «Solo il testo» come quando si scrive tutto", () => {
+    const withComments = JSON.parse(PROJECTION);
+    const body = JSON.stringify({ ...withComments, body_only: true });
+    for (const [source, kind] of [[body, "body"], [PROJECTION, "writes"]] as const) {
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      const engine = new RichEngine(parent, { label: () => "documento", onChange: () => {}, onSelectionChange: () => {} });
+      engines.push(engine);
+      engine.setDoc(source);
+      const show = vi.fn();
+      const count = () => commentThreads(engine.state.doc).length;
+      expect(count()).toBeGreaterThan(0);
+      const state = richStanding(engine, { format: "docx", review: true, find: () => {}, comments: { count, show } })()!;
+      expect(state.kind).toBe(kind);
+      const read = plural(count(), "rich.standing.comments.one", "rich.standing.comments", { count: count() });
+      const action = state.actions!.find((each) => each.label === read);
+      expect(action, `${kind}: «${read}» fra le azioni`).toBeDefined();
+      action!.run();
+      expect(show).toHaveBeenCalledTimes(1);
+      // Senza il pannello (una scheda della lavagna) non si offre.
+      const bare = richStanding(engine, { format: "docx", review: true, find: () => {} })()!;
+      expect(bare.actions?.some((each) => each.label === read) ?? false).toBe(false);
+    }
   });
 
   it("dove si scrive tutto offre di registrare, e registrando lo dice", () => {

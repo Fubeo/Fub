@@ -2,6 +2,7 @@
 //! tipizzare, rinominare, cancellare, alias e migrazione delle chiavi.
 
 use super::*;
+use crate::property_kinds::{kind_id, kind_key, PROPERTY_KINDS};
 
 /// I comandi delle proprietà della nota e del vault.
 pub struct PropertiesCommands;
@@ -36,7 +37,21 @@ impl CommandProvider for PropertiesCommands {
                 .with_scope(CommandScope::writing(CommandReach::Document)),
             command(PROPERTY_TYPE_SET)
                 .with_param(parameter(PROPERTY_TYPE_SET, KEY, ParamKind::Text).required())
-                .with_param(parameter(PROPERTY_TYPE_SET, "type", ParamKind::Text).required())
+                .with_param(
+                    parameter(
+                        PROPERTY_TYPE_SET,
+                        "type",
+                        // Il dialogo offre i tipi col loro nome, nell'ordine
+                        // dei menu; nel registro va l'id (`select`).
+                        ParamKind::Choice(
+                            PROPERTY_KINDS
+                                .iter()
+                                .map(|kind| Choice::new(kind_id(*kind), Text::key(kind_key(*kind))))
+                                .collect(),
+                        ),
+                    )
+                    .required(),
+                )
                 .with_scope(CommandScope::writing(CommandReach::Settings).irreversible()),
             command(PROPERTY_KEY_RENAME)
                 .with_param(parameter(PROPERTY_KEY_RENAME, OLD_KEY, ParamKind::Text).required())
@@ -399,8 +414,8 @@ fn set_property_type(
     let value = serde_json::to_string(&types)
         .map_err(|e| PluginError::Internal(format!("{TYPES_KEY}: {e}").into()))?;
     let summary = Text::message(
-        P_TYPE,
-        vec![Arg::text(KEY, key), Arg::text(VALUE, raw_type)],
+        format!("{P_TYPE}.{}", kind_id(kind)),
+        vec![Arg::text(KEY, key)],
     );
     if mode.is_dry_run() {
         return Ok(

@@ -11,6 +11,7 @@ import {
 } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { isolateHistory } from "@codemirror/commands";
+import { startCompletion } from "@codemirror/autocomplete";
 import { indentUnit, syntaxTree } from "@codemirror/language";
 import type { SyntaxNodeRef } from "@lezer/common";
 import { taskChecked } from "../../../../rules/mirrored";
@@ -22,6 +23,7 @@ import { withLineBreaks } from "../../line-breaks";
 import { smartLists } from "../../smart-lists";
 import { addProperty, moveProperty } from "./properties";
 import { frontmatterRange } from "./render";
+import { moveToColumn } from "./callout";
 import { toggleFormat } from "./format-toggle";
 import { renumberChanges, renumberLists } from "./renumber";
 
@@ -248,6 +250,20 @@ export const toggleInlineCode: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 export const toggleWikilink = toggleWrap("[[", "]]");
+/// Dopo il wikilink di Ctrl K (UX-1805): col cursore in un `[[]]` vuoto si
+/// apre subito la scelta della nota, come il prototipo («Collega a una
+/// nota…»). Chi premeva Ctrl K per altro vede che sta scrivendo un link, e
+/// Esc lo lascia lì da togliere con un altro Ctrl K.
+export function openLinkChoice(view: EditorView): boolean {
+  const { main } = view.state.selection;
+  if (main.empty && view.state.sliceDoc(main.head - 2, main.head + 2) === "[[]]") startCompletion(view);
+  return true;
+}
+/// Ctrl K in Sorgente: il wikilink attorno alla selezione, alla parola o al
+/// cursore, mai altrove; sul `[[]]` vuoto la scelta della nota.
+export function linkInSource(view: EditorView): boolean {
+  return prose(toggleWikilink)(view) && openLinkChoice(view);
+}
 /// L'incorporamento: un wikilink con il `!` davanti.
 export const toggleEmbed = toggleWrap("![[", "]]");
 /// I delimitatori dichiarati dalle regole ufficiali (`fub:highlight`,
@@ -1028,10 +1044,14 @@ const markdownKeymapPrefix: KeyBinding[] = [
   // Come in Word: sopra l'annulla della selezione di CodeMirror.
   { key: "Mod-u", run: prose(toggleUnderline) },
   { key: "Mod-`", run: toggleInlineCode },
-  { key: "Mod-k", run: prose(toggleWikilink) },
+  { key: "Mod-k", run: linkInSource },
   { key: "Enter", run: closeFenceEnter },
   { key: "Enter", run: smartListEnter },
   { key: "Mod-Enter", run: prose(toggleCheckbox) },
+  // Nelle colonne Tab passa alla colonna dopo e Maiusc+Tab a quella prima;
+  // su una voce d'elenco, e oltre l'ultima colonna, il tasto va avanti.
+  { key: "Tab", run: prose(moveToColumn(1)) },
+  { key: "Shift-Tab", run: prose(moveToColumn(-1)) },
   { key: "Tab", run: prose(indentListItem) },
   { key: "Shift-Tab", run: prose(dedentListItem) },
   // Prima di `Alt-↑/↓` delle righe: sulla chiave di una proprietà si sposta

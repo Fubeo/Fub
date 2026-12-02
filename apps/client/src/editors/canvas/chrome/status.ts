@@ -129,17 +129,22 @@ export function canvasStatusItems(port: CanvasStatusPort): SurfaceStatusItem[] {
   }
   const why = port.readOnlyWhy();
   if (why !== null) items.push({ id: "readonly", text: t("canvas.status.readonly"), hint: why });
+  // La cartella è un nome del vault (di serie `attachments`): da solo, in una
+  // banda in italiano, si leggerebbe come una parola straniera (UX-036). La
+  // voce dice che cos'è con la frase del catalogo, e il nome resta com'è sul
+  // disco.
   const folder = port.folder();
+  const text = t("canvas.status.folder.label", { folder });
   const openSettings = port.openSettings;
   if (openSettings) {
     items.push({
       id: "folder",
-      text: folder,
+      text,
       hint: t("canvas.status.folder.open", { folder }),
       open: () => openSettings(BAND_FOLDER_KEY),
     });
   } else {
-    items.push({ id: "folder", text: folder, hint: t("canvas.status.folder", { folder }) });
+    items.push({ id: "folder", text, hint: t("canvas.status.folder", { folder }) });
   }
   return items;
 }

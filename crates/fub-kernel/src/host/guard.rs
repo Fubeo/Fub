@@ -19,9 +19,9 @@ use fub_abi::session::ViewContext;
 use fub_abi::settings::SettingValue;
 use fub_abi::traits::{
     DataRead, DataWrite, HostCommands, HostEnv, HostEvents, HostNetwork, HostQuery, HostServices,
-    IndexQuery, IndexResult, JobId, JobSpec, Page, Paged, PluginPermissions, SettingsRead,
-    SettingsWrite, TransferRead, TrashEntry, VaultRead, VaultStructure, VaultWrite, ViewStateRead,
-    ViewStateWrite,
+    IndexQuery, IndexResult, JobId, JobSpec, Page, Paged, PluginPermissions, RenameReport,
+    SettingsRead, SettingsWrite, TransferRead, TrashEntry, VaultRead, VaultStructure, VaultWrite,
+    ViewStateRead, ViewStateWrite,
 };
 use fub_abi::transfer::SourceHandle;
 use fub_abi::{Event, PluginError};

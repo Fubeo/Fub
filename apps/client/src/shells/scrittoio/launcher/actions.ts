@@ -20,7 +20,7 @@ import { notesByName } from "../../../host/query";
 import { pickMoveFolders } from "../../../panels/explorer-rows";
 import { t } from "../../../i18n/strings";
 import { childName, pageName } from "../../../rules/mirrored";
-import { allCommands, displayBinding } from "../../../ui/commands";
+import { allCommands, readBinding } from "../../../ui/commands";
 import { notify } from "../../../ui/notify";
 import { rememberCommand, startCommand } from "../../../ui/palette";
 import type { OpenWay, Reading } from "./model";
@@ -41,7 +41,7 @@ export const RENAME_COMMAND = "note.rename";
 /// fuoco nel suo campo.
 export const SEARCH_PANEL_COMMAND = "shell.panel.search";
 /// Invio come si scrive sui tasti (`↵`), dentro un accordo.
-export const withEnter = (chord: string): string => displayBinding(chord).replace("Enter", "↵");
+export const withEnter = (chord: string): string => readBinding(chord);
 
 /// Apre una nota dove il gesto chiede.
 ///
@@ -168,7 +168,7 @@ export function actionRows(doc: string): Row[] {
     row("open", t("launcher.action.open"), "↵"),
     row("split", t("launcher.action.split"), withEnter("Mod-Enter")),
     ...(isNoteDoc(doc) ? [row("peek", t("launcher.action.peek"), withEnter("Alt-Enter"))] : []),
-    row("rename", t("launcher.action.rename"), rename === null ? null : displayBinding(rename)),
+    row("rename", t("launcher.action.rename"), rename === null ? null : readBinding(rename)),
     row("move", t("launcher.action.move"), null),
     row("copy-link", t("launcher.action.copy_link"), null),
     row("pin", pinned ? t("launcher.action.unpin") : t("launcher.action.pin"), null),

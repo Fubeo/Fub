@@ -1609,6 +1609,8 @@ export class TableFrame {
         run: () => void this.apply({ kind: "align", from: this.range.c0, to: this.range.c1, align }),
       }));
     }
+    // «Scrivi qui la somma» (prototipo `sumHere`): lo stesso gesto di Alt+=.
+    entries.push({ id: "table.sum", label: t("table.menu.sum"), keys: "Alt-=", separator: true, disabled: readOnly, run: () => this.#sumAbove() });
     entries.push({
       id: "table.clear",
       label: t("table.menu.clear"),

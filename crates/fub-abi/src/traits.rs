@@ -63,7 +63,7 @@ pub use stores::{
     DataRead, DataWrite, SettingsRead, SettingsWrite, VaultRead, VaultStructure, VaultWrite,
     ViewStateRead, ViewStateWrite,
 };
-pub use vault::{EntryKind, FolderScope, TrashEntry, VaultEntry, VaultFolder};
+pub use vault::{EntryKind, FolderScope, RenameReport, TrashEntry, VaultEntry, VaultFolder};
 pub use views::{
     CommandProvider, ViewInstance, ViewInterests, ViewProvider, ViewSpec, ViewSurface,
 };

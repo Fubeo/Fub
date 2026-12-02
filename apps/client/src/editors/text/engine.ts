@@ -81,6 +81,8 @@ import { softCursor } from "./soft-cursor";
 import { typewriter } from "./typewriter";
 import { cursorBlock, refreshCursorBlock } from "./cursor-block";
 import { concentrating, onConcentration } from "../../state/concentration";
+import { EDITOR_TAB_FOCUS_KEY } from "../core/tab-exit";
+import { tabExitOnEscape, tabMovesFocus, vimOwnsEscape } from "./tab-exit";
 import { pageNonce } from "../../ui/stylesheets";
 import {
   operationFromText,
@@ -166,6 +168,7 @@ const INPUT_KEYS = new Set([
   EDITOR_MATH_SOURCE_KEY,
   EDITOR_MATH_HELP_KEY,
   EDITOR_MATH_DOLLAR_KEY,
+  EDITOR_TAB_FOCUS_KEY,
 ]);
 
 /// Come si dispone il testo: numeri di riga (visibili solo in Sorgente, Live
@@ -207,6 +210,8 @@ interface LayoutPreferences {
   readonly mathHelp: MathHelp;
   /// Il dollaro scritto apre una formula in riga (spento di serie).
   readonly mathDollar: boolean;
+  /// Tab e Maiusc+Tab spostano il fuoco invece di rientrare (`tab-exit.ts`).
+  readonly tabFocus: boolean;
 }
 const DEFAULT_LAYOUT: LayoutPreferences = {
   lineNumbers: true,
@@ -227,6 +232,7 @@ const DEFAULT_LAYOUT: LayoutPreferences = {
   mathSource: false,
   mathHelp: "piene",
   mathDollar: false,
+  tabFocus: false,
 };
 // Un campo è una riga sola che non si piega: niente numeri e niente margine
 // delle pieghe, che lascerebbe una striscia vuota a sinistra del testo.
@@ -249,7 +255,7 @@ function foldMarker(open: boolean): HTMLElement {
 /// per ultimo, e si esce dalla concentrazione con «Esci» nella banda o col
 /// comando (T24).
 function vimInput(): Extension {
-  return [vim(), vimLines(), Prec.lowest(keymap.of([{ key: "Escape", run: () => concentrating() }]))];
+  return [vim(), vimLines(), vimOwnsEscape.of(true), Prec.lowest(keymap.of([{ key: "Escape", run: () => concentrating() }]))];
 }
 
 function layoutExtensions(layout: LayoutPreferences): Extension {
@@ -267,6 +273,7 @@ function layoutExtensions(layout: LayoutPreferences): Extension {
     mathSource.of(layout.mathSource),
     mathHelp.of(layout.mathHelp),
     mathDollar.of(layout.mathDollar),
+    tabMovesFocus.of(layout.tabFocus),
     layout.indentGuides ? indentGuides : [],
     // Il facet tiene la cadenza più breve fra quelle dichiarate: lo zero vince
     // sui 1200 ms di `drawSelection()`, e un'animazione di zero ms non spegne
@@ -651,7 +658,8 @@ export class TextEngine {
       && next.guide === this.layout.guide
       && next.mathSource === this.layout.mathSource
       && next.mathHelp === this.layout.mathHelp
-      && next.mathDollar === this.layout.mathDollar;
+      && next.mathDollar === this.layout.mathDollar
+      && next.tabFocus === this.layout.tabFocus;
     if (this.disposed || same) return;
     this.layout = next;
     this.reconfigureInput();
@@ -668,6 +676,10 @@ export class TextEngine {
       this.view.dispatch({ effects: this.vimCompartment.reconfigure(this.vimEnabled ? [vimInput(), mathClassic.of(true)] : []) });
     }
     if (this.appliedLayout !== this.layout) {
+      // Il modo di CodeMirror è della vista, non della configurazione: si
+      // tocca solo quando l'impostazione cambia, così un Esc appena dato non
+      // perde i suoi due secondi per un'altra preferenza riletta.
+      if (this.appliedLayout.tabFocus !== this.layout.tabFocus) this.view.setTabFocusMode(this.layout.tabFocus);
       this.appliedLayout = this.layout;
       this.view.dispatch({ effects: this.layoutCompartment.reconfigure(layoutExtensions(this.layout)) });
     }
@@ -737,6 +749,7 @@ export class TextEngine {
         mathSource: value(EDITOR_MATH_SOURCE_KEY) === true,
         mathHelp: mathHelpOf(value(EDITOR_MATH_HELP_KEY)),
         mathDollar: value(EDITOR_MATH_DOLLAR_KEY) === true,
+        tabFocus: value(EDITOR_TAB_FOCUS_KEY) === true,
       });
     } catch {
       // Defaults remain available before a vault is open or when settings fail.
@@ -845,19 +858,15 @@ export class TextEngine {
     return true;
   }
 
-  /// Inserisce testo nel punto dello schermo dove qualcosa è stato lasciato
-  /// cadere, come battuta dell'utente; il cursore va dopo il testo. Fuori dal
-  /// testo (oltre l'ultima riga) vale la posizione più vicina.
-  public insertAtPoint(x: number, y: number, text: string): boolean {
-    if (this.disposed || this.readOnlyEnabled || text.length === 0 || text.includes("\r")) return false;
-    const at = this.view.posAtCoords({ x, y }, false);
-    this.view.dispatch({
-      changes: { from: at, insert: Text.of(text.split("\n")) },
-      selection: { anchor: at + text.length },
-      userEvent: "input.drop",
-    });
-    this.view.focus();
-    return true;
+  /// Esegue un comando nel punto dello schermo dove qualcosa è stato lasciato
+  /// cadere: `build` riceve la posizione del testo sotto il punto (oltre
+  /// l'ultima riga vale la più vicina) e dice cosa scrivere lì, secondo le
+  /// regole del formato. Il comando scritto prende il fuoco.
+  public runCommandAtPoint(x: number, y: number, build: (pos: number) => StateCommand): boolean {
+    if (this.disposed || this.readOnlyEnabled) return false;
+    const ran = this.runCommand(build(this.view.posAtCoords({ x, y }, false)));
+    if (ran) this.view.focus();
+    return ran;
   }
 
   /// Il blocco visibile in cima, senza toccare selezione né cronologia.
@@ -1132,7 +1141,8 @@ export class TextEngine {
       ]),
       // Un campo non indenta: Tab è di chi lo ospita (la cella conferma e va
       // a destra), e il fuoco non resta intrappolato.
-      ...(this.options.field === true ? [] : [keymap.of([indentWithTab])]),
+      // Esc poi Tab, o l'impostazione `editor.tab-focus`, ne escono (UX-205).
+      ...(this.options.field === true ? [] : [keymap.of([indentWithTab]), tabExitOnEscape]),
       this.theme.of(editorTheme(this.currentTheme)),
       this.listener,
     ];

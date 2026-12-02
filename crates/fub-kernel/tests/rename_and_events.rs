@@ -622,7 +622,7 @@ fn byte_file(targets: &[&str]) -> Vec<u8> {
     bytes
 }
 
-fn link_rewrite_message(outcome: fub_kernel::Result<()>) -> String {
+fn link_rewrite_message(outcome: fub_kernel::Result<fub_abi::RenameReport>) -> String {
     match outcome {
         Err(KernelError::LinkRewrite(message)) => message,
         other => panic!("atteso l'esito parziale LinkRewrite, arrivato {other:?}"),

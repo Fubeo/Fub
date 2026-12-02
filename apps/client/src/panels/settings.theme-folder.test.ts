@@ -55,6 +55,7 @@ vi.mock("../ui/commands", () => ({
   newKinds: () => ["note"],
   newKindLabel: () => "Nota",
   registerComponentRow: () => () => {},
+  registerSettingRow: () => () => {},
   showComponent: () => false,
 }));
 vi.mock("../ui/motion", () => ({

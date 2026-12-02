@@ -43,6 +43,9 @@ pub struct MovedExplicitAssetRename {
     pub(super) identity: Option<crate::storage::FileIdentity>,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
     pub(super) stale_byte_links: Vec<String>,
+    /// Quanti riferimenti al documento rinominato le riscritture portano:
+    /// il conto di [`RenameReport`](fub_abi::RenameReport).
+    pub(super) links_rewritten: usize,
     pub(super) side_data: CompletedAssetRenameSideData,
     pub(super) recovery: RenameRecoveryReceipt,
 }
@@ -54,6 +57,9 @@ pub struct PendingExplicitAssetRename {
     pub(super) installed: VaultEntry,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
     pub(super) stale_byte_links: Vec<String>,
+    /// Quanti riferimenti al documento rinominato le riscritture portano:
+    /// il conto di [`RenameReport`](fub_abi::RenameReport).
+    pub(super) links_rewritten: usize,
     pub(super) side_data: CompletedAssetRenameSideData,
     pub(super) recovery: RenameRecoveryReceipt,
     pub(super) journal: Arc<Journal>,
@@ -73,6 +79,9 @@ pub struct CompletedExplicitAssetRename {
     pub(super) owns_batch: bool,
     pub(super) rewrite_failures: Vec<String>,
     pub(super) stale_byte_links: Vec<String>,
+    /// Quanti riferimenti al documento rinominato le riscritture portano:
+    /// il conto di [`RenameReport`](fub_abi::RenameReport).
+    pub(super) links_rewritten: usize,
     pub(super) journal_fault: Option<String>,
 }
 
@@ -87,6 +96,9 @@ pub struct ParsedExplicitRename {
     pub(super) identity: Option<crate::storage::FileIdentity>,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
     pub(super) stale_byte_links: Vec<String>,
+    /// Quanti riferimenti al documento rinominato le riscritture portano:
+    /// il conto di [`RenameReport`](fub_abi::RenameReport).
+    pub(super) links_rewritten: usize,
     pub(super) side_data: CompletedRenameSideData,
     pub(super) recovery: RenameRecoveryReceipt,
 }
@@ -98,6 +110,9 @@ pub struct PendingExplicitRename {
     pub(super) identity: PendingIdentityMigration,
     pub(super) rewrites: Vec<(DocId, EditRequest)>,
     pub(super) stale_byte_links: Vec<String>,
+    /// Quanti riferimenti al documento rinominato le riscritture portano:
+    /// il conto di [`RenameReport`](fub_abi::RenameReport).
+    pub(super) links_rewritten: usize,
     pub(super) side_data: CompletedRenameSideData,
     pub(super) recovery: RenameRecoveryReceipt,
     pub(super) journal: Arc<Journal>,
@@ -116,6 +131,9 @@ pub struct CompletedExplicitRename {
     pub(super) owns_batch: bool,
     pub(super) rewrite_failures: Vec<String>,
     pub(super) stale_byte_links: Vec<String>,
+    /// Quanti riferimenti al documento rinominato le riscritture portano:
+    /// il conto di [`RenameReport`](fub_abi::RenameReport).
+    pub(super) links_rewritten: usize,
     pub(super) journal_fault: Option<String>,
 }
 
@@ -157,6 +175,11 @@ pub(super) struct PreparedExplicitLinkRewrite {
     pub(super) ctx: ParseContext,
     pub(super) source_kind: SourceKind,
     pub(super) rewrites: Vec<LinkRewrite>,
+    /// Quante di [`Self::rewrites`] nominano il documento rinominato. Le
+    /// altre ri-basano i link Markdown che il documento spostato ha verso
+    /// altri: si riscrivono, ma non lo nominano, e il conto che una persona
+    /// legge («con i 4 link che la nominano») non le comprende.
+    pub(super) naming: usize,
 }
 
 /// Fotografia provider-owned di una sorgente da riscrivere: handle condiviso,
@@ -296,6 +319,7 @@ impl PreparedExplicitRename {
         let PreparedLinkRewriteOutcome {
             edits: durable_rewrites,
             unwritable_bytes,
+            naming_links: links_rewritten,
         } = invoke_prepared_link_rewrites(storage.as_ref(), rewrites)?;
         let stale_byte_links = stale_byte_link_lines(&unwritable_bytes, &snapshot.from);
 
@@ -388,6 +412,7 @@ impl PreparedExplicitRename {
             identity,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
         })
@@ -492,6 +517,7 @@ impl PendingExplicitRename {
             identity,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
             journal,
@@ -516,6 +542,7 @@ impl PendingExplicitRename {
             owns_batch,
             rewrite_failures: Vec::new(),
             stale_byte_links,
+            links_rewritten,
             journal_fault,
         }
     }
@@ -574,6 +601,7 @@ pub(super) fn invoke_prepared_link_rewrites(
 ) -> Result<PreparedLinkRewriteOutcome> {
     let mut out = Vec::new();
     let mut unwritable_bytes = Vec::new();
+    let mut naming_links = 0;
     for prepared in rewrites {
         if prepared.source_kind == SourceKind::Bytes && prepared.provider.is_none() {
             unwritable_bytes.push(prepared.destination);
@@ -644,11 +672,13 @@ pub(super) fn invoke_prepared_link_rewrites(
                 unreachable!("validate_rewrite_output rejects edits over a byte source")
             }
         };
+        naming_links += prepared.naming;
         out.push(RenameRecoveryEdit::new(destination, request, result));
     }
     Ok(PreparedLinkRewriteOutcome {
         edits: out,
         unwritable_bytes,
+        naming_links,
     })
 }
 
@@ -657,6 +687,10 @@ pub(super) fn invoke_prepared_link_rewrites(
 pub(super) struct PreparedLinkRewriteOutcome {
     pub(super) edits: Vec<RenameRecoveryEdit>,
     pub(super) unwritable_bytes: Vec<DocId>,
+    /// La somma di [`PreparedExplicitLinkRewrite::naming`] sulle sorgenti che
+    /// hanno davvero un edit in [`Self::edits`]: i riferimenti al documento
+    /// rinominato che la rinomina riscriverà.
+    pub(super) naming_links: usize,
 }
 
 /// L'errore di una sorgente che il suo formato non sa riscrivere.
@@ -767,6 +801,7 @@ impl PreparedExplicitAssetRename {
         let PreparedLinkRewriteOutcome {
             edits: durable_rewrites,
             unwritable_bytes,
+            naming_links: links_rewritten,
         } = invoke_prepared_link_rewrites(storage.as_ref(), rewrites)?;
         let stale_byte_links = stale_byte_link_lines(&unwritable_bytes, &snapshot.from);
         let same_file = storage.same_file(&snapshot.from_path, &snapshot.to_path);
@@ -839,6 +874,7 @@ impl PreparedExplicitAssetRename {
             identity,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
         })
@@ -949,6 +985,7 @@ impl PendingExplicitAssetRename {
             installed,
             rewrites,
             stale_byte_links,
+            links_rewritten,
             side_data,
             recovery,
             journal,
@@ -989,6 +1026,7 @@ impl PendingExplicitAssetRename {
             owns_batch,
             rewrite_failures,
             stale_byte_links,
+            links_rewritten,
             journal_fault,
         }
     }

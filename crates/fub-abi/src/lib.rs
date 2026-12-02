@@ -187,10 +187,10 @@ pub use traits::{
     HostServices, IndexLoss, IndexProvider, IndexQuery, IndexResult, IndexingState, JobId,
     JobProgress, JobSpec, JobStatus, LinkDirection, NeighborRef, Page, Paged, Plugin,
     PluginManifest, PluginPermissions, PredicateKind, PropertyCount, PropertyEntry, PropertyFilter,
-    PropertySelect, PropertySort, PropertyTest, QueryKind, QueryRoute, ReadApi, ResolvedRef,
-    ServiceProvider, SettingsRead, SettingsWrite, TagCount, TimerSchedule, TimerSpec, TransferRead,
-    TrashEntry, VaultEntry, VaultFolder, VaultRead, VaultStatus, VaultStructure, VaultWrite,
-    ViewInstance, ViewInterests, ViewProvider, ViewSpec, ViewStateRead, ViewStateWrite,
+    PropertySelect, PropertySort, PropertyTest, QueryKind, QueryRoute, ReadApi, RenameReport,
+    ResolvedRef, ServiceProvider, SettingsRead, SettingsWrite, TagCount, TimerSchedule, TimerSpec,
+    TransferRead, TrashEntry, VaultEntry, VaultFolder, VaultRead, VaultStatus, VaultStructure,
+    VaultWrite, ViewInstance, ViewInterests, ViewProvider, ViewSpec, ViewStateRead, ViewStateWrite,
     ViewSurface, WallClock, MAX_RANDOM_BYTES,
 };
 pub use transfer::{

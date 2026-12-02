@@ -41,7 +41,7 @@ vi.mock("../../../panels/explorer-rows", () => ({
 }));
 vi.mock("../../../ui/commands", () => ({
   allCommands: () => world.commands,
-  displayBinding: (binding: string | null | undefined) => (binding ? binding.replace("Mod-", "Ctrl+").replaceAll("-", "+") : ""),
+  readBinding: (binding: string | null | undefined) => (binding ? binding.replace("Mod-", "Ctrl ").replaceAll("-", " ").replace("Enter", "↵") : ""),
 }));
 vi.mock("../../../ui/notify", () => ({
   notify: (text: string, tone: string) => world.log.push(`notify ${tone} ${text}`),
@@ -66,9 +66,9 @@ describe("le azioni di una nota (Tab)", () => {
   it("Rinomina e Sposta in… sono due voci, come nel prototipo; Rinomina col suo tasto", () => {
     expect(titles(actionRows("Guida/Uno.md"))).toEqual([
       "launcher.action.open|↵",
-      "launcher.action.split|Ctrl+↵",
-      "launcher.action.peek|Alt+↵",
-      "launcher.action.rename|Ctrl+Shift+R",
+      "launcher.action.split|Ctrl ↵",
+      "launcher.action.peek|Alt ↵",
+      "launcher.action.rename|Ctrl Shift R",
       "launcher.action.move|",
       "launcher.action.copy_link|",
       "launcher.action.pin|",
