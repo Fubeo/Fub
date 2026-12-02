@@ -255,6 +255,56 @@ fn daily_creates_and_the_second_time_opens() {
     assert_eq!(ws.read_source(&doc).unwrap(), body);
 }
 
+/// La cartella di serie delle giornaliere segue la lingua in un vault nuovo, e
+/// non sposta mai il diario di un vault che le ha già in `Daily` (UX-1806).
+#[test]
+fn the_default_daily_folder_follows_the_language_but_keeps_an_existing_diary() {
+    let italian = || {
+        let system = std::sync::Arc::new(fub_kernel::SystemLocale::default());
+        system.publish(fub_abi::locale::Locale {
+            language: "it-IT".into(),
+            ..fub_abi::locale::Locale::default()
+        });
+        system
+    };
+    let daily = |ws: &mut Workspace| {
+        let outcome = ws
+            .invoke_command(
+                NOTES_DAILY,
+                serde_json::json!({ "date": "2026-11-04" }),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .expect("daily");
+        let CommandEffect::Navigate { doc } = outcome.effect else {
+            panic!("{:?}", outcome.effect);
+        };
+        doc
+    };
+
+    let fresh = Vault::new();
+    let mut ws = fresh.open().with_system_locale(italian());
+    assert_eq!(daily(&mut ws), DocId::new("Giornaliere/2026-11-04.md"));
+
+    let old = Vault::new();
+    old.put("Daily/2026-11-03.md", "ieri\n");
+    let mut ws = old.open().with_system_locale(italian());
+    assert_eq!(
+        daily(&mut ws),
+        DocId::new("Daily/2026-11-04.md"),
+        "il diario che c'è resta dov'è"
+    );
+    assert!(!old.root.join("Giornaliere").exists());
+
+    // Una cartella scritta vince anche su un diario che c'è.
+    ws.set_setting(
+        "daily.folder",
+        fub_abi::settings::SettingValue::Text("Diario".into()),
+    )
+    .expect("cartella");
+    assert_eq!(daily(&mut ws), DocId::new("Diario/2026-11-04.md"));
+}
+
 #[test]
 fn daily_format_names_the_note_and_makes_subfolders() {
     use fub_abi::settings::SettingValue;

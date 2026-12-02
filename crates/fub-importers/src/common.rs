@@ -57,6 +57,24 @@ pub fn is_cancelled(err: &PluginError) -> bool {
     matches!(err, PluginError::Cancelled(_))
 }
 
+/// La cartella del vault contiene almeno una nota, a qualunque profondità?
+/// La stessa domanda di `note.daily` (l'anagrafe del vault, una voce sola);
+/// un errore vale «no».
+pub fn folder_has_notes(host: &dyn HostApi, folder: &str) -> bool {
+    use fub_abi::traits::{EntryKind, FolderScope, IndexQuery, IndexResult, Page};
+    matches!(
+        host.query_index(IndexQuery::Entries {
+            of_kind: Some(EntryKind::Document),
+            within: Some(FolderScope {
+                path: folder.to_string(),
+                descendants: true,
+            }),
+            page: Some(Page::new(0, 1)),
+        }),
+        Ok(IndexResult::Entries(found)) if !found.items.is_empty()
+    )
+}
+
 /// Content hash as lowercase hex (no `sha256:` prefix).
 pub fn content_hash_hex(bytes: &[u8]) -> String {
     Revision::of_bytes(bytes)

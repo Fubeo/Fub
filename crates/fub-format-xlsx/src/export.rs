@@ -10,10 +10,15 @@
 //!
 //! Un PDF è una stampa: porta ciò che le pagine mostrano, e niente di ciò che
 //! la cartella fa. Ciò che la stampa lascia fuori si **conta** sul modello e
-//! diventa un avviso nel rapporto: i fogli nascosti, le note, le formule senza
-//! un valore salvato (che si stampano vuote), le pagine oltre il limite. Ciò
+//! diventa un avviso nel rapporto: i fogli nascosti, le note, le pagine oltre
+//! il limite, le formule senza un valore salvato che il motore non sa
+//! calcolare (si stampano vuote, contate per motivo). Le altre formule senza
+//! valore prendono quello del motore di ricalcolo ([`crate::ricalcolo`]),
+//! sulla cartella in memoria: il file non cambia, e il rapporto le conta. Ciò
 //! che un PDF non può portare in nessun caso (le formule, le convalide, i
 //! filtri, i caratteri oltre i quattordici del PDF) lo dice una nota a parte.
+
+use std::collections::BTreeMap;
 
 use fub_abi::command::{
     Args, Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope,
@@ -27,9 +32,11 @@ use fub_abi::transfer::{
     ExportTarget, TransferNote,
 };
 use fub_abi::PluginError;
+use gridcraft_calc::recalc::Key;
 use gridcraft_engine::cmd::print::{layouts, render_pdf, PrintOptions, MAX_PAGES};
 use gridcraft_model::{Visibility, Workbook};
 
+use crate::ricalcolo::{self, Motivo, Ricalcolo};
 use crate::{guarded, read, XlsxError, FORMAT_ID};
 
 /// La destinazione di questo provider.
@@ -192,8 +199,20 @@ pub struct Printed {
 /// un thread con lo stack grande, come la lettura.
 pub fn print(bytes: &[u8], sheets: Sheets, file: String) -> Result<Printed, XlsxError> {
     let read = read(bytes)?;
+    let mut workbook = read.workbook;
+    // Le formule senza un valore salvato prendono quello del motore, come
+    // all'apertura della griglia: sulla cartella in memoria, mai nel file.
+    let calcolo = ricalcolo::senza_valore_calcolate(&workbook);
+    let senza = senza_valore(&workbook, &calcolo);
+    for (&(sheet, at), value) in &calcolo.valori {
+        if let Some(cell) = workbook
+            .sheet_mut(sheet)
+            .and_then(|model| model.cells.get_mut(at))
+        {
+            cell.value = value.clone();
+        }
+    }
     guarded(move || {
-        let workbook = read.workbook;
         let options = PrintOptions {
             all_sheets: sheets == Sheets::All,
             range: None,
@@ -203,7 +222,7 @@ pub fn print(bytes: &[u8], sheets: Sheets, file: String) -> Result<Printed, Xlsx
         // Il percorso del file nel vault non esce nel PDF (`&Z`): basta il nome.
         let (bytes, pages) = render_pdf(&workbook, &laid, &file, "");
         let printed: Vec<usize> = laid.iter().map(|layout| layout.sheet).collect();
-        let losses = losses(&workbook, sheets, &printed, pages);
+        let losses = losses(&workbook, sheets, &printed, pages, &senza);
         Ok(Printed {
             bytes,
             pages,
@@ -212,12 +231,87 @@ pub fn print(bytes: &[u8], sheets: Sheets, file: String) -> Result<Printed, Xlsx
     })
 }
 
+/// Le formule che il file ha salvato senza valore: per ognuna, `None` se il
+/// motore le ha dato il valore, o il motivo per cui si stampa vuota. Una
+/// formula matrice senza valore il motore non la prova nemmeno.
+fn senza_valore(workbook: &Workbook, calcolo: &Ricalcolo) -> Vec<(Key, Option<Motivo>)> {
+    workbook
+        .sheets
+        .iter()
+        .enumerate()
+        .flat_map(|(index, sheet)| {
+            sheet
+                .cells
+                .iter()
+                .filter(|(_, cell)| cell.formula.is_some() && cell.value.is_empty())
+                .map(move |(at, _)| (index, at))
+        })
+        .map(|key| {
+            let motivo = if calcolo.valori.contains_key(&key) {
+                None
+            } else {
+                Some(calcolo.motivi.get(&key).copied().unwrap_or(Motivo::Matrice))
+            };
+            (key, motivo)
+        })
+        .collect()
+}
+
+/// Perché una formula senza valore si stampa vuota, nelle parole del
+/// rapporto: per una formula e per più.
+fn motivo_detto(motivo: Motivo) -> (&'static str, &'static str) {
+    match motivo {
+        Motivo::Funzione => (
+            "usa una funzione o un nome che Fub non conosce",
+            "usano una funzione o un nome che Fub non conosce",
+        ),
+        Motivo::Esterna => (
+            "legge un'altra cartella o un foglio che non c'è",
+            "leggono un'altra cartella o un foglio che non c'è",
+        ),
+        Motivo::Circolare => (
+            "è su un riferimento circolare",
+            "sono su un riferimento circolare",
+        ),
+        Motivo::Matrice => (
+            "è una formula matrice, o versa i suoi valori in altre celle",
+            "sono formule matrice, o versano i loro valori in altre celle",
+        ),
+        Motivo::Risultato => (
+            "dà un risultato che una cella non tiene",
+            "danno un risultato che una cella non tiene",
+        ),
+        Motivo::Illeggibile => ("Fub non sa leggerla", "Fub non sa leggerle"),
+        Motivo::Bloccata => (
+            "il suo valore lo tiene il file",
+            "il loro valore lo tiene il file",
+        ),
+        Motivo::Dipende => (
+            "legge una formula che Fub non sa calcolare",
+            "leggono una formula che Fub non sa calcolare",
+        ),
+        Motivo::Manuale => (
+            "la cartella ha il calcolo manuale",
+            "la cartella ha il calcolo manuale",
+        ),
+        Motivo::Troppe => (
+            "le formule da calcolare sono troppe",
+            "le formule da calcolare sono troppe",
+        ),
+        Motivo::Errore => (
+            "il calcolo di Fub non è riuscito",
+            "il calcolo di Fub non è riuscito",
+        ),
+    }
+}
+
 /// Gli avvisi su ciò che il PDF non porta, contati sul modello.
 fn losses(
     workbook: &Workbook,
     sheets: Sheets,
     printed: &[usize],
     pages: usize,
+    senza: &[(Key, Option<Motivo>)],
 ) -> Vec<TransferNote> {
     let mut notes = Vec::new();
     let hidden = workbook
@@ -270,20 +364,32 @@ fn losses(
             if comments == 1 { "" } else { "no" }
         )));
     }
-    let uncomputed = workbook
-        .sheets
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| in_print(*index))
-        .flat_map(|(_, sheet)| sheet.cells.iter())
-        .filter(|(_, cell)| cell.formula.is_some() && cell.value.is_empty())
-        .count();
-    if uncomputed > 0 {
+    let mut computed = 0usize;
+    let mut blank: BTreeMap<Motivo, usize> = BTreeMap::new();
+    for &((sheet, _), motivo) in senza {
+        if !in_print(sheet) {
+            continue;
+        }
+        match motivo {
+            None => computed += 1,
+            Some(motivo) => *blank.entry(motivo).or_default() += 1,
+        }
+    }
+    if computed > 0 {
+        notes.push(TransferNote::info(format!(
+            "{} senza un valore salvato nel file si stampa{} con il valore calcolato da Fub",
+            counted(computed, "formula", "formule"),
+            if computed == 1 { "" } else { "no" },
+        )));
+    }
+    for (motivo, n) in blank {
+        let (one, many) = motivo_detto(motivo);
         notes.push(TransferNote::warning(format!(
-            "{} senza un valore salvato nel file si stampa{} vuot{}",
-            counted(uncomputed, "formula", "formule"),
-            if uncomputed == 1 { "" } else { "no" },
-            if uncomputed == 1 { "a" } else { "e" }
+            "{} senza un valore salvato nel file si stampa{} vuot{}: {}",
+            counted(n, "formula", "formule"),
+            if n == 1 { "" } else { "no" },
+            if n == 1 { "a" } else { "e" },
+            if n == 1 { one } else { many },
         )));
     }
     if pages >= MAX_PAGES {
@@ -292,7 +398,7 @@ fn losses(
         )));
     }
     notes.push(TransferNote::info(
-        "il PDF è una stampa dei valori salvati nel file: formule, convalide, filtri e \
+        "il PDF è una stampa dei valori delle celle: formule, convalide, filtri e \
          collegamenti fra fogli restano nella cartella, e i caratteri diventano i quattordici \
          del PDF",
     ));

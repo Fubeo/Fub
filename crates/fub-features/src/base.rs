@@ -2,7 +2,6 @@
 //! the generic index registry; this provider plans and evaluates a definition.
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
@@ -17,9 +16,7 @@ use fub_abi::traits::{
     QueryRoute, VaultEntry,
 };
 use fub_abi::{DocId, DocumentModel};
-use fub_format_base::formula::{
-    BaseValue, EvalBudget, Formula, FormulaErrorCode, LinkedNote, LinkedNotes, RowContext,
-};
+use fub_format_base::formula::{BaseValue, EvalBudget, Formula, FormulaErrorCode, RowContext};
 use fub_format_base::model::{BaseError, FilterOp, BASE_FORMAT_ID};
 use fub_format_base::patch::{self, BaseChange, PatchError, Place, ViewKey};
 use fub_format_base::{
@@ -222,6 +219,9 @@ fn required(plan: &Planned<'_>) -> Result<Vec<String>, PluginError> {
             keys.insert(key.to_string());
         }
     }
+    // Una colonna `linked_from.K` legge la Relazione K di ogni riga, per
+    // trovare le note che legano: le righe arrivano a `derive` con K.
+    keys.extend(linked_from_keys(plan));
     if let Some(map) = &plan.view.map {
         for key in [&map.lat_key, &map.lon_key]
             .into_iter()
@@ -282,93 +282,6 @@ fn required(plan: &Planned<'_>) -> Result<Vec<String>, PluginError> {
         }
     }
     Ok(keys.into_iter().collect())
-}
-/// Le Relazioni che i riepiloghi (`rollup`) della vista leggono, e le
-/// proprietà delle note legate che chiedono: dalle formule della base e dalle
-/// espressioni dei riepiloghi della vista. Il piano le dice alla superficie,
-/// che risolve i link di quelle Relazioni e manda le note legate a `derive`.
-fn rollup_deps(plan: &Planned<'_>) -> (Vec<String>, Vec<String>) {
-    let mut relations = BTreeSet::new();
-    let mut linked = BTreeSet::new();
-    let summaries = plan
-        .view
-        .summaries
-        .iter()
-        .filter_map(|summary| summary.expression.as_deref())
-        .filter_map(|source| Formula::parse(source).ok());
-    for formula in plan
-        .formulas
-        .values()
-        .filter_map(|f| f.as_ref().ok())
-        .cloned()
-        .chain(summaries)
-    {
-        relations.extend(formula.relation_deps);
-        linked.extend(formula.linked_deps);
-    }
-    (
-        relations.into_iter().collect(),
-        linked.into_iter().collect(),
-    )
-}
-/// Le note legate della richiesta, una volta per derivazione, come le legge
-/// ogni riga: quelle senza cartella valgono per tutte (`any`), quelle con una
-/// cartella per le righe di quella (`folders`, già unite a `any`).
-struct LinkedByFolder {
-    any: Arc<LinkedNotes>,
-    folders: BTreeMap<String, Arc<LinkedNotes>>,
-}
-
-impl LinkedByFolder {
-    /// Le note legate dal punto di vista della riga `doc`.
-    fn of_row(&self, doc: &str) -> Arc<LinkedNotes> {
-        let folder = doc.rsplit_once('/').map(|(f, _)| f).unwrap_or("");
-        Arc::clone(self.folders.get(folder).unwrap_or(&self.any))
-    }
-}
-
-fn linked_notes(linked: Vec<InputLinked>) -> Result<LinkedByFolder, PluginError> {
-    if linked.len() > MAX_BASE_ROWS_PER_CALL {
-        return Err(bad("base: troppe note legate per derivazione"));
-    }
-    let mut notes = LinkedNotes::new();
-    let mut by_folder: BTreeMap<String, LinkedNotes> = BTreeMap::new();
-    for input in linked {
-        if input.target.is_empty() || input.doc.is_empty() {
-            return Err(bad("base: nota legata senza pagina o documento"));
-        }
-        let props: BTreeMap<String, BaseValue> = input
-            .props
-            .iter()
-            .map(|(k, v)| (k.clone(), property_value(v)))
-            .collect();
-        for value in props.values() {
-            check_intermediate(value)?;
-        }
-        let note = LinkedNote {
-            doc: input.doc,
-            props,
-        };
-        match input.folder {
-            Some(folder) => by_folder
-                .entry(folder)
-                .or_default()
-                .insert(input.target, note),
-            None => notes.insert(input.target, note),
-        };
-    }
-    let folders = by_folder
-        .into_iter()
-        .map(|(folder, own)| {
-            let mut all = notes.clone();
-            all.extend(own);
-            (folder, Arc::new(all))
-        })
-        .collect();
-    Ok(LinkedByFolder {
-        any: Arc::new(notes),
-        folders,
-    })
 }
 fn check_file_field(field: &str) -> Result<(), PluginError> {
     if matches!(field, "path" | "name" | "folder" | "ext") {
@@ -445,7 +358,11 @@ fn defaults_for(filter: &FilterDef) -> BTreeMap<String, Value> {
             op: FilterOp::Is,
             value,
             ..
-        } if !value.is_null() && !key.starts_with("file.") && !key.starts_with("formula.") => {
+        } if !value.is_null()
+            && !key.starts_with("file.")
+            && !key.starts_with("formula.")
+            && !key.starts_with(LINKED_FROM) =>
+        {
             BTreeMap::from([(
                 key.strip_prefix("prop.").unwrap_or(key).to_string(),
                 value.clone(),
@@ -485,12 +402,12 @@ fn defaults_for(filter: &FilterDef) -> BTreeMap<String, Value> {
 fn create_defaults(global: &FilterDef, local: &FilterDef) -> BTreeMap<String, Value> {
     defaults_for(&FilterDef::And(vec![global.clone(), local.clone()]))
 }
-/// Un file `.base`: la definizione di una Base, che nessuna Base elenca.
-fn is_base_definition(path: &str) -> bool {
-    path.rsplit('/')
-        .next()
-        .and_then(|name| name.rsplit_once('.'))
-        .is_some_and(|(stem, ext)| !stem.is_empty() && ext.eq_ignore_ascii_case("base"))
+/// Un file che nessuna Base elenca: un `.base` e le annotazioni di un PDF (UX-411).
+fn is_not_a_row(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let apart = |ext: &str| ext.eq_ignore_ascii_case("base") || ext.eq_ignore_ascii_case("fubann");
+    name.rsplit_once('.')
+        .is_some_and(|(stem, ext)| !stem.is_empty() && apart(ext))
 }
 fn file_fields(path: &str) -> BTreeMap<String, BaseValue> {
     let name = path.rsplit('/').next().unwrap_or(path);
@@ -665,6 +582,8 @@ fn field(key: &str, ctx: &RowContext) -> BaseValue {
         ctx.formulas.get(key)
     } else if let Some(key) = key.strip_prefix("container.") {
         ctx.container.get(key)
+    } else if let Some(key) = key.strip_prefix(LINKED_FROM) {
+        ctx.linked_from.get(key)
     } else {
         ctx.props
             .get(key)
@@ -1114,6 +1033,7 @@ fn derive(
     }
     required(plan)?;
     let linked = linked_notes(linked)?;
+    let inverse = invert(&rows, &linked_from_keys(plan), &linked);
     let columns = columns(plan);
     let container_fields = container.map(file_fields).unwrap_or_default();
     let search = plan
@@ -1124,10 +1044,10 @@ fn derive(
         .map(str::to_lowercase);
     let mut result = Vec::new();
     for input in rows {
-        // Una Base elenca note, mai sé stessa: né un file `.base`, il suo o
-        // di un'altra (IMP-1804), né la nota che la ospita (UX-312), che
-        // la Base aperta a tutta pagina elenca ancora come le altre.
-        if is_base_definition(&input.doc) || container == Some(input.doc.as_str()) {
+        // Una Base elenca note, mai sé stessa: né `.base` né `.fubann`
+        // (`is_not_a_row`, UX-411), né la nota che la ospita (UX-312, mentre
+        // a tutta pagina resta elencata).
+        if is_not_a_row(&input.doc) || container == Some(input.doc.as_str()) {
             continue;
         }
         let time = row_time(plan, &input.props);
@@ -1143,6 +1063,7 @@ fn derive(
             formulas: BTreeMap::new(),
             now_ms,
             linked: linked.of_row(&input.doc),
+            linked_from: inverse.get(&input.doc).cloned().unwrap_or_default(),
         };
         for value in ctx.props.values() {
             check_intermediate(value)?;
@@ -1341,6 +1262,7 @@ fn respond(query: Value) -> Result<Value, PluginError> {
                     || edit.key.is_empty()
                     || edit.key.starts_with("file.")
                     || edit.key.starts_with("formula.")
+                    || edit.key.starts_with(LINKED_FROM)
                     || (!writable_columns.contains(&edit.key)
                         && plan.view.group.as_ref().is_none_or(|g| g.key != edit.key)
                         && !time_keys.contains(&Some(edit.key.as_str())))
@@ -1841,8 +1763,8 @@ const STRINGS: &[(&str, &str, &str)] = &[
     ("base.view.add.type.title", "Tipo", "Type"),
     (
         "base.view.add.type.desc",
-        "Il tipo: table, cards, list, kanban, map, calendar o timeline. Assente = table.",
-        "The type: table, cards, list, kanban, map, calendar or timeline. Absent = table.",
+        "Il tipo di vista: table (tabella), cards (schede), list (elenco), kanban, map (mappa), calendar (calendario) o timeline (linea del tempo). Se lo lasci vuoto: tabella.",
+        "The kind of view: table, cards, list, kanban, map, calendar or timeline. If you leave it empty: table.",
     ),
     ("base.view.add.base.title", "Revisione di partenza", "Base revision"),
     (
@@ -2050,5 +1972,7 @@ pub fn catalog() -> Vec<StringCatalog> {
 }
 
 mod create;
+mod linked;
+use linked::{invert, linked_from_keys, linked_notes, rollup_deps, LINKED_FROM};
 #[cfg(test)]
 mod tests;

@@ -57,6 +57,11 @@ impl CoreCommands {
                 // ogni nota che linkava la vecchia. Dichiarare `Document`
                 // sarebbe la bugia che il piano del dry-run smaschera.
                 .with_scope(CommandScope::writing(CommandReach::Documents)),
+            command(NOTES_MOVE)
+                .with_param(parameter(NOTES_MOVE, "docs", ParamKind::Documents).required())
+                .with_param(parameter(NOTES_MOVE, "folder", ParamKind::Text))
+                // Come `note.rename`: riscrive anche le note che le linkano.
+                .with_scope(CommandScope::writing(CommandReach::Documents)),
             command(NOTES_TRASH)
                 .with_param(parameter(NOTES_TRASH, "doc", ParamKind::Document))
                 // Reversibile, e non per ottimismo: la reversibilità è
@@ -73,15 +78,18 @@ impl CoreCommands {
                 .with_param(parameter(VAULT_ARCHIVE, "folder", ParamKind::Text))
                 .with_scope(CommandScope::writing(CommandReach::Documents)),
             // Una cartella è le sue voci: si spostano e si cestinano una alla
-            // volta coi verbi di una nota sola, e il raggio è quello di una
-            // rinomina — le voci e chi le linka.
+            // volta coi verbi di una nota sola. Il raggio però è il vault, non
+            // le note: spostare o cestinare una cartella riorganizza il vault
+            // anche quando non contiene voci, e una cartella vuota ha un piano
+            // senza note che si approva dal sommario. Col raggio delle note chi
+            // invoca leggerebbe quel piano come «niente da fare» (IMP-610).
             command(FOLDER_RENAME)
                 .with_param(parameter(FOLDER_RENAME, "folder", ParamKind::Text).required())
                 .with_param(parameter(FOLDER_RENAME, "to", ParamKind::Text).required())
-                .with_scope(CommandScope::writing(CommandReach::Documents)),
+                .with_scope(CommandScope::writing(CommandReach::Vault)),
             command(FOLDER_TRASH)
                 .with_param(parameter(FOLDER_TRASH, "folder", ParamKind::Text).required())
-                .with_scope(CommandScope::writing(CommandReach::Documents)),
+                .with_scope(CommandScope::writing(CommandReach::Vault)),
             // Una rinomina: riscrive anche chi linkava la nota.
             command(NOTES_FOLDER_PAGE)
                 .with_param(parameter(NOTES_FOLDER_PAGE, "doc", ParamKind::Document))
@@ -220,6 +228,7 @@ impl CommandProvider for CoreCommands {
             NOTES_CREATE => notes_create(args, mode, host),
             NOTES_DUPLICATE => notes_duplicate(args, mode, host),
             NOTES_RENAME => notes_rename(args, mode, host),
+            NOTES_MOVE => notes_move(args, mode, host),
             NOTES_TRASH => notes_trash(args, mode, host),
             TRASH_RESTORE => trash_restore(args, mode, host),
             TRASH_EMPTY => trash_empty(mode, host),

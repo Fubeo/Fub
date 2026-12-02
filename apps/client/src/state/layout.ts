@@ -659,6 +659,26 @@ function rememberClosed(id: string, index: number, l: Layout): void {
 export function reopenClosedTab(l: Layout = layout): boolean {
   const closed = closedTabs.pop();
   if (!closed) return false;
+  return reinsertClosed(closed, l);
+}
+
+/// Rimette al suo posto l'ultima linguetta chiusa del documento `doc`, come
+/// `reopenClosedTab`, e la toglie da quelle da riaprire. Serve a chi ha chiuso
+/// una nota che non si è potuta salvare: la linguetta resta in vista finché la
+/// persona non sceglie (`keepOrDiscardUnsaved`). Rende il riquadro dove l'ha
+/// rimessa, o `null` se fra le chiuse non c'è.
+export function restoreClosedDoc(doc: string, l: Layout = layout): string | null {
+  for (let at = closedTabs.length - 1; at >= 0; at--) {
+    const closed = closedTabs[at]!;
+    if (closed.tab.k !== "doc" || closed.tab.doc !== doc) continue;
+    closedTabs.splice(at, 1);
+    const id = l.panes[closed.pane] ? closed.pane : l.focus;
+    return reinsertClosed(closed, l) ? id : null;
+  }
+  return null;
+}
+
+function reinsertClosed(closed: { pane: string; index: number; tab: Tab }, l: Layout): boolean {
   const id = l.panes[closed.pane] ? closed.pane : l.focus;
   const p = l.panes[id];
   if (!p) return false;

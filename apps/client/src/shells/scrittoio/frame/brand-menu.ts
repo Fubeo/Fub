@@ -10,10 +10,14 @@
 // del menu sono comandi, e la pillola apre il lanciatore che li esegue tutti.
 // Il bottone resta nel DOM, ma il fuoco non ci torna mai: ripiega sulla pillola.
 import type { Lifetime } from "../../../ui/lifetime";
+import { enterSurface, exitSurface } from "../../../ui/motion";
 import { byId, follow } from "./dom";
 
 /** Lo spazio fra il marchio e la prima voce del menu. */
 const BRAND_GAP = 4;
+
+/** Sulla barra: la striscia aperta arriva sopra il campo centrale, che si toglie. */
+export const COVERS_PILL = "data-menu-covers-pill";
 
 /** Il telefono in piedi, dove `mobile/mobile.css` toglie il marchio dalla barra. */
 export const BRAND_HIDDEN_QUERY = "(max-width: 599px)";
@@ -30,9 +34,37 @@ export function mountBrandMenu(lifetime: Lifetime): void {
   const brand = byId<HTMLButtonElement>("brand-menu");
   const menu = byId("app-menu");
   if (!brand || !menu) return;
+  const topbar = byId("topbar");
   const isOpen = (): boolean => menu.classList.contains("open");
+  /// Chiude con l'uscita di tutte le superfici (`ui/motion.ts`). L'immagine
+  /// resta nella barra, accanto alla striscia: il suo aspetto (`structure/
+  /// window.css`) dipende dalla barra e dalla misura del marchio.
   const close = (): void => {
-    if (isOpen()) menu.classList.remove("open");
+    if (!isOpen()) return;
+    exitSurface(menu, () => {
+      menu.classList.remove("open");
+      topbar?.removeAttribute(COVERS_PILL);
+    }, menu.parentElement ?? undefined);
+  };
+  /// Apre la striscia subito dopo il marchio. Dove finisce il marchio lo sa il
+  /// layout, non un numero scritto qui: la striscia comincia subito dopo, a
+  /// ogni passo dello spazio dell'interfaccia.
+  const open = (): void => {
+    topbar?.style.setProperty("--brand-end", `${brand.offsetLeft + brand.offsetWidth + BRAND_GAP}px`);
+    menu.classList.add("open");
+    coverPill();
+    enterSurface(menu);
+  };
+  /// Dove la striscia arriva sopra il campo centrale, il campo si toglie
+  /// finché lei è aperta: una striscia che ne copre solo l'inizio lo lasciava
+  /// leggere «erca o esegui…» (UX-100). La ricerca resta fra le voci («Cerca»),
+  /// e la striscia chiusa lo rimette dov'era.
+  const coverPill = (): void => {
+    const pill = byId("pill");
+    if (!topbar || !pill) return;
+    const reach = menu.getBoundingClientRect().right + BRAND_GAP;
+    const start = pill.getBoundingClientRect().left;
+    topbar.toggleAttribute(COVERS_PILL, shown(pill) && reach > start);
   };
   /// Dove il fuoco torna dal menu: il marchio, o la pillola dove lui non si vede.
   const home = (): HTMLElement => {
@@ -76,24 +108,33 @@ export function mountBrandMenu(lifetime: Lifetime): void {
   );
   lifetime.listen(brand, "click", (event) => {
     event.stopPropagation();
-    // Dove finisce il marchio lo sa il layout, non un numero scritto qui: la
-    // striscia comincia subito dopo, a ogni passo dello spazio dell'interfaccia.
-    byId("topbar")?.style.setProperty("--brand-end", `${brand.offsetLeft + brand.offsetWidth + BRAND_GAP}px`);
-    const open = menu.classList.toggle("open");
+    if (isOpen()) {
+      close();
+      return;
+    }
+    open();
     // L'osservatore lo verrebbe a sapere a fine giro: chi apre e richiude
     // nello stesso giro non deve trovarlo ancora convinto che fosse chiusa.
-    if (open) wasOpen = true;
-    if (open) menu.querySelector<HTMLElement>("button")?.focus();
+    wasOpen = true;
+    menu.querySelector<HTMLElement>("button")?.focus();
   });
+  // Esc chiude la striscia ovunque sia il fuoco, non solo dentro di lei
+  // (UX-201): chi ha aperto il menu e poi ha cliccato nella nota lo toglie
+  // come ogni altro menu. Prima, però, la tendina aperta da una voce e la
+  // finestra modale: Esc chiude una cosa alla volta, la più vicina. In cattura,
+  // perché chi ha il fuoco non lo spenda per sé.
   lifetime.listen(
-    menu,
+    document,
     "keydown",
     (event) => {
-      if (event.key !== "Escape" || !isOpen()) return;
+      if (event.key !== "Escape" || !isOpen() || event.defaultPrevented) return;
+      if (document.getElementById("context-menu") || document.querySelector('[aria-modal="true"]:not([hidden])')) return;
       event.preventDefault();
       event.stopPropagation();
+      const active = document.activeElement;
+      const held = !active || active === document.body || menu.contains(active);
       close();
-      home().focus();
+      if (held) home().focus();
     },
     { capture: true },
   );
@@ -111,12 +152,22 @@ export function mountBrandMenu(lifetime: Lifetime): void {
       if (lost) home().focus();
     });
   }
-  // Un clic altrove richiude la striscia; uno dentro una sua tendina anche,
-  // perché una voce scelta ha finito il lavoro del menu.
-  lifetime.listen(document, "click", (event) => {
+  // Un clic altrove richiude la striscia, anche dove chi lo riceve lo ferma
+  // (la pillola, che apre il lanciatore: UX-201). Per questo si ascolta in
+  // cattura, prima di lui. Il clic dentro una tendina della striscia, invece,
+  // la chiude solo dopo che la voce ha agito: una voce scelta ha finito il
+  // lavoro del menu.
+  const outside = (event: MouseEvent, fromDropdown: boolean): void => {
     if (!isOpen()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target && (menu.contains(target) || brand.contains(target))) return;
+    if ((target?.closest(".context-menu") != null) !== fromDropdown) return;
     close();
+  };
+  lifetime.listen(document, "click", (event) => outside(event, false), { capture: true });
+  lifetime.listen(document, "click", (event) => outside(event, true));
+  // La finestra che cambia larghezza sposta il campo: la copertura si rifà.
+  lifetime.listen(window, "resize", () => {
+    if (isOpen()) coverPill();
   });
 }

@@ -75,6 +75,9 @@ pub const NOTES_CREATE: &str = "note.create";
 pub const NOTES_DUPLICATE: &str = "note.duplicate";
 /// Rinomina/sposta una nota (e i wikilink che la nominano).
 pub const NOTES_RENAME: &str = "note.rename";
+/// Sposta più note nella stessa cartella con un comando solo: chi non si
+/// sposta finisce nell'esito parziale, e le altre vanno lo stesso.
+pub const NOTES_MOVE: &str = "note.move";
 /// Sposta una nota nel cestino.
 pub const NOTES_TRASH: &str = "note.trash";
 /// Ripristina una voce del cestino.
@@ -366,6 +369,7 @@ const A_DONE: &str = "done";
 mod catalog;
 mod folders;
 mod move_block;
+mod move_notes;
 mod notes;
 mod provider;
 mod relink;
@@ -378,6 +382,7 @@ mod tasks;
 pub use catalog::catalog;
 use folders::{folder_rename, folder_trash};
 use move_block::notes_block_move;
+use move_notes::notes_move;
 use notes::{
     notes_create, notes_duplicate, notes_folder_page, notes_rename, notes_subpage, notes_trash,
     plan, skipped_key, trash_empty, trash_restore, vault_undo, why,

@@ -89,6 +89,7 @@ vi.mock("../ui/commands", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../ui/commands")>();
   return {
     allCommands: () => [],
+    shortcutCommands: () => [],
     keybindingKey: (id: string) => id,
     newKinds: () => ["note"],
     newKindLabel: () => "Nota",

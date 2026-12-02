@@ -62,6 +62,7 @@ import {
 import { row } from "./settings-vault";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import { openableDetails } from "./settings-components";
+import { openSubgroup, subgroupEnd, subgroupOrder } from "./settings-subgroups";
 
 // --- la scheda delle impostazioni -------------------------------------------
 
@@ -104,8 +105,11 @@ export async function renderForm(): Promise<HTMLElement[]> {
     markModified(parts, changed.length);
     const reset = groupReset(group, changed);
     if (reset) parts.head.append(reset);
-    for (const entry of group.rows) {
+    // La riga del tema: il suo catalogo chiude il sottogruppo in cui sta.
+    let themeItem: HTMLElement | null = null;
+    for (const entry of subgroupOrder(group.rows)) {
       snapshot.rows.set(entry.spec.key, rowSignature(entry));
+      openSubgroup(parts.body, parts.section.id, entry.spec.subgroup);
       // I frammenti CSS e il catalogo dei temi sono blocchi, non righe, e
       // stanno **nel loro gruppo**: in fondo al form finivano sotto
       // «Diagnostica», lontani dall'aspetto che cambiano.
@@ -115,19 +119,23 @@ export async function renderForm(): Promise<HTMLElement[]> {
       }
       const item = renderFormRow(entry);
       if (entry.spec.key === FRAME_KEY) await decorateFrame(item, entry);
+      if (entry.spec.key === THEME_KEY) themeItem = item;
       parts.body.append(item);
     }
-    if (group.rows.some((entry) => entry.spec.key === THEME_KEY)) {
+    if (themeItem !== null) {
+      const blocks: HTMLElement[] = [];
       // Con la modalità sviluppatore il blocco c'è anche senza temi
       // installati: è da lì che se ne installa uno.
       const developer = entries.some((entry) => entry.spec.key === DEVELOPER_MODE_KEY && entry.value === true);
-      if (themes.length > 0 || developer) parts.body.append(renderThemeCatalog(themes, developer));
+      if (themes.length > 0 || developer) blocks.push(renderThemeCatalog(themes, developer));
       // La cartella collegata si chiede all'host a ogni disegno: è lui che la
       // guarda, e la storia dei rimontaggi resta in `theme/theme.ts`.
       const link = developer ? await refreshThemeLink().catch(() => null) : null;
       const owner = settingsLifetime;
-      if (link !== null && owner) parts.body.append(renderLinkedFolder({ lifetime: owner, rerender: render }, link));
-      for (const diagnosis of themeDiagnoses()) parts.body.append(renderDiagnosis(diagnosis));
+      if (link !== null && owner) blocks.push(renderLinkedFolder({ lifetime: owner, rerender: render }, link));
+      for (const diagnosis of themeDiagnoses()) blocks.push(renderDiagnosis(diagnosis));
+      const end = subgroupEnd(themeItem);
+      for (const block of blocks) parts.body.insertBefore(block, end);
     }
     if (conMotore !== null && group.title === conMotore.spec.group) await appendMotore(parts.body, conMotore);
     nodes.push(parts.section);

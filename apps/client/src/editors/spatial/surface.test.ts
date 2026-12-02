@@ -232,8 +232,10 @@ describe("un documento che non si modifica subito", () => {
       read: true,
     });
     expect(parent.querySelector<HTMLImageElement>(".vector-read img")!.src).toMatch(/^blob:/);
+    // Chi arriva alla scheda (Ctrl+1, Ctrl+PagGiù) entra nell'immagine, non
+    // su «Modifica»: lì Invio cambierebbe il file (UX-6200).
     surface.focus!();
-    expect(document.activeElement).toBe(parent.querySelector(".vector-notice-action"));
+    expect(document.activeElement).toBe(parent.querySelector(".zoom-stage"));
     parent.querySelector<HTMLButtonElement>(".vector-notice-action")!.click();
     expect(changes).toHaveLength(1);
     expect(surface.buffer!.getDoc()).toContain('fub:version="1"');
@@ -639,7 +641,7 @@ describe("le selezioni e `reveal`", () => {
 });
 
 describe("il fuoco", () => {
-  it("va al foglio nel Disegno, al palco nella Lettura, a «Modifica» se è l'unica cosa", () => {
+  it("va al foglio nel Disegno, al palco nella Lettura", () => {
     const { surface } = mount();
     surface.focus!();
     expect(document.activeElement).toBe(parent.querySelector(".draw-surface"));

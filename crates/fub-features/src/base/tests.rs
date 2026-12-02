@@ -164,7 +164,8 @@ fn a_new_folder_base_plans_no_property_and_derives_the_ones_it_names() {
 }
 
 /// IMP-1804: una Base dentro la cartella che filtra non elenca il suo
-/// file `.base`, né quello di un'altra Base, nemmeno senza filtro.
+/// file `.base`, né quello di un'altra Base, nemmeno senza filtro; UX-411: né
+/// le annotazioni di un PDF (`.pdf.fubann`).
 #[test]
 fn a_base_never_lists_base_files() {
     let folder = "filters:\n  condition:\n    file: path\n    op: in_folder\n    value: \"Progetti\"\nviews:\n  - name: \"Tabella\"\n    type: table\n";
@@ -172,6 +173,7 @@ fn a_base_never_lists_base_files() {
     let rows = json!([
         {"doc":"Progetti/Progetti.base","props":{}},
         {"doc":"Progetti/Altra.BASE","props":{}},
+        {"doc":"Progetti/Bando.pdf.fubann","props":{}},
         {"doc":"Progetti/Sito.md","props":{}},
         {"doc":"Progetti/.base","props":{}},
         {"doc":"Progetti/base.md","props":{}}
@@ -722,4 +724,250 @@ fn una_tabella_non_porta_il_tempo() {
     )
     .unwrap();
     assert!(derived["rows"][0].get("time").is_none());
+}
+
+/// Una Relazione scritta come lista di wikilink, per le prove di
+/// `linked_from.*`.
+fn wiki_links(pages: &[&str]) -> Value {
+    use fub_abi::model::LinkTarget;
+    serde_json::to_value(PropertyValue::List(
+        pages
+            .iter()
+            .map(|page| PropertyScalar::Link(LinkTarget::wiki(*page)))
+            .collect(),
+    ))
+    .unwrap()
+}
+
+fn cell_of(derived: &Value, doc: &str, key: &str) -> Value {
+    derived["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["doc"] == doc)
+        .unwrap_or_else(|| panic!("manca la riga {doc}"))["values"][key]
+        .clone()
+}
+
+fn source_links(sources: &[(&str, &str)]) -> Value {
+    json!({"kind":"list","value":sources
+        .iter()
+        .map(|(target, label)| json!({"kind":"link","value":{"target":target,"label":label}}))
+        .collect::<Vec<_>>()})
+}
+
+/// **La colonna «Collegata da»** (`linked_from.libri`): per ogni riga, le
+/// note che la legano nella Relazione `libri`, per path e una volta sola. Un
+/// link rotto non lega, una nota che lega sé stessa compare, una riga che
+/// nessuno lega è vuota; la colonna non si scrive e un filtro su di lei non
+/// diventa una proprietà della nota nuova.
+#[test]
+fn linked_from_shows_the_notes_that_link_the_row() {
+    let filtered = "filters:\n  condition: {property: linked_from.libri, op: is, value: x}\nviews:\n  - name: T\n    type: table\n    order: [file.name, linked_from.libri]\n";
+    let plan = respond(json!({"version":1,"op":"plan","source":filtered,"view":"T"})).unwrap();
+    assert!(plan["relations"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("libri")));
+    assert!(plan["required_props"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("libri")));
+    assert_eq!(plan["create_defaults"], json!({}));
+    let source =
+        "views:\n  - name: T\n    type: table\n    order: [file.name, linked_from.libri]\n";
+    let rows = json!([
+        {"doc":"Autori/Asimov.md","props":{"libri":wiki_links(&["Dune", "Fondazione", "Dune"])}},
+        {"doc":"Autori/Herbert.md","props":{"libri":wiki_links(&["Dune"])}},
+        {"doc":"Io.md","props":{"libri":wiki_links(&["Io"])}},
+        {"doc":"Rotto.md","props":{"libri":wiki_links(&["Nessuno"])}},
+        {"doc":"Libri/Dune.md","props":{}},
+        {"doc":"Libri/Fondazione.md","props":{}}
+    ]);
+    let linked = json!([
+        {"target":"Dune","doc":"Libri/Dune.md","props":{}},
+        {"target":"Fondazione","doc":"Libri/Fondazione.md","props":{}},
+        {"target":"Io","doc":"Io.md","props":{}}
+    ]);
+    let derived = respond(json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":rows,"linked":linked})).unwrap();
+    let cell = |doc: &str| cell_of(&derived, doc, "linked_from.libri");
+    assert_eq!(
+        cell("Libri/Dune.md"),
+        source_links(&[("Autori/Asimov", "Asimov"), ("Autori/Herbert", "Herbert")])
+    );
+    assert_eq!(
+        cell("Libri/Fondazione.md"),
+        source_links(&[("Autori/Asimov", "Asimov")])
+    );
+    assert_eq!(cell("Io.md"), source_links(&[("Io", "Io")]));
+    for doc in ["Rotto.md", "Autori/Asimov.md", "Autori/Herbert.md"] {
+        assert_eq!(cell(doc), json!({"kind":"empty"}), "{doc}");
+    }
+    // La colonna è di sola lettura, anche se è nelle colonne della vista.
+    let edit = respond(
+        json!({"version":1,"op":"mutate","source":source,"view":"T","edits":[
+            {"doc":"Libri/Dune.md","key":"linked_from.libri","expected":{"kind":"absent"},"value":"x"}
+        ]}),
+    );
+    assert!(matches!(edit, Err(PluginError::BadArgs(_))));
+}
+
+/// La chiave è tutto ciò che segue il primo `linked_from.`: punti, spazi,
+/// accenti e virgolette restano nella chiave.
+#[test]
+fn linked_from_keeps_dots_and_quotes_in_the_key() {
+    let source = "views:\n  - name: T\n    type: table\n    order: [file.name, 'linked_from.Libri letti.è \"x\"']\n";
+    let key = "Libri letti.è \"x\"";
+    let plan = respond(json!({"version":1,"op":"plan","source":source,"view":"T"})).unwrap();
+    assert!(plan["required_props"]
+        .as_array()
+        .unwrap()
+        .contains(&json!(key)));
+    assert!(plan["relations"].as_array().unwrap().contains(&json!(key)));
+    let rows = json!([
+        {"doc":"Lettore.md","props":{key:wiki_links(&["Dune"])}},
+        {"doc":"Dune.md","props":{}}
+    ]);
+    let linked = json!([{"target":"Dune","doc":"Dune.md","props":{}}]);
+    let derived = respond(json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":rows,"linked":linked})).unwrap();
+    assert_eq!(
+        cell_of(&derived, "Dune.md", &format!("linked_from.{key}")),
+        source_links(&[("Lettore", "Lettore")])
+    );
+}
+
+/// Lo stesso `[[Indice]]` in due cartelle porta a due note: ognuna è legata
+/// dalla riga della sua cartella (le note legate per cartella, `of_row`).
+#[test]
+fn linked_from_follows_the_row_folder() {
+    let source =
+        "views:\n  - name: T\n    type: table\n    order: [file.name, linked_from.libri]\n";
+    let rows = json!([
+        {"doc":"A/Scaffale.md","props":{"libri":wiki_links(&["Indice"])}},
+        {"doc":"B/Scaffale.md","props":{"libri":wiki_links(&["Indice"])}},
+        {"doc":"A/Indice.md","props":{}},
+        {"doc":"B/Indice.md","props":{}}
+    ]);
+    let linked = json!([
+        {"target":"Indice","folder":"A","doc":"A/Indice.md","props":{}},
+        {"target":"Indice","folder":"B","doc":"B/Indice.md","props":{}}
+    ]);
+    let derived = respond(json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":rows,"linked":linked})).unwrap();
+    assert_eq!(
+        cell_of(&derived, "A/Indice.md", "linked_from.libri"),
+        source_links(&[("A/Scaffale", "Scaffale")])
+    );
+    assert_eq!(
+        cell_of(&derived, "B/Indice.md", "linked_from.libri"),
+        source_links(&[("B/Scaffale", "Scaffale")])
+    );
+}
+
+/// **Editor e Base dicono gli stessi nomi.** La riga «Collegata da» della
+/// testata legge la foglia dei link delle proprietà
+/// ([`crate::properties::linked_from`]); la colonna `linked_from.libri`
+/// inverte i link che la superficie risolve con `resolve`, come fa
+/// `linkedNotes` nel client: la cartella della riga, la pagina senza `#…`.
+/// Sulle stesse note le due strade trovano le stesse sorgenti.
+#[test]
+fn linked_from_column_matches_the_editor_row() {
+    use fub_abi::format::FormatProvider as _;
+    use fub_abi::query::QueryExpr;
+    use fub_abi::settings::SettingValue;
+    use fub_abi::traits::{Excerpts, HostQuery as _, IndexResult, PropertySelect};
+    use fub_sdk::testing::MemoryHost;
+    let spec = fub_kernel::properties::properties_settings()
+        .into_iter()
+        .find(|spec| spec.key == fub_kernel::properties::TYPES)
+        .unwrap();
+    let mut host = MemoryHost::new().with_value(
+        spec,
+        SettingValue::Text(r#"{"version":1,"types":{"libri":"relation"}}"#.into()),
+    );
+    for (id, source) in [
+        ("Persone/Asimov.md", "---\nlibri: [\"[[Fondazione]]\", \"[[Asimov]]\"]\n---\n"),
+        ("Libri/Fondazione.md", "Corpo.\n"),
+        (
+            "Scaffale.md",
+            "---\nlibri: [\"[[Libri/Fondazione]]\", \"[[Fondazione#Trama]]\", \"[[Rotto]]\"]\n---\n",
+        ),
+        ("Corpo.md", "Un link nel corpo: [[Fondazione]].\n"),
+    ] {
+        let model = fub_format_markdown::MarkdownProvider::new()
+            .parse(&source.into(), &fub_abi::format::ParseContext::obsidian(id))
+            .unwrap();
+        host = host.with_document(id, source).with_model(id, model);
+    }
+    let IndexResult::Documents(found) = host
+        .query_index(IndexQuery::Documents {
+            matching: QueryExpr::all(),
+            sort: None,
+            select: PropertySelect::All,
+            page: None,
+            excerpts: Excerpts::Omit,
+        })
+        .unwrap()
+    else {
+        panic!("documenti attesi");
+    };
+    let mut rows = Vec::new();
+    let mut linked = Vec::new();
+    for row in &found.items {
+        let doc = row.doc.as_str();
+        let folder = doc.rsplit_once('/').map(|(f, _)| f).unwrap_or("");
+        let mut props = serde_json::Map::new();
+        for entry in &row.properties {
+            props.insert(
+                entry.key.clone(),
+                serde_json::to_value(&entry.value).unwrap(),
+            );
+            let PropertyValue::List(items) = &entry.value else {
+                continue;
+            };
+            for item in items {
+                let PropertyScalar::Link(LinkTarget::Wiki { page, .. }) = item else {
+                    continue;
+                };
+                let IndexResult::Resolved(Some(found)) = host
+                    .query_index(IndexQuery::Resolve {
+                        target: LinkTarget::wiki(page.clone()),
+                        from: Some(row.doc.clone()),
+                    })
+                    .unwrap()
+                else {
+                    continue;
+                };
+                linked.push(
+                    json!({"target":page,"folder":folder,"doc":found.doc.as_str(),"props":{}}),
+                );
+            }
+        }
+        rows.push(json!({"doc":doc,"props":props}));
+    }
+    let source =
+        "views:\n  - name: T\n    type: table\n    order: [file.name, linked_from.libri]\n";
+    let derived = respond(json!({"version":1,"op":"derive","source":source,"view":"T","now_ms":0,"rows":rows,"linked":linked})).unwrap();
+    for row in &found.items {
+        let doc = row.doc.as_str();
+        let base: Vec<String> = match cell_of(&derived, doc, "linked_from.libri") {
+            Value::Object(cell) if cell["kind"] == "list" => cell["value"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|link| format!("{}.md", link["value"]["target"].as_str().unwrap()))
+                .collect(),
+            _ => Vec::new(),
+        };
+        let editor: Vec<String> = crate::properties::linked_from(&host, &row.doc)
+            .unwrap()
+            .into_iter()
+            .filter(|from| from.key == "libri")
+            .map(|from| from.doc.as_str().to_string())
+            .collect();
+        assert_eq!(base, editor, "{doc}");
+    }
+    assert_eq!(
+        cell_of(&derived, "Libri/Fondazione.md", "linked_from.libri"),
+        source_links(&[("Persone/Asimov", "Asimov"), ("Scaffale", "Scaffale")])
+    );
 }

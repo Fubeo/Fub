@@ -165,6 +165,9 @@ pub const EDITOR_TYPEWRITER: &str = "editor.typewriter";
 pub const EDITOR_RTL: &str = "editor.rtl";
 /// L'anteprima di un link al passaggio vuole sempre Ctrl/Cmd, anche in Lettura.
 pub const EDITOR_PREVIEW_MODIFIER: &str = "editor.preview-modifier";
+/// Nei documenti di videoscrittura (Word) i commenti del file si vedono a
+/// margine della pagina, accanto al testo commentato. Di serie accesi.
+pub const EDITOR_RICH_COMMENT_MARGIN: &str = "editor.rich-comment-margin";
 pub const EDITOR_STRICT_LINE_BREAKS: &str = "editor.strict-line-breaks";
 /// Cosa inserisce Tab e con cosa si rientrano gli elenchi: `tab`, `2` o `4`
 /// spazi. Il default è quello che CodeMirror usava prima che fosse una scelta.
@@ -393,8 +396,11 @@ pub const ATTACHMENT_FOLDER: &str = fub_kernel::settings::ATTACHMENT_FOLDER;
 pub const DEFAULT_ATTACHMENT_FOLDER: &str = "attachments";
 /// Cartella predefinita delle note create senza un path esplicito.
 pub const NEW_NOTE_FOLDER: &str = fub_kernel::settings::NEW_NOTE_FOLDER;
-/// Il valore vuoto conserva il comportamento interoperabile della radice.
-pub const DEFAULT_NEW_NOTE_FOLDER: &str = "";
+/// Di serie la nota nasce accanto a quella aperta (`./`), come «Nuova nota
+/// qui» nel menu della sua cartella; senza una nota aperta `./` è la radice.
+/// Il valore vuoto (la radice sempre) o una cartella fissa restano scelte
+/// dell'impostazione, e chi le ha scritte le tiene (UX-1803).
+pub const DEFAULT_NEW_NOTE_FOLDER: &str = "./";
 /// L'estensione con cui nasce una nota a cui l'utente non ne ha data una.
 pub const NEW_NOTE_EXTENSION: &str = fub_kernel::settings::NEW_NOTE_EXTENSION;
 /// Markdown, il primo formato del core.
@@ -414,6 +420,10 @@ pub const FILES_CONFIRM_TRASH: &str = "files.confirm-trash";
 /// e `X/index.<ext>`, dopo `X/_index.<ext>` (decisione 0229). Spenta di
 /// default: sono note normali, e Fub non le rinomina da solo.
 pub const FILES_LEGACY_FOLDER_PAGES: &str = "files.legacy-folder-pages";
+/// Mostrare nell'albero le annotazioni di un PDF (`X.pdf.fubann` accanto a
+/// `X.pdf`) come voce a sé. Spenta di default: appartengono al PDF, che le
+/// apre e le porta con sé; la ricerca le trova comunque (UX-411).
+pub const FILES_TREE_SHOW_ANNOTATIONS: &str = "files.tree-show-annotations";
 /// I collegamenti `fub://` che scrivono senza chiedere: `new`, `daily`,
 /// `unique`, `capture`. Di macchina, e vuota di default: un vault arrivato da
 /// fuori non può decidere che un link del browser scriva in silenzio.

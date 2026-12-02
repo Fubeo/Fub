@@ -12,6 +12,18 @@ come ciò che si è scritto, in fondo c'è «Crea «Nome»»: scrive `[[Nome]]` 
 la nota nella cartella delle note nuove; una barra nel nome è una cartella,
 come nel lanciatore. Se la nota non si crea, il link resta e non si risolve.
 
+Un link senza estensione trova anche un allegato, come in Obsidian:
+`[[Capitolo 3 - Analisi della letteratura]]` apre
+`Tesi/Capitolo 3 - Analisi della letteratura.pdf` e non propone «Crea la
+nota». Vale anche col percorso senza estensione (`[[Tesi/Capitolo 3 - …]]`).
+Una nota con quel nome vince sempre, anche lontana dalla radice. Fra allegati
+omonimi vale la regola dei nomi: prima la cartella degli allegati, poi il più
+vicino alla radice, poi l'ordine dei percorsi. Un'estensione d'allegato
+scritta si prende sul serio (`[[Relazione.png]]` non trova `Relazione.pdf`), e
+un file di specie sconosciuta non si trova senza estensione. La regola è del
+kernel (`EntryNames::named_without_extension` in
+`crates/fub-kernel/src/index/core/entries.rs`).
+
 Invio dentro un `[[…` aperto non va mai a capo, perché spezzerebbe il link.
 Col menu a vista sceglie la voce evidenziata. Se le proposte non sono ancora
 arrivate, o il menu è appena comparso, chiude il link sul nome scritto e il

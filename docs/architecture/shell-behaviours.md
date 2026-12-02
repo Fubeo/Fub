@@ -21,6 +21,17 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   alla chiusura il fuoco torna al comando che ha aperto la superficie. Le
   guardie sono `ui/a11y.test.ts`, `kit/dialog.test.ts` e la scena
   `dialog-long` del banco.
+- **Ogni finestra di dialogo ha lo stesso ordine e la stessa corsa.** La via
+  d'uscita (Annulla, Chiudi, «Tienila aperta») sta a sinistra e l'azione che
+  conferma o distrugge all'estremo destro, qualunque ordine dia chi chiama:
+  la regola è una, in `kit/dialog-order.ts`, e la spendono il dialogo del kit
+  e la riga delle azioni della `.modale` (`ui/dialogs.ts`, la palette).
+  L'entrata è una sola anche lei, quella della modale del prototipo «Fub, la
+  cornice nuova» (`kit/dialog-motion.ts`): il velo sfuma in 140 ms, la scatola
+  scende di 6 px e cresce da 0,975 in 220 ms; si esce sfumando in 140 ms. Col
+  moto ridotto non si muove niente, né il velo né la scatola, come ogni
+  superficie e come nel prototipo. Le guardie sono
+  `kit/dialog.test.ts`, `ui/dialogs.test.ts` e `ui/motion.test.ts`.
 - **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
   stato (al più tre visibili). Ognuno è un'etichetta rovesciata, come il
   `.toast` del prototipo «Fub, la cornice nuova»: fondo dell'inchiostro del
@@ -48,7 +59,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   della modalità che si apre dalla banda dove scende la pila. Un avviso che
   parla di uno **stato** di una nota (non si salva, la bozza non si scrive, è
   cambiata da fuori, è in conflitto) è uno per nota, la nomina col titolo e si ritira quando lo stato
-  finisce; lo storico lo tiene. Il cambio da fuori e il conflitto lo dicono
+  finisce; lo storico lo tiene. Un avviso che dice una **lettura** (lo zoom
+  dell'interfaccia, la dimensione del testo) ha un posto (`slot` di
+  `notify`): ogni passo riscrive il toast che tiene quel posto, dov'è, col
+  tempo che riparte, invece di aprirne un altro; non entra nello storico e non
+  conta fra i non letti, ma il lettore di schermo lo annuncia a ogni passo. Il cambio da fuori e il conflitto lo dicono
   la riga del foglio e la barra del conflitto: l'avviso a galla c'è solo se la
   nota non si vede, e se ne va quando la si apre. Un vault senza rilevamento delle modifiche esterne lo dice in testa al
   centro con «Riapri il vault», che scrive ciò che è in sospeso, chiude il
@@ -101,6 +116,18 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   restano nel carattere dell'interfaccia. In Live, col cursore in un
   collegamento, Maiusc+Alt+Invio apre la scheda col fuoco sulla prima azione;
   Esc riporta il fuoco nel testo.
+- **Piano prima di applicare.** La palette esegue in un passo un comando che
+  non scrive, o che scrive un documento solo ed è reversibile
+  (`scope.reach = document`: `note.create`, `note.daily`, le note da un
+  modello o da un tipo). Chi scrive oltre un documento, o non si annulla,
+  passa prima da «Anteprima…» (`dry_run`) e poi «Applica»
+  (`needsPlan` in `apps/client/src/ui/palette.ts`). Il pulsante del modulo
+  dice l'azione: «Crea» per i comandi che creano un file, una cartella o una
+  nota (`createsSomething` in `ui/commands.ts`: il record `command-spec`
+  0.2.0 non porta un verbo), «Esegui» per gli altri (`confirmLabel`). Un comando con un modulo
+  proprio salta il modulo generico: «Nuova cartella» (`folder.create`) apre il
+  campo del nome nell'albero, dove la cartella nascerà, e Invio la crea in un
+  passo (una cartella vuota nuova non cambia niente che c'era).
 - **Cerca.** Il cassetto espone le opzioni che la porta regge (maiuscole,
   regex, tolleranza, parola intera) e «Sostituisci nel vault»: prima il piano
   (`vault.replace` in `dry_run`), poi «Applica». La sostituzione è letterale e
@@ -138,7 +165,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **Descrizioni dei comandi.** Una descrizione può segnare un termine con
   `**grassetto**` o una sintassi fra apici inversi: l'anteprima della palette
   e il menu «/» la mostrano come grassetto e codice, e il lettore di schermo
-  sente le parole senza i segni (`ui/inline-prose.ts`). Sono nodi di testo,
+  sente le parole senza i segni (`ui/prose.ts`). Sono nodi di testo,
   mai HTML, anche per la descrizione di un plugin di terzi.
 - **Grafo.** La tela ha i comandi di zoom e «Inquadra tutto»; la legenda è un
   insieme di interruttori di visibilità per gruppo, che si compone con la
@@ -335,6 +362,31 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   accenti né maiuscole, le voci di tutti gli altri menu, ciascuna col nome del
   suo menu e la sua scorciatoia. Non ha un elenco proprio: legge quelli dei
   menu.
+- **La striscia del marchio** (`frame/brand-menu.ts`). Entra di lato dal
+  marchio come ogni menu aperto da un pulsante (140 ms) ed esce sfumando
+  (90 ms), con le stesse regole di tutte le superfici (`ui/motion.ts`); col moto
+  ridotto c'è e basta, in entrata e in uscita. Esc la chiude dovunque sia il
+  fuoco (prima la tendina aperta da una sua voce, o una finestra modale), e la
+  chiude anche un clic altrove, pure su chi ferma il suo clic, come la pillola
+  che apre lo spazio comandi. Dove aperta arriverebbe sopra la pillola, la
+  pillola si toglie finché lei resta aperta: «Cerca» è fra le sue voci.
+- **Menu che si chiudono da soli** (`ui/menu-dismiss.ts`). Un menu contestuale
+  o a tendina si chiude alla pressione fuori di lui, ascoltata in cattura, così
+  lo chiude anche un clic su chi lo ferma (la freccia di una cartella); una
+  pressione fuori rilasciata dentro non lo chiude, e il pulsante che l'ha
+  aperto lo richiude col suo clic. Una scorciatoia che esegue un comando
+  (Ctrl+N, Ctrl+W, Ctrl+Z fuori dal foglio) chiude il menu prima di agire
+  (`ui/keyboard.ts`); un accordo che nessuno prende lo lascia aperto.
+- **I centri della barra.** Attività e Notifiche scendono sotto il loro
+  bottone col bordo destro allineato al suo (`--dock-right`, misurato da
+  `ui/notify.ts` e riletto quando la finestra cambia larghezza); dove la
+  finestra non basta si fermano al margine. Ne sta aperto uno alla volta:
+  aprirne uno chiude l'altro, e il fuoco torna al bottone dell'altro solo se
+  stava dentro di lui.
+- **Un nome per il campo centrale.** La pillola, il suo suggerimento e lo
+  spazio comandi che apre si chiamano «Cerca o esegui un comando»; il suo modo
+  dei comandi si chiama «Esegui un comando», nel comando, nel menu Modifica e
+  nel segnaposto.
 - **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
   `panels/explorer.ts`); il timer è uno solo, e passare oltre, lasciare o
@@ -365,7 +417,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   visibile.
 - **Avvisi dentro il foglio.** Sotto il banner del conflitto (`drawNotices` in
   `panels/document.ts`) il foglio tiene una riga per avviso: errore di
-  salvataggio con «Riprova» (`shell.doc.save`), sola lettura mentre una
+  salvataggio con «Riprova» (`shell.doc.save`) e «Dettagli», una frase che
+  dice che cosa fare secondo la specie (permesso negato o guasto del disco),
+  mentre il messaggio tecnico sta nella finestra dei dettagli e nel registro
+  (`panels/document-save-notice.ts`); con la nota a schermo nessun toast la
+  ripete, fuori schermo il toast è l'unico avviso; sola lettura mentre una
   cancellazione aspetta la risposta, bozza ritrovata, nota cambiata o
   riscritta su disco con buffer sporco, nota ricaricata, e la modalità
   limitata dei componenti, che è del vault. Quelli derivati dalla sessione

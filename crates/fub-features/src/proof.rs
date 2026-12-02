@@ -60,7 +60,7 @@ use fub_abi::settings::{SettingKind, SettingSpec, SettingValue};
 use fub_abi::text::{Arg, StringCatalog, Text};
 use fub_abi::traits::{
     CommandProvider, HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, QueryKind,
-    QueryRoute, VaultEntry,
+    QueryRoute, SettingsRead, VaultEntry,
 };
 use fub_abi::ui::UiOption;
 use fub_abi::{DocId, DocumentModel};
@@ -466,6 +466,25 @@ impl ProofIndex {
             .iter()
             .map(|(_, lang)| self.support(*lang))
             .collect()
+    }
+}
+
+/// La lingua che l'utente ha scelto per la prosa in [`LANGUAGE_KEY`], o
+/// `None` se segue l'interfaccia («Come l'interfaccia», il default), se la
+/// chiave non è dichiarata (il correttore non è montato) o se il valore non è
+/// una delle lingue dell'impostazione.
+///
+/// È la regola che serve a chi fa nascere un documento con una lingua sua
+/// (un `.docx` nuovo, UX-4804): la lingua del correttore, se l'utente ne ha
+/// scelta una, prima di quella dell'interfaccia. Sta qui perché la chiave e
+/// le sue lingue sono di questo componente.
+pub fn chosen_language<H: SettingsRead + ?Sized>(host: &H) -> Option<&'static str> {
+    match host.setting(LANGUAGE_KEY).ok()? {
+        SettingValue::Text(code) => LANGUAGES
+            .iter()
+            .map(|(known, _)| *known)
+            .find(|known| *known == code),
+        _ => None,
     }
 }
 
@@ -929,7 +948,6 @@ fn touches_placeholder(segment: &str, start: usize, text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fub_abi::traits::SettingsRead as _;
     use fub_sdk::testing::MemoryHost;
     use serde_json::json;
 
@@ -1284,6 +1302,28 @@ mod tests {
 
     fn invoke(host: &mut MemoryHost, id: &str, word: &str) -> Result<CommandOutcome, PluginError> {
         ProofCommands.invoke(id, json!({ "word": word }), InvokeMode::Apply, host)
+    }
+
+    /// «Come l'interfaccia» non è una scelta; una lingua dell'elenco sì; un
+    /// valore scritto a mano che non è nell'elenco, o un correttore non
+    /// montato, non sceglie niente.
+    #[test]
+    fn the_chosen_language_is_only_one_of_the_list() {
+        assert_eq!(chosen_language(&host()), None);
+        for (written, chosen) in [
+            ("it", Some("it")),
+            ("en", Some("en")),
+            ("auto", None),
+            ("xx", None),
+        ] {
+            let spec = settings()
+                .into_iter()
+                .find(|spec| spec.key == LANGUAGE_KEY)
+                .unwrap();
+            let host = MemoryHost::new().with_value(spec, SettingValue::Text(written.into()));
+            assert_eq!(chosen_language(&host), chosen, "{written}");
+        }
+        assert_eq!(chosen_language(&MemoryHost::new()), None);
     }
 
     #[test]

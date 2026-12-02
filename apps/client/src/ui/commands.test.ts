@@ -11,6 +11,7 @@ import {
   findByChord,
   conflictMessage,
   commandOfKeybindingKey,
+  shortcutCommands,
   ariaBinding,
   displayBinding,
   modifierName,
@@ -546,6 +547,23 @@ describe("l'arbitrato tra strati", () => {
       run: () => {},
     });
     expect(allCommands()).toEqual([]);
+  });
+
+  it("la scheda delle scorciatoie lo elenca lo stesso, col suo titolo (UX-026)", () => {
+    // La lettura senza un documento aperto non va, ma la sua scorciatoia si
+    // configura: senza questa lista finiva fra le righe sciolte col suo id.
+    registerShellCommand({
+      id: "shell.mode.live",
+      title: "commands.mode.live",
+      description: "commands.mode.live.desc",
+      layer: "profile",
+      available: () => false,
+      run: () => {},
+    });
+    expect(allCommands()).toEqual([]);
+    const listed = shortcutCommands();
+    expect(listed.map((entry) => entry.id)).toEqual(["shell.mode.live"]);
+    expect(listed[0]!.title).not.toBe("commands.mode.live");
   });
 });
 

@@ -761,8 +761,9 @@ export const dragMethods = {
       this._armLostTyping(event.timeStamp);
       return;
     }
-    // Nel punto del clic, già in scrittura, come il doppio tocco (T63, T100).
-    this._placeText(event.clientX, event.clientY);
+    // Attorno al punto del clic, già in scrittura, come il doppio tocco (T63,
+    // T100) e come Obsidian (UX-616).
+    this._placeText(event.clientX, event.clientY, undefined, false, true);
     if (this._editor === null) this._armLostTyping(event.timeStamp);
   },
 };

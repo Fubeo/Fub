@@ -142,8 +142,9 @@ describe("CanvasEngine: il testo di una scheda", () => {
     const textKind = t("canvas_menu.header", { kind: t("canvas_menu.kind.text") });
     expect(title("n-mszrueo0-a4o7t6-1")).toBe(textKind);
     expect(connect("n-mszrueo0-a4o7t6-1")).toBe(t("canvas.connect", { card: textKind }));
-    // Un testo col nome: la prima riga scritta, senza i segni del Markdown.
-    expect(title("n-titolo")).toBe("Idee nuove");
+    // Un testo col nome: la prima riga scritta, senza i segni del Markdown, per
+    // il lettore di schermo; la testata non la ripete, il corpo la mostra già (UX-715).
+    expect(title("n-titolo")).toBe("");
     expect(connect("n-titolo")).toBe(t("canvas.connect", { card: t("canvas.a11y.titled", { kind: textKind, name: "Idee nuove" }) }));
     expect(title("n-gruppo")).toBe(t("canvas.a11y.group"));
     // Mentre si scrive, prima del commit: la testata e il campo non dicono l'id.
@@ -153,7 +154,7 @@ describe("CanvasEngine: il testo di una scheda", () => {
     expect(title("n-mszrueo0-a4o7t6-1")).toBe(textKind);
     // Il nome di → segue il testo registrato.
     vi.advanceTimersByTime(CARD_PAUSE_MS);
-    expect(title("n-mszrueo0-a4o7t6-1")).toBe("Appunto");
+    expect(title("n-mszrueo0-a4o7t6-1")).toBe("");
     expect(connect("n-mszrueo0-a4o7t6-1")).toBe(t("canvas.connect", { card: t("canvas.a11y.titled", { kind: textKind, name: "Appunto" }) }));
     input.blur();
     // Né a schermo né nei nomi per il lettore di schermo.

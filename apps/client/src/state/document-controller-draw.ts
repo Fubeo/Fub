@@ -28,6 +28,8 @@ import {
   type Tab,
 } from "./layout";
 import { openVaultRoot } from "./vault";
+import { childName, isFolderPage, pageName } from "../rules/mirrored";
+import { parentOf } from "../rules/organizer";
 import { mountViewInPane, unmountViewFromPane, primaryView } from "../ui/views";
 import { Pane, panes, view, surfaceRegistry } from "./document-controller-state";
 import { notePeek } from "./document-controller-ports";
@@ -174,8 +176,13 @@ export async function render(): Promise<void> {
     view.drawToolbar(r);
     const shownDoc = activeDoc(id);
     // A schermo la fascia o la barra dicono il cambio da fuori: l'avviso a
-    // galla, detto quando la nota non si vedeva, ha finito il suo lavoro.
-    if (shownDoc) withdrawStateNotices(shownDoc, "outside");
+    // galla, detto quando la nota non si vedeva, ha finito il suo lavoro. Lo
+    // stesso per il salvataggio fallito, che a schermo dice la riga del foglio
+    // (UX-039); il permesso negato resta segnato in `deniedSaves`.
+    if (shownDoc) {
+      withdrawStateNotices(shownDoc, "outside");
+      if (documentSessions.saveState(shownDoc) === "fallito") withdrawStateNotices(shownDoc, "save");
+    }
     view.drawConflict(r, shownDoc);
   }
   view.drawSave();
@@ -408,17 +415,19 @@ export function nameTab(tab: Tab): string {
   const twin = layoutPanes().some((id) => paneState(id)?.tabs.some((other) =>
     other.k === "doc" && other.doc !== tab.doc && docTitle(other.doc) === title));
   if (!twin) return title;
-  const folder = tab.doc.includes("/") ? tab.doc.slice(0, tab.doc.lastIndexOf("/")).split("/").pop()! : "/";
-  return `${title} · ${folder}`;
+  // La pagina di una cartella si chiama come la cartella: la cartella che la
+  // distingue è quella che la contiene.
+  const home = parentOf(isFolderPage(tab.doc) ? parentOf(tab.doc) : tab.doc);
+  return `${title} · ${home === "" ? "/" : childName(home)}`;
 }
 
 /// Il nome di una nota come si legge su una tab: l'ultimo pezzo del path, senza
-/// estensione. Il path intero resta nel `title`, perché due note omonime in due
-/// cartelle sono il caso in cui la tab da sola non basta.
+/// estensione, e la pagina di una cartella (`X/_index.md`) col nome della
+/// cartella, come nell'albero (`pageName`). Il path intero resta nel `title`,
+/// perché due note omonime in due cartelle sono il caso in cui la tab da sola
+/// non basta.
 export function docTitle(doc: string): string {
-  const base = doc.split("/").pop() ?? doc;
-  const point = base.lastIndexOf(".");
-  return point > 0 ? base.slice(0, point) : base;
+  return pageName(doc);
 }
 
 /// Mette in un riquadro ciò che la sua tab attiva dice, se non c'è già.

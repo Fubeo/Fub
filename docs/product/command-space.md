@@ -209,6 +209,22 @@ Il codice è in `apps/client/src/shells/scrittoio/launcher/`:
 
 Le parole sono in `i18n/catalog-it-cornice.ts` (e `catalog-en-cornice.ts`), con la chiave `launcher.*`.
 
+I nomi e le descrizioni dei comandi del nucleo li scrive chi dichiara il
+comando: una chiave (`Text::key`) nel catalogo del suo bundle, che il kernel
+risolve nella lingua di chi guarda. Il presidio è
+`crates/fub-host/tests/commands_in_two_languages.rs`: monta l'host vero in
+italiano e in inglese e vuole che ogni testo dell'elenco cambi con la lingua,
+salvo le parole uguali nelle due lingue (nomi di formati e servizi, «Template»,
+«Link») e i nomi dei formati di «Esporta», che il contratto porta ancora come
+testo fisso (`ExportTarget::name`).
+
+La descrizione di un parametro è la riga sotto il suo campo, nel dialogo che
+la palette apre («Nuova lavagna», «Nuovo documento»): si scrive come una frase
+per chi riempie il campo, sul modello di «Nome della Base, accanto alla nota».
+Lo stesso presidio rifiuta, nelle due lingue, i modi della riga di comando:
+backtick, la parola «path» e «Assente =» (o «Absent =») per dire cosa succede
+a un campo vuoto.
+
 ## Limiti
 
 - Il modo Persone elenca le persone, non i giorni.

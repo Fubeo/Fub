@@ -68,6 +68,9 @@ export interface DialogSpec {
   readonly className?: string;
 }
 
+/// La frase di un rifiuto, dal rifiuto stesso.
+export type Explain = (run: Extract<GridRun, { ok: false }>) => string;
+
 /// Ciò che una finestra sa fare mentre si costruisce e mentre è aperta.
 export interface DialogContext {
   readonly engine: DialogEngine;
@@ -77,11 +80,12 @@ export interface DialogContext {
   /// Dice nella finestra perché il comando non è andato; `null` lo toglie.
   fail(text: string | null): void;
   /// Dà il comando `id`: vero se il provider l'ha preso, falso con la sua
-  /// ragione scritta nella finestra.
-  give(id: string, params: Params): Promise<boolean>;
+  /// ragione scritta nella finestra. `explain` sceglie la frase del rifiuto
+  /// (la finestra di «Vai a» dice quella della casella del nome).
+  give(id: string, params: Params, explain?: Explain): Promise<boolean>;
   /// Dà il comando `id` e ne rende il risultato letto; `undefined` se non è
   /// andato, con la ragione scritta.
-  ask(id: string, params: Params): Promise<unknown>;
+  ask(id: string, params: Params, explain?: Explain): Promise<unknown>;
   /// Un comando che soltanto legge: il risultato letto, o `null`.
   read(id: string, params?: Params): Promise<unknown>;
   /// Apre la finestra `id` al posto di questa; con `back`, questa torna
@@ -158,10 +162,10 @@ export function mountGridDialogs(engine: DialogEngine): GridDialogs {
       error.textContent = text ?? "";
       error.hidden = text === null || text === "";
     };
-    const give = async (command: string, args: Params): Promise<GridRun> => {
+    const give = async (command: string, args: Params, explain?: Explain): Promise<GridRun> => {
       fail(null);
       const run = await engine.run(command, JSON.stringify(args));
-      if (!run.ok) fail(run.error ?? t("grid.dialog.error.lost"));
+      if (!run.ok) fail(explain ? explain(run) : run.error ?? t("grid.dialog.error.lost"));
       return run;
     };
     const context: DialogContext = {
@@ -169,9 +173,9 @@ export function mountGridDialogs(engine: DialogEngine): GridDialogs {
       params,
       life: own,
       fail,
-      give: async (command, args) => (await give(command, args)).ok,
-      ask: async (command, args) => {
-        const run = await give(command, args);
+      give: async (command, args, explain) => (await give(command, args, explain)).ok,
+      ask: async (command, args, explain) => {
+        const run = await give(command, args, explain);
         return run.ok ? readResult(run.result) ?? {} : undefined;
       },
       read: async (command, args = {}) => readResult(await engine.query(command, JSON.stringify(args))),

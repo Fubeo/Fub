@@ -20,6 +20,7 @@ import { type CanvasIntentOp } from "./wasm/core";
 import { MAX_CARD_TEXT_BYTES, utf8 } from "./engine-options";
 import { CardLink } from "./engine-parts";
 import { snap, TEXT_CARD_HEIGHT, NEXT_CARD_GAP, freeSpot, isVaultPath } from "./engine-geometry";
+import { nearFreeSpot } from "./free-spot";
 import { setOp, proposedNoteName, noteDisplayName } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
@@ -312,7 +313,14 @@ export const convertMethods = {
     const center = at
       ? { x: at.x + 160, y: at.y + 80 }
       : this._screenToWorld(rect.left + (rect.width || 800) / 2, rect.top + (rect.height || 600) / 2);
-    const place = { x: snap(center.x - 160), y: snap(center.y - 80), width, height };
+    const asked = { x: snap(center.x - 160), y: snap(center.y - 80), width, height };
+    // Senza un punto (la barra, il menu, la palette) la scheda nasce al centro
+    // della vista o al posto libero più vicino, come «Aggiungi testo»
+    // (`nearFreeSpot`, IMP-042): più file aggiunti di fila non finiscono uno
+    // sopra l'altro (IMP-722). Un punto dato resta quello. Anche un gruppo
+    // vuoto cerca un posto libero: nato sopra le schede accanto, le
+    // taglierebbe a metà e sembrerebbe contenerle (UX-6302).
+    const place = at ? asked : nearFreeSpot(this._doc.nodes, asked);
     if (type === "text" && this._tool === "text") {
       const styled = withTextStyle({ id: "", type, ...place, text: "" }, this._textNext);
       if (styled) {

@@ -26,6 +26,8 @@ pub const IMPORT_NORMALIZE: &str = "import.normalize";
 pub const IMPORT_CONVERT_LEGACY: &str = "import.convert_legacy";
 pub const IMPORT_DEDUPE: &str = "import.dedupe";
 
+/// Titolo e descrizione sono chiavi del catalogo del bundle
+/// ([`crate::command_strings`]), risolte dal kernel nella lingua di chi guarda.
 fn spec(id: &str, title: &str, desc: &str) -> CommandSpec {
     CommandSpec::new(id, Text::key(title))
         .describing(Text::key(desc))

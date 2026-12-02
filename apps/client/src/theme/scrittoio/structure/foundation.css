@@ -289,3 +289,25 @@
   border: 0;
 }
 
+/* La spunta di una voce (`ui/node-tick.ts`): il nome resta alla casella per
+   chi legge lo schermo, alla vista lo dice il suggerimento. Il bersaglio non
+   scende sotto 24 × 24 (WCAG 2.5.8). */
+.ui-checkbox[data-tick] {
+  position: relative;
+  flex: none;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+.ui-checkbox[data-tick] > .ui-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+

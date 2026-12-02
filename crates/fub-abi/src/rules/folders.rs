@@ -91,9 +91,66 @@ pub fn for_note(declared: &str, source: &str) -> String {
     }
 }
 
+/// Le cartelle delle giornaliere di serie, una per lingua dell'interfaccia.
+/// La prima è quella di sempre (`Daily`) e vale per ogni lingua che qui non
+/// ha un nome suo.
+pub const DAILY_FOLDERS: [(&str, &str); 2] = [("en", "Daily"), ("it", "Giornaliere")];
+
+/// La cartella delle giornaliere (`daily.folder`).
+///
+/// `written` è il valore dell'impostazione, già convalidato da chi lo legge
+/// (vuoto se non scritto o illeggibile). Un valore scritto vince sempre.
+/// Vuoto vuol dire «di serie», e il di serie non sposta mai un diario che
+/// c'è: la prima delle [`DAILY_FOLDERS`] che contiene già delle note
+/// (`has_notes`) resta la cartella, in qualunque lingua. Così chi aveva le
+/// giornaliere in `Daily` prima che il nome seguisse la lingua non si ritrova
+/// una seconda cartella, e chi cambia lingua non spezza il suo diario. In un
+/// vault senza diario il nome segue la lingua (`language`, la sola base:
+/// `it`, `en`).
+pub fn daily(written: &str, language: &str, has_notes: impl Fn(&str) -> bool) -> String {
+    let written = normalized(written.trim());
+    if !written.is_empty() {
+        return written.to_owned();
+    }
+    if let Some((_, name)) = DAILY_FOLDERS.iter().find(|(_, name)| has_notes(name)) {
+        return (*name).to_owned();
+    }
+    DAILY_FOLDERS
+        .iter()
+        .find(|(lang, _)| *lang == language)
+        .unwrap_or(&DAILY_FOLDERS[0])
+        .1
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_daily_folder_follows_the_language_but_never_moves_a_diary() {
+        let none = |_: &str| false;
+        assert_eq!(daily("", "it", none), "Giornaliere");
+        assert_eq!(daily("", "en", none), "Daily");
+        assert_eq!(daily("", "de", none), "Daily", "una lingua senza nome suo");
+        assert_eq!(
+            daily("", "it", |f| f == "Daily"),
+            "Daily",
+            "il diario di prima resta"
+        );
+        assert_eq!(daily("", "en", |f| f == "Giornaliere"), "Giornaliere");
+        assert_eq!(
+            daily("", "it", |_| true),
+            "Daily",
+            "la cartella di sempre per prima"
+        );
+        assert_eq!(
+            daily("/Diario/", "it", |f| f == "Daily"),
+            "Diario",
+            "lo scritto vince"
+        );
+        assert_eq!(daily("Daily", "it", none), "Daily");
+    }
 
     #[test]
     fn the_three_ways_to_write_the_same_folder_filter_alike() {

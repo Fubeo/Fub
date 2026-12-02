@@ -97,7 +97,10 @@ Il nome della nota d'origine, accanto al compito, apre la nota.
   non ha un indice attivo, la vista lo dice invece di mostrare un elenco vuoto.
 - Il `⏰` ha la sua pastiglia soltanto in Live: in Lettura e nel recinto dei
   compiti (```` ```tasks ````) resta testo.
-- L'elenco dei promemoria passati non ricorda chi li ha già visti: un
+- Quali promemoria sono già visti lo sa soltanto la macchina che li ha
+  mostrati: su un altro computer, o dopo aver cancellato la configurazione di
+  Fub, un promemoria già visto torna nell'elenco dei promemoria passati.
+  Con l'impostazione «All'avvio, anche i promemoria già visti» accesa, un
   promemoria passato di un compito aperto torna a ogni apertura del vault,
   finché il compito non è fatto o il `⏰` non è cambiato.
 
@@ -193,13 +196,50 @@ Linux non c'è un servizio di notifiche) l'app lo scrive nel log e va avanti.
 
 ### I promemoria passati, all'avvio
 
-Quando il vault si apre e il suo indice è pronto, un dialogo elenca i compiti
-aperti il cui promemoria è già passato, dal più vecchio, al più 50 (oltre, una
-riga dice che ce ne sono altri). Ogni riga ha il testo del compito, l'ora e la
+Quando il vault si apre e il suo indice è pronto (di solito una o due decine di
+secondi dopo l'avvio, di più in un vault grande: il dialogo aspetta l'indice per
+non mostrare un elenco a metà), un dialogo elenca i compiti aperti il cui
+promemoria è passato **senza che la persona l'abbia visto**: la sua ora è
+arrivata a Fub chiuso, con le notifiche spente, o il sistema non ha mostrato la
+notifica, e il dialogo non l'ha ancora mostrato. Sono in ordine dal più
+vecchio, al più 50 (oltre, una riga dice che ce ne sono altri).
+
+Ciò che il dialogo mostra conta come visto: all'avvio dopo non torna, anche
+se lo chiudi senza toccare niente. Torna solo un promemoria nuovo, la cui ora
+è passata dopo: per esempio uno spostato più avanti col `⏰` (una nuova ora è
+un nuovo promemoria) e scaduto a Fub chiuso. Lo ricorda il dialogo, nello stato
+di vista di questa macchina e di questo vault (la chiave `reminders.seen` di
+`view-state.json`, accanto a `reminders.rung`): un altro vault con le stesse
+note ha il suo ricordo. Se il ricordo non si scrive resta quello di prima, e
+all'avvio dopo quei promemoria si rivedono.
+
+Un promemoria suonato a schermo con l'app aperta, di serie, non torna: la sua
+notifica l'hai già vista. Lo ricorda l'app quando il sistema accetta la
+notifica, nello stato di vista di questa macchina e di questo vault (la chiave
+`reminders.rung` del file `view-state.json` nella configurazione di Fub, mai
+nella nota), e il ricordo resta dopo un riavvio. Una notifica rifiutata, o
+quella che conta «altri N promemoria» senza nominarli, non conta come vista:
+quei promemoria tornano all'avvio. Se il ricordo non si legge, il dialogo
+mostra tutto: rivedere un promemoria è meglio che perderne uno.
+
+Chi vuole ritrovarli tutti accende **Impostazioni → Componenti → Compiti →
+All'avvio, anche i promemoria già visti**: i promemoria già visti (suonati a
+schermo o già mostrati dal dialogo) con il compito ancora aperto tornano allora
+a ogni avvio, in fondo all'elenco, sotto la riga «Già visti, compito ancora
+aperto». Ogni riga ha il testo del compito, l'ora e la
 nota (con la sezione), e due pulsanti: **Apri** chiude il dialogo e porta al
-compito; **Fatto** lo spunta nella nota d'origine e toglie la riga. Prima di
-spuntare il dialogo rilegge l'indice: un compito già spuntato altrove sparisce
-senza essere rovesciato. Se la spunta non riesce lo dice nella riga. Senza
+compito; **Fatto** lo spunta nella nota d'origine e toglie la riga. Il titolo
+conta le righe rimaste («2 promemoria passati», «Un promemoria passato»; con la
+riga «altri» il conto resta «N+») e il fuoco passa al **Fatto** della riga
+dopo (o su **Chiudi**, se non c'è: il fuoco resta nel dialogo ed Esc lo
+chiude sempre). Con la riga «altri», dopo l'ultimo **Fatto** il dialogo rilegge l'indice
+e mostra i successivi (al più altri 50, senza quelli appena fatti anche se
+l'indice non ha ancora riletto la nota), col fuoco sul primo **Fatto**; se
+l'indice non risponde il dialogo resta aperto e lo dice nella riga «altri».
+Quando non resta nessun promemoria, l'ultimo **Fatto** chiude il dialogo: non
+resta niente da decidere. Prima
+di spuntare il dialogo rilegge l'indice: un compito già spuntato altrove
+sparisce senza essere rovesciato. Se la spunta non riesce lo dice nella riga. Senza
 promemoria passati il dialogo non c'è. Si mostra una volta per vault e per
 finestra (`apps/client/src/panels/reminders.ts`).
 

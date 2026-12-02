@@ -1200,6 +1200,14 @@ fn mounting_takes_the_private_folders_left_by_a_fub_that_died() {
     let host = Host::without_watcher();
     host.open(&root).unwrap();
 
+    // La pulizia gira su un thread suo, fuori dall'apertura: il test aspetta
+    // che arrivi, con un tetto largo per una macchina carica. nextest dà a
+    // ogni test un processo suo, quindi questa è la prima pulizia del
+    // processo.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while left.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
     assert!(!left.exists(), "{left:?}");
     assert!(fresh.exists(), "a job's folder that is still young stays");
     std::fs::remove_dir_all(&fresh).unwrap();

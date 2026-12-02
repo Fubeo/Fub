@@ -242,7 +242,8 @@ il suo programma non dà né offerta né domanda.
   `PR_SET_PDEATHSIG`) e si ferma quando il job si annulla o il consenso si
   spegne. La cartella si cancella sempre, anche dopo un errore o un
   annullamento; quelle lasciate da un Fub uscito di colpo si tolgono al
-  montaggio del bundle, soltanto se sono cartelle vere (mai un link) col
+  primo montaggio del bundle di ogni processo, su un thread suo e fuori
+  dall'apertura del vault, soltanto se sono cartelle vere (mai un link) col
   prefisso `fub-craft-render-`, di chi usa Fub, 0700 e ferme da più di
   un'ora (`LEFT_AFTER`).
 - **L'immagine.** `out.png` vale se è un file regolare (non un link, non una

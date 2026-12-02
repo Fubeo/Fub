@@ -125,6 +125,17 @@ export const GESTURE_SCENE = onPage("shell", [
     query: `workbook=large&velocita=${speed}`,
     prepare: (page) => openWorkbook(page, "Dati/Grande.xlsx"),
   })),
+  // **La cartella che tiene le celle scritte** (`?live=schede-vive`, vedi
+  // `fake-ipc-celle.ts`): `Dati/Conti.xlsx` col giornale che il finto
+  // riapplica, così una cella confermata resta a schermo e il suo testo
+  // deborda sulle vuote accanto, come con l'host vero. I controlli della
+  // scrittura intera (`grid-gestures-scrittura.mjs`) ci scrivono.
+  {
+    id: "grid-workbook-celle",
+    title: "Grid v2: la cartella di Excel che tiene le celle scritte",
+    query: "workbook=1&live=schede-vive",
+    prepare: openWorkbook,
+  },
 ]);
 
 function onPage(page, scenes) {

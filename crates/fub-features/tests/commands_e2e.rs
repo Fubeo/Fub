@@ -386,10 +386,10 @@ fn the_registry_is_what_a_palette_or_a_cli_reads() {
     let vault = Vault::new();
     let ws = vault.open();
     let specs = ws.commands();
-    // Ventidue comandi ufficiali, più «Trasforma in foglio» quando c'è il
+    // Ventitré comandi ufficiali, più «Trasforma in foglio» quando c'è il
     // formato dei fogli (la feature `xlsx`, accesa dall'unione delle feature
     // nel workspace anche quando questo crate si prova da solo senza).
-    let attesi = if cfg!(feature = "xlsx") { 23 } else { 22 };
+    let attesi = if cfg!(feature = "xlsx") { 24 } else { 23 };
     assert_eq!(specs.len(), attesi, "i comandi ufficiali");
     let replace = specs
         .iter()

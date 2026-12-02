@@ -17,6 +17,7 @@ import { LANGUAGE_KEY, catalogLanguages, resolvedLanguage, t, type Key } from ".
 import { SERIES_THEME_ID, THEME_KEY, currentThemeId, selectTheme } from "../theme/theme";
 import { setTooltip } from "../ui/tooltip";
 import { icon } from "../ui/icons";
+import { proseNodes } from "../ui/prose";
 import {
   controlFor,
   defaultText,
@@ -82,7 +83,10 @@ export function renderRow(entry: SettingEntry, name?: string, description?: stri
   text.append(labelEl);
   const described: string[] = [];
   if (below) {
-    const desc = row("muted setting-description", below);
+    // La prosa dichiarata coi suoi due segni (`ui/prose.ts`): un nome di
+    // cartella in monospazio, non fra apici inversi (UX-027).
+    const desc = row("muted setting-description", "");
+    desc.replaceChildren(...proseNodes(below));
     desc.id = `${controlId}-desc`;
     described.push(desc.id);
     text.append(desc);

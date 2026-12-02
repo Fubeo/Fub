@@ -35,6 +35,7 @@ use fub_abi::command::{
     InvokeMode, ParamKind, ParamSpec, Undo,
 };
 use fub_abi::error::PluginError;
+use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
 use fub_abi::rules::folders;
 use fub_abi::rules::path::resolution_key;
@@ -85,9 +86,8 @@ pub(crate) struct Words {
 pub(crate) type Say<'a> = &'a dyn Fn(&str) -> String;
 
 /// I byte di un file vuoto, o il perché no detto dal codec. `language` è la
-/// lingua di chi crea (il tag BCP 47 di [`HostApi::user_locale`], o quella di
-/// ripiego se non l'ha detta): un formato che dichiara la lingua del testo la
-/// prende da lì.
+/// lingua del testo che vi si scriverà ([`text_language`]): un formato che
+/// dichiara la lingua del testo la prende da lì.
 pub(crate) type Blank = fn(doc: &DocId, say: Say<'_>, language: &str) -> Result<Vec<u8>, String>;
 
 /// Un formato che nasce vuoto da un comando.
@@ -113,14 +113,14 @@ const TEMPLATES: &[(&str, &str, &str)] = &[
     ("name.title", "Nome", "Name"),
     (
         "name.desc",
-        "Il nome o il path %of_the%. Senza estensione riceve `.%ext%`. Assente = «%untitled%».",
-        "The name or the path of %the%. Without an extension it gets `.%ext%`. Absent = «%untitled%».",
+        "Nome %of_the%, anche dentro una cartella (Progetti/Bozza). L'estensione .%ext% si aggiunge da sola. Se lo lasci vuoto: «%untitled%».",
+        "Name of %the%, also inside a folder (Projects/Draft). The .%ext% extension is added for you. If you leave it empty: «%untitled%».",
     ),
     ("folder.title", "Cartella", "Folder"),
     (
         "folder.desc",
-        "La cartella in cui nasce %a% con un nome semplice. Assente = la radice del vault.",
-        "The folder where %a% with a plain name is created. Absent = the root of the vault.",
+        "Cartella in cui nasce %a%, se il nome non ne indica già una. Se la lasci vuota: la cartella principale del vault.",
+        "Folder where %a% is created, if the name does not already say one. If you leave it empty: the main folder of the vault.",
     ),
     ("p_create", "Crea %the% «{doc}»", "Create %the% «{doc}»"),
     ("n_created", "Creato %the% «{doc}»", "Created %the% «{doc}»"),
@@ -274,13 +274,7 @@ impl NewFile {
             let locale = host.user_locale();
             let strings = Strings::new(&catalogs, FALLBACK_LANGUAGE, &locale);
             let say = |suffix: &str| strings.render(&Text::key(self.key(suffix)));
-            // Chi non ha detto la sua lingua crea nella lingua di ripiego,
-            // la stessa delle frasi del comando.
-            let language = if locale.has_language() {
-                locale.language.as_str()
-            } else {
-                FALLBACK_LANGUAGE
-            };
+            let language = text_language(&*host, &locale);
             (self.blank)(&doc, &say, language).map_err(|error| self.unwritable(&doc, error))?
         };
         // Nessuna revisione attesa: il file nasce soltanto se il path è
@@ -453,6 +447,26 @@ impl CommandProvider for NewFileCommands {
         }
         self.0.create(Args::new(&args), mode, host)
     }
+}
+
+/// La lingua del testo di un file che nasce (UX-4804): quella scelta per il
+/// correttore, se l'utente ne ha scelta una ([`fub_features::proof::chosen_language`]);
+/// altrimenti la lingua di Fub ([`HostApi::user_locale`]); e chi non ha detto
+/// la sua lingua crea nella lingua di ripiego, la stessa delle frasi del
+/// comando.
+fn text_language<'a>(host: &dyn HostApi, locale: &'a Locale) -> &'a str {
+    #[cfg(feature = "proof")]
+    let chosen = fub_features::proof::chosen_language(host);
+    #[cfg(not(feature = "proof"))]
+    let chosen: Option<&'static str> = {
+        let _ = host;
+        None
+    };
+    chosen.unwrap_or(if locale.has_language() {
+        locale.language.as_str()
+    } else {
+        FALLBACK_LANGUAGE
+    })
 }
 
 #[cfg(test)]

@@ -487,8 +487,8 @@ const solaLettura = {
     await guasta(pagina, "writeDocument", { kind: "permission_denied", message: `il file è in sola lettura: ${NOTA}` });
     await scriviInFondo(pagina, SOLA_LETTURA);
     await aspettaStato(pagina, "fallito");
-    await avviso(pagina, `«${NOME}» è in sola lettura: Fub non lo sovrascrive`);
-    await rigaDelFoglio(pagina, "save_failed").waitFor();
+    // A schermo lo dice il foglio, una volta sola (UX-039): nessun toast.
+    await rigaDelFoglio(pagina, "save_failed").locator('.sheet-notice-text:has-text("non permettono di scrivere")').waitFor();
     verifica(!(await leggi(pagina, NOTA)).includes(SOLA_LETTURA), "il file in sola lettura è stato scritto");
     verifica((await testoDelRiquadro(pagina)).includes(SOLA_LETTURA), "il riquadro ha perso il testo non salvato");
     await giro.foto("sola-lettura");
@@ -939,9 +939,10 @@ const salvataggioCheFallisce = {
     await guasta(pagina, "writeDocument", "il disco è pieno");
     await scriviInFondo(pagina, NEL_GUASTO);
     await aspettaStato(pagina, "fallito");
-    await avviso(pagina, `«${NOME}» non è stato salvato: il disco è pieno`);
+    // A schermo lo dice il foglio, una volta sola e in italiano (UX-039).
     const riga = rigaDelFoglio(pagina, "save_failed");
-    await riga.waitFor();
+    await riga.locator(`.sheet-notice-text:has-text("Non riesco a salvare «${NOME}»")`).waitFor();
+    verifica((await pagina.locator('.toast .toast-text:has-text("non è stato salvato")').count()) === 0, "un toast ripete la riga del foglio");
     verifica((await riga.getAttribute("role")) === "alert", "l'avviso del foglio non è un allarme");
     verifica((await riga.locator('button:text-is("Riprova")').count()) === 1, "l'avviso del foglio non offre «Riprova»");
     verifica(!(await leggi(pagina, NOTA)).includes(NEL_GUASTO), "con la porta guasta il testo è finito sul disco");

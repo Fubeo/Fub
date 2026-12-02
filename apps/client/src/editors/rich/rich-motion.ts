@@ -149,7 +149,7 @@ export interface RichMotionOptions {
   readonly content: () => HTMLElement;
   /// La scala della scrivania (lo zoom).
   readonly scale: () => number;
-  /// Misura e ridisegna i fogli subito.
+  /// Misura e ridisegna i fogli e il margine subito.
   readonly measure: () => void;
 }
 
@@ -496,7 +496,15 @@ export class RichMotion {
   #settle(before: Snapshot | null, anchor: "top" | "center"): void {
     const { page, desk, layer } = this.#options;
     const paper = layer.isConnected && getComputedStyle(layer).display !== "none";
-    if (paper) this.#options.measure();
+    // Le corse vive sulle carte si leggono e si fermano prima di misurare e
+    // scorrere: una sagoma scalata fuori dalla scrivania falserebbe `scrollWidth`.
+    const flying = new Map<HTMLElement, MotionState | null>();
+    for (const [sheet, motion] of this.#papers) {
+      flying.set(sheet, liveState(paperOf(sheet)));
+      motion.cancel();
+    }
+    this.#papers.clear();
+    this.#options.measure();
     if (before?.reading) {
       // In zoom anche il punto in orizzontale resta al centro.
       if (anchor === "center") {
@@ -511,9 +519,9 @@ export class RichMotion {
     }
     this.#ribbonEnters(before);
     if (!paper) {
-      this.#paperLeaves(before);
+      this.#paperLeaves(before, flying);
     } else if (before) {
-      this.#morphAll(before);
+      this.#morphAll(before, flying);
     }
     this.remember();
   }
@@ -521,24 +529,20 @@ export class RichMotion {
   /// La carta se ne va (in Scrittura): sparisce. Un foglio la cui corsa era
   /// ancora in volo lascia la sua sagoma dove si vedeva, che si dissolve: la
   /// corsa interrotta non salta.
-  #paperLeaves(before: Snapshot | null): void {
-    const flying = [...this.#papers.keys()];
+  #paperLeaves(before: Snapshot | null, flying: ReadonlyMap<HTMLElement, MotionState | null>): void {
     const sheets = this.#sheets();
     const desk = this.#options.desk.getBoundingClientRect();
     const scale = this.#options.scale();
-    for (const sheet of flying) {
+    for (const [sheet, live] of flying) {
       const i = sheets.indexOf(sheet);
       // L'ultimo disegno: la fotografia può avere un fotogramma di ritardo.
       const was = i >= 0 ? sheetBox(sheet) : null;
-      const live = liveState(paperOf(sheet));
-      this.#papers.get(sheet)?.cancel();
       if (!before || !was || !live) continue;
       const paper = { left: before.deskLeft + was.left * before.scale, top: before.deskTop + was.top * before.scale, width: was.width * before.scale, height: was.height * before.scale };
       const at = seen(paper, live, before.scale);
       const box = { left: (at.left - desk.left) / scale, top: (at.top - desk.top) / scale, width: at.width / scale, height: at.height / scale };
       this.#ghost(this.#options.desk, box, live.pose.opacity ?? 1);
     }
-    this.#papers.clear();
   }
 
   /// La barra che prima non si vedeva entra dal suo bordo di sopra.
@@ -558,7 +562,7 @@ export class RichMotion {
 
   /// Ogni foglio che si vede va dal rettangolo di prima a quello di adesso,
   /// sullo schermo. Se prima la carta non c'era, parte dalla colonna del testo.
-  #morphAll(before: Snapshot): void {
+  #morphAll(before: Snapshot, flying: ReadonlyMap<HTMLElement, MotionState | null>): void {
     const { desk, page } = this.#options;
     const scale = this.#options.scale();
     const deskRect = desk.getBoundingClientRect();
@@ -577,18 +581,14 @@ export class RichMotion {
           width: was.width * before.scale,
           height: was.height * before.scale,
         };
-        from = seen(paper, liveState(paperOf(sheet)), before.scale);
+        from = seen(paper, flying.get(sheet) ?? null, before.scale);
       } else {
         continue;
       }
       // Un foglio che non si vede né prima né dopo non ha niente da mostrare,
       // se non è in volo: una corsa interrotta prosegue anche fuori vista.
       const out = (r: Rect) => r.top + r.height < view.top || r.top > view.top + view.height;
-      if (out(from) && out(to) && !this.#papers.has(sheet)) {
-        this.#papers.get(sheet)?.cancel();
-        this.#papers.delete(sheet);
-        continue;
-      }
+      if (out(from) && out(to) && !flying.has(sheet)) continue;
       this.#morph(sheet, from, to, scale);
     }
   }

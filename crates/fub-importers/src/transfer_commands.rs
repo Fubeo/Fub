@@ -51,12 +51,12 @@ fn job_param() -> ParamSpec {
 }
 fn spec(
     id: &str,
-    label: &str,
+    title: &str,
     description: &str,
     writes: bool,
     params: Vec<ParamSpec>,
 ) -> CommandSpec {
-    let mut spec = CommandSpec::new(id, Text::key(label)).describing(Text::key(description));
+    let mut spec = CommandSpec::new(id, Text::key(title)).describing(Text::key(description));
     if writes {
         spec = spec.with_scope(CommandScope::writing(CommandReach::Vault));
     }

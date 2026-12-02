@@ -201,6 +201,43 @@ describe("la superficie ricca", () => {
     surface.destroy();
   });
 
+  it("un clic sul foglio mentre il motore arriva tiene il fuoco, e il testo lo prende col motore (IMP-723)", async () => {
+    const load = deferred();
+    const { parent, surface } = mount(() => load.promise);
+    surface.buffer!.setDoc(SOURCE);
+    const page = parent.querySelector<HTMLElement>(".rich-page")!;
+    // Il foglio si raggiunge col fuoco già prima: un clic lo prende, invece di
+    // lasciarlo al riquadro, dove le battute dopo l'arrivo si perderebbero.
+    expect(page.getAttribute("tabindex")).toBe("-1");
+    page.focus();
+    expect(document.activeElement).toBe(page);
+    load.resolve(engineModule);
+    await flush();
+    expect(document.activeElement).toBe(parent.querySelector(".rich-content"));
+    surface.destroy();
+
+    // Se intanto il fuoco è andato altrove, resta lì.
+    const later = deferred();
+    const other = mount(() => later.promise);
+    other.surface.buffer!.setDoc(SOURCE);
+    other.parent.querySelector<HTMLElement>(".rich-page")!.focus();
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    later.resolve(engineModule);
+    await flush();
+    expect(document.activeElement).toBe(elsewhere);
+    other.surface.destroy();
+    elsewhere.remove();
+  });
+
+  it("un motore che non arriva lascia il foglio fuori dal giro del fuoco", async () => {
+    const { parent, surface } = mount(() => Promise.reject(new Error("rete")));
+    await flush();
+    expect(parent.querySelector(".rich-page")!.hasAttribute("tabindex")).toBe(false);
+    surface.destroy();
+  });
+
   it("smontata prima che il motore arrivi non monta niente dopo", async () => {
     const load = deferred();
     const { parent, surface } = mount(() => load.promise);

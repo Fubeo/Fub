@@ -395,6 +395,84 @@ fn an_empty_folder_goes_to_nothing_and_leaves_the_tree() {
     assert!(folders(&ws).is_empty(), "{:?}", folders(&ws));
 }
 
+/// Il raggio dichiarato di un comando del registro.
+fn reach_of(id: &str) -> fub_abi::command::CommandReach {
+    use fub_abi::traits::CommandProvider;
+    CoreCommands
+        .commands()
+        .into_iter()
+        .find(|spec| spec.id == id)
+        .expect("dichiarato")
+        .scope
+        .reach
+}
+
+/// IMP-610: la prova a vuoto di una cartella vuota non ha note da elencare, e
+/// chi approva approva il sommario. Un raggio di note («Documents») direbbe a
+/// chi invoca che un piano senza note è «niente da fare», e «Applica» resterebbe
+/// spento: spostare o cestinare una cartella riorganizza il vault.
+#[test]
+fn an_empty_folder_is_renamed_and_its_plan_is_the_summary() {
+    use fub_abi::command::CommandReach;
+    assert_eq!(reach_of(FOLDER_RENAME), CommandReach::Vault);
+    assert_eq!(reach_of(FOLDER_TRASH), CommandReach::Vault);
+
+    let vault = Vault::with(&[("Ricette/", ""), ("nota.md", "x")]);
+    let mut ws = vault.open();
+    let outcome = ws
+        .invoke_command(
+            FOLDER_RENAME,
+            serde_json::json!({ "folder": "Ricette", "to": "Ricette2" }),
+            InvokeMode::DryRun,
+            Actor::User,
+        )
+        .unwrap();
+    let CommandEffect::Plan(plan) = outcome.effect else {
+        panic!("un piano")
+    };
+    assert!(plan.docs.is_empty(), "{:?}", plan.docs);
+    assert!(vault.on_disk("Ricette") && !vault.on_disk("Ricette2"));
+
+    run(
+        &mut ws,
+        FOLDER_RENAME,
+        serde_json::json!({ "folder": "Ricette", "to": "Ricette2" }),
+    )
+    .unwrap();
+    assert!(vault.on_disk("Ricette2") && !vault.on_disk("Ricette"));
+    assert_eq!(folders(&ws), ["Ricette2"]);
+
+    run(&mut ws, VAULT_UNDO, serde_json::Value::Null).unwrap();
+    assert!(vault.on_disk("Ricette") && !vault.on_disk("Ricette2"));
+}
+
+/// Una cartella senza voci va via senza un annullamento: non c'è niente da
+/// ripristinare, e un «Annulla» offerto lo stesso disfarebbe il gesto di prima
+/// (la pila del kernel non ricorda un annullamento vuoto).
+#[test]
+fn trashing_an_empty_folder_offers_no_undo_and_keeps_the_previous_one() {
+    let vault = Vault::with(&[("Vuota/Dentro/", ""), ("nota.md", "x")]);
+    let mut ws = vault.open();
+    run(
+        &mut ws,
+        fub_features::NOTES_RENAME,
+        serde_json::json!({ "doc": "nota.md", "to": "altra.md" }),
+    )
+    .unwrap();
+    let outcome = run(
+        &mut ws,
+        FOLDER_TRASH,
+        serde_json::json!({ "folder": "Vuota" }),
+    )
+    .unwrap();
+    assert!(outcome.undo.is_none(), "{:?}", outcome.undo);
+    assert!(!vault.on_disk("Vuota"));
+    // Ctrl+Z dopo il cestino della cartella vuota disfa la rinomina, come
+    // l'esito ha detto non offrendo nient'altro.
+    run(&mut ws, VAULT_UNDO, serde_json::Value::Null).unwrap();
+    assert!(vault.on_disk("nota.md") && !vault.on_disk("altra.md"));
+}
+
 #[test]
 fn an_attachment_renamed_with_its_extension_keeps_one() {
     let vault = Vault::with(&[("foto.png", "png")]);
@@ -703,4 +781,49 @@ fn a_subpage_that_cannot_be_created_puts_the_page_back() {
     assert!(!vault.on_disk("Viaggio/_index.md"));
     assert_eq!(text(&ws, "Diario.md"), "Vedi [[Viaggio]].");
     assert_eq!(readers(&ws, "Viaggio.md"), ["Diario.md"]);
+}
+
+/// IMP-6200: un nome con le barre crea la nota nelle sue cartelle, e una
+/// cartella che c'è già si riusa. Un nome che risale («..») o parte dalla
+/// radice del sistema non scrive niente fuori dal vault.
+#[test]
+fn a_note_named_with_a_path_lands_in_its_folders_and_never_outside() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let base = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    let root = base.join("vault");
+    std::fs::create_dir_all(root.join("Aree")).unwrap();
+    std::fs::write(root.join("Aree/esiste.md"), "x").unwrap();
+    let vault = Vault { _dir: dir, root };
+    let mut ws = vault.open();
+    let create = |ws: &mut Workspace, name: &str| {
+        run(
+            ws,
+            fub_features::NOTES_CREATE,
+            serde_json::json!({ "name": name }),
+        )
+    };
+
+    let outcome = create(&mut ws, "Aree/Eventi/prova caccia").unwrap();
+    let CommandEffect::Navigate { doc } = outcome.effect else {
+        panic!("creare risponde con la nota nuova")
+    };
+    assert_eq!(doc.as_str(), "Aree/Eventi/prova caccia.md");
+    assert!(vault.on_disk("Aree/Eventi/prova caccia.md"));
+    assert!(vault.on_disk("Aree/esiste.md"));
+
+    for outside in [
+        "../fuori",
+        "Aree/../../fuori",
+        "Aree/../../vault-gemello/fuori",
+    ] {
+        let refused = create(&mut ws, outside);
+        assert!(refused.is_err(), "{outside}: {refused:?}");
+    }
+    let mut written: Vec<String> = std::fs::read_dir(&base)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    written.sort();
+    assert_eq!(written, ["vault"], "niente accanto al vault");
+    assert!(!vault.on_disk("fuori.md"));
 }

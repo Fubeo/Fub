@@ -137,22 +137,27 @@ sta facendo. Niente finestre che coprono il lavoro: la riga suggerisce e basta.
 
 | Dove sta il cursore | Che cosa dice la riga |
 | --- | --- |
-| in una riga qualunque | «/ inserisce un blocco · @ persone e date · Ctrl+O cerca o esegue · Esc seleziona il blocco» |
-| in un paragrafo, coi blocchi accesi | come sopra, e dopo «@» anche «Shift+Enter a capo nel paragrafo»: lì Invio apre un paragrafo nuovo ([i blocchi](editor-blocks.md)) |
-| su un testo scelto | «Ctrl+B grassetto · Ctrl+I corsivo · Ctrl+K collega» |
-| in un compito | «Ctrl+Enter spunta · @ una data diventa la scadenza · Tab rientra» |
-| su un link | «Ctrl sopra il link: l'anteprima · Alt+Enter lo apre» |
-| su blocchi scelti | «↑ ↓ scegli · Shift+↑ Shift+↓ allarga · Ctrl+Shift+↑ Ctrl+Shift+↓ sposta · Ctrl+D duplica · Del elimina · Enter scrivi» |
-| nel titolo della pagina | «Enter rinomina il file e scende nel testo · ↓ scende nel testo · Esc lascia il nome» |
-| col «/» aperto | «↑ ↓ scegli · Enter metti · Tab gruppo dopo · Esc lascia il testo · Ctrl+/ tutti i comandi» |
+| in una riga qualunque | «/ inserisce un blocco · @ persone e date · Ctrl O cerca o esegue · Esc seleziona il blocco» |
+| in un paragrafo, coi blocchi accesi | come sopra, e dopo «@» anche «Maiusc Invio a capo nel paragrafo»: lì Invio apre un paragrafo nuovo ([i blocchi](editor-blocks.md)) |
+| su un testo scelto | «Ctrl B grassetto · Ctrl I corsivo · Ctrl K collega» |
+| in un compito | «Ctrl Invio spunta · @ una data diventa la scadenza · Tab rientra» |
+| su un link | «Ctrl sopra il link: l'anteprima · Alt Invio lo apre» |
+| su blocchi scelti | «↑ ↓ scegli · Maiusc ↑ Maiusc ↓ allarga · Ctrl Maiusc ↑ Ctrl Maiusc ↓ sposta · Ctrl D duplica · Canc elimina · Invio scrivi» |
+| nel titolo della pagina | «Invio rinomina il file e scende nel testo · ↓ scende nel testo · Esc lascia il nome» |
+| col «/» aperto | «↑ ↓ scegli · Invio metti · Tab gruppo dopo · Esc lascia il testo · Ctrl / tutti i comandi» |
 
 Le regole:
 
 - i comandi si scrivono coi tasti della persona: la scorciatoia cambiata nelle
   Preferenze si vede alla prima pausa, quella tolta toglie la voce. Un comando
   senza scorciatoia propria mostra quella con cui l'editor lo esegue da sé
-  (Ctrl+B per il grassetto). Se due comandi hanno lo stesso tasto, la voce resta
+  (Ctrl B per il grassetto). Se due comandi hanno lo stesso tasto, la voce resta
   a quello che il tasto esegue davvero, e un tasto si dice una volta sola;
+- i tasti si scrivono come nel prototipo, separati da uno spazio e coi nomi
+  della lingua dell'interfaccia («Ctrl Invio», «Maiusc», «Canc», «Spazio»,
+  «PgGiù»; in inglese «Enter», «Shift», «Del»), dal catalogo
+  (`ui/spoken-keys.ts`, come i menu, che però scrivono Invio col suo segno ↵);
+  le Preferenze, dove si scrive una scorciatoia, la tengono col «+»;
 - la riga cambia dopo una pausa breve (almeno 300 ms senza battute), non a
   ogni battuta né a ogni freccia, e non chiede niente al backend;
 - quando lo spazio non basta (una finestra stretta, la somma delle celle scelte

@@ -6,6 +6,7 @@ import { keybindingKey } from "../src/ui/commands";
 import { SPECS as SLASH_SPECS } from "../src/panels/slash/fixture.test-data";
 import { treeSceneSetting } from "./craft-fixture";
 import { MAP_TILE_SITE } from "./base-fixture";
+import { CALENDAR_SCENE } from "./calendar-fixture";
 import { deskCase, deskScene } from "./desk-scene";
 import { params } from "./fake-ipc-casi";
 import { WORKBOOK_DOC } from "./fake-ipc-griglia";
@@ -26,13 +27,14 @@ export function view(
   icon: string | null,
   order: number,
   openByDefault = true,
+  follows: ViewSpec["follows"] = ["document"],
 ): ViewSpec {
   return {
     id,
     title,
     surface,
     refresh: { kinds: [], topics: [], subjects: [], changes: [] },
-    follows: ["document"],
+    follows,
     params: [],
     icon,
     order,
@@ -45,6 +47,9 @@ export function view(
 /// La Scrivania delle scene `scrivania-*` (T40): vedi `bench/desk-scene.ts`.
 const DESK_CASE = deskCase(params.get("scrivania"));
 export const DESK = DESK_CASE === null ? null : deskScene(DESK_CASE);
+
+/// L'ispettore con tutte le schede dell'app vera: solo nelle scene che lo chiedono.
+const FULL_INSPECTOR = params.get("ispettore") === "pieno";
 
 export const VIEWS: ViewSpec[] = [
   view("outline", "Struttura", "right_sidebar", "struttura", 0),
@@ -64,6 +69,22 @@ export const VIEWS: ViewSpec[] = [
   ...(DAY_PAGE ? [view("day_page", "La pagina del giorno", "main", "calendar", 1)] : []),
   // La pagina del tipo (T33): solo nella sua scena.
   ...(TYPE_PAGE ? [view("note_type_page", "Le note del tipo", "main", "template", 1)] : []),
+  // Il calendario delle giornaliere nell'ispettore (UX-1804): solo nelle sue
+  // scene, perché il binario delle altre non cambi.
+  // Come quello vero, il calendario è del vault: non segue la nota.
+  ...(CALENDAR_SCENE || FULL_INSPECTOR ? [view("calendar", "Calendario", "right_sidebar", "calendar", 7, true, [])] : []),
+  // L'ispettore pieno dell'app vera (`?ispettore=pieno`, UX-008): le note a piè
+  // di pagina seguono la nota, le altre sono del vault. Solo nelle sue scene.
+  ...(FULL_INSPECTOR
+    ? [
+        view("footnotes", "Note a piè di pagina", "right_sidebar", "footnote", 4, false),
+        view("tasks", "Compiti", "right_sidebar", "tasks", 8, false, []),
+        view("queries", "Query", "right_sidebar", "query", 9, false, []),
+        view("collections", "Collezioni", "right_sidebar", "collection", 10, false, []),
+        view("dashboard", "Dashboard", "right_sidebar", "dashboard", 11, false, []),
+        view("backup", "Backup", "right_sidebar", "backup", 12, false, []),
+      ]
+    : []),
 ];
 
 /// Un `CommandSpec` di lettura, che è la forma della gran parte.
@@ -629,8 +650,9 @@ export const SETTINGS: SettingEntry[] = [
   {
     spec: {
       key: "appearance.css-snippets",
-      label: "Frammenti CSS locali",
-      description: "Frammenti attivabili, locali e limitati agli hook visivi; nessuna rete o importazione CSS.",
+      label: "Frammenti di stile",
+      description:
+        "Piccoli fogli CSS scritti da te, da accendere uno per uno. Restano su questo computer, cambiano solo le parti dell'aspetto che il tema lascia aperte e non scaricano niente dalla rete.",
       group: "Aspetto",
       scope: "machine",
       kind: { kind: "text", default: '{"version":1,"snippets":[]}' },
@@ -1005,12 +1027,45 @@ export const DAY_FOLDER: readonly SettingEntry[] = DAY_PAGE ? [{
     description: "Dove nascono le note del giorno.",
     group: "Note del giorno",
     scope: "vault",
-    kind: { kind: "text", default: "Daily" },
+    kind: { kind: "text", default: "" },
     program_writable: true,
   },
   value: "Diario",
   source: "vault",
 }] : [];
+
+/// Le voci delle giornaliere come le dichiara `fub.template`, con le frasi del
+/// suo catalogo italiano (`crates/fub-features/src/template/strings.rs`): la
+/// cartella e il nome si nominano a vicenda e dicono che si sommano (UX-4801).
+/// Solo con `?giornaliere=1`: le altre scene restano com'erano.
+export const DAILY_SETTINGS: readonly SettingEntry[] = params.get("giornaliere") !== "1" ? [] : [
+  {
+    spec: {
+      key: "daily.folder",
+      label: "Cartella delle giornaliere",
+      description: "La cartella in cui nasce ogni giornaliera: il «Nome della giornaliera» si aggiunge dentro di lei. Viaggia col vault. Vuota: la cartella del diario che il vault ha già («Daily» o «Giornaliere»), altrimenti il nome nella lingua dell'interfaccia («Giornaliere» in italiano, «Daily» nelle altre).",
+      group: "Template e giornaliere",
+      scope: "vault",
+      kind: { kind: "text", default: "" },
+      program_writable: true,
+    },
+    value: "",
+    source: "default",
+  },
+  {
+    spec: {
+      key: "daily.format",
+      label: "Nome della giornaliera",
+      description: "Il nome dentro la «Cartella delle giornaliere», che gli sta sempre davanti: per cambiare cartella si cambia la cartella, non il nome. Una / fa una sottocartella di quella: con la cartella «Giornaliere», YYYY/YYYY-MM-DD dà «Giornaliere/2026/2026-11-19». Si scrive con YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; il testo fra [ ] resta com'è.",
+      group: "Template e giornaliere",
+      scope: "vault",
+      kind: { kind: "text", default: "YYYY-MM-DD" },
+      program_writable: true,
+    },
+    value: "Giornaliere/YYYY-MM-DD",
+    source: "vault",
+  },
+];
 
 /// Come la nota mostra le proprietà (`editor.properties`), come la voce
 /// dell'host: di macchina, di serie `visible`. Le scene della testata (T6)
@@ -1167,6 +1222,50 @@ export const MAP_TILE_SETTING: readonly SettingEntry[] = TILES_PARAM === null ? 
   value: TILES_PARAM === "1" ? [MAP_TILE_SITE] : [],
   source: TILES_PARAM === "1" ? "machine" : "default",
 }];
+
+/// I titoli dentro Aspetto ed Editor, come li dice la tabella dell'host
+/// (`fub-host/src/settings/subgroups.rs`), per le chiavi che la scenografia
+/// ha. `editor.line_numbers` e `editor.column_width` sono chiavi solo del banco.
+const BENCH_SUBGROUPS: Readonly<Record<string, string>> = {
+  "appearance.theme": "Tema e colori",
+  "appearance.theme-id": "Tema e colori",
+  "appearance.contrast": "Tema e colori",
+  "appearance.accent": "Tema e colori",
+  "appearance.bars": "Spazio e movimento",
+  "appearance.css-snippets": "Tema e colori",
+  "appearance.density": "Spazio e movimento",
+  "chrome.compactness": "Spazio e movimento",
+  "appearance.zoom": "Spazio e movimento",
+  "appearance.motion": "Spazio e movimento",
+  "appearance.frame-rate": "Spazio e movimento",
+  "appearance.font": "Testo",
+  "appearance.font-ui": "Testo",
+  "appearance.font-mono": "Testo",
+  "appearance.body": "Testo",
+  "appearance.line-height": "Testo",
+  "appearance.measure": "Testo",
+  "appearance.content-look": "Documenti e diagrammi",
+  "appearance.diagram-style": "Documenti e diagrammi",
+  "editor.blocks": "Scrittura",
+  "editor.typewriter": "Cursore e righe",
+  "editor.line_numbers": "Cursore e righe",
+  "editor.column_width": "Cursore e righe",
+  "editor.toolbar": "Barre e menu",
+  "editor.properties": "Barre e menu",
+  "editor.math.source": "Formule",
+  "editor.math.dollar": "Formule",
+  "editor.math.help": "Formule",
+  "editor.grid.copy-mark": "Fogli di calcolo",
+  "editor.grid.selection-speed": "Fogli di calcolo",
+};
+
+/// Le righe della scenografia col loro sottogruppo, come le manda l'host.
+export function withSubgroups(entries: readonly SettingEntry[]): SettingEntry[] {
+  return entries.map((entry) => {
+    const subgroup = BENCH_SUBGROUPS[entry.spec.key];
+    return subgroup === undefined ? entry : { ...entry, spec: { ...entry.spec, subgroup } };
+  });
+}
 
 /// Una tessera di prova, disegnata qui: un riquadro chiaro con la griglia e
 /// il suo indirizzo, come PNG. Le tessere sono immagini del fornitore e non

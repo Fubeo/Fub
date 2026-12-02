@@ -315,6 +315,28 @@
   border: 0;
 }
 
+/* La spunta di una voce (`ui/node-tick.ts`): il nome resta alla casella per
+   chi legge lo schermo, alla vista lo dice il suggerimento. Il bersaglio non
+   scende sotto 24 × 24 (WCAG 2.5.8). */
+.ui-checkbox[data-tick] {
+  position: relative;
+  flex: none;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+.ui-checkbox[data-tick] > .ui-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── structure/window.css ───────────────────────────────────────────────── */
 
 /* La finestra e la barra del titolo. */
@@ -497,12 +519,14 @@ body {
 /* Il menu dell'applicazione si apre dal marchio: a riposo non occupa la
    barra; aperto è una striscia che copre l'ala sinistra, subito dopo il
    marchio (`--brand-end` lo misura `frame/brand-menu.ts`). Le tendine restano
-   appese sotto le sue voci. */
+   appese sotto le sue voci. Le regole della striscia aperta valgono anche per
+   la sua immagine che esce (`ui/motion.ts`), che resta nella barra ma senza
+   `id`: per questo passano dalla classe. */
 #app-menu {
   display: none;
 }
 
-#app-menu.open {
+#topbar .app-menu.open {
   display: flex;
   align-items: center;
   position: absolute;
@@ -515,9 +539,16 @@ body {
   z-index: var(--z-menu);
 }
 
-#app-menu.open > button {
+#topbar .app-menu.open > button {
   height: var(--chrome-btn);
   flex: none;
+}
+
+/* Dove la striscia aperta arriverebbe sopra il campo centrale, il campo si
+   toglie finché lei è aperta (`frame/brand-menu.ts`): coperto a metà si
+   leggeva «erca o esegui…». */
+#topbar[data-menu-covers-pill] #pill {
+  visibility: hidden;
 }
 
 /* Il manico del menu compatto: `ui/titlebar.ts` lo accende sotto i 1100 px,
@@ -676,6 +707,13 @@ body {
    del titolo. */
 .inspector-tabs {
   order: -1;
+}
+
+/* Il `tablist` sta dentro il pozzetto accanto al bottone «altre», che non è
+   una scheda: non disegna una sua scatola, le schede sono figlie del pozzetto
+   per la disposizione. */
+.inspector-tablist {
+  display: contents;
 }
 
 #views-right {
@@ -947,7 +985,7 @@ body {
   scrollbar-width: none;
   /* Portata a vista, una linguetta non finisce sotto l'elenco né nella
      sfumatura: da una parte e dall'altra resta lo spazio del suo raccordo. */
-  scroll-padding: 0 calc(54px + var(--space-2, 4px) + 2 * var(--tab-fillet) + var(--space-6, 16px)) 0 calc(var(--space-8, 24px) + var(--tab-fillet));
+  scroll-padding: 0 calc(54px + var(--space-2, 4px) + 2 * var(--tab-fillet) + var(--space-8, 24px)) 0 calc(var(--space-10, 48px) + var(--tab-fillet));
   position: relative;
   z-index: 1;
 }
@@ -956,8 +994,8 @@ body {
    che le sta sopra. */
 .pane-tabs[data-scrolled="start"],
 .pane-tabs[data-scrolled="both"] {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-8, 24px));
-  mask-image: linear-gradient(to right, transparent, #000 var(--space-8, 24px));
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-10, 48px));
+  mask-image: linear-gradient(to right, transparent, #000 var(--space-10, 48px));
 }
 
 .pane-tabs > [role="tablist"] {
@@ -1811,6 +1849,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 
 .grid-formula-bar {
+  position: relative;
   display: flex;
   flex: 0 0 2.25rem;
   min-width: 0;
@@ -1821,6 +1860,35 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   flex: 0 0 4.25rem;
   align-items: center;
   justify-content: center;
+}
+
+/* Nella griglia la casella del nome è un campo (`name-box.ts`): largo
+   quanto il nome che era, alto quanto la barra, il nome al centro.
+   Mentre ci si scrive il testo parte da sinistra, come in ogni campo, e un
+   riferimento lungo scorre dentro. */
+.grid-name-box {
+  box-sizing: border-box;
+  width: 4.25rem;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  text-align: center;
+}
+
+.grid-name-box:focus {
+  text-align: start;
+}
+
+/* Il perché di un riferimento rifiutato sta sotto la casella, sopra la
+   griglia, senza spostare niente. */
+.grid-cell-name-error {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  box-sizing: border-box;
+  max-width: min(22rem, 100%);
+  margin: 0;
 }
 
 .grid-formula-editor {
@@ -3300,6 +3368,30 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   min-height: var(--page-h, 841.9pt);
   margin-inline: auto;
 }
+/* I commenti a margine (`editors/rich/margin.ts`): quando accanto alla carta
+   c'è posto, la pagina lo tiene a destra per i fumetti (248 px, un fumetto di
+   232 più lo spazio di 16: `MARGIN_ROOM_PX`), e la carta con i fumetti sta al
+   centro. I fumetti e, nello stretto, i segni stanno in un velo della pagina,
+   fuori dalla scrivania: lo zoom della carta non li rimpicciolisce, e
+   scorrono col testo. */
+.rich-page[data-rich-margin="side"] { padding-inline-end: 248px; }
+.look-file .rich-page[data-rich-margin="side"],
+.look-adattato .rich-page[data-rich-margin="side"] { padding-inline-end: calc(24px + 248px); }
+.rich-margin { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.rich-margin-note,
+.rich-margin-sign { position: absolute; box-sizing: border-box; }
+.rich-margin-note[hidden],
+.rich-margin-sign[hidden] { display: none; }
+.rich-margin-note { z-index: 1; }
+.rich-margin[data-mode="sign"] .rich-margin-note { z-index: 2; }
+.rich-margin-sign { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; }
+.rich-margin-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; margin: 0; }
+.rich-margin-head time { margin-inline-start: auto; }
+.rich-margin-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rich-margin-reply { margin-block-start: 8px; padding-block-start: 6px; }
+.rich-margin-reply[data-depth="2"] { margin-inline-start: 8px; }
+.rich-margin-reply[data-depth="3"] { margin-inline-start: 16px; }
+.rich-margin-lost { margin: 6px 0 0; }
 .look-file .rich-content,
 .look-adattato .rich-content {
   min-height: var(--desk-h, var(--page-h, 841.9pt));
@@ -4395,6 +4487,18 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Il nome del gruppo si scrive dove sta l'etichetta, su una riga (UX-716).
+   Il gruppo sta sotto le sue schede: mentre si scrive sale sopra di loro,
+   così il campo non resta coperto, e lascia il puntatore alle schede tranne
+   che sul campo. */
+.canvas-node-group:has(> .canvas-card-body > .canvas-field-editor) {
+  z-index: 1;
+  pointer-events: none;
+}
+.canvas-node-group > .canvas-card-body > .canvas-field-editor {
+  height: auto;
+  pointer-events: auto;
+}
 
 .canvas-node-handle {
   display: flex;
@@ -4417,6 +4521,14 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   flex: none;
   min-width: 24px;
   min-height: 24px;
+}
+
+/* «Apri» di una scheda di file (UX-718), prima di →: misura di un pulsante
+   della testata, il testo su una riga. */
+.canvas-node-open {
+  flex: none;
+  min-height: 24px;
+  white-space: nowrap;
 }
 
 .canvas-card-body {

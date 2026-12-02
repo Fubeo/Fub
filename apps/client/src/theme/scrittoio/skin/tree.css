@@ -136,6 +136,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* L'estensione di una voce che accanto ha una nota col suo stesso nome
+   (`Indice letture.base`), in grafite: distingue senza gridare. */
+.row-ext {
+  color: var(--muted);
+  flex: 0 0 auto;
+}
 /* Un nome diviso dove smette di somigliare ai fratelli (`panels/tree-names.ts`):
    l'inizio in comune si stringe per primo, fino a tre caratteri e i puntini, e
    la parte che distingue resta in vista. Se neanche quella ci sta, si taglia
@@ -351,6 +357,17 @@
   display: block;
   margin: var(--space-1) 0;
 }
+/* L'estensione che la rinomina tiene, accanto al campo e fuori dal testo
+   (UX-3804): attenuata come un suffisso, mai tagliata, così chi scrive sa che
+   c'è già e non la ripete. */
+.tree-rename-ext {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
 /* La cartella nuova nasce dentro quella da cui la si è chiesta: rientra di
    un livello, come le righe che le staranno accanto. */
 [role="treeitem"] > .new-folder {
@@ -504,6 +521,14 @@
 [role="treeitem"][data-picked] > .tree-row {
   box-shadow: inset 2px 0 0 var(--accent);
   font-weight: inherit;
+}
+
+/* **La cartella scelta**: l'ultima cliccata, dove nasce il prossimo file
+   nuovo (`explorer-chosen.ts`). Lo stesso segno a sinistra della scelta
+   multipla, senza il foglietto sollevato della nota aperta: si sceglie un
+   posto, non si apre un foglio. */
+[role="treeitem"][data-chosen] > .tree-row {
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 /* Il nome rifiutato, accanto al campo di rinomina: la frase sotto la riga,

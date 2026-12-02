@@ -134,12 +134,12 @@ pub(super) fn catalog_it() -> StringCatalog {
             "Crea una nota senza sovrascrivere mai: se il nome è preso, aggiunge un numero.",
         )
         .with("note.unique.name.title", "Nome")
-        .with("note.unique.name.desc", "Il nome o il path voluto. Assente: «Senza titolo».")
+        .with("note.unique.name.desc", "Nome della nota, anche dentro una cartella (Progetti/Idea). Se lo lasci vuoto: «Senza titolo».")
         .with(N_UNTITLED, "Senza titolo")
         .with("note.unique.random.title", "Nome casuale")
         .with(
             "note.unique.random.desc",
-            "Se vero, il nome nasce dal caso invece che da `name`. Default: falso.",
+            "Se attivo, la nota riceve un nome a caso invece del nome scritto. Di solito è spento.",
         )
         .with("note.unique.template.title", "Modello")
         .with(
@@ -217,10 +217,10 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with("note.extract.replace.title", "Sostituisci con")
         .with(
             "note.extract.replace.desc",
-            "link, embed o niente. Assente: link.",
+            "Link, nota incorporata o niente. Assente: link.",
         )
         .with("note.extract.replace.link", "Link")
-        .with("note.extract.replace.embed", "Embed")
+        .with("note.extract.replace.embed", "Nota incorporata")
         .with("note.extract.replace.none", "Niente")
         .with("note.merge.title", "Unisci note")
         .with(
@@ -235,9 +235,9 @@ pub(super) fn catalog_it() -> StringCatalog {
             "La nota che riceve. Assente: quella aperta.",
         )
         .with("note.merge.mode.title", "Modo")
-        .with("note.merge.mode.desc", "append o prepend. Assente: append.")
-        .with("note.merge.mode.append", "Append")
-        .with("note.merge.mode.prepend", "Prepend")
+        .with("note.merge.mode.desc", "In coda o in testa alla destinazione. Assente: in coda.")
+        .with("note.merge.mode.append", "In coda")
+        .with("note.merge.mode.prepend", "In testa")
         .with("note.merge.separator.title", "Separatore")
         .with(
             "note.merge.separator.desc",
@@ -250,7 +250,10 @@ pub(super) fn catalog_it() -> StringCatalog {
         )
         .with(S_GROUP, "Modelli e giornaliere")
         .with(S_DAILY_FOLDER, "Cartella delle giornaliere")
-        .with(S_DAILY_FOLDER_DESC, "Dove `note.daily` crea le note. Viaggia col vault.")
+        .with(
+            S_DAILY_FOLDER_DESC,
+            "La cartella in cui nasce ogni giornaliera: il «Nome della giornaliera» si aggiunge dentro di lei. Viaggia col vault. Vuota: la cartella del diario che il vault ha già («Daily» o «Giornaliere»), altrimenti il nome nella lingua dell'interfaccia («Giornaliere» in italiano, «Daily» nelle altre).",
+        )
         .with(S_FOLDER, "Cartella dei modelli")
         .with(
             S_FOLDER_DESC,
@@ -264,16 +267,16 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_DAILY_FORMAT, "Nome della giornaliera")
         .with(
             S_DAILY_FORMAT_DESC,
-            "YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; il testo fra [ ] resta com'è e una / fa una sottocartella. Esempio: YYYY/MMMM/YYYY-MM-DD.",
+            "Il nome dentro la «Cartella delle giornaliere», che gli sta sempre davanti: per cambiare cartella si cambia la cartella, non il nome. Una / fa una sottocartella di quella: con la cartella «Giornaliere», YYYY/YYYY-MM-DD dà «Giornaliere/2026/2026-11-19». Si scrive con YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; il testo fra [ ] resta com'è.",
         )
         .with(
             E_BAD_DAILY_FORMAT,
-            "Il nome della giornaliera «{value}» non è un percorso valido: controlla daily.format.",
+            "Il nome della giornaliera «{value}» non è un percorso valido: controlla «Nome della giornaliera» nelle impostazioni.",
         )
         .with(S_DATE_FORMAT, "Formato di data/ora")
         .with(
             S_DATE_FORMAT_DESC,
-            "`date`, `time` o `datetime`: cosa inserisce `note.insert_datetime` senza formato.",
+            "`date`, `time` o `datetime`: cosa inserisce «Inserisci data/ora» senza formato.",
         )
         .with(S_TIME_FORMAT, "Orologio a 12 o 24 ore")
         .with(
@@ -283,7 +286,7 @@ pub(super) fn catalog_it() -> StringCatalog {
         .with(S_UNIQUE_PREFIX, "Prefisso delle note univoche")
         .with(
             S_UNIQUE_PREFIX_DESC,
-            "Formato con `YYYY`, `MM`, `DD`, `HH`, `mm` messo davanti al nome di `note.unique`. Vuoto: nessun prefisso.",
+            "Formato con `YYYY`, `MM`, `DD`, `HH`, `mm` messo davanti al nome di «Nuova nota univoca». Vuoto: nessun prefisso.",
         )
         .with(S_MARKS, "Valori che segnano un modello")
         .with(
@@ -384,7 +387,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with("note.from_type.type.title", "Type")
         .with(
             "note.from_type.type.desc",
-            "The type: a link like [[Tipi/Libro]], a path or a name.",
+            "The type: a link like [[Tipi/Libro]], where it sits in the vault, or a name.",
         )
         .with("note.from_type.name.title", "Name")
         .with(
@@ -424,12 +427,12 @@ pub(super) fn catalog_en() -> StringCatalog {
             "Creates a note without ever overwriting: when the name is taken, a number is added.",
         )
         .with("note.unique.name.title", "Name")
-        .with("note.unique.name.desc", "The wanted name or path. Absent: “Untitled”.")
+        .with("note.unique.name.desc", "Name of the note, also inside a folder (Projects/Idea). If you leave it empty: “Untitled”.")
         .with(N_UNTITLED, "Untitled")
         .with("note.unique.random.title", "Random name")
         .with(
             "note.unique.random.desc",
-            "When true, the name comes from randomness instead of `name`. Default: false.",
+            "When on, the note gets a random name instead of the one written. Off unless you turn it on.",
         )
         .with("note.unique.template.title", "Template")
         .with(
@@ -537,7 +540,10 @@ pub(super) fn catalog_en() -> StringCatalog {
         )
         .with(S_GROUP, "Templates and daily notes")
         .with(S_DAILY_FOLDER, "Daily notes folder")
-        .with(S_DAILY_FOLDER_DESC, "Where `note.daily` creates notes. It travels with the vault.")
+        .with(
+            S_DAILY_FOLDER_DESC,
+            "The folder where every daily note is created: the «Daily note name» is added inside it. It travels with the vault. Empty: the diary folder the vault already has («Daily» or «Giornaliere»), otherwise the name in the interface language («Giornaliere» in Italian, «Daily» in the others).",
+        )
         .with(S_FOLDER, "Templates folder")
         .with(
             S_FOLDER_DESC,
@@ -546,21 +552,21 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_DAILY_TEMPLATE, "Daily note template")
         .with(
             S_DAILY_TEMPLATE_DESC,
-            "Template used by `note.daily` when the note does not exist. Empty: Daily in the templates folder.",
+            "Template used by “Today's note” when the note does not exist. Empty: Daily in the templates folder.",
         )
         .with(S_DAILY_FORMAT, "Daily note name")
         .with(
             S_DAILY_FORMAT_DESC,
-            "YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; text between [ ] stays as written and a / makes a subfolder. Example: YYYY/MMMM/YYYY-MM-DD.",
+            "The name inside the «Daily notes folder», which always comes before it: to change folder, change the folder, not the name. A / makes a subfolder of it: with the folder «Daily», YYYY/YYYY-MM-DD gives «Daily/2026/2026-11-19». Written with YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd; text between [ ] stays as written.",
         )
         .with(
             E_BAD_DAILY_FORMAT,
-            "The daily note name {value} is not a valid path: check daily.format.",
+            "The daily note name {value} is not a valid path: check “Daily note name” in the settings.",
         )
         .with(S_DATE_FORMAT, "Date/time format")
         .with(
             S_DATE_FORMAT_DESC,
-            "`date`, `time` or `datetime`: what `note.insert_datetime` inserts without a format.",
+            "`date`, `time` or `datetime`: what “Insert date/time” inserts without a format.",
         )
         .with(S_TIME_FORMAT, "12 or 24 hour clock")
         .with(
@@ -570,7 +576,7 @@ pub(super) fn catalog_en() -> StringCatalog {
         .with(S_UNIQUE_PREFIX, "Unique note prefix")
         .with(
             S_UNIQUE_PREFIX_DESC,
-            "Format with `YYYY`, `MM`, `DD`, `HH`, `mm` put before the `note.unique` name. Empty: no prefix.",
+            "Format with `YYYY`, `MM`, `DD`, `HH`, `mm` put before the name of “New unique note”. Empty: no prefix.",
         )
         .with(S_MARKS, "Values that mark a template")
         .with(
