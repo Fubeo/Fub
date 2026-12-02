@@ -332,7 +332,7 @@ fn una_bozza_di_uno_schema_futuro_non_si_salva_e_resta() {
     let draft = draft.to_string();
     vault
         .host
-        .save_draft(None, &lettera(), &draft, Some(revision.clone()))
+        .save_draft(None, &lettera(), &draft, Some(revision.clone()), None)
         .unwrap();
 
     let result =
@@ -642,8 +642,16 @@ fn esportare_una_copia_accoda_l_export_e_il_documento_resta() {
             fub_abi::InvokeMode::Apply,
         )
         .expect("the command queues the export");
+    // L'avviso è una frase in italiano col nome del formato; l'id del job
+    // viaggia nell'effetto.
+    assert_eq!(
+        outcome.notify.as_ref().map(ToString::to_string).as_deref(),
+        Some("Esportazione in «Testo semplice» avviata: la segui nel centro attività."),
+        "{outcome:?}"
+    );
     assert!(
-        format!("{:?}", outcome.notify).contains("export.run queued"),
+        matches!(&outcome.effect, fub_abi::command::CommandEffect::Custom { ns, .. }
+            if ns == "fub.transfer.queued"),
         "{outcome:?}"
     );
     let report: fub_abi::transfer::ExportReport =

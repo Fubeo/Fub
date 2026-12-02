@@ -522,6 +522,10 @@ export const LONG_PRESS_MS = 500;
 export const FINGERS_TAP_MS = 250;
 /** Il secondo tocco di un doppio tocco: entro tanti ms dal primo rilascio, e tanti px dal primo. */
 export const DOUBLE_TAP_MS = 300;
+/// Dopo un doppio clic che non ha aperto un campo, per quanto le lettere
+/// sono testo senza un posto e non tasti degli strumenti (IMP-714); ogni
+/// lettera presa la allunga.
+export const LOST_TYPING_MS = 1500;
 export const DOUBLE_TAP_PX = 24;
 /**
  * Il menu contestuale che il sistema manda dietro al tasto laterale della

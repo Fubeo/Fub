@@ -24,6 +24,18 @@
 // `syncRail()` in coda all'apertura, dopo che `mountDeclaredViews` ha
 // riempito `#views-left` e l'elenco delle view principali: la rail legge
 // cosa c'è e aggiunge i bottoni.
+//
+// # I gruppi
+//
+// Le icone vanno a gruppi separati da un filo (`.rail-sep`), così chi cerca il
+// cestino o i conflitti non passa il mouse su dodici icone uguali. Il gruppo
+// non è un elenco di id della shell: lo dice la view stessa. Le icone shell e
+// le view principali sono la **navigazione**; le view della barra sinistra
+// fanno gruppo per decina del loro `order` (0–9 l'archivio: cestino, modelli,
+// raccolte; 20–29 la sincronizzazione e la pubblicazione), la convenzione
+// scritta su `ViewSpec::order`. Il filo nasce fra due icone visibili vicine di
+// gruppo diverso: ordine e icone nascoste restano della persona, e un'icona
+// spostata fuori dal suo gruppo porta con sé il suo filo.
 import { $ } from "../ui/dom";
 import { iconEl } from "../ui/icons";
 import { enterPanel, lastShownPanel, showPanel } from "./sidebar";
@@ -41,7 +53,18 @@ import type { SettingEntry } from "../host/contract";
 import { onEvent } from "../state/kernel";
 import { sidePanelVisible, toggleSidePanel } from "../ui/side-panels";
 import { allCommands, ariaBinding, displayBinding } from "../ui/commands";
-import { openPrimaryView, opensWithoutParams, primaryViews } from "../ui/primary-views";
+import { openPrimaryView, opensWithoutParams, primaryViews, sidePanelView } from "../ui/primary-views";
+import { RAIL_DRAG_TYPE } from "../ui/drag-types";
+
+/// Il gruppo delle icone shell e delle view principali: la navigazione.
+const NAVIGATION_GROUP = "nav";
+
+/// Il gruppo di una view della barra sinistra: la decina del suo `order`.
+/// Un pannello senza spec sta con la prima decina, come una view che non
+/// dichiara l'ordine.
+export function sideRailGroup(order: number | undefined): string {
+  return `side:${Math.floor((order ?? 0) / 10)}`;
+}
 
 /// Il comando che ogni icona shell esegue, per scriverne l'accordo nel
 /// suggerimento.
@@ -122,16 +145,32 @@ function railButtons(): HTMLButtonElement[] {
 
 function arrangeRail(): void {
   const ribbon = $("#views-ribbon");
+  for (const old of ribbon.querySelectorAll(":scope > .rail-sep")) old.remove();
   const buttons = railButtons();
   order = [...order, ...buttons.map((button) => button.dataset.panel!).filter((id) => !order.includes(id))];
   buttons.sort((a, b) => order.indexOf(a.dataset.panel!) - order.indexOf(b.dataset.panel!));
+  let previous: string | null = null;
   for (const button of buttons) {
     button.hidden = hiddenPanels.includes(button.dataset.panel!);
+    if (!button.hidden) {
+      const group = button.dataset.group ?? NAVIGATION_GROUP;
+      if (previous !== null && group !== previous) ribbon.append(railSeparator());
+      previous = group;
+    }
     ribbon.append(button);
   }
   // «Configura» sta in fondo, dopo le icone che configura.
   const manage = ribbon.querySelector<HTMLButtonElement>(".rail-btn-manage");
   if (manage) ribbon.append(manage);
+}
+
+/// Il filo fra due gruppi: un separatore della barra degli strumenti, che il
+/// fuoco salta e un lettore di schermo annuncia come confine.
+function railSeparator(): HTMLElement {
+  const separator = document.createElement("div");
+  separator.className = "rail-sep";
+  separator.setAttribute("role", "separator");
+  return separator;
 }
 
 export function configureRail(geometry: ShellGeometry): void {
@@ -205,8 +244,32 @@ function shiftRail(id: string, delta: number): void {
   const at = order.indexOf(id);
   const to = at + delta;
   if (at < 0 || to < 0 || to >= order.length) return;
+  const next = [...order];
+  [next[at], next[to]] = [next[to]!, next[at]!];
+  commitOrder(next);
+  railButtons().find((button) => button.dataset.panel === id)?.focus();
+}
+
+/// Mette l'icona `id` prima o dopo l'icona `target`: il rilascio di un
+/// trascinamento sulla rail (UX-047). Stessa scrittura di «Sposta … prima/dopo».
+function moveRail(id: string, target: string, side: "before" | "after"): void {
+  const next = movedOrder(id, target, side);
+  if (next) commitOrder(next);
+}
+
+/// L'ordine dopo quel rilascio, o `null` se non cambierebbe niente.
+function movedOrder(id: string, target: string, side: "before" | "after"): string[] | null {
+  if (id === target || !order.includes(id) || !order.includes(target)) return null;
+  const next = order.filter((each) => each !== id);
+  next.splice(next.indexOf(target) + (side === "after" ? 1 : 0), 0, id);
+  return next.every((each, index) => each === order[index]) ? null : next;
+}
+
+/// Il nuovo ordine si vede subito e si ricorda sulla macchina; se la
+/// scrittura fallisce torna quello di prima, e lo si dice.
+function commitOrder(next: string[]): void {
   const previous = [...order];
-  [order[at], order[to]] = [order[to]!, order[at]!];
+  order = next;
   geometryOrder = [...order];
   arrangeRail();
   void writeChrome(RAIL_ORDER, [...order]).catch((error: unknown) => {
@@ -215,10 +278,61 @@ function shiftRail(id: string, delta: number): void {
     arrangeRail();
     notify(t("rail.order_failed", { reason: errorText(error) }), "guasto");
   });
-  railButtons().find((button) => button.dataset.panel === id)?.focus();
+}
+
+/// L'icona della rail in volo, ricordata alla partenza: durante `dragover` il
+/// browser non lascia leggere i dati, e un trascinamento che non parte dalla
+/// rail (una nota, un file) non la riordina.
+let railDragged: string | null = null;
+
+function railSide(button: HTMLElement, clientY: number): "before" | "after" {
+  const box = button.getBoundingClientRect();
+  return box.height > 0 && clientY >= box.top + box.height / 2 ? "after" : "before";
+}
+
+function clearRailMarks(): void {
+  for (const each of document.querySelectorAll(".rail-btn.drop-before, .rail-btn.drop-after")) {
+    each.classList.remove("drop-before", "drop-after");
+  }
+}
+
+/// Riordinare trascinando (UX-047): la metà alta dell'icona sotto il
+/// puntatore la mette prima, la bassa dopo, e un tratto d'accento segna dove,
+/// come nell'albero. Tastiera (Alt+Su/Giù) e menu restano le altre strade.
+function wireRailDrag(button: HTMLButtonElement): void {
+  const id = button.dataset.panel!;
+  button.draggable = true;
+  button.addEventListener("dragstart", (event) => {
+    railDragged = id;
+    event.dataTransfer!.effectAllowed = "move";
+    event.dataTransfer!.setData(RAIL_DRAG_TYPE, id);
+  });
+  button.addEventListener("dragend", () => {
+    railDragged = null;
+    clearRailMarks();
+  });
+  button.addEventListener("dragover", (event) => {
+    if (!railDragged) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = "move";
+    const side = railSide(button, event.clientY);
+    clearRailMarks();
+    // Su sé stessa, o accanto dal lato dove già sta, nessun tratto: non cambierebbe niente.
+    if (movedOrder(railDragged, id, side)) button.classList.add(side === "before" ? "drop-before" : "drop-after");
+  });
+  button.addEventListener("dragleave", () => button.classList.remove("drop-before", "drop-after"));
+  button.addEventListener("drop", (event) => {
+    const dragged = railDragged ?? event.dataTransfer?.getData(RAIL_DRAG_TYPE);
+    railDragged = null;
+    clearRailMarks();
+    if (!dragged) return;
+    event.preventDefault();
+    moveRail(dragged, id, railSide(button, event.clientY));
+  });
 }
 
 function wireConfiguration(button: HTMLButtonElement): void {
+  wireRailDrag(button);
   button.addEventListener("keydown", (event) => {
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
@@ -275,6 +389,7 @@ export function mountRail(): Teardown {
   for (const entry of SHELL) {
     const btn = createRailButton(entry.icon, entry.label, entry.hint);
     btn.dataset.panel = entry.id;
+    btn.dataset.group = NAVIGATION_GROUP;
     btn.setAttribute("aria-pressed", String(entry.id === "files"));
     btn.addEventListener("click", () => railClick(entry.id));
     wireConfiguration(btn);
@@ -363,6 +478,7 @@ export function syncRail(): void {
     const btn = createRailButton(spec.icon ?? "outline", "rail.notes", "rail.notes.hint");
     btn.classList.add("rail-btn-view", "rail-btn-main");
     btn.dataset.panel = spec.id;
+    btn.dataset.group = NAVIGATION_GROUP;
     btn.dataset.label = spec.title;
     btn.dataset.hint = spec.title;
     labelRailButton(btn, spec.title);
@@ -383,6 +499,7 @@ export function syncRail(): void {
     const btn = createRailButton(icon, "rail.notes", "rail.notes.hint");
     btn.classList.add("rail-btn-view");
     btn.dataset.panel = viewId;
+    btn.dataset.group = sideRailGroup(sidePanelView(viewId)?.order);
     btn.dataset.label = name;
     btn.dataset.hint = name;
     setTooltip(btn, name);

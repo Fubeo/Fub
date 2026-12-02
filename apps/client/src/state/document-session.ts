@@ -6,7 +6,6 @@
 import { api as defaultApi } from "../host/ipc";
 import { isErrorKind } from "../host/errors";
 import type { DocumentSource, DraftInfo, Origin, WriteBase } from "../host/contract";
-import type { SourceKind } from "../host/enums.generated";
 import { Queue } from "../ui/race";
 import {
   consumeOwnEcho,
@@ -20,8 +19,9 @@ import {
 import { rejoinDrafts, type DraftBuffer, type DraftBufferStore } from "./drafts";
 import { state as shellState } from "./store";
 import { renameNote, vaultArg } from "./vault";
-import { lineFeeds, tryApplyOperation, type TextOperation } from "../editors/core/text-operation";
+import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
 import { rebaseGridJournalText } from "./grid-journal";
+import { textRevision } from "./text-revision";
 
 const SAVE_MS = 400;
 /// Quanto vale l'annuncio di una scrittura di un comando (`expectWrite`): il
@@ -32,97 +32,48 @@ const EXPECTED_WRITE_MS = 10_000;
 export const DRAFT_MS = 1_000;
 
 
-/// La porta con cui una superficie si sottoscrive a una sessione. Soltanto
-/// dati: niente DOM, niente editor, niente cursore, selezione o history —
-/// ciò che la superficie fa del dato ricevuto resta tutto suo.
-export interface DocumentSurface {
-  /// Identità stabile e opaca della registrazione. Due registrazioni con la
-  /// stessa identità sono la stessa superficie rimontata, non due superfici.
-  readonly id: string;
-  /// Il dato autorevole da applicare. Sincrono: la sessione non aspetta
-  /// niente da chi lo riceve.
-  sync(update: DocumentSurfaceUpdate): void;
-  /// La sessione si è chiusa per sempre e la superficie è già staccata: per
-  /// chi vive oltre un riquadro, come una sessione live.
-  closed?(): void;
-  /// Il testo intero con dentro ciò che la superficie tiene ancora per sé (una
-  /// scheda della lavagna prima della sua pausa); `null` se non tiene niente.
-  /// Lo legge soltanto la bozza.
-  pendingText?(): string | null;
-  /// Registra adesso il testo tenuto per sé: diventa una modifica della
-  /// sessione, come alla fine della pausa. Se la registrazione passa da un
-  /// passo asincrono (la cella di un foglio, confermata dal suo provider) la
-  /// superficie ne dà la promessa, e la sessione la aspetta prima di
-  /// salvare, leggere il disco o chiudersi (`settled`).
-  commitPending?(): void | Promise<void>;
-  /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta.
-  /// L'avviso non chiama il nucleo; il disposer lo ferma.
-  watchPending?(listener: (pending: boolean) => void): () => void;
-}
-
-/// Ciò che la sessione diffonde alle superfici: o l'operazione tipizzata
-/// appena accettata (ai **pari** della sorgente), o il testo autorevole per
-/// intero (una sostituzione esterna: ricarica pulita, conflitto, bozza).
-export type DocumentSurfaceUpdate =
-  | { kind: "operation"; text: string; operation: TextOperation }
-  | { kind: "text"; text: string };
-
-/// Una modifica dell'editor ridotta ai soli dati che la sessione valida.
-export interface SurfaceEdit {
-  readonly text: string;
-  readonly operation: TextOperation;
-}
-
-/// Esito di una modifica portata da una superficie: accettata (e diffusa ai
-/// pari), oppure respinta col testo autorevole a cui la sorgente si
-/// riallinea, senza che la sessione abbia mutato nulla.
-export type SurfaceChangeResult =
-  | { kind: "accepted" }
-  | { kind: "realigned"; text: string }
-  | { kind: "untracked" };
-
-/// Ogni porta accetta in coda il **vault** a cui rivolgersi (FUB-001). La
-/// sessione lo fissa quando nasce e lo ripete a ogni chiamata: «il vault
-/// corrente» dell'host cambia quando se ne apre un altro, e un salvataggio o
-/// una bozza partiti dopo non devono finire in quello nuovo. Assente: l'host
-/// risponde con il corrente, come prima.
-///
-/// Leggere non apre. Una sessione apre il suo documento sotto la sua **chiave
-/// di apertura** (`open`), e la chiude quando esce per sempre: con
-/// `openDocument` legge, con `writeDocument(…, open)` scrive, con
-/// `documentClosed(open)` chiude. Quali documenti l'host tiene sotto la chiave
-/// lo decide l'host: la sessione la passa per ogni formato. `readDocument` è
-/// la lettura semplice, che non tiene niente.
-export interface DocumentSessionApi {
-  readDocument(id: string, vault?: string | null): Promise<DocumentSource>;
-  openDocument(id: string, open: string, vault?: string | null): Promise<DocumentSource>;
-  writeDocument(id: string, text: string, base: WriteBase, vault?: string | null, open?: string): Promise<string>;
-  /// I byte di un file che nessun formato serve — un `.svg`, un `.txt`. Il
-  /// kernel rifiuta `writeDocument` su quei file, perché non c'è un modello
-  /// da riparsare, e accetta i byte con la stessa guardia: `expected` è la
-  /// revisione attesa sul disco (CAS), `null` una creazione esclusiva.
-  resourceWrite(
-    id: string,
-    bytes: Uint8Array,
-    expected: string | null,
-    vault?: string | null,
-  ): Promise<{ readonly revision: string }>;
-  saveDraft(id: string, text: string, base: string | null, vault?: string | null): Promise<void>;
-  discardDraft(id: string, vault?: string | null): Promise<void>;
-  /// La sessione con la chiave `open` è uscita: l'host lascia andare ciò che
-  /// teneva sotto la chiave. Chiudere una chiave sconosciuta o già chiusa non
-  /// costa niente.
-  documentClosed(open: string, vault?: string | null): Promise<void>;
-}
-
-/// Le porte che una `DocumentSession` vede: quelle della collezione, già
-/// legate al vault e alla chiave della sessione.
-interface SessionPort {
-  readDocument(id: string): Promise<DocumentSource>;
-  writeDocument(id: string, text: string, base: WriteBase): Promise<string>;
-  saveDraft(id: string, text: string, base: string | null): Promise<void>;
-  discardDraft(id: string): Promise<void>;
-}
+import type {
+  DocumentSurface,
+  DocumentSurfaceUpdate,
+  SurfaceEdit,
+  SurfaceChangeResult,
+  DocumentSessionApi,
+  SessionPort,
+  DocumentSurfaceDescriptor,
+  DocumentSurfaceSource,
+  DocumentSessionSnapshot,
+  ExternalChangeResult,
+  ReloadResult,
+  DiskReloadResult,
+  ConflictResolutionResult,
+  KeepDiscarded,
+  RenameResult,
+  DeletionResult,
+  CloseResult,
+  ExternalRemovalResult,
+  ConflictChoice,
+  DocumentSessionEvent,
+} from "./document-session-contract";
+export type {
+  DocumentSurface,
+  DocumentSurfaceUpdate,
+  SurfaceEdit,
+  SurfaceChangeResult,
+  DocumentSessionApi,
+  DocumentSurfaceDescriptor,
+  DocumentSurfaceSource,
+  DocumentSessionSnapshot,
+  ExternalChangeResult,
+  ReloadResult,
+  ConflictResolutionResult,
+  KeepDiscarded,
+  RenameResult,
+  DeletionResult,
+  CloseResult,
+  ExternalRemovalResult,
+  ConflictChoice,
+  DocumentSessionEvent,
+} from "./document-session-contract";
 
 /// La chiave di una bozza lasciata da una cancellazione da fuori.
 function removedDraftKey(id: string, vault: string | null): string {
@@ -139,98 +90,6 @@ function newOpenKey(): string {
   const bytes = random.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-export interface DocumentSurfaceDescriptor {
-  readonly formatId: string | null;
-  readonly sourceKind: SourceKind;
-  readonly revision?: string;
-}
-
-export interface DocumentSurfaceSource extends DocumentSurfaceDescriptor {
-  readonly text: string;
-}
-
-export interface DocumentSessionSnapshot {
-  readonly id: string;
-  readonly text: string;
-  readonly base: WriteBase;
-  readonly dirty: boolean;
-  readonly result: Outcome;
-  readonly saveState: SaveState | null;
-  readonly echoes: number;
-  readonly suspended: boolean;
-  readonly pendingDeletion: boolean;
-  readonly lifecycle: "open" | "closed";
-}
-
-export type ExternalChangeResult =
-  | { kind: "untracked" }
-  | { kind: "echo" }
-  | { kind: "warning"; cause: "altra_app" | "riscrittura" }
-  /// `quiet`: la scrittura era quella che un comando aveva annunciato
-  /// (`expectWrite`), e la ricarica non si dice.
-  | { kind: "reloaded"; text: string; changed: boolean; quiet?: true }
-  | { kind: "stale" }
-  | { kind: "unavailable" };
-
-export type ReloadResult =
-  | { kind: "missing" }
-  | { kind: "dirty" }
-  | { kind: "reloaded"; text: string; changed: boolean }
-  | { kind: "stale" }
-  | { kind: "unavailable" };
-type DiskReloadResult = Exclude<ReloadResult, { kind: "missing" } | { kind: "dirty" }>;
-
-export type ConflictResolutionResult =
-  | { kind: "none" }
-  | { kind: "kept" }
-  // `kept`: il testo dell'utente (quello che c'era alla scelta) è nella
-  // Cronologia, conservato adesso o da un «Usa disco» di prima sullo stesso
-  // testo. Con la rilettura mancata è ciò che dice all'utente che il testo è
-  // salvo anche se il conflitto resta aperto.
-  | { kind: "discarded"; reload: ReloadResult; kept: boolean }
-  // Il testo dell'utente non si è potuto mettere in salvo: niente è stato
-  // scartato, il conflitto resta aperto e la scelta si può ripetere.
-  | { kind: "keep-failed"; error: unknown };
-
-/// Mette in salvo il testo che «Usa disco» sta per scartare (la shell lo
-/// conserva nella cronologia con `version.keep`). Una promessa rifiutata
-/// ferma lo scarto.
-export type KeepDiscarded = (text: string) => Promise<void>;
-
-export type RenameResult =
-  | { kind: "renamed"; from: string; to: string }
-  | { kind: "already-renamed"; from: string; to: string }
-  | { kind: "missing"; from: string; to: string }
-  | { kind: "collision"; from: string; to: string };
-
-export type DeletionResult =
-  | { kind: "deleted"; dirty: boolean }
-  | { kind: "ignored" };
-/// `unsaved`: il buffer è rimasto sporco dopo il flush — il salvataggio è
-/// fallito o c'è un conflitto — e la sessione **resta aperta**. Chiudere una
-/// sessione così butterebbe l'unica copia del lavoro; la decisione è di chi ha
-/// chiuso la linguetta, non di questa collezione.
-export type CloseResult =
-  | { kind: "closed"; dirty: boolean }
-  | { kind: "unsaved" }
-  | { kind: "active" }
-  | { kind: "missing" };
-
-/// `text` c'è quando il buffer era sporco: il lavoro non salvato, messo in
-/// bozza e restituito a chi può offrire di ricreare la nota.
-export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string };
-
-export type ConflictChoice = "mine" | "theirs";
-export type DocumentSessionEvent =
-  | { kind: "changed"; id: string }
-  | { kind: "saved"; id: string }
-  | { kind: "save-failed"; id: string; error: unknown; outcome: "conflitto" | "fallito" }
-  | { kind: "draft-blind"; id: string }
-  /// Dopo un `draft-blind`, la prima bozza che torna a scriversi: la rete
-  /// sotto il testo non salvato c'è di nuovo (`id` è la nota di quella bozza).
-  | { kind: "draft-restored"; id: string }
-  | { kind: "deletion-changed"; id: string; pending: boolean };
 
 type SessionListener = (event: DocumentSessionEvent) => void | Promise<void>;
 
@@ -268,6 +127,18 @@ interface DraftOutcome {
 
 const OWNER_TOKEN = Symbol("DocumentSession owner");
 type OwnerToken = typeof OWNER_TOKEN;
+
+/// La scrittura del file in volo, vista dalle bozze: la revisione che
+/// produrrà se va a segno, calcolata alla prima richiesta e poi ricordata.
+/// Sincrona: la bozza parte nel turno in cui la sua coda la chiede.
+interface InFlightWrite {
+  revision(): string;
+}
+
+function inFlightWrite(text: string): InFlightWrite {
+  let revision: string | undefined;
+  return { revision: () => (revision ??= textRevision(text)) };
+}
 
 function copyBase(base: WriteBase): WriteBase {
   return base.kind === "dictated"
@@ -318,6 +189,18 @@ export class DocumentSession implements DraftBuffer {
   /// rilettura è mancata e la scelta si ripete sullo stesso testo, non si
   /// conserva una seconda volta.
   #keptInConflict: string | undefined;
+  /// Il testo della bozza che questa sessione sa scritta dall'host, o `null`
+  /// se non ne sa nessuna (mai scritta, o tolta). Lo aggiorna ogni bozza e ogni
+  /// scarto riuscito, nell'ordine della coda delle bozze.
+  #storedDraft: string | null = null;
+  /// La revisione che la scrittura del file in volo produrrà, se va a segno:
+  /// le bozze scritte intanto la portano (`saving`), così al recupero il
+  /// kernel sa se discendono dal file di prima o da quello nuovo (IMP-1801).
+  ///
+  /// L'impronta si calcola solo quando una bozza la chiede, e una volta sola:
+  /// quasi ogni salvataggio parte e arriva senza una bozza in mezzo, e un
+  /// disegno grande non paga l'impronta del suo testo a ogni tratto.
+  #inFlight: InFlightWrite | null = null;
   readonly #api: SessionPort;
   readonly #hooks: SessionHooks;
   /// Le superfici sottoscritte, per identità di registrazione. È ownership di
@@ -562,6 +445,8 @@ export class DocumentSession implements DraftBuffer {
     this.#state.base = base === null ? { kind: "dictated" } : copyBase(base);
     this.#state.dirty = true;
     this.#state.result = base === null ? "conflitto" : "ok";
+    // Il testo viene da una bozza che l'host ha ancora.
+    this.#storedDraft = text;
     this.#state.echoes = 0;
     this.#emit({ kind: "changed", id: this.#id });
     this.#fanOut({ kind: "text", text });
@@ -676,6 +561,10 @@ export class DocumentSession implements DraftBuffer {
    * conservato — un tasto premuto nel frattempo rende la lettura superata e
    * lascia il conflitto aperto. Un documento a giornale (la griglia,
    * `grid_journal`) non ha un testo da conservare: lì `keep` non si chiama.
+   *
+   * Lo scarto vale per il testo della scelta e per la bozza insieme: se la
+   * bozza non si toglie il buffer resta (`draft-failed`), e un tasto premuto
+   * mentre si toglie lascia il conflitto aperto con una bozza nuova.
    */
   async resolveConflict(choice: ConflictChoice, keep?: KeepDiscarded): Promise<ConflictResolutionResult> {
     const held = this.settled();
@@ -701,18 +590,51 @@ export class DocumentSession implements DraftBuffer {
       }
       if (!this.#isOpen() || this.#state.result !== "conflitto") return { kind: "none" };
     }
-    const reload = await this.#reloadFromDisk(++this.#externalGeneration, () => {
-      if (this.#state.result !== "conflitto") return false;
-      // Si scarta soltanto il testo che è stato messo in salvo.
-      if (kept !== undefined && this.#state.text !== kept) return false;
-      this.discardChanges();
-      return true;
-    });
-    if (reload.kind === "reloaded") {
-      this.#keptInConflict = undefined;
-      await this.discardDraft();
+    const saved = kept !== undefined;
+    const id = this.#id;
+    const generation = ++this.#externalGeneration;
+    // Si scarta soltanto il testo della scelta: quello messo in salvo, o
+    // quello che c'era quando la lettura è partita.
+    const chosen = kept ?? this.#state.text;
+    const valid = (): boolean =>
+      this.#isOpen() &&
+      this.#id === id &&
+      this.#externalGeneration === generation &&
+      this.#state.result === "conflitto" &&
+      this.#state.text === chosen;
+    let source: DocumentSource;
+    try {
+      source = await this.#api.readDocument(id);
+    } catch {
+      return { kind: "discarded", reload: valid() ? { kind: "unavailable" } : { kind: "stale" }, kept: saved };
     }
-    return { kind: "discarded", reload, kept: kept !== undefined };
+    if (!valid()) return { kind: "discarded", reload: { kind: "stale" }, kept: saved };
+    // La scelta dura (IMP-1801): la bozza si toglie **prima** di scartare il
+    // buffer, come una scrittura autorevole. Da qui nessuna bozza del testo
+    // scelto parte più, o seguirebbe lo scarto e riporterebbe il conflitto.
+    this.#draftGeneration++;
+    this.#clearDraftTimer();
+    try {
+      await this.#dropDraftOrThrow(id);
+    } catch (error) {
+      // Niente si scarta: buffer e bozza restano coerenti, e la riapertura
+      // non ripropone un conflitto che a schermo sembrava risolto.
+      if (this.#isOpen() && this.#state.dirty) this.scheduleDraft();
+      return { kind: "draft-failed", error, kept: saved };
+    }
+    if (!valid()) {
+      // Un tasto, o un altro cambio, mentre la bozza si toglieva: il testo
+      // di adesso non ha più una bozza, e la riprende subito.
+      if (this.#isOpen() && this.#state.dirty) {
+        this.#draftGeneration++;
+        this.scheduleDraft();
+      }
+      return { kind: "discarded", reload: { kind: "stale" }, kept: saved };
+    }
+    this.discardChanges();
+    const changed = this.#applyCleanReload(source.text, source.revision);
+    this.#keptInConflict = undefined;
+    return { kind: "discarded", reload: { kind: "reloaded", text: this.#state.text, changed }, kept: saved };
   }
 
   /**
@@ -1068,12 +990,49 @@ export class DocumentSession implements DraftBuffer {
 
     let done = (): void => {};
     this.#writing = new Promise<void>((resolve) => { done = resolve; });
+    // Un giornale non è il testo del file: la sua impronta non direbbe niente.
+    const saving = this.#hooks.journal() ? null : inFlightWrite(text);
+    this.#inFlight = saving;
     try {
+      const before = saving === null ? null : this.#draftBeforeWrite(id, text, base, saving);
+      if (before) await before;
       await this.#writeText(id, text, base);
     } finally {
+      if (this.#inFlight === saving) this.#inFlight = null;
       this.#writing = null;
       done();
     }
+  }
+
+  /**
+   * Prima di scrivere il file, la bozza che c'è si porta al testo che sta per
+   * andare sul disco (IMP-1801). Una bozza più vecchia di quel testo, se l'app
+   * si chiude dopo che il file è scritto ma prima che la bozza si tolga,
+   * discende dalla revisione di prima: alla riapertura sembrerebbe in conflitto
+   * col salvataggio dell'utente stesso. Con il testo di adesso e `saving`,
+   * invece, al recupero è uguale al file (e si toglie), o discende da lui.
+   *
+   * Solo se una bozza c'è e ha un altro testo: senza bozza non c'è niente che
+   * possa tornare, e il salvataggio non paga un giro in più. Il testo è quello
+   * della bozza di adesso (una superficie può tenere testo oltre il buffer),
+   * mai uno più corto. Una bozza che non si scrive non ferma il salvataggio.
+   */
+  #draftBeforeWrite(id: string, text: string, base: WriteBase, saving: InFlightWrite): Promise<void> | null {
+    // Nessuna bozza scritta né in partenza: la scrittura parte subito, senza
+    // passare dalla coda delle bozze (né da un giro di microtask).
+    if (this.#storedDraft === null && this.#draftWork === undefined) return null;
+    return this.#draftQueue.enqueue(async () => {
+      if (!this.#isOpen() || this.#id !== id || this.#storedDraft === null) return;
+      const draft = this.#draftText() ?? text;
+      if (draft === this.#storedDraft) return;
+      try {
+        await this.#api.saveDraft(id, draft, base.kind === "descends_from" ? base.value : null, saving.revision());
+        if (this.#id === id) this.#storedDraft = draft;
+      } catch {
+        // Resta la bozza di prima: protegge ancora il testo, nel peggiore dei
+        // casi come un conflitto da decidere.
+      }
+    });
   }
 
   /// La scrittura di `text` su `base`, e il suo esito nella sessione.
@@ -1082,6 +1041,9 @@ export class DocumentSession implements DraftBuffer {
     try {
       produced = await writeCountingEcho(this.#state, () => this.#api.writeDocument(id, text, base));
     } catch (error) {
+      // La scrittura non è andata a segno: le bozze di adesso non discendono
+      // dal testo che portava.
+      this.#inFlight = null;
       if (!this.#isOpen() || this.#id !== id) return;
       const outcome = failureOutcome(error);
       this.#state.result = outcome;
@@ -1091,6 +1053,8 @@ export class DocumentSession implements DraftBuffer {
       return;
     }
 
+    // Il file è sul disco: le bozze di adesso discendono da `produced`.
+    this.#inFlight = null;
     if (!this.#isOpen() || this.#id !== id) return;
     const changed = this.#state.text !== text;
     this.#state.result = "ok";
@@ -1194,8 +1158,13 @@ export class DocumentSession implements DraftBuffer {
         return;
       }
       const base = this.#state.base.kind === "descends_from" ? this.#state.base.value : null;
+      const inFlight = this.#inFlight;
       try {
-        await this.#api.saveDraft(id, text, base);
+        const saving = inFlight === null ? null : inFlight.revision();
+        await (saving === null
+          ? this.#api.saveDraft(id, text, base)
+          : this.#api.saveDraft(id, text, base, saving));
+        if (this.#id === id) this.#storedDraft = text;
         if (
           !this.#isOpen() ||
           this.#id !== id ||
@@ -1263,14 +1232,19 @@ export class DocumentSession implements DraftBuffer {
   /// Lo scarto passa dalla coda delle bozze: arriva all'host dopo ogni bozza
   /// partita prima, e una bozza partita dopo (testo nuovo) resta.
   #dropDraft(id: string): Promise<void> {
+    return this.#dropDraftOrThrow(id).catch(() => {
+      // A draft is a safety net; its cleanup is deliberately best effort.
+    });
+  }
+
+  /// Lo scarto come scrittura autorevole: chi lo chiede sa se la bozza se n'è
+  /// andata davvero («Usa disco» non scarta il buffer se la bozza resta).
+  #dropDraftOrThrow(id: string): Promise<void> {
     if (this.#id !== id) return Promise.resolve();
     return this.#draftQueue.enqueue(async () => {
       if (this.#id !== id) return;
-      try {
-        await this.#api.discardDraft(id);
-      } catch {
-        // A draft is a safety net; its cleanup is deliberately best effort.
-      }
+      await this.#api.discardDraft(id);
+      if (this.#id === id) this.#storedDraft = null;
     });
   }
 }
@@ -1665,7 +1639,10 @@ export class DocumentSessionCollection implements DraftBufferStore {
         // La bozza resta: che file è lo si sa già, e la sessione che ne
         // nascerà non lo rilegge.
         this.#draftSources.set(draft.doc, { vault, source });
-        return draft;
+        // L'impronta di adesso è quella appena letta, non quella
+        // dell'anagrafe: dopo un crash l'anagrafe può non averla ancora, e
+        // una bozza su un file intatto sembrerebbe in conflitto (IMP-621).
+        return source.revision ? { ...draft, current: source.revision } : draft;
       }
       // Nel frattempo il documento si è aperto, o il vault è cambiato: la
       // decisione non vale più per questa bozza.
@@ -2034,8 +2011,9 @@ export class DocumentSessionCollection implements DraftBufferStore {
     this.#renaming.add(from);
     this.#renaming.add(to);
     session?.suspend();
+    let command;
     try {
-      await renameNote(from, to);
+      command = await renameNote(from, to);
     } catch (error) {
       session?.resume();
       this.#renaming.delete(from);
@@ -2045,7 +2023,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const outcome = this.rename(from, to);
     this.#renaming.delete(from);
     this.#renaming.delete(to);
-    return outcome;
+    // L'esito del kernel va a chi ha fatto il gesto: la frase e l'annullamento.
+    return outcome.kind === "collision" ? outcome : { ...outcome, command };
   }
 
   rename(from: string, to: string): RenameResult {
@@ -2235,7 +2214,10 @@ export class DocumentSessionCollection implements DraftBufferStore {
         // Una sessione già descritta scrive subito, senza un giro in più.
         return this.#described.has(session) ? write() : this.#knowSource(session, doc, vault).then(write);
       },
-      saveDraft: (doc, source, draftBase) => this.#api.saveDraft(doc, source, draftBase, ...vaultArg(vault)),
+      saveDraft: (doc, source, draftBase, saving) =>
+        saving === undefined
+          ? this.#api.saveDraft(doc, source, draftBase, ...vaultArg(vault))
+          : this.#api.saveDraft(doc, source, draftBase, vault, saving),
       discardDraft: (doc) => this.#api.discardDraft(doc, ...vaultArg(vault)),
     };
     const session: DocumentSession = new DocumentSession(OWNER_TOKEN, id, text, base, api, {

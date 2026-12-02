@@ -115,3 +115,82 @@ describe("le icone nascoste della rail", () => {
     expect(localStorage.getItem("fub.shell.rail.v1")).toBeNull();
   });
 });
+
+describe("riordinare la rail trascinando (UX-047)", () => {
+  let unmount: (() => void) | undefined;
+  const PAGE = document.body.innerHTML;
+
+  beforeEach(() => {
+    vi.resetModules();
+    document.body.innerHTML = PAGE;
+    localStorage.clear();
+    fake.writes.length = 0;
+    fake.entries = [entry("chrome.schema", 1)];
+  });
+
+  afterEach(() => unmount?.());
+
+  /// Un evento di trascinamento con il punto e i dati, come lo dà la webview.
+  function drag(type: string, clientY: number, data: Map<string, string>): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clientY", { value: clientY });
+    Object.defineProperty(event, "dataTransfer", {
+      value: {
+        effectAllowed: "",
+        dropEffect: "",
+        setData: (kind: string, value: string) => data.set(kind, value),
+        getData: (kind: string) => data.get(kind) ?? "",
+      },
+    });
+    return event;
+  }
+
+  /// Ogni icona alta 40 px: la metà alta finisce a 20.
+  function sized(each: HTMLElement): HTMLElement {
+    each.getBoundingClientRect = () => ({ top: 0, bottom: 40, left: 0, right: 40, width: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) });
+    return each;
+  }
+
+  const panels = (): string[] =>
+    [...document.querySelectorAll<HTMLButtonElement>("#views-ribbon .rail-btn[data-panel]")].map((each) => each.dataset.panel!);
+  const marks = (): string[] =>
+    [...document.querySelectorAll<HTMLElement>(".rail-btn.drop-before, .rail-btn.drop-after")].map(
+      (each) => `${each.dataset.panel}:${each.classList.contains("drop-before") ? "prima" : "dopo"}`,
+    );
+
+  it("la metà alta di un'icona mette prima, il tratto lo segna, e l'ordine si ricorda come con Alt+Su", async () => {
+    unmount = (await import("./rail")).mountRail();
+    await Promise.resolve();
+    expect(panels()).toEqual(["files", "search"]);
+    const data = new Map<string, string>();
+    const files = sized(button("files"));
+    expect(button("search").draggable).toBe(true);
+    button("search").dispatchEvent(drag("dragstart", 0, data));
+    // La metà bassa delle note: la ricerca sta già lì, nessun tratto.
+    files.dispatchEvent(drag("dragover", 30, data));
+    expect(marks()).toEqual([]);
+    const over = drag("dragover", 5, data);
+    files.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    expect(marks()).toEqual(["files:prima"]);
+    files.dispatchEvent(drag("drop", 5, data));
+    expect(marks()).toEqual([]);
+    expect(panels()).toEqual(["search", "files"]);
+    await vi.waitFor(() => expect(fake.writes).toEqual([["chrome.rail.order", ["search", "files"]]]));
+  });
+
+  it("un trascinamento che non parte dalla rail non la segna né la riordina", async () => {
+    unmount = (await import("./rail")).mountRail();
+    await Promise.resolve();
+    const data = new Map([["text/plain", "Benvenuto.md"]]);
+    const files = sized(button("files"));
+    const over = drag("dragover", 5, data);
+    files.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(false);
+    expect(marks()).toEqual([]);
+    files.dispatchEvent(drag("drop", 5, data));
+    expect(panels()).toEqual(["files", "search"]);
+    await Promise.resolve();
+    expect(fake.writes).toEqual([]);
+  });
+});

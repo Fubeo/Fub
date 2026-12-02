@@ -3085,10 +3085,48 @@ kbd,
   cursor: default;
 }
 
+/* Il filo fra due gruppi di icone (`panels/rail.ts`): lo stesso filetto dei
+   separatori dei menu (`.m-sep` del prototipo), corto quanto un'icona e con
+   un po' d'aria sopra e sotto, così i gruppi si leggono senza pesare. */
+.rail-sep {
+  flex: none;
+  width: var(--rail-icon);
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+
 .rail-btn-manage {
   font-family: var(--font-ui);
   font-size: var(--text-lg);
   line-height: 1;
+}
+
+/* Dove cadrà l'icona trascinata (UX-047): lo stesso tratto dell'albero —
+   accento, 2 px, dritto da un bordo all'altro (senza raggio, finché dura).
+   Sul pannello scelto il tratto si aggiunge al rilievo del foglietto. */
+.rail-btn.drop-before,
+.rail-btn.drop-after {
+  border-radius: 0;
+}
+.rail-btn.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.rail-btn.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.rail-btn.drop-before:is([aria-pressed="true"], [aria-expanded="true"]) {
+  box-shadow: inset 0 2px 0 var(--accent), var(--shadow-1);
+}
+.rail-btn.drop-after:is([aria-pressed="true"], [aria-expanded="true"]) {
+  box-shadow: inset 0 -2px 0 var(--accent), var(--shadow-1);
+}
+/* A cassetto chiuso lo scelto torna a riposo (sotto): il tratto resta. */
+.rail[data-drawer="closed"] .rail-btn.drop-before[aria-pressed="true"] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.rail[data-drawer="closed"] .rail-btn.drop-after[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 /* La tacca del pannello aperto scivola ancora da un'icona all'altra, ma non
@@ -3112,6 +3150,15 @@ kbd,
 
   .rail[data-drawer="closed"] .rail-btn[aria-pressed="true"] {
     outline: none;
+  }
+
+  /* Il segno dove cade un'icona era un'ombra: diventa un bordo. */
+  .rail-btn.drop-before {
+    border-top: 2px solid Highlight;
+  }
+
+  .rail-btn.drop-after {
+    border-bottom: 2px solid Highlight;
   }
 }
 
@@ -4412,6 +4459,29 @@ kbd,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Un nome diviso dove smette di somigliare ai fratelli (`panels/tree-names.ts`):
+   l'inizio in comune si stringe per primo, fino a tre caratteri e i puntini, e
+   la parte che distingue resta in vista. Se neanche quella ci sta, si taglia
+   anche lei in fondo. `pre` tiene lo spazio fra le due metà, che a fine
+   riquadro andrebbe perso. */
+.row-name.divisa {
+  display: flex;
+  min-width: 0;
+}
+.row-name-head,
+.row-name-tail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.row-name-head {
+  flex: 0 1 auto;
+  min-width: 3ch;
+}
+.row-name-tail {
+  flex: 0 0 auto;
+  max-width: calc(100% - 3ch);
+}
 
 /* **La colonna dell'icona**, larga `--drawer-icon` per tutti: l'emoji scelta,
    la cartella, o il foglietto disegnato qui sotto per chi non ne ha una. */
@@ -5390,6 +5460,32 @@ kbd,
 }
 .tab-entry:has(> .tab[aria-selected="true"])::after {
   opacity: 0;
+}
+/* Dove cadrà la linguetta trascinata (UX-044): lo stesso tratto dell'albero,
+   in piedi — accento, 2 px, dritto da cima a fondo, senza raggio. Lo disegna
+   lo strato del passaggio (`::after`), che sta sopra la sagoma dell'attiva:
+   un'ombra interna sulla voce finirebbe sotto la sagoma, e sull'attiva non si
+   vedrebbe. `.pane-tabs` pesa quanto la regola che spegne lo strato
+   sull'attiva, e viene dopo. */
+.pane-tabs .tab-entry.drop-before::after,
+.pane-tabs .tab-entry.drop-after::after {
+  inset: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--accent), var(--accent)) left top / 2px 100% no-repeat;
+  opacity: 1;
+  transition: none;
+}
+.pane-tabs .tab-entry.drop-after::after {
+  background-position: right top;
+}
+@media (forced-colors: active) {
+  /* Il tratto era uno sfondo: diventa un bordo. */
+  .tab-entry.drop-before {
+    border-left: 2px solid Highlight;
+  }
+  .tab-entry.drop-after {
+    border-right: 2px solid Highlight;
+  }
 }
 
 .tab {
@@ -6755,8 +6851,9 @@ kbd,
 .markdown-rendered ::selection {
   background: var(--doc-selection);
 }
-/* «Interruzioni di riga rigorose» spente: un a capo singolo resta un a capo. */
-.pane-editor[data-line-breaks="keep"] .markdown-rendered p {
+/* «Interruzioni di riga rigorose» spente: un a capo singolo resta un a capo,
+   in Lettura e nelle pagine del PDF (la pagina di stampa porta l'attributo). */
+:is(.pane-editor, .print-page)[data-line-breaks="keep"] .markdown-rendered p {
   white-space: pre-line;
 }
 .markdown-rendered strong,
@@ -13386,6 +13483,27 @@ button.canvas-toolbar-item[aria-pressed="true"]:hover {
 .canvas-options-hint {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+/* L'etichetta del filo scelto (IMP-715): un campo come quelli
+   dell'ispettore, alto come i pulsanti della riga. */
+.canvas-edge-label-field {
+  width: 12rem;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.canvas-edge-label-field::placeholder {
+  color: var(--muted);
+}
+.canvas-edge-label-field:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
 }
 /* Il pozzo del colore delle schede scelte: il colore come lo dipinge la
    lavagna (T47, più sotto, «I colori»); spento in sola lettura. */
@@ -20394,7 +20512,7 @@ button.draw-isolation-crumb:hover {
   margin: var(--space-1) 0 var(--space-3);
   color: var(--muted);
 }
-@media (max-width: 40rem) {
+@container sheet (max-width: 40rem) {
   .pdf-list {
     border-left: 0;
     border-top: 1px solid var(--border);
@@ -23210,6 +23328,12 @@ h6.ui-heading {
 .ui-empty-state button.primary {
   margin-top: var(--space-4);
 }
+/* Un bottone che segue un vuoto in colonna è la sua azione (la Cronologia
+   spenta, «Apri le Impostazioni»): sta al centro sotto il testo, come quella
+   che il vuoto porta con sé. */
+.ui-stack[data-dir="column"] > .ui-empty-state + .ui-button {
+  align-self: center;
+}
 
 /* I due stati del §2.5: «non ancora» e «non ce l'ho fatta». */
 .ui-pending {
@@ -23569,11 +23693,39 @@ h6.ui-heading {
   grid-column: 2;
 }
 
+/* Una voce che si apre (`ui/disclosure.ts`, UX-032): una riga della Cronologia
+   che, scelta, mostra la sua versione. Porta lo stesso triangolo delle sezioni
+   (che apre «In entrata» nei Collegamenti), in testa alla prima riga e girato
+   quando è aperta; il testo le si allinea accanto, come accanto a un'icona. */
+.ui-disclosure > .ui-list-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.ui-disclosure > .ui-list-item::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  clip-path: polygon(25% 8%, 85% 50%, 25% 92%);
+  transition: transform var(--duration-fast) var(--ease);
+}
+.ui-disclosure > .ui-list-item[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+.ui-disclosure > .ui-list-item > .ui-list-item-title,
+.ui-disclosure > .ui-list-item > .ui-list-item-subtitle {
+  grid-column: 2;
+}
+
 /* In colori forzati i fondi sono del sistema e le ombre non ci sono: ciò che
    era detto con un fondo — un triangolo, una pastiglia, un guasto, la voce
    scelta — torna a dirsi con un colore del sistema o con un contorno. */
 @media (forced-colors: active) {
   .ui-section > summary::before,
+  .ui-disclosure > .ui-list-item::before,
   .ui-tree-item[aria-expanded] > .ui-tree-label::before,
   .ui-tree-item[aria-expanded][aria-selected="true"] > .ui-tree-label::before {
     background: CanvasText;
@@ -23596,6 +23748,7 @@ h6.ui-heading {
 @media (prefers-reduced-motion: reduce) {
   .ui-button,
   .ui-section > summary::before,
+  .ui-disclosure > .ui-list-item::before,
   .ui-tree-item[aria-expanded] > .ui-tree-label::before {
     transition: none;
   }
@@ -26652,7 +26805,8 @@ h6.ui-heading {
    distingue (il percorso, il raggio, l'accordo di tasti) a destra, in grafite.
    Niente transizione sul fondo: sotto le frecce l'evidenziazione deve arrivare
    insieme al tasto, non un attimo dopo. */
-.modale .palette-list li {
+.modale .palette-list li,
+.modale .palette-pick li {
   flex: none;
   display: flex;
   align-items: center;
@@ -26668,19 +26822,23 @@ h6.ui-heading {
    d'accento e titolo d'accento, mai un grigio. Il puntatore ne ha una sua, più
    tenue, e le due si vedono insieme: le frecce spostano la prima, il mouse la
    seconda, e nessuna delle due fa sparire l'altra. */
-.modale .palette-list li:hover {
+.modale .palette-list li:hover,
+.modale .palette-pick li:hover {
   background: var(--overlay-hover);
 }
-.modale .palette-list li:active {
+.modale .palette-list li:active,
+.modale .palette-pick li:active {
   background: var(--overlay-active);
 }
 /* Sotto il dito la riga si legge tutta in inchiostro: sul fondo del premuto,
    nella luce scura, la grafite del percorso scenderebbe sotto 4,5:1. */
 .modale .palette-list li:active:not([aria-selected="true"]) .palette-desc,
+.modale .palette-pick li:active:not([aria-selected="true"]) .palette-desc,
 .modale .palette-list li:active:not([aria-selected="true"]) .palette-scope {
   color: var(--text);
 }
-.modale .palette-list li[aria-selected="true"] {
+.modale .palette-list li[aria-selected="true"],
+.modale .palette-pick li[aria-selected="true"] {
   background: var(--accent-wash);
   color: var(--accent);
   font-weight: var(--weight-bold);
@@ -26719,7 +26877,8 @@ h6.ui-heading {
 }
 
 .modale .palette-list li > button > .palette-title,
-.modale .palette-list .palette-title {
+.modale .palette-list .palette-title,
+.modale .palette-pick .palette-title {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -26748,6 +26907,7 @@ h6.ui-heading {
 
 .modale .palette-list li > button > .palette-desc,
 .modale .palette-list .palette-desc,
+.modale .palette-pick .palette-desc,
 .modale .palette-scope {
   color: var(--muted);
   font-size: var(--text-sm);
@@ -26773,6 +26933,20 @@ h6.ui-heading {
   order: 2;
   flex: none;
   margin-left: auto;
+}
+/* Nelle finestre di scelta (`pickFromList`) la voce porta una descrizione,
+   anche lunga («Esporta…»: che cosa esce in quel formato). Il nome resta
+   intero, fino a metà riga abbondante, e la descrizione lo segue subito, come
+   quella di un comando, riempie il resto e si tronca lei: prima il nome
+   spariva sotto una descrizione che non cedeva. */
+.modale.shell-dialog .palette-list .palette-title {
+  flex: 0 0 auto;
+  max-width: 60%;
+}
+.modale.shell-dialog .palette-scope {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: 0;
 }
 .modale .palette-favorite {
   order: 3;
@@ -26803,7 +26977,9 @@ h6.ui-heading {
 
 /* Niente da mostrare: una frase in grafite, che non si sceglie. */
 .modale .palette-list .palette-empty,
-.modale .palette-list .palette-empty:hover {
+.modale .palette-list .palette-empty:hover,
+.modale .palette-pick .palette-empty,
+.modale .palette-pick .palette-empty:hover {
   background: transparent;
   color: var(--muted);
   cursor: default;
@@ -26923,6 +27099,95 @@ h6.ui-heading {
 .modale .palette-path > button {
   flex: none;
 }
+/* Un campo fatto di più pezzi (`palette-shapes.ts`): il nome, il campo, ciò
+   che gli sta sotto e l'aiuto, con lo stesso passo di un'etichetta. */
+.modale .palette-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+/* Le note che il campo propone (i modelli): le righe della tavolozza, in un
+   riquadro che scorre da sé, così il modulo e «Applica» restano al loro posto
+   anche con una cartella di cento modelli. */
+.modale .palette-pick {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(36px * 5 + 2 * var(--space-2));
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  list-style: none;
+}
+.modale .palette-pick:empty {
+  display: none;
+}
+/* La sottocartella del modello: a destra, e cede lei il posto al nome. */
+.modale .palette-pick li > .palette-desc {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
+}
+/* La frase della cartella vuota va a capo: non è una riga da scegliere. */
+.modale .palette-pick .palette-empty {
+  padding-block: var(--space-3);
+  font-size: var(--text-sm);
+}
+/* Le proprietà: una riga per proprietà, il nome stretto e il valore largo, e
+   la × per toglierla della misura di un campo. */
+.modale .palette-props {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.modale .palette-props-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--control-h);
+  gap: var(--space-3);
+  align-items: center;
+}
+.modale .palette-props-remove {
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-base);
+  line-height: 1;
+  cursor: pointer;
+}
+.modale .palette-props-remove:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+/* «Aggiungi una proprietà» è un bottone secondario del dialogo: ha la velatura
+   e la misura delle azioni secondarie qui sotto (`.palette-actions button`),
+   non l'aspetto di un testo. */
+.modale .palette-props-add {
+  align-self: flex-start;
+}
+/* Il testo grezzo è una scelta avanzata: chiusa, una riga in grafite. */
+.modale .palette-props-raw {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.modale .palette-props-raw > summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.modale .palette-props-raw > summary:hover {
+  color: var(--text);
+}
+.modale .palette-props-raw[open] > summary {
+  margin-bottom: var(--space-3);
+}
 /* «Esporta…»: le opzioni sono interruttori; gli avvisi uno per riga. */
 .modale .vault-export-options,
 .modale .vault-export-result,
@@ -26961,6 +27226,18 @@ h6.ui-heading {
   min-width: 0;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+/* Un file o una cartella sopra la finestra: il filo d'accento dei riquadri
+   che ricevono un rilascio (`.pane[data-drop-hot]`, `sheets.css`), sul bordo
+   della finestra. */
+.modale .note-import[data-drop-hot] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .modale .note-import[data-drop-hot] {
+    outline-color: Highlight;
+  }
 }
 .modale .note-import-status,
 .modale .note-import-token-state,
@@ -27027,6 +27304,13 @@ h6.ui-heading {
 .modale .palette-form textarea {
   padding: var(--space-3) var(--space-4);
   resize: vertical;
+}
+/* Un menu a tendina ha l'altezza fissa dei controlli (`controls.css`): il
+   padding verticale del campo gli ruba lo spazio del testo, e WebKitGTK lo
+   appoggia sul bordo di sotto. Senza, il menu centra il testo da sé, come
+   fuori dalla finestra. */
+.modale .palette-form select {
+  padding-block: 0;
 }
 .modale .palette-form input:not([type="checkbox"]):not([type="radio"]):hover,
 .modale .palette-form select:hover,
@@ -27115,7 +27399,8 @@ h6.ui-heading {
 .modale .palette-box > .palette-actions {
   order: 1;
 }
-.modale .palette-actions button {
+.modale .palette-actions button,
+.modale .palette-props-add {
   min-height: var(--control-h);
   padding: 0 var(--space-6);
   border: none;
@@ -27127,10 +27412,12 @@ h6.ui-heading {
   cursor: pointer;
   transition: transform var(--duration-state) var(--ease);
 }
-.modale .palette-actions button:hover {
+.modale .palette-actions button:hover,
+.modale .palette-props-add:hover {
   background: var(--overlay-active);
 }
-.modale .palette-actions button:active {
+.modale .palette-actions button:active,
+.modale .palette-props-add:active {
   transform: scale(0.98);
 }
 
@@ -29597,12 +29884,12 @@ h6.ui-heading {
   right: 0;
 }
 
-/* La provenienza di una nota riportata, sotto il suo testo. */
+/* La provenienza di una nota riportata, sotto il suo testo (`.ptx-s`). */
 :is(.export-measure, .export-page) .export-source {
   display: block;
   margin-top: 0.35em;
   color: var(--muted);
-  font: 0.76em/1.4 var(--print-font-headings, var(--font-ui));
+  font: 0.76em var(--print-font-headings, var(--font-ui));
 }
 :is(.export-measure, .export-page) .embed[data-print-told]::after {
   content: none;
@@ -30120,6 +30407,34 @@ h6.ui-heading {
   text-decoration-thickness: 0.05em;
 }
 
+/* Il segno delle voci (il prototipo `.pli > i`): un elemento vero, che la
+   sonda del PDF legge, al posto di quello del browser (`content/lists.ts`).
+   Il pallino nell'accento, 0,3em dal bordo, 0,2em + 0,62em prima del testo;
+   il numero nel testo secondario, come `::marker` in Lettura. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered ul:has(> li[data-print-mark]) {
+  padding-left: 1.46em;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark] {
+  position: relative;
+  list-style: none;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="punto"] > svg.print-mark {
+  position: absolute;
+  top: calc((var(--leading-relaxed) * 1em - 0.34em) / 2);
+  left: -1.16em;
+  width: 0.34em;
+  height: 0.34em;
+  fill: var(--print-accent);
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="numero"] > .print-mark {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.4em);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* La tabella: larga quanto la colonna, coi fili che si toccano, nel
    carattere dei titoli. I fili restano quelli della tabella a linee, a righe
    alterne o a griglia (`export.css`, T74). */
@@ -30145,6 +30460,83 @@ h6.ui-heading {
   padding: 0.4em 0.7em;
 }
 
+/* Il ripiegabile (il prototipo `.ptog`): il titolo a 650 dove comincia il
+   testo, senza la freccia nel margine; aperto, il corpo rientrato col filo
+   a sinistra, chiuso la freccia davanti al titolo («▸ »), come il
+   prototipo. Il corpo è fatto dei blocchi dopo il titolo, non di un
+   involucro: il filo va su ognuno, e lo spazio fra loro sta dentro il filo. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > summary {
+  margin-left: 0;
+  font-weight: 650;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details[open] > summary::before {
+  content: none;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details:not([open]) > summary::before {
+  width: auto;
+  color: inherit;
+  content: "▸ ";
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :not(summary) {
+  margin: 0;
+  padding-left: 1em;
+  border-left: 0.1em solid var(--doc-rule);
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :nth-child(1 of :not(summary)) {
+  margin-top: 0.3em;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :nth-child(n + 2 of :not(summary)) {
+  padding-top: 0.66em;
+}
+
+/* La figura (il prototipo `.pfig`): senza margini suoi, solo lo stacco
+   sotto di ogni blocco. L'immagine della nota (il prototipo `.pimg`) è
+   larga quanto nella nota e sta al centro della colonna, con la didascalia
+   sotto di lei; la scheda di un file (`.embed > figure`) tiene la misura
+   che le dà `content/cards.ts`. La didascalia, di tutte le figure come nel
+   prototipo, è piccola nel carattere dei titoli, grigia e centrata. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram) {
+  margin: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram):not(.embed > figure) {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram) > figcaption {
+  padding-top: 0.55em;
+  color: var(--muted);
+  font: 0.76em/1.4 var(--print-font-headings, var(--font-ui));
+  text-align: center;
+}
+
+/* La formula in blocco (il prototipo `.pmath`): centrata, appena più grande
+   del corpo. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered .math-block {
+  padding: 0.25em 0;
+  font-size: 1.04em;
+  text-align: center;
+}
+
+/* La nota riportata (il prototipo `.ptx`): il filo delle linee a sinistra,
+   il corpo del testo; la provenienza sotto la scrive `.export-source`, che
+   c'è solo nelle note riportate (non nelle schede dei file). */
+:is(.export-measure, .export-page) .print-page .markdown-rendered .embed[data-embed-page]:has(> .export-source) {
+  padding: 0 0 0 1em;
+  border-left: 0.14em solid var(--doc-rule);
+  font-size: inherit;
+}
+
+/* La citazione (il prototipo `.pq`): il filo d'accento, il testo secondario
+   in corsivo; sotto, lo stacco di ogni blocco. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered blockquote {
+  margin: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 0.18em solid var(--print-accent);
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* ── skin/export-moto.css ───────────────────────────────────────────────── */
 
 /* Il moto dello spazio «Esporta in PDF», come nel prototipo. Un pezzo a sé
@@ -30164,6 +30556,20 @@ h6.ui-heading {
 }
 .export-page svg * {
   transition: none;
+}
+/* Chi dà l'inchiostro non sfuma, sfumano i figli: come `.px-pg`, che porta
+   `color` e sta fuori da `.px-pg *`. Il corpo della nota ridice il colore
+   (`.markdown-rendered`, document.css) e, sfumando anche lui, faceva partire
+   un fotogramma dopo la sfumatura dei suoi figli che lo ereditano soltanto:
+   Chromium avvia la transizione di un colore ereditato da un genitore che
+   comincia la sua nello stesso ricalcolo al ricalcolo successivo. Per la
+   stessa ragione la voce di elenco e la tabella, che ereditano da un elenco
+   e da un involucro che sfumano, seguono il colore di chi le contiene invece
+   di sfumare per conto loro (nel prototipo voci e tabelle stanno piatte
+   sotto la pagina). */
+.export-page .markdown-rendered,
+.export-page .markdown-rendered :is(li, table) {
+  transition-property: background-color, border-color, fill, stroke;
 }
 .export-slot.is-out {
   opacity: 0.32;

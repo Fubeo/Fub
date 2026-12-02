@@ -12,7 +12,27 @@ use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSourc
 use fub_abi::PluginError;
 
 use crate::common::{bad_args, is_cancelled, resolve_destination, write_doc};
+use crate::notes;
 use crate::xml_helper::{self, TreeSink};
+
+/// Un OPML senza elementi `outline`: il file è stato appiattito in modo generico.
+const OPML_FLATTENED: &str = "transfer.opml.flattened";
+/// Un OPML con più di 10 000 elementi `outline`: il resto non entra.
+const OPML_TRUNCATED: &str = "transfer.opml.truncated";
+
+/// Le frasi del rapporto di questo importatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[crate::notes::Phrase] = &[
+    (
+        OPML_FLATTENED,
+        "Nessun elemento «outline» in OPML: il file è stato appiattito in modo generico",
+        "no OPML outlines: flattened generically",
+    ),
+    (
+        OPML_TRUNCATED,
+        "OPML troncato a 10 000 elementi «outline»",
+        "OPML truncated at 10 000 outlines",
+    ),
+];
 
 fn media_base(media: Option<&str>) -> Option<&str> {
     media.map(|m| m.split(';').next().unwrap_or(m).trim())
@@ -90,9 +110,9 @@ impl ImportProvider for GenericXmlImport {
             if is_cancelled(&e) {
                 return Err(e);
             }
-            report.log.push(
-                fub_abi::transfer::TransferNote::warning(e.to_string()).about(source.name.clone()),
-            );
+            report
+                .log
+                .push(notes::failed(&e).about(source.name.clone()));
         }
         Ok(report)
     }
@@ -164,12 +184,9 @@ fn opml_to_markdown(
             .map(|(p, v)| format!("- `{p}`: {v}"))
             .collect::<Vec<_>>()
             .join("\n");
-        report.log.push(
-            fub_abi::transfer::TransferNote::info(
-                "no OPML outlines: flattened generically".to_string(),
-            )
-            .about(source_name.to_string()),
-        );
+        report
+            .log
+            .push(notes::info(OPML_FLATTENED, Vec::new()).about(source_name.to_string()));
         return Ok(format!(
             "---\ntitle: {}\nsource_file: {}\n---\n\n{body}\n",
             crate::common::yaml_scalar(source_name),
@@ -177,12 +194,9 @@ fn opml_to_markdown(
         ));
     }
     if c.truncated {
-        report.log.push(
-            fub_abi::transfer::TransferNote::warning(
-                "OPML truncated at 10 000 outlines".to_string(),
-            )
-            .about(source_name.to_string()),
-        );
+        report
+            .log
+            .push(notes::warning(OPML_TRUNCATED, Vec::new()).about(source_name.to_string()));
     }
     Ok(format!(
         "---\ntitle: {}\nsource_file: {}\n---\n\n{}\n",

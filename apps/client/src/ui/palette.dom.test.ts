@@ -179,6 +179,35 @@ describe("combobox della palette", () => {
     expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply"]);
   });
 
+  it("un «Applica» rifiutato dice perché e si ripreme, rimesso a posto il vault (UX-6204)", async () => {
+    const vaultCommand: CommandSpec = {
+      ...command("vault.cmd", "Sul vault"),
+      scope: { writes: true, reach: "vault", reversible: true },
+    };
+    const missing = { kind: "not_found", message: "Il modello «Modelli/Riunione.md» non c'è nel vault" };
+    let applies = 0;
+    fake.invokeCommand.mockImplementation(async (_id: string, _args: unknown, mode: string) => {
+      if (mode === "dry_run") {
+        return { notify: null, effect: { kind: "plan", summary: "Crea «Nota.md»", docs: [], edits: [] }, undo: null, partial: null };
+      }
+      applies += 1;
+      if (applies === 1) throw missing;
+      return { notify: null, effect: { kind: "done" }, undo: null, partial: null };
+    });
+    const { overlay, input } = await openPalette([vaultCommand]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(overlay.querySelector(".palette-summary")).not.toBeNull());
+    const apply = overlay.querySelector<HTMLButtonElement>(".palette-actions button.primary")!;
+    apply.click();
+    await vi.waitFor(() => expect(overlay.querySelector(".palette-error")).not.toBeNull());
+
+    expect(overlay.querySelector(".palette-error")?.textContent).toContain("Modelli/Riunione.md");
+    expect(apply.disabled).toBe(false);
+    apply.click();
+    await vi.waitFor(() => expect(applies).toBe(2));
+    expect(fake.invokeCommand.mock.calls.map((call) => call[2])).toEqual(["dry_run", "apply", "apply"]);
+  });
+
   it("un comando da simulare che non dà un piano si chiude prima di consegnare l'esito: la nota aperta tiene il fuoco", async () => {
     const vaultCommand: CommandSpec = {
       ...command("vault.cmd", "Sul vault"),
@@ -477,5 +506,197 @@ describe("i suggerimenti dei campi documento (#237 R06)", () => {
     pending["l"]!(["lago.md", "lontana.md"]);
     await settle();
     expect(suggestions()).toEqual(["lontana.md"]);
+  });
+});
+
+describe("la nota nuova da un modello si sceglie da un elenco (UX-311, UX-414)", () => {
+  const SHAPE = { kind: "note_in_folder", component: "fub.template", setting: "template.folder" } as const;
+  function fromTemplate(shaped = true): CommandEntry {
+    const spec: CommandSpec = {
+      ...command("note.from_template", "Nuova nota da un modello"),
+      params: [
+        { name: "template", title: "Modello", description: "", kind: { kind: "text" }, required: true, ...(shaped ? { shape: SHAPE } : {}) },
+        { name: "name", title: "Nome", description: "", kind: { kind: "text" }, required: false },
+      ],
+    };
+    return { id: spec.id, title: spec.title, description: spec.description, layer: "global", binding: null, declared: null, spec, run: null };
+  }
+  const picker = () => document.querySelector<HTMLInputElement>('#command-palette .palette-form input[role="combobox"]');
+  const proposals = () =>
+    [...document.querySelectorAll<HTMLElement>('#command-palette .palette-pick li[role="option"]')].map((option) => [
+      option.dataset.value,
+      option.textContent,
+    ]);
+  const settle = async () => {
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  };
+  const folderNotes = () =>
+    vi.fn(async (_shape: unknown, text: string) => ({
+      folder: "Templates",
+      notes: text ? ["Templates/Libri/Scheda di lettura.md"] : ["Templates/Modello riunione.md", "Templates/Libri/Scheda di lettura.md"],
+    }));
+
+  it("si sceglie un modello dall'elenco, per nome, e la nota nasce da quello", async () => {
+    const listFolderNotes = folderNotes();
+    startCommand(fromTemplate(), { ...host, listFolderNotes });
+    await settle();
+    expect(listFolderNotes).toHaveBeenCalledWith(SHAPE, "");
+    // Il nome, e accanto la sottocartella quando c'è.
+    expect(proposals()).toEqual([
+      ["Templates/Modello riunione.md", "Modello riunione"],
+      ["Templates/Libri/Scheda di lettura.md", "Scheda di lettura" + "Libri"],
+    ]);
+    // Il nome della nota non è un modello: un solo elenco.
+    expect(document.querySelectorAll("#command-palette .palette-pick")).toHaveLength(1);
+
+    document.querySelectorAll<HTMLElement>('#command-palette .palette-pick li[role="option"]')[1]!.click();
+    expect(picker()!.value).toBe("Templates/Libri/Scheda di lettura.md");
+    document.querySelector<HTMLFormElement>("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+    expect(fake.invokeCommand).toHaveBeenCalledWith(
+      "note.from_template",
+      { template: "Templates/Libri/Scheda di lettura.md" },
+      "apply",
+    );
+  });
+
+  it("scrivendo si filtra; frecce e Invio scelgono senza mandare il modulo", async () => {
+    const listFolderNotes = folderNotes();
+    startCommand(fromTemplate(), { ...host, listFolderNotes });
+    await settle();
+    const field = picker()!;
+    field.value = "scheda";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    vi.advanceTimersByTime(DOCUMENT_ASK_DELAY_MS);
+    await settle();
+    expect(listFolderNotes).toHaveBeenLastCalledWith(SHAPE, "scheda");
+    expect(proposals().map(([value]) => value)).toEqual(["Templates/Libri/Scheda di lettura.md"]);
+
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const option = document.querySelector<HTMLElement>('#command-palette .palette-pick li[role="option"]')!;
+    expect(option.getAttribute("aria-selected")).toBe("true");
+    expect(field.getAttribute("aria-activedescendant")).toBe(option.id);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(field.value).toBe("Templates/Libri/Scheda di lettura.md");
+    expect(fake.invokeCommand).not.toHaveBeenCalled();
+    // Nessun campo documento: la finestra dei documenti non si chiede.
+    expect(host.listDocuments).not.toHaveBeenCalled();
+  });
+
+  it("scrivere il percorso a mano va ancora", async () => {
+    startCommand(fromTemplate(), { ...host, listFolderNotes: folderNotes() });
+    await settle();
+    picker()!.value = "Altrove/Mio modello.md";
+    document.querySelector<HTMLFormElement>("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.from_template", { template: "Altrove/Mio modello.md" }, "apply");
+  });
+
+  it("una cartella vuota lo dice, nominandola", async () => {
+    startCommand(fromTemplate(), { ...host, listFolderNotes: vi.fn(async () => ({ folder: "Modelli", notes: [] })) });
+    await settle();
+    expect(document.querySelector("#command-palette .palette-pick .palette-empty")?.textContent).toContain("«Modelli»");
+  });
+
+  it("senza la fonte, o senza la forma (un kernel di prima), il campo resta un testo libero", async () => {
+    startCommand(fromTemplate(), host);
+    await settle();
+    expect(document.querySelector("#command-palette .palette-pick")).toBeNull();
+    closeCommandPalette();
+    startCommand(fromTemplate(false), { ...host, listFolderNotes: folderNotes() });
+    await settle();
+    expect(document.querySelector("#command-palette .palette-pick")).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('#command-palette .palette-form input[type="text"]')).not.toBeNull();
+  });
+});
+
+describe("le proprietà della nota nuova sono righe nome e valore (UX-511)", () => {
+  function newNote(): CommandEntry {
+    const spec: CommandSpec = {
+      ...command("note.create", "Nuova nota"),
+      params: [
+        { name: "name", title: "Nome", description: "Come si chiamerà la nota.", kind: { kind: "text" }, required: false },
+        {
+          name: "properties",
+          title: "Proprietà",
+          description: "Facoltative: le informazioni con cui nasce la nota.",
+          kind: { kind: "text" },
+          required: false,
+          shape: { kind: "properties" },
+        },
+      ],
+    };
+    return { id: spec.id, title: spec.title, description: spec.description, layer: "global", binding: null, declared: null, spec, run: null };
+  }
+  const submit = async () => {
+    document.querySelector<HTMLFormElement>("#command-palette form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  };
+  const row = (n: number) => document.querySelectorAll<HTMLElement>("#command-palette .palette-props-row")[n]!;
+  const type = (input: HTMLInputElement | null, value: string) => {
+    input!.value = value;
+    input!.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  /// Ciò che si legge nella vista di serie: il testo e i suggerimenti dei
+  /// campi, senza il contenuto della parte avanzata chiusa (il suo titolo sì).
+  function visibleText(): string {
+    const form = document.querySelector<HTMLElement>("#command-palette")!.cloneNode(true) as HTMLElement;
+    for (const details of form.querySelectorAll("details:not([open])")) {
+      for (const child of [...details.children]) if (child.tagName !== "SUMMARY") child.remove();
+    }
+    const hints = [...form.querySelectorAll("[placeholder], [aria-label], [title]")].flatMap((node) =>
+      ["placeholder", "aria-label", "title"].map((name) => node.getAttribute(name) ?? ""));
+    return [form.textContent ?? "", ...hints].join(" ");
+  }
+
+  it("la vista di serie non dice «JSON» né «frontmatter»", async () => {
+    startCommand(newNote(), host);
+    expect(document.querySelector("#command-palette .palette-props-row")).not.toBeNull();
+    expect(visibleText()).not.toMatch(/json|frontmatter/i);
+  });
+
+  it("le righe diventano l'oggetto che il comando accetta; quelle vuote non contano", async () => {
+    startCommand(newNote(), host);
+    type(row(0).querySelector(".palette-props-name"), " stato ");
+    type(row(0).querySelector(".palette-props-value"), "da fare");
+    document.querySelector<HTMLButtonElement>("#command-palette .palette-props-add")!.click();
+    document.querySelector<HTMLButtonElement>("#command-palette .palette-props-add")!.click();
+    type(row(2).querySelector(".palette-props-name"), "voto");
+    type(row(2).querySelector(".palette-props-value"), "3");
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", { properties: '{"stato":"da fare","voto":"3"}' }, "apply");
+  });
+
+  it("nessuna proprietà: il parametro non parte", async () => {
+    startCommand(newNote(), host);
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", {}, "apply");
+  });
+
+  it("un valore senza nome o un nome ripetuto si dicono, e il comando non parte", async () => {
+    startCommand(newNote(), host);
+    type(row(0).querySelector(".palette-props-value"), "da fare");
+    await submit();
+    expect(document.querySelector("#command-palette .palette-error")?.textContent).toContain("«da fare»");
+    type(row(0).querySelector(".palette-props-name"), "stato");
+    document.querySelector<HTMLButtonElement>("#command-palette .palette-props-add")!.click();
+    type(row(1).querySelector(".palette-props-name"), "stato");
+    await submit();
+    expect(document.querySelector("#command-palette .palette-error")?.textContent).toContain("«stato»");
+    expect(fake.invokeCommand).not.toHaveBeenCalled();
+    // Togliere la riga di troppo basta.
+    row(1).querySelector<HTMLButtonElement>(".palette-props-remove")!.click();
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", { properties: '{"stato":"da fare"}' }, "apply");
+  });
+
+  it("il testo grezzo resta, come scelta avanzata", async () => {
+    startCommand(newNote(), host);
+    const raw = document.querySelector<HTMLDetailsElement>("#command-palette details.palette-props-raw")!;
+    expect(raw.open).toBe(false);
+    raw.querySelector("textarea")!.value = '{"voto": 3}';
+    await submit();
+    expect(fake.invokeCommand).toHaveBeenCalledWith("note.create", { properties: '{"voto": 3}' }, "apply");
   });
 });

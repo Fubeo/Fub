@@ -2185,8 +2185,11 @@
         },
         {
           "level": "info",
-          "message": "2 documenti esportati",
-          "entry": null
+          "message": "x",
+          "entry": null,
+          "text": {
+            "key": "transfer.limit.reached"
+          }
         }
       ]
     }
@@ -2555,6 +2558,32 @@
             "kind": "numbers"
           },
           "required": false
+        },
+        {
+          "name": "s",
+          "title": "S",
+          "description": "",
+          "kind": {
+            "kind": "text"
+          },
+          "required": false,
+          "shape": {
+            "kind": "properties"
+          }
+        },
+        {
+          "name": "s",
+          "title": "S",
+          "description": "",
+          "kind": {
+            "kind": "text"
+          },
+          "required": false,
+          "shape": {
+            "kind": "note_in_folder",
+            "component": "c",
+            "setting": "s"
+          }
         }
       ],
       "scope": {

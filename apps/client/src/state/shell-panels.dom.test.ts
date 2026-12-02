@@ -28,8 +28,9 @@ vi.mock("../i18n/strings", () => ({ t: (key: string) => key }));
 
 import { openLifetime } from "../ui/lifetime";
 import { refreshPanel, registeredPanels } from "../ui/panel-host";
-import { mountBookmarksPanel, toggleBookmarksPanel } from "./bookmarks-ui";
-import { mountWorkspacesPanel, toggleWorkspacesPanel } from "./workspaces-ui";
+import { setSidePanelController, type SidePanel } from "../ui/side-panels";
+import { mountBookmarksPanel, openBookmarksPanel, toggleBookmarksPanel } from "./bookmarks-ui";
+import { loadWorkspaceFlow, mountWorkspacesPanel, toggleWorkspacesPanel } from "./workspaces-ui";
 
 const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
@@ -104,5 +105,78 @@ describe("segnalibri e workspace passano dal registro dei pannelli", () => {
     life.close();
     expect(registeredPanels().map((panel) => panel.id)).not.toContain("shell:bookmarks");
     expect(registeredPanels().map((panel) => panel.id)).not.toContain("shell:workspaces");
+  });
+});
+
+/// La barra laterale come la shell la tiene a finestra stretta e sul
+/// telefono: un cassetto, chiuso finché qualcuno non lo apre.
+function closedDrawer() {
+  const open = new Set<SidePanel>();
+  const reveal = vi.fn((side: SidePanel) => { open.add(side); });
+  const teardown = setSidePanelController({
+    visible: (side) => open.has(side),
+    reveal,
+    toggle: (side) => { if (open.has(side)) open.delete(side); else open.add(side); },
+    dismiss: (side) => { open.delete(side); },
+  });
+  return { open, reveal, teardown };
+}
+
+// Segnalibri e workspace stanno nella barra laterale: a finestra stretta e sul
+// telefono la barra è un cassetto chiuso, e un comando che li mostra senza
+// aprirlo non farebbe vedere niente.
+describe("i pannelli della barra si vedono anche quando la barra è un cassetto", () => {
+  it("aprire i segnalibri o caricare un workspace apre anche la barra", async () => {
+    document.body.innerHTML = '<aside id="sidebar"></aside>';
+    fake.loadBookmarks.mockResolvedValue({ kind: "empty" });
+    fake.loadWorkspaces.mockResolvedValue({ kind: "empty" });
+    const life = openLifetime();
+    const drawer = closedDrawer();
+    try {
+      mountBookmarksPanel(life);
+      mountWorkspacesPanel(life);
+      await settle();
+      openBookmarksPanel();
+      expect(document.getElementById("bookmarks-panel")!.hidden).toBe(false);
+      expect(drawer.open.has("sidebar")).toBe(true);
+      drawer.open.clear();
+      loadWorkspaceFlow();
+      expect(document.getElementById("workspaces-panel")!.hidden).toBe(false);
+      expect(drawer.open.has("sidebar")).toBe(true);
+      expect(drawer.reveal.mock.calls).toEqual([["sidebar"], ["sidebar"]]);
+    } finally {
+      drawer.teardown();
+      life.close();
+    }
+  });
+
+  it("«mostra o nascondi» con la barra chiusa mostra e apre; con la barra aperta nasconde", async () => {
+    document.body.innerHTML = '<aside id="sidebar"></aside>';
+    fake.loadBookmarks.mockResolvedValue({ kind: "empty" });
+    fake.loadWorkspaces.mockResolvedValue({ kind: "empty" });
+    const life = openLifetime();
+    const drawer = closedDrawer();
+    try {
+      mountBookmarksPanel(life);
+      mountWorkspacesPanel(life);
+      await settle();
+      for (const [toggle, id] of [[toggleBookmarksPanel, "bookmarks-panel"], [toggleWorkspacesPanel, "workspaces-panel"]] as const) {
+        const el = document.getElementById(id)!;
+        // Il pannello non è nascosto ma la barra è chiusa: non si vede, e il
+        // gesto lo mostra invece di nasconderlo.
+        el.hidden = false;
+        drawer.open.clear();
+        toggle();
+        expect(el.hidden, id).toBe(false);
+        expect(drawer.open.has("sidebar"), id).toBe(true);
+        // Adesso si vede: lo stesso gesto lo nasconde, la barra resta.
+        toggle();
+        expect(el.hidden, id).toBe(true);
+        expect(drawer.open.has("sidebar"), id).toBe(true);
+      }
+    } finally {
+      drawer.teardown();
+      life.close();
+    }
   });
 });

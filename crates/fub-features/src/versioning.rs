@@ -148,6 +148,22 @@ const TOMBSTONE_UNWRITABLE: &str = "tombstone_unwritable";
 const VIEW_TITLE: &str = "view_title";
 const NO_ACTIVE_DOC: &str = "no_active_doc";
 const EMPTY: &str = "empty";
+/// Il perché di una Cronologia vuota, con le regole vere (UX-033): quando nasce
+/// la prima versione, e quante ne restano se c'è un intervallo.
+const EMPTY_FIRST: &str = "empty.first";
+const EMPTY_FIRST_INTERVAL: &str = "empty.first.interval";
+const EMPTY_FIRST_INTERVAL_ONE: &str = "empty.first.interval.one";
+const EMPTY_TOO_LARGE: &str = "empty.too_large";
+const EMPTY_OFF: &str = "empty.off";
+const EMPTY_OFF_DETAIL: &str = "empty.off.detail";
+/// L'etichetta del bottone che, col versioning spento, apre le Impostazioni.
+const OPEN_SETTINGS: &str = "empty.off.open_settings";
+/// L'interruttore del versioning. Lo **dichiara l'host** (`fub-host`, gruppo
+/// «Vault») e lo fa rispettare attorno alla feature, che fotografa senza
+/// saperne niente; la Cronologia lo legge soltanto, per dire a chi la trova
+/// vuota che non è un guasto ma una scelta, e dove si cambia. Un host che non
+/// lo dichiara è un versioning sempre acceso.
+pub const VERSIONING_ENABLED_KEY: &str = "versioning.enabled";
 const COUNT: &str = "count";
 const CURRENT: &str = "current";
 const SIZE: &str = "size";
@@ -165,11 +181,18 @@ const COMPARE_LABEL: &str = "compare";
 const COPY_LABEL: &str = "copy";
 const SHOW_TEXT: &str = "show_text";
 const DIFF_SUMMARY: &str = "diff.summary";
+/// Il riassunto con **una** riga in più: il plurale si sceglie qui, con una
+/// chiave per forma, perché il template del catalogo non ha la selezione per
+/// plurale (`fub_abi::text`). Conta solo `added`: «in meno» non porta il nome,
+/// e «0 righe» è plurale in tutte e due le lingue (UX-031).
+const DIFF_SUMMARY_ONE: &str = "diff.summary.one";
 const DIFF_SAME: &str = "diff.same";
 const DIFF_ENDINGS: &str = "diff.endings";
 const DIFF_TOO_LARGE: &str = "diff.too_large";
 const DIFF_SKIPPED: &str = "diff.skipped";
+const DIFF_SKIPPED_ONE: &str = "diff.skipped.one";
 const DIFF_TRUNCATED: &str = "diff.truncated";
+const DIFF_TRUNCATED_ONE: &str = "diff.truncated.one";
 const DIFF_BINARY: &str = "diff.binary";
 const DIFF_CURRENT_TOO_LARGE: &str = "diff.current_too_large";
 const RESTORE_TOO_LARGE: &str = "restore.too_large";
@@ -244,7 +267,7 @@ pub use catalog::catalog;
 pub use commands::VersioningCommands;
 use diff::{comparison, row};
 #[cfg(test)]
-use diff::{line_diff, Change, DIFF_MAX_LINES};
+use diff::{counted, line_diff, Change, DIFF_MAX_LINES};
 pub use handler::VersioningHandler;
 #[cfg(test)]
 use persist::fresh_dir;
@@ -255,7 +278,6 @@ use persist::{
 };
 #[cfg(test)]
 use store::BAND_DAILY;
-#[cfg(test)]
 use store::MS_MINUTE;
 use store::{
     checked_note, Claim, DocVersions, Entry, Index, IndexToWrite, Inner, Meta, Plan, PlanDocs,
@@ -267,7 +289,9 @@ pub use store::{
 };
 #[cfg(test)]
 use view::tree;
-use view::{read_snapshot, version_source_doc, A_PREVIEW, TS};
+#[cfg(test)]
+use view::A_OPEN_SETTINGS;
+use view::{read_snapshot, version_source_doc, A_CLOSE_PREVIEW, A_PREVIEW, TS};
 pub use view::{HistoryView, HISTORY_VIEW, VERSION_CLEAR, VERSION_KEEP, VERSION_RESTORE};
 
 #[cfg(test)]

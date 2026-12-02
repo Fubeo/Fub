@@ -18,7 +18,8 @@ import {
   scheduleHoverOpen,
   selection,
 } from "./explorer";
-import { ensureSaved, moveFolderInto } from "./explorer-entries";
+import { ensureSaved, moveFolderInto, notifyMoved } from "./explorer-entries";
+import type { CommandOutcome } from "../host/contract";
 import { folderRowOf } from "./explorer-rows";
 
 /// Che gesto sarebbe lasciar cadere qui? `before`/`after` = riordino tra
@@ -60,20 +61,25 @@ async function moveIntoFolder(id: string, folderPath: string): Promise<void> {
   const to = folderPath ? `${folderPath}/${childName(id)}` : childName(id);
   if (to === id || moving.has(id)) return;
   if (await ensureSaved()) return;
-  const refused = await moveNote(id, folderPath);
-  if (refused !== null) {
-    notify(t("explorer.move_failed", { doc: id, folder: folderPath || t("explorer.root"), reason: refused }), "guasto");
+  const moved = await moveNote(id, folderPath);
+  const folder = folderPath || t("explorer.root");
+  if (typeof moved === "string") {
+    notify(t("explorer.move_failed", { doc: id, folder, reason: moved }), "guasto");
     return;
   }
+  // Lo stesso avviso, con lo stesso Annulla, dello spostamento di una
+  // cartella (UX-045). Un esito a metà l'ha già detto la rinomina, come guasto.
+  if (!moved?.partial) notifyMoved(moved ?? undefined, t("explorer.note_moved", { doc: id, to }));
   if (folderPath) state.expanded.add(folderPath);
   saveExpanded();
   await refreshDocuments();
 }
 
-/// Lo spostamento di una nota, senza avvisi: `null` se è al posto nuovo (o
-/// c'era già), altrimenti il motivo per cui è rimasta dov'era. Chi chiama ha
-/// già messo in salvo i buffer, e lo dice lui.
-async function moveNote(id: string, folderPath: string): Promise<string | null> {
+/// Lo spostamento di una nota, senza avvisi: l'esito del kernel se è al
+/// posto nuovo (`null` se c'era già, o se il kernel non l'ha detto),
+/// altrimenti il motivo per cui è rimasta dov'era. Chi chiama ha già messo
+/// in salvo i buffer, e lo dice lui.
+async function moveNote(id: string, folderPath: string): Promise<CommandOutcome | null | string> {
   const to = folderPath ? `${folderPath}/${childName(id)}` : childName(id);
   if (to === id) return null;
   if (moving.has(id)) return t("explorer.move_in_flight");
@@ -81,7 +87,7 @@ async function moveNote(id: string, folderPath: string): Promise<string | null> 
   markMoving(id, true);
   try {
     const outcome = await renameKeepingBuffer(id, to);
-    return outcome.kind === "collision" ? t("explorer.destination_open") : null;
+    return outcome.kind === "collision" ? t("explorer.destination_open") : outcome.command ?? null;
   } catch (e) {
     return errorText(e);
   } finally {
@@ -112,7 +118,7 @@ export async function moveNotesInto(ids: readonly string[], folderPath: string):
   try {
     for (const id of ids) {
       const reason = await moveNote(id, folderPath);
-      if (reason === null) done += 1;
+      if (typeof reason !== "string") done += 1;
       else refused.push({ id, reason });
       progress.rewrite(t("explorer.moving_many", { n: total, folder, done: String(done + refused.length) }));
     }

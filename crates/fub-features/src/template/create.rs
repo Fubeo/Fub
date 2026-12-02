@@ -34,14 +34,17 @@ pub(super) fn from_template(
         _ => title,
     };
     let id = host.free_name(&DocId::new(with_extension(host, &wanted)?));
+    // Il modello si legge anche per l'anteprima: un modello che manca si dice
+    // lì, accanto al campo, non dopo «Applica».
+    let grezzo = read_template(host, &tpl)?;
     let summary = Text::message(P_FROM, vec![Arg::text(TEMPLATE, tpl.as_str())]);
     if mode.is_dry_run() {
         return Ok(plan(summary, id));
     }
-    let grezzo = host.read_document(&tpl)?;
     let ctx = context(host)?;
     let body = expand_full(&grezzo, &file_name(&id), &ctx, host)?;
     host.create_document(&id, &body)?;
+    let failed = strip_marks(host, &id);
     Ok(created(
         Text::message(
             D_FROM,
@@ -52,7 +55,15 @@ pub(super) fn from_template(
         ),
         Text::message(U_FROM, vec![Arg::text("doc", id.as_str())]),
         id,
-    ))
+    )
+    .partially(unmark_partial(failed)))
+}
+
+/// L'esito di [`strip_marks`] dentro quello della creazione: la nota c'è, e se
+/// un segno di modello non si è tolto lo si dice, una proprietà per volta.
+pub(super) fn unmark_partial(failed: Vec<Failure>) -> Option<Partial> {
+    let attempted = failed.len() + 1;
+    Partial::of(attempted, 1, failed)
 }
 
 /// Una nota nuova da un tipo di nota: in testa `tipo` col link al tipo e le
@@ -185,18 +196,25 @@ pub(super) fn daily(
         .with_effect(CommandEffect::Navigate { doc: id }));
     }
     let ctx = context_of(host, &date)?;
-    let body = match host.read_document(&DocId::new(with_extension(host, &template)?)) {
-        Ok(grezzo) => expand_full(&grezzo, &title, &ctx, host)?,
-        Err(PluginError::NotFound(_)) => String::new(),
-        Err(and) => return Err(and),
-    };
+    let (body, from_template) =
+        match host.read_document(&DocId::new(with_extension(host, &template)?)) {
+            Ok(grezzo) => (expand_full(&grezzo, &title, &ctx, host)?, true),
+            Err(PluginError::NotFound(_)) => (String::new(), false),
+            Err(and) => return Err(and),
+        };
     host.create_document(&id, &body)?;
+    let failed = if from_template {
+        strip_marks(host, &id)
+    } else {
+        Vec::new()
+    };
     link_daily_property(host, &id, &date);
     Ok(created(
         Text::message(D_DAILY, vec![Arg::text(DATE, &date)]),
         Text::message(U_DAILY, vec![Arg::text(DATE, &date)]),
         id,
-    ))
+    )
+    .partially(unmark_partial(failed)))
 }
 
 /// Collega la proprietà `date` alla nota giornaliera corrispondente (P05.1):
@@ -408,6 +426,23 @@ pub(super) fn today(host: &dyn ReadApi) -> Result<String, PluginError> {
 /// Il titolo di una nota: il nome del file senza l'estensione, qualunque sia.
 pub(super) fn file_name(id: &DocId) -> String {
     id.page_name().to_string()
+}
+
+/// Il testo di un modello. Uno che il vault non ha è un `NotFound` che dice
+/// **quale modello** manca, col nome relativo al vault (UX-6204): l'errore
+/// nudo del documento è il solo percorso, e sotto il campo «Modello» si
+/// leggeva come una riga senza spiegazione. Gli altri errori passano com'erano.
+pub(super) fn read_template(
+    host: &(impl fub_abi::traits::VaultRead + ?Sized),
+    tpl: &DocId,
+) -> Result<String, PluginError> {
+    host.read_document(tpl).map_err(|error| match error {
+        PluginError::NotFound(_) => PluginError::NotFound(Text::message(
+            E_MISSING_TEMPLATE,
+            vec![Arg::text(TEMPLATE, tpl.as_str())],
+        )),
+        other => other,
+    })
 }
 
 /// Un nome che non porta già un formato del vault riceve l'estensione delle

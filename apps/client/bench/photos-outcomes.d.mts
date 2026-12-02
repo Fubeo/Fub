@@ -33,6 +33,8 @@ export interface UnstableEntry {
   primo: { esito: Outcome; motivo: string | null; pixel: number };
 }
 
+export declare function outcomeClass(outcome: Outcome): string;
+export declare const SHEET_STYLE: string;
 export declare function needsSecondShot(row: PhotoRow, options: { update: boolean }): boolean;
 export declare function combineShots(first: PhotoRow, second: PhotoRow): PhotoRow;
 export declare function failures(report: readonly PhotoRow[]): number;

@@ -40,13 +40,15 @@
 use std::collections::HashSet;
 
 use fub_abi::edit::Revision;
+use fub_abi::locale::Locale;
 use fub_abi::model::DocId;
-use fub_abi::traits::HostApi;
+use fub_abi::traits::{DataRead, HostApi};
 use fub_abi::transfer::{
     ImportMode, ImportOutcome, ImportProvider, ImportReport, ImportSource, SourceContent,
 };
 use fub_abi::PluginError;
 
+use crate::command_strings as strings;
 use crate::common::{bad_args, content_hash_hex, MAX_MANIFEST_BYTES, MAX_TOTAL_UNCOMPRESSED};
 use crate::receipts;
 use crate::template::{Importer, StagingManifest};
@@ -77,8 +79,11 @@ struct Journal {
     committed: Option<ImportReport>,
 }
 
+/// Dove stanno i registri dei commit, uno per importazione.
+pub(crate) const JOURNAL_PREFIX: &str = "imports/commit/";
+
 pub(crate) fn journal_path(job: &str) -> String {
-    format!("imports/commit/{job}.json")
+    format!("{JOURNAL_PREFIX}{job}.json")
 }
 fn receipt_path(job: &str) -> String {
     format!("imports/commit-receipts/{job}.json")
@@ -97,7 +102,7 @@ fn save(job: &str, journal: &Journal, host: &mut dyn HostApi) -> Result<(), Plug
     host.data_write(&journal_path(job), &raw)
 }
 
-fn load(job: &str, host: &dyn HostApi) -> Result<Option<Journal>, PluginError> {
+fn load(job: &str, host: &dyn DataRead) -> Result<Option<Journal>, PluginError> {
     let Some(raw) = host.data_read(&journal_path(job))? else {
         if host.data_read(&receipt_path(job))?.is_some() {
             return Err(PluginError::Conflict(
@@ -176,7 +181,7 @@ fn stable_read(
     ))
 }
 
-pub fn status(job: &str, host: &dyn HostApi) -> Result<&'static str, PluginError> {
+pub fn status(job: &str, host: &dyn DataRead) -> Result<&'static str, PluginError> {
     Ok(match load(job, host)? {
         Some(Journal {
             committed: Some(_), ..
@@ -227,13 +232,7 @@ fn commit_with(
             ));
         }
         return journal.committed.ok_or_else(|| {
-            PluginError::Conflict(
-                format!(
-                    "job `{job}` has an interrupted commit; roll it back (or abandon it) before \
-                     retrying"
-                )
-                .into(),
-            )
+            PluginError::Conflict(strings::named(strings::ERR_INTERRUPTED, manifest.label()))
         });
     }
     let bytes = manifest.verify(host)?;
@@ -251,9 +250,10 @@ fn commit_with(
     if current_plan.documents != manifest.preview.documents
         || current_plan.log != manifest.preview.log
     {
-        return Err(PluginError::Conflict(
-            format!("job `{job}` no longer matches its preview; no targets changed").into(),
-        ));
+        return Err(PluginError::Conflict(strings::named(
+            strings::ERR_PREVIEW_STALE,
+            manifest.label(),
+        )));
     }
     let mut seen = HashSet::new();
     let mut journal = Journal {
@@ -283,9 +283,10 @@ fn commit_with(
             None => (None, None),
         };
         if before.is_some() != existed {
-            return Err(PluginError::Conflict(
-                format!("`{}` changed since preview", document.doc).into(),
-            ));
+            return Err(PluginError::Conflict(strings::about_doc(
+                strings::ERR_DOC_CHANGED,
+                &document.doc,
+            )));
         }
         if let Some(revision) = before_revision {
             expect.push((document.doc.clone(), revision));
@@ -386,9 +387,10 @@ fn commit_with(
         }
     }
     if let Err(error) = save(job, &journal, host) {
-        return Err(PluginError::Conflict(
-            format!("job `{job}` stopped and rollback needs recovery: {error}; preimages retained")
-                .into(),
+        return Err(needs_recovery(
+            &manifest.label(),
+            &error,
+            &host.user_locale(),
         ));
     }
     match rollback(job, host) {
@@ -397,20 +399,65 @@ fn commit_with(
                 Err(e)
             } else {
                 match result {
-                    Ok(_) => Err(PluginError::Conflict(
-                        "apply diverged from staged preview; changes rolled back".into(),
-                    )),
+                    Ok(_) => Err(PluginError::Conflict(strings::named(
+                        strings::ERR_DIVERGED,
+                        manifest.label(),
+                    ))),
                     Err(error) => Err(error),
                 }
             }
         }
-        Err(rollback_error) => Err(PluginError::Conflict(
-            format!(
-            "job `{job}` stopped and rollback needs recovery: {rollback_error}; preimages retained"
-        )
-            .into(),
+        Err(rollback_error) => Err(needs_recovery(
+            &manifest.label(),
+            &rollback_error,
+            &host.user_locale(),
         )),
     }
+}
+
+/// Un commit fermato a metà che non è riuscito a tornare indietro da solo.
+///
+/// La frase la sceglie chi conosce la lingua di chi guarda, cioè l'host col
+/// catalogo del plugin: qui esce una chiave con i suoi argomenti, non testo
+/// già composto. Un argomento però è sempre testo finito, e un messaggio non
+/// si annida in un altro; per questo un motivo che è una frase del nostro
+/// catalogo (al rollback: una nota sparita, cambiata dopo l'importazione o che
+/// niente prova scritta dall'importazione) ha una frase intera sua, con la nota
+/// come argomento.
+///
+/// Un motivo tecnico (un guasto dell'host, un registro che non si scrive)
+/// resta tra parentesi così com'è, perché chi aiuta a recuperare ne ha
+/// bisogno. Un messaggio che quelle frasi non coprono si compone nella lingua
+/// di chi guarda ([`HostApi::user_locale`]): l'ultima strada prima della
+/// chiave nuda.
+fn needs_recovery(label: &str, reason: &PluginError, locale: &Locale) -> PluginError {
+    use fub_abi::text::{Arg, Strings, Text};
+    let message = reason.message();
+    if let Some(found) = message.as_message() {
+        let whole = match found.key.as_str() {
+            strings::ERR_VANISHED => Some(strings::ERR_NEEDS_RECOVERY_VANISHED),
+            strings::ERR_CHANGED_AFTER => Some(strings::ERR_NEEDS_RECOVERY_CHANGED_AFTER),
+            strings::ERR_UNPROVEN => Some(strings::ERR_NEEDS_RECOVERY_UNPROVEN),
+            _ => None,
+        };
+        if let (Some(key), Some(doc)) = (whole, found.arg("doc")) {
+            return PluginError::Conflict(Text::message(
+                key,
+                vec![Arg::text("name", label), Arg::new("doc", doc.clone())],
+            ));
+        }
+    }
+    let reason = match message {
+        Text::Literal(text) => text.clone(),
+        message => {
+            let catalogs = strings::catalog();
+            Strings::new(&catalogs, crate::notes::DEFAULT_LOCALE, locale).render(message)
+        }
+    };
+    PluginError::Conflict(Text::message(
+        strings::ERR_NEEDS_RECOVERY,
+        vec![Arg::text("name", label), Arg::text("reason", reason)],
+    ))
 }
 
 /// Che cosa fare di un bersaglio al rollback.
@@ -430,9 +477,10 @@ fn decide(
 ) -> Result<Undo, PluginError> {
     let Some((bytes, revision)) = current else {
         return if entry.existed {
-            Err(PluginError::Conflict(
-                format!("`{}` vanished before rollback", entry.doc).into(),
-            ))
+            Err(PluginError::Conflict(strings::about_doc(
+                strings::ERR_VANISHED,
+                &entry.doc,
+            )))
         } else {
             // Creato e poi tolto da chi l'ha voluto: non c'è niente da riportare.
             Ok(Undo::Leave)
@@ -442,28 +490,17 @@ fn decide(
     if entry.before_sha.as_deref() == Some(sha.as_str()) {
         return Ok(Undo::Leave);
     }
-    let changed_after = || {
-        PluginError::Conflict(
-            format!(
-                "`{}` changed after import; refusing to erase user's edit",
-                entry.doc
-            )
-            .into(),
-        )
-    };
+    let changed_after =
+        || PluginError::Conflict(strings::about_doc(strings::ERR_CHANGED_AFTER, &entry.doc));
     match (receipt, entry.after_sha.as_deref()) {
         (Some(receipt), _) if receipt == revision => Ok(Undo::Revert(revision)),
         (Some(_), _) => Err(changed_after()),
         (None, Some(after)) if after == sha => Ok(Undo::Revert(revision)),
         (None, Some(_)) => Err(changed_after()),
-        (None, None) => Err(PluginError::Conflict(
-            format!(
-                "`{}` is not as it was before the import, and nothing proves the import wrote \
-                 it: left as it is, preimages retained",
-                entry.doc
-            )
-            .into(),
-        )),
+        (None, None) => Err(PluginError::Conflict(strings::about_doc(
+            strings::ERR_UNPROVEN,
+            &entry.doc,
+        ))),
     }
 }
 
@@ -554,9 +591,10 @@ pub fn abandon(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
         committed: Some(_), ..
     })) = load(job, host)
     {
-        return Err(PluginError::Conflict(
-            format!("job `{job}` is committed; roll it back instead of abandoning it").into(),
-        ));
+        return Err(PluginError::Conflict(strings::named(
+            strings::ERR_ABANDON_COMMITTED,
+            crate::template::source_label(job, host),
+        )));
     }
     // Come il rollback: prima la ricevuta e il journal, poi i byte. Se si
     // interrompe resta al più qualche byte orfano, mai un journal appeso.
@@ -576,4 +614,87 @@ pub fn abandon(job: &str, host: &mut dyn HostApi) -> Result<(), PluginError> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fub_abi::text::{Strings, Text};
+
+    fn locale(language: &str) -> Locale {
+        Locale {
+            language: language.into(),
+            ..Locale::default()
+        }
+    }
+
+    /// Ciò che legge chi guarda in `language`: l'host compone l'errore col
+    /// catalogo del plugin e la lingua dell'interfaccia.
+    fn shown(error: &PluginError, language: &str) -> String {
+        let catalogs = strings::catalog();
+        let locale = locale(language);
+        Strings::new(&catalogs, crate::notes::DEFAULT_LOCALE, &locale).render(error.message())
+    }
+
+    /// Il motivo per cui il ritorno indietro si è fermato arriva nella lingua
+    /// di chi guarda, anche se il plugin non la conosce: prima era composto in
+    /// italiano dal plugin, e l'interfaccia inglese mostrava
+    /// «… did not undo itself («Diario.md» è cambiata dopo l'importazione: …)».
+    #[test]
+    fn il_motivo_del_ritorno_indietro_fallito_segue_la_lingua_di_chi_guarda() {
+        let reasons = [
+            (strings::ERR_VANISHED, "non c'è più", "is gone"),
+            (
+                strings::ERR_CHANGED_AFTER,
+                "è stata modificata nel frattempo",
+                "was edited in the meantime",
+            ),
+            (
+                strings::ERR_UNPROVEN,
+                "non risulta che «Diario.md» l'abbia scritta",
+                "nothing shows the import wrote «Diario.md»",
+            ),
+        ];
+        for (key, italian, english) in reasons {
+            let reason = PluginError::Conflict(strings::about_doc(key, "Diario.md"));
+            // Il plugin non sa la lingua di chi guarderà: qualunque sia quella
+            // che l'host gli dice, l'errore resta una chiave.
+            for plugin_locale in ["it", "en", ""] {
+                let error = needs_recovery("Diario.enex", &reason, &locale(plugin_locale));
+                assert!(
+                    error.message().as_message().is_some(),
+                    "{key}: l'errore esce già composto"
+                );
+                let it = shown(&error, "it");
+                let en = shown(&error, "en");
+                assert!(it.contains("«Diario.enex»") && it.contains(italian), "{it}");
+                assert!(it.contains("«Diario.md»"), "{it}");
+                assert!(en.contains("«Diario.enex»") && en.contains(english), "{en}");
+                assert!(en.contains("«Diario.md»"), "{en}");
+                for word in ["nota", "importazione", "modificata", "più", "risulta"] {
+                    assert!(!en.contains(word), "italiano in inglese: {en}");
+                }
+            }
+        }
+    }
+
+    /// Un motivo tecnico resta tra parentesi com'è; un messaggio che le frasi
+    /// intere non coprono si compone nella lingua che l'host dice.
+    #[test]
+    fn un_motivo_tecnico_resta_tra_parentesi_e_gli_altri_seguono_la_lingua() {
+        let technical = PluginError::Conflict(Text::Literal("disk full".into()));
+        let error = needs_recovery("Diario.enex", &technical, &locale("en"));
+        assert!(shown(&error, "en").contains("(disk full)"));
+        assert!(shown(&error, "it").contains("(disk full)"));
+
+        let other = PluginError::Conflict(strings::named(strings::ERR_DIVERGED, "Diario.enex"));
+        let error = needs_recovery("Diario.enex", &other, &locale("en"));
+        let en = shown(&error, "en");
+        assert!(
+            en.contains("(The import of «Diario.enex» wrote something"),
+            "{en}"
+        );
+        let error = needs_recovery("Diario.enex", &other, &locale("it"));
+        assert!(shown(&error, "it").contains("(L'importazione di «Diario.enex» ha scritto"));
+    }
 }

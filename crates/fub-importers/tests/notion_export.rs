@@ -8,7 +8,9 @@
 use std::collections::BTreeSet;
 
 use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+use fub_abi::locale::Locale;
 use fub_abi::model::{DateFormats, DocId, PropertyValue};
+use fub_abi::text::{ArgValue, Strings, Text};
 use fub_abi::traits::{HostQuery, IndexQuery, IndexResult, VaultRead};
 use fub_abi::transfer::{ImportOutcome, ImportProvider, ImportRequest, ImportSource};
 use fub_format_markdown::MarkdownProvider;
@@ -61,16 +63,17 @@ fn export() -> Vec<(String, Vec<u8>)> {
         ),
         text(
             format!("Fatture {INVOICES}.csv"),
-            "Numero,Cliente,Importo,Stato pagamento,Emessa il,Scadenza,Pagata,Acconto\n\
-             Fattura 2026/031,Panificio Del Ponte,2000,Pagata,\"September 2, 2026\",\"October 2, 2026\",Yes,450\n\
-             Fattura 2026/032,Cantina Rocca Alta,1500.5,Da pagare,\"October 5, 2026\",\"November 4, 2026\",No,da definire\n\
-             Fattura 2026/033,Ristorante Il Fico,1800,Da pagare,\"October 8, 2026\",\"December 8, 2026\",No,\n"
+            "Numero,Cliente,Importo,Stato pagamento,Emessa il,Scadenza,Pagata,Acconto,Lavori,Sollecito\n\
+             Fattura 2026/031,Panificio Del Ponte,2000,Pagata,\"September 2, 2026\",\"October 2, 2026\",Yes,450,\"September 1, 2026 → September 30, 2026\",\"October 20, 2026\"\n\
+             Fattura 2026/032,Cantina Rocca Alta,1500.5,Da pagare,\"October 5, 2026\",\"November 4, 2026\",No,da definire,\"October 6, 2026 9:00 AM → 1:00 PM (GMT+2)\",dopo le feste\n\
+             Fattura 2026/033,Ristorante Il Fico,1800,Da pagare,\"October 8, 2026\",\"December 8, 2026\",No,,\"October 9, 2026\",\n"
                 .into(),
         ),
         text(
             format!("Fatture {INVOICES}/Fattura 2026-031 {INVOICE_31}.md"),
             "# Fattura 2026/031\n\nCliente: Panificio Del Ponte\nImporto: 2000\nStato pagamento: Pagata\n\
-             Emessa il: September 2, 2026\nScadenza: October 2, 2026\n\n\
+             Emessa il: September 2, 2026\nScadenza: October 2, 2026\n\
+             Lavori: September 1, 2026 → September 30, 2026\n\n\
              Imponibile, IVA esclusa. Pagamento a 30 giorni.\n"
                 .into(),
         ),
@@ -343,8 +346,21 @@ fn a_notion_export_becomes_a_clean_linked_vault() {
         }
         other => panic!("Scadenza is {other:?}"),
     }
+    // Un intervallo di Notion dà l'inizio nella colonna e la fine accanto,
+    // due date che la linea del tempo della Base legge.
+    let day = |key: &str| match typed(&props, key) {
+        PropertyValue::Date(date) => (date.year, date.month, date.day),
+        other => panic!("{key} is {other:?}"),
+    };
+    assert_eq!(day("Lavori"), (2026, 9, 1));
+    assert_eq!(day("Lavori fine"), (2026, 9, 30));
+    assert!(!body.contains("Lavori: "), "{first}");
     // Una colonna con un valore che non si legge resta testo, intera.
     assert_eq!(typed(&props, "Acconto"), PropertyValue::Text("450".into()));
+    assert_eq!(
+        typed(&props, "Sollecito"),
+        PropertyValue::Text("October 20, 2026".into())
+    );
     assert!(
         !props.contains_key("Numero"),
         "the title is the name: {props:?}"
@@ -360,6 +376,19 @@ fn a_notion_export_becomes_a_clean_linked_vault() {
         typed(&props, "Acconto"),
         PropertyValue::Text("da definire".into())
     );
+    // L'ora e il fuso che Notion scrive restano: l'ora com'è, il fuso come
+    // offset.
+    assert!(
+        second.contains("Lavori: 2026-10-06T09:00+02:00\nLavori fine: 2026-10-06T13:00+02:00\n"),
+        "{second}"
+    );
+    match typed(&props, "Lavori fine") {
+        PropertyValue::Date(date) => {
+            let time = date.time.expect("the end keeps its hour");
+            assert_eq!((time.hour, time.offset_minutes), (13, Some(120)));
+        }
+        other => panic!("Lavori fine is {other:?}"),
+    }
 
     // La riga senza pagina nasce dal CSV, col titolo intero nell'H1.
     let third = host
@@ -391,7 +420,19 @@ fn a_notion_export_becomes_a_clean_linked_vault() {
     );
     assert!(
         log.iter()
-            .any(|m| m.contains("dates: `Emessa il`, `Scadenza`")),
+            .any(|m| m.contains("dates: `Emessa il`, `Scadenza`, `Lavori`")),
+        "{log:#?}"
+    );
+    assert!(
+        log.iter().any(|m| m.contains(
+            "column `Lavori` has date ranges: the start stays in `Lavori`, the end goes in `Lavori fine`"
+        )),
+        "{log:#?}"
+    );
+    assert!(
+        log.iter().any(|m| m.contains(
+            "column `Sollecito` stays text: 1 of 2 values are not a Notion date (such as `dopo le feste`)"
+        )),
         "{log:#?}"
     );
 }
@@ -411,4 +452,215 @@ fn a_plain_archive_keeps_its_names_and_its_markdown() {
         .unwrap();
     let text = host.read_document(&DocId::new("cartella/nota.md")).unwrap();
     assert_eq!(text, "<aside>\nresta\n</aside>\n[x](altra%20nota.md)\n");
+}
+
+#[test]
+fn rows_past_the_note_limit_are_said_not_dropped() {
+    // Un database più grande del tetto delle note di un import: il CSV entra
+    // intero, le righe che non diventano note si dicono nel rapporto.
+    let limit = fub_importers::common::MAX_DOCS_PER_IMPORT;
+    let mut csv = String::from("Nome,Valore\n");
+    for n in 0..=limit {
+        csv.push_str(&format!("Riga {n},{n}\n"));
+    }
+    let entries = vec![(format!("{ROOT}/Grande {INVOICES}.csv"), csv.into_bytes())];
+    let source = ImportSource::from_bytes("Grande.zip", stored_zip(&entries));
+    let mut host = MemoryHost::new();
+    let report = ArchiveImport
+        .import(&source, &ImportRequest::preview(), &mut host)
+        .unwrap();
+    assert_eq!(report.documents.len(), limit);
+    assert!(report.documents[0].doc.as_str().ends_with("Grande.csv"));
+    let warning = report
+        .log
+        .iter()
+        .find(|note| note.message.contains("stay only in its CSV"))
+        .expect("the rows left out are reported");
+    // Il CSV e 9 999 righe entrano: ne restano fuori 2.
+    assert!(warning.message.contains("; 2 rows"), "{}", warning.message);
+    // La stessa frase arriva come chiave con i suoi argomenti, e si legge in
+    // italiano col catalogo degli importatori.
+    let said = warning.text.as_ref().expect("the warning carries its key");
+    assert_eq!(said.key, "transfer.archive.database_rows_left_out");
+    let arg = |name: &str| {
+        said.args
+            .iter()
+            .find(|arg| arg.name == name)
+            .map(|arg| arg.value.clone())
+    };
+    assert_eq!(arg("rows"), Some(ArgValue::Int(2)));
+    assert_eq!(arg("limit"), Some(ArgValue::Int(limit as i64)));
+    let catalogs = fub_importers::notes::catalog();
+    let locale = Locale {
+        language: "it".to_string(),
+        ..Locale::default()
+    };
+    let italian = Strings::new(&catalogs, "en", &locale).render(&Text::Message(said.clone()));
+    assert_eq!(
+        italian,
+        format!(
+            "L'importazione si è fermata a {limit} note: 2 righe di questo database restano soltanto nel suo CSV"
+        )
+    );
+}
+
+// IMP-712: i due CSV dei tester, con colonne accentate («Città») e con spazi
+// («Stato di lettura», «Data di lettura»).
+const PLACES: &str =
+    "Nome,Città,Priorita,Stato\nAlfa,Milano,Alta,Da fare\nBeta,Torino,Bassa,Fatto\n";
+const READINGS: &str = "Titolo,Autori,Anno,Stato di lettura,Data di lettura,Argomento\n\
+     \"Ferrante 2021, helmet in Daphnia magna\",Ferrante,2021,Letto,2026-10-02,Plasticità\n\
+     Rinaldi 2023,Rinaldi,2023,Da leggere,,Norme di reazione\n";
+
+/// Le note scritte da un import, col loro testo.
+fn written_notes(
+    host: &MemoryHost,
+    report: &fub_abi::transfer::ImportReport,
+) -> Vec<(String, String)> {
+    report
+        .documents
+        .iter()
+        .filter(|entry| entry.doc.as_str().ends_with(".md"))
+        .map(|entry| {
+            let text = host.read_document(&entry.doc).unwrap();
+            (entry.doc.as_str().to_string(), text)
+        })
+        .collect()
+}
+
+/// Ogni colonna è una proprietà riletta col suo nome intero, e il corpo non
+/// ha sezioni `## colonna`.
+fn assert_columns_are_properties(
+    notes: &[(String, String)],
+    row_title: &str,
+    expected: &[(&str, serde_json::Value)],
+) {
+    let (id, text) = notes
+        .iter()
+        .find(|(id, _)| id.contains(row_title))
+        .unwrap_or_else(|| panic!("no note for `{row_title}` in {notes:?}"));
+    let props = properties(text, id);
+    for (key, value) in expected {
+        assert_eq!(props.get(*key), Some(value), "`{key}` in {id}:\n{text}");
+    }
+    let body = text.splitn(3, "---\n").nth(2).unwrap_or(text);
+    for (key, _) in expected {
+        assert!(
+            !body.contains(&format!("## {key}")),
+            "`{key}` in the body of {id}:\n{text}"
+        );
+    }
+}
+
+/// Lo stesso CSV da solo, in un archivio comune (come il file di prova del
+/// tester 5) e come database di un export di Notion.
+fn import_every_way(name: &str, csv: &str) -> Vec<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    let mut host = MemoryHost::new();
+    let report = fub_importers::csv::CsvImport
+        .import(
+            &ImportSource::text_source(format!("{name}.csv"), csv),
+            &ImportRequest::apply(),
+            &mut host,
+        )
+        .unwrap();
+    out.push(written_notes(&host, &report));
+    for (zip_name, path) in [
+        ("Prova.zip", format!("Prova/{name}.csv")),
+        (
+            "Esportazione Notion.zip",
+            format!("{ROOT}/{name} {INVOICES}.csv"),
+        ),
+    ] {
+        let mut host = MemoryHost::new();
+        let entries = vec![(path, csv.as_bytes().to_vec())];
+        let report = ArchiveImport
+            .import(
+                &ImportSource::from_bytes(zip_name, stored_zip(&entries)),
+                &ImportRequest::apply(),
+                &mut host,
+            )
+            .unwrap();
+        out.push(written_notes(&host, &report));
+    }
+    out
+}
+
+#[test]
+fn accented_and_spaced_columns_are_properties_in_every_csv_import() {
+    use serde_json::json;
+    for notes in import_every_way("Luoghi", PLACES) {
+        assert_columns_are_properties(
+            &notes,
+            "Alfa",
+            &[
+                ("Città", json!("Milano")),
+                ("Priorita", json!("Alta")),
+                ("Stato", json!("Da fare")),
+            ],
+        );
+        assert_columns_are_properties(&notes, "Beta", &[("Città", json!("Torino"))]);
+    }
+    for notes in import_every_way("Letture", READINGS) {
+        assert_columns_are_properties(
+            &notes,
+            "Ferrante 2021",
+            &[
+                ("Autori", json!("Ferrante")),
+                ("Anno", json!(2021)),
+                ("Stato di lettura", json!("Letto")),
+                ("Data di lettura", json!("2026-10-02")),
+                ("Argomento", json!("Plasticità")),
+            ],
+        );
+        assert_columns_are_properties(
+            &notes,
+            "Rinaldi 2023",
+            &[
+                ("Anno", json!(2023)),
+                ("Stato di lettura", json!("Da leggere")),
+            ],
+        );
+    }
+}
+
+// Un numero entra come numero solo se tutta la colonna lo è: gli zeri in
+// testa, un CAP di Roma, una cella che non è un numero tengono la colonna
+// testo, intera; una cella vuota non cambia il tipo della colonna.
+#[test]
+fn a_column_becomes_numbers_only_when_every_value_is_one() {
+    use serde_json::json;
+    let csv = "Nome,Voto,Codice,CAP,Misto,Prezzo,Negativo,Lungo\n\
+               Alfa,4,007,00184,12,1500.5,-3,1234567890123456\n\
+               Beta,,12,20121,n/d,2,0,1\n\
+               Gamma,5,3,10121,7,0.25,-0.5,2\n";
+    for notes in import_every_way("Numeri", csv) {
+        assert_columns_are_properties(
+            &notes,
+            "Alfa",
+            &[
+                ("Voto", json!(4)),
+                ("Codice", json!("007")),
+                ("CAP", json!("00184")),
+                ("Misto", json!("12")),
+                ("Prezzo", json!(1500.5)),
+                ("Negativo", json!(-3)),
+                ("Lungo", json!("1234567890123456")),
+            ],
+        );
+        assert_columns_are_properties(
+            &notes,
+            "Beta",
+            &[
+                ("Codice", json!("12")),
+                ("CAP", json!("20121")),
+                ("Misto", json!("n/d")),
+            ],
+        );
+        assert_columns_are_properties(
+            &notes,
+            "Gamma",
+            &[("Voto", json!(5)), ("Negativo", json!(-0.5))],
+        );
+    }
 }

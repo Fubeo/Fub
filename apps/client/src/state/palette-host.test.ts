@@ -11,7 +11,12 @@ vi.mock("./document-controller", () => ({ focusedSurfaceCommands: () => [] }));
 vi.mock("./document-session", () => ({ flushPendingSave: async () => [] }));
 vi.mock("../ui/intents", () => ({ applyIntent: () => undefined }));
 
-import { DOCUMENT_WINDOW, paletteHost } from "./palette-host";
+import { DOCUMENT_WINDOW, FOLDER_NOTES_WINDOW, paletteHost, settingFolder } from "./palette-host";
+import type { SettingEntry } from "../host/contract";
+
+/// La forma dei campi che nominano un modello, come la dichiara il kernel.
+const TEMPLATE_SHAPE = { kind: "note_in_folder", component: "fub.template", setting: "template.folder" } as const;
+const templates = (text: string) => paletteHost.listFolderNotes(TEMPLATE_SHAPE, text).then((answer) => answer.notes);
 
 /// Un vault da 5.000 note, che risponde come l'indice: le voci a finestre, i
 /// documenti per nome.
@@ -75,5 +80,135 @@ describe("i documenti che la palette suggerisce", () => {
   it("un vault che non risponde non suggerisce niente, e non rompe il campo", async () => {
     vi.spyOn(api, "queryIndex").mockRejectedValue(new Error("chiuso"));
     expect(await paletteHost.listDocuments("nota")).toEqual([]);
+  });
+});
+
+/// Un vault con dei modelli, anche in una sottocartella, e una nota fuori dalla
+/// cartella dei modelli che ne porta lo stesso nome. Risponde come l'indice: un
+/// predicato `folder` con le sottocartelle, e i termini del nome (l'ultimo come
+/// prefisso, mentre si scrive), senza maiuscole.
+const TEMPLATE_VAULT = [
+  "Templates/Modello riunione.md",
+  "Templates/Libri/Scheda di lettura.md",
+  "Templates/Daily.md",
+  "Riunioni/Riunione studio.md",
+  "Archivio/Scheda di lettura vecchia.md",
+  "Modelli/Verbale.md",
+  "Modelli/Progetti/Scheda progetto.md",
+];
+
+/// L'impostazione «Cartella dei modelli» del vault della prova: `undefined`,
+/// nessun valore scritto (l'indice risponde col valore di serie, `Templates`).
+let folderSetting: string | undefined;
+afterEach(() => { folderSetting = undefined; });
+
+type Leaf = { negated: boolean; predicate: Record<string, unknown> };
+
+function matches(doc: string, leaf: Leaf): boolean {
+  const predicate = leaf.predicate;
+  if (predicate.kind === "folder") {
+    const folder = String(predicate.path);
+    expect(predicate.descendants).toBe(true);
+    return doc.startsWith(`${folder}/`);
+  }
+  if (predicate.kind === "text") {
+    expect(predicate.fields).toEqual(["name"]);
+    const name = doc.slice(doc.lastIndexOf("/") + 1).replace(/\.md$/, "").toLowerCase();
+    const words = name.split(/\s+/);
+    const terms = String(predicate.text).toLowerCase().split(/\s+/).filter(Boolean);
+    return terms.every((term, i) =>
+      i === terms.length - 1 && predicate.partial_last_term ? words.some((w) => w.startsWith(term)) : words.includes(term));
+  }
+  throw new Error(`predicato inatteso: ${String(predicate.kind)}`);
+}
+
+function folderEntry(value: string | undefined): SettingEntry {
+  return {
+    spec: { key: "template.folder", kind: { kind: "text", default: "Templates" } },
+    value: value ?? "Templates",
+    source: value === undefined ? "default" : "vault",
+  } as unknown as SettingEntry;
+}
+
+function answerTemplates(query: IndexQuery): IndexResult {
+  if (query.kind === "settings") {
+    expect(query.plugin).toBe("fub.template");
+    return { kind: "settings", value: [folderEntry(folderSetting)] } as never;
+  }
+  if (query.kind !== "documents") throw new Error(`domanda inattesa: ${query.kind}`);
+  const clauses = query.matching.any as unknown as { all: Leaf[] }[];
+  const found = TEMPLATE_VAULT.filter((doc) => clauses.some((clause) => clause.all.every((leaf) => matches(doc, leaf))));
+  const { offset, limit } = query.page ?? { offset: 0, limit: found.length };
+  return {
+    kind: "documents",
+    value: { items: found.slice(offset, offset + limit).map((doc) => ({ doc })), offset, total: found.length },
+  } as never;
+}
+
+describe("i modelli che la palette suggerisce (UX-414)", () => {
+  it("a campo vuoto propone i modelli del vault, anche nelle sottocartelle, e nient'altro", async () => {
+    const asked: IndexQuery[] = [];
+    vi.spyOn(api, "queryIndex").mockImplementation(async (query: IndexQuery) => {
+      asked.push(query);
+      return answerTemplates(query);
+    });
+    expect(await templates("")).toEqual([
+      "Templates/Modello riunione.md",
+      "Templates/Libri/Scheda di lettura.md",
+      "Templates/Daily.md",
+    ]);
+    expect(asked.map((query) => query.kind)).toEqual(["settings", "documents"]);
+    expect((asked[1] as { page?: { limit: number } }).page?.limit).toBe(FOLDER_NOTES_WINDOW);
+  });
+
+  it("scrivendo parte del nome filtra; un modello in una sottocartella si trova per nome", async () => {
+    vi.spyOn(api, "queryIndex").mockImplementation(async (query: IndexQuery) => answerTemplates(query));
+    expect(await templates("riun")).toEqual(["Templates/Modello riunione.md"]);
+    // «Scheda» trova il modello in `Templates/Libri/`, non la nota omonima
+    // fuori dalla cartella dei modelli.
+    expect(await templates("Scheda")).toEqual(["Templates/Libri/Scheda di lettura.md"]);
+    expect(await templates("scheda di let")).toEqual(["Templates/Libri/Scheda di lettura.md"]);
+    expect(await templates("bilancio")).toEqual([]);
+  });
+
+  it("la cartella dei modelli è l'impostazione: con `Modelli/` propone i modelli di lì", async () => {
+    vi.spyOn(api, "queryIndex").mockImplementation(async (query: IndexQuery) => answerTemplates(query));
+    folderSetting = " /Modelli/ ";
+    expect(await templates("")).toEqual(["Modelli/Verbale.md", "Modelli/Progetti/Scheda progetto.md"]);
+    expect(await templates("scheda")).toEqual(["Modelli/Progetti/Scheda progetto.md"]);
+    // Una cartella che non c'è non propone niente; vuota vale `Templates`.
+    folderSetting = "Inesistente";
+    expect(await templates("")).toEqual([]);
+    folderSetting = "";
+    expect(await templates("verbale")).toEqual([]);
+    expect(await templates("riun")).toEqual(["Templates/Modello riunione.md"]);
+  });
+
+  it("un'impostazione che non si legge non propone niente: il campo resta libero", async () => {
+    vi.spyOn(api, "queryIndex").mockImplementation(async (query: IndexQuery) => {
+      if (query.kind === "settings") throw new Error("illeggibile");
+      return answerTemplates(query);
+    });
+    expect(await paletteHost.listFolderNotes(TEMPLATE_SHAPE, "riun")).toEqual({ folder: "", notes: [] });
+  });
+
+  it("la risposta dice anche in che cartella ha cercato", async () => {
+    vi.spyOn(api, "queryIndex").mockImplementation(async (query: IndexQuery) => answerTemplates(query));
+    folderSetting = "Modelli/";
+    expect((await paletteHost.listFolderNotes(TEMPLATE_SHAPE, "")).folder).toBe("Modelli");
+  });
+
+  it("un vault che non risponde non propone modelli, e non rompe il campo", async () => {
+    vi.spyOn(api, "queryIndex").mockRejectedValue(new Error("chiuso"));
+    expect(await templates("riun")).toEqual([]);
+  });
+});
+
+describe("la cartella che un'impostazione nomina", () => {
+  it("toglie spazi e slash ai capi; vuota vale quella di serie; senza impostazione non c'è", () => {
+    expect(settingFolder([folderEntry(" /Modelli/ ")], "template.folder")).toBe("Modelli");
+    expect(settingFolder([folderEntry("  ")], "template.folder")).toBe("Templates");
+    expect(settingFolder([folderEntry("Modelli")], "altra.chiave")).toBeNull();
+    expect(settingFolder([], "template.folder")).toBeNull();
   });
 });

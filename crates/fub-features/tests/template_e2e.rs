@@ -317,6 +317,72 @@ fn the_view_lists_the_template() {
 }
 
 #[test]
+fn the_templates_folder_is_a_setting() {
+    use fub_abi::settings::SettingValue;
+    let vault = Vault::new();
+    vault.put("Modelli/Scheda.md", "# {{title}}\n");
+    vault.put("Modelli/Libri/Lettura.md", "libro\n");
+    vault.put("Modelli/Daily.md", "diario {{date}}\n");
+    // Una cartella che comincia allo stesso modo non è la cartella dei modelli.
+    vault.put("Modelli-vecchi/No.md", "no\n");
+    vault.put("Templates/Vecchio.md", "vecchio\n");
+    let mut ws = vault.open();
+    // Gli slash e gli spazi ai capi non contano, come per ogni cartella.
+    ws.set_setting("template.folder", SettingValue::Text(" /Modelli/ ".into()))
+        .expect("cartella dei modelli");
+
+    let tree = ws.render_view(&ViewInstance::only(TEMPLATE_VIEW)).unwrap();
+    assert_eq!(entries(&tree), vec!["Daily", "Lettura", "Scheda"]);
+
+    let outcome = ws
+        .invoke_command(
+            NOTES_FROM_TEMPLATE,
+            serde_json::json!({"template": "Modelli/Scheda", "name": "Prova"}),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect("nota dal modello");
+    let CommandEffect::Navigate { doc } = outcome.effect else {
+        panic!("{:?}", outcome.effect);
+    };
+    assert_eq!(ws.read_source(&doc).unwrap(), "# Prova\n");
+
+    // La giornaliera senza un modello scelto usa `Daily` della cartella dei
+    // modelli.
+    let outcome = ws
+        .invoke_command(
+            NOTES_DAILY,
+            serde_json::json!({ "date": "2026-10-19" }),
+            InvokeMode::Apply,
+            Actor::User,
+        )
+        .expect("giornaliera");
+    let CommandEffect::Navigate { doc } = outcome.effect else {
+        panic!("{:?}", outcome.effect);
+    };
+    assert_eq!(ws.read_source(&doc).unwrap(), "diario 2026-10-19\n");
+
+    // Una cartella che non c'è non è un errore: nessun modello, e la vista lo
+    // dice nominando la cartella.
+    ws.set_setting("template.folder", SettingValue::Text("Inesistente".into()))
+        .expect("cartella dei modelli");
+    let tree = ws.render_view(&ViewInstance::only(TEMPLATE_VIEW)).unwrap();
+    assert!(entries(&tree).is_empty());
+    assert!(matches!(tree.kind, UiKind::EmptyState { .. }), "{tree:?}");
+    assert!(
+        serde_json::to_string(&tree)
+            .unwrap()
+            .contains("Inesistente"),
+        "{tree:?}"
+    );
+    // Vuota vale quella di serie.
+    ws.set_setting("template.folder", SettingValue::Text(String::new()))
+        .expect("cartella dei modelli");
+    let tree = ws.render_view(&ViewInstance::only(TEMPLATE_VIEW)).unwrap();
+    assert_eq!(entries(&tree), vec!["Vecchio"]);
+}
+
+#[test]
 fn dry_run_not_writes() {
     let vault = Vault::new();
     vault.put("Templates/X.md", "x\n");
@@ -1133,4 +1199,118 @@ fn a_property_set_on_a_note_written_by_name() {
         model.frontmatter
     );
     assert_eq!(ws.read_source(&DocId::new("Idea.txt")).unwrap(), "testo");
+}
+
+/// Una nota che nasce da un modello non è un modello (UX-3803): il valore che
+/// segna il modello (`categoria: modello`, la voce `template` dei tag) non si
+/// copia, la proprietà resta vuota e le altre arrivano intatte. Un valore che
+/// non è il segno (`categoria: riunione`) resta com'è.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn a_note_from_a_template_does_not_carry_the_template_mark() {
+    let vault = Vault::new();
+    vault.put(
+        "Modelli/Modello riunione.md",
+        "---\ncategoria: Modello\nstato: da fare\ntags: [template, riunione]\n---\n## Partecipanti\n",
+    );
+    vault.put(
+        "Modelli/Modello lettera.md",
+        "---\ncategoria: lettera\n---\nGentile cliente,\n",
+    );
+    let mut ws = vault.open_with_properties();
+    for (template, name) in [
+        ("Modelli/Modello riunione.md", "Riunione studio"),
+        ("Modelli/Modello lettera.md", "Lettera Barbieri"),
+    ] {
+        let outcome = ws
+            .invoke_command(
+                NOTES_FROM_TEMPLATE,
+                serde_json::json!({"template": template, "name": name}),
+                InvokeMode::Apply,
+                Actor::User,
+            )
+            .expect("from_template");
+        assert!(outcome.partial.is_none(), "{:?}", outcome.partial);
+    }
+    let meeting = DocId::new("Riunione studio.md");
+    let props = ws.read_model(&meeting).unwrap().frontmatter;
+    assert_eq!(props.get("categoria"), Some(&serde_json::Value::Null));
+    assert_eq!(props.get("stato"), Some(&serde_json::json!("da fare")));
+    assert_eq!(props.get("tags"), Some(&serde_json::json!(["riunione"])));
+    let body = ws.read_source(&meeting).unwrap();
+    assert!(!body.to_lowercase().contains("modello"), "{body}");
+    assert!(body.ends_with("## Partecipanti\n"), "{body}");
+    // Il modello resta un modello.
+    let template = ws
+        .read_model(&DocId::new("Modelli/Modello riunione.md"))
+        .unwrap()
+        .frontmatter;
+    assert_eq!(
+        template.get("categoria"),
+        Some(&serde_json::json!("Modello"))
+    );
+    // Un valore che non segna un modello si copia.
+    let letter = ws
+        .read_model(&DocId::new("Lettera Barbieri.md"))
+        .unwrap()
+        .frontmatter;
+    assert_eq!(letter.get("categoria"), Some(&serde_json::json!("lettera")));
+}
+
+/// Con l'impostazione vuota il segno si copia com'è: chi vuole note che
+/// restano modelli lo decide nel vault.
+#[cfg(all(feature = "properties", feature = "commands"))]
+#[test]
+fn an_empty_mark_setting_copies_everything() {
+    let vault = Vault::new();
+    vault.put("Templates/Base.md", "---\ncategoria: modello\n---\nTesto\n");
+    let mut ws = vault.open_with_properties();
+    ws.set_setting(
+        fub_features::template::MARKS_KEY,
+        fub_abi::settings::SettingValue::Text(String::new()),
+    )
+    .expect("impostazione");
+    ws.invoke_command(
+        NOTES_FROM_TEMPLATE,
+        serde_json::json!({"template": "Templates/Base", "name": "Copia"}),
+        InvokeMode::Apply,
+        Actor::User,
+    )
+    .expect("from_template");
+    assert_eq!(
+        ws.read_source(&DocId::new("Copia.md")).unwrap(),
+        "---\ncategoria: modello\n---\nTesto\n"
+    );
+}
+
+/// Il modello che non c'è (UX-6204): l'anteprima lo dice già, prima di
+/// «Applica», e la frase nomina il modello col suo nome nel vault, non col
+/// percorso sul disco e non col `NotFound` generico della lettura.
+#[test]
+fn a_missing_template_is_named_by_the_preview_too() {
+    let vault = Vault::new();
+    vault.put("Templates/Meeting.md", "x");
+    let mut ws = vault.open();
+    // Il kernel consegna la frase già composta nella lingua del vault.
+    let expected = fub_abi::text::Text::Literal(
+        "Il modello «Modelli/non esiste.md» non c'è nel vault: controlla il nome o scegline \
+         uno fra quelli proposti."
+            .into(),
+    );
+    for mode in [InvokeMode::DryRun, InvokeMode::Apply] {
+        let refused = ws.invoke_command(
+            NOTES_FROM_TEMPLATE,
+            serde_json::json!({"template": "Modelli/non esiste", "name": "Nota"}),
+            mode,
+            Actor::User,
+        );
+        match refused {
+            Err(fub_abi::PluginError::NotFound(text)) => assert_eq!(text, expected, "{mode:?}"),
+            other => panic!("{mode:?}: un modello che non c'è è un NotFound, non {other:?}"),
+        }
+    }
+    assert!(
+        !vault.root.join("Nota.md").exists(),
+        "il rifiuto non scrive niente"
+    );
 }

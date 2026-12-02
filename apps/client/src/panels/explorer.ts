@@ -129,6 +129,7 @@ import {
   setSort,
 } from "./explorer-spaces";
 import { clearDropMarks, dropGesture, moveGroupInto, wireOutsideDrops } from "./explorer-drag";
+import { distinguishSiblings } from "./tree-names";
 
 export const fileListEl = $("#file-list");
 
@@ -1061,8 +1062,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     const row = noteRow(id, { draggable: true });
     li.appendChild(row);
     treeEntry(li, row, id);
-    // Una nota non si espande: dichiarare `aria-expanded` su una foglia
-    // annuncia «compressa» a chi non ha niente da aprire.
+    // Una nota non si espande: `aria-expanded` su una foglia annuncia «compressa» a chi non ha niente da aprire.
     if (id === state.currentDoc) li.setAttribute("aria-selected", "true");
     ul.appendChild(li);
   }
@@ -1075,10 +1075,10 @@ function renderChildren(path: string, ul: HTMLElement): void {
     if (id === state.currentDoc) li.setAttribute("aria-selected", "true");
     ul.appendChild(li);
   }
-  // Ciò che la finestra ha lasciato fuori **si dice e si può aprire**. Un
-  // livello troncato in silenzio è peggio di un livello lento: chi guarda
-  // conclude che la cartella contiene ciò che vede, e cerca altrove una nota
-  // che c'è. Ogni gesto allarga soltanto questa finestra di una pagina.
+  // Fratelli lunghi con lo stesso inizio: resta in vista la parte che li distingue (UX-410).
+  distinguishSiblings(ul);
+  // Ciò che la finestra ha lasciato fuori **si dice e si può aprire**: un livello troncato in silenzio
+  // fa cercare altrove una nota che c'è. Ogni gesto allarga questa finestra di una pagina.
   const other = node.otherFolders + node.otherNote;
   if (other > 0) ul.appendChild(truncatedRow(path, other));
 }

@@ -56,12 +56,15 @@ pub enum Family {
     Properties,
     /// Quali file sono di questo vault: `ignore.*`.
     Ignore,
+    /// I rifiuti dell'indice del kernel (`index.*`). **Non dichiara
+    /// impostazioni**, come `Maintenance`: parla soltanto.
+    Index,
 }
 
 impl Family {
     /// Quante sono. Il numero è **legato all'array**: cambiarlo senza cambiare
     /// [`Family::ALL`] non compila, in tutte e due le direzioni.
-    pub const COUNT: usize = 5;
+    pub const COUNT: usize = 6;
 
     /// Tutte, nell'ordine in cui il montaggio le somma.
     ///
@@ -73,6 +76,7 @@ impl Family {
         Family::Journal,
         Family::Properties,
         Family::Ignore,
+        Family::Index,
     ];
 
     /// Il posto di questa famiglia dentro [`Family::ALL`].
@@ -89,6 +93,7 @@ impl Family {
             Family::Journal => 2,
             Family::Properties => 3,
             Family::Ignore => 4,
+            Family::Index => 5,
         }
     }
 
@@ -102,6 +107,7 @@ impl Family {
             Family::Journal => "journal",
             Family::Properties => "properties",
             Family::Ignore => "ignore",
+            Family::Index => "index",
         }
     }
 
@@ -114,6 +120,7 @@ impl Family {
             Family::Journal => crate::journal::catalog(),
             Family::Properties => crate::properties::catalog(),
             Family::Ignore => crate::ignore::catalog(),
+            Family::Index => crate::index::catalog::catalog(),
         }
     }
 
@@ -128,6 +135,7 @@ impl Family {
             Family::Journal => crate::journal::journal_settings(),
             Family::Properties => crate::properties::properties_settings(),
             Family::Ignore => crate::ignore::ignore_settings(),
+            Family::Index => Vec::new(),
         }
     }
 

@@ -13,7 +13,7 @@
 //! questo banco presidia il patto end-to-end: il parser le distingue, il
 //! serializer le riscrive ciascuna nella sua forma (il duro canonico a due
 //! spazi, il morbido col solo a-capo), e il render mantiene la semantica
-//! (`<br />` contro spazio). Niente di qui gira: è il banco mirato che il
+//! (`<br />` contro a capo). Niente di qui gira: è il banco mirato che il
 //! coordinatore eseguirà con la validazione.
 
 use fub_abi::format::{FormatProvider, ParseContext};
@@ -139,8 +139,10 @@ fn the_model_shape_does_not_change_between_passes() {
 }
 
 /// **Il render mantiene la semantica.** Il duro cambia riga davvero
-/// (`<br />`); il morbido resta uno spazio, che è ciò che un a-capo singolo
-/// significa in markdown.
+/// (`<br />`); il morbido resta l'a capo del sorgente, che il browser mostra
+/// come uno spazio (ciò che un a capo singolo significa in markdown) e che la
+/// pelle mostra come un'interruzione quando le «Interruzioni di riga
+/// rigorose» sono spente.
 #[test]
 fn the_render_preserves_semantics() {
     let html = |src: &str| {
@@ -155,8 +157,8 @@ fn the_render_preserves_semantics() {
         "un a-capo morbido non è un salto di riga: {soft}"
     );
     assert!(
-        soft.contains("una riga seconda riga"),
-        "il morbido si legge come uno spazio: {soft}"
+        soft.contains("una riga\nseconda riga"),
+        "il morbido resta l'a capo del sorgente, che il browser mostra come uno spazio: {soft}"
     );
 
     let hard = html("una riga  \nseconda riga\n");

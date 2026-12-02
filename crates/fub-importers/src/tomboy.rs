@@ -13,10 +13,11 @@
 //! source text or are reported.
 
 use fub_abi::traits::HostApi;
-use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource, TransferNote};
+use fub_abi::transfer::{ImportProvider, ImportReport, ImportRequest, ImportSource};
 use fub_abi::PluginError;
 
 use crate::common::{bad_args, is_cancelled, resolve_destination, write_doc};
+use crate::notes;
 use crate::xml_helper::{self, OpenTag, XmlSink};
 
 fn media_base(media: Option<&str>) -> Option<&str> {
@@ -306,7 +307,7 @@ impl ImportProvider for TomboyImport {
             }
             report
                 .log
-                .push(TransferNote::warning(e.to_string()).about(source.name.clone()));
+                .push(notes::failed(&e).about(source.name.clone()));
         }
         Ok(report)
     }

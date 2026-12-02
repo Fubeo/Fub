@@ -265,7 +265,7 @@ describe("le regolazioni", () => {
     expect(() => frameOf(settings({ page: { ...A4, margin: { top: 600, bottom: 600, left: 72, right: 72 } } }).layout)).toThrow(RangeError);
   });
 
-  function paginator(options: { render?: () => Promise<RenderedDocument>; initial?: PrintSettings } = {}) {
+  function paginator(options: { render?: () => Promise<RenderedDocument>; initial?: PrintSettings; keepLineBreaks?: boolean } = {}) {
     const clock = new ManualScheduler();
     const note = fakeNote(120, clock);
     const measured = vi.fn(() => note.source);
@@ -280,6 +280,7 @@ describe("le regolazioni", () => {
       scheduler: clock,
       measure: measured,
       waitMs: 10,
+      keepLineBreaks: options.keepLineBreaks,
     });
     return { p, clock, measured, updates, render, note };
   }
@@ -318,6 +319,18 @@ describe("le regolazioni", () => {
     expect(updates[updates.length - 1]!.final).toBe(true);
     p.dispose();
     expect(p.host.isConnected).toBe(false);
+  });
+
+  it("con «Interruzioni di riga rigorose» spente la pagina tiene gli a capo, come la Lettura (IMP-619)", async () => {
+    for (const keepLineBreaks of [true, false]) {
+      const { p, clock, measured } = paginator({ keepLineBreaks });
+      await p.open();
+      clock.drain();
+      const page = (measured.mock.calls as unknown as [HTMLElement][])[0]![0];
+      expect(page.classList.contains("print-page")).toBe(true);
+      expect(page.dataset["lineBreaks"]).toBe(keepLineBreaks ? "keep" : undefined);
+      p.dispose();
+    }
   });
 
   it("i margini cambiano la larghezza della colonna; una variabile che non è una variabile si rifiuta", async () => {
@@ -390,5 +403,52 @@ describe("le regolazioni", () => {
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "il core non risponde" }));
     p.dispose();
     expect(document.querySelector(".export-measure")).toBeNull();
+  });
+
+  it("open() applica larghezza colonna e variabili di carattere su host già prima di settled e prepare()", async () => {
+    const clock = new ManualScheduler();
+    const events: string[] = [];
+    let releaseMount!: () => void;
+    const ready = new Promise<void>((resolve) => { releaseMount = resolve; });
+    const measured = vi.fn(() => fakeNote(10, clock).source);
+    let hostDuringMount: { width: string; fontSize: string } | null = null;
+    const p = new PrintPaginator({
+      doc: "nota.md",
+      title: "Nota",
+      render: async () => ({ html: "<p>uno</p>", parts: [] }),
+      mount: (body) => {
+        const host = body.closest<HTMLElement>(".export-measure")!;
+        hostDuringMount = {
+          width: host.style.width,
+          fontSize: host.style.getPropertyValue("--doc-font-size"),
+        };
+        events.push("mount");
+        return { ready, dispose: () => {} };
+      },
+      prepare: () => { events.push("prepare"); },
+      settings: settings({
+        page: { ...A4, margin: { top: 72, bottom: 72, left: 100, right: 100 } },
+        type: { "--doc-font-size": "18px" },
+      }),
+      onUpdate: () => {},
+      scheduler: clock,
+      measure: measured,
+      waitMs: 5_000,
+    });
+
+    const opening = p.open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(["mount"]);
+    expect(hostDuringMount).toEqual({ width: "594px", fontSize: "18px" });
+    expect(p.layouts).toBe(0);
+
+    releaseMount();
+    await opening;
+    clock.drain();
+    expect(events).toEqual(["mount", "prepare"]);
+    expect(p.layouts).toBe(1);
+    expect(p.host.style.width).toBe("594px");
+    expect(p.host.style.getPropertyValue("--doc-font-size")).toBe("18px");
+    p.dispose();
   });
 });

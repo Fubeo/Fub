@@ -64,11 +64,13 @@ fn generic_registry_exposes_and_runs_staged_transfer_jobs() {
             &mut host,
         )
         .unwrap();
-    let sampled = match sample.notify {
-        Some(fub_abi::text::Text::Literal(text)) => text,
-        _ => panic!("sample has no result"),
+    // I dati del campione viaggiano nell'effetto; la notifica è la frase.
+    let sampled = match sample.effect {
+        fub_abi::command::CommandEffect::Custom { ns, payload } if ns == "fub.import.sample" => {
+            payload
+        }
+        other => panic!("sample has no result: {other:?}"),
     };
-    let sampled: serde_json::Value = serde_json::from_str(&sampled).unwrap();
     assert_eq!(sampled["documents"].as_array().unwrap().len(), 1);
     assert!(written(&host).is_empty());
     let committed = ImportPlugin
@@ -540,7 +542,19 @@ impl ArtifactSink for CollectSink {
 #[test]
 fn csv_has_reversible_source_and_neutralizes_spreadsheet_formulas() {
     let source = "---\ntitle: \"History\"\ntags:\n  - work\n---\n\n=SUM(1,2), café\n";
-    let host = MemoryHost::new().with_document("History.md", source);
+    // L'export legge le proprietà dal modello, come il kernel lo serve.
+    let model = {
+        use fub_abi::format::{DocumentSource, FormatProvider, ParseContext};
+        fub_format_markdown::MarkdownProvider
+            .parse(
+                &DocumentSource::Text(source.to_string()),
+                &ParseContext::obsidian("History.md"),
+            )
+            .unwrap()
+    };
+    let host = MemoryHost::new()
+        .with_document("History.md", source)
+        .with_model("History.md", model);
     let mut sink = CollectSink::default();
     let request = ExportRequest::new(
         "importers.csv",
@@ -549,7 +563,11 @@ fn csv_has_reversible_source_and_neutralizes_spreadsheet_formulas() {
     let report = CsvExport.export(&request, &host, &mut sink).unwrap();
     let csv = String::from_utf8(sink.bytes).unwrap();
     assert!(csv.contains("source_json"));
-    assert!(csv.contains("'\n=SUM(1,2)"));
+    // Il corpo comincia dal primo blocco, come nell'export Markdown.
+    assert!(
+        csv.contains("History.md,\"'=SUM(1,2), café\n\",History,"),
+        "{csv}"
+    );
     let encoded = serde_json::to_string(source).unwrap().replace('"', "\"\"");
     assert!(csv.contains(&encoded));
     assert!(report

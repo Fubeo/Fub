@@ -972,3 +972,70 @@ fn a_name_nobody_has_or_many_have_is_said_in_words() {
         .read_document(&DocId::new("Inviate/Lettera.md"))
         .is_ok());
 }
+
+/// «Nuova nota» parla come chi la usa (UX-511): le proprietà si dichiarano un
+/// oggetto di proprietà, perché la shell le chieda come righe nome e valore, e
+/// i testi italiani della finestra non dicono «JSON», «frontmatter» né «path».
+#[test]
+fn new_note_asks_properties_as_rows_in_plain_words() {
+    let spec = CoreCommands::specs()
+        .into_iter()
+        .find(|s| s.id == NOTES_CREATE)
+        .expect("note.create");
+    let properties = spec.params.iter().find(|p| p.name == "properties").unwrap();
+    assert_eq!(
+        properties.kind,
+        ParamKind::Text,
+        "resta un testo: la CLI lo scrive così"
+    );
+    assert_eq!(properties.shape, Some(ParamShape::Properties));
+    let it = catalog()
+        .into_iter()
+        .find(|c| c.locale == "it")
+        .expect("catalogo italiano");
+    for (key, text) in it
+        .entries
+        .iter()
+        .filter(|(k, _)| k.starts_with("note.create."))
+    {
+        let lower = text.to_lowercase();
+        for jargon in ["json", "frontmatter", "path", "markdown", "`"] {
+            assert!(!lower.contains(jargon), "{key}: «{text}» dice «{jargon}»");
+        }
+    }
+}
+
+/// Spostare una nota in un'altra cartella si dice come spostare una cartella,
+/// e l'annullamento la riporta indietro (UX-045); una rinomina vera resta
+/// una rinomina.
+#[test]
+fn a_note_moved_to_another_folder_is_said_as_a_move() {
+    let mut host = MemoryHost::new().with_document("Note/Nota B.md", "testo");
+    let moved = invoke(
+        &mut host,
+        NOTES_RENAME,
+        json!({ "doc": "Note/Nota B.md", "to": "Note/Progetti/Nota B.md" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(
+        rendered(moved.notify.as_ref().unwrap()),
+        "«Note/Nota B.md» è diventata «Note/Progetti/Nota B.md»"
+    );
+    let undo = moved.undo.expect("lo spostamento si annulla");
+    assert_eq!(
+        rendered(&undo.label),
+        "lo spostamento di «Note/Nota B.md» in «Note/Progetti/Nota B.md»"
+    );
+    let renamed = invoke(
+        &mut host,
+        NOTES_RENAME,
+        json!({ "doc": "Note/Progetti/Nota B.md", "to": "Note/Progetti/Nota C.md" }),
+        InvokeMode::Apply,
+    )
+    .unwrap();
+    assert_eq!(
+        rendered(renamed.notify.as_ref().unwrap()),
+        "«Note/Progetti/Nota B.md» rinominata in «Note/Progetti/Nota C.md»"
+    );
+}

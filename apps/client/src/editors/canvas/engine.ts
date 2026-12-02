@@ -423,6 +423,10 @@ export class CanvasEngine {
   _lastTap: { readonly x: number; readonly y: number; readonly at: number } | null = null;
   /** L'ultimo appoggio sulla vista era di un dito: il `dblclick` che ne nasce non è del mouse. */
   _downByTouch = false;
+  /** Fino a quando (nel `timeStamp` degli eventi) le lettere sono testo perso dopo un doppio clic a vuoto; 0: mai (IMP-714). */
+  _lostTypingUntil = 0;
+  /** L'avviso del testo perso è già nella barra, per questo doppio clic. */
+  _lostTypingSaid = false;
   /**
    * Il puntatore che ha preso un gesto della lavagna, finché è giù: la penna
    * col tasto laterale che non cancella, il dito del tocco lungo.
@@ -914,6 +918,12 @@ export class CanvasEngine {
       lifetime: this._life,
       tool: () => this._tool,
       chosen: () => this._selectedNodes().length,
+      edges: () => this._edgeSelection.length,
+      edge: () => this._chosenEdge(),
+      labelEdge: (id, label) => {
+        this._recordPending();
+        this._labelEdge(id, label);
+      },
       color: () => this._chosenColor(),
       tips: () => this._tips,
       text: () => this._chosenText(),

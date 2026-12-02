@@ -26,7 +26,8 @@
 
 use fub_abi::command::{
     Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    CommandSurface, Failure, ParamKind, ParamSpec, Partial, PlannedEdit, Undo, UndoStep,
+    CommandSurface, Failure, ParamKind, ParamShape, ParamSpec, Partial, PlannedEdit, Undo,
+    UndoStep,
 };
 use fub_abi::custom::{SyntaxForm, SyntaxTrigger};
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
@@ -577,6 +578,9 @@ fn command_spec_samples() -> Vec<Value> {
             spec.with_param(ParamSpec::new(format!("p{the}"), "P", kind).describing("un parametro"))
         },
     );
+    let shape = |shape| ParamSpec::new("s", "S", ParamKind::Text).shaped(shape); // ogni forma
+    let spec = spec.with_param(shape(ParamShape::Properties));
+    let spec = spec.with_param(shape(ParamShape::note_in_folder("c", "s")));
     vec![
         to_value(spec),
         to_value(CommandSpec::new("test.min", "Minimo")),
@@ -2313,7 +2317,7 @@ fn expected() -> Value {
             ],
             log: vec![
                 TransferNote::warning("allegato mancante").about("Diario/2026.md"),
-                TransferNote::info("2 documenti esportati"),
+                TransferNote::info("x").said(fub_abi::text::Message::new("transfer.limit.reached")),
             ],
         })],
         "UiAction": ui_action_samples(),
@@ -2322,11 +2326,7 @@ fn expected() -> Value {
                 ViewSpec::new("v", "V", ViewSurface::RightSidebar)
                     .refreshing(EventMask::of([EventKind::IndexUpdated, EventKind::BatchEnded]))
                     .following(ContextMask(vec![ContextKind::Document, ContextKind::Selection]))
-                    .with_params(vec![fub_abi::command::ParamSpec::new(
-                        "tag",
-                        "Tag",
-                        fub_abi::command::ParamKind::Text,
-                    )])
+                    .with_params(vec![ParamSpec::new("tag", "Tag", ParamKind::Text)])
                     .with_icon("tag")
                     .ordered(2)
                     .sized(280),

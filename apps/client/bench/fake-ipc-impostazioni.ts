@@ -1,6 +1,8 @@
 // La porta del banco (`fake-ipc.ts`): viste, comandi e impostazioni.
 import { COMPONENT_SCENARIO } from "../src/host/fake";
-import type { CommandSpec, SettingEntry, ViewSpec } from "../src/host/contract";
+import { baseCreateSpec } from "../src/host/fake-base";
+import type { CommandSpec, ParamShape, SettingEntry, ViewSpec } from "../src/host/contract";
+import { keybindingKey } from "../src/ui/commands";
 import { SPECS as SLASH_SPECS } from "../src/panels/slash/fixture.test-data";
 import { treeSceneSetting } from "./craft-fixture";
 import { MAP_TILE_SITE } from "./base-fixture";
@@ -83,6 +85,54 @@ export function command(
   };
 }
 
+/// Con `?modelli=1` la nota nuova (UX-311, UX-511): «Nuova nota» e «Nuova
+/// nota da un modello» chiedono ciò che chiedono i comandi veri, coi testi del
+/// kernel e le forme dei campi (un modello della cartella dei modelli, le
+/// proprietà a righe), e il vault ha dei modelli in `Templates/`, anche in una
+/// sottocartella. Senza, i comandi e il vault sono quelli delle altre foto.
+const MODELS = params.get("modelli") === "1";
+const TEMPLATE_SHAPE = { kind: "note_in_folder", component: "fub.template", setting: "template.folder" } as const;
+function textParam(name: string, title: string, description: string, shape?: ParamShape) {
+  return { name, title, description, kind: { kind: "text" as const }, required: false, ...(shape ? { shape } : {}) };
+}
+const NOTE_CREATE: CommandSpec = {
+  ...command("note.create", "Nuova nota", "Crea una nota vuota e la apre. Senza un nome si chiama «Senza titolo», e se quel nome è già preso «Senza titolo 1», «2», …", "Mod-Alt-n", true),
+  params: [
+    textParam("name", "Nome", "Come si chiamerà la nota. Vuoto: «Senza titolo»."),
+    textParam("properties", "Proprietà", "Facoltative: le informazioni con cui nasce la nota, un nome e un valore per volta (per esempio «stato» e «da fare»).", { kind: "properties" }),
+    textParam("folder", "Cartella", "Dove nasce la nota. Vuoto: la cartella delle note nuove scelta nelle impostazioni."),
+  ],
+};
+const NOTE_FROM_TEMPLATE: CommandSpec = {
+  ...command("note.from_template", "Nuova nota da un modello", "Crea una nota copiando un modello, con le variabili {{…}} sostituite.", null, true),
+  params: [
+    { ...textParam("template", "Modello", "Sceglilo dall'elenco, o scrivi parte del nome per cercarlo; uno che sta altrove si scrive per intero.", TEMPLATE_SHAPE), required: true },
+    textParam("name", "Nome", "Nome della nota nuova. Vuoto: quello del modello."),
+    textParam("folder", "Cartella", "Dove nasce la nota. Vuoto: quella scritta nel nome, se c'è, se no la radice del vault."),
+  ],
+};
+/// I modelli del vault di `?modelli=1`, e la «Cartella dei modelli» che li nomina.
+export const TEMPLATE_NOTES: Readonly<Record<string, string>> = MODELS ? {
+  "Templates/Riunione.md": "# Riunione del {{date}}\n\n## Presenti\n\n## Decisioni\n",
+  "Templates/Diario.md": "# {{date}}\n\n",
+  "Templates/Libri/Scheda di lettura.md": "---\nautore:\nvoto:\n---\n# {{title}}\n",
+  "Templates/Libri/Citazioni.md": "# Citazioni da {{title}}\n",
+  "Templates/Progetto.md": "# {{title}}\n\n## Obiettivo\n\n## Passi\n",
+} : {};
+export const TEMPLATE_FOLDER: readonly SettingEntry[] = MODELS ? [{
+  spec: {
+    key: "template.folder",
+    label: "Cartella dei modelli",
+    description: "Dove stanno i modelli del vault.",
+    group: "Modelli",
+    scope: "vault",
+    kind: { kind: "text", default: "Templates" },
+    program_writable: true,
+  },
+  value: "Templates",
+  source: "default",
+}] : [];
+
 /// I comandi che la palette elenca. Sono pochi e sono veri: la palette si
 /// fotografa **piena**, perché una lista di tre righe non mostra né lo scorrere
 /// né il gradino fra una riga e la successiva.
@@ -94,7 +144,7 @@ export function command(
 /// modo in cui un allestimento mente. Gli accordi della shell stanno in
 /// `src/ui/shell-keys.generated.ts`.
 export const BENCH_COMMANDS: CommandSpec[] = [
-  command("note.create", "Crea una nota", "Una nota nuova nella cartella corrente", "Mod-Alt-n", true),
+  MODELS ? NOTE_CREATE : command("note.create", "Crea una nota", "Una nota nuova nella cartella corrente", "Mod-Alt-n", true),
   command("note.rename", "Rinomina la nota", "Cambia il nome del documento aperto", "Mod-Shift-r", true),
   command("note.trash", "Cestina la nota", "Sposta il documento nel cestino", null, true),
   command("search.open", "Cerca nel vault", "Apre il pannello di ricerca", null),
@@ -103,6 +153,61 @@ export const BENCH_COMMANDS: CommandSpec[] = [
   command("trash.empty", "Svuota il cestino", "Cancella davvero ciò che è cestinato", null, true),
   command("stats.open", "Statistiche del documento", "Parole, caratteri, collegamenti", null),
 ];
+
+/// Con `?importa=1` il kernel finto dichiara i comandi del bundle
+/// `fub.importers` (UX-104): titoli, descrizioni e campi con le frasi
+/// italiane del suo catalogo (`crates/fub-importers/src/command_strings.rs`),
+/// come li risolve il registro vero. Nessuno ha una scorciatoia di serie.
+export const IMPORT_COMMANDS: CommandSpec[] = params.get("importa") === "1"
+  ? [
+    importCommand("import.prepare", "Prepara un'importazione", "Deposita una sorgente e ne prepara l'anteprima completa, senza scrivere niente nel vault.", "vault",
+      ["job", "Id della nuova importazione"], ["source_json", "Sorgente (ImportSource in JSON)"]),
+    importCommand("import.sample", "Mostra un esempio di un'importazione in anteprima", "Elenca al più 20 note che l'importazione creerebbe, con ciò che non passa.", null, ["job", "Importazione"]),
+    importCommand("import.status", "Stato di un'importazione", "Dice a che punto è un'importazione: in anteprima, completata, o interrotta e da recuperare dopo un riavvio.", null, ["job", "Importazione"]),
+    importCommand("import.commit", "Completa un'importazione in anteprima", "Ricontrolla l'anteprima e le note di partenza, poi importa. Ripeterla restituisce la ricevuta di prima.", "vault", ["job", "Importazione"]),
+    importCommand("import.cancel", "Scarta un'importazione in anteprima", "Toglie la sorgente depositata e mai importata. Un'importazione interrotta va prima annullata.", "vault", ["job", "Importazione"]),
+    importCommand("import.rollback", "Annulla un'importazione", "Rimette le note com'erano prima dell'importazione, se nessuno le ha cambiate dopo.", "vault", ["job", "Importazione"]),
+    importCommand("import.normalize", "Normalizza le note importate", "Sistema fine riga, spazi in coda e vecchie forme di attività ed evidenziazioni, con anteprima.", "documents"),
+    importCommand("import.dedupe", "Salta le importazioni ripetute", "Prepara il salto delle note che hanno lo stesso id o la stessa impronta della sorgente.", "documents"),
+  ]
+  : [];
+
+/// Un comando di `fub.importers` con lo scope di quello vero: legge e basta
+/// (`reach` nullo), o scrive fin dove dice `reach`, sempre reversibile; i
+/// campi sono testi obbligatori, `[nome, titolo]`.
+function importCommand(id: string, title: string, description: string, reach: "vault" | "documents" | null, ...fields: [string, string][]): CommandSpec {
+  return {
+    ...command(id, title, description, null),
+    params: fields.map(([name, label]) => ({ name, title: label, description: "", kind: { kind: "text" as const }, required: true })),
+    scope: { writes: reach !== null, reach: reach ?? "session", reversible: true },
+  };
+}
+
+/// Il comando `export.run` del bundle `fub.importers`, con le frasi del suo
+/// catalogo (`command_strings.rs`) e lo scope di quello vero: accoda un
+/// lavoro, quindi «scrive» la sessione.
+export const EXPORT_COMMAND_SPEC: CommandSpec = {
+  ...command("export.run", "Esporta documenti", "Esporta con un formato registrato: le copie arrivano nel centro attività.", null),
+  scope: { writes: true, reach: "session", reversible: true },
+};
+
+/// Le scorciatoie come impostazioni, come le fabbrica il kernel vero
+/// (`keybinding_specs` in `fub-kernel/src/workspace/commands.rs`): una chiave
+/// `keys.<id>` per **ogni** comando dichiarato, col titolo e la descrizione
+/// del comando e per valore di serie la sua scorciatoia, o vuoto. Senza, la
+/// scheda «Scorciatoie» del banco non aveva la sezione «Comandi dei
+/// componenti», che nell'app c'è.
+export function keybindingSettings(commands: readonly CommandSpec[]): SettingEntry[] {
+  const seen = new Set<string>();
+  return commands.filter((spec) => !seen.has(spec.id) && seen.add(spec.id)).map((spec) => {
+    const value = spec.keybinding ?? "";
+    return {
+      spec: { key: keybindingKey(spec.id), label: spec.title, description: spec.description, group: "", scope: "vault", kind: { kind: "text", default: value }, program_writable: false },
+      value,
+      source: "default",
+    };
+  });
+}
 
 /// Con `?nuovo=tutto` il kernel finto dichiara i comandi che creano un file di
 /// ogni tipo e la nota da un modello, come l'host con tutte le feature: il menu
@@ -115,9 +220,10 @@ export const NEW_FILE_COMMANDS: CommandSpec[] = params.get("nuovo") === "tutto"
     newFileCommand("sheet.create", "Nuovo foglio", "Crea una cartella di Excel vuota e la apre"),
     newFileCommand("drawing.create", "Nuovo disegno", "Crea un disegno, vuoto o da un modello, e lo apre"),
     newFileCommand("canvas.create", "Nuova lavagna", "Crea una lavagna vuota e la apre"),
-    command("note.from_template", "Nota da un modello", "Crea una nota da un modello del vault", null, true),
+    baseCreateSpec(),
+    MODELS ? NOTE_FROM_TEMPLATE : command("note.from_template", "Nota da un modello", "Crea una nota da un modello del vault", null, true),
   ]
-  : [];
+  : MODELS ? [NOTE_FROM_TEMPLATE] : [];
 
 function newFileCommand(id: string, title: string, description: string): CommandSpec {
   const text = (name: string, label: string) => ({ name, title: label, description: "", kind: { kind: "text" as const }, required: false });
