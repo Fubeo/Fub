@@ -14,7 +14,9 @@ import { resolvedLanguage } from "../../../../i18n/strings";
 import { isAllowedLink } from "../../../../ui/sanitize";
 import { notify } from "../../../../ui/notify";
 import { motionLevel } from "../../../../moto";
+import { concentrating } from "../../../../state/concentration";
 import { withLineBreaks } from "../../line-breaks";
+import { armTabExit } from "../../tab-exit";
 import { followPath, followWikilink, textLinkGesture, type WikilinkFollow } from "./link-gesture";
 import { routeHref } from "./link-syntax";
 import { mountMathBlocks } from "./math";
@@ -392,9 +394,11 @@ class TableController {
   /// riga; senza i Blocchi va dopo.
   #leave(where: "before" | "after" | "block"): void {
     const view = this.#view;
+    const escaped = where === "block";
     const located = this.locate();
     if (!located) {
       view.focus();
+      if (escaped && !concentrating()) armTabExit(view);
       return;
     }
     if (where === "block") {
@@ -404,6 +408,7 @@ class TableController {
         // Il fuoco prima della scelta: prenderlo dopo rileggerebbe la selezione.
         view.focus();
         view.dispatch({ ...selectBlocks(view.state, blocks, index, index), userEvent: "select" });
+        if (!concentrating()) armTabExit(view);
         return;
       }
       where = "after";
@@ -422,6 +427,7 @@ class TableController {
       }
     }
     view.focus();
+    if (escaped && !concentrating()) armTabExit(view);
   }
 
   #cellHtml(row: number, col: number): string | null {

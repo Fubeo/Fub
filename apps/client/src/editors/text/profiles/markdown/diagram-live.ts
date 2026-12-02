@@ -23,6 +23,7 @@ import { createMermaidView, mermaidViewOf, type DiagramProblem, type MermaidView
 import type { SourceEdit } from "../../../../theme/diagram-style";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { withLineBreaks } from "../../line-breaks";
+import { armTabExit } from "../../tab-exit";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, vimOn } from "./blocks/selection";
 import { modelOf } from "./blocks/transform";
 import { slideBelow } from "./slide-below";
@@ -552,7 +553,9 @@ export const diagramBlockKeys: Extension = [Prec.highest(diagramPointer), diagra
       if (view.composing || vimOn(view) || view.state.field(blockSelection, false)) return false;
       const { main } = view.state.selection;
       if (view.state.selection.ranges.length > 1 || !diagramBlockAt(view.state, main.head)) return false;
-      return leaveDiagramSource(view, main.head);
+      if (!leaveDiagramSource(view, main.head)) return false;
+      armTabExit(view);
+      return true;
     },
   },
   {

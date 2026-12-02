@@ -343,6 +343,20 @@ describe("Esc sulla tabella, poi Invio (gesti-editor T-62)", () => {
     expect(sessions.text(ID)).toBe(NOTE);
     expect(sessions.get(ID)!.dirty).toBe(false);
   });
+
+  it("Esc sulla tabella concede anche l'uscita col Tab dal testo (UX-205)", async () => {
+    const { parent, view, grid } = await setup();
+    // Senza la pelle CSS in happy-dom, `.pane-preview` nascosta in Scrittura resta raggiungibile.
+    parent.querySelector(".pane-preview")?.remove();
+    const after = document.createElement("button");
+    document.body.append(after);
+    grid.focus();
+    press(grid, "ArrowDown");
+    press(grid, "Escape");
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(after);
+    after.remove();
+  });
 });
 
 describe("«Scrivi qui la somma» nel menu della tabella (gesti-editor T-43)", () => {

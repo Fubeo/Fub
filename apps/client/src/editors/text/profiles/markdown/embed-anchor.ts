@@ -15,6 +15,7 @@
 // modifica o a uno scorrimento chiesto da una transazione.
 import { ViewPlugin, type EditorView, type PluginValue, type ViewUpdate } from "@codemirror/view";
 import {
+  ANCHOR_TOLERANCE_PX,
   ArrivalHold,
   EMBED_ARRIVAL,
   READING_LINE,
@@ -38,6 +39,9 @@ class EmbedAnchor implements PluginValue {
   readonly #hold = new ArrivalHold<ReadingAnchor>();
   readonly #arrive = (event: Event) => this.#arrived(event);
   readonly #unlisten: () => void;
+  #scrollTop = 0;
+  #expectScroll = false;
+  #destroyed = false;
 
   constructor(readonly view: EditorView) {
     view.contentDOM.addEventListener(EMBED_ARRIVAL, this.#arrive);
@@ -45,10 +49,23 @@ class EmbedAnchor implements PluginValue {
   }
 
   #arrived(event: Event): void {
+    const view = this.view;
+    if (
+      this.#hold.current() !== null &&
+      !this.#expectScroll &&
+      Math.abs(view.scrollDOM.scrollTop - this.#scrollTop) > ANCHOR_TOLERANCE_PX
+    ) {
+      this.#hold.release();
+    }
+    const fresh = this.#hold.current() === null;
     this.#hold.arrive(
       () => this.#capture(event),
       (held) => this.#rebase(event, held),
     );
+    if (fresh && this.#hold.current() !== null) {
+      this.#scrollTop = view.scrollDOM.scrollTop;
+      this.#expectScroll = false;
+    }
   }
 
   /// Il blocco del posto che arriva e la riga dopo; `null` se non è nel testo.
@@ -87,7 +104,16 @@ class EmbedAnchor implements PluginValue {
       this.#hold.release();
       return;
     }
-    if (!update.heightChanged && !update.geometryChanged && !update.viewportChanged) return;
+    if (!this.#expectScroll && Math.abs(this.view.scrollDOM.scrollTop - this.#scrollTop) > ANCHOR_TOLERANCE_PX) {
+      this.#hold.release();
+      return;
+    }
+    if (update.heightChanged) {
+      this.#expectScroll = true;
+    } else if (!this.#expectScroll && !update.geometryChanged) {
+      if (update.viewportChanged) this.#hold.release();
+      return;
+    }
     this.view.requestMeasure({
       key: this,
       read: (view) => {
@@ -97,11 +123,18 @@ class EmbedAnchor implements PluginValue {
       },
       write: (delta, view) => {
         if (delta !== 0) view.scrollDOM.scrollTop += delta;
+        this.#scrollTop = view.scrollDOM.scrollTop;
+        queueMicrotask(() => {
+          if (this.#destroyed) return;
+          this.#expectScroll = false;
+          this.#scrollTop = view.scrollDOM.scrollTop;
+        });
       },
     });
   }
 
   destroy(): void {
+    this.#destroyed = true;
     this.view.contentDOM.removeEventListener(EMBED_ARRIVAL, this.#arrive);
     this.#unlisten();
     this.#hold.release();

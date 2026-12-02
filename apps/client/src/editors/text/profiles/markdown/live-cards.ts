@@ -72,6 +72,7 @@ import { icon as iconMarkup, registerIcon } from "../../../../ui/icons";
 import { liveStrings } from "./strings";
 import { CELL_VALUE_DISPLAY, cellShownAsValue, cellValueRef } from "./cell-value";
 import { composingKey } from "../../../../kit/ime";
+import { armTabExit } from "../../tab-exit";
 
 /// Un embed che è una scheda: ciò che il paragrafo scrive, letto.
 export interface LiveCardEmbed {
@@ -1695,10 +1696,10 @@ export class LiveCards {
     const last = doc.lineAt(span.to);
     const first = doc.lineAt(span.from);
     const target = last.number < doc.lines ? doc.line(last.number + 1).from
-      : first.number > 1 ? doc.line(first.number - 1).to
-        : null;
+      : first.number > 1 ? doc.line(first.number - 1).to : null;
     if (target === null) return false;
     view.dispatch({ selection: EditorSelection.cursor(target), effects: setBlockSelection.of(null), scrollIntoView: true, userEvent: "select" });
+    armTabExit(view);
     return true;
   }
 
@@ -1944,10 +1945,7 @@ export class LiveCards {
   extension(): Extension {
     const owner = this;
     return (this.#keys ??= [
-      Prec.highest(keymap.of([{
-        key: "Escape",
-        run: (view) => owner.leaveChosen(view),
-      }, {
+      Prec.highest(keymap.of([{ key: "Escape", run: (view) => owner.leaveChosen(view) }, {
         key: "Enter",
         run: (view) => {
           if (!view.state.field(blockSelection, false)) return false;
