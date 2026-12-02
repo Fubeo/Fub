@@ -145,12 +145,16 @@ export async function createFolder(path: string): Promise<string> {
 /// sotto una copia più vecchia. `currentDoc` non si aggiorna qui: lo fa
 /// l'evento `document_renamed`, perché l'identità è il path e chi la migra deve
 /// essere un punto solo.
-export async function renameNote(from: string, to: string): Promise<void> {
+///
+/// Torna l'esito del comando, con la frase e l'annullamento, per chi offre
+/// «Annulla» accanto al gesto (lo spostamento nell'albero, UX-045).
+export async function renameNote(from: string, to: string): Promise<CommandOutcome> {
   const outcome = await api.invokeCommand(COMMANDS.rename, { doc: from, to }, undefined, openVaultRoot());
   refreshDocuments();
   // La rinomina è fatta; se qualche collegamento in una proprietà è rimasto
   // col nome vecchio, il comando lo dice per nome e qui non si tace.
   if (outcome.partial && outcome.notify) notify(outcome.notify, "guasto");
+  return outcome;
 }
 
 /// Sposta più note nella stessa cartella (`note.move`, vuota: la radice) con

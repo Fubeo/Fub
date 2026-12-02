@@ -79,6 +79,16 @@ pub(super) fn extract(
             Arg::text(FROM, from.as_str()),
         ],
     );
+    // Il modello si legge anche per l'anteprima: uno che manca si dice prima
+    // di «Applica».
+    let template = args.text(TEMPLATE).map(str::trim).filter(|s| !s.is_empty());
+    let grezzo = match template {
+        Some(tpl) => Some(read_template(
+            host,
+            &DocId::new(with_extension(host, tpl)?),
+        )?),
+        None => None,
+    };
     if mode.is_dry_run() {
         return Ok(CommandOutcome::done().with_effect(CommandEffect::Plan(
             CommandPlan::of_edits(summary, Vec::new())
@@ -87,9 +97,8 @@ pub(super) fn extract(
         )));
     }
     // 1. La destinazione: corpo = selezione, avvolta dal template se detto.
-    let body = match args.text(TEMPLATE).map(str::trim).filter(|s| !s.is_empty()) {
-        Some(tpl) => {
-            let grezzo = host.read_document(&DocId::new(with_extension(host, tpl)?))?;
+    let body = match grezzo {
+        Some(grezzo) => {
             let ctx = context(host)?;
             wrap_selection(
                 expand_full(&grezzo, &file_name(&id), &ctx, host)?,
@@ -104,6 +113,13 @@ pub(super) fn extract(
     let report = match host.apply_edit(&from, request) {
         Ok(report) => report,
         Err(and) => return Err(compensate_extract(host, &id, and)),
+    };
+    // 3. Il segno di modello si toglie a sorgente sistemata: se questa
+    // rifiutava, la nota nuova se ne andava e non c'era niente da pulire.
+    let failed = if template.is_some() {
+        strip_marks(host, &id)
+    } else {
+        Vec::new()
     };
     let undo = Undo {
         label: Text::message(
@@ -134,6 +150,7 @@ pub(super) fn extract(
         vec![Arg::text(A_DOC, id.as_str()), from_label],
     ))
     .undoable(undo)
+    .partially(super::create::unmark_partial(failed))
     .with_effect(effect))
 }
 

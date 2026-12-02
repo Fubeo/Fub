@@ -1,7 +1,7 @@
 // L'esploratore: copiare, incollare, creare, rinominare, spostare e cestinare note e cartelle.
 import { revealSidePanel } from "../ui/side-panels";
 import { settings } from "../host/query";
-import { COMMANDS } from "../host/contract";
+import { COMMANDS, type CommandOutcome } from "../host/contract";
 import { saveActiveSpace, saveExpanded, state } from "../state/store";
 import {
   createFolder,
@@ -303,7 +303,7 @@ async function moveFolder(from: string, to: string): Promise<string | null> {
   try {
     const outcome = await renameFolder(from, to);
     followFolder(from, to);
-    notify(outcome.notify ?? t("explorer.folder_moved", { folder: from, to }), "info", undoGesture(outcome.undo !== null));
+    notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }));
   } catch (e) {
     return t("explorer.folder_move_failed", { folder: from, to, reason: errorText(e) });
   } finally {
@@ -343,14 +343,25 @@ function followFolder(from: string, to: string): void {
   }
 }
 
-/// Il gesto «Annulla» accanto all'esito di un'operazione sulle cartelle o
-/// su molte note.
+/// L'esito di uno spostamento nell'albero, di una nota come di una cartella:
+/// la frase del kernel (o `fallback`, se non ne ha una) e «Annulla» quando il
+/// kernel sa disfarlo. Un percorso solo, perché lo stesso gesto risponda allo
+/// stesso modo qualunque cosa si sposti (UX-045).
+export function notifyMoved(outcome: CommandOutcome | undefined, fallback: string): void {
+  notify(outcome?.notify ?? fallback, "info", undoGesture(outcome !== undefined && outcome.undo !== null));
+}
+
+/// Il gesto «Annulla» accanto all'esito di un'operazione sulle note, sulle
+/// cartelle o su molte note. Come ogni gesto che sposta file, mette prima in
+/// salvo il testo scritto nel frattempo: il kernel, rimettendo a posto,
+/// riscrive i link entranti, e un buffer sporco li ricoprirebbe (`ensureSaved`).
 export function undoGesture(undoable: boolean): { label: string; run: () => void } | undefined {
   if (!undoable) return undefined;
   return {
     label: t("app.undo"),
-    run: () => void undoLastOperation().catch((error: unknown) =>
-      notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
+    run: () => void ensureSaved()
+      .then((blocked) => blocked ? undefined : undoLastOperation())
+      .catch((error: unknown) => notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
   };
 }
 

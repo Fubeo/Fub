@@ -4,7 +4,7 @@
 // `viste.mjs` (che ha già la tabella a riposo e il foglio nella nota).
 import { fromTreeDrawer } from "../../scene/gesti-documenti.mjs";
 import { chooseMode, openNote } from "../../scene/gesti-scrittura.mjs";
-import { TUTTI, passo } from "./comuni.mjs";
+import { TUTTI, fermaAvviso, fermaToast, passo } from "./comuni.mjs";
 
 /// Il prototipo al passo della tabella, col fuoco sulla griglia: i tasti del
 /// foglio li ascolta `#tb-grid` (riga 2330 del prototipo).
@@ -214,6 +214,7 @@ export const VISTE_AREE = {
         await page.waitForSelector("#win #peek:not([hidden])");
         await page.click('#win [data-peek="here"]');
         await page.waitForSelector("#win #toast:not([hidden])");
+        await fermaAvviso(page);
         await page.mouse.move(0, 0);
       },
     },
@@ -229,6 +230,7 @@ export const VISTE_AREE = {
         await page.click("#win [data-pk] >> nth=0");
         await page.click("text=Togli dalla nota");
         await page.waitForSelector("#win #toast:not([hidden]) button");
+        await fermaAvviso(page);
         await page.mouse.move(0, 0);
       },
     },
@@ -240,6 +242,7 @@ export const VISTE_AREE = {
           notify("Tolta «Tipo».", "info", { label: "Annulla", run: () => {} });
         });
         await page.waitForSelector("#toasts .toast .toast-action");
+        await fermaToast(page);
         await page.mouse.move(0, 0);
       },
     },
@@ -390,6 +393,7 @@ export const VISTE_AREE = {
       prepara: async (page) => {
         await page.click("#win [data-tag] >> nth=0");
         await page.waitForSelector("#win #toast:not([hidden]) code");
+        await fermaAvviso(page);
         await page.mouse.move(0, 0);
       },
     },
@@ -401,6 +405,7 @@ export const VISTE_AREE = {
           notify(["Cerca ", noticeCode("tag:mostra"), " nel vault, col pannello delle etichette."]);
         });
         await page.waitForSelector("#toasts .toast .toast-text code");
+        await fermaToast(page);
         await page.mouse.move(0, 0);
       },
     },

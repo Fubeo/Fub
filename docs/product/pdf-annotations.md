@@ -194,7 +194,13 @@ l'etichetta e il corpo, e il conto degli altri segni. Le note che stanno fuori
 dalle pagine hanno una sezione a parte. Senza annotazioni l'elenco dice
 «Ancora nessuna annotazione.».
 
-Su uno schermo stretto l'elenco va sotto la pagina.
+L'elenco occupa al più un terzo del foglio (fra 14 e 22 rem) e la pagina
+prende il resto: quando l'elenco compare o se ne va, la pagina si reinquadra
+nello spazio che le resta, così si vede tutta. In un foglio stretto, sotto i
+40 rem (conta il foglio, non la finestra: due fogli affiancati sono stretti
+anche in una finestra larga), accanto non c'è posto per tutti e due e la
+pagina non si leggerebbe più: l'elenco va sotto la pagina, alto al più due
+quinti, e la pagina tiene tutta la larghezza.
 
 ## Quando il PDF cambia o manca
 

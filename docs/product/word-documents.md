@@ -120,18 +120,18 @@ Da **Trova** e **Sostituisci** di **Home** e dalla scheda **Revisione**:
   Word, e nel pannello **Commenti**, dove si aggiungono (`Ctrl+Alt+M`), si
   risolvono e si eliminano; il file li conserva com'erano. I dettagli:
   [I commenti nei documenti di Word](word-comments.md);
-- **Registra modifiche** in un `.docx` chiede l'autore (lo stesso dei
-  commenti) e accende l'impostazione del documento, che il file conserva: da
-  lì ciò che si scrive, si cancella, si incolla o si sostituisce diventa una
-  revisione tracciata di quell'autore, con la data. Il testo eliminato resta
-  barrato e Backspace e Canc lo scavalcano; Invio fa un segno di paragrafo
-  inserito, unire due paragrafi ne elimina uno. Ciò che l'autore aveva
-  inserito si toglie davvero, e un tratto battuto di seguito resta una
+- **Registra modifiche** in un `.docx` usa lo stesso autore del profilo, o
+  dice che manca, e accende l'impostazione del documento, che il file conserva:
+  da lì ciò che si scrive, si cancella, si incolla o si sostituisce diventa
+  una revisione tracciata di quell'autore, con la data. Il testo eliminato
+  resta barrato e Backspace e Canc lo scavalcano; Invio fa un segno di
+  paragrafo inserito, unire due paragrafi ne elimina uno. Ciò che l'autore
+  aveva inserito si toglie davvero, e un tratto battuto di seguito resta una
   modifica sola. Mentre si registra il formato non si cambia (aspetto, stile,
   spaziatura, tabelle), perché non ha una revisione da scrivere; commenti,
-  accettare e rifiutare restano liberi. Senza un autore la revisione nuova
-  si scrive come fa Word, con l'autore «Unknown». Un `.docx` che registra
-  già si apre così, non più in sola lettura;
+  accettare e rifiutare restano liberi. Senza un autore la revisione nuova si
+  scrive come fa Word, con l'autore «Unknown». Un `.docx` che registra già si
+  apre così, non più in sola lettura;
 - **Pagina** in un `.docx` cambia la pagina della sezione dove sta il
   cursore: la dimensione della carta (quelle di Word), l'orientamento, i
   margini (già pronti o in centimetri) e le colonne. Una pagina girata tiene

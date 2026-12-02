@@ -65,6 +65,7 @@ import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { textButton } from "../kit/button";
 import { setTooltip } from "../ui/tooltip";
 import { distinctiveTails } from "./tab-names";
+import { wireTabDrag } from "./tab-drag";
 import { tabIndexForKey } from "../ui/tab-keys";
 import { createFormatBar, currentToolbarForm, registerFormatIcons, type FormatBar } from "./format-bar";
 import { createSelectionBubble, type SelectionBubble } from "./selection-bubble";
@@ -901,7 +902,7 @@ function buildTab(r: PaneFrame, target: Tab, index: number): HTMLElement {
     }
   });
   item.append(tab, close);
-  wireTabDrag(r, item, index, target);
+  wireTabDrag(r.id, item, index, target, () => void synchronize());
   return item;
 }
 
@@ -1034,42 +1035,6 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
   ], {
     header: { icon: "notes", kind: t("tabmenu.head"), name: describeTab(target).label },
     searchable: [...moves, ...(stacks.length > 0 ? [] : stackItems.slice(-1))],
-  });
-}
-
-/// Il drag di una tab (P06/F21): riordino dentro il riquadro, spostamento fra
-/// riquadri. Le appuntate non si trascinano via: restano dov'erano. Il gesto
-/// col mouse ha gli stessi comandi del contestuale e della tastiera, che è la
-/// regola del §18.2 — un gesto che vive solo in un listener non compare da
-/// nessuna parte.
-function wireTabDrag(r: PaneFrame, item: HTMLElement, index: number, target: Tab): void {
-  if (target.pinned) return;
-  item.draggable = true;
-  item.addEventListener("dragstart", (e) => {
-    e.dataTransfer!.effectAllowed = "move";
-    e.dataTransfer!.setData("text/plain", JSON.stringify({ pane: r.id, index }));
-    // Si solleva la linguetta d'origine; il fantasma resta quello del sistema.
-    item.dataset.lifted = "";
-  });
-  item.addEventListener("dragend", () => item.removeAttribute("data-lifted"));
-  item.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    e.dataTransfer!.dropEffect = "move";
-  });
-  item.addEventListener("drop", (e) => {
-    e.preventDefault();
-    let payload: { pane: string; index: number } | null = null;
-    try {
-      payload = JSON.parse(e.dataTransfer?.getData("text/plain") ?? "") as { pane: string; index: number };
-    } catch {
-      payload = null;
-    }
-    if (!payload || typeof payload.pane !== "string" || typeof payload.index !== "number") return;
-    if (payload.pane === r.id) {
-      if (moveTab(r.id, payload.index, index)) void synchronize();
-    } else if (moveTabToPane(payload.pane, payload.index, r.id)) {
-      void synchronize();
-    }
   });
 }
 

@@ -42,7 +42,6 @@ const SAME_IN_BOTH: &[&str] = &[
     "Notion",
     "OpenDocument",
     "RTF",
-    "Template",
     "XML",
 ];
 
@@ -167,16 +166,16 @@ fn the_comparison_sees_a_hardcoded_command() {
         )
     };
     let (found, _) = untranslated(
-        &[spec("Prepare import", "Template")],
-        &[spec("Prepare import", "Template")],
+        &[spec("Prepare import", "HTML")],
+        &[spec("Prepare import", "HTML")],
     );
     assert_eq!(found, vec!["titolo di «prova.comando»: «Prepare import»"]);
     let (found, used) = untranslated(
-        &[spec("Prepara un'importazione", "Template")],
-        &[spec("Prepare import", "Template")],
+        &[spec("Prepara un'importazione", "HTML")],
+        &[spec("Prepare import", "HTML")],
     );
     assert!(found.is_empty(), "{found:?}");
-    assert!(used.contains("Template"));
+    assert!(used.contains("HTML"));
 }
 
 /// Ciò che la riga sotto un campo del dialogo di un comando non dice a chi lo
@@ -200,19 +199,10 @@ fn command_line_talk(text: &str) -> Option<&'static str> {
     None
 }
 
-/// Le descrizioni dei parametri che parlano da riga di comando, col posto.
-/// I campi che un altro lavoro sta rifacendo, e che riscrive lui: il campo del
-/// modello di «Nota da un modello…» cambia insieme al suo dialogo. Una voce
-/// sola, da togliere quando quel lavoro arriva.
-const REWRITTEN_ELSEWHERE: &[(&str, &str)] = &[("note.from_template", "template")];
-
 fn command_line_descriptions(specs: &[CommandSpec], language: &str) -> Vec<String> {
     let mut found = Vec::new();
     for spec in specs {
         for param in &spec.params {
-            if REWRITTEN_ELSEWHERE.contains(&(spec.id.as_str(), param.name.as_str())) {
-                continue;
-            }
             let text = literal(&param.description);
             if let Some(what) = command_line_talk(text) {
                 found.push(format!(

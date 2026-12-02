@@ -7641,8 +7641,12 @@ textarea.draw-properties-input {
   min-width: 0;
   min-height: 0;
 }
+/* L'elenco della Lettura sta accanto alla pagina, largo al più un terzo del
+   foglio: la pagina tiene lo spazio che resta e ci si inquadra (UX-6300).
+   Con 24rem fissi, in un foglio di 700 px la pagina ne aveva poco più di
+   metà. */
 .pdf-list {
-  flex: 0 1 24rem;
+  flex: 0 0 clamp(14rem, 32%, 22rem);
   min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -7662,6 +7666,14 @@ textarea.draw-properties-input {
 .pdf-surface[data-mode="read"] .draw-rail,
 .pdf-surface[data-mode="read"] .draw-arrange {
   display: none;
+}
+/* Senza la colonna, il foglio prenderebbe da solo il suo posto nella
+   griglia: la prima colonna, quella della colonna degli strumenti, larga
+   zero. La pagina finiva disegnata fuori dal foglio, sotto l'elenco
+   (UX-6300). Il foglio tiene la riga intera. */
+.pdf-surface[data-mode="read"] .draw-stage {
+  grid-column: 1 / -1;
+  grid-row: 1;
 }
 .pdf-background {
   position: absolute;
@@ -7712,12 +7724,16 @@ textarea.draw-properties-input {
   pointer-events: none;
   user-select: none;
 }
-@media (max-width: 40rem) {
+/* Nel foglio stretto (non nella finestra: due fogli affiancati sono stretti
+   anche in una finestra larga) accanto non c'è posto per tutti e due, e la
+   pagina larga meno di 26rem non si legge più: l'elenco va sotto, alto al
+   più due quinti, e la pagina tiene tutta la larghezza. */
+@container sheet (max-width: 40rem) {
   .pdf-body {
     flex-direction: column;
   }
   .pdf-list {
-    flex: 0 1 45%;
+    flex: 0 1 40%;
   }
 }
 @media (forced-colors: active) {

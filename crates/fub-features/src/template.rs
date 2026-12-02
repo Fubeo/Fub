@@ -1,11 +1,12 @@
 //! Template nota, note giornaliere, nota univoca/casuale, data/ora e compositore.
 //!
-//! I template vivono nella cartella `Templates/` del vault (convenzione, non
-//! recinto). `note.from_template` legge la sorgente, sostituisce le variabili
-//! `{{…}}` e crea una nota nuova. `note.daily` apre o crea
-//! `<cartella>/YYYY-MM-DD` (`daily.folder`: di serie il diario che il vault
-//! ha già, se no `Giornaliere` in italiano e `Daily` nelle altre lingue),
-//! usando `Templates/Daily` se c'è. Un nome senza
+//! I template vivono nella cartella dei modelli del vault (l'impostazione
+//! `template.folder`, di serie `Templates/`: convenzione, non recinto).
+//! `note.from_template` legge la sorgente, sostituisce le variabili `{{…}}` e
+//! crea una nota nuova. `note.daily` apre o crea `<cartella>/YYYY-MM-DD`
+//! (`daily.folder`: di serie il diario che il vault ha già, se no `Giornaliere`
+//! in italiano e `Daily` nelle altre lingue), usando `Daily` della cartella
+//! dei modelli se c'è. Un nome senza
 //! estensione riceve quella delle note nuove (`files.new-note-extension`): il
 //! diario non presume un formato.
 //!
@@ -19,8 +20,8 @@ use std::collections::BTreeMap;
 
 use fub_abi::command::{
     Args, Choice, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope,
-    CommandSpec, CommandSurface, Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit,
-    Undo, UndoStep,
+    CommandSpec, CommandSurface, Failure, InvokeMode, ParamKind, ParamShape, ParamSpec, Partial,
+    PlannedEdit, Undo, UndoStep,
 };
 use fub_abi::edit::{EditRequest, TextEdit};
 use fub_abi::error::PluginError;
@@ -68,13 +69,20 @@ pub const NOTES_EXTRACT: &str = "note.extract";
 /// cestino solo a destinazione sicura; mai merge distruttivo diretto.
 pub const NOTES_MERGE: &str = "note.merge";
 
-const FOLDER_TEMPLATES: &str = "Templates";
+/// La cartella dei modelli decisa nelle impostazioni (vault: i modelli sono
+/// note del vault, e viaggiano con lui, come la cartella delle giornaliere).
+pub const TEMPLATES_FOLDER_KEY: &str = "template.folder";
+/// La cartella dei modelli quando nessuno ha scelto: `Templates`, nella radice,
+/// come il disegno (`draw.templates`) e Obsidian.
+pub const TEMPLATES_FOLDER_DEFAULT: &str = "Templates";
 /// Vuota: la cartella di serie la sceglie [`fub_abi::rules::folders::daily`]
 /// (il diario che c'è, se no il nome nella lingua), perché un default fisso
 /// non può seguire né la lingua né il vault.
 const FOLDER_DAILY: &str = "";
-/// Senza estensione: la sceglie `files.new-note-extension`, come per le note.
-const DAILY_TEMPLATE: &str = "Templates/Daily";
+/// Il modello della giornaliera quando `daily.template` è vuoto: questo nome
+/// nella cartella dei modelli. Senza estensione: la sceglie
+/// `files.new-note-extension`, come per le note.
+const DAILY_TEMPLATE_NAME: &str = "Daily";
 /// Cartella delle giornaliere decisa nelle impostazioni (vault: viaggia con le
 /// note, come il formato delle date delle proprietà).
 pub const DAILY_FOLDER_KEY: &str = "daily.folder";
@@ -116,6 +124,10 @@ const S_TIME_FORMAT: &str = "template.time_format";
 const S_TIME_FORMAT_DESC: &str = "template.time_format.desc";
 const S_UNIQUE_PREFIX: &str = "template.unique_prefix";
 const S_UNIQUE_PREFIX_DESC: &str = "template.unique_prefix.desc";
+const S_FOLDER: &str = "template.folder";
+const S_FOLDER_DESC: &str = "template.folder.desc";
+const S_MARKS: &str = "template.marks";
+const S_MARKS_DESC: &str = "template.marks.desc";
 /// L'inverso di «crea» è «cestina», come in `commands.rs::notes_create`: un
 /// inverso reversibile per un gesto reversibile. Id letterale e non import da
 /// `crate::commands` — i moduli di feature non si nominano fra loro.
@@ -163,6 +175,7 @@ const CALENDAR_OPEN: &str = "calendar.open";
 const SHOWN: &str = "shown";
 const E_NO_TEMPLATE: &str = "e_no_template";
 const E_EMPTY_TEMPLATE: &str = "e_empty_template";
+const E_MISSING_TEMPLATE: &str = "e_missing_template";
 const E_NO_NOTES: &str = "e_no_notes";
 const E_NO_DOC: &str = "e_no_doc";
 const E_DIRTY: &str = "e_dirty_selection";
@@ -224,6 +237,7 @@ pub fn catalog() -> Vec<StringCatalog> {
 mod create;
 mod extract;
 mod insert;
+mod marks;
 mod merge;
 mod names;
 mod provider;
@@ -232,7 +246,7 @@ mod view;
 
 use create::{
     civil_parts, context, created, daily, expand_full, file_name, format_time, from_template,
-    from_type, plan, today, valid_time, with_extension, Ctx,
+    from_type, plan, read_template, today, valid_time, with_extension, Ctx,
 };
 #[cfg(test)]
 use create::{context_at, valid_date};
@@ -240,10 +254,12 @@ use extract::{check_relative_assets, extract};
 #[cfg(test)]
 use insert::{datetime_now, frontmatter_bounds, insert_target, split_frontmatter};
 use insert::{insert_datetime, insert_template, snap_to_boundary, why};
+use marks::{strip_marks, unmarked_properties};
+pub use marks::{MARKS_DEFAULT, MARKS_KEY};
 use merge::merge;
 use names::{
-    daily_folder, daily_format, daily_template, folder_arg, insert_format, random, unique,
-    N_UNTITLED,
+    daily_folder, daily_format, daily_template, folder_arg, insert_format, random,
+    templates_folder, unique, N_UNTITLED,
 };
 #[cfg(test)]
 use names::{format_moment, random_name, unique_name};

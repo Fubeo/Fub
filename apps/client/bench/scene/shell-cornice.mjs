@@ -705,6 +705,29 @@ export const S_CORNICE = [
       await openExportBlockMenu(page, text);
     },
   })),
+  // **Le pagine coi blocchi rari** (controllo della conformità del
+  // 2026-11-29): la nota ha un ripiegabile aperto, una figura con la
+  // didascalia, una formula in blocco, una trasclusione con la provenienza e
+  // una citazione, nella resa vera del provider (`live-fixture.ts`,
+  // «esporta-pagine»). Le misura la conformità delle pagine stampate.
+  {
+    id: "esporta-pdf-pagine",
+    title: "Le pagine dell'esportazione con ripiegabile, figura, formula, trasclusione e citazione",
+    query: "live=esporta-pagine",
+    prepare: async (page) => {
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForFunction(() => !document.querySelector("#layout")?.classList.contains("layout-compact"));
+      await openLive(page, [], "top");
+      if (size) await page.setViewportSize(size);
+      await openExportSpace(page);
+      // Sulle pagine la trasclusione riempita, con la provenienza, la formula
+      // composta e l'immagine caricata (ogni blocco sta nella sua fascia).
+      await page.waitForFunction(() =>
+        [".embed[data-embed-page] .export-source", ".math-block .katex", "figure img"]
+          .every((part) => document.querySelector(`.export-slot .print-body ${part}`) !== null), null, { timeout: 15_000 });
+    },
+  },
   // **Le due voci di oggi** (T80, poi il menu ⋯ del prototipo della
   // cornice): nel menu «⋯» di una nota Markdown, «Esporta in PDF…» apre lo
   // spazio «Esporta in PDF» (il vecchio PDF di solo testo non c'è più) ed

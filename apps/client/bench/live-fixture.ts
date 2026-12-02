@@ -11,6 +11,7 @@
 // righe l'una. Cinquanta sezioni fanno 901 righe, quattrocento 7.201.
 
 import RICH_BENCH from "../src/__fixtures__/rich-bench.json";
+import EXPORT_PAGES from "../src/__fixtures__/export-pages-print.json";
 
 /// Dove sta la nota nel vault del banco.
 export const LIVE_DOC = "Guida/Live.md";
@@ -20,7 +21,9 @@ export const LIVE_DOC = "Guida/Live.md";
 /// `head`, se c'è, fa del cursore una selezione da `cursor` a `head`.
 /// `files`, se c'è, mette nel vault altre note che il caso riporta (la
 /// trasclusione viva).
-export type LiveCase = Readonly<{ text: string; cursor: number | null; head?: number; files?: Readonly<Record<string, string>> }>;
+/// `print`, se c'è, è la resa per la stampa che il kernel darebbe alla nota
+/// (una fixture del provider): senza, la stampa usa la resa finta.
+export type LiveCase = Readonly<{ text: string; cursor: number | null; head?: number; files?: Readonly<Record<string, string>>; print?: string }>;
 
 /// La trasclusione viva (T29): la nota riporta le «Decisioni» della riunione,
 /// che stanno in un'altra nota del vault e si scrivono da qui.
@@ -1017,6 +1020,18 @@ export const LIVE_CASES: Readonly<Record<string, LiveCase>> = {
   "esporta-diagrammi": { text: EXPORT_DIAGRAMS_NOTE, cursor: null },
   // Il clic su un blocco della pagina (T76).
   "esporta-blocchi": { text: EXPORT_BLOCKS_NOTE, cursor: null },
+  // Le pagine coi blocchi che «Sintassi di Fub» non ha (ripiegabile, figura,
+  // formula, trasclusione, citazione, la scheda di una nota), con la resa
+  // vera del provider (`crates/fub-format-markdown/tests/ts_bench_print.rs`).
+  "esporta-pagine": {
+    text: EXPORT_PAGES.source,
+    cursor: null,
+    print: EXPORT_PAGES.print,
+    files: {
+      [TRANSCLUSION_ORIGIN]: TRANSCLUSION_MEETING,
+      "Allestimento.md": "---\nicon: 🧰\ndescription: Pianta della sala, luci e percorso.\n---\n# Allestimento\n",
+    },
+  },
   // Il sorgente aperto (T58): il cursore nel recinto, dopo «Posti liberi?».
   "diagramma-sorgente": { text: DIAGRAM_NOTE, cursor: DIAGRAM_NOTE.indexOf("Posti liberi?") + "Posti liberi?".length },
   trasclusione: { text: TRANSCLUSION_NOTE, cursor: null, files: { [TRANSCLUSION_ORIGIN]: TRANSCLUSION_MEETING } },

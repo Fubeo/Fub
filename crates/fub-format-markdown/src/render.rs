@@ -797,10 +797,13 @@ fn render_inline(inline: &Inline, opts: &RenderOptions, out: &mut String) {
             render_inlines(children, opts, out);
             out.push_str("</strong>");
         }
-        // Il duro cambia riga davvero; il morbido è uno spazio — la stessa
-        // resa che il browser dà a un a-capo singolo nel testo.
+        // Il duro cambia riga davvero; il morbido resta l'a capo del
+        // sorgente, come nella resa di riferimento di CommonMark: il browser
+        // lo mostra come uno spazio, e la pelle che tiene le righe
+        // («Interruzioni di riga rigorose» spente, `white-space: pre-line`)
+        // lo mostra come un'interruzione, in Lettura e nel PDF.
         Inline::HardBreak => out.push_str("<br />"),
-        Inline::SoftBreak => out.push(' '),
+        Inline::SoftBreak => out.push('\n'),
         Inline::Code(s) => {
             out.push_str("<code>");
             out.push_str(&escape(s));

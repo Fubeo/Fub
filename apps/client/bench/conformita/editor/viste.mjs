@@ -420,6 +420,31 @@ export const VISTE = {
     },
     app: { scena: "esporta-pdf" },
   },
+  /// Le pagine stampate coi blocchi che «Sintassi di Fub» non ha
+  /// (ripiegabile, figura, formula, nota riportata, scheda, citazione): il
+  /// prototipo allo stesso passo di «esporta-pdf», l'app dalla scena
+  /// `esporta-pdf-pagine`, che stampa la resa vera del provider
+  /// (`src/__fixtures__/export-pages-print.json`). La nota del prototipo non
+  /// ha una citazione: il `prepara` mette nella prima pagina il blocco che
+  /// `pxFlow` scrive per una citazione (`<blockquote class="pq">` in un
+  /// `.px-it.pt-quote`), che le regole del prototipo (riga 1099) vestono.
+  "esporta-pdf-pagine": {
+    stati: TUTTI,
+    prototipo: {
+      prepara: async (page) => {
+        await passo(page, "Esporta in PDF: le pagine vere");
+        await page.waitForSelector("#win .px:not([hidden]) .px-slot .pt-p");
+        await page.evaluate(() => {
+          const dopo = document.querySelector("#win .px:not([hidden]) .px-slot .pt-p");
+          const blocco = document.createElement("div");
+          blocco.className = "px-it pt-quote";
+          blocco.innerHTML = '<blockquote class="pq">Una mostra si allestisce due volte: sulla carta, poi nella sala.</blockquote>';
+          dopo.after(blocco);
+        });
+      },
+    },
+    app: { scena: "esporta-pdf-pagine" },
+  },
   /// La sezione Diagrammi dello spazio (T75): dai due lati aperta, la riga
   /// dei nodi aperta col blu della tavolozza (`#1f4f8f`) scelto; lo stile
   /// resta «Come nella nota», il fondo acceso.

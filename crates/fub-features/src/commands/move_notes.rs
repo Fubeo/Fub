@@ -20,18 +20,18 @@
 
 use super::*;
 
-const P_MOVE: &str = "plan.move";
-const P_MOVE_ROOT: &str = "plan.move_root";
-const D_MOVE: &str = "done.move";
-const D_MOVE_ROOT: &str = "done.move_root";
-const D_MOVE_PARTIAL: &str = "done.move_partial";
-const D_MOVE_PARTIAL_ROOT: &str = "done.move_partial_root";
-const D_MOVE_RELINK: &str = "done.move_relink";
-const D_MOVE_RELINK_ROOT: &str = "done.move_relink_root";
-const D_MOVE_PARTIAL_RELINK: &str = "done.move_partial_relink";
-const D_MOVE_PARTIAL_RELINK_ROOT: &str = "done.move_partial_relink_root";
-const U_MOVE: &str = "undo.move";
-const U_MOVE_ROOT: &str = "undo.move_root";
+const P_MOVE: &str = "plan.move_notes";
+const P_MOVE_ROOT: &str = "plan.move_notes_root";
+const D_MOVE: &str = "done.move_notes";
+const D_MOVE_ROOT: &str = "done.move_notes_root";
+const D_MOVE_PARTIAL: &str = "done.move_notes_partial";
+const D_MOVE_PARTIAL_ROOT: &str = "done.move_notes_partial_root";
+const D_MOVE_RELINK: &str = "done.move_notes_relink";
+const D_MOVE_RELINK_ROOT: &str = "done.move_notes_relink_root";
+const D_MOVE_PARTIAL_RELINK: &str = "done.move_notes_partial_relink";
+const D_MOVE_PARTIAL_RELINK_ROOT: &str = "done.move_notes_partial_relink_root";
+const U_MOVE: &str = "undo.move_notes";
+const U_MOVE_ROOT: &str = "undo.move_notes_root";
 
 /// Il messaggio giusto per la cartella: la radice del vault ha le sue frasi,
 /// perché «in «»» non si legge.

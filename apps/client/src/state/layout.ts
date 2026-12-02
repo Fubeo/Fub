@@ -523,10 +523,11 @@ export function moveTab(id: string, from: number, to: number, l: Layout = layout
 }
 
 /// Sposta una tab da un riquadro a un altro (drag fra gruppi, P06/F21): la
-/// toglie dalla sorgente e la mette in coda alla destinazione, rendendola
-/// attiva. Le appuntate non si spostano per sbaglio: restano dov'erano.
-/// Torna `false` se la tab è appuntata o gli id non reggono.
-export function moveTabToPane(from: string, index: number, to: string, l: Layout = layout): boolean {
+/// toglie dalla sorgente e la mette alla posizione `at` della destinazione
+/// (in coda se manca o non regge), rendendola attiva. Le appuntate non si
+/// spostano per sbaglio: restano dov'erano. Torna `false` se la tab è
+/// appuntata o gli id non reggono.
+export function moveTabToPane(from: string, index: number, to: string, l: Layout = layout, at?: number): boolean {
   const src = l.panes[from];
   const dst = l.panes[to];
   if (!src || !dst || from === to) return false;
@@ -534,8 +535,9 @@ export function moveTabToPane(from: string, index: number, to: string, l: Layout
   const tab = src.tabs[index]!;
   if (tab.pinned) return false;
   if (!removeTab(from, index, l)) return false;
-  dst.tabs.push(tab);
-  dst.active = dst.tabs.length - 1;
+  const slot = at !== undefined && at >= 0 && at <= dst.tabs.length ? at : dst.tabs.length;
+  dst.tabs.splice(slot, 0, tab);
+  dst.active = slot;
   l.focus = to;
   changed();
   return true;

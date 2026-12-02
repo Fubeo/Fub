@@ -7,12 +7,14 @@
 
 use fub_abi::edit::Revision;
 use fub_abi::model::DocId;
+use fub_abi::text::Arg;
 use fub_abi::traits::HostApi;
 use fub_abi::transfer::{
     ConflictPolicy, ImportMode, ImportOutcome, ImportReport, ImportRequest, TransferNote,
 };
 use fub_abi::PluginError;
 
+use crate::notes;
 use crate::receipts;
 
 /// Largest single source accepted without an explicit chunked path.
@@ -144,6 +146,35 @@ pub fn yaml_scalar(raw: &str) -> String {
     }
 }
 
+/// Un numero scritto col punto, senza zeri in testa né separatori delle
+/// migliaia, che un `f64` tiene senza perdite. `007`, un CAP come `00184`,
+/// `1,500`, `1e5` e `+3` restano testo. È la regola unica dei numeri di un
+/// CSV, dall'export di Notion e da ogni altro CSV.
+pub(crate) fn plain_number(value: &str) -> Option<&str> {
+    let digits = value.strip_prefix('-').unwrap_or(value);
+    let (whole, fraction) = match digits.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (digits, None),
+    };
+    let plain = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let ok = plain(whole)
+        && (whole == "0" || !whole.starts_with('0'))
+        && fraction.is_none_or(plain)
+        && whole.len() + fraction.map_or(0, str::len) <= 15;
+    ok.then_some(value)
+}
+
+/// Un testo come valore YAML che torna identico: le virgolette quando un `#`
+/// o un carattere di controllo cambierebbero la lettura. È la regola delle
+/// proprietà di testo di Notion, dallo ZIP e dall'API.
+pub(crate) fn yaml_text(raw: &str) -> String {
+    if raw.contains('#') || raw.chars().any(char::is_control) {
+        serde_json::to_string(raw).expect("UTF-8 string is JSON-serializable")
+    } else {
+        yaml_scalar(raw)
+    }
+}
+
 /// A property name as a YAML key that reads back as the same text: bare when
 /// it is a plain name (`Stato di lettura`, `Città`), JSON-quoted when a `:`,
 /// a `#`, a leading special character or a typed look (`2021`, `true`) would
@@ -261,8 +292,14 @@ pub fn resolve_destination(
         (true, ConflictPolicy::Rename) => {
             let free = host.free_name(&wanted);
             log.push(
-                TransferNote::warning(format!("`{wanted}` exists already: imported as `{free}`"))
-                    .about(entry.to_string()),
+                notes::warning(
+                    notes::NAME_TAKEN,
+                    vec![
+                        Arg::text("wanted", wanted.as_str()),
+                        Arg::text("free", free.as_str()),
+                    ],
+                )
+                .about(entry.to_string()),
             );
             (free, ImportOutcome::Created)
         }
@@ -290,8 +327,14 @@ pub fn resolve_binary_destination(
         (true, ConflictPolicy::Rename) => {
             let free = host.free_name(&wanted);
             log.push(
-                TransferNote::warning(format!("`{wanted}` exists already: imported as `{free}`"))
-                    .about(entry),
+                notes::warning(
+                    notes::NAME_TAKEN,
+                    vec![
+                        Arg::text("wanted", wanted.as_str()),
+                        Arg::text("free", free.as_str()),
+                    ],
+                )
+                .about(entry),
             );
             (free, ImportOutcome::Created)
         }

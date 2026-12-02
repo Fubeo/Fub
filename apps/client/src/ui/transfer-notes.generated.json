@@ -1,0 +1,369 @@
+{
+  "_": "File generato da crates/fub-importers/tests/ts_transfer_notes.rs, non modificare a mano; rigenera con UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes",
+  "testi": {
+    "markdown.import.name_taken": {
+      "it": "«{wanted}» c'era già: entra come «{free}»",
+      "en": "`{wanted}` exists already: imported as `{free}`"
+    },
+    "markdown.import.summary": {
+      "it": "{links} collegamenti, {tags} tag, {headings} titoli",
+      "en": "{links} link, {tags} tag, {headings} heading"
+    },
+    "transfer.archive.database_rows_left_out": {
+      "it": "L'importazione si è fermata a {limit} note: {rows} righe di questo database restano soltanto nel suo CSV",
+      "en": "stopped after {limit} notes; {rows} rows of this database stay only in its CSV"
+    },
+    "transfer.archive.entry_escapes": {
+      "it": "«{entry}» uscirebbe dalla cartella dell'archivio: non è entrato",
+      "en": "entry `{entry}` escapes the archive root: skipped"
+    },
+    "transfer.asset_kept": {
+      "it": "File entrato identico, byte per byte (sha256:{sha})",
+      "en": "binary asset preserved byte-for-byte (sha256:{sha})"
+    },
+    "transfer.connector.airtable_formulas_kept": {
+      "it": "Formule e rollup restano come valori calcolati; le relazioni restano come link [[nome]]",
+      "en": "formulas/rollups kept as computed values; relations kept as [[name]] links"
+    },
+    "transfer.connector.airtable_table_failed": {
+      "it": "La tabella «{table}» non è stata letta: {reason}",
+      "en": "table `{table}`: {reason}"
+    },
+    "transfer.connector.attachment_not_placed": {
+      "it": "L'allegato «{name}» non è stato messo nel vault ({reason}): la nota tiene il suo URL",
+      "en": "attachment `{name}` not placed ({reason}): the note keeps its URL"
+    },
+    "transfer.connector.database_formulas": {
+      "it": "Database «{title}»: formule e rollup restano come valori, le viste non sono tradotte (segnalate riga per riga)",
+      "en": "database `{title}`: formulas/rollups kept as values, views not translated (reported per row)"
+    },
+    "transfer.connector.database_formulas_untitled": {
+      "it": "Database senza titolo: formule e rollup restano come valori, le viste non sono tradotte (segnalate riga per riga)",
+      "en": "database `Database`: formulas/rollups kept as values, views not translated (reported per row)"
+    },
+    "transfer.connector.download_error": {
+      "it": "Allegato «{url}» non scaricato: {reason}; la nota tiene il suo URL",
+      "en": "attachment `{url}` not downloaded: {reason}; the note keeps its URL"
+    },
+    "transfer.connector.download_expired": {
+      "it": "Allegato «{url}» non scaricato: HTTP {status} (il link firmato è probabilmente scaduto: importa di nuovo); la nota tiene il suo URL",
+      "en": "attachment `{url}` not downloaded: HTTP {status} (the signed link has probably expired: import again); the note keeps its URL"
+    },
+    "transfer.connector.download_interrupted": {
+      "it": "Allegato «{url}» non scaricato: la risposta si è interrotta ({received} di {expected} byte); la nota tiene il suo URL",
+      "en": "attachment `{url}` not downloaded: the response was interrupted ({received} of {expected} bytes); the note keeps its URL"
+    },
+    "transfer.connector.download_status": {
+      "it": "Allegato «{url}» non scaricato: HTTP {status}; la nota tiene il suo URL",
+      "en": "attachment `{url}` not downloaded: HTTP {status}; the note keeps its URL"
+    },
+    "transfer.connector.download_too_large": {
+      "it": "Allegato «{url}» non scaricato: più grande di {limit} MiB; la nota tiene il suo URL",
+      "en": "attachment `{url}` not downloaded: larger than {limit} MiB; the note keeps its URL"
+    },
+    "transfer.connector.nested_too_deep": {
+      "it": "I blocchi annidati oltre {limit} livelli non sono stati scaricati",
+      "en": "blocks nested deeper than {limit} levels were not fetched"
+    },
+    "transfer.connector.rate_limited": {
+      "it": "{owner}: troppe richieste (429), nuovo tentativo {attempt}/{retries} tra {wait} s",
+      "en": "{owner}: rate limited (429), retry {attempt}/{retries} after {wait}s"
+    },
+    "transfer.connector.row_formula_kept": {
+      "it": "Riga «{title}»: la formula «{property}» resta come valore (non tradotta)",
+      "en": "row `{title}`: formula `{property}` kept as value (not translated)"
+    },
+    "transfer.connector.row_rollup_kept": {
+      "it": "Riga «{title}»: il rollup «{property}» resta come valore (non tradotto)",
+      "en": "row `{title}`: rollup `{property}` kept as value (not translated)"
+    },
+    "transfer.csv.formula_cell": {
+      "it": "Cella con una formula di foglio di calcolo, preceduta da un apostrofo: il Markdown esatto resta recuperabile da source_json, quando la colonna è attiva",
+      "en": "spreadsheet-formula cell prefixed with apostrophe; exact Markdown remains recoverable from source_json when enabled"
+    },
+    "transfer.csv.key_dropped_kept": {
+      "it": "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: resta nella colonna source_json",
+      "en": "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); preserved in source_json column"
+    },
+    "transfer.csv.key_dropped_omitted": {
+      "it": "La proprietà «{property}» non entra in una cella CSV semplice in {count} note: è omessa",
+      "en": "key `{property}` cannot be represented as a scalar CSV cell in {count} note(s); omitted"
+    },
+    "transfer.csv.summary_forced_char_convertible": {
+      "it": "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: sì",
+      "en": "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: true"
+    },
+    "transfer.csv.summary_forced_char_not_convertible": {
+      "it": "Righe: {rows}, separatore «{delimiter}» (forzato), convertibile in Base: no",
+      "en": "{rows} rows, delimiter `{delimiter}` (forced), convertible_to_base: false"
+    },
+    "transfer.csv.summary_forced_tab_convertible": {
+      "it": "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: sì",
+      "en": "{rows} rows, delimiter `tab` (forced), convertible_to_base: true"
+    },
+    "transfer.csv.summary_forced_tab_not_convertible": {
+      "it": "Righe: {rows}, separatore tabulazione (forzato), convertibile in Base: no",
+      "en": "{rows} rows, delimiter `tab` (forced), convertible_to_base: false"
+    },
+    "transfer.csv.summary_sniffed_char_convertible": {
+      "it": "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: sì",
+      "en": "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: true"
+    },
+    "transfer.csv.summary_sniffed_char_not_convertible": {
+      "it": "Righe: {rows}, separatore «{delimiter}» (rilevato), convertibile in Base: no",
+      "en": "{rows} rows, delimiter `{delimiter}` (sniffed), convertible_to_base: false"
+    },
+    "transfer.csv.summary_sniffed_tab_convertible": {
+      "it": "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: sì",
+      "en": "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: true"
+    },
+    "transfer.csv.summary_sniffed_tab_not_convertible": {
+      "it": "Righe: {rows}, separatore tabulazione (rilevato), convertibile in Base: no",
+      "en": "{rows} rows, delimiter `tab` (sniffed), convertible_to_base: false"
+    },
+    "transfer.csv.with_meta_off": {
+      "it": "«with_meta=false» omette la colonna reversibile «source_json»: si esportano solo il corpo e le proprietà scalari",
+      "en": "with_meta=false omits the reversible source_json column; only body and scalar properties are exported"
+    },
+    "transfer.enex.encrypted": {
+      "it": "Un blocco cifrato resta cifrato: non viene decifrato, il contenuto resta come riferimento al testo cifrato",
+      "en": "encrypted span kept encrypted: not decrypted, content preserved as ciphertext reference"
+    },
+    "transfer.enex.evernote_links": {
+      "it": "I link evernote:// restano come sono scritti: nel vault non hanno equivalente",
+      "en": "evernote:// links preserved verbatim (no vault equivalent)"
+    },
+    "transfer.enex.ink": {
+      "it": "Il contenuto a inchiostro non ha equivalente nel vault: è citato, non convertito",
+      "en": "ink content has no vault equivalent: referenced, not converted"
+    },
+    "transfer.enex.resource_encoding": {
+      "it": "La risorsa «{name}» usa la codifica «{encoding}»: resta solo come riferimento",
+      "en": "resource `{name}` uses encoding `{encoding}`: kept as reference only"
+    },
+    "transfer.enex.resource_md5": {
+      "it": "La risorsa «{name}» porta un digest MD5 di Evernote: il suo SHA-256 è registrato, ma l'MD5 non è verificato",
+      "en": "resource `{name}` supplies an Evernote MD5 digest; its SHA-256 is recorded but MD5 is not verified"
+    },
+    "transfer.enex.resource_too_big": {
+      "it": "La risorsa «{name}» supera i 32 MiB: resta solo come riferimento",
+      "en": "resource `{name}` exceeds 32 MiB: kept as reference only"
+    },
+    "transfer.enex.resource_undecodable": {
+      "it": "La risorsa «{name}» non è decodificabile ({reason}): resta solo come riferimento",
+      "en": "resource `{name}` undecodable ({reason}): kept as reference only"
+    },
+    "transfer.export_html.embed_cycle": {
+      "it": "«{name}» si incorpora in un giro: la seconda volta resta il suo nome",
+      "en": "`{name}` embeds itself in a loop: the second time its name stays"
+    },
+    "transfer.export_html.embed_too_deep": {
+      "it": "«{name}» è incorporata oltre il quarto livello: resta il suo nome",
+      "en": "`{name}` is embedded beyond the fourth level: its name stays"
+    },
+    "transfer.export_html.image_too_big": {
+      "it": "«{name}» è oltre il tetto delle immagini del file",
+      "en": "`{name}` is over the image limit of the file"
+    },
+    "transfer.export_html.interactive_parts": {
+      "it": "Le parti interattive ({kinds}) le disegna soltanto Fub: nel file resta un riquadro col loro nome",
+      "en": "interactive parts ({kinds}) are drawn only by Fub: the file keeps a box with their name"
+    },
+    "transfer.export_html.not_in_vault": {
+      "it": "«{name}» non si trova nel vault",
+      "en": "`{name}` is not in the vault"
+    },
+    "transfer.export_html.not_rendered": {
+      "it": "Non si rende: {reason}",
+      "en": "could not render: {reason}"
+    },
+    "transfer.export_html.remote_images": {
+      "it": "{count} immagini remote restano un collegamento: il file non carica niente da fuori",
+      "en": "{count} remote images stay a link: the file loads nothing from outside"
+    },
+    "transfer.failed": {
+      "it": "Non riuscito: {reason}",
+      "en": "Failed: {reason}"
+    },
+    "transfer.html.asset_limit": {
+      "it": "Raggiunto il tetto di immagini: le altre restano come indirizzi",
+      "en": "asset limit reached, extra images kept as URLs"
+    },
+    "transfer.html.body_truncated": {
+      "it": "Corpo troncato per stare nel limite di cattura di 1 MiB",
+      "en": "body truncated to fit the 1 MiB capture limit"
+    },
+    "transfer.html.element_dropped": {
+      "it": "Contenuto di <{tag}> scartato",
+      "en": "dropped <{tag}> content"
+    },
+    "transfer.html.event_handler_dropped": {
+      "it": "Attributo con un gestore di evento scartato",
+      "en": "dropped event handler attribute"
+    },
+    "transfer.html.image_kept_as_alt": {
+      "it": "Immagine non http tenuta come testo alternativo (data: e blob: non vengono mai caricati)",
+      "en": "non-http image kept as alt text (data:/blob: never fetched)"
+    },
+    "transfer.html.javascript_url_dropped": {
+      "it": "Indirizzo javascript: scartato",
+      "en": "dropped javascript: URL"
+    },
+    "transfer.html.link_kept_as_text": {
+      "it": "Link non http tenuto come testo",
+      "en": "kept non-http link as text"
+    },
+    "transfer.html.list_too_deep": {
+      "it": "Elenco annidato oltre {limit} livelli: resta a quel livello",
+      "en": "list nesting deeper than {limit} levels kept at that level"
+    },
+    "transfer.html.remote_images": {
+      "it": "Immagini remote tenute come indirizzi, non scaricate: {count}",
+      "en": "{count} remote image(s) kept as URLs, not downloaded"
+    },
+    "transfer.html.selection_only": {
+      "it": "Convertito solo dalla selezione",
+      "en": "converted from selection only"
+    },
+    "transfer.json.bear_links": {
+      "it": "I link e gli allegati specifici di Bear restano nel testo della fonte: gli allegati citati richiedono l'esportazione originale",
+      "en": "Bear-specific links and attachments retained in source text; referenced assets require their original export"
+    },
+    "transfer.json.craft_links": {
+      "it": "I collegamenti Craft non standard restano come sono scritti",
+      "en": "non-standard Craft links kept verbatim"
+    },
+    "transfer.json.generic": {
+      "it": "Nessuna corrispondenza precisa: la struttura resta come testo della fonte",
+      "en": "no specific mapping: structure preserved as source text"
+    },
+    "transfer.json.keep_reminders": {
+      "it": "Promemoria e assegnatari non ricostruibili: dichiarati",
+      "en": "reminders/assignees not reconstructible: declared"
+    },
+    "transfer.json.key_as_text": {
+      "it": "«{key}» resta come testo (non traducibile)",
+      "en": "`{key}` preserved as text (not translatable)"
+    },
+    "transfer.json.logseq_refs": {
+      "it": "I riferimenti a blocchi restano come sono scritti",
+      "en": "block references kept verbatim"
+    },
+    "transfer.json.roam_refs": {
+      "it": "I riferimenti a blocchi ((uid)) restano come sono scritti: nel vault non hanno equivalente",
+      "en": "block references ((uid)) kept verbatim (no vault equivalent)"
+    },
+    "transfer.limit.entries_skipped": {
+      "it": "L'importazione si è fermata a {limit} note: le altre voci non sono entrate",
+      "en": "stopped after {limit} notes; remaining entries skipped"
+    },
+    "transfer.limit.reached": {
+      "it": "L'importazione si è fermata a {limit} note",
+      "en": "stopped after {limit} notes"
+    },
+    "transfer.limit.rows_skipped": {
+      "it": "L'importazione si è fermata a {limit} note: le altre righe non sono entrate",
+      "en": "stopped after {limit} notes; remaining rows skipped"
+    },
+    "transfer.name_taken": {
+      "it": "«{wanted}» c'era già: entra come «{free}»",
+      "en": "`{wanted}` exists already: imported as `{free}`"
+    },
+    "transfer.notion.aside_unclosed": {
+      "it": "Un richiamo di Notion (`<aside>`) non ha la fine: resta com'è scritto",
+      "en": "a Notion callout (`<aside>`) has no end: kept as written"
+    },
+    "transfer.notion.block_unmapped": {
+      "it": "Il blocco di tipo «{kind}» non ha un corrispondente: resta il suo testo",
+      "en": "block type `{kind}` has no mapping: text kept"
+    },
+    "transfer.notion.breadcrumb_dropped": {
+      "it": "Il blocco «percorso» (`breadcrumb`) non entra: Fub mostra il percorso nell'intestazione",
+      "en": "block `breadcrumb` dropped: Fub shows the path in the header"
+    },
+    "transfer.notion.column_date_ranges": {
+      "it": "Database Notion «{database}»: la colonna «{header}» ha intervalli di date: l'inizio resta in «{header}», la fine va in «{end}»",
+      "en": "Notion database `{database}`: column `{header}` has date ranges: the start stays in `{header}`, the end goes in `{end}`"
+    },
+    "transfer.notion.column_mixed_dates": {
+      "it": "Database Notion «{database}»: la colonna «{header}» resta testo: {others} valori su {total} non sono date di Notion (per esempio «{example}»)",
+      "en": "Notion database `{database}`: column `{header}` stays text: {others} of {total} values are not a Notion date (such as `{example}`)"
+    },
+    "transfer.notion.columns_booleans": {
+      "it": "Database di Notion «{name}»: colonne lette come vero/falso: {columns}",
+      "en": "Notion database `{name}`: columns read as true/false: {columns}"
+    },
+    "transfer.notion.columns_dates": {
+      "it": "Database di Notion «{name}»: colonne lette come date: {columns}",
+      "en": "Notion database `{name}`: columns read as dates: {columns}"
+    },
+    "transfer.notion.columns_numbers": {
+      "it": "Database di Notion «{name}»: colonne lette come numeri: {columns}",
+      "en": "Notion database `{name}`: columns read as numbers: {columns}"
+    },
+    "transfer.notion.database_failed": {
+      "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note: {reason}",
+      "en": "Notion database `{name}` kept as a file, its rows did not become notes: {reason}"
+    },
+    "transfer.notion.database_not_text": {
+      "it": "Il database di Notion «{name}» resta un file e le sue righe non diventano note: non è testo UTF-8",
+      "en": "Notion database `{name}` kept as a file, its rows did not become notes: it is not UTF-8 text"
+    },
+    "transfer.notion.database_rows": {
+      "it": "Database di Notion «{name}»: {rows} righe, {joined} unite alla loro pagina, {alone} soltanto dal CSV; il CSV resta come file",
+      "en": "Notion database `{name}`: {rows} rows, {joined} joined with their page, {alone} from the CSV alone; the CSV stays as a file"
+    },
+    "transfer.notion.database_skipped": {
+      "it": "Il database «{title}» non entra con la pagina: importalo da solo ({url})",
+      "en": "database `{title}` not imported with the page: import it on its own ({url})"
+    },
+    "transfer.notion.mention_kept": {
+      "it": "La menzione di tipo «{kind}» resta come testo",
+      "en": "mention `{kind}` kept as its text"
+    },
+    "transfer.notion.property_date_ranges": {
+      "it": "Database Notion «{database}»: la proprietà «{key}» ha intervalli di date: l'inizio resta in «{key}», la fine va in «{end}»",
+      "en": "Notion database `{database}`: property `{key}` has date ranges: the start stays in `{key}`, the end goes in `{end}`"
+    },
+    "transfer.notion.property_dates_unread": {
+      "it": "Database Notion «{database}»: proprietà «{key}»: {count} date su {total} restano testo, Fub non le legge come date (per esempio «{example}»)",
+      "en": "Notion database `{database}`: property `{key}`: {count} of {total} dates stay text, they are not a date Fub reads (such as `{example}`)"
+    },
+    "transfer.notion.property_unknown_shape": {
+      "it": "Database Notion «{database}»: proprietà «{key}»: Fub non ha una forma per «{shape}», {count} valori restano come testo JSON di Notion",
+      "en": "Notion database `{database}`: property `{key}`: Fub has no form for `{shape}`, {count} value(s) stay as Notion's JSON text"
+    },
+    "transfer.notion.renamed": {
+      "it": "Export di Notion: {count} nomi hanno perso l'id di Notion, e i collegamenti li seguono",
+      "en": "Notion export: {count} names without their Notion id, links follow them"
+    },
+    "transfer.notion.table_without_header": {
+      "it": "Tabella senza riga d'intestazione: la prima riga è diventata l'intestazione",
+      "en": "table without a header row: the first row became the header"
+    },
+    "transfer.opml.flattened": {
+      "it": "Nessun elemento «outline» in OPML: il file è stato appiattito in modo generico",
+      "en": "no OPML outlines: flattened generically"
+    },
+    "transfer.opml.truncated": {
+      "it": "OPML troncato a 10 000 elementi «outline»",
+      "en": "OPML truncated at 10 000 outlines"
+    },
+    "transfer.textpack.asset_listed": {
+      "it": "Allegato conservato: {asset}",
+      "en": "asset preserved: {asset}"
+    },
+    "transfer.textpack.asset_preserved": {
+      "it": "Allegato «{name}» entrato identico, byte per byte (sha256:{sha})",
+      "en": "asset `{name}` preserved byte-for-byte (sha256:{sha})"
+    },
+    "transfer.textpack.info_key_unmapped": {
+      "it": "La chiave «{key}» di info.json non ha un corrispondente: è riportata nel rapporto delle perdite",
+      "en": "info.json key `{key}` has no mapping: kept in the loss report"
+    },
+    "transfer.textpack.version_1": {
+      "it": "Textbundle versione 1: importato in modo transitorio",
+      "en": "textbundle version 1: imported transitionally"
+    }
+  }
+}

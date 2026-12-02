@@ -176,6 +176,15 @@ pezzi copre la mappa, quante differenze restano e quanto si vedono.
 | 2026-11-21 | `PLAN-ui/editor.html` (`piano/editor-completo`) | `25299965f` | [La conformità dell'editor al prototipo](2026-11-21-conformita-editor.md), con [le differenze area per area](2026-11-21-conformita-editor-aree.md) |
 | 2026-11-29 | `PLAN-ui/editor.html` (`piano/editor-completo`, `9a4cf1e94`) | ramo `integra/editor-cornice-1` | [L'editor come la cornice nuova: il referto per giri](2026-11-29-editor-come-cornice.md) |
 
+## Il foglio nella nota
+
+Quanto costa ciò che il foglio incorporato in una nota aggiunge a ogni
+cella, sul banco.
+
+| Data | Foglio | Macchina | Pagina |
+|---|---|---|---|
+| 2026-11-29 | 3000 righe per 20 colonne, Chromium del banco | Intel Core i5-13600KF, condivisa e carica | [Il costo dei ruoli delle celle](2026-11-29-foglio-nota-ruoli.md) |
+
 ## I gesti dell'editor
 
 Quali gesti del prototipo l'app fa uguali, e quali no: un inventario per

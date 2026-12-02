@@ -39,6 +39,31 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(VIEW_TITLE, "Cronologia")
             .with(NO_ACTIVE_DOC, "Nessuna nota aperta.")
             .with(EMPTY, "Nessuna versione.")
+            .with(
+                EMPTY_FIRST,
+                "La prima nasce quando salvi una modifica a questa nota, e poi una a ogni salvataggio.",
+            )
+            .with(
+                EMPTY_FIRST_INTERVAL,
+                "La prima nasce quando salvi una modifica a questa nota. Delle ultime 24 ore \
+                 ne resta una ogni {minutes} minuti, più l'ultima.",
+            )
+            .with(
+                EMPTY_FIRST_INTERVAL_ONE,
+                "La prima nasce quando salvi una modifica a questa nota. Delle ultime 24 ore \
+                 ne resta una al minuto, più l'ultima.",
+            )
+            .with(
+                EMPTY_TOO_LARGE,
+                "Questo file supera {limit} MiB: il versioning non lo fotografa.",
+            )
+            .with(EMPTY_OFF, "Il versioning è spento.")
+            .with(
+                EMPTY_OFF_DETAIL,
+                "Finché è spento non nasce nessuna versione. Si riaccende in \
+                 Impostazioni › Vault, alla voce «Versioning».",
+            )
+            .with(OPEN_SETTINGS, "Apri le Impostazioni")
             .with(COUNT, "Versioni: {count}")
             .with(CURRENT, "Versione attuale")
             .with(SIZE, "{size} byte")
@@ -66,6 +91,10 @@ pub fn catalog() -> Vec<StringCatalog> {
                 DIFF_SUMMARY,
                 "Rispetto a questa versione, la nota attuale ha {added} righe in più e {removed} in meno.",
             )
+            .with(
+                DIFF_SUMMARY_ONE,
+                "Rispetto a questa versione, la nota attuale ha 1 riga in più e {removed} in meno.",
+            )
             .with(DIFF_SAME, "Nessuna differenza: la nota attuale è identica.")
             .with(
                 DIFF_ENDINGS,
@@ -76,7 +105,9 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Troppe righe diverse per un confronto riga per riga ({lines}).",
             )
             .with(DIFF_SKIPPED, "… {count} righe uguali")
+            .with(DIFF_SKIPPED_ONE, "… 1 riga uguale")
             .with(DIFF_TRUNCATED, "… altre {count} righe non mostrate")
+            .with(DIFF_TRUNCATED_ONE, "… un'altra riga non mostrata")
             .with(
                 DIFF_BINARY,
                 "Una delle due versioni non è testo: il confronto riga per riga non si applica.",
@@ -197,6 +228,31 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(VIEW_TITLE, "History")
             .with(NO_ACTIVE_DOC, "No note open.")
             .with(EMPTY, "No versions.")
+            .with(
+                EMPTY_FIRST,
+                "The first one is made when you save a change to this note, then one at every save.",
+            )
+            .with(
+                EMPTY_FIRST_INTERVAL,
+                "The first one is made when you save a change to this note. Of the last 24 \
+                 hours, one every {minutes} minutes is kept, plus the latest.",
+            )
+            .with(
+                EMPTY_FIRST_INTERVAL_ONE,
+                "The first one is made when you save a change to this note. Of the last 24 \
+                 hours, one per minute is kept, plus the latest.",
+            )
+            .with(
+                EMPTY_TOO_LARGE,
+                "This file exceeds {limit} MiB: versioning does not photograph it.",
+            )
+            .with(EMPTY_OFF, "Versioning is off.")
+            .with(
+                EMPTY_OFF_DETAIL,
+                "While it is off no version is made. Turn it back on in \
+                 Settings › Vault, under «Versioning».",
+            )
+            .with(OPEN_SETTINGS, "Open Settings")
             .with(COUNT, "Versions: {count}")
             .with(CURRENT, "Current version")
             .with(SIZE, "{size} bytes")
@@ -224,6 +280,10 @@ pub fn catalog() -> Vec<StringCatalog> {
                 DIFF_SUMMARY,
                 "Compared with this version, the current note has {added} more lines and {removed} fewer.",
             )
+            .with(
+                DIFF_SUMMARY_ONE,
+                "Compared with this version, the current note has 1 more line and {removed} fewer.",
+            )
             .with(DIFF_SAME, "No difference: the current note is identical.")
             .with(
                 DIFF_ENDINGS,
@@ -234,7 +294,9 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Too many differing lines for a line-by-line comparison ({lines}).",
             )
             .with(DIFF_SKIPPED, "… {count} identical lines")
+            .with(DIFF_SKIPPED_ONE, "… 1 identical line")
             .with(DIFF_TRUNCATED, "… {count} more lines not shown")
+            .with(DIFF_TRUNCATED_ONE, "… 1 more line not shown")
             .with(
                 DIFF_BINARY,
                 "One of the two versions is not text: a line-by-line comparison does not apply.",

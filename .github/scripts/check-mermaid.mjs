@@ -2,15 +2,19 @@
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
+import { markdownUnder } from "./doc-files.mjs";
 
 const root = process.cwd();
 
-function walk(dir) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? walk(full) : [full];
-  });
+/// Le pagine di `docs/` e la pagina d'ingresso del repository: il README apre
+/// con il diagramma dell'architettura, ed è il primo che si legge. Le pagine
+/// vengono da `markdownUnder`, che salta le cartelle nascoste: prima un
+/// `docs/.fub/` lasciato da un vault locale veniva letto e disegnato come un
+/// documento (P-35, #509).
+function documentFiles(base) {
+  return [...markdownUnder(path.join(base, "docs")), path.join(base, "README.md")];
 }
 
 function blocks(file) {
@@ -119,18 +123,29 @@ function structural(block) {
     console.error("autoprova Mermaid fallita:", JSON.stringify({ doubled, repeated, shapes }));
     process.exit(1);
   }
+  // I documenti letti: niente dai dati di un vault dentro `docs/`.
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "fub-mermaid-"));
+  let listed;
+  try {
+    for (const name of ["README.md", "docs/a.md", "docs/sotto/b.md", "docs/.fub/data/c.md"]) {
+      fs.mkdirSync(path.dirname(path.join(scratch, name)), { recursive: true });
+      fs.writeFileSync(path.join(scratch, name), "# x\n");
+    }
+    listed = documentFiles(scratch).map((file) => path.relative(scratch, file).split(path.sep).join("/")).sort();
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+  if (JSON.stringify(listed) !== JSON.stringify(["README.md", "docs/a.md", "docs/sotto/b.md"])) {
+    console.error("autoprova Mermaid fallita: documenti letti", JSON.stringify(listed));
+    process.exit(1);
+  }
   if (process.argv.includes("--self-test")) {
     console.log("autoprova Mermaid: ok.");
     process.exit(0);
   }
 }
 
-// Le pagine di `docs/` e la pagina d'ingresso del repository: il README apre
-// con il diagramma dell'architettura, ed è il primo che si legge.
-const files = [
-  ...walk(path.join(root, "docs")).filter((file) => file.endsWith(".md")),
-  path.join(root, "README.md"),
-];
+const files = documentFiles(root);
 let allBlocks = [];
 try {
   allBlocks = files.flatMap(blocks);

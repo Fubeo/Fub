@@ -132,6 +132,49 @@ fn every_template_command_is_offered_in_the_slash_menu() {
     }
 }
 
+/// Ogni campo che nomina un modello lo dichiara (UX-311): la shell propone le
+/// note della cartella dei modelli per nome invece di farne scrivere il
+/// percorso. La forma nomina un'impostazione che questo componente dichiara
+/// davvero, se no la shell cercherebbe una cartella che nessuno tiene.
+#[test]
+fn every_template_field_offers_the_vault_templates() {
+    let folder = TemplateCommands::settings()
+        .into_iter()
+        .find(|s| s.key == TEMPLATES_FOLDER_KEY)
+        .expect("la cartella dei modelli è un'impostazione di questo componente");
+    assert_eq!(folder.key, TEMPLATES_FOLDER_KEY);
+    let mut shaped = Vec::new();
+    for spec in TemplateCommands::specs() {
+        for param in spec.params.iter().filter(|p| p.name == TEMPLATE) {
+            assert_eq!(
+                param.kind,
+                ParamKind::Text,
+                "{}: resta un testo libero",
+                spec.id
+            );
+            assert_eq!(
+                param.shape,
+                Some(ParamShape::note_in_folder(
+                    TEMPLATE_ID,
+                    TEMPLATES_FOLDER_KEY
+                )),
+                "{}",
+                spec.id
+            );
+            shaped.push(spec.id.clone());
+        }
+    }
+    for id in [
+        NOTES_FROM_TEMPLATE,
+        NOTES_INSERT_TEMPLATE,
+        NOTES_DAILY,
+        NOTES_UNIQUE,
+        NOTES_EXTRACT,
+    ] {
+        assert!(shaped.iter().any(|s| s == id), "{id} non propone i modelli");
+    }
+}
+
 fn ctx_for(date: &str) -> Ctx {
     Ctx {
         date: date.into(),
@@ -723,4 +766,63 @@ fn the_daily_folder_and_name_say_that_they_add_up() {
             "{language}: cercando «{word}» la cartella non si trova"
         );
     }
+}
+
+/// Il segno di modello: un testo che è il segno diventa vuoto, un elenco
+/// perde solo le voci che lo sono, il resto non si tocca. Maiuscole, spazi e
+/// il `#` dei tag non contano; un valore che contiene la parola senza esserla
+/// non è un segno.
+#[test]
+fn the_template_mark_is_only_the_value_that_says_template() {
+    let host = MemoryHost::new();
+    let marks = marks::marks(&host);
+    assert_eq!(marks, vec!["modello".to_string(), "template".to_string()]);
+    let json = |raw: &str| serde_json::from_str::<serde_json::Value>(raw).unwrap();
+    assert_eq!(
+        marks::unmarked(&json(r#""modello""#), &marks),
+        Some(json(r#""""#))
+    );
+    assert_eq!(
+        marks::unmarked(&json(r#"" Modello ""#), &marks),
+        Some(json(r#""""#))
+    );
+    assert_eq!(
+        marks::unmarked(&json(r##"["#template", "riunione"]"##), &marks),
+        Some(json(r#"["riunione"]"#))
+    );
+    for untouched in [
+        r#""riunione""#,
+        r#""modello di lettera""#,
+        r#"["riunione"]"#,
+        "3",
+        "true",
+        "null",
+        r#"{"tipo": "modello"}"#,
+    ] {
+        assert_eq!(
+            marks::unmarked(&json(untouched), &marks),
+            None,
+            "{untouched}"
+        );
+    }
+}
+
+/// Nell'inserimento al cursore una proprietà che era soltanto il segno non
+/// arriva; un elenco porta le voci che restano.
+#[test]
+fn inserted_properties_leave_the_template_mark_behind() {
+    let host = MemoryHost::new();
+    let props = vec![
+        ("categoria".to_string(), r#""modello""#.to_string()),
+        ("tags".to_string(), r#"["template","riunione"]"#.to_string()),
+        ("solo".to_string(), r#"["template"]"#.to_string()),
+        ("stato".to_string(), r#""da fare""#.to_string()),
+    ];
+    assert_eq!(
+        marks::unmarked_properties(&host, props),
+        vec![
+            ("tags".to_string(), r#"["riunione"]"#.to_string()),
+            ("stato".to_string(), r#""da fare""#.to_string()),
+        ]
+    );
 }

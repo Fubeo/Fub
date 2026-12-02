@@ -49,10 +49,12 @@ stampa).
   dice. Oltre 500 note lo spazio non si apre e chiede di esportarne meno.
 - Le note si salvano all'apertura e si seguono come una nota sola: una
   nota che cambia in un riquadro rifà le pagine.
-- «Esporta» passa per ora dalla stampa del sistema, come per una nota sola.
-  Il comando che scrive il PDF di più note (`pdf.write_book`) ne fa un
-  lavoro solo, che si annulla dal centro attività (vedi
-  [il formato](../reference/pdf-export-format.md#più-note-in-un-pdf)).
+- «Esporta» passa per ora dalla stampa del sistema: prima di aprirla un
+  dialogo lo dice («scegli «Salva come PDF»») e si può rinunciare. Il
+  comando che scrive il PDF di più note (`pdf.write_book`) ne fa un lavoro
+  solo, che si annulla dal centro attività (vedi
+  [il formato](../reference/pdf-export-format.md#più-note-in-un-pdf)), ma
+  lo spazio non lo usa ancora.
 
 ## Che cosa c'è
 
@@ -108,10 +110,21 @@ e [`export/sections/colors.ts`](../../apps/client/src/export/sections/colors.ts)
   sul corpo del tema; i titoli nel carattere dei titoli, col loro spazio
   sopra e sotto; il richiamo sul fondo dei riquadri con un filo d'accento a
   sinistra e il titolo nell'accento, senza bordo né cerchietto del tipo; il
-  compito con una casella piccola quanto il corpo; la tabella larga quanto
-  la colonna, coi fili che si toccano, nel carattere dei titoli
+  compito con una casella piccola quanto il corpo; la voce di un elenco
+  puntato col pallino nell'accento, quella di un elenco numerato col numero
+  nel testo secondario; la tabella larga quanto la colonna, coi fili che si
+  toccano, nel carattere dei titoli
   ([`skin/export-pagina.css`](../../apps/client/src/theme/scrittoio/skin/export-pagina.css)).
-  Il PDF esce così.
+  Il PDF esce così: il pallino e il numero sono elementi veri della pagina
+  ([`content/lists.ts`](../../apps/client/src/export/content/lists.ts)),
+  perché il PDF si scrive da ciò che la pagina contiene e un segno
+  disegnato dal browser non ci arriverebbe.
+- Gli a capo seguono la Lettura e la stessa impostazione, «Interruzioni di
+  riga rigorose» (`editor.strict-line-breaks`): accesa, come di serie, un a
+  capo singolo nel testo è uno spazio e le righe di un paragrafo si
+  uniscono, come in CommonMark; spenta, ogni a capo resta un a capo, in
+  Lettura e sulla pagina. Per un a capo che resti sempre, due spazi o una
+  barra rovesciata a fine riga.
 
 ## Caratteri e Pagina
 
@@ -301,8 +314,8 @@ tutti: lo stile di un diagramma solo conta le posizioni dentro una nota.
   `vectorOf` di `export/vectors.ts`) passa il disegno di un diagramma con i
   suoi colori scritti sugli elementi e le scritte come testo, che nel PDF
   si seleziona. Le radici e le frecce delle formule sono già SVG nella
-  resa. Finché «Esporta» passa dalla stampa del sistema, la stampa riceve
-  gli stessi disegni.
+  resa. «Stampa…», e «Esporta» dove passa dalla stampa, mandano gli
+  stessi disegni.
 - Un diagramma con un errore esce con l'ultimo disegno buono visto nello
   spazio; se non ce n'è uno, al suo posto c'è il riquadro «non disegnato»
   con il problema.
@@ -353,7 +366,8 @@ spazio non si apre:
   nota, col suo nome. Un profilo nominato che non c'è è un errore che lo
   nomina;
 - se qualcosa va storto (la nota non si salva, l'impaginazione fallisce) un
-  avviso dice quale nota e perché.
+  avviso dice quale nota e perché. Una nota che non c'è si nomina col suo
+  percorso nel vault, mai con quello del disco.
 
 Chi chiama ancora `export.run` con i due id del vecchio PDF di solo testo,
 `importers.pdf.single` e `importers.pdf`, non si rompe: con una nota sola la
@@ -370,8 +384,26 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
   pagine dopo una pausa breve (400 ms).
 - «Stampa…» (o Ctrl P nello spazio) aspetta l'impaginazione finale e manda
   al sistema le stesse pagine che si vedono, con il formato della carta.
-- «Esporta» scrive il PDF quando c'è lo scrittore del PDF; finché manca
-  passa dalla stampa del sistema, e un avviso lo dice.
+- «Esporta» su una nota scrive il PDF nel vault (`export/save.ts`):
+  - un dialogo della shell, «Salva il PDF», chiede il nome del file (di
+    serie quello della nota, con `.pdf`) e la cartella del vault: di serie
+    l'ultima scelta in questa sessione, se c'è ancora, altrimenti quella
+    della nota. Un nome vuoto o con `/` o `\` si dice sotto il campo; un
+    nome che il core rifiuta riapre il dialogo col motivo;
+  - un PDF che c'è già si sostituisce solo dopo «Sostituisci»; senza
+    conferma si torna al dialogo;
+  - le pagine misurate vanno a `pdf.write_pages`, che accoda un lavoro del
+    core: un avviso dice che è partito e il centro attività lo mostra col
+    nome del file;
+  - alla fine un avviso dice «PDF salvato in «percorso»», con «Mostra nella
+    cartella» e «Apri». Un errore di scrittura (cartella in sola lettura,
+    disco pieno) dice che cosa è successo; il core scrive il file con la
+    scrittura atomica dello storage, quindi un PDF che si sostituiva resta
+    com'era, e l'avviso lo dice.
+- Dove il core non ha lo scrittore del PDF (senza la funzione disegno) e
+  per più note, «Esporta» passa dalla stampa del sistema: prima di aprirla
+  un dialogo dice di scegliere «Salva come PDF», con «Apri la stampa» e
+  «Annulla». Niente avviso dopo il fatto.
 - Lo spazio si apre col profilo che vale per la nota: quello predefinito
   per il suo tipo, se c'è, poi quello predefinito del vault, poi «Di serie»
   (A4, margini 25/22/25/22 mm, titolo in alto a destra, «pagina n di m» in

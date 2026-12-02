@@ -6,15 +6,16 @@ export const LAUNCHER: PartAnatomy = {
   layer: "cornice",
   components: [
     // Il velo e la scatola: lanciatore se ha un campo in testa, dialogo se no.
-    { name: "modal-surface", states: REST, hooks: ["modale", "palette-box", "palette-heading"] },
+    // `shell-dialog`: la finestra di scelta o di domanda della shell (`ui/dialogs.ts`).
+    { name: "modal-surface", states: REST, hooks: ["modale", "shell-dialog", "palette-box", "palette-heading"] },
     { name: "launcher-field", states: [S("rest"), S("focused")], hooks: ["palette-input"] },
     // Gli esiti: la riga scelta la dice `aria-selected`, il puntatore ha la sua.
     { name: "launcher-rows", states: SELECTABLE, hooks: ["palette-list", "palette-row", "palette-title", "palette-desc", "palette-scope", "palette-favorite", "palette-empty", "hit-occurrence", "docsearch-summary"] },
-    { name: "command-form", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["palette-form", "palette-label", "palette-help", "palette-path"] },
+    { name: "command-form", states: [S("rest"), S("hover"), S("focused"), S("disabled")], hooks: ["palette-form", "palette-label", "palette-help", "palette-path", "palette-field", "palette-pick", "palette-props", "palette-props-row", "palette-props-remove", "palette-props-add", "palette-props-raw"] },
     // «Esporta…»: gli interruttori del formato e, a cose fatte, ciò che non è passato.
     { name: "export-form", states: [S("rest"), S("focused")], hooks: ["vault-export-options", "vault-export-option", "vault-export-result", "vault-export-summary", "vault-export-notes", "vault-export-note"] },
     // «Importa note…»: la sorgente, poi il piano e l'esito con ciò che non passa.
-    { name: "import-form", states: [S("rest"), S("focused")], hooks: ["note-import-fields", "note-import-file", "note-import-file-name", "note-import-status", "note-import-plan", "note-import-plan-title", "note-import-tally", "note-import-docs", "note-import-doc", "note-import-more", "note-import-losses", "note-import-loss", "note-import-remote", "note-import-token", "note-import-token-state", "note-import-token-row"] },
+    { name: "import-form", states: [S("rest"), S("focused"), S("dragging")], hooks: ["note-import", "note-import-fields", "note-import-file", "note-import-file-name", "note-import-status", "note-import-plan", "note-import-plan-title", "note-import-tally", "note-import-docs", "note-import-doc", "note-import-more", "note-import-losses", "note-import-loss", "note-import-remote", "note-import-token", "note-import-token-state", "note-import-token-row"] },
     { name: "command-plan", states: REST, hooks: ["palette-summary", "palette-plan", "palette-error"] },
     { name: "dialog-actions", states: INTERACTIVE, hooks: ["palette-actions", "primary", "danger"] },
     { name: "compare", states: REST, hooks: ["compare-box", "compare-lines", "compare-line"] },

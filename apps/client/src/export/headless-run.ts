@@ -9,18 +9,14 @@ import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
 import type { PrintRenderer } from "../editors/media/print-view";
 import type { PdfPagesPorts } from "./content/pdf-pages";
-import type { TocHeading } from "./paginate/toc";
 import type { BlockSource, PrintLayout, PrintSettings, Scheduler, SlicedResult } from "./paginate/slices";
-import { measureSheets, type ProbeFace, type ProbeItem, type ProbeOptions } from "./probe";
 import type { ExportProfile } from "./profile";
 import type { CoverFacts } from "./sections/cover-toc";
 import type { VaultFontSource } from "./sections/fonts";
 import type { ExportMount } from "./space";
 import type { DiagramMemory } from "./vectors";
 import { WRITE_COMMAND, type ExportRequest, type HeadlessDeps } from "./headless";
-
-/// Il livello più profondo di un segnalibro (`MAX_LIVELLO_SEGNALIBRO`).
-const MAX_BOOKMARK_LEVEL = 6;
+import { bookmarksOf, pageListOf, type Bookmark } from "./page-list";
 
 /// L'id del lavoro che `pdf.write_pages` ha accodato.
 function queuedJobOf(outcome: CommandOutcome): string | null {
@@ -42,6 +38,7 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
     const pipeline = await loadPipeline();
     const profile = pipeline.profileFromCore(request.profile) ?? pipeline.defaultProfile();
     const properties = deps.properties ? await deps.properties(request.note).catch(() => []) : [];
+    const keepLineBreaks = deps.keepLineBreaks ? await deps.keepLineBreaks().catch(() => false) : false;
     laid = await paginateOffscreen({
       doc: request.note,
       title,
@@ -49,6 +46,7 @@ export async function exportRequested(request: ExportRequest, deps: HeadlessDeps
       render: deps.render,
       mount: deps.mount ? await deps.mount(request.note) : undefined,
       properties,
+      keepLineBreaks,
       vaultFonts: deps.vaultFonts,
       pdf: deps.pdf,
       parent: deps.parent,
@@ -151,6 +149,8 @@ export interface OffscreenOptions {
   readonly render: PrintRenderer;
   readonly mount?: ExportMount;
   readonly properties?: readonly { readonly key: string; readonly value: unknown }[];
+  /// Un a capo singolo resta un'interruzione, come in Lettura.
+  readonly keepLineBreaks?: boolean;
   readonly vaultFonts?: VaultFontSource;
   readonly pdf?: PdfPagesPorts;
   /// Per quanto si aspetta al più una Base che non ha ancora disegnato.
@@ -159,15 +159,6 @@ export interface OffscreenOptions {
   readonly scheduler?: Scheduler;
   readonly waitMs?: number;
   readonly measure?: (page: HTMLElement) => BlockSource & { dispose?(): void };
-}
-
-/// Un segnalibro del PDF: un titolo, il suo livello, la sua pagina e dove
-/// comincia sulla pagina (`Segnalibro`).
-export interface Bookmark {
-  readonly titolo: string;
-  readonly livello: number;
-  readonly pagina: number;
-  readonly y: number;
 }
 
 export interface OffscreenPages {
@@ -318,6 +309,7 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
       },
       mount: exportMount && ((container, rendered) => exportMount(container, rendered, { diagramLook: (index) => p.overrideFor(look, index) })),
       prepare: (page) => p.preparePrintVectors(page, memory),
+      keepLineBreaks: options.keepLineBreaks,
       settings,
       scheduler: options.scheduler,
       waitMs: options.waitMs,
@@ -345,59 +337,4 @@ export async function paginateOffscreen(options: OffscreenOptions, pipeline?: Pi
     });
     void paginator.open();
   });
-}
-
-/// I segnalibri dai titoli della nota: la pagina del PDF (frontespizio e
-/// indice compresi) e dove comincia il titolo sulla pagina.
-function bookmarksOf(result: SlicedResult, headings: readonly TocHeading[], front: number, top: number): Bookmark[] {
-  const out: Bookmark[] = [];
-  for (const heading of headings) {
-    const text = heading.text.trim();
-    if (!text) continue;
-    const page = result.pagination.pages.findIndex((candidate) => candidate.placements.some((placement) => placement.box === heading.box && placement.part === "corpo" && !placement.continued));
-    if (page < 0) continue;
-    const placement = result.pagination.pages[page]?.placements.find((candidate) => candidate.box === heading.box);
-    const titolo = heading.number ? `${heading.number} ${text}` : text;
-    out.push({ titolo, livello: Math.min(Math.max(1, heading.level), MAX_BOOKMARK_LEVEL), pagina: front + page, y: Math.round((placement?.y ?? 0) + top) });
-  }
-  return out;
-}
-
-// ── L'elenco delle pagine ───────────────────────────────────────────────────
-
-/// L'elenco delle pagine del core (`ElencoPagine`, versione 1).
-export interface PageListOut {
-  readonly versione: 1;
-  readonly larghezza: number;
-  readonly altezza: number;
-  readonly titolo: string;
-  readonly autore: string;
-  readonly lingua: string;
-  readonly facce: ProbeFace[];
-  readonly pagine: { pezzi: ProbeItem[] }[];
-  readonly segnalibri: readonly Bookmark[];
-}
-
-/// Dai fogli impaginati (uno per pagina, montati e disposti) all'elenco che
-/// `pdf.write_pages` scrive. Autore e lingua li legge il core dalla nota.
-export function pageListOf(
-  sheets: readonly HTMLElement[],
-  page: PrintLayout["page"],
-  meta: { readonly title: string; readonly bookmarks?: readonly Bookmark[] },
-  options: ProbeOptions = {},
-  measure: typeof measureSheets = measureSheets,
-): PageListOut {
-  const measured = measure(sheets, options);
-  const count = measured.pagine.length;
-  return {
-    versione: 1,
-    larghezza: page.width,
-    altezza: page.height,
-    titolo: meta.title,
-    autore: "",
-    lingua: "",
-    facce: measured.facce,
-    pagine: measured.pagine,
-    segnalibri: (meta.bookmarks ?? []).filter((bookmark) => bookmark.pagina < count),
-  };
 }

@@ -146,13 +146,27 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Aprire o chiudere una cartella rifà solo il suo sottoalbero, e si muove
   solo ciò che si vede (`panels/explorer-view.ts`, `explorer-motion.ts`).
 - **Binario.** Riordino e nascondimento sono `chrome.rail.order` e
-  `chrome.rail.hidden`; la voce «Ripristina ordine e icone predefiniti» li
-  riporta a `[]`. Il clic su Cerca o su Note fa la strada della loro
+  `chrome.rail.hidden`. Le icone si riordinano trascinandole (la metà alta
+  di quella sotto il puntatore mette prima, la bassa dopo, e il tratto
+  d'accento dell'albero segna dove), con Alt+↑ e Alt+↓ o dal menu: tutte e
+  tre le strade scrivono lo stesso ordine, e se la scrittura fallisce torna
+  quello di prima con un avviso (`panels/rail.ts`); la voce «Ripristina ordine e icone predefiniti» li
+  riporta a `[]`. Le icone vanno a gruppi separati da un filo
+  (`.rail-sep`, `panels/rail.ts`): Note, Cerca e le view principali sono la
+  navigazione; le view della barra sinistra fanno gruppo per decina del loro
+  `ViewSpec::order` (archivio 0–9, sincronizzazione e pubblicazione 20–29). Il
+  filo nasce solo fra due icone visibili di gruppo diverso, quindi segue
+  l'ordine e le icone nascoste scelte dalla persona. Il clic su Cerca o su Note fa la strada della loro
   scorciatoia (`enterPanel` in `panels/sidebar.ts`): la barra si apre e il
   fuoco entra nel campo della ricerca, col testo già scritto selezionato, o
   nell'albero; un secondo clic sull'icona del pannello davanti chiude la
   barra. Sul telefono la barra è un foglio dal basso e il fuoco resta alla
   sua maniglia, perché un campo col fuoco alzerebbe la tastiera.
+- **Descrizioni dei comandi.** Una descrizione può segnare un termine con
+  `**grassetto**` o una sintassi fra apici inversi: l'anteprima della palette
+  e il menu «/» la mostrano come grassetto e codice, e il lettore di schermo
+  sente le parole senza i segni (`ui/prose.ts`). Sono nodi di testo,
+  mai HTML, anche per la descrizione di un plugin di terzi.
 - **Grafo.** La tela ha i comandi di zoom e «Inquadra tutto»; la legenda è un
   insieme di interruttori di visibilità per gruppo, che si compone con la
   maschera della linea del tempo.
@@ -188,6 +202,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`panels/tab-names.ts`) e a cedere con l'ellissi è la testa, così resta a
   vista la parte che li distingue. Il nome intero resta nel nome accessibile
   e nel suggerimento.
+  Una linguetta lasciata su un'altra, nello stesso riquadro o in un altro,
+  cade dal lato scelto: la metà sinistra la mette prima, la destra dopo, e
+  mentre si trascina un tratto d'accento dritto di 2 px, quello dell'albero,
+  segna il posto; dove non cambierebbe niente il tratto non c'è
+  (`panels/tab-drag.ts`).
   Chiusa, aperta o spostata una linguetta, le altre (e il «+») scorrono dal
   posto di prima a quello nuovo in un passo solo: la misura è già quella
   finale dal primo fotogramma e si muove solo una trasformazione; col moto
@@ -310,7 +329,16 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   raggiunto da una voce dello schema o da un collegamento dell'ispettore, il
   Tab che esce dal cassetto) chiude il cassetto prima che arrivi una battuta,
   e resta dove è andato. Il fuoco sulla rail, sulla barra, in un menu o in un
-  dialogo, che stanno sopra il velo, lo lascia aperto.
+  dialogo, che stanno sopra il velo, lo lascia aperto. I pannelli che vivono
+  dentro la barra laterale (segnalibri, workspace) si mostrano con
+  `showInSidePanel` e `toggleInSidePanel` di `ui/side-panels.ts`: mostrarli
+  apre anche la barra, e «Mostra o nascondi» li nasconde solo quando si
+  vedono davvero, non quando la barra è un cassetto chiuso.
+- **Voci che la shell non regge.** Una voce che la shell attiva non può
+  eseguire non si offre (`platformSupports`): sul telefono il menu
+  dell'albero non ha «Apri in una nuova finestra» (`multipleWindows`) né
+  «Mostra nella cartella del sistema» (`fileManager`), e l'avviso del PDF
+  salvato offre solo «Apri».
 - **Aperture decise dalla shell.** Le aperture vanno in fila e vince l'ultima
   chiesta. La prima nota di un vault senza schede e la nota d'avvio
   (`files.startup`) la shell le decide da sola, prima di un'attesa

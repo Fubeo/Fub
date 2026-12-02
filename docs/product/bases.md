@@ -13,9 +13,9 @@ flowchart LR
     COMANDO["comando base.view.*"] --> FILE
 ```
 
-Le proprietà delle note restano nelle note. Il file `.base` dice soltanto quali
-note vedere e come mostrarle. Una Base non elenca mai i file `.base`, il suo
-compreso, né i `.fubann` dei PDF (`derive`, `crates/fub-features/src/base.rs`).
+Le proprietà restano nelle note; il file `.base` dice quali note vedere e come
+mostrarle, escludendo sempre i `.base`, i `.fubann` dei PDF e la nota che la
+incorpora (`derive`, `crates/fub-features/src/base.rs`).
 
 ## Che cosa contiene un file
 
@@ -34,8 +34,7 @@ Le chiavi che Fub non conosce restano nel file e non vengono interpretate.
 Ogni voce di `views` ha una chiave `name` (obbligatoria, unica nel file) e una
 chiave `type`, che è una fra `table`, `cards`, `list`, `kanban`, `map`,
 `calendar` e `timeline`. Un `type` che Fub non conosce rende il file illeggibile
-come Base. La Base le disegna tutte e sette. Le altre chiavi sono
-facoltative:
+come Base. La Base le disegna tutte e sette. Le altre chiavi sono facoltative:
 
 | Chiave | A che serve |
 |---|---|
@@ -183,11 +182,12 @@ Il modello ha dei limiti fissi. Oltre, il file non si legge come Base.
 
 ## Come si scrive il file
 
-I comandi cambiano una chiave di una vista, aggiungono una vista o ne tolgono
-una. Sono comandi del registro dei comandi di Fub, come gli altri.
+I comandi creano una Base, cambiano una chiave di una vista, aggiungono una
+vista o ne tolgono una. Sono comandi del registro, come gli altri.
 
 | Comando | Che cosa fa | Parametri |
 |---|---|---|
+| `base.create` | «Nuova Base»: fa nascere un `.base` con una vista Tabella sulle note della sua cartella (nella radice, su tutto il vault) e lo apre; senza `folder` nasce nella cartella delle note nuove, senza `name` col primo nome libero fra «Base», «Base 1», …; un nome preso è un conflitto, mai una sovrascrittura; si annulla col cestino. Sta nella palette e nei menu «Nuovo» (l'albero, il menu File, una cartella, dove nasce lì), e il «/» di una nota passa da qui, con la cartella della nota ([Una Base dal «/»](editor-menus.md#una-base-dal-)) | `name`, `folder`, `view` |
 | `base.view.set` | scrive una chiave di una vista; senza `value`, o con `null`, la toglie | `doc`, `view`, `key`, `value` (JSON), `base` |
 | `base.view.add` | aggiunge in fondo la vista con nome e tipo; `type` è `table` se manca; `calendar` e `timeline` nascono nella forma di ripiego | `doc`, `name`, `type`, `base` |
 | `base.view.remove` | toglie una vista con tutte le sue chiavi | `doc`, `view`, `base` |
@@ -271,7 +271,7 @@ della scelta, e «+»; sotto gli attrezzi e «Nuova». Subito dopo le linguette,
 | Proprietà | quali colonne mostrare e in che ordine: si trascinano, o Alt+↑ e Alt+↓ dalla tastiera. In cima c'è sempre la colonna della nota, spuntata e fissa («sempre la prima»): non si sposta e non si nasconde, e un `file.name` scritto in `order` resta al suo posto. Sotto, le colonne della vista e poi le proprietà delle note non mostrate; se le note non hanno proprietà, il pannello lo dice | `order` |
 | Cerca | filtra le righe mentre scrivi | niente |
 | «…» | copia ed esporta le righe come CSV | niente |
-| Nuova | crea una nota con le proprietà iniziali della vista; la freccia accanto la crea da un modello della cartella `Templates` | la nota nuova |
+| Nuova | crea una nota con le proprietà iniziali della vista; la freccia accanto la crea da un modello della cartella dei modelli (`template.folder`, di serie `Templates`) | la nota nuova |
 
 Sotto la barra il filtro e l'ordinamento della vista si vedono come etichette;
 la × di un'etichetta toglie quella condizione o quella chiave. Ogni gesto

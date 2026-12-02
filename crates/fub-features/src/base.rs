@@ -1044,10 +1044,10 @@ fn derive(
         .map(str::to_lowercase);
     let mut result = Vec::new();
     for input in rows {
-        // Una Base elenca note, mai le definizioni delle Basi: il suo file
-        // `.base` (e quello delle altre) non è una riga, qualunque filtro
-        // abbia (IMP-1804).
-        if is_not_a_row(&input.doc) {
+        // Una Base elenca note, mai sé stessa: né `.base` né `.fubann`
+        // (`is_not_a_row`, UX-411), né la nota che la ospita (UX-312, mentre
+        // a tutta pagina resta elencata).
+        if is_not_a_row(&input.doc) || container == Some(input.doc.as_str()) {
             continue;
         }
         let time = row_time(plan, &input.props);
@@ -1401,8 +1401,7 @@ const E_FLOW_VIEWS: &str = "base.view.e_flow_views";
 const E_UNSAFE: &str = "base.view.e_unsafe";
 const E_VERIFY: &str = "base.view.e_verify";
 
-/// Le frasi di un gesto: il piano che si vede prima, l'esito, la voce
-/// dell'annulla.
+/// Le frasi di un gesto: il piano che si vede prima, l'esito, la voce dell'annulla.
 struct Phrases {
     plan: Text,
     done: Text,
@@ -1439,6 +1438,7 @@ impl CommandProvider for BaseCommands {
             .with_param(parameter(BASE_VIEW_REMOVE, VIEW, ParamKind::Text).required())
             .with_param(parameter(BASE_VIEW_REMOVE, BASE, ParamKind::Text))
             .with_scope(CommandScope::writing(CommandReach::Document)),
+            create::spec(),
         ]
     }
 
@@ -1454,6 +1454,7 @@ impl CommandProvider for BaseCommands {
             BASE_VIEW_SET => view_set(args, mode, host),
             BASE_VIEW_ADD => view_add(args, mode, host),
             BASE_VIEW_REMOVE => view_remove(args, mode, host),
+            create::BASE_CREATE => create::base_create(args, mode, host),
             other => Err(PluginError::UnknownCommand(other.to_string().into())),
         }
     }
@@ -1695,8 +1696,7 @@ fn remove_phrases(doc: &DocId, view: &str) -> Phrases {
     }
 }
 
-/// Le frasi dei comandi di Base, in italiano e in inglese: chiave, italiano,
-/// inglese. Si aggiungono a quelle del blocco (`embed_catalog`).
+/// Le frasi dei comandi di Base (chiave, italiano, inglese), oltre a quelle del blocco.
 const STRINGS: &[(&str, &str, &str)] = &[
     (
         "base.view.set.title",
@@ -1956,7 +1956,7 @@ const STRINGS: &[(&str, &str, &str)] = &[
 pub fn catalog() -> Vec<StringCatalog> {
     let mut catalogs = fub_format_base::embed_catalog();
     for catalog in &mut catalogs {
-        for (key, italiano, english) in STRINGS {
+        for (key, italiano, english) in STRINGS.iter().chain(create::STRINGS) {
             let template = match catalog.locale.as_str() {
                 "it" => italiano,
                 "en" => english,
@@ -1967,11 +1967,11 @@ pub fn catalog() -> Vec<StringCatalog> {
                 .insert((*key).to_string(), (*template).to_string());
         }
     }
-    // I comandi leggono il campo «Documento» con le frasi comuni del nome
-    // scritto ([`crate::formats::document_named_by`]).
+    // Il campo «Documento» si legge con le frasi comuni ([`crate::formats::document_named_by`]).
     crate::formats::speaking(catalogs)
 }
 
+mod create;
 mod linked;
 use linked::{invert, linked_from_keys, linked_notes, rollup_deps, LINKED_FROM};
 #[cfg(test)]

@@ -584,6 +584,17 @@ fn who_can_shutdown_the_other_not_and_a_program() {
     );
 }
 
+/// La Cronologia vuota dice «il versioning è spento» leggendo la chiave che
+/// l'host dichiara: due nomi diversi la farebbero tacere (UX-033).
+#[cfg(feature = "versioning")]
+#[test]
+fn the_history_reads_the_switch_the_host_declares() {
+    assert_eq!(
+        fub_features::versioning::VERSIONING_ENABLED_KEY,
+        fub_host::settings::VERSIONING_ENABLED
+    );
+}
+
 #[test]
 fn turn_on_a_component_that_not_exists_and_a_error_and_not_a_silence() {
     let v = Vault::new();

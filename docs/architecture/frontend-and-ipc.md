@@ -376,7 +376,7 @@ La shell comune (`desktop-shell.ts`) è la stessa su desktop e su mobile. Ogni
 shell dichiara all'avvio le proprie capacità di piattaforma (`declareShell` in
 `platform/capabilities.ts`), e la shell comune le interroga per capacità con
 `platformSupports`, mai confrontando l'id della shell: controlli finestra,
-divisori trascinabili, finestre multiple.
+divisori, finestre multiple, file manager; ciò che manca non si offre.
 
 La cartella di un vault la sceglie il selettore della shell attiva
 (`platform/vault-picker.ts`). Sul desktop è il selettore di cartelle del

@@ -298,24 +298,31 @@ i suoi parametri (`markdown.table` con `rows` e `cols`). Fa eccezione «Base»
 [Base](bases.md) accanto alla nota e la mette al posto della riga. C'è con la
 componente delle Basi accesa e in una nota che si può scrivere.
 
-1. Chiede il nome, di serie il titolo della nota. Se nel vault c'è già un file
-   con quel nome propone «Nome 2», «Nome 3»…, perché `![[Nome.base]]` trova il
-   file per nome in tutto il vault; un nome scritto a mano e già preso fa
-   richiedere. I caratteri che rompono il link o il nome del file
+Passa da `base.create`, come la palette e i menu «Nuovo»: il nome proposto,
+il file e il suo testo sono gli stessi di «Nuova Base» nella cartella della
+nota.
+
+1. Chiede il nome, di serie quello che il comando darebbe: «Base», o il primo
+   libero nella cartella della nota («Base 1», «Base 2»…). Un nome scritto a
+   mano e già preso nella cartella fa richiedere, col nome libero proposto. I
+   caratteri che rompono il link o il nome del file
    (`# | ^ [ ] / \ : * ? " < >`) diventano spazi.
-2. Crea `Nome.base` nella cartella della nota, soltanto se non c'è: non
-   sovrascrive mai. Dentro, una vista «Tabella» sulle note della cartella e
-   delle sottocartelle (filtro `file.path` `in_folder`); nella radice, su tutto
-   il vault.
+2. `base.create` crea `Nome.base` nella cartella della nota, soltanto se non
+   c'è: non sovrascrive mai. Dentro, una vista «Tabella» sulle note della
+   cartella e delle sottocartelle (filtro `file.path` `in_folder`); nella
+   radice, su tutto il vault.
 3. Scrive `![[Nome.base#Tabella]]` al posto del «/base», da solo e staccato
    da una riga vuota dal testo intorno (se il «/» seguiva del testo, in un
-   paragrafo sotto), e porta il cursore oltre, perché in Scrittura si veda la Base.
+   paragrafo sotto), e porta il cursore oltre, perché in Scrittura si veda la
+   Base. Se il nome nudo troverebbe un altro file (un omonimo più vicino alla
+   radice), l'embed nomina la Base col percorso: `![[Libri/Base.base#Tabella]]`.
 
 Se il file non nasce (cartella in sola lettura, disco pieno) la nota non
 cambia, il «/base» resta e un avviso dice perché; rinunciare al nome lascia la
 nota com'era. Intanto la nota resta scrivibile, e l'embed va dove il «/base» è
-finito. Un Annulla toglie l'embed e rimette il «/base»; il file resta, come un
-allegato.
+finito. Un Annulla nella nota toglie l'embed e rimette il «/base»; il file
+resta, come un allegato, e la creazione si annulla dal vault (manda la Base
+nel cestino) come quella della palette.
 
 ## Gli altri editor
 

@@ -23,6 +23,7 @@ describe("i pezzi di una frase dichiarata", () => {
 
   it("un segno spaiato resta testo", () => {
     expect(proseText("un ` solo e **mezzo")).toBe("un ` solo e **mezzo");
+    expect(proseText("2 ** 3 e <b>no</b>")).toBe("2 ** 3 e <b>no</b>");
   });
 
   it("la frase da leggere non ha più i segni", () => {

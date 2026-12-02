@@ -193,6 +193,51 @@ fn a_base_never_lists_base_files() {
     }
 }
 
+/// UX-312: incorporata in una nota, la Base non elenca la nota che la ospita
+/// (né il suo `.base`), e il conteggio non la conta; aperta a tutta pagina,
+/// dove chi la contiene è il `.base`, quella nota torna una riga.
+#[test]
+fn an_embedded_base_does_not_list_its_host_note() {
+    let source = "filters:\n  condition:\n    file: path\n    op: in_folder\n    value: \"Attività\"\nviews:\n  - name: \"Tabella\"\n    type: table\n    summaries: [{key: file.name, aggregate: count}]\n";
+    let rows = json!([
+        {"doc":"Attività/Attività.base","props":{}},
+        {"doc":"Attività/Elenco attività.md","props":{}},
+        {"doc":"Attività/Scrivere il bando.md","props":{}},
+        {"doc":"Attività/Elenco attività.md.bak","props":{}}
+    ]);
+    let docs_of = |container: Value| {
+        let derived = respond(json!({"version":1,"op":"derive","source":source,"view":"Tabella","now_ms":0,"container":container,"rows":rows})).unwrap();
+        let docs: Vec<String> = derived["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["doc"].as_str().unwrap().to_owned())
+            .collect();
+        (docs, derived["summaries"].clone())
+    };
+    let (embedded, summaries) = docs_of(json!("Attività/Elenco attività.md"));
+    assert_eq!(
+        embedded,
+        [
+            "Attività/Elenco attività.md.bak",
+            "Attività/Scrivere il bando.md"
+        ]
+    );
+    assert_eq!(
+        summaries,
+        json!({"file.name:count":{"kind":"number","value":2.0}})
+    );
+    let (full_page, _) = docs_of(json!("Attività/Attività.base"));
+    assert_eq!(
+        full_page,
+        [
+            "Attività/Elenco attività.md",
+            "Attività/Elenco attività.md.bak",
+            "Attività/Scrivere il bando.md"
+        ]
+    );
+}
+
 #[test]
 fn parse_says_each_view_type_in_order() {
     let parsed = respond(json!({"version":1,"op":"parse","source":TIME_SOURCE})).unwrap();

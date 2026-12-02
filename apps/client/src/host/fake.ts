@@ -40,7 +40,10 @@
 // il posto giusto. Il mirror del contratto (`host/mirror.test.ts`) tiene ferma
 // la forma dei record; questo file non ne è un secondo, e infatti le risposte
 // che compone sono tipizzate dal contratto e non da sé.
+import { fakeBases } from "./fake-base";
 import { fakeNoteTypes } from "./fake-note-types";
+import { type FakeLiveJob, fakeImports, importText } from "./fake-import";
+import { fakeUndoJournal } from "./fake-undo";
 import type {
   ComponentAction,
   InstalledPluginInfo,
@@ -481,7 +484,8 @@ export function createFakeHost(options: Options = {}): FakeHost {
   let nextJob = 0;
   /// I lavori accodati e mai finiti: la risposta di `jobs`, come quella del
   /// kernel, o il centro attività che riconcilia li perderebbe.
-  const liveJobs: { id: string; job: string; plugin: string; since: number; progress: null }[] = [];
+  const liveJobs: FakeLiveJob[] = [];
+  const imports = fakeImports(options.imports, { live: liveJobs, nextId: () => String((nextJob += 1)), emit: (event) => void emit(event) });
 
   function write(id: string, text: string): string {
     revision += 1;
@@ -992,10 +996,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   /// Un finto che accettasse `setSetting` e poi rispondesse il valore di prima
   /// farebbe passare verde ogni gesto che scrive una configurazione — e la
   /// regola di questo file è l'opposta (ciò che non sa fare lancia).
-  const settings: SettingEntry[] = (options.settings ?? []).map((e) => ({
-    ...e,
-    spec: { ...e.spec },
-  }));
+  const settings: SettingEntry[] = (options.settings ?? []).map((e) => ({ ...e, spec: { ...e.spec } }));
   const syntaxForms = (options.syntaxForms ?? []).map((form) => ({ ...form }));
   // All'avvio l'host guarda la cartella collegata se è pronta.
   watching = linkedReady() !== null && options.themeWatchFails !== true;
@@ -1192,7 +1193,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   /// `fub.craft` di sola lettura quando il componente è acceso, come il
   /// registro vero (`craft::bundle`).
   function listedCommands(): CommandSpec[] {
-    const given = options.commands ?? [];
+    const given = [...(options.commands ?? []), ...imports.specs()];
     if (!options.craft || options.craft.component === false) return given;
     const doc: ParamSpec = { name: "doc", title: "Documento", description: "", kind: { kind: "document" }, required: true };
     const craft: CommandSpec[] = [
@@ -1224,17 +1225,18 @@ export function createFakeHost(options: Options = {}): FakeHost {
     return answer;
   }
 
-  /// I tipi di nota (E5): elenco, tipo di una nota, nota da un tipo, e la
-  /// proprietà scritta in un file con il suo annulla.
+  /// I tipi di nota (E5): elenco, tipo, nota da un tipo, proprietà col suo annulla.
   const noteTypes = fakeNoteTypes({
     docs: () => [...docs].map(([id, doc]) => [id, { text: doc.text, revision: doc.revision }]),
     read: (id) => docs.get(id),
     write,
     changed: (id) => void emit({ type: "document_changed", id }),
   });
+  const bases = fakeBases({ listed: listedCommands, docs, write, emit, settings }); // `base.create`
+  const journaled = fakeUndoJournal((id, args, mode) => command(id, args, mode)); // `vault.undo` come il kernel
 
   function command(id: string, args: Record<string, unknown> | null, mode: InvokeMode) {
-    const typed = noteTypes.command(id, args);
+    const typed = noteTypes.command(id, args) ?? imports.command(id, args, mode) ?? bases(id, args, mode);
     if (typed !== undefined) return typed;
     switch (id) {
       case CRAFT_PHOTO_COMMAND: {
@@ -1296,9 +1298,20 @@ export function createFakeHost(options: Options = {}): FakeHost {
         emit({ type: "document_changed", id: doc });
         return { notify: null, effect: { kind: "navigate" as const, doc }, undo: null, partial: null };
       }
-      case "note.rename":
-        renameInFake(moveHost, String(args?.doc), String(args?.to));
-        return { notify: null, effect: { kind: "done" as const }, undo: null, partial: null };
+      case "note.rename": {
+        const from = String(args?.doc);
+        const to = String(args?.to);
+        renameInFake(moveHost, from, to);
+        return {
+          notify: `«${from}» è diventata «${to}»`,
+          effect: { kind: "done" as const },
+          undo: {
+            label: `lo spostamento di «${from}» in «${to}»`,
+            steps: [{ kind: "command" as const, command: "note.rename", args: { doc: to, to: from } }],
+          },
+          partial: null,
+        };
+      }
       case "note.move":
         return moveInFake(moveHost, args);
       case "trash.os": {
@@ -1396,18 +1409,15 @@ export function createFakeHost(options: Options = {}): FakeHost {
       }
       case "export.run": {
         // Come il comando del kernel: un target che non è registrato si
-        // rifiuta, gli altri accodano il lavoro e lo dicono, in inglese, con
+        // rifiuta, gli altri accodano il lavoro e lo dicono col catalogo, con
         // l'id del job nell'esito tipizzato. Qui il lavoro parte e non
         // finisce, e il file non arriva.
         const request = JSON.parse(String(args?.request_json)) as { target?: unknown };
         const drawTarget = typeof request.target === "string" && request.target.startsWith("draw.");
         if (!drawTarget || options.draw !== true) throw new Error(`host fake: unknown export target \`${String(request.target)}\``);
-        nextJob += 1;
-        const id = String(nextJob);
-        liveJobs.push({ id, job: "import.transfer", plugin: "fub.importers", since: Date.now(), progress: null });
-        emit({ type: "job_started", id, job: "import.transfer" });
+        const id = imports.spawn();
         return {
-          notify: `export.run queued (job ${id})`,
+          notify: importText({ key: "importers.queued.export", args: { target: String(request.target) } }),
           effect: { kind: "custom" as const, ns: "fub.transfer.queued", payload: { job_id: id, op: "export" } },
           undo: null,
           partial: null,
@@ -1897,7 +1907,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           // Un comando che rifiuta **rifiuta la promessa**, come attraverso l'IPC:
           // un'eccezione sincrona qui sfuggirebbe a chi aspetta con `.catch`.
           try {
-            return Promise.resolve(command(commandId, args ?? null, mode ?? "apply"));
+            return Promise.resolve(journaled(commandId, args ?? null, mode ?? "apply"));
           } catch (error) {
             return Promise.reject(error);
           }

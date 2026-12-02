@@ -426,25 +426,22 @@ Una versione futura viene rifiutata quando interpretarla potrebbe perdere dati.
 | diagnostica | rigenera |
 | storage di terzi | applica la policy del plugin |
 
-Una bozza di schema futuro, o un record di bozza non interpretabile, non si
-offre al recupero e non si perde: lo scarto dopo un salvataggio la lascia al
-suo posto, e il salvataggio di una nuova bozza dello stesso documento la sposta
-prima sotto un nome di recupero (`<stelo>~recovery.<estensione>`) con i byte
-intatti.
-Una bozza di videoscrittura con dati opachi di uno schema che questo Fub non
-legge ([`opaque_schema`](ipc-contract.md#documenti-di-videoscrittura)) non si
-salva (`host.rich.opaque_schema`) e resta dov'è.
+Una bozza di schema futuro o non interpretabile non si offre al recupero e non
+si perde: lo scarto dopo un salvataggio la lascia dov'è, e una nuova bozza dello
+stesso documento la sposta prima in `<stelo>~recovery.<estensione>` a byte intatti.
+Il record di una bozza (schema 1: `v`, `doc`, `at`, `base`, `text`) può portare
+anche `saving` (la revisione del salvataggio in volo quando è stata scritta):
+è un'aggiunta allo schema 1, scritta solo quando c'è; un record senza si legge
+come prima, e un Fub che non la conosce la ignora e usa `base`.
+Una bozza di videoscrittura con dati opachi di schema non letto
+([`opaque_schema`](ipc-contract.md#documenti-di-videoscrittura)) non si salva
+(`host.rich.opaque_schema`) e resta dov'è.
 
 ## Scrittura
 
-I file autorevoli seguono:
-
-- scrittura temporanea;
-- flush quando richiesto dal formato;
-- sostituzione atomica;
-- lock di macchina quando più processi possono competere;
-- nessuna riscrittura se il file di partenza non è stato letto in modo
-  affidabile.
+I file autorevoli seguono: scrittura temporanea, flush quando richiesto dal
+formato, sostituzione atomica, lock di macchina quando più processi competono e
+nessuna riscrittura se il file di partenza non è stato letto in modo affidabile.
 
 ## Scrittore del vault
 

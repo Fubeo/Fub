@@ -51,7 +51,9 @@ ogni porta, Ctrl+N e «Nuova cartella» della palette compresi
    aperta: `files.new-note-folder` vale `./`);
 3. la radice di ciò che si vede: lo spazio attivo, o il vault. Senza una
    cartella scelta la nota da un modello parte dal comando «Nuova nota da un
-   modello» della cornice, nella radice del vault.
+   modello» della cornice, che ha il titolo e la frase del comando del nucleo
+   che lancia e negli elenchi dei comandi è una riga sola con lui (`mirrors` in
+   `apps/client/src/ui/commands.ts`), nella radice del vault.
 
 «Cartella»
 mostra l'albero, se il pannello era chiuso o su Cerca, e ci apre il campo del
@@ -95,6 +97,71 @@ quelle del menu. Il `tablist` porta solo le schede (`display: contents` dentro
 il pozzetto): la riga è decorativa e «Altre schede» è un bottone fratello. La
 barra sta in `apps/client/src/ui/inspector-tabs.ts`; quale scheda è accesa lo
 decide `ui/views.ts`.
+
+## Note da un modello
+
+Fub riconosce un modello dalla cartella dei modelli, sottocartelle comprese:
+l'impostazione del vault `template.folder` («Cartella dei modelli»), di serie
+`Templates`. Spazi e barre ai capi non contano; vuota vale `Templates`, perché
+la radice farebbe di ogni nota un modello. Una cartella che non c'è non è un
+errore: non ci sono modelli, la palette non ne propone e la vista «Modelli» lo
+dice nominando la cartella. Chi viene da Obsidian la prende dal plugin
+«Template» con «Importa le impostazioni di Obsidian»
+([import-and-export.md](import-and-export.md)). La giornaliera senza un
+modello scelto (`daily.template` vuoto) usa `Daily` della cartella dei
+modelli. La regola è `templates_folder` in
+`crates/fub-features/src/template/names.rs`; il client legge la stessa
+impostazione per le sue proposte (`settingFolder` in
+`apps/client/src/state/palette-host.ts`).
+
+Nella palette, il campo «Modello» di «Nuova nota da un modello», della
+giornaliera, della nota univoca, dell'estrazione e di «Inserisci un modello al
+cursore» mostra sotto di sé l'elenco dei modelli della cartella, col nome e la
+sottocartella. Si sceglie col clic, o con le frecce e Invio; scrivendo parte
+del nome l'elenco si stringe, e un modello in `<cartella dei modelli>/Libri/`
+si trova scrivendo «scheda» senza la cartella. Una cartella vuota lo dice
+nominandola. Il campo resta libero: un modello fuori dalla cartella si scrive
+per intero, e lo risolve il nucleo. A dire che il campo nomina un modello è
+il comando stesso, con la forma `note_in_folder` del parametro (vedi
+[param-shapes.md](../reference/param-shapes.md)); il campo è in
+`apps/client/src/ui/palette-shapes.ts`, la domanda in
+`apps/client/src/state/palette-host.ts` (`listFolderNotes`). Se le
+impostazioni non si leggono, il campo non propone niente e resta libero.
+
+«Nuova nota» chiede le proprietà iniziali a righe, un nome e un valore per
+riga, con il bottone secondario «Aggiungi una proprietà» (la velatura e la
+misura delle azioni secondarie del dialogo). Il testo JSON resta, chiuso, sotto
+«Scrivile come testo (avanzato)», per chi vuole un numero o un elenco; righe e
+testo insieme, un valore senza nome o un nome ripetuto si dicono sotto i campi
+senza creare la nota.
+
+Un modello che non c'è si dice già all'«Anteprima…», non dopo «Applica»: la
+nota da un modello, l'inserimento al cursore, l'estrazione e la nota univoca
+leggono il modello anche per il piano. Il rifiuto è un `NotFound` con la
+frase «Il modello «Modelli/Riunione.md» non c'è nel vault: controlla il nome o
+scegline uno fra quelli proposti.», col nome nel vault e mai col percorso sul
+disco (`read_template` in `crates/fub-features/src/template/create.rs`). La
+palette resta aperta con la frase sotto i campi: corretto il nome, si ripreme
+«Anteprima…»; un «Applica» rifiutato (il modello tolto fra l'anteprima e il
+sì) torna premibile. Nell'interfaccia italiana un template è sempre un
+«modello»: lo controllano `italian_calls_a_template_modello`
+(`crates/fub-host/tests/catalogs.rs`) sui testi del nucleo e il glossario
+`apps/client/src/i18n/gergo.ts` su quelli della finestra.
+
+Una nota che nasce da un modello non è un modello. Molti vault segnano i
+modelli anche nelle proprietà, perché una Base o una ricerca li separi
+(`categoria: modello`, `tags: [template]`): la nota nuova perde **solo quel
+valore**. Un testo che è il segno diventa vuoto e la proprietà resta (chi usa
+`categoria` per i modelli la usa anche per le note, e trova il posto dove
+scrivere la sua); un elenco perde solo le voci che lo sono; le altre
+proprietà arrivano intatte, e un valore come `categoria: riunione` si copia.
+Inserito al cursore, il modello non porta nella nota una proprietà che era
+soltanto il segno. I valori che segnano un modello sono l'impostazione del
+vault `template.marks` («Valori che segnano un modello», di serie
+`modello, template`; maiuscole, spazi e il `#` dei tag non contano; vuota,
+si copia tutto). Le proprietà si riscrivono col comando delle proprietà,
+dopo la creazione; un segno che non si toglie lo dice l'esito, e la nota
+resta. La regola è in `crates/fub-features/src/template/marks.rs`.
 
 ## Apri con un'altra app
 

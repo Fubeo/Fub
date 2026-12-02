@@ -12,7 +12,13 @@ pub struct TemplateView;
 impl ViewProvider for TemplateView {
     fn interests(&self, _instance: &ViewInstance) -> ViewInterests {
         ViewInterests {
-            refresh: EventMask::of([EventKind::IndexUpdated, EventKind::BatchEnded]),
+            // Anche un'impostazione: la cartella dei modelli e quella delle
+            // giornaliere cambiano ciò che le viste mostrano.
+            refresh: EventMask::of([
+                EventKind::IndexUpdated,
+                EventKind::BatchEnded,
+                EventKind::SettingChanged,
+            ]),
             follows: ContextMask::default(),
         }
     }
@@ -277,7 +283,7 @@ pub(super) fn calendar_action(
 }
 
 fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
-    let prefix = format!("{FOLDER_TEMPLATES}/");
+    let folder = templates_folder(host);
     let mut docs: Vec<DocId> = host
         .list_documents(None)?
         .items
@@ -285,13 +291,16 @@ fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
         // Un template è testo da inserire in una nota: vale ogni formato il
         // cui sorgente è prosa, non la sola estensione `.md`.
         .filter(|d| {
-            d.as_str().starts_with(&prefix)
+            fub_abi::rules::folders::contains(&folder, d.as_str())
                 && crate::formats::understands(host, d, fub_abi::options::source::PROSE)
         })
         .collect();
     docs.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     if docs.is_empty() {
-        return Ok(UiNode::empty_state(Text::key(EMPTY)));
+        return Ok(UiNode::empty_state(Text::message(
+            EMPTY,
+            vec![Arg::text(FOLDER, folder.as_str())],
+        )));
     }
     Ok(UiNode::list(
         docs.into_iter()

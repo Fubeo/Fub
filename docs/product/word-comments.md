@@ -39,11 +39,12 @@ Pagina figlia di [Documenti di Word](word-documents.md).
 ## Cosa si fa
 
 - Un commento nuovo (`Ctrl+Alt+M`) segna la selezione, con testo semplice
-  (una riga per paragrafo) e l'autore, che la sessione ricorda.
-- Ogni commento si mostra nel testo, riceve una risposta, si **risolve** o si
-  riapre con le sue risposte, e si elimina con loro e con i loro segni; ogni
-  gesto è una battuta, che l'annulla disfa. Questi gesti stanno nel
-  pannello: i fumetti a margine si leggono soltanto.
+  (una riga per paragrafo) e l'autore del profilo: senza testo o nome
+  **Commenta** lo dice accanto al pulsante. Ogni commento si mostra nel testo,
+  riceve una risposta, si **risolve** o si riapre con le sue risposte, e si
+  elimina con loro e con i loro segni; ogni gesto è una battuta, che l'annulla
+  disfa. Questi gesti stanno nel pannello: i fumetti a margine si leggono
+  soltanto.
 - Il segno di un commento nuovo si sposta trascinandolo, ma non si copia.
 
 ## Cosa resta nel file

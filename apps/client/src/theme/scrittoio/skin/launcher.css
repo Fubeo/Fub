@@ -128,7 +128,8 @@
    distingue (il percorso, il raggio, l'accordo di tasti) a destra, in grafite.
    Niente transizione sul fondo: sotto le frecce l'evidenziazione deve arrivare
    insieme al tasto, non un attimo dopo. */
-.modale .palette-list li {
+.modale .palette-list li,
+.modale .palette-pick li {
   flex: none;
   display: flex;
   align-items: center;
@@ -144,19 +145,23 @@
    d'accento e titolo d'accento, mai un grigio. Il puntatore ne ha una sua, più
    tenue, e le due si vedono insieme: le frecce spostano la prima, il mouse la
    seconda, e nessuna delle due fa sparire l'altra. */
-.modale .palette-list li:hover {
+.modale .palette-list li:hover,
+.modale .palette-pick li:hover {
   background: var(--overlay-hover);
 }
-.modale .palette-list li:active {
+.modale .palette-list li:active,
+.modale .palette-pick li:active {
   background: var(--overlay-active);
 }
 /* Sotto il dito la riga si legge tutta in inchiostro: sul fondo del premuto,
    nella luce scura, la grafite del percorso scenderebbe sotto 4,5:1. */
 .modale .palette-list li:active:not([aria-selected="true"]) .palette-desc,
+.modale .palette-pick li:active:not([aria-selected="true"]) .palette-desc,
 .modale .palette-list li:active:not([aria-selected="true"]) .palette-scope {
   color: var(--text);
 }
-.modale .palette-list li[aria-selected="true"] {
+.modale .palette-list li[aria-selected="true"],
+.modale .palette-pick li[aria-selected="true"] {
   background: var(--accent-wash);
   color: var(--accent);
   font-weight: var(--weight-bold);
@@ -195,7 +200,8 @@
 }
 
 .modale .palette-list li > button > .palette-title,
-.modale .palette-list .palette-title {
+.modale .palette-list .palette-title,
+.modale .palette-pick .palette-title {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -224,6 +230,7 @@
 
 .modale .palette-list li > button > .palette-desc,
 .modale .palette-list .palette-desc,
+.modale .palette-pick .palette-desc,
 .modale .palette-scope {
   color: var(--muted);
   font-size: var(--text-sm);
@@ -249,6 +256,20 @@
   order: 2;
   flex: none;
   margin-left: auto;
+}
+/* Nelle finestre di scelta (`pickFromList`) la voce porta una descrizione,
+   anche lunga («Esporta…»: che cosa esce in quel formato). Il nome resta
+   intero, fino a metà riga abbondante, e la descrizione lo segue subito, come
+   quella di un comando, riempie il resto e si tronca lei: prima il nome
+   spariva sotto una descrizione che non cedeva. */
+.modale.shell-dialog .palette-list .palette-title {
+  flex: 0 0 auto;
+  max-width: 60%;
+}
+.modale.shell-dialog .palette-scope {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: 0;
 }
 .modale .palette-favorite {
   order: 3;
@@ -279,7 +300,9 @@
 
 /* Niente da mostrare: una frase in grafite, che non si sceglie. */
 .modale .palette-list .palette-empty,
-.modale .palette-list .palette-empty:hover {
+.modale .palette-list .palette-empty:hover,
+.modale .palette-pick .palette-empty,
+.modale .palette-pick .palette-empty:hover {
   background: transparent;
   color: var(--muted);
   cursor: default;
@@ -399,6 +422,95 @@
 .modale .palette-path > button {
   flex: none;
 }
+/* Un campo fatto di più pezzi (`palette-shapes.ts`): il nome, il campo, ciò
+   che gli sta sotto e l'aiuto, con lo stesso passo di un'etichetta. */
+.modale .palette-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+/* Le note che il campo propone (i modelli): le righe della tavolozza, in un
+   riquadro che scorre da sé, così il modulo e «Applica» restano al loro posto
+   anche con una cartella di cento modelli. */
+.modale .palette-pick {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(36px * 5 + 2 * var(--space-2));
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  list-style: none;
+}
+.modale .palette-pick:empty {
+  display: none;
+}
+/* La sottocartella del modello: a destra, e cede lei il posto al nome. */
+.modale .palette-pick li > .palette-desc {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
+}
+/* La frase della cartella vuota va a capo: non è una riga da scegliere. */
+.modale .palette-pick .palette-empty {
+  padding-block: var(--space-3);
+  font-size: var(--text-sm);
+}
+/* Le proprietà: una riga per proprietà, il nome stretto e il valore largo, e
+   la × per toglierla della misura di un campo. */
+.modale .palette-props {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.modale .palette-props-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) var(--control-h);
+  gap: var(--space-3);
+  align-items: center;
+}
+.modale .palette-props-remove {
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-base);
+  line-height: 1;
+  cursor: pointer;
+}
+.modale .palette-props-remove:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+/* «Aggiungi una proprietà» è un bottone secondario del dialogo: ha la velatura
+   e la misura delle azioni secondarie qui sotto (`.palette-actions button`),
+   non l'aspetto di un testo. */
+.modale .palette-props-add {
+  align-self: flex-start;
+}
+/* Il testo grezzo è una scelta avanzata: chiusa, una riga in grafite. */
+.modale .palette-props-raw {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.modale .palette-props-raw > summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.modale .palette-props-raw > summary:hover {
+  color: var(--text);
+}
+.modale .palette-props-raw[open] > summary {
+  margin-bottom: var(--space-3);
+}
 /* «Esporta…»: le opzioni sono interruttori; gli avvisi uno per riga. */
 .modale .vault-export-options,
 .modale .vault-export-result,
@@ -437,6 +549,18 @@
   min-width: 0;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+/* Un file o una cartella sopra la finestra: il filo d'accento dei riquadri
+   che ricevono un rilascio (`.pane[data-drop-hot]`, `sheets.css`), sul bordo
+   della finestra. */
+.modale .note-import[data-drop-hot] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .modale .note-import[data-drop-hot] {
+    outline-color: Highlight;
+  }
 }
 .modale .note-import-status,
 .modale .note-import-token-state,
@@ -503,6 +627,13 @@
 .modale .palette-form textarea {
   padding: var(--space-3) var(--space-4);
   resize: vertical;
+}
+/* Un menu a tendina ha l'altezza fissa dei controlli (`controls.css`): il
+   padding verticale del campo gli ruba lo spazio del testo, e WebKitGTK lo
+   appoggia sul bordo di sotto. Senza, il menu centra il testo da sé, come
+   fuori dalla finestra. */
+.modale .palette-form select {
+  padding-block: 0;
 }
 .modale .palette-form input:not([type="checkbox"]):not([type="radio"]):hover,
 .modale .palette-form select:hover,
@@ -591,7 +722,8 @@
 .modale .palette-box > .palette-actions {
   order: 1;
 }
-.modale .palette-actions button {
+.modale .palette-actions button,
+.modale .palette-props-add {
   min-height: var(--control-h);
   padding: 0 var(--space-6);
   border: none;
@@ -603,10 +735,12 @@
   cursor: pointer;
   transition: transform var(--duration-state) var(--ease);
 }
-.modale .palette-actions button:hover {
+.modale .palette-actions button:hover,
+.modale .palette-props-add:hover {
   background: var(--overlay-active);
 }
-.modale .palette-actions button:active {
+.modale .palette-actions button:active,
+.modale .palette-props-add:active {
   transform: scale(0.98);
 }
 

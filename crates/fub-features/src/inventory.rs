@@ -414,7 +414,7 @@ static OFFICIALS: &[OfficialFeature] = &[
     #[cfg(feature = "template")]
     OfficialFeature {
         id: TEMPLATE_ID,
-        name: "Template",
+        name: "Templates",
         catalog: template::catalog,
         view: Some(|| Box::new(TemplateView)),
         commands: Some(|| Box::new(TemplateCommands)),

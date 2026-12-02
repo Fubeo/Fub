@@ -412,7 +412,7 @@ mod tests {
     fn another_language_does_not_inherit_the_system_clock() {
         let r = resolve(&system_state(), store(&[(LANGUAGE, "it")]));
         assert_eq!(r.hour_cycle, HourCycle::H23);
-        assert_eq!(r.format_timestamp(0), "1969-12-31 19:00");
+        assert_eq!(r.format_timestamp(0), "31/12/1969 19:00");
         // La stessa lingua con un'altra regione tiene l'orologio del sistema.
         let r = resolve(&system_state(), store(&[(LANGUAGE, "en-GB")]));
         assert_eq!(r.hour_cycle, HourCycle::H12);

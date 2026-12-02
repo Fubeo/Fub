@@ -95,6 +95,34 @@
   text-decoration-thickness: 0.05em;
 }
 
+/* Il segno delle voci (il prototipo `.pli > i`): un elemento vero, che la
+   sonda del PDF legge, al posto di quello del browser (`content/lists.ts`).
+   Il pallino nell'accento, 0,3em dal bordo, 0,2em + 0,62em prima del testo;
+   il numero nel testo secondario, come `::marker` in Lettura. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered ul:has(> li[data-print-mark]) {
+  padding-left: 1.46em;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark] {
+  position: relative;
+  list-style: none;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="punto"] > svg.print-mark {
+  position: absolute;
+  top: calc((var(--leading-relaxed) * 1em - 0.34em) / 2);
+  left: -1.16em;
+  width: 0.34em;
+  height: 0.34em;
+  fill: var(--print-accent);
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered li[data-print-mark="numero"] > .print-mark {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.4em);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* La tabella: larga quanto la colonna, coi fili che si toccano, nel
    carattere dei titoli. I fili restano quelli della tabella a linee, a righe
    alterne o a griglia (`export.css`, T74). */
@@ -118,4 +146,81 @@
 :is(.export-measure, .export-page) .print-page .markdown-rendered td:not(:where(.base-surface *)) {
   height: auto;
   padding: 0.4em 0.7em;
+}
+
+/* Il ripiegabile (il prototipo `.ptog`): il titolo a 650 dove comincia il
+   testo, senza la freccia nel margine; aperto, il corpo rientrato col filo
+   a sinistra, chiuso la freccia davanti al titolo («▸ »), come il
+   prototipo. Il corpo è fatto dei blocchi dopo il titolo, non di un
+   involucro: il filo va su ognuno, e lo spazio fra loro sta dentro il filo. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > summary {
+  margin-left: 0;
+  font-weight: 650;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details[open] > summary::before {
+  content: none;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details:not([open]) > summary::before {
+  width: auto;
+  color: inherit;
+  content: "▸ ";
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :not(summary) {
+  margin: 0;
+  padding-left: 1em;
+  border-left: 0.1em solid var(--doc-rule);
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :nth-child(1 of :not(summary)) {
+  margin-top: 0.3em;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered details.fub-details > :nth-child(n + 2 of :not(summary)) {
+  padding-top: 0.66em;
+}
+
+/* La figura (il prototipo `.pfig`): senza margini suoi, solo lo stacco
+   sotto di ogni blocco. L'immagine della nota (il prototipo `.pimg`) è
+   larga quanto nella nota e sta al centro della colonna, con la didascalia
+   sotto di lei; la scheda di un file (`.embed > figure`) tiene la misura
+   che le dà `content/cards.ts`. La didascalia, di tutte le figure come nel
+   prototipo, è piccola nel carattere dei titoli, grigia e centrata. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram) {
+  margin: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram):not(.embed > figure) {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+:is(.export-measure, .export-page) .print-page .markdown-rendered figure:not(.mermaid-diagram) > figcaption {
+  padding-top: 0.55em;
+  color: var(--muted);
+  font: 0.76em/1.4 var(--print-font-headings, var(--font-ui));
+  text-align: center;
+}
+
+/* La formula in blocco (il prototipo `.pmath`): centrata, appena più grande
+   del corpo. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered .math-block {
+  padding: 0.25em 0;
+  font-size: 1.04em;
+  text-align: center;
+}
+
+/* La nota riportata (il prototipo `.ptx`): il filo delle linee a sinistra,
+   il corpo del testo; la provenienza sotto la scrive `.export-source`, che
+   c'è solo nelle note riportate (non nelle schede dei file). */
+:is(.export-measure, .export-page) .print-page .markdown-rendered .embed[data-embed-page]:has(> .export-source) {
+  padding: 0 0 0 1em;
+  border-left: 0.14em solid var(--doc-rule);
+  font-size: inherit;
+}
+
+/* La citazione (il prototipo `.pq`): il filo d'accento, il testo secondario
+   in corsivo; sotto, lo stacco di ogni blocco. */
+:is(.export-measure, .export-page) .print-page .markdown-rendered blockquote {
+  margin: 0 0 calc(var(--text-reading) * var(--leading-relaxed));
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 0.18em solid var(--print-accent);
+  color: var(--muted);
+  font-style: italic;
 }

@@ -108,7 +108,10 @@
 | `apps/client/src/ui/shell-{ids,keys}.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-host --test shell_ids_mirror` (e `shell_keys_mirror`) |
 | `apps/client/src/rules/syntax.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-abi --test rules_mirror` |
 | `apps/client/src/editors/rich/paper.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-format-rich --test ts_projection` |
+| `apps/client/src/ui/transfer-notes.generated.json` (le frasi del rapporto d'import) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes` |
+| `apps/client/src/host/import-commands.generated.json` (le frasi dei comandi d'importazione, per l'host finto) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_import_commands` |
 | le fixture dei mirror (in `src/__fixtures__/`) | lo stesso giro di `UPDATE_MIRROR=1` del test che le cita |
+| `apps/client/src/__fixtures__/export-pages-print.json` (la resa per la stampa della scena `esporta-pdf-pagine` del banco) | `UPDATE_MIRROR=1 cargo test -p fub-format-markdown --test ts_bench_print` |
 | `apps/client/src/__fixtures__/live-decorations.json` (l'impronta delle decorazioni della Live) | `UPDATE_MIRROR=1 npx vitest run src/editors/text/profiles/markdown/livepreview-identica.test.ts` da `apps/client/`, soltanto per un cambio voluto di ciò che la Live disegna |
 | la pelle e la struttura del tema di serie (`skin.css` dai pezzi di `skin/`, `structure.css` da quelli di `structure/`) | `npm run theme:generate` da `apps/client/` |
 | `apps/client/src/editors/text/profiles/markdown/html-entities.generated.ts` | `npm run entities:generate` da `apps/client/` (verifica: `npm run entities:verify`, e `npm test`) |
