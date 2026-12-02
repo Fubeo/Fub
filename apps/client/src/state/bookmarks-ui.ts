@@ -28,6 +28,7 @@ import { showContextMenu } from "../ui/menu";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
+import { showInSidePanel, toggleInSidePanel } from "../ui/side-panels";
 import { draggedEntries, ENTRIES_DRAG_TYPE } from "../ui/drag-types";
 import { openBookmarkTarget } from "./shell-commands";
 import { state } from "./store";
@@ -353,15 +354,15 @@ function isShown(): boolean {
   return panel()?.hidden === false;
 }
 
+/// Il pannello sta nella barra laterale: aprirlo apre anche lei, che a
+/// finestra stretta e sul telefono è un cassetto chiuso.
 export function openBookmarksPanel(): void {
-  ensurePanel().hidden = false;
+  showInSidePanel("sidebar", ensurePanel());
   void refresh();
 }
 
 export function toggleBookmarksPanel(): void {
-  const el = ensurePanel();
-  el.hidden = !el.hidden;
-  if (!el.hidden) void refresh();
+  if (toggleInSidePanel("sidebar", ensurePanel())) void refresh();
 }
 
 /// Monta il pannello dei segnalibri **nel registro dei pannelli**: dichiara chi

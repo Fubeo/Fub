@@ -168,10 +168,10 @@ colonna che si legge dall'alto in basso; posizioni, fili e tratti stanno nel
   la colonna degli strumenti e il navigatore non ci sono: tornano **A tutta
   pagina**. Si scrive nel `.canvas`, mai nella nota; Esc esce e la zona
   torna a mostrare tutta la lavagna.
-- **«Lavagna»** nel menu «/» chiede il nome (di base «Lavagna», poi
-  «Lavagna 2», …), crea una lavagna vuota accanto alla nota, scrive l'embed
-  e apre la zona già attiva. Se la lavagna non si crea la nota resta
-  com'era. C'è solo col componente della lavagna acceso.
+- **«Lavagna»** nel menu «/» passa da `canvas.create` («Nuova lavagna»):
+  chiede il nome («Lavagna», «Lavagna 1», … nella cartella della nota), crea
+  lì una lavagna vuota, scrive l'embed e apre la zona già attiva. Se la
+  lavagna non si crea la nota resta com'era. C'è col componente della lavagna.
 - Una lavagna vuota mostra la griglia; una grandissima si guarda intera,
   rimpicciolita fino al limite dello zoom.
 - Una lavagna che contiene la nota che la contiene si annida al più per tre

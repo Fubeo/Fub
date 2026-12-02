@@ -1,7 +1,7 @@
 // Rilasciare una linguetta sul foglio.
 //
 // Il riordino sulla striscia e lo spostamento fra riquadri li fa già la vista
-// (`wireTabDrag` in `panels/document.ts`), tab su tab. Qui c'è il resto del
+// (`wireTabDrag` in `panels/tab-drag.ts`), tab su tab. Qui c'è il resto del
 // gesto, che non ha un posto dentro la vista perché guarda l'intero piano dei
 // fogli:
 //

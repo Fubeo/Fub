@@ -21,6 +21,7 @@ import { t } from "../../../i18n/strings";
 import { modifiedFromEntries } from "../../../state/note-facts";
 import { formatKindOf } from "../../../ui/format-kind";
 import { iconEl } from "../../../ui/icons";
+import { inlineProse } from "../../../ui/inline-prose";
 import type { Lifetime } from "../../../ui/lifetime";
 import { Race } from "../../../ui/race";
 import { setSanitizedHtml } from "../../../ui/sanitize";
@@ -245,7 +246,9 @@ export function createPreview(lifetime: Lifetime): Preview {
     if (shown.text) {
       const text = document.createElement("p");
       text.className = "launcher-preview-text";
-      text.textContent = shown.text;
+      // Le descrizioni dei comandi segnano un termine con `**…**` o una
+      // sintassi fra apici inversi: si vedono come grassetto e codice.
+      text.append(...inlineProse(shown.text));
       card.append(text);
     }
     cardMeta.replaceChildren(...shown.facts.map((each) => {

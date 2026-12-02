@@ -308,6 +308,13 @@ fn prepare_and_commit_name_their_jobs_and_import_for_real() {
         let outcome = host
             .invoke_user_command(None, command, args, InvokeMode::Apply)
             .unwrap_or_else(|e| panic!("{command}: {e}"));
+        let said = outcome.notify.as_ref().map(ToString::to_string);
+        assert!(
+            said.as_deref()
+                .is_some_and(|said| said.contains("«Hegel.zz»")
+                    && said.ends_with("segui nel centro attività.")),
+            "{command}: {said:?}"
+        );
         let fub_abi::command::CommandEffect::Custom { ns, payload } = outcome.effect else {
             panic!("{command}: l'esito porta il job");
         };
@@ -367,6 +374,52 @@ fn prepare_and_commit_name_their_jobs_and_import_for_real() {
             .collect();
         (title, choices)
     };
+    // Lo stato si legge, nella lingua di Fub; il JSON di prima resta
+    // nell'effetto, per chi lo usava.
+    let status = host
+        .invoke_user_command(
+            None,
+            "import.status",
+            serde_json::json!({ "job": "shell-1" }),
+            InvokeMode::Apply,
+        )
+        .expect("lo stato risponde");
+    let said = status.notify.as_ref().unwrap().to_string();
+    assert!(
+        said.starts_with("L'importazione di «Hegel.zz» è in anteprima dal "),
+        "{said}"
+    );
+    assert!(
+        said.ends_with("Note da importare: 1 · Problemi: 0"),
+        "{said}"
+    );
+    assert!(
+        matches!(&status.effect, fub_abi::command::CommandEffect::Custom { ns, payload }
+            if ns == "fub.import.status" && payload["status"] == "staged"),
+        "{status:?}"
+    );
+    // Dalla palette il completamento mostra un piano prima di «Applica»: con
+    // una notifica a vuoto la palette non lo applicava mai.
+    let dry = host
+        .invoke_user_command(
+            None,
+            "import.commit",
+            serde_json::json!({ "job": "shell-1" }),
+            InvokeMode::DryRun,
+        )
+        .expect("la prova a vuoto risponde");
+    let fub_abi::command::CommandEffect::Plan(plan) = &dry.effect else {
+        panic!("la prova a vuoto è un piano: {dry:?}");
+    };
+    assert_eq!(
+        plan.summary.to_string(),
+        "Importa «Hegel.zz» nel vault · Note: 1"
+    );
+    assert!(dry.notify.is_none(), "{dry:?}");
+    assert!(
+        !root.join("Hegel.md").exists(),
+        "la prova a vuoto non scrive"
+    );
     let (title, choices) = offered("import.commit");
     assert_eq!(title, "Completa un'importazione in anteprima");
     assert_eq!(choices.len(), 1, "{choices:?}");

@@ -8,6 +8,7 @@
 import type { SlashMenuEntry, SlashTransform } from "../../editors/core/editor-menu";
 import { t, type Key } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
+import { inlineProse } from "../../ui/inline-prose";
 import { COLOR_ENTRY, REMINDER_ENTRY, markdownHint } from "./entries";
 
 /// I colori della tavolozza, nell'ordine dei campioni del passo del colore.
@@ -147,13 +148,7 @@ function withKey(sentence: string, keys: string): Node[] {
 /// `fub.formatting`: «in un riquadro `> [!note]`») scritta in monospazio, non
 /// coi suoi apici.
 export function descriptionOf(text: string): Node[] {
-  return text.split(/`([^`]+)`/).flatMap((part, index): Node[] => {
-    if (part === "") return [];
-    if (index % 2 === 0) return [document.createTextNode(part)];
-    const code = document.createElement("code");
-    code.textContent = part;
-    return [code];
-  });
+  return inlineProse(text);
 }
 
 /// Come la si scrive senza menu: la sintassi Markdown (o la scorciatoia) e

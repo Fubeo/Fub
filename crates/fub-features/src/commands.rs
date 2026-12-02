@@ -289,6 +289,9 @@ const D_REPLACE_PARTIAL: &str = "done.replace_partial";
 const D_CREATE: &str = "done.create";
 const D_RENAME: &str = "done.rename";
 const D_RENAME_RELINK: &str = "done.rename_relink";
+/// Una rinomina che cambia soltanto la cartella: si dice come lo spostamento
+/// di una cartella (UX-045).
+const D_MOVE: &str = "done.move";
 const D_TRASH: &str = "done.trash";
 const D_RESTORE: &str = "done.restore";
 const D_EMPTY_TRASH: &str = "done.empty_trash";
@@ -324,6 +327,7 @@ const U_WIKILINK_MANY: &str = "undo.wikilink.many";
 const U_REPLACE: &str = "undo.replace";
 const U_CREATE: &str = "undo.create";
 const U_RENAME: &str = "undo.rename";
+const U_MOVE: &str = "undo.move";
 const U_TRASH: &str = "undo.trash";
 const U_RESTORE: &str = "undo.restore";
 const U_ARCHIVE: &str = "undo.archive";

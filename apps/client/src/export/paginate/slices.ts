@@ -619,7 +619,11 @@ export class PrintPaginator {
     this.rendered = rendered;
     this.stopSlices();
     this.surface?.dispose();
+    this.surface = null;
     this.hidden = [];
+    // Larghezza colonna e variabili di carattere prima di montare: così
+    // `settlePrint` forza il layout coi font giusti prima di misurare.
+    if (!this.applyHostLayout()) return;
     let surface: PrintSurface;
     try {
       surface = mountPrintSurface(this.host, {
@@ -646,15 +650,8 @@ export class PrintPaginator {
     if (!surface) return;
     this.stopSlices();
     const { layout } = this.settings;
-    let shape: ReturnType<typeof frameOf>;
-    try {
-      shape = frameOf(layout);
-    } catch (error) {
-      this.options.onError?.(error);
-      return;
-    }
-    this.host.style.width = `${shape.width}px`;
-    this.appliedType = applyVariables(this.host, layout.type, this.appliedType);
+    const shape = this.applyHostLayout();
+    if (!shape) return;
     this.applyExcluded(surface.page, layout.excluded);
     try {
       this.options.prepare?.(surface.page);
@@ -677,6 +674,22 @@ export class PrintPaginator {
       scheduler: this.options.scheduler,
     });
     this.slices.start(this.visible);
+  }
+
+  /// Calcola la gabbia della pagina e applica larghezza colonna e variabili
+  /// di carattere su `host`; segnala un eventuale errore di gabbia con `onError`.
+  private applyHostLayout(): ReturnType<typeof frameOf> | null {
+    const { layout } = this.settings;
+    let shape: ReturnType<typeof frameOf>;
+    try {
+      shape = frameOf(layout);
+    } catch (error) {
+      this.options.onError?.(error);
+      return null;
+    }
+    this.host.style.width = `${shape.width}px`;
+    this.appliedType = applyVariables(this.host, layout.type, this.appliedType);
+    return shape;
   }
 
   private stopSlices(): void {

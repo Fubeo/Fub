@@ -30,7 +30,6 @@ import type { SyntaxNode } from "@lezer/common";
 import type { SlashChoice, SlashPanel, SlashPanelEvents, SlashPlace } from "../../../core/editor-menu";
 import { errorText } from "../../../../host/errors";
 import { openLifetime } from "../../../../ui/lifetime";
-import { pageName } from "../../../../rules/mirrored";
 import { liveStrings } from "./strings";
 import { notify } from "../../../../ui/notify";
 import { openInlineFormula, openNewMathBlock } from "./math-live";
@@ -789,26 +788,28 @@ export function reminderHere(view: EditorView, from: number, to: number, when: R
   return view.state.doc.lineAt(Math.min(changes.mapPos(from, 1), view.state.doc.length)).from;
 }
 
-/// Quanti nomi si provano, al più, per trovarne uno libero.
-const BASE_NAME_TRIES = 100;
-
 /// Un nome di file non supera 255 byte, `.base` compreso.
 const BASE_FILE_BYTES = 255;
 
-/// Ciò che serve per creare la Base: la superficie lo dà con l'host, i test
-/// con un finto.
+/// Ciò che serve per creare dal «/» la Base o la lavagna: la superficie lo dà
+/// col registro dei comandi (`base.create`, `canvas.create`), i test con un
+/// finto. Il nome proposto, la cartella e il testo del file sono del comando,
+/// gli stessi della palette e dei menu «Nuovo» (UX-046).
 export interface NewBasePort {
-  /// La nota: la Base nasce nella sua cartella, col suo titolo di serie.
+  /// La nota: il file nasce nella sua cartella.
   readonly note: string;
-  /// Un file con questo nome (`Nome.base`) c'è già nel vault: un link per
-  /// nome troverebbe quello invece del nuovo.
-  taken(file: string): Promise<boolean>;
+  /// Il file che il comando farebbe nascere in `folder` senza un nome (la
+  /// sua simulazione): il nome da proporre.
+  propose(folder: string): Promise<string>;
+  /// Fa nascere il file `name` (con l'estensione) in `folder` col comando,
+  /// con gli argomenti in più del tipo (`extra`): l'id del file nato. Un nome
+  /// preso rifiuta con `already_exists`, e non scrive niente.
+  create(folder: string, name: string, extra: Readonly<Record<string, string>>): Promise<string>;
+  /// Il documento che un wikilink a `page` raggiunge dalla nota, o `null`.
+  resolve(page: string): Promise<string | null>;
   /// Chiede il nome, con `proposal` già scritto; `taken` è il nome appena
   /// rifiutato perché c'era già. `null` se l'utente rinuncia.
   ask(proposal: string, taken: string | null): Promise<string | null>;
-  /// Crea il file soltanto se non c'è: altrimenti rifiuta con
-  /// `already_exists`, e non scrive niente.
-  create(id: string, text: string): Promise<void>;
   /// La nota si può ancora scrivere (aperta, non in sola lettura).
   writable(): boolean;
   /// Dice all'utente che cosa non è andato.
@@ -827,12 +828,10 @@ export function baseStem(name: string, extension = "base"): string {
     .replace(/^[\s.]+|[\s.]+$/g, "");
 }
 
-/// Il nome numero `n` per `stem`: `stem` per il primo, poi «stem 2»,
-/// «stem 3»…, accorciato perché il file stia in 255 byte con `.extension`.
-export function baseName(stem: string, n = 1, extension = "base"): string {
-  const suffix = n <= 1 ? "" : ` ${n}`;
+/// `stem` accorciato perché il file stia in 255 byte con `.extension`.
+export function baseName(stem: string, extension = "base"): string {
   const encoder = new TextEncoder();
-  const room = BASE_FILE_BYTES - encoder.encode(`${suffix}.${extension}`).byteLength;
+  const room = BASE_FILE_BYTES - encoder.encode(`.${extension}`).byteLength;
   let kept = "";
   let used = 0;
   for (const char of stem) {
@@ -841,17 +840,7 @@ export function baseName(stem: string, n = 1, extension = "base"): string {
     used += width;
     kept += char;
   }
-  return `${kept.trimEnd()}${suffix}`;
-}
-
-/// Il testo del file: una vista Tabella sulle note della cartella della nota
-/// (e delle sue sottocartelle), nella forma che `fub-format-base` legge e
-/// scrive. Una nota nella radice guarda tutto il vault, e il filtro non serve.
-export function baseFileText(folder: string, view: string): string {
-  const filter = folder === ""
-    ? ""
-    : `filters:\n  condition:\n    file: path\n    op: in_folder\n    value: ${JSON.stringify(folder)}\n`;
-  return `${filter}views:\n  - name: ${JSON.stringify(view)}\n    type: table\n`;
+  return kept.trimEnd();
 }
 
 /// L'embed della vista `view` della Base `name`.
@@ -948,18 +937,20 @@ function alreadyExists(error: unknown): boolean {
   return typeof error === "object" && error !== null && "kind" in error && (error as { kind: unknown }).kind === "already_exists";
 }
 
-/// Il primo nome libero da `stem` in su: «stem», o «stem 2», «stem 3»…
-/// Un nome che finisce già con un numero continua da lì.
-async function freeBaseName(port: NewBasePort, stem: string, skip: boolean, extension = "base"): Promise<string> {
-  const numbered = /^(.*\S) (\d{1,6})$/.exec(stem);
-  const root = numbered ? numbered[1]! : stem;
-  const first = numbered ? Number(numbered[2]) : 1;
-  let candidate = baseName(root, first, extension);
-  for (let n = first + (skip ? 1 : 0), tries = 0; tries < BASE_NAME_TRIES; n++, tries++) {
-    candidate = baseName(root, n, extension);
-    if (!(await port.taken(`${candidate}.${extension}`))) return candidate;
-  }
-  return candidate;
+/// Il nome di un file senza cartella né estensione: «Libri/Base 1.base» è
+/// «Base 1».
+function stemOf(doc: string, extension: string): string {
+  const name = doc.slice(doc.lastIndexOf("/") + 1);
+  return name.toLowerCase().endsWith(`.${extension}`) ? name.slice(0, -extension.length - 1) : name;
+}
+
+/// La pagina con cui l'embed nomina il file nato: il nome nudo se dalla nota
+/// raggiunge proprio lui, altrimenti il path, perché un omonimo più vicino
+/// alla radice (o un indice che non lo sa ancora) non prenda il suo posto.
+async function linkPage(port: NewBasePort, doc: string, extension: string): Promise<string> {
+  const stem = stemOf(doc, extension);
+  const reached = await port.resolve(`${stem}.${extension}`).catch(() => null);
+  return reached === doc ? stem : doc.slice(0, doc.length - extension.length - 1);
 }
 
 /// Ciò che distingue un file nato dal «/» da un altro: la Base (E12) e la
@@ -967,19 +958,18 @@ async function freeBaseName(port: NewBasePort, stem: string, skip: boolean, exte
 interface NewFileKind {
   /// L'estensione, senza punto.
   readonly extension: string;
-  /// Il nome di serie se la nota non ne dà uno.
-  readonly fallback: string;
-  /// Il testo del file nato nella cartella `folder`.
-  text(folder: string): string;
-  /// L'embed del file `name` (senza estensione).
-  embed(name: string): string;
+  /// Gli argomenti del comando oltre al nome e alla cartella.
+  readonly extra: Readonly<Record<string, string>>;
+  /// L'embed del file nominato da `page` (senza estensione).
+  embed(page: string): string;
   /// Le frasi per l'errore e per il file rimasto senza embed.
   failed(name: string, reason: string): string;
   orphan(name: string): string;
 }
 
-/// Il gesto comune: chiede il nome, crea il file e scrive l'embed al posto
-/// di `from..to`. L'inizio della riga dell'embed scritto, o `null` se
+/// Il gesto comune: propone il nome che il comando darebbe, lo chiede, fa
+/// nascere il file col comando nella cartella della nota e scrive l'embed al
+/// posto di `from..to`. L'inizio della riga dell'embed scritto, o `null` se
 /// l'embed non è entrato nella nota.
 async function createFileHere(view: EditorView, from: number, to: number, port: NewBasePort, kind: NewFileKind): Promise<number | null> {
   const { extension } = kind;
@@ -991,38 +981,34 @@ async function createFileHere(view: EditorView, from: number, to: number, port: 
   try {
     const cut = port.note.lastIndexOf("/");
     const folder = cut < 0 ? "" : port.note.slice(0, cut);
-    const title = baseStem(pageName(port.note), extension) || kind.fallback;
-    let proposal = await freeBaseName(port, title, false, extension);
+    let proposal = stemOf(await port.propose(folder), extension);
     let taken: string | null = null;
     for (;;) {
       const answer = await port.ask(proposal, taken);
       if (answer === null || !port.writable()) return null;
-      const name = baseName(baseStem(answer, extension) || proposal, 1, extension);
-      // Un nome cambiato a mano si controlla di nuovo: quello proposto lo è già.
-      if (name !== proposal && (await port.taken(`${name}.${extension}`))) {
-        taken = name;
-        proposal = await freeBaseName(port, name, true, extension);
-        continue;
-      }
-      if (!port.writable()) return null;
+      const name = baseName(baseStem(answer, extension) || proposal, extension);
+      let doc: string;
       try {
-        await port.create(folder === "" ? `${name}.${extension}` : `${folder}/${name}.${extension}`, kind.text(folder));
+        // Con l'estensione scritta: «Spesa.md» diventa «Spesa.md.base», il
+        // nome che l'utente ha scritto, e non un altro formato.
+        doc = await port.create(folder, `${name}.${extension}`, kind.extra);
       } catch (error) {
         if (!alreadyExists(error)) {
           port.notify(kind.failed(name, errorText(error)));
           return null;
         }
-        // Nato nel frattempo, o non ancora nell'indice: il nome dopo.
+        // Il nome c'è già nella cartella: il comando propone il primo libero.
         taken = name;
-        proposal = await freeBaseName(port, name, true, extension);
+        proposal = stemOf(await port.propose(folder), extension);
         continue;
       }
+      const page = await linkPage(port, doc, extension);
       const range = view.state.field(pendingBases, false)?.get(id);
       if (!range || !port.writable()) {
-        port.notify(kind.orphan(name));
+        port.notify(kind.orphan(stemOf(doc, extension)));
         return null;
       }
-      const embed = kind.embed(name);
+      const embed = kind.embed(page);
       const at = baseInsertion(view.state, range.from, range.to, embed);
       view.dispatch({
         changes: { from: at.from, to: at.to, insert: at.insert },
@@ -1041,41 +1027,37 @@ async function createFileHere(view: EditorView, from: number, to: number, port: 
   }
 }
 
-/// Crea la Base dal «/» (o da un menu, con `from === to` sul cursore): chiede
-/// il nome, crea il file e scrive l'embed al posto di `from..to`. `true` se
-/// l'embed è entrato nella nota. Non tiene ferma la finestra: aspetta il nome
-/// e l'host, e intanto la nota resta scrivibile.
+/// Crea la Base dal «/» (o da un menu, con `from === to` sul cursore) con
+/// `base.create`, la strada della palette e dei menu «Nuovo»: chiede il nome,
+/// fa nascere il file accanto alla nota e scrive l'embed al posto di
+/// `from..to`. La vista ha il nome che l'embed nomina, detto al comando.
+/// `true` se l'embed è entrato nella nota. Non tiene ferma la finestra:
+/// aspetta il nome e l'host, e intanto la nota resta scrivibile.
 export async function createBaseHere(view: EditorView, from: number, to: number, port: NewBasePort): Promise<boolean> {
   const viewName = liveStrings.t("base.new.view");
   const line = await createFileHere(view, from, to, port, {
     extension: "base",
-    fallback: viewName,
-    text: (folder) => baseFileText(folder, viewName),
-    embed: (name) => baseEmbed(name, viewName),
+    extra: { view: viewName },
+    embed: (page) => baseEmbed(page, viewName),
     failed: (name, reason) => liveStrings.t("base.new.failed", { name, reason }),
     orphan: (name) => liveStrings.t("base.new.orphan", { name }),
   });
   return line !== null;
 }
 
-/// Il testo di una lavagna nuova: JSON Canvas vuoto, come lo scrive la
-/// lavagna (R6: `JSON.stringify` a due spazi e un a capo in fondo).
-export const EMPTY_CANVAS_TEXT = `${JSON.stringify({ nodes: [], edges: [] }, null, 2)}\n`;
-
 /// L'embed della lavagna `name`.
 export function canvasEmbed(name: string): string {
   return `![[${name}.canvas]]`;
 }
 
-/// Crea la lavagna dal «/» (T47) come la Base: chiede il nome, crea
-/// `Nome.canvas` vuota accanto alla nota, scrive l'embed al posto di
-/// `from..to`. L'inizio della riga dell'embed, per attivarne la scheda, o
-/// `null` se l'embed non è entrato nella nota.
+/// Crea la lavagna dal «/» (T47) come la Base, con `canvas.create`: chiede il
+/// nome, fa nascere la lavagna vuota accanto alla nota, scrive l'embed al
+/// posto di `from..to`. L'inizio della riga dell'embed, per attivarne la
+/// scheda, o `null` se l'embed non è entrato nella nota.
 export async function createCanvasHere(view: EditorView, from: number, to: number, port: NewBasePort): Promise<number | null> {
   return createFileHere(view, from, to, port, {
     extension: "canvas",
-    fallback: liveStrings.t("canvas.new.fallback"),
-    text: () => EMPTY_CANVAS_TEXT,
+    extra: {},
     embed: canvasEmbed,
     failed: (name, reason) => liveStrings.t("canvas.new.failed", { name, reason }),
     orphan: (name) => liveStrings.t("canvas.new.orphan", { name }),

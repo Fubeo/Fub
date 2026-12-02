@@ -37,7 +37,7 @@ fn catalog_it() -> StringCatalog {
         )
         .with(
             "selection.wikilink.title",
-            "Trasforma la selezione in wikilink",
+            "Trasforma la selezione in un link a una nota",
         )
         .with(
             "selection.wikilink.desc",
@@ -116,8 +116,8 @@ fn catalog_it() -> StringCatalog {
         .with("note.rename.title", "Rinomina nota")
         .with(
             "note.rename.desc",
-            "Rinomina o sposta una nota e riscrive i wikilink entranti che la \
-             nominavano, così i riferimenti non si rompono. I link per alias \
+            "Rinomina o sposta una nota e riscrive i link che la nominavano, \
+             così i riferimenti non si rompono. I link per alias \
              non vengono toccati.",
         )
         .with("note.rename.doc.title", "Nota")
@@ -166,7 +166,7 @@ fn catalog_it() -> StringCatalog {
         .with(
             "vault.archive.desc",
             "Sposta le note indicate in una cartella, una rinomina alla volta: \
-             i wikilink che le nominano vengono riscritti come per una rinomina \
+             i link che le nominano vengono riscritti come per una rinomina \
              singola. Simulandolo si ottiene l'elenco di dove finirebbe ciascuna.",
         )
         .with("vault.archive.docs.title", "Note da archiviare")
@@ -282,18 +282,17 @@ fn catalog_it() -> StringCatalog {
         .with("settings.export.title", "Esporta le impostazioni")
         .with(
             "settings.export.desc",
-            "Restituisce in JSON le impostazioni **decise** — non i default, che \
-             non sono una scelta di nessuno. Non scrive un file: dove salvarlo \
-             lo sa chi ha il dialogo di sistema, e un comando del registro non \
-             ha (e non deve avere) accesso al filesystem fuori dal vault.",
+            "Prepara una copia delle impostazioni che hai scelto, pronta da \
+             salvare in un file. Quelle lasciate al valore predefinito restano \
+             fuori: non sono una scelta.",
         )
         .with("settings.import.title", "Importa le impostazioni")
         .with(
             "settings.import.desc",
-            "Applica una configurazione esportata. Ciò che non si può applicare \
-             — una chiave che nessuno dichiara, un valore fuori specie, una \
-             chiave non scrivibile da un programma — viene **contato e detto**, \
-             non applicato a metà in silenzio.",
+            "Applica le impostazioni di una copia esportata. Ciò che non si può \
+             applicare (un'impostazione che non esiste più, un valore non \
+             valido, una che si cambia solo a mano) viene elencato e resta \
+             com'era: niente si applica a metà.",
         )
         .with("settings.import.json.title", "Configurazione")
         .with(
@@ -453,6 +452,7 @@ fn catalog_it() -> StringCatalog {
         )
         .with(D_CREATE, "Creata «{doc}»")
         .with(D_RENAME, "«{doc}» rinominata in «{to}»")
+        .with(D_MOVE, "«{doc}» è diventata «{to}»")
         .with(
             D_RENAME_RELINK,
             "«{doc}» rinominata in «{to}» · Collegamenti nelle proprietà da guardare: {failed}",
@@ -541,6 +541,7 @@ fn catalog_it() -> StringCatalog {
         )
         .with(U_CREATE, "la creazione di «{doc}»")
         .with(U_RENAME, "la rinomina di «{doc}» in «{to}»")
+        .with(U_MOVE, "lo spostamento di «{doc}» in «{to}»")
         .with(U_TRASH, "«{doc}» nel cestino")
         .with(U_RESTORE, "il ripristino di «{doc}»")
         .with(U_ARCHIVE, "l'archiviazione in «{folder}» · Note: {count}")
@@ -767,7 +768,7 @@ fn catalog_en() -> StringCatalog {
         )
         .with(
             "selection.wikilink.title",
-            "Turn the selection into a wikilink",
+            "Turn the selection into a link to a note",
         )
         .with(
             "selection.wikilink.desc",
@@ -845,8 +846,8 @@ fn catalog_en() -> StringCatalog {
         .with("note.rename.title", "Rename note")
         .with(
             "note.rename.desc",
-            "Renames or moves a note and rewrites the incoming wikilinks that \
-             named it, so the references do not break. Links by alias are left \
+            "Renames or moves a note and rewrites the links that named it, \
+             so the references do not break. Links by alias are left \
              alone.",
         )
         .with("note.rename.doc.title", "Note")
@@ -893,7 +894,7 @@ fn catalog_en() -> StringCatalog {
         .with(
             "vault.archive.desc",
             "Moves the given notes into a folder, one rename at a time: the \
-             wikilinks that name them are rewritten as for a single rename. \
+             links that name them are rewritten as for a single rename. \
              Simulating it gives the list of where each one would end up.",
         )
         .with("vault.archive.docs.title", "Notes to archive")
@@ -1009,18 +1010,17 @@ fn catalog_en() -> StringCatalog {
         .with("settings.export.title", "Export the settings")
         .with(
             "settings.export.desc",
-            "Returns the **decided** settings as JSON — not the defaults, which \
-             are nobody's choice. It does not write a file: where to save it is \
-             known by whoever has the system dialog, and a command of the \
-             registry does not have (and must not have) access to the \
-             filesystem outside the vault.",
+            "Prepares a copy of the settings you have chosen, ready to save in \
+             a file. Those left at their default stay out: they are not a \
+             choice.",
         )
         .with("settings.import.title", "Import the settings")
         .with(
             "settings.import.desc",
-            "Applies an exported configuration. What cannot be applied — a key \
-             nobody declares, a value of the wrong kind, a key not writable by \
-             a program — is **counted and told**, not half-applied in silence.",
+            "Applies the settings of an exported copy. What cannot be applied \
+             (a setting that no longer exists, an invalid value, one that only \
+             changes by hand) is listed and stays as it was: nothing is \
+             half-applied.",
         )
         .with("settings.import.json.title", "Configuration")
         .with(
@@ -1170,6 +1170,7 @@ fn catalog_en() -> StringCatalog {
         )
         .with(D_CREATE, "Created «{doc}»")
         .with(D_RENAME, "«{doc}» renamed to «{to}»")
+        .with(D_MOVE, "“{doc}” is now “{to}”")
         .with(
             D_RENAME_RELINK,
             "«{doc}» renamed to «{to}» · Links in properties to check: {failed}",
@@ -1249,6 +1250,7 @@ fn catalog_en() -> StringCatalog {
         )
         .with(U_CREATE, "creating “{doc}”")
         .with(U_RENAME, "renaming “{doc}” to “{to}”")
+        .with(U_MOVE, "moving “{doc}” to “{to}”")
         .with(U_TRASH, "sending “{doc}” to the trash")
         .with(U_RESTORE, "restoring “{doc}”")
         .with(U_ARCHIVE, "archiving into “{folder}” · Notes: {count}")

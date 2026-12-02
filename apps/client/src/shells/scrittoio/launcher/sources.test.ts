@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { registerShellCommand, resetShellCommands } from "../../../ui/commands";
+import { allCommands, registerShellCommand, resetShellCommands } from "../../../ui/commands";
 
 const world = vi.hoisted(() => {
   class SearchSyntaxError extends Error {}
@@ -143,6 +143,7 @@ import {
   selectable,
   type Row,
 } from "./sources";
+import { OWN } from "./commands";
 
 const ask = (mode: Parameters<typeof listing>[0], text: string) => listing(mode, text) as Promise<Awaited<ReturnType<typeof listing>>>;
 const keys = (rows: Row[]) => rows.map((row) => row.key);
@@ -533,6 +534,22 @@ describe("i comandi", () => {
     expect(answer).not.toBeInstanceOf(Promise);
     const rows = (answer as Awaited<typeof answer>).rows;
     expect(rows.map((row) => row.key)).toEqual(["c:shell.palette", "c:shell.switcher", "c:view:grafo"]);
+  });
+
+  it("«Nuova nota da un modello» è una riga sola, con la frase del comando del kernel", () => {
+    // La dichiarazione vera del lanciatore, non una copia.
+    const { id, title, description, mirrors } = OWN.find((each) => each.id === "shell.launcher.templates")!;
+    registerShellCommand({ id, title, description, mirrors, layer: "global", run: () => {} });
+    world.specs = [spec("note.from_template", "Nuova nota da un modello")];
+    const rows = (listing("commands", "modello") as Awaited<ReturnType<typeof listing>>).rows;
+    expect(rows.map((row) => row.key)).toEqual(["c:note.from_template"]);
+    // Il comando di shell, che il menu «Nuovo» usa, dice le stesse parole.
+    const mirror = allCommands().find((entry) => entry.id === "shell.launcher.templates")!;
+    expect([mirror.title, mirror.description]).toEqual(["Nuova nota da un modello", "Nuova nota da un modello, descrizione"]);
+    // Senza il comando del kernel resta lui, con le sue parole.
+    world.specs = [];
+    const alone = (listing("commands", "") as Awaited<ReturnType<typeof listing>>).rows;
+    expect(alone.map((row) => row.key)).toContain("c:shell.launcher.templates");
   });
 
   it("filtrano, e senza niente lo dicono con la domanda", () => {

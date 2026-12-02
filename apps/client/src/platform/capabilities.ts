@@ -10,6 +10,9 @@ export interface PlatformCapabilities {
   readonly physicalKeyboard: boolean;
   readonly fileDrop: boolean;
   readonly touchFirst: boolean;
+  /// Un file manager del sistema a cui mostrare una voce del vault («Mostra
+  /// nel file manager»). Il telefono non ne ha uno da aprire su un file.
+  readonly fileManager: boolean;
 }
 
 export interface ClientShell {
@@ -33,6 +36,7 @@ export const DESKTOP_CAPABILITIES = capabilities({
   physicalKeyboard: true,
   fileDrop: true,
   touchFirst: false,
+  fileManager: true,
 });
 
 export const MOBILE_CAPABILITIES = capabilities({
@@ -45,6 +49,7 @@ export const MOBILE_CAPABILITIES = capabilities({
   physicalKeyboard: false,
   fileDrop: false,
   touchFirst: true,
+  fileManager: false,
 });
 
 export function supports(

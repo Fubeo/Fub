@@ -13,6 +13,7 @@
 import type { CommandOutcome, InvokeMode } from "../host/contract";
 import { asPluginError, errorText } from "../host/errors";
 import { t } from "../i18n/strings";
+import { platformSupports } from "../platform/capabilities";
 import type { JobTeller } from "../panels/activity";
 import type { NoticeAction, Tone } from "../ui/notify";
 import { WRITE_COMMAND } from "./headless";
@@ -181,7 +182,11 @@ function queued(outcome: CommandOutcome, asked: string, replace: boolean, deps: 
       text: t("pdf_export.save.done", { path }),
       tone: "info",
       actions: [
-        { label: t("pdf_export.save.reveal"), hint: t("pdf_export.save.reveal_hint"), run: () => deps.reveal(path, false) },
+        // «Mostra nella cartella» solo dove c'è un file manager da aprire:
+        // sul telefono l'avviso offre soltanto di aprire il PDF.
+        ...(platformSupports("fileManager")
+          ? [{ label: t("pdf_export.save.reveal"), hint: t("pdf_export.save.reveal_hint"), run: () => deps.reveal(path, false) }]
+          : []),
         { label: t("pdf_export.save.open"), hint: t("pdf_export.save.open_hint"), run: () => deps.reveal(path, true) },
       ],
     };

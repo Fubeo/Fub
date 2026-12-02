@@ -360,6 +360,8 @@
     "rail-btn-manage",
     "rail-sep",
     "rail-notch",
+    "drop-before",
+    "drop-after",
     "inspector-tabs",
     "inspector-tab",
     "inspector-title",
@@ -444,6 +446,9 @@
     "tree-children",
     "tree-row",
     "row-name",
+    "divisa",
+    "row-name-head",
+    "row-name-tail",
     "row-icon",
     "row-pin",
     "row-count",
@@ -454,8 +459,6 @@
     "troncata",
     "new-folder",
     "tree-rename-problem",
-    "drop-before",
-    "drop-after",
     "tree-selection",
     "tree-selection-count",
     "tree-selection-action",
@@ -2225,6 +2228,7 @@
     "vault-export-summary",
     "vault-export-notes",
     "vault-export-note",
+    "note-import",
     "note-import-fields",
     "note-import-file",
     "note-import-file-name",
@@ -2953,6 +2957,8 @@
     "rail-btn-manage": "cornice",
     "rail-sep": "cornice",
     "rail-notch": "cornice",
+    "drop-before": "cornice",
+    "drop-after": "cornice",
     "inspector-tabs": "cornice",
     "inspector-tab": "cornice",
     "inspector-title": "cornice",
@@ -3037,6 +3043,9 @@
     "tree-children": "cornice",
     "tree-row": "cornice",
     "row-name": "cornice",
+    "divisa": "cornice",
+    "row-name-head": "cornice",
+    "row-name-tail": "cornice",
     "row-icon": "cornice",
     "row-pin": "cornice",
     "row-count": "cornice",
@@ -3047,8 +3056,6 @@
     "troncata": "cornice",
     "new-folder": "cornice",
     "tree-rename-problem": "cornice",
-    "drop-before": "cornice",
-    "drop-after": "cornice",
     "tree-selection": "cornice",
     "tree-selection-count": "cornice",
     "tree-selection-action": "cornice",
@@ -4818,6 +4825,7 @@
     "vault-export-summary": "cornice",
     "vault-export-notes": "cornice",
     "vault-export-note": "cornice",
+    "note-import": "cornice",
     "note-import-fields": "cornice",
     "note-import-file": "cornice",
     "note-import-file-name": "cornice",
@@ -6141,7 +6149,9 @@
         "rail-btn",
         "rail-btn-manage",
         "rail-sep",
-        "rail-notch"
+        "rail-notch",
+        "drop-before",
+        "drop-after"
       ],
       "states": [
         "rest",
@@ -6398,6 +6408,9 @@
         "files-panel",
         "tree-row",
         "row-name",
+        "divisa",
+        "row-name-head",
+        "row-name-tail",
         "row-icon",
         "row-pin",
         "row-count",
@@ -6592,6 +6605,8 @@
         "tab-drop-preview",
         "pane-tabs",
         "tab-entry",
+        "drop-before",
+        "drop-after",
         "tab",
         "tab-name",
         "tab-name-head",
@@ -11153,6 +11168,7 @@
       "name": "import-form",
       "part": "launcher",
       "hooks": [
+        "note-import",
         "note-import-fields",
         "note-import-file",
         "note-import-file-name",
@@ -11172,7 +11188,8 @@
       ],
       "states": [
         "rest",
-        "focused"
+        "focused",
+        "dragging"
       ]
     },
     {
@@ -13788,9 +13805,9 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2589,
+    "hooks": 2595,
     "state_names": 7,
-    "assigned_states": 1246,
+    "assigned_states": 1247,
     "components": 371,
     "preference_tokens": 196
   }

@@ -49,6 +49,7 @@ import {
 } from "../state/document-controller";
 import { newNoteInActiveSpace } from "../state/new-note";
 import { openCurrentInNewWindow } from "../state/document-windows";
+import { platformSupports } from "../platform/capabilities";
 import { contextMenuItems, hasContextMenuViews, type ContextTarget } from "../ui/context-views";
 import { trashWithConfirm } from "./trash";
 import { errorText } from "../host/errors";
@@ -273,7 +274,11 @@ function noteMenu(at: MouseEvent, row: HTMLElement, id: string): void {
   const reorder = reorderItems(id);
   showMenuFor(at, [
     { label: t("explorer.open_beside"), run: () => void openDocumentBeside(id, "row") },
-    { label: t("explorer.open_window"), run: () => void openCurrentInNewWindow(id) },
+    // Una finestra in più c'è solo dove la shell ne apre: sul telefono la
+    // voce non si offre, come nel menu della scheda.
+    ...(platformSupports("multipleWindows")
+      ? [{ label: t("explorer.open_window"), run: () => void openCurrentInNewWindow(id) }]
+      : []),
     { separator: true, label: t("explorer.rename"), hint: "F2", run: () => renameEntry(id, row) },
     { label: t("explorer.move"), run: () => void pickMoveFolder(id) },
     { label: t("explorer.duplicate"), run: () => void duplicateEntry(id) },
@@ -287,12 +292,19 @@ function noteMenu(at: MouseEvent, row: HTMLElement, id: string): void {
         { label: t("explorer.to_folder"), run: () => void convertToFolder(id) },
         ...folderPageAction(id),
         ...reorder,
-        { separator: true, label: t("explorer.reveal_system"), run: () => void handToSystem(id, false) },
-        openWithEntry(id, { system: () => void handToSystem(id, true) }),
+        ...revealItem(id, true),
+        { ...openWithEntry(id, { system: () => void handToSystem(id, true) }), separator: !platformSupports("fileManager") },
       ],
     },
     { separator: true, label: t("explorer.trash"), hint: displayBinding("Delete"), danger: true, run: () => void trashWithConfirm(id) },
   ], { kind: "note", id }, { header: { icon: "notes", kind: t("explorer.menu.note"), name: pageName(id) } });
+}
+
+/// «Mostra nel file manager», dove la shell ne ha uno: sul telefono non c'è
+/// un file manager da aprire su una voce, e la voce non si offre.
+function revealItem(id: string, separator = false): MenuItem[] {
+  if (!platformSupports("fileManager")) return [];
+  return [{ separator, label: t("explorer.reveal_system"), run: () => void handToSystem(id, false) }];
 }
 
 /// Le voci del contestuale di un **allegato**: un file che non è una nota. Si
@@ -645,7 +657,7 @@ function folderMenu(at: MouseEvent, path: string): void {
           ...(hasKernelCommand(VAULT_EXPORT)
             ? [{ label: t("explorer.export_folder"), run: () => void launchCommand(VAULT_EXPORT, { folder: path }) }]
             : []),
-          { label: t("explorer.reveal_system"), run: () => void handToSystem(path, false) },
+          ...revealItem(path),
         ],
       },
       { separator: true, label: t("explorer.trash"), hint: displayBinding("Delete"), danger: true, run: () => void trashFolderWithConfirm(path) },

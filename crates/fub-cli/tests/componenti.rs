@@ -271,10 +271,10 @@ fn proprieta_serve_ad_altri_e_si_spegne_solo_con_anche_questi() {
     assert!(!mounted.contains(&"fub.properties".to_string()));
     assert!(!mounted.contains(&"fub.template".to_string()));
 
-    // Riaccendere Template riaccende anche Proprietà, e lo dice.
+    // Riaccendere Modelli riaccende anche Proprietà, e lo dice.
     let on = text(&v, &["--yes", "componenti", "accendi", "fub.template"]);
     assert!(
-        on.contains("Attivati anche Proprietà (fub.properties): Template non funziona senza."),
+        on.contains("Attivati anche Proprietà (fub.properties): Modelli non funziona senza."),
         "{on}"
     );
     let now = disabled(&v);

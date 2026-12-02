@@ -120,10 +120,10 @@ const EXPORT_COMMANDS = ["shell.doc.export"];
 /// La spec di `export.run` come la dichiarano i trasferimenti del kernel.
 const EXPORT_RUN: CommandSpec = {
   id: "export.run",
-  title: "Export documents",
+  title: "Esporta documenti",
   description: "",
   keybinding: null,
-  params: [{ name: "request_json", title: "ExportRequest JSON", description: "", kind: { kind: "text" }, required: true }] as never,
+  params: [{ name: "request_json", title: "Richiesta (ExportRequest in JSON)", description: "", kind: { kind: "text" }, required: true }] as never,
   scope: { writes: false, reach: "session", reversible: true },
   surfaces: [],
 };

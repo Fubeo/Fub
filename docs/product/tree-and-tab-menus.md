@@ -38,7 +38,9 @@ quella cartella: «Nota da un modello…» apre allora il modulo di
 nascere Ctrl+N (con `files.new-note-folder` a `./`, accanto alla nota aperta),
 la cartella e gli altri file nella radice di ciò che si vede (lo spazio
 attivo, o il vault) e la nota da un modello nella radice del vault, dal
-comando «Nuova nota da un modello» della cornice. «Cartella»
+comando «Nuova nota da un modello» della cornice, che ha il titolo e la frase
+del comando del nucleo che lancia e negli elenchi dei comandi è una riga sola
+con lui (`mirrors` in `apps/client/src/ui/commands.ts`). «Cartella»
 mostra l'albero, se il pannello era chiuso o su Cerca, e ci apre il campo del
 nome.
 
@@ -92,7 +94,8 @@ il comando stesso, con la forma `note_in_folder` del parametro (vedi
 impostazioni non si leggono, il campo non propone niente e resta libero.
 
 «Nuova nota» chiede le proprietà iniziali a righe, un nome e un valore per
-riga, con «Aggiungi una proprietà». Il testo JSON resta, chiuso, sotto
+riga, con il bottone secondario «Aggiungi una proprietà» (la velatura e la
+misura delle azioni secondarie del dialogo). Il testo JSON resta, chiuso, sotto
 «Scrivile come testo (avanzato)», per chi vuole un numero o un elenco; righe e
 testo insieme, un valore senza nome o un nome ripetuto si dicono sotto i campi
 senza creare la nota.

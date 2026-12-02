@@ -69,8 +69,12 @@ const PENDING = '[data-state="loading"], [data-vault-media="pending"]';
 export async function settlePrint(container: HTMLElement, ready: Promise<void>, limit = PRINT_WAIT_MS): Promise<void> {
   let timer: number | undefined;
   let observer: MutationObserver | undefined;
+  let timedOut = false;
   const expired = new Promise<void>((resolve) => {
-    timer = window.setTimeout(resolve, limit);
+    timer = window.setTimeout(() => {
+      timedOut = true;
+      resolve();
+    }, limit);
   });
   const quiet = () => new Promise<void>((resolve) => {
     if (!container.querySelector(PENDING)) {
@@ -95,7 +99,13 @@ export async function settlePrint(container: HTMLElement, ready: Promise<void>, 
     for (const image of images) image.loading = "eager";
     // Un'immagine rotta non ferma la stampa: stampa il suo segnaposto.
     await Promise.all(images.map((image) => Promise.resolve().then(() => image.decode()).catch(() => undefined)));
-    await document.fonts?.ready;
+    // In Chromium le @font-face pigre (KaTeX) partono solo dopo il layout sui
+    // nodi montati; finché ne resta una in caricamento si ri-attende `ready`.
+    void container.getBoundingClientRect();
+    while (!timedOut && document.fonts) {
+      await document.fonts.ready;
+      if (document.fonts.status !== "loading") break;
+    }
   };
   try {
     await Promise.race([complete(), expired]);

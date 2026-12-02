@@ -28,6 +28,7 @@ import { scopeLabel } from "../../../ui/palette";
 import { highlighted, markedTerms } from "../../../ui/highlight";
 import { FORMAT_ICON, formatKindOf } from "../../../ui/format-kind";
 import { iconEl } from "../../../ui/icons";
+import { plainProse } from "../../../ui/inline-prose";
 import { closeContextMenu, registerMenuSearch } from "../../../ui/menu";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
@@ -543,7 +544,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       const explained = (text: string | null | undefined): void => {
         if (!text) return;
         const heard = el("span", "sr-only");
-        heard.textContent = `, ${text}`;
+        heard.textContent = `, ${plainProse(text)}`;
         main.append(heard);
       };
       /// A destra un tasto, una sintassi o un numero: in monospazio.

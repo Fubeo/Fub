@@ -29,9 +29,11 @@ export const S_LANCIATORE = [
     },
   })),
   {
+    // `nuovo=tutto`: il «/» crea la Base col comando «Nuova Base», che il
+    // kernel finto elenca solo con i comandi che creano un file.
     id: "base-slash-nome",
     title: "«/base»: il nome della Base, di serie il titolo della nota",
-    query: "live=base-slash&base=nota&slash=1",
+    query: "live=base-slash&base=nota&slash=1&nuovo=tutto",
     prepare: async (page) => {
       await openLive(page, [], "top");
       await page.waitForFunction(() => document.getAnimations().length === 0);
@@ -45,7 +47,7 @@ export const S_LANCIATORE = [
   {
     id: "base-slash-creata",
     title: "«/base» confermato: il file accanto alla nota e la Base al posto della riga",
-    query: "live=base-slash&base=nota&slash=1",
+    query: "live=base-slash&base=nota&slash=1&nuovo=tutto",
     prepare: async (page) => {
       await openLive(page, [], "top");
       await page.waitForFunction(() => document.getAnimations().length === 0);

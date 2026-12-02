@@ -8,6 +8,8 @@ import type { CommandOutcome } from "../host/contract";
 import type { JobEnd, JobNotice, JobTeller } from "../panels/activity";
 import { WRITE_COMMAND } from "./headless";
 import type { PageListOut } from "./page-list";
+import { activeShell, declareShell } from "../platform/capabilities";
+import { MOBILE_SHELL } from "../shells/mobile";
 import { folderOf, pdfFileName, pdfPath, savePdf, type PdfTarget, type PdfToWrite, type SaveRequest, type SavePdfDeps } from "./save";
 
 const PAGES: PageListOut = {
@@ -120,6 +122,21 @@ describe("Esporta scrive il PDF nel vault", () => {
     expect(told.actions?.map((a) => a.label)).toEqual(["Mostra nella cartella", "Apri"]);
     told.actions![0]!.run();
     expect(h.reveal).toHaveBeenCalledWith("Libri/Dune.pdf", false);
+  });
+
+  it("sul telefono, senza un file manager, la fine offre solo di aprire il PDF", async () => {
+    const desktop = activeShell();
+    declareShell(MOBILE_SHELL);
+    try {
+      const h = harness({ answers: [{ folder: "Libri", name: "Dune.pdf" }], outcomes: [queued("7", "Libri/Dune.pdf")] });
+      await savePdf(vi.fn(async () => WRITTEN), h.deps);
+      const told = h.tellers.get("7")!(ok({ path: "Libri/Dune.pdf" })) as JobNotice;
+      expect(told.actions?.map((a) => a.label)).toEqual(["Apri"]);
+      told.actions![0]!.run();
+      expect(h.reveal).toHaveBeenCalledWith("Libri/Dune.pdf", true);
+    } finally {
+      declareShell(desktop);
+    }
   });
 
   it("la volta dopo propone l'ultima cartella scelta, se c'è ancora", async () => {

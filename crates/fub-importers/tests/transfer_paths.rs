@@ -64,11 +64,13 @@ fn generic_registry_exposes_and_runs_staged_transfer_jobs() {
             &mut host,
         )
         .unwrap();
-    let sampled = match sample.notify {
-        Some(fub_abi::text::Text::Literal(text)) => text,
-        _ => panic!("sample has no result"),
+    // I dati del campione viaggiano nell'effetto; la notifica è la frase.
+    let sampled = match sample.effect {
+        fub_abi::command::CommandEffect::Custom { ns, payload } if ns == "fub.import.sample" => {
+            payload
+        }
+        other => panic!("sample has no result: {other:?}"),
     };
-    let sampled: serde_json::Value = serde_json::from_str(&sampled).unwrap();
     assert_eq!(sampled["documents"].as_array().unwrap().len(), 1);
     assert!(written(&host).is_empty());
     let committed = ImportPlugin

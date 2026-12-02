@@ -3102,6 +3102,33 @@ kbd,
   line-height: 1;
 }
 
+/* Dove cadrà l'icona trascinata (UX-047): lo stesso tratto dell'albero —
+   accento, 2 px, dritto da un bordo all'altro (senza raggio, finché dura).
+   Sul pannello scelto il tratto si aggiunge al rilievo del foglietto. */
+.rail-btn.drop-before,
+.rail-btn.drop-after {
+  border-radius: 0;
+}
+.rail-btn.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.rail-btn.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.rail-btn.drop-before:is([aria-pressed="true"], [aria-expanded="true"]) {
+  box-shadow: inset 0 2px 0 var(--accent), var(--shadow-1);
+}
+.rail-btn.drop-after:is([aria-pressed="true"], [aria-expanded="true"]) {
+  box-shadow: inset 0 -2px 0 var(--accent), var(--shadow-1);
+}
+/* A cassetto chiuso lo scelto torna a riposo (sotto): il tratto resta. */
+.rail[data-drawer="closed"] .rail-btn.drop-before[aria-pressed="true"] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.rail[data-drawer="closed"] .rail-btn.drop-after[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 /* La tacca del pannello aperto scivola ancora da un'icona all'altra, ma non
    si vede: il pannello scelto lo dice il foglietto sollevato. */
 .rail-notch {
@@ -3123,6 +3150,15 @@ kbd,
 
   .rail[data-drawer="closed"] .rail-btn[aria-pressed="true"] {
     outline: none;
+  }
+
+  /* Il segno dove cade un'icona era un'ombra: diventa un bordo. */
+  .rail-btn.drop-before {
+    border-top: 2px solid Highlight;
+  }
+
+  .rail-btn.drop-after {
+    border-bottom: 2px solid Highlight;
   }
 }
 
@@ -4423,6 +4459,29 @@ kbd,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Un nome diviso dove smette di somigliare ai fratelli (`panels/tree-names.ts`):
+   l'inizio in comune si stringe per primo, fino a tre caratteri e i puntini, e
+   la parte che distingue resta in vista. Se neanche quella ci sta, si taglia
+   anche lei in fondo. `pre` tiene lo spazio fra le due metà, che a fine
+   riquadro andrebbe perso. */
+.row-name.divisa {
+  display: flex;
+  min-width: 0;
+}
+.row-name-head,
+.row-name-tail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.row-name-head {
+  flex: 0 1 auto;
+  min-width: 3ch;
+}
+.row-name-tail {
+  flex: 0 0 auto;
+  max-width: calc(100% - 3ch);
+}
 
 /* **La colonna dell'icona**, larga `--drawer-icon` per tutti: l'emoji scelta,
    la cartella, o il foglietto disegnato qui sotto per chi non ne ha una. */
@@ -5401,6 +5460,32 @@ kbd,
 }
 .tab-entry:has(> .tab[aria-selected="true"])::after {
   opacity: 0;
+}
+/* Dove cadrà la linguetta trascinata (UX-044): lo stesso tratto dell'albero,
+   in piedi — accento, 2 px, dritto da cima a fondo, senza raggio. Lo disegna
+   lo strato del passaggio (`::after`), che sta sopra la sagoma dell'attiva:
+   un'ombra interna sulla voce finirebbe sotto la sagoma, e sull'attiva non si
+   vedrebbe. `.pane-tabs` pesa quanto la regola che spegne lo strato
+   sull'attiva, e viene dopo. */
+.pane-tabs .tab-entry.drop-before::after,
+.pane-tabs .tab-entry.drop-after::after {
+  inset: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--accent), var(--accent)) left top / 2px 100% no-repeat;
+  opacity: 1;
+  transition: none;
+}
+.pane-tabs .tab-entry.drop-after::after {
+  background-position: right top;
+}
+@media (forced-colors: active) {
+  /* Il tratto era uno sfondo: diventa un bordo. */
+  .tab-entry.drop-before {
+    border-left: 2px solid Highlight;
+  }
+  .tab-entry.drop-after {
+    border-right: 2px solid Highlight;
+  }
 }
 
 .tab {
@@ -23243,6 +23328,12 @@ h6.ui-heading {
 .ui-empty-state button.primary {
   margin-top: var(--space-4);
 }
+/* Un bottone che segue un vuoto in colonna è la sua azione (la Cronologia
+   spenta, «Apri le Impostazioni»): sta al centro sotto il testo, come quella
+   che il vuoto porta con sé. */
+.ui-stack[data-dir="column"] > .ui-empty-state + .ui-button {
+  align-self: center;
+}
 
 /* I due stati del §2.5: «non ancora» e «non ce l'ho fatta». */
 .ui-pending {
@@ -27136,6 +27227,18 @@ h6.ui-heading {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* Un file o una cartella sopra la finestra: il filo d'accento dei riquadri
+   che ricevono un rilascio (`.pane[data-drop-hot]`, `sheets.css`), sul bordo
+   della finestra. */
+.modale .note-import[data-drop-hot] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .modale .note-import[data-drop-hot] {
+    outline-color: Highlight;
+  }
+}
 .modale .note-import-status,
 .modale .note-import-token-state,
 .modale .note-import-tally {
@@ -27201,6 +27304,13 @@ h6.ui-heading {
 .modale .palette-form textarea {
   padding: var(--space-3) var(--space-4);
   resize: vertical;
+}
+/* Un menu a tendina ha l'altezza fissa dei controlli (`controls.css`): il
+   padding verticale del campo gli ruba lo spazio del testo, e WebKitGTK lo
+   appoggia sul bordo di sotto. Senza, il menu centra il testo da sé, come
+   fuori dalla finestra. */
+.modale .palette-form select {
+  padding-block: 0;
 }
 .modale .palette-form input:not([type="checkbox"]):not([type="radio"]):hover,
 .modale .palette-form select:hover,

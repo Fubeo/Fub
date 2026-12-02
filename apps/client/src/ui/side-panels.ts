@@ -47,3 +47,37 @@ export function toggleSidePanel(side: SidePanel): void {
 export function dismissSidePanel(side: SidePanel): void {
   controller?.dismiss(side);
 }
+
+/// Il fotogramma in attesa di `showInSidePanel`, da cancellare se ne arriva
+/// un altro prima.
+let revealFrame = 0;
+
+/// Mostra un pannello che vive dentro un pannello laterale (i segnalibri e i
+/// workspace stanno nella barra laterale): toglie `hidden` e mostra il pannello
+/// che lo contiene. Senza il secondo passo, a finestra stretta e sul telefono,
+/// dove la barra è un cassetto chiuso, il comando non farebbe vedere niente.
+export function showInSidePanel(side: SidePanel, element: HTMLElement): void {
+  element.hidden = false;
+  revealSidePanel(side);
+  // Sta in fondo alla barra, sotto l'albero: la barra scorre fino a lui, o
+  // sul telefono se ne vedrebbe solo il titolo. Al fotogramma dopo, quando il
+  // cassetto appena aperto ha una misura su cui scorrere. Una seconda chiamata
+  // prima di quel fotogramma prende il posto della prima: scorre solo l'ultima.
+  cancelAnimationFrame(revealFrame);
+  revealFrame = requestAnimationFrame(() => {
+    revealFrame = 0;
+    if (!element.hidden && element.isConnected) element.scrollIntoView?.({ block: "nearest" });
+  });
+}
+
+/// «Mostra o nascondi» un pannello dentro un pannello laterale: si nasconde
+/// solo se adesso si vede davvero, cioè anche il suo contenitore si vede;
+/// altrimenti si mostra. Restituisce se alla fine è mostrato.
+export function toggleInSidePanel(side: SidePanel, element: HTMLElement): boolean {
+  if (!element.hidden && sidePanelVisible(side)) {
+    element.hidden = true;
+    return false;
+  }
+  showInSidePanel(side, element);
+  return true;
+}

@@ -905,7 +905,7 @@ describe("una scorciatoia come si annuncia", () => {
 });
 
 describe("il menu «Nuovo»", () => {
-  const ALL = ["document.create", "sheet.create", "drawing.create", "canvas.create", "note.from_template"];
+  const ALL = ["document.create", "sheet.create", "drawing.create", "canvas.create", "base.create", "note.from_template"];
   const made: string[] = [];
   let removeHost: () => void = () => {};
 
@@ -951,6 +951,7 @@ describe("il menu «Nuovo»", () => {
       "Foglio (.xlsx)",
       "Disegno (.svg)",
       "Lavagna (.canvas)",
+      "Base (.base)",
       "Nota da un modello…",
       "Cartella",
     ]);
@@ -969,6 +970,9 @@ describe("il menu «Nuovo»", () => {
     off.add("editors/canvas");
     state.commandSpecs = ALL.map((id) => spec({ id }));
     off.add("editors/grid");
+    // La Base non ha un editor da spegnere: c'è finché c'è `base.create`.
+    expect(newKinds()).toEqual(["note", "drawing", "base", "folder"]);
+    state.commandSpecs = ALL.filter((id) => id !== "base.create").map((id) => spec({ id }));
     expect(newKinds()).toEqual(["note", "drawing", "folder"]);
   });
 
@@ -992,6 +996,7 @@ describe("il menu «Nuovo»", () => {
       { id: "sheet.create", prefill: { folder: "Scienze" } },
       { id: "drawing.create", prefill: { folder: "Scienze" } },
       { id: "canvas.create", prefill: { folder: "Scienze" } },
+      { id: "base.create", prefill: { folder: "Scienze" } },
     ]);
     started.length = 0;
     newEntries("").find((entry) => entry.kind === "sheet")!.run();

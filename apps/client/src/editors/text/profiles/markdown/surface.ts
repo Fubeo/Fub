@@ -40,7 +40,7 @@ import { linkCardsChanged, type LinkCardSource } from "./link-card";
 import { mountMarkdown, sourceElementAt, type MarkdownMountOptions } from "./mount";
 import { followPath, followWikilink, type PeekLink, type WikilinkFollow, type WikilinkGesture } from "./link-gesture";
 import { acquireMarkdownResources } from "../../../../ui/markdown-resources";
-import { resolvedReference, settings } from "../../../../host/query";
+import { settings } from "../../../../host/query";
 import { nextTaskOccurrence } from "../../../../host/tasks";
 import { onEvent } from "../../../../state/kernel";
 import { openVaultRoot } from "../../../../state/store";
@@ -72,8 +72,8 @@ import type { EditorChange } from "../../../core/text-operation";
 import { createTextEngine } from "../../engine";
 import { withLineBreaks } from "../../line-breaks";
 import type { CompletionSources } from "./completions";
-import { BASE_ACTION, CANVAS_ACTION, DUE_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type NewBasePort, type SlashMenuSource } from "./slash";
-import { promptText } from "../../../../ui/dialogs";
+import { BASE_ACTION, CANVAS_ACTION, DUE_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type SlashMenuSource } from "./slash";
+import { annotationBoards, newFilePort, type NewFileHost } from "./new-file-port";
 import { dailyLink } from "./completions";
 import type { SlashMenuHost, SlashTransform } from "../../../core/editor-menu";
 
@@ -470,32 +470,17 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   /// «Base» dal «/» o da un menu (E12): il file accanto alla nota, poi
   /// l'embed. Una alla volta: la seconda aspetta che la prima finisca.
   let creatingBase = false;
-  /// La porta per creare un file accanto alla nota dal «/»: la Base o la
-  /// lavagna (T47), con il loro titolo e la loro etichetta.
-  const newFilePort = (kind: "base" | "canvas"): NewBasePort => ({
-    note: docId(),
-    taken: async (file) =>
-      (await resolvedReference({ kind: "wiki", value: { page: file } }, docId()).catch(() => null)) !== null,
-    ask: (proposal, taken) => promptText({
-      title: liveStrings.t(kind === "base" ? "base.new.title" : "canvas.new.title"),
-      label: taken !== null
-        ? liveStrings.t("base.new.taken", { name: taken })
-        : liveStrings.t(kind === "base" ? "base.new.name" : "canvas.new.name"),
-      value: proposal,
-      okLabel: liveStrings.t("base.new.create"),
-    }),
-    create: async (id, text) => {
-      await api.resourceWrite(id, new TextEncoder().encode(text), null, vault);
-    },
-    writable: () => editable() && !tableGrid,
-    notify: (message) => {
-      if (!life.closed) notify(message, "guasto");
-    },
-  });
+  /// Le porte per creare un file accanto alla nota: dal «/» col suo comando
+  /// (la Base, la lavagna di T47), e la lavagna di «Annota».
+  const fileHost: NewFileHost = {
+    note: docId, vault, writable: () => editable() && !tableGrid,
+    notify: (message) => { if (!life.closed) notify(message, "guasto"); },
+  };
+  const filePort = (kind: "base" | "canvas") => newFilePort(kind, fileHost);
   const startBase = (view: EditorView, from: number, to: number): void => {
     if (creatingBase) return;
     creatingBase = true;
-    const port = newFilePort("base");
+    const port = filePort("base");
     void createBaseHere(view, from, to, port)
       .catch((error: unknown) => port.notify(errorText(error)))
       .finally(() => { creatingBase = false; });
@@ -505,7 +490,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   const startCanvas = (view: EditorView, from: number, to: number): void => {
     if (creatingBase) return;
     creatingBase = true;
-    const port = newFilePort("canvas");
+    const port = filePort("canvas");
     void createCanvasHere(view, from, to, port)
       .then((line) => {
         if (line !== null && !life.closed) liveCards?.activateWhenShown(view, line);
@@ -602,12 +587,9 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     sheetChanged: () => actionsChanged(),
     // Le schede dentro le colonne leggono il loro embed dal testo di adesso.
     text: (from, to) => engine.readState((state) => (to <= state.doc.length ? state.sliceDoc(from, to) : null)),
-    // «Annota» (T49) crea la sua lavagna accanto alla nota con le porte della
-    // «Lavagna» del «/» (T47), senza chiedere il nome.
-    boards: {
-      taken: (file) => newFilePort("canvas").taken(file),
-      create: (id, text) => newFilePort("canvas").create(id, text),
-    },
+    // «Annota» (T49) crea la sua lavagna accanto alla nota, senza chiedere il
+    // nome: col testo della scheda, che `canvas.create` non sa scrivere.
+    boards: annotationBoards(fileHost),
     notify: (message) => {
       if (!life.closed) notify(message, "guasto");
     },

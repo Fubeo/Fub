@@ -94,8 +94,11 @@ export async function openExportDiagrams(page) {
     const host = document.querySelector(".export-measure");
     const drawn = [...(host?.querySelectorAll(".mermaid-diagram") ?? [])];
     return /^\d/.test(pages) && drawn.length > 0 && drawn.every((figure) => figure.dataset.state !== "loading")
+      && host?.querySelector('.math-block[data-state="loading"]') === null
+      && document.querySelector(".export-space .export-fascia .mermaid-diagram img") !== null
       && document.querySelector(".export-space .export-slot .export-fascia") !== null;
   }, null, { timeout: 15_000 });
+  await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
