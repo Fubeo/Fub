@@ -112,6 +112,14 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-05 · Cronologia ad albero (`piano/cronologia-albero`) · Chiusa la tabella condizionale `## Domande e task` in `## Decisioni approvate` (D1–D4), normalizzata `Casi limite:` in `T1`, aggiunte firme esplicite in `T8` e `T11` e marcati `(nuovo, generati)` i JSON estratti in `T10` · Perché: chiusura dei rilievi dell'audit del 2026-12-05.
+
+- 2026-12-01 · Cronologia ad albero (`piano/cronologia-albero`) · L'utente approva tutte le 4 scelte consigliate (D1–D4):
+  - **D1 · Punte dei rami e pulizia:** le ultime versioni di ogni ramo non si diradano nelle fasce orarie/giornaliere, ma rispettano il limite massimo di giorni configurato (`T3`).
+  - **D2 · Stati non disegnati dal prototipo:** mostrati riusando i componenti e la banda esistenti (`T5`, `T7`).
+  - **D3 · Bottone «Copia il testo»:** mantenuto come icona nella banda dell'anteprima subito prima della chiusura (`T5`, `T6`, `T7`).
+  - **D4 · Conto parole sulle versioni vecchie (schema 1):** calcolato al volo alla prima apertura della Cronologia in memoria senza riscrivere i file su disco (`T11`).
+
 - 2026-11-22 · K6 T13 · Nel Completo non ci sono «Posizione e misure» né i gruppi Distribuisci: li dà la sezione Trasforma e la sezione Allinea. Decisione del coordinatore (giro 4).
   - Il Semplice non cambia. La sezione Trasforma prende i valori dalla vista del
     pannello, senza chiedere il motore, e li mostra nell'unità del pannello. Il
