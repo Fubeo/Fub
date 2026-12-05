@@ -631,7 +631,7 @@ Fatto quando:
 - i test della striscia passano sul computer con le pillole;
 - `npm run bench:conformita -- --prototipo=cornice-pillole` è verde nelle due modalità.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 7cd34278b
+Stato: [x] fatto · 9f5be6353
 
 ## T11 · La riga di stato del riquadro
 
