@@ -621,6 +621,46 @@ pub(super) fn chrome_settings() -> Vec<SettingSpec> {
         .describing(Text::key(C_CHROME_FRAME_DESC))
         .grouped(Text::key(C_GROUP_CHROME))
         .for_machine(),
+        SettingSpec::new(
+            CHROME_TABS,
+            Text::key(C_CHROME_TABS),
+            SettingKind::Choice {
+                default: CHROME_TABS_CHOICES[0].into(),
+                options: vec![
+                    UiOption::new(CHROME_TABS_CHOICES[0], Text::key(C_CHROME_TABS_HEAD)),
+                    UiOption::new(CHROME_TABS_CHOICES[1], Text::key(C_CHROME_TABS_TABS)),
+                ],
+            },
+        )
+        .describing(Text::key(C_CHROME_TABS_DESC))
+        .grouped(Text::key(C_GROUP_CHROME))
+        .for_machine(),
+        SettingSpec::new(
+            CHROME_KEYS,
+            Text::key(C_CHROME_KEYS),
+            SettingKind::Choice {
+                default: CHROME_KEYS_CHOICES[0].into(),
+                options: vec![
+                    UiOption::new(CHROME_KEYS_CHOICES[0], Text::key(C_CHROME_KEYS_MIN)),
+                    UiOption::new(CHROME_KEYS_CHOICES[1], Text::key(C_CHROME_KEYS_SHOW)),
+                ],
+            },
+        )
+        .describing(Text::key(C_CHROME_KEYS_DESC))
+        .grouped(Text::key(C_GROUP_CHROME))
+        .for_machine(),
+        SettingSpec::new(
+            CHROME_PANES_MAX,
+            Text::key(C_CHROME_PANES_MAX),
+            SettingKind::Number {
+                default: CHROME_PANES_MAX_DEFAULT,
+                min: Some(CHROME_PANES_MAX_MIN),
+                max: Some(CHROME_PANES_MAX_MAX),
+            },
+        )
+        .describing(Text::key(C_CHROME_PANES_MAX_DESC))
+        .grouped(Text::key(C_GROUP_CHROME))
+        .for_machine(),
     ]
 }
 

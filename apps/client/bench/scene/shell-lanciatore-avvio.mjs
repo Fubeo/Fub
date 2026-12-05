@@ -67,7 +67,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       // Dalla strada vera: il menu Vista, un passo alla volta fino in fondo.
       for (let step = 0; step < 4; step++) await chooseFromViewMenu(page, "Più spazio al foglio");
-      await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h").trim() === "28px");
+      await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h").trim() === "26px");
       await page.evaluate(() => document.querySelectorAll(".toast-close").forEach((close) => close.click()));
       await page.waitForSelector(".toast", { state: "detached" });
     },

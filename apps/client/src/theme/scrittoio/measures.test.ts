@@ -81,4 +81,21 @@ describe("le misure dei fogli", () => {
       for (const token of Object.keys(compactnessTokens(step))) expect(SHEET_MEASURE_TOKENS).not.toContain(token);
     }
   });
+
+  it("le misure della cornice e del foglio sono quelle della base comune (T1)", () => {
+    const bounds = Object.fromEntries(CHROME_MEASURES.map(([token, loose, tight]) => [token, [loose, tight]]));
+    expect(bounds["titlebar-h"]).toEqual([30, 26]);
+    expect(bounds["chrome-btn"]).toEqual([24, 22]);
+    expect(bounds["win-ctrl-w"]).toEqual([24, 22]);
+    expect(bounds["rail-w"]).toEqual([40, 28]);
+    expect(bounds["rail-target"]).toEqual([28, 24]);
+    expect(bounds["tree-indent"]).toEqual([14, 8]);
+    expect(bounds["drawer-head-h"]).toEqual([44, 28]);
+    expect(bounds["sidebar-w"]).toEqual([248, 216]);
+    expect(bounds["inspector-w"]).toEqual([284, 216]);
+    expect(bounds["mobile-top-ref"]).toEqual([40, 28]);
+    expect(bounds["mobile-rail-ref"]).toEqual([44, 28]);
+    expect(declared("sheet-head-h")).toBe("30px");
+    expect(declared("tab-h")).toBe("34px");
+  });
 });

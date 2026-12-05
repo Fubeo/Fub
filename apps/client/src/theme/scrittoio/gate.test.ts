@@ -10,6 +10,7 @@ import { THEME_ENGINE } from "../../host/contract";
 import { count, mountedCss, mountPreferences, mountThemeBundle, themeProfile, validateThemeBundle } from "../loader";
 import { declareThemeSeries, preferenceTokens, themeSeries, type ThemeSeries } from "../theme";
 import { THEME_2_ENGINE, THEME_2_PREFERENCE_TOKENS, THEME_2_PROFILE } from "./profile";
+import { CORNICE_ROLES } from "./recipe";
 import { SCRITTOIO_SERIES } from "./series";
 
 const VARIANTS = [
@@ -93,6 +94,18 @@ describe("la serie Scrittoio passa dal cancello", () => {
     expect(validateThemeBundle(bundle(faint), "light")).toEqual([
       expect.stringContaining("--paper-link su --paper-bg"),
     ]);
+
+    // Anche senza i 26 ruoli facoltativi della cornice un tema di terzi passa;
+    // se dichiara l'inchiostro con contrasto basso, il cancello lo ferma.
+    const corniceNames = new RegExp(`^\\s*--(${CORNICE_ROLES.join("|")}):[^;]*;\\n`, "gm");
+    const withoutCornice = full.replace(corniceNames, "");
+    expect(withoutCornice).not.toContain("--ink-bg:");
+    expect(withoutCornice).not.toContain("--chip:");
+    expect(validateThemeBundle(bundle(withoutCornice), "light")).toEqual([]);
+    const faintInk = full.replace(/--ink-fg:[^;]*;/, "--ink-fg: #202a24;");
+    expect(validateThemeBundle(bundle(faintInk), "light")).toEqual([
+      expect.stringContaining("--ink-fg su --ink-bg"),
+    ]);
   });
 
   it("la pelle Scrittoio non passa dal vocabolario comune", () => {
@@ -124,7 +137,7 @@ describe("il canale delle preferenze", () => {
     mountPreferences(tokens);
     const text = mountedCss("preferenze") ?? "";
     expect(text).toContain("--rail-w: 28px");
-    expect(text).toContain("--titlebar-h: 28px");
+    expect(text).toContain("--titlebar-h: 26px");
     expect(text).not.toContain("--tab-h");
   });
 });

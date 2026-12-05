@@ -124,6 +124,7 @@ import { closeContextMenu } from "./ui/menu";
 import { setTooltip } from "./ui/tooltip";
 import type { PaneMode, SettingEntry } from "./host/contract";
 import { adoptLegacyChrome, writeChrome } from "./state/machine-chrome";
+import { applyChromePrefs } from "./state/chrome-prefs";
 import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
 import { createVaultSession } from "./state/vault-session";
@@ -168,9 +169,7 @@ async function mountMachineChrome(lifetime: Lifetime): Promise<void> {
     const valid = values.get("chrome.schema") === 1;
     applyRailMachineSettings(entries);
     applySlashSettings(entries);
-    // Non c'è più una barra in fondo: l'impostazione accende e spegne lo stato
-    // del documento nella toolbar del riquadro (`#pane-status`).
-    document.getElementById("app")?.toggleAttribute("data-status-off", valid && values.get("chrome.status.visible") === false);
+    applyChromePrefs(entries);
     toolbarVisible = !valid || values.get("chrome.toolbar.visible") !== false;
     applyToolbar();
     // La forma della barra di formato (`editor.toolbar`, o la barra spenta

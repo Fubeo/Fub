@@ -337,24 +337,22 @@ pannelli) lo Scrittoio compone:
   aperta in alto finché una versione corretta non è verificata. Un valore scritto, anche `""`,
   vale sempre; sotto la riga Animazioni le Impostazioni dicono perché il valore di partenza è
   «ridotte»;
-- `theme/scrittoio/`: la serie di serie (motore `theme-2`), con ricetta dei
-  colori, fogli, e struttura e pelle a pezzi (`structure/`, `skin/`) montate
-  da `theme:generate`. La pelle passa dal sanitizer CSS del motore, e ogni
-  classe di un pezzo è un hook dell'anatomia di quel pezzo, con il suo strato
-  (cornice, segno o contenuto), che il contratto del tema esporta in `layers`
-  ([ADR 0222](../decisions/0222-tre-strati-e-l-aspetto-del-contenuto.md)).
+- `theme/scrittoio/`: la serie `theme-2` (ricetta, fogli, `structure/`, `skin/`
+  montate da `theme:generate`). Ogni classe della pelle è un hook dell'anatomia
+  con strato in `layers` ([ADR 0222](../decisions/0222-tre-strati-e-l-aspetto-del-contenuto.md)).
+  Le misure della cornice stanno in `measures.ts` (`CHROME_MEASURES`, passo 0–4)
+  e in `structure/foundation.css`: `--titlebar-h` 30/26, `--chrome-btn` e
+  `--win-ctrl-w` 24/22, `--rail-w` 40/28, `--rail-target` 28/24, `--tree-indent`
+  14/8, `--drawer-head-h` 44/28, `--sidebar-w` 248/216, `--inspector-w` 284/216,
+  più `--mobile-top-ref` 40/28 e `--mobile-rail-ref` 44/28 per il telefono; sul
+  foglio restano fissi `--sheet-head-h` 30 e `--tab-h` 34.
 
-I predefiniti dell'aspetto (accento, i tre caratteri, corpo di 18 px,
-interlinea, giustezza di 58 caratteri) li dichiara l'host e coincidono con
-quelli della serie; un test Rust lo verifica. Un valore scelto in Aspetto resta
-quello scelto. L'accento di serie è lo smeraldo, 160; i colori di stato ne
-restano a 30° (`statusHue`); `avvio/colori.test.ts` lega l'avvio alla
-ricetta, logo compreso
-([`--logo-*`](../reference/permissions-and-security.md)). I divisori dei
-cassetti sono il divisore del kit: sidebar da 208 a 400 px, ispettore da 248 a
-440 px. Un tema `theme-1` non si monta; uno con
-`extends` lascia la pelle di serie in `pelle` e aggiunge la sua in `pelle-tema`,
-dopo ([ADR 0240](../decisions/0240-la-pelle-che-eredita.md)).
+I predefiniti dell'aspetto (accento smeraldo 160, tre caratteri, 18 px, 58 ch)
+li dichiara l'host; i segni di stato stanno a 30° (`statusHue`) e `avvio/colori.test.ts`
+lega l'avvio alla ricetta ([`--logo-*`](../reference/permissions-and-security.md)).
+I divisori dei cassetti usano il kit (sidebar 208–400 px, ispettore 248–440 px).
+`theme-1` non si monta; `extends` tiene la pelle di serie in `pelle` e aggiunge
+la propria in `pelle-tema` ([ADR 0240](../decisions/0240-la-pelle-che-eredita.md)).
 
 `theme/loader.ts` monta gli strati del tema (caratteri, foglio, pelli,
 preferenze, frammenti) come fogli costruiti in `document.adoptedStyleSheets`,

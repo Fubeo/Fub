@@ -143,6 +143,25 @@ pub const CHROME_FRAME: &str = "chrome.frame";
 pub const CHROME_COMPACTNESS: &str = "chrome.compactness";
 pub const CHROME_COMPACTNESS_MAX: f64 = 4.0;
 pub const CHROME_SCHEMA_VERSION: f64 = 1.0;
+/// Come si mostrano le pillole dei file aperti in ogni riquadro: `head` (di
+/// serie) le apre al clic sul numero nell'intestazione, `tabs` le tiene sempre
+/// in vista. Ctrl+Tab e la tavola dei file aperti valgono in tutti e due i modi.
+pub const CHROME_TABS: &str = "chrome.tabs";
+/// Le scelte di [`CHROME_TABS`], la predefinita per prima.
+pub const CHROME_TABS_CHOICES: [&str; 2] = ["head", "tabs"];
+/// La riga che ricorda i tasti in fondo al lanciatore e alla tavola dei file
+/// aperti: `min` (di serie, minimale) la toglie, `show` la tiene in vista.
+/// Le scorciatoie valgono lo stesso in tutti e due i modi.
+pub const CHROME_KEYS: &str = "chrome.keys";
+/// Le scelte di [`CHROME_KEYS`], la predefinita per prima.
+pub const CHROME_KEYS_CHOICES: [&str; 2] = ["min", "show"];
+/// Quanti riquadri affiancati si possono aprire nella stessa finestra: da
+/// [`CHROME_PANES_MAX_MIN`] a [`CHROME_PANES_MAX_MAX`], di serie
+/// [`CHROME_PANES_MAX_DEFAULT`].
+pub const CHROME_PANES_MAX: &str = "chrome.panes.max";
+pub const CHROME_PANES_MAX_MIN: f64 = 2.0;
+pub const CHROME_PANES_MAX_MAX: f64 = 8.0;
+pub const CHROME_PANES_MAX_DEFAULT: f64 = 4.0;
 /// Preferenze locali del motore testuale, non comandi del documento.
 pub const EDITOR_SPELLCHECK: &str = "editor.spellcheck";
 pub const EDITOR_VIM: &str = "editor.vim";

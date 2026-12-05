@@ -39,6 +39,8 @@
 // prova: nessuna riga di dichiarazione.
 import { describe, expect, it } from "vitest";
 
+import mobileCss from "../shells/scrittoio/mobile/mobile.css?raw";
+import { chromeMeasure, COMPACTNESS_STEPS } from "./scrittoio/measures";
 import structure from "./scrittoio/structure.css?raw";
 import dark from "./scrittoio/sheet-dark.css?raw";
 import light from "./scrittoio/sheet-light.css?raw";
@@ -52,10 +54,11 @@ const STRUCTURE_TOKEN = [
   // I piani.
   "z-sheet", "z-sheet-active", "z-drawer", "z-menu", "z-picker",
   "z-popover", "z-dialog", "z-toast", "z-modal", "z-drag",
-  // La cornice: barra del titolo, binario, cassetti, banda di stato.
+  // La cornice: barra del titolo, binario, cassetti, banda di stato e riferimenti telefono.
   "titlebar-h", "chrome-btn", "win-ctrl-w", "rail-w", "rail-icon", "rail-target",
   "drawer-icon", "tree-indent", "drawer-pad", "drawer-head-h",
   "sidebar-w", "sidebar-min", "inspector-w", "inspector-min", "status-h",
+  "mobile-top-ref", "mobile-rail-ref",
   // I fogli e le loro linguette.
   "sheet-gap", "focus-sheet-width", "tab-h", "tab-min", "tab-max",
   "sheet-head-h", "format-bar-h", "tab-fillet", "tab-air", "tab-lap",
@@ -462,5 +465,77 @@ describe("nessun `:empty` dentro un `:has()`", () => {
       hasArguments(css).filter((arg) => arg.includes(":empty")).map((arg) => `${file}: :has(${arg})`),
     );
     expect(offending).toEqual([]);
+  });
+});
+
+describe("sul telefono barra e binario tengono le misure di prima (D8)", () => {
+  const withoutComments = mobileCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const mobileRoot = parseTokens(block(withoutComments, ':root[data-client-shell="mobile"]'));
+  const mobileBody = parseTokens(block(withoutComments, ':root[data-client-shell="mobile"] body'));
+
+  /// Risolve un'espressione `max(a, b)` o somma di `var(--x)` e pixel.
+  function evalPx(expression: string, vars: Record<string, number>): number {
+    const trimmed = expression.trim();
+    const maxMatch = /^max\((.+)\)$/.exec(trimmed);
+    if (maxMatch) {
+      return Math.max(...maxMatch[1]!.split(",").map((part) => evalPx(part, vars)));
+    }
+    const calcMatch = /^calc\((.+)\)$/.exec(trimmed);
+    if (calcMatch) return evalPx(calcMatch[1]!, vars);
+    return trimmed
+      .split("+")
+      .map((term) => term.trim())
+      .reduce((sum, term) => {
+        const varMatch = /^var\(--([\w-]+)\)$/.exec(term);
+        if (varMatch) {
+          const resolved = vars[varMatch[1]!];
+          if (resolved === undefined) throw new Error(`variabile --${varMatch[1]} non risolta`);
+          return sum + resolved;
+        }
+        const pxMatch = /^(-?\d+(?:\.\d+)?)px$/.exec(term);
+        if (!pxMatch) throw new Error(`termine non atteso: «${term}»`);
+        return sum + Number(pxMatch[1]);
+      }, 0);
+  }
+
+  it("mobile.css legge i riferimenti dedicati e lascia la testata del foglio su --touch", () => {
+    expect(mobileRoot["mobile-top-h"]).toContain("var(--mobile-top-ref)");
+    expect(mobileRoot["mobile-top-h"]).not.toContain("var(--titlebar-h)");
+    expect(mobileRoot["mobile-bar-h"]).toContain("var(--mobile-rail-ref)");
+    expect(mobileRoot["mobile-bar-h"]).not.toContain("var(--rail-w)");
+    expect(mobileRoot["mobile-rail-w"]).toContain("var(--mobile-rail-ref)");
+    expect(mobileRoot["mobile-rail-w"]).not.toContain("var(--rail-w)");
+    expect(mobileBody["titlebar-h"]).toBe("var(--mobile-top-h)");
+    expect(mobileBody["rail-w"]).toBe("var(--mobile-rail-w)");
+    expect(mobileBody["sheet-head-h"]).toBe("var(--touch)");
+  });
+
+  it("le misure calcolate di barra, barra inferiore e binario coincidono con prima a ogni passo", () => {
+    const expectedTop = [52, 49, 46, 44, 44];
+    const expectedBar = [56, 52, 48, 48, 48];
+    const expectedRail = [52, 52, 52, 52, 52];
+    const expectedDrawerHead = [44, 44, 44, 44, 44];
+
+    for (let step = 0; step < COMPACTNESS_STEPS; step++) {
+      const rootVars: Record<string, number> = {
+        touch: evalPx(mobileRoot["touch"]!, {}),
+        "titlebar-h": step === 0 ? evalPx(STRUCTURE["titlebar-h"]!, {}) : chromeMeasure("titlebar-h", step)!,
+        "rail-w": step === 0 ? evalPx(STRUCTURE["rail-w"]!, {}) : chromeMeasure("rail-w", step)!,
+        "drawer-head-h": step === 0 ? evalPx(STRUCTURE["drawer-head-h"]!, {}) : chromeMeasure("drawer-head-h", step)!,
+        "mobile-top-ref": step === 0 ? evalPx(STRUCTURE["mobile-top-ref"]!, {}) : chromeMeasure("mobile-top-ref", step)!,
+        "mobile-rail-ref": step === 0 ? evalPx(STRUCTURE["mobile-rail-ref"]!, {}) : chromeMeasure("mobile-rail-ref", step)!,
+      };
+      const topH = evalPx(mobileRoot["mobile-top-h"]!, rootVars);
+      const barH = evalPx(mobileRoot["mobile-bar-h"]!, rootVars);
+      const railW = evalPx(mobileRoot["mobile-rail-w"]!, rootVars);
+      const drawerHeadH = evalPx(mobileRoot["mobile-drawer-head-h"]!, rootVars);
+      const sheetHeadH = evalPx(mobileBody["sheet-head-h"]!, rootVars);
+
+      expect(topH, `barra titolo al passo ${step}`).toBe(expectedTop[step]);
+      expect(barH, `barra inferiore al passo ${step}`).toBe(expectedBar[step]);
+      expect(railW, `binario al passo ${step}`).toBe(expectedRail[step]);
+      expect(drawerHeadH, `testata cassetto al passo ${step}`).toBe(expectedDrawerHead[step]);
+      expect(sheetHeadH, `testata foglio al passo ${step}`).toBe(44);
+    }
   });
 });

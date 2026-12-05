@@ -143,6 +143,14 @@ Su ogni larghezza:
   linguette, testata del foglio e barra di formattazione si allargano, e lo
   «spazio dell'interfaccia» (`chrome.compactness`) le stringe senza scendere
   sotto il dito;
+- le misure di barra del titolo, barra inferiore e binario sul telefono si
+  ricavano dai riferimenti dedicati `--mobile-top-ref` (40→28 px) e
+  `--mobile-rail-ref` (44→28 px) in `theme/scrittoio/measures.ts` e
+  `structure/foundation.css`, non da `--titlebar-h` e `--rail-w`, mentre
+  `--sheet-head-h` resta `var(--touch)` (44 px): così le misure più strette
+  della cornice desktop non cambiano quelle calcolate del telefono a nessun
+  passo di compattezza (`52–44`, `56–48`, `52` px, verificato in
+  `theme/structure.test.ts`);
 - la finestra occupa lo schermo meno le aree sicure e la tastiera
   (`100dvh` su `#app`);
 - non ci sono controlli della finestra.

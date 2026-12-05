@@ -273,7 +273,7 @@ selezione di prima. Dopo l'ultimo controllo della finestra si riparte dal primo.
   e il cambio di `editor.blocks` sulla vista aperta; `blocks/keys.ts`: i tasti
   coi blocchi accesi (`blockKeysExtension`) e spenti (`plainKeysExtension`);
 - `apps/client/src/state/editor-blocks.ts`: la preferenza `editor.blocks`;
-  `apps/client/src/panels/document.ts`: la voce del menu «…»;
+  `apps/client/src/panels/document-head.ts`: la voce del menu «…»;
 - `apps/client/src/editors/core/surface-modes.ts`: `modeById`, anche con gli id di prima (`formerIds`);
 - `apps/client/src/state/document-controller-modes.ts` e `state/mode-menu.ts`: la
   modalità del riquadro, i comandi `shell.mode.*` e il commutatore della banda;

@@ -42,6 +42,7 @@ use fub_features::OfficialFeature;
 
 mod catalog;
 pub use catalog::*;
+mod catalog_chrome;
 mod catalog_keys;
 mod catalog_math;
 mod catalog_tree;

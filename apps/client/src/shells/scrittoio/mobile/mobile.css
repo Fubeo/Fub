@@ -30,12 +30,14 @@
 :root[data-client-shell="mobile"] {
   /* Il bersaglio minimo sotto un dito. */
   --touch: 44px;
-  /* Le misure della cornice del telefono, derivate da quelle che lo «spazio
-     dell'interfaccia» dichiara su `:root`. Stanno qui, un gradino sopra il
-     `body` che le consuma: un token non può leggere sé stesso. */
-  --mobile-top-h: max(var(--touch), var(--titlebar-h) + 12px);
-  --mobile-bar-h: max(var(--touch) + 4px, var(--rail-w) + 12px);
-  --mobile-rail-w: max(var(--touch) + 8px, var(--rail-w) + 8px);
+  /* Le misure della cornice del telefono, derivate dai riferimenti dedicati
+     su `:root` (`--mobile-top-ref`, `--mobile-rail-ref`) così la cornice del
+     desktop cambia senza stringere barra e binario del telefono (D8). Stanno
+     qui, un gradino sopra il `body` che le consuma: un token non può leggere
+     sé stesso. */
+  --mobile-top-h: max(var(--touch), var(--mobile-top-ref) + 12px);
+  --mobile-bar-h: max(var(--touch) + 4px, var(--mobile-rail-ref) + 12px);
+  --mobile-rail-w: max(var(--touch) + 8px, var(--mobile-rail-ref) + 8px);
   --mobile-rail-icon: calc(var(--rail-icon) + 4px);
   --mobile-drawer-head-h: max(var(--touch), var(--drawer-head-h));
   --safe-top: env(safe-area-inset-top, 0px);

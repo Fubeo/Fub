@@ -32,6 +32,7 @@ import { THEME_2_OPTIONAL_PAIRS } from "./scrittoio/profile";
 import {
   ACCENT_SWATCHES,
   CONTRASTS,
+  CORNICE_ROLES,
   DEFAULT_ACCENT_HUE,
   LIGHTS,
   LOGO_ROLES,
@@ -128,8 +129,9 @@ describe("i ruoli facoltativi: i segni sulle due carte", () => {
     // scrivania del disegno, i sei segni della Live e dei Blocchi e i nove
     // colori del contenuto col loro fondo; poi il vassoio della barra e le
     // quattro ombre facoltative (il foglio, il foglio col fuoco, il rialzo,
-    // ciò che si apre sopra tutto), e i cinque colori del logo.
-    expect(OPTIONAL_ROLES.length).toBe(39 + 6 + 18 + 5 + 5);
+    // ciò che si apre sopra tutto), i cinque colori del logo e i 26 ruoli
+    // facoltativi della cornice (`CORNICE_ROLES`).
+    expect(OPTIONAL_ROLES.length).toBe(39 + 6 + 18 + 5 + 5 + 26);
     expect(roles().filter((role) => OPTIONAL_ROLES.includes(role))).toEqual([]);
     expect(roles()).toHaveLength(154);
   });
@@ -348,5 +350,99 @@ describe("la cartella del logo segue la tinta e resta staccata dal fondo (D26)",
     const grey = logoColors("light", "normal", 160, ["#eeeeee", "#ffffff"], 0.01 / 0.08);
     for (const role of LOGO_ROLES) expect(fromHex(grey[role]).c, role).toBeLessThan(0.02);
     expect(contrast(grey["logo-cartella"], "#eeeeee")).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("i 26 ruoli facoltativi e le ombre della cornice (T1)", () => {
+  it("CORNICE_ROLES sono 26, tutti facoltativi, e ogni foglio li dichiara", () => {
+    expect(CORNICE_ROLES).toHaveLength(26);
+    for (const role of CORNICE_ROLES) {
+      expect(OPTIONAL_ROLES, role).toContain(role);
+      expect(roles(), role).not.toContain(role);
+    }
+    for (const { light, contrast: level } of VARIANTS) {
+      for (const role of CORNICE_ROLES) expect(ON_DISK[light][level]).toContain(`--${role}: `);
+    }
+  });
+
+  it("nelle due luci i 26 ruoli coincidono coi valori del prototipo", () => {
+    const pick = (values: Record<string, string>) =>
+      Object.fromEntries(CORNICE_ROLES.map((role) => [role, values[role]]));
+
+    expect(pick(palette("light", "normal"))).toEqual({
+      page: "#f3f7f4",
+      chip: "#ffffff",
+      sel: "rgb(0 110 70 / 10%)",
+      block: "rgb(0 110 70 / 4.5%)",
+      slip: "#dde9e2",
+      ins: "#007249",
+      del: "#c80c19",
+      "ins-wash": "rgb(0 114 73 / 10%)",
+      "del-wash": "rgb(200 12 25 / 8%)",
+      "chg-wash": "rgb(144 89 0 / 10%)",
+      "ink-bg": "#1b2620",
+      "ink-fg": "#eef3f0",
+      "ink-accent": "#8fe0b5",
+      "ink-muted": "#afb6b2",
+      "ink-warning": "#f0b357",
+      "ink-danger": "#ff8f86",
+      g1: "#007331",
+      g2: "#0065b1",
+      g3: "#984b00",
+      g4: "#7847a6",
+      g5: "#9e366f",
+      g6: "#84573e",
+      g7: "#5d6b00",
+      g8: "#1f6f73",
+      "check-a": "#e6ebe7",
+      "check-b": "#ffffff",
+    });
+
+    expect(pick(palette("dark", "normal"))).toEqual({
+      page: "#050b07",
+      chip: "#17221b",
+      sel: "rgb(83 196 142 / 15%)",
+      block: "rgb(83 196 142 / 6%)",
+      slip: "#0d1c13",
+      ins: "#53c48e",
+      del: "#ff7b74",
+      "ins-wash": "rgb(83 196 142 / 14%)",
+      "del-wash": "rgb(255 123 116 / 12%)",
+      "chg-wash": "rgb(238 177 84 / 14%)",
+      "ink-bg": "#e9efeb",
+      "ink-fg": "#142019",
+      "ink-accent": "#006e46",
+      "ink-muted": "#545e58",
+      "ink-warning": "#7d4d00",
+      "ink-danger": "#b0111a",
+      g1: "#7fc48e",
+      g2: "#78b6f6",
+      g3: "#ec9c63",
+      g4: "#c29feb",
+      g5: "#e793bb",
+      g6: "#cda894",
+      g7: "#c2cb72",
+      g8: "#7fcdd1",
+      "check-a": "#2a332d",
+      "check-b": "#1b221e",
+    });
+  });
+
+  it("l'ombra del foglio porta l'anello del prototipo e soli strati netti senza sfocatura", () => {
+    for (const light of LIGHTS) {
+      const normal = palette(light, "normal")["shadow-sheet"]!;
+      const high = palette(light, "high")["shadow-sheet"]!;
+      expect(high).toBe(normal);
+      const layers = normal.split(", ");
+      expect(layers[0]).toBe(
+        light === "light" ? "0 0 0 1px rgb(20 44 30 / 4.5%)" : "0 0 0 1px rgb(255 255 255 / 4%)",
+      );
+      // Ogni strato dopo l'anello è netto (`0 <y>px 0 <spread>px rgb(...)`), mai sfocato.
+      expect(layers.length).toBeGreaterThan(5);
+      for (const layer of layers.slice(1)) {
+        expect(layer).toMatch(/^0 \d+px 0 -?\d+(?:\.\d+)?px rgb\(/);
+        expect(layer).toContain(light === "light" ? "rgb(20 44 30 / " : "rgb(0 0 0 / ");
+      }
+    }
   });
 });

@@ -15,21 +15,24 @@
   --z-drag: 95;
 
   /* La cornice al passo 0 di `chrome.compactness`. */
-  --titlebar-h: 40px;
-  --chrome-btn: 28px;
-  --win-ctrl-w: 46px;
-  --rail-w: 44px;
+  --titlebar-h: 30px;
+  --chrome-btn: 24px;
+  --win-ctrl-w: 24px;
+  --rail-w: 40px;
   --rail-icon: 18px;
-  --rail-target: 32px;
+  --rail-target: 28px;
   --drawer-icon: 16px;
-  --tree-indent: 16px;
+  --tree-indent: 14px;
   --drawer-pad: 12px;
-  --drawer-head-h: 36px;
-  --sidebar-w: 264px;
+  --drawer-head-h: 44px;
+  --sidebar-w: 248px;
   --sidebar-min: 208px;
-  --inspector-w: 264px;
+  --inspector-w: 284px;
   --inspector-min: 248px;
   --status-h: 32px;
+  /* Le misure di riferimento del telefono (D8: restano ferme). */
+  --mobile-top-ref: 40px;
+  --mobile-rail-ref: 44px;
 
   /* I fogli: fermi a ogni passo. */
   --sheet-gap: 8px;
@@ -42,7 +45,7 @@
      l'elenco in fondo le nomina tutte. */
   --tab-min: 132px;
   --tab-max: 220px;
-  --sheet-head-h: 40px;
+  --sheet-head-h: 30px;
   --format-bar-h: 36px;
   --tab-fillet: 8px;
   --tab-air: 4px;

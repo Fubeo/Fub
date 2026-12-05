@@ -36,6 +36,17 @@ export const SPRINGS: Record<SpringName, Spring> = {
   jelly: { stiffness: 260, damping: 12 },
 };
 
+// Le molle sovrasmorzate per ciò che scivola senza rimbalzo (pastiglie della
+// cornice, segni della griglia): un po' più svelte di `snap` e `soft` della
+// barra, e appena sovrasmorzate (radici 35 e 40 al secondo per `GLIDE`, 25 e
+// 28 per `SLIDE`). Un segno o una pastiglia che passa il bersaglio e torna
+// indietro si legge come un difetto, non come un rimbalzo.
+/// I segni e le pastiglie: al 90 % in circa 105 ms, fermi in circa 250.
+export const GLIDE: Spring = { stiffness: 1400, damping: 75 };
+/// Le colonne che scivolano e le maniglie del tocco: al 90 % in circa 150 ms.
+/// È anche la selezione «Morbida» (`editor.grid.selection-speed`).
+export const SLIDE: Spring = { stiffness: 700, damping: 53 };
+
 /// Le durate (ms) di ciò che non è una molla: dissolvenze di stato, cambio di
 /// contenuto, entrate e uscite brevi, uscite di superfici grandi, scene.
 export const DURATION = { state: 90, swap: 140, short: 220, large: 360, scene: 560 } as const;

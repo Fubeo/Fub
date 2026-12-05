@@ -25,7 +25,7 @@
 // È il solo modulo della griglia che muove i segni; `engine.ts` gli dice dove
 // devono andare.
 import { animate, exitGhost, flip, halt, motionDriver, motionLevel, onFrame, onMotionLevelChange, stagger } from "../../moto";
-import { advanceSpring, DURATION, springAtRest, springFor, type Spring } from "../../moto/spring";
+import { advanceSpring, DURATION, GLIDE, SLIDE, springAtRest, springFor, type Spring } from "../../moto/spring";
 import { openLifetime, type Lifetime, type Teardown } from "../../ui/lifetime";
 import {
   clipRect,
@@ -42,15 +42,9 @@ import {
   type Zone,
 } from "./marks";
 
-// Le molle della griglia: un po' più svelte di `snap` e `soft` della barra,
-// e appena sovrasmorzate (radici 35 e 40 al secondo per `GLIDE`, 25 e 28 per
-// `SLIDE`). Su una griglia un segno che passa il bersaglio e torna indietro si
-// legge come un difetto, non come un rimbalzo.
-/// I segni: al 90 % in circa 105 ms, fermi in circa 250.
-export const GLIDE: Spring = { stiffness: 1400, damping: 75 };
-/// Le colonne che scivolano e le maniglie del tocco: al 90 % in circa 150 ms.
-/// È anche la selezione «Morbida» (`editor.grid.selection-speed`).
-export const SLIDE: Spring = { stiffness: 700, damping: 53 };
+// `GLIDE` e `SLIDE` vivono in `moto/spring.ts` (condivise con la cornice) e si
+// riesportano qui col nome di oggi, così chi le importa dalla griglia non cambia.
+export { GLIDE, SLIDE };
 /// La selezione «Svelta» (`editor.grid.selection-speed`, griglia T9): radici
 /// 50 e 56 al secondo, appena sovrasmorzata come `GLIDE`. I suoi tempi li
 /// misura `grid-motion.test.ts`.

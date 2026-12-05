@@ -8,6 +8,7 @@
 > `apps/client/src/ui/commands.ts`, `apps/client/src/ui/prose.ts`,
 > `apps/client/src/panels/settings-subgroups.ts`,
 > `crates/fub-host/src/settings/subgroups.rs`, `crates/fub-host/src/settings.rs`,
+> `crates/fub-host/src/settings/specs.rs`, `apps/client/src/state/chrome-prefs.ts`,
 > `crates/fub-abi` (`SettingKind::rejects`).
 > **Contesto:** [Frontend e IPC](frontend-and-ipc.md) descrive il pannello, le
 > righe in volo e il loro aggiornamento; questa pagina descrive il controllo
@@ -68,3 +69,21 @@ frase non porta mai HTML. La scorciatoia di un comando sta nella scheda
 «Scorciatoie» anche quando il comando è spento (`shortcutCommands` in
 `ui/commands.ts`), col titolo del comando e i tasti detti come lì; solo una
 chiave `keys.*` senza nessun comando resta nella configurazione.
+
+## Preferenze della cornice
+
+Nel gruppo della cornice (`chrome_settings` in `crates/fub-host/src/settings/specs.rs`,
+livello macchina, non scrivibili da un programma e nel form generico) vivono tre
+chiavi che governano la finestra e i suoi riquadri:
+
+- `chrome.tabs` (`head` | `tabs`, di serie `head`): apre le pillole dei file
+  aperti al clic sul numero nell'intestazione, oppure le tiene sempre in vista;
+- `chrome.keys` (`min` | `show`, di serie `min`): nasconde o mostra la riga con
+  gli aiuti dei tasti in fondo al lanciatore e alla tavola dei file aperti;
+- `chrome.panes.max` (numero intero da `2` a `8`, di serie `4`): quanti riquadri
+  affiancati si possono aprire nella stessa finestra.
+
+Un valore fuori lista, non intero o fuori intervallo nel file della macchina
+vale il valore di serie e non riscrive il file (`MachineSettings::effective`
+sull'host; `applyChromePrefs` in `apps/client/src/state/chrome-prefs.ts` nella
+shell).

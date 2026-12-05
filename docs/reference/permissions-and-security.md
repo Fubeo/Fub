@@ -164,17 +164,15 @@ cadono sull'accento e su `--sheet-2`. Il gufo tiene i suoi colori. Con i colori
 forzati il logo diventa una sagoma nei colori di sistema, regola in
 `structure.css`, che un tema non tocca.
 
-Un tema veste la cornice e i segni di Fub, e il contenuto soltanto dove la
-modalità della superficie ne dà l'autorità al tema: una regola sul contenuto si
-scrive sotto `.look-tema`. In `look-file` i valori del file e la sua carta
-vincono, e i segni prendono i ruoli facoltativi della carta chiara
-(`--paper-*`). Per le classi di contenuto del documento e del foglio di
-calcolo il sanitizer rifiuta una regola fuori da `.look-tema` (`content-look`),
-in una pelle, in un tema e in un frammento. Un tema `theme-2` può non
-dichiarare i ruoli facoltativi (`optional_roles` del contratto): la struttura
-ha un ripiego, e le coppie di contrasto di quei ruoli (`optional_pairs`)
-contano solo per chi li dichiara
-([ADR 0222](../decisions/0222-tre-strati-e-l-aspetto-del-contenuto.md)).
+Un tema veste cornice e segni di Fub, e il contenuto solo sotto `.look-tema`
+(in `look-file` vincono la carta del file e `--paper-*`; il sanitizer rifiuta
+regole di contenuto fuori da `.look-tema` con `content-look`). Un tema
+`theme-2` può omettere i ruoli facoltativi (`optional_roles`: `--paper-*`,
+`--logo-*`, `--shadow-sheet`/`raise`/`pop` e i 26 ruoli `CORNICE_ROLES` —
+`--page`, `--chip`, `--sel`, `--block`, `--slip`, `--ins`/`--del` coi veli,
+`--ink-*`, `--g1`…`--g8`, `--check-a`/`b`): la struttura o la regola portano
+la riserva (`var(--ruolo, …)`), e `optional_pairs` conta solo se il tema li
+dichiara ([ADR 0222](../decisions/0222-tre-strati-e-l-aspetto-del-contenuto.md)).
 
 ## Runtime WASM
 

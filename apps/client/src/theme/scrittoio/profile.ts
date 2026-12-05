@@ -98,6 +98,20 @@ export const THEME_2_OPTIONAL_PAIRS: readonly ContrastPair[] = [
   ["text", "bar-tray", AA, "l'etichetta di un bottone nella barra in una fila"],
   ["muted", "bar-tray", AA, "un'icona spenta nella barra in una fila"],
   ["outline", "bar-tray", UI, "il confine di un campo nella barra in una fila"],
+  ["text", "page", AA, "il testo sul fondo esterno"],
+  ["muted", "page", AA, "il testo secondario sul fondo esterno"],
+  ["text", "chip", AA, "il testo su una pillola o un selettore a segmenti"],
+  ["muted", "chip", AA, "un'etichetta tenue su una pillola"],
+  ["text", "slip", AA, "il testo su un riquadro del margine"],
+  ["muted", "slip", AA, "un'etichetta tenue su un riquadro del margine"],
+  ["ins", "doc-bg", AA, "un'aggiunta sulla carta"],
+  ["del", "doc-bg", AA, "una rimozione sulla carta"],
+  ["ink-fg", "ink-bg", AA, "il testo su una scheda d'inchiostro"],
+  ["ink-accent", "ink-bg", AA, "l'accento su una scheda d'inchiostro"],
+  ["ink-muted", "ink-bg", AA, "il testo secondario su una scheda d'inchiostro"],
+  ["ink-warning", "ink-bg", AA, "un avviso su una scheda d'inchiostro"],
+  ["ink-danger", "ink-bg", AA, "un errore su una scheda d'inchiostro"],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n): ContrastPair => [`g${n}`, "sheet", AA, `il colore di gruppo ${n} sul foglio`]),
 ];
 
 export const THEME_2_REQUIRED_ROLES: readonly string[] = [

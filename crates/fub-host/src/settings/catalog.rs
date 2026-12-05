@@ -468,32 +468,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             "Ogni nota di questa cartella è un tipo: il suo frontmatter dice icona, proprietà e cartella delle note nuove, il suo testo è il modello. Vuota, i tipi sono spenti.",
         )
         .with(C_GROUP_APPEARANCE, "Aspetto")
-        .with(C_GROUP_CHROME, "Interfaccia")
-        .with(C_CHROME_SCHEMA, "Versione configurazione dell'interfaccia")
-        .with(C_CHROME_SCHEMA_DESC, "Versione del formato locale; per cambiare versione è necessaria una riapertura.")
-        .with(C_CHROME_RAIL, "Mostra barra laterale")
-        .with(C_CHROME_RAIL_DESC, "Mostra la colonna di icone che apre i pannelli.")
-        .with(C_CHROME_ORDER, "Ordine della barra laterale")
-        .with(C_CHROME_ORDER_DESC, "ID dei pannelli nell'ordine desiderato; quelli non elencati restano visibili.")
-        .with(C_CHROME_HIDDEN, "Pannelli nascosti dalla barra laterale")
-        .with(C_CHROME_HIDDEN_DESC, "ID dei pannelli che la barra laterale non mostra.")
-        .with(C_CHROME_SIDEBAR, "Mostra il pannello a sinistra")
-        .with(C_CHROME_SIDEBAR_DESC, "Lo affianca ai riquadri quando la finestra è larga abbastanza; altrimenti si apre a richiesta.")
-        .with(C_CHROME_INSPECTOR, "Mostra il pannello a destra")
-        .with(C_CHROME_INSPECTOR_DESC, "Lo affianca ai riquadri quando la finestra è larga abbastanza; altrimenti si apre a richiesta.")
-        .with(C_CHROME_STATUS, "Mostra lo stato del documento")
-        .with(C_CHROME_STATUS_DESC, "Mostra salvataggio e statistiche nella barra del riquadro.")
-        .with(C_CHROME_TOOLBAR, "Mostra strumenti del pannello")
-        .with(C_CHROME_TOOLBAR_DESC, "Mostra i comandi contestuali del pannello.")
-        .with(C_CHROME_FORMATBAR, "Mostra la barra di formattazione")
-        .with(
-            C_CHROME_FORMATBAR_DESC,
-            "Spenta, i comandi di formattazione compaiono sulla selezione.",
-        )
-        .with(C_CHROME_FRAME, "Cornice finestra")
-        .with(C_CHROME_FRAME_DESC, "Il cambio di cornice richiede la riapertura e dipende dalle capacità del sistema.")
-        .with(C_FRAME_SYSTEM, "Del sistema")
-        .with(C_FRAME_CUSTOM, "Personalizzata")
         .with(C_GROUP_PROFILE, "Profilo")
         .with(C_PROFILE_NAME, "Il tuo nome")
         .with(
@@ -840,6 +814,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             "La cartella del tema in sviluppo: Fub la guarda e rimonta il tema a \
              ogni salvataggio. Si sceglie e si scollega da «Temi installati».",
         );
+    it = super::catalog_chrome::chrome_it(it);
     it = super::catalog_math::editor_math_it(it);
     it = super::catalog_tree::tree_it(it);
     it = super::subgroups::subgroups_it(it);
@@ -1128,32 +1103,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.path.exists", "{path} already exists: nothing is overwritten.")
         .with("host.path.inside_vault", "{path} is inside the vault.")
         .with(C_GROUP_FILES, "Files")
-        .with(C_GROUP_CHROME, "Interface")
-        .with(C_CHROME_SCHEMA, "Interface configuration version")
-        .with(C_CHROME_SCHEMA_DESC, "Local format version; a version change requires reopening.")
-        .with(C_CHROME_RAIL, "Show side rail")
-        .with(C_CHROME_RAIL_DESC, "Show the column of icons that opens panels.")
-        .with(C_CHROME_ORDER, "Side rail order")
-        .with(C_CHROME_ORDER_DESC, "Panel IDs in preferred order; unlisted panels remain visible.")
-        .with(C_CHROME_HIDDEN, "Panels hidden from the side rail")
-        .with(C_CHROME_HIDDEN_DESC, "Panel IDs the side rail does not show.")
-        .with(C_CHROME_SIDEBAR, "Show the left panel")
-        .with(C_CHROME_SIDEBAR_DESC, "Shown beside the panes when the window is wide enough; otherwise it opens on request.")
-        .with(C_CHROME_INSPECTOR, "Show the right panel")
-        .with(C_CHROME_INSPECTOR_DESC, "Shown beside the panes when the window is wide enough; otherwise it opens on request.")
-        .with(C_CHROME_STATUS, "Show document status")
-        .with(C_CHROME_STATUS_DESC, "Show save state and statistics in the pane bar.")
-        .with(C_CHROME_TOOLBAR, "Show pane tools")
-        .with(C_CHROME_TOOLBAR_DESC, "Show contextual pane commands.")
-        .with(C_CHROME_FORMATBAR, "Show the formatting bar")
-        .with(
-            C_CHROME_FORMATBAR_DESC,
-            "When off, formatting commands appear on the selection.",
-        )
-        .with(C_CHROME_FRAME, "Window frame")
-        .with(C_CHROME_FRAME_DESC, "Frame changes require reopening and depend on platform capabilities.")
-        .with(C_FRAME_SYSTEM, "System")
-        .with(C_FRAME_CUSTOM, "Custom")
         .with(C_ATTACHMENT_FOLDER, "Attachment folder")
         .with(
             C_ATTACHMENT_FOLDER_DESC,
@@ -1611,6 +1560,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             "The folder of the theme in development: Fub watches it and remounts \
              the theme at every save. It is chosen and unlinked under «Installed themes».",
         );
+    en = super::catalog_chrome::chrome_en(en);
     en = super::catalog_math::editor_math_en(en);
     en = super::catalog_tree::tree_en(en);
     en = super::subgroups::subgroups_en(en);
