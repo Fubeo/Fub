@@ -598,6 +598,21 @@ body {
   background: transparent;
 }
 
+/* Lo scambiatore dei file aperti (T16, switcher.css 4, 54): container `sw`
+   senza `backdrop-filter`; sotto 640 px sparisce l'anteprima a destra. */
+.sw-veil {
+  container: sw / inline-size;
+}
+@container sw (max-width: 640px) {
+  .sw-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sw-prev,
+  .sw-note {
+    display: none;
+  }
+}
+
 /* ── structure/rail.css ─────────────────────────────────────────────────── */
 
 /* Il corpo: il binario, i cassetti, l'ispettore, il divisore. */
@@ -630,14 +645,19 @@ body {
 }
 
 #views-ribbon {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
-  overflow: hidden auto;
+  overflow: hidden;
   scrollbar-width: none;
+}
+
+#views-ribbon > [data-rail-overflow] {
+  display: none;
 }
 
 /* `panels/rail.ts` porta le icone fuori da `#rail-shell`, in coda alla barra:
@@ -658,6 +678,11 @@ body {
   width: var(--rail-target);
   height: var(--rail-target);
   flex: none;
+}
+
+.rail #rail-foot .rail-btn {
+  width: var(--chrome-btn, 24px);
+  height: var(--chrome-btn, 24px);
 }
 
 .rail .rail-btn svg {
@@ -1672,6 +1697,22 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 
 #app[data-welcome] #views-ribbon {
   visibility: hidden;
+}
+
+/* La scheda del workspace coi colori forzati (T17, PLAN-ui/src/ws.css 42–46). */
+@media (forced-colors: active) {
+  .wsv-p {
+    border-color: Canvas;
+    forced-color-adjust: none;
+    background: Canvas padding-box;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  .wsv-p[data-on] {
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+  .wsv-l {
+    background: GrayText;
+  }
 }
 
 /* Il binario resta a sinistra: lo stesso spazio a destra tiene il benvenuto

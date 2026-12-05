@@ -23,6 +23,7 @@ describe("il prefisso sceglie il modo", () => {
   it("ogni prefisso porta nel suo modo e non resta nella domanda", () => {
     expect(read("all", ">apri")).toEqual({ mode: "commands", text: "apri" });
     expect(read("all", ",tasti")).toEqual({ mode: "settings", text: "tasti" });
+    expect(read("all", "|lavoro")).toEqual({ mode: "workspaces", text: "lavoro" });
     expect(read("all", "#tema")).toEqual({ mode: "tags", text: "tema" });
     expect(read("all", "@Anna")).toEqual({ mode: "people", text: "Anna" });
     expect(read("all", "/tabella")).toEqual({ mode: "blocks", text: "tabella" });
@@ -62,7 +63,7 @@ describe("il prefisso sceglie il modo", () => {
   });
 
   it("la fila ha Tutto per primo, i sei ambiti, le impostazioni e la riga", () => {
-    expect(MODES).toEqual(["all", "commands", "settings", "tags", "people", "blocks", "help", "line"]);
+    expect(MODES).toEqual(["all", "commands", "settings", "workspaces", "tags", "people", "blocks", "help", "line"]);
   });
 });
 

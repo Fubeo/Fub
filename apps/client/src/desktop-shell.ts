@@ -117,7 +117,6 @@ import { pageName } from "./rules/mirrored";
 import { SHELL_WIDTH_LIMITS, type ShellGeometry } from "./state/shell-geometry";
 import { configureRail } from "./panels/rail";
 import { mountBookmarksPanel } from "./state/bookmarks-ui";
-import { mountWorkspacesPanel } from "./state/workspaces-ui";
 import { mountShellOwnerCommands } from "./state/shell-commands";
 import { hidePreview } from "./state/preview";
 import { closeContextMenu } from "./ui/menu";
@@ -963,7 +962,6 @@ async function init(): Promise<Teardown> {
   mountExplorer(pageWindowLifetime);
   mountLinkPreview(pageWindowLifetime);
   mountBookmarksPanel(pageWindowLifetime);
-  mountWorkspacesPanel(pageWindowLifetime);
   mountShellOwnerCommands();
   pageWindowLifetime.add(hidePreview);
   // La ricerca **dentro** la nota aperta (§21.4): stesso motore della casella

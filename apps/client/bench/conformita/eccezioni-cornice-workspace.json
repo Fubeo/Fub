@@ -1,0 +1,26 @@
+[
+  {
+    "pezzo": "workspace.badge",
+    "proprieta": "font-size",
+    "motivo": "Nel prototipo ws.css:9 scrive `font: 600 10.5px/1 var(--f-ui)`, ma la variabile `--f-ui` non è definita in tokens.css: lo shorthand diventa invalido a tempo di calcolo e ricade sul testo ereditato (13px). In Fub è tradotto con `var(--font-ui)` e rende gli effettivi 10.5px voluti dal CSS del prototipo.",
+    "riferimento": "piano/cornice-finestra T17, PLAN-ui/src/ws.css:9"
+  },
+  {
+    "pezzo": "workspace.badge",
+    "proprieta": "font-weight",
+    "motivo": "Come per font-size: in ws.css:9 `var(--f-ui)` non definita invalida l'intero shorthand `font: 600 10.5px/1 var(--f-ui)` nel prototipo (400 ereditato), mentre Fub applica il peso 600 scritto nel prototipo.",
+    "riferimento": "piano/cornice-finestra T17, PLAN-ui/src/ws.css:9"
+  },
+  {
+    "pezzo": "workspace.testata",
+    "proprieta": "font-size",
+    "motivo": "In ws.css:19 `font: 500 10.5px/1.2 var(--f-ui)` usa la stessa variabile `--f-ui` non definita in tokens.css, ricadendo su 13px nel prototipo; Fub la traduce in `var(--font-ui)` e rende gli effettivi 10.5px.",
+    "riferimento": "piano/cornice-finestra T17, PLAN-ui/src/ws.css:19"
+  },
+  {
+    "pezzo": "workspace.testata",
+    "proprieta": "font-weight",
+    "motivo": "Come per font-size: in ws.css:19 `var(--f-ui)` non definita invalida lo shorthand nel prototipo (400 ereditato), mentre Fub applica il peso 500 scritto nel prototipo.",
+    "riferimento": "piano/cornice-finestra T17, PLAN-ui/src/ws.css:19"
+  }
+]

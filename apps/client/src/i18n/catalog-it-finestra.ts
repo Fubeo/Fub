@@ -78,6 +78,7 @@ export const IT_FINESTRA = {
   // fine T11
 
   // T12 · Binario
+  "finestra.rail.more": "Altre viste",
   // fine T12
 
   // T13 · Campanella e avvisi
@@ -101,9 +102,35 @@ export const IT_FINESTRA = {
   // fine T15
 
   // T16 · Commutatore dei file aperti
+  "finestra.switcher.title": "File aperti",
+  "finestra.switcher.placeholder": "Filtra i file aperti",
+  "finestra.switcher.list_label": "File aperti, dal più recente",
+  "finestra.switcher.empty": "Non ci sono file aperti.",
+  "finestra.switcher.none": "Nessun file aperto corrisponde a «{query}».",
+  "finestra.switcher.vault": "Vault",
+  "finestra.switcher.words": "{count} parole",
+  "finestra.switcher.other_pane": "in vista in un altro riquadro",
+  "finestra.switcher.view_note": "È una vista, non un file: nella finestra ce n'è una sola.",
+  "finestra.switcher.count_one": "1 aperto",
+  "finestra.switcher.count_many": "{count} aperti",
+  "finestra.switcher.count_filtered": "{shown} di {total}",
+  "finestra.switcher.foot_open": "apre",
+  "finestra.switcher.foot_aside": "apre accanto",
+  "finestra.switcher.foot_next": "il prossimo",
+  "finestra.switcher.foot_close": "chiude",
   // fine T16
 
   // T17 · Workspace nel lanciatore
+  "finestra.launcher.mode.workspaces": "Workspace",
+  "finestra.launcher.placeholder.workspaces": "Cerca o salva un workspace…",
+  "finestra.launcher.group.workspaces": "Workspace",
+  "finestra.workspaces.save_current": "Salva la disposizione di adesso",
+  "finestra.workspaces.current": "corrente",
+  "finestra.workspaces.loaded": "Workspace «{name}» caricato.",
+  "finestra.workspaces.loaded_missing": "Workspace «{name}» caricato ({count} file mancanti).",
+  "finestra.workspaces.undo": "Annulla",
+  "finestra.workspaces.hint_load": "carica il workspace",
+  "finestra.workspaces.hint_save": "salva la disposizione di adesso",
   // fine T17
 
   // T18 · Chiusura e verifica

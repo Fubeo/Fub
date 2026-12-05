@@ -71,8 +71,33 @@ registerDeskRenderer();
 const viewsLeftEl = $("#views-left");
 const viewsRightEl = $("#views-right");
 const viewsBottomEl = $("#views-bottom");
-const viewsStatusHost = (): HTMLElement | null =>
-  document.getElementById("views-status") ?? document.querySelector<HTMLElement>("footer.pane-status .status-words");
+let stagedStatusHost: HTMLElement | null = null;
+const viewsStatusHost = (): HTMLElement | null => {
+  const live =
+    document.getElementById("views-status") ??
+    document.querySelector<HTMLElement>("footer.pane-status .status-words");
+  if (live) {
+    if (stagedStatusHost && stagedStatusHost !== live) {
+      while (stagedStatusHost.firstChild) live.append(stagedStatusHost.firstChild);
+      stagedStatusHost = null;
+    }
+    return live;
+  }
+  if (!stagedStatusHost) {
+    stagedStatusHost = document.createElement("span");
+    stagedStatusHost.id = "views-status";
+    stagedStatusHost.className = "status-words";
+  }
+  return stagedStatusHost;
+};
+
+/// Adotta nella riga di stato del riquadro (T11) eventuali viste `status_bar`
+/// montate prima che `footer.pane-status` entrasse nel DOM.
+export function adoptViewsStatusHost(target: HTMLElement): void {
+  if (!stagedStatusHost || stagedStatusHost === target) return;
+  while (stagedStatusHost.firstChild) target.append(stagedStatusHost.firstChild);
+  stagedStatusHost = null;
+}
 const viewsRibbonEl = $("#views-ribbon");
 const viewsModalEl = $("#views-modal");
 const viewsSettingsEl = $("#views-settings");

@@ -32,5 +32,10 @@ export const LAUNCHER: PartAnatomy = {
     { name: "unified-preview", states: REST, hooks: ["launcher-preview", "launcher-preview-sheet", "launcher-preview-page", "launcher-preview-meta", "launcher-preview-fact", "launcher-preview-note", "launcher-preview-card", "launcher-preview-tile", "launcher-preview-title", "launcher-preview-text", "launcher-preview-key"] },
     { name: "unified-foot", states: REST, hooks: ["launcher-foot"] },
     { name: "unified-panel", states: INTERACTIVE, hooks: ["launcher-panel"] },
+    {
+      name: "launcher-workspaces",
+      states: REST,
+      hooks: ["wsv-cur", "wsv-card", "wsv-map", "wsv-p", "wsv-h", "wsv-f", "wsv-n", "wsv-0", "wsv-more", "wsv-l", "s"],
+    },
   ],
 };

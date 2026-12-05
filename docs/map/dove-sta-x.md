@@ -56,7 +56,14 @@
 | i livelli di presenza sul foglio (`markPresence`) | `apps/client/src/editors/core/presence.ts` |
 | la sbirciata (`createNotePeek`) | `apps/client/src/state/note-peek.ts` |
 | i gruppi del blocco nella barra di formato | `apps/client/src/editors/text/profiles/markdown/block-groups.ts`, dalla porta `blockGroup` di `apps/client/src/editors/core/registry.ts` |
-| il lanciatore (Ctrl O) | `apps/client/src/shells/scrittoio/launcher/` |
+| il lanciatore (Ctrl O) e il modo dei workspace (`\|`) | `apps/client/src/shells/scrittoio/launcher/` (`workspaces-mode.ts` per i workspace) |
+| la testata del riquadro (`.pane-head`), le schede e il menu del riquadro | `apps/client/src/panels/document-head.ts`, `document-tabs.ts`, `pane-menu.ts` |
+| le pillole della cornice in alto | `apps/client/src/shells/scrittoio/frame/pills.ts` |
+| la riga di stato del riquadro (`footer.pane-status`) | `apps/client/src/shells/scrittoio/frame/pane-status.ts` |
+| la campanella degli avvisi e dei lavori | `apps/client/src/ui/notify.ts` e `apps/client/src/ui/activity.ts` |
+| il commutatore rapido dei file aperti (`Ctrl+Tab`) e l'anteprima per specie | `apps/client/src/shells/scrittoio/tab-switcher/` (`preview.ts` per `registerSwitcherPreview`, `pane-map.ts` per `.ph-map`) |
+| le linguette della shell (`k: "shell"`) | `apps/client/src/state/shell-tabs.ts` e `apps/client/src/state/layout.ts` |
+| i token, i colori e le misure della cornice | `apps/client/src/theme/scrittoio/tokens.ts`, `measures.ts` e `skin/frame.css` |
 | i commenti nelle note (CriticMarkup) | `apps/client/src/editors/text/profiles/markdown/comments/`; la grammatica del provider in `crates/fub-format-markdown/src/parse/comments.rs` |
 | il registro dei tipi delle proprietà (`properties.types`) | `crates/fub-kernel/src/properties.rs`; i comandi in `crates/fub-features/src/properties/commands.rs`, le Relazioni in `relation.rs` |
 | le toppe mirate del `.base` | `crates/fub-format-base/src/patch.rs`; il modello e la forma su disco (`disk_form`) in `model.rs` |

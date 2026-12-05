@@ -53,6 +53,7 @@ export const ORDER = [
   "menus",
   "diagrams",
   "launcher",
+  "tab-switcher",
   "centres",
   "notices",
   "export",

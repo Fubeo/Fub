@@ -23,6 +23,8 @@ import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
 import { notePaneItems, pageZoomFitItems } from "./pane-menu";
+import { openTabSwitcher } from "../shells/scrittoio/tab-switcher/tab-switcher";
+import { openEntries } from "../state/open-order";
 import { pickMoveFolders } from "./explorer-rows";
 import { openTitleRename, titleRenameOffered } from "../state/title-rename";
 import { activeShell } from "../platform/capabilities";
@@ -184,6 +186,12 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     const docBox = document.createElement("div");
     docBox.className = "ph-doc";
     docBox.dataset.act = "switch";
+    docBox.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(".ph-dir, input, .sheet-title-edit")) return;
+      if (event.detail > 1 || openEntries().length < 2) return;
+      openTabSwitcher({ paneId: r.id });
+    });
     const fmt = document.createElement("span");
     fmt.className = "ph-fmt";
     const dir = document.createElement("span");

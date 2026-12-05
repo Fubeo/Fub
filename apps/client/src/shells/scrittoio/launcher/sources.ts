@@ -46,6 +46,7 @@ import {
   settingsForAll,
   type SettingRow,
 } from "./settings-mode";
+import { workspaceRows, type WorkspaceRow } from "./workspaces-mode";
 
 /// Il comando del kernel che crea una nota da un modello: lo stesso id che
 /// decide se il menu «Nuovo» offre «Nota da un modello…». Il lanciatore non
@@ -89,7 +90,8 @@ export type Row =
   | { kind: "block"; key: string; entry: CommandEntry }
   | { kind: "help"; key: string; entry: CommandEntry }
   | { kind: "action"; key: string; action: ActionId; doc: string; title: string; keys: string | null }
-  | SettingRow;
+  | SettingRow
+  | WorkspaceRow;
 
 export interface Listing {
   rows: Row[];
@@ -494,6 +496,10 @@ export function listing(mode: Mode, text: string): Listing | Promise<Listing> {
       return commands(text);
     case "settings":
       return settingsMode(text);
+    case "workspaces": {
+      const rows = workspaceRows(text);
+      return listed([group("workspaces", t("finestra.launcher.group.workspaces")), ...rows]);
+    }
     case "tags":
       return tags(text);
     case "people":
@@ -510,5 +516,5 @@ export function listing(mode: Mode, text: string): Listing | Promise<Listing> {
 /// I modi che rispondono senza aspettare nessuno: non trattengono le battute
 /// e non hanno un'attesa da dire.
 export function answersAtOnce(mode: Mode): boolean {
-  return mode === "commands" || mode === "blocks" || mode === "help" || mode === "line";
+  return mode === "commands" || mode === "workspaces" || mode === "blocks" || mode === "help" || mode === "line";
 }

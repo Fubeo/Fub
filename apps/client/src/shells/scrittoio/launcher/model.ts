@@ -8,11 +8,11 @@
 // dentro ci stanno le note per nome, il testo delle note e i titoli della nota
 // aperta. Tab non cambia modo: mostra le azioni della riga (`actions.ts`).
 
-/// I modi. `all` è «Tutto»; `settings` è «Impostazioni» (`,`); `line` è «Riga» (`:`).
-export type Mode = "all" | "commands" | "settings" | "tags" | "people" | "blocks" | "help" | "line";
+/// I modi. `all` è «Tutto»; `settings` è «Impostazioni» (`,`); `workspaces` è «Workspace» (`|`); `line` è «Riga» (`:`).
+export type Mode = "all" | "commands" | "settings" | "workspaces" | "tags" | "people" | "blocks" | "help" | "line";
 
 /// I modi nell'ordine in cui la fila li mostra.
-export const MODES: readonly Mode[] = ["all", "commands", "settings", "tags", "people", "blocks", "help", "line"];
+export const MODES: readonly Mode[] = ["all", "commands", "settings", "workspaces", "tags", "people", "blocks", "help", "line"];
 
 /// Il carattere che, scritto per primo, porta in un modo. «Tutto» non ne ha:
 /// si torna lì togliendo il prefisso, o cancellando a campo vuoto.
@@ -20,6 +20,7 @@ export const PREFIX: Readonly<Record<Mode, string | null>> = {
   all: null,
   commands: ">",
   settings: ",",
+  workspaces: "|",
   tags: "#",
   people: "@",
   blocks: "/",

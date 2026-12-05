@@ -78,6 +78,7 @@ const MODE_LABEL = {
   all: "launcher.mode.all",
   commands: "launcher.mode.commands",
   settings: "finestra.launcher.mode.settings",
+  workspaces: "finestra.launcher.mode.workspaces",
   tags: "launcher.mode.tags",
   people: "launcher.mode.people",
   blocks: "launcher.mode.blocks",
@@ -89,6 +90,7 @@ const PLACEHOLDER = {
   all: "launcher.placeholder.all",
   commands: "launcher.placeholder.commands",
   settings: "finestra.launcher.placeholder.settings",
+  workspaces: "finestra.launcher.placeholder.workspaces",
   tags: "launcher.placeholder.tags",
   people: "launcher.placeholder.people",
   blocks: "launcher.placeholder.blocks",
@@ -105,6 +107,8 @@ const ROW_ICON = {
   "create-person": "people",
   command: "palette",
   setting: "settings",
+  "workspace-save": "layout-dashboard",
+  workspace: "layout-dashboard",
   block: "blocks",
   help: "keyboard",
 } as const;
@@ -138,6 +142,8 @@ const ENTER_HINT = {
   "create-person": "launcher.hint.create_person",
   command: "launcher.hint.run",
   setting: "finestra.launcher.hint.setting_open",
+  "workspace-save": "finestra.workspaces.hint_save",
+  workspace: "finestra.workspaces.hint_load",
   action: "launcher.hint.run",
   block: "launcher.hint.insert",
   tag: "launcher.hint.pick",
@@ -155,7 +161,7 @@ const OPENS_NOTES: readonly Mode[] = ["all", "people"];
 
 /// I modi che mostrano l'anteprima della riga attiva, dove c'è posto. La Riga
 /// no: la sua riga sola dice già tutto.
-const SHOWS_PREVIEW: readonly Mode[] = ["all", "commands", "settings", "tags", "people", "blocks", "help"];
+const SHOWS_PREVIEW: readonly Mode[] = ["all", "commands", "settings", "workspaces", "tags", "people", "blocks", "help"];
 
 /// L'accordo che porta la domanda nel pannello Cerca. È un gesto del
 /// lanciatore, come gli altri Invio del piede, non l'accordo di un comando.
@@ -308,6 +314,22 @@ function cardOf(row: Row): PreviewCard | null {
       };
     case "setting":
       return settingCard(row.entry);
+    case "workspace-save":
+      return {
+        key: row.key,
+        icon: ROW_ICON["workspace-save"],
+        title: t("finestra.workspaces.save_current"),
+        text: t("finestra.workspaces.hint_save"),
+        facts: [],
+      };
+    case "workspace":
+      return {
+        key: row.key,
+        icon: ROW_ICON.workspace,
+        title: row.name,
+        text: t("workspaces.summary", { panes: row.panes, tabs: row.tabs }),
+        facts: [],
+      };
     case "group":
     case "note":
     case "person":
@@ -643,6 +665,19 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
           } else {
             meta.textContent = row.entry.spec.group || t("settings.group.other");
           }
+          break;
+        case "workspace-save":
+          title.textContent = t("finestra.workspaces.save_current");
+          break;
+        case "workspace":
+          named(row.name);
+          if (row.current) {
+            const cur = document.createElement("span");
+            cur.className = "wsv-cur";
+            cur.textContent = t("finestra.workspaces.current");
+            main.append(cur);
+          }
+          meta.textContent = t("workspaces.summary", { panes: row.panes, tabs: row.tabs });
           break;
       }
       cell.append(main);

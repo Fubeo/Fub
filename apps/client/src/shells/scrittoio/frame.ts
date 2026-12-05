@@ -18,6 +18,7 @@ import { mountFrameNav, mountInspectorToggle } from "./frame/titlebar-buttons";
 import { mountVaultChip } from "./frame/vault-chip";
 import { mountWelcome } from "./frame/welcome";
 import { mountFrameIcons } from "./icons";
+import { mountTabSwitcher } from "./tab-switcher/tab-switcher";
 
 export function mountFrame(lifetime: Lifetime): void {
   mountFrameIcons(lifetime);
@@ -33,4 +34,5 @@ export function mountFrame(lifetime: Lifetime): void {
   mountDocumentPanels(lifetime);
   mountWelcome(lifetime);
   mountDrawerPeek(lifetime);
+  mountTabSwitcher(lifetime);
 }
