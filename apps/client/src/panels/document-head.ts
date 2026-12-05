@@ -331,7 +331,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
 
   const count = paneState(r.id)?.tabs.length ?? 0;
   countBtn.textContent = String(count);
-  countBtn.hidden = count === 0;
+  countBtn.hidden = count <= 1;
   countBtn.setAttribute("aria-label", t("finestra.head.count_label", { count: String(count) }));
   tabsEl.setAttribute("aria-label", t("finestra.head.tabs_label"));
 

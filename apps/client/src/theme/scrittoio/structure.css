@@ -933,9 +933,17 @@ body {
 }
 
 /* Senza linguette non c'è carta da raccordare: il segnaposto prende tutto il
-   riquadro. */
-.pane:has(> .pane-tabs[hidden])::before {
+   riquadro (tranne sul computer dove `.pane-head` sta sopra la carta). */
+.pane:not(:has(> .pane-head)):has(> .pane-tabs[hidden])::before {
   inset: 0;
+}
+
+.pane:has(> .pane-head)::before {
+  inset: var(--titlebar-h) 0 0 0;
+}
+
+.pane:has(> .pane-head) > .pane-tabs {
+  display: none;
 }
 
 /* La sagoma di un foglio chiuso (`stage-motion.ts`): ferma sul rettangolo
@@ -1242,6 +1250,30 @@ body {
 @container pane (max-width: 350px) {
   .pane-head [data-act="split"] {
     display: none;
+  }
+}
+
+/* Sfumature di scorrimento e taglio del nome con le pillole aperte (`tabs.css` 36–40). */
+.ph-tabs[data-more-l] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px);
+  mask-image: linear-gradient(90deg, transparent, #000 22px);
+}
+.ph-tabs[data-more-r] {
+  -webkit-mask-image: linear-gradient(270deg, transparent, #000 22px);
+  mask-image: linear-gradient(270deg, transparent, #000 22px);
+}
+.ph-tabs[data-more-l][data-more-r] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+}
+
+@container pane (max-width: 540px) {
+  .pane-head[data-pills] .ph-dir,
+  .pane-head[data-pills] .ph-name {
+    display: none;
+  }
+  .pane-head[data-pills] .ph-doc {
+    padding-right: 5px;
   }
 }
 

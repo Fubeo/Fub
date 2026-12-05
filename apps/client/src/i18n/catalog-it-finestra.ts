@@ -60,6 +60,8 @@ export const IT_FINESTRA = {
   // fine T9
 
   // T10 · Pillole e linguette
+  "finestra.pills.show": "{count} file aperti in questo riquadro: mostrali",
+  "finestra.pills.hide": "Nascondi le pillole",
   // fine T10
 
   // T11 · Riga di stato del riquadro

@@ -26,6 +26,7 @@ import { allCommands, ariaBinding, displayBinding } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
+import { primaryClicksOnly } from "../ui/primary-clicks";
 import { distinctiveTails } from "./tab-names";
 import { wireTabDrag } from "./tab-drag";
 import { tabIndexForKey } from "../ui/tab-keys";
@@ -44,13 +45,105 @@ import {
 } from "../state/document-controller";
 import { frames, panePanelId, type PaneFrame } from "./document-frames";
 
+/// Lo stato per-riquadro delle pillole nella testata (`PLAN-ui/src/tabs.js` 14):
+/// vale finché non cambia `chrome.tabs` (`fub:chrome-prefs`), e non si salva.
+const pillsOverride = new Map<string, boolean>();
+const wiredHeads = new WeakSet<HTMLElement>();
+let chromePrefsListening = false;
+
+function pillsWanted(paneId: string, count: number): boolean {
+  if (count <= 1) return false;
+  return pillsOverride.get(paneId) ?? document.documentElement.dataset.tabs === "tabs";
+}
+
+function updatePillsMore(box: HTMLElement): void {
+  box.toggleAttribute("data-more-l", box.scrollLeft > 1);
+  box.toggleAttribute("data-more-r", box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
+}
+
+function syncPanePills(r: PaneFrame, count: number, box: HTMLElement): void {
+  const head = r.toolbarEl;
+  const cnt = head.querySelector<HTMLButtonElement>(".ph-count");
+  if (!cnt) return;
+  const on = pillsWanted(r.id, count);
+  cnt.textContent = String(count);
+  cnt.hidden = count <= 1;
+  cnt.setAttribute("aria-expanded", String(on));
+  const tip = on
+    ? t("finestra.pills.hide")
+    : t("finestra.pills.show", { count: String(count) });
+  setTooltip(cnt, tip);
+  cnt.setAttribute("aria-label", tip);
+  head.toggleAttribute("data-pills", on);
+  if (on) updatePillsMore(box);
+  else {
+    box.removeAttribute("data-more-l");
+    box.removeAttribute("data-more-r");
+  }
+  if (!chromePrefsListening && typeof window !== "undefined") {
+    chromePrefsListening = true;
+    window.addEventListener("fub:chrome-prefs", () => {
+      pillsOverride.clear();
+      for (const frame of frames.values()) {
+        if (!frame.toolbarEl.classList.contains("pane-head")) continue;
+        const phTabs = frame.toolbarEl.querySelector<HTMLElement>(".ph-tabs");
+        if (!phTabs) continue;
+        const current = paneState(frame.id);
+        syncPanePills(frame, current?.tabs.length ?? 0, phTabs);
+      }
+    });
+  }
+  if (wiredHeads.has(head)) return;
+  wiredHeads.add(head);
+  cnt.addEventListener("click", () => {
+    const current = paneState(r.id);
+    const total = current?.tabs.length ?? 0;
+    if (total <= 1) return;
+    const next = !pillsWanted(r.id, total);
+    pillsOverride.set(r.id, next);
+    syncPanePills(r, total, box);
+    if (next) revealSelectedTab(r);
+  });
+  box.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (!head.hasAttribute("data-pills")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const total = paneState(r.id)?.tabs.length ?? 0;
+    pillsOverride.set(r.id, false);
+    syncPanePills(r, total, box);
+    cnt.focus({ preventScroll: true });
+  });
+  box.addEventListener("scroll", () => updatePillsMore(box), { passive: true });
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => {
+      if (head.hasAttribute("data-pills")) updatePillsMore(box);
+    });
+    ro.observe(box);
+  }
+  primaryClicksOnly(box, {
+    onMiddle: (target) => target.closest(".tab-entry")?.querySelector<HTMLElement>(".tab-close")?.click(),
+  });
+  sameControlForClickRuns(box);
+}
+
+/// Dove vivono le linguette di questo riquadro: nella testata `.ph-tabs` sul
+/// computer (T10), nella striscia `.pane-tabs` sul telefono e finestra documento.
+function stripHost(r: PaneFrame): HTMLElement {
+  if (r.toolbarEl.classList.contains("pane-head")) {
+    const phTabs = r.toolbarEl.querySelector<HTMLElement>(".ph-tabs");
+    if (phTabs) return phTabs;
+  }
+  return r.tabsShell;
+}
+
 /// La linguetta col fuoco della tastiera, se il fuoco è su una linguetta — le
 /// frecce della striscia la raggiungono senza attivarla.
 export function focusedTab(): { pane: string; index: number } | null {
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && focused.matches('.tab[role="tab"]')) {
     for (const r of frames.values()) {
-      if (r.tabsShell.contains(focused)) return { pane: r.id, index: Number(focused.dataset.index) };
+      if (stripHost(r).contains(focused)) return { pane: r.id, index: Number(focused.dataset.index) };
     }
   }
   return null;
@@ -88,7 +181,7 @@ function paneTabId(id: string, index: number): string {
 }
 
 export function focusPaneTab(r: PaneFrame, index: number): void {
-  const tabs = r.tabsShell.querySelectorAll<HTMLElement>(".tab");
+  const tabs = stripHost(r).querySelectorAll<HTMLElement>(".tab");
   tabs.forEach((tab, position) => {
     tab.tabIndex = position === index ? 0 : -1;
     const close = tab.parentElement?.querySelector<HTMLElement>(".tab-close");
@@ -104,11 +197,13 @@ export function drawTab(
   active: number,
   drawEmpty: (frame: PaneFrame, empty: boolean) => void,
 ): void {
+  const host = stripHost(r);
+  const inHead = host !== r.tabsShell;
   // Solo l'identità modifica la struttura: dirty, lingua e selezione
   // ridipingono gli stessi controlli senza sottrarre il focus.
-  const signature = JSON.stringify(tabs);
+  const signature = JSON.stringify(tabs) + (inHead ? ":head" : ":strip");
   const focused = document.activeElement;
-  const focusedTab = focused instanceof HTMLElement && r.tabsShell.contains(focused)
+  const focusedTab = focused instanceof HTMLElement && host.contains(focused)
     ? focused.closest(".tab-entry")?.querySelector<HTMLElement>(".tab")
     : null;
   const focusedKey = focusedTab?.dataset.key;
@@ -117,17 +212,18 @@ export function drawTab(
   if (r.tabsSignature !== signature) {
     const children = tabs.map((tab, index) => buildTab(r, tab, index));
     const tabIds = children.map((entry) => entry.querySelector<HTMLElement>(".tab")!.id);
-    r.tabsShell.replaceChildren(r.tabsEl, ...children, r.tabMenuEl);
+    if (inHead) {
+      host.replaceChildren(...children);
+      if (tabIds.length > 0) host.setAttribute("aria-owns", tabIds.join(" "));
+      else host.removeAttribute("aria-owns");
+    } else {
+      r.tabsShell.replaceChildren(r.tabsEl, ...children, r.tabMenuEl);
+      if (tabIds.length > 0) r.tabsEl.setAttribute("aria-owns", tabIds.join(" "));
+      else r.tabsEl.removeAttribute("aria-owns");
+    }
     r.tabsSignature = signature;
-    // Una tab con un comando di chiusura non può contenere il suo secondo
-    // controllo: un `<button>` dentro una tab interattiva è HTML invalido e
-    // axe lo segnala come `nested-interactive`. La tab è posseduta dalla
-    // tablist tramite `aria-owns`; il bottone di chiusura resta il suo fratello
-    // nel flusso visivo (`.tab-entry` li tiene in una fila).
-    if (tabIds.length > 0) r.tabsEl.setAttribute("aria-owns", tabIds.join(" "));
-    else r.tabsEl.removeAttribute("aria-owns");
   }
-  const buttons = [...r.tabsShell.querySelectorAll<HTMLElement>(".tab")];
+  const buttons = [...host.querySelectorAll<HTMLElement>(".tab")];
   const retained = focusedKey === undefined
     ? -1
     : buttons.findIndex((tab) => tab.dataset.key === focusedKey);
@@ -141,16 +237,17 @@ export function drawTab(
   // cominciano uguali tengono a vista la parte che li distingue.
   const tails = distinctiveTails(tabs.map(tabText));
   tabs.forEach((tab, index) => paintTab(buttons[index]!, tab, index === active, index === roving, shortcuts, tails[index] ?? null));
-  r.tabsShell.hidden = tabs.length === 0;
+  r.tabsShell.hidden = inHead || tabs.length === 0;
+  if (inHead) syncPanePills(r, tabs.length, host);
   r.contentEl.hidden = tabs.length === 0;
   drawEmpty(r, tabs.length === 0);
   const selected =
     active >= 0
-      ? r.tabsShell.querySelector<HTMLElement>(`[role="tab"][data-index="${active}"]`)
+      ? host.querySelector<HTMLElement>(`[role="tab"][data-index="${active}"]`)
       : null;
   if (selected) r.contentEl.setAttribute("aria-labelledby", selected.id);
   else r.contentEl.removeAttribute("aria-labelledby");
-  r.tabsEl.setAttribute("aria-label", t("document.tab.list"));
+  (inHead ? host : r.tabsEl).setAttribute("aria-label", t("document.tab.list"));
   const activeName = tabs[active] ? nameTab(tabs[active]!) : "";
   // Il numero del riquadro, non il suo id interno (`pane-2`): è ciò che
   // distingue due riquadri per chi ascolta.
@@ -253,7 +350,7 @@ function buildTab(r: PaneFrame, target: Tab, index: number): HTMLElement {
       remove();
       return;
     }
-    const next = tabIndexForKey(index, event.key, r.tabsShell.querySelectorAll(".tab").length);
+    const next = tabIndexForKey(index, event.key, stripHost(r).querySelectorAll(".tab").length);
     if (next !== null) {
       event.preventDefault();
       focusPaneTab(r, next);
@@ -512,10 +609,12 @@ export function cancelTabReveal(r: PaneFrame): void {
 
 /// Porta in vista la linguetta col fuoco, o se il fuoco è altrove quella attiva.
 function revealSelectedTab(r: PaneFrame): void {
-  if (!r.tabsShell.isConnected || r.tabsShell.hidden) return;
+  const host = stripHost(r);
+  if (!host.isConnected || host.hidden) return;
   const focused = document.activeElement;
-  const selected = focused instanceof HTMLElement && r.tabsShell.contains(focused)
+  const selected = focused instanceof HTMLElement && host.contains(focused)
     ? focused
-    : r.tabsShell.querySelectorAll<HTMLElement>(".tab")[r.tabRevealIndex];
+    : host.querySelectorAll<HTMLElement>(".tab")[r.tabRevealIndex];
   selected?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  if (host !== r.tabsShell && r.toolbarEl.hasAttribute("data-pills")) updatePillsMore(host);
 }

@@ -256,7 +256,7 @@ async function paperUnderText(page) {
       const paper = getComputedStyle(pane, "::before").backgroundColor;
       if (!paper || paper === "rgba(0, 0, 0, 0)" || paper === "transparent") return;
       pane.dataset.benchCarta = String(index);
-      rules.push(`.pane[data-bench-carta="${index}"] > :not(.pane-tabs) { background-color: ${paper} !important; }`);
+      rules.push(`.pane[data-bench-carta="${index}"] > :not(.pane-tabs):not(.pane-head) { background-color: ${paper} !important; }`);
     });
     // Un foglio costruito, non un `<style>`: senza il nonce della pagina la
     // CSP del banco lo rifiuterebbe in silenzio, e axe tornerebbe a vedere lo

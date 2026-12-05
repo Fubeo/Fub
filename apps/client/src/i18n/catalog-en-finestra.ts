@@ -62,6 +62,8 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T9
 
   // T10 · Pillole e linguette
+  "finestra.pills.show": "{count} open files in this pane: show them",
+  "finestra.pills.hide": "Hide pills",
   // fine T10
 
   // T11 · Riga di stato del riquadro
