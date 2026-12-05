@@ -984,7 +984,7 @@ Fatto quando:
 - il pannello vecchio non si monta più;
 - `npm run bench:conformita -- --prototipo=cornice-workspace` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 4a9dd1a53
+Stato: [x] fatto · 1a40e191d
 
 ## T18 · Chiusura del piano
 
@@ -1006,4 +1006,4 @@ Fatto quando:
 - il grep sopra non trova descrizioni del computer superate;
 - la segnalazione è aperta.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 1a40e191d
