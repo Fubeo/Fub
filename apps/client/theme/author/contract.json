@@ -13310,7 +13310,33 @@
     "logo-cartella-retro",
     "logo-cartella-ombra",
     "logo-foglio-1",
-    "logo-foglio-2"
+    "logo-foglio-2",
+    "page",
+    "chip",
+    "sel",
+    "block",
+    "slip",
+    "ins",
+    "del",
+    "ins-wash",
+    "del-wash",
+    "chg-wash",
+    "ink-bg",
+    "ink-fg",
+    "ink-accent",
+    "ink-muted",
+    "ink-warning",
+    "ink-danger",
+    "g1",
+    "g2",
+    "g3",
+    "g4",
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "check-a",
+    "check-b"
   ],
   "optional_pairs": [
     [
@@ -13654,6 +13680,132 @@
       "bar-tray",
       3,
       "il confine di un campo nella barra in una fila"
+    ],
+    [
+      "text",
+      "page",
+      4.5,
+      "il testo sul fondo esterno"
+    ],
+    [
+      "muted",
+      "page",
+      4.5,
+      "il testo secondario sul fondo esterno"
+    ],
+    [
+      "text",
+      "chip",
+      4.5,
+      "il testo su una pillola o un selettore a segmenti"
+    ],
+    [
+      "muted",
+      "chip",
+      4.5,
+      "un'etichetta tenue su una pillola"
+    ],
+    [
+      "text",
+      "slip",
+      4.5,
+      "il testo su un riquadro del margine"
+    ],
+    [
+      "muted",
+      "slip",
+      4.5,
+      "un'etichetta tenue su un riquadro del margine"
+    ],
+    [
+      "ins",
+      "doc-bg",
+      4.5,
+      "un'aggiunta sulla carta"
+    ],
+    [
+      "del",
+      "doc-bg",
+      4.5,
+      "una rimozione sulla carta"
+    ],
+    [
+      "ink-fg",
+      "ink-bg",
+      4.5,
+      "il testo su una scheda d'inchiostro"
+    ],
+    [
+      "ink-accent",
+      "ink-bg",
+      4.5,
+      "l'accento su una scheda d'inchiostro"
+    ],
+    [
+      "ink-muted",
+      "ink-bg",
+      4.5,
+      "il testo secondario su una scheda d'inchiostro"
+    ],
+    [
+      "ink-warning",
+      "ink-bg",
+      4.5,
+      "un avviso su una scheda d'inchiostro"
+    ],
+    [
+      "ink-danger",
+      "ink-bg",
+      4.5,
+      "un errore su una scheda d'inchiostro"
+    ],
+    [
+      "g1",
+      "sheet",
+      4.5,
+      "il colore di gruppo 1 sul foglio"
+    ],
+    [
+      "g2",
+      "sheet",
+      4.5,
+      "il colore di gruppo 2 sul foglio"
+    ],
+    [
+      "g3",
+      "sheet",
+      4.5,
+      "il colore di gruppo 3 sul foglio"
+    ],
+    [
+      "g4",
+      "sheet",
+      4.5,
+      "il colore di gruppo 4 sul foglio"
+    ],
+    [
+      "g5",
+      "sheet",
+      4.5,
+      "il colore di gruppo 5 sul foglio"
+    ],
+    [
+      "g6",
+      "sheet",
+      4.5,
+      "il colore di gruppo 6 sul foglio"
+    ],
+    [
+      "g7",
+      "sheet",
+      4.5,
+      "il colore di gruppo 7 sul foglio"
+    ],
+    [
+      "g8",
+      "sheet",
+      4.5,
+      "il colore di gruppo 8 sul foglio"
     ]
   ],
   "preference_tokens": [
@@ -13690,6 +13842,8 @@
     "inspector-w",
     "inspector-min",
     "status-h",
+    "mobile-top-ref",
+    "mobile-rail-ref",
     "bg",
     "bg-chrome",
     "bg-panel",
@@ -13852,7 +14006,33 @@
     "logo-cartella-retro",
     "logo-cartella-ombra",
     "logo-foglio-1",
-    "logo-foglio-2"
+    "logo-foglio-2",
+    "page",
+    "chip",
+    "sel",
+    "block",
+    "slip",
+    "ins",
+    "del",
+    "ins-wash",
+    "del-wash",
+    "chg-wash",
+    "ink-bg",
+    "ink-fg",
+    "ink-accent",
+    "ink-muted",
+    "ink-warning",
+    "ink-danger",
+    "g1",
+    "g2",
+    "g3",
+    "g4",
+    "g5",
+    "g6",
+    "g7",
+    "g8",
+    "check-a",
+    "check-b"
   ],
   "vocabulary": {
     "properties": [
@@ -13906,11 +14086,11 @@
   },
   "counts": {
     "required_roles": 154,
-    "optional_roles": 73,
+    "optional_roles": 99,
     "hooks": 2622,
     "state_names": 7,
     "assigned_states": 1251,
     "components": 373,
-    "preference_tokens": 196
+    "preference_tokens": 224
   }
 }

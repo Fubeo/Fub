@@ -7,6 +7,7 @@
 import type { Key } from "./catalog";
 import { EN_CORNICE } from "./catalog-en-cornice";
 import { EN_ESPLORA } from "./catalog-en-esplora";
+import { EN_FINESTRA } from "./catalog-en-finestra";
 import { EN_TELEFONO } from "./catalog-en-telefono";
 import { EN_LAVAGNA } from "./catalog-en-lavagna";
 import { EN_MENU } from "./catalog-en-menu";
@@ -17,6 +18,7 @@ import { EN_TIPI } from "./catalog-en-tipi";
 export const EN: Record<Key, string> = {
   ...EN_CORNICE,
   ...EN_ESPLORA,
+  ...EN_FINESTRA,
   ...EN_TELEFONO,
   ...EN_LAVAGNA,
   ...EN_MENU,

@@ -113,6 +113,27 @@ più otto. La shell rilegge il tema con `list_themes` e `read_theme`, lo passa
 dal suo cancello e lo rimonta solo se regge: un fascio rifiutato lascia
 l'ultimo buono. Un evento dopo «Scollega» o con la modalità spenta non parte.
 
+## Ruoli facoltativi della cornice
+
+La serie Scrittoio (`apps/client/src/theme/scrittoio/recipe.ts`) dichiara i
+26 ruoli facoltativi di `CORNICE_ROLES` oltre ai segni sulla carta, ai colori
+del logo e alle ombre: `--page`, `--chip`, `--sel`, `--block`, `--slip`,
+`--ins`, `--del`, `--ins-wash`, `--del-wash`, `--chg-wash`, `--ink-bg`,
+`--ink-fg`, `--ink-accent`, `--ink-muted`, `--ink-warning`, `--ink-danger`,
+`--g1`…`--g8`, `--check-a` e `--check-b`. Le ombre facoltative sono
+`--shadow-sheet` (anello netto e strati netti senza sfocatura per WebKitGTK
+senza GPU), `--shadow-sheet-focus`, `--shadow-raise` e `--shadow-pop`.
+
+Tutti questi ruoli appartengono a `OPTIONAL_ROLES` (`optional_roles` nel
+contratto autore): un tema `theme-2` di terzi che non li dichiara non viene
+rifiutato, perché ogni regola che li consuma scrive la propria riserva
+(`var(--page, var(--bg))`, `var(--chip, var(--bg-elev))`,
+`var(--sel, color-mix(in srgb, var(--accent) 10%, transparent))`,
+`var(--slip, var(--bg-panel))`, `var(--ink-bg, var(--doc-tooltip-bg))`,
+`var(--gN, var(--accent))` e analoghe). Le relative coppie di contrasto in
+`THEME_2_OPTIONAL_PAIRS` (`profile.ts`) si verificano soltanto sui temi che
+dichiarano entrambi i ruoli della coppia.
+
 ## Il catalogo firmato
 
 Il catalogo firmato ha le sue porte (`catalog_install_theme`,
