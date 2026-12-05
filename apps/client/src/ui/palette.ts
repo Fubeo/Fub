@@ -24,13 +24,14 @@ import type {
   ParamKind,
   ParamSpec,
 } from "../host/contract";
-import { pageName } from "../rules/organizer";
 import { errorText } from "../host/errors";
 import { stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
-import { allCommands, createsSomething, displayBinding, hasCommandForm, listedCommands, loadKeyOverrides, openCommandForm, paletteCommands, type CommandEntry } from "./commands";
+import { allCommands, hasCommandForm, listedCommands, loadKeyOverrides, openCommandForm, paletteCommands, readBinding, type CommandEntry } from "./commands";
+import { confirmLabel, needsPlan, planApplies, planList } from "./palette-plan";
+export { confirmLabel, needsPlan, planApplies, planLines, planList } from "./palette-plan";
 import { enterSurface, exitSurface } from "./motion";
 import { placeActions } from "../kit/dialog-order";
 import { readState, setCommandSpecs, writeState } from "../state/store";
@@ -127,37 +128,6 @@ export function filterCommands(entries: CommandEntry[], query: string): CommandE
 
 /// Questo comando va **mostrato prima di essere fatto**?
 ///
-/// La regola sta qui e non nel kernel perché è una politica di chi invoca, e
-/// una shell diversa (o una CLI in uno script) può averne un'altra. Il dato su
-/// cui si decide invece è del contratto: il raggio dichiarato.
-export function needsPlan(spec: CommandSpec): boolean {
-  if (!spec.scope.writes) return false;
-  // Ciò da cui non si torna indietro si guarda sempre prima, anche su una nota
-  // sola.
-  if (!spec.scope.reversible) return true;
-  return spec.scope.reach !== "document";
-}
-
-/// Il pulsante che conferma il modulo di un comando: «Anteprima…» quando il
-/// piano va mostrato prima, «Crea» per un comando che fa nascere un file o una
-/// cartella (come le altre finestre di creazione), e «Esegui» solo come ripiego.
-export function confirmLabel(spec: CommandSpec): string {
-  if (needsPlan(spec)) return t("palette.preview");
-  return t(createsSomething(spec.id) ? "app.create" : "app.run");
-}
-
-/// Il piano si può applicare?
-///
-/// Per un comando che tocca note, un piano senza note è «niente da fare»: una
-/// sostituzione senza occorrenze non merita un pulsante. Per chi agisce sul
-/// vault, sulle impostazioni o sulla sessione — una cartella nuova, un
-/// collegamento esterno, un valore di configurazione — l'elenco delle note è
-/// vuoto per natura, e ciò che si approva è il sommario.
-export function planApplies(spec: CommandSpec, plan: CommandPlan): boolean {
-  if (plan.docs.length > 0) return true;
-  return spec.scope.reach !== "document" && spec.scope.reach !== "documents";
-}
-
 /// Il raggio dichiarato, come **chiave** e non come parola.
 ///
 /// Una tabella di stringhe a livello di modulo si sarebbe risolta all'import,
@@ -269,19 +239,6 @@ function readParameter(
 // qui perché la palette era l'unico posto che sapesse cos'è una scorciatoia, e
 // non lo è più.
 
-/// Il piano in righe leggibili: il riassunto, poi una riga per nota.
-export function planLines(plan: CommandPlan): string[] {
-  const changes = new Map<string, number>();
-  for (const p of plan.edits) {
-    changes.set(p.doc, (changes.get(p.doc) ?? 0) + p.edit.edits.length);
-  }
-  return plan.docs.map((doc) => {
-    const n = changes.get(doc);
-    const name = pageName(doc);
-    if (n === undefined) return name;
-    return t("palette.plan_edits", { doc: name, count: n });
-  });
-}
 // --- recenti e preferiti (P06/F16), puri e senza DOM -------------------------
 //
 // La palette ricorda ciò che si è lanciato — non ciò che si è digitato — e
@@ -650,13 +607,6 @@ export async function openSlashPalette(
         const summary = document.createElement("div");
         summary.className = "palette-summary";
         summary.textContent = plan.summary;
-        const details = document.createElement("ul");
-        details.className = "plain-list palette-plan";
-        for (const line of planLines(plan)) {
-          const row = document.createElement("li");
-          row.textContent = line;
-          details.append(row);
-        }
         const actions = document.createElement("div");
         actions.className = "palette-actions";
         const apply = document.createElement("button");
@@ -668,9 +618,7 @@ export async function openSlashPalette(
         cancel.addEventListener("click", returnToList);
         apply.addEventListener("click", () => void run(entry, args, true));
         placeActions(actions, [apply, cancel]);
-        // Un piano senza note (una copia, una cartella nuova) è il sommario:
-        // niente riquadro vuoto sotto.
-        box.replaceChildren(heading, summary, ...(details.childElementCount > 0 ? [details] : []), actions);
+        box.replaceChildren(heading, summary, ...planList(plan), actions);
         box.hidden = false;
         // Il piano si legge dall'inizio: «Applica» sta in fondo, e il fuoco
         // non deve portarcelo né lasciare la scatola scorsa dall'elenco.
@@ -977,7 +925,7 @@ function chooseSpecs(
       // cambiato, la palette è il posto in cui lo scopre.
       if (spec.binding) {
         const kb = document.createElement("kbd");
-        kb.textContent = displayBinding(spec.binding);
+        kb.textContent = readBinding(spec.binding);
         row.appendChild(kb);
       }
       // Il preferito si vede e si toglie da qui: una stella che resta
@@ -1400,16 +1348,7 @@ function showLayer(
   summary.textContent = plan.summary;
   box.append(title, summary);
 
-  const list = document.createElement("ul");
-  list.className = "plain-list palette-plan";
-  for (const row of planLines(plan)) {
-    const li = document.createElement("li");
-    li.textContent = row;
-    list.appendChild(li);
-  }
-  // Un piano senza note (una copia, una cartella nuova) è il sommario: niente
-  // riquadro vuoto sotto.
-  if (list.childElementCount > 0) box.appendChild(list);
+  box.append(...planList(plan));
 
   const actions = document.createElement("div");
   actions.className = "palette-actions";

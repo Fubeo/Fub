@@ -4,7 +4,8 @@
 // ne faceva `[object Object]` (I65).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createManualDriver, setMotionDriver } from "../moto";
-import { clearHistory, notify, openHistory, recentNotices, setWatcherOff, TOAST_STACK_LIMIT } from "./notify";
+import { clearHistory, mountNotifications, notify, openHistory, recentNotices, setWatcherOff, TOAST_STACK_LIMIT } from "./notify";
+import { openLifetime } from "./lifetime";
 
 describe("il gesto di un toast", () => {
   afterEach(() => {
@@ -199,5 +200,55 @@ describe("il rilevamento assente, nel centro", () => {
     notify("Fatto", "info");
     openHistory(true);
     expect(document.querySelector(".notify-ora")!.textContent).toBe("adesso");
+  });
+});
+
+// UX-202: aperti gli avvisi col clic, Escape rimetteva il fuoco sul pulsante
+// «Avvisi» invece che nel testo dove si scriveva; la palette aperta subito
+// dopo lo ricordava come punto di ritorno e lo rendeva lì.
+describe("il ritorno del fuoco dal centro avvisi", () => {
+  afterEach(() => {
+    openHistory(false);
+    document.body.innerHTML = "";
+  });
+
+  const mount = (): { text: HTMLElement; button: HTMLButtonElement; panel: HTMLElement; done: () => void } => {
+    document.body.innerHTML = `<div id="testo" tabindex="0" contenteditable="true"></div><button id="notify-button"></button><div id="notify-panel" tabindex="-1"><ul id="notify-list"></ul></div>`;
+    const lifetime = openLifetime();
+    mountNotifications(lifetime);
+    return {
+      text: document.getElementById("testo")!,
+      button: document.getElementById("notify-button") as HTMLButtonElement,
+      panel: document.getElementById("notify-panel")!,
+      done: () => lifetime.close(),
+    };
+  };
+  const escape = (panel: HTMLElement): void => {
+    panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  };
+
+  it("aperto col puntatore, Escape lo riporta dove si scriveva", () => {
+    const { text, button, panel, done } = mount();
+    text.focus();
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    // Il browser dà il fuoco al pulsante premuto prima del clic.
+    button.focus();
+    button.click();
+    escape(panel);
+    expect(document.activeElement).toBe(text);
+    done();
+  });
+
+  it("aperto da tastiera, Escape torna al pulsante", () => {
+    const { text, button, panel, done } = mount();
+    text.focus();
+    // Un clic rimasto a metà prima non conta: poi si è aperto con Invio.
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    button.focus();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    button.click();
+    escape(panel);
+    expect(document.activeElement).toBe(button);
+    done();
   });
 });

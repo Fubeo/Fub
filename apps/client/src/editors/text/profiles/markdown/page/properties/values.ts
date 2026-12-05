@@ -1,10 +1,10 @@
 // Ciò che righe, editor e menu delle proprietà (T8) hanno in comune: chi li
 // ospita, l'impronta di una voce e come si disegna un valore.
 import type { PropertyType } from "../../../../../../host/enums.generated";
-import { resolvedLanguage } from "../../../../../../i18n/strings";
+import { resolvedLanguage, t } from "../../../../../../i18n/strings";
 import { iconEl } from "../../../../../../ui/icons";
+import type { NoticeMessage } from "../../../../../../ui/notify";
 import type { PropertyEntry, PropertyWrite } from "../../properties";
-import { liveStrings } from "../../strings";
 import { avatarTone, initials, linkName, type OptionColor, type OptionGroup, type PropertyKind, type PropertyTypes, type RelationTarget } from "./kind";
 
 /// Com'è andata una scrittura: scritta; rifiutata perché il valore è cambiato
@@ -83,7 +83,7 @@ export interface PropertyRowHost {
   /// alla nota anche le proprietà del tipo. Senza, `tipo` si sceglie come
   /// ogni Relazione.
   chooseType?(anchor: HTMLElement): void;
-  notify?(message: string, tone: "info" | "guasto"): void;
+  notify?(message: NoticeMessage, tone: "info" | "guasto"): void;
   /// Un editor o un menu si è aperto o chiuso: chi ospita non rifà la testata
   /// sotto le mani di chi scrive, e la rifà alla chiusura.
   editing(open: boolean): void;
@@ -98,9 +98,11 @@ export function entryStamp(entry: PropertyEntry | undefined): string | null {
   return entry ? JSON.stringify([entry.value, entry.items, entry.quoted]) : null;
 }
 
-/// Il nome di un tipo, nella lingua dell'interfaccia.
+/// Il nome di un tipo, nella lingua dell'interfaccia: quello del catalogo della
+/// shell (`property.kind.*`, generato dalla tavola del core), lo stesso del
+/// dialogo «Dichiara tipo proprietà» e del menu della colonna di una Base.
 export function typeName(type: PropertyType | PropertyKind): string {
-  return liveStrings.t(`page.properties.type.${type}` as Parameters<typeof liveStrings.t>[0]);
+  return t(`property.kind.${type}`);
 }
 
 /// Il valore di una data come si legge: «20 marzo 2026», con l'ora se c'è.

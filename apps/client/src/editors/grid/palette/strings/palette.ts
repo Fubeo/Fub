@@ -43,7 +43,7 @@ export const PALETTE_IT = {
   "fogli.menu.group.draw.pen": "Penna",
   "fogli.menu.group.page.scale": "Adatta alla pagina",
   "fogli.menu.group.data.get": "Recupera e trasforma dati",
-  "fogli.menu.group.data.queries": "Query e connessioni",
+  "fogli.menu.group.data.queries": "Ricerche e connessioni",
   "fogli.menu.group.data.slicers": "Filtri dei dati",
   "fogli.menu.group.data.analysis": "Analisi",
   "fogli.menu.group.review.proofing": "Strumenti di correzione",

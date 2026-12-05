@@ -3,7 +3,7 @@
 import { childName } from "../rules/organizer";
 import type { CommandOutcome, Failure, KernelEvent, Organization, PluginError } from "./contract";
 import type { Document } from "./fake-options";
-import { moveNote, renameRewrites } from "./fake-vault";
+import { moveNote, renameRewritesCounted } from "./fake-vault";
 
 /// Ciò che dell'host finto serve per spostare: i documenti, l'organizzazione,
 /// la scrittura che cambia revisione e gli eventi.
@@ -19,12 +19,12 @@ export interface FakeMoveHost {
 /// rinomina si porta dietro i wikilink che la nominavano (anche quelli della
 /// nota stessa): le note toccate cambiano revisione e lo dicono con
 /// `document_changed`.
-export function renameInFake(host: FakeMoveHost, from: string, to: string): void {
+export function renameInFake(host: FakeMoveHost, from: string, to: string): number {
   const { docs } = host;
   const before = docs.get(from);
   if (!before) throw new Error(`host fake: «${from}» non esiste`);
   if (to !== from && docs.has(to)) throw { kind: "already_exists", message: `«${to}» c'è già` } satisfies PluginError;
-  const rewritten = renameRewrites(new Map([...docs].map(([id, entry]) => [id, entry.text])), from, to);
+  const { texts: rewritten, links } = renameRewritesCounted(new Map([...docs].map(([id, entry]) => [id, entry.text])), from, to);
   docs.delete(from);
   docs.set(to, before);
   moveNote(host.organization(), from, to);
@@ -36,6 +36,7 @@ export function renameInFake(host: FakeMoveHost, from: string, to: string): void
     host.write(id, text);
     host.emit({ type: "document_changed", id });
   }
+  return links;
 }
 
 /// `note.move`: ogni nota nella cartella col suo nome, una rinomina alla

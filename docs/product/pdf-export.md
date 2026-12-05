@@ -182,7 +182,10 @@ le guide dei margini in [`export/guides.ts`](../../apps/client/src/export/guides
 - **Il frontespizio** ha l'icona della nota, il titolo, fino a quattro
   proprietà, l'autore e la data, con il filo d'accento sul bordo; non ha
   testata né piè e non si numera. Con il frontespizio il titolo in cima
-  alla nota esce dalle pagine.
+  alla nota esce dalle pagine. Il tipo della nota (`tipo: "[[Tipi/Libro]]"`)
+  non è fra le proprietà; un `tipo` che non nomina un tipo di Fub
+  (`tipo: cliente`, scritto come in Obsidian) è una proprietà come le altre,
+  e si vede ([le convenzioni delle note](../reference/note-conventions.md)).
 - **L'indice** arriva fino ai Titoli 2 o anche ai 3 e porta i numeri che le
   pagine stampano davvero: si impagina in due passi (prima con il numero più
   largo, poi con quelli veri, finché le sue pagine non cambiano più). Un
@@ -238,8 +241,8 @@ identità degli altri.
 
 Un clic su un blocco delle pagine (non nella vista Tutte) apre le sue
 regolazioni, con in testa la specie del blocco («Paragrafo», «Titolo 2»,
-«Diagramma»…); il blocco resta contornato finché il menu è aperto. Il
-codice sta in
+«Diagramma»…); il blocco resta contornato finché il menu è aperto. Un clic
+sulla testata o sul piè apre la sezione Testata. Il codice sta in
 [`export/block-actions.ts`](../../apps/client/src/export/block-actions.ts).
 
 - **Comincia qui una pagina nuova** scrive nella nota, sulla riga prima del
@@ -330,7 +333,7 @@ Il pulsante del profilo nella barra apre il menu «Profili di esportazione»:
 - «Di serie» e poi i profili del vault in ordine di nome, ognuno con una
   riga che lo riassume («il tema Relazione, A4 verticale, frontespizio e
   indice»). Il segno sta sul profilo da cui si parte finché le regolazioni
-  non ne escono; il pulsante dice allora «· cambiato». Un profilo il cui file
+  non ne escono; il pulsante dice allora «· modificato». Un profilo il cui file
   non si legge è spento e lo dice; uno di una versione più nuova di Fub si
   usa ma non si salva né si rinomina.
 - «Salva come profilo nuovo…» chiede un nome e mette sotto quel nome tutte

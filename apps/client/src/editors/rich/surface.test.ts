@@ -191,6 +191,14 @@ describe("la superficie ricca", () => {
     surface.destroy();
   });
 
+  it("lascia fuori dall'ispettore le schede della nota che il file dice da sé (UX-034)", () => {
+    const { surface } = mount(() => Promise.resolve(engineModule));
+    // Le proprietà le dice «Proprietà del documento», le note stanno nella
+    // pagina; la struttura resta, coi titoli del documento.
+    expect(surface.panels!.covers).toEqual(["footnotes", "properties"]);
+    surface.destroy();
+  });
+
   it("un documento in sola lettura resta tale fuori dalla Lettura", async () => {
     const { surface } = mount(() => Promise.resolve(engineModule));
     await flush();
@@ -286,6 +294,12 @@ describe("la superficie ricca", () => {
     expect(document.getElementById(bold.getAttribute("aria-describedby")!)!.textContent).toBe(
       t("rich.ribbon.unavailable", { command: bold.getAttribute("aria-label")!, reason: t("rich.ribbon.readonly") }),
     );
+    // Il perché si legge anche senza passare sopra un pulsante: una riga
+    // sopra i comandi, che le loro file nominano (UX-035).
+    const notice = ribbon.querySelector<HTMLElement>(".kit-ribbon-notice")!;
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toBe(t("rich.ribbon.readonly.notice", { reason: t("rich.readonly.protected") }));
+    expect(bold.closest("[role='toolbar']")!.getAttribute("aria-describedby")).toBe(notice.id);
     bold.click();
     expect(onChange).not.toHaveBeenCalled();
     // Invio e Spazio non lo premono.

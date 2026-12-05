@@ -432,9 +432,9 @@ Oltre al confine di CodeMirror, i guard del frontend impediscono:
 - un `<style>` creato da uno script o uno `style` scritto come markup, che la
   CSP rifiuterebbe (`check-inline-styles.mjs`);
 - mirror TypeScript non aggiornati;
-- parole del codice nei testi italiani dell'interfaccia: il glossario in
-  `apps/client/src/i18n/gergo.ts` dà per ognuna la parola da usare («copia
-  completa» per «snapshot»), e `gergo.test.ts` la cerca nel catalogo.
+- parole del codice nei testi italiani: il glossario `apps/client/src/i18n/gergo.ts` dà la
+  parola da usare («copia completa» per «snapshot»); la cercano `gergo.test.ts` nel catalogo
+  (eccezioni col perché in `GERGO_AMMESSO`) e `fub-features/tests/gergo.rs` nei componenti.
 
 ## Dove si trova
 

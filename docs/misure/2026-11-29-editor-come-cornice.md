@@ -120,7 +120,7 @@ gesti).
 | Foglio nella nota | intestazione, numero, totale, formula ed errore con lo stile del prototipo | intestazione e totale solo da una tabella del file, mai indovinati |
 | Tabelle | inserisci sotto, barra con Riga, Ordina e In foglio, Esc e Invio, clic fuori, anteprima del riempimento, fantasma della cella tolta | «Incolla» vero (il prototipo dà un avviso) |
 | Base | linguette Calendario e Linea del tempo, «Ordina per», lo Stato come pastiglia che scrive nel file, la bacheca cambia corsia | Schede come quinta vista, «Raggruppa» in fondo a Ordina |
-| Proprietà | menu e editor come la cornice, 9 gesti (4 scrivono nel frontmatter, con test) | il tipo «Persone» non c'è nel nucleo |
+| Proprietà | menu e editor come la cornice, 9 gesti (4 scrivono nel frontmatter, con test) | il tipo «Persone» è entrato nel nucleo dopo questa misura ([I tipi delle proprietà](../reference/property-types.md#persone)) |
 | Blocchi | Alt+«+», la maniglia non sceglie il testo, «Commenta», niente bolla con Esc, un clic fuori toglie la scelta | «Mostra come ▸» sulle schede |
 | «/» e scrittura | 10 righe uguali, «Formula», «/data» scrive «@», «Scheda» | il «$» in riga è un'impostazione, spenta di serie |
 | Lanciatore | «Testo» in testa, «Rinomina» e «Sposta in…» separati, «Niente con «x».», «Nuova nota» chiede il tipo | il tasto di Rinomina resta Ctrl+Maiusc+R |

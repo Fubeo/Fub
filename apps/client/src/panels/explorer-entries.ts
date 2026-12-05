@@ -169,6 +169,9 @@ export function startNewFolder(parent: string, name = ""): void {
   field.placeholder = t("explorer.new_folder");
   field.value = name;
   const holder = parent ? entry(parent)?.querySelector(":scope > .tree-row") : null;
+  // La voce dell'albero da cui è partito il gesto, se il fuoco era lì.
+  const active = document.activeElement;
+  const origin = active instanceof HTMLElement && fileListEl.contains(active) ? active.closest<HTMLElement>('li[role="treeitem"]') : null;
   if (holder) {
     holder.after(field);
   } else {
@@ -177,15 +180,35 @@ export function startNewFolder(parent: string, name = ""): void {
   field.focus();
 
   let closed = false;
-  const close = () => {
+  /// Esc, un nome vuoto o un rifiuto rendono il fuoco all'albero (UX-203):
+  /// alla voce da cui si era partiti, se no alla cartella che avrebbe
+  /// accolto la nuova, se no alla voce che il Tab trova entrando. Senza, il
+  /// campo tolto lasciava il fuoco a `body`. Un clic altrove (`blur`) lo
+  /// lascia dove il clic l'ha messo.
+  const giveBack = (): void => {
+    const row = (origin?.isConnected ? origin : null)
+      ?? (parent ? entry(parent) : undefined)
+      ?? fileListEl.querySelector<HTMLElement>('li[role="treeitem"][tabindex="0"]')
+      ?? fileListEl.querySelector<HTMLElement>('li[role="treeitem"]');
+    row?.focus({ preventScroll: true });
+  };
+  const close = (restore = false) => {
     if (closed) return;
     closed = true;
+    // Prima il fuoco, poi via il campo: il `blur` che ne nasce trova il campo
+    // già chiuso, e non c'è un istante col fuoco su `body`. Il campo
+    // disabilitato durante il comando l'ha già perso: è su `body`.
+    if (restore && focusIsLost()) giveBack();
     field.remove();
+  };
+  const focusIsLost = (): boolean => {
+    const now = document.activeElement;
+    return now === null || now === field || now === document.body;
   };
   const confirm = async () => {
     if (closed || field.disabled) return;
     const name = field.value.trim();
-    if (!name) return close();
+    if (!name) return close(true);
     field.disabled = true;
     const wanted = parent ? `${parent}/${name}` : name;
     try {
@@ -196,8 +219,10 @@ export function startNewFolder(parent: string, name = ""): void {
       }
       close();
       await refreshFromKernel(true);
+      // La cartella nata prende il fuoco, se nessun altro l'ha preso intanto.
+      if (focusIsLost()) entry(wanted)?.focus({ preventScroll: true });
     } catch (e) {
-      close();
+      close(true);
       notify(t("explorer.new_folder_failed", { folder: wanted, reason: errorText(e) }), "guasto");
     }
   };
@@ -205,7 +230,7 @@ export function startNewFolder(parent: string, name = ""): void {
     // Invio ed Esc della composizione scelgono il candidato, non il nome.
     if (composingKey(e)) return;
     if (e.key === "Enter") void confirm();
-    else if (e.key === "Escape") close();
+    else if (e.key === "Escape") close(true);
   });
   field.addEventListener("blur", () => {
     if (!field.disabled) close();

@@ -61,6 +61,33 @@ griglia e offre le proprietà data delle note, nello stesso ordine:
 sceglierne una scrive `date` con `base.view.set`. In sola lettura e in una
 Base dentro una nota la scelta non c'è.
 
+## La prova con Obsidian
+
+Fub scrive il calendario e la linea del tempo nella forma di ripiego
+(`type: table` con il blocco `fub:`, [la forma su disco](bases.md#calendario-e-linea-del-tempo)).
+La prova del 2026-11-14, con Obsidian 1.13.7:
+
+- la forma nativa (`calendario.prova-obsidian.base`) apre il file e
+  l'elenco delle viste, ma al posto di ogni vista c'è «Unknown view type:
+  calendar» (e `timeline`): Obsidian non disegna le due viste, quindi Fub
+  resta sul ripiego;
+- la forma di ripiego (`calendario.ripiego.base`) mostra Calendario e Linea
+  come tabelle, con le note del vault;
+- quando l'utente cambia vista, Obsidian riscrive il `.base`: il blocco `fub:`
+  e i suoi valori restano, ma **i commenti YAML spariscono** e le chiavi
+  cambiano ordine (`type` prima di `name`). Un commento scritto in un `.base`
+  dura finché Obsidian non lo riscrive.
+
+Per rifare la prova con una versione nuova di Obsidian: il file
+`crates/fub-format-base/tests/fixtures/calendario.prova-obsidian.base` ha le
+due viste nella forma nativa. Serve una cartella di prova in Obsidian (una
+cartella vuota, non il vault vero) con il file rinominato in `Prova.base` e
+le tre note `Riunione.md`, `Consegna.md` e `Idea.md` della cartella
+`crates/fub-format-base/tests/fixtures/prova-obsidian/`. Si apre `Prova.base`
+e si guarda: se si vedono le viste Calendario e Linea, con le note nei giorni
+giusti, Obsidian regge la forma nativa e si cambia `disk_form`; se mostra un
+errore al posto delle viste, resta il ripiego.
+
 ## Al telefono
 
 Il mese è una colonna di giorni, senza la riga dei nomi e senza i giorni degli

@@ -370,11 +370,15 @@ export const IT_TELEFONO = {
 "pane.menu.font.serif": "Con grazie",
 "pane.menu.font.sans": "Senza grazie",
 "pane.menu.font.mono": "Monospaziato",
-"pane.menu.font.written": "Scritto: cssclasses: [{font}]. Vale solo per questa nota.",
+"pane.menu.font.written": "Scritto: {line}. Vale solo per questa nota.",
 "pane.menu.font.cleared": "Tolto il carattere da cssclasses: la nota torna a quello del tema.",
 "pane.menu.page_unwritable": "Le proprietà in cima a questa nota sono scritte in una forma che Fub non riscrive: cambiale nella vista Sorgente.",
 "pane.menu.typewriter": "Macchina da scrivere",
 "pane.menu.typewriter.desc": "la riga del cursore resta a metà",
+"pane.menu.rename": "Rinomina",
+"pane.menu.rename.desc": "il nome nel titolo, in alto",
+"pane.menu.move": "Sposta in…",
+"pane.menu.rename_unavailable": "Il titolo di questo riquadro adesso non si può rinominare.",
 "pane.menu.copy_link": "Copia il link alla nota",
 "pane.menu.export_pdf.desc": "tema, colori, pagina: dal vivo",
 "pane.menu.export_more": "Esporta…",
@@ -441,6 +445,8 @@ export const IT_TELEFONO = {
 "commands.mode.blocks.desc": "Il comando dei vecchi Blocchi: porta la nota in Scrittura, dove ogni paragrafo, titolo o elenco ha la sua maniglia. La sua scorciatoia resta quella di prima.",
 "commands.blocks.toggle": "Blocchi: maniglie e selezione",
 "commands.blocks.toggle.desc": "Accende o spegne maniglie e selezione dei blocchi, in tutte le note.",
+"commands.comment.selection": "Commenta la selezione",
+"commands.comment.selection.desc": "Un commento sul testo scelto, scritto nella nota in CriticMarkup (come Ctrl Alt M).",
 "commands.mode.source": "Passa a Sorgente",
 "commands.mode.source.desc": "Mostra il documento com'è scritto, senza resa: il Markdown di una nota, il JSON di una tela.",
 "commands.doc.source.open": "Apri come sorgente",
@@ -562,6 +568,8 @@ export const IT_TELEFONO = {
 "document.standing.name": "Stato del documento",
 "document.standing.label": "Stato del documento: {state}",
 "document.standing.announce": "{state}. {title}",
+"document.standing.announce.reason": "{state}. {title}. {reason}",
+"document.standing.tip": "{title}. {reason}",
 "document.standing.go": "Vai",
 "document.standing.go.label": "Vai a {place}",
 "document.standing.places": "Che cosa resta com'è",
@@ -640,6 +648,7 @@ export const IT_TELEFONO = {
 "table.completion.told": "Completa coi valori già scritti nella colonna: Invio o Tab accetta, continuare a scrivere lo ignora, Canc lo toglie.",
 "table.sum.value": "Scritta la somma delle celle sopra, come valore: non si aggiorna da sola. Per i conti che si aggiornano c'è il foglio.",
 "table.sum.none": "Sopra questa cella non ci sono numeri da sommare.",
+"table.menu.sum": "Scrivi qui la somma",
 "table.formula.text": "Nelle tabelle Markdown questo resta testo: le formule che si aggiornano ci sono nel foglio.",
 "table.fill.handle": "Trascina per riempire; doppio clic riempie fino in fondo",
 "table.menu.copy": "Copia",
@@ -791,6 +800,7 @@ export const IT_TELEFONO = {
 "palette.writes": "scrive · {dove}",
 "palette.irreversible": "{cosa} · non reversibile",
 "palette.plan_edits": "{doc} — Modifiche: {count}",
+"palette.plan_caption": "Note coinvolte",
 "palette.docs_limited": "Sono i primi {count} documenti: scrivi il nome per cercarne altri nel vault",
 "palette.pick.empty": "Nella cartella «{folder}» non c'è ancora niente: scrivi il nome di una nota che sta altrove.",
 "palette.pick.none": "Nessuna nota di «{folder}» con questo nome: puoi scrivere anche il percorso di una nota che sta altrove.",
@@ -830,6 +840,8 @@ export const IT_TELEFONO = {
   "«{doc}» è cambiato su disco mentre avevi modifiche non salvate: le tue restano, e al salvataggio sceglierai quale testo tenere.",
 "document.deleted_dirty":
   "«{doc}» è stato cancellato da fuori mentre avevi modifiche non salvate: il testo è conservato in bozza. Puoi ricrearlo adesso o recuperarlo al prossimo avvio.",
+"document.removed_dirty_here":
+  "«{doc}» è stato tolto mentre aveva ancora modifiche non salvate: l'ultimo testo è conservato in bozza. Puoi ricreare la nota adesso o recuperarla al prossimo avvio.",
 "document.recreate": "Ricrea la nota",
 "document.save_failed": "«{doc}» non è stato salvato: {reason}",
 // Il file non ha il permesso di scrittura (PA T59): Fub non lo sovrascrive.
@@ -991,6 +1003,11 @@ export const IT_TELEFONO = {
 "views.list_more": "Mostra altre {count} · {total} in tutto",
 "views.action_failed":
   "L'azione «{action}» non è andata a buon fine ({reason}): quello che vedi è di prima.",
+// Il campo della data delle viste (`ui/date-field.ts`): la data in cifre
+// nell'ordine della lingua.
+"views.date.placeholder": "gg/mm/aaaa, o «venerdì»",
+"views.date.pick": "Scegli sul calendario",
+"views.date_time.placeholder": "gg/mm/aaaa hh:mm",
 // La riga di comandi di un riquadro della Scrivania (`ui/desk.ts`).
 "desk.grip": "Sposta «{title}»",
 "desk.grip.hint": "Trascina, o Ctrl Maiusc ↑↓",

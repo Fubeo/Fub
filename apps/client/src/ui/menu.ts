@@ -21,7 +21,7 @@ import { placeMenuNote } from "./menu-note";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
 import { toggleKept } from "./menu-keep";
-import { spokenKeys } from "./spoken-keys";
+import { readKeys } from "./key-reading";
 
 export interface MenuItem {
   label: string;
@@ -241,11 +241,9 @@ const SEARCH_LIMIT = 9;
 const fold = (text: string): string => text.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /// La scorciatoia di una voce come la scrive il menu: i tasti separati da uno
-/// spazio, coi nomi della lingua (\u00abCtrl Maiusc \u2191\u00bb, \u00abCanc\u00bb), e Invio col suo
-/// segno, che accanto a una voce non ha lingua (`ui/spoken-keys.ts`).
-export function menuKeys(hint: string): string {
-  return spokenKeys(hint, "symbol");
-}
+/// spazio, coi nomi della lingua («Ctrl Maiusc ↑», «Canc») e Invio col suo
+/// segno (`readKeys`, da `ui/spoken-keys.ts`).
+export const menuKeys = readKeys;
 /// Una voce trovata scrivendo e il sottomenu da cui viene.
 interface Row {
   readonly item: MenuItem;
@@ -470,11 +468,12 @@ export function showContextMenu(
   if (anchor === null) enterAtPoint(menu, root.parts(), entry);
   else enterSurface(menu);
   if (strip !== null) stripTabs(menu, strip, () => root.focusActive(), lifetime);
-  // `trapFocus` conserva e ripristina il fuoco precedente; il fuoco operativo
-  // del menu, però, è una sola voce, secondo la regola del roving tabindex, e
-  // lo mette qui sotto una volta sola (ogni `focus()` ricalcola lo stile).
-  // Aperto dal puntatore, il fuoco sta nel menu finché una freccia non sceglie.
-  lifetime.add(trapFocus(menu, closeContextMenu, { moveFocus: false }));
+  // `trapFocus` ripristina il fuoco precedente; quello del menu è una voce sola
+  // (roving tabindex), messa qui sotto una volta (ogni `focus()` costa uno
+  // stile). Aperto dal puntatore, il fuoco sta nel menu finché una freccia non
+  // sceglie. Il Tab chiude tutto e passa oltre chi l'ha aperto (WAI-ARIA); col
+  // campo della ricerca il menu è un dialogo e il Tab gira fra campo e voci.
+  lifetime.add(trapFocus(menu, closeContextMenu, root.field === null ? { moveFocus: false, onTab: closeContextMenu } : { moveFocus: false }));
   // Col campo della ricerca, il fuoco sta nel campo: si scrive subito.
   if (root.field !== null) {
     if (pointer) root.field.classList.add("menu-field-pointer");
@@ -631,7 +630,8 @@ function renderMenu(
     const state = { button, item, lifetime: childLifetime, child, sub };
     open = state;
     // ← o Escape tornano alla voce da cui si è entrati: la trappola del
-    // sottomenu sta sopra quella del menu, ed Escape chiude solo lei.
+    // sottomenu sta sopra quella del menu, ed Escape chiude solo lei; il Tab
+    // chiude anche i menu da cui parte (WAI-ARIA), come nel menu.
     const back = (): void => {
       if (open === state) closeOpen();
       state.button.focus();
@@ -642,7 +642,7 @@ function renderMenu(
         back();
       }
     });
-    childLifetime.add(trapFocus(sub, back, { moveFocus: false }));
+    childLifetime.add(trapFocus(sub, back, { moveFocus: false, onTab: closeContextMenu }));
     if (focus) child.focusActive();
     else button.focus({ preventScroll: true });
   };

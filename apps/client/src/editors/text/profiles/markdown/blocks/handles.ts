@@ -11,15 +11,16 @@
 // presa e di nuovo soltanto se cambia la parte montata da CodeMirror; per
 // fotogramma si scrivono soltanto `transform` e `opacity`; il documento cambia
 // al rilascio, in una transazione.
-import { EditorSelection, type EditorState, type Extension, Facet, StateEffect, StateField } from "@codemirror/state";
+import { EditorSelection, type EditorState, type Extension, StateEffect, StateField } from "@codemirror/state";
 import { BlockType, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { closeContextMenu, menuKeyFoot, showContextMenu, type MenuItem } from "../../../../../ui/menu";
 import { displayBinding } from "../../../../../ui/commands";
 import { writeClipboardText } from "../../../../../platform/clipboard";
 import { errorText } from "../../../../../host/errors";
-import { type Lifetime, openLifetime } from "../../../../../ui/lifetime";
+import { type Lifetime, type Teardown, openLifetime } from "../../../../../ui/lifetime";
 import { iconEl } from "../../../../../ui/icons";
 import { attachTooltip } from "../../../../../ui/tooltip";
+import { withCode } from "../../../../../ui/notify";
 import { openSlashAt, slashAvailable } from "../slash";
 import { liveStrings } from "../strings";
 import { blockGesture } from "../block-gesture";
@@ -29,6 +30,7 @@ import { colorsAt, CONTENT_COLORS, lineText, setContentColor, type ColorKind, ty
 import { blockAnchor, blockLink } from "./anchor";
 import { columnsRun, dropAsColumn, intoColumns } from "./columns";
 import { addAbove, addBelow } from "./add";
+import type { MenuFrom } from "./menu-from";
 import { commentable, commentBlock, commentItem, showAs, showAsItem } from "./menu-extra";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
 import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, pinnedFirst, sectionAt, siblingsOf } from "./move";
@@ -43,90 +45,15 @@ import {
 } from "./place";
 import { animate, halt, liveState, type Motion, motionLevel, onFrame } from "../../../../../moto";
 import { markPresence } from "../../../../core/presence";
-import { dropOffers, type SurfaceDropDocument, watchDropOffers } from "../../../../core/registry";
+import { dropOffers, watchDropOffers } from "../../../../core/registry";
 import { boardTargets, type DropTarget, noteTargets, placeTargets, targetAt } from "./drop-targets";
-import { blockBytes, type MoveBlockPort, moveWithQuestions, registerMoveIcon } from "./move-to";
+import { blockBytes, moveWithQuestions, registerMoveIcon } from "./move-to";
 import { type BoardPort, hasCard, registerBoardIcon } from "./to-board";
-import type { SyncBlockPort } from "./sync-to";
 import { edgeDepth, edgeScroll, type EdgeScroll } from "./autoscroll";
-import type { Teardown } from "../../../../../ui/lifetime";
-import type { PropertyType } from "../../../../../host/enums.generated";
-import type { PropertyTypes } from "../page/properties/kind";
-import type { NewOption, RelationPort } from "../page/properties/values";
-import type { NoteType, NoteTypeList, NoteTypeState } from "../../../../../state/note-types";
+import { blocksOptions, type BlocksOptions } from "./options";
 
-export interface BlocksOptions extends Pick<import("../page/header").PageOptions, "relationLinkers"> {
-  /// La nota e il suo vault: i posti fuori dalla colonna (i titoli della sua
-  /// Struttura) si chiedono per lei. Senza, il blocco staccato dal testo non
-  /// ha bersagli e torna al suo posto.
-  readonly document?: () => SurfaceDropDocument | null;
-  /// Il nome della pagina, per il link al blocco: `[[Pagina#^id]]`.
-  readonly page?: () => string | null;
-  /// Dice all'utente com'è andata un'azione che non si vede nel testo.
-  readonly notify?: (message: string, tone: "info" | "guasto") => void;
-  /// La nota è la pagina di una cartella (`X/_index.md`): il titolo è il nome
-  /// della cartella, e cambiarlo rinomina la cartella.
-  readonly folderPage?: () => boolean;
-  /// Rinomina la pagina col titolo scritto nella testata: `null` se è andata,
-  /// altrimenti la frase che dice perché no. Senza, il titolo non si modifica.
-  readonly rename?: (name: string) => Promise<string | null>;
-  /// Il nome che la pagina prende rinominata col titolo `name`
-  /// (`Archivio/Nuova` → `Nuova`): l'H1 ripiegato lo segue. Senza, il titolo
-  /// scritto.
-  readonly renamedPage?: (name: string) => string;
-  /// Monta un'immagine (l'HTML della resa) nella copertina, e ne dà lo
-  /// smontaggio: la stessa resa delle immagini della Live.
-  readonly mountImage?: (root: HTMLElement, html: string) => () => void;
-  /// «Nuova sottopagina»: la pagina diventa quella della sua cartella, se non
-  /// lo è già, e lì nasce `name`. `null` se è andata, altrimenti la frase che
-  /// dice perché no. Senza, la testata non la offre.
-  readonly subpage?: (name: string) => Promise<string | null>;
-  /// Il registro dei tipi delle proprietà del vault, per gli editor della
-  /// testata (`page/properties/`).
-  readonly propertyTypes?: () => PropertyTypes;
-  /// Dichiara il tipo di una proprietà per il vault (`property.type.set`):
-  /// `null` se è andata, altrimenti il perché no. Senza, il menu della
-  /// proprietà non offre «Tipo».
-  readonly setPropertyType?: (key: string, type: PropertyType) => Promise<string | null>;
-  /// Aggiunge un'opzione di Selezione o di Stato nel registro del vault
-  /// (`property.option.set`): `null` se è andata, altrimenti il perché no.
-  /// Senza, l'editor delle opzioni non le crea.
-  readonly addPropertyOption?: (key: string, option: NewOption) => Promise<string | null>;
-  /// Le persone il cui nome combacia col testo, per l'editor delle persone.
-  readonly searchPeople?: (text: string) => Promise<string[]>;
-  /// La cartella delle persone, come in `PageOptions`.
-  readonly peopleFolder?: () => string;
-  /// Le note delle Relazioni della testata (T35), come in `PageOptions`.
-  readonly relations?: RelationPort;
-  /// «Sposta in…» (E13): le note del vault, i loro titoli e il comando che
-  /// sposta il blocco. Senza, il menu non offre la voce e le note del cassetto
-  /// non sono bersagli.
-  readonly move?: MoveBlockPort;
-  /// «Porta su una lavagna» (E25, T48): il comando che fa dei blocchi le
-  /// schede di una lavagna. Senza, il menu non offre la voce e le lavagne
-  /// aperte a lato non sono bersagli.
-  readonly board?: BoardPort;
-  /// Il tipo della nota (E5) e i suoi gesti, come in `PageOptions`
-  /// (`../page/header.ts`): il tipo che `tipo` nomina, i tipi del vault per
-  /// «Scegli il tipo», la nota di un tipo da aprire, «In evidenza» nel tipo.
-  readonly noteType?: (raw: string) => NoteTypeState | null;
-  readonly listTypes?: () => Promise<NoteTypeList>;
-  readonly openType?: (doc: string) => void;
-  readonly featureInType?: (type: NoteType, key: string, on: boolean) => void;
-  /// Il blocco sincronizzato (E14): le note del vault e il comando che dà
-  /// l'id al blocco e scrive la sua trasclusione in un'altra nota. Senza,
-  /// il menu non offre «Sincronizza in un'altra nota».
-  readonly sync?: SyncBlockPort;
-  /// Esc è di chi ospita l'editor, che con lui ne esce (una scheda della
-  /// lavagna): sul testo Esc non seleziona il blocco del cursore e passa
-  /// all'ospite; una selezione di blocchi già fatta la chiude ancora.
-  readonly escapeLeaves?: boolean;
-  /// «Commenta» nel menu del blocco: il comando dei commenti (Ctrl Alt M) sul
-  /// cursore, se adesso si può commentare. Senza, o `null`, la voce non c'è.
-  readonly comment?: () => (() => void) | null;
-}
+export { blocksOptions, type BlocksOptions } from "./options";
 
-export const blocksOptions = Facet.define<BlocksOptions, BlocksOptions>({ combine: (values) => values[0] ?? {} });
 
 /// Un blocco detto con ciò che sopravvive alle modifiche: dove comincia e a
 /// che profondità sta.
@@ -625,8 +552,9 @@ class HandlesView {
       // La pressione lunga del tocco è la presa, non il menu.
       if (this.drag) return;
       if (event.target instanceof Node && this.grip.contains(event.target)) {
+        // Sotto la maniglia, come il clic e come nel prototipo.
         const pointer = event.button === 2 && (event.clientX !== 0 || event.clientY !== 0);
-        this.openMenu(pointer, pointer ? event : null);
+        this.openMenu(pointer);
       }
     });
     life.listen(this.grip, "pointerdown", (event) => this.startDrag(event));
@@ -805,13 +733,15 @@ class HandlesView {
   /// dov'era e niente si seleziona. Il nome è quello del blocco della
   /// maniglia anche dentro una selezione di più blocchi, su cui le azioni di
   /// gruppo (Trasforma, Colore, Duplica, Sposta, Elimina) lavorano ancora:
-  /// il conteggio resta nel nome per chi usa un lettore di schermo.
-  openMenu(pointer = false, at: MouseEvent | null = null): void {
+  /// il conteggio resta nel nome per chi usa un lettore di schermo. `from`
+  /// lo apre per un blocco dato, dove dice chi l'ha chiesto (`menu-from.ts`).
+  openMenu(pointer = false, from: MenuFrom | null = null): void {
     if (this.menu) closeContextMenu();
     const view = this.view;
     const blocks = view.state.field(blockModel).blocks;
-    const index = indexOf(blocks, this.shown);
+    const index = from ? from.index : indexOf(blocks, this.shown);
     if (index < 0) return;
+    const owner = from ? null : this.grip;
     const run = runFor(view.state, blocks, index);
     this.pinned = keyOf(blocks[index]!);
     const key = this.pinned;
@@ -823,8 +753,8 @@ class HandlesView {
     const title = kindName(blocks[index]!);
     const count = many > 1 ? ` · ${liveStrings.t("blocks.drag.count", { count: String(many) })}` : "";
     this.menu = true;
-    this.grip.setAttribute("aria-expanded", "true");
-    showContextMenu(at ?? this.grip, this.mainItems(key, act), {
+    owner?.setAttribute("aria-expanded", "true");
+    showContextMenu(from?.at ?? this.grip, this.mainItems(key, act), {
       pointer,
       field: liveStrings.t("blocks.menu.search"),
       title,
@@ -833,14 +763,14 @@ class HandlesView {
       keys: menuKeyFoot(),
       onClose: () => {
         this.menu = false;
-        this.grip.setAttribute("aria-expanded", "false");
+        owner?.setAttribute("aria-expanded", "false");
         this.pinned = null;
         this.schedule();
+        from?.closed();
       },
     });
-    // Le voci ritrovano il blocco dalla chiave (`withRun`), non dalla
-    // selezione: il testo non si riscrive dentro il gesto
-    // (`docs/product/performance-webview.md`).
+    // Le voci ritrovano il blocco dalla chiave (`withRun`), non dalla selezione:
+    // il testo non si riscrive dentro il gesto (`docs/product/performance-webview.md`).
   }
 
   /// Ritrova il blocco e la sua tratta al momento dell'azione: il testo può
@@ -1071,8 +1001,8 @@ class HandlesView {
     });
   }
 
-  /// Scrive l'id se manca e copia il link; lo dice, perché negli appunti non
-  /// si vede.
+  /// Scrive l'id se manca e copia il link; lo dice col link come codice (e
+  /// l'id, se è nato adesso), come il prototipo: negli appunti non si vede.
   copyLink(key: BlockKey): void {
     const view = this.view;
     const options = view.state.facet(blocksOptions);
@@ -1081,7 +1011,7 @@ class HandlesView {
       if (anchor.changes) view.dispatch({ changes: anchor.changes, userEvent: "input" });
       const link = blockLink(options.page?.() ?? null, anchor.fragment);
       writeClipboardText(link).then(
-        () => options.notify?.(liveStrings.t("blocks.link.copied", { link }), "info"),
+        () => options.notify?.(withCode((m) => liveStrings.t(anchor.changes ? "blocks.link.copied_new" : "blocks.link.copied", m), { link, id: anchor.fragment }), "info"),
         (error: unknown) => options.notify?.(liveStrings.t("blocks.link.failed", { reason: errorText(error, "specie") }), "guasto"),
       );
     });
@@ -1961,7 +1891,9 @@ class HandlesView {
     if (hold.beside) {
       const spec = dropAsColumn(state, blocks, run, hold.beside.target, hold.beside.side);
       if (!spec) return settle();
-      view.dispatch({ ...spec, effects: [setBlockSelection.of(null), setDragPose.of(null)], annotations: blockGesture.of({ kind: "columns" }) });
+      // Il blocco è sotto il puntatore: la vista non torna al cursore.
+      const { scrollIntoView: _scroll, ...columns } = spec;
+      view.dispatch({ ...columns, effects: [setBlockSelection.of(null), setDragPose.of(null)], annotations: blockGesture.of({ kind: "columns" }) });
       view.focus();
       return false;
     }
@@ -1971,7 +1903,8 @@ class HandlesView {
     else if (hold.lean === "outdent") spec = outdentRun(state, blocks, run);
     else if (hold.place !== hold.geo.origin) spec = moveSiblings(state, blocks, run.first, run.last, hold.place < n ? hold.others[hold.place]! : -1);
     if (!spec) return settle();
-    const { follow, moved, origin, ...move } = spec;
+    // Come per le colonne: il rilascio non fa scorrere la vista al cursore.
+    const { follow, moved, origin, scrollIntoView: _scroll, ...move } = spec;
     const value = state.field(blockSelection, false);
     const effects = [
       setDragPose.of(null),

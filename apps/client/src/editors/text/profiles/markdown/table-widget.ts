@@ -14,7 +14,9 @@ import { resolvedLanguage } from "../../../../i18n/strings";
 import { isAllowedLink } from "../../../../ui/sanitize";
 import { notify } from "../../../../ui/notify";
 import { motionLevel } from "../../../../moto";
+import { concentrating } from "../../../../state/concentration";
 import { withLineBreaks } from "../../line-breaks";
+import { armTabExit } from "../../tab-exit";
 import { followPath, followWikilink, textLinkGesture, type WikilinkFollow } from "./link-gesture";
 import { routeHref } from "./link-syntax";
 import { mountMathBlocks } from "./math";
@@ -392,9 +394,11 @@ class TableController {
   /// riga; senza i Blocchi va dopo.
   #leave(where: "before" | "after" | "block"): void {
     const view = this.#view;
+    const escaped = where === "block";
     const located = this.locate();
     if (!located) {
       view.focus();
+      if (escaped && !concentrating()) armTabExit(view);
       return;
     }
     if (where === "block") {
@@ -404,6 +408,7 @@ class TableController {
         // Il fuoco prima della scelta: prenderlo dopo rileggerebbe la selezione.
         view.focus();
         view.dispatch({ ...selectBlocks(view.state, blocks, index, index), userEvent: "select" });
+        if (!concentrating()) armTabExit(view);
         return;
       }
       where = "after";
@@ -422,6 +427,7 @@ class TableController {
       }
     }
     view.focus();
+    if (escaped && !concentrating()) armTabExit(view);
   }
 
   #cellHtml(row: number, col: number): string | null {
@@ -502,6 +508,21 @@ export class TableWidget extends WidgetType {
   eq(other: TableWidget): boolean {
     return other.block.source === this.block.source && other.dependencies === this.dependencies
       && other.readOnly === this.readOnly && other.offset === this.offset;
+  }
+
+  /// I bordi delle righe della tabella, come nel prototipo (il velo di un
+  /// blocco è la sua tabella, e «Aggiungi una riga» le sta fuori): non la
+  /// riga delle lettere, che sale nello spazio sopra, né l'aria sotto, che è
+  /// padding della cornice. Chi li chiede è il velo della selezione di
+  /// blocchi. Un filo all'inizio (`pos` 0) o alla fine, come CodeMirror fa
+  /// per un widget di blocco.
+  coordsAt(dom: HTMLElement, pos: number): { left: number; right: number; top: number; bottom: number } | null {
+    const rows = dom.querySelector(".tb-grid table > tbody");
+    if (!rows) return null;
+    const box = rows.getBoundingClientRect();
+    if (box.bottom <= box.top) return null;
+    const x = pos === 0 ? box.left : box.right;
+    return { left: x, right: x, top: box.top, bottom: box.bottom };
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -641,7 +662,17 @@ function enterSelectedGrid(view: EditorView): boolean {
     const located = controller.locate();
     if (!located || main.from <= located.from || main.to >= located.to) continue;
     const cell = cellAtOffset(located.parsed, main.head - located.from);
-    if (cell) queueMicrotask(() => controller.grid.focus(cell));
+    // La selezione resta nella sorgente nascosta (la tabella appena messa
+    // sceglie «Colonna 1»): la bolla del testo la mostrerebbe sopra la
+    // griglia mentre si scrive nella cella. Il cursore va all'inizio della
+    // tabella, dove la griglia non la riprende. Dopo l'aggiornamento in
+    // corso: il plugin chiama qui da dentro `update`.
+    queueMicrotask(() => {
+      if (!main.empty && view.state.selection.main.eq(main) && controller.locate()?.from === located.from) {
+        view.dispatch({ selection: { anchor: located.from } });
+      }
+      if (cell) controller.grid.focus(cell);
+    });
     return true;
   }
   return false;

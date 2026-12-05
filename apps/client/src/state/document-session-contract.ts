@@ -165,11 +165,12 @@ export type KeepDiscarded = (text: string) => Promise<void>;
 
 /// Com'è andata una rinomina, per le sessioni. `command` è l'esito del comando
 /// del kernel quando la rinomina è passata da lì (`renameKeepingBuffer`): la
-/// frase e l'annullamento, che chi ha fatto il gesto mostra (UX-045).
+/// frase e l'annullamento, che chi ha fatto il gesto mostra (UX-045). `links`
+/// sono i link aggiornati, se l'host li ha contati.
 export type RenameResult =
-  | { kind: "renamed"; from: string; to: string; command?: CommandOutcome }
-  | { kind: "already-renamed"; from: string; to: string; command?: CommandOutcome }
-  | { kind: "missing"; from: string; to: string; command?: CommandOutcome }
+  | { kind: "renamed"; from: string; to: string; command?: CommandOutcome; links?: number }
+  | { kind: "already-renamed"; from: string; to: string; command?: CommandOutcome; links?: number }
+  | { kind: "missing"; from: string; to: string; command?: CommandOutcome; links?: number }
   | { kind: "collision"; from: string; to: string };
 
 export type DeletionResult =

@@ -33,41 +33,25 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   superficie e come nel prototipo. Le guardie sono
   `kit/dialog.test.ts`, `ui/dialogs.test.ts` e `ui/motion.test.ts`.
 - **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
-  stato (al più tre visibili). Ognuno è un'etichetta rovesciata, come il
-  `.toast` del prototipo «Fub, la cornice nuova»: fondo dell'inchiostro del
-  tema e testo del foglio, di giorno scura e di notte chiara; le azioni sono
-  parole verdi alte 24 px, un guasto ha il punto rosso a sinistra
-  (`skin/centres.css`). Un tasto, un nome o una riga da scrivere dentro la
-  frase è un pezzo di codice tipizzato (`noticeCode`, o `withCode` per
-  metterlo al posto di un segnaposto della frase tradotta, in `ui/notify.ts`):
-  esce come `code` col velo del prototipo, anche nello storico, e il testo
-  dell'avviso non è mai HTML. Portano azioni e un
-  «Annulla» generico quando l'esito del comando dichiara `outcome.undo`; il
-  centro attività tiene lo storico dei lavori. Ogni lavoro ha un nome nella
-  lingua dell'interfaccia: lo dà chi l'ha chiesto, appena l'esito del comando
-  porta l'id del job (`fub.transfer.queued`), come «Esportazione di «Rossi»
-  come PDF» o «Importazione di «Diario.enex»»; un nome che arriva dopo la fine
-  del lavoro ridice l'esito ricordato. Il job dei trasferimenti senza un nome
-  dato si chiama «Importazione o esportazione» e non scrive frasi
-  d'avanzamento, che non saprebbe in che lingua dire; gli altri job si
-  chiamano con la loro frase d'avanzamento, o col loro entry point. Cestinare più note insieme non
-  ha un «Annulla» unico: l'annullamento del vault disfa l'ultima operazione, e
-  le note tornano dal cestino una a una. Avvisi e attività dicono l'ora come
-  «adesso», «2 min fa», poi l'ora senza secondi (i secondi nel suggerimento).
-  Finché un menu è aperto la pila dei toast si fa da parte (`structure.css`)
-  e torna quando si chiude: un menu non sta mai sotto un avviso, nemmeno quello
-  della modalità che si apre dalla banda dove scende la pila. Un avviso che
-  parla di uno **stato** di una nota (non si salva, la bozza non si scrive, è
-  cambiata da fuori, è in conflitto) è uno per nota, la nomina col titolo e si ritira quando lo stato
-  finisce; lo storico lo tiene. Un avviso che dice una **lettura** (lo zoom
-  dell'interfaccia, la dimensione del testo) ha un posto (`slot` di
-  `notify`): ogni passo riscrive il toast che tiene quel posto, dov'è, col
-  tempo che riparte, invece di aprirne un altro; non entra nello storico e non
-  conta fra i non letti, ma il lettore di schermo lo annuncia a ogni passo. Il cambio da fuori e il conflitto lo dicono
-  la riga del foglio e la barra del conflitto: l'avviso a galla c'è solo se la
-  nota non si vede, e se ne va quando la si apre. Un vault senza rilevamento delle modifiche esterne lo dice in testa al
-  centro con «Riapri il vault», che scrive ciò che è in sospeso, chiude il
-  vault nell'host e lo riapre.
+  stato (al più tre visibili), col formato `.toast` del prototipo «Fub, la
+  cornice nuova» (fondo dell'inchiostro del tema e testo del foglio; azioni verdi
+  alte 24 px; punto rosso a sinistra per un guasto, `skin/centres.css`). Un tasto,
+  un nome o una riga dentro la frase è un pezzo tipizzato (`noticeCode`, `withCode`
+  in `ui/notify.ts`), reso come `code` anche nello storico, mai HTML. Portano
+  azioni e «Annulla» quando l'esito dichiara `outcome.undo` (cestinare più note
+  insieme non ha un «Annulla» unico: tornano dal cestino una a una); il centro
+  attività tiene lo storico dei lavori, ognuno col nome dato da chi lo chiede
+  appena arriva `fub.transfer.queued` (senza nome: «Importazione o esportazione»,
+  senza frasi d'avanzamento; gli altri usano la loro frase o entry point). L'ora
+  è «adesso», «2 min fa», poi ora senza secondi (secondi nel suggerimento).
+  Con un menu aperto la pila si fa da parte (`structure.css`) e torna alla chiusura.
+  Un avviso di **stato** di una nota (salvataggio, bozza, cambio da fuori,
+  conflitto) è uno per nota, col titolo, e si ritira a stato finito (resta nello
+  storico); per cambio da fuori e conflitto compare a galla solo se la nota non
+  si vede. Un avviso di **lettura** (zoom, dimensione del testo) riusa il suo
+  `slot` senza entrare nello storico né nei non letti, restando annunciato allo
+  screen reader. Un vault senza watcher lo dice in testa al centro con «Riapri il
+  vault», che salva il sospeso, chiude e riapre il vault nell'host.
 - **Scrittura.** La barra di formato ha tre forme (`editor.toolbar`:
   `compatta`, `completa`, `nascosta`; `chrome.formatbar.visible` spento da
   un Fub di prima vale `nascosta` finché quella non c'è). La shell la mette
@@ -95,6 +79,22 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   comando del ruolo per la prima modalità di quel ruolo, nessuna per le altre;
   `shell.mode.blocks` resta e porta anche lui a Scrittura. Il menu dà il fuoco al suo riquadro all'apertura e di
   nuovo alla scelta, perché chiudendosi rende il fuoco a chi l'aveva.
+  Il bottone è alto 26 px come nel prototipo e la banda 32 px (24 px allo
+  spazio più stretto, `--status-h` in `theme/scrittoio/measures.ts`): il
+  bersaglio non scende mai sotto i 24 px.
+- **Il salvataggio nella banda.** La voce `#status-saving` legge lo stesso
+  stato della testata del foglio (`#save-state`), dalla stessa fonte:
+  `DocumentSessions.saveSummary()` riassume i documenti aperti con lo stato
+  più grave (conflitto, fallito, in corso, non salvato) e quanti lo hanno.
+  Le parole sono quelle della testata («Non salvato», «Salvataggio fallito»),
+  con «· N documenti» quando sono più d'uno; a riposo dice «Tutto salvato»,
+  come il prototipo. Così un errore non si legge mai come «da salvare».
+- **Le scorciatoie si leggono allo stesso modo.** Menu, riga dei
+  suggerimenti, lanciatore, palette e pillola scrivono le scorciatoie dal
+  catalogo `ui/spoken-keys.ts` (`readBinding`/`readKeys` in `ui/key-reading.ts`
+  usa «↵», la riga dei suggerimenti «Invio»/«Enter»): «Ctrl O», «Ctrl Maiusc ↑»,
+  «Canc». La forma col «+» (`displayBinding`) resta a Preferenze, tooltip e
+  `aria-keyshortcuts`.
 - **Tasto destro negli editor.** Un solo ascoltatore sul riquadro
   (`panels/document.ts`) chiede alla superficie il suo `contextMenu(at)` e lo
   compone in `panels/editor-menu.ts` con le stesse sezioni, nello stesso
@@ -169,7 +169,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   mai HTML, anche per la descrizione di un plugin di terzi.
 - **Grafo.** La tela ha i comandi di zoom e «Inquadra tutto»; la legenda è un
   insieme di interruttori di visibilità per gruppo, che si compone con la
-  maschera della linea del tempo.
+  maschera della linea del tempo. Galleggia sulla tela in basso a sinistra,
+  sopra di lei come la barra (`z-index`), col suo anello del fuoco.
 - **Una view principale per finestra.** Rail, palette, menu Vista e
   `OpenView` aprono una view principale (il grafo) una volta sola: se è già
   in un riquadro il fuoco va lì, anche dopo una nota aperta dal grafo nel
@@ -230,6 +231,21 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   riportano al pulsante d'origine (`keepFocusWhereItIs` in `ui/a11y.ts`).
   Torna al pulsante con Esc, con una voce scelta e con un clic su ciò che il
   fuoco non lo prende. Guardie: `ui/menu.test.ts` e le prove `shell-*.e2e.test.ts`.
+- **Tab in un menu.** Come vuole WAI-ARIA per i menu, Tab e Maiusc+Tab in un
+  menu (o in un suo sottomenu) lo chiudono tutto e il fuoco va avanti, o
+  indietro, dal pulsante che l'aveva aperto (`onTab` di `trapFocus`). Fa
+  eccezione il menu con il campo di ricerca, che è un dialogo: lì Tab gira fra
+  il campo e le voci. Guardia: `ui/menu.test.ts`.
+- **Fuoco dopo il centro avvisi.** «Avvisi» e il pannello Attività, aperti
+  col clic, alla chiusura rendono il fuoco a ciò che lo aveva prima del clic
+  (la palette, il testo), non al pulsante che il clic ha messo a fuoco
+  (`focusBeforePress` in `ui/a11y.ts`); aperti da tastiera, lo rendono al
+  pulsante. Guardie: `ui/notify.dom.test.ts`, `panels/activity.test.ts`.
+- **Fuoco dopo una cartella nuova annullata.** Esc, o un nome vuoto, sul
+  campo della cartella nuova lo tolgono e il fuoco torna alla riga
+  dell'albero da cui si era partiti (o alla cartella madre), mai a `body`;
+  una cartella creata prende il fuoco lei. Guardia:
+  `shell-file.e2e.test.ts`.
 - **Fuoco dopo un cambio di scheda da tastiera.** Un comando che cambia la
   scheda attiva (Ctrl+W, Ctrl+Tab e Ctrl+Maiusc+Tab, Ctrl+PagGiù/PagSu,
   Ctrl+1…9, Ctrl+Maiusc+T, Ctrl+\ e «Dividi sotto», Ctrl+Maiusc+W,
@@ -270,28 +286,15 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   `kit/keep-focus.test.ts`.
 - **Invio ed Esc della composizione sono del metodo d'immissione.** Mentre si
   compone (cinese, giapponese, coreano, accenti morti) Invio sceglie il
-  candidato ed Esc lo scarta: i campi che confermano o chiudono con quei tasti
-  li lasciano passare, e nessuna scorciatoia scatta. Vale ovunque si scriva:
-  l'albero, il Quick Switcher, le palette, le ricerche, i campi del kit e dei
-  dialoghi, l'Esc delle modali (`trapFocus`) e dei riquadri, il lanciatore, il
-  filtro dell'esplora, la testata della nota (titolo e proprietà), la
-  tavolozza delle formule, le schede della lavagna, la Tabella, il foglio e la
-  Base, l'editor ricco e la sua barra di Trova, la concentrazione; e anche il
-  campo e la ricerca dei menu, la scelta dell'icona, i campi dei pannelli del
-  disegno (nome, descrizione, ricerca, proprietà, titolo), il numero di
-  pagina del PDF, la nota delle annotazioni, l'intestazione dell'editor
-  ricco, il testo di una forma del foglio, la ricerca e l'ispettore della
-  lavagna, i campi della Base, i colori e lo spazio «Esporta in PDF», la
-  barra a nastro, l'Esc dei cassetti, dello sguardo laterale, delle
-  diapositive, del menu dell'app e dell'anteprima dei link. La regola
-  sta in un punto solo, `composingKey` del kit (`kit/ime.ts`): vale
-  `isComposing` e anche il codice 229, perché WebKit chiude la composizione
-  prima del keydown del tasto che la conferma. Un gestore di tasti non legge
-  `isComposing` da solo; su `input` e `beforeinput` `InputEvent.isComposing`
-  basta. Guardie: `kit/ime.test.ts` (anche la guardia statica sui sorgenti),
-  `panels/explorer.dom.test.ts`, `panels/quick-switcher.dom.test.ts`,
-  `ui/palette.dom.test.ts`, `kit/field.test.ts` e le prove col codice 229 di
-  ogni area (`kit/testing.ts` ha `WEBKIT_COMPOSING`).
+  candidato ed Esc lo scarta: tutti i campi, dialoghi, menu, palette, lanciatore,
+  testata, barra a nastro ed editor (testo, formule, lavagna, Tabella, foglio,
+  Base, ricco, disegno, PDF, esporta PDF) lasciano passare quei tasti e nessuna
+  scorciatoia scatta. La regola unica è `composingKey` (`kit/ime.ts`:
+  `isComposing` o codice 229, perché WebKit chiude la composizione prima del
+  keydown); su `input`/`beforeinput` basta `InputEvent.isComposing`. Guardie:
+  `kit/ime.test.ts` (con guardia statica sui sorgenti), `panels/explorer.dom.test.ts`,
+  `panels/quick-switcher.dom.test.ts`, `ui/palette.dom.test.ts`, `kit/field.test.ts`
+  e le prove con `WEBKIT_COMPOSING` (`kit/testing.ts`).
 - **Scorciatoie dietro una finestra modale.** Con una finestra modale aperta
   (una superficie che intrappola il fuoco e si dichiara `aria-modal`: le
   Impostazioni, un dialogo, la palette, un menu con la ricerca) le
@@ -417,19 +420,16 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   visibile.
 - **Avvisi dentro il foglio.** Sotto il banner del conflitto (`drawNotices` in
   `panels/document.ts`) il foglio tiene una riga per avviso: errore di
-  salvataggio con «Riprova» (`shell.doc.save`) e «Dettagli», una frase che
-  dice che cosa fare secondo la specie (permesso negato o guasto del disco),
-  mentre il messaggio tecnico sta nella finestra dei dettagli e nel registro
-  (`panels/document-save-notice.ts`); con la nota a schermo nessun toast la
-  ripete, fuori schermo il toast è l'unico avviso; sola lettura mentre una
-  cancellazione aspetta la risposta, bozza ritrovata, nota cambiata o
-  riscritta su disco con buffer sporco, nota ricaricata, e la modalità
-  limitata dei componenti, che è del vault. Quelli derivati dalla sessione
-  durano quanto il suo stato; gli altri sono fatti del controllore
-  (`state/sheet-notices.ts`) che restano finché non si chiudono, e un
-  salvataggio riuscito toglie «cambiato su disco»; la bozza ritrovata se ne
-  va col primo salvataggio riuscito che lascia il buffer pulito, cioè quando
-  il disco ha il testo ritrovato (anche dopo «Riprova»). Una nota
-  rimossa da fuori chiude la sua linguetta: l'avviso resta sul riquadro che la
-  mostrava, con «Ricrea» se c'era testo non salvato, finché non si chiude;
-  ricreata la nota con quel testo, la bozza se ne va.
+  salvataggio con «Riprova» (`shell.doc.save`) e «Dettagli» (frase per specie,
+  dettaglio tecnico nella finestra e nel registro, `panels/document-save-notice.ts`;
+  nessun toast se la nota è a schermo), sola lettura durante una cancellazione
+  in volo, bozza ritrovata, nota cambiata o riscritta su disco con buffer
+  sporco, nota ricaricata e modalità limitata dei componenti del vault. Quelli
+  derivati dalla sessione durano quanto il suo stato; gli altri vivono in
+  `state/sheet-notices.ts` finché non si chiudono, e un salvataggio riuscito
+  toglie «cambiato su disco» e, a buffer pulito, la bozza ritrovata. Una nota
+  rimossa chiude la sua linguetta in ogni riquadro: solo `Origin.actor = watcher`
+  è «da fuori» e lascia l'avviso nel riquadro (con «Ricrea» se c'era testo non
+  salvato, che rimuove la bozza); cestino, spostamento o comando chiesti in Fub
+  mostrano solo l'avviso del gesto (con «Annulla» se offerto, o toast «Ricrea»
+  senza «da fuori»); una rinomina o spostamento aggiorna la linguetta senza avviso.

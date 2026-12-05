@@ -266,9 +266,21 @@ export function mentionDates(query: string, today: Date, firstDay: number, langu
     const month = monthOf(m!);
     if (month !== null) add(day(y ? Number(y) : today.getFullYear(), month, Number(d)), query.trim());
   }
+  // «20/3» senza anno: come «20 marzo», quello di quest'anno (il prototipo,
+  // `parseWhen`) e, qui sotto con la frase intera, quello che viene.
+  const digits = /^(\d{1,2})[/.](\d{1,2})$/.exec(q);
+  if (digits) {
+    const [first, second] = [Number(digits[1]), Number(digits[2])];
+    let [date, month] = dayFirst(language) ? [first, second] : [second, first];
+    if (month > 12 && date <= 12) [date, month] = [month, date];
+    add(day(today.getFullYear(), month - 1, date), query.trim());
+  }
   if (q === "") {
+    // Come il prototipo (`openAt`): oggi, domani e il prossimo venerdì, la
+    // fine della settimana di lavoro; venerdì domani resta una voce sola.
     add(today, language === "it" ? "oggi" : "today");
     add(shifted(today, 1), language === "it" ? "domani" : "tomorrow");
+    add(nextWeekday(today, 5), language === "it" ? "venerdì" : "friday");
     return out;
   }
   for (const [word, days] of RELATIVE) if (word.startsWith(q)) add(shifted(today, days), word);

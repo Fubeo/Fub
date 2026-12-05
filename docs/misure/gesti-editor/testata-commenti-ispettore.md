@@ -4,7 +4,7 @@ Inventario dei gesti del prototipo dell'editor per la testata, le proprietà,
 i commenti, la sbirciata dei link e l'ispettore, con la prova di ogni gesto
 nell'app sul banco. È una misura: le differenze si correggono in task separati.
 
-> **Risultato:** dopo le correzioni del 2026-11-28, su 122 gesti 61 sono uguali, 27 diversi, 6 tenuti, 3 mancano nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
+> **Risultato:** dopo le correzioni del 2026-11-29, su 122 gesti 72 sono uguali, nessuno è diverso, 25 sono tenuti di proposito, nessuno manca nell'app, 4 non si possono provare sul banco e 21 sono fuori dal lavoro.
 
 - Data della misura: 2026-11-21.
 - Prototipo: `PLAN-ui/editor.html` sul ramo `piano/editor-completo`. Il file
@@ -22,6 +22,11 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 - **Correzioni del 2026-11-28** (ramo `fix/editor-gesti-gravi`): «Aggiungi una proprietà» apre il menu con nome e tipo, mai il cursore nel frontmatter (27-33); togliere una proprietà dà l'avviso con «Annulla» (21). Dopo: 44 uguali, 48 diversi, 5 mancanti. Poi (ramo `fix/editor-anim-blocchi`): il clic sul testo commentato apre la discussione (80), e la risposta porta il nome, chiesto come al primo commento se manca (82, ancora diverso per l'avviso). Dopo: 45 uguali, 48 diversi, 4 mancanti.
 - **Correzioni del giro 4** (ramo `fix/editor-proprieta-gesti`): nel menu della proprietà il fuoco resta nel sottomenu «Tipo» e la freccia sinistra torna indietro (22, 23); lo Stato e la data avvisano dopo una scrittura (37, 40, 42, 44, 45); un nome nuovo fra le persone nasce come nota nella cartella delle persone (50, 51). Tenuti, con il motivo nelle note: 17, 18, 20, 26, 39, 46. La 52 era la stessa regola dei due lati. Dopo: 54 uguali, 33 diversi, 6 tenuti.
 - **Correzioni del 2026-11-28, giro 4** (ramo `fix/editor-icona-pagina`): il pannello dell'icona come il prototipo, con le schede Figure ed Emoji, «Togli», la ricerca che filtra la scheda, il fuoco che torna sull'icona e gli avvisi (6, 8-11; 12 ha l'avviso, ma la nota col tipo mostra l'icona del tipo); l'avviso «Rinominata in…» (2); la banda di ↓ nel titolo dice dove porta (3); dopo «Altre N proprietà» il fuoco resta sul pulsante (34, diverso perché il prototipo lo perde). Dopo, insieme alle correzioni della riga sopra: 61 uguali, 27 diversi, 6 tenuti, 3 mancanti.
+- **Correzioni del 2026-11-29** (ramo dei gesti diversi): ogni gesto «diverso» o mancante è uguale al prototipo o tenuto col motivo nella nota.
+  - Ora uguali (11): il titolo svuotato dice «Senza titolo» (4); nella riga dei dati «Modificata» apre la Cronologia e «N commenti» c'è e apre i Commenti (66, 68); scrivere un commento o una risposta dà l'avviso col Markdown scritto (74, 76, 82, 83); il clic fuori dal campo lo chiude (79, la sonda di prima cliccava dentro il riquadro); «Link» nella discussione copia il link al blocco del commento (87); il menu del commento era già nel codice (90); in Scrittura la scheda del link si apre solo con Ctrl (100).
+  - Il menu del link ha l'ordine del prototipo: Apri, Apri a lato, Sbircia (104, tenuto per Anteprima e «Modifica il link…» in più).
+  - Ora tenuti (19): dove il prototipo mostra solo un avviso o non ha l'editor e l'app fa la cosa vera (54, 59-62, 64, 65, 69, 71, 94, 96, 97), le regole del Markdown e dei link (72, 73, 93), la regola dei tipi (12), lo stato senza icona che il prototipo non ha (15), il fuoco che il prototipo perde per svista (34), le voci in più del menu del link (104).
+  - Dopo: 72 uguali, 0 diversi, 25 tenuti, 0 mancanti.
 - **Cambiati dal 21/11:** 28 esiti.
   - Ora fuori dal lavoro: l'ispettore e la barra del titolo (88, 89, 91, 92, 106-122), fuori dal foglio della cornice.
   - Ora provati: il campo del primo commento, dopo il nome (74 e 76 diversi, senza avviso; 75 uguale), e i pulsanti della sbirciata su una nota che c'è (96, 97 diversi: aprono davvero, il prototipo mostra solo l'avviso).
@@ -55,7 +60,7 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 1 | Clic sul titolo e scrittura | titolo → titolo della pagina | 1577, 2744 | Il clic porta il cursore nel titolo e la scrittura entra dove si è cliccato | uguale | Nel banco il nome in alto non è stato misurato |
 | 2 | Invio nel titolo cambiato | titolo → titolo della pagina | 4441 | Il file cambia nome (la scheda diventa «LiveZ»), il cursore va nel testo, avviso «Rinominata in «LiveZ.md».» | uguale | Corretto il 2026-11-28 (ramo `fix/editor-icona-pagina`). Il prototipo aggiunge quanti link la nominano: l'app non ha quel conto alla rinomina |
 | 3 | Freccia giù nel titolo | titolo → titolo della pagina | 4441, banda 2529 | Il prototipo porta il cursore nel testo, ma la sua banda dice «alle proprietà». L'app porta alla prima proprietà, e ora la banda dice «alle proprietà»; senza voci sotto il titolo porta al testo e dice «scende nel testo» | uguale | Corretto il 2026-11-28 (ramo `fix/editor-icona-pagina`): si tiene ciò che dice la banda del prototipo, che è anche ciò che fa l'app; il cursore del prototipo nel testo è la sua svista |
-| 4 | Titolo svuotato | titolo → titolo della pagina | 292, 4445 | Il prototipo mostra «Senza titolo» grigio, e la briciola dice lo stesso. Il banco mostra il campo vuoto, senza segnaposto | diverso | Nel banco il segnaposto manca |
+| 4 | Titolo svuotato | titolo → titolo della pagina | 292, 4445 | Il titolo svuotato dice «Senza titolo» in grigio, come il prototipo (`.ptitle:empty`) | uguale | Corretto il 2026-11-29: il campo ha il segnaposto (prova in `page/header.dom.test.ts`) |
 | 5 | Titolo in Lettura | titolo → titolo della pagina | 2744 | In Lettura il titolo non è un campo: la scrittura non entra | uguale | Nel banco il titolo è un'intestazione. Il 28/11 l'esito è dal codice: la sonda non trova il titolo in Lettura |
 | 6 | Clic sull'icona della pagina | icona → icona della pagina | 4354, 2842–2852 | Pannello piccolo sotto l'icona, con tre schede (Figure, Emoji, Togli), ricerca e griglia, nell'app come nel prototipo | uguale | Corretto il 2026-11-28 (ramo `fix/editor-icona-pagina`); voce del banco `icona`. Le figure sono le 15 dell'app (`fub:<nome>`), non le 16 del prototipo |
 | 7 | Icona: Tab e Invio | icona → icona della pagina | 2842 | Invio apre il pannello; il fuoco va nella ricerca | uguale |  |
@@ -63,10 +68,10 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 9 | Scrivere nella ricerca dell'icona | ricerca → campo di ricerca | 2845 | La ricerca filtra figure ed emoji: «casa» lascia una figura e 🏠. Il prototipo non filtra niente | uguale | Corretto il 2026-11-28: la ricerca filtra la scheda aperta, figure o emoji |
 | 10 | Clic su una figura | figura → figura | 2848–2849 | L'icona diventa la figura, il pannello si chiude, il fuoco torna sull'icona, avviso «Scritto: icon: fub:cal…» | uguale | Corretto il 2026-11-28. Nell'avviso il valore sta fra «» invece che in `<code>`: l'avviso dell'app è testo semplice |
 | 11 | Clic su un'emoji | emoji → emoji | 2848 | Come la riga 10, con l'emoji | uguale | Corretto il 2026-11-28, come la riga 10 |
-| 12 | Togli l'icona | voce Togli → voce Togli l'icona | 2847 | La nota resta senza icona, con l'avviso «Tolta l'icona…» | diverso | Corretto il 2026-11-28 l'avviso: `icon:` esce dal frontmatter. La nota del banco ha il tipo Viaggio e mostra l'icona del tipo: è la regola dei tipi dell'app (`note-conventions.md`), tenuta; una nota senza tipo resta senza icona |
+| 12 | Togli l'icona | voce Togli → voce Togli l'icona | 2847 | La nota resta senza icona, con l'avviso «Tolta l'icona…» | tenuto | tenuto: una regola delle note: senza `icon:` una nota col tipo mostra l'icona del tipo (`note-conventions.md`); il prototipo non ha i tipi. `icon:` esce dal frontmatter e l'avviso lo dice (corretto il 2026-11-28); una nota senza tipo resta senza icona |
 | 13 | Esc chiude il pannello dell'icona | pannello → pannello | 2575, 4391 | Chiude; il fuoco torna sull'icona | uguale |  |
 | 14 | Clic fuori dal pannello | pannello → pannello | 4336 | Chiude | uguale | Nel banco il clic porta anche il cursore nel testo |
-| 15 | Nota senza icona: «Aggiungi un'icona» | icona → strumento della testata | 1575 | Il prototipo ha sempre l'icona. Il banco mostra lo strumento «Aggiungi un'icona», che apre lo stesso pannello | diverso | Il prototipo non ha lo stato senza icona |
+| 15 | Nota senza icona: «Aggiungi un'icona» | icona → strumento della testata | 1575 | Il prototipo ha sempre l'icona. Il banco mostra lo strumento «Aggiungi un'icona», che apre lo stesso pannello | tenuto | tenuto: l'app ha uno stato che il prototipo non ha: una nota senza icona né tipo mostra lo strumento, che apre lo stesso pannello dell'icona |
 | 16 | Clic sul nome di una proprietà | nome → nome della proprietà | 2774, 4356, 2812–2815 | Menu con l'intestazione (nome · tipo), Rinomina, Tipo, Togli dall'evidenza, Togli dalla nota. Il fuoco va sulla prima voce | uguale | Le intestazioni dipendono dal tipo dei dati di prova |
 | 17 | Menu: Rinomina | voce → voce Rinomina | 2814 | Prototipo: solo un avviso («Rinomina la proprietà in ogni nota…»), nessun nome cambia. Banco: apre il campo «Nuovo nome di «stato»» e rinomina davvero | tenuto | L'app fa l'azione vera, il prototipo la annuncia soltanto |
 | 18 | Menu: Tipo | voce → voce Tipo | 2814 | Prototipo: sottomenu con 10 tipi. Banco: 11 tipi (Testo, Numero, Selezione, Stato, Casella, Data, Data e ora, Elenco, Etichette, Relazione, URL), senza «Persone». Il fuoco resta nel sottomenu, sul tipo in vigore | tenuto | «Persone» non è un tipo del registro dei tipi (`PropertyType`): l'app lo riconosce dal valore, una lista di link a persone. Aggiungerlo cambia il contratto del nucleo, fuori da questo lavoro. Il fuoco perso è corretto il 28/11 (ramo `fix/editor-proprieta-gesti`), con la prova in `menu.dom.test.ts` |
@@ -85,7 +90,7 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 31 | «Aggiungi»: proprietà suggerita (Priorità) | voce → voce | 2818 | Aggiunge la proprietà col tipo del registro. Le proposte sono quelle del registro del vault, non un elenco fisso | uguale | corretto (`page/properties/add-menu.dom.test.ts`); il prototipo ha cinque nomi d'esempio |
 | 32 | «Aggiungi»: Esc | tastiera → tastiera | 2575 | Esc chiude il menu; la nota resta com'era | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
 | 33 | «Aggiungi»: un tipo Numero apre il campo | voce → voce | 2819 | Il tipo si dichiara nel registro del vault e il campo del numero si apre subito | uguale | corretto (`page/properties/add-menu.dom.test.ts`) |
-| 34 | «Altre N proprietà»: apre e chiude | pulsante → pulsante | 2775–2776 | Apre e chiude in entrambi. Il prototipo perde il fuoco; l'app lo tiene sul pulsante | diverso | Corretto il 2026-11-28 (ramo `fix/editor-icona-pagina`): il fuoco perso del prototipo è una svista, l'app lo tiene dov'era |
+| 34 | «Altre N proprietà»: apre e chiude | pulsante → pulsante | 2775–2776 | Apre e chiude in entrambi. Il prototipo perde il fuoco; l'app lo tiene sul pulsante | tenuto | tenuto: il prototipo perde il fuoco per una svista; l'app lo tiene sul pulsante, come chiede l'accessibilità (corretto il 2026-11-28, ramo `fix/editor-icona-pagina`) |
 | 35 | Stato: clic sul valore | valore → valore | 2796–2801 | Elenco a gruppi (Da fare, In corso, Fatto) con «Cerca o crea un'opzione…». Banco: stesso elenco, con il segno ✓ sulla scelta attuale | uguale | Le opzioni dipendono dai dati di prova |
 | 36 | Stato: scrivere per cercare | campo → campo | 2796 | Filtra e propone «Crea «fa»…» | uguale |  |
 | 37 | Stato: scegliere un'opzione | opzione → opzione | 2796–2800 | Imposta l'opzione e avvisa «Scritto nel frontmatter: stato: Fatto». Nel banco l'opzione è «Arrivata» (il gruppo Fatto della scena non ha un'opzione «Fatto») | uguale | Avviso aggiunto il 28/11, prova in `editors.dom.test.ts`. Nel prototipo la riga del file è in `<code>`, nell'app è testo semplice |
@@ -105,57 +110,57 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 | 51 | Persone: nome nuovo | voce → voce | 2802 | Crea la nota nella cartella delle persone (Persone/Chiara Neri.md), la lega e avvisa. Prototipo: «Creata Persone/Chiara Neri.md.»; banco: «Creata Persone/Chiara Neri.md e aggiunta.» | uguale | Corretto il 28/11, prova in `editors.dom.test.ts`. Se la nota non si crea, il riquadro lo dice e il valore non cambia |
 | 52 | Relazione: clic sul valore | valore → valore | 2803 | Il clic sul nome di una nota legata apre la nota; il clic sul resto del valore apre l'elenco delle note con le spunte | uguale | Stessa regola dei due lati. Nella scena del banco la nota legata («Il libro perduto») non c'è e si apre vuota |
 | 53 | Relazione: spuntare una nota | voce → voce | 2803 | Spunta o toglie; l'elenco resta aperto (verificato nel banco) | uguale |  |
-| 54 | Relazione: clic sul nome della nota | nome → nome | 2803, 3280 | Prototipo: avviso «Apre «Biblioteca civica» in questo riquadro…», la nota non cambia. Banco: apre la nota «Dune» | diverso |  |
+| 54 | Relazione: clic sul nome della nota | nome → nome | 2803, 3280 | Prototipo: avviso «Apre «Biblioteca civica» in questo riquadro…», la nota non cambia. Banco: apre la nota «Dune» | tenuto | tenuto: l'app fa la cosa vera: apre la nota, il prototipo mostra solo l'avviso |
 | 55 | Numero: clic sul valore | valore → valore | 2804–2806 | Campo con il numero selezionato | uguale |  |
 | 56 | Numero: scrivere e Invio | campo → campo | 2807–2808 | Salva il valore nuovo (5.000 € nel prototipo, 5000 nel banco) | uguale |  |
 | 57 | Numero: Esc | campo → campo | 2808 | Annulla e torna il valore di prima | uguale |  |
 | 58 | Numero: testo non numerico e Invio | campo → campo | 2807 | Avviso «Non è un numero: il valore resta quello di prima.» | uguale |  |
-| 59 | Testo: clic sul valore | valore → valore | 2796 | Prototipo: il clic non fa niente, perché non c'è un editor del testo. Banco: apre il campo di testo | diverso |  |
-| 60 | Testo: Tab sul valore e Invio | tastiera → tastiera | 2774 | Prototipo: Invio non fa niente. Banco: apre il campo di testo | diverso |  |
-| 61 | Casella: clic sul valore | valore → valore | 2796 | Prototipo: «Sì» o «No» come testo, il clic non fa niente. Banco: la casella passa a «Sì» e il file scrive «true» | diverso | Il 21/11 la casella restava su «No» |
-| 62 | Indirizzo (URL): clic sul valore | valore → valore | 2796 | Prototipo: il clic non fa niente. Banco: apre una scheda con l'indirizzo | diverso | Nel banco la scheda è esterna |
+| 59 | Testo: clic sul valore | valore → valore | 2796 | Prototipo: il clic non fa niente, perché non c'è un editor del testo. Banco: apre il campo di testo | tenuto | tenuto: l'app fa la cosa vera: il valore si scrive, il prototipo non ha l'editor del testo |
+| 60 | Testo: Tab sul valore e Invio | tastiera → tastiera | 2774 | Prototipo: Invio non fa niente. Banco: apre il campo di testo | tenuto | tenuto: l'app fa la cosa vera: come la riga 59, da tastiera |
+| 61 | Casella: clic sul valore | valore → valore | 2796 | Prototipo: «Sì» o «No» come testo, il clic non fa niente. Banco: la casella passa a «Sì» e il file scrive «true» | tenuto | tenuto: l'app fa la cosa vera: la casella cambia e il file scrive `true`, il prototipo mostra solo il testo |
+| 62 | Indirizzo (URL): clic sul valore | valore → valore | 2796 | Prototipo: il clic non fa niente. Banco: apre una scheda con l'indirizzo | tenuto | tenuto: l'app fa la cosa vera: apre l'indirizzo, il prototipo non fa niente |
 | 63 | Etichette: clic sul valore | valore → valore | 2796 | Prototipo: nessun editor per le etichette. Banco: l'etichetta non si può creare, perché «Aggiungi una proprietà» non apre il menu (riga 27) | non provabile sul banco | Vedi riga 27; la sonda del 28/11 non trova la riga «tags» nella testata |
-| 64 | Selezione: clic sul valore | valore → valore | 2796 | Prototipo: nessun editor per la selezione, il clic non fa niente. Banco: elenco delle opzioni con il segno ✓ sulla scelta attuale | diverso |  |
-| 65 | Selezione: scrivere un'opzione nuova | campo → campo | 2796 | Prototipo: non succede niente. Banco: «Crea «Media» con un colore libero» | diverso |  |
-| 66 | «Modificata …» nella riga dei dati | dato → dato | 2793 | Prototipo: apre l'ispettore sulla scheda Cronologia. Banco: è solo testo, non c'è un'azione da cliccare | manca nell'app | Dal codice: «Modificata» è una parte senza azione (`note-facts.ts`) |
+| 64 | Selezione: clic sul valore | valore → valore | 2796 | Prototipo: nessun editor per la selezione, il clic non fa niente. Banco: elenco delle opzioni con il segno ✓ sulla scelta attuale | tenuto | tenuto: l'app fa la cosa vera: l'elenco delle opzioni con la scelta attuale, il prototipo non ha l'editor |
+| 65 | Selezione: scrivere un'opzione nuova | campo → campo | 2796 | Prototipo: non succede niente. Banco: «Crea «Media» con un colore libero» | tenuto | tenuto: l'app fa la cosa vera: crea l'opzione, il prototipo non fa niente |
+| 66 | «Modificata …» nella riga dei dati | dato → dato | 2793 | Apre l'ispettore sulla scheda Cronologia, come il prototipo (`data-insp`) | uguale | Corretto il 2026-11-29: ogni parte della riga è un pulsante (prova in `note-facts.test.ts`). Senza la scheda Cronologia un avviso lo dice |
 | 67 | «N collegamenti» o «in entrata» | dato → dato | 2793 | Apre l'ispettore sulla scheda Collegamenti, in entrambi (verificato) | uguale |  |
-| 68 | «N commenti» nella riga dei dati | dato → dato | 2793 | Prototipo: apre la scheda Commenti. Banco: nella riga non c'è il conteggio dei commenti | manca nell'app |  |
-| 69 | Clic su un'etichetta | etichetta → etichetta | 2793, 4360 | Prototipo: avviso «Cerca tag:… nel vault…». Banco: apre la ricerca dell'etichetta | diverso | Il 21/11 non succedeva niente. Nel banco le etichette della riga sono quelle del vault di prova (#tema, #banco) |
+| 68 | «N commenti» nella riga dei dati | dato → dato | 2793 | La riga conta le discussioni aperte della nota («2 commenti» nella scena del banco, «1 commento» al singolare) e il clic apre la scheda Commenti, come il prototipo | uguale | Corretto il 2026-11-29: il conto lo fa l'editor poco dopo l'ultima battuta (`comments/count.ts`, prove in `note-facts.test.ts` e `comments/discussions.dom.test.ts`) |
+| 69 | Clic su un'etichetta | etichetta → etichetta | 2793, 4360 | Prototipo: avviso «Cerca tag:… nel vault…». Banco: apre la ricerca dell'etichetta | tenuto | tenuto: l'app fa la cosa vera: cerca l'etichetta, il prototipo mostra solo l'avviso |
 | 70 | Tab e Invio su «N collegamenti» | tastiera → tastiera | 2793 | Apre la scheda Collegamenti, in entrambi (verificato) | uguale |  |
-| 71 | Tab e Invio su un'etichetta | tastiera → tastiera | 2793 | Prototipo: avviso. Banco: apre la ricerca dell'etichetta, come la riga 69 | diverso | Il 21/11 non succedeva niente |
-| 72 | Selezione di testo e Ctrl Alt M | scorciatoia → scorciatoia | 3226–3232, 4403 | Prototipo: il testo selezionato si segna e si apre il campo del commento. Banco: il primo commento chiede prima il nome («Il tuo nome»), che finisce nel file della nota | diverso |  |
-| 73 | Ctrl Alt M con il cursore in un blocco | scorciatoia → scorciatoia | 3233, 4403 | Prototipo: commenta l'intero blocco. Banco: stessa richiesta del nome, poi il campo del blocco | diverso |  |
-| 74 | Campo del commento: Ctrl Invio | campo → campo | 3239 | Prototipo: il commento entra nel testo, con l'avviso «Commento scritto nel testo…». Banco: dopo il nome, il commento entra nel testo col nome («@Prova …»), senza avviso | diverso | Il 21/11 non provabile; il 28/11 la sonda scrive prima il nome |
+| 71 | Tab e Invio su un'etichetta | tastiera → tastiera | 2793 | Prototipo: avviso. Banco: apre la ricerca dell'etichetta, come la riga 69 | tenuto | tenuto: l'app fa la cosa vera: come la riga 69, da tastiera |
+| 72 | Selezione di testo e Ctrl Alt M | scorciatoia → scorciatoia | 3226–3232, 4403 | Prototipo: il testo selezionato si segna e si apre il campo del commento. Banco: il primo commento chiede prima il nome («Il tuo nome»), che finisce nel file della nota | tenuto | tenuto: una regola del Markdown: il nome entra nel file come `@Nome` del CriticMarkup (`{>>@Nome …<<}`), e Fub lo chiede una volta sola, prima del primo commento; poi il campo è quello del prototipo |
+| 73 | Ctrl Alt M con il cursore in un blocco | scorciatoia → scorciatoia | 3233, 4403 | Prototipo: commenta l'intero blocco. Banco: stessa richiesta del nome, poi il campo del blocco | tenuto | tenuto: una regola del Markdown, come la riga 72 |
+| 74 | Campo del commento: Ctrl Invio | campo → campo | 3239 | Il commento entra nel testo col nome («@Prova …»), con l'avviso «Commento scritto nel testo: …» e il Markdown scritto | uguale | Corretto il 2026-11-29 (prova in `comments/discussions.dom.test.ts`, testi in `comments/notice.ts`). Il 21/11 non provabile; il 28/11 la sonda scrive prima il nome |
 | 75 | Campo del commento: Invio | campo → campo | 3239 | Va a capo nel campo, non invia, in entrambi | uguale | Il 21/11 non provabile |
-| 76 | Campo del commento: «Commenta» | pulsante → pulsante | 3238 | Prototipo: invia e avvisa. Banco: invia, senza avviso | diverso | Il 21/11 non provabile |
+| 76 | Campo del commento: «Commenta» | pulsante → pulsante | 3238 | Invia e avvisa «Commento scritto nel testo: …», come la riga 74 | uguale | Corretto il 2026-11-29, come la riga 74 |
 | 77 | Campo del commento vuoto: «Commenta» | pulsante → pulsante | 3238 | Prototipo: non fa niente. Banco: il pulsante è disattivato, quindi non si clicca | uguale |  |
 | 78 | Campo del commento: Esc | tastiera → tastiera | 2575, 3236 | Chiude il campo e riporta il fuoco nel testo. Il prototipo toglie anche il segno; nel banco non è stato controllato | uguale | Il 28/11: il campo si chiude, il fuoco torna nel testo e il testo scelto resta senza segno |
-| 79 | Campo del commento: clic fuori | pannello → pannello | 4336, 3236 | Prototipo: chiude e toglie il segno. Banco: il campo resta aperto | diverso |  |
+| 79 | Campo del commento: clic fuori | pannello → pannello | 4336, 3236 | Il clic fuori dal riquadro chiude il campo e non scrive niente, come il prototipo | uguale | La sonda del 28/11 cliccava dentro il riquadro: ora clicca su una parola fuori |
 | 80 | Clic sul segno nel testo | segno → segno | 3245, 4361 | Prototipo: apre la discussione (verificato). App: il clic sul testo commentato apre la discussione e lascia il cursore dove cade; un clic che sceglie del testo no | uguale | Corretto il 28/11 (`fix/editor-anim-blocchi`, prova in `comments/discussions.dom.test.ts`); prima il clic portava solo il cursore dentro il segno |
 | 81 | Clic sulla bolla nel margine | bolla → bolla | 3245, 4361 | Apre la discussione in entrambi (verificato) | uguale |  |
-| 82 | Discussione: risposta con Ctrl Invio | campo → campo | 3249 | Aggiunge il messaggio. Prototipo: avviso «Risposta aggiunta in coda». App: la risposta porta l'autore; se Fub non conosce il nome lo chiede come al primo commento. Nessun avviso, come al primo commento (74, 76) | diverso | Il nome corretto il 28/11 (`fix/editor-anim-blocchi`, prova in `comments/discussions.dom.test.ts`); prima la risposta era scritta senza nome |
-| 83 | Discussione: pulsante «Rispondi» | pulsante → pulsante | 3249 | Aggiunge il messaggio (verificato), senza avviso nel banco | diverso |  |
+| 82 | Discussione: risposta con Ctrl Invio | campo → campo | 3249 | Aggiunge il messaggio, col nome, e avvisa «Risposta aggiunta in coda: …», come il prototipo. Se Fub non conosce il nome lo chiede come al primo commento | uguale | Corretto il 2026-11-29 l'avviso (prova in `comments/discussions.dom.test.ts`); il nome il 28/11 (`fix/editor-anim-blocchi`) |
+| 83 | Discussione: pulsante «Rispondi» | pulsante → pulsante | 3249 | Aggiunge il messaggio e avvisa, come la riga 82 | uguale | Corretto il 2026-11-29, come la riga 82 |
 | 84 | Discussione: Risolvi | pulsante → pulsante | 3260–3266 | Il segno esce dal testo e la discussione va in archivio, con l'avviso e «Annulla» | uguale | Le parole dell'avviso sono diverse |
 | 85 | Discussione risolta: Annulla | avviso → avviso | 3260 | Tornano bolle e segni (verificato in entrambi) | uguale |  |
 | 86 | Discussione: Elimina | pulsante → pulsante | 3260 | Toglie segni e messaggi, con avviso e «Annulla» | uguale |  |
-| 87 | Discussione: «Link» | pulsante → nessuno | 3256 | Prototipo: copia il link al commento, con avviso. Banco: nessuna azione Link (ci sono Risolvi ed Elimina) | manca nell'app |  |
+| 87 | Discussione: «Link» | pulsante → nessuno | 3256 | Copia il link al commento («[[Nota#^id]]») e avvisa; se il blocco non ha un id, lo scrive in un passo d'annullamento suo e l'avviso lo dice. Azioni: Risolvi, Link, Elimina, come il prototipo | uguale | Corretto il 2026-11-29 (`comments/link.ts`, prova in `comments/discussions.dom.test.ts`). Il prototipo copia un indirizzo inventato; l'app scrive un link a un blocco, che è Markdown |
 | 88 | Scheda Commenti: clic su una scheda | scheda → scheda | 3367, 4361 | Apre la discussione della scheda, in entrambi (verificato) | fuori dal lavoro | Fuori dal foglio della cornice (l'ispettore); il 21/11: uguale |
 | 89 | Scheda Commenti: «Svuota i risolti» | pulsante → pulsante | 3367–3388 | Prototipo: non c'è, c'è solo l'elenco «Risolti N». Banco: il pulsante c'è | fuori dal lavoro | Fuori dal foglio della cornice (l'ispettore); il 21/11: diverso |
-| 90 | Tasto destro su un commento | menu → menu | 4284, 4267 | Prototipo: menu «Commento» con Apri la discussione, Risolvi, Copia il testo commentato. Banco: il menu del paragrafo (Incolla, Trasforma il blocco…) | diverso |  |
+| 90 | Tasto destro su un commento | menu → menu | 4284, 4267 | Menu «Commento» con Apri la discussione, Risolvi, Copia il testo commentato | uguale | Già nel codice prima di questo giro; la sonda del 2026-11-29 lo conferma |
 | 91 | Pulsante «Commenti» nella barra | pulsante → nessuno | 1553, 4350 | Prototipo: pulsante con il numero dei commenti, apre la scheda Commenti. Banco: nella barra non c'è | fuori dal lavoro | Fuori dal foglio della cornice (la barra del titolo); il 21/11: manca nell'app |
 | 92 | Scheda Commenti senza commenti | testo → testo | 3367–3388 | «Nessun commento aperto. Seleziona del testo e premi Ctrl Alt M.» | fuori dal lavoro | Fuori dal foglio della cornice (l'ispettore); il 21/11: uguale |
-| 93 | Clic semplice su un link | link → link | 4368, 3280 | Prototipo: avviso «Apre «…» in questo riquadro…», la nota non cambia. Banco: il cursore entra nel link, senza altro effetto | diverso |  |
-| 94 | Ctrl clic su un link | link → link | 4368 | Prototipo: avviso «Apre «…» a lato». Banco: apre la nota «Benvenuto» nella stessa scheda | diverso |  |
+| 93 | Clic semplice su un link | link → link | 4368, 3280 | Prototipo: avviso «Apre «…» in questo riquadro…», la nota non cambia. Banco: il cursore entra nel link, senza altro effetto | tenuto | tenuto: una regola dei link (`editor-links.md`): sul testo che si scrive il clic semplice mette il cursore, Ctrl col clic apre. Il prototipo mostra solo l'avviso |
+| 94 | Ctrl clic su un link | link → link | 4368 | Prototipo: avviso «Apre «…» a lato». Banco: apre la nota «Benvenuto» nella stessa scheda | tenuto | tenuto: l'app fa la cosa vera: apre la nota; «a lato» è nel menu del link e nella sbirciata. Il prototipo mostra solo l'avviso |
 | 95 | Alt clic su un link: la sbirciata | link → sbirciata | 3284–3288, 4368 | La sbirciata si apre in entrambi. Nel banco per una nota che non esiste dice «non c'è ancora» e propone «Crea la nota» | uguale |  |
-| 96 | Sbirciata: «Apri qui» | pulsante → pulsante | 3290 | Prototipo: avviso «Apre «…» in questo riquadro». Banco: apre la nota nel riquadro | diverso | Il 21/11 non provabile; il 28/11 il link punta a una nota che c'è |
-| 97 | Sbirciata: «A lato» | pulsante → pulsante | 3290 | Prototipo: avviso «Apre «…» in un riquadro a lato». Banco: apre la nota in un riquadro a lato | diverso | Come la riga 96 |
+| 96 | Sbirciata: «Apri qui» | pulsante → pulsante | 3290 | Prototipo: avviso «Apre «…» in questo riquadro». Banco: apre la nota nel riquadro | tenuto | tenuto: l'app fa la cosa vera: apre la nota, il prototipo mostra solo l'avviso |
+| 97 | Sbirciata: «A lato» | pulsante → pulsante | 3290 | Prototipo: avviso «Apre «…» in un riquadro a lato». Banco: apre la nota in un riquadro a lato | tenuto | tenuto: l'app fa la cosa vera: apre la nota a lato, il prototipo mostra solo l'avviso |
 | 98 | Sbirciata: chiudere con la X | pulsante → pulsante | 3290 | Chiude in entrambi (verificato) | uguale |  |
 | 99 | Sbirciata: Esc | tastiera → tastiera | 4394 | Chiude la sbirciata in entrambi. Con il puntatore ancora sul link resta la scheda di anteprima | uguale |  |
-| 100 | Passaggio su un link, senza Ctrl | link → link | 3297 | Prototipo: nessuna scheda in Scrittura, solo la banda con le scorciatoie. Banco: la scheda di anteprima compare anche senza Ctrl | diverso |  |
+| 100 | Passaggio su un link, senza Ctrl | link → link | 3297 | Nessuna scheda in Scrittura senza Ctrl, come il prototipo; Ctrl premuto sopra il link la apre | uguale | Corretto il 2026-11-29 (`link-card.ts`, prova in `link-card.test.ts`). In Lettura il passaggio da solo apre la scheda (102) |
 | 101 | Ctrl tenuto sopra un link: anteprima | link → link | 3297, 3292 | La scheda compare in entrambi (verificato) | uguale |  |
 | 102 | Lettura: passaggio su un link | link → link | 3297 | La scheda compare in entrambi (verificato) | uguale |  |
 | 103 | Esc chiude la scheda di anteprima | tastiera → tastiera | 4393 | Chiude in entrambi (verificato) | uguale |  |
-| 104 | Tasto destro su un link | menu → menu | 4283 | Prototipo: menu «Link alla nota» con Apri, Apri a lato, Sbircia, Copia il link, Togli il link. Banco: stesse voci, più Anteprima e Modifica il link… | diverso |  |
+| 104 | Tasto destro su un link | menu → menu | 4283 | Stesse voci nell'ordine del prototipo: Apri, Apri a lato, Sbircia, Copia il link, Togli il link; in più Anteprima e Modifica il link… | tenuto | tenuto: l'app fa di più: Anteprima e «Modifica il link…» sono funzioni vere che il prototipo non ha. L'ordine corretto il 2026-11-29 (prova in `link-menu.dom.test.ts`) |
 | 105 | Tasto destro su una persona | menu → nessuno | 4285 | Nella scena del banco la ricerca non trova una persona cliccabile nel testo | non provabile sul banco | Le persone nei valori si aprono come nella riga 48 |
 | 106 | Ispettore: clic su una nota collegata | nota → nota | 4368, 1598 | Prototipo: apre la sbirciata (verificato). Banco: apre la nota «Nota lunga» nella scheda | fuori dal lavoro | Fuori dal foglio della cornice (l'ispettore); il 21/11: diverso |
 | 107 | Pulsante «Ispettore» | pulsante → pulsante | 4349, 1500 | Nasconde e mostra in entrambi (verificato) | fuori dal lavoro | Fuori dal foglio della cornice (la barra del titolo e l'ispettore); il 21/11: uguale |
@@ -177,22 +182,28 @@ nell'app sul banco. È una misura: le differenze si correggono in task separati.
 
 ## Riassunto
 
-- Gesti in tabella: 122.
-- Uguali: 44. Diversi: 48. Manca nell'app: 5. Non provabili sul banco: 4.
-  Fuori dal lavoro: 21.
+- Uguali: 72.
+- Diversi: 0.
+- Tenuti di proposito: 25.
+- Mancanti nell'app: 0.
+- Non provabili sul banco: 4.
+- Fuori dal lavoro: 21.
+- Totale dei gesti: 122.
 
 ## I cinque più visibili per chi usa Fub
 
-1. Corretti il 28/11: «Aggiungi una proprietà» (righe 27-33) apre il menu,
-   e togliere una proprietà (riga 21) offre «Annulla».
-2. Il primo commento (righe 72-79): il banco chiede il nome, il pulsante
-   Commenta resta spento finché il nome è vuoto, il clic fuori non chiude il
-   campo, e l'invio non dà avviso. Le risposte si scrivono senza nome (riga 82).
-3. Il segno del commento nel testo (riga 80): si vede, ma il clic non apre la
-   discussione; c'è solo la bolla nel margine.
-4. Il menu della proprietà da tastiera (righe 18, 22, 23): aperto il
-   sottomenu Tipo, il fuoco esce dal menu e la freccia sinistra non torna
-   indietro.
+1. **Corretto il 28/11: «Aggiungi una proprietà».** Apre il menu con nome e
+   tipo (righe 27-33), e togliere una proprietà offre «Annulla» (riga 21).
+2. **Corretto il 29/11: scrivere un commento.** Ctrl Invio, «Commenta» e le
+   risposte dicono con un avviso che cosa è finito nel file (righe 74, 76, 82,
+   83); il clic fuori chiude il campo (riga 79). Il nome, chiesto una volta
+   prima del primo commento, resta: finisce nel file (righe 72, 73, tenuti).
+3. **Corretto il 29/11: la riga dei dati.** «Modificata» apre la Cronologia,
+   e «N commenti» c'è e apre i Commenti, come nel prototipo (righe 66, 68).
+4. **Corretto il 29/11: «Link» nella discussione.** Copia un link al blocco
+   del commento, `[[Nota#^id]]`, e scrive l'id se manca (riga 87).
+5. **Corretto il 29/11: la scheda del link in Scrittura.** Non compare più a
+   ogni passaggio: si apre con Ctrl tenuto, come nel prototipo (riga 100).
 
 ## Limiti della prova
 

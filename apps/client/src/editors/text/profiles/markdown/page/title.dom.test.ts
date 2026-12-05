@@ -17,6 +17,7 @@ import { renamedPageName } from "../../../../../state/page-rename";
 import corpus from "../../../../../__fixtures__/corpus-syntax.json";
 import "../../../../../i18n/strings";
 import { parsedView } from "../test-support";
+import { plainText, type NoticeMessage } from "../../../../../ui/notify";
 
 // Il titolo e il primo H1 (T7): il titolo è il nome del file, e un primo H1
 // che dice la stessa cosa si ripiega nel titolo, in Scrittura e in Lettura.
@@ -42,7 +43,7 @@ interface Page {
 function mount(
   doc: string,
   page: Page,
-  options: { readOnly?: boolean; plain?: boolean; renamedPage?: (name: string) => string; notify?: (message: string, tone: string) => void } = {},
+  options: { readOnly?: boolean; plain?: boolean; renamedPage?: (name: string) => string; notify?: (message: NoticeMessage, tone: string) => void } = {},
 ): EditorView {
   const pageOptions = {
     page: () => page.name,
@@ -76,7 +77,7 @@ function mount(
 }
 
 const page = (name: string, answer: string | null = null): Page => ({ name, renames: [], answer });
-const titleOf = (view: EditorView) => view.dom.querySelector<HTMLInputElement>("input.cm-fub-page-title")!;
+const titleOf = (view: EditorView) => view.dom.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title")!;
 const press = (target: HTMLElement, key: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -168,7 +169,7 @@ describe("il titolo e la rinomina", () => {
     const doc = "---\na: 1\n---\n# Mostra\n\nTesto";
     const note = { ...page("Mostra"), refusal: { kind: "permission_denied", message: "il vault è di sola lettura" } };
     const notices: Array<[string, string]> = [];
-    const view = mount(doc, note, { notify: (message, tone) => notices.push([message, tone]) });
+    const view = mount(doc, note, { notify: (message, tone) => notices.push([plainText(message), tone]) });
     const title = titleOf(view);
     title.focus();
     title.value = "Mostra d'estate";
@@ -249,6 +250,19 @@ describe("il titolo e la rinomina", () => {
     expect(note.renames).toEqual(["Altro"]);
     expect(view.state.doc.toString()).toBe(doc);
     expect(titleOf(view).value).toBe("Mostra");
+  });
+
+  it("il fuoco dal mouse si segna e quello dalla tastiera no, così la pelle dà l'alone solo al secondo", () => {
+    const view = mount("Testo", page("Mostra"));
+    const title = titleOf(view);
+    document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    title.focus();
+    expect(title.dataset.pointer).toBe("");
+    title.blur();
+    expect(title.dataset.pointer).toBeUndefined();
+    press(document.body, "Tab");
+    title.focus();
+    expect(title.dataset.pointer).toBeUndefined();
   });
 
   it("in sola lettura il titolo non si modifica", () => {

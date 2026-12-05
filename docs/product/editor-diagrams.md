@@ -48,7 +48,8 @@ scrivono nel sorgente (una modifica, un passo d'annulla); Esc la rimette com'era
 Il titolo si aggiunge, si riscrive o si toglie nel frontmatter del recinto; un
 frontmatter che resta vuoto se ne va; caratteri che YAML leggerebbe in un altro
 modo (`:`, `#`, virgolette) vanno fra virgolette. Vuota non occupa spazio; col
-sorgente aperto mostra il suo invito. Dalla tastiera il titolo si scrive nel
+sorgente aperto mostra il suo invito, ma soltanto sotto un disegno: un sorgente
+che non si è ancora disegnato ha la riga dell'errore e nessuna didascalia. Dalla tastiera il titolo si scrive nel
 sorgente, nella riga `title:`: la didascalia non sta nel percorso di Tab, che
 nell'editor è della nota.
 
@@ -120,6 +121,12 @@ Quando la selezione è il solo blocco del diagramma:
 - **Spazio** lo ingrandisce (e non scrive mai al posto del recinto);
 - **Ctrl C** lo copia come immagine;
 - il tasto **Menu** o **Maiusc F10** apre il suo menu.
+
+Col diagramma scelto, o col cursore nel suo sorgente, la barra di formato ha
+il gruppo **Diagramma**: Stile apre il menu dello stile sotto il pulsante,
+Sorgente apre il sorgente o lo chiude come «Fatto» (in sola lettura non c'è),
+Ingrandisci lo porta a schermo intero. Un recinto `mermaid` che non si
+disegna (la sintassi dei diagrammi spenta) resta nel gruppo Codice.
 
 ## Copia come immagine
 

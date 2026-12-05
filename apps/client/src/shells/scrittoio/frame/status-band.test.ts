@@ -12,7 +12,7 @@ const world = vi.hoisted(() => ({
   statusAsked: 0,
   settings: (): Promise<unknown> => Promise.resolve([]),
   settingsAsked: 0,
-  dirty: [] as string[],
+  summary: { state: "salvato", count: 0 } as { state: string; count: number },
   sessionListeners: new Set<() => void>(),
   settingListeners: new Set<(event: { key: string }) => void>(),
   languageListeners: new Set<() => void>(),
@@ -86,7 +86,7 @@ vi.mock("../../../ui/menu", () => ({
 }));
 vi.mock("../../../state/document-session", () => ({
   documentSessions: {
-    dirtyIds: () => world.dirty,
+    saveSummary: () => world.summary,
     subscribe: (listener: () => void) => {
       world.sessionListeners.add(listener);
       return () => world.sessionListeners.delete(listener);
@@ -172,7 +172,7 @@ beforeEach(() => {
   world.settings = () => Promise.resolve([]);
   world.statusAsked = 0;
   world.settingsAsked = 0;
-  world.dirty = [];
+  world.summary = { state: "salvato", count: 0 };
   world.sessionListeners.clear();
   world.settingListeners.clear();
   world.languageListeners.clear();
@@ -287,20 +287,46 @@ describe("il salvataggio", () => {
     expect(el("status-saving").dataset.tone).toBe("ok");
   });
 
-  it("conta ciò che è aperto e non salvato, non solo il foglio a fuoco", () => {
+  const tell = (state: string, count: number): void => {
+    world.summary = { state, count };
+    for (const listener of world.sessionListeners) listener();
+  };
+
+  it("un documento da salvare si dice con la parola della testata (UX-022)", () => {
     mountStatusBand(life);
-    world.dirty = ["a", "b"];
-    for (const listener of world.sessionListeners) listener();
-    expect(el("status-saving").textContent).toBe('frame.status.unsaved {"count":2}');
+    tell("non_salvato", 1);
+    // La testata dice `save.unsaved` («Non salvato»): la banda lo stesso, non
+    // un secondo nome («Da salvare: 1») per la stessa cosa.
+    expect(el("status-saving").textContent).toBe("save.unsaved");
     expect(el("status-saving").dataset.tone).toBe("busy");
-    world.dirty = [];
-    for (const listener of world.sessionListeners) listener();
+    tell("in_corso", 1);
+    expect(el("status-saving").textContent).toBe("save.saving");
+    tell("salvato", 0);
+    expect(el("status-saving").textContent).toBe("frame.status.saved");
+    expect(el("status-saving").dataset.tone).toBe("ok");
+  });
+
+  it("un salvataggio fallito si dice come in testata, col tono d'avviso (UX-041)", () => {
+    mountStatusBand(life);
+    tell("fallito", 1);
+    expect(el("status-saving").textContent).toBe("save.failed");
+    expect(el("status-saving").dataset.tone).toBe("warn");
+    tell("conflitto", 1);
+    expect(el("status-saving").textContent).toBe("save.conflitto");
+    expect(el("status-saving").dataset.tone).toBe("warn");
+  });
+
+  it("conta ciò che è aperto, non solo il foglio a fuoco, con la stessa parola", () => {
+    mountStatusBand(life);
+    tell("non_salvato", 2);
+    expect(el("status-saving").textContent).toBe('frame.status.many {"state":"save.unsaved","count":2}');
+    tell("salvato", 0);
     expect(el("status-saving").textContent).toBe("frame.status.saved");
   });
 
   it("un evento che non cambia il conto non tocca la voce (T20e)", async () => {
     mountStatusBand(life);
-    world.dirty = ["a"];
+    world.summary = { state: "non_salvato", count: 1 };
     for (const listener of world.sessionListeners) listener();
     const records: MutationRecord[] = [];
     const watch = new MutationObserver((found) => records.push(...found));
@@ -310,7 +336,7 @@ describe("il salvataggio", () => {
     await Promise.resolve();
     records.push(...watch.takeRecords());
     expect(records).toEqual([]);
-    world.dirty = [];
+    world.summary = { state: "salvato", count: 0 };
     for (const listener of world.sessionListeners) listener();
     await Promise.resolve();
     records.push(...watch.takeRecords());
@@ -1204,7 +1230,7 @@ describe("la lingua e lo smontaggio", () => {
     expect(world.sessionListeners.size).toBe(0);
     expect(world.settingListeners.size).toBe(0);
     expect(world.languageListeners.size).toBe(0);
-    world.dirty = ["a"];
+    world.summary = { state: "non_salvato", count: 1 };
     emit("layout");
     emit("vault", "/altro");
     el("vault-path").textContent = "Altro";

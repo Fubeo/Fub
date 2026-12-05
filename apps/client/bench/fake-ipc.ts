@@ -52,9 +52,12 @@ import type {
   QueryExpr,
   Span,
   UiNode,
+  ViewContext,
   ViewUpdate,
 } from "../src/host/contract";
+import { catalogLanguage, resolvedLanguage } from "../src/i18n/strings";
 import { inShellLanguage } from "./fake-english";
+import { statsKind, statsTree } from "./fake-stats";
 import { documentEmbedHtml, frontmatterProperties, LIVE_DOC } from "./live-fixture";
 import { PHOTO_CRAFT, photoResources } from "./photo-fixture";
 import {
@@ -173,6 +176,8 @@ import {
   GRID_PREFERENCES,
   TILES_PARAM,
   MAP_TILE_SETTING,
+  PROOF_QUERIES,
+  PROOF_SETTINGS,
   withSubgroups,
   benchTile,
   PROPERTY_TYPES_SETTING,
@@ -344,6 +349,11 @@ function headingsOf(doc: string): Heading[] {
 /// la Struttura del finto lo legge come il provider vero legge
 /// `active_context` (`fub-features/src/outline.rs`).
 let frontDoc: string | null = null;
+/// L'ultimo contesto pubblicato, intero: le Statistiche ne seguono tutto
+/// (`follows: ContextMask::all()` del provider). Con loro il testo che hanno
+/// contato l'ultima volta, per dirsi vecchie quando è cambiato.
+let frontContext: ViewContext | null = null;
+let statsCounted: string | false | null = null;
 
 type TreeItem = Extract<UiNode, { node: "tree_item" }>;
 
@@ -401,7 +411,7 @@ function outlineTree(): UiNode {
   const headings = headingsOf(frontDoc);
   const incoming = incomingSection(frontDoc);
   if (headings.length === 0) {
-    const empty: UiNode = { node: "empty_state", title: "Nessun heading.", detail: null, action: null };
+    const empty: UiNode = { node: "empty_state", title: "Nessun titolo.", detail: null, action: null };
     return incoming === null ? empty : { node: "stack", dir: "column", gap: 2, children: [empty, incoming] };
   }
   const [roots] = headingItems(headings, 0, 0);
@@ -536,15 +546,6 @@ const TREES: Record<string, UiNode> = {
       },
     ],
   },
-  stats: {
-    node: "stack",
-    dir: "row",
-    gap: 12,
-    children: [
-      { node: "text", content: "412 parole" },
-      { node: "text", content: "2 min di lettura" },
-    ],
-  },
   // La forma di `fub_features::tags` (`list_body`): ogni riga è la voce e la
   // sua spunta per la scelta multipla, col nome «Seleziona #tag».
   tags: {
@@ -596,6 +597,9 @@ const TREES: Record<string, UiNode> = {
         { from: "Diario/2026-08-19.md", to: "Progetti/Il banco che vede.md" },
         { from: "Progetti/Archivio/Prima idea.md", to: "Progetti/Il banco che vede.md" },
       ],
+      // Per cartella, come `groups_for` di `fub_features::graph`: il banco vede la legenda.
+      groups: { "Benvenuto.md": "", "Guida/Sintassi di Fub.md": "Guida", "Guida/Frammenti di codice.md": "Guida", "Diario/2026-08-19.md": "Diario",
+        "Progetti/Il banco che vede.md": "Progetti", "Progetti/Archivio/Prima idea.md": "Progetti/Archivio" },
     },
     fallback: [{ node: "text", content: "Il grafo, per chi non sa disegnarlo." }],
   },
@@ -709,12 +713,12 @@ const options: Options = {
   root: ROOT,
   view: VIEWS,
   commands: BENCH_DECLARED,
-  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING]),
+  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING, ...PROOF_SETTINGS]),
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
   syntaxForms: [...MARKDOWN_SYNTAX],
-  ...(BASE === null ? {} : { customQueries: { "fub.base": (query: unknown) => BASE.query(query) } }),
+  customQueries: { ...PROOF_QUERIES, ...(BASE === null ? {} : { "fub.base": (query: unknown) => BASE.query(query) }) },
   ...(WORKBOOK_DOC === null ? {} : {
     // Il JSON allarga le unioni del contratto (`kind`, `lock`) a `string`.
     gridBytes: WORKBOOK === "large" ? {
@@ -1195,6 +1199,23 @@ function withCells<P extends CellPorts>(ports: P): P {
   };
 }
 
+/// Il sorgente della nota davanti, come lo legge il provider
+/// (`read_document`): `null` senza nota, per un file che non si conta sul
+/// sorgente; `false` per uno che non si legge.
+async function frontSource(context: ViewContext | null): Promise<string | false | null> {
+  const doc = context?.doc ?? null;
+  if (doc === null || statsKind(doc) !== "prose") return null;
+  return (await behind.readDocument(doc).catch(() => null))?.text ?? false;
+}
+
+/// Le Statistiche della nota davanti (`fake-stats.ts`).
+async function statsView(): Promise<UiNode> {
+  const context = frontContext;
+  const source = await frontSource(context);
+  statsCounted = source;
+  return statsTree(context, source, catalogLanguage(resolvedLanguage()) === "en" ? "en" : "it");
+}
+
 export const api: typeof host.module.api = {
   ...behind,
   // Il documento davanti è quello che la Struttura legge: quando cambia, la
@@ -1202,9 +1223,16 @@ export const api: typeof host.module.api = {
   setActiveContext: async (context) => {
     const stale = await behind.setActiveContext(context);
     const doc = context?.doc ?? null;
-    if (doc === frontDoc) return stale;
+    const before = frontContext;
+    frontContext = context;
+    // Come il kernel: le Statistiche sono vecchie quando cambia qualcosa che
+    // seguono, o il testo che avevano contato (dopo un salvataggio la shell
+    // pubblica di nuovo lo stesso contesto).
+    const statsStale = JSON.stringify(before) !== JSON.stringify(context) || (await frontSource(context)) !== statsCounted;
+    const marked = statsStale && !stale.includes("stats") ? [...stale, "stats"] : stale;
+    if (doc === frontDoc) return marked;
     frontDoc = doc;
-    return stale.includes("outline") ? stale : [...stale, "outline"];
+    return marked.includes("outline") ? marked : [...marked, "outline"];
   },
   ...(SHEET_PARTS === null ? {} : withCells({
     openGridBytes: async (...args: Parameters<typeof behind.openGridBytes>) => {
@@ -1391,6 +1419,7 @@ export const api: typeof host.module.api = {
   listCommands: async (vault) => inShellLanguage(await behind.listCommands(vault)),
   renderView: (view, instance, params) => {
     if (view === "desk" && DESK) return Promise.resolve(DESK.tree(instance ?? "main"));
+    if (view === "stats") return statsView();
     const tree = (view === "trash" ? liveTrash() : undefined) ?? treeOf(view);
     return tree ? Promise.resolve(tree) : behind.renderView(view, instance, params);
   },

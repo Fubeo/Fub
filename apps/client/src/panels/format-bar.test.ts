@@ -196,6 +196,21 @@ describe("la barra di un riquadro", () => {
     expect(fake.runs).toEqual(["markdown.bold"]);
   });
 
+  it("«Link» apre la finestra del collegamento dove la superficie ce l'ha, come Ctrl K e il prototipo; altrimenti il suo comando", () => {
+    const withDialog = fakeActions(["markdown.link", "markdown.link.edit"]);
+    const one = mount(surfaceWith(withDialog.actions));
+    one.bar.update([spec("markdown.link", "Link")]);
+    const link = one.bar.element.querySelector<HTMLButtonElement>('[data-command="markdown.link"]')!;
+    expect(link.getAttribute("aria-label")).toBe("Link");
+    link.click();
+    expect(withDialog.runs).toEqual(["markdown.link.edit"]);
+    const without = fakeActions(["markdown.link"]);
+    const two = mount(surfaceWith(without.actions));
+    two.bar.update([spec("markdown.link", "Link")]);
+    two.bar.element.querySelector<HTMLButtonElement>('[data-command="markdown.link"]')!.click();
+    expect(without.runs).toEqual(["markdown.link"]);
+  });
+
   it("dice premuto e spento come la superficie, e si aggiorna quando lei cambia", async () => {
     const fake = fakeActions(["markdown.bold", "markdown.italic"]);
     const { bar } = mount(surfaceWith(fake.actions));

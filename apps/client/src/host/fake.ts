@@ -888,9 +888,9 @@ export function createFakeHost(options: Options = {}): FakeHost {
     if (plugin.mounted) plugin.runtime_known = true;
   }
 
-  function emit(event: KernelEvent, vault?: string): boolean {
+  function emit(event: KernelEvent, vault?: string, actor: KernelNotice["origin"]["actor"] = { kind: "user" }): boolean {
     if (!listener) return false;
-    listener({ event, origin: { actor: { kind: "user" }, batch: null }, ...(vault === undefined ? {} : { vault }) });
+    listener({ event, origin: { actor, batch: null }, ...(vault === undefined ? {} : { vault }) });
     return true;
   }
 
@@ -1301,10 +1301,10 @@ export function createFakeHost(options: Options = {}): FakeHost {
       case "note.rename": {
         const from = String(args?.doc);
         const to = String(args?.to);
-        renameInFake(moveHost, from, to);
+        const links = renameInFake(moveHost, from, to);
         return {
           notify: `«${from}» è diventata «${to}»`,
-          effect: { kind: "done" as const },
+          effect: { kind: "custom" as const, ns: "fub.note.renamed", payload: { from, to, links } },
           undo: {
             label: `lo spostamento di «${from}» in «${to}»`,
             steps: [{ kind: "command" as const, command: "note.rename", args: { doc: to, to: from } }],
@@ -2351,17 +2351,17 @@ export function createFakeHost(options: Options = {}): FakeHost {
       // Ciò che non è un documento cambia con gli eventi `entry_*`, come nel
       // kernel: la shell che li ignorasse qui se ne accorgerebbe.
       const kind = entryKind(from);
-      emit(kind === "document" ? { type: "document_renamed", from, to } : { type: "entry_renamed", from, to, kind });
+      emit(kind === "document" ? { type: "document_renamed", from, to } : { type: "entry_renamed", from, to, kind }, undefined, { kind: "watcher" });
     },
     removeFromOutside: (id) => {
       if (!docs.delete(id)) throw new Error(`host fake: «${id}» non esiste`);
-      emit({ type: "document_removed", id });
+      const kind = entryKind(id);
+      emit(kind === "document" ? { type: "document_removed", id } : { type: "entry_removed", id, kind }, undefined, { kind: "watcher" });
     },
     writeFromOutside: (id, text) => {
       write(id, text);
       const kind = entryKind(id);
-      const event: KernelEvent = kind === "document" ? { type: "document_changed", id } : { type: "entry_changed", id, kind };
-      listener?.({ event, origin: { actor: { kind: "watcher" }, batch: null } });
+      emit(kind === "document" ? { type: "document_changed", id } : { type: "entry_changed", id, kind }, undefined, { kind: "watcher" });
     },
     themeFolderChanged: (changed = []) => {
       if (linkedSource === null || !developerIsOn() || themeChanged.size === 0) return false;

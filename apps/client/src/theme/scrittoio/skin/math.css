@@ -670,8 +670,11 @@
 }
 
 /* Il blocco `$$` toccato, sul posto: la formula col bordo d'accento. */
+/* L'aria intorno è padding, che CodeMirror misura (un margine no: le righe
+   sotto scendevano di 28 px, IMP-155); il velo della selezione di blocchi
+   prende i bordi della formula (`MathBlockEditWidget.coordsAt`). */
 .cm-editor .cm-content .cm-fub-mx-block {
-  margin: 14px 0;
+  padding: 14px 0;
 }
 .cm-fub-mx-block .cm-fub-mx {
   font-size: inherit;

@@ -123,9 +123,19 @@ export function createSelectionBubble(host: BubbleHost): SelectionBubble {
     if (element.style.left !== left) element.style.left = left;
     if (element.style.top !== top) element.style.top = top;
   };
+  const hideNow = (): void => {
+    if (element.hidden || bar.holding()) return;
+    const surface = host.surface();
+    const box = !host.wanted() || !host.active() ? null : surface?.editorActions?.selectionBox?.() ?? null;
+    if (!box || !host.writing() || bar.element.hidden) element.hidden = true;
+  };
   const schedule = (): void => {
     if (frame !== null || life.closed) return;
     frame = requestAnimationFrame(place);
+  };
+  const onChange = (): void => {
+    hideNow();
+    schedule();
   };
   life.add(() => {
     if (frame !== null) cancelAnimationFrame(frame);
@@ -133,8 +143,8 @@ export function createSelectionBubble(host: BubbleHost): SelectionBubble {
   // La bolla segue il testo mentre si scorre e mentre la finestra cambia.
   life.listen(window, "scroll", schedule, { capture: true, passive: true });
   life.listen(window, "resize", schedule);
-  life.listen(window, FORMATBAR_EVENT, schedule);
-  life.listen(document, "focusin", schedule);
+  life.listen(window, FORMATBAR_EVENT, onChange);
+  life.listen(document, "focusin", onChange);
   life.listen(document, "focusout", schedule);
 
   return {
@@ -145,10 +155,10 @@ export function createSelectionBubble(host: BubbleHost): SelectionBubble {
       const actions = host.surface()?.editorActions ?? null;
       if (actions !== observed) {
         unsubscribe?.();
-        unsubscribe = actions ? actions.subscribe(schedule) : null;
+        unsubscribe = actions ? actions.subscribe(onChange) : null;
         observed = actions;
       }
-      schedule();
+      onChange();
     },
     destroy() {
       unsubscribe?.();

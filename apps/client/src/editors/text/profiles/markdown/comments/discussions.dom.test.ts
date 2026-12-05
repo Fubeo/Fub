@@ -10,15 +10,25 @@ import { renderMarkdown } from "../render";
 import { forgetSigner } from "./author";
 import { markdownComments, type MarkdownComments } from "./discussions";
 import { parsedView } from "../test-support";
+import type { NoticeMessage } from "../../../../../ui/notify";
+import { declareClipboard } from "../../../../../platform/clipboard";
+import { blockModel } from "../blocks/model";
+import { noteCommentCount, noteFactsExtensions } from "../note-facts";
 
 // I gesti dei commenti sulla vista vera: il primo messaggio, la risposta,
 // Risolvi, Elimina, «Svuota i risolti», ciascuno un passo d'annullamento; il
 // nome chiesto al primo commento; la nota cambiata da fuori; la sola lettura.
 
 const notices = vi.hoisted(() => ({ calls: [] as { message: string; action?: { label: string; run: () => void } }[] }));
-vi.mock("../../../../../ui/notify", () => ({
-  notify: (message: string, _tone: string, action?: { label: string; run: () => void }) => notices.calls.push({ message, action }),
-}));
+vi.mock("../../../../../ui/notify", async (actual) => {
+  const real = await actual<typeof import("../../../../../ui/notify")>();
+  return {
+    ...real,
+    // Il codice dentro un avviso si legge come testo, tra accenti gravi.
+    notify: (message: NoticeMessage, _tone: string, action?: { label: string; run: () => void }) =>
+      notices.calls.push({ message: typeof message === "string" ? message : message.map((part) => (typeof part === "string" ? part : `\`${part.code}\``)).join(""), action }),
+  };
+});
 const store = vi.hoisted(() => ({ name: "Anna Bianchi", mode: "nome", saved: [] as [string, unknown][], fail: false }));
 vi.mock("../../../../../host/query", () => ({
   settings: async () => [
@@ -49,7 +59,15 @@ interface Harness {
 
 const mounted: Harness[] = [];
 
-function mount(doc: string, from = 0, to = from): Harness {
+/// `page`: il nome della nota per «Link»; `blocks`: il modello dei blocchi;
+/// `facts`: la riga dei dati, che riceve il numero dei commenti.
+interface Extra {
+  readonly page?: string;
+  readonly blocks?: boolean;
+  readonly facts?: boolean;
+}
+
+function mount(doc: string, from = 0, to = from, extra: Extra = {}): Harness {
   const parent = document.createElement("div");
   const reading = document.createElement("div");
   document.body.append(parent, reading);
@@ -63,13 +81,21 @@ function mount(doc: string, from = 0, to = from): Harness {
     withView: (run) => (view ? run(view) : null),
     reading: () => reading,
     focus: () => view?.focus(),
+    ...(extra.page !== undefined ? { page: () => extra.page! } : {}),
   });
   view = new EditorView({
     parent,
     state: EditorState.create({
       doc,
       selection: EditorSelection.single(from, to),
-      extensions: [history(), markdown({ base: markdownGrammar }), livePreview({ openWikilink() {}, searchTag() {} }), comments.extension()],
+      extensions: [
+        history(),
+        markdown({ base: markdownGrammar }),
+        livePreview({ openWikilink() {}, searchTag() {} }),
+        comments.extension(),
+        extra.blocks ? blockModel : [],
+        extra.facts ? noteFactsExtensions({ current: () => null, actions: { openInspector() {}, searchTag() {} } }).field : [],
+      ],
     }),
   });
   parsedView(view);
@@ -138,6 +164,8 @@ describe("il primo messaggio", () => {
     typeAndSend("Da rivedere");
     expect(dated(view.state.doc.toString())).toBe("Un {==paragrafo==}{>>@Anna Bianchi DATA: Da rivedere<<} da commentare.\n");
     expect(popover()).toBeNull();
+    // L'avviso dice che cosa è entrato nel file, come il prototipo.
+    expect(dated(last().message)).toBe("Commento scritto nel testo: `{==paragrafo==}{>>@Anna Bianchi DATA: Da rivedere<<}`");
     expect(undoDepth(view.state)).toBe(1);
     undo(view);
     expect(view.state.doc.toString()).toBe(doc);
@@ -295,7 +323,59 @@ describe("la discussione", () => {
     expect(dated(view.state.doc.toString())).toBe(dated(NOTE).replace("Sì.<<}", "Sì.<<}{>>@Anna Bianchi DATA: Fatto<<}"));
     // La discussione aperta segue il testo: il messaggio nuovo è lì.
     expect(popover()!.querySelectorAll(".cm-fub-comment-message")).toHaveLength(3);
+    expect(dated(last().message)).toBe("Risposta aggiunta in coda: `{>>@Anna Bianchi DATA: Fatto<<}`");
     expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it("«Link» copia il link al blocco del commento, scrive l'id in un passo suo e lo dice", async () => {
+    const copied: string[] = [];
+    const undeclare = declareClipboard(async (text) => void copied.push(text));
+    try {
+      const { view, comments } = mount(NOTE, 0, 0, { page: "Mostra", blocks: true });
+      comments.open(ANCHOR);
+      await settle();
+      const labels = [...popover()!.querySelectorAll(".cm-fub-comment-actions button")].map((button) => button.textContent);
+      // Come il prototipo: Risolvi a sinistra; Link e poi Elimina a destra.
+      expect(labels).toEqual(["Risolvi", "Link", "Elimina"]);
+      press("Link");
+      await settle();
+      const id = /\^([a-z0-9]{6})\n$/.exec(view.state.doc.toString())?.[1];
+      expect(id, "l'id del blocco è scritto in coda al paragrafo").toBeDefined();
+      expect(copied).toEqual([`[[Mostra#^${id}]]`]);
+      expect(last().message).toBe(`Copiato il link al commento: \`[[Mostra#^${id}]]\` porta a questo punto della nota. Il blocco ha ricevuto l'id \`^${id}\`.`);
+      expect(undoDepth(view.state)).toBe(1);
+      // La seconda volta l'id c'è già: niente da scrivere.
+      press("Link");
+      await settle();
+      expect(copied[1]).toBe(copied[0]);
+      expect(last().message).toBe(`Copiato il link al commento: \`[[Mostra#^${id}]]\` porta a questo punto della nota.`);
+      expect(undoDepth(view.state)).toBe(1);
+    } finally {
+      undeclare();
+    }
+  });
+
+  it("senza il nome della nota o il modello dei blocchi «Link» non c'è", async () => {
+    const { comments } = mount(NOTE, 0, 0, { blocks: true });
+    comments.open(ANCHOR);
+    await settle();
+    expect([...popover()!.querySelectorAll(".cm-fub-comment-actions button")].map((button) => button.textContent)).toEqual(["Risolvi", "Elimina"]);
+  });
+
+  it("la riga dei dati riceve il numero dei commenti aperti, e lo segue quando cambia", async () => {
+    vi.useFakeTimers();
+    try {
+      const { view } = mount(NOTE, 0, 0, { facts: true });
+      vi.advanceTimersByTime(0);
+      expect(noteCommentCount(view.state)).toBe(1);
+      view.dispatch({ changes: { from: view.state.doc.length, insert: "Altro {==qui==}{>>@Anna: e qui<<}.\n" } });
+      // Non a ogni battuta: poco dopo l'ultima.
+      expect(noteCommentCount(view.state)).toBe(1);
+      vi.advanceTimersByTime(400);
+      expect(noteCommentCount(view.state)).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("la risposta senza nome noto lo chiede come il primo commento, lo firma e lo salva", async () => {

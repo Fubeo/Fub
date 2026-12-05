@@ -54,7 +54,7 @@ use fub_abi::model::{Block, DocId, DocumentModel, Span, TaskMarker, FOLDER_PAGE_
 use fub_abi::settings::{SettingEntry, SettingKind, SettingSource, SettingValue};
 use fub_abi::text::{Arg, StringCatalog, Strings, Text};
 use fub_abi::traits::{
-    BacklinkRef, CommandProvider, FolderScope, HostApi, IndexQuery, IndexResult,
+    BacklinkRef, CommandProvider, FolderScope, HostApi, IndexQuery, IndexResult, RenameReport,
 };
 use serde::{Deserialize, Serialize};
 
@@ -270,6 +270,8 @@ const P_WIKILINK_MANY: &str = "plan.wikilink.many";
 const P_REPLACE: &str = "plan.replace";
 const P_CREATE: &str = "plan.create";
 const P_RENAME: &str = "plan.rename";
+/// «Nuova sottopagina» che sposta la nota: da dove a dove, e la nota che nasce.
+const P_SUBPAGE: &str = "plan.subpage";
 const P_TRASH: &str = "plan.trash";
 const P_RESTORE: &str = "plan.restore";
 const P_EMPTY_TRASH: &str = "plan.empty_trash";

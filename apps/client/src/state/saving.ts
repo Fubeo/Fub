@@ -80,6 +80,43 @@ const SAVE_STATE_KEY = {
   "conflitto": "save.conflitto",
 } as const satisfies Record<SaveState, Key>;
 
+/// Lo stato del salvataggio di **più documenti insieme**, detto con una parola
+/// sola: quella dello stato che conta di più fra i loro, e quanti sono in quello
+/// stato. La banda di stato lo dice di tutto ciò che è aperto; la testata dice
+/// lo stato del documento a fuoco con la stessa parola (`saveStateKey`), così
+/// le due non chiamano in due modi la stessa cosa (UX-022, UX-041).
+export interface SaveSummary {
+  readonly state: SaveState;
+  /// Quanti documenti sono in `state`; zero se non ce n'è nessuno aperto.
+  readonly count: number;
+}
+
+/// Quale stato copre gli altri: lo stesso ordine di `stateOf` per un documento
+/// solo. Ciò che va **risolto** (conflitto) prima di ciò che va riprovato
+/// (fallito), poi ciò che sta succedendo, poi ciò che aspetta.
+const SAVE_STATE_WEIGHT = {
+  "salvato": 0,
+  "non_salvato": 1,
+  "in_corso": 2,
+  "fallito": 3,
+  "conflitto": 4,
+} as const satisfies Record<SaveState, number>;
+
+/// Riassume gli stati di più documenti (`null` è un documento senza stato, che
+/// non conta). Funzione pura, come `stateOf`.
+export function summarizeSaveStates(states: Iterable<SaveState | null>): SaveSummary {
+  let state: SaveState = "salvato";
+  let count = 0;
+  for (const each of states) {
+    if (each === null) continue;
+    if (SAVE_STATE_WEIGHT[each] > SAVE_STATE_WEIGHT[state]) {
+      state = each;
+      count = 1;
+    } else if (each === state) count += 1;
+  }
+  return { state, count };
+}
+
 /// **Che specie di fallimento è questo**, e quindi cosa se ne fa chi salva.
 ///
 /// È una funzione e non un `if` in mezzo a `saveDoc` per la ragione di tutto

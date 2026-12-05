@@ -5,9 +5,11 @@
 //                  Clic su un link ▸
 //   Questa pagina  Larghezza piena ✓ · Carattere ▸ · Concentrazione ·
 //                  Macchina da scrivere ✓
-//   ─              Copia il link alla nota · Esporta in PDF… · Esporta… ·
-//                  e le voci dell'app che il prototipo non ha: Presenta come
-//                  slide, Registra audio
+//   ─              Rinomina · Sposta in… (il prototipo non le ha: chi cerca
+//                  dove si rinomina la nota guarda qui, UX-2802) · Copia il
+//                  link alla nota · Esporta in PDF… · Esporta… · e le voci
+//                  dell'app che il prototipo non ha: Presenta come slide,
+//                  Registra audio
 //   ─              Riquadro ▸ (dividere, la sorgente accanto, le chiusure)
 //
 // Le caselle lasciano il menu aperto, come nel prototipo (`keep`). Le scelte
@@ -29,12 +31,12 @@ import {
   writingChoices,
   type WritingChoice,
 } from "../state/editor-blocks";
-import { chooseBlocks } from "../state/blocks-choice";
+import { toggleBlocks } from "../state/blocks-choice";
 import { writeChrome } from "../state/machine-chrome";
 import { LINK_CLICK_KEY, type LinkClick } from "../state/note-peek";
 import { displayBinding } from "../ui/commands";
 import type { MenuItem } from "../ui/menu";
-import { notify } from "../ui/notify";
+import { notify, withCode } from "../ui/notify";
 import { currentToolbarForm, TOOLBAR_SETTING, type ToolbarForm } from "./format-bar";
 
 /// Ciò che il riquadro dà al menu della nota.
@@ -43,6 +45,13 @@ export interface NotePaneMenu {
   readonly actions: SurfaceEditorActions | undefined;
   /// «Concentrazione», col tasto del comando della shell; `null` se non c'è.
   readonly focus: MenuItem | null;
+  /// «Rinomina»: apre il campo del nome nel titolo del foglio, lo stesso del
+  /// doppio clic e di F2 (`state/title-rename.ts`); `null` se la cornice non
+  /// ha un titolo da rinominare.
+  readonly rename: (() => void) | null;
+  /// «Sposta in…»: lo stesso selettore delle cartelle dell'albero; `null` se
+  /// la nota adesso non si sposta.
+  readonly move: (() => void) | null;
   /// Copia il link alla nota.
   readonly copyLink: () => void;
   /// Apre lo spazio «Esporta in PDF»; `null` se la nota non si stampa.
@@ -87,7 +96,7 @@ function writingItems(): MenuItem[] {
   const now = writingChoices();
   // Le caselle restano aperte: ogni clic commuta lo stato che il menu mostra,
   // non quello letto all'apertura.
-  let blocks = blocksPreferred();
+  const blocks = blocksPreferred();
   let hints = now.hints;
   const chord = displayBinding("Mod-a");
   const toolbar = currentToolbarForm();
@@ -100,7 +109,10 @@ function writingItems(): MenuItem[] {
     choice: "checkbox",
     checked: blocks,
     keep: true,
-    run: toggle(() => blocks, (on) => { blocks = on; }, chooseBlocks),
+    // La stessa strada del comando e della scorciatoia: parte dalla
+    // preferenza vera, non da quella letta all'apertura, che un'altra strada
+    // può aver cambiato col menu aperto.
+    run: () => toggleBlocks(),
   }, {
     label: t("pane.menu.toolbar"),
     description: t(`pane.menu.toolbar.${toolbar}`),
@@ -177,7 +189,8 @@ function pageItems(menu: NotePaneMenu): MenuItem[] {
         checked: font === current,
         run: () => {
           if (!actions.run(pageFontAction(font))) notify(t("pane.menu.page_unwritable"), "info");
-          else if (font !== current) notify(t(font ? "pane.menu.font.written" : "pane.menu.font.cleared", { font: font ?? "" }), "info");
+          // Come il prototipo, la riga scritta si mostra com'è nel file.
+          else if (font !== current) notify(font ? withCode((m) => t("pane.menu.font.written", m), { line: `cssclasses: [${font}]` }) : t("pane.menu.font.cleared"), "info");
         },
       })),
     });
@@ -199,6 +212,9 @@ function pageItems(menu: NotePaneMenu): MenuItem[] {
 /// Le voci del menu ⋯ di una nota Markdown, nell'ordine del prototipo.
 export function notePaneItems(menu: NotePaneMenu): MenuItem[] {
   const out: MenuItem[] = [
+    // Le icone del lanciatore per le stesse due azioni (`ACTION_ICON`).
+    ...(menu.rename ? [{ label: t("pane.menu.rename"), description: t("pane.menu.rename.desc"), icon: "pen", run: menu.rename }] : []),
+    ...(menu.move ? [{ label: t("pane.menu.move"), icon: "folder", run: menu.move }] : []),
     { label: t("pane.menu.copy_link"), icon: "link", run: menu.copyLink },
     ...(menu.exportPdf ? [{ label: t("pane.export_pdf"), description: t("pane.menu.export_pdf.desc"), icon: "open-out", run: menu.exportPdf }] : []),
     ...(menu.exportOther ? [{

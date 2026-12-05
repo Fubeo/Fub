@@ -51,6 +51,7 @@ import { flushPendingSave, renameKeepingBuffer } from "../../../state/document-s
 import { NAME_FAULT, pageRenameTarget, renamedPagePath } from "../../../state/page-rename";
 import { renameFolder } from "../../../state/vault";
 import { activeDoc } from "../../../state/layout";
+import { offerTitleRename } from "../../../state/title-rename";
 import { identifier } from "../../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
@@ -357,6 +358,16 @@ export function mountTitleRename(lifetime: Lifetime): void {
   const titleOf = (target: EventTarget | null): HTMLElement | null =>
     target instanceof Element ? target.closest<HTMLElement>(`.pane-toolbar > .${TITLE}`) : null;
   const barOf = (title: HTMLElement): HTMLElement | null => title.closest<HTMLElement>(".pane-toolbar");
+
+  // «Rinomina» del menu «…» del riquadro apre questo stesso campo
+  // (`state/title-rename.ts`): una strada sola per il nome.
+  lifetime.add(offerTitleRename((pane) => {
+    const bar = watch.parts().find((each) => paneIdOf(each) === pane);
+    if (!bar || docOf(bar) === null || !crumbOf(bar)) return false;
+    dress(bar);
+    open(bar);
+    return edit !== null && edit.bar === bar;
+  }));
 
   lifetime.listen(panes, "dblclick", (event) => {
     const title = titleOf(event.target);

@@ -260,6 +260,7 @@
     "kit-ribbon-tabs",
     "kit-ribbon-contextual",
     "kit-ribbon-toggle",
+    "kit-ribbon-notice",
     "kit-ribbon-toolbar",
     "kit-ribbon-group",
     "kit-ribbon-group-label",
@@ -616,6 +617,7 @@
     "cm-fub-em",
     "cm-fub-strike",
     "cm-fub-code",
+    "cm-fub-link-card-slot",
     "cm-fub-link-card",
     "cm-fub-link-card-main",
     "cm-fub-link-card-text",
@@ -634,6 +636,8 @@
     "cm-fub-wikilink",
     "cm-fub-link-pill",
     "cm-fub-person",
+    "cm-fub-embed",
+    "cm-fub-embed-icon",
     "callout",
     "cm-fub-code-line",
     "math-block",
@@ -2017,6 +2021,8 @@
     "ui-failed-message",
     "ui-text-input",
     "ui-date-picker",
+    "ui-date-row",
+    "ui-date-button",
     "ui-number",
     "ui-text-area",
     "ui-select",
@@ -2262,6 +2268,7 @@
     "note-import-token-state",
     "note-import-token-row",
     "palette-summary",
+    "palette-plan-caption",
     "palette-plan",
     "palette-error",
     "palette-actions",
@@ -2284,6 +2291,7 @@
     "launcher-row",
     "launcher-row-icon",
     "launcher-row-title",
+    "launcher-row-where",
     "launcher-row-meta",
     "launcher-note",
     "launcher-note-key",
@@ -2725,6 +2733,7 @@
     "components-tag",
     "components-tag--why",
     "components-tag--orphan",
+    "components-tag--missing",
     "components-always",
     "components-switch",
     "components-switch--auto",
@@ -2875,6 +2884,7 @@
     "kit-ribbon-tabs": "cornice",
     "kit-ribbon-contextual": "cornice",
     "kit-ribbon-toggle": "cornice",
+    "kit-ribbon-notice": "cornice",
     "kit-ribbon-toolbar": "cornice",
     "kit-ribbon-group": "cornice",
     "kit-ribbon-group-label": "cornice",
@@ -3231,6 +3241,7 @@
     "cm-fub-em": "contenuto",
     "cm-fub-strike": "contenuto",
     "cm-fub-code": "contenuto",
+    "cm-fub-link-card-slot": "contenuto",
     "cm-fub-link-card": "contenuto",
     "cm-fub-link-card-main": "contenuto",
     "cm-fub-link-card-text": "contenuto",
@@ -3249,6 +3260,8 @@
     "cm-fub-wikilink": "contenuto",
     "cm-fub-link-pill": "contenuto",
     "cm-fub-person": "contenuto",
+    "cm-fub-embed": "contenuto",
+    "cm-fub-embed-icon": "contenuto",
     "callout": "contenuto",
     "cm-fub-code-line": "contenuto",
     "math-block": "contenuto",
@@ -4632,6 +4645,8 @@
     "ui-failed-message": "cornice",
     "ui-text-input": "cornice",
     "ui-date-picker": "cornice",
+    "ui-date-row": "cornice",
+    "ui-date-button": "cornice",
     "ui-number": "cornice",
     "ui-text-area": "cornice",
     "ui-select": "cornice",
@@ -4877,6 +4892,7 @@
     "note-import-token-state": "cornice",
     "note-import-token-row": "cornice",
     "palette-summary": "cornice",
+    "palette-plan-caption": "cornice",
     "palette-plan": "cornice",
     "palette-error": "cornice",
     "palette-actions": "cornice",
@@ -4899,6 +4915,7 @@
     "launcher-row": "cornice",
     "launcher-row-icon": "cornice",
     "launcher-row-title": "cornice",
+    "launcher-row-where": "cornice",
     "launcher-row-meta": "cornice",
     "launcher-note": "cornice",
     "launcher-note-key": "cornice",
@@ -5340,6 +5357,7 @@
     "components-tag": "cornice",
     "components-tag--why": "cornice",
     "components-tag--orphan": "cornice",
+    "components-tag--missing": "cornice",
     "components-always": "cornice",
     "components-switch": "cornice",
     "components-switch--auto": "cornice",
@@ -5811,6 +5829,7 @@
         "kit-ribbon-tabs",
         "kit-ribbon-contextual",
         "kit-ribbon-toggle",
+        "kit-ribbon-notice",
         "kit-ribbon-toolbar",
         "kit-ribbon-group",
         "kit-ribbon-group-label",
@@ -6973,6 +6992,7 @@
       "name": "document-link-card",
       "part": "document",
       "hooks": [
+        "cm-fub-link-card-slot",
         "cm-fub-link-card",
         "cm-fub-link-card-main",
         "cm-fub-link-card-text",
@@ -7014,7 +7034,9 @@
         "cm-fub-link",
         "cm-fub-wikilink",
         "cm-fub-link-pill",
-        "cm-fub-person"
+        "cm-fub-person",
+        "cm-fub-embed",
+        "cm-fub-embed-icon"
       ],
       "states": [
         "rest",
@@ -9677,6 +9699,18 @@
       ]
     },
     {
+      "name": "live-card-craft",
+      "part": "live-cards",
+      "hooks": [
+        "canvas-card-craft"
+      ],
+      "states": [
+        "rest",
+        "selected",
+        "focused"
+      ]
+    },
+    {
       "name": "cell-value",
       "part": "live-cards",
       "hooks": [
@@ -10554,6 +10588,8 @@
         "ui-field-label",
         "ui-text-input",
         "ui-date-picker",
+        "ui-date-row",
+        "ui-date-button",
         "ui-number",
         "ui-text-area",
         "ui-select",
@@ -11249,6 +11285,7 @@
       "part": "launcher",
       "hooks": [
         "palette-summary",
+        "palette-plan-caption",
         "palette-plan",
         "palette-error"
       ],
@@ -11347,6 +11384,7 @@
         "launcher-row",
         "launcher-row-icon",
         "launcher-row-title",
+        "launcher-row-where",
         "launcher-row-meta",
         "launcher-note",
         "launcher-note-key"
@@ -12411,6 +12449,7 @@
         "components-tag",
         "components-tag--why",
         "components-tag--orphan",
+        "components-tag--missing",
         "components-always",
         "components-switch",
         "components-switch--auto",
@@ -13868,10 +13907,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2613,
+    "hooks": 2622,
     "state_names": 7,
-    "assigned_states": 1248,
-    "components": 372,
+    "assigned_states": 1251,
+    "components": 373,
     "preference_tokens": 196
   }
 }

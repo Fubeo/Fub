@@ -181,7 +181,7 @@ describe("la testata in Scrittura", () => {
   it("↓ dal titolo passa per le proprietà e arriva al testo; ↑ dalla prima riga torna su", () => {
     const view = mount(NOTE);
     const root = header(view);
-    const title = root.querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const title = root.querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     title.focus();
     press(title, "ArrowDown");
     expect(document.activeElement?.closest("[data-key]")?.getAttribute("data-key")).toBe("tipo");
@@ -210,6 +210,12 @@ describe("la testata in Scrittura", () => {
     expect(root.querySelector(".cm-fub-page-cover")).toBeNull();
   });
 
+  it("il titolo svuotato dice «Senza titolo», come il prototipo", () => {
+    const view = mount("Solo testo.");
+    const title = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
+    expect(title.placeholder).toBe("Senza titolo");
+  });
+
   it("un frontmatter illeggibile resta YAML sotto il titolo, e la testata lo dice", () => {
     const view = mount("---\ntitolo senza due punti\nstato: aperto\n---\nTesto");
     const root = header(view);
@@ -230,7 +236,7 @@ describe("la testata in Scrittura", () => {
 
   it("nel titolo Invio, Esc e ↓ che chiudono una composizione (WebKit: codice 229) restano del metodo d'immissione", () => {
     const view = mount(NOTE);
-    const title = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const title = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     const before = view.state.doc.toString();
     title.focus();
     title.value = "Nota nuova";
@@ -254,13 +260,13 @@ describe("la testata in Scrittura", () => {
 
   it("il titolo che si sta scrivendo resta quando il frontmatter cambia da fuori", () => {
     const view = mount(NOTE);
-    const title = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const title = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     title.focus();
     title.value = "Nota nuova";
     title.setSelectionRange(2, 4);
     const at = view.state.doc.toString().indexOf("Biblioteca");
     view.dispatch({ changes: { from: at, to: at + "Biblioteca".length, insert: "Archivio" } });
-    const after = header(view).querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+    const after = header(view).querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
     expect(after.value).toBe("Nota nuova");
     expect(document.activeElement).toBe(after);
     expect([after.selectionStart, after.selectionEnd]).toEqual([2, 4]);
@@ -689,5 +695,29 @@ describe("la riga degli strumenti della testata", () => {
       observer.restore();
       restore();
     }
+  });
+});
+
+// UX-206: ogni riquadro della testata chiuso con Esc rende il fuoco al
+// pulsante che l'ha aperto, anche quando la testata nel frattempo si è rifatta.
+describe("Esc nei riquadri della testata", () => {
+  const byText = (text: string) => (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLElement>(".cm-fub-page-tool")].find((button) => button.textContent?.includes(text)) ?? null;
+  const openers: [string, string, (root: HTMLElement) => HTMLElement | null][] = [
+    ["«Aggiungi un'icona»", "Testo", (root) => root.querySelector<HTMLElement>(".cm-fub-page-tool[data-tool=icon]")],
+    ["«Aggiungi una copertina»", "Testo", byText("copertina")],
+    ["l'icona della pagina", NOTE, (root) => root.querySelector<HTMLElement>(".cm-fub-page-icon")],
+    ["«…», le opzioni della pagina", "Testo", (root) => root.querySelector<HTMLElement>(".cm-fub-page-more")],
+  ];
+  it.each(openers)("chiuso il riquadro di %s, il fuoco torna al suo pulsante", (_name, doc, find) => {
+    const view = mount(doc);
+    const opener = find(header(view));
+    expect(opener).not.toBeNull();
+    opener!.focus();
+    opener!.click();
+    const inside = document.activeElement as HTMLElement;
+    expect(inside, "il fuoco è entrato nel riquadro").not.toBe(opener);
+    press(inside, "Escape");
+    expect(document.activeElement).toBe(find(header(view)));
   });
 });

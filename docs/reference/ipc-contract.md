@@ -180,7 +180,7 @@ La shell riceve forme per:
 - `VaultInfo` e `OpenVaults`;
 - documenti, revisioni e report di edit;
 - query e risultati paginati;
-- specifiche ed esiti dei comandi;
+- specifiche ed esiti dei comandi ([effetti `custom`](command-effects.md));
 - view, `UiNode` e azioni;
 - plugin, fiducia, permessi e registrazioni;
 - job e progresso;

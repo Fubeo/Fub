@@ -1,6 +1,7 @@
 // Quando è successo, detto come lo direbbe una persona: «adesso», «2 min fa»,
-// poi l'ora senza secondi, e la data quando non è oggi. I secondi stanno nel
-// suggerimento (`exactTime`), per chi li cerca.
+// poi l'ora senza secondi, la data quando non è oggi e l'anno quando non è
+// quello in corso (un «18 nov» di due anni fa sembrerebbe di questi giorni).
+// I secondi stanno nel suggerimento (`exactTime`), per chi li cerca.
 import { resolvedLanguage, t } from "../i18n/strings";
 
 /// Sotto questa distanza è «adesso».
@@ -16,10 +17,18 @@ export function relativeTime(when: number, now: number = Date.now()): string {
     return new Intl.RelativeTimeFormat(language, { style: "short" }).format(-minutes, "minute");
   }
   const at = new Date(when);
-  const today = new Date(now).toDateString() === at.toDateString();
-  return at.toLocaleString(language, today
-    ? { hour: "2-digit", minute: "2-digit" }
-    : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const current = new Date(now);
+  if (current.toDateString() === at.toDateString()) {
+    return at.toLocaleString(language, { hour: "2-digit", minute: "2-digit" });
+  }
+  const otherYear = current.getFullYear() !== at.getFullYear();
+  return at.toLocaleString(language, {
+    day: "numeric",
+    month: "short",
+    ...(otherYear ? { year: "numeric" } : {}),
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 /// L'istante intero, secondi compresi: il suggerimento dell'ora relativa.

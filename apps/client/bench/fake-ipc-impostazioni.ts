@@ -263,6 +263,11 @@ export const FORMAT_COMMANDS: CommandSpec[] = (
     ["markdown.heading.2", "Titolo 2"],
     ["markdown.bold", "Grassetto"],
     ["markdown.italic", "Corsivo"],
+    // Il barrato sta solo nella forma completa (`COMPACT_ACTIONS` di
+    // `panels/format-bar.ts` lo lascia fuori dalla compatta), come nell'app
+    // vera, dove `fub.formatting` lo dichiara: qui c'è soltanto con
+    // `?toolbar=completa`, perché le foto delle altre scene restino quelle.
+    ...(params.get("toolbar") === "completa" ? [["markdown.strikethrough", "Barrato"] as const] : []),
     ["markdown.code", "Codice"],
     ["markdown.link", "Collegamento"],
     ["markdown.list.bullet", "Elenco puntato"],
@@ -1222,6 +1227,32 @@ export const MAP_TILE_SETTING: readonly SettingEntry[] = TILES_PARAM === null ? 
   value: TILES_PARAM === "1" ? [MAP_TILE_SITE] : [],
   source: TILES_PARAM === "1" ? "machine" : "default",
 }];
+
+/// `?correttore=senza-dizionario`: il correttore montato (la riga
+/// `proof.language`) e la sua route che risponde come su una macchina senza
+/// il dizionario Hunspell della lingua. La pagina «Componenti» lo dice nelle
+/// righe «Correttore» e «Dizionari». Senza il parametro il correttore tace.
+const PROOF_PARAM = params.get("correttore");
+export const PROOF_SETTINGS: readonly SettingEntry[] = PROOF_PARAM === null ? [] : [{
+  spec: {
+    key: "proof.language",
+    label: "Lingua del testo",
+    description: "La lingua delle note senza lang.",
+    group: "Correttore",
+    scope: "vault",
+    kind: { kind: "choice", default: "auto", options: [{ value: "auto", label: "Automatica" }, { value: "it", label: "Italiano" }] },
+    program_writable: false,
+  },
+  value: "auto",
+  source: "default",
+}];
+export const PROOF_QUERIES: Readonly<Record<string, (query: unknown) => unknown>> = PROOF_PARAM === null ? {} : {
+  "fub.proof": (query) => {
+    const language = (query as { language?: string }).language ?? "it";
+    const missing = PROOF_PARAM === "senza-dizionario" ? `${language}_${language.toUpperCase()}` : null;
+    return { language: { code: language, spelling: missing === null, grammar: true, missing_dictionary: missing }, segments: [] };
+  },
+};
 
 /// I titoli dentro Aspetto ed Editor, come li dice la tabella dell'host
 /// (`fub-host/src/settings/subgroups.rs`), per le chiavi che la scenografia

@@ -76,6 +76,7 @@ import { pageIcon, pageIconsRevision } from "../state/page-icons";
 import type { Lifetime, Teardown } from "./lifetime";
 import { composingKey } from "../kit/ime";
 import { jsonEqual } from "../kit/json-equal";
+import { asDateTime, dateSkeleton, drawingDateTime, isDateField, readDate, writeDate } from "./date-field";
 
 /// Cosa fa la shell quando un'azione scatta: la manda al provider con le due
 /// metà — il payload che il provider aveva attaccato al nodo, e i campi che
@@ -696,7 +697,7 @@ function update(
           && drawnIn.get(el)?.container === contextOf(onAction).container;
       }
       const hadFocus = el.contains(document.activeElement);
-      children(el, next.fallback, onAction);
+      asDateTime(next.ns, () => children(el, next.fallback, onAction));
       if (next.ns === CONFIRM_NS) confirmCancels.set(el, confirmCancel(next.payload));
       if (next.ns === DISCLOSURE_NS) markDisclosure(el, next.payload, hadFocus);
       return true;
@@ -1433,7 +1434,7 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
         const unmount = draw(el, node.payload, onAction, context);
         if (unmount) disposers.set(el, unmount);
       } else {
-        for (const child of node.fallback) el.appendChild(renderUiNode(child, onAction));
+        asDateTime(node.ns, () => node.fallback.forEach((child) => el.appendChild(renderUiNode(child, onAction))));
         if (node.ns === CONFIRM_NS) wireConfirm(el, node.payload, onAction);
         if (node.ns === DISCLOSURE_NS) markDisclosure(el, node.payload);
       }
@@ -1507,8 +1508,8 @@ function fieldSkeleton(node: Field): HTMLElement {
   switch (node.node) {
     case "text_input":
     case "date_picker": {
-      const el = div(node.node === "date_picker" ? "ui-date-picker" : "ui-text-input");
-      el.appendChild(document.createElement("input"));
+      const el = node.node === "date_picker" ? dateSkeleton() : drawingDateTime() ? dateSkeleton("date_time") : div("ui-text-input");
+      if (!el.querySelector("input")) el.appendChild(document.createElement("input"));
       return el;
     }
     case "text_area": {
@@ -1554,10 +1555,9 @@ function applyField(el: HTMLElement, node: Field, onAction: Port): boolean {
     case "date_picker": {
       const input = el.querySelector("input");
       if (!input) return false;
-      input.type = node.node === "date_picker" ? "date" : "text";
-      attribute(input, "placeholder", node.node === "text_input" ? node.placeholder : null);
-      writeValue(input, node.value ?? "");
-      value(el, () => ({ type: "text", value: input.value }));
+      if (node.node === "text_input") attribute(input, "placeholder", node.placeholder);
+      if (isDateField(el)) writeDate(input, node.value ?? ""); else writeValue(input, node.value ?? "");
+      value(el, () => ({ type: "text", value: isDateField(el) ? readDate(input) : input.value }));
       staticControl(input, node.action);
       actionsOfField(input, node.action, onAction);
       break;
@@ -1988,7 +1988,7 @@ function actionsOfField(
 
 function acceptEnter(control: HTMLElement): boolean {
   if (!(control instanceof HTMLInputElement)) return false;
-  return control.type === "text" || control.type === "date";
+  return control.type === "text";
 }
 
 /// Manda l'azione **in vigore** per questo evento, col suo payload e coi campi

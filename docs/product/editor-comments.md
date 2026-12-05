@@ -42,7 +42,8 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   cade, e un clic che sceglie del testo non apre niente. La discussione: la
   citazione del passo, i messaggi con chi e quando («ieri 17:40», il giorno del mese,
   l'anno se è un altro), il campo per rispondere (Ctrl Invio, ⌘ Invio su macOS, invia),
-  poi «Risolvi» ed «Elimina». Un messaggio senza autore si legge «Senza
+  poi «Risolvi», «Link» ed «Elimina». Una risposta inviata dà l'avviso
+  «Risposta aggiunta in coda», con ciò che è finito nel file. Un messaggio senza autore si legge «Senza
   nome», col pallino grigio. Esc chiude, e il fuoco torna dove stava.
 - Se la nota cambia mentre la discussione è aperta, la discussione segue il
   suo passo; se il commento non c'è più (cancellato, o cambiato sul disco),
@@ -52,9 +53,13 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
 
 - Si seleziona del testo e si preme Ctrl Alt M (⌘ ⌥ M su macOS); lo stesso
   gesto è l'azione dell'editor `markdown.comment.add`, per la barra di
-  formato e i menu. Si apre il primo
+  formato e i menu, e il comando «Commenta la selezione» del lanciatore
+  (`shell.comment.selection`, senza accordo suo). Si apre il primo
   messaggio, con la citazione e, in fondo, ciò che finirà nel file
   (`{==…==}{>>…<<}`). Senza selezione il commento va sul punto del cursore.
+  Ctrl Invio o «Commenta» lo scrivono, e l'avviso «Commento scritto nel
+  testo» mostra il pezzo di Markdown scritto (il messaggio lungo si accorcia).
+  Un clic fuori dal campo lo chiude senza scrivere, come Esc.
 - Una selezione su più blocchi diventa un commento sul primo blocco, e il
   primo messaggio lo dice. Nel codice e nelle formule un commento non sta: va
   su un punto, subito dopo il blocco, e il primo messaggio lo dice.
@@ -80,6 +85,12 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
   In Scrittura l'archivio torna a vista quando il cursore ci entra; in
   Sorgente si vede sempre.
 - **Elimina** toglie tutto: segni e messaggi.
+- **Link** copia un link al punto del commento, `[[Nota#^id]]`: porta al
+  blocco che contiene il commento. Se il blocco non ha ancora un id, Fub lo
+  scrive in coda al blocco (`^a1b2c3`), in un passo d'annullamento suo, e
+  l'avviso lo dice; la seconda volta l'id c'è già e il file non cambia. Il
+  link è un link a un blocco come gli altri (vedi
+  [Blocchi](editor-blocks.md)): Markdown, e si legge anche fuori da Fub.
 - Ogni gesto (scrivere, rispondere, risolvere, eliminare, svuotare) è un passo
   d'annullamento solo. Dopo Risolvi, Elimina e Svuota un avviso offre
   «Annulla»; se nel frattempo la nota è cambiata, «Annulla» rimette ciò che
@@ -175,7 +186,9 @@ Il segno, la discussione e il pannello stanno in `comments/`: `model.ts`
 (leggere le discussioni, la firma, dove va un commento nuovo), `resolve.ts`
 (Risolvi, Elimina, l'archivio), `margin.ts` (il margine, il segno nel testo,
 l'archivio nascosto), `thread.ts` (il riquadro della discussione e del primo
-messaggio), `discussions.ts` (i gesti, l'annullamento, gli avvisi),
+messaggio), `discussions.ts` (i gesti, l'annullamento, gli avvisi; i testi
+degli avvisi in `notice.ts`), `link.ts` (il link al commento), `count.ts` (il
+numero per la riga dei dati),
 `inspector.ts` (il pannello) e `author.ts` (la firma dalle impostazioni);
 `surface.ts` li monta. Le impostazioni `profile.name` e `comments.author` sono
 in `crates/fub-host/src/settings/specs.rs`. Il numero di parole della nota (la banda, il pannello delle statistiche,

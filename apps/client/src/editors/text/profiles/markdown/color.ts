@@ -10,7 +10,7 @@
 // (`empty-pair.ts`), se ne va se il cursore esce o si preme Esc senza
 // scrivere. Se quel testo è già avvolto da un tag di colore, cambia la sua classe invece di avvolgerlo di nuovo; «Predefinito»
 // toglie la classe, e con l'ultima il tag.
-import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand } from "@codemirror/state";
+import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand, type StateEffect } from "@codemirror/state";
 import { CONTENT_COLORS } from "../../../../ui/sanitize";
 import { blockGesture } from "./block-gesture";
 import { openedPair } from "./empty-pair";
@@ -43,8 +43,19 @@ export function lineText(state: EditorState, from: number, to: number): { from: 
   const line = state.doc.lineAt(from);
   const start = line.from + (BLOCK_MARKS.exec(line.text)?.[0].length ?? 0);
   const end = state.doc.lineAt(Math.max(from, to)).to;
-  return start < end ? { from: start, to: end } : null;
+  if (start >= end) return null;
+  // Testo già avvolto per intero da un tag di colore (anche la coppia ancora
+  // vuota di un «/Colore» di prima): il tratto è il suo interno, così il
+  // colore nuovo cambia la classe del tag invece di avvolgerlo in un altro,
+  // dove vincerebbe quello di dentro.
+  const whole = WHOLE.exec(state.sliceDoc(start, end));
+  if (whole && colorClasses(whole[3] ?? whole[4] ?? "") && !whole[5]!.toLowerCase().includes(`</${whole[2]!.toLowerCase()}>`)) {
+    return { from: start + whole[1]!.length, to: end - `</${whole[2]}>`.length };
+  }
+  return { from: start, to: end };
 }
+
+const WHOLE = /^(<(span|mark)\s+class\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>)([\s\S]*)<\/\2>$/i;
 
 /// Un tag di colore che avvolge esattamente `[from, to)`.
 type Wrapper = { open: { from: number; to: number }; close: { from: number; to: number }; name: string; classes: string };
@@ -135,11 +146,17 @@ export function setContentColor(kind: ColorKind, color: ContentColor | null, at?
     const { range, wrapper, classes } = plan;
     let changes: ChangeSpec[];
     let shift: number;
+    let effects: StateEffect<unknown>[] = [];
     if (wrapper) {
       if (classes) {
         const open = `<${wrapper.name} class="${classes}">`;
         changes = [{ from: wrapper.open.from, to: wrapper.open.to, insert: open }];
         shift = open.length - (wrapper.open.to - wrapper.open.from);
+        // La coppia ancora vuota resta vuota: col colore nuovo aspetta
+        // ancora la prima lettera, e se ne va come prima se non arriva.
+        if (range.from === range.to) {
+          effects = [openedPair.of({ from: wrapper.open.from, open: open.length, close: wrapper.close.to - wrapper.close.from })];
+        }
       } else {
         changes = [{ from: wrapper.open.from, to: wrapper.open.to }, { from: wrapper.close.from, to: wrapper.close.to }];
         shift = -(wrapper.open.to - wrapper.open.from);
@@ -157,7 +174,7 @@ export function setContentColor(kind: ColorKind, color: ContentColor | null, at?
       : EditorSelection.range(range.from + shift, range.to + shift);
     const lead = { from: state.doc.lineAt(range.from).from, to: range.to };
     const annotations = blockGesture.of({ kind: "color", lead, ...(color ? {} : { say: liveStrings.t("blocks.colored.none") }) });
-    dispatch(state.update({ changes, selection, userEvent: "input.format", scrollIntoView: true, annotations }));
+    dispatch(state.update({ changes, selection, effects, userEvent: "input.format", scrollIntoView: true, annotations }));
     return true;
   };
 }

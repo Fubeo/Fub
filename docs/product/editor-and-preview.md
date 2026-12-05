@@ -100,9 +100,8 @@ luce del tema: **Armonia** (predefinito, derivato dai token del tema),
 **Acquerello** (pastelli su carta calda), **Aurora** (colori vivi e profondi),
 **Blueprint** (tavola tecnica su griglia) e **Inchiostro** (tratto sottile su
 avorio, una nota rossa). Lo stile generale è l'impostazione di macchina
-`appearance.diagram-style`. Il diagramma non ha barra né pulsanti: stile,
-orientamento, sorgente, schermo intero, copia ed esportazione stanno nel menu
-del tasto destro, descritto in [I diagrammi](editor-diagrams.md). Il commento
+`appearance.diagram-style`. Sul disegno niente pulsanti: i gesti stanno nel
+menu del tasto destro e nel gruppo «Diagramma» della barra ([I diagrammi](editor-diagrams.md)). Il commento
 Mermaid `%% stile: <stile>` in cima al recinto (dopo l'eventuale frontmatter)
 vale soltanto per quel diagramma, e GitHub lo ignora; a mano vale anche
 `style:` con `harmony`, `watercolor` o `ink`. I font dello stile sono
@@ -152,8 +151,8 @@ formule o note in riga; una nota attraversata si perde.
 `editor.live-reveal` dice quanto si vede dei segni. Con `mai`, il predefinito, `**`,
 `^…^`, `~…~`, `#` e `>` non si vedono col cursore dentro: la barra dice gli stili
 premuti, il cursore si ferma due volte al bordo, Backspace cancella oltre i segni o il
-prefisso. Un link ha una pastiglia col dominio: Mod-k o un clic aprono il riquadro del link.
-I gesti di formato, come in Word, a metà di una parola la formattano tutta, al bordo
+prefisso. Un link ha una pastiglia col dominio: Mod-k o un clic aprono il riquadro del link;
+col cursore dentro `](…)`, mentre si scrive l'indirizzo a mano, resta sorgente. I gesti di formato, come in Word, a metà di una parola la formattano tutta, al bordo
 aprono una coppia nascosta che sparisce se il cursore esce o con Esc prima di scrivere,
 in un elemento lo tolgono e alla fine ne escono. Segni che non reggono (`^a b^`) passano al tag gemello (`<sup>`);
 un taglio a metà elemento ne tiene i segni. `elemento` e `riga` mostrano i segni
@@ -171,8 +170,8 @@ segno per segno resta grassetto; la `]` battuta subito dopo una casella è quell
 messa (niente `- [ ]]`); sulla voce che Invio ha appena aperto, `- `, `* ` o `1. `
 cambiano il segno della voce invece di annidarne una a vista; un blocco `$$…$$`
 scritto su una riga resta testo, chiusura compresa, finché il cursore non ne esce, e
-poi si disegna. Invio sul menu dei linguaggi di ` ```mermaid ` va nel corpo, e la
-` ``` ` scritta sopra la chiusura già messa è quella; `[!tip]` è sorgente finché si scrive.
+poi si disegna. Invio sul menu dei linguaggi di ` ```mermaid ` va nel corpo e scrive la
+chiusura che manca, anche a metà nota, e la ` ``` ` scritta sopra la chiusura già messa è quella; `[!tip]` è sorgente finché si scrive.
 
 In un elenco Invio continua la voce (puntata, numerata o compito, rinumerando
 quelle dopo). Invio su una voce vuota esce dall'elenco con un paragrafo vero:
@@ -218,7 +217,7 @@ l'anteprima sopra la riga, o sotto per `$$`. L'ID di blocco finale è nascosto.
 
 La vista Struttura può spostare una sezione fra fratelli adiacenti con una
 singola modifica protetta dalla revisione osservata. La vista Note a piè di
-pagina raggruppa riferimenti, definizioni, note inline e orfani; ogni voce
+pagina raggruppa riferimenti, definizioni, note nel testo e orfani; ogni voce
 mantiene lo span UTF-8 usato per rivelare la sorgente.
 
 ## Flusso

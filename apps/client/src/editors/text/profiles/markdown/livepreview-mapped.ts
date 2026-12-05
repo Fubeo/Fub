@@ -216,6 +216,28 @@ export class MarkdownWidget extends WidgetType {
     return this.block.source === other.block.source && this.dependencies === other.dependencies
       && this.readOnly === other.readOnly && this.offset === other.offset;
   }
+  /// I bordi di ciò che il blocco mostra, non dell'involucro: lo stacco sotto
+  /// è padding dell'involucro e i margini dei figli restano dentro
+  /// (`flow-root` nella pelle), così CodeMirror li misura; il velo della
+  /// selezione di blocchi copre soltanto il blocco, come nel prototipo. Un
+  /// filo all'inizio (`pos` 0) o alla fine, come CodeMirror fa per un widget
+  /// di blocco; senza figli in flusso, i bordi dell'involucro.
+  coordsAt(dom: HTMLElement, pos: number): { left: number; right: number; top: number; bottom: number } | null {
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const child of Array.from(dom.children)) {
+      const position = getComputedStyle(child).position;
+      if (position === "absolute" || position === "fixed") continue;
+      const box = child.getBoundingClientRect();
+      if (box.bottom <= box.top) continue;
+      top = Math.min(top, box.top);
+      bottom = Math.max(bottom, box.bottom);
+    }
+    if (!(bottom > top)) return null;
+    const box = dom.getBoundingClientRect();
+    const x = pos === 0 ? box.left : box.right;
+    return { left: x, right: x, top, bottom };
+  }
   toDOM(view: EditorView): HTMLElement {
     const root = document.createElement("div");
     root.className = "cm-markdown-block markdown-rendered";

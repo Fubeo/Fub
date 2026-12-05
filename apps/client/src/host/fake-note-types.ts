@@ -162,15 +162,21 @@ type Found =
   | { state: "missing"; wanted: string }
   | { state: "ambiguous"; wanted: string; candidates: string[] }
   | { state: "unreadable"; doc: string; name: string }
-  | { state: "not_a_name" };
+  | { state: "untyped" };
 
+/// Come il core (`names_the_types_folder`): un nome che non porta a un tipo è
+/// un tipo perso solo se nomina la cartella dei tipi; se no (`tipo: cliente`)
+/// è una proprietà della persona, e la nota è senza tipo.
 function resolve(vault: FakeTypesVault, raw: string): Found {
   const wanted = wantedOf(raw);
-  if (wanted === null) return { state: "not_a_name" };
+  if (wanted === null) return { state: "untyped" };
   const all = typesOf(vault);
   const exact = all.filter((type) => type.link === wanted);
   const matches = exact.length > 0 ? exact : all.filter((type) => type.name === wanted);
-  if (matches.length === 0) return { state: "missing", wanted };
+  if (matches.length === 0) {
+    const inFolder = wanted.toLowerCase().startsWith(`${FAKE_TYPES_FOLDER.toLowerCase()}/`);
+    return inFolder ? { state: "missing", wanted } : { state: "untyped" };
+  }
   if (matches.length > 1) return { state: "ambiguous", wanted, candidates: matches.map((type) => type.doc) };
   const type = matches[0]!;
   if (!type.readable) return { state: "unreadable", doc: type.doc, name: type.name };

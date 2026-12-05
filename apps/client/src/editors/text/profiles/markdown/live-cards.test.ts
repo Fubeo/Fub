@@ -570,6 +570,11 @@ describe("la scheda scelta è un oggetto", () => {
     expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(4);
     expect(cardsIn(parent)).toEqual([card]);
     expect(card.dataset.cardChosen).toBeUndefined();
+    // Quel secondo Esc concede anche l'uscita col Tab dal testo (UX-205).
+    const after = document.createElement("button");
+    document.body.append(after);
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(after);
   });
 
   it("Esc da un foglio attivo in una colonna sceglie le colonne, e le schede restano schede", async () => {

@@ -244,8 +244,10 @@ export function createMiniBar(host: MiniBarHost): MiniBar {
     });
   }
 
-  /// «Trasforma»: il menu dello stile del blocco, per il blocco della
-  /// selezione (il primo, se ne prende più d'uno).
+  /// «Trasforma»: come nel prototipo (`turn`, riga 3213) il menu del blocco
+  /// della selezione (il primo, se ne prende più d'uno), lo stesso della sua
+  /// maniglia, con «Trasforma in ›», «Colore ›», «Commenta». Una superficie
+  /// senza menu del blocco (blocchi spenti) ha il menu dello stile.
   function drawTransform(): HTMLButtonElement {
     const label = t("mini_bar.transform");
     const control = button("mini-bar-named mini-bar-transform", label, null);
@@ -262,6 +264,11 @@ export function createMiniBar(host: MiniBarHost): MiniBar {
     control.addEventListener("click", () => {
       const surface = actions();
       if (!surface?.editable()) return;
+      const box = control.getBoundingClientRect();
+      control.setAttribute("aria-expanded", "true");
+      const below = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      if (surface.blockMenu?.(below, () => control.setAttribute("aria-expanded", "false"))) return;
+      control.setAttribute("aria-expanded", "false");
       const items = transformItems(surface, titles, (id) => run(id, true));
       if (items.length > 0) openMenu(control, items, { title: t("format_bar.style.menu"), label: t("format_bar.style.menu") });
     });

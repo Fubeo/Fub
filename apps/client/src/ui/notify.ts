@@ -41,7 +41,7 @@ import { onLanguage, t, type Key } from "../i18n/strings";
 import type { Gate, KernelEvent } from "../host/contract";
 import { onEvent } from "../state/kernel";
 import type { Lifetime } from "./lifetime";
-import { focusableElements } from "./a11y";
+import { focusableElements, focusBeforePress } from "./a11y";
 import { setTooltip } from "./tooltip";
 import { exactTime, relativeTime } from "./when";
 import { pageName } from "../rules/mirrored";
@@ -399,10 +399,12 @@ export function recentNotices(): Notice[] {
 }
 
 /// Il pannello dello storico si apre e si chiude da qui: è anche il momento in
-/// cui il contatore dei non letti torna a zero.
-export function openHistory(isOpen = !open): void {
+/// cui il contatore dei non letti torna a zero. `from` è dove il fuoco torna
+/// alla chiusura, se chi apre lo sa meglio del fuoco attuale (il clic sul
+/// pulsante, `focusBeforePress`).
+export function openHistory(isOpen = !open, from: HTMLElement | null = null): void {
   if (isOpen && !open && typeof document !== "undefined") {
-    const active = document.activeElement;
+    const active = from ?? document.activeElement;
     if (active instanceof HTMLElement) opener = active;
   }
   open = isOpen;
@@ -782,7 +784,10 @@ function noticeRow(notice: Notice): HTMLLIElement {
 /// Da chiamare una volta sola, dal punto di montaggio.
 export function mountNotifications(lifetime: Lifetime): void {
   const button = document.getElementById("notify-button");
-  if (button) lifetime.listen(button, "click", () => openHistory());
+  if (button) {
+    const returnTo = focusBeforePress(button, lifetime);
+    lifetime.listen(button, "click", () => openHistory(!open, returnTo()));
+  }
   const clear = document.getElementById("notify-clear");
   if (clear) lifetime.listen(clear, "click", () => clearHistory());
   const close = document.getElementById("notify-close");
