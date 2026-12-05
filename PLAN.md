@@ -1006,4 +1006,4 @@ Fatto quando:
 - il grep sopra non trova descrizioni del computer superate;
 - la segnalazione è aperta.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 1a40e191d
+Stato: [x] fatto · 0376aaeb6
