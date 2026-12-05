@@ -1,0 +1,146 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-pannelli` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+  "prototipo": "cornice-pannelli",
+  "ramo": "piano/cornice-finestra",
+  "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "pannelli.carta": {
+      "chiaro-1100": {
+        "prototipo": ".pane::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(252, 254, 253)",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(20, 44, 30, 0.043) 0px 0px 0px 1px, rgba(20, 44, 30, 0.05) 0px 1px 2px 0px, rgba(20, 44, 30, 0.14) 0px 8px 22px -10px, rgba(20, 44, 30, 0.2) 0px 24px 48px -26px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(19, 28, 22)",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(255, 255, 255, 0.04) 0px 0px 0px 1px, rgba(0, 0, 0, 0.6) 0px 10px 30px -12px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".pane::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(252, 254, 253)",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(20, 44, 30, 0.043) 0px 0px 0px 1px, rgba(20, 44, 30, 0.05) 0px 1px 2px 0px, rgba(20, 44, 30, 0.14) 0px 8px 22px -10px, rgba(20, 44, 30, 0.2) 0px 24px 48px -26px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".pane::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(19, 28, 22)",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(255, 255, 255, 0.04) 0px 0px 0px 1px, rgba(0, 0, 0, 0.6) 0px 10px 30px -12px"
+        },
+        "fub": {}
+      }
+    },
+    "pannelli.carta-secondaria": {
+      "chiaro-1100": {
+        "prototipo": ".pane:not([data-focus])::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(252, 254, 253)",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(20, 44, 30, 0.06) 0px 0px 0px 1px, rgba(20, 44, 30, 0.1) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane:not([data-focus])::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(19, 28, 22)",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "box-shadow": "rgba(255, 255, 255, 0.06) 0px 0px 0px 1px, rgba(0, 0, 0, 0.5) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      }
+    },
+    "pannelli.divisore": {
+      "chiaro-1100": {
+        "prototipo": ".pane-split[data-dir=\"row\"] > .pane-divider",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "8px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane-split[data-dir=\"row\"] > .pane-divider",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "8px"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

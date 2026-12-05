@@ -45,7 +45,6 @@ import {
   PREFIX,
   createMemory,
   openWay,
-  pillPose,
   previewFits,
   read,
   type Mode,
@@ -53,6 +52,7 @@ import {
   type Reading,
 } from "./model";
 import { createPreview, folderOf, type PreviewCard, type PreviewFact } from "./preview";
+import { activateSetting, forgetSettings, prefetchSettings, settingCard, type SettingRow } from "./settings-mode";
 import { answersAtOnce, listing, prefetchFiles, rereadFiles, selectable, type ActionId, type Listing, type Row } from "./sources";
 import { composingKey } from "../../../kit/ime";
 
@@ -77,6 +77,7 @@ export interface Launcher {
 const MODE_LABEL = {
   all: "launcher.mode.all",
   commands: "launcher.mode.commands",
+  settings: "finestra.launcher.mode.settings",
   tags: "launcher.mode.tags",
   people: "launcher.mode.people",
   blocks: "launcher.mode.blocks",
@@ -87,6 +88,7 @@ const MODE_LABEL = {
 const PLACEHOLDER = {
   all: "launcher.placeholder.all",
   commands: "launcher.placeholder.commands",
+  settings: "finestra.launcher.placeholder.settings",
   tags: "launcher.placeholder.tags",
   people: "launcher.placeholder.people",
   blocks: "launcher.placeholder.blocks",
@@ -102,6 +104,7 @@ const ROW_ICON = {
   person: "people",
   "create-person": "people",
   command: "palette",
+  setting: "settings",
   block: "blocks",
   help: "keyboard",
 } as const;
@@ -134,6 +137,7 @@ const ENTER_HINT = {
   person: "launcher.hint.open",
   "create-person": "launcher.hint.create_person",
   command: "launcher.hint.run",
+  setting: "finestra.launcher.hint.setting_open",
   action: "launcher.hint.run",
   block: "launcher.hint.insert",
   tag: "launcher.hint.pick",
@@ -151,7 +155,7 @@ const OPENS_NOTES: readonly Mode[] = ["all", "people"];
 
 /// I modi che mostrano l'anteprima della riga attiva, dove c'è posto. La Riga
 /// no: la sua riga sola dice già tutto.
-const SHOWS_PREVIEW: readonly Mode[] = ["all", "commands", "tags", "people", "blocks", "help"];
+const SHOWS_PREVIEW: readonly Mode[] = ["all", "commands", "settings", "tags", "people", "blocks", "help"];
 
 /// L'accordo che porta la domanda nel pannello Cerca. È un gesto del
 /// lanciatore, come gli altri Invio del piede, non l'accordo di un comando.
@@ -159,12 +163,7 @@ const PANEL_CHORD = "Mod-Shift-Enter";
 /// L'accordo che crea la nota col nome scritto, quando la risposta lo offre.
 const CREATE_CHORD = "Shift-Enter";
 
-/// La velocità con cui l'opacità parte all'apertura (per ms): la superficie
-/// si vede subito, mentre la misura segue la molla.
-const OPENING_FADE_SPEED = 0.02;
-
-/// La curva della scatola che scende senza pillola (`kin`, PLAN-ui/editor.html
-/// riga 1235).
+/// La curva della scatola che scende sul velo (`kin`, PLAN-ui/src/overlays.css).
 const KIN_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 interface Shown extends Listing {
@@ -307,6 +306,8 @@ function cardOf(row: Row): PreviewCard | null {
         text: t("launcher.preview.create_person"),
         facts: [],
       };
+    case "setting":
+      return settingCard(row.entry);
     case "group":
     case "note":
     case "person":
@@ -334,12 +335,13 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     const origin = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
       ? document.activeElement
       : null;
-    const pill = document.getElementById("pill");
     const life = openLifetime();
     const race = new Race();
-    // I file del vault si rileggono a ogni apertura (quelli letti l'altra volta
-    // possono essere cambiati), e la lettura parte subito: corre mentre si scrive.
+    // I file del vault e le impostazioni si rileggono a ogni apertura, e la
+    // lettura corre mentre si scrive.
     prefetchFiles();
+    prefetchSettings();
+    life.add(() => forgetSettings());
 
     const layer = el("div", "launcher-layer");
     const veil = el("div", "launcher-veil");
@@ -417,9 +419,11 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     const preview = createPreview(life);
     body.append(results, preview.element);
 
-    // Il piede c'è solo al telefono (`launcher.css`): i controlli di chi tocca e
-    // non ha i tasti. Sul computer i tasti li scrive la banda.
+    // Il piede: sul computer mostra la riga dei tasti solo con `data-keys="show"`
+    // (D2); al telefono porta i controlli di chi tocca («Azioni», «Apri nel pannello»).
     const foot = el("div", "launcher-foot");
+    const footKeys = el("span", "launcher-keys");
+    footKeys.setAttribute("aria-hidden", "true");
     // Porta la domanda nel pannello Cerca: si vede in «Tutto», e resta spento
     // senza una domanda. Non è una fermata del Tab: alla tastiera la strada è
     // l'accordo.
@@ -435,7 +439,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     toActions.tabIndex = -1;
     toActions.hidden = true;
     toActions.textContent = t("launcher.actions");
-    foot.append(toActions, toPanel);
+    foot.append(footKeys, toActions, toPanel);
     /// Il piede senza niente da premere non si vede: al telefono un controllo
     /// spento sparisce (`mobile.css`), e un piede vuoto sarebbe una striscia.
     function fitFoot(): void {
@@ -630,6 +634,16 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
             : t("launcher.row.line_column", { line: row.line, column: row.column });
           meta.textContent = t("launcher.row.lines", { lines: row.lines });
           break;
+        case "setting":
+          named(row.entry.spec.label);
+          explained(row.entry.spec.description);
+          if (row.feedback) {
+            meta.textContent = row.feedback;
+            meta.setAttribute(row.failed ? "data-failed" : "data-feedback", "");
+          } else {
+            meta.textContent = row.entry.spec.group || t("settings.group.other");
+          }
+          break;
       }
       cell.append(main);
       if (meta.childNodes.length > 0) cell.append(meta);
@@ -652,7 +666,32 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       }
     };
 
+    /// Commuta un interruttore delle impostazioni sul posto con Ctrl↵ senza
+    /// chiudere il lanciatore: la riga dice «Acceso», «Spento» o il motivo.
+    const toggleSettingInPlace = async (row: SettingRow): Promise<void> => {
+      const outcome = await activateSetting(row.entry, "split");
+      if (life.closed || outcome.kind === "opened") return;
+      const updatedRow: SettingRow = outcome.kind === "toggled"
+        ? { ...row, entry: outcome.entry, feedback: outcome.label, failed: false }
+        : { ...row, feedback: outcome.reason, failed: true };
+      if (shown) {
+        shown = {
+          ...shown,
+          rows: shown.rows.map((candidate) => (candidate.key === row.key ? updatedRow : candidate)),
+        };
+        paint(shown, true);
+      }
+      const announced = outcome.kind === "toggled"
+        ? `${row.entry.spec.label}: ${outcome.label}`
+        : `${row.entry.spec.label}: ${outcome.reason}`;
+      status.textContent = announced;
+    };
+
     const choose = (row: Row, way: OpenWay): void => {
+      if (row.kind === "setting" && way === "split" && row.entry.spec.kind.kind === "toggle") {
+        void toggleSettingInPlace(row);
+        return;
+      }
       const next = step(row, way, { mode, text: input.value });
       if (next.kind === "go") setMode(next.mode, next.text);
       else if (next.kind === "run") leaveFor(next.run);
@@ -718,12 +757,34 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
         say("Mod-Enter", t("launcher.hint.split"));
         if (row.kind === "person" || isNoteDoc(row.doc)) say("Alt-Enter", t("launcher.hint.peek"));
       }
+      if (row?.kind === "setting" && row.entry.spec.kind.kind === "toggle") {
+        say("Mod-Enter", t("finestra.launcher.hint.setting_toggle"));
+      }
       if (actionable(row)) say("Tab", t("launcher.hint.actions"));
       if (row?.kind === "command" && mode === "all") say(PREFIX.commands ?? ">", t("launcher.hint.commands"));
       if (!stale && visible === 0 && mode === "all" && shown?.create !== undefined) say(CREATE_CHORD, t("launcher.hint.create"));
       if (mode === "all" && toSearchPanel(input.value) !== null) say(PANEL_CHORD, t("launcher.hint.panel"));
       say("Escape", t("launcher.hint.close"));
       return items;
+    }
+
+    /// Scrive la riga dei tasti nel piede del lanciatore (visibile sul computer
+    /// solo con `:root[data-keys="show"]`).
+    function paintFootKeys(): void {
+      const nodes: (Node | string)[] = [];
+      const items = hintItems();
+      items.forEach((item, index) => {
+        if (index > 0) nodes.push(" · ");
+        if ("keys" in item) {
+          for (const key of item.keys) {
+            const kbd = document.createElement("kbd");
+            kbd.textContent = readBinding(key) || key;
+            nodes.push(kbd);
+          }
+        }
+        nodes.push(` ${item.say}`);
+      });
+      footKeys.replaceChildren(...nodes);
     }
 
     /// L'anteprima segue la riga attiva, dove l'anteprima c'è: il foglio di
@@ -737,6 +798,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       preview.describe(roomy && doc === null && row !== null ? cardOf(row) : null);
       toActions.hidden = actionsOf !== null || !actionable(row);
       fitFoot();
+      paintFootKeys();
       hintSource.changed(true);
     }
 
@@ -908,6 +970,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
 
     const dress = (): void => {
       input.placeholder = t(PLACEHOLDER[mode]);
+      paintFootKeys();
       hintSource.changed(true);
     };
 
@@ -1120,26 +1183,18 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
 
     function close(): void {
       if (life.closed) return;
-      // Lo stato cambia subito: la superficie sparisce e il fuoco torna. A
-      // tornare alla pillola è un'immagine ferma.
-      // L'uscita si prepara per prima: ferma la corsa d'entrata, e il
-      // rettangolo che si misura dopo è quello a riposo.
+      // Lo stato cambia subito: la superficie sparisce e il fuoco torna.
+      // L'uscita si prepara per prima: ferma la corsa d'entrata.
       const leaving = prepareExit(surface);
       const fading = prepareExit(veil);
-      const from = surface.getBoundingClientRect();
-      const to = pill?.getBoundingClientRect() ?? null;
       life.close();
       layer.remove();
-      pill?.removeAttribute("aria-expanded");
       closeOpen = null;
       switchOpen = null;
-      const pose = to && to.width > 0 && from.width > 0 && from.height > 0
-        ? { ...pillPose(to, from), opacity: 0 }
-        : { opacity: 0 };
       // Chi smonta la shell non lascia un'immagine a metà corsa. L'uscita è
-      // breve come tutte (≤ `swap`): chi chiude ha già deciso.
+      // breve (120 ms, come `closePalette` nel prototipo): chi chiude ha già deciso.
       if (!lifetime.closed) {
-        leaving.play({ to: pose, duration: DURATION.swap, easing: "ease-in", lifetime });
+        leaving.play({ to: { opacity: 0 }, duration: DURATION.swap, easing: "ease-in", lifetime });
         fading.play({ to: { opacity: 0 }, duration: DURATION.swap, lifetime });
       }
       if (origin?.isConnected) origin.focus();
@@ -1152,7 +1207,6 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     // di camminare sulla pagina sotto il velo. Il fuoco va nel campo, una
     // volta sola, qui sotto.
     life.add(trapFocus(surface, close, { moveFocus: false }));
-    pill?.setAttribute("aria-expanded", "true");
     closeOpen = close;
     switchOpen = (next, asked) => {
       setMode(next, asked);
@@ -1161,31 +1215,12 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     input.focus();
     setMode(first, text);
 
-    // La corsa: lo stato è già quello finale, e ciò che si vede è la differenza
-    // dalla pillola, che si allarga sul posto (PLAN T82). La superficie ne
-    // esce intera, con una scala sola per i due assi: ciò che contiene cresce,
-    // non si deforma mai. Col moto ridotto c'è e basta, come la scatola e il
-    // velo del prototipo (PLAN-ui/editor.html righe 667, 668 e 1237).
-    const from = pill?.getBoundingClientRect() ?? null;
-    const box = surface.getBoundingClientRect();
-    if (motionLevel() === "reduced") {
-      // Niente corsa.
-    } else if (from && from.width > 0 && box.width > 0 && box.height > 0) {
-      animate(surface, {
-        from: { ...pillPose(from, box), opacity: 0 },
-        velocity: { opacity: OPENING_FADE_SPEED },
-        spring: "wide",
-        lifetime: life,
-      });
-    } else {
-      // Senza pillola scende come la scatola del prototipo (`kin`, riga 1236):
-      // 6 px e scala 0,975 dal centro del bordo alto, in 200 ms. L'origine
-      // della superficie è l'angolo (`launcher.css`): lo spostamento di lato
-      // la riporta al centro.
-      const scale = 0.975;
-      animate(surface, { from: { x: (box.width * (1 - scale)) / 2, y: -6, scale, opacity: 0 }, duration: 200, easing: KIN_EASING, lifetime: life });
+    // La corsa del prototipo (`kin` + `fade`, PLAN-ui/src/overlays.css):
+    // la scheda scende di 6 px da scala 0,975 in 200 ms, il velo sfuma in
+    // 120 ms `ease-out`. Col moto ridotto c'è e basta.
+    if (motionLevel() !== "reduced") {
+      animate(surface, { from: { y: -6, scale: 0.975, opacity: 0 }, duration: 200, easing: KIN_EASING, lifetime: life });
     }
-    // Il velo come `fade` del prototipo (righe 559-560): 120 ms `ease-out`.
     animate(veil, { from: { opacity: 0 }, duration: 120, easing: "ease-out", whenReduced: "none", lifetime: life });
   };
 

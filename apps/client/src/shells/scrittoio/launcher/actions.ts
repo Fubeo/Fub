@@ -20,7 +20,7 @@ import { notesByName } from "../../../host/query";
 import { pickMoveFolders } from "../../../panels/explorer-rows";
 import { t } from "../../../i18n/strings";
 import { childName, pageName } from "../../../rules/mirrored";
-import { allCommands, readBinding } from "../../../ui/commands";
+import { allCommands, readBinding, showSetting } from "../../../ui/commands";
 import { notify } from "../../../ui/notify";
 import { rememberCommand, startCommand } from "../../../ui/palette";
 import type { OpenWay, Reading } from "./model";
@@ -145,6 +145,8 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
       return { kind: "run", run: () => startCommand(row.entry, paletteHost) };
     case "action":
       return { kind: "run", run: () => runAction(row.action, row.doc) };
+    case "setting":
+      return { kind: "run", run: () => void showSetting(row.entry.spec.key) };
   }
 }
 

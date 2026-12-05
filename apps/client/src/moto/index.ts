@@ -17,8 +17,10 @@
 export {
   DURATION,
   EXIT_SAFETY_MS,
+  GLIDE,
   PRESS_SCALE,
   SKELETON_DELAY_MS,
+  SLIDE,
   SPRINGS,
   STAGGER_MAX,
   STAGGER_MS,
@@ -28,6 +30,9 @@ export {
   sampleSpring,
 } from "./spring";
 export type { Spring, SpringName, SpringSamples, SpringTravel } from "./spring";
+
+export { createGlider } from "./glider";
+export type { Glider, GliderOptions } from "./glider";
 
 export { motionLevel, onMotionLevelChange, setMotionPreference } from "./level";
 export type { MotionLevel, MotionPreference } from "./level";

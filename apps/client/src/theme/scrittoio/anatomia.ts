@@ -14,6 +14,7 @@ import { CANVAS } from "./anatomia/canvas";
 import { CANVAS_CARDS } from "./anatomia/canvas-cards";
 import { CENTRES } from "./anatomia/centres";
 import { CONTROLS } from "./anatomia/controls";
+import { CORNICE } from "./anatomia/cornice";
 import { DIAGRAMS } from "./anatomia/diagrams";
 import { DOCUMENT } from "./anatomia/document";
 import { DOCUMENT_BLOCKS } from "./anatomia/document-blocks";
@@ -61,6 +62,7 @@ const DECLARED: readonly PartAnatomy[] = [
   CONTROLS,
   KIT,
   LINK_CARD,
+  CORNICE,
   FRAME,
   DRAWERS,
   TREE,

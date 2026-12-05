@@ -7,6 +7,7 @@
 // tre cose che, sbagliate, si manifestano come «la finestra è strana» tre avvii
 // dopo, cioè nel modo più difficile da ricondurre alla causa.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { applyChromePrefs, CHROME_PANES_MAX_KEY } from "./chrome-prefs";
 import {
   setLook,
   openIn,
@@ -228,23 +229,42 @@ describe("le tab di un riquadro", () => {
   // 2,5–5 ms l'uno). Chiudere N linguetta è **un** gesto e deve costare **una**
   // scrittura, non una per riquadro. Rosso con la forma di prima: cinque.
   it("una nota aperta in cinque riquadri se ne va con una scrittura sola", async () => {
-    const l = newItem();
-    openIn("main", "a.md", l);
-    for (let i = 0; i < 4; i++) openIn(split("main", "row", l)!, "a.md", l);
-    expect(panesWithDoc("a.md", l)).toHaveLength(5);
-    setViewState.mockClear();
+    applyChromePrefs([
+      {
+        spec: {
+          key: CHROME_PANES_MAX_KEY,
+          label: "",
+          description: "",
+          group: "Interfaccia",
+          scope: "machine",
+          kind: { kind: "number", default: 4, min: 2, max: 8 },
+          program_writable: false,
+        },
+        value: 5,
+        source: "machine",
+      },
+    ]);
+    try {
+      const l = newItem();
+      openIn("main", "a.md", l);
+      for (let i = 0; i < 4; i++) openIn(split("main", "row", l)!, "a.md", l);
+      expect(panesWithDoc("a.md", l)).toHaveLength(5);
+      setViewState.mockClear();
 
-    removeEverywhere("a.md", l);
+      removeEverywhere("a.md", l);
 
-    // Le scritture passano dalla coda di `scriviStato` (che le coalesce per
-    // chiave), e il conto si guarda a lavoro partito, non nel momento in cui è
-    // stato chiesto. Le cinque aperture di sopra e la chiusura di qui sono
-    // comunque **una** scrittura sola: la coda fonde ciò che è ancora in
-    // attesa. Quattro giri di microtask, perché la catena della coda si riarma
-    // solo a lavoro risolto.
-    for (let i = 0; i < 4; i += 1) await Promise.resolve();
-    expect(panesWithDoc("a.md", l)).toEqual([]);
-    expect(setViewState.mock.calls.map((c) => c[0])).toEqual(["layout"]);
+      // Le scritture passano dalla coda di `scriviStato` (che le coalesce per
+      // chiave), e il conto si guarda a lavoro partito, non nel momento in cui è
+      // stato chiesto. Le cinque aperture di sopra e la chiusura di qui sono
+      // comunque **una** scrittura sola: la coda fonde ciò che è ancora in
+      // attesa. Quattro giri di microtask, perché la catena della coda si riarma
+      // solo a lavoro risolto.
+      for (let i = 0; i < 4; i += 1) await Promise.resolve();
+      expect(panesWithDoc("a.md", l)).toEqual([]);
+      expect(setViewState.mock.calls.map((c) => c[0])).toEqual(["layout"]);
+    } finally {
+      applyChromePrefs([]);
+    }
   });
 
   // Il verso opposto, perché un conto che va a uno è indistinguibile da un

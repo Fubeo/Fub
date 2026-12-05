@@ -4,6 +4,8 @@ import { VECTOR_PROFILE } from "../editors/core/component-surfaces";
 import { type SurfaceScrollLink } from "../editors/core/registry";
 import { offersContext, offersMode, offersReadingToggle } from "../editors/core/surface-modes";
 import { discardDescription } from "./conflict-keep";
+import { paneMax } from "./chrome-prefs";
+import { canSplit } from "./layout-limits";
 import {
   openIn,
   closePane,
@@ -392,6 +394,10 @@ export function loadLiveCommands(): Promise<void> {
 /// divide.
 function splitPane(dir: "row" | "col"): void {
   const toSplit = layout.focus;
+  if (!canSplit(layout)) {
+    notify(t("finestra.panes.max_reached", { max: String(paneMax()) }));
+    return;
+  }
   const current = activeDoc(toSplit);
   const newItem = split(toSplit, dir);
   if (!newItem) return;

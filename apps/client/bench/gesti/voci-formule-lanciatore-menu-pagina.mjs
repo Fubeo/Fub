@@ -66,9 +66,9 @@ const inFormula = (...tasti) => async (page, h) => {
   await page.waitForTimeout(150);
 };
 
-/// Il lanciatore: la pillola, poi ciò che si scrive e i tasti.
+/// Il lanciatore: Ctrl O, poi ciò che si scrive e i tasti.
 const lancia = (testo, ...tasti) => async (page, h) => {
-  await page.click("#pill");
+  await page.keyboard.press("Control+o");
   await page.waitForSelector(".launcher-input:focus");
   if (testo) await page.fill(".launcher-input", testo);
   await page.waitForTimeout(250);

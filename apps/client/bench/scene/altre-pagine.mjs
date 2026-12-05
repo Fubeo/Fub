@@ -437,7 +437,7 @@ export const S_TELEFONO = [
       title: "Il telefono: il lanciatore, dalla pillola",
       viewport: PHONE,
       prepare: async (page) => {
-        await page.click("#pill");
+        await page.keyboard.press("Control+o");
         await page.waitForSelector(".launcher-input:focus");
       },
     },
@@ -446,7 +446,7 @@ export const S_TELEFONO = [
       title: "Il telefono: il lanciatore col prefisso dei comandi, la scorciatoia a destra e nessuna anteprima",
       viewport: PHONE,
       prepare: async (page) => {
-        await page.click("#pill");
+        await page.keyboard.press("Control+o");
         await page.waitForSelector(".launcher-input:focus");
         await page.fill(".launcher-input", ">");
         await page.waitForSelector(".launcher-row-meta[data-mono]");

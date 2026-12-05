@@ -53,6 +53,7 @@ import { createSelectionBubble, type SelectionBubble } from "./selection-bubble"
 import { bubbleWanted, miniBarMode, mountMiniBar } from "./mini-bar";
 import { openEditorMenu, type EditorMenuHost } from "./editor-menu";
 import { createStandingChip } from "./standing";
+import { createPaneBar, findPaneScroller } from "./pane-bar";
 import {
   mountDocumentController,
   nameTab,
@@ -182,6 +183,7 @@ const view: PaneView = {
     frameOf(pane).formatBar.destroy();
     frameOf(pane).selectionBubble.destroy();
     frameOf(pane).standing.destroy();
+    frameOf(pane).bar.dispose();
   },
   removePane: (pane) => {
     pane.root.remove();
@@ -283,6 +285,10 @@ function layoutTree(tree: LayoutNode): void {
     ? focused.dataset.divider
     : undefined;
   panesEl.replaceChildren(node(tree, "0"));
+  panesEl.dataset.n = String(Object.keys(layout.panes).length);
+  for (const r of frames.values()) {
+    r.bar.bind(findPaneScroller(r.contentEl));
+  }
   if (divider !== undefined) {
     panesEl.querySelector<HTMLElement>(`.pane-divider[data-divider="${CSS.escape(divider)}"]`)?.focus({ preventScroll: true });
   }
@@ -362,12 +368,24 @@ function splitDivider(split: SplitNode, index: number, container: HTMLElement, i
   handle.addEventListener("pointermove", (event) => {
     if (!dragging) return;
     const at = split.dir === "row" ? event.clientX : event.clientY;
-    show(shifted(dragging.start, (at - dragging.origin) / span()));
+    const totalPx = span();
+    const next = shifted(dragging.start, (at - dragging.origin) / totalPx);
+    const pair = next[index - 1]! + next[index]!;
+    const frac = next[index - 1]! / pair;
+    const pairPx = pair * totalPx;
+    const snap = Math.abs(frac - 0.5) * pairPx < 9;
+    handle.toggleAttribute("data-snap", snap);
+    if (snap) {
+      next[index - 1] = pair * 0.5;
+      next[index] = pair * 0.5;
+    }
+    show(next);
   });
   const release = (): void => {
     if (!dragging) return;
     dragging = null;
     delete handle.dataset.dragging;
+    handle.removeAttribute("data-snap");
     setSplitSizes(split, current());
   };
   handle.addEventListener("pointerup", release);
@@ -528,6 +546,8 @@ function createPane(id: string): PaneElements {
   emptyEl.hidden = true;
   root.append(emptyEl);
 
+  const bar = createPaneBar(root);
+
   const r: PaneFrame = {
     id,
     root,
@@ -542,6 +562,7 @@ function createPane(id: string): PaneElements {
     conflictEl,
     noticeEl,
     emptyEl,
+    bar,
     standing: createStandingChip(),
     tabsSignature: null,
     tabRevealIndex: -1,

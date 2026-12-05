@@ -163,7 +163,7 @@ export const S_LANCIATORE = [
     id: "launcher-files",
     title: "Il lanciatore: le note trovate per nome",
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "gui");
       await page.waitForSelector('.launcher-row:has-text("Sintassi di Fub")');
@@ -176,7 +176,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       // Una nota che il banco sa rendere per intero, raggiunta con le frecce:
       // l'anteprima è della riga attiva, non della prima.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "fub");
       const row = '.launcher-row:has-text("Sintassi di Fub")';
@@ -191,7 +191,7 @@ export const S_LANCIATORE = [
     id: "launcher-commands",
     title: "Il lanciatore: i comandi a una riga, con la scorciatoia, e l'anteprima di quello attivo",
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">");
       await page.waitForSelector(".launcher-row-meta[data-mono]");
@@ -204,7 +204,7 @@ export const S_LANCIATORE = [
     title: "Il lanciatore a campo vuoto: le recenti e i comandi della nota, i tasti nella banda",
     prepare: async (page) => {
       // Aperto dalla pillola, che si allarga sul posto: niente da scrivere.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.waitForSelector('.launcher-group:has-text("Recenti")');
       await previewShowsActiveRow(page);
@@ -219,7 +219,7 @@ export const S_LANCIATORE = [
     query: "live=riga-attiva&slash=1",
     prepare: async (page) => {
       await openLive(page, [], "top");
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "/tab");
       await page.waitForSelector('.launcher-row:has-text("Tabella")');
@@ -232,7 +232,7 @@ export const S_LANCIATORE = [
     title: "Il lanciatore nella finestra minima, 800 px (i 700 del prototipo), con un prefisso: l'anteprima non c'è, l'elenco prende il posto",
     viewport: NOTE_NARROW,
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">pass");
       await page.waitForSelector('.launcher-row:has-text("Passa a")');
@@ -246,7 +246,7 @@ export const S_LANCIATORE = [
       // Tutto non ha prefisso: scrivere e basta cerca anche nel testo, e i
       // riscontri stanno nell'elenco di Tutto. Prima il gruppo dei nomi («Nota
       // lunga»), poi quello «Nel testo», dove sta la nota che si aspetta.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", SEARCH);
       await page.waitForSelector(".launcher-group");
@@ -259,7 +259,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       // La riga da agire è quella della nota che il banco sa rendere per
       // intero: le frecce la portano lì, poi Tab mostra le azioni.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "fub");
       const row = '.launcher-row:has-text("Sintassi di Fub")';
@@ -285,7 +285,7 @@ export const S_LANCIATORE = [
     id: "launcher-empty",
     title: "Il lanciatore: niente da scegliere, e la frase che lo dice",
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">zzzqqq");
       await page.waitForSelector(".launcher-note:not([hidden])");

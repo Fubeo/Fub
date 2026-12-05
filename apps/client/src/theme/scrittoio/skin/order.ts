@@ -23,6 +23,7 @@ export const ORDER = [
   "controls",
   "kit",
   "link-card",
+  "cornice",
   "frame",
   "drawers",
   "tree",

@@ -38,6 +38,7 @@
 import { MAIN_PANE } from "../host/contract";
 import type { SurfaceOverride } from "../editors/core/registry";
 import { isLook, type Look } from "../theme/content-look";
+import { canSplit } from "./layout-limits";
 import { emit, readState, writeState } from "./store";
 
 /// Cosa tiene una linguetta.
@@ -285,7 +286,7 @@ export function mintPaneId(l: Layout = layout): string {
 /// riquadri in fila sono tre figli di un nodo, non due nodi con due figli
 /// ciascuno — e la differenza si vede quando se ne chiude uno.
 export function split(id: string, dir: "row" | "col", l: Layout = layout): string | null {
-  if (!l.panes[id]) return null;
+  if (!l.panes[id] || !canSplit(l)) return null;
   const newItem = mintPaneId(l);
   const inserted = replace(l.tree, id, (leaf) => ({
     k: "split",

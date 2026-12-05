@@ -133,7 +133,13 @@ try {
   const tar = execFileSync("git", ["archive", commit, cartella], { cwd: radice, maxBuffer: 1 << 28 });
   execFileSync("tar", ["-x", "-C", temp], { input: tar });
   const sorgente = join(temp, PROTOTIPO.file);
-  const sha256 = createHash("sha256").update(await readFile(sorgente)).digest("hex");
+  const raw = await readFile(sorgente);
+  const sha256 = createHash("sha256").update(raw).digest("hex");
+  // Un prototipo aperto via `file://` senza `<meta charset>` viene letto da
+  // Chromium come Latin-1 e rompe le espressioni regolari con caratteri UTF-8.
+  if (!/charset\s*=/i.test(raw.subarray(0, 1024).toString("utf8"))) {
+    await writeFile(sorgente, Buffer.concat([Buffer.from('<meta charset="utf-8">\n'), raw]));
+  }
 
   const browser = await chromium.launch({
     args: ["--font-render-hinting=none", "--disable-lcd-text", "--force-color-profile=srgb"],
