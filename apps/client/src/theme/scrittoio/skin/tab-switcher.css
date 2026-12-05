@@ -1,0 +1,341 @@
+/* Lo scambiatore dei file aperti (`piano/cornice-finestra`, T16,
+   `PLAN-ui/src/switcher.css` 1–55 + `frame.css` 151–153 `.ph-map`). */
+
+.ph-map {
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+.ph-map rect {
+  fill: var(--border-strong);
+  opacity: 0.55;
+}
+.ph-map rect.on {
+  fill: var(--accent);
+  opacity: 1;
+}
+
+.sw-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px 16px 7%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--page) 26%, transparent);
+}
+.sw-card {
+  width: min(760px, 100%);
+  height: min(456px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  outline: 0;
+  color: var(--text);
+  font: 13px/1.3 var(--font-ui);
+}
+.sw-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  flex: none;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.sw-in > svg {
+  flex: none;
+}
+.sw-q {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 15px/1 var(--font-ui);
+}
+.sw-q::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+.sw-card[data-hold] .sw-q::placeholder {
+  opacity: 0.45;
+}
+.sw-count {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sw-esc {
+  flex: none;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--overlay-hover);
+  color: var(--muted);
+  font: 500 11px/1 var(--font-ui);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
+}
+.sw-esc:hover {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.sw-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+}
+.sw-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.sw-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 5px 0 10px;
+  border-radius: 8px;
+  cursor: default;
+  min-width: 0;
+}
+.sw-row[aria-selected="true"] {
+  background: var(--sel);
+}
+.sw-f {
+  flex: none;
+  width: 36px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+.sw-f > svg {
+  margin-left: 2px;
+}
+.sw-t {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.sw-m {
+  font-weight: 700;
+  color: var(--accent);
+}
+.sw-d {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sw-w {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+}
+.sw-w > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.sw-w[data-vis] > i {
+  background: var(--accent);
+}
+.sw-x {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
+}
+.sw-row:hover .sw-x,
+.sw-row[aria-selected="true"] .sw-x {
+  opacity: 1;
+}
+.sw-x:hover {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.sw-none {
+  margin: 0;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1.9;
+}
+.sw-prev {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow: hidden;
+  border-left: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 45%, var(--bg-elev));
+}
+.sw-page {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 244px;
+  overflow: hidden;
+  padding: 14px 16px 0;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-raise);
+}
+.sw-page::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  background: linear-gradient(transparent, var(--sheet));
+}
+.sw-emo {
+  font-size: 24px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.sw-emo:empty {
+  display: none;
+}
+.sw-page h4 {
+  margin: 0 0 4px;
+  font: 600 17px/1.25 var(--font-reading);
+  color: var(--text);
+  text-wrap: balance;
+}
+.sw-page h5 {
+  margin: 0 0 8px;
+  font: 600 12.5px/1.3 var(--font-ui);
+  color: var(--muted);
+}
+.sw-page p {
+  margin: 0 0 8px;
+  font: 13px/1.5 var(--font-reading);
+  color: color-mix(in srgb, var(--text) 78%, var(--muted));
+}
+.sw-view {
+  flex: none;
+  padding: 26px 8px 6px;
+  text-align: center;
+}
+.sw-view > span {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--overlay-hover);
+  color: var(--muted);
+}
+.sw-view h4 {
+  margin: 14px 0 6px;
+  font: 600 16px/1.2 var(--font-ui);
+}
+.sw-view p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.sw-meta {
+  flex: none;
+  display: grid;
+  gap: 7px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sw-meta > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sw-meta svg {
+  flex: none;
+  opacity: 0.8;
+}
+.sw-meta span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sw-foot {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+:root[data-keys="min"] .sw-foot {
+  display: none;
+}
+.sw-foot > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sw-note {
+  flex: none;
+}
+.sw-card kbd {
+  font: 500 10px/1 var(--font-mono);
+  padding: 2px 4px 1px;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .sw-card {
+    outline: 1px solid CanvasText;
+  }
+  .sw-row[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .ph-map rect.on {
+    fill: Highlight;
+  }
+}

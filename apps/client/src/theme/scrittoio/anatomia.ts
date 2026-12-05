@@ -49,6 +49,7 @@ import { SEARCH } from "./anatomia/search";
 import { SETTINGS } from "./anatomia/settings";
 import { SETTINGS_GRUPPI } from "./anatomia/settings-gruppi";
 import { SHEETS } from "./anatomia/sheets";
+import { TAB_SWITCHER } from "./anatomia/tab-switcher";
 import { TABELLA } from "./anatomia/tabella";
 import { TREE } from "./anatomia/tree";
 import { TRANSCLUSION } from "./anatomia/transclusion";
@@ -94,6 +95,7 @@ const DECLARED: readonly PartAnatomy[] = [
   MENUS,
   DIAGRAMS,
   LAUNCHER,
+  TAB_SWITCHER,
   CENTRES,
   NOTICES,
   EXPORT,

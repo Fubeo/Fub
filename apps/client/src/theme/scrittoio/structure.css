@@ -598,6 +598,21 @@ body {
   background: transparent;
 }
 
+/* Lo scambiatore dei file aperti (T16, switcher.css 4, 54): container `sw`
+   senza `backdrop-filter`; sotto 640 px sparisce l'anteprima a destra. */
+.sw-veil {
+  container: sw / inline-size;
+}
+@container sw (max-width: 640px) {
+  .sw-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sw-prev,
+  .sw-note {
+    display: none;
+  }
+}
+
 /* ── structure/rail.css ─────────────────────────────────────────────────── */
 
 /* Il corpo: il binario, i cassetti, l'ispettore, il divisore. */

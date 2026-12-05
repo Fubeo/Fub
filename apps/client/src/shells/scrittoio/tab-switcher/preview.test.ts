@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+// L'anteprima per specie nel commutatore (T16): registrazione esterna,
+// nota/vista predefinita e annullamento asincrono via AbortSignal.
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../../i18n/strings", () => ({
+  t: (key: string) => key,
+}));
+
+vi.mock("../../../ui/icons", () => ({
+  iconEl: () => null,
+}));
+
+import {
+  registerSwitcherPreview,
+  renderSwitcherPreview,
+  resetSwitcherPreviews,
+} from "./preview";
+
+afterEach(() => {
+  resetSwitcherPreviews();
+});
+
+describe("tab-switcher preview (T16)", () => {
+  it("disegna la nota Markdown predefinita con titolo, paragrafi e metadati", async () => {
+    const host = document.createElement("aside");
+    const ac = new AbortController();
+    await renderSwitcherPreview({
+      tab: { k: "doc", doc: "Progetti/Mostra.md" },
+      label: "Mostra",
+      folder: "Progetti",
+      where: "è quello che vedi",
+      text: "# Titolo\n\nPrimo paragrafo della nota.\n\nSecondo paragrafo.",
+      host,
+      signal: ac.signal,
+    });
+    expect(host.querySelector(".sw-page h4")?.textContent).toBe("Mostra");
+    expect([...host.querySelectorAll(".sw-page p")].map((p) => p.textContent)).toEqual([
+      "Titolo",
+      "Primo paragrafo della nota.",
+    ]);
+    expect(host.querySelector(".sw-meta")?.textContent).toContain("Progetti");
+  });
+
+  it("disegna la vista predefinita per le linguette view e shell", async () => {
+    const host = document.createElement("aside");
+    const ac = new AbortController();
+    await renderSwitcherPreview({
+      tab: { k: "shell", shell: "settings" },
+      label: "Impostazioni",
+      folder: "",
+      where: "è quello che vedi",
+      host,
+      signal: ac.signal,
+    });
+    expect(host.querySelector(".sw-view h4")?.textContent).toBe("Impostazioni");
+  });
+
+  it("usa un renderer esterno registrato per specie e annulla la resa asincrona al cambio riga", async () => {
+    let resolveSlow!: () => void;
+    const slow = new Promise<void>((r) => {
+      resolveSlow = r;
+    });
+    const dispose = registerSwitcherPreview("xlsx", async ({ host, signal }) => {
+      await slow;
+      if (signal.aborted) return;
+      const el = document.createElement("div");
+      el.className = "xl-th";
+      el.textContent = "Foglio 1";
+      host.append(el);
+    });
+
+    const host = document.createElement("aside");
+    const first = new AbortController();
+    const firstPromise = renderSwitcherPreview({
+      tab: { k: "doc", doc: "Conti.xlsx" },
+      label: "Conti",
+      folder: "Vault",
+      where: "aperto",
+      host,
+      signal: first.signal,
+    });
+
+    // Prima che arrivi la risposta, l'utente cambia riga -> abort!
+    first.abort();
+    const second = new AbortController();
+    await renderSwitcherPreview({
+      tab: { k: "doc", doc: "Altra.md" },
+      label: "Altra",
+      folder: "Vault",
+      where: "aperto",
+      text: "Nuova nota",
+      host,
+      signal: second.signal,
+    });
+    resolveSlow();
+    await firstPromise;
+
+    // Nessun dato vecchio (.xl-th) deve entrare in host.
+    expect(host.querySelector(".xl-th")).toBeNull();
+    expect(host.querySelector(".sw-page h4")?.textContent).toBe("Altra");
+
+    dispose();
+  });
+});

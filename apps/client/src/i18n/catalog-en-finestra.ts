@@ -104,6 +104,22 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T15
 
   // T16 · Commutatore dei file aperti
+  "finestra.switcher.title": "Open files",
+  "finestra.switcher.placeholder": "Filter open files",
+  "finestra.switcher.list_label": "Open files, most recent first",
+  "finestra.switcher.empty": "No open files.",
+  "finestra.switcher.none": "No open file matches “{query}”.",
+  "finestra.switcher.vault": "Vault",
+  "finestra.switcher.words": "{count} words",
+  "finestra.switcher.other_pane": "visible in another pane",
+  "finestra.switcher.view_note": "This is a view, not a file: there is only one per window.",
+  "finestra.switcher.count_one": "1 open",
+  "finestra.switcher.count_many": "{count} open",
+  "finestra.switcher.count_filtered": "{shown} of {total}",
+  "finestra.switcher.foot_open": "open",
+  "finestra.switcher.foot_aside": "open beside",
+  "finestra.switcher.foot_next": "next",
+  "finestra.switcher.foot_close": "close",
   // fine T16
 
   // T17 · Workspace nel lanciatore

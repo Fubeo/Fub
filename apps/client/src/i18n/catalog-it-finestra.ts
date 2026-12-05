@@ -102,6 +102,22 @@ export const IT_FINESTRA = {
   // fine T15
 
   // T16 · Commutatore dei file aperti
+  "finestra.switcher.title": "File aperti",
+  "finestra.switcher.placeholder": "Filtra i file aperti",
+  "finestra.switcher.list_label": "File aperti, dal più recente",
+  "finestra.switcher.empty": "Non ci sono file aperti.",
+  "finestra.switcher.none": "Nessun file aperto corrisponde a «{query}».",
+  "finestra.switcher.vault": "Vault",
+  "finestra.switcher.words": "{count} parole",
+  "finestra.switcher.other_pane": "in vista in un altro riquadro",
+  "finestra.switcher.view_note": "È una vista, non un file: nella finestra ce n'è una sola.",
+  "finestra.switcher.count_one": "1 aperto",
+  "finestra.switcher.count_many": "{count} aperti",
+  "finestra.switcher.count_filtered": "{shown} di {total}",
+  "finestra.switcher.foot_open": "apre",
+  "finestra.switcher.foot_aside": "apre accanto",
+  "finestra.switcher.foot_next": "il prossimo",
+  "finestra.switcher.foot_close": "chiude",
   // fine T16
 
   // T17 · Workspace nel lanciatore
