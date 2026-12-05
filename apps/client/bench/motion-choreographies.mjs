@@ -502,13 +502,12 @@ export const CHOREOGRAPHIES = [
   },
   {
     id: "menu",
-    title: "Menu dell'applicazione: una voce del marchio apre il suo menu",
+    title: "Menu di Fub: il marchio nel binario apre il menu dell'applicazione",
     // Il menu, come le modali e i pannelli della shell, entra ed esce dalla
     // coreografia comune delle superfici.
     sources: ["src/ui/motion.ts"],
     scene: "startup",
-    setup: (page) => press(page, "#brand-menu"),
-    act: (page) => press(page, "#app-menu > button >> nth=2"),
+    act: (page) => press(page, "#brand-menu"),
     arrived: has("#context-menu:not([hidden])"),
     undo: (page) => page.keyboard.press("Escape"),
     returned: lacks("#context-menu"),

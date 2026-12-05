@@ -36,6 +36,10 @@ export const IT_FINESTRA = {
   // fine T6
 
   // T7 · Barra in alto e menu di Fub
+  "finestra.brand.search": "Cerca o esegui…",
+  "finestra.brand.help": "Aiuto e scorciatoie",
+  "finestra.brand.new_drawing": "Nuovo disegno",
+  "finestra.brand.graph": "Apri il grafo",
   // fine T7
 
   // T8 · Cassetto albero e velo

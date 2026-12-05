@@ -24,7 +24,6 @@
 // condividono la stessa domanda («dammi l'entry di questo id»), e cablarla
 // qui vorrebbe dire sapere cosa fa la palette quando la esegue. Quindi
 // `main.ts` inietta `run(id)`: il menu chiede, `main.ts` risolve ed esegue.
-import { $ } from "./dom";
 import { showContextMenu, closeContextMenu, type MenuItem } from "./menu";
 import { t } from "../i18n/strings";
 import type { ShellCommandId } from "./shell-keys.generated";
@@ -183,6 +182,81 @@ const MENU: { title: string; entries: MenuEntry[] }[] = [
 const SEARCH_MENU = { title: "menu.search", entries: [] as MenuEntry[] };
 const TOP_LEVEL = [...MENU, SEARCH_MENU];
 const mountedMenus = new WeakMap<HTMLElement, Teardown>();
+let activeMenuHost: MenuHost | null = null;
+
+/// Costruisce le voci di un menu (usato sia dalla menubar sia da `appSubmenus`).
+function buildMenuItems(
+  entries: MenuEntry[],
+  host: MenuHost,
+  onAfterRun?: () => void,
+  echoes?: WeakSet<MenuItem>,
+): MenuItem[] {
+  return entries.flatMap((v): MenuItem[] => {
+    if ("creations" in v) {
+      const creations = host.creations?.() ?? [];
+      if (creations.length === 0) return [];
+      return [{
+        label: t("menu.file.new"),
+        separator: v.separator,
+        items: creations.map((creation) => {
+          const item: MenuItem = {
+            label: creation.label,
+            hint: creation.hint,
+            separator: creation.separator,
+            run: () => {
+              onAfterRun?.();
+              creation.run();
+            },
+          };
+          if (creation.echoes) echoes?.add(item);
+          return item;
+        }),
+      }];
+    }
+    if ("views" in v || "imports" in v || "vault" in v) {
+      const extra = "views" in v ? host.views?.() : "imports" in v ? host.imports?.() : host.vault?.();
+      return (extra ?? []).map((view, i) => ({
+        label: view.label,
+        separator: i === 0 ? v.separator : undefined,
+        run: () => {
+          onAfterRun?.();
+          view.run();
+        },
+      }));
+    }
+    if ("command" in v && v.optional && !host.has?.(v.command)) return [];
+    const state = "command" in v ? host.choice?.(v.command) : undefined;
+    return [{
+      label: ("command" in v ? host.label?.(v.command) : undefined) ?? t(v.label as never),
+      separator: v.separator,
+      ...(state ? { choice: state.choice, checked: state.checked } : {}),
+      hint: "command" in v ? host.shortcut?.(v.command) || undefined : undefined,
+      run: () => {
+        onAfterRun?.();
+        if ("click" in v) {
+          document.querySelector<HTMLElement>(v.click)?.click();
+          return;
+        }
+        host.run(v.command);
+      },
+    }];
+  });
+}
+
+/// L'host attualmente montato dal menu applicazione (usato dal menu di Fub sul computer).
+export function currentMenuHost(): MenuHost | null {
+  return activeMenuHost;
+}
+
+/// I cinque menu (File, Modifica, Vista, Vai, Strumenti) come voci con
+/// sottomenu, costruiti con lo stesso costruttore della menubar (D10).
+export function appSubmenus(host: MenuHost | null = activeMenuHost): MenuItem[] {
+  if (!host) return [];
+  return MENU.map((menu) => ({
+    label: t(menu.title as never),
+    items: buildMenuItems(menu.entries, host),
+  }));
+}
 
 /// Monta la menubar. Torna gli smontaggi, perché gli ascoltatori che attacca
 /// sul `document` (chiusura con click/Escape) vivono quanto la menubar, non
@@ -195,7 +269,13 @@ const mountedMenus = new WeakMap<HTMLElement, Teardown>();
 /// cosa e la diceva **a memoria** — la seconda metà si può dimenticare, e
 /// `check-ascoltatori.mjs` esiste perché è già successo (0133).
 export function mountAppMenu(host: MenuHost): Teardown {
-  const menubar = $("#app-menu");
+  activeMenuHost = host;
+  const menubar = document.getElementById("app-menu");
+  if (!menubar) {
+    return () => {
+      if (activeMenuHost === host) activeMenuHost = null;
+    };
+  }
   mountedMenus.get(menubar)?.();
   // La vita degli ascoltatori globali di questa menubar: si chiude nello
   // smontaggio qui sotto, ed è l'unica cosa che li tiene.
@@ -256,7 +336,7 @@ export function mountAppMenu(host: MenuHost): Teardown {
     // sottomenu («Nuovo ▸») non deve chiudere tutto, e una voce che esegue
     // chiude da sé.
     const target = e.target as Node;
-    if (menubar.contains(target)) return;
+    if (menubar?.contains(target)) return;
     if (target instanceof Element && target.closest(".context-menu")) return;
     close();
   }
@@ -356,59 +436,7 @@ export function mountAppMenu(host: MenuHost): Teardown {
   const echoes = new WeakSet<MenuItem>();
 
   function itemsOf(entries: MenuEntry[]): MenuItem[] {
-    return entries.flatMap((v): MenuItem[] => {
-      if ("creations" in v) {
-        const creations = host.creations?.() ?? [];
-        if (creations.length === 0) return [];
-        return [{
-          label: t("menu.file.new"),
-          separator: v.separator,
-          items: creations.map((creation) => {
-            const item: MenuItem = {
-              label: creation.label,
-              hint: creation.hint,
-              separator: creation.separator,
-              run: () => {
-                close();
-                creation.run();
-              },
-            };
-            if (creation.echoes) echoes.add(item);
-            return item;
-          }),
-        }];
-      }
-      if ("views" in v || "imports" in v || "vault" in v) {
-        const extra = "views" in v ? host.views?.() : "imports" in v ? host.imports?.() : host.vault?.();
-        return (extra ?? []).map((view, i) => ({
-          label: view.label,
-          separator: i === 0 ? v.separator : undefined,
-          run: () => {
-            close();
-            view.run();
-          },
-        }));
-      }
-      if ("command" in v && v.optional && !host.has?.(v.command)) return [];
-      const state = "command" in v ? host.choice?.(v.command) : undefined;
-      return [{
-        label: ("command" in v ? host.label?.(v.command) : undefined) ?? t(v.label as never),
-        separator: v.separator,
-        ...(state ? { choice: state.choice, checked: state.checked } : {}),
-        hint: "command" in v ? host.shortcut?.(v.command) || undefined : undefined,
-        run: () => {
-          // Il runner può essere raggiunto dopo un click nativo o da un test che
-          // lo richiami direttamente: chiudere qui è quindi deliberatamente
-          // idempotente e non dipende dal listener del bottone.
-          close();
-          if ("click" in v) {
-            document.querySelector<HTMLElement>(v.click)?.click();
-            return;
-          }
-          host.run(v.command);
-        },
-      }];
-    });
+    return buildMenuItems(entries, host, close, echoes);
   }
 
   /// Tutte le voci di tutti i menu, una volta sola ciascuna (Impostazioni sta
@@ -523,6 +551,7 @@ export function mountAppMenu(host: MenuHost): Teardown {
     buttons.forEach((button) => button.setAttribute("aria-expanded", "false"));
     buttons.forEach((button) => button.remove());
     if (mountedMenus.get(menubar) === teardown) mountedMenus.delete(menubar);
+    if (activeMenuHost === host) activeMenuHost = null;
   };
   mountedMenus.set(menubar, teardown);
   return teardown;

@@ -38,6 +38,10 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T6
 
   // T7 · Barra in alto e menu di Fub
+  "finestra.brand.search": "Search or run…",
+  "finestra.brand.help": "Help and shortcuts",
+  "finestra.brand.new_drawing": "New drawing",
+  "finestra.brand.graph": "Open graph",
   // fine T7
 
   // T8 · Cassetto albero e velo

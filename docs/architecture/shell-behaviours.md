@@ -365,14 +365,14 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   accenti né maiuscole, le voci di tutti gli altri menu, ciascuna col nome del
   suo menu e la sua scorciatoia. Non ha un elenco proprio: legge quelli dei
   menu.
-- **La striscia del marchio** (`frame/brand-menu.ts`). Entra di lato dal
-  marchio come ogni menu aperto da un pulsante (140 ms) ed esce sfumando
-  (90 ms), con le stesse regole di tutte le superfici (`ui/motion.ts`); col moto
-  ridotto c'è e basta, in entrata e in uscita. Esc la chiude dovunque sia il
-  fuoco (prima la tendina aperta da una sua voce, o una finestra modale), e la
-  chiude anche un clic altrove, pure su chi ferma il suo clic, come la pillola
-  che apre lo spazio comandi. Dove aperta arriverebbe sopra la pillola, la
-  pillola si toglie finché lei resta aperta: «Cerca» è fra le sue voci.
+- **La barra in alto e il menu di Fub** (`frame/brand-menu.ts`, `ui/app-menu.ts`).
+  Sul computer la barra (`#topbar`, alta `--titlebar-h`) tiene il chip del vault
+  e le frecce della cronologia a sinistra (senza pillola centrale né menubar
+  orizzontale); il marchio `#brand-menu` sta in cima al binario (`#rail`) e al
+  clic o al tasto `Alt` apre un menu unico con le voci rapide (Nuova nota,
+  Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto) seguite
+  dai cinque sottomenu (`appSubmenus`: File, Modifica, Vista, Vai, Strumenti).
+  Sul telefono il marchio e la pillola restano quelli della cornice mobile.
 - **Menu che si chiudono da soli** (`ui/menu-dismiss.ts`). Un menu contestuale
   o a tendina si chiude alla pressione fuori di lui, ascoltata in cattura, così
   lo chiude anche un clic su chi lo ferma (la freccia di una cartella); una
