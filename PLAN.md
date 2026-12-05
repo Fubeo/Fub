@@ -401,7 +401,7 @@ Fatto quando:
 - la mappa dell'editor resta verde;
 - nel banco nessun clic su `#pill` (`grep -rn '"#pill"' apps/client/bench` vuoto).
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 637b70af6
+Stato: [x] fatto · e7e6f759f
 
 ## T6 · Fogli affiancati
 
@@ -544,7 +544,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=cornice-albero` e `npm run bench:animazioni -- --prototipo=cornice-albero` sono verdi;
 - i test e-2-e dell'albero passano senza cambiare.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base e7e6f759f
 
 ## T9 · La testata del riquadro
 
