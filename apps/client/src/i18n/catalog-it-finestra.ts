@@ -19,6 +19,7 @@ export const IT_FINESTRA = {
   // fine T5
 
   // T6 · Pannelli divisori e scorrimento
+  "finestra.panes.max_reached": "Al massimo {max} riquadri: si cambia in Impostazioni",
   // fine T6
 
   // T7 · Barra in alto e menu di Fub

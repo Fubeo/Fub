@@ -4,6 +4,7 @@
 
 import type { DocumentDeps, Pane } from "../state/document-controller";
 import type { FormatBar } from "./format-bar";
+import type { PaneBar } from "./pane-bar";
 import type { SelectionBubble } from "./selection-bubble";
 import type { StandingChip } from "./standing";
 
@@ -34,6 +35,8 @@ export interface PaneFrame {
   noticeEl: HTMLElement;
   /// Lo stato vuoto: cosa fare quando il riquadro non ha tab.
   emptyEl: HTMLElement;
+  /// La barra di scorrimento sul bordo destro della carta (`pane-bar.ts`).
+  bar: PaneBar;
   /// Il chip dello stato del documento, accanto al percorso.
   standing: StandingChip;
   /// Firma dell'ultima striscia disegnata: un cambio di riquadro non deve

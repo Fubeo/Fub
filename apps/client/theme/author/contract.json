@@ -503,6 +503,7 @@
     "row",
     "col",
     "pane-divider",
+    "pane-bar",
     "tab-drop-preview",
     "pane-tabs",
     "tab-entry",
@@ -3132,6 +3133,7 @@
     "row": "cornice",
     "col": "cornice",
     "pane-divider": "cornice",
+    "pane-bar": "cornice",
     "tab-drop-preview": "cornice",
     "pane-tabs": "cornice",
     "tab-entry": "cornice",
@@ -6697,7 +6699,8 @@
         "pane-split",
         "row",
         "col",
-        "pane-divider"
+        "pane-divider",
+        "pane-bar"
       ],
       "states": [
         "rest",
@@ -14134,7 +14137,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2627,
+    "hooks": 2628,
     "state_names": 7,
     "assigned_states": 1259,
     "components": 376,

@@ -21,6 +21,7 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T5
 
   // T6 · Pannelli divisori e scorrimento
+  "finestra.panes.max_reached": "At most {max} panes: change it in Settings",
   // fine T6
 
   // T7 · Barra in alto e menu di Fub

@@ -5581,7 +5581,10 @@ kbd,
   box-shadow: var(--shadow-sheet, var(--shadow-1));
 }
 .pane.focus::before {
-  box-shadow: var(--shadow-sheet-focus, var(--shadow-2));
+  box-shadow: var(--shadow-sheet, var(--shadow-2));
+}
+#panes:not([data-n="1"]) .pane:not(.focus)::before {
+  box-shadow: var(--shadow-raise, var(--shadow-1));
 }
 /* Sotto la prima linguetta, quando è lei l'attiva, l'angolo del foglio è vivo:
    il fianco della linguetta scende dritto in quello del foglio. La toppa che
@@ -5638,6 +5641,52 @@ kbd,
 .pane-divider:focus-visible,
 .pane-divider[data-dragging] {
   opacity: 1;
+}
+.pane-split.row > .pane-divider[data-snap] {
+  transform: scaleX(2);
+}
+.pane-split.col > .pane-divider[data-snap] {
+  transform: scaleY(2);
+}
+
+/* La barra di scorrimento sul bordo destro della carta (`frame.css` 155–160):
+   sottile a riposo, si ispessisce al passaggio o al trascinamento. */
+.pane > .pane-bar {
+  position: absolute;
+  right: 2px;
+  width: 10px;
+  z-index: 3;
+  opacity: 0.55;
+  cursor: default;
+  transition: opacity 200ms var(--ease);
+}
+.pane:hover > .pane-bar,
+.pane > .pane-bar[data-live],
+.pane > .pane-bar[data-drag] {
+  opacity: 1;
+}
+.pane-bar > i {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--border-strong);
+  transition: width 120ms var(--ease), background var(--duration-state) var(--ease);
+}
+.pane-bar:hover > i,
+.pane-bar[data-drag] > i {
+  width: 6px;
+  background: var(--muted);
+}
+#app[data-focus-mode] .pane > .pane-bar {
+  right: 4px;
+}
+[data-pane-bar-host] {
+  scrollbar-width: none;
+}
+[data-pane-bar-host]::-webkit-scrollbar {
+  display: none;
 }
 .pane-divider:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
