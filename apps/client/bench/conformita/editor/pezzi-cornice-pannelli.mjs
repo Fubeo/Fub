@@ -4,35 +4,8 @@ import { BASE } from "../confronto.mjs";
 import { ALLINEAMENTO, DIMENSIONI, LARGHI } from "./comuni.mjs";
 
 export const PEZZI_CORNICE_PANNELLI = [
-  // ── la banda di stato (T14); i pezzi `cornice.*` sono passati a `mappa-cornice-finestra.mjs` ──
-  {
-    id: "banda.fascia",
-    vista: "cornice",
-    prototipo: ".band",
-    app: "#status-band",
-    proprieta: ["height", "padding", "gap", "font", "color", "white-space"],
-  },
-  {
-    id: "banda.salvato",
-    vista: "cornice",
-    prototipo: ".band .ok::before",
-    app: "#status-saving::before",
-    proprieta: [...DIMENSIONI, "border-radius", "background-color", "margin-right"],
-  },
-  {
-    id: "banda.modo",
-    vista: "cornice",
-    prototipo: ".modeb",
-    app: "#status-mode",
-    proprieta: [...BASE, "height", ...ALLINEAMENTO],
-  },
-  {
-    id: "banda.modo-freccia",
-    vista: "cornice",
-    prototipo: ".modeb .car",
-    app: "#status-mode .status-mode-arrow",
-    proprieta: ["color", ...DIMENSIONI],
-  },
+  // I pezzi `cornice.*`, `banda.*` e `suggerimenti.*` sono passati a
+  // `mappa-cornice-finestra.mjs` (T7) e `mappa-cornice-stato.mjs` (T11).
 
   // ── la barra di formato (T11) ───────────────────────────────────────────
   // Aggiunti dal controllo del 2026-11-21.
@@ -267,22 +240,6 @@ export const PEZZI_CORNICE_PANNELLI = [
     prototipo: ".tl-b.k-green",
     app: '.base-tl-bar:not([data-inverted="true"]):not([data-clip-start="true"]):not([data-clip-end="true"])',
     proprieta: [...BASE, "height", "top", "white-space"],
-  },
-
-  // ── la riga dei suggerimenti (T14): #383 ─────────────────────────────────
-  {
-    id: "suggerimenti.riga",
-    vista: "suggerimenti",
-    prototipo: ".hint",
-    app: "#status-hints",
-    proprieta: [...BASE, ...ALLINEAMENTO, "text-align", "white-space", "overflow-x", "text-overflow", "flex-grow", "flex-shrink", "flex-basis", "min-width"],
-  },
-  {
-    id: "suggerimenti.tasto",
-    vista: "suggerimenti",
-    prototipo: ".hint kbd",
-    app: "#status-hints .status-hints-key",
-    proprieta: [...BASE, "white-space"],
   },
 
 ];

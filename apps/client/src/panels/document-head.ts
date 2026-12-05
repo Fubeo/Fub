@@ -22,7 +22,7 @@ import { allCommands, displayBinding, type CommandEntry } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
-import { notePaneItems } from "./pane-menu";
+import { notePaneItems, pageZoomFitItems } from "./pane-menu";
 import { pickMoveFolders } from "./explorer-rows";
 import { openTitleRename, titleRenameOffered } from "../state/title-rename";
 import { activeShell } from "../platform/capabilities";
@@ -536,15 +536,29 @@ function drawModeCurrent(current: HTMLButtonElement, active: SurfaceMode | undef
   setTooltip(current, label);
 }
 
+/// La riga di stato `footer.pane-status` (T11), registrata da `pane-status.ts`:
+/// `hostPaneStatus` la tiene agganciata in fondo a `#panes` anche dopo che
+/// `layoutTree` ha rimontato l'albero dei riquadri.
+let statusFooterEl: HTMLElement | null = null;
+
+export function registerPaneStatusFooter(footer: HTMLElement | null): void {
+  statusFooterEl = footer;
+}
+
 /// Porta lo stato del documento a fuoco — `#pane-status`: il salvataggio e
 /// le view della superficie di stato — nella toolbar del riquadro col fuoco.
 /// È un gruppo solo e si sposta, non si copia: i suoi proprietari
 /// (`drawSave`, `ui/views.ts`) continuano a scrivere sugli stessi nodi.
 function hostPaneStatus(slot: HTMLElement): void {
   const group = resolvePaneStatusEl();
-  if (!group) return;
-  if (group.parentElement !== slot) slot.append(group);
-  group.hidden = false;
+  if (group) {
+    if (group.parentElement !== slot) slot.append(group);
+    group.hidden = false;
+  }
+  if (statusFooterEl) {
+    const panes = document.getElementById("panes");
+    if (panes && statusFooterEl.parentElement !== panes) panes.append(statusFooterEl);
+  }
 }
 
 /// Menu riquadro con sole azioni esistenti (U25). Registratore, slide e
@@ -600,6 +614,7 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
     focusPane(r.id);
     void chooseExport(r.id);
   };
+  const page = pageZoomFitItems(surface?.paperFit, offered);
   // Una nota Markdown ha il menu del prototipo (`pane-menu.ts`): «Esporta in
   // PDF…» apre lo spazio con le pagine vere e la sua «Stampa…», «Esporta…»
   // gli altri formati, una volta sola ciascuno (UX-210).
@@ -622,13 +637,14 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
     exportPdf: surface?.printable ? () => void presentExport(r, doc) : null,
     exportOther: offeredExports(r).length > 0 ? { formats: offeredExports(r).map((format) => format.label()), run: chooseOther } : null,
     more: tools,
+    page,
     pane: [
       ...offered("shell.pane.split.right", t("pane.menu.split_right")),
       ...offered("shell.pane.split.down", t("pane.menu.split_down")),
       ...sourceItem,
       ...closing,
     ],
-  }) : paneItems(r, doc, offered, sourceItem, tools, closing, chooseOther);
+  }) : paneItems(r, doc, offered, sourceItem, tools, closing, chooseOther, page);
   // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
   showContextMenu(menuButton ?? event, [...writes, ...items], { pointer: event.detail > 0,
@@ -646,7 +662,7 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
 
 /// Il menu ⋯ delle altre superfici: dividere, la sorgente, esportare e
 /// stampare, presentare e registrare, e in fondo le due chiusure.
-function paneItems(r: Pane, doc: string | null | undefined, offered: (id: string, label: string) => MenuItem[], source: MenuItem[], tools: MenuItem[], closing: MenuItem[], chooseOther: () => void): MenuItem[] {
+function paneItems(r: Pane, doc: string | null | undefined, offered: (id: string, label: string) => MenuItem[], source: MenuItem[], tools: MenuItem[], closing: MenuItem[], chooseOther: () => void, page: readonly MenuItem[] = []): MenuItem[] {
   const exports: MenuItem[] = [
     ...offeredExports(r).map((format) => ({
       label: t("pane.menu.export_as", { what: format.label() }),
@@ -661,8 +677,9 @@ function paneItems(r: Pane, doc: string | null | undefined, offered: (id: string
     ...offered("shell.pane.split.right", t("pane.menu.split_right")),
     ...offered("shell.pane.split.down", t("pane.menu.split_down")),
     ...source,
-    ...(exports.length > 0 ? [{ separator: true, label: t("pane.menu.export"), items: exports }] : []),
-    ...(doc && r.surface?.printable ? [{ separator: exports.length === 0, label: t("pane.print"), run: () => void presentPrint(r, doc) }] : []),
+    ...(page.length > 0 ? [{ separator: true, label: t("finestra.status.page_menu"), icon: "page-width", items: page }] : []),
+    ...(exports.length > 0 ? [{ separator: page.length === 0, label: t("pane.menu.export"), items: exports }] : []),
+    ...(doc && r.surface?.printable ? [{ separator: exports.length === 0 && page.length === 0, label: t("pane.print"), run: () => void presentPrint(r, doc) }] : []),
     ...tools,
     ...closing,
   ];

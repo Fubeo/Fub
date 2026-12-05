@@ -11,9 +11,30 @@ const mobile = (await import("../../../../mobile.html?raw")).default;
 
 /// I controlli finestra: mobile non ne ha (`nativeWindowControls`).
 const DESKTOP_ONLY = ["window-controls", "win-min", "win-max", "win-close"];
-/// La pillola centrale e la menubar orizzontale restano solo sul telefono:
-/// sul computer il menu di Fub sta nel binario e il lanciatore si apre da tastiera (T7).
-const MOBILE_ONLY = ["activity-button", "app-menu", "pill", "pill-icon", "pill-key", "pill-path", "pill-title", "titlebar-center"];
+/// Elementi della cornice vecchia che restano solo sul telefono:
+/// sul computer il menu di Fub sta nel binario, gli avvisi nella campanella
+/// e lo stato nella riga del riquadro (T7, T11, T13).
+const MOBILE_ONLY = [
+  "activity-button",
+  "app-menu",
+  "pill",
+  "pill-icon",
+  "pill-key",
+  "pill-path",
+  "pill-title",
+  "status-band",
+  "status-end",
+  "status-fit-page",
+  "status-fit-width",
+  "status-index",
+  "status-mode",
+  "status-saving",
+  "status-start",
+  "status-workspace",
+  "status-zoom",
+  "titlebar-center",
+  "views-status",
+];
 
 function ids(html: string): string[] {
   const doc = new DOMParser().parseFromString(html, "text/html");

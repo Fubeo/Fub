@@ -2339,6 +2339,13 @@
     "toast-close",
     "pane-status",
     "key-pending",
+    "cap-l",
+    "cap-r",
+    "crumbs",
+    "cur",
+    "status-save",
+    "save-mark",
+    "status-words",
     "dock-panel",
     "dock-panel--notify",
     "dock-panel--activity",
@@ -5019,6 +5026,13 @@
     "toast-close": "cornice",
     "pane-status": "cornice",
     "key-pending": "cornice",
+    "cap-l": "cornice",
+    "cap-r": "cornice",
+    "crumbs": "cornice",
+    "cur": "cornice",
+    "status-save": "cornice",
+    "save-mark": "cornice",
+    "status-words": "cornice",
     "dock-panel": "cornice",
     "dock-panel--notify": "cornice",
     "dock-panel--activity": "cornice",
@@ -11659,6 +11673,26 @@
       ]
     },
     {
+      "name": "pane-status-row",
+      "part": "centres",
+      "hooks": [
+        "cap-l",
+        "cap-r",
+        "crumbs",
+        "cur",
+        "status-save",
+        "save-mark",
+        "status-words",
+        "status-hints",
+        "status-focus-exit"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focused"
+      ]
+    },
+    {
       "name": "dock-panel",
       "part": "centres",
       "hooks": [
@@ -14347,10 +14381,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2678,
+    "hooks": 2685,
     "state_names": 7,
-    "assigned_states": 1270,
-    "components": 381,
+    "assigned_states": 1273,
+    "components": 382,
     "preference_tokens": 224
   }
 }

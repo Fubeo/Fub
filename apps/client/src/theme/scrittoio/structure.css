@@ -864,6 +864,59 @@ body {
   --reach-b: 0px;
 }
 
+/* Con la riga di stato del riquadro (T11), #panes impila i fogli e la riga
+   sotto di essi; quando la riga è spenta o galleggiante il foglio tiene gli
+   8 px in fondo come i fianchi (`tabs.css` 53–54). */
+#panes:has(> footer.pane-status) {
+  flex-direction: column;
+  padding-bottom: var(--reach-b);
+}
+
+#panes:has(> footer.pane-status:is([data-fit="none"], [data-fit="float"])),
+#app[data-status-off] #panes:has(> footer.pane-status) {
+  padding-bottom: calc(var(--sheet-gap) + var(--reach-b));
+}
+
+#panes > footer.pane-status {
+  flex: 0 0 var(--line, var(--titlebar-h));
+  min-width: 0;
+  pointer-events: auto;
+  container: stato / inline-size;
+}
+
+#panes > footer.pane-status[data-fit="none"],
+#app[data-status-off] footer.pane-status,
+#app[data-welcome] footer.pane-status,
+#app[data-export] footer.pane-status {
+  display: none;
+}
+
+@container stato (max-width: 620px) {
+  .status-hints {
+    display: none;
+  }
+}
+
+@container stato (max-width: 520px) {
+  .crumbs button:not(.cur),
+  .crumbs i,
+  .status-words {
+    display: none;
+  }
+  .status-save {
+    min-width: 0;
+  }
+  .status-save span {
+    display: none;
+  }
+}
+
+/* Senza le due righe in fondo, le colonne finiscono dove finisce il foglio (tabs.css 53–54). */
+#sidebar,
+#right-pane {
+  padding-bottom: 8px;
+}
+
 #panes > * {
   flex: 1 1 0;
   min-width: 0;
